@@ -64,6 +64,11 @@ Material conversion now supports automatic lookup across the effective retail
 shader library, with deterministic archive overrides and visible duplicate
 provenance. Both installed titles pass the bounded library audit. This remains
 developer conversion work; complete scene binding and gameplay are unqualified.
+Native diagnostic scene export now binds generated materials to original source
+shader identities. An original closed-room fixture loads with the expected
+opaque/cutout materials and compiles without leaks; failed exports preserve
+caller-owned files. Retail scene appearance, lighting and rebuilt campaign play
+remain unqualified, and the existing playable package is unchanged.
 
 The integrated converter now has a bounded native Raven BSP reader preserving
 the original spatial and lighting payloads. Native fixtures and the 102-map
