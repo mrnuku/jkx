@@ -29,6 +29,11 @@ rendered sky qualification remains open. The ordinary runtime TGA loader is unch
 
 ## JKX rebuild formatting foundation, developer-only
 
+The converter handles Raven random-step material effects with native deterministic
+flicker, preserving authored threshold and millisecond-phase controls. Native
+value checks pass; rendered appearance remains open. See
+[colour-wave evidence](q3-converter-native-color-waves.md).
+
 Texture stretching now shares the supported native waveform generator, retaining
 raw reciprocal values independently of colour clamping. Native UV checks pass;
 rendered/full-map qualification remains open. See [UV evidence](q3-converter-native-uv.md).
