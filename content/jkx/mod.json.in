@@ -1,0 +1,5 @@
+{
+  "name": "JKX",
+  "version": "@OPENQ4_VERSION_BASE@",
+  "requiredopenQ4Version": "@OPENQ4_VERSION_BASE@"
+}
