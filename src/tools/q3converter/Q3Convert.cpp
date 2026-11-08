@@ -271,7 +271,7 @@ static bool ExportSkyMaterial( assetSet_t &assets, const shaderView_t &source, c
 			writing.limits.maximumReferences = work;
 			writing.outputLimit				 = output < writing.outputLimit ? output : writing.outputLimit;
 			materialDiagnostic_t diagnostic;
-			success = WriteMaterial( source, plan, nativeName, resolved, *static_cast<idFile *>( file ), writing,
+			success = WriteMaterial( source, plan, nativeName, resolved, 6, *static_cast<idFile *>( file ), writing,
 									 diagnostic ) &&
 					  file->Sync( );
 			work -= diagnostic.references;
@@ -359,7 +359,7 @@ static bool ExportMaterial( assetSet_t &assets, const shaderView_t &source, cons
 		return ExportSkyMaterial( assets, source, shaderBytes, plan, otherHeld, stem, nativeName, owned, remainingWork,
 								  remainingOutput, remainingImageWork, settings );
 	}
-	const uint64_t bookkeeping = uint64_t( plan.stages.Num( ) ) * 512 + uint64_t( owned.Num( ) );
+	const uint64_t bookkeeping = uint64_t( MaterialImageCount( plan ) ) * 512 + uint64_t( owned.Num( ) );
 	if ( bookkeeping > remainingWork ) {
 		common->Warning( "q3Convert: material dependency bookkeeping exceeds remaining work budget" );
 		return false;
@@ -369,33 +369,37 @@ static bool ExportMaterial( assetSet_t &assets, const shaderView_t &source, cons
 	nativeName		   = prefix + "material";
 	idList<assetReference_t> images;
 	idList<idStr>			 paths;
-	idList<int>				 imageForStage;
-	imageForStage.SetNum( plan.stages.Num( ) );
+	idList<int>				 imageForSlot;
+	const int				 imageCount = MaterialImageCount( plan );
+	imageForSlot.SetNum( imageCount );
+	int slot = 0;
 	for ( int i = 0; i < plan.stages.Num( ); ++i ) {
-		assetReference_t image;
-		if ( !assets.Image( plan.stages[ i ].image, image ) ) {
-			common->Warning( "q3Convert: missing image dependency %s", plan.stages[ i ].image );
-			return false;
-		}
-		int selected = -1;
-		for ( int j = 0; j < images.Num( ); ++j ) {
-			if ( strcmp( images[ j ].name, image.name ) == 0 ) {
-				selected = j;
-				break;
+		for ( int frame = 0; frame < plan.stages[ i ].frameCount; ++frame ) {
+			assetReference_t image;
+			if ( !assets.Image( plan.stages[ i ].FrameImage( frame ), image ) ) {
+				common->Warning( "q3Convert: missing image dependency %s", plan.stages[ i ].FrameImage( frame ) );
+				return false;
 			}
-		}
-		if ( selected < 0 ) {
-			selected = images.Append( image );
-			if ( image.builtin ) {
-				paths.Append( "_white" );
-			} else {
-				idStr output = prefix;
-				output += va( "image_%d", selected );
-				output += image.name + strlen( image.name ) - 4;
-				paths.Append( output );
+			int selected = -1;
+			for ( int j = 0; j < images.Num( ); ++j ) {
+				if ( strcmp( images[ j ].name, image.name ) == 0 ) {
+					selected = j;
+					break;
+				}
 			}
+			if ( selected < 0 ) {
+				selected = images.Append( image );
+				if ( image.builtin ) {
+					paths.Append( "_white" );
+				} else {
+					idStr output = prefix;
+					output += va( "image_%d", selected );
+					output += image.name + strlen( image.name ) - 4;
+					paths.Append( output );
+				}
+			}
+			imageForSlot[ slot++ ] = selected;
 		}
-		imageForStage[ i ] = selected;
 	}
 	const idStr	  materialPath = idStr( "materials/q3convert/" ) + stem + ".mtr";
 	idList<idStr> outputs;
@@ -480,16 +484,16 @@ static bool ExportMaterial( assetSet_t &assets, const shaderView_t &source, cons
 		} else {
 			++created;
 			idList<const char *> resolved;
-			resolved.SetNum( plan.stages.Num( ) );
-			for ( int i = 0; i < plan.stages.Num( ); ++i ) {
-				resolved[ i ] = paths[ imageForStage[ i ] ].c_str( );
+			resolved.SetNum( imageCount );
+			for ( int i = 0; i < imageCount; ++i ) {
+				resolved[ i ] = paths[ imageForSlot[ i ] ].c_str( );
 			}
 			settings.limits.maximumReferences = remainingWork;
 			if ( remainingOutput < settings.outputLimit ) {
 				settings.outputLimit = remainingOutput;
 			}
-			success = WriteMaterial( source, plan, nativeName, resolved.Ptr( ), *static_cast<idFile *>( file ),
-									 settings, diagnostic ) &&
+			success = WriteMaterial( source, plan, nativeName, resolved.Ptr( ), resolved.Num( ),
+									 *static_cast<idFile *>( file ), settings, diagnostic ) &&
 					  file->Sync( );
 			remainingWork -= diagnostic.references;
 			remainingOutput -= diagnostic.bytesWritten;
@@ -535,11 +539,11 @@ static bool ExportMaterial( assetSet_t &assets, const shaderView_t &source, cons
 		"q3Convert: native material parse verified (coverage %d, %d native stages, surface type %d, flags 0x%x)\n",
 		int( native->Coverage( ) ), native->GetNumStages( ), int( native->GetSurfaceType( ) ),
 		native->GetSurfaceFlags( ) );
-	common->Printf(
-		"q3Convert: generated native material %s (%d stages, %d unique image references, %d removed lightmap stages, "
-		"%d retained lighting records, %d approximations)\n",
-		nativeName.c_str( ), plan.stages.Num( ), images.Num( ), plan.excludedLightmapStages, plan.retainedLightingLines,
-		plan.approximations );
+	common->Printf( "q3Convert: generated native material %s (%d source stages, %d frame passes, %d unique image "
+					"references, %d removed lightmap stages, "
+					"%d retained lighting records, %d approximations)\n",
+					nativeName.c_str( ), plan.stages.Num( ), imageCount, images.Num( ), plan.excludedLightmapStages,
+					plan.retainedLightingLines, plan.approximations );
 	if ( plan.replacedEnvironmentStages != 0 || plan.enabledDetailStages != 0 ) {
 		common->Printf(
 			"q3Convert: %d environment stages replaced by one native specular profile; %d detail stages enabled\n",

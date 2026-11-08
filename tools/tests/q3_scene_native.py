@@ -22,6 +22,7 @@ STEM = "q3_bound_scene"
 RAVEN_SURF_NODRAW = 0x200000
 RAVEN_SOLID_OPAQUE = 0x8001
 RAVEN_SURF_SKY = 0x2000
+ANIMATIONS = ("once", "loop", "clamp_loop", "frozen", "once_diffuse")
 STRETCH_WAVES = {"square": "square", "triangle": "triangle", "saw": "sawtooth", "inverse": "inversesawtooth", "noise": "noise", "random": "random"}
 RAVEN_FEEDBACK = 0x4000 | 0x8000 | 0x40000 | 0x80000 | 0x100000 | 0x400000
 
@@ -160,6 +161,7 @@ def main() -> int:
              "q3_sky_day", "q3_sky_sparse", "q3_sky_missing", "q3_sky_nonsquare", "q3_sky_corrupt",
              "q3_bound_sky", "q3_bound_sky_implicit"]
     stems += ["q3_effect_stretch_"+kind for kind in STRETCH_WAVES]
+    stems += ["q3_animation_"+kind for kind in (*ANIMATIONS, "missing")]
     for stem in stems:
         for directory in ("maps/q3convert", "models/q3convert", "materials/q3convert", "source/q3convert"):
             parent = game / directory
@@ -206,8 +208,13 @@ def main() -> int:
                           "q3map_nolightmap\nq3map_surfacelight 80\n"
                           "{map $lightmap}\n{map textures/panel.tga blendFunc filter}\n}\n"
                           "textures/fixture/cutout {{map textures/panel.tga alphaFunc GE128}}\n"
-                          "textures/fixture/unsupported {{animMap 2 textures/panel.tga textures/panel.tga}}\n"
-                          "textures/fixture/glass {\nsurfaceparm trans\n"
+                          "textures/fixture/unsupported {{videoMap missing.roq}}\n"
+                          + "".join(f"textures/fixture/animation_{kind} {{\n{{map textures/panel.tga}}\n{{{directive} {rate} textures/panel.tga textures/anim_second.tga textures/panel.tga\nblendFunc add}}\n}}\n"
+                                    for kind, directive, rate in (("once", "oneShotAnimMap", 2), ("loop", "animMap", 2),
+                                                                  ("clamp_loop", "clampAnimMap", 2), ("frozen", "animMap", 0)))
+                          + "textures/fixture/animation_once_diffuse {\n{oneShotAnimMap 2 textures/panel.tga textures/anim_second.tga textures/panel.tga}\n}\n"
+                          "textures/fixture/animation_missing {\n{oneShotAnimMap 1 textures/panel.tga textures/missing_frame.tga}\n}\n"
+                          + "textures/fixture/glass {\nsurfaceparm trans\n"
                           "{map textures/panel.tga blendFunc GL_ZERO GL_ONE_MINUS_SRC_COLOR}\n"
                           "{map textures/absent_environment.tga blendFunc add tcGen environment}\n"
                           "{map textures/panel.tga blendFunc blend}\n}\n"
@@ -240,6 +247,7 @@ def main() -> int:
                                     f"skyParms textures/fixture/{name} 512 -\n}}\n"
                                     for name in ("sparse", "missing", "nonsquare", "corrupt")))
         archive.writestr("textures/panel.tga", panel)
+        archive.writestr("textures/anim_second.tga", panel[:18]+bytes([180, 190, 30, 255])*4)
         # A readable image must not hide an unsupported explicit shader.
         archive.writestr("textures/fixture/unsupported.tga", panel)
         for face, suffix in enumerate(("rt", "lf", "bk", "ft", "up", "dn")):
@@ -270,6 +278,8 @@ def main() -> int:
         commands += ["+q3Convert", "material", str(scratch), "-", "textures/fixture/"+effect, "q3_effect_"+effect]
     for kind in STRETCH_WAVES:
         commands += ["+q3Convert", "material", str(scratch), "-", "textures/fixture/stretch_"+kind, "q3_effect_stretch_"+kind]
+    for kind in (*ANIMATIONS, "missing"):
+        commands += ["+q3Convert", "material", str(scratch), "-", "textures/fixture/animation_"+kind, "q3_animation_"+kind]
     for name in ("day", "sparse", "missing", "nonsquare", "corrupt"):
         shader = "textures/fixture/sky" + ("" if name == "day" else "_"+name)
         commands += ["+q3Convert", "material", str(scratch), "-", shader, "q3_sky_"+name]
@@ -328,6 +338,18 @@ def main() -> int:
     for effect, time, s, t, _, _ in uv_cases:
         commands += ["+rendererMaterialUv", f"textures/q3convert/q3_effect_{effect}/material",
                      "1", str(time), str(s), str(t)]
+    animation_cases = []
+    for kind in ANIMATIONS:
+        for time in (-1, 0, .499, .5, .501, .999, 1, 1.499, 1.5, 10):
+            index = 0 if time < 0 or kind == "frozen" else int(time*2)
+            index = min(index, 2) if kind in ("once", "once_diffuse") else index % 3
+            first_stage = 1 if kind == "once_diffuse" else 0
+            for frame in range(3):
+                animation_cases.append((first_stage+frame, time, int(frame == index)))
+                commands += ["+rendererMaterialUv", f"textures/q3convert/q3_animation_{kind}/material",
+                             str(first_stage+frame), str(time), "0", "0"]
+    for frame in range(3):
+        commands += ["+rendererMaterialImageInfo", "textures/q3convert/q3_animation_once/material", str(frame)]
     for stem in (STEM, "q3_bound_implicit", "q3_bound_feedback"):
         commands += ["+touchModel", f"models/q3convert/{stem}.lwo", "+printModel", f"models/q3convert/{stem}.lwo"]
     commands += ["+quit"]
@@ -445,16 +467,16 @@ def main() -> int:
         if (game / f"textures/q3convert/q3_effect_{effect}/image_1.tga").exists():
             raise AssertionError("Environment proxy copied an unused image")
     evaluated_uvs = re.findall(r"rendererMaterialUv: UV_RESULT stage=1 time=([^ ]+) uv=([^ ]+) ([^\s]+)", text)
-    if len(evaluated_uvs) != len(uv_cases):
+    if len(evaluated_uvs) < len(uv_cases):
         raise AssertionError("Renderer UV evaluation did not exercise every native matrix")
-    for actual, case in zip(evaluated_uvs, uv_cases):
+    for actual, case in zip(evaluated_uvs[:len(uv_cases)], uv_cases):
         time, s, t = map(float, actual)
         if max(abs(time-case[1]), abs(s-case[4]), abs(t-case[5])) > 1e-5:
             raise AssertionError(f"Native texture matrix order/sign differs: {case}: {actual}")
     colors = re.findall(r"UV_RESULT stage=1 time=[^ ]+ uv=[^ ]+ [^ ]+ rgba=([^ ]+) ([^ ]+) ([^ ]+) ([^\s]+)", text)
-    if len(colors) != len(uv_cases):
+    if len(colors) < len(uv_cases):
         raise AssertionError("Native diagnostic omitted stage color values")
-    for actual, (_, _, rgb, alpha) in zip(colors[-len(color_cases):], color_cases):
+    for actual, (_, _, rgb, alpha) in zip(colors[len(uv_cases)-len(color_cases):len(uv_cases)], color_cases):
         if max(abs(value-expected) for value, expected in zip(map(float, actual), (rgb, rgb, rgb, alpha))) > 1e-5:
             raise AssertionError(f"Native wave/clamp evaluation differs: {actual}: {(rgb, alpha)}")
     noise = (game / "materials/q3convert/q3_effect_noise.mtr").read_text(encoding="utf-8")
@@ -470,6 +492,27 @@ def main() -> int:
         values = re.search(rf"_wave{suffix} \{{ snap \{{ (.*?) \}} \}}", material).group(1).split(",")
         if len(values) != 1024 or max(abs(float(a)-b) for a, b in zip(values, periodic_tables[effect])) > 1e-7:
             raise AssertionError(f"Native {effect} table changed source sample values")
+    conditions = re.findall(r"UV_RESULT stage=(\d+) time=([^ ]+) uv=[^ ]+ [^ ]+ rgba=[^ ]+ [^ ]+ [^ ]+ [^ ]+ condition=([^\s]+)", text)
+    if len(conditions) != len(uv_cases)+len(animation_cases):
+        raise AssertionError("Animation conditions were not evaluated for every native stage")
+    for actual, expected in zip(conditions[len(uv_cases):], animation_cases):
+        stage, time, condition = map(float, actual)
+        if stage != expected[0] or abs(time-expected[1]) > 1e-6 or condition != expected[2]:
+            raise AssertionError(f"Native animation selection differs: {actual}: {expected}")
+    animation_images = re.findall(r"IMAGE_RESULT stage=[012] width=2 height=2 type=1 defaulted=0 image=(textures/q3convert/q3_animation_once/[^\s]+)", text)
+    if [image.rsplit("/", 1)[-1] for image in animation_images] != ["image_0", "image_1", "image_0"]:
+        raise AssertionError("Animation image binding or native upload failed")
+    for kind in ANIMATIONS:
+        parent = game / "textures/q3convert" / ("q3_animation_"+kind)
+        if (parent / "image_2.tga").exists() or (parent / "image_1.tga").read_bytes() != panel[:18]+bytes([180, 190, 30, 255])*4:
+            raise AssertionError("Frame dependencies were changed or not deduplicated")
+        material = (game / f"materials/q3convert/q3_animation_{kind}.mtr").read_text(encoding="utf-8")
+        if (kind == "clamp_loop") != ("\nclamp\n" in material):
+            raise AssertionError("Animation sampler clamp policy changed")
+    for directory in ("materials/q3convert", "source/q3convert", "textures/q3convert/q3_animation_missing"):
+        parent = game / directory
+        if any(path.is_file() for path in parent.glob("q3_animation_missing*" if "textures/" not in directory else "*")):
+            raise AssertionError("Missing animation frame left incomplete owned output")
     for effect in ("force", "water"):
         if f"generated native material textures/q3convert/q3_effect_{effect}/material" not in text:
             raise AssertionError("Source surface/deformation policy failed native parsing")
@@ -513,6 +556,9 @@ def main() -> int:
     outputs += [game / f"materials/q3convert/q3_effect_{effect}.mtr"
                 for effect in (*effects, "stretch", "stretch_order", "wave", "noise", "random", "random_limits", "square", "triangle", "saw", "inverse")]
     outputs += [game / f"materials/q3convert/q3_effect_stretch_{kind}.mtr" for kind in STRETCH_WAVES]
+    for kind in ANIMATIONS:
+        outputs += [game / f"materials/q3convert/q3_animation_{kind}.mtr"]
+        outputs += sorted((game / f"textures/q3convert/q3_animation_{kind}").glob("image_*"))
     for stem in ("q3_sky_day", "q3_sky_sparse", "q3_bound_sky_m1"):
         outputs += [game / f"materials/q3convert/{stem}.mtr", game / f"source/q3convert/{stem}.sky.json"]
         outputs += sorted((game / f"textures/q3convert/{stem}").glob("sky_*.tga"))
