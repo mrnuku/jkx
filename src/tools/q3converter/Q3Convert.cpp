@@ -6,6 +6,7 @@
 #include "Q3Shader.h"
 #include "Q3Material.h"
 #include "Q3Assets.h"
+#include "Q3ShaderLibrary.h"
 #include "../../framework/GameDirPolicy.h"
 #include "../../idlib/CryptoHash.h"
 #include "../../renderer/Material.h"
@@ -49,31 +50,59 @@ static void ConvertMaterial( const idCmdArgs &args ) {
 		return;
 	}
 	assetReference_t	  shaderReference;
-	idList<unsigned char> shaderBytes;
-	if ( !assets.Find( args.Argv( 3 ), shaderReference ) ||
-		 !assets.Read( shaderReference, shaderBytes, 16u * 1024u * 1024u ) ) {
-		common->Warning( "q3Convert: shader source member is missing or unreadable" );
-		return;
+	idList<unsigned char>		 explicitBytes;
+	shaderView_t				 explicitSource;
+	shaderLibrary_t				 library;
+	const shaderView_t			*selectedSource = &explicitSource;
+	const idList<unsigned char> *selectedBytes	= &explicitBytes;
+	int							 shader			= -1;
+	uint64_t					 libraryExtra	= 0;
+	if ( strcmp( args.Argv( 3 ), "-" ) == 0 ) {
+		if ( !library.Open( assets ) ) {
+			common->Warning( "q3Convert: shader library failed (%d, source %s, line %d)",
+							 int( library.Diagnostic( ).error ), library.Diagnostic( ).source.name,
+							 library.Diagnostic( ).shader.line );
+			return;
+		}
+		const libraryDefinition_t *definition = library.Definition( library.Find( args.Argv( 4 ) ) );
+		if ( definition == NULL ) {
+			common->Warning( "q3Convert: shader definition not found in effective library" );
+			return;
+		}
+		const libraryFile_t *file = library.File( definition->file );
+		selectedSource			  = &file->view;
+		selectedBytes			  = &file->bytes;
+		shader					  = definition->shader;
+		libraryExtra = library.MemoryBytes( ) - file->view.MemoryBytes( ) - uint64_t( file->bytes.NumAllocated( ) );
+		common->Printf( "q3Convert: library selected %s definition %d (%d duplicate records in library)\n",
+						file->source.name, shader, library.DuplicateCount( ) );
+	} else {
+		if ( !assets.Find( args.Argv( 3 ), shaderReference ) ||
+			 !assets.Read( shaderReference, explicitBytes, 16u * 1024u * 1024u ) ) {
+			common->Warning( "q3Convert: shader source member is missing or unreadable" );
+			return;
+		}
+		shaderSettings_t shaderSettings;
+		shaderSettings.limits.memoryLimit -= size_t( assets.MemoryBytes( ) );
+		if ( !explicitSource.Open( explicitBytes.Ptr( ), explicitBytes.Num( ), shaderSettings ) ) {
+			common->Warning( "q3Convert: invalid source shader text (line %d)", explicitSource.Diagnostic( ).line );
+			return;
+		}
+		shader = explicitSource.FindShader( args.Argv( 4 ) );
+		if ( shader < 0 || explicitSource.FindShader( args.Argv( 4 ), shader ) >= 0 ) {
+			common->Warning( "q3Convert: selected shader is missing or duplicated in the selected source file" );
+			return;
+		}
 	}
-	shaderSettings_t shaderSettings;
-	shaderSettings.limits.memoryLimit -= size_t( assets.MemoryBytes( ) );
-	shaderView_t source;
-	if ( !source.Open( shaderBytes.Ptr( ), shaderBytes.Num( ), shaderSettings ) ) {
-		common->Warning( "q3Convert: invalid source shader text (line %d)", source.Diagnostic( ).line );
-		return;
-	}
-	const int shader = source.FindShader( args.Argv( 4 ) );
-	if ( shader < 0 || source.FindShader( args.Argv( 4 ), shader ) >= 0 ) {
-		common->Warning( "q3Convert: selected shader is missing or duplicated in the selected source file" );
-		return;
-	}
+	const shaderView_t			&source		 = *selectedSource;
+	const idList<unsigned char> &shaderBytes = *selectedBytes;
 	materialSettings_t settings;
 	const uint64_t	   globalBudget = settings.limits.memoryLimit;
-	if ( assets.MemoryBytes( ) + 262144 >= globalBudget ) {
+	if ( assets.MemoryBytes( ) + libraryExtra + 262144 >= globalBudget ) {
 		common->Warning( "q3Convert: source archive metadata leaves no material working budget" );
 		return;
 	}
-	settings.limits.memoryLimit -= size_t( assets.MemoryBytes( ) + 262144 );
+	settings.limits.memoryLimit -= size_t( assets.MemoryBytes( ) + libraryExtra + 262144 );
 	materialPlan_t		 plan;
 	materialDiagnostic_t diagnostic;
 	if ( !PlanMaterial( source, shader, settings, plan, diagnostic ) ) {
@@ -133,7 +162,8 @@ static void ConvertMaterial( const idCmdArgs &args ) {
 		}
 	}
 	// Account for all held parser/planner state before reading a dependency buffer.
-	const uint64_t held = assets.MemoryBytes( ) + source.MemoryBytes( ) + uint64_t( shaderBytes.NumAllocated( ) ) +
+	const uint64_t held = assets.MemoryBytes( ) + libraryExtra + source.MemoryBytes( ) +
+						  uint64_t( shaderBytes.NumAllocated( ) ) +
 						  uint64_t( plan.stages.NumAllocated( ) ) * sizeof( materialStage_t ) + 262144;
 	if ( held >= globalBudget ) {
 		common->Warning( "q3Convert: material state exceeds the working-memory budget" );
@@ -516,7 +546,8 @@ void Convert_f( const idCmdArgs &args ) {
 		common->Printf( "q3Convert model|collision|scene <OS BSP path> <model index> <output stem>\n" );
 		common->Printf( "q3Convert extract <OS PK3 path> <logical member> <output stem>\n" );
 		common->Printf( "q3Convert shader-info <OS shader source path>\n" );
-		common->Printf( "q3Convert material <retail base directory> <shader member> <shader name> <output stem>\n" );
+		common->Printf(
+			"q3Convert material <retail base directory> <shader member or -> <shader name> <output stem>\n" );
 		common->Printf(
 			"Writes q3convert assets under fs_savepath; source materials and gameplay require conversion.\n" );
 		return;
