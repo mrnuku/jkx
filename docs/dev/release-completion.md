@@ -16,6 +16,10 @@ selection, Release builds and the hidden image-upload/recovery check pass.
 Broad rendered and platform coverage remain open. See
 [image-decoding evidence](bounded-jpeg-decoding.md).
 
+Native asset tools also have bounded TGA memory decoding with RLE, origin and
+alpha handling. Original CPU fixtures pass; converter/skybox integration remains
+in progress, and the ordinary runtime TGA loader is unchanged.
+
 ## JKX rebuild formatting foundation, developer-only
 
 Native source-light inspection now retains authored IDs, signed/zero brightness,
