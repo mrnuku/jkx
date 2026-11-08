@@ -1,4 +1,6 @@
 #include "Q3Shader.h"
+#include <math.h>
+#include <float.h>
 #include "../../framework/GameDirPolicy.h"
 
 namespace q3converter {
@@ -386,6 +388,65 @@ bool shaderView_t::CopyToken( int index, char *out, int capacity ) const {
 	}
 	memcpy( out, data + token->offset, token->length );
 	out[ token->length ] = '\0';
+	return true;
+}
+
+bool shaderView_t::Number( int index, float &value ) const {
+	const shaderToken_t *token = Token( index );
+	if ( token == NULL || token->kind != SHADER_TEXT || token->length < 1 || token->length > 128 ) {
+		return false;
+	}
+	const char *text	 = TokenData( index );
+	int			cursor	 = 0;
+	bool		negative = false;
+	if ( text[ cursor ] == '+' || text[ cursor ] == '-' ) {
+		negative = text[ cursor++ ] == '-';
+	}
+	double number = 0;
+	int	   digits = 0;
+	while ( cursor < token->length && text[ cursor ] >= '0' && text[ cursor ] <= '9' ) {
+		number = number * 10 + text[ cursor++ ] - '0';
+		++digits;
+	}
+	if ( cursor < token->length && text[ cursor ] == '.' ) {
+		++cursor;
+		double place = 0.1;
+		while ( cursor < token->length && text[ cursor ] >= '0' && text[ cursor ] <= '9' ) {
+			number += double( text[ cursor++ ] - '0' ) * place;
+			place *= 0.1;
+			++digits;
+		}
+	}
+	if ( digits == 0 ) {
+		return false;
+	}
+	if ( cursor < token->length && ( text[ cursor ] == 'e' || text[ cursor ] == 'E' ) ) {
+		++cursor;
+		bool inverse = false;
+		if ( cursor < token->length && ( text[ cursor ] == '+' || text[ cursor ] == '-' ) ) {
+			inverse = text[ cursor++ ] == '-';
+		}
+		const int first	   = cursor;
+		int		  exponent = 0;
+		while ( cursor < token->length && text[ cursor ] >= '0' && text[ cursor ] <= '9' ) {
+			exponent = exponent * 10 + text[ cursor++ ] - '0';
+			if ( exponent > 128 ) {
+				return false;
+			}
+		}
+		if ( cursor == first ) {
+			return false;
+		}
+		number *= pow( 10.0, inverse ? -exponent : exponent );
+	}
+	if ( number > FLT_MAX ) {
+		return false;
+	}
+	const float result = float( negative ? -number : number );
+	if ( cursor != token->length || !bspView_t::FloatIsFinite( result ) ) {
+		return false;
+	}
+	value = result;
 	return true;
 }
 

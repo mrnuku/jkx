@@ -127,7 +127,7 @@ def main() -> int:
         if path.is_symlink() or not path.resolve().is_relative_to(ROOT / ".tmp"):
             raise ValueError("Unexpected fixture output directory")
     stems = [STEM, "q3_bound_missing", "q3_bound_unsupported", "q3_bound_existing", "q3_bound_implicit",
-             "q3_bound_feedback", "q3_implicit_direct"]
+             "q3_bound_feedback", "q3_implicit_direct", "q3_effect_glass", "q3_effect_floor", "q3_effect_constant"]
     for stem in stems:
         for directory in ("maps/q3convert", "models/q3convert", "materials/q3convert", "source/q3convert"):
             parent = game / directory
@@ -169,7 +169,14 @@ def main() -> int:
                           "q3map_nolightmap\nq3map_surfacelight 80\n"
                           "{map $lightmap}\n{map textures/panel.tga blendFunc filter}\n}\n"
                           "textures/fixture/cutout {{map textures/panel.tga alphaFunc GE128}}\n"
-                          "textures/fixture/unsupported {{animMap 2 textures/panel.tga textures/panel.tga}}\n")
+                          "textures/fixture/unsupported {{animMap 2 textures/panel.tga textures/panel.tga}}\n"
+                          "textures/fixture/glass {\nsurfaceparm trans\n"
+                          "{map textures/panel.tga blendFunc GL_ZERO GL_ONE_MINUS_SRC_COLOR}\n"
+                          "{map textures/absent_environment.tga blendFunc add tcGen environment}\n"
+                          "{map textures/panel.tga blendFunc blend}\n}\n"
+                          "textures/fixture/floor {\n{map $lightmap}\n{map textures/panel.tga blendFunc filter}\n"
+                          "{map textures/absent_environment.tga blendFunc GL_SRC_ALPHA GL_ONE detail alphaGen const .25 tcGen environment}\n}\n"
+                          "textures/fixture/constant {{map textures/panel.tga rgbGen const (.5 1 .25) alphaGen const .5 blendFunc blend}}\n")
         archive.writestr("textures/panel.tga", panel)
         # A readable image must not hide an unsupported explicit shader.
         archive.writestr("textures/fixture/unsupported.tga", panel)
@@ -188,6 +195,8 @@ def main() -> int:
     for source, stem in zip(inputs[:3]+inputs[:1]+inputs[3:5], stems[:6]):
         commands += ["+q3Convert", "scene", str(source), "0", stem, str(scratch)]
     commands += ["+q3Convert", "material", str(scratch), "-", "textures/panel", "q3_implicit_direct"]
+    for effect in ("glass", "floor", "constant"):
+        commands += ["+q3Convert", "material", str(scratch), "-", "textures/fixture/"+effect, "q3_effect_"+effect]
     for stem in (STEM, "q3_bound_implicit", "q3_bound_feedback"):
         commands += ["+touchModel", f"models/q3convert/{stem}.lwo", "+printModel", f"models/q3convert/{stem}.lwo"]
     commands += ["+quit"]
@@ -243,6 +252,27 @@ def main() -> int:
     wood = (game / "materials/q3convert/q3_bound_feedback_m2.mtr").read_text()
     if "\nwood\n" not in wood or "\nmetal\n" in wood:
         raise AssertionError("Compiled surface metadata did not override source shader feedback")
+    effects = {effect: (game / f"materials/q3convert/q3_effect_{effect}.mtr").read_text()
+               for effect in ("glass", "floor", "constant")}
+    if "blend gl_zero, gl_one_minus_src_color" not in effects["glass"] or "translucent" not in effects["glass"]:
+        raise AssertionError("Glass attenuation or transparent coverage changed")
+    if "blend specularmap" not in effects["glass"] or "absent_environment" in effects["glass"]:
+        raise AssertionError("Glass environment replacement did not use native specular")
+    floor = effects["floor"]
+    gain = float(re.search(r"\bred\s+([0-9.eE+-]+)", floor).group(1))
+    if abs(gain-.06*63/255) > 1e-7 or floor.count("blend specularmap") != 1 or "translucent" in floor:
+        raise AssertionError("Floor detail/specular replacement or byte alpha conversion incorrect")
+    if "absent_environment" in floor or "blend diffusemap" not in floor:
+        raise AssertionError("Environment approximation removed native diffuse receiver")
+    constant = effects["constant"]
+    alpha = float(re.search(r"\balpha\s+([0-9.eE+-]+)", constant).group(1))
+    if abs(alpha-127/255) > 1e-7 or "translucent" not in constant:
+        raise AssertionError("Constant alpha byte conversion or blending changed")
+    for effect in effects:
+        if f"generated native material textures/q3convert/q3_effect_{effect}/material" not in text:
+            raise AssertionError("Effect did not pass native declaration validation")
+        if (game / f"textures/q3convert/q3_effect_{effect}/image_1.tga").exists():
+            raise AssertionError("Environment proxy copied an unused image")
     for stem in stems[1:4]:
         for directory in ("materials/q3convert", "source/q3convert", "models/q3convert"):
             if list((game / directory).glob(stem+"*")):
@@ -277,6 +307,7 @@ def main() -> int:
     outputs += [game / "models/q3convert/q3_bound_implicit.lwo",
                 game / "source/q3convert/q3_bound_implicit_m1.image", game / "source/q3convert/q3_implicit_direct.image"]
     outputs += [game / "models/q3convert/q3_bound_feedback.lwo"]
+    outputs += [game / f"materials/q3convert/q3_effect_{effect}.mtr" for effect in effects]
     report = {"schema": 1, "passed": True, "scope": "Native scene material binding and dmap; no gameplay or rendered qualification",
               "clientSha256": digest(client), "inputs": before, "outputs": {str(path): digest(path) for path in outputs}}
     (scratch / "report.json").write_text(json.dumps(report, indent=2)+"\n", encoding="utf-8")
