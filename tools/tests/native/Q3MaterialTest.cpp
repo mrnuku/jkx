@@ -320,6 +320,50 @@ int MaterialFixtures( ) {
 	Check( PlanMaterial( source, 0, settings, plan, diagnostic ) && !plan.sourceWaveDeform && !plan.sourceWater &&
 			   !plan.sourceSeeThroughSort && !plan.sourceNoVertexShadows,
 		   "material source policies leaked between plans" );
+	const unsigned char skies[] =
+		"textures/sky {\nsurfaceparm sky\nnotc\nq3map_sun 1 .5 .25 100 0 90\nskyParms textures/sky/day 512 -\n}\n"
+		"textures/clouds {\nsurfaceparm sky\nskyParms textures/sky/day 512 -\n{map clouds.tga}\n}\n"
+		"textures/missing {\nsurfaceparm sky\n}\n"
+		"textures/inner {\nskyParms textures/sky/day 512 textures/sky/inner\n}\n"
+		"textures/negative {\nskyParms textures/sky/day -1 -\n}\n"
+		"textures/normal {\nnotc\n{map panel.tga}\n}";
+	Check( source.Open( skies, sizeof( skies ) ) && PlanMaterial( source, 0, settings, plan, diagnostic ) &&
+			   plan.sourceSky && plan.sourceNoCompression && plan.stages.Num( ) == 0 && plan.sourceCloudHeight == 512 &&
+			   plan.noShadows && plan.nonSolid && strcmp( plan.skyBox, "textures/sky/day" ) == 0 &&
+			   plan.retainedLightingLines == 1,
+		   "sky plan lost authored projection/lighting metadata" );
+	const char	  *cube[ 6 ] = { "textures/test/cube_forward.tga", "textures/test/cube_back.tga",
+								 "textures/test/cube_left.tga",	   "textures/test/cube_right.tga",
+								 "textures/test/cube_up.tga",	   "textures/test/cube_down.tga" };
+	materialFile_t sky;
+	Check( WriteMaterial( source, plan, "textures/test/sky", cube, sky, settings, diagnostic ),
+		   "native sky write failed" );
+	sky.bytes.Append( 0 );
+	const char *skyText = reinterpret_cast<const char *>( sky.bytes.Ptr( ) );
+	Check( strstr( skyText, "cameraCubeMap \"textures/test/cube\"\ntexgen skybox" ) &&
+			   strstr( skyText, "forceHighQuality\n" ) && !strstr( skyText, "diffusemap" ) &&
+			   !strstr( skyText, "bumpmap" ) && strstr( skyText, "noShadows\n" ),
+		   "sky generated a lit 2D receiver" );
+	const char *invalidCube[ 6 ];
+	for ( int i = 0; i < 6; ++i ) {
+		invalidCube[ i ] = cube[ i ];
+	}
+	invalidCube[ 2 ] = "textures/test/other_left.tga";
+	materialFile_t invalidSky;
+	Check( !WriteMaterial( source, plan, "textures/test/sky", invalidCube, invalidSky, settings, diagnostic ) &&
+			   invalidSky.bytes.Num( ) == 0,
+		   "mismatched cube roots emitted partial material" );
+	Check( SourceSkyFaceName( -1 ) == NULL && NativeSkyFaceName( 6 ) == NULL &&
+			   strcmp( SourceSkyFaceName( 0 ), "rt" ) == 0 && strcmp( NativeSkyFaceName( 0 ), "forward" ) == 0 &&
+			   strcmp( SourceSkyFaceName( 3 ), "ft" ) == 0 && strcmp( NativeSkyFaceName( 3 ), "right" ) == 0,
+		   "source/native sky face ordering changed" );
+	for ( int i = 1; i < 5; ++i ) {
+		Check( !PlanMaterial( source, i, settings, plan, diagnostic ) && !plan.valid,
+			   "unsupported cloud, missing/inner cube or malformed height silently accepted" );
+	}
+	Check( PlanMaterial( source, 5, settings, plan, diagnostic ) && !plan.sourceSky && plan.skyBox[ 0 ] == '\0' &&
+			   plan.sourceNoCompression,
+		   "sky state leaked to a regular uncompressed material" );
 	if ( failures == 0 ) {
 		printf( "Native material fixtures passed\n" );
 	}

@@ -1918,6 +1918,12 @@ profiles where appropriate; no wholesale merge or unmeasured lighting reset.
   target cases requiring an explicit policy; native light export, switch behavior,
   surface/sun generation, ray trimming and grids remain open. See
   [retained-light evidence](q3-converter-retained-lights.md).
+  Stage-less authored sky cubes now export through bounded JPEG/TGA decoding to
+  native Q4 camera cubemaps, with face provenance and explicit fallback/failure
+  handling. Original pixel/export/compiler fixtures and the real Kejim sky upload
+  pass; planning supports 2,182 retail shader records. Rendered orientation,
+  clouds, stretch semantics and full scenes remain open. See
+  [native sky evidence](q3-converter-native-sky.md).
 
 ## Plan archive and traceability
 
