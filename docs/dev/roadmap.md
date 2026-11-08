@@ -1826,6 +1826,11 @@ profiles where appropriate; no wholesale merge or unmeasured lighting reset.
   pass with accepted JKX metadata and quiet CFG. Scene/collision serialization,
   materials and converted-map gameplay remain open; see
   [native export evidence](q3-converter-native-export.md).
+  Native `collision`/diagnostic `scene` export now emits brushDef3 collision,
+  explicitly separated helper-material policies and optional model references.
+  Fixtures and a closed-room native dmap/flood/collision check pass. Source
+  portals, entities, patch collision, materials and retail-map qualification
+  remain open; see [native map evidence](q3-converter-native-map.md).
 
 ## Plan archive and traceability
 
