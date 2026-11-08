@@ -2593,8 +2593,6 @@ if cpp.get_argument_syntax() == 'msvc'
   shared_cpp_args += [
     '/J',
     '/FS',
-    '/source-charset:windows-1252',
-    '/execution-charset:windows-1252',
     '/Zc:strictStrings-',
     '/we4302', # pointer truncation
     '/we4311', # pointer truncation through an integer
@@ -2612,7 +2610,12 @@ if cpp.get_argument_syntax() == 'msvc'
     ]
     shared_cpp_args += cleaned_windows_x64_warning_errors
   endif
-  shared_c_args += ['/FS', '/source-charset:windows-1252', '/execution-charset:windows-1252']
+  shared_c_args += ['/FS']
+  # clang-cl accepts MSVC argument syntax but not Windows-1252 charset switches.
+  if is_msvc
+    shared_cpp_args += ['/source-charset:windows-1252', '/execution-charset:windows-1252']
+    shared_c_args += ['/source-charset:windows-1252', '/execution-charset:windows-1252']
+  endif
 
   # Keep narrowly scoped suppressions for legacy C/C++ constructs. Pointer/
   # integer size diagnostics remain enabled so Win64 truncations cannot hide.
