@@ -49,12 +49,20 @@ runtime installation was involved.
 and is registered as the opt-in build's `jkx-native-module` test. It rejects missing
 or ambiguous module files, symlinks, stale staged identities, wrong manifests,
 failed native loads and API mismatches rather than using a base-module fallback.
-Five failure fixtures in `tools/tests/jkx_mod_packaging.py` also pass: missing
+Six failure fixtures in `tools/tests/jkx_mod_packaging.py` also pass: missing
 modules cannot fall back to base content, ambiguous architectures are rejected,
 stale staged bytes and wrong manifests do not load, and a failed native probe
 cannot qualify the package. The install plan contains only the native module
 and manifest under jkx, with no stamps or import libraries. The existing engine's
 general mod-loader fallback policy is unchanged.
+
+A subsequent hidden native-tool session exposed an incomplete manifest: the
+engine rejected the mod for a missing `releaseDate` and used its normal base-game
+fallback. That session is not JKX runtime qualification. The generated manifest
+now supplies all six fields required by the engine. Packaging checks reject
+missing, empty and non-string metadata before attempting a DLL load. This closes
+the manifest validation gap in the original export-only probe; an engine-selected
+converted map remains a separate gate.
 
 Native Linux/macOS builds, an engine-selected JKX module entering a converted map,
 converted-content packaging, full no-STL game audit and campaign behavior remain
