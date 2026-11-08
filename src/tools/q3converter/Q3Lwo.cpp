@@ -128,10 +128,10 @@ static int StringBytes( const char *value ) {
 	return ( length + 2 ) & ~1;
 }
 
-static bool MaterialName( const char *prefix, const bspShader_t &shader, char *out ) {
+static bool MaterialName( const char *prefix, const char *name, char *out ) {
 	int used = 0;
 	for ( int source = 0; source < 2; ++source ) {
-		const char *text = source == 0 ? prefix : shader.name;
+		const char *text = source == 0 ? prefix : name;
 		if ( text == NULL ) {
 			return false;
 		}
@@ -218,6 +218,11 @@ bool WriteLwoModel( const bspView_t &bsp, int modelIndex, idFile &file, const lw
 		return false;
 	}
 	const int	   shaderCount = bsp.RecordCount( LUMP_SHADERS );
+	if ( ( settings.materialNames != NULL && settings.materialNameCount != shaderCount ) ||
+		 ( settings.materialNames == NULL && settings.materialNameCount != 0 ) ) {
+		report.error = LWO_BAD_MATERIAL;
+		return false;
+	}
 	const int	   tagCapacity = shaderCount < 65535 ? shaderCount : 65535;
 	const uint64_t overhead	   = sizeof( lwoWriter_t ) + 4096 + uint64_t( model.surfaceCount ) * sizeof( surface_t ) +
 								 uint64_t( shaderCount ) * sizeof( int ) +
@@ -258,7 +263,10 @@ bool WriteLwoModel( const bspView_t &bsp, int modelIndex, idFile &file, const lw
 			}
 			material_t &tag = tags[ tagCount ];
 			memset( tag.name, 0, sizeof( tag.name ) );
-			if ( !MaterialName( settings.materialPrefix, mesh.shader, tag.name ) ) {
+			const char *prefix = settings.materialNames != NULL ? "" : settings.materialPrefix;
+			const char *name =
+				settings.materialNames != NULL ? settings.materialNames[ mesh.source.shader ] : mesh.shader.name;
+			if ( !MaterialName( prefix, name, tag.name ) ) {
 				report.error = LWO_BAD_MATERIAL;
 				return false;
 			}
