@@ -1808,6 +1808,11 @@ profiles where appropriate; no wholesale merge or unmeasured lighting reset.
   progress/cancellation supported and diagnostics actionable. Integrate through
   jkx after converter operations and native output are qualified; no standalone
   executable, placeholder console command or UI shell alone closes this gate.
+  The first native RBSP component is implemented with actual idList scratch
+  storage and no STL/inferred types. Native malformed-input/lighting-preservation
+  fixtures pass, and all 45 JK2/57 JK3 installed BSPs validate against their
+  recorded identities. Geometry/native scene export remains open. See
+  [reader evidence](q3-converter-native-reader.md).
 
 ## Plan archive and traceability
 

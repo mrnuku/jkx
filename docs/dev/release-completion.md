@@ -31,6 +31,11 @@ its own DLL and stages it in the mod directory. Windows Release compilation and
 a real native API-export probe pass. Engine map loading and rebuilt JK gameplay
 remain unqualified; this is developer infrastructure, not a playable release.
 
+The integrated converter now has a bounded native Raven BSP reader preserving
+the original spatial and lighting payloads. Native fixtures and the 102-map
+installed-source sweep pass. This qualifies structural input handling only;
+native scene export and rebuilt gameplay remain open.
+
 ## Release-status reconciliation, 23 October 2026
 
 - [x] Verify GitHub's latest release and public release list identify 0.13.2;

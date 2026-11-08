@@ -68,6 +68,7 @@ ENGINE_SOURCE_GLOBS = [
     "renderer/OpenGL/*.cpp",
     "tools/compilers/aas/*.cpp",
     "tools/compilers/dmap/*.cpp",
+    "tools/q3converter/*.cpp",
     "tools/leveleditor/*.cpp",
     "sound/*.cpp",
     "sound/OpenAL/*.cpp",
