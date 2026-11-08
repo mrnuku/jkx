@@ -31,7 +31,7 @@ For player-facing setup instructions, see [../user/input-settings.md](../user/in
 
 | Area | Coverage | Result | Notes |
 |---|---|---|---|
-| Console input | Toggle key, enter/submit, tab-complete, history, paging, backspace, ctrl shortcuts | Pass | `SE_KEY` + `SE_CHAR` paths align for core behavior, and `Sys_GetConsoleKey` now follows the active SDL3 layout for the grave/console scancode. |
+| Console input | Toggle key, enter/submit, tab-complete, history, paging, backspace, ctrl shortcuts | Pass | `SE_KEY` + `SE_CHAR` paths align for core behavior, and the physical grave scancode has a reserved console identity independent of translated text. |
 | GUI edit fields | Backspace/delete, cursor movement, enter handling, ctrl-h/ctrl-a/ctrl-e style chars | Pass | Backspace regression fixed via control-char synthesis on keydown. |
 | Chat input | Text entry/editing in GUI-driven chat fields | Pass (stock single-byte/control) | SDL text input is decoded as complete codepoints before the stock Quake 4 bitmap-font range is enforced; unsupported commits are ignored instead of corruptly narrowed, and control chars remain restored on keydown. |
 | Binds | Key-down bind execution in session loop (including function keys and mouse/wheel) | Pass | Printable `SE_KEY` values come from SDL3's current-layout keycode translation for ASCII plus the reserved Latin-1 keynums (`K_TILDE_N`, `K_SUPERSCRIPT_TWO`, ...); all other layout-specific keycodes fall back to physical-scancode (US-position) mapping so they can never collide with the special-key space at 127-253 (previously German `ü` mapped onto `K_PRINT_SCR`). |
@@ -57,3 +57,18 @@ For player-facing setup instructions, see [../user/input-settings.md](../user/in
 2. Validate Linux X11/XWayland/Wayland mouse capture with at least one high-DPI mouse and one device exposing buttons beyond `MOUSE5`.
 3. Continue macOS SDL3 keyboard/edit-field, controller hotplug/rumble, multi-button mouse, and trackpad scrolling signoff on hardware; then repeat the native Cocoa fallback keyboard/mouse smoke pass when that comparison path changes.
 4. Decide whether future non-Latin-1 keyboard support should extend the legacy keynum/bind system beyond the current 8-bit printable-key range.
+
+## Hungarian console-key correction (7 November 2026)
+
+The SDL3 console now reserves only the physical US backtick position (Hungarian
+`0` left of `1`). It no longer translates that key into the character `0` when
+checking unrelated key events or committed text. Hungarian `ö` no longer toggles
+the console, and committed numpad `0` is accepted. Other layout text, number keys,
+and numpad navigation identities remain unchanged.
+
+The generated native console harness executes production scancode and console-key
+functions against English, Hungarian and German-style mappings. Desktop and
+Android native targets pass, as does `sdl3_input_parity.py`. The Release client
+builds and is staged to the stable runtime paths. Physical Hungarian-keyboard
+interaction still requires user confirmation; the harness does not inject OS
+keyboard events.

@@ -213,7 +213,10 @@ void GL_Cull( int cullType ) {
 	if ( cullType == CT_TWO_SIDED ) {
 		glDisable( GL_CULL_FACE );
 	} else  {
-		if ( backEnd.glState.faceCulling == CT_TWO_SIDED ) {
+		// BeginDrawingView invalidates this cache after UI/subview work.
+		// Unknown state may have culling disabled; restore it before depth
+		// fill, otherwise backfaces occlude receivers which lighting culls.
+		if ( backEnd.glState.faceCulling == CT_TWO_SIDED || backEnd.glState.faceCulling < 0 ) {
 			glEnable( GL_CULL_FACE );
 		}
 
