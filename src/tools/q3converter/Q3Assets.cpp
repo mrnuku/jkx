@@ -103,6 +103,85 @@ bool assetSet_t::Image( const char *name, assetReference_t &out ) const {
 	return false;
 }
 
+static bool Matches( const char *name, const char *directory, const char *extension ) {
+	const size_t prefix = strlen( directory );
+	const size_t suffix = strlen( extension );
+	const size_t length = strlen( name );
+	return length > prefix + suffix + 1 && memcmp( name, directory, prefix ) == 0 && name[ prefix ] == '/' &&
+		   strchr( name + prefix + 1, '/' ) == NULL && strcmp( name + length - suffix, extension ) == 0;
+}
+
+static int CompareReferences( const assetReference_t *first, const assetReference_t *second ) {
+	const int name = strcmp( first->name, second->name );
+	return name != 0 ? name : first->archive - second->archive;
+}
+
+bool assetSet_t::List( const char *directory, const char *extension, idList<assetReference_t> &out,
+					   const bspSettings_t &limits ) {
+	out.Clear( );
+	diagnostic = archiveDiagnostic_t( );
+	char prefix[ 512 ];
+	char suffix[ 512 ];
+	if ( !archiveView_t::Normalize( directory, prefix ) || !archiveView_t::Normalize( extension, suffix ) ||
+		 suffix[ 0 ] != '.' || strchr( suffix, '/' ) != NULL ) {
+		diagnostic.error = ARCHIVE_BAD_PATH;
+		return false;
+	}
+	int count = 0;
+	for ( int pass = 0; pass < 2; ++pass ) {
+		int next = 0;
+		for ( int i = 0; i < archives.Num( ); ++i ) {
+			for ( int j = 0; j < archives[ i ]->Count( ); ++j ) {
+				if ( diagnostic.references >= limits.maximumReferences ||
+					 ( limits.cancelled != NULL && limits.cancelled( limits.context ) ) ) {
+					diagnostic.error =
+						diagnostic.references >= limits.maximumReferences ? ARCHIVE_WORK_LIMIT : ARCHIVE_CANCELLED;
+					out.Clear( );
+					return false;
+				}
+				++diagnostic.references;
+				const archiveEntry_t *entry = archives[ i ]->Entry( j );
+				if ( !Matches( entry->name, prefix, suffix ) ) {
+					continue;
+				}
+				if ( pass == 0 ) {
+					++count;
+				} else {
+					assetReference_t &reference = out[ next++ ];
+					reference.archive			= i;
+					reference.entry				= j;
+					memcpy( reference.name, entry->name, sizeof( reference.name ) );
+				}
+			}
+		}
+		if ( pass == 0 ) {
+			// Charge a conservative comparison bound before the native list sort.
+			const uint64_t sortWork = uint64_t( count ) * 32;
+			if ( sortWork > limits.maximumReferences - diagnostic.references ) {
+				diagnostic.error = ARCHIVE_WORK_LIMIT;
+				return false;
+			}
+			diagnostic.references += sortWork;
+			const uint64_t memory = MemoryBytes( ) + uint64_t( count + 16 ) * sizeof( assetReference_t ) + 4096;
+			if ( memory > limits.memoryLimit ) {
+				diagnostic.error = ARCHIVE_MEMORY_LIMIT;
+				return false;
+			}
+			diagnostic.peakMemoryBytes = memory;
+			out.SetNum( count );
+		}
+	}
+	out.Sort( CompareReferences );
+	int retained = 0;
+	for ( int i = 0; i < out.Num( ); ++i ) {
+		if ( i + 1 == out.Num( ) || strcmp( out[ i ].name, out[ i + 1 ].name ) != 0 ) {
+			out[ retained++ ] = out[ i ];
+		}
+	}
+	out.SetNum( retained, false );
+	return true;
+}
+
 bool assetSet_t::Read( const assetReference_t &reference, idList<unsigned char> &out, uint64_t byteLimit ) {
 	out.Clear( );
 	diagnostic = archiveDiagnostic_t( );

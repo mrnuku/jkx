@@ -1,5 +1,6 @@
 #include "src/tools/q3converter/Q3Assets.h"
 #include "src/tools/q3converter/Q3Material.h"
+#include "src/tools/q3converter/Q3ShaderLibrary.h"
 #include "src/idlib/CryptoHash.h"
 
 using namespace q3converter;
@@ -173,4 +174,67 @@ int AssetFixture( const char *first, const char *second, const char *image ) {
 	printf( "{\"ok\":%s,\"archive\":%d,\"builtin\":%s,\"sha256\":\"%s\"}\n", ok ? "true" : "false", reference.archive,
 			reference.builtin ? "true" : "false", hash );
 	return ok ? 0 : 1;
+}
+
+int LibraryFixture( int argc, char **argv ) {
+	assetSet_t assets;
+	for ( int i = 6; i < argc; ++i ) {
+		if ( !assets.Add( argv[ i ], Length( argv[ i ] ) ) ) {
+			return 2;
+		}
+	}
+	librarySettings_t settings;
+	settings.shaders.limits.memoryLimit		  = size_t( strtoull( argv[ 2 ], NULL, 10 ) );
+	settings.shaders.limits.maximumReferences = strtoull( argv[ 3 ], NULL, 10 );
+	if ( strcmp( argv[ 4 ], "cancel" ) == 0 ) {
+		settings.shaders.limits.cancelled = Cancel;
+	} else if ( strcmp( argv[ 4 ], "files" ) == 0 ) {
+		settings.maximumFiles = 0;
+	} else if ( strcmp( argv[ 4 ], "definitions" ) == 0 ) {
+		settings.maximumDefinitions = 0;
+	}
+	shaderLibrary_t			   library;
+	const bool				   ok		  = library.Open( assets, settings );
+	const int				   selected	  = library.Find( argv[ 5 ] );
+	const libraryDefinition_t *definition = library.Definition( selected );
+	const libraryFile_t		  *file		  = definition != NULL ? library.File( definition->file ) : NULL;
+	int						   matches	  = 0;
+	for ( int index = selected; index >= 0; index = library.Find( argv[ 5 ], index ) ) {
+		++matches;
+	}
+	char hash[ 65 ] = { 0 };
+	if ( file != NULL ) {
+		const shaderRecord_t *record = file->view.Shader( definition->shader );
+		unsigned char		  digest[ 32 ];
+		idCrypto::SHA256( file->bytes.Ptr( ) + record->offset, size_t( record->length ), digest );
+		const char *hex = "0123456789abcdef";
+		for ( int i = 0; i < 32; ++i ) {
+			hash[ i * 2 ]	  = hex[ digest[ i ] >> 4 ];
+			hash[ i * 2 + 1 ] = hex[ digest[ i ] & 15 ];
+		}
+	}
+	int planned = 0;
+	for ( int i = 0; i < library.Count( ); ++i ) {
+		const libraryDefinition_t *candidate = library.Definition( i );
+		const libraryFile_t		  *owner	 = library.File( candidate->file );
+		materialPlan_t			   plan;
+		materialDiagnostic_t	   diagnostic;
+		if ( PlanMaterial( owner->view, candidate->shader, materialSettings_t( ), plan, diagnostic ) ) {
+			++planned;
+		}
+	}
+	// The library owns its immutable bytes and views, not handles into assetSet.
+	assets.Close( );
+	const bool owned = file == NULL || file->view.IsValid( );
+	printf( "{\"ok\":%s,\"error\":%d,\"files\":%d,\"definitions\":%d,\"duplicates\":%d,\"matches\":%d,"
+			"\"selectedFile\":\"%s\",\"selectedShader\":%d,\"sha256\":\"%s\",\"planned\":%d,\"owned\":%s,"
+			"\"references\":%llu,\"peakMemoryBytes\":%llu}\n",
+			ok ? "true" : "false", int( library.Diagnostic( ).error ), library.FileCount( ), library.Count( ),
+			library.DuplicateCount( ), matches, file != NULL ? file->source.name : "",
+			definition != NULL ? definition->shader : -1, hash, planned, owned ? "true" : "false",
+			static_cast<unsigned long long>( library.Diagnostic( ).references ),
+			static_cast<unsigned long long>( library.Diagnostic( ).peakMemoryBytes ) );
+	library.Close( );
+	Check( !library.IsValid( ) && library.Count( ) == 0 && library.File( 0 ) == NULL, "library close retained views" );
+	return ok && owned && failures == 0 ? 0 : 1;
 }

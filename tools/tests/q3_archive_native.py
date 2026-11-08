@@ -83,6 +83,49 @@ class ArchiveTests(unittest.TestCase):
         self.assertEqual(result["sha256"], hashlib.sha256(b"last").hexdigest())
         self.assertEqual(self.inspect("textures/empty.tga")["sha256"], hashlib.sha256(b"").hexdigest())
 
+    def library(self, *archives, name="textures/shared", memory=512*1024*1024,
+                work=64*1024*1024, mode="none", passed=True):
+        original = [path.read_bytes() for path in archives]
+        child = subprocess.run([str(READER), "--library", str(memory), str(work), mode, name,
+                                *map(str, archives)], capture_output=True, text=True, timeout=20)
+        self.assertEqual(child.returncode, 0 if passed else 1, child.stdout + child.stderr)
+        result = json.loads(child.stdout)
+        self.assertIs(result["ok"], passed)
+        self.assertEqual([path.read_bytes() for path in archives], original)
+        if not passed:
+            self.assertEqual((result["files"], result["definitions"]), (0, 0))
+        return result
+
+    def test_shader_library_precedence_and_ownership(self):
+        first = b"textures/shared {{map textures/first.tga}}"
+        second = b"textures/shared {{map textures/second.tga}}"
+        self.write_zip([("shaders/a.shader", first), ("shaders/z.shader", b"invalid overridden source"),
+                        ("shaders/nested/ignored.shader", b"invalid nested source")])
+        patch = self.path.with_name("patch.pk3")
+        with zipfile.ZipFile(patch, "w") as archive:
+            archive.writestr("SHADERS/Z.SHADER", second + b"\n" + first)
+        result = self.library(self.path, patch, name="TEXTURES\\SHARED")
+        self.assertEqual((result["files"], result["definitions"], result["duplicates"], result["matches"]),
+                         (2, 3, 2, 3))
+        self.assertEqual((result["selectedFile"], result["selectedShader"]), ("shaders/z.shader", 0))
+        self.assertEqual(result["sha256"], hashlib.sha256(second).hexdigest())
+        self.assertTrue(result["owned"])
+        self.assertEqual(self.library(self.path, patch, name="textures/absent")["matches"], 0)
+        self.assertEqual(self.library(self.path, patch), self.library(self.path, patch))
+        self.assertEqual(self.library(self.path, patch, work=result["references"]-1, passed=False)["error"], 6)
+
+    def test_shader_library_failures_and_limits(self):
+        self.write_zip([("shaders/a.shader", b"textures/shared {{map textures/a.tga}}")])
+        for options, error in (({"memory": 1024}, 4), ({"work": 0}, 6), ({"mode": "cancel"}, 7),
+                               ({"mode": "files"}, 5), ({"mode": "definitions"}, 5)):
+            with self.subTest(options=options):
+                self.assertEqual(self.library(self.path, passed=False, **options)["error"], error)
+        self.write_zip([("shaders/a.shader", b"textures/valid {{map a.tga}}"),
+                        ("shaders/z.shader", b"textures/shared {{map a.tga}")])
+        self.assertEqual(self.library(self.path, passed=False)["error"], 2)
+        self.write_zip([("shaders/a.shader", b"../unsafe {{map a.tga}}")])
+        self.assertEqual(self.library(self.path, passed=False)["error"], 3)
+
     def test_missing_and_corrupt(self):
         self.inspect(passed=False)
         self.path.write_bytes(b"not a zip" * 4)
