@@ -38,3 +38,18 @@ and asymmetric crossings, and rejects a compiled old-tolerance mutation. Both
 positive and negative controls passed with Windows Clang 22.1.3. Added this and
 the cull-state check to existing validation/CI entry points. No regenerated retail
 scene or interactive geometry qualification is claimed in this stage.
+
+## Integrated build and checker scope
+
+Revision `26627188` built and passed dependency validation for the Release client,
+dedicated server, GL renderer and both game DLLs through the Python entry point.
+Fresh clangd diagnostics reported zero errors for `tr_backend.cpp`,
+`facebsp.cpp` and the owning Windows SDL translation unit `win_sdl3.cpp`. The BSP
+file retains two existing warnings. `sdl3_backend.cpp` is included by platform
+translation units, not compiled independently: an inferred standalone command
+reported missing-type errors and is not an authoritative check.
+
+The 12 Python-entry tests passed. Documentation source links passed; generated
+HTML links were skipped because Python-Markdown is not installed. These are
+build/focused regression checks, not interactive map or lighting qualification.
+No runtime installation, retail modification or save migration was performed.
