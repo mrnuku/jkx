@@ -10,3 +10,13 @@
 
 // Windows GDI defines this macro in the real engine common header.
 #define PLANES 14
+
+// Filesystem service mock for the serializer TU. Engine compilation uses the
+// actual idFile class; converter containers and algorithms are never replaced.
+class idFile {
+public:
+	virtual ~idFile( ) {
+	}
+
+	virtual int Write( const void *buffer, int length ) = 0;
+};

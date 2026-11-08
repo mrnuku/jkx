@@ -1,5 +1,6 @@
 #include "src/tools/q3converter/Q3Bsp.h"
 #include "src/tools/q3converter/Q3Geometry.h"
+#include "src/tools/q3converter/Q3Lwo.h"
 #include "src/tools/q3converter/RavenFlags.h"
 
 using namespace q3converter;
@@ -393,6 +394,169 @@ static void TestCollisionGeometry( ) {
 		   "collision memory failure left partial data" );
 }
 
+class testFile_t : public idFile {
+public:
+	idList<unsigned char> bytes;
+	int					  quota = 16 * 1024 * 1024;
+
+	int Write( const void *buffer, int length ) override {
+		const int remaining = quota - bytes.Num( );
+		const int copied	= length < remaining ? length : remaining;
+		if ( copied <= 0 ) {
+			return 0;
+		}
+		const int old = bytes.Num( );
+		if ( old + copied > bytes.NumAllocated( ) ) {
+			int reserved = bytes.NumAllocated( ) * 2 + 16384;
+			if ( reserved < old + copied ) {
+				reserved = old + copied;
+			}
+			bytes.Resize( reserved );
+		}
+		bytes.SetNum( old + copied, false );
+		memcpy( bytes.Ptr( ) + old, buffer, copied );
+		return copied;
+	}
+};
+
+static uint32_t Big32( const unsigned char *p ) {
+	return ( uint32_t( p[ 0 ] ) << 24 ) | ( uint32_t( p[ 1 ] ) << 16 ) | ( uint32_t( p[ 2 ] ) << 8 ) | p[ 3 ];
+}
+
+static float BigFloat( const unsigned char *p ) {
+	const uint32_t bits = Big32( p );
+	float		   result;
+	memcpy( &result, &bits, 4 );
+	return result;
+}
+
+static const unsigned char *Chunk( const testFile_t &file, const char *id, int ordinal = 0 ) {
+	int offset = 12;
+	while ( offset + 8 <= file.bytes.Num( ) ) {
+		const uint32_t length = Big32( file.bytes.Ptr( ) + offset + 4 );
+		if ( length > uint32_t( file.bytes.Num( ) - offset - 8 ) ) {
+			return NULL;
+		}
+		if ( memcmp( file.bytes.Ptr( ) + offset, id, 4 ) == 0 && ordinal-- == 0 ) {
+			return file.bytes.Ptr( ) + offset + 8;
+		}
+		offset += 8 + int( length ) + int( length & 1 );
+	}
+	return NULL;
+}
+
+static bool CancelAfterWrite( void *context ) {
+	return static_cast<testFile_t *>( context )->bytes.Num( ) != 0;
+}
+
+static void TestLwoExport( ) {
+	fixture_t fixture;
+	PutFloat( fixture.lumps[ LUMP_VERTICES ].Ptr( ) + 80 + 4, 7 );
+	PutFloat( fixture.lumps[ LUMP_VERTICES ].Ptr( ) + 80 + 8, 11 );
+	fixture.lumps[ LUMP_VERTICES ][ 67 ] = 128;
+	idList<unsigned char>		bytes	 = fixture.Build( );
+	const idList<unsigned char> original = bytes;
+	bspView_t					bsp;
+	Check( bsp.Open( bytes.Ptr( ), bytes.Num( ) ), "LWO source rejected" );
+	testFile_t	output;
+	lwoReport_t report;
+	Check( WriteLwoModel( bsp, 0, output, lwoSettings_t( ), report ), "LWO export failed" );
+	Check( report.materials == 1 && report.vertices == 3 && report.triangles == 1, "LWO counts changed" );
+	Check( output.bytes.Num( ) > 12 && Big32( output.bytes.Ptr( ) + 4 ) == uint32_t( output.bytes.Num( ) - 8 ),
+		   "FORM length mismatch" );
+	Check( report.bytesWritten == uint64_t( output.bytes.Num( ) ), "LWO write accounting mismatch" );
+	const unsigned char *points = Chunk( output, "PNTS" );
+	const unsigned char *uv		= Chunk( output, "VMAP" );
+	const unsigned char *color	= Chunk( output, "VMAP", 1 );
+	const unsigned char *normal = Chunk( output, "VMAP", 2 );
+	Check( points && BigFloat( points + 12 + 4 ) == 11 && BigFloat( points + 12 + 8 ) == 7,
+		   "LWO axis conversion changed" );
+	Check( uv && memcmp( uv, "TXUV", 4 ) == 0 && BigFloat( uv + 16 ) == 1, "LWO V coordinate conversion changed" );
+	Check( color && memcmp( color, "RGBA", 4 ) == 0 && BigFloat( color + 26 ) == 128.0f / 255.0f,
+		   "LWO vertex alpha lost" );
+	Check( normal && memcmp( normal, "NORM", 4 ) == 0 && BigFloat( normal + 20 ) == 1, "LWO normal map lost" );
+	Check( memcmp( bytes.Ptr( ), original.Ptr( ), bytes.Num( ) ) == 0, "LWO export mutated BSP" );
+	testFile_t repeated;
+	Check( WriteLwoModel( bsp, 0, repeated, lwoSettings_t( ), report ) &&
+			   repeated.bytes.Num( ) == output.bytes.Num( ) &&
+			   memcmp( repeated.bytes.Ptr( ), output.bytes.Ptr( ), output.bytes.Num( ) ) == 0,
+		   "LWO export is nondeterministic" );
+	testFile_t shortWrite;
+	shortWrite.quota = 40;
+	Check( !WriteLwoModel( bsp, 0, shortWrite, lwoSettings_t( ), report ) && report.error == LWO_WRITE_ERROR &&
+			   report.bytesWritten == 40,
+		   "short write accepted" );
+	lwoSettings_t settings;
+	settings.outputLimit = 100;
+	testFile_t untouched;
+	Check( !WriteLwoModel( bsp, 0, untouched, settings, report ) && report.error == LWO_FORMAT_LIMIT &&
+			   untouched.bytes.Num( ) == 0,
+		   "output limit failed after writing" );
+	settings							 = lwoSettings_t( );
+	settings.geometry.limits.memoryLimit = bytes.Num( );
+	Check( !WriteLwoModel( bsp, 0, untouched, settings, report ) && report.error == LWO_MEMORY_LIMIT,
+		   "LWO memory budget ignored" );
+	settings				= lwoSettings_t( );
+	settings.materialPrefix = "../outside/";
+	Check( !WriteLwoModel( bsp, 0, untouched, settings, report ) && report.error == LWO_BAD_MATERIAL &&
+			   untouched.bytes.Num( ) == 0,
+		   "unsafe material identity accepted" );
+}
+
+static void TestLwoLargeIndices( ) {
+	fixture_t fixture;
+	fixture.Allocate( LUMP_VERTICES, 0xff01 * 80 );
+	PutInt( fixture.lumps[ LUMP_SURFACES ].Ptr( ) + 16, 0xff01 );
+	PutInt( fixture.lumps[ LUMP_INDICES ].Ptr( ), 0xff00 );
+	idList<unsigned char> bytes = fixture.Build( );
+	bspView_t			  bsp;
+	Check( bsp.Open( bytes.Ptr( ), bytes.Num( ) ), "large-index BSP rejected" );
+	testFile_t	output;
+	lwoReport_t report;
+	Check( WriteLwoModel( bsp, 0, output, lwoSettings_t( ), report ), "large-index LWO failed" );
+	const unsigned char *polygons = Chunk( output, "POLS" );
+	Check( polygons && Big32( polygons + 6 ) == 0xff00ff00u, "LWO VX boundary encoded incorrectly" );
+	testFile_t	  cancelled;
+	lwoSettings_t settings;
+	settings.geometry.limits.cancelled = CancelAfterWrite;
+	settings.geometry.limits.context   = &cancelled;
+	Check( !WriteLwoModel( bsp, 0, cancelled, settings, report ) && report.geometry.error == GEOMETRY_CANCELLED &&
+			   cancelled.bytes.Num( ) > 0,
+		   "mid-stream cancellation ignored" );
+}
+
+static void TestLwoMaterialIdentity( ) {
+	fixture_t	   fixture;
+	unsigned char *shaders = fixture.Allocate( LUMP_SHADERS, 144 );
+	memcpy( shaders, "Textures/Test/Lamp", sizeof( "Textures/Test/Lamp" ) );
+	memcpy( shaders + 72, "textures/test/lamp", sizeof( "textures/test/lamp" ) );
+	const idList<unsigned char> originalSurface = fixture.lumps[ LUMP_SURFACES ];
+	unsigned char			   *surfaces		= fixture.Allocate( LUMP_SURFACES, 296 );
+	memcpy( surfaces, originalSurface.Ptr( ), 148 );
+	memcpy( surfaces + 148, originalSurface.Ptr( ), 148 );
+	PutInt( surfaces + 148, 1 );
+	PutInt( fixture.lumps[ LUMP_MODELS ].Ptr( ) + 28, 2 );
+	idList<unsigned char> bytes = fixture.Build( );
+	bspView_t			  bsp;
+	Check( bsp.Open( bytes.Ptr( ), bytes.Num( ) ), "material identity fixture rejected" );
+	testFile_t	file;
+	lwoReport_t report;
+	Check( WriteLwoModel( bsp, 0, file, lwoSettings_t( ), report ) && report.materials == 1,
+		   "canonical material identity was not deduplicated" );
+	memset( shaders + 72, 0, 64 );
+	memcpy( shaders + 72, "textures/aaa", sizeof( "textures/aaa" ) );
+	bytes = fixture.Build( );
+	Check( bsp.Open( bytes.Ptr( ), bytes.Num( ) ), "sorted material fixture rejected" );
+	testFile_t sorted;
+	Check( WriteLwoModel( bsp, 0, sorted, lwoSettings_t( ), report ) && report.materials == 2,
+		   "distinct materials merged" );
+	const unsigned char *tags	= Chunk( sorted, "TAGS" );
+	const unsigned char *groups = Chunk( sorted, "PTAG" );
+	Check( tags && memcmp( tags, "textures/aaa", sizeof( "textures/aaa" ) ) == 0,
+		   "material tags not deterministically sorted" );
+	Check( groups && groups[ 7 ] == 1 && groups[ 11 ] == 0, "sorting changed polygon material ownership" );
+}
+
 static int InspectFile( const char *name, bool geometry ) {
 	FILE *file = fopen( name, "rb" );
 	if ( file == NULL ) {
@@ -489,6 +653,9 @@ int main( int argc, char **argv ) {
 	TestSurfaceGeometry( );
 	TestPatchGeometry( );
 	TestCollisionGeometry( );
+	TestLwoExport( );
+	TestLwoLargeIndices( );
+	TestLwoMaterialIdentity( );
 	if ( failures == 0 ) {
 		printf( "Native RBSP fixtures passed\n" );
 	}

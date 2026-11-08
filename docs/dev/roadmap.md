@@ -1821,6 +1821,11 @@ profiles where appropriate; no wholesale merge or unmeasured lighting reset.
   Fixtures and all 102 installed-map decode checks pass. Native scene-file
   serialization and dmap/runtime qualification remain open; see
   [geometry evidence](q3-converter-native-geometry.md).
+  The native `q3Convert model` command now serializes bounded LWO2 output through
+  the engine filesystem. Writer fixtures and a hidden engine export/load check
+  pass with accepted JKX metadata and quiet CFG. Scene/collision serialization,
+  materials and converted-map gameplay remain open; see
+  [native export evidence](q3-converter-native-export.md).
 
 ## Plan archive and traceability
 
