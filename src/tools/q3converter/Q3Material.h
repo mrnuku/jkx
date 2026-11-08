@@ -116,6 +116,9 @@ struct materialStage_t {
 };
 
 struct materialPlan_t {
+	bool					sourceFog				  = false;
+	float					fogColor[ 3 ]			  = { 0, 0, 0 };
+	float					fogDepth				  = 0;
 	bool					sourceSky				  = false;
 	bool					sourceNoCompression		  = false;
 	char					skyBox[ 512 ]			  = { 0 };

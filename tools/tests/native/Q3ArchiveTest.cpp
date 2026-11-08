@@ -121,7 +121,7 @@ static int AuditShaders( archiveView_t &archive ) {
 		materialPlan_t		 plan;
 		materialDiagnostic_t materialDiagnostic;
 		for ( int definition = 0; definition < shader.Count( ); ++definition ) {
-			if ( PlanMaterial( shader, definition, materialSettings, plan, materialDiagnostic ) ) {
+			if ( PlanMaterial( shader, definition, materialSettings, plan, materialDiagnostic ) && !plan.sourceFog ) {
 				++planned;
 				if ( firstDiffuse[ 0 ] == '\0' && plan.stages.Num( ) > 0 && plan.stages[ 0 ].diffuse ) {
 					shader.CopyToken( shader.Shader( definition )->nameToken, firstDiffuse, sizeof( firstDiffuse ) );

@@ -218,6 +218,49 @@ bool DecodeSurface( const bspView_t &bsp, int index, const geometrySettings_t &s
 	return true;
 }
 
+bool DecodeFogVolume( const bspView_t &bsp, int index, fogVolume_t &out ) {
+	fogVolume_t volume = { };
+	if ( !bsp.ReadFog( index, volume.source ) ) {
+		return false;
+	}
+	volume.global = volume.source.brush == -1;
+	if ( !volume.global ) {
+		bspBrush_t brush;
+		if ( !bsp.ReadBrush( volume.source.brush, brush ) ) {
+			return false;
+		}
+		for ( int sideIndex = 0; sideIndex < 6; ++sideIndex ) {
+			bspBrushSide_t side;
+			bspPlane_t	   plane;
+			if ( !bsp.ReadBrushSide( brush.firstSide + sideIndex, side ) || !bsp.ReadPlane( side.plane, plane ) ) {
+				return false;
+			}
+			const int	axis  = sideIndex / 2;
+			const int	bound = sideIndex % 2;
+			const float sign  = bound == 0 ? -1.0f : 1.0f;
+			for ( int component = 0; component < 3; ++component ) {
+				if ( plane.normal[ component ] != ( component == axis ? sign : 0.0f ) ) {
+					return false;
+				}
+			}
+			volume.bounds[ bound ][ axis ] = sign * plane.distance;
+			if ( bound == 1 && volume.bounds[ 0 ][ axis ] >= volume.bounds[ 1 ][ axis ] ) {
+				return false;
+			}
+		}
+		if ( volume.source.visibleSide >= 0 ) {
+			bspBrushSide_t side;
+			if ( !bsp.ReadBrushSide( brush.firstSide + volume.source.visibleSide, side ) ||
+				 !bsp.ReadPlane( side.plane, volume.entryPlane ) ) {
+				return false;
+			}
+			volume.hasEntryPlane = true;
+		}
+	}
+	out = volume;
+	return true;
+}
+
 collisionPolicy_t CollisionPolicy( uint32_t contents ) {
 	collisionPolicy_t result = { };
 	const bool		  solid	 = ( contents & raven::CONTENTS_SOLID ) != 0;

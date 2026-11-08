@@ -342,6 +342,12 @@ static bool ExportMaterial( assetSet_t &assets, const shaderView_t &source, cons
 						 int( diagnostic.error ), diagnostic.line, operation );
 		return false;
 	}
+	if ( plan.sourceFog ) {
+		common->Warning( "q3Convert: source fog requires native volume binding (RGB %g %g %g, opaque depth %g)",
+						 double( plan.fogColor[ 0 ] ), double( plan.fogColor[ 1 ] ), double( plan.fogColor[ 2 ] ),
+						 double( plan.fogDepth ) );
+		return false;
+	}
 	remainingWork -= diagnostic.references;
 	if ( compiledShader != NULL && ( compiledShader->surfaceFlags & raven::SURF_SKY ) != 0 && !plan.sourceSky ) {
 		common->Warning( "q3Convert: compiled sky requires a supported authored skybox definition" );
@@ -1128,21 +1134,25 @@ void Convert_f( const idCmdArgs &args ) {
 	const bool collision = idStr::Icmp( args.Argv( 1 ), "collision" ) == 0;
 	const bool scene	 = idStr::Icmp( args.Argv( 1 ), "scene" ) == 0;
 	const bool extract	 = idStr::Icmp( args.Argv( 1 ), "extract" ) == 0;
+	const bool fogInfo	  = idStr::Icmp( args.Argv( 1 ), "fog-info" ) == 0;
 	const bool lightsInfo = idStr::Icmp( args.Argv( 1 ), "lights-info" ) == 0;
-	if ( ( args.Argc( ) != 5 && !( scene && args.Argc( ) == 6 ) && !( lightsInfo && args.Argc( ) == 3 ) ) ||
-		 ( !modelOnly && !collision && !scene && !extract && !lightsInfo ) || ( lightsInfo && args.Argc( ) != 3 ) ) {
+	const int  argc		  = args.Argc( );
+	const bool validArgs  = ( ( modelOnly || collision || scene || extract ) && argc == 5 ) || ( scene && argc == 6 ) ||
+							( lightsInfo && argc == 3 ) || ( fogInfo && argc == 4 );
+	if ( !validArgs ) {
 		common->Printf( "q3Convert model|collision|scene <OS BSP path> <model index> <output stem>\n" );
 		common->Printf( "q3Convert scene <OS BSP path> <model index> <output stem> <retail base directory>\n" );
 		common->Printf( "q3Convert extract <OS PK3 path> <logical member> <output stem>\n" );
 		common->Printf( "q3Convert shader-info <OS shader source path>\n" );
 		common->Printf( "q3Convert lights-info <OS BSP path>\n" );
+		common->Printf( "q3Convert fog-info <OS BSP path> <fog index>\n" );
 		common->Printf(
 			"q3Convert material <retail base directory> <shader member or -> <shader name> <output stem>\n" );
 		common->Printf(
 			"Writes q3convert assets under fs_savepath; source materials and gameplay require conversion.\n" );
 		return;
 	}
-	if ( !lightsInfo && !idGameDirPolicy::IsPortableSegment( args.Argv( 4 ) ) ) {
+	if ( !lightsInfo && !fogInfo && !idGameDirPolicy::IsPortableSegment( args.Argv( 4 ) ) ) {
 		common->Warning( "q3Convert: output stem must be one portable filename segment" );
 		return;
 	}
@@ -1180,6 +1190,31 @@ void Convert_f( const idCmdArgs &args ) {
 	if ( !bsp.Open( bytes.Ptr( ), bytes.Num( ), settings.geometry.limits ) ) {
 		common->Warning( "q3Convert: %s (lump %d, record %d)", bspView_t::ErrorText( bsp.Diagnostic( ).error ),
 						 bsp.Diagnostic( ).lump, bsp.Diagnostic( ).record );
+		return;
+	}
+	if ( fogInfo ) {
+		int			index;
+		fogVolume_t volume;
+		if ( !ModelIndex( args.Argv( 3 ), bsp.RecordCount( LUMP_FOGS ), index ) ||
+			 !DecodeFogVolume( bsp, index, volume ) ) {
+			common->Warning( "q3Convert: invalid fog index or unsupported source fog brush layout" );
+			return;
+		}
+		common->Printf( "q3Convert: fog %d shader '%s' brush %d visible side %d\n", index, volume.source.shader,
+						volume.source.brush, volume.source.visibleSide );
+		if ( volume.global ) {
+			common->Printf( "q3Convert: global fog\n" );
+		} else {
+			common->Printf( "q3Convert: fog bounds (%g %g %g) (%g %g %g)\n", double( volume.bounds[ 0 ][ 0 ] ),
+							double( volume.bounds[ 0 ][ 1 ] ), double( volume.bounds[ 0 ][ 2 ] ),
+							double( volume.bounds[ 1 ][ 0 ] ), double( volume.bounds[ 1 ][ 1 ] ),
+							double( volume.bounds[ 1 ][ 2 ] ) );
+		}
+		if ( volume.hasEntryPlane ) {
+			common->Printf( "q3Convert: outward fog entry plane (%g %g %g) distance %g\n",
+							double( volume.entryPlane.normal[ 0 ] ), double( volume.entryPlane.normal[ 1 ] ),
+							double( volume.entryPlane.normal[ 2 ] ), double( volume.entryPlane.distance ) );
+		}
 		return;
 	}
 	if ( lightsInfo ) {

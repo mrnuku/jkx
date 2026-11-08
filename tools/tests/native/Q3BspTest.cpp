@@ -351,6 +351,40 @@ static void TestPatchGeometry( ) {
 		   "invalid tessellation accepted" );
 }
 
+static void TestFogVolume( ) {
+	fixture_t	   fixture;
+	unsigned char *planes = fixture.Allocate( LUMP_PLANES, 6 * 16 );
+	unsigned char *sides  = fixture.Allocate( LUMP_BRUSH_SIDES, 6 * 12 );
+	for ( int i = 0; i < 6; ++i ) {
+		PutFloat( planes + i * 16 + ( i / 2 ) * 4, i % 2 == 0 ? -1.0f : 1.0f );
+		PutFloat( planes + i * 16 + 12, float( i + 8 ) );
+		PutInt( sides + i * 12, i );
+		PutInt( sides + i * 12 + 8, -1 );
+	}
+	unsigned char *brush = fixture.Allocate( LUMP_BRUSHES, 12 );
+	PutInt( brush + 4, 6 );
+	unsigned char *fog = fixture.Allocate( LUMP_FOGS, 2 * 72 );
+	memcpy( fog, "textures/fog/local", sizeof( "textures/fog/local" ) );
+	PutInt( fog + 68, 5 );
+	memcpy( fog + 72, "textures/fog/global", sizeof( "textures/fog/global" ) );
+	PutInt( fog + 72 + 64, -1 );
+	PutInt( fog + 72 + 68, -1 );
+	idList<unsigned char> bytes = fixture.Build( );
+	bspView_t			  view;
+	fogVolume_t			  volume;
+	Check( view.Open( bytes.Ptr( ), bytes.Num( ) ) && DecodeFogVolume( view, 0, volume ) && !volume.global &&
+			   volume.hasEntryPlane && volume.bounds[ 0 ][ 0 ] == -8 && volume.bounds[ 1 ][ 2 ] == 13 &&
+			   volume.entryPlane.normal[ 2 ] == 1 && volume.entryPlane.distance == 13,
+		   "local fog bounds or entry plane lost" );
+	Check( DecodeFogVolume( view, 1, volume ) && volume.global && !volume.hasEntryPlane,
+		   "global fog was treated as a brush" );
+	PutInt( fog + 68, 6 );
+	ExpectError( fixture.Build( ), BSP_BAD_REFERENCE, "out-of-range fog entry side" );
+	PutInt( fog + 68, 5 );
+	PutInt( fog + 64, 1 );
+	ExpectError( fixture.Build( ), BSP_BAD_REFERENCE, "out-of-range fog brush" );
+}
+
 static void TestCollisionGeometry( ) {
 	fixture_t	   fixture;
 	unsigned char *planes = fixture.Allocate( LUMP_PLANES, 6 * 16 );
@@ -1314,6 +1348,7 @@ int main( int argc, char **argv ) {
 	TestPatchGeometry( );
 	TestSpriteExport( );
 	TestCollisionGeometry( );
+	TestFogVolume( );
 	TestLwoExport( );
 	TestLwoLargeIndices( );
 	TestLwoMaterialIdentity( );
