@@ -41,6 +41,10 @@ struct imageDecodeDiagnostic_t {
 // failure. Aliased input/output is rejected without changing the input storage.
 bool R_DecodeJpegMemory( const byte *encoded, size_t length, idList<byte> &rgba, int &width, int &height,
 						 const imageDecodeSettings_t &settings, imageDecodeDiagnostic_t &diagnostic );
+// True-color/grayscale TGA, raw or RLE, normalized to top-left RGBA8. Uses the
+// same limits, cancellation and output-ownership contract as JPEG decoding.
+bool R_DecodeTgaMemory( const byte *encoded, size_t length, idList<byte> &rgba, int &width, int &height,
+						const imageDecodeSettings_t &settings, imageDecodeDiagnostic_t &diagnostic );
 
 /*
 ===============================================================================
