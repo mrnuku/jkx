@@ -4,6 +4,7 @@
 
 namespace q3converter {
 namespace raven {
+static const unsigned int CONTENTS_FOG		   = 0x8;
 static const unsigned int CONTENTS_SOLID	   = 0x1;
 static const unsigned int CONTENTS_PLAYERCLIP  = 0x10;
 static const unsigned int CONTENTS_MONSTERCLIP = 0x20;
