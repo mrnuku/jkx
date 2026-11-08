@@ -1,0 +1,69 @@
+# JKX C/C++ layout, derived from the legacy id/Raven sources.
+# Supported formatter: clang-format 22.x; initially qualified with 22.1.3.
+# Scope and semantic rules: docs/dev/cpp-style.md and AGENTS.md.
+BasedOnStyle: LLVM
+Language: Cpp
+Standard: c++20
+UseTab: Always
+TabWidth: 4
+IndentWidth: 4
+ContinuationIndentWidth: 4
+ColumnLimit: 120
+BreakBeforeBraces: Attach
+SpaceBeforeParens: ControlStatements
+SpacesInParens: Custom
+SpacesInParensOptions:
+  ExceptDoubleParentheses: false
+  InCStyleCasts: true
+  InConditionalStatements: true
+  InEmptyParentheses: true
+  Other: true
+SpacesInSquareBrackets: true
+SpacesInAngles: Never
+SpaceAfterTemplateKeyword: false
+SpaceAfterCStyleCast: false
+PointerAlignment: Right
+ReferenceAlignment: Right
+DerivePointerAlignment: false
+AllowShortBlocksOnASingleLine: Never
+AllowShortFunctionsOnASingleLine: None
+AllowShortIfStatementsOnASingleLine: Never
+AllowShortLambdasOnASingleLine: None
+AllowShortLoopsOnASingleLine: false
+AllowShortEnumsOnASingleLine: false
+AllowShortNamespacesOnASingleLine: false
+AllowShortCaseLabelsOnASingleLine: false
+AllowShortCaseExpressionOnASingleLine: false
+AllowShortCompoundRequirementOnASingleLine: false
+AlignConsecutiveDeclarations:
+  Enabled: true
+  AcrossEmptyLines: false
+  AcrossComments: false
+  AlignFunctionDeclarations: false
+  AlignFunctionPointers: false
+AlignConsecutiveAssignments:
+  Enabled: true
+  AcrossEmptyLines: false
+  AcrossComments: false
+  AlignCompound: false
+  PadOperators: true
+AccessModifierOffset: -4
+IndentCaseLabels: true
+NamespaceIndentation: None
+BinPackArguments: true
+BinPackParameters: BinPack
+SortIncludes:
+  Enabled: false
+SortUsingDeclarations: Never
+IncludeBlocks: Preserve
+ReflowComments: Never
+FixNamespaceComments: false
+SkipMacroDefinitionBody: true
+MaxEmptyLinesToKeep: 2
+SeparateDefinitionBlocks: Always
+QualifierAlignment: Leave
+InsertBraces: false
+RemoveBracesLLVM: false
+RemoveParentheses: Leave
+RemoveSemicolon: false
+LineEnding: DeriveLF
