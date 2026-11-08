@@ -1,0 +1,82 @@
+# Retained Raven light decoding
+
+This JKX-R06 component rebuilds retained authored light inspection in native
+C++ with idTech containers and no STL. `q3Convert lights-info <OS BSP path>`
+reads a source BSP without mounting it or changing runtime lighting. It reports
+counts; no light is generated, fitted, omitted or installed by this operation.
+
+`retainedLightSet_t` owns numeric records in source entity order. Records retain
+stable source/target entity IDs, origins, source RGB, brightness, scale, style,
+spawn flags, start-off intent and spotlight targeting. Raw ordered entity fields
+remain available through the existing source view/provenance report.
+
+The native initialization approximation separates energy from range:
+
+- Point range is `clamp(sqrt(abs(light)) * 32, 64, 4096)`.
+- Time-zero RGB is `light * scale / 300 * sourceColor * styleColor`.
+- Target direction/distance and authored target-plane radius remain independent
+  of scale. Default brightness/scale/target radius are 300, 1 and 64.
+
+For ordinary additive lights, the range follows the preserved source-light
+conversion policy. Signed brightness is retained for subtractive source lights;
+their absolute brightness initializes range, while RGB remains signed. This does
+not qualify native subtractive rendering. Subtractive records are protected from
+automatic light selection/merging, as are targeted, styled and scripted sources.
+
+Time-zero style channels use the first authored `ls_<style><channel>` character,
+divided by 12 relative to `a`, with unspecified channels defaulting to 1. Style 0
+is the static baseline. Patterns, styles and numeric values are validated.
+Explicit zero-brightness/scale and disabled-style lights remain present.
+The start-off flag is preserved separately: this decoder does not execute Raven
+light-switch initialization, `switch_style`/`style_off` overrides or script calls.
+Those runtime consequences remain open for native export/gameplay integration.
+
+Target names are matched without ASCII case distinctions. Missing, ambiguous or
+coincident targets fail the complete result with source/target diagnostics; they
+never cause an invented aim or silently dropped light. Source scalar/vector
+decoding reuses the existing entity reader. Negative scale/color, overflow,
+fractional/invalid style/flag values and malformed records fail explicitly.
+
+Processing has the existing 512 MiB default working budget, 64-million-reference
+work budget, cancellation and a 65,536-light cap. Estimates include the borrowed
+input, entity index, owned records and local scratch. They are not a whole-process
+RSS guarantee. Failure/cancellation clears owned results and leaves input intact.
+
+## Evidence
+
+Windows Clang 22.1.3 Release client/dedicated builds and all three native converter
+test targets pass. Fresh converter clangd diagnostics contain no errors. Native
+fixtures cover point/spot scales 1, 0.1 and 0.01, zero contribution, signed sources,
+style channels, range bounds, targeting, invalid input, cancellation and resource
+limits. The hidden quiet engine fixture exercises the production `lights-info`
+command with three retained lights, one target and one explicit zero. Existing
+material/UV binding and native closed-room compilation checks remain passing.
+
+All 102 installed BSP identities match the existing inventory; retail archive
+metadata remains unchanged. Strict light decoding and retained-count identity
+checks pass on 43/45 JK2 maps and 57/57 JK3 maps. Kejim results are:
+
+| Map | Retained lights | Targeted lights |
+| --- | ---: | ---: |
+| `kejim_post` | 301 | 22 |
+| `kejim_base` | 385 | 22 |
+
+The two failed maps expose source targeting cases, retained as open gates:
+
+- `cairn_bay`: source entity 1834 targets `t546`, which is absent from the retail
+  BSP's retained entities.
+- `ns_hideout`: source entity 1941 targets `jl42`, shared by entities 1940 and 1942
+  at different positions. No target is arbitrarily selected.
+
+The passing JK2 set includes 284 subtractive lights; the reader keeps their signed
+data. JK3 retains only 52 `light` entities across its 57 installed BSPs, with 54
+maps retaining none. These counts do not describe surface emitters, baked lighting
+or the original editor light population.
+
+Reproduce the retail check using `tools/tests/q3_bsp_retail.py --lights` with both
+retail base directories, the native reader, an explicit inventory and an ignored
+report destination. The existing reusable scratch processes one BSP at a time.
+Raw reports, inputs and generated fixtures remain local and ignored. Native
+illumination, full source-light export, ray trimming, grids, visibility, campaign
+play and native Linux/macOS execution remain open. The playable runtime and saves
+are unchanged.

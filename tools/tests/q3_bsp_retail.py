@@ -15,7 +15,7 @@ ROOT = Path(__file__).resolve().parents[2]
 
 
 def inspect_title(title: str, base: Path, reader: Path, scratch: Path, identities: dict, geometry: bool = False,
-                  entities: bool = False) -> dict:
+                  entities: bool = False, lights: bool = False, retained_counts: dict | None = None) -> dict:
     archives = sorted(base.glob("assets*.pk3"), key=lambda path: path.name.casefold())
     if not archives:
         raise ValueError(f"No retail assets*.pk3 archives found in {base}")
@@ -51,13 +51,20 @@ def inspect_title(title: str, base: Path, reader: Path, scratch: Path, identitie
                 "matched" if expected == record["sha256"] else "mismatched")
             if record["referenceIdentity"] == "mismatched":
                 raise ValueError("BSP identity differs from the explicit source inventory")
-            command = [str(reader)] + (["--geometry"] if geometry else ["--entities"] if entities else []) + [str(input_file)]
+            command = [str(reader)] + (["--geometry"] if geometry else ["--entities"] if entities else
+                                      ["--lights"] if lights else []) + [str(input_file)]
             child = subprocess.run(command, capture_output=True,
                                    text=True, timeout=60)
             if child.stdout.strip():
                 record["native"] = json.loads(child.stdout)
             record["exitCode"] = child.returncode
             record["passed"] = child.returncode == 0 and record.get("native", {}).get("ok") is True
+            if lights:
+                expected_count = (retained_counts or {}).get((title, record["map"]))
+                count_matches = expected_count is None or record.get("native", {}).get("lights") == expected_count
+                record["retainedCountIdentity"] = ("not-recorded" if expected_count is None else
+                                                   "matched" if count_matches else "mismatched")
+                record["passed"] = record["passed"] and count_matches
             if child.stderr:
                 record["stderr"] = child.stderr
         except (OSError, ValueError, zipfile.BadZipFile, subprocess.TimeoutExpired) as error:
@@ -80,6 +87,7 @@ def main() -> int:
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--geometry", action="store_true", help="Also decode every surface and collision brush natively")
     mode.add_argument("--entities", action="store_true", help="Decode ordered source entities and validate player-start poses")
+    mode.add_argument("--lights", action="store_true", help="Decode retained source lights and resolve spotlight targets")
     args = parser.parse_args()
     # Retail input trees are never valid scratch/report destinations.
     bases = [args.jk2_base.resolve(), args.jk3_base.resolve()]
@@ -89,17 +97,22 @@ def main() -> int:
             raise ValueError("Audit outputs must be outside retail installations")
     args.scratch.mkdir(parents=True, exist_ok=True)
     identities = {}
+    retained_counts = {}
     if args.inventory:
         inventory = json.loads(args.inventory.read_text(encoding="utf-8"))
         identities = {(record["title"], record["map"]): record["bsp_sha256"] for record in inventory["maps"]}
-    results = [inspect_title(title, base, args.reader.resolve(), args.scratch, identities, args.geometry, args.entities)
+        retained_counts = {(record["title"], record["map"]): record["retained_lights"]
+                           for record in inventory["maps"] if "retained_lights" in record}
+    results = [inspect_title(title, base, args.reader.resolve(), args.scratch, identities, args.geometry,
+                             args.entities, args.lights, retained_counts)
                for title, base in zip(("jk2", "jk3"), bases)]
     passed = all(not result["missingReferenceMaps"] and result["retailArchiveMetadataUnchanged"] and
                  all(record["passed"] for record in result["maps"]) for result in results)
     report = {"schema": 1, "passed": passed, "titles": results,
               "scope": ("RBSP structure and native surface/brush decoding; no scene export or gameplay qualification"
                         if args.geometry else "RBSP entities and player-start field validation; no campaign behavior qualification"
-                        if args.entities else "RBSP structural/retained-payload validation; no conversion or gameplay qualification")}
+                        if args.entities else "Retained light decoding/initialization; no native illumination or switch behavior qualification"
+                        if args.lights else "RBSP structural/retained-payload validation; no conversion or gameplay qualification")}
     args.report.parent.mkdir(parents=True, exist_ok=True)
     args.report.write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
     for result in results:

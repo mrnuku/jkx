@@ -1905,6 +1905,13 @@ profiles where appropriate; no wholesale merge or unmeasured lighting reset.
   supports 2,075 retail shader records. Fluid volumes/gameplay, reflection,
   rendered deformation and further sky/stretch semantics remain open; see
   [fluid material evidence](q3-converter-native-fluid-materials.md).
+  Retained-light decoding now preserves stable IDs, signed brightness, zero
+  contribution, scale-independent ranges, style snapshots and authored targets.
+  Native fixtures and engine inspection pass. Both Kejim maps retain all 301/385
+  lights and resolve 22 spotlights each. The 102-map audit identifies two JK2
+  target cases requiring an explicit policy; native light export, switch behavior,
+  surface/sun generation, ray trimming and grids remain open. See
+  [retained-light evidence](q3-converter-retained-lights.md).
 
 ## Plan archive and traceability
 

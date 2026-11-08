@@ -2,6 +2,7 @@
 #include "Q3Convert.h"
 #include "Q3Lwo.h"
 #include "Q3Map.h"
+#include "Q3Lights.h"
 #include "Q3Archive.h"
 #include "Q3Shader.h"
 #include "Q3Material.h"
@@ -822,19 +823,21 @@ void Convert_f( const idCmdArgs &args ) {
 	const bool collision = idStr::Icmp( args.Argv( 1 ), "collision" ) == 0;
 	const bool scene	 = idStr::Icmp( args.Argv( 1 ), "scene" ) == 0;
 	const bool extract	 = idStr::Icmp( args.Argv( 1 ), "extract" ) == 0;
-	if ( ( args.Argc( ) != 5 && !( scene && args.Argc( ) == 6 ) ) ||
-		 ( !modelOnly && !collision && !scene && !extract ) ) {
+	const bool lightsInfo = idStr::Icmp( args.Argv( 1 ), "lights-info" ) == 0;
+	if ( ( args.Argc( ) != 5 && !( scene && args.Argc( ) == 6 ) && !( lightsInfo && args.Argc( ) == 3 ) ) ||
+		 ( !modelOnly && !collision && !scene && !extract && !lightsInfo ) || ( lightsInfo && args.Argc( ) != 3 ) ) {
 		common->Printf( "q3Convert model|collision|scene <OS BSP path> <model index> <output stem>\n" );
 		common->Printf( "q3Convert scene <OS BSP path> <model index> <output stem> <retail base directory>\n" );
 		common->Printf( "q3Convert extract <OS PK3 path> <logical member> <output stem>\n" );
 		common->Printf( "q3Convert shader-info <OS shader source path>\n" );
+		common->Printf( "q3Convert lights-info <OS BSP path>\n" );
 		common->Printf(
 			"q3Convert material <retail base directory> <shader member or -> <shader name> <output stem>\n" );
 		common->Printf(
 			"Writes q3convert assets under fs_savepath; source materials and gameplay require conversion.\n" );
 		return;
 	}
-	if ( !idGameDirPolicy::IsPortableSegment( args.Argv( 4 ) ) ) {
+	if ( !lightsInfo && !idGameDirPolicy::IsPortableSegment( args.Argv( 4 ) ) ) {
 		common->Warning( "q3Convert: output stem must be one portable filename segment" );
 		return;
 	}
@@ -872,6 +875,31 @@ void Convert_f( const idCmdArgs &args ) {
 	if ( !bsp.Open( bytes.Ptr( ), bytes.Num( ), settings.geometry.limits ) ) {
 		common->Warning( "q3Convert: %s (lump %d, record %d)", bspView_t::ErrorText( bsp.Diagnostic( ).error ),
 						 bsp.Diagnostic( ).lump, bsp.Diagnostic( ).record );
+		return;
+	}
+	if ( lightsInfo ) {
+		entityView_t	   entities;
+		retainedLightSet_t lights;
+		if ( !entities.Open( bsp ) || !lights.Open( entities, uint64_t( bytes.Num( ) ) ) ) {
+			common->Warning(
+				"q3Convert: retained light decode failed (entity error %d, light error %d, source %d, target %d)",
+				int( entities.Diagnostic( ).error ), int( lights.Diagnostic( ).error ),
+				lights.Diagnostic( ).sourceEntity, lights.Diagnostic( ).targetEntity );
+			return;
+		}
+		int spots		= 0;
+		int zero		= 0;
+		int startOff	= 0;
+		int subtractive = 0;
+		for ( int i = 0; i < lights.Count( ); ++i ) {
+			spots += lights.Light( i )->targetEntity != -1 ? 1 : 0;
+			zero += lights.Light( i )->zeroContribution ? 1 : 0;
+			startOff += lights.Light( i )->startOff ? 1 : 0;
+			subtractive += lights.Light( i )->subtractive ? 1 : 0;
+		}
+		common->Printf( "q3Convert: %d retained lights, %d targeted, %d zero-contribution, %d start-off, %d "
+						"subtractive; no lights omitted or generated\n",
+						lights.Count( ), spots, zero, startOff, subtractive );
 		return;
 	}
 	int model;

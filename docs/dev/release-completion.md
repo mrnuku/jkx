@@ -8,6 +8,12 @@ See [player release status](../user/release-status.md).
 
 ## JKX rebuild formatting foundation, developer-only
 
+Native source-light inspection now retains authored IDs, signed/zero brightness,
+styles and spotlight targets without fitting or installing lights. Kejim's
+301/385 retained-light counts pass inventory checks. Two other JK2 maps expose
+unresolved source targets; native illumination/export remains open. See
+[source-light evidence](q3-converter-retained-lights.md).
+
 The native converter now retains water/forcefield intent and converts a bounded
 sinusoidal surface motion to native Q4 normal expansion. Bake-only vertex-shadow
 flags do not disable live shadows. Fixture and parser checks pass; rendered water,
