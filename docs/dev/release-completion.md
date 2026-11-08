@@ -6,6 +6,13 @@ Later implementation and validation entries below are unreleased development
 work. Historical CI/publication success does not restore the withdrawn release.
 See [player release status](../user/release-status.md).
 
+## Native material expression diagnostics, developer-only
+
+The read-only material UV diagnostic also reports evaluated RGBA multipliers.
+Four controlled native-expression checks pass, including colour clamping and
+independent alpha. It makes no rendering changes; see
+[diagnostic evidence](renderer-material-uv-diagnostic.md).
+
 ## Bounded JPEG loading, unreleased
 
 Progressive and grayscale JPEG textures can now load through the native image
