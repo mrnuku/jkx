@@ -1,0 +1,74 @@
+# Native Raven geometry and collision decoding
+
+`Q3Geometry` builds bounded, native `idList` mesh/hull data from the validated
+RBSP view. It operates on one source surface or brush at a time and keeps stable
+global source IDs, shader identities, styles and model ownership ranges available.
+No STL containers or inferred types are used. This is the geometry stage of the
+integrated converter; scene serialization and dmap/runtime compilation remain separate
+acceptance gates under JKX-R06 in [the roadmap](roadmap.md).
+
+## Geometry conventions
+
+Planar/triangle surfaces keep the exact source index order and vertex positions.
+Quadratic patches use deterministic tensor-product Bernstein interpolation,
+defaulting to four subdivisions per control tile (configurable from 1 to 16).
+Tessellation preserves Raven's clockwise id-coordinate winding. Positions,
+texture UVs, all four lightmap UV/color channels and authored normals are carried
+through interpolation. Normals are not replaced with arbitrary face normals.
+Colors remain floating point until the eventual native output format requires
+quantization. Original bytes remain in the immutable BSP view.
+
+Invalid unused lightmap coordinates are sanitized only in derived mesh data and
+counted; active coordinates were already validated. Nonfinite interpolation is
+an explicit failure. Nodraw surfaces retain their reference geometry/attributes
+but are classified as non-rendering. Flares remain source effect metadata rather
+than invented triangles. Neither classification removes the original payload.
+
+## Collision conventions
+
+Source brush planes retain `normal dot position = distance`, original side IDs,
+side shaders and compiler fields. Duplicate and bevel planes are not silently
+discarded. `noshader` sides are identified as compiler bevels, so the later native
+structural export can distinguish them without losing collision references.
+The native compiler remains responsible for geometric validity.
+
+The decoded policy separates physical blocking from opacity. A solid brush still
+blocks players, actors and projectiles when TRANSLUCENT is also set; it does not
+become an opaque structural occluder. Player, actor, shot and bot clips retain
+their distinct meanings. Source DETAIL and areaportal identities are recorded.
+Native material/content-bit mapping will consume this policy instead of copying
+Raven's numeric flags into Q4 or forcing every helper material opaque.
+
+## Limits and evidence
+
+Memory is calculated before allocation, including retained BSP bytes, current
+output, patch controls and conservative allocator overhead. Output is cleared on
+failure. Work counts are exposed so the calling scene operation can maintain one
+shared reference budget across every surface and hull. The retail driver does
+that with the default 512 MiB memory and 64-million-reference limits. Cancellation
+is checked before allocation and throughout long loops.
+
+Native fixtures cover source winding and attributes, Bezier center/UV/color
+interpolation, invalid subdivision counts, nodraw retention, memory/work failure,
+cancellation, source plane conventions, retained duplicate/bevel sides, and
+transparent-solid/player/shot clip policy. The fixtures compile the production
+reader/geometry TUs and the actual native idList implementation.
+
+The `q3_bsp_retail.py --geometry` sweep decoded every surface and brush in all
+45 JK2 and 57 JK3 installed maps, with all source hashes matching the recorded
+inventory. Totals were 4,042,341 triangles and 427,531 brush hulls. The largest
+reported operation memory estimate was 20,477,440 bytes including its BSP buffer;
+this is allocation accounting, not a process-RSS measurement. Kejim Post yielded
+82,822 triangles and 6,770 hulls, including 24 areaportal brush identities. Kejim
+Base yielded 73,998 triangles and 6,546 hulls, including 27 areaportal identities.
+All retail archives retained their size/mtime metadata.
+
+The geometry TU also builds into the Windows Clang 22.1.3 Release client and
+dedicated server. Fresh selected-command clangd diagnostics report zero errors,
+and the expanded native fixtures pass. Documentation source links pass;
+generated HTML checks remain skipped without Python-Markdown.
+
+Raw data and reports remain ignored in the existing scratch directory. No runtime
+scenes, lighting, quicksaves or retail files were modified. Native `.map`/model
+serialization, material resolution, dmap/leak checks and gameplay qualification
+remain open; decoding counts do not establish those gates.

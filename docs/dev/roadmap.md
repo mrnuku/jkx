@@ -1813,6 +1813,11 @@ profiles where appropriate; no wholesale merge or unmeasured lighting reset.
   fixtures pass, and all 45 JK2/57 JK3 installed BSPs validate against their
   recorded identities. Geometry/native scene export remains open. See
   [reader evidence](q3-converter-native-reader.md).
+  Native surface/patch and collision-hull decoding now preserves source IDs,
+  winding, lighting attributes and distinct Raven collision/opacity policies.
+  Fixtures and all 102 installed-map decode checks pass. Native scene-file
+  serialization and dmap/runtime qualification remain open; see
+  [geometry evidence](q3-converter-native-geometry.md).
 
 ## Plan archive and traceability
 
