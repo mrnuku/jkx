@@ -989,6 +989,30 @@ static void R_RendererMaterialUv_f( const idCmdArgs &args ) {
 					double( values[ 1 ] ), double( uv[ 0 ] ), double( uv[ 1 ] ) );
 }
 
+static void R_RendererMaterialImageInfo_f( const idCmdArgs &args ) {
+	if ( args.Argc( ) != 3 ) {
+		common->Printf( "rendererMaterialImageInfo <material> <stage>\n" );
+		return;
+	}
+	const idMaterial *material = declManager->FindMaterial( args.Argv( 1 ), false );
+	float			  stage;
+	if ( material == NULL || material->TestMaterialFlag( MF_DEFAULTED ) ||
+		 !R_MaterialUvNumber( args.Argv( 2 ), stage ) || stage < 0 || stage >= material->GetNumStages( ) ||
+		 stage != float( int( stage ) ) || material->GetStage( int( stage ) )->texture.image == NULL ) {
+		common->Warning( "rendererMaterialImageInfo: invalid material/stage/image" );
+		return;
+	}
+	idImage *image = material->GetStage( int( stage ) )->texture.image;
+	if ( !image->IsLoaded( ) ) {
+		image->ActuallyLoadImage( true );
+	}
+	const idImageOpts &options = image->GetOpts( );
+	common->Printf(
+		"rendererMaterialImageInfo: IMAGE_RESULT stage=%d width=%d height=%d type=%d defaulted=%d image=%s\n",
+		int( stage ), options.width, options.height, int( options.textureType ), image->IsDefaulted( ) ? 1 : 0,
+		image->GetName( ) );
+}
+
 static void R_RendererMaterialResourceTableSelfTest_f( const idCmdArgs &args ) {
 	(void)args;
 	if ( !RendererMaterialResourceTable_RunSelfTest() ) {
@@ -6212,6 +6236,8 @@ void R_InitCommands( void ) {
 	cmdSystem->AddCommand( "rendererMaterialResourceTableSelfTest", R_RendererMaterialResourceTableSelfTest_f, CMD_FL_RENDERER, "run renderer material resource-table self tests" );
 	cmdSystem->AddCommand( "rendererMaterialUv", R_RendererMaterialUv_f, CMD_FL_RENDERER,
 						   "evaluate a material stage UV matrix at explicit time without rendering" );
+	cmdSystem->AddCommand( "rendererMaterialImageInfo", R_RendererMaterialImageInfo_f, CMD_FL_RENDERER,
+						   "load a material stage image and report native dimensions/type/default substitution" );
 	cmdSystem->AddCommand( "rendererClassicGuiDomainSelfTest", R_RendererClassicGuiDomainSelfTest_f, CMD_FL_RENDERER, "run backend-neutral classic GUI whole-view contract self tests" );
 	cmdSystem->AddCommand( "rendererClassicCinematicPostDomainSelfTest", R_RendererClassicCinematicPostDomainSelfTest_f, CMD_FL_RENDERER, "run sealed classic cinematic and authored post transaction self tests" );
 	cmdSystem->AddCommand( "rendererClassicSpecialFrameDomainSelfTest", R_RendererClassicSpecialFrameDomainSelfTest_f, CMD_FL_RENDERER, "run sealed render-demo and Raven special-frame transaction self tests" );
