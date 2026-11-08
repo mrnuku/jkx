@@ -135,13 +135,14 @@ static bool Blend( const shaderView_t &source, int &cursor, int end, materialSta
 }
 
 static const char *WaveName( materialWave_t::kind_t kind ) {
-	const char *names[] = { "", "sin", "noise", "square", "triangle", "sawtooth", "inversesawtooth" };
-	return kind >= materialWave_t::NONE && kind <= materialWave_t::INVERSE_SAW ? names[ kind ] : NULL;
+	const char *names[] = { "", "sin", "noise", "square", "triangle", "sawtooth", "inversesawtooth", "random" };
+	return kind >= materialWave_t::NONE && kind <= materialWave_t::RANDOM_STEP ? names[ kind ] : NULL;
 }
 
 static const char *WaveSuffix( materialWave_t::kind_t kind ) {
-	const char *names[] = { "", "", "_waveNoise", "_waveSquare", "_waveTriangle", "_waveSaw", "_waveInverseSaw" };
-	return kind >= materialWave_t::NOISE && kind <= materialWave_t::INVERSE_SAW ? names[ kind ] : NULL;
+	const char *names[] = {
+		"", "", "_waveNoise", "_waveSquare", "_waveTriangle", "_waveSaw", "_waveInverseSaw", "_waveRandom" };
+	return kind >= materialWave_t::NOISE && kind <= materialWave_t::RANDOM_STEP ? names[ kind ] : NULL;
 }
 
 static bool Stage( const shaderView_t &source, int index, const materialSettings_t &settings, materialStage_t &stage,
@@ -215,7 +216,7 @@ static bool Stage( const shaderView_t &source, int index, const materialSettings
 				if ( source.Equal( cursor, "wave" ) ) {
 					++cursor;
 					materialWave_t &wave = rgb ? stage.rgbWave : stage.alphaWave;
-					for ( int kind = materialWave_t::SIN; cursor < end && kind <= materialWave_t::INVERSE_SAW;
+					for ( int kind = materialWave_t::SIN; cursor < end && kind <= materialWave_t::RANDOM_STEP;
 						  ++kind ) {
 						if ( source.Equal( cursor, WaveName( static_cast<materialWave_t::kind_t>( kind ) ) ) ) {
 							wave.kind = static_cast<materialWave_t::kind_t>( kind );
@@ -304,7 +305,7 @@ static bool Stage( const shaderView_t &source, int index, const materialSettings
 					++approximations;
 				} else if ( source.Equal( cursor, "stretch" ) ) {
 					++cursor;
-					for ( int kind = materialWave_t::SIN; cursor < end && kind <= materialWave_t::INVERSE_SAW;
+					for ( int kind = materialWave_t::SIN; cursor < end && kind <= materialWave_t::RANDOM_STEP;
 						  ++kind ) {
 						if ( source.Equal( cursor, WaveName( static_cast<materialWave_t::kind_t>( kind ) ) ) ) {
 							modifier.wave = static_cast<materialWave_t::kind_t>( kind );
@@ -407,6 +408,9 @@ public:
 		Text( " + " );
 		Scalar( values[ 1 ] );
 		Text( " * " );
+		if ( kind == materialWave_t::RANDOM_STEP ) {
+			Text( "( " );
+		}
 		if ( kind == materialWave_t::SIN ) {
 			Text( "sinTable[ " );
 			Scalar( values[ 2 ] );
@@ -415,7 +419,12 @@ public:
 		} else {
 			Text( nativeName );
 			Text( WaveSuffix( kind ) );
-			if ( kind == materialWave_t::NOISE ) {
+			if ( kind == materialWave_t::RANDOM_STEP ) {
+				// Raven random uses millisecond phase and a threshold, not a rate.
+				Text( "[ ( time * 1000 + " );
+				Scalar( values[ 2 ] );
+				Text( " ) / 256" );
+			} else if ( kind == materialWave_t::NOISE ) {
 				Text( "[ ( time + " );
 				Scalar( values[ 2 ] );
 				Text( " ) * " );
@@ -429,6 +438,11 @@ public:
 			}
 		}
 		Text( " ]" );
+		if ( kind == materialWave_t::RANDOM_STEP ) {
+			Text( " <= " );
+			Scalar( values[ 3 ] );
+			Text( " )" );
+		}
 	}
 
 	void Wave( const materialWave_t &wave, const char *nativeName ) {
@@ -760,7 +774,7 @@ bool WriteMaterial( const shaderView_t &source, const materialPlan_t &plan, cons
 				return Fail( source, diagnostic, MATERIAL_BAD_SOURCE, -1 );
 			}
 			const materialWave_t::kind_t wave = stage.modifiers[ modifier ].wave;
-			if ( wave < materialWave_t::NONE || wave > materialWave_t::INVERSE_SAW ||
+			if ( wave < materialWave_t::NONE || wave > materialWave_t::RANDOM_STEP ||
 				 ( stage.modifiers[ modifier ].kind == materialStage_t::UV_STRETCH ? wave == materialWave_t::NONE
 																				   : wave != materialWave_t::NONE ) ) {
 				return Fail( source, diagnostic, MATERIAL_BAD_SOURCE, -1 );
@@ -781,7 +795,7 @@ bool WriteMaterial( const shaderView_t &source, const materialPlan_t &plan, cons
 		}
 		for ( int channel = 0; channel < 2; ++channel ) {
 			const materialWave_t &wave = channel == 0 ? stage.rgbWave : stage.alphaWave;
-			if ( wave.kind < materialWave_t::NONE || wave.kind > materialWave_t::INVERSE_SAW ||
+			if ( wave.kind < materialWave_t::NONE || wave.kind > materialWave_t::RANDOM_STEP ||
 				 ( wave.kind != materialWave_t::NONE && ( channel == 0 ? stage.constantRgb : stage.constantAlpha ) ) ) {
 				return Fail( source, diagnostic, MATERIAL_BAD_SOURCE, -1 );
 			}
@@ -832,7 +846,7 @@ bool WriteMaterial( const shaderView_t &source, const materialPlan_t &plan, cons
 		return false;
 	}
 	bool waves = false;
-	bool tables[ materialWave_t::INVERSE_SAW + 1 ] = { false };
+	bool tables[ materialWave_t::RANDOM_STEP + 1 ] = { false };
 	for ( int i = 0; i < plan.stages.Num( ); ++i ) {
 		waves = waves || plan.stages[ i ].rgbWave.kind != materialWave_t::NONE ||
 				plan.stages[ i ].alphaWave.kind != materialWave_t::NONE;
@@ -847,7 +861,7 @@ bool WriteMaterial( const shaderView_t &source, const materialPlan_t &plan, cons
 		out.Text( nativeName );
 		out.Text( "_waveClamp { clamp { 0, 1 } }\n" );
 	}
-	for ( int table = materialWave_t::NOISE; table <= materialWave_t::INVERSE_SAW; ++table ) {
+	for ( int table = materialWave_t::NOISE; table <= materialWave_t::RANDOM_STEP; ++table ) {
 		if ( !tables[ table ] ) {
 			continue;
 		}
@@ -856,7 +870,7 @@ bool WriteMaterial( const shaderView_t &source, const materialPlan_t &plan, cons
 		out.Text( WaveSuffix( static_cast<materialWave_t::kind_t>( table ) ) );
 		out.Text( table == materialWave_t::NOISE ? " { { " : " { snap { " );
 		idRandom random( 0x31415926 );
-		const int count = table == materialWave_t::NOISE ? 256 : 1024;
+		const int count = table == materialWave_t::NOISE || table == materialWave_t::RANDOM_STEP ? 256 : 1024;
 		for ( int i = 0; i < count; ++i ) {
 			if ( !Poll( source, settings, diagnostic, -1 ) ) {
 				return false;
@@ -868,6 +882,8 @@ bool WriteMaterial( const shaderView_t &source, const materialPlan_t &plan, cons
 			float		value;
 			if ( table == materialWave_t::NOISE ) {
 				value = random.CRandomFloat( );
+			} else if ( table == materialWave_t::RANDOM_STEP ) {
+				value = 1 + random.CRandomFloat( );
 			} else if ( table == materialWave_t::SQUARE ) {
 				value = i < 512 ? 1.0f : -1.0f;
 			} else if ( table == materialWave_t::TRIANGLE ) {

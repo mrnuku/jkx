@@ -56,7 +56,8 @@ struct materialWave_t {
 		SQUARE,
 		TRIANGLE,
 		SAW,
-		INVERSE_SAW
+		INVERSE_SAW,
+		RANDOM_STEP
 	};
 
 	kind_t kind		   = NONE;

@@ -22,7 +22,7 @@ STEM = "q3_bound_scene"
 RAVEN_SURF_NODRAW = 0x200000
 RAVEN_SOLID_OPAQUE = 0x8001
 RAVEN_SURF_SKY = 0x2000
-STRETCH_WAVES = {"square": "square", "triangle": "triangle", "saw": "sawtooth", "inverse": "inversesawtooth", "noise": "noise"}
+STRETCH_WAVES = {"square": "square", "triangle": "triangle", "saw": "sawtooth", "inverse": "inversesawtooth", "noise": "noise", "random": "random"}
 RAVEN_FEEDBACK = 0x4000 | 0x8000 | 0x40000 | 0x80000 | 0x100000 | 0x400000
 
 
@@ -156,7 +156,7 @@ def main() -> int:
             raise ValueError("Unexpected fixture output directory")
     stems = [STEM, "q3_bound_missing", "q3_bound_unsupported", "q3_bound_existing", "q3_bound_implicit",
              "q3_bound_feedback", "q3_implicit_direct", "q3_effect_glass", "q3_effect_floor", "q3_effect_constant",
-             "q3_effect_wave", "q3_effect_noise", "q3_effect_square", "q3_effect_triangle", "q3_effect_saw", "q3_effect_inverse", "q3_effect_stretch", "q3_effect_stretch_order", "q3_effect_motion", "q3_effect_rotate", "q3_effect_turb", "q3_effect_force", "q3_effect_water",
+             "q3_effect_wave", "q3_effect_noise", "q3_effect_random", "q3_effect_random_limits", "q3_effect_square", "q3_effect_triangle", "q3_effect_saw", "q3_effect_inverse", "q3_effect_stretch", "q3_effect_stretch_order", "q3_effect_motion", "q3_effect_rotate", "q3_effect_turb", "q3_effect_force", "q3_effect_water",
              "q3_sky_day", "q3_sky_sparse", "q3_sky_missing", "q3_sky_nonsquare", "q3_sky_corrupt",
              "q3_bound_sky", "q3_bound_sky_implicit"]
     stems += ["q3_effect_stretch_"+kind for kind in STRETCH_WAVES]
@@ -220,6 +220,8 @@ def main() -> int:
                           "textures/fixture/triangle {{map textures/panel.tga\nrgbGen wave triangle .5 .5 .125 -2\n}}\n"
                           "textures/fixture/saw {{map textures/panel.tga\nrgbGen wave sawtooth .5 .5 .125 -2\n}}\n"
                           "textures/fixture/inverse {{map textures/panel.tga\nalphaGen wave inversesawtooth .5 .5 .125 -2\n}}\n"
+                          "textures/fixture/random {{map textures/panel.tga\nrgbGen wave random .2 .7 1.25 1\nalphaGen wave random .1 .8 17.5 .5\n}}\n"
+                          "textures/fixture/random_limits {{map textures/panel.tga\nrgbGen wave random .2 .7 0 -1\nalphaGen wave random .1 .8 0 3\n}}\n"
                           "textures/fixture/wave {{map textures/panel.tga\nrgbGen wave sin .5 .75 0 1\nalphaGen wave sin .5 .5 -.25 1\n}}\n"
                           "textures/fixture/noise {{map textures/panel.tga\nrgbGen wave noise .5 .5 0 1\n}}\n"
                           + "".join(f"textures/fixture/stretch_{kind} {{{{map textures/panel.tga\ntcMod stretch {wave} 1 .1 0 .5\n}}}}\n"
@@ -264,7 +266,7 @@ def main() -> int:
         commands += ["+q3Convert", "scene", str(source), "0", stem, str(scratch)]
     commands += ["+q3Convert", "lights-info", str(inputs[0])]
     commands += ["+q3Convert", "material", str(scratch), "-", "textures/panel", "q3_implicit_direct"]
-    for effect in ("glass", "floor", "constant", "motion", "rotate", "turb", "stretch", "stretch_order", "wave", "noise", "square", "triangle", "saw", "inverse", "force", "water"):
+    for effect in ("glass", "floor", "constant", "motion", "rotate", "turb", "stretch", "stretch_order", "wave", "noise", "random", "random_limits", "square", "triangle", "saw", "inverse", "force", "water"):
         commands += ["+q3Convert", "material", str(scratch), "-", "textures/fixture/"+effect, "q3_effect_"+effect]
     for kind in STRETCH_WAVES:
         commands += ["+q3Convert", "material", str(scratch), "-", "textures/fixture/stretch_"+kind, "q3_effect_stretch_"+kind]
@@ -304,10 +306,17 @@ def main() -> int:
             index = int(((.125-2*time) % 1)*1024)
             value = .5+.5*values[index]
             color_cases.append((effect, time, 1 if effect == "inverse" else value, value if effect == "inverse" else 1))
+    for time in (0, 1/1024, 2/1024, -1/1024, 100/1024):
+        rgb = .2+.7*(1+noise_values[int((time*1000+1.25)//1) % 256] <= 1)
+        alpha = .1+.8*(1+noise_values[int((time*1000+17.5)//1) % 256] <= .5)
+        color_cases.append(("random", time, rgb, alpha))
+    color_cases.append(("random_limits", .75, .2, .9))
     for kind in STRETCH_WAVES:
         for time in (0, .5, 1, 1.5, 2, -.5):
             phase = time*.5
-            if kind == "noise":
+            if kind == "random":
+                value = float(1+noise_values[int((time*1000)//1) % 256] <= .5)
+            elif kind == "noise":
                 integer = int(phase//1)
                 fraction = phase-integer
                 value = noise_values[integer % 256]*(1-fraction)+noise_values[(integer+1) % 256]*fraction
@@ -452,6 +461,10 @@ def main() -> int:
     values = re.search(r"_waveNoise \{ \{ (.*?) \} \}", noise).group(1)
     if max(abs(float(actual)-expected) for actual, expected in zip(values.split(","), noise_values)) > 1e-7 or len(values.split(",")) != 256:
         raise AssertionError("Native deterministic noise table changed")
+    random_material = (game / "materials/q3convert/q3_effect_random.mtr").read_text(encoding="utf-8")
+    random_values = re.search(r"_waveRandom \{ snap \{ (.*?) \} \}", random_material).group(1).split(",")
+    if len(random_values) != 256 or max(abs(float(a)-(b+1)) for a, b in zip(random_values, noise_values)) > 1e-7:
+        raise AssertionError("Native random threshold table changed")
     for effect, suffix in (("square", "Square"), ("triangle", "Triangle"), ("saw", "Saw"), ("inverse", "InverseSaw")):
         material = (game / f"materials/q3convert/q3_effect_{effect}.mtr").read_text(encoding="utf-8")
         values = re.search(rf"_wave{suffix} \{{ snap \{{ (.*?) \}} \}}", material).group(1).split(",")
@@ -498,7 +511,7 @@ def main() -> int:
                 game / "source/q3convert/q3_bound_implicit_m1.image", game / "source/q3convert/q3_implicit_direct.image"]
     outputs += [game / "models/q3convert/q3_bound_feedback.lwo"]
     outputs += [game / f"materials/q3convert/q3_effect_{effect}.mtr"
-                for effect in (*effects, "stretch", "stretch_order", "wave", "noise", "square", "triangle", "saw", "inverse")]
+                for effect in (*effects, "stretch", "stretch_order", "wave", "noise", "random", "random_limits", "square", "triangle", "saw", "inverse")]
     outputs += [game / f"materials/q3convert/q3_effect_stretch_{kind}.mtr" for kind in STRETCH_WAVES]
     for stem in ("q3_sky_day", "q3_sky_sparse", "q3_bound_sky_m1"):
         outputs += [game / f"materials/q3convert/{stem}.mtr", game / f"source/q3convert/{stem}.sky.json"]
