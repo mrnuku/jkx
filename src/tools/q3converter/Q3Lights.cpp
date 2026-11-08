@@ -1,0 +1,263 @@
+#include "Q3Lights.h"
+#include <float.h>
+#include <math.h>
+
+namespace q3converter {
+namespace {
+static bool Scalar( const entityView_t &source, int entity, const char *key, float &value ) {
+	bool found;
+	return source.Scalar( entity, key, value, found );
+}
+
+static bool Integer( const entityView_t &source, int entity, const char *key, int maximum, int &value ) {
+	float number = float( value );
+	if ( !Scalar( source, entity, key, number ) || double( number ) < 0 || double( number ) > double( maximum ) ) {
+		return false;
+	}
+	const int converted = int( number );
+	if ( number != float( converted ) ) {
+		return false;
+	}
+	value = converted;
+	return true;
+}
+
+static bool SameValue( const entityView_t &source, const entityString_t &left, const entityString_t &right ) {
+	if ( left.length != right.length ) {
+		return false;
+	}
+	const char *a = source.StringData( left );
+	const char *b = source.StringData( right );
+	for ( int i = 0; i < left.length; ++i ) {
+		const unsigned char first  = static_cast<unsigned char>( a[ i ] );
+		const unsigned char second = static_cast<unsigned char>( b[ i ] );
+		if ( ( first >= 'A' && first <= 'Z' ? first + 'a' - 'A' : first ) !=
+			 ( second >= 'A' && second <= 'Z' ? second + 'a' - 'A' : second ) ) {
+			return false;
+		}
+	}
+	return true;
+}
+} // namespace
+
+bool retainedLightSet_t::Fail( lightError_t error ) {
+	diagnostic.error = error;
+	valid			 = false;
+	lights.Clear( );
+	return false;
+}
+
+bool retainedLightSet_t::Step( uint64_t references ) {
+	if ( settings.limits.cancelled != NULL && settings.limits.cancelled( settings.limits.context ) ) {
+		return Fail( LIGHT_CANCELLED );
+	}
+	if ( references > settings.limits.maximumReferences - diagnostic.references ) {
+		return Fail( LIGHT_WORK_LIMIT );
+	}
+	diagnostic.references += references;
+	return true;
+}
+
+bool retainedLightSet_t::Decode( const entityView_t &source, int entity, retainedLight_t &light ) {
+	diagnostic.sourceEntity = entity;
+	diagnostic.targetEntity = -1;
+	if ( !Step( uint64_t( source.Entity( entity )->pairCount ) * 16 + 1 ) ) {
+		return false;
+	}
+	light.sourceEntity = entity;
+	bool found;
+	int	 flags = 0;
+	if ( !source.Vector( entity, "origin", light.origin, found ) || !found ||
+		 !source.Vector( entity, "_color", light.sourceColor, found ) ||
+		 !Scalar( source, entity, "light", light.intensity ) || !Scalar( source, entity, "scale", light.scale ) ||
+		 !Integer( source, entity, "spawnflags", 2147483647, flags ) ) {
+		return Fail( LIGHT_BAD_NUMBER );
+	}
+	if ( light.scale < 0 ) {
+		return Fail( LIGHT_BAD_NUMBER );
+	}
+	if ( !Integer( source, entity, "style", 253, light.style ) ) {
+		return Fail( LIGHT_BAD_STYLE );
+	}
+	light.spawnFlags  = unsigned( flags );
+	light.startOff	  = ( flags & 4 ) != 0;
+	light.subtractive = light.intensity < 0;
+	double radius	  = sqrt( fabs( double( light.intensity ) ) ) * 32.0;
+	if ( radius < 64 ) {
+		radius = 64;
+	} else if ( radius > 4096 ) {
+		radius = 4096;
+	}
+	light.nativeRadius		= float( radius );
+	const double brightness = double( light.intensity ) * double( light.scale ) / 300.0;
+	light.zeroContribution	= true;
+	for ( int channel = 0; channel < 3; ++channel ) {
+		if ( light.sourceColor[ channel ] < 0 ) {
+			return Fail( LIGHT_BAD_NUMBER );
+		}
+		if ( light.style != 0 ) {
+			if ( !Step( uint64_t( source.Entity( 0 )->pairCount ) + 1 ) ) {
+				return false;
+			}
+			char key[ 32 ];
+			idStr::snPrintf( key, sizeof( key ), "ls_%d%c", light.style, "rgb"[ channel ] );
+			const entityString_t *pattern = source.Find( 0, key );
+			if ( pattern != NULL ) {
+				if ( !Step( uint64_t( pattern->length ) + 1 ) ) {
+					return false;
+				}
+				const char *text = source.StringData( *pattern );
+				if ( pattern->length < 1 ) {
+					return Fail( LIGHT_BAD_STYLE );
+				}
+				for ( int i = 0; i < pattern->length; ++i ) {
+					if ( text[ i ] < 'a' || text[ i ] > 'z' ) {
+						return Fail( LIGHT_BAD_STYLE );
+					}
+				}
+				light.styleColor[ channel ] = float( text[ 0 ] - 'a' ) / 12.0f;
+			}
+		}
+		const double color =
+			brightness * double( light.sourceColor[ channel ] ) * double( light.styleColor[ channel ] );
+		if ( color > FLT_MAX || color < -FLT_MAX ) {
+			return Fail( LIGHT_BAD_NUMBER );
+		}
+		light.timeZeroColor[ channel ] = float( color );
+		light.zeroContribution		   = light.zeroContribution && color == 0;
+	}
+	light.protectedSource = light.style != 0 || light.startOff || light.subtractive;
+	for ( int i = 0; i < source.Entity( entity )->pairCount; ++i ) {
+		const entityPair_t *pair = source.Pair( entity, i );
+		if ( !Step( uint64_t( pair->key.length ) + 1 ) ) {
+			return false;
+		}
+		if ( pair->value.length == 0 ) {
+			continue;
+		}
+		const char *key	   = source.StringData( pair->key );
+		const int	length = pair->key.length;
+		bool		script = length >= 6;
+		for ( int character = 0; character < 6 && script; ++character ) {
+			const unsigned char value = static_cast<unsigned char>( key[ length - 6 + character ] );
+			script = ( value >= 'A' && value <= 'Z' ? value + 'a' - 'A' : value ) == "script"[ character ];
+		}
+		light.protectedSource = light.protectedSource || script || source.Equal( pair->key, "targetname" ) ||
+								source.Equal( pair->key, "script_targetname" );
+	}
+	const entityString_t *target = source.Find( entity, "target" );
+	if ( target != NULL && target->length != 0 ) {
+		for ( int candidate = 0; candidate < source.Count( ); ++candidate ) {
+			if ( !Step( uint64_t( source.Entity( candidate )->pairCount ) + uint64_t( target->length ) + 1 ) ) {
+				return false;
+			}
+			const entityString_t *name = source.Find( candidate, "targetname" );
+			if ( name != NULL && SameValue( source, *target, *name ) ) {
+				if ( light.targetEntity != -1 ) {
+					return Fail( LIGHT_AMBIGUOUS_TARGET );
+				}
+				light.targetEntity		= candidate;
+				diagnostic.targetEntity = candidate;
+			}
+		}
+		if ( light.targetEntity == -1 ) {
+			return Fail( LIGHT_MISSING_TARGET );
+		}
+		float point[ 3 ];
+		if ( !Step( uint64_t( source.Entity( light.targetEntity )->pairCount ) + 1 ) ||
+			 !source.Vector( light.targetEntity, "origin", point, found ) || !found ||
+			 !Scalar( source, entity, "radius", light.targetRadius ) || light.targetRadius <= 0 ) {
+			return diagnostic.error != LIGHT_OK ? false : Fail( LIGHT_BAD_NUMBER );
+		}
+		double distanceSquared = 0;
+		for ( int axis = 0; axis < 3; ++axis ) {
+			const double delta = double( point[ axis ] ) - double( light.origin[ axis ] );
+			if ( delta > FLT_MAX || delta < -FLT_MAX ) {
+				return Fail( LIGHT_BAD_NUMBER );
+			}
+			light.targetVector[ axis ] = float( delta );
+			distanceSquared += delta * delta;
+		}
+		const double distance = sqrt( distanceSquared );
+		if ( distance < 0.01 || distance > FLT_MAX ) {
+			return Fail( LIGHT_DEGENERATE_TARGET );
+		}
+		light.targetDistance = float( distance );
+		for ( int axis = 0; axis < 3; ++axis ) {
+			light.direction[ axis ] = float( double( light.targetVector[ axis ] ) / distance );
+		}
+		light.protectedSource = true;
+	}
+	return true;
+}
+
+bool retainedLightSet_t::Open( const entityView_t &source, uint64_t sourceBytes, const lightSettings_t &options ) {
+	lights.Clear( );
+	valid	   = false;
+	settings   = options;
+	diagnostic = lightDiagnostic_t( );
+	if ( !source.IsValid( ) || sourceBytes > 512u * 1024u * 1024u || settings.maximumLights < 0 ||
+		 settings.maximumLights > 65536 ) {
+		return Fail( LIGHT_BAD_SOURCE );
+	}
+	// The caller's borrowed input and entity index coexist with the output.
+	if ( sourceBytes > settings.limits.memoryLimit ||
+		 source.MemoryBytes( ) > settings.limits.memoryLimit - sourceBytes ) {
+		return Fail( LIGHT_MEMORY_LIMIT );
+	}
+	const uint64_t base	 = sourceBytes + source.MemoryBytes( ) + sizeof( retainedLightSet_t ) + 4096;
+	int			   count = 0;
+	for ( int entity = 0; entity < source.Count( ); ++entity ) {
+		diagnostic.sourceEntity = entity;
+		if ( !Step( uint64_t( source.Entity( entity )->pairCount ) + 1 ) ) {
+			return false;
+		}
+		const entityString_t *classname = source.Find( entity, "classname" );
+		if ( classname != NULL && source.Equal( *classname, "light" ) ) {
+			if ( count == settings.maximumLights ) {
+				return Fail( LIGHT_COUNT_LIMIT );
+			}
+			++count;
+		}
+	}
+	diagnostic.requiredBytes = base + uint64_t( count + 16 ) * sizeof( retainedLight_t );
+	if ( diagnostic.requiredBytes > settings.limits.memoryLimit ) {
+		return Fail( LIGHT_MEMORY_LIMIT );
+	}
+	lights.SetNum( count );
+	int written = 0;
+	for ( int entity = 0; entity < source.Count( ); ++entity ) {
+		diagnostic.sourceEntity = entity;
+		if ( !Step( uint64_t( source.Entity( entity )->pairCount ) + 1 ) ) {
+			return false;
+		}
+		const entityString_t *classname = source.Find( entity, "classname" );
+		if ( classname != NULL && source.Equal( *classname, "light" ) ) {
+			// Decode a local record because a failed Step clears owned storage.
+			retainedLight_t light;
+			if ( !Decode( source, entity, light ) ) {
+				return false;
+			}
+			lights[ written++ ] = light;
+		}
+	}
+	valid = true;
+	return true;
+}
+
+bool retainedLightSet_t::IsValid( ) const {
+	return valid;
+}
+
+int retainedLightSet_t::Count( ) const {
+	return valid ? lights.Num( ) : 0;
+}
+
+const retainedLight_t *retainedLightSet_t::Light( int index ) const {
+	return valid && index >= 0 && index < lights.Num( ) ? &lights[ index ] : NULL;
+}
+
+const lightDiagnostic_t &retainedLightSet_t::Diagnostic( ) const {
+	return diagnostic;
+}
+} // namespace q3converter

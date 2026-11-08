@@ -3,6 +3,7 @@
 #include "src/tools/q3converter/Q3Lwo.h"
 #include "src/tools/q3converter/Q3Map.h"
 #include "src/tools/q3converter/Q3Entities.h"
+#include "src/tools/q3converter/Q3Lights.h"
 #include "src/tools/q3converter/Q3Shader.h"
 #include "src/tools/q3converter/Q3Surface.h"
 #include "src/tools/q3converter/RavenFlags.h"
@@ -883,7 +884,137 @@ static void TestLwoMaterialIdentity( ) {
 		   "unused nodraw shader incorrectly required a native binding" );
 }
 
-static int InspectFile( const char *name, bool geometry, bool inspectEntities = false ) {
+static bool DecodeLightText( const char *text, retainedLightSet_t &lights,
+							 const lightSettings_t &settings = lightSettings_t( ) ) {
+	fixture_t fixture;
+	const int length = int( strlen( text ) );
+	memcpy( fixture.Allocate( LUMP_ENTITIES, length + 1 ), text, size_t( length ) + 1 );
+	idList<unsigned char>		bytes	 = fixture.Build( );
+	const idList<unsigned char> original = bytes;
+	bspView_t					bsp;
+	entityView_t				entities;
+	const bool					opened = bsp.Open( bytes.Ptr( ), bytes.Num( ) ) && entities.Open( bsp );
+	Check( opened, "light fixture envelope invalid" );
+	const bool result = opened && lights.Open( entities, uint64_t( bytes.Num( ) ), settings );
+	Check( bytes.Num( ) == original.Num( ) && memcmp( bytes.Ptr( ), original.Ptr( ), bytes.Num( ) ) == 0,
+		   "retained light decoding changed source payload" );
+	return result;
+}
+
+static void TestRetainedLights( ) {
+	const char *text =
+		"{\"classname\" \"worldspawn\" \"ls_2r\" \"a\" \"ls_2g\" \"gm\" \"ls_2b\" \"ma\"}\n"
+		"{\"classname\" \"light\" \"origin\" \"1 2 3\" \"light\" \"300\" \"scale\" \"1\"}\n"
+		"{\"classname\" \"light\" \"origin\" \"1 2 3\" \"light\" \"300\" \"scale\" \".1\"}\n"
+		"{\"classname\" \"light\" \"origin\" \"1 2 3\" \"light\" \"300\" \"scale\" \".01\"}\n"
+		"{\"classname\" \"light\" \"origin\" \"0 0 0\" \"scale\" \"0\"}\n"
+		"{\"classname\" \"light\" \"origin\" \"0 0 0\" \"style\" \"2\"}\n"
+		"{\"classname\" \"light\" \"origin\" \"0 0 0\" \"target\" \"SPOT\" \"radius\" \"32\"}\n"
+		"{\"classname\" \"light\" \"origin\" \"0 0 0\" \"spawnflags\" \"4\" \"targetname\" \"switch\"}\n"
+		"{\"classname\" \"info_null\" \"origin\" \"0 0 -100\" \"targetname\" \"spot\"}\n"
+		"{\"classname\" \"light\" \"origin\" \"0 0 0\" \"target\" \"spot\" \"radius\" \"32\" \"scale\" \".1\"}\n"
+		"{\"classname\" \"light\" \"origin\" \"0 0 0\" \"target\" \"spot\" \"radius\" \"32\" \"scale\" \".01\"}\n";
+	retainedLightSet_t lights;
+	entityView_t	   unopened;
+	Check( !lights.Open( unopened, 0 ) && lights.Diagnostic( ).error == LIGHT_BAD_SOURCE,
+		   "invalid entity source accepted for lights" );
+	Check( DecodeLightText( text, lights ) && lights.Count( ) == 9 && lights.IsValid( ),
+		   "authored light decoding/count failed" );
+	if ( lights.Count( ) != 9 ) {
+		return;
+	}
+	const retainedLight_t *first = lights.Light( 0 );
+	Check( first->sourceEntity == 1 && first->origin[ 0 ] == 1 && first->origin[ 1 ] == 2 && first->origin[ 2 ] == 3 &&
+			   first->nativeRadius > 554 && first->nativeRadius < 555,
+		   "retained source identity, position or initialization radius changed" );
+	for ( int i = 1; i < 3; ++i ) {
+		const retainedLight_t *scaled = lights.Light( i );
+		Check( scaled->nativeRadius == first->nativeRadius && scaled->origin[ 0 ] == first->origin[ 0 ] &&
+				   scaled->origin[ 1 ] == first->origin[ 1 ] && scaled->origin[ 2 ] == first->origin[ 2 ] &&
+				   scaled->timeZeroColor[ 0 ] == scaled->scale,
+			   "scale changed range/position or failed to change energy" );
+	}
+	Check( lights.Light( 3 )->zeroContribution && lights.Light( 3 )->sourceEntity == 4 &&
+			   lights.Light( 3 )->nativeRadius == first->nativeRadius,
+		   "zero light removed or range reduced" );
+	Check( lights.Light( 4 )->styleColor[ 0 ] == 0 && lights.Light( 4 )->styleColor[ 1 ] == .5f &&
+			   lights.Light( 4 )->timeZeroColor[ 2 ] == 1 && lights.Light( 4 )->protectedSource,
+		   "time-zero RGB style snapshot lost" );
+	const retainedLight_t *spot = lights.Light( 5 );
+	Check( spot->targetEntity == 8 && spot->targetDistance == 100 && spot->targetRadius == 32 &&
+			   spot->targetVector[ 2 ] == -100 && spot->direction[ 2 ] == -1 && spot->protectedSource,
+		   "case-insensitive authored spotlight targeting/cone changed" );
+	Check( lights.Light( 6 )->startOff && lights.Light( 6 )->protectedSource && lights.Light( -1 ) == NULL &&
+			   lights.Light( 9 ) == NULL,
+		   "switch flags or bounded access lost" );
+	for ( int i = 7; i < 9; ++i ) {
+		const retainedLight_t *scaled = lights.Light( i );
+		Check( scaled->nativeRadius == spot->nativeRadius && scaled->targetDistance == spot->targetDistance &&
+				   scaled->targetRadius == spot->targetRadius && scaled->direction[ 2 ] == spot->direction[ 2 ] &&
+				   scaled->timeZeroColor[ 0 ] == scaled->scale,
+			   "spotlight scale changed its native range or cone" );
+	}
+	const uint64_t	references = lights.Diagnostic( ).references;
+	lightSettings_t settings;
+	settings.limits.maximumReferences = references - 1;
+	Check( !DecodeLightText( text, lights, settings ) && lights.Diagnostic( ).error == LIGHT_WORK_LIMIT &&
+			   lights.Count( ) == 0,
+		   "light work limit left partial records" );
+	settings					= lightSettings_t( );
+	settings.limits.memoryLimit = 1;
+	Check( !DecodeLightText( text, lights, settings ) && lights.Diagnostic( ).error == LIGHT_MEMORY_LIMIT,
+		   "light memory limit ignored" );
+	settings			   = lightSettings_t( );
+	settings.maximumLights = 6;
+	Check( !DecodeLightText( text, lights, settings ) && lights.Diagnostic( ).error == LIGHT_COUNT_LIMIT,
+		   "retained light count limit silently dropped lights" );
+	settings				  = lightSettings_t( );
+	int remaining			  = 30;
+	settings.limits.cancelled = Cancel;
+	settings.limits.context	  = &remaining;
+	Check( !DecodeLightText( text, lights, settings ) && lights.Diagnostic( ).error == LIGHT_CANCELLED &&
+			   !lights.IsValid( ) && lights.Count( ) == 0,
+		   "mid-decode light cancellation retained a partial result" );
+	const char *bad[] = {
+		"{\"classname\" \"light\" \"origin\" \"0 0 0\" \"scale\" \"-1\"}",
+		"{\"classname\" \"light\" \"origin\" \"0 0 0\" \"scale\" \"nan\"}",
+		"{\"classname\" \"light\" \"origin\" \"0 0 0\" \"style\" \"254\"}",
+		"{\"classname\" \"light\" \"origin\" \"0 0 0\" \"style\" \".5\"}",
+		"{\"classname\" \"light\" \"origin\" \"0 0 0\" \"spawnflags\" \"2147483648\"}",
+		"{\"classname\" \"light\" \"origin\" \"0 0 0\" \"target\" \"absent\"}",
+		"{\"classname\" \"light\" \"origin\" \"0 0 0\" \"target\" \"same\"}"
+		"{\"targetname\" \"same\" \"origin\" \"0 0 0\"}",
+		"{\"classname\" \"light\" \"origin\" \"0 0 0\" \"target\" \"same\"}"
+		"{\"targetname\" \"same\" \"origin\" \"0 0 10\"}{\"targetname\" \"SAME\" \"origin\" \"0 0 20\"}",
+		"{\"classname\" \"light\" \"origin\" \"0 0 0\" \"style\" \"1\" \"ls_1r\" \"!\"}" };
+	const lightError_t errors[] = { LIGHT_BAD_NUMBER,		 LIGHT_BAD_NUMBER,		 LIGHT_BAD_STYLE,
+									LIGHT_BAD_STYLE,		 LIGHT_BAD_NUMBER,		 LIGHT_MISSING_TARGET,
+									LIGHT_DEGENERATE_TARGET, LIGHT_AMBIGUOUS_TARGET, LIGHT_BAD_STYLE };
+	for ( int i = 0; i < int( sizeof( bad ) / sizeof( bad[ 0 ] ) ); ++i ) {
+		Check( !DecodeLightText( bad[ i ], lights ) && lights.Diagnostic( ).error == errors[ i ] &&
+				   lights.Count( ) == 0,
+			   "malformed source lighting was silently changed or omitted" );
+	}
+	Check( DecodeLightText( "{\"classname\" \"worldspawn\"}", lights ) && lights.Count( ) == 0 && lights.IsValid( ),
+		   "zero-retained-light map rejected or populated with speculative lights" );
+	Check( DecodeLightText( "{\"classname\" \"light\" \"origin\" \"0 0 0\" \"light\" \"-300\"}", lights ) &&
+			   lights.Count( ) == 1 && lights.Light( 0 )->subtractive && lights.Light( 0 )->protectedSource &&
+			   lights.Light( 0 )->timeZeroColor[ 0 ] == -1 && lights.Light( 0 )->nativeRadius > 554,
+		   "subtractive source was omitted or changed to additive" );
+	Check( DecodeLightText( "{\"classname\" \"worldspawn\" \"ls_1r\" \"a\" \"ls_1g\" \"a\" \"ls_1b\" \"a\"}"
+							"{\"classname\" \"light\" \"origin\" \"0 0 0\" \"style\" \"1\"}",
+							lights ) &&
+			   lights.Count( ) == 1 && lights.Light( 0 )->zeroContribution && lights.Light( 0 )->protectedSource,
+		   "time-zero-disabled authored light omitted" );
+	Check( DecodeLightText( "{\"classname\" \"light\" \"origin\" \"0 0 0\" \"light\" \"0\"}"
+							"{\"classname\" \"light\" \"origin\" \"0 0 0\" \"light\" \"1e8\"}",
+							lights ) &&
+			   lights.Count( ) == 2 && lights.Light( 0 )->zeroContribution && lights.Light( 0 )->nativeRadius == 64 &&
+			   lights.Light( 1 )->nativeRadius == 4096,
+		   "point range bounds or zero intensity retention changed" );
+}
+
+static int InspectFile( const char *name, bool geometry, bool inspectEntities = false, bool inspectLights = false ) {
 	FILE *file = fopen( name, "rb" );
 	if ( file == NULL ) {
 		return 2;
@@ -906,6 +1037,30 @@ static int InspectFile( const char *name, bool geometry, bool inspectEntities = 
 	}
 	bspView_t  view;
 	const bool ok = view.Open( bytes.Ptr( ), bytes.Num( ) );
+	if ( ok && inspectLights ) {
+		entityView_t	   entities;
+		retainedLightSet_t lights;
+		const bool		   decoded	   = entities.Open( view ) && lights.Open( entities, uint64_t( bytes.Num( ) ) );
+		int				   targeted	   = 0;
+		int				   zero		   = 0;
+		int				   startOff	   = 0;
+		int				   subtractive = 0;
+		for ( int i = 0; i < lights.Count( ); ++i ) {
+			targeted += lights.Light( i )->targetEntity != -1 ? 1 : 0;
+			zero += lights.Light( i )->zeroContribution ? 1 : 0;
+			startOff += lights.Light( i )->startOff ? 1 : 0;
+			subtractive += lights.Light( i )->subtractive ? 1 : 0;
+		}
+		printf( "{\"ok\":%s,\"lights\":%d,\"targeted\":%d,\"zeroContribution\":%d,\"startOff\":%d,\"subtractive\":%d,"
+				"\"entityError\":%d,\"error\":%d,\"sourceEntity\":%d,\"targetEntity\":%d,\"references\":%llu,"
+				"\"requiredBytes\":%llu}\n",
+				decoded ? "true" : "false", lights.Count( ), targeted, zero, startOff, subtractive,
+				int( entities.Diagnostic( ).error ), int( lights.Diagnostic( ).error ),
+				lights.Diagnostic( ).sourceEntity, lights.Diagnostic( ).targetEntity,
+				static_cast<unsigned long long>( lights.Diagnostic( ).references ),
+				static_cast<unsigned long long>( lights.Diagnostic( ).requiredBytes ) );
+		return decoded ? 0 : 1;
+	}
 	if ( ok && inspectEntities ) {
 		entityView_t entities;
 		const bool	 decoded	= entities.Open( view );
@@ -1102,6 +1257,9 @@ int main( int argc, char **argv ) {
 	if ( argc == 3 && strcmp( argv[ 1 ], "--entities" ) == 0 ) {
 		return InspectFile( argv[ 2 ], false, true );
 	}
+	if ( argc == 3 && strcmp( argv[ 1 ], "--lights" ) == 0 ) {
+		return InspectFile( argv[ 2 ], false, false, true );
+	}
 	TestValidAndRetainedLighting( );
 	TestMalformedDirectory( );
 	TestReferencesAndLighting( );
@@ -1114,6 +1272,7 @@ int main( int argc, char **argv ) {
 	TestLwoMaterialIdentity( );
 	TestCollisionMap( );
 	TestEntities( );
+	TestRetainedLights( );
 	TestShaderRecords( );
 	if ( failures == 0 ) {
 		printf( "Native RBSP fixtures passed\n" );
