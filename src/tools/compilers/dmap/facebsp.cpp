@@ -317,7 +317,9 @@ void	BuildFaceTree_r( node_t *node, bspface_t *list ) {
 		side = split->w->PlaneSide( plane );
 
 		if ( side == SIDE_CROSS ) {
-			split->w->Split( plane, CLIP_EPSILON * 2, &frontWinding, &backWinding );
+			// Match PlaneSide above: a wider split tolerance can erase a real
+			// crossing and leave a brush fragment marking an oversized leaf solid.
+			split->w->Split( plane, ON_EPSILON, &frontWinding, &backWinding );
 			if ( frontWinding ) {
 				newFace = AllocBspFace();
 				newFace->w = frontWinding;

@@ -45,8 +45,15 @@ static void require(bool value,const char* reason){if(!value)throw std::runtime_
 static int windowWidth=2340,windowHeight=1080,logicalWidth=0,logicalHeight=0;
 static float displayScale=3,pixelDensity=1;
 static int copies=0,clears=0,commands=0,keyboards=0,keyboardStops=0;
+static int keyboardLayout=0;
 static void Sys_Printf(const char*,...){}
 extern "C" {
+SDL_Keycode SDL_GetKeyFromScancode(SDL_Scancode scan,SDL_Keymod mod,bool){
+    if(scan==SDL_SCANCODE_GRAVE)return keyboardLayout==1?SDLK_0:(keyboardLayout==2?SDLK_CARET:((mod&SDL_KMOD_SHIFT)?SDLK_TILDE:SDLK_GRAVE));
+    if(scan==SDL_SCANCODE_0)return keyboardLayout==1?SDL_Keycode(0xf6):SDLK_0;
+    if(scan==SDL_SCANCODE_KP_0)return SDLK_KP_0;
+    return SDLK_UNKNOWN;
+}
 bool SDL_GetWindowSize(SDL_Window*,int* w,int* h){*w=windowWidth;*h=windowHeight;return true;}
 float SDL_GetWindowDisplayScale(SDL_Window*){return displayScale;}
 float SDL_GetWindowPixelDensity(SDL_Window*){return pixelDensity;}
@@ -96,6 +103,14 @@ static void back(bool down=true,bool repeat=false,SDL_WindowID window=7){
     event.key.down=down;event.key.repeat=repeat;event.key.windowID=window;Posix_ConsoleProcessEvent(&event);
 }
 int main(){try{
+    for(keyboardLayout=0;keyboardLayout<3;++keyboardLayout){
+        require(SDL3_MapScancode(SDL_SCANCODE_GRAVE)==Sys_GetConsoleKey(false),"physical console position lost its reserved identity");
+        require(Sys_GetConsoleKey(false)=='`'&&Sys_GetConsoleKey(true)=='~',"layout character collided with console identity");
+        require(SDL3_MapScancode(SDL_SCANCODE_0)!=Sys_GetConsoleKey(false)&&SDL3_MapScancode(SDL_SCANCODE_0)!=Sys_GetConsoleKey(true),"Hungarian o-diaeresis/top-row zero toggles the console");
+        require(SDL3_MapScancode(SDL_SCANCODE_KP_0)==K_KP_INS,"numpad navigation identity changed");
+        require('0'!=Sys_GetConsoleKey(false)&&'0'!=Sys_GetConsoleKey(true),"console text filter discards numpad zero");
+    }
+
     require(SDL3_MapPhysicalScancode(SDL_SCANCODE_ESCAPE)==K_ESCAPE && SDL3_MapKeycode(SDLK_ESCAPE)==K_ESCAPE,"ordinary Escape mapping changed");
     reset();Posix_ConsoleStartTextInput();
 #if defined(__ANDROID__)
@@ -205,7 +220,7 @@ def source():
             method='\n#if defined(__ANDROID__)\n'+method+'\n#endif\n'
         definitions+='\n'+method+'\n'
     backend=(ROOT/'src/sys/sdl3/sdl3_backend.cpp').read_text()
-    for name in ('static int SDL3_MapPhysicalScancode(', 'static int SDL3_MapKeycode('):
+    for name in ('static int SDL3_MapPhysicalScancode(', 'static int SDL3_MapKeycode(', 'static int SDL3_MapScancode(', 'unsigned char Sys_GetConsoleKey('):
         definitions+='\n'+function_body(backend,name)+'\n'
     keys=(ROOT/'src/framework/KeyInput.h').read_text()
     key_enum=re.search(r'typedef enum \{\s*K_TAB.*?\}\s*keyNum_t;',keys,re.S)[0]
