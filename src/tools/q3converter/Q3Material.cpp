@@ -209,6 +209,7 @@ private:
 
 void materialPlan_t::Clear( ) {
 	stages.Clear( );
+	implicitImage		   = false;
 	valid				   = false;
 	translucent			   = false;
 	twoSided			   = false;
@@ -321,13 +322,46 @@ bool PlanMaterial( const shaderView_t &source, int shader, const materialSetting
 	return true;
 }
 
+bool PlanImplicitMaterial( const char *image, const materialSettings_t &settings, materialPlan_t &plan,
+						   materialDiagnostic_t &diagnostic ) {
+	plan.Clear( );
+	diagnostic = materialDiagnostic_t( );
+	shaderView_t context;
+	char		 normalized[ 512 ];
+	if ( !archiveView_t::Normalize( image, normalized ) || normalized[ 0 ] == '$' ||
+		 strcmp( normalized, "_white" ) == 0 ) {
+		return Fail( context, diagnostic, MATERIAL_BAD_SOURCE, -1 );
+	}
+	if ( settings.maximumStages < 1 ) {
+		return Fail( context, diagnostic, MATERIAL_WORK_LIMIT, -1 );
+	}
+	diagnostic.requiredBytes =
+		sizeof( shaderView_t ) + sizeof( materialPlan_t ) + sizeof( materialStage_t ) * 16 + 8192;
+	if ( diagnostic.requiredBytes > settings.limits.memoryLimit ) {
+		return Fail( context, diagnostic, MATERIAL_MEMORY_LIMIT, -1 );
+	}
+	if ( !Poll( context, settings, diagnostic, -1 ) ) {
+		return false;
+	}
+	plan.stages.SetNum( 1 );
+	materialStage_t &stage = plan.stages[ 0 ];
+	stage				   = materialStage_t( );
+	memcpy( stage.image, normalized, strlen( normalized ) + 1 );
+	stage.diffuse		= true;
+	plan.implicitImage	= true;
+	plan.approximations = 1;
+	plan.valid			= true;
+	return true;
+}
+
 bool WriteMaterial( const shaderView_t &source, const materialPlan_t &plan, const char *nativeName,
 					const char *const *resolvedImages, idFile &file, const materialSettings_t &settings,
 					materialDiagnostic_t &diagnostic ) {
 	diagnostic = materialDiagnostic_t( );
 	char checked[ 512 ];
 	if ( !plan.valid || plan.stages.Num( ) < 1 || plan.stages.Num( ) > settings.maximumStages ||
-		 resolvedImages == NULL || source.Shader( plan.sourceShader ) == NULL ||
+		 resolvedImages == NULL || ( !plan.implicitImage && source.Shader( plan.sourceShader ) == NULL ) ||
+		 ( plan.implicitImage && ( plan.sourceShader != -1 || plan.stages.Num( ) != 1 ) ) ||
 		 !archiveView_t::Normalize( nativeName, checked ) ) {
 		return Fail( source, diagnostic, MATERIAL_BAD_SOURCE, -1 );
 	}
@@ -343,7 +377,8 @@ bool WriteMaterial( const shaderView_t &source, const materialPlan_t &plan, cons
 		return Fail( source, diagnostic, MATERIAL_MEMORY_LIMIT, -1 );
 	}
 	materialWriter_t out( file, settings, diagnostic );
-	if ( !Poll( source, settings, diagnostic, source.Shader( plan.sourceShader )->nameToken ) ) {
+	if ( !Poll( source, settings, diagnostic,
+				plan.implicitImage ? -1 : source.Shader( plan.sourceShader )->nameToken ) ) {
 		return false;
 	}
 	out.Text( nativeName );

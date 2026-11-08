@@ -69,6 +69,10 @@ shader identities. An original closed-room fixture loads with the expected
 opaque/cutout materials and compiles without leaks; failed exports preserve
 caller-owned files. Retail scene appearance, lighting and rebuilt campaign play
 remain unqualified, and the existing playable package is unchanged.
+Image-only JK materials now convert to native diffuse receivers when no authored
+definition exists. Explicit unsupported shaders still fail rather than falling
+back to an image. Native fixtures and two real Kejim image conversions pass;
+complete retail scenes and their rendered appearance remain unqualified.
 
 The integrated converter now has a bounded native Raven BSP reader preserving
 the original spatial and lighting payloads. Native fixtures and the 102-map

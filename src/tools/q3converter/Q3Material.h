@@ -47,6 +47,7 @@ struct materialStage_t {
 
 struct materialPlan_t {
 	idList<materialStage_t> stages;
+	bool					implicitImage		   = false;
 	bool					valid				   = false;
 	bool					translucent			   = false;
 	bool					twoSided			   = false;
@@ -80,6 +81,9 @@ struct materialSettings_t {
 
 bool PlanMaterial( const shaderView_t &source, int shader, const materialSettings_t &settings, materialPlan_t &plan,
 				   materialDiagnostic_t &diagnostic );
+// No authored shader exists. The caller must still resolve/read the retail image.
+bool PlanImplicitMaterial( const char *image, const materialSettings_t &settings, materialPlan_t &plan,
+						   materialDiagnostic_t &diagnostic );
 // Resolved native image names correspond one-to-one with plan.stages. Built-ins
 // use native _white; source lightmaps are never reused as runtime illumination.
 bool WriteMaterial( const shaderView_t &source, const materialPlan_t &plan, const char *nativeName,
