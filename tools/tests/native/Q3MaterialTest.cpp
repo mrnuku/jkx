@@ -135,6 +135,43 @@ int MaterialFixtures( ) {
 			   PlanMaterial( source, 0, materialSettings_t( ), plan, diagnostic ) && plan.stages[ 0 ].diffuse &&
 			   plan.stages[ 0 ].sourceLightingDiffuse && plan.approximations == 1,
 		   "source model diffuse lighting did not become a native lit receiver" );
+	settings = materialSettings_t( );
+	Check( PlanImplicitMaterial( "TEXTURES\\PANEL", settings, plan, diagnostic ) && plan.implicitImage && plan.valid &&
+			   plan.sourceShader == -1 && plan.stages.Num( ) == 1 && plan.stages[ 0 ].diffuse &&
+			   strcmp( plan.stages[ 0 ].image, "textures/panel" ) == 0 && !plan.translucent && !plan.noShadows,
+		   "implicit source image did not become a native diffuse receiver" );
+	shaderView_t   emptySource;
+	materialFile_t implicit;
+	Check( WriteMaterial( emptySource, plan, "textures/test/implicit", images, implicit, settings, diagnostic ),
+		   "implicit material required a nonexistent authored shader" );
+	implicit.bytes.Append( 0 );
+	Check( strstr( reinterpret_cast<const char *>( implicit.bytes.Ptr( ) ), "blend diffusemap" ) != NULL,
+		   "implicit material lost native lighting response" );
+	plan.sourceShader = 0;
+	materialFile_t forged;
+	Check( !WriteMaterial( emptySource, plan, "textures/test/forged", images, forged, settings, diagnostic ) &&
+			   forged.bytes.Num( ) == 0,
+		   "implicit plan with forged authored provenance accepted" );
+	const char *invalidImages[ 5 ] = { "../escape", "$lightmap", "$whiteimage", "_white", NULL };
+	for ( int i = 0; i < 5; ++i ) {
+		Check( !PlanImplicitMaterial( invalidImages[ i ], settings, plan, diagnostic ) && !plan.valid &&
+				   diagnostic.error == MATERIAL_BAD_SOURCE,
+			   "implicit image accepted an unsafe or placeholder name" );
+	}
+	settings.limits.memoryLimit = 1;
+	Check( !PlanImplicitMaterial( "textures/test", settings, plan, diagnostic ) &&
+			   diagnostic.error == MATERIAL_MEMORY_LIMIT,
+		   "implicit plan exceeded memory budget" );
+	settings			   = materialSettings_t( );
+	settings.maximumStages = 0;
+	Check( !PlanImplicitMaterial( "textures/test", settings, plan, diagnostic ) &&
+			   diagnostic.error == MATERIAL_WORK_LIMIT,
+		   "implicit plan exceeded stage budget" );
+	settings				  = materialSettings_t( );
+	settings.limits.cancelled = Cancel;
+	Check( !PlanImplicitMaterial( "textures/test", settings, plan, diagnostic ) &&
+			   diagnostic.error == MATERIAL_CANCELLED && plan.stages.Num( ) == 0,
+		   "implicit plan ignored cancellation" );
 	if ( failures == 0 ) {
 		printf( "Native material fixtures passed\n" );
 	}
