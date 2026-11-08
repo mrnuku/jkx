@@ -15,6 +15,7 @@ static const unsigned int CONTENTS_SLIME	   = 0x20000;
 static const unsigned int CONTENTS_TRANSLUCENT = 0x80000000u;
 static const unsigned int SURF_SKY			   = 0x2000;
 static const unsigned int SURF_NODRAW		   = 0x200000;
+static const unsigned int CONTENTS_DETAIL	   = 0x08000000u;
 } // namespace raven
 } // namespace q3converter
 #endif
