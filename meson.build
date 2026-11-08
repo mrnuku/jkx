@@ -292,6 +292,21 @@ if get_option('build_native_tests')
   )
   test('openq4-idlist', openq4_idlist_test, timeout: 30)
 
+  image_decode_support = meson.project_source_root() / 'tools/tests/native/ImageDecodeSupport.h'
+  image_decode_args = meson.get_compiler('cpp').get_argument_syntax() == 'msvc' ? ['/FI' + image_decode_support] : ['-include', image_decode_support]
+  image_decode_paths = run_command(py, files('tools/build/meson_sources.py'), '--emit', 'imagetools', check: true).stdout().strip().split('\n')
+  image_decode_codec_sources = []
+  foreach image_decode_path : image_decode_paths
+    if image_decode_path.startswith('src/imagetools/jpeg-6/') and image_decode_path.endswith('.c')
+      image_decode_codec_sources += files(image_decode_path)
+    endif
+  endforeach
+  image_decode_test = executable('openq4-image-decode-test',
+    [files('tools/tests/native/ImageDecodeTest.cpp', 'src/imagetools/ImageDecode.cpp', 'src/imagetools/JpegMemory.cpp'), image_decode_codec_sources],
+    include_directories: root_include_dir, cpp_args: image_decode_args, install: false)
+  test('openq4-image-decode', image_decode_test, suite: 'image-tools', timeout: 30)
+
+
   openq4_cmdargs_under_test = custom_target(
     'openq4-cmdargs-under-test',
     input: files('src/idlib/CmdArgs.cpp', 'src/idlib/CmdArgs.h', 'src/idlib/Lib.h'),
