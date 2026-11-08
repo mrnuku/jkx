@@ -33,7 +33,7 @@ def digest(path: Path) -> str:
 
 def fixture(second: str = "textures/fixture/cutout", third: str = "TEXTURES/FIXTURE/METAL",
             third_flags: int | None = None, second_flags: int | None = None,
-            sprite_patch: bool = False) -> bytes:
+            sprite_patch: bool = False, fog_volume: bool = False) -> bytes:
     lumps = [b""] * 18
     lumps[0] = (b'{"classname" "worldspawn"}\n'
                 b'{"classname" "info_player_start" "origin" "0 0 48"}\n'
@@ -46,7 +46,7 @@ def fixture(second: str = "textures/fixture/cutout", third: str = "TEXTURES/FIXT
     lumps[1] = b"".join(name.encode().ljust(64, b"\0") + struct.pack("<II", RAVEN_SURF_NODRAW if i == 3 else
                             second_flags if i == 1 and second_flags is not None else
                             third_flags if i == 2 and third_flags is not None else RAVEN_FEEDBACK,
-                            RAVEN_SOLID_OPAQUE) for i, name in enumerate(shaders))
+                            0x80000008 if fog_volume and i == 1 else RAVEN_SOLID_OPAQUE) for i, name in enumerate(shaders))
     vertices = []
     indices = []
     surfaces = []
@@ -63,7 +63,7 @@ def fixture(second: str = "textures/fixture/cutout", third: str = "TEXTURES/FIXT
         if not patch:
             indices.extend([0, 2, 1, 0, 3, 2])
         surface = bytearray(148)
-        struct.pack_into("<7i", surface, 0, i, -1, 2 if patch else 1,
+        struct.pack_into("<7i", surface, 0, i, 0 if fog_volume and i < 2 else -1, 2 if patch else 1,
                          first_vertex, len(points), first_index, 0 if patch else 6)
         if patch:
             struct.pack_into("<2i", surface, 140, 3, 3)
@@ -89,10 +89,21 @@ def fixture(second: str = "textures/fixture/cutout", third: str = "TEXTURES/FIXT
                 sides.append(struct.pack("<iii", len(planes), 0, -1))
                 planes.append(struct.pack("<4f", *normal, high[axis] if sign == 1 else -low[axis]))
         brushes.append(struct.pack("<iii", first, 6, 0))
+    if fog_volume:
+        low, high = (-64, -32, 16), (48, 64, 80)
+        first = len(sides)
+        for axis in range(3):
+            for sign in (-1, 1):
+                normal = [0.0]*3
+                normal[axis] = float(sign)
+                sides.append(struct.pack("<iii", len(planes), 1, -1))
+                planes.append(struct.pack("<4f", *normal, -low[axis] if sign < 0 else high[axis]))
+        lumps[12] = struct.pack("<64sii", second.encode(), len(brushes), 0)
+        brushes.append(struct.pack("<iii", first, 6, 1))
     lumps[2] = b"".join(planes)
     lumps[8] = b"".join(brushes)
     lumps[9] = b"".join(sides)
-    lumps[7] = struct.pack("<6f4i", -144, -144, -16, 144, 144, 144, 0, 4, 0, 6)
+    lumps[7] = struct.pack("<6f4i", -144, -144, -16, 144, 144, 144, 0, 4, 0, len(brushes))
     header = bytearray(b"RBSP" + struct.pack("<i", 1) + b"\0"*144)
     offset = len(header)
     for i, data in enumerate(lumps):
@@ -168,7 +179,7 @@ def main() -> int:
              "q3_bound_feedback", "q3_implicit_direct", "q3_effect_glass", "q3_effect_floor", "q3_effect_constant",
              "q3_effect_wave", "q3_effect_noise", "q3_effect_random", "q3_effect_random_limits", "q3_effect_square", "q3_effect_triangle", "q3_effect_saw", "q3_effect_inverse", "q3_effect_stretch", "q3_effect_stretch_order", "q3_effect_motion", "q3_effect_rotate", "q3_effect_turb", "q3_effect_force", "q3_effect_water",
              "q3_sky_day", "q3_sky_sparse", "q3_sky_missing", "q3_sky_nonsquare", "q3_sky_corrupt",
-             "q3_bound_sky", "q3_bound_sky_implicit", "q3_bound_sprite"]
+             "q3_bound_sky", "q3_bound_sky_implicit", "q3_bound_sprite", "q3_bound_fog"]
     stems += ["q3_effect_stretch_"+kind for kind in STRETCH_WAVES]
     stems += ["q3_animation_"+kind for kind in (*ANIMATIONS, "missing")]
     for stem in stems:
@@ -218,6 +229,7 @@ def main() -> int:
                           "{map $lightmap}\n{map textures/panel.tga blendFunc filter}\n}\n"
                           "textures/fixture/cutout {{map textures/panel.tga alphaFunc GE128}}\n"
                           "textures/fixture/unsupported {{videoMap missing.roq}}\n"
+                          "textures/fixture/fog {\nsurfaceparm fog\nsurfaceparm nonsolid\nfogparms ( .25 .5 1 ) 4000\n}\n"
                           "textures/fixture/sprite {\ndeformVertexes autoSprite\n{map textures/panel.tga blendFunc add alphaFunc GE128}\n}\n"
                           + "".join(f"textures/fixture/animation_{kind} {{\n{{map textures/panel.tga}}\n{{{directive} {rate} textures/panel.tga textures/anim_second.tga textures/panel.tga\nblendFunc add}}\n}}\n"
                                     for kind, directive, rate in (("once", "oneShotAnimMap", 2), ("loop", "animMap", 2),
@@ -272,6 +284,9 @@ def main() -> int:
     sprite_source = scratch / "sprite.bsp"
     sprite_source.write_bytes(fixture(second="textures/fixture/sprite", sprite_patch=True))
     inputs.append(sprite_source)
+    fog_source = scratch / "fog.bsp"
+    fog_source.write_bytes(fixture(second="textures/fixture/fog", fog_volume=True))
+    inputs.append(fog_source)
     before = {str(path): digest(path) for path in inputs}
     sentinel = game / "maps/q3convert/q3_bound_existing.map"
     sentinel.parent.mkdir(parents=True, exist_ok=True)
@@ -364,6 +379,7 @@ def main() -> int:
     for frame in range(3):
         commands += ["+rendererMaterialImageInfo", "textures/q3convert/q3_animation_once/material", str(frame)]
     commands += ["+q3Convert", "scene", str(sprite_source), "0", "q3_bound_sprite", str(scratch)]
+    commands += ["+q3Convert", "scene", str(fog_source), "0", "q3_bound_fog", str(scratch)]
     for stem in (STEM, "q3_bound_implicit", "q3_bound_feedback", "q3_bound_sprite"):
         commands += ["+touchModel", f"models/q3convert/{stem}.lwo", "+printModel", f"models/q3convert/{stem}.lwo"]
     commands += ["+quit"]
@@ -458,6 +474,16 @@ def main() -> int:
     sprite_material = (game / "materials/q3convert/q3_bound_sprite_m1.mtr").read_text(encoding="utf-8")
     if "deform sprite" not in sprite_material or "blend add" not in sprite_material:
         raise AssertionError("Native billboard lost deformation or authored blend")
+    fog_map = (game / "maps/q3convert/q3_bound_fog.map").read_text(encoding="utf-8")
+    fog_material = (game / "materials/q3convert/q3_bound_fog.mtr").read_text(encoding="utf-8")
+    fog_tags = chunks((game / "models/q3convert/q3_bound_fog.lwo").read_bytes())["TAGS"][0]
+    for expected in ('"name" "q3_fog_0"', '"origin" "-8 16 48"', '"light_radius" "48 32 56"',
+                     '"light_rotation" "0 1 0 0 0 -1 -1 0 0"', '"_color" "0.25 0.5 1"',
+                     '"shaderParm3" "4000"'):
+        if expected not in fog_map:
+            raise AssertionError(f"Fog light binding missing {expected}")
+    if "\nfogLight\n" not in fog_material or b"q3_bound_fog_m1" in fog_tags:
+        raise AssertionError("Fog volume material missing or source boundary survived")
     feedback_surfaces = re.findall(r"^\s*\d+:\s*(\d+)\s+(\d+)\s+(textures/q3convert/q3_bound_feedback_m[012]/material)",
                                   text, flags=re.MULTILINE)
     if feedback_surfaces != [("4", "2", f"textures/q3convert/q3_bound_feedback_m{i}/material") for i in range(3)]:
@@ -557,15 +583,25 @@ def main() -> int:
     provenance = json.loads(map_path.with_suffix(".entities.json").read_text())
     if provenance["sourceBspSha256"] != before[str(inputs[0])] or "deferred_audio" in map_path.read_text():
         raise AssertionError("Source provenance or deferred entity behavior changed")
-    text = run(base+["+dmap", "shadowOpt", "1", f"maps/q3convert/{STEM}", "+quit"], runtime,
+    fog_proc = runtime / "jkx/maps/q3convert/q3_bound_fog.proc"
+    if not fog_proc.resolve().is_relative_to(runtime):
+        raise ValueError("Unexpected fog compiler output path")
+    fog_proc.unlink(missing_ok=True)
+    text = run(base+["+dmap", "shadowOpt", "1", f"maps/q3convert/{STEM}",
+                     "+dmap", "shadowOpt", "1", "maps/q3convert/q3_bound_fog", "+quit"], runtime,
                log, scratch / "dmap-process.log")
     (scratch / "dmap.log").write_text(text, encoding="utf-8")
     proc = runtime / f"jkx/maps/q3convert/{STEM}.proc"
-    if "LEAKED" in text or "4 inside leafs" not in text or not proc.is_file() or not map_path.with_suffix(".cm").is_file():
+    if ("leaked" in text.lower() or text.count("4 inside leafs") != 2 or not proc.is_file()
+            or not fog_proc.is_file() or not map_path.with_suffix(".cm").is_file()
+            or not (game / "maps/q3convert/q3_bound_fog.cm").is_file()):
         raise AssertionError("Material-bound native scene failed structural compilation")
     if before != {str(path): digest(path) for path in inputs}:
         raise AssertionError("Conversion modified source inputs")
-    outputs = [model, map_path, map_path.with_suffix(".entities.json"), proc, map_path.with_suffix(".cm")]
+    outputs = [model, map_path, map_path.with_suffix(".entities.json"), proc, map_path.with_suffix(".cm"),
+               fog_proc, game / "maps/q3convert/q3_bound_fog.map",
+               game / "materials/q3convert/q3_bound_fog.mtr",
+               game / "models/q3convert/q3_bound_fog.lwo"]
     outputs += sorted((game / "materials/q3convert").glob(STEM+"*.mtr"))
     outputs += sorted((game / "source/q3convert").glob(STEM+"*.shader"))
     for i in (0, 1):

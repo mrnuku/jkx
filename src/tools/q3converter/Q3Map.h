@@ -14,6 +14,15 @@ enum mapError_t {
 	MAP_OUTPUT_LIMIT
 };
 
+struct mapFog_t {
+	int	  sourceFog;
+	float origin[ 3 ];
+	float radius[ 3 ];
+	float rotation[ 9 ];
+	float color[ 3 ];
+	float depth;
+};
+
 struct mapSettings_t {
 	// Optional source metadata for typed collision-helper declarations. When set,
 	// WriteCollisionMap requires the same BSP instance used by this declaration set.
@@ -27,6 +36,8 @@ struct mapSettings_t {
 	// Borrowed native poses, in strictly increasing source-entity order.
 	const struct mapStart_t *starts		= NULL;
 	int						 startCount = 0;
+	const mapFog_t			*fogs		= NULL;
+	int						 fogCount	= 0;
 };
 
 struct mapStart_t {

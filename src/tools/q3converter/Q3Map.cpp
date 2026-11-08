@@ -5,6 +5,31 @@
 
 namespace q3converter {
 namespace {
+static bool ValidFogs( const mapSettings_t &settings ) {
+	if ( settings.fogCount < 0 || settings.fogCount > 1024 || ( settings.fogCount > 0 && settings.fogs == NULL ) ) {
+		return false;
+	}
+	for ( int i = 0; i < settings.fogCount; ++i ) {
+		const mapFog_t &fog = settings.fogs[ i ];
+		if ( fog.sourceFog < 0 || ( i > 0 && fog.sourceFog <= settings.fogs[ i - 1 ].sourceFog ) ||
+			 !bspView_t::FloatIsFinite( fog.depth ) || fog.depth <= 1 ) {
+			return false;
+		}
+		for ( int axis = 0; axis < 3; ++axis ) {
+			if ( !bspView_t::FloatIsFinite( fog.origin[ axis ] ) || !bspView_t::FloatIsFinite( fog.radius[ axis ] ) ||
+				 fog.radius[ axis ] <= 0 || !( fog.color[ axis ] >= 0 && fog.color[ axis ] <= 1 ) ) {
+				return false;
+			}
+		}
+		for ( int component = 0; component < 9; ++component ) {
+			if ( !bspView_t::FloatIsFinite( fog.rotation[ component ] ) ) {
+				return false;
+			}
+		}
+	}
+	return true;
+}
+
 static bool SafePath( const char *text ) {
 	if ( text == NULL || text[ 0 ] == '\0' ) {
 		return false;
@@ -164,7 +189,7 @@ bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, cons
 	report = mapReport_t( );
 	bspModel_t model;
 	if ( ( settings.surfaceSource != NULL && settings.surfaceSource != &bsp ) || !bsp.ReadModel( modelIndex, model ) ||
-		 !SafePath( settings.materialPrefix ) ||
+		 !ValidFogs( settings ) || !SafePath( settings.materialPrefix ) ||
 		 ( settings.renderModel != NULL && !SafePath( settings.renderModel ) ) || settings.startCount < 0 ||
 		 ( settings.startCount != 0 && ( settings.starts == NULL || settings.entities == NULL ) ) ||
 		 ( settings.entities != NULL &&
@@ -276,6 +301,33 @@ bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, cons
 		out.Text(
 			"{\n\"classname\" \"func_static\"\n\"name\" \"q3_source_world\"\n\"origin\" \"0 0 0\"\n\"model\" \"" );
 		out.Text( settings.renderModel );
+		out.Text( "\"\n}\n" );
+	}
+	for ( int i = 0; i < settings.fogCount; ++i ) {
+		if ( !Poll( settings, report ) ) {
+			return false;
+		}
+		const mapFog_t &fog = settings.fogs[ i ];
+		out.Text( "{\n\"classname\" \"light\"\n\"name\" \"q3_fog_" );
+		out.Integer( fog.sourceFog );
+		out.Text( "\"\n\"texture\" \"" );
+		out.Text( settings.materialPrefix );
+		out.Text( "/fog\"\n\"noshadows\" \"1\"\n\"shaderParm3\" \"" );
+		out.Scalar( fog.depth );
+		const char	*keys[ 4 ]	 = { "origin", "light_radius", "light_rotation", "_color" };
+		const float *values[ 4 ] = { fog.origin, fog.radius, fog.rotation, fog.color };
+		for ( int field = 0; field < 4; ++field ) {
+			out.Text( "\"\n\"" );
+			out.Text( keys[ field ] );
+			out.Text( "\" \"" );
+			const int components = field == 2 ? 9 : 3;
+			for ( int component = 0; component < components; ++component ) {
+				if ( component != 0 ) {
+					out.Text( " " );
+				}
+				out.Scalar( values[ field ][ component ] );
+			}
+		}
 		out.Text( "\"\n}\n" );
 	}
 	report.sourceEntities = settings.entities != NULL ? settings.entities->Count( ) : 0;
@@ -395,7 +447,7 @@ bool WriteEntityProvenance( idFile &file, const mapSettings_t &settings, mapRepo
 
 bool WriteCollisionMaterials( idFile &file, const mapSettings_t &settings, mapReport_t &report ) {
 	report = mapReport_t( );
-	if ( !SafePath( settings.materialPrefix ) ||
+	if ( !ValidFogs( settings ) || !SafePath( settings.materialPrefix ) ||
 		 ( settings.surfaceSource != NULL && !settings.surfaceSource->IsValid( ) ) ) {
 		report.error = MAP_BAD_INPUT;
 		return false;
@@ -422,6 +474,10 @@ bool WriteCollisionMaterials( idFile &file, const mapSettings_t &settings, mapRe
 		}
 	}
 	mapWriter_t out( file, settings, report );
+	if ( settings.fogCount > 0 ) {
+		out.Text( settings.materialPrefix );
+		out.Text( "/fog\n{\nfogLight\nnoShadows\nlightFalloffImage _noFalloff\n{\nmap _white\ncolored\n}\n}\n" );
+	}
 	for ( int profile = 0; profile < int( SURFACE_TYPE_COUNT ) * SURFACE_FLAG_COUNT; ++profile ) {
 		if ( !profiles[ profile ] ) {
 			continue;

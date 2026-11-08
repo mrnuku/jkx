@@ -1963,7 +1963,13 @@ profiles where appropriate; no wholesale merge or unmeasured lighting reset.
   shader RGB and opaque depth. All 102 installed retail BSPs pass the stricter
   reader. The Kejim Base probe confirms brush 4103, bounds (592, -1624, -200)
   to (1328, -912, -56), entry side 5 and white fog with depth 4000. Native
-  volume binding and rendered fog qualification remain open.
+  local fog uses a native fog light with the source axial bounds and an
+  oriented entry face. The exporter removes the matching source boundary
+  polygons from the render mesh. The sealed negative-X fixture compiles
+  with the native fog light. Kejim Base now exports 155 surface materials
+  and its authored fog, but dmap finds a leak from player start
+  (416, 792, 24) to the outside. Structural repair and rendered fog
+  qualification remain open, along with global and non-axial fog support.
 
 ## Plan archive and traceability
 

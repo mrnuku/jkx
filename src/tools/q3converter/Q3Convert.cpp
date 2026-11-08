@@ -791,7 +791,8 @@ static bool PrepareStarts( const bspView_t &bsp, int modelIndex, const entityVie
 static bool ExportMap( const bspView_t &bsp, const unsigned char *sourceBytes, int modelIndex, const char *stem,
 					   bool withModel, const char *const *materials = NULL, int materialCount = 0,
 					   uint64_t extraHeld = 0, uint64_t remainingWork = 64u * 1024u * 1024u,
-					   uint64_t remainingOutput = 512u * 1024u * 1024u ) {
+					   uint64_t remainingOutput = 512u * 1024u * 1024u, const mapFog_t *fogs = NULL,
+					   int fogCount = 0 ) {
 	entitySettings_t entitySettings;
 	entitySettings.limits.maximumReferences = remainingWork;
 	if ( extraHeld >= entitySettings.limits.memoryLimit ) {
@@ -817,6 +818,8 @@ static bool ExportMap( const bspView_t &bsp, const unsigned char *sourceBytes, i
 	settings.surfaceSource = &bsp;
 	settings.starts		= starts.Ptr( );
 	settings.startCount = starts.Num( );
+	settings.fogs		   = fogs;
+	settings.fogCount	   = fogCount;
 	unsigned char digest[ 32 ];
 	idCrypto::SHA256( sourceBytes, size_t( bsp.FileBytes( ) ), digest );
 	char		sourceHash[ 65 ];
@@ -884,6 +887,7 @@ static bool ExportMap( const bspView_t &bsp, const unsigned char *sourceBytes, i
 			modelSettings.materialNames		= materials;
 			modelSettings.materialNameCount = materialCount;
 			modelSettings.spriteMaterials	= sprites.Ptr( );
+			modelSettings.omitFogBoundaries = materials != NULL;
 			modelSettings.outputLimit		= remainingOutput;
 			success = WriteLwoModel( bsp, modelIndex, *static_cast<idFile *>( file ), modelSettings, modelReport );
 		}
@@ -941,6 +945,77 @@ static uint64_t PathMemory( const idList<idStr> &paths ) {
 	return memory;
 }
 
+static bool PrepareFogs( const bspView_t &bsp, const bspModel_t &model, const shaderLibrary_t &library,
+						 materialSettings_t settings, uint64_t &remainingWork, idList<mapFog_t> &fogs ) {
+	const int count = bsp.RecordCount( LUMP_FOGS );
+	for ( int i = 0; i < count; ++i ) {
+		bspFog_t source;
+		if ( remainingWork == 0 || !bsp.ReadFog( i, source ) ) {
+			return false;
+		}
+		--remainingWork;
+		if ( source.brush == -1 ) {
+			common->Warning( "q3Convert: global fog %d requires a native global fog policy", i );
+			return false;
+		}
+		if ( source.brush < model.firstBrush || source.brush - model.firstBrush >= model.brushCount ) {
+			continue;
+		}
+		fogVolume_t volume;
+		if ( fogs.Num( ) >= 1024 || !DecodeFogVolume( bsp, i, volume ) || !volume.hasEntryPlane ) {
+			common->Warning( "q3Convert: fog %d has unsupported bounds or missing entry plane", i );
+			return false;
+		}
+		int	  zAxis = -1;
+		float sign	= 0;
+		for ( int axis = 0; axis < 3; ++axis ) {
+			const float normal = volume.entryPlane.normal[ axis ];
+			if ( normal != 0 ) {
+				if ( zAxis != -1 || ( normal != -1 && normal != 1 ) ) {
+					common->Warning( "q3Convert: fog %d has a non-axial entry plane", i );
+					return false;
+				}
+				zAxis = axis;
+				sign  = normal;
+			}
+		}
+		if ( zAxis == -1 || sign * volume.bounds[ sign > 0 ? 1 : 0 ][ zAxis ] != volume.entryPlane.distance ) {
+			common->Warning( "q3Convert: fog %d entry plane is not on its bounding box", i );
+			return false;
+		}
+		const libraryDefinition_t *definition = library.Definition( library.Find( source.shader ) );
+		const libraryFile_t		  *file		  = definition != NULL ? library.File( definition->file ) : NULL;
+		materialPlan_t			   plan;
+		materialDiagnostic_t	   diagnostic;
+		settings.limits.maximumReferences = remainingWork;
+		if ( file == NULL || !PlanMaterial( file->view, definition->shader, settings, plan, diagnostic ) ||
+			 !plan.sourceFog || plan.fogDepth <= 1 ) {
+			common->Warning( "q3Convert: fog %d shader '%s' needs valid fog parameters and depth above 1", i,
+							 source.shader );
+			return false;
+		}
+		remainingWork -= diagnostic.references;
+		mapFog_t fog		= { };
+		fog.sourceFog		= i;
+		fog.depth			= plan.fogDepth;
+		const int axes[ 3 ] = { ( zAxis + 1 ) % 3, ( zAxis + 2 ) % 3, zAxis };
+		for ( int axis = 0; axis < 3; ++axis ) {
+			const int	 world	= axes[ axis ];
+			const double low	= volume.bounds[ 0 ][ world ];
+			const double high	= volume.bounds[ 1 ][ world ];
+			fog.origin[ world ] = float( ( low + high ) * .5 );
+			fog.radius[ axis ]	= float( ( high - low ) * .5 );
+			if ( fog.radius[ axis ] <= 0 || !bspView_t::FloatIsFinite( fog.radius[ axis ] ) ) {
+				return false;
+			}
+			fog.rotation[ axis * 3 + world ] = axis == 0 ? 1 : sign;
+			fog.color[ axis ]				 = plan.fogColor[ axis ];
+		}
+		fogs.Append( fog );
+	}
+	return true;
+}
+
 static void ExportLitScene( const bspView_t &bsp, const unsigned char *bytes, int modelIndex, const char *stem,
 							const char *retailBase ) {
 	bspModel_t model;
@@ -950,14 +1025,15 @@ static void ExportLitScene( const bspView_t &bsp, const unsigned char *bytes, in
 	const int	   shaderCount = bsp.RecordCount( LUMP_SHADERS );
 	const uint64_t tableBudget =
 		uint64_t( shaderCount + 16 ) * ( sizeof( idStr ) * 2 + sizeof( const char * ) + sizeof( int ) * 2 );
-	const uint64_t baseHeld = uint64_t( bsp.FileBytes( ) ) + tableBudget + 262144;
+	const uint64_t fogBudget = uint64_t( 1024 + 16 ) * sizeof( mapFog_t );
+	const uint64_t baseHeld	 = uint64_t( bsp.FileBytes( ) ) + tableBudget + fogBudget + 262144;
 	bspSettings_t  limits;
 	if ( baseHeld >= limits.memoryLimit || strlen( stem ) > 200 ) {
 		common->Warning( "q3Convert: scene input/table budget or material namespace limit exceeded" );
 		return;
 	}
 	limits.memoryLimit -= size_t( baseHeld );
-	const uint64_t initialWork = uint64_t( model.surfaceCount ) + uint64_t( shaderCount ) * 32;
+	const uint64_t initialWork = uint64_t( model.surfaceCount ) * 2 + uint64_t( shaderCount ) * 32;
 	if ( initialWork > limits.maximumReferences ) {
 		common->Warning( "q3Convert: scene material inventory exceeds work budget" );
 		return;
@@ -971,6 +1047,7 @@ static void ExportLitScene( const bspView_t &bsp, const unsigned char *bytes, in
 	idList<idStr>		 owned;
 	idList<int>			 used;
 	idList<int>			 surfaceKeys;
+	idList<mapFog_t>	 fogs;
 	names.SetNum( shaderCount );
 	implicitKeys.SetNum( shaderCount );
 	bindings.SetNum( shaderCount );
@@ -990,9 +1067,18 @@ static void ExportLitScene( const bspView_t &bsp, const unsigned char *bytes, in
 			common->Warning( "q3Convert: invalid source material reference" );
 			return;
 		}
+		if ( surface.type != 4 && surface.fog >= 0 ) {
+			bspFog_t fog;
+			if ( !bsp.ReadFog( surface.fog, fog ) || fog.brush < model.firstBrush ||
+				 fog.brush - model.firstBrush >= model.brushCount ) {
+				common->Warning( "q3Convert: source surface %d references fog outside the selected model",
+								 model.firstSurface + i );
+				return;
+			}
+		}
 		if ( surface.type != 4 && ( shader.surfaceFlags & raven::SURF_NODRAW ) == 0 &&
 			 ( surface.type == 2 || surface.indexCount > 0 ) ) {
-			used[ surface.shader ] = 1;
+			used[ surface.shader ] = ( shader.contents & raven::CONTENTS_FOG ) != 0 ? 2 : 1;
 		}
 	}
 	bool	 success	 = true;
@@ -1027,6 +1113,12 @@ static void ExportLitScene( const bspView_t &bsp, const unsigned char *bytes, in
 			common->Warning( "q3Convert: scene shader tables exhaust working memory" );
 			return;
 		}
+		materialSettings_t fogSettings;
+		fogSettings.limits.memoryLimit -=
+			size_t( baseHeld + assets.MemoryBytes( ) + library.MemoryBytes( ) + exportTableBudget );
+		if ( !PrepareFogs( bsp, model, library, fogSettings, remainingWork, fogs ) ) {
+			return;
+		}
 		exported.SetNum( library.Count( ) );
 		shaderView_t		  implicitSource;
 		idList<unsigned char> implicitBytes;
@@ -1039,6 +1131,23 @@ static void ExportLitScene( const bspView_t &bsp, const unsigned char *bytes, in
 			}
 			bspShader_t shader;
 			bsp.ReadShader( i, shader );
+			if ( used[ i ] == 2 ) {
+				bool bound = false;
+				for ( int fog = 0; fog < fogs.Num( ) && remainingWork != 0; ++fog ) {
+					--remainingWork;
+					bspFog_t source;
+					if ( bsp.ReadFog( fogs[ fog ].sourceFog, source ) &&
+						 idStr::Icmp( shader.name, source.shader ) == 0 ) {
+						bound = true;
+						break;
+					}
+				}
+				if ( !bound ) {
+					common->Warning( "q3Convert: fog boundary '%s' has no bound native volume", shader.name );
+					success = false;
+				}
+				continue;
+			}
 			const int				   selected	  = library.Find( shader.name );
 			const libraryDefinition_t *definition = library.Definition( selected );
 			if ( definition == NULL ) {
@@ -1100,13 +1209,14 @@ static void ExportLitScene( const bspView_t &bsp, const unsigned char *bytes, in
 		for ( int i = 0; i < shaderCount; ++i ) {
 			bindings[ i ] = names[ i ].IsEmpty( ) ? NULL : names[ i ].c_str( );
 		}
-		const uint64_t held = tableBudget + PathMemory( owned ) + nameStorage + keyStorage + 262144;
+		const uint64_t held = tableBudget + PathMemory( owned ) + nameStorage + keyStorage +
+							  uint64_t( fogs.NumAllocated( ) ) * sizeof( mapFog_t ) + 262144;
 		if ( uint64_t( owned.Num( ) ) > remainingWork ) {
 			success = false;
 		} else {
 			remainingWork -= uint64_t( owned.Num( ) );
 			success = ExportMap( bsp, bytes, modelIndex, stem, true, bindings.Ptr( ), bindings.Num( ), held,
-								 remainingWork, remainingOutput );
+								 remainingWork, remainingOutput, fogs.Ptr( ), fogs.Num( ) );
 		}
 	}
 	if ( !success ) {

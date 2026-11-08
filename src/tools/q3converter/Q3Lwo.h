@@ -25,6 +25,7 @@ struct lwoSettings_t {
 	const char *const *materialNames	 = NULL;
 	int				   materialNameCount = 0;
 	const bool		  *spriteMaterials	 = NULL;
+	bool			   omitFogBoundaries = false;
 };
 
 struct lwoReport_t {
