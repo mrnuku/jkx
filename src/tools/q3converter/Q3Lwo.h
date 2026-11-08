@@ -19,6 +19,10 @@ struct lwoSettings_t {
 	geometrySettings_t geometry;
 	uint64_t		   outputLimit	  = 512u * 1024u * 1024u;
 	const char		  *materialPrefix = "";
+	// Optional complete source-shader-index table. Used entries must name native
+	// materials; NULL unused entries are allowed. No implicit fallback in this mode.
+	const char *const *materialNames	 = NULL;
+	int				   materialNameCount = 0;
 };
 
 struct lwoReport_t {

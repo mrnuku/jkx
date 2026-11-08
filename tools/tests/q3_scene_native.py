@@ -1,0 +1,233 @@
+#!/usr/bin/env python3
+"""Qualify native material-bound scene export and dmap with original fixtures.
+
+Requires a matching staged JKX rebuild runtime. Does not stage binaries, touch
+playable content, mount Raven archives or qualify gameplay/rendered appearance.
+"""
+from __future__ import annotations
+
+import argparse
+import hashlib
+import json
+import os
+import re
+from pathlib import Path
+import struct
+import subprocess
+import zipfile
+
+ROOT = Path(__file__).resolve().parents[2]
+STEM = "q3_bound_scene"
+# Serialized Raven values, matching Q3 converter RavenFlags.h (not Q3 flags).
+RAVEN_SURF_NODRAW = 0x200000
+RAVEN_SOLID_OPAQUE = 0x8001
+
+
+def digest(path: Path) -> str:
+    return hashlib.sha256(path.read_bytes()).hexdigest()
+
+
+def fixture(second: str = "textures/fixture/cutout") -> bytes:
+    lumps = [b""] * 18
+    lumps[0] = (b'{"classname" "worldspawn"}\n'
+                b'{"classname" "info_player_start" "origin" "0 0 48"}\n'
+                b'{"classname" "target_speaker" "targetname" "deferred_audio"}\0')
+    shaders = ["textures/fixture/metal", second, "TEXTURES/FIXTURE/METAL", "textures/absent/nodraw"]
+    lumps[1] = b"".join(name.encode().ljust(64, b"\0") + struct.pack("<II", RAVEN_SURF_NODRAW if i == 3 else 0,
+                            RAVEN_SOLID_OPAQUE) for i, name in enumerate(shaders))
+    vertices = []
+    indices = []
+    surfaces = []
+    for i in range(4):
+        x = -96 + i * 48
+        for px, py, u, v in [(x, -48, 0, 0), (x+40, -48, 1, 0),
+                              (x+40, 48, 1, 1), (x, 48, 0, 1)]:
+            vertices.append(struct.pack("<3f2f8f3f16B", px, py, 1, u, v, *([0.0]*8), 0, 0, 1,
+                                        *([100+i*20, 120, 180, 128]*4)))
+        indices.extend([0, 2, 1, 0, 3, 2])
+        surface = bytearray(148)
+        struct.pack_into("<7i", surface, 0, i, -1, 1, i*4, 4, i*6, 6)
+        surface[28:36] = b"\xff" * 8
+        for slot in range(4):
+            struct.pack_into("<i", surface, 36+slot*4, -1)
+        surfaces.append(surface)
+    lumps[10] = b"".join(vertices)
+    lumps[11] = struct.pack("<"+"i"*len(indices), *indices)
+    lumps[13] = b"".join(surfaces)
+    boxes = [((-144, -144, -16), (-128, 144, 144)), ((128, -144, -16), (144, 144, 144)),
+             ((-128, -144, -16), (128, -128, 144)), ((-128, 128, -16), (128, 144, 144)),
+             ((-128, -128, -16), (128, 128, 0)), ((-128, -128, 128), (128, 128, 144))]
+    planes = []
+    sides = []
+    brushes = []
+    for low, high in boxes:
+        first = len(sides)
+        for axis in range(3):
+            for sign in (1, -1):
+                normal = [0.0]*3
+                normal[axis] = float(sign)
+                sides.append(struct.pack("<iii", len(planes), 0, -1))
+                planes.append(struct.pack("<4f", *normal, high[axis] if sign == 1 else -low[axis]))
+        brushes.append(struct.pack("<iii", first, 6, 0))
+    lumps[2] = b"".join(planes)
+    lumps[8] = b"".join(brushes)
+    lumps[9] = b"".join(sides)
+    lumps[7] = struct.pack("<6f4i", -144, -144, -16, 144, 144, 144, 0, 4, 0, 6)
+    header = bytearray(b"RBSP" + struct.pack("<i", 1) + b"\0"*144)
+    offset = len(header)
+    for i, data in enumerate(lumps):
+        struct.pack_into("<ii", header, 8+i*8, offset, len(data))
+        offset += len(data)
+    return bytes(header) + b"".join(lumps)
+
+
+def chunks(data: bytes) -> dict[str, list[bytes]]:
+    if data[:4] != b"FORM" or data[8:12] != b"LWO2" or struct.unpack_from(">I", data, 4)[0] != len(data)-8:
+        raise AssertionError("Invalid generated LWO envelope")
+    result: dict[str, list[bytes]] = {}
+    at = 12
+    while at < len(data):
+        size = struct.unpack_from(">I", data, at+4)[0]
+        if at+8+size > len(data):
+            raise AssertionError("Truncated LWO chunk")
+        result.setdefault(data[at:at+4].decode("ascii"), []).append(data[at+8:at+8+size])
+        at += 8+size+(size & 1)
+    return result
+
+
+def run(args: list[str], runtime: Path, log: Path, process_log: Path) -> str:
+    options = {"creationflags": subprocess.CREATE_NO_WINDOW} if os.name == "nt" else {}
+    with process_log.open("w", encoding="utf-8") as output:
+        process = subprocess.Popen(args, cwd=runtime, stdout=output, stderr=subprocess.STDOUT, **options)
+        print(f"Native fixture process {process.pid}", flush=True)
+        code = process.wait()
+    text = log.read_text(encoding="utf-8", errors="replace")
+    if code or "Ignoring fs_game" in text or "execing q3_scene_test.cfg" not in text:
+        raise AssertionError(f"Native fixture launch/configuration failed ({code})")
+    return text
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--runtime", type=Path, required=True)
+    parser.add_argument("--q4-base", type=Path, required=True)
+    parser.add_argument("--test-cfg", type=Path, required=True)
+    args = parser.parse_args()
+    runtime = args.runtime.resolve()
+    if runtime != ROOT / ".tmp/runtime/baseline":
+        raise ValueError("Use the reusable baseline runtime; playable runtime paths are protected")
+    scratch = ROOT / ".tmp/jkx-rebuild/bound-scene"
+    profile = ROOT / ".tmp/jkx/test-profiles/converter-export"
+    game = profile / "jkx"
+    for path in (scratch, game):
+        path.mkdir(parents=True, exist_ok=True)
+        if path.is_symlink() or not path.resolve().is_relative_to(ROOT / ".tmp"):
+            raise ValueError("Unexpected fixture output directory")
+    stems = [STEM, "q3_bound_missing", "q3_bound_unsupported", "q3_bound_existing"]
+    for stem in stems:
+        for directory in ("maps/q3convert", "models/q3convert", "materials/q3convert", "source/q3convert"):
+            parent = game / directory
+            for path in parent.glob(stem+"*") if parent.exists() else []:
+                if path.is_file() and path.resolve().is_relative_to(game):
+                    path.unlink()
+        for i in range(4):
+            parent = game / "textures/q3convert" / f"{stem}_m{i}"
+            for path in parent.glob("image_*") if parent.exists() else []:
+                if path.is_file() and path.resolve().is_relative_to(game):
+                    path.unlink()
+    for suffix in (".proc", ".lin", ".aas32", ".aas48", ".aas96"):
+        path = runtime / "jkx/maps/q3convert" / (STEM+suffix)
+        if not path.resolve().is_relative_to(runtime):
+            raise ValueError("Unexpected compiler output path")
+        path.unlink(missing_ok=True)
+    cfg = game / "q3_scene_test.cfg"
+    cfg.write_bytes(args.test_cfg.read_bytes())
+    inputs = []
+    for name, second in (("valid", "textures/fixture/cutout"), ("missing", "textures/fixture/missing"),
+                          ("unsupported", "textures/fixture/unsupported")):
+        path = scratch / (name+".bsp")
+        path.write_bytes(fixture(second))
+        inputs.append(path)
+    panel = struct.pack("<BBBHHBHHHHBB", 0, 0, 2, 0, 0, 0, 0, 0, 2, 2, 32, 0x28) + bytes([20, 50, 180, 255])*4
+    archive_path = scratch / "assets0.pk3"
+    with zipfile.ZipFile(archive_path, "w", compression=zipfile.ZIP_DEFLATED) as archive:
+        archive.writestr("shaders/fixture.shader", "textures/fixture/metal {\nq3map_surfacelight 80\n"
+                          "{map $lightmap}\n{map textures/panel.tga blendFunc filter}\n}\n"
+                          "textures/fixture/cutout {{map textures/panel.tga alphaFunc GE128}}\n"
+                          "textures/fixture/unsupported {{animMap 2 textures/panel.tga textures/panel.tga}}\n")
+        archive.writestr("textures/panel.tga", panel)
+    inputs.append(archive_path)
+    before = {str(path): digest(path) for path in inputs}
+    sentinel = game / "maps/q3convert/q3_bound_existing.map"
+    sentinel.parent.mkdir(parents=True, exist_ok=True)
+    sentinel.write_bytes(b"original caller-owned output\n")
+    client = runtime / ("openQ4-client_x64.exe" if os.name == "nt" else "openQ4-client_x64")
+    base = [str(client), "+set", "fs_basepath", str(args.q4_base.resolve()), "+set", "fs_savepath", str(profile),
+            "+set", "fs_cachepath", str(ROOT / ".tmp/jkx/runtime-cache"), "+set", "fs_game", "jkx",
+            "+set", "r_hiddenWindow", "1", "+set", "r_fullscreen", "0", "+set", "win_viewlog", "0",
+            "+set", "ui_autoJoin", "0", "+set", "logFile", "2", "+set", "logFileName", "logs/q3-scene.log",
+            "+exec", "q3_scene_test.cfg"]
+    commands = []
+    for source, stem in zip(inputs[:3]+inputs[:1], stems):
+        commands += ["+q3Convert", "scene", str(source), "0", stem, str(scratch)]
+    commands += ["+touchModel", f"models/q3convert/{STEM}.lwo", "+printModel", f"models/q3convert/{STEM}.lwo", "+quit"]
+    log = game / "logs/q3-scene.log"
+    text = run(base+commands, runtime, log, scratch / "export-process.log")
+    (scratch / "export.log").write_text(text, encoding="utf-8")
+    if "lit scene bound 2 native materials" not in text or "lit scene failed" not in text:
+        raise AssertionError("Native scene success/failure paths were not exercised")
+    native_surfaces = re.findall(r"^\s*\d+:\s*(\d+)\s+(\d+)\s+(textures/q3convert/q3_bound_scene_m[01]/material)",
+                                 text, flags=re.MULTILINE)
+    if native_surfaces != [("8", "4", f"textures/q3convert/{STEM}_m0/material"),
+                           ("4", "2", f"textures/q3convert/{STEM}_m1/material")]:
+        raise AssertionError("Native model loader did not retain expected bound geometry/materials")
+    model = game / f"models/q3convert/{STEM}.lwo"
+    tags = chunks(model.read_bytes())["TAGS"][0]
+    for i in (0, 1):
+        name = f"textures/q3convert/{STEM}_m{i}/material"
+        if name.encode()+b"\0" not in tags:
+            raise AssertionError("Generated material not bound to model")
+        if (game / f"textures/q3convert/{STEM}_m{i}/image_0.tga").read_bytes() != panel:
+            raise AssertionError("Generated scene image identity changed")
+    if f"{STEM}_m2".encode() in tags or b"textures/fixture/" in tags:
+        raise AssertionError("Alias generated duplicate material or retained unresolved source material")
+    if b"q3map_surfacelight 80" not in (game / f"source/q3convert/{STEM}_m0.shader").read_bytes():
+        raise AssertionError("Source lighting descriptor did not survive scene export")
+    for stem in stems[1:]:
+        for directory in ("materials/q3convert", "source/q3convert", "models/q3convert"):
+            if list((game / directory).glob(stem+"*")):
+                raise AssertionError("Failed scene left generated dependencies")
+        for i in range(4):
+            if list((game / "textures/q3convert" / f"{stem}_m{i}").glob("image_*")):
+                raise AssertionError("Failed scene left generated images")
+        for path in (game / "maps/q3convert").glob(stem+"*"):
+            if path != sentinel:
+                raise AssertionError("Failed scene left a partial map/provenance set")
+    if sentinel.read_bytes() != b"original caller-owned output\n":
+        raise AssertionError("Existing caller-owned output changed")
+    map_path = game / f"maps/q3convert/{STEM}.map"
+    provenance = json.loads(map_path.with_suffix(".entities.json").read_text())
+    if provenance["sourceBspSha256"] != before[str(inputs[0])] or "deferred_audio" in map_path.read_text():
+        raise AssertionError("Source provenance or deferred entity behavior changed")
+    text = run(base+["+dmap", "shadowOpt", "1", f"maps/q3convert/{STEM}", "+quit"], runtime,
+               log, scratch / "dmap-process.log")
+    (scratch / "dmap.log").write_text(text, encoding="utf-8")
+    proc = runtime / f"jkx/maps/q3convert/{STEM}.proc"
+    if "LEAKED" in text or "4 inside leafs" not in text or not proc.is_file() or not map_path.with_suffix(".cm").is_file():
+        raise AssertionError("Material-bound native scene failed structural compilation")
+    if before != {str(path): digest(path) for path in inputs}:
+        raise AssertionError("Conversion modified source inputs")
+    outputs = [model, map_path, map_path.with_suffix(".entities.json"), proc, map_path.with_suffix(".cm")]
+    outputs += sorted((game / "materials/q3convert").glob(STEM+"*.mtr"))
+    outputs += sorted((game / "source/q3convert").glob(STEM+"*.shader"))
+    for i in (0, 1):
+        outputs += sorted((game / "textures/q3convert" / f"{STEM}_m{i}").glob("image_*"))
+    report = {"schema": 1, "passed": True, "scope": "Native scene material binding and dmap; no gameplay or rendered qualification",
+              "clientSha256": digest(client), "inputs": before, "outputs": {str(path): digest(path) for path in outputs}}
+    (scratch / "report.json").write_text(json.dumps(report, indent=2)+"\n", encoding="utf-8")
+    print("Native scene binding, failure ownership and sealed dmap checks passed", flush=True)
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

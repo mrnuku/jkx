@@ -788,6 +788,57 @@ static void TestLwoMaterialIdentity( ) {
 	Check( tags && memcmp( tags, "textures/aaa", sizeof( "textures/aaa" ) ) == 0,
 		   "material tags not deterministically sorted" );
 	Check( groups && groups[ 7 ] == 1 && groups[ 11 ] == 0, "sorting changed polygon material ownership" );
+	const char	 *bindings[ 2 ] = { "textures/q3convert/fixture/one", "textures/q3convert/fixture/two" };
+	lwoSettings_t settings;
+	settings.materialNames	   = bindings;
+	settings.materialNameCount = 2;
+	testFile_t bound;
+	Check( WriteLwoModel( bsp, 0, bound, settings, report ) && report.materials == 2,
+		   "native material table could not bind model" );
+	tags   = Chunk( bound, "TAGS" );
+	groups = Chunk( bound, "PTAG" );
+	Check( tags && strcmp( reinterpret_cast<const char *>( tags ), bindings[ 0 ] ) == 0 && groups && groups[ 7 ] == 0 &&
+			   groups[ 11 ] == 1,
+		   "bound materials changed source-face ownership" );
+	const char *chunks[ 3 ] = { "PNTS", "POLS", "VMAP" };
+	for ( int i = 0; i < 3; ++i ) {
+		const int count = i == 2 ? 3 : 1;
+		for ( int j = 0; j < count; ++j ) {
+			const unsigned char *before = Chunk( sorted, chunks[ i ], j );
+			const unsigned char *after	= Chunk( bound, chunks[ i ], j );
+			Check( before && after && Big32( before - 4 ) == Big32( after - 4 ) &&
+					   memcmp( before, after, Big32( before - 4 ) ) == 0,
+				   "material binding mutated geometry or attributes" );
+		}
+	}
+	bindings[ 1 ] = bindings[ 0 ];
+	testFile_t alias;
+	Check( WriteLwoModel( bsp, 0, alias, settings, report ) && report.materials == 1,
+		   "native material aliases were not deduplicated" );
+	bindings[ 1 ] = NULL;
+	testFile_t missing;
+	Check( !WriteLwoModel( bsp, 0, missing, settings, report ) && report.error == LWO_BAD_MATERIAL &&
+			   missing.bytes.Num( ) == 0,
+		   "missing used binding silently fell back to source shader" );
+	bindings[ 1 ] = "textures/../unsafe";
+	Check( !WriteLwoModel( bsp, 0, missing, settings, report ) && report.error == LWO_BAD_MATERIAL,
+		   "unsafe bound material path accepted" );
+	settings.materialNameCount = 1;
+	Check( !WriteLwoModel( bsp, 0, missing, settings, report ) && report.error == LWO_BAD_MATERIAL &&
+			   missing.bytes.Num( ) == 0,
+		   "incomplete material binding table accepted" );
+	settings.materialNames	   = NULL;
+	settings.materialNameCount = 2;
+	Check( !WriteLwoModel( bsp, 0, missing, settings, report ) && report.error == LWO_BAD_MATERIAL,
+		   "nonzero binding count without a table accepted" );
+	settings.materialNames = bindings;
+	bindings[ 1 ]		   = NULL;
+	PutInt( shaders + 72 + 64, int( raven::SURF_NODRAW ) );
+	bytes = fixture.Build( );
+	Check( bsp.Open( bytes.Ptr( ), bytes.Num( ) ), "unused-binding fixture rejected" );
+	testFile_t unused;
+	Check( WriteLwoModel( bsp, 0, unused, settings, report ) && report.materials == 1 && report.nonDrawingSurfaces == 1,
+		   "unused nodraw shader incorrectly required a native binding" );
 }
 
 static int InspectFile( const char *name, bool geometry, bool inspectEntities = false ) {
