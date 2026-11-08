@@ -1,0 +1,102 @@
+# Windows Clang build and analysis baseline
+
+The `jkx` rebuild uses Meson with Windows `clang-cl`, MSVC headers/libraries and
+the Microsoft linker. This is a compiler selection for this build directory,
+not a switch to MinGW. Main and the preserved staged JKX runtime are unchanged.
+
+## Build
+
+Put the installed LLVM tools on PATH, then use the project wrapper. The local
+qualified installation is LLVM 22.1.3 under
+`C:\progs\vs2026\VC\Tools\Llvm\x64\bin`. Meson, Ninja and optional dependency
+overrides must also be available through the normal local build environment.
+
+```powershell
+# First setup, or an intentional compiler change of an existing build directory:
+python tools/build/meson_setup.py setup --wipe builddir `
+    --native-file tools/build/windows-clang-cl.ini `
+    --prefix "$PWD/.install" --buildtype release `
+    -Dbuild_native_tests=true -Dbuild_renderer_vk=false -Dbuild_renderer_gles=disabled
+
+# Subsequent incremental builds; no wipe needed:
+python tools/build/meson_setup.py compile -C builddir `
+    openQ4-client_x64 openQ4-ded_x64 renderer-gl_x64 game-sp_x64 game-mp_x64
+```
+
+The wrapper initializes the Visual Studio tools. The native file selects
+`clang-cl` for C/C++; `link` and `lib` remain the Microsoft tools. Do not reuse
+a compiler cache configured for MSVC without the explicit Meson wipe/reconfigure.
+Building does not install these baseline binaries over the working JKX runtime.
+
+The Python entry point requires Python 3.11+ and runs without PowerShell on all
+three desktop platforms. Only Visual Studio's own environment initialization
+uses its vendor batch file on Windows; Meson and helper arguments are passed
+directly to child processes. On Linux/macOS use the same entry point with native
+compiler settings, omitting the Windows native file. Native macOS builds retain
+the 11.0 deployment-target default. Cross-file builds bypass desktop Windows
+setup and CRT policy.
+
+This entry point requires explicit setup instead of silently recreating a missing
+build directory. It refreshes the canonical game-source inventory before compile
+or install, applies the static Windows CRT policy, synchronizes icons, validates
+Windows runtime dependencies and adds `--skip-subprojects` to installs. Compile
+never cleans or updates `.install`. Windows installs stage dependencies into the
+configured prefix; `DESTDIR` is explicitly unsupported there. Close a running
+game before installing: this entry point does not terminate processes or retry
+installs automatically. Existing editor/packaging PowerShell and shell wrappers
+remain intact during caller migration, including their diagnostic-symbol and
+obsolete-artifact housekeeping. They are not dependencies of this Python path.
+
+## Warm semantic checker
+
+The local editable resolverator installation is at
+`D:\things\analysis\clangd-resolverator`. Meson emits the authoritative
+`builddir/compile_commands.json`; do not translate it into a guessed CMake build.
+The repository `.clangd` selects that database, removes binary-PCH/unsupported
+charset options for analysis, and resolves the actual common precompiled header.
+These analysis adjustments do not alter native compilation flags.
+
+```powershell
+python -m clangd_rslvr --root "$PWD" --instance jkx start `
+    --database builddir --clangd-arg=-j=2
+python -m clangd_rslvr --root "$PWD" --instance jkx doctor
+python -m clangd_rslvr --root "$PWD" --instance jkx diagnostics src/game/Light.cpp
+python -m clangd_rslvr --root "$PWD" --instance jkx status
+```
+
+Keep this service alive between checks. Use diagnostics after external header
+edits before relying on dependent navigation. Resolverator now requests a fresh,
+versioned publication; stale results and timeouts cannot become clean checks.
+Regenerate the database through the build wrapper when source lists or flags
+change. New worktrees need their own database and service identity.
+
+## Qualified scope, 8 November 2026
+
+- Fresh Release builds passed for client, dedicated server, classic GL renderer
+  and SP/MP game DLLs with clang-cl 22.1.3. Vulkan/GLES were not qualified.
+- MSVC-only Windows-1252 compiler flags are excluded from clang-cl. SP and MP
+  declare the actual single-inheritance model before the first incomplete
+  `idClass` member-pointer use. No global member-pointer ABI override or cast
+  diagnostic suppression was introduced.
+- A local callback fixture failed compilation without the inheritance model;
+  with it, compilation and an erased-signature callback invocation passed.
+- Fresh selected-file diagnostics: `FileSystem.cpp`, `RenderWorld_portals.cpp`,
+  `game/Light.cpp` and `dmap.cpp` each had zero errors. Existing unused-variable,
+  nontrivial-memory-operation and indentation warnings remain. This is not an
+  all-translation-unit or all-configuration clean-diagnostics claim.
+- The database contains 1,911 commands, with no missing compiler executables.
+  Doctor reports 35 unbuilt generated native-test source files. Those tests were
+  not part of the selected runtime-target build and remain outside this gate.
+- Resolverator commits `2a43ce1` and `da760c4` add Meson discovery, stale-source
+  reporting and fresh diagnostic checks. Its 25 tests passed, including actual
+  clangd checks for edited sources and unchanged sources with edited headers.
+- The Python entry point passed 12 focused tests covering platform dispatch,
+  CRT handling, source-inventory refresh/failure, build/install separation,
+  failure propagation, staging-prefix isolation and literal child arguments.
+  A real incremental Windows Clang build and runtime-dependency validation passed
+  through it for all five binaries. Linux/macOS dispatch was tested with platform
+  doubles; native builds on those hosts remain unperformed in this stage.
+- Detailed logs and reports remain local under `.tmp/jkx-rebuild/`. No gameplay
+  launch, mod qualification or imported JKX gameplay is implied by this build.
+
+The remaining rebuild work is tracked only in [the roadmap](roadmap.md).
