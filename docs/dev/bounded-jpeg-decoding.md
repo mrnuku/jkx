@@ -15,7 +15,7 @@ revalidate every existing cache entry.
 
 ## Bounds and ownership
 
-Defaults allow 64 MiB of encoded input, an 8192-unit maximum dimension,
+Defaults allow 64 MiB of encoded input, an 8192-pixel maximum dimension,
 16,777,216 pixels, 256 MiB of accounted working memory and 64-million work units.
 The caller can supply tighter limits and a cancellation callback. Input bytes,
 decoder context, owned RGBA output and actual codec pool allocations contribute
@@ -65,14 +65,18 @@ Example invocation from a qualified integrated checkout:
 python tools/tests/image_decode_runtime.py --runtime .tmp/runtime/baseline --generator builddir/openq4-image-decode-test.exe --q4-base "D:/games/steam/steamapps/common/Quake 4" --test-cfg .tmp/jkx/test-profiles/converter-export/jkx/jkx_test.cfg
 ```
 
-The native suite passes with Windows Clang 22.1.3. Fresh selected-file clangd checks have no errors;
+Windows Clang 22.1.3 Release client, dedicated and OpenGL renderer builds pass.
+The native image suite and all three converter test targets pass. Fresh
+selected-file clangd checks have no errors;
 pre-existing warnings outside the new code remain. The hidden engine test uploads
 the valid image at 7×5, type 2D, without substitution; the malformed image reports
 failure and uses the existing 8×8 default while the engine continues to quit normally.
-Source-list review then found and corrected a legacy-allocator exclusion error.
-Final integrated Release build and runtime requalification of that corrected
-wiring remain open in this implementation commit; the earlier upload check alone
-does not prove its memory accounting.
+Source-list review found and corrected a legacy-allocator exclusion error before
+final qualification. The integrated rebuild has no duplicate-allocator warning;
+the built static library contains `JpegMemory.cpp` and excludes `jmemnobs.c`.
+The engine upload/recovery harness passes again on that corrected build, followed
+by the existing material/UV/scene binding and sealed native compiler fixtures.
+The earlier build with both backends is excluded from allocator qualification.
 
 All six source Kejim sky JPEGs decode at their expected dimensions: five 1024×1024
 faces and one 64×64 face. Retail metadata remains unchanged. This verifies decoding,
