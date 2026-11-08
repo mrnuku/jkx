@@ -46,6 +46,10 @@ Diagnostic scene export now uses authored player-start poses and retains source
 entity identities, target/script fields and ordered pairs in a source-bound
 report. All installed JK2/JK3 maps pass the entity/start audit. This preserves
 conversion evidence; it does not yet activate rebuilt campaign behavior.
+The converter can now read and extract PK3 source members without mounting a
+different game's assets into the running SDK. Native archive fixtures and retail
+shader-byte comparisons pass. Shader/material interpretation and complete scene
+qualification remain in progress; existing playable content is preserved.
 
 The integrated converter now has a bounded native Raven BSP reader preserving
 the original spatial and lighting payloads. Native fixtures and the 102-map
