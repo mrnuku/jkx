@@ -52,6 +52,27 @@ class ArchiveTests(unittest.TestCase):
                 self.assertEqual(result["bytesWritten"], len(payload))
                 self.assertLess(result["peakMemoryBytes"], 2*1024*1024)
 
+    def test_ordered_image_resolution(self):
+        self.write_zip([("textures/test.tga", b"old"), ("textures/test.jpg", b"exact")])
+        second = self.path.with_name("patch.pk3")
+        with zipfile.ZipFile(second, "w", compression=zipfile.ZIP_DEFLATED) as archive:
+            archive.writestr("textures/test.tga", b"new")
+            archive.writestr("textures/test.png", b"png")
+        original = (self.path.read_bytes(), second.read_bytes())
+        for image, expected, package in (("textures/test", b"new", 1), ("TEXTURES\\TEST.JPG", b"exact", 0),
+                                         ("textures/test.dds", b"new", 1)):
+            with self.subTest(image=image):
+                child = subprocess.run([str(READER), "--assets", str(self.path), str(second), image],
+                                       capture_output=True, text=True, timeout=20)
+                self.assertEqual(child.returncode, 0, child.stdout + child.stderr)
+                result = json.loads(child.stdout)
+                self.assertEqual(result["archive"], package)
+                self.assertEqual(result["sha256"], hashlib.sha256(expected).hexdigest())
+        child = subprocess.run([str(READER), "--assets", str(self.path), str(second), "$whiteimage"],
+                               capture_output=True, text=True, timeout=20)
+        self.assertIs(json.loads(child.stdout)["builtin"], True)
+        self.assertEqual((self.path.read_bytes(), second.read_bytes()), original)
+
     def test_duplicates_and_directory_entries(self):
         self.write_zip([("textures/", b""), ("Textures/Lamp.TGA", b"first"),
                         ("textures/lamp.tga", b"last"), ("textures/empty.tga", b"")])

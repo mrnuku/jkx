@@ -1,0 +1,176 @@
+#include "src/tools/q3converter/Q3Assets.h"
+#include "src/tools/q3converter/Q3Material.h"
+#include "src/idlib/CryptoHash.h"
+
+using namespace q3converter;
+
+static int failures = 0;
+
+static void Check( bool condition, const char *message ) {
+	if ( !condition ) {
+		fprintf( stderr, "Q3MaterialTest: %s\n", message );
+		++failures;
+	}
+}
+
+class materialFile_t : public idFile {
+public:
+	idList<unsigned char> bytes;
+	int					  quota = 1024 * 1024;
+
+	int Write( const void *source, int count ) override {
+		const int available = quota - bytes.Num( );
+		const int copied	= count < available ? count : available;
+		if ( copied <= 0 ) {
+			return 0;
+		}
+		const int offset = bytes.Num( );
+		bytes.SetNum( offset + copied );
+		memcpy( bytes.Ptr( ) + offset, source, copied );
+		return copied;
+	}
+};
+
+static bool Cancel( void * ) {
+	return true;
+}
+
+int MaterialFixtures( ) {
+	const char	 text[] = "textures/metal {\nq3map_surfacelight 80\n{map $LIGHTMAP}\n"
+						  "{map textures/panel.tga blendFunc filter}\n"
+						  "{map textures/panel_glow.tga blendFunc GL_SRC_ALPHA GL_ONE glow}\n}\n"
+						  "textures/cutout {\ncull none\nnomipmaps\nsurfaceparm nomarks\n"
+						  "{clampMap textures/tree.tga alphaFunc GE128}\n}\n"
+						  "textures/decal {{map textures/stain.tga blendFunc filter}}\n"
+						  "textures/glass {{map textures/glass.tga blendFunc blend}}\n"
+						  "textures/vertex {{map textures/vertex.tga rgbGen vertex}}\n"
+						  "textures/unsupported {{animMap 2 a.tga b.tga}}\n"
+						  "textures/independent {{map a.tga blendFunc blend alphaGen vertex}}\n";
+	shaderView_t source;
+	Check( source.Open( reinterpret_cast<const unsigned char *>( text ), sizeof( text ) ), "source parse failed" );
+	materialPlan_t		 plan;
+	materialSettings_t	 settings;
+	materialDiagnostic_t diagnostic;
+	Check( PlanMaterial( source, 0, settings, plan, diagnostic ) && plan.valid && plan.stages.Num( ) == 2 &&
+			   plan.excludedLightmapStages == 1 && plan.retainedLightingLines == 1 && !plan.translucent &&
+			   plan.stages[ 0 ].diffuse && plan.stages[ 1 ].glow && plan.stages[ 1 ].blend == MATERIAL_ALPHA_ADD,
+		   "lightmap/filter solid base or glow-alpha mask lost" );
+	const char	  *images[ 2 ] = { "textures/test/panel.tga", "textures/test/glow.tga" };
+	materialFile_t output;
+	Check( WriteMaterial( source, plan, "textures/test/material", images, output, settings, diagnostic ),
+		   "native material write failed" );
+	materialFile_t repeat;
+	Check( WriteMaterial( source, plan, "textures/test/material", images, repeat, settings, diagnostic ) &&
+			   repeat.bytes.Num( ) == output.bytes.Num( ) &&
+			   memcmp( repeat.bytes.Ptr( ), output.bytes.Ptr( ), output.bytes.Num( ) ) == 0,
+		   "native material declaration not deterministic" );
+	output.bytes.Append( 0 );
+	const char *material = reinterpret_cast<const char *>( output.bytes.Ptr( ) );
+	Check( strstr( material, "blend diffusemap" ) != NULL && strstr( material, "bumpmap _flat" ) != NULL &&
+			   strstr( material, "blend specularmap" ) != NULL &&
+			   strstr( material, "blend gl_src_alpha, gl_one" ) != NULL && strstr( material, "$lightmap" ) == NULL &&
+			   strstr( material, "translucent" ) == NULL,
+		   "native light response/coverage declaration regressed" );
+	materialFile_t shortWrite;
+	shortWrite.quota = 20;
+	Check( !WriteMaterial( source, plan, "textures/test/material", images, shortWrite, settings, diagnostic ) &&
+			   diagnostic.error == MATERIAL_WRITE_ERROR,
+		   "short material write accepted" );
+	settings.outputLimit = 10;
+	materialFile_t limited;
+	Check( !WriteMaterial( source, plan, "textures/test/material", images, limited, settings, diagnostic ) &&
+			   diagnostic.error == MATERIAL_OUTPUT_LIMIT,
+		   "material output budget ignored" );
+	settings = materialSettings_t( );
+	Check( !WriteMaterial( source, plan, "textures/../unsafe", images, limited, settings, diagnostic ) &&
+			   diagnostic.error == MATERIAL_BAD_SOURCE,
+		   "unsafe native material name accepted" );
+	Check( PlanMaterial( source, 1, settings, plan, diagnostic ) && plan.twoSided && plan.noMarks && plan.noMipMaps &&
+			   plan.stages[ 0 ].alphaTest == MATERIAL_ALPHA_GE128 && plan.stages[ 0 ].diffuse && !plan.translucent,
+		   "perforated receiver became transparent or lost flags" );
+	materialFile_t cutout;
+	Check( WriteMaterial( source, plan, "textures/test/cutout", images, cutout, settings, diagnostic ),
+		   "cutout write failed" );
+	cutout.bytes.Append( 0 );
+	material = reinterpret_cast<const char *>( cutout.bytes.Ptr( ) );
+	Check( strstr( material, "alphaTest 0.5" ) != NULL && strstr( material, "twoSided" ) != NULL &&
+			   strstr( material, "clamp" ) != NULL && strstr( material, "noOverlays" ) != NULL,
+		   "cutout threshold/sampler/overlay policy lost" );
+	Check( PlanMaterial( source, 2, settings, plan, diagnostic ) && plan.translucent && !plan.stages[ 0 ].diffuse,
+		   "standalone filter decal promoted to opaque solid" );
+	Check( PlanMaterial( source, 3, settings, plan, diagnostic ) && plan.translucent && plan.noShadows &&
+			   plan.stages[ 0 ].blend == MATERIAL_ALPHA,
+		   "glass lost alpha blending" );
+	Check( PlanMaterial( source, 4, settings, plan, diagnostic ) && plan.stages[ 0 ].vertexColor,
+		   "RGB vertex color lost when alpha is unused" );
+	Check( !PlanMaterial( source, 5, settings, plan, diagnostic ) && !plan.valid &&
+			   diagnostic.error == MATERIAL_UNSUPPORTED && source.Equal( diagnostic.token, "animmap" ),
+		   "unsupported animation became a successful placeholder" );
+	Check( !PlanMaterial( source, 6, settings, plan, diagnostic ) && diagnostic.error == MATERIAL_UNSUPPORTED,
+		   "independent vertex alpha silently changed source RGB" );
+	settings.limits.memoryLimit = 1;
+	Check( !PlanMaterial( source, 0, settings, plan, diagnostic ) && diagnostic.error == MATERIAL_MEMORY_LIMIT,
+		   "material memory limit ignored" );
+	settings						  = materialSettings_t( );
+	settings.limits.maximumReferences = 0;
+	Check( !PlanMaterial( source, 0, settings, plan, diagnostic ) && diagnostic.error == MATERIAL_WORK_LIMIT,
+		   "material work limit ignored" );
+	settings				  = materialSettings_t( );
+	settings.limits.cancelled = Cancel;
+	Check( !PlanMaterial( source, 0, settings, plan, diagnostic ) && diagnostic.error == MATERIAL_CANCELLED,
+		   "material cancellation ignored" );
+	const unsigned char repeated[] = "textures/repeated {\ncull none\ncull back\n"
+									 "{map textures/a.tga rgbGen vertex rgbGen identity}\n}";
+	Check( source.Open( repeated, sizeof( repeated ) ) &&
+			   PlanMaterial( source, 0, materialSettings_t( ), plan, diagnostic ) && !plan.twoSided &&
+			   !plan.stages[ 0 ].vertexColor,
+		   "repeated cull/color fields retained stale earlier state" );
+	materialFile_t cancelled;
+	Check( !WriteMaterial( source, plan, "textures/test/cancelled", images, cancelled, settings, diagnostic ) &&
+			   diagnostic.error == MATERIAL_CANCELLED && cancelled.bytes.Num( ) == 0,
+		   "material cancellation wrote output before checking" );
+	const unsigned char model[] = "textures/model {{map textures/model.tga rgbGen lightingDiffuse}}";
+	Check( source.Open( model, sizeof( model ) ) &&
+			   PlanMaterial( source, 0, materialSettings_t( ), plan, diagnostic ) && plan.stages[ 0 ].diffuse &&
+			   plan.stages[ 0 ].sourceLightingDiffuse && plan.approximations == 1,
+		   "source model diffuse lighting did not become a native lit receiver" );
+	if ( failures == 0 ) {
+		printf( "Native material fixtures passed\n" );
+	}
+	return failures != 0 ? 1 : 0;
+}
+
+static int Length( const char *path ) {
+	FILE *file = fopen( path, "rb" );
+	if ( file == NULL ) {
+		return 0;
+	}
+	const bool sought = fseek( file, 0, SEEK_END ) == 0;
+	const long length = sought ? ftell( file ) : -1;
+	fclose( file );
+	return length >= 0 && uint64_t( length ) <= 0x7fffffffu ? int( length ) : 0;
+}
+
+int AssetFixture( const char *first, const char *second, const char *image ) {
+	assetSet_t		 sources;
+	bool			 ok = sources.Add( first, Length( first ) ) && sources.Add( second, Length( second ) );
+	assetReference_t reference;
+	ok = ok && sources.Image( image, reference );
+	idList<unsigned char> bytes;
+	if ( ok && !reference.builtin ) {
+		ok = sources.Read( reference, bytes );
+	}
+	char hash[ 65 ] = { 0 };
+	if ( ok && !reference.builtin ) {
+		unsigned char digest[ 32 ];
+		idCrypto::SHA256( bytes.Ptr( ), size_t( bytes.Num( ) ), digest );
+		const char *hex = "0123456789abcdef";
+		for ( int i = 0; i < 32; ++i ) {
+			hash[ i * 2 ]	  = hex[ digest[ i ] >> 4 ];
+			hash[ i * 2 + 1 ] = hex[ digest[ i ] & 15 ];
+		}
+	}
+	printf( "{\"ok\":%s,\"archive\":%d,\"builtin\":%s,\"sha256\":\"%s\"}\n", ok ? "true" : "false", reference.archive,
+			reference.builtin ? "true" : "false", hash );
+	return ok ? 0 : 1;
+}

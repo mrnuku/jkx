@@ -94,6 +94,7 @@ public:
 	int StageCount( ) const;
 	int DirectiveCount( ) const;
 	int TokenCount( ) const;
+	int SourceBytes( ) const;
 	uint64_t MemoryBytes( ) const;
 	const shaderDiagnostic_t &Diagnostic( ) const;
 	const shaderRecord_t *Shader( int index ) const;

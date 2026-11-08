@@ -54,6 +54,12 @@ Native source inspection now retains shader stages and authored surface/sun
 metadata, including extended sunlight parameters. All retail shader files pass
 the record decoder. Native material generation and rendered behavior remain
 unqualified; this stage changes no playable scenes.
+The native material command now resolves ordered PK3 image dependencies and
+exports a strict subset of lit receivers, cutouts and overlays. Generated native
+fixtures and one retail Imperial panel pass declaration parsing and image
+identity checks. Unsupported shader operations fail explicitly. Map-wide binding
+and rendered comparisons remain open; this developer stage does not replace the
+playable runtime or qualify a converted campaign.
 
 The integrated converter now has a bounded native Raven BSP reader preserving
 the original spatial and lighting payloads. Native fixtures and the 102-map
