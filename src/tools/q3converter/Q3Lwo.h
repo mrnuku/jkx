@@ -12,7 +12,8 @@ enum lwoError_t {
 	LWO_GEOMETRY_ERROR,
 	LWO_MEMORY_LIMIT,
 	LWO_FORMAT_LIMIT,
-	LWO_WRITE_ERROR
+	LWO_WRITE_ERROR,
+	LWO_BAD_SPRITE
 };
 
 struct lwoSettings_t {
@@ -23,6 +24,7 @@ struct lwoSettings_t {
 	// materials; NULL unused entries are allowed. No implicit fallback in this mode.
 	const char *const *materialNames	 = NULL;
 	int				   materialNameCount = 0;
+	const bool		  *spriteMaterials	 = NULL;
 };
 
 struct lwoReport_t {

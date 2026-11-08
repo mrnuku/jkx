@@ -476,6 +476,18 @@ int MaterialFixtures( ) {
 		Check( accepted == ( stages == 4 ) && ( !accepted || MaterialImageCount( plan ) == 128 ),
 			   "expanded image-stage limit ignored" );
 	}
+	const unsigned char spriteShader[] =
+		"textures/sprite {\ndeformVertexes autoSprite\n{map a.tga blendFunc add alphaFunc GE128}\n}\n";
+	Check( source.Open( spriteShader, sizeof( spriteShader ) ) &&
+			   PlanMaterial( source, 0, settings, plan, diagnostic ) && plan.sourceSprite && plan.noShadows &&
+			   !plan.nativeSpecular && !plan.stages[ 0 ].diffuse,
+		   "sprite stage lost ambient blend" );
+	materialFile_t spriteOutput;
+	Check( WriteMaterial( source, plan, "textures/test/sprite", images, 2, spriteOutput, settings, diagnostic ),
+		   "sprite native material write failed" );
+	spriteOutput.bytes.Append( 0 );
+	Check( strstr( reinterpret_cast<const char *>( spriteOutput.bytes.Ptr( ) ), "discrete\ndeform sprite" ) != NULL,
+		   "native discrete sprite deformation missing" );
 	const unsigned char fluids[] =
 		"textures/force {\nsurfaceparm forcefield\n{map a.tga}\n}\n"
 		"textures/water {\nsurfaceparm water\nq3map_novertexshadows\nsort seeThrough\n"

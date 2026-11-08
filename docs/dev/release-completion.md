@@ -30,6 +30,10 @@ rendered sky qualification remains open. The ordinary runtime TGA loader is unch
 
 ## JKX rebuild formatting foundation, developer-only
 
+The converter maps supported Raven billboards to native sprite deformation.
+Kejim Post exports and compiles with all sixteen billboard quads retained.
+Native topology checks pass. Rendered appearance remains open.
+
 Converted materials now retain supported looping and one-shot image sequences,
 including clamp and final-frame hold. Native condition and upload checks pass;
 rendered/scripted playback remains open. See
