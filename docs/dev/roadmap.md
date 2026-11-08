@@ -1941,6 +1941,11 @@ profiles where appropriate; no wholesale merge or unmeasured lighting reset.
   applying colour clamping. Thirty additional native UV cases and mutation
   checks pass; retail planning supports 2,798 records. Complete scenes and
   rendered qualification remain open; see [UV evidence](q3-converter-native-uv.md).
+  Raven random-step waves now preserve millisecond phase and threshold semantics
+  using a deterministic native table. Additional colour/raw-stretch fixtures
+  pass; retail planning supports 2,813 records. Random-sequence/time-domain
+  approximation limits and rendered qualification remain explicit in the
+  [colour-wave evidence](q3-converter-native-color-waves.md).
 
 ## Plan archive and traceability
 

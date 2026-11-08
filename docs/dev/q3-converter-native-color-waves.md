@@ -1,6 +1,6 @@
 # Native material colour waves
 
-JKX-R06 now converts `rgbGen wave` and `alphaGen wave` sine, noise, square, triangle, sawtooth and inverse-sawtooth forms to
+JKX-R06 now converts `rgbGen wave` and `alphaGen wave` sine, noise, square, triangle, sawtooth, inverse-sawtooth and random forms to
 ordinary Q4 stage expressions and generated native tables. RGB and alpha remain
 independent. Later generator declarations replace earlier state, including wave,
 constant and vertex policies. Unsupported waveforms fail explicitly.
@@ -76,3 +76,33 @@ qualification evidence. Fresh material clangd diagnostics are clean.
 The repeated read-only retail audit passes all archives and both libraries.
 Planning now supports 2,770 of 4,668 records, with 1,898 explicitly deferred.
 This supersedes the earlier coverage count, not the full-scene qualification gate.
+
+## Raven random-step convention
+
+`random` is distinct from interpolated `noise`. Raven compares its millisecond
+noise lookup (range 0..2) with the fourth waveform parameter. It returns base plus
+amplitude when the lookup is at or below that threshold, otherwise base. The
+third parameter offsets the lookup in milliseconds; the fourth is not a playback
+rate. The native converter preserves this threshold/phase convention for RGB,
+alpha and raw reciprocal stretch.
+
+A deterministic, material-scoped 256-value native snap table holds one plus the
+native seeded random sequence. Generated lookup is `(time * 1000 + phase) / 256`,
+with the source threshold comparison outside the lookup. Thresholds below zero
+and above two naturally produce off/on states. The table repeats every 256 ms.
+This approximates Raven's CRT-seeded, permuted noise data; it does not reproduce
+that sequence. Native material time can also include entity offsets, whereas
+Raven's random branch uses render-view time. Native floor/wrap differs from
+Raven's truncation at negative fractional indices. These differences remain
+explicit approximation limits; no original renderer/runtime is loaded.
+
+Native fixtures pass for retained parameters, malformed input, independent RGB
+and alpha, all 256 generated values, positive/negative fractional-time samples,
+threshold extremes and raw stretch. Six additional colour cases and six raw UV
+cases agree with independently calculated native results. Existing image,
+material-ownership and sealed compiler checks pass. Fresh material clangd
+checks are clean. Rendered flicker and gameplay appearance remain open.
+
+The latest read-only archive/library audit passes and supports 2,813 of 4,668
+records, with 1,855 explicitly deferred. This supersedes the previous planning
+count; it is not a complete scene or campaign qualification claim.
