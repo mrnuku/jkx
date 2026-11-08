@@ -1,0 +1,14 @@
+CompileFlags:
+  CompilationDatabase: builddir
+  # Analysis only: retain native Meson/MSVC build flags in the database.
+  # Clang cannot use MSVC's legacy charset switches or binary PCH format.
+  Remove: ['/source-charset:*', '/execution-charset:*', '/Yu*', '/Yc*', '/Fp*']
+Index:
+  Background: Build
+---
+If:
+  PathMatch: src/.*
+CompileFlags:
+  # Native /FIprecompiled.h refers to the common header baked into the MSVC PCH.
+  # Read the actual header when parsing source without that binary PCH.
+  Add: [-I../src/idlib]
