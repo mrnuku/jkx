@@ -4,6 +4,7 @@
 #include "src/tools/q3converter/Q3Map.h"
 #include "src/tools/q3converter/Q3Entities.h"
 #include "src/tools/q3converter/Q3Shader.h"
+#include "src/tools/q3converter/Q3Surface.h"
 #include "src/tools/q3converter/RavenFlags.h"
 
 using namespace q3converter;
@@ -680,6 +681,47 @@ static void TestCollisionMap( ) {
 		   "map mid-output cancellation ignored" );
 	Check( bytes.Num( ) == original.Num( ) && memcmp( bytes.Ptr( ), original.Ptr( ), bytes.Num( ) ) == 0,
 		   "map export changed source payload" );
+	const unsigned int feedbackFlags = raven::SURF_METALSTEPS | raven::SURF_SLICK | raven::SURF_NODAMAGE |
+									   raven::SURF_NOIMPACT | raven::SURF_NOMARKS | raven::SURF_NOSTEPS;
+	PutInt( shaders + 64, int( feedbackFlags ) );
+	PutInt( shaders + 72 + 64, RavenMaterialId( "glass" ) | raven::SURF_NOIMPACT );
+	PutInt( shaders + 144 + 64, RavenMaterialId( "solidwood" ) );
+	bytes = fixture.Build( );
+	Check( bsp.Open( bytes.Ptr( ), bytes.Num( ) ), "typed collision source invalid" );
+	settings			   = mapSettings_t( );
+	settings.surfaceSource = &bsp;
+	testFile_t typedMap;
+	Check( WriteCollisionMap( bsp, 0, typedMap, settings, report ) && report.brushes == 3 &&
+			   report.opaqueBrushes == 1 && report.nonOpaqueBrushes == 1 && report.filteredBrushes == 1,
+		   "surface metadata changed collision/opacity classes" );
+	typedMap.bytes.Append( 0 );
+	text = reinterpret_cast<const char *>( typedMap.bytes.Ptr( ) );
+	Check( strstr( text, "/opaque/surface_95\"" ) && strstr( text, "/solid_translucent/surface_132\"" ) &&
+			   strstr( text, "/filtered_5/surface_32\"" ),
+		   "per-side collision feedback references lost" );
+	testFile_t typedMaterials;
+	Check( WriteCollisionMaterials( typedMaterials, settings, report ), "typed collision declarations failed" );
+	typedMaterials.bytes.Append( 0 );
+	definitions = reinterpret_cast<const char *>( typedMaterials.bytes.Ptr( ) );
+	Check(
+		strstr( definitions,
+				"/opaque/"
+				"surface_95\n{\nnoShadows\nmetal\nslick\nnodamage\nnoimpact\nnoOverlays\nnosteps\nforceOpaque\n}" ) &&
+			strstr( definitions, "/solid_translucent/surface_132\n{\nnoShadows\nglass\nnoimpact\ntranslucent\n}" ),
+		"typed helper feedback changed opaque versus transparent semantics" );
+	bspView_t differentSource;
+	Check( differentSource.Open( bytes.Ptr( ), bytes.Num( ) ), "secondary typed source invalid" );
+	settings.surfaceSource = &differentSource;
+	testFile_t mismatched;
+	Check( !WriteCollisionMap( bsp, 0, mismatched, settings, report ) && report.error == MAP_BAD_INPUT &&
+			   mismatched.bytes.Num( ) == 0,
+		   "collision geometry accepted another declaration source" );
+	Check( NativeRavenSurface( feedbackFlags ).type == SURFACE_METAL &&
+			   NativeRavenSurface( feedbackFlags ).flags == 31 &&
+			   NativeRavenSurface( unsigned( RavenMaterialId( "solidwood" ) ) | raven::SURF_METALSTEPS ).type ==
+				   SURFACE_WOOD &&
+			   RavenMaterialId( "HOLLOWMETAL" ) == 4 && RavenMaterialId( "not-a-material" ) == -1,
+		   "Raven surface type mapping or typed-material precedence failed" );
 }
 
 static void TestLwoExport( ) {

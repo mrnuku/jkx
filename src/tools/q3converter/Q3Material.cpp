@@ -23,6 +23,39 @@ static bool Poll( const shaderView_t &source, const materialSettings_t &settings
 	return true;
 }
 
+static bool SurfaceParm( const shaderView_t &source, int token, materialPlan_t &plan ) {
+	if ( source.Equal( token, "nonsolid" ) ) {
+		plan.nonSolid = true;
+	} else if ( source.Equal( token, "nomarks" ) ) {
+		plan.noMarks = true;
+		plan.surface.flags |= SURFACE_NO_MARKS;
+	} else if ( source.Equal( token, "metalsteps" ) ) {
+		plan.sourceMetalSteps = true;
+	} else if ( source.Equal( token, "slick" ) ) {
+		plan.surface.flags |= SURFACE_SLICK;
+	} else if ( source.Equal( token, "nodamage" ) ) {
+		plan.surface.flags |= SURFACE_NO_DAMAGE;
+	} else if ( source.Equal( token, "noimpact" ) ) {
+		plan.surface.flags |= SURFACE_NO_IMPACT;
+	} else if ( source.Equal( token, "nosteps" ) ) {
+		plan.surface.flags |= SURFACE_NO_STEPS;
+	} else if ( source.Equal( token, "nonopaque" ) ) {
+		plan.sourceNonOpaque = true;
+	} else if ( source.Equal( token, "detail" ) ) {
+		plan.sourceDetail = true;
+	} else if ( source.Equal( token, "nolightmap" ) ) {
+		plan.sourceNoLightmap = true;
+		++plan.retainedLightingLines;
+		++plan.approximations;
+	} else if ( source.Equal( token, "nodlight" ) ) {
+		plan.sourceNoDynamicLight = true;
+		++plan.approximations;
+	} else if ( !source.Equal( token, "trans" ) ) {
+		return false;
+	}
+	return true;
+}
+
 static bool Blend( const shaderView_t &source, int &cursor, int end, materialStage_t &stage ) {
 	if ( cursor >= end ) {
 		return false;
@@ -209,6 +242,14 @@ private:
 
 void materialPlan_t::Clear( ) {
 	stages.Clear( );
+	surface					 = nativeSurfaceProfile_t( );
+	sourceMaterial			 = -1;
+	sourceMetalSteps		 = false;
+	sourceNoLightmap		 = false;
+	sourceOnlyVertexLighting = false;
+	sourceNonOpaque			 = false;
+	sourceDetail			 = false;
+	sourceNoDynamicLight	 = false;
 	implicitImage		   = false;
 	valid				   = false;
 	translucent			   = false;
@@ -253,7 +294,26 @@ bool PlanMaterial( const shaderView_t &source, int shader, const materialSetting
 		if ( !Poll( source, settings, diagnostic, key ) ) {
 			return false;
 		}
-		if ( source.LightingKind( i ) != SHADER_LIGHT_NONE ) {
+		if ( source.Equal( key, "material" ) || source.Equal( key, "q3map_material" ) ) {
+			char name[ 64 ];
+			if ( directive->tokenCount != 2 || !source.CopyToken( key + 1, name, sizeof( name ) ) ) {
+				return Fail( source, diagnostic, MATERIAL_BAD_SOURCE, key );
+			}
+			plan.sourceMaterial = RavenMaterialId( name );
+			if ( plan.sourceMaterial < 0 ) {
+				return Fail( source, diagnostic, MATERIAL_UNSUPPORTED, key );
+			}
+			++plan.approximations;
+		} else if ( source.Equal( key, "q3map_nolightmap" ) || source.Equal( key, "q3map_onlyvertexlighting" ) ) {
+			if ( directive->tokenCount != 1 ) {
+				return Fail( source, diagnostic, MATERIAL_BAD_SOURCE, key );
+			}
+			plan.sourceNoLightmap = plan.sourceNoLightmap || source.Equal( key, "q3map_nolightmap" );
+			plan.sourceOnlyVertexLighting =
+				plan.sourceOnlyVertexLighting || source.Equal( key, "q3map_onlyvertexlighting" );
+			++plan.retainedLightingLines;
+			++plan.approximations;
+		} else if ( source.LightingKind( i ) != SHADER_LIGHT_NONE ) {
 			++plan.retainedLightingLines;
 		} else if ( source.Equal( key, "qer_editorimage" ) || source.Equal( key, "qer_trans" ) ) {
 			++plan.editorOnlyLines;
@@ -267,13 +327,7 @@ bool PlanMaterial( const shaderView_t &source, int shader, const materialSetting
 				return Fail( source, diagnostic, MATERIAL_UNSUPPORTED, key );
 			}
 		} else if ( source.Equal( key, "surfaceparm" ) && directive->tokenCount == 2 ) {
-			if ( source.Equal( key + 1, "nonsolid" ) ) {
-				plan.nonSolid = true;
-			} else if ( source.Equal( key + 1, "nomarks" ) ) {
-				plan.noMarks = true;
-			} else if ( source.Equal( key + 1, "nolightmap" ) ) {
-				++plan.retainedLightingLines;
-			} else if ( !source.Equal( key + 1, "trans" ) ) {
+			if ( !SurfaceParm( source, key + 1, plan ) ) {
 				return Fail( source, diagnostic, MATERIAL_UNSUPPORTED, key );
 			}
 		} else if ( source.Equal( key, "nopicmip" ) && directive->tokenCount == 1 ) {
@@ -284,6 +338,10 @@ bool PlanMaterial( const shaderView_t &source, int shader, const materialSetting
 		} else {
 			return Fail( source, diagnostic, MATERIAL_UNSUPPORTED, key );
 		}
+	}
+	plan.surface.type = NativeRavenMaterial( plan.sourceMaterial );
+	if ( plan.sourceMaterial <= 0 && plan.sourceMetalSteps ) {
+		plan.surface.type = SURFACE_METAL;
 	}
 	plan.stages.SetNum( record->stageCount );
 	int	 kept			= 0;
@@ -360,6 +418,7 @@ bool WriteMaterial( const shaderView_t &source, const materialPlan_t &plan, cons
 	diagnostic = materialDiagnostic_t( );
 	char checked[ 512 ];
 	if ( !plan.valid || plan.stages.Num( ) < 1 || plan.stages.Num( ) > settings.maximumStages ||
+		 NativeSurfaceName( plan.surface.type ) == NULL || plan.surface.flags >= SURFACE_FLAG_COUNT ||
 		 resolvedImages == NULL || ( !plan.implicitImage && source.Shader( plan.sourceShader ) == NULL ) ||
 		 ( plan.implicitImage && ( plan.sourceShader != -1 || plan.stages.Num( ) != 1 ) ) ||
 		 !archiveView_t::Normalize( nativeName, checked ) ) {
@@ -383,6 +442,18 @@ bool WriteMaterial( const shaderView_t &source, const materialPlan_t &plan, cons
 	}
 	out.Text( nativeName );
 	out.Text( "\n{\n" );
+	const char *surfaceType = NativeSurfaceName( plan.surface.type );
+	if ( surfaceType[ 0 ] != '\0' ) {
+		out.Text( surfaceType );
+		out.Text( "\n" );
+	}
+	const unsigned int surfaceFlags = plan.surface.flags | ( plan.noMarks ? SURFACE_NO_MARKS : 0 );
+	for ( int bit = 0; bit < 5; ++bit ) {
+		if ( ( surfaceFlags & ( 1u << bit ) ) != 0 ) {
+			out.Text( NativeSurfaceFlagName( bit ) );
+			out.Text( "\n" );
+		}
+	}
 	if ( plan.translucent ) {
 		out.Text( "translucent\n" );
 	}
@@ -391,9 +462,6 @@ bool WriteMaterial( const shaderView_t &source, const materialPlan_t &plan, cons
 	}
 	if ( plan.twoSided ) {
 		out.Text( "twoSided\n" );
-	}
-	if ( plan.noMarks ) {
-		out.Text( "noOverlays\n" );
 	}
 	if ( plan.nonSolid ) {
 		out.Text( "nonsolid\n" );

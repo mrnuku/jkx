@@ -2,6 +2,7 @@
 #ifndef __Q3_CONVERTER_MATERIAL_H__
 #define __Q3_CONVERTER_MATERIAL_H__
 #include "Q3Shader.h"
+#include "Q3Surface.h"
 class idFile;
 
 namespace q3converter {
@@ -47,6 +48,14 @@ struct materialStage_t {
 
 struct materialPlan_t {
 	idList<materialStage_t> stages;
+	nativeSurfaceProfile_t	surface;
+	int						sourceMaterial			 = -1;
+	bool					sourceMetalSteps		 = false;
+	bool					sourceNoLightmap		 = false;
+	bool					sourceOnlyVertexLighting = false;
+	bool					sourceNonOpaque			 = false;
+	bool					sourceDetail			 = false;
+	bool					sourceNoDynamicLight	 = false;
 	bool					implicitImage		   = false;
 	bool					valid				   = false;
 	bool					translucent			   = false;
