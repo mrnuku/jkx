@@ -84,6 +84,10 @@ struct materialStage_t {
 };
 
 struct materialPlan_t {
+	bool					sourceSky				  = false;
+	bool					sourceNoCompression		  = false;
+	char					skyBox[ 512 ]			  = { 0 };
+	float					sourceCloudHeight		  = 0;
 	bool					sourceForcefield		  = false;
 	bool					sourceWater				  = false;
 	bool					sourceNoVertexShadows	  = false;
@@ -139,6 +143,8 @@ struct materialSettings_t {
 
 bool PlanMaterial( const shaderView_t &source, int shader, const materialSettings_t &settings, materialPlan_t &plan,
 				   materialDiagnostic_t &diagnostic );
+const char *SourceSkyFaceName( int index );
+const char *NativeSkyFaceName( int index );
 // No authored shader exists. The caller must still resolve/read the retail image.
 bool PlanImplicitMaterial( const char *image, const materialSettings_t &settings, materialPlan_t &plan,
 						   materialDiagnostic_t &diagnostic );

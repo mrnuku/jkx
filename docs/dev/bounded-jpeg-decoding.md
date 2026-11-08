@@ -82,3 +82,17 @@ All six source Kejim sky JPEGs decode at their expected dimensions: five 1024×1
 faces and one 64×64 face. Retail metadata remains unchanged. This verifies decoding,
 not cubemap conversion, source-to-cube orientation, rendered pixel color, gameplay
 or native Linux/macOS execution. Those gates remain outside this scoped evidence.
+
+## Bounded TGA memory input for native tools
+
+`R_DecodeTgaMemory` shares the JPEG decoder's limits, cancellation and output
+contract. It accepts raw/RLE 24/32-bit true-color and 8-bit grayscale data,
+normalizes all four image origins to top-left RGBA8, and retains source alpha.
+Palette, 16-bit and interleaved formats fail explicitly. This adds a shared tool
+API; the ordinary runtime TGA file loader is unchanged.
+
+Native fixtures cover raw/RLE packets, maximum repeat runs crossing row boundaries,
+24/32-bit channels, grayscale, image IDs, all four origins, every truncated prefix,
+overflowing packets, resource limits, cancellation after partial output, alias
+rejection and input preservation. These CPU fixtures pass with Windows Clang;
+converter use, skybox export and rendered orientation remain separate gates.

@@ -16,7 +16,16 @@ selection, Release builds and the hidden image-upload/recovery check pass.
 Broad rendered and platform coverage remain open. See
 [image-decoding evidence](bounded-jpeg-decoding.md).
 
+Native asset tools also have bounded TGA memory decoding with RLE, origin and
+alpha handling. CPU fixtures and native converter sky export/upload checks pass;
+rendered sky qualification remains open. The ordinary runtime TGA loader is unchanged.
+
 ## JKX rebuild formatting foundation, developer-only
+
+The native converter exports supported authored Raven sky cubes using Q4's own
+sky rendering, preserving source descriptors and face hashes. Original fixture
+checks and Kejim's 1024-square cubemap upload pass. Clouds, rendered orientation
+and complete-map qualification remain open; see [sky evidence](q3-converter-native-sky.md).
 
 Native source-light inspection now retains authored IDs, signed/zero brightness,
 styles and spotlight targets without fitting or installing lights. Kejim's

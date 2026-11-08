@@ -5,6 +5,8 @@ extern "C" {
 #include "src/imagetools/jpeg-6/jpeglib.h"
 }
 
+int ImageTgaFixtures( );
+
 static int failures = 0;
 
 static void Check( bool condition, const char *message ) {
@@ -241,8 +243,9 @@ int main( int argc, char **argv ) {
 		Check( original.Num( ) == encoded.Num( ) && memcmp( original.Ptr( ), encoded.Ptr( ), encoded.Num( ) ) == 0,
 			   "decoder modified input bytes" );
 	}
+	failures += ImageTgaFixtures( );
 	if ( failures == 0 ) {
-		printf( "Bounded native JPEG decode fixtures passed\n" );
+		printf( "Bounded native image decode fixtures passed\n" );
 	}
 	return failures == 0 ? 0 : 1;
 }

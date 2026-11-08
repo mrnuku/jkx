@@ -21,6 +21,7 @@ STEM = "q3_bound_scene"
 # Serialized Raven values, matching Q3 converter RavenFlags.h (not Q3 flags).
 RAVEN_SURF_NODRAW = 0x200000
 RAVEN_SOLID_OPAQUE = 0x8001
+RAVEN_SURF_SKY = 0x2000
 RAVEN_FEEDBACK = 0x4000 | 0x8000 | 0x40000 | 0x80000 | 0x100000 | 0x400000
 
 
@@ -29,7 +30,7 @@ def digest(path: Path) -> str:
 
 
 def fixture(second: str = "textures/fixture/cutout", third: str = "TEXTURES/FIXTURE/METAL",
-            third_flags: int | None = None) -> bytes:
+            third_flags: int | None = None, second_flags: int | None = None) -> bytes:
     lumps = [b""] * 18
     lumps[0] = (b'{"classname" "worldspawn"}\n'
                 b'{"classname" "info_player_start" "origin" "0 0 48"}\n'
@@ -40,6 +41,7 @@ def fixture(second: str = "textures/fixture/cutout", third: str = "TEXTURES/FIXT
                 b'{"classname" "info_null" "targetname" "fixture_aim" "origin" "64 0 64"}\0')
     shaders = ["textures/fixture/metal", second, third, "textures/absent/nodraw"]
     lumps[1] = b"".join(name.encode().ljust(64, b"\0") + struct.pack("<II", RAVEN_SURF_NODRAW if i == 3 else
+                            second_flags if i == 1 and second_flags is not None else
                             third_flags if i == 2 and third_flags is not None else RAVEN_FEEDBACK,
                             RAVEN_SOLID_OPAQUE) for i, name in enumerate(shaders))
     vertices = []
@@ -102,6 +104,27 @@ def chunks(data: bytes) -> dict[str, list[bytes]]:
     return result
 
 
+def sky_tga(face: int, edge: int) -> bytes:
+    header = struct.pack("<BBBHHBHHHHBB", 0, 0, 2, 0, 0, 0, 0, 0, edge, edge, 32, 0x28)
+    return header + bytes(channel for y in range(edge) for x in range(edge)
+                          for channel in (30+y*17, 20+x*15, 40+face*20, 255))
+
+
+def expected_sky_pixels(face: int, source_edge: int, edge: int) -> bytes:
+    source = sky_tga(face, source_edge)[18:]
+    step = (source_edge << 16) // edge
+    result = bytearray()
+    for y in range(edge):
+        y1 = ((y*4+1)*source_edge) // (edge*4)
+        y2 = ((y*4+3)*source_edge) // (edge*4)
+        for x in range(edge):
+            x1 = ((step >> 2)+x*step) >> 16
+            x2 = (3*(step >> 2)+x*step) >> 16
+            for channel in range(4):
+                result.append(sum(source[(sy*source_edge+sx)*4+channel] for sy in (y1, y2) for sx in (x1, x2)) >> 2)
+    return bytes(result)
+
+
 def run(args: list[str], runtime: Path, log: Path, process_log: Path) -> str:
     options = {"creationflags": subprocess.CREATE_NO_WINDOW} if os.name == "nt" else {}
     with process_log.open("w", encoding="utf-8") as output:
@@ -132,7 +155,9 @@ def main() -> int:
             raise ValueError("Unexpected fixture output directory")
     stems = [STEM, "q3_bound_missing", "q3_bound_unsupported", "q3_bound_existing", "q3_bound_implicit",
              "q3_bound_feedback", "q3_implicit_direct", "q3_effect_glass", "q3_effect_floor", "q3_effect_constant",
-             "q3_effect_motion", "q3_effect_rotate", "q3_effect_turb", "q3_effect_force", "q3_effect_water"]
+             "q3_effect_motion", "q3_effect_rotate", "q3_effect_turb", "q3_effect_force", "q3_effect_water",
+             "q3_sky_day", "q3_sky_sparse", "q3_sky_missing", "q3_sky_nonsquare", "q3_sky_corrupt",
+             "q3_bound_sky", "q3_bound_sky_implicit"]
     for stem in stems:
         for directory in ("maps/q3convert", "models/q3convert", "materials/q3convert", "source/q3convert"):
             parent = game / directory
@@ -141,11 +166,11 @@ def main() -> int:
                     path.unlink()
         for i in range(4):
             parent = game / "textures/q3convert" / f"{stem}_m{i}"
-            for path in parent.glob("image_*") if parent.exists() else []:
+            for path in parent.iterdir() if parent.exists() else []:
                 if path.is_file() and path.resolve().is_relative_to(game):
                     path.unlink()
         parent = game / "textures/q3convert" / stem
-        for path in parent.glob("image_*") if parent.exists() else []:
+        for path in parent.iterdir() if parent.exists() else []:
             if path.is_file() and path.resolve().is_relative_to(game):
                 path.unlink()
     for suffix in (".proc", ".lin", ".aas32", ".aas48", ".aas96"):
@@ -164,6 +189,11 @@ def main() -> int:
     path = scratch / "implicit.bsp"
     path.write_bytes(fixture("textures/panel", "TEXTURES\\PANEL"))
     inputs.append(path)
+    sky_inputs = []
+    for name, shader in (("sky", "textures/fixture/sky"), ("sky_implicit", "textures/panel")):
+        path = scratch / (name+".bsp")
+        path.write_bytes(fixture(shader, second_flags=RAVEN_SURF_SKY))
+        sky_inputs.append(path)
     path = scratch / "feedback.bsp"
     path.write_bytes(fixture(third_flags=1))  # Serialized Raven solidwood material.
     inputs.append(path)
@@ -189,11 +219,24 @@ def main() -> int:
                           "textures/fixture/force {\nsurfaceparm forcefield\n{map textures/panel.tga}\n}\n"
                           "textures/fixture/water {\nsurfaceparm water\nq3map_novertexshadows\nsort seeThrough\n"
                           "deformvertexes wave 100 sin 0 1 0 1\n{map $lightmap}\n"
-                          "{map textures/panel.tga blendFunc filter}\n}\n")
+                          "{map textures/panel.tga blendFunc filter}\n}\n"
+                          "textures/fixture/sky {\nsurfaceparm sky\nnotc\n"
+                          "q3map_sun 1 .5 .25 100 0 90\nskyParms textures/fixture/day 512 -\n}\n"
+                          + "".join(f"textures/fixture/sky_{name} {{\nsurfaceparm sky\nnotc\n"
+                                    f"skyParms textures/fixture/{name} 512 -\n}}\n"
+                                    for name in ("sparse", "missing", "nonsquare", "corrupt")))
         archive.writestr("textures/panel.tga", panel)
         # A readable image must not hide an unsupported explicit shader.
         archive.writestr("textures/fixture/unsupported.tga", panel)
+        for face, suffix in enumerate(("rt", "lf", "bk", "ft", "up", "dn")):
+            archive.writestr(f"textures/fixture/day_{suffix}.tga", sky_tga(face, 2 if face == 5 else 4))
+            archive.writestr(f"textures/fixture/corrupt_{suffix}.tga", b"bad" if face == 5 else sky_tga(face, 4))
+        archive.writestr("textures/fixture/sparse_rt.tga", sky_tga(0, 4))
+        nonsquare = bytearray(sky_tga(0, 4))
+        struct.pack_into("<H", nonsquare, 12, 2)
+        archive.writestr("textures/fixture/nonsquare_rt.tga", nonsquare)
     inputs.append(archive_path)
+    inputs += sky_inputs
     before = {str(path): digest(path) for path in inputs}
     sentinel = game / "maps/q3convert/q3_bound_existing.map"
     sentinel.parent.mkdir(parents=True, exist_ok=True)
@@ -211,6 +254,13 @@ def main() -> int:
     commands += ["+q3Convert", "material", str(scratch), "-", "textures/panel", "q3_implicit_direct"]
     for effect in ("glass", "floor", "constant", "motion", "rotate", "turb", "force", "water"):
         commands += ["+q3Convert", "material", str(scratch), "-", "textures/fixture/"+effect, "q3_effect_"+effect]
+    for name in ("day", "sparse", "missing", "nonsquare", "corrupt"):
+        shader = "textures/fixture/sky" + ("" if name == "day" else "_"+name)
+        commands += ["+q3Convert", "material", str(scratch), "-", shader, "q3_sky_"+name]
+    for source, stem in zip(sky_inputs, ("q3_bound_sky", "q3_bound_sky_implicit")):
+        commands += ["+q3Convert", "scene", str(source), "0", stem, str(scratch)]
+    for stem in ("q3_sky_day", "q3_sky_sparse", "q3_bound_sky_m1"):
+        commands += ["+rendererMaterialImageInfo", f"textures/q3convert/{stem}/material", "0"]
     uv_cases = [("motion", 1, .25, .5, 0, 0), ("motion", -1, .25, .5, -2, 0),
                 ("rotate", 1, 1, .5, .5, 0), ("rotate", -1, 1, .5, .5, 1),
                 ("turb", 1, .25, .5, .375, .625)]
@@ -227,6 +277,29 @@ def main() -> int:
         raise AssertionError("Native scene success/failure paths were not exercised")
     if "3 retained lights, 1 targeted, 1 zero-contribution, 0 start-off, 0 subtractive" not in text:
         raise AssertionError("Native retained-light command omitted or misclassified authored lights")
+    cube_uploads = re.findall(r"IMAGE_RESULT stage=0 width=4 height=4 type=2 defaulted=0 image=([^\r\n]+)", text)
+    if len(cube_uploads) != 3:
+        raise AssertionError("Generated sky cubemaps did not upload without default substitution")
+    for stem, sparse in (("q3_sky_day", False), ("q3_sky_sparse", True), ("q3_bound_sky_m1", False)):
+        report = json.loads((game / f"source/q3convert/{stem}.sky.json").read_text())
+        if report["edge"] != 4 or len(report["faces"]) != 6 or report["peakWorkingBytes"] > 512*1024*1024:
+            raise AssertionError("Sky report dimensions, identities or working budget invalid")
+        for face, record in enumerate(report["faces"]):
+            source_face = 0 if sparse else face
+            source_edge = 2 if source_face == 5 else 4
+            if record["sha256"] != hashlib.sha256(sky_tga(source_face, source_edge)).hexdigest():
+                raise AssertionError("Sky source hash changed or mapped to wrong face")
+            if record["fallback"] != (sparse and face > 0):
+                raise AssertionError("Sparse sky fallback was hidden or changed")
+            raw = (game / record["native"]).read_bytes()
+            if raw[2] != 2 or raw[16:18] != bytes((32, 40)) or raw[18:] != expected_sky_pixels(source_face, source_edge, 4):
+                raise AssertionError("Native sky pixels/orientation/resizing differ")
+    for stem in ("q3_sky_missing", "q3_sky_nonsquare", "q3_sky_corrupt", "q3_bound_sky_implicit"):
+        for directory in ("materials/q3convert", "source/q3convert", "models/q3convert", "maps/q3convert"):
+            if list((game / directory).glob(stem+"*")):
+                raise AssertionError("Failed sky conversion left owned outputs")
+        if any(path.is_file() for path in (game / "textures/q3convert").glob(stem+"*/*")):
+            raise AssertionError("Failed sky conversion left texture dependencies")
     native_surfaces = re.findall(r"^\s*\d+:\s*(\d+)\s+(\d+)\s+(textures/q3convert/q3_bound_scene_m[01]/material)",
                                  text, flags=re.MULTILINE)
     if native_surfaces != [("8", "4", f"textures/q3convert/{STEM}_m0/material"),
@@ -343,7 +416,11 @@ def main() -> int:
                 game / "source/q3convert/q3_bound_implicit_m1.image", game / "source/q3convert/q3_implicit_direct.image"]
     outputs += [game / "models/q3convert/q3_bound_feedback.lwo"]
     outputs += [game / f"materials/q3convert/q3_effect_{effect}.mtr" for effect in effects]
-    report = {"schema": 1, "passed": True, "scope": "Native scene material binding and dmap; no gameplay or rendered qualification",
+    for stem in ("q3_sky_day", "q3_sky_sparse", "q3_bound_sky_m1"):
+        outputs += [game / f"materials/q3convert/{stem}.mtr", game / f"source/q3convert/{stem}.sky.json"]
+        outputs += sorted((game / f"textures/q3convert/{stem}").glob("sky_*.tga"))
+    report = {"schema": 1, "passed": True,
+              "scope": "Native scene/material/sky pixel binding, cubemap upload and dmap; no gameplay or rendered sky orientation qualification",
               "clientSha256": digest(client), "inputs": before, "outputs": {str(path): digest(path) for path in outputs}}
     (scratch / "report.json").write_text(json.dumps(report, indent=2)+"\n", encoding="utf-8")
     print("Native scene binding, failure ownership and sealed dmap checks passed", flush=True)
