@@ -284,6 +284,25 @@ int MaterialFixtures( ) {
 		Check( !PlanMaterial( source, i, settings, plan, diagnostic ) && !plan.valid,
 			   "UV bound, invalid scalar, unsupported modifier or bad hint accepted" );
 	}
+	const unsigned char stretching[] = "textures/stretch {{map a.tga tcMod stretch sin 0 .2 0 .3}}\n"
+									   "textures/unsupported {{map a.tga tcMod stretch noise 1 1 0 1}}\n"
+									   "textures/malformed {{map a.tga tcMod stretch sin 1 1 0}}\n"
+									   "textures/invalid {{map a.tga tcMod stretch sin 1 nan 0 1}}\n";
+	Check( source.Open( stretching, sizeof( stretching ) ) && PlanMaterial( source, 0, settings, plan, diagnostic ) &&
+			   plan.stages[ 0 ].modifiers[ 0 ].kind == materialStage_t::UV_STRETCH &&
+			   plan.stages[ 0 ].modifiers[ 0 ].values[ 1 ] == .2f,
+		   "reciprocal sinusoidal stretch not retained" );
+	materialFile_t stretchFile;
+	Check( WriteMaterial( source, plan, "textures/test/stretch", images, stretchFile, settings, diagnostic ),
+		   "native stretch write failed" );
+	stretchFile.bytes.Append( 0 );
+	Check( strstr( reinterpret_cast<const char *>( stretchFile.bytes.Ptr( ) ), "centerScale 1 / (" ) != NULL &&
+			   strstr( reinterpret_cast<const char *>( stretchFile.bytes.Ptr( ) ), "== 0 ) )" ) != NULL,
+		   "native stretch centering or singular guard missing" );
+	for ( int i = 1; i < 4; ++i ) {
+		Check( !PlanMaterial( source, i, settings, plan, diagnostic ) && !plan.valid,
+			   "unsupported or malformed stretch accepted" );
+	}
 	const unsigned char fluids[] =
 		"textures/force {\nsurfaceparm forcefield\n{map a.tga}\n}\n"
 		"textures/water {\nsurfaceparm water\nq3map_novertexshadows\nsort seeThrough\n"

@@ -1924,6 +1924,10 @@ profiles where appropriate; no wholesale merge or unmeasured lighting reset.
   pass; planning supports 2,182 retail shader records. Rendered orientation,
   clouds, stretch semantics and full scenes remain open. See
   [native sky evidence](q3-converter-native-sky.md).
+  Sinusoidal reciprocal texture stretch now uses native centred scaling, with
+  an explicit identity rule for undefined exact-zero frames. Native unit and
+  four additional matrix-evaluation fixtures pass. Other waveform kinds and
+  rendered appearance remain open; see [UV evidence](q3-converter-native-uv.md).
 
 ## Plan archive and traceability
 
