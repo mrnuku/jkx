@@ -292,6 +292,17 @@ if get_option('build_native_tests')
   )
   test('openq4-idlist', openq4_idlist_test, timeout: 30)
 
+  q3_bsp_support = meson.project_source_root() / 'tools/tests/native/Q3BspSupport.h'
+  q3_bsp_args = meson.get_compiler('cpp').get_argument_syntax() == 'msvc' ? ['/FI' + q3_bsp_support] : ['-include', q3_bsp_support]
+  q3_bsp_test = executable(
+    'openq4-q3-bsp-test',
+    files('tools/tests/native/Q3BspTest.cpp', 'src/tools/q3converter/Q3Bsp.cpp'),
+    include_directories: root_include_dir,
+    cpp_args: q3_bsp_args,
+    install: false,
+  )
+  test('openq4-q3-bsp', q3_bsp_test, suite: 'q3-converter', timeout: 30)
+
   openq4_cmdargs_under_test = custom_target(
     'openq4-cmdargs-under-test',
     input: files('src/idlib/CmdArgs.cpp', 'src/idlib/CmdArgs.h', 'src/idlib/Lib.h'),
