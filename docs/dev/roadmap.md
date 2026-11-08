@@ -1899,6 +1899,12 @@ profiles where appropriate; no wholesale merge or unmeasured lighting reset.
   retail planning sweep supports 1,990 records. Kejim probes advance to further
   unsupported surface semantics. Full scenes, rendered appearance and campaign
   qualification remain open; see [UV evidence](q3-converter-native-uv.md).
+  Native water surface flags and a temporal normal-expansion proxy now preserve
+  coolant material intent; forcefield and baked vertex-shadow policies remain
+  explicit metadata. Native fixtures/parser/compiler checks pass, and planning
+  supports 2,075 retail shader records. Fluid volumes/gameplay, reflection,
+  rendered deformation and further sky/stretch semantics remain open; see
+  [fluid material evidence](q3-converter-native-fluid-materials.md).
 
 ## Plan archive and traceability
 
