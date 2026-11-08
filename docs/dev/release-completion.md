@@ -14,6 +14,23 @@ no player-visible behavior and does not qualify a rebuilt game or mod package.
 Existing upstream files and the prior working runtime remain unchanged. The
 active stages are recorded under JKX-R01 through JKX-R05 in the roadmap.
 
+The developer baseline now builds with Windows clang-cl 22.1.3: client, dedicated
+server, GL renderer and both SDK game DLLs. Fresh selected-file clangd checks are
+connected through Meson's database and the local resolverator service. Existing
+warnings and unbuilt generated test inputs remain documented in the
+[checker evidence](clangd-workflow.md). This build was not installed over the
+working reference runtime and makes no gameplay or mod-completion claim.
+
+The rebuild now has a direct Python build entry point with no PowerShell runtime
+dependency. Windows compiler setup is isolated, and native Linux/macOS dispatch
+uses the same script. Focused tests and the Windows incremental build pass;
+native Linux/macOS execution and existing editor-wrapper migration remain open.
+
+The optional native JKX module now links the complete canonical SP SDK code into
+its own DLL and stages it in the mod directory. Windows Release compilation and
+a real native API-export probe pass. Engine map loading and rebuilt JK gameplay
+remain unqualified; this is developer infrastructure, not a playable release.
+
 ## Release-status reconciliation, 23 October 2026
 
 - [x] Verify GitHub's latest release and public release list identify 0.13.2;

@@ -3476,6 +3476,16 @@ if build_engine or (build_games and (build_game_sp or build_game_mp))
   subdir('content/baseoq4')
 endif
 
+if get_option('build_jkx_mod')
+  if not build_games or not build_game_sp
+    error('build_jkx_mod requires build_games=true and build_game_sp=true.')
+  endif
+  if host_system not in ['windows', 'linux', 'darwin']
+    error('The native JKX mod currently supports desktop Windows, Linux and macOS only.')
+  endif
+  subdir('content/jkx')
+endif
+
 if build_games and build_game_sp
   custom_target(
     'openq4_stage_game_sp_direct_run',
