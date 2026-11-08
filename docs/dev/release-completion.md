@@ -38,6 +38,10 @@ The experimental native Raven converter can now export a BSP model as LWO2 using
 the engine tool command. Native writer fixtures and an engine model-load check
 pass. Full scene conversion, material dependencies and gameplay remain unqualified;
 the preserved playable runtime has not been replaced.
+The converter also emits native collision maps and diagnostic model scenes,
+keeping transparent collision separate from opaque visibility blockers. Native
+fixtures and a synthetic closed-room dmap/collision check pass; source portals,
+gameplay entities, materials and retail scenes remain unqualified.
 
 The integrated converter now has a bounded native Raven BSP reader preserving
 the original spatial and lighting payloads. Native fixtures and the 102-map

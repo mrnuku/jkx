@@ -1,0 +1,44 @@
+// Native compiler-input export. Source brush planes remain in world coordinates.
+#ifndef __Q3_CONVERTER_MAP_H__
+#define __Q3_CONVERTER_MAP_H__
+#include "Q3Geometry.h"
+class idFile;
+
+namespace q3converter {
+enum mapError_t {
+	MAP_OK,
+	MAP_BAD_INPUT,
+	MAP_GEOMETRY_ERROR,
+	MAP_WRITE_ERROR,
+	MAP_OUTPUT_LIMIT
+};
+
+struct mapSettings_t {
+	geometrySettings_t geometry;
+	uint64_t		   outputLimit	  = 512u * 1024u * 1024u;
+	const char		  *materialPrefix = "textures/q3convert/collision";
+	const char		  *renderModel	  = NULL;
+};
+
+struct mapReport_t {
+	mapError_t			 error = MAP_OK;
+	geometryDiagnostic_t geometry;
+	uint64_t			 bytesWritten		 = 0;
+	uint64_t			 references			 = 0;
+	uint64_t			 peakMemoryBytes	 = 0;
+	int					 brushes			 = 0;
+	int					 opaqueBrushes		 = 0;
+	int					 nonOpaqueBrushes	 = 0;
+	int					 filteredBrushes	 = 0;
+	int					 sourceAreaPortals	 = 0;
+	int					 nonCollisionBrushes = 0;
+};
+
+// Writes a world collision map and optional zero-origin static render model.
+// Does not activate source entities or reconstruct native visibility portals.
+// The caller owns transactions and must discard partial output on failure.
+bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, const mapSettings_t &settings,
+						mapReport_t &report );
+bool WriteCollisionMaterials( idFile &file, const mapSettings_t &settings, mapReport_t &report );
+} // namespace q3converter
+#endif
