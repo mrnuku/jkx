@@ -14,7 +14,7 @@ import zipfile
 ROOT = Path(__file__).resolve().parents[2]
 
 
-def inspect_title(title: str, base: Path, reader: Path, scratch: Path, identities: dict) -> dict:
+def inspect_title(title: str, base: Path, reader: Path, scratch: Path, identities: dict, geometry: bool = False) -> dict:
     archives = sorted(base.glob("assets*.pk3"), key=lambda path: path.name.casefold())
     if not archives:
         raise ValueError(f"No retail assets*.pk3 archives found in {base}")
@@ -50,7 +50,8 @@ def inspect_title(title: str, base: Path, reader: Path, scratch: Path, identitie
                 "matched" if expected == record["sha256"] else "mismatched")
             if record["referenceIdentity"] == "mismatched":
                 raise ValueError("BSP identity differs from the explicit source inventory")
-            child = subprocess.run([str(reader), str(input_file)], capture_output=True,
+            command = [str(reader)] + (["--geometry"] if geometry else []) + [str(input_file)]
+            child = subprocess.run(command, capture_output=True,
                                    text=True, timeout=60)
             if child.stdout.strip():
                 record["native"] = json.loads(child.stdout)
@@ -75,6 +76,7 @@ def main() -> int:
     parser.add_argument("--inventory", type=Path, help="Original map identity JSON; no implicit checkout dependency")
     parser.add_argument("--scratch", type=Path, default=ROOT / ".tmp/jkx-rebuild/reader-retail")
     parser.add_argument("--report", type=Path, required=True)
+    parser.add_argument("--geometry", action="store_true", help="Also decode every surface and collision brush natively")
     args = parser.parse_args()
     # Retail input trees are never valid scratch/report destinations.
     bases = [args.jk2_base.resolve(), args.jk3_base.resolve()]
@@ -87,12 +89,13 @@ def main() -> int:
     if args.inventory:
         inventory = json.loads(args.inventory.read_text(encoding="utf-8"))
         identities = {(record["title"], record["map"]): record["bsp_sha256"] for record in inventory["maps"]}
-    results = [inspect_title(title, base, args.reader.resolve(), args.scratch, identities)
+    results = [inspect_title(title, base, args.reader.resolve(), args.scratch, identities, args.geometry)
                for title, base in zip(("jk2", "jk3"), bases)]
     passed = all(not result["missingReferenceMaps"] and result["retailArchiveMetadataUnchanged"] and
                  all(record["passed"] for record in result["maps"]) for result in results)
     report = {"schema": 1, "passed": passed, "titles": results,
-              "scope": "RBSP structural/retained-payload validation; no conversion or gameplay qualification"}
+              "scope": ("RBSP structure and native surface/brush decoding; no scene export or gameplay qualification"
+                        if args.geometry else "RBSP structural/retained-payload validation; no conversion or gameplay qualification")}
     args.report.parent.mkdir(parents=True, exist_ok=True)
     args.report.write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
     for result in results:
