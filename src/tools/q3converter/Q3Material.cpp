@@ -238,6 +238,40 @@ static bool Stage( const shaderView_t &source, int index, const materialSettings
 				stage.glow = true;
 			} else if ( source.Equal( key, "detail" ) ) {
 				stage.detail = true;
+			} else if ( source.Equal( key, "tcmod" ) ) {
+				if ( stage.modifierCount == 4 ) {
+					return Fail( source, diagnostic, MATERIAL_WORK_LIMIT, key );
+				}
+				if ( cursor >= end ) {
+					return Fail( source, diagnostic, MATERIAL_BAD_SOURCE, key );
+				}
+				materialStage_t::modifier_t &modifier  = stage.modifiers[ stage.modifierCount++ ];
+				int							 arguments = 0;
+				if ( source.Equal( cursor, "scroll" ) ) {
+					modifier.kind = materialStage_t::UV_SCROLL;
+					arguments	  = 2;
+					++approximations;
+				} else if ( source.Equal( cursor, "scale" ) ) {
+					modifier.kind = materialStage_t::UV_SCALE;
+					arguments	  = 2;
+				} else if ( source.Equal( cursor, "rotate" ) ) {
+					modifier.kind = materialStage_t::UV_ROTATE;
+					arguments	  = 1;
+					++approximations;
+				} else if ( source.Equal( cursor, "turb" ) ) {
+					modifier.kind = materialStage_t::UV_TURB;
+					arguments	  = 4;
+					++approximations;
+				} else {
+					return Fail( source, diagnostic, MATERIAL_UNSUPPORTED, cursor );
+				}
+				++cursor;
+				for ( int argument = 0; argument < arguments; ++argument ) {
+					if ( cursor >= end || !source.Number( cursor++, modifier.values[ argument ] ) ||
+						 modifier.values[ argument ] < -1000000 || modifier.values[ argument ] > 1000000 ) {
+						return Fail( source, diagnostic, MATERIAL_BAD_SOURCE, key );
+					}
+				}
 			} else if ( source.Equal( key, "depthwrite" ) ) {
 				stage.depthWrite = true;
 			} else if ( source.Equal( key, "depthfunc" ) && cursor < end && source.Equal( cursor, "equal" ) ) {
@@ -318,6 +352,7 @@ private:
 
 void materialPlan_t::Clear( ) {
 	stages.Clear( );
+	sourceTessellationSize = -1;
 	nativeSpecular = false;
 	for ( int i = 0; i < 3; ++i ) {
 		specularColor[ i ] = 0.1f;
@@ -376,7 +411,13 @@ bool PlanMaterial( const shaderView_t &source, int shader, const materialSetting
 		if ( !Poll( source, settings, diagnostic, key ) ) {
 			return false;
 		}
-		if ( source.Equal( key, "material" ) || source.Equal( key, "q3map_material" ) ) {
+		if ( source.Equal( key, "q3map_tesssize" ) || source.Equal( key, "tesssize" ) ) {
+			if ( directive->tokenCount != 2 || !source.Number( key + 1, plan.sourceTessellationSize ) ||
+				 plan.sourceTessellationSize < 0 || plan.sourceTessellationSize > 65536 ) {
+				return Fail( source, diagnostic, MATERIAL_BAD_SOURCE, key );
+			}
+			++plan.approximations;
+		} else if ( source.Equal( key, "material" ) || source.Equal( key, "q3map_material" ) ) {
 			char name[ 64 ];
 			if ( directive->tokenCount != 2 || !source.CopyToken( key + 1, name, sizeof( name ) ) ) {
 				return Fail( source, diagnostic, MATERIAL_BAD_SOURCE, key );
@@ -531,6 +572,21 @@ bool WriteMaterial( const shaderView_t &source, const materialPlan_t &plan, cons
 	}
 	for ( int i = 0; i < plan.stages.Num( ); ++i ) {
 		const materialStage_t &stage = plan.stages[ i ];
+		if ( stage.modifierCount < 0 || stage.modifierCount > 4 ) {
+			return Fail( source, diagnostic, MATERIAL_BAD_SOURCE, -1 );
+		}
+		for ( int modifier = 0; modifier < stage.modifierCount; ++modifier ) {
+			if ( stage.modifiers[ modifier ].kind < materialStage_t::UV_SCROLL ||
+				 stage.modifiers[ modifier ].kind > materialStage_t::UV_TURB ) {
+				return Fail( source, diagnostic, MATERIAL_BAD_SOURCE, -1 );
+			}
+			for ( int component = 0; component < 4; ++component ) {
+				const float value = stage.modifiers[ modifier ].values[ component ];
+				if ( !bspView_t::FloatIsFinite( value ) || value < -1000000 || value > 1000000 ) {
+					return Fail( source, diagnostic, MATERIAL_BAD_SOURCE, -1 );
+				}
+			}
+		}
 		if ( stage.environment ||
 			 ( stage.blend == MATERIAL_CUSTOM &&
 			   ( FactorName( stage.sourceFactor ) == NULL || FactorName( stage.destinationFactor ) == NULL ||
@@ -659,6 +715,40 @@ bool WriteMaterial( const shaderView_t &source, const materialPlan_t &plan, cons
 			out.Text( "alphaTest 0\n" );
 		} else if ( stage.alphaTest == MATERIAL_ALPHA_LT128 ) {
 			out.Text( "alphaFunc less\nalphaTest 0.5\n" );
+		}
+		// Native Q4 postmultiplies each authored matrix; Raven applies source
+		// modifiers sequentially to the coordinates, so emit them in reverse.
+		for ( int index = stage.modifierCount - 1; index >= 0; --index ) {
+			const materialStage_t::modifier_t &modifier = stage.modifiers[ index ];
+			if ( modifier.kind == materialStage_t::UV_ROTATE ) {
+				out.Text( "rotate time * " );
+				out.Scalar( -modifier.values[ 0 ] / 360.0f );
+			} else if ( modifier.kind == materialStage_t::UV_TURB ) {
+				out.Text( "scroll " );
+				for ( int axis = 0; axis < 2; ++axis ) {
+					if ( axis != 0 ) {
+						out.Text( ", " );
+					}
+					out.Scalar( modifier.values[ 1 ] );
+					out.Text( " * sinTable[ " );
+					out.Scalar( modifier.values[ 2 ] );
+					out.Text( " + time * " );
+					out.Scalar( modifier.values[ 3 ] );
+					out.Text( " ]" );
+				}
+			} else {
+				out.Text( modifier.kind == materialStage_t::UV_SCALE ? "scale " : "scroll " );
+				for ( int axis = 0; axis < 2; ++axis ) {
+					if ( axis != 0 ) {
+						out.Text( ", " );
+					}
+					if ( modifier.kind == materialStage_t::UV_SCROLL ) {
+						out.Text( "time * " );
+					}
+					out.Scalar( modifier.values[ axis ] );
+				}
+			}
+			out.Text( "\n" );
 		}
 		out.Text( "map \"" );
 		out.Text( resolvedImages[ i ] );

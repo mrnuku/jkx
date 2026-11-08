@@ -8,6 +8,12 @@ See [player release status](../user/release-status.md).
 
 ## JKX rebuild formatting foundation, developer-only
 
+Native Raven material conversion now supports ordered texture motion through
+Q4's own matrices, with explicit approximation limits for scrolling/turbulence.
+Native UV evaluation and converter/compiler fixtures pass. This remains a
+developer stage; no playable scene or campaign qualification is claimed. See
+[texture-motion evidence](q3-converter-native-uv.md).
+
 The new JKX rebuild starts from main with an id/Raven-derived clang-format
 profile, explicit-type rules and a before/after style specimen. This stage adds
 no player-visible behavior and does not qualify a rebuilt game or mod package.
