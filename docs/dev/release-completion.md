@@ -11,9 +11,10 @@ See [player release status](../user/release-status.md).
 Progressive and grayscale JPEG textures can now load through the native image
 pipeline. Malformed or oversized JPEGs report an image-loading failure instead
 of terminating the engine. The shared decoder also supports bounded offline
-tools without mounting source assets. Native fixtures and an initial hidden
-image-upload/recovery check pass; final allocator-wiring integration, rendered
-and platform coverage remain open. See [image-decoding evidence](bounded-jpeg-decoding.md).
+tools without mounting source assets. Native fixtures, corrected allocator
+selection, Release builds and the hidden image-upload/recovery check pass.
+Broad rendered and platform coverage remain open. See
+[image-decoding evidence](bounded-jpeg-decoding.md).
 
 ## JKX rebuild formatting foundation, developer-only
 
