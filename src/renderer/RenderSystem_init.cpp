@@ -994,9 +994,15 @@ static void R_RendererMaterialUv_f( const idCmdArgs &args ) {
 			return;
 		}
 	}
-	common->Printf( "rendererMaterialUv: UV_RESULT stage=%d time=%.9g uv=%.9g %.9g rgba=%.9g %.9g %.9g %.9g\n",
-					stageIndex, double( values[ 1 ] ), double( uv[ 0 ] ), double( uv[ 1 ] ), double( rgba[ 0 ] ),
-					double( rgba[ 1 ] ), double( rgba[ 2 ] ), double( rgba[ 3 ] ) );
+	const float condition = registers[ material->GetStage( stageIndex )->conditionRegister ];
+	if ( FLOAT_IS_NAN( condition ) ) {
+		common->Warning( "rendererMaterialUv: condition evaluation overflowed" );
+		return;
+	}
+	common->Printf(
+		"rendererMaterialUv: UV_RESULT stage=%d time=%.9g uv=%.9g %.9g rgba=%.9g %.9g %.9g %.9g condition=%.9g\n",
+		stageIndex, double( values[ 1 ] ), double( uv[ 0 ] ), double( uv[ 1 ] ), double( rgba[ 0 ] ),
+		double( rgba[ 1 ] ), double( rgba[ 2 ] ), double( rgba[ 3 ] ), double( condition ) );
 }
 
 static void R_RendererMaterialImageInfo_f( const idCmdArgs &args ) {
