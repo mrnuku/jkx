@@ -23,7 +23,13 @@ Event are used for scheduling tasks and for linking script commands.
 
 #define E_EVENT_SIZEOF_VEC			((sizeof(idVec3) + (sizeof(intptr_t) - 1)) & ~(sizeof(intptr_t) - 1))
 
+#if defined( _MSC_VER ) && defined( __clang__ )
+// State/event callbacks take member pointers before idClass is defined.
+// Declare its actual model before that first use in the Microsoft ABI.
+class __single_inheritance idClass;
+#else
 class idClass;
+#endif
 class idTypeInfo;
 
 class idEventDef {
