@@ -15,3 +15,13 @@ console. Existing SDL event/text ownership remains intact.
 headers and runs Android/desktop branches, including US, Hungarian and alternate
 console layouts. Both passed with Windows Clang 22.1.3 after staged-range
 formatting. No interactive keyboard/gameplay qualification is claimed.
+
+## GL face-culling state
+
+Ported from `23080c9a`. Re-enable face culling after the cached state is marked
+unknown, including mirrored views. Otherwise a prior UI/subview can leave
+culling disabled during depth fill and obscure receivers.
+
+`tools/tests/renderer_backend_cull_state.py` executes production GL_Cull against
+counted GL calls. The corrected path passed and a compiled old-behavior mutation
+failed as required. This checks state transitions, not final scene screenshots.
