@@ -128,7 +128,7 @@ def main() -> int:
             raise ValueError("Unexpected fixture output directory")
     stems = [STEM, "q3_bound_missing", "q3_bound_unsupported", "q3_bound_existing", "q3_bound_implicit",
              "q3_bound_feedback", "q3_implicit_direct", "q3_effect_glass", "q3_effect_floor", "q3_effect_constant",
-             "q3_effect_motion", "q3_effect_rotate", "q3_effect_turb"]
+             "q3_effect_motion", "q3_effect_rotate", "q3_effect_turb", "q3_effect_force", "q3_effect_water"]
     for stem in stems:
         for directory in ("maps/q3convert", "models/q3convert", "materials/q3convert", "source/q3convert"):
             parent = game / directory
@@ -181,7 +181,11 @@ def main() -> int:
                           "textures/fixture/motion {\nq3map_tesssize 64\n{map textures/panel.tga\n"
                           "tcMod scroll .25 -.5\ntcMod scale 2 3\ntcMod rotate 90\n}}\n"
                           "textures/fixture/rotate {{map textures/panel.tga\ntcMod rotate 90\n}}\n"
-                          "textures/fixture/turb {{map textures/panel.tga\ntcMod turb 7 .125 0 .25\n}}\n")
+                          "textures/fixture/turb {{map textures/panel.tga\ntcMod turb 7 .125 0 .25\n}}\n"
+                          "textures/fixture/force {\nsurfaceparm forcefield\n{map textures/panel.tga}\n}\n"
+                          "textures/fixture/water {\nsurfaceparm water\nq3map_novertexshadows\nsort seeThrough\n"
+                          "deformvertexes wave 100 sin 0 1 0 1\n{map $lightmap}\n"
+                          "{map textures/panel.tga blendFunc filter}\n}\n")
         archive.writestr("textures/panel.tga", panel)
         # A readable image must not hide an unsupported explicit shader.
         archive.writestr("textures/fixture/unsupported.tga", panel)
@@ -200,7 +204,7 @@ def main() -> int:
     for source, stem in zip(inputs[:3]+inputs[:1]+inputs[3:5], stems[:6]):
         commands += ["+q3Convert", "scene", str(source), "0", stem, str(scratch)]
     commands += ["+q3Convert", "material", str(scratch), "-", "textures/panel", "q3_implicit_direct"]
-    for effect in ("glass", "floor", "constant", "motion", "rotate", "turb"):
+    for effect in ("glass", "floor", "constant", "motion", "rotate", "turb", "force", "water"):
         commands += ["+q3Convert", "material", str(scratch), "-", "textures/fixture/"+effect, "q3_effect_"+effect]
     uv_cases = [("motion", 1, .25, .5, 0, 0), ("motion", -1, .25, .5, -2, 0),
                 ("rotate", 1, 1, .5, .5, 0), ("rotate", -1, 1, .5, .5, 1),
@@ -291,6 +295,12 @@ def main() -> int:
         time, s, t = map(float, actual)
         if max(abs(time-case[1]), abs(s-case[4]), abs(t-case[5])) > 1e-5:
             raise AssertionError(f"Native texture matrix order/sign differs: {case}: {actual}")
+    for effect in ("force", "water"):
+        if f"generated native material textures/q3convert/q3_effect_{effect}/material" not in text:
+            raise AssertionError("Source surface/deformation policy failed native parsing")
+    water = (game / "materials/q3convert/q3_effect_water.mtr").read_text()
+    if "\nwater\n" not in water or "deform expand" not in water or "noShadows" in water:
+        raise AssertionError("Water expansion or baked-shadow metadata changed native shadows")
     for stem in stems[1:4]:
         for directory in ("materials/q3convert", "source/q3convert", "models/q3convert"):
             if list((game / directory).glob(stem+"*")):
