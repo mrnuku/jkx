@@ -1937,6 +1937,10 @@ profiles where appropriate; no wholesale merge or unmeasured lighting reset.
   source table samples using native snap tables. Units and 32 additional native
   expression cases pass; retail planning supports 2,770 records. Negative-phase
   lookup differences remain explicit; complete rendered scenes remain open.
+  Texture stretch now shares all supported colour-wave generators without
+  applying colour clamping. Thirty additional native UV cases and mutation
+  checks pass; retail planning supports 2,798 records. Complete scenes and
+  rendered qualification remain open; see [UV evidence](q3-converter-native-uv.md).
 
 ## Plan archive and traceability
 
