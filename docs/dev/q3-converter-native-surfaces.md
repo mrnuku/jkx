@@ -4,6 +4,8 @@ The converter now maps authored Raven surface metadata into native Q4 feedback
 types and flags, and retains selected bake-only intent without disabling native
 relighting. This extends [scene material binding](q3-converter-native-scene-materials.md)
 under JKX-R06 in the [roadmap](roadmap.md).
+The subsequent [material effects stage](q3-converter-native-effects.md) advances
+the glass/detail failures recorded below using explicit native conversions.
 
 ## Shared native surface profile
 

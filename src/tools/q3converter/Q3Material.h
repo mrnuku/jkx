@@ -22,7 +22,23 @@ enum materialBlend_t {
 	MATERIAL_FILTER,
 	MATERIAL_ADD,
 	MATERIAL_ALPHA,
-	MATERIAL_ALPHA_ADD
+	MATERIAL_ALPHA_ADD,
+	MATERIAL_CUSTOM
+};
+
+enum materialBlendFactor_t {
+	FACTOR_ZERO,
+	FACTOR_ONE,
+	FACTOR_SRC_COLOR,
+	FACTOR_ONE_MINUS_SRC_COLOR,
+	FACTOR_DST_COLOR,
+	FACTOR_ONE_MINUS_DST_COLOR,
+	FACTOR_SRC_ALPHA,
+	FACTOR_ONE_MINUS_SRC_ALPHA,
+	FACTOR_DST_ALPHA,
+	FACTOR_ONE_MINUS_DST_ALPHA,
+	FACTOR_SRC_ALPHA_SATURATE,
+	FACTOR_COUNT
 };
 
 enum materialAlpha_t {
@@ -33,6 +49,13 @@ enum materialAlpha_t {
 };
 
 struct materialStage_t {
+	materialBlendFactor_t sourceFactor			= FACTOR_ONE;
+	materialBlendFactor_t destinationFactor		= FACTOR_ZERO;
+	float				  color[ 4 ]			= { 1, 1, 1, 1 };
+	bool				  constantRgb			= false;
+	bool				  constantAlpha			= false;
+	bool				  detail				= false;
+	bool				  environment			= false;
 	bool			sourceLightingDiffuse = false;
 	int				sourceStage			  = -1;
 	char			image[ 512 ]		  = { 0 };
@@ -47,6 +70,10 @@ struct materialStage_t {
 };
 
 struct materialPlan_t {
+	bool					nativeSpecular			  = false;
+	float					specularColor[ 3 ]		  = { 0.1f, 0.1f, 0.1f };
+	int						replacedEnvironmentStages = 0;
+	int						enabledDetailStages		  = 0;
 	idList<materialStage_t> stages;
 	nativeSurfaceProfile_t	surface;
 	int						sourceMaterial			 = -1;

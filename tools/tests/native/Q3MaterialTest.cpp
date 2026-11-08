@@ -206,6 +206,56 @@ int MaterialFixtures( ) {
 	Check( source.Open( badBake, sizeof( badBake ) ) && !PlanMaterial( source, 0, settings, plan, diagnostic ) &&
 			   diagnostic.error == MATERIAL_BAD_SOURCE,
 		   "malformed bake flag silently accepted" );
+	const unsigned char effects[] =
+		"textures/glass {\nsurfaceparm trans\n"
+		"{map glass.tga blendFunc GL_ZERO GL_ONE_MINUS_SRC_COLOR}\n"
+		"{map reflection.tga blendFunc add tcGen environment}\n{map border.tga blendFunc blend}\n}\n"
+		"textures/floor {\n{map $lightmap}\n{map floor.tga blendFunc filter}\n"
+		"{map reflection.tga blendFunc GL_SRC_ALPHA GL_ONE detail alphaGen const .25 tcGen environment}\n}\n"
+		"textures/tint {{map tint.tga alphaGen const .5 rgbGen const ( .5 1 .25 ) blendFunc blend}}\n"
+		"textures/reset {{map tint.tga rgbGen const (1 0 0) rgbGen identity alphaGen const .25 alphaGen identity}}\n"
+		"textures/invalid {{map a.tga blendFunc gl_one gl_dst_color}}\n"
+		"textures/badcolor {{map a.tga rgbGen const ( 1 nan 0 )}}\n"
+		"textures/envonly {{map a.tga tcGen environment}}\n";
+	Check( source.Open( effects, sizeof( effects ) ), "effects source invalid" );
+	Check( PlanMaterial( source, 0, settings, plan, diagnostic ) && plan.translucent && plan.noShadows &&
+			   plan.stages.Num( ) == 2 && plan.stages[ 0 ].blend == MATERIAL_CUSTOM && plan.nativeSpecular &&
+			   plan.replacedEnvironmentStages == 1 && plan.specularColor[ 0 ] == 0.06f,
+		   "glass attenuation/border coverage or native specular replacement lost" );
+	materialFile_t glass;
+	Check( WriteMaterial( source, plan, "textures/test/glass", images, glass, settings, diagnostic ),
+		   "glass output failed" );
+	glass.bytes.Append( 0 );
+	const char *glassText = reinterpret_cast<const char *>( glass.bytes.Ptr( ) );
+	Check( strstr( glassText, "blend gl_zero, gl_one_minus_src_color" ) && strstr( glassText, "translucent" ) &&
+			   strstr( glassText, "blend specularmap" ) && !strstr( glassText, "reflection.tga" ),
+		   "glass blend changed or fake environment draw survived" );
+	Check( PlanMaterial( source, 1, settings, plan, diagnostic ) && !plan.translucent && plan.stages.Num( ) == 1 &&
+			   plan.stages[ 0 ].diffuse && plan.replacedEnvironmentStages == 1 && plan.enabledDetailStages == 1 &&
+			   plan.specularColor[ 0 ] == 0.06f * ( 63.0f / 255.0f ),
+		   "floor environment/detail conversion wrong" );
+	Check( PlanMaterial( source, 2, settings, plan, diagnostic ) && plan.stages[ 0 ].constantRgb &&
+			   plan.stages[ 0 ].constantAlpha && plan.stages[ 0 ].color[ 0 ] == 127.0f / 255.0f &&
+			   plan.stages[ 0 ].color[ 2 ] == 63.0f / 255.0f && plan.stages[ 0 ].color[ 3 ] == 127.0f / 255.0f,
+		   "constant channels or Raven byte quantization lost" );
+	Check( PlanMaterial( source, 3, settings, plan, diagnostic ) && !plan.stages[ 0 ].constantRgb &&
+			   !plan.stages[ 0 ].constantAlpha && plan.stages[ 0 ].color[ 0 ] == 1 && plan.stages[ 0 ].color[ 3 ] == 1,
+		   "last color generator retained stale constants" );
+	for ( int i = 4; i <= 6; ++i ) {
+		Check( !PlanMaterial( source, i, settings, plan, diagnostic ) && !plan.valid,
+			   "invalid blend/color or environment-only material accepted" );
+	}
+	const unsigned char numbers[] = "numbers { values +.25 -2e-1 1e128 nan 1e+ 0x1 1,2 . }";
+	Check( source.Open( numbers, sizeof( numbers ) ), "numeric source invalid" );
+	const int firstNumber = source.Directive( 0 )->firstToken + 1;
+	float	  value		  = 99;
+	Check( source.Number( firstNumber, value ) && value == .25f && source.Number( firstNumber + 1, value ) &&
+			   value == -.2f,
+		   "locale-independent decimal/exponent decoding failed" );
+	for ( int i = 2; i < 8; ++i ) {
+		value = 99;
+		Check( !source.Number( firstNumber + i, value ) && value == 99, "bad number accepted or modified output" );
+	}
 	if ( failures == 0 ) {
 		printf( "Native material fixtures passed\n" );
 	}
