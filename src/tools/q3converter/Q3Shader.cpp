@@ -327,6 +327,10 @@ bool shaderView_t::IsValid( ) const {
 	return valid;
 }
 
+int shaderView_t::SourceBytes( ) const {
+	return valid ? dataLength : 0;
+}
+
 int shaderView_t::Count( ) const {
 	return valid ? shaders.Num( ) : 0;
 }

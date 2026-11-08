@@ -1848,6 +1848,14 @@ profiles where appropriate; no wholesale merge or unmeasured lighting reset.
   all 100 retail shader files and an engine tool check pass. Library precedence,
   operation semantics, images and native material/light generation remain open;
   see [shader evidence](q3-converter-native-shaders.md).
+  Ordered PK3 image resolution and strict native material planning/export now
+  support opaque receivers, cutouts, selected overlays and native vertex color.
+  All three converter test targets pass; a real Imperial panel passes native
+  declaration parsing and independent image identity checks. The retail planning
+  sweep supports 841 of 4,668 definition records; unsupported operations fail
+  explicitly. Map-wide binding, remaining shader semantics, lighting export and
+  rendered qualification remain open; see
+  [material evidence](q3-converter-native-materials.md).
 
 ## Plan archive and traceability
 
