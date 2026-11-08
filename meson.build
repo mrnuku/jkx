@@ -296,7 +296,7 @@ if get_option('build_native_tests')
   q3_bsp_args = meson.get_compiler('cpp').get_argument_syntax() == 'msvc' ? ['/FI' + q3_bsp_support] : ['-include', q3_bsp_support]
   q3_bsp_test = executable(
     'openq4-q3-bsp-test',
-    files('tools/tests/native/Q3BspTest.cpp', 'src/tools/q3converter/Q3Bsp.cpp', 'src/tools/q3converter/Q3Geometry.cpp'),
+    files('tools/tests/native/Q3BspTest.cpp', 'src/tools/q3converter/Q3Bsp.cpp', 'src/tools/q3converter/Q3Geometry.cpp', 'src/tools/q3converter/Q3Lwo.cpp'),
     include_directories: root_include_dir,
     cpp_args: q3_bsp_args,
     install: false,
