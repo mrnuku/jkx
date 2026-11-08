@@ -920,6 +920,75 @@ static void R_RendererRenderGraphResourceDump_f( const idCmdArgs &args ) {
 	R_RenderGraphResources_DumpLatest();
 }
 
+static bool R_MaterialUvNumber( const char *text, float &value ) {
+	if ( text == NULL || strlen( text ) > 128 ) {
+		return false;
+	}
+	idLexer lexer;
+	lexer.SetFlags( LEXFL_NOERRORS | LEXFL_NOWARNINGS | LEXFL_NOFATALERRORS );
+	lexer.LoadMemory( text, int( strlen( text ) ), "material UV argument" );
+	idToken token;
+	if ( !lexer.ReadToken( &token ) ) {
+		return false;
+	}
+	float sign = 1;
+	if ( token == "-" || token == "+" ) {
+		sign = token == "-" ? -1.0f : 1.0f;
+		if ( !lexer.ReadToken( &token ) ) {
+			return false;
+		}
+	}
+	if ( token.type != TT_NUMBER ) {
+		return false;
+	}
+	const float result = sign * token.GetFloatValue( );
+	if ( FLOAT_IS_NAN( result ) || lexer.ReadToken( &token ) ) {
+		return false;
+	}
+	value = result;
+	return true;
+}
+
+static void R_RendererMaterialUv_f( const idCmdArgs &args ) {
+	if ( args.Argc( ) != 6 ) {
+		common->Printf( "rendererMaterialUv <material> <stage> <time> <S> <T>\n" );
+		return;
+	}
+	float values[ 4 ];
+	for ( int i = 0; i < 4; ++i ) {
+		if ( !R_MaterialUvNumber( args.Argv( i + 2 ), values[ i ] ) ) {
+			common->Warning( "rendererMaterialUv: finite stage/time/S/T numbers required" );
+			return;
+		}
+	}
+	const idMaterial *material = declManager->FindMaterial( args.Argv( 1 ), false );
+	if ( material == NULL || material->TestMaterialFlag( MF_DEFAULTED ) || values[ 0 ] < 0 ||
+		 values[ 0 ] >= material->GetNumStages( ) || values[ 0 ] != float( int( values[ 0 ] ) ) ||
+		 material->GetNumRegisters( ) < 1 || material->GetNumRegisters( ) > MAX_EXPRESSION_REGISTERS ) {
+		common->Warning( "rendererMaterialUv: invalid material/stage/register bounds" );
+		return;
+	}
+	const int	  stageIndex = int( values[ 0 ] );
+	idList<float> registers;
+	registers.SetNum( material->GetNumRegisters( ) );
+	float parameters[ MAX_ENTITY_SHADER_PARMS ] = { 0 };
+	material->EvaluateStageRegisters( stageIndex, registers.Ptr( ), parameters, values[ 1 ] );
+	const textureStage_t &texture = material->GetStage( stageIndex )->texture;
+	float				  uv[ 2 ] = { values[ 2 ], values[ 3 ] };
+	if ( texture.hasMatrix ) {
+		for ( int row = 0; row < 2; ++row ) {
+			uv[ row ] = registers[ texture.matrix[ row ][ 0 ] ] * values[ 2 ] +
+						registers[ texture.matrix[ row ][ 1 ] ] * values[ 3 ] + registers[ texture.matrix[ row ][ 2 ] ];
+		}
+	}
+	if ( FLOAT_IS_NAN( uv[ 0 ] ) || FLOAT_IS_NAN( uv[ 1 ] ) ) {
+		common->Warning( "rendererMaterialUv: coordinate evaluation overflowed" );
+		return;
+	}
+	common->Printf( "rendererMaterialUv: UV_RESULT stage=%d time=%.9g uv=%.9g %.9g\n", stageIndex,
+					double( values[ 1 ] ), double( uv[ 0 ] ), double( uv[ 1 ] ) );
+}
+
 static void R_RendererMaterialResourceTableSelfTest_f( const idCmdArgs &args ) {
 	(void)args;
 	if ( !RendererMaterialResourceTable_RunSelfTest() ) {
@@ -6141,6 +6210,8 @@ void R_InitCommands( void ) {
 	cmdSystem->AddCommand( "rendererRenderGraphResourceSelfTest", R_RendererRenderGraphResourceSelfTest_f, CMD_FL_RENDERER, "run renderer graph resource owner self tests" );
 	cmdSystem->AddCommand( "rendererRenderGraphResourceDump", R_RendererRenderGraphResourceDump_f, CMD_FL_RENDERER, "dump the latest renderer graph resource handles" );
 	cmdSystem->AddCommand( "rendererMaterialResourceTableSelfTest", R_RendererMaterialResourceTableSelfTest_f, CMD_FL_RENDERER, "run renderer material resource-table self tests" );
+	cmdSystem->AddCommand( "rendererMaterialUv", R_RendererMaterialUv_f, CMD_FL_RENDERER,
+						   "evaluate a material stage UV matrix at explicit time without rendering" );
 	cmdSystem->AddCommand( "rendererClassicGuiDomainSelfTest", R_RendererClassicGuiDomainSelfTest_f, CMD_FL_RENDERER, "run backend-neutral classic GUI whole-view contract self tests" );
 	cmdSystem->AddCommand( "rendererClassicCinematicPostDomainSelfTest", R_RendererClassicCinematicPostDomainSelfTest_f, CMD_FL_RENDERER, "run sealed classic cinematic and authored post transaction self tests" );
 	cmdSystem->AddCommand( "rendererClassicSpecialFrameDomainSelfTest", R_RendererClassicSpecialFrameDomainSelfTest_f, CMD_FL_RENDERER, "run sealed render-demo and Raven special-frame transaction self tests" );

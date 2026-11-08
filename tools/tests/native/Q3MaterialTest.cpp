@@ -256,6 +256,34 @@ int MaterialFixtures( ) {
 		value = 99;
 		Check( !source.Number( firstNumber + i, value ) && value == 99, "bad number accepted or modified output" );
 	}
+	const unsigned char motions[] =
+		"textures/motion {\nq3map_tesssize 64\n"
+		"{map panel.tga tcMod scroll .25 -.5 tcMod scale 2 3 tcMod rotate 90 tcMod turb 0 .125 0 .25}\n}\n"
+		"textures/overflow {{map a.tga tcMod scale 1 1 tcMod scale 1 1 tcMod scale 1 1 tcMod scale 1 1 tcMod scale 1 "
+		"1}}\n"
+		"textures/bad {{map a.tga tcMod scroll nan 0}}\n"
+		"textures/unknown {{map a.tga tcMod transform 1 0 0 1 0 0}}\n"
+		"textures/badhint {\nq3map_tesssize -1\n{map a.tga}\n}";
+	Check( source.Open( motions, sizeof( motions ) ) && PlanMaterial( source, 0, settings, plan, diagnostic ) &&
+			   plan.sourceTessellationSize == 64 && plan.stages[ 0 ].modifierCount == 4 &&
+			   plan.stages[ 0 ].modifiers[ 0 ].kind == materialStage_t::UV_SCROLL &&
+			   plan.stages[ 0 ].modifiers[ 3 ].kind == materialStage_t::UV_TURB,
+		   "ordered UV modifiers or tessellation hint lost" );
+	materialFile_t motion;
+	Check( WriteMaterial( source, plan, "textures/test/motion", images, motion, settings, diagnostic ),
+		   "UV material write failed" );
+	motion.bytes.Append( 0 );
+	const char *motionText = reinterpret_cast<const char *>( motion.bytes.Ptr( ) );
+	const char *turb	   = strstr( motionText, "sinTable[" );
+	const char *rotate	   = strstr( motionText, "rotate time * -0.25" );
+	const char *scale	   = strstr( motionText, "scale 2, 3" );
+	const char *scroll	   = strstr( motionText, "scroll time * 0.25, time * -0.5" );
+	Check( turb && rotate && scale && scroll && turb < rotate && rotate < scale && scale < scroll,
+		   "native UV order or rotation handedness wrong" );
+	for ( int i = 1; i < 5; ++i ) {
+		Check( !PlanMaterial( source, i, settings, plan, diagnostic ) && !plan.valid,
+			   "UV bound, invalid scalar, unsupported modifier or bad hint accepted" );
+	}
 	if ( failures == 0 ) {
 		printf( "Native material fixtures passed\n" );
 	}
