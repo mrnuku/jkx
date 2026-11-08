@@ -172,6 +172,40 @@ int MaterialFixtures( ) {
 	Check( !PlanImplicitMaterial( "textures/test", settings, plan, diagnostic ) &&
 			   diagnostic.error == MATERIAL_CANCELLED && plan.stages.Num( ) == 0,
 		   "implicit plan ignored cancellation" );
+	const unsigned char metadata[] =
+		"textures/metadata {\nmaterial HollowMetal\nsurfaceparm metalsteps\n"
+		"surfaceparm slick\nsurfaceparm nodamage\nsurfaceparm noimpact\nsurfaceparm nomarks\nsurfaceparm nosteps\n"
+		"surfaceparm nonopaque\nsurfaceparm detail\nsurfaceparm nodlight\nq3map_nolightmap\nq3map_onlyvertexlighting\n"
+		"{map textures/panel.tga}\n}";
+	settings = materialSettings_t( );
+	Check( source.Open( metadata, sizeof( metadata ) ) && PlanMaterial( source, 0, settings, plan, diagnostic ) &&
+			   plan.sourceMaterial == 4 && plan.sourceMetalSteps && plan.surface.type == SURFACE_METAL &&
+			   plan.surface.flags == 31 && plan.sourceNoLightmap && plan.sourceOnlyVertexLighting &&
+			   plan.sourceNoDynamicLight && plan.sourceNonOpaque && plan.sourceDetail && !plan.translucent &&
+			   !plan.noShadows && plan.stages[ 0 ].diffuse,
+		   "authored metadata lost native feedback or changed coverage/light response" );
+	materialFile_t typed;
+	Check( WriteMaterial( source, plan, "textures/test/typed", images, typed, settings, diagnostic ),
+		   "typed material write failed" );
+	typed.bytes.Append( 0 );
+	const char *typedText = reinterpret_cast<const char *>( typed.bytes.Ptr( ) );
+	Check( strstr( typedText, "metal\nslick\nnodamage\nnoimpact\nnoOverlays\nnosteps\n" ) != NULL &&
+			   strstr( typedText, "blend diffusemap" ) != NULL && strstr( typedText, "noDynamicInteractions" ) == NULL,
+		   "native feedback keywords or relighting policy incorrect" );
+	const unsigned char repeatedMaterial[] =
+		"textures/repeated {\nmaterial solidmetal\nq3map_material solidwood\n{map a.tga}\n}";
+	Check( source.Open( repeatedMaterial, sizeof( repeatedMaterial ) ) &&
+			   PlanMaterial( source, 0, settings, plan, diagnostic ) && plan.sourceMaterial == 1 &&
+			   plan.surface.type == SURFACE_WOOD && !plan.sourceNoLightmap,
+		   "material last-value rule or metadata reset failed" );
+	const unsigned char badMaterial[] = "textures/bad {\nmaterial unknown_kind\n{map a.tga}\n}";
+	Check( source.Open( badMaterial, sizeof( badMaterial ) ) &&
+			   !PlanMaterial( source, 0, settings, plan, diagnostic ) && diagnostic.error == MATERIAL_UNSUPPORTED,
+		   "unknown feedback material silently accepted" );
+	const unsigned char badBake[] = "textures/bad {\nq3map_nolightmap 1\n{map a.tga}\n}";
+	Check( source.Open( badBake, sizeof( badBake ) ) && !PlanMaterial( source, 0, settings, plan, diagnostic ) &&
+			   diagnostic.error == MATERIAL_BAD_SOURCE,
+		   "malformed bake flag silently accepted" );
 	if ( failures == 0 ) {
 		printf( "Native material fixtures passed\n" );
 	}

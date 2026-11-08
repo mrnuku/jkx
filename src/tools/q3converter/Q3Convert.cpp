@@ -43,7 +43,8 @@ static bool OpenSources( const char *base, assetSet_t &assets, const bspSettings
 
 static bool ExportMaterial( assetSet_t &assets, const shaderView_t &source, const idList<unsigned char> &shaderBytes,
 							int shader, uint64_t otherHeld, const char *stem, idStr &nativeName, idList<idStr> &owned,
-							uint64_t &remainingWork, uint64_t &remainingOutput, const char *implicitImage = NULL ) {
+							uint64_t &remainingWork, uint64_t &remainingOutput, const char *implicitImage = NULL,
+							const bspShader_t *compiledShader = NULL ) {
 	materialSettings_t settings;
 	settings.limits.maximumReferences = remainingWork;
 	const uint64_t	   globalBudget = settings.limits.memoryLimit;
@@ -64,6 +65,10 @@ static bool ExportMaterial( assetSet_t &assets, const shaderView_t &source, cons
 		return false;
 	}
 	remainingWork -= diagnostic.references;
+	if ( compiledShader != NULL ) {
+		plan.surface = NativeRavenSurface( compiledShader->surfaceFlags );
+		plan.noMarks = ( plan.surface.flags & SURFACE_NO_MARKS ) != 0;
+	}
 	if ( plan.implicitImage ) {
 		common->Printf( "q3Convert: implicit image material %s (native relighting approximation)\n",
 						plan.stages[ 0 ].image );
@@ -222,6 +227,9 @@ static bool ExportMaterial( assetSet_t &assets, const shaderView_t &source, cons
 	}
 	declManager->RegisterDeclFolder( "materials/q3convert", ".mtr", DECL_MATERIAL );
 	const idMaterial  *native			= declManager->FindMaterial( nativeName, false );
+	const surfTypes_t  surfaceTypes[ SURFACE_TYPE_COUNT ] = { SURFTYPE_NONE,  SURFTYPE_WOOD,   SURFTYPE_METAL,
+															  SURFTYPE_STONE, SURFTYPE_GLASS,  SURFTYPE_LIQUID,
+															  SURFTYPE_FLESH, SURFTYPE_PLASTIC };
 	materialCoverage_t expectedCoverage = plan.translucent ? MC_TRANSLUCENT : MC_OPAQUE;
 	for ( int i = 0; i < plan.stages.Num( ); ++i ) {
 		if ( plan.stages[ i ].alphaTest != MATERIAL_ALPHA_NONE ) {
@@ -229,6 +237,7 @@ static bool ExportMaterial( assetSet_t &assets, const shaderView_t &source, cons
 		}
 	}
 	if ( native == NULL || native->TestMaterialFlag( MF_DEFAULTED ) || native->Coverage( ) != expectedCoverage ||
+		 native->GetSurfaceType( ) != surfaceTypes[ plan.surface.type ] ||
 		 idStr::Icmp( native->GetFileName( ), materialPath ) != 0 ) {
 		for ( int i = 0; i < outputs.Num( ); ++i ) {
 			fileSystem->RemoveFileChecked( outputs[ i ] );
@@ -236,8 +245,10 @@ static bool ExportMaterial( assetSet_t &assets, const shaderView_t &source, cons
 		common->Warning( "q3Convert: native material parse/coverage check failed; owned output set removed" );
 		return false;
 	}
-	common->Printf( "q3Convert: native material parse verified (coverage %d, %d native stages)\n",
-					int( native->Coverage( ) ), native->GetNumStages( ) );
+	common->Printf(
+		"q3Convert: native material parse verified (coverage %d, %d native stages, surface type %d, flags 0x%x)\n",
+		int( native->Coverage( ) ), native->GetNumStages( ), int( native->GetSurfaceType( ) ),
+		native->GetSurfaceFlags( ) );
 	common->Printf(
 		"q3Convert: generated native material %s (%d stages, %d unique image references, %d removed lightmap stages, "
 		"%d retained lighting records, %d approximations)\n",
@@ -501,6 +512,7 @@ static bool ExportMap( const bspView_t &bsp, const unsigned char *sourceBytes, i
 		return false;
 	}
 	settings.entities	= &entities;
+	settings.surfaceSource = &bsp;
 	settings.starts		= starts.Ptr( );
 	settings.startCount = starts.Num( );
 	unsigned char digest[ 32 ];
@@ -621,7 +633,7 @@ static void ExportLitScene( const bspView_t &bsp, const unsigned char *bytes, in
 	}
 	const int	   shaderCount = bsp.RecordCount( LUMP_SHADERS );
 	const uint64_t tableBudget =
-		uint64_t( shaderCount + 16 ) * ( sizeof( idStr ) * 2 + sizeof( const char * ) + sizeof( int ) );
+		uint64_t( shaderCount + 16 ) * ( sizeof( idStr ) * 2 + sizeof( const char * ) + sizeof( int ) * 2 );
 	const uint64_t baseHeld = uint64_t( bsp.FileBytes( ) ) + tableBudget + 262144;
 	bspSettings_t  limits;
 	if ( baseHeld >= limits.memoryLimit || strlen( stem ) > 200 ) {
@@ -641,13 +653,18 @@ static void ExportLitScene( const bspView_t &bsp, const unsigned char *bytes, in
 	idList<const char *> bindings;
 	idList<idStr>		 owned;
 	idList<int>			 used;
+	idList<int>			 surfaceKeys;
 	names.SetNum( shaderCount );
 	implicitKeys.SetNum( shaderCount );
 	bindings.SetNum( shaderCount );
 	used.SetNum( shaderCount );
+	surfaceKeys.SetNum( shaderCount );
 	for ( int i = 0; i < shaderCount; ++i ) {
 		used[ i ]	  = 0;
 		bindings[ i ] = NULL;
+		bspShader_t shader;
+		bsp.ReadShader( i, shader );
+		surfaceKeys[ i ] = NativeSurfaceKey( NativeRavenSurface( shader.surfaceFlags ) );
 	}
 	for ( int i = 0; i < model.surfaceCount; ++i ) {
 		bspSurface_t surface;
@@ -722,7 +739,7 @@ static void ExportLitScene( const bspView_t &bsp, const unsigned char *bytes, in
 						break;
 					}
 					--remainingWork;
-					if ( implicitKeys[ j ] == implicitKeys[ i ] ) {
+					if ( implicitKeys[ j ] == implicitKeys[ i ] && surfaceKeys[ j ] == surfaceKeys[ i ] ) {
 						names[ i ] = names[ j ];
 						nameStorage += uint64_t( names[ i ].Allocated( ) );
 						break;
@@ -736,7 +753,8 @@ static void ExportLitScene( const bspView_t &bsp, const unsigned char *bytes, in
 					continue;
 				}
 			}
-			if ( definition != NULL && exported[ selected ] >= 0 ) {
+			if ( definition != NULL && exported[ selected ] >= 0 &&
+				 surfaceKeys[ exported[ selected ] ] == surfaceKeys[ i ] ) {
 				names[ i ] = names[ exported[ selected ] ];
 				nameStorage += uint64_t( names[ i ].Allocated( ) );
 				continue;
@@ -747,10 +765,10 @@ static void ExportLitScene( const bspView_t &bsp, const unsigned char *bytes, in
 			const uint64_t		 other = baseHeld + exportTableBudget + PathMemory( owned ) + nameStorage + keyStorage +
 										 library.MemoryBytes( ) - selectedMemory;
 			const idStr			 materialStem = idStr( stem ) + va( "_m%d", i );
-			success = ExportMaterial( assets, file != NULL ? file->view : implicitSource,
-									  file != NULL ? file->bytes : implicitBytes,
-									  definition != NULL ? definition->shader : -1, other, materialStem, names[ i ],
-									  owned, remainingWork, remainingOutput, definition == NULL ? shader.name : NULL );
+			success							  = ExportMaterial(
+				assets, file != NULL ? file->view : implicitSource, file != NULL ? file->bytes : implicitBytes,
+				definition != NULL ? definition->shader : -1, other, materialStem, names[ i ], owned, remainingWork,
+				remainingOutput, definition == NULL ? shader.name : NULL, &shader );
 			if ( success ) {
 				nameStorage += uint64_t( names[ i ].Allocated( ) );
 				if ( selected >= 0 ) {

@@ -21,19 +21,22 @@ STEM = "q3_bound_scene"
 # Serialized Raven values, matching Q3 converter RavenFlags.h (not Q3 flags).
 RAVEN_SURF_NODRAW = 0x200000
 RAVEN_SOLID_OPAQUE = 0x8001
+RAVEN_FEEDBACK = 0x4000 | 0x8000 | 0x40000 | 0x80000 | 0x100000 | 0x400000
 
 
 def digest(path: Path) -> str:
     return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
-def fixture(second: str = "textures/fixture/cutout", third: str = "TEXTURES/FIXTURE/METAL") -> bytes:
+def fixture(second: str = "textures/fixture/cutout", third: str = "TEXTURES/FIXTURE/METAL",
+            third_flags: int | None = None) -> bytes:
     lumps = [b""] * 18
     lumps[0] = (b'{"classname" "worldspawn"}\n'
                 b'{"classname" "info_player_start" "origin" "0 0 48"}\n'
                 b'{"classname" "target_speaker" "targetname" "deferred_audio"}\0')
     shaders = ["textures/fixture/metal", second, third, "textures/absent/nodraw"]
-    lumps[1] = b"".join(name.encode().ljust(64, b"\0") + struct.pack("<II", RAVEN_SURF_NODRAW if i == 3 else 0,
+    lumps[1] = b"".join(name.encode().ljust(64, b"\0") + struct.pack("<II", RAVEN_SURF_NODRAW if i == 3 else
+                            third_flags if i == 2 and third_flags is not None else RAVEN_FEEDBACK,
                             RAVEN_SOLID_OPAQUE) for i, name in enumerate(shaders))
     vertices = []
     indices = []
@@ -123,7 +126,8 @@ def main() -> int:
         path.mkdir(parents=True, exist_ok=True)
         if path.is_symlink() or not path.resolve().is_relative_to(ROOT / ".tmp"):
             raise ValueError("Unexpected fixture output directory")
-    stems = [STEM, "q3_bound_missing", "q3_bound_unsupported", "q3_bound_existing", "q3_bound_implicit", "q3_implicit_direct"]
+    stems = [STEM, "q3_bound_missing", "q3_bound_unsupported", "q3_bound_existing", "q3_bound_implicit",
+             "q3_bound_feedback", "q3_implicit_direct"]
     for stem in stems:
         for directory in ("maps/q3convert", "models/q3convert", "materials/q3convert", "source/q3convert"):
             parent = game / directory
@@ -155,10 +159,14 @@ def main() -> int:
     path = scratch / "implicit.bsp"
     path.write_bytes(fixture("textures/panel", "TEXTURES\\PANEL"))
     inputs.append(path)
+    path = scratch / "feedback.bsp"
+    path.write_bytes(fixture(third_flags=1))  # Serialized Raven solidwood material.
+    inputs.append(path)
     panel = struct.pack("<BBBHHBHHHHBB", 0, 0, 2, 0, 0, 0, 0, 0, 2, 2, 32, 0x28) + bytes([20, 50, 180, 255])*4
     archive_path = scratch / "assets0.pk3"
     with zipfile.ZipFile(archive_path, "w", compression=zipfile.ZIP_DEFLATED) as archive:
-        archive.writestr("shaders/fixture.shader", "textures/fixture/metal {\nq3map_surfacelight 80\n"
+        archive.writestr("shaders/fixture.shader", "textures/fixture/metal {\nmaterial hollowmetal\nsurfaceparm metalsteps\n"
+                          "q3map_nolightmap\nq3map_surfacelight 80\n"
                           "{map $lightmap}\n{map textures/panel.tga blendFunc filter}\n}\n"
                           "textures/fixture/cutout {{map textures/panel.tga alphaFunc GE128}}\n"
                           "textures/fixture/unsupported {{animMap 2 textures/panel.tga textures/panel.tga}}\n")
@@ -177,10 +185,10 @@ def main() -> int:
             "+set", "ui_autoJoin", "0", "+set", "logFile", "2", "+set", "logFileName", "logs/q3-scene.log",
             "+exec", "q3_scene_test.cfg"]
     commands = []
-    for source, stem in zip(inputs[:3]+inputs[:1]+inputs[3:4], stems[:5]):
+    for source, stem in zip(inputs[:3]+inputs[:1]+inputs[3:5], stems[:6]):
         commands += ["+q3Convert", "scene", str(source), "0", stem, str(scratch)]
     commands += ["+q3Convert", "material", str(scratch), "-", "textures/panel", "q3_implicit_direct"]
-    for stem in (STEM, "q3_bound_implicit"):
+    for stem in (STEM, "q3_bound_implicit", "q3_bound_feedback"):
         commands += ["+touchModel", f"models/q3convert/{stem}.lwo", "+printModel", f"models/q3convert/{stem}.lwo"]
     commands += ["+quit"]
     log = game / "logs/q3-scene.log"
@@ -205,6 +213,14 @@ def main() -> int:
         raise AssertionError("Alias generated duplicate material or retained unresolved source material")
     if b"q3map_surfacelight 80" not in (game / f"source/q3convert/{STEM}_m0.shader").read_bytes():
         raise AssertionError("Source lighting descriptor did not survive scene export")
+    material_text = (game / f"materials/q3convert/{STEM}_m0.mtr").read_text()
+    for keyword in ("metal", "slick", "nodamage", "noimpact", "noOverlays", "nosteps"):
+        if keyword+"\n" not in material_text:
+            raise AssertionError("Native material lost compiled surface feedback")
+    if "blend diffusemap" not in material_text or "noDynamicInteractions" in material_text:
+        raise AssertionError("Bake-only metadata disabled native lighting")
+    if "surface type 1," not in text:
+        raise AssertionError("Native parser did not verify metal feedback type")
     implicit_tags = chunks((game / "models/q3convert/q3_bound_implicit.lwo").read_bytes())["TAGS"][0]
     if b"textures/q3convert/q3_bound_implicit_m1/material\0" not in implicit_tags or b"_m2/" in implicit_tags:
         raise AssertionError("Implicit source alias did not share a native material")
@@ -220,6 +236,13 @@ def main() -> int:
     if implicit_surfaces != [("4", "2", "textures/q3convert/q3_bound_implicit_m0/material"),
                              ("8", "4", "textures/q3convert/q3_bound_implicit_m1/material")]:
         raise AssertionError("Native model did not load implicit material bindings")
+    feedback_surfaces = re.findall(r"^\s*\d+:\s*(\d+)\s+(\d+)\s+(textures/q3convert/q3_bound_feedback_m[012]/material)",
+                                  text, flags=re.MULTILINE)
+    if feedback_surfaces != [("4", "2", f"textures/q3convert/q3_bound_feedback_m{i}/material") for i in range(3)]:
+        raise AssertionError("Material alias collapsed distinct compiled surface feedback")
+    wood = (game / "materials/q3convert/q3_bound_feedback_m2.mtr").read_text()
+    if "\nwood\n" not in wood or "\nmetal\n" in wood:
+        raise AssertionError("Compiled surface metadata did not override source shader feedback")
     for stem in stems[1:4]:
         for directory in ("materials/q3convert", "source/q3convert", "models/q3convert"):
             if list((game / directory).glob(stem+"*")):
@@ -233,6 +256,8 @@ def main() -> int:
     if sentinel.read_bytes() != b"original caller-owned output\n":
         raise AssertionError("Existing caller-owned output changed")
     map_path = game / f"maps/q3convert/{STEM}.map"
+    if "/opaque/surface_95\"" not in map_path.read_text():
+        raise AssertionError("Collision planes lost typed feedback")
     provenance = json.loads(map_path.with_suffix(".entities.json").read_text())
     if provenance["sourceBspSha256"] != before[str(inputs[0])] or "deferred_audio" in map_path.read_text():
         raise AssertionError("Source provenance or deferred entity behavior changed")
@@ -251,6 +276,7 @@ def main() -> int:
         outputs += sorted((game / "textures/q3convert" / f"{STEM}_m{i}").glob("image_*"))
     outputs += [game / "models/q3convert/q3_bound_implicit.lwo",
                 game / "source/q3convert/q3_bound_implicit_m1.image", game / "source/q3convert/q3_implicit_direct.image"]
+    outputs += [game / "models/q3convert/q3_bound_feedback.lwo"]
     report = {"schema": 1, "passed": True, "scope": "Native scene material binding and dmap; no gameplay or rendered qualification",
               "clientSha256": digest(client), "inputs": before, "outputs": {str(path): digest(path) for path in outputs}}
     (scratch / "report.json").write_text(json.dumps(report, indent=2)+"\n", encoding="utf-8")
