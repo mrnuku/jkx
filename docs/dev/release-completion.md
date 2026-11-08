@@ -50,6 +50,10 @@ The converter can now read and extract PK3 source members without mounting a
 different game's assets into the running SDK. Native archive fixtures and retail
 shader-byte comparisons pass. Shader/material interpretation and complete scene
 qualification remain in progress; existing playable content is preserved.
+Native source inspection now retains shader stages and authored surface/sun
+metadata, including extended sunlight parameters. All retail shader files pass
+the record decoder. Native material generation and rendered behavior remain
+unqualified; this stage changes no playable scenes.
 
 The integrated converter now has a bounded native Raven BSP reader preserving
 the original spatial and lighting payloads. Native fixtures and the 102-map

@@ -3,6 +3,7 @@
 #include "src/tools/q3converter/Q3Lwo.h"
 #include "src/tools/q3converter/Q3Map.h"
 #include "src/tools/q3converter/Q3Entities.h"
+#include "src/tools/q3converter/Q3Shader.h"
 #include "src/tools/q3converter/RavenFlags.h"
 
 using namespace q3converter;
@@ -898,6 +899,106 @@ static int InspectFile( const char *name, bool geometry, bool inspectEntities = 
 	return ok ? 0 : 1;
 }
 
+static void TestShaderRecords( ) {
+	const char			 text[] = "// original source\nTextures/Lamp {\nq3map_surfaceLight 100\n"
+								  "q3map_sun 1 0.5 0.25 200 90 45\nq3map_sunExt 1 1 1 100 0 30 2 16\n"
+								  "q3map_lightimage Textures/Lamp_Glow.TGA\nq3map_lightRGB 1 0.5 0.25\n"
+								  "q3map_lightsubdivide 120\nq3map_lightmapSampleSize 16\n"
+								  "{\nanimMap 4 one.tga two.tga // frames\n/* split\ncomment */ rgbGen vertex\n"
+								  "tcGen vector (1 0 0)(0 1 0)\n}\n{ map \"textures\\lamp.tga\" }\n"
+								  "customEditorFlag retained\n}\ntextures/lamp{{map $whiteimage}}\n";
+	const unsigned char *bytes	= reinterpret_cast<const unsigned char *>( text );
+	shaderView_t		 view;
+	Check( view.Open( bytes, sizeof( text ) ), "shader source rejected" );
+	Check( view.Count( ) == 2 && view.StageCount( ) == 3, "shader/stage records lost" );
+	Check( view.FindShader( "TEXTURES/LAMP" ) == 0 && view.FindShader( "textures/lamp", 0 ) == 1,
+		   "duplicate shader enumeration imposed precedence or lost names" );
+	Check( view.Shader( 0 )->stageCount == 2 && view.Shader( 1 )->firstStage == 2, "shader stage ownership changed" );
+	int directive = view.FindDirective( 0, -1, "q3map_surfacelight" );
+	Check( directive >= 0 && view.LightingKind( directive ) == SHADER_LIGHT_SURFACE &&
+			   view.Equal( view.Directive( directive )->firstToken + 1, "100" ),
+		   "surface brightness metadata lost" );
+	const char				  *keys[]  = { "q3map_sun",		 "q3map_sunext",		 "q3map_lightimage",
+										   "q3map_lightrgb", "q3map_lightsubdivide", "q3map_lightmapsamplesize" };
+	const shaderLightingKind_t kinds[] = { SHADER_LIGHT_SUN, SHADER_LIGHT_SUN_EXT,	 SHADER_LIGHT_IMAGE,
+										   SHADER_LIGHT_RGB, SHADER_LIGHT_SUBDIVIDE, SHADER_LIGHT_OTHER };
+	for ( int i = 0; i < 6; ++i ) {
+		directive = view.FindDirective( 0, -1, keys[ i ] );
+		Check( directive >= 0 && view.LightingKind( directive ) == kinds[ i ],
+			   "authored lighting metadata unclassified" );
+	}
+	directive = view.FindDirective( 0, 0, "animmap" );
+	Check( directive >= 0 && view.Directive( directive )->tokenCount == 4 &&
+			   view.Equal( view.Directive( directive )->firstToken + 3, "two.tga" ),
+		   "animation frame list crossed source lines" );
+	Check( view.FindDirective( 0, -1, "rgbgen" ) == -1 && view.FindDirective( 0, 0, "rgbgen" ) >= 0,
+		   "stage/global directives mixed" );
+	directive = view.FindDirective( 0, 1, "map" );
+	char token[ 128 ];
+	Check( view.CopyToken( view.Directive( directive )->firstToken + 1, token, sizeof( token ) ) &&
+			   strcmp( token, "textures\\lamp.tga" ) == 0,
+		   "quoted source path was interpreted" );
+	Check( !view.CopyToken( view.Shader( 0 )->nameToken, token, 2 ), "short shader token output silently truncated" );
+	directive = view.FindDirective( 0, -1, "customeditorflag" );
+	Check( directive >= 0 && view.Equal( view.Directive( directive )->firstToken + 1, "retained" ),
+		   "unknown directive discarded" );
+	shaderView_t repeat;
+	Check( repeat.Open( bytes, sizeof( text ) ) && repeat.TokenCount( ) == view.TokenCount( ) &&
+			   repeat.DirectiveCount( ) == view.DirectiveCount( ),
+		   "shader records not deterministic" );
+	for ( int i = 0; i < view.TokenCount( ); ++i ) {
+		const shaderToken_t *a = view.Token( i );
+		const shaderToken_t *b = repeat.Token( i );
+		Check( a->offset == b->offset && a->length == b->length && a->line == b->line && a->kind == b->kind,
+			   "shader token span/line not deterministic" );
+	}
+	Check( view.Token( -1 ) == NULL && view.Shader( 100 ) == NULL && view.Directive( -1 ) == NULL &&
+			   view.FindShader( "textures/lamp", 0x7fffffff ) == -1,
+		   "invalid shader index exposed data" );
+	shaderSettings_t settings;
+	settings.maximumTokenBytes = 2;
+	Check( !view.Open( bytes, sizeof( text ), settings ) && view.Diagnostic( ).error == SHADER_TOKEN_LIMIT &&
+			   view.TokenCount( ) == 0,
+		   "shader token limit ignored or partial tokens exposed" );
+	settings			   = shaderSettings_t( );
+	settings.maximumStages = 1;
+	Check( !view.Open( bytes, sizeof( text ), settings ) && view.Diagnostic( ).error == SHADER_RECORD_LIMIT,
+		   "shader stage budget ignored" );
+	settings					= shaderSettings_t( );
+	settings.limits.memoryLimit = 64;
+	Check( !view.Open( bytes, sizeof( text ), settings ) && view.Diagnostic( ).error == SHADER_MEMORY_LIMIT,
+		   "shader memory budget ignored" );
+	settings						  = shaderSettings_t( );
+	settings.limits.maximumReferences = sizeof( text );
+	Check( !view.Open( bytes, sizeof( text ), settings ) && view.Diagnostic( ).error == SHADER_WORK_LIMIT,
+		   "shader multi-pass work budget ignored" );
+	settings				  = shaderSettings_t( );
+	int remaining			  = 0;
+	settings.limits.cancelled = Cancel;
+	settings.limits.context	  = &remaining;
+	Check( !view.Open( bytes, sizeof( text ), settings ) && view.Diagnostic( ).error == SHADER_CANCELLED,
+		   "shader cancellation ignored" );
+	const char *bad[] = {
+		"name", "name {", "name { { { } } }", "name { { map \"bad } }", "/* unclosed", "name { \"\" value }" };
+	for ( int i = 0; i < 6; ++i ) {
+		Check( !view.Open( reinterpret_cast<const unsigned char *>( bad[ i ] ), int( strlen( bad[ i ] ) ) ) &&
+				   view.Diagnostic( ).error == SHADER_BAD_SYNTAX && view.Count( ) == 0,
+			   "malformed shader source accepted" );
+	}
+	const unsigned char padding[] = "name {}\0hidden";
+	Check( !view.Open( padding, sizeof( padding ) ) && view.Diagnostic( ).error == SHADER_BAD_PADDING,
+		   "hidden shader data after NUL accepted" );
+	Check( view.Open( NULL, 0 ) && view.Count( ) == 0, "empty shader file rejected" );
+	const unsigned char quoted[] = "\"textures/quoted\" { {map \"{literal}\"} }";
+	Check( view.Open( quoted, sizeof( quoted ) - 1 ) && view.Shader( 0 )->offset == 0 &&
+			   view.Shader( 0 )->length == sizeof( quoted ) - 1,
+		   "quoted shader source extent lost its quote" );
+	const unsigned char eof[] = "textures/eof {\n{map test}\n";
+	Check( !view.Open( eof, sizeof( eof ) - 1 ) && view.Diagnostic( ).offset == sizeof( eof ) - 1 &&
+			   view.Diagnostic( ).line == 3,
+		   "unclosed shader diagnostic did not identify EOF" );
+}
+
 int main( int argc, char **argv ) {
 	if ( argc == 2 ) {
 		return InspectFile( argv[ 1 ], false );
@@ -920,6 +1021,7 @@ int main( int argc, char **argv ) {
 	TestLwoMaterialIdentity( );
 	TestCollisionMap( );
 	TestEntities( );
+	TestShaderRecords( );
 	if ( failures == 0 ) {
 		printf( "Native RBSP fixtures passed\n" );
 	}

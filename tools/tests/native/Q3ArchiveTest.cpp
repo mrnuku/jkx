@@ -1,4 +1,5 @@
 #include "src/tools/q3converter/Q3Archive.h"
+#include "src/tools/q3converter/Q3Shader.h"
 #include "src/idlib/CryptoHash.h"
 
 using namespace q3converter;
@@ -75,13 +76,42 @@ static int AuditShaders( archiveView_t &archive ) {
 			break;
 		}
 		unsigned char digest[ 32 ];
+		shaderSettings_t settings;
+		settings.limits.memoryLimit -= size_t( archive.MemoryBytes( ) );
+		shaderView_t shader;
+		if ( !shader.Open( bytes.Ptr( ), bytes.Num( ), settings ) ) {
+			ok = false;
+			fprintf( stderr, "shader decode failed in %s: error %d at byte %d, line %d\n", entry->name,
+					 int( shader.Diagnostic( ).error ), shader.Diagnostic( ).offset, shader.Diagnostic( ).line );
+			break;
+		}
+		const uint64_t parsingMemory = shader.Diagnostic( ).requiredBytes + archive.MemoryBytes( );
+		if ( parsingMemory > peak ) {
+			peak = parsingMemory;
+		}
 		idCrypto::SHA256( bytes.Ptr( ), size_t( bytes.Num( ) ), digest );
 		if ( count++ != 0 ) {
 			printf( "," );
 		}
 		printf( "{\"name\":" );
 		PrintQuoted( entry->name );
-		printf( ",\"bytes\":%d,\"sha256\":\"", bytes.Num( ) );
+		int surfaceLights = 0;
+		int suns		  = 0;
+		int otherLighting = 0;
+		for ( int directive = 0; directive < shader.DirectiveCount( ); ++directive ) {
+			const shaderLightingKind_t kind = shader.LightingKind( directive );
+			if ( kind == SHADER_LIGHT_SURFACE ) {
+				++surfaceLights;
+			} else if ( kind == SHADER_LIGHT_SUN || kind == SHADER_LIGHT_SUN_EXT ) {
+				++suns;
+			} else if ( kind != SHADER_LIGHT_NONE ) {
+				++otherLighting;
+			}
+		}
+		printf( ",\"definitions\":%d,\"stages\":%d,\"directives\":%d,\"tokens\":%d,\"surfaceLights\":%d,\"suns\":%d,"
+				"\"otherLighting\":%d,\"bytes\":%d,\"sha256\":\"",
+				shader.Count( ), shader.StageCount( ), shader.DirectiveCount( ), shader.TokenCount( ), surfaceLights,
+				suns, otherLighting, bytes.Num( ) );
 		for ( int index = 0; index < 32; ++index ) {
 			printf( "%02x", unsigned( digest[ index ] ) );
 		}
