@@ -174,6 +174,25 @@ static bool Stage( const shaderView_t &source, int index, const materialSettings
 					return Fail( source, diagnostic, MATERIAL_BAD_SOURCE, key );
 				}
 				memcpy( stage.image, normalized, strlen( normalized ) + 1 );
+			} else if ( source.Equal( key, "animmap" ) || source.Equal( key, "oneshotanimmap" ) ||
+						source.Equal( key, "clampanimmap" ) ) {
+				if ( stage.image[ 0 ] != '\0' || end - cursor < 2 || !source.Number( cursor++, stage.frameRate ) ||
+					 stage.frameRate < 0 || stage.frameRate > 1000000 || end - cursor > MAX_MATERIAL_FRAMES ) {
+					return Fail( source, diagnostic, MATERIAL_BAD_SOURCE, key );
+				}
+				stage.frameCount = end - cursor;
+				stage.animated	 = true;
+				stage.oneShot	 = source.Equal( key, "oneshotanimmap" );
+				stage.clamp		 = source.Equal( key, "clampanimmap" );
+				for ( int frame = 0; cursor < end; ++frame ) {
+					char  name[ 512 ];
+					char *target = frame == 0 ? stage.image : stage.frameImages[ frame - 1 ];
+					if ( !source.CopyToken( cursor++, name, sizeof( name ) ) ||
+						 !archiveView_t::Normalize( name, target ) || strcmp( target, "$lightmap" ) == 0 ) {
+						return Fail( source, diagnostic, MATERIAL_BAD_SOURCE, key );
+					}
+				}
+				++approximations;
 			} else if ( source.Equal( key, "blendfunc" ) ) {
 				if ( !Blend( source, cursor, end, stage ) ) {
 					return Fail( source, diagnostic, MATERIAL_UNSUPPORTED, key );
@@ -459,6 +478,24 @@ private:
 };
 } // namespace
 
+const char *materialStage_t::FrameImage( int frame ) const {
+	return frame >= 0 && frame < frameCount && frame < MAX_MATERIAL_FRAMES
+			   ? ( frame == 0 ? image : frameImages[ frame - 1 ] )
+			   : NULL;
+}
+
+int MaterialImageCount( const materialPlan_t &plan ) {
+	int count = 0;
+	for ( int i = 0; i < plan.stages.Num( ); ++i ) {
+		if ( plan.stages[ i ].frameCount < 1 || plan.stages[ i ].frameCount > MAX_MATERIAL_FRAMES ||
+			 plan.stages[ i ].frameCount > MAX_MATERIAL_IMAGE_STAGES - count ) {
+			return -1;
+		}
+		count += plan.stages[ i ].frameCount;
+	}
+	return count;
+}
+
 void materialPlan_t::Clear( ) {
 	stages.Clear( );
 	sourceSky			  = false;
@@ -651,9 +688,10 @@ bool PlanMaterial( const shaderView_t &source, int shader, const materialSetting
 			++plan.enabledDetailStages;
 		}
 		if ( stage.environment ) {
-			if ( kept == 0 || plan.replacedEnvironmentStages != 0 || stage.glow || stage.vertexColor ||
-				 stage.inverseVertexColor || stage.depthWrite || stage.alphaTest != MATERIAL_ALPHA_NONE ||
-				 stage.rgbWave.kind != materialWave_t::NONE || stage.alphaWave.kind != materialWave_t::NONE ||
+			if ( kept == 0 || stage.frameCount != 1 || plan.replacedEnvironmentStages != 0 || stage.glow ||
+				 stage.vertexColor || stage.inverseVertexColor || stage.depthWrite ||
+				 stage.alphaTest != MATERIAL_ALPHA_NONE || stage.rgbWave.kind != materialWave_t::NONE ||
+				 stage.alphaWave.kind != materialWave_t::NONE ||
 				 ( stage.blend != MATERIAL_ADD && stage.blend != MATERIAL_ALPHA_ADD ) ) {
 				return Fail( source, diagnostic, MATERIAL_UNSUPPORTED,
 							 source.Directive( source.Stage( i )->firstDirective )->firstToken );
@@ -685,6 +723,10 @@ bool PlanMaterial( const shaderView_t &source, int shader, const materialSetting
 		plan.stages[ kept++ ] = stage;
 	}
 	plan.stages.SetNum( kept, false );
+	if ( MaterialImageCount( plan ) < 0 ) {
+		plan.stages.Clear( );
+		return Fail( source, diagnostic, MATERIAL_WORK_LIMIT, record->nameToken );
+	}
 	if ( kept == 0 ) {
 		return Fail( source, diagnostic, MATERIAL_UNSUPPORTED, record->nameToken );
 	}
@@ -727,11 +769,12 @@ bool PlanImplicitMaterial( const char *image, const materialSettings_t &settings
 }
 
 bool WriteMaterial( const shaderView_t &source, const materialPlan_t &plan, const char *nativeName,
-					const char *const *resolvedImages, idFile &file, const materialSettings_t &settings,
-					materialDiagnostic_t &diagnostic ) {
+					const char *const *resolvedImages, int resolvedCount, idFile &file,
+					const materialSettings_t &settings, materialDiagnostic_t &diagnostic ) {
 	diagnostic = materialDiagnostic_t( );
 	char checked[ 512 ];
-	if ( !plan.valid ||
+	const int imageCount = plan.sourceSky ? 6 : MaterialImageCount( plan );
+	if ( imageCount < 0 || resolvedCount < imageCount || !plan.valid ||
 		 ( plan.sourceSky ? plan.stages.Num( ) != 0 || settings.maximumStages < 1 : plan.stages.Num( ) < 1 ) ||
 		 plan.stages.Num( ) > settings.maximumStages || NativeSurfaceName( plan.surface.type ) == NULL ||
 		 plan.surface.flags >= SURFACE_FLAG_COUNT || resolvedImages == NULL ||
@@ -763,8 +806,13 @@ bool WriteMaterial( const shaderView_t &source, const materialPlan_t &plan, cons
 			}
 		}
 	}
+	int imageOffset = 0;
 	for ( int i = 0; i < plan.stages.Num( ); ++i ) {
 		const materialStage_t &stage = plan.stages[ i ];
+		if ( !bspView_t::FloatIsFinite( stage.frameRate ) || stage.frameRate < 0 || stage.frameRate > 1000000 ||
+			 ( !stage.animated && ( stage.frameCount != 1 || stage.frameRate != 0 || stage.oneShot ) ) ) {
+			return Fail( source, diagnostic, MATERIAL_BAD_SOURCE, -1 );
+		}
 		if ( stage.modifierCount < 0 || stage.modifierCount > 4 ) {
 			return Fail( source, diagnostic, MATERIAL_BAD_SOURCE, -1 );
 		}
@@ -812,9 +860,11 @@ bool WriteMaterial( const shaderView_t &source, const materialPlan_t &plan, cons
 				return Fail( source, diagnostic, MATERIAL_BAD_SOURCE, -1 );
 			}
 		}
-		if ( resolvedImages[ i ] == NULL || ( strcmp( resolvedImages[ i ], "_white" ) != 0 &&
-											  !archiveView_t::Normalize( resolvedImages[ i ], checked ) ) ) {
-			return Fail( source, diagnostic, MATERIAL_BAD_SOURCE, -1 );
+		for ( int frame = 0; frame < stage.frameCount; ++frame ) {
+			const char *image = resolvedImages[ imageOffset++ ];
+			if ( image == NULL || ( strcmp( image, "_white" ) != 0 && !archiveView_t::Normalize( image, checked ) ) ) {
+				return Fail( source, diagnostic, MATERIAL_BAD_SOURCE, -1 );
+			}
 		}
 	}
 	for ( int channel = 0; channel < 3; ++channel ) {
@@ -895,6 +945,27 @@ bool WriteMaterial( const shaderView_t &source, const materialPlan_t &plan, cons
 		}
 		out.Text( " } }\n" );
 	}
+	for ( int i = 0; i < plan.stages.Num( ); ++i ) {
+		const materialStage_t &stage = plan.stages[ i ];
+		if ( stage.frameCount < 2 || stage.oneShot ) {
+			continue;
+		}
+		out.Text( "table " );
+		out.Text( nativeName );
+		char suffix[ 64 ];
+		idStr::snPrintf( suffix, sizeof( suffix ), "_frames%d { snap { ", i );
+		out.Text( suffix );
+		for ( int frame = 0; frame < stage.frameCount; ++frame ) {
+			if ( !Poll( source, settings, diagnostic, -1 ) ) {
+				return false;
+			}
+			if ( frame != 0 ) {
+				out.Text( ", " );
+			}
+			out.Scalar( float( frame ) );
+		}
+		out.Text( " } }\n" );
+	}
 	out.Text( nativeName );
 	out.Text( "\n{\n" );
 	if ( plan.sourceForcefield ) {
@@ -963,130 +1034,166 @@ bool WriteMaterial( const shaderView_t &source, const materialPlan_t &plan, cons
 		}
 		out.Text( "}\n" );
 	}
+	imageOffset = 0;
 	for ( int i = 0; i < plan.stages.Num( ); ++i ) {
 		const materialStage_t &stage = plan.stages[ i ];
-		if ( !Poll( source, settings, diagnostic, -1 ) ) {
-			return false;
-		}
-		out.Text( "{\nblend " );
-		if ( stage.diffuse ) {
-			out.Text( "diffusemap\n" );
-		} else if ( stage.blend == MATERIAL_ADD ) {
-			out.Text( "add\n" );
-		} else if ( stage.blend == MATERIAL_ALPHA_ADD ) {
-			out.Text( "gl_src_alpha, gl_one\n" );
-		} else if ( stage.blend == MATERIAL_ALPHA ) {
-			out.Text( "blend\n" );
-		} else if ( stage.blend == MATERIAL_FILTER ) {
-			out.Text( "filter\n" );
-		} else if ( stage.blend == MATERIAL_CUSTOM ) {
-			out.Text( FactorName( stage.sourceFactor ) );
-			out.Text( ", " );
-			out.Text( FactorName( stage.destinationFactor ) );
-			out.Text( "\n" );
-		} else {
-			out.Text( "gl_one, gl_zero\n" );
-		}
-		if ( plan.noPicMip ) {
-			out.Text( "nopicmip\n" );
-		}
-		if ( plan.sourceNoCompression ) {
-			out.Text( "forceHighQuality\n" );
-		}
-		if ( plan.noMipMaps ) {
-			out.Text( "linear\n" );
-		}
-		if ( stage.clamp ) {
-			out.Text( "clamp\n" );
-		}
-		if ( stage.vertexColor ) {
-			out.Text( "vertexColor\n" );
-		}
-		if ( stage.inverseVertexColor ) {
-			out.Text( "inverseVertexColor\n" );
-		}
-		if ( stage.rgbWave.kind != materialWave_t::NONE ) {
-			out.Text( "rgb " );
-			out.Wave( stage.rgbWave, nativeName );
-		}
-		if ( stage.alphaWave.kind != materialWave_t::NONE ) {
-			out.Text( "alpha " );
-			out.Wave( stage.alphaWave, nativeName );
-		}
-		if ( stage.constantRgb ) {
-			const char *components[ 3 ] = { "red ", "green ", "blue " };
-			for ( int channel = 0; channel < 3; ++channel ) {
-				out.Text( components[ channel ] );
-				out.Scalar( stage.color[ channel ] );
+		for ( int frame = 0; frame < stage.frameCount; ++frame ) {
+			if ( !Poll( source, settings, diagnostic, -1 ) ) {
+				return false;
+			}
+			out.Text( "{\n" );
+			if ( stage.frameCount > 1 ) {
+				out.Text( "if " );
+				if ( stage.oneShot ) {
+					if ( frame != 0 ) {
+						out.Text( "time * " );
+						out.Scalar( stage.frameRate );
+						out.Text( " >= " );
+						out.Scalar( float( frame ) );
+					}
+					if ( frame != stage.frameCount - 1 ) {
+						if ( frame != 0 ) {
+							out.Text( " && " );
+						}
+						out.Text( "time * " );
+						out.Scalar( stage.frameRate );
+						out.Text( " < " );
+						out.Scalar( float( frame + 1 ) );
+					}
+				} else {
+					out.Text( frame == 0 ? "time < 0 || " : "time >= 0 && " );
+					out.Text( nativeName );
+					char suffix[ 64 ];
+					idStr::snPrintf( suffix, sizeof( suffix ), "_frames%d[ time * ", i );
+					out.Text( suffix );
+					out.Scalar( stage.frameRate );
+					out.Text( " / " );
+					out.Scalar( float( stage.frameCount ) );
+					out.Text( " ] == " );
+					out.Scalar( float( frame ) );
+				}
 				out.Text( "\n" );
 			}
-		}
-		if ( stage.constantAlpha ) {
-			out.Text( "alpha " );
-			out.Scalar( stage.color[ 3 ] );
-			out.Text( "\n" );
-		}
-		if ( stage.alphaTest == MATERIAL_ALPHA_GE128 ) {
-			out.Text( "alphaTest 0.5\n" );
-		} else if ( stage.alphaTest == MATERIAL_ALPHA_GT0 ) {
-			out.Text( "alphaTest 0\n" );
-		} else if ( stage.alphaTest == MATERIAL_ALPHA_LT128 ) {
-			out.Text( "alphaFunc less\nalphaTest 0.5\n" );
-		}
-		// Native Q4 postmultiplies each authored matrix; Raven applies source
-		// modifiers sequentially to the coordinates, so emit them in reverse.
-		for ( int index = stage.modifierCount - 1; index >= 0; --index ) {
-			const materialStage_t::modifier_t &modifier = stage.modifiers[ index ];
-			if ( modifier.kind == materialStage_t::UV_ROTATE ) {
-				out.Text( "rotate time * " );
-				out.Scalar( -modifier.values[ 0 ] / 360.0f );
-			} else if ( modifier.kind == materialStage_t::UV_STRETCH ) {
-				// Raven reciprocates the wave about UV (0.5, 0.5). Its exact-zero
-				// frame is undefined; use identity there, avoiding NaN matrices.
-				out.Text( "centerScale " );
-				for ( int axis = 0; axis < 2; ++axis ) {
-					if ( axis != 0 ) {
-						out.Text( ", " );
-					}
-					out.Text( "1 / ( " );
-					for ( int copy = 0; copy < 2; ++copy ) {
-						if ( copy != 0 ) {
-							out.Text( " + ( " );
-						}
-						out.WaveValue( modifier.wave, modifier.values, nativeName );
-					}
-					out.Text( " == 0 ) )" );
-				}
-			} else if ( modifier.kind == materialStage_t::UV_TURB ) {
-				out.Text( "scroll " );
-				for ( int axis = 0; axis < 2; ++axis ) {
-					if ( axis != 0 ) {
-						out.Text( ", " );
-					}
-					out.Scalar( modifier.values[ 1 ] );
-					out.Text( " * sinTable[ " );
-					out.Scalar( modifier.values[ 2 ] );
-					out.Text( " + time * " );
-					out.Scalar( modifier.values[ 3 ] );
-					out.Text( " ]" );
-				}
+			out.Text( "blend " );
+			if ( stage.diffuse ) {
+				out.Text( "diffusemap\n" );
+			} else if ( stage.blend == MATERIAL_ADD ) {
+				out.Text( "add\n" );
+			} else if ( stage.blend == MATERIAL_ALPHA_ADD ) {
+				out.Text( "gl_src_alpha, gl_one\n" );
+			} else if ( stage.blend == MATERIAL_ALPHA ) {
+				out.Text( "blend\n" );
+			} else if ( stage.blend == MATERIAL_FILTER ) {
+				out.Text( "filter\n" );
+			} else if ( stage.blend == MATERIAL_CUSTOM ) {
+				out.Text( FactorName( stage.sourceFactor ) );
+				out.Text( ", " );
+				out.Text( FactorName( stage.destinationFactor ) );
+				out.Text( "\n" );
 			} else {
-				out.Text( modifier.kind == materialStage_t::UV_SCALE ? "scale " : "scroll " );
-				for ( int axis = 0; axis < 2; ++axis ) {
-					if ( axis != 0 ) {
-						out.Text( ", " );
-					}
-					if ( modifier.kind == materialStage_t::UV_SCROLL ) {
-						out.Text( "time * " );
-					}
-					out.Scalar( modifier.values[ axis ] );
+				out.Text( "gl_one, gl_zero\n" );
+			}
+			if ( plan.noPicMip ) {
+				out.Text( "nopicmip\n" );
+			}
+			if ( plan.sourceNoCompression ) {
+				out.Text( "forceHighQuality\n" );
+			}
+			if ( plan.noMipMaps ) {
+				out.Text( "linear\n" );
+			}
+			if ( stage.clamp ) {
+				out.Text( "clamp\n" );
+			}
+			if ( stage.vertexColor ) {
+				out.Text( "vertexColor\n" );
+			}
+			if ( stage.inverseVertexColor ) {
+				out.Text( "inverseVertexColor\n" );
+			}
+			if ( stage.rgbWave.kind != materialWave_t::NONE ) {
+				out.Text( "rgb " );
+				out.Wave( stage.rgbWave, nativeName );
+			}
+			if ( stage.alphaWave.kind != materialWave_t::NONE ) {
+				out.Text( "alpha " );
+				out.Wave( stage.alphaWave, nativeName );
+			}
+			if ( stage.constantRgb ) {
+				const char *components[ 3 ] = { "red ", "green ", "blue " };
+				for ( int channel = 0; channel < 3; ++channel ) {
+					out.Text( components[ channel ] );
+					out.Scalar( stage.color[ channel ] );
+					out.Text( "\n" );
 				}
 			}
-			out.Text( "\n" );
+			if ( stage.constantAlpha ) {
+				out.Text( "alpha " );
+				out.Scalar( stage.color[ 3 ] );
+				out.Text( "\n" );
+			}
+			if ( stage.alphaTest == MATERIAL_ALPHA_GE128 ) {
+				out.Text( "alphaTest 0.5\n" );
+			} else if ( stage.alphaTest == MATERIAL_ALPHA_GT0 ) {
+				out.Text( "alphaTest 0\n" );
+			} else if ( stage.alphaTest == MATERIAL_ALPHA_LT128 ) {
+				out.Text( "alphaFunc less\nalphaTest 0.5\n" );
+			}
+			// Native Q4 postmultiplies each authored matrix; Raven applies source
+			// modifiers sequentially to the coordinates, so emit them in reverse.
+			for ( int index = stage.modifierCount - 1; index >= 0; --index ) {
+				const materialStage_t::modifier_t &modifier = stage.modifiers[ index ];
+				if ( modifier.kind == materialStage_t::UV_ROTATE ) {
+					out.Text( "rotate time * " );
+					out.Scalar( -modifier.values[ 0 ] / 360.0f );
+				} else if ( modifier.kind == materialStage_t::UV_STRETCH ) {
+					// Raven reciprocates the wave about UV (0.5, 0.5). Its exact-zero
+					// frame is undefined; use identity there, avoiding NaN matrices.
+					out.Text( "centerScale " );
+					for ( int axis = 0; axis < 2; ++axis ) {
+						if ( axis != 0 ) {
+							out.Text( ", " );
+						}
+						out.Text( "1 / ( " );
+						for ( int copy = 0; copy < 2; ++copy ) {
+							if ( copy != 0 ) {
+								out.Text( " + ( " );
+							}
+							out.WaveValue( modifier.wave, modifier.values, nativeName );
+						}
+						out.Text( " == 0 ) )" );
+					}
+				} else if ( modifier.kind == materialStage_t::UV_TURB ) {
+					out.Text( "scroll " );
+					for ( int axis = 0; axis < 2; ++axis ) {
+						if ( axis != 0 ) {
+							out.Text( ", " );
+						}
+						out.Scalar( modifier.values[ 1 ] );
+						out.Text( " * sinTable[ " );
+						out.Scalar( modifier.values[ 2 ] );
+						out.Text( " + time * " );
+						out.Scalar( modifier.values[ 3 ] );
+						out.Text( " ]" );
+					}
+				} else {
+					out.Text( modifier.kind == materialStage_t::UV_SCALE ? "scale " : "scroll " );
+					for ( int axis = 0; axis < 2; ++axis ) {
+						if ( axis != 0 ) {
+							out.Text( ", " );
+						}
+						if ( modifier.kind == materialStage_t::UV_SCROLL ) {
+							out.Text( "time * " );
+						}
+						out.Scalar( modifier.values[ axis ] );
+					}
+				}
+				out.Text( "\n" );
+			}
+			out.Text( "map \"" );
+			out.Text( resolvedImages[ imageOffset++ ] );
+			out.Text( "\"\n}\n" );
 		}
-		out.Text( "map \"" );
-		out.Text( resolvedImages[ i ] );
-		out.Text( "\"\n}\n" );
 	}
 	out.Text( "}\n" );
 	return diagnostic.error == MATERIAL_OK;

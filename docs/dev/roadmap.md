@@ -1946,6 +1946,12 @@ profiles where appropriate; no wholesale merge or unmeasured lighting reset.
   pass; retail planning supports 2,813 records. Random-sequence/time-domain
   approximation limits and rendered qualification remain explicit in the
   [colour-wave evidence](q3-converter-native-color-waves.md).
+  Native one-shot/loop/clamped image animation now retains ordered, deduplicated
+  dependencies and evaluates through ordinary conditional stages. Native fixture
+  conditions and image uploads pass; planning supports 3,036 retail records.
+  Kejim Base advances to surface metadata, Post still needs billboard deformation.
+  Rendered and scripted playback remain open; see
+  [image-animation evidence](q3-converter-native-image-animation.md).
 
 ## Plan archive and traceability
 

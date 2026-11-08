@@ -10,7 +10,8 @@ See [player release status](../user/release-status.md).
 
 The read-only material UV diagnostic also reports evaluated RGBA multipliers.
 Four controlled native-expression checks pass, including colour clamping and
-independent alpha. It makes no rendering changes; see
+independent alpha. The diagnostic now also reports native stage conditions,
+verified at animation boundaries and wrap. It makes no rendering changes; see
 [diagnostic evidence](renderer-material-uv-diagnostic.md).
 
 ## Bounded JPEG loading, unreleased
@@ -28,6 +29,11 @@ alpha handling. CPU fixtures and native converter sky export/upload checks pass;
 rendered sky qualification remains open. The ordinary runtime TGA loader is unchanged.
 
 ## JKX rebuild formatting foundation, developer-only
+
+Converted materials now retain supported looping and one-shot image sequences,
+including clamp and final-frame hold. Native condition and upload checks pass;
+rendered/scripted playback remains open. See
+[image-animation evidence](q3-converter-native-image-animation.md).
 
 The converter handles Raven random-step material effects with native deterministic
 flicker, preserving authored threshold and millisecond-phase controls. Native
