@@ -29,6 +29,11 @@ rendered sky qualification remains open. The ordinary runtime TGA loader is unch
 
 ## JKX rebuild formatting foundation, developer-only
 
+The native converter preserves supported animated material colour and alpha
+through Q4 expressions. Sine and deterministic noise approximations pass native
+value checks; full-map and rendered appearance remain open. See
+[colour-wave evidence](q3-converter-native-color-waves.md).
+
 Native conversion now supports authored sinusoidal texture stretching around
 the UV centre, with a safe exact-zero frame policy. Native coordinate checks
 pass; rendered appearance remains unqualified. See [UV evidence](q3-converter-native-uv.md).
