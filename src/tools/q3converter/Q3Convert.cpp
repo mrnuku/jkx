@@ -254,6 +254,11 @@ static bool ExportMaterial( assetSet_t &assets, const shaderView_t &source, cons
 		"%d retained lighting records, %d approximations)\n",
 		nativeName.c_str( ), plan.stages.Num( ), images.Num( ), plan.excludedLightmapStages, plan.retainedLightingLines,
 		plan.approximations );
+	if ( plan.replacedEnvironmentStages != 0 || plan.enabledDetailStages != 0 ) {
+		common->Printf(
+			"q3Convert: %d environment stages replaced by one native specular profile; %d detail stages enabled\n",
+			plan.replacedEnvironmentStages, plan.enabledDetailStages );
+	}
 	owned.Resize( owned.Num( ) + outputs.Num( ) );
 	for ( int i = 0; i < outputs.Num( ); ++i ) {
 		owned.Append( outputs[ i ] );

@@ -56,35 +56,70 @@ static bool SurfaceParm( const shaderView_t &source, int token, materialPlan_t &
 	return true;
 }
 
+static const char *FactorName( materialBlendFactor_t factor ) {
+	const char *names[ FACTOR_COUNT ] = { "gl_zero",
+										  "gl_one",
+										  "gl_src_color",
+										  "gl_one_minus_src_color",
+										  "gl_dst_color",
+										  "gl_one_minus_dst_color",
+										  "gl_src_alpha",
+										  "gl_one_minus_src_alpha",
+										  "gl_dst_alpha",
+										  "gl_one_minus_dst_alpha",
+										  "gl_src_alpha_saturate" };
+	return factor >= FACTOR_ZERO && factor < FACTOR_COUNT ? names[ factor ] : NULL;
+}
+
 static bool Blend( const shaderView_t &source, int &cursor, int end, materialStage_t &stage ) {
 	if ( cursor >= end ) {
 		return false;
 	}
 	const int first = cursor++;
+	materialBlendFactor_t src	= FACTOR_COUNT;
+	materialBlendFactor_t dst	= FACTOR_COUNT;
 	if ( source.Equal( first, "add" ) ) {
-		stage.blend = MATERIAL_ADD;
+		src = FACTOR_ONE;
+		dst = FACTOR_ONE;
 	} else if ( source.Equal( first, "filter" ) ) {
-		stage.blend = MATERIAL_FILTER;
+		src = FACTOR_DST_COLOR;
+		dst = FACTOR_ZERO;
 	} else if ( source.Equal( first, "blend" ) ) {
-		stage.blend = MATERIAL_ALPHA;
+		src = FACTOR_SRC_ALPHA;
+		dst = FACTOR_ONE_MINUS_SRC_ALPHA;
 	} else {
 		if ( cursor >= end ) {
 			return false;
 		}
 		const int second = cursor++;
-		if ( source.Equal( first, "gl_one" ) && source.Equal( second, "gl_zero" ) ) {
-			stage.blend = MATERIAL_OPAQUE;
-		} else if ( source.Equal( first, "gl_one" ) && source.Equal( second, "gl_one" ) ) {
-			stage.blend = MATERIAL_ADD;
-		} else if ( source.Equal( first, "gl_dst_color" ) && source.Equal( second, "gl_zero" ) ) {
-			stage.blend = MATERIAL_FILTER;
-		} else if ( source.Equal( first, "gl_src_alpha" ) && source.Equal( second, "gl_one_minus_src_alpha" ) ) {
-			stage.blend = MATERIAL_ALPHA;
-		} else if ( source.Equal( first, "gl_src_alpha" ) && source.Equal( second, "gl_one" ) ) {
-			stage.blend = MATERIAL_ALPHA_ADD;
-		} else {
-			return false;
+		for ( int i = 0; i < FACTOR_COUNT; ++i ) {
+			if ( source.Equal( first, FactorName( materialBlendFactor_t( i ) ) ) ) {
+				src = materialBlendFactor_t( i );
+			}
+			if ( source.Equal( second, FactorName( materialBlendFactor_t( i ) ) ) ) {
+				dst = materialBlendFactor_t( i );
+			}
 		}
+	}
+	// Native Q4 accepts these factors in source position only.
+	if ( src == FACTOR_COUNT || dst == FACTOR_COUNT || dst == FACTOR_DST_COLOR || dst == FACTOR_ONE_MINUS_DST_COLOR ||
+		 dst == FACTOR_SRC_ALPHA_SATURATE ) {
+		return false;
+	}
+	stage.sourceFactor		= src;
+	stage.destinationFactor = dst;
+	stage.blend				= MATERIAL_CUSTOM;
+	if ( src == FACTOR_ONE && dst == FACTOR_ZERO ) {
+		stage.blend = MATERIAL_OPAQUE;
+	} else if ( src == FACTOR_ONE && dst == FACTOR_ONE ) {
+		stage.blend = MATERIAL_ADD;
+	} else if ( ( src == FACTOR_DST_COLOR && dst == FACTOR_ZERO ) ||
+				( src == FACTOR_ZERO && dst == FACTOR_SRC_COLOR ) ) {
+		stage.blend = MATERIAL_FILTER;
+	} else if ( src == FACTOR_SRC_ALPHA && dst == FACTOR_ONE_MINUS_SRC_ALPHA ) {
+		stage.blend = MATERIAL_ALPHA;
+	} else if ( src == FACTOR_SRC_ALPHA && dst == FACTOR_ONE ) {
+		stage.blend = MATERIAL_ALPHA_ADD;
 	}
 	return true;
 }
@@ -142,14 +177,41 @@ static bool Stage( const shaderView_t &source, int index, const materialSettings
 				}
 				const bool rgb = source.Equal( key, "rgbgen" );
 				if ( rgb ) {
+					stage.constantRgb = false;
+					for ( int channel = 0; channel < 3; ++channel ) {
+						stage.color[ channel ] = 1;
+					}
 					rgbVertex					= false;
 					rgbInverse					= false;
 					stage.sourceLightingDiffuse = false;
 				} else {
+					stage.constantAlpha = false;
+					stage.color[ 3 ]	= 1;
 					alphaVertex	 = false;
 					alphaInverse = false;
 				}
-				if ( source.Equal( cursor, "vertex" ) || ( rgb && source.Equal( cursor, "exactvertex" ) ) ) {
+				if ( source.Equal( cursor, "const" ) ) {
+					++cursor;
+					if ( rgb && ( cursor >= end || source.Token( cursor++ )->kind != SHADER_LPAREN ) ) {
+						return Fail( source, diagnostic, MATERIAL_BAD_SOURCE, key );
+					}
+					for ( int channel = rgb ? 0 : 3; channel < ( rgb ? 3 : 4 ); ++channel ) {
+						float value;
+						if ( cursor >= end || !source.Number( cursor++, value ) || value < 0 || value > 1 ) {
+							return Fail( source, diagnostic, MATERIAL_BAD_SOURCE, key );
+						}
+						stage.color[ channel ] = float( int( value * 255.0f ) ) / 255.0f;
+					}
+					if ( rgb && ( cursor >= end || source.Token( cursor++ )->kind != SHADER_RPAREN ) ) {
+						return Fail( source, diagnostic, MATERIAL_BAD_SOURCE, key );
+					}
+					if ( rgb ) {
+						stage.constantRgb = true;
+					} else {
+						stage.constantAlpha = true;
+					}
+					continue;
+				} else if ( source.Equal( cursor, "vertex" ) || ( rgb && source.Equal( cursor, "exactvertex" ) ) ) {
 					if ( rgb ) {
 						rgbVertex = true;
 					} else {
@@ -174,14 +236,17 @@ static bool Stage( const shaderView_t &source, int index, const materialSettings
 				++cursor;
 			} else if ( source.Equal( key, "glow" ) ) {
 				stage.glow = true;
+			} else if ( source.Equal( key, "detail" ) ) {
+				stage.detail = true;
 			} else if ( source.Equal( key, "depthwrite" ) ) {
 				stage.depthWrite = true;
 			} else if ( source.Equal( key, "depthfunc" ) && cursor < end && source.Equal( cursor, "equal" ) ) {
 				++cursor;
 				++approximations;
 			} else if ( source.Equal( key, "tcgen" ) && cursor < end &&
-						( source.Equal( cursor, "base" ) ||
+						( source.Equal( cursor, "base" ) || source.Equal( cursor, "environment" ) ||
 						  ( source.Equal( cursor, "lightmap" ) && strcmp( stage.image, "$lightmap" ) == 0 ) ) ) {
+				stage.environment = source.Equal( cursor, "environment" );
 				++cursor;
 			} else {
 				return Fail( source, diagnostic, MATERIAL_UNSUPPORTED, key );
@@ -193,8 +258,8 @@ static bool Stage( const shaderView_t &source, int index, const materialSettings
 	}
 	// Native vertexColor modulates all channels. Independent source channels need
 	// geometry attribute preparation; never silently tint RGB to recover alpha.
-	const bool alphaUnused =
-		stage.alphaTest == MATERIAL_ALPHA_NONE && stage.blend != MATERIAL_ALPHA && stage.blend != MATERIAL_ALPHA_ADD;
+	const bool alphaUnused = stage.alphaTest == MATERIAL_ALPHA_NONE && stage.blend != MATERIAL_ALPHA &&
+							 stage.blend != MATERIAL_ALPHA_ADD && stage.blend != MATERIAL_CUSTOM;
 	if ( ( ( rgbVertex != alphaVertex || rgbInverse != alphaInverse ) && !alphaUnused ) ||
 		 ( alphaVertex && !rgbVertex ) || ( alphaInverse && !rgbInverse ) || ( rgbVertex && rgbInverse ) ) {
 		return Fail( source, diagnostic, MATERIAL_UNSUPPORTED,
@@ -233,6 +298,17 @@ public:
 		return true;
 	}
 
+	bool Scalar( float value ) {
+		char text[ 64 ];
+		idStr::snPrintf( text, sizeof( text ), "%.9g", double( value ) );
+		for ( int i = 0; text[ i ] != '\0'; ++i ) {
+			if ( text[ i ] == ',' ) {
+				text[ i ] = '.';
+			}
+		}
+		return Text( text );
+	}
+
 private:
 	idFile					 &file;
 	const materialSettings_t &settings;
@@ -242,6 +318,12 @@ private:
 
 void materialPlan_t::Clear( ) {
 	stages.Clear( );
+	nativeSpecular = false;
+	for ( int i = 0; i < 3; ++i ) {
+		specularColor[ i ] = 0.1f;
+	}
+	replacedEnvironmentStages = 0;
+	enabledDetailStages		  = 0;
 	surface					 = nativeSurfaceProfile_t( );
 	sourceMaterial			 = -1;
 	sourceMetalSteps		 = false;
@@ -357,7 +439,29 @@ bool PlanMaterial( const shaderView_t &source, int shader, const materialSetting
 			++plan.excludedLightmapStages;
 			continue;
 		}
+		if ( stage.detail ) {
+			++plan.enabledDetailStages;
+		}
+		if ( stage.environment ) {
+			if ( kept == 0 || plan.replacedEnvironmentStages != 0 || stage.glow || stage.vertexColor ||
+				 stage.inverseVertexColor || stage.depthWrite || stage.alphaTest != MATERIAL_ALPHA_NONE ||
+				 ( stage.blend != MATERIAL_ADD && stage.blend != MATERIAL_ALPHA_ADD ) ) {
+				return Fail( source, diagnostic, MATERIAL_UNSUPPORTED,
+							 source.Directive( source.Stage( i )->firstDirective )->firstToken );
+			}
+			for ( int channel = 0; channel < 3; ++channel ) {
+				plan.specularColor[ channel ] =
+					0.06f * stage.color[ channel ] * ( stage.blend == MATERIAL_ALPHA_ADD ? stage.color[ 3 ] : 1.0f );
+			}
+			plan.nativeSpecular = true;
+			++plan.replacedEnvironmentStages;
+			++plan.approximations;
+			continue;
+		}
 		if ( kept == 0 ) {
+			plan.nativeSpecular = plan.nativeSpecular || stage.blend == MATERIAL_OPAQUE ||
+								  ( stage.blend == MATERIAL_FILTER && opaqueLightmap ) ||
+								  stage.alphaTest != MATERIAL_ALPHA_NONE;
 			stage.diffuse	 = stage.blend == MATERIAL_OPAQUE || ( stage.blend == MATERIAL_FILTER && opaqueLightmap ) ||
 							   stage.alphaTest != MATERIAL_ALPHA_NONE;
 			plan.translucent = !stage.diffuse;
@@ -406,6 +510,7 @@ bool PlanImplicitMaterial( const char *image, const materialSettings_t &settings
 	stage				   = materialStage_t( );
 	memcpy( stage.image, normalized, strlen( normalized ) + 1 );
 	stage.diffuse		= true;
+	plan.nativeSpecular = true;
 	plan.implicitImage	= true;
 	plan.approximations = 1;
 	plan.valid			= true;
@@ -425,8 +530,28 @@ bool WriteMaterial( const shaderView_t &source, const materialPlan_t &plan, cons
 		return Fail( source, diagnostic, MATERIAL_BAD_SOURCE, -1 );
 	}
 	for ( int i = 0; i < plan.stages.Num( ); ++i ) {
+		const materialStage_t &stage = plan.stages[ i ];
+		if ( stage.environment ||
+			 ( stage.blend == MATERIAL_CUSTOM &&
+			   ( FactorName( stage.sourceFactor ) == NULL || FactorName( stage.destinationFactor ) == NULL ||
+				 stage.destinationFactor == FACTOR_DST_COLOR || stage.destinationFactor == FACTOR_ONE_MINUS_DST_COLOR ||
+				 stage.destinationFactor == FACTOR_SRC_ALPHA_SATURATE ) ) ) {
+			return Fail( source, diagnostic, MATERIAL_BAD_SOURCE, -1 );
+		}
+		for ( int channel = 0; channel < 4; ++channel ) {
+			if ( !bspView_t::FloatIsFinite( stage.color[ channel ] ) || stage.color[ channel ] < 0 ||
+				 stage.color[ channel ] > 1 ) {
+				return Fail( source, diagnostic, MATERIAL_BAD_SOURCE, -1 );
+			}
+		}
 		if ( resolvedImages[ i ] == NULL || ( strcmp( resolvedImages[ i ], "_white" ) != 0 &&
 											  !archiveView_t::Normalize( resolvedImages[ i ], checked ) ) ) {
+			return Fail( source, diagnostic, MATERIAL_BAD_SOURCE, -1 );
+		}
+	}
+	for ( int channel = 0; channel < 3; ++channel ) {
+		if ( !bspView_t::FloatIsFinite( plan.specularColor[ channel ] ) || plan.specularColor[ channel ] < 0 ||
+			 plan.specularColor[ channel ] > 1 ) {
 			return Fail( source, diagnostic, MATERIAL_BAD_SOURCE, -1 );
 		}
 	}
@@ -466,8 +591,15 @@ bool WriteMaterial( const shaderView_t &source, const materialPlan_t &plan, cons
 	if ( plan.nonSolid ) {
 		out.Text( "nonsolid\n" );
 	}
-	if ( plan.stages[ 0 ].diffuse ) {
-		out.Text( "bumpmap _flat\n{\nblend specularmap\nmap _white\nrgb 0.1\n}\n" );
+	if ( plan.nativeSpecular ) {
+		out.Text( "bumpmap _flat\n{\nblend specularmap\nmap _white\n" );
+		const char *components[ 3 ] = { "red ", "green ", "blue " };
+		for ( int channel = 0; channel < 3; ++channel ) {
+			out.Text( components[ channel ] );
+			out.Scalar( plan.specularColor[ channel ] );
+			out.Text( "\n" );
+		}
+		out.Text( "}\n" );
 	}
 	for ( int i = 0; i < plan.stages.Num( ); ++i ) {
 		const materialStage_t &stage = plan.stages[ i ];
@@ -485,6 +617,11 @@ bool WriteMaterial( const shaderView_t &source, const materialPlan_t &plan, cons
 			out.Text( "blend\n" );
 		} else if ( stage.blend == MATERIAL_FILTER ) {
 			out.Text( "filter\n" );
+		} else if ( stage.blend == MATERIAL_CUSTOM ) {
+			out.Text( FactorName( stage.sourceFactor ) );
+			out.Text( ", " );
+			out.Text( FactorName( stage.destinationFactor ) );
+			out.Text( "\n" );
 		} else {
 			out.Text( "gl_one, gl_zero\n" );
 		}
@@ -502,6 +639,19 @@ bool WriteMaterial( const shaderView_t &source, const materialPlan_t &plan, cons
 		}
 		if ( stage.inverseVertexColor ) {
 			out.Text( "inverseVertexColor\n" );
+		}
+		if ( stage.constantRgb ) {
+			const char *components[ 3 ] = { "red ", "green ", "blue " };
+			for ( int channel = 0; channel < 3; ++channel ) {
+				out.Text( components[ channel ] );
+				out.Scalar( stage.color[ channel ] );
+				out.Text( "\n" );
+			}
+		}
+		if ( stage.constantAlpha ) {
+			out.Text( "alpha " );
+			out.Scalar( stage.color[ 3 ] );
+			out.Text( "\n" );
 		}
 		if ( stage.alphaTest == MATERIAL_ALPHA_GE128 ) {
 			out.Text( "alphaTest 0.5\n" );
