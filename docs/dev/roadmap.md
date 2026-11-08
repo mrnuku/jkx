@@ -1870,6 +1870,14 @@ profiles where appropriate; no wholesale merge or unmeasured lighting reset.
   remaining shader operations, scene-wide image deduplication, retail scene and
   rendered qualification remain open; see
   [scene material evidence](q3-converter-native-scene-materials.md).
+  Image-only materials now become explicit native diffuse plans when no authored
+  definition exists. Scene aliases share their material, and `.image` provenance
+  avoids inventing source shaders. Native fixtures, mixed-scene engine loading
+  and two real Kejim image identity/parse checks pass. Full Kejim scene conversion
+  now reaches unsupported authored `surfaceparm`/`q3map_nolightmap` operations;
+  those fail without partial output. Remaining shader semantics and rendered
+  retail qualification remain open; see
+  [implicit-material evidence](q3-converter-native-implicit.md).
 
 ## Plan archive and traceability
 
