@@ -1,0 +1,51 @@
+# Native material colour waves
+
+JKX-R06 now converts `rgbGen wave` and `alphaGen wave` sine/noise forms to
+ordinary Q4 stage expressions and generated native tables. RGB and alpha remain
+independent. Later generator declarations replace earlier state, including wave,
+constant and vertex policies. Unsupported waveforms fail explicitly.
+
+The source base, amplitude, phase and frequency are retained. Sine uses the
+native sine table at `phase + time * frequency`. Noise uses a deterministic
+256-entry table generated with native `idRandom`, seed `0x31415926`, interpolated
+at `(time + phase) * frequency / 256`. This preserves the source noise timing
+convention, but approximates Raven's 4D noise with periodic native 1D noise.
+Every material uses the same sequence, allowing authored phase relationships;
+table names remain scoped to each generated material. There is no runtime random
+state, additional renderer algorithm or second game runtime.
+
+A two-value native clamped table limits generated RGB/alpha expressions to
+0..1. Source byte quantization and renderer identity-light multiplication are
+not reproduced: native colour remains continuous, with identity-light gain one.
+Sine-table interpolation also differs. These conversions are explicitly counted
+as approximations. They do not modify authored light entity energy or enable the
+lighting fitter. Animated environment overlays cannot silently become constant
+specular replacements; they remain explicitly unsupported.
+
+Writer preflight rechecks waveform kinds, mutually exclusive constant state,
+finite values and magnitude limits. Tables are streamed under the existing
+work/output/cancellation budgets, using native collections, math and random
+classes. Source shader bytes remain unchanged in provenance output.
+
+## Qualification
+
+Native units check sine/noise planning, independent channels, replacement state,
+unsupported/malformed/out-of-range inputs, mutable-plan rejection and byte-for-byte
+deterministic noise export. The native scene harness independently calculates
+the random sequence, checks all 256 written values and evaluates seven colour
+cases through Q4's actual stage evaluator, including negative time, fractional
+noise interpolation and upper/lower clamping. Existing UV, image, ownership and
+sealed `shadowOpt 1` compiler checks pass. These are expression/parser/compiler
+checks, not rendered pixel or gameplay qualification.
+
+All eight installed archive audits and both effective shader-library audits
+pass. Material planning supports 2,635 of 4,668 per-archive definition records;
+2,033 are explicitly deferred. This counts records, including duplicates, rather
+than unique effective/generated materials. The Kejim Post probe advances past
+broken-switch noise to an unsupported square waveform; Kejim Base still stops
+at one-shot image animation. Failed invocations remove their owned dependencies.
+
+Retail installations, preserved playable content, saves and historical branches
+remain unchanged. Generated tables, textures and raw reports remain ignored.
+Complete scene appearance, other waveforms, lighting export, visibility,
+campaign play and native Linux/macOS execution remain open.

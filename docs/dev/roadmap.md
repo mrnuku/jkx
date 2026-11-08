@@ -1928,6 +1928,11 @@ profiles where appropriate; no wholesale merge or unmeasured lighting reset.
   an explicit identity rule for undefined exact-zero frames. Native unit and
   four additional matrix-evaluation fixtures pass. Other waveform kinds and
   rendered appearance remain open; see [UV evidence](q3-converter-native-uv.md).
+  Sine/noise RGB and alpha waves now convert to native Q4 expressions, with
+  deterministic noise and clamping. Native fixtures/evaluation pass; planning
+  supports 2,635 retail shader records. Kejim probes reach square waves and
+  one-shot image animation. Other waveforms and rendered appearance remain
+  open; see [colour-wave evidence](q3-converter-native-color-waves.md).
 
 ## Plan archive and traceability
 
