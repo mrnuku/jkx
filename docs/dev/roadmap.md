@@ -1724,6 +1724,57 @@ workstream with scope, dependencies and acceptance before implementation.
   local implementation pass, synthetic device or archived branch is not product
   acceptance. Record a deliberate exclusion when a feature will remain deferred.
 
+## JKX rebuild from the upstream baseline
+
+The `jkx` branch starts at `main` (`ef29a3c2`), not at the old feature tip.
+`feature/jkx` and `codex/jkx-lighting-experiments` retain the previous port as
+references. Main remains the upstream tracking branch. The separate
+`feature/q3-converter` branch also starts from main and owns the reusable integrated Q3-family
+converter rebuild. Shared corrections,
+including the SDL Hungarian console-key fix, BSP compiler split correction and
+OpenGL cull-state correction, are reviewed independently on
+`feature/engine-fixes` before entering JKX. Creating the branches does not qualify
+or import those fixes.
+
+- [x] **JKX-R01 - P1, formatting foundation.** Derive a clang-format profile
+  from legacy id/Raven code, record explicit-type and expanded-statement rules
+  in AGENTS.md, and supply a small before/after specimen. Qualified with
+  clang-format 22.1.3: configuration, fixed-point formatting, C++20 syntax and
+  token equivalence. No upstream source or gameplay code has been restyled.
+  The supporting contract is [C/C++ style](cpp-style.md).
+- [ ] **JKX-R02 - P1, analysis baseline.** Connect clangd-resolverator to a fresh
+  Meson compilation database and qualify selected-file checks before rebuilding.
+- [ ] **JKX-R03 - P1, shared engine fixes.** Rebuild independently justified
+  engine changes from the reference branches with scoped regression evidence;
+  keep converter/game-specific changes on JKX.
+- [ ] **JKX-R04 - P1, native mod separation.** Supply a real JKX game DLL built
+  from canonical SDK sources, selected with fs_game jkx, and mod-owned content.
+  Use the existing native module loader; no wrapper or placeholder game runtime.
+- [ ] **JKX-R05 - P1, incremental port rebuild.** Reintroduce converter,
+  gameplay and presentation in bounded reviewed components with explicit types,
+  consistent formatting, diagnostics, builds and relevant behavior evidence.
+  The rebuilt game module must contain no STL use in game-owned code; use the
+  existing idTech/SDK abstractions and extend their classes when an operation is
+  missing. The rebuilt converter has the same no-STL requirement. Audit
+  carried-forward sources and preserve ownership, ordering, allocation and bounds
+  behavior. Keep generic library extensions independently reviewable; the old
+  standalone converter remains a reference until replaced.
+  Preserve the working reference runtime, local retail installations and saves.
+  Keep layout-only and semantic changes distinguishable. No full rebuild,
+  mod-runtime or campaign qualification is implied by the formatting foundation.
+- [ ] **JKX-R06 - P1, reusable Q3-family converter.** On feature/q3-converter, rebuild
+  conversion under src/tools/q3converter/ as a native engine tool, using idTech library
+  classes and the existing tool-command registration pattern. Proposed command:
+  q3Convert. Separate shared conversion from explicit game/format adapters;
+  initial reference scope is Raven JK2/JK3. Qualify each additional title or BSP
+  variant independently instead of assuming all Q3 derivatives are compatible.
+  Share native compiler functionality with dmap directly; do not put
+  conversion in the game DLL or load a campaign to perform offline conversion.
+  Keep retail inputs read-only, outputs explicit and owned, processing bounded,
+  progress/cancellation supported and diagnostics actionable. Integrate through
+  jkx after converter operations and native output are qualified; no standalone
+  executable, placeholder console command or UI shell alone closes this gate.
+
 ## Plan archive and traceability
 
 The [archive index](archive/2026-10-18/README.md) and

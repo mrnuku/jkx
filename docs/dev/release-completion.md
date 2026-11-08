@@ -6,6 +6,14 @@ Later implementation and validation entries below are unreleased development
 work. Historical CI/publication success does not restore the withdrawn release.
 See [player release status](../user/release-status.md).
 
+## JKX rebuild formatting foundation, developer-only
+
+The new JKX rebuild starts from main with an id/Raven-derived clang-format
+profile, explicit-type rules and a before/after style specimen. This stage adds
+no player-visible behavior and does not qualify a rebuilt game or mod package.
+Existing upstream files and the prior working runtime remain unchanged. The
+active stages are recorded under JKX-R01 through JKX-R05 in the roadmap.
+
 ## Release-status reconciliation, 23 October 2026
 
 - [x] Verify GitHub's latest release and public release list identify 0.13.2;
