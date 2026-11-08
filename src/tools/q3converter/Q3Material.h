@@ -64,6 +64,11 @@ struct materialWave_t {
 	float  values[ 4 ] = { 0, 0, 0, 0 };
 };
 
+enum {
+	MAX_MATERIAL_FRAMES		  = 32,
+	MAX_MATERIAL_IMAGE_STAGES = 128
+};
+
 struct materialStage_t {
 	enum modifierKind_t {
 		UV_SCROLL,
@@ -93,6 +98,13 @@ struct materialStage_t {
 	bool			sourceLightingDiffuse = false;
 	int				sourceStage			  = -1;
 	char			image[ 512 ]		  = { 0 };
+	char				  frameImages[ MAX_MATERIAL_FRAMES - 1 ][ 512 ] = { { 0 } };
+	int					  frameCount									= 1;
+	float				  frameRate										= 0;
+	bool				  animated										= false;
+	bool				  oneShot										= false;
+	const char *FrameImage( int frame ) const;
+
 	materialBlend_t blend				  = MATERIAL_OPAQUE;
 	materialAlpha_t alphaTest			  = MATERIAL_ALPHA_NONE;
 	bool			clamp				  = false;
@@ -168,10 +180,11 @@ const char *NativeSkyFaceName( int index );
 // No authored shader exists. The caller must still resolve/read the retail image.
 bool PlanImplicitMaterial( const char *image, const materialSettings_t &settings, materialPlan_t &plan,
 						   materialDiagnostic_t &diagnostic );
-// Resolved native image names correspond one-to-one with plan.stages. Built-ins
+// Flattened native image names follow stage order, then each stage frame. Built-ins
 // use native _white; source lightmaps are never reused as runtime illumination.
+int MaterialImageCount( const materialPlan_t &plan );
 bool WriteMaterial( const shaderView_t &source, const materialPlan_t &plan, const char *nativeName,
-					const char *const *resolvedImages, idFile &file, const materialSettings_t &settings,
-					materialDiagnostic_t &diagnostic );
+					const char *const *resolvedImages, int resolvedCount, idFile &file,
+					const materialSettings_t &settings, materialDiagnostic_t &diagnostic );
 } // namespace q3converter
 #endif

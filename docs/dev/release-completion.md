@@ -30,6 +30,11 @@ rendered sky qualification remains open. The ordinary runtime TGA loader is unch
 
 ## JKX rebuild formatting foundation, developer-only
 
+Converted materials now retain supported looping and one-shot image sequences,
+including clamp and final-frame hold. Native condition and upload checks pass;
+rendered/scripted playback remains open. See
+[image-animation evidence](q3-converter-native-image-animation.md).
+
 The converter handles Raven random-step material effects with native deterministic
 flicker, preserving authored threshold and millisecond-phase controls. Native
 value checks pass; rendered appearance remains open. See
