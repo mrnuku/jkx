@@ -302,7 +302,7 @@ if get_option('build_native_tests')
     endif
   endforeach
   image_decode_test = executable('openq4-image-decode-test',
-    [files('tools/tests/native/ImageDecodeTest.cpp', 'src/imagetools/ImageDecode.cpp', 'src/imagetools/JpegMemory.cpp'), image_decode_codec_sources],
+    [files('tools/tests/native/ImageDecodeTest.cpp', 'tools/tests/native/ImageTgaTest.cpp', 'src/imagetools/ImageDecode.cpp', 'src/imagetools/JpegMemory.cpp'), image_decode_codec_sources],
     include_directories: root_include_dir, cpp_args: image_decode_args, install: false)
   test('openq4-image-decode', image_decode_test, suite: 'image-tools', timeout: 30)
 
