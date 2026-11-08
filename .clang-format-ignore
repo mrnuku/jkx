@@ -1,0 +1,7 @@
+# External, generated and staged sources are outside the formatting migration.
+subprojects/**
+src/external/**
+references/**
+builddir*/**
+.install/**
+.tmp/**
