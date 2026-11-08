@@ -303,6 +303,16 @@ if get_option('build_native_tests')
   )
   test('openq4-q3-bsp', q3_bsp_test, suite: 'q3-converter', timeout: 30)
 
+  q3_archive_support = meson.project_source_root() / 'tools/tests/native/Q3ArchiveSupport.h'
+  q3_archive_args = meson.get_compiler('cpp').get_argument_syntax() == 'msvc' ? ['/FI' + q3_archive_support] : ['-include', q3_archive_support]
+  q3_archive_test = executable(
+    'openq4-q3-archive-test',
+    files('tools/tests/native/Q3ArchiveTest.cpp', 'src/tools/q3converter/Q3Archive.cpp', 'src/framework/Unzip.cpp', 'src/idlib/CryptoHash.cpp'),
+    include_directories: root_include_dir, cpp_args: q3_archive_args, install: false,
+  )
+  test('openq4-q3-archive', py, args: [files('tools/tests/q3_archive_native.py'), '--reader', q3_archive_test],
+    suite: 'q3-converter', timeout: 60)
+
   openq4_cmdargs_under_test = custom_target(
     'openq4-cmdargs-under-test',
     input: files('src/idlib/CmdArgs.cpp', 'src/idlib/CmdArgs.h', 'src/idlib/Lib.h'),

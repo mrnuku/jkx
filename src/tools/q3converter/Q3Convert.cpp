@@ -2,10 +2,64 @@
 #include "Q3Convert.h"
 #include "Q3Lwo.h"
 #include "Q3Map.h"
+#include "Q3Archive.h"
 #include "../../framework/GameDirPolicy.h"
 #include "../../idlib/CryptoHash.h"
 
 namespace q3converter {
+static void ExtractArchive( const idCmdArgs &args ) {
+	const idStr output	= idStr( "source/q3convert/" ) + args.Argv( 4 ) + ".bin";
+	const idStr pending = output + ".pending";
+	if ( fileSystem->ReadFile( output, NULL ) >= 0 || fileSystem->ReadFile( pending, NULL ) >= 0 ) {
+		common->Warning( "q3Convert: archive destination already exists: %s", output.c_str( ) );
+		return;
+	}
+	idFileLocal source( fileSystem->OpenExplicitFileRead( args.Argv( 2 ) ) );
+	if ( static_cast<idFile *>( source ) == NULL ) {
+		common->Warning( "q3Convert: cannot open source PK3 '%s'", args.Argv( 2 ) );
+		return;
+	}
+	archiveView_t archive;
+	if ( !archive.Open( args.Argv( 2 ), source->Length( ) ) ) {
+		common->Warning( "q3Convert: PK3 indexing failed (%d, entry %d)", int( archive.Diagnostic( ).error ),
+						 archive.Diagnostic( ).ordinal );
+		return;
+	}
+	const int			  selected = archive.Find( args.Argv( 3 ) );
+	idList<unsigned char> bytes;
+	if ( !archive.Read( selected, bytes ) ) {
+		common->Warning( "q3Convert: PK3 member read failed (%d, entry %d)", int( archive.Diagnostic( ).error ),
+						 archive.Diagnostic( ).ordinal );
+		return;
+	}
+	bool success = false;
+	{
+		idFileLocal file( fileSystem->OpenFileWrite( pending ) );
+		if ( static_cast<idFile *>( file ) == NULL ) {
+			common->Warning( "q3Convert: cannot create pending archive output" );
+			return;
+		}
+		success = file->Write( bytes.Ptr( ), bytes.Num( ) ) == bytes.Num( ) && file->Sync( );
+	}
+	if ( !success || !fileSystem->PromoteFile( pending, output ) ) {
+		fileSystem->RemoveFileChecked( pending );
+		common->Warning( "q3Convert: archive member write failed" );
+		return;
+	}
+	unsigned char digest[ 32 ];
+	idCrypto::SHA256( bytes.Ptr( ), size_t( bytes.Num( ) ), digest );
+	char		hash[ 65 ];
+	const char *hex = "0123456789abcdef";
+	for ( int i = 0; i < 32; ++i ) {
+		hash[ i * 2 ]	  = hex[ digest[ i ] >> 4 ];
+		hash[ i * 2 + 1 ] = hex[ digest[ i ] & 15 ];
+	}
+	hash[ 64 ] = '\0';
+	common->Printf( "q3Convert: extracted %s to %s (%d bytes, SHA-256 %s; %d indexed files, %d duplicate overrides)\n",
+					archive.Entry( selected )->name, output.c_str( ), bytes.Num( ), hash, archive.Count( ),
+					archive.DuplicateCount( ) );
+}
+
 static bool ModelIndex( const char *text, int count, int &value ) {
 	value = 0;
 	if ( text == NULL || text[ 0 ] == '\0' ) {
@@ -179,14 +233,20 @@ void Convert_f( const idCmdArgs &args ) {
 	const bool modelOnly = idStr::Icmp( args.Argv( 1 ), "model" ) == 0;
 	const bool collision = idStr::Icmp( args.Argv( 1 ), "collision" ) == 0;
 	const bool scene	 = idStr::Icmp( args.Argv( 1 ), "scene" ) == 0;
-	if ( args.Argc( ) != 5 || ( !modelOnly && !collision && !scene ) ) {
+	const bool extract	 = idStr::Icmp( args.Argv( 1 ), "extract" ) == 0;
+	if ( args.Argc( ) != 5 || ( !modelOnly && !collision && !scene && !extract ) ) {
 		common->Printf( "q3Convert model|collision|scene <OS BSP path> <model index> <output stem>\n" );
+		common->Printf( "q3Convert extract <OS PK3 path> <logical member> <output stem>\n" );
 		common->Printf(
 			"Writes q3convert assets under fs_savepath; source materials and gameplay require conversion.\n" );
 		return;
 	}
 	if ( !idGameDirPolicy::IsPortableSegment( args.Argv( 4 ) ) ) {
 		common->Warning( "q3Convert: output stem must be one portable filename segment" );
+		return;
+	}
+	if ( extract ) {
+		ExtractArchive( args );
 		return;
 	}
 	lwoSettings_t		  settings;
