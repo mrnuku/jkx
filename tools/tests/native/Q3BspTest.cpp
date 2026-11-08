@@ -424,6 +424,52 @@ public:
 	}
 };
 
+static void TestSpriteExport( ) {
+	fixture_t	   fixture;
+	unsigned char *vertices = fixture.Allocate( LUMP_VERTICES, 9 * 80 );
+	for ( int y = 0; y < 3; ++y ) {
+		for ( int x = 0; x < 3; ++x ) {
+			unsigned char *p = vertices + ( y * 3 + x ) * 80;
+			PutFloat( p, float( x ) );
+			PutFloat( p + 4, float( y ) );
+			PutFloat( p + 8, x == 1 && y == 1 ? 4.0f : 0.0f );
+			PutFloat( p + 12, float( x ) / 2.0f );
+			PutFloat( p + 16, float( y ) / 2.0f );
+			PutFloat( p + 20, float( x ) / 4.0f );
+			PutFloat( p + 24, float( y ) / 4.0f );
+			PutFloat( p + 60, 1.0f );
+			p[ 64 ] = x == 1 && y == 1 ? 255 : 0;
+			p[ 67 ] = 255;
+		}
+	}
+	unsigned char *surface = fixture.lumps[ LUMP_SURFACES ].Ptr( );
+	PutInt( surface + 8, 2 );
+	PutInt( surface + 16, 9 );
+	PutInt( surface + 24, 0 );
+	PutInt( surface + 140, 3 );
+	PutInt( surface + 144, 3 );
+	const char	 *materials[ 1 ] = { "textures/fixture/sprite" };
+	const bool	  sprites[ 1 ]	 = { true };
+	lwoSettings_t settings;
+	settings.materialNames	   = materials;
+	settings.materialNameCount = 1;
+	settings.spriteMaterials   = sprites;
+	lwoReport_t			  report;
+	testFile_t			  curved;
+	idList<unsigned char> bytes = fixture.Build( );
+	bspView_t			  view;
+	Check( view.Open( bytes.Ptr( ), bytes.Num( ) ) && !WriteLwoModel( view, 0, curved, settings, report ) &&
+			   report.error == LWO_BAD_SPRITE && curved.bytes.Num( ) == 0,
+		   "curved sprite patch was flattened" );
+	PutFloat( vertices + 4 * 80 + 8, 0 );
+	bytes = fixture.Build( );
+	testFile_t flat;
+	Check( view.Open( bytes.Ptr( ), bytes.Num( ) ) && WriteLwoModel( view, 0, flat, settings, report ) &&
+			   report.vertices == 4 && report.triangles == 2,
+		   "flat sprite patch did not export one native quad" );
+}
+
+
 static uint32_t Big32( const unsigned char *p ) {
 	return ( uint32_t( p[ 0 ] ) << 24 ) | ( uint32_t( p[ 1 ] ) << 16 ) | ( uint32_t( p[ 2 ] ) << 8 ) | p[ 3 ];
 }
@@ -1266,6 +1312,7 @@ int main( int argc, char **argv ) {
 	TestTreeAndBudgets( );
 	TestSurfaceGeometry( );
 	TestPatchGeometry( );
+	TestSpriteExport( );
 	TestCollisionGeometry( );
 	TestLwoExport( );
 	TestLwoLargeIndices( );

@@ -124,6 +124,7 @@ struct materialPlan_t {
 	bool					sourceWater				  = false;
 	bool					sourceNoVertexShadows	  = false;
 	bool					sourceSeeThroughSort	  = false;
+	bool					sourceSprite			  = false;
 	bool					sourceWaveDeform		  = false;
 	float					sourceWaveSpread		  = 0;
 	float					sourceWave[ 4 ]			  = { 0, 0, 0, 0 };

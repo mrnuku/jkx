@@ -506,6 +506,7 @@ void materialPlan_t::Clear( ) {
 	sourceWater			  = false;
 	sourceNoVertexShadows = false;
 	sourceSeeThroughSort  = false;
+	sourceSprite		  = false;
 	sourceWaveDeform	  = false;
 	sourceWaveSpread	  = 0;
 	for ( int i = 0; i < 4; ++i ) {
@@ -589,9 +590,15 @@ bool PlanMaterial( const shaderView_t &source, int shader, const materialSetting
 					source.Equal( key + 1, "seethrough" ) ) {
 			plan.sourceSeeThroughSort = true;
 			++plan.approximations;
+		} else if ( source.Equal( key, "deformvertexes" ) && directive->tokenCount == 2 &&
+					source.Equal( key + 1, "autosprite" ) ) {
+			if ( plan.sourceSprite || plan.sourceWaveDeform ) {
+				return Fail( source, diagnostic, MATERIAL_BAD_SOURCE, key );
+			}
+			plan.sourceSprite = true;
 		} else if ( source.Equal( key, "deformvertexes" ) && directive->tokenCount == 8 &&
 					source.Equal( key + 1, "wave" ) && source.Equal( key + 3, "sin" ) ) {
-			if ( plan.sourceWaveDeform || !source.Number( key + 2, plan.sourceWaveSpread ) ||
+			if ( plan.sourceSprite || plan.sourceWaveDeform || !source.Number( key + 2, plan.sourceWaveSpread ) ||
 				 plan.sourceWaveSpread < 0 || plan.sourceWaveSpread > 1000000 ) {
 				return Fail( source, diagnostic, MATERIAL_BAD_SOURCE, key );
 			}
@@ -659,8 +666,8 @@ bool PlanMaterial( const shaderView_t &source, int shader, const materialSetting
 		plan.surface.type = SURFACE_METAL;
 	}
 	if ( plan.sourceSky ) {
-		if ( record->stageCount != 0 || plan.skyBox[ 0 ] == '\0' || plan.sourceWaveDeform || plan.sourceWater ||
-			 plan.sourceSeeThroughSort || settings.maximumStages < 1 ) {
+		if ( record->stageCount != 0 || plan.skyBox[ 0 ] == '\0' || plan.sourceSprite || plan.sourceWaveDeform ||
+			 plan.sourceWater || plan.sourceSeeThroughSort || settings.maximumStages < 1 ) {
 			return Fail( source, diagnostic, MATERIAL_UNSUPPORTED, record->nameToken );
 		}
 		plan.noShadows	  = true;
@@ -688,8 +695,8 @@ bool PlanMaterial( const shaderView_t &source, int shader, const materialSetting
 			++plan.enabledDetailStages;
 		}
 		if ( stage.environment ) {
-			if ( kept == 0 || stage.frameCount != 1 || plan.replacedEnvironmentStages != 0 || stage.glow ||
-				 stage.vertexColor || stage.inverseVertexColor || stage.depthWrite ||
+			if ( plan.sourceSprite || kept == 0 || stage.frameCount != 1 || plan.replacedEnvironmentStages != 0 ||
+				 stage.glow || stage.vertexColor || stage.inverseVertexColor || stage.depthWrite ||
 				 stage.alphaTest != MATERIAL_ALPHA_NONE || stage.rgbWave.kind != materialWave_t::NONE ||
 				 stage.alphaWave.kind != materialWave_t::NONE ||
 				 ( stage.blend != MATERIAL_ADD && stage.blend != MATERIAL_ALPHA_ADD ) ) {
@@ -705,7 +712,10 @@ bool PlanMaterial( const shaderView_t &source, int shader, const materialSetting
 			++plan.approximations;
 			continue;
 		}
-		if ( kept == 0 ) {
+		if ( kept == 0 && plan.sourceSprite ) {
+			plan.translucent = stage.blend != MATERIAL_OPAQUE;
+			plan.noShadows	 = true;
+		} else if ( kept == 0 ) {
 			plan.nativeSpecular = plan.nativeSpecular || stage.blend == MATERIAL_OPAQUE ||
 								  ( stage.blend == MATERIAL_FILTER && opaqueLightmap ) ||
 								  stage.alphaTest != MATERIAL_ALPHA_NONE;
@@ -774,7 +784,8 @@ bool WriteMaterial( const shaderView_t &source, const materialPlan_t &plan, cons
 	diagnostic = materialDiagnostic_t( );
 	char checked[ 512 ];
 	const int imageCount = plan.sourceSky ? 6 : MaterialImageCount( plan );
-	if ( imageCount < 0 || resolvedCount < imageCount || !plan.valid ||
+	if ( ( plan.sourceSprite && ( plan.sourceSky || plan.sourceWaveDeform || plan.implicitImage ) ) || imageCount < 0 ||
+		 resolvedCount < imageCount || !plan.valid ||
 		 ( plan.sourceSky ? plan.stages.Num( ) != 0 || settings.maximumStages < 1 : plan.stages.Num( ) < 1 ) ||
 		 plan.stages.Num( ) > settings.maximumStages || NativeSurfaceName( plan.surface.type ) == NULL ||
 		 plan.surface.flags >= SURFACE_FLAG_COUNT || resolvedImages == NULL ||
@@ -976,6 +987,9 @@ bool WriteMaterial( const shaderView_t &source, const materialPlan_t &plan, cons
 	}
 	if ( plan.sourceSeeThroughSort ) {
 		out.Text( "sort medium\n" );
+	}
+	if ( plan.sourceSprite ) {
+		out.Text( "discrete\ndeform sprite\n" );
 	}
 	if ( plan.sourceWaveDeform ) {
 		// Native normal expansion retains the temporal wave. The source's

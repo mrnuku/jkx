@@ -172,13 +172,97 @@ static uint64_t IndexBytes( uint64_t count ) {
 	return shortCount * 2 + ( count - shortCount ) * 4;
 }
 
+// A sprite patch represents one billboard. Only collapse an affine 3x3
+// control grid with the full UV rectangle used by the native sprite deform.
+static bool SpritePatch( const bspView_t &bsp, const bspSurface_t &surface ) {
+	if ( surface.patchWidth != 3 || surface.patchHeight != 3 ) {
+		return false;
+	}
+	bspVertex_t control[ 9 ];
+	for ( int i = 0; i < 9; ++i ) {
+		if ( !bsp.ReadVertex( surface.firstVertex + i, control[ i ] ) ) {
+			return false;
+		}
+	}
+	for ( int i = 0; i < 9; ++i ) {
+		const float u	= float( i % 3 ) * .5f;
+		const int	row = i / 3;
+		const float v	= float( row ) * .5f;
+		if ( control[ i ].st[ 0 ] != u || control[ i ].st[ 1 ] != v ) {
+			return false;
+		}
+		for ( int axis = 0; axis < 3; ++axis ) {
+			const double origin = control[ 0 ].xyz[ axis ];
+			const double expected =
+				origin + u * ( control[ 2 ].xyz[ axis ] - origin ) + v * ( control[ 6 ].xyz[ axis ] - origin );
+			const double delta = control[ i ].xyz[ axis ] - expected;
+			if ( !( delta >= -.001 && delta <= .001 ) ) {
+				return false;
+			}
+		}
+	}
+	return true;
+}
+
+static bool SpriteQuad( const surfaceMesh_t &mesh ) {
+	if ( mesh.vertices.Num( ) != 4 || mesh.indices.Num( ) != 6 ) {
+		return false;
+	}
+	unsigned int corners = 0;
+	unsigned int cornerBits[ 4 ];
+	for ( int i = 0; i < 4; ++i ) {
+		const meshVertex_t &vertex = mesh.vertices[ i ];
+		const float			u	   = vertex.st[ 0 ];
+		const float			v	   = vertex.st[ 1 ];
+		if ( ( u != 0 && u != 1 ) || ( v != 0 && v != 1 ) ) {
+			return false;
+		}
+		cornerBits[ i ] = 1u << ( int( u ) + 2 * int( v ) );
+		corners |= cornerBits[ i ];
+		for ( int other = 0; other < i; ++other ) {
+			const meshVertex_t &previous = mesh.vertices[ other ];
+			if ( vertex.xyz[ 0 ] == previous.xyz[ 0 ] && vertex.xyz[ 1 ] == previous.xyz[ 1 ] &&
+				 vertex.xyz[ 2 ] == previous.xyz[ 2 ] ) {
+				return false;
+			}
+		}
+	}
+	unsigned int triangles[ 2 ];
+	for ( int i = 0; i < 2; ++i ) {
+		const unsigned int a = cornerBits[ mesh.indices[ i * 3 ] ];
+		const unsigned int b = cornerBits[ mesh.indices[ i * 3 + 1 ] ];
+		const unsigned int c = cornerBits[ mesh.indices[ i * 3 + 2 ] ];
+		if ( a == b || a == c || b == c ) {
+			return false;
+		}
+		triangles[ i ] = a | b | c;
+	}
+	const unsigned int shared = triangles[ 0 ] & triangles[ 1 ];
+	return corners == 15 && ( shared == 6 || shared == 9 );
+}
+
 static bool Decode( const bspView_t &bsp, int index, uint64_t overhead, const lwoSettings_t &settings,
 					surfaceMesh_t &mesh, lwoReport_t &report ) {
 	geometrySettings_t geometry = settings.geometry;
 	geometry.limits.memoryLimit -= size_t( overhead );
 	geometry.limits.maximumReferences -= report.references;
+	bspSurface_t source;
+	const bool	 sprite = settings.spriteMaterials != NULL && bsp.ReadSurface( index, source ) &&
+						  settings.spriteMaterials[ source.shader ];
+	if ( sprite && source.type == 2 ) {
+		if ( !SpritePatch( bsp, source ) ) {
+			report.error				= LWO_BAD_SPRITE;
+			report.geometry.sourceIndex = index;
+			return false;
+		}
+		geometry.patchSubdivisions = 1;
+	}
 	if ( !DecodeSurface( bsp, index, geometry, mesh, report.geometry ) ) {
 		report.error = LWO_GEOMETRY_ERROR;
+		return false;
+	}
+	if ( sprite && mesh.renderable && !SpriteQuad( mesh ) ) {
+		report.error = LWO_BAD_SPRITE;
 		return false;
 	}
 	report.references += report.geometry.referencesProcessed;
@@ -218,7 +302,8 @@ bool WriteLwoModel( const bspView_t &bsp, int modelIndex, idFile &file, const lw
 		return false;
 	}
 	const int	   shaderCount = bsp.RecordCount( LUMP_SHADERS );
-	if ( ( settings.materialNames != NULL && settings.materialNameCount != shaderCount ) ||
+	if ( ( settings.spriteMaterials != NULL && settings.materialNames == NULL ) ||
+		 ( settings.materialNames != NULL && settings.materialNameCount != shaderCount ) ||
 		 ( settings.materialNames == NULL && settings.materialNameCount != 0 ) ) {
 		report.error = LWO_BAD_MATERIAL;
 		return false;

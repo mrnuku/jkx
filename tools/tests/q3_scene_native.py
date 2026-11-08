@@ -32,7 +32,8 @@ def digest(path: Path) -> str:
 
 
 def fixture(second: str = "textures/fixture/cutout", third: str = "TEXTURES/FIXTURE/METAL",
-            third_flags: int | None = None, second_flags: int | None = None) -> bytes:
+            third_flags: int | None = None, second_flags: int | None = None,
+            sprite_patch: bool = False) -> bytes:
     lumps = [b""] * 18
     lumps[0] = (b'{"classname" "worldspawn"}\n'
                 b'{"classname" "info_player_start" "origin" "0 0 48"}\n'
@@ -51,13 +52,21 @@ def fixture(second: str = "textures/fixture/cutout", third: str = "TEXTURES/FIXT
     surfaces = []
     for i in range(4):
         x = -96 + i * 48
-        for px, py, u, v in [(x, -48, 0, 0), (x+40, -48, 1, 0),
-                              (x+40, 48, 1, 1), (x, 48, 0, 1)]:
+        first_vertex, first_index = len(vertices), len(indices)
+        patch = sprite_patch and i == 1
+        points = ([(x+20*col, -48+48*row, col*.5, row*.5) for row in range(3) for col in range(3)]
+                  if patch else [(x, -48, 0, 0), (x+40, -48, 1, 0),
+                                 (x+40, 48, 1, 1), (x, 48, 0, 1)])
+        for px, py, u, v in points:
             vertices.append(struct.pack("<3f2f8f3f16B", px, py, 1, u, v, *([0.0]*8), 0, 0, 1,
                                         *([100+i*20, 120, 180, 128]*4)))
-        indices.extend([0, 2, 1, 0, 3, 2])
+        if not patch:
+            indices.extend([0, 2, 1, 0, 3, 2])
         surface = bytearray(148)
-        struct.pack_into("<7i", surface, 0, i, -1, 1, i*4, 4, i*6, 6)
+        struct.pack_into("<7i", surface, 0, i, -1, 2 if patch else 1,
+                         first_vertex, len(points), first_index, 0 if patch else 6)
+        if patch:
+            struct.pack_into("<2i", surface, 140, 3, 3)
         surface[28:36] = b"\xff" * 8
         for slot in range(4):
             struct.pack_into("<i", surface, 36+slot*4, -1)
@@ -159,7 +168,7 @@ def main() -> int:
              "q3_bound_feedback", "q3_implicit_direct", "q3_effect_glass", "q3_effect_floor", "q3_effect_constant",
              "q3_effect_wave", "q3_effect_noise", "q3_effect_random", "q3_effect_random_limits", "q3_effect_square", "q3_effect_triangle", "q3_effect_saw", "q3_effect_inverse", "q3_effect_stretch", "q3_effect_stretch_order", "q3_effect_motion", "q3_effect_rotate", "q3_effect_turb", "q3_effect_force", "q3_effect_water",
              "q3_sky_day", "q3_sky_sparse", "q3_sky_missing", "q3_sky_nonsquare", "q3_sky_corrupt",
-             "q3_bound_sky", "q3_bound_sky_implicit"]
+             "q3_bound_sky", "q3_bound_sky_implicit", "q3_bound_sprite"]
     stems += ["q3_effect_stretch_"+kind for kind in STRETCH_WAVES]
     stems += ["q3_animation_"+kind for kind in (*ANIMATIONS, "missing")]
     for stem in stems:
@@ -209,6 +218,7 @@ def main() -> int:
                           "{map $lightmap}\n{map textures/panel.tga blendFunc filter}\n}\n"
                           "textures/fixture/cutout {{map textures/panel.tga alphaFunc GE128}}\n"
                           "textures/fixture/unsupported {{videoMap missing.roq}}\n"
+                          "textures/fixture/sprite {\ndeformVertexes autoSprite\n{map textures/panel.tga blendFunc add alphaFunc GE128}\n}\n"
                           + "".join(f"textures/fixture/animation_{kind} {{\n{{map textures/panel.tga}}\n{{{directive} {rate} textures/panel.tga textures/anim_second.tga textures/panel.tga\nblendFunc add}}\n}}\n"
                                     for kind, directive, rate in (("once", "oneShotAnimMap", 2), ("loop", "animMap", 2),
                                                                   ("clamp_loop", "clampAnimMap", 2), ("frozen", "animMap", 0)))
@@ -259,6 +269,9 @@ def main() -> int:
         archive.writestr("textures/fixture/nonsquare_rt.tga", nonsquare)
     inputs.append(archive_path)
     inputs += sky_inputs
+    sprite_source = scratch / "sprite.bsp"
+    sprite_source.write_bytes(fixture(second="textures/fixture/sprite", sprite_patch=True))
+    inputs.append(sprite_source)
     before = {str(path): digest(path) for path in inputs}
     sentinel = game / "maps/q3convert/q3_bound_existing.map"
     sentinel.parent.mkdir(parents=True, exist_ok=True)
@@ -350,7 +363,8 @@ def main() -> int:
                              str(first_stage+frame), str(time), "0", "0"]
     for frame in range(3):
         commands += ["+rendererMaterialImageInfo", "textures/q3convert/q3_animation_once/material", str(frame)]
-    for stem in (STEM, "q3_bound_implicit", "q3_bound_feedback"):
+    commands += ["+q3Convert", "scene", str(sprite_source), "0", "q3_bound_sprite", str(scratch)]
+    for stem in (STEM, "q3_bound_implicit", "q3_bound_feedback", "q3_bound_sprite"):
         commands += ["+touchModel", f"models/q3convert/{stem}.lwo", "+printModel", f"models/q3convert/{stem}.lwo"]
     commands += ["+quit"]
     log = game / "logs/q3-scene.log"
@@ -438,6 +452,12 @@ def main() -> int:
     if implicit_surfaces != [("4", "2", "textures/q3convert/q3_bound_implicit_m0/material"),
                              ("8", "4", "textures/q3convert/q3_bound_implicit_m1/material")]:
         raise AssertionError("Native model did not load implicit material bindings")
+    if not re.search(r"^\s*\d+:\s*4\s+2\s+textures/q3convert/q3_bound_sprite_m1/material",
+                     text, flags=re.MULTILINE):
+        raise AssertionError("Native LWO loader did not retain the sprite quad")
+    sprite_material = (game / "materials/q3convert/q3_bound_sprite_m1.mtr").read_text(encoding="utf-8")
+    if "deform sprite" not in sprite_material or "blend add" not in sprite_material:
+        raise AssertionError("Native billboard lost deformation or authored blend")
     feedback_surfaces = re.findall(r"^\s*\d+:\s*(\d+)\s+(\d+)\s+(textures/q3convert/q3_bound_feedback_m[012]/material)",
                                   text, flags=re.MULTILINE)
     if feedback_surfaces != [("4", "2", f"textures/q3convert/q3_bound_feedback_m{i}/material") for i in range(3)]:
@@ -552,7 +572,9 @@ def main() -> int:
         outputs += sorted((game / "textures/q3convert" / f"{STEM}_m{i}").glob("image_*"))
     outputs += [game / "models/q3convert/q3_bound_implicit.lwo",
                 game / "source/q3convert/q3_bound_implicit_m1.image", game / "source/q3convert/q3_implicit_direct.image"]
-    outputs += [game / "models/q3convert/q3_bound_feedback.lwo"]
+    outputs += [game / "models/q3convert/q3_bound_feedback.lwo",
+                game / "models/q3convert/q3_bound_sprite.lwo",
+                game / "materials/q3convert/q3_bound_sprite_m1.mtr"]
     outputs += [game / f"materials/q3convert/q3_effect_{effect}.mtr"
                 for effect in (*effects, "stretch", "stretch_order", "wave", "noise", "random", "random_limits", "square", "triangle", "saw", "inverse")]
     outputs += [game / f"materials/q3convert/q3_effect_stretch_{kind}.mtr" for kind in STRETCH_WAVES]
