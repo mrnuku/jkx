@@ -73,6 +73,11 @@ Image-only JK materials now convert to native diffuse receivers when no authored
 definition exists. Explicit unsupported shaders still fail rather than falling
 back to an image. Native fixtures and two real Kejim image conversions pass;
 complete retail scenes and their rendered appearance remain unqualified.
+Native converted materials and collision faces now retain supported surface
+feedback and bake-only intent. This keeps metal classifications and contact
+flags separate from opacity and native lighting. Engine fixtures and the retail
+planning audit pass; audible gameplay feedback and complete retail scenes remain
+unqualified. Existing playable content is preserved.
 
 The integrated converter now has a bounded native Raven BSP reader preserving
 the original spatial and lighting payloads. Native fixtures and the 102-map

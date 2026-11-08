@@ -15,6 +15,9 @@ enum mapError_t {
 };
 
 struct mapSettings_t {
+	// Optional source metadata for typed collision-helper declarations. When set,
+	// WriteCollisionMap requires the same BSP instance used by this declaration set.
+	const bspView_t	   *surfaceSource	= NULL;
 	const char		   *sourceBspSha256 = NULL;
 	geometrySettings_t geometry;
 	uint64_t		   outputLimit	  = 512u * 1024u * 1024u;

@@ -1,4 +1,5 @@
 #include "Q3Map.h"
+#include "Q3Surface.h"
 #include "RavenFlags.h"
 #include "../../framework/GameDirPolicy.h"
 
@@ -141,7 +142,7 @@ static int FilterMask( const collisionPolicy_t &policy ) {
 		   ( policy.restrictsBots ? 8 : 0 );
 }
 
-static void Material( mapWriter_t &out, const mapSettings_t &settings, int kind ) {
+static void Material( mapWriter_t &out, const mapSettings_t &settings, int kind, int profile = 0 ) {
 	out.Text( settings.materialPrefix );
 	if ( kind == -2 ) {
 		out.Text( "/opaque" );
@@ -151,6 +152,10 @@ static void Material( mapWriter_t &out, const mapSettings_t &settings, int kind 
 		out.Text( "/filtered_" );
 		out.Integer( kind );
 	}
+	if ( profile != 0 ) {
+		out.Text( "/surface_" );
+		out.Integer( profile );
+	}
 }
 } // namespace
 
@@ -158,7 +163,8 @@ bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, cons
 						mapReport_t &report ) {
 	report = mapReport_t( );
 	bspModel_t model;
-	if ( !bsp.ReadModel( modelIndex, model ) || !SafePath( settings.materialPrefix ) ||
+	if ( ( settings.surfaceSource != NULL && settings.surfaceSource != &bsp ) || !bsp.ReadModel( modelIndex, model ) ||
+		 !SafePath( settings.materialPrefix ) ||
 		 ( settings.renderModel != NULL && !SafePath( settings.renderModel ) ) || settings.startCount < 0 ||
 		 ( settings.startCount != 0 && ( settings.starts == NULL || settings.entities == NULL ) ) ||
 		 ( settings.entities != NULL &&
@@ -245,7 +251,11 @@ bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, cons
 			}
 			out.Scalar( -plane.distance );
 			out.Text( " ) ( ( 0.015625 0 0 ) ( 0 0.015625 0 ) ) \"" );
-			Material( out, settings, kind );
+			const int profile =
+				settings.surfaceSource != NULL
+					? NativeSurfaceKey( NativeRavenSurface( hull.sides[ sideIndex ].shader.surfaceFlags ) )
+					: 0;
+			Material( out, settings, kind, profile );
 			out.Text( "\"\n" );
 			if ( report.error != MAP_OK ) {
 				return false;
@@ -385,7 +395,8 @@ bool WriteEntityProvenance( idFile &file, const mapSettings_t &settings, mapRepo
 
 bool WriteCollisionMaterials( idFile &file, const mapSettings_t &settings, mapReport_t &report ) {
 	report = mapReport_t( );
-	if ( !SafePath( settings.materialPrefix ) ) {
+	if ( !SafePath( settings.materialPrefix ) ||
+		 ( settings.surfaceSource != NULL && !settings.surfaceSource->IsValid( ) ) ) {
 		report.error = MAP_BAD_INPUT;
 		return false;
 	}
@@ -395,34 +406,65 @@ bool WriteCollisionMaterials( idFile &file, const mapSettings_t &settings, mapRe
 		return false;
 	}
 	report.peakMemoryBytes = 4096;
-	mapWriter_t out( file, settings, report );
-	for ( int kind = -2; kind < 16; ++kind ) {
-		if ( !Poll( settings, report ) ) {
-			return false;
+	bool profiles[ int( SURFACE_TYPE_COUNT ) * SURFACE_FLAG_COUNT ] = { false };
+	profiles[ 0 ]													= true;
+	if ( settings.surfaceSource != NULL ) {
+		for ( int i = 0; i < settings.surfaceSource->RecordCount( LUMP_SHADERS ); ++i ) {
+			if ( !Poll( settings, report ) ) {
+				return false;
+			}
+			bspShader_t shader;
+			if ( !settings.surfaceSource->ReadShader( i, shader ) ) {
+				report.error = MAP_BAD_INPUT;
+				return false;
+			}
+			profiles[ NativeSurfaceKey( NativeRavenSurface( shader.surfaceFlags ) ) ] = true;
 		}
-		Material( out, settings, kind );
-		out.Text( "\n{\nnoShadows\n" );
-		if ( kind == -2 ) {
-			out.Text( "forceOpaque\n" );
-		} else {
-			out.Text( "translucent\n" );
-			if ( kind >= 0 ) {
-				out.Text( "nonsolid\n" );
-				if ( kind & 1 ) {
-					out.Text( "playerclip\n" );
-				}
-				if ( kind & 2 ) {
-					out.Text( "monsterclip\n" );
-				}
-				if ( kind & 4 ) {
-					out.Text( "projectileclip\nshotclip\n" );
-				}
-				if ( kind & 8 ) {
-					out.Text( "aassolid\n" );
+	}
+	mapWriter_t out( file, settings, report );
+	for ( int profile = 0; profile < int( SURFACE_TYPE_COUNT ) * SURFACE_FLAG_COUNT; ++profile ) {
+		if ( !profiles[ profile ] ) {
+			continue;
+		}
+		for ( int kind = -2; kind < 16; ++kind ) {
+			if ( !Poll( settings, report ) ) {
+				return false;
+			}
+			Material( out, settings, kind, profile );
+			out.Text( "\n{\nnoShadows\n" );
+			const char *type = NativeSurfaceName( nativeSurfaceType_t( profile / SURFACE_FLAG_COUNT ) );
+			if ( type[ 0 ] != '\0' ) {
+				out.Text( type );
+				out.Text( "\n" );
+			}
+			for ( int bit = 0; bit < 5; ++bit ) {
+				if ( ( profile & ( 1 << bit ) ) != 0 ) {
+					out.Text( NativeSurfaceFlagName( bit ) );
+					out.Text( "\n" );
 				}
 			}
+			if ( kind == -2 ) {
+				out.Text( "forceOpaque\n" );
+			} else {
+				out.Text( "translucent\n" );
+				if ( kind >= 0 ) {
+					out.Text( "nonsolid\n" );
+					if ( kind & 1 ) {
+						out.Text( "playerclip\n" );
+					}
+					if ( kind & 2 ) {
+						out.Text( "monsterclip\n" );
+					}
+					if ( kind & 4 ) {
+						out.Text( "projectileclip\nshotclip\n" );
+					}
+					if ( kind & 8 ) {
+						out.Text( "aassolid\n" );
+					}
+				}
+			}
+			out.Text( "}\n" );
 		}
-		out.Text( "}\n" );
 	}
 	return report.error == MAP_OK;
 }
