@@ -1,7 +1,7 @@
 # Native texture motion and source tessellation metadata
 
 This JKX-R06 stage extends the native converter's strict material profile with
-up to four ordered `tcMod` operations per stage: scale, scroll, rotate, turb and sinusoidal stretch.
+up to four ordered `tcMod` operations per stage: scale, scroll, rotate, turb and waveform stretch.
 It uses native Q4 texture matrices and existing expression tables. No second
 renderer or original game runtime is introduced.
 
@@ -56,7 +56,7 @@ branches remain unchanged. Reports and generated outputs stay local and ignored.
 Rendered texture motion, complete retail scenes, lighting, visibility, campaign
 play and native Linux/macOS execution remain open.
 
-## Reciprocal sinusoidal stretch
+## Reciprocal waveform stretch
 
 `tcMod stretch sin base amplitude phase frequency` now uses native `centerScale`
 with the reciprocal of the authored waveform. It preserves the UV centre and
@@ -75,3 +75,23 @@ scene harness evaluates four additional native cases: zero, positive, negative
 and ordered scroll/stretch. Results agree with independent coordinates within
 0.00001; existing image, failure-ownership and sealed compiler checks pass.
 Fresh material clangd diagnostics are clean. Rendered appearance remains open.
+
+Sine, noise, square, triangle, sawtooth and inverse-sawtooth now share the
+colour-wave generator for texture stretching. Stretch evaluates the raw wave,
+without the colour path's 0..1 clamp, then takes its reciprocal. Periodic snap
+samples, negative-phase lookup differences and the deterministic native noise
+approximation follow [colour-wave evidence](q3-converter-native-color-waves.md).
+Noise retains its separate `(time + phase) * frequency` convention.
+
+The writer validates each modifier's waveform before output and emits only the
+required material-scoped tables. A waveform is required for stretch and forbidden
+on other modifiers. Exact-zero identity handling remains unchanged. Native units
+check all shared kinds and rejection of a mutated missing waveform. Thirty
+additional evaluated UV cases cover five kinds over positive/negative time,
+including values above one that must not be colour-clamped. Existing source
+ordering, sine singular-frame, colour, image and sealed compiler fixtures pass.
+Fresh material clangd diagnostics are clean. Rendered appearance remains open.
+
+The read-only archive/library audit passes, with 2,798 of 4,668 definition records
+supported and 1,870 explicitly deferred. This supersedes earlier planning counts;
+it does not establish complete generated or rendered retail scenes.
