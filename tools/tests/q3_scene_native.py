@@ -33,7 +33,11 @@ def fixture(second: str = "textures/fixture/cutout", third: str = "TEXTURES/FIXT
     lumps = [b""] * 18
     lumps[0] = (b'{"classname" "worldspawn"}\n'
                 b'{"classname" "info_player_start" "origin" "0 0 48"}\n'
-                b'{"classname" "target_speaker" "targetname" "deferred_audio"}\0')
+                b'{"classname" "target_speaker" "targetname" "deferred_audio"}\n'
+                b'{"classname" "light" "origin" "0 0 64" "scale" "0"}\n'
+                b'{"classname" "light" "origin" "0 0 64" "scale" ".1"}\n'
+                b'{"classname" "light" "origin" "0 0 64" "target" "fixture_aim"}\n'
+                b'{"classname" "info_null" "targetname" "fixture_aim" "origin" "64 0 64"}\0')
     shaders = ["textures/fixture/metal", second, third, "textures/absent/nodraw"]
     lumps[1] = b"".join(name.encode().ljust(64, b"\0") + struct.pack("<II", RAVEN_SURF_NODRAW if i == 3 else
                             third_flags if i == 2 and third_flags is not None else RAVEN_FEEDBACK,
@@ -203,6 +207,7 @@ def main() -> int:
     commands = []
     for source, stem in zip(inputs[:3]+inputs[:1]+inputs[3:5], stems[:6]):
         commands += ["+q3Convert", "scene", str(source), "0", stem, str(scratch)]
+    commands += ["+q3Convert", "lights-info", str(inputs[0])]
     commands += ["+q3Convert", "material", str(scratch), "-", "textures/panel", "q3_implicit_direct"]
     for effect in ("glass", "floor", "constant", "motion", "rotate", "turb", "force", "water"):
         commands += ["+q3Convert", "material", str(scratch), "-", "textures/fixture/"+effect, "q3_effect_"+effect]
@@ -220,6 +225,8 @@ def main() -> int:
     (scratch / "export.log").write_text(text, encoding="utf-8")
     if "lit scene bound 2 native materials" not in text or "lit scene failed" not in text:
         raise AssertionError("Native scene success/failure paths were not exercised")
+    if "3 retained lights, 1 targeted, 1 zero-contribution, 0 start-off, 0 subtractive" not in text:
+        raise AssertionError("Native retained-light command omitted or misclassified authored lights")
     native_surfaces = re.findall(r"^\s*\d+:\s*(\d+)\s+(\d+)\s+(textures/q3convert/q3_bound_scene_m[01]/material)",
                                  text, flags=re.MULTILINE)
     if native_surfaces != [("8", "4", f"textures/q3convert/{STEM}_m0/material"),
