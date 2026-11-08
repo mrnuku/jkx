@@ -5,6 +5,9 @@ definition, stage and directive-line records. This extends
 [scoped PK3 access](q3-converter-native-archives.md) under JKX-R06 in
 [the roadmap](roadmap.md). It is a source-record decoder, not yet a native
 material generator or a rendered-material qualification.
+The subsequent [native material stage](q3-converter-native-materials.md) consumes
+these records for a strict supported subset; the decoder evidence below retains
+its original scope.
 
 ```
 q3Convert shader-info <OS shader source path>

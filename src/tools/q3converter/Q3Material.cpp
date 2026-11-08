@@ -1,0 +1,417 @@
+#include "Q3Material.h"
+#include "Q3Archive.h"
+
+namespace q3converter {
+namespace {
+static bool Fail( const shaderView_t &source, materialDiagnostic_t &diagnostic, materialError_t error, int token ) {
+	diagnostic.error			= error;
+	diagnostic.token			= token;
+	const shaderToken_t *record = source.Token( token );
+	diagnostic.line				= record != NULL ? record->line : 0;
+	return false;
+}
+
+static bool Poll( const shaderView_t &source, const materialSettings_t &settings, materialDiagnostic_t &diagnostic,
+				  int token ) {
+	if ( diagnostic.references == settings.limits.maximumReferences ) {
+		return Fail( source, diagnostic, MATERIAL_WORK_LIMIT, token );
+	}
+	if ( settings.limits.cancelled != NULL && settings.limits.cancelled( settings.limits.context ) ) {
+		return Fail( source, diagnostic, MATERIAL_CANCELLED, token );
+	}
+	++diagnostic.references;
+	return true;
+}
+
+static bool Blend( const shaderView_t &source, int &cursor, int end, materialStage_t &stage ) {
+	if ( cursor >= end ) {
+		return false;
+	}
+	const int first = cursor++;
+	if ( source.Equal( first, "add" ) ) {
+		stage.blend = MATERIAL_ADD;
+	} else if ( source.Equal( first, "filter" ) ) {
+		stage.blend = MATERIAL_FILTER;
+	} else if ( source.Equal( first, "blend" ) ) {
+		stage.blend = MATERIAL_ALPHA;
+	} else {
+		if ( cursor >= end ) {
+			return false;
+		}
+		const int second = cursor++;
+		if ( source.Equal( first, "gl_one" ) && source.Equal( second, "gl_zero" ) ) {
+			stage.blend = MATERIAL_OPAQUE;
+		} else if ( source.Equal( first, "gl_one" ) && source.Equal( second, "gl_one" ) ) {
+			stage.blend = MATERIAL_ADD;
+		} else if ( source.Equal( first, "gl_dst_color" ) && source.Equal( second, "gl_zero" ) ) {
+			stage.blend = MATERIAL_FILTER;
+		} else if ( source.Equal( first, "gl_src_alpha" ) && source.Equal( second, "gl_one_minus_src_alpha" ) ) {
+			stage.blend = MATERIAL_ALPHA;
+		} else if ( source.Equal( first, "gl_src_alpha" ) && source.Equal( second, "gl_one" ) ) {
+			stage.blend = MATERIAL_ALPHA_ADD;
+		} else {
+			return false;
+		}
+	}
+	return true;
+}
+
+static bool Stage( const shaderView_t &source, int index, const materialSettings_t &settings, materialStage_t &stage,
+				   materialDiagnostic_t &diagnostic, int &approximations ) {
+	stage							  = materialStage_t( );
+	stage.sourceStage				  = index;
+	const shaderStage_t *record		  = source.Stage( index );
+	bool				 rgbVertex	  = false;
+	bool				 alphaVertex  = false;
+	bool				 rgbInverse	  = false;
+	bool				 alphaInverse = false;
+	for ( int i = record->firstDirective; i < record->firstDirective + record->directiveCount; ++i ) {
+		const shaderDirective_t *directive = source.Directive( i );
+		int						 cursor	   = directive->firstToken;
+		const int				 end	   = cursor + directive->tokenCount;
+		while ( cursor < end ) {
+			const int key = cursor++;
+			if ( !Poll( source, settings, diagnostic, key ) ) {
+				return false;
+			}
+			if ( source.Equal( key, "map" ) || source.Equal( key, "clampmap" ) ) {
+				if ( cursor >= end || stage.image[ 0 ] != '\0' ||
+					 !source.CopyToken( cursor++, stage.image, sizeof( stage.image ) ) ) {
+					return Fail( source, diagnostic, MATERIAL_BAD_SOURCE, key );
+				}
+				stage.clamp = source.Equal( key, "clampmap" );
+				char normalized[ 512 ];
+				if ( !archiveView_t::Normalize( stage.image, normalized ) ) {
+					return Fail( source, diagnostic, MATERIAL_BAD_SOURCE, key );
+				}
+				memcpy( stage.image, normalized, strlen( normalized ) + 1 );
+			} else if ( source.Equal( key, "blendfunc" ) ) {
+				if ( !Blend( source, cursor, end, stage ) ) {
+					return Fail( source, diagnostic, MATERIAL_UNSUPPORTED, key );
+				}
+			} else if ( source.Equal( key, "alphafunc" ) ) {
+				if ( cursor >= end ) {
+					return Fail( source, diagnostic, MATERIAL_BAD_SOURCE, key );
+				}
+				if ( source.Equal( cursor, "ge128" ) ) {
+					stage.alphaTest = MATERIAL_ALPHA_GE128;
+				} else if ( source.Equal( cursor, "gt0" ) ) {
+					stage.alphaTest = MATERIAL_ALPHA_GT0;
+				} else if ( source.Equal( cursor, "lt128" ) ) {
+					stage.alphaTest = MATERIAL_ALPHA_LT128;
+				} else {
+					return Fail( source, diagnostic, MATERIAL_UNSUPPORTED, cursor );
+				}
+				++cursor;
+			} else if ( source.Equal( key, "rgbgen" ) || source.Equal( key, "alphagen" ) ) {
+				if ( cursor >= end ) {
+					return Fail( source, diagnostic, MATERIAL_BAD_SOURCE, key );
+				}
+				const bool rgb = source.Equal( key, "rgbgen" );
+				if ( rgb ) {
+					rgbVertex					= false;
+					rgbInverse					= false;
+					stage.sourceLightingDiffuse = false;
+				} else {
+					alphaVertex	 = false;
+					alphaInverse = false;
+				}
+				if ( source.Equal( cursor, "vertex" ) || ( rgb && source.Equal( cursor, "exactvertex" ) ) ) {
+					if ( rgb ) {
+						rgbVertex = true;
+					} else {
+						alphaVertex = true;
+					}
+				} else if ( source.Equal( cursor, "oneminusvertex" ) ) {
+					if ( rgb ) {
+						rgbInverse = true;
+					} else {
+						alphaInverse = true;
+					}
+				} else if ( rgb && source.Equal( cursor, "lightingdiffuse" ) ) {
+					stage.sourceLightingDiffuse = true;
+					++approximations;
+				} else if ( !source.Equal( cursor, "identity" ) &&
+							!( rgb && source.Equal( cursor, "identitylighting" ) ) ) {
+					return Fail( source, diagnostic, MATERIAL_UNSUPPORTED, cursor );
+				}
+				if ( source.Equal( cursor, "identitylighting" ) ) {
+					++approximations;
+				}
+				++cursor;
+			} else if ( source.Equal( key, "glow" ) ) {
+				stage.glow = true;
+			} else if ( source.Equal( key, "depthwrite" ) ) {
+				stage.depthWrite = true;
+			} else if ( source.Equal( key, "depthfunc" ) && cursor < end && source.Equal( cursor, "equal" ) ) {
+				++cursor;
+				++approximations;
+			} else if ( source.Equal( key, "tcgen" ) && cursor < end &&
+						( source.Equal( cursor, "base" ) ||
+						  ( source.Equal( cursor, "lightmap" ) && strcmp( stage.image, "$lightmap" ) == 0 ) ) ) {
+				++cursor;
+			} else {
+				return Fail( source, diagnostic, MATERIAL_UNSUPPORTED, key );
+			}
+		}
+	}
+	if ( stage.image[ 0 ] == '\0' ) {
+		return Fail( source, diagnostic, MATERIAL_BAD_SOURCE, -1 );
+	}
+	// Native vertexColor modulates all channels. Independent source channels need
+	// geometry attribute preparation; never silently tint RGB to recover alpha.
+	const bool alphaUnused =
+		stage.alphaTest == MATERIAL_ALPHA_NONE && stage.blend != MATERIAL_ALPHA && stage.blend != MATERIAL_ALPHA_ADD;
+	if ( ( ( rgbVertex != alphaVertex || rgbInverse != alphaInverse ) && !alphaUnused ) ||
+		 ( alphaVertex && !rgbVertex ) || ( alphaInverse && !rgbInverse ) || ( rgbVertex && rgbInverse ) ) {
+		return Fail( source, diagnostic, MATERIAL_UNSUPPORTED,
+					 record->firstDirective < source.DirectiveCount( )
+						 ? source.Directive( record->firstDirective )->firstToken
+						 : -1 );
+	}
+	stage.vertexColor		 = rgbVertex;
+	stage.inverseVertexColor = rgbInverse;
+	return true;
+}
+
+class materialWriter_t {
+public:
+	materialWriter_t( idFile &target, const materialSettings_t &options, materialDiagnostic_t &result )
+		: file( target ), settings( options ), diagnostic( result ) {
+	}
+
+	bool Text( const char *text ) {
+		if ( diagnostic.error != MATERIAL_OK ) {
+			return false;
+		}
+		const size_t length = strlen( text );
+		if ( length > settings.outputLimit - diagnostic.bytesWritten ) {
+			diagnostic.error = MATERIAL_OUTPUT_LIMIT;
+			return false;
+		}
+		const int written = file.Write( text, int( length ) );
+		if ( written > 0 && size_t( written ) <= length ) {
+			diagnostic.bytesWritten += uint64_t( written );
+		}
+		if ( written != int( length ) ) {
+			diagnostic.error = MATERIAL_WRITE_ERROR;
+			return false;
+		}
+		return true;
+	}
+
+private:
+	idFile					 &file;
+	const materialSettings_t &settings;
+	materialDiagnostic_t	 &diagnostic;
+};
+} // namespace
+
+void materialPlan_t::Clear( ) {
+	stages.Clear( );
+	valid				   = false;
+	translucent			   = false;
+	twoSided			   = false;
+	noShadows			   = false;
+	noMarks				   = false;
+	nonSolid			   = false;
+	noPicMip			   = false;
+	noMipMaps			   = false;
+	sourceShader		   = -1;
+	excludedLightmapStages = 0;
+	retainedLightingLines  = 0;
+	editorOnlyLines		   = 0;
+	approximations		   = 0;
+}
+
+bool PlanMaterial( const shaderView_t &source, int shader, const materialSettings_t &settings, materialPlan_t &plan,
+				   materialDiagnostic_t &diagnostic ) {
+	plan.Clear( );
+	diagnostic					 = materialDiagnostic_t( );
+	const shaderRecord_t *record = source.Shader( shader );
+	if ( record == NULL || settings.maximumStages < 0 ) {
+		return Fail( source, diagnostic, MATERIAL_BAD_SOURCE, -1 );
+	}
+	if ( record->stageCount > settings.maximumStages ) {
+		return Fail( source, diagnostic, MATERIAL_WORK_LIMIT, record->nameToken );
+	}
+	diagnostic.requiredBytes = source.MemoryBytes( ) + uint64_t( source.SourceBytes( ) ) + 4096 +
+							   uint64_t( record->stageCount + 16 ) * sizeof( materialStage_t );
+	if ( diagnostic.requiredBytes > settings.limits.memoryLimit ) {
+		return Fail( source, diagnostic, MATERIAL_MEMORY_LIMIT, record->nameToken );
+	}
+	if ( !Poll( source, settings, diagnostic, record->nameToken ) ) {
+		return false;
+	}
+	for ( int i = record->firstDirective; i < record->firstDirective + record->directiveCount; ++i ) {
+		const shaderDirective_t *directive = source.Directive( i );
+		if ( directive->stage != -1 ) {
+			continue;
+		}
+		const int key = directive->firstToken;
+		if ( !Poll( source, settings, diagnostic, key ) ) {
+			return false;
+		}
+		if ( source.LightingKind( i ) != SHADER_LIGHT_NONE ) {
+			++plan.retainedLightingLines;
+		} else if ( source.Equal( key, "qer_editorimage" ) || source.Equal( key, "qer_trans" ) ) {
+			++plan.editorOnlyLines;
+		} else if ( source.Equal( key, "cull" ) && directive->tokenCount == 2 ) {
+			if ( source.Equal( key + 1, "none" ) || source.Equal( key + 1, "disable" ) ||
+				 source.Equal( key + 1, "twosided" ) ) {
+				plan.twoSided = true;
+			} else if ( source.Equal( key + 1, "back" ) || source.Equal( key + 1, "backsided" ) ) {
+				plan.twoSided = false;
+			} else {
+				return Fail( source, diagnostic, MATERIAL_UNSUPPORTED, key );
+			}
+		} else if ( source.Equal( key, "surfaceparm" ) && directive->tokenCount == 2 ) {
+			if ( source.Equal( key + 1, "nonsolid" ) ) {
+				plan.nonSolid = true;
+			} else if ( source.Equal( key + 1, "nomarks" ) ) {
+				plan.noMarks = true;
+			} else if ( source.Equal( key + 1, "nolightmap" ) ) {
+				++plan.retainedLightingLines;
+			} else if ( !source.Equal( key + 1, "trans" ) ) {
+				return Fail( source, diagnostic, MATERIAL_UNSUPPORTED, key );
+			}
+		} else if ( source.Equal( key, "nopicmip" ) && directive->tokenCount == 1 ) {
+			plan.noPicMip = true;
+		} else if ( source.Equal( key, "nomipmaps" ) && directive->tokenCount == 1 ) {
+			plan.noMipMaps = true;
+			plan.noPicMip  = true;
+		} else {
+			return Fail( source, diagnostic, MATERIAL_UNSUPPORTED, key );
+		}
+	}
+	plan.stages.SetNum( record->stageCount );
+	int	 kept			= 0;
+	bool opaqueLightmap = false;
+	for ( int i = record->firstStage; i < record->firstStage + record->stageCount; ++i ) {
+		materialStage_t stage;
+		if ( !Stage( source, i, settings, stage, diagnostic, plan.approximations ) ) {
+			plan.stages.Clear( );
+			return false;
+		}
+		if ( strcmp( stage.image, "$lightmap" ) == 0 ) {
+			opaqueLightmap = opaqueLightmap || stage.blend == MATERIAL_OPAQUE;
+			++plan.excludedLightmapStages;
+			continue;
+		}
+		if ( kept == 0 ) {
+			stage.diffuse	 = stage.blend == MATERIAL_OPAQUE || ( stage.blend == MATERIAL_FILTER && opaqueLightmap ) ||
+							   stage.alphaTest != MATERIAL_ALPHA_NONE;
+			plan.translucent = !stage.diffuse;
+			plan.noShadows	 = plan.translucent;
+		}
+		if ( ( kept != 0 && stage.blend == MATERIAL_OPAQUE ) || ( stage.depthWrite && !stage.diffuse ) ||
+			 ( stage.sourceLightingDiffuse && !stage.diffuse ) ) {
+			plan.stages.Clear( );
+			return Fail( source, diagnostic, MATERIAL_UNSUPPORTED,
+						 source.Directive( source.Stage( i )->firstDirective )->firstToken );
+		}
+		plan.stages[ kept++ ] = stage;
+	}
+	plan.stages.SetNum( kept, false );
+	if ( kept == 0 ) {
+		return Fail( source, diagnostic, MATERIAL_UNSUPPORTED, record->nameToken );
+	}
+	plan.sourceShader = shader;
+	plan.valid		  = true;
+	return true;
+}
+
+bool WriteMaterial( const shaderView_t &source, const materialPlan_t &plan, const char *nativeName,
+					const char *const *resolvedImages, idFile &file, const materialSettings_t &settings,
+					materialDiagnostic_t &diagnostic ) {
+	diagnostic = materialDiagnostic_t( );
+	char checked[ 512 ];
+	if ( !plan.valid || plan.stages.Num( ) < 1 || plan.stages.Num( ) > settings.maximumStages ||
+		 resolvedImages == NULL || source.Shader( plan.sourceShader ) == NULL ||
+		 !archiveView_t::Normalize( nativeName, checked ) ) {
+		return Fail( source, diagnostic, MATERIAL_BAD_SOURCE, -1 );
+	}
+	for ( int i = 0; i < plan.stages.Num( ); ++i ) {
+		if ( resolvedImages[ i ] == NULL || ( strcmp( resolvedImages[ i ], "_white" ) != 0 &&
+											  !archiveView_t::Normalize( resolvedImages[ i ], checked ) ) ) {
+			return Fail( source, diagnostic, MATERIAL_BAD_SOURCE, -1 );
+		}
+	}
+	diagnostic.requiredBytes = source.MemoryBytes( ) + uint64_t( source.SourceBytes( ) ) +
+							   uint64_t( plan.stages.NumAllocated( ) ) * sizeof( materialStage_t ) + 4096;
+	if ( diagnostic.requiredBytes > settings.limits.memoryLimit ) {
+		return Fail( source, diagnostic, MATERIAL_MEMORY_LIMIT, -1 );
+	}
+	materialWriter_t out( file, settings, diagnostic );
+	if ( !Poll( source, settings, diagnostic, source.Shader( plan.sourceShader )->nameToken ) ) {
+		return false;
+	}
+	out.Text( nativeName );
+	out.Text( "\n{\n" );
+	if ( plan.translucent ) {
+		out.Text( "translucent\n" );
+	}
+	if ( plan.noShadows ) {
+		out.Text( "noShadows\n" );
+	}
+	if ( plan.twoSided ) {
+		out.Text( "twoSided\n" );
+	}
+	if ( plan.noMarks ) {
+		out.Text( "noOverlays\n" );
+	}
+	if ( plan.nonSolid ) {
+		out.Text( "nonsolid\n" );
+	}
+	if ( plan.stages[ 0 ].diffuse ) {
+		out.Text( "bumpmap _flat\n{\nblend specularmap\nmap _white\nrgb 0.1\n}\n" );
+	}
+	for ( int i = 0; i < plan.stages.Num( ); ++i ) {
+		const materialStage_t &stage = plan.stages[ i ];
+		if ( !Poll( source, settings, diagnostic, -1 ) ) {
+			return false;
+		}
+		out.Text( "{\nblend " );
+		if ( stage.diffuse ) {
+			out.Text( "diffusemap\n" );
+		} else if ( stage.blend == MATERIAL_ADD ) {
+			out.Text( "add\n" );
+		} else if ( stage.blend == MATERIAL_ALPHA_ADD ) {
+			out.Text( "gl_src_alpha, gl_one\n" );
+		} else if ( stage.blend == MATERIAL_ALPHA ) {
+			out.Text( "blend\n" );
+		} else if ( stage.blend == MATERIAL_FILTER ) {
+			out.Text( "filter\n" );
+		} else {
+			out.Text( "gl_one, gl_zero\n" );
+		}
+		if ( plan.noPicMip ) {
+			out.Text( "nopicmip\n" );
+		}
+		if ( plan.noMipMaps ) {
+			out.Text( "linear\n" );
+		}
+		if ( stage.clamp ) {
+			out.Text( "clamp\n" );
+		}
+		if ( stage.vertexColor ) {
+			out.Text( "vertexColor\n" );
+		}
+		if ( stage.inverseVertexColor ) {
+			out.Text( "inverseVertexColor\n" );
+		}
+		if ( stage.alphaTest == MATERIAL_ALPHA_GE128 ) {
+			out.Text( "alphaTest 0.5\n" );
+		} else if ( stage.alphaTest == MATERIAL_ALPHA_GT0 ) {
+			out.Text( "alphaTest 0\n" );
+		} else if ( stage.alphaTest == MATERIAL_ALPHA_LT128 ) {
+			out.Text( "alphaFunc less\nalphaTest 0.5\n" );
+		}
+		out.Text( "map \"" );
+		out.Text( resolvedImages[ i ] );
+		out.Text( "\"\n}\n" );
+	}
+	out.Text( "}\n" );
+	return diagnostic.error == MATERIAL_OK;
+}
+} // namespace q3converter
