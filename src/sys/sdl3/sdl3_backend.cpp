@@ -3369,6 +3369,11 @@ static int SDL3_MapKeycode(SDL_Keycode keycode) {
 }
 
 static int SDL3_MapScancode(SDL_Scancode scancode) {
+	// Console toggling owns the physical backtick position. Keep its key
+	// identity separate from layout text (Hungarian puts '0' here).
+	if ( scancode == SDL_SCANCODE_GRAVE ) {
+		return '`';
+	}
 	const SDL_Keycode translatedKeycode = SDL_GetKeyFromScancode(scancode, SDL_KMOD_NONE, false);
 	const int translatedKey = SDL3_MapKeycode(translatedKeycode);
 	if (translatedKey != 0) {
@@ -5741,15 +5746,10 @@ const unsigned char *Sys_GetScanTable(void) {
 }
 
 unsigned char Sys_GetConsoleKey(bool shifted) {
-	const SDL_Keymod modState = shifted ? SDL_KMOD_SHIFT : SDL_KMOD_NONE;
-	const SDL_Keycode translatedKeycode = SDL_GetKeyFromScancode(SDL_SCANCODE_GRAVE, modState, false);
-	const int translatedKey = SDL3_MapKeycode(translatedKeycode);
-
-	if (translatedKey > 0 && translatedKey <= 255) {
-		return static_cast<unsigned char>(translatedKey);
-	}
-
-	return shifted ? s_scantoshift[41] : s_scantokey[41];
+	// SE_KEY uses the reserved physical identity above; SDL_TEXT_INPUT carries
+	// actual layout characters. Returning the translated '0' here also stole
+	// the Hungarian o-diaeresis key and filtered numpad zero from console text.
+	return shifted ? '~' : '`';
 }
 
 unsigned char Sys_MapCharForKey(int key) {
