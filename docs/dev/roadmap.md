@@ -1878,6 +1878,14 @@ profiles where appropriate; no wholesale merge or unmeasured lighting reset.
   those fail without partial output. Remaining shader semantics and rendered
   retail qualification remain open; see
   [implicit-material evidence](q3-converter-native-implicit.md).
+  Native render and per-side collision materials now share compiled surface
+  feedback profiles. Authored material names, metal-step fallback and selected
+  bake intent are retained without disabling native relighting. Fixtures cover
+  distinct-profile aliases and helper opacity; native parsing/model loading/dmap
+  checks pass. The retail planning sweep supports 1,492 definition records.
+  Kejim probes now reach unsupported glass blend/detail operations; full scenes
+  and rendered qualification remain open. See
+  [surface metadata evidence](q3-converter-native-surfaces.md).
 
 ## Plan archive and traceability
 

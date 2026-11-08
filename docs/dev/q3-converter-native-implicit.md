@@ -4,6 +4,9 @@ Many JK map surfaces reference an image directly without an authored shader
 definition. The native converter now handles this path in both automatic
 single-material lookup and [scene material binding](q3-converter-native-scene-materials.md),
 under JKX-R06 in the [roadmap](roadmap.md).
+The subsequent [surface metadata stage](q3-converter-native-surfaces.md) adds
+compiled feedback profiles and advances the Kejim probes past the metadata
+failures recorded below.
 
 ```
 q3Convert material <retail base directory> - <material/image name> <output stem>
