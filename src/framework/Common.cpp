@@ -35,6 +35,7 @@ If you have questions concerning this license or the applicable additional terms
 #include "../imagetools/ImageTools.h"
 #include "../render_geo/RenderGeometry.h"
 #include "../renderer/RendererModule.h"
+#include "../tools/q3converter/Q3Convert.h"
 #include "../ui/RetainedUI.h"
 #include "../ui/SettingsService.h"
 #include "ArenaCampaign.h"
@@ -5687,6 +5688,8 @@ void idCommonLocal::InitCommands( void ) {
 	cmdSystem->AddCommand( "netIPv6SelfTest", Com_NetIPv6SelfTest_f, CMD_FL_SYSTEM, "validates IPv6 parsing and UDP loopback transport" );
 
 	cmdSystem->AddCommand("dmap", Dmap_f, CMD_FL_TOOL, "compiles a map", idCmdSystem::ArgCompletion_MapName);
+	cmdSystem->AddCommand( "q3Convert", q3converter::Convert_f, CMD_FL_TOOL,
+						   "converts supported Q3-family source assets into native formats" );
 	// The AAS compiler ships with dmap rather than the optional editor tools, so
 	// map authors can rebuild navigation without an ID_ALLOW_TOOLS build.
 	cmdSystem->AddCommand( "runAAS", RunAAS_f, CMD_FL_TOOL, "compiles AAS files for a map", idCmdSystem::ArgCompletion_MapName );

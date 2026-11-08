@@ -30,6 +30,14 @@ The optional native JKX module now links the complete canonical SP SDK code into
 its own DLL and stages it in the mod directory. Windows Release compilation and
 a real native API-export probe pass. Engine map loading and rebuilt JK gameplay
 remain unqualified; this is developer infrastructure, not a playable release.
+The mod manifest now includes every required loader field, and packaging checks
+reject incomplete metadata before loading a module. An earlier hidden tool
+session fell back to the base game and is excluded from JKX runtime evidence.
+
+The experimental native Raven converter can now export a BSP model as LWO2 using
+the engine tool command. Native writer fixtures and an engine model-load check
+pass. Full scene conversion, material dependencies and gameplay remain unqualified;
+the preserved playable runtime has not been replaced.
 
 The integrated converter now has a bounded native Raven BSP reader preserving
 the original spatial and lighting payloads. Native fixtures and the 102-map

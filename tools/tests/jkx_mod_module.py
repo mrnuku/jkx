@@ -61,8 +61,12 @@ def validate(build: Path) -> dict:
     expected = digest(native)
     if digest(module) != expected:
         raise RuntimeError("The direct-run JKX module does not match the current native link output")
-    if json.loads(manifest.read_text(encoding="utf-8")).get("name") != "JKX":
+    metadata = json.loads(manifest.read_text(encoding="utf-8"))
+    if metadata.get("name") != "JKX":
         raise RuntimeError("JKX mod manifest is missing its identity")
+    for field in ("name", "version", "releaseDate", "website", "author", "requiredopenQ4Version"):
+        if not isinstance(metadata.get(field), str) or not metadata[field].strip():
+            raise RuntimeError(f"JKX mod manifest requires a nonempty string field: {field}")
     child = subprocess.run([sys.executable, str(Path(__file__).resolve()), "--probe", str(module)],
                            capture_output=True, text=True, timeout=30)
     if child.returncode:
