@@ -2,6 +2,7 @@
 #ifndef __Q3_CONVERTER_MAP_H__
 #define __Q3_CONVERTER_MAP_H__
 #include "Q3Geometry.h"
+#include "Q3Entities.h"
 class idFile;
 
 namespace q3converter {
@@ -14,10 +15,21 @@ enum mapError_t {
 };
 
 struct mapSettings_t {
+	const char		   *sourceBspSha256 = NULL;
 	geometrySettings_t geometry;
 	uint64_t		   outputLimit	  = 512u * 1024u * 1024u;
 	const char		  *materialPrefix = "textures/q3convert/collision";
 	const char		  *renderModel	  = NULL;
+	const entityView_t *entities	   = NULL;
+	// Borrowed native poses, in strictly increasing source-entity order.
+	const struct mapStart_t *starts		= NULL;
+	int						 startCount = 0;
+};
+
+struct mapStart_t {
+	int	  sourceEntity;
+	float origin[ 3 ];
+	float rotation[ 9 ];
 };
 
 struct mapReport_t {
@@ -32,13 +44,16 @@ struct mapReport_t {
 	int					 filteredBrushes	 = 0;
 	int					 sourceAreaPortals	 = 0;
 	int					 nonCollisionBrushes = 0;
+	int					 playerStarts		 = 0;
+	int					 sourceEntities		 = 0;
 };
 
 // Writes a world collision map and optional zero-origin static render model.
-// Does not activate source entities or reconstruct native visibility portals.
+// Activates supplied player-start markers, not source campaign logic or portals.
 // The caller owns transactions and must discard partial output on failure.
 bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, const mapSettings_t &settings,
 						mapReport_t &report );
 bool WriteCollisionMaterials( idFile &file, const mapSettings_t &settings, mapReport_t &report );
+bool WriteEntityProvenance( idFile &file, const mapSettings_t &settings, mapReport_t &report );
 } // namespace q3converter
 #endif

@@ -77,6 +77,49 @@ public:
 		return Text( text );
 	}
 
+	bool JsonString( const entityView_t &entities, const entityString_t &value ) {
+		const char *source = entities.StringData( value );
+		if ( source == NULL ) {
+			report.error = MAP_BAD_INPUT;
+			return false;
+		}
+		Text( "\"" );
+		char		text[ 512 ];
+		int			used = 0;
+		const char *hex	 = "0123456789abcdef";
+		for ( int i = 0; i < value.length; ++i ) {
+			const unsigned char c = static_cast<unsigned char>( source[ i ] );
+			if ( c < 32 || c >= 127 ) {
+				// Byte-preserving JSON: non-ASCII bytes are escaped, not guessed UTF-8.
+				text[ used++ ] = '\\';
+				text[ used++ ] = 'u';
+				text[ used++ ] = '0';
+				text[ used++ ] = '0';
+				text[ used++ ] = hex[ c >> 4 ];
+				text[ used++ ] = hex[ c & 15 ];
+			} else {
+				if ( c == '\\' || c == '"' ) {
+					text[ used++ ] = '\\';
+				}
+				text[ used++ ] = char( c );
+			}
+			if ( used > 500 || i + 1 == value.length ) {
+				text[ used ] = '\0';
+				if ( !Text( text ) ) {
+					return false;
+				}
+				used = 0;
+				if ( settings.geometry.limits.cancelled != NULL &&
+					 settings.geometry.limits.cancelled( settings.geometry.limits.context ) ) {
+					report.error		  = MAP_GEOMETRY_ERROR;
+					report.geometry.error = GEOMETRY_CANCELLED;
+					return false;
+				}
+			}
+		}
+		return Text( "\"" );
+	}
+
 private:
 	idFile				&file;
 	const mapSettings_t &settings;
@@ -116,9 +159,32 @@ bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, cons
 	report = mapReport_t( );
 	bspModel_t model;
 	if ( !bsp.ReadModel( modelIndex, model ) || !SafePath( settings.materialPrefix ) ||
-		 ( settings.renderModel != NULL && !SafePath( settings.renderModel ) ) ) {
+		 ( settings.renderModel != NULL && !SafePath( settings.renderModel ) ) || settings.startCount < 0 ||
+		 ( settings.startCount != 0 && ( settings.starts == NULL || settings.entities == NULL ) ) ||
+		 ( settings.entities != NULL &&
+		   ( !settings.entities->IsValid( ) || settings.startCount > settings.entities->Count( ) ) ) ) {
 		report.error = MAP_BAD_INPUT;
 		return false;
+	}
+	for ( int i = 0; i < settings.startCount; ++i ) {
+		const mapStart_t &start = settings.starts[ i ];
+		if ( settings.entities->Entity( start.sourceEntity ) == NULL ||
+			 ( i != 0 && start.sourceEntity <= settings.starts[ i - 1 ].sourceEntity ) ) {
+			report.error = MAP_BAD_INPUT;
+			return false;
+		}
+		for ( int axis = 0; axis < 3; ++axis ) {
+			if ( !bspView_t::FloatIsFinite( start.origin[ axis ] ) ) {
+				report.error = MAP_BAD_INPUT;
+				return false;
+			}
+		}
+		for ( int axis = 0; axis < 9; ++axis ) {
+			if ( !bspView_t::FloatIsFinite( start.rotation[ axis ] ) ) {
+				report.error = MAP_BAD_INPUT;
+				return false;
+			}
+		}
 	}
 	if ( !Poll( settings, report ) ) {
 		return false;
@@ -202,6 +268,118 @@ bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, cons
 		out.Text( settings.renderModel );
 		out.Text( "\"\n}\n" );
 	}
+	report.sourceEntities = settings.entities != NULL ? settings.entities->Count( ) : 0;
+	for ( int i = 0; i < settings.startCount; ++i ) {
+		if ( !Poll( settings, report ) ) {
+			return false;
+		}
+		const mapStart_t &start = settings.starts[ i ];
+		out.Text( "{\n\"classname\" \"info_player_start\"\n\"name\" \"q3_start_" );
+		out.Integer( start.sourceEntity );
+		out.Text( "\"\n\"q3_source_entity\" \"" );
+		out.Integer( start.sourceEntity );
+		out.Text( "\"\n\"origin\" \"" );
+		for ( int axis = 0; axis < 3; ++axis ) {
+			if ( axis != 0 ) {
+				out.Text( " " );
+			}
+			out.Scalar( start.origin[ axis ] );
+		}
+		out.Text( "\"\n\"rotation\" \"" );
+		for ( int axis = 0; axis < 9; ++axis ) {
+			if ( axis != 0 ) {
+				out.Text( " " );
+			}
+			out.Scalar( start.rotation[ axis ] );
+		}
+		out.Text( "\"\n}\n" );
+		++report.playerStarts;
+	}
+	return report.error == MAP_OK;
+}
+
+bool WriteEntityProvenance( idFile &file, const mapSettings_t &settings, mapReport_t &report ) {
+	report = mapReport_t( );
+	if ( settings.sourceBspSha256 != NULL ) {
+		for ( int i = 0; i < 64; ++i ) {
+			const char c = settings.sourceBspSha256[ i ];
+			if ( !( ( c >= '0' && c <= '9' ) || ( c >= 'a' && c <= 'f' ) ) ) {
+				report.error = MAP_BAD_INPUT;
+				return false;
+			}
+		}
+		if ( settings.sourceBspSha256[ 64 ] != '\0' ) {
+			report.error = MAP_BAD_INPUT;
+			return false;
+		}
+	}
+	if ( settings.entities == NULL || !settings.entities->IsValid( ) ) {
+		report.error = MAP_BAD_INPUT;
+		return false;
+	}
+	if ( settings.geometry.limits.memoryLimit < 4096 ) {
+		report.error		  = MAP_GEOMETRY_ERROR;
+		report.geometry.error = GEOMETRY_MEMORY_LIMIT;
+		return false;
+	}
+	const entityView_t &entities = *settings.entities;
+	mapWriter_t			out( file, settings, report );
+	out.Text( "{\n\"version\":1,\n\"stringEncoding\":\"source-bytes-as-U+0000-U+00FF\",\n\"sourceBspSha256\":" );
+	if ( settings.sourceBspSha256 != NULL ) {
+		out.Text( "\"" );
+		out.Text( settings.sourceBspSha256 );
+		out.Text( "\"" );
+	} else {
+		out.Text( "null" );
+	}
+	out.Text( ",\n\"entities\":[\n" );
+	for ( int i = 0; i < entities.Count( ); ++i ) {
+		if ( !Poll( settings, report ) ) {
+			return false;
+		}
+		if ( report.references == settings.geometry.limits.maximumReferences ) {
+			report.error		  = MAP_GEOMETRY_ERROR;
+			report.geometry.error = GEOMETRY_WORK_LIMIT;
+			return false;
+		}
+		++report.references;
+		if ( i != 0 ) {
+			out.Text( ",\n" );
+		}
+		const entityRecord_t *entity = entities.Entity( i );
+		out.Text( "{\"id\":" );
+		out.Integer( i );
+		out.Text( ",\"offset\":" );
+		out.Integer( entity->offset );
+		out.Text( ",\"length\":" );
+		out.Integer( entity->length );
+		out.Text( ",\"pairs\":[" );
+		for ( int pairIndex = 0; pairIndex < entity->pairCount; ++pairIndex ) {
+			const entityPair_t *pair = entities.Pair( i, pairIndex );
+			const uint64_t		work = uint64_t( pair->key.length ) + uint64_t( pair->value.length ) + 2;
+			if ( work > settings.geometry.limits.maximumReferences - report.references ) {
+				report.error		  = MAP_GEOMETRY_ERROR;
+				report.geometry.error = GEOMETRY_WORK_LIMIT;
+				return false;
+			}
+			report.references += work;
+			if ( pairIndex != 0 ) {
+				out.Text( "," );
+			}
+			out.Text( "[" );
+			out.JsonString( entities, pair->key );
+			out.Text( "," );
+			out.JsonString( entities, pair->value );
+			out.Text( "]" );
+			if ( report.error != MAP_OK || !Poll( settings, report ) ) {
+				return false;
+			}
+		}
+		out.Text( "]}" );
+		++report.sourceEntities;
+	}
+	out.Text( "\n]}\n" );
+	report.peakMemoryBytes = 4096;
 	return report.error == MAP_OK;
 }
 

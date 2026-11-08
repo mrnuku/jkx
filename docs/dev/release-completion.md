@@ -42,6 +42,10 @@ The converter also emits native collision maps and diagnostic model scenes,
 keeping transparent collision separate from opaque visibility blockers. Native
 fixtures and a synthetic closed-room dmap/collision check pass; source portals,
 gameplay entities, materials and retail scenes remain unqualified.
+Diagnostic scene export now uses authored player-start poses and retains source
+entity identities, target/script fields and ordered pairs in a source-bound
+report. All installed JK2/JK3 maps pass the entity/start audit. This preserves
+conversion evidence; it does not yet activate rebuilt campaign behavior.
 
 The integrated converter now has a bounded native Raven BSP reader preserving
 the original spatial and lighting payloads. Native fixtures and the 102-map
