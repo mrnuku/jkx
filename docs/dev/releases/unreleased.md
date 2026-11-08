@@ -665,3 +665,8 @@ See [release status](../../user/release-status.md) and the
 - Overlapping see-through effects now draw farthest first, as in the original game.
 - Napalm impacts now match the original game, which places part of the flame column far from the impact.
 - Modders can again use `bseStats` and `bseLog` to list effect statistics and how often each effect has played.
+
+## Rebuilt shared engine fixes
+
+- Hungarian keyboard layouts retain zero and o-diaeresis input in the console;
+  toggling uses the physical backtick position instead of layout text.
