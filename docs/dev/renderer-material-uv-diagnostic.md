@@ -39,3 +39,11 @@ stage/time/UV result prefix for current fixture parsers.
 The RGBA extension passes a hidden native expression fixture at zero, positive
 and negative times, including lower/upper clamping and independent alpha.
 These are four controlled CPU expression checks, not rendered qualification.
+
+The result also includes `condition`, the actual native stage condition register.
+A zero condition disables the stage; evaluation still reports UV and RGBA for
+inspection. Nonfinite condition values are rejected. Existing result fields and
+argument syntax are preserved. The converter's native fixture checks 150
+condition values across additive and diffuse animation stages, negative time,
+frame boundaries, wrap, frozen playback and one-shot hold. This checks native
+CPU stage selection, not rendered frame appearance.
