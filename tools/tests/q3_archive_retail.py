@@ -32,6 +32,8 @@ def main() -> int:
             child = subprocess.run([str(args.reader.resolve()), str(path), "--shaders"],
                                    capture_output=True, text=True, timeout=60)
             record["exitCode"] = child.returncode
+            if child.stderr:
+                record["stderr"] = child.stderr
             native = json.loads(child.stdout)
             record["native"] = native
             with zipfile.ZipFile(path) as archive:
@@ -62,7 +64,7 @@ def main() -> int:
     passed = all(record["passed"] for record in results)
     args.report.parent.mkdir(parents=True, exist_ok=True)
     args.report.write_text(json.dumps({"schema": 1, "passed": passed, "archives": results,
-                                      "scope": "Archive indexing and shader bytes; shader translation unqualified"},
+                                      "scope": "Archive/shader records and retained lighting metadata; native material translation unqualified"},
                                      indent=2) + "\n", encoding="utf-8")
     return 0 if passed else 1
 

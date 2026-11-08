@@ -1843,6 +1843,11 @@ profiles where appropriate; no wholesale merge or unmeasured lighting reset.
   feeds the native scene/dmap fixture. Ordered source collections, shader
   interpretation, images and native material generation remain open; see
   [archive evidence](q3-converter-native-archives.md).
+  Native shader records now preserve source lines/tokens, stages, duplicates
+  and authored lighting metadata without flattening extended sunlight. Fixtures,
+  all 100 retail shader files and an engine tool check pass. Library precedence,
+  operation semantics, images and native material/light generation remain open;
+  see [shader evidence](q3-converter-native-shaders.md).
 
 ## Plan archive and traceability
 
