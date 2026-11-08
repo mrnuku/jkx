@@ -304,7 +304,14 @@ static bool Stage( const shaderView_t &source, int index, const materialSettings
 					++approximations;
 				} else if ( source.Equal( cursor, "stretch" ) ) {
 					++cursor;
-					if ( cursor >= end || !source.Equal( cursor, "sin" ) ) {
+					for ( int kind = materialWave_t::SIN; cursor < end && kind <= materialWave_t::INVERSE_SAW;
+						  ++kind ) {
+						if ( source.Equal( cursor, WaveName( static_cast<materialWave_t::kind_t>( kind ) ) ) ) {
+							modifier.wave = static_cast<materialWave_t::kind_t>( kind );
+							break;
+						}
+					}
+					if ( modifier.wave == materialWave_t::NONE ) {
 						return Fail( source, diagnostic, MATERIAL_UNSUPPORTED, cursor );
 					}
 					modifier.kind = materialStage_t::UV_STRETCH;
@@ -395,35 +402,40 @@ public:
 		return Text( text );
 	}
 
-	void Wave( const materialWave_t &wave, const char *nativeName ) {
-		Text( nativeName );
-		Text( "_waveClamp[ " );
-		Scalar( wave.values[ 0 ] );
+	void WaveValue( materialWave_t::kind_t kind, const float values[ 4 ], const char *nativeName ) {
+		Scalar( values[ 0 ] );
 		Text( " + " );
-		Scalar( wave.values[ 1 ] );
+		Scalar( values[ 1 ] );
 		Text( " * " );
-		if ( wave.kind == materialWave_t::SIN ) {
+		if ( kind == materialWave_t::SIN ) {
 			Text( "sinTable[ " );
-			Scalar( wave.values[ 2 ] );
+			Scalar( values[ 2 ] );
 			Text( " + time * " );
-			Scalar( wave.values[ 3 ] );
+			Scalar( values[ 3 ] );
 		} else {
 			Text( nativeName );
-			Text( WaveSuffix( wave.kind ) );
-			if ( wave.kind == materialWave_t::NOISE ) {
+			Text( WaveSuffix( kind ) );
+			if ( kind == materialWave_t::NOISE ) {
 				Text( "[ ( time + " );
-				Scalar( wave.values[ 2 ] );
+				Scalar( values[ 2 ] );
 				Text( " ) * " );
-				Scalar( wave.values[ 3 ] );
+				Scalar( values[ 3 ] );
 				Text( " / 256" );
 			} else {
 				Text( "[ " );
-				Scalar( wave.values[ 2 ] );
+				Scalar( values[ 2 ] );
 				Text( " + time * " );
-				Scalar( wave.values[ 3 ] );
+				Scalar( values[ 3 ] );
 			}
 		}
-		Text( " ] ]\n" );
+		Text( " ]" );
+	}
+
+	void Wave( const materialWave_t &wave, const char *nativeName ) {
+		Text( nativeName );
+		Text( "_waveClamp[ " );
+		WaveValue( wave.kind, wave.values, nativeName );
+		Text( " ]\n" );
 	}
 
 private:
@@ -747,6 +759,12 @@ bool WriteMaterial( const shaderView_t &source, const materialPlan_t &plan, cons
 				 stage.modifiers[ modifier ].kind > materialStage_t::UV_STRETCH ) {
 				return Fail( source, diagnostic, MATERIAL_BAD_SOURCE, -1 );
 			}
+			const materialWave_t::kind_t wave = stage.modifiers[ modifier ].wave;
+			if ( wave < materialWave_t::NONE || wave > materialWave_t::INVERSE_SAW ||
+				 ( stage.modifiers[ modifier ].kind == materialStage_t::UV_STRETCH ? wave == materialWave_t::NONE
+																				   : wave != materialWave_t::NONE ) ) {
+				return Fail( source, diagnostic, MATERIAL_BAD_SOURCE, -1 );
+			}
 			for ( int component = 0; component < 4; ++component ) {
 				const float value = stage.modifiers[ modifier ].values[ component ];
 				if ( !bspView_t::FloatIsFinite( value ) || value < -1000000 || value > 1000000 ) {
@@ -820,6 +838,9 @@ bool WriteMaterial( const shaderView_t &source, const materialPlan_t &plan, cons
 				plan.stages[ i ].alphaWave.kind != materialWave_t::NONE;
 		tables[ plan.stages[ i ].rgbWave.kind ]	  = true;
 		tables[ plan.stages[ i ].alphaWave.kind ] = true;
+		for ( int modifier = 0; modifier < plan.stages[ i ].modifierCount; ++modifier ) {
+			tables[ plan.stages[ i ].modifiers[ modifier ].wave ] = true;
+		}
 	}
 	if ( waves ) {
 		out.Text( "table " );
@@ -1016,14 +1037,7 @@ bool WriteMaterial( const shaderView_t &source, const materialPlan_t &plan, cons
 						if ( copy != 0 ) {
 							out.Text( " + ( " );
 						}
-						out.Scalar( modifier.values[ 0 ] );
-						out.Text( " + " );
-						out.Scalar( modifier.values[ 1 ] );
-						out.Text( " * sinTable[ " );
-						out.Scalar( modifier.values[ 2 ] );
-						out.Text( " + time * " );
-						out.Scalar( modifier.values[ 3 ] );
-						out.Text( " ]" );
+						out.WaveValue( modifier.wave, modifier.values, nativeName );
 					}
 					out.Text( " == 0 ) )" );
 				}
