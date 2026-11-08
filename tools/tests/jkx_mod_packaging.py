@@ -30,7 +30,10 @@ class PackagingTests(unittest.TestCase):
             path.parent.mkdir(parents=True, exist_ok=True)
             path.write_bytes(b"synthetic identity fixture, never executed")
         self.manifest = self.build / "jkx/mod.json"
-        self.manifest.write_text(json.dumps({"name": "JKX"}), encoding="utf-8")
+        self.metadata = {"name": "JKX", "version": "0.13.2", "releaseDate": "2026-11-08",
+                         "website": "https://github.com/themuffinator/openQ4", "author": "JKX contributors",
+                         "requiredopenQ4Version": "0.13.2"}
+        self.manifest.write_text(json.dumps(self.metadata), encoding="utf-8")
 
     def reject_before_native_load(self, message):
         with patch.object(check.subprocess, "run") as native:
@@ -67,6 +70,18 @@ class PackagingTests(unittest.TestCase):
             with self.assertRaisesRegex(RuntimeError, "Native SDK export probe failed"):
                 check.validate(self.build)
         self.assertEqual(self.module.read_bytes(), original)
+
+    def test_all_engine_required_manifest_fields_are_checked(self):
+        for field in ("version", "releaseDate", "website", "author", "requiredopenQ4Version"):
+            for bad in (None, "", 7):
+                with self.subTest(field=field, value=bad):
+                    metadata = dict(self.metadata)
+                    if bad is None:
+                        del metadata[field]
+                    else:
+                        metadata[field] = bad
+                    self.manifest.write_text(json.dumps(metadata), encoding="utf-8")
+                    self.reject_before_native_load("requires a nonempty string field")
 
 
 if __name__ == "__main__":
