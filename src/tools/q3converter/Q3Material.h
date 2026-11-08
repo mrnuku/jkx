@@ -49,6 +49,20 @@ enum materialAlpha_t {
 };
 
 struct materialStage_t {
+	enum modifierKind_t {
+		UV_SCROLL,
+		UV_SCALE,
+		UV_ROTATE,
+		UV_TURB
+	};
+
+	struct modifier_t {
+		modifierKind_t kind		   = UV_SCROLL;
+		float		   values[ 4 ] = { 0, 0, 0, 0 };
+	};
+
+	modifier_t			  modifiers[ 4 ];
+	int					  modifierCount			= 0;
 	materialBlendFactor_t sourceFactor			= FACTOR_ONE;
 	materialBlendFactor_t destinationFactor		= FACTOR_ZERO;
 	float				  color[ 4 ]			= { 1, 1, 1, 1 };
@@ -70,6 +84,7 @@ struct materialStage_t {
 };
 
 struct materialPlan_t {
+	float					sourceTessellationSize	  = -1;
 	bool					nativeSpecular			  = false;
 	float					specularColor[ 3 ]		  = { 0.1f, 0.1f, 0.1f };
 	int						replacedEnvironmentStages = 0;
