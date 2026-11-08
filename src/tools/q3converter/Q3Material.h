@@ -53,7 +53,8 @@ struct materialStage_t {
 		UV_SCROLL,
 		UV_SCALE,
 		UV_ROTATE,
-		UV_TURB
+		UV_TURB,
+		UV_STRETCH
 	};
 
 	struct modifier_t {

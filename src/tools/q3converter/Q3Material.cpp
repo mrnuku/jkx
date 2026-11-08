@@ -266,6 +266,14 @@ static bool Stage( const shaderView_t &source, int index, const materialSettings
 					modifier.kind = materialStage_t::UV_ROTATE;
 					arguments	  = 1;
 					++approximations;
+				} else if ( source.Equal( cursor, "stretch" ) ) {
+					++cursor;
+					if ( cursor >= end || !source.Equal( cursor, "sin" ) ) {
+						return Fail( source, diagnostic, MATERIAL_UNSUPPORTED, cursor );
+					}
+					modifier.kind = materialStage_t::UV_STRETCH;
+					arguments	  = 4;
+					++approximations;
 				} else if ( source.Equal( cursor, "turb" ) ) {
 					modifier.kind = materialStage_t::UV_TURB;
 					arguments	  = 4;
@@ -668,7 +676,7 @@ bool WriteMaterial( const shaderView_t &source, const materialPlan_t &plan, cons
 		}
 		for ( int modifier = 0; modifier < stage.modifierCount; ++modifier ) {
 			if ( stage.modifiers[ modifier ].kind < materialStage_t::UV_SCROLL ||
-				 stage.modifiers[ modifier ].kind > materialStage_t::UV_TURB ) {
+				 stage.modifiers[ modifier ].kind > materialStage_t::UV_STRETCH ) {
 				return Fail( source, diagnostic, MATERIAL_BAD_SOURCE, -1 );
 			}
 			for ( int component = 0; component < 4; ++component ) {
@@ -861,6 +869,30 @@ bool WriteMaterial( const shaderView_t &source, const materialPlan_t &plan, cons
 			if ( modifier.kind == materialStage_t::UV_ROTATE ) {
 				out.Text( "rotate time * " );
 				out.Scalar( -modifier.values[ 0 ] / 360.0f );
+			} else if ( modifier.kind == materialStage_t::UV_STRETCH ) {
+				// Raven reciprocates the wave about UV (0.5, 0.5). Its exact-zero
+				// frame is undefined; use identity there, avoiding NaN matrices.
+				out.Text( "centerScale " );
+				for ( int axis = 0; axis < 2; ++axis ) {
+					if ( axis != 0 ) {
+						out.Text( ", " );
+					}
+					out.Text( "1 / ( " );
+					for ( int copy = 0; copy < 2; ++copy ) {
+						if ( copy != 0 ) {
+							out.Text( " + ( " );
+						}
+						out.Scalar( modifier.values[ 0 ] );
+						out.Text( " + " );
+						out.Scalar( modifier.values[ 1 ] );
+						out.Text( " * sinTable[ " );
+						out.Scalar( modifier.values[ 2 ] );
+						out.Text( " + time * " );
+						out.Scalar( modifier.values[ 3 ] );
+						out.Text( " ]" );
+					}
+					out.Text( " == 0 ) )" );
+				}
 			} else if ( modifier.kind == materialStage_t::UV_TURB ) {
 				out.Text( "scroll " );
 				for ( int axis = 0; axis < 2; ++axis ) {

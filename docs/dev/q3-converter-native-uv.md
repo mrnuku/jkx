@@ -1,7 +1,7 @@
 # Native texture motion and source tessellation metadata
 
 This JKX-R06 stage extends the native converter's strict material profile with
-up to four ordered `tcMod` operations per stage: scale, scroll, rotate and turb.
+up to four ordered `tcMod` operations per stage: scale, scroll, rotate, turb and sinusoidal stretch.
 It uses native Q4 texture matrices and existing expression tables. No second
 renderer or original game runtime is introduced.
 
@@ -55,3 +55,23 @@ Retail inputs, the preserved playable runtime, interactive saves and historical
 branches remain unchanged. Reports and generated outputs stay local and ignored.
 Rendered texture motion, complete retail scenes, lighting, visibility, campaign
 play and native Linux/macOS execution remain open.
+
+## Reciprocal sinusoidal stretch
+
+`tcMod stretch sin base amplitude phase frequency` now uses native `centerScale`
+with the reciprocal of the authored waveform. It preserves the UV centre and
+source operation ordering. Unsupported wave kinds and missing/nonfinite values
+fail explicitly. Q4's native sine table interpolates differently from Raven's
+sampled table, so this remains an explicit native approximation.
+
+At an exactly zero evaluated wave, the source reciprocates zero and produces
+undefined coordinates. The generated native denominator adds one only for this
+exact-zero case, giving identity scaling. Nonzero positive and negative values
+retain their reciprocal, with no brightness or material-energy adjustment. This
+is a defined singular-frame policy, not a general clamp or source equivalence.
+
+Native unit fixtures pass, including malformed/unsupported inputs. The hidden
+scene harness evaluates four additional native cases: zero, positive, negative
+and ordered scroll/stretch. Results agree with independent coordinates within
+0.00001; existing image, failure-ownership and sealed compiler checks pass.
+Fresh material clangd diagnostics are clean. Rendered appearance remains open.
