@@ -1958,6 +1958,12 @@ profiles where appropriate; no wholesale merge or unmeasured lighting reset.
   Kejim Post exports 143 materials and compiles with `dmap shadowOpt 1`.
   Its native model retains all 16 billboard quads. Kejim Base still needs fog
   volumes. Rendered billboard appearance and campaign play remain open.
+  Fog source decoding now validates brush and visible-side references and
+  retains local or global scope, axial render bounds, the outward entry plane,
+  shader RGB and opaque depth. All 102 installed retail BSPs pass the stricter
+  reader. The Kejim Base probe confirms brush 4103, bounds (592, -1624, -200)
+  to (1328, -912, -56), entry side 5 and white fog with depth 4000. Native
+  volume binding and rendered fog qualification remain open.
 
 ## Plan archive and traceability
 
