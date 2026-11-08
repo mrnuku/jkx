@@ -2,6 +2,7 @@
 #include "src/tools/q3converter/Q3Geometry.h"
 #include "src/tools/q3converter/Q3Lwo.h"
 #include "src/tools/q3converter/Q3Map.h"
+#include "src/tools/q3converter/Q3Entities.h"
 #include "src/tools/q3converter/RavenFlags.h"
 
 using namespace q3converter;
@@ -450,6 +451,138 @@ static bool CancelAfterWrite( void *context ) {
 	return static_cast<testFile_t *>( context )->bytes.Num( ) != 0;
 }
 
+static idList<unsigned char> EntityFixture( const char *text, int length ) {
+	fixture_t	   fixture;
+	unsigned char *entities = fixture.Allocate( LUMP_ENTITIES, length );
+	memcpy( entities, text, length );
+	return fixture.Build( );
+}
+
+static void TestEntities( ) {
+	const char text[] = "// provenance\n{ \"classname\" \"worldspawn\" \"key\" \"first\" \"KEY\" \"second\" }\n"
+						"/* start */ { classname info_player_start \"origin\" \"1 -2.5 3e1\" \"angle\" \"90\" "
+						"\"spawnscript\" \"scripts\\test\\start\" \"targetname\" \"start\" \"empty\" \"\" "
+						"\"message\" \"line\nraw\377\" }\n";
+	idList<unsigned char>		bytes	 = EntityFixture( text, sizeof( text ) );
+	const idList<unsigned char> original = bytes;
+	bspView_t					bsp;
+	Check( bsp.Open( bytes.Ptr( ), bytes.Num( ) ), "entity fixture invalid" );
+	entityView_t entities;
+	Check( entities.Open( bsp ) && entities.Count( ) == 2 && entities.PairCount( ) == 10,
+		   "entity records or ordered pairs lost" );
+	char				  value[ 128 ];
+	const entityString_t *key = entities.Find( 0, "kEy" );
+	Check( key != NULL && entities.CopyString( *key, value, sizeof( value ) ) && strcmp( value, "first" ) == 0,
+		   "duplicate first-match lookup changed" );
+	Check( entities.Pair( 0, 2 ) != NULL && entities.Equal( entities.Pair( 0, 2 )->value, "SECOND" ),
+		   "duplicate pair or stable order lost" );
+	key = entities.Find( 1, "spawnscript" );
+	Check( key != NULL && entities.CopyString( *key, value, sizeof( value ) ) &&
+			   strcmp( value, "scripts\\test\\start" ) == 0,
+		   "source backslashes interpreted as escapes" );
+	float origin[ 3 ] = { 0, 0, 0 };
+	bool  found;
+	Check( entities.Vector( 1, "origin", origin, found ) && found && origin[ 0 ] == 1 && origin[ 1 ] == -2.5f &&
+			   origin[ 2 ] == 30,
+		   "typed origin decode failed" );
+	float angle = 0;
+	Check( entities.Scalar( 1, "angle", angle, found ) && found && angle == 90, "typed angle decode failed" );
+	Check( entities.Vector( 1, "absent", origin, found ) && !found && origin[ 0 ] == 1,
+		   "absent field changed caller defaults" );
+	key = entities.Find( 1, "origin" );
+	Check( key != NULL && !entities.CopyString( *key, value, 2 ), "short string buffer silently truncated" );
+	Check( entities.Entity( -1 ) == NULL && entities.Pair( 1, 100 ) == NULL && entities.Find( 9, "origin" ) == NULL,
+		   "invalid entity index exposed data" );
+	mapSettings_t mapSettings;
+	mapSettings.entities   = &entities;
+	mapStart_t start	   = { 1, { 1, -2.5f, 30 }, { 0, 1, 0, -1, 0, 0, 0, 0, 1 } };
+	mapSettings.starts	   = &start;
+	mapSettings.startCount = 1;
+	testFile_t	map;
+	mapReport_t report;
+	Check( WriteCollisionMap( bsp, 0, map, mapSettings, report ) && report.playerStarts == 1 &&
+			   report.sourceEntities == 2,
+		   "native start export failed" );
+	map.bytes.Append( 0 );
+	const char *mapText = reinterpret_cast<const char *>( map.bytes.Ptr( ) );
+	Check( strstr( mapText, "\"q3_source_entity\" \"1\"" ) != NULL &&
+			   strstr( mapText, "\"rotation\" \"0 1 0 -1 0 0 0 0 1\"" ) != NULL &&
+			   strstr( mapText, "\"origin\" \"1 -2.5 30\"" ) != NULL,
+		   "source start identity/pose changed" );
+	testFile_t json;
+	Check( WriteEntityProvenance( json, mapSettings, report ) && report.sourceEntities == 2,
+		   "entity provenance export failed" );
+	testFile_t repeat;
+	Check( WriteEntityProvenance( repeat, mapSettings, report ) && repeat.bytes.Num( ) == json.bytes.Num( ) &&
+			   memcmp( repeat.bytes.Ptr( ), json.bytes.Ptr( ), json.bytes.Num( ) ) == 0,
+		   "entity provenance nondeterministic" );
+	json.bytes.Append( 0 );
+	const char *jsonText = reinterpret_cast<const char *>( json.bytes.Ptr( ) );
+	Check( strstr( jsonText, "[\"key\",\"first\"],[\"KEY\",\"second\"]" ) != NULL &&
+			   strstr( jsonText, "scripts\\\\test\\\\start" ) != NULL &&
+			   strstr( jsonText, "line\\u000araw\\u00ff" ) != NULL,
+		   "provenance lost ordered pairs or byte encoding" );
+	testFile_t shortJson;
+	shortJson.quota = 40;
+	Check( !WriteEntityProvenance( shortJson, mapSettings, report ) && report.error == MAP_WRITE_ERROR,
+		   "short provenance write accepted" );
+	mapSettings.geometry.limits.maximumReferences = 1;
+	testFile_t limitedJson;
+	Check( !WriteEntityProvenance( limitedJson, mapSettings, report ) && report.geometry.error == GEOMETRY_WORK_LIMIT,
+		   "provenance work limit ignored" );
+	Check( bytes.Num( ) == original.Num( ) && memcmp( bytes.Ptr( ), original.Ptr( ), bytes.Num( ) ) == 0,
+		   "entity decoding mutated source bytes" );
+	entitySettings_t settings;
+	settings.maximumTokenBytes = 2;
+	Check( !entities.Open( bsp, settings ) && entities.Diagnostic( ).error == ENTITIES_TOKEN_LIMIT &&
+			   entities.Count( ) == 0,
+		   "entity token limit ignored or partial records exposed" );
+	settings				 = entitySettings_t( );
+	settings.maximumEntities = 1;
+	Check( !entities.Open( bsp, settings ) && entities.Diagnostic( ).error == ENTITIES_RECORD_LIMIT,
+		   "entity count limit ignored" );
+	settings					   = entitySettings_t( );
+	settings.maximumPairsPerEntity = 2;
+	Check( !entities.Open( bsp, settings ) && entities.Diagnostic( ).error == ENTITIES_RECORD_LIMIT,
+		   "entity pair limit ignored" );
+	settings					= entitySettings_t( );
+	settings.limits.memoryLimit = size_t( bytes.Num( ) );
+	Check( !entities.Open( bsp, settings ) && entities.Diagnostic( ).error == ENTITIES_MEMORY_LIMIT,
+		   "entity memory limit ignored" );
+	Check( entities.Diagnostic( ).offset == 0 && entities.Diagnostic( ).entity == 0,
+		   "early entity failure kept a previous source position" );
+	settings						  = entitySettings_t( );
+	settings.limits.maximumReferences = sizeof( text );
+	Check( !entities.Open( bsp, settings ) && entities.Diagnostic( ).error == ENTITIES_WORK_LIMIT &&
+			   entities.Count( ) == 0,
+		   "second-pass work limit ignored" );
+	settings				  = entitySettings_t( );
+	int remaining			  = 0;
+	settings.limits.cancelled = Cancel;
+	settings.limits.context	  = &remaining;
+	Check( !entities.Open( bsp, settings ) && entities.Diagnostic( ).error == ENTITIES_CANCELLED,
+		   "entity cancellation ignored" );
+	const char *invalid[] = { "{ \"key\" }", "{ \"key\" \"unterminated }", "{ } /* unclosed", "{ { } }",
+							  "{ \"\" \"value\" }" };
+	for ( int i = 0; i < 5; ++i ) {
+		bytes = EntityFixture( invalid[ i ], int( strlen( invalid[ i ] ) ) + 1 );
+		Check( bsp.Open( bytes.Ptr( ), bytes.Num( ) ) && !entities.Open( bsp ) &&
+				   entities.Diagnostic( ).error == ENTITIES_BAD_SYNTAX && entities.Count( ) == 0,
+			   "malformed entity accepted" );
+	}
+	const char padding[] = "{ }\0hidden";
+	bytes				 = EntityFixture( padding, sizeof( padding ) );
+	Check( bsp.Open( bytes.Ptr( ), bytes.Num( ) ) && !entities.Open( bsp ) &&
+			   entities.Diagnostic( ).error == ENTITIES_BAD_PADDING,
+		   "hidden entity payload accepted" );
+	const char numbers[] = "{ \"origin\" \"1 2 junk\" \"angle\" \"1e999\" \"hex\" \"0x1\" }";
+	bytes				 = EntityFixture( numbers, sizeof( numbers ) );
+	Check( bsp.Open( bytes.Ptr( ), bytes.Num( ) ) && entities.Open( bsp ) &&
+			   !entities.Vector( 0, "origin", origin, found ) && !entities.Scalar( 0, "angle", angle, found ) &&
+			   !entities.Scalar( 0, "hex", angle, found ),
+		   "malformed/nonfinite entity numbers accepted" );
+}
+
 static void TestCollisionMap( ) {
 	fixture_t	   fixture;
 	unsigned char *planes = fixture.Allocate( LUMP_PLANES, 6 * 16 );
@@ -656,7 +789,7 @@ static void TestLwoMaterialIdentity( ) {
 	Check( groups && groups[ 7 ] == 1 && groups[ 11 ] == 0, "sorting changed polygon material ownership" );
 }
 
-static int InspectFile( const char *name, bool geometry ) {
+static int InspectFile( const char *name, bool geometry, bool inspectEntities = false ) {
 	FILE *file = fopen( name, "rb" );
 	if ( file == NULL ) {
 		return 2;
@@ -679,6 +812,33 @@ static int InspectFile( const char *name, bool geometry ) {
 	}
 	bspView_t  view;
 	const bool ok = view.Open( bytes.Ptr( ), bytes.Num( ) );
+	if ( ok && inspectEntities ) {
+		entityView_t entities;
+		const bool	 decoded	= entities.Open( view );
+		int			 starts		= 0;
+		int			 poseErrors = 0;
+		for ( int i = 0; i < entities.Count( ); ++i ) {
+			const entityString_t *classname = entities.Find( i, "classname" );
+			if ( classname != NULL && ( entities.Equal( *classname, "info_player_start" ) ||
+										entities.Equal( *classname, "info_player_deathmatch" ) ) ) {
+				++starts;
+				float origin[ 3 ] = { 0, 0, 0 };
+				float angles[ 3 ] = { 0, 0, 0 };
+				bool  found;
+				if ( !entities.Vector( i, "origin", origin, found ) || !entities.Vector( i, "angles", angles, found ) ||
+					 ( !found && !entities.Scalar( i, "angle", angles[ 1 ], found ) ) ) {
+					++poseErrors;
+				}
+			}
+		}
+		printf( "{\"ok\":%s,\"entities\":%d,\"pairs\":%d,\"starts\":%d,\"poseErrors\":%d,\"entityError\":%d,"
+				"\"offset\":%d,\"references\":%llu,\"workingBytes\":%llu}\n",
+				decoded && poseErrors == 0 ? "true" : "false", entities.Count( ), entities.PairCount( ), starts,
+				poseErrors, int( entities.Diagnostic( ).error ), entities.Diagnostic( ).offset,
+				static_cast<unsigned long long>( entities.Diagnostic( ).references ),
+				static_cast<unsigned long long>( entities.Diagnostic( ).requiredBytes ) );
+		return decoded && poseErrors == 0 ? 0 : 1;
+	}
 	uint64_t   triangles		  = 0;
 	uint64_t   peakBytes		  = view.Diagnostic( ).workingBytes + uint64_t( bytes.Num( ) );
 	uint64_t   references		  = 0;
@@ -745,6 +905,9 @@ int main( int argc, char **argv ) {
 	if ( argc == 3 && strcmp( argv[ 1 ], "--geometry" ) == 0 ) {
 		return InspectFile( argv[ 2 ], true );
 	}
+	if ( argc == 3 && strcmp( argv[ 1 ], "--entities" ) == 0 ) {
+		return InspectFile( argv[ 2 ], false, true );
+	}
 	TestValidAndRetainedLighting( );
 	TestMalformedDirectory( );
 	TestReferencesAndLighting( );
@@ -756,6 +919,7 @@ int main( int argc, char **argv ) {
 	TestLwoLargeIndices( );
 	TestLwoMaterialIdentity( );
 	TestCollisionMap( );
+	TestEntities( );
 	if ( failures == 0 ) {
 		printf( "Native RBSP fixtures passed\n" );
 	}

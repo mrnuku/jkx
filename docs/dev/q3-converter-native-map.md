@@ -48,6 +48,9 @@ surface/patch collision are not implemented by this brush-only stage. Do not use
 the diagnostic scene operation as a qualified replacement for the prior native
 visibility conversion. Source entities, starts, movers and gameplay are not yet
 exported or activated.
+The subsequent [entity-record stage](q3-converter-native-entities.md) adds native
+player-start markers and complete source provenance. Campaign behavior remains
+deferred; the brush-only compilation evidence below describes this earlier stage.
 
 Processing retains one hull at a time, charges shared reference work and reserves
 4 KiB for map-writing state in addition to the decoder's accounting. Output is

@@ -1831,6 +1831,12 @@ profiles where appropriate; no wholesale merge or unmeasured lighting reset.
   Fixtures and a closed-room native dmap/flood/collision check pass. Source
   portals, entities, patch collision, materials and retail-map qualification
   remain open; see [native map evidence](q3-converter-native-map.md).
+  Immutable entity indexing now retains every ordered pair and emits a
+  source-SHA-bound provenance report. Native player-start markers preserve
+  authored poses; all 102 installed maps pass entity/start decoding, including
+  Kejim's 3,596 source entities. A source-start-only room compiles through native
+  dmap. Campaign entity behavior remains deferred; see
+  [entity evidence](q3-converter-native-entities.md).
 
 ## Plan archive and traceability
 
