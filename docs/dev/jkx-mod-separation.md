@@ -1,0 +1,62 @@
+# Native JKX mod separation
+
+The rebuilt JKX module uses openQ4's existing `fs_game jkx` path and the native
+SDK `GetGameAPI` interface. Its complete game implementation comes from canonical
+`src/game/` and the existing SDK idlib library. The separately linked module does
+not forward calls to another DLL or load OpenJK. Runtime title/gameplay policies
+will be added to the canonical sources in later ports; this foundation alone
+does not implement the JK campaign.
+
+## Build and output ownership
+
+```powershell
+# Refresh newly added Meson option definitions in an existing build first:
+python tools/build/meson_setup.py setup --reconfigure builddir .
+python tools/build/meson_setup.py setup --reconfigure builddir . -Dbuild_jkx_mod=true
+python tools/build/meson_setup.py compile -C builddir jkx-mod
+python tools/build/meson_setup.py test -C builddir jkx-native-module --no-rebuild --print-errorlogs
+```
+
+For a fresh build, supply `-Dbuild_jkx_mod=true` during its initial setup. The
+option defaults off, requires the canonical SP build, and currently supports
+desktop Windows/Linux/macOS. It introduces no JKX preprocessor variant. Existing
+base module targets and filenames remain unchanged.
+
+The link target is named `jkx-game-sp_<arch>` to avoid making existing Meson
+target selection ambiguous. Build intermediates remain under
+`builddir/content/jkx/`; the actual loader filename is staged under
+`builddir/jkx/game-sp_<arch>.<dll|so|dylib>`, beside `mod.json`. The SDK core is
+compiled once and linked completely into both independent modules. It does not
+become an additional runtime dependency. macOS's installed library ID uses the
+loader filename; Linux keeps the existing symbol-export policy.
+
+Meson installation includes only the JKX module and manifest in `.install/jkx/`.
+It excludes linker intermediates and staging stamps. Do not install the complete
+new baseline over the preserved working JKX runtime before its content/gameplay
+ports are ready. Existing base assets remain an engine underlay; converted
+mod-owned content will belong under `jkx/`, not `baseoq4/`.
+
+## Current evidence and open gates
+
+The Windows Clang 22.1.3 Release module built successfully. The direct-run binary
+matches its separate native link output. A child-process native load successfully
+resolved `GetGameAPI` and returned SDK API 54 with actual game/edit interfaces.
+The probe intentionally queries exports without initializing game services; it
+is not an engine map load or campaign test. No GUI, video, retail write or
+runtime installation was involved.
+
+`tools/tests/jkx_mod_module.py` performs this check against actual built artifacts
+and is registered as the opt-in build's `jkx-native-module` test. It rejects missing
+or ambiguous module files, symlinks, stale staged identities, wrong manifests,
+failed native loads and API mismatches rather than using a base-module fallback.
+Five failure fixtures in `tools/tests/jkx_mod_packaging.py` also pass: missing
+modules cannot fall back to base content, ambiguous architectures are rejected,
+stale staged bytes and wrong manifests do not load, and a failed native probe
+cannot qualify the package. The install plan contains only the native module
+and manifest under jkx, with no stamps or import libraries. The existing engine's
+general mod-loader fallback policy is unchanged.
+
+Native Linux/macOS builds, an engine-selected JKX module entering a converted map,
+converted-content packaging, full no-STL game audit and campaign behavior remain
+unqualified. Keep JKX-R04 open in [the roadmap](roadmap.md) until those applicable
+gates are established.

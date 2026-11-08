@@ -26,6 +26,11 @@ dependency. Windows compiler setup is isolated, and native Linux/macOS dispatch
 uses the same script. Focused tests and the Windows incremental build pass;
 native Linux/macOS execution and existing editor-wrapper migration remain open.
 
+The optional native JKX module now links the complete canonical SP SDK code into
+its own DLL and stages it in the mod directory. Windows Release compilation and
+a real native API-export probe pass. Engine map loading and rebuilt JK gameplay
+remain unqualified; this is developer infrastructure, not a playable release.
+
 ## Release-status reconciliation, 23 October 2026
 
 - [x] Verify GitHub's latest release and public release list identify 0.13.2;
