@@ -469,6 +469,86 @@ bool bspView_t::ReadSurface( int index, bspSurface_t &out ) const {
 	return true;
 }
 
+bool bspView_t::ReadShader( int index, bspShader_t &out ) const {
+	if ( !valid || !Range( index, 1, RecordCount( LUMP_SHADERS ) ) ) {
+		return false;
+	}
+	const unsigned char *p = Record( LUMP_SHADERS, index );
+	memcpy( out.name, p, 64 );
+	out.name[ 64 ]	 = '\0';
+	out.surfaceFlags = Unsigned( p + 64 );
+	out.contents	 = Unsigned( p + 68 );
+	return true;
+}
+
+bool bspView_t::ReadPlane( int index, bspPlane_t &out ) const {
+	if ( !valid || !Range( index, 1, RecordCount( LUMP_PLANES ) ) ) {
+		return false;
+	}
+	const unsigned char *p = Record( LUMP_PLANES, index );
+	for ( int axis = 0; axis < 3; ++axis ) {
+		out.normal[ axis ] = Scalar( p + axis * 4 );
+	}
+	out.distance = Scalar( p + 12 );
+	return true;
+}
+
+bool bspView_t::ReadModel( int index, bspModel_t &out ) const {
+	if ( !valid || !Range( index, 1, RecordCount( LUMP_MODELS ) ) ) {
+		return false;
+	}
+	const unsigned char *p = Record( LUMP_MODELS, index );
+	for ( int axis = 0; axis < 3; ++axis ) {
+		out.minimum[ axis ] = Scalar( p + axis * 4 );
+		out.maximum[ axis ] = Scalar( p + 12 + axis * 4 );
+	}
+	out.firstSurface = Integer( p + 24 );
+	out.surfaceCount = Integer( p + 28 );
+	out.firstBrush	 = Integer( p + 32 );
+	out.brushCount	 = Integer( p + 36 );
+	return true;
+}
+
+bool bspView_t::ReadBrush( int index, bspBrush_t &out ) const {
+	if ( !valid || !Range( index, 1, RecordCount( LUMP_BRUSHES ) ) ) {
+		return false;
+	}
+	const unsigned char *p = Record( LUMP_BRUSHES, index );
+	out.firstSide		   = Integer( p );
+	out.sideCount		   = Integer( p + 4 );
+	out.shader			   = Integer( p + 8 );
+	return true;
+}
+
+bool bspView_t::ReadBrushSide( int index, bspBrushSide_t &out ) const {
+	if ( !valid || !Range( index, 1, RecordCount( LUMP_BRUSH_SIDES ) ) ) {
+		return false;
+	}
+	const unsigned char *p = Record( LUMP_BRUSH_SIDES, index );
+	out.plane			   = Integer( p );
+	out.shader			   = Integer( p + 4 );
+	out.surface			   = Integer( p + 8 );
+	return true;
+}
+
+bool bspView_t::ReadIndex( int index, int &out ) const {
+	if ( !valid || !Range( index, 1, RecordCount( LUMP_INDICES ) ) ) {
+		return false;
+	}
+	out = Integer( Record( LUMP_INDICES, index ) );
+	return true;
+}
+
+int bspView_t::FileBytes( ) const {
+	return valid ? dataLength : 0;
+}
+
+bool bspView_t::FloatIsFinite( float value ) {
+	uint32_t bits;
+	memcpy( &bits, &value, sizeof( bits ) );
+	return ( bits & 0x7f800000u ) != 0x7f800000u;
+}
+
 int bspView_t::ClusterCount( ) const {
 	return valid ? clusters : 0;
 }

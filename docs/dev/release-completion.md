@@ -36,6 +36,11 @@ the original spatial and lighting payloads. Native fixtures and the 102-map
 installed-source sweep pass. This qualifies structural input handling only;
 native scene export and rebuilt gameplay remain open.
 
+The native converter also decodes source triangles, Bezier patches and collision
+hulls with preserved attributes and explicit helper/opacity policy. All 102
+installed maps pass the bounded decode sweep. This remains developer work;
+native scene serialization and playable-content qualification are still open.
+
 ## Release-status reconciliation, 23 October 2026
 
 - [x] Verify GitHub's latest release and public release list identify 0.13.2;

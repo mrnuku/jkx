@@ -1,4 +1,5 @@
 #include "src/tools/q3converter/Q3Bsp.h"
+#include "src/tools/q3converter/Q3Geometry.h"
 #include "src/tools/q3converter/RavenFlags.h"
 
 using namespace q3converter;
@@ -255,7 +256,144 @@ static void TestTreeAndBudgets( ) {
 	ExpectError( fixture.Build( ), BSP_BAD_REFERENCE, "minimum-int child" );
 }
 
-static int InspectFile( const char *name ) {
+static void TestSurfaceGeometry( ) {
+	fixture_t			  fixture;
+	idList<unsigned char> bytes = fixture.Build( );
+	bspView_t			  view;
+	Check( view.Open( bytes.Ptr( ), bytes.Num( ) ), "geometry source rejected" );
+	surfaceMesh_t		 mesh;
+	geometrySettings_t	 settings;
+	geometryDiagnostic_t diagnostic;
+	Check( DecodeSurface( view, 0, settings, mesh, diagnostic ), "triangle mesh decode failed" );
+	Check( mesh.valid && mesh.vertices.Num( ) == 3 && mesh.indices.Num( ) == 3, "triangle geometry counts changed" );
+	Check( mesh.indices[ 0 ] == 0 && mesh.indices[ 1 ] == 1 && mesh.indices[ 2 ] == 2,
+		   "authored index winding changed" );
+	Check( mesh.vertices[ 1 ].xyz[ 0 ] == 1.0f && mesh.vertices[ 1 ].color[ 0 ][ 0 ] == 18.0f / 255.0f,
+		   "triangle attributes changed" );
+	Check( mesh.source.lightStyles[ 1 ] == 255 && diagnostic.sanitizedUnusedLightCoordinates == 3,
+		   "source style/unused coordinate handling changed" );
+	Check( !DecodeSurface( view, 1, settings, mesh, diagnostic ) && !mesh.valid && mesh.vertices.Num( ) == 0,
+		   "bad surface retained partial output" );
+	settings.limits.memoryLimit = size_t( bytes.Num( ) );
+	Check( !DecodeSurface( view, 0, settings, mesh, diagnostic ) && diagnostic.error == GEOMETRY_MEMORY_LIMIT,
+		   "mesh memory budget ignored" );
+	settings						  = geometrySettings_t( );
+	settings.limits.maximumReferences = 1;
+	Check( !DecodeSurface( view, 0, settings, mesh, diagnostic ) && diagnostic.error == GEOMETRY_WORK_LIMIT,
+		   "mesh work budget ignored" );
+	settings				  = geometrySettings_t( );
+	int remaining			  = 1;
+	settings.limits.cancelled = Cancel;
+	settings.limits.context	  = &remaining;
+	Check( !DecodeSurface( view, 0, settings, mesh, diagnostic ) && diagnostic.error == GEOMETRY_CANCELLED,
+		   "mesh cancellation ignored" );
+	fixture = fixture_t( );
+	PutInt( fixture.lumps[ LUMP_SHADERS ].Ptr( ) + 64, int( raven::SURF_NODRAW ) );
+	bytes = fixture.Build( );
+	Check( view.Open( bytes.Ptr( ), bytes.Num( ) ), "nodraw source rejected" );
+	Check( DecodeSurface( view, 0, geometrySettings_t( ), mesh, diagnostic ) && !mesh.renderable &&
+			   mesh.vertices.Num( ) == 3,
+		   "nodraw geometry lost its reference attributes" );
+}
+
+static void TestPatchGeometry( ) {
+	fixture_t	   fixture;
+	unsigned char *vertices = fixture.Allocate( LUMP_VERTICES, 9 * 80 );
+	for ( int y = 0; y < 3; ++y ) {
+		for ( int x = 0; x < 3; ++x ) {
+			unsigned char *p = vertices + ( y * 3 + x ) * 80;
+			PutFloat( p, float( x ) );
+			PutFloat( p + 4, float( y ) );
+			PutFloat( p + 8, x == 1 && y == 1 ? 4.0f : 0.0f );
+			PutFloat( p + 12, float( x ) / 2.0f );
+			PutFloat( p + 16, float( y ) / 2.0f );
+			PutFloat( p + 20, float( x ) / 4.0f );
+			PutFloat( p + 24, float( y ) / 4.0f );
+			PutFloat( p + 60, 1.0f );
+			p[ 64 ] = x == 1 && y == 1 ? 255 : 0;
+			p[ 67 ] = 255;
+		}
+	}
+	unsigned char *surface = fixture.lumps[ LUMP_SURFACES ].Ptr( );
+	PutInt( surface + 8, 2 );
+	PutInt( surface + 16, 9 );
+	PutInt( surface + 24, 0 );
+	PutInt( surface + 140, 3 );
+	PutInt( surface + 144, 3 );
+	idList<unsigned char>		bytes	 = fixture.Build( );
+	const idList<unsigned char> original = bytes;
+	bspView_t					view;
+	Check( view.Open( bytes.Ptr( ), bytes.Num( ) ), "patch source rejected" );
+	geometrySettings_t settings;
+	settings.patchSubdivisions = 2;
+	surfaceMesh_t		 mesh;
+	geometryDiagnostic_t diagnostic;
+	Check( DecodeSurface( view, 0, settings, mesh, diagnostic ), "patch decode failed" );
+	Check( mesh.vertices.Num( ) == 9 && mesh.indices.Num( ) == 24, "patch tessellation counts changed" );
+	Check( mesh.vertices[ 4 ].xyz[ 0 ] == 1.0f && mesh.vertices[ 4 ].xyz[ 1 ] == 1.0f &&
+			   mesh.vertices[ 4 ].xyz[ 2 ] == 1.0f,
+		   "Bezier center position changed" );
+	Check( mesh.vertices[ 4 ].st[ 0 ] == 0.5f && mesh.vertices[ 4 ].lightSt[ 0 ][ 0 ] == 0.25f,
+		   "Bezier UV interpolation changed" );
+	Check( mesh.vertices[ 4 ].color[ 0 ][ 0 ] == 0.25f && mesh.vertices[ 4 ].normal[ 2 ] == 1.0f,
+		   "Bezier color/normal interpolation changed" );
+	Check( mesh.indices[ 0 ] == 0 && mesh.indices[ 1 ] == 3 && mesh.indices[ 2 ] == 1, "patch winding reversed" );
+	Check( diagnostic.referencesProcessed == 42 && memcmp( bytes.Ptr( ), original.Ptr( ), bytes.Num( ) ) == 0,
+		   "patch work identity or input preservation failed" );
+	settings.patchSubdivisions = 0;
+	Check( !DecodeSurface( view, 0, settings, mesh, diagnostic ) && diagnostic.error == GEOMETRY_BAD_SETTINGS,
+		   "invalid tessellation accepted" );
+}
+
+static void TestCollisionGeometry( ) {
+	fixture_t	   fixture;
+	unsigned char *planes = fixture.Allocate( LUMP_PLANES, 6 * 16 );
+	for ( int i = 0; i < 6; ++i ) {
+		PutFloat( planes + i * 16 + ( i / 2 ) * 4, i & 1 ? -1.0f : 1.0f );
+		PutFloat( planes + i * 16 + 12, 32.0f );
+	}
+	unsigned char *sides = fixture.Allocate( LUMP_BRUSH_SIDES, 7 * 12 );
+	for ( int i = 0; i < 7; ++i ) {
+		PutInt( sides + i * 12, i % 6 );
+		PutInt( sides + i * 12 + 8, -1 );
+	}
+	unsigned char *shaders = fixture.Allocate( LUMP_SHADERS, 2 * 72 );
+	memcpy( shaders, "textures/test/collision", sizeof( "textures/test/collision" ) );
+	PutInt( shaders + 68, int32_t( raven::CONTENTS_SOLID | raven::CONTENTS_OPAQUE | raven::CONTENTS_TRANSLUCENT |
+								   raven::CONTENTS_DETAIL ) );
+	memcpy( shaders + 72, "noshader", sizeof( "noshader" ) );
+	PutInt( sides + 5 * 12 + 4, 1 );
+	unsigned char *brush = fixture.Allocate( LUMP_BRUSHES, 12 );
+	PutInt( brush + 4, 7 );
+	PutInt( fixture.lumps[ LUMP_MODELS ].Ptr( ) + 36, 1 );
+	idList<unsigned char> bytes = fixture.Build( );
+	bspView_t			  view;
+	Check( view.Open( bytes.Ptr( ), bytes.Num( ) ), "collision source rejected" );
+	collisionHull_t		 hull;
+	geometryDiagnostic_t diagnostic;
+	Check( DecodeBrush( view, 0, geometrySettings_t( ), hull, diagnostic ), "collision decode failed" );
+	Check( hull.valid && hull.sides.Num( ) == 7 && hull.sides[ 6 ].sourceSide == 6,
+		   "collision duplicate/side identity lost" );
+	Check( hull.sides[ 1 ].plane.normal[ 0 ] == -1.0f && hull.sides[ 1 ].plane.distance == 32.0f,
+		   "collision plane convention changed" );
+	Check( hull.sides[ 5 ].compilerBevel && diagnostic.compilerBevelSides == 1, "compiler bevel not distinguished" );
+	Check( hull.policy.blocksPlayers && hull.policy.blocksActors && hull.policy.blocksShots && !hull.policy.occludes &&
+			   hull.policy.sourceDetail,
+		   "transparent solid promoted to opaque or lost collision" );
+	const collisionPolicy_t opaque = CollisionPolicy( raven::CONTENTS_SOLID | raven::CONTENTS_OPAQUE );
+	const collisionPolicy_t player = CollisionPolicy( raven::CONTENTS_PLAYERCLIP );
+	const collisionPolicy_t shot   = CollisionPolicy( raven::CONTENTS_SHOTCLIP );
+	Check( opaque.occludes && player.blocksPlayers && !player.blocksActors && !player.occludes,
+		   "opaque/player-clip policy changed" );
+	Check( shot.blocksShots && !shot.blocksPlayers && !shot.occludes, "shot clip promoted to solid" );
+	geometrySettings_t settings;
+	settings.limits.memoryLimit = size_t( bytes.Num( ) );
+	Check( !DecodeBrush( view, 0, settings, hull, diagnostic ) && diagnostic.error == GEOMETRY_MEMORY_LIMIT &&
+			   hull.sides.Num( ) == 0,
+		   "collision memory failure left partial data" );
+}
+
+static int InspectFile( const char *name, bool geometry ) {
 	FILE *file = fopen( name, "rb" );
 	if ( file == NULL ) {
 		return 2;
@@ -278,23 +416,79 @@ static int InspectFile( const char *name ) {
 	}
 	bspView_t  view;
 	const bool ok = view.Open( bytes.Ptr( ), bytes.Num( ) );
+	uint64_t   triangles		  = 0;
+	uint64_t   peakBytes		  = view.Diagnostic( ).workingBytes + uint64_t( bytes.Num( ) );
+	uint64_t   references		  = 0;
+	int		   hullCount		  = 0;
+	int		   flareCount		  = 0;
+	int		   nonDrawingSurfaces = 0;
+	int		   portalBrushes	  = 0;
+	if ( ok && geometry ) {
+		geometrySettings_t	 settings;
+		surfaceMesh_t		 mesh;
+		geometryDiagnostic_t diagnostic;
+		for ( int i = 0; i < view.RecordCount( LUMP_SURFACES ); ++i ) {
+			settings.limits.maximumReferences = 64u * 1024u * 1024u - references;
+			if ( !DecodeSurface( view, i, settings, mesh, diagnostic ) ) {
+				printf( "{\"ok\":false,\"geometryError\":%d,\"surface\":%d}\n", int( diagnostic.error ), i );
+				return 1;
+			}
+			references += diagnostic.referencesProcessed;
+			triangles += uint64_t( mesh.indices.Num( ) / 3 );
+			if ( mesh.source.type == 4 ) {
+				++flareCount;
+			} else if ( !mesh.renderable ) {
+				++nonDrawingSurfaces;
+			}
+			if ( diagnostic.requiredBytes > peakBytes ) {
+				peakBytes = diagnostic.requiredBytes;
+			}
+		}
+		mesh.Clear( );
+		collisionHull_t hull;
+		for ( int i = 0; i < view.RecordCount( LUMP_BRUSHES ); ++i ) {
+			settings.limits.maximumReferences = 64u * 1024u * 1024u - references;
+			if ( !DecodeBrush( view, i, settings, hull, diagnostic ) ) {
+				printf( "{\"ok\":false,\"geometryError\":%d,\"brush\":%d}\n", int( diagnostic.error ), i );
+				return 1;
+			}
+			references += diagnostic.referencesProcessed;
+			++hullCount;
+			if ( hull.areaPortal ) {
+				++portalBrushes;
+			}
+			if ( diagnostic.requiredBytes > peakBytes ) {
+				peakBytes = diagnostic.requiredBytes;
+			}
+		}
+	}
 	printf( "{\"ok\":%s,\"error\":%d,\"lump\":%d,\"record\":%d,\"nodes\":%d,\"surfaces\":%d,\"vertices\":%d,"
-			"\"lightmapPages\":%d,\"gridRecords\":%d,\"clusters\":%d,\"depth\":%d,\"scratchBytes\":%zu}\n",
+			"\"lightmapPages\":%d,\"gridRecords\":%d,\"clusters\":%d,\"depth\":%d,\"scratchBytes\":%zu,"
+			"\"geometry\":%s,\"triangles\":%llu,\"hulls\":%d,\"flares\":%d,\"nonDrawingSurfaces\":%d,\"portalBrushes\":"
+			"%d,\"geometryPeakBytes\":%llu,\"geometryReferences\":%llu}\n",
 			ok ? "true" : "false", int( view.Diagnostic( ).error ), view.Diagnostic( ).lump, view.Diagnostic( ).record,
 			view.RecordCount( LUMP_NODES ), view.RecordCount( LUMP_SURFACES ), view.RecordCount( LUMP_VERTICES ),
 			view.RecordCount( LUMP_LIGHTMAPS ), view.RecordCount( LUMP_LIGHT_GRID ), view.ClusterCount( ),
-			view.Diagnostic( ).treeDepth, view.Diagnostic( ).workingBytes );
+			view.Diagnostic( ).treeDepth, view.Diagnostic( ).workingBytes, geometry ? "true" : "false",
+			static_cast<unsigned long long>( triangles ), hullCount, flareCount, nonDrawingSurfaces, portalBrushes,
+			static_cast<unsigned long long>( peakBytes ), static_cast<unsigned long long>( references ) );
 	return ok ? 0 : 1;
 }
 
 int main( int argc, char **argv ) {
 	if ( argc == 2 ) {
-		return InspectFile( argv[ 1 ] );
+		return InspectFile( argv[ 1 ], false );
+	}
+	if ( argc == 3 && strcmp( argv[ 1 ], "--geometry" ) == 0 ) {
+		return InspectFile( argv[ 2 ], true );
 	}
 	TestValidAndRetainedLighting( );
 	TestMalformedDirectory( );
 	TestReferencesAndLighting( );
 	TestTreeAndBudgets( );
+	TestSurfaceGeometry( );
+	TestPatchGeometry( );
+	TestCollisionGeometry( );
 	if ( failures == 0 ) {
 		printf( "Native RBSP fixtures passed\n" );
 	}

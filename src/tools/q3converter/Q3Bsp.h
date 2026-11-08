@@ -90,6 +90,38 @@ struct bspSurface_t {
 	int			  patchHeight;
 };
 
+struct bspShader_t {
+	char	 name[ 65 ];
+	uint32_t surfaceFlags;
+	uint32_t contents;
+};
+
+struct bspPlane_t {
+	float normal[ 3 ];
+	float distance;
+};
+
+struct bspModel_t {
+	float minimum[ 3 ];
+	float maximum[ 3 ];
+	int	  firstSurface;
+	int	  surfaceCount;
+	int	  firstBrush;
+	int	  brushCount;
+};
+
+struct bspBrush_t {
+	int firstSide;
+	int sideCount;
+	int shader;
+};
+
+struct bspBrushSide_t {
+	int plane;
+	int shader;
+	int surface;
+};
+
 // Immutable zero-copy view. The caller owns the complete file bytes and must
 // retain them for the view's lifetime. Failed opens expose no partial payload.
 // All 18 original lumps (including unused lighting slots) remain unchanged.
@@ -103,6 +135,14 @@ public:
 	int RecordCount( lumpKind_t kind ) const;
 	bool ReadVertex( int index, bspVertex_t &out ) const;
 	bool ReadSurface( int index, bspSurface_t &out ) const;
+	bool ReadShader( int index, bspShader_t &out ) const;
+	bool ReadPlane( int index, bspPlane_t &out ) const;
+	bool ReadModel( int index, bspModel_t &out ) const;
+	bool ReadBrush( int index, bspBrush_t &out ) const;
+	bool ReadBrushSide( int index, bspBrushSide_t &out ) const;
+	bool ReadIndex( int index, int &out ) const;
+	int FileBytes( ) const;
+	static bool FloatIsFinite( float value );
 	int ClusterCount( ) const;
 	int VisibilityRowBytes( ) const;
 	static const char *ErrorText( bspError_t error );
