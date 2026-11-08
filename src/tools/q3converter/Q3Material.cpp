@@ -24,7 +24,9 @@ static bool Poll( const shaderView_t &source, const materialSettings_t &settings
 }
 
 static bool SurfaceParm( const shaderView_t &source, int token, materialPlan_t &plan ) {
-	if ( source.Equal( token, "nonsolid" ) ) {
+	if ( source.Equal( token, "sky" ) ) {
+		plan.sourceSky = true;
+	} else if ( source.Equal( token, "nonsolid" ) ) {
 		plan.nonSolid = true;
 	} else if ( source.Equal( token, "nomarks" ) ) {
 		plan.noMarks = true;
@@ -358,6 +360,10 @@ private:
 
 void materialPlan_t::Clear( ) {
 	stages.Clear( );
+	sourceSky			  = false;
+	sourceNoCompression	  = false;
+	skyBox[ 0 ]			  = '\0';
+	sourceCloudHeight	  = 0;
 	sourceForcefield	  = false;
 	sourceWater			  = false;
 	sourceNoVertexShadows = false;
@@ -426,7 +432,18 @@ bool PlanMaterial( const shaderView_t &source, int shader, const materialSetting
 		if ( !Poll( source, settings, diagnostic, key ) ) {
 			return false;
 		}
-		if ( source.Equal( key, "q3map_novertexshadows" ) && directive->tokenCount == 1 ) {
+		if ( source.Equal( key, "skyparms" ) ) {
+			char name[ 512 ];
+			if ( directive->tokenCount != 4 || !source.CopyToken( key + 1, name, sizeof( name ) ) ||
+				 !archiveView_t::Normalize( name, plan.skyBox ) || strlen( plan.skyBox ) > 500 ||
+				 strcmp( plan.skyBox, "-" ) == 0 || !source.Number( key + 2, plan.sourceCloudHeight ) ||
+				 plan.sourceCloudHeight < 0 || plan.sourceCloudHeight > 1000000 || !source.Equal( key + 3, "-" ) ) {
+				return Fail( source, diagnostic, MATERIAL_UNSUPPORTED, key );
+			}
+			plan.sourceSky = true;
+		} else if ( source.Equal( key, "notc" ) && directive->tokenCount == 1 ) {
+			plan.sourceNoCompression = true;
+		} else if ( source.Equal( key, "q3map_novertexshadows" ) && directive->tokenCount == 1 ) {
 			plan.sourceNoVertexShadows = true;
 			++plan.retainedLightingLines;
 			++plan.approximations;
@@ -502,6 +519,18 @@ bool PlanMaterial( const shaderView_t &source, int shader, const materialSetting
 	plan.surface.type = NativeRavenMaterial( plan.sourceMaterial );
 	if ( plan.sourceMaterial <= 0 && plan.sourceMetalSteps ) {
 		plan.surface.type = SURFACE_METAL;
+	}
+	if ( plan.sourceSky ) {
+		if ( record->stageCount != 0 || plan.skyBox[ 0 ] == '\0' || plan.sourceWaveDeform || plan.sourceWater ||
+			 plan.sourceSeeThroughSort || settings.maximumStages < 1 ) {
+			return Fail( source, diagnostic, MATERIAL_UNSUPPORTED, record->nameToken );
+		}
+		plan.noShadows	  = true;
+		plan.nonSolid	  = true;
+		plan.noMarks	  = true;
+		plan.sourceShader = shader;
+		plan.valid		  = true;
+		return true;
 	}
 	plan.stages.SetNum( record->stageCount );
 	int	 kept			= 0;
@@ -600,12 +629,37 @@ bool WriteMaterial( const shaderView_t &source, const materialPlan_t &plan, cons
 					materialDiagnostic_t &diagnostic ) {
 	diagnostic = materialDiagnostic_t( );
 	char checked[ 512 ];
-	if ( !plan.valid || plan.stages.Num( ) < 1 || plan.stages.Num( ) > settings.maximumStages ||
-		 NativeSurfaceName( plan.surface.type ) == NULL || plan.surface.flags >= SURFACE_FLAG_COUNT ||
-		 resolvedImages == NULL || ( !plan.implicitImage && source.Shader( plan.sourceShader ) == NULL ) ||
+	if ( !plan.valid ||
+		 ( plan.sourceSky ? plan.stages.Num( ) != 0 || settings.maximumStages < 1 : plan.stages.Num( ) < 1 ) ||
+		 plan.stages.Num( ) > settings.maximumStages || NativeSurfaceName( plan.surface.type ) == NULL ||
+		 plan.surface.flags >= SURFACE_FLAG_COUNT || resolvedImages == NULL ||
+		 ( !plan.implicitImage && source.Shader( plan.sourceShader ) == NULL ) ||
 		 ( plan.implicitImage && ( plan.sourceShader != -1 || plan.stages.Num( ) != 1 ) ) ||
 		 !archiveView_t::Normalize( nativeName, checked ) ) {
 		return Fail( source, diagnostic, MATERIAL_BAD_SOURCE, -1 );
+	}
+	char cubeRoot[ 512 ] = { 0 };
+	if ( plan.sourceSky ) {
+		if ( plan.implicitImage || plan.nativeSpecular || plan.translucent ||
+			 !archiveView_t::Normalize( plan.skyBox, checked ) || resolvedImages[ 0 ] == NULL ) {
+			return Fail( source, diagnostic, MATERIAL_BAD_SOURCE, -1 );
+		}
+		const size_t firstLength  = strlen( resolvedImages[ 0 ] );
+		const size_t suffixLength = strlen( "_forward.tga" );
+		if ( firstLength <= suffixLength || firstLength >= sizeof( cubeRoot ) ||
+			 strcmp( resolvedImages[ 0 ] + firstLength - suffixLength, "_forward.tga" ) != 0 ) {
+			return Fail( source, diagnostic, MATERIAL_BAD_SOURCE, -1 );
+		}
+		memcpy( cubeRoot, resolvedImages[ 0 ], firstLength - suffixLength );
+		for ( int face = 0; face < 6; ++face ) {
+			char	  expected[ 512 ];
+			const int length =
+				idStr::snPrintf( expected, sizeof( expected ), "%s_%s.tga", cubeRoot, NativeSkyFaceName( face ) );
+			if ( length < 0 || length >= int( sizeof( expected ) ) || resolvedImages[ face ] == NULL ||
+				 strcmp( expected, resolvedImages[ face ] ) != 0 || !archiveView_t::Normalize( expected, checked ) ) {
+				return Fail( source, diagnostic, MATERIAL_BAD_SOURCE, -1 );
+			}
+		}
 	}
 	for ( int i = 0; i < plan.stages.Num( ); ++i ) {
 		const materialStage_t &stage = plan.stages[ i ];
@@ -718,6 +772,16 @@ bool WriteMaterial( const shaderView_t &source, const materialPlan_t &plan, cons
 	if ( plan.nonSolid ) {
 		out.Text( "nonsolid\n" );
 	}
+	if ( plan.sourceSky ) {
+		out.Text( "sky\nnoOverlays\n{\n" );
+		if ( plan.sourceNoCompression ) {
+			out.Text( "forceHighQuality\n" );
+		}
+		out.Text( "cameraCubeMap \"" );
+		out.Text( cubeRoot );
+		out.Text( "\"\ntexgen skybox\nrgb 1\n}\n}\n" );
+		return diagnostic.error == MATERIAL_OK;
+	}
 	if ( plan.nativeSpecular ) {
 		out.Text( "bumpmap _flat\n{\nblend specularmap\nmap _white\n" );
 		const char *components[ 3 ] = { "red ", "green ", "blue " };
@@ -754,6 +818,9 @@ bool WriteMaterial( const shaderView_t &source, const materialPlan_t &plan, cons
 		}
 		if ( plan.noPicMip ) {
 			out.Text( "nopicmip\n" );
+		}
+		if ( plan.sourceNoCompression ) {
+			out.Text( "forceHighQuality\n" );
 		}
 		if ( plan.noMipMaps ) {
 			out.Text( "linear\n" );
@@ -827,5 +894,15 @@ bool WriteMaterial( const shaderView_t &source, const materialPlan_t &plan, cons
 	}
 	out.Text( "}\n" );
 	return diagnostic.error == MATERIAL_OK;
+}
+
+const char *SourceSkyFaceName( int index ) {
+	const char *names[ 6 ] = { "rt", "lf", "bk", "ft", "up", "dn" };
+	return index >= 0 && index < 6 ? names[ index ] : NULL;
+}
+
+const char *NativeSkyFaceName( int index ) {
+	const char *names[ 6 ] = { "forward", "back", "left", "right", "up", "down" };
+	return index >= 0 && index < 6 ? names[ index ] : NULL;
 }
 } // namespace q3converter

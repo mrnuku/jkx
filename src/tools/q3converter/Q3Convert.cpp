@@ -12,6 +12,7 @@
 #include "../../framework/GameDirPolicy.h"
 #include "../../idlib/CryptoHash.h"
 #include "../../renderer/Material.h"
+#include "../../imagetools/ImageTools.h"
 
 namespace q3converter {
 static int CompareArchiveNames( const idStr *a, const idStr *b ) {
@@ -42,10 +43,286 @@ static bool OpenSources( const char *base, assetSet_t &assets, const bspSettings
 	return true;
 }
 
+static void SkyHash( const idList<unsigned char> &bytes, char hash[ 65 ] ) {
+	unsigned char digest[ 32 ];
+	idCrypto::SHA256( bytes.Ptr( ), size_t( bytes.Num( ) ), digest );
+	const char *hex = "0123456789abcdef";
+	for ( int i = 0; i < 32; ++i ) {
+		hash[ i * 2 ]	  = hex[ digest[ i ] >> 4 ];
+		hash[ i * 2 + 1 ] = hex[ digest[ i ] & 15 ];
+	}
+	hash[ 64 ] = '\0';
+}
+
+static bool ReadSkyImage( assetSet_t &assets, const assetReference_t &reference, uint64_t available,
+						  idList<unsigned char> &encoded, idList<byte> &pixels, int &edge, uint64_t &work,
+						  uint64_t &peak, uint64_t &imageWork, const materialSettings_t &settings ) {
+	encoded.Clear( );
+	pixels.Clear( );
+	const uint64_t limit = available < 64u * 1024u * 1024u ? available : 64u * 1024u * 1024u;
+	if ( !assets.Read( reference, encoded, limit ) || assets.Diagnostic( ).references > work ) {
+		common->Warning( "q3Convert: sky image read failed or exceeded its work budget: %s", reference.name );
+		return false;
+	}
+	work -= assets.Diagnostic( ).references;
+	imageDecodeSettings_t limits;
+	limits.memoryLimit = size_t( available );
+	limits.maximumWork = imageWork;
+	limits.cancelled   = settings.limits.cancelled;
+	limits.context	   = settings.limits.context;
+	imageDecodeDiagnostic_t diagnostic;
+	int						width	= 0;
+	int						height	= 0;
+	const int				length	= int( strlen( reference.name ) );
+	bool					decoded = false;
+	if ( length >= 4 && idStr::Icmp( reference.name + length - 4, ".jpg" ) == 0 ) {
+		decoded = R_DecodeJpegMemory( encoded.Ptr( ), encoded.Num( ), pixels, width, height, limits, diagnostic );
+	} else if ( length >= 4 && idStr::Icmp( reference.name + length - 4, ".tga" ) == 0 ) {
+		decoded = R_DecodeTgaMemory( encoded.Ptr( ), encoded.Num( ), pixels, width, height, limits, diagnostic );
+	} else {
+		common->Warning( "q3Convert: unsupported sky image encoding: %s", reference.name );
+		return false;
+	}
+	imageWork -= diagnostic.work;
+	if ( diagnostic.peakWorkingBytes > peak ) {
+		peak = diagnostic.peakWorkingBytes;
+	}
+	if ( !decoded || width != height ) {
+		common->Warning( "q3Convert: sky image decode failed or is not square (%d x %d, error %d): %s", width, height,
+						 int( diagnostic.error ), reference.name );
+		return false;
+	}
+	edge = width;
+	return true;
+}
+
+static bool WriteSkyTga( idFile &file, const byte *pixels, int edge, uint64_t &work, uint64_t &output,
+						 const materialSettings_t &settings ) {
+	const uint64_t pixelCount = uint64_t( edge ) * uint64_t( edge );
+	const uint64_t bytes	  = pixelCount * 4 + 18;
+	if ( bytes > output || pixelCount > work ) {
+		return false;
+	}
+	output -= bytes;
+	work -= pixelCount;
+	byte header[ 18 ] = { 0 };
+	header[ 2 ]		  = 2;
+	header[ 12 ]	  = byte( edge & 255 );
+	header[ 13 ]	  = byte( edge >> 8 );
+	header[ 14 ]	  = header[ 12 ];
+	header[ 15 ]	  = header[ 13 ];
+	header[ 16 ]	  = 32;
+	header[ 17 ]	  = 40;
+	if ( file.Write( header, sizeof( header ) ) != sizeof( header ) ) {
+		return false;
+	}
+	idList<byte> row;
+	row.SetNum( edge * 4 );
+	for ( int y = 0; y < edge; ++y ) {
+		if ( settings.limits.cancelled != NULL && settings.limits.cancelled( settings.limits.context ) ) {
+			return false;
+		}
+		for ( int x = 0; x < edge; ++x ) {
+			const byte *pixel = pixels + ( size_t( y ) * edge + x ) * 4;
+			row[ x * 4 ]	  = pixel[ 2 ];
+			row[ x * 4 + 1 ]  = pixel[ 1 ];
+			row[ x * 4 + 2 ]  = pixel[ 0 ];
+			row[ x * 4 + 3 ]  = pixel[ 3 ];
+		}
+		if ( file.Write( row.Ptr( ), row.Num( ) ) != row.Num( ) ) {
+			return false;
+		}
+	}
+	return file.Sync( );
+}
+
+static bool ExportSkyMaterial( assetSet_t &assets, const shaderView_t &source, const idList<unsigned char> &shaderBytes,
+							   const materialPlan_t &plan, uint64_t otherHeld, const char *stem, idStr &nativeName,
+							   idList<idStr> &owned, uint64_t &work, uint64_t &output, uint64_t &imageWork,
+							   const materialSettings_t &settings ) {
+	const uint64_t budget = materialSettings_t( ).limits.memoryLimit;
+	const uint64_t held	  = assets.MemoryBytes( ) + otherHeld + source.MemoryBytes( ) + shaderBytes.NumAllocated( ) +
+							uint64_t( owned.Num( ) + 16 ) * 1024 + 262144;
+	if ( held >= budget ) {
+		common->Warning( "q3Convert: sky metadata exceeds the working-memory budget" );
+		return false;
+	}
+	assetReference_t references[ 6 ];
+	int				 sizes[ 6 ];
+	char			 hashes[ 6 ][ 65 ];
+	bool			 fallback[ 6 ] = { false };
+	idStr			 paths[ 9 ];
+	const idStr		 cube	   = idStr( "textures/q3convert/" ) + stem + "/sky";
+	nativeName				   = idStr( "textures/q3convert/" ) + stem + "/material";
+	int					  edge = 0;
+	uint64_t			  peak = 0;
+	idList<unsigned char> encoded;
+	idList<byte>		  pixels;
+	for ( int face = 0; face < 6; ++face ) {
+		const idStr requested = idStr( plan.skyBox ) + "_" + SourceSkyFaceName( face );
+		if ( !assets.Image( requested, references[ face ] ) || references[ face ].builtin ) {
+			if ( face == 0 ) {
+				common->Warning( "q3Convert: missing first sky face: %s", requested.c_str( ) );
+				return false;
+			}
+			references[ face ] = references[ face - 1 ];
+			fallback[ face ]   = true;
+		}
+		if ( !ReadSkyImage( assets, references[ face ], budget - held, encoded, pixels, sizes[ face ], work, peak,
+							imageWork, settings ) ) {
+			return false;
+		}
+		SkyHash( encoded, hashes[ face ] );
+		if ( sizes[ face ] > edge ) {
+			edge = sizes[ face ];
+		}
+		paths[ face ] = cube + "_" + NativeSkyFaceName( face ) + ".tga";
+	}
+	encoded.Clear( );
+	pixels.Clear( );
+	paths[ 6 ] = idStr( "source/q3convert/" ) + stem + ".shader";
+	paths[ 7 ] = idStr( "source/q3convert/" ) + stem + ".sky.json";
+	paths[ 8 ] = idStr( "materials/q3convert/" ) + stem + ".mtr";
+	for ( int i = 0; i < 9; ++i ) {
+		if ( fileSystem->ReadFile( paths[ i ], NULL ) >= 0 ||
+			 fileSystem->ReadFile( paths[ i ] + ".pending", NULL ) >= 0 ) {
+			common->Warning( "q3Convert: sky output already exists: %s", paths[ i ].c_str( ) );
+			return false;
+		}
+	}
+	int	  created  = 0;
+	int	  promoted = 0;
+	bool  success  = true;
+	idStr report   = "{\n\"version\":1,\"projection\":\"native-camera-cube\",\"edge\":";
+	report += va( "%d,\"faces\":[\n", edge );
+	for ( int face = 0; face < 6 && success; ++face ) {
+		int currentEdge = 0;
+		if ( !ReadSkyImage( assets, references[ face ], budget - held, encoded, pixels, currentEdge, work, peak,
+							imageWork, settings ) ) {
+			success = false;
+			break;
+		}
+		char hash[ 65 ];
+		SkyHash( encoded, hash );
+		if ( strcmp( hash, hashes[ face ] ) != 0 || currentEdge != sizes[ face ] ) {
+			common->Warning( "q3Convert: source sky image changed during export" );
+			success = false;
+			break;
+		}
+		byte	   *resized = NULL;
+		const byte *image	= pixels.Ptr( );
+		if ( currentEdge != edge ) {
+			const uint64_t targetBytes = uint64_t( edge ) * edge * 4;
+			const uint64_t preparation = held + encoded.NumAllocated( ) + pixels.NumAllocated( ) + targetBytes + 65536;
+			if ( preparation > budget || targetBytes > imageWork ) {
+				success = false;
+				break;
+			}
+			imageWork -= targetBytes;
+			if ( preparation - held > peak ) {
+				peak = preparation - held;
+			}
+			resized = R_ResampleTexture( pixels.Ptr( ), currentEdge, currentEdge, edge, edge );
+			if ( resized == NULL ) {
+				success = false;
+				break;
+			}
+			image = resized;
+		}
+		{
+			idFileLocal file( fileSystem->OpenFileWrite( paths[ face ] + ".pending" ) );
+			if ( static_cast<idFile *>( file ) == NULL ) {
+				success = false;
+			} else {
+				++created;
+				success = WriteSkyTga( *static_cast<idFile *>( file ), image, edge, imageWork, output, settings );
+			}
+		}
+		if ( resized != NULL ) {
+			R_StaticFree( resized );
+		}
+		if ( face != 0 ) {
+			report += ",\n";
+		}
+		report += "{\"source\":\"";
+		report += references[ face ].name;
+		report += "\",\"sha256\":\"";
+		report += hashes[ face ];
+		report += "\",\"native\":\"";
+		report += paths[ face ];
+		report += va( "\",\"sourceEdge\":%d,\"fallback\":%s}", currentEdge, fallback[ face ] ? "true" : "false" );
+	}
+	encoded.Clear( );
+	pixels.Clear( );
+	report += va( "\n],\"peakWorkingBytes\":%llu}\n", static_cast<unsigned long long>( peak + held ) );
+	for ( int i = 6; i < 9 && success; ++i ) {
+		idFileLocal file( fileSystem->OpenFileWrite( paths[ i ] + ".pending" ) );
+		if ( static_cast<idFile *>( file ) == NULL ) {
+			success = false;
+			break;
+		}
+		++created;
+		if ( i == 8 ) {
+			const char *resolved[ 6 ];
+			for ( int face = 0; face < 6; ++face ) {
+				resolved[ face ] = paths[ face ].c_str( );
+			}
+			materialSettings_t writing		 = settings;
+			writing.limits.maximumReferences = work;
+			writing.outputLimit				 = output < writing.outputLimit ? output : writing.outputLimit;
+			materialDiagnostic_t diagnostic;
+			success = WriteMaterial( source, plan, nativeName, resolved, *static_cast<idFile *>( file ), writing,
+									 diagnostic ) &&
+					  file->Sync( );
+			work -= diagnostic.references;
+			output -= diagnostic.bytesWritten;
+		} else {
+			const shaderRecord_t *record = source.Shader( plan.sourceShader );
+			const void			 *data =
+				i == 6 ? static_cast<const void *>( shaderBytes.Ptr( ) + record->offset ) : report.c_str( );
+			const int length = i == 6 ? record->length : report.Length( );
+			success			 = uint64_t( length ) <= output && file->Write( data, length ) == length && file->Sync( );
+			if ( success ) {
+				output -= uint64_t( length );
+			}
+		}
+	}
+	for ( int i = 0; i < 9 && success; ++i ) {
+		success = fileSystem->PromoteFile( paths[ i ] + ".pending", paths[ i ] );
+		if ( success ) {
+			++promoted;
+		}
+	}
+	if ( success ) {
+		declManager->RegisterDeclFolder( "materials/q3convert", ".mtr", DECL_MATERIAL );
+		const idMaterial *native = declManager->FindMaterial( nativeName, false );
+		success = native != NULL && !native->TestMaterialFlag( MF_DEFAULTED ) && native->TestMaterialFlag( MF_SKY ) &&
+				  native->Coverage( ) == MC_OPAQUE && native->GetNumStages( ) == 1 &&
+				  idStr::Icmp( native->GetFileName( ), paths[ 8 ] ) == 0;
+	}
+	if ( !success ) {
+		for ( int i = 0; i < created; ++i ) {
+			fileSystem->RemoveFileChecked( paths[ i ] + ".pending" );
+		}
+		for ( int i = 0; i < promoted; ++i ) {
+			fileSystem->RemoveFileChecked( paths[ i ] );
+		}
+		common->Warning( "q3Convert: sky export failed; owned incomplete outputs removed" );
+		return false;
+	}
+	for ( int i = 0; i < 9; ++i ) {
+		owned.Append( paths[ i ] );
+	}
+	common->Printf( "q3Convert: generated native sky material %s (6 faces, edge %d; source lighting retained, no "
+					"lights generated)\n",
+					nativeName.c_str( ), edge );
+	return true;
+}
+
 static bool ExportMaterial( assetSet_t &assets, const shaderView_t &source, const idList<unsigned char> &shaderBytes,
 							int shader, uint64_t otherHeld, const char *stem, idStr &nativeName, idList<idStr> &owned,
-							uint64_t &remainingWork, uint64_t &remainingOutput, const char *implicitImage = NULL,
-							const bspShader_t *compiledShader = NULL ) {
+							uint64_t &remainingWork, uint64_t &remainingOutput, uint64_t &remainingImageWork,
+							const char *implicitImage = NULL, const bspShader_t *compiledShader = NULL ) {
 	materialSettings_t settings;
 	settings.limits.maximumReferences = remainingWork;
 	const uint64_t	   globalBudget = settings.limits.memoryLimit;
@@ -66,6 +343,10 @@ static bool ExportMaterial( assetSet_t &assets, const shaderView_t &source, cons
 		return false;
 	}
 	remainingWork -= diagnostic.references;
+	if ( compiledShader != NULL && ( compiledShader->surfaceFlags & raven::SURF_SKY ) != 0 && !plan.sourceSky ) {
+		common->Warning( "q3Convert: compiled sky requires a supported authored skybox definition" );
+		return false;
+	}
 	if ( compiledShader != NULL ) {
 		plan.surface = NativeRavenSurface( compiledShader->surfaceFlags );
 		plan.noMarks = ( plan.surface.flags & SURFACE_NO_MARKS ) != 0;
@@ -73,6 +354,10 @@ static bool ExportMaterial( assetSet_t &assets, const shaderView_t &source, cons
 	if ( plan.implicitImage ) {
 		common->Printf( "q3Convert: implicit image material %s (native relighting approximation)\n",
 						plan.stages[ 0 ].image );
+	}
+	if ( plan.sourceSky ) {
+		return ExportSkyMaterial( assets, source, shaderBytes, plan, otherHeld, stem, nativeName, owned, remainingWork,
+								  remainingOutput, remainingImageWork, settings );
 	}
 	const uint64_t bookkeeping = uint64_t( plan.stages.Num( ) ) * 512 + uint64_t( owned.Num( ) );
 	if ( bookkeeping > remainingWork ) {
@@ -330,8 +615,9 @@ static void ConvertMaterial( const idCmdArgs &args ) {
 	uint64_t					 remainingWork = materialSettings_t( ).limits.maximumReferences;
 	remainingWork -= library.IsValid( ) ? library.Diagnostic( ).references : source.Diagnostic( ).references;
 	uint64_t remainingOutput = 512u * 1024u * 1024u;
+	uint64_t remainingImageWork = 512u * 1024u * 1024u;
 	ExportMaterial( assets, source, shaderBytes, shader, libraryExtra, args.Argv( 5 ), nativeName, owned, remainingWork,
-					remainingOutput, implicitImage );
+					remainingOutput, remainingImageWork, implicitImage );
 }
 
 static void ShaderInfo( const idCmdArgs &args ) {
@@ -654,6 +940,7 @@ static void ExportLitScene( const bspView_t &bsp, const unsigned char *bytes, in
 	}
 	uint64_t			 remainingWork	 = limits.maximumReferences - initialWork;
 	uint64_t			 remainingOutput = 512u * 1024u * 1024u;
+	uint64_t			 remainingImageWork = 512u * 1024u * 1024u;
 	idList<idStr>		 names;
 	idList<idStr>		 implicitKeys;
 	idList<const char *> bindings;
@@ -774,7 +1061,7 @@ static void ExportLitScene( const bspView_t &bsp, const unsigned char *bytes, in
 			success							  = ExportMaterial(
 				assets, file != NULL ? file->view : implicitSource, file != NULL ? file->bytes : implicitBytes,
 				definition != NULL ? definition->shader : -1, other, materialStem, names[ i ], owned, remainingWork,
-				remainingOutput, definition == NULL ? shader.name : NULL, &shader );
+				remainingOutput, remainingImageWork, definition == NULL ? shader.name : NULL, &shader );
 			if ( success ) {
 				nameStorage += uint64_t( names[ i ].Allocated( ) );
 				if ( selected >= 0 ) {
