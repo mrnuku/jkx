@@ -134,6 +134,16 @@ static bool Blend( const shaderView_t &source, int &cursor, int end, materialSta
 	return true;
 }
 
+static const char *WaveName( materialWave_t::kind_t kind ) {
+	const char *names[] = { "", "sin", "noise", "square", "triangle", "sawtooth", "inversesawtooth" };
+	return kind >= materialWave_t::NONE && kind <= materialWave_t::INVERSE_SAW ? names[ kind ] : NULL;
+}
+
+static const char *WaveSuffix( materialWave_t::kind_t kind ) {
+	const char *names[] = { "", "", "_waveNoise", "_waveSquare", "_waveTriangle", "_waveSaw", "_waveInverseSaw" };
+	return kind >= materialWave_t::NOISE && kind <= materialWave_t::INVERSE_SAW ? names[ kind ] : NULL;
+}
+
 static bool Stage( const shaderView_t &source, int index, const materialSettings_t &settings, materialStage_t &stage,
 				   materialDiagnostic_t &diagnostic, int &approximations ) {
 	stage							  = materialStage_t( );
@@ -205,10 +215,17 @@ static bool Stage( const shaderView_t &source, int index, const materialSettings
 				if ( source.Equal( cursor, "wave" ) ) {
 					++cursor;
 					materialWave_t &wave = rgb ? stage.rgbWave : stage.alphaWave;
-					if ( cursor >= end || ( !source.Equal( cursor, "sin" ) && !source.Equal( cursor, "noise" ) ) ) {
+					for ( int kind = materialWave_t::SIN; cursor < end && kind <= materialWave_t::INVERSE_SAW;
+						  ++kind ) {
+						if ( source.Equal( cursor, WaveName( static_cast<materialWave_t::kind_t>( kind ) ) ) ) {
+							wave.kind = static_cast<materialWave_t::kind_t>( kind );
+							break;
+						}
+					}
+					if ( wave.kind == materialWave_t::NONE ) {
 						return Fail( source, diagnostic, MATERIAL_UNSUPPORTED, cursor );
 					}
-					wave.kind = source.Equal( cursor++, "sin" ) ? materialWave_t::SIN : materialWave_t::NOISE;
+					++cursor;
 					for ( int value = 0; value < 4; ++value ) {
 						if ( cursor >= end || !source.Number( cursor++, wave.values[ value ] ) ||
 							 wave.values[ value ] < -1000000 || wave.values[ value ] > 1000000 ) {
@@ -392,11 +409,19 @@ public:
 			Scalar( wave.values[ 3 ] );
 		} else {
 			Text( nativeName );
-			Text( "_waveNoise[ ( time + " );
-			Scalar( wave.values[ 2 ] );
-			Text( " ) * " );
-			Scalar( wave.values[ 3 ] );
-			Text( " / 256" );
+			Text( WaveSuffix( wave.kind ) );
+			if ( wave.kind == materialWave_t::NOISE ) {
+				Text( "[ ( time + " );
+				Scalar( wave.values[ 2 ] );
+				Text( " ) * " );
+				Scalar( wave.values[ 3 ] );
+				Text( " / 256" );
+			} else {
+				Text( "[ " );
+				Scalar( wave.values[ 2 ] );
+				Text( " + time * " );
+				Scalar( wave.values[ 3 ] );
+			}
 		}
 		Text( " ] ]\n" );
 	}
@@ -738,7 +763,7 @@ bool WriteMaterial( const shaderView_t &source, const materialPlan_t &plan, cons
 		}
 		for ( int channel = 0; channel < 2; ++channel ) {
 			const materialWave_t &wave = channel == 0 ? stage.rgbWave : stage.alphaWave;
-			if ( wave.kind < materialWave_t::NONE || wave.kind > materialWave_t::NOISE ||
+			if ( wave.kind < materialWave_t::NONE || wave.kind > materialWave_t::INVERSE_SAW ||
 				 ( wave.kind != materialWave_t::NONE && ( channel == 0 ? stage.constantRgb : stage.constantAlpha ) ) ) {
 				return Fail( source, diagnostic, MATERIAL_BAD_SOURCE, -1 );
 			}
@@ -789,31 +814,47 @@ bool WriteMaterial( const shaderView_t &source, const materialPlan_t &plan, cons
 		return false;
 	}
 	bool waves = false;
-	bool noise = false;
+	bool tables[ materialWave_t::INVERSE_SAW + 1 ] = { false };
 	for ( int i = 0; i < plan.stages.Num( ); ++i ) {
 		waves = waves || plan.stages[ i ].rgbWave.kind != materialWave_t::NONE ||
 				plan.stages[ i ].alphaWave.kind != materialWave_t::NONE;
-		noise = noise || plan.stages[ i ].rgbWave.kind == materialWave_t::NOISE ||
-				plan.stages[ i ].alphaWave.kind == materialWave_t::NOISE;
+		tables[ plan.stages[ i ].rgbWave.kind ]	  = true;
+		tables[ plan.stages[ i ].alphaWave.kind ] = true;
 	}
 	if ( waves ) {
 		out.Text( "table " );
 		out.Text( nativeName );
 		out.Text( "_waveClamp { clamp { 0, 1 } }\n" );
 	}
-	if ( noise ) {
+	for ( int table = materialWave_t::NOISE; table <= materialWave_t::INVERSE_SAW; ++table ) {
+		if ( !tables[ table ] ) {
+			continue;
+		}
 		out.Text( "table " );
 		out.Text( nativeName );
-		out.Text( "_waveNoise { { " );
+		out.Text( WaveSuffix( static_cast<materialWave_t::kind_t>( table ) ) );
+		out.Text( table == materialWave_t::NOISE ? " { { " : " { snap { " );
 		idRandom random( 0x31415926 );
-		for ( int i = 0; i < 256; ++i ) {
+		const int count = table == materialWave_t::NOISE ? 256 : 1024;
+		for ( int i = 0; i < count; ++i ) {
 			if ( !Poll( source, settings, diagnostic, -1 ) ) {
 				return false;
 			}
 			if ( i != 0 ) {
 				out.Text( ", " );
 			}
-			out.Scalar( random.CRandomFloat( ) );
+			const float phase = float( i ) / 1024.0f;
+			float		value;
+			if ( table == materialWave_t::NOISE ) {
+				value = random.CRandomFloat( );
+			} else if ( table == materialWave_t::SQUARE ) {
+				value = i < 512 ? 1.0f : -1.0f;
+			} else if ( table == materialWave_t::TRIANGLE ) {
+				value = i < 256 ? phase * 4 : ( i < 768 ? 2 - phase * 4 : phase * 4 - 4 );
+			} else {
+				value = table == materialWave_t::SAW ? phase : 1 - phase;
+			}
+			out.Scalar( value );
 		}
 		out.Text( " } }\n" );
 	}
