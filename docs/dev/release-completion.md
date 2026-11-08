@@ -8,6 +8,12 @@ See [player release status](../user/release-status.md).
 
 ## JKX rebuild formatting foundation, developer-only
 
+The native converter now retains water/forcefield intent and converts a bounded
+sinusoidal surface motion to native Q4 normal expansion. Bake-only vertex-shadow
+flags do not disable live shadows. Fixture and parser checks pass; rendered water,
+fluid gameplay and forcefield reflection remain unqualified. See
+[surface-policy evidence](q3-converter-native-fluid-materials.md).
+
 Native Raven material conversion now supports ordered texture motion through
 Q4's own matrices, with explicit approximation limits for scrolling/turbulence.
 Native UV evaluation and converter/compiler fixtures pass. This remains a

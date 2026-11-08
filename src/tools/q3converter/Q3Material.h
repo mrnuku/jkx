@@ -84,6 +84,13 @@ struct materialStage_t {
 };
 
 struct materialPlan_t {
+	bool					sourceForcefield		  = false;
+	bool					sourceWater				  = false;
+	bool					sourceNoVertexShadows	  = false;
+	bool					sourceSeeThroughSort	  = false;
+	bool					sourceWaveDeform		  = false;
+	float					sourceWaveSpread		  = 0;
+	float					sourceWave[ 4 ]			  = { 0, 0, 0, 0 };
 	float					sourceTessellationSize	  = -1;
 	bool					nativeSpecular			  = false;
 	float					specularColor[ 3 ]		  = { 0.1f, 0.1f, 0.1f };

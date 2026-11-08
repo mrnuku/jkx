@@ -284,6 +284,42 @@ int MaterialFixtures( ) {
 		Check( !PlanMaterial( source, i, settings, plan, diagnostic ) && !plan.valid,
 			   "UV bound, invalid scalar, unsupported modifier or bad hint accepted" );
 	}
+	const unsigned char fluids[] =
+		"textures/force {\nsurfaceparm forcefield\n{map a.tga}\n}\n"
+		"textures/water {\nsurfaceparm water\nq3map_novertexshadows\nsort seeThrough\n"
+		"deformvertexes wave 100 sin 0 1 0 1\n{map $lightmap}\n{map a.tga blendFunc filter}\n}\n"
+		"textures/badwave {\ndeformvertexes wave 100 sin 0 nan 0 1\n{map a.tga}\n}\n"
+		"textures/duplicate {\ndeformvertexes wave 100 sin 0 1 0 1\n"
+		"deformvertexes wave 100 sin 0 1 0 1\n{map a.tga}\n}\n"
+		"textures/unsupportedwave {\ndeformvertexes wave 100 noise 0 1 0 1\n{map a.tga}\n}";
+	Check( source.Open( fluids, sizeof( fluids ) ) && PlanMaterial( source, 0, settings, plan, diagnostic ) &&
+			   plan.sourceForcefield && !plan.sourceWater && !plan.nonSolid && !plan.noShadows,
+		   "forcefield intent changed collision or shadows" );
+	Check( PlanMaterial( source, 1, settings, plan, diagnostic ) && plan.sourceWater && plan.nonSolid &&
+			   plan.sourceNoVertexShadows && plan.sourceSeeThroughSort && plan.sourceWaveDeform &&
+			   plan.sourceWaveSpread == 100 && plan.sourceWave[ 1 ] == 1 && !plan.noShadows,
+		   "water intent, temporal wave or baked-shadow policy lost" );
+	materialFile_t water;
+	Check( WriteMaterial( source, plan, "textures/test/water", images, water, settings, diagnostic ),
+		   "water material write failed" );
+	water.bytes.Append( 0 );
+	const char *waterText = reinterpret_cast<const char *>( water.bytes.Ptr( ) );
+	Check( strstr( waterText, "\nwater\n" ) && strstr( waterText, "sort medium\n" ) &&
+			   strstr( waterText, "deform expand ( 0 + 1 * sinTable[ 0 + time * 1 ] )" ) &&
+			   strstr( waterText, "nonsolid\n" ) && !strstr( waterText, "noShadows\n" ),
+		   "native water/deform/sort emission changed" );
+	plan.sourceWave[ 1 ] = 1000001;
+	materialFile_t invalidWave;
+	Check( !WriteMaterial( source, plan, "textures/test/bad", images, invalidWave, settings, diagnostic ) &&
+			   invalidWave.bytes.Num( ) == 0,
+		   "invalid mutable wave emitted partial data" );
+	for ( int i = 2; i < 5; ++i ) {
+		Check( !PlanMaterial( source, i, settings, plan, diagnostic ) && !plan.valid,
+			   "malformed, duplicate or unsupported deformation accepted" );
+	}
+	Check( PlanMaterial( source, 0, settings, plan, diagnostic ) && !plan.sourceWaveDeform && !plan.sourceWater &&
+			   !plan.sourceSeeThroughSort && !plan.sourceNoVertexShadows,
+		   "material source policies leaked between plans" );
 	if ( failures == 0 ) {
 		printf( "Native material fixtures passed\n" );
 	}
