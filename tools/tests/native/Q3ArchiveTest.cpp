@@ -1,8 +1,12 @@
 #include "src/tools/q3converter/Q3Archive.h"
 #include "src/tools/q3converter/Q3Shader.h"
+#include "src/tools/q3converter/Q3Material.h"
 #include "src/idlib/CryptoHash.h"
 
 using namespace q3converter;
+
+int MaterialFixtures( );
+int AssetFixture( const char *first, const char *second, const char *image );
 
 static bool Cancel( void *context ) {
 	int &remaining = *static_cast<int *>( context );
@@ -108,6 +112,25 @@ static int AuditShaders( archiveView_t &archive ) {
 				++otherLighting;
 			}
 		}
+		int				   planned			   = 0;
+		int				   deferred			   = 0;
+		char			   firstDiffuse[ 512 ] = { 0 };
+		materialSettings_t materialSettings;
+		materialSettings.limits.memoryLimit -= size_t( archive.MemoryBytes( ) );
+		materialPlan_t		 plan;
+		materialDiagnostic_t materialDiagnostic;
+		for ( int definition = 0; definition < shader.Count( ); ++definition ) {
+			if ( PlanMaterial( shader, definition, materialSettings, plan, materialDiagnostic ) ) {
+				++planned;
+				if ( firstDiffuse[ 0 ] == '\0' && plan.stages[ 0 ].diffuse ) {
+					shader.CopyToken( shader.Shader( definition )->nameToken, firstDiffuse, sizeof( firstDiffuse ) );
+				}
+			} else {
+				++deferred;
+			}
+		}
+		printf( ",\"materialPlans\":%d,\"deferredMaterials\":%d,\"firstDiffuse\":", planned, deferred );
+		PrintQuoted( firstDiffuse );
 		printf( ",\"definitions\":%d,\"stages\":%d,\"directives\":%d,\"tokens\":%d,\"surfaceLights\":%d,\"suns\":%d,"
 				"\"otherLighting\":%d,\"bytes\":%d,\"sha256\":\"",
 				shader.Count( ), shader.StageCount( ), shader.DirectiveCount( ), shader.TokenCount( ), surfaceLights,
@@ -124,6 +147,12 @@ static int AuditShaders( archiveView_t &archive ) {
 }
 
 int main( int argc, char **argv ) {
+	if ( argc == 2 && strcmp( argv[ 1 ], "--materials" ) == 0 ) {
+		return MaterialFixtures( );
+	}
+	if ( argc == 5 && strcmp( argv[ 1 ], "--assets" ) == 0 ) {
+		return AssetFixture( argv[ 2 ], argv[ 3 ], argv[ 4 ] );
+	}
 	if ( argc < 2 ) {
 		return 2;
 	}

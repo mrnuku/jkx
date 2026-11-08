@@ -1,0 +1,89 @@
+// Native lit-material planning and declaration output from retained Raven records.
+#ifndef __Q3_CONVERTER_MATERIAL_H__
+#define __Q3_CONVERTER_MATERIAL_H__
+#include "Q3Shader.h"
+class idFile;
+
+namespace q3converter {
+enum materialError_t {
+	MATERIAL_OK,
+	MATERIAL_BAD_SOURCE,
+	MATERIAL_UNSUPPORTED,
+	MATERIAL_MEMORY_LIMIT,
+	MATERIAL_WORK_LIMIT,
+	MATERIAL_CANCELLED,
+	MATERIAL_WRITE_ERROR,
+	MATERIAL_OUTPUT_LIMIT
+};
+
+enum materialBlend_t {
+	MATERIAL_OPAQUE,
+	MATERIAL_FILTER,
+	MATERIAL_ADD,
+	MATERIAL_ALPHA,
+	MATERIAL_ALPHA_ADD
+};
+
+enum materialAlpha_t {
+	MATERIAL_ALPHA_NONE,
+	MATERIAL_ALPHA_GE128,
+	MATERIAL_ALPHA_GT0,
+	MATERIAL_ALPHA_LT128
+};
+
+struct materialStage_t {
+	bool			sourceLightingDiffuse = false;
+	int				sourceStage			  = -1;
+	char			image[ 512 ]		  = { 0 };
+	materialBlend_t blend				  = MATERIAL_OPAQUE;
+	materialAlpha_t alphaTest			  = MATERIAL_ALPHA_NONE;
+	bool			clamp				  = false;
+	bool			glow				  = false;
+	bool			vertexColor			  = false;
+	bool			inverseVertexColor	  = false;
+	bool			depthWrite			  = false;
+	bool			diffuse				  = false;
+};
+
+struct materialPlan_t {
+	idList<materialStage_t> stages;
+	bool					valid				   = false;
+	bool					translucent			   = false;
+	bool					twoSided			   = false;
+	bool					noShadows			   = false;
+	bool					noMarks				   = false;
+	bool					nonSolid			   = false;
+	bool					noPicMip			   = false;
+	bool					noMipMaps			   = false;
+	int						sourceShader		   = -1;
+	int						excludedLightmapStages = 0;
+	int						retainedLightingLines  = 0;
+	int						editorOnlyLines		   = 0;
+	int						approximations		   = 0;
+	void Clear( );
+};
+
+struct materialDiagnostic_t {
+	materialError_t error		  = MATERIAL_OK;
+	int				token		  = -1;
+	int				line		  = 0;
+	uint64_t		references	  = 0;
+	uint64_t		requiredBytes = 0;
+	uint64_t		bytesWritten  = 0;
+};
+
+struct materialSettings_t {
+	bspSettings_t limits;
+	int			  maximumStages = 64;
+	uint64_t	  outputLimit	= 1024u * 1024u;
+};
+
+bool PlanMaterial( const shaderView_t &source, int shader, const materialSettings_t &settings, materialPlan_t &plan,
+				   materialDiagnostic_t &diagnostic );
+// Resolved native image names correspond one-to-one with plan.stages. Built-ins
+// use native _white; source lightmaps are never reused as runtime illumination.
+bool WriteMaterial( const shaderView_t &source, const materialPlan_t &plan, const char *nativeName,
+					const char *const *resolvedImages, idFile &file, const materialSettings_t &settings,
+					materialDiagnostic_t &diagnostic );
+} // namespace q3converter
+#endif
