@@ -308,7 +308,7 @@ int MaterialFixtures( ) {
 		"textures/noise {{map a.tga rgbGen wave noise 1 .5 0 10}}\n"
 		"textures/reset {{map a.tga rgbGen wave sin 1 1 0 1 rgbGen const (.2 .3 .4) alphaGen wave sin 1 1 0 1 alphaGen "
 		"identity}}\n"
-		"textures/unsupported {{map a.tga rgbGen wave triangle 1 1 0 1}}\n"
+		"textures/unsupported {{map a.tga rgbGen wave unsupported 1 1 0 1}}\n"
 		"textures/missing {{map a.tga rgbGen wave sin 1 1 0}}\n"
 		"textures/invalid {{map a.tga alphaGen wave sin 1 inf 0 1}}\n"
 		"textures/bounded {{map a.tga rgbGen wave noise 1000001 1 0 1}}\n"
@@ -345,6 +345,20 @@ int MaterialFixtures( ) {
 	for ( int i = 3; i < 8; ++i ) {
 		Check( !PlanMaterial( source, i, settings, plan, diagnostic ) && !plan.valid,
 			   "unsupported or malformed color wave accepted" );
+	}
+	const unsigned char periodicWaves[] = "textures/square {{map a.tga rgbGen wave square .5 .5 0 1}}\n"
+										  "textures/triangle {{map a.tga rgbGen wave triangle .5 .5 0 1}}\n"
+										  "textures/saw {{map a.tga rgbGen wave sawtooth 0 1 0 1}}\n"
+										  "textures/inverse {{map a.tga alphaGen wave inversesawtooth 0 1 .25 -1}}\n";
+	Check( source.Open( periodicWaves, sizeof( periodicWaves ) ), "periodic wave source invalid" );
+	for ( int i = 0; i < 4; ++i ) {
+		Check( PlanMaterial( source, i, settings, plan, diagnostic ), "periodic wave rejected" );
+		materialFile_t periodicFile;
+		Check( WriteMaterial( source, plan, "textures/test/periodic", images, periodicFile, settings, diagnostic ),
+			   "periodic table write failed" );
+		periodicFile.bytes.Append( 0 );
+		Check( strstr( reinterpret_cast<const char *>( periodicFile.bytes.Ptr( ) ), "{ snap {" ) != NULL,
+			   "periodic table lost discontinuities" );
 	}
 	const unsigned char fluids[] =
 		"textures/force {\nsurfaceparm forcefield\n{map a.tga}\n}\n"

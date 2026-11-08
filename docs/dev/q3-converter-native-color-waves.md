@@ -1,6 +1,6 @@
 # Native material colour waves
 
-JKX-R06 now converts `rgbGen wave` and `alphaGen wave` sine/noise forms to
+JKX-R06 now converts `rgbGen wave` and `alphaGen wave` sine, noise, square, triangle, sawtooth and inverse-sawtooth forms to
 ordinary Q4 stage expressions and generated native tables. RGB and alpha remain
 independent. Later generator declarations replace earlier state, including wave,
 constant and vertex policies. Unsupported waveforms fail explicitly.
@@ -49,3 +49,30 @@ Retail installations, preserved playable content, saves and historical branches
 remain unchanged. Generated tables, textures and raw reports remain ignored.
 Complete scene appearance, other waveforms, lighting export, visibility,
 campaign play and native Linux/macOS execution remain open.
+
+## Periodic source tables
+
+Square, triangle, sawtooth and inverse-sawtooth now export material-scoped native
+snap tables with all 1,024 source-period samples. Square stays at +1 for the first
+half and -1 for the second. Triangle uses the authored four linear quarters;
+saw ramps from 0 to 1023/1024, and inverse saw reverses those values. Snap lookup
+preserves discontinuities rather than interpolating across a wrap or square edge.
+They use the source periodic timing `phase + time * frequency`.
+
+The generated values match Raven's table construction, but native lookup floors
+and wraps negative indices while Raven truncates its scaled index toward zero.
+At negative fractional phases this can select the adjacent sample; a step edge
+can therefore differ by one 1/1024-cycle bin. Native byte/gain differences above
+also remain. This is a native-table conversion, not an original-engine emulator.
+
+Units and the hidden native harness pass. Every generated periodic table value
+is checked independently, and 32 additional expression cases cover phase,
+negative frequency/time, wrap and points either side of a step. The expanded
+harness writes one generated command CFG instead of exceeding the engine's
+64-startup-command limit; conversion/evaluation remains one session, followed by
+the existing separate compiler check. The overflowed preliminary run is not
+qualification evidence. Fresh material clangd diagnostics are clean.
+
+The repeated read-only retail audit passes all archives and both libraries.
+Planning now supports 2,770 of 4,668 records, with 1,898 explicitly deferred.
+This supersedes the earlier coverage count, not the full-scene qualification gate.
