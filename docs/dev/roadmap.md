@@ -1736,14 +1736,40 @@ OpenGL cull-state correction, are reviewed independently on
 `feature/engine-fixes` before entering JKX. Creating the branches does not qualify
 or import those fixes.
 
+Branch ownership and port order: `feature/build-tooling` owns compiler/Python/
+analysis support; `feature/engine-fixes` owns reusable engine corrections. Both
+start at `ef29a3c2`. Integrate their qualified commits into `jkx`, then root
+`feature/jkx-mod` at that foundation. `feature/q3-converter` starts at the common
+baseline and merges required tooling/engine dependencies. Root
+`feature/jkx-gameplay` at the real mod foundation once available. Port mod loading,
+geometry/collision/materials/visibility, lighting/models/animation/audio, player
+rules, then NPC/scripts/persistence and the complete two-map Kejim route.
+
+The complete `codex/jkx-lighting-experiments` tip `2eb601cf` remains in rebuild
+scope alongside `feature/jkx`; do not exclude its lighting changes. Rebuild native
+grid support, authored static/surface/sun/ambient export, shared projector ray
+trimming and plane fitting, attenuation fixes, light tags/subgroups and diagnostic
+controls in their owning converter/engine/mod components. Retain source identity
+and each original qualification limitation. Carry experimental choices as explicit
+profiles where appropriate; no wholesale merge or unmeasured lighting reset.
+
 - [x] **JKX-R01 - P1, formatting foundation.** Derive a clang-format profile
   from legacy id/Raven code, record explicit-type and expanded-statement rules
   in AGENTS.md, and supply a small before/after specimen. Qualified with
   clang-format 22.1.3: configuration, fixed-point formatting, C++20 syntax and
   token equivalence. No upstream source or gameplay code has been restyled.
   The supporting contract is [C/C++ style](cpp-style.md).
-- [ ] **JKX-R02 - P1, analysis baseline.** Connect clangd-resolverator to a fresh
-  Meson compilation database and qualify selected-file checks before rebuilding.
+- [x] **JKX-R02 - P1, analysis baseline.** Connect the warm `jkx` resolverator
+  service to a fresh Meson compile_commands.json. Windows clang-cl 22.1.3 Release
+  builds passed for client/server, GL renderer and both game DLLs. Four selected
+  engine/game/tool files have zero fresh diagnostic errors; existing warnings
+  and 35 unbuilt generated test inputs remain explicitly outside this gate.
+  Meson discovery and versioned diagnostic refresh are tested in resolverator.
+  The portable Python build entry point passes focused dispatch/failure tests
+  and the Windows incremental build; legacy shell/editor callers remain intact
+  for incremental migration. Native Linux/macOS builds remain outside this gate.
+  See [build and checker evidence](clangd-workflow.md). This does not qualify
+  every translation unit, other render backends or the rebuilt JKX runtime.
 - [ ] **JKX-R03 - P1, shared engine fixes.** Rebuild independently justified
   engine changes from the reference branches with scoped regression evidence;
   keep converter/game-specific changes on JKX.
