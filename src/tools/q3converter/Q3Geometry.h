@@ -49,6 +49,17 @@ struct surfaceMesh_t {
 	void Clear( );
 };
 
+struct fogVolume_t {
+	bspFog_t   source;
+	float	   bounds[ 2 ][ 3 ];
+	bspPlane_t entryPlane;
+	bool	   global;
+	bool	   hasEntryPlane;
+};
+
+// Returns Raven's render bounds and the source outward entry plane.
+bool DecodeFogVolume( const bspView_t &bsp, int index, fogVolume_t &out );
+
 struct collisionPolicy_t {
 	bool blocksPlayers;
 	bool blocksActors;

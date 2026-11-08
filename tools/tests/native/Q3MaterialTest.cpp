@@ -476,6 +476,17 @@ int MaterialFixtures( ) {
 		Check( accepted == ( stages == 4 ) && ( !accepted || MaterialImageCount( plan ) == 128 ),
 			   "expanded image-stage limit ignored" );
 	}
+	const unsigned char fogShaders[] = "textures/fog {\nsurfaceparm fog\nfogparms ( .5 .75 1 ) 4000\n}\n"
+									   "textures/badfog {\nsurfaceparm fog\nfogparms ( 0 0 1 ) -1\n}\n";
+	Check( source.Open( fogShaders, sizeof( fogShaders ) ) && PlanMaterial( source, 0, settings, plan, diagnostic ) &&
+			   plan.sourceFog && plan.fogColor[ 0 ] == .5f && plan.fogColor[ 1 ] == .75f && plan.fogDepth == 4000 &&
+			   plan.stages.Num( ) == 0,
+		   "fog parameters lost" );
+	materialFile_t fogOutput;
+	Check( !WriteMaterial( source, plan, "textures/test/fog", images, 2, fogOutput, settings, diagnostic ) &&
+			   fogOutput.bytes.Num( ) == 0,
+		   "fog emitted as ordinary surface material" );
+	Check( !PlanMaterial( source, 1, settings, plan, diagnostic ), "negative fog depth accepted" );
 	const unsigned char spriteShader[] =
 		"textures/sprite {\ndeformVertexes autoSprite\n{map a.tga blendFunc add alphaFunc GE128}\n}\n";
 	Check( source.Open( spriteShader, sizeof( spriteShader ) ) &&

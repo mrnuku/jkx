@@ -110,6 +110,12 @@ struct bspModel_t {
 	int	  brushCount;
 };
 
+struct bspFog_t {
+	char shader[ 65 ];
+	int	 brush;
+	int	 visibleSide;
+};
+
 struct bspBrush_t {
 	int firstSide;
 	int sideCount;
@@ -138,6 +144,7 @@ public:
 	bool ReadShader( int index, bspShader_t &out ) const;
 	bool ReadPlane( int index, bspPlane_t &out ) const;
 	bool ReadModel( int index, bspModel_t &out ) const;
+	bool ReadFog( int index, bspFog_t &out ) const;
 	bool ReadBrush( int index, bspBrush_t &out ) const;
 	bool ReadBrushSide( int index, bspBrushSide_t &out ) const;
 	bool ReadIndex( int index, int &out ) const;

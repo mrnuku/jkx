@@ -229,6 +229,20 @@ bool bspView_t::ValidateReferences( ) {
 			return Fail( BSP_BAD_REFERENCE, LUMP_BRUSH_SIDES, i );
 		}
 	}
+	for ( int i = 0; i < RecordCount( LUMP_FOGS ); ++i ) {
+		if ( !Poll( i ) ) {
+			return false;
+		}
+		const unsigned char *p	   = Record( LUMP_FOGS, i );
+		const int			 brush = Integer( p + 64 );
+		const int			 side  = Integer( p + 68 );
+		if ( p[ 0 ] == 0 || brush < -1 || side < -1 || ( brush == -1 && side != -1 ) ||
+			 ( brush >= 0 &&
+			   ( !Range( brush, 1, RecordCount( LUMP_BRUSHES ) ) || Integer( Record( LUMP_BRUSHES, brush ) + 4 ) < 6 ||
+				 side >= Integer( Record( LUMP_BRUSHES, brush ) + 4 ) ) ) ) {
+			return Fail( BSP_BAD_REFERENCE, LUMP_FOGS, i );
+		}
+	}
 	for ( int i = 0; i < RecordCount( LUMP_LIGHT_ARRAY ); ++i ) {
 		if ( !Poll( i ) ) {
 			return false;
@@ -506,6 +520,18 @@ bool bspView_t::ReadModel( int index, bspModel_t &out ) const {
 	out.surfaceCount = Integer( p + 28 );
 	out.firstBrush	 = Integer( p + 32 );
 	out.brushCount	 = Integer( p + 36 );
+	return true;
+}
+
+bool bspView_t::ReadFog( int index, bspFog_t &out ) const {
+	if ( !valid || !Range( index, 1, RecordCount( LUMP_FOGS ) ) ) {
+		return false;
+	}
+	const unsigned char *p = Record( LUMP_FOGS, index );
+	memcpy( out.shader, p, 64 );
+	out.shader[ 64 ] = '\0';
+	out.brush		 = Integer( p + 64 );
+	out.visibleSide	 = Integer( p + 68 );
 	return true;
 }
 
