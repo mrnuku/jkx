@@ -7,7 +7,7 @@ diffuse and specular interaction stages into that order.
 
 The command runs inside the renderer module, uses the material's existing
 expression evaluator, and reports a text `UV_RESULT` containing stage, time and
-transformed coordinates. It changes no rendering algorithm, module interface,
+transformed coordinates and evaluated RGBA stage multipliers. It changes no rendering algorithm, module interface,
 material or runtime setting. Entity and global shader parameters are zero;
 sound-dependent expressions are also evaluated as zero. This deliberately
 controlled diagnostic does not reproduce a live entity or view's parameters.
@@ -29,3 +29,13 @@ is maintained on `feature/q3-converter`; no retail assets are included here.
 
 Linux/macOS execution and other renderer backends remain unqualified. Existing
 playable runtime files, saves and lighting content are unchanged.
+
+The diagnostic also rejects nonfinite evaluated colour registers. Reported RGBA
+values precede image sampling, vertex colour modulation, native light response,
+framebuffer blending and display transforms. They verify native expression
+values, not rendered pixel colours. The additional fields preserve the existing
+stage/time/UV result prefix for current fixture parsers.
+
+The RGBA extension passes a hidden native expression fixture at zero, positive
+and negative times, including lower/upper clamping and independent alpha.
+These are four controlled CPU expression checks, not rendered qualification.

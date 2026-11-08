@@ -303,6 +303,49 @@ int MaterialFixtures( ) {
 		Check( !PlanMaterial( source, i, settings, plan, diagnostic ) && !plan.valid,
 			   "unsupported or malformed stretch accepted" );
 	}
+	const unsigned char colorWaves[] =
+		"textures/wave {{map a.tga rgbGen wave sin .5 .75 0 1 alphaGen wave sin .5 .5 -.25 1}}\n"
+		"textures/noise {{map a.tga rgbGen wave noise 1 .5 0 10}}\n"
+		"textures/reset {{map a.tga rgbGen wave sin 1 1 0 1 rgbGen const (.2 .3 .4) alphaGen wave sin 1 1 0 1 alphaGen "
+		"identity}}\n"
+		"textures/unsupported {{map a.tga rgbGen wave triangle 1 1 0 1}}\n"
+		"textures/missing {{map a.tga rgbGen wave sin 1 1 0}}\n"
+		"textures/invalid {{map a.tga alphaGen wave sin 1 inf 0 1}}\n"
+		"textures/bounded {{map a.tga rgbGen wave noise 1000001 1 0 1}}\n"
+		"textures/environment {{map a.tga}{map b.tga blendFunc add tcGen environment rgbGen wave sin 1 1 0 1}}\n";
+	Check( source.Open( colorWaves, sizeof( colorWaves ) ) && PlanMaterial( source, 0, settings, plan, diagnostic ) &&
+			   plan.stages[ 0 ].rgbWave.kind == materialWave_t::SIN &&
+			   plan.stages[ 0 ].alphaWave.kind == materialWave_t::SIN,
+		   "independent RGB/alpha waves lost" );
+	materialFile_t waveFile;
+	Check( WriteMaterial( source, plan, "textures/test/wave", images, waveFile, settings, diagnostic ),
+		   "color wave write failed" );
+	waveFile.bytes.Append( 0 );
+	Check( strstr( reinterpret_cast<const char *>( waveFile.bytes.Ptr( ) ), "_waveClamp { clamp { 0, 1 } }" ) != NULL,
+		   "wave clamping table missing" );
+	Check( PlanMaterial( source, 1, settings, plan, diagnostic ) &&
+			   plan.stages[ 0 ].rgbWave.kind == materialWave_t::NOISE,
+		   "noise wave rejected" );
+	materialFile_t noiseFile;
+	materialFile_t repeatedNoise;
+	Check( WriteMaterial( source, plan, "textures/test/noise", images, noiseFile, settings, diagnostic ) &&
+			   WriteMaterial( source, plan, "textures/test/noise", images, repeatedNoise, settings, diagnostic ) &&
+			   noiseFile.bytes.Num( ) == repeatedNoise.bytes.Num( ) &&
+			   memcmp( noiseFile.bytes.Ptr( ), repeatedNoise.bytes.Ptr( ), noiseFile.bytes.Num( ) ) == 0,
+		   "noise table export is nondeterministic" );
+	plan.stages[ 0 ].rgbWave.values[ 2 ] = 2000000;
+	materialFile_t invalidColorWave;
+	Check( !WriteMaterial( source, plan, "textures/test/noise", images, invalidColorWave, settings, diagnostic ) &&
+			   invalidColorWave.bytes.Num( ) == 0,
+		   "mutated invalid wave wrote output" );
+	Check( PlanMaterial( source, 2, settings, plan, diagnostic ) && plan.stages[ 0 ].constantRgb &&
+			   plan.stages[ 0 ].rgbWave.kind == materialWave_t::NONE &&
+			   plan.stages[ 0 ].alphaWave.kind == materialWave_t::NONE,
+		   "later generators did not replace wave state" );
+	for ( int i = 3; i < 8; ++i ) {
+		Check( !PlanMaterial( source, i, settings, plan, diagnostic ) && !plan.valid,
+			   "unsupported or malformed color wave accepted" );
+	}
 	const unsigned char fluids[] =
 		"textures/force {\nsurfaceparm forcefield\n{map a.tga}\n}\n"
 		"textures/water {\nsurfaceparm water\nq3map_novertexshadows\nsort seeThrough\n"

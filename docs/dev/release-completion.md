@@ -6,6 +6,13 @@ Later implementation and validation entries below are unreleased development
 work. Historical CI/publication success does not restore the withdrawn release.
 See [player release status](../user/release-status.md).
 
+## Native material expression diagnostics, developer-only
+
+The read-only material UV diagnostic also reports evaluated RGBA multipliers.
+Four controlled native-expression checks pass, including colour clamping and
+independent alpha. It makes no rendering changes; see
+[diagnostic evidence](renderer-material-uv-diagnostic.md).
+
 ## Bounded JPEG loading, unreleased
 
 Progressive and grayscale JPEG textures can now load through the native image
@@ -21,6 +28,11 @@ alpha handling. CPU fixtures and native converter sky export/upload checks pass;
 rendered sky qualification remains open. The ordinary runtime TGA loader is unchanged.
 
 ## JKX rebuild formatting foundation, developer-only
+
+The native converter preserves supported animated material colour and alpha
+through Q4 expressions. Sine and deterministic noise approximations pass native
+value checks; full-map and rendered appearance remain open. See
+[colour-wave evidence](q3-converter-native-color-waves.md).
 
 Native conversion now supports authored sinusoidal texture stretching around
 the UV centre, with a safe exact-zero frame policy. Native coordinate checks

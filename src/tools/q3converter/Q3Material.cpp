@@ -1,4 +1,6 @@
 #include "Q3Material.h"
+#include "../../idlib/math/Math.h" // IWYU pragma: keep (Random.h prerequisite)
+#include "../../idlib/math/Random.h"
 #include "Q3Archive.h"
 
 namespace q3converter {
@@ -186,6 +188,7 @@ static bool Stage( const shaderView_t &source, int index, const materialSettings
 				const bool rgb = source.Equal( key, "rgbgen" );
 				if ( rgb ) {
 					stage.constantRgb = false;
+					stage.rgbWave	  = materialWave_t( );
 					for ( int channel = 0; channel < 3; ++channel ) {
 						stage.color[ channel ] = 1;
 					}
@@ -194,11 +197,27 @@ static bool Stage( const shaderView_t &source, int index, const materialSettings
 					stage.sourceLightingDiffuse = false;
 				} else {
 					stage.constantAlpha = false;
+					stage.alphaWave		= materialWave_t( );
 					stage.color[ 3 ]	= 1;
 					alphaVertex	 = false;
 					alphaInverse = false;
 				}
-				if ( source.Equal( cursor, "const" ) ) {
+				if ( source.Equal( cursor, "wave" ) ) {
+					++cursor;
+					materialWave_t &wave = rgb ? stage.rgbWave : stage.alphaWave;
+					if ( cursor >= end || ( !source.Equal( cursor, "sin" ) && !source.Equal( cursor, "noise" ) ) ) {
+						return Fail( source, diagnostic, MATERIAL_UNSUPPORTED, cursor );
+					}
+					wave.kind = source.Equal( cursor++, "sin" ) ? materialWave_t::SIN : materialWave_t::NOISE;
+					for ( int value = 0; value < 4; ++value ) {
+						if ( cursor >= end || !source.Number( cursor++, wave.values[ value ] ) ||
+							 wave.values[ value ] < -1000000 || wave.values[ value ] > 1000000 ) {
+							return Fail( source, diagnostic, MATERIAL_BAD_SOURCE, key );
+						}
+					}
+					++approximations;
+					continue;
+				} else if ( source.Equal( cursor, "const" ) ) {
 					++cursor;
 					if ( rgb && ( cursor >= end || source.Token( cursor++ )->kind != SHADER_LPAREN ) ) {
 						return Fail( source, diagnostic, MATERIAL_BAD_SOURCE, key );
@@ -357,6 +376,29 @@ public:
 			}
 		}
 		return Text( text );
+	}
+
+	void Wave( const materialWave_t &wave, const char *nativeName ) {
+		Text( nativeName );
+		Text( "_waveClamp[ " );
+		Scalar( wave.values[ 0 ] );
+		Text( " + " );
+		Scalar( wave.values[ 1 ] );
+		Text( " * " );
+		if ( wave.kind == materialWave_t::SIN ) {
+			Text( "sinTable[ " );
+			Scalar( wave.values[ 2 ] );
+			Text( " + time * " );
+			Scalar( wave.values[ 3 ] );
+		} else {
+			Text( nativeName );
+			Text( "_waveNoise[ ( time + " );
+			Scalar( wave.values[ 2 ] );
+			Text( " ) * " );
+			Scalar( wave.values[ 3 ] );
+			Text( " / 256" );
+		}
+		Text( " ] ]\n" );
 	}
 
 private:
@@ -560,6 +602,7 @@ bool PlanMaterial( const shaderView_t &source, int shader, const materialSetting
 		if ( stage.environment ) {
 			if ( kept == 0 || plan.replacedEnvironmentStages != 0 || stage.glow || stage.vertexColor ||
 				 stage.inverseVertexColor || stage.depthWrite || stage.alphaTest != MATERIAL_ALPHA_NONE ||
+				 stage.rgbWave.kind != materialWave_t::NONE || stage.alphaWave.kind != materialWave_t::NONE ||
 				 ( stage.blend != MATERIAL_ADD && stage.blend != MATERIAL_ALPHA_ADD ) ) {
 				return Fail( source, diagnostic, MATERIAL_UNSUPPORTED,
 							 source.Directive( source.Stage( i )->firstDirective )->firstToken );
@@ -693,6 +736,19 @@ bool WriteMaterial( const shaderView_t &source, const materialPlan_t &plan, cons
 				 stage.destinationFactor == FACTOR_SRC_ALPHA_SATURATE ) ) ) {
 			return Fail( source, diagnostic, MATERIAL_BAD_SOURCE, -1 );
 		}
+		for ( int channel = 0; channel < 2; ++channel ) {
+			const materialWave_t &wave = channel == 0 ? stage.rgbWave : stage.alphaWave;
+			if ( wave.kind < materialWave_t::NONE || wave.kind > materialWave_t::NOISE ||
+				 ( wave.kind != materialWave_t::NONE && ( channel == 0 ? stage.constantRgb : stage.constantAlpha ) ) ) {
+				return Fail( source, diagnostic, MATERIAL_BAD_SOURCE, -1 );
+			}
+			for ( int value = 0; value < 4; ++value ) {
+				if ( !bspView_t::FloatIsFinite( wave.values[ value ] ) || wave.values[ value ] < -1000000 ||
+					 wave.values[ value ] > 1000000 ) {
+					return Fail( source, diagnostic, MATERIAL_BAD_SOURCE, -1 );
+				}
+			}
+		}
 		for ( int channel = 0; channel < 4; ++channel ) {
 			if ( !bspView_t::FloatIsFinite( stage.color[ channel ] ) || stage.color[ channel ] < 0 ||
 				 stage.color[ channel ] > 1 ) {
@@ -731,6 +787,35 @@ bool WriteMaterial( const shaderView_t &source, const materialPlan_t &plan, cons
 	if ( !Poll( source, settings, diagnostic,
 				plan.implicitImage ? -1 : source.Shader( plan.sourceShader )->nameToken ) ) {
 		return false;
+	}
+	bool waves = false;
+	bool noise = false;
+	for ( int i = 0; i < plan.stages.Num( ); ++i ) {
+		waves = waves || plan.stages[ i ].rgbWave.kind != materialWave_t::NONE ||
+				plan.stages[ i ].alphaWave.kind != materialWave_t::NONE;
+		noise = noise || plan.stages[ i ].rgbWave.kind == materialWave_t::NOISE ||
+				plan.stages[ i ].alphaWave.kind == materialWave_t::NOISE;
+	}
+	if ( waves ) {
+		out.Text( "table " );
+		out.Text( nativeName );
+		out.Text( "_waveClamp { clamp { 0, 1 } }\n" );
+	}
+	if ( noise ) {
+		out.Text( "table " );
+		out.Text( nativeName );
+		out.Text( "_waveNoise { { " );
+		idRandom random( 0x31415926 );
+		for ( int i = 0; i < 256; ++i ) {
+			if ( !Poll( source, settings, diagnostic, -1 ) ) {
+				return false;
+			}
+			if ( i != 0 ) {
+				out.Text( ", " );
+			}
+			out.Scalar( random.CRandomFloat( ) );
+		}
+		out.Text( " } }\n" );
 	}
 	out.Text( nativeName );
 	out.Text( "\n{\n" );
@@ -841,6 +926,14 @@ bool WriteMaterial( const shaderView_t &source, const materialPlan_t &plan, cons
 		}
 		if ( stage.inverseVertexColor ) {
 			out.Text( "inverseVertexColor\n" );
+		}
+		if ( stage.rgbWave.kind != materialWave_t::NONE ) {
+			out.Text( "rgb " );
+			out.Wave( stage.rgbWave, nativeName );
+		}
+		if ( stage.alphaWave.kind != materialWave_t::NONE ) {
+			out.Text( "alpha " );
+			out.Wave( stage.alphaWave, nativeName );
 		}
 		if ( stage.constantRgb ) {
 			const char *components[ 3 ] = { "red ", "green ", "blue " };
