@@ -1886,6 +1886,13 @@ profiles where appropriate; no wholesale merge or unmeasured lighting reset.
   Kejim probes now reach unsupported glass blend/detail operations; full scenes
   and rendered qualification remain open. See
   [surface metadata evidence](q3-converter-native-surfaces.md).
+  Native material conversion now retains supported explicit blends and constant
+  channels, enables detail stages and folds supported environment overlays into
+  one native specular profile. Unit/engine fixtures and real security-glass/floor
+  parser checks pass; retail planning supports 1,699 definition records. Kejim
+  probes now reach unsupported texture modifiers and tessellation metadata;
+  rendered/full-scene qualification remains open. See
+  [material effects evidence](q3-converter-native-effects.md).
 
 ## Plan archive and traceability
 

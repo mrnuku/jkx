@@ -104,6 +104,7 @@ public:
 	const char *TokenData( int index ) const;
 	bool CopyToken( int index, char *out, int capacity ) const;
 	bool Equal( int index, const char *text ) const;
+	bool Number( int index, float &value ) const;
 	// Enumerate matches explicitly; this view does not impose library precedence.
 	int FindShader( const char *name, int after = -1 ) const;
 	int FindDirective( int shader, int stage, const char *name, int after = -1 ) const;

@@ -78,6 +78,11 @@ feedback and bake-only intent. This keeps metal classifications and contact
 flags separate from opacity and native lighting. Engine fixtures and the retail
 planning audit pass; audible gameplay feedback and complete retail scenes remain
 unqualified. Existing playable content is preserved.
+The native converter now preserves supported glass blends and constant channels,
+and translates selected environment overlays into a conservative Q4 specular
+profile. Native fixtures and two real Kejim material parser checks pass. Rendered
+appearance and complete map coverage remain unqualified; this changes no playable
+package or release claim.
 
 The integrated converter now has a bounded native Raven BSP reader preserving
 the original spatial and lighting payloads. Native fixtures and the 102-map
