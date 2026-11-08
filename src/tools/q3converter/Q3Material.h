@@ -52,7 +52,11 @@ struct materialWave_t {
 	enum kind_t {
 		NONE,
 		SIN,
-		NOISE
+		NOISE,
+		SQUARE,
+		TRIANGLE,
+		SAW,
+		INVERSE_SAW
 	};
 
 	kind_t kind		   = NONE;

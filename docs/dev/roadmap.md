@@ -1933,6 +1933,10 @@ profiles where appropriate; no wholesale merge or unmeasured lighting reset.
   supports 2,635 retail shader records. Kejim probes reach square waves and
   one-shot image animation. Other waveforms and rendered appearance remain
   open; see [colour-wave evidence](q3-converter-native-color-waves.md).
+  Periodic square/triangle/saw/inverse-saw colour waves now retain all 1,024
+  source table samples using native snap tables. Units and 32 additional native
+  expression cases pass; retail planning supports 2,770 records. Negative-phase
+  lookup differences remain explicit; complete rendered scenes remain open.
 
 ## Plan archive and traceability
 
