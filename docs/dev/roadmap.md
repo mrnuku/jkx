@@ -1856,6 +1856,12 @@ profiles where appropriate; no wholesale merge or unmeasured lighting reset.
   explicitly. Map-wide binding, remaining shader semantics, lighting export and
   rendered qualification remain open; see
   [material evidence](q3-converter-native-materials.md).
+  The bounded native shader library now owns effective source bytes, preserves
+  duplicate records and supplies automatic material lookup across ordered PK3s.
+  Both retail libraries and 11 archive fixture cases pass; native client/server
+  builds and fresh clangd checks are clean. Map-wide material binding and rendered
+  qualification remain open; see
+  [library evidence](q3-converter-native-library.md).
 
 ## Plan archive and traceability
 

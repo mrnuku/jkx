@@ -7,6 +7,7 @@ using namespace q3converter;
 
 int MaterialFixtures( );
 int AssetFixture( const char *first, const char *second, const char *image );
+int LibraryFixture( int argc, char **argv );
 
 static bool Cancel( void *context ) {
 	int &remaining = *static_cast<int *>( context );
@@ -147,6 +148,9 @@ static int AuditShaders( archiveView_t &archive ) {
 }
 
 int main( int argc, char **argv ) {
+	if ( argc >= 7 && strcmp( argv[ 1 ], "--library" ) == 0 ) {
+		return LibraryFixture( argc, argv );
+	}
 	if ( argc == 2 && strcmp( argv[ 1 ], "--materials" ) == 0 ) {
 		return MaterialFixtures( );
 	}

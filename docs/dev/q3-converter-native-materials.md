@@ -14,6 +14,9 @@ later archives override earlier members. Case-colliding archive filenames are
 rejected. The caller explicitly selects the shader source member, then a unique
 definition within it. Whole-library shader precedence remains unimplemented.
 Source archives are read-only and never mounted into the running SDK search path.
+The subsequent [native library stage](q3-converter-native-library.md) also accepts
+`-` in place of the member path for automatic definition lookup with explicit
+duplicate precedence.
 
 Image lookup prefers an explicitly named supported extension, then tries TGA,
 JPG, PNG and DDS alternatives. Exact-extension lookup takes precedence over
