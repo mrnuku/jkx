@@ -1,4 +1,5 @@
 #include "Q3Lwo.h"
+#include "RavenFlags.h"
 #include "../../framework/GameDirPolicy.h"
 
 namespace q3converter {
@@ -337,7 +338,8 @@ bool WriteLwoModel( const bspView_t &bsp, int modelIndex, idFile &file, const lw
 			++report.flares;
 			continue;
 		}
-		if ( !mesh.renderable || mesh.indices.Num( ) == 0 ) {
+		if ( !mesh.renderable || mesh.indices.Num( ) == 0 ||
+			 ( settings.omitFogBoundaries && ( mesh.shader.contents & raven::CONTENTS_FOG ) != 0 ) ) {
 			++report.nonDrawingSurfaces;
 			continue;
 		}
