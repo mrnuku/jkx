@@ -1,6 +1,7 @@
 #include "src/tools/q3converter/Q3Bsp.h"
 #include "src/tools/q3converter/Q3Geometry.h"
 #include "src/tools/q3converter/Q3Lwo.h"
+#include "src/tools/q3converter/Q3Map.h"
 #include "src/tools/q3converter/RavenFlags.h"
 
 using namespace q3converter;
@@ -449,6 +450,104 @@ static bool CancelAfterWrite( void *context ) {
 	return static_cast<testFile_t *>( context )->bytes.Num( ) != 0;
 }
 
+static void TestCollisionMap( ) {
+	fixture_t	   fixture;
+	unsigned char *planes = fixture.Allocate( LUMP_PLANES, 6 * 16 );
+	for ( int i = 0; i < 6; ++i ) {
+		PutFloat( planes + i * 16 + ( i / 2 ) * 4, i & 1 ? -1.0f : 1.0f );
+		PutFloat( planes + i * 16 + 12, 32.0f );
+	}
+	unsigned char *shaders		 = fixture.Allocate( LUMP_SHADERS, 5 * 72 );
+	const uint32_t contents[ 5 ] = { raven::CONTENTS_SOLID | raven::CONTENTS_OPAQUE,
+									 raven::CONTENTS_SOLID | raven::CONTENTS_OPAQUE | raven::CONTENTS_TRANSLUCENT,
+									 raven::CONTENTS_PLAYERCLIP | raven::CONTENTS_SHOTCLIP, 0, 0 };
+	for ( int i = 0; i < 5; ++i ) {
+		const char *name = i == 4 ? "textures/system/areaportal" : "textures/test/brush";
+		memcpy( shaders + i * 72, name, strlen( name ) + 1 );
+		PutInt( shaders + i * 72 + 68, int32_t( contents[ i ] ) );
+	}
+	unsigned char *brushes = fixture.Allocate( LUMP_BRUSHES, 5 * 12 );
+	unsigned char *sides   = fixture.Allocate( LUMP_BRUSH_SIDES, 5 * 6 * 12 );
+	for ( int i = 0; i < 5; ++i ) {
+		PutInt( brushes + i * 12, i * 6 );
+		PutInt( brushes + i * 12 + 4, 6 );
+		PutInt( brushes + i * 12 + 8, i );
+		for ( int side = 0; side < 6; ++side ) {
+			unsigned char *record = sides + ( i * 6 + side ) * 12;
+			PutInt( record, side );
+			PutInt( record + 4, i );
+			PutInt( record + 8, -1 );
+		}
+	}
+	PutInt( fixture.lumps[ LUMP_MODELS ].Ptr( ) + 36, 5 );
+	idList<unsigned char>		bytes	 = fixture.Build( );
+	const idList<unsigned char> original = bytes;
+	bspView_t					bsp;
+	Check( bsp.Open( bytes.Ptr( ), bytes.Num( ) ), "map fixture invalid" );
+	mapSettings_t settings;
+	settings.renderModel = "models/q3convert/test.lwo";
+	mapReport_t report;
+	testFile_t	output;
+	Check( WriteCollisionMap( bsp, 0, output, settings, report ), "native collision map export failed" );
+	Check( report.brushes == 3 && report.opaqueBrushes == 1 && report.nonOpaqueBrushes == 1 &&
+			   report.filteredBrushes == 1 && report.nonCollisionBrushes == 1 && report.sourceAreaPortals == 1,
+		   "map collision classes or source portal provenance lost" );
+	Check( report.references == 30 && report.bytesWritten == uint64_t( output.bytes.Num( ) ),
+		   "map work or output accounting wrong" );
+	testFile_t repeat;
+	Check( WriteCollisionMap( bsp, 0, repeat, settings, report ) && repeat.bytes.Num( ) == output.bytes.Num( ) &&
+			   memcmp( repeat.bytes.Ptr( ), output.bytes.Ptr( ), output.bytes.Num( ) ) == 0,
+		   "map output not deterministic" );
+	output.bytes.Append( 0 );
+	const char *text = reinterpret_cast<const char *>( output.bytes.Ptr( ) );
+	Check( strstr( text, "( 1 0 0 -32 )" ) != NULL && strstr( text, "( -1 0 0 -32 )" ) != NULL,
+		   "native plane equation or source side orientation changed" );
+	Check( strstr( text, "/solid_translucent\"" ) != NULL && strstr( text, "/filtered_5\"" ) != NULL &&
+			   strstr( text, "\"origin\" \"0 0 0\"" ) != NULL && strstr( text, settings.renderModel ) != NULL,
+		   "map material assignment or model transform changed" );
+	testFile_t materials;
+	Check( WriteCollisionMaterials( materials, settings, report ), "collision helpers failed" );
+	materials.bytes.Append( 0 );
+	const char *definitions = reinterpret_cast<const char *>( materials.bytes.Ptr( ) );
+	Check( strstr( definitions, "/opaque\n{\nnoShadows\nforceOpaque\n}" ) != NULL &&
+			   strstr( definitions, "/solid_translucent\n{\nnoShadows\ntranslucent\n}" ) != NULL &&
+			   strstr( definitions,
+					   "/filtered_5\n{\nnoShadows\ntranslucent\nnonsolid\nplayerclip\nprojectileclip\nshotclip\n}" ) !=
+				   NULL,
+		   "helper opacity/filtered collision regression" );
+	testFile_t failure;
+	failure.quota = 40;
+	Check( !WriteCollisionMap( bsp, 0, failure, settings, report ) && report.error == MAP_WRITE_ERROR,
+		   "short map write accepted" );
+	settings.outputLimit = 32;
+	testFile_t limited;
+	Check( !WriteCollisionMap( bsp, 0, limited, settings, report ) && report.error == MAP_OUTPUT_LIMIT &&
+			   limited.bytes.Num( ) <= 32,
+		   "map output limit ignored" );
+	settings				= mapSettings_t( );
+	settings.materialPrefix = "textures/../invalid";
+	testFile_t invalid;
+	Check( !WriteCollisionMap( bsp, 0, invalid, settings, report ) && report.error == MAP_BAD_INPUT &&
+			   invalid.bytes.Num( ) == 0,
+		   "unsafe material namespace accepted" );
+	settings							 = mapSettings_t( );
+	settings.geometry.limits.memoryLimit = size_t( bytes.Num( ) );
+	Check( !WriteCollisionMap( bsp, 0, invalid, settings, report ) && report.geometry.error == GEOMETRY_MEMORY_LIMIT,
+		   "map memory limit ignored" );
+	settings								   = mapSettings_t( );
+	settings.geometry.limits.maximumReferences = 5;
+	Check( !WriteCollisionMap( bsp, 0, invalid, settings, report ) && report.geometry.error == GEOMETRY_WORK_LIMIT,
+		   "map shared work limit ignored" );
+	settings = mapSettings_t( );
+	testFile_t cancelled;
+	settings.geometry.limits.cancelled = CancelAfterWrite;
+	settings.geometry.limits.context   = &cancelled;
+	Check( !WriteCollisionMap( bsp, 0, cancelled, settings, report ) && report.geometry.error == GEOMETRY_CANCELLED,
+		   "map mid-output cancellation ignored" );
+	Check( bytes.Num( ) == original.Num( ) && memcmp( bytes.Ptr( ), original.Ptr( ), bytes.Num( ) ) == 0,
+		   "map export changed source payload" );
+}
+
 static void TestLwoExport( ) {
 	fixture_t fixture;
 	PutFloat( fixture.lumps[ LUMP_VERTICES ].Ptr( ) + 80 + 4, 7 );
@@ -656,6 +755,7 @@ int main( int argc, char **argv ) {
 	TestLwoExport( );
 	TestLwoLargeIndices( );
 	TestLwoMaterialIdentity( );
+	TestCollisionMap( );
 	if ( failures == 0 ) {
 		printf( "Native RBSP fixtures passed\n" );
 	}
