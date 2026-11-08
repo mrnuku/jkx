@@ -382,6 +382,27 @@ int MaterialFixtures( ) {
 		Check( strstr( reinterpret_cast<const char *>( periodicFile.bytes.Ptr( ) ), "{ snap {" ) != NULL,
 			   "periodic table lost discontinuities" );
 	}
+	const unsigned char randomWaves[] =
+		"textures/random {{map a.tga rgbGen wave random .2 .7 1.4 1 alphaGen wave random .1 .8 17.5 .5}}\n"
+		"textures/stretch {{map a.tga tcMod stretch random 1 .1 0 .5}}\n"
+		"textures/bad {{map a.tga rgbGen wave random 1 1 0}}\n";
+	Check( source.Open( randomWaves, sizeof( randomWaves ) ) && PlanMaterial( source, 0, settings, plan, diagnostic ) &&
+			   plan.stages[ 0 ].rgbWave.kind == materialWave_t::RANDOM_STEP &&
+			   plan.stages[ 0 ].alphaWave.values[ 3 ] == .5f,
+		   "random thresholds not retained" );
+	materialFile_t randomFile;
+	Check( WriteMaterial( source, plan, "textures/test/random", images, randomFile, settings, diagnostic ),
+		   "random native write failed" );
+	randomFile.bytes.Append( 0 );
+	const char *randomText = reinterpret_cast<const char *>( randomFile.bytes.Ptr( ) );
+	Check( strstr( randomText, "_waveRandom { snap {" ) != NULL && strstr( randomText, "time * 1000" ) != NULL &&
+			   strstr( randomText, "<= 0.5" ) != NULL,
+		   "random millisecond steps or threshold comparison lost" );
+	Check( PlanMaterial( source, 1, settings, plan, diagnostic ) &&
+			   plan.stages[ 0 ].modifiers[ 0 ].wave == materialWave_t::RANDOM_STEP,
+		   "random raw stretch not supported" );
+	Check( !PlanMaterial( source, 2, settings, plan, diagnostic ) && !plan.valid,
+		   "malformed random waveform accepted" );
 	const unsigned char fluids[] =
 		"textures/force {\nsurfaceparm forcefield\n{map a.tga}\n}\n"
 		"textures/water {\nsurfaceparm water\nq3map_novertexshadows\nsort seeThrough\n"
