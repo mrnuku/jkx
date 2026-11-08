@@ -1862,6 +1862,14 @@ profiles where appropriate; no wholesale merge or unmeasured lighting reset.
   builds and fresh clangd checks are clean. Map-wide material binding and rendered
   qualification remain open; see
   [library evidence](q3-converter-native-library.md).
+  Native scene export can now resolve used shaders and bind generated Q4
+  materials by source shader ID, sharing material aliases. Unit fixtures preserve
+  geometry/attribute bytes, and a hidden engine fixture loads the expected bound
+  model and compiles its sealed room with native dmap. Failure checks preserve
+  existing outputs and remove invocation-owned dependencies. Implicit materials,
+  remaining shader operations, scene-wide image deduplication, retail scene and
+  rendered qualification remain open; see
+  [scene material evidence](q3-converter-native-scene-materials.md).
 
 ## Plan archive and traceability
 

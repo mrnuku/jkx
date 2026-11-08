@@ -7,6 +7,7 @@
 #include "Q3Material.h"
 #include "Q3Assets.h"
 #include "Q3ShaderLibrary.h"
+#include "RavenFlags.h"
 #include "../../framework/GameDirPolicy.h"
 #include "../../idlib/CryptoHash.h"
 #include "../../renderer/Material.h"
@@ -17,7 +18,7 @@ static int CompareArchiveNames( const idStr *a, const idStr *b ) {
 	return order != 0 ? order : idStr::Cmp( a->c_str( ), b->c_str( ) );
 }
 
-static bool OpenSources( const char *base, assetSet_t &assets ) {
+static bool OpenSources( const char *base, assetSet_t &assets, const bspSettings_t &limits = bspSettings_t( ) ) {
 	idList<idStr> files;
 	if ( Sys_ListFiles( base, ".pk3", files ) <= 0 || files.Num( ) > 32 ) {
 		common->Warning( "q3Convert: expected 1-32 source PK3 archives in %s", base );
@@ -31,11 +32,211 @@ static bool OpenSources( const char *base, assetSet_t &assets ) {
 		}
 		const idStr path = idStr( base ) + "/" + files[ i ];
 		idFileLocal file( fileSystem->OpenExplicitFileRead( path ) );
-		if ( static_cast<idFile *>( file ) == NULL || !assets.Add( path, file->Length( ) ) ) {
+		if ( static_cast<idFile *>( file ) == NULL || !assets.Add( path, file->Length( ), limits ) ) {
 			common->Warning( "q3Convert: source archive failed: %s (error %d)", path.c_str( ),
 							 int( assets.Diagnostic( ).error ) );
 			return false;
 		}
+	}
+	return true;
+}
+
+static bool ExportMaterial( assetSet_t &assets, const shaderView_t &source, const idList<unsigned char> &shaderBytes,
+							int shader, uint64_t otherHeld, const char *stem, idStr &nativeName, idList<idStr> &owned,
+							uint64_t &remainingWork, uint64_t &remainingOutput ) {
+	materialSettings_t settings;
+	settings.limits.maximumReferences = remainingWork;
+	const uint64_t	   globalBudget = settings.limits.memoryLimit;
+	if ( assets.MemoryBytes( ) + otherHeld + 262144 >= globalBudget ) {
+		common->Warning( "q3Convert: source archive metadata leaves no material working budget" );
+		return false;
+	}
+	settings.limits.memoryLimit -= size_t( assets.MemoryBytes( ) + otherHeld + 262144 );
+	materialPlan_t		 plan;
+	materialDiagnostic_t diagnostic;
+	if ( !PlanMaterial( source, shader, settings, plan, diagnostic ) ) {
+		char operation[ 256 ] = { 0 };
+		source.CopyToken( diagnostic.token, operation, sizeof( operation ) );
+		common->Warning( "q3Convert: material planning failed (%d, line %d, token '%s'); no placeholder generated",
+						 int( diagnostic.error ), diagnostic.line, operation );
+		return false;
+	}
+	remainingWork -= diagnostic.references;
+	const uint64_t bookkeeping = uint64_t( plan.stages.Num( ) ) * 512 + uint64_t( owned.Num( ) );
+	if ( bookkeeping > remainingWork ) {
+		common->Warning( "q3Convert: material dependency bookkeeping exceeds remaining work budget" );
+		return false;
+	}
+	remainingWork -= bookkeeping;
+	const idStr prefix = idStr( "textures/q3convert/" ) + stem + "/";
+	nativeName		   = prefix + "material";
+	idList<assetReference_t> images;
+	idList<idStr>			 paths;
+	idList<int>				 imageForStage;
+	imageForStage.SetNum( plan.stages.Num( ) );
+	for ( int i = 0; i < plan.stages.Num( ); ++i ) {
+		assetReference_t image;
+		if ( !assets.Image( plan.stages[ i ].image, image ) ) {
+			common->Warning( "q3Convert: missing image dependency %s", plan.stages[ i ].image );
+			return false;
+		}
+		int selected = -1;
+		for ( int j = 0; j < images.Num( ); ++j ) {
+			if ( strcmp( images[ j ].name, image.name ) == 0 ) {
+				selected = j;
+				break;
+			}
+		}
+		if ( selected < 0 ) {
+			selected = images.Append( image );
+			if ( image.builtin ) {
+				paths.Append( "_white" );
+			} else {
+				idStr output = prefix;
+				output += va( "image_%d", selected );
+				output += image.name + strlen( image.name ) - 4;
+				paths.Append( output );
+			}
+		}
+		imageForStage[ i ] = selected;
+	}
+	const idStr	  materialPath = idStr( "materials/q3convert/" ) + stem + ".mtr";
+	idList<idStr> outputs;
+	for ( int i = 0; i < images.Num( ); ++i ) {
+		if ( !images[ i ].builtin ) {
+			outputs.Append( paths[ i ] );
+		}
+	}
+	const idStr sourcePath = idStr( "source/q3convert/" ) + stem + ".shader";
+	outputs.Append( sourcePath );
+	outputs.Append( materialPath );
+	for ( int i = 0; i < outputs.Num( ); ++i ) {
+		const idStr pending = outputs[ i ] + ".pending";
+		if ( fileSystem->ReadFile( outputs[ i ], NULL ) >= 0 || fileSystem->ReadFile( pending, NULL ) >= 0 ) {
+			common->Warning( "q3Convert: material output set already exists: %s", outputs[ i ].c_str( ) );
+			return false;
+		}
+	}
+	// Account for all held parser/planner state before reading a dependency buffer.
+	const uint64_t held =
+		assets.MemoryBytes( ) + otherHeld + source.MemoryBytes( ) + uint64_t( shaderBytes.NumAllocated( ) ) +
+		uint64_t( plan.stages.NumAllocated( ) ) * sizeof( materialStage_t ) + 262144 +
+		uint64_t( owned.Num( ) + outputs.Num( ) + 16 ) * sizeof( idStr ) + uint64_t( outputs.Num( ) ) * 512;
+	if ( held >= globalBudget ) {
+		common->Warning( "q3Convert: material state exceeds the working-memory budget" );
+		return false;
+	}
+	const uint64_t imageLimit = globalBudget - held < 64u * 1024u * 1024u ? globalBudget - held : 64u * 1024u * 1024u;
+	bool		   success	  = true;
+	int			   created	  = 0;
+	int			   promoted	  = 0;
+	idList<unsigned char> bytes;
+	for ( int i = 0; i < images.Num( ) && success; ++i ) {
+		if ( images[ i ].builtin ) {
+			continue;
+		}
+		const uint64_t readLimit = remainingOutput < imageLimit ? remainingOutput : imageLimit;
+		if ( !assets.Read( images[ i ], bytes, readLimit ) ) {
+			success = false;
+			break;
+		}
+		if ( assets.Diagnostic( ).references > remainingWork ) {
+			success = false;
+			break;
+		}
+		remainingWork -= assets.Diagnostic( ).references;
+		const idStr pending = paths[ i ] + ".pending";
+		idFileLocal file( fileSystem->OpenFileWrite( pending ) );
+		if ( static_cast<idFile *>( file ) == NULL ) {
+			success = false;
+			break;
+		}
+		++created;
+		success = file->Write( bytes.Ptr( ), bytes.Num( ) ) == bytes.Num( ) && file->Sync( );
+		remainingOutput -= uint64_t( bytes.Num( ) );
+	}
+	bytes.Clear( );
+	if ( success ) {
+		const idStr pending = sourcePath + ".pending";
+		idFileLocal file( fileSystem->OpenFileWrite( pending ) );
+		if ( static_cast<idFile *>( file ) == NULL ) {
+			success = false;
+		} else {
+			++created;
+			const shaderRecord_t *record = source.Shader( shader );
+			success = uint64_t( record->length ) <= remainingOutput &&
+					  file->Write( shaderBytes.Ptr( ) + record->offset, record->length ) == record->length &&
+					  file->Sync( );
+			if ( success ) {
+				remainingOutput -= uint64_t( record->length );
+			}
+		}
+	}
+	if ( success ) {
+		const idStr pending = materialPath + ".pending";
+		idFileLocal file( fileSystem->OpenFileWrite( pending ) );
+		if ( static_cast<idFile *>( file ) == NULL ) {
+			success = false;
+		} else {
+			++created;
+			idList<const char *> resolved;
+			resolved.SetNum( plan.stages.Num( ) );
+			for ( int i = 0; i < plan.stages.Num( ); ++i ) {
+				resolved[ i ] = paths[ imageForStage[ i ] ].c_str( );
+			}
+			settings.limits.maximumReferences = remainingWork;
+			if ( remainingOutput < settings.outputLimit ) {
+				settings.outputLimit = remainingOutput;
+			}
+			success = WriteMaterial( source, plan, nativeName, resolved.Ptr( ), *static_cast<idFile *>( file ),
+									 settings, diagnostic ) &&
+					  file->Sync( );
+			remainingWork -= diagnostic.references;
+			remainingOutput -= diagnostic.bytesWritten;
+		}
+	}
+	for ( int i = 0; i < outputs.Num( ) && success; ++i ) {
+		success = fileSystem->PromoteFile( outputs[ i ] + ".pending", outputs[ i ] );
+		if ( success ) {
+			++promoted;
+		}
+	}
+	if ( !success ) {
+		for ( int i = 0; i < created; ++i ) {
+			fileSystem->RemoveFileChecked( outputs[ i ] + ".pending" );
+		}
+		for ( int i = 0; i < promoted; ++i ) {
+			fileSystem->RemoveFileChecked( outputs[ i ] );
+		}
+		common->Warning( "q3Convert: material output failed; incomplete owned outputs removed" );
+		return false;
+	}
+	declManager->RegisterDeclFolder( "materials/q3convert", ".mtr", DECL_MATERIAL );
+	const idMaterial  *native			= declManager->FindMaterial( nativeName, false );
+	materialCoverage_t expectedCoverage = plan.translucent ? MC_TRANSLUCENT : MC_OPAQUE;
+	for ( int i = 0; i < plan.stages.Num( ); ++i ) {
+		if ( plan.stages[ i ].alphaTest != MATERIAL_ALPHA_NONE ) {
+			expectedCoverage = MC_PERFORATED;
+		}
+	}
+	if ( native == NULL || native->TestMaterialFlag( MF_DEFAULTED ) || native->Coverage( ) != expectedCoverage ||
+		 idStr::Icmp( native->GetFileName( ), materialPath ) != 0 ) {
+		for ( int i = 0; i < outputs.Num( ); ++i ) {
+			fileSystem->RemoveFileChecked( outputs[ i ] );
+		}
+		common->Warning( "q3Convert: native material parse/coverage check failed; owned output set removed" );
+		return false;
+	}
+	common->Printf( "q3Convert: native material parse verified (coverage %d, %d native stages)\n",
+					int( native->Coverage( ) ), native->GetNumStages( ) );
+	common->Printf(
+		"q3Convert: generated native material %s (%d stages, %d unique image references, %d removed lightmap stages, "
+		"%d retained lighting records, %d approximations)\n",
+		nativeName.c_str( ), plan.stages.Num( ), images.Num( ), plan.excludedLightmapStages, plan.retainedLightingLines,
+		plan.approximations );
+	owned.Resize( owned.Num( ) + outputs.Num( ) );
+	for ( int i = 0; i < outputs.Num( ); ++i ) {
+		owned.Append( outputs[ i ] );
 	}
 	return true;
 }
@@ -49,7 +250,7 @@ static void ConvertMaterial( const idCmdArgs &args ) {
 	if ( !OpenSources( args.Argv( 2 ), assets ) ) {
 		return;
 	}
-	assetReference_t	  shaderReference;
+	assetReference_t			 shaderReference;
 	idList<unsigned char>		 explicitBytes;
 	shaderView_t				 explicitSource;
 	shaderLibrary_t				 library;
@@ -96,170 +297,13 @@ static void ConvertMaterial( const idCmdArgs &args ) {
 	}
 	const shaderView_t			&source		 = *selectedSource;
 	const idList<unsigned char> &shaderBytes = *selectedBytes;
-	materialSettings_t settings;
-	const uint64_t	   globalBudget = settings.limits.memoryLimit;
-	if ( assets.MemoryBytes( ) + libraryExtra + 262144 >= globalBudget ) {
-		common->Warning( "q3Convert: source archive metadata leaves no material working budget" );
-		return;
-	}
-	settings.limits.memoryLimit -= size_t( assets.MemoryBytes( ) + libraryExtra + 262144 );
-	materialPlan_t		 plan;
-	materialDiagnostic_t diagnostic;
-	if ( !PlanMaterial( source, shader, settings, plan, diagnostic ) ) {
-		char operation[ 256 ] = { 0 };
-		source.CopyToken( diagnostic.token, operation, sizeof( operation ) );
-		common->Warning( "q3Convert: material planning failed (%d, line %d, token '%s'); no placeholder generated",
-						 int( diagnostic.error ), diagnostic.line, operation );
-		return;
-	}
-	const idStr				 prefix		= idStr( "textures/q3convert/" ) + args.Argv( 5 ) + "/";
-	const idStr				 nativeName = prefix + "material";
-	idList<assetReference_t> images;
-	idList<idStr>			 paths;
-	idList<int>				 imageForStage;
-	imageForStage.SetNum( plan.stages.Num( ) );
-	for ( int i = 0; i < plan.stages.Num( ); ++i ) {
-		assetReference_t image;
-		if ( !assets.Image( plan.stages[ i ].image, image ) ) {
-			common->Warning( "q3Convert: missing image dependency %s", plan.stages[ i ].image );
-			return;
-		}
-		int selected = -1;
-		for ( int j = 0; j < images.Num( ); ++j ) {
-			if ( strcmp( images[ j ].name, image.name ) == 0 ) {
-				selected = j;
-				break;
-			}
-		}
-		if ( selected < 0 ) {
-			selected = images.Append( image );
-			if ( image.builtin ) {
-				paths.Append( "_white" );
-			} else {
-				idStr output = prefix;
-				output += va( "image_%d", selected );
-				output += image.name + strlen( image.name ) - 4;
-				paths.Append( output );
-			}
-		}
-		imageForStage[ i ] = selected;
-	}
-	const idStr	  materialPath = idStr( "materials/q3convert/" ) + args.Argv( 5 ) + ".mtr";
-	idList<idStr> outputs;
-	for ( int i = 0; i < images.Num( ); ++i ) {
-		if ( !images[ i ].builtin ) {
-			outputs.Append( paths[ i ] );
-		}
-	}
-	const idStr sourcePath = idStr( "source/q3convert/" ) + args.Argv( 5 ) + ".shader";
-	outputs.Append( sourcePath );
-	outputs.Append( materialPath );
-	for ( int i = 0; i < outputs.Num( ); ++i ) {
-		const idStr pending = outputs[ i ] + ".pending";
-		if ( fileSystem->ReadFile( outputs[ i ], NULL ) >= 0 || fileSystem->ReadFile( pending, NULL ) >= 0 ) {
-			common->Warning( "q3Convert: material output set already exists: %s", outputs[ i ].c_str( ) );
-			return;
-		}
-	}
-	// Account for all held parser/planner state before reading a dependency buffer.
-	const uint64_t held = assets.MemoryBytes( ) + libraryExtra + source.MemoryBytes( ) +
-						  uint64_t( shaderBytes.NumAllocated( ) ) +
-						  uint64_t( plan.stages.NumAllocated( ) ) * sizeof( materialStage_t ) + 262144;
-	if ( held >= globalBudget ) {
-		common->Warning( "q3Convert: material state exceeds the working-memory budget" );
-		return;
-	}
-	const uint64_t imageLimit = globalBudget - held < 64u * 1024u * 1024u ? globalBudget - held : 64u * 1024u * 1024u;
-	bool		   success	  = true;
-	int			   created	  = 0;
-	int			   promoted	  = 0;
-	idList<unsigned char> bytes;
-	for ( int i = 0; i < images.Num( ) && success; ++i ) {
-		if ( images[ i ].builtin ) {
-			continue;
-		}
-		if ( !assets.Read( images[ i ], bytes, imageLimit ) ) {
-			success = false;
-			break;
-		}
-		const idStr pending = paths[ i ] + ".pending";
-		idFileLocal file( fileSystem->OpenFileWrite( pending ) );
-		if ( static_cast<idFile *>( file ) == NULL ) {
-			success = false;
-			break;
-		}
-		++created;
-		success = file->Write( bytes.Ptr( ), bytes.Num( ) ) == bytes.Num( ) && file->Sync( );
-	}
-	bytes.Clear( );
-	if ( success ) {
-		const idStr pending = sourcePath + ".pending";
-		idFileLocal file( fileSystem->OpenFileWrite( pending ) );
-		if ( static_cast<idFile *>( file ) == NULL ) {
-			success = false;
-		} else {
-			++created;
-			const shaderRecord_t *record = source.Shader( shader );
-			success =
-				file->Write( shaderBytes.Ptr( ) + record->offset, record->length ) == record->length && file->Sync( );
-		}
-	}
-	if ( success ) {
-		const idStr pending = materialPath + ".pending";
-		idFileLocal file( fileSystem->OpenFileWrite( pending ) );
-		if ( static_cast<idFile *>( file ) == NULL ) {
-			success = false;
-		} else {
-			++created;
-			idList<const char *> resolved;
-			resolved.SetNum( plan.stages.Num( ) );
-			for ( int i = 0; i < plan.stages.Num( ); ++i ) {
-				resolved[ i ] = paths[ imageForStage[ i ] ].c_str( );
-			}
-			success = WriteMaterial( source, plan, nativeName, resolved.Ptr( ), *static_cast<idFile *>( file ),
-									 settings, diagnostic ) &&
-					  file->Sync( );
-		}
-	}
-	for ( int i = 0; i < outputs.Num( ) && success; ++i ) {
-		success = fileSystem->PromoteFile( outputs[ i ] + ".pending", outputs[ i ] );
-		if ( success ) {
-			++promoted;
-		}
-	}
-	if ( !success ) {
-		for ( int i = 0; i < created; ++i ) {
-			fileSystem->RemoveFileChecked( outputs[ i ] + ".pending" );
-		}
-		for ( int i = 0; i < promoted; ++i ) {
-			fileSystem->RemoveFileChecked( outputs[ i ] );
-		}
-		common->Warning( "q3Convert: material output failed; incomplete owned outputs removed" );
-		return;
-	}
-	declManager->RegisterDeclFolder( "materials/q3convert", ".mtr", DECL_MATERIAL );
-	const idMaterial  *native			= declManager->FindMaterial( nativeName, false );
-	materialCoverage_t expectedCoverage = plan.translucent ? MC_TRANSLUCENT : MC_OPAQUE;
-	for ( int i = 0; i < plan.stages.Num( ); ++i ) {
-		if ( plan.stages[ i ].alphaTest != MATERIAL_ALPHA_NONE ) {
-			expectedCoverage = MC_PERFORATED;
-		}
-	}
-	if ( native == NULL || native->TestMaterialFlag( MF_DEFAULTED ) || native->Coverage( ) != expectedCoverage ||
-		 idStr::Icmp( native->GetFileName( ), materialPath ) != 0 ) {
-		for ( int i = 0; i < outputs.Num( ); ++i ) {
-			fileSystem->RemoveFileChecked( outputs[ i ] );
-		}
-		common->Warning( "q3Convert: native material parse/coverage check failed; owned output set removed" );
-		return;
-	}
-	common->Printf( "q3Convert: native material parse verified (coverage %d, %d native stages)\n",
-					int( native->Coverage( ) ), native->GetNumStages( ) );
-	common->Printf(
-		"q3Convert: generated native material %s (%d stages, %d unique image references, %d removed lightmap stages, "
-		"%d retained lighting records, %d approximations)\n",
-		nativeName.c_str( ), plan.stages.Num( ), images.Num( ), plan.excludedLightmapStages, plan.retainedLightingLines,
-		plan.approximations );
+	idStr						 nativeName;
+	idList<idStr>				 owned;
+	uint64_t					 remainingWork = materialSettings_t( ).limits.maximumReferences;
+	remainingWork -= library.IsValid( ) ? library.Diagnostic( ).references : source.Diagnostic( ).references;
+	uint64_t remainingOutput = 512u * 1024u * 1024u;
+	ExportMaterial( assets, source, shaderBytes, shader, libraryExtra, args.Argv( 5 ), nativeName, owned, remainingWork,
+					remainingOutput );
 }
 
 static void ShaderInfo( const idCmdArgs &args ) {
@@ -420,19 +464,30 @@ static bool PrepareStarts( const bspView_t &bsp, int modelIndex, const entityVie
 	return true;
 }
 
-static void ExportMap( const bspView_t &bsp, const unsigned char *sourceBytes, int modelIndex, const char *stem,
-					   bool withModel ) {
+static bool ExportMap( const bspView_t &bsp, const unsigned char *sourceBytes, int modelIndex, const char *stem,
+					   bool withModel, const char *const *materials = NULL, int materialCount = 0,
+					   uint64_t extraHeld = 0, uint64_t remainingWork = 64u * 1024u * 1024u,
+					   uint64_t remainingOutput = 512u * 1024u * 1024u ) {
+	entitySettings_t entitySettings;
+	entitySettings.limits.maximumReferences = remainingWork;
+	if ( extraHeld >= entitySettings.limits.memoryLimit ) {
+		common->Warning( "q3Convert: scene dependencies exhaust working memory" );
+		return false;
+	}
+	entitySettings.limits.memoryLimit -= size_t( extraHeld );
 	entityView_t entities;
-	if ( !entities.Open( bsp ) ) {
+	if ( !entities.Open( bsp, entitySettings ) ) {
 		common->Warning( "q3Convert: source entity decode failed (%d, entity %d, byte %d)",
 						 int( entities.Diagnostic( ).error ), entities.Diagnostic( ).entity,
 						 entities.Diagnostic( ).offset );
-		return;
+		return false;
 	}
 	mapSettings_t	   settings;
 	idList<mapStart_t> starts;
+	settings.geometry.limits.memoryLimit -= size_t( extraHeld );
+	settings.geometry.limits.maximumReferences = remainingWork;
 	if ( !PrepareStarts( bsp, modelIndex, entities, starts, settings.geometry ) ) {
-		return;
+		return false;
 	}
 	settings.entities	= &entities;
 	settings.starts		= starts.Ptr( );
@@ -459,7 +514,7 @@ static void ExportMap( const bspView_t &bsp, const unsigned char *sourceBytes, i
 		pending[ i ] = outputs[ i ] + ".pending";
 		if ( fileSystem->ReadFile( outputs[ i ], NULL ) >= 0 || fileSystem->ReadFile( pending[ i ], NULL ) >= 0 ) {
 			common->Warning( "q3Convert: output set already exists: %s", outputs[ i ].c_str( ) );
-			return;
+			return false;
 		}
 	}
 	const idStr	  prefix	= idStr( "textures/" ) + base + "/collision";
@@ -479,8 +534,10 @@ static void ExportMap( const bspView_t &bsp, const unsigned char *sourceBytes, i
 			break;
 		}
 		++created;
+		settings.outputLimit = remainingOutput;
 		if ( i == 0 ) {
 			success = WriteCollisionMaterials( *static_cast<idFile *>( file ), settings, materialReport );
+			settings.geometry.limits.maximumReferences -= materialReport.references;
 		} else if ( i == 1 ) {
 			success = WriteCollisionMap( bsp, modelIndex, *static_cast<idFile *>( file ), settings, mapReport );
 			settings.geometry.limits.maximumReferences -= mapReport.references;
@@ -490,9 +547,16 @@ static void ExportMap( const bspView_t &bsp, const unsigned char *sourceBytes, i
 		} else {
 			lwoSettings_t modelSettings;
 			modelSettings.geometry = settings.geometry;
+			modelSettings.materialNames		= materials;
+			modelSettings.materialNameCount = materialCount;
+			modelSettings.outputLimit		= remainingOutput;
 			success = WriteLwoModel( bsp, modelIndex, *static_cast<idFile *>( file ), modelSettings, modelReport );
 		}
 		if ( success ) {
+			remainingOutput -= i == 0	? materialReport.bytesWritten
+							   : i == 1 ? mapReport.bytesWritten
+							   : i == 2 ? entityReport.bytesWritten
+										: modelReport.bytesWritten;
 			success = file->Sync( );
 		}
 	}
@@ -514,7 +578,7 @@ static void ExportMap( const bspView_t &bsp, const unsigned char *sourceBytes, i
 			"q3Convert: native map export failed (materials %d, map %d, geometry %d, entities %d, model %d)",
 			int( materialReport.error ), int( mapReport.error ), int( mapReport.geometry.error ),
 			int( entityReport.error ), int( modelReport.error ) );
-		return;
+		return false;
 	}
 	// Generated files did not exist during startup declaration discovery.
 	declManager->RegisterDeclFolder( "materials/q3convert", ".mtr", DECL_MATERIAL );
@@ -527,6 +591,156 @@ static void ExportMap( const bspView_t &bsp, const unsigned char *sourceBytes, i
 	common->Printf(
 		"q3Convert: retained %d source entities / %d ordered pairs in %s; exported %d player-start markers.\n",
 		entities.Count( ), entities.PairCount( ), outputs[ 2 ].c_str( ), mapReport.playerStarts );
+	return true;
+}
+
+static uint64_t PathMemory( const idList<idStr> &paths ) {
+	uint64_t memory = uint64_t( paths.NumAllocated( ) ) * sizeof( idStr );
+	for ( int i = 0; i < paths.Num( ); ++i ) {
+		memory += uint64_t( paths[ i ].Allocated( ) );
+	}
+	return memory;
+}
+
+static void ExportLitScene( const bspView_t &bsp, const unsigned char *bytes, int modelIndex, const char *stem,
+							const char *retailBase ) {
+	bspModel_t model;
+	if ( !bsp.ReadModel( modelIndex, model ) ) {
+		return;
+	}
+	const int	   shaderCount = bsp.RecordCount( LUMP_SHADERS );
+	const uint64_t tableBudget =
+		uint64_t( shaderCount + 16 ) * ( sizeof( idStr ) + sizeof( const char * ) + sizeof( int ) );
+	const uint64_t baseHeld = uint64_t( bsp.FileBytes( ) ) + tableBudget + 262144;
+	bspSettings_t  limits;
+	if ( baseHeld >= limits.memoryLimit || strlen( stem ) > 200 ) {
+		common->Warning( "q3Convert: scene input/table budget or material namespace limit exceeded" );
+		return;
+	}
+	limits.memoryLimit -= size_t( baseHeld );
+	const uint64_t initialWork = uint64_t( model.surfaceCount ) + uint64_t( shaderCount ) * 32;
+	if ( initialWork > limits.maximumReferences ) {
+		common->Warning( "q3Convert: scene material inventory exceeds work budget" );
+		return;
+	}
+	uint64_t			 remainingWork	 = limits.maximumReferences - initialWork;
+	uint64_t			 remainingOutput = 512u * 1024u * 1024u;
+	idList<idStr>		 names;
+	idList<const char *> bindings;
+	idList<idStr>		 owned;
+	idList<int>			 used;
+	names.SetNum( shaderCount );
+	bindings.SetNum( shaderCount );
+	used.SetNum( shaderCount );
+	for ( int i = 0; i < shaderCount; ++i ) {
+		used[ i ]	  = 0;
+		bindings[ i ] = NULL;
+	}
+	for ( int i = 0; i < model.surfaceCount; ++i ) {
+		bspSurface_t surface;
+		bspShader_t	 shader;
+		if ( !bsp.ReadSurface( model.firstSurface + i, surface ) || !bsp.ReadShader( surface.shader, shader ) ) {
+			common->Warning( "q3Convert: invalid source material reference" );
+			return;
+		}
+		if ( surface.type != 4 && ( shader.surfaceFlags & raven::SURF_NODRAW ) == 0 &&
+			 ( surface.type == 2 || surface.indexCount > 0 ) ) {
+			used[ surface.shader ] = 1;
+		}
+	}
+	bool	 success	 = true;
+	int		 generated	 = 0;
+	uint64_t nameStorage = 0;
+	{
+		assetSet_t assets;
+		if ( !OpenSources( retailBase, assets, limits ) ) {
+			return;
+		}
+		librarySettings_t librarySettings;
+		librarySettings.shaders.limits					 = limits;
+		librarySettings.shaders.limits.maximumReferences = remainingWork;
+		shaderLibrary_t library;
+		if ( !library.Open( assets, librarySettings ) ) {
+			common->Warning( "q3Convert: scene shader library failed (%d, %s, line %d)",
+							 int( library.Diagnostic( ).error ), library.Diagnostic( ).source.name,
+							 library.Diagnostic( ).shader.line );
+			return;
+		}
+		idList<int> exported;
+		remainingWork -= library.Diagnostic( ).references;
+		if ( uint64_t( library.Count( ) ) > remainingWork ) {
+			common->Warning( "q3Convert: scene export table exceeds remaining work budget" );
+			return;
+		}
+		remainingWork -= uint64_t( library.Count( ) );
+		const uint64_t exportTableBudget = uint64_t( library.Count( ) + 16 ) * sizeof( int );
+		if ( baseHeld + assets.MemoryBytes( ) + library.MemoryBytes( ) + exportTableBudget >=
+			 bspSettings_t( ).memoryLimit ) {
+			common->Warning( "q3Convert: scene shader tables exhaust working memory" );
+			return;
+		}
+		exported.SetNum( library.Count( ) );
+		for ( int i = 0; i < exported.Num( ); ++i ) {
+			exported[ i ] = -1;
+		}
+		for ( int i = 0; i < shaderCount && success; ++i ) {
+			if ( used[ i ] == 0 ) {
+				continue;
+			}
+			bspShader_t shader;
+			bsp.ReadShader( i, shader );
+			const int				   selected	  = library.Find( shader.name );
+			const libraryDefinition_t *definition = library.Definition( selected );
+			if ( definition == NULL ) {
+				common->Warning(
+					"q3Convert: scene source shader %d '%s' has no explicit definition; scene not exported", i,
+					shader.name );
+				success = false;
+				break;
+			}
+			if ( exported[ selected ] >= 0 ) {
+				names[ i ] = names[ exported[ selected ] ];
+				nameStorage += uint64_t( names[ i ].Allocated( ) );
+				continue;
+			}
+			const libraryFile_t *file		  = library.File( definition->file );
+			const uint64_t		 other		  = baseHeld + exportTableBudget + PathMemory( owned ) + nameStorage +
+												library.MemoryBytes( ) - file->view.MemoryBytes( ) -
+												uint64_t( file->bytes.NumAllocated( ) );
+			const idStr			 materialStem = idStr( stem ) + va( "_m%d", i );
+			success = ExportMaterial( assets, file->view, file->bytes, definition->shader, other, materialStem,
+									  names[ i ], owned, remainingWork, remainingOutput );
+			if ( success ) {
+				nameStorage += uint64_t( names[ i ].Allocated( ) );
+				exported[ selected ] = i;
+				++generated;
+				common->Printf( "q3Convert: scene shader %d '%s' -> %s\n", i, shader.name, names[ i ].c_str( ) );
+			}
+		}
+	}
+	if ( success ) {
+		for ( int i = 0; i < shaderCount; ++i ) {
+			bindings[ i ] = names[ i ].IsEmpty( ) ? NULL : names[ i ].c_str( );
+		}
+		const uint64_t held = tableBudget + PathMemory( owned ) + nameStorage + 262144;
+		if ( uint64_t( owned.Num( ) ) > remainingWork ) {
+			success = false;
+		} else {
+			remainingWork -= uint64_t( owned.Num( ) );
+			success = ExportMap( bsp, bytes, modelIndex, stem, true, bindings.Ptr( ), bindings.Num( ), held,
+								 remainingWork, remainingOutput );
+		}
+	}
+	if ( !success ) {
+		for ( int i = 0; i < owned.Num( ); ++i ) {
+			fileSystem->RemoveFileChecked( owned[ i ] );
+		}
+		common->Warning( "q3Convert: lit scene failed; generated dependencies from this invocation removed" );
+		return;
+	}
+	common->Printf(
+		"q3Convert: lit scene bound %d native materials; visibility, authored lights and campaign remain unqualified\n",
+		generated );
 }
 
 void Convert_f( const idCmdArgs &args ) {
@@ -542,8 +756,10 @@ void Convert_f( const idCmdArgs &args ) {
 	const bool collision = idStr::Icmp( args.Argv( 1 ), "collision" ) == 0;
 	const bool scene	 = idStr::Icmp( args.Argv( 1 ), "scene" ) == 0;
 	const bool extract	 = idStr::Icmp( args.Argv( 1 ), "extract" ) == 0;
-	if ( args.Argc( ) != 5 || ( !modelOnly && !collision && !scene && !extract ) ) {
+	if ( ( args.Argc( ) != 5 && !( scene && args.Argc( ) == 6 ) ) ||
+		 ( !modelOnly && !collision && !scene && !extract ) ) {
 		common->Printf( "q3Convert model|collision|scene <OS BSP path> <model index> <output stem>\n" );
+		common->Printf( "q3Convert scene <OS BSP path> <model index> <output stem> <retail base directory>\n" );
 		common->Printf( "q3Convert extract <OS PK3 path> <logical member> <output stem>\n" );
 		common->Printf( "q3Convert shader-info <OS shader source path>\n" );
 		common->Printf(
@@ -598,6 +814,10 @@ void Convert_f( const idCmdArgs &args ) {
 		return;
 	}
 	if ( !modelOnly ) {
+		if ( scene && args.Argc( ) == 6 ) {
+			ExportLitScene( bsp, bytes.Ptr( ), model, args.Argv( 4 ), args.Argv( 5 ) );
+			return;
+		}
 		ExportMap( bsp, bytes.Ptr( ), model, args.Argv( 4 ), scene );
 		return;
 	}
