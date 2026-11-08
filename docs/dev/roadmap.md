@@ -1777,6 +1777,12 @@ profiles where appropriate; no wholesale merge or unmeasured lighting reset.
   (BSP crossing tolerance), integrated at `26627188`. Their native fixtures and
   the Windows Clang Release build pass. Remaining shared engine/lighting changes
   from the complete reference are still open; this gate is not marked complete.
+  Shared image tools now provide bounded native JPEG memory decoding, progressive/
+  grayscale loading and recoverable malformed-input handling. The production
+  allocator selection, four native test targets, Windows Release client/dedicated/
+  GL builds and hidden image-upload/recovery controls pass. This supplies a
+  converter dependency; cubemap normalization/orientation and broader platform
+  coverage remain open. See [image evidence](bounded-jpeg-decoding.md).
 - [ ] **JKX-R04 - P1, native mod separation.** Supply a real JKX game DLL built
   from canonical SDK sources, selected with fs_game jkx, and mod-owned content.
   Use the existing native module loader; no wrapper or placeholder game runtime.
