@@ -155,7 +155,7 @@ def main() -> int:
             raise ValueError("Unexpected fixture output directory")
     stems = [STEM, "q3_bound_missing", "q3_bound_unsupported", "q3_bound_existing", "q3_bound_implicit",
              "q3_bound_feedback", "q3_implicit_direct", "q3_effect_glass", "q3_effect_floor", "q3_effect_constant",
-             "q3_effect_motion", "q3_effect_rotate", "q3_effect_turb", "q3_effect_force", "q3_effect_water",
+             "q3_effect_stretch", "q3_effect_stretch_order", "q3_effect_motion", "q3_effect_rotate", "q3_effect_turb", "q3_effect_force", "q3_effect_water",
              "q3_sky_day", "q3_sky_sparse", "q3_sky_missing", "q3_sky_nonsquare", "q3_sky_corrupt",
              "q3_bound_sky", "q3_bound_sky_implicit"]
     for stem in stems:
@@ -214,6 +214,8 @@ def main() -> int:
                           "textures/fixture/constant {{map textures/panel.tga rgbGen const (.5 1 .25) alphaGen const .5 blendFunc blend}}\n"
                           "textures/fixture/motion {\nq3map_tesssize 64\n{map textures/panel.tga\n"
                           "tcMod scroll .25 -.5\ntcMod scale 2 3\ntcMod rotate 90\n}}\n"
+                          "textures/fixture/stretch {{map textures/panel.tga\ntcMod stretch sin 0 .2 0 1\n}}\n"
+                          "textures/fixture/stretch_order {{map textures/panel.tga\ntcMod scroll .25 -.5\ntcMod stretch sin 0 .2 0 1\n}}\n"
                           "textures/fixture/rotate {{map textures/panel.tga\ntcMod rotate 90\n}}\n"
                           "textures/fixture/turb {{map textures/panel.tga\ntcMod turb 7 .125 0 .25\n}}\n"
                           "textures/fixture/force {\nsurfaceparm forcefield\n{map textures/panel.tga}\n}\n"
@@ -252,7 +254,7 @@ def main() -> int:
         commands += ["+q3Convert", "scene", str(source), "0", stem, str(scratch)]
     commands += ["+q3Convert", "lights-info", str(inputs[0])]
     commands += ["+q3Convert", "material", str(scratch), "-", "textures/panel", "q3_implicit_direct"]
-    for effect in ("glass", "floor", "constant", "motion", "rotate", "turb", "force", "water"):
+    for effect in ("glass", "floor", "constant", "motion", "rotate", "turb", "stretch", "stretch_order", "force", "water"):
         commands += ["+q3Convert", "material", str(scratch), "-", "textures/fixture/"+effect, "q3_effect_"+effect]
     for name in ("day", "sparse", "missing", "nonsquare", "corrupt"):
         shader = "textures/fixture/sky" + ("" if name == "day" else "_"+name)
@@ -263,7 +265,11 @@ def main() -> int:
         commands += ["+rendererMaterialImageInfo", f"textures/q3convert/{stem}/material", "0"]
     uv_cases = [("motion", 1, .25, .5, 0, 0), ("motion", -1, .25, .5, -2, 0),
                 ("rotate", 1, 1, .5, .5, 0), ("rotate", -1, 1, .5, .5, 1),
-                ("turb", 1, .25, .5, .375, .625)]
+                ("turb", 1, .25, .5, .375, .625),
+                ("stretch", 0, .25, .75, .25, .75),
+                ("stretch", .25, .25, .75, -.75, 1.75),
+                ("stretch", -.25, .25, .75, 1.75, -.75),
+                ("stretch_order", .25, .25, .75, -.4375, 1.125)]
     for effect, time, s, t, _, _ in uv_cases:
         commands += ["+rendererMaterialUv", f"textures/q3convert/q3_effect_{effect}/material",
                      "1", str(time), str(s), str(t)]
@@ -415,7 +421,8 @@ def main() -> int:
     outputs += [game / "models/q3convert/q3_bound_implicit.lwo",
                 game / "source/q3convert/q3_bound_implicit_m1.image", game / "source/q3convert/q3_implicit_direct.image"]
     outputs += [game / "models/q3convert/q3_bound_feedback.lwo"]
-    outputs += [game / f"materials/q3convert/q3_effect_{effect}.mtr" for effect in effects]
+    outputs += [game / f"materials/q3convert/q3_effect_{effect}.mtr"
+                for effect in (*effects, "stretch", "stretch_order")]
     for stem in ("q3_sky_day", "q3_sky_sparse", "q3_bound_sky_m1"):
         outputs += [game / f"materials/q3convert/{stem}.mtr", game / f"source/q3convert/{stem}.sky.json"]
         outputs += sorted((game / f"textures/q3convert/{stem}").glob("sky_*.tga"))

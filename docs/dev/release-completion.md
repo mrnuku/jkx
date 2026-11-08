@@ -22,6 +22,10 @@ rendered sky qualification remains open. The ordinary runtime TGA loader is unch
 
 ## JKX rebuild formatting foundation, developer-only
 
+Native conversion now supports authored sinusoidal texture stretching around
+the UV centre, with a safe exact-zero frame policy. Native coordinate checks
+pass; rendered appearance remains unqualified. See [UV evidence](q3-converter-native-uv.md).
+
 The native converter exports supported authored Raven sky cubes using Q4's own
 sky rendering, preserving source descriptors and face hashes. Original fixture
 checks and Kejim's 1024-square cubemap upload pass. Clouds, rendered orientation
