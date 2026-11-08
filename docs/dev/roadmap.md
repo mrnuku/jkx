@@ -1893,6 +1893,12 @@ profiles where appropriate; no wholesale merge or unmeasured lighting reset.
   probes now reach unsupported texture modifiers and tessellation metadata;
   rendered/full-scene qualification remains open. See
   [material effects evidence](q3-converter-native-effects.md).
+  Native material motion now supports bounded ordered scale/scroll/rotate and
+  a reported temporal turbulence approximation, with source tessellation hints
+  preserved. Native matrix evaluation and scene/compiler fixtures pass; the
+  retail planning sweep supports 1,990 records. Kejim probes advance to further
+  unsupported surface semantics. Full scenes, rendered appearance and campaign
+  qualification remain open; see [UV evidence](q3-converter-native-uv.md).
 
 ## Plan archive and traceability
 

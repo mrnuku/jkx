@@ -127,7 +127,8 @@ def main() -> int:
         if path.is_symlink() or not path.resolve().is_relative_to(ROOT / ".tmp"):
             raise ValueError("Unexpected fixture output directory")
     stems = [STEM, "q3_bound_missing", "q3_bound_unsupported", "q3_bound_existing", "q3_bound_implicit",
-             "q3_bound_feedback", "q3_implicit_direct", "q3_effect_glass", "q3_effect_floor", "q3_effect_constant"]
+             "q3_bound_feedback", "q3_implicit_direct", "q3_effect_glass", "q3_effect_floor", "q3_effect_constant",
+             "q3_effect_motion", "q3_effect_rotate", "q3_effect_turb"]
     for stem in stems:
         for directory in ("maps/q3convert", "models/q3convert", "materials/q3convert", "source/q3convert"):
             parent = game / directory
@@ -176,7 +177,11 @@ def main() -> int:
                           "{map textures/panel.tga blendFunc blend}\n}\n"
                           "textures/fixture/floor {\n{map $lightmap}\n{map textures/panel.tga blendFunc filter}\n"
                           "{map textures/absent_environment.tga blendFunc GL_SRC_ALPHA GL_ONE detail alphaGen const .25 tcGen environment}\n}\n"
-                          "textures/fixture/constant {{map textures/panel.tga rgbGen const (.5 1 .25) alphaGen const .5 blendFunc blend}}\n")
+                          "textures/fixture/constant {{map textures/panel.tga rgbGen const (.5 1 .25) alphaGen const .5 blendFunc blend}}\n"
+                          "textures/fixture/motion {\nq3map_tesssize 64\n{map textures/panel.tga\n"
+                          "tcMod scroll .25 -.5\ntcMod scale 2 3\ntcMod rotate 90\n}}\n"
+                          "textures/fixture/rotate {{map textures/panel.tga\ntcMod rotate 90\n}}\n"
+                          "textures/fixture/turb {{map textures/panel.tga\ntcMod turb 7 .125 0 .25\n}}\n")
         archive.writestr("textures/panel.tga", panel)
         # A readable image must not hide an unsupported explicit shader.
         archive.writestr("textures/fixture/unsupported.tga", panel)
@@ -195,8 +200,14 @@ def main() -> int:
     for source, stem in zip(inputs[:3]+inputs[:1]+inputs[3:5], stems[:6]):
         commands += ["+q3Convert", "scene", str(source), "0", stem, str(scratch)]
     commands += ["+q3Convert", "material", str(scratch), "-", "textures/panel", "q3_implicit_direct"]
-    for effect in ("glass", "floor", "constant"):
+    for effect in ("glass", "floor", "constant", "motion", "rotate", "turb"):
         commands += ["+q3Convert", "material", str(scratch), "-", "textures/fixture/"+effect, "q3_effect_"+effect]
+    uv_cases = [("motion", 1, .25, .5, 0, 0), ("motion", -1, .25, .5, -2, 0),
+                ("rotate", 1, 1, .5, .5, 0), ("rotate", -1, 1, .5, .5, 1),
+                ("turb", 1, .25, .5, .375, .625)]
+    for effect, time, s, t, _, _ in uv_cases:
+        commands += ["+rendererMaterialUv", f"textures/q3convert/q3_effect_{effect}/material",
+                     "1", str(time), str(s), str(t)]
     for stem in (STEM, "q3_bound_implicit", "q3_bound_feedback"):
         commands += ["+touchModel", f"models/q3convert/{stem}.lwo", "+printModel", f"models/q3convert/{stem}.lwo"]
     commands += ["+quit"]
@@ -273,6 +284,13 @@ def main() -> int:
             raise AssertionError("Effect did not pass native declaration validation")
         if (game / f"textures/q3convert/q3_effect_{effect}/image_1.tga").exists():
             raise AssertionError("Environment proxy copied an unused image")
+    evaluated_uvs = re.findall(r"rendererMaterialUv: UV_RESULT stage=1 time=([^ ]+) uv=([^ ]+) ([^\s]+)", text)
+    if len(evaluated_uvs) != len(uv_cases):
+        raise AssertionError("Renderer UV evaluation did not exercise every native matrix")
+    for actual, case in zip(evaluated_uvs, uv_cases):
+        time, s, t = map(float, actual)
+        if max(abs(time-case[1]), abs(s-case[4]), abs(t-case[5])) > 1e-5:
+            raise AssertionError(f"Native texture matrix order/sign differs: {case}: {actual}")
     for stem in stems[1:4]:
         for directory in ("materials/q3convert", "source/q3convert", "models/q3convert"):
             if list((game / directory).glob(stem+"*")):
