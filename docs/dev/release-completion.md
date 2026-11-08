@@ -6,6 +6,16 @@ Later implementation and validation entries below are unreleased development
 work. Historical CI/publication success does not restore the withdrawn release.
 See [player release status](../user/release-status.md).
 
+## Bounded JPEG loading, unreleased
+
+Progressive and grayscale JPEG textures can now load through the native image
+pipeline. Malformed or oversized JPEGs report an image-loading failure instead
+of terminating the engine. The shared decoder also supports bounded offline
+tools without mounting source assets. Native fixtures, corrected allocator
+selection, Release builds and the hidden image-upload/recovery check pass.
+Broad rendered and platform coverage remain open. See
+[image-decoding evidence](bounded-jpeg-decoding.md).
+
 ## JKX rebuild formatting foundation, developer-only
 
 Native source-light inspection now retains authored IDs, signed/zero brightness,

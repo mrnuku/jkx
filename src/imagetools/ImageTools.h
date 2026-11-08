@@ -5,6 +5,42 @@
 #define __IMAGETOOLS_H__
 
 #include <stddef.h>
+#include <stdint.h>
+
+template<class type> class idList;
+
+enum imageDecodeError_t {
+	IMAGE_DECODE_OK,
+	IMAGE_DECODE_BAD_INPUT,
+	IMAGE_DECODE_UNSUPPORTED,
+	IMAGE_DECODE_MALFORMED,
+	IMAGE_DECODE_TRUNCATED,
+	IMAGE_DECODE_MEMORY_LIMIT,
+	IMAGE_DECODE_WORK_LIMIT,
+	IMAGE_DECODE_CANCELLED
+};
+
+struct imageDecodeSettings_t {
+	size_t	 memoryLimit				 = 256u * 1024u * 1024u;
+	uint64_t maximumWork				 = 64u * 1024u * 1024u;
+	uint64_t maximumPixels				 = 16u * 1024u * 1024u;
+	int		 maximumDimension			 = 8192;
+	bool ( *cancelled )( void *context ) = NULL;
+	void *context						 = NULL;
+};
+
+struct imageDecodeDiagnostic_t {
+	imageDecodeError_t error			= IMAGE_DECODE_OK;
+	int				   codecMessage		= 0;
+	uint64_t		   work				= 0;
+	size_t			   peakWorkingBytes = 0;
+};
+
+// Strict, bounded JPEG-to-RGBA decoding with the bundled codec; no filesystem,
+// renderer state or default-image substitution. Replaces output, clearing it on
+// failure. Aliased input/output is rejected without changing the input storage.
+bool R_DecodeJpegMemory( const byte *encoded, size_t length, idList<byte> &rgba, int &width, int &height,
+						 const imageDecodeSettings_t &settings, imageDecodeDiagnostic_t &diagnostic );
 
 /*
 ===============================================================================
