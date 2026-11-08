@@ -670,3 +670,5 @@ See [release status](../../user/release-status.md) and the
 
 - Hungarian keyboard layouts retain zero and o-diaeresis input in the console;
   toggling uses the physical backtick position instead of layout text.
+- Restore face culling after UI/subview state invalidation, preventing backfaces
+  from incorrectly hiding lit surfaces.
