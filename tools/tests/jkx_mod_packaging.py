@@ -1,0 +1,73 @@
+#!/usr/bin/env python3
+"""Failure gates for native JKX module packaging; no real modules are modified."""
+
+import importlib.util
+import json
+from pathlib import Path
+import subprocess
+import sys
+import tempfile
+import unittest
+from unittest.mock import patch
+
+
+ROOT = Path(__file__).resolve().parents[2]
+spec = importlib.util.spec_from_file_location("jkx_module_check", Path(__file__).with_name("jkx_mod_module.py"))
+check = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(check)
+
+
+class PackagingTests(unittest.TestCase):
+    def setUp(self):
+        (ROOT / ".tmp").mkdir(exist_ok=True)
+        self.temp = tempfile.TemporaryDirectory(dir=ROOT / ".tmp")
+        self.addCleanup(self.temp.cleanup)
+        self.build = Path(self.temp.name)
+        self.suffix = {"win32": ".dll", "linux": ".so", "darwin": ".dylib"}[sys.platform]
+        self.module = self.build / "jkx" / ("game-sp_x64" + self.suffix)
+        self.native = self.build / "content/jkx" / ("jkx-" + self.module.name)
+        for path in (self.module, self.native):
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_bytes(b"synthetic identity fixture, never executed")
+        self.manifest = self.build / "jkx/mod.json"
+        self.manifest.write_text(json.dumps({"name": "JKX"}), encoding="utf-8")
+
+    def reject_before_native_load(self, message):
+        with patch.object(check.subprocess, "run") as native:
+            with self.assertRaisesRegex(RuntimeError, message):
+                check.validate(self.build)
+            native.assert_not_called()
+
+    def test_missing_module_cannot_fall_back_to_base(self):
+        base = self.build / "baseoq4" / self.module.name
+        base.parent.mkdir()
+        base.write_bytes(self.module.read_bytes())
+        self.module.unlink()
+        self.reject_before_native_load("Expected one current JKX module")
+        self.assertTrue(base.is_file())
+
+    def test_ambiguous_architecture_is_not_guessed(self):
+        self.module.with_name("game-sp_arm64" + self.suffix).write_bytes(b"other")
+        self.reject_before_native_load("Expected one current JKX module")
+
+    def test_stale_stage_does_not_load(self):
+        original = self.native.read_bytes()
+        self.module.write_bytes(b"stale stage")
+        self.reject_before_native_load("does not match")
+        self.assertEqual(self.native.read_bytes(), original)
+
+    def test_wrong_manifest_is_not_a_jkx_package(self):
+        self.manifest.write_text(json.dumps({"name": "openQ4"}), encoding="utf-8")
+        self.reject_before_native_load("missing its identity")
+
+    def test_failed_native_probe_is_not_qualification(self):
+        original = self.module.read_bytes()
+        result = subprocess.CompletedProcess([], 9, "", "probe failed")
+        with patch.object(check.subprocess, "run", return_value=result):
+            with self.assertRaisesRegex(RuntimeError, "Native SDK export probe failed"):
+                check.validate(self.build)
+        self.assertEqual(self.module.read_bytes(), original)
+
+
+if __name__ == "__main__":
+    unittest.main()
