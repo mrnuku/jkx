@@ -3,6 +3,7 @@
 #include "Q3Lwo.h"
 #include "Q3Map.h"
 #include "../../framework/GameDirPolicy.h"
+#include "../../idlib/CryptoHash.h"
 
 namespace q3converter {
 static bool ModelIndex( const char *text, int count, int &value ) {
@@ -20,14 +21,86 @@ static bool ModelIndex( const char *text, int count, int &value ) {
 	return value < count;
 }
 
-static void ExportMap( const bspView_t &bsp, int modelIndex, const char *stem, bool withModel ) {
+static bool IsPlayerStart( const entityView_t &entities, int index ) {
+	const entityString_t *classname = entities.Find( index, "classname" );
+	return classname != NULL && ( entities.Equal( *classname, "info_player_start" ) ||
+								  entities.Equal( *classname, "info_player_deathmatch" ) );
+}
+
+static bool PrepareStarts( const bspView_t &bsp, int modelIndex, const entityView_t &entities,
+						   idList<mapStart_t> &starts, geometrySettings_t &geometry ) {
+	int count = 0;
+	if ( modelIndex == 0 ) {
+		for ( int i = 0; i < entities.Count( ); ++i ) {
+			if ( IsPlayerStart( entities, i ) ) {
+				++count;
+			}
+		}
+	}
+	const uint64_t held = entities.MemoryBytes( ) + uint64_t( count + 16 ) * sizeof( mapStart_t ) + 4096;
+	if ( held + uint64_t( bsp.FileBytes( ) ) + 65536 > geometry.limits.memoryLimit ) {
+		common->Warning( "q3Convert: source entity/start metadata exceeds the working-memory budget" );
+		return false;
+	}
+	starts.SetNum( count );
+	int next = 0;
+	for ( int i = 0; i < entities.Count( ) && next < count; ++i ) {
+		if ( !IsPlayerStart( entities, i ) ) {
+			continue;
+		}
+		mapStart_t &start  = starts[ next++ ];
+		start			   = mapStart_t( );
+		start.sourceEntity = i;
+		float angles[ 3 ]  = { 0, 0, 0 };
+		bool  found;
+		if ( !entities.Vector( i, "origin", start.origin, found ) || !entities.Vector( i, "angles", angles, found ) ||
+			 ( !found && !entities.Scalar( i, "angle", angles[ 1 ], found ) ) ) {
+			common->Warning( "q3Convert: invalid player-start pose at source entity %d", i );
+			return false;
+		}
+		const idMat3 axis = idAngles( angles[ 0 ], angles[ 1 ], angles[ 2 ] ).ToMat3( );
+		memcpy( start.rotation, axis.ToFloatPtr( ), sizeof( start.rotation ) );
+	}
+	geometry.limits.memoryLimit -= size_t( held );
+	geometry.limits.maximumReferences -= entities.Diagnostic( ).references;
+	return true;
+}
+
+static void ExportMap( const bspView_t &bsp, const unsigned char *sourceBytes, int modelIndex, const char *stem,
+					   bool withModel ) {
+	entityView_t entities;
+	if ( !entities.Open( bsp ) ) {
+		common->Warning( "q3Convert: source entity decode failed (%d, entity %d, byte %d)",
+						 int( entities.Diagnostic( ).error ), entities.Diagnostic( ).entity,
+						 entities.Diagnostic( ).offset );
+		return;
+	}
+	mapSettings_t	   settings;
+	idList<mapStart_t> starts;
+	if ( !PrepareStarts( bsp, modelIndex, entities, starts, settings.geometry ) ) {
+		return;
+	}
+	settings.entities	= &entities;
+	settings.starts		= starts.Ptr( );
+	settings.startCount = starts.Num( );
+	unsigned char digest[ 32 ];
+	idCrypto::SHA256( sourceBytes, size_t( bsp.FileBytes( ) ), digest );
+	char		sourceHash[ 65 ];
+	const char *hex = "0123456789abcdef";
+	for ( int i = 0; i < 32; ++i ) {
+		sourceHash[ i * 2 ]		= hex[ digest[ i ] >> 4 ];
+		sourceHash[ i * 2 + 1 ] = hex[ digest[ i ] & 15 ];
+	}
+	sourceHash[ 64 ]		 = '\0';
+	settings.sourceBspSha256 = sourceHash;
 	const idStr base = idStr( "q3convert/" ) + stem;
-	idStr		outputs[ 3 ];
+	idStr		outputs[ 4 ];
 	outputs[ 0 ] = idStr( "materials/" ) + base + ".mtr";
 	outputs[ 1 ] = idStr( "maps/" ) + base + ".map";
-	outputs[ 2 ] = idStr( "models/" ) + base + ".lwo";
-	idStr	  pending[ 3 ];
-	const int count = withModel ? 3 : 2;
+	outputs[ 2 ] = idStr( "maps/" ) + base + ".entities.json";
+	outputs[ 3 ] = idStr( "models/" ) + base + ".lwo";
+	idStr	  pending[ 4 ];
+	const int count = withModel ? 4 : 3;
 	for ( int i = 0; i < count; ++i ) {
 		pending[ i ] = outputs[ i ] + ".pending";
 		if ( fileSystem->ReadFile( outputs[ i ], NULL ) >= 0 || fileSystem->ReadFile( pending[ i ], NULL ) >= 0 ) {
@@ -35,12 +108,12 @@ static void ExportMap( const bspView_t &bsp, int modelIndex, const char *stem, b
 			return;
 		}
 	}
-	mapSettings_t settings;
 	const idStr	  prefix	= idStr( "textures/" ) + base + "/collision";
 	settings.materialPrefix = prefix.c_str( );
-	settings.renderModel	= withModel ? outputs[ 2 ].c_str( ) : NULL;
+	settings.renderModel	= withModel ? outputs[ 3 ].c_str( ) : NULL;
 	mapReport_t materialReport;
 	mapReport_t mapReport;
+	mapReport_t entityReport;
 	lwoReport_t modelReport;
 	bool		success = true;
 	int			created = 0;
@@ -56,8 +129,14 @@ static void ExportMap( const bspView_t &bsp, int modelIndex, const char *stem, b
 			success = WriteCollisionMaterials( *static_cast<idFile *>( file ), settings, materialReport );
 		} else if ( i == 1 ) {
 			success = WriteCollisionMap( bsp, modelIndex, *static_cast<idFile *>( file ), settings, mapReport );
+			settings.geometry.limits.maximumReferences -= mapReport.references;
+		} else if ( i == 2 ) {
+			success = WriteEntityProvenance( *static_cast<idFile *>( file ), settings, entityReport );
+			settings.geometry.limits.maximumReferences -= entityReport.references;
 		} else {
-			success = WriteLwoModel( bsp, modelIndex, *static_cast<idFile *>( file ), lwoSettings_t( ), modelReport );
+			lwoSettings_t modelSettings;
+			modelSettings.geometry = settings.geometry;
+			success = WriteLwoModel( bsp, modelIndex, *static_cast<idFile *>( file ), modelSettings, modelReport );
 		}
 		if ( success ) {
 			success = file->Sync( );
@@ -77,9 +156,10 @@ static void ExportMap( const bspView_t &bsp, int modelIndex, const char *stem, b
 		for ( int i = 0; i < promoted; ++i ) {
 			fileSystem->RemoveFileChecked( outputs[ i ] );
 		}
-		common->Warning( "q3Convert: native map export failed (materials %d, map %d, geometry %d, model %d)",
-						 int( materialReport.error ), int( mapReport.error ), int( mapReport.geometry.error ),
-						 int( modelReport.error ) );
+		common->Warning(
+			"q3Convert: native map export failed (materials %d, map %d, geometry %d, entities %d, model %d)",
+			int( materialReport.error ), int( mapReport.error ), int( mapReport.geometry.error ),
+			int( entityReport.error ), int( modelReport.error ) );
 		return;
 	}
 	// Generated files did not exist during startup declaration discovery.
@@ -88,8 +168,11 @@ static void ExportMap( const bspView_t &bsp, int modelIndex, const char *stem, b
 					outputs[ 1 ].c_str( ), mapReport.brushes, mapReport.opaqueBrushes, mapReport.nonOpaqueBrushes,
 					mapReport.filteredBrushes );
 	common->Printf( "q3Convert: %d non-collision brushes, %d source portal volumes reported; native portals, "
-					"surface collision, source entities and material conversion remain unqualified.\n",
+					"surface collision, campaign entities and material conversion remain unqualified.\n",
 					mapReport.nonCollisionBrushes, mapReport.sourceAreaPortals );
+	common->Printf(
+		"q3Convert: retained %d source entities / %d ordered pairs in %s; exported %d player-start markers.\n",
+		entities.Count( ), entities.PairCount( ), outputs[ 2 ].c_str( ), mapReport.playerStarts );
 }
 
 void Convert_f( const idCmdArgs &args ) {
@@ -144,7 +227,7 @@ void Convert_f( const idCmdArgs &args ) {
 		return;
 	}
 	if ( !modelOnly ) {
-		ExportMap( bsp, model, args.Argv( 4 ), scene );
+		ExportMap( bsp, bytes.Ptr( ), model, args.Argv( 4 ), scene );
 		return;
 	}
 	idStr output = "models/q3convert/";
