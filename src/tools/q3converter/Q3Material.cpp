@@ -41,6 +41,12 @@ static bool SurfaceParm( const shaderView_t &source, int token, materialPlan_t &
 		plan.surface.flags |= SURFACE_NO_STEPS;
 	} else if ( source.Equal( token, "nonopaque" ) ) {
 		plan.sourceNonOpaque = true;
+	} else if ( source.Equal( token, "forcefield" ) ) {
+		plan.sourceForcefield = true;
+		++plan.approximations;
+	} else if ( source.Equal( token, "water" ) ) {
+		plan.sourceWater = true;
+		plan.nonSolid	 = true;
 	} else if ( source.Equal( token, "detail" ) ) {
 		plan.sourceDetail = true;
 	} else if ( source.Equal( token, "nolightmap" ) ) {
@@ -352,6 +358,15 @@ private:
 
 void materialPlan_t::Clear( ) {
 	stages.Clear( );
+	sourceForcefield	  = false;
+	sourceWater			  = false;
+	sourceNoVertexShadows = false;
+	sourceSeeThroughSort  = false;
+	sourceWaveDeform	  = false;
+	sourceWaveSpread	  = 0;
+	for ( int i = 0; i < 4; ++i ) {
+		sourceWave[ i ] = 0;
+	}
 	sourceTessellationSize = -1;
 	nativeSpecular = false;
 	for ( int i = 0; i < 3; ++i ) {
@@ -411,7 +426,29 @@ bool PlanMaterial( const shaderView_t &source, int shader, const materialSetting
 		if ( !Poll( source, settings, diagnostic, key ) ) {
 			return false;
 		}
-		if ( source.Equal( key, "q3map_tesssize" ) || source.Equal( key, "tesssize" ) ) {
+		if ( source.Equal( key, "q3map_novertexshadows" ) && directive->tokenCount == 1 ) {
+			plan.sourceNoVertexShadows = true;
+			++plan.retainedLightingLines;
+			++plan.approximations;
+		} else if ( source.Equal( key, "sort" ) && directive->tokenCount == 2 &&
+					source.Equal( key + 1, "seethrough" ) ) {
+			plan.sourceSeeThroughSort = true;
+			++plan.approximations;
+		} else if ( source.Equal( key, "deformvertexes" ) && directive->tokenCount == 8 &&
+					source.Equal( key + 1, "wave" ) && source.Equal( key + 3, "sin" ) ) {
+			if ( plan.sourceWaveDeform || !source.Number( key + 2, plan.sourceWaveSpread ) ||
+				 plan.sourceWaveSpread < 0 || plan.sourceWaveSpread > 1000000 ) {
+				return Fail( source, diagnostic, MATERIAL_BAD_SOURCE, key );
+			}
+			for ( int i = 0; i < 4; ++i ) {
+				if ( !source.Number( key + 4 + i, plan.sourceWave[ i ] ) || plan.sourceWave[ i ] < -1000000 ||
+					 plan.sourceWave[ i ] > 1000000 ) {
+					return Fail( source, diagnostic, MATERIAL_BAD_SOURCE, key );
+				}
+			}
+			plan.sourceWaveDeform = true;
+			++plan.approximations;
+		} else if ( source.Equal( key, "q3map_tesssize" ) || source.Equal( key, "tesssize" ) ) {
 			if ( directive->tokenCount != 2 || !source.Number( key + 1, plan.sourceTessellationSize ) ||
 				 plan.sourceTessellationSize < 0 || plan.sourceTessellationSize > 65536 ) {
 				return Fail( source, diagnostic, MATERIAL_BAD_SOURCE, key );
@@ -611,6 +648,18 @@ bool WriteMaterial( const shaderView_t &source, const materialPlan_t &plan, cons
 			return Fail( source, diagnostic, MATERIAL_BAD_SOURCE, -1 );
 		}
 	}
+	if ( plan.sourceWaveDeform ) {
+		if ( !bspView_t::FloatIsFinite( plan.sourceWaveSpread ) || plan.sourceWaveSpread < 0 ||
+			 plan.sourceWaveSpread > 1000000 ) {
+			return Fail( source, diagnostic, MATERIAL_BAD_SOURCE, -1 );
+		}
+		for ( int i = 0; i < 4; ++i ) {
+			if ( !bspView_t::FloatIsFinite( plan.sourceWave[ i ] ) || plan.sourceWave[ i ] < -1000000 ||
+				 plan.sourceWave[ i ] > 1000000 ) {
+				return Fail( source, diagnostic, MATERIAL_BAD_SOURCE, -1 );
+			}
+		}
+	}
 	diagnostic.requiredBytes = source.MemoryBytes( ) + uint64_t( source.SourceBytes( ) ) +
 							   uint64_t( plan.stages.NumAllocated( ) ) * sizeof( materialStage_t ) + 4096;
 	if ( diagnostic.requiredBytes > settings.limits.memoryLimit ) {
@@ -623,6 +672,28 @@ bool WriteMaterial( const shaderView_t &source, const materialPlan_t &plan, cons
 	}
 	out.Text( nativeName );
 	out.Text( "\n{\n" );
+	if ( plan.sourceForcefield ) {
+		out.Text( "// Raven forcefield retained; gameplay reflection is not material rendering.\n" );
+	}
+	if ( plan.sourceWater ) {
+		out.Text( "water\n" );
+	}
+	if ( plan.sourceSeeThroughSort ) {
+		out.Text( "sort medium\n" );
+	}
+	if ( plan.sourceWaveDeform ) {
+		// Native normal expansion retains the temporal wave. The source's
+		// position-dependent phase spread remains an explicit approximation.
+		out.Text( "deform expand ( " );
+		out.Scalar( plan.sourceWave[ 0 ] );
+		out.Text( " + " );
+		out.Scalar( plan.sourceWave[ 1 ] );
+		out.Text( " * sinTable[ " );
+		out.Scalar( plan.sourceWave[ 2 ] );
+		out.Text( " + time * " );
+		out.Scalar( plan.sourceWave[ 3 ] );
+		out.Text( " ] )\n" );
+	}
 	const char *surfaceType = NativeSurfaceName( plan.surface.type );
 	if ( surfaceType[ 0 ] != '\0' ) {
 		out.Text( surfaceType );
