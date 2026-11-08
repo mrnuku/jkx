@@ -1,0 +1,75 @@
+// Authored Raven light records. No fitting, visibility or renderer dependency.
+#ifndef __Q3_CONVERTER_LIGHTS_H__
+#define __Q3_CONVERTER_LIGHTS_H__
+#include "Q3Entities.h"
+
+namespace q3converter {
+enum lightError_t {
+	LIGHT_OK,
+	LIGHT_BAD_SOURCE,
+	LIGHT_BAD_NUMBER,
+	LIGHT_BAD_STYLE,
+	LIGHT_MISSING_TARGET,
+	LIGHT_AMBIGUOUS_TARGET,
+	LIGHT_DEGENERATE_TARGET,
+	LIGHT_MEMORY_LIMIT,
+	LIGHT_WORK_LIMIT,
+	LIGHT_COUNT_LIMIT,
+	LIGHT_CANCELLED
+};
+
+struct retainedLight_t {
+	int			 sourceEntity		= -1;
+	int			 targetEntity		= -1;
+	int			 style				= 0;
+	unsigned int spawnFlags			= 0;
+	float		 origin[ 3 ]		= { 0, 0, 0 };
+	float		 sourceColor[ 3 ]	= { 1, 1, 1 };
+	float		 styleColor[ 3 ]	= { 1, 1, 1 };
+	float		 timeZeroColor[ 3 ] = { 1, 1, 1 };
+	float		 intensity			= 300;
+	float		 scale				= 1;
+	float		 nativeRadius		= 64;
+	float		 targetVector[ 3 ]	= { 0, 0, 0 };
+	float		 direction[ 3 ]		= { 0, 0, 1 };
+	float		 targetDistance		= 0;
+	float		 targetRadius		= 64;
+	bool		 startOff			= false;
+	bool		 protectedSource	= false;
+	bool		 zeroContribution	= false;
+	bool		 subtractive		= false;
+};
+
+struct lightSettings_t {
+	bspSettings_t limits;
+	int			  maximumLights = 65536;
+};
+
+struct lightDiagnostic_t {
+	lightError_t error		   = LIGHT_OK;
+	int			 sourceEntity  = -1;
+	int			 targetEntity  = -1;
+	uint64_t	 references	   = 0;
+	uint64_t	 requiredBytes = 0;
+};
+
+class retainedLightSet_t {
+public:
+	// sourceBytes includes the borrowed BSP/entity payload. No source is modified.
+	bool Open( const entityView_t &source, uint64_t sourceBytes, const lightSettings_t &options = lightSettings_t( ) );
+	bool IsValid( ) const;
+	int Count( ) const;
+	const retainedLight_t *Light( int index ) const;
+	const lightDiagnostic_t &Diagnostic( ) const;
+
+private:
+	idList<retainedLight_t> lights;
+	lightSettings_t			settings;
+	lightDiagnostic_t		diagnostic;
+	bool					valid = false;
+	bool Fail( lightError_t error );
+	bool Step( uint64_t references );
+	bool Decode( const entityView_t &source, int entity, retainedLight_t &light );
+};
+} // namespace q3converter
+#endif
