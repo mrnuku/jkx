@@ -672,3 +672,5 @@ See [release status](../../user/release-status.md) and the
   toggling uses the physical backtick position instead of layout text.
 - Restore face culling after UI/subview state invalidation, preventing backfaces
   from incorrectly hiding lit surfaces.
+- Preserve narrow crossing brush boundaries during BSP compilation instead of
+  incorrectly sealing parts of the resulting map.
