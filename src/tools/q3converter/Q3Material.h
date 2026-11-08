@@ -74,6 +74,7 @@ struct materialStage_t {
 
 	struct modifier_t {
 		modifierKind_t kind		   = UV_SCROLL;
+		materialWave_t::kind_t wave		   = materialWave_t::NONE;
 		float		   values[ 4 ] = { 0, 0, 0, 0 };
 	};
 

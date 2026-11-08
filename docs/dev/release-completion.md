@@ -29,6 +29,10 @@ rendered sky qualification remains open. The ordinary runtime TGA loader is unch
 
 ## JKX rebuild formatting foundation, developer-only
 
+Texture stretching now shares the supported native waveform generator, retaining
+raw reciprocal values independently of colour clamping. Native UV checks pass;
+rendered/full-map qualification remains open. See [UV evidence](q3-converter-native-uv.md).
+
 The native converter preserves supported animated material colour and alpha
 through Q4 expressions. Sine, deterministic noise and periodic square/triangle/saw forms pass native
 value checks, including step boundaries; full-map and rendered appearance remain open. See
