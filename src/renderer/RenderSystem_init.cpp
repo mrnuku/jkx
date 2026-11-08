@@ -985,8 +985,18 @@ static void R_RendererMaterialUv_f( const idCmdArgs &args ) {
 		common->Warning( "rendererMaterialUv: coordinate evaluation overflowed" );
 		return;
 	}
-	common->Printf( "rendererMaterialUv: UV_RESULT stage=%d time=%.9g uv=%.9g %.9g\n", stageIndex,
-					double( values[ 1 ] ), double( uv[ 0 ] ), double( uv[ 1 ] ) );
+	const colorStage_t &color = material->GetStage( stageIndex )->color;
+	float				rgba[ 4 ];
+	for ( int channel = 0; channel < 4; ++channel ) {
+		rgba[ channel ] = registers[ color.registers[ channel ] ];
+		if ( FLOAT_IS_NAN( rgba[ channel ] ) ) {
+			common->Warning( "rendererMaterialUv: color evaluation overflowed" );
+			return;
+		}
+	}
+	common->Printf( "rendererMaterialUv: UV_RESULT stage=%d time=%.9g uv=%.9g %.9g rgba=%.9g %.9g %.9g %.9g\n",
+					stageIndex, double( values[ 1 ] ), double( uv[ 0 ] ), double( uv[ 1 ] ), double( rgba[ 0 ] ),
+					double( rgba[ 1 ] ), double( rgba[ 2 ] ), double( rgba[ 3 ] ) );
 }
 
 static void R_RendererMaterialImageInfo_f( const idCmdArgs &args ) {

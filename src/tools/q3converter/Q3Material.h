@@ -48,6 +48,17 @@ enum materialAlpha_t {
 	MATERIAL_ALPHA_LT128
 };
 
+struct materialWave_t {
+	enum kind_t {
+		NONE,
+		SIN,
+		NOISE
+	};
+
+	kind_t kind		   = NONE;
+	float  values[ 4 ] = { 0, 0, 0, 0 };
+};
+
 struct materialStage_t {
 	enum modifierKind_t {
 		UV_SCROLL,
@@ -67,6 +78,8 @@ struct materialStage_t {
 	materialBlendFactor_t sourceFactor			= FACTOR_ONE;
 	materialBlendFactor_t destinationFactor		= FACTOR_ZERO;
 	float				  color[ 4 ]			= { 1, 1, 1, 1 };
+	materialWave_t		  rgbWave;
+	materialWave_t		  alphaWave;
 	bool				  constantRgb			= false;
 	bool				  constantAlpha			= false;
 	bool				  detail				= false;

@@ -155,7 +155,7 @@ def main() -> int:
             raise ValueError("Unexpected fixture output directory")
     stems = [STEM, "q3_bound_missing", "q3_bound_unsupported", "q3_bound_existing", "q3_bound_implicit",
              "q3_bound_feedback", "q3_implicit_direct", "q3_effect_glass", "q3_effect_floor", "q3_effect_constant",
-             "q3_effect_stretch", "q3_effect_stretch_order", "q3_effect_motion", "q3_effect_rotate", "q3_effect_turb", "q3_effect_force", "q3_effect_water",
+             "q3_effect_wave", "q3_effect_noise", "q3_effect_stretch", "q3_effect_stretch_order", "q3_effect_motion", "q3_effect_rotate", "q3_effect_turb", "q3_effect_force", "q3_effect_water",
              "q3_sky_day", "q3_sky_sparse", "q3_sky_missing", "q3_sky_nonsquare", "q3_sky_corrupt",
              "q3_bound_sky", "q3_bound_sky_implicit"]
     for stem in stems:
@@ -214,6 +214,8 @@ def main() -> int:
                           "textures/fixture/constant {{map textures/panel.tga rgbGen const (.5 1 .25) alphaGen const .5 blendFunc blend}}\n"
                           "textures/fixture/motion {\nq3map_tesssize 64\n{map textures/panel.tga\n"
                           "tcMod scroll .25 -.5\ntcMod scale 2 3\ntcMod rotate 90\n}}\n"
+                          "textures/fixture/wave {{map textures/panel.tga\nrgbGen wave sin .5 .75 0 1\nalphaGen wave sin .5 .5 -.25 1\n}}\n"
+                          "textures/fixture/noise {{map textures/panel.tga\nrgbGen wave noise .5 .5 0 1\n}}\n"
                           "textures/fixture/stretch {{map textures/panel.tga\ntcMod stretch sin 0 .2 0 1\n}}\n"
                           "textures/fixture/stretch_order {{map textures/panel.tga\ntcMod scroll .25 -.5\ntcMod stretch sin 0 .2 0 1\n}}\n"
                           "textures/fixture/rotate {{map textures/panel.tga\ntcMod rotate 90\n}}\n"
@@ -254,7 +256,7 @@ def main() -> int:
         commands += ["+q3Convert", "scene", str(source), "0", stem, str(scratch)]
     commands += ["+q3Convert", "lights-info", str(inputs[0])]
     commands += ["+q3Convert", "material", str(scratch), "-", "textures/panel", "q3_implicit_direct"]
-    for effect in ("glass", "floor", "constant", "motion", "rotate", "turb", "stretch", "stretch_order", "force", "water"):
+    for effect in ("glass", "floor", "constant", "motion", "rotate", "turb", "stretch", "stretch_order", "wave", "noise", "force", "water"):
         commands += ["+q3Convert", "material", str(scratch), "-", "textures/fixture/"+effect, "q3_effect_"+effect]
     for name in ("day", "sparse", "missing", "nonsquare", "corrupt"):
         shader = "textures/fixture/sky" + ("" if name == "day" else "_"+name)
@@ -270,6 +272,18 @@ def main() -> int:
                 ("stretch", .25, .25, .75, -.75, 1.75),
                 ("stretch", -.25, .25, .75, 1.75, -.75),
                 ("stretch_order", .25, .25, .75, -.4375, 1.125)]
+    noise_values = []
+    seed = 0x31415926
+    for _ in range(256):
+        seed = (69069*seed+1) & 0xffffffff
+        noise_values.append(2*((seed & 0x7fff)/32768-.5))
+    color_cases = [("wave", 0, .5, 0), ("wave", .25, 1, .5), ("wave", .75, 0, .5)]
+    for time in (0, 1, 1.5, -.5):
+        integer = int(time//1)
+        fraction = time-integer
+        wave = noise_values[integer % 256]*(1-fraction)+noise_values[(integer+1) % 256]*fraction
+        color_cases.append(("noise", time, .5+.5*wave, 1))
+    uv_cases += [(effect, time, .25, .5, .25, .5) for effect, time, _, _ in color_cases]
     for effect, time, s, t, _, _ in uv_cases:
         commands += ["+rendererMaterialUv", f"textures/q3convert/q3_effect_{effect}/material",
                      "1", str(time), str(s), str(t)]
@@ -381,6 +395,16 @@ def main() -> int:
         time, s, t = map(float, actual)
         if max(abs(time-case[1]), abs(s-case[4]), abs(t-case[5])) > 1e-5:
             raise AssertionError(f"Native texture matrix order/sign differs: {case}: {actual}")
+    colors = re.findall(r"UV_RESULT stage=1 time=[^ ]+ uv=[^ ]+ [^ ]+ rgba=([^ ]+) ([^ ]+) ([^ ]+) ([^\s]+)", text)
+    if len(colors) != len(uv_cases):
+        raise AssertionError("Native diagnostic omitted stage color values")
+    for actual, (_, _, rgb, alpha) in zip(colors[-len(color_cases):], color_cases):
+        if max(abs(value-expected) for value, expected in zip(map(float, actual), (rgb, rgb, rgb, alpha))) > 1e-5:
+            raise AssertionError(f"Native wave/clamp evaluation differs: {actual}: {(rgb, alpha)}")
+    noise = (game / "materials/q3convert/q3_effect_noise.mtr").read_text(encoding="utf-8")
+    values = re.search(r"_waveNoise \{ \{ (.*?) \} \}", noise).group(1)
+    if max(abs(float(actual)-expected) for actual, expected in zip(values.split(","), noise_values)) > 1e-7 or len(values.split(",")) != 256:
+        raise AssertionError("Native deterministic noise table changed")
     for effect in ("force", "water"):
         if f"generated native material textures/q3convert/q3_effect_{effect}/material" not in text:
             raise AssertionError("Source surface/deformation policy failed native parsing")
@@ -422,7 +446,7 @@ def main() -> int:
                 game / "source/q3convert/q3_bound_implicit_m1.image", game / "source/q3convert/q3_implicit_direct.image"]
     outputs += [game / "models/q3convert/q3_bound_feedback.lwo"]
     outputs += [game / f"materials/q3convert/q3_effect_{effect}.mtr"
-                for effect in (*effects, "stretch", "stretch_order")]
+                for effect in (*effects, "stretch", "stretch_order", "wave", "noise")]
     for stem in ("q3_sky_day", "q3_sky_sparse", "q3_bound_sky_m1"):
         outputs += [game / f"materials/q3convert/{stem}.mtr", game / f"source/q3convert/{stem}.sky.json"]
         outputs += sorted((game / f"textures/q3convert/{stem}").glob("sky_*.tga"))
