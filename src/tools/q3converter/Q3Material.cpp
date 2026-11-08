@@ -48,6 +48,8 @@ static bool SurfaceParm( const shaderView_t &source, int token, materialPlan_t &
 	} else if ( source.Equal( token, "forcefield" ) ) {
 		plan.sourceForcefield = true;
 		++plan.approximations;
+	} else if ( source.Equal( token, "fog" ) ) {
+		plan.sourceFog = true;
 	} else if ( source.Equal( token, "water" ) ) {
 		plan.sourceWater = true;
 		plan.nonSolid	 = true;
@@ -497,6 +499,11 @@ int MaterialImageCount( const materialPlan_t &plan ) {
 }
 
 void materialPlan_t::Clear( ) {
+	sourceFog = false;
+	fogDepth  = 0;
+	for ( int axis = 0; axis < 3; ++axis ) {
+		fogColor[ axis ] = 0;
+	}
 	stages.Clear( );
 	sourceSky			  = false;
 	sourceNoCompression	  = false;
@@ -571,7 +578,19 @@ bool PlanMaterial( const shaderView_t &source, int shader, const materialSetting
 		if ( !Poll( source, settings, diagnostic, key ) ) {
 			return false;
 		}
-		if ( source.Equal( key, "skyparms" ) ) {
+		if ( source.Equal( key, "fogparms" ) ) {
+			if ( directive->tokenCount != 7 || plan.fogDepth > 0 || source.Token( key + 1 )->kind != SHADER_LPAREN ||
+				 source.Token( key + 5 )->kind != SHADER_RPAREN || !source.Number( key + 6, plan.fogDepth ) ||
+				 plan.fogDepth <= 0 ) {
+				return Fail( source, diagnostic, MATERIAL_BAD_SOURCE, key );
+			}
+			for ( int channel = 0; channel < 3; ++channel ) {
+				if ( !source.Number( key + 2 + channel, plan.fogColor[ channel ] ) || plan.fogColor[ channel ] < 0 ||
+					 plan.fogColor[ channel ] > 1 ) {
+					return Fail( source, diagnostic, MATERIAL_BAD_SOURCE, key );
+				}
+			}
+		} else if ( source.Equal( key, "skyparms" ) ) {
 			char name[ 512 ];
 			if ( directive->tokenCount != 4 || !source.CopyToken( key + 1, name, sizeof( name ) ) ||
 				 !archiveView_t::Normalize( name, plan.skyBox ) || strlen( plan.skyBox ) > 500 ||
@@ -664,6 +683,17 @@ bool PlanMaterial( const shaderView_t &source, int shader, const materialSetting
 	plan.surface.type = NativeRavenMaterial( plan.sourceMaterial );
 	if ( plan.sourceMaterial <= 0 && plan.sourceMetalSteps ) {
 		plan.surface.type = SURFACE_METAL;
+	}
+	if ( plan.sourceFog || plan.fogDepth > 0 ) {
+		if ( !plan.sourceFog || plan.fogDepth <= 0 || record->stageCount != 0 || plan.sourceSky || plan.sourceWater ||
+			 plan.sourceSprite || plan.sourceWaveDeform ) {
+			return Fail( source, diagnostic, MATERIAL_UNSUPPORTED, record->nameToken );
+		}
+		plan.nonSolid	  = true;
+		plan.noShadows	  = true;
+		plan.sourceShader = shader;
+		plan.valid		  = true;
+		return true;
 	}
 	if ( plan.sourceSky ) {
 		if ( record->stageCount != 0 || plan.skyBox[ 0 ] == '\0' || plan.sourceSprite || plan.sourceWaveDeform ||
@@ -784,8 +814,8 @@ bool WriteMaterial( const shaderView_t &source, const materialPlan_t &plan, cons
 	diagnostic = materialDiagnostic_t( );
 	char checked[ 512 ];
 	const int imageCount = plan.sourceSky ? 6 : MaterialImageCount( plan );
-	if ( ( plan.sourceSprite && ( plan.sourceSky || plan.sourceWaveDeform || plan.implicitImage ) ) || imageCount < 0 ||
-		 resolvedCount < imageCount || !plan.valid ||
+	if ( plan.sourceFog || ( plan.sourceSprite && ( plan.sourceSky || plan.sourceWaveDeform || plan.implicitImage ) ) ||
+		 imageCount < 0 || resolvedCount < imageCount || !plan.valid ||
 		 ( plan.sourceSky ? plan.stages.Num( ) != 0 || settings.maximumStages < 1 : plan.stages.Num( ) < 1 ) ||
 		 plan.stages.Num( ) > settings.maximumStages || NativeSurfaceName( plan.surface.type ) == NULL ||
 		 plan.surface.flags >= SURFACE_FLAG_COUNT || resolvedImages == NULL ||
