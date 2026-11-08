@@ -5,6 +5,9 @@ and the [effective shader library](q3-converter-native-library.md) to its native
 collision/map/model output. This implements a material-bound scene path under
 JKX-R06 in the [roadmap](roadmap.md). It does not yet qualify a complete retail
 map, its lighting or campaign behavior.
+The subsequent [implicit image stage](q3-converter-native-implicit.md) extends
+automatic lookup to image-only surfaces; the initial evidence below retains its
+stated scope and remaining authored-shader gates.
 
 ```
 q3Convert scene <OS BSP path> <model index> <output stem> <retail base directory>

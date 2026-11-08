@@ -43,7 +43,7 @@ static bool OpenSources( const char *base, assetSet_t &assets, const bspSettings
 
 static bool ExportMaterial( assetSet_t &assets, const shaderView_t &source, const idList<unsigned char> &shaderBytes,
 							int shader, uint64_t otherHeld, const char *stem, idStr &nativeName, idList<idStr> &owned,
-							uint64_t &remainingWork, uint64_t &remainingOutput ) {
+							uint64_t &remainingWork, uint64_t &remainingOutput, const char *implicitImage = NULL ) {
 	materialSettings_t settings;
 	settings.limits.maximumReferences = remainingWork;
 	const uint64_t	   globalBudget = settings.limits.memoryLimit;
@@ -54,7 +54,9 @@ static bool ExportMaterial( assetSet_t &assets, const shaderView_t &source, cons
 	settings.limits.memoryLimit -= size_t( assets.MemoryBytes( ) + otherHeld + 262144 );
 	materialPlan_t		 plan;
 	materialDiagnostic_t diagnostic;
-	if ( !PlanMaterial( source, shader, settings, plan, diagnostic ) ) {
+	const bool planned = implicitImage != NULL ? PlanImplicitMaterial( implicitImage, settings, plan, diagnostic )
+											   : PlanMaterial( source, shader, settings, plan, diagnostic );
+	if ( !planned ) {
 		char operation[ 256 ] = { 0 };
 		source.CopyToken( diagnostic.token, operation, sizeof( operation ) );
 		common->Warning( "q3Convert: material planning failed (%d, line %d, token '%s'); no placeholder generated",
@@ -62,6 +64,10 @@ static bool ExportMaterial( assetSet_t &assets, const shaderView_t &source, cons
 		return false;
 	}
 	remainingWork -= diagnostic.references;
+	if ( plan.implicitImage ) {
+		common->Printf( "q3Convert: implicit image material %s (native relighting approximation)\n",
+						plan.stages[ 0 ].image );
+	}
 	const uint64_t bookkeeping = uint64_t( plan.stages.Num( ) ) * 512 + uint64_t( owned.Num( ) );
 	if ( bookkeeping > remainingWork ) {
 		common->Warning( "q3Convert: material dependency bookkeeping exceeds remaining work budget" );
@@ -107,7 +113,7 @@ static bool ExportMaterial( assetSet_t &assets, const shaderView_t &source, cons
 			outputs.Append( paths[ i ] );
 		}
 	}
-	const idStr sourcePath = idStr( "source/q3convert/" ) + stem + ".shader";
+	const idStr sourcePath = idStr( "source/q3convert/" ) + stem + ( plan.implicitImage ? ".image" : ".shader" );
 	outputs.Append( sourcePath );
 	outputs.Append( materialPath );
 	for ( int i = 0; i < outputs.Num( ); ++i ) {
@@ -164,11 +170,14 @@ static bool ExportMaterial( assetSet_t &assets, const shaderView_t &source, cons
 		} else {
 			++created;
 			const shaderRecord_t *record = source.Shader( shader );
-			success = uint64_t( record->length ) <= remainingOutput &&
-					  file->Write( shaderBytes.Ptr( ) + record->offset, record->length ) == record->length &&
-					  file->Sync( );
+			const void			 *descriptor = plan.implicitImage
+												   ? static_cast<const void *>( plan.stages[ 0 ].image )
+												   : static_cast<const void *>( shaderBytes.Ptr( ) + record->offset );
+			const int descriptorBytes = plan.implicitImage ? int( strlen( plan.stages[ 0 ].image ) ) : record->length;
+			success					  = uint64_t( descriptorBytes ) <= remainingOutput &&
+										file->Write( descriptor, descriptorBytes ) == descriptorBytes && file->Sync( );
 			if ( success ) {
-				remainingOutput -= uint64_t( record->length );
+				remainingOutput -= uint64_t( descriptorBytes );
 			}
 		}
 	}
@@ -258,6 +267,7 @@ static void ConvertMaterial( const idCmdArgs &args ) {
 	const idList<unsigned char> *selectedBytes	= &explicitBytes;
 	int							 shader			= -1;
 	uint64_t					 libraryExtra	= 0;
+	const char					*implicitImage	= NULL;
 	if ( strcmp( args.Argv( 3 ), "-" ) == 0 ) {
 		if ( !library.Open( assets ) ) {
 			common->Warning( "q3Convert: shader library failed (%d, source %s, line %d)",
@@ -267,16 +277,17 @@ static void ConvertMaterial( const idCmdArgs &args ) {
 		}
 		const libraryDefinition_t *definition = library.Definition( library.Find( args.Argv( 4 ) ) );
 		if ( definition == NULL ) {
-			common->Warning( "q3Convert: shader definition not found in effective library" );
-			return;
+			implicitImage = args.Argv( 4 );
+			libraryExtra  = library.MemoryBytes( );
+		} else {
+			const libraryFile_t *file = library.File( definition->file );
+			selectedSource			  = &file->view;
+			selectedBytes			  = &file->bytes;
+			shader					  = definition->shader;
+			libraryExtra = library.MemoryBytes( ) - file->view.MemoryBytes( ) - uint64_t( file->bytes.NumAllocated( ) );
+			common->Printf( "q3Convert: library selected %s definition %d (%d duplicate records in library)\n",
+							file->source.name, shader, library.DuplicateCount( ) );
 		}
-		const libraryFile_t *file = library.File( definition->file );
-		selectedSource			  = &file->view;
-		selectedBytes			  = &file->bytes;
-		shader					  = definition->shader;
-		libraryExtra = library.MemoryBytes( ) - file->view.MemoryBytes( ) - uint64_t( file->bytes.NumAllocated( ) );
-		common->Printf( "q3Convert: library selected %s definition %d (%d duplicate records in library)\n",
-						file->source.name, shader, library.DuplicateCount( ) );
 	} else {
 		if ( !assets.Find( args.Argv( 3 ), shaderReference ) ||
 			 !assets.Read( shaderReference, explicitBytes, 16u * 1024u * 1024u ) ) {
@@ -303,7 +314,7 @@ static void ConvertMaterial( const idCmdArgs &args ) {
 	remainingWork -= library.IsValid( ) ? library.Diagnostic( ).references : source.Diagnostic( ).references;
 	uint64_t remainingOutput = 512u * 1024u * 1024u;
 	ExportMaterial( assets, source, shaderBytes, shader, libraryExtra, args.Argv( 5 ), nativeName, owned, remainingWork,
-					remainingOutput );
+					remainingOutput, implicitImage );
 }
 
 static void ShaderInfo( const idCmdArgs &args ) {
@@ -610,7 +621,7 @@ static void ExportLitScene( const bspView_t &bsp, const unsigned char *bytes, in
 	}
 	const int	   shaderCount = bsp.RecordCount( LUMP_SHADERS );
 	const uint64_t tableBudget =
-		uint64_t( shaderCount + 16 ) * ( sizeof( idStr ) + sizeof( const char * ) + sizeof( int ) );
+		uint64_t( shaderCount + 16 ) * ( sizeof( idStr ) * 2 + sizeof( const char * ) + sizeof( int ) );
 	const uint64_t baseHeld = uint64_t( bsp.FileBytes( ) ) + tableBudget + 262144;
 	bspSettings_t  limits;
 	if ( baseHeld >= limits.memoryLimit || strlen( stem ) > 200 ) {
@@ -626,10 +637,12 @@ static void ExportLitScene( const bspView_t &bsp, const unsigned char *bytes, in
 	uint64_t			 remainingWork	 = limits.maximumReferences - initialWork;
 	uint64_t			 remainingOutput = 512u * 1024u * 1024u;
 	idList<idStr>		 names;
+	idList<idStr>		 implicitKeys;
 	idList<const char *> bindings;
 	idList<idStr>		 owned;
 	idList<int>			 used;
 	names.SetNum( shaderCount );
+	implicitKeys.SetNum( shaderCount );
 	bindings.SetNum( shaderCount );
 	used.SetNum( shaderCount );
 	for ( int i = 0; i < shaderCount; ++i ) {
@@ -651,6 +664,7 @@ static void ExportLitScene( const bspView_t &bsp, const unsigned char *bytes, in
 	bool	 success	 = true;
 	int		 generated	 = 0;
 	uint64_t nameStorage = 0;
+	uint64_t keyStorage	 = 0;
 	{
 		assetSet_t assets;
 		if ( !OpenSources( retailBase, assets, limits ) ) {
@@ -680,6 +694,8 @@ static void ExportLitScene( const bspView_t &bsp, const unsigned char *bytes, in
 			return;
 		}
 		exported.SetNum( library.Count( ) );
+		shaderView_t		  implicitSource;
+		idList<unsigned char> implicitBytes;
 		for ( int i = 0; i < exported.Num( ); ++i ) {
 			exported[ i ] = -1;
 		}
@@ -692,27 +708,54 @@ static void ExportLitScene( const bspView_t &bsp, const unsigned char *bytes, in
 			const int				   selected	  = library.Find( shader.name );
 			const libraryDefinition_t *definition = library.Definition( selected );
 			if ( definition == NULL ) {
-				common->Warning(
-					"q3Convert: scene source shader %d '%s' has no explicit definition; scene not exported", i,
-					shader.name );
-				success = false;
-				break;
+				char key[ 512 ];
+				if ( ( shader.surfaceFlags & raven::SURF_SKY ) != 0 || !archiveView_t::Normalize( shader.name, key ) ) {
+					common->Warning( "q3Convert: unsupported implicit sky or invalid material name '%s'", shader.name );
+					success = false;
+					break;
+				}
+				implicitKeys[ i ] = key;
+				keyStorage += uint64_t( implicitKeys[ i ].Allocated( ) );
+				for ( int j = 0; j < i; ++j ) {
+					if ( remainingWork == 0 ) {
+						success = false;
+						break;
+					}
+					--remainingWork;
+					if ( implicitKeys[ j ] == implicitKeys[ i ] ) {
+						names[ i ] = names[ j ];
+						nameStorage += uint64_t( names[ i ].Allocated( ) );
+						break;
+					}
+				}
+				if ( !success ) {
+					common->Warning( "q3Convert: implicit material alias lookup exceeded work budget" );
+					break;
+				}
+				if ( !names[ i ].IsEmpty( ) ) {
+					continue;
+				}
 			}
-			if ( exported[ selected ] >= 0 ) {
+			if ( definition != NULL && exported[ selected ] >= 0 ) {
 				names[ i ] = names[ exported[ selected ] ];
 				nameStorage += uint64_t( names[ i ].Allocated( ) );
 				continue;
 			}
-			const libraryFile_t *file		  = library.File( definition->file );
-			const uint64_t		 other		  = baseHeld + exportTableBudget + PathMemory( owned ) + nameStorage +
-												library.MemoryBytes( ) - file->view.MemoryBytes( ) -
-												uint64_t( file->bytes.NumAllocated( ) );
+			const libraryFile_t *file = definition != NULL ? library.File( definition->file ) : NULL;
+			const uint64_t		 selectedMemory =
+				file != NULL ? file->view.MemoryBytes( ) + uint64_t( file->bytes.NumAllocated( ) ) : 0;
+			const uint64_t		 other = baseHeld + exportTableBudget + PathMemory( owned ) + nameStorage + keyStorage +
+										 library.MemoryBytes( ) - selectedMemory;
 			const idStr			 materialStem = idStr( stem ) + va( "_m%d", i );
-			success = ExportMaterial( assets, file->view, file->bytes, definition->shader, other, materialStem,
-									  names[ i ], owned, remainingWork, remainingOutput );
+			success = ExportMaterial( assets, file != NULL ? file->view : implicitSource,
+									  file != NULL ? file->bytes : implicitBytes,
+									  definition != NULL ? definition->shader : -1, other, materialStem, names[ i ],
+									  owned, remainingWork, remainingOutput, definition == NULL ? shader.name : NULL );
 			if ( success ) {
 				nameStorage += uint64_t( names[ i ].Allocated( ) );
-				exported[ selected ] = i;
+				if ( selected >= 0 ) {
+					exported[ selected ] = i;
+				}
 				++generated;
 				common->Printf( "q3Convert: scene shader %d '%s' -> %s\n", i, shader.name, names[ i ].c_str( ) );
 			}
@@ -722,7 +765,7 @@ static void ExportLitScene( const bspView_t &bsp, const unsigned char *bytes, in
 		for ( int i = 0; i < shaderCount; ++i ) {
 			bindings[ i ] = names[ i ].IsEmpty( ) ? NULL : names[ i ].c_str( );
 		}
-		const uint64_t held = tableBudget + PathMemory( owned ) + nameStorage + 262144;
+		const uint64_t held = tableBudget + PathMemory( owned ) + nameStorage + keyStorage + 262144;
 		if ( uint64_t( owned.Num( ) ) > remainingWork ) {
 			success = false;
 		} else {
