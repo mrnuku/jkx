@@ -842,6 +842,15 @@ static bool ExportMap( const bspView_t &bsp, const unsigned char *sourceBytes, i
 	mapReport_t materialReport;
 	mapReport_t mapReport;
 	mapReport_t entityReport;
+	idList<bool> sprites;
+	if ( withModel && materials != NULL ) {
+		sprites.SetNum( materialCount );
+		for ( int i = 0; i < materialCount; ++i ) {
+			const idMaterial *material =
+				materials[ i ] != NULL ? declManager->FindMaterial( materials[ i ], false ) : NULL;
+			sprites[ i ] = material != NULL && material->Deform( ) == DFRM_SPRITE;
+		}
+	}
 	lwoReport_t modelReport;
 	bool		success = true;
 	int			created = 0;
@@ -868,6 +877,7 @@ static bool ExportMap( const bspView_t &bsp, const unsigned char *sourceBytes, i
 			modelSettings.geometry = settings.geometry;
 			modelSettings.materialNames		= materials;
 			modelSettings.materialNameCount = materialCount;
+			modelSettings.spriteMaterials	= sprites.Ptr( );
 			modelSettings.outputLimit		= remainingOutput;
 			success = WriteLwoModel( bsp, modelIndex, *static_cast<idFile *>( file ), modelSettings, modelReport );
 		}
@@ -892,6 +902,10 @@ static bool ExportMap( const bspView_t &bsp, const unsigned char *sourceBytes, i
 		}
 		for ( int i = 0; i < promoted; ++i ) {
 			fileSystem->RemoveFileChecked( outputs[ i ] );
+		}
+		if ( modelReport.error == LWO_BAD_SPRITE ) {
+			common->Warning( "q3Convert: source surface %d is not a supported billboard quad",
+							 modelReport.geometry.sourceIndex );
 		}
 		common->Warning(
 			"q3Convert: native map export failed (materials %d, map %d, geometry %d, entities %d, model %d)",

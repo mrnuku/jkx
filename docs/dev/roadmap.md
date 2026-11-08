@@ -1952,6 +1952,12 @@ profiles where appropriate; no wholesale merge or unmeasured lighting reset.
   Kejim Base advances to surface metadata, Post still needs billboard deformation.
   Rendered and scripted playback remain open; see
   [image-animation evidence](q3-converter-native-image-animation.md).
+  Raven autosprites now bind native discrete sprite materials and preserve the
+  authored ambient blend and alpha test. The exporter reduces affine 3×3
+  full-UV patches to one quad and rejects unsupported billboard topology.
+  Kejim Post exports 143 materials and compiles with `dmap shadowOpt 1`.
+  Its native model retains all 16 billboard quads. Kejim Base still needs fog
+  volumes. Rendered billboard appearance and campaign play remain open.
 
 ## Plan archive and traceability
 
