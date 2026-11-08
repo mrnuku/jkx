@@ -1837,6 +1837,12 @@ profiles where appropriate; no wholesale merge or unmeasured lighting reset.
   Kejim's 3,596 source entities. A source-start-only room compiles through native
   dmap. Campaign entity behavior remains deferred; see
   [entity evidence](q3-converter-native-entities.md).
+  Scoped PK3 access now reuses native unzip without mounting source archives.
+  Generated integrity/failure fixtures and all eight retail archives pass;
+  native buffer/stream reads match 100 shader-file identities. Engine extraction
+  feeds the native scene/dmap fixture. Ordered source collections, shader
+  interpretation, images and native material generation remain open; see
+  [archive evidence](q3-converter-native-archives.md).
 
 ## Plan archive and traceability
 

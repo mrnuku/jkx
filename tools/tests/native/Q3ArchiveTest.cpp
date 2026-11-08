@@ -1,0 +1,169 @@
+#include "src/tools/q3converter/Q3Archive.h"
+#include "src/idlib/CryptoHash.h"
+
+using namespace q3converter;
+
+static bool Cancel( void *context ) {
+	int &remaining = *static_cast<int *>( context );
+	return --remaining < 0;
+}
+
+class verifySink_t : public idFile {
+public:
+	const unsigned char *expected = NULL;
+	int					 length	  = 0;
+	int					 offset	  = 0;
+	int					 quota	  = 0x7fffffff;
+	bool				 matches  = true;
+
+	int Write( const void *source, int count ) override {
+		const int remaining = quota - offset;
+		const int copied	= count < remaining ? count : remaining;
+		if ( copied <= 0 ) {
+			return 0;
+		}
+		if ( copied > length - offset || memcmp( source, expected + offset, copied ) != 0 ) {
+			matches = false;
+			return -1;
+		}
+		offset += copied;
+		return copied;
+	}
+};
+
+static void PrintQuoted( const char *text ) {
+	printf( "\"" );
+	for ( int i = 0; text[ i ] != '\0'; ++i ) {
+		const unsigned char c = static_cast<unsigned char>( text[ i ] );
+		if ( c < 32 || c >= 127 ) {
+			printf( "\\u%04x", unsigned( c ) );
+		} else {
+			if ( c == '\\' || c == '"' ) {
+				printf( "\\" );
+			}
+			printf( "%c", c );
+		}
+	}
+	printf( "\"" );
+}
+
+static int AuditShaders( archiveView_t &archive ) {
+	uint64_t peak = archive.Diagnostic( ).peakMemoryBytes;
+	printf( "{\"entries\":%d,\"duplicates\":%d,\"shaders\":[", archive.Count( ), archive.DuplicateCount( ) );
+	idList<unsigned char> bytes;
+	int					  count = 0;
+	bool				  ok	= true;
+	for ( int i = 0; i < archive.Count( ); ++i ) {
+		const archiveEntry_t *entry	 = archive.Entry( i );
+		const size_t		  length = strlen( entry->name );
+		if ( length < 15 || strncmp( entry->name, "shaders/", 8 ) != 0 ||
+			 strcmp( entry->name + length - 7, ".shader" ) != 0 || archive.Find( entry->name ) != i ) {
+			continue;
+		}
+		if ( !archive.Read( i, bytes, 16u * 1024u * 1024u ) ) {
+			ok = false;
+			break;
+		}
+		if ( archive.Diagnostic( ).peakMemoryBytes > peak ) {
+			peak = archive.Diagnostic( ).peakMemoryBytes;
+		}
+		verifySink_t sink;
+		sink.expected = bytes.Ptr( );
+		sink.length	  = bytes.Num( );
+		if ( !archive.Stream( i, sink, 16u * 1024u * 1024u ) || !sink.matches || sink.offset != bytes.Num( ) ) {
+			ok = false;
+			break;
+		}
+		unsigned char digest[ 32 ];
+		idCrypto::SHA256( bytes.Ptr( ), size_t( bytes.Num( ) ), digest );
+		if ( count++ != 0 ) {
+			printf( "," );
+		}
+		printf( "{\"name\":" );
+		PrintQuoted( entry->name );
+		printf( ",\"bytes\":%d,\"sha256\":\"", bytes.Num( ) );
+		for ( int index = 0; index < 32; ++index ) {
+			printf( "%02x", unsigned( digest[ index ] ) );
+		}
+		printf( "\"}" );
+	}
+	printf( "],\"ok\":%s,\"error\":%d,\"ordinal\":%d,\"peakMemoryBytes\":%llu}\n", ok ? "true" : "false",
+			int( archive.Diagnostic( ).error ), archive.Diagnostic( ).ordinal,
+			static_cast<unsigned long long>( peak ) );
+	return ok ? 0 : 1;
+}
+
+int main( int argc, char **argv ) {
+	if ( argc < 2 ) {
+		return 2;
+	}
+	FILE *file		= fopen( argv[ 1 ], "rb" );
+	int	  fileBytes = 0;
+	if ( file != NULL ) {
+		if ( fseek( file, 0, SEEK_END ) == 0 ) {
+			const long length = ftell( file );
+			if ( length >= 0 && uint64_t( length ) <= 0x7fffffffu ) {
+				fileBytes = int( length );
+			}
+		}
+		fclose( file );
+	}
+	bspSettings_t settings;
+	if ( argc > 3 ) {
+		settings.memoryLimit = size_t( strtoull( argv[ 3 ], NULL, 10 ) );
+	}
+	if ( argc > 4 ) {
+		settings.maximumReferences = strtoull( argv[ 4 ], NULL, 10 );
+	}
+	const uint64_t limit	  = argc > 5 ? strtoull( argv[ 5 ], NULL, 10 ) : 64u * 1024u * 1024u;
+	const char	  *cancelMode = argc > 6 ? argv[ 6 ] : "none";
+	int			   remaining  = strcmp( cancelMode, "open" ) == 0 ? 0 : 0x7fffffff;
+	settings.cancelled		  = Cancel;
+	settings.context		  = &remaining;
+	archiveView_t		  archive;
+	bool				  ok	  = archive.Open( argv[ 1 ], fileBytes, settings );
+	int					  index	  = -1;
+	int					  ordinal = -1;
+	idList<unsigned char> bytes;
+	verifySink_t		  sink;
+	char				  digestHex[ 65 ] = { 0 };
+	if ( ok && argc > 2 && strcmp( argv[ 2 ], "--shaders" ) == 0 ) {
+		return AuditShaders( archive );
+	}
+	if ( ok && argc > 2 && strcmp( argv[ 2 ], "-" ) != 0 ) {
+		index						= archive.Find( argv[ 2 ] );
+		const archiveEntry_t *entry = archive.Entry( index );
+		ordinal						= entry != NULL ? entry->ordinal : -1;
+		if ( strcmp( cancelMode, "read" ) == 0 ) {
+			remaining = 0;
+		}
+		ok = archive.Read( index, bytes, limit );
+		if ( ok ) {
+			unsigned char digest[ 32 ];
+			idCrypto::SHA256( bytes.Ptr( ), size_t( bytes.Num( ) ), digest );
+			const char *hex = "0123456789abcdef";
+			for ( int i = 0; i < 32; ++i ) {
+				digestHex[ i * 2 ]	   = hex[ digest[ i ] >> 4 ];
+				digestHex[ i * 2 + 1 ] = hex[ digest[ i ] & 15 ];
+			}
+			sink.expected = bytes.Ptr( );
+			sink.length	  = bytes.Num( );
+			if ( argc > 7 ) {
+				sink.quota = atoi( argv[ 7 ] );
+			}
+			if ( strcmp( cancelMode, "stream" ) == 0 ) {
+				remaining = 0;
+			}
+			ok = archive.Stream( index, sink, limit ) && sink.matches && sink.offset == bytes.Num( );
+		}
+	}
+	const archiveDiagnostic_t &result = archive.Diagnostic( );
+	printf( "{\"ok\":%s,\"entries\":%d,\"duplicates\":%d,\"selectedOrdinal\":%d,\"bytes\":%d,\"sha256\":\"%s\","
+			"\"error\":%d,\"ordinal\":%d,\"references\":%llu,\"bytesRead\":%llu,\"bytesWritten\":%llu,"
+			"\"peakMemoryBytes\":%llu}\n",
+			ok ? "true" : "false", archive.Count( ), archive.DuplicateCount( ), ordinal, bytes.Num( ), digestHex,
+			int( result.error ), result.ordinal, static_cast<unsigned long long>( result.references ),
+			static_cast<unsigned long long>( result.bytesRead ), static_cast<unsigned long long>( result.bytesWritten ),
+			static_cast<unsigned long long>( result.peakMemoryBytes ) );
+	return ok ? 0 : 1;
+}
