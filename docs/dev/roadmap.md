@@ -1772,7 +1772,11 @@ profiles where appropriate; no wholesale merge or unmeasured lighting reset.
   every translation unit, other render backends or the rebuilt JKX runtime.
 - [ ] **JKX-R03 - P1, shared engine fixes.** Rebuild independently justified
   engine changes from the reference branches with scoped regression evidence;
-  keep converter/game-specific changes on JKX.
+  keep converter/game-specific changes on JKX. Initial scoped ports landed as
+  `4727c9d4` (SDL console layout), `2e5532c0` (GL cull state) and `a9c011f2`
+  (BSP crossing tolerance), integrated at `26627188`. Their native fixtures and
+  the Windows Clang Release build pass. Remaining shared engine/lighting changes
+  from the complete reference are still open; this gate is not marked complete.
 - [ ] **JKX-R04 - P1, native mod separation.** Supply a real JKX game DLL built
   from canonical SDK sources, selected with fs_game jkx, and mod-owned content.
   Use the existing native module loader; no wrapper or placeholder game runtime.
