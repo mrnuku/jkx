@@ -2441,8 +2441,13 @@ area meshes are outside the current import path.
   coolant callback's use of FLUSH. The native fixtures verified translation
   order and rejected malformed FLUSH flags. An isolated Release conversion
   using the four retail records and three retail scripts verified the
-  generated spawners and catwalk callbacks. The full retail combat route
-  and general ICARUS sequence semantics remain open.
+  generated spawners and catwalk callbacks. A sealed Release test room
+  exercised those four spawners and both converted relays. Dispatching
+  `coolant_enemies` spawned all four guards. Dispatching `catwalk_killaz`
+  interrupted a waiting callback on the crouched guard, and both catwalk
+  guards selected Kyle as their enemy. The test used relocated entities
+  and explicit dispatch. The retail approach, trigger timing, combat
+  route and general ICARUS sequence semantics remain open.
   The scripted guards' retail `nav_turret_death` callback now translates.
   The Release output clears the actor's use and pain callbacks before the
   authored wait and parameterized movement. The native actor supports
