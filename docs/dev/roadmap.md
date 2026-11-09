@@ -2390,8 +2390,11 @@ area meshes are outside the current import path.
   material bindings and six authored clips into a native model declaration.
   The Release converter produced all six clips with matching joints, frame
   counts and rates. The shield clip's six exported poses match the power-up
-  poses in reverse order. The native renderer loaded the MD5 mesh. Sentry
-  combat behavior and the five Base spawns still need implementation.
+  poses in reverse order. The native renderer loaded the MD5 mesh. The
+  bundle also resolves retail muzzle tags `*flash1`, `*flash2` and
+  `*flash03` to the three `Bone_muzzel` joints and their local offsets.
+  The Release export verified all three joints against the MD5 mesh.
+  Sentry combat behavior and the five Base spawns still need implementation.
   The scripted guards' retail `nav_turret_death` callback now translates.
   The Release output clears the actor's use and pain callbacks before the
   authored wait and parameterized movement. The native actor supports
