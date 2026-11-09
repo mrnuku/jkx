@@ -666,6 +666,37 @@ static void TestEntities( ) {
 		   "malformed/nonfinite entity numbers accepted" );
 }
 
+static void TestStructuralMap( ) {
+	fixture_t	   fixture;
+	unsigned char *leaves = fixture.Allocate( LUMP_LEAVES, 2 * 48 );
+	PutInt( leaves, -1 );
+	unsigned char *nodes = fixture.Allocate( LUMP_NODES, 72 );
+	PutInt( nodes + 4, -2 );
+	PutInt( nodes + 8, 1 );
+	// The second split visits a tangent cell and a real cell using the same solid leaf.
+	PutInt( nodes + 36 + 4, -1 );
+	PutInt( nodes + 36 + 8, -1 );
+	PutFloat( fixture.lumps[ LUMP_PLANES ].Ptr( ) + 12, 16 );
+	idList<unsigned char> bytes = fixture.Build( );
+	bspView_t			  bsp;
+	Check( bsp.Open( bytes.Ptr( ), bytes.Num( ) ), "structural source rejected" );
+	mapSettings_t settings;
+	settings.structuralCells = true;
+	testFile_t	output;
+	mapReport_t report;
+	Check( WriteCollisionMap( bsp, 0, output, settings, report ) && report.structuralBrushes == 1 &&
+			   report.brushes == 0,
+		   "solid leaf was not reconstructed independently of authored brushes" );
+	output.bytes.Append( 0 );
+	const char *text = reinterpret_cast<const char *>( output.bytes.Ptr( ) );
+	Check( strstr( text, "// source solid leaf 0" ) != NULL && strstr( text, "( 1 0 0 -16 )" ) != NULL,
+		   "structural split plane has the wrong half-space" );
+	settings.geometry.limits.maximumReferences = 2;
+	testFile_t limited;
+	Check( !WriteCollisionMap( bsp, 0, limited, settings, report ) && report.geometry.error == GEOMETRY_WORK_LIMIT,
+		   "structural work budget ignored" );
+}
+
 static void TestCollisionMap( ) {
 	fixture_t	   fixture;
 	unsigned char *planes = fixture.Allocate( LUMP_PLANES, 6 * 16 );
@@ -1353,6 +1384,7 @@ int main( int argc, char **argv ) {
 	TestLwoLargeIndices( );
 	TestLwoMaterialIdentity( );
 	TestCollisionMap( );
+	TestStructuralMap( );
 	TestEntities( );
 	TestRetainedLights( );
 	TestShaderRecords( );
