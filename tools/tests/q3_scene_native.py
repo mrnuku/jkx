@@ -266,7 +266,8 @@ def main() -> int:
                           "deformvertexes wave 100 sin 0 1 0 1\n{map $lightmap}\n"
                           "{map textures/panel.tga blendFunc filter}\n}\n"
                           "textures/fixture/sky {\nsurfaceparm sky\nnotc\n"
-                          "q3map_sun 1 .5 .25 100 0 90\nskyParms textures/fixture/day 512 -\n}\n"
+                          "q3map_sun 1 .5 .25 100 0 90\nq3map_sun 1 .5 .25 100 0 90\n"
+                          "skyParms textures/fixture/day 512 -\n}\n"
                           + "".join(f"textures/fixture/sky_{name} {{\nsurfaceparm sky\nnotc\n"
                                     f"skyParms textures/fixture/{name} 512 -\n}}\n"
                                     for name in ("sparse", "missing", "nonsquare", "corrupt")))
@@ -424,6 +425,12 @@ def main() -> int:
             raw = (game / record["native"]).read_bytes()
             if raw[2] != 2 or raw[16:18] != bytes((32, 40)) or raw[18:] != expected_sky_pixels(source_face, source_edge, 4):
                 raise AssertionError("Native sky pixels/orientation/resizing differ")
+    sky_map = (game / "maps/q3convert/q3_bound_sky.map").read_text(encoding="utf-8")
+    sky_lights = (game / "materials/q3convert/q3_bound_sky.mtr").read_text(encoding="utf-8")
+    if (sky_map.count('"name" "q3_sun_') != 1 or '"parallel" "1"' not in sky_map
+            or not re.search(r'"light_center" "[0-9.e+-]+ 0 1"', sky_map)
+            or '/sun\n{\nlightFalloffImage _white' not in sky_lights):
+        raise AssertionError("Authored sun was not deduplicated and bound as a native parallel light")
     for stem in ("q3_sky_missing", "q3_sky_nonsquare", "q3_sky_corrupt", "q3_bound_sky_implicit"):
         for directory in ("materials/q3convert", "source/q3convert", "models/q3convert", "maps/q3convert"):
             if list((game / directory).glob(stem+"*")):

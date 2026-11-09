@@ -104,5 +104,12 @@ and compiles the closed scene with `dmap shadowOpt 1`.
 The native fixture checks export count, a zero light, the target vector and
 source target ID, and the start-off key. Windows Clang Release client and
 native fixture builds pass, with no clangd diagnostics on the changed
-converter implementation files. Surface emission, sun and offline
-ray trimming remain separate converter stages.
+converter implementation files.
+
+The converter exports `q3map_sun` from used world sky shaders as a native
+shadow-casting parallel light. It normalizes authored RGB, scales by
+`intensity / 300`, and passes the direction toward the sun in
+`light_center`. Identical native color and direction share one volume.
+The volume covers the source world with the same padding as ambient. Invalid
+definitions fail conversion, and unsupported `q3map_sunExt` is reported.
+Surface emission, offline ray trimming and visual calibration remain open.
