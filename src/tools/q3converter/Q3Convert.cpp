@@ -5796,7 +5796,7 @@ static void ExportSkeletal( const char *base, const char *meshMember, const char
 							const int *clip = NULL, const char *clipName = NULL, const char *skinMember = NULL,
 							float rootSpeed = 0.0f, bool actorFill = false, idList<idStr> *bundle = NULL,
 							skeletalAttachment_t *attachment = NULL, const char *hiddenSurface = NULL,
-							const char *entityModeShader = NULL ) {
+							const char *entityModeShader = NULL, int attachmentCount = 1 ) {
 	if ( stem != NULL && !idGameDirPolicy::IsPortableSegment( stem ) ) {
 		common->Warning( "q3Convert: invalid skeletal output stem" );
 		return;
@@ -5837,9 +5837,13 @@ static void ExportSkeletal( const char *base, const char *meshMember, const char
 			return;
 		}
 	}
-	if ( attachment != NULL && !ReadSkeletalAttachment( mesh, skeleton, *attachment ) ) {
-		common->Warning( "q3Convert: invalid attachment '%s' in '%s'", attachment->tagName, meshMember );
-		return;
+	if ( attachment != NULL ) {
+		for ( int i = 0; i < attachmentCount; ++i ) {
+			if ( !ReadSkeletalAttachment( mesh, skeleton, attachment[ i ] ) ) {
+				common->Warning( "q3Convert: invalid attachment '%s' in '%s'", attachment[ i ].tagName, meshMember );
+				return;
+			}
+		}
 	}
 	if ( stem == NULL ) {
 		if ( attachment == NULL ) {
@@ -6761,7 +6765,11 @@ static void ExportJK2SentryModel( const char *base ) {
 	}
 
 	idList<idStr> owned;
-	ExportSkeletal( base, mesh, skeleton, "jkx_sentry", NULL, NULL, "-", 0.0f, false, &owned );
+	skeletalAttachment_t muzzles[ 3 ] = { { "*flash1", idStr( ), vec3_origin, ang_zero },
+										  { "*flash2", idStr( ), vec3_origin, ang_zero },
+										  { "*flash03", idStr( ), vec3_origin, ang_zero } };
+	ExportSkeletal( base, mesh, skeleton, "jkx_sentry", NULL, NULL, "-", 0.0f, false, &owned, muzzles, NULL, NULL,
+					int( sizeof( muzzles ) / sizeof( muzzles[ 0 ] ) ) );
 	bool			  success	 = owned.Num( ) > 0;
 	idStr			  definition = "model jkx_sentry_model\n{\nmesh models/q3convert/jkx_sentry.md5mesh\n";
 	const char *const clips[]	 = { "BOTH_STAND1",	  "BOTH_WALK1",		   "BOTH_ATTACK1",
@@ -6773,6 +6781,13 @@ static void ExportJK2SentryModel( const char *base ) {
 		ExportSkeletal( base, mesh, skeleton, stem, NULL, clips[ i ], NULL, 0.0f, false, &owned );
 		success = owned.Num( ) > before;
 		definition += va( "anim %s models/q3convert/%s.md5anim\n", aliases[ i ], stem.c_str( ) );
+	}
+	definition += "}\nentityDef jkx_sentry_muzzles\n{\n";
+	for ( int i = 0; i < int( sizeof( muzzles ) / sizeof( muzzles[ 0 ] ) ); ++i ) {
+		const skeletalAttachment_t &muzzle = muzzles[ i ];
+		definition += va( "\"jkx_sentry_muzzle_joint_%d\" \"%s\"\n", i + 1, muzzle.joint.c_str( ) );
+		definition += va( "\"jkx_sentry_muzzle_offset_%d\" \"%.9g %.9g %.9g\"\n", i + 1, double( muzzle.offset.x ),
+						  double( muzzle.offset.y ), double( muzzle.offset.z ) );
 	}
 	definition += "}\n";
 	if ( success && PublishGeneratedFile( output, definition.c_str( ), definition.Length( ) ) ) {
