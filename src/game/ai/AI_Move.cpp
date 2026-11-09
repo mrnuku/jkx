@@ -1910,6 +1910,14 @@ idAI::Turn
 =====================
 */
 void idAI::Turn( void ) {
+	if ( spawnArgs.GetBool( "jkx_yaw_locked" ) ) {
+		move.current_yaw = spawnArgs.GetFloat( "jkx_lock_yaw" );
+		move.ideal_yaw	 = move.current_yaw;
+		move.turnVel	 = 0.0f;
+		viewAxis		 = idAngles( 0.0f, move.current_yaw, 0.0f ).ToMat3( );
+		return;
+	}
+
 	float diff;
 	float diff2;
 	float turnAmount;

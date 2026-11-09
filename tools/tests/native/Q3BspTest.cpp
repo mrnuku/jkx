@@ -1931,6 +1931,58 @@ static void TestShaderRecords( ) {
 		   "unclosed shader diagnostic did not identify EOF" );
 }
 
+static void TestIcarusYaw( ) {
+	unsigned char bytes[ 256 ]	  = { 73, 66, 73, 0, 195, 245, 200, 63 };
+	const char	 *fields[]		  = { "SET_LOCKYAW", "SET_LOCKYAW", "SET_LOCKYAW", "SET_DYAW" };
+	const char	 *operands[]	  = { "210", "off", "auto", NULL };
+	int			  offset		  = 8;
+	int			  lockValueOffset = 0;
+	for ( int i = 0; i < 4; ++i ) {
+		PutInt( bytes + offset, 26 );
+		PutInt( bytes + offset + 4, 2 );
+		offset += 9;
+		const int fieldLength = int( strlen( fields[ i ] ) ) + 1;
+		PutInt( bytes + offset, 4 );
+		PutInt( bytes + offset + 4, fieldLength );
+		memcpy( bytes + offset + 8, fields[ i ], fieldLength );
+		offset += 8 + fieldLength;
+		const char *operand = operands[ i ];
+		if ( operand == NULL ) {
+			PutInt( bytes + offset, 6 );
+			PutInt( bytes + offset + 4, 4 );
+			PutFloat( bytes + offset + 8, 180.0f );
+			offset += 12;
+		} else {
+			const int length = int( strlen( operand ) ) + 1;
+			PutInt( bytes + offset, 4 );
+			PutInt( bytes + offset + 4, length );
+			memcpy( bytes + offset + 8, operand, length );
+			if ( i == 0 ) {
+				lockValueOffset = offset + 8;
+			}
+			offset += 8 + length;
+		}
+	}
+	icarusView_t		view;
+	icarusTranslation_t translation;
+	testFile_t			output;
+	Check( view.Open( bytes, offset ) && WriteIcarusScript( view, "yaw", &output, translation ) &&
+			   translation.instructions == 4,
+		   "ICARUS yaw lock, unlock, capture and desired yaw did not translate" );
+	output.bytes.Append( 0 );
+	const char *text = reinterpret_cast<const char *>( output.bytes.Ptr( ) );
+	Check( strstr( text, "owner.jkxSetActor( \"SET_LOCKYAW\", 210 )" ) != NULL &&
+			   strstr( text, "owner.jkxSetActor( \"SET_LOCKYAW_OFF\", 0 )" ) != NULL &&
+			   strstr( text, "owner.jkxSetActor( \"SET_LOCKYAW_AUTO\", 0 )" ) != NULL &&
+			   strstr( text, "owner.jkxSetActor( \"SET_DYAW\", 180 )" ) != NULL,
+		   "ICARUS yaw mode or angle changed in generated script" );
+	bytes[ lockValueOffset + 2 ] = 'x';
+	testFile_t invalid;
+	Check( view.Open( bytes, offset ) && !WriteIcarusScript( view, "yaw", &invalid, translation ) &&
+			   translation.offset == 8,
+		   "ICARUS accepted a partially numeric lock angle" );
+}
+
 static void TestIcarusView( ) {
 	const unsigned char bytes[] = {
 		73, 66, 73, 0,	 195, 245, 200, 63, 32,	 0,	  0,   0,  1,	0,	 0,	  0,   0, 4, 0, 0, 0, 9,
@@ -2294,6 +2346,7 @@ int main( int argc, char **argv ) {
 	TestRavenClip( );
 	TestGlaView( );
 	TestIcarusView( );
+	TestIcarusYaw( );
 	TestValidAndRetainedLighting( );
 	TestMalformedDirectory( );
 	TestReferencesAndLighting( );

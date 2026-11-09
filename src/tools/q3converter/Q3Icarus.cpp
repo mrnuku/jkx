@@ -435,11 +435,38 @@ static bool FormatActorSet( const icarusView_t &script, const icarusInstruction_
 	const bool armor  = AsciiEqual( field, "set_armor" );
 	const bool saberOffense = AsciiEqual( field, "set_saber_offense" );
 	const bool saberReset	= AsciiEqual( field, "set_saber_throw" ) || AsciiEqual( field, "set_saber_defense" );
-	if ( saberOffense || saberReset || AsciiEqual( field, "set_force_jump_level" ) ||
-		 AsciiEqual( field, "set_force_push_level" ) || AsciiEqual( field, "set_force_pull_level" ) ||
-		 AsciiEqual( field, "set_force_speed_level" ) || AsciiEqual( field, "set_force_heal_level" ) ||
-		 AsciiEqual( field, "set_force_grip_level" ) || AsciiEqual( field, "set_force_mindtrick_level" ) ||
-		 AsciiEqual( field, "set_force_lightning_level" ) ) {
+	if ( AsciiEqual( field, "set_lockyaw" ) ) {
+		const char *yaw = operand.Text( );
+		if ( yaw == NULL ) {
+			return false;
+		}
+		if ( AsciiEqual( yaw, "off" ) ) {
+			field = "SET_LOCKYAW_OFF";
+			value = 0.0f;
+		} else if ( AsciiEqual( yaw, "auto" ) ) {
+			field = "SET_LOCKYAW_AUTO";
+			value = 0.0f;
+		} else {
+			char *end = NULL;
+			value	  = strtof( yaw, &end );
+			if ( end == yaw || *end != '\0' || !( value >= -360000.0f && value <= 360000.0f ) ) {
+				return false;
+			}
+		}
+	} else if ( AsciiEqual( field, "set_dyaw" ) ) {
+		if ( operand.type != 6 ) {
+			return false;
+		}
+		const uint32_t bits = ReadU32( operand.data );
+		memcpy( &value, &bits, sizeof( value ) );
+		if ( !( value >= -360000.0f && value <= 360000.0f ) ) {
+			return false;
+		}
+	} else if ( saberOffense || saberReset || AsciiEqual( field, "set_force_jump_level" ) ||
+				AsciiEqual( field, "set_force_push_level" ) || AsciiEqual( field, "set_force_pull_level" ) ||
+				AsciiEqual( field, "set_force_speed_level" ) || AsciiEqual( field, "set_force_heal_level" ) ||
+				AsciiEqual( field, "set_force_grip_level" ) || AsciiEqual( field, "set_force_mindtrick_level" ) ||
+				AsciiEqual( field, "set_force_lightning_level" ) ) {
 		if ( operand.type == 6 ) {
 			const uint32_t bits = ReadU32( operand.data );
 			memcpy( &value, &bits, sizeof( value ) );
