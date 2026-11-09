@@ -152,7 +152,24 @@ generated material namespace and applies the following live-view controls.
 | `r_jkxSubLights` | 0 | Lights explicitly assigned the historical `jkx_sublight_fit` material alias |
 
 The grid baker bypasses these three switches only while capturing probe
-views. The converter still needs automatic overlap-based subgroup assignment.
+views. Append `group-points` to the world scene command to assign static
+additive point lights to the subgroup. The pass visits boxes from largest to
+smallest, breaking equal-volume ties by source entity ID. Each parent takes
+later unassigned lights with positive box intersection above numerical
+tolerance. Children cannot become parents. If point trimming was requested,
+grouping uses the trimmed bounds. Targeted, protected and zero-contribution
+lights stay outside the subgroup. Each tagged light records the parent ID and
+the fraction of the parent's volume it shares.
+
+The subgroup alias references the same attenuation images and stage as
+the retail Q4 default point-light material. The grouping rule is geometric
+and does not account for occlusion or brightness. Projected lights still
+need their own convex-overlap pass.
+On retail Kejim Post, `trim-points 32 64 group-points` tagged 238 of
+the 301 retained lights and compiled without leaks under `shadowOpt 1`.
+The exported entities matched the earlier trimmed scene apart from the
+subgroup material and metadata on tagged lights. This does not qualify
+the visual result with the subgroup disabled.
 The Windows Release OpenGL build and native classification fixture pass,
 and an isolated renderer launch confirmed all three registered defaults.
 In-scene toggle comparisons and grid output comparisons remain unverified.
