@@ -2197,6 +2197,10 @@ area meshes are outside the current import path.
   looting. The native fixture covers the source binding. A Release interaction
   fixture verified E gating, one drop, save/reload, native pickup, consumption,
   and one-shot unlock. The retail ambush and remaining Base encounter stay open.
+  A Release fixture for the ambush's held-fire command verified native
+  projectile damage without enemy acquisition and confirmed that firing stops
+  on release. Movement-facing translation is covered offline. The authored
+  Base ambush still needs its actors, glass break and a retail replay.
   Full-map panel motion, audio playback and campaign handoff remain open.
   The native converter now validates and exports the opening RoQs. The
   Release fixture verified byte-identical 512×512 exports with 341 crawl

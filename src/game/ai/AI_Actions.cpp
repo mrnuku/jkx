@@ -397,6 +397,10 @@ bool idAI::CheckActions ( void ) {
 		return true;
 	}
 
+	if ( spawnArgs.GetBool( "jkx_force_fire" ) ) {
+		return PerformAction( &actionRangedAttack, NULL, &actionTimerRangedAttack );
+	}
+
 	// Actions are limited at a cover position to shooting and leaning
 	if ( IsBehindCover ( ) ) {
 		// Test ranged attack first
@@ -475,6 +479,7 @@ void idAI::PerformAction ( const char* stateName, int blendFrames, bool noPain )
 }
 
 bool idAI::PerformAction ( rvAIAction* action, bool (idAI::*condition)(rvAIAction*,int), rvAIActionTimer* timer ) {
+	const bool authoredFire = action == &actionRangedAttack && spawnArgs.GetBool( "jkx_force_fire" );
 	// If we arent ignoring simple think then dont perform this action on a simple think frame
 	if ( !action->fl.noSimpleThink && aifl.simpleThink ) {
 		return false;
@@ -505,28 +510,28 @@ bool idAI::PerformAction ( rvAIAction* action, bool (idAI::*condition)(rvAIActio
 			return false;
 		}
 		// No attack actions if we have no enemy or our enemy cant be hurt
-		if ( !enemy.ent || enemy.ent->health <= 0 ) {
+		if ( !authoredFire && ( !enemy.ent || enemy.ent->health <= 0 ) ) {
 			action->status = rvAIAction::STATUS_FAIL_NOENEMY;
 			return false;
 		}
 	}		
 
-	// Min Range check	
-	if ( action->minRange ) {
+	// Min Range check
+	if ( !authoredFire && action->minRange ) {
 		if ( !enemy.ent || !enemy.range || enemy.range < action->minRange ) {
 			action->status = rvAIAction::STATUS_FAIL_MINRANGE;
 			return false;
 		}
 	}
-	if ( action->minRange2d ) {
+	if ( !authoredFire && action->minRange2d ) {
 		if ( !enemy.ent || !enemy.range2d || enemy.range2d < action->minRange2d ) {
 			action->status = rvAIAction::STATUS_FAIL_MINRANGE;
 			return false;
 		}
 	}
 
-	// Max Range check	
-	if ( action->maxRange != 0 ) {
+	// Max Range check
+	if ( !authoredFire && action->maxRange != 0 ) {
 		float maxrange = action->maxRange == -1 ? combat.attackRange[1] : action->maxRange;
 		if ( !enemy.ent || !enemy.range || enemy.range > maxrange ) {
 			if ( action->fl.isMelee && GetEnemy() ) {
@@ -558,13 +563,13 @@ bool idAI::PerformAction ( rvAIAction* action, bool (idAI::*condition)(rvAIActio
 			}
 		}
 	}
-	if ( action->maxRange2d ) {
+	if ( !authoredFire && action->maxRange2d ) {
 		if ( !enemy.ent || !enemy.range2d || enemy.range2d > action->maxRange2d ) {
 			action->status = rvAIAction::STATUS_FAIL_MAXRANGE;
 			return false;
 		}
 	}
-	
+
 	int animNum;
 	if ( action->anims.Num ( ) ) {
 		// Pick a random animation from the list
@@ -600,6 +605,9 @@ bool idAI::PerformAction ( rvAIAction* action, bool (idAI::*condition)(rvAIActio
 
 	// Perform the raw action
 	PerformAction ( action->state, action->blendFrames, action->fl.noPain );
+	if ( authoredFire ) {
+		spawnArgs.SetBool( "jkx_force_fire_action", true );
+	}
 
 	// Override legs for this state?
 	if ( action->fl.overrideLegs ) {

@@ -1449,6 +1449,9 @@ idAI::State_Torso_FinishAction
 ================
 */
 stateResult_t idAI::State_Torso_FinishAction ( const stateParms_t& parms ) {
+	if ( spawnArgs.GetBool( "jkx_force_fire_action" ) ) {
+		spawnArgs.Delete( "jkx_force_fire_action" );
+	}
 
 	RestoreFlag ( AIFLAGOVERRIDE_DISABLEPAIN );
 	RestoreFlag ( AIFLAGOVERRIDE_DAMAGE );

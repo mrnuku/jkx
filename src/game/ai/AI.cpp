@@ -3194,8 +3194,14 @@ idProjectile* idAI::AttackRanged (
 	}
 
 	// set aiming direction
-	bool calcAim = true;
-	if ( GetEnemy() && GetEnemy() == target && GetEnemy() == gameLocal.GetLocalPlayer() && spawnArgs.GetBool( va("attack_%s_missFirstShot",attackName) ) ) {
+	const bool authoredFire = spawnArgs.GetBool( "jkx_force_fire_action" );
+	bool	   calcAim		= !authoredFire;
+	if ( authoredFire ) {
+		const float pitch = spawnArgs.GetFloat( "jkx_view_pitch" );
+		dir				  = idAngles( -pitch, move.current_yaw, 0.0f ).ToForward( ) * physicsObj.GetGravityAxis( );
+	}
+	if ( calcAim && GetEnemy( ) && GetEnemy( ) == target && GetEnemy( ) == gameLocal.GetLocalPlayer( ) &&
+		 spawnArgs.GetBool( va( "attack_%s_missFirstShot", attackName ) ) ) {
 		//purposely miss
 		if ( gameLocal.random.RandomFloat() < 0.5f ) {
 			//actually, hit anyway...
