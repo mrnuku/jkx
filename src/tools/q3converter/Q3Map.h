@@ -54,6 +54,7 @@ struct mapSettings_t {
 	const mapSurfaceLight_t	 *surfaceLights		= NULL;
 	int						  surfaceLightCount = 0;
 	const char				 *surfaceLightPrefix = NULL;
+	bool					  groupPoints		 = false;
 };
 
 struct mapStart_t {
@@ -84,6 +85,7 @@ struct mapReport_t {
 	int					 trimmedSpotlights	 = 0;
 	int					 tiltedSpotlights	 = 0;
 	uint64_t			 spotlightRays		 = 0;
+	int					 groupedPointLights	 = 0;
 };
 
 // Writes a world collision map and optional zero-origin static render model.

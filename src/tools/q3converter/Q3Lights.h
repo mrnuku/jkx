@@ -35,6 +35,8 @@ struct pointLightBounds_t {
 	int	  rays		   = 0;
 	int	  escapedFaces = 0;
 	bool  trimmed	   = false;
+	int	  parentEntity	= -1;
+	float parentOverlap = 0;
 };
 
 enum lightError_t {
@@ -142,5 +144,9 @@ private:
 	bool Step( uint64_t references );
 	bool Decode( const entityView_t &source, int entity, retainedLight_t &light );
 };
+
+// Bounds are in retained source order. Only static additive point lights participate.
+bool GroupPointLights( const retainedLightSet_t &lights, idList<pointLightBounds_t> &bounds,
+					   const bspSettings_t &limits, uint64_t &work );
 } // namespace q3converter
 #endif

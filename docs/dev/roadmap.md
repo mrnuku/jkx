@@ -1929,8 +1929,10 @@ profiles where appropriate; no wholesale merge or unmeasured lighting reset.
   Surface projectors now bind generated XY and depth attenuation images
   with black borders and stable JKX material names for runtime grouping.
   Live surface, untagged and subgroup switches bypass their filters during
-  grid probe captures. Automatic subgroup assignment remains open.
-  Switch behavior, surface emission, ray trimming and grids remain open. See
+  grid probe captures.
+  World scene export can opt into largest-first overlap grouping for static
+  point lights. Projected-volume overlap remains open.
+  Switch behavior, additional emitters, projector side trimming and grids remain open. See
   [retained-light evidence](q3-converter-retained-lights.md).
   Stage-less authored sky cubes now export through bounded JPEG/TGA decoding to
   native Q4 camera cubemaps, with face provenance and explicit fallback/failure

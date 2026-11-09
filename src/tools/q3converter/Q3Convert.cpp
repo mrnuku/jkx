@@ -808,7 +808,7 @@ static bool ExportMap( const bspView_t &bsp, const unsigned char *sourceBytes, i
 					   uint64_t remainingOutput = 512u * 1024u * 1024u, const mapFog_t *fogs = NULL, int fogCount = 0,
 					   const sunLight_t *suns = NULL, int sunCount = 0, const lightRaySettings_t *pointTrim = NULL,
 					   const lightRaySettings_t *spotTrim = NULL, const mapSurfaceLight_t *surfaceLights = NULL,
-					   int surfaceLightCount = 0 ) {
+					   int surfaceLightCount = 0, bool groupPoints = false ) {
 	entitySettings_t entitySettings;
 	entitySettings.limits.maximumReferences = remainingWork;
 	if ( extraHeld >= entitySettings.limits.memoryLimit ) {
@@ -868,6 +868,7 @@ static bool ExportMap( const bspView_t &bsp, const unsigned char *sourceBytes, i
 	settings.fogCount	   = fogCount;
 	settings.surfaceLights	   = surfaceLights;
 	settings.surfaceLightCount = surfaceLightCount;
+	settings.groupPoints	   = groupPoints;
 	settings.suns			 = suns;
 	settings.sunCount		 = sunCount;
 	settings.structuralCells = materials != NULL;
@@ -986,6 +987,10 @@ static bool ExportMap( const bspView_t &bsp, const unsigned char *sourceBytes, i
 	if ( pointTrim != NULL ) {
 		common->Printf( "q3Convert: trimmed %d point lights with %llu world-brush rays\n", mapReport.trimmedPointLights,
 						static_cast<unsigned long long>( mapReport.pointRays ) );
+	}
+	if ( groupPoints ) {
+		common->Printf( "q3Convert: assigned %d overlapping point lights to the subgroup\n",
+						mapReport.groupedPointLights );
 	}
 	if ( spotTrim != NULL ) {
 		common->Printf( "q3Convert: trimmed %d spotlights (%d tilted caps) with %llu world-brush rays\n",
@@ -1405,7 +1410,7 @@ static bool ExportSurfaceRamps( const char *stem, const mapSurfaceLight_t &light
 
 static void ExportLitScene( const bspView_t &bsp, const unsigned char *bytes, int modelIndex, const char *stem,
 							const char *retailBase, const lightRaySettings_t *pointTrim,
-							const lightRaySettings_t *spotTrim, bool emitSurfaces ) {
+							const lightRaySettings_t *spotTrim, bool emitSurfaces, bool groupPoints ) {
 	bspModel_t model;
 	if ( !bsp.ReadModel( modelIndex, model ) ) {
 		return;
@@ -1692,7 +1697,7 @@ static void ExportLitScene( const bspView_t &bsp, const unsigned char *bytes, in
 			remainingWork -= uint64_t( owned.Num( ) );
 			success = ExportMap( bsp, bytes, modelIndex, stem, true, bindings.Ptr( ), bindings.Num( ), held,
 								 remainingWork, remainingOutput, fogs.Ptr( ), fogs.Num( ), suns.Ptr( ), suns.Num( ),
-								 pointTrim, spotTrim, surfaceLights.Ptr( ), surfaceLights.Num( ) );
+								 pointTrim, spotTrim, surfaceLights.Ptr( ), surfaceLights.Num( ), groupPoints );
 		}
 	}
 	if ( !success ) {
@@ -1726,19 +1731,22 @@ void Convert_f( const idCmdArgs &args ) {
 	const bool fogInfo	  = idStr::Icmp( args.Argv( 1 ), "fog-info" ) == 0;
 	const bool lightsInfo = idStr::Icmp( args.Argv( 1 ), "lights-info" ) == 0;
 	const int  argc		  = args.Argc( );
-	const bool emitSurfaces =
-		scene && ( argc == 7 || argc == 10 ) && idStr::Icmp( args.Argv( argc - 1 ), "surface-lights" ) == 0;
-	const bool trimOption = scene && ( argc == 9 || ( argc == 10 && emitSurfaces ) );
-	const bool trimBoth	  = trimOption && idStr::Icmp( args.Argv( 6 ), "trim-lights" ) == 0;
+	const bool groupPoints	= scene && argc >= 7 && idStr::Icmp( args.Argv( argc - 1 ), "group-points" ) == 0;
+	const int  sceneArgc	= groupPoints ? argc - 1 : argc;
+	const bool emitSurfaces = scene && ( sceneArgc == 7 || sceneArgc == 10 ) &&
+							  idStr::Icmp( args.Argv( sceneArgc - 1 ), "surface-lights" ) == 0;
+	const bool trimOption	= scene && ( sceneArgc == 9 || ( sceneArgc == 10 && emitSurfaces ) );
+	const bool trimBoth		= trimOption && idStr::Icmp( args.Argv( 6 ), "trim-lights" ) == 0;
 	const bool trimPoints = trimBoth || ( trimOption && idStr::Icmp( args.Argv( 6 ), "trim-points" ) == 0 );
-	const bool trimSpots  = trimBoth || ( trimOption && idStr::Icmp( args.Argv( 6 ), "trim-spots" ) == 0 );
+	const bool trimSpots	= trimBoth || ( trimOption && idStr::Icmp( args.Argv( 6 ), "trim-spots" ) == 0 );
 	const bool validArgs = trimPoints || trimSpots || ( ( modelOnly || collision || scene || extract ) && argc == 5 ) ||
-						   ( scene && ( argc == 6 || ( argc == 7 && emitSurfaces ) ) ) || ( lightsInfo && argc == 3 ) ||
-						   ( fogInfo && argc == 4 );
+						   ( scene && ( sceneArgc == 6 || ( sceneArgc == 7 && emitSurfaces ) ) ) ||
+						   ( lightsInfo && argc == 3 ) || ( fogInfo && argc == 4 );
 	if ( !validArgs ) {
 		common->Printf( "q3Convert model|collision|scene <OS BSP path> <model index> <output stem>\n" );
-		common->Printf( "q3Convert scene <OS BSP path> <model index> <output stem> <retail base directory> "
-						"[trim-points|trim-spots|trim-lights <spacing> <reference depth>] [surface-lights]\n" );
+		common->Printf(
+			"q3Convert scene <OS BSP path> <model index> <output stem> <retail base directory> "
+			"[trim-points|trim-spots|trim-lights <spacing> <reference depth>] [surface-lights] [group-points]\n" );
 		common->Printf( "q3Convert extract <OS PK3 path> <logical member> <output stem>\n" );
 		common->Printf( "q3Convert shader-info <OS shader source path>\n" );
 		common->Printf( "q3Convert lights-info <OS BSP path>\n" );
@@ -1847,8 +1855,8 @@ void Convert_f( const idCmdArgs &args ) {
 	if ( !modelOnly ) {
 		if ( scene && argc >= 6 ) {
 			lightRaySettings_t trim;
-			if ( emitSurfaces && model != 0 ) {
-				common->Warning( "q3Convert: surface-lights requires world model 0" );
+			if ( ( emitSurfaces || groupPoints ) && model != 0 ) {
+				common->Warning( "q3Convert: surface-lights and group-points require world model 0" );
 				return;
 			}
 			if ( trimPoints || trimSpots ) {
@@ -1863,7 +1871,7 @@ void Convert_f( const idCmdArgs &args ) {
 				}
 			}
 			ExportLitScene( bsp, bytes.Ptr( ), model, args.Argv( 4 ), args.Argv( 5 ), trimPoints ? &trim : NULL,
-							trimSpots ? &trim : NULL, emitSurfaces );
+							trimSpots ? &trim : NULL, emitSurfaces, groupPoints );
 			return;
 		}
 		ExportMap( bsp, bytes.Ptr( ), model, args.Argv( 4 ), scene );
