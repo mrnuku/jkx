@@ -4,6 +4,7 @@ import argparse
 import re
 import subprocess
 import time
+import wave
 from pathlib import Path
 
 
@@ -201,6 +202,27 @@ def main() -> int:
         raise AssertionError("Unsupported retail script lacked its expected diagnostic")
     if (scripts / "q3_icarus_crystals_down.script").exists():
         raise AssertionError("Unsupported retail script left output")
+
+    sound = GAME / "sound/q3convert/icarus_switch_fixture.wav"
+    if not sound.resolve().is_relative_to(GAME.resolve()):
+        parser.error("Audio fixture must stay inside the isolated game profile")
+    sound.unlink(missing_ok=True)
+    sound_command = [
+        "+q3Convert", "sound", str(args.jk2_base.resolve()),
+        "sound/movers/switches/switch2.wav", "icarus_switch_fixture",
+    ]
+    sound_log = run(args.q4_base, "q3-icarus-sound", sound_command + sound_command)
+    if ("exported sound 'sound/movers/switches/switch2.mp3'" not in sound_log
+            or "sound output already exists:" not in sound_log
+            or sound.with_suffix(".wav.pending").exists()):
+        raise AssertionError("Retail MP3 export failed or left an incomplete output")
+    with wave.open(str(sound), "rb") as decoded:
+        if (decoded.getsampwidth() != 2 or decoded.getnchannels() not in (1, 2)
+                or not 0 < decoded.getnframes() < 2 * decoded.getframerate()):
+            raise AssertionError("Retail switch WAV has unexpected PCM properties")
+        pcm = decoded.readframes(decoded.getnframes())
+        if len(pcm) != decoded.getnframes() * decoded.getnchannels() * 2 or not any(pcm):
+            raise AssertionError("Retail switch WAV has incomplete or silent PCM")
     wait_source = (scripts / "q3_icarus_mousie1.script").read_text(encoding="utf-8")
     if "sys.wait( 6.000000000 );" not in wait_source:
         raise AssertionError("Retail WAIT milliseconds were not converted to seconds")
