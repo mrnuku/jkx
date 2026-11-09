@@ -322,6 +322,7 @@ def main() -> int:
         archive.writestr("scripts/fixture/breakable_done.ibi", b"IBI\0" + struct.pack("<f", 1.57) +
                          string_block(29, "JKX_HEAVY_BREAKABLE_TARGET") + pipe_affect +
                          string_block(26, "SET_SHADER_ANIM", "false") + pipe_frame +
+                         string_block(26, "SET_FUNC_USABLE_VISIBLE", "false") +
                          struct.pack("<IIB", 25, 0, 0))
         archive.writestr("scripts/fixture/level_start.ibi", b"IBI\0" + struct.pack("<f", 1.57) +
                          string_block(29, "JKX_AUTHORED_LEVEL_START"))
@@ -919,6 +920,11 @@ void main() {{
     if (pipe.getShaderParm(8) == 0 && pipe.getShaderParm(9) == 2) {{
         sys.println("JKX_PIPE_AUTHORED_FRAME");
     }}
+    // Ignore the other brush at the same coordinates to isolate the pipe's solid collision.
+    if (pipe.isHidden() && sys.tracePoint('-70 0 64', '-20 0 64', 1, hidden) < 1 &&
+        sys.getTraceEntity() == pipe && pipe.jkxSetBrushVisible(1) && !pipe.isHidden()) {{
+        sys.println("JKX_PIPE_VISIBILITY_ONLY");
+    }}
     if (visible.isHidden() && !hidden.isHidden() && door.getKey("locked") == "0" && door.getOrigin() == closed) {{
         sys.println("JKX_SWITCH_TOGGLED_AND_UNLOCKED");
     }}
@@ -1010,6 +1016,8 @@ void main() {{
         raise AssertionError("Heavy breakable accepted ordinary damage or fired its target more than once")
     if not {"JKX_PIPE_INITIAL_FRAME", "JKX_PIPE_AUTHORED_FRAME"}.issubset(lines):
         raise AssertionError("The authored callback did not update and clamp the pipe's shader frame")
+    if "JKX_PIPE_VISIBILITY_ONLY" not in lines:
+        raise AssertionError("The authored visibility change must preserve solid collision")
     if (lines.count("counter fixture") != 1 or "JKX_TRIGGER_CORRECT_FACING" not in lines
             or lines.index("counter fixture") < lines.index("JKX_TRIGGER_CORRECT_FACING")):
         raise AssertionError("The compiled trigger did not reject wrong facing or dispatch its callback once")

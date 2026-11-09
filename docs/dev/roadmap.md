@@ -1951,9 +1951,12 @@ profiles where appropriate; no wholesale merge or unmeasured lighting reset.
   14 prepared runners and 70 deferred. Guard sight and hearing ranges,
   alert suppression and combat chatter now translate into native actor
   controls. The Release fixture checked the values on a native actor.
-  Retail guard placement and combat still need validation. Campaign
-  preparation now reaches SET_FUNC_USABLE_VISIBLE (byte 1803) in startup
-  entity 124. The exporter carries the authored
+  Retail guard placement and combat still need validation. The native
+  SET_FUNC_USABLE_VISIBLE event changes rendering while keeping collision.
+  A Release fixture confirmed that the hidden brush still blocks a trace
+  and can be shown again. Retail campaign preparation now reaches SET_AIM
+  (byte 876) in startup entity 124. Code-panel activation callbacks remain
+  open. The exporter carries the authored
   player-start target in JK2 campaign scenes. Post source start 413 targets
   level_start and Base start 313 targets introscript. The native player
   start dispatches the converted alias through its normal queued spawn event,
