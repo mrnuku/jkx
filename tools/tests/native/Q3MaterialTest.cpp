@@ -42,7 +42,7 @@ int MaterialFixtures( ) {
 						  "{map textures/panel_glow.tga blendFunc GL_SRC_ALPHA GL_ONE glow}\n}\n"
 						  "textures/cutout {\ncull none\nnomipmaps\nsurfaceparm nomarks\n"
 						  "{clampMap textures/tree.tga alphaFunc GE128}\n}\n"
-						  "textures/decal {{map textures/stain.tga blendFunc filter}}\n"
+						  "textures/decal {\npolygonOffset\n{map textures/stain.tga blendFunc filter}\n}\n"
 						  "textures/glass {{map textures/glass.tga blendFunc blend}}\n"
 						  "textures/vertex {{map textures/vertex.tga rgbGen vertex}}\n"
 						  "textures/unsupported {{videoMap missing.roq}}\n"
@@ -97,10 +97,17 @@ int MaterialFixtures( ) {
 	Check( strstr( material, "alphaTest 0.5" ) != NULL && strstr( material, "twoSided" ) != NULL &&
 			   strstr( material, "clamp" ) != NULL && strstr( material, "noOverlays" ) != NULL,
 		   "cutout threshold/sampler/overlay policy lost" );
-	Check( PlanMaterial( source, 2, settings, plan, diagnostic ) && plan.translucent && !plan.stages[ 0 ].diffuse,
+	Check( PlanMaterial( source, 2, settings, plan, diagnostic ) && plan.sourcePolygonOffset && plan.translucent &&
+			   !plan.stages[ 0 ].diffuse,
 		   "standalone filter decal promoted to opaque solid" );
-	Check( PlanMaterial( source, 3, settings, plan, diagnostic ) && plan.translucent && plan.noShadows &&
-			   plan.stages[ 0 ].blend == MATERIAL_ALPHA,
+	materialFile_t decal;
+	Check( WriteMaterial( source, plan, "textures/test/decal", images, 1, decal, settings, diagnostic ),
+		   "polygon-offset decal write failed" );
+	decal.bytes.Append( 0 );
+	Check( strstr( reinterpret_cast<const char *>( decal.bytes.Ptr( ) ), "polygonOffset 1\n" ) != NULL,
+		   "authored decal depth bias was not emitted" );
+	Check( PlanMaterial( source, 3, settings, plan, diagnostic ) && !plan.sourcePolygonOffset && plan.translucent &&
+			   plan.noShadows && plan.stages[ 0 ].blend == MATERIAL_ALPHA,
 		   "glass lost alpha blending" );
 	Check( PlanMaterial( source, 4, settings, plan, diagnostic ) && plan.stages[ 0 ].vertexColor,
 		   "RGB vertex color lost when alpha is unused" );

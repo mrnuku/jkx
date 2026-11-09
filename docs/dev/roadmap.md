@@ -2028,6 +2028,9 @@ profiles where appropriate; no wholesale merge or unmeasured lighting reset.
   while turning. The converter now exports the seat and both authored muzzle
   transforms as joint-local data. Projectile firing and retail-route
   validation remain open.
+  Raven's bare polygonOffset now maps to native decal depth bias without
+  changing stage blending. The Release material fixture verified the bias
+  is written for the decal and does not carry into the next material.
   The guards and cinematic
   relay still do not resolve. The cinematic's 74 blocks and 17 nested
   scopes fit the revised bounded translator. The Release translator
