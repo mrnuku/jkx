@@ -7,6 +7,7 @@
 #include "Q3Lights.h"
 #include "Q3LightLayout.h"
 #include "Q3BespinReceivers.h"
+#include "Q3BespinGroups.h"
 #include "Q3TriangleTrace.h"
 #include "Q3SourceGrid.h"
 #include "Q3SourceGridWrite.h"
@@ -7104,6 +7105,22 @@ static void CheckBespinLightLayout( const char *profilePath, const bspView_t &bs
 			}
 			common->Printf( "q3Convert: sampled %d Bespin receivers (%llu references)\n", receivers.Num( ),
 							static_cast<unsigned long long>( sampled.referencesProcessed ) );
+			receivers.Clear( );
+			idList<bool> visibility;
+			if ( recipe.groupDistance > 0 &&
+				 !BuildBespinBrushVisibility( bsp, lights, recipe.groupDistance, geometry.limits, work, visibility ) ) {
+				common->Warning( "q3Convert: Bespin brush visibility analysis failed or exhausted its budget" );
+				return;
+			}
+			bespinLightLayout_t groups;
+			if ( !BuildBespinLightGroups( lights, recipe.groupDistance, visibility.Ptr( ), visibility.Num( ),
+										  geometry.limits, work, groups, diagnostic ) ) {
+				common->Warning( "q3Convert: Bespin grouping failed (error %d)", int( diagnostic.error ) );
+				return;
+			}
+			common->Printf(
+				"q3Convert: grouped %d Bespin source lights into %d candidates (opaque BSP brush visibility)\n",
+				groups.sources.Num( ), groups.lights.Num( ) );
 		}
 		return;
 	}
