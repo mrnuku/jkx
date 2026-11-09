@@ -2075,8 +2075,12 @@ profiles where appropriate; no wholesale merge or unmeasured lighting reset.
   SET_WEAPON WP_NONE removes marked weapon attachments and blocks native
   ranged attacks independently of SET_DONTFIRE. The Release fixture verified
   a 20-point armed hit, retention of the utility attachment, and no damage
-  from the same shot after disarm. Retail translation now stops at the
-  cockpit ambience SET_LOOPSOUND (opcode 26 at byte 544). Cinematic actor binding, timed holds, general task joins,
+  from the same shot after disarm. The standalone translator now shares the
+  scene export's 256-cue limit and bounds aggregate audio output and work.
+  The Release fixture exported the retail cockpit loop byte for byte as cue
+  17 and rejected 257 cues without leaving partial files. Retail translation
+  now stops at SET_CINEMATIC_SKIPSCRIPT (opcode 26 at byte 8).
+  Cinematic actor binding, timed holds, general task joins,
   mid-move restoration and skip behavior remain open, as do
   full Post startup, bridge audio and mid-move saves.
   The saber offense code now accepts a native hilt pose,
