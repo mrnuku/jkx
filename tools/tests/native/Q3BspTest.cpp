@@ -803,6 +803,40 @@ static void TestAdditionalBaseKeys( ) {
 		   "Base security conversion lost key identity or authored acquisition gates" );
 }
 
+static void TestScriptedCrystalModel( ) {
+	fixture_t					fixture;
+	const idList<unsigned char> bytes = fixture.Build( );
+	bspView_t					bsp;
+	Check( bsp.Open( bytes.Ptr( ), bytes.Num( ) ), "cutter crystal fixture BSP rejected" );
+	mapScriptRunner_t runner = { };
+	runner.sourceEntity		 = 149;
+	runner.scriptedMover	 = true;
+	memcpy( runner.scriptedModel, "models/q3convert/jkx_base_cutter_crystal.lwo",
+			sizeof( "models/q3convert/jkx_base_cutter_crystal.lwo" ) );
+	memcpy( runner.scriptTargetName, "cutter_crystal", sizeof( "cutter_crystal" ) );
+	memcpy( runner.scriptedModelParms[ 0 ], "crystal_in", sizeof( "crystal_in" ) );
+	memcpy( runner.scriptedModelParms[ 1 ], "crystal_out", sizeof( "crystal_out" ) );
+	const float origin[ 3 ]		 = { -3968, -2016, -28 };
+	const float bounds[ 2 ][ 3 ] = { { -12, -13, 1 }, { 12, 12, 258 } };
+	memcpy( runner.origin, origin, sizeof( origin ) );
+	memcpy( runner.scriptedModelBounds, bounds, sizeof( bounds ) );
+	mapSettings_t settings;
+	settings.jk2Campaign	   = true;
+	settings.scriptRunners	   = &runner;
+	settings.scriptRunnerCount = 1;
+	testFile_t	output;
+	mapReport_t report;
+	Check( WriteCollisionMap( bsp, 0, output, settings, report ), "cutter crystal mover map export failed" );
+	output.bytes.Append( 0 );
+	const char *map = reinterpret_cast<const char *>( output.bytes.Ptr( ) );
+	Check( strstr( map, "\"classname\" \"func_mover\"\n\"name\" \"q3_mover_149\"" ) != NULL &&
+			   strstr( map, "\"jkx_scripted_mover\" \"1\"\n\"solid\" \"1\"" ) != NULL &&
+			   strstr( map, "\"jkx_source_script_targetname\" \"cutter_crystal\"" ) != NULL &&
+			   strstr( map, "\"jkx_source_parm1\" \"crystal_in\"\n\"jkx_source_parm2\" \"crystal_out\"" ) != NULL &&
+			   strstr( map, "\"origin\" \"-3968 -2016 -28\"\n\"mins\" \"-12 -13 1\"\n\"maxs\" \"12 12 258\"" ) != NULL,
+		   "cutter crystal export lost mover bounds, source alias or parameter tags" );
+}
+
 static void TestKejimPostExit( ) {
 	fixture_t	   fixture;
 	const char	   stub[]	 = "{\"classname\" \"fixture\"}";
@@ -3111,6 +3145,7 @@ int main( int argc, char **argv ) {
 	TestBaseCoolantHurt( );
 	TestBaseSecurityBinding( );
 	TestAdditionalBaseKeys( );
+	TestScriptedCrystalModel( );
 	TestKejimPostExit( );
 	TestCockpitSpeaker( );
 	TestCinematicLookPoint( );

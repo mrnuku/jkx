@@ -96,6 +96,9 @@ struct mapScriptRunner_t {
 	bool  usableCallback;
 	bool  slidingDoor;
 	bool  scriptedMover;
+	char			 scriptedModel[ 128 ];
+	char			 scriptedModelParms[ 2 ][ 64 ];
+	float			 scriptedModelBounds[ 2 ][ 3 ];
 	bool			 baseSecurityPanel;
 	bool			 baseTripMine;
 	int				 securityKey;
