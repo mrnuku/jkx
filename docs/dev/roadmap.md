@@ -2406,8 +2406,14 @@ area meshes are outside the current import path.
   west along Y −928 to X −1000 and turning south to Y −1280 kept Kyle on the
   walkway. Turning east from there crossed the deployed bridge and door 273
   to X −683. Earlier turns too close to the inner edge dropped into coolant.
-  This connects the elevator ride to the machine door. The walk from the
-  upper switch to the elevator still needs a continuous run.
+  This connects the elevator ride to the machine door. A separate Release
+  run fired the blaster at the crate from a diagnostic position, then placed
+  Kyle at the machine-door switch. From that switch he walked through the
+  officer door, stayed on the upper bridge until its far landing, crossed
+  the upper catwalk and reached the coolant elevator without another teleport.
+  His feet and the platform were both at approximately Z −13.5 on the return
+  leg. The upper walk and lower walk are verified as separate segments. The
+  transfer between them on the elevator's lower stop still needs one run.
   In the same compiled Release map, diagnostic placement just outside exit
   trigger 41 followed by forward movement entered its brush and ran the
   cinematic chain. The quiet mechanics profile used the authored skip path
