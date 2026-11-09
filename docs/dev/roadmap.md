@@ -2222,8 +2222,10 @@ area meshes are outside the current import path.
   The native tripmine fixture verified mounting, projectile-only collision,
   arming and a crossing detonation after save/load. The converter exports Base
   `trip1` with its retail model and cues, and uses a native approximation for
-  its beam and flash. Retail arming, presentation and the standing guards'
-  persistent watch callback remain open. The full encounter is unqualified.
+  its beam and flash. An isolated Release run mounted retail `trip1` and
+  confirmed that the authored `lab_enemies` relay created its native beam.
+  The diagnostic activated the relay directly. Presentation and the standing
+  guards' persistent watch callback remain open. The full encounter is unqualified.
   Flagless JK2 brush triggers preserve player and NPC touch eligibility,
   optional actor aliases and one-shot dispatch. The native export fixture
   covers the Base cinematic entrance trigger. Its downstream cinematic
