@@ -159,8 +159,22 @@ int rvJKXEmplaced::AddDriver( int position, idActor *driver ) {
 		// The SDK binds to the joint and clears local origin. Apply the authored
 		// offset in that joint's coordinates after the binding is installed.
 		driver->GetPhysics( )->SetOrigin( GetPosition( added )->mDriverOffset );
+		static_cast<idPlayer *>( driver )->SetViewAngles( GetPhysics( )->GetAxis( ).ToAngles( ) );
 	}
 	return added;
+}
+
+void rvJKXEmplaced::SetInput( int position, const usercmd_t &cmd, const idAngles &angles ) {
+	const rvVehiclePosition *seat = GetPosition( position );
+	if ( !seat->fl.inputValid || seat->mInputAngles != angles ) {
+		// Keep the pedestal fixed. Turn the converted swivel from its
+		// authored idle pose in model space rather than rotating the base.
+		const idMat3 modelAim = angles.ToMat3( ) * GetPhysics( )->GetAxis( ).Transpose( );
+		animator.SetJointAxis( seat->mDriverJoint, JOINTMOD_WORLD, modelAim );
+		animator.ForceUpdate( );
+		UpdateVisuals( );
+	}
+	rvVehicleStatic::SetInput( position, cmd, angles );
 }
 
 void rvJKXEmplaced::GetEyePosition( int position, idVec3 &origin, idMat3 &axis ) {
@@ -170,7 +184,7 @@ void rvJKXEmplaced::GetEyePosition( int position, idVec3 &origin, idMat3 &axis )
 		return;
 	}
 	origin += seat->mDriverOffset * axis + idVec3( 0, 0, 38 );
-	axis = GetPhysics( )->GetAxis( );
+	axis = seat->fl.inputValid ? seat->mInputAngles.ToMat3( ) : GetPhysics( )->GetAxis( );
 }
 
 void rvJKXEmplaced::Event_Mount( idEntity *activator ) {
