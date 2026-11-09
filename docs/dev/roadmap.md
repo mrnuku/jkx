@@ -2602,8 +2602,11 @@ area meshes are outside the current import path.
   capture is still needed to verify the effect on clipped world pixels.
   Live surface, untagged and subgroup switches bypass their filters during
   grid probe captures.
-  World scene export can opt into largest-first overlap grouping for static
-  point lights. Projected-volume overlap remains open.
+  World scene export can opt into largest-first overlap grouping for authored
+  static point lights and spotlights. Projected pairs use convex intersection.
+  A matched Kejim Post export tagged 229 point lights and 17 spotlights while
+  preserving world geometry, light parameters and projected depth falloff.
+  The subgroup's visual and performance effects still need runtime comparison.
   Native scene export emits authored world areaportal brushes for dmap.
   Opt-in side fitting uses the matching native PROC to constrain both
   spotlight and surface projector apertures. The Release fixture verifies

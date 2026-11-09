@@ -236,7 +236,7 @@ static bool ProcAppendCap( procCapPoint_t *cap, int &count, const procPoint_t &p
 	return true;
 }
 
-static bool ProcFinishCap( procCapPoint_t *cap, int count, const procAreaNode_t &node, procFragment_t &out,
+static bool ProcFinishCap( procCapPoint_t *cap, int count, const double plane[ 4 ], procFragment_t &out,
 						   procQueryBudget_t &budget ) {
 	if ( count < 3 ) {
 		return budget.Fail( PROC_AREA_BAD_QUERY );
@@ -249,7 +249,7 @@ static bool ProcFinishCap( procCapPoint_t *cap, int count, const procAreaNode_t 
 	}
 	int drop = 0;
 	for ( int axis = 1; axis < 3; ++axis ) {
-		if ( fabs( node.plane[ axis ] ) > fabs( node.plane[ drop ] ) ) {
+		if ( fabs( plane[ axis ] ) > fabs( plane[ drop ] ) ) {
 			drop = axis;
 		}
 	}
@@ -283,11 +283,11 @@ static bool ProcFinishCap( procCapPoint_t *cap, int count, const procAreaNode_t 
 	return true;
 }
 
-static bool ProcClipFragment( const procFragment_t &source, const procAreaNode_t &node, int side, procFragment_t &out,
+static bool ProcClipFragment( const procFragment_t &source, const double plane[ 4 ], int side, procFragment_t &out,
 							  procQueryBudget_t &budget ) {
 	out.pointCount = 0;
 	out.faceCount  = 0;
-	out.node	   = ProcChild( node, side );
+	out.node	   = source.node;
 	procCapPoint_t cap[ PROC_FRAGMENT_POINTS ];
 	int			   capCount = 0;
 	int			   base		= 0;
@@ -301,8 +301,10 @@ static bool ProcClipFragment( const procFragment_t &source, const procAreaNode_t
 		for ( int i = 0; i < count; ++i ) {
 			const procPoint_t &a  = source.points[ base + i ];
 			const procPoint_t &b  = source.points[ base + ( i + 1 ) % count ];
-			const double	   da = sign * ProcDistance( node, a.xyz );
-			const double	   db = sign * ProcDistance( node, b.xyz );
+			const double	   da =
+				sign * ( plane[ 0 ] * a.xyz[ 0 ] + plane[ 1 ] * a.xyz[ 1 ] + plane[ 2 ] * a.xyz[ 2 ] + plane[ 3 ] );
+			const double db =
+				sign * ( plane[ 0 ] * b.xyz[ 0 ] + plane[ 1 ] * b.xyz[ 1 ] + plane[ 2 ] * b.xyz[ 2 ] + plane[ 3 ] );
 			if ( da >= 0 && !ProcAppendPoint( out, start, a, budget ) ) {
 				return false;
 			}
@@ -328,7 +330,17 @@ static bool ProcClipFragment( const procFragment_t &source, const procAreaNode_t
 		}
 		base += count;
 	}
-	return ProcFinishCap( cap, capCount, node, out, budget );
+	return ProcFinishCap( cap, capCount, plane, out, budget );
+}
+
+static bool ProcClipFragment( const procFragment_t &source, const procAreaNode_t &node, int side, procFragment_t &out,
+							  procQueryBudget_t &budget ) {
+	const double plane[ 4 ] = { node.plane[ 0 ], node.plane[ 1 ], node.plane[ 2 ], node.plane[ 3 ] };
+	if ( !ProcClipFragment( source, plane, side, out, budget ) ) {
+		return false;
+	}
+	out.node = ProcChild( node, side );
+	return true;
 }
 
 static bool ProcInitialFrustum( const double corners[ 8 ][ 3 ], procFragment_t &out, procQueryBudget_t &budget ) {
@@ -407,6 +419,118 @@ static bool ProcInitialFrustum( const double corners[ 8 ][ 3 ], procFragment_t &
 		out.faces[ out.faceCount++ ] = count;
 	}
 	return true;
+}
+
+static double FrustumFragmentVolume( const procFragment_t &fragment ) {
+	procPoint_t center = { };
+	for ( int i = 0; i < fragment.pointCount; ++i ) {
+		for ( int axis = 0; axis < 3; ++axis ) {
+			center.xyz[ axis ] += fragment.points[ i ].xyz[ axis ] / fragment.pointCount;
+		}
+	}
+	double volume = 0;
+	int	   first  = 0;
+	for ( int face = 0; face < fragment.faceCount; ++face ) {
+		for ( int i = 1; i + 1 < fragment.faces[ face ]; ++i ) {
+			double	  delta[ 3 ][ 3 ];
+			const int indices[] = { first, first + i, first + i + 1 };
+			for ( int vertex = 0; vertex < 3; ++vertex ) {
+				for ( int axis = 0; axis < 3; ++axis ) {
+					delta[ vertex ][ axis ] = fragment.points[ indices[ vertex ] ].xyz[ axis ] - center.xyz[ axis ];
+				}
+			}
+			double determinant = 0;
+			for ( int axis = 0; axis < 3; ++axis ) {
+				const int u = ( axis + 1 ) % 3;
+				const int v = ( axis + 2 ) % 3;
+				determinant +=
+					delta[ 0 ][ axis ] * ( delta[ 1 ][ u ] * delta[ 2 ][ v ] - delta[ 1 ][ v ] * delta[ 2 ][ u ] );
+			}
+			volume += fabs( determinant ) / 6;
+		}
+		first += fragment.faces[ face ];
+	}
+	return volume;
+}
+
+bool ConvexFrustumVolume( const double corners[ 8 ][ 3 ], const double ( *clip )[ 3 ], const bspSettings_t &limits,
+						  uint64_t &work, double &volume ) {
+	volume = 0;
+	procAreaDiagnostic_t diagnostic;
+	procQueryBudget_t	 budget( limits, work, diagnostic );
+	const uint64_t		 memory = 3 * sizeof( procFragment_t ) + PROC_FRAGMENT_POINTS * sizeof( procCapPoint_t );
+	if ( corners == NULL || !budget.Begin( 0, memory ) || !budget.Charge( 48 ) ) {
+		return false;
+	}
+	procFragment_t fragment;
+	if ( !ProcInitialFrustum( corners, fragment, budget ) ) {
+		return false;
+	}
+	if ( clip != NULL ) {
+		procFragment_t boundary;
+		if ( !budget.Charge( 48 ) || !ProcInitialFrustum( clip, boundary, budget ) ) {
+			return false;
+		}
+		int first = 0;
+		for ( int face = 0; face < boundary.faceCount; ++face ) {
+			if ( !budget.Charge( fragment.pointCount + 8 ) ) {
+				return false;
+			}
+			const double *a = boundary.points[ first ].xyz;
+			const double *b = boundary.points[ first + 1 ].xyz;
+			const double *c = boundary.points[ first + 2 ].xyz;
+			first += boundary.faces[ face ];
+			double plane[ 4 ] = { };
+			for ( int axis = 0; axis < 3; ++axis ) {
+				const int u	  = ( axis + 1 ) % 3;
+				const int v	  = ( axis + 2 ) % 3;
+				plane[ axis ] = ( b[ u ] - a[ u ] ) * ( c[ v ] - a[ v ] ) - ( b[ v ] - a[ v ] ) * ( c[ u ] - a[ u ] );
+				plane[ 3 ] -= plane[ axis ] * a[ axis ];
+			}
+			const double length = sqrt( plane[ 0 ] * plane[ 0 ] + plane[ 1 ] * plane[ 1 ] + plane[ 2 ] * plane[ 2 ] );
+			for ( int axis = 0; axis < 4; ++axis ) {
+				plane[ axis ] /= length;
+			}
+			double side = 0;
+			for ( int i = 0; i < 8; ++i ) {
+				for ( int axis = 0; axis < 3; ++axis ) {
+					side += plane[ axis ] * ( clip[ i ][ axis ] - a[ axis ] );
+				}
+			}
+			if ( side == 0 ) {
+				return false;
+			}
+			if ( side < 0 ) {
+				for ( int axis = 0; axis < 4; ++axis ) {
+					plane[ axis ] = -plane[ axis ];
+				}
+			}
+			bool inside	 = false;
+			bool outside = false;
+			for ( int i = 0; i < fragment.pointCount; ++i ) {
+				const double *point = fragment.points[ i ].xyz;
+				const double  distance =
+					plane[ 0 ] * point[ 0 ] + plane[ 1 ] * point[ 1 ] + plane[ 2 ] * point[ 2 ] + plane[ 3 ];
+				inside |= distance > 1e-7;
+				outside |= distance < -1e-7;
+			}
+			if ( !inside ) {
+				return true;
+			}
+			if ( outside ) {
+				procFragment_t clipped;
+				if ( !ProcClipFragment( fragment, plane, 0, clipped, budget ) ) {
+					return false;
+				}
+				ProcCopyFragment( clipped, fragment );
+			}
+		}
+	}
+	if ( !budget.Charge( fragment.pointCount ) ) {
+		return false;
+	}
+	volume = FrustumFragmentVolume( fragment );
+	return volume >= 0 && volume <= DBL_MAX;
 }
 
 bool procAreaView_t::ContainsFrustum( const double corners[ 8 ][ 3 ], int owner, const bspSettings_t &limits,
