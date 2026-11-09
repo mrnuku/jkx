@@ -7028,7 +7028,12 @@ static bool PublishBespinLightLayout( const char *inputStem, const char *outputS
 	idList<idStr> owned;
 	if ( success && fileSystem->PromoteFile( pendingMaterial, material ) ) {
 		owned.Append( material );
-		if ( CopyRefreshCompanions( inputBase, outputBase, owned ) && fileSystem->PromoteFile( pendingMap, map ) ) {
+		const idMaterial *directMaterial = DeclManager_RegisterFile( material, DECL_MATERIAL )
+											   ? declManager->FindMaterial( directPrefix + "/jkx_live_direct", false )
+											   : NULL;
+		if ( directMaterial != NULL && !directMaterial->TestMaterialFlag( MF_DEFAULTED ) &&
+			 idStr::Icmp( directMaterial->GetFileName( ), material ) == 0 &&
+			 CopyRefreshCompanions( inputBase, outputBase, owned ) && fileSystem->PromoteFile( pendingMap, map ) ) {
 			common->Printf( "q3Convert: wrote Bespin direct layout %s; compile fresh shadow data before use\n",
 							map.c_str( ) );
 			return true;

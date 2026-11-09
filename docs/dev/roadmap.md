@@ -2810,8 +2810,15 @@ area meshes are outside the current import path.
   material. The Release export kept all 370 retail bake lights and added a
   grouped replacement with independent radii and an emitter offset. It
   rejected an existing output and refused to stack a second layout on an
-  existing candidate. Candidates need fresh native shadow compilation.
-  Recipe generation and retail rendering qualification remain open.
+  existing candidate. The exporter registers and checks the direct material
+  before publishing the map, so an immediate `dmap` sees its attenuation.
+  A one-light retail diagnostic near spawn 439 compiled with `shadowOpt 1`
+  without a leak or missing direct-light image. At the same camera pose,
+  the direct light submitted 11 interaction surfaces and 20 shadow surfaces.
+  The untagged-light toggle removed and restored it. No bake-only source was
+  reported in that gameplay view. This establishes the gameplay role for
+  the sampled light. Grid capture, recipe generation, visual comparison and
+  the Bespin performance target remain open for this layout path.
   `q3Convert surface-refresh` regenerates world projectors and attenuation
   textures by BSP surface ID in a separate candidate namespace. A Release
   fixture verified unchanged geometry and source assets, matching no-trim
