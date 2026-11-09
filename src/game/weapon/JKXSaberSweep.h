@@ -1,0 +1,39 @@
+#ifndef __GAME_WEAPON_JKX_SABER_SWEEP_H__
+#define __GAME_WEAPON_JKX_SABER_SWEEP_H__
+
+namespace jkx {
+
+constexpr int	SABER_SWEEP_STEPS	 = 12;
+constexpr float SABER_MAX_POSE_STEP	 = 64.0f;
+constexpr int	SABER_MAX_SWING_MSEC = 2000;
+constexpr float SABER_BLADE_LENGTH	 = 40.0f;
+
+inline bool SaberOffenseSupported( int rank ) {
+	return rank == 1;
+}
+
+inline bool SaberDamageWindow( int elapsed, int duration ) {
+	return duration > 0 && duration <= SABER_MAX_SWING_MSEC && elapsed >= 0 && elapsed <= duration &&
+		   elapsed * 4 >= duration && elapsed * 4 <= duration * 3;
+}
+
+// Sample the blade at intermediate poses. Each ray starts at its interpolated
+// root, so the caller can stop each ray against world collision independently.
+template<class Vector, class Trace>
+void TraceSaberSweep( const Vector &base, const Vector &tip, const Vector &oldBase, const Vector &oldTip, bool previous,
+					  Trace &trace ) {
+	const float maxStepSqr = SABER_MAX_POSE_STEP * SABER_MAX_POSE_STEP;
+	if ( previous && ( base - oldBase ).LengthSqr( ) <= maxStepSqr && ( tip - oldTip ).LengthSqr( ) <= maxStepSqr ) {
+		for ( int step = 1; step < SABER_SWEEP_STEPS; ++step ) {
+			const float fraction = float( step ) / float( SABER_SWEEP_STEPS );
+			if ( !trace( oldBase + ( base - oldBase ) * fraction, oldTip + ( tip - oldTip ) * fraction ) ) {
+				return;
+			}
+		}
+	}
+	trace( base, tip );
+}
+
+} // namespace jkx
+
+#endif

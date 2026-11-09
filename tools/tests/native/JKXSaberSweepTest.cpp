@@ -1,0 +1,69 @@
+#include "src/game/weapon/JKXSaberSweep.h"
+
+struct vector_t {
+	float x;
+	float y;
+
+	vector_t operator+( const vector_t &other ) const {
+		return { x + other.x, y + other.y };
+	}
+
+	vector_t operator-( const vector_t &other ) const {
+		return { x - other.x, y - other.y };
+	}
+
+	vector_t operator*( float factor ) const {
+		return { x * factor, y * factor };
+	}
+
+	float LengthSqr( ) const {
+		return x * x + y * y;
+	}
+};
+
+struct tracer_t {
+	int	  rays		= 0;
+	int	  stopAfter = jkx::SABER_SWEEP_STEPS;
+	float firstBase = -1.0f;
+	float lastTip	= -1.0f;
+
+	bool operator( )( const vector_t &base, const vector_t &tip ) {
+		if ( rays == 0 ) {
+			firstBase = base.x;
+		}
+		lastTip = tip.x;
+		++rays;
+		return rays < stopAfter;
+	}
+};
+
+int main( ) {
+	if ( jkx::SaberOffenseSupported( 0 ) || !jkx::SaberOffenseSupported( 1 ) || jkx::SaberOffenseSupported( 2 ) ||
+		 jkx::SaberDamageWindow( 24, 100 ) || !jkx::SaberDamageWindow( 25, 100 ) ||
+		 !jkx::SaberDamageWindow( 75, 100 ) || jkx::SaberDamageWindow( 76, 100 ) || jkx::SaberDamageWindow( 0, 0 ) ) {
+		return 1;
+	}
+	const vector_t oldBase = { 0.0f, 0.0f };
+	const vector_t oldTip  = { 0.0f, 40.0f };
+	const vector_t base	   = { 12.0f, 0.0f };
+	const vector_t tip	   = { 12.0f, 40.0f };
+	tracer_t	   trace;
+	jkx::TraceSaberSweep( base, tip, oldBase, oldTip, true, trace );
+	if ( trace.rays != 12 || trace.firstBase != 1.0f || trace.lastTip != 12.0f ) {
+		return 2;
+	}
+	tracer_t teleport;
+	jkx::TraceSaberSweep( base, { 120.0f, 40.0f }, oldBase, oldTip, true, teleport );
+	if ( teleport.rays != 1 || teleport.firstBase != 12.0f ) {
+		return 3;
+	}
+	tracer_t restored;
+	jkx::TraceSaberSweep( base, tip, oldBase, oldTip, false, restored );
+	if ( restored.rays != 1 ) {
+		return 4;
+	}
+	tracer_t capped;
+	capped.stopAfter = 2;
+	jkx::TraceSaberSweep( base, tip, oldBase, oldTip, true, capped );
+	return capped.rays == 2 ? 0 : 5;
+}
