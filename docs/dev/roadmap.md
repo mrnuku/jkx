@@ -2465,8 +2465,12 @@ area meshes are outside the current import path.
   with continuous emission over the authored ranges. The Release export
   verified all five retail aim directions. In an isolated room, the single
   pressurized jet started on, all five toggled at three and six seconds,
-  and the retail shutdown removed all five. The retail crossing, appearance
-  comparison and timed-cycle save/restore remain open.
+  and the retail shutdown removed all five. A Release save at 6.77 seconds
+  restored the inactive hazard state and the single running pressurized
+  jet. The pending script resumed into the same next phase as the
+  uninterrupted run, with the hazard active and all four coolant emitters
+  running. This used the isolated fixture and its stand-in hazard. The
+  retail crossing and appearance comparison remain open.
   The scripted guards' retail `nav_turret_death` callback now translates.
   The Release output clears the actor's use and pain callbacks before the
   authored wait and parameterized movement. The native actor supports
