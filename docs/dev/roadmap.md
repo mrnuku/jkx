@@ -2302,6 +2302,12 @@ area meshes are outside the current import path.
   The five Base coolant volumes share the authored `c_hurt` alias. A Release
   fixture verified three health damage per tick, the one-second cooldown,
   relay deactivation and reactivation, and removal on shutdown.
+  The generator's three player-only hazard volumes retain their authored damage
+  and intervals. In a Release retail diagnostic, brush 238 removed 20 health.
+  Attack left the switch alone, normal Use ran its authored shutdown, and the
+  same position caused no damage after all three volumes were removed. The
+  diagnostic placed Kyle at both positions. The short retail switch cue also
+  exports with its trailing ID3v1 metadata excluded from audio decoding.
   Post's authored exit can opt into a named, compiled Base conversion via
   `jk2-next-base`. The converter checks Base's retail provenance and map/PROC
   identity before binding the native session transition. A Release diagnostic

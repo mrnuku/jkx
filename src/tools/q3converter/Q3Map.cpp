@@ -222,7 +222,7 @@ static bool WriteCampaignTrigger( const bspView_t &bsp, const mapScriptRunner_t 
 		return false;
 	}
 	out.Text( "{\n\"classname\" \"" );
-	out.Text( trigger.triggerCoolantHurt ? "trigger_hurt" : "trigger_multiple" );
+	out.Text( trigger.triggerHurtDamage > 0 ? "trigger_hurt" : "trigger_multiple" );
 	out.Text( "\"\n\"name\" \"q3_trigger_" );
 	out.Integer( trigger.sourceEntity );
 	out.Text( "\"\n\"model\" \"q3_trigger_" );
@@ -233,10 +233,17 @@ static bool WriteCampaignTrigger( const bspView_t &bsp, const mapScriptRunner_t 
 	out.Text( trigger.targetName );
 	out.Text( "\"\n\"jkx_source_script_targetname\" \"" );
 	out.Text( trigger.scriptTargetName );
-	if ( trigger.triggerCoolantHurt ) {
+	if ( trigger.triggerHurtDamage > 0 ) {
 		out.Text( "\"\n\"jkx_coolant_hurt\" \"1\"\n\"on\" \"1\"\n\"delay\" \"" );
 		out.Scalar( trigger.wait );
-		out.Text( "\"\n\"def_damage\" \"jkx_damage_coolant\"\n" );
+		out.Text( "\"\n" );
+		if ( trigger.triggerHurtPlayerOnly ) {
+			out.Text( "\"playerOnly\" \"1\"\n\"def_damage\" \"jkx_damage_generator_" );
+			out.Integer( trigger.triggerHurtDamage );
+			out.Text( "\"\n" );
+		} else {
+			out.Text( "\"def_damage\" \"jkx_damage_coolant\"\n" );
+		}
 		return WriteCampaignBrushes( bsp, model, "textures/common/trigmulti", out, settings, report ) &&
 			   out.Text( "}\n" );
 	}
@@ -1372,6 +1379,10 @@ bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, cons
 			} else {
 				out.Text( "\"\n\"hide\" \"" );
 				out.Text( runner.inactive ? "1" : "0" );
+				if ( runner.playerUseBrush ) {
+					out.Text( "\"\n\"usable\" \"1\"\n\"jkx_player_use_brush\" \"1\"\n\"jkx_source_target\" \"" );
+					out.Text( runner.relayTarget );
+				}
 				if ( runner.shaderFrames ) {
 					out.Text( "\"\n\"jkx_shader_frames\" \"1\"\n\"jkx_anim_end\" \"" );
 					out.Integer( runner.shaderEndFrame );

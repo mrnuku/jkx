@@ -27,6 +27,22 @@ entityDef jkx_damage_coolant {
 }
 
 
+entityDef jkx_damage_generator_2 {
+	"inherit" "jkx_damage_coolant"
+	"damage" "2"
+}
+
+entityDef jkx_damage_generator_20 {
+	"inherit" "jkx_damage_coolant"
+	"damage" "20"
+}
+
+entityDef jkx_damage_generator_25 {
+	"inherit" "jkx_damage_coolant"
+	"damage" "25"
+}
+
+
 entityDef jkx_post_exit {
 	"spawnclass" "idTarget_EndLevel"
 	"jkx_require_compiled_nextmap" "1"

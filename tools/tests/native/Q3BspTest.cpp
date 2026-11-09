@@ -692,7 +692,7 @@ static void TestBaseCoolantHurt( ) {
 	Check( bsp.Open( bytes.Ptr( ), bytes.Num( ) ), "Base coolant fixture source rejected" );
 	mapScriptRunner_t hazard  = { };
 	hazard.sourceEntity		  = 133;
-	hazard.triggerCoolantHurt = true;
+	hazard.triggerHurtDamage  = 3;
 	hazard.triggerModel		  = 1;
 	hazard.wait				  = 1.0f;
 	memcpy( hazard.targetName, "c_hurt", sizeof( "c_hurt" ) );
@@ -710,6 +710,20 @@ static void TestBaseCoolantHurt( ) {
 			   strstr( map, "\"on\" \"1\"\n\"delay\" \"1\"\n\"def_damage\" \"jkx_damage_coolant\"" ) != NULL &&
 			   strstr( map, "\"textures/common/trigmulti\"" ) != NULL,
 		   "Base coolant hazard must keep its alias, one-second damage interval and source brush" );
+
+	hazard.sourceEntity			 = 648;
+	hazard.triggerHurtDamage	 = 25;
+	hazard.triggerHurtPlayerOnly = true;
+	hazard.wait					 = 0.5f;
+	memcpy( hazard.targetName, "gen_hurt", sizeof( "gen_hurt" ) );
+	testFile_t generatorOutput;
+	Check( WriteCollisionMap( bsp, 0, generatorOutput, settings, report ), "Base generator hazard map export failed" );
+	generatorOutput.bytes.Append( 0 );
+	const char *generatorMap = reinterpret_cast<const char *>( generatorOutput.bytes.Ptr( ) );
+	Check( strstr( generatorMap, "\"jkx_source_targetname\" \"gen_hurt\"" ) != NULL &&
+			   strstr( generatorMap,
+					   "\"delay\" \"0.5\"\n\"playerOnly\" \"1\"\n\"def_damage\" \"jkx_damage_generator_25\"" ) != NULL,
+		   "Base generator hazard must retain its damage, cooldown and player-only filtering" );
 
 	mapScriptRunner_t actorTrigger = { };
 	actorTrigger.sourceEntity	   = 41;

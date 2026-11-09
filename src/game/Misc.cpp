@@ -2622,6 +2622,19 @@ void idStaticEntity::Event_Activate( idEntity *activator ) {
 		ActivateJKXNamedTargets( spawnArgs.GetString( "jkx_source_target" ), GetName( ), player );
 		return;
 	}
+	if ( spawnArgs.GetBool( "jkx_player_use_brush" ) && gameLocal.world != NULL && !gameLocal.isMultiplayer &&
+		 idStr::Icmp( gameLocal.world->spawnArgs.GetString( "jkx_title" ), "jk2" ) == 0 ) {
+		if ( IsHidden( ) ) {
+			Show( );
+			return;
+		}
+		Hide( );
+		const char *target = spawnArgs.GetString( "jkx_source_target" );
+		if ( target[ 0 ] != '\0' ) {
+			ActivateJKXNamedTargets( target, GetName( ), activator );
+		}
+		return;
+	}
 	const int endFrame = spawnArgs.GetInt( "jkx_anim_end" );
 	if ( endFrame > 0 && spawnArgs.GetBool( "jkx_shader_frames" ) && gameLocal.world != NULL &&
 		 !gameLocal.isMultiplayer && idStr::Icmp( gameLocal.world->spawnArgs.GetString( "jkx_title" ), "jk2" ) == 0 ) {
