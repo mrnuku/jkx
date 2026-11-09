@@ -1674,6 +1674,16 @@ static void TestGlmView( const glaView_t &skeleton ) {
 	Check( strstr( text, "numJoints 2\nnumMeshes 1" ) != NULL && strstr( text, "\"root\" 0" ) != NULL &&
 			   strstr( text, "tri 0 0 1 2" ) != NULL && strstr( text, "weight 0 1 1 ( 3 0 0 )" ) != NULL,
 		   "MD5 mesh lost the native joint order, weight offset or winding" );
+	testFile_t anim;
+	Check( WriteMd5Anim( anim, view, skeleton, 0, 1, 20 ), "valid GLA frame failed MD5 animation export" );
+	anim.bytes.Append( 0 );
+	const char *animation = reinterpret_cast<const char *>( anim.bytes.Ptr( ) );
+	Check( strstr( animation, "numFrames 1\nnumJoints 2\nframeRate 20" ) != NULL &&
+			   strstr( animation, "\"root\" 0 63 0" ) != NULL && strstr( animation, "frame 0 {\n0 1 0 " ) != NULL,
+		   "MD5 animation lost hierarchy or transformed translation" );
+	testFile_t invalidClip;
+	Check( !WriteMd5Anim( invalidClip, view, skeleton, 1, 1, 20 ) && invalidClip.bytes.Num( ) == 0,
+		   "MD5 animation accepted a clip beyond the GLA bank" );
 	PutInt( surface + 172, 1 );
 	Check( !view.Open( data, sizeof( data ), skeleton ) && view.SurfaceCount( ) == 0,
 		   "GLM invalid bone reference exposed geometry" );
