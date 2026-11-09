@@ -103,5 +103,10 @@ private:
 bool ReadProcAreas( idFile &file, uint32_t expectedMapCRC, const bspSettings_t &limits, procAreaView_t &out,
 					procAreaDiagnostic_t &diagnostic, idList<procAreaBounds_t> *bounds = NULL );
 
+// If clip is NULL, report the first hull's volume. Otherwise report exact
+// intersection volume, with zero for contact without interior overlap.
+bool ConvexFrustumVolume( const double corners[ 8 ][ 3 ], const double ( *clip )[ 3 ], const bspSettings_t &limits,
+						  uint64_t &work, double &volume );
+
 } // namespace q3converter
 #endif

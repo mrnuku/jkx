@@ -590,7 +590,9 @@ static bool WriteRetainedLight( mapWriter_t &out, const retainedLight_t &light, 
 	if ( bakeOnly || bounds.parentEntity >= 0 ) {
 		out.Text( "\"texture\" \"" );
 		out.Text( lightPrefix );
-		out.Text( bakeOnly ? "/jkx_bake_point\"\n\"jkx_bake_only\" \"1\"\n" : "/jkx_sublight_fit\"\n" );
+		out.Text( bakeOnly			  ? "/jkx_bake_point\"\n\"jkx_bake_only\" \"1\"\n"
+				  : projector != NULL ? "/spot/jkx_sublight_fit\"\n"
+									  : "/jkx_sublight_fit\"\n" );
 	}
 	if ( bounds.parentEntity >= 0 ) {
 		out.Text( "\"jkx_light_group\" \"sub\"\n\"jkx_parent_light\" \"q3_light_" );
@@ -643,6 +645,36 @@ static bool PreparePointBounds( const bspView_t &bsp, const bspModel_t &model, c
 	report.references = settings.geometry.limits.maximumReferences - work;
 	report.pointRays += bounds.rays;
 	report.trimmedPointLights += bounds.trimmed ? 1 : 0;
+	return true;
+}
+
+static bool PrepareRetainedProjector( const bspView_t &bsp, const bspModel_t &model, const retainedLight_t &light,
+									  const mapSettings_t &settings, mapReport_t &report,
+									  lightProjector_t &projector ) {
+	if ( light.targetEntity >= 0 ) {
+		projector = SpotlightProjector( light );
+		if ( ( settings.spotTrim != NULL || settings.projectorAreas != NULL ) && !light.startOff &&
+			 !light.zeroContribution && !light.subtractive ) {
+			uint64_t		work = settings.geometry.limits.maximumReferences - report.references;
+			projectorTrim_t result;
+			bool			sideTrimmed = false;
+			if ( ( settings.spotTrim != NULL &&
+				   !TrimProjectorDepth( bsp, model, *settings.spotTrim, settings.geometry.limits, work, projector,
+										result, settings.worldTriangles ) ) ||
+				 ( settings.projectorAreas != NULL &&
+				   !FitProjectorAreaSides( *settings.projectorAreas, settings.geometry.limits, work, projector,
+										   sideTrimmed, &bsp, &model, settings.worldTriangles ) ) ) {
+				report.error			 = MAP_GEOMETRY_ERROR;
+				report.failedLightEntity = light.sourceEntity;
+				return false;
+			}
+			report.references = settings.geometry.limits.maximumReferences - work;
+			report.spotlightRays += result.rays;
+			report.trimmedSpotlights += result.trimmed ? 1 : 0;
+			report.areaTrimmedSpotlights += sideTrimmed ? 1 : 0;
+			report.tiltedSpotlights += result.tilted ? 1 : 0;
+		}
+	}
 	return true;
 }
 
@@ -852,23 +884,28 @@ bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, cons
 	}
 	if ( settings.retainedLights != NULL ) {
 		idList<pointLightBounds_t> groupedBounds;
+		idList<lightProjector_t>   groupedProjectors;
 		if ( settings.groupPoints ) {
 			const int count = settings.retainedLights->Count( );
 			if ( count > 4096 ||
-				 uint64_t( count + 16 ) * sizeof( pointLightBounds_t ) > settings.geometry.limits.memoryLimit ||
+				 uint64_t( count + 16 ) * ( sizeof( pointLightBounds_t ) + sizeof( lightProjector_t ) ) >
+					 settings.geometry.limits.memoryLimit ||
 				 !SafePath( settings.surfaceLightPrefix ) ) {
 				report.error = MAP_GEOMETRY_ERROR;
 				return false;
 			}
 			groupedBounds.SetNum( count );
+			groupedProjectors.SetNum( count );
 			for ( int i = 0; i < count; ++i ) {
-				if ( !PreparePointBounds( bsp, model, *settings.retainedLights->Light( i ), settings, report,
-										  groupedBounds[ i ] ) ) {
+				const retainedLight_t &light = *settings.retainedLights->Light( i );
+				if ( !PreparePointBounds( bsp, model, light, settings, report, groupedBounds[ i ] ) ||
+					 !PrepareRetainedProjector( bsp, model, light, settings, report, groupedProjectors[ i ] ) ) {
 					return false;
 				}
 			}
 			uint64_t work = settings.geometry.limits.maximumReferences - report.references;
-			if ( !GroupPointLights( *settings.retainedLights, groupedBounds, settings.geometry.limits, work ) ) {
+			if ( !GroupAuthoredLights( *settings.retainedLights, groupedProjectors, groupedBounds,
+									   settings.geometry.limits, work ) ) {
 				report.error = MAP_GEOMETRY_ERROR;
 				return false;
 			}
@@ -882,34 +919,15 @@ bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, cons
 			pointLightBounds_t	   bounds;
 			if ( settings.groupPoints ) {
 				bounds = groupedBounds[ i ];
-				report.groupedPointLights += bounds.parentEntity >= 0 ? 1 : 0;
+				report.groupedAuthoredLights += bounds.parentEntity >= 0 ? 1 : 0;
 			} else if ( !PreparePointBounds( bsp, model, light, settings, report, bounds ) ) {
 				return false;
 			}
 			lightProjector_t projector;
-			if ( light.targetEntity >= 0 ) {
-				projector = SpotlightProjector( light );
-				if ( ( settings.spotTrim != NULL || settings.projectorAreas != NULL ) && !light.startOff &&
-					 !light.zeroContribution && !light.subtractive ) {
-					uint64_t		work = settings.geometry.limits.maximumReferences - report.references;
-					projectorTrim_t result;
-					bool			sideTrimmed = false;
-					if ( ( settings.spotTrim != NULL &&
-						   !TrimProjectorDepth( bsp, model, *settings.spotTrim, settings.geometry.limits, work,
-												projector, result, settings.worldTriangles ) ) ||
-						 ( settings.projectorAreas != NULL &&
-						   !FitProjectorAreaSides( *settings.projectorAreas, settings.geometry.limits, work, projector,
-												   sideTrimmed, &bsp, &model, settings.worldTriangles ) ) ) {
-						report.error			 = MAP_GEOMETRY_ERROR;
-						report.failedLightEntity = light.sourceEntity;
-						return false;
-					}
-					report.references = settings.geometry.limits.maximumReferences - work;
-					report.spotlightRays += result.rays;
-					report.trimmedSpotlights += result.trimmed ? 1 : 0;
-					report.areaTrimmedSpotlights += sideTrimmed ? 1 : 0;
-					report.tiltedSpotlights += result.tilted ? 1 : 0;
-				}
+			if ( settings.groupPoints ) {
+				projector = groupedProjectors[ i ];
+			} else if ( !PrepareRetainedProjector( bsp, model, light, settings, report, projector ) ) {
+				return false;
 			}
 			const bool bakeOnly =
 				settings.bakeOnlyPoints && light.targetEntity < 0 && !light.protectedSource && !light.zeroContribution;
@@ -1794,6 +1812,11 @@ bool WriteCollisionMaterials( idFile &file, const mapSettings_t &settings, mapRe
 			out.Text( "\n{\nlightFalloffImage makeIntensity( gfx/lights/squarelight1a.tga )\n"
 					  "{\nmap gfx/lights/squarelight1.tga\ncolored\nzeroClamp\n}\n}\n" );
 		}
+	}
+	if ( settings.groupPoints ) {
+		out.Text( settings.surfaceLightPrefix );
+		out.Text( "/spot/jkx_sublight_fit\n{\nlightFalloffImage _noFalloff\n"
+				  "{\nmap gfx/lights/squarelight1.tga\ncolored\nzeroClamp\n}\n}\n" );
 	}
 	if ( settings.sunCount > 0 ) {
 		out.Text( settings.materialPrefix );

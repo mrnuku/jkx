@@ -2254,6 +2254,45 @@ static void TestSourceGrid( ) {
 		   "source grid accepted an out-of-range active style index" );
 }
 
+static void TestAuthoredLightOverlapVolumes( ) {
+	double pyramid[ 8 ][ 3 ] = { };
+	double shifted[ 8 ][ 3 ] = { };
+	double tilted[ 8 ][ 3 ]	 = { };
+	double upperBox[ 8 ][ 3 ];
+	double touchBox[ 8 ][ 3 ];
+	for ( int i = 0; i < 8; ++i ) {
+		pyramid[ i ][ 2 ] = ( i & 4 ) != 0 ? 10 : 0;
+		pyramid[ i ][ 0 ] = ( i & 1 ) != 0 ? pyramid[ i ][ 2 ] / 5 : -pyramid[ i ][ 2 ] / 5;
+		pyramid[ i ][ 1 ] = ( i & 2 ) != 0 ? pyramid[ i ][ 2 ] / 5 : -pyramid[ i ][ 2 ] / 5;
+		memcpy( shifted[ i ], pyramid[ i ], sizeof( pyramid[ i ] ) );
+		shifted[ i ][ 0 ] += 1;
+		memcpy( tilted[ i ], pyramid[ i ], sizeof( pyramid[ i ] ) );
+		tilted[ i ][ 0 ] += tilted[ i ][ 2 ] * 0.5;
+		upperBox[ i ][ 0 ] = ( i & 1 ) != 0 ? 8 : -3;
+		upperBox[ i ][ 1 ] = ( i & 2 ) != 0 ? 3 : -3;
+		upperBox[ i ][ 2 ] = ( i & 4 ) != 0 ? 10 : 5;
+		touchBox[ i ][ 0 ] = ( i & 1 ) != 0 ? 5 : 2;
+		touchBox[ i ][ 1 ] = upperBox[ i ][ 1 ];
+		touchBox[ i ][ 2 ] = upperBox[ i ][ 2 ];
+	}
+	bspSettings_t limits;
+	uint64_t	  work = limits.maximumReferences;
+	double		  volume;
+	Check( ConvexFrustumVolume( pyramid, NULL, limits, work, volume ) && fabs( volume - 160.0 / 3 ) < 1e-8,
+		   "collapsed projector apex has incorrect convex volume" );
+	Check( ConvexFrustumVolume( tilted, upperBox, limits, work, volume ) && fabs( volume - 140.0 / 3 ) < 1e-8,
+		   "tilted projector and box did not intersect at their exact volume" );
+	Check( ConvexFrustumVolume( pyramid, shifted, limits, work, volume ) && fabs( volume - 33.75 ) < 1e-8,
+		   "two projected lights used their AABBs instead of convex intersection" );
+	const double first = volume;
+	Check( ConvexFrustumVolume( pyramid, shifted, limits, work, volume ) && volume == first,
+		   "convex light overlap was nondeterministic" );
+	Check( ConvexFrustumVolume( pyramid, touchBox, limits, work, volume ) && volume == 0,
+		   "touching light volumes were grouped" );
+	work = 1;
+	Check( !ConvexFrustumVolume( pyramid, shifted, limits, work, volume ) && volume == 0,
+		   "convex overlap exceeded work budget or published a partial result" );
+}
 
 static void TestRetainedLights( ) {
 	const char *text =
@@ -2287,7 +2326,7 @@ static void TestRetainedLights( ) {
 	mapReport_t report;
 	testFile_t	output;
 	Check( bsp.Open( bytes.Ptr( ), bytes.Num( ) ) && WriteCollisionMap( bsp, 0, output, mapSettings, report ) &&
-			   report.retainedLights == lights.Count( ) && report.groupedPointLights == 2,
+			   report.retainedLights == lights.Count( ) && report.groupedAuthoredLights == 5,
 		   "native map lost retained light entities" );
 	output.bytes.Append( 0 );
 	const char *map = reinterpret_cast<const char *>( output.bytes.Ptr( ) );
@@ -2296,6 +2335,7 @@ static void TestRetainedLights( ) {
 			   strstr( map, "\"q3_source_light_target\" \"8\"" ) != NULL &&
 			   strstr( map, "\"start_off\" \"1\"" ) != NULL &&
 			   strstr( map, "\"jkx_parent_light\" \"q3_light_1\"" ) != NULL &&
+			   strstr( map, "lights/jkx/fixture/spot/jkx_sublight_fit" ) != NULL &&
 			   strstr( map, "\"q3_parent_overlap\" \"1\"" ) != NULL,
 		   "native map lost light state, source target or projector orientation" );
 	Check( strstr( map, "jkx_bake_point" ) == NULL, "ordinary export tagged a live point for bake only" );
@@ -2328,7 +2368,7 @@ static void TestRetainedLights( ) {
 		   "time-zero RGB style snapshot lost" );
 	const retainedLight_t *spot = lights.Light( 5 );
 	Check( spot->targetEntity == 8 && spot->targetDistance == 100 && spot->targetRadius == 32 &&
-			   spot->targetVector[ 2 ] == -100 && spot->direction[ 2 ] == -1 && spot->protectedSource,
+			   spot->targetVector[ 2 ] == -100 && spot->direction[ 2 ] == -1 && !spot->protectedSource,
 		   "case-insensitive authored spotlight targeting/cone changed" );
 	Check( lights.Light( 6 )->startOff && lights.Light( 6 )->protectedSource && lights.Light( -1 ) == NULL &&
 			   lights.Light( 9 ) == NULL,
@@ -4016,6 +4056,7 @@ int main( int argc, char **argv ) {
 	TestStructuralMap( );
 	TestEntities( );
 	TestSourceGrid( );
+	TestAuthoredLightOverlapVolumes( );
 	TestRetainedLights( );
 	TestAmbientLight( );
 	TestShaderRecords( );

@@ -219,7 +219,7 @@ struct mapReport_t {
 	int					 trimmedSpotlights	 = 0;
 	int					 tiltedSpotlights	 = 0;
 	uint64_t			 spotlightRays		 = 0;
-	int					 groupedPointLights	 = 0;
+	int					 groupedAuthoredLights = 0;
 };
 
 // Writes a world collision map and optional zero-origin static render model.

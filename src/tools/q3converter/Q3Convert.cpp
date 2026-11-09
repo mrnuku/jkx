@@ -2954,8 +2954,8 @@ static bool ExportMap( const bspView_t &bsp, const unsigned char *sourceBytes, i
 						worldTriangles != NULL ? "combined brush/triangle" : "world-brush" );
 	}
 	if ( groupPoints ) {
-		common->Printf( "q3Convert: assigned %d overlapping point lights to the subgroup\n",
-						mapReport.groupedPointLights );
+		common->Printf( "q3Convert: assigned %d overlapping authored lights to the subgroup\n",
+						mapReport.groupedAuthoredLights );
 	}
 	if ( spotTrim != NULL ) {
 		common->Printf( "q3Convert: trimmed %d spotlights (%d tilted caps) with %llu world-brush rays\n",

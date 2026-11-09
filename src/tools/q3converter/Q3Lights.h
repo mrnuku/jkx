@@ -158,7 +158,7 @@ private:
 };
 
 // Bounds are in retained source order. Only static additive point lights participate.
-bool GroupPointLights( const retainedLightSet_t &lights, idList<pointLightBounds_t> &bounds,
-					   const bspSettings_t &limits, uint64_t &work );
+bool GroupAuthoredLights( const retainedLightSet_t &lights, const idList<lightProjector_t> &projectors,
+						  idList<pointLightBounds_t> &bounds, const bspSettings_t &limits, uint64_t &work );
 } // namespace q3converter
 #endif
