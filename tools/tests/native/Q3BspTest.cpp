@@ -5,6 +5,7 @@
 #include "src/tools/q3converter/Q3BespinReceivers.h"
 #include "src/tools/q3converter/Q3BespinGroups.h"
 #include "src/tools/q3converter/Q3BespinRanking.h"
+#include "src/tools/q3converter/Q3BespinShaping.h"
 #include "src/tools/q3converter/Q3TriangleTrace.h"
 #include "src/tools/q3converter/Q3Lwo.h"
 #include "src/tools/q3converter/Q3Md3.h"
@@ -2772,6 +2773,52 @@ static bool RankFixtureVisibility( void *, const bespinReceiver_t &, const float
 	return true;
 }
 
+static void TestBespinLightShaping( ) {
+	bespinLightLayout_t layout;
+	bespinLayoutLight_t light = { };
+	light.emitter[ 2 ]		  = 32;
+	for ( int axis = 0; axis < 3; ++axis ) {
+		light.radius[ axis ] = 128;
+		light.color[ axis ]	 = 1;
+	}
+	light.direct  = true;
+	light.key	  = true;
+	light.shadows = true;
+	layout.lights.Append( light );
+	const bespinReceiver_t	 right = { { 64, 0, 0 }, { 0, 0, 1 }, 0 };
+	const bespinReceiver_t	 left  = { { -64, 0, 0 }, { 0, 0, 1 }, 1 };
+	idList<bespinReceiver_t> receivers;
+	receivers.Append( right );
+	receivers.Append( left );
+	bespinLightScores_t scores;
+	for ( int i = 0; i < receivers.Num( ); ++i ) {
+		const float contribution = BespinReceiverContribution( light, receivers[ i ] );
+		scores.reference.Append( contribution );
+		scores.contributions.Append( contribution );
+	}
+	bspSettings_t			 limits;
+	uint64_t				 work = limits.maximumReferences;
+	bespinShapingReport_t	 report;
+	bespinLayoutDiagnostic_t diagnostic;
+	Check( ShapeBespinDirectLights( receivers, scores, 1, limits, work, layout, report, diagnostic ) &&
+			   report.shaped == 0 && report.originalContribution == report.predictedContribution &&
+			   layout.lights[ 0 ].radius[ 0 ] == 128,
+		   "full coverage changed source bounds" );
+	Check( ShapeBespinDirectLights( receivers, scores, 0.5f, limits, work, layout, report, diagnostic ) &&
+			   report.shaped == 1 && report.selectedContribution * 2 == report.originalContribution &&
+			   report.predictedContribution > 0,
+		   "shape coverage or estimated retained contribution changed" );
+	const bespinLayoutLight_t &shaped = layout.lights[ 0 ];
+	Check( shaped.origin[ 0 ] == 40 && shaped.radius[ 0 ] == 40 && shaped.radius[ 1 ] == 16 &&
+			   shaped.origin[ 2 ] == 8 && shaped.radius[ 2 ] == 24 && shaped.emitter[ 0 ] == 0 &&
+			   shaped.emitter[ 2 ] == 32 && shaped.key && shaped.shadows && shaped.direct,
+		   "shape lost stable tie, independent radii, physical emitter or roles" );
+	work = 0;
+	Check( !ShapeBespinDirectLights( receivers, scores, 0.5f, limits, work, layout, report, diagnostic ) &&
+			   diagnostic.error == BESPIN_LAYOUT_LIMIT && layout.lights[ 0 ].origin[ 0 ] == 40 && report.shaped == 0,
+		   "failed shape exposed partial changes" );
+}
+
 static void TestBespinLightRanking( ) {
 	const char		   text[] = "{\"classname\" \"worldspawn\"}\n"
 								"{\"classname\" \"light\" \"origin\" \"0 0 16\" \"light\" \"16\"}\n"
@@ -4857,6 +4904,7 @@ int main( int argc, char **argv ) {
 	TestBespinReceivers( );
 	TestBespinLightGroups( );
 	TestBespinLightRanking( );
+	TestBespinLightShaping( );
 	TestPatchGeometry( );
 	TestSpriteExport( );
 	TestCollisionGeometry( );

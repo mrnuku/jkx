@@ -2825,8 +2825,17 @@ area meshes are outside the current import path.
   fixture verifies occlusion, tie order and protected shadows. On retail
   Bespin, 4,096 samples and 18,853 opaque triangles produced 48 selected
   lights, including 32 keys. The 50% shadowless recipe removed shadows from
-  8 of 16 selected fill lights on both runs. Triangle occlusion for grouping,
-  radius shaping and recipe-driven candidate publication remain open.
+  8 of 16 selected fill lights on both runs. Triangle occlusion for grouping
+  remains open.
+  `q3Convert light-layout-recipe-refresh` publishes grouped, ranked and shaped
+  candidates. The retail 128-unit grouping and 48-light recipe with 97% sample
+  coverage produced 48 independent XYZ volumes and 48 emitter offsets while
+  preserving the original MAP bytes and all 370 bake contributors. Release
+  `dmap noAAS shadowOpt 1` compiled the candidate in 26 seconds without a leak.
+  The selected samples retained 97% of the original contribution before
+  reshaping. After rescoring the new attenuation, the candidate retained about
+  59% of the original predicted contribution. Visual quality and frame time
+  remain unqualified.
   `q3Convert light-layout-refresh` requires a matching baseline built with
   `bake-only-points`. It validates the original light roles, preserves the
   source MAP bytes, and appends replacements using a separate direct-only

@@ -9,6 +9,7 @@
 #include "Q3BespinReceivers.h"
 #include "Q3BespinGroups.h"
 #include "Q3BespinRanking.h"
+#include "Q3BespinShaping.h"
 #include "Q3TriangleTrace.h"
 #include "Q3SourceGrid.h"
 #include "Q3SourceGridWrite.h"
@@ -7107,6 +7108,20 @@ static bool CheckBespinRanking( const bspView_t &bsp, const retainedLightSet_t &
 								  scores, diagnostic ) ) {
 		return false;
 	}
+	const uint64_t scoreBytes =
+		uint64_t( scores.reference.NumAllocated( ) + scores.contributions.NumAllocated( ) ) * sizeof( float );
+	if ( scoreBytes >= geometry.limits.memoryLimit ) {
+		return false;
+	}
+	geometry.limits.memoryLimit -= size_t( scoreBytes );
+	bespinShapingReport_t shaped;
+	if ( !ShapeBespinDirectLights( receivers, scores, recipe.coverage, geometry.limits, work, groups, shaped,
+								   diagnostic ) ) {
+		return false;
+	}
+	common->Printf( "q3Convert: shaped %d Bespin direct lights (original %.6f, selected %.6f, predicted %.6f)\n",
+					shaped.shaped, shaped.originalContribution, shaped.selectedContribution,
+					shaped.predictedContribution );
 	int direct	   = 0;
 	int keys	   = 0;
 	int shadowless = 0;
@@ -7198,6 +7213,12 @@ static void CheckBespinLightLayout( const char *profilePath, const bspView_t &bs
 			if ( !CheckBespinRanking( bsp, lights, receivers, recipe, geometry, work, groups, diagnostic ) ) {
 				common->Warning( "q3Convert: Bespin ranking failed or exhausted its budget (error %d)",
 								 int( diagnostic.error ) );
+				return;
+			}
+			if ( inputStem != NULL &&
+				 !PublishBespinLightLayout( inputStem, outputStem, hash, lights, groups, limits ) ) {
+				common->Warning(
+					"q3Convert: recipe refresh requires a matching bake-only baseline and unused output stem" );
 			}
 		}
 		return;
@@ -7614,6 +7635,7 @@ void Convert_f( const idCmdArgs &args ) {
 	const bool lightRefresh = idStr::Icmp( args.Argv( 1 ), "light-refresh" ) == 0;
 	const bool layoutCheck	   = idStr::Icmp( args.Argv( 1 ), "light-layout-check" ) == 0;
 	const bool recipeCheck	   = idStr::Icmp( args.Argv( 1 ), "light-layout-recipe-check" ) == 0;
+	const bool recipeRefresh   = idStr::Icmp( args.Argv( 1 ), "light-layout-recipe-refresh" ) == 0;
 	const bool layoutRefresh   = idStr::Icmp( args.Argv( 1 ), "light-layout-refresh" ) == 0;
 	const bool surfaceRefresh  = idStr::Icmp( args.Argv( 1 ), "surface-refresh" ) == 0;
 	const int  argc		  = args.Argc( );
@@ -7663,7 +7685,8 @@ void Convert_f( const idCmdArgs &args ) {
 		  ( scene && ( sceneArgc == 6 || ( sceneArgc == 7 && emitSurfaces ) ) ) || ( lightsInfo && argc == 3 ) ||
 		  ( fogInfo && argc == 4 ) || ( gridInfo && argc == 6 ) || ( gridWrite && argc == 5 ) ||
 		  ( layoutCheck && argc == 4 ) || ( recipeCheck && ( argc == 4 || argc == 5 ) ) ||
-		  ( layoutRefresh && argc == 6 ) || ( lightRefresh && ( refreshTrimEnd == 5 || refreshTrim ) ) ||
+		  ( ( layoutRefresh || recipeRefresh ) && argc == 6 ) ||
+		  ( lightRefresh && ( refreshTrimEnd == 5 || refreshTrim ) ) ||
 		  ( surfaceRefresh && ( surfaceRefreshDepthEnd == 6 || surfaceRefreshDepth ) &&
 			( !surfaceRefreshTriangles || surfaceRefreshDepth || surfaceRefreshAreas ) ) );
 	if ( !validArgs ) {
@@ -7717,6 +7740,8 @@ void Convert_f( const idCmdArgs &args ) {
 						"[receiver count]\n" );
 		common->Printf( "q3Convert light-layout-refresh <retail JK2 ffa_bespin BSP path> <JSON profile path> <input "
 						"stem> <output stem>\n" );
+		common->Printf( "q3Convert light-layout-recipe-refresh <retail JK2 ffa_bespin BSP path> <JSON recipe path> "
+						"<input stem> <output stem>\n" );
 		common->Printf( "q3Convert surface-refresh <OS BSP path> <input stem> <output stem> <retail base directory> "
 						"[trim-depth <spacing> <reference depth>] [trim-area-sides] [trim-world-triangles]\n" );
 		common->Printf( "q3Convert light-refresh <OS BSP path> <input stem> <output stem> "
@@ -7732,7 +7757,7 @@ void Convert_f( const idCmdArgs &args ) {
 		return;
 	}
 	if ( !lightsInfo && !fogInfo && !gridInfo && !gridWrite && !layoutCheck && !recipeCheck && !layoutRefresh &&
-		 !idGameDirPolicy::IsPortableSegment( args.Argv( 4 ) ) ) {
+		 !recipeRefresh && !idGameDirPolicy::IsPortableSegment( args.Argv( 4 ) ) ) {
 		common->Warning( "q3Convert: output stem must be one portable filename segment" );
 		return;
 	}
@@ -7776,16 +7801,16 @@ void Convert_f( const idCmdArgs &args ) {
 		RefreshSurfaceLighting( args, bsp, bytes, surfaceRefreshDepth, surfaceRefreshAreas, surfaceRefreshTriangles );
 		return;
 	}
-	if ( layoutCheck || recipeCheck || layoutRefresh ) {
-		int receiverCount = 0;
+	if ( layoutCheck || recipeCheck || layoutRefresh || recipeRefresh ) {
+		int receiverCount = recipeRefresh ? 4096 : 0;
 		if ( recipeCheck && argc == 5 &&
 			 ( !ModelIndex( args.Argv( 4 ), 8193, receiverCount ) || receiverCount == 0 ) ) {
 			common->Warning( "q3Convert: Bespin receiver count must be between 1 and 8192" );
 			return;
 		}
-		CheckBespinLightLayout( args.Argv( 3 ), bsp, bytes, settings.geometry.limits,
-								layoutRefresh ? args.Argv( 4 ) : NULL, layoutRefresh ? args.Argv( 5 ) : NULL,
-								recipeCheck, receiverCount );
+		const bool publish = layoutRefresh || recipeRefresh;
+		CheckBespinLightLayout( args.Argv( 3 ), bsp, bytes, settings.geometry.limits, publish ? args.Argv( 4 ) : NULL,
+								publish ? args.Argv( 5 ) : NULL, recipeCheck || recipeRefresh, receiverCount );
 		return;
 	}
 	if ( lightRefresh ) {
