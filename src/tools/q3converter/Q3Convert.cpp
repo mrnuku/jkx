@@ -853,6 +853,8 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 	idFile_Memory		  translated;
 	int					  deferred	 = 0;
 	int					  candidates = 0;
+	int					  relayCount	 = 0;
+	int					  deferredRelays = 0;
 	for ( int index = 0; index < entities.Count( ); ++index ) {
 		const uint64_t lookup = uint64_t( entities.Entity( index )->pairCount ) * 10 + 1;
 		if ( lookup > work ) {
@@ -860,7 +862,8 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 		}
 		work -= lookup;
 		const entityString_t *classname = entities.Find( index, "classname" );
-		if ( classname == NULL || !entities.Equal( *classname, "target_scriptrunner" ) ) {
+		const bool			  relay		= classname != NULL && entities.Equal( *classname, "target_relay" );
+		if ( !relay && ( classname == NULL || !entities.Equal( *classname, "target_scriptrunner" ) ) ) {
 			continue;
 		}
 		if ( ++candidates > RUNNER_LIMIT ) {
@@ -882,9 +885,28 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 			 !entities.Scalar( index, "delay", runner.delay, found ) ||
 			 !entities.Scalar( index, "wait", runner.wait, found ) || count < -1 || count > 65536 || flags < 0 ||
 			 flags > 65535 || count != float( int( count ) ) || flags != float( int( flags ) ) || runner.delay < 0 ||
-			 runner.delay > 600 || runner.wait < 0 || runner.wait > 600 ) {
-			common->Warning( "q3Convert: deferred runner entity %d with invalid source fields", index );
-			++deferred;
+			 runner.delay > 600 || runner.wait < ( relay ? -600 : 0 ) || runner.wait > 600 ) {
+			common->Warning( "q3Convert: deferred %s entity %d with invalid source fields", relay ? "relay" : "runner",
+							 index );
+			if ( relay ) {
+				++deferredRelays;
+			} else {
+				++deferred;
+			}
+			continue;
+		}
+		runner.inactive = ( int( flags ) & 128 ) != 0;
+		if ( relay ) {
+			if ( ( int( flags ) & ~128 ) != 0 || callback[ 0 ] != '\0' ||
+				 !RunnerText( entities, index, "target", runner.relayTarget, sizeof( runner.relayTarget ) ) ||
+				 runner.relayTarget[ 0 ] == '\0' ) {
+				common->Warning( "q3Convert: deferred relay entity %d (unsupported flags, callback or missing target)",
+								 index );
+				++deferredRelays;
+				continue;
+			}
+			runners.entries.Append( runner );
+			++relayCount;
 			continue;
 		}
 		idStr			 path;
@@ -924,12 +946,12 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 			return false;
 		}
 		runner.count		  = int( count );
-		runner.inactive		  = ( int( flags ) & 128 ) != 0;
 		runner.runOnActivator = ( int( flags ) & 1 ) != 0;
 		runners.entries.Append( runner );
 	}
-	common->Printf( "q3Convert: prepared %d native JK2 script runners, %d deferred\n", runners.entries.Num( ),
-					deferred );
+	common->Printf( "q3Convert: prepared %d native JK2 script runners, %d deferred\n",
+					runners.entries.Num( ) - relayCount, deferred );
+	common->Printf( "q3Convert: prepared %d native JK2 point relays, %d deferred\n", relayCount, deferredRelays );
 	return true;
 }
 
