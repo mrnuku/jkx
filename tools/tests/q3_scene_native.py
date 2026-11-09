@@ -64,6 +64,10 @@ def fixture(second: str = "textures/fixture/cutout", third: str = "TEXTURES/FIXT
                     b'"usescript" "fixture/throw_grant"}\n'
                     b'{"classname" "target_scriptrunner" "targetname" "fixture_throw_clear" '
                     b'"usescript" "fixture/throw_clear"}\n'
+                    b'{"classname" "target_scriptrunner" "targetname" "fixture_self_grant" '
+                    b'"usescript" "fixture/self_grant"}\n'
+                    b'{"classname" "target_scriptrunner" "targetname" "fixture_self_clear" '
+                    b'"usescript" "fixture/self_clear"}\n'
                     b'{"classname" "target_scriptrunner" "usescript" "fixture/a"}\n'
                     b'{"classname" "target_scriptrunner" "usescript" "fixture/task_without_wait"}\n'
                     b'{"classname" "target_relay" "targetname" "fixture_entry" "target" "fixture_runner" '
@@ -220,6 +224,24 @@ def expected_sky_pixels(face: int, source_edge: int, edge: int) -> bytes:
     return bytes(result)
 
 
+def write_commands(path: Path, commands: list[str]) -> None:
+    # A CFG keeps the fixture below Q4's startup command limit.
+    lines = []
+    command = []
+    for argument in commands:
+        if argument.startswith("+"):
+            if command:
+                lines.append(" ".join(command))
+            command = [argument[1:]]
+        else:
+            if any(character in argument for character in ('"', "\n", "\r")):
+                raise ValueError("Fixture argument cannot be represented safely in native CFG")
+            command.append('"'+argument.replace("\\", "/")+'"')
+    if command:
+        lines.append(" ".join(command))
+    path.write_text("\n".join(lines)+"\n", encoding="utf-8")
+
+
 def run(args: list[str], runtime: Path, log: Path, process_log: Path) -> str:
     options = {"creationflags": subprocess.CREATE_NO_WINDOW} if os.name == "nt" else {}
     with process_log.open("w", encoding="utf-8") as output:
@@ -361,6 +383,10 @@ def main() -> int:
             archive.writestr(f"scripts/fixture/throw_{phase}.ibi", b"IBI\0" + struct.pack("<f", 1.57)
                              + armor_affect + string_block(26, "SET_FORCE_PUSH_LEVEL", level)
                              + string_block(26, "SET_FORCE_PULL_LEVEL", level) + struct.pack("<IIB", 25, 0, 0))
+        for phase, level in (("grant", "2"), ("clear", "0")):
+            archive.writestr(f"scripts/fixture/self_{phase}.ibi", b"IBI\0" + struct.pack("<f", 1.57)
+                             + armor_affect + string_block(26, "SET_FORCE_SPEED_LEVEL", level)
+                             + string_block(26, "SET_FORCE_HEAL_LEVEL", level) + struct.pack("<IIB", 25, 0, 0))
         message = b"counter fixture\0"
         archive.writestr("scripts/fixture/counter.ibi", b"IBI\0" + struct.pack("<f", 1.57) +
                          struct.pack("<IIBIIf", 43, 2, 0, 6, 4, 6)
@@ -600,21 +626,7 @@ def main() -> int:
         commands += ["+touchModel", f"models/q3convert/{stem}.lwo", "+printModel", f"models/q3convert/{stem}.lwo"]
     commands += ["+quit"]
     log = game / "logs/q3-scene.log"
-    # Keep the fixture in one session without overflowing Q4's 64 startup lines.
-    lines = []
-    command = []
-    for argument in commands:
-        if argument.startswith("+"):
-            if command:
-                lines.append(" ".join(command))
-            command = [argument[1:]]
-        else:
-            if any(character in argument for character in ('"', "\n", "\r")):
-                raise ValueError("Fixture argument cannot be represented safely in native CFG")
-            command.append('"'+argument.replace("\\", "/")+'"')
-    if command:
-        lines.append(" ".join(command))
-    (game / "q3_scene_commands.cfg").write_text("\n".join(lines)+"\n", encoding="utf-8")
+    write_commands(game / "q3_scene_commands.cfg", commands)
     text = run(base+["+exec", "q3_scene_commands.cfg"], runtime, log, scratch / "export-process.log")
     if ("1 roots, 2 decoded scripts, 5 blocks, 1 missing, 0 invalid, 0 unresolved RUN" not in text
             or "scripts/fixture/b.ibi:8 -> scripts/fixture/a.ibi" not in text
@@ -625,14 +637,14 @@ def main() -> int:
     runner_script = runner_map.with_suffix(".script").read_text()
     if 'sys.strToFloat( sys.getcvar( "g_skill" ) ) == 0' not in runner_script:
         raise AssertionError("Authored SET_SKILL must read the native difficulty")
-    if (runner_text.count('"classname" "jkx_script_runner"') != 13
+    if (runner_text.count('"classname" "jkx_script_runner"') != 15
             or runner_text.count('"classname" "jkx_relay"') != 6
             or 'prepared 6 native JK2 point relays, 0 deferred' not in text
             or '"jkx_set_active" "1"' not in runner_text or '"jkx_set_active" "0"' not in runner_text
             or '"jkx_counter_remaining" "7"' not in runner_text or '"jkx_counter_target2" "progress"' not in runner_text
             or '"jkx_source_targetname" "callback_counter"' not in runner_text
             or 'sys.println( "counter fixture" );' not in runner_script
-            or 'prepared 13 native JK2 script runners, 2 deferred' not in text
+            or 'prepared 15 native JK2 script runners, 2 deferred' not in text
             or any(key not in runner_text for key in ('"jkx_title" "jk2"', '"delay" "0.125"', '"count" "2"',
                                                       '"jkx_inactive" "1"', '"jkx_run_on_activator" "1"',
                                                       '"jkx_source_targetname" "fixture_runner"',
@@ -1156,13 +1168,63 @@ void main() {{
         $player1.getFloatKey("jkx_force_pull_level") == 0) {{
         sys.println("JKX_FORCE_THROW_RANKS_RESET");
     }}
+    forceBarrel.remove();
+    $player1.setOrigin('-96 -96 2');
+    $player1.setLinearVelocity('0 0 0');
+    $player1.jkxUse("fixture_self_grant", "fixture:force");
+    while (sys.getcvar("jkx_fixture_force_phase") == "complete") {{
+        sys.waitFrame();
+    }}
+    float baseSpeedSquared = 0;
+    while (sys.getcvar("jkx_fixture_force_phase") == "run_base") {{
+        vector baseRun = $player1.getLinearVelocity();
+        float baseXY = baseRun_x * baseRun_x + baseRun_y * baseRun_y;
+        if (baseXY > baseSpeedSquared) {{
+            baseSpeedSquared = baseXY;
+        }}
+        sys.waitFrame();
+    }}
+    $player1.setOrigin('-96 -96 2');
+    $player1.setLinearVelocity('0 0 0');
+    float energyBeforeSpeed = $player1.getFloatKey("jkx_force_energy");
+    float boostSpeedSquared = 0;
+    while (sys.getcvar("jkx_fixture_force_phase") == "run_boost") {{
+        vector boostRun = $player1.getLinearVelocity();
+        float boostXY = boostRun_x * boostRun_x + boostRun_y * boostRun_y;
+        if (boostXY > boostSpeedSquared) {{
+            boostSpeedSquared = boostXY;
+        }}
+        sys.waitFrame();
+    }}
+    if (baseSpeedSquared > 0 && boostSpeedSquared > baseSpeedSquared * 1.3 &&
+        $player1.getFloatKey("jkx_force_energy") <= energyBeforeSpeed - 48) {{
+        sys.println("JKX_FORCE_SPEED_NATIVE");
+    }}
+    $player1.setHealth(50);
+    float energyBeforeHeal = $player1.getFloatKey("jkx_force_energy");
+    while (sys.getcvar("jkx_fixture_force_phase") == "heal") {{
+        sys.waitFrame();
+    }}
+    if ($player1.getHealth() > 50 && $player1.getFloatKey("jkx_force_energy") < energyBeforeHeal) {{
+        sys.println("JKX_FORCE_HEAL_NATIVE");
+    }}
+    $player1.jkxUse("fixture_self_clear", "fixture:force");
+    sys.wait(0.1);
+    float stoppedHealth = $player1.getHealth();
+    sys.wait(0.4);
+    if ($player1.getFloatKey("jkx_force_speed_level") == 0 &&
+        $player1.getFloatKey("jkx_force_speed_until") == 0 &&
+        $player1.getFloatKey("jkx_force_heal_level") == 0 &&
+        $player1.getHealth() == stoppedHealth) {{
+        sys.println("JKX_FORCE_SELF_RANKS_RESET");
+    }}
 }}
 ''')
     fixture_def = game / "def/q3convert/fixture_breakable.def"
     fixture_def.parent.mkdir(parents=True, exist_ok=True)
     fixture_def.write_text('entityDef damage_fixture_heavy { "damage" "30" "filter_jkx_heavy" "1" }\n',
                            encoding="ascii")
-    trigger_log = run(base+["+set", "com_skipLoadingContinue", "1", "+set", "s_showStartSound", "1",
+    trigger_commands = ["+set", "com_skipLoadingContinue", "1", "+set", "s_showStartSound", "1",
                             "+set", "jkx_fixture_force_phase", "wait",
                             "+map", "q3convert/q3_bound_runners",
                             "+setviewpos", "0", "0", "105", "90", "+trigger", trigger[1], "+wait", "10",
@@ -1185,9 +1247,22 @@ void main() {{
                             "+wait", "44", "+set", "jkx_fixture_force_phase", "pull", "+wait", "15",
                             "+openq4_testInput", "200", "aim", "jkx_force_fixture_barrel", "+wait", "8",
                             "+openq4_testInput", "100", "impulse", "55", "aim", "jkx_force_fixture_barrel",
-                            "+wait", "44", "+set", "jkx_fixture_force_phase", "complete", "+wait", "15", "+quit"],
-                      runtime, log, scratch / "trigger-process.log")
-    fixture_def.unlink()
+                            "+wait", "44", "+set", "jkx_fixture_force_phase", "complete", "+wait", "90",
+                            "+set", "jkx_fixture_force_phase", "run_base", "+wait", "12",
+                            "+openq4_testInput", "350", "forward", "127", "+wait", "30",
+                            "+set", "jkx_fixture_force_phase", "run_boost", "+wait", "12",
+                            "+openq4_testInput", "100", "impulse", "56", "+wait", "7",
+                            "+openq4_testInput", "350", "forward", "127", "+wait", "30",
+                            "+set", "jkx_fixture_force_phase", "heal", "+wait", "12",
+                            "+openq4_testInput", "100", "impulse", "57", "+wait", "31",
+                            "+set", "jkx_fixture_force_phase", "stop_heal", "+wait", "40", "+quit"]
+    trigger_cfg = game / "q3_scene_trigger.cfg"
+    try:
+        write_commands(trigger_cfg, trigger_commands)
+        trigger_log = run(base + ["+exec", trigger_cfg.name], runtime, log, scratch / "trigger-process.log")
+    finally:
+        fixture_def.unlink()
+        trigger_cfg.unlink(missing_ok=True)
     lines = [line.strip() for line in trigger_log.splitlines()]
     start_events = ("JKX_AUTHORED_LEVEL_START", "JKX_AUTHORED_LEVEL_START_RETRY")
     if [line for line in lines if line in start_events] != list(start_events):
@@ -1198,6 +1273,8 @@ void main() {{
                     "JKX_FORCE_THROW_RANKS_RESET"}
     if not throw_events.issubset(lines):
         raise AssertionError("The authored Force Throw ranks failed bounded prop interaction or reset")
+    if not {"JKX_FORCE_SPEED_NATIVE", "JKX_FORCE_HEAL_NATIVE", "JKX_FORCE_SELF_RANKS_RESET"}.issubset(lines):
+        raise AssertionError("The authored Force Speed and Heal ranks failed native movement, health or reset")
     armor_events = {"JKX_INITIAL_ARMOR_ZERO", "JKX_HARD_ARMOR_UNCHANGED",
                     "JKX_MEDIUM_ARMOR_50", "JKX_EASY_ARMOR_100"}
     if not armor_events.issubset(lines):
