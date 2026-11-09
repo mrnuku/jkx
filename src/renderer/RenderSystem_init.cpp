@@ -1021,10 +1021,21 @@ static void R_RendererMaterialUv_f( const idCmdArgs &args ) {
 
 static void R_RendererMaterialImageInfo_f( const idCmdArgs &args ) {
 	if ( args.Argc( ) != 3 ) {
-		common->Printf( "rendererMaterialImageInfo <material> <stage>\n" );
+		common->Printf( "rendererMaterialImageInfo <material> <stage|falloff>\n" );
 		return;
 	}
 	const idMaterial *material = declManager->FindMaterial( args.Argv( 1 ), false );
+	if ( idStr::Icmp( args.Argv( 2 ), "falloff" ) == 0 ) {
+		const idImage *image =
+			material != NULL && !material->TestMaterialFlag( MF_DEFAULTED ) ? material->LightFalloffImage( ) : NULL;
+		if ( image == NULL ) {
+			common->Warning( "rendererMaterialImageInfo: invalid material/falloff image" );
+			return;
+		}
+		common->Printf( "rendererMaterialImageInfo: FALLOFF_RESULT zeroClamp=%d image=%s\n",
+						image->GetRepeat( ) == TR_CLAMP_TO_ZERO ? 1 : 0, image->GetName( ) );
+		return;
+	}
 	float			  stage;
 	if ( material == NULL || material->TestMaterialFlag( MF_DEFAULTED ) ||
 		 !R_MaterialUvNumber( args.Argv( 2 ), stage ) || stage < 0 || stage >= material->GetNumStages( ) ||
