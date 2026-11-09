@@ -303,6 +303,8 @@ def main() -> int:
     commands = []
     for source, stem in zip(inputs[:3]+inputs[:1]+inputs[3:5], stems[:6]):
         commands += ["+q3Convert", "scene", str(source), "0", stem, str(scratch)]
+        if stem == STEM:
+            commands += ["surface-lights"]
     commands += ["+q3Convert", "lights-info", str(inputs[0])]
     commands += ["+q3Convert", "material", str(scratch), "-", "textures/panel", "q3_implicit_direct"]
     for effect in ("glass", "floor", "constant", "motion", "rotate", "turb", "stretch", "stretch_order", "wave", "noise", "random", "random_limits", "square", "triangle", "saw", "inverse", "force", "water"):
@@ -590,6 +592,15 @@ def main() -> int:
     if sentinel.read_bytes() != b"original caller-owned output\n":
         raise AssertionError("Existing caller-owned output changed")
     map_path = game / f"maps/q3convert/{STEM}.map"
+    match = re.search(r'"name" "q3_surface_light_0"\n([^}]+)', map_path.read_text())
+    if match is None:
+        raise AssertionError("Authored emitting surface did not export a projector")
+    emitter = dict(re.findall(r'^"([^"]+)" "([^"]+)"$', match[1], flags=re.M))
+    rgb = [float(value) for value in emitter["_color"].split()]
+    if (emitter.get("jkx_surface_light") != "1" or emitter["light_origin"] == emitter["origin"]
+            or len(rgb) != 3 or any(abs(value - channel * 80 / (255 * 510)) > 1e-6
+                                    for value, channel in zip(rgb, (180, 50, 20)))):
+        raise AssertionError("Surface projector lost its tag, offset apex or source image color")
     if "/opaque/surface_95\"" not in map_path.read_text():
         raise AssertionError("Collision planes lost typed feedback")
     provenance = json.loads(map_path.with_suffix(".entities.json").read_text())
