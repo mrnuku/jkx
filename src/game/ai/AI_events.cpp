@@ -72,6 +72,7 @@ static const idEventDef AI_JKXHoldAnim( "jkxHoldAnim", NULL, 'd' );
 static const idEventDef AI_JKXPlayUpperAnim( "jkxPlayUpperAnim", "s", 'd' );
 static const idEventDef AI_JKXPlayAnim( "jkxPlayAnim", "s", 'd' );
 static const idEventDef AI_JKXLookTarget( "jkxLookTarget", "s", 'd' );
+static const idEventDef AI_JKXSetEnemy( "jkxSetEnemy", "s", 'd' );
 static const idEventDef AI_JKXViewTarget( "jkxViewTarget", "s", 'd' );
 static const idEventDef AI_JKXSetLeader( "jkxSetLeader", "s", 'd' );
 const idEventDef AI_LookAt							( "lookAt", "E" );
@@ -161,6 +162,7 @@ CLASS_DECLARATION( idActor, idAI )
 	EVENT( AI_JKXStartNavGoal, idAI::Event_JKXStartNavGoal )
 	EVENT( AI_JKXSetActor, idAI::Event_JKXSetActor )
 	EVENT( AI_JKXLookTarget, idAI::Event_JKXLookTarget )
+	EVENT( AI_JKXSetEnemy, idAI::Event_JKXSetEnemy )
 	EVENT( AI_JKXViewTarget, idAI::Event_JKXViewTarget )
 	EVENT( AI_JKXSetLeader, idAI::Event_JKXSetLeader )
 	EVENT( AI_JKXPlayAnim, idAI::Event_JKXPlayAnim )
@@ -1092,6 +1094,27 @@ void idAI::Event_JKXSetLeader( const char *target ) {
 		return;
 	}
 	SetLeader( destination );
+	idThread::ReturnInt( 1 );
+}
+
+void idAI::Event_JKXSetEnemy( const char *target ) {
+	if ( gameLocal.world == NULL || gameLocal.isMultiplayer || aifl.dead ||
+		 idStr::Icmp( gameLocal.world->spawnArgs.GetString( "jkx_title" ), "jk2" ) != 0 ) {
+		idThread::ReturnInt( 0 );
+		return;
+	}
+	if ( idStr::Icmp( target, "null" ) == 0 || idStr::Icmp( target, "none" ) == 0 ) {
+		ClearEnemy( );
+		idThread::ReturnInt( 1 );
+		return;
+	}
+	idEntity *destination = FindJKXActorTarget( target );
+	if ( destination == NULL || destination == this || !destination->IsType( idActor::Type ) ||
+		 destination->health <= 0 || destination->fl.notarget || !SetEnemy( destination ) ) {
+		gameLocal.Warning( "JKX_ENEMY_INVALID on '%s' (target '%s')", GetName( ), target );
+		idThread::ReturnInt( 0 );
+		return;
+	}
 	idThread::ReturnInt( 1 );
 }
 

@@ -499,6 +499,14 @@ static bool FormatActorSet( const icarusView_t &script, const icarusInstruction_
 		if ( text == NULL ) {
 			return false;
 		}
+		if ( AsciiEqual( field, "set_enemy" ) ) {
+			if ( !ScriptText( text ) || text[ 0 ] == '\0' ) {
+				return false;
+			}
+			idStr::snPrintf( line, sizeof( line ), "\tif ( !owner.jkxSetEnemy( \"%s\" ) ) { return%s; }\n", text,
+							 taskBody ? " 0" : "" );
+			return true;
+		}
 		if ( AsciiEqual( field, "set_weapon" ) ) {
 			if ( !AsciiEqual( text, "wp_none" ) ) {
 				return false;
@@ -1427,6 +1435,7 @@ bool WriteIcarusScript( const icarusView_t &script, const char *stem, idFile *fi
 					   "scriptEvent float jkxGetFloatVar( string name );\n"
 					   "scriptEvent float jkxTestFloatVar( string name, float comparison, float value );\n#endif\n"
 					   "#ifndef JKX_NATIVE_ACTOR_SET_EVENT\n#define JKX_NATIVE_ACTOR_SET_EVENT\n"
+					   "scriptEvent float jkxSetEnemy( string target );\n"
 					   "scriptEvent float jkxSetActor( string field, float value );\n"
 					   "scriptEvent float jkxSetLeader( string target );\n"
 					   "scriptEvent float jkxGetArmor();\n#endif\n"
