@@ -272,6 +272,16 @@ brushes and native area boundaries.
 The option remains opt-in. Transformed static models, adaptive ray spacing,
 attenuation calibration and matched in-game validation remain open.
 
+A matched Release conversion of retail Kejim Post used the same source BSP,
+native area reference and projector settings for both exports. Each retained
+301 authored lights and 403 surface projectors. The candidate indexed 70,252
+opaque world triangles in 11,387,328 bytes and changed the fitted volumes of
+six authored spots and 32 surface projectors. The axial pass trimmed 22 spots
+with triangle tracing and 17 without it. The side pass accepted 109 surface
+volumes with triangle tracing and 123 without it. Non-projector light records
+matched exactly. This comparison covers exported volumes. Visual and
+performance qualification still require compiled scenes.
+
 
 ### Retail Kejim static model ownership
 
