@@ -177,6 +177,43 @@ static bool Poll( const mapSettings_t &settings, mapReport_t &report ) {
 	return true;
 }
 
+static bool WriteCampaignBrushes( const bspView_t &bsp, const bspModel_t &model, const char *material, mapWriter_t &out,
+								  const mapSettings_t &settings, mapReport_t &report ) {
+	collisionHull_t hull;
+	for ( int i = 0; i < model.brushCount; ++i ) {
+		geometrySettings_t geometry = settings.geometry;
+		geometry.limits.memoryLimit -= 4096;
+		geometry.limits.maximumReferences -= report.references;
+		if ( !DecodeBrush( bsp, model.firstBrush + i, geometry, hull, report.geometry ) ) {
+			report.error = MAP_GEOMETRY_ERROR;
+			return false;
+		}
+		report.references += report.geometry.referencesProcessed;
+		if ( hull.sides.Num( ) < 4 ) {
+			report.error = MAP_BAD_INPUT;
+			return false;
+		}
+		out.Text( "{\nbrushDef3\n{\n" );
+		for ( int side = 0; side < hull.sides.Num( ); ++side ) {
+			if ( !Poll( settings, report ) ) {
+				return false;
+			}
+			const bspPlane_t &plane = hull.sides[ side ].plane;
+			out.Text( "( " );
+			for ( int axis = 0; axis < 3; ++axis ) {
+				out.Scalar( plane.normal[ axis ] );
+				out.Text( " " );
+			}
+			out.Scalar( -plane.distance );
+			out.Text( " ) ( ( 0.015625 0 0 ) ( 0 0.015625 0 ) ) \"" );
+			out.Text( material );
+			out.Text( "\"\n" );
+		}
+		out.Text( "}\n}\n" );
+	}
+	return report.error == MAP_OK;
+}
+
 static bool WriteCampaignTrigger( const bspView_t &bsp, const mapScriptRunner_t &trigger, mapWriter_t &out,
 								  const mapSettings_t &settings, mapReport_t &report ) {
 	bspModel_t model;
@@ -215,37 +252,7 @@ static bool WriteCampaignTrigger( const bspView_t &bsp, const mapScriptRunner_t 
 		out.Integer( trigger.sourceEntity );
 		out.Text( "\"\n" );
 	}
-	collisionHull_t hull;
-	for ( int i = 0; i < model.brushCount; ++i ) {
-		geometrySettings_t geometry = settings.geometry;
-		geometry.limits.memoryLimit -= 4096;
-		geometry.limits.maximumReferences -= report.references;
-		if ( !DecodeBrush( bsp, model.firstBrush + i, geometry, hull, report.geometry ) ) {
-			report.error = MAP_GEOMETRY_ERROR;
-			return false;
-		}
-		report.references += report.geometry.referencesProcessed;
-		if ( hull.sides.Num( ) < 4 ) {
-			report.error = MAP_BAD_INPUT;
-			return false;
-		}
-		out.Text( "{\nbrushDef3\n{\n" );
-		for ( int side = 0; side < hull.sides.Num( ); ++side ) {
-			if ( !Poll( settings, report ) ) {
-				return false;
-			}
-			const bspPlane_t &plane = hull.sides[ side ].plane;
-			out.Text( "( " );
-			for ( int axis = 0; axis < 3; ++axis ) {
-				out.Scalar( plane.normal[ axis ] );
-				out.Text( " " );
-			}
-			out.Scalar( -plane.distance );
-			out.Text( " ) ( ( 0.015625 0 0 ) ( 0 0.015625 0 ) ) \"textures/common/trigmulti\"\n" );
-		}
-		out.Text( "}\n}\n" );
-	}
-	return out.Text( "}\n" );
+	return WriteCampaignBrushes( bsp, model, "textures/common/trigmulti", out, settings, report ) && out.Text( "}\n" );
 }
 
 static int FilterMask( const collisionPolicy_t &policy ) {
@@ -863,6 +870,40 @@ bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, cons
 			return false;
 		}
 		const mapScriptRunner_t &runner = settings.scriptRunners[ i ];
+		if ( runner.usableModel > 0 ) {
+			bspModel_t model;
+			if ( settings.campaignModelStem == NULL || !bsp.ReadModel( runner.usableModel, model ) ||
+				 model.brushCount <= 0 ) {
+				report.error = MAP_BAD_INPUT;
+				return false;
+			}
+			out.Text( "{\n\"classname\" \"func_static\"\n\"name\" \"q3_usable_" );
+			out.Integer( runner.sourceEntity );
+			out.Text( "\"\n\"clipmodel\" \"q3_usable_clip_" );
+			out.Integer( runner.sourceEntity );
+			out.Text( "\"\n\"model\" \"models/q3convert/" );
+			out.Text( settings.campaignModelStem );
+			out.Text( "_b" );
+			out.Integer( runner.usableModel );
+			out.Text( ".lwo\"\n\"solid\" \"1\"\n\"hide\" \"" );
+			out.Text( runner.inactive ? "1" : "0" );
+			out.Text( "\"\n\"jkx_source_targetname\" \"" );
+			out.Text( runner.targetName );
+			out.Text( "\"\n\"q3_source_entity\" \"" );
+			out.Integer( runner.sourceEntity );
+			out.Text( "\"\n}\n{\n\"classname\" \"func_static\"\n\"name\" \"q3_usable_clip_" );
+			out.Integer( runner.sourceEntity );
+			out.Text( "\"\n\"model\" \"q3_usable_clip_" );
+			out.Integer( runner.sourceEntity );
+			out.Text( "\"\n\"hide\" \"1\"\n\"solid\" \"0" );
+			out.Text( "\"\n" );
+			char material[ 512 ];
+			idStr::snPrintf( material, sizeof( material ), "%s/opaque", settings.materialPrefix );
+			if ( !WriteCampaignBrushes( bsp, model, material, out, settings, report ) || !out.Text( "}\n" ) ) {
+				return false;
+			}
+			continue;
+		}
 		if ( runner.triggerModel > 0 ) {
 			if ( !WriteCampaignTrigger( bsp, runner, out, settings, report ) ) {
 				return false;
