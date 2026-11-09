@@ -404,6 +404,55 @@ static bool FloatVariableName( const char *name ) {
 	return true;
 }
 
+static bool FormatSourceParmSet( const icarusView_t &script, const icarusInstruction_t &instruction, const char *field,
+								 char ( &line )[ 384 ], bool taskBody ) {
+	if ( field == NULL || instruction.memberCount != 4 ) {
+		return false;
+	}
+	icarusMember_t getToken;
+	icarusMember_t type;
+	icarusMember_t parameter;
+	if ( !script.ReadMember( instruction, 1, getToken ) || getToken.type != 36 || getToken.length != 4 ||
+		 ReadU32( getToken.data ) != 0x42100000u || !script.ReadMember( instruction, 2, type ) || type.type != 6 ||
+		 type.length != 4 || ReadU32( type.data ) != 0x40c00000u || !script.ReadMember( instruction, 3, parameter ) ||
+		 parameter.Text( ) == NULL ) {
+		return false;
+	}
+	int				  slot	  = 0;
+	const char *const parms[] = { "set_parm1", "set_parm2", "set_parm3" };
+	for ( int i = 0; i < 3; ++i ) {
+		if ( AsciiEqual( parameter.Text( ), parms[ i ] ) ) {
+			slot = i + 1;
+			break;
+		}
+	}
+	const bool offset = AsciiEqual( field, "set_z_offset" );
+	char	   prefix[ 5 ];
+	idStr::snPrintf( prefix, sizeof( prefix ), "%.4s", field );
+	if ( slot == 0 || ( !offset && ( !FloatVariableName( field ) || AsciiEqual( prefix, "set_" ) ) ) ) {
+		return false;
+	}
+	const int	byteOffset	= instruction.offset;
+	const char *returnValue = taskBody ? " 0" : "";
+	const int	written		= idStr::snPrintf( line, sizeof( line ),
+											   "\tstring jkxParm%d = owner.getKey( \"jkx_source_parm%d\" );\n"
+											   "\tif ( jkxParm%d == \"\" ) { return%s; }\n",
+											   byteOffset, slot, byteOffset, returnValue );
+	if ( written < 0 || written >= int( sizeof( line ) ) ) {
+		return false;
+	}
+	if ( offset ) {
+		idStr::snPrintf( line + written, sizeof( line ) - written,
+						 "\tif ( !owner.jkxSetMoverZOffset( sys.strToFloat( jkxParm%d ) ) ) { return%s; }\n",
+						 byteOffset, returnValue );
+	} else {
+		idStr::snPrintf( line + written, sizeof( line ) - written,
+						 "\tif ( !owner.jkxFloatVar( \"%s\", 1, sys.strToFloat( jkxParm%d ) ) ) { return%s; }\n", field,
+						 byteOffset, returnValue );
+	}
+	return true;
+}
+
 static bool FormatFloatVariable( const icarusView_t &script, const icarusInstruction_t &instruction,
 								 char ( &line )[ 384 ], bool							taskBody ) {
 	icarusMember_t name;
@@ -1707,6 +1756,7 @@ static bool WriteIcarusBody( const icarusView_t &script, const char *stem, idFil
 						!FormatCinematicSkip( script, instruction, fieldName, line, taskBody ) &&
 						!FormatVideo( script, instruction, fieldName, line, taskBody ) &&
 						!FormatAnimation( script, instruction, line, taskBody ) &&
+						!FormatSourceParmSet( script, instruction, fieldName, line, taskBody ) &&
 						!FormatFloatVariable( script, instruction, line, taskBody ) ) {
 				return false;
 			}
@@ -1857,6 +1907,7 @@ static bool WriteIcarusLinkedScript( const icarusView_t &script, const char *ste
 					   "scriptEvent void jkxUse( string target, string source );\n#endif\n"
 					   "#ifndef JKX_NATIVE_MOVER_EVENT\n#define JKX_NATIVE_MOVER_EVENT\n"
 					   "scriptEvent float jkxMoveToTag( string tag, float seconds );\n"
+					   "scriptEvent float jkxSetMoverZOffset( float offset );\n"
 					   "scriptEvent float jkxMoveToTagZeroAngles( string tag, float seconds );\n"
 					   "scriptEvent float jkxMoveToTagParameter( float parameter, float seconds );\n"
 					   "scriptEvent float jkxStartRoff( float clip );\n"

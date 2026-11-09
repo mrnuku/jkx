@@ -65,6 +65,7 @@ const idEventDef EV_DecelTime( "decelTime", "f" );
 const idEventDef EV_MoveTo( "moveTo", "e" );
 const idEventDef EV_MoveToPos( "moveToPos", "v" );
 const idEventDef EV_JKXMoveToTag( "jkxMoveToTag", "sf", 'd' );
+const idEventDef		EV_JKXSetMoverZOffset( "jkxSetMoverZOffset", "f", 'd' );
 const idEventDef		EV_JKXMoveToTagZeroAngles( "jkxMoveToTagZeroAngles", "sf", 'd' );
 static const idEventDef EV_JKXStartRoff( "jkxStartRoff", "d", 'd' );
 static const idEventDef EV_JKXRoffStatus( "jkxRoffStatus", "d", 'd' );
@@ -121,6 +122,7 @@ CLASS_DECLARATION( idEntity, idMover )
 	EVENT( EV_MoveTo,				idMover::Event_MoveTo )
 	EVENT( EV_MoveToPos,			idMover::Event_MoveToPos )
 	EVENT( EV_JKXMoveToTag, idMover::Event_JKXMoveToTag )
+	EVENT( EV_JKXSetMoverZOffset, idMover::Event_JKXSetMoverZOffset )
 	EVENT( EV_JKXMoveToTagZeroAngles, idMover::Event_JKXMoveToTagZeroAngles )
 	EVENT( EV_JKXStartRoff, idMover::Event_JKXStartRoff )
 	EVENT( EV_JKXRoffStatus, idMover::Event_JKXRoffStatus )
@@ -1492,6 +1494,24 @@ void idMover::Event_JKXMoveToTagZeroAngles( const char *tag, float seconds ) {
 	Event_JKXMoveToTag( tag, seconds );
 }
 
+void idMover::Event_JKXSetMoverZOffset( float offset ) {
+	idVec3 destination;
+	if ( gameLocal.world == NULL || gameLocal.isMultiplayer ||
+		 idStr::Icmp( gameLocal.world->spawnArgs.GetString( "jkx_title" ), "jk2" ) != 0 ||
+		 !spawnArgs.GetBool( "jkx_scripted_mover" ) || !spawnArgs.GetVector( "jkx_source_origin", NULL, destination ) ||
+		 !( offset >= -4096.0f && offset <= 4096.0f ) ) {
+		gameLocal.Warning( "JKX mover Z offset is invalid on '%s'", GetName( ) );
+		idThread::ReturnInt( 0 );
+		return;
+	}
+	destination.z += offset;
+	// Raven func_static initializes its source speed to 100. The duration
+	// depends on the authored offset, even when changing an earlier offset.
+	Event_SetMoveTime( Max( idMath::Fabs( offset ) * 0.01f, 0.001f ) );
+	MoveToPos( destination );
+	idThread::ReturnInt( 1 );
+}
+
 void idMover::Event_JKXMoveToTag( const char *tag, float seconds ) {
 	idEntity *destination = gameLocal.FindEntity( va( "q3_ref_tag_%s", tag ) );
 	if ( gameLocal.world == NULL || gameLocal.isMultiplayer ||
@@ -1915,6 +1935,15 @@ idMover::Event_Activate
 ================
 */
 void idMover::Event_Activate( idEntity *activator ) {
+	const char *callback = spawnArgs.GetString( "jkx_mover_use_function" );
+	if ( callback[ 0 ] != '\0' && spawnArgs.GetBool( "jkx_scripted_mover" ) && gameLocal.world != NULL &&
+		 !gameLocal.isMultiplayer && idStr::Icmp( gameLocal.world->spawnArgs.GetString( "jkx_title" ), "jk2" ) == 0 ) {
+		const function_t *function = FindJKXTargetScript( callback, *this );
+		if ( function != NULL ) {
+			StartJKXTargetScript( function, this, callback, *this );
+		}
+		return;
+	}
 	Show();
 	Event_StartSpline( this );
 }

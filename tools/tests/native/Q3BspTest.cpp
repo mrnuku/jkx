@@ -3467,6 +3467,41 @@ static void TestIcarusElevatorMoves( ) {
 		   "unsupported elevator rotation did not report its source instruction" );
 }
 
+static void TestIcarusSourceParmSets( ) {
+	unsigned char	  bytes[ 384 ] = { 73, 66, 73, 0, 195, 245, 200, 63 };
+	int				  offset	   = 8;
+	const char *const fields[]	   = { "dangerset", "SET_Z_OFFSET" };
+	int				  parameter	   = 0;
+	for ( int i = 0; i < 2; ++i ) {
+		offset = AddIcarusLoopFixtureBlock( bytes, offset, 26, 4 );
+		offset = AddCameraFixtureText( bytes, offset, fields[ i ] );
+		PutInt( bytes + offset, 36 );
+		PutInt( bytes + offset + 4, 4 );
+		PutFloat( bytes + offset + 8, 36.0f );
+		offset += 12;
+		offset	  = AddIcarusLoopFixtureNumber( bytes, offset, 6.0f );
+		parameter = offset + 8;
+		offset	  = AddCameraFixtureText( bytes, offset, i == 0 ? "SET_PARM1" : "SET_PARM3" );
+	}
+	icarusView_t		view;
+	icarusTranslation_t result = { };
+	testFile_t			output;
+	Check( view.Open( bytes, offset ) && WriteIcarusScript( view, "source_parms", &output, result ),
+		   "retail scalar parameter GET failed to translate" );
+	output.bytes.Append( 0 );
+	const char *script = reinterpret_cast<const char *>( output.bytes.Ptr( ) );
+	Check( strstr( script, "owner.getKey( \"jkx_source_parm1\" )" ) != NULL &&
+			   strstr( script, "owner.getKey( \"jkx_source_parm3\" )" ) != NULL &&
+			   strstr( script, "owner.jkxFloatVar( \"dangerset\", 1," ) != NULL &&
+			   strstr( script, "owner.jkxSetMoverZOffset(" ) != NULL,
+		   "source parameter GET lost owner binding or set operation" );
+	bytes[ parameter + 8 ] = '4';
+	testFile_t invalid;
+	Check( view.Open( bytes, offset ) && !WriteIcarusScript( view, "source_parms", &invalid, result ) &&
+			   result.opcode == 26,
+		   "unbound scalar parameter slot was silently accepted" );
+}
+
 static void TestIcarusCameraShake( ) {
 	unsigned char bytes[ 192 ] = { 73, 66, 73, 0, 195, 245, 200, 63 };
 	int			  offset	   = AddIcarusLoopFixtureBlock( bytes, 8, 35, 3 );
@@ -4255,6 +4290,7 @@ int main( int argc, char **argv ) {
 	TestIcarusCinematicHandProps( );
 	TestIcarusRoff( );
 	TestIcarusView( );
+	TestIcarusSourceParmSets( );
 	TestIcarusCameraShake( );
 	TestIcarusCameraFollow( );
 	TestIcarusCameraBeginOrdering( );
