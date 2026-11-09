@@ -317,9 +317,47 @@ static bool ProjectorInsideSideWalls( const double corners[ 8 ][ 3 ], const proj
 	return true;
 }
 
+static bool TraceProjectorSideRay( const procAreaView_t &areas, const bspSettings_t &limits, uint64_t &remainingWork,
+								   const double anchor[ 3 ], const double target[ 3 ], int owner,
+								   const bspView_t *sourceBsp, const bspModel_t *sourceWorld, procAreaExit_t &exit ) {
+	procAreaDiagnostic_t diagnostic;
+	if ( !areas.FirstExit( anchor, target, owner, limits, remainingWork, exit, diagnostic ) ) {
+		// Preserve the existing conservative handling of ambiguous native rays.
+		return diagnostic.error == PROC_AREA_BAD_QUERY;
+	}
+	if ( sourceBsp == NULL ) {
+		return true;
+	}
+	worldRay_t hit;
+	if ( !TraceWorldRay( *sourceBsp, *sourceWorld, anchor, target, limits, remainingWork, hit ) ) {
+		return false;
+	}
+	if ( hit.brush < 0 || hit.startSolid || hit.fraction >= exit.fraction ) {
+		return true;
+	}
+	bspBrushSide_t side;
+	bspPlane_t	   plane;
+	if ( !sourceBsp->ReadBrushSide( hit.side, side ) || !sourceBsp->ReadPlane( side.plane, plane ) ) {
+		return false;
+	}
+	const double length = sqrt( ProjectorDot( plane.normal, plane.normal ) );
+	if ( !( length > 0 ) ) {
+		return false;
+	}
+	exit.hit	  = true;
+	exit.fraction = hit.fraction;
+	for ( int component = 0; component < 3; ++component ) {
+		// Brush planes face out of the solid. Match the native exit convention.
+		exit.normal[ component ] = -plane.normal[ component ] / length;
+		exit.point[ component ]	 = anchor[ component ] + hit.fraction * ( target[ component ] - anchor[ component ] );
+	}
+	return true;
+}
+
 static bool SampleProjectorSideWalls( const procAreaView_t &areas, const bspSettings_t &limits, uint64_t &remainingWork,
 									  const lightProjector_t &spot, const double anchor[ 3 ], int owner,
-									  const double corners[ 8 ][ 3 ], projectorSideWall_t walls[ 4 ], int &wallCount ) {
+									  const double corners[ 8 ][ 3 ], projectorSideWall_t walls[ 4 ], int &wallCount,
+									  const bspView_t *sourceBsp, const bspModel_t *sourceWorld ) {
 	const float *vectors[ 3 ] = { spot.right, spot.up, spot.direction };
 	double		 basis[ 3 ][ 3 ];
 	for ( int axis = 0; axis < 3; ++axis ) {
@@ -355,13 +393,10 @@ static bool SampleProjectorSideWalls( const procAreaView_t &areas, const bspSett
 						corners[ base + 4 ][ component ] * ( 1 - u ) + corners[ base + step + 4 ][ component ] * u;
 					target[ component ] = nearEdge * ( 1 - v ) + farEdge * v;
 				}
-				procAreaExit_t		 exit;
-				procAreaDiagnostic_t diagnostic;
-				if ( !areas.FirstExit( anchor, target, owner, limits, remainingWork, exit, diagnostic ) ) {
-					if ( diagnostic.error != PROC_AREA_BAD_QUERY ) {
-						return false;
-					}
-					continue;
+				procAreaExit_t exit;
+				if ( !TraceProjectorSideRay( areas, limits, remainingWork, anchor, target, owner, sourceBsp,
+											 sourceWorld, exit ) ) {
+					return false;
 				}
 				if ( !exit.hit ) {
 					continue;
@@ -400,10 +435,14 @@ static bool SampleProjectorSideWalls( const procAreaView_t &areas, const bspSett
 }
 
 bool FitProjectorAreaSides( const procAreaView_t &areas, const bspSettings_t &limits, uint64_t &remainingWork,
-							lightProjector_t &spot, bool &trimmed ) {
+							lightProjector_t &spot, bool &trimmed, const bspView_t *sourceBsp,
+							const bspModel_t *sourceWorld ) {
 	trimmed = false;
 	if ( areas.AreaCount( ) == 0 ) {
 		return true;
+	}
+	if ( ( sourceBsp == NULL ) != ( sourceWorld == NULL ) ) {
+		return false;
 	}
 	const double full[ 4 ]	 = { -1, 1, -1, 1 };
 	const double center[ 4 ] = { 0, 0, 0, 0 };
@@ -427,6 +466,15 @@ bool FitProjectorAreaSides( const procAreaView_t &areas, const bspSettings_t &li
 				endpoints[ 0 ][ axis ] + anchorFraction * ( endpoints[ 1 ][ axis ] - endpoints[ 0 ][ axis ] );
 		}
 		owner = areas.AreaAt( anchor );
+		if ( owner >= 0 && sourceBsp != NULL ) {
+			worldRay_t hit;
+			if ( !TraceWorldRay( *sourceBsp, *sourceWorld, anchor, anchor, limits, remainingWork, hit ) ) {
+				return false;
+			}
+			if ( hit.startSolid ) {
+				owner = procAreaView_t::SOLID;
+			}
+		}
 	}
 	if ( owner < 0 || !ProjectorCorners( spot, full, corners ) ) {
 		return true;
@@ -436,7 +484,8 @@ bool FitProjectorAreaSides( const procAreaView_t &areas, const bspSettings_t &li
 	if ( !areas.ContainsFrustum( corners, owner, limits, remainingWork, volume, diagnostic ) ) {
 		return diagnostic.error == PROC_AREA_BAD_QUERY;
 	}
-	if ( volume.contained ) {
+	const bool originalContained = volume.contained;
+	if ( originalContained && sourceBsp == NULL ) {
 		return true;
 	}
 
@@ -502,8 +551,12 @@ bool FitProjectorAreaSides( const procAreaView_t &areas, const bspSettings_t &li
 	if ( !ProjectorCorners( fitted, full, corners ) ) {
 		return true;
 	}
-	if ( !SampleProjectorSideWalls( areas, limits, remainingWork, fitted, anchor, owner, corners, walls, wallCount ) ) {
+	if ( !SampleProjectorSideWalls( areas, limits, remainingWork, fitted, anchor, owner, corners, walls, wallCount,
+									sourceBsp, sourceWorld ) ) {
 		return false;
+	}
+	if ( originalContained && ProjectorInsideSideWalls( corners, walls, wallCount ) ) {
+		return true;
 	}
 	if ( !ProjectorCorners( fitted, bounds, corners ) ) {
 		return true;
@@ -511,6 +564,9 @@ bool FitProjectorAreaSides( const procAreaView_t &areas, const bspSettings_t &li
 	if ( !ProjectorInsideSideWalls( corners, walls, wallCount ) ) {
 		// A transverse support that leaves no central beam cannot seed this fit.
 		wallCount = 0;
+		if ( originalContained ) {
+			return true;
+		}
 	}
 	for ( int side = 0; side < 4; ++side ) {
 		double outside = full[ side ];

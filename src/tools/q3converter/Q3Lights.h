@@ -111,9 +111,11 @@ bool TrimProjectorDepth( const bspView_t &bsp, const bspModel_t &world, const li
 class procAreaView_t;
 
 // Keep the apex fixed. Fit side planes within the owning render area,
-// clipping the center ray's depth caps if the original span crosses it.
+// clipping the center ray's depth caps if the original span crosses it. Optional
+// source world brushes can also constrain the transverse side rays.
 bool FitProjectorAreaSides( const procAreaView_t &areas, const bspSettings_t &limits, uint64_t &remainingWork,
-							lightProjector_t &projector, bool &trimmed );
+							lightProjector_t &projector, bool &trimmed, const bspView_t *sourceBsp = NULL,
+							const bspModel_t *sourceWorld = NULL );
 
 struct lightSettings_t {
 	bspSettings_t limits;

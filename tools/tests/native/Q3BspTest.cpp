@@ -928,6 +928,77 @@ static void TestProjectorAreaSides( ) {
 		   "no-PROC projector fallback changed the authored beam" );
 }
 
+static void TestProjectorSourceWalls( ) {
+	const uint32_t opaque	   = raven::CONTENTS_SOLID | raven::CONTENTS_OPAQUE | raven::CONTENTS_DETAIL;
+	const uint32_t translucent = opaque | raven::CONTENTS_TRANSLUCENT;
+
+	struct wallCase_t {
+		uint32_t contents;
+		float	 distance;
+		bool	 portal;
+		float	 expectedMaximum;
+	};
+
+	const wallCase_t cases[] = { { opaque, 2, false, 1.98f },
+								 { opaque, 2, true, 1.98f },
+								 { opaque, 3.5f, true, 2.98f },
+								 { translucent, 2, true, 2.98f },
+								 { translucent, 2, false, 4 } };
+	for ( int i = 0; i < int( sizeof( cases ) / sizeof( cases[ 0 ] ) ); ++i ) {
+		const wallCase_t &test = cases[ i ];
+		fixture_t		  fixture;
+		unsigned char	 *shader = fixture.lumps[ LUMP_SHADERS ].Ptr( );
+		PutInt( shader + 64, 0 );
+		PutInt( shader + 68, int( test.contents ) );
+		unsigned char *planes = fixture.Allocate( LUMP_PLANES, 7 * 16 );
+		PutFloat( planes, 1 );
+		unsigned char *sides = fixture.Allocate( LUMP_BRUSH_SIDES, 6 * 12 );
+		for ( int side = 0; side < 6; ++side ) {
+			unsigned char *plane = planes + ( side + 1 ) * 16;
+			PutFloat( plane + ( side / 2 ) * 4, ( side & 1 ) != 0 ? -1 : 1 );
+			PutFloat( plane + 12, side == 3 ? -test.distance : 16 );
+			PutInt( sides + side * 12, side + 1 );
+			PutInt( sides + side * 12 + 8, -1 );
+		}
+		PutInt( fixture.Allocate( LUMP_BRUSHES, 12 ) + 4, 6 );
+		fixture.Allocate( LUMP_LEAF_BRUSHES, 4 );
+		PutInt( fixture.lumps[ LUMP_LEAVES ].Ptr( ) + 44, 1 );
+		PutInt( fixture.lumps[ LUMP_MODELS ].Ptr( ) + 36, 1 );
+
+		const idList<unsigned char> bytes = fixture.Build( );
+		bspView_t					bsp;
+		bspModel_t					world;
+		if ( !bsp.Open( bytes.Ptr( ), bytes.Num( ) ) || !bsp.ReadModel( 0, world ) ) {
+			Check( false, "source wall projector fixture could not open" );
+			return;
+		}
+		idList<procAreaNode_t> nodes;
+		const procAreaNode_t   root =
+			test.portal ? procAreaNode_t{ { 0, 1, 0, -3 }, { -2, -1 } } : procAreaNode_t{ { 0, 0, 0, 0 }, { -1, -1 } };
+		nodes.Append( root );
+		bspSettings_t		 limits;
+		procAreaView_t		 areas;
+		procAreaDiagnostic_t diagnostic;
+		uint64_t			 work = 100000;
+		Check( areas.Adopt( nodes, test.portal ? 2 : 1, limits, work, diagnostic ),
+			   "source wall PROC fixture did not load" );
+		lightProjector_t spot = { };
+		spot.direction[ 0 ]	  = 1;
+		spot.target[ 0 ]	  = 8;
+		spot.right[ 1 ]		  = 4;
+		spot.up[ 2 ]		  = 2;
+		spot.end[ 0 ]		  = 8;
+		bool	   trimmed;
+		const bool expectTrim = test.expectedMaximum < 4;
+		Check( FitProjectorAreaSides( areas, limits, work, spot, trimmed, &bsp, &world ) && trimmed == expectTrim &&
+				   spot.target[ 1 ] + spot.right[ 1 ] <= test.expectedMaximum &&
+				   spot.target[ 1 ] + spot.right[ 1 ] > test.expectedMaximum - 0.08f &&
+				   spot.target[ 1 ] - spot.right[ 1 ] == -4 && spot.up[ 2 ] == 2 && spot.end[ 0 ] == 8,
+			   "side fan did not preserve the nearest opaque brush or native boundary" );
+	}
+}
+
+
 static void TestWorldRay( ) {
 	fixture_t	   fixture;
 	const int	   brushCount = 4;
@@ -2182,6 +2253,7 @@ int main( int argc, char **argv ) {
 	TestProcAreas( );
 	TestProcVolume( );
 	TestProjectorAreaSides( );
+	TestProjectorSourceWalls( );
 	TestWorldRay( );
 	TestStructuralMap( );
 	TestEntities( );

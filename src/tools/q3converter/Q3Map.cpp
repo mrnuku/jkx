@@ -880,7 +880,7 @@ bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, cons
 												projector, result ) ) ||
 						 ( settings.projectorAreas != NULL &&
 						   !FitProjectorAreaSides( *settings.projectorAreas, settings.geometry.limits, work, projector,
-												   sideTrimmed ) ) ) {
+												   sideTrimmed, &bsp, &model ) ) ) {
 						report.error			 = MAP_GEOMETRY_ERROR;
 						report.failedLightEntity = light.sourceEntity;
 						return false;

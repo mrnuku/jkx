@@ -254,7 +254,9 @@ PROC. The fitter uses a common hit plane when the samples agree and a
 conservative axis-aligned support in projector space when they differ.
 It then expands each side independently and checks the serialized frustum
 against the native area. If it cannot find a contained volume, it keeps the
-original. The Release fixture verifies that a portal-facing edge gets an
-inset while the opposite edge and depth caps stay fixed. Historical
-source-geometry side hits, adaptive ray spacing, attenuation calibration
-and matched in-game validation remain open.
+original. Side rays also check opaque brushes in the source BSP, including
+detail brushes within a single native area. Each ray uses the nearest hit,
+preferring the native exit on ties. Release fixtures verify both hit orders,
+translucent exclusions and a portal-facing inset with the opposite edge and
+depth caps fixed. Source render-triangle hits, adaptive ray spacing,
+attenuation calibration and matched in-game validation remain open.
