@@ -299,6 +299,15 @@ def main() -> int:
         message = b"JKX_NAMED_NPC_TRIGGER\0"
         archive.writestr("scripts/fixture/npc_arrived.ibi", b"IBI\0" + struct.pack("<f", 1.57) +
                          struct.pack("<IIBII", 29, 1, 0, 4, len(message)) + message)
+        def string_block(opcode, *values):
+            fields = [value.encode() + b"\0" for value in values]
+            return struct.pack("<IIB", opcode, len(fields), 0) + b"".join(
+                struct.pack("<II", 4, len(field)) + field for field in fields)
+
+        voice_pcm = struct.pack("<hh", 3000, -3000) * (44100 * 15 // 2)
+        voice_wav = struct.pack("<4sI8sIHHIIHH4sI", b"RIFF", 36 + len(voice_pcm), b"WAVEfmt ", 16,
+                                1, 1, 44100, 88200, 2, 16, b"data", len(voice_pcm)) + voice_pcm
+        archive.writestr("sound/fixture_long_voice.wav", voice_wav)
         for phase in ("opening", "opened", "closed"):
             message = f"JKX_DOOR_{phase.upper()}_TARGET".encode() + b"\0"
             body = struct.pack("<IIBII", 29, 1, 0, 4, len(message)) + message
@@ -309,16 +318,14 @@ def main() -> int:
                 )
                 wait = struct.pack("<IIBIIf", 23, 1, 0, 6, 4, 100)
                 after = b"JKX_DOOR_TASK_JOINED\0"
-                body = (declaration + wait + body + struct.pack("<IIB", 25, 0, 0) + dispatch + join
+                close_block = struct.pack("<IIB", 25, 0, 0)
+                speech = (string_block(41, "speech") + string_block(20, "CHAN_VOICE", "sound/fixture_long_voice.wav")
+                          + close_block)
+                body = (declaration + wait + body + close_block + speech + dispatch + join + string_block(42, "speech")
                         + struct.pack("<IIBII", 29, 1, 0, 4, len(after)) + after)
             archive.writestr(f"scripts/fixture/door_{phase}.ibi", b"IBI\0" + struct.pack("<f", 1.57) + body)
         archive.writestr("scripts/fixture/task_without_wait.ibi", b"IBI\0" + struct.pack("<f", 1.57)
                          + declaration + wait + struct.pack("<IIB", 25, 0, 0) + dispatch)
-        def string_block(opcode, *values):
-            fields = [value.encode() + b"\0" for value in values]
-            return struct.pack("<IIB", opcode, len(fields), 0) + b"".join(
-                struct.pack("<II", 4, len(field)) + field for field in fields)
-
         affect = (struct.pack("<IIB", 19, 2, 0) + string_block(19, "fixture_jan")[9:]
                   + struct.pack("<IIf", 6, 4, 56))
         end = struct.pack("<IIB", 25, 0, 0)
@@ -565,7 +572,7 @@ def main() -> int:
         raise AssertionError("The native door did not retain its three authored sound samples")
     cues = list((game / "sound/q3convert").glob("q3_bound_runners_cue_*.wav"))
     callback_cues = re.findall(r'owner\.startSoundShader\( "(sound/q3convert/[^"]+)", 0 \)', runner_script)
-    if (len(cues) != 4 or len(callback_cues) != 2 or callback_cues[0] != callback_cues[1]
+    if (len(cues) != 5 or len(callback_cues) != 2 or callback_cues[0] != callback_cues[1]
             or (game / (callback_cues[0] + ".wav")).read_bytes() != wav):
         raise AssertionError("Map-bound runner did not share its exported native sound sample")
     npc_triggers = re.findall(r'"name" "(q3_trigger_\d+)"\n"model" "\1"([^{]+)', runner_text)
@@ -927,6 +934,10 @@ void main() {{
     nav_events = ("JKX_ICARUS_NAVGOAL_RETRY", "JKX_ICARUS_NAVGOAL_ARRIVED", "JKX_ICARUS_NAVGOAL_JOINED")
     if [line for line in lines if line in nav_events] != list(nav_events):
         raise AssertionError("Translated navgoal resumed a failed task or missed the successful join")
+    voice_cue = next(cue for cue in cues if cue.read_bytes() == voice_wav)
+    voice_name = f"sound/q3convert/{voice_cue.stem}"
+    if not re.search(r"Playing " + re.escape(voice_name) + r"(?:\.wav)? @", trigger_log):
+        raise AssertionError("Unjoined task failed to start its voice sample")
     for cue_key in ("snd_open", "snd_jkx_move", "snd_opened"):
         if not re.search(r"Playing " + re.escape(door_cues[cue_key]) + r"(?:\.wav)? @", trigger_log):
             raise AssertionError(f"The native mover did not play {cue_key}")

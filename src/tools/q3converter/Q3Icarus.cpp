@@ -303,6 +303,14 @@ static bool CollectScriptBlocks( const icarusView_t &script, scriptBlock_t ( &bl
 	return true;
 }
 
+static bool IsVoiceOnlyTask( const icarusView_t &script, const scriptBlock_t &task ) {
+	icarusInstruction_t sound;
+	icarusMember_t		channel;
+	return script.ReadInstruction( task.begin, sound ) && sound.opcode == 20 && sound.flags == 0 &&
+		   sound.nextOffset == task.end && sound.memberCount == 2 && script.ReadMember( sound, 0, channel ) &&
+		   channel.Text( ) != NULL && AsciiEqual( channel.Text( ), "chan_voice" );
+}
+
 static bool WriteIcarusBody( const icarusView_t &script, const char *stem, idFile *file, icarusTranslation_t &result,
 							 icarusSound_t sound, void *context, const scriptBlock_t *blocks, int count, int begin,
 							 int end, bool root, bool taskBody ) {
@@ -340,25 +348,28 @@ static bool WriteIcarusBody( const icarusView_t &script, const char *stem, idFil
 			icarusMember_t		waitName;
 			icarusInstruction_t wait;
 			if ( taskBody || instruction.memberCount != 1 || !script.ReadMember( instruction, 0, name ) ||
-				 name.Text( ) == NULL || offset >= end || !script.ReadInstruction( offset, wait ) ||
-				 wait.opcode != ICARUS_WAIT || wait.flags != 0 || wait.memberCount != 1 ||
-				 !script.ReadMember( wait, 0, waitName ) || waitName.Text( ) == NULL ||
-				 strcmp( name.Text( ), waitName.Text( ) ) != 0 ) {
+				 name.Text( ) == NULL ) {
 				return false;
 			}
+			const bool joined = offset < end && script.ReadInstruction( offset, wait ) && wait.opcode == ICARUS_WAIT &&
+								wait.flags == 0 && wait.memberCount == 1 && script.ReadMember( wait, 0, waitName ) &&
+								waitName.Text( ) != NULL && strcmp( name.Text( ), waitName.Text( ) ) == 0;
 			int task = 0;
 			while ( task < count && !( blocks[ task ].opcode == ICARUS_TASK && blocks[ task ].parentBegin == begin &&
 									   blocks[ task ].offset < instruction.offset &&
 									   strcmp( blocks[ task ].name, name.Text( ) ) == 0 ) ) {
 				++task;
 			}
-			if ( task == count ) {
+			if ( task == count || ( !joined && !IsVoiceOnlyTask( script, blocks[ task ] ) ) ) {
 				return false;
 			}
-			// An adjacent wait can share the caller's native thread and saved script stack.
-			idStr::snPrintf( line, sizeof( line ), "\tif ( !jkx_icarus_%s_task_%d( owner ) ) { return; }\n", stem,
-							 blocks[ task ].offset );
-			offset = wait.nextOffset;
+			// Joined tasks use the saved script stack. An unjoined voice-only task
+			// starts its sample on the actor without blocking the caller.
+			idStr::snPrintf( line, sizeof( line ), "\tif ( !jkx_icarus_%s_task_%d( owner, %d ) ) { return; }\n", stem,
+							 blocks[ task ].offset, joined ? 1 : 0 );
+			if ( joined ) {
+				offset = wait.nextOffset;
+			}
 		} else if ( instruction.opcode == ICARUS_WAIT ) {
 			double minimum;
 			double maximum;
@@ -402,7 +413,12 @@ static bool WriteIcarusBody( const icarusView_t &script, const char *stem, idFil
 				 !sound( sample.Text( ), instruction.offset, path, context ) || !ScriptText( path ) ) {
 				return false;
 			}
-			if ( voice ) {
+			if ( voice && taskBody ) {
+				idStr::snPrintf( line, sizeof( line ),
+								 "\tif ( jkxWaitVoice ) { sys.wait( owner.startSoundShader( \"%s\", 1 ) ); } "
+								 "else { owner.startSoundShader( \"%s\", 1 ); }\n",
+								 path, path );
+			} else if ( voice ) {
 				idStr::snPrintf( line, sizeof( line ), "\tsys.wait( owner.startSoundShader( \"%s\", 1 ) );\n", path );
 			} else {
 				idStr::snPrintf( line, sizeof( line ), "\towner.startSoundShader( \"%s\", 0 );\n", path );
@@ -492,8 +508,8 @@ bool WriteIcarusScript( const icarusView_t &script, const char *stem, idFile *fi
 	for ( int i = count - 1; i >= 0; --i ) {
 		const scriptBlock_t &block = blocks[ i ];
 		const bool			 task  = block.opcode == ICARUS_TASK;
-		idStr::snPrintf( line, sizeof( line ), "%s jkx_icarus_%s_%s_%d( entity owner ) {\n", task ? "float" : "void",
-						 stem, task ? "task" : "affect", block.offset );
+		idStr::snPrintf( line, sizeof( line ), "%s jkx_icarus_%s_%s_%d( entity owner%s ) {\n", task ? "float" : "void",
+						 stem, task ? "task" : "affect", block.offset, task ? ", float jkxWaitVoice" : "" );
 		if ( !ScriptWrite( file, line, result ) || !WriteIcarusBody( script, stem, file, result, sound, context, blocks,
 																	 count, block.begin, block.end, false, task ) ) {
 			return false;
