@@ -1976,6 +1976,8 @@ if host_system == 'windows' and resource_compiler.found()
   openq4_version_resources = windows_mod.compile_resources(
     'src/sys/win32/rc/openQ4Version.rc',
     include_directories: [root_include_dir],
+    depends: [generated_version_header],
+    depend_files: files('src/sys/AutoVersion.h', 'src/framework/licensee.h'),
   )
   openq4_engine_sources += openq4_version_resources
 endif
