@@ -39,6 +39,22 @@ their distinct meanings. Source DETAIL and areaportal identities are recorded.
 Native material/content-bit mapping will consume this policy instead of copying
 Raven's numeric flags into Q4 or forcing every helper material opaque.
 
+## Rigid Raven GLM meshes
+
+Raven models such as the JK2 saber hilt reference a built-in skeleton with
+one identity root and one frame. Pass `*default` as the GLA argument to
+export the visible hilt through the native MD5 writer.
+
+```text
+q3Convert skeletal-mesh <base> models/weapons2/saber/saber_w.glm "*default" jkx_saber_hilt
+```
+
+The Release client loaded the retail export with 583 vertices, 534 triangles
+and two joints, including the converter's native origin joint. The mesh
+retains its source material names. Hilt attachment and the blade
+socket require separate conversion. The native fixture inspector also
+accepts `--glm "*default" <extracted-saber_w.glm>`.
+
 ## Limits and evidence
 
 Memory is calculated before allocation, including retained BSP bytes, current

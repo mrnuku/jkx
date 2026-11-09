@@ -25,6 +25,9 @@ class glaView_t {
 public:
 	static const int MAX_BONES = 256;
 	bool Open( const unsigned char *data, int length, const bspSettings_t &limits = bspSettings_t( ) );
+	// Raven's built-in one-bone, one-frame identity skeleton.
+	bool OpenDefault( const bspSettings_t &limits = bspSettings_t( ) );
+	bool IsDefault( ) const;
 	int BoneCount( ) const;
 	int FrameCount( ) const;
 	bool ReadBone( int bone, glaBone_t &out ) const;
@@ -32,6 +35,7 @@ public:
 
 private:
 	bool ReadPose( int frame, int bone, glaPose_t &out ) const;
+	bool				 defaultSkeleton = false;
 	const unsigned char *bytes		 = NULL;
 	int					 bones		 = 0;
 	int					 frames		 = 0;
