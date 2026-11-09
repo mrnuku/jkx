@@ -93,6 +93,8 @@ struct mapScriptRunner_t {
 	char  triggerNPCName[ 128 ];
 	bool  triggerCallback;
 	bool  emplacedGun;
+	bool				 ceilingTurret;
+	float				 ceilingTurretRadius;
 	float emplacedYaw;
 	int				 emplacedAmmo;
 	mapEmplacedTag_t emplacedSeat;
