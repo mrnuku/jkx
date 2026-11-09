@@ -73,6 +73,7 @@ static const idEventDef AI_JKXPlayUpperAnim( "jkxPlayUpperAnim", "s", 'd' );
 static const idEventDef AI_JKXPlayAnim( "jkxPlayAnim", "s", 'd' );
 static const idEventDef AI_JKXLookTarget( "jkxLookTarget", "s", 'd' );
 static const idEventDef AI_JKXViewTarget( "jkxViewTarget", "s", 'd' );
+static const idEventDef AI_JKXSetLeader( "jkxSetLeader", "s", 'd' );
 const idEventDef AI_LookAt							( "lookAt", "E" );
 const idEventDef AI_Attack							( "attack", "ss" );
 const idEventDef AI_LockEnemyOrigin					( "lockEnemyOrigin" );
@@ -161,6 +162,7 @@ CLASS_DECLARATION( idActor, idAI )
 	EVENT( AI_JKXSetActor, idAI::Event_JKXSetActor )
 	EVENT( AI_JKXLookTarget, idAI::Event_JKXLookTarget )
 	EVENT( AI_JKXViewTarget, idAI::Event_JKXViewTarget )
+	EVENT( AI_JKXSetLeader, idAI::Event_JKXSetLeader )
 	EVENT( AI_JKXPlayAnim, idAI::Event_JKXPlayAnim )
 	EVENT( AI_JKXPlayUpperAnim, idAI::Event_JKXPlayUpperAnim )
 	EVENT( AI_JKXHoldAnim, idAI::Event_JKXHoldAnim )
@@ -1077,6 +1079,22 @@ void idAI::Event_JKXViewTarget( const char *target ) {
 	idThread::ReturnInt( 1 );
 }
 
+void idAI::Event_JKXSetLeader( const char *target ) {
+	if ( gameLocal.world == NULL || gameLocal.isMultiplayer || aifl.dead ||
+		 idStr::Icmp( gameLocal.world->spawnArgs.GetString( "jkx_title" ), "jk2" ) != 0 ) {
+		idThread::ReturnInt( 0 );
+		return;
+	}
+	idEntity *destination = FindJKXActorTarget( target );
+	if ( destination == NULL || destination == this || !destination->IsType( idActor::Type ) ) {
+		gameLocal.Warning( "JKX_LEADER_INVALID on '%s' (target '%s')", GetName( ), target );
+		idThread::ReturnInt( 0 );
+		return;
+	}
+	SetLeader( destination );
+	idThread::ReturnInt( 1 );
+}
+
 void idAI::Event_JKXSetActor( const char *field, float value ) {
 	if ( gameLocal.world == NULL || gameLocal.isMultiplayer || aifl.dead ||
 		 idStr::Icmp( gameLocal.world->spawnArgs.GetString( "jkx_title" ), "jk2" ) != 0 ) {
@@ -1121,6 +1139,23 @@ void idAI::Event_JKXSetActor( const char *field, float value ) {
 				TurnToward( value );
 			}
 		}
+	} else if ( idStr::Icmp( field, "SET_FOLLOWDIST" ) == 0 ) {
+		if ( !( value >= 0.0f && value <= 65536.0f ) ) {
+			idThread::ReturnInt( 0 );
+			return;
+		}
+		const float distance = value > 0.0f ? value : 96.0f;
+		// Native follow starts at the outer radius and stops at the midpoint.
+		// Map Raven's run and walk thresholds to those two distances.
+		move.followRange.Set( distance * 0.33f, distance * 1.33f );
+		ForceTacticalUpdate( );
+	} else if ( idStr::Icmp( field, "SET_BEHAVIOR_STATE" ) == 0 && ( value == 1.0f || value == 2.0f ) ) {
+		if ( value == 2.0f ) {
+			combat.tacticalMaskAvailable |= AITACTICAL_MOVE_FOLLOW_BIT;
+		}
+		spawnArgs.SetBool( "passive", false );
+		WakeUp( );
+		ForceTacticalUpdate( );
 	} else if ( idStr::Icmp( field, "SET_LEADER" ) == 0 && value == 0.0f ) {
 		SetLeader( NULL );
 	} else if ( idStr::Icmp( field, "SET_WEAPON" ) == 0 && value == 0.0f ) {
@@ -1201,11 +1236,6 @@ void idAI::Event_JKXSetActor( const char *field, float value ) {
 		} else if ( idStr::Icmp( field, "SET_NO_COMBAT_TALK" ) == 0 ) {
 			combat.fl.noChatter = enabled;
 			spawnArgs.SetBool( "jkx_no_combat_talk", enabled );
-		} else if ( idStr::Icmp( field, "SET_BEHAVIOR_STATE" ) == 0 && enabled ) {
-			// Release the authored cinematic hold without changing the engine's cinematic tick policy.
-			spawnArgs.SetBool( "passive", false );
-			WakeUp( );
-			ForceTacticalUpdate( );
 		} else {
 			gameLocal.Warning( "JKX_ACTOR_SET_UNSUPPORTED %s: '%s'", GetName( ), field );
 			idThread::ReturnInt( 0 );

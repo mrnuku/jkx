@@ -2157,11 +2157,65 @@ static void TestIcarusActorFlags( ) {
 			   strstr( script, "owner.jkxSetActor( \"SET_CROUCHED\", 1 )" ) != NULL &&
 			   strstr( script, "owner.jkxSetActor( \"SET_CROUCHED\", 0 )" ) != NULL,
 		   "ICARUS actor flag mapping changed" );
-	memcpy( bytes + leaderValueOffset, "kyle", 4 );
+	memcpy( bytes + leaderValueOffset, "ky\"e", 4 );
 	testFile_t invalid;
 	Check( view.Open( bytes, offset ) && !WriteIcarusScript( view, "actor_flags", &invalid, translation ) &&
 			   translation.offset == 8,
-		   "ICARUS silently accepted an unsupported named leader" );
+		   "ICARUS accepted an invalid character in a named leader" );
+}
+
+static void TestIcarusFollowLeader( ) {
+	unsigned char	  bytes[ 192 ]		  = { 73, 66, 73, 0, 195, 245, 200, 63 };
+	const char *const fields[]			  = { "SET_BEHAVIOR_STATE", "SET_LEADER", "SET_FOLLOWDIST" };
+	const char *const values[]			  = { "BS_FOLLOW_LEADER", "kyle" };
+	int				  offset			  = 8;
+	int				  distanceInstruction = 0;
+	int				  distanceValue		  = 0;
+	for ( int i = 0; i < 3; ++i ) {
+		if ( i == 2 ) {
+			distanceInstruction = offset;
+		}
+		PutInt( bytes + offset, 26 );
+		PutInt( bytes + offset + 4, 2 );
+		offset += 9;
+		const int fieldLength = int( strlen( fields[ i ] ) ) + 1;
+		PutInt( bytes + offset, 4 );
+		PutInt( bytes + offset + 4, fieldLength );
+		memcpy( bytes + offset + 8, fields[ i ], fieldLength );
+		offset += 8 + fieldLength;
+		if ( i == 2 ) {
+			PutInt( bytes + offset, 6 );
+			PutInt( bytes + offset + 4, 4 );
+			distanceValue = offset + 8;
+			PutFloat( bytes + distanceValue, 200.0f );
+			offset += 12;
+		} else {
+			const int valueLength = int( strlen( values[ i ] ) ) + 1;
+			PutInt( bytes + offset, 4 );
+			PutInt( bytes + offset + 4, valueLength );
+			memcpy( bytes + offset + 8, values[ i ], valueLength );
+			offset += 8 + valueLength;
+		}
+	}
+	icarusView_t		view;
+	icarusTranslation_t translation;
+	testFile_t			output;
+	Check( view.Open( bytes, offset ) && WriteIcarusScript( view, "follow_leader", &output, translation ) &&
+			   translation.instructions == 3,
+		   "ICARUS authored follow leader sequence did not translate" );
+	output.bytes.Append( 0 );
+	const char *script	 = reinterpret_cast<const char *>( output.bytes.Ptr( ) );
+	const char *mode	 = strstr( script, "owner.jkxSetActor( \"SET_BEHAVIOR_STATE\", 2 )" );
+	const char *leader	 = strstr( script, "owner.jkxSetLeader( \"kyle\" )" );
+	const char *distance = strstr( script, "owner.jkxSetActor( \"SET_FOLLOWDIST\", 200 )" );
+	Check( strstr( script, "scriptEvent float jkxSetLeader( string target );" ) != NULL && mode != NULL &&
+			   leader != NULL && distance != NULL && mode < leader && leader < distance,
+		   "ICARUS did not preserve the follow mode, named leader and authored distance in order" );
+	PutFloat( bytes + distanceValue, -1.0f );
+	testFile_t invalid;
+	Check( view.Open( bytes, offset ) && !WriteIcarusScript( view, "follow_leader", &invalid, translation ) &&
+			   translation.offset == distanceInstruction && translation.opcode == 26,
+		   "ICARUS negative follow distance did not report its source instruction" );
 }
 
 static bool TestIcarusVoiceSample( const char *sample, int, bool attenuated, char ( &path )[ 128 ], void *context ) {
@@ -2677,6 +2731,7 @@ int main( int argc, char **argv ) {
 	TestIcarusNamedNavGoal( );
 	TestIcarusYaw( );
 	TestIcarusActorFlags( );
+	TestIcarusFollowLeader( );
 	TestIcarusAttenuatedVoice( );
 	TestValidAndRetainedLighting( );
 	TestMalformedDirectory( );

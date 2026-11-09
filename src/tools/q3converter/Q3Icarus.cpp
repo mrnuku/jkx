@@ -481,7 +481,8 @@ static bool FormatActorSet( const icarusView_t &script, const icarusInstruction_
 		if ( !( value >= 0.0f && value <= maximumRank ) || value != float( int( value ) ) ) {
 			return false;
 		}
-	} else if ( health || aim || armor || AsciiEqual( field, "set_visrange" ) || AsciiEqual( field, "set_earshot" ) ) {
+	} else if ( health || aim || armor || AsciiEqual( field, "set_visrange" ) || AsciiEqual( field, "set_earshot" ) ||
+				AsciiEqual( field, "set_followdist" ) ) {
 		if ( operand.type != 6 ) {
 			return false;
 		}
@@ -505,14 +506,22 @@ static bool FormatActorSet( const icarusView_t &script, const icarusInstruction_
 			value = 0;
 		} else if ( AsciiEqual( field, "set_leader" ) ) {
 			if ( !AsciiEqual( text, "null" ) && !AsciiEqual( text, "none" ) ) {
-				return false;
+				if ( !ScriptText( text ) || text[ 0 ] == '\0' ) {
+					return false;
+				}
+				idStr::snPrintf( line, sizeof( line ), "\tif ( !owner.jkxSetLeader( \"%s\" ) ) { return%s; }\n", text,
+								 taskBody ? " 0" : "" );
+				return true;
 			}
 			value = 0;
 		} else if ( AsciiEqual( field, "set_behavior_state" ) ) {
-			if ( !AsciiEqual( text, "bs_default" ) ) {
+			if ( AsciiEqual( text, "bs_default" ) ) {
+				value = 1;
+			} else if ( AsciiEqual( text, "bs_follow_leader" ) ) {
+				value = 2;
+			} else {
 				return false;
 			}
-			value = 1;
 		} else {
 			if ( !AsciiEqual( field, "set_running" ) && !AsciiEqual( field, "set_walking" ) &&
 				 !AsciiEqual( field, "set_look_for_enemies" ) && !AsciiEqual( field, "set_chase_enemies" ) &&
@@ -1419,6 +1428,7 @@ bool WriteIcarusScript( const icarusView_t &script, const char *stem, idFile *fi
 					   "scriptEvent float jkxTestFloatVar( string name, float comparison, float value );\n#endif\n"
 					   "#ifndef JKX_NATIVE_ACTOR_SET_EVENT\n#define JKX_NATIVE_ACTOR_SET_EVENT\n"
 					   "scriptEvent float jkxSetActor( string field, float value );\n"
+					   "scriptEvent float jkxSetLeader( string target );\n"
 					   "scriptEvent float jkxGetArmor();\n#endif\n"
 					   "#ifndef JKX_NATIVE_ANIM_EVENT\n#define JKX_NATIVE_ANIM_EVENT\n"
 					   "scriptEvent float jkxPlayAnim( string clip );\n"
