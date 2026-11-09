@@ -2129,8 +2129,14 @@ profiles where appropriate; no wholesale merge or unmeasured lighting reset.
   and `st_guard2` actors. The converter now exports the six hologram panels as
   non-solid scripted movers and binds their three additive looping materials.
   A Release converter probe verified byte-identical retail RoQ dependencies
-  and successful native material loading. Full-map panel motion, the startup
-  handoff and full playback remain open.
+  and successful native material loading. A fresh retail scene verified all
+  six movers, both speakers and all four focus markers. It compiled without
+  a leak and reached the authored bridge camera in the normal opening path.
+  The handoff script passed the former yaw failure and was then deferred on
+  `CHAN_VOICE_ATTEN` at byte 267. The translator now lowers that channel with
+  the original cue and task duration, using native spatial falloff between
+  Raven's distance endpoints. The native fixture covers the timed join.
+  Full-map panel motion, audio playback and campaign handoff remain open.
   The native converter now validates and exports the opening RoQs. The
   Release fixture verified byte-identical 512×512 exports with 341 crawl
   frames and 436 bridge frames at 30 fps. Truncated and invalid headers
