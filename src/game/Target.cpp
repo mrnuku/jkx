@@ -9,6 +9,7 @@ Invisible entities that affect other entities or the world when activated.
 
 #include "Game_local.h"
 #include "Projectile.h"
+#include "vehicle/VehicleStatic.h"
 
 /*
 ===============================================================================
@@ -110,6 +111,7 @@ void idTarget_JKXRelay::Event_Relay( idEntity *activator ) {
 			idEntity *entity = gameLocal.entities[ i ];
 			if ( entity == NULL || idStr::Icmp( target, entity->spawnArgs.GetString( "jkx_source_targetname" ) ) != 0 ||
 				 ( !entity->IsType( idTarget_JKXRelay::Type ) && !entity->IsType( idTarget_JKXScriptRunner::Type ) &&
+				   !entity->IsType( rvJKXEmplaced::Type ) &&
 				   !( entity->IsType( idTrigger_Multi::Type ) &&
 					  entity->spawnArgs.GetBool( "jkx_brush_trigger" ) ) ) ) {
 				continue;

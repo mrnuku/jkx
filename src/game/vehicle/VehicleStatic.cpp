@@ -116,3 +116,65 @@ void rvVehicleStatic::Event_ScriptedStop( void ) {
 		PlayCycle( ANIMCHANNEL_TORSO, spawnArgs.GetString( "idle" ), 2 );
 	}
 }
+
+CLASS_DECLARATION( rvVehicleStatic, rvJKXEmplaced )
+EVENT( EV_Activate, rvJKXEmplaced::Event_Mount )
+END_CLASS
+
+void rvJKXEmplaced::Spawn( ) {
+	if ( gameLocal.world == NULL || gameLocal.isMultiplayer ||
+		 idStr::Icmp( gameLocal.world->spawnArgs.GetString( "jkx_title" ), "jk2" ) != 0 ) {
+		PostEventMS( &EV_Remove, 0 );
+		return;
+	}
+	if ( GetNumPositions( ) != 1 ) {
+		gameLocal.Error( "JKX: mounted gun '%s' requires one seat", GetName( ) );
+		return;
+	}
+	rvVehiclePosition *seat = GetPosition( 0 );
+	seat->mDriverJoint		= animator.GetJointHandle( spawnArgs.GetString( "jkx_seat_bone" ) );
+	if ( seat->mDriverJoint == INVALID_JOINT || !spawnArgs.GetVector( "jkx_seat_offset", NULL, seat->mDriverOffset ) ) {
+		gameLocal.Error( "JKX: mounted gun '%s' has no converted seat", GetName( ) );
+		return;
+	}
+	const int idle = animator.GetAnim( "idle" );
+	if ( idle == 0 ) {
+		gameLocal.Error( "JKX: mounted gun '%s' has no converted rest pose", GetName( ) );
+		return;
+	}
+	animator.CycleAnim( ANIMCHANNEL_ALL, idle, gameLocal.time, 0 );
+	GetPhysics( )->SetClipBox( idBounds( idVec3( -30, -30, -5 ), idVec3( 30, 30, 60 ) ), 1 );
+	GetPhysics( )->SetContents( CONTENTS_BODY | CONTENTS_RENDERMODEL );
+	fl.usable	  = true;
+	fl.takedamage = false;
+}
+
+int rvJKXEmplaced::AddDriver( int position, idActor *driver ) {
+	if ( position != 0 || driver == NULL || driver != gameLocal.GetLocalPlayer( ) || driver->health <= 0 ||
+		 spawnArgs.GetBool( "jkx_inactive" ) ) {
+		return -1;
+	}
+	const int added = rvVehicleStatic::AddDriver( position, driver );
+	if ( added >= 0 ) {
+		// The SDK binds to the joint and clears local origin. Apply the authored
+		// offset in that joint's coordinates after the binding is installed.
+		driver->GetPhysics( )->SetOrigin( GetPosition( added )->mDriverOffset );
+	}
+	return added;
+}
+
+void rvJKXEmplaced::GetEyePosition( int position, idVec3 &origin, idMat3 &axis ) {
+	const rvVehiclePosition *seat = GetPosition( position );
+	if ( !GetJointWorldTransform( seat->mDriverJoint, gameLocal.time, origin, axis ) ) {
+		rvVehicleStatic::GetEyePosition( position, origin, axis );
+		return;
+	}
+	origin += seat->mDriverOffset * axis + idVec3( 0, 0, 38 );
+	axis = GetPhysics( )->GetAxis( );
+}
+
+void rvJKXEmplaced::Event_Mount( idEntity *activator ) {
+	if ( activator != NULL && activator == gameLocal.GetLocalPlayer( ) ) {
+		static_cast<idPlayer *>( activator )->EnterVehicle( this );
+	}
+}

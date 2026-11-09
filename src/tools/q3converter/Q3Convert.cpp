@@ -956,6 +956,44 @@ static int NavGoalSize( const entityView_t &entities, const entityString_t &clas
 	return 0;
 }
 
+// A converted chair is shared by every mounted emplacement in a scene.
+static bool ReadEmplacedSeat( assetSet_t &assets, uint64_t available, uint64_t &work, glaBone_t &bone,
+							  ravenRigidTag_t &tag ) {
+	const int maximumInput = 1024 * 1024;
+	if ( available < 4u * maximumInput || work < 4u * maximumInput ||
+		 fileSystem->ReadFile( "models/q3convert/jkx_turret_chair.md5mesh", NULL ) <= 0 ||
+		 fileSystem->ReadFile( "models/q3convert/jkx_turret_chair_idle.md5anim", NULL ) <= 0 ) {
+		return false;
+	}
+	work -= 4u * maximumInput;
+	assetReference_t	  meshRef;
+	assetReference_t	  skeletonRef;
+	idList<unsigned char> meshBytes;
+	idList<unsigned char> skeletonBytes;
+	if ( !assets.Find( "models/map_objects/imp_mine/turret_chair.glm", meshRef ) ||
+		 !assets.Find( "models/map_objects/imp_mine/turret_chair.gla", skeletonRef ) ||
+		 !assets.Read( meshRef, meshBytes, maximumInput ) ||
+		 !assets.Read( skeletonRef, skeletonBytes, maximumInput ) ) {
+		return false;
+	}
+	bspSettings_t limits;
+	limits.memoryLimit		 = maximumInput * 2;
+	limits.maximumReferences = maximumInput;
+	glaView_t skeleton;
+	glmView_t mesh;
+	if ( !skeleton.Open( skeletonBytes.Ptr( ), skeletonBytes.Num( ), limits ) ||
+		 !mesh.Open( meshBytes.Ptr( ), meshBytes.Num( ), skeleton, limits ) ) {
+		return false;
+	}
+	for ( int i = 0; i < mesh.SurfaceCount( ); ++i ) {
+		glmSurface_t surface;
+		if ( mesh.ReadSurface( i, surface ) && idStr::Icmp( surface.name, "*seat" ) == 0 ) {
+			return ReadRavenRigidTag( mesh, skeleton, i, tag ) && skeleton.ReadBone( tag.bone, bone );
+		}
+	}
+	return false;
+}
+
 static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, uint64_t available, uint64_t &work,
 									const char *sceneStem, campaignRunners_t &runners ) {
 	entitySettings_t settings;
@@ -978,6 +1016,10 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 	int					  usableCount	 = 0;
 	int					  janCount		 = 0;
 	int					  navGoalCount	 = 0;
+	bool				  checkedEmplacedSeat = false;
+	bool				  haveEmplacedSeat	  = false;
+	glaBone_t			  emplacedSeatBone;
+	ravenRigidTag_t		  emplacedSeat;
 	for ( int index = 0; index < entities.Count( ); ++index ) {
 		const uint64_t lookup = uint64_t( entities.Entity( index )->pairCount ) * 10 + 1;
 		if ( lookup > work ) {
@@ -1000,7 +1042,8 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 											( classname != NULL && entities.Equal( *classname, "target_relay" ) );
 		const int navGoalSize = classname != NULL ? NavGoalSize( entities, *classname ) : 0;
 		const bool jan		   = classname != NULL && entities.Equal( *classname, "NPC_Jan" );
-		if ( !relay && !trigger && !usable && !door && !breakable && !jan && navGoalSize == 0 &&
+		const bool emplaced	   = classname != NULL && entities.Equal( *classname, "emplaced_gun" );
+		if ( !relay && !trigger && !usable && !door && !breakable && !jan && !emplaced && navGoalSize == 0 &&
 			 ( classname == NULL || !entities.Equal( *classname, "target_scriptrunner" ) ) ) {
 			continue;
 		}
@@ -1031,6 +1074,27 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 			} else {
 				++deferred;
 			}
+			continue;
+		}
+		if ( emplaced ) {
+			if ( !checkedEmplacedSeat ) {
+				checkedEmplacedSeat = true;
+				haveEmplacedSeat	= ReadEmplacedSeat( assets, available - entities.MemoryBytes( ), work,
+														emplacedSeatBone, emplacedSeat );
+			}
+			if ( !haveEmplacedSeat || flags > 1 || callback[ 0 ] != '\0' || runner.delay != 0 || runner.wait != 0 ||
+				 !entities.Scalar( index, "angle", runner.emplacedYaw, found ) ) {
+				common->Warning(
+					"q3Convert: deferred mounted gun %d (missing chair assets or unsupported source fields)", index );
+				continue;
+			}
+			runner.emplacedGun = true;
+			runner.inactive	   = flags == 1;
+			idStr::Copynz( runner.emplacedSeatBone, emplacedSeatBone.name, sizeof( runner.emplacedSeatBone ) );
+			for ( int component = 0; component < 3; ++component ) {
+				runner.emplacedSeatOffset[ component ] = float( emplacedSeat.origin[ component ] );
+			}
+			runners.entries.Append( runner );
 			continue;
 		}
 		if ( jan ) {

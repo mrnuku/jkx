@@ -930,6 +930,27 @@ bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, cons
 			return false;
 		}
 		const mapScriptRunner_t &runner = settings.scriptRunners[ i ];
+		if ( runner.emplacedGun ) {
+			out.Text( "{\n\"classname\" \"jkx_emplaced\"\n\"name\" \"q3_emplaced_" );
+			out.Integer( runner.sourceEntity );
+			out.Text( "\"\n\"q3_source_entity\" \"" );
+			out.Integer( runner.sourceEntity );
+			out.Text( "\"\n\"jkx_source_targetname\" \"" );
+			out.Text( runner.targetName );
+			out.Text( "\"\n\"jkx_source_script_targetname\" \"" );
+			out.Text( runner.scriptTargetName );
+			out.Text( "\"\n\"jkx_seat_bone\" \"" );
+			out.Text( runner.emplacedSeatBone );
+			out.Text( "\"\n\"jkx_inactive\" \"" );
+			out.Text( runner.inactive ? "1" : "0" );
+			out.Text( "\"\n\"angle\" \"" );
+			out.Scalar( runner.emplacedYaw );
+			out.Text( "\"\n" );
+			out.VectorKey( "origin", runner.origin );
+			out.VectorKey( "jkx_seat_offset", runner.emplacedSeatOffset );
+			out.Text( "}\n" );
+			continue;
+		}
 		if ( runner.janActor ) {
 			out.Text( "{\n\"classname\" \"jkx_jan\"\n\"name\" \"q3_jan_" );
 			out.Integer( runner.sourceEntity );
