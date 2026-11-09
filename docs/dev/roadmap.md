@@ -1939,8 +1939,12 @@ profiles where appropriate; no wholesale merge or unmeasured lighting reset.
   referenced by Jan passed all 72 bones and 17,278 frames. Her GLM also
   passed 83 surfaces across four LODs, including hierarchy, vertex,
   triangle and bone-reference checks. The reader exposes LOD0 for
-  native export. MD5 mesh and animation export and actor integration
-  remain open.
+  native export. The skeletal-mesh command wrote Jan's default-visible
+  surfaces as MD5, retaining source shader names. The Release renderer
+  loaded 73 joints, 2,672 vertices, 3,371 triangles and 5,613 weights.
+  Reconstructed bind vertices matched the rotated GLM positions within
+  0.000003 units. Skin and material binding, native animation export
+  and actor integration remain open.
   The updated retail Post scene compiled 182 bound materials and all
   three tripmine-switch destination collision models. In the loaded
   scene, developer activation of `q3_trigger_304` switched both panels
