@@ -258,5 +258,16 @@ original. Side rays also check opaque brushes in the source BSP, including
 detail brushes within a single native area. Each ray uses the nearest hit,
 preferring the native exit on ties. Release fixtures verify both hit orders,
 translucent exclusions and a portal-facing inset with the opposite edge and
-depth caps fixed. Source render-triangle hits, adaptive ray spacing,
+depth caps fixed.
+
+Append `trim-world-triangles` to a model-0 `scene` command that uses spotlight
+depth trimming or `trim-area-sides` to include opaque world render triangles
+in the nearest-hit search. The index uses the same tessellation and material
+eligibility as scene conversion. A surface projector excludes its own source
+surface. Triangle-backed depth fits use an axial cap when the samples do not
+establish an authored plane. The native fixtures exercise two-sided hits, sky
+exclusion, cancellation and nearest-hit ordering among triangles, source
+brushes and native area boundaries.
+
+The option remains opt-in. Transformed static models, adaptive ray spacing,
 attenuation calibration and matched in-game validation remain open.

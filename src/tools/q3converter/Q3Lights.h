@@ -103,10 +103,12 @@ struct projectorTrim_t {
 	bool tilted	 = false;
 };
 
+class worldTriangleTrace_t;
+
 lightProjector_t SpotlightProjector( const retainedLight_t &light );
 bool TrimProjectorDepth( const bspView_t &bsp, const bspModel_t &world, const lightRaySettings_t &settings,
 						 const bspSettings_t &limits, uint64_t &remainingWork, lightProjector_t &projector,
-						 projectorTrim_t &out );
+						 projectorTrim_t &out, const worldTriangleTrace_t *triangles = NULL, int ignoredSurface = -1 );
 
 class procAreaView_t;
 
@@ -115,7 +117,8 @@ class procAreaView_t;
 // source world brushes can also constrain the transverse side rays.
 bool FitProjectorAreaSides( const procAreaView_t &areas, const bspSettings_t &limits, uint64_t &remainingWork,
 							lightProjector_t &projector, bool &trimmed, const bspView_t *sourceBsp = NULL,
-							const bspModel_t *sourceWorld = NULL );
+							const bspModel_t *sourceWorld = NULL, const worldTriangleTrace_t *triangles = NULL,
+							int ignoredSurface = -1 );
 
 struct lightSettings_t {
 	bspSettings_t limits;
