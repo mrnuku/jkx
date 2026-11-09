@@ -1813,10 +1813,8 @@ profiles where appropriate; no wholesale merge or unmeasured lighting reset.
   Base has 76 roots and 79 reachable scripts (1,578 blocks). Neither walk
   reported missing or invalid scripts or unresolved RUN instructions.
   The Windows Release audit checks each script with the scene translator
-  and its sound resolver. Post has 12 translatable and 108 blocked scripts.
-  Base has 21 translatable and 58 blocked scripts. AFFECT and SET are the
-  most frequent first blockers in each map's own script directory (51 and
-  36 in Post, 18 and 10 in Base). The audit lists supported scripts and
+  and its sound resolver. Post has 13 translatable and 107 blocked scripts.
+  Base has 21 translatable and 58 blocked scripts. The audit lists supported scripts and
   their sample counts, reports the file, opcode and byte offset for each
   blocker, and writes no script or sample output. A supported script still
   needs its native entities and authored activation path to work in-game.
@@ -1847,7 +1845,7 @@ profiles where appropriate; no wholesale merge or unmeasured lighting reset.
   `q3Convert icarus-translate` now emits native functions for straight-line
   literal USE and PRINT, and numeric or literal randomized WAIT. It rejects
   unsupported instructions before promoting output. Windows Release translated
-  retail `scenario2` and `mousie1`, and reported the first unsupported opcode
+  retail `scenario2` and `mousie1`, and reported an unsupported opcode
   in `crystals_down`. The canonical JKX module adds a single-player JK2 USE
   event that dispatches to entities with matching source aliases. The isolated
   Windows fixture compiles retail `scenario2` into a native map script and
@@ -1868,6 +1866,12 @@ profiles where appropriate; no wholesale merge or unmeasured lighting reset.
   with or without a main target. The second retail `st_death` counter
   uses `jan_fight`, which still requires AFFECT translation. Reset cycles
   and the authored combat route remain open.
+  Literal ICARUS `AFFECT … FLUSH` blocks can dispatch a translated body
+  to a source-named entity and replace its prior translated AFFECT thread.
+  Dynamic targets, INSERT, and interruption of other native or NPC tasks
+  remain open. Post's retail `switch_sound` now translates and exports
+  its nested sample. Runtime binding of its `kyle` target remains open,
+  as do the NPC SET operations in `jan_fight`.
   Reproduce it with `tools/tests/jkx_icarus_use.py` after the native scene
   fixture. The hidden client may need to be stopped after the activation
   and map-load markers. The native script-runner target also schedules that

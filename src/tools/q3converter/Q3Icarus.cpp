@@ -212,44 +212,90 @@ static bool ScriptWrite( idFile *file, const char *line, icarusTranslation_t &re
 }
 } // namespace
 
-bool WriteIcarusScript( const icarusView_t &script, const char *stem, idFile *file, icarusTranslation_t &result,
-						icarusSound_t sound, void *context ) {
-	result = icarusTranslation_t( );
-	if ( script.Error( ) != ICARUS_OK || stem == NULL || stem[ 0 ] == '\0' || strlen( stem ) > 80 ) {
-		return false;
-	}
-	for ( const char *at = stem; *at != '\0'; ++at ) {
-		if ( !( ( *at >= 'a' && *at <= 'z' ) || ( *at >= 'A' && *at <= 'Z' ) || ( *at >= '0' && *at <= '9' ) ||
-				*at == '_' ) ) {
-			return false;
-		}
-	}
-	char line[ 384 ];
-	if ( !ScriptWrite( file,
-					   "#ifndef JKX_NATIVE_USE_EVENT\n#define JKX_NATIVE_USE_EVENT\n"
-					   "scriptEvent void jkxUse( string target, string source );\n#endif\n"
-					   "#ifndef JKX_NATIVE_REMOVE_EVENT\n#define JKX_NATIVE_REMOVE_EVENT\n"
-					   "scriptEvent void jkxRemove( string target, string source );\n#endif\n",
-					   result ) ) {
-		return false;
-	}
-	idStr::snPrintf( line, sizeof( line ), "void jkx_icarus_%s( entity owner ) {\n", stem );
-	if ( !ScriptWrite( file, line, result ) ) {
-		return false;
-	}
+namespace {
+struct affectBlock_t {
+	const char *target;
+	int			offset;
+	int			begin;
+	int			end;
+	int			after;
+};
+
+static bool CollectAffectBlocks( const icarusView_t &script, affectBlock_t ( &blocks )[ 64 ], int &count, int &end,
+								 icarusTranslation_t &result ) {
+	int					stack[ 16 ];
+	int					depth  = 0;
 	int					offset = icarusView_t::FIRST_INSTRUCTION;
 	icarusInstruction_t instruction;
 	while ( script.ReadInstruction( offset, instruction ) ) {
+		offset = instruction.nextOffset;
+		if ( instruction.opcode != 19 && instruction.opcode != 25 ) {
+			continue;
+		}
+		result.offset = instruction.offset;
+		result.opcode = instruction.opcode;
+		if ( instruction.flags != 0 ) {
+			return false;
+		}
+		if ( instruction.opcode == 19 ) {
+			icarusMember_t target;
+			icarusMember_t mode;
+			if ( depth == 16 || count == 64 || instruction.memberCount != 2 ||
+				 !script.ReadMember( instruction, 0, target ) || !ScriptText( target.Text( ) ) ||
+				 target.Text( )[ 0 ] == '\0' || !script.ReadMember( instruction, 1, mode ) || mode.type != 6 ||
+				 ReadU32( mode.data ) != 0x42600000u ) { // ICARUS TYPE_FLUSH (56.0f).
+				return false;
+			}
+			blocks[ count ]	 = { target.Text( ), instruction.offset, offset, 0, 0 };
+			stack[ depth++ ] = count++;
+		} else {
+			if ( depth == 0 || instruction.memberCount != 0 ) {
+				return false;
+			}
+			affectBlock_t &block = blocks[ stack[ --depth ] ];
+			block.end			 = instruction.offset;
+			block.after			 = offset;
+		}
+	}
+	if ( depth != 0 ) {
+		result.offset = blocks[ stack[ depth - 1 ] ].offset;
+		result.opcode = 19;
+		return false;
+	}
+	end = offset;
+	return true;
+}
+
+static bool WriteIcarusBody( const icarusView_t &script, const char *stem, idFile *file, icarusTranslation_t &result,
+							 icarusSound_t sound, void *context, const affectBlock_t *blocks, int count, int begin,
+							 int end, bool root ) {
+	int					offset = begin;
+	char				line[ 384 ];
+	icarusInstruction_t instruction;
+	while ( offset < end && script.ReadInstruction( offset, instruction ) ) {
 		result.offset = offset;
 		result.opcode = instruction.opcode;
 		offset		  = instruction.nextOffset;
 		if ( instruction.flags != 0 ) {
 			return false;
 		}
-		if ( instruction.opcode == 50 && instruction.memberCount == 0 && result.instructions + 1 == script.Count( ) ) {
+		if ( instruction.opcode == 50 && instruction.memberCount == 0 && root && instruction.nextOffset == end ) {
 			break;
 		}
-		if ( instruction.opcode == 23 ) {
+		if ( instruction.opcode == 19 ) {
+			int index = 0;
+			while ( index < count && blocks[ index ].offset != instruction.offset ) {
+				++index;
+			}
+			if ( index == count ) {
+				return false;
+			}
+			const affectBlock_t &block = blocks[ index ];
+			idStr::snPrintf( line, sizeof( line ),
+							 "\towner.jkxAffect( \"%s\", \"jkx_icarus_%s_affect_%d\", \"%s:%d\" );\n", block.target,
+							 stem, block.offset, stem, block.offset );
+			offset = block.after;
+		} else if ( instruction.opcode == 23 ) {
 			double minimum;
 			double maximum;
 			if ( instruction.memberCount == 1 && WaitSeconds( script, instruction, 0, minimum ) ) {
@@ -312,6 +358,54 @@ bool WriteIcarusScript( const icarusView_t &script, const char *stem, idFile *fi
 		++result.instructions;
 	}
 	return ScriptWrite( file, "}\n", result );
+}
+} // namespace
+
+bool WriteIcarusScript( const icarusView_t &script, const char *stem, idFile *file, icarusTranslation_t &result,
+						icarusSound_t sound, void *context ) {
+	result = icarusTranslation_t( );
+	if ( script.Error( ) != ICARUS_OK || stem == NULL || stem[ 0 ] == '\0' || strlen( stem ) > 80 ) {
+		return false;
+	}
+	for ( const char *at = stem; *at != '\0'; ++at ) {
+		if ( !( ( *at >= 'a' && *at <= 'z' ) || ( *at >= 'A' && *at <= 'Z' ) || ( *at >= '0' && *at <= '9' ) ||
+				*at == '_' ) ) {
+			return false;
+		}
+	}
+	affectBlock_t blocks[ 64 ];
+	int			  count = 0;
+	int			  end	= 0;
+	if ( !CollectAffectBlocks( script, blocks, count, end, result ) ) {
+		return false;
+	}
+	char line[ 384 ];
+	if ( !ScriptWrite( file,
+					   "#ifndef JKX_NATIVE_USE_EVENT\n#define JKX_NATIVE_USE_EVENT\n"
+					   "scriptEvent void jkxUse( string target, string source );\n#endif\n"
+					   "#ifndef JKX_NATIVE_REMOVE_EVENT\n#define JKX_NATIVE_REMOVE_EVENT\n"
+					   "scriptEvent void jkxRemove( string target, string source );\n#endif\n",
+					   result ) ) {
+		return false;
+	}
+	if ( count != 0 &&
+		 !ScriptWrite( file,
+					   "#ifndef JKX_NATIVE_AFFECT_EVENT\n#define JKX_NATIVE_AFFECT_EVENT\n"
+					   "scriptEvent void jkxAffect( string target, string callback, string source );\n#endif\n",
+					   result ) ) {
+		return false;
+	}
+	for ( int i = count - 1; i >= 0; --i ) {
+		const affectBlock_t &block = blocks[ i ];
+		idStr::snPrintf( line, sizeof( line ), "void jkx_icarus_%s_affect_%d( entity owner ) {\n", stem, block.offset );
+		if ( !ScriptWrite( file, line, result ) || !WriteIcarusBody( script, stem, file, result, sound, context, blocks,
+																	 count, block.begin, block.end, false ) ) {
+			return false;
+		}
+	}
+	idStr::snPrintf( line, sizeof( line ), "void jkx_icarus_%s( entity owner ) {\n", stem );
+	return ScriptWrite( file, line, result ) && WriteIcarusBody( script, stem, file, result, sound, context, blocks,
+																 count, icarusView_t::FIRST_INSTRUCTION, end, true );
 }
 
 } // namespace q3converter
