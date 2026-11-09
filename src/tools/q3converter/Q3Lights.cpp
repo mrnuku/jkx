@@ -40,6 +40,43 @@ static bool SameValue( const entityView_t &source, const entityString_t &left, c
 }
 } // namespace
 
+bool DecodeAmbientLight( const entityView_t &source, const bspModel_t &world, ambientLight_t &out ) {
+	out = ambientLight_t( );
+	if ( !source.IsValid( ) || source.Count( ) == 0 ) {
+		return false;
+	}
+	float intensity = 0;
+	bool  authored;
+	if ( !source.Scalar( 0, "ambient", intensity, authored ) || intensity < 0 ) {
+		return false;
+	}
+	if ( !authored ) {
+		return true;
+	}
+	float color[ 3 ] = { 1, 1, 1 };
+	bool  found;
+	if ( !source.Vector( 0, "_color", color, found ) ) {
+		return false;
+	}
+	ambientLight_t light;
+	for ( int axis = 0; axis < 3; ++axis ) {
+		const double lo		= world.minimum[ axis ];
+		const double hi		= world.maximum[ axis ];
+		const double rgb	= double( color[ axis ] ) * double( intensity ) / 255.0;
+		const double radius = ( hi - lo ) * 0.5 + 64;
+		if ( !( lo <= hi && lo >= -FLT_MAX && hi <= FLT_MAX && radius <= FLT_MAX && color[ axis ] >= 0 && rgb >= 0 &&
+				rgb <= FLT_MAX ) ) {
+			return false;
+		}
+		light.origin[ axis ] = float( ( lo + hi ) * 0.5 );
+		light.radius[ axis ] = float( radius );
+		light.color[ axis ]	 = float( rgb );
+	}
+	light.present = true;
+	out			  = light;
+	return true;
+}
+
 bool retainedLightSet_t::Fail( lightError_t error ) {
 	diagnostic.error = error;
 	valid			 = false;

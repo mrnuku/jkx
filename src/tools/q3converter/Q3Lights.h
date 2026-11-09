@@ -4,6 +4,15 @@
 #include "Q3Entities.h"
 
 namespace q3converter {
+struct ambientLight_t {
+	bool  present	  = false;
+	float origin[ 3 ] = { };
+	float radius[ 3 ] = { };
+	float color[ 3 ]  = { };
+};
+
+bool DecodeAmbientLight( const entityView_t &source, const bspModel_t &world, ambientLight_t &out );
+
 enum lightError_t {
 	LIGHT_OK,
 	LIGHT_BAD_SOURCE,
