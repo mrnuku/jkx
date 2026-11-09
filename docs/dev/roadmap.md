@@ -2693,9 +2693,10 @@ area meshes are outside the current import path.
   306 point lights and 11 projected lights, kept all 385 source IDs, and
   preserved every byte outside the retained-light entities. The candidates
   were compared offline. The converter now shares surface-light entity
-  emission between full-map and standalone output, including mover
-  bindings. Surface refresh still needs to regenerate attenuation assets
-  and replace matching source surface IDs. Rendered lighting, layout
+  and material emission between full-map and standalone output, including
+  mover bindings and the paths to both attenuation textures. Surface
+  refresh still needs to regenerate those textures and replace matching
+  source surface IDs. Rendered lighting, layout
   overrides, companion assets and rebake integration remain open.
   See [retained-light evidence](q3-converter-retained-lights.md).
   Stage-less authored sky cubes now export through bounded JPEG/TGA decoding to

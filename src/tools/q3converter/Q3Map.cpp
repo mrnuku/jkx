@@ -1946,6 +1946,43 @@ bool WriteEntityProvenance( idFile &file, const mapSettings_t &settings, mapRepo
 	return report.error == MAP_OK;
 }
 
+static bool WriteSurfaceMaterialDeclarations( mapWriter_t &out, const mapSettings_t &settings, mapReport_t &report ) {
+	if ( settings.surfaceLightCount > 0 &&
+		 ( settings.surfaceLights == NULL || !SafePath( settings.surfaceLightPrefix ) ) ) {
+		report.error = MAP_BAD_INPUT;
+		return false;
+	}
+	for ( int i = 0; i < settings.surfaceLightCount; ++i ) {
+		if ( !Poll( settings, report ) ) {
+			return false;
+		}
+		const int surface = settings.surfaceLights[ i ].sourceSurface;
+		for ( int field = 0; field < 3; ++field ) {
+			out.Text( settings.surfaceLightPrefix );
+			out.Text( "/jkx_surface_light_" );
+			out.Integer( surface );
+			if ( field == 0 ) {
+				out.Text( "\n{\nzeroclamp\nlightFalloffImage " );
+			} else if ( field == 1 ) {
+				out.Text( "_z.tga\n{\nmap " );
+			} else {
+				out.Text( "_xy.tga\nzeroclamp\ncolored\n}\n}\n" );
+			}
+		}
+	}
+	return report.error == MAP_OK;
+}
+
+bool WriteSurfaceLightMaterials( idFile &file, const mapSettings_t &settings, mapReport_t &report ) {
+	report = mapReport_t( );
+	if ( settings.surfaceLightCount < 0 ) {
+		report.error = MAP_BAD_INPUT;
+		return false;
+	}
+	mapWriter_t out( file, settings, report );
+	return WriteSurfaceMaterialDeclarations( out, settings, report );
+}
+
 bool WriteCollisionMaterials( idFile &file, const mapSettings_t &settings, mapReport_t &report ) {
 	report = mapReport_t( );
 	if ( !ValidFogs( settings ) || !SafePath( settings.materialPrefix ) ||
@@ -1975,28 +2012,8 @@ bool WriteCollisionMaterials( idFile &file, const mapSettings_t &settings, mapRe
 		}
 	}
 	mapWriter_t out( file, settings, report );
-	if ( settings.surfaceLightCount > 0 &&
-		 ( settings.surfaceLights == NULL || !SafePath( settings.surfaceLightPrefix ) ) ) {
-		report.error = MAP_BAD_INPUT;
+	if ( !WriteSurfaceMaterialDeclarations( out, settings, report ) ) {
 		return false;
-	}
-	for ( int i = 0; i < settings.surfaceLightCount; ++i ) {
-		if ( !Poll( settings, report ) ) {
-			return false;
-		}
-		const int surface = settings.surfaceLights[ i ].sourceSurface;
-		for ( int field = 0; field < 3; ++field ) {
-			out.Text( settings.surfaceLightPrefix );
-			out.Text( "/jkx_surface_light_" );
-			out.Integer( surface );
-			if ( field == 0 ) {
-				out.Text( "\n{\nzeroclamp\nlightFalloffImage " );
-			} else if ( field == 1 ) {
-				out.Text( "_z.tga\n{\nmap " );
-			} else {
-				out.Text( "_xy.tga\nzeroclamp\ncolored\n}\n}\n" );
-			}
-		}
 	}
 
 	if ( settings.groupPoints || settings.bakeOnlyPoints ) {

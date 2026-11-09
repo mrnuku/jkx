@@ -767,6 +767,30 @@ static void TestBaseCoolantHurt( ) {
 			   surfaceEnd + 2 - surfaceBegin == surfaceOnly.bytes.Num( ) &&
 			   memcmp( surfaceBegin, surfaceOnly.bytes.Ptr( ), surfaceOnly.bytes.Num( ) ) == 0,
 		   "standalone bound projector bytes differ from full map" );
+	testFile_t	 fullMaterials;
+	testFile_t	 surfaceMaterials;
+	const char	*expectedMaterial = "lights/jkx/fixture/jkx_surface_light_13414\n{\nzeroclamp\nlightFalloffImage "
+									"lights/jkx/fixture/jkx_surface_light_13414_z.tga\n{\nmap "
+									"lights/jkx/fixture/jkx_surface_light_13414_xy.tga\nzeroclamp\ncolored\n}\n}\n";
+	const size_t expectedSize	  = strlen( expectedMaterial );
+	Check( WriteCollisionMaterials( fullMaterials, settings, report ) &&
+			   WriteSurfaceLightMaterials( surfaceMaterials, settings, report ) &&
+			   size_t( surfaceMaterials.bytes.Num( ) ) == expectedSize && report.bytesWritten == expectedSize &&
+			   size_t( fullMaterials.bytes.Num( ) ) > expectedSize &&
+			   memcmp( surfaceMaterials.bytes.Ptr( ), expectedMaterial, expectedSize ) == 0 &&
+			   memcmp( surfaceMaterials.bytes.Ptr( ), fullMaterials.bytes.Ptr( ), expectedSize ) == 0,
+		   "standalone surface-light material differs from full map or loses its ramp paths" );
+	mapSettings_t invalidMaterials		= settings;
+	invalidMaterials.surfaceLightPrefix = "../invalid";
+	testFile_t invalidSurfaceMaterials;
+	Check( !WriteSurfaceLightMaterials( invalidSurfaceMaterials, invalidMaterials, report ) &&
+			   report.error == MAP_BAD_INPUT && invalidSurfaceMaterials.bytes.Num( ) == 0,
+		   "standalone surface-light material accepted an invalid namespace" );
+	invalidMaterials.surfaceLightPrefix = settings.surfaceLightPrefix;
+	invalidMaterials.outputLimit		= 1;
+	Check( !WriteSurfaceLightMaterials( invalidSurfaceMaterials, invalidMaterials, report ) &&
+			   report.error == MAP_OUTPUT_LIMIT && invalidSurfaceMaterials.bytes.Num( ) == 0,
+		   "standalone surface-light material exceeded its output cap" );
 	settings.scriptRunnerCount = 0;
 	testFile_t orphanOutput;
 	Check( !WriteCollisionMap( bsp, 0, orphanOutput, settings, report ) && report.error == MAP_BAD_INPUT,

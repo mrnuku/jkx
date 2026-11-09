@@ -258,6 +258,8 @@ bool WriteSurfaceMapLights( idFile &file, const mapSettings_t &settings, mapRepo
 // Replaces only existing retained world-light spans. Caller owns output transaction.
 bool SpliceRetainedMapLights( const char *original, int originalSize, const char *replacement, int replacementSize,
 							  idFile &output, const mapSettings_t &settings, mapReport_t &report );
+// Writes only the native declarations for the supplied surface-light ramp pairs.
+bool WriteSurfaceLightMaterials( idFile &file, const mapSettings_t &settings, mapReport_t &report );
 bool WriteCollisionMaterials( idFile &file, const mapSettings_t &settings, mapReport_t &report );
 bool WriteEntityProvenance( idFile &file, const mapSettings_t &settings, mapReport_t &report );
 } // namespace q3converter
