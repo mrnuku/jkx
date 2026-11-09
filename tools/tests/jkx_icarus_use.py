@@ -1,0 +1,127 @@
+"""Execute a translated retail Kejim script against native SDK fixture entities."""
+
+import argparse
+import subprocess
+import time
+from pathlib import Path
+
+
+ROOT = Path(__file__).resolve().parents[2]
+RUNTIME = ROOT / ".tmp/runtime/baseline"
+PROFILE = ROOT / ".tmp/jkx/test-profiles/converter-export"
+GAME = PROFILE / "jkx"
+STEM = "q3_icarus_use_fixture"
+
+
+def run(q4_base: Path, label: str, commands: list[str], completion: tuple[str, ...] = ()) -> str:
+    log = GAME / "logs" / f"{label}.log"
+    launch = [
+        str(RUNTIME / "openQ4-client_x64.exe"),
+        "+set", "fs_basepath", str(q4_base.resolve()),
+        "+set", "fs_game", "jkx",
+        "+set", "fs_savepath", str(PROFILE),
+        "+set", "fs_cachepath", str(ROOT / ".tmp/jkx/runtime-cache"),
+        "+set", "si_gameType", "singleplayer",
+        "+set", "r_hiddenWindow", "1",
+        "+set", "win_viewlog", "0",
+        "+set", "ui_autoJoin", "0",
+        "+set", "logFile", "2",
+        "+set", "logFileName", f"logs/{log.name}",
+        "+exec", "q3_scene_test.cfg",
+    ]
+    log.unlink(missing_ok=True)
+    with (ROOT / ".tmp/jkx-rebuild" / f"{label}-process.log").open("wb") as output:
+        process = subprocess.Popen(
+            launch + commands + ["+quit"], cwd=RUNTIME, stdout=output, stderr=subprocess.STDOUT,
+            creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
+        )
+        deadline = time.monotonic() + 60
+        try:
+            while completion and process.poll() is None and time.monotonic() < deadline:
+                text = log.read_text(encoding="utf-8", errors="replace") if log.is_file() else ""
+                if all(marker in text for marker in completion):
+                    break
+                time.sleep(0.1)
+            timeout = 3 if completion else 60
+            code = process.wait(timeout=timeout)
+            if code:
+                raise subprocess.CalledProcessError(code, launch)
+        except subprocess.TimeoutExpired:
+            process.kill()
+            process.wait()
+            text = log.read_text(encoding="utf-8", errors="replace") if log.is_file() else ""
+            if not completion or not all(marker in text for marker in completion):
+                raise
+            print("Stopped the hidden fixture after its map and activation checks completed")
+    return log.read_text(encoding="utf-8", errors="replace")
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--jk2-base", required=True, type=Path)
+    parser.add_argument("--q4-base", required=True, type=Path)
+    args = parser.parse_args()
+    maps = GAME / "maps/q3convert"
+    scripts = GAME / "script/q3convert"
+    source_map = maps / "q3_bound_scene.map"
+    if not source_map.is_file() or not (GAME / "q3_scene_test.cfg").is_file():
+        parser.error("Run q3_scene_native.py first to prepare the isolated scene fixture")
+    for path in (maps, scripts, GAME / "logs", RUNTIME):
+        if not path.resolve().is_relative_to(ROOT / ".tmp"):
+            parser.error("Fixture outputs and runtime must stay inside .tmp")
+
+    commands = []
+    for name in ("scenario2", "mousie1", "crystals_down"):
+        (scripts / f"q3_icarus_{name}.script").unlink(missing_ok=True)
+        commands.extend([
+            "+q3Convert", "icarus-translate", str(args.jk2_base.resolve()),
+            f"scripts/kejim_base/{name}.ibi", f"q3_icarus_{name}",
+        ])
+    translation_log = run(args.q4_base, "q3-icarus-translate", commands)
+    if "crystals_down.ibi' (opcode 26 at byte 8)" not in translation_log:
+        raise AssertionError("Unsupported retail script lacked its expected diagnostic")
+    if (scripts / "q3_icarus_crystals_down.script").exists():
+        raise AssertionError("Unsupported retail script left output")
+    if "sys.wait( 6.000000000 );" not in (scripts / "q3_icarus_mousie1.script").read_text():
+        raise AssertionError("Retail WAIT milliseconds were not converted to seconds")
+    source = (scripts / "q3_icarus_scenario2.script").read_text(encoding="utf-8")
+    if source.count("owner.jkxUse(") != 2:
+        raise AssertionError("Retail scenario2 translation lost a USE instruction")
+
+    world = source_map.read_text(encoding="utf-8").replace(
+        '"classname" "worldspawn"', '"classname" "worldspawn"\n"name" "worldMap"\n"jkx_title" "jk2"', 1,
+    )
+    for suffix, alias in (("a", "danger_turret_2"), ("b", "DANGER_TURRET_2"), ("c", "scenario2_door")):
+        world += (f'\n{{\n"classname" "target_setkeyval"\n"name" "receiver_{suffix}"\n"target" "marker_{suffix}"\n'
+                  f'"jkx_source_targetname" "{alias}"\n"keyval" "jkx_checked;yes"\n}}\n'
+                  f'{{\n"classname" "target_setkeyval"\n"name" "marker_{suffix}"\n}}\n')
+    (maps / f"{STEM}.map").write_text(world, encoding="utf-8")
+    (maps / f"{STEM}.script").write_text(source + """
+void main() {
+    entity owner = sys.getEntity("worldMap");
+    jkx_icarus_q3_icarus_scenario2(owner);
+    entity a = sys.getEntity("marker_a");
+    entity b = sys.getEntity("marker_b");
+    entity c = sys.getEntity("marker_c");
+    if (a.getKey("jkx_checked") == "yes" && b.getKey("jkx_checked") == "yes" && c.getKey("jkx_checked") == "yes") {
+        sys.println("JKX_ICARUS_USE_VERIFIED");
+    }
+}
+""", encoding="utf-8")
+
+    proc = RUNTIME / "jkx/maps/q3convert" / f"{STEM}.proc"
+    proc.unlink(missing_ok=True)
+    compiler_log = run(args.q4_base, "q3-icarus-dmap", ["+dmap", "shadowOpt", "1", f"maps/q3convert/{STEM}"])
+    if "leaked" in compiler_log.lower() or not proc.is_file():
+        raise AssertionError("Native script fixture failed structural compilation")
+    completion = ("JKX_ICARUS_USE_VERIFIED", f"msec to load q3convert/{STEM}")
+    play_log = run(args.q4_base, "q3-icarus-play", ["+map", f"q3convert/{STEM}"], completion)
+    if (not all(marker in play_log for marker in completion) or
+            "baseline/jkx/game-sp_x64.dll" not in play_log.replace("\\", "/")):
+        raise AssertionError("Translated script did not activate all receivers in the JKX module")
+    print("Translated retail script activated all three native receivers")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
