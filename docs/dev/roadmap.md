@@ -2181,8 +2181,11 @@ area meshes are outside the current import path.
   speed and damage. The guard bundle now exports the retail E-11 mesh and
   attaches it at the authored hand tag. A Release fixture confirmed the
   attachment spawned during firing and disappeared on disarm. In-game grip
-  alignment, the full retail encounter, and authored pain/death presentation
-  remain open.
+  alignment and authored pain/death presentation remain open. In an isolated
+  retail Post probe, a scripted enemy assignment seeded guard aggression.
+  The authored callback removed the patrol runner, both guards targeted
+  Kyle, and Jan acquired him as leader with the expected 266-unit outer
+  follow range. Natural player-triggered combat remains unqualified.
   Full-map panel motion, audio playback and campaign handoff remain open.
   The native converter now validates and exports the opening RoQs. The
   Release fixture verified byte-identical 512×512 exports with 341 crawl
