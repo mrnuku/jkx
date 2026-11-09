@@ -686,6 +686,28 @@ static bool FormatCamera( const icarusView_t &script, const icarusInstruction_t 
 						 milliSpeed % 1000, lerpBits == 0 ? 0 : 1, taskBody ? " 0" : "" );
 		return true;
 	}
+	if ( kind == 0x42800000u ) { // Raven camera shake (64).
+		icarusMember_t amplitude;
+		icarusMember_t duration;
+		if ( instruction.memberCount != 3 || !script.ReadMember( instruction, 1, amplitude ) || amplitude.type != 6 ||
+			 amplitude.length != 4 || !script.ReadMember( instruction, 2, duration ) || duration.type != 6 ||
+			 duration.length != 4 ) {
+			return false;
+		}
+		const uint32_t strengthBits = ReadU32( amplitude.data );
+		const uint32_t durationBits = ReadU32( duration.data );
+		float		   strength;
+		float		   milliseconds;
+		memcpy( &strength, &strengthBits, sizeof( strength ) );
+		memcpy( &milliseconds, &durationBits, sizeof( milliseconds ) );
+		if ( !( strength >= 0.0f && strength <= 65536.0f && milliseconds >= 0.0f && milliseconds <= 600000.0f ) ) {
+			return false;
+		}
+		const int milliStrength = int( strength * 1000.0f + 0.5f );
+		idStr::snPrintf( line, sizeof( line ), "\tif ( !sys.jkxCameraShake( %d.%03d, %d ) ) { return%s; }\n",
+						 milliStrength / 1000, milliStrength % 1000, int( milliseconds ), taskBody ? " 0" : "" );
+		return true;
+	}
 	if ( kind == 0x42680000u ) { // Raven camera zoom (58).
 		float  angle;
 		double seconds;
@@ -1723,6 +1745,7 @@ static bool WriteIcarusLinkedScript( const icarusView_t &script, const char *ste
 					   "scriptEvent float jkxCameraBegin( string tag, float angle );\n"
 					   "scriptEvent float jkxCameraMove( string tag, float seconds );\n"
 					   "scriptEvent float jkxCameraZoom( float angle, float seconds );\n"
+					   "scriptEvent float jkxCameraShake( float amplitude, float milliseconds );\n"
 					   "scriptEvent float jkxCameraGroup( entity owner, string group );\n"
 					   "scriptEvent float jkxCameraFollow( string group, float speed, float initialLerp );\n"
 					   "scriptEvent float jkxCameraFollowOffset( float offset );\n"
