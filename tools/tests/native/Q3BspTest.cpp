@@ -2599,6 +2599,59 @@ static void TestIcarusNamedNavGoal( ) {
 		   "invalid named movement goal did not report its source instruction" );
 }
 
+static void TestIcarusMoveTagParameter( ) {
+	unsigned char bytes[ 256 ] = { 73, 66, 73, 0, 195, 245, 200, 63 };
+	int			  offset	   = 8;
+	PutInt( bytes + offset, 21 );
+	PutInt( bytes + offset + 4, 6 );
+	offset += 9;
+	const int	types[]			= { 49, 36, 6, 4, 6, 6 };
+	const float values[]		= { 49, 36, 4, 0, 54, 1000 };
+	const char	parm[]			= "SET_PARM2";
+	int			parameterOffset = 0;
+	for ( int i = 0; i < 6; ++i ) {
+		PutInt( bytes + offset, types[ i ] );
+		PutInt( bytes + offset + 4, i == 3 ? sizeof( parm ) : 4 );
+		offset += 8;
+		if ( i == 3 ) {
+			parameterOffset = offset;
+			memcpy( bytes + offset, parm, sizeof( parm ) );
+			offset += sizeof( parm );
+		} else {
+			PutFloat( bytes + offset, values[ i ] );
+			offset += 4;
+		}
+	}
+	PutInt( bytes + offset, 23 );
+	PutInt( bytes + offset + 4, 1 );
+	offset += 9;
+	PutInt( bytes + offset, 6 );
+	PutInt( bytes + offset + 4, 4 );
+	PutFloat( bytes + offset + 8, 1000 );
+	offset += 12;
+	icarusView_t		script;
+	testFile_t			output;
+	icarusTranslation_t result = { };
+	const bool			translated =
+		script.Open( bytes, offset ) && WriteIcarusScript( script, "machine_move", &output, result );
+	if ( !translated ) {
+		fprintf( stderr, "Parameter MOVE fixture: decode %d at %d, translate opcode %u at %d\n", script.Error( ),
+				 script.ErrorOffset( ), result.opcode, result.offset );
+	}
+	Check( translated, "Raven parameter-selected mover tag failed to translate" );
+	output.bytes.Append( 0 );
+	const char *text = reinterpret_cast<const char *>( output.bytes.Ptr( ) );
+	const char *move = strstr( text, "owner.jkxMoveToTagParameter( 2, 1.000 )" );
+	Check( move != NULL && strstr( move, "sys.wait( 1.000000000 )" ) != NULL &&
+			   strstr( move, "sys.waitFor( owner )" ) == NULL,
+		   "parameter-selected mover must use source duration and only the explicit source wait" );
+	bytes[ parameterOffset + sizeof( parm ) - 2 ] = '0';
+	testFile_t rejected;
+	Check( script.Open( bytes, offset ) && !WriteIcarusScript( script, "machine_move", &rejected, result ) &&
+			   result.opcode == 21 && result.offset == 8,
+		   "invalid Raven mover parameter did not report its source instruction" );
+}
+
 static void TestIcarusViewTarget( ) {
 	unsigned char bytes[ 224 ] = { 73, 66, 73, 0, 195, 245, 200, 63 };
 	const char	 *fields[]	   = { "SET_VIEWTARGET", "SET_LOOK_TARGET", "SET_WATCHTARGET", "SET_WATCHTARGET" };
@@ -3029,6 +3082,7 @@ int main( int argc, char **argv ) {
 	TestGlaView( );
 	TestIcarusView( );
 	TestIcarusEnemy( );
+	TestIcarusMoveTagParameter( );
 	TestIcarusViewTarget( );
 	TestIcarusNamedNavGoal( );
 	TestIcarusYaw( );

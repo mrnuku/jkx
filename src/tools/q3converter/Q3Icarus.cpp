@@ -915,6 +915,30 @@ static bool FormatBrushSet( const icarusView_t &script, const icarusInstruction_
 	return true;
 }
 
+static int ReadMoveTagParameter( const icarusView_t &script, const icarusInstruction_t &instruction ) {
+	icarusMember_t getToken;
+	icarusMember_t stringToken;
+	icarusMember_t parameter;
+	if ( instruction.memberCount != 6 || !script.ReadMember( instruction, 1, getToken ) || getToken.type != 36 ||
+		 getToken.length != 4 || ReadU32( getToken.data ) != 0x42100000u ||
+		 !script.ReadMember( instruction, 2, stringToken ) || stringToken.type != 6 ||
+		 ReadU32( stringToken.data ) != 0x40800000u || !script.ReadMember( instruction, 3, parameter ) ) {
+		return 0;
+	}
+	const char *name = parameter.Text( );
+	if ( name == NULL ) {
+		return 0;
+	}
+	for ( int slot = 1; slot <= 16; ++slot ) {
+		char field[ 16 ];
+		idStr::snPrintf( field, sizeof( field ), "set_parm%d", slot );
+		if ( AsciiEqual( name, field ) ) {
+			return slot;
+		}
+	}
+	return 0;
+}
+
 static bool FormatFloatCondition( const icarusView_t &script, const icarusInstruction_t &instruction,
 								  char ( &line )[ 384 ], bool							 taskBody ) {
 	icarusMember_t args[ 5 ];
@@ -1216,20 +1240,36 @@ static bool WriteIcarusBody( const icarusView_t &script, const char *stem, idFil
 			}
 		} else if ( instruction.opcode == ICARUS_MOVE ) {
 			icarusMember_t tagToken;
-			icarusMember_t tag;
 			icarusMember_t lookup;
 			double		   seconds;
-			if ( instruction.memberCount != 4 || !script.ReadMember( instruction, 0, tagToken ) ||
+			const int	   parameter   = ReadMoveTagParameter( script, instruction );
+			const int	   lookupIndex = parameter != 0 ? 4 : 2;
+			if ( ( instruction.memberCount != 4 && parameter == 0 ) || !script.ReadMember( instruction, 0, tagToken ) ||
 				 tagToken.type != 49 || tagToken.length != 4 || ReadU32( tagToken.data ) != 0x42440000u ||
-				 !script.ReadMember( instruction, 1, tag ) || !ScriptText( tag.Text( ) ) || tag.Text( )[ 0 ] == '\0' ||
-				 !script.ReadMember( instruction, 2, lookup ) || lookup.type != 6 ||
-				 ReadU32( lookup.data ) != 0x42580000u || !WaitSeconds( script, instruction, 3, seconds ) ) {
+				 !script.ReadMember( instruction, lookupIndex, lookup ) || lookup.type != 6 ||
+				 ReadU32( lookup.data ) != 0x42580000u ||
+				 !WaitSeconds( script, instruction, lookupIndex + 1, seconds ) ) {
 				return false;
 			}
 			const int milliseconds = int( seconds * 1000.0 + 0.5 );
-			idStr::snPrintf( line, sizeof( line ),
-							 "\tif ( !owner.jkxMoveToTag( \"%s\", %d.%03d ) ) { return%s; }\n\tsys.waitFor( owner );\n",
-							 tag.Text( ), milliseconds / 1000, milliseconds % 1000, taskBody ? " 0" : "" );
+			if ( parameter != 0 ) {
+				// A Raven MOVE starts immediately. Only a joined native task
+				// waits for completion here; standalone source WAIT is separate.
+				idStr::snPrintf( line, sizeof( line ),
+								 "\tif ( !owner.jkxMoveToTagParameter( %d, %d.%03d ) ) { return%s; }\n%s", parameter,
+								 milliseconds / 1000, milliseconds % 1000, taskBody ? " 0" : "",
+								 taskBody ? "\tsys.waitFor( owner );\n" : "" );
+			} else {
+				icarusMember_t tag;
+				if ( !script.ReadMember( instruction, 1, tag ) || !ScriptText( tag.Text( ) ) ||
+					 tag.Text( )[ 0 ] == '\0' ) {
+					return false;
+				}
+				idStr::snPrintf(
+					line, sizeof( line ),
+					"\tif ( !owner.jkxMoveToTag( \"%s\", %d.%03d ) ) { return%s; }\n\tsys.waitFor( owner );\n",
+					tag.Text( ), milliseconds / 1000, milliseconds % 1000, taskBody ? " 0" : "" );
+			}
 		} else if ( instruction.opcode == ICARUS_WAIT ) {
 			icarusMember_t name;
 			if ( instruction.memberCount == 1 && script.ReadMember( instruction, 0, name ) && name.Text( ) != NULL ) {
@@ -1435,7 +1475,8 @@ bool WriteIcarusScript( const icarusView_t &script, const char *stem, idFile *fi
 					   "#ifndef JKX_NATIVE_USE_EVENT\n#define JKX_NATIVE_USE_EVENT\n"
 					   "scriptEvent void jkxUse( string target, string source );\n#endif\n"
 					   "#ifndef JKX_NATIVE_MOVER_EVENT\n#define JKX_NATIVE_MOVER_EVENT\n"
-					   "scriptEvent float jkxMoveToTag( string tag, float seconds );\n#endif\n"
+					   "scriptEvent float jkxMoveToTag( string tag, float seconds );\n"
+					   "scriptEvent float jkxMoveToTagParameter( float parameter, float seconds );\n#endif\n"
 					   "#ifndef JKX_NATIVE_REMOVE_EVENT\n#define JKX_NATIVE_REMOVE_EVENT\n"
 					   "scriptEvent void jkxRemove( string target, string source );\n#endif\n"
 					   "#ifndef JKX_NATIVE_FLOAT_VAR_EVENT\n#define JKX_NATIVE_FLOAT_VAR_EVENT\n"

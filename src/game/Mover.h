@@ -193,6 +193,7 @@ private:
 	void					Event_MoveTo( idEntity *ent );
 	void					Event_MoveToPos( idVec3 &pos );
 	void Event_JKXMoveToTag( const char *tag, float seconds );
+	void Event_JKXMoveToTagParameter( int parameter, float seconds );
 	void					Event_MoveDir( float angle, float distance );
 	void					Event_MoveAccelerateTo( float speed, float time );
 	void					Event_MoveDecelerateTo( float speed, float time );
