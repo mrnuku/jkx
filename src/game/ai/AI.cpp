@@ -2166,6 +2166,25 @@ bool idAI::IsAllowedTarget( const idEntity *ent ) const {
 	return false;
 }
 
+static void StartJKXActorCallback( idAI &actor, const char *key ) {
+	const idStr name = actor.spawnArgs.GetString( key );
+	if ( name.IsEmpty( ) || gameLocal.world == NULL || gameLocal.isMultiplayer ||
+		 idStr::Icmp( gameLocal.world->spawnArgs.GetString( "jkx_title" ), "jk2" ) != 0 ) {
+		return;
+	}
+	const function_t *function = FindJKXTargetScript( name, actor );
+	if ( function != NULL ) {
+		// A shared use/pain callback retires both slots before its deferred thread starts.
+		if ( ( strcmp( key, "jkx_actor_use_function" ) == 0 || strcmp( key, "jkx_actor_pain_function" ) == 0 ) &&
+			 name == actor.spawnArgs.GetString( "jkx_actor_use_function" ) &&
+			 name == actor.spawnArgs.GetString( "jkx_actor_pain_function" ) ) {
+			actor.spawnArgs.Delete( "jkx_actor_use_function" );
+			actor.spawnArgs.Delete( "jkx_actor_pain_function" );
+		}
+		StartJKXTargetScript( function, &actor, name, actor );
+	}
+}
+
 /*
 =====================
 idAI::Pain
@@ -2174,6 +2193,9 @@ idAI::Pain
 bool idAI::Pain( idEntity *inflictor, idEntity *attacker, int damage, const idVec3 &dir, int location ) {
 	aifl.pain   = idActor::Pain( inflictor, attacker, damage, dir, location );
 	aifl.damage = true;
+	if ( damage > 0 && health > 0 && !aifl.dead ) {
+		StartJKXActorCallback( *this, "jkx_actor_pain_function" );
+	}
 
 	// force a blink
 	blink_time = 0;
@@ -2252,17 +2274,6 @@ bool idAI::Pain( idEntity *inflictor, idEntity *attacker, int damage, const idVe
 idAI::Killed
 =====================
 */
-static void StartJKXActorCallback( idAI &actor, const char *key ) {
-	const char *name = actor.spawnArgs.GetString( key );
-	if ( name[ 0 ] == '\0' || gameLocal.world == NULL || gameLocal.isMultiplayer ||
-		 idStr::Icmp( gameLocal.world->spawnArgs.GetString( "jkx_title" ), "jk2" ) != 0 ) {
-		return;
-	}
-	const function_t *function = FindJKXTargetScript( name, actor );
-	if ( function != NULL ) {
-		StartJKXTargetScript( function, &actor, name, actor );
-	}
-}
 
 void idAI::Killed( idEntity *inflictor, idEntity *attacker, int damage, const idVec3 &dir, int location ) {
 	idAngles			ang;
