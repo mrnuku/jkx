@@ -2165,6 +2165,10 @@ The optional ambient writer remains open.
   final return waypoints. Jan still reached cover in the same replay.
   The combat transition, normal cinematic completion and save/load during
   active patrol remain open.
+  A focused Release probe invoked Jan's authored follow commands after the
+  cover move. She followed Kyle from 365 to 46 units away. The converter
+  also translates authored enemy assignment and clearing through native AI.
+  The full encounter still needs the guard callbacks and armed combat.
   Full-map panel motion, audio playback and campaign handoff remain open.
   The native converter now validates and exports the opening RoQs. The
   Release fixture verified byte-identical 512×512 exports with 341 crawl
