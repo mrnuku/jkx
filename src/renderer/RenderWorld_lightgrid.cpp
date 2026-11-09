@@ -1448,6 +1448,26 @@ static void LightGrid_CaptureProbeFacesSync( const lightGridBakeProbeTask_t &tas
 	}
 }
 
+static const idRenderWorld *lightGridCaptureWorld = NULL;
+
+bool R_IsLightGridProbeCapture( const idRenderWorld *world ) {
+	return world != NULL && world == lightGridCaptureWorld;
+}
+
+class lightGridCaptureScope_t {
+public:
+	explicit lightGridCaptureScope_t( const idRenderWorld *world ) : previous( lightGridCaptureWorld ) {
+		lightGridCaptureWorld = world;
+	}
+
+	~lightGridCaptureScope_t( ) {
+		lightGridCaptureWorld = previous;
+	}
+
+private:
+	const idRenderWorld *previous;
+};
+
 static void LightGrid_CaptureProbeBatch(
 	const idList<lightGridBakeProbeTask_t> &probeTasks,
 	int firstTaskIndex,
@@ -1461,6 +1481,7 @@ static void LightGrid_CaptureProbeBatch(
 	int faceBytes,
 	idList<lightGridBakeJob_t *> &capturedJobs,
 	lightGridBakeRunStats_t &runStats ) {
+	const lightGridCaptureScope_t captureScope( world );
 	const int captureStart = Sys_Milliseconds();
 	capturedJobs.Clear();
 

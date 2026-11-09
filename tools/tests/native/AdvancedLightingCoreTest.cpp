@@ -2,6 +2,7 @@
 //
 
 #include "src/renderer/AdvancedLightingCore.h"
+#include "src/renderer/JKXLightGroups.h"
 
 #include <cstdio>
 #include <limits>
@@ -30,6 +31,17 @@ static advancedLightingVolume_t Volume( std::uint32_t generation, int stableId )
 }
 
 int main() {
+	const jkxLightGroup_t surface  = JKXClassifyLight( "Lights/JKX/test/JKX_SURFACE_LIGHT_12" );
+	const jkxLightGroup_t subgroup = JKXClassifyLight( "lights/jkx/test/jkx_sublight_fit" );
+	Check( surface == JKX_LIGHT_SURFACE && subgroup == JKX_LIGHT_SUBGROUP &&
+			   JKXClassifyLight( "lights/defaultProjectedLight" ) == JKX_LIGHT_UNTAGGED &&
+			   JKXClassifyLight( "lights/jkx/test/jkx_sublight_fit_extra" ) == JKX_LIGHT_UNTAGGED,
+		   "JKX material tag classification changed" );
+	Check( JKXLightVisible( surface, true, true, false, false ) &&
+			   !JKXLightVisible( subgroup, true, true, false, false ) &&
+			   !JKXLightVisible( JKX_LIGHT_UNTAGGED, true, false, true, false ) &&
+			   JKXLightVisible( subgroup, false, false, false, true ),
+		   "live light groups or probe-capture bypass changed" );
 	advancedLightingTransaction_t transaction;
 	AdvancedLightingCore_Begin( transaction, true, 7, 2, 1, 4 );
 	Check( AdvancedLightingCore_Admit( transaction,
