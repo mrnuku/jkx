@@ -84,6 +84,15 @@ private:
 	uint32_t			 surfaceOffsets[ MAX_SURFACES ]; // Highest-detail LOD.
 };
 
+struct ravenRigidTag_t {
+	int	   bone			  = -1; // Source GLA bone index.
+	double origin[ 3 ]	  = { };
+	double axis[ 3 ][ 3 ] = { }; // Each row is one tag axis in native joint space.
+};
+
+// Read one Raven tag surface without including it in the exported render mesh.
+bool ReadRavenRigidTag( const glmView_t &mesh, const glaView_t &skeleton, int surfaceIndex, ravenRigidTag_t &out );
+
 struct ravenSkinEntry_t {
 	char surface[ 64 ];
 	char shader[ 256 ];
