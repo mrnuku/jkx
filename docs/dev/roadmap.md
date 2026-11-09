@@ -2399,7 +2399,14 @@ area meshes are outside the current import path.
   chatter clips are expanded to signed 16-bit PCM for OpenAL. Release
   checks verified exact expanded sample values, unchanged frame counts
   and rates, and rejection of an overwrite.
-  Sentry combat behavior and the five Base spawns still need implementation.
+  The native sentry now uses the SDK flying AI with a saved power-up, burst,
+  exposed and recharge cycle. It uses the authored muzzle joints and hover
+  and shield cues. In a sealed Release room at medium difficulty it spawned
+  with 187 health and fired two seven-shot bursts. Player health dropped from
+  100 to 61 by the final sample. The fixture compiled without leaks, but the
+  AAS builder rejected the sentry bounds for `aas48`, so flight routing is
+  unqualified. Shield reflection, DEMP interruption, death effects, save/load
+  behavior and the five Base spawn bindings remain open.
   The scripted guards' retail `nav_turret_death` callback now translates.
   The Release output clears the actor's use and pain callbacks before the
   authored wait and parameterized movement. The native actor supports
