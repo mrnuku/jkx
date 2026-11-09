@@ -988,6 +988,26 @@ bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, cons
 			out.Text( "}\n" );
 			continue;
 		}
+		if ( runner.mouseSpawner ) {
+			out.Text( "{\n\"classname\" \"jkx_mouse_spawner\"\n\"name\" \"q3_mouse_spawner_" );
+			out.Integer( runner.sourceEntity );
+			out.Text( "\"\n\"q3_source_entity\" \"" );
+			out.Integer( runner.sourceEntity );
+			out.Text( "\"\n\"jkx_source_targetname\" \"" );
+			out.Text( runner.targetName );
+			out.Text( "\"\n\"jkx_mouse_alias\" \"" );
+			out.Text( runner.scriptTargetName );
+			out.Text( "\"\n\"jkx_source_spawn_script\" \"" );
+			out.Text( runner.sourceScript );
+			out.Text( "\"\n\"jkx_spawn_function\" \"jkx_icarus_base_mouse_spawn\"\n\"angle\" \"" );
+			out.Scalar( runner.actorYaw );
+			out.Text( "\"\n" );
+			out.VectorKey( "origin", runner.origin );
+			if ( !out.Text( "}\n" ) ) {
+				return false;
+			}
+			continue;
+		}
 		if ( runner.actorKind != MAP_ACTOR_NONE ) {
 			const bool cockpitActor =
 				runner.actorKind == MAP_ACTOR_CINEMATIC_JAN || runner.actorKind == MAP_ACTOR_CINEMATIC_KYLE;

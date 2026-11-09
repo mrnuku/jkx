@@ -761,7 +761,10 @@ public:
 	void					SetInfluenceLevel( int level );
  	int						GetInfluenceLevel( void ) { return influenceActive; };
 	void					SetPrivateCameraView( idCamera *camView );
-	idCamera *				GetPrivateCameraView( void ) const { return privateCameraView; }
+	idCamera *				GetPrivateCameraView( void ) const { return privateCameraView;
+	}
+
+	void ClearJKXRemoteMouse( );
 	void					StartFxFov( float duration  );
  	void					UpdateHudWeapon( int displayWeapon=-1 );
 #ifdef _XENON
@@ -1185,6 +1188,7 @@ private:
 	void					CrashLand( const idVec3 &oldOrigin, const idVec3 &oldVelocity );
 	void					BobCycle( const idVec3 &pushVelocity );
 	void					EvaluateControls( void );
+	void ApplyJKXRemoteMouseInput( );
 	void					AdjustSpeed( void );
 	float					OpenQ4_SwimSpeed( void );		// openQ4: swimming is its own gait
 	void					AdjustBodyAngles( void );
@@ -1275,6 +1279,7 @@ private:
 	void StopJK2ForceGrip( );
 	void Event_JKXSetActor( const char *field, float value );
 	void Event_JKXGetArmor( );
+	void Event_JKXSetViewEntity( const char *target );
 
 	void					Event_SetExtraProjPassEntity( idEntity* _extraProjPassEntity );
 	void					Event_DamageEffect			( const char *damageDefName, idEntity* _damageFromEnt  );

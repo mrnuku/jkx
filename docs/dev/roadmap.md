@@ -2279,6 +2279,15 @@ area meshes are outside the current import path.
   `machine_break`. This checks the switch sequence without qualifying the walking
   route. Missing workers, effect targets and moving-beam aliases still produce
   diagnostics during the sequence.
+  A Release diagnostic in retail Base placed Kyle at the mouse station and
+  used the normal controls to take over the spawned droid, drive it through
+  trigger 645, open door 241 and return to Kyle with jump. The station was
+  reached by diagnostic teleport, so this covers the puzzle interaction and
+  door wiring within the retail map. The cyclical `mousezaps` electricity and
+  sound remain deferred. Their authored targets do not deal damage or control
+  the station or door.
+  A separate sealed fixture checked rejection of player contact, droid wall
+  collision, save/load in remote view, and one replacement after lethal damage.
   The five Base coolant volumes share the authored `c_hurt` alias. A Release
   fixture verified three health damage per tick, the one-second cooldown,
   relay deactivation and reactivation, and removal on shutdown.

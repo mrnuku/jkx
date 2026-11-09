@@ -467,6 +467,7 @@ static bool FormatActorSet( const icarusView_t &script, const icarusInstruction_
 	const bool health = AsciiEqual( field, "set_health" );
 	const bool aim	  = AsciiEqual( field, "set_aim" );
 	const bool armor  = AsciiEqual( field, "set_armor" );
+	const bool moveSpeed	= AsciiEqual( field, "set_walkspeed" ) || AsciiEqual( field, "set_runspeed" );
 	const bool saberOffense = AsciiEqual( field, "set_saber_offense" );
 	const bool saberReset	= AsciiEqual( field, "set_saber_throw" ) || AsciiEqual( field, "set_saber_defense" );
 	if ( AsciiEqual( field, "set_lockyaw" ) ) {
@@ -515,8 +516,8 @@ static bool FormatActorSet( const icarusView_t &script, const icarusInstruction_
 		if ( !( value >= 0.0f && value <= maximumRank ) || value != float( int( value ) ) ) {
 			return false;
 		}
-	} else if ( health || aim || armor || AsciiEqual( field, "set_visrange" ) || AsciiEqual( field, "set_earshot" ) ||
-				AsciiEqual( field, "set_followdist" ) ) {
+	} else if ( health || aim || armor || moveSpeed || AsciiEqual( field, "set_visrange" ) ||
+				AsciiEqual( field, "set_earshot" ) || AsciiEqual( field, "set_followdist" ) ) {
 		if ( operand.type != 6 ) {
 			return false;
 		}
@@ -524,7 +525,7 @@ static bool FormatActorSet( const icarusView_t &script, const icarusInstruction_
 		float		   authored;
 		memcpy( &authored, &bits, sizeof( authored ) );
 		if ( !( authored >= ( health || aim ? 1.0f : 0.0f ) && authored <= ( health ? 100000.0f : 65536.0f ) ) ||
-			 ( aim && authored >= 6.0f ) || ( armor && authored > 65535.0f ) ) {
+			 ( aim && authored >= 6.0f ) || ( armor && authored > 65535.0f ) || ( moveSpeed && authored > 2000.0f ) ) {
 			return false;
 		}
 		value = health || aim || armor ? float( int( authored ) ) : authored;
@@ -927,6 +928,8 @@ static bool FormatLookTarget( const icarusView_t &script, const icarusInstructio
 	const char *event = NULL;
 	if ( AsciiEqual( field, "set_viewtarget" ) ) {
 		event = "jkxViewTarget";
+	} else if ( AsciiEqual( field, "set_viewentity" ) ) {
+		event = "jkxSetViewEntity";
 	} else if ( AsciiEqual( field, "set_watchtarget" ) ) {
 		event = "jkxWatchTarget";
 	} else if ( AsciiEqual( field, "set_look_target" ) ) {
@@ -1759,6 +1762,7 @@ static bool WriteIcarusLinkedScript( const icarusView_t &script, const char *ste
 					   "#ifndef JKX_NATIVE_LOOK_TARGET_EVENT\n#define JKX_NATIVE_LOOK_TARGET_EVENT\n"
 					   "scriptEvent float jkxLookTarget( string target );\n"
 					   "scriptEvent float jkxViewTarget( string target );\n"
+					   "scriptEvent float jkxSetViewEntity( string target );\n"
 					   "scriptEvent float jkxWatchTarget( string target );\n#endif\n"
 					   "#ifndef JKX_NATIVE_OBJECTIVE_EVENT\n#define JKX_NATIVE_OBJECTIVE_EVENT\n"
 					   "scriptEvent float jkxObjective( string id, float action );\n#endif\n"

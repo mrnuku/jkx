@@ -97,6 +97,7 @@ struct mapScriptRunner_t {
 	int	  shaderEndFrame;
 	bool  usableCallback;
 	bool  slidingDoor;
+	bool			   mouseSpawner;
 	bool			 fixedBeam;
 	float			 fixedBeamEndpoint[ 3 ];
 	int				 fixedBeamDamage;

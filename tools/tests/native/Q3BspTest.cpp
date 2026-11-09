@@ -726,6 +726,33 @@ static void TestBaseCoolantHurt( ) {
 			   strstr( actorMap, "\"anyTouch\" \"1\"\n\"jkx_actor_touch\" \"1\"" ) != NULL &&
 			   strstr( actorMap, "\"noClient\"" ) == NULL,
 		   "Flagless Base trigger must accept players and NPCs and retain one-shot dispatch" );
+
+	mapScriptRunner_t mouse[ 2 ] = { };
+	mouse[ 0 ].sourceEntity		 = 644;
+	mouse[ 0 ].mouseSpawner		 = true;
+	mouse[ 0 ].actorYaw			 = 360;
+	memcpy( mouse[ 0 ].targetName, "nextmouse", sizeof( "nextmouse" ) );
+	memcpy( mouse[ 0 ].scriptTargetName, "mouse", sizeof( "mouse" ) );
+	memcpy( mouse[ 0 ].sourceScript, "scripts/kejim_base/mouse_spawn.ibi",
+			sizeof( "scripts/kejim_base/mouse_spawn.ibi" ) );
+	mouse[ 1 ].sourceEntity	  = 645;
+	mouse[ 1 ].triggerModel	  = 1;
+	mouse[ 1 ].triggerNPCOnly = true;
+	mouse[ 1 ].wait			  = 4.0f;
+	memcpy( mouse[ 1 ].relayTarget, "mouse_door2", sizeof( "mouse_door2" ) );
+	settings.scriptRunners	   = mouse;
+	settings.scriptRunnerCount = 2;
+	testFile_t mouseOutput;
+	Check( WriteCollisionMap( bsp, 0, mouseOutput, settings, report ), "Base mouse circuit export failed" );
+	mouseOutput.bytes.Append( 0 );
+	const char *mouseMap = reinterpret_cast<const char *>( mouseOutput.bytes.Ptr( ) );
+	Check( strstr( mouseMap, "\"classname\" \"jkx_mouse_spawner\"\n\"name\" \"q3_mouse_spawner_644\"" ) != NULL &&
+			   strstr( mouseMap, "\"jkx_source_targetname\" \"nextmouse\"\n\"jkx_mouse_alias\" \"mouse\"" ) != NULL &&
+			   strstr( mouseMap, "\"jkx_spawn_function\" \"jkx_icarus_base_mouse_spawn\"" ) != NULL &&
+			   strstr( mouseMap, "\"name\" \"q3_trigger_645\"" ) != NULL &&
+			   strstr( mouseMap, "\"jkx_source_target\" \"mouse_door2\"\n\"wait\" \"4\"" ) != NULL &&
+			   strstr( mouseMap, "\"noClient\" \"1\"\n\"jkx_npc_touch\" \"1\"" ) != NULL,
+		   "Base mouse circuit lost its actor alias, respawn callback or NPC-only door trigger" );
 }
 
 static void TestBaseSecurityBinding( ) {
@@ -2809,6 +2836,50 @@ static void TestIcarusMoveTagParameter( ) {
 		   "invalid Raven mover parameter did not report its source instruction" );
 }
 
+static void TestIcarusMouseEvents( ) {
+	unsigned char	  bytes[ 256 ] = { 73, 66, 73, 0, 195, 245, 200, 63 };
+	const char *const fields[]	   = { "SET_VIEWENTITY", "SET_VIEWENTITY", "SET_WALKSPEED", "SET_RUNSPEED" };
+	const char *const targets[]	   = { "mouse", "NULL" };
+	const float		  speeds[]	   = { 180, 300 };
+	int				  offset	   = 8;
+	for ( int i = 0; i < 4; ++i ) {
+		PutInt( bytes + offset, 26 );
+		PutInt( bytes + offset + 4, 2 );
+		offset += 9;
+		const int length = int( strlen( fields[ i ] ) ) + 1;
+		PutInt( bytes + offset, 4 );
+		PutInt( bytes + offset + 4, length );
+		memcpy( bytes + offset + 8, fields[ i ], length );
+		offset += 8 + length;
+		if ( i < 2 ) {
+			const int targetLength = int( strlen( targets[ i ] ) ) + 1;
+			PutInt( bytes + offset, 4 );
+			PutInt( bytes + offset + 4, targetLength );
+			memcpy( bytes + offset + 8, targets[ i ], targetLength );
+			offset += 8 + targetLength;
+		} else {
+			PutInt( bytes + offset, 6 );
+			PutInt( bytes + offset + 4, 4 );
+			PutFloat( bytes + offset + 8, speeds[ i - 2 ] );
+			offset += 12;
+		}
+	}
+	icarusView_t		view;
+	icarusTranslation_t translation;
+	testFile_t			output;
+	Check( view.Open( bytes, offset ) && WriteIcarusScript( view, "mouse_events", &output, translation ) &&
+			   translation.instructions == 4,
+		   "ICARUS mouse control and movement setters did not translate" );
+	output.bytes.Append( 0 );
+	const char *script = reinterpret_cast<const char *>( output.bytes.Ptr( ) );
+	Check( strstr( script, "scriptEvent float jkxSetViewEntity( string target );" ) != NULL &&
+			   strstr( script, "owner.jkxSetViewEntity( \"mouse\" )" ) != NULL &&
+			   strstr( script, "owner.jkxSetViewEntity( \"NULL\" )" ) != NULL &&
+			   strstr( script, "owner.jkxSetActor( \"SET_WALKSPEED\", 180 )" ) != NULL &&
+			   strstr( script, "owner.jkxSetActor( \"SET_RUNSPEED\", 300 )" ) != NULL,
+		   "ICARUS mouse events lost their owner, movement speed or clear operation" );
+}
+
 static void TestIcarusViewTarget( ) {
 	unsigned char bytes[ 224 ] = { 73, 66, 73, 0, 195, 245, 200, 63 };
 	const char	 *fields[]	   = { "SET_VIEWTARGET", "SET_LOOK_TARGET", "SET_WATCHTARGET", "SET_WATCHTARGET" };
@@ -3622,6 +3693,7 @@ int main( int argc, char **argv ) {
 	TestIcarusLiteralLoop( );
 	TestIcarusEnemy( );
 	TestIcarusMoveTagParameter( );
+	TestIcarusMouseEvents( );
 	TestIcarusViewTarget( );
 	TestIcarusNamedNavGoal( );
 	TestIcarusYaw( );

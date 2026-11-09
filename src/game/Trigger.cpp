@@ -679,7 +679,8 @@ void idTrigger_Multi::Event_Touch( idEntity *other, trace_t *trace ) {
 	if ( ( npcOnly || spawnArgs.GetBool( "jkx_actor_touch" ) ) && gameLocal.world != NULL && !gameLocal.isMultiplayer &&
 		 idStr::Icmp( gameLocal.world->spawnArgs.GetString( "jkx_title" ), "jk2" ) == 0 ) {
 		const char *requiredName = spawnArgs.GetString( "jkx_npc_touch_name" );
-		if ( ( !other->IsType( idAI::Type ) && ( npcOnly || !other->IsType( idPlayer::Type ) ) ) ||
+		const bool	npc			 = other->IsType( idAI::Type ) || other->IsType( idJKXMouseDroid::Type );
+		if ( ( !npc && ( npcOnly || !other->IsType( idPlayer::Type ) ) ) ||
 			 ( requiredName[ 0 ] != '\0' &&
 			   idStr::Icmp( requiredName, other->spawnArgs.GetString( "jkx_source_script_targetname" ) ) != 0 ) ) {
 			return;
