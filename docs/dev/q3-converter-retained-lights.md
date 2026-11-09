@@ -144,6 +144,11 @@ With `jk2-runners`, the opt-in pass also exports the two verified emitting
 panels on Kejim Post's exit ramp. Their projectors bind to the native mover,
 preserve the panel-local shape, and use dynamic shadows. The static trim
 passes are skipped for these projectors because the ramp changes position.
+An isolated retail Release check moved the ramp from X=5288 to X=4808.
+Both projectors maintained the same local offsets at rest, mid-travel, and
+at the destination. The `shadowOpt 1` compile produced zero precomputed shadow
+triangles for this scene, so it did not provide a static-shadow comparison.
+
 Other moving emitters and sky emission remain unsupported. The emission
 tag records provenance in the map. The renderer recognizes the
 generated material namespace and applies the following live-view controls.
