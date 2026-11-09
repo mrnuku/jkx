@@ -2197,6 +2197,12 @@ area meshes are outside the current import path.
   looting. The native fixture covers the source binding. A Release interaction
   fixture verified E gating, one drop, save/reload, native pickup, consumption,
   and one-shot unlock. The retail ambush and remaining Base encounter stay open.
+  Base keys 2–4 preserve distinct inventory identities and their authored
+  activation gates. The second and third officers enter play on their source
+  aliases and use native death drops. The fourth key uses a pickup released by
+  the explosion alias at the corpse location. Retail conversion and offline
+  gates passed. Runtime checks, exact officer scripts, corpse presentation and
+  the upstream machine sequence remain open.
   A Release fixture for the ambush's held-fire command verified native
   projectile damage without enemy acquisition and confirmed that firing stops
   on release. Movement-facing translation is covered offline. The authored

@@ -1222,6 +1222,14 @@ idItem::Event_Trigger
 ================
 */
 void idItem::Event_Trigger( idEntity *activator ) {
+	if ( spawnArgs.GetBool( "jkx_show_on_release" ) && spawnArgs.GetBool( "triggerFirst" ) ) {
+		if ( !canPickUp ) {
+			canPickUp = true;
+			Show( );
+		}
+		return;
+	}
+
 	if ( !canPickUp && spawnArgs.GetBool( "triggerFirst" ) ) {
 		canPickUp = true;
 		return;

@@ -97,6 +97,8 @@ struct mapScriptRunner_t {
 	bool  slidingDoor;
 	bool  scriptedMover;
 	bool			 baseSecurityPanel;
+	int				 securityKey;
+	bool			 securityKeyRelease;
 	bool			 hologram;
 	bool  referenceTag;
 	bool			 lookPoint;
