@@ -1817,10 +1817,13 @@ profiles where appropriate; no wholesale merge or unmeasured lighting reset.
   unsupported instructions before promoting output. Windows Release translated
   retail `scenario2` and `mousie1`, and reported the first unsupported opcode
   in `crystals_down`. The canonical JKX module adds a single-player JK2 USE
-  event that dispatches to entities with matching source aliases. The hidden
-  SDK fixture selected the new DLL and loaded collision, then timed out before
-  the script verification marker. In-game execution, entity wiring and the
-  remaining translation operations are open.
+  event that dispatches to entities with matching source aliases. The isolated
+  Windows fixture compiles retail `scenario2` into a native map script and
+  verifies activation of all three SDK receivers through the selected JKX DLL.
+  Reproduce it with `tools/tests/jkx_icarus_use.py` after the native scene
+  fixture. The hidden client may need to be stopped after the activation
+  and map-load markers. Retail entity wiring, WAIT execution and the remaining
+  translation operations are open.
   Preserve the working reference runtime, local retail installations and saves.
   Keep layout-only and semantic changes distinguishable. No full rebuild,
   mod-runtime or campaign qualification is implied by the formatting foundation.
