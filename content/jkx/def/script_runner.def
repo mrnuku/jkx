@@ -71,3 +71,8 @@ entityDef jkx_damage_fixed_beam {
 	"noDifficultyScale" "1"
 	"noDynamicProtection" "1"
 }
+
+entityDef jkx_mouse_spawner {
+	"spawnclass" "idJKXMouseSpawner"
+	"noclipmodel" "1"
+}

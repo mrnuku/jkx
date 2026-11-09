@@ -371,6 +371,7 @@ const idEventDef EV_Player_RefillAmmo( "refillAmmo" );
 const idEventDef EV_Player_SetExtraProjPassEntity( "setExtraProjPassEntity", "E" );
 const idEventDef EV_Player_SetArmor( "setArmor", "f" );
 const idEventDef EV_Player_JKXGetArmor( "jkxGetArmor", NULL, 'f' );
+static const idEventDef EV_Player_JKXSetViewEntity( "jkxSetViewEntity", "s", 'd' );
 const idEventDef EV_Player_DamageEffect( "damageEffect", "sE" );
 const idEventDef EV_Player_AllowFallDamage( "allowFallDamage", "d" );
 
@@ -455,6 +456,7 @@ CLASS_DECLARATION( idActor, idPlayer )
 	EVENT( EV_Player_SetArmor,				idPlayer::Event_SetArmor )
 	EVENT( AI_JKXSetActor, idPlayer::Event_JKXSetActor )
 	EVENT( EV_Player_JKXGetArmor, idPlayer::Event_JKXGetArmor )
+	EVENT( EV_Player_JKXSetViewEntity, idPlayer::Event_JKXSetViewEntity )
 	// RAVEN END;
 	EVENT( EV_Player_SetExtraProjPassEntity,idPlayer::Event_SetExtraProjPassEntity )
 //MCG: direct damage
@@ -11205,6 +11207,7 @@ void idPlayer::Think( void ) {
 		weapon->SetPushVelocity( physicsObj.GetPushedLinearVelocity() );
 	}
 
+	ApplyJKXRemoteMouseInput( );
 	EvaluateControls();
 
 
@@ -11643,6 +11646,7 @@ idPlayer::Killed
 ==================
 */
 void idPlayer::Killed( idEntity *inflictor, idEntity *attacker, int damage, const idVec3 &dir, int location ) {
+	ClearJKXRemoteMouse( );
 	float delay;
 
 	assert( !gameLocal.isClient );
@@ -12367,6 +12371,9 @@ idPlayer::SetPrivateCameraView
 ====================
 */
 void idPlayer::SetPrivateCameraView( idCamera *camView ) {
+	if ( camView != privateCameraView ) {
+		ClearJKXRemoteMouse( );
+	}
 	privateCameraView = camView;
 	if ( camView ) {
 		StopFiring();
@@ -14383,6 +14390,94 @@ void idPlayer::Event_JKXSetActor( const char *field, float value ) {
 		Event_JKXSetActorUnsupported( field, value );
 		return;
 	}
+	idThread::ReturnInt( 1 );
+}
+
+void idPlayer::ClearJKXRemoteMouse( ) {
+	if ( privateCameraView == NULL || !privateCameraView->IsType( idJKXMouseCamera::Type ) ) {
+		return;
+	}
+	idJKXMouseCamera *camera = static_cast<idJKXMouseCamera *>( privateCameraView );
+	idEntity		 *mouse	 = camera->GetMouse( );
+	if ( mouse != NULL ) {
+		static_cast<idJKXMouseDroid *>( mouse )->ClearRemoteCommand( );
+	}
+	privateCameraView = NULL;
+	SetViewAngles( camera->GetReturnAngles( ) );
+	camera->PostEventMS( &EV_Remove, 0 );
+	spawnArgs.SetInt( "jkx_remote_mouse_exit_until", gameLocal.time + 500 );
+}
+
+void idPlayer::ApplyJKXRemoteMouseInput( ) {
+	if ( privateCameraView != NULL && privateCameraView->IsType( idJKXMouseCamera::Type ) ) {
+		idJKXMouseCamera *camera = static_cast<idJKXMouseCamera *>( privateCameraView );
+		idEntity		 *mouse	 = camera->GetMouse( );
+		if ( mouse == NULL || mouse->health <= 0 || health <= 0 || spectating || gameLocal.GetCamera( ) != NULL ||
+			 usercmd.upmove > 0 ) {
+			ClearJKXRemoteMouse( );
+		} else {
+			camera->UpdateCommand( usercmd );
+		}
+	} else if ( gameLocal.time >= spawnArgs.GetInt( "jkx_remote_mouse_exit_until" ) ) {
+		return;
+	}
+	usercmd.forwardmove = 0;
+	usercmd.rightmove	= 0;
+	usercmd.upmove		= 0;
+	usercmd.buttons &= BUTTON_MLOOK;
+	oldFlags = usercmd.flags;
+}
+
+void idPlayer::Event_JKXSetViewEntity( const char *target ) {
+	if ( !IsJK2ForceWorld( ) ) {
+		idThread::ReturnInt( 0 );
+		return;
+	}
+	if ( idStr::Icmp( target, "NULL" ) == 0 || idStr::Icmp( target, "none" ) == 0 ) {
+		ClearJKXRemoteMouse( );
+		idThread::ReturnInt( 1 );
+		return;
+	}
+	idJKXMouseDroid *mouse = NULL;
+	for ( int i = 0; target[ 0 ] != '\0' && i < gameLocal.num_entities; ++i ) {
+		idEntity *entity = gameLocal.entities[ i ];
+		if ( entity != NULL && entity->IsType( idJKXMouseDroid::Type ) && entity->health > 0 && !entity->IsHidden( ) &&
+			 idStr::Icmp( entity->spawnArgs.GetString( "jkx_source_script_targetname" ), target ) == 0 ) {
+			mouse = static_cast<idJKXMouseDroid *>( entity );
+			break;
+		}
+	}
+	idJKXMouseCamera *currentCamera = NULL;
+	if ( privateCameraView != NULL && privateCameraView->IsType( idJKXMouseCamera::Type ) ) {
+		currentCamera = static_cast<idJKXMouseCamera *>( privateCameraView );
+	}
+	if ( mouse == NULL || health <= 0 || spectating || gameLocal.GetCamera( ) != NULL ||
+		 ( privateCameraView != NULL && currentCamera == NULL ) ) {
+		gameLocal.Warning( "JKX_VIEW_ENTITY_UNAVAILABLE on '%s' (target '%s')", GetName( ), target );
+		idThread::ReturnInt( 0 );
+		return;
+	}
+	if ( currentCamera != NULL && mouse == currentCamera->GetMouse( ) ) {
+		idThread::ReturnInt( 1 );
+		return;
+	}
+	ClearJKXRemoteMouse( );
+	idDict args;
+	args.SetBool( "noclipmodel", true );
+	args.SetBool( "cinematic", true );
+	args.SetVector( "origin", mouse->GetPhysics( )->GetOrigin( ) );
+	idEntity *camera = gameLocal.SpawnEntityType( *idJKXMouseCamera::Type, &args );
+	if ( camera == NULL ) {
+		gameLocal.Warning( "JKX_VIEW_ENTITY_CAMERA_FAILED on '%s'", GetName( ) );
+		idThread::ReturnInt( 0 );
+		return;
+	}
+	idJKXMouseCamera *remoteCamera = static_cast<idJKXMouseCamera *>( camera );
+	remoteCamera->Initialize( mouse, viewAngles, usercmd );
+	// Keep Kyle visible, solid, and vulnerable at the console.
+	privateCameraView = remoteCamera;
+	StopFiring( );
+	physicsObj.SetLinearVelocity( vec3_origin );
 	idThread::ReturnInt( 1 );
 }
 

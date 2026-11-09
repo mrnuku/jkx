@@ -768,6 +768,43 @@ private:
 	idEntityPtr<idEntity> damageOwner;
 };
 
+class idJKXMouseDroid : public idEntity {
+public:
+	CLASS_PROTOTYPE( idJKXMouseDroid );
+
+	idJKXMouseDroid( );
+	void Spawn( );
+	void Save( idSaveGame *savefile ) const;
+	void Restore( idRestoreGame *savefile );
+	void Think( ) override;
+	void Killed( idEntity *inflictor, idEntity *attacker, int damage, const idVec3 &dir, int location ) override;
+	void SetRemoteCommand( float yaw, float forward, float right, bool run );
+	void ClearRemoteCommand( );
+
+private:
+	void Event_JKXSetActor( const char *field, float value );
+
+	idPhysics_Monster physicsObj;
+	idVec3			  remoteVelocity;
+	float			  walkSpeed;
+	float			  runSpeed;
+	int				  remoteCommandTime;
+};
+
+class idJKXMouseSpawner : public idEntity {
+public:
+	CLASS_PROTOTYPE( idJKXMouseSpawner );
+
+	void Spawn( );
+	void Save( idSaveGame *savefile ) const;
+	void Restore( idRestoreGame *savefile );
+
+private:
+	void Event_Activate( idEntity *activator );
+
+	idEntityPtr<idJKXMouseDroid> liveMouse;
+};
+
 class idJKXTripMine : public idEntity {
 public:
 	CLASS_PROTOTYPE( idJKXTripMine );

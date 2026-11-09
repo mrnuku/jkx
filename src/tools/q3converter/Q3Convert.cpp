@@ -1232,6 +1232,7 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 	int					  triggerCount	 = 0;
 	int					  deferredRelays = 0;
 	int					  usableCount	 = 0;
+	int					  mouseSpawnerCount		 = 0;
 	int					  fixedBeamCount		 = 0;
 	int					  janCount		 = 0;
 	int					  cinematicActorCount	 = 0;
@@ -1333,10 +1334,11 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 		const bool ambushGlass = index == 302 && classname != NULL && entities.Equal( *classname, "func_glass" );
 		const bool baseTripMine = index == 211 && classname != NULL && entities.Equal( *classname, "misc_trip_mine" ) &&
 								  pointName != NULL && entities.Equal( *pointName, "trip1" );
+		const bool mouseSpawner = index == 644 && classname != NULL && entities.Equal( *classname, "NPC_Droid_Mouse" );
 		if ( !relay && !trigger && !usable && !door && !breakable && !jan && !cockpitKyle && !shuttleGuard &&
 			 additionalKey == 0 && !ambushGlass && !baseTripMine && !baseAmbushGuard && !coolantHurt &&
 			 !baseSecurityPanel && !baseSecurityOfficer && !emplaced && !refTag && !cameraTrackCorner && !lookPoint &&
-			 !cockpitSpeaker && !sourceBeam && !scriptedMover && !crystalMover && navGoalSize == 0 &&
+			 !cockpitSpeaker && !sourceBeam && !mouseSpawner && !scriptedMover && !crystalMover && navGoalSize == 0 &&
 			 ( classname == NULL || !entities.Equal( *classname, "target_scriptrunner" ) ) ) {
 			continue;
 		}
@@ -1490,6 +1492,47 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 			}
 			runners.entries.Append( runner );
 			++baseSecurityCount;
+			continue;
+		}
+		if ( mouseSpawner ) {
+			const entityString_t *spawn		  = entities.Find( index, "spawnscript" );
+			const entityString_t *deathTarget = entities.Find( index, "NPC_target" );
+			if ( count != -1 || flags != 0 || runner.delay != 0 || runner.wait != 0 || callback[ 0 ] != '\0' ||
+				 strcmp( runner.targetName, "nextmouse" ) != 0 || runner.scriptTargetName[ 0 ] != '\0' ||
+				 entities.Find( index, "origin" ) == NULL || spawn == NULL ||
+				 !entities.Equal( *spawn, "kejim_base/mouse_spawn" ) || deathTarget == NULL ||
+				 !entities.Equal( *deathTarget, runner.targetName ) ||
+				 !RunnerText( entities, index, "NPC_targetname", runner.scriptTargetName,
+							  sizeof( runner.scriptTargetName ) ) ||
+				 strcmp( runner.scriptTargetName, "mouse" ) != 0 ||
+				 !entities.Scalar( index, "angle", runner.actorYaw, found ) || !found ||
+				 fileSystem->ReadFile( "def/jkx_base_mouse.def", NULL ) <= 0 ||
+				 fileSystem->ReadFile( "models/q3convert/jkx_base_mouse.lwo", NULL ) <= 0 ) {
+				common->Warning( "q3Convert: deferred Base mouse spawner %d (source contract or asset bundle)", index );
+				continue;
+			}
+			idStr::Copynz( runner.sourceScript, "scripts/kejim_base/mouse_spawn.ibi", sizeof( runner.sourceScript ) );
+			assetReference_t	reference;
+			icarusView_t		view;
+			icarusTranslation_t result = { };
+			translated.Clear( false );
+			if ( !assets.Find( runner.sourceScript, reference ) || !assets.Read( reference, bytes, 1024 ) ||
+				 !view.Open( bytes.Ptr( ), bytes.Num( ) ) || view.Count( ) != 4 ||
+				 !WriteIcarusScript( view, "base_mouse_spawn", &translated, result ) ) {
+				common->Warning( "q3Convert: deferred Base mouse spawn script (opcode %u at byte %d)", result.opcode,
+								 result.offset );
+				continue;
+			}
+			const uint64_t scriptWork = uint64_t( bytes.Num( ) ) * 3;
+			const int	   length	  = translated.Length( );
+			if ( scriptWork > work || length > RUNNER_SCRIPT_LIMIT - runners.script.Length( ) ||
+				 runners.script.Write( translated.GetDataPtr( ), length ) != length ) {
+				return false;
+			}
+			work -= scriptWork;
+			runner.mouseSpawner = true;
+			runners.entries.Append( runner );
+			++mouseSpawnerCount;
 			continue;
 		}
 		if ( shuttleGuard || baseAmbushGuard ) {
@@ -2368,7 +2411,7 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 	common->Printf( "q3Convert: prepared %d native JK2 script runners, %d deferred\n",
 					runners.entries.Num( ) - relayCount - triggerCount - usableCount - navGoalCount - janCount -
 						cinematicActorCount - cockpitSpeakerCount - shuttleGuardCount - baseAmbushGuardCount -
-						baseSecurityCount - fixedBeamCount,
+						baseSecurityCount - fixedBeamCount - mouseSpawnerCount,
 					deferred );
 	common->Printf( "q3Convert: prepared %d native JK2 point relays, %d deferred\n", relayCount, deferredRelays );
 	common->Printf( "q3Convert: prepared %d native JK2 brush triggers\n", triggerCount );
@@ -2379,6 +2422,7 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 	common->Printf( "q3Convert: prepared %d native JK2 Base ambush guards\n", baseAmbushGuardCount );
 	common->Printf( "q3Convert: prepared %d native JK2 Base security entities\n", baseSecurityCount );
 	common->Printf( "q3Convert: prepared %d native JK2 cockpit speakers\n", cockpitSpeakerCount );
+	common->Printf( "q3Convert: prepared %d native JK2 Base mouse spawners\n", mouseSpawnerCount );
 	common->Printf( "q3Convert: prepared %d native JK2 fixed beams\n", fixedBeamCount );
 	common->Printf( "q3Convert: prepared %d native JK2 toggled brush entities\n", usableCount );
 	return true;
@@ -4960,6 +5004,30 @@ static void ExportJK2BaseSecurity( const char *base ) {
 	common->Warning( "q3Convert: JK2 Base security bundle failed; incomplete owned outputs removed" );
 }
 
+static void ExportJK2BaseMouse( const char *base ) {
+	const idStr output = "def/jkx_base_mouse.def";
+	if ( fileSystem->ReadFile( output, NULL ) >= 0 || fileSystem->ReadFile( output + ".pending", NULL ) >= 0 ) {
+		common->Warning( "q3Convert: Base mouse bundle output already exists" );
+		return;
+	}
+	idList<idStr> owned;
+	const char	  definition[] = "entityDef jkx_mouse_droid\n{\n"
+								 "\"spawnclass\" \"idJKXMouseDroid\"\n"
+								 "\"model\" \"models/q3convert/jkx_base_mouse.lwo\"\n"
+								 "\"mins\" \"-8 -8 0\"\n"
+								 "\"maxs\" \"8 8 16\"\n"
+								 "\"health\" \"10\"\n}\n";
+	if ( ExportStaticMd3( base, "models/players/mouse/lower.md3", "jkx_base_mouse", &owned ) &&
+		 PublishGeneratedFile( output, definition, sizeof( definition ) - 1 ) ) {
+		common->Printf( "q3Convert: exported native JK2 Base mouse bundle\n" );
+		return;
+	}
+	for ( int i = 0; i < owned.Num( ); ++i ) {
+		fileSystem->RemoveFileChecked( owned[ i ] );
+	}
+	common->Warning( "q3Convert: JK2 Base mouse bundle failed; incomplete owned outputs removed" );
+}
+
 static void ProcAreaInfo( const idCmdArgs &args ) {
 	const char				*crcArg = args.Argv( 3 );
 	char					*end;
@@ -5292,6 +5360,10 @@ static void ExportFixedBeamAsset( const char *base ) {
 }
 
 void Convert_f( const idCmdArgs &args ) {
+	if ( args.Argc( ) == 3 && idStr::Icmp( args.Argv( 1 ), "jk2-base-mouse" ) == 0 ) {
+		ExportJK2BaseMouse( args.Argv( 2 ) );
+		return;
+	}
 	if ( args.Argc( ) == 3 && idStr::Icmp( args.Argv( 1 ), "fixed-beam-assets" ) == 0 ) {
 		ExportFixedBeamAsset( args.Argv( 2 ) );
 		return;
@@ -5476,6 +5548,7 @@ void Convert_f( const idCmdArgs &args ) {
 		common->Printf( "q3Convert jk2-bridge-actors <retail base directory>\n" );
 		common->Printf( "q3Convert jk2-shuttle-guards <retail base directory>\n" );
 		common->Printf( "q3Convert jk2-base-security <retail base directory>\n" );
+		common->Printf( "q3Convert jk2-base-mouse <retail base directory>\n" );
 		common->Printf( "q3Convert jk2-base-crystal <retail base directory>\n" );
 		common->Printf( "q3Convert jk2-base-cinematic-crystal <retail base directory>\n" );
 		common->Printf( "q3Convert fixed-beam-assets <retail base directory>\n" );
