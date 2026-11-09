@@ -118,4 +118,21 @@ The volume covers the source world with the same padding as ambient. Invalid
 definitions fail conversion, and unsupported `q3map_sunExt` is reported.
 The Windows Release scene fixture verifies a zenith sun direction, native
 material binding, and deduplication of identical authored directives.
-Surface emission, offline ray trimming and visual calibration remain open.
+
+Append `surface-lights` to an asset-bound world scene command to emit one
+projector per non-sky emitting world surface. The converter uses
+`q3map_surfacelight`, chooses `q3map_lightimage` or the first usable stage
+image, and averages source RGB separately from the visible material.
+The projector uses an area-weighted position and normal, a footprint in the
+surface tangent frame, and an apex behind the panel. Range is
+`clamp(sqrt(intensity * area / pi), 64, 4096)`. Native RGB uses image RGB
+times `intensity / 510`. Appending the option after `trim-spots` or
+`trim-lights` applies the same offline cap fit to these projectors.
+The Windows Release fixture verifies the image-derived RGB and separate
+panel and apex origins, then compiles the sealed scene with `shadowOpt 1`.
+
+The opt-in pass currently handles world geometry. It reports unsupported sky
+emission and does not yet convert transformed or moving emitters. The
+emission tag records provenance in the map. Renderer filtering, historical
+side-plane containment, attenuation calibration and in-game validation
+remain open.

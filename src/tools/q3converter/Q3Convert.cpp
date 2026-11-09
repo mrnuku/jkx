@@ -54,14 +54,15 @@ static void SkyHash( const idList<unsigned char> &bytes, char hash[ 65 ] ) {
 	hash[ 64 ] = '\0';
 }
 
-static bool ReadSkyImage( assetSet_t &assets, const assetReference_t &reference, uint64_t available,
-						  idList<unsigned char> &encoded, idList<byte> &pixels, int &edge, uint64_t &work,
-						  uint64_t &peak, uint64_t &imageWork, const materialSettings_t &settings ) {
+static bool ReadSourcePixels( assetSet_t &assets, const assetReference_t &reference, uint64_t available,
+							  idList<unsigned char> &encoded, idList<byte> &pixels, int &width, int &height,
+							  uint64_t &work, uint64_t &peak, uint64_t &imageWork,
+							  const materialSettings_t &settings ) {
 	encoded.Clear( );
 	pixels.Clear( );
 	const uint64_t limit = available < 64u * 1024u * 1024u ? available : 64u * 1024u * 1024u;
 	if ( !assets.Read( reference, encoded, limit ) || assets.Diagnostic( ).references > work ) {
-		common->Warning( "q3Convert: sky image read failed or exceeded its work budget: %s", reference.name );
+		common->Warning( "q3Convert: source image read failed or exceeded its work budget: %s", reference.name );
 		return false;
 	}
 	work -= assets.Diagnostic( ).references;
@@ -71,8 +72,6 @@ static bool ReadSkyImage( assetSet_t &assets, const assetReference_t &reference,
 	limits.cancelled   = settings.limits.cancelled;
 	limits.context	   = settings.limits.context;
 	imageDecodeDiagnostic_t diagnostic;
-	int						width	= 0;
-	int						height	= 0;
 	const int				length	= int( strlen( reference.name ) );
 	bool					decoded = false;
 	if ( length >= 4 && idStr::Icmp( reference.name + length - 4, ".jpg" ) == 0 ) {
@@ -80,16 +79,31 @@ static bool ReadSkyImage( assetSet_t &assets, const assetReference_t &reference,
 	} else if ( length >= 4 && idStr::Icmp( reference.name + length - 4, ".tga" ) == 0 ) {
 		decoded = R_DecodeTgaMemory( encoded.Ptr( ), encoded.Num( ), pixels, width, height, limits, diagnostic );
 	} else {
-		common->Warning( "q3Convert: unsupported sky image encoding: %s", reference.name );
+		common->Warning( "q3Convert: unsupported source image encoding: %s", reference.name );
 		return false;
 	}
 	imageWork -= diagnostic.work;
 	if ( diagnostic.peakWorkingBytes > peak ) {
 		peak = diagnostic.peakWorkingBytes;
 	}
-	if ( !decoded || width != height ) {
-		common->Warning( "q3Convert: sky image decode failed or is not square (%d x %d, error %d): %s", width, height,
-						 int( diagnostic.error ), reference.name );
+	if ( !decoded ) {
+		common->Warning( "q3Convert: source image decode failed (error %d): %s", int( diagnostic.error ),
+						 reference.name );
+	}
+	return decoded;
+}
+
+static bool ReadSkyImage( assetSet_t &assets, const assetReference_t &reference, uint64_t available,
+						  idList<unsigned char> &encoded, idList<byte> &pixels, int &edge, uint64_t &work,
+						  uint64_t &peak, uint64_t &imageWork, const materialSettings_t &settings ) {
+	int width  = 0;
+	int height = 0;
+	if ( !ReadSourcePixels( assets, reference, available, encoded, pixels, width, height, work, peak, imageWork,
+							settings ) ) {
+		return false;
+	}
+	if ( width != height ) {
+		common->Warning( "q3Convert: sky image is not square (%d x %d): %s", width, height, reference.name );
 		return false;
 	}
 	edge = width;
@@ -793,7 +807,8 @@ static bool ExportMap( const bspView_t &bsp, const unsigned char *sourceBytes, i
 					   uint64_t extraHeld = 0, uint64_t remainingWork = 64u * 1024u * 1024u,
 					   uint64_t remainingOutput = 512u * 1024u * 1024u, const mapFog_t *fogs = NULL, int fogCount = 0,
 					   const sunLight_t *suns = NULL, int sunCount = 0, const lightRaySettings_t *pointTrim = NULL,
-					   const lightRaySettings_t *spotTrim = NULL ) {
+					   const lightRaySettings_t *spotTrim = NULL, const mapSurfaceLight_t *surfaceLights = NULL,
+					   int surfaceLightCount = 0 ) {
 	entitySettings_t entitySettings;
 	entitySettings.limits.maximumReferences = remainingWork;
 	if ( extraHeld >= entitySettings.limits.memoryLimit ) {
@@ -851,6 +866,8 @@ static bool ExportMap( const bspView_t &bsp, const unsigned char *sourceBytes, i
 	settings.startCount = starts.Num( );
 	settings.fogs		   = fogs;
 	settings.fogCount	   = fogCount;
+	settings.surfaceLights	   = surfaceLights;
+	settings.surfaceLightCount = surfaceLightCount;
 	settings.suns			 = suns;
 	settings.sunCount		 = sunCount;
 	settings.structuralCells = materials != NULL;
@@ -1121,9 +1138,185 @@ static bool CollectSunLights( const shaderView_t &source, int shader, const bspM
 	return true;
 }
 
+static const int MAX_SURFACE_LIGHTS = 8192;
+
+struct surfaceEmission_t {
+	float  intensity = 0;
+	idVec3 color	 = idVec3( 1, 1, 1 );
+};
+
+static bool ReadSurfaceEmission( assetSet_t &assets, const shaderView_t &shader, int index, const char *name,
+								 const materialSettings_t &settings, uint64_t &work, uint64_t &imageWork,
+								 surfaceEmission_t &emission ) {
+	const int directive = shader.FindDirective( index, -1, "q3map_surfacelight" );
+	if ( directive < 0 ) {
+		return true;
+	}
+	const shaderDirective_t *line = shader.Directive( directive );
+	if ( line->tokenCount != 2 || !shader.Number( line->firstToken + 1, emission.intensity ) ||
+		 emission.intensity < 0 ) {
+		return false;
+	}
+	char	  image[ 512 ];
+	const int lightImage = shader.FindDirective( index, -1, "q3map_lightimage" );
+	if ( lightImage >= 0 ) {
+		const shaderDirective_t *imageLine = shader.Directive( lightImage );
+		if ( imageLine->tokenCount != 2 || !shader.CopyToken( imageLine->firstToken + 1, image, sizeof( image ) ) ) {
+			return false;
+		}
+	} else {
+		idStr::Copynz( image, name, sizeof( image ) );
+		const shaderRecord_t *record = shader.Shader( index );
+		for ( int i = 0; i < record->directiveCount; ++i ) {
+			if ( work == 0 ) {
+				return false;
+			}
+			--work;
+			const shaderDirective_t *stage = shader.Directive( record->firstDirective + i );
+			if ( stage->stage >= 0 && stage->tokenCount >= 2 &&
+				 ( shader.Equal( stage->firstToken, "map" ) || shader.Equal( stage->firstToken, "clampmap" ) ) &&
+				 !shader.Equal( stage->firstToken + 1, "$lightmap" ) ) {
+				if ( !shader.CopyToken( stage->firstToken + 1, image, sizeof( image ) ) ) {
+					return false;
+				}
+				break;
+			}
+		}
+	}
+	if ( emission.intensity == 0 || idStr::Icmp( image, "$identitylight" ) == 0 ) {
+		return true;
+	}
+	assetReference_t reference;
+	if ( !assets.Image( image, reference ) ) {
+		common->Warning( "q3Convert: missing surface emission image '%s'", image );
+		return false;
+	}
+	if ( reference.builtin ) {
+		return true;
+	}
+	idList<unsigned char> encoded;
+	idList<byte>		  pixels;
+	int					  width	 = 0;
+	int					  height = 0;
+	uint64_t			  peak	 = 0;
+	if ( !ReadSourcePixels( assets, reference, settings.limits.memoryLimit, encoded, pixels, width, height, work, peak,
+							imageWork, settings ) ) {
+		return false;
+	}
+	const int count = pixels.Num( ) / 4;
+	if ( count == 0 || uint64_t( count ) > imageWork ) {
+		return false;
+	}
+	imageWork -= uint64_t( count );
+	uint64_t sum[ 3 ] = { };
+	for ( int i = 0; i < count; ++i ) {
+		if ( ( i & 1023 ) == 0 && settings.limits.cancelled != NULL &&
+			 settings.limits.cancelled( settings.limits.context ) ) {
+			return false;
+		}
+		for ( int channel = 0; channel < 3; ++channel ) {
+			sum[ channel ] += pixels[ i * 4 + channel ];
+		}
+	}
+	for ( int channel = 0; channel < 3; ++channel ) {
+		emission.color[ channel ] = float( double( sum[ channel ] ) / ( 255.0 * count ) );
+	}
+	return true;
+}
+
+static bool BuildSurfaceLight( const surfaceMesh_t &mesh, const surfaceEmission_t &emission,
+							   mapSurfaceLight_t &light ) {
+	idVec3 weightedOrigin( 0, 0, 0 );
+	idVec3 weightedNormal( 0, 0, 0 );
+	idVec3 largestNormal( 0, 0, 0 );
+	idVec3 tangent( 0, 0, 0 );
+	float  area	   = 0;
+	float  largest = 0;
+	for ( int i = 0; i < mesh.indices.Num( ); i += 3 ) {
+		const meshVertex_t &a = mesh.vertices[ mesh.indices[ i ] ];
+		const meshVertex_t &b = mesh.vertices[ mesh.indices[ i + 1 ] ];
+		const meshVertex_t &c = mesh.vertices[ mesh.indices[ i + 2 ] ];
+		const idVec3		origin( a.xyz[ 0 ], a.xyz[ 1 ], a.xyz[ 2 ] );
+		const idVec3		ab			 = idVec3( b.xyz[ 0 ], b.xyz[ 1 ], b.xyz[ 2 ] ) - origin;
+		const idVec3		ac			 = idVec3( c.xyz[ 0 ], c.xyz[ 1 ], c.xyz[ 2 ] ) - origin;
+		idVec3				normal		 = ac.Cross( ab );
+		const float			triangleArea = normal.Normalize( ) * 0.5f;
+		if ( triangleArea <= 0.000001f ) {
+			continue;
+		}
+		const idVec3 authored( a.normal[ 0 ] + b.normal[ 0 ] + c.normal[ 0 ],
+							   a.normal[ 1 ] + b.normal[ 1 ] + c.normal[ 1 ],
+							   a.normal[ 2 ] + b.normal[ 2 ] + c.normal[ 2 ] );
+		if ( normal * authored < 0 ) {
+			normal = -normal;
+		}
+		area += triangleArea;
+		weightedOrigin += ( origin + ( ab + ac ) / 3.0f ) * triangleArea;
+		weightedNormal += normal * triangleArea;
+		if ( triangleArea > largest ) {
+			largest		   = triangleArea;
+			largestNormal  = normal;
+			const float t1 = b.st[ 1 ] - a.st[ 1 ];
+			const float t2 = c.st[ 1 ] - a.st[ 1 ];
+			tangent		   = ab * t2 - ac * t1;
+		}
+	}
+	if ( !( area > 0 ) || !bspView_t::FloatIsFinite( area ) ) {
+		return false;
+	}
+	const idVec3 center = weightedOrigin / area;
+	if ( weightedNormal.Normalize( ) < area * 0.01f ) {
+		weightedNormal = largestNormal;
+	}
+	tangent -= weightedNormal * ( tangent * weightedNormal );
+	if ( tangent.Normalize( ) < 0.00001f ) {
+		const idVec3 reference = fabsf( weightedNormal.z ) > 0.99f ? idVec3( 0, 1, 0 ) : idVec3( 0, 0, 1 );
+		tangent				   = weightedNormal.Cross( reference );
+		tangent.Normalize( );
+	}
+	const idVec3 up			   = tangent.Cross( weightedNormal );
+	float		 halfWidth	   = 0.5f;
+	float		 halfHeight	   = 0.5f;
+	float		 forwardExtent = 0;
+	for ( int i = 0; i < mesh.indices.Num( ); ++i ) {
+		const meshVertex_t &vertex = mesh.vertices[ mesh.indices[ i ] ];
+		const idVec3		offset = idVec3( vertex.xyz[ 0 ], vertex.xyz[ 1 ], vertex.xyz[ 2 ] ) - center;
+		halfWidth				   = fmaxf( halfWidth, fabsf( tangent * offset ) + 0.01f );
+		halfHeight				   = fmaxf( halfHeight, fabsf( up * offset ) + 0.01f );
+		forwardExtent			   = fmaxf( forwardExtent, weightedNormal * offset );
+	}
+	const float range =
+		float( fmin( 4096, fmax( 64, sqrt( double( emission.intensity ) * area / 3.141592653589793 ) ) ) );
+	const float start = forwardExtent + 1;
+	if ( !( start < range ) ) {
+		return false;
+	}
+	light.sourceSurface			= mesh.sourceSurface;
+	light.projector.nearDepth	= range + start;
+	light.projector.targetDepth = range + start;
+	light.projector.farDepth	= range * 2;
+	for ( int axis = 0; axis < 3; ++axis ) {
+		light.projector.origin[ axis ]	  = center[ axis ] - weightedNormal[ axis ] * range;
+		light.origin[ axis ]			  = center[ axis ];
+		light.projector.direction[ axis ] = weightedNormal[ axis ];
+		light.projector.target[ axis ]	  = weightedNormal[ axis ] * light.projector.targetDepth;
+		light.projector.start[ axis ]	  = light.projector.target[ axis ];
+		light.projector.end[ axis ]		  = weightedNormal[ axis ] * light.projector.farDepth;
+		light.projector.right[ axis ]	  = tangent[ axis ] * halfWidth;
+		light.projector.up[ axis ]		  = up[ axis ] * halfHeight;
+		light.color[ axis ]				  = emission.color[ axis ] * ( emission.intensity / 510.0f );
+		if ( !bspView_t::FloatIsFinite( light.projector.origin[ axis ] ) ||
+			 !bspView_t::FloatIsFinite( light.projector.right[ axis ] ) ||
+			 !bspView_t::FloatIsFinite( light.projector.up[ axis ] ) ) {
+			return false;
+		}
+	}
+	return true;
+}
+
 static void ExportLitScene( const bspView_t &bsp, const unsigned char *bytes, int modelIndex, const char *stem,
 							const char *retailBase, const lightRaySettings_t *pointTrim,
-							const lightRaySettings_t *spotTrim ) {
+							const lightRaySettings_t *spotTrim, bool emitSurfaces ) {
 	bspModel_t model;
 	if ( !bsp.ReadModel( modelIndex, model ) ) {
 		return;
@@ -1133,7 +1326,10 @@ static void ExportLitScene( const bspView_t &bsp, const unsigned char *bytes, in
 		uint64_t( shaderCount + 16 ) * ( sizeof( idStr ) * 2 + sizeof( const char * ) + sizeof( int ) * 2 );
 	const uint64_t fogBudget = uint64_t( 1024 + 16 ) * sizeof( mapFog_t );
 	const uint64_t baseHeld	 = uint64_t( bsp.FileBytes( ) ) + tableBudget + fogBudget +
-							   uint64_t( MAX_SCENE_SUNS + 16 ) * sizeof( sunLight_t ) + 262144;
+							   uint64_t( MAX_SCENE_SUNS + 16 ) * sizeof( sunLight_t ) + 262144 +
+							   ( emitSurfaces ? uint64_t( shaderCount + 16 ) * sizeof( surfaceEmission_t ) +
+													uint64_t( MAX_SURFACE_LIGHTS + 16 ) * sizeof( mapSurfaceLight_t )
+											  : 0 );
 	bspSettings_t  limits;
 	if ( baseHeld >= limits.memoryLimit || strlen( stem ) > 200 ) {
 		common->Warning( "q3Convert: scene input/table budget or material namespace limit exceeded" );
@@ -1156,6 +1352,11 @@ static void ExportLitScene( const bspView_t &bsp, const unsigned char *bytes, in
 	idList<int>			 surfaceKeys;
 	idList<mapFog_t>	 fogs;
 	idList<sunLight_t>	 suns;
+	idList<surfaceEmission_t> emissions;
+	idList<mapSurfaceLight_t> surfaceLights;
+	if ( emitSurfaces ) {
+		emissions.SetNum( shaderCount );
+	}
 	names.SetNum( shaderCount );
 	implicitKeys.SetNum( shaderCount );
 	bindings.SetNum( shaderCount );
@@ -1264,6 +1465,18 @@ static void ExportLitScene( const bspView_t &bsp, const unsigned char *bytes, in
 				success = false;
 				break;
 			}
+			if ( emitSurfaces && file != NULL ) {
+				if ( ( shader.surfaceFlags & raven::SURF_SKY ) != 0 ) {
+					if ( file->view.FindDirective( definition->shader, -1, "q3map_surfacelight" ) >= 0 ) {
+						common->Warning( "q3Convert: sky surface emission is unsupported for '%s'", shader.name );
+					}
+				} else if ( !ReadSurfaceEmission( assets, file->view, definition->shader, shader.name, fogSettings,
+												  remainingWork, remainingImageWork, emissions[ i ] ) ) {
+					common->Warning( "q3Convert: invalid or unavailable surface emission for '%s'", shader.name );
+					success = false;
+					break;
+				}
+			}
 			if ( definition == NULL ) {
 				char key[ 512 ];
 				if ( ( shader.surfaceFlags & raven::SURF_SKY ) != 0 || !archiveView_t::Normalize( shader.name, key ) ) {
@@ -1318,20 +1531,74 @@ static void ExportLitScene( const bspView_t &bsp, const unsigned char *bytes, in
 			}
 		}
 	}
+	if ( success && emitSurfaces ) {
+		for ( int i = 0; i < model.surfaceCount && success; ++i ) {
+			bspSurface_t surface;
+			if ( remainingWork == 0 || !bsp.ReadSurface( model.firstSurface + i, surface ) ) {
+				success = false;
+				break;
+			}
+			--remainingWork;
+			if ( surface.type == 4 || used[ surface.shader ] != 1 || emissions[ surface.shader ].intensity == 0 ) {
+				continue;
+			}
+			const uint64_t	   held = baseHeld + PathMemory( owned ) + nameStorage + keyStorage;
+			geometrySettings_t geometry;
+			if ( held >= geometry.limits.memoryLimit || surfaceLights.Num( ) >= MAX_SURFACE_LIGHTS ) {
+				common->Warning( "q3Convert: surface emitter memory or count limit exceeded" );
+				success = false;
+				break;
+			}
+			geometry.limits.memoryLimit -= size_t( held - uint64_t( bsp.FileBytes( ) ) );
+			geometry.limits.maximumReferences = remainingWork;
+			surfaceMesh_t		 mesh;
+			geometryDiagnostic_t diagnostic;
+			if ( !DecodeSurface( bsp, model.firstSurface + i, geometry, mesh, diagnostic ) ) {
+				common->Warning( "q3Convert: cannot decode emitting surface %d", model.firstSurface + i );
+				success = false;
+				break;
+			}
+			remainingWork -= diagnostic.referencesProcessed;
+			const uint64_t footprintWork = uint64_t( mesh.indices.Num( ) ) * 2;
+			if ( footprintWork > remainingWork ) {
+				success = false;
+				break;
+			}
+			remainingWork -= footprintWork;
+			mapSurfaceLight_t light;
+			if ( !BuildSurfaceLight( mesh, emissions[ surface.shader ], light ) ) {
+				common->Warning( "q3Convert: cannot fit emitting surface %d", mesh.sourceSurface );
+				success = false;
+				break;
+			}
+			if ( spotTrim != NULL ) {
+				projectorTrim_t trim;
+				if ( !TrimProjectorDepth( bsp, model, *spotTrim, geometry.limits, remainingWork, light.projector,
+										  trim ) ) {
+					common->Warning( "q3Convert: surface trim trace failed for surface %d", mesh.sourceSurface );
+					success = false;
+					break;
+				}
+			}
+			surfaceLights.Append( light );
+		}
+		emissions.Clear( );
+	}
 	if ( success ) {
 		for ( int i = 0; i < shaderCount; ++i ) {
 			bindings[ i ] = names[ i ].IsEmpty( ) ? NULL : names[ i ].c_str( );
 		}
 		const uint64_t held = tableBudget + PathMemory( owned ) + nameStorage + keyStorage +
 							  uint64_t( fogs.NumAllocated( ) ) * sizeof( mapFog_t ) +
-							  uint64_t( suns.NumAllocated( ) ) * sizeof( sunLight_t ) + 262144;
+							  uint64_t( suns.NumAllocated( ) ) * sizeof( sunLight_t ) +
+							  uint64_t( surfaceLights.NumAllocated( ) ) * sizeof( mapSurfaceLight_t ) + 262144;
 		if ( uint64_t( owned.Num( ) ) > remainingWork ) {
 			success = false;
 		} else {
 			remainingWork -= uint64_t( owned.Num( ) );
-			success =
-				ExportMap( bsp, bytes, modelIndex, stem, true, bindings.Ptr( ), bindings.Num( ), held, remainingWork,
-						   remainingOutput, fogs.Ptr( ), fogs.Num( ), suns.Ptr( ), suns.Num( ), pointTrim, spotTrim );
+			success = ExportMap( bsp, bytes, modelIndex, stem, true, bindings.Ptr( ), bindings.Num( ), held,
+								 remainingWork, remainingOutput, fogs.Ptr( ), fogs.Num( ), suns.Ptr( ), suns.Num( ),
+								 pointTrim, spotTrim, surfaceLights.Ptr( ), surfaceLights.Num( ) );
 		}
 	}
 	if ( !success ) {
@@ -1344,6 +1611,9 @@ static void ExportLitScene( const bspView_t &bsp, const unsigned char *bytes, in
 	common->Printf( "q3Convert: lit scene bound %d native materials; visibility, lighting quality and campaign remain "
 					"unqualified\n",
 					generated );
+	if ( emitSurfaces ) {
+		common->Printf( "q3Convert: emitted %d world surface projectors\n", surfaceLights.Num( ) );
+	}
 }
 
 void Convert_f( const idCmdArgs &args ) {
@@ -1362,16 +1632,19 @@ void Convert_f( const idCmdArgs &args ) {
 	const bool fogInfo	  = idStr::Icmp( args.Argv( 1 ), "fog-info" ) == 0;
 	const bool lightsInfo = idStr::Icmp( args.Argv( 1 ), "lights-info" ) == 0;
 	const int  argc		  = args.Argc( );
-	const bool trimOption = scene && argc == 9;
+	const bool emitSurfaces =
+		scene && ( argc == 7 || argc == 10 ) && idStr::Icmp( args.Argv( argc - 1 ), "surface-lights" ) == 0;
+	const bool trimOption = scene && ( argc == 9 || ( argc == 10 && emitSurfaces ) );
 	const bool trimBoth	  = trimOption && idStr::Icmp( args.Argv( 6 ), "trim-lights" ) == 0;
 	const bool trimPoints = trimBoth || ( trimOption && idStr::Icmp( args.Argv( 6 ), "trim-points" ) == 0 );
 	const bool trimSpots  = trimBoth || ( trimOption && idStr::Icmp( args.Argv( 6 ), "trim-spots" ) == 0 );
 	const bool validArgs = trimPoints || trimSpots || ( ( modelOnly || collision || scene || extract ) && argc == 5 ) ||
-						   ( scene && argc == 6 ) || ( lightsInfo && argc == 3 ) || ( fogInfo && argc == 4 );
+						   ( scene && ( argc == 6 || ( argc == 7 && emitSurfaces ) ) ) || ( lightsInfo && argc == 3 ) ||
+						   ( fogInfo && argc == 4 );
 	if ( !validArgs ) {
 		common->Printf( "q3Convert model|collision|scene <OS BSP path> <model index> <output stem>\n" );
 		common->Printf( "q3Convert scene <OS BSP path> <model index> <output stem> <retail base directory> "
-						"[trim-points|trim-spots|trim-lights <spacing> <reference depth>]\n" );
+						"[trim-points|trim-spots|trim-lights <spacing> <reference depth>] [surface-lights]\n" );
 		common->Printf( "q3Convert extract <OS PK3 path> <logical member> <output stem>\n" );
 		common->Printf( "q3Convert shader-info <OS shader source path>\n" );
 		common->Printf( "q3Convert lights-info <OS BSP path>\n" );
@@ -1480,6 +1753,10 @@ void Convert_f( const idCmdArgs &args ) {
 	if ( !modelOnly ) {
 		if ( scene && argc >= 6 ) {
 			lightRaySettings_t trim;
+			if ( emitSurfaces && model != 0 ) {
+				common->Warning( "q3Convert: surface-lights requires world model 0" );
+				return;
+			}
 			if ( trimPoints || trimSpots ) {
 				char *spacingEnd;
 				char *depthEnd;
@@ -1492,7 +1769,7 @@ void Convert_f( const idCmdArgs &args ) {
 				}
 			}
 			ExportLitScene( bsp, bytes.Ptr( ), model, args.Argv( 4 ), args.Argv( 5 ), trimPoints ? &trim : NULL,
-							trimSpots ? &trim : NULL );
+							trimSpots ? &trim : NULL, emitSurfaces );
 			return;
 		}
 		ExportMap( bsp, bytes.Ptr( ), model, args.Argv( 4 ), scene );

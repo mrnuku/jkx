@@ -9,6 +9,7 @@ namespace q3converter {
 class retainedLightSet_t;
 struct ambientLight_t;
 struct sunLight_t;
+struct mapSurfaceLight_t;
 struct lightRaySettings_t;
 enum mapError_t {
 	MAP_OK,
@@ -50,6 +51,8 @@ struct mapSettings_t {
 	int						  sunCount		  = 0;
 	const lightRaySettings_t *pointTrim		  = NULL;
 	const lightRaySettings_t *spotTrim		  = NULL;
+	const mapSurfaceLight_t	 *surfaceLights		= NULL;
+	int						  surfaceLightCount = 0;
 };
 
 struct mapStart_t {

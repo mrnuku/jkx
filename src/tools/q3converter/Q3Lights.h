@@ -86,6 +86,13 @@ struct lightProjector_t {
 	float farDepth;
 };
 
+struct mapSurfaceLight_t {
+	int				 sourceSurface;
+	float			 origin[ 3 ];
+	lightProjector_t projector;
+	float			 color[ 3 ];
+};
+
 struct projectorTrim_t {
 	int	 rays	 = 0;
 	bool trimmed = false;
