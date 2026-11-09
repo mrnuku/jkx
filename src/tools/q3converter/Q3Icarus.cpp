@@ -399,18 +399,19 @@ static bool FormatActorSet( const icarusView_t &script, const icarusInstruction_
 	if ( !script.ReadMember( instruction, 1, operand ) ) {
 		return false;
 	}
-	int value;
-	if ( AsciiEqual( field, "set_health" ) ) {
+	float	   value;
+	const bool health = AsciiEqual( field, "set_health" );
+	if ( health || AsciiEqual( field, "set_visrange" ) || AsciiEqual( field, "set_earshot" ) ) {
 		if ( operand.type != 6 ) {
 			return false;
 		}
 		const uint32_t bits = ReadU32( operand.data );
 		float		   authored;
 		memcpy( &authored, &bits, sizeof( authored ) );
-		if ( !( authored >= 1.0f && authored <= 100000.0f ) ) {
+		if ( !( authored >= ( health ? 1.0f : 0.0f ) && authored <= ( health ? 100000.0f : 65536.0f ) ) ) {
 			return false;
 		}
-		value = int( authored );
+		value = health ? float( int( authored ) ) : authored;
 	} else {
 		const char *text = operand.Text( );
 		if ( text == NULL ) {
@@ -424,7 +425,8 @@ static bool FormatActorSet( const icarusView_t &script, const icarusInstruction_
 		} else {
 			if ( !AsciiEqual( field, "set_running" ) && !AsciiEqual( field, "set_walking" ) &&
 				 !AsciiEqual( field, "set_look_for_enemies" ) && !AsciiEqual( field, "set_chase_enemies" ) &&
-				 !AsciiEqual( field, "set_dontfire" ) ) {
+				 !AsciiEqual( field, "set_dontfire" ) && !AsciiEqual( field, "set_ignorealerts" ) &&
+				 !AsciiEqual( field, "set_no_combat_talk" ) ) {
 				return false;
 			}
 			if ( !AsciiEqual( text, "true" ) && !AsciiEqual( text, "false" ) ) {
@@ -433,8 +435,13 @@ static bool FormatActorSet( const icarusView_t &script, const icarusInstruction_
 			value = AsciiEqual( text, "true" ) ? 1 : 0;
 		}
 	}
-	idStr::snPrintf( line, sizeof( line ), "\tif ( !owner.jkxSetActor( \"%s\", %d ) ) { return%s; }\n", field, value,
-					 taskBody ? " 0" : "" );
+	idStr::snPrintf( line, sizeof( line ), "\tif ( !owner.jkxSetActor( \"%s\", %.9g ) ) { return%s; }\n", field,
+					 double( value ), taskBody ? " 0" : "" );
+	for ( char *at = line; *at != '\0'; ++at ) {
+		if ( *at == ',' && at[ 1 ] >= '0' && at[ 1 ] <= '9' ) {
+			*at = '.';
+		}
+	}
 	return true;
 }
 

@@ -3636,6 +3636,9 @@ void idAI::UpdateChatter ( void ) {
 	
 	// Skip first chatter
 	if ( enemy.ent ) {
+		if ( spawnArgs.GetBool( "jkx_no_combat_talk" ) ) {
+			return;
+		}
 		chatter		= "lipsync_chatter_combat";
 		chatterRate = chatterRateCombat;
 	} else {
@@ -3663,6 +3666,9 @@ idAI::HeardSound
 =====================
 */
 idEntity *idAI::HeardSound( int ignore_team ){
+	if ( spawnArgs.GetBool( "jkx_ignore_alerts" ) ) {
+		return NULL;
+	}
 	// check if we heard any sounds in the last frame
 	idActor	*actor = gameLocal.GetAlertActor();
 	if ( actor && ( !ignore_team || ( ReactionTo( actor ) & ATTACK_ON_SIGHT ) ) && gameLocal.InPlayerPVS( this ) ) 	{
@@ -4761,6 +4767,7 @@ idEntity *idAI::FindEnemy ( bool inFov, bool forceNearest, float maxDistSqr ){
 	awareRangeSqr	 = Square ( combat.awareRange );
 	enemyRangeSqr	 = enemy.ent ? Square ( enemy.range ) : Square ( combat.attackRange[1] );
 	origin			 = GetEyePosition ( );
+	const bool jkxLimitedSight = spawnArgs.FindKey( "jkx_vis_range" ) != NULL;
 
 	// Iterate through the enemy team
 	for( actor = aiManager.GetEnemyTeam ( (aiTeam_t)team ); actor; actor = actor->teamNode.Next() ) {
@@ -4778,6 +4785,9 @@ idEntity *idAI::FindEnemy ( bool inFov, bool forceNearest, float maxDistSqr ){
 		// Calculate the distance between ourselves and our potential enemy
 		delta   = physicsObj.GetOrigin() - actor->GetPhysics()->GetOrigin();
 		distSqr = delta.LengthSqr();
+		if ( jkxLimitedSight && distSqr > Square( combat.visRange ) ) {
+			continue;
+		}
 
 		// Calculate the adjusted threat for this actor		
 		float threat = CalculateEnemyThreat ( actor );
@@ -4874,10 +4884,10 @@ bool idAI::CheckForTeammateEnemy( void ) {
 	idEntity*	teammateEnemy;
 
 	// Not looking for a new enemy.
-	if ( combat.fl.ignoreEnemies ) {
+	if ( combat.fl.ignoreEnemies || spawnArgs.GetBool( "jkx_ignore_alerts" ) ) {
 		return false;
 	}
-	
+
 	// Find an enemy from a nearby ally
 	teammateEnemy = aiManager.NearestTeammateEnemy ( this, 1000.0f, false, false, &teammate );
 	if ( !teammateEnemy || teammateEnemy == enemy.ent ) {

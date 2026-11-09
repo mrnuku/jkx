@@ -1948,8 +1948,12 @@ profiles where appropriate; no wholesale merge or unmeasured lighting reset.
   reached a script-only usable through AFFECT, switched its shader to automatic
   mode and clamped the requested frame to its authored limit. Both retail
   generator callbacks translated. The retail campaign preparation now reports
-  14 prepared runners and 70 deferred. Startup entity 124 still defers at
-  SET_IGNOREALERTS (byte 2133). The exporter now carries the authored
+  14 prepared runners and 70 deferred. Guard sight and hearing ranges,
+  alert suppression and combat chatter now translate into native actor
+  controls. The Release fixture checked the values on a native actor.
+  Retail guard placement and combat still need validation. Campaign
+  preparation now reaches SET_FUNC_USABLE_VISIBLE (byte 1803) in startup
+  entity 124. The exporter carries the authored
   player-start target in JK2 campaign scenes. Post source start 413 targets
   level_start and Base start 313 targets introscript. The native player
   start dispatches the converted alias through its normal queued spawn event,
