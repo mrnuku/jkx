@@ -746,6 +746,8 @@ bool PlanMaterial( const shaderView_t &source, int shader, const materialSetting
 		return true;
 	}
 	plan.stages.SetNum( record->stageCount );
+	const bool generator	  = record->stageCount == 4 && plan.sourceNoLightmap && plan.sourceOnlyVertexLighting &&
+								source.Equal( record->nameToken, "models/map_objects/kejim/generator" );
 	int	 kept			= 0;
 	bool opaqueLightmap = false;
 	for ( int i = record->firstStage; i < record->firstStage + record->stageCount; ++i ) {
@@ -758,6 +760,30 @@ bool PlanMaterial( const shaderView_t &source, int shader, const materialSetting
 			plan.stages.Clear( );
 			return Fail( source, diagnostic, MATERIAL_UNSUPPORTED,
 						 source.Directive( source.Stage( i )->firstDirective )->firstToken );
+		}
+		if ( generator ) {
+			const bool	lightning = kept < 3;
+			const char *image	  = kept < 2	? "gfx/misc/lightning3"
+									: kept == 2 ? "gfx/misc/lightningflash"
+												: "models/map_objects/kejim/generator";
+			if ( strcmp( stage.image, image ) != 0 || stage.environment || stage.depthWrite ||
+				 stage.blend != ( kept == 1 || kept == 2 ? MATERIAL_ADD : MATERIAL_OPAQUE ) ||
+				 stage.alphaTest != ( lightning ? MATERIAL_ALPHA_NONE : MATERIAL_ALPHA_GE128 ) ||
+				 stage.sourceLightingDiffuse == lightning ||
+				 ( lightning ? stage.frameCount != 2 || stage.oneShot ||
+								   strcmp( stage.FrameImage( 1 ), "gfx/colors/black" ) != 0
+							 : stage.animated ) ) {
+				plan.stages.Clear( );
+				return Fail( source, diagnostic, MATERIAL_UNSUPPORTED, record->nameToken );
+			}
+			// The shell overwrites lightning outside its mask. Keep the authored stage order
+			// and use ambient shading for the shell so native diffuse cannot overwrite it out of order.
+			stage.ignoreAlphaTest = lightning;
+			if ( !lightning ) {
+				++plan.approximations;
+			}
+			plan.stages[ kept++ ] = stage;
+			continue;
 		}
 		if ( strcmp( stage.image, "$lightmap" ) == 0 ) {
 			opaqueLightmap = opaqueLightmap || stage.blend == MATERIAL_OPAQUE;
@@ -1289,6 +1315,9 @@ bool WriteMaterial( const shaderView_t &source, const materialPlan_t &plan, cons
 				out.Text( "alpha " );
 				out.Scalar( stage.color[ 3 ] );
 				out.Text( "\n" );
+			}
+			if ( stage.ignoreAlphaTest ) {
+				out.Text( "ignoreAlphaTest\n" );
 			}
 			if ( stage.alphaTest == MATERIAL_ALPHA_GE128 ) {
 				out.Text( "alphaTest 0.5\n" );

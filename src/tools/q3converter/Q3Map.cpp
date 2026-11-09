@@ -1422,6 +1422,28 @@ bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, cons
 			out.Text( "}\n" );
 			continue;
 		}
+		if ( runner.staticFrameModel ) {
+			out.Text( "{\n\"classname\" \"func_static\"\n\"name\" \"q3_frame_model_" );
+			out.Integer( runner.sourceEntity );
+			out.Text( "\"\n\"q3_source_entity\" \"" );
+			out.Integer( runner.sourceEntity );
+			out.Text( "\"\n\"jkx_source_script_targetname\" \"" );
+			out.Text( runner.scriptTargetName );
+			out.Text( "\"\n\"solid\" \"1\"\n\"jkx_shader_frames\" \"1\"\n\"jkx_anim_end\" \"" );
+			out.Integer( runner.shaderEndFrame );
+			out.Text( "\"\n\"model\" \"" );
+			out.Text( runner.scriptedModel );
+			out.Text( "\"\n\"angle\" \"" );
+			out.Scalar( runner.staticFrameYaw );
+			out.Text( "\"\n" );
+			out.VectorKey( "origin", runner.origin );
+			out.VectorKey( "mins", runner.scriptedModelBounds[ 0 ] );
+			out.VectorKey( "maxs", runner.scriptedModelBounds[ 1 ] );
+			if ( !out.Text( "}\n" ) ) {
+				return false;
+			}
+			continue;
+		}
 		if ( runner.alternateModel[ 0 ] != '\0' ) {
 			out.Text( "{\n\"classname\" \"func_static\"\n\"name\" \"q3_model_toggle_" );
 			out.Integer( runner.sourceEntity );

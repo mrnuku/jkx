@@ -1497,6 +1497,10 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 											entities.Find( index, "usescript" ) == NULL;
 		const bool bridgeCrate =
 			index == 83 && classname != NULL && entities.Equal( *classname, "misc_exploding_crate" );
+		const entityString_t *sourceModel = entities.Find( index, "model" );
+		const bool generatorModel		  = classname != NULL && entities.Equal( *classname, "misc_model_breakable" ) &&
+											sourceModel != NULL &&
+											entities.Equal( *sourceModel, "models/map_objects/kejim/generator.md3" );
 		const bool usable = ( classname != NULL && entities.Equal( *classname, "func_usable" ) ) || frameStatic;
 		const bool			  door	  = classname != NULL && entities.Equal( *classname, "func_door" );
 		const bool			  breakable = classname != NULL && entities.Equal( *classname, "func_breakable" );
@@ -1607,10 +1611,10 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 														entities.Equal( *pointName, trainIdentity->alias )
 													? trainIdentity
 													: NULL;
-		if ( !relay && !trigger && !usable && !door && !breakable && !bridgeCrate && !jan && !cockpitKyle &&
-			 !cinematic2Actor && !cinematic3Actor && !shuttleGuard && additionalKey == 0 && !ambushGlass &&
-			 !baseTripMine && !baseAmbushGuard && !crystalGuard && !labMiner && !coolantHurt && !generatorHurt &&
-			 !baseSecurityPanel && !baseSecurityOfficer && !emplaced && !ceilingTurret && !refTag &&
+		if ( !relay && !trigger && !usable && !door && !breakable && !bridgeCrate && !generatorModel && !jan &&
+			 !cockpitKyle && !cinematic2Actor && !cinematic3Actor && !shuttleGuard && additionalKey == 0 &&
+			 !ambushGlass && !baseTripMine && !baseAmbushGuard && !crystalGuard && !labMiner && !coolantHurt &&
+			 !generatorHurt && !baseSecurityPanel && !baseSecurityOfficer && !emplaced && !ceilingTurret && !refTag &&
 			 !cameraTrackCorner && !lookPoint && !cockpitSpeaker && cinematicAudio == NULL && !sourceBeam &&
 			 beamTrain == NULL && !mouseSpawner && !scriptedMover && !dangerBlock && !crystalMover && !crystalCutter &&
 			 !crystalPod && navGoalSize == 0 &&
@@ -1645,6 +1649,45 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 			} else {
 				++deferred;
 			}
+			continue;
+		}
+		if ( generatorModel ) {
+			const char *model	 = "models/q3convert/jkx_base_generator.lwo";
+			float		endFrame = 0;
+			float		yaw		 = 0;
+			if ( flags != 1 || runner.scriptTargetName[ 0 ] == '\0' || runner.targetName[ 0 ] != '\0' ||
+				 callback[ 0 ] != '\0' || entities.Find( index, "health" ) != NULL ||
+				 entities.Find( index, "target" ) != NULL || !entities.Scalar( index, "endframe", endFrame, found ) ||
+				 !found || endFrame != 1 || !entities.Scalar( index, "angle", yaw, found ) ||
+				 ( yaw != 0 && yaw != 90 ) ||
+				 !entities.Vector( index, "mins", runner.scriptedModelBounds[ 0 ], found ) || !found ||
+				 !entities.Vector( index, "maxs", runner.scriptedModelBounds[ 1 ], found ) || !found ||
+				 fileSystem->ReadFile( model, NULL ) <= 0 ) {
+				common->Warning( "q3Convert: deferred generator model %d (missing asset or unsupported fields)",
+								 index );
+				++deferred;
+				continue;
+			}
+			for ( int axis = 0; axis < 3; ++axis ) {
+				if ( runner.scriptedModelBounds[ 0 ][ axis ] >= runner.scriptedModelBounds[ 1 ][ axis ] ) {
+					return false;
+				}
+			}
+			// Raven's authored collision box is world-aligned. Native clip bounds are model-local.
+			if ( yaw == 90 ) {
+				const float minX					 = runner.scriptedModelBounds[ 0 ][ 0 ];
+				const float maxX					 = runner.scriptedModelBounds[ 1 ][ 0 ];
+				runner.scriptedModelBounds[ 0 ][ 0 ] = runner.scriptedModelBounds[ 0 ][ 1 ];
+				runner.scriptedModelBounds[ 1 ][ 0 ] = runner.scriptedModelBounds[ 1 ][ 1 ];
+				runner.scriptedModelBounds[ 0 ][ 1 ] = -maxX;
+				runner.scriptedModelBounds[ 1 ][ 1 ] = -minX;
+			}
+			runner.staticFrameModel = true;
+			runner.staticFrameYaw	= yaw;
+			runner.shaderEndFrame	= int( endFrame );
+			idStr::Copynz( runner.scriptedModel, model, sizeof( runner.scriptedModel ) );
+			runners.entries.Append( runner );
+			++usableCount;
 			continue;
 		}
 		if ( bridgeCrate ) {
@@ -7155,6 +7198,10 @@ void Convert_f( const idCmdArgs &args ) {
 		ExportJK2CrystalBreak( args.Argv( 2 ) );
 		return;
 	}
+	if ( args.Argc( ) == 3 && idStr::Icmp( args.Argv( 1 ), "jk2-base-generator" ) == 0 ) {
+		ExportStaticMd3( args.Argv( 2 ), "models/map_objects/kejim/generator.md3", "jkx_base_generator" );
+		return;
+	}
 	if ( args.Argc( ) == 3 && idStr::Icmp( args.Argv( 1 ), "jk2-base-bridge-crate" ) == 0 ) {
 		ExportStaticMd3( args.Argv( 2 ), "models/map_objects/nar_shaddar/crate_xplode.md3", "jkx_base_bridge_crate" );
 		return;
@@ -7367,6 +7414,7 @@ void Convert_f( const idCmdArgs &args ) {
 		common->Printf( "q3Convert jk2-base-security <retail base directory>\n" );
 		common->Printf( "q3Convert jk2-base-mouse <retail base directory>\n" );
 		common->Printf( "q3Convert jk2-base-crystal <retail base directory>\n" );
+		common->Printf( "q3Convert jk2-base-generator <retail base directory>\n" );
 		common->Printf( "q3Convert jk2-base-bridge-crate <retail base directory>\n" );
 		common->Printf( "q3Convert jk2-base-crystal-break <retail base directory>\n" );
 		common->Printf( "q3Convert jk2-base-cutter-machine <retail base directory>\n" );
