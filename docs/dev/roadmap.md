@@ -2575,6 +2575,9 @@ area meshes are outside the current import path.
   color, with shared depth trimming. Moving and sky emitters remain open.
   Surface projectors now bind generated XY and depth attenuation images
   with black borders and stable JKX material names for runtime grouping.
+  The legacy OpenGL material pass invalidates its scissor cache before the
+  first receiver. The renderer contract checks the reset. A matched Kejim
+  capture is still needed to verify the effect on clipped world pixels.
   Live surface, untagged and subgroup switches bypass their filters during
   grid probe captures.
   World scene export can opt into largest-first overlap grouping for static
