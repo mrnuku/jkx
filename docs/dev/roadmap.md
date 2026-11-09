@@ -2148,8 +2148,13 @@ The optional ambient writer remains open.
   Raven's distance endpoints. The native fixture covers the timed join, and
   a fresh retail export advanced to Jan's `SET_LEADER NULL` at byte 539.
   The two shuttle guards now have a native skeletal asset export and map
-  bindings for their authored aliases. Patrol and combat behavior, including
-  the authored anger and death callbacks, still need runtime qualification.
+  bindings for their authored aliases. Both spawned as native AI in the quiet
+  retail replay after the missing view-pitch lookup was fixed. That probe used
+  no AAS. Patrol, combat, and the authored anger and death callbacks remain
+  open. The Release converter also exported Jan's three retail crouch clips.
+  A native translation fixture verifies that a named navigation task starts
+  at `DO`, permits intervening actions, and waits for native completion at
+  `WAIT` without launching the movement a second time.
   Full-map panel motion, audio playback and campaign handoff remain open.
   The native converter now validates and exports the opening RoQs. The
   Release fixture verified byte-identical 512×512 exports with 341 crawl
