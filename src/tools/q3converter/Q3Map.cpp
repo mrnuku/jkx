@@ -1,4 +1,5 @@
 #include "Q3Map.h"
+#include "Q3Lights.h"
 #include "Q3Surface.h"
 #include "RavenFlags.h"
 #include "../../framework/GameDirPolicy.h"
@@ -102,6 +103,19 @@ public:
 			}
 		}
 		return Text( text );
+	}
+
+	void VectorKey( const char *key, const float *values ) {
+		Text( "\"" );
+		Text( key );
+		Text( "\" \"" );
+		for ( int axis = 0; axis < 3; ++axis ) {
+			if ( axis != 0 ) {
+				Text( " " );
+			}
+			Scalar( values[ axis ] );
+		}
+		Text( "\"\n" );
 	}
 
 	bool JsonString( const entityView_t &entities, const entityString_t &value ) {
@@ -457,12 +471,66 @@ private:
 };
 } // namespace
 
+static bool WriteRetainedLight( mapWriter_t &out, const retainedLight_t &light ) {
+	out.Text( "{\n\"classname\" \"light\"\n\"name\" \"q3_light_" );
+	out.Integer( light.sourceEntity );
+	out.Text( "\"\n\"q3_source_entity\" \"" );
+	out.Integer( light.sourceEntity );
+	out.Text( "\"\n\"q3_light_style\" \"" );
+	out.Integer( light.style );
+	out.Text( "\"\n" );
+	out.VectorKey( "origin", light.origin );
+	const float black[ 3 ] = { 0, 0, 0 };
+	out.VectorKey( "_color", light.subtractive ? black : light.timeZeroColor );
+	if ( light.subtractive ) {
+		out.Text( "\"q3_subtractive\" \"1\"\n" );
+	}
+	if ( light.startOff ) {
+		out.Text( "\"start_off\" \"1\"\n" );
+	}
+	if ( light.protectedSource ) {
+		out.Text( "\"q3_light_protected\" \"1\"\n" );
+	}
+	if ( light.targetEntity < 0 ) {
+		const float radius[ 3 ] = { light.nativeRadius, light.nativeRadius, light.nativeRadius };
+		out.VectorKey( "light_radius", radius );
+	} else {
+		const float x		   = light.direction[ 0 ];
+		const float y		   = light.direction[ 1 ];
+		const float z		   = light.direction[ 2 ];
+		float		right[ 3 ] = { y, -x, 0 };
+		if ( fabsf( z ) > 0.99f ) {
+			right[ 0 ] = -z;
+			right[ 1 ] = 0;
+			right[ 2 ] = x;
+		}
+		const float length = sqrtf( right[ 0 ] * right[ 0 ] + right[ 1 ] * right[ 1 ] + right[ 2 ] * right[ 2 ] );
+		float		end[ 3 ];
+		for ( int axis = 0; axis < 3; ++axis ) {
+			right[ axis ] = ( right[ axis ] / length ) * light.targetRadius;
+			end[ axis ]	  = light.direction[ axis ] * light.nativeRadius;
+		}
+		const float up[ 3 ] = { right[ 1 ] * z - right[ 2 ] * y, right[ 2 ] * x - right[ 0 ] * z,
+								right[ 0 ] * y - right[ 1 ] * x };
+		out.VectorKey( "light_target", light.targetVector );
+		out.VectorKey( "light_right", right );
+		out.VectorKey( "light_up", up );
+		out.VectorKey( "light_start", black );
+		out.VectorKey( "light_end", end );
+		out.Text( "\"q3_source_light_target\" \"" );
+		out.Integer( light.targetEntity );
+		out.Text( "\"\n" );
+	}
+	return out.Text( "}\n" );
+}
+
 bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, const mapSettings_t &settings,
 						mapReport_t &report ) {
 	report = mapReport_t( );
 	bspModel_t model;
 	if ( ( settings.surfaceSource != NULL && settings.surfaceSource != &bsp ) || !bsp.ReadModel( modelIndex, model ) ||
 		 !ValidFogs( settings ) || !SafePath( settings.materialPrefix ) ||
+		 ( settings.retainedLights != NULL && ( modelIndex != 0 || !settings.retainedLights->IsValid( ) ) ) ||
 		 ( settings.renderModel != NULL && !SafePath( settings.renderModel ) ) || settings.startCount < 0 ||
 		 ( settings.startCount != 0 && ( settings.starts == NULL || settings.entities == NULL ) ) ||
 		 ( settings.entities != NULL &&
@@ -608,6 +676,14 @@ bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, cons
 			}
 		}
 		out.Text( "\"\n}\n" );
+	}
+	if ( settings.retainedLights != NULL ) {
+		for ( int i = 0; i < settings.retainedLights->Count( ); ++i ) {
+			if ( !Poll( settings, report ) || !WriteRetainedLight( out, *settings.retainedLights->Light( i ) ) ) {
+				return false;
+			}
+			++report.retainedLights;
+		}
 	}
 	report.sourceEntities = settings.entities != NULL ? settings.entities->Count( ) : 0;
 	for ( int i = 0; i < settings.startCount; ++i ) {

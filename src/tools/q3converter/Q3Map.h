@@ -6,6 +6,7 @@
 class idFile;
 
 namespace q3converter {
+class retainedLightSet_t;
 enum mapError_t {
 	MAP_OK,
 	MAP_BAD_INPUT,
@@ -40,6 +41,7 @@ struct mapSettings_t {
 	const mapFog_t			*fogs		= NULL;
 	int						 fogCount	= 0;
 	bool					 structuralCells = false;
+	const retainedLightSet_t *retainedLights  = NULL;
 };
 
 struct mapStart_t {
@@ -63,6 +65,7 @@ struct mapReport_t {
 	int					 playerStarts		 = 0;
 	int					 sourceEntities		 = 0;
 	int					 structuralBrushes	 = 0;
+	int					 retainedLights		 = 0;
 };
 
 // Writes a world collision map and optional zero-origin static render model.
