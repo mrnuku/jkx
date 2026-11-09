@@ -84,6 +84,7 @@ struct mapScriptRunner_t {
 	bool			 actorCinematic;
 	float			 actorYaw;
 	bool			 actorInitialCrouch;
+	bool			 actorSpawnCallback;
 	int				 actorSpawnParm1;
 	int	  navGoalSize;
 	float navGoalRadius;

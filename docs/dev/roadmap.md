@@ -2204,8 +2204,13 @@ area meshes are outside the current import path.
   starting pose using converted Stormtrooper clips. The retail conversion
   compiled with unique script aliases for all three guards. Base's first
   ambush pane now exports through the native breakable path with its solid
-  hull, one-hit clearance and authored break cue. Shards, spawn callbacks and
-  retail gameplay replay remain open.
+  hull, one-hit clearance and authored break cue. A Release diagnostic hit
+  the solid pane with a native projectile, traced through the cleared opening,
+  and confirmed it stayed cleared after save/load. Shards remain open.
+  The converter translates the crouched guard's five-instruction spawn callback
+  to native SDK script. Release build and offline translation fixtures passed.
+  The standing guards still need the authored tripmine and persistent watch
+  target. The full retail encounter remains unqualified.
   The five Base coolant volumes share the authored `c_hurt` alias. A Release
   fixture verified three health damage per tick, the one-second cooldown,
   relay deactivation and reactivation, and removal on shutdown.

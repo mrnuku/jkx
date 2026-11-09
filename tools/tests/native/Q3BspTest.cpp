@@ -2330,13 +2330,13 @@ static void TestIcarusYaw( ) {
 
 static void TestIcarusActorFlags( ) {
 	unsigned char bytes[ 512 ]		= { 73, 66, 73, 0, 195, 245, 200, 63 };
-	const char	 *fields[]			= { "SET_LEADER",		 "SET_LEADER",		"SET_IGNOREENEMIES",
-										"SET_IGNOREENEMIES", "SET_CROUCHED",	"SET_CROUCHED",
-										"SET_FIRE_WEAPON",	 "SET_FIRE_WEAPON", "SET_FACE_MOVEDIR" };
-	const char	 *values[]			= { "NULL", "none", "true", "false", "true", "false", "true", "false", "true" };
+	const char	 *fields[]			= { "SET_LEADER",		"SET_LEADER",	"SET_IGNOREENEMIES", "SET_IGNOREENEMIES",
+										"SET_CROUCHED",		"SET_CROUCHED", "SET_FIRE_WEAPON",	 "SET_FIRE_WEAPON",
+										"SET_FACE_MOVEDIR", "SET_DONT_FLEE" };
+	const char	 *values[] = { "NULL", "none", "true", "false", "true", "false", "true", "false", "true", "true" };
 	int			  offset			= 8;
 	int			  leaderValueOffset = 0;
-	for ( int i = 0; i < 9; ++i ) {
+	for ( int i = 0; i < 10; ++i ) {
 		PutInt( bytes + offset, 26 );
 		PutInt( bytes + offset + 4, 2 );
 		offset += 9;
@@ -2356,7 +2356,7 @@ static void TestIcarusActorFlags( ) {
 	icarusTranslation_t translation;
 	testFile_t			output;
 	Check( view.Open( bytes, offset ) && WriteIcarusScript( view, "actor_flags", &output, translation ) &&
-			   translation.instructions == 9,
+			   translation.instructions == 10,
 		   "ICARUS leader clearing and enemy-ignore flags did not translate" );
 	output.bytes.Append( 0 );
 	const char *script = reinterpret_cast<const char *>( output.bytes.Ptr( ) );
@@ -2368,7 +2368,8 @@ static void TestIcarusActorFlags( ) {
 			   strstr( script, "owner.jkxSetActor( \"SET_CROUCHED\", 0 )" ) != NULL &&
 			   strstr( script, "owner.jkxSetActor( \"SET_FIRE_WEAPON\", 1 )" ) != NULL &&
 			   strstr( script, "owner.jkxSetActor( \"SET_FIRE_WEAPON\", 0 )" ) != NULL &&
-			   strstr( script, "owner.jkxSetActor( \"SET_FACE_MOVEDIR\", 1 )" ) != NULL,
+			   strstr( script, "owner.jkxSetActor( \"SET_FACE_MOVEDIR\", 1 )" ) != NULL &&
+			   strstr( script, "owner.jkxSetActor( \"SET_DONT_FLEE\", 1 )" ) != NULL,
 		   "ICARUS actor flag mapping changed" );
 	memcpy( bytes + leaderValueOffset, "ky\"e", 4 );
 	testFile_t invalid;
