@@ -1812,8 +1812,15 @@ profiles where appropriate; no wholesale merge or unmeasured lighting reset.
   Retail Post has 119 unique roots and 120 reachable scripts (2,726 blocks).
   Base has 76 roots and 79 reachable scripts (1,578 blocks). Neither walk
   reported missing or invalid scripts or unresolved RUN instructions.
-  Dynamically computed callbacks, source-to-SDK translation and execution
-  remain open.
+  `q3Convert icarus-translate` now emits native functions for straight-line
+  literal USE and PRINT, and numeric or literal randomized WAIT. It rejects
+  unsupported instructions before promoting output. Windows Release translated
+  retail `scenario2` and `mousie1`, and reported the first unsupported opcode
+  in `crystals_down`. The canonical JKX module adds a single-player JK2 USE
+  event that dispatches to entities with matching source aliases. The hidden
+  SDK fixture selected the new DLL and loaded collision, then timed out before
+  the script verification marker. In-game execution, entity wiring and the
+  remaining translation operations are open.
   Preserve the working reference runtime, local retail installations and saves.
   Keep layout-only and semantic changes distinguishable. No full rebuild,
   mod-runtime or campaign qualification is implied by the formatting foundation.
