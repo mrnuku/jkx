@@ -3231,12 +3231,20 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 		}
 		translated.Clear( false );
 		char stem[ 32 ];
-		idStr::snPrintf( stem, sizeof( stem ), "runner_%d", index );
+		const bool coolantCycle	   = index == 1563 && path.Icmp( "scripts/kejim_base/coolant_cycle.ibi" ) == 0;
+		const bool coolantShutdown = index == 557 && path.Icmp( "scripts/kejim_base/coolant.ibi" ) == 0;
+		if ( coolantCycle && ( !difficultyRunner || flags != 0 || count != 1 || runner.delay != 0 || runner.wait != 0 ||
+							   idStr::Icmp( runner.targetName, "coolant_enemies" ) != 0 ) ) {
+			common->Warning( "q3Convert: invalid Base coolant cycle runner" );
+			return false;
+		}
+		idStr::snPrintf( stem, sizeof( stem ), coolantShutdown ? "runner_%d_source" : "runner_%d", index );
 		icarusTranslation_t result;
 		const int			   firstSound	= runners.sounds.Num( );
 		campaignSoundContext_t soundContext = { assets, sceneStem, runners.sounds };
 		bool				   translatedCallback =
-			WriteIcarusScript( script, stem, &translated, result, CollectCampaignSound, &soundContext );
+			coolantCycle ? WriteIcarusTimedUseCycle( script, index, &translated, result )
+						 : WriteIcarusScript( script, stem, &translated, result, CollectCampaignSound, &soundContext );
 		char failurePath[ 512 ] = { };
 		if ( !translatedCallback && result.opcode == 32 ) { // ICARUS RUN requires archive dependency resolution.
 			runners.sounds.SetNum( firstSound );
@@ -3252,6 +3260,16 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 							 failurePath[ 0 ] != '\0' ? failurePath : path.c_str( ), result.opcode, result.offset );
 			++deferredCallback;
 			continue;
+		}
+		if ( coolantShutdown ) {
+			static const char shutdownWrapper[] =
+				"void jkx_icarus_runner_557( entity owner ) {\n"
+				"\tif ( $q3_runner_1563 ) { $q3_runner_1563.setKey( \"jkx_inactive\", \"1\" ); }\n"
+				"\tjkx_icarus_runner_557_source( owner );\n"
+				"}\n";
+			if ( translated.Write( shutdownWrapper, sizeof( shutdownWrapper ) - 1 ) != sizeof( shutdownWrapper ) - 1 ) {
+				return false;
+			}
 		}
 		mapScriptRunner_t skip = { };
 		idFile_Memory	  skipTranslated;

@@ -3966,6 +3966,37 @@ static void TestIcarusLiteralLoop( ) {
 		   "ICARUS accepted an unbounded foreground loop" );
 }
 
+static void TestIcarusTimedUseCycle( ) {
+	unsigned char bytes[ 256 ] = { 73, 66, 73, 0, 195, 245, 200, 63 };
+	int			  offset	   = AddIcarusLoopFixtureBlock( bytes, 8, 27, 1 );
+	offset					   = AddIcarusLoopFixtureNumber( bytes, offset, -1.0f );
+	offset					   = AddIcarusLoopFixtureBlock( bytes, offset, 23, 1 );
+	const int firstWait		   = offset;
+	offset					   = AddIcarusLoopFixtureNumber( bytes, offset, 3000.0f );
+	offset					   = AddIcarusRunFixtureText( bytes, offset, 30, "c_on" );
+	offset					   = AddIcarusLoopFixtureBlock( bytes, offset, 23, 1 );
+	offset					   = AddIcarusLoopFixtureNumber( bytes, offset, 3000.0f );
+	offset					   = AddIcarusRunFixtureText( bytes, offset, 30, "c_off" );
+	offset					   = AddIcarusLoopFixtureBlock( bytes, offset, 25, 0 );
+	icarusView_t		view;
+	icarusTranslation_t result;
+	testFile_t			output;
+	Check( view.Open( bytes, offset ) && WriteIcarusTimedUseCycle( view, 1563, &output, result ) &&
+			   result.instructions == 4,
+		   "ICARUS timed USE cycle did not translate" );
+	output.bytes.Append( 0 );
+	const char *script = reinterpret_cast<const char *>( output.bytes.Ptr( ) );
+	const char *wait   = strstr( script, "sys.wait( 3.000000000 );" );
+	const char *guard  = wait != NULL ? strstr( wait, "owner.getFloatKey( \"jkx_inactive\" )" ) : NULL;
+	const char *on	   = guard != NULL ? strstr( guard, "owner.jkxUse( \"c_on\"" ) : NULL;
+	const char *next   = on != NULL ? strstr( on, "sys.wait( 3.000000000 );" ) : NULL;
+	Check( next != NULL && strstr( next, "owner.jkxUse( \"c_off\"" ) != NULL,
+		   "ICARUS timed USE cycle changed wait, cancellation or phase order" );
+	PutFloat( bytes + firstWait + 8, 0.0f );
+	Check( view.Open( bytes, offset ) && !WriteIcarusTimedUseCycle( view, 1563, NULL, result ),
+		   "ICARUS accepted a zero-duration cycle phase" );
+}
+
 static void TestIcarusUpperHold( ) {
 	unsigned char bytes[ 192 ] = { 73, 66, 73, 0, 195, 245, 200, 63 };
 	int			  offset	   = AddIcarusRunFixtureText( bytes, 8, 26, "SET_ANIM_UPPER" );
@@ -4950,6 +4981,7 @@ int main( int argc, char **argv ) {
 	TestIcarusRunClosure( );
 	TestIcarusElevatorMoves( );
 	TestIcarusLiteralLoop( );
+	TestIcarusTimedUseCycle( );
 	TestIcarusEnemy( );
 	TestIcarusMoveTagParameter( );
 	TestIcarusMouseEvents( );

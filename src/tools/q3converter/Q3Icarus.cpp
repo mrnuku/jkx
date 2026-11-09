@@ -2114,6 +2114,72 @@ bool WriteIcarusScript( const icarusView_t &script, const char *stem, idFile *fi
 	return WriteIcarusLinkedScript( script, stem, file, result, sound, context, NULL );
 }
 
+bool WriteIcarusTimedUseCycle( const icarusView_t &script, int runner, idFile *file, icarusTranslation_t &result ) {
+	result = icarusTranslation_t( );
+	icarusInstruction_t instruction;
+	int					iterations;
+	if ( script.Count( ) < 4 || script.Count( ) > 64 ||
+		 !script.ReadInstruction( icarusView_t::FIRST_INSTRUCTION, instruction ) || instruction.opcode != ICARUS_LOOP ||
+		 instruction.flags != 0 || !ReadLiteralLoopCount( script, instruction, iterations ) || iterations != -1 ) {
+		return false;
+	}
+	char line[ 384 ];
+	idStr::snPrintf( line, sizeof( line ),
+					 "#ifndef JKX_NATIVE_USE_EVENT\n#define JKX_NATIVE_USE_EVENT\n"
+					 "scriptEvent void jkxUse( string target, string source );\n#endif\n"
+					 "void jkx_icarus_runner_%d( entity owner ) {\n"
+					 "\twhile ( !!owner && !owner.getFloatKey( \"jkx_inactive\" ) ) {\n",
+					 runner );
+	if ( !ScriptWrite( file, line, result ) ) {
+		return false;
+	}
+	bool waited = false;
+	bool used	= false;
+	for ( int offset = instruction.nextOffset; script.ReadInstruction( offset, instruction );
+		  offset	 = instruction.nextOffset ) {
+		result.offset = offset;
+		result.opcode = instruction.opcode;
+		if ( instruction.flags != 0 ) {
+			return false;
+		}
+		if ( instruction.opcode == ICARUS_BLOCK_END ) {
+			icarusInstruction_t trailing;
+			return waited && used && instruction.memberCount == 0 &&
+				   !script.ReadInstruction( instruction.nextOffset, trailing ) &&
+				   ScriptWrite( file, "\t}\n}\n", result );
+		}
+		double		   seconds;
+		icarusMember_t target;
+		if ( instruction.opcode == ICARUS_WAIT && ( !waited || used ) && instruction.memberCount == 1 &&
+			 WaitSeconds( script, instruction, 0, seconds ) && seconds > 0 ) {
+			idStr::snPrintf( line, sizeof( line ),
+							 "\t\tsys.wait( %.9f );\n"
+							 "\t\tif ( !owner || owner.getFloatKey( \"jkx_inactive\" ) ) { return; }\n",
+							 seconds );
+			for ( char *at = line; *at != '\0'; ++at ) {
+				if ( *at == ',' ) {
+					*at = '.';
+				}
+			}
+			waited = true;
+			used   = false;
+		} else if ( instruction.opcode == 30 && waited && instruction.memberCount == 1 &&
+					script.ReadMember( instruction, 0, target ) && ScriptText( target.Text( ) ) &&
+					target.Text( )[ 0 ] != '\0' ) {
+			idStr::snPrintf( line, sizeof( line ), "\t\towner.jkxUse( \"%s\", \"runner_%d:%d\" );\n", target.Text( ),
+							 runner, offset );
+			used = true;
+		} else {
+			return false;
+		}
+		if ( !ScriptWrite( file, line, result ) ) {
+			return false;
+		}
+		++result.instructions;
+	}
+	return false;
+}
+
 namespace {
 static const int MAX_RUN_DEPENDENCIES = 16;
 static const int MAX_RUN_DEPTH		  = 8;
