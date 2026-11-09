@@ -12,6 +12,7 @@
 #include "ai/AI_Manager.h"
 #include "Weapon.h"
 #include "Projectile.h"
+#include "vehicle/VehicleStatic.h"
 #include "Moveable.h"
 #include "vehicle/Vehicle.h"
 #include "client/ClientModel.h"
@@ -7154,7 +7155,9 @@ void idPlayer::Weapon_Vehicle( void ) {
 	StopFiring();
 	weapon->LowerWeapon();
 
-	if ( ( usercmd.buttons & BUTTON_ATTACK ) && !( oldButtons & BUTTON_ATTACK ) ) {
+	const idEntity *focused = focusEnt.GetEntity( );
+	if ( ( usercmd.buttons & BUTTON_ATTACK ) && !( oldButtons & BUTTON_ATTACK ) &&
+		 ( focused == NULL || !focused->IsType( rvJKXEmplaced::Type ) ) ) {
 		ProcessEvent ( &AI_EnterVehicle, focusEnt.GetEntity() );
 		
 		ClearFocus ( );
@@ -7170,7 +7173,9 @@ void idPlayer::Weapon_Usable( void ) {
 	StopFiring();
 	weapon->LowerWeapon();
 
-	if ( ( usercmd.buttons & BUTTON_ATTACK ) && !( oldButtons & BUTTON_ATTACK ) ) {
+	const idEntity *focused = focusEnt.GetEntity( );
+	if ( ( usercmd.buttons & BUTTON_ATTACK ) && !( oldButtons & BUTTON_ATTACK ) &&
+		 ( focused == NULL || !focused->IsType( rvJKXEmplaced::Type ) ) ) {
 		focusEnt->ProcessEvent ( &EV_Activate, this  );
 
 		ClearFocus ( );
@@ -7318,6 +7323,15 @@ void idPlayer::UpdateWeapon( void ) {
 	// clients need to wait till the weapon and it's world model entity
 	// are present and synchronized ( weapon.worldModel idEntityPtr to idAnimatedEntity )
 	if ( gameLocal.isClient && (!weaponViewModel || !weaponWorldModel) ) {
+		return;
+	}
+
+	idEntity *focused = focusEnt.GetEntity( );
+	if ( ( usercmd.buttons & BUTTON_USE ) && !( oldButtons & BUTTON_USE ) && !g_dragEntity.GetInteger( ) &&
+		 ( focusType == FOCUS_VEHICLE || focusType == FOCUS_USABLE_VEHICLE || focusType == FOCUS_USABLE ) &&
+		 focused != NULL && focused->IsType( rvJKXEmplaced::Type ) && IsJK2ForceWorld( ) ) {
+		focused->ProcessEvent( &EV_Activate, this );
+		ClearFocus( );
 		return;
 	}
 
@@ -11316,7 +11330,7 @@ static struct {
 ==================
 Cmd_OpenQ4TestInput_f
 
-openq4_testInput <msec> [attack] [zoom] [run] [scores] [crouch] [jump]
+openq4_testInput <msec> [attack] [use] [zoom] [run] [scores] [crouch] [jump]
 	[forward|back|right|left <0-127>] [aim <entity>] [yaw|pitch <degrees a second>]
 	[impulse <n>]
 
@@ -11328,7 +11342,8 @@ openq4_testInput 0 releases everything.
 */
 void Cmd_OpenQ4TestInput_f( const idCmdArgs &args ) {
 	if ( gameLocal.GetLocalPlayer() == NULL || !gameLocal.CheatsOk( false ) || args.Argc() < 2 ) {
-		gameLocal.Printf( "usage: openq4_testInput <msec> [attack] [zoom] [run] [scores] [crouch] [jump] [forward|back|right|left <0-127>] [aim <entity>] [yaw|pitch <deg/s>] [impulse <n>]\n" );
+		gameLocal.Printf( "usage: openq4_testInput <msec> [attack] [use] [zoom] [run] [scores] [crouch] [jump] "
+						  "[forward|back|right|left <0-127>] [aim <entity>] [yaw|pitch <deg/s>] [impulse <n>]\n" );
 		return;
 	}
 
@@ -11351,6 +11366,8 @@ void Cmd_OpenQ4TestInput_f( const idCmdArgs &args ) {
 		const signed char amount = (signed char)idMath::ClampInt( 0, 127, atoi( value ) );
 		if ( !idStr::Icmp( arg, "attack" ) ) {
 			openq4TestInput.buttons |= BUTTON_ATTACK;
+		} else if ( !idStr::Icmp( arg, "use" ) ) {
+			openq4TestInput.buttons |= BUTTON_USE;
 		} else if ( !idStr::Icmp( arg, "forcegrip" ) ) {
 			openq4TestInput.buttons |= BUTTON_FORCE_GRIP;
 		} else if ( !idStr::Icmp( arg, "forcelightning" ) ) {

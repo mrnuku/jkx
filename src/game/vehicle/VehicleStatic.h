@@ -32,4 +32,16 @@ public:
 	void					Event_ScriptedStop	( void );
 };
 
+class rvJKXEmplaced : public rvVehicleStatic {
+public:
+	CLASS_PROTOTYPE( rvJKXEmplaced );
+
+	void Spawn( );
+	int AddDriver( int position, idActor *driver ) override;
+	void GetEyePosition( int position, idVec3 &origin, idMat3 &axis ) override;
+
+private:
+	void Event_Mount( idEntity *activator );
+};
+
 #endif // __GAME_VEHICLESTATIC_H__

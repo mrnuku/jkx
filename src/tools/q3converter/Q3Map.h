@@ -55,6 +55,10 @@ struct mapScriptRunner_t {
 	bool  triggerNPCOnly;
 	char  triggerNPCName[ 128 ];
 	bool  triggerCallback;
+	bool  emplacedGun;
+	float emplacedYaw;
+	float emplacedSeatOffset[ 3 ];
+	char  emplacedSeatBone[ 64 ];
 	bool  janActor;
 	bool  janCinematic;
 	float janYaw;

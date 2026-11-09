@@ -1939,6 +1939,10 @@ profiles where appropriate; no wholesale merge or unmeasured lighting reset.
   124 was deferred. The block_platform alias
   is absent from the retail entity lump. Normal turret damage, startup
   activation and companion riding remain open.
+  The retail Post export now emits the native mounted chair for source entity
+  385 with its authored activation aliases and the seat recovered from the
+  retail model. A Release room fixture verified Use mounting without a
+  vehicle HUD. Retail progression, aiming, firing, damage and audio remain open.
   Converted animation stages now support per-entity frame selection alongside
   their automatic clock. The Release renderer fixture verified 75 manual
   stage evaluations across looping, frozen, one-shot and diffuse materials.

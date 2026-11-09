@@ -1,0 +1,22 @@
+model jkx_emplaced_model {
+	mesh models/q3convert/jkx_turret_chair.md5mesh
+	anim idle models/q3convert/jkx_turret_chair_idle.md5anim
+}
+
+entityDef jkx_emplaced {
+	"spawnclass" "rvJKXEmplaced"
+	"model" "jkx_emplaced_model"
+	"def_position" "jkx_emplaced_position"
+	"health" "250"
+	"disableMovement" "1"
+	"allowFlipEject" "0"
+	"use_combat_bbox" "1"
+	"sound_bone" "jkx_origin"
+}
+
+entityDef jkx_emplaced_position {
+	"driverVisible" "1"
+	"bindDriver" "1"
+	"depthHack" "0"
+	"exitPosOffset" "-80 0 0"
+}
