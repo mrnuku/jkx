@@ -877,7 +877,8 @@ bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, cons
 				report.error = MAP_BAD_INPUT;
 				return false;
 			}
-			out.Text( "{\n\"classname\" \"func_static\"\n\"name\" \"q3_usable_" );
+			out.Text( runner.slidingDoor ? "{\n\"classname\" \"func_door\"\n\"name\" \"q3_door_"
+										 : "{\n\"classname\" \"func_static\"\n\"name\" \"q3_usable_" );
 			out.Integer( runner.sourceEntity );
 			out.Text( "\"\n\"clipmodel\" \"q3_usable_clip_" );
 			out.Integer( runner.sourceEntity );
@@ -885,8 +886,27 @@ bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, cons
 			out.Text( settings.campaignModelStem );
 			out.Text( "_b" );
 			out.Integer( runner.usableModel );
-			out.Text( ".lwo\"\n\"solid\" \"1\"\n\"hide\" \"" );
-			out.Text( runner.inactive ? "1" : "0" );
+			out.Text( ".lwo\"\n\"solid\" \"1" );
+			if ( runner.slidingDoor ) {
+				out.Text( "\"\n\"jkx_unpadded_travel\" \"1" );
+				out.Text( "\"\n\"movedir\" \"" );
+				out.Scalar( runner.doorDirection );
+				out.Text( "\"\n\"speed\" \"" );
+				out.Scalar( runner.doorSpeed );
+				out.Text( "\"\n\"lip\" \"" );
+				out.Scalar( runner.doorLip );
+				out.Text( "\"\n\"damage\" \"" );
+				out.Scalar( runner.doorDamage );
+				out.Text( "\"\n\"wait\" \"" );
+				out.Scalar( runner.wait );
+				out.Text( "\"\n\"locked\" \"" );
+				out.Text( runner.doorLocked ? "2" : "0" );
+				out.Text( "\"\n\"no_touch\" \"" );
+				out.Text( !runner.doorLocked && runner.targetName[ 0 ] != '\0' ? "1" : "0" );
+			} else {
+				out.Text( "\"\n\"hide\" \"" );
+				out.Text( runner.inactive ? "1" : "0" );
+			}
 			out.Text( "\"\n\"jkx_source_targetname\" \"" );
 			out.Text( runner.targetName );
 			out.Text( "\"\n\"q3_source_entity\" \"" );

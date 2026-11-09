@@ -52,6 +52,12 @@ struct mapScriptRunner_t {
 	bool  triggerUse;
 	bool  triggerCallback;
 	int	  usableModel;
+	bool  slidingDoor;
+	bool  doorLocked;
+	float doorDirection;
+	float doorSpeed;
+	float doorLip;
+	float doorDamage;
 };
 
 struct mapSettings_t {

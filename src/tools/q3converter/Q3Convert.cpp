@@ -914,9 +914,10 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 		const bool			  triggerOnce = classname != NULL && entities.Equal( *classname, "trigger_once" );
 		const bool trigger = triggerOnce || ( classname != NULL && entities.Equal( *classname, "trigger_multiple" ) );
 		const bool			  usable  = classname != NULL && entities.Equal( *classname, "func_usable" );
+		const bool			  door	  = classname != NULL && entities.Equal( *classname, "func_door" );
 		const bool			  relay =
 			activate || deactivate || counter || ( classname != NULL && entities.Equal( *classname, "target_relay" ) );
-		if ( !relay && !trigger && !usable &&
+		if ( !relay && !trigger && !usable && !door &&
 			 ( classname == NULL || !entities.Equal( *classname, "target_scriptrunner" ) ) ) {
 			continue;
 		}
@@ -939,7 +940,7 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 			 !entities.Scalar( index, "delay", runner.delay, found ) ||
 			 !entities.Scalar( index, "wait", runner.wait, found ) || count < -1 || count > 65536 || flags < 0 ||
 			 flags > 65535 || count != float( int( count ) ) || flags != float( int( flags ) ) || runner.delay < 0 ||
-			 runner.delay > 600 || runner.wait < ( relay || trigger ? -600 : 0 ) || runner.wait > 600 ) {
+			 runner.delay > 600 || runner.wait < ( relay || trigger || door ? -600 : 0 ) || runner.wait > 600 ) {
 			common->Warning( "q3Convert: deferred %s entity %d with invalid source fields", relay ? "relay" : "runner",
 							 index );
 			if ( relay ) {
@@ -950,11 +951,12 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 			continue;
 		}
 		runner.inactive = !counter && ( int( flags ) & 128 ) != 0;
-		if ( usable ) {
+		if ( usable || door ) {
 			char modelName[ 32 ];
-			if ( ( int( flags ) & ~1 ) != 0 || callback[ 0 ] != '\0' || runner.targetName[ 0 ] == '\0' ||
-				 runner.origin[ 0 ] != 0 || runner.origin[ 1 ] != 0 || runner.origin[ 2 ] != 0 ||
-				 entities.Find( index, "target" ) != NULL || entities.Find( index, "health" ) != NULL ||
+			if ( ( int( flags ) & ~( door ? 16 : 1 ) ) != 0 || callback[ 0 ] != '\0' ||
+				 ( usable && runner.targetName[ 0 ] == '\0' ) || runner.origin[ 0 ] != 0 || runner.origin[ 1 ] != 0 ||
+				 runner.origin[ 2 ] != 0 || entities.Find( index, "target" ) != NULL ||
+				 entities.Find( index, "health" ) != NULL ||
 				 !RunnerText( entities, index, "model", modelName, sizeof( modelName ) ) || modelName[ 0 ] != '*' ) {
 				common->Warning( "q3Convert: deferred usable entity %d (unsupported source fields)", index );
 				continue;
@@ -969,6 +971,34 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 			}
 			runner.usableModel = int( modelIndex );
 			runner.inactive	   = ( int( flags ) & 1 ) != 0;
+			if ( door ) {
+				runner.doorSpeed  = 400;
+				runner.doorLip	  = 8;
+				runner.doorDamage = 2;
+				if ( runner.delay != 0 || entities.Find( index, "team" ) != NULL ||
+					 entities.Find( index, "opentarget" ) != NULL || entities.Find( index, "closetarget" ) != NULL ||
+					 entities.Find( index, "target2" ) != NULL || entities.Find( index, "model2" ) != NULL ||
+					 !entities.Scalar( index, "angle", runner.doorDirection, found ) ||
+					 ( runner.doorDirection != -1 && runner.doorDirection != -2 &&
+					   ( runner.doorDirection < 0 || runner.doorDirection > 360 ) ) ||
+					 !entities.Scalar( index, "speed", runner.doorSpeed, found ) || runner.doorSpeed < 0 ||
+					 !entities.Scalar( index, "lip", runner.doorLip, found ) || runner.doorLip < 0 ||
+					 !entities.Scalar( index, "dmg", runner.doorDamage, found ) ) {
+					common->Warning( "q3Convert: deferred door entity %d (unsupported mover fields)", index );
+					continue;
+				}
+				runner.slidingDoor = true;
+				runner.doorLocked  = ( int( flags ) & 16 ) != 0;
+				if ( runner.wait == 0 ) {
+					runner.wait = 2;
+				}
+				if ( runner.doorSpeed == 0 ) {
+					runner.doorSpeed = 400;
+				}
+				if ( runner.doorDamage < 0 ) {
+					runner.doorDamage = 0;
+				}
+			}
 			runners.entries.Append( runner );
 			++usableCount;
 			continue;
