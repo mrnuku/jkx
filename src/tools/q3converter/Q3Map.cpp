@@ -1241,6 +1241,22 @@ bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, cons
 			}
 			continue;
 		}
+		if ( runner.nextMap[ 0 ] != '\0' ) {
+			out.Text( "{\n\"classname\" \"jkx_post_exit\"\n\"name\" \"q3_exit_" );
+			out.Integer( runner.sourceEntity );
+			out.Text( "\"\n\"q3_source_entity\" \"" );
+			out.Integer( runner.sourceEntity );
+			out.Text( "\"\n\"jkx_source_targetname\" \"" );
+			out.Text( runner.targetName );
+			out.Text( "\"\n" );
+			out.VectorKey( "origin", runner.origin );
+			out.Text( "\"nextMap\" \"" );
+			out.Text( runner.nextMap );
+			if ( !out.Text( "\"\n}\n" ) ) {
+				return false;
+			}
+			continue;
+		}
 		if ( runner.triggerModel > 0 ) {
 			if ( !WriteCampaignTrigger( bsp, runner, out, settings, report ) ) {
 				return false;

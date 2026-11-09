@@ -1114,8 +1114,76 @@ static bool ReadEmplacedTags( assetSet_t &assets, uint64_t available, uint64_t &
 	return true;
 }
 
+static bool ResolveKejimBaseDestination( assetSet_t &assets, const char *stem, const bspSettings_t &limits,
+										 uint64_t &work, idStr &nextMap ) {
+	if ( !idGameDirPolicy::IsPortableSegment( stem ) || strchr( stem, '.' ) != NULL || strlen( stem ) > 100 ) {
+		return false;
+	}
+	assetReference_t	  reference;
+	idList<unsigned char> bytes;
+	const uint64_t		  maximumSourceBytes = 32u * 1024u * 1024u;
+	const uint64_t sourceLimit = limits.memoryLimit < maximumSourceBytes ? limits.memoryLimit : maximumSourceBytes;
+	if ( !assets.Find( "maps/kejim_base.bsp", reference ) || !assets.Read( reference, bytes, sourceLimit ) ||
+		 assets.Diagnostic( ).references > work ) {
+		return false;
+	}
+	work -= assets.Diagnostic( ).references;
+	unsigned char digest[ idCrypto::SHA256_DIGEST_BYTES ];
+	idCrypto::SHA256( bytes.Ptr( ), size_t( bytes.Num( ) ), digest );
+	bytes.Clear( );
+	char		hash[ sizeof( digest ) * 2 + 1 ];
+	const char *digits = "0123456789abcdef";
+	for ( int i = 0; i < int( sizeof( digest ) ); ++i ) {
+		hash[ i * 2 ]	  = digits[ digest[ i ] >> 4 ];
+		hash[ i * 2 + 1 ] = digits[ digest[ i ] & 15 ];
+	}
+	hash[ sizeof( digest ) * 2 ] = '\0';
+	const idStr path			 = idStr( "maps/q3convert/" ) + stem;
+	idStr		alternateProc	 = path;
+	alternateProc.SetFileExtension( MD5R_PROC_FILE_EXT );
+	if ( fileSystem->ReadFile( alternateProc, NULL ) >= 0 ||
+		 fileSystem->ReadFile( alternateProc + Lexer::sCompiledFileSuffix, NULL ) >= 0 ||
+		 fileSystem->ReadFile( path + ".procc", NULL ) >= 0 || fileSystem->ReadFile( path + ".mapc", NULL ) >= 0 ) {
+		return false;
+	}
+	{
+		idFileLocal sidecar( fileSystem->OpenFileRead( path + ".entities.json", false ) );
+		char		header[ 256 ];
+		const int count = static_cast<idFile *>( sidecar ) != NULL ? sidecar->Read( header, sizeof( header ) - 1 ) : 0;
+		if ( count <= 0 ) {
+			return false;
+		}
+		header[ count ]		 = '\0';
+		const idStr expected = va( "\"sourceBspSha256\":\"%s\"", hash );
+		if ( strstr( header, expected.c_str( ) ) == NULL ) {
+			return false;
+		}
+	}
+	uint32_t crc;
+	{
+		const int length = fileSystem->ReadFile( path + ".map", NULL );
+		idMapFile map;
+		if ( length <= 0 || length > 128 * 1024 * 1024 || uint64_t( length ) > limits.memoryLimit / 4 ||
+			 !map.Parse( path.c_str( ), true, false, false ) || map.GetNumEntities( ) <= 0 ||
+			 idStr::Icmp( map.GetEntity( 0 )->epairs.GetString( "jkx_title" ), "jk2" ) != 0 ) {
+			return false;
+		}
+		crc = map.GetGeometryCRC( );
+	}
+	idFileLocal			 proc( fileSystem->OpenFileRead( path + ".proc", false ) );
+	procAreaView_t		 ownership;
+	procAreaDiagnostic_t diagnostic;
+	bspSettings_t		 procLimits = limits;
+	procLimits.maximumReferences	= work;
+	if ( static_cast<idFile *>( proc ) == NULL || !ReadProcAreas( *proc, crc, procLimits, ownership, diagnostic ) ) {
+		return false;
+	}
+	nextMap = idStr( "q3convert/" ) + stem;
+	return true;
+}
+
 static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, uint64_t available, uint64_t &work,
-									const char *sceneStem, campaignRunners_t &runners ) {
+									const char *sceneStem, const char *baseExitStem, campaignRunners_t &runners ) {
 	entitySettings_t settings;
 	settings.limits.memoryLimit		  = size_t( available );
 	settings.limits.maximumReferences = work;
@@ -1794,6 +1862,33 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 		runner.runOnActivator = ( int( flags ) & 1 ) != 0;
 		idStr::Copynz( runner.sourceScript, path.c_str( ), sizeof( runner.sourceScript ) );
 		runners.entries.Append( runner );
+	}
+	if ( baseExitStem != NULL ) {
+		bool haveExitTrigger = false;
+		for ( int i = 0; i < runners.entries.Num( ); ++i ) {
+			const mapScriptRunner_t &entry = runners.entries[ i ];
+			if ( entry.sourceEntity == 279 && entry.triggerModel == 118 && entry.wait == -1 ) {
+				haveExitTrigger = true;
+				break;
+			}
+		}
+		idStr nextMap;
+		if ( !IsKejimPostExit( entities ) || !haveExitTrigger || runners.entries.Num( ) >= RUNNER_LIMIT ||
+			 !ResolveKejimBaseDestination( assets, baseExitStem, settings.limits, work, nextMap ) ) {
+			common->Warning( "q3Convert: rejected the authored Post exit or unverified converted Base destination" );
+			return false;
+		}
+		mapScriptRunner_t transition = { };
+		transition.sourceEntity		 = 278;
+		bool found;
+		if ( !entities.Vector( 278, "origin", transition.origin, found ) || !found ) {
+			return false;
+		}
+		idStr::Copynz( transition.targetName, "to_kejim_base", sizeof( transition.targetName ) );
+		idStr::Copynz( transition.nextMap, nextMap.c_str( ), sizeof( transition.nextMap ) );
+		runners.entries.Append( transition );
+		++relayCount;
+		common->Printf( "q3Convert: bound authored Post exit 278/279 to %s\n", nextMap.c_str( ) );
 	}
 	if ( shuttleGuardCount != 0 ) {
 		const char *guardScript		= "scripts/kejim_post/attack_kyle2.ibi";
@@ -2506,8 +2601,8 @@ static bool ExportSurfaceRamps( const char *stem, const mapSurfaceLight_t &light
 static void ExportLitScene( const bspView_t &bsp, const unsigned char *bytes, int modelIndex, const char *stem,
 							const char *retailBase, const lightRaySettings_t *pointTrim,
 							const lightRaySettings_t *spotTrim, bool emitSurfaces, bool groupPoints, bool emitRunners,
-							const char *projectorProc, uint32_t projectorMapCRC, bool inlineWorld,
-							bool bakeOnlyPoints ) {
+							const char *projectorProc, uint32_t projectorMapCRC, bool inlineWorld, bool bakeOnlyPoints,
+							const char *baseExitStem ) {
 	bspModel_t model;
 	if ( !bsp.ReadModel( modelIndex, model ) ) {
 		return;
@@ -2610,7 +2705,7 @@ static void ExportLitScene( const bspView_t &bsp, const unsigned char *bytes, in
 			if ( assets.MemoryBytes( ) >= limits.memoryLimit ||
 				 !PrepareCampaignRunners( bsp, assets,
 										  limits.memoryLimit - assets.MemoryBytes( ) + uint64_t( bsp.FileBytes( ) ),
-										  remainingWork, stem, campaign ) ) {
+										  remainingWork, stem, baseExitStem, campaign ) ) {
 				common->Warning( "q3Convert: JK2 script runner preparation exceeded its input or resource limits" );
 				return;
 			}
@@ -4670,8 +4765,11 @@ void Convert_f( const idCmdArgs &args ) {
 	const bool gridInfo	   = idStr::Icmp( args.Argv( 1 ), "grid-info" ) == 0;
 	const bool gridWrite   = idStr::Icmp( args.Argv( 1 ), "grid-write" ) == 0;
 	const int  argc		  = args.Argc( );
-	const bool areaTrim	   = scene && argc >= 9 && idStr::Icmp( args.Argv( argc - 3 ), "trim-area-sides" ) == 0;
-	const int  areaArgc	   = areaTrim ? argc - 3 : argc;
+	const bool baseExit	   = scene && argc >= 8 && idStr::Icmp( args.Argv( argc - 2 ), "jk2-next-base" ) == 0;
+	const int  optionArgc  = baseExit ? argc - 2 : argc;
+	const bool areaTrim =
+		scene && optionArgc >= 9 && idStr::Icmp( args.Argv( optionArgc - 3 ), "trim-area-sides" ) == 0;
+	const int  areaArgc	   = areaTrim ? optionArgc - 3 : optionArgc;
 	const bool inlineWorld = scene && areaArgc >= 7 && idStr::Icmp( args.Argv( areaArgc - 1 ), "inline-world" ) == 0;
 	const int  inlineArgc  = inlineWorld ? areaArgc - 1 : areaArgc;
 	const bool emitRunners = scene && inlineArgc >= 7 && idStr::Icmp( args.Argv( inlineArgc - 1 ), "jk2-runners" ) == 0;
@@ -4687,16 +4785,17 @@ void Convert_f( const idCmdArgs &args ) {
 	const bool trimBoth		= trimOption && idStr::Icmp( args.Argv( 6 ), "trim-lights" ) == 0;
 	const bool trimPoints = trimBoth || ( trimOption && idStr::Icmp( args.Argv( 6 ), "trim-points" ) == 0 );
 	const bool trimSpots	= trimBoth || ( trimOption && idStr::Icmp( args.Argv( 6 ), "trim-spots" ) == 0 );
-	const bool validArgs = trimPoints || trimSpots || ( ( modelOnly || collision || scene || extract ) && argc == 5 ) ||
-						   ( scene && ( sceneArgc == 6 || ( sceneArgc == 7 && emitSurfaces ) ) ) ||
-						   ( lightsInfo && argc == 3 ) || ( fogInfo && argc == 4 ) || ( gridInfo && argc == 6 ) ||
-						   ( gridWrite && argc == 5 );
+	const bool validArgs =
+		( !baseExit || emitRunners ) &&
+		( trimPoints || trimSpots || ( ( modelOnly || collision || scene || extract ) && argc == 5 ) ||
+		  ( scene && ( sceneArgc == 6 || ( sceneArgc == 7 && emitSurfaces ) ) ) || ( lightsInfo && argc == 3 ) ||
+		  ( fogInfo && argc == 4 ) || ( gridInfo && argc == 6 ) || ( gridWrite && argc == 5 ) );
 	if ( !validArgs ) {
 		common->Printf( "q3Convert model|collision|scene <OS BSP path> <model index> <output stem>\n" );
 		common->Printf( "q3Convert scene <OS BSP path> <model index> <output stem> <retail base directory> "
 						"[trim-points|trim-spots|trim-lights <spacing> <reference depth>] [surface-lights] "
 						"[group-points] [bake-only-points] [jk2-runners] [inline-world] [trim-area-sides <OS PROC "
-						"path> <map geometry CRC>]\n" );
+						"path> <map geometry CRC>] [jk2-next-base <converted Base stem>]\n" );
 		common->Printf( "q3Convert extract <OS PK3 path> <logical member> <output stem>\n" );
 		common->Printf( "q3Convert md3-model <retail base directory> <logical MD3 member> <output stem>\n" );
 		common->Printf( "q3Convert shader-info <OS shader source path>\n" );
@@ -4887,7 +4986,7 @@ void Convert_f( const idCmdArgs &args ) {
 			}
 			uint32_t projectorMapCRC = 0;
 			if ( areaTrim ) {
-				const char				*crc = args.Argv( argc - 1 );
+				const char				*crc = args.Argv( optionArgc - 1 );
 				char					*end;
 				const unsigned long long parsed = strtoull( crc, &end, 10 );
 				if ( model != 0 || *crc < '0' || *crc > '9' || *end != '\0' || parsed > UINT32_MAX ) {
@@ -4898,7 +4997,8 @@ void Convert_f( const idCmdArgs &args ) {
 			}
 			ExportLitScene( bsp, bytes.Ptr( ), model, args.Argv( 4 ), args.Argv( 5 ), trimPoints ? &trim : NULL,
 							trimSpots ? &trim : NULL, emitSurfaces, groupPoints, emitRunners,
-							areaTrim ? args.Argv( argc - 2 ) : NULL, projectorMapCRC, inlineWorld, bakeOnlyPoints );
+							areaTrim ? args.Argv( optionArgc - 2 ) : NULL, projectorMapCRC, inlineWorld, bakeOnlyPoints,
+							baseExit ? args.Argv( argc - 1 ) : NULL );
 			return;
 		}
 		ExportMap( bsp, bytes.Ptr( ), model, args.Argv( 4 ), scene );

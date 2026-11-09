@@ -750,6 +750,49 @@ static void TestBaseSecurityBinding( ) {
 		"Base security export must preserve the panel, door, officer and key identities" );
 }
 
+static void TestKejimPostExit( ) {
+	fixture_t	   fixture;
+	const char	   stub[]	 = "{\"classname\" \"fixture\"}";
+	const char	   exit[]	 = "{\"classname\" \"target_level_change\" \"targetname\" \"to_kejim_base\" "
+							   "\"mapname\" \"kejim_base\" \"origin\" \"5344 571 -636\"}";
+	const char	   trigger[] = "{\"model\" \"*118\" \"classname\" \"trigger_once\" "
+							   "\"spawnflags\" \"1\" \"target\" \"to_kejim_base\"}";
+	const int	   stubBytes = 278 * ( sizeof( stub ) - 1 );
+	const int	   exitBytes = sizeof( exit ) - 1;
+	unsigned char *text		 = fixture.Allocate( LUMP_ENTITIES, stubBytes + exitBytes + sizeof( trigger ) );
+	for ( int i = 0; i < 278; ++i ) {
+		memcpy( text + i * ( sizeof( stub ) - 1 ), stub, sizeof( stub ) - 1 );
+	}
+	memcpy( text + stubBytes, exit, exitBytes );
+	memcpy( text + stubBytes + exitBytes, trigger, sizeof( trigger ) );
+	idList<unsigned char> bytes = fixture.Build( );
+	bspView_t			  bsp;
+	entityView_t		  entities;
+	Check( bsp.Open( bytes.Ptr( ), bytes.Num( ) ) && entities.Open( bsp ) && IsKejimPostExit( entities ),
+		   "authored Post exit pair rejected" );
+	text[ stubBytes + exitBytes + 12 ] = '9';
+	bytes							   = fixture.Build( );
+	Check( bsp.Open( bytes.Ptr( ), bytes.Num( ) ) && entities.Open( bsp ) && !IsKejimPostExit( entities ),
+		   "Post exit accepted an unrelated trigger model" );
+	mapScriptRunner_t runner = { };
+	runner.sourceEntity		 = 278;
+	memcpy( runner.targetName, "to_kejim_base", sizeof( "to_kejim_base" ) );
+	memcpy( runner.nextMap, "q3convert/explicit_base", sizeof( "q3convert/explicit_base" ) );
+	mapSettings_t settings;
+	settings.jk2Campaign	   = true;
+	settings.scriptRunners	   = &runner;
+	settings.scriptRunnerCount = 1;
+	testFile_t	output;
+	mapReport_t report;
+	Check( WriteCollisionMap( bsp, 0, output, settings, report ), "authored Post exit native map export failed" );
+	output.bytes.Append( 0 );
+	const char *map = reinterpret_cast<const char *>( output.bytes.Ptr( ) );
+	Check( strstr( map, "\"classname\" \"jkx_post_exit\"\n\"name\" \"q3_exit_278\"" ) != NULL &&
+			   strstr( map, "\"jkx_source_targetname\" \"to_kejim_base\"" ) != NULL &&
+			   strstr( map, "\"nextMap\" \"q3convert/explicit_base\"" ) != NULL && strstr( map, "artus_mine" ) == NULL,
+		   "Post exit lost its explicit native destination or source identity" );
+}
+
 static void TestCockpitSpeaker( ) {
 	fixture_t			  fixture;
 	idList<unsigned char> bytes = fixture.Build( );
@@ -2956,6 +2999,7 @@ int main( int argc, char **argv ) {
 	TestWorldRay( );
 	TestBaseCoolantHurt( );
 	TestBaseSecurityBinding( );
+	TestKejimPostExit( );
 	TestCockpitSpeaker( );
 	TestCinematicLookPoint( );
 	TestStructuralMap( );
