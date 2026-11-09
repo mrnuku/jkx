@@ -809,6 +809,10 @@ def main() -> int:
     if not fog_proc.resolve().is_relative_to(runtime):
         raise ValueError("Unexpected fog compiler output path")
     fog_proc.unlink(missing_ok=True)
+    # Seed the compiler with the same native actor class the fixture will route.
+    with runner_map.open("a", encoding="utf-8") as output:
+        output.write('\n{\n"classname" "char_marine"\n"name" "jkx_fixture_routed_actor"\n'
+                     '"origin" "-88 -72 32"\n"ignoreEnemies" "1"\n}\n')
     text = run(base+["+dmap", "shadowOpt", "1", f"maps/q3convert/{STEM}",
                      "+dmap", "shadowOpt", "1", "maps/q3convert/q3_bound_fog",
                      "+dmap", "shadowOpt", "1", "maps/q3convert/q3_bound_runners", "+quit"], runtime,
@@ -852,6 +856,7 @@ void main() {{
     $player1.setOrigin('0 -88 2');
     sys.setSpawnArg("origin", "-80 88 2");
     sys.setSpawnArg("ignoreEnemies", "1");
+    sys.setSpawnArg("use_aas", "aas48");
     sys.setSpawnArg("jkx_source_script_targetname", "other_npc");
     entity npc = sys.spawn("char_marine");
     sys.wait(0.3);
@@ -871,13 +876,30 @@ void main() {{
     if (npc.jkxStartNavGoal("LEAVE_LIFT") == 1 && npc.jkxNavGoalStatus("leave_lift") == 1) {{
         sys.println("JKX_NAVGOAL_ARRIVAL");
     }}
+    sys.wait(0.2);
+    npc.setOrigin('80 -64 3');
+    entity jkxRoutedActor = sys.getEntity("jkx_fixture_routed_actor");
+    float jkxRouteStatus = jkxRoutedActor.jkxStartNavGoal("leave_lift");
+    if (jkxRouteStatus == 0) {{
+        sys.println("JKX_NAVGOAL_ROUTE_STARTED");
+        while (jkxRouteStatus == 0) {{
+            sys.waitFrame();
+            jkxRouteStatus = jkxRoutedActor.jkxNavGoalStatus("leave_lift");
+        }}
+        if (jkxRouteStatus == 1) {{
+            vector jkxRoutedOrigin = jkxRoutedActor.getOrigin();
+            if (jkxRoutedOrigin_y > 0) {{
+                sys.println("JKX_NAVGOAL_ROUTE_ARRIVED");
+            }}
+        }}
+    }}
 }}
 ''')
     trigger_log = run(base+["+set", "com_skipLoadingContinue", "1", "+set", "s_showStartSound", "1",
                             "+map", "q3convert/q3_bound_runners",
                             "+setviewpos", "0", "0", "105", "90", "+trigger", trigger[1], "+wait", "10",
                             "+echo", "JKX_TRIGGER_CORRECT_FACING",
-                            "+setviewpos", "0", "0", "105", "270", "+trigger", trigger[1], "+wait", "250", "+quit"],
+                            "+setviewpos", "0", "0", "105", "270", "+trigger", trigger[1], "+wait", "520", "+quit"],
                       runtime, log, scratch / "trigger-process.log")
     lines = [line.strip() for line in trigger_log.splitlines()]
     if (lines.count("counter fixture") != 1 or "JKX_TRIGGER_CORRECT_FACING" not in lines
@@ -899,6 +921,9 @@ void main() {{
         raise AssertionError("NPC-only trigger admitted the player or wrong actor, or missed the matching actor")
     if not {"JKX_NAVGOAL_REJECTS_UNREACHABLE", "JKX_NAVGOAL_ARRIVAL"}.issubset(lines):
         raise AssertionError("Native navgoal API confused a missing route with arrival")
+    route_events = ("JKX_NAVGOAL_ROUTE_STARTED", "JKX_NAVGOAL_ROUTE_ARRIVED")
+    if [line for line in lines if line in route_events] != list(route_events):
+        raise AssertionError("The native actor did not walk its compiled AAS route to the Raven navgoal")
     nav_events = ("JKX_ICARUS_NAVGOAL_RETRY", "JKX_ICARUS_NAVGOAL_ARRIVED", "JKX_ICARUS_NAVGOAL_JOINED")
     if [line for line in lines if line in nav_events] != list(nav_events):
         raise AssertionError("Translated navgoal resumed a failed task or missed the successful join")

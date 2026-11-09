@@ -1929,8 +1929,9 @@ profiles where appropriate; no wholesale merge or unmeasured lighting reset.
   Touch goals check actor bounds, and explicit-radius goals check
   distance from the actor origin. A literal ICARUS SET_NAVGOAL waits
   on the native result. Failure stops the current translated sequence,
-  including the caller of a joined task. A routed Kejim actor run
-  remains open.
+  including the caller of a joined task. A sealed native fixture now
+  compiles AAS and verifies that an SDK actor walks from its spawn into
+  the authored touch goal. The routed retail run with Jan remains open.
   The updated retail Post scene compiled 182 bound materials and all
   three tripmine-switch destination collision models. In the loaded
   scene, developer activation of `q3_trigger_304` switched both panels
