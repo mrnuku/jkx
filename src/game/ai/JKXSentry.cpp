@@ -10,6 +10,8 @@ public:
 	void Save( idSaveGame *savefile ) const;
 	void Restore( idRestoreGame *savefile );
 	void Think( ) override;
+	void Damage( idEntity *inflictor, idEntity *attacker, const idVec3 &dir, const char *damageDefName,
+				 float damageScale, int location ) override;
 
 protected:
 	bool CheckActions( ) override {
@@ -180,8 +182,32 @@ void idJKXSentry::Think( ) {
 	}
 }
 
+void idJKXSentry::Damage( idEntity *inflictor, idEntity *attacker, const idVec3 &dir, const char *damageDefName,
+						  float damageScale, int location ) {
+	const int previousHealth = health;
+	idAI::Damage( inflictor, attacker, dir, damageDefName, damageScale, location );
+	if ( health <= 0 || health >= previousHealth ) {
+		return;
+	}
+	const idDict *damage = gameLocal.FindEntityDefDict( damageDefName, false );
+	if ( damage == NULL || !damage->GetBool( "jkx_demp" ) ) {
+		return;
+	}
+	burstShots = 0;
+	SetPhase( SHIELDED, 9000 + gameLocal.random.RandomInt( 3001 ) );
+	PlayClip( "shield", false );
+	StartSound( "snd_pain", SND_CHANNEL_ANY, 0, false, NULL );
+	StartSound( "snd_hover_idle", SND_CHANNEL_BODY, 0, false, NULL );
+}
+
 void idJKXSentry::OnDeath( ) {
-	StopSound( SND_CHANNEL_BODY, false );
-	StartSound( "snd_death", SND_CHANNEL_ANY, 0, false, NULL );
 	idAI::OnDeath( );
+	StopSound( SND_CHANNEL_BODY, false );
+	spawnArgs.SetBool( "jkx_sentry_shielded", false );
+	const idVec3 center = GetPhysics( )->GetAbsBounds( ).GetCenter( );
+	gameLocal.PlayEffect( spawnArgs, "fx_sentry_death", center, GetPhysics( )->GetAxis( ) );
+	int soundLength = 0;
+	StartSound( "snd_death", SND_CHANNEL_ANY, 0, false, &soundLength );
+	Hide( );
+	PostEventMS( &EV_Remove, soundLength > 1000 ? soundLength : 1000 );
 }

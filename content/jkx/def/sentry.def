@@ -18,7 +18,9 @@ entityDef jkx_sentry {
 	"snd_hover_combat" "jkx_sentry_hover_combat"
 	"snd_shield_open" "jkx_sentry_shield_open"
 	"snd_shield_close" "jkx_sentry_shield_close"
+	"snd_pain" "jkx_sentry_pain"
 	"snd_death" "jkx_sentry_death"
+	"fx_sentry_death" "effects/weapons/grenadelauncher/detonate.fx"
 }
 
 entityDef jkx_sentry_bolt_0 {

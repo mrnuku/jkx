@@ -2414,8 +2414,14 @@ area meshes are outside the current import path.
   fixture a sentry reflected ten tagged bolts and stayed at 187 health.
   With the shield opened diagnostically, the reflection count held at ten
   and health fell to 175. The generated guard and ceiling-turret bundles
-  need regeneration to pick up their tags. Retail flight routes, DEMP
-  interruption, death effects and save/load behavior remain open.
+  need regeneration to pick up their tags. A surviving DEMP-tagged hit now
+  interrupts the burst and closes the shield for 9–12 seconds. In the
+  Release fixture, a two-point diagnostic hit stopped firing after four
+  shots. The sentry later completed a fresh seven-shot burst. Lethal damage
+  hid the body, cleared its shield and removed it. Destruction uses a native
+  explosion effect as a proxy for the Raven effect. Retail flight routes,
+  a playable DEMP2 weapon, visual effect qualification and save/load remain
+  open.
   The scripted guards' retail `nav_turret_death` callback now translates.
   The Release output clears the actor's use and pain callbacks before the
   authored wait and parameterized movement. The native actor supports
