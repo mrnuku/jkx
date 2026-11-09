@@ -2422,6 +2422,12 @@ area meshes are outside the current import path.
   Sound-only brush triggers now retain their cue and source alias. This binds
   the `locked_trigger` hint to the existing machine-door relay. The native
   fixture covers the exported cue, facing angle, Use flag and cooldown.
+  A Release retail conversion resolved Kyle's `02kyk007` sample and compiled
+  without a leak. In the isolated diagnostic, the cue stayed silent with
+  the wrong facing, without Use, and during the two-second cooldown. It
+  played once on each valid Use outside cooldown. Using the original coolant
+  switch disabled trigger 13 through runner 139 and relay 12. A later Use
+  at the cue stayed silent. The test used diagnostic placement at both sites.
   In the same compiled Release map, diagnostic placement just outside exit
   trigger 41 followed by forward movement entered its brush and ran the
   cinematic chain. The quiet mechanics profile used the authored skip path
