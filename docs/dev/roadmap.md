@@ -1840,8 +1840,10 @@ profiles where appropriate; no wholesale merge or unmeasured lighting reset.
   runner in an isolated map-start autosave. Reload resumes the callback
   and a waiting native script thread, activates all receivers, and leaves
   the runner exhausted after one execution without rerunning map main.
-  The remaining gameplay targets, translated WAIT execution and the
-  remaining translation operations are open.
+  The same autosave captures the retail `mousie1` translation during its
+  six-second wait. Reload preserves the early target activations, resumes
+  the script once, and reaches the late target after the wait.
+  The remaining gameplay targets and translation operations are open.
   Preserve the working reference runtime, local retail installations and saves.
   Keep layout-only and semantic changes distinguishable. No full rebuild,
   mod-runtime or campaign qualification is implied by the formatting foundation.
