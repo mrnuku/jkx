@@ -896,6 +896,45 @@ static void TestFixedTargetBeam( ) {
 		   "fixed beam export lost its activation group, endpoint or authored timing" );
 }
 
+static void TestMovingTargetBeam( ) {
+	fixture_t					fixture;
+	const idList<unsigned char> bytes = fixture.Build( );
+	bspView_t					bsp;
+	Check( bsp.Open( bytes.Ptr( ), bytes.Num( ) ), "moving beam fixture BSP rejected" );
+	mapScriptRunner_t  records[ 2 ]			= { };
+	mapScriptRunner_t &train				= records[ 0 ];
+	train.sourceEntity						= 1221;
+	train.beamTrainCount					= 2;
+	train.beamTrainCorners[ 0 ].speed		= 30;
+	train.beamTrainCorners[ 1 ].speed		= 10;
+	train.beamTrainCorners[ 1 ].origin[ 0 ] = 32;
+	memcpy( train.beamTrainCorners[ 0 ].fire, "door_corner", sizeof( "door_corner" ) );
+	memcpy( train.targetName, "moving_laser_end2", sizeof( "moving_laser_end2" ) );
+	mapScriptRunner_t &beam = records[ 1 ];
+	beam.sourceEntity		= 1209;
+	beam.fixedBeam			= true;
+	memcpy( beam.targetName, "lasers_bad", sizeof( "lasers_bad" ) );
+	memcpy( beam.movingBeamTarget, train.targetName, sizeof( "moving_laser_end2" ) );
+	mapSettings_t settings;
+	settings.jk2Campaign	   = true;
+	settings.scriptRunners	   = records;
+	settings.scriptRunnerCount = 2;
+	testFile_t	output;
+	mapReport_t report;
+	Check( WriteCollisionMap( bsp, 0, output, settings, report ), "moving beam map export failed" );
+	output.bytes.Append( 0 );
+	const char *map = reinterpret_cast<const char *>( output.bytes.Ptr( ) );
+	Check( strstr( map, "\"classname\" \"jkx_moving_beam_target\"\n\"name\" \"q3_beam_target_moving_laser_end2\"" ) !=
+				   NULL &&
+			   strstr( map, "\"jkx_train_count\" \"2\"\n\"jkx_train_loop\" \"0\"\n\"jkx_train_start_on\" \"0\"" ) !=
+				   NULL &&
+			   strstr( map, "\"jkx_train_speed_0\" \"30\"\n\"jkx_train_fire_0\" \"door_corner\"" ) != NULL &&
+			   strstr( map, "\"jkx_train_corner_1\" \"32 0 0\"\n\"jkx_train_speed_1\" \"10\"" ) != NULL &&
+			   strstr( map, "\"jkx_beam_target_alias\" \"moving_laser_end2\"" ) != NULL &&
+			   strstr( map, "\"jkx_train_fire_1\"" ) == NULL && strstr( map, "\"jkx_beam_endpoint\"" ) == NULL,
+		   "moving beam lost path order, departure outputs or live endpoint alias" );
+}
+
 static void TestKejimPostExit( ) {
 	fixture_t	   fixture;
 	const char	   stub[]	 = "{\"classname\" \"fixture\"}";
@@ -3725,6 +3764,7 @@ int main( int argc, char **argv ) {
 	TestAdditionalBaseKeys( );
 	TestScriptedCrystalModel( );
 	TestFixedTargetBeam( );
+	TestMovingTargetBeam( );
 	TestKejimPostExit( );
 	TestCockpitSpeaker( );
 	TestCinematicLookPoint( );
