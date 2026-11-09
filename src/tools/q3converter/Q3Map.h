@@ -252,6 +252,9 @@ bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, cons
 // Writes only retained world-model light entities, in full-map export order.
 // The caller owns transactions and must discard partial output on failure.
 bool WriteRetainedMapLights( const bspView_t &bsp, idFile &file, const mapSettings_t &settings, mapReport_t &report );
+// Replaces only existing retained world-light spans. Caller owns output transaction.
+bool SpliceRetainedMapLights( const char *original, int originalSize, const char *replacement, int replacementSize,
+							  idFile &output, const mapSettings_t &settings, mapReport_t &report );
 bool WriteCollisionMaterials( idFile &file, const mapSettings_t &settings, mapReport_t &report );
 bool WriteEntityProvenance( idFile &file, const mapSettings_t &settings, mapReport_t &report );
 } // namespace q3converter
