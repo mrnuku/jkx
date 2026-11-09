@@ -677,6 +677,7 @@ void PutPrimitivesInAreas( uEntity_t *e ) {
 				for ( int j = 0 ; j < tri->numIndexes ; j += 3 ) {
 					for ( int k = 0 ; k < 3 ; k++ ) {
 						idVec3 v = tri->verts[tri->indexes[j+k]].xyz;
+						mapTri.v[ k ] = tri->verts[ tri->indexes[ j + k ] ];
 
 						mapTri.v[k].xyz = v * axis + origin;
 
