@@ -2085,6 +2085,10 @@ profiles where appropriate; no wholesale merge or unmeasured lighting reset.
   The Release fixture exported the retail cockpit loop byte for byte as cue
   17 and rejected 257 cues without leaving partial files. Retail translation
   now stops at SET_CINEMATIC_SKIPSCRIPT (opcode 26 at byte 8).
+  The skip script's AFFECT INSERT can clear the addressed ambient channel
+  without replacing its running callback. A Release fixture used the retail
+  INSERT bytes, verified the voice stopped while a pending armor update still
+  ran, and rejected INSERT blocks that try to start a new loop.
   Cinematic actor binding, timed holds, general task joins,
   mid-move restoration and skip behavior remain open, as do
   full Post startup, bridge audio and mid-move saves.

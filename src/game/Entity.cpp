@@ -41,6 +41,7 @@ const idEventDef EV_JKXSetBrushVisible( "jkxSetBrushVisible", "f", 'd' );
 const idEventDef AI_JKXStartNavGoal( "jkxStartNavGoal", "s", 'd' );
 const idEventDef AI_JKXNavGoalStatus( "jkxNavGoalStatus", "s", 'd' );
 const idEventDef EV_JKXAffect( "jkxAffect", "sss" );
+static const idEventDef EV_JKXInsertLoopClear( "jkxInsertLoopClear", "ss", 'd' );
 const idEventDef EV_NumTargets( "numTargets", NULL, 'f' );
 const idEventDef EV_GetTarget( "getTarget", "f", 'e' );
 const idEventDef EV_RandomTarget( "randomTarget", "s", 'e' );
@@ -149,6 +150,7 @@ ABSTRACT_DECLARATION( idClass, idEntity )
 	EVENT( EV_JKXGetFloatVar, idEntity::Event_JKXGetFloatVar )
 	EVENT( EV_JKXTestFloatVar, idEntity::Event_JKXTestFloatVar )
 	EVENT( EV_JKXAffect, idEntity::Event_JKXAffect )
+	EVENT( EV_JKXInsertLoopClear, idEntity::Event_JKXInsertLoopClear )
 	EVENT( AI_JKXStartNavGoal, idEntity::Event_JKXNavGoalUnsupported )
 	EVENT( AI_JKXSetActor, idEntity::Event_JKXSetActorUnsupported )
 	EVENT( EV_JKXObjective, idEntity::Event_JKXObjective )
@@ -5730,6 +5732,38 @@ void idEntity::Event_JKXNavGoalUnsupported( const char *goalName ) {
 	idThread::ReturnInt( -1 );
 }
 
+static idEntity *FindJKXAffectReceiver( const char *target ) {
+	// The source game assigns this script alias to the single-player client.
+	idEntity *receiver = idStr::Icmp( target, "kyle" ) == 0 ? gameLocal.GetLocalPlayer( ) : NULL;
+	for ( int i = 0; receiver == NULL && i < gameLocal.num_entities && target[ 0 ] != '\0'; ++i ) {
+		idEntity *entity = gameLocal.entities[ i ];
+		if ( entity != NULL &&
+			 ( idStr::Icmp( target, entity->spawnArgs.GetString( "jkx_source_script_targetname" ) ) == 0 ||
+			   idStr::Icmp( target, entity->spawnArgs.GetString( "jkx_source_targetname" ) ) == 0 ) ) {
+			receiver = entity;
+		}
+	}
+	return receiver;
+}
+
+void idEntity::Event_JKXInsertLoopClear( const char *target, const char *source ) {
+	if ( gameLocal.world == NULL || gameLocal.isMultiplayer ||
+		 idStr::Icmp( gameLocal.world->spawnArgs.GetString( "jkx_title" ), "jk2" ) != 0 ) {
+		idThread::ReturnInt( 0 );
+		return;
+	}
+	idEntity *receiver = FindJKXAffectReceiver( target );
+	if ( receiver == NULL ) {
+		gameLocal.Warning( "JKX_SOURCE_AFFECT_EMPTY %s: '%s' on '%s'", source, target, GetName( ) );
+		idThread::ReturnInt( 0 );
+		return;
+	}
+	// An INSERT containing only this immediate side effect leaves any
+	// native callback already running on the receiver intact.
+	receiver->StopSound( SND_CHANNEL_AMBIENT, false );
+	idThread::ReturnInt( 1 );
+}
+
 void idEntity::Event_JKXAffect( const char *target, const char *callback, const char *source ) {
 	if ( gameLocal.world == NULL || gameLocal.isMultiplayer ||
 		 idStr::Icmp( gameLocal.world->spawnArgs.GetString( "jkx_title" ), "jk2" ) != 0 ) {
@@ -5742,16 +5776,7 @@ void idEntity::Event_JKXAffect( const char *target, const char *callback, const 
 		gameLocal.Warning( "JKX_SOURCE_AFFECT_CALLBACK %s: '%s'", source, callback );
 		return;
 	}
-	// The source game assigns this script alias to the single-player client.
-	idEntity *receiver = idStr::Icmp( target, "kyle" ) == 0 ? gameLocal.GetLocalPlayer( ) : NULL;
-	for ( int i = 0; receiver == NULL && i < gameLocal.num_entities && target[ 0 ] != '\0'; ++i ) {
-		idEntity *entity = gameLocal.entities[ i ];
-		if ( entity != NULL &&
-			 ( idStr::Icmp( target, entity->spawnArgs.GetString( "jkx_source_script_targetname" ) ) == 0 ||
-			   idStr::Icmp( target, entity->spawnArgs.GetString( "jkx_source_targetname" ) ) == 0 ) ) {
-			receiver = entity;
-		}
-	}
+	idEntity *receiver = FindJKXAffectReceiver( target );
 	if ( receiver == NULL ) {
 		gameLocal.Warning( "JKX_SOURCE_AFFECT_EMPTY %s: '%s' on '%s'", source, target, GetName( ) );
 		return;
