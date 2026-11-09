@@ -3864,7 +3864,46 @@ static bool ExportSurfaceRamps( const char *stem, const mapSurfaceLight_t &light
 	return true;
 }
 
-static bool PublishSurfaceRefresh( const char *stem, const idList<char> &original,
+static bool RefreshScriptSlotAvailable( const idStr &outputBase ) {
+	const idStr script = outputBase + ".script";
+	return fileSystem->ReadFile( script, NULL ) < 0 && fileSystem->ReadFile( script + ".pending", NULL ) < 0;
+}
+
+static bool CopyRefreshScript( const idStr &inputBase, const idStr &outputBase, bool &published ) {
+	published = false;
+	if ( !RefreshScriptSlotAvailable( outputBase ) ) {
+		return false;
+	}
+	idFileLocal input( fileSystem->OpenFileRead( inputBase + ".script", false ) );
+	if ( static_cast<idFile *>( input ) == NULL ) {
+		return true;
+	}
+	const int size = input->Length( );
+	if ( size <= 0 || size > RUNNER_SCRIPT_LIMIT ) {
+		return false;
+	}
+	const idStr output	= outputBase + ".script";
+	const idStr pending = output + ".pending";
+	bool		success;
+	{
+		idFileLocal file( fileSystem->OpenFileWrite( pending ) );
+		success = static_cast<idFile *>( file ) != NULL;
+		char buffer[ 16384 ];
+		for ( int offset = 0; success && offset < size; ) {
+			const int count = Min( size - offset, int( sizeof( buffer ) ) );
+			success			= input->Read( buffer, count ) == count && file->Write( buffer, count ) == count;
+			offset += count;
+		}
+		success = success && file->Sync( );
+	}
+	published = success && fileSystem->PromoteFile( pending, output );
+	if ( !published ) {
+		fileSystem->RemoveFileChecked( pending );
+	}
+	return published;
+}
+
+static bool PublishSurfaceRefresh( const char *stem, const idStr &inputBase, const idList<char> &original,
 								   const idList<mapSurfaceLight_t> &lights, bool allowKejimRamp, idList<idStr> &owned,
 								   size_t memoryLimit ) {
 	const idStr	  prefix = idStr( "lights/jkx/" ) + stem;
@@ -3878,7 +3917,8 @@ static bool PublishSurfaceRefresh( const char *stem, const idList<char> &origina
 	if ( !WriteSurfaceMapLights( entities, settings, report ) ) {
 		return false;
 	}
-	const idStr map				= idStr( "maps/q3convert/" ) + stem + ".map";
+	const idStr outputBase		= idStr( "maps/q3convert/" ) + stem;
+	const idStr map				= outputBase + ".map";
 	const idStr material		= idStr( "materials/q3convert/" ) + stem + "_surface_lights.mtr";
 	const idStr pendingMap		= map + ".pending";
 	const idStr pendingMaterial = material + ".pending";
@@ -3898,7 +3938,12 @@ static bool PublishSurfaceRefresh( const char *stem, const idList<char> &origina
 	}
 	if ( success && fileSystem->PromoteFile( pendingMaterial, material ) ) {
 		owned.Append( material );
-		if ( fileSystem->PromoteFile( pendingMap, map ) ) {
+		bool	   scriptPublished;
+		const bool scriptReady = CopyRefreshScript( inputBase, outputBase, scriptPublished );
+		if ( scriptPublished ) {
+			owned.Append( outputBase + ".script" );
+		}
+		if ( scriptReady && fileSystem->PromoteFile( pendingMap, map ) ) {
 			common->Printf( "q3Convert: refreshed %d world surface lights and attenuation ramps in %s\n", refreshed,
 							map.c_str( ) );
 			return true;
@@ -3916,7 +3961,7 @@ static void ExportLitScene( const bspView_t &bsp, const unsigned char *bytes, in
 							const lightRaySettings_t *spotTrim, bool emitSurfaces, bool groupPoints, bool emitRunners,
 							const char *projectorProc, uint32_t projectorMapCRC, bool inlineWorld, bool bakeOnlyPoints,
 							const char *baseExitStem, bool trimWorldTriangles, const idList<char> *refreshMap = NULL,
-							bool allowKejimRamp = false ) {
+							bool allowKejimRamp = false, const char *refreshInputBase = NULL ) {
 	bspModel_t model;
 	if ( !bsp.ReadModel( modelIndex, model ) ) {
 		return;
@@ -4375,7 +4420,7 @@ static void ExportLitScene( const bspView_t &bsp, const unsigned char *bytes, in
 									 uint64_t( surfaceLights.NumAllocated( ) ) * sizeof( mapSurfaceLight_t );
 		const size_t   memoryLimit = bspSettings_t( ).memoryLimit;
 		if ( !success || held >= memoryLimit ||
-			 !PublishSurfaceRefresh( stem, *refreshMap, surfaceLights, allowKejimRamp, owned,
+			 !PublishSurfaceRefresh( stem, refreshInputBase, *refreshMap, surfaceLights, allowKejimRamp, owned,
 									 memoryLimit - size_t( held ) ) ) {
 			for ( int i = 0; i < owned.Num( ); ++i ) {
 				fileSystem->RemoveFileChecked( owned[ i ] );
@@ -6718,9 +6763,10 @@ static void RefreshRetainedLighting( const idCmdArgs &args, const bspView_t &bsp
 		settings.spotTrim  = &trim;
 	}
 	const idStr inputBase = idStr( "maps/q3convert/" ) + inputStem;
-	const idStr output	  = idStr( "maps/q3convert/" ) + outputStem + ".map";
+	const idStr outputBase = idStr( "maps/q3convert/" ) + outputStem;
+	const idStr output	   = outputBase + ".map";
 	const idStr pending	  = output + ".pending";
-	if ( GridPathExists( output ) || GridPathExists( pending ) ) {
+	if ( GridPathExists( output ) || GridPathExists( pending ) || !RefreshScriptSlotAvailable( outputBase ) ) {
 		common->Warning( "q3Convert: light-refresh output already exists: %s", output.c_str( ) );
 		return;
 	}
@@ -6784,8 +6830,13 @@ static void RefreshRetainedLighting( const idCmdArgs &args, const bspView_t &bsp
 										   replacement.Length( ), *candidate, settings, report ) &&
 				  candidate->Sync( );
 	}
-	if ( !success || !fileSystem->PromoteFile( pending, output ) ) {
+	bool scriptPublished = false;
+	if ( !success || !CopyRefreshScript( inputBase, outputBase, scriptPublished ) ||
+		 !fileSystem->PromoteFile( pending, output ) ) {
 		fileSystem->RemoveFileChecked( pending );
+		if ( scriptPublished ) {
+			fileSystem->RemoveFileChecked( outputBase + ".script" );
+		}
 		if ( report.error == MAP_LIGHT_ROLE_CONFLICT ) {
 			common->Warning(
 				"q3Convert: light-refresh needs group-points and/or bake-only-points to retain source roles" );
@@ -6795,8 +6846,7 @@ static void RefreshRetainedLighting( const idCmdArgs &args, const bspView_t &bsp
 						 int( report.error ) );
 		return;
 	}
-	common->Printf( "q3Convert: refreshed %d retained lights in %s; candidate MAP only\n", report.retainedLights,
-					output.c_str( ) );
+	common->Printf( "q3Convert: refreshed %d retained lights in %s\n", report.retainedLights, output.c_str( ) );
 }
 
 static void RefreshSurfaceLighting( const idCmdArgs &args, const bspView_t &bsp, const idList<unsigned char> &source,
@@ -6825,7 +6875,8 @@ static void RefreshSurfaceLighting( const idCmdArgs &args, const bspView_t &bsp,
 	const idStr material   = idStr( "materials/q3convert/" ) + outputStem + "_surface_lights.mtr";
 	if ( GridPathExists( outputBase + ".map" ) || GridPathExists( outputBase + ".map.pending" ) ||
 		 GridPathExists( outputBase + ".proc" ) || GridPathExists( outputBase + ".mapc" ) ||
-		 GridPathExists( material ) || GridPathExists( material + ".pending" ) ) {
+		 GridPathExists( material ) || GridPathExists( material + ".pending" ) ||
+		 !RefreshScriptSlotAvailable( outputBase ) ) {
 		common->Warning( "q3Convert: surface-refresh requires a fresh output namespace" );
 		return;
 	}
@@ -6890,7 +6941,7 @@ static void RefreshSurfaceLighting( const idCmdArgs &args, const bspView_t &bsp,
 	}
 	ExportLitScene( bsp, source.Ptr( ), 0, outputStem, args.Argv( 5 ), NULL, trimDepth ? &trim : NULL, true, false,
 					false, trimAreas ? proc.c_str( ) : NULL, crc, false, false, NULL, trimTriangles, &original,
-					allowKejimRamp );
+					allowKejimRamp, inputBase.c_str( ) );
 }
 
 void Convert_f( const idCmdArgs &args ) {
