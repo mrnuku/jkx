@@ -423,7 +423,9 @@ int MaterialFixtures( ) {
 		   "one-shot native write failed" );
 	animationFile.bytes.Append( 0 );
 	const char *animationText = reinterpret_cast<const char *>( animationFile.bytes.Ptr( ) );
-	Check( strstr( animationText, "if time * 2 < 1" ) != NULL && strstr( animationText, "if time * 2 >= 2" ) != NULL,
+	Check( strstr( animationText, "parm8 == 0 && ( time * 2 < 1" ) != NULL &&
+			   strstr( animationText, "parm8 == 0 && ( time * 2 >= 2" ) != NULL &&
+			   strstr( animationText, "parm8 != 0 && parm9 >= 2" ) != NULL,
 		   "one-shot first/last frame conditions wrong" );
 	materialFile_t missingFrames;
 	Check( !WriteMaterial( source, plan, "textures/test/once", frames, 2, missingFrames, settings, diagnostic ) &&
@@ -437,6 +439,8 @@ int MaterialFixtures( ) {
 	looping.bytes.Append( 0 );
 	Check( strstr( reinterpret_cast<const char *>( looping.bytes.Ptr( ) ), "_frames0 { snap { 0, 1, 2 } }" ) != NULL,
 		   "loop clock missing" );
+	Check( strstr( reinterpret_cast<const char *>( looping.bytes.Ptr( ) ), "parm9 % 3" ) != NULL,
+		   "loop frame override missing" );
 	Check( PlanMaterial( source, 2, settings, plan, diagnostic ) && plan.stages[ 0 ].clamp &&
 			   plan.stages[ 0 ].frameRate == 0,
 		   "clamped frozen animation lost" );

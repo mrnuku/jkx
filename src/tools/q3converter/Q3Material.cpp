@@ -1087,7 +1087,7 @@ bool WriteMaterial( const shaderView_t &source, const materialPlan_t &plan, cons
 			}
 			out.Text( "{\n" );
 			if ( stage.frameCount > 1 ) {
-				out.Text( "if " );
+				out.Text( "if ( ( parm8 == 0 && ( " );
 				if ( stage.oneShot ) {
 					if ( frame != 0 ) {
 						out.Text( "time * " );
@@ -1116,7 +1116,16 @@ bool WriteMaterial( const shaderView_t &source, const materialPlan_t &plan, cons
 					out.Text( " ] == " );
 					out.Scalar( float( frame ) );
 				}
-				out.Text( "\n" );
+				out.Text( " ) ) || ( parm8 != 0 && " );
+				if ( stage.oneShot ) {
+					out.Text( frame == stage.frameCount - 1 ? "parm9 >= " : "parm9 == " );
+				} else {
+					out.Text( "( parm9 % " );
+					out.Scalar( float( stage.frameCount ) );
+					out.Text( " ) == " );
+				}
+				out.Scalar( float( frame ) );
+				out.Text( " ) )\n" );
 			}
 			out.Text( "blend " );
 			if ( stage.diffuse ) {

@@ -412,6 +412,12 @@ def main() -> int:
                 animation_cases.append((first_stage+frame, time, int(frame == index)))
                 commands += ["+rendererMaterialUv", f"textures/q3convert/q3_animation_{kind}/material",
                              str(first_stage+frame), str(time), "0", "0"]
+        for manual_frame in (0, 1, 2, 4, 65535):
+            index = min(manual_frame, 2) if kind in ("once", "once_diffuse") else manual_frame % 3
+            for frame in range(3):
+                animation_cases.append((first_stage+frame, 0, int(frame == index)))
+                commands += ["+rendererMaterialUv", f"textures/q3convert/q3_animation_{kind}/material",
+                             str(first_stage+frame), "0", "0", "0", "1", str(manual_frame)]
     for frame in range(3):
         commands += ["+rendererMaterialImageInfo", "textures/q3convert/q3_animation_once/material", str(frame)]
     commands += ["+q3Convert", "scene", str(sprite_source), "0", "q3_bound_sprite", str(scratch)]
