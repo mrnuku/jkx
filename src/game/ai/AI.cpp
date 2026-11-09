@@ -2212,6 +2212,18 @@ bool idAI::Pain( idEntity *inflictor, idEntity *attacker, int damage, const idVe
 idAI::Killed
 =====================
 */
+static void StartJKXActorCallback( idAI &actor, const char *key ) {
+	const char *name = actor.spawnArgs.GetString( key );
+	if ( name[ 0 ] == '\0' || gameLocal.world == NULL || gameLocal.isMultiplayer ||
+		 idStr::Icmp( gameLocal.world->spawnArgs.GetString( "jkx_title" ), "jk2" ) != 0 ) {
+		return;
+	}
+	const function_t *function = FindJKXTargetScript( name, actor );
+	if ( function != NULL ) {
+		StartJKXTargetScript( function, &actor, name, actor );
+	}
+}
+
 void idAI::Killed( idEntity *inflictor, idEntity *attacker, int damage, const idVec3 &dir, int location ) {
 	idAngles			ang;
 	const char*			modelDeath;
@@ -2229,6 +2241,7 @@ void idAI::Killed( idEntity *inflictor, idEntity *attacker, int damage, const id
 	}
 
 	aifl.dead = true;
+	StartJKXActorCallback( *this, "jkx_death_function" );
 
 	// turn off my flashlight, if I had one
 	ProcessEvent( &AI_Flashlight, false );
@@ -2818,6 +2831,9 @@ bool idAI::SetEnemy( idEntity *newEnemy ) {
 	// Allow custom handling of enemy change
 	if ( enemy.ent != oldEnemy ) {
 		OnEnemyChange ( oldEnemy );
+		if ( oldEnemy == NULL && enemy.ent != NULL ) {
+			StartJKXActorCallback( *this, "jkx_anger_function" );
+		}
 	}
 	
 	return true;

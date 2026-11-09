@@ -1002,6 +1002,14 @@ bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, cons
 			out.Text( runner.scriptTargetName );
 			out.Text( "\"\n\"jkx_source_death_target\" \"" );
 			out.Text( runner.relayTarget );
+			if ( runner.actorKind == MAP_ACTOR_STORMTROOPER && runner.sourceScript[ 0 ] != '\0' ) {
+				out.Text( "\"\n\"jkx_source_anger_script\" \"" );
+				out.Text( runner.sourceScript );
+				out.Text( "\"\n\"jkx_source_death_script\" \"" );
+				out.Text( runner.sourceScript );
+				out.Text( "\"\n\"jkx_anger_function\" \"jkx_icarus_shuttle_guard_callback" );
+				out.Text( "\"\n\"jkx_death_function\" \"jkx_icarus_shuttle_guard_callback" );
+			}
 			if ( runner.actorKind == MAP_ACTOR_JAN_CROUCH_READY ) {
 				out.Text( "\"\n\"model\" \"jkx_jan_crouch_model" );
 			}
