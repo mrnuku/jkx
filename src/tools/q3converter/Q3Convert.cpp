@@ -1277,13 +1277,25 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 		const bool			  baseSecurityOfficer = officerAlias != NULL && classname != NULL &&
 													entities.Equal( *classname, "NPC_Imperial" ) &&
 													entities.Equal( *officerAlias, "ambush_io" );
+		int additionalKey = 0;
+		if ( keyMessage != NULL ) {
+			if ( ( index == 215 || index == 216 ) && entities.Equal( *keyMessage, "key2" ) ) {
+				additionalKey = 2;
+			}
+			if ( ( index == 195 || index == 208 ) && entities.Equal( *keyMessage, "key3" ) ) {
+				additionalKey = 3;
+			}
+			if ( ( index == 192 || index == 193 ) && entities.Equal( *keyMessage, "key4" ) ) {
+				additionalKey = 4;
+			}
+		}
 		const bool coolantHurt = classname != NULL && entities.Equal( *classname, "trigger_hurt" ) &&
 								 pointName != NULL && entities.Equal( *pointName, "c_hurt" );
 		const bool ambushGlass = index == 302 && classname != NULL && entities.Equal( *classname, "func_glass" );
 		if ( !relay && !trigger && !usable && !door && !breakable && !jan && !cockpitKyle && !shuttleGuard &&
-			 !ambushGlass && !baseAmbushGuard && !coolantHurt && !baseSecurityPanel && !baseSecurityOfficer &&
-			 !emplaced && !refTag && !lookPoint && !cockpitSpeaker && !scriptedMover && navGoalSize == 0 &&
-			 ( classname == NULL || !entities.Equal( *classname, "target_scriptrunner" ) ) ) {
+			 additionalKey == 0 && !ambushGlass && !baseAmbushGuard && !coolantHurt && !baseSecurityPanel &&
+			 !baseSecurityOfficer && !emplaced && !refTag && !lookPoint && !cockpitSpeaker && !scriptedMover &&
+			 navGoalSize == 0 && ( classname == NULL || !entities.Equal( *classname, "target_scriptrunner" ) ) ) {
 			continue;
 		}
 		if ( ++candidates > RUNNER_LIMIT ) {
@@ -1334,6 +1346,52 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 			runner.emplacedMuzzles[ 0 ] = emplacedTags[ 1 ];
 			runner.emplacedMuzzles[ 1 ] = emplacedTags[ 2 ];
 			runners.entries.Append( runner );
+			continue;
+		}
+		if ( additionalKey != 0 ) {
+			static const char *const doorTargets[]	  = { "keydoor2", "keydoor3", "keydoor4" };
+			static const char *const spawnTargets[]	  = { "corridor_enemies", "lab_enemies", "explosion_victims" };
+			static const char *const spawnScripts[]	  = { "common/crouchshoot", "kejim_base/ignore_attack",
+														  "common/dead9" };
+			static const char *const panelOrigins[]	  = { "-1920 -936 -24", "-2256 -2880 -24", "-4096 -1584 -152" };
+			static const char *const officerOrigins[] = { "-1876 -532 -40", "-3060 -2740 -8", "-3188 -1740 -168" };
+			const int				 slot			  = additionalKey - 2;
+			const bool				 panel			  = index == 215 || index == 195 || index == 193;
+			const entityString_t	*origin			  = entities.Find( index, "origin" );
+			const entityString_t	*expectedTarget	  = entities.Find( index, panel ? "target" : "targetname" );
+			const entityString_t	*spawnScript	  = entities.Find( index, "spawnscript" );
+			if ( classname == NULL || !entities.Equal( *classname, panel ? "misc_security_panel" : "NPC_Imperial" ) ||
+				 origin == NULL || !entities.Equal( *origin, panel ? panelOrigins[ slot ] : officerOrigins[ slot ] ) ||
+				 expectedTarget == NULL ||
+				 !entities.Equal( *expectedTarget, panel ? doorTargets[ slot ] : spawnTargets[ slot ] ) ||
+				 ( !panel && ( spawnScript == NULL || !entities.Equal( *spawnScript, spawnScripts[ slot ] ) ) ) ||
+				 flags != ( panel ? 0 : 1 ) || runner.wait != 0 || runner.delay != 0 || callback[ 0 ] != '\0' ||
+				 entities.Find( index, "target2" ) != NULL ||
+				 fileSystem->ReadFile( "def/jkx_base_security.def", NULL ) <= 0 ||
+				 fileSystem->ReadFile( "models/q3convert/jkx_base_security_officer_crouch_idle.md5anim", NULL ) <= 0 ||
+				 !entities.Scalar( index, "angle", runner.actorYaw, found ) ) {
+				common->Warning(
+					"q3Convert: deferred Base security key %d entity %d with unverified source fields or assets",
+					additionalKey, index );
+				continue;
+			}
+			runner.securityKey		 = additionalKey;
+			runner.baseSecurityPanel = panel;
+			if ( panel ) {
+				idStr::Copynz( runner.relayTarget, doorTargets[ slot ], sizeof( runner.relayTarget ) );
+			} else {
+				idStr::Copynz( runner.sourceScript, spawnScripts[ slot ], sizeof( runner.sourceScript ) );
+				runner.securityKeyRelease = additionalKey == 4;
+				if ( !runner.securityKeyRelease ) {
+					runner.actorKind		  = MAP_ACTOR_BASE_SECURITY_OFFICER;
+					runner.actorInitialCrouch = additionalKey == 2;
+				}
+				common->Warning(
+					"q3Convert: Base key %d acquisition gate retained; source actor script '%s' approximated",
+					additionalKey, spawnScripts[ slot ] );
+			}
+			runners.entries.Append( runner );
+			++baseSecurityCount;
 			continue;
 		}
 		if ( baseSecurityPanel || baseSecurityOfficer ) {
@@ -4408,10 +4466,12 @@ static void ExportJK2BaseSecurity( const char *base ) {
 	idStr			  definitions  = "model jkx_base_security_officer_model\n{\n"
 									 "mesh models/q3convert/jkx_base_security_officer.md5mesh\n"
 									 "channel torso ( *lower_lumbar )\nchannel legs ( *jkx_origin -*lower_lumbar )\n";
-	const char *const clips[]	   = { "BOTH_STAND3", "BOTH_WALK1",	 "BOTH_RUN1",	"BOTH_PAIN1",
-									   "BOTH_DEATH1", "BOTH_DEATH2", "BOTH_DEATH3", "BOTH_ATTACK3" };
-	const char *const aliases[]	   = { "idle", "walk", "run", "pain", "death1", "death2", "death3", "ranged_attack" };
-	const float		  rootSpeeds[] = { 0.0f, 55.0f, 200.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f };
+	const char *const clips[]	   = { "BOTH_STAND3",	   "BOTH_WALK1",	  "BOTH_RUN1",	 "BOTH_PAIN1",
+									   "BOTH_DEATH1",	   "BOTH_DEATH2",	  "BOTH_DEATH3", "BOTH_ATTACK3",
+									   "BOTH_CROUCH1IDLE", "BOTH_CROUCH1WALK" };
+	const char *const aliases[]	   = { "idle",	 "walk",   "run",			"pain",		   "death1",
+									   "death2", "death3", "ranged_attack", "crouch_idle", "crouch_walk" };
+	const float		  rootSpeeds[] = { 0.0f, 55.0f, 200.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 40.0f };
 	for ( int i = 0; i < int( sizeof( clips ) / sizeof( clips[ 0 ] ) ) && success; ++i ) {
 		const idStr clipStem = idStr( officerStem ) + "_" + aliases[ i ];
 		const int	before	 = owned.Num( );
@@ -4469,6 +4529,11 @@ static void ExportJK2BaseSecurity( const char *base ) {
 				   "\"inv_name\" \"#str_981108\"\n\"inv_carry\" \"1\"\n\"respawn\" \"0\"\n"
 				   "\"triggerbounds\" \"16 16 16\"\n"
 				   "\"snd_acquire\" \"sound/q3convert/jkx_base_security_pickup\"\n}\n";
+	for ( int key = 2; key <= 4; ++key ) {
+		definitions += va( "entityDef jkx_base_security_key%d\n{\n\"inherit\" \"jkx_base_security_key\"\n"
+						   "\"inv_name\" \"#str_%d\"\n}\n",
+						   key, 981107 + key );
+	}
 	if ( success && PublishGeneratedFile( output, definitions.c_str( ), definitions.Length( ) ) ) {
 		common->Printf( "q3Convert: exported JK2 Base security officer, panel and key bundle\n" );
 		return;

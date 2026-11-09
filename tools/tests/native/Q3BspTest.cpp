@@ -766,6 +766,43 @@ static void TestBaseSecurityBinding( ) {
 		"Base security export must preserve the panel, door, officer and key identities" );
 }
 
+static void TestAdditionalBaseKeys( ) {
+	fixture_t					fixture;
+	const idList<unsigned char> bytes = fixture.Build( );
+	bspView_t					bsp;
+	Check( bsp.Open( bytes.Ptr( ), bytes.Num( ) ), "Base additional-key fixture source rejected" );
+	mapScriptRunner_t runners[ 3 ] = { };
+	runners[ 0 ].sourceEntity	   = 215;
+	runners[ 0 ].securityKey	   = 2;
+	runners[ 0 ].baseSecurityPanel = true;
+	memcpy( runners[ 0 ].relayTarget, "keydoor2", sizeof( "keydoor2" ) );
+	runners[ 1 ].sourceEntity = 208;
+	runners[ 1 ].securityKey  = 3;
+	runners[ 1 ].actorKind	  = MAP_ACTOR_BASE_SECURITY_OFFICER;
+	memcpy( runners[ 1 ].targetName, "lab_enemies", sizeof( "lab_enemies" ) );
+	runners[ 2 ].sourceEntity		= 192;
+	runners[ 2 ].securityKey		= 4;
+	runners[ 2 ].securityKeyRelease = true;
+	memcpy( runners[ 2 ].targetName, "explosion_victims", sizeof( "explosion_victims" ) );
+	mapSettings_t settings;
+	settings.jk2Campaign	   = true;
+	settings.scriptRunners	   = runners;
+	settings.scriptRunnerCount = 3;
+	testFile_t	output;
+	mapReport_t report;
+	Check( WriteCollisionMap( bsp, 0, output, settings, report ), "Base additional-key map export failed" );
+	output.bytes.Append( 0 );
+	const char *map = reinterpret_cast<const char *>( output.bytes.Ptr( ) );
+	Check( strstr( map, "\"jkx_security_key\" \"key2\"\n\"jkx_security_inventory_name\" \"#str_981109\""
+						"\n\"jkx_source_target\" \"keydoor2\"" ) != NULL &&
+			   strstr( map, "\"def_jkx_security_key\" \"jkx_base_security_key3\"\n\"hide\" \"1\"" ) != NULL &&
+			   strstr( map, "\"jkx_source_targetname\" \"lab_enemies\"" ) != NULL &&
+			   strstr( map, "\"classname\" \"jkx_base_security_key4\"" ) != NULL &&
+			   strstr( map, "\"start_off\" \"1\"\n\"triggerFirst\" \"1\"\n\"jkx_show_on_release\" \"1\""
+							"\n\"jkx_source_targetname\" \"explosion_victims\"" ) != NULL,
+		   "Base security conversion lost key identity or authored acquisition gates" );
+}
+
 static void TestKejimPostExit( ) {
 	fixture_t	   fixture;
 	const char	   stub[]	 = "{\"classname\" \"fixture\"}";
@@ -3016,6 +3053,7 @@ int main( int argc, char **argv ) {
 	TestWorldRay( );
 	TestBaseCoolantHurt( );
 	TestBaseSecurityBinding( );
+	TestAdditionalBaseKeys( );
 	TestKejimPostExit( );
 	TestCockpitSpeaker( );
 	TestCinematicLookPoint( );
