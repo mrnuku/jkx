@@ -177,6 +177,10 @@ def main() -> int:
         path.mkdir(parents=True, exist_ok=True)
         if path.is_symlink() or not path.resolve().is_relative_to(ROOT / ".tmp"):
             raise ValueError("Unexpected fixture output directory")
+    light_assets = game / f"lights/jkx/{STEM}"
+    for path in light_assets.glob("jkx_surface_light_*"):
+        if path.is_file() and path.resolve().is_relative_to(game):
+            path.unlink()
     stems = [STEM, "q3_bound_missing", "q3_bound_unsupported", "q3_bound_existing", "q3_bound_implicit",
              "q3_bound_feedback", "q3_implicit_direct", "q3_effect_glass", "q3_effect_floor", "q3_effect_constant",
              "q3_effect_wave", "q3_effect_noise", "q3_effect_random", "q3_effect_random_limits", "q3_effect_square", "q3_effect_triangle", "q3_effect_saw", "q3_effect_inverse", "q3_effect_stretch", "q3_effect_stretch_order", "q3_effect_motion", "q3_effect_rotate", "q3_effect_turb", "q3_effect_force", "q3_effect_water",
@@ -306,6 +310,7 @@ def main() -> int:
         if stem == STEM:
             commands += ["surface-lights"]
     commands += ["+q3Convert", "lights-info", str(inputs[0])]
+    commands += ["+rendererMaterialImageInfo", f"lights/jkx/{STEM}/jkx_surface_light_0", "0"]
     commands += ["+q3Convert", "material", str(scratch), "-", "textures/panel", "q3_implicit_direct"]
     for effect in ("glass", "floor", "constant", "motion", "rotate", "turb", "stretch", "stretch_order", "wave", "noise", "random", "random_limits", "square", "triangle", "saw", "inverse", "force", "water"):
         commands += ["+q3Convert", "material", str(scratch), "-", "textures/fixture/"+effect, "q3_effect_"+effect]
@@ -601,6 +606,28 @@ def main() -> int:
             or len(rgb) != 3 or any(abs(value - channel * 80 / (255 * 510)) > 1e-6
                                     for value, channel in zip(rgb, (180, 50, 20)))):
         raise AssertionError("Surface projector lost its tag, offset apex or source image color")
+    light_material = f"lights/jkx/{STEM}/jkx_surface_light_0"
+    material_text = (game / f"materials/q3convert/{STEM}.mtr").read_text()
+    if (emitter.get("texture") != light_material or
+            f"lightFalloffImage {light_material}_z.tga" not in material_text or
+            f"map {light_material}_xy.tga" not in material_text):
+        raise AssertionError("Surface projector attenuation material was not bound")
+    if not re.search(r"IMAGE_RESULT stage=0 width=256 height=256 type=\d+ defaulted=0 image="
+                     + re.escape(light_material) + r"_xy(?:\.tga)?(?:\s|$)", text, flags=re.I):
+        raise AssertionError("Renderer did not load the surface projector XY image")
+    for suffix, height in (("_xy", 256), ("_z", 1)):
+        raw = (game / f"{light_material}{suffix}.tga").read_bytes()
+        width, actual_height = struct.unpack_from("<HH", raw, 12)
+        if (width != 256 or actual_height != height or raw[16] != 24
+                or len(raw) != 18 + width * height * 3):
+            raise AssertionError("Surface attenuation image dimensions changed")
+        pixels = raw[18:]
+        for row in range(height):
+            scan = pixels[row * width * 3:(row + 1) * width * 3]
+            if any(scan[:3]) or any(scan[-3:]) or (height > 1 and row in (0, height - 1) and any(scan)):
+                raise AssertionError("Surface attenuation edge must be black")
+        if not any(pixels):
+            raise AssertionError("Surface attenuation has no interior response")
     if "/opaque/surface_95\"" not in map_path.read_text():
         raise AssertionError("Collision planes lost typed feedback")
     provenance = json.loads(map_path.with_suffix(".entities.json").read_text())
