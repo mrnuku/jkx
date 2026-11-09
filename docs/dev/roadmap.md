@@ -2373,7 +2373,12 @@ area meshes are outside the current import path.
   guard bundle to add the lab miner model and grip clip. Kejim Base binds
   source actors 210 and 1031 with their authored aliases and crouch/stand
   callbacks. A fresh Release retail export contained both spawners and
-  the authored lab-door runner. The live door sequence remains open.
+  the authored lab-door runner. The Release map compiled with 22 native
+  areas and 488 world surfaces. After diagnostic placement, normal
+  movement opened door 431 and spawned both miners. Touch trigger 110
+  played both lines in order and unlocked door 436 while it stayed shut.
+  Approaching door 436 then moved it to its authored 144-unit endpoint.
+  This verifies the lab gate independently of full-route traversal.
   The generator's three player-only hazard volumes retain their authored damage
   and intervals. In a Release retail diagnostic, brush 238 removed 20 health.
   Attack left the switch alone, normal Use ran its authored shutdown, and the
