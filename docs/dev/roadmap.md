@@ -2395,8 +2395,11 @@ area meshes are outside the current import path.
   both bindings before queuing their shared callback to prevent duplicate
   threads in the same frame. A Release fixture verified the `deadman1` and
   `deadman2` aliases, the initial no-fire script and the distinct authored
-  waypoints. Live activation through `deadmenrunning`, pain behavior and
-  the neutral turrets remain unqualified.
+  waypoints. The adjacent neutral turrets (1511 and 1512) now export
+  enabled with the authored origin, heading and 1,024-unit range. The
+  native neutral policy protects neither combat team. Native and retail
+  export fixtures passed. Live activation through `deadmenrunning`, pain
+  behavior and target selection in this encounter remain unqualified.
   The installed crystal scripts translate their authored -128 and -64 unit
   offsets and switch the runner from disabled to its alternate callback.
   An isolated Release fixture verified disabled input, delayed rearming and

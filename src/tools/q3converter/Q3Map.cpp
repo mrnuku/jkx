@@ -1108,6 +1108,9 @@ bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, cons
 			out.Scalar( runner.emplacedYaw );
 			out.Text( "\"\n\"jkx_turret_radius\" \"" );
 			out.Scalar( runner.ceilingTurretRadius );
+			if ( runner.ceilingTurretNeutral ) {
+				out.Text( "\"\n\"jkx_turret_protected_team\" \"-1" );
+			}
 			out.Text( "\"\n" );
 			out.VectorKey( "origin", runner.origin );
 			out.Text( "}\n" );
