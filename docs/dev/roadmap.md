@@ -2709,8 +2709,11 @@ area meshes are outside the current import path.
   world projectors and changed 63 beyond the material namespace. Both
   mover-bound projectors and their four attenuation textures matched the
   source byte for byte, as did the rest of the MAP outside world projector
-  entities. With `trim-area-sides`, refresh validates the input MAP geometry
-  CRC against its sibling classic PROC. The existing retail Kejim Post PROC
+  entities. A chained retail refresh also regenerated all 403 world projectors while
+  retaining both mover-bound projectors and their original four textures.
+  It verifies the actual inherited material names, which can predate the
+  input map's current stem. With `trim-area-sides`, refresh validates the
+  input MAP geometry CRC against its sibling classic PROC. The existing retail Kejim Post PROC
   trimmed 123 of the 403 world projectors during a combined depth and side
   refresh. Both ramp bindings and non-light bytes were preserved. A miniature
   fixture with a mismatched CRC published no outputs. Its matching PROC passed

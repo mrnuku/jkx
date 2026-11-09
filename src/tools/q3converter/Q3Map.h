@@ -263,7 +263,8 @@ bool SpliceRetainedMapLights( const char *original, int originalSize, const char
 bool WriteSurfaceLightMaterials( idFile &file, const mapSettings_t &settings, mapReport_t &report );
 // Updates the exact regenerated world-surface set, preserving authorized ramp bindings.
 bool SpliceSurfaceMapLights( const char *original, int originalSize, const char *replacement, int replacementSize,
-							 idFile &output, const mapSettings_t &settings, bool allowKejimRamp, mapReport_t &report );
+							 idFile &output, const mapSettings_t						 &settings,
+							 bool ( *validateRampMaterial )( const char * ), mapReport_t &report );
 bool WriteCollisionMaterials( idFile &file, const mapSettings_t &settings, mapReport_t &report );
 bool WriteEntityProvenance( idFile &file, const mapSettings_t &settings, mapReport_t &report );
 } // namespace q3converter

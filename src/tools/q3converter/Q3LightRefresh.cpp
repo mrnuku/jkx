@@ -69,9 +69,9 @@ static int FindLight( const mapSettings_t &settings, bool surfaces, int count, i
 	return -1;
 }
 
-static bool ReadLightSpans( const char *text, int size, bool completeMap, bool surfaces, bool allowKejimRamp, int count,
-							const mapSettings_t &settings, mapReport_t &report, idList<retainedSpan_t> &spans,
-							idList<int> &lookup ) {
+static bool ReadLightSpans( const char *text, int size, bool completeMap, bool surfaces,
+							bool ( *validateRampMaterial )( const char * ), int count, const mapSettings_t &settings,
+							mapReport_t &report, idList<retainedSpan_t> &spans, idList<int> &lookup ) {
 	// A token beyond the source distinguishes clean EOF from a swallowed block comment.
 	static const char eof[] = "\nq3RefreshInputEnd";
 	idList<char>	  input;
@@ -213,7 +213,7 @@ static bool ReadLightSpans( const char *text, int size, bool completeMap, bool s
 			return false;
 		}
 		const bool reserved = name.Icmpn( prefix, prefixLength ) == 0;
-		if ( surfaces && completeMap && allowKejimRamp && name.Icmp( "q3_mover_296" ) == 0 ) {
+		if ( surfaces && completeMap && validateRampMaterial && name.Icmp( "q3_mover_296" ) == 0 ) {
 			if ( hasRampOwner || name != "q3_mover_296" || classname != "func_mover" || !scriptedMover ||
 				 sourceId != "296" || origin != "5288 576 -648" || scriptAlias != "exit_ramp" ||
 				 model.Cmpn( "models/q3convert/", 17 ) != 0 || model.Length( ) <= 9 ||
@@ -246,8 +246,8 @@ static bool ReadLightSpans( const char *text, int size, bool completeMap, bool s
 			}
 			if ( hasBind || hasNoPrelight ) {
 				const int rampBit = id == 13414 ? 1 : ( id == 13420 ? 2 : 0 );
-				if ( !completeMap || !allowKejimRamp || rampBit == 0 || ( rampLights & rampBit ) != 0 ||
-					 bind != "q3_mover_296" || !noPrelight ) {
+				if ( !completeMap || !validateRampMaterial || rampBit == 0 || ( rampLights & rampBit ) != 0 ||
+					 bind != "q3_mover_296" || !noPrelight || !validateRampMaterial( texture.c_str( ) ) ) {
 					return false;
 				}
 				rampLights |= rampBit;
@@ -289,8 +289,8 @@ static bool WriteRefreshBytes( idFile &output, const char *data, int size, mapRe
 }
 
 static bool SpliceLightSpans( const char *original, int originalSize, const char *replacement, int replacementSize,
-							  idFile &output, const mapSettings_t &settings, bool surfaces, bool allowKejimRamp,
-							  int count, mapReport_t &report ) {
+							  idFile &output, const mapSettings_t &settings, bool surfaces,
+							  bool ( *validateRampMaterial )( const char * ), int count, mapReport_t &report ) {
 	report								   = mapReport_t( );
 	const int maxInputSize				   = 64 * 1024 * 1024;
 	if ( original == NULL || replacement == NULL || originalSize <= 0 || originalSize > maxInputSize ||
@@ -313,9 +313,9 @@ static bool SpliceLightSpans( const char *original, int originalSize, const char
 	idList<int>			   sourceLookup;
 	originalSpans.Resize( count );
 	replacementSpans.Resize( count );
-	if ( !ReadLightSpans( original, originalSize, true, surfaces, allowKejimRamp, count, settings, report,
+	if ( !ReadLightSpans( original, originalSize, true, surfaces, validateRampMaterial, count, settings, report,
 						  originalSpans, sourceLookup ) ||
-		 !ReadLightSpans( replacement, replacementSize, false, surfaces, false, count, settings, report,
+		 !ReadLightSpans( replacement, replacementSize, false, surfaces, NULL, count, settings, report,
 						  replacementSpans, lookup ) ) {
 		if ( report.error == MAP_OK ) {
 			report.error = MAP_BAD_INPUT;
@@ -361,12 +361,13 @@ bool SpliceRetainedMapLights( const char *original, int originalSize, const char
 		report.error = MAP_BAD_INPUT;
 		return false;
 	}
-	return SpliceLightSpans( original, originalSize, replacement, replacementSize, output, settings, false, false,
+	return SpliceLightSpans( original, originalSize, replacement, replacementSize, output, settings, false, NULL,
 							 settings.retainedLights->Count( ), report );
 }
 
 bool SpliceSurfaceMapLights( const char *original, int originalSize, const char *replacement, int replacementSize,
-							 idFile &output, const mapSettings_t &settings, bool allowKejimRamp, mapReport_t &report ) {
+							 idFile &output, const mapSettings_t						 &settings,
+							 bool ( *validateRampMaterial )( const char * ), mapReport_t &report ) {
 	report = mapReport_t( );
 	if ( settings.surfaceLights == NULL || settings.surfaceLightCount <= 0 || settings.surfaceLightCount > 8192 ||
 		 settings.surfaceLightPrefix == NULL ) {
@@ -383,6 +384,6 @@ bool SpliceSurfaceMapLights( const char *original, int originalSize, const char 
 		previous = light.sourceSurface;
 	}
 	return SpliceLightSpans( original, originalSize, replacement, replacementSize, output, settings, true,
-							 allowKejimRamp, settings.surfaceLightCount, report );
+							 validateRampMaterial, settings.surfaceLightCount, report );
 }
 } // namespace q3converter
