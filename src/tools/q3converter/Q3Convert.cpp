@@ -2622,10 +2622,54 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 			++deferredCallback;
 			continue;
 		}
+		mapScriptRunner_t skip = { };
+		idFile_Memory	  skipTranslated;
+		if ( cinematic2 || cinematic3 ) {
+			const char			 *source = cinematic2 ? "cinematics/cinematic2_skip" : "cinematics/cinematic3_skip";
+			idStr				  skipPath;
+			icarusInstruction_t	  registration;
+			icarusMember_t		  field;
+			icarusMember_t		  callbackPath;
+			assetReference_t	  skipReference;
+			idList<unsigned char> skipBytes;
+			icarusView_t		  skipScript;
+			icarusTranslation_t	  skipResult = { };
+			char				  skipStem[ 32 ];
+			idStr::snPrintf( skipStem, sizeof( skipStem ), "skip_runner_%d", index );
+			if ( !script.ReadInstruction( icarusView_t::FIRST_INSTRUCTION, registration ) ||
+				 registration.opcode != 26 || registration.flags != 0 || registration.memberCount != 2 ||
+				 !script.ReadMember( registration, 0, field ) || field.Text( ) == NULL ||
+				 idStr::Icmp( field.Text( ), "SET_CINEMATIC_SKIPSCRIPT" ) != 0 ||
+				 !script.ReadMember( registration, 1, callbackPath ) || callbackPath.Text( ) == NULL ||
+				 idStr::Icmp( callbackPath.Text( ), source ) != 0 || !CanonicalIcarusPath( source, skipPath ) ||
+				 !assets.Find( skipPath, skipReference ) || !assets.Read( skipReference, skipBytes, 16384 ) ||
+				 !skipScript.Open( skipBytes.Ptr( ), skipBytes.Num( ) ) || skipScript.Count( ) > 64 ||
+				 !WriteIcarusScript( skipScript, skipStem, &skipTranslated, skipResult, CollectCampaignSound,
+									 &soundContext ) ) {
+				runners.sounds.SetNum( firstSound );
+				common->Warning( "q3Convert: deferred runner %d: skip '%s' unavailable (opcode %u at byte %d)", index,
+								 source, skipResult.opcode, skipResult.offset );
+				++deferredCallback;
+				continue;
+			}
+			const uint64_t skipWork = uint64_t( skipBytes.Num( ) ) * 3 + assets.Diagnostic( ).references;
+			if ( skipWork > work || runners.entries.Num( ) >= RUNNER_LIMIT - 2 ) {
+				return false;
+			}
+			work -= skipWork;
+			skip.sourceEntity  = index;
+			skip.cinematicSkip = true;
+			idStr::Copynz( skip.sourceScript, skipPath.c_str( ), sizeof( skip.sourceScript ) );
+		}
 		const int length = translated.Length( );
-		if ( length > RUNNER_SCRIPT_LIMIT - runners.script.Length( ) ||
-			 runners.script.Write( translated.GetDataPtr( ), length ) != length ) {
+		const int skipLength = skipTranslated.Length( );
+		if ( length + skipLength > RUNNER_SCRIPT_LIMIT - runners.script.Length( ) ||
+			 runners.script.Write( translated.GetDataPtr( ), length ) != length ||
+			 ( skipLength > 0 && runners.script.Write( skipTranslated.GetDataPtr( ), skipLength ) != skipLength ) ) {
 			return false;
+		}
+		if ( skip.cinematicSkip ) {
+			runners.entries.Append( skip );
 		}
 		if ( counter ) {
 			++relayCount;
@@ -2639,6 +2683,27 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 		runner.runOnActivator = ( int( flags ) & 1 ) != 0;
 		idStr::Copynz( runner.sourceScript, path.c_str( ), sizeof( runner.sourceScript ) );
 		runners.entries.Append( runner );
+		if ( cinematic3 ) {
+			const int			  boundarySource = 232;
+			const entityString_t *className		 = entities.Find( boundarySource, "classname" );
+			const entityString_t *target		 = entities.Find( boundarySource, "targetname" );
+			const entityString_t *destination	 = entities.Find( boundarySource, "mapname" );
+			mapScriptRunner_t	  boundary		 = { };
+			if ( className == NULL || !entities.Equal( *className, "target_level_change" ) || target == NULL ||
+				 !entities.Equal( *target, "endlevel" ) || destination == NULL ||
+				 !entities.Equal( *destination, "artus_mine" ) ||
+				 !entities.Vector( boundarySource, "origin", boundary.origin, found ) || !found ||
+				 runners.entries.Num( ) >= RUNNER_LIMIT ) {
+				common->Warning( "q3Convert: rejected authored Kejim Base exit 232" );
+				return false;
+			}
+			boundary.sourceEntity	  = boundarySource;
+			boundary.campaignBoundary = true;
+			idStr::Copynz( boundary.targetName, "endlevel", sizeof( boundary.targetName ) );
+			idStr::Copynz( boundary.nextMap, "artus_mine", sizeof( boundary.nextMap ) );
+			runners.entries.Append( boundary );
+			++relayCount;
+		}
 	}
 	if ( baseExitStem != NULL ) {
 		bool haveExitTrigger = false;
@@ -5097,6 +5162,7 @@ static void ExportJK2Cinematic2Actors( const char *base ) {
 	static const char *const imperial[]		 = { "STAND5", "STAND1", "STAND4", "CONSOLE1", "WALK1", NULL };
 	static const char *const names[]		 = { "kyle", "galak", "imperial" };
 	static const char *const *const clips[]	 = { kyle, galak, imperial };
+	const float						walkSpeeds[]	= { 80.0f, 0.0f, 50.0f };
 	const char *const				skeleton = "models/players/_humanoid/_humanoid.gla";
 	const idStr						output	 = "def/jkx_cinematic2_actors.def";
 	if ( fileSystem->ReadFile( output, NULL ) >= 0 || fileSystem->ReadFile( output + ".pending", NULL ) >= 0 ) {
@@ -5132,6 +5198,16 @@ static void ExportJK2Cinematic2Actors( const char *base ) {
 			idStr::snPrintf( declaration, sizeof( declaration ), "anim %s models/q3convert/%s.md5anim\n", clip.c_str( ),
 							 clipStem.c_str( ) );
 			definitions += declaration;
+		}
+		if ( success && walkSpeeds[ actor ] > 0.0f ) {
+			// Keep the scripted BOTH_WALK1 pose clip in place. Native AAS uses
+			// a separate locomotion alias with the rate authored for this actor.
+			const idStr walkStem   = stem + "_walk";
+			const int	beforeWalk = owned.Num( );
+			ExportSkeletal( base, mesh, skeleton, walkStem, NULL, "BOTH_WALK1", NULL, walkSpeeds[ actor ], false,
+							&owned );
+			success = owned.Num( ) > beforeWalk;
+			definitions += va( "anim walk models/q3convert/%s.md5anim\n", walkStem.c_str( ) );
 		}
 		idStr::snPrintf( declaration, sizeof( declaration ),
 						 "}\nentityDef %s\n{\n\"inherit\" \"jkx_jan\"\n\"model\" \"%s_model\"\n"

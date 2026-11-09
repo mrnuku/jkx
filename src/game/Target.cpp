@@ -85,6 +85,7 @@ void idTarget_JKXCinematicSpawner::Event_Activate( idEntity *activator ) {
 	idDict args;
 	args.Set( "classname", actorDef );
 	args.Set( "jkx_source_script_targetname", alias );
+	args.Set( "jkx_source_targetname", spawnArgs.GetString( "jkx_source_targetname" ) );
 	args.SetVector( "origin", GetPhysics( )->GetOrigin( ) );
 	args.SetFloat( "angle", spawnArgs.GetFloat( "angle" ) );
 	idEntity *actor = NULL;
@@ -96,6 +97,8 @@ void idTarget_JKXCinematicSpawner::Event_Activate( idEntity *activator ) {
 		return;
 	}
 	spawned = true;
+	// The source target identity moves from the one-shot spawner to the actor.
+	spawnArgs.Delete( "jkx_source_targetname" );
 	if ( function != NULL ) {
 		StartJKXTargetScript( function, actor, callback, *this );
 	}
@@ -426,6 +429,23 @@ void idTarget_EndLevel::Event_Activate( idEntity *activator ) {
 #endif
 	if ( !spawnArgs.GetString( "nextMap", "", nextMap ) ) {
 		gameLocal.Printf( "idTarget_SessionCommand::Event_Activate: no nextMap key\n" );
+		return;
+	}
+
+	if ( spawnArgs.GetBool( "jkx_campaign_boundary" ) ) {
+		if ( gameLocal.world == NULL || gameLocal.isMultiplayer ||
+			 idStr::Icmp( gameLocal.world->spawnArgs.GetString( "jkx_title" ), "jk2" ) != 0 ||
+			 idStr::Icmp( nextMap, "artus_mine" ) != 0 || activator == NULL ||
+			 ( !activator->IsType( idPlayer::Type ) &&
+			   ( !activator->IsType( idTarget_JKXScriptRunner::Type ) ||
+				 idStr::Icmp( activator->spawnArgs.GetString( "jkx_source_script" ),
+							  "scripts/cinematics/cinematic3.ibi" ) != 0 ) ) ) {
+			return;
+		}
+		if ( !spawnArgs.GetBool( "jkx_campaign_boundary_reached" ) ) {
+			spawnArgs.SetBool( "jkx_campaign_boundary_reached", true );
+			gameLocal.Printf( "JKX_CAMPAIGN_BOUNDARY: Kejim Base complete. Artus Mine is outside this milestone.\n" );
+		}
 		return;
 	}
 

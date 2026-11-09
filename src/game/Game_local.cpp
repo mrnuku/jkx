@@ -8197,6 +8197,8 @@ bool idGameLocal::RegisterJKXCinematicSkip( const char *sourceScript, idThread &
 		Warning( "Missing JKX cinematic skip script '%s'", sourceScript );
 		return false;
 	}
+	// A finished skip can queue the next cinematic before its removal event runs.
+	jkxCinematicSkipThread	= 0;
 	jkxCinematicSkipRunner	= runner;
 	jkxCinematicActiveScope = ++jkxCinematicScopeSerial;
 	thread.SetJKXCinematicScope( jkxCinematicActiveScope );
@@ -8204,7 +8206,8 @@ bool idGameLocal::RegisterJKXCinematicSkip( const char *sourceScript, idThread &
 }
 
 bool idGameLocal::IsJKXCinematicSkipRunning( ) const {
-	return jkxCinematicSkipThread != 0 && idThread::GetThread( jkxCinematicSkipThread ) != NULL;
+	idThread *thread = jkxCinematicSkipThread != 0 ? idThread::GetThread( jkxCinematicSkipThread ) : NULL;
+	return thread != NULL && !thread->IsDying( );
 }
 
 /*

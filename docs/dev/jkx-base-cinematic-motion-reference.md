@@ -133,6 +133,20 @@ to the later AFFECT block at 18010. It is emitted before the ROFF task blocks at
 1715 and 3310. Translation terminates on the first error, so those reports give
 no coverage of the earlier motion commands.
 
+## Release skip-path check
+
+The retail Kejim Base export emitted native runners for both cinematics and
+both authored skip callbacks. Native `dmap shadowOpt 1` compiled the scene
+and generated AAS. In an isolated Release diagnostic, Kyle was placed at the
+authored trigger #41. The engine entered cinematic2 at 2.640 seconds, then
+entered cinematic3 at 4.656 seconds after the first skip's two-second wait.
+The second skip activated source exit #232 and recorded the Kejim milestone
+once. The test stayed in Kejim Base at the Artus Mine boundary.
+
+This check used automatic skipping and a diagnostic teleport. Continuous
+play through the map and uninterrupted finale presentation still require
+qualification. Cinematic2's bridge ambience and music bindings remain open.
+
 ## Installed member identity
 
 | Member | SHA-256 |
