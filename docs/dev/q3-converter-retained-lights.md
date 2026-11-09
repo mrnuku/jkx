@@ -184,8 +184,13 @@ and an isolated renderer launch confirmed all three registered defaults.
 The isolated Windows Release OpenGL room reported two submitted lights
 with the live groups enabled and zero with them disabled. A capture
 confirmed the localized `lights: 2` HUD and the mode-2 origin marker
-with its interaction and shadow counts. Retail-area measurements,
-Vulkan runtime validation and grid output comparisons remain open.
+with its interaction and shadow counts. On the combined Kejim Post
+preview, the fixed outside-map pose with portals disabled produced
+705 rows in one Release OpenGL session. The zero-light row submitted
+zero lights. Of 704 isolated light rows, 529 submitted a light and the
+largest interaction-surface count was 64. These are per-frame counters
+at one pose. Area-by-area performance, Vulkan runtime validation and
+grid output comparisons remain open.
 For native area side fitting, export a baseline scene and compile it with
 dmap. Repeat conversion with the same output stem and geometry settings in
 a separate writable profile, appending

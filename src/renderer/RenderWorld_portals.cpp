@@ -943,7 +943,7 @@ void idRenderWorldLocal::AddAreaLightRefs( int areaNum, const portalStack_t *ps 
 	const bool surface	= r_jkxSurfaceLights.GetBool( );
 	const bool untagged = r_jkxUntaggedLights.GetBool( );
 	const bool subgroup = r_jkxSubLights.GetBool( );
-	const bool bake		= R_IsLightGridProbeCapture( this );
+	const bool bypassGroups = R_IsLightGridProbeCapture( this ) || R_IsLightSweepWorld( this );
 
 	for ( lref = area->lightRefs.areaNext ; lref != &area->lightRefs ; lref = lref->areaNext ) {
 		light = lref->light;
@@ -951,7 +951,7 @@ void idRenderWorldLocal::AddAreaLightRefs( int areaNum, const portalStack_t *ps 
 			continue;
 		}
 		if ( !JKXLightVisible( JKXClassifyLight( light->lightShader->GetName( ) ), surface, untagged, subgroup,
-							   bake ) ) {
+							   bypassGroups ) ) {
 			continue;
 		}
 

@@ -561,6 +561,12 @@ When the render surface spans multiple monitors:
 - `r_showLightOrigins 1` marks the origin of each submitted light through
   walls. Mode `2` adds the light ID and the number of interaction and
   shadow surfaces. Set either control to `0` to turn it off.
+- With the camera and scene stationary, run
+  `sweepRenderLights logs/light-sweep.csv` for a zero-light reference and
+  one frame per allocated light. The CSV records submitted lights, interaction
+  and shadow surfaces, and renderer timing counters. Light-group filters are
+  bypassed during the sweep. Use a new CSV name for each run and
+  `sweepRenderLights cancel` to stop early. These are single-frame diagnostics.
 
 ## Useful Console Examples
 
