@@ -2808,6 +2808,11 @@ area meshes are outside the current import path.
   coverage and shadowless settings separately. Release accepted all 12
   historical recipes against the installed BSP and rejected duplicate and
   unknown fields, invalid budget and coverage, and a mismatched hash.
+  An optional receiver count samples model 0 by triangle area and retains
+  interpolated authored normals and source surface IDs. The native fixture
+  verifies repeatable positions, eligibility and resource limits. Two Release
+  passes over retail Bespin each produced 4,096 samples and consumed 186,713
+  geometry references. These checks do not rank or reshape lights yet.
   `q3Convert light-layout-refresh` requires a matching baseline built with
   `bake-only-points`. It validates the original light roles, preserves the
   source MAP bytes, and appends replacements using a separate direct-only
