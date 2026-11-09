@@ -7148,10 +7148,12 @@ void Convert_f( const idCmdArgs &args ) {
 	const bool areaTrim =
 		scene && optionArgc >= 9 && idStr::Icmp( args.Argv( optionArgc - 3 ), "trim-area-sides" ) == 0;
 	const int  areaArgc	   = areaTrim ? optionArgc - 3 : optionArgc;
-	const bool inlineWorld = scene && areaArgc >= 7 && idStr::Icmp( args.Argv( areaArgc - 1 ), "inline-world" ) == 0;
-	const int  inlineArgc  = inlineWorld ? areaArgc - 1 : areaArgc;
-	const bool emitRunners = scene && inlineArgc >= 7 && idStr::Icmp( args.Argv( inlineArgc - 1 ), "jk2-runners" ) == 0;
-	const int  runnerArgc  = emitRunners ? inlineArgc - 1 : inlineArgc;
+	const bool explicitInline = scene && areaArgc >= 7 && idStr::Icmp( args.Argv( areaArgc - 1 ), "inline-world" ) == 0;
+	const bool explicitStatic = scene && areaArgc >= 7 && idStr::Icmp( args.Argv( areaArgc - 1 ), "static-world" ) == 0;
+	const int  worldArgc	  = areaArgc - int( explicitInline || explicitStatic );
+	const bool emitRunners = scene && worldArgc >= 7 && idStr::Icmp( args.Argv( worldArgc - 1 ), "jk2-runners" ) == 0;
+	const bool inlineWorld = explicitInline || ( emitRunners && !explicitStatic );
+	const int  runnerArgc  = worldArgc - int( emitRunners );
 	const bool bakeOnlyPoints =
 		scene && runnerArgc >= 7 && idStr::Icmp( args.Argv( runnerArgc - 1 ), "bake-only-points" ) == 0;
 	const int  bakeArgc		= bakeOnlyPoints ? runnerArgc - 1 : runnerArgc;
@@ -7173,10 +7175,13 @@ void Convert_f( const idCmdArgs &args ) {
 			( !surfaceRefreshTriangles || surfaceRefreshDepth || surfaceRefreshAreas ) ) );
 	if ( !validArgs ) {
 		common->Printf( "q3Convert model|collision|scene <OS BSP path> <model index> <output stem>\n" );
-		common->Printf( "q3Convert scene <OS BSP path> <model index> <output stem> <retail base directory> "
-						"[trim-points|trim-spots|trim-lights <spacing> <reference depth>] [surface-lights] "
-						"[group-points] [bake-only-points] [jk2-runners] [inline-world] [trim-area-sides <OS PROC "
-						"path> <map geometry CRC>] [jk2-next-base <converted Base stem>] [trim-world-triangles]\n" );
+		common->Printf(
+			"q3Convert scene <OS BSP path> <model index> <output stem> <retail base directory> "
+			"[trim-points|trim-spots|trim-lights <spacing> <reference depth>] [surface-lights] "
+			"[group-points] [bake-only-points] [jk2-runners] [inline-world|static-world] [trim-area-sides <OS PROC "
+			"path> <map geometry CRC>] [jk2-next-base <converted Base stem>] [trim-world-triangles]\n" );
+		common->Printf(
+			"JK2 campaign scenes default to inline-world; static-world preserves the separate world model.\n" );
 		common->Printf( "q3Convert extract <OS PK3 path> <logical member> <output stem>\n" );
 		common->Printf( "q3Convert md3-model <retail base directory> <logical MD3 member> <output stem>\n" );
 		common->Printf( "q3Convert shader-info <OS shader source path>\n" );

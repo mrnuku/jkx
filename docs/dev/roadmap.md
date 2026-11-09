@@ -2743,6 +2743,12 @@ area meshes are outside the current import path.
   across all 15 areas. A fresh Release renderer loaded all 45 chunks and
   preloaded 15/15 areas with settings hash `0x5a853174`. Grid lighting
   quality and campaign-route qualification remain open.
+  New `jk2-runners` exports default to inline world geometry. Explicit
+  `inline-world` is equivalent, while `static-world` reproduces the separate
+  world model. Generic exports retain their static default. A Release
+  fixture compiled all four modes and verified matching area geometry
+  for the two inline cases. To migrate a static scene, use a fresh output
+  stem and rebuild its PROC and grid. Both modes can share a geometry CRC.
   See [retained-light evidence](q3-converter-retained-lights.md).
   Stage-less authored sky cubes now export through bounded JPEG/TGA decoding to
   native Q4 camera cubemaps, with face provenance and explicit fallback/failure
