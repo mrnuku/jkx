@@ -59,6 +59,7 @@ static const idEventDef EV_Thread_JKXCameraCut( "jkxCameraCut", "s", 'd' );
 static const idEventDef EV_Thread_JKXCameraBegin( "jkxCameraBegin", "sf", 'd' );
 static const idEventDef EV_Thread_JKXCameraMove( "jkxCameraMove", "sf", 'd' );
 static const idEventDef EV_Thread_JKXCameraZoom( "jkxCameraZoom", "ff", 'd' );
+static const idEventDef EV_Thread_JKXCameraShake( "jkxCameraShake", "ff", 'd' );
 static const idEventDef EV_Thread_JKXCameraGroup( "jkxCameraGroup", "Es", 'd' );
 static const idEventDef EV_Thread_JKXCameraFollow( "jkxCameraFollow", "sff", 'd' );
 static const idEventDef EV_Thread_JKXCameraFollowOffset( "jkxCameraFollowOffset", "f", 'd' );
@@ -183,6 +184,7 @@ CLASS_DECLARATION( idClass, idThread )
 	EVENT( EV_Thread_JKXCameraCut, idThread::Event_JKXCameraCut )
 	EVENT( EV_Thread_JKXCameraBegin, idThread::Event_JKXCameraBegin )
 	EVENT( EV_Thread_JKXCameraZoom, idThread::Event_JKXCameraZoom )
+	EVENT( EV_Thread_JKXCameraShake, idThread::Event_JKXCameraShake )
 	EVENT( EV_Thread_JKXCameraMove, idThread::Event_JKXCameraMove )
 	EVENT( EV_Thread_JKXCameraGroup, idThread::Event_JKXCameraGroup )
 	EVENT( EV_Thread_JKXCameraFollow, idThread::Event_JKXCameraFollow )
@@ -1865,6 +1867,20 @@ void idThread::Event_JKXCameraMove( const char *tag, float seconds ) {
 		return;
 	}
 	camera->StartJKXMove( destination->GetPhysics( )->GetOrigin( ), SEC2MS( seconds ) );
+	ReturnInt( 1 );
+}
+
+void idThread::Event_JKXCameraShake( float amplitude, float milliseconds ) {
+	idPlayer *player = gameLocal.GetLocalPlayer( );
+	if ( gameLocal.world == NULL || gameLocal.isMultiplayer || player == NULL ||
+		 idStr::Icmp( gameLocal.world->spawnArgs.GetString( "jkx_title" ), "jk2" ) != 0 ||
+		 !( amplitude >= 0.0f && amplitude <= 65536.0f && milliseconds >= 0.0f && milliseconds <= 600000.0f ) ||
+		 milliseconds != float( int( milliseconds ) ) ) {
+		gameLocal.Warning( "JKX_CAMERA_SHAKE_INVALID (amplitude %g, duration %g ms)", amplitude, milliseconds );
+		ReturnInt( 0 );
+		return;
+	}
+	player->playerView.StartJKXCameraShake( amplitude, int( milliseconds ) );
 	ReturnInt( 1 );
 }
 

@@ -3184,6 +3184,37 @@ static int AddCameraFixtureText( unsigned char *bytes, int offset, const char *t
 	return offset + 8 + length;
 }
 
+static void TestIcarusCameraShake( ) {
+	unsigned char bytes[ 192 ] = { 73, 66, 73, 0, 195, 245, 200, 63 };
+	int			  offset	   = AddIcarusLoopFixtureBlock( bytes, 8, 35, 3 );
+	offset					   = AddIcarusLoopFixtureNumber( bytes, offset, 64.0f );
+	offset					   = AddIcarusLoopFixtureNumber( bytes, offset, 3.0f );
+	const int duration		   = offset;
+	offset					   = AddIcarusLoopFixtureNumber( bytes, offset, 400.0f );
+	offset					   = AddIcarusLoopFixtureBlock( bytes, offset, 29, 1 );
+	offset					   = AddCameraFixtureText( bytes, offset, "door_corner_after_shake" );
+
+	icarusView_t		view;
+	icarusTranslation_t translation;
+	testFile_t			output;
+	Check( view.Open( bytes, offset ) && WriteIcarusScript( view, "shakey", &output, translation ) &&
+			   translation.instructions == 2,
+		   "ICARUS rejected the authored door-corner camera shake" );
+	output.bytes.Append( 0 );
+	const char *script = reinterpret_cast<const char *>( output.bytes.Ptr( ) );
+	const char *shake  = strstr( script, "sys.jkxCameraShake( 3.000, 400 )" );
+	const char *after  = strstr( script, "sys.println( \"door_corner_after_shake\" )" );
+	Check( shake != NULL && after != NULL && shake < after && strstr( shake, "sys.wait" ) == NULL &&
+			   strstr( shake, "sys.jkxCameraBegin(" ) == NULL && strstr( shake, "sys.firstPerson(" ) == NULL,
+		   "ICARUS shake changed the duration, blocked progression or switched cameras" );
+
+	PutFloat( bytes + duration + 8, -1.0f );
+	testFile_t invalid;
+	Check( view.Open( bytes, offset ) && !WriteIcarusScript( view, "shakey", &invalid, translation ) &&
+			   translation.offset == 8 && translation.opcode == 35,
+		   "ICARUS accepted a negative camera shake duration" );
+}
+
 static void TestIcarusCameraFollow( ) {
 	unsigned char bytes[ 320 ] = { 73, 66, 73, 0, 195, 245, 200, 63 };
 	int			  offset	   = AddIcarusLoopFixtureBlock( bytes, 8, 26, 2 );
@@ -3725,6 +3756,7 @@ int main( int argc, char **argv ) {
 	TestRoffClip( );
 	TestIcarusRoff( );
 	TestIcarusView( );
+	TestIcarusCameraShake( );
 	TestIcarusCameraFollow( );
 	TestIcarusCameraTrack( );
 	TestIcarusUpperHold( );

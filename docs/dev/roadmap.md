@@ -2284,7 +2284,12 @@ area meshes are outside the current import path.
   handling of a removed endpoint and save/load without replaying that target.
   Base's five trigger-only laser breakables export as solid, weapon-immune
   brushes. The retail diagnostic hit each brush before and after arming the
-  machine. Their existing native break event handles the train outputs.
+  machine. The second normal Use input moved both authored trains, released
+  key 4 and cleared a previously blocked trace through each of the five
+  brushes. The diagnostic placed Kyle at the switches directly.
+  The authored `shakey` callback plays a nonblocking 400 ms view impulse.
+  A Release fixture observed the effect in gameplay and on a tagged camera,
+  with the underlying pose and field of view unchanged in both cases.
   A Release diagnostic in retail Base placed Kyle at the mouse station and
   used the normal controls to take over the spawned droid, drive it through
   trigger 645, open door 241 and return to Kyle with jump. The station was
