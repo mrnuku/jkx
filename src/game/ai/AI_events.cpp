@@ -68,6 +68,7 @@ const idEventDef AI_ScriptedStop					( "scriptedStop" );
 const idEventDef AI_ScriptedJumpDown				( "scriptedJumpDown", "f" );
 
 // Misc
+static const idEventDef AI_JKXPlayAnim( "jkxPlayAnim", "s", 'd' );
 static const idEventDef AI_JKXLookTarget( "jkxLookTarget", "s", 'd' );
 const idEventDef AI_LookAt							( "lookAt", "E" );
 const idEventDef AI_Attack							( "attack", "ss" );
@@ -156,6 +157,7 @@ CLASS_DECLARATION( idActor, idAI )
 	EVENT( AI_JKXStartNavGoal, idAI::Event_JKXStartNavGoal )
 	EVENT( AI_JKXSetActor, idAI::Event_JKXSetActor )
 	EVENT( AI_JKXLookTarget, idAI::Event_JKXLookTarget )
+	EVENT( AI_JKXPlayAnim, idAI::Event_JKXPlayAnim )
 	EVENT( AI_JKXNavGoalStatus, idAI::Event_JKXNavGoalStatus )
 	EVENT( AI_ScriptedMove,						idAI::Event_ScriptedMove )
 	EVENT( AI_ScriptedFace,						idAI::Event_ScriptedFace )
@@ -940,6 +942,20 @@ void idAI::Event_GetReachableEntityPosition( idEntity *ent ) {
 	}
 
 	idThread::ReturnVector( pos );
+}
+
+void idAI::Event_JKXPlayAnim( const char *clip ) {
+	const idDeclModelDef *model = animator.ModelDef( );
+	if ( gameLocal.world == NULL || gameLocal.isMultiplayer || aifl.dead ||
+		 idStr::Icmp( gameLocal.world->spawnArgs.GetString( "jkx_title" ), "jk2" ) != 0 || model == NULL ||
+		 model->NumJointsOnChannel( ANIMCHANNEL_TORSO ) != animator.NumJoints( ) ||
+		 GetAnim( ANIMCHANNEL_TORSO, clip ) == 0 ) {
+		gameLocal.Warning( "JKX_ANIMATION_UNAVAILABLE on '%s' (clip '%s')", GetName( ), clip );
+		idThread::ReturnInt( 0 );
+		return;
+	}
+	ScriptedAnim( clip, 0, false, false );
+	idThread::ReturnInt( aifl.scripted );
 }
 
 void idAI::Event_JKXLookTarget( const char *target ) {

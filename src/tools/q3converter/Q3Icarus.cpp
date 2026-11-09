@@ -473,6 +473,20 @@ static bool FormatActorSet( const icarusView_t &script, const icarusInstruction_
 	return true;
 }
 
+static bool FormatAnimation( const icarusView_t &script, const icarusInstruction_t &instruction, const char *field,
+							 char ( &line )[ 384 ], bool taskBody ) {
+	icarusMember_t clip;
+	if ( field == NULL || !AsciiEqual( field, "set_anim_both" ) || instruction.memberCount != 2 ||
+		 !script.ReadMember( instruction, 1, clip ) || !ScriptText( clip.Text( ) ) || clip.Text( )[ 0 ] == '\0' ) {
+		return false;
+	}
+	idStr::snPrintf( line, sizeof( line ),
+					 "\tif ( !owner.jkxPlayAnim( \"%s\" ) ) { return%s; }\n"
+					 "\twhile ( owner && !owner.scriptedDone() ) { sys.waitFrame(); }\n",
+					 clip.Text( ), taskBody ? " 0" : "" );
+	return true;
+}
+
 static bool FormatLookTarget( const icarusView_t &script, const icarusInstruction_t &instruction, const char *field,
 							  char ( &line )[ 384 ], bool taskBody ) {
 	icarusMember_t target;
@@ -741,6 +755,7 @@ static bool WriteIcarusBody( const icarusView_t &script, const char *stem, idFil
 						!FormatBrushSet( script, instruction, fieldName, line, taskBody ) &&
 						!FormatObjective( script, instruction, fieldName, line, taskBody ) &&
 						!FormatLookTarget( script, instruction, fieldName, line, taskBody ) &&
+						!FormatAnimation( script, instruction, fieldName, line, taskBody ) &&
 						!FormatFloatVariable( script, instruction, line, taskBody ) ) {
 				return false;
 			}
@@ -829,6 +844,9 @@ bool WriteIcarusScript( const icarusView_t &script, const char *stem, idFile *fi
 					   "#ifndef JKX_NATIVE_ACTOR_SET_EVENT\n#define JKX_NATIVE_ACTOR_SET_EVENT\n"
 					   "scriptEvent float jkxSetActor( string field, float value );\n"
 					   "scriptEvent float jkxGetArmor();\n#endif\n"
+					   "#ifndef JKX_NATIVE_ANIM_EVENT\n#define JKX_NATIVE_ANIM_EVENT\n"
+					   "scriptEvent float jkxPlayAnim( string clip );\n"
+					   "scriptEvent float scriptedDone();\n#endif\n"
 					   "#ifndef JKX_NATIVE_LOOK_TARGET_EVENT\n#define JKX_NATIVE_LOOK_TARGET_EVENT\n"
 					   "scriptEvent float jkxLookTarget( string target );\n#endif\n"
 					   "#ifndef JKX_NATIVE_OBJECTIVE_EVENT\n#define JKX_NATIVE_OBJECTIVE_EVENT\n"

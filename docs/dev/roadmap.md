@@ -2024,8 +2024,13 @@ profiles where appropriate; no wholesale merge or unmeasured lighting reset.
   each limit. SET_LOOK_TARGET now maps source aliases and clear tokens to
   the native AI gaze target. A Release Post probe exercised the native
   event on Jan and verified rejection of missing and self targets.
-  The retail translator now stops at BOTH_COCKPIT_TALKR1START (byte
-  17194). Camera, animation and skip behavior remain open, as do
+  SET_ANIM_BOTH now plays a named full-body clip on a configured native
+  AI actor and waits for its scripted completion. A Release fixture
+  played the 10-frame retail BOTH_COCKPIT_TALKR1START clip and rejected
+  a missing clip. The retail translator now stops at
+  SET_ANIM_HOLDTIME_BOTH (byte 17258). Cinematic actor binding, hold
+  timing, unjoined animation tasks, camera and skip behavior remain
+  open, as do
   full Post startup, bridge audio and mid-move saves.
   The saber offense code now accepts a native hilt pose,
   limits damage to the attack window, traces the moving blade and tracks

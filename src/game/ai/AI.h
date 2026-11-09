@@ -1208,6 +1208,7 @@ private:
 	bool JKXLiftStepDestination( const idEntity &goal, idVec3 &destination ) const;
 	void Event_JKXSetActor( const char *field, float value );
 	void Event_JKXLookTarget( const char *target );
+	void Event_JKXPlayAnim( const char *clip );
 	void Event_JKXStartNavGoal( const char *goalName );
 	void Event_JKXNavGoalStatus( const char *goalName );
 	void					Event_ScriptedMove					( idEntity* destEnt, float minDist, bool endWithIdle );
