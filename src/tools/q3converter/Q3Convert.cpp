@@ -4218,6 +4218,7 @@ static void ExportJK2BaseSecurity( const char *base ) {
 				   "\"snd_pass\" \"sound/q3convert/jkx_base_security_pass\"\n}\n"
 				   "entityDef jkx_base_security_key\n{\n\"spawnclass\" \"idItem\"\n"
 				   "\"model\" \"models/q3convert/jkx_base_security_key.lwo\"\n"
+				   "\"mins\" \"-4 -4 0\"\n\"maxs\" \"4 4 4\"\n"
 				   "\"inv_name\" \"#str_981108\"\n\"inv_carry\" \"1\"\n\"respawn\" \"0\"\n"
 				   "\"triggerbounds\" \"16 16 16\"\n"
 				   "\"snd_acquire\" \"sound/q3convert/jkx_base_security_pickup\"\n}\n";
