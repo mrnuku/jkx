@@ -1098,6 +1098,22 @@ bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, cons
 			}
 			continue;
 		}
+		if ( runner.baseTripMine ) {
+			out.Text( "{\n\"classname\" \"jkx_base_tripmine\"\n\"name\" \"q3_tripmine_" );
+			out.Integer( runner.sourceEntity );
+			out.Text( "\"\n\"q3_source_entity\" \"" );
+			out.Integer( runner.sourceEntity );
+			out.Text( "\"\n\"jkx_source_targetname\" \"" );
+			out.Text( runner.targetName );
+			out.Text( "\"\n\"jkx_tripmine_start_on\" \"0\"\n\"angle\" \"" );
+			out.Scalar( runner.actorYaw );
+			out.Text( "\"\n\"jkx_source_delay\" \"" );
+			out.Scalar( runner.delay );
+			out.Text( "\"\n" );
+			out.VectorKey( "origin", runner.origin );
+			out.Text( "}\n" );
+			continue;
+		}
 		if ( runner.baseSecurityPanel ) {
 			out.Text( "{\n\"classname\" \"jkx_base_security_panel\"\n\"name\" \"q3_base_security_panel_" );
 			out.Integer( runner.sourceEntity );
