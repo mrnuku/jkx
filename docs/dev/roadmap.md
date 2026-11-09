@@ -2062,8 +2062,11 @@ profiles where appropriate; no wholesale merge or unmeasured lighting reset.
   ambient loop began after it ended. Detached single-clip tasks such as
   CONSOLE1 now start in a native thread. An isolated Release fixture used
   the retail cockpit clip and confirmed caller continuation, actor motion
-  and clip completion. The retail script now reaches the delayed CONSOLE1
-  wait (opcode 23 at byte 1823). Cinematic actor binding, timed holds, general task joins,
+  and clip completion. The delayed CONSOLE1 wait now joins the native
+  animation thread. The Release fixture verified that the actor was still
+  moving before the join returned and that the clip had completed afterward.
+  Retail translation now stops at SET_MORELIGHT on the cinematic Kyle
+  actor (opcode 26 at byte 671). Cinematic actor binding, timed holds, general task joins,
   mid-move restoration and skip behavior remain open, as do
   full Post startup, bridge audio and mid-move saves.
   The saber offense code now accepts a native hilt pose,

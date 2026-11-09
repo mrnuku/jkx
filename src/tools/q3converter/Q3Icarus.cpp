@@ -779,6 +779,14 @@ static bool IsVoiceOnlyTask( const icarusView_t &script, const scriptBlock_t &ta
 		   channel.Text( ) != NULL && AsciiEqual( channel.Text( ), "chan_voice" );
 }
 
+static const char *SingleBodyAnimationTask( const icarusView_t &script, const scriptBlock_t &task ) {
+	icarusInstruction_t animation;
+	if ( !script.ReadInstruction( task.begin, animation ) || animation.nextOffset != task.end ) {
+		return NULL;
+	}
+	return BodyClip( script, animation, false );
+}
+
 static bool IsVoiceThenLoopTask( const icarusView_t &script, const scriptBlock_t &task ) {
 	icarusInstruction_t voice;
 	icarusInstruction_t loop;
@@ -856,8 +864,13 @@ static bool WriteIcarusBody( const icarusView_t &script, const char *stem, idFil
 			const scriptBlock_t &block = blocks[ index ];
 			offset					   = block.after;
 			if ( block.opcode == ICARUS_TASK ) {
+				line[ 0 ] = '\0';
 				if ( IsVoiceOnlyTask( script, block ) ) {
 					idStr::snPrintf( line, sizeof( line ), "\tfloat jkxVoiceEnd%d = -1;\n", block.offset );
+				} else if ( SingleBodyAnimationTask( script, block ) != NULL ) {
+					idStr::snPrintf( line, sizeof( line ), "\tfloat jkxAnimThread%d = -1;\n", block.offset );
+				}
+				if ( line[ 0 ] != '\0' ) {
 					if ( !ScriptWrite( file, line, result ) ) {
 						return false;
 					}
@@ -884,35 +897,41 @@ static bool WriteIcarusBody( const icarusView_t &script, const char *stem, idFil
 			}
 			const scriptBlock_t &taskBlock = *task;
 			const bool			 voiceOnly = IsVoiceOnlyTask( script, taskBlock );
+			const char			*clip	   = SingleBodyAnimationTask( script, taskBlock );
 			if ( voiceOnly ) {
 				idStr::snPrintf( line, sizeof( line ),
 								 "\tjkxVoiceEnd%d = sys.getTime() + jkx_icarus_%s_task_%d( owner, 0 );\n",
 								 taskBlock.offset, stem, taskBlock.offset );
 				// Let the ordinary WAIT path consume both adjacent and delayed joins.
 			} else if ( joined ) {
-				idStr::snPrintf( line, sizeof( line ), "\tif ( !jkx_icarus_%s_task_%d( owner, 1 ) ) { return; }\n",
-								 stem, taskBlock.offset );
+				if ( clip != NULL ) {
+					idStr::snPrintf(
+						line, sizeof( line ),
+						"\tif ( !jkx_icarus_%s_task_%d( owner, 1 ) ) { return; }\n\tjkxAnimThread%d = 0;\n", stem,
+						taskBlock.offset, taskBlock.offset );
+				} else {
+					idStr::snPrintf( line, sizeof( line ), "\tif ( !jkx_icarus_%s_task_%d( owner, 1 ) ) { return; }\n",
+									 stem, taskBlock.offset );
+				}
 				offset = wait.nextOffset;
 			} else if ( IsVoiceThenLoopTask( script, taskBlock ) ) {
 				idStr::snPrintf( line, sizeof( line ), "\tthread jkx_icarus_%s_task_%d( owner, 1 );\n", stem,
 								 taskBlock.offset );
 			} else {
-				icarusInstruction_t animation;
 				icarusInstruction_t hold;
-				if ( !script.ReadInstruction( taskBlock.begin, animation ) || animation.nextOffset != taskBlock.end ) {
-					return false;
-				}
-				const char *clip = BodyClip( script, animation, false );
 				if ( clip == NULL ) {
 					return false;
 				}
 				if ( offset < end && script.ReadInstruction( offset, hold ) &&
 					 IsIndefiniteAnimationHold( script, hold ) ) {
-					idStr::snPrintf( line, sizeof( line ), "\tthread jkxIcarusPlayAndHold( owner, \"%s\" );\n", clip );
+					idStr::snPrintf( line, sizeof( line ),
+									 "\tjkxAnimThread%d = thread jkxIcarusPlayAndHold( owner, \"%s\" );\n",
+									 taskBlock.offset, clip );
 					offset = hold.nextOffset;
 				} else {
-					idStr::snPrintf( line, sizeof( line ), "\tthread jkx_icarus_%s_task_%d( owner, 1 );\n", stem,
-									 taskBlock.offset );
+					idStr::snPrintf( line, sizeof( line ),
+									 "\tjkxAnimThread%d = thread jkx_icarus_%s_task_%d( owner, 1 );\n",
+									 taskBlock.offset, stem, taskBlock.offset );
 				}
 			}
 		} else if ( instruction.opcode == ICARUS_CAMERA ) {
@@ -951,14 +970,23 @@ static bool WriteIcarusBody( const icarusView_t &script, const char *stem, idFil
 			icarusMember_t name;
 			if ( instruction.memberCount == 1 && script.ReadMember( instruction, 0, name ) && name.Text( ) != NULL ) {
 				const scriptBlock_t *task = FindLocalTask( blocks, count, begin, instruction.offset, name.Text( ) );
-				if ( task == NULL || !IsVoiceOnlyTask( script, *task ) ) {
+				if ( task == NULL ) {
 					return false;
 				}
-				idStr::snPrintf(
-					line, sizeof( line ),
-					"\tif ( jkxVoiceEnd%d < 0 ) { return%s; }\n"
-					"\tif ( jkxVoiceEnd%d > sys.getTime() ) { sys.wait( jkxVoiceEnd%d - sys.getTime() ); }\n",
-					task->offset, taskBody ? " 0" : "", task->offset, task->offset );
+				if ( SingleBodyAnimationTask( script, *task ) != NULL ) {
+					idStr::snPrintf( line, sizeof( line ),
+									 "\tif ( jkxAnimThread%d < 0 ) { return%s; }\n"
+									 "\tif ( jkxAnimThread%d > 0 ) { sys.waitForThread( jkxAnimThread%d ); }\n",
+									 task->offset, taskBody ? " 0" : "", task->offset, task->offset );
+				} else if ( IsVoiceOnlyTask( script, *task ) ) {
+					idStr::snPrintf(
+						line, sizeof( line ),
+						"\tif ( jkxVoiceEnd%d < 0 ) { return%s; }\n"
+						"\tif ( jkxVoiceEnd%d > sys.getTime() ) { sys.wait( jkxVoiceEnd%d - sys.getTime() ); }\n",
+						task->offset, taskBody ? " 0" : "", task->offset, task->offset );
+				} else {
+					return false;
+				}
 				if ( !ScriptWrite( file, line, result ) ) {
 					return false;
 				}
