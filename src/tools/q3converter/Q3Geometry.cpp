@@ -321,4 +321,157 @@ bool DecodeBrush( const bspView_t &bsp, int index, const geometrySettings_t &set
 	return true;
 }
 
+namespace {
+static bool RayStep( const bspSettings_t &limits, uint64_t &remainingWork ) {
+	if ( remainingWork == 0 || ( limits.cancelled != NULL && limits.cancelled( limits.context ) ) ) {
+		return false;
+	}
+	--remainingWork;
+	return true;
+}
+
+static double PlaneDistance( const bspPlane_t &plane, const double point[ 3 ] ) {
+	return plane.normal[ 0 ] * point[ 0 ] + plane.normal[ 1 ] * point[ 1 ] + plane.normal[ 2 ] * point[ 2 ] -
+		   plane.distance;
+}
+
+static bool TraceBrush( const bspView_t &bsp, int index, const double start[ 3 ], const double end[ 3 ],
+						const bspSettings_t &limits, uint64_t &remainingWork, worldRay_t &hit ) {
+	bspBrush_t	brush;
+	bspShader_t shader;
+	if ( !bsp.ReadBrush( index, brush ) || !bsp.ReadShader( brush.shader, shader ) ) {
+		return false;
+	}
+	if ( !CollisionPolicy( shader.contents ).occludes || ( shader.surfaceFlags & raven::SURF_SKY ) != 0 ) {
+		return true;
+	}
+	double enter	   = -1;
+	double leave	   = 1;
+	int	   entrySide   = -1;
+	int	   entryShader = -1;
+	bool   inside	   = true;
+	for ( int i = 0; i < brush.sideCount; ++i ) {
+		const int	   sideIndex = brush.firstSide + i;
+		bspBrushSide_t side;
+		bspPlane_t	   plane;
+		if ( !RayStep( limits, remainingWork ) || !bsp.ReadBrushSide( sideIndex, side ) ||
+			 !bsp.ReadPlane( side.plane, plane ) ) {
+			return false;
+		}
+		const double first = PlaneDistance( plane, start );
+		const double last  = PlaneDistance( plane, end );
+		inside			   = inside && first < 0;
+		if ( first >= 0 && last >= 0 ) {
+			return true;
+		}
+		if ( first >= 0 && last < 0 ) {
+			const double fraction = first / ( first - last );
+			if ( fraction > enter ) {
+				enter		= fraction;
+				entrySide	= sideIndex;
+				entryShader = side.shader;
+			}
+		} else if ( first < 0 && last >= 0 ) {
+			const double fraction = first / ( first - last );
+			if ( fraction < leave ) {
+				leave = fraction;
+			}
+		}
+		if ( enter >= leave || enter >= hit.fraction ) {
+			return true;
+		}
+	}
+	if ( inside && brush.sideCount >= 4 ) {
+		hit.startSolid = true;
+		hit.fraction   = 0;
+		hit.brush	   = index;
+		hit.side	   = -1;
+	} else if ( entrySide >= 0 && brush.sideCount >= 4 ) {
+		if ( !bsp.ReadShader( entryShader, shader ) ) {
+			return false;
+		}
+		if ( ( shader.surfaceFlags & raven::SURF_SKY ) == 0 ) {
+			hit.fraction = enter;
+			hit.brush	 = index;
+			hit.side	 = entrySide;
+		}
+	}
+	return true;
+}
+
+struct rayCell_t {
+	int	   node;
+	double first;
+	double last;
+};
+} // namespace
+
+bool TraceWorldRay( const bspView_t &bsp, const bspModel_t &world, const double start[ 3 ], const double end[ 3 ],
+					const bspSettings_t &limits, uint64_t &remainingWork, worldRay_t &out ) {
+	out = worldRay_t( );
+	rayCell_t stack[ 257 ];
+	if ( !bsp.IsValid( ) || bsp.RecordCount( LUMP_NODES ) == 0 || sizeof( stack ) > limits.memoryLimit ) {
+		return false;
+	}
+	worldRay_t hit;
+	int		   pending = 1;
+	stack[ 0 ]		   = { 0, 0, 1 };
+	while ( pending != 0 ) {
+		const rayCell_t cell = stack[ --pending ];
+		if ( !RayStep( limits, remainingWork ) ) {
+			return false;
+		}
+		if ( cell.first > hit.fraction ) {
+			continue;
+		}
+		if ( cell.node < 0 ) {
+			bspLeaf_t leaf;
+			if ( !bsp.ReadLeaf( -1 - cell.node, leaf ) ) {
+				return false;
+			}
+			for ( int i = 0; i < leaf.brushCount; ++i ) {
+				int brush;
+				if ( !RayStep( limits, remainingWork ) || !bsp.ReadLeafBrush( leaf.firstBrush + i, brush ) ) {
+					return false;
+				}
+				if ( brush >= world.firstBrush && brush - world.firstBrush < world.brushCount &&
+					 !TraceBrush( bsp, brush, start, end, limits, remainingWork, hit ) ) {
+					return false;
+				}
+				if ( hit.startSolid ) {
+					out = hit;
+					return true;
+				}
+			}
+			continue;
+		}
+		bspNode_t  node;
+		bspPlane_t plane;
+		if ( !bsp.ReadNode( cell.node, node ) || !bsp.ReadPlane( node.plane, plane ) ||
+			 pending + 2 > int( sizeof( stack ) / sizeof( stack[ 0 ] ) ) ) {
+			return false;
+		}
+		const double origin = PlaneDistance( plane, start );
+		const double delta	= PlaneDistance( plane, end ) - origin;
+		const double first	= origin + delta * cell.first;
+		const double last	= origin + delta * cell.last;
+		if ( first > 0 && last > 0 ) {
+			stack[ pending++ ] = { node.children[ 0 ], cell.first, cell.last };
+		} else if ( first < 0 && last < 0 ) {
+			stack[ pending++ ] = { node.children[ 1 ], cell.first, cell.last };
+		} else if ( delta == 0 ) {
+			stack[ pending++ ] = { node.children[ 1 ], cell.first, cell.last };
+			stack[ pending++ ] = { node.children[ 0 ], cell.first, cell.last };
+		} else {
+			const double crossing = -origin / delta;
+			const double middle = crossing < cell.first ? cell.first : ( crossing > cell.last ? cell.last : crossing );
+			const int	 nearSide = delta > 0 ? 1 : 0;
+			stack[ pending++ ]	  = { node.children[ 1 - nearSide ], middle, cell.last };
+			stack[ pending++ ]	  = { node.children[ nearSide ], cell.first, middle };
+		}
+	}
+	out = hit;
+	return true;
+}
+
 } // namespace q3converter

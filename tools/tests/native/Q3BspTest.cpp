@@ -697,6 +697,86 @@ static void TestStructuralMap( ) {
 		   "structural work budget ignored" );
 }
 
+static void TestWorldRay( ) {
+	fixture_t	   fixture;
+	const int	   brushCount = 4;
+	unsigned char *planes	  = fixture.Allocate( LUMP_PLANES, ( brushCount * 6 + 1 ) * 16 );
+	PutFloat( planes, 1 );
+	PutFloat( planes + 12, 32 );
+	unsigned char *shaders = fixture.Allocate( LUMP_SHADERS, 3 * 72 );
+	for ( int i = 0; i < 3; ++i ) {
+		memcpy( shaders + i * 72, "textures/test/brush", sizeof( "textures/test/brush" ) );
+		PutInt( shaders + i * 72 + 68,
+				i == 0 ? raven::CONTENTS_PLAYERCLIP : raven::CONTENTS_SOLID | raven::CONTENTS_OPAQUE );
+	}
+	PutInt( shaders + 72 + 64, raven::SURF_SKY );
+	unsigned char *brushes				= fixture.Allocate( LUMP_BRUSHES, brushCount * 12 );
+	unsigned char *sides				= fixture.Allocate( LUMP_BRUSH_SIDES, brushCount * 6 * 12 );
+	const float	   startX[ brushCount ] = { 10, 25, 40, 60 };
+	for ( int i = 0; i < brushCount; ++i ) {
+		PutInt( brushes + i * 12, i * 6 );
+		PutInt( brushes + i * 12 + 4, 6 );
+		PutInt( brushes + i * 12 + 8, i < 2 ? i : 2 );
+		for ( int side = 0; side < 6; ++side ) {
+			const int	   index	= i * 6 + side;
+			const bool	   negative = ( side & 1 ) != 0;
+			unsigned char *plane	= planes + ( index + 1 ) * 16;
+			PutFloat( plane + ( side / 2 ) * 4, negative ? -1 : 1 );
+			PutFloat( plane + 12, side >= 2 ? 8 : ( negative ? -startX[ i ] : startX[ i ] + 10 ) );
+			PutInt( sides + index * 12, index + 1 );
+			PutInt( sides + index * 12 + 4, i < 2 ? i : 2 );
+			PutInt( sides + index * 12 + 8, -1 );
+		}
+	}
+	unsigned char *leaves = fixture.Allocate( LUMP_LEAVES, 2 * 48 );
+	PutInt( fixture.lumps[ LUMP_NODES ].Ptr( ) + 8, -2 );
+	PutInt( leaves + 40, 0 );
+	PutInt( leaves + 44, 3 );
+	PutInt( leaves + 48 + 40, 3 );
+	PutInt( leaves + 48 + 44, 2 );
+	unsigned char *references = fixture.Allocate( LUMP_LEAF_BRUSHES, 5 * 4 );
+	const int	   order[]	  = { 3, 2, 1, 0, 1 };
+	for ( int i = 0; i < 5; ++i ) {
+		PutInt( references + i * 4, order[ i ] );
+	}
+	PutInt( fixture.lumps[ LUMP_MODELS ].Ptr( ) + 36, brushCount );
+	const idList<unsigned char> bytes = fixture.Build( );
+	bspView_t					bsp;
+	bspModel_t					world;
+	if ( !bsp.Open( bytes.Ptr( ), bytes.Num( ) ) || !bsp.ReadModel( 0, world ) ) {
+		Check( false, "world ray fixture could not open" );
+		return;
+	}
+	const double  start[ 3 ]		= { 0, 0, 0 };
+	const double  inside[ 3 ]		= { 45, 0, 0 };
+	const double  end[ 3 ]			= { 80, 0, 0 };
+	const double  shortRay[ 3 ]		= { 36, 0, 0 };
+	const double  tangentStart[ 3 ] = { 0, 8, 0 };
+	const double  tangentEnd[ 3 ]	= { 80, 8, 0 };
+	bspSettings_t limits;
+	uint64_t	  work = 1024;
+	worldRay_t	  hit;
+	Check( TraceWorldRay( bsp, world, start, end, limits, work, hit ) && hit.brush == 2 && hit.side == 13 &&
+			   hit.fraction == 0.5 && !hit.startSolid && work < 1024,
+		   "world ray did not select nearest opaque hit through BSP split" );
+	Check( TraceWorldRay( bsp, world, start, shortRay, limits, work, hit ) && hit.brush == -1 && hit.fraction == 1,
+		   "world ray hit sky or playerclip" );
+	Check( TraceWorldRay( bsp, world, tangentStart, tangentEnd, limits, work, hit ) && hit.brush == -1,
+		   "world ray tangent was counted as an obstruction" );
+	Check( TraceWorldRay( bsp, world, inside, end, limits, work, hit ) && hit.startSolid && hit.brush == 2 &&
+			   hit.fraction == 0,
+		   "world ray failed to mark a solid start" );
+	work = 1;
+	Check( !TraceWorldRay( bsp, world, start, end, limits, work, hit ) && hit.brush == -1,
+		   "world ray exposed a partial hit after budget exhaustion" );
+	int cancelled	 = 1;
+	limits.cancelled = Cancel;
+	limits.context	 = &cancelled;
+	work			 = 1024;
+	Check( !TraceWorldRay( bsp, world, start, end, limits, work, hit ) && work == 1024,
+		   "world ray ignored cancellation" );
+}
+
 static void TestCollisionMap( ) {
 	fixture_t	   fixture;
 	unsigned char *planes = fixture.Allocate( LUMP_PLANES, 6 * 16 );
@@ -1449,6 +1529,7 @@ int main( int argc, char **argv ) {
 	TestLwoLargeIndices( );
 	TestLwoMaterialIdentity( );
 	TestCollisionMap( );
+	TestWorldRay( );
 	TestStructuralMap( );
 	TestEntities( );
 	TestRetainedLights( );

@@ -72,3 +72,18 @@ Raw data and reports remain ignored in the existing scratch directory. No runtim
 scenes, lighting, quicksaves or retail files were modified. Native `.map`/model
 serialization, material resolution, dmap/leak checks and gameplay qualification
 remain open; decoding counts do not establish those gates.
+
+## Offline world brush tracing
+
+The converter can trace a finite segment through the validated Raven BSP.
+It walks the split tree and clips against the opaque world brushes referenced
+by intersected leaves. The result identifies the nearest brush and entry
+side, a solid start, or an unobstructed segment. Sky entries, player clips
+and non-opaque brushes do not shorten the segment. A bounded traversal stack
+and shared work budget constrain the query, and cancelled or exhausted queries
+discard partial results. Native fixtures cover split traversal, nearest-hit
+ordering, sky and clip filtering, tangents, solid starts and cancellation.
+
+This is the world-brush query for offline light-volume trimming. Render
+surfaces, patches and static models still need their own occluder handling.
+The query does not yet change exported light volumes.

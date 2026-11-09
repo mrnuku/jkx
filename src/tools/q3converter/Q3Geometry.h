@@ -95,5 +95,17 @@ bool DecodeBrush( const bspView_t &bsp, int index, const geometrySettings_t &set
 				  geometryDiagnostic_t &diagnostic );
 collisionPolicy_t CollisionPolicy( uint32_t contents );
 
+struct worldRay_t {
+	double fraction	  = 1;
+	int	   brush	  = -1;
+	int	   side		  = -1;
+	bool   startSolid = false;
+};
+
+// Trace a segment through opaque world brushes. A successful miss has brush -1.
+// Charge each visited node, brush reference and brush side to the shared budget.
+bool TraceWorldRay( const bspView_t &bsp, const bspModel_t &world, const double start[ 3 ], const double end[ 3 ],
+					const bspSettings_t &limits, uint64_t &remainingWork, worldRay_t &out );
+
 } // namespace q3converter
 #endif
