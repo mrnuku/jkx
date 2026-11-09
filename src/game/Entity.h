@@ -479,7 +479,8 @@ public:
 	void					RemoveNullTargets( void );
 	virtual
 	void					ActivateTargets( idEntity *activator ) const;
-// jshepard: unbind targets
+	void ActivateJKXNamedTargets( const char *target, const char *source, idEntity *activator );
+	// jshepard: unbind targets
 	void					UnbindTargets( idEntity *activator ) const;
 // RAVEN END
 

@@ -5488,9 +5488,14 @@ void idEntity::Event_JKXUse( const char *target, const char *source ) {
 		gameLocal.Error( "JKX authored USE requires JK2 single-player" );
 		return;
 	}
+	ActivateJKXNamedTargets( target, source, this );
+}
+
+void idEntity::ActivateJKXNamedTargets( const char *target, const char *source, idEntity *activator ) {
 	const idStr			  name( target );
 	const idStr			  location( source );
 	idEntityPtr<idEntity> owner( this );
+	idEntityPtr<idEntity> activatorRef( activator );
 	int					  matched = 0;
 	for ( int i = 0; i < gameLocal.num_entities && !name.IsEmpty( ); ++i ) {
 		idEntity *entity = gameLocal.entities[ i ];
@@ -5501,13 +5506,12 @@ void idEntity::Event_JKXUse( const char *target, const char *source ) {
 		++matched;
 		idEntityPtr<idEntity> receiver( entity );
 		entity->Signal( SIG_TRIGGER );
-		idEntity *activator = owner.GetEntity( );
-		if ( activator == NULL ) {
+		if ( owner.GetEntity( ) == NULL ) {
 			return;
 		}
 		entity = receiver.GetEntity( );
 		if ( entity != NULL ) {
-			entity->ProcessEvent( &EV_Activate, activator );
+			entity->ProcessEvent( &EV_Activate, activatorRef.GetEntity( ) );
 		}
 		if ( owner.GetEntity( ) == NULL ) {
 			return;
