@@ -2041,10 +2041,12 @@ profiles where appropriate; no wholesale merge or unmeasured lighting reset.
   that reference the same tag into a native camera cut, in either order.
   Exported camera tags face their source focus entities. A Release
   fixture verified both command orders and the resulting view origin
-  and yaw. The retail translator passes holo_closeup and stops at a
-  camera zoom (byte 15103). Cinematic actor binding, timed holds,
-  other unjoined task patterns, timed camera motion and zoom state, and
-  skip behavior remain open, as do
+  and yaw. Authored zoom now uses native FOV interpolation and survives
+  tagged cuts. A Release fixture verified 70-degree FOV at both tags
+  and a fresh 90-degree view after returning to the player.
+  The retail translator advances to WAIT MON_LINE4 (byte 16120).
+  Cinematic actor binding, timed holds, named asynchronous joins, timed
+  camera movement and skip behavior remain open, as do
   full Post startup, bridge audio and mid-move saves.
   The saber offense code now accepts a native hilt pose,
   limits damage to the attack window, traces the moving blade and tracks

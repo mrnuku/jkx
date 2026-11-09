@@ -51,6 +51,8 @@ const idEventDef EV_Thread_VecToAngles( "VecToAngles", "v", 'v' );
 const idEventDef EV_Thread_OnSignal( "onSignal", "des" );
 const idEventDef EV_Thread_ClearSignal( "clearSignalThread", "de" );
 const idEventDef EV_Thread_SetCamera( "setCamera", "e" );
+static const idEventDef EV_Thread_JKXCameraCut( "jkxCameraCut", "s", 'd' );
+static const idEventDef EV_Thread_JKXCameraZoom( "jkxCameraZoom", "ff", 'd' );
 const idEventDef EV_Thread_FirstPerson( "firstPerson", NULL );
 const idEventDef EV_Thread_Trace( "trace", "vvvvde", 'f' );
 const idEventDef EV_Thread_TracePoint( "tracePoint", "vvde", 'f' );
@@ -165,6 +167,8 @@ CLASS_DECLARATION( idClass, idThread )
 	EVENT( EV_Thread_OnSignal,				idThread::Event_OnSignal )
 	EVENT( EV_Thread_ClearSignal,			idThread::Event_ClearSignalThread )
 	EVENT( EV_Thread_SetCamera,				idThread::Event_SetCamera )
+	EVENT( EV_Thread_JKXCameraCut, idThread::Event_JKXCameraCut )
+	EVENT( EV_Thread_JKXCameraZoom, idThread::Event_JKXCameraZoom )
 	EVENT( EV_Thread_FirstPerson,			idThread::Event_FirstPerson )
 	EVENT( EV_Thread_Trace,					idThread::Event_Trace )
 	EVENT( EV_Thread_TracePoint,			idThread::Event_TracePoint )
@@ -1683,6 +1687,36 @@ void idThread::Event_SetCamera( idEntity *ent ) {
 idThread::Event_FirstPerson
 ================
 */
+static idCameraView *JKXTagCamera( idEntity *entity ) {
+	if ( entity != NULL && entity->IsType( idCameraView::Type ) && entity->spawnArgs.GetBool( "jkx_ref_tag" ) ) {
+		return static_cast<idCameraView *>( entity );
+	}
+	return NULL;
+}
+
+void idThread::Event_JKXCameraCut( const char *tag ) {
+	idCameraView *camera = JKXTagCamera( gameLocal.FindEntity( va( "q3_ref_tag_%s", tag ) ) );
+	if ( camera == NULL ) {
+		gameLocal.Warning( "JKX_CAMERA_TAG_INVALID '%s'", tag );
+		ReturnInt( 0 );
+		return;
+	}
+	camera->PrepareJKXCut( JKXTagCamera( gameLocal.GetCamera( ) ) );
+	gameLocal.SetCamera( camera );
+	ReturnInt( gameLocal.GetCamera( ) == camera );
+}
+
+void idThread::Event_JKXCameraZoom( float angle, float seconds ) {
+	idCameraView *camera = JKXTagCamera( gameLocal.GetCamera( ) );
+	if ( camera == NULL || !( angle >= 1.0f && angle <= 179.0f && seconds >= 0.0f && seconds <= 600.0f ) ) {
+		gameLocal.Warning( "JKX_CAMERA_ZOOM_INVALID (FOV %g, duration %g)", angle, seconds );
+		ReturnInt( 0 );
+		return;
+	}
+	camera->SetJKXZoom( angle, seconds );
+	ReturnInt( 1 );
+}
+
 void idThread::Event_FirstPerson( void ) {
 	gameLocal.SetCamera( NULL );
 }
