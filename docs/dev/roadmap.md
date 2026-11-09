@@ -1828,7 +1828,10 @@ profiles where appropriate; no wholesale merge or unmeasured lighting reset.
   The asset-bound scene option `jk2-runners` emits supported retail runner
   entities and their callbacks as an adjacent native map script. The engine
   fixture verifies the alias, delay, count and activation flags, and checks
-  that an unsupported callback is deferred. The remaining gameplay targets,
+  that an unsupported callback is deferred. Retail Kejim Base exported five
+  runners, including the source `scenario2` runner, and reported 49 deferred.
+  The scene compiled without leaks, and the native JKX DLL compiled its map
+  script and finished loading the map. The remaining gameplay targets,
   a pending-event save/load round trip, translated WAIT execution and the
   remaining translation operations are open.
   Preserve the working reference runtime, local retail installations and saves.
