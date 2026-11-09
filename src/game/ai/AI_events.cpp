@@ -1058,6 +1058,31 @@ void idAI::Event_JKXSetActor( const char *field, float value ) {
 		}
 		// Convert the Raven aim scale to the SDK shot jitter in degrees.
 		spawnArgs.SetFloat( "jkx_attack_accuracy", 2.0f * float( 6 - int( value ) ) );
+	} else if ( idStr::Icmp( field, "SET_LOCKYAW_OFF" ) == 0 && value == 0.0f ) {
+		spawnArgs.SetBool( "jkx_yaw_locked", false );
+	} else if ( idStr::Icmp( field, "SET_LOCKYAW" ) == 0 ||
+				( idStr::Icmp( field, "SET_LOCKYAW_AUTO" ) == 0 && value == 0.0f ) ) {
+		if ( !( value >= -360000.0f && value <= 360000.0f ) ) {
+			idThread::ReturnInt( 0 );
+			return;
+		}
+		const float yaw = idStr::Icmp( field, "SET_LOCKYAW_AUTO" ) == 0 ? move.current_yaw : value;
+		spawnArgs.SetFloat( "jkx_lock_yaw", idMath::AngleNormalize180( yaw ) );
+		spawnArgs.SetBool( "jkx_yaw_locked", true );
+		Turn( );
+	} else if ( idStr::Icmp( field, "SET_DYAW" ) == 0 ) {
+		if ( !( value >= -360000.0f && value <= 360000.0f ) ) {
+			idThread::ReturnInt( 0 );
+			return;
+		}
+		if ( GetEnemy( ) == NULL ) {
+			if ( spawnArgs.GetBool( "jkx_yaw_locked" ) ) {
+				spawnArgs.SetFloat( "jkx_lock_yaw", idMath::AngleNormalize180( value ) );
+				Turn( );
+			} else {
+				TurnToward( value );
+			}
+		}
 	} else if ( idStr::Icmp( field, "SET_WEAPON" ) == 0 && value == 0.0f ) {
 		if ( !spawnArgs.GetBool( "jkx_weapon_none" ) ) {
 			spawnArgs.SetBool( "jkx_weapon_none", true );
