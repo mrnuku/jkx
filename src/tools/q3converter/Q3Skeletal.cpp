@@ -587,14 +587,17 @@ private:
 	idFile &file;
 };
 
+bool HasGLMGeometry( const glmSurface_t &surface ) {
+	return ( surface.flags & 3u ) == 0 && surface.triangles > 0;
+}
+
 bool DrawGLMSurface( const glmSurface_t &surface ) {
-	return ( surface.flags & 3u ) == 0 && surface.triangles > 0 && surface.shader[ 0 ] != '\0' &&
-		   strcmp( surface.shader, "[nomaterial]" ) != 0;
+	return HasGLMGeometry( surface ) && surface.shader[ 0 ] != '\0' && strcmp( surface.shader, "[nomaterial]" ) != 0;
 }
 
 bool WriteMd5Surface( md5Writer_t &out, const glmView_t &mesh, int index, const glmSurface_t &surface,
-					  const md5Joint_t *joints, const int *native ) {
-	if ( !out.Print( false, "mesh {\nshader \"%s\"\nnumverts %d\n", surface.shader, surface.vertices ) ) {
+					  const md5Joint_t *joints, const int *native, const char *material ) {
+	if ( !out.Print( false, "mesh {\nshader \"%s\"\nnumverts %d\n", material, surface.vertices ) ) {
 		return false;
 	}
 	int weights = 0;
@@ -672,7 +675,90 @@ bool PrepareMd5Joints( const glaView_t &skeleton, md5Joint_t *joints, int *nativ
 
 } // namespace
 
-bool WriteMd5Mesh( idFile &file, const glmView_t &mesh, const glaView_t &skeleton, const bspSettings_t &limits ) {
+bool ReadRavenSkin( const unsigned char *data, int length, idList<ravenSkinEntry_t> &out ) {
+	out.Clear( );
+	if ( data == NULL || length < 1 || length > 1024 * 1024 || memchr( data, 0, length ) != NULL ) {
+		return false;
+	}
+	idList<ravenSkinEntry_t> entries;
+	const unsigned char		*end = data + length;
+	while ( data < end ) {
+		const unsigned char *first = data;
+		while ( data < end && *data != '\n' ) {
+			++data;
+		}
+		const unsigned char *last = data;
+		if ( data < end ) {
+			++data;
+		}
+		while ( first < last && *first <= ' ' ) {
+			++first;
+		}
+		if ( first == last || ( last - first >= 2 && first[ 0 ] == '/' && first[ 1 ] == '/' ) ) {
+			continue;
+		}
+		const unsigned char *comma = static_cast<const unsigned char *>( memchr( first, ',', last - first ) );
+		if ( comma == NULL || entries.Num( ) >= 1024 ) {
+			return false;
+		}
+		const unsigned char *surfaceEnd = comma;
+		while ( surfaceEnd > first && surfaceEnd[ -1 ] <= ' ' ) {
+			--surfaceEnd;
+		}
+		const unsigned char *shader = comma + 1;
+		while ( shader < last && *shader <= ' ' ) {
+			++shader;
+		}
+		const unsigned char *shaderEnd = shader;
+		while ( shaderEnd < last && *shaderEnd > ' ' ) {
+			if ( *shaderEnd == ',' || *shaderEnd == '"' || *shaderEnd == '\\' ) {
+				return false;
+			}
+			++shaderEnd;
+		}
+		const unsigned char *tail = shaderEnd;
+		while ( tail < last && *tail <= ' ' ) {
+			++tail;
+		}
+		ravenSkinEntry_t entry = { };
+		if ( surfaceEnd == first || surfaceEnd - first >= int( sizeof( entry.surface ) ) || shaderEnd == shader ||
+			 shaderEnd - shader >= int( sizeof( entry.shader ) ) ||
+			 ( tail < last && ( last - tail < 2 || tail[ 0 ] != '/' || tail[ 1 ] != '/' ) ) ) {
+			return false;
+		}
+		memcpy( entry.surface, first, surfaceEnd - first );
+		memcpy( entry.shader, shader, shaderEnd - shader );
+		entries.Append( entry );
+	}
+	if ( entries.Num( ) == 0 ) {
+		return false;
+	}
+	out.Swap( entries );
+	return true;
+}
+
+const char *RavenSurfaceShader( const glmSurface_t &surface, const idList<ravenSkinEntry_t> &skin ) {
+	if ( !HasGLMGeometry( surface ) ) {
+		return NULL;
+	}
+	const char *shader = surface.shader;
+	for ( int i = 0; i < skin.Num( ); ++i ) {
+		if ( !SameBoneName( skin[ i ].surface, surface.name ) ) {
+			continue;
+		}
+		if ( shader == surface.shader || SameBoneName( skin[ i ].shader, "*off" ) ||
+			 SameBoneName( skin[ i ].shader, "nodraw" ) ) {
+			shader = skin[ i ].shader;
+		}
+	}
+	return shader[ 0 ] != '\0' && !SameBoneName( shader, "*off" ) && !SameBoneName( shader, "nodraw" ) &&
+				   !SameBoneName( shader, "[nomaterial]" )
+			   ? shader
+			   : NULL;
+}
+
+bool WriteMd5Mesh( idFile &file, const glmView_t &mesh, const glaView_t &skeleton, const bspSettings_t &limits,
+				   const char *const *materials ) {
 	md5Joint_t joints[ glaView_t::MAX_BONES ];
 	int		   native[ glaView_t::MAX_BONES ] = { };
 	int		   order[ glaView_t::MAX_BONES ];
@@ -691,7 +777,7 @@ bool WriteMd5Mesh( idFile &file, const glmView_t &mesh, const glaView_t &skeleto
 		if ( !mesh.ReadSurface( i, surface ) ) {
 			return false;
 		}
-		if ( DrawGLMSurface( surface ) ) {
+		if ( materials != NULL ? materials[ i ] != NULL : DrawGLMSurface( surface ) ) {
 			++surfaces;
 			work += uint64_t( surface.vertices ) * 6 + surface.triangles;
 		}
@@ -730,8 +816,12 @@ bool WriteMd5Mesh( idFile &file, const glmView_t &mesh, const glaView_t &skeleto
 			return false;
 		}
 		glmSurface_t surface;
-		if ( !mesh.ReadSurface( i, surface ) ||
-			 ( DrawGLMSurface( surface ) && !WriteMd5Surface( out, mesh, i, surface, joints, native ) ) ) {
+		if ( !mesh.ReadSurface( i, surface ) ) {
+			return false;
+		}
+		const char *material =
+			materials != NULL ? materials[ i ] : ( DrawGLMSurface( surface ) ? surface.shader : NULL );
+		if ( material != NULL && !WriteMd5Surface( out, mesh, i, surface, joints, native, material ) ) {
 			return false;
 		}
 	}
@@ -919,7 +1009,7 @@ bool WriteMd5Anim( idFile &file, const glmView_t &mesh, const glaView_t &skeleto
 		if ( !mesh.ReadSurface( i, surface ) || ( limits.cancelled != NULL && limits.cancelled( limits.context ) ) ) {
 			return false;
 		}
-		if ( !DrawGLMSurface( surface ) ) {
+		if ( !HasGLMGeometry( surface ) ) {
 			continue;
 		}
 		if ( uint64_t( surface.vertices ) * 4 > work ) {

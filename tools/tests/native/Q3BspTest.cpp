@@ -1674,6 +1674,22 @@ static void TestGlmView( const glaView_t &skeleton ) {
 	Check( strstr( text, "numJoints 2\nnumMeshes 1" ) != NULL && strstr( text, "\"root\" 0" ) != NULL &&
 			   strstr( text, "tri 0 0 1 2" ) != NULL && strstr( text, "weight 0 1 1 ( 3 0 0 )" ) != NULL,
 		   "MD5 mesh lost the native joint order, weight offset or winding" );
+	const char				 skinText[] = "// authored skin\r\n BODY , models/body_red.tga // variant\r\n";
+	idList<ravenSkinEntry_t> skin;
+	Check( ReadRavenSkin( reinterpret_cast<const unsigned char *>( skinText ), sizeof( skinText ) - 1, skin ) &&
+			   RavenSurfaceShader( mesh, skin ) != NULL &&
+			   strcmp( RavenSurfaceShader( mesh, skin ), "models/body_red.tga" ) == 0,
+		   "Raven skin override lost case-insensitive surface binding" );
+	const char *bound[] = { "textures/q3convert/body_red/material" };
+	testFile_t	skinned;
+	Check( WriteMd5Mesh( skinned, view, skeleton, bspSettings_t( ), bound ), "material-bound MD5 export failed" );
+	skinned.bytes.Append( 0 );
+	Check( strstr( reinterpret_cast<const char *>( skinned.bytes.Ptr( ) ), bound[ 0 ] ) != NULL,
+		   "MD5 did not reference the generated native material" );
+	const char hidden[] = "body,models/body_red.tga\nbody,*off\n";
+	Check( ReadRavenSkin( reinterpret_cast<const unsigned char *>( hidden ), sizeof( hidden ) - 1, skin ) &&
+			   RavenSurfaceShader( mesh, skin ) == NULL,
+		   "Raven skin *off did not hide the surface" );
 	testFile_t anim;
 	Check( WriteMd5Anim( anim, view, skeleton, 0, 1, 20 ), "valid GLA frame failed MD5 animation export" );
 	anim.bytes.Append( 0 );
