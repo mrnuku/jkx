@@ -3933,7 +3933,8 @@ static void ExportLitScene( const bspView_t &bsp, const unsigned char *bytes, in
 	limits.memoryLimit -= size_t( baseHeld );
 	procAreaView_t projectorAreas;
 	if ( projectorProc != NULL ) {
-		idFileLocal			 file( fileSystem->OpenExplicitFileRead( projectorProc ) );
+		idFileLocal			 file( refreshMap != NULL ? fileSystem->OpenFileRead( projectorProc, false )
+													  : fileSystem->OpenExplicitFileRead( projectorProc ) );
 		procAreaDiagnostic_t diagnostic;
 		if ( static_cast<idFile *>( file ) == NULL ||
 			 !ReadProcAreas( *file, projectorMapCRC, limits, projectorAreas, diagnostic ) ) {
@@ -4356,6 +4357,8 @@ static void ExportLitScene( const bspView_t &bsp, const unsigned char *bytes, in
 				fileSystem->RemoveFileChecked( owned[ i ] );
 			}
 			common->Warning( "q3Convert: surface-refresh failed; generated dependencies from this invocation removed" );
+		} else if ( projectorProc != NULL ) {
+			common->Printf( "q3Convert: native areas trimmed %d surface-light volumes\n", areaTrimmedSurfaces );
 		}
 		return;
 	}
@@ -6772,7 +6775,8 @@ static void RefreshRetainedLighting( const idCmdArgs &args, const bspView_t &bsp
 					output.c_str( ) );
 }
 
-static void RefreshSurfaceLighting( const idCmdArgs &args, const bspView_t &bsp, const idList<unsigned char> &source ) {
+static void RefreshSurfaceLighting( const idCmdArgs &args, const bspView_t &bsp, const idList<unsigned char> &source,
+									bool trimDepth, bool trimAreas ) {
 	const char *inputStem  = args.Argv( 3 );
 	const char *outputStem = args.Argv( 4 );
 	if ( !idGameDirPolicy::IsPortableSegment( inputStem ) || !idGameDirPolicy::IsPortableSegment( outputStem ) ||
@@ -6782,7 +6786,7 @@ static void RefreshSurfaceLighting( const idCmdArgs &args, const bspView_t &bsp,
 		return;
 	}
 	lightRaySettings_t trim;
-	if ( args.Argc( ) == 9 ) {
+	if ( trimDepth ) {
 		char *spacingEnd;
 		char *depthEnd;
 		trim.spacing		= strtod( args.Argv( 7 ), &spacingEnd );
@@ -6841,8 +6845,28 @@ static void RefreshSurfaceLighting( const idCmdArgs &args, const bspView_t &bsp,
 						 GridPathExists( first + "_z.tga" ) && GridPathExists( second + "_xy.tga" ) &&
 						 GridPathExists( second + "_z.tga" );
 	}
-	ExportLitScene( bsp, source.Ptr( ), 0, outputStem, args.Argv( 5 ), NULL, args.Argc( ) == 9 ? &trim : NULL, true,
-					false, false, NULL, 0, false, false, NULL, false, &original, allowKejimRamp );
+	idStr	 proc;
+	uint32_t crc = 0;
+	if ( trimAreas ) {
+		proc			= inputBase + ".proc";
+		idStr alternate = inputBase;
+		alternate.SetFileExtension( MD5R_PROC_FILE_EXT );
+		if ( GridPathExists( alternate ) || GridPathExists( alternate + Lexer::sCompiledFileSuffix ) ||
+			 GridPathExists( proc + Lexer::sCompiledFileSuffix ) ||
+			 GridPathExists( inputBase + ".map" + Lexer::sCompiledFileSuffix ) ) {
+			common->Warning( "q3Convert: surface-refresh requires the original text MAP and classic PROC" );
+			return;
+		}
+		idMapFile native;
+		if ( !native.Parse( inputBase.c_str( ), true, false, false ) ) {
+			common->Warning( "q3Convert: cannot read surface-refresh input geometry CRC" );
+			return;
+		}
+		crc = native.GetGeometryCRC( );
+	}
+	ExportLitScene( bsp, source.Ptr( ), 0, outputStem, args.Argv( 5 ), NULL, trimDepth ? &trim : NULL, true, false,
+					false, trimAreas ? proc.c_str( ) : NULL, crc, false, false, NULL, false, &original,
+					allowKejimRamp );
 }
 
 void Convert_f( const idCmdArgs &args ) {
@@ -7026,6 +7050,11 @@ void Convert_f( const idCmdArgs &args ) {
 	const bool lightRefresh = idStr::Icmp( args.Argv( 1 ), "light-refresh" ) == 0;
 	const bool surfaceRefresh  = idStr::Icmp( args.Argv( 1 ), "surface-refresh" ) == 0;
 	const int  argc		  = args.Argc( );
+	const bool surfaceRefreshAreas =
+		surfaceRefresh && argc > 6 && idStr::Icmp( args.Argv( argc - 1 ), "trim-area-sides" ) == 0;
+	const int  surfaceRefreshDepthEnd = argc - int( surfaceRefreshAreas );
+	const bool surfaceRefreshDepth =
+		surfaceRefresh && surfaceRefreshDepthEnd == 9 && idStr::Icmp( args.Argv( 6 ), "trim-depth" ) == 0;
 	const bool refreshBake	= lightRefresh && argc > 5 && idStr::Icmp( args.Argv( argc - 1 ), "bake-only-points" ) == 0;
 	const int  refreshGroupEnd = argc - int( refreshBake );
 	const bool refreshGroup =
@@ -7062,7 +7091,7 @@ void Convert_f( const idCmdArgs &args ) {
 		  ( scene && ( sceneArgc == 6 || ( sceneArgc == 7 && emitSurfaces ) ) ) || ( lightsInfo && argc == 3 ) ||
 		  ( fogInfo && argc == 4 ) || ( gridInfo && argc == 6 ) || ( gridWrite && argc == 5 ) ||
 		  ( lightRefresh && ( refreshTrimEnd == 5 || refreshTrim ) ) ||
-		  ( surfaceRefresh && ( argc == 6 || ( argc == 9 && idStr::Icmp( args.Argv( 6 ), "trim-depth" ) == 0 ) ) ) );
+		  ( surfaceRefresh && ( surfaceRefreshDepthEnd == 6 || surfaceRefreshDepth ) ) );
 	if ( !validArgs ) {
 		common->Printf( "q3Convert model|collision|scene <OS BSP path> <model index> <output stem>\n" );
 		common->Printf( "q3Convert scene <OS BSP path> <model index> <output stem> <retail base directory> "
@@ -7104,7 +7133,7 @@ void Convert_f( const idCmdArgs &args ) {
 		common->Printf( "q3Convert icarus-translate <retail base directory> <logical IBI member> <output stem>\n" );
 		common->Printf( "q3Convert lights-info <OS BSP path>\n" );
 		common->Printf( "q3Convert surface-refresh <OS BSP path> <input stem> <output stem> <retail base directory> "
-						"[trim-depth <spacing> <reference depth>]\n" );
+						"[trim-depth <spacing> <reference depth>] [trim-area-sides]\n" );
 		common->Printf( "q3Convert light-refresh <OS BSP path> <input stem> <output stem> "
 						"[trim-lights <spacing> <reference depth>] [group-points] [bake-only-points]\n" );
 		common->Printf( "q3Convert grid-info <OS BSP path> <x> <y> <z>\n" );
@@ -7158,7 +7187,7 @@ void Convert_f( const idCmdArgs &args ) {
 		return;
 	}
 	if ( surfaceRefresh ) {
-		RefreshSurfaceLighting( args, bsp, bytes );
+		RefreshSurfaceLighting( args, bsp, bytes, surfaceRefreshDepth, surfaceRefreshAreas );
 		return;
 	}
 	if ( lightRefresh ) {

@@ -2704,7 +2704,13 @@ area meshes are outside the current import path.
   world projectors and changed 63 beyond the material namespace. Both
   mover-bound projectors and their four attenuation textures matched the
   source byte for byte, as did the rest of the MAP outside world projector
-  entities. Rendered lighting, triangle and area side trimming in refresh, layout
+  entities. With `trim-area-sides`, refresh validates the input MAP geometry
+  CRC against its sibling classic PROC. The existing retail Kejim Post PROC
+  trimmed 123 of the 403 world projectors during a combined depth and side
+  refresh. Both ramp bindings and non-light bytes were preserved. A miniature
+  fixture with a mismatched CRC published no outputs. Its matching PROC passed
+  the identity check, but its source geometry could not exercise the fitter.
+  Rendered lighting, triangle trimming in refresh, layout
   overrides, companion assets and rebake integration remain open.
   See [retained-light evidence](q3-converter-retained-lights.md).
   Stage-less authored sky cubes now export through bounded JPEG/TGA decoding to
