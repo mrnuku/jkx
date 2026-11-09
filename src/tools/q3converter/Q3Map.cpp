@@ -1380,6 +1380,24 @@ bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, cons
 			out.Text( "}\n" );
 			continue;
 		}
+		if ( runner.alternateModel[ 0 ] != '\0' ) {
+			out.Text( "{\n\"classname\" \"func_static\"\n\"name\" \"q3_model_toggle_" );
+			out.Integer( runner.sourceEntity );
+			out.Text( "\"\n\"q3_source_entity\" \"" );
+			out.Integer( runner.sourceEntity );
+			out.Text( "\"\n\"jkx_source_targetname\" \"" );
+			out.Text( runner.targetName );
+			out.Text( "\"\n\"solid\" \"0\"\n\"model\" \"" );
+			out.Text( runner.scriptedModel );
+			out.Text( "\"\n\"model_jkx_alternate\" \"" );
+			out.Text( runner.alternateModel );
+			out.Text( "\"\n" );
+			out.VectorKey( "origin", runner.origin );
+			if ( !out.Text( "}\n" ) ) {
+				return false;
+			}
+			continue;
+		}
 		if ( runner.scriptedMover && runner.scriptedModel[ 0 ] != '\0' ) {
 			out.Text( "{\n\"classname\" \"func_mover\"\n\"name\" \"q3_mover_" );
 			out.Integer( runner.sourceEntity );
