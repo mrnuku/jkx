@@ -1812,6 +1812,12 @@ profiles where appropriate; no wholesale merge or unmeasured lighting reset.
   Retail Post has 119 unique roots and 120 reachable scripts (2,726 blocks).
   Base has 76 roots and 79 reachable scripts (1,578 blocks). Neither walk
   reported missing or invalid scripts or unresolved RUN instructions.
+  The Windows Release audit checks those scripts with the same translator
+  used for map export. Post has 7 translatable and 113 blocked scripts.
+  Base has 6 translatable and 73 blocked scripts. The first blockers are
+  most often AFFECT (39) and SET (36) in Post, and SOUND (24), AFFECT (12)
+  and SET (10) in Base's own script directory. The audit logs the file,
+  opcode and byte offset for each blocker without writing script output.
   `q3Convert icarus-translate` now emits native functions for straight-line
   literal USE and PRINT, and numeric or literal randomized WAIT. It rejects
   unsupported instructions before promoting output. Windows Release translated

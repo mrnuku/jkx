@@ -1,6 +1,7 @@
 """Execute a translated retail Kejim script against native SDK fixture entities."""
 
 import argparse
+import re
 import subprocess
 import time
 from pathlib import Path
@@ -169,6 +170,10 @@ def main() -> int:
             parser.error("Fixture outputs and runtime must stay inside .tmp")
 
     commands = []
+    for map_name in ("kejim_post", "kejim_base"):
+        commands.extend([
+            "+q3Convert", "icarus-map-info", str(args.jk2_base.resolve()), f"maps/{map_name}.bsp",
+        ])
     for name in ("scenario2", "mousie1", "crystals_down"):
         (scripts / f"q3_icarus_{name}.script").unlink(missing_ok=True)
         commands.extend([
@@ -176,6 +181,19 @@ def main() -> int:
             f"scripts/kejim_base/{name}.ibi", f"q3_icarus_{name}",
         ])
     translation_log = run(args.q4_base, "q3-icarus-translate", commands)
+    for map_name, expected in (("kejim_post", 120), ("kejim_base", 79)):
+        summary = re.search(
+            rf"ICARUS map 'maps/{map_name}\.bsp': \d+ roots, (\d+) decoded scripts, \d+ blocks, "
+            r"0 missing, 0 invalid, 0 unresolved RUN instructions, (\d+) translatable, (\d+) blocked",
+            translation_log,
+        )
+        if summary is None:
+            raise AssertionError(f"Missing or incomplete translation audit for {map_name}")
+        decoded, translatable, blocked = map(int, summary.groups())
+        if decoded != expected or translatable + blocked != decoded or translatable == 0:
+            raise AssertionError(f"Incorrect translation accounting for {map_name}")
+    if "ICARUS translation blocker 'scripts/kejim_base/crystals_down.ibi' (opcode 26 at byte 8)" not in translation_log:
+        raise AssertionError("Closure audit did not identify the crystals-down translation blocker")
     if "crystals_down.ibi' (opcode 26 at byte 8)" not in translation_log:
         raise AssertionError("Unsupported retail script lacked its expected diagnostic")
     if (scripts / "q3_icarus_crystals_down.script").exists():

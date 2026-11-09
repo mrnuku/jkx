@@ -199,9 +199,12 @@ static bool WaitSeconds( const icarusView_t &script, const icarusInstruction_t &
 	return true;
 }
 
-static bool ScriptWrite( idFile &file, const char *line, icarusTranslation_t &result ) {
+static bool ScriptWrite( idFile *file, const char *line, icarusTranslation_t &result ) {
+	if ( file == NULL ) {
+		return true;
+	}
 	const int length = int( strlen( line ) );
-	if ( file.Write( line, length ) != length ) {
+	if ( file->Write( line, length ) != length ) {
 		result.writeFailed = true;
 		return false;
 	}
@@ -209,7 +212,7 @@ static bool ScriptWrite( idFile &file, const char *line, icarusTranslation_t &re
 }
 } // namespace
 
-bool WriteIcarusScript( const icarusView_t &script, const char *stem, idFile &file, icarusTranslation_t &result ) {
+bool WriteIcarusScript( const icarusView_t &script, const char *stem, idFile *file, icarusTranslation_t &result ) {
 	result = icarusTranslation_t( );
 	if ( script.Error( ) != ICARUS_OK || stem == NULL || stem[ 0 ] == '\0' || strlen( stem ) > 80 ) {
 		return false;
