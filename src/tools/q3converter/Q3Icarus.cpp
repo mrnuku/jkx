@@ -779,6 +779,19 @@ static bool IsVoiceOnlyTask( const icarusView_t &script, const scriptBlock_t &ta
 		   channel.Text( ) != NULL && AsciiEqual( channel.Text( ), "chan_voice" );
 }
 
+static bool IsVoiceThenLoopTask( const icarusView_t &script, const scriptBlock_t &task ) {
+	icarusInstruction_t voice;
+	icarusInstruction_t loop;
+	icarusMember_t		channel;
+	icarusMember_t		field;
+	return script.ReadInstruction( task.begin, voice ) && voice.opcode == 20 && voice.flags == 0 &&
+		   voice.memberCount == 2 && script.ReadMember( voice, 0, channel ) && channel.Text( ) != NULL &&
+		   AsciiEqual( channel.Text( ), "chan_voice" ) && voice.nextOffset < task.end &&
+		   script.ReadInstruction( voice.nextOffset, loop ) && loop.nextOffset == task.end &&
+		   loop.opcode == ICARUS_SET && loop.flags == 0 && loop.memberCount == 2 &&
+		   script.ReadMember( loop, 0, field ) && field.Text( ) != NULL && AsciiEqual( field.Text( ), "set_loopsound" );
+}
+
 static const scriptBlock_t *FindLocalTask( const scriptBlock_t *blocks, int count, int scope, int offset,
 										   const char *name ) {
 	for ( int i = 0; i < count; ++i ) {
@@ -880,6 +893,9 @@ static bool WriteIcarusBody( const icarusView_t &script, const char *stem, idFil
 				idStr::snPrintf( line, sizeof( line ), "\tif ( !jkx_icarus_%s_task_%d( owner, 1 ) ) { return; }\n",
 								 stem, taskBlock.offset );
 				offset = wait.nextOffset;
+			} else if ( IsVoiceThenLoopTask( script, taskBlock ) ) {
+				idStr::snPrintf( line, sizeof( line ), "\tthread jkx_icarus_%s_task_%d( owner, 1 );\n", stem,
+								 taskBlock.offset );
 			} else {
 				icarusInstruction_t animation;
 				icarusInstruction_t hold;
