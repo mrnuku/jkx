@@ -1053,6 +1053,18 @@ void idAI::Event_JKXSetActor( const char *field, float value ) {
 		}
 		// Convert the Raven aim scale to the SDK shot jitter in degrees.
 		spawnArgs.SetFloat( "jkx_attack_accuracy", 2.0f * float( 6 - int( value ) ) );
+	} else if ( idStr::Icmp( field, "SET_WEAPON" ) == 0 && value == 0.0f ) {
+		if ( !spawnArgs.GetBool( "jkx_weapon_none" ) ) {
+			spawnArgs.SetBool( "jkx_weapon_none", true );
+			for ( int i = 0; i < attachments.Num( ); ++i ) {
+				idEntity *attachment = attachments[ i ].ent.GetEntity( );
+				if ( attachment != NULL && attachment->GetBindMaster( ) == this &&
+					 attachment->spawnArgs.GetBool( "jkx_weapon_attachment" ) ) {
+					attachment->Hide( );
+					attachment->PostEventMS( &EV_Remove, 0 );
+				}
+			}
+		}
 	} else if ( idStr::Icmp( field, "SET_VISRANGE" ) == 0 || idStr::Icmp( field, "SET_EARSHOT" ) == 0 ) {
 		if ( !( value >= 0.0f && value <= 65536.0f ) ) {
 			idThread::ReturnInt( 0 );

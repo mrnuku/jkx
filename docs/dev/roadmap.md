@@ -2072,8 +2072,11 @@ profiles where appropriate; no wholesale merge or unmeasured lighting reset.
   SET_MORELIGHT now drives opt-in actor materials with an additive fill that
   approximates Raven's extra ambient contribution. A Release fixture used
   retail Jan's instruction and verified actor isolation and clearing the fill.
-  Retail translation now stops at SET_WEAPON WP_NONE on cinematic Kyle
-  (opcode 26 at byte 715). Cinematic actor binding, timed holds, general task joins,
+  SET_WEAPON WP_NONE removes marked weapon attachments and blocks native
+  ranged attacks independently of SET_DONTFIRE. The Release fixture verified
+  a 20-point armed hit, retention of the utility attachment, and no damage
+  from the same shot after disarm. Retail translation now stops at the
+  cockpit ambience SET_LOOPSOUND (opcode 26 at byte 544). Cinematic actor binding, timed holds, general task joins,
   mid-move restoration and skip behavior remain open, as do
   full Post startup, bridge audio and mid-move saves.
   The saber offense code now accepts a native hilt pose,
