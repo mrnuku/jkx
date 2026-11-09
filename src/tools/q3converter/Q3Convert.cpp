@@ -3778,20 +3778,35 @@ static void ExportJK2ShuttleGuards( const char *base ) {
 	bool			  success	  = owned.Num( ) > 0;
 	idStr			  definitions = "model jkx_stormtrooper_model\n{\nmesh models/q3convert/jkx_stormtrooper.md5mesh\n"
 									"channel torso ( *lower_lumbar )\nchannel legs ( *jkx_origin -*lower_lumbar )\n";
-	const char *const clips[]	  = { "BOTH_STAND3", "BOTH_WALK1", "BOTH_RUN1", "BOTH_PAIN1", "BOTH_DEATH1" };
+	const char *const clips[] = { "BOTH_STAND3", "BOTH_WALK1",	"BOTH_RUN1",
+								  "BOTH_PAIN1",	 "BOTH_DEATH1", "BOTH_ATTACK3" };
 	// The retail StormTrooper definition's final walkSpeed and runSpeed entries.
-	const float		  rootSpeeds[] = { 0.0f, 55.0f, 200.0f, 0.0f, 0.0f };
-	const char *const aliases[]	  = { "idle", "walk", "run", "pain", "death" };
-	for ( int i = 0; i < 5 && success; ++i ) {
+	const float		  rootSpeeds[] = { 0.0f, 55.0f, 200.0f, 0.0f, 0.0f, 0.0f };
+	const char *const aliases[]	   = { "idle", "walk", "run", "pain", "death", "ranged_attack" };
+	const int		  clipCount	   = int( sizeof( clips ) / sizeof( clips[ 0 ] ) );
+	for ( int i = 0; i < clipCount && success; ++i ) {
 		const idStr clipStem   = idStr( stem ) + "_" + aliases[ i ];
 		const int	beforeClip = owned.Num( );
 		ExportSkeletal( base, mesh, skeleton, clipStem, NULL, clips[ i ], NULL, rootSpeeds[ i ], false, &owned );
 		success = owned.Num( ) > beforeClip;
 		definitions += va( "anim %s models/q3convert/%s.md5anim\n", aliases[ i ], clipStem.c_str( ) );
+		if ( idStr::Icmp( aliases[ i ], "ranged_attack" ) == 0 ) {
+			definitions += "{\nframe 2 ai_attack e11 rhand\n}\n";
+		}
 	}
 	definitions += "}\nentityDef jkx_stormtrooper\n{\n\"spawnclass\" \"idAI\"\n"
 				   "\"model\" \"jkx_stormtrooper_model\"\n\"health\" \"30\"\n\"team\" \"1\"\n"
-				   "\"use_aas\" \"aas32\"\n\"mins\" \"-16 -16 0\"\n\"maxs\" \"16 16 64\"\n}\n";
+				   "\"use_aas\" \"aas32\"\n\"mins\" \"-16 -16 0\"\n\"maxs\" \"16 16 64\"\n"
+				   "\"action_rangedAttack\" \"1\"\n\"action_rangedAttack_anim\" \"ranged_attack\"\n"
+				   "\"action_rangedAttack_rate\" \"0.8\"\n\"action_rangedAttack_overrideLegs\" \"0\"\n"
+				   "\"def_attack_e11\" \"jkx_projectile_e11_guard\"\n\"attack_e11_accuracy\" \"1\"\n"
+				   "\"painThreshold\" \"1\"\n}\n"
+				   "entityDef jkx_projectile_e11_guard\n{\n\"inherit\" \"projectile_blaster\"\n"
+				   "\"def_damage\" \"jkx_damage_e11_guard\"\n\"velocity\" \"1150 0 0\"\n"
+				   "\"mins\" \"-1 -1 -1\"\n\"maxs\" \"1 1 1\"\n\"impact_gib\" \"0\"\n"
+				   "\"push\" \"300\"\n}\n"
+				   "entityDef jkx_damage_e11_guard\n{\n\"inherit\" \"damage_blaster\"\n"
+				   "\"damage\" \"12\"\n\"noDifficultyScale\" \"1\"\n\"noDynamicProtection\" \"1\"\n}\n";
 	if ( success && PublishGeneratedFile( output, definitions.c_str( ), definitions.Length( ) ) ) {
 		common->Printf( "q3Convert: exported JK2 shuttle guard skeletal assets\n" );
 		return;

@@ -2168,7 +2168,12 @@ The optional ambient writer remains open.
   A focused Release probe invoked Jan's authored follow commands after the
   cover move. She followed Kyle from 365 to 46 units away. The converter
   also translates authored enemy assignment and clearing through native AI.
-  The full encounter still needs the guard callbacks and armed combat.
+  Retail export verifies both guards' anger and death callbacks and their
+  shared encounter runner. A focused Release fixture verified that a guard's
+  authored firing clip launches a native E-11 projectile that damages Kyle
+  after travel. The projectile uses SDK visuals with retail normal-difficulty
+  speed and damage. The full retail encounter, visible held rifle, and
+  authored pain/death presentation remain open.
   Full-map panel motion, audio playback and campaign handoff remain open.
   The native converter now validates and exports the opening RoQs. The
   Release fixture verified byte-identical 512×512 exports with 341 crawl
