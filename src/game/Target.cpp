@@ -21,6 +21,82 @@ idTarget
 CLASS_DECLARATION( idEntity, idTarget )
 END_CLASS
 
+const idEventDef EV_JKXRunnerExecute( "<jkxRunnerExecute>", "E" );
+
+CLASS_DECLARATION( idTarget, idTarget_JKXScriptRunner )
+EVENT( EV_Activate, idTarget_JKXScriptRunner::Event_Activate )
+EVENT( EV_JKXRunnerExecute, idTarget_JKXScriptRunner::Event_Run )
+END_CLASS
+
+void idTarget_JKXScriptRunner::Spawn( ) {
+	remaining = spawnArgs.GetInt( "count", "1" );
+	if ( remaining == 0 ) {
+		remaining = 1;
+	}
+	nextUse = 0;
+	pending = false;
+}
+
+void idTarget_JKXScriptRunner::Save( idSaveGame *savefile ) const {
+	savefile->WriteInt( remaining );
+	savefile->WriteInt( nextUse );
+	savefile->WriteBool( pending );
+}
+
+void idTarget_JKXScriptRunner::Restore( idRestoreGame *savefile ) {
+	savefile->ReadInt( remaining );
+	savefile->ReadInt( nextUse );
+	savefile->ReadBool( pending );
+}
+
+void idTarget_JKXScriptRunner::Event_Activate( idEntity *activator ) {
+	if ( gameLocal.world == NULL || gameLocal.isMultiplayer ||
+		 idStr::Icmp( gameLocal.world->spawnArgs.GetString( "jkx_title" ), "jk2" ) != 0 ) {
+		return;
+	}
+	if ( pending || gameLocal.time < nextUse || remaining == 0 || spawnArgs.GetBool( "jkx_inactive" ) ) {
+		return;
+	}
+	const float delay = spawnArgs.GetFloat( "delay" );
+	if ( !( delay >= 0 && delay <= 600 ) ) {
+		gameLocal.Warning( "JKX script runner '%s' has invalid delay", GetName( ) );
+		return;
+	}
+	if ( delay == 0 ) {
+		Event_Run( activator );
+		return;
+	}
+	pending = true;
+	PostEventMS( &EV_JKXRunnerExecute, SEC2MS( delay ), activator );
+}
+
+void idTarget_JKXScriptRunner::Event_Run( idEntity *activator ) {
+	pending					   = false;
+	const char		 *name	   = spawnArgs.GetString( "jkx_function" );
+	const function_t *function = gameLocal.program.FindFunction( name );
+	if ( function == NULL || function->eventdef != NULL || function->type->ReturnType( ) != &type_void ||
+		 function->type->NumParameters( ) != 1 || function->type->GetParmType( 0 ) != &type_entity ) {
+		gameLocal.Warning( "JKX script runner '%s' cannot call '%s' as void(entity)", GetName( ), name );
+		return;
+	}
+	idEntity   *owner = spawnArgs.GetBool( "jkx_run_on_activator" ) ? activator : this;
+	const float wait  = spawnArgs.GetFloat( "wait" );
+	if ( owner == NULL || !( wait >= 0 && wait <= 600 ) ) {
+		gameLocal.Warning( "JKX script runner '%s' has no owner or has invalid wait", GetName( ) );
+		return;
+	}
+	if ( remaining > 0 ) {
+		--remaining;
+	}
+	nextUse			 = gameLocal.time + SEC2MS( wait );
+	idThread *thread = new idThread;
+	thread->ClearStack( );
+	thread->PushEntity( owner );
+	thread->CallFunction( function, false );
+	thread->SetThreadName( va( "jkx:%s:%s", GetName( ), name ) );
+	thread->DelayedStart( 0 );
+}
+
 
 /*
 ===============================================================================
