@@ -792,7 +792,7 @@ bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, cons
 			return false;
 		}
 		const mapScriptRunner_t &runner = settings.scriptRunners[ i ];
-		const bool				 relay	= runner.relayTarget[ 0 ] != '\0';
+		const bool				 relay	= runner.counter || runner.relayTarget[ 0 ] != '\0';
 		out.Text( relay ? "{\n\"classname\" \"jkx_relay\"\n\"name\" \"q3_relay_"
 						: "{\n\"classname\" \"jkx_script_runner\"\n\"name\" \"q3_runner_" );
 		out.Integer( runner.sourceEntity );
@@ -810,7 +810,8 @@ bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, cons
 			if ( runner.changesActiveState ) {
 				out.Text( runner.activeState ? "\"\n\"jkx_set_active\" \"1" : "\"\n\"jkx_set_active\" \"0" );
 			}
-		} else {
+		}
+		if ( !relay || runner.counterCallback ) {
 			out.Text( "\"\n\"jkx_function\" \"jkx_icarus_runner_" );
 			out.Integer( runner.sourceEntity );
 		}

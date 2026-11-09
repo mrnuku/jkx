@@ -24,6 +24,26 @@ END_CLASS
 const idEventDef EV_JKXRunnerExecute( "<jkxRunnerExecute>", "E" );
 const idEventDef EV_JKXRelayExecute( "<jkxRelayExecute>", "E" );
 
+static const function_t *FindJKXTargetScript( const char *name, const idEntity &target ) {
+	const function_t *function = gameLocal.program.FindFunction( name );
+	if ( function == NULL || function->eventdef != NULL || function->type->ReturnType( ) != &type_void ||
+		 function->type->NumParameters( ) != 1 || function->type->GetParmType( 0 ) != &type_entity ) {
+		gameLocal.Warning( "JKX target '%s' cannot call '%s' as void(entity)", target.GetName( ), name );
+		return NULL;
+	}
+	return function;
+}
+
+static void StartJKXTargetScript( const function_t *function, idEntity *owner, const char *name,
+								  const idEntity &target ) {
+	idThread *thread = new idThread;
+	thread->ClearStack( );
+	thread->PushEntity( owner );
+	thread->CallFunction( function, false );
+	thread->SetThreadName( va( "jkx:%s:%s", target.GetName( ), name ) );
+	thread->DelayedStart( 0 );
+}
+
 CLASS_DECLARATION( idTarget, idTarget_JKXRelay )
 EVENT( EV_Activate, idTarget_JKXRelay::Event_Activate )
 EVENT( EV_JKXRelayExecute, idTarget_JKXRelay::Event_Relay )
@@ -101,7 +121,14 @@ void idTarget_JKXRelay::Event_Relay( idEntity *activator ) {
 	firing = true;
 	const bool	intermediate = spawnArgs.GetInt( "jkx_counter_remaining" ) > 0;
 	const char *target		 = spawnArgs.GetString( intermediate ? "jkx_counter_target2" : "jkx_source_target" );
-	if ( !intermediate || target[ 0 ] != '\0' ) {
+	const char *callback	 = spawnArgs.GetString( "jkx_function" );
+	if ( !intermediate && callback[ 0 ] != '\0' ) {
+		const function_t *function = FindJKXTargetScript( callback, *this );
+		if ( function != NULL ) {
+			StartJKXTargetScript( function, this, callback, *this );
+		}
+	}
+	if ( target[ 0 ] != '\0' || ( !intermediate && callback[ 0 ] == '\0' ) ) {
 		ActivateJKXNamedTargets( target, GetName( ), activator );
 	}
 	idEntity *relay = self.GetEntity( );
@@ -160,10 +187,8 @@ void idTarget_JKXScriptRunner::Event_Activate( idEntity *activator ) {
 void idTarget_JKXScriptRunner::Event_Run( idEntity *activator ) {
 	pending					   = false;
 	const char		 *name	   = spawnArgs.GetString( "jkx_function" );
-	const function_t *function = gameLocal.program.FindFunction( name );
-	if ( function == NULL || function->eventdef != NULL || function->type->ReturnType( ) != &type_void ||
-		 function->type->NumParameters( ) != 1 || function->type->GetParmType( 0 ) != &type_entity ) {
-		gameLocal.Warning( "JKX script runner '%s' cannot call '%s' as void(entity)", GetName( ), name );
+	const function_t *function = FindJKXTargetScript( name, *this );
+	if ( function == NULL ) {
 		return;
 	}
 	idEntity   *owner = spawnArgs.GetBool( "jkx_run_on_activator" ) ? activator : this;
@@ -176,12 +201,7 @@ void idTarget_JKXScriptRunner::Event_Run( idEntity *activator ) {
 		--remaining;
 	}
 	nextUse			 = gameLocal.time + SEC2MS( wait );
-	idThread *thread = new idThread;
-	thread->ClearStack( );
-	thread->PushEntity( owner );
-	thread->CallFunction( function, false );
-	thread->SetThreadName( va( "jkx:%s:%s", GetName( ), name ) );
-	thread->DelayedStart( 0 );
+	StartJKXTargetScript( function, owner, name, *this );
 }
 
 
