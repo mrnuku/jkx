@@ -2309,8 +2309,9 @@ area meshes are outside the current import path.
   the other three rides, and normal-route qualification remain open.
   In the retail coolant passage, a Release diagnostic used the authored switch
   and moved both native door halves 48 units in opposite directions. The closed
-  and open indicators swapped and the doors stayed open. The diagnostic's
-  movement route stopped short of the doorway, so traversal remains open.
+  and open indicators swapped and the doors stayed open. A second diagnostic
+  placed Kyle at the switch, then used ordinary movement around the alcove
+  and through the opened doorway. The full campaign route remains open.
   The danger-room export binds the three scenario runners and 90 floor movers
   to their source parameters. Native fixtures cover the generated bindings.
   A retail Release diagnostic reached each switch by teleport and used the
