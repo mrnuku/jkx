@@ -69,6 +69,7 @@ const idEventDef AI_ScriptedJumpDown				( "scriptedJumpDown", "f" );
 
 // Misc
 static const idEventDef AI_JKXHoldAnim( "jkxHoldAnim", NULL, 'd' );
+static const idEventDef AI_JKXPlayUpperAnim( "jkxPlayUpperAnim", "s", 'd' );
 static const idEventDef AI_JKXPlayAnim( "jkxPlayAnim", "s", 'd' );
 static const idEventDef AI_JKXLookTarget( "jkxLookTarget", "s", 'd' );
 const idEventDef AI_LookAt							( "lookAt", "E" );
@@ -159,6 +160,7 @@ CLASS_DECLARATION( idActor, idAI )
 	EVENT( AI_JKXSetActor, idAI::Event_JKXSetActor )
 	EVENT( AI_JKXLookTarget, idAI::Event_JKXLookTarget )
 	EVENT( AI_JKXPlayAnim, idAI::Event_JKXPlayAnim )
+	EVENT( AI_JKXPlayUpperAnim, idAI::Event_JKXPlayUpperAnim )
 	EVENT( AI_JKXHoldAnim, idAI::Event_JKXHoldAnim )
 	EVENT( AI_JKXNavGoalStatus, idAI::Event_JKXNavGoalStatus )
 	EVENT( AI_ScriptedMove,						idAI::Event_ScriptedMove )
@@ -971,17 +973,31 @@ void idAI::Event_JKXHoldAnim( ) {
 }
 
 void idAI::Event_JKXPlayAnim( const char *clip ) {
+	idThread::ReturnInt( PlayJKXAnimation( clip, false ) );
+}
+
+void idAI::Event_JKXPlayUpperAnim( const char *clip ) {
+	idThread::ReturnInt( PlayJKXAnimation( clip, true ) );
+}
+
+bool idAI::PlayJKXAnimation( const char *clip, bool upperOnly ) {
 	const idDeclModelDef *model = animator.ModelDef( );
 	if ( gameLocal.world == NULL || gameLocal.isMultiplayer || aifl.dead ||
 		 idStr::Icmp( gameLocal.world->spawnArgs.GetString( "jkx_title" ), "jk2" ) != 0 || model == NULL ||
-		 model->NumJointsOnChannel( ANIMCHANNEL_TORSO ) != animator.NumJoints( ) ||
 		 GetAnim( ANIMCHANNEL_TORSO, clip ) == 0 ) {
 		gameLocal.Warning( "JKX_ANIMATION_UNAVAILABLE on '%s' (clip '%s')", GetName( ), clip );
-		idThread::ReturnInt( 0 );
-		return;
+		return false;
 	}
-	ScriptedAnim( clip, 0, false, false );
-	idThread::ReturnInt( aifl.scripted );
+	const int  torsoJoints = model->NumJointsOnChannel( ANIMCHANNEL_TORSO );
+	const bool valid	   = upperOnly ? torsoJoints > 0 && torsoJoints < animator.NumJoints( ) &&
+											 model->NumJointsOnChannel( ANIMCHANNEL_LEGS ) > 0
+									   : torsoJoints == animator.NumJoints( );
+	if ( !valid ) {
+		gameLocal.Warning( "JKX_ANIMATION_CHANNEL_INVALID on '%s' (clip '%s')", GetName( ), clip );
+		return false;
+	}
+	ScriptedAnim( clip, 0, false, false, upperOnly );
+	return aifl.scripted;
 }
 
 void idAI::Event_JKXLookTarget( const char *target ) {

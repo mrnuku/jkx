@@ -2050,9 +2050,12 @@ profiles where appropriate; no wholesale merge or unmeasured lighting reset.
   SET_LOOPSOUND now exports its retail sample through the existing sound
   resolver and starts or clears the actor's ambient channel. A Release
   fixture saw a 200 ms sample still playing after one second and verified
-  that clearing it left dialogue playing. The retail translator now stops
-  at SET_ANIM_UPPER (byte 10988). Cinematic actor binding, timed holds, general task joins,
-  timed camera movement and skip behavior remain open, as do
+  that clearing it left dialogue playing. SET_ANIM_UPPER now uses the
+  native torso channel on split-channel actors. The Release fixture played
+  the retail left-turn clip and verified that the head moved while the
+  pelvis held its pose. Retail translation stops at the 20-second camera
+  move to hologram_closeup2 (byte 9869). Cinematic actor binding, timed
+  holds, general task joins, timed camera movement and skip behavior remain open, as do
   full Post startup, bridge audio and mid-move saves.
   The saber offense code now accepts a native hilt pose,
   limits damage to the attack window, traces the moving blade and tracks

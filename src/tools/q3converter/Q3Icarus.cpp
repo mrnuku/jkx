@@ -584,13 +584,13 @@ static bool IsIndefiniteAnimationHold( const icarusView_t &script, const icarusI
 			 ( duration.type == 6 && ReadU32( duration.data ) == 0xbf800000u ) );
 }
 
-static const char *FullBodyClip( const icarusView_t &script, const icarusInstruction_t &instruction ) {
+static const char *BodyClip( const icarusView_t &script, const icarusInstruction_t &instruction, bool upperOnly ) {
 	icarusMember_t field;
 	icarusMember_t clip;
 	if ( instruction.opcode != ICARUS_SET || instruction.flags != 0 || instruction.memberCount != 2 ||
 		 !script.ReadMember( instruction, 0, field ) || field.Text( ) == NULL ||
-		 !AsciiEqual( field.Text( ), "set_anim_both" ) || !script.ReadMember( instruction, 1, clip ) ||
-		 !ScriptText( clip.Text( ) ) || clip.Text( )[ 0 ] == '\0' ) {
+		 !AsciiEqual( field.Text( ), upperOnly ? "set_anim_upper" : "set_anim_both" ) ||
+		 !script.ReadMember( instruction, 1, clip ) || !ScriptText( clip.Text( ) ) || clip.Text( )[ 0 ] == '\0' ) {
 		return NULL;
 	}
 	return clip.Text( );
@@ -602,14 +602,15 @@ static bool FormatAnimation( const icarusView_t &script, const icarusInstruction
 		idStr::snPrintf( line, sizeof( line ), "\tif ( !owner.jkxHoldAnim() ) { return%s; }\n", taskBody ? " 0" : "" );
 		return true;
 	}
-	const char *clip = FullBodyClip( script, instruction );
+	const char *upperClip = BodyClip( script, instruction, true );
+	const char *clip	  = upperClip != NULL ? upperClip : BodyClip( script, instruction, false );
 	if ( clip == NULL ) {
 		return false;
 	}
 	idStr::snPrintf( line, sizeof( line ),
-					 "\tif ( !owner.jkxPlayAnim( \"%s\" ) ) { return%s; }\n"
+					 "\tif ( !owner.%s( \"%s\" ) ) { return%s; }\n"
 					 "\twhile ( !!owner && !owner.scriptedDone() ) { sys.waitFrame(); }\n",
-					 clip, taskBody ? " 0" : "" );
+					 upperClip != NULL ? "jkxPlayUpperAnim" : "jkxPlayAnim", clip, taskBody ? " 0" : "" );
 	return true;
 }
 
@@ -869,7 +870,7 @@ static bool WriteIcarusBody( const icarusView_t &script, const char *stem, idFil
 					 !IsIndefiniteAnimationHold( script, hold ) ) {
 					return false;
 				}
-				const char *clip = FullBodyClip( script, animation );
+				const char *clip = BodyClip( script, animation, false );
 				if ( clip == NULL ) {
 					return false;
 				}
@@ -1061,6 +1062,7 @@ bool WriteIcarusScript( const icarusView_t &script, const char *stem, idFile *fi
 					   "scriptEvent float jkxGetArmor();\n#endif\n"
 					   "#ifndef JKX_NATIVE_ANIM_EVENT\n#define JKX_NATIVE_ANIM_EVENT\n"
 					   "scriptEvent float jkxPlayAnim( string clip );\n"
+					   "scriptEvent float jkxPlayUpperAnim( string clip );\n"
 					   "scriptEvent float jkxHoldAnim();\n"
 					   "scriptEvent float scriptedDone();\n"
 					   "void jkxIcarusPlayAndHold( entity actor, string clip ) {\n"
