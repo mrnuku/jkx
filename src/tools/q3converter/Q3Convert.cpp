@@ -1131,6 +1131,9 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 	int					  usableCount	 = 0;
 	int					  janCount		 = 0;
 	int					  cinematicActorCount	 = 0;
+	int					  shuttleGuardCount		 = 0;
+	bool				  checkedGuardAssets	 = false;
+	bool				  haveGuardAssets		 = false;
 	int					  cockpitSpeakerCount	 = 0;
 	bool				  checkedCinematicActors = false;
 	bool				  haveCinematicActors	 = false;
@@ -1181,10 +1184,14 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 		const bool			  kyle		  = classname != NULL && entities.Equal( *classname, "NPC_Kyle" );
 		const entityString_t *npcTarget	  = ( jan || kyle ) ? entities.Find( index, "NPC_targetname" ) : NULL;
 		const bool			  cockpitJan  = jan && npcTarget != NULL && entities.Equal( *npcTarget, "cinematic1_jan" );
+		const bool			  stormtrooper = classname != NULL && entities.Equal( *classname, "NPC_Stormtrooper" );
+		const entityString_t *guardTarget  = stormtrooper ? entities.Find( index, "NPC_targetname" ) : NULL;
+		const bool			  shuttleGuard = guardTarget != NULL && ( entities.Equal( *guardTarget, "st_guard1" ) ||
+																	  entities.Equal( *guardTarget, "st_guard2" ) );
 		const bool cockpitKyle = kyle && npcTarget != NULL && entities.Equal( *npcTarget, "cinematic1_kyle" );
 		const bool emplaced	   = classname != NULL && entities.Equal( *classname, "emplaced_gun" );
-		if ( !relay && !trigger && !usable && !door && !breakable && !jan && !cockpitKyle && !emplaced && !refTag &&
-			 !lookPoint && !cockpitSpeaker && !scriptedMover && navGoalSize == 0 &&
+		if ( !relay && !trigger && !usable && !door && !breakable && !jan && !cockpitKyle && !shuttleGuard &&
+			 !emplaced && !refTag && !lookPoint && !cockpitSpeaker && !scriptedMover && navGoalSize == 0 &&
 			 ( classname == NULL || !entities.Equal( *classname, "target_scriptrunner" ) ) ) {
 			continue;
 		}
@@ -1236,6 +1243,34 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 			runner.emplacedMuzzles[ 0 ] = emplacedTags[ 1 ];
 			runner.emplacedMuzzles[ 1 ] = emplacedTags[ 2 ];
 			runners.entries.Append( runner );
+			continue;
+		}
+		if ( shuttleGuard ) {
+			if ( !checkedGuardAssets ) {
+				haveGuardAssets	   = fileSystem->ReadFile( "def/jkx_shuttle_guards.def", NULL ) > 0 &&
+									 fileSystem->ReadFile( "models/q3convert/jkx_stormtrooper.md5mesh", NULL ) > 0;
+				checkedGuardAssets = true;
+			}
+			const entityString_t *angerScript = entities.Find( index, "angerscript" );
+			const entityString_t *deathScript = entities.Find( index, "deathscript" );
+			if ( !haveGuardAssets || flags != 0 || runner.targetName[ 0 ] != '\0' ||
+				 runner.scriptTargetName[ 0 ] != '\0' || callback[ 0 ] != '\0' || runner.wait != 0 ||
+				 runner.delay != 0 || entities.Find( index, "origin" ) == NULL ||
+				 entities.Find( index, "spawnscript" ) != NULL || angerScript == NULL ||
+				 !entities.Equal( *angerScript, "kejim_post/attack_kyle2" ) || deathScript == NULL ||
+				 !entities.Equal( *deathScript, "kejim_post/attack_kyle2" ) ||
+				 !RunnerText( entities, index, "NPC_targetname", runner.scriptTargetName,
+							  sizeof( runner.scriptTargetName ) ) ||
+				 !entities.Scalar( index, "angle", runner.actorYaw, found ) ) {
+				common->Warning( "q3Convert: deferred shuttle guard %d (missing skeletal assets or unsupported fields)",
+								 index );
+				continue;
+			}
+			runner.actorKind = MAP_ACTOR_STORMTROOPER;
+			runners.entries.Append( runner );
+			++shuttleGuardCount;
+			common->Warning( "q3Convert: shuttle guard %d anger/death callbacks deferred (kejim_post/attack_kyle2)",
+							 index );
 			continue;
 		}
 		if ( jan || cockpitKyle ) {
@@ -1681,13 +1716,14 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 	}
 	common->Printf( "q3Convert: prepared %d native JK2 script runners, %d deferred\n",
 					runners.entries.Num( ) - relayCount - triggerCount - usableCount - navGoalCount - janCount -
-						cinematicActorCount - cockpitSpeakerCount,
+						cinematicActorCount - cockpitSpeakerCount - shuttleGuardCount,
 					deferred );
 	common->Printf( "q3Convert: prepared %d native JK2 point relays, %d deferred\n", relayCount, deferredRelays );
 	common->Printf( "q3Convert: prepared %d native JK2 brush triggers\n", triggerCount );
 	common->Printf( "q3Convert: prepared %d native JK2 navigation goals\n", navGoalCount );
 	common->Printf( "q3Convert: prepared %d native Jan actors\n", janCount );
 	common->Printf( "q3Convert: prepared %d native JK2 cockpit actors\n", cinematicActorCount );
+	common->Printf( "q3Convert: prepared %d native JK2 shuttle guards\n", shuttleGuardCount );
 	common->Printf( "q3Convert: prepared %d native JK2 cockpit speakers\n", cockpitSpeakerCount );
 	common->Printf( "q3Convert: prepared %d native JK2 toggled brush entities\n", usableCount );
 	return true;
@@ -3644,6 +3680,44 @@ static void ExportJK2BridgeActors( const char *base ) {
 	common->Warning( "q3Convert: JK2 bridge actor export failed; incomplete owned outputs removed" );
 }
 
+static void ExportJK2ShuttleGuards( const char *base ) {
+	const char *mesh	 = "models/players/stormtrooper/model.glm";
+	const char *skin	 = "models/players/stormtrooper/model_default.skin";
+	const char *skeleton = "models/players/_humanoid/_humanoid.gla";
+	const char *stem	 = "jkx_stormtrooper";
+	const idStr output	 = "def/jkx_shuttle_guards.def";
+	if ( fileSystem->ReadFile( output, NULL ) >= 0 || fileSystem->ReadFile( output + ".pending", NULL ) >= 0 ) {
+		common->Warning( "q3Convert: JK2 shuttle guard bundle already exists" );
+		return;
+	}
+
+	idList<idStr> owned;
+	ExportSkeletal( base, mesh, skeleton, stem, NULL, NULL, skin, 0.0f, true, &owned );
+	bool			  success	  = owned.Num( ) > 0;
+	idStr			  definitions = "model jkx_stormtrooper_model\n{\nmesh models/q3convert/jkx_stormtrooper.md5mesh\n"
+									"channel torso ( *lower_lumbar )\nchannel legs ( *jkx_origin -*lower_lumbar )\n";
+	const char *const clips[]	  = { "BOTH_STAND3", "BOTH_WALK1", "BOTH_RUN1", "BOTH_PAIN1", "BOTH_DEATH1" };
+	const char *const aliases[]	  = { "idle", "walk", "run", "pain", "death" };
+	for ( int i = 0; i < 5 && success; ++i ) {
+		const idStr clipStem   = idStr( stem ) + "_" + aliases[ i ];
+		const int	beforeClip = owned.Num( );
+		ExportSkeletal( base, mesh, skeleton, clipStem, NULL, clips[ i ], NULL, 0.0f, false, &owned );
+		success = owned.Num( ) > beforeClip;
+		definitions += va( "anim %s models/q3convert/%s.md5anim\n", aliases[ i ], clipStem.c_str( ) );
+	}
+	definitions += "}\nentityDef jkx_stormtrooper\n{\n\"spawnclass\" \"idAI\"\n"
+				   "\"model\" \"jkx_stormtrooper_model\"\n\"health\" \"30\"\n\"team\" \"1\"\n"
+				   "\"use_aas\" \"aas32\"\n\"mins\" \"-16 -16 0\"\n\"maxs\" \"16 16 64\"\n}\n";
+	if ( success && PublishGeneratedFile( output, definitions.c_str( ), definitions.Length( ) ) ) {
+		common->Printf( "q3Convert: exported JK2 shuttle guard skeletal assets\n" );
+		return;
+	}
+	for ( int i = 0; i < owned.Num( ); ++i ) {
+		fileSystem->RemoveFileChecked( owned[ i ] );
+	}
+	common->Warning( "q3Convert: JK2 shuttle guard export failed; incomplete owned outputs removed" );
+}
+
 static void ProcAreaInfo( const idCmdArgs &args ) {
 	const char				*crcArg = args.Argv( 3 );
 	char					*end;
@@ -3683,6 +3757,10 @@ static void ProcAreaInfo( const idCmdArgs &args ) {
 }
 
 void Convert_f( const idCmdArgs &args ) {
+	if ( args.Argc( ) == 3 && idStr::Icmp( args.Argv( 1 ), "jk2-shuttle-guards" ) == 0 ) {
+		ExportJK2ShuttleGuards( args.Argv( 2 ) );
+		return;
+	}
 	if ( args.Argc( ) == 3 && idStr::Icmp( args.Argv( 1 ), "jk2-bridge-actors" ) == 0 ) {
 		ExportJK2BridgeActors( args.Argv( 2 ) );
 		return;

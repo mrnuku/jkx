@@ -2135,7 +2135,11 @@ profiles where appropriate; no wholesale merge or unmeasured lighting reset.
   The handoff script passed the former yaw failure and was then deferred on
   `CHAN_VOICE_ATTEN` at byte 267. The translator now lowers that channel with
   the original cue and task duration, using native spatial falloff between
-  Raven's distance endpoints. The native fixture covers the timed join.
+  Raven's distance endpoints. The native fixture covers the timed join, and
+  a fresh retail export advanced to Jan's `SET_LEADER NULL` at byte 539.
+  The two shuttle guards now have a native skeletal asset export and map
+  bindings for their authored aliases. Patrol and combat behavior, including
+  the authored anger and death callbacks, still need runtime qualification.
   Full-map panel motion, audio playback and campaign handoff remain open.
   The native converter now validates and exports the opening RoQs. The
   Release fixture verified byte-identical 512×512 exports with 341 crawl

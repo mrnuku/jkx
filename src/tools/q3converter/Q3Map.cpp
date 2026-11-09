@@ -978,9 +978,12 @@ bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, cons
 			continue;
 		}
 		if ( runner.actorKind != MAP_ACTOR_NONE ) {
-			const bool	cockpitActor = runner.actorKind != MAP_ACTOR_JAN;
+			const bool cockpitActor =
+				runner.actorKind == MAP_ACTOR_CINEMATIC_JAN || runner.actorKind == MAP_ACTOR_CINEMATIC_KYLE;
 			const char *stem		 = "jan";
-			if ( runner.actorKind == MAP_ACTOR_CINEMATIC_JAN ) {
+			if ( runner.actorKind == MAP_ACTOR_STORMTROOPER ) {
+				stem = "stormtrooper";
+			} else if ( runner.actorKind == MAP_ACTOR_CINEMATIC_JAN ) {
 				stem = "cinematic_jan";
 			} else if ( runner.actorKind == MAP_ACTOR_CINEMATIC_KYLE ) {
 				stem = "cinematic_kyle";
