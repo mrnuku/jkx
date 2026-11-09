@@ -220,6 +220,14 @@ probes across all 15 areas and wrote 45 chunks. A fresh Release OpenGL
 map launch loaded all 45 chunks and preloaded all 15 areas. Collision parity, dense
 bake coverage and matched visual comparisons remain open.
 
+A second compile combined world inlining with native-area projector
+fitting. The source LWO and non-light map data matched the untrimmed
+inlined scene. Of 704 lights, 133 changed only in their native projection
+fields. A fresh compiler process produced 540,502 shadow triangles,
+compared with 545,110 before the area trims. The matching coarse grid
+again captured 212 valid probes across 15 areas. A fresh Release OpenGL
+launch loaded all 45 chunks under bake settings hash `0x53211c8d`.
+
 The shared fitter keeps the emitter fixed and first tries the existing
 depth caps. If even a narrow central beam crosses an area boundary, it
 traces from a point inside the beam and limits the caps to the first

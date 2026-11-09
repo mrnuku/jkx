@@ -1514,7 +1514,7 @@ static bool ExportMap( const bspView_t &bsp, const unsigned char *sourceBytes, i
 	}
 	if ( success && projectorAreas != NULL ) {
 		idMapFile generated;
-		if ( !generated.Parse( pending[ 1 ], true ) ) {
+		if ( !generated.Parse( pending[ 1 ], true, false, false ) ) {
 			common->Warning( "q3Convert: cannot parse pending native map for area verification: %s",
 							 pending[ 1 ].c_str( ) );
 			success = false;
