@@ -7088,10 +7088,8 @@ static bool CheckBespinRanking( const bspView_t &bsp, const retainedLightSet_t &
 					  ( shader.contents & ( raven::CONTENTS_FOG | raven::CONTENTS_TRANSLUCENT ) ) == 0 &&
 					  ( shader.surfaceFlags & ( raven::SURF_SKY | raven::SURF_NODRAW ) ) == 0;
 	}
-	const uint64_t held = uint64_t( receivers.NumAllocated( ) ) * sizeof( bespinReceiver_t ) +
-						  uint64_t( groups.lights.NumAllocated( ) ) * sizeof( bespinLayoutLight_t ) +
-						  uint64_t( groups.sources.NumAllocated( ) ) * sizeof( int ) +
-						  opaque.NumAllocated( ) * sizeof( bool );
+	const uint64_t held =
+		uint64_t( receivers.NumAllocated( ) ) * sizeof( bespinReceiver_t ) + opaque.NumAllocated( ) * sizeof( bool );
 	if ( held + bsp.FileBytes( ) >= geometry.limits.memoryLimit ) {
 		return false;
 	}
@@ -7102,6 +7100,32 @@ static bool CheckBespinRanking( const bspView_t &bsp, const retainedLightSet_t &
 		return false;
 	}
 	geometry.limits.memoryLimit -= size_t( bsp.FileBytes( ) + triangles.MemoryBytes( ) );
+	{
+		idList<bool> visibility;
+		if ( recipe.groupDistance > 0 && !BuildBespinPairVisibility( bsp, lights, recipe.groupDistance, triangles,
+																	 geometry.limits, work, visibility ) ) {
+			return false;
+		}
+		bspSettings_t groupLimits = geometry.limits;
+		const size_t  maskBytes	  = size_t( visibility.NumAllocated( ) ) * sizeof( bool );
+		if ( maskBytes >= groupLimits.memoryLimit ) {
+			return false;
+		}
+		groupLimits.memoryLimit -= maskBytes;
+		if ( !BuildBespinLightGroups( lights, recipe.groupDistance, visibility.Ptr( ), visibility.Num( ), groupLimits,
+									  work, groups, diagnostic ) ) {
+			return false;
+		}
+	}
+	common->Printf(
+		"q3Convert: grouped %d Bespin source lights into %d candidates (opaque brush and triangle visibility)\n",
+		groups.sources.Num( ), groups.lights.Num( ) );
+	const uint64_t groupBytes = uint64_t( groups.lights.NumAllocated( ) ) * sizeof( bespinLayoutLight_t ) +
+								uint64_t( groups.sources.NumAllocated( ) ) * sizeof( int );
+	if ( groupBytes >= geometry.limits.memoryLimit ) {
+		return false;
+	}
+	geometry.limits.memoryLimit -= size_t( groupBytes );
 	bespinRankTrace_t	trace = { triangles, geometry.limits };
 	bespinLightScores_t scores;
 	if ( !RankBespinDirectLights( lights, receivers, recipe, TraceBespinReceiver, &trace, geometry.limits, work, groups,
@@ -7194,24 +7218,9 @@ static void CheckBespinLightLayout( const char *profilePath, const bspView_t &bs
 			}
 			common->Printf( "q3Convert: sampled %d Bespin receivers (%llu references)\n", receivers.Num( ),
 							static_cast<unsigned long long>( sampled.referencesProcessed ) );
-			idList<bool> visibility;
-			if ( recipe.groupDistance > 0 &&
-				 !BuildBespinBrushVisibility( bsp, lights, recipe.groupDistance, geometry.limits, work, visibility ) ) {
-				common->Warning( "q3Convert: Bespin brush visibility analysis failed or exhausted its budget" );
-				return;
-			}
 			bespinLightLayout_t groups;
-			if ( !BuildBespinLightGroups( lights, recipe.groupDistance, visibility.Ptr( ), visibility.Num( ),
-										  geometry.limits, work, groups, diagnostic ) ) {
-				common->Warning( "q3Convert: Bespin grouping failed (error %d)", int( diagnostic.error ) );
-				return;
-			}
-			common->Printf(
-				"q3Convert: grouped %d Bespin source lights into %d candidates (opaque BSP brush visibility)\n",
-				groups.sources.Num( ), groups.lights.Num( ) );
-			visibility.Clear( );
 			if ( !CheckBespinRanking( bsp, lights, receivers, recipe, geometry, work, groups, diagnostic ) ) {
-				common->Warning( "q3Convert: Bespin ranking failed or exhausted its budget (error %d)",
+				common->Warning( "q3Convert: Bespin layout analysis failed or exhausted its budget (error %d)",
 								 int( diagnostic.error ) );
 				return;
 			}

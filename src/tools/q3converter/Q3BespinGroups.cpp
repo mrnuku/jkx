@@ -1,4 +1,5 @@
 #include "Q3BespinGroups.h"
+#include "Q3TriangleTrace.h"
 #include <math.h>
 
 namespace q3converter {
@@ -142,13 +143,14 @@ static bool BuildGroupRow( const retainedLightSet_t &retained, const group_t &gr
 }
 } // namespace
 
-bool BuildBespinBrushVisibility( const bspView_t &bsp, const retainedLightSet_t &retained, float distance,
-								 const bspSettings_t &limits, uint64_t &remainingWork, idList<bool> &visibility ) {
+bool BuildBespinPairVisibility( const bspView_t &bsp, const retainedLightSet_t &retained, float distance,
+								const worldTriangleTrace_t &triangles, const bspSettings_t &limits,
+								uint64_t &remainingWork, idList<bool> &visibility ) {
 	visibility.Clear( );
 	bspModel_t world;
 	const int  count = retained.Count( );
 	if ( count <= 0 || count > MAX_LIGHTS || ( distance != 64 && distance != 128 ) || !bsp.ReadModel( 0, world ) ||
-		 uint64_t( bsp.FileBytes( ) ) + count * count * sizeof( bool ) + 65536 > limits.memoryLimit ) {
+		 count * count * sizeof( bool ) + 65536 > limits.memoryLimit ) {
 		return false;
 	}
 	idList<bool> result;
@@ -178,6 +180,13 @@ bool BuildBespinBrushVisibility( const bspView_t &bsp, const retainedLightSet_t 
 						return false;
 					}
 					clear = hit.brush < 0 && !hit.startSolid;
+				}
+				if ( clear ) {
+					worldTriangleHit_t triangleHit;
+					if ( !triangles.Trace( start, end, -1, limits, remainingWork, triangleHit ) ) {
+						return false;
+					}
+					clear = triangleHit.surface < 0;
 				}
 			}
 			result[ i * count + j ] = clear;

@@ -5,8 +5,11 @@
 #include "Q3Geometry.h"
 
 namespace q3converter {
-bool BuildBespinBrushVisibility( const bspView_t &bsp, const retainedLightSet_t &retained, float distance,
-								 const bspSettings_t &limits, uint64_t &remainingWork, idList<bool> &visibility );
+class worldTriangleTrace_t;
+
+bool BuildBespinPairVisibility( const bspView_t &bsp, const retainedLightSet_t &retained, float distance,
+								const worldTriangleTrace_t &triangles, const bspSettings_t &limits,
+								uint64_t &remainingWork, idList<bool> &visibility );
 
 // A supplied visibility mask is row-major in retained source order. Both
 // directions must be visible. Null means no occlusion test was performed.
