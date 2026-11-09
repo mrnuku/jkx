@@ -67,6 +67,24 @@ void idTarget_JKXRelay::Event_Activate( idEntity *activator ) {
 }
 
 void idTarget_JKXRelay::Event_Relay( idEntity *activator ) {
+	const idKeyValue *active = spawnArgs.FindKey( "jkx_set_active" );
+	if ( active != NULL ) {
+		const char *target	= spawnArgs.GetString( "jkx_source_target" );
+		bool		matched = false;
+		for ( int i = 0; i < gameLocal.num_entities && target[ 0 ] != '\0'; ++i ) {
+			idEntity *entity = gameLocal.entities[ i ];
+			if ( entity == NULL || idStr::Icmp( target, entity->spawnArgs.GetString( "jkx_source_targetname" ) ) != 0 ||
+				 ( !entity->IsType( idTarget_JKXRelay::Type ) && !entity->IsType( idTarget_JKXScriptRunner::Type ) ) ) {
+				continue;
+			}
+			entity->spawnArgs.SetBool( "jkx_inactive", !spawnArgs.GetBool( "jkx_set_active" ) );
+			matched = true;
+		}
+		if ( !matched ) {
+			gameLocal.Warning( "JKX_SOURCE_ACTIVE_EMPTY %s: '%s'", GetName( ), target );
+		}
+		return;
+	}
 	idEntityPtr<idEntity> self( this );
 	firing = true;
 	ActivateJKXNamedTargets( spawnArgs.GetString( "jkx_source_target" ), GetName( ), activator );

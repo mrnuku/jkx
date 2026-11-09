@@ -801,6 +801,9 @@ bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, cons
 		if ( relay ) {
 			out.Text( "\"\n\"jkx_source_target\" \"" );
 			out.Text( runner.relayTarget );
+			if ( runner.changesActiveState ) {
+				out.Text( runner.activeState ? "\"\n\"jkx_set_active\" \"1" : "\"\n\"jkx_set_active\" \"0" );
+			}
 		} else {
 			out.Text( "\"\n\"jkx_function\" \"jkx_icarus_runner_" );
 			out.Integer( runner.sourceEntity );

@@ -906,7 +906,10 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 		}
 		work -= lookup;
 		const entityString_t *classname = entities.Find( index, "classname" );
-		const bool			  relay		= classname != NULL && entities.Equal( *classname, "target_relay" );
+		const bool			  activate	 = classname != NULL && entities.Equal( *classname, "target_activate" );
+		const bool			  deactivate = classname != NULL && entities.Equal( *classname, "target_deactivate" );
+		const bool			  relay =
+			activate || deactivate || ( classname != NULL && entities.Equal( *classname, "target_relay" ) );
 		if ( !relay && ( classname == NULL || !entities.Equal( *classname, "target_scriptrunner" ) ) ) {
 			continue;
 		}
@@ -949,6 +952,8 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 				++deferredRelays;
 				continue;
 			}
+			runner.changesActiveState = activate || deactivate;
+			runner.activeState		  = activate;
 			runners.entries.Append( runner );
 			++relayCount;
 			continue;

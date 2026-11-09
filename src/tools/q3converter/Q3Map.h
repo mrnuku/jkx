@@ -40,6 +40,8 @@ struct mapScriptRunner_t {
 	float wait;
 	bool  inactive;
 	bool  runOnActivator;
+	bool  changesActiveState;
+	bool  activeState;
 };
 
 struct mapSettings_t {

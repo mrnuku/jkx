@@ -53,7 +53,9 @@ def fixture(second: str = "textures/fixture/cutout", third: str = "TEXTURES/FIXT
                     b'"usescript" "Fixture/runner_ok" "delay" "0.125" "count" "2" "spawnflags" "129"}\n'
                     b'{"classname" "target_scriptrunner" "usescript" "fixture/a"}\n'
                     b'{"classname" "target_relay" "targetname" "fixture_entry" "target" "fixture_runner" '
-                    b'"delay" "0.25" "wait" "-1"}\0')
+                    b'"delay" "0.25" "wait" "-1"}\n'
+                    b'{"classname" "target_activate" "targetname" "enable" "target" "fixture_entry"}\n'
+                    b'{"classname" "target_deactivate" "targetname" "disable" "target" "fixture_entry"}\0')
     shaders = ["textures/fixture/metal", second, third, "textures/absent/nodraw"]
     lumps[1] = b"".join(name.encode().ljust(64, b"\0") + struct.pack("<II", RAVEN_SURF_NODRAW if i == 3 else
                             second_flags if i == 1 and second_flags is not None else
@@ -451,8 +453,9 @@ def main() -> int:
     runner_text = runner_map.read_text()
     runner_script = runner_map.with_suffix(".script").read_text()
     if (runner_text.count('"classname" "jkx_script_runner"') != 1
-            or runner_text.count('"classname" "jkx_relay"') != 1
-            or 'prepared 1 native JK2 point relays, 0 deferred' not in text
+            or runner_text.count('"classname" "jkx_relay"') != 3
+            or 'prepared 3 native JK2 point relays, 0 deferred' not in text
+            or '"jkx_set_active" "1"' not in runner_text or '"jkx_set_active" "0"' not in runner_text
             or 'prepared 1 native JK2 script runners, 1 deferred' not in text
             or any(key not in runner_text for key in ('"jkx_title" "jk2"', '"delay" "0.125"', '"count" "2"',
                                                       '"jkx_inactive" "1"', '"jkx_run_on_activator" "1"',
