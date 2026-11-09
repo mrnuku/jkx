@@ -1924,6 +1924,8 @@ profiles where appropriate; no wholesale merge or unmeasured lighting reset.
   original extent, and native emitter offsets preserve authored positions.
   An opt-in spotlight depth pass fits axial or single-plane oblique caps
   through the same world query while retaining the authored aperture and aim.
+  Opt-in world surface projectors use authored shader emission and image
+  color, with shared depth trimming. Moving and sky emitters remain open.
   Switch behavior, surface emission, ray trimming and grids remain open. See
   [retained-light evidence](q3-converter-retained-lights.md).
   Stage-less authored sky cubes now export through bounded JPEG/TGA decoding to

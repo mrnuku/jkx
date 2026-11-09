@@ -112,8 +112,8 @@ apex. Any escape or invalid start preserves the original cap. The capped
 volume encloses all sampled hits plus a margin. When all rays meet the
 same BSP plane, the converter can use its normal to fit an oblique cap,
 provided the entire aperture stays within the original depth. Aim, aperture,
-origin and RGB are preserved. Side-plane trimming, surface emitters and
-additional occluder types remain open.
+origin and RGB are preserved. World surface projectors can share this cap
+fit. Side-plane trimming and additional occluder types remain open.
 
 In the isolated Windows Release runtime, retail Kejim Post with
 `trim-spots 32 64` cast 1,878 rays and trimmed 17 of 22 spotlights,
