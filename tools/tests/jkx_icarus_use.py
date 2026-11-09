@@ -60,10 +60,15 @@ def run(q4_base: Path, label: str, commands: list[str], completion: tuple[str, .
     return log.read_text(encoding="utf-8", errors="replace")
 
 
-def verify_pending_save(q4_base: Path, maps: Path, world: str, source: str) -> None:
+def verify_pending_save(q4_base: Path, maps: Path, world: str, source: str, wait_source: str) -> None:
     world = world.replace('"delay" "0.01"\n"count" "1"', '"delay" "2"\n"count" "1"', 1)
+    for alias in ("poot1", "poot2", "mouse_door"):
+        world += (f'\n{{\n"classname" "target_setkeyval"\n"name" "receiver_{alias}"\n'
+                  f'"target" "marker_{alias}"\n"jkx_source_targetname" "{alias}"\n'
+                  f'"keyval" "jkx_checked;yes"\n}}\n'
+                  f'{{\n"classname" "target_setkeyval"\n"name" "marker_{alias}"\n}}\n')
     (maps / f"{SAVE_STEM}.map").write_text(world, encoding="utf-8")
-    (maps / f"{SAVE_STEM}.script").write_text(source + """
+    (maps / f"{SAVE_STEM}.script").write_text(source + "\n" + wait_source + """
 void fixture_scenario(entity owner) {
     sys.println("JKX_PENDING_CALLBACK_FIRED");
     jkx_icarus_q3_icarus_scenario2(owner);
@@ -80,12 +85,31 @@ void verify_saved_thread() {
     if (a.getKey("jkx_checked") == "yes" && b.getKey("jkx_checked") == "yes" && c.getKey("jkx_checked") == "yes") {
         sys.println("JKX_PENDING_STATE_VERIFIED");
     }
+    entity early = sys.getEntity("marker_poot2");
+    entity door = sys.getEntity("marker_mouse_door");
+    entity late = sys.getEntity("marker_poot1");
+    if (early.getKey("jkx_checked") == "yes" && door.getKey("jkx_checked") == "yes" &&
+        late.getKey("jkx_checked") != "yes") {
+        sys.println("JKX_RESTORED_WAIT_PENDING");
+    }
+    sys.wait(4);
+    if (late.getKey("jkx_checked") == "yes") {
+        sys.println("JKX_RESTORED_WAIT_VERIFIED");
+    }
+}
+
+void run_translated_wait(entity owner) {
+    sys.println("JKX_TRANSLATED_WAIT_STARTED");
+    jkx_icarus_q3_icarus_mousie1(owner);
+    sys.println("JKX_TRANSLATED_WAIT_FINISHED");
 }
 
 void main() {
     entity owner = sys.getEntity("worldMap");
     owner.jkxUse("scenario2", "fixture:arm_before_save");
     sys.println("JKX_PENDING_CALLBACK_ARMED");
+    thread run_translated_wait(owner);
+    sys.waitFrame();
     thread verify_saved_thread();
 }
 """, encoding="utf-8")
@@ -110,15 +134,23 @@ void main() {
             or "JKX_PENDING_CALLBACK_FIRED" in save_log.split(saved, 1)[0]):
         raise AssertionError("Save did not capture a still-pending native callback")
 
-    restored = ("JKX_PENDING_STATE_VERIFIED",)
+    before_save = save_log.split(saved, 1)[0]
+    if "JKX_TRANSLATED_WAIT_STARTED" not in before_save or "JKX_TRANSLATED_WAIT_FINISHED" in before_save:
+        raise AssertionError("Save did not capture the translated script during its wait")
+
+    restored = ("JKX_PENDING_STATE_VERIFIED", "JKX_RESTORED_WAIT_PENDING",
+                "JKX_TRANSLATED_WAIT_FINISHED", "JKX_RESTORED_WAIT_VERIFIED")
     load_log = run(q4_base, "q3-icarus-load", [
         "+set", "com_skipLoadingContinue", "1", "+loadGame", slot,
     ], restored, quit_after_commands=False)
-    if ("JKX_PENDING_STATE_VERIFIED" not in load_log or "JKX_PENDING_CALLBACK_ARMED" in load_log
+    lines = load_log.splitlines()
+    if (any(lines.count(marker) != 1 for marker in restored)
+            or [lines.index(marker) for marker in restored] != sorted(lines.index(marker) for marker in restored)
+            or "JKX_PENDING_CALLBACK_ARMED" in load_log or "JKX_TRANSLATED_WAIT_STARTED" in load_log
             or load_log.splitlines().count("JKX_PENDING_CALLBACK_FIRED") != 1
             or "baseline/jkx/game-sp_x64.dll" not in load_log.replace("\\", "/")):
         raise AssertionError("Native save did not resume the pending event and script thread exactly once")
-    print("Restored the pending native runner and its waiting script thread")
+    print("Restored the pending native runner and resumed the retail mousie1 wait exactly once")
 
 
 def main() -> int:
@@ -148,7 +180,8 @@ def main() -> int:
         raise AssertionError("Unsupported retail script lacked its expected diagnostic")
     if (scripts / "q3_icarus_crystals_down.script").exists():
         raise AssertionError("Unsupported retail script left output")
-    if "sys.wait( 6.000000000 );" not in (scripts / "q3_icarus_mousie1.script").read_text():
+    wait_source = (scripts / "q3_icarus_mousie1.script").read_text(encoding="utf-8")
+    if "sys.wait( 6.000000000 );" not in wait_source:
         raise AssertionError("Retail WAIT milliseconds were not converted to seconds")
     source = (scripts / "q3_icarus_scenario2.script").read_text(encoding="utf-8")
     if source.count("owner.jkxUse(") != 2:
@@ -219,7 +252,7 @@ void main() {
         raise AssertionError("Translated script did not activate all receivers in the JKX module")
     print("Translated retail script activated all three native receivers")
     if args.persistence:
-        verify_pending_save(args.q4_base, maps, world, source)
+        verify_pending_save(args.q4_base, maps, world, source, wait_source)
     return 0
 
 
