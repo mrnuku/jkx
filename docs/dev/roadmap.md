@@ -2101,8 +2101,12 @@ profiles where appropriate; no wholesale merge or unmeasured lighting reset.
   cancels only threads owned by the active tagged-camera cinematic. The
   Release fixture restored an armed callback and then restored its pending
   cleanup without replaying it. An unrelated thread continued normally.
-  The full retail cleanup script translates. The opening script now stops
-  at CAMERA ENABLE (opcode 35 at byte 880).
+  The full retail cleanup script translates. The native bridge camera entry
+  applies the authored fade and 75° lens before activating its tagged shot.
+  The Release fixture verified the lens on the activation tick, preservation
+  across a cut, restoration of the player view and one scoped automatic skip.
+  All 306 translated instructions of the retail opening now emit native
+  script. Cinematic actor binding and full-map playback remain open.
   The native converter now validates and exports the opening RoQs. The
   Release fixture verified byte-identical 512×512 exports with 341 crawl
   frames and 436 bridge frames at 30 fps. Truncated and invalid headers

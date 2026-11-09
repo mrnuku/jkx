@@ -56,6 +56,7 @@ const idEventDef EV_Thread_OnSignal( "onSignal", "des" );
 const idEventDef EV_Thread_ClearSignal( "clearSignalThread", "de" );
 const idEventDef EV_Thread_SetCamera( "setCamera", "e" );
 static const idEventDef EV_Thread_JKXCameraCut( "jkxCameraCut", "s", 'd' );
+static const idEventDef EV_Thread_JKXCameraBegin( "jkxCameraBegin", "sf", 'd' );
 static const idEventDef EV_Thread_JKXCameraMove( "jkxCameraMove", "sf", 'd' );
 static const idEventDef EV_Thread_JKXCameraZoom( "jkxCameraZoom", "ff", 'd' );
 const idEventDef EV_Thread_FirstPerson( "firstPerson", NULL );
@@ -176,6 +177,7 @@ CLASS_DECLARATION( idClass, idThread )
 	EVENT( EV_Thread_ClearSignal,			idThread::Event_ClearSignalThread )
 	EVENT( EV_Thread_SetCamera,				idThread::Event_SetCamera )
 	EVENT( EV_Thread_JKXCameraCut, idThread::Event_JKXCameraCut )
+	EVENT( EV_Thread_JKXCameraBegin, idThread::Event_JKXCameraBegin )
 	EVENT( EV_Thread_JKXCameraZoom, idThread::Event_JKXCameraZoom )
 	EVENT( EV_Thread_JKXCameraMove, idThread::Event_JKXCameraMove )
 	EVENT( EV_Thread_FirstPerson,			idThread::Event_FirstPerson )
@@ -1810,16 +1812,32 @@ static idCameraView *JKXTagCamera( idEntity *entity ) {
 	return NULL;
 }
 
-void idThread::Event_JKXCameraCut( const char *tag ) {
+static bool SetJKXTaggedCamera( const char *tag, float openingFov ) {
 	idCameraView *camera = JKXTagCamera( gameLocal.FindEntity( va( "q3_ref_tag_%s", tag ) ) );
 	if ( camera == NULL ) {
 		gameLocal.Warning( "JKX_CAMERA_TAG_INVALID '%s'", tag );
+		return false;
+	}
+	camera->PrepareJKXCut( openingFov != 0.0f ? NULL : JKXTagCamera( gameLocal.GetCamera( ) ) );
+	if ( openingFov != 0.0f ) {
+		camera->SetJKXZoom( openingFov, 0.0f );
+	}
+	// SetCamera can auto-skip and terminate the calling cinematic thread.
+	gameLocal.SetCamera( camera );
+	return gameLocal.GetCamera( ) == camera;
+}
+
+void idThread::Event_JKXCameraCut( const char *tag ) {
+	ReturnInt( SetJKXTaggedCamera( tag, 0.0f ) );
+}
+
+void idThread::Event_JKXCameraBegin( const char *tag, float angle ) {
+	if ( !( angle >= 1.0f && angle <= 179.0f ) ) {
+		gameLocal.Warning( "JKX_CAMERA_BEGIN_INVALID (tag '%s', FOV %g)", tag, angle );
 		ReturnInt( 0 );
 		return;
 	}
-	camera->PrepareJKXCut( JKXTagCamera( gameLocal.GetCamera( ) ) );
-	gameLocal.SetCamera( camera );
-	ReturnInt( gameLocal.GetCamera( ) == camera );
+	ReturnInt( SetJKXTaggedCamera( tag, angle ) );
 }
 
 void idThread::Event_JKXCameraMove( const char *tag, float seconds ) {

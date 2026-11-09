@@ -538,13 +538,29 @@ static const char *InstantCameraTag( const icarusView_t &script, const icarusIns
 	return tag != NULL && seconds == 0.0 ? tag : NULL;
 }
 
-static bool FormatCamera( const icarusView_t &script, const icarusInstruction_t &instruction, char ( &line )[ 384 ],
-						  bool taskBody ) {
+static uint32_t CameraCommand( const icarusView_t &script, const icarusInstruction_t &instruction ) {
 	icarusMember_t command;
-	if ( !script.ReadMember( instruction, 0, command ) || command.type != 6 ) {
+	return instruction.opcode == ICARUS_CAMERA && instruction.flags == 0 &&
+				   script.ReadMember( instruction, 0, command ) && command.type == 6 && command.length == 4
+			   ? ReadU32( command.data )
+			   : 0;
+}
+
+static bool ReadCameraZoom( const icarusView_t &script, const icarusInstruction_t &instruction, float &angle,
+							double &seconds ) {
+	icarusMember_t fov;
+	if ( instruction.memberCount != 3 || !script.ReadMember( instruction, 1, fov ) || fov.type != 6 ||
+		 fov.length != 4 || !WaitSeconds( script, instruction, 2, seconds ) ) {
 		return false;
 	}
-	const uint32_t kind = ReadU32( command.data );
+	const uint32_t bits = ReadU32( fov.data );
+	memcpy( &angle, &bits, sizeof( angle ) );
+	return angle >= 1.0f && angle <= 179.0f;
+}
+
+static bool FormatCamera( const icarusView_t &script, const icarusInstruction_t &instruction, char ( &line )[ 384 ],
+						  bool taskBody ) {
+	const uint32_t kind = CameraCommand( script, instruction );
 	if ( kind == 0x427c0000u && instruction.memberCount == 1 ) { // Raven camera disable (63).
 		idStr::snPrintf( line, sizeof( line ), "\tsys.firstPerson();\n" );
 		return true;
@@ -561,16 +577,9 @@ static bool FormatCamera( const icarusView_t &script, const icarusInstruction_t 
 		return true;
 	}
 	if ( kind == 0x42680000u ) { // Raven camera zoom (58).
-		icarusMember_t fov;
-		double		   seconds;
-		if ( instruction.memberCount != 3 || !script.ReadMember( instruction, 1, fov ) || fov.type != 6 ||
-			 !WaitSeconds( script, instruction, 2, seconds ) ) {
-			return false;
-		}
-		const uint32_t bits = ReadU32( fov.data );
-		float		   angle;
-		memcpy( &angle, &bits, sizeof( angle ) );
-		if ( !( angle >= 1.0f && angle <= 179.0f ) ) {
+		float  angle;
+		double seconds;
+		if ( !ReadCameraZoom( script, instruction, angle, seconds ) ) {
 			return false;
 		}
 		const int milliseconds = int( seconds * 1000.0 + 0.5 );
@@ -620,6 +629,34 @@ static bool FormatCamera( const icarusView_t &script, const icarusInstruction_t 
 		}
 	}
 	return true;
+}
+
+// The authored opener enables the camera and sets its fade and lens
+// before both components of the first tagged cut, all in one game tic.
+static const char *ReadCameraBegin( const icarusView_t &script, int offset, int end, icarusInstruction_t &fade,
+									float &angle, int &after ) {
+	icarusInstruction_t zoom;
+	icarusInstruction_t first;
+	icarusInstruction_t second;
+	double				seconds;
+	if ( !script.ReadInstruction( offset, fade ) || CameraCommand( script, fade ) != 0x42700000u ||
+		 !script.ReadInstruction( fade.nextOffset, zoom ) || CameraCommand( script, zoom ) != 0x42680000u ||
+		 !ReadCameraZoom( script, zoom, angle, seconds ) || seconds != 0.0 ||
+		 !script.ReadInstruction( zoom.nextOffset, first ) || !script.ReadInstruction( first.nextOffset, second ) ||
+		 second.nextOffset > end ) {
+		return NULL;
+	}
+	const char *tag		  = InstantCameraTag( script, first, false );
+	const bool	moveFirst = tag != NULL;
+	if ( !moveFirst ) {
+		tag = InstantCameraTag( script, first, true );
+	}
+	const char *other = InstantCameraTag( script, second, moveFirst );
+	if ( tag == NULL || other == NULL || strcmp( tag, other ) != 0 ) {
+		return NULL;
+	}
+	after = second.nextOffset;
+	return tag;
 }
 
 static bool IsIndefiniteAnimationHold( const icarusView_t &script, const icarusInstruction_t &instruction ) {
@@ -1043,20 +1080,38 @@ static bool WriteIcarusBody( const icarusView_t &script, const char *stem, idFil
 				}
 			}
 		} else if ( instruction.opcode == ICARUS_CAMERA ) {
-			const char		   *moveTag = InstantCameraTag( script, instruction, false );
-			const char		   *panTag	= moveTag == NULL ? InstantCameraTag( script, instruction, true ) : NULL;
-			icarusInstruction_t next;
-			if ( ( moveTag != NULL || panTag != NULL ) && offset < end && script.ReadInstruction( offset, next ) ) {
-				const char *first  = moveTag != NULL ? moveTag : panTag;
-				const char *second = InstantCameraTag( script, next, moveTag != NULL );
-				if ( second == NULL || strcmp( first, second ) != 0 ) {
+			if ( CameraCommand( script, instruction ) == 0x42780000u ) { // Raven camera enable (62).
+				icarusInstruction_t fade;
+				float				angle;
+				int					after;
+				const char		   *tag =
+					instruction.memberCount == 1 ? ReadCameraBegin( script, offset, end, fade, angle, after ) : NULL;
+				if ( tag == NULL || !FormatCamera( script, fade, line, taskBody ) ||
+					 !ScriptWrite( file, line, result ) ) {
 					return false;
 				}
-				idStr::snPrintf( line, sizeof( line ), "\tif ( !sys.jkxCameraCut( \"%s\" ) ) { return%s; }\n", first,
-								 taskBody ? " 0" : "" );
-				offset = next.nextOffset;
-			} else if ( !FormatCamera( script, instruction, line, taskBody ) ) {
-				return false;
+				const int milliDegrees = int( angle * 1000.0f + 0.5f );
+				idStr::snPrintf( line, sizeof( line ),
+								 "\tif ( !sys.jkxCameraBegin( \"%s\", %d.%03d ) ) { return%s; }\n", tag,
+								 milliDegrees / 1000, milliDegrees % 1000, taskBody ? " 0" : "" );
+				offset = after;
+				++result.instructions;
+			} else {
+				const char		   *moveTag = InstantCameraTag( script, instruction, false );
+				const char		   *panTag	= moveTag == NULL ? InstantCameraTag( script, instruction, true ) : NULL;
+				icarusInstruction_t next;
+				if ( ( moveTag != NULL || panTag != NULL ) && offset < end && script.ReadInstruction( offset, next ) ) {
+					const char *first  = moveTag != NULL ? moveTag : panTag;
+					const char *second = InstantCameraTag( script, next, moveTag != NULL );
+					if ( second == NULL || strcmp( first, second ) != 0 ) {
+						return false;
+					}
+					idStr::snPrintf( line, sizeof( line ), "\tif ( !sys.jkxCameraCut( \"%s\" ) ) { return%s; }\n",
+									 first, taskBody ? " 0" : "" );
+					offset = next.nextOffset;
+				} else if ( !FormatCamera( script, instruction, line, taskBody ) ) {
+					return false;
+				}
 			}
 		} else if ( instruction.opcode == ICARUS_MOVE ) {
 			icarusMember_t tagToken;
@@ -1264,6 +1319,7 @@ bool WriteIcarusScript( const icarusView_t &script, const char *stem, idFile *fi
 					   "scriptEvent float jkxVideoPlay( string name );\n"
 					   "scriptEvent float jkxVideoFade( string direction, float enabled );\n"
 					   "scriptEvent float jkxCameraCut( string tag );\n"
+					   "scriptEvent float jkxCameraBegin( string tag, float angle );\n"
 					   "scriptEvent float jkxCameraMove( string tag, float seconds );\n"
 					   "scriptEvent float jkxCameraZoom( float angle, float seconds );\n#endif\n"
 					   "#ifndef JKX_NATIVE_LOOP_SOUND_EVENT\n#define JKX_NATIVE_LOOP_SOUND_EVENT\n"

@@ -211,7 +211,7 @@ void idCameraView::StartJKXMove( const idVec3 &destination, int duration ) {
 }
 
 void idCameraView::SetJKXZoom( float angle, float seconds ) {
-	Event_BlendFOV( fov.GetCurrentValue( gameLocal.time ), angle, seconds );
+	Event_BlendFOV( seconds == 0.0f ? angle : fov.GetCurrentValue( gameLocal.time ), angle, seconds );
 }
 
 void idCameraView::Event_GetFOV() 

@@ -135,6 +135,7 @@ private:
 	void						Event_ClearSignalThread( int signal, idEntity *ent );
 	void						Event_SetCamera( idEntity *ent );
 	void Event_JKXCameraCut( const char *tag );
+	void Event_JKXCameraBegin( const char *tag, float angle );
 	void Event_JKXCameraZoom( float angle, float seconds );
 	void Event_JKXCameraMove( const char *tag, float seconds );
 	void						Event_FirstPerson( void );
