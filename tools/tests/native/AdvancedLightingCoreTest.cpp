@@ -42,6 +42,10 @@ int main() {
 			   !JKXLightVisible( JKX_LIGHT_UNTAGGED, true, false, true, false ) &&
 			   JKXLightVisible( subgroup, false, false, false, true ),
 		   "live light groups or probe-capture bypass changed" );
+	const jkxLightGroup_t bakePoint = JKXClassifyLight( "lights/jkx/test/jkx_bake_point" );
+	Check( bakePoint == JKX_LIGHT_BAKE_POINT && !JKXLightVisible( bakePoint, true, true, true, false ) &&
+			   JKXLightVisible( bakePoint, false, false, false, true ),
+		   "bake-only point light escaped its capture phase" );
 	advancedLightingTransaction_t transaction;
 	AdvancedLightingCore_Begin( transaction, true, 7, 2, 1, 4 );
 	Check( AdvancedLightingCore_Admit( transaction,

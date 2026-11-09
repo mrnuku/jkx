@@ -1451,6 +1451,17 @@ static void TestRetainedLights( ) {
 			   strstr( map, "\"jkx_parent_light\" \"q3_light_1\"" ) != NULL &&
 			   strstr( map, "\"q3_parent_overlap\" \"1\"" ) != NULL,
 		   "native map lost light state, source target or projector orientation" );
+	Check( strstr( map, "jkx_bake_point" ) == NULL, "ordinary export tagged a live point for bake only" );
+	mapSettings.bakeOnlyPoints = true;
+	testFile_t bakeOnly;
+	Check( WriteCollisionMap( bsp, 0, bakeOnly, mapSettings, report ) && report.bakeOnlyPointLights == 3 &&
+			   report.retainedLights == lights.Count( ),
+		   "bake-only classification changed retained or protected lights" );
+	bakeOnly.bytes.Append( 0 );
+	const char *bakedMap = reinterpret_cast<const char *>( bakeOnly.bytes.Ptr( ) );
+	Check( strstr( bakedMap, "/jkx_bake_point\"\n\"jkx_bake_only\" \"1\"" ) != NULL &&
+			   strstr( bakedMap, "\"jkx_parent_light\" \"q3_light_1\"" ) != NULL,
+		   "bake-only role did not preserve grouping provenance" );
 	const retainedLight_t *first = lights.Light( 0 );
 	Check( first->sourceEntity == 1 && first->origin[ 0 ] == 1 && first->origin[ 1 ] == 2 && first->origin[ 2 ] == 3 &&
 			   first->nativeRadius > 554 && first->nativeRadius < 555,

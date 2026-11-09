@@ -165,6 +165,15 @@ The subgroup alias references the same attenuation images and stage as
 the retail Q4 default point-light material. The grouping rule is geometric
 and does not account for occlusion or brightness. Projected lights still
 need their own convex-overlap pass.
+
+To test static fill from the grid, add `bake-only-points` after
+`group-points` when both options are used. This opt-in role keeps
+unprotected, contributing point lights in the map and submits them
+only during probe capture. Spotlights, surface lights, styled or
+switchable lights and zero-intensity records keep their ordinary
+behavior. The bake-only alias uses the same point attenuation as
+the subgroup alias and preserves parent overlap provenance. The
+default export retains the ordinary all-live lighting roles.
 On retail Kejim Post, `trim-points 32 64 group-points` tagged 238 of
 the 301 retained lights and compiled without leaks under `shadowOpt 1`.
 The exported entities matched the earlier trimmed scene apart from the

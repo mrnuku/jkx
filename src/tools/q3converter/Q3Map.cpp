@@ -555,7 +555,7 @@ private:
 } // namespace
 
 static bool WriteRetainedLight( mapWriter_t &out, const retainedLight_t &light, const pointLightBounds_t &bounds,
-								const lightProjector_t *projector, const char *lightPrefix ) {
+								const lightProjector_t *projector, const char *lightPrefix, bool bakeOnly ) {
 	out.Text( "{\n\"classname\" \"light\"\n\"name\" \"q3_light_" );
 	out.Integer( light.sourceEntity );
 	out.Text( "\"\n\"q3_source_entity\" \"" );
@@ -569,10 +569,13 @@ static bool WriteRetainedLight( mapWriter_t &out, const retainedLight_t &light, 
 	if ( light.subtractive ) {
 		out.Text( "\"q3_subtractive\" \"1\"\n" );
 	}
-	if ( bounds.parentEntity >= 0 ) {
+	if ( bakeOnly || bounds.parentEntity >= 0 ) {
 		out.Text( "\"texture\" \"" );
 		out.Text( lightPrefix );
-		out.Text( "/jkx_sublight_fit\"\n\"jkx_light_group\" \"sub\"\n\"jkx_parent_light\" \"q3_light_" );
+		out.Text( bakeOnly ? "/jkx_bake_point\"\n\"jkx_bake_only\" \"1\"\n" : "/jkx_sublight_fit\"\n" );
+	}
+	if ( bounds.parentEntity >= 0 ) {
+		out.Text( "\"jkx_light_group\" \"sub\"\n\"jkx_parent_light\" \"q3_light_" );
 		out.Integer( bounds.parentEntity );
 		out.Text( "\"\n\"q3_parent_overlap\" \"" );
 		out.Scalar( bounds.parentOverlap );
@@ -889,11 +892,14 @@ bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, cons
 					report.tiltedSpotlights += result.tilted ? 1 : 0;
 				}
 			}
+			const bool bakeOnly =
+				settings.bakeOnlyPoints && light.targetEntity < 0 && !light.protectedSource && !light.zeroContribution;
 			if ( !WriteRetainedLight( out, light, bounds, light.targetEntity >= 0 ? &projector : NULL,
-									  settings.surfaceLightPrefix ) ) {
+									  settings.surfaceLightPrefix, bakeOnly ) ) {
 				return false;
 			}
 			++report.retainedLights;
+			report.bakeOnlyPointLights += bakeOnly ? 1 : 0;
 		}
 	}
 	for ( int i = 0; i < settings.surfaceLightCount; ++i ) {
@@ -1317,14 +1323,20 @@ bool WriteCollisionMaterials( idFile &file, const mapSettings_t &settings, mapRe
 		}
 	}
 
-	if ( settings.groupPoints ) {
+	if ( settings.groupPoints || settings.bakeOnlyPoints ) {
 		if ( !SafePath( settings.surfaceLightPrefix ) ) {
 			report.error = MAP_BAD_INPUT;
 			return false;
 		}
-		out.Text( settings.surfaceLightPrefix );
-		out.Text( "/jkx_sublight_fit\n{\nlightFalloffImage makeIntensity( gfx/lights/squarelight1a.tga )\n"
-				  "{\nmap gfx/lights/squarelight1.tga\ncolored\nzeroClamp\n}\n}\n" );
+		for ( int role = 0; role < 2; ++role ) {
+			if ( !( role == 0 ? settings.groupPoints : settings.bakeOnlyPoints ) ) {
+				continue;
+			}
+			out.Text( settings.surfaceLightPrefix );
+			out.Text( role == 0 ? "/jkx_sublight_fit" : "/jkx_bake_point" );
+			out.Text( "\n{\nlightFalloffImage makeIntensity( gfx/lights/squarelight1a.tga )\n"
+					  "{\nmap gfx/lights/squarelight1.tga\ncolored\nzeroClamp\n}\n}\n" );
+		}
 	}
 	if ( settings.sunCount > 0 ) {
 		out.Text( settings.materialPrefix );

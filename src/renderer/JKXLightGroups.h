@@ -6,7 +6,8 @@
 enum jkxLightGroup_t {
 	JKX_LIGHT_UNTAGGED,
 	JKX_LIGHT_SURFACE,
-	JKX_LIGHT_SUBGROUP
+	JKX_LIGHT_SUBGROUP,
+	JKX_LIGHT_BAKE_POINT
 };
 
 static inline bool JKXLightPrefix( const char *text, const char *prefix ) {
@@ -33,10 +34,16 @@ static inline jkxLightGroup_t JKXClassifyLight( const char *material ) {
 	if ( strlen( leaf ) == 16 && JKXLightPrefix( leaf, "jkx_sublight_fit" ) ) {
 		return JKX_LIGHT_SUBGROUP;
 	}
+	if ( strlen( leaf ) == 14 && JKXLightPrefix( leaf, "jkx_bake_point" ) ) {
+		return JKX_LIGHT_BAKE_POINT;
+	}
 	return JKX_LIGHT_UNTAGGED;
 }
 
 static inline bool JKXLightVisible( jkxLightGroup_t group, bool surface, bool untagged, bool subgroup, bool bake ) {
+	if ( group == JKX_LIGHT_BAKE_POINT ) {
+		return bake;
+	}
 	if ( bake ) {
 		return true;
 	}
