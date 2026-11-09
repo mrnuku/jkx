@@ -1651,7 +1651,7 @@ void idAI::UpdateFocus ( const idMat3& orientationAxis ) {
 	if ( focusType == AIFOCUS_NONE ) {
 		currentFocusPos = GetEyePosition() + orientationAxis[ 0 ] * 64.0f;
 		float authoredPitch;
-		if ( allowJointMod && allowEyeFocus && spawnArgs.GetFloat( "jkx_view_pitch", NULL, authoredPitch ) ) {
+		if ( allowJointMod && allowEyeFocus && spawnArgs.GetFloat( "jkx_view_pitch", "0", authoredPitch ) ) {
 			float sine;
 			float cosine;
 			idMath::SinCos( DEG2RAD( authoredPitch ), sine, cosine );
