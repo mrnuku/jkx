@@ -90,12 +90,16 @@ struct lightProjector_t {
 
 struct mapSurfaceLight_t {
 	int				 sourceSurface;
+	int				 boundMoverEntity = -1;
 	float			 origin[ 3 ];
 	lightProjector_t projector;
 	float			 color[ 3 ];
 	float			 emittingArea;
 	float			 apexOffset;
 };
+
+// The decoded BSP inline surface is mover-local; serialize world spawn origins.
+bool PlaceBoundSurfaceLight( mapSurfaceLight_t &light, int moverEntity, const float origin[ 3 ] );
 
 struct projectorTrim_t {
 	int	 rays	 = 0;

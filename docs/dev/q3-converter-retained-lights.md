@@ -140,9 +140,12 @@ projector receive zero light. The Release fixture verifies both image
 borders and confirms the renderer loads the 256 × 256 XY stage without a
 fallback. The retail compile counts above precede this attenuation change.
 
-The opt-in pass currently handles world geometry. It reports unsupported sky
-emission and does not yet convert transformed or moving emitters. The
-emission tag records provenance in the map. The renderer recognizes the
+With `jk2-runners`, the opt-in pass also exports the two verified emitting
+panels on Kejim Post's exit ramp. Their projectors bind to the native mover,
+preserve the panel-local shape, and use dynamic shadows. The static trim
+passes are skipped for these projectors because the ramp changes position.
+Other moving emitters and sky emission remain unsupported. The emission
+tag records provenance in the map. The renderer recognizes the
 generated material namespace and applies the following live-view controls.
 
 | CVar | Default | Live lights controlled |

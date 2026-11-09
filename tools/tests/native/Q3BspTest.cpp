@@ -725,6 +725,49 @@ static void TestBaseCoolantHurt( ) {
 					   "\"delay\" \"0.5\"\n\"playerOnly\" \"1\"\n\"def_damage\" \"jkx_damage_generator_25\"" ) != NULL,
 		   "Base generator hazard must retain its damage, cooldown and player-only filtering" );
 
+	mapScriptRunner_t mover		= { };
+	mover.sourceEntity			= 296;
+	mover.scriptedMover			= true;
+	mover.usableModel			= 1;
+	mover.origin[ 0 ]			= 5288;
+	mover.origin[ 1 ]			= 576;
+	mover.origin[ 2 ]			= -648;
+	mapSurfaceLight_t light		= { };
+	light.sourceSurface			= 13414;
+	light.origin[ 0 ]			= -12;
+	light.origin[ 1 ]			= -56;
+	light.projector.origin[ 0 ] = -12;
+	light.projector.origin[ 1 ] = -56;
+	light.projector.origin[ 2 ] = -100;
+	light.projector.target[ 2 ] = 101;
+	light.color[ 0 ]			= 0.5f;
+	Check( PlaceBoundSurfaceLight( light, mover.sourceEntity, mover.origin ) && light.origin[ 0 ] == 5276 &&
+			   light.origin[ 1 ] == 520 && light.origin[ 2 ] == -648 && light.projector.origin[ 2 ] == -748 &&
+			   light.projector.target[ 2 ] == 101 && light.color[ 0 ] == 0.5f &&
+			   !PlaceBoundSurfaceLight( light, mover.sourceEntity, mover.origin ),
+		   "moving emitter lost its local apex offset, target or color" );
+	settings.campaignModelStem	= "fixture";
+	settings.scriptRunners		= &mover;
+	settings.surfaceLightPrefix = "lights/jkx/fixture";
+	settings.surfaceLights		= &light;
+	settings.surfaceLightCount	= 1;
+	testFile_t boundOutput;
+	Check( WriteCollisionMap( bsp, 0, boundOutput, settings, report ), "bound surface projector export failed" );
+	boundOutput.bytes.Append( 0 );
+	const char *boundMap = reinterpret_cast<const char *>( boundOutput.bytes.Ptr( ) );
+	Check( strstr( boundMap, "\"name\" \"q3_surface_light_13414\"" ) != NULL &&
+			   strstr( boundMap, "\"bind\" \"q3_mover_296\"\n\"noPrelight\" \"1\"" ) != NULL &&
+			   strstr( boundMap, "\"origin\" \"5276 520 -648\"\n\"light_origin\" \"5276 520 -748\"" ) != NULL &&
+			   strstr( boundMap, "\"classname\" \"func_mover\"\n\"name\" \"q3_mover_296\"" ) != NULL,
+		   "bound projector lost its native mover, noPrelight policy or source identity" );
+	settings.scriptRunnerCount = 0;
+	testFile_t orphanOutput;
+	Check( !WriteCollisionMap( bsp, 0, orphanOutput, settings, report ) && report.error == MAP_BAD_INPUT,
+		   "orphaned bound projector was exported" );
+	settings.scriptRunnerCount = 1;
+	settings.surfaceLightCount = 0;
+	settings.surfaceLights	   = NULL;
+
 	mapScriptRunner_t actorTrigger = { };
 	actorTrigger.sourceEntity	   = 41;
 	actorTrigger.triggerModel	   = 1;
