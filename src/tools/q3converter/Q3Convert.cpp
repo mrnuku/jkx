@@ -340,8 +340,10 @@ static bool ExportSkyMaterial( assetSet_t &assets, const shaderView_t &source, c
 static bool ExportMaterial( assetSet_t &assets, const shaderView_t &source, const idList<unsigned char> &shaderBytes,
 							int shader, uint64_t otherHeld, const char *stem, idStr &nativeName, idList<idStr> &owned,
 							uint64_t &remainingWork, uint64_t &remainingOutput, uint64_t &remainingImageWork,
-							const char *implicitImage = NULL, const bspShader_t *compiledShader = NULL ) {
+							const char *implicitImage = NULL, const bspShader_t *compiledShader = NULL,
+							bool actorFill = false ) {
 	materialSettings_t settings;
+	settings.actorFill				  = actorFill;
 	settings.limits.maximumReferences = remainingWork;
 	const uint64_t	   globalBudget = settings.limits.memoryLimit;
 	if ( assets.MemoryBytes( ) + otherHeld + 262144 >= globalBudget ) {
@@ -2945,7 +2947,7 @@ static void IcarusTranslate( const char *base, const char *member, const char *s
 
 static bool BindSkeletalMaterials( assetSet_t &assets, const glmView_t &mesh, const char *skinMember, const char *stem,
 								   uint64_t held, idList<idStr> &native, idList<const char *> &materials,
-								   idList<idStr> &owned ) {
+								   idList<idStr> &owned, bool actorFill ) {
 	assetReference_t		 reference;
 	idList<unsigned char>	 skinBytes;
 	idList<ravenSkinEntry_t> skin;
@@ -3006,7 +3008,7 @@ static bool BindSkeletalMaterials( assetSet_t &assets, const glmView_t &mesh, co
 		if ( !ExportMaterial( assets, source != NULL ? source->view : implicitSource,
 							  source != NULL ? source->bytes : implicitBytes,
 							  definition != NULL ? definition->shader : -1, held + extra, materialStem, native[ i ],
-							  owned, work, output, imageWork, source == NULL ? normalized : NULL ) ) {
+							  owned, work, output, imageWork, source == NULL ? normalized : NULL, NULL, actorFill ) ) {
 			common->Warning( "q3Convert: failed skeletal shader '%s' on '%s'", normalized, surface.name );
 			return false;
 		}
@@ -3049,7 +3051,7 @@ static void InspectSkeletalTags( const glmView_t &mesh, const glaView_t &skeleto
 // A NULL stem requests read-only tag inspection using the same input checks.
 static void ExportSkeletal( const char *base, const char *meshMember, const char *skeletonMember, const char *stem,
 							const int *clip = NULL, const char *clipName = NULL, const char *skinMember = NULL,
-							float rootSpeed = 0.0f ) {
+							float rootSpeed = 0.0f, bool actorFill = false ) {
 	if ( stem != NULL && !idGameDirPolicy::IsPortableSegment( stem ) ) {
 		common->Warning( "q3Convert: invalid skeletal output stem" );
 		return;
@@ -3124,8 +3126,8 @@ static void ExportSkeletal( const char *base, const char *meshMember, const char
 	idList<idStr>		 nativeMaterials;
 	idList<const char *> materials;
 	const uint64_t		 held = uint64_t( meshBytes.NumAllocated( ) ) + skeletonBytes.NumAllocated( );
-	const bool bound = skinMember == NULL ||
-					   BindSkeletalMaterials( assets, mesh, skinMember, stem, held, nativeMaterials, materials, owned );
+	const bool bound   = skinMember == NULL || BindSkeletalMaterials( assets, mesh, skinMember, stem, held,
+																	  nativeMaterials, materials, owned, actorFill );
 	bool	   written = false;
 	if ( bound ) {
 		idFileLocal file( fileSystem->OpenFileWrite( pending ) );
@@ -3204,8 +3206,14 @@ void Convert_f( const idCmdArgs &args ) {
 		ExportSkeletal( args.Argv( 2 ), args.Argv( 3 ), args.Argv( 4 ), NULL );
 		return;
 	}
-	if ( args.Argc( ) == 7 && idStr::Icmp( args.Argv( 1 ), "skeletal-skin" ) == 0 ) {
-		ExportSkeletal( args.Argv( 2 ), args.Argv( 3 ), args.Argv( 4 ), args.Argv( 6 ), NULL, NULL, args.Argv( 5 ) );
+	if ( ( args.Argc( ) == 7 || args.Argc( ) == 8 ) && idStr::Icmp( args.Argv( 1 ), "skeletal-skin" ) == 0 ) {
+		const bool actorFill = args.Argc( ) == 8;
+		if ( actorFill && idStr::Icmp( args.Argv( 7 ), "actor-fill" ) != 0 ) {
+			common->Warning( "q3Convert: expected actor-fill skeletal skin option" );
+			return;
+		}
+		ExportSkeletal( args.Argv( 2 ), args.Argv( 3 ), args.Argv( 4 ), args.Argv( 6 ), NULL, NULL, args.Argv( 5 ),
+						0.0f, actorFill );
 		return;
 	}
 	if ( ( args.Argc( ) == 7 || args.Argc( ) == 8 ) && idStr::Icmp( args.Argv( 1 ), "skeletal-clip" ) == 0 ) {
@@ -3307,7 +3315,7 @@ void Convert_f( const idCmdArgs &args ) {
 		common->Printf( "q3Convert skeletal-anim <retail base directory> <GLM member> <GLA member> <output stem> "
 						"<first frame> <count> <fps>\n" );
 		common->Printf( "q3Convert skeletal-skin <retail base directory> <GLM member> <GLA member|*default> <skin "
-						"member|-> <output stem>\n" );
+						"member|-> <output stem> [actor-fill]\n" );
 		common->Printf( "q3Convert skeletal-tags <retail base directory> <GLM member> <GLA member|*default>\n" );
 		common->Printf(
 			"q3Convert skeletal-mesh <retail base directory> <GLM member> <GLA member|*default> <output stem>\n" );

@@ -1095,6 +1095,10 @@ void idAI::Event_JKXSetActor( const char *field, float value ) {
 			spawnArgs.SetBool( "jkx_no_ranged_fire", enabled );
 		} else if ( idStr::Icmp( field, "SET_IGNOREALERTS" ) == 0 ) {
 			spawnArgs.SetBool( "jkx_ignore_alerts", enabled );
+		} else if ( idStr::Icmp( field, "SET_MORELIGHT" ) == 0 && spawnArgs.GetBool( "jkx_actor_fill_material" ) ) {
+			// Raven adds 96 ambient units instead of 32. The opt-in MD5
+			// material uses the normalized difference as a diffuse fill.
+			SetShaderParm( 10, enabled ? 64.0f / 255.0f : 0.0f );
 		} else if ( idStr::Icmp( field, "SET_NO_COMBAT_TALK" ) == 0 ) {
 			combat.fl.noChatter = enabled;
 			spawnArgs.SetBool( "jkx_no_combat_talk", enabled );

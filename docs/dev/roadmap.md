@@ -1745,6 +1745,10 @@ baseline and merges required tooling/engine dependencies. Root
 geometry/collision/materials/visibility, lighting/models/animation/audio, player
 rules, then NPC/scripts/persistence and the complete two-map Kejim route.
 
+Use subagents throughout the rebuild for independent audits, patch drafts and
+fixture design. Keep staging, shared builds and runtime validation coordinated
+so parallel work cannot replace the binaries under test.
+
 The complete `codex/jkx-lighting-experiments` tip `2eb601cf` remains in rebuild
 scope alongside `feature/jkx`; do not exclude its lighting changes. Rebuild native
 grid support, authored static/surface/sun/ambient export, shared projector ray
@@ -2065,8 +2069,11 @@ profiles where appropriate; no wholesale merge or unmeasured lighting reset.
   and clip completion. The delayed CONSOLE1 wait now joins the native
   animation thread. The Release fixture verified that the actor was still
   moving before the join returned and that the clip had completed afterward.
-  Retail translation now stops at SET_MORELIGHT on the cinematic Kyle
-  actor (opcode 26 at byte 671). Cinematic actor binding, timed holds, general task joins,
+  SET_MORELIGHT now drives opt-in actor materials with an additive fill that
+  approximates Raven's extra ambient contribution. A Release fixture used
+  retail Jan's instruction and verified actor isolation and clearing the fill.
+  Retail translation now stops at SET_WEAPON WP_NONE on cinematic Kyle
+  (opcode 26 at byte 715). Cinematic actor binding, timed holds, general task joins,
   mid-move restoration and skip behavior remain open, as do
   full Post startup, bridge audio and mid-move saves.
   The saber offense code now accepts a native hilt pose,

@@ -1255,6 +1255,30 @@ bool WriteMaterial( const shaderView_t &source, const materialPlan_t &plan, cons
 			out.Text( "\"\n}\n" );
 		}
 	}
+	if ( settings.actorFill && !plan.translucent && !plan.sourceSprite && !plan.sourceWaveDeform ) {
+		int image = 0;
+		for ( int i = 0; i < plan.stages.Num( ); ++i ) {
+			const materialStage_t &stage = plan.stages[ i ];
+			if ( stage.diffuse && stage.frameCount == 1 && stage.modifierCount == 0 &&
+				 stage.alphaTest == MATERIAL_ALPHA_NONE && !stage.vertexColor && !stage.inverseVertexColor &&
+				 !stage.constantRgb && stage.rgbWave.kind == materialWave_t::NONE ) {
+				if ( !Poll( source, settings, diagnostic, -1 ) ) {
+					return false;
+				}
+				// Actor MD5 materials reserve parm10 for Raven's optional
+				// extra ambient fill. The map and other models never see it.
+				out.Text( "{\nif ( parm10 > 0 )\nblend add\nrgb parm10\n" );
+				if ( stage.clamp ) {
+					out.Text( "clamp\n" );
+				}
+				out.Text( "map \"" );
+				out.Text( resolvedImages[ image ] );
+				out.Text( "\"\n}\n" );
+				break;
+			}
+			image += stage.frameCount;
+		}
+	}
 	out.Text( "}\n" );
 	return diagnostic.error == MATERIAL_OK;
 }
