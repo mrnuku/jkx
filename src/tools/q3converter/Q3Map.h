@@ -44,6 +44,7 @@ struct mapScriptRunner_t {
 };
 
 struct mapSettings_t {
+	bool inlineWorld = false;
 	// Optional source metadata for typed collision-helper declarations. When set,
 	// WriteCollisionMap requires the same BSP instance used by this declaration set.
 	const bspView_t	   *surfaceSource	= NULL;
