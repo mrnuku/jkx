@@ -130,6 +130,15 @@ times `intensity / 510`. Appending the option after `trim-spots` or
 `trim-lights` applies the same offline cap fit to these projectors.
 The Windows Release fixture verifies the image-derived RGB and separate
 panel and apex origins, then compiles the sealed scene with `shadowOpt 1`.
+Using the earlier stock attenuation path, retail Kejim Post and Base
+exported 403 and 707 surface projectors respectively and both compiled
+without leaks with `trim-spots 32 64 surface-lights`.
+
+Generated surface projector materials now bind separate XY and depth
+attenuation images. Their borders are black so clamped samples outside the
+projector receive zero light. The Release fixture verifies both image
+borders and confirms the renderer loads the 256 × 256 XY stage without a
+fallback. The retail compile counts above precede this attenuation change.
 
 The opt-in pass currently handles world geometry. It reports unsupported sky
 emission and does not yet convert transformed or moving emitters. The
