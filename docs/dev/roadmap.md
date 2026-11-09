@@ -2334,8 +2334,13 @@ area meshes are outside the current import path.
   native ceiling turret. The retail BSP gives them an 825-unit radius,
   opposing headings and the `turret2` alias. Both start disabled and receive
   activation through the existing one-second `td2` relay. The native export
-  fixture checks the alias, range, orientation and disabled state. The retail
-  passage encounter still needs a gameplay check.
+  fixture checks the alias, range, orientation and disabled state. A Release
+  export verified both rows and relay 72 against the retail Base scene, and
+  `dmap noAAS shadowOpt 1` compiled it without leaks. In the isolated map,
+  diagnostic activation of relay 72 left both turrets off at 0.4 seconds
+  and enabled both by 1.2 seconds. Trigger 254 can be approached eastward
+  from `setviewpos -2344 -2048 4 0` based on the source collision geometry.
+  Player contact with that trigger and combat in the passage remain open.
   The installed crystal scripts translate their authored -128 and -64 unit
   offsets and switch the runner from disabled to its alternate callback.
   An isolated Release fixture verified disabled input, delayed rearming and
