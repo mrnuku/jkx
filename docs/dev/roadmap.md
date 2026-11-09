@@ -2155,6 +2155,12 @@ The optional ambient writer remains open.
   A native translation fixture verifies that a named navigation task starts
   at `DO`, permits intervening actions, and waits for native completion at
   `WAIT` without launching the movement a second time.
+  The retail Post handoff translated all 57 instructions, compiled with
+  `aas32`, and reached player control. A timed AI probe showed Jan moving to
+  cover and reporting `MOVE_STATUS_DONE`. Both guards entered scripted
+  movement but stayed at their spawn positions. Their exported walk/run
+  clips now use the retail StormTrooper definition's 55/200 unit speeds.
+  Regenerated guard movement and the combat transition remain to be tested.
   Full-map panel motion, audio playback and campaign handoff remain open.
   The native converter now validates and exports the opening RoQs. The
   Release fixture verified byte-identical 512×512 exports with 341 crawl
