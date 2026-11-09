@@ -30,6 +30,7 @@ entityDef jkx_emplaced_weapon {
 }
 
 entityDef jkx_emplaced_projectile {
+	"jkx_shield_reflectable" "1"
 	"inherit" "projectile_blaster"
 	"def_damage" "jkx_emplaced_damage"
 	"velocity" "6000 0 0"

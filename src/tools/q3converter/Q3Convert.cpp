@@ -6426,25 +6426,26 @@ static void ExportJK2ShuttleGuards( const char *base ) {
 			definitions += "{\nframe 2 ai_attack e11 rhand\n}\n";
 		}
 	}
-	definitions += "}\nentityDef jkx_stormtrooper\n{\n\"spawnclass\" \"idAI\"\n"
-				   "\"model\" \"jkx_stormtrooper_model\"\n\"health\" \"30\"\n\"team\" \"1\"\n"
-				   "\"use_aas\" \"aas32\"\n\"mins\" \"-16 -16 0\"\n\"maxs\" \"16 16 64\"\n"
-				   "\"action_rangedAttack\" \"1\"\n\"action_rangedAttack_anim\" \"ranged_attack\"\n"
-				   "\"action_rangedAttack_rate\" \"0.8\"\n\"action_rangedAttack_overrideLegs\" \"0\"\n"
-				   "\"def_attack_e11\" \"jkx_projectile_e11_guard\"\n\"attack_e11_accuracy\" \"1\"\n"
-				   "\"painThreshold\" \"1\"\n\"def_attach_e11\" \"jkx_e11_held\"\n"
-				   "\"jkx_death_anim\" \"death\"\n\"removeDelay\" \"-1\"\n"
-				   "\"snd_pain_small\" \"jkx_shuttle_guard_pain25\"\n"
-				   "\"snd_pain_medium\" \"jkx_shuttle_guard_pain50\"\n"
-				   "\"snd_pain_large\" \"jkx_shuttle_guard_pain75\"\n"
-				   "\"snd_pain_huge\" \"jkx_shuttle_guard_pain100\"\n"
-				   "\"snd_death\" \"jkx_shuttle_guard_death\"\n}\n"
-				   "entityDef jkx_projectile_e11_guard\n{\n\"inherit\" \"projectile_blaster\"\n"
-				   "\"def_damage\" \"jkx_damage_e11_guard\"\n\"velocity\" \"1150 0 0\"\n"
-				   "\"mins\" \"-1 -1 -1\"\n\"maxs\" \"1 1 1\"\n\"impact_gib\" \"0\"\n"
-				   "\"push\" \"300\"\n}\n"
-				   "entityDef jkx_damage_e11_guard\n{\n\"inherit\" \"damage_blaster\"\n"
-				   "\"damage\" \"12\"\n\"noDifficultyScale\" \"1\"\n\"noDynamicProtection\" \"1\"\n}\n";
+	definitions +=
+		"}\nentityDef jkx_stormtrooper\n{\n\"spawnclass\" \"idAI\"\n"
+		"\"model\" \"jkx_stormtrooper_model\"\n\"health\" \"30\"\n\"team\" \"1\"\n"
+		"\"use_aas\" \"aas32\"\n\"mins\" \"-16 -16 0\"\n\"maxs\" \"16 16 64\"\n"
+		"\"action_rangedAttack\" \"1\"\n\"action_rangedAttack_anim\" \"ranged_attack\"\n"
+		"\"action_rangedAttack_rate\" \"0.8\"\n\"action_rangedAttack_overrideLegs\" \"0\"\n"
+		"\"def_attack_e11\" \"jkx_projectile_e11_guard\"\n\"attack_e11_accuracy\" \"1\"\n"
+		"\"painThreshold\" \"1\"\n\"def_attach_e11\" \"jkx_e11_held\"\n"
+		"\"jkx_death_anim\" \"death\"\n\"removeDelay\" \"-1\"\n"
+		"\"snd_pain_small\" \"jkx_shuttle_guard_pain25\"\n"
+		"\"snd_pain_medium\" \"jkx_shuttle_guard_pain50\"\n"
+		"\"snd_pain_large\" \"jkx_shuttle_guard_pain75\"\n"
+		"\"snd_pain_huge\" \"jkx_shuttle_guard_pain100\"\n"
+		"\"snd_death\" \"jkx_shuttle_guard_death\"\n}\n"
+		"entityDef jkx_projectile_e11_guard\n{\n\"inherit\" \"projectile_blaster\"\n\"jkx_shield_reflectable\" \"1\"\n"
+		"\"def_damage\" \"jkx_damage_e11_guard\"\n\"velocity\" \"1150 0 0\"\n"
+		"\"mins\" \"-1 -1 -1\"\n\"maxs\" \"1 1 1\"\n\"impact_gib\" \"0\"\n"
+		"\"push\" \"300\"\n}\n"
+		"entityDef jkx_damage_e11_guard\n{\n\"inherit\" \"damage_blaster\"\n"
+		"\"damage\" \"12\"\n\"noDifficultyScale\" \"1\"\n\"noDynamicProtection\" \"1\"\n}\n";
 	definitions += "model jkx_e11_world_model\n{\nmesh models/q3convert/jkx_e11_world.md5mesh\n}\n"
 				   "entityDef jkx_e11_held\n{\n\"spawnclass\" \"idAnimatedEntity\"\n"
 				   "\"model\" \"jkx_e11_world_model\"\n"
@@ -6523,7 +6524,8 @@ static void ExportJK2BaseCeilingTurret( const char *base ) {
 						 muzzle.joint.c_str( ), muzzle.offset.x, muzzle.offset.y, muzzle.offset.z );
 		definition += tag;
 		definition +=
-			"entityDef jkx_ceiling_turret_projectile\n{\n\"inherit\" \"projectile_blaster\"\n"
+			"entityDef jkx_ceiling_turret_projectile\n{\n\"inherit\" "
+			"\"projectile_blaster\"\n\"jkx_shield_reflectable\" \"1\"\n"
 			"\"def_damage\" \"jkx_ceiling_turret_damage\"\n\"velocity\" \"1100 0 0\"\n"
 			"\"mins\" \"-1.5 -1.5 -1.5\"\n\"maxs\" \"1.5 1.5 1.5\"\n"
 			"\"clipmask_rendermodel\" \"0\"\n\"impact_gib\" \"0\"\n\"push\" \"0\"\n}\n"

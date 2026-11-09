@@ -22,6 +22,7 @@ entityDef jkx_sentry {
 }
 
 entityDef jkx_sentry_bolt_0 {
+	"jkx_shield_reflectable" "1"
 	"inherit" "projectile_blaster"
 	"velocity" "1600 0 0"
 	"fuse" "10"

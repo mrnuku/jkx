@@ -890,6 +890,33 @@ bool idProjectile::Collide( const trace_t &collision, const idVec3 &velocity, bo
 		damageDefName = spawnArgs.GetString ( "def_damage" );
 	}
 
+	// JK2 sentry shields reflect light energy before the ordinary damage path.
+	if ( canDamage && ent->health > 0 && ent->spawnArgs.GetBool( "jkx_sentry_shielded" ) &&
+		 spawnArgs.GetBool( "jkx_shield_reflectable" ) && spawnArgs.GetString( "def_splash_damage" )[ 0 ] == '\0' &&
+		 gameLocal.world != NULL && !gameLocal.isMultiplayer &&
+		 idStr::Icmp( gameLocal.world->spawnArgs.GetString( "jkx_title" ), "jk2" ) == 0 ) {
+		const int	 reflections  = spawnArgs.GetInt( "jkx_shield_reflections" );
+		const idVec3 normal		  = collision.c.normal;
+		const float	 normalLength = normal.LengthSqr( );
+		const float	 approach	  = velocity * normal;
+		if ( reflections < 0 || reflections >= 16 || !( normalLength >= 0.99f && normalLength <= 1.01f ) ||
+			 !( approach < 0.0f && velocity.LengthSqr( ) < idMath::INFINITY ) ) {
+			Fizzle( );
+			return true;
+		}
+		const idVec3 reflected	 = velocity - normal * ( 2.0f * approach / normalLength );
+		const idMat3 axis		 = reflected.ToNormal( ).ToMat3( );
+		const idQuat orientation = axis.ToQuat( );
+		physicsObj.SetOrigin( collision.endpos + normal * CM_CLIP_EPSILON );
+		physicsObj.SetLinearVelocity( reflected );
+		physicsObj.SetAxis( axis );
+		rotation.Init( gameLocal.time, 0.0f, orientation, orientation );
+		spawnArgs.SetInt( "jkx_shield_reflections", reflections + 1 );
+		ent->spawnArgs.SetInt( "jkx_sentry_reflections", ent->spawnArgs.GetInt( "jkx_sentry_reflections" ) + 1 );
+		StartSound( "snd_ricochet", SND_CHANNEL_ITEM, 0, true, NULL );
+		return false;
+	}
+
 	if( damageDefName && damageDefName[0] ) {
 		const idDict* dict = gameLocal.FindEntityDefDict( damageDefName, false );
 		if ( dict ) {
