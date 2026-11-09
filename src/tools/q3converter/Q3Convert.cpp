@@ -3875,6 +3875,7 @@ struct icarusSoundExport_t {
 	const assetSet_t		  &assets;
 	const char				  *stem;
 	idList<icarusSoundEntry_t> entries;
+	bool					   linked;
 };
 
 static bool CollectIcarusSound( const char *sample, int offset, bool attenuated, char ( &path )[ 128 ],
@@ -3889,7 +3890,12 @@ static bool CollectIcarusSound( const char *sample, int offset, bool attenuated,
 		common->Warning( "q3Convert: cannot resolve ICARUS sample '%s' at byte %d", sample, offset );
 		return false;
 	}
-	idStr::snPrintf( path, sizeof( path ), "sound/q3convert/%s_%d", exporter.stem, offset );
+	if ( exporter.linked ) {
+		// Instruction offsets are local to each source script in the closure.
+		idStr::snPrintf( path, sizeof( path ), "sound/q3convert/%s_run_%d", exporter.stem, exporter.entries.Num( ) );
+	} else {
+		idStr::snPrintf( path, sizeof( path ), "sound/q3convert/%s_%d", exporter.stem, offset );
+	}
 	icarusSoundEntry_t entry = { reference, idStr( path ) + ".wav", attenuated };
 	exporter.entries.Append( entry );
 	return true;
@@ -3921,15 +3927,26 @@ static void IcarusTranslate( const char *base, const char *member, const char *s
 		return;
 	}
 	bool				success;
-	icarusTranslation_t result;
-	icarusSoundExport_t sounds = { assets, stem, { } };
+	icarusTranslation_t result			   = { };
+	icarusSoundExport_t sounds			   = { assets, stem, { }, false };
+	uint64_t			workBudget		   = bspSettings_t( ).maximumReferences;
+	char				failurePath[ 512 ] = { };
 	{
 		idFileLocal file( fileSystem->OpenFileWrite( pending ) );
 		success = static_cast<idFile *>( file ) != NULL &&
 				  WriteIcarusScript( view, stem, file, result, CollectIcarusSound, &sounds ) && file->Sync( );
 	}
-	uint64_t outputBudget = 128u * 1024u * 1024u;
-	uint64_t workBudget	  = bspSettings_t( ).maximumReferences;
+	if ( !success && result.opcode == 32 && !result.writeFailed ) {
+		sounds.entries.Clear( );
+		sounds.linked					= true;
+		campaignRunContext_t runContext = { assets, workBudget };
+		idFileLocal			 file( fileSystem->OpenFileWrite( pending ) );
+		success = static_cast<idFile *>( file ) != NULL &&
+				  WriteIcarusScriptWithRuns( view, reference.name, stem, file, result, failurePath, workBudget,
+											 LoadCampaignIcarusRun, &runContext, CollectIcarusSound, &sounds ) &&
+				  file->Sync( );
+	}
+	uint64_t	  outputBudget = 128u * 1024u * 1024u;
 	idList<idStr> published;
 	for ( int i = 0; i < sounds.entries.Num( ) && success; ++i ) {
 		const icarusSoundEntry_t &sound = sounds.entries[ i ];
@@ -3951,8 +3968,8 @@ static void IcarusTranslate( const char *base, const char *member, const char *s
 		for ( int i = 0; i < published.Num( ); ++i ) {
 			fileSystem->RemoveFileChecked( published[ i ] );
 		}
-		common->Warning( "q3Convert: ICARUS translation failed for '%s' (opcode %u at byte %d)", reference.name,
-						 result.opcode, result.offset );
+		common->Warning( "q3Convert: ICARUS translation failed for '%s' (opcode %u at byte %d)",
+						 failurePath[ 0 ] != '\0' ? failurePath : reference.name, result.opcode, result.offset );
 		return;
 	}
 	common->Printf( "q3Convert: translated ICARUS '%s': %d instructions -> %s\n", reference.name, result.instructions,
