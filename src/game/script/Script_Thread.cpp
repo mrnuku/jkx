@@ -1844,7 +1844,7 @@ void idThread::Event_JKXCameraMove( const char *tag, float seconds ) {
 	idCameraView   *camera		= JKXTagCamera( gameLocal.GetCamera( ) );
 	const idEntity *destination = gameLocal.FindEntity( va( "q3_ref_tag_%s", tag ) );
 	if ( camera == NULL || destination == NULL || !destination->spawnArgs.GetBool( "jkx_ref_tag" ) ||
-		 !( seconds >= 0.001f && seconds <= 600.0f ) ) {
+		 !( seconds == 0.0f || ( seconds >= 0.001f && seconds <= 600.0f ) ) ) {
 		gameLocal.Warning( "JKX_CAMERA_MOVE_INVALID (tag '%s', duration %g)", tag, seconds );
 		ReturnInt( 0 );
 		return;

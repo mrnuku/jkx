@@ -278,8 +278,10 @@ void idCameraView::GetViewParms( renderView_t *view ) {
 
 	view->vieworg = ent->GetPhysics()->GetOrigin();
 	if ( spawnArgs.GetBool( "jkx_ref_tag" ) ) {
-		const int duration = spawnArgs.GetInt( "jkx_camera_move_duration" );
-		if ( duration > 0 ) {
+		const int duration = spawnArgs.GetInt( "jkx_camera_move_duration", "-1" );
+		if ( duration == 0 ) {
+			view->vieworg = spawnArgs.GetVector( "jkx_camera_move_to" );
+		} else if ( duration > 0 ) {
 			const idVec3 from	 = spawnArgs.GetVector( "jkx_camera_move_from" );
 			const idVec3 to		 = spawnArgs.GetVector( "jkx_camera_move_to" );
 			const int	 elapsed = gameLocal.time - spawnArgs.GetInt( "jkx_camera_move_start" );
