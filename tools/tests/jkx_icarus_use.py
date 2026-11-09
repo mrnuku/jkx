@@ -100,6 +100,13 @@ def main() -> int:
 "delay" "0.01"
 "count" "1"
 }
+{
+"classname" "jkx_relay"
+"name" "scenario_relay"
+"jkx_source_targetname" "scenario_entry"
+"jkx_source_target" "scenario2"
+"delay" "0.01"
+}
 '''
     for suffix, alias in (("a", "danger_turret_2"), ("b", "DANGER_TURRET_2"), ("c", "scenario2_door")):
         world += (f'\n{{\n"classname" "target_setkeyval"\n"name" "receiver_{suffix}"\n"target" "marker_{suffix}"\n'
@@ -127,8 +134,8 @@ void check_receivers() {
 
 void main() {
     entity owner = sys.getEntity("worldMap");
-    owner.jkxUse("scenario2", "fixture:first");
-    owner.jkxUse("scenario2", "fixture:pending");
+    owner.jkxUse("scenario_entry", "fixture:first");
+    owner.jkxUse("scenario_entry", "fixture:pending");
     thread check_receivers();
 }
 """, encoding="utf-8")
