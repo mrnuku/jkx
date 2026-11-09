@@ -1990,7 +1990,10 @@ profiles where appropriate; no wholesale merge or unmeasured lighting reset.
   checks remain open. Kejim Post's complete retail startup script now
   translates after adding the authored zero-rank saber throw and defense
   resets. A Release fixture verified both resets and rejection of positive
-  ranks. Kejim Base startup reaches coolant_power SET_ENDFRAME at byte 3760.
+  ranks. Kejim Base's coolant_power SET_ENDFRAME now updates the usable's
+  stored frame limit. A Release scene fixture verified that a subsequent
+  frame request clamps to the new limit. Retail Base translation now
+  stops at the machine_bridge tagged MOVE to mb_start (byte 167).
   The saber offense code now accepts a native hilt pose,
   limits damage to the attack window, traces the moving blade and tracks
   contacts for one hit per target per swing. The Release sweep fixture

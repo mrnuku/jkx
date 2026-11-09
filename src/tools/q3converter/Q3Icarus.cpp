@@ -476,7 +476,8 @@ static bool FormatBrushSet( const icarusView_t &script, const icarusInstruction_
 	}
 	const bool setMode = AsciiEqual( field, "set_shader_anim" );
 	const bool setVisible = AsciiEqual( field, "set_func_usable_visible" );
-	if ( !setMode && !setVisible && !AsciiEqual( field, "set_animframe" ) ) {
+	const bool setEnd	  = AsciiEqual( field, "set_endframe" );
+	if ( !setMode && !setVisible && !setEnd && !AsciiEqual( field, "set_animframe" ) ) {
 		return false;
 	}
 	icarusMember_t operand;
@@ -508,7 +509,7 @@ static bool FormatBrushSet( const icarusView_t &script, const icarusInstruction_
 		return true;
 	}
 	idStr::snPrintf( line, sizeof( line ), "\tif ( !owner.jkxSetBrushFrame( %d, %d ) ) { return%s; }\n",
-					 setMode ? 1 : 0, value, taskBody ? " 0" : "" );
+					 setMode ? 1 : ( setEnd ? 2 : 0 ), value, taskBody ? " 0" : "" );
 	return true;
 }
 
