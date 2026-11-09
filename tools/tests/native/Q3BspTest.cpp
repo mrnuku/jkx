@@ -669,6 +669,35 @@ static void TestEntities( ) {
 		   "malformed/nonfinite entity numbers accepted" );
 }
 
+static void TestCockpitSpeaker( ) {
+	fixture_t			  fixture;
+	idList<unsigned char> bytes = fixture.Build( );
+	bspView_t			  bsp;
+	Check( bsp.Open( bytes.Ptr( ), bytes.Num( ) ), "cockpit speaker fixture source rejected" );
+	mapScriptRunner_t speaker = { };
+	speaker.sourceEntity	  = 1742;
+	memcpy( speaker.targetName, "cin1_sound1", sizeof( "cin1_sound1" ) );
+	memcpy( speaker.cockpitSound, "sound/q3convert/fixture_cue_0", sizeof( "sound/q3convert/fixture_cue_0" ) );
+	speaker.origin[ 0 ] = 4092;
+	speaker.origin[ 1 ] = -1764;
+	speaker.origin[ 2 ] = 58;
+	mapSettings_t settings;
+	settings.jk2Campaign	   = true;
+	settings.scriptRunners	   = &speaker;
+	settings.scriptRunnerCount = 1;
+	testFile_t	output;
+	mapReport_t report;
+	Check( WriteCollisionMap( bsp, 0, output, settings, report ), "cockpit speaker map export failed" );
+	output.bytes.Append( 0 );
+	const char *map = reinterpret_cast<const char *>( output.bytes.Ptr( ) );
+	Check( strstr( map, "\"classname\" \"speaker\"\n\"name\" \"q3_cockpit_speaker_1742\"" ) != NULL &&
+			   strstr( map, "\"jkx_source_targetname\" \"cin1_sound1\"" ) != NULL &&
+			   strstr( map, "\"s_shader\" \"sound/q3convert/fixture_cue_0\"" ) != NULL &&
+			   strstr( map, "\"s_looping\" \"1\"\n\"s_waitfortrigger\" \"0\"\n\"s_global\" \"0\"" ) != NULL &&
+			   strstr( map, "\"origin\" \"4092 -1764 58\"" ) != NULL,
+		   "cockpit speaker must export a positional autostart loop and preserve its cleanup alias" );
+}
+
 static void TestCinematicLookPoint( ) {
 	fixture_t			  fixture;
 	idList<unsigned char> bytes = fixture.Build( );
@@ -2283,6 +2312,7 @@ int main( int argc, char **argv ) {
 	TestProjectorAreaSides( );
 	TestProjectorSourceWalls( );
 	TestWorldRay( );
+	TestCockpitSpeaker( );
 	TestCinematicLookPoint( );
 	TestStructuralMap( );
 	TestEntities( );

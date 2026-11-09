@@ -1053,6 +1053,7 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 	int					  usableCount	 = 0;
 	int					  janCount		 = 0;
 	int					  cinematicActorCount	 = 0;
+	int					  cockpitSpeakerCount	 = 0;
 	bool				  checkedCinematicActors = false;
 	bool				  haveCinematicActors	 = false;
 	int					  navGoalCount	 = 0;
@@ -1085,6 +1086,9 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 											( classname != NULL && entities.Equal( *classname, "target_relay" ) );
 		const bool refTag = classname != NULL && entities.Equal( *classname, "ref_tag" );
 		const entityString_t *pointName = entities.Find( index, "targetname" );
+		const bool			  cockpitSpeaker =
+			classname != NULL && entities.Equal( *classname, "target_speaker" ) && pointName != NULL &&
+			( entities.Equal( *pointName, "cin1_sound1" ) || entities.Equal( *pointName, "cin1_sound2" ) );
 		const bool			  lookPoint =
 			classname != NULL && entities.Equal( *classname, "info_notnull" ) && pointName != NULL &&
 			( entities.Equal( *pointName, "jan_focus1" ) || entities.Equal( *pointName, "jan_focus2" ) ||
@@ -1102,7 +1106,7 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 		const bool cockpitKyle = kyle && npcTarget != NULL && entities.Equal( *npcTarget, "cinematic1_kyle" );
 		const bool emplaced	   = classname != NULL && entities.Equal( *classname, "emplaced_gun" );
 		if ( !relay && !trigger && !usable && !door && !breakable && !jan && !cockpitKyle && !emplaced && !refTag &&
-			 !lookPoint && !scriptedMover && navGoalSize == 0 &&
+			 !lookPoint && !cockpitSpeaker && !scriptedMover && navGoalSize == 0 &&
 			 ( classname == NULL || !entities.Equal( *classname, "target_scriptrunner" ) ) ) {
 			continue;
 		}
@@ -1205,6 +1209,38 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 				++janCount;
 			}
 			runners.entries.Append( runner );
+			continue;
+		}
+		if ( cockpitSpeaker ) {
+			const int	loopOn	  = 1;
+			const int	broadcast = 4;
+			const bool	first	  = entities.Equal( *pointName, "cin1_sound1" );
+			const char *expectedSound =
+				first ? "sound/ambience/cockpit_screen1_lp.wav" : "sound/ambience/cockpit_screen2_lp.wav";
+			const entityString_t *sample	  = entities.Find( index, "noise" );
+			const entityString_t *spawnScript = entities.Find( index, "spawnscript" );
+			if ( flags != loopOn + broadcast || runner.wait != 0 || runner.delay != 0 || callback[ 0 ] != '\0' ||
+				 runner.scriptTargetName[ 0 ] != '\0' || entities.Find( index, "origin" ) == NULL ||
+				 entities.Find( index, "target" ) != NULL || entities.Find( index, "soundSet" ) != NULL ||
+				 entities.Find( index, "random" ) != NULL || sample == NULL ||
+				 !entities.Equal( *sample, expectedSound ) ||
+				 ( spawnScript != NULL &&
+				   ( !first || !entities.Equal( *spawnScript, "cinematics/cinematic1_sounds" ) ) ) ) {
+				common->Warning( "q3Convert: deferred cockpit speaker %d (unsupported source fields)", index );
+				continue;
+			}
+			campaignSoundContext_t soundContext = { assets, sceneStem, runners.sounds };
+			if ( !CollectCampaignSound( expectedSound, 0, runner.cockpitSound, &soundContext ) ) {
+				common->Warning( "q3Convert: deferred cockpit speaker %d (missing '%s' or sound budget exhausted)",
+								 index, expectedSound );
+				continue;
+			}
+			if ( spawnScript != NULL ) {
+				common->Warning( "q3Convert: cockpit speaker %d loop exported; randomized spawn callback deferred",
+								 index );
+			}
+			runners.entries.Append( runner );
+			++cockpitSpeakerCount;
 			continue;
 		}
 		if ( lookPoint ) {
@@ -1533,13 +1569,14 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 	}
 	common->Printf( "q3Convert: prepared %d native JK2 script runners, %d deferred\n",
 					runners.entries.Num( ) - relayCount - triggerCount - usableCount - navGoalCount - janCount -
-						cinematicActorCount,
+						cinematicActorCount - cockpitSpeakerCount,
 					deferred );
 	common->Printf( "q3Convert: prepared %d native JK2 point relays, %d deferred\n", relayCount, deferredRelays );
 	common->Printf( "q3Convert: prepared %d native JK2 brush triggers\n", triggerCount );
 	common->Printf( "q3Convert: prepared %d native JK2 navigation goals\n", navGoalCount );
 	common->Printf( "q3Convert: prepared %d native Jan actors\n", janCount );
 	common->Printf( "q3Convert: prepared %d native JK2 cockpit actors\n", cinematicActorCount );
+	common->Printf( "q3Convert: prepared %d native JK2 cockpit speakers\n", cockpitSpeakerCount );
 	common->Printf( "q3Convert: prepared %d native JK2 toggled brush entities\n", usableCount );
 	return true;
 }

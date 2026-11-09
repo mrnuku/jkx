@@ -88,6 +88,7 @@ struct mapScriptRunner_t {
 	bool  scriptedMover;
 	bool  referenceTag;
 	bool			 lookPoint;
+	char			 cockpitSound[ 128 ];
 	bool  cameraTag;
 	float cameraAxis[ 9 ];
 	bool  breakable;
