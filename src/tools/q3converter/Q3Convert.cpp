@@ -1286,8 +1286,8 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 			classname != NULL && entities.Equal( *classname, "info_notnull" ) && pointName != NULL &&
 			( entities.Equal( *pointName, "jan_focus1" ) || entities.Equal( *pointName, "jan_focus2" ) ||
 			  entities.Equal( *pointName, "kyle_focus1" ) || entities.Equal( *pointName, "kyle_focus2" ) );
-		const bool crystalMover =
-			index == 149 && classname != NULL && entities.Equal( *classname, "misc_model_breakable" );
+		const bool crystalMover = ( index == 149 || index == 1713 || index == 1714 ) && classname != NULL &&
+								  entities.Equal( *classname, "misc_model_breakable" );
 		const bool scriptedMover =
 			classname != NULL && entities.Equal( *classname, "func_static" ) &&
 			entities.Find( index, "script_targetname" ) != NULL && entities.Find( index, "origin" ) != NULL &&
@@ -1645,7 +1645,70 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 			runners.entries.Append( runner );
 			continue;
 		}
-		if ( crystalMover ) {
+		if ( index == 1714 && crystalMover ) {
+			const entityString_t *model		  = entities.Find( index, "model" );
+			const entityString_t *angle		  = entities.Find( index, "angle" );
+			const char			 *nativeModel = "models/q3convert/jkx_base_desk_crystal.lwo";
+			if ( model == NULL || !entities.Equal( *model, "models/map_objects/cinematics/crystal3.md3" ) ||
+				 angle == NULL || !entities.Equal( *angle, "225" ) || runner.origin[ 0 ] != 741.0f ||
+				 runner.origin[ 1 ] != 58.0f || runner.origin[ 2 ] != 66.0f || flags != 0 ||
+				 entities.Entity( index )->pairCount != 8 ||
+				 strcmp( runner.scriptTargetName, "cin3_deskcrystal" ) != 0 ||
+				 strcmp( runner.targetName, "cin3_deskcrystal" ) != 0 ||
+				 fileSystem->ReadFile( nativeModel, NULL ) <= 0 ||
+				 !entities.Vector( index, "mins", runner.scriptedModelBounds[ 0 ], found ) || !found ||
+				 !entities.Vector( index, "maxs", runner.scriptedModelBounds[ 1 ], found ) || !found ) {
+				common->Warning( "q3Convert: deferred cinematic desk crystal %d (missing asset or unexpected fields)",
+								 index );
+				continue;
+			}
+			runner.scriptedMover	   = true;
+			runner.cinematicCrystal	   = true;
+			runner.cinematicCrystalYaw = 225.0f;
+			idStr::Copynz( runner.scriptedModel, nativeModel, sizeof( runner.scriptedModel ) );
+			runners.entries.Append( runner );
+			continue;
+		}
+		if ( index == 1713 && classname != NULL && entities.Equal( *classname, "misc_model_breakable" ) &&
+			 idStr::Icmp( runner.scriptTargetName, "cinematic3_crystal" ) == 0 ) {
+			const entityString_t *model		  = entities.Find( index, "model" );
+			const entityString_t *angle		  = entities.Find( index, "angle" );
+			const char			 *nativeModel = "models/q3convert/jkx_base_cinematic_crystal.lwo";
+			if ( model == NULL || !entities.Equal( *model, "models/map_objects/cinematics/crystal2.md3" ) ||
+				 angle == NULL || !entities.Equal( *angle, "170" ) || runner.origin[ 0 ] != 724.0f ||
+				 runner.origin[ 1 ] != 25.0f || runner.origin[ 2 ] != 80.0f || flags != 0 ||
+				 entities.Entity( index )->pairCount != 7 || fileSystem->ReadFile( nativeModel, NULL ) <= 0 ||
+				 !entities.Vector( index, "mins", runner.scriptedModelBounds[ 0 ], found ) || !found ||
+				 !entities.Vector( index, "maxs", runner.scriptedModelBounds[ 1 ], found ) || !found ) {
+				common->Warning( "q3Convert: deferred cinematic crystal %d (missing asset or unexpected fields)",
+								 index );
+				continue;
+			}
+			const char *const	 paths[]	   = { "scripts/roff/cinematic3_crystal_rotate.rof",
+												   "scripts/roff/cinematic3_crystal_lower.rof" };
+			const int			 frameCounts[] = { 60, 40 };
+			campaignRunContext_t context	   = { assets, work };
+			for ( int clipIndex = 0; clipIndex < 2; ++clipIndex ) {
+				roffClip_t clip;
+				if ( !LoadCampaignIcarusRun( paths[ clipIndex ], bytes, 20 + ROFF_FRAME_LIMIT * 32, &context ) ||
+					 !ReadRoffClip( bytes.Ptr( ), bytes.Num( ), clip ) || clip.frameCount != frameCounts[ clipIndex ] ||
+					 clip.milliseconds != 50 ) {
+					common->Warning( "q3Convert: deferred cinematic crystal ROFF '%s'", paths[ clipIndex ] );
+					break;
+				}
+				runner.scriptedRoffs.Append( clip );
+			}
+			if ( runner.scriptedRoffs.Num( ) != 2 ) {
+				continue;
+			}
+			runner.scriptedMover	   = true;
+			runner.cinematicCrystal	   = true;
+			runner.cinematicCrystalYaw = 170.0f;
+			idStr::Copynz( runner.scriptedModel, nativeModel, sizeof( runner.scriptedModel ) );
+			runners.entries.Append( runner );
+			continue;
+		}
+		if ( crystalMover && index == 149 ) {
 			const entityString_t *model		  = entities.Find( index, "model" );
 			const entityString_t *origin	  = entities.Find( index, "origin" );
 			const entityString_t *minimum	  = entities.Find( index, "mins" );
@@ -5237,6 +5300,20 @@ void Convert_f( const idCmdArgs &args ) {
 		ExportJK2BaseTripMine( args.Argv( 2 ) );
 		return;
 	}
+	if ( args.Argc( ) == 3 && idStr::Icmp( args.Argv( 1 ), "jk2-base-cinematic-crystal" ) == 0 ) {
+		idList<idStr> owned;
+		if ( ExportStaticMd3( args.Argv( 2 ), "models/map_objects/cinematics/crystal2.md3",
+							  "jkx_base_cinematic_crystal", &owned ) &&
+			 !ExportStaticMd3( args.Argv( 2 ), "models/map_objects/cinematics/crystal3.md3",
+							   "jkx_base_desk_crystal" ) ) {
+			for ( int i = owned.Num( ) - 1; i >= 0; --i ) {
+				if ( !fileSystem->RemoveFileChecked( owned[ i ].c_str( ) ) ) {
+					common->Warning( "q3Convert: cannot remove failed crystal asset '%s'", owned[ i ].c_str( ) );
+				}
+			}
+		}
+		return;
+	}
 	if ( args.Argc( ) == 3 && idStr::Icmp( args.Argv( 1 ), "jk2-base-crystal" ) == 0 ) {
 		ExportStaticMd3( args.Argv( 2 ), "models/map_objects/kejim/inc_mod.md3", "jkx_base_cutter_crystal" );
 		return;
@@ -5400,6 +5477,7 @@ void Convert_f( const idCmdArgs &args ) {
 		common->Printf( "q3Convert jk2-shuttle-guards <retail base directory>\n" );
 		common->Printf( "q3Convert jk2-base-security <retail base directory>\n" );
 		common->Printf( "q3Convert jk2-base-crystal <retail base directory>\n" );
+		common->Printf( "q3Convert jk2-base-cinematic-crystal <retail base directory>\n" );
 		common->Printf( "q3Convert fixed-beam-assets <retail base directory>\n" );
 		common->Printf( "q3Convert jk2-base-tripmine <retail base directory>\n" );
 		common->Printf( "q3Convert jk2-jan-crouch <retail base directory>\n" );

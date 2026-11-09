@@ -550,6 +550,7 @@ void materialPlan_t::Clear( ) {
 	sourcePolygonOffset	  = false;
 	sourceSprite		  = false;
 	sourceWaveDeform	  = false;
+	sourceCrystalReflectionUv = false;
 	sourceWaveSpread	  = 0;
 	for ( int i = 0; i < 4; ++i ) {
 		sourceWave[ i ] = 0;
@@ -766,6 +767,23 @@ bool PlanMaterial( const shaderView_t &source, int shader, const materialSetting
 		if ( stage.detail ) {
 			++plan.enabledDetailStages;
 		}
+		const bool crystalReflection =
+			kept == 0 && record->stageCount == 3 && plan.twoSided && !plan.sourceSprite && stage.environment &&
+			source.Equal( record->nameToken, "models/map_objects/kejim/crystals2" ) &&
+			strcmp( stage.image, "gfx/effects/reflection" ) == 0 && stage.blend == MATERIAL_ADD &&
+			stage.modifierCount == 1 && stage.modifiers[ 0 ].kind == materialStage_t::UV_SCALE &&
+			stage.modifiers[ 0 ].values[ 0 ] == 3 && stage.modifiers[ 0 ].values[ 1 ] == 3 && !stage.animated &&
+			!stage.video && !stage.detail && !stage.glow && !stage.depthWrite && !stage.vertexColor &&
+			!stage.inverseVertexColor && !stage.constantRgb && !stage.constantAlpha &&
+			stage.alphaTest == MATERIAL_ALPHA_NONE && stage.rgbWave.kind == materialWave_t::NONE &&
+			stage.alphaWave.kind == materialWave_t::NONE;
+		if ( crystalReflection ) {
+			// Raven projects a 2D image from the view direction. Native Q4
+			// reflection texgen expects a cube, so retain the scaled mesh UVs.
+			stage.environment			   = false;
+			plan.sourceCrystalReflectionUv = true;
+			++plan.approximations;
+		}
 		if ( stage.environment ) {
 			if ( plan.sourceSprite || kept == 0 || stage.frameCount != 1 || plan.replacedEnvironmentStages != 0 ||
 				 stage.glow || stage.vertexColor || stage.inverseVertexColor || stage.depthWrite ||
@@ -816,6 +834,15 @@ bool PlanMaterial( const shaderView_t &source, int shader, const materialSetting
 						 source.Directive( source.Stage( i )->firstDirective )->firstToken );
 		}
 		plan.stages[ kept++ ] = stage;
+	}
+	if ( plan.sourceCrystalReflectionUv &&
+		 ( kept != 3 || strcmp( plan.stages[ 1 ].image, "models/map_objects/kejim/crystals2" ) != 0 ||
+		   plan.stages[ 1 ].sourceFactor != FACTOR_DST_COLOR ||
+		   plan.stages[ 1 ].destinationFactor != FACTOR_SRC_COLOR ||
+		   strcmp( plan.stages[ 2 ].image, "models/map_objects/kejim/crystals" ) != 0 ||
+		   plan.stages[ 2 ].blend != MATERIAL_ALPHA ) ) {
+		plan.stages.Clear( );
+		return Fail( source, diagnostic, MATERIAL_UNSUPPORTED, record->nameToken );
 	}
 	plan.stages.SetNum( kept, false );
 	if ( MaterialImageCount( plan ) < 0 ) {
@@ -1067,6 +1094,9 @@ bool WriteMaterial( const shaderView_t &source, const materialPlan_t &plan, cons
 	}
 	out.Text( nativeName );
 	out.Text( "\n{\n" );
+	if ( plan.sourceCrystalReflectionUv ) {
+		out.Text( "// Raven crystal reflection uses scaled mesh UVs in this conversion.\n" );
+	}
 	if ( plan.sourceForcefield ) {
 		out.Text( "// Raven forcefield retained; gameplay reflection is not material rendering.\n" );
 	}

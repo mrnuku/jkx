@@ -128,6 +128,7 @@ struct materialPlan_t {
 	bool					sourceWater				  = false;
 	bool					sourceNoVertexShadows	  = false;
 	bool					sourceSeeThroughSort	  = false;
+	bool					sourceCrystalReflectionUv = false;
 	bool					sourcePolygonOffset		  = false;
 	bool					sourceSprite			  = false;
 	bool					sourceWaveDeform		  = false;

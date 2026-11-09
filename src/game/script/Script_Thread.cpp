@@ -746,6 +746,13 @@ void idThread::CancelJKXCinematicScope( int scope ) {
 	if ( scope == 0 ) {
 		return;
 	}
+	for ( int i = 0; i < gameLocal.num_entities; ++i ) {
+		idEntity *entity = gameLocal.entities[ i ];
+		if ( entity != NULL && entity->spawnArgs.GetBool( "jkx_roff_mover" ) &&
+			 entity->IsType( idMover::GetClassType( ) ) ) {
+			static_cast<idMover *>( entity )->CancelJKXRoff( scope );
+		}
+	}
 	for ( int i = 0; i < threadList.Num( ); ++i ) {
 		idThread *thread = threadList[ i ];
 		if ( thread->jkxCinematicScope == scope ) {

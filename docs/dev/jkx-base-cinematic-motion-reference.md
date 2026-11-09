@@ -47,6 +47,14 @@ camera cuts for stale state.
 
 ## Crystal motion
 
+The native exporter binds the two cinematic crystal models and embeds bounded
+ROFF pose samples in the moving prop. A Release fixture uses the retail models,
+motion records and relevant script instructions in an isolated room. It checks
+the joined spin, detached lowering, scripted visibility, supersession and a
+save restored during the spin outside a cinematic. The reflection pass uses
+scaled mesh UVs in place of Raven's view-dependent 2D reflection coordinates.
+The full cinematic remains unqualified.
+
 | Script byte | ICARUS command | Archive member | v2 records | Sample interval | Notetracks |
 | ---: | --- | --- | ---: | ---: | ---: |
 | 1744 | PLAY_ROFF `roff/cinematic3_crystal_rotate` | `scripts/roff/cinematic3_crystal_rotate.rof` | 60 | 50 ms | 0 |

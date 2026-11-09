@@ -65,6 +65,8 @@ const idEventDef EV_DecelTime( "decelTime", "f" );
 const idEventDef EV_MoveTo( "moveTo", "e" );
 const idEventDef EV_MoveToPos( "moveToPos", "v" );
 const idEventDef EV_JKXMoveToTag( "jkxMoveToTag", "sf", 'd' );
+static const idEventDef EV_JKXStartRoff( "jkxStartRoff", "d", 'd' );
+static const idEventDef EV_JKXRoffStatus( "jkxRoffStatus", "d", 'd' );
 const idEventDef EV_JKXMoveToTagParameter( "jkxMoveToTagParameter", "df", 'd' );
 const idEventDef EV_Move( "move", "ff" );
 const idEventDef EV_MoveAccelerateTo( "accelTo", "ff" );
@@ -118,6 +120,8 @@ CLASS_DECLARATION( idEntity, idMover )
 	EVENT( EV_MoveTo,				idMover::Event_MoveTo )
 	EVENT( EV_MoveToPos,			idMover::Event_MoveToPos )
 	EVENT( EV_JKXMoveToTag, idMover::Event_JKXMoveToTag )
+	EVENT( EV_JKXStartRoff, idMover::Event_JKXStartRoff )
+	EVENT( EV_JKXRoffStatus, idMover::Event_JKXRoffStatus )
 	EVENT( EV_JKXMoveToTagParameter, idMover::Event_JKXMoveToTagParameter )
 	EVENT( EV_Move,					idMover::Event_MoveDir )
 	EVENT( EV_MoveAccelerateTo,		idMover::Event_MoveAccelerateTo )
@@ -523,6 +527,9 @@ idMover::Think
 ================
 */
 void idMover::Think( void ) {
+	if ( spawnArgs.GetBool( "jkx_roff_active" ) ) {
+		UpdateJKXRoff( );
+	}
 	idVec3	deltaPosition;
 	float	deltaTime;
 	float	speed;
@@ -1394,6 +1401,81 @@ void idMover::Event_JKXMoveToTagParameter( int parameter, float seconds ) {
 		return;
 	}
 	Event_JKXMoveToTag( tag, seconds );
+}
+
+void idMover::CancelJKXRoff( int scope ) {
+	if ( spawnArgs.GetBool( "jkx_roff_active" ) && spawnArgs.GetInt( "jkx_roff_scope" ) == scope ) {
+		UpdateJKXRoff( );
+		spawnArgs.SetInt( "jkx_roff_active", 0 );
+		spawnArgs.SetInt( "jkx_roff_complete", 0 );
+	}
+}
+
+void idMover::UpdateJKXRoff( ) {
+	const int clip	   = spawnArgs.GetInt( "jkx_roff_clip" );
+	const int frames   = spawnArgs.GetInt( va( "jkx_roff_%d_frames", clip ) );
+	const int interval = spawnArgs.GetInt( va( "jkx_roff_%d_interval", clip ) );
+	if ( frames < 2 || frames > 64 || interval < 50 || interval > 1000 ) {
+		spawnArgs.SetInt( "jkx_roff_active", 0 );
+		return;
+	}
+	const int	duration = ( frames - 1 ) * interval;
+	const int	elapsed	 = idMath::ClampInt( 0, duration, gameLocal.time - spawnArgs.GetInt( "jkx_roff_start" ) );
+	const int	first	 = elapsed / interval;
+	const int	second	 = Min( first + 1, frames - 1 );
+	const float fraction = float( elapsed % interval ) / interval;
+	idVec3		origin;
+	origin.Lerp( spawnArgs.GetVector( va( "jkx_roff_%d_%d_pos", clip, first ) ),
+				 spawnArgs.GetVector( va( "jkx_roff_%d_%d_pos", clip, second ) ), fraction );
+	idVec3 angle;
+	angle.Lerp( spawnArgs.GetVector( va( "jkx_roff_%d_%d_ang", clip, first ) ),
+				spawnArgs.GetVector( va( "jkx_roff_%d_%d_ang", clip, second ) ), fraction );
+	origin += spawnArgs.GetVector( "jkx_roff_base_origin" );
+	angle += spawnArgs.GetVector( "jkx_roff_base_angles" );
+	SetOrigin( origin );
+	SetAngles( idAngles( angle.x, angle.y, angle.z ) );
+	if ( elapsed == duration ) {
+		spawnArgs.SetInt( "jkx_roff_active", 0 );
+		spawnArgs.SetInt( "jkx_roff_complete", 1 );
+	}
+}
+
+void idMover::Event_JKXStartRoff( int clip ) {
+	const idThread *caller = idThread::CurrentThread( );
+	if ( gameLocal.world == NULL || gameLocal.isMultiplayer || caller == NULL ||
+		 idStr::Icmp( gameLocal.world->spawnArgs.GetString( "jkx_title" ), "jk2" ) != 0 ||
+		 !spawnArgs.GetBool( "jkx_roff_mover" ) || clip < 0 || clip > 1 ||
+		 spawnArgs.GetInt( va( "jkx_roff_%d_frames", clip ) ) != ( clip == 0 ? 60 : 40 ) ||
+		 spawnArgs.GetInt( va( "jkx_roff_%d_interval", clip ) ) != 50 ) {
+		gameLocal.Warning( "JKX_ROFF_INVALID on '%s' (clip %d)", GetName( ), clip );
+		idThread::ReturnInt( 0 );
+		return;
+	}
+	if ( spawnArgs.GetBool( "jkx_roff_active" ) ) {
+		UpdateJKXRoff( );
+	}
+	const int	   token  = ( spawnArgs.GetInt( "jkx_roff_token" ) % 1000000 ) + 1;
+	const idAngles angles = GetPhysics( )->GetAxis( ).ToAngles( );
+	spawnArgs.SetInt( "jkx_roff_token", token );
+	spawnArgs.SetInt( "jkx_roff_scope", caller->GetJKXCinematicScope( ) );
+	spawnArgs.SetInt( "jkx_roff_start", gameLocal.time );
+	spawnArgs.SetInt( "jkx_roff_clip", clip );
+	spawnArgs.SetInt( "jkx_roff_active", 1 );
+	spawnArgs.SetInt( "jkx_roff_complete", 0 );
+	spawnArgs.SetVector( "jkx_roff_base_origin", GetPhysics( )->GetOrigin( ) );
+	spawnArgs.SetVector( "jkx_roff_base_angles", idVec3( angles.pitch, angles.yaw, angles.roll ) );
+	BecomeActive( TH_THINK );
+	idThread::ReturnInt( token );
+}
+
+void idMover::Event_JKXRoffStatus( int token ) {
+	if ( token <= 0 || token != spawnArgs.GetInt( "jkx_roff_token" ) ) {
+		idThread::ReturnInt( -1 );
+	} else if ( spawnArgs.GetBool( "jkx_roff_active" ) ) {
+		idThread::ReturnInt( 1 );
+	} else {
+		idThread::ReturnInt( spawnArgs.GetBool( "jkx_roff_complete" ) ? 0 : -1 );
+	}
 }
 
 void idMover::Event_JKXMoveToTag( const char *tag, float seconds ) {

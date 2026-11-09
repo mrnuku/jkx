@@ -38,6 +38,7 @@ static const idEventDef EV_JKXLoopSound( "jkxLoopSound", "s", 'd' );
 const idEventDef EV_JKXObjective( "jkxObjective", "sd", 'd' );
 const idEventDef EV_JKXSetBrushFrame( "jkxSetBrushFrame", "df", 'd' );
 const idEventDef EV_JKXSetBrushVisible( "jkxSetBrushVisible", "f", 'd' );
+static const idEventDef EV_JKXCrystalProperty( "jkxCrystalProperty", "df", 'd' );
 const idEventDef AI_JKXStartNavGoal( "jkxStartNavGoal", "s", 'd' );
 const idEventDef AI_JKXNavGoalStatus( "jkxNavGoalStatus", "s", 'd' );
 const idEventDef EV_JKXAffect( "jkxAffect", "sss" );
@@ -157,6 +158,7 @@ ABSTRACT_DECLARATION( idClass, idEntity )
 	EVENT( EV_JKXLoopSound, idEntity::Event_JKXLoopSound )
 	EVENT( EV_JKXSetBrushFrame, idEntity::Event_JKXSetBrushFrame )
 	EVENT( EV_JKXSetBrushVisible, idEntity::Event_JKXSetBrushVisible )
+	EVENT( EV_JKXCrystalProperty, idEntity::Event_JKXCrystalProperty )
 	EVENT( AI_JKXNavGoalStatus, idEntity::Event_JKXNavGoalUnsupported )
 	EVENT( EV_NumTargets,			idEntity::Event_NumTargets )
 	EVENT( EV_GetTarget,			idEntity::Event_GetTarget )
@@ -5710,6 +5712,28 @@ void idEntity::Event_JKXSetBrushFrame( int setMode, float value ) {
 	idThread::ReturnInt( 1 );
 }
 
+void idEntity::Event_JKXCrystalProperty( int property, float value ) {
+	if ( gameLocal.world == NULL || gameLocal.isMultiplayer ||
+		 idStr::Icmp( gameLocal.world->spawnArgs.GetString( "jkx_title" ), "jk2" ) != 0 ||
+		 !spawnArgs.GetBool( "jkx_cinematic_crystal" ) ||
+		 !( ( property == 0 && value == 0.25f && spawnArgs.GetBool( "jkx_roff_mover" ) ) ||
+			( property == 1 && ( value == 0.0f || value == 1.0f ) ) ) ) {
+		gameLocal.Warning( "JKX_CRYSTAL_PROPERTY_INVALID on '%s' (property %d, value %g)", GetName( ), property,
+						   value );
+		idThread::ReturnInt( 0 );
+		return;
+	}
+	if ( property == 0 ) {
+		// Raven writes to integer entityState::scale; its MD3 renderer reads modelScale instead.
+		spawnArgs.SetInt( "jkx_legacy_crystal_scale", int( value ) );
+	} else if ( value == 1.0f ) {
+		Hide( );
+	} else {
+		Show( );
+	}
+	idThread::ReturnInt( 1 );
+}
+
 void idEntity::Event_JKXSetBrushVisible( float value ) {
 	if ( gameLocal.world == NULL || gameLocal.isMultiplayer ||
 		 idStr::Icmp( gameLocal.world->spawnArgs.GetString( "jkx_title" ), "jk2" ) != 0 ||
@@ -5786,6 +5810,9 @@ void idEntity::Event_JKXAffect( const char *target, const char *callback, const 
 	const idThread *caller = idThread::CurrentThread( );
 	const int		scope  = caller != NULL ? caller->GetJKXCinematicScope( ) : 0;
 	idThread::CancelJKXAffectThread( threadName, scope );
+	if ( receiver->IsType( idMover::GetClassType( ) ) ) {
+		static_cast<idMover *>( receiver )->CancelJKXRoff( scope );
+	}
 	idThread *thread = new idThread;
 	thread->SetJKXCinematicScope( scope );
 	thread->ClearStack( );

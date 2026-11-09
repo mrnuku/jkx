@@ -962,6 +962,47 @@ static bool FormatObjective( const icarusView_t &script, const icarusInstruction
 	return true;
 }
 
+static bool FormatCrystalProperty( const icarusView_t &script, const icarusInstruction_t &instruction,
+								   const char *field, const scriptBlock_t *blocks, int count, char ( &line )[ 384 ],
+								   bool taskBody ) {
+	if ( field == NULL || instruction.memberCount != 2 ) {
+		return false;
+	}
+	const scriptBlock_t *receiver = NULL;
+	for ( int i = 0; i < count; ++i ) {
+		const scriptBlock_t &block = blocks[ i ];
+		if ( block.opcode == ICARUS_AFFECT && instruction.offset >= block.begin && instruction.offset < block.end &&
+			 ( receiver == NULL || block.begin > receiver->begin ) ) {
+			receiver = &block;
+		}
+	}
+	if ( receiver == NULL ) {
+		return false;
+	}
+	const bool moving = AsciiEqual( receiver->name, "cinematic3_crystal" );
+	if ( !moving && !AsciiEqual( receiver->name, "cin3_deskcrystal" ) ) {
+		return false;
+	}
+	icarusMember_t operand;
+	if ( !script.ReadMember( instruction, 1, operand ) ) {
+		return false;
+	}
+	if ( moving && AsciiEqual( field, "set_scale" ) && operand.type == 6 && operand.length == 4 &&
+		 ReadU32( operand.data ) == 0x3e800000u ) {
+		idStr::snPrintf( line, sizeof( line ), "\tif ( !owner.jkxCrystalProperty( 0, 0.250 ) ) { return%s; }\n",
+						 taskBody ? " 0" : "" );
+		return true;
+	}
+	const char *invisible = operand.Text( );
+	if ( AsciiEqual( field, "set_invisible" ) && invisible != NULL &&
+		 ( AsciiEqual( invisible, "true" ) || AsciiEqual( invisible, "false" ) ) ) {
+		idStr::snPrintf( line, sizeof( line ), "\tif ( !owner.jkxCrystalProperty( 1, %d ) ) { return%s; }\n",
+						 AsciiEqual( invisible, "true" ) ? 1 : 0, taskBody ? " 0" : "" );
+		return true;
+	}
+	return false;
+}
+
 static bool FormatBrushSet( const icarusView_t &script, const icarusInstruction_t &instruction, const char *field,
 							char ( &line )[ 384 ], bool taskBody ) {
 	if ( field == NULL || instruction.memberCount != 2 ) {
@@ -1080,6 +1121,30 @@ static bool IsAttenuatedVoiceChannel( const char *channel ) {
 
 static bool IsVoiceChannel( const char *channel ) {
 	return channel != NULL && ( AsciiEqual( channel, "chan_voice" ) || IsAttenuatedVoiceChannel( channel ) );
+}
+
+static int RoffClipIndex( const icarusView_t &script, const icarusInstruction_t &instruction ) {
+	icarusMember_t type;
+	icarusMember_t path;
+	if ( instruction.opcode != 48 || instruction.flags != 0 || instruction.memberCount != 2 ||
+		 !script.ReadMember( instruction, 0, type ) || type.Text( ) == NULL ||
+		 !AsciiEqual( type.Text( ), "play_roff" ) || !script.ReadMember( instruction, 1, path ) ||
+		 path.Text( ) == NULL ) {
+		return -1;
+	}
+	if ( AsciiEqual( path.Text( ), "roff/cinematic3_crystal_rotate" ) ) {
+		return 0;
+	}
+	if ( AsciiEqual( path.Text( ), "roff/cinematic3_crystal_lower" ) ) {
+		return 1;
+	}
+	return -1;
+}
+
+static bool IsSingleRoffTask( const icarusView_t &script, const scriptBlock_t &task ) {
+	icarusInstruction_t play;
+	return script.ReadInstruction( task.begin, play ) && play.nextOffset == task.end &&
+		   RoffClipIndex( script, play ) >= 0;
 }
 
 static bool IsVoiceOnlyTask( const icarusView_t &script, const scriptBlock_t &task ) {
@@ -1339,6 +1404,9 @@ static bool WriteIcarusBody( const icarusView_t &script, const char *stem, idFil
 									 stem, taskBlock.offset );
 				}
 				offset = wait.nextOffset;
+			} else if ( IsSingleRoffTask( script, taskBlock ) ) {
+				idStr::snPrintf( line, sizeof( line ), "\tif ( !jkx_icarus_%s_task_%d( owner, 0 ) ) { return; }\n",
+								 stem, taskBlock.offset );
 			} else if ( IsVoiceThenLoopTask( script, taskBlock ) ) {
 				idStr::snPrintf( line, sizeof( line ), "\tthread jkx_icarus_%s_task_%d( owner, 1 );\n", stem,
 								 taskBlock.offset );
@@ -1359,6 +1427,20 @@ static bool WriteIcarusBody( const icarusView_t &script, const char *stem, idFil
 									 taskBlock.offset, stem, taskBlock.offset );
 				}
 			}
+		} else if ( instruction.opcode == 48 ) { // ICARUS PLAY.
+			const int clipIndex = RoffClipIndex( script, instruction );
+			if ( !taskBody || clipIndex < 0 ) {
+				return false;
+			}
+			idStr::snPrintf( line, sizeof( line ),
+							 "\tfloat jkxMotion%d = owner.jkxStartRoff( %d );\n"
+							 "\tif ( jkxMotion%d <= 0 ) { return 0; }\n"
+							 "\tif ( jkxWaitVoice ) {\n"
+							 "\t\twhile ( !!owner && owner.jkxRoffStatus( jkxMotion%d ) > 0 ) { sys.waitFrame(); }\n"
+							 "\t\tif ( !owner || owner.jkxRoffStatus( jkxMotion%d ) < 0 ) { return 0; }\n"
+							 "\t}\n",
+							 instruction.offset, clipIndex, instruction.offset, instruction.offset,
+							 instruction.offset );
 		} else if ( instruction.opcode == ICARUS_CAMERA ) {
 			if ( CameraCommand( script, instruction ) == 0x42780000u ) { // Raven camera enable (62).
 				icarusInstruction_t fade;
@@ -1492,6 +1574,7 @@ static bool WriteIcarusBody( const icarusView_t &script, const char *stem, idFil
 								 taskBody ? " 0" : "" );
 			} else if ( !FormatActorSet( script, instruction, fieldName, line, taskBody ) &&
 						!FormatBrushSet( script, instruction, fieldName, line, taskBody ) &&
+						!FormatCrystalProperty( script, instruction, fieldName, blocks, count, line, taskBody ) &&
 						!FormatObjective( script, instruction, fieldName, line, taskBody ) &&
 						!FormatLookTarget( script, instruction, fieldName, line, taskBody ) &&
 						!FormatCameraGroupSet( script, instruction, fieldName, line, taskBody ) &&
@@ -1647,7 +1730,10 @@ static bool WriteIcarusLinkedScript( const icarusView_t &script, const char *ste
 					   "scriptEvent void jkxUse( string target, string source );\n#endif\n"
 					   "#ifndef JKX_NATIVE_MOVER_EVENT\n#define JKX_NATIVE_MOVER_EVENT\n"
 					   "scriptEvent float jkxMoveToTag( string tag, float seconds );\n"
-					   "scriptEvent float jkxMoveToTagParameter( float parameter, float seconds );\n#endif\n"
+					   "scriptEvent float jkxMoveToTagParameter( float parameter, float seconds );\n"
+					   "scriptEvent float jkxStartRoff( float clip );\n"
+					   "scriptEvent float jkxRoffStatus( float token );\n"
+					   "scriptEvent float jkxCrystalProperty( float property, float value );\n#endif\n"
 					   "#ifndef JKX_NATIVE_REMOVE_EVENT\n#define JKX_NATIVE_REMOVE_EVENT\n"
 					   "scriptEvent void jkxRemove( string target, string source );\n#endif\n"
 					   "#ifndef JKX_NATIVE_FLOAT_VAR_EVENT\n#define JKX_NATIVE_FLOAT_VAR_EVENT\n"

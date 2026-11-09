@@ -3,6 +3,7 @@
 #define __Q3_CONVERTER_MAP_H__
 #include "Q3Geometry.h"
 #include "Q3Entities.h"
+#include "Q3Roff.h"
 class idFile;
 
 namespace q3converter {
@@ -102,6 +103,9 @@ struct mapScriptRunner_t {
 	int				 fixedBeamWait;
 	int				 fixedBeamRandom;
 	bool  scriptedMover;
+	idList<roffClip_t> scriptedRoffs;
+	bool			   cinematicCrystal;
+	float			   cinematicCrystalYaw;
 	char			 scriptedModel[ 128 ];
 	char			 scriptedModelParms[ 2 ][ 64 ];
 	float			 scriptedModelBounds[ 2 ][ 3 ];
