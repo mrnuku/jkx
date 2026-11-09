@@ -2341,8 +2341,11 @@ area meshes are outside the current import path.
   Normal-route traversal and crystal-specific explosion effects remain open.
   The cutter shutdown now has a nonsolid native model-switch target for source
   entity 146. Export both retail states with `q3Convert jk2-base-cutter-machine`
-  before converting Base. The cutter's visual transition and save/load still
-  need retail runtime verification.
+  before converting Base. A Release diagnostic added the emitted point entity
+  to the existing compiled retail scene. Placing Kyle inside the authored
+  touch brush switched to the used model. After saving, a diagnostic use
+  switched back to the original model, and loading restored the used model.
+  The normal route through the cutter room remains unqualified.
   The post-crystal trigger now has native one-shot Stormtrooper spawners that
   retain their source positions, facing and difficulty exclusions. The Release
   converter fixture covers the emitted spawn fields. A fresh retail export
