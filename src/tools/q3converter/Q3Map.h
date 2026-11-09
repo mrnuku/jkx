@@ -53,6 +53,9 @@ struct mapScriptRunner_t {
 	bool  triggerNPCOnly;
 	char  triggerNPCName[ 128 ];
 	bool  triggerCallback;
+	bool  janActor;
+	bool  janCinematic;
+	float janYaw;
 	int	  navGoalSize;
 	float navGoalRadius;
 	bool  navGoalSolidOK;

@@ -1960,8 +1960,13 @@ profiles where appropriate; no wholesale merge or unmeasured lighting reset.
   A Release fixture routed a native AI using Jan's retail mesh, skin,
   idle, walk and run. The model bound the synthetic root to the legs
   channel and used the authored Jan walk/run speeds of 55/200 units per
-  second. The actor reached the fixture navgoal. Kejim map placement,
-  Jan's mission behavior and visual qualification remain open.
+  second. The actor reached the fixture navgoal. Kejim Post gameplay
+  entity 347 now binds the packaged SDK actor when all four converted
+  assets are available. The retail scene compiled with shadowOpt 1 and
+  Jan spawned at her authored location in the Release runtime. After
+  diagnostic placement inside trigger 177, her contact enabled the
+  lift. The normal approach, Jan's exit script, death-target dispatch,
+  cinematic duplicate and visual qualification remain open.
   The updated retail Post scene compiled 182 bound materials and all
   three tripmine-switch destination collision models. In the loaded
   scene, developer activation of `q3_trigger_304` switched both panels

@@ -1,0 +1,18 @@
+model jkx_jan_model {
+	mesh models/q3convert/jkx_jan.md5mesh
+	channel legs ( *jkx_origin )
+	anim idle models/q3convert/jkx_jan_idle.md5anim
+	anim walk models/q3convert/jkx_jan_walk.md5anim
+	anim run models/q3convert/jkx_jan_run.md5anim
+}
+
+entityDef jkx_jan {
+	"spawnclass" "idAI"
+	"model" "jkx_jan_model"
+	"use_aas" "aas32"
+	"health" "100"
+	"team" "0"
+	"mins" "-16 -16 0"
+	"maxs" "16 16 64"
+	"ignoreEnemies" "1"
+}
