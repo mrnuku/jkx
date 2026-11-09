@@ -2227,8 +2227,9 @@ area meshes are outside the current import path.
   The diagnostic activated the relay directly. Native watch targets preserve
   identity across save/load. With `trip1` present, the retail converter bound
   the first officer and two standing guards to their original watch callback.
-  The callback's in-game check and detonation presentation remain open.
-  The full encounter is unqualified.
+  A Release retail-map diagnostic confirmed all three actors acquired the
+  same mine and set all four behavior flags. Detonation presentation and the
+  full encounter route remain open.
   Flagless JK2 brush triggers preserve player and NPC touch eligibility,
   optional actor aliases and one-shot dispatch. The native export fixture
   covers the Base cinematic entrance trigger. Its downstream cinematic
