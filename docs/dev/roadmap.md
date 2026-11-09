@@ -2120,7 +2120,14 @@ profiles where appropriate; no wholesale merge or unmeasured lighting reset.
   fixture covers the marker serialization. The two cockpit loops export as
   native positional speakers with their original samples, origins and cleanup
   aliases. The first loop's randomized callback is reported as deferred.
-  Hologram receivers and full-map playback remain open.
+  A Release conversion of retail Post verified both actor aliases and authored
+  positions, then compiled the resulting map with `shadowOpt 1` without a
+  leak. A quiet runtime probe reached the player spawn and executed skip
+  cleanup. That export preceded the speaker bindings. The skip runner reached
+  its `run_start_level` use, but the converter had deferred that runner at
+  `SET_LOCKYAW "off"`. The startup script also reported unresolved `st_guard1`
+  and `st_guard2` actors. Hologram receivers, the startup handoff and full-map
+  playback remain open.
   The native converter now validates and exports the opening RoQs. The
   Release fixture verified byte-identical 512×512 exports with 341 crawl
   frames and 436 bridge frames at 30 fps. Truncated and invalid headers
