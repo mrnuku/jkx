@@ -1994,8 +1994,12 @@ profiles where appropriate; no wholesale merge or unmeasured lighting reset.
   passed. The native JKX weapon class now drives the sweep from the hilt
   socket during its attack state and accepts literal offense ranks zero
   and one from translated scripts. The Windows Release module builds and
-  the isolated test room compiles. Live damage and save checks, Kyle's
-  retail attack animations and pickup, defense and throw remain open.
+  the isolated test room compiles. An opt-in torso slash now uses Kyle's
+  retail BOTH_A1_T__B_ clip and drives the native hilt socket through the
+  converted hand transform. The isolated Release room verified hand motion,
+  zero damage at rank zero and one 40-point hit during a rank-one slash.
+  Campaign loadout, windup and recovery, pickup, defense, throw and
+  mid-swing save qualification remain open.
   Frame-enabled usable brushes now run
   translated activation callbacks and dispatch their linked output. The
   Release fixture activated a panel twice and verified callback counts,

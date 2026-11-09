@@ -67,11 +67,16 @@ entityDef jkx_saber_fixture_damage {{
 	"damage" "40"
 }}
 
+entityDef jkx_saber_fixture_view {{
+	"viewoffset" "0 0 0"
+}}
+
 entityDef weapon_jkx_saber_fixture {{
 	"weaponclass" "rvWeaponJKXSaber"
 	"model_view" "jkx_saber_fixture_hilt"
 	"model_world" "jkx_saber_fixture_hilt"
 	"joint_attach" "{args.attach}"
+	"def_viewStyle" "jkx_saber_fixture_view"
 	"ammoRequired" "0"
 	"clipSize" "0"
 	"saber_flash_joint" "ModView internal default"

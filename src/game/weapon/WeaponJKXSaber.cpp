@@ -6,7 +6,9 @@ class rvWeaponJKXSaber : public rvWeapon {
 public:
 	CLASS_PROTOTYPE( rvWeaponJKXSaber );
 
+	~rvWeaponJKXSaber( ) override;
 	void Spawn( );
+	void Think( ) override;
 	void CleanupWeapon( ) override;
 	void Save( idSaveGame *savefile ) const;
 	void Restore( idRestoreGame *savefile );
@@ -14,6 +16,8 @@ public:
 private:
 	int OffenseRank( ) const;
 	bool ReadBladeSocket( idVec3 &origin, idMat3 &axis );
+	bool UpdateHandMount( );
+	void StopSwing( );
 	stateResult_t State_Raise( const stateParms_t &parms );
 	stateResult_t State_Lower( const stateParms_t &parms );
 	stateResult_t State_Idle( const stateParms_t &parms );
@@ -21,6 +25,8 @@ private:
 	CLASS_STATES_PROTOTYPE( rvWeaponJKXSaber );
 
 	jkx::saberOffense_t swing;
+	int					actorAttack	   = 0;
+	bool				handMountReady = false;
 };
 
 CLASS_DECLARATION( rvWeapon, rvWeaponJKXSaber )
@@ -33,20 +39,43 @@ STATE( "Idle", rvWeaponJKXSaber::State_Idle )
 STATE( "Fire", rvWeaponJKXSaber::State_Fire )
 END_CLASS_STATES
 
+rvWeaponJKXSaber::~rvWeaponJKXSaber( ) {
+	StopSwing( );
+}
+
 void rvWeaponJKXSaber::Spawn( ) {
 	SetState( "Raise", 0 );
 }
 
 void rvWeaponJKXSaber::CleanupWeapon( ) {
+	StopSwing( );
+}
+
+void rvWeaponJKXSaber::Think( ) {
+	handMountReady = UpdateHandMount( );
+	rvWeapon::Think( );
+}
+
+void rvWeaponJKXSaber::StopSwing( ) {
 	swing.Cancel( );
+	if ( actorAttack != 0 && owner != NULL ) {
+		owner->StopJKXSaberAttackPose( actorAttack );
+	}
+	actorAttack = 0;
 }
 
 void rvWeaponJKXSaber::Save( idSaveGame *savefile ) const {
 	swing.Save( *savefile );
+	if ( spawnArgs.FindKey( "saber_player_attack" ) != NULL ) {
+		savefile->WriteInt( actorAttack );
+	}
 }
 
 void rvWeaponJKXSaber::Restore( idRestoreGame *savefile ) {
 	swing.Restore( *savefile );
+	if ( spawnArgs.FindKey( "saber_player_attack" ) != NULL ) {
+		savefile->ReadInt( actorAttack );
+	}
 }
 
 int rvWeaponJKXSaber::OffenseRank( ) const {
@@ -57,9 +86,30 @@ int rvWeaponJKXSaber::OffenseRank( ) const {
 	return owner->spawnArgs.GetInt( "jkx_saber_offense" );
 }
 
+bool rvWeaponJKXSaber::UpdateHandMount( ) {
+	if ( !spawnArgs.FindKey( "saber_player_attack" ) ) {
+		return true; // The isolated hilt animation fixture uses its SDK mount.
+	}
+	idAnimatedEntity *hilt = GetWorldModel( );
+	idVec3			  handOrigin;
+	idMat3			  handAxis;
+	if ( hilt == NULL || hilt->GetBindMaster( ) != owner || hilt->GetBindJoint( ) == INVALID_JOINT ||
+		 !spawnArgs.GetVector( "saber_hand_origin", NULL, handOrigin ) ||
+		 !spawnArgs.GetMatrix( "saber_hand_axis", NULL, handAxis ) ) {
+		return false;
+	}
+	// The retail JK2 hilt's *parent is identity. These are the converted
+	// *r_hand coordinates relative to the native joint_attach bone.
+	hilt->GetPhysics( )->SetOrigin( handOrigin );
+	hilt->GetPhysics( )->SetAxis( handAxis );
+	hilt->UpdateVisuals( );
+	return true;
+}
+
 bool rvWeaponJKXSaber::ReadBladeSocket( idVec3 &origin, idMat3 &axis ) {
 	idAnimatedEntity *hilt = GetWorldModel( );
-	if ( hilt == NULL || hilt->GetBindMaster( ) != owner || hilt->IsHidden( ) || worldAnimator == NULL ) {
+	if ( !handMountReady || hilt == NULL || hilt->GetBindMaster( ) != owner || hilt->IsHidden( ) ||
+		 worldAnimator == NULL ) {
 		return false;
 	}
 	const char		   *socket = spawnArgs.GetString( "saber_flash_joint" );
@@ -86,7 +136,7 @@ stateResult_t rvWeaponJKXSaber::State_Raise( const stateParms_t &parms ) {
 
 stateResult_t rvWeaponJKXSaber::State_Lower( const stateParms_t &parms ) {
 	if ( parms.stage == 0 ) {
-		swing.Cancel( );
+		StopSwing( );
 		SetStatus( WP_LOWERING );
 		SetStatus( WP_HOLSTERED );
 		return SRESULT_STAGE( 1 );
@@ -122,7 +172,7 @@ stateResult_t rvWeaponJKXSaber::State_Idle( const stateParms_t &parms ) {
 
 stateResult_t rvWeaponJKXSaber::State_Fire( const stateParms_t &parms ) {
 	if ( wsfl.lowerWeapon ) {
-		swing.Cancel( );
+		StopSwing( );
 		SetState( "Lower", 0 );
 		return SRESULT_DONE;
 	}
@@ -130,7 +180,7 @@ stateResult_t rvWeaponJKXSaber::State_Fire( const stateParms_t &parms ) {
 	idVec3	  origin;
 	idMat3	  axis;
 	if ( !jkx::SaberOffenseSupported( rank ) || !ReadBladeSocket( origin, axis ) ) {
-		swing.Cancel( );
+		StopSwing( );
 		// Wait for release after a missing asset so held attack cannot churn states.
 		if ( wsfl.attack ) {
 			return SRESULT_WAIT;
@@ -139,27 +189,38 @@ stateResult_t rvWeaponJKXSaber::State_Fire( const stateParms_t &parms ) {
 		return SRESULT_DONE;
 	}
 	const char *damage = spawnArgs.GetString( "def_damage" );
+	const bool	authored	   = spawnArgs.FindKey( "saber_player_attack" ) != NULL;
+	idAnimator *attackAnimator = authored ? owner->GetAnimator( ) : worldAnimator;
+	const int	attackChannel  = authored ? ANIMCHANNEL_TORSO : ANIMCHANNEL_ALL;
 	if ( parms.stage == 0 ) {
-		const int worldAttack = worldAnimator->GetAnim( "attack" );
-		const int duration	  = worldAttack != 0 ? worldAnimator->AnimLength( worldAttack ) : 0;
-		if ( !wsfl.attack || damage[ 0 ] == '\0' || !swing.Begin( rank, gameLocal.time, duration ) ) {
+		const char *clip	 = authored ? spawnArgs.GetString( "saber_player_attack" ) : "attack";
+		const int	attack	 = attackAnimator != NULL ? attackAnimator->GetAnim( clip ) : 0;
+		const int	duration = attack != 0 ? attackAnimator->AnimLength( attack ) : 0;
+		if ( !wsfl.attack || damage[ 0 ] == '\0' || !swing.Begin( rank, gameLocal.time, duration ) ||
+			 ( authored && !owner->StartJKXSaberAttackPose( attack ) ) ) {
+			StopSwing( );
 			if ( wsfl.attack ) {
 				return SRESULT_WAIT;
 			}
 			SetState( "Idle", 0 );
 			return SRESULT_DONE;
 		}
-		worldAnimator->PlayAnim( ANIMCHANNEL_ALL, worldAttack, gameLocal.time, 0 );
-		const int viewAttack = viewAnimator != NULL ? viewAnimator->GetAnim( "attack" ) : 0;
-		if ( viewAttack != 0 ) {
-			viewAnimator->PlayAnim( ANIMCHANNEL_ALL, viewAttack, gameLocal.time, 0 );
+		if ( authored ) {
+			actorAttack = attack;
+		} else {
+			worldAnimator->PlayAnim( attackChannel, attack, gameLocal.time, 0 );
+			const int viewAttack = viewAnimator != NULL ? viewAnimator->GetAnim( "attack" ) : 0;
+			if ( viewAttack != 0 ) {
+				viewAnimator->PlayAnim( ANIMCHANNEL_ALL, viewAttack, gameLocal.time, 0 );
+			}
 		}
 		StartSound( "snd_swing", SND_CHANNEL_WEAPON, 0, false, NULL );
 		return SRESULT_STAGE( 1 );
 	}
-	const idAnimBlend *animation = worldAnimator->CurrentAnim( ANIMCHANNEL_ALL );
-	if ( animation == NULL || gameLocal.time >= animation->GetEndTime( ) ) {
-		swing.Cancel( );
+	const idAnimBlend *animation = attackAnimator != NULL ? attackAnimator->CurrentAnim( attackChannel ) : NULL;
+	if ( animation == NULL || gameLocal.time >= animation->GetEndTime( ) ||
+		 ( authored && animation->AnimNum( ) != actorAttack ) ) {
+		StopSwing( );
 		SetState( "Idle", 0 );
 		return SRESULT_DONE;
 	}
