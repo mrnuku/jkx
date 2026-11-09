@@ -2817,8 +2817,14 @@ area meshes are outside the current import path.
   the direct light submitted 11 interaction surfaces and 20 shadow surfaces.
   The untagged-light toggle removed and restored it. No bake-only source was
   reported in that gameplay view. This establishes the gameplay role for
-  the sampled light. Grid capture, recipe generation, visual comparison and
-  the Bespin performance target remain open for this layout path.
+  the sampled light. A Release OpenGL comparison then baked three otherwise
+  identical sealed rooms at six probes each. The direct-only ambient atlas
+  matched the unlit control byte for byte after RGB decoding. A bake-only
+  light at the same origin and intensity changed the atlas. The retail
+  gameplay toggle also passed with that same rebuilt renderer DLL. Earlier
+  client-only builds had loaded a stale DLL, which admitted the direct light
+  into the capture. A retail full-map bake, recipe generation, visual
+  comparison and the Bespin performance target remain open.
   `q3Convert surface-refresh` regenerates world projectors and attenuation
   textures by BSP surface ID in a separate candidate namespace. A Release
   fixture verified unchanged geometry and source assets, matching no-trim
