@@ -2349,6 +2349,10 @@ area meshes are outside the current import path.
   Kyle took five points per hit, dropping from 100 to 75 and then 50 health.
   The diagnostic used position commands between lanes. The full approach
   from mission spawn and a continuous fight through the passage remain open.
+  The converter also maps the pod encounter's `target_delay` (Base source
+  38) to a native relay from `podenemies` to `trig_field2`. A Release fixture
+  using the retail entity record confirmed a four-second activation delay
+  with no cooldown. The full pod encounter and its actor chain remain open.
   The installed crystal scripts translate their authored -128 and -64 unit
   offsets and switch the runner from disabled to its alternate callback.
   An isolated Release fixture verified disabled input, delayed rearming and
