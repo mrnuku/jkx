@@ -940,14 +940,38 @@ bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, cons
 			out.Text( "\"\n\"jkx_source_script_targetname\" \"" );
 			out.Text( runner.scriptTargetName );
 			out.Text( "\"\n\"jkx_seat_bone\" \"" );
-			out.Text( runner.emplacedSeatBone );
+			out.Text( runner.emplacedSeat.bone );
 			out.Text( "\"\n\"jkx_inactive\" \"" );
 			out.Text( runner.inactive ? "1" : "0" );
 			out.Text( "\"\n\"angle\" \"" );
 			out.Scalar( runner.emplacedYaw );
 			out.Text( "\"\n" );
 			out.VectorKey( "origin", runner.origin );
-			out.VectorKey( "jkx_seat_offset", runner.emplacedSeatOffset );
+			out.VectorKey( "jkx_seat_offset", runner.emplacedSeat.offset );
+			const char *const boneKeys[]   = { "jkx_muzzle1_bone", "jkx_muzzle2_bone" };
+			const char *const offsetKeys[] = { "jkx_muzzle1_offset", "jkx_muzzle2_offset" };
+			const char *const axisKeys[]   = { "jkx_muzzle1_axis", "jkx_muzzle2_axis" };
+			for ( int muzzle = 0; muzzle < 2; ++muzzle ) {
+				const mapEmplacedTag_t &tag = runner.emplacedMuzzles[ muzzle ];
+				out.Text( "\"" );
+				out.Text( boneKeys[ muzzle ] );
+				out.Text( "\" \"" );
+				out.Text( tag.bone );
+				out.Text( "\"\n" );
+				out.VectorKey( offsetKeys[ muzzle ], tag.offset );
+				out.Text( "\"" );
+				out.Text( axisKeys[ muzzle ] );
+				out.Text( "\" \"" );
+				for ( int axis = 0; axis < 3; ++axis ) {
+					for ( int component = 0; component < 3; ++component ) {
+						if ( axis != 0 || component != 0 ) {
+							out.Text( " " );
+						}
+						out.Scalar( tag.axis[ axis ][ component ] );
+					}
+				}
+				out.Text( "\"\n" );
+			}
 			out.Text( "}\n" );
 			continue;
 		}

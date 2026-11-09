@@ -959,8 +959,8 @@ static int NavGoalSize( const entityView_t &entities, const entityString_t &clas
 }
 
 // A converted chair is shared by every mounted emplacement in a scene.
-static bool ReadEmplacedSeat( assetSet_t &assets, uint64_t available, uint64_t &work, glaBone_t &bone,
-							  ravenRigidTag_t &tag ) {
+static bool ReadEmplacedTags( assetSet_t &assets, uint64_t available, uint64_t &work,
+							  mapEmplacedTag_t ( &tags )[ 3 ] ) {
 	const int maximumInput = 1024 * 1024;
 	if ( available < 4u * maximumInput || work < 4u * maximumInput ||
 		 fileSystem->ReadFile( "models/q3convert/jkx_turret_chair.md5mesh", NULL ) <= 0 ||
@@ -987,13 +987,52 @@ static bool ReadEmplacedSeat( assetSet_t &assets, uint64_t available, uint64_t &
 		 !mesh.Open( meshBytes.Ptr( ), meshBytes.Num( ), skeleton, limits ) ) {
 		return false;
 	}
+	char		animation[ 512 ];
+	const idStr animationMember = idStr( mesh.AnimationPath( ) ) + ".gla";
+	if ( !archiveView_t::Normalize( animationMember.c_str( ), animation ) ||
+		 idStr::Icmp( animation, skeletonRef.name ) != 0 ) {
+		return false;
+	}
+	const char *const names[]	= { "*seat", "*flash01", "*flash02" };
+	bool			  seen[ 3 ] = { };
 	for ( int i = 0; i < mesh.SurfaceCount( ); ++i ) {
 		glmSurface_t surface;
-		if ( mesh.ReadSurface( i, surface ) && idStr::Icmp( surface.name, "*seat" ) == 0 ) {
-			return ReadRavenRigidTag( mesh, skeleton, i, tag ) && skeleton.ReadBone( tag.bone, bone );
+		if ( !mesh.ReadSurface( i, surface ) ) {
+			return false;
+		}
+		for ( int index = 0; index < 3; ++index ) {
+			if ( idStr::Icmp( surface.name, names[ index ] ) != 0 ) {
+				continue;
+			}
+			ravenRigidTag_t sourceTag;
+			glaBone_t		sourceBone;
+			if ( seen[ index ] || !ReadRavenRigidTag( mesh, skeleton, i, sourceTag ) ||
+				 !skeleton.ReadBone( sourceTag.bone, sourceBone ) ) {
+				common->Warning( "q3Convert: invalid or duplicate chair tag '%s'", names[ index ] );
+				return false;
+			}
+			mapEmplacedTag_t &tag = tags[ index ];
+			idStr::Copynz( tag.bone, sourceBone.name, sizeof( tag.bone ) );
+			for ( int axis = 0; axis < 3; ++axis ) {
+				if ( !( sourceTag.origin[ axis ] >= -1000000 && sourceTag.origin[ axis ] <= 1000000 ) ) {
+					return false;
+				}
+				tag.offset[ axis ] = float( sourceTag.origin[ axis ] );
+				for ( int component = 0; component < 3; ++component ) {
+					tag.axis[ axis ][ component ] = float( sourceTag.axis[ axis ][ component ] );
+				}
+			}
+			seen[ index ] = true;
+			break;
 		}
 	}
-	return false;
+	for ( int index = 0; index < 3; ++index ) {
+		if ( !seen[ index ] ) {
+			common->Warning( "q3Convert: missing chair tag '%s'", names[ index ] );
+			return false;
+		}
+	}
+	return true;
 }
 
 static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, uint64_t available, uint64_t &work,
@@ -1018,10 +1057,9 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 	int					  usableCount	 = 0;
 	int					  janCount		 = 0;
 	int					  navGoalCount	 = 0;
-	bool				  checkedEmplacedSeat = false;
-	bool				  haveEmplacedSeat	  = false;
-	glaBone_t			  emplacedSeatBone;
-	ravenRigidTag_t		  emplacedSeat;
+	bool				  checkedEmplacedTags = false;
+	bool				  haveEmplacedTags	  = false;
+	mapEmplacedTag_t	  emplacedTags[ 3 ];
 	for ( int index = 0; index < entities.Count( ); ++index ) {
 		const uint64_t lookup = uint64_t( entities.Entity( index )->pairCount ) * 10 + 1;
 		if ( lookup > work ) {
@@ -1089,12 +1127,11 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 			continue;
 		}
 		if ( emplaced ) {
-			if ( !checkedEmplacedSeat ) {
-				checkedEmplacedSeat = true;
-				haveEmplacedSeat	= ReadEmplacedSeat( assets, available - entities.MemoryBytes( ), work,
-														emplacedSeatBone, emplacedSeat );
+			if ( !checkedEmplacedTags ) {
+				checkedEmplacedTags = true;
+				haveEmplacedTags = ReadEmplacedTags( assets, available - entities.MemoryBytes( ), work, emplacedTags );
 			}
-			if ( !haveEmplacedSeat || flags > 1 || callback[ 0 ] != '\0' || runner.delay != 0 || runner.wait != 0 ||
+			if ( !haveEmplacedTags || flags > 1 || callback[ 0 ] != '\0' || runner.delay != 0 || runner.wait != 0 ||
 				 !entities.Scalar( index, "angle", runner.emplacedYaw, found ) ) {
 				common->Warning(
 					"q3Convert: deferred mounted gun %d (missing chair assets or unsupported source fields)", index );
@@ -1102,10 +1139,9 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 			}
 			runner.emplacedGun = true;
 			runner.inactive	   = flags == 1;
-			idStr::Copynz( runner.emplacedSeatBone, emplacedSeatBone.name, sizeof( runner.emplacedSeatBone ) );
-			for ( int component = 0; component < 3; ++component ) {
-				runner.emplacedSeatOffset[ component ] = float( emplacedSeat.origin[ component ] );
-			}
+			runner.emplacedSeat			= emplacedTags[ 0 ];
+			runner.emplacedMuzzles[ 0 ] = emplacedTags[ 1 ];
+			runner.emplacedMuzzles[ 1 ] = emplacedTags[ 2 ];
 			runners.entries.Append( runner );
 			continue;
 		}
