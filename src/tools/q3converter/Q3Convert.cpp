@@ -1033,7 +1033,11 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 		const bool			  checkpoint  = classname != NULL && entities.Equal( *classname, "target_autosave" );
 		const bool			  triggerOnce = classname != NULL && entities.Equal( *classname, "trigger_once" );
 		const bool trigger = triggerOnce || ( classname != NULL && entities.Equal( *classname, "trigger_multiple" ) );
-		const bool			  usable  = classname != NULL && entities.Equal( *classname, "func_usable" );
+		const bool			  frameStatic = classname != NULL && entities.Equal( *classname, "func_static" ) &&
+											entities.Find( index, "script_targetname" ) != NULL &&
+											entities.Find( index, "endframe" ) != NULL &&
+											entities.Find( index, "usescript" ) == NULL;
+		const bool usable = ( classname != NULL && entities.Equal( *classname, "func_usable" ) ) || frameStatic;
 		const bool			  door	  = classname != NULL && entities.Equal( *classname, "func_door" );
 		const bool			  breakable = classname != NULL && entities.Equal( *classname, "func_breakable" );
 		const int			  doorCrusher = 4;
@@ -1155,7 +1159,7 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 		if ( usable || door || breakable || scriptedMover ) {
 			char modelName[ 32 ];
 			if ( ( int( flags ) & ~( door ? doorCrusher | doorLocked : ( breakable ? 32 : 1 ) ) ) != 0 ||
-				 ( !usable && callback[ 0 ] != '\0' ) ||
+				 ( frameStatic && flags != 0 ) || ( !usable && callback[ 0 ] != '\0' ) ||
 				 ( usable && runner.targetName[ 0 ] == '\0' && runner.scriptTargetName[ 0 ] == '\0' ) ||
 				 ( !scriptedMover &&
 				   ( runner.origin[ 0 ] != 0 || runner.origin[ 1 ] != 0 || runner.origin[ 2 ] != 0 ) ) ||
