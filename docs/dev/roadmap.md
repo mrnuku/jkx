@@ -1936,8 +1936,11 @@ profiles where appropriate; no wholesale merge or unmeasured lighting reset.
   packed local poses without copying the frame pool. Format and
   packing references are Raven/OpenJK mdx_format.h and matcomp.cpp
   at 260c59c2907187af555a676fe0cc798893bf7757. The retail humanoid bank
-  referenced by Jan passed all 72 bones and 17,278 frames. GLM mesh
-  conversion, native animation export and actor integration remain open.
+  referenced by Jan passed all 72 bones and 17,278 frames. Her GLM also
+  passed 83 surfaces across four LODs, including hierarchy, vertex,
+  triangle and bone-reference checks. The reader exposes LOD0 for
+  native export. MD5 mesh and animation export and actor integration
+  remain open.
   The updated retail Post scene compiled 182 bound materials and all
   three tripmine-switch destination collision models. In the loaded
   scene, developer activation of `q3_trigger_304` switched both panels
