@@ -973,6 +973,16 @@ bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, cons
 			out.Text( "}\n" );
 			continue;
 		}
+		if ( runner.referenceTag ) {
+			out.Text( "{\n\"classname\" \"func_static\"\n\"name\" \"q3_ref_tag_" );
+			out.Text( runner.targetName );
+			out.Text( "\"\n\"hide\" \"1\"\n\"solid\" \"0\"\n\"jkx_ref_tag\" \"1\"\n\"q3_source_entity\" \"" );
+			out.Integer( runner.sourceEntity );
+			out.Text( "\"\n" );
+			out.VectorKey( "origin", runner.origin );
+			out.Text( "}\n" );
+			continue;
+		}
 		if ( runner.navGoalSize > 0 ) {
 			out.Text( "{\n\"classname\" \"func_static\"\n\"name\" \"q3_navgoal_" );
 			out.Integer( runner.sourceEntity );
@@ -1000,6 +1010,8 @@ bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, cons
 			const char *spawn = "{\n\"classname\" \"func_static\"\n\"name\" \"q3_usable_";
 			if ( runner.slidingDoor ) {
 				spawn = "{\n\"classname\" \"func_door\"\n\"name\" \"q3_door_";
+			} else if ( runner.scriptedMover ) {
+				spawn = "{\n\"classname\" \"func_mover\"\n\"name\" \"q3_mover_";
 			} else if ( runner.breakable ) {
 				spawn = "{\n\"classname\" \"jkx_breakable\"\n\"name\" \"q3_breakable_";
 			}
@@ -1012,7 +1024,11 @@ bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, cons
 			out.Text( "_b" );
 			out.Integer( runner.usableModel );
 			out.Text( ".lwo\"\n\"solid\" \"1" );
-			if ( runner.slidingDoor ) {
+			if ( runner.scriptedMover ) {
+				out.Text( "\"\n" );
+				out.VectorKey( "origin", runner.origin );
+				out.Text( "\"jkx_scripted_mover\" \"1" );
+			} else if ( runner.slidingDoor ) {
 				out.Text( "\"\n\"jkx_unpadded_travel\" \"1" );
 				out.Text( "\"\n\"movedir\" \"" );
 				out.Scalar( runner.doorDirection );

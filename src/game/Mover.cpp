@@ -64,6 +64,7 @@ const idEventDef EV_AccelTime( "accelTime", "f" );
 const idEventDef EV_DecelTime( "decelTime", "f" );
 const idEventDef EV_MoveTo( "moveTo", "e" );
 const idEventDef EV_MoveToPos( "moveToPos", "v" );
+const idEventDef EV_JKXMoveToTag( "jkxMoveToTag", "sf", 'd' );
 const idEventDef EV_Move( "move", "ff" );
 const idEventDef EV_MoveAccelerateTo( "accelTo", "ff" );
 const idEventDef EV_MoveDecelerateTo( "decelTo", "ff" );
@@ -115,6 +116,7 @@ CLASS_DECLARATION( idEntity, idMover )
 	EVENT( EV_DecelTime,			idMover::Event_SetDecelerationTime )
 	EVENT( EV_MoveTo,				idMover::Event_MoveTo )
 	EVENT( EV_MoveToPos,			idMover::Event_MoveToPos )
+	EVENT( EV_JKXMoveToTag, idMover::Event_JKXMoveToTag )
 	EVENT( EV_Move,					idMover::Event_MoveDir )
 	EVENT( EV_MoveAccelerateTo,		idMover::Event_MoveAccelerateTo )
 	EVENT( EV_MoveDecelerateTo,		idMover::Event_MoveDecelerateTo )
@@ -1376,6 +1378,21 @@ idMover::Event_MoveToPos
 */
 void idMover::Event_MoveToPos( idVec3 &pos ) {
 	MoveToPos( pos );
+}
+
+void idMover::Event_JKXMoveToTag( const char *tag, float seconds ) {
+	idEntity *destination = gameLocal.FindEntity( va( "q3_ref_tag_%s", tag ) );
+	if ( gameLocal.world == NULL || gameLocal.isMultiplayer ||
+		 idStr::Icmp( gameLocal.world->spawnArgs.GetString( "jkx_title" ), "jk2" ) != 0 ||
+		 !spawnArgs.GetBool( "jkx_scripted_mover" ) || destination == NULL ||
+		 !destination->spawnArgs.GetBool( "jkx_ref_tag" ) || !( seconds >= 0 && seconds <= 600 ) ) {
+		gameLocal.Warning( "JKX_MOVE_INVALID on '%s' (tag '%s', duration %g)", GetName( ), tag, seconds );
+		idThread::ReturnInt( 0 );
+		return;
+	}
+	Event_SetMoveTime( Max( seconds, 0.001f ) );
+	MoveToPos( destination->GetPhysics( )->GetOrigin( ) );
+	idThread::ReturnInt( 1 );
 }
 
 /*
