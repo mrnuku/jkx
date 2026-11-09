@@ -2201,8 +2201,10 @@ area meshes are outside the current import path.
   activation gates. The second and third officers enter play on their source
   aliases and use native death drops. The fourth key uses a pickup released by
   the explosion alias at the corpse location. Retail conversion and offline
-  gates passed. Runtime checks, exact officer scripts, corpse presentation and
-  the upstream machine sequence remain open.
+  gates passed. An isolated Release diagnostic verified all three were gated
+  at map start and released through the authored aliases. It activated those
+  aliases directly. Normal-route acquisition and consumption, exact officer
+  scripts, corpse presentation and the upstream machine sequence remain open.
   A Release fixture for the ambush's held-fire command verified native
   projectile damage without enemy acquisition and confirmed that firing stops
   on release. Movement-facing translation is covered offline. The authored
