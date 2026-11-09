@@ -547,7 +547,9 @@ bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, cons
 	bspModel_t model;
 	if ( ( settings.surfaceSource != NULL && settings.surfaceSource != &bsp ) || !bsp.ReadModel( modelIndex, model ) ||
 		 !ValidFogs( settings ) || !SafePath( settings.materialPrefix ) || settings.sunCount < 0 ||
-		 settings.surfaceLightCount < 0 ||
+		 settings.surfaceLightCount < 0 || settings.scriptRunnerCount < 0 ||
+		 ( settings.scriptRunnerCount > 0 &&
+		   ( settings.scriptRunners == NULL || !settings.jk2Campaign || modelIndex != 0 ) ) ||
 		 ( settings.surfaceLightCount > 0 &&
 		   ( settings.surfaceLights == NULL || modelIndex != 0 || !SafePath( settings.surfaceLightPrefix ) ) ) ||
 		 ( settings.sunCount > 0 && ( settings.suns == NULL || modelIndex != 0 ) ) ||
@@ -592,6 +594,9 @@ bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, cons
 	out.Text( "Version 3\n{\n\"classname\" \"worldspawn\"\n\"q3_source_model\" \"" );
 	out.Integer( modelIndex );
 	out.Text( "\"\n" );
+	if ( settings.jk2Campaign ) {
+		out.Text( "\"jkx_title\" \"jk2\"\n" );
+	}
 	collisionHull_t hull;
 	for ( int i = 0; i < model.brushCount; ++i ) {
 		geometrySettings_t geometry = settings.geometry;
@@ -780,6 +785,33 @@ bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, cons
 		out.VectorKey( "light_up", light.projector.up );
 		out.VectorKey( "light_start", light.projector.start );
 		out.VectorKey( "light_end", light.projector.end );
+		out.Text( "}\n" );
+	}
+	for ( int i = 0; i < settings.scriptRunnerCount; ++i ) {
+		if ( !Poll( settings, report ) ) {
+			return false;
+		}
+		const mapScriptRunner_t &runner = settings.scriptRunners[ i ];
+		out.Text( "{\n\"classname\" \"jkx_script_runner\"\n\"name\" \"q3_runner_" );
+		out.Integer( runner.sourceEntity );
+		out.Text( "\"\n\"q3_source_entity\" \"" );
+		out.Integer( runner.sourceEntity );
+		out.Text( "\"\n\"jkx_function\" \"jkx_icarus_runner_" );
+		out.Integer( runner.sourceEntity );
+		out.Text( "\"\n\"jkx_source_targetname\" \"" );
+		out.Text( runner.targetName );
+		out.Text( "\"\n\"jkx_source_script_targetname\" \"" );
+		out.Text( runner.scriptTargetName );
+		out.Text( "\"\n\"count\" \"" );
+		out.Integer( runner.count );
+		out.Text( "\"\n\"delay\" \"" );
+		out.Scalar( runner.delay );
+		out.Text( "\"\n\"wait\" \"" );
+		out.Scalar( runner.wait );
+		out.Text( "\"\n" );
+		out.Text( runner.inactive ? "\"jkx_inactive\" \"1\"\n" : "" );
+		out.Text( runner.runOnActivator ? "\"jkx_run_on_activator\" \"1\"\n" : "" );
+		out.VectorKey( "origin", runner.origin );
 		out.Text( "}\n" );
 	}
 	for ( int i = 0; i < settings.sunCount; ++i ) {
