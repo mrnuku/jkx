@@ -3116,6 +3116,44 @@ static void TestIcarusCameraFollow( ) {
 		   "ICARUS accepted an unsupported follow lerp flag" );
 }
 
+static void TestIcarusCameraTrack( ) {
+	unsigned char bytes[ 320 ] = { 73, 66, 73, 0, 195, 245, 200, 63 };
+	int			  offset	   = AddIcarusLoopFixtureBlock( bytes, 8, 35, 5 );
+	offset					   = AddIcarusLoopFixtureNumber( bytes, offset, 59.0f );
+	PutInt( bytes + offset, 49 );
+	PutInt( bytes + offset + 4, 4 );
+	PutFloat( bytes + offset + 8, 49.0f );
+	offset += 12;
+	offset			= AddCameraFixtureText( bytes, offset, "fyyar_pan_cam" );
+	offset			= AddIcarusLoopFixtureNumber( bytes, offset, 54.0f );
+	offset			= AddIcarusLoopFixtureNumber( bytes, offset, 0.0f );
+	const int track = offset;
+	offset			= AddIcarusLoopFixtureBlock( bytes, offset, 35, 4 );
+	offset			= AddIcarusLoopFixtureNumber( bytes, offset, 66.0f );
+	offset			= AddCameraFixtureText( bytes, offset, "fyyar_pan_track1" );
+	offset			= AddIcarusLoopFixtureNumber( bytes, offset, 0.4f );
+	const int lerp	= offset;
+	offset			= AddIcarusLoopFixtureNumber( bytes, offset, 0.0f );
+
+	icarusView_t		view;
+	icarusTranslation_t translation;
+	testFile_t			output;
+	Check( view.Open( bytes, offset ) && WriteIcarusScript( view, "track", &output, translation ) &&
+			   translation.instructions == 2,
+		   "ICARUS rejected an instant MOVE followed by a retail TRACK" );
+	output.bytes.Append( 0 );
+	const char *script = reinterpret_cast<const char *>( output.bytes.Ptr( ) );
+	const char *move   = strstr( script, "sys.jkxCameraMove( \"fyyar_pan_cam\", 0.000 )" );
+	const char *path   = strstr( script, "sys.jkxCameraTrack( \"fyyar_pan_track1\", 0.400, 0 )" );
+	Check( move != NULL && path != NULL && move < path && strstr( script, "sys.jkxCameraCut(" ) == NULL,
+		   "ICARUS TRACK changed instruction order, speed or initial snap" );
+	PutFloat( bytes + lerp + 8, 2.0f );
+	testFile_t invalid;
+	Check( view.Open( bytes, offset ) && !WriteIcarusScript( view, "track", &invalid, translation ) &&
+			   translation.offset == track && translation.opcode == 35,
+		   "ICARUS accepted an invalid TRACK lerp flag" );
+}
+
 static void TestIcarusView( ) {
 	const unsigned char bytes[] = {
 		73, 66, 73, 0,	 195, 245, 200, 63, 32,	 0,	  0,   0,  1,	0,	 0,	  0,   0, 4, 0, 0, 0, 9,
@@ -3480,6 +3518,7 @@ int main( int argc, char **argv ) {
 	TestGlaView( );
 	TestIcarusView( );
 	TestIcarusCameraFollow( );
+	TestIcarusCameraTrack( );
 	TestIcarusUpperHold( );
 	TestIcarusRunClosure( );
 	TestIcarusLiteralLoop( );

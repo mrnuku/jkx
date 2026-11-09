@@ -50,12 +50,15 @@ public:
 	bool StartJKXFollow( const char *group, float speed, bool initialLerp );
 	void ClearJKXFollow( );
 	void SetJKXFollowOffset( float offset );
+	bool StartJKXTrack( const char *corner, float speed, bool initialLerp );
+	void ClearJKXTrack( );
 
 protected:
 	void					Event_Activate( idEntity *activator );
 	void					Event_SetAttachments();
 	void					SetAttachment( idEntity **e, const char *p );
 	void ApplyJKXFollow( renderView_t &view );
+	void ApplyJKXTrack( idVec3 &origin ) const;
 	// RAVEN BEGIN
 	// bdube: changed fov to interpolated value
 	idInterpolate<float>	fov;

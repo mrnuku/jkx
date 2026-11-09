@@ -1,9 +1,9 @@
 # Kejim Base cinematic motion references
 
 These are read-only findings from installed JK2 `assets0.pk3`. They support JKX-05
-qualification. Camera follow, camera track and ROFF playback remain unimplemented
-in the rebuilt runtime. Asset names and source offsets are inputs to the native
-port. They do not establish cinematic or campaign completion.
+qualification. The rebuilt runtime supports camera follow. The native track
+translation fixture covers the authored corner chain and a camera MOVE before
+FOLLOW. Full retail cinematic and campaign qualification remain open.
 
 ## Camera instructions
 
@@ -82,11 +82,12 @@ FLUSH, owner removal and map transition cancel stale motion. ROFF data remains
 an ignored generated dependency. Do not activate the complete exit route until
 its other camera, actor, script and transition gates are met.
 
-## Current translation diagnostics
+## Initial translation diagnostics
 
-The Release standalone translator with literal LOOP reports cinematic2 RUN
-opcode 32 at byte 9727 because that entry point has yet to pass the offline RUN
-loader. It reports cinematic3 SET_ANIM_HOLDTIME_UPPER at byte 18120. Both skip
+The initial Release standalone translator with literal LOOP reported cinematic2
+RUN opcode 32 at byte 9727 and cinematic3 SET_ANIM_HOLDTIME_UPPER at byte 18120.
+The translator now links offline RUN dependencies, and the native SDK supports
+the upper-pose hold. In the initial check both skip
 scripts translate. These are the first emitted-function failures for that
 configuration. The writer emits callable block definitions in reverse block
 order. In cinematic2, RUN belongs to the later AFFECT block at 9378, whose

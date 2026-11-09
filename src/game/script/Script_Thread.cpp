@@ -62,6 +62,7 @@ static const idEventDef EV_Thread_JKXCameraZoom( "jkxCameraZoom", "ff", 'd' );
 static const idEventDef EV_Thread_JKXCameraGroup( "jkxCameraGroup", "Es", 'd' );
 static const idEventDef EV_Thread_JKXCameraFollow( "jkxCameraFollow", "sff", 'd' );
 static const idEventDef EV_Thread_JKXCameraFollowOffset( "jkxCameraFollowOffset", "f", 'd' );
+static const idEventDef EV_Thread_JKXCameraTrack( "jkxCameraTrack", "sff", 'd' );
 const idEventDef EV_Thread_FirstPerson( "firstPerson", NULL );
 const idEventDef EV_Thread_Trace( "trace", "vvvvde", 'f' );
 const idEventDef EV_Thread_TracePoint( "tracePoint", "vvde", 'f' );
@@ -186,6 +187,7 @@ CLASS_DECLARATION( idClass, idThread )
 	EVENT( EV_Thread_JKXCameraGroup, idThread::Event_JKXCameraGroup )
 	EVENT( EV_Thread_JKXCameraFollow, idThread::Event_JKXCameraFollow )
 	EVENT( EV_Thread_JKXCameraFollowOffset, idThread::Event_JKXCameraFollowOffset )
+	EVENT( EV_Thread_JKXCameraTrack, idThread::Event_JKXCameraTrack )
 	EVENT( EV_Thread_FirstPerson,			idThread::Event_FirstPerson )
 	EVENT( EV_Thread_Trace,					idThread::Event_Trace )
 	EVENT( EV_Thread_TracePoint,			idThread::Event_TracePoint )
@@ -1911,10 +1913,24 @@ void idThread::Event_JKXCameraFollowOffset( float offset ) {
 	ReturnInt( 1 );
 }
 
+void idThread::Event_JKXCameraTrack( const char *corner, float speed, float initialLerp ) {
+	idCameraView *camera = JKXTagCamera( gameLocal.GetCamera( ) );
+	if ( !IsJKXCameraFollowScene( ) || camera == NULL || corner[ 0 ] == '\0' || strlen( corner ) >= 128 ||
+		 !( speed >= 0.0f && speed <= 1000.0f ) || ( initialLerp != 0.0f && initialLerp != 1.0f ) ||
+		 !camera->StartJKXTrack( corner, speed, initialLerp != 0.0f ) ) {
+		gameLocal.Warning( "JKX_CAMERA_TRACK_INVALID (corner '%s', speed %g, initial lerp %g)", corner, speed,
+						   initialLerp );
+		ReturnInt( 0 );
+		return;
+	}
+	ReturnInt( 1 );
+}
+
 void idThread::Event_FirstPerson( void ) {
 	idCameraView *camera = JKXTagCamera( gameLocal.GetCamera( ) );
 	if ( camera != NULL ) {
 		camera->ClearJKXFollow( );
+		camera->ClearJKXTrack( );
 	}
 	gameLocal.SetCamera( NULL );
 }

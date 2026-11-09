@@ -156,6 +156,7 @@ idCameraView::Stop
 void idCameraView::Stop( void ) {
 	if ( spawnArgs.GetBool( "jkx_ref_tag" ) ) {
 		ClearJKXFollow( );
+		ClearJKXTrack( );
 	}
 	if ( g_debugCinematic.GetBool() ) {
 		gameLocal.Printf( "%d: '%s' stop\n", gameLocal.framenum, GetName() );
@@ -283,8 +284,113 @@ void idCameraView::ApplyJKXFollow( renderView_t &view ) {
 	view.viewaxis = idAngles( angles.x, angles.y, angles.z ).ToMat3( );
 }
 
+static const int   JKX_CAMERA_TRACK_MAX_CORNERS = 32;
+static const float JKX_CAMERA_TRACK_ARRIVAL		= 16.0f;
+
+void idCameraView::ClearJKXTrack( ) {
+	const int count =
+		idMath::ClampInt( 0, JKX_CAMERA_TRACK_MAX_CORNERS + 1, spawnArgs.GetInt( "jkx_camera_track_count" ) );
+	for ( int i = 0; i < count; ++i ) {
+		spawnArgs.Delete( va( "jkx_camera_track_point%d", i ) );
+	}
+	spawnArgs.Delete( "jkx_camera_track_count" );
+	spawnArgs.Delete( "jkx_camera_track_time" );
+	spawnArgs.Delete( "jkx_camera_track_speed" );
+}
+
+bool idCameraView::StartJKXTrack( const char *corner, float speed, bool initialLerp ) {
+	if ( idStr::Icmp( corner, "none" ) == 0 || idStr::Icmp( corner, "null" ) == 0 ) {
+		if ( spawnArgs.GetInt( "jkx_camera_track_count" ) > 0 ) {
+			renderView_t current;
+			GetViewParms( &current );
+			StartJKXMove( current.vieworg, 0 );
+		}
+		return true;
+	}
+	if ( !( speed >= 0.001f && speed <= 1000.0f ) ) {
+		return false;
+	}
+	const idEntity *visited[ JKX_CAMERA_TRACK_MAX_CORNERS ];
+	idVec3			points[ JKX_CAMERA_TRACK_MAX_CORNERS + 1 ];
+	int				count = 0;
+	const int		first = initialLerp ? 1 : 0;
+	const char	   *next  = corner;
+	while ( next[ 0 ] != '\0' ) {
+		if ( count == JKX_CAMERA_TRACK_MAX_CORNERS || strlen( next ) >= 128 ) {
+			return false;
+		}
+		const idEntity *node = gameLocal.FindEntity( va( "q3_camera_path_%s", next ) );
+		if ( node == NULL || !node->spawnArgs.GetBool( "jkx_camera_track_corner" ) ) {
+			return false;
+		}
+		for ( int i = 0; i < count; ++i ) {
+			if ( visited[ i ] == node ) {
+				return false;
+			}
+		}
+		visited[ count ]		= node;
+		points[ first + count ] = node->GetPhysics( )->GetOrigin( );
+		++count;
+		next = node->spawnArgs.GetString( "jkx_camera_track_next" );
+	}
+	if ( count == 0 ) {
+		return false;
+	}
+	if ( initialLerp ) {
+		renderView_t current;
+		GetViewParms( &current );
+		points[ 0 ] = current.vieworg;
+	}
+	count += first;
+	if ( count > 1 ) {
+		const idVec3 &prior	 = points[ count - 2 ];
+		idVec3		  delta	 = points[ count - 1 ] - prior;
+		const float	  length = delta.Normalize( );
+		points[ count - 1 ]	 = prior + delta * Max( 0.0f, length - JKX_CAMERA_TRACK_ARRIVAL );
+	}
+	const float unitsPerSecond = speed * 10.0f;
+	float		total		   = 0.0f;
+	for ( int i = 1; i < count; ++i ) {
+		total += ( points[ i ] - points[ i - 1 ] ).Length( );
+	}
+	if ( !( total >= 0.0f && total <= unitsPerSecond * 600.0f ) ) {
+		return false;
+	}
+
+	ClearJKXTrack( );
+	spawnArgs.Delete( "jkx_camera_move_duration" );
+	for ( int i = 0; i < count; ++i ) {
+		spawnArgs.SetVector( va( "jkx_camera_track_point%d", i ), points[ i ] );
+	}
+	spawnArgs.SetInt( "jkx_camera_track_count", count );
+	spawnArgs.SetInt( "jkx_camera_track_time", gameLocal.time );
+	spawnArgs.SetFloat( "jkx_camera_track_speed", unitsPerSecond );
+	return true;
+}
+
+void idCameraView::ApplyJKXTrack( idVec3 &origin ) const {
+	const int count = spawnArgs.GetInt( "jkx_camera_track_count" );
+	if ( count <= 0 || count > JKX_CAMERA_TRACK_MAX_CORNERS + 1 ) {
+		return;
+	}
+	const int elapsed  = Max( 0, gameLocal.time - spawnArgs.GetInt( "jkx_camera_track_time" ) );
+	float	  distance = MS2SEC( elapsed ) * spawnArgs.GetFloat( "jkx_camera_track_speed" );
+	origin			   = spawnArgs.GetVector( "jkx_camera_track_point0" );
+	for ( int i = 1; i < count; ++i ) {
+		const idVec3 next	= spawnArgs.GetVector( va( "jkx_camera_track_point%d", i ) );
+		const float	 length = ( next - origin ).Length( );
+		if ( distance < length ) {
+			origin.Lerp( origin, next, distance / length );
+			return;
+		}
+		distance -= length;
+		origin = next;
+	}
+}
+
 void idCameraView::PrepareJKXCut( const idCameraView *previous ) {
 	ClearJKXFollow( );
+	ClearJKXTrack( );
 	spawnArgs.Delete( "jkx_camera_move_duration" );
 	spawnArgs.Delete( "jkx_camera_move_start" );
 	spawnArgs.Delete( "jkx_camera_move_from" );
@@ -300,6 +406,7 @@ void idCameraView::PrepareJKXCut( const idCameraView *previous ) {
 void idCameraView::StartJKXMove( const idVec3 &destination, int duration ) {
 	renderView_t view;
 	GetViewParms( &view );
+	ClearJKXTrack( );
 	spawnArgs.SetVector( "jkx_camera_move_from", view.vieworg );
 	spawnArgs.SetVector( "jkx_camera_move_to", destination );
 	spawnArgs.SetInt( "jkx_camera_move_start", gameLocal.time );
@@ -384,6 +491,7 @@ void idCameraView::GetViewParms( renderView_t *view ) {
 			view->vieworg.Lerp( from, to, idMath::ClampFloat( 0, 1, float( elapsed ) / duration ) );
 		}
 	}
+	ApplyJKXTrack( view->vieworg );
 	if ( attachedView ) {
 		dir = attachedView->GetPhysics()->GetOrigin() - view->vieworg;
 		dir.Normalize();
