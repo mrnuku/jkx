@@ -80,7 +80,8 @@ public:
 							~idMapBrush( void ) { sides.DeleteContents( true ); }
 // RAVEN BEGIN
 // jsinger: changed to be Lexer instead of idLexer so that we have the ability to read binary files
-	static idMapBrush *		Parse( Lexer &src, const idVec3 &origin, bool newFormat = true, int version = CURRENT_MAP_VERSION );
+	static idMapBrush *		Parse( Lexer &src, const idVec3 &origin, bool newFormat = true,
+								   int version = CURRENT_MAP_VERSION, bool precacheMaterials = true );
 	static idMapBrush *		ParseQ3( Lexer &src, const idVec3 &origin );
 // RAVEN END
 	bool					Write( idFile *fp, int primitiveNum, const idVec3 &origin ) const;
@@ -163,7 +164,8 @@ public:
 							~idMapEntity( void ) { primitives.DeleteContents( true ); }
 // RAVEN BEGIN
 // jsinger: changed to be Lexer instead of idLexer so that we have the ability to read binary files
-	static idMapEntity *	Parse( Lexer &src, bool worldSpawn = false, int version = CURRENT_MAP_VERSION );
+	static idMapEntity *	Parse( Lexer &src, bool worldSpawn = false,
+								   int version = CURRENT_MAP_VERSION, bool precacheMaterials = true );
 // RAVEN END
 	bool					Write( idFile *fp, int entityNum ) const;
 	int						GetNumPrimitives( void ) const { return primitives.Num(); }
@@ -191,7 +193,8 @@ public:
 							// normally this will use a .reg file instead of a .map file if it exists,
 							// which is what the game and dmap want, but the editor will want to always
 							// load a .map file
-	bool					Parse( const char *filename, bool ignoreRegion = false, bool osPath = false );
+	bool					Parse( const char *filename, bool ignoreRegion = false, bool osPath = false,
+								   bool precacheMaterials = true );
 	// Apply <map>.ent as a complete entity-string replacement, then append
 	// point entities from <map>.entx. Call only after collision geometry loads.
 	bool					ApplyEntityStringFiles( void );
@@ -230,7 +233,7 @@ public:
 // RAVEN BEGIN
 // rjohnson: added export
 	bool					WriteExport( const char *fileName, bool fromBasePath = true );
-	bool					ParseExport( const char *filename, bool osPath = false );
+	bool					ParseExport( const char *filename, bool osPath = false, bool precacheMaterials = true );
 
 	bool					HasExportEntities(void) { return mHasExportEntities; }
 // RAVEN END
