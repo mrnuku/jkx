@@ -19,4 +19,38 @@ entityDef jkx_emplaced_position {
 	"bindDriver" "1"
 	"depthHack" "0"
 	"exitPosOffset" "-80 0 0"
+	"def_part0" "jkx_emplaced_weapon"
+}
+
+entityDef jkx_emplaced_weapon {
+	"spawnclass" "rvWeaponJKXEmplaced"
+	"joint" "jkx_origin"
+	"def_projectile" "jkx_emplaced_projectile"
+	"fireDelay" "0.15"
+}
+
+entityDef jkx_emplaced_projectile {
+	"inherit" "projectile_blaster"
+	"def_damage" "jkx_emplaced_damage"
+	"velocity" "6000 0 0"
+	"mins" "-5 -5 -5"
+	"maxs" "5 5 5"
+	"clipmask_rendermodel" "0"
+	"impact_gib" "0"
+	"push" "600"
+	"fx_fly" ""
+	"fx_impact" ""
+	"fx_impact_water" ""
+	"fx_impact_flesh" ""
+	"fx_impact_monstermetal" ""
+	"fx_impact_electronics" ""
+	"fx_impact_armor" ""
+}
+
+entityDef jkx_emplaced_damage {
+	"inherit" "damage_blaster"
+	"damage" "150"
+	"noDifficultyScale" "1"
+	"noDynamicProtection" "1"
+	"filter_jkx_heavy" "1"
 }

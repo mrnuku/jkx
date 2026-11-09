@@ -1102,7 +1102,7 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 		}
 		mapScriptRunner_t runner = { };
 		runner.sourceEntity		 = index;
-		float count				 = counter ? 2 : 1;
+		float count				 = emplaced ? 999 : ( counter ? 2 : 1 );
 		float flags				 = 0;
 		bool  found;
 		char  callback[ 512 ];
@@ -1114,9 +1114,10 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 			 !entities.Scalar( index, "count", count, found ) ||
 			 !entities.Scalar( index, "spawnflags", flags, found ) ||
 			 !entities.Scalar( index, "delay", runner.delay, found ) ||
-			 !entities.Scalar( index, "wait", runner.wait, found ) || count < -1 || count > 65536 || flags < 0 ||
-			 flags > 65535 || count != float( int( count ) ) || flags != float( int( flags ) ) || runner.delay < 0 ||
-			 runner.delay > 600 || runner.wait < ( relay || trigger || door ? -600 : 0 ) || runner.wait > 600 ) {
+			 !entities.Scalar( index, "wait", runner.wait, found ) || count < ( emplaced ? 0 : -1 ) ||
+			 count > ( emplaced ? 1000000 : 65536 ) || flags < 0 || flags > 65535 || count != float( int( count ) ) ||
+			 flags != float( int( flags ) ) || runner.delay < 0 || runner.delay > 600 ||
+			 runner.wait < ( relay || trigger || door ? -600 : 0 ) || runner.wait > 600 ) {
 			common->Warning( "q3Convert: deferred %s entity %d with invalid source fields", relay ? "relay" : "runner",
 							 index );
 			if ( relay ) {
@@ -1138,6 +1139,7 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 				continue;
 			}
 			runner.emplacedGun = true;
+			runner.emplacedAmmo			= int( count );
 			runner.inactive	   = flags == 1;
 			runner.emplacedSeat			= emplacedTags[ 0 ];
 			runner.emplacedMuzzles[ 0 ] = emplacedTags[ 1 ];

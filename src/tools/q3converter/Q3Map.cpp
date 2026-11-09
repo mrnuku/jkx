@@ -945,6 +945,8 @@ bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, cons
 			out.Text( runner.inactive ? "1" : "0" );
 			out.Text( "\"\n\"angle\" \"" );
 			out.Scalar( runner.emplacedYaw );
+			out.Text( "\"\n\"jkx_emplaced_ammo\" \"" );
+			out.Integer( runner.emplacedAmmo );
 			out.Text( "\"\n" );
 			out.VectorKey( "origin", runner.origin );
 			out.VectorKey( "jkx_seat_offset", runner.emplacedSeat.offset );
