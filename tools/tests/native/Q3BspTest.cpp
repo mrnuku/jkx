@@ -1091,6 +1091,15 @@ static void TestCollisionMap( ) {
 	Check( portal != NULL && strstr( portal + 1, "textures/editor/visportal" ) == NULL &&
 			   strstr( portal, "textures/common/nodraw" ) != NULL,
 		   "source areaportal did not emit exactly one native portal face" );
+	settings.inlineWorld = true;
+	testFile_t inlined;
+	Check( WriteCollisionMap( bsp, 0, inlined, settings, report ), "native world inlining export failed" );
+	inlined.bytes.Append( 0 );
+	const char *inlinedText = reinterpret_cast<const char *>( inlined.bytes.Ptr( ) );
+	Check( strstr( text, "\"inline\" \"1\"" ) == NULL &&
+			   strstr( inlinedText, "\"inline\" \"1\"\n\"noclipmodel\" \"1\"" ) != NULL,
+		   "native world inlining was not confined to the selected output" );
+	settings.inlineWorld = false;
 	testFile_t materials;
 	Check( WriteCollisionMaterials( materials, settings, report ), "collision helpers failed" );
 	materials.bytes.Append( 0 );

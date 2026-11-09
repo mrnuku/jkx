@@ -637,7 +637,8 @@ bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, cons
 		   ( settings.surfaceLights == NULL || modelIndex != 0 || !SafePath( settings.surfaceLightPrefix ) ) ) ||
 		 ( settings.sunCount > 0 && ( settings.suns == NULL || modelIndex != 0 ) ) ||
 		 ( settings.retainedLights != NULL && ( modelIndex != 0 || !settings.retainedLights->IsValid( ) ) ) ||
-		 ( settings.renderModel != NULL && !SafePath( settings.renderModel ) ) || settings.startCount < 0 ||
+		 ( settings.renderModel != NULL && !SafePath( settings.renderModel ) ) ||
+		 ( settings.inlineWorld && ( modelIndex != 0 || settings.renderModel == NULL ) ) || settings.startCount < 0 ||
 		 ( settings.startCount != 0 && ( settings.starts == NULL || settings.entities == NULL ) ) ||
 		 ( settings.entities != NULL &&
 		   ( !settings.entities->IsValid( ) || settings.startCount > settings.entities->Count( ) ) ) ) {
@@ -794,7 +795,11 @@ bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, cons
 		out.Text(
 			"{\n\"classname\" \"func_static\"\n\"name\" \"q3_source_world\"\n\"origin\" \"0 0 0\"\n\"model\" \"" );
 		out.Text( settings.renderModel );
-		out.Text( "\"\n}\n" );
+		out.Text( "\"\n" );
+		if ( settings.inlineWorld ) {
+			out.Text( "\"inline\" \"1\"\n\"noclipmodel\" \"1\"\n" );
+		}
+		out.Text( "}\n" );
 	}
 	for ( int i = 0; i < settings.fogCount; ++i ) {
 		if ( !Poll( settings, report ) ) {
