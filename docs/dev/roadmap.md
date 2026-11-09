@@ -1831,8 +1831,11 @@ profiles where appropriate; no wholesale merge or unmeasured lighting reset.
   Standalone `icarus-translate` exports the samples referenced by supported
   literal `CHAN_AUTO` and `CHAN_VOICE` commands. It emits SDK sound calls,
   with a native script wait based on the returned sample duration for
-  `CHAN_VOICE`. Map-bound runner audio export, broadcast and attenuated
-  channels, subtitles, and interruption-driven task completion remain open.
+  `CHAN_VOICE`. Scene export with `jk2-runners` also packages these
+  samples, sharing each resolved archive member across the scene and
+  removing newly written samples if scene export fails. Broadcast and
+  attenuated channels, subtitles, and interruption-driven task completion
+  remain open.
   `q3Convert icarus-translate` now emits native functions for straight-line
   literal USE and PRINT, and numeric or literal randomized WAIT. It rejects
   unsupported instructions before promoting output. Windows Release translated
