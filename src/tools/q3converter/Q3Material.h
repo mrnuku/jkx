@@ -113,6 +113,7 @@ struct materialStage_t {
 	bool			vertexColor			  = false;
 	bool			inverseVertexColor	  = false;
 	bool			depthWrite			  = false;
+	bool			ignoreAlphaTest		  = false;
 	bool			diffuse				  = false;
 };
 

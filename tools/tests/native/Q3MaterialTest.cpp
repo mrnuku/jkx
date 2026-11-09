@@ -37,6 +37,35 @@ static bool Cancel( void * ) {
 }
 
 int MaterialFixtures( ) {
+	const char generatorText[] =
+		"models/map_objects/kejim/generator {\nq3map_nolightmap\nq3map_onlyvertexlighting\n"
+		"{\nanimMap 2 gfx/misc/lightning3 gfx/colors/black\nblendFunc GL_ONE GL_ZERO\n"
+		"tcMod rotate 50\ntcMod scroll 45 75\ntcMod scale 5 5\ntcMod stretch sin 1 0.1 5 5\n}\n"
+		"{\nanimMap 2 gfx/misc/lightning3 gfx/colors/black\nblendFunc GL_ONE GL_ONE\n}\n"
+		"{\nanimMap 2 gfx/misc/lightningflash gfx/colors/black\nblendFunc GL_ONE GL_ONE\ntcMod turb 0 1 0 1\n}\n"
+		"{\nmap models/map_objects/kejim/generator\nalphaFunc GE128\nblendFunc GL_ONE GL_ZERO\n"
+		"rgbGen lightingDiffuse\n}\n}\n";
+	shaderView_t		 generatorSource;
+	materialPlan_t		 generatorPlan;
+	materialSettings_t	 generatorSettings;
+	materialDiagnostic_t generatorDiagnostic;
+	materialFile_t		 generatorOutput;
+	const char			*generatorImages[] = { "gfx/test/bolt.tga",	 "gfx/test/black.tga", "gfx/test/bolt.tga",
+											   "gfx/test/black.tga", "gfx/test/flash.tga", "gfx/test/black.tga",
+											   "gfx/test/shell.tga" };
+	Check( generatorSource.Open( reinterpret_cast<const unsigned char *>( generatorText ), sizeof( generatorText ) ) &&
+			   PlanMaterial( generatorSource, 0, generatorSettings, generatorPlan, generatorDiagnostic ) &&
+			   WriteMaterial( generatorSource, generatorPlan, "textures/test/generator", generatorImages, 7,
+							  generatorOutput, generatorSettings, generatorDiagnostic ),
+		   "generator shader could not retain its animated layers and mask" );
+	generatorOutput.bytes.Append( 0 );
+	const char *generator = reinterpret_cast<const char *>( generatorOutput.bytes.Ptr( ) );
+	const char *lightning = strstr( generator, "ignoreAlphaTest" );
+	const char *shell	  = strstr( generator, "alphaTest 0.5" );
+	Check( lightning != NULL && shell != NULL && lightning < shell && strstr( generator, "parm9 % 2" ) != NULL &&
+			   strstr( generator, "blend diffusemap" ) == NULL,
+		   "generator lost manual frame selection or shell ordering" );
+
 	const char	 text[] = "textures/metal {\nq3map_surfacelight 80\n{map $LIGHTMAP}\n"
 						  "{map textures/panel.tga blendFunc filter}\n"
 						  "{map textures/panel_glow.tga blendFunc GL_SRC_ALPHA GL_ONE glow}\n}\n"

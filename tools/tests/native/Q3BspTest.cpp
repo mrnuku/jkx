@@ -1004,6 +1004,25 @@ static void TestBaseCoolantHurt( ) {
 			   strstr( relayMap, "\"jkx_source_targetname\" \"t360\"" ) != NULL,
 		   "Base bridge relay lost its authored toggle and target chain" );
 
+	mapScriptRunner_t generator = { };
+	generator.sourceEntity		= 667;
+	generator.staticFrameModel	= true;
+	generator.staticFrameYaw	= 90;
+	generator.shaderEndFrame	= 1;
+	memcpy( generator.scriptedModel, "models/q3convert/jkx_base_generator.lwo",
+			sizeof( "models/q3convert/jkx_base_generator.lwo" ) );
+	memcpy( generator.scriptTargetName, "gen1", sizeof( "gen1" ) );
+	settings.scriptRunners = &generator;
+	testFile_t frameModelOutput;
+	Check( WriteCollisionMap( bsp, 0, frameModelOutput, settings, report ), "generator model export failed" );
+	frameModelOutput.bytes.Append( 0 );
+	const char *frameModelMap = reinterpret_cast<const char *>( frameModelOutput.bytes.Ptr( ) );
+	Check( strstr( frameModelMap, "\"name\" \"q3_frame_model_667\"" ) != NULL &&
+			   strstr( frameModelMap, "\"jkx_source_script_targetname\" \"gen1\"" ) != NULL &&
+			   strstr( frameModelMap, "\"jkx_shader_frames\" \"1\"\n\"jkx_anim_end\" \"1\"" ) != NULL &&
+			   strstr( frameModelMap, "\"angle\" \"90\"" ) != NULL,
+		   "generator alias, angle or shader frame range lost" );
+
 	mapScriptRunner_t cutter = { };
 	cutter.sourceEntity		 = 146;
 	cutter.origin[ 0 ]		 = -3968;

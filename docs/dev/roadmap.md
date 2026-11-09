@@ -2410,8 +2410,15 @@ area meshes are outside the current import path.
   missing generator aliases (`gen1`–`gen11`, `real_gen1`–`real_gen3`). All
   14 resolve to retail `misc_model_breakable` props using the same single-frame
   generator MD3 and a shader with animated stages. The startup script sets
-  their frame range to 0–1. The native export still needs these model entities
-  and their script-controlled material frames. Two other reported references,
+  their frame range to 0–1. `q3Convert jk2-base-generator` exports the shared
+  model and its material before scene conversion. The converter binds each
+  authored alias, yaw and solid bounds to the native frame event. The material
+  preserves the three lightning layers and the final alpha-masked shell in
+  source order. The shell uses an ambient pass as an approximation of Raven's
+  model lighting. Release exported the retail MD3 with 260 vertices and 217
+  triangles, and the native parser accepted all seven material stages. Native
+  fixtures passed for frame selection and map emission. In-map startup and
+  shutdown visuals remain to be checked. Two other reported references,
   `cinematic_officer6` and `between_kyle_jan_focus`, have no retail receivers.
   Only officers 1–5 are placed, and the missing focus marker's camera group is
   never followed by the retail finale script.

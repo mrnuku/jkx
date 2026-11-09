@@ -120,6 +120,8 @@ struct mapScriptRunner_t {
 	bool				 playerUseBrush;
 	bool  shaderFrames;
 	int	  shaderEndFrame;
+	bool				 staticFrameModel;
+	float				 staticFrameYaw;
 	bool  usableCallback;
 	bool  slidingDoor;
 	bool			   mouseSpawner;
