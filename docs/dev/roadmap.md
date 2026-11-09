@@ -2059,8 +2059,11 @@ profiles where appropriate; no wholesale merge or unmeasured lighting reset.
   and sampled the camera in transit and at the destination. Retail translation
   now handles detached DO HOLOSTART (byte 4147). An isolated Release fixture
   verified the parent continued immediately, the cue played first and the
-  ambient loop began after it ended. The next retail translation failure is
-  opcode 42 at byte 1474. Cinematic actor binding, timed holds, general task joins,
+  ambient loop began after it ended. Detached single-clip tasks such as
+  CONSOLE1 now start in a native thread. An isolated Release fixture used
+  the retail cockpit clip and confirmed caller continuation, actor motion
+  and clip completion. The retail script now reaches the delayed CONSOLE1
+  wait (opcode 23 at byte 1823). Cinematic actor binding, timed holds, general task joins,
   mid-move restoration and skip behavior remain open, as do
   full Post startup, bridge audio and mid-move saves.
   The saber offense code now accepts a native hilt pose,

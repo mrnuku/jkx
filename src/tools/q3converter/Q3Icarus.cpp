@@ -899,17 +899,21 @@ static bool WriteIcarusBody( const icarusView_t &script, const char *stem, idFil
 			} else {
 				icarusInstruction_t animation;
 				icarusInstruction_t hold;
-				if ( !script.ReadInstruction( taskBlock.begin, animation ) || animation.nextOffset != taskBlock.end ||
-					 offset >= end || !script.ReadInstruction( offset, hold ) ||
-					 !IsIndefiniteAnimationHold( script, hold ) ) {
+				if ( !script.ReadInstruction( taskBlock.begin, animation ) || animation.nextOffset != taskBlock.end ) {
 					return false;
 				}
 				const char *clip = BodyClip( script, animation, false );
 				if ( clip == NULL ) {
 					return false;
 				}
-				idStr::snPrintf( line, sizeof( line ), "\tthread jkxIcarusPlayAndHold( owner, \"%s\" );\n", clip );
-				offset = hold.nextOffset;
+				if ( offset < end && script.ReadInstruction( offset, hold ) &&
+					 IsIndefiniteAnimationHold( script, hold ) ) {
+					idStr::snPrintf( line, sizeof( line ), "\tthread jkxIcarusPlayAndHold( owner, \"%s\" );\n", clip );
+					offset = hold.nextOffset;
+				} else {
+					idStr::snPrintf( line, sizeof( line ), "\tthread jkx_icarus_%s_task_%d( owner, 1 );\n", stem,
+									 taskBlock.offset );
+				}
 			}
 		} else if ( instruction.opcode == ICARUS_CAMERA ) {
 			const char		   *moveTag = InstantCameraTag( script, instruction, false );
