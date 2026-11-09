@@ -52,6 +52,7 @@ def fixture(second: str = "textures/fixture/cutout", third: str = "TEXTURES/FIXT
                     b'\n{"classname" "target_scriptrunner" "targetname" "fixture_runner" '
                     b'"usescript" "Fixture/runner_ok" "delay" "0.125" "count" "2" "spawnflags" "129"}\n'
                     b'{"classname" "target_scriptrunner" "usescript" "fixture/a"}\n'
+                    b'{"classname" "target_scriptrunner" "usescript" "fixture/task_without_wait"}\n'
                     b'{"classname" "target_relay" "targetname" "fixture_entry" "target" "fixture_runner" '
                     b'"delay" "0.25" "wait" "-1"}\n'
                     b'{"classname" "target_activate" "targetname" "enable" "target" "fixture_entry"}\n'
@@ -286,8 +287,19 @@ def main() -> int:
                          struct.pack("<IIBII", 29, 1, 0, 4, len(message)) + message)
         for phase in ("opening", "opened", "closed"):
             message = f"JKX_DOOR_{phase.upper()}_TARGET".encode() + b"\0"
-            archive.writestr(f"scripts/fixture/door_{phase}.ibi", b"IBI\0" + struct.pack("<f", 1.57) +
-                             struct.pack("<IIBII", 29, 1, 0, 4, len(message)) + message)
+            body = struct.pack("<IIBII", 29, 1, 0, 4, len(message)) + message
+            if phase == "closed":
+                task = b"fixture_task\0"
+                declaration, dispatch, join = (
+                    struct.pack("<IIBII", op, 1, 0, 4, len(task)) + task for op in (41, 42, 23)
+                )
+                wait = struct.pack("<IIBIIf", 23, 1, 0, 6, 4, 100)
+                after = b"JKX_DOOR_TASK_JOINED\0"
+                body = (declaration + wait + body + struct.pack("<IIB", 25, 0, 0) + dispatch + join
+                        + struct.pack("<IIBII", 29, 1, 0, 4, len(after)) + after)
+            archive.writestr(f"scripts/fixture/door_{phase}.ibi", b"IBI\0" + struct.pack("<f", 1.57) + body)
+        archive.writestr("scripts/fixture/task_without_wait.ibi", b"IBI\0" + struct.pack("<f", 1.57)
+                         + declaration + wait + struct.pack("<IIB", 25, 0, 0) + dispatch)
         for script, dependencies in (("a", ("fixture/b",)), ("b", ("fixture/a", "fixture/missing"))):
             blocks = bytearray(b"IBI\0" + struct.pack("<f", 1.57))
             for dependency in dependencies:
@@ -494,7 +506,7 @@ def main() -> int:
             or '"jkx_counter_remaining" "7"' not in runner_text or '"jkx_counter_target2" "progress"' not in runner_text
             or '"jkx_source_targetname" "callback_counter"' not in runner_text
             or 'sys.println( "counter fixture" );' not in runner_script
-            or 'prepared 4 native JK2 script runners, 1 deferred' not in text
+            or 'prepared 4 native JK2 script runners, 2 deferred' not in text
             or any(key not in runner_text for key in ('"jkx_title" "jk2"', '"delay" "0.125"', '"count" "2"',
                                                       '"jkx_inactive" "1"', '"jkx_run_on_activator" "1"',
                                                       '"jkx_source_targetname" "fixture_runner"',
@@ -807,7 +819,8 @@ void main() {{
     if "JKX_DOOR_AUTHORED_TRAVEL" not in lines:
         raise AssertionError("The unlocked native door did not move its authored distance")
     door_events = ("JKX_SWITCH_TOGGLED_AND_UNLOCKED", "JKX_DOOR_USE", "JKX_DOOR_OPENING_TARGET",
-                   "JKX_DOOR_OPENED_TARGET", "JKX_DOOR_AUTHORED_TRAVEL", "JKX_DOOR_CLOSED_TARGET")
+                   "JKX_DOOR_OPENED_TARGET", "JKX_DOOR_AUTHORED_TRAVEL", "JKX_DOOR_CLOSED_TARGET",
+                   "JKX_DOOR_TASK_JOINED")
     if [line for line in lines if line in door_events] != list(door_events):
         raise AssertionError("Door targets fired out of order or more than once")
     for cue_key in ("snd_open", "snd_jkx_move", "snd_opened"):

@@ -213,15 +213,25 @@ static bool ScriptWrite( idFile *file, const char *line, icarusTranslation_t &re
 } // namespace
 
 namespace {
-struct affectBlock_t {
-	const char *target;
+enum {
+	ICARUS_AFFECT	 = 19,
+	ICARUS_WAIT		 = 23,
+	ICARUS_BLOCK_END = 25,
+	ICARUS_TASK		 = 41,
+	ICARUS_DO		 = 42
+};
+
+struct scriptBlock_t {
+	const char *name;
+	uint32_t	opcode;
+	int			parentBegin;
 	int			offset;
 	int			begin;
 	int			end;
 	int			after;
 };
 
-static bool CollectAffectBlocks( const icarusView_t &script, affectBlock_t ( &blocks )[ 64 ], int &count, int &end,
+static bool CollectScriptBlocks( const icarusView_t &script, scriptBlock_t ( &blocks )[ 64 ], int &count, int &end,
 								 icarusTranslation_t &result ) {
 	int					stack[ 16 ];
 	int					depth  = 0;
@@ -229,7 +239,8 @@ static bool CollectAffectBlocks( const icarusView_t &script, affectBlock_t ( &bl
 	icarusInstruction_t instruction;
 	while ( script.ReadInstruction( offset, instruction ) ) {
 		offset = instruction.nextOffset;
-		if ( instruction.opcode != 19 && instruction.opcode != 25 ) {
+		if ( instruction.opcode != ICARUS_AFFECT && instruction.opcode != ICARUS_TASK &&
+			 instruction.opcode != ICARUS_BLOCK_END ) {
 			continue;
 		}
 		result.offset = instruction.offset;
@@ -237,29 +248,47 @@ static bool CollectAffectBlocks( const icarusView_t &script, affectBlock_t ( &bl
 		if ( instruction.flags != 0 ) {
 			return false;
 		}
-		if ( instruction.opcode == 19 ) {
-			icarusMember_t target;
-			icarusMember_t mode;
-			if ( depth == 16 || count == 64 || instruction.memberCount != 2 ||
-				 !script.ReadMember( instruction, 0, target ) || !ScriptText( target.Text( ) ) ||
-				 target.Text( )[ 0 ] == '\0' || !script.ReadMember( instruction, 1, mode ) || mode.type != 6 ||
-				 ReadU32( mode.data ) != 0x42600000u ) { // ICARUS TYPE_FLUSH (56.0f).
+		if ( instruction.opcode != ICARUS_BLOCK_END ) {
+			icarusMember_t name;
+			if ( depth == 16 || count == 64 || !script.ReadMember( instruction, 0, name ) ||
+				 !ScriptText( name.Text( ) ) || name.Text( )[ 0 ] == '\0' ) {
 				return false;
 			}
-			blocks[ count ]	 = { target.Text( ), instruction.offset, offset, 0, 0 };
+			if ( instruction.opcode == ICARUS_AFFECT ) {
+				icarusMember_t mode;
+				if ( instruction.memberCount != 2 || !script.ReadMember( instruction, 1, mode ) || mode.type != 6 ||
+					 ReadU32( mode.data ) != 0x42600000u ) { // ICARUS TYPE_FLUSH.
+					return false;
+				}
+			} else if ( instruction.memberCount != 1 ) {
+				return false;
+			}
+			const int parentBegin = depth == 0 ? icarusView_t::FIRST_INSTRUCTION : blocks[ stack[ depth - 1 ] ].begin;
+			if ( depth != 0 && blocks[ stack[ depth - 1 ] ].opcode == ICARUS_TASK ) {
+				return false;
+			}
+			if ( instruction.opcode == ICARUS_TASK ) {
+				for ( int i = 0; i < count; ++i ) {
+					if ( blocks[ i ].opcode == ICARUS_TASK && blocks[ i ].parentBegin == parentBegin &&
+						 strcmp( blocks[ i ].name, name.Text( ) ) == 0 ) {
+						return false;
+					}
+				}
+			}
+			blocks[ count ]	 = { name.Text( ), instruction.opcode, parentBegin, instruction.offset, offset, 0, 0 };
 			stack[ depth++ ] = count++;
 		} else {
 			if ( depth == 0 || instruction.memberCount != 0 ) {
 				return false;
 			}
-			affectBlock_t &block = blocks[ stack[ --depth ] ];
+			scriptBlock_t &block = blocks[ stack[ --depth ] ];
 			block.end			 = instruction.offset;
 			block.after			 = offset;
 		}
 	}
 	if ( depth != 0 ) {
 		result.offset = blocks[ stack[ depth - 1 ] ].offset;
-		result.opcode = 19;
+		result.opcode = blocks[ stack[ depth - 1 ] ].opcode;
 		return false;
 	}
 	end = offset;
@@ -267,8 +296,8 @@ static bool CollectAffectBlocks( const icarusView_t &script, affectBlock_t ( &bl
 }
 
 static bool WriteIcarusBody( const icarusView_t &script, const char *stem, idFile *file, icarusTranslation_t &result,
-							 icarusSound_t sound, void *context, const affectBlock_t *blocks, int count, int begin,
-							 int end, bool root ) {
+							 icarusSound_t sound, void *context, const scriptBlock_t *blocks, int count, int begin,
+							 int end, bool root, bool taskBody ) {
 	int					offset = begin;
 	char				line[ 384 ];
 	icarusInstruction_t instruction;
@@ -282,7 +311,7 @@ static bool WriteIcarusBody( const icarusView_t &script, const char *stem, idFil
 		if ( instruction.opcode == 50 && instruction.memberCount == 0 && root && instruction.nextOffset == end ) {
 			break;
 		}
-		if ( instruction.opcode == 19 ) {
+		if ( instruction.opcode == ICARUS_AFFECT || instruction.opcode == ICARUS_TASK ) {
 			int index = 0;
 			while ( index < count && blocks[ index ].offset != instruction.offset ) {
 				++index;
@@ -290,12 +319,38 @@ static bool WriteIcarusBody( const icarusView_t &script, const char *stem, idFil
 			if ( index == count ) {
 				return false;
 			}
-			const affectBlock_t &block = blocks[ index ];
+			const scriptBlock_t &block = blocks[ index ];
+			offset					   = block.after;
+			if ( block.opcode == ICARUS_TASK ) {
+				continue;
+			}
 			idStr::snPrintf( line, sizeof( line ),
-							 "\towner.jkxAffect( \"%s\", \"jkx_icarus_%s_affect_%d\", \"%s:%d\" );\n", block.target,
-							 stem, block.offset, stem, block.offset );
-			offset = block.after;
-		} else if ( instruction.opcode == 23 ) {
+							 "\towner.jkxAffect( \"%s\", \"jkx_icarus_%s_affect_%d\", \"%s:%d\" );\n", block.name, stem,
+							 block.offset, stem, block.offset );
+		} else if ( instruction.opcode == ICARUS_DO ) {
+			icarusMember_t		name;
+			icarusMember_t		waitName;
+			icarusInstruction_t wait;
+			if ( taskBody || instruction.memberCount != 1 || !script.ReadMember( instruction, 0, name ) ||
+				 name.Text( ) == NULL || offset >= end || !script.ReadInstruction( offset, wait ) ||
+				 wait.opcode != ICARUS_WAIT || wait.flags != 0 || wait.memberCount != 1 ||
+				 !script.ReadMember( wait, 0, waitName ) || waitName.Text( ) == NULL ||
+				 strcmp( name.Text( ), waitName.Text( ) ) != 0 ) {
+				return false;
+			}
+			int task = 0;
+			while ( task < count && !( blocks[ task ].opcode == ICARUS_TASK && blocks[ task ].parentBegin == begin &&
+									   blocks[ task ].offset < instruction.offset &&
+									   strcmp( blocks[ task ].name, name.Text( ) ) == 0 ) ) {
+				++task;
+			}
+			if ( task == count ) {
+				return false;
+			}
+			// An adjacent wait can share the caller's native thread and saved script stack.
+			idStr::snPrintf( line, sizeof( line ), "\tjkx_icarus_%s_task_%d( owner );\n", stem, blocks[ task ].offset );
+			offset = wait.nextOffset;
+		} else if ( instruction.opcode == ICARUS_WAIT ) {
 			double minimum;
 			double maximum;
 			if ( instruction.memberCount == 1 && WaitSeconds( script, instruction, 0, minimum ) ) {
@@ -373,10 +428,10 @@ bool WriteIcarusScript( const icarusView_t &script, const char *stem, idFile *fi
 			return false;
 		}
 	}
-	affectBlock_t blocks[ 64 ];
+	scriptBlock_t blocks[ 64 ];
 	int			  count = 0;
 	int			  end	= 0;
-	if ( !CollectAffectBlocks( script, blocks, count, end, result ) ) {
+	if ( !CollectScriptBlocks( script, blocks, count, end, result ) ) {
 		return false;
 	}
 	char line[ 384 ];
@@ -388,7 +443,11 @@ bool WriteIcarusScript( const icarusView_t &script, const char *stem, idFile *fi
 					   result ) ) {
 		return false;
 	}
-	if ( count != 0 &&
+	bool hasAffect = false;
+	for ( int i = 0; i < count; ++i ) {
+		hasAffect |= blocks[ i ].opcode == ICARUS_AFFECT;
+	}
+	if ( hasAffect &&
 		 !ScriptWrite( file,
 					   "#ifndef JKX_NATIVE_AFFECT_EVENT\n#define JKX_NATIVE_AFFECT_EVENT\n"
 					   "scriptEvent void jkxAffect( string target, string callback, string source );\n#endif\n",
@@ -396,16 +455,19 @@ bool WriteIcarusScript( const icarusView_t &script, const char *stem, idFile *fi
 		return false;
 	}
 	for ( int i = count - 1; i >= 0; --i ) {
-		const affectBlock_t &block = blocks[ i ];
-		idStr::snPrintf( line, sizeof( line ), "void jkx_icarus_%s_affect_%d( entity owner ) {\n", stem, block.offset );
+		const scriptBlock_t &block = blocks[ i ];
+		const bool			 task  = block.opcode == ICARUS_TASK;
+		idStr::snPrintf( line, sizeof( line ), "void jkx_icarus_%s_%s_%d( entity owner ) {\n", stem,
+						 task ? "task" : "affect", block.offset );
 		if ( !ScriptWrite( file, line, result ) || !WriteIcarusBody( script, stem, file, result, sound, context, blocks,
-																	 count, block.begin, block.end, false ) ) {
+																	 count, block.begin, block.end, false, task ) ) {
 			return false;
 		}
 	}
 	idStr::snPrintf( line, sizeof( line ), "void jkx_icarus_%s( entity owner ) {\n", stem );
-	return ScriptWrite( file, line, result ) && WriteIcarusBody( script, stem, file, result, sound, context, blocks,
-																 count, icarusView_t::FIRST_INSTRUCTION, end, true );
+	return ScriptWrite( file, line, result ) &&
+		   WriteIcarusBody( script, stem, file, result, sound, context, blocks, count, icarusView_t::FIRST_INSTRUCTION,
+							end, true, false );
 }
 
 } // namespace q3converter
