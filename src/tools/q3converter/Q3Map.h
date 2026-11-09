@@ -30,6 +30,12 @@ struct mapFog_t {
 	float depth;
 };
 
+struct mapEmplacedTag_t {
+	char  bone[ 64 ];
+	float offset[ 3 ];
+	float axis[ 3 ][ 3 ];
+};
+
 struct mapScriptRunner_t {
 	int	  sourceEntity;
 	float origin[ 3 ];
@@ -57,8 +63,8 @@ struct mapScriptRunner_t {
 	bool  triggerCallback;
 	bool  emplacedGun;
 	float emplacedYaw;
-	float emplacedSeatOffset[ 3 ];
-	char  emplacedSeatBone[ 64 ];
+	mapEmplacedTag_t emplacedSeat;
+	mapEmplacedTag_t emplacedMuzzles[ 2 ];
 	bool  janActor;
 	bool  janCinematic;
 	float janYaw;

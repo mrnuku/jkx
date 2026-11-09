@@ -2025,7 +2025,9 @@ profiles where appropriate; no wholesale merge or unmeasured lighting reset.
   same rate-limited aim. An isolated Release fixture verified Use mounting,
   a fixed pedestal under movement input, the downward pitch limit, and
   jump exit. Camera and muzzle samples agreed within one simulation tick
-  while turning. Projectile firing and retail-route validation remain open.
+  while turning. The converter now exports the seat and both authored muzzle
+  transforms as joint-local data. Projectile firing and retail-route
+  validation remain open.
   The guards and cinematic
   relay still do not resolve. The cinematic's 74 blocks and 17 nested
   scopes fit the revised bounded translator. The Release translator
