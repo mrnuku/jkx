@@ -130,6 +130,20 @@ bool icarusView_t::ReadInstruction( int offset, icarusInstruction_t &out ) const
 	return error == ICARUS_OK && DecodeInstruction( offset, out, badOffset, failure );
 }
 
+bool icarusView_t::ReadMember( const icarusInstruction_t &instruction, int index, icarusMember_t &out ) const {
+	if ( error != ICARUS_OK || index < 0 || index >= instruction.memberCount ||
+		 instruction.offset < FIRST_INSTRUCTION || instruction.offset > size - 9 ) {
+		return false;
+	}
+	int cursor = instruction.offset + 9;
+	for ( int i = 0; i <= index; ++i ) {
+		if ( !DecodeMember( cursor, out ) || cursor > instruction.nextOffset ) {
+			return false;
+		}
+	}
+	return true;
+}
+
 const char *icarusView_t::LiteralDependency( const icarusInstruction_t &instruction ) const {
 	if ( error != ICARUS_OK || instruction.offset < FIRST_INSTRUCTION || instruction.offset > size - 9 ||
 		 instruction.memberCount == 0 || ( instruction.opcode != 26 && instruction.opcode != 32 ) ) {
@@ -154,6 +168,116 @@ const char *icarusView_t::LiteralDependency( const icarusInstruction_t &instruct
 	}
 	return *reference != '\0' && !AsciiEqual( reference, "null" ) && !AsciiEqual( reference, "none" ) ? reference
 																									  : NULL;
+}
+
+namespace {
+static bool ScriptText( const char *text ) {
+	if ( text == NULL || strlen( text ) >= 128 ) {
+		return false;
+	}
+	for ( const char *at = text; *at != '\0'; ++at ) {
+		if ( *at < 32 || *at > 126 || *at == '"' || *at == '\\' ) {
+			return false;
+		}
+	}
+	return true;
+}
+
+static bool WaitSeconds( const icarusView_t &script, const icarusInstruction_t &instruction, int index,
+						 double &seconds ) {
+	icarusMember_t member;
+	if ( !script.ReadMember( instruction, index, member ) || member.type != 6 ) {
+		return false;
+	}
+	const uint32_t bits = ReadU32( member.data );
+	float		   milliseconds;
+	memcpy( &milliseconds, &bits, sizeof( milliseconds ) );
+	if ( !( milliseconds >= 0 && milliseconds <= 600000 ) ) {
+		return false;
+	}
+	seconds = double( milliseconds ) / 1000;
+	return true;
+}
+
+static bool ScriptWrite( idFile &file, const char *line, icarusTranslation_t &result ) {
+	const int length = int( strlen( line ) );
+	if ( file.Write( line, length ) != length ) {
+		result.writeFailed = true;
+		return false;
+	}
+	return true;
+}
+} // namespace
+
+bool WriteIcarusScript( const icarusView_t &script, const char *stem, idFile &file, icarusTranslation_t &result ) {
+	result = icarusTranslation_t( );
+	if ( script.Error( ) != ICARUS_OK || stem == NULL || stem[ 0 ] == '\0' || strlen( stem ) > 80 ) {
+		return false;
+	}
+	for ( const char *at = stem; *at != '\0'; ++at ) {
+		if ( !( ( *at >= 'a' && *at <= 'z' ) || ( *at >= 'A' && *at <= 'Z' ) || ( *at >= '0' && *at <= '9' ) ||
+				*at == '_' ) ) {
+			return false;
+		}
+	}
+	char line[ 384 ];
+	idStr::snPrintf( line, sizeof( line ), "void jkx_icarus_%s( entity owner ) {\n", stem );
+	if ( !ScriptWrite( file, line, result ) ) {
+		return false;
+	}
+	int					offset = icarusView_t::FIRST_INSTRUCTION;
+	icarusInstruction_t instruction;
+	while ( script.ReadInstruction( offset, instruction ) ) {
+		result.offset = offset;
+		result.opcode = instruction.opcode;
+		offset		  = instruction.nextOffset;
+		if ( instruction.flags != 0 ) {
+			return false;
+		}
+		if ( instruction.opcode == 50 && instruction.memberCount == 0 && result.instructions + 1 == script.Count( ) ) {
+			break;
+		}
+		if ( instruction.opcode == 23 ) {
+			double minimum;
+			double maximum;
+			if ( instruction.memberCount == 1 && WaitSeconds( script, instruction, 0, minimum ) ) {
+				idStr::snPrintf( line, sizeof( line ), "\tsys.wait( %.9f );\n", minimum );
+			} else {
+				icarusMember_t first;
+				if ( instruction.memberCount != 3 || !script.ReadMember( instruction, 0, first ) || first.type != 37 ||
+					 !WaitSeconds( script, instruction, 1, minimum ) ||
+					 !WaitSeconds( script, instruction, 2, maximum ) || maximum < minimum ) {
+					return false;
+				}
+				idStr::snPrintf( line, sizeof( line ), "\tsys.wait( %.9f + sys.random( %.9f ) );\n", minimum,
+								 maximum - minimum );
+			}
+			for ( char *at = line; *at != '\0'; ++at ) {
+				if ( *at == ',' ) {
+					*at = '.';
+				}
+			}
+		} else if ( instruction.opcode == 29 || instruction.opcode == 30 ) {
+			icarusMember_t member;
+			if ( instruction.memberCount != 1 || !script.ReadMember( instruction, 0, member ) ||
+				 !ScriptText( member.Text( ) ) ) {
+				return false;
+			}
+			if ( instruction.opcode == 30 ) {
+				idStr::snPrintf( line, sizeof( line ), "\towner.jkxUse( \"%s\", \"%s:%d\" );\n", member.Text( ), stem,
+								 instruction.offset );
+			} else {
+				idStr::snPrintf( line, sizeof( line ), "\tsys.println( \"%s\" );\n", member.Text( ) );
+			}
+		} else {
+			return false;
+		}
+		if ( !ScriptWrite( file, line, result ) ) {
+			return false;
+		}
+		++result.instructions;
+	}
+	return ScriptWrite( file, "}\n", result );
 }
 
 } // namespace q3converter
