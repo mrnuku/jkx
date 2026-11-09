@@ -113,7 +113,8 @@ def fixture(second: str = "textures/fixture/cutout", third: str = "TEXTURES/FIXT
                     b'{"classname" "func_breakable" "model" "*4" "spawnflags" "32" "health" "10" '
                     b'"target" "breakable_done"}\n'
                     b'{"classname" "target_scriptrunner" "targetname" "breakable_done" '
-                    b'"usescript" "fixture/breakable_done"}\0')
+                    b'"usescript" "fixture/breakable_done"}\n'
+                    b'{"classname" "func_usable" "model" "*6" "script_targetname" "fixture_render_pipe" "endframe" "2"}\0')
     shaders = ["textures/fixture/metal", second, third, "textures/absent/nodraw"]
     lumps[1] = b"".join(name.encode().ljust(64, b"\0") + struct.pack("<II", RAVEN_SURF_NODRAW if i == 3 else
                             second_flags if i == 1 and second_flags is not None else
@@ -189,6 +190,7 @@ def fixture(second: str = "textures/fixture/cutout", third: str = "TEXTURES/FIXT
         lumps[7] += struct.pack("<6f4i", -112, 64, 0, -48, 112, 96, 0, 0, world_brushes + 2, 1)
         lumps[7] += struct.pack("<6f4i", 80, -112, 0, 112, -88, 48, 0, 1, world_brushes + 3, 1)
         lumps[7] += struct.pack("<6f4i", 80, 24, 24, 112, 48, 88, 0, 1, world_brushes + 4, 1)
+        lumps[7] += struct.pack("<6f4i", -96, -48, 0, -56, 48, 0, 0, 1, 0, 0)
     header = bytearray(b"RBSP" + struct.pack("<i", 1) + b"\0"*144)
     offset = len(header)
     for i, data in enumerate(lumps):
@@ -679,6 +681,9 @@ def main() -> int:
     usable = re.findall(r'"name" "q3_usable_(\d+)"\n"clipmodel" "q3_usable_clip_\1"\n"model" "[^"]+_b1\.lwo"'
                         r'\n"solid" "1"\n"hide" "([01])"', runner_text)
     pipe = re.search(r'"name" "(q3_usable_\d+)"([^}]*"jkx_source_script_targetname" "fixture_pipe"[^}]*)}', runner_text)
+    render_pipe = re.search(r'"name" "(q3_usable_\d+)"([^}]*"jkx_source_script_targetname" "fixture_render_pipe"[^}]*)}', runner_text)
+    if render_pipe is None or '"solid" "0"' not in render_pipe[2] or '"clipmodel"' in render_pipe[2]:
+        raise AssertionError("Render-only pipe must not acquire a collision model")
     if pipe is None or '"jkx_anim_end" "2"' not in pipe[2] or '"shaderParm8" "1"' not in pipe[2]:
         raise AssertionError("The script-only usable lost its shader frame state")
     code_panel = re.search(r'"name" "(q3_usable_\d+)"([^}]*"jkx_source_targetname" "fixture_code_panel"[^}]*)}', runner_text)
@@ -984,6 +989,11 @@ void main() {{
         sys.println("JKX_USABLE_INITIAL");
     }}
     entity pipe = sys.getEntity("{pipe[1]}");
+    entity renderPipe = sys.getEntity("{render_pipe[1]}");
+    if (renderPipe.getKey("solid") == "0" && renderPipe.getKey("clipmodel") == "" &&
+        renderPipe.jkxSetBrushFrame(0, 2) && renderPipe.getShaderParm(9) == 2) {{
+        sys.println("JKX_RENDER_ONLY_PIPE_FRAME");
+    }}
     if (pipe.getShaderParm(8) == 1 && pipe.getShaderParm(9) == 0) {{
         sys.println("JKX_PIPE_INITIAL_FRAME");
     }}
@@ -1394,7 +1404,7 @@ void main() {{
     break_events = ("JKX_HEAVY_BREAKABLE_HIT", "JKX_HEAVY_BREAKABLE_TARGET")
     if [line for line in lines if line in break_events] != list(break_events):
         raise AssertionError("Heavy breakable accepted ordinary damage or fired its target more than once")
-    if not {"JKX_PIPE_INITIAL_FRAME", "JKX_PIPE_AUTHORED_FRAME"}.issubset(lines):
+    if not {"JKX_PIPE_INITIAL_FRAME", "JKX_PIPE_AUTHORED_FRAME", "JKX_RENDER_ONLY_PIPE_FRAME"}.issubset(lines):
         raise AssertionError("The authored callback did not update and clamp the pipe's shader frame")
     if "JKX_PIPE_VISIBILITY_ONLY" not in lines:
         raise AssertionError("The authored visibility change must preserve solid collision")

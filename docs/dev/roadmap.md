@@ -2005,7 +2005,12 @@ profiles where appropriate; no wholesale merge or unmeasured lighting reset.
   Base objectives. Startup reported unresolved generator models and
   the nextmouse NPC spawn. Animated script-named brush models now export
   as frame receivers, covering the previously missing gen_pipes brush.
-  Post startup, bridge audio and mid-move saves remain unqualified.
+  Post also launched and saved from its authored spawn in Release. Its
+  startup log reported missing Jan, two guards, the cinematic relay and
+  gen_pipe. The latter has 20 render surfaces and zero collision brushes.
+  The exporter now preserves render-only frame receivers as non-solid
+  entities, without a generated clip model. Full Post startup, bridge
+  audio and mid-move saves remain unqualified.
   The saber offense code now accepts a native hilt pose,
   limits damage to the attack window, traces the moving blade and tracks
   contacts for one hit per target per swing. The Release sweep fixture
