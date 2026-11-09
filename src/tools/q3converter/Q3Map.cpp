@@ -983,6 +983,8 @@ bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, cons
 			const char *stem		 = "jan";
 			if ( runner.actorKind == MAP_ACTOR_STORMTROOPER ) {
 				stem = "stormtrooper";
+			} else if ( runner.actorKind == MAP_ACTOR_BASE_SECURITY_OFFICER ) {
+				stem = "base_security_officer";
 			} else if ( runner.actorKind == MAP_ACTOR_CINEMATIC_JAN ) {
 				stem = "cinematic_jan";
 			} else if ( runner.actorKind == MAP_ACTOR_CINEMATIC_KYLE ) {
@@ -1010,6 +1012,9 @@ bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, cons
 				out.Text( "\"\n\"jkx_anger_function\" \"jkx_icarus_shuttle_guard_callback" );
 				out.Text( "\"\n\"jkx_death_function\" \"jkx_icarus_shuttle_guard_callback" );
 			}
+			if ( runner.actorKind == MAP_ACTOR_BASE_SECURITY_OFFICER ) {
+				out.Text( "\"\n\"def_jkx_security_key\" \"jkx_base_security_key" );
+			}
 			if ( runner.actorKind == MAP_ACTOR_JAN_CROUCH_READY ) {
 				out.Text( "\"\n\"model\" \"jkx_jan_crouch_model" );
 			}
@@ -1035,6 +1040,20 @@ bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, cons
 			out.Text( "\"\n\"s_shader\" \"" );
 			out.Text( runner.cockpitSound );
 			out.Text( "\"\n\"s_looping\" \"1\"\n\"s_waitfortrigger\" \"0\"\n\"s_global\" \"0\"\n" );
+			out.VectorKey( "origin", runner.origin );
+			out.Text( "}\n" );
+			continue;
+		}
+		if ( runner.baseSecurityPanel ) {
+			out.Text( "{\n\"classname\" \"jkx_base_security_panel\"\n\"name\" \"q3_base_security_panel_" );
+			out.Integer( runner.sourceEntity );
+			out.Text( "\"\n\"jkx_security_key\" \"key1\"\n\"jkx_source_target\" \"" );
+			out.Text( runner.relayTarget );
+			out.Text( "\"\n\"q3_source_entity\" \"" );
+			out.Integer( runner.sourceEntity );
+			out.Text( "\"\n\"angle\" \"" );
+			out.Scalar( runner.actorYaw );
+			out.Text( "\"\n" );
 			out.VectorKey( "origin", runner.origin );
 			out.Text( "}\n" );
 			continue;

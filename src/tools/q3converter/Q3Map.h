@@ -41,6 +41,7 @@ enum mapActorKind_t {
 	MAP_ACTOR_JAN,
 	MAP_ACTOR_JAN_CROUCH_READY,
 	MAP_ACTOR_STORMTROOPER,
+	MAP_ACTOR_BASE_SECURITY_OFFICER,
 	MAP_ACTOR_CINEMATIC_JAN,
 	MAP_ACTOR_CINEMATIC_KYLE
 };
@@ -88,6 +89,7 @@ struct mapScriptRunner_t {
 	bool  usableCallback;
 	bool  slidingDoor;
 	bool  scriptedMover;
+	bool			 baseSecurityPanel;
 	bool			 hologram;
 	bool  referenceTag;
 	bool			 lookPoint;

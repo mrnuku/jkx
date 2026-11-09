@@ -2599,6 +2599,26 @@ idStaticEntity::Event_Activate
 ================
 */
 void idStaticEntity::Event_Activate( idEntity *activator ) {
+	const char *securityKey = spawnArgs.GetString( "jkx_security_key" );
+	if ( securityKey[ 0 ] != '\0' && gameLocal.world != NULL && !gameLocal.isMultiplayer &&
+		 idStr::Icmp( gameLocal.world->spawnArgs.GetString( "jkx_title" ), "jk2" ) == 0 ) {
+		if ( !fl.usable || spawnArgs.GetBool( "jkx_inactive" ) || activator == NULL ||
+			 !activator->IsType( idPlayer::Type ) ) {
+			return;
+		}
+		idPlayer   *player		  = static_cast<idPlayer *>( activator );
+		const char *inventoryName = spawnArgs.GetString( "jkx_security_inventory_name" );
+		idDict	   *item		  = inventoryName[ 0 ] != '\0' ? player->FindInventoryItem( inventoryName ) : NULL;
+		if ( item == NULL ) {
+			StartSound( "snd_fail", SND_CHANNEL_ANY, 0, false, NULL );
+			return;
+		}
+		fl.usable = false;
+		player->RemoveInventoryItem( item );
+		StartSound( "snd_pass", SND_CHANNEL_ANY, 0, false, NULL );
+		ActivateJKXNamedTargets( spawnArgs.GetString( "jkx_source_target" ), GetName( ), player );
+		return;
+	}
 	const int endFrame = spawnArgs.GetInt( "jkx_anim_end" );
 	if ( endFrame > 0 && spawnArgs.GetBool( "jkx_shader_frames" ) && gameLocal.world != NULL &&
 		 !gameLocal.isMultiplayer && idStr::Icmp( gameLocal.world->spawnArgs.GetString( "jkx_title" ), "jk2" ) == 0 ) {
