@@ -2326,7 +2326,10 @@ area meshes are outside the current import path.
   verified that the turret waits and holds fire behind a wall, deals damage
   when the bolt clears the wall, stops launching when disabled, and resumes
   its saved wind-up after reload. One bolt already in flight landed after
-  disabling. Retail encounter combat and normal-route progression remain open.
+  disabling. On the combined retail Base export, all ten turrets matched their
+  authored activation states after each of the three switches. The same check
+  confirmed the shutter endpoints and all 90 floor positions. Retail combat
+  and normal-route progression remain open.
   The installed crystal scripts translate their authored -128 and -64 unit
   offsets and switch the runner from disabled to its alternate callback.
   An isolated Release fixture verified disabled input, delayed rearming and
