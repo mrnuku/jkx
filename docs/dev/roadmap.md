@@ -1812,12 +1812,14 @@ profiles where appropriate; no wholesale merge or unmeasured lighting reset.
   Retail Post has 119 unique roots and 120 reachable scripts (2,726 blocks).
   Base has 76 roots and 79 reachable scripts (1,578 blocks). Neither walk
   reported missing or invalid scripts or unresolved RUN instructions.
-  The Windows Release audit checks those scripts with the same translator
-  used for map export. Post has 7 translatable and 113 blocked scripts.
-  Base has 6 translatable and 73 blocked scripts. The first blockers are
-  most often AFFECT (39) and SET (36) in Post, and SOUND (24), AFFECT (12)
-  and SET (10) in Base's own script directory. The audit logs the file,
-  opcode and byte offset for each blocker without writing script output.
+  The Windows Release audit checks each script with the scene translator
+  and its sound resolver. Post has 8 translatable and 112 blocked scripts.
+  Base has 19 translatable and 60 blocked scripts. AFFECT and SET are the
+  most frequent first blockers in each map's own script directory (44 and
+  36 in Post, 16 and 10 in Base). The audit lists supported scripts and
+  their sample counts, reports the file, opcode and byte offset for each
+  blocker, and writes no script or sample output. A supported script still
+  needs its native entities and authored activation path to work in-game.
   The closure audit also resolves literal SOUND samples through the retail
   archives, trying WAV before MP3 after stripping the authored extension.
   Post resolved 124 of 125 references and Base resolved all 73. Across

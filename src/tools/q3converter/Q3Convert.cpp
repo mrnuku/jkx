@@ -813,6 +813,8 @@ struct icarusSoundEntry_t {
 	idStr			 path;
 };
 
+static const int ICARUS_SCENE_SOUND_LIMIT = 256;
+
 struct campaignSoundContext_t {
 	const assetSet_t		   &assets;
 	const char				   *stem;
@@ -845,7 +847,7 @@ static bool CollectCampaignSound( const char *sample, int, char ( &path )[ 128 ]
 	}
 	idStr::snPrintf( path, sizeof( path ), "sound/q3convert/%s_cue_%d", campaign.stem, index );
 	if ( index == campaign.entries.Num( ) ) {
-		if ( index >= 256 ) {
+		if ( index >= ICARUS_SCENE_SOUND_LIMIT ) {
 			return false;
 		}
 		icarusSoundEntry_t entry = { reference, idStr( path ) + ".wav" };
@@ -2144,7 +2146,8 @@ static void ExportIcarusSound( const char *base, const char *member, const char 
 
 static void IcarusMapInfo( const char *base, const char *member ) {
 	bspSettings_t  limits;
-	const uint64_t scratch = uint64_t( 4096 + 16 ) * sizeof( icarusPath_t ) + icarusView_t::MAX_BYTES + 65536;
+	const uint64_t scratch = uint64_t( 4096 + 16 ) * sizeof( icarusPath_t ) + icarusView_t::MAX_BYTES + 65536 +
+							 uint64_t( ICARUS_SCENE_SOUND_LIMIT + 16 ) * ( sizeof( icarusSoundEntry_t ) + 192 );
 	limits.memoryLimit -= size_t( scratch );
 	assetSet_t			 assets;
 	assetReference_t	 reference;
@@ -2205,6 +2208,8 @@ static void IcarusMapInfo( const char *base, const char *member ) {
 	int					  resolvedSounds  = 0;
 	uint64_t			  blocks	  = 0;
 	idList<unsigned char> bytes;
+	idList<icarusSoundEntry_t> auditSounds;
+	campaignSoundContext_t	   soundContext = { assets, "audit", auditSounds };
 	for ( int i = 0; i < scripts.Num( ); ++i ) {
 		const icarusPath_t script = scripts[ i ];
 		if ( !assets.Find( script.name, reference ) ) {
@@ -2233,8 +2238,11 @@ static void IcarusMapInfo( const char *base, const char *member ) {
 		++decoded;
 		blocks += uint64_t( view.Count( ) );
 		icarusTranslation_t translation;
-		if ( WriteIcarusScript( view, "audit", NULL, translation ) ) {
+		auditSounds.SetNum( 0 );
+		if ( WriteIcarusScript( view, "audit", NULL, translation, CollectCampaignSound, &soundContext ) ) {
 			++translatable;
+			common->Printf( "q3Convert: ICARUS translatable '%s' (%d sound assets)\n", script.name,
+							auditSounds.Num( ) );
 		} else {
 			common->Printf( "q3Convert: ICARUS translation blocker '%s' (opcode %u at byte %d)\n", script.name,
 							translation.opcode, translation.offset );
