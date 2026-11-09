@@ -92,6 +92,15 @@ sources remain identifiable in the native map and keep their signed input in
 source provenance. Their native RGB is zero pending support for negative light.
 Source switches and animated styles still require gameplay integration.
 
+Asset-bound scene export also honors an explicit worldspawn `ambient` value.
+The native volume encloses world model bounds with 64 units of padding per side,
+uses a constant ambient material, and disables shadows and specular. The RGB is
+`ambient / 255 * _color`, with white as the default color. Absent ambient
+produces no light, including on both retail Kejim maps. Source lightmaps and
+grid samples remain reference data. Native fixtures cover absent, colored and
+invalid ambient. The Windows Release engine fixture binds the ambient material
+and compiles the closed scene with `dmap shadowOpt 1`.
+
 The native fixture checks export count, a zero light, the target vector and
 source target ID, and the start-off key. Windows Clang Release client and
 native fixture builds pass, with no clangd diagnostics on the changed
@@ -101,5 +110,5 @@ contain 301 retained lights in Post and 385 in Base, with 22 projectors each.
 The compiler result establishes native scene compatibility. In-game lighting
 quality and performance remain unmeasured for these exports.
 
-Surface emission, sun, ambient and offline ray trimming remain separate
+Surface emission, sun and offline ray trimming remain separate
 converter stages.

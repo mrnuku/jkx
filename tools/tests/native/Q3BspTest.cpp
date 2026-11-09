@@ -1012,6 +1012,54 @@ static bool DecodeLightText( const char *text, retainedLightSet_t &lights,
 	return result;
 }
 
+static void TestAmbientLight( ) {
+	const char *cases[] = { "{\"classname\" \"worldspawn\"}",
+							"{\"classname\" \"worldspawn\" \"ambient\" \"25.5\" \"_color\" \"1 .5 0\"}",
+							"{\"classname\" \"worldspawn\" \"ambient\" \"-1\"}" };
+	for ( int i = 0; i < 3; ++i ) {
+		fixture_t fixture;
+		const int length = int( strlen( cases[ i ] ) ) + 1;
+		memcpy( fixture.Allocate( LUMP_ENTITIES, length ), cases[ i ], length );
+		PutFloat( fixture.lumps[ LUMP_MODELS ].Ptr( ) + 12, 128 );
+		const idList<unsigned char> bytes = fixture.Build( );
+		bspView_t					bsp;
+		entityView_t				entities;
+		bspModel_t					world;
+		if ( !bsp.Open( bytes.Ptr( ), bytes.Num( ) ) || !entities.Open( bsp ) || !bsp.ReadModel( 0, world ) ) {
+			Check( false, "ambient fixture could not open" );
+			return;
+		}
+		ambientLight_t ambient;
+		const bool	   decoded = DecodeAmbientLight( entities, world, ambient );
+		Check( decoded == ( i != 2 ) && ambient.present == ( i == 1 ),
+			   "explicit, absent or invalid world ambient state changed" );
+		if ( !decoded ) {
+			continue;
+		}
+		mapSettings_t settings;
+		settings.ambient = &ambient;
+		testFile_t	map;
+		testFile_t	materials;
+		mapReport_t report;
+		Check( WriteCollisionMap( bsp, 0, map, settings, report ) &&
+				   WriteCollisionMaterials( materials, settings, report ),
+			   "ambient export failed" );
+		map.bytes.Append( 0 );
+		materials.bytes.Append( 0 );
+		const char *mapText		 = reinterpret_cast<const char *>( map.bytes.Ptr( ) );
+		const char *materialText = reinterpret_cast<const char *>( materials.bytes.Ptr( ) );
+		Check( ( strstr( mapText, "\"name\" \"q3_ambient\"" ) != NULL ) == ambient.present &&
+				   ( strstr( materialText, "ambientLight" ) != NULL ) == ambient.present,
+			   "ambient entity and material presence must match authored setting" );
+		if ( ambient.present ) {
+			Check( ambient.origin[ 0 ] == 64 && ambient.radius[ 0 ] == 128 && ambient.color[ 0 ] == 0.1f &&
+					   ambient.color[ 1 ] == 0.05f && ambient.color[ 2 ] == 0 &&
+					   strstr( mapText, "\"nospecular\" \"1\"" ) != NULL,
+				   "ambient light bounds, RGB or native specular policy changed" );
+		}
+	}
+}
+
 static void TestRetainedLights( ) {
 	const char *text =
 		"{\"classname\" \"worldspawn\" \"ls_2r\" \"a\" \"ls_2g\" \"gm\" \"ls_2b\" \"ma\"}\n"
@@ -1404,6 +1452,7 @@ int main( int argc, char **argv ) {
 	TestStructuralMap( );
 	TestEntities( );
 	TestRetainedLights( );
+	TestAmbientLight( );
 	TestShaderRecords( );
 	if ( failures == 0 ) {
 		printf( "Native RBSP fixtures passed\n" );
