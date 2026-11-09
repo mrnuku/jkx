@@ -2710,7 +2710,12 @@ area meshes are outside the current import path.
   refresh. Both ramp bindings and non-light bytes were preserved. A miniature
   fixture with a mismatched CRC published no outputs. Its matching PROC passed
   the identity check, but its source geometry could not exercise the fitter.
-  Rendered lighting, triangle trimming in refresh, layout
+  Adding `trim-world-triangles` uses the same material classification as
+  full conversion. The retail Kejim Post refresh indexed the same 70,252
+  opaque triangles as full conversion, regenerated 403 world projectors,
+  and side-trimmed 109 of them. Both ramp projectors and all other map bytes
+  were preserved. Classification reads retail material plans and does not
+  account for local edits to generated native materials. Rendered lighting, layout
   overrides, companion assets and rebake integration remain open.
   See [retained-light evidence](q3-converter-retained-lights.md).
   Stage-less authored sky cubes now export through bounded JPEG/TGA decoding to
