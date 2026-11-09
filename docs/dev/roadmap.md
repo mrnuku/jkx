@@ -2117,8 +2117,10 @@ profiles where appropriate; no wholesale merge or unmeasured lighting reset.
   shared asset bundle is available. Gameplay Jan retains her own spawn path.
   The converter exports the four cockpit focus markers as hidden, nonsolid
   entities with their authored target aliases and origins. A native map
-  fixture covers the marker serialization. Hologram receivers, speakers and
-  full-map playback remain open.
+  fixture covers the marker serialization. The two cockpit loops export as
+  native positional speakers with their original samples, origins and cleanup
+  aliases. The first loop's randomized callback is reported as deferred.
+  Hologram receivers and full-map playback remain open.
   The native converter now validates and exports the opening RoQs. The
   Release fixture verified byte-identical 512×512 exports with 341 crawl
   frames and 436 bridge frames at 30 fps. Truncated and invalid headers
