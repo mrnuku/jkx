@@ -1384,6 +1384,9 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 				 entities.Find( index, "target2" ) != NULL ||
 				 fileSystem->ReadFile( "def/jkx_base_security.def", NULL ) <= 0 ||
 				 fileSystem->ReadFile( "models/q3convert/jkx_base_security_officer_crouch_idle.md5anim", NULL ) <= 0 ||
+				 ( !panel && additionalKey == 2 &&
+				   fileSystem->ReadFile( "models/q3convert/jkx_base_security_officer_crouch_walk.md5anim", NULL ) <=
+					   0 ) ||
 				 !entities.Scalar( index, "angle", runner.actorYaw, found ) ) {
 				common->Warning(
 					"q3Convert: deferred Base security key %d entity %d with unverified source fields or assets",
@@ -1395,15 +1398,18 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 			if ( panel ) {
 				idStr::Copynz( runner.relayTarget, doorTargets[ slot ], sizeof( runner.relayTarget ) );
 			} else {
-				idStr::Copynz( runner.sourceScript, spawnScripts[ slot ], sizeof( runner.sourceScript ) );
 				runner.securityKeyRelease = additionalKey == 4;
-				if ( !runner.securityKeyRelease ) {
+				if ( runner.securityKeyRelease ) {
+					idStr::Copynz( runner.sourceScript, spawnScripts[ slot ], sizeof( runner.sourceScript ) );
+					common->Warning(
+						"q3Convert: Base key %d acquisition gate retained; source actor script '%s' approximated",
+						additionalKey, spawnScripts[ slot ] );
+				} else {
 					runner.actorKind		  = MAP_ACTOR_BASE_SECURITY_OFFICER;
 					runner.actorInitialCrouch = additionalKey == 2;
+					idStr::snPrintf( runner.sourceScript, sizeof( runner.sourceScript ), "scripts/%s.ibi",
+									 spawnScripts[ slot ] );
 				}
-				common->Warning(
-					"q3Convert: Base key %d acquisition gate retained; source actor script '%s' approximated",
-					additionalKey, spawnScripts[ slot ] );
 			}
 			runners.entries.Append( runner );
 			++baseSecurityCount;
@@ -2092,51 +2098,60 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 		++relayCount;
 		common->Printf( "q3Convert: bound authored Post exit 278/279 to %s\n", nextMap.c_str( ) );
 	}
-	bool boundBaseAmbushSpawn[ 2 ] = { };
+	const char *const baseSpawnPaths[] = { "scripts/kejim_base/ambush_crouch2.ibi",
+										   "scripts/kejim_base/ambush_stand.ibi", "scripts/common/crouchshoot.ibi",
+										   "scripts/kejim_base/ignore_attack.ibi" };
+	const char *const baseSpawnStems[] = { "base_ambush_crouch2", "base_ambush_stand", "base_key2_spawn",
+										   "base_key3_spawn" };
+	const int		  baseSpawnInstructionCounts[] = { 5, 5, 6, 6 };
+	const int		  baseSpawnCount			   = int( sizeof( baseSpawnPaths ) / sizeof( baseSpawnPaths[ 0 ] ) );
+	bool			  boundBaseSpawn[ sizeof( baseSpawnPaths ) / sizeof( baseSpawnPaths[ 0 ] ) ] = { };
 	for ( int i = 0; i < runners.entries.Num( ); ++i ) {
 		mapScriptRunner_t &entry = runners.entries[ i ];
 		if ( entry.actorKind != MAP_ACTOR_BASE_AMBUSH_GUARD && entry.actorKind != MAP_ACTOR_BASE_SECURITY_OFFICER ) {
 			continue;
 		}
-		const bool crouched = idStr::Icmp( entry.sourceScript, "scripts/kejim_base/ambush_crouch2.ibi" ) == 0;
-		const bool standing = idStr::Icmp( entry.sourceScript, "scripts/kejim_base/ambush_stand.ibi" ) == 0;
-		if ( !crouched && !standing ) {
+		int callbackIndex = 0;
+		while ( callbackIndex < baseSpawnCount &&
+				idStr::Icmp( entry.sourceScript, baseSpawnPaths[ callbackIndex ] ) != 0 ) {
+			++callbackIndex;
+		}
+		if ( callbackIndex == baseSpawnCount ) {
 			continue;
 		}
-		if ( standing && !haveBaseTripMine ) {
+		if ( callbackIndex == 1 && !haveBaseTripMine ) {
 			common->Warning( "q3Convert: deferred Base actor %d spawn callback '%s' (trip1 mine not exported)",
 							 entry.sourceEntity, entry.sourceScript );
 			continue;
 		}
-		const int	callbackIndex = standing ? 1 : 0;
 		const char *role = entry.actorKind == MAP_ACTOR_BASE_SECURITY_OFFICER ? "security officer" : "ambush guard";
-		if ( boundBaseAmbushSpawn[ callbackIndex ] ) {
-			entry.actorSpawnCallback = true;
-			common->Printf( "q3Convert: bound Base %s %d spawn callback '%s'\n", role, entry.sourceEntity,
-							entry.sourceScript );
-			continue;
+		if ( !boundBaseSpawn[ callbackIndex ] ) {
+			assetReference_t	reference;
+			icarusView_t		view;
+			icarusTranslation_t result = { };
+			translated.Clear( false );
+			if ( !assets.Find( entry.sourceScript, reference ) || !assets.Read( reference, bytes, 1024u ) ||
+				 !view.Open( bytes.Ptr( ), bytes.Num( ) ) ||
+				 view.Count( ) != baseSpawnInstructionCounts[ callbackIndex ] ||
+				 !WriteIcarusScript( view, baseSpawnStems[ callbackIndex ], &translated, result ) ) {
+				common->Warning( "q3Convert: deferred Base actor %d spawn callback '%s' (opcode %u at byte %d)",
+								 entry.sourceEntity, entry.sourceScript, result.opcode, result.offset );
+				continue;
+			}
+			const uint64_t scriptWork = uint64_t( bytes.Num( ) ) * 3;
+			const int	   length	  = translated.Length( );
+			if ( scriptWork > work || length > RUNNER_SCRIPT_LIMIT - runners.script.Length( ) ||
+				 runners.script.Write( translated.GetDataPtr( ), length ) != length ) {
+				return false;
+			}
+			work -= scriptWork;
+			boundBaseSpawn[ callbackIndex ] = true;
 		}
-		assetReference_t	reference;
-		icarusView_t		view;
-		icarusTranslation_t result = { };
-		const char		   *stem   = standing ? "base_ambush_stand" : "base_ambush_crouch2";
-		translated.Clear( false );
-		if ( !assets.Find( entry.sourceScript, reference ) || !assets.Read( reference, bytes, 1024u ) ||
-			 !view.Open( bytes.Ptr( ), bytes.Num( ) ) || view.Count( ) != 5 ||
-			 !WriteIcarusScript( view, stem, &translated, result ) ) {
-			common->Warning( "q3Convert: deferred Base actor %d spawn callback '%s' (opcode %u at byte %d)",
-							 entry.sourceEntity, entry.sourceScript, result.opcode, result.offset );
-			continue;
-		}
-		const uint64_t scriptWork = uint64_t( bytes.Num( ) ) * 3;
-		const int	   length	  = translated.Length( );
-		if ( scriptWork > work || length > RUNNER_SCRIPT_LIMIT - runners.script.Length( ) ||
-			 runners.script.Write( translated.GetDataPtr( ), length ) != length ) {
-			return false;
-		}
-		work -= scriptWork;
 		entry.actorSpawnCallback = true;
-		boundBaseAmbushSpawn[ callbackIndex ] = true;
+		if ( entry.securityKey == 2 ) {
+			// The authored callback now owns the initial crouch at activation.
+			entry.actorInitialCrouch = false;
+		}
 		common->Printf( "q3Convert: bound Base %s %d spawn callback '%s'\n", role, entry.sourceEntity,
 						entry.sourceScript );
 	}

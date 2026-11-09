@@ -2203,8 +2203,11 @@ area meshes are outside the current import path.
   the explosion alias at the corpse location. Retail conversion and offline
   gates passed. An isolated Release diagnostic verified all three were gated
   at map start and released through the authored aliases. It activated those
-  aliases directly. Normal-route acquisition and consumption, exact officer
-  scripts, corpse presentation and the upstream machine sequence remain open.
+  aliases directly. The converter binds the key 2 and 3 officers' original
+  spawn scripts when their retail gates wake them. The key 3 script retains
+  its authored two-second delay before targeting Kyle. Runtime timing and
+  persistence, normal-route acquisition and consumption, corpse presentation
+  and the upstream machine sequence remain open.
   The crystal mover preserves its retail collision bounds and both authored
   movement tags in the native map fixture. The Release translator decoded
   `machine2` and emitted both parameter-selected moves. The retail model now
