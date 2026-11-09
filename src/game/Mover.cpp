@@ -456,6 +456,9 @@ void idMover::Spawn( void ) {
 	physicsObj.SetClipMask( MASK_SOLID );
 	if ( !spawnArgs.GetBool( "solid", "1" ) ) {
 		physicsObj.SetContents( 0 );
+	} else if ( spawnArgs.GetString( "jkx_mover_death_damage" )[ 0 ] != '\0' ) {
+		// The authored breakable uses a bounds-only clip model, which defaults to CONTENTS_BODY.
+		physicsObj.SetContents( CONTENTS_SOLID );
 	}
 	if ( !renderEntity.hModel || !spawnArgs.GetBool( "nopush" ) ) {
 		physicsObj.SetPusher( 0 );
