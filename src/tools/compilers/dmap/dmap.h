@@ -56,6 +56,15 @@ typedef struct {
 
 
 // chains of mapTri_t are the general unit of processing
+inline bool DmapMaterialUsesVertexColor( const idMaterial *material ) {
+	for ( int stage = 0; stage < material->GetNumStages( ); ++stage ) {
+		if ( material->GetStage( stage )->vertexColor != SVC_IGNORE ) {
+			return true;
+		}
+	}
+	return false;
+}
+
 typedef struct mapTri_s {
 	struct mapTri_s *	next;
 

@@ -352,6 +352,10 @@ static mapTri_t *FixTriangleAgainstHashVert( const mapTri_t *a, const hashVert_t
 		split.normal[1] = v1->normal[1] + frac * ( v2->normal[1] - v1->normal[1] );
 		split.normal[2] = v1->normal[2] + frac * ( v2->normal[2] - v1->normal[2] );
 		split.normal.Normalize();
+		for ( int channel = 0; channel < 4; ++channel ) {
+			split.color[ channel ] =
+				idMath::Ftob( v1->color[ channel ] + frac * ( v2->color[ channel ] - v1->color[ channel ] ) );
+		}
 
 		// split the tri
 		new1 = CopyMapTri( a );
