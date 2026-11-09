@@ -2434,8 +2434,8 @@ static void ExportLitScene( const bspView_t &bsp, const unsigned char *bytes, in
 			}
 			if ( projectorProc != NULL ) {
 				bool trimmed;
-				if ( !FitProjectorAreaSides( projectorAreas, geometry.limits, remainingWork, light.projector,
-											 trimmed ) ) {
+				if ( !FitProjectorAreaSides( projectorAreas, geometry.limits, remainingWork, light.projector, trimmed,
+											 &bsp, &model ) ) {
 					common->Warning( "q3Convert: native area side fitting failed for surface %d", mesh.sourceSurface );
 					success = false;
 					break;
