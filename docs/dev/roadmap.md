@@ -1891,7 +1891,12 @@ profiles where appropriate; no wholesale merge or unmeasured lighting reset.
   `func_usable` brushes with a native LWO, original convex collision and
   start-off visibility. They use the SDK static visibility/solidity toggle.
   Occupied-volume reactivation, scripted and animated variants, physical
-  held-Use activation, and the moving door remain open.
+  held-Use activation and retail panel behavior remain open. Simple
+  zero-origin sliding `func_door` brushes now use the same asset path
+  and the native binary mover, with travel measured from unpadded local
+  collision bounds. An authored locked door uses the SDK's
+  unlock-only first activation. Complex flags, portal repair and Raven
+  door sound-set conversion remain open.
   Reproduce it with `tools/tests/jkx_icarus_use.py` after the native scene
   fixture. The hidden client may need to be stopped after the activation
   and map-load markers. The native script-runner target also schedules that

@@ -4366,6 +4366,11 @@ void idDoor::Spawn( void ) {
 	abs_movedir[1] = idMath::Fabs( movedir[ 1 ] );
 	abs_movedir[2] = idMath::Fabs( movedir[ 2 ] );
 	size = GetPhysics()->GetAbsBounds()[1] - GetPhysics()->GetAbsBounds()[0];
+	if ( spawnArgs.GetBool( "jkx_unpadded_travel" ) && gameLocal.world != NULL && !gameLocal.isMultiplayer &&
+		 idStr::Icmp( gameLocal.world->spawnArgs.GetString( "jkx_title" ), "jk2" ) == 0 ) {
+		const idBounds &localBounds = GetPhysics( )->GetBounds( );
+		size						= localBounds[ 1 ] - localBounds[ 0 ];
+	}
 	distance = ( abs_movedir * size ) - lip;
 	pos2 = pos1 + distance * movedir;
 

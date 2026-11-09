@@ -63,7 +63,9 @@ def fixture(second: str = "textures/fixture/cutout", third: str = "TEXTURES/FIXT
                     b'{"classname" "trigger_once" "model" "*1" "targetname" "switch" '
                     b'"spawnflags" "7" "angle" "270" "usescript" "fixture/counter" "target" "panel"}\n'
                     b'{"classname" "func_usable" "model" "*1" "targetname" "panel"}\n'
-                    b'{"classname" "func_usable" "model" "*1" "targetname" "panel" "spawnflags" "1"}\0')
+                    b'{"classname" "func_usable" "model" "*1" "targetname" "panel" "spawnflags" "1"}\n'
+                    b'{"classname" "func_door" "model" "*2" "targetname" "door_panel" '
+                    b'"spawnflags" "16" "angle" "-1" "lip" "8"}\0')
     shaders = ["textures/fixture/metal", second, third, "textures/absent/nodraw"]
     lumps[1] = b"".join(name.encode().ljust(64, b"\0") + struct.pack("<II", RAVEN_SURF_NODRAW if i == 3 else
                             second_flags if i == 1 and second_flags is not None else
@@ -101,6 +103,7 @@ def fixture(second: str = "textures/fixture/cutout", third: str = "TEXTURES/FIXT
              ((-128, -128, -16), (128, 128, 0)), ((-128, -128, 128), (128, 128, 144))]
     if runner_entities:
         boxes.append(((-48, -48, 24), (48, 48, 112)))
+        boxes.append(((88, -16, 24), (104, 16, 48)))
     planes = []
     sides = []
     brushes = []
@@ -127,10 +130,11 @@ def fixture(second: str = "textures/fixture/cutout", third: str = "TEXTURES/FIXT
     lumps[2] = b"".join(planes)
     lumps[8] = b"".join(brushes)
     lumps[9] = b"".join(sides)
-    world_brushes = len(brushes) - int(runner_entities)
+    world_brushes = len(brushes) - 2 * int(runner_entities)
     lumps[7] = struct.pack("<6f4i", -144, -144, -16, 144, 144, 144, 0, 4, 0, world_brushes)
     if runner_entities:
         lumps[7] += struct.pack("<6f4i", -48, -48, 24, 48, 48, 112, 0, 1, world_brushes, 1)
+        lumps[7] += struct.pack("<6f4i", 88, -16, 24, 104, 16, 48, 0, 1, world_brushes + 1, 1)
     header = bytearray(b"RBSP" + struct.pack("<i", 1) + b"\0"*144)
     offset = len(header)
     for i, data in enumerate(lumps):
@@ -493,6 +497,10 @@ def main() -> int:
         raise AssertionError("The paired usable brush states did not share a native render model")
     if not (game / "models/q3convert/q3_bound_runners_b1.lwo").is_file():
         raise AssertionError("The usable brush render asset is missing")
+    door = re.search(r'"classname" "func_door"\n"name" "(q3_door_\d+)"(.*?)\n}', runner_text, re.S)
+    if door is None or any(key not in door[2] for key in
+                           ('"jkx_unpadded_travel" "1"', '"movedir" "-1"', '"lip" "8"', '"locked" "2"', '"wait" "2"')):
+        raise AssertionError("The sliding door lost its travel or unlock-only initial state")
     cues = list((game / "sound/q3convert").glob("q3_bound_runners_cue_*.wav"))
     if (len(cues) != 1 or cues[0].read_bytes() != wav
             or runner_script.count('owner.startSoundShader( "sound/q3convert/q3_bound_runners_cue_0", 0 )') != 2):
@@ -733,6 +741,8 @@ def main() -> int:
         raise AssertionError("dmap did not produce the exported trigger collision model")
     if any(f'collisionModel "q3_usable_clip_{source_id}"' not in collision for source_id, _ in usable):
         raise AssertionError("dmap did not retain the usable brush collision models")
+    if f'collisionModel "q3_usable_clip_{door[1].removeprefix("q3_door_")}"' not in collision:
+        raise AssertionError("dmap did not retain the sliding door collision model")
     visible, hidden = (next(f"q3_usable_{source_id}" for source_id, state in usable if state == value)
                        for value in ("0", "1"))
     with runner_map.with_suffix(".script").open("a", encoding="utf-8") as output:
@@ -743,7 +753,22 @@ void main() {{
     if (!visible.isHidden() && hidden.isHidden()) {{
         sys.println("JKX_USABLE_INITIAL");
     }}
-    sys.wait(1);
+    sys.wait(0.2);
+    entity door = sys.getEntity("{door[1]}");
+    vector closed = door.getOrigin();
+    if (door.getKey("locked") == "2") {{
+        door.activate(door);
+        if (door.getKey("locked") == "0" && door.getOrigin() == closed) {{
+            sys.println("JKX_DOOR_UNLOCKED_CLOSED");
+        }}
+    }}
+    door.activate(door);
+    sys.wait(0.5);
+    vector opened = door.getOrigin();
+    if (opened_z - closed_z >= 15 && opened_z - closed_z <= 17) {{
+        sys.println("JKX_DOOR_AUTHORED_TRAVEL");
+    }}
+    sys.wait(0.5);
     if (visible.isHidden() && !hidden.isHidden()) {{
         sys.println("JKX_USABLE_TOGGLED");
     }}
@@ -760,6 +785,8 @@ void main() {{
         raise AssertionError("The compiled trigger did not reject wrong facing or dispatch its callback once")
     if "JKX_USABLE_INITIAL" not in lines or "JKX_USABLE_TOGGLED" not in lines:
         raise AssertionError("The native switch did not toggle its paired usable brush states")
+    if "JKX_DOOR_UNLOCKED_CLOSED" not in lines or "JKX_DOOR_AUTHORED_TRAVEL" not in lines:
+        raise AssertionError("The native door did not unlock first and then move its authored distance")
     (scratch / "dmap.log").write_text(text, encoding="utf-8")
     proc = runtime / f"jkx/maps/q3convert/{STEM}.proc"
     if ("leaked" in text.lower() or text.count("4 inside leafs") != 3 or not proc.is_file()
