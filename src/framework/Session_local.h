@@ -29,6 +29,7 @@ If you have questions concerning this license or the applicable additional terms
 #ifndef __SESSIONLOCAL_H__
 #define __SESSIONLOCAL_H__
 #include "NativeInputPublications.h"
+#include "JKXMovieTransport.h"
 
 /*
 
@@ -805,8 +806,6 @@ public:
 	int					emptyDrawCount;				// watchdog to force the main menu to restart
 #endif
 
-	static const int MAX_JKX_MOVIES = 8;
-
 	struct jkxMovie_t {
 		idStr			  name;
 		idStr			  audio;
@@ -817,7 +816,7 @@ public:
 		bool			  fadeOut  = false;
 	};
 
-	jkxMovie_t	  jkxMovies[ MAX_JKX_MOVIES ];
+	jkxMovie_t	  jkxMovies[ jkx::MAX_MOVIE_REQUESTS ];
 	int			  jkxMovieCount		 = 0;
 	int			  jkxMovieIndex		 = 0;
 	unsigned int  jkxMovieStart		 = 0;

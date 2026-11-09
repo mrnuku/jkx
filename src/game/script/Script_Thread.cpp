@@ -3,6 +3,7 @@
 
 
 #include "../Game_local.h"
+#include "../../framework/JKXMovieTransport.h"
 
 const idEventDef EV_Thread_Execute( "<execute>", NULL );
 const idEventDef EV_Thread_SetCallback( "<script_setcallback>", NULL );
@@ -25,6 +26,8 @@ const idEventDef EV_Thread_Random( "random", "f", 'f' );
 const idEventDef EV_Thread_GetTime( "getTime", NULL, 'f' );
 const idEventDef EV_Thread_KillThread( "killthread", "s" );
 static const idEventDef EV_Thread_JKXRegisterCinematicSkip( "jkxRegisterCinematicSkip", "s", 'd' );
+static const idEventDef EV_Thread_JKXVideoPlay( "jkxVideoPlay", "s", 'd' );
+static const idEventDef EV_Thread_JKXVideoFade( "jkxVideoFade", "sf", 'd' );
 const idEventDef EV_Thread_SetThreadName( "threadname", "s" );
 const idEventDef EV_Thread_GetEntity( "getEntity", "s", 'e' );
 const idEventDef EV_Thread_Spawn( "spawn", "s", 'e' );
@@ -143,6 +146,8 @@ CLASS_DECLARATION( idClass, idThread )
 	EVENT( EV_Thread_GetTime,				idThread::Event_GetTime )
 	EVENT( EV_Thread_KillThread,			idThread::Event_KillThread )
 	EVENT( EV_Thread_JKXRegisterCinematicSkip, idThread::Event_JKXRegisterCinematicSkip )
+	EVENT( EV_Thread_JKXVideoPlay, idThread::Event_JKXVideoPlay )
+	EVENT( EV_Thread_JKXVideoFade, idThread::Event_JKXVideoFade )
 	EVENT( EV_Thread_SetThreadName,			idThread::Event_SetThreadName )
 	EVENT( EV_Thread_GetEntity,				idThread::Event_GetEntity )
 	EVENT( EV_Thread_Spawn,					idThread::Event_Spawn )
@@ -1329,6 +1334,75 @@ idThread::Event_KillThread
 */
 void idThread::Event_JKXRegisterCinematicSkip( const char *sourceScript ) {
 	ReturnInt( gameLocal.RegisterJKXCinematicSkip( sourceScript, *this ) );
+}
+
+static bool JKXMovieWorld( ) {
+	return gameLocal.world != NULL && !gameLocal.isMultiplayer &&
+		   idStr::Icmp( gameLocal.world->spawnArgs.GetString( "jkx_title" ), "jk2" ) == 0;
+}
+
+static int ReadPendingJKXMovies( const idStr &command, idCmdArgs &args ) {
+	if ( command.IsEmpty( ) ) {
+		return 0;
+	}
+	args.TokenizeString( command, true );
+	const int count = ( args.Argc( ) - 1 ) / 3;
+	if ( idStr::Cmp( args.Argv( 0 ), "jkxVideoSequence" ) != 0 || count <= 0 || count > jkx::MAX_MOVIE_REQUESTS ||
+		 args.Argc( ) != 1 + count * 3 ) {
+		return -1;
+	}
+	for ( int i = 0; i < count; ++i ) {
+		const char *in	= args.Argv( 2 + i * 3 );
+		const char *out = args.Argv( 3 + i * 3 );
+		if ( !jkx::IsMovieName( args.Argv( 1 + i * 3 ) ) || ( strcmp( in, "0" ) != 0 && strcmp( in, "1" ) != 0 ) ||
+			 ( strcmp( out, "0" ) != 0 && strcmp( out, "1" ) != 0 ) ) {
+			return -1;
+		}
+	}
+	return count;
+}
+
+void idThread::Event_JKXVideoPlay( const char *name ) {
+	idCmdArgs pending;
+	const int count = ReadPendingJKXMovies( gameLocal.sessionCommand, pending );
+	if ( !JKXMovieWorld( ) || !jkx::IsMovieName( name ) || count < 0 || count >= jkx::MAX_MOVIE_REQUESTS ) {
+		gameLocal.Warning( "Rejected JKX mission movie request '%s'", name );
+		ReturnInt( 0 );
+		return;
+	}
+	if ( count == 0 ) {
+		gameLocal.sessionCommand = "jkxVideoSequence";
+	}
+	const idDict &state = gameLocal.world->spawnArgs;
+	gameLocal.sessionCommand += va( " %s %d %d", name, state.GetBool( "jkx_video_fade_in" ) ? 1 : 0,
+									state.GetBool( "jkx_video_fade_out" ) ? 1 : 0 );
+	ReturnInt( 1 );
+}
+
+void idThread::Event_JKXVideoFade( const char *direction, float enabled ) {
+	const bool fadeIn = strcmp( direction, "in" ) == 0;
+	if ( !JKXMovieWorld( ) || ( !fadeIn && strcmp( direction, "out" ) != 0 ) ||
+		 ( enabled != 0.0f && enabled != 1.0f ) ) {
+		gameLocal.Warning( "Rejected JKX mission movie fade '%s'", direction );
+		ReturnInt( 0 );
+		return;
+	}
+	idDict &state = gameLocal.world->spawnArgs;
+	state.SetBool( fadeIn ? "jkx_video_fade_in" : "jkx_video_fade_out", enabled == 1.0f );
+
+	// The native session consumes its command after this game tic returns.
+	// A fade immediately after PLAY therefore still updates queued clips.
+	idCmdArgs pending;
+	const int count = ReadPendingJKXMovies( gameLocal.sessionCommand, pending );
+	if ( count > 0 ) {
+		const int in			 = state.GetBool( "jkx_video_fade_in" ) ? 1 : 0;
+		const int out			 = state.GetBool( "jkx_video_fade_out" ) ? 1 : 0;
+		gameLocal.sessionCommand = "jkxVideoSequence";
+		for ( int i = 0; i < count; ++i ) {
+			gameLocal.sessionCommand += va( " %s %d %d", pending.Argv( 1 + i * 3 ), in, out );
+		}
+	}
+	ReturnInt( 1 );
 }
 
 void idThread::Event_KillThread( const char *name ) {

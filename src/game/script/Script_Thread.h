@@ -105,6 +105,8 @@ private:
 	void						Event_GetTime( void );
 	void						Event_KillThread( const char *name );
 	void Event_JKXRegisterCinematicSkip( const char *sourceScript );
+	void Event_JKXVideoPlay( const char *name );
+	void Event_JKXVideoFade( const char *direction, float enabled );
 	int jkxCinematicScope = 0;
 	void						Event_GetEntity( const char *name );
 	void						Event_Spawn( const char *classname );
