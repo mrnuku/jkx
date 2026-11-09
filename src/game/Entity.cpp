@@ -32,6 +32,7 @@ const idEventDef EV_JKXUse( "jkxUse", "ss" );
 const idEventDef EV_JKXRemove( "jkxRemove", "ss" );
 const idEventDef EV_JKXFloatVar( "jkxFloatVar", "sdf", 'd' );
 const idEventDef EV_JKXGetFloatVar( "jkxGetFloatVar", "s", 'f' );
+const idEventDef EV_JKXTestFloatVar( "jkxTestFloatVar", "sdf", 'd' );
 const idEventDef AI_JKXStartNavGoal( "jkxStartNavGoal", "s", 'd' );
 const idEventDef AI_JKXNavGoalStatus( "jkxNavGoalStatus", "s", 'd' );
 const idEventDef EV_JKXAffect( "jkxAffect", "sss" );
@@ -141,6 +142,7 @@ ABSTRACT_DECLARATION( idClass, idEntity )
 	EVENT( EV_JKXRemove, idEntity::Event_JKXRemove )
 	EVENT( EV_JKXFloatVar, idEntity::Event_JKXFloatVar )
 	EVENT( EV_JKXGetFloatVar, idEntity::Event_JKXGetFloatVar )
+	EVENT( EV_JKXTestFloatVar, idEntity::Event_JKXTestFloatVar )
 	EVENT( EV_JKXAffect, idEntity::Event_JKXAffect )
 	EVENT( AI_JKXStartNavGoal, idEntity::Event_JKXNavGoalUnsupported )
 	EVENT( AI_JKXNavGoalStatus, idEntity::Event_JKXNavGoalUnsupported )
@@ -5613,6 +5615,37 @@ void idEntity::Event_JKXGetFloatVar( const char *name ) {
 		return;
 	}
 	idThread::ReturnFloat( gameLocal.world->spawnArgs.GetFloat( key ) );
+}
+
+void idEntity::Event_JKXTestFloatVar( const char *name, int comparison, float value ) {
+	char key[ 145 ];
+	if ( !JKXFloatVarKey( name, key ) || gameLocal.world->spawnArgs.FindKey( key ) == NULL ) {
+		gameLocal.Warning( "JKX_ICARUS_VAR_UNDECLARED '%s'", name );
+		idThread::ReturnInt( -1 );
+		return;
+	}
+	const float actual = gameLocal.world->spawnArgs.GetFloat( key );
+	if ( !std::isfinite( actual ) || !std::isfinite( value ) ) {
+		idThread::ReturnInt( -1 );
+		return;
+	}
+	switch ( comparison ) {
+		case 15:
+			idThread::ReturnInt( actual > value );
+			break;
+		case 16:
+			idThread::ReturnInt( actual < value );
+			break;
+		case 17:
+			idThread::ReturnInt( actual == value );
+			break;
+		case 18:
+			idThread::ReturnInt( actual != value );
+			break;
+		default:
+			idThread::ReturnInt( -1 );
+			break;
+	}
 }
 
 void idEntity::Event_JKXNavGoalUnsupported( const char *goalName ) {

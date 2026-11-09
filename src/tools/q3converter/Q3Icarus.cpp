@@ -219,6 +219,8 @@ enum {
 	ICARUS_WAIT		 = 23,
 	ICARUS_BLOCK_END = 25,
 	ICARUS_SET		 = 26,
+	ICARUS_IF		 = 38,
+	ICARUS_ELSE		 = 39,
 	ICARUS_TASK		 = 41,
 	ICARUS_DO		 = 42,
 	ICARUS_DECLARE	 = 43,
@@ -239,6 +241,7 @@ static bool CollectScriptBlocks( const icarusView_t &script, scriptBlock_t ( &bl
 								 bool &hasNavGoal, icarusTranslation_t &result ) {
 	int					stack[ 16 ];
 	int					depth  = 0;
+	int					lastClosed = -1;
 	int					offset = icarusView_t::FIRST_INSTRUCTION;
 	icarusInstruction_t instruction;
 	while ( script.ReadInstruction( offset, instruction ) ) {
@@ -251,6 +254,7 @@ static bool CollectScriptBlocks( const icarusView_t &script, scriptBlock_t ( &bl
 			}
 		}
 		if ( instruction.opcode != ICARUS_AFFECT && instruction.opcode != ICARUS_TASK &&
+			 instruction.opcode != ICARUS_IF && instruction.opcode != ICARUS_ELSE &&
 			 instruction.opcode != ICARUS_BLOCK_END ) {
 			continue;
 		}
@@ -260,39 +264,55 @@ static bool CollectScriptBlocks( const icarusView_t &script, scriptBlock_t ( &bl
 			return false;
 		}
 		if ( instruction.opcode != ICARUS_BLOCK_END ) {
-			icarusMember_t name;
-			if ( depth == 16 || count == 64 || !script.ReadMember( instruction, 0, name ) ||
-				 !ScriptText( name.Text( ) ) || name.Text( )[ 0 ] == '\0' ) {
+			if ( depth == 16 || count == 64 ) {
 				return false;
 			}
-			if ( instruction.opcode == ICARUS_AFFECT ) {
-				icarusMember_t mode;
-				if ( instruction.memberCount != 2 || !script.ReadMember( instruction, 1, mode ) || mode.type != 6 ||
-					 ReadU32( mode.data ) != 0x42600000u ) { // ICARUS TYPE_FLUSH.
+			const int	parentBegin = depth == 0 ? icarusView_t::FIRST_INSTRUCTION : blocks[ stack[ depth - 1 ] ].begin;
+			const char *label		= NULL;
+			if ( instruction.opcode == ICARUS_ELSE ) {
+				if ( instruction.memberCount != 0 || lastClosed < 0 || blocks[ lastClosed ].opcode != ICARUS_IF ||
+					 blocks[ lastClosed ].parentBegin != parentBegin ||
+					 blocks[ lastClosed ].after != instruction.offset ) {
 					return false;
 				}
-			} else if ( instruction.memberCount != 1 ) {
-				return false;
-			}
-			const int parentBegin = depth == 0 ? icarusView_t::FIRST_INSTRUCTION : blocks[ stack[ depth - 1 ] ].begin;
-			if ( depth != 0 && blocks[ stack[ depth - 1 ] ].opcode == ICARUS_TASK ) {
-				return false;
+			} else if ( instruction.opcode != ICARUS_IF ) {
+				icarusMember_t name;
+				if ( !script.ReadMember( instruction, 0, name ) || !ScriptText( name.Text( ) ) ||
+					 name.Text( )[ 0 ] == '\0' ) {
+					return false;
+				}
+				label = name.Text( );
+				for ( int ancestor = 0; ancestor < depth; ++ancestor ) {
+					if ( blocks[ stack[ ancestor ] ].opcode == ICARUS_TASK ) {
+						return false;
+					}
+				}
+				if ( instruction.opcode == ICARUS_AFFECT ) {
+					icarusMember_t mode;
+					if ( instruction.memberCount != 2 || !script.ReadMember( instruction, 1, mode ) || mode.type != 6 ||
+						 ReadU32( mode.data ) != 0x42600000u ) { // ICARUS TYPE_FLUSH.
+						return false;
+					}
+				} else if ( instruction.memberCount != 1 ) {
+					return false;
+				}
 			}
 			if ( instruction.opcode == ICARUS_TASK ) {
 				for ( int i = 0; i < count; ++i ) {
 					if ( blocks[ i ].opcode == ICARUS_TASK && blocks[ i ].parentBegin == parentBegin &&
-						 strcmp( blocks[ i ].name, name.Text( ) ) == 0 ) {
+						 strcmp( blocks[ i ].name, label ) == 0 ) {
 						return false;
 					}
 				}
 			}
-			blocks[ count ]	 = { name.Text( ), instruction.opcode, parentBegin, instruction.offset, offset, 0, 0 };
+			blocks[ count ]	 = { label, instruction.opcode, parentBegin, instruction.offset, offset, 0, 0 };
 			stack[ depth++ ] = count++;
 		} else {
 			if ( depth == 0 || instruction.memberCount != 0 ) {
 				return false;
 			}
-			scriptBlock_t &block = blocks[ stack[ --depth ] ];
+			lastClosed			 = stack[ --depth ];
+			scriptBlock_t &block = blocks[ lastClosed ];
 			block.end			 = instruction.offset;
 			block.after			 = offset;
 		}
@@ -370,6 +390,44 @@ static bool FormatFloatVariable( const icarusView_t &script, const icarusInstruc
 	return true;
 }
 
+static bool FormatFloatCondition( const icarusView_t &script, const icarusInstruction_t &instruction,
+								  char ( &line )[ 384 ], bool							 taskBody ) {
+	icarusMember_t args[ 5 ];
+	if ( instruction.memberCount != 5 ) {
+		return false;
+	}
+	for ( int i = 0; i < 5; ++i ) {
+		if ( !script.ReadMember( instruction, i, args[ i ] ) ) {
+			return false;
+		}
+	}
+	if ( args[ 0 ].type != 36 || args[ 0 ].length != 4 || ReadU32( args[ 0 ].data ) != 0x42100000u ||
+		 args[ 1 ].type != 6 || ReadU32( args[ 1 ].data ) != 0x40c00000u || !FloatVariableName( args[ 2 ].Text( ) ) ||
+		 args[ 3 ].type < 15 || args[ 3 ].type > 18 || args[ 3 ].length != 4 || ReadU32( args[ 3 ].data ) != 0 ||
+		 args[ 4 ].type != 6 ) {
+		return false;
+	}
+	const uint32_t bits = ReadU32( args[ 4 ].data );
+	float		   literal;
+	memcpy( &literal, &bits, sizeof( literal ) );
+	if ( !std::isfinite( literal ) ) {
+		return false;
+	}
+	char number[ 40 ];
+	idStr::snPrintf( number, sizeof( number ), "%.9g", double( literal ) );
+	for ( char *at = number; *at != '\0'; ++at ) {
+		if ( *at == ',' ) {
+			*at = '.';
+		}
+	}
+	idStr::snPrintf( line, sizeof( line ),
+					 "\tfloat jkxIf%d = owner.jkxTestFloatVar( \"%s\", %u, %s );\n"
+					 "\tif ( jkxIf%d < 0 ) { return%s; }\n\tif ( jkxIf%d > 0 ) {\n",
+					 instruction.offset, args[ 2 ].Text( ), args[ 3 ].type, number, instruction.offset,
+					 taskBody ? " 0" : "", instruction.offset );
+	return true;
+}
+
 static bool IsVoiceOnlyTask( const icarusView_t &script, const scriptBlock_t &task ) {
 	icarusInstruction_t sound;
 	icarusMember_t		channel;
@@ -380,7 +438,7 @@ static bool IsVoiceOnlyTask( const icarusView_t &script, const scriptBlock_t &ta
 
 static bool WriteIcarusBody( const icarusView_t &script, const char *stem, idFile *file, icarusTranslation_t &result,
 							 icarusSound_t sound, void *context, const scriptBlock_t *blocks, int count, int begin,
-							 int end, bool root, bool taskBody ) {
+							 int end, bool root, bool taskBody, bool branch = false ) {
 	int					offset = begin;
 	char				line[ 384 ];
 	icarusInstruction_t instruction;
@@ -393,6 +451,31 @@ static bool WriteIcarusBody( const icarusView_t &script, const char *stem, idFil
 		}
 		if ( instruction.opcode == 50 && instruction.memberCount == 0 && root && instruction.nextOffset == end ) {
 			break;
+		}
+		if ( instruction.opcode == ICARUS_IF || instruction.opcode == ICARUS_ELSE ) {
+			int index = 0;
+			while ( index < count && blocks[ index ].offset != instruction.offset ) {
+				++index;
+			}
+			if ( index == count ) {
+				return false;
+			}
+			if ( instruction.opcode == ICARUS_IF ) {
+				if ( !FormatFloatCondition( script, instruction, line, taskBody ) ||
+					 !ScriptWrite( file, line, result ) ) {
+					return false;
+				}
+			} else if ( !ScriptWrite( file, "\telse {\n", result ) ) {
+				return false;
+			}
+			const scriptBlock_t &body = blocks[ index ];
+			if ( !WriteIcarusBody( script, stem, file, result, sound, context, blocks, count, body.begin, body.end,
+								   false, taskBody, true ) ) {
+				return false;
+			}
+			++result.instructions;
+			offset = body.after;
+			continue;
 		}
 		if ( instruction.opcode == ICARUS_AFFECT || instruction.opcode == ICARUS_TASK ) {
 			int index = 0;
@@ -521,7 +604,7 @@ static bool WriteIcarusBody( const icarusView_t &script, const char *stem, idFil
 		}
 		++result.instructions;
 	}
-	return ScriptWrite( file, taskBody ? "\treturn 1;\n}\n" : "}\n", result );
+	return ScriptWrite( file, taskBody && !branch ? "\treturn 1;\n}\n" : "}\n", result );
 }
 } // namespace
 
@@ -552,7 +635,8 @@ bool WriteIcarusScript( const icarusView_t &script, const char *stem, idFile *fi
 					   "scriptEvent void jkxRemove( string target, string source );\n#endif\n"
 					   "#ifndef JKX_NATIVE_FLOAT_VAR_EVENT\n#define JKX_NATIVE_FLOAT_VAR_EVENT\n"
 					   "scriptEvent float jkxFloatVar( string name, float operation, float value );\n"
-					   "scriptEvent float jkxGetFloatVar( string name );\n#endif\n",
+					   "scriptEvent float jkxGetFloatVar( string name );\n"
+					   "scriptEvent float jkxTestFloatVar( string name, float comparison, float value );\n#endif\n",
 					   result ) ) {
 		return false;
 	}
@@ -584,6 +668,9 @@ bool WriteIcarusScript( const icarusView_t &script, const char *stem, idFile *fi
 	}
 	for ( int i = count - 1; i >= 0; --i ) {
 		const scriptBlock_t &block = blocks[ i ];
+		if ( block.opcode == ICARUS_IF || block.opcode == ICARUS_ELSE ) {
+			continue;
+		}
 		const bool			 task  = block.opcode == ICARUS_TASK;
 		idStr::snPrintf( line, sizeof( line ), "%s jkx_icarus_%s_%s_%d( entity owner%s ) {\n", task ? "float" : "void",
 						 stem, task ? "task" : "affect", block.offset, task ? ", float jkxWaitVoice" : "" );

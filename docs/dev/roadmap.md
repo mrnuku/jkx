@@ -1910,9 +1910,10 @@ profiles where appropriate; no wholesale merge or unmeasured lighting reset.
   Literal float DECLARE, SET, signed increments and FREE now share
   a case-sensitive, per-map variable store on the native world entity.
   The world dictionary participates in SDK saves. Retail base_alerted
-  uses this float form. Conditional GET translation, save/reload
-  qualification, general asynchronous joins and Jan's remaining AI
-  operations remain open.
+  uses this float form. Literal IF/ELSE now tests a float GET against
+  a literal, including the equality checks on base_alerted. An undeclared
+  variable stops the translated sequence. Save/reload qualification,
+  general asynchronous joins and Jan's remaining AI operations remain open.
   A fresh Post export with jk2-runners compiled with shadowOpt 1 and
   bound both retail lift trigger scripts. In an isolated Release smoke,
   Kyle was positioned at (728, -480, 4) on the platform and the test

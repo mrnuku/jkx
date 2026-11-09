@@ -298,6 +298,12 @@ def main() -> int:
             return struct.pack("<IIB", opcode, len(fields), 0) + b"".join(
                 struct.pack("<II", 4, len(field)) + field for field in fields)
 
+        def float_branch(variable, literal, then, otherwise):
+            get = struct.pack("<IIBIIfIIf", 38, 5, 0, 36, 4, 36, 6, 4, 6)
+            test = string_block(38, variable)[9:] + struct.pack("<IIIIIf", 17, 4, 0, 6, 4, literal)
+            end = struct.pack("<IIB", 25, 0, 0)
+            return get + test + then + end + struct.pack("<IIB", 39, 0, 0) + otherwise + end
+
         message = b"counter fixture\0"
         archive.writestr("scripts/fixture/counter.ibi", b"IBI\0" + struct.pack("<f", 1.57) +
                          struct.pack("<IIBIIf", 43, 2, 0, 6, 4, 6)
@@ -313,9 +319,12 @@ def main() -> int:
         for phase in ("opening", "opened", "closed"):
             message = f"JKX_DOOR_{phase.upper()}_TARGET".encode() + b"\0"
             body = struct.pack("<IIBII", 29, 1, 0, 4, len(message)) + message
+            wrong_branch = string_block(29, "JKX_ICARUS_WRONG_BRANCH")
             if phase == "opening":
-                body = string_block(26, "fixture_global", "+3.5") + body
+                body = (string_block(26, "fixture_global", "+3.5")
+                        + float_branch("fixture_global", 5.5, body, wrong_branch))
             if phase == "closed":
+                body = float_branch("fixture_global", 0, wrong_branch, body)
                 task = b"fixture_task\0"
                 declaration, dispatch, join = (
                     struct.pack("<IIBII", op, 1, 0, 4, len(task)) + task for op in (41, 42, 23)
@@ -924,6 +933,8 @@ void main() {{
         raise AssertionError("The compiled trigger did not reject wrong facing or dispatch its callback once")
     if "JKX_USABLE_INITIAL" not in lines or "JKX_SWITCH_TOGGLED_AND_UNLOCKED" not in lines:
         raise AssertionError("The native switch did not toggle both panels and unlock its door without opening it")
+    if "JKX_ICARUS_WRONG_BRANCH" in lines:
+        raise AssertionError("A translated float comparison executed the wrong branch")
     if "JKX_ICARUS_FLOAT_SHARED_AND_CASE_SENSITIVE" not in lines:
         raise AssertionError("Translated float variable did not survive callback boundaries or preserve case")
     if "JKX_NAVGOAL_NATIVE_POSITION" not in lines:
