@@ -99,3 +99,10 @@ Targeted, protected and zero-contribution lights skip this pass. The log
 records how many point lights changed and how many rays were cast. A failed
 trace aborts scene export. This pass currently considers opaque world
 brushes. Projectors and other occluder types remain separate work.
+
+In the isolated Windows Release runtime, `trim-points 32 64` on retail
+Kejim Post cast 118,757 rays and trimmed 238 of the 301 retained light
+entities. All source light IDs and RGB values matched the untrimmed export.
+The largest emitter-position difference after map serialization was 0.000005
+units. Native `dmap shadowOpt 1` completed without leaks. Visual and
+performance comparisons remain open.
