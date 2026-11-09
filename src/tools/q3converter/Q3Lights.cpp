@@ -1,4 +1,5 @@
 #include "Q3Lights.h"
+#include "Q3TriangleTrace.h"
 #include "Q3Geometry.h"
 #include "Q3Proc.h"
 #include <float.h>
@@ -158,7 +159,7 @@ static double ProjectorDot( const float a[ 3 ], const float b[ 3 ] ) {
 
 bool TrimProjectorDepth( const bspView_t &bsp, const bspModel_t &world, const lightRaySettings_t &settings,
 						 const bspSettings_t &limits, uint64_t &remainingWork, lightProjector_t &spot,
-						 projectorTrim_t &out ) {
+						 projectorTrim_t &out, const worldTriangleTrace_t *triangles, int ignoredSurface ) {
 	out = projectorTrim_t( );
 	if ( !( settings.spacing > 0 && settings.spacing <= FLT_MAX && settings.referenceDepth > 0 &&
 			settings.referenceDepth <= FLT_MAX && spot.targetDepth > 0 && spot.nearDepth >= 0 ) ) {
@@ -203,19 +204,33 @@ bool TrimProjectorDepth( const bspView_t &bsp, const bspModel_t &world, const li
 					return false;
 				}
 				++result.rays;
-				if ( hit.brush < 0 || hit.startSolid || hit.fraction * ( spot.farDepth - rayStartDepth ) <= 0.01 ) {
+				worldTriangleHit_t triangle;
+				if ( !hit.startSolid && triangles != NULL &&
+					 !triangles->Trace( start, end, ignoredSurface, limits, remainingWork, triangle ) ) {
+					return false;
+				}
+				const bool triangleFirst =
+					triangle.surface >= 0 && ( hit.brush < 0 || triangle.fraction < hit.fraction );
+				const double fraction = triangleFirst ? triangle.fraction : hit.fraction;
+				if ( ( hit.brush < 0 && !triangleFirst ) || hit.startSolid ||
+					 fraction * ( spot.farDepth - rayStartDepth ) <= 0.01 ) {
 					out = result;
 					return true;
 				}
-				bspBrushSide_t side;
-				if ( !bsp.ReadBrushSide( hit.side, side ) ) {
-					return false;
+				if ( triangleFirst ) {
+					// Mixed or triangle-backed samples use the conservative axial cap.
+					flat = false;
+				} else {
+					bspBrushSide_t side;
+					if ( !bsp.ReadBrushSide( hit.side, side ) ) {
+						return false;
+					}
+					if ( commonPlane < 0 ) {
+						commonPlane = side.plane;
+					}
+					flat = flat && commonPlane == side.plane;
 				}
-				if ( commonPlane < 0 ) {
-					commonPlane = side.plane;
-				}
-				flat			   = flat && commonPlane == side.plane;
-				const double depth = rayStartDepth + hit.fraction * ( spot.farDepth - rayStartDepth );
+				const double depth = rayStartDepth + fraction * ( spot.farDepth - rayStartDepth );
 				nearest			   = fmin( nearest, depth );
 				furthest		   = fmax( furthest, depth );
 			}
@@ -319,37 +334,54 @@ static bool ProjectorInsideSideWalls( const double corners[ 8 ][ 3 ], const proj
 
 static bool TraceProjectorSideRay( const procAreaView_t &areas, const bspSettings_t &limits, uint64_t &remainingWork,
 								   const double anchor[ 3 ], const double target[ 3 ], int owner,
-								   const bspView_t *sourceBsp, const bspModel_t *sourceWorld, procAreaExit_t &exit ) {
+								   const bspView_t *sourceBsp, const bspModel_t *sourceWorld,
+								   const worldTriangleTrace_t *triangles, int ignoredSurface, procAreaExit_t &exit ) {
 	procAreaDiagnostic_t diagnostic;
 	if ( !areas.FirstExit( anchor, target, owner, limits, remainingWork, exit, diagnostic ) ) {
 		// Preserve the existing conservative handling of ambiguous native rays.
 		return diagnostic.error == PROC_AREA_BAD_QUERY;
 	}
-	if ( sourceBsp == NULL ) {
-		return true;
+	if ( sourceBsp != NULL ) {
+		worldRay_t hit;
+		if ( !TraceWorldRay( *sourceBsp, *sourceWorld, anchor, target, limits, remainingWork, hit ) ) {
+			return false;
+		}
+		if ( hit.startSolid ) {
+			return true;
+		}
+		if ( hit.brush >= 0 && hit.fraction < exit.fraction ) {
+			bspBrushSide_t side;
+			bspPlane_t	   plane;
+			if ( !sourceBsp->ReadBrushSide( hit.side, side ) || !sourceBsp->ReadPlane( side.plane, plane ) ) {
+				return false;
+			}
+			const double length = sqrt( ProjectorDot( plane.normal, plane.normal ) );
+			if ( !( length > 0 ) ) {
+				return false;
+			}
+			exit.hit	  = true;
+			exit.fraction = hit.fraction;
+			for ( int component = 0; component < 3; ++component ) {
+				exit.normal[ component ] = -plane.normal[ component ] / length;
+				exit.point[ component ] =
+					anchor[ component ] + hit.fraction * ( target[ component ] - anchor[ component ] );
+			}
+		}
 	}
-	worldRay_t hit;
-	if ( !TraceWorldRay( *sourceBsp, *sourceWorld, anchor, target, limits, remainingWork, hit ) ) {
-		return false;
-	}
-	if ( hit.brush < 0 || hit.startSolid || hit.fraction >= exit.fraction ) {
-		return true;
-	}
-	bspBrushSide_t side;
-	bspPlane_t	   plane;
-	if ( !sourceBsp->ReadBrushSide( hit.side, side ) || !sourceBsp->ReadPlane( side.plane, plane ) ) {
-		return false;
-	}
-	const double length = sqrt( ProjectorDot( plane.normal, plane.normal ) );
-	if ( !( length > 0 ) ) {
-		return false;
-	}
-	exit.hit	  = true;
-	exit.fraction = hit.fraction;
-	for ( int component = 0; component < 3; ++component ) {
-		// Brush planes face out of the solid. Match the native exit convention.
-		exit.normal[ component ] = -plane.normal[ component ] / length;
-		exit.point[ component ]	 = anchor[ component ] + hit.fraction * ( target[ component ] - anchor[ component ] );
+	if ( triangles != NULL ) {
+		worldTriangleHit_t hit;
+		if ( !triangles->Trace( anchor, target, ignoredSurface, limits, remainingWork, hit ) ) {
+			return false;
+		}
+		if ( hit.surface >= 0 && hit.fraction < exit.fraction ) {
+			exit.hit	  = true;
+			exit.fraction = hit.fraction;
+			for ( int component = 0; component < 3; ++component ) {
+				exit.normal[ component ] = hit.normal[ component ];
+				exit.point[ component ] =
+					anchor[ component ] + hit.fraction * ( target[ component ] - anchor[ component ] );
+			}
+		}
 	}
 	return true;
 }
@@ -357,7 +389,8 @@ static bool TraceProjectorSideRay( const procAreaView_t &areas, const bspSetting
 static bool SampleProjectorSideWalls( const procAreaView_t &areas, const bspSettings_t &limits, uint64_t &remainingWork,
 									  const lightProjector_t &spot, const double anchor[ 3 ], int owner,
 									  const double corners[ 8 ][ 3 ], projectorSideWall_t walls[ 4 ], int &wallCount,
-									  const bspView_t *sourceBsp, const bspModel_t *sourceWorld ) {
+									  const bspView_t *sourceBsp, const bspModel_t *sourceWorld,
+									  const worldTriangleTrace_t *triangles, int ignoredSurface ) {
 	const float *vectors[ 3 ] = { spot.right, spot.up, spot.direction };
 	double		 basis[ 3 ][ 3 ];
 	for ( int axis = 0; axis < 3; ++axis ) {
@@ -395,7 +428,7 @@ static bool SampleProjectorSideWalls( const procAreaView_t &areas, const bspSett
 				}
 				procAreaExit_t exit;
 				if ( !TraceProjectorSideRay( areas, limits, remainingWork, anchor, target, owner, sourceBsp,
-											 sourceWorld, exit ) ) {
+											 sourceWorld, triangles, ignoredSurface, exit ) ) {
 					return false;
 				}
 				if ( !exit.hit ) {
@@ -436,7 +469,7 @@ static bool SampleProjectorSideWalls( const procAreaView_t &areas, const bspSett
 
 bool FitProjectorAreaSides( const procAreaView_t &areas, const bspSettings_t &limits, uint64_t &remainingWork,
 							lightProjector_t &spot, bool &trimmed, const bspView_t *sourceBsp,
-							const bspModel_t *sourceWorld ) {
+							const bspModel_t *sourceWorld, const worldTriangleTrace_t *triangles, int ignoredSurface ) {
 	trimmed = false;
 	if ( areas.AreaCount( ) == 0 ) {
 		return true;
@@ -485,7 +518,7 @@ bool FitProjectorAreaSides( const procAreaView_t &areas, const bspSettings_t &li
 		return diagnostic.error == PROC_AREA_BAD_QUERY;
 	}
 	const bool originalContained = volume.contained;
-	if ( originalContained && sourceBsp == NULL ) {
+	if ( originalContained && sourceBsp == NULL && triangles == NULL ) {
 		return true;
 	}
 
@@ -552,7 +585,7 @@ bool FitProjectorAreaSides( const procAreaView_t &areas, const bspSettings_t &li
 		return true;
 	}
 	if ( !SampleProjectorSideWalls( areas, limits, remainingWork, fitted, anchor, owner, corners, walls, wallCount,
-									sourceBsp, sourceWorld ) ) {
+									sourceBsp, sourceWorld, triangles, ignoredSurface ) ) {
 		return false;
 	}
 	if ( originalContained && ProjectorInsideSideWalls( corners, walls, wallCount ) ) {

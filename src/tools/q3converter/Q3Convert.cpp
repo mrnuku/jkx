@@ -5,6 +5,7 @@
 #include "Q3Map.h"
 #include "Q3Proc.h"
 #include "Q3Lights.h"
+#include "Q3TriangleTrace.h"
 #include "Q3SourceGrid.h"
 #include "Q3SourceGridWrite.h"
 #include "Q3Icarus.h"
@@ -404,7 +405,10 @@ static bool ExportMaterial( assetSet_t &assets, const shaderView_t &source, cons
 							int shader, uint64_t otherHeld, const char *stem, idStr &nativeName, idList<idStr> &owned,
 							uint64_t &remainingWork, uint64_t &remainingOutput, uint64_t &remainingImageWork,
 							const char *implicitImage = NULL, const bspShader_t *compiledShader = NULL,
-							bool actorFill = false ) {
+							bool actorFill = false, bool *opaqueOccluder = NULL ) {
+	if ( opaqueOccluder != NULL ) {
+		*opaqueOccluder = false;
+	}
 	materialSettings_t settings;
 	settings.actorFill				  = actorFill;
 	settings.limits.maximumReferences = remainingWork;
@@ -639,6 +643,11 @@ static bool ExportMaterial( assetSet_t &assets, const shaderView_t &source, cons
 		}
 		common->Warning( "q3Convert: native material parse/coverage check failed; owned output set removed" );
 		return false;
+	}
+	if ( opaqueOccluder != NULL ) {
+		*opaqueOccluder = expectedCoverage == MC_OPAQUE && !plan.noShadows && !plan.nonSolid && !plan.sourceWater &&
+						  !plan.sourceForcefield && !plan.sourcePolygonOffset && !plan.sourceSprite &&
+						  !plan.sourceWaveDeform;
 	}
 	common->Printf(
 		"q3Convert: native material parse verified (coverage %d, %d native stages, surface type %d, flags 0x%x)\n",
@@ -2203,7 +2212,8 @@ static bool ExportMap( const bspView_t &bsp, const unsigned char *sourceBytes, i
 					   const lightRaySettings_t *spotTrim = NULL, const mapSurfaceLight_t *surfaceLights = NULL,
 					   int surfaceLightCount = 0, bool groupPoints = false, campaignRunners_t *campaign = NULL,
 					   const procAreaView_t *projectorAreas = NULL, uint32_t projectorMapCRC = 0,
-					   bool inlineWorld = false, bool bakeOnlyPoints = false ) {
+					   bool inlineWorld = false, bool bakeOnlyPoints = false,
+					   const worldTriangleTrace_t *projectorTriangles = NULL ) {
 	entitySettings_t entitySettings;
 	entitySettings.limits.maximumReferences = remainingWork;
 	if ( extraHeld >= entitySettings.limits.memoryLimit ) {
@@ -2255,6 +2265,7 @@ static bool ExportMap( const bspView_t &bsp, const unsigned char *sourceBytes, i
 		settings.pointTrim		= pointTrim;
 		settings.spotTrim		= spotTrim;
 		settings.projectorAreas = projectorAreas;
+		settings.projectorTriangles = projectorTriangles;
 		settings.inlineWorld	= inlineWorld;
 		settings.bakeOnlyPoints = bakeOnlyPoints;
 	}
@@ -2845,14 +2856,15 @@ static void ExportLitScene( const bspView_t &bsp, const unsigned char *bytes, in
 							const char *retailBase, const lightRaySettings_t *pointTrim,
 							const lightRaySettings_t *spotTrim, bool emitSurfaces, bool groupPoints, bool emitRunners,
 							const char *projectorProc, uint32_t projectorMapCRC, bool inlineWorld, bool bakeOnlyPoints,
-							const char *baseExitStem ) {
+							const char *baseExitStem, bool trimWorldTriangles ) {
 	bspModel_t model;
 	if ( !bsp.ReadModel( modelIndex, model ) ) {
 		return;
 	}
 	const int	   shaderCount = bsp.RecordCount( LUMP_SHADERS );
 	const uint64_t tableBudget =
-		uint64_t( shaderCount + 16 ) * ( sizeof( idStr ) * 2 + sizeof( const char * ) + sizeof( int ) * 2 );
+		uint64_t( shaderCount + 16 ) * ( sizeof( idStr ) * 2 + sizeof( const char * ) + sizeof( int ) * 2 +
+										 ( trimWorldTriangles ? sizeof( bool ) : 0 ) );
 	const uint64_t fogBudget = uint64_t( 1024 + 16 ) * sizeof( mapFog_t );
 	const uint64_t baseHeld	 = uint64_t( bsp.FileBytes( ) ) + tableBudget + fogBudget +
 							   uint64_t( MAX_SCENE_SUNS + 16 ) * sizeof( sunLight_t ) + 262144 +
@@ -2889,6 +2901,8 @@ static void ExportLitScene( const bspView_t &bsp, const unsigned char *bytes, in
 	uint64_t			 remainingOutput = 512u * 1024u * 1024u;
 	uint64_t			 remainingImageWork = 512u * 1024u * 1024u;
 	idList<idStr>		 names;
+	idList<bool>			  opaqueOccluders;
+	worldTriangleTrace_t	  worldTriangles;
 	idList<idStr>		 implicitKeys;
 	idList<const char *> bindings;
 	idList<idStr>		 owned;
@@ -2903,11 +2917,17 @@ static void ExportLitScene( const bspView_t &bsp, const unsigned char *bytes, in
 		emissions.SetNum( shaderCount );
 	}
 	names.SetNum( shaderCount );
+	if ( trimWorldTriangles ) {
+		opaqueOccluders.SetNum( shaderCount );
+	}
 	implicitKeys.SetNum( shaderCount );
 	bindings.SetNum( shaderCount );
 	used.SetNum( shaderCount );
 	surfaceKeys.SetNum( shaderCount );
 	for ( int i = 0; i < shaderCount; ++i ) {
+		if ( trimWorldTriangles ) {
+			opaqueOccluders[ i ] = false;
+		}
 		used[ i ]	  = 0;
 		bindings[ i ] = NULL;
 		bspShader_t shader;
@@ -3072,6 +3092,9 @@ static void ExportLitScene( const bspView_t &bsp, const unsigned char *bytes, in
 					--remainingWork;
 					if ( implicitKeys[ j ] == implicitKeys[ i ] && surfaceKeys[ j ] == surfaceKeys[ i ] ) {
 						names[ i ] = names[ j ];
+						if ( trimWorldTriangles ) {
+							opaqueOccluders[ i ] = opaqueOccluders[ j ];
+						}
 						nameStorage += uint64_t( names[ i ].Allocated( ) );
 						break;
 					}
@@ -3087,6 +3110,9 @@ static void ExportLitScene( const bspView_t &bsp, const unsigned char *bytes, in
 			if ( definition != NULL && exported[ selected ] >= 0 &&
 				 surfaceKeys[ exported[ selected ] ] == surfaceKeys[ i ] ) {
 				names[ i ] = names[ exported[ selected ] ];
+				if ( trimWorldTriangles ) {
+					opaqueOccluders[ i ] = opaqueOccluders[ exported[ selected ] ];
+				}
 				nameStorage += uint64_t( names[ i ].Allocated( ) );
 				continue;
 			}
@@ -3098,7 +3124,8 @@ static void ExportLitScene( const bspView_t &bsp, const unsigned char *bytes, in
 			success							  = ExportMaterial(
 				assets, file != NULL ? file->view : implicitSource, file != NULL ? file->bytes : implicitBytes,
 				definition != NULL ? definition->shader : -1, other, materialStem, names[ i ], owned, remainingWork,
-				remainingOutput, remainingImageWork, definition == NULL ? shader.name : NULL, &shader );
+				remainingOutput, remainingImageWork, definition == NULL ? shader.name : NULL, &shader, false,
+				trimWorldTriangles ? &opaqueOccluders[ i ] : NULL );
 			if ( success ) {
 				nameStorage += uint64_t( names[ i ].Allocated( ) );
 				if ( selected >= 0 ) {
@@ -3127,6 +3154,28 @@ static void ExportLitScene( const bspView_t &bsp, const unsigned char *bytes, in
 			}
 		}
 	}
+	const worldTriangleTrace_t *triangleTrace = NULL;
+	if ( success && trimWorldTriangles ) {
+		geometrySettings_t geometry;
+		const uint64_t	   held =
+			baseHeld + PathMemory( owned ) + nameStorage + keyStorage + projectorAreas.StorageBytes( );
+		if ( held >= geometry.limits.memoryLimit ) {
+			success = false;
+		} else {
+			geometry.limits.memoryLimit -= size_t( held - uint64_t( bsp.FileBytes( ) ) );
+			geometry.limits.maximumReferences = remainingWork;
+			success =
+				worldTriangles.Build( bsp, opaqueOccluders.Ptr( ), opaqueOccluders.Num( ), geometry, remainingWork );
+		}
+		if ( success ) {
+			triangleTrace = &worldTriangles;
+			common->Printf( "q3Convert: projector occlusion indexed %d opaque world triangles (%llu bytes)\n",
+							worldTriangles.TriangleCount( ),
+							static_cast<unsigned long long>( worldTriangles.MemoryBytes( ) ) );
+		} else {
+			common->Warning( "q3Convert: could not index world triangles within geometry, work or memory limits" );
+		}
+	}
 	if ( success && emitSurfaces ) {
 		for ( int i = 0; i < model.surfaceCount && success; ++i ) {
 			bspSurface_t surface;
@@ -3138,7 +3187,8 @@ static void ExportLitScene( const bspView_t &bsp, const unsigned char *bytes, in
 			if ( surface.type == 4 || used[ surface.shader ] != 1 || emissions[ surface.shader ].intensity == 0 ) {
 				continue;
 			}
-			const uint64_t	   held = baseHeld + PathMemory( owned ) + nameStorage + keyStorage;
+			const uint64_t	   held = baseHeld + PathMemory( owned ) + nameStorage + keyStorage +
+									  projectorAreas.StorageBytes( ) + worldTriangles.MemoryBytes( );
 			geometrySettings_t geometry;
 			if ( held >= geometry.limits.memoryLimit || surfaceLights.Num( ) >= MAX_SURFACE_LIGHTS ) {
 				common->Warning( "q3Convert: surface emitter memory or count limit exceeded" );
@@ -3169,8 +3219,8 @@ static void ExportLitScene( const bspView_t &bsp, const unsigned char *bytes, in
 			}
 			if ( spotTrim != NULL ) {
 				projectorTrim_t trim;
-				if ( !TrimProjectorDepth( bsp, model, *spotTrim, geometry.limits, remainingWork, light.projector,
-										  trim ) ) {
+				if ( !TrimProjectorDepth( bsp, model, *spotTrim, geometry.limits, remainingWork, light.projector, trim,
+										  triangleTrace, mesh.sourceSurface ) ) {
 					common->Warning( "q3Convert: surface trim trace failed for surface %d", mesh.sourceSurface );
 					success = false;
 					break;
@@ -3179,7 +3229,7 @@ static void ExportLitScene( const bspView_t &bsp, const unsigned char *bytes, in
 			if ( projectorProc != NULL ) {
 				bool trimmed;
 				if ( !FitProjectorAreaSides( projectorAreas, geometry.limits, remainingWork, light.projector, trimmed,
-											 &bsp, &model ) ) {
+											 &bsp, &model, triangleTrace, mesh.sourceSurface ) ) {
 					common->Warning( "q3Convert: native area side fitting failed for surface %d", mesh.sourceSurface );
 					success = false;
 					break;
@@ -3249,7 +3299,8 @@ static void ExportLitScene( const bspView_t &bsp, const unsigned char *bytes, in
 							  uint64_t( fogs.NumAllocated( ) ) * sizeof( mapFog_t ) +
 							  uint64_t( suns.NumAllocated( ) ) * sizeof( sunLight_t ) +
 							  uint64_t( surfaceLights.NumAllocated( ) ) * sizeof( mapSurfaceLight_t ) + 262144 +
-							  ( emitRunners ? RUNNER_SCRATCH_BYTES : 0 ) + projectorAreas.StorageBytes( );
+							  ( emitRunners ? RUNNER_SCRATCH_BYTES : 0 ) + projectorAreas.StorageBytes( ) +
+							  worldTriangles.MemoryBytes( );
 		if ( uint64_t( owned.Num( ) ) > remainingWork ) {
 			success = false;
 		} else {
@@ -3258,7 +3309,7 @@ static void ExportLitScene( const bspView_t &bsp, const unsigned char *bytes, in
 								 remainingWork, remainingOutput, fogs.Ptr( ), fogs.Num( ), suns.Ptr( ), suns.Num( ),
 								 pointTrim, spotTrim, surfaceLights.Ptr( ), surfaceLights.Num( ), groupPoints,
 								 emitRunners ? &campaign : NULL, projectorProc != NULL ? &projectorAreas : NULL,
-								 projectorMapCRC, inlineWorld, bakeOnlyPoints );
+								 projectorMapCRC, inlineWorld, bakeOnlyPoints, triangleTrace );
 		}
 	}
 	if ( !success ) {
@@ -5126,8 +5177,12 @@ void Convert_f( const idCmdArgs &args ) {
 	const bool gridInfo	   = idStr::Icmp( args.Argv( 1 ), "grid-info" ) == 0;
 	const bool gridWrite   = idStr::Icmp( args.Argv( 1 ), "grid-write" ) == 0;
 	const int  argc		  = args.Argc( );
-	const bool baseExit	   = scene && argc >= 8 && idStr::Icmp( args.Argv( argc - 2 ), "jk2-next-base" ) == 0;
-	const int  optionArgc  = baseExit ? argc - 2 : argc;
+	const bool trimWorldTriangles =
+		scene && argc >= 7 && idStr::Icmp( args.Argv( argc - 1 ), "trim-world-triangles" ) == 0;
+	const int  triangleArgc = trimWorldTriangles ? argc - 1 : argc;
+	const bool baseExit =
+		scene && triangleArgc >= 8 && idStr::Icmp( args.Argv( triangleArgc - 2 ), "jk2-next-base" ) == 0;
+	const int  optionArgc = baseExit ? triangleArgc - 2 : triangleArgc;
 	const bool areaTrim =
 		scene && optionArgc >= 9 && idStr::Icmp( args.Argv( optionArgc - 3 ), "trim-area-sides" ) == 0;
 	const int  areaArgc	   = areaTrim ? optionArgc - 3 : optionArgc;
@@ -5147,7 +5202,7 @@ void Convert_f( const idCmdArgs &args ) {
 	const bool trimPoints = trimBoth || ( trimOption && idStr::Icmp( args.Argv( 6 ), "trim-points" ) == 0 );
 	const bool trimSpots	= trimBoth || ( trimOption && idStr::Icmp( args.Argv( 6 ), "trim-spots" ) == 0 );
 	const bool validArgs =
-		( !baseExit || emitRunners ) &&
+		( !baseExit || emitRunners ) && ( !trimWorldTriangles || trimSpots || areaTrim ) &&
 		( trimPoints || trimSpots || ( ( modelOnly || collision || scene || extract ) && argc == 5 ) ||
 		  ( scene && ( sceneArgc == 6 || ( sceneArgc == 7 && emitSurfaces ) ) ) || ( lightsInfo && argc == 3 ) ||
 		  ( fogInfo && argc == 4 ) || ( gridInfo && argc == 6 ) || ( gridWrite && argc == 5 ) );
@@ -5156,7 +5211,7 @@ void Convert_f( const idCmdArgs &args ) {
 		common->Printf( "q3Convert scene <OS BSP path> <model index> <output stem> <retail base directory> "
 						"[trim-points|trim-spots|trim-lights <spacing> <reference depth>] [surface-lights] "
 						"[group-points] [bake-only-points] [jk2-runners] [inline-world] [trim-area-sides <OS PROC "
-						"path> <map geometry CRC>] [jk2-next-base <converted Base stem>]\n" );
+						"path> <map geometry CRC>] [jk2-next-base <converted Base stem>] [trim-world-triangles]\n" );
 		common->Printf( "q3Convert extract <OS PK3 path> <logical member> <output stem>\n" );
 		common->Printf( "q3Convert md3-model <retail base directory> <logical MD3 member> <output stem>\n" );
 		common->Printf( "q3Convert shader-info <OS shader source path>\n" );
@@ -5358,10 +5413,14 @@ void Convert_f( const idCmdArgs &args ) {
 				}
 				projectorMapCRC = uint32_t( parsed );
 			}
+			if ( trimWorldTriangles && model != 0 ) {
+				common->Warning( "q3Convert: world triangle trimming requires model 0" );
+				return;
+			}
 			ExportLitScene( bsp, bytes.Ptr( ), model, args.Argv( 4 ), args.Argv( 5 ), trimPoints ? &trim : NULL,
 							trimSpots ? &trim : NULL, emitSurfaces, groupPoints, emitRunners,
 							areaTrim ? args.Argv( optionArgc - 2 ) : NULL, projectorMapCRC, inlineWorld, bakeOnlyPoints,
-							baseExit ? args.Argv( argc - 1 ) : NULL );
+							baseExit ? args.Argv( triangleArgc - 1 ) : NULL, trimWorldTriangles );
 			return;
 		}
 		ExportMap( bsp, bytes.Ptr( ), model, args.Argv( 4 ), scene );

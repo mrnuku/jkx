@@ -888,10 +888,10 @@ bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, cons
 					bool			sideTrimmed = false;
 					if ( ( settings.spotTrim != NULL &&
 						   !TrimProjectorDepth( bsp, model, *settings.spotTrim, settings.geometry.limits, work,
-												projector, result ) ) ||
+												projector, result, settings.projectorTriangles ) ) ||
 						 ( settings.projectorAreas != NULL &&
 						   !FitProjectorAreaSides( *settings.projectorAreas, settings.geometry.limits, work, projector,
-												   sideTrimmed, &bsp, &model ) ) ) {
+												   sideTrimmed, &bsp, &model, settings.projectorTriangles ) ) ) {
 						report.error			 = MAP_GEOMETRY_ERROR;
 						report.failedLightEntity = light.sourceEntity;
 						return false;

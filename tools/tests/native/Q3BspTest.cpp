@@ -2,6 +2,7 @@
 #include "src/tools/q3converter/Q3SourceGrid.h"
 #include "src/tools/q3converter/Q3Proc.h"
 #include "src/tools/q3converter/Q3Geometry.h"
+#include "src/tools/q3converter/Q3TriangleTrace.h"
 #include "src/tools/q3converter/Q3Lwo.h"
 #include "src/tools/q3converter/Q3Md3.h"
 #include "src/tools/q3converter/Q3Map.h"
@@ -1215,13 +1216,13 @@ static void TestProjectorSourceWalls( ) {
 		float	 distance;
 		bool	 portal;
 		float	 expectedMaximum;
+		float	 triangleDistance = 0;
 	};
 
-	const wallCase_t cases[] = { { opaque, 2, false, 1.98f },
-								 { opaque, 2, true, 1.98f },
-								 { opaque, 3.5f, true, 2.98f },
-								 { translucent, 2, true, 2.98f },
-								 { translucent, 2, false, 4 } };
+	const wallCase_t cases[] = { { opaque, 2, false, 1.98f },	   { opaque, 2, true, 1.98f },
+								 { opaque, 3.5f, true, 2.98f },	   { translucent, 2, true, 2.98f },
+								 { translucent, 2, false, 4 },	   { opaque, 2.5f, true, 1.48f, 1.5f },
+								 { opaque, 2, true, 1.98f, 2.5f }, { opaque, 3.6f, true, 2.98f, 3.5f } };
 	for ( int i = 0; i < int( sizeof( cases ) / sizeof( cases[ 0 ] ) ); ++i ) {
 		const wallCase_t &test = cases[ i ];
 		fixture_t		  fixture;
@@ -1243,6 +1244,16 @@ static void TestProjectorSourceWalls( ) {
 		PutInt( fixture.lumps[ LUMP_LEAVES ].Ptr( ) + 44, 1 );
 		PutInt( fixture.lumps[ LUMP_MODELS ].Ptr( ) + 36, 1 );
 
+		if ( test.triangleDistance != 0 ) {
+			unsigned char *vertices = fixture.lumps[ LUMP_VERTICES ].Ptr( );
+			const float	   x[ 3 ]	= { -20, 40, -20 };
+			const float	   z[ 3 ]	= { -20, -20, 40 };
+			for ( int vertex = 0; vertex < 3; ++vertex ) {
+				PutFloat( vertices + vertex * 80, x[ vertex ] );
+				PutFloat( vertices + vertex * 80 + 4, test.triangleDistance );
+				PutFloat( vertices + vertex * 80 + 8, z[ vertex ] );
+			}
+		}
 		const idList<unsigned char> bytes = fixture.Build( );
 		bspView_t					bsp;
 		bspModel_t					world;
@@ -1267,15 +1278,96 @@ static void TestProjectorSourceWalls( ) {
 		spot.up[ 2 ]		  = 2;
 		spot.end[ 0 ]		  = 8;
 		bool	   trimmed;
+		worldTriangleTrace_t		triangles;
+		const bool					materials[ 1 ] = { true };
+		const worldTriangleTrace_t *triangleTrace  = NULL;
+		if ( test.triangleDistance != 0 ) {
+			Check( triangles.Build( bsp, materials, 1, geometrySettings_t( ), work ) && triangles.TriangleCount( ) == 1,
+				   "source wall triangle was not indexed" );
+			triangleTrace = &triangles;
+		}
 		const bool expectTrim = test.expectedMaximum < 4;
-		Check( FitProjectorAreaSides( areas, limits, work, spot, trimmed, &bsp, &world ) && trimmed == expectTrim &&
-				   spot.target[ 1 ] + spot.right[ 1 ] <= test.expectedMaximum &&
+		Check( FitProjectorAreaSides( areas, limits, work, spot, trimmed, &bsp, &world, triangleTrace ) &&
+				   trimmed == expectTrim && spot.target[ 1 ] + spot.right[ 1 ] <= test.expectedMaximum &&
 				   spot.target[ 1 ] + spot.right[ 1 ] > test.expectedMaximum - 0.08f &&
 				   spot.target[ 1 ] - spot.right[ 1 ] == -4 && spot.up[ 2 ] == 2 && spot.end[ 0 ] == 8,
 			   "side fan did not preserve the nearest opaque brush or native boundary" );
 	}
 }
 
+static void TestWorldTriangleOcclusion( ) {
+	fixture_t fixture;
+	PutInt( fixture.lumps[ LUMP_SHADERS ].Ptr( ) + 64, 0 );
+	unsigned char *verts = fixture.lumps[ LUMP_VERTICES ].Ptr( );
+	PutFloat( verts + 8, 20 );
+	PutFloat( verts + 80, 64 );
+	PutFloat( verts + 80 + 8, 20 );
+	PutFloat( verts + 160, 0 );
+	PutFloat( verts + 160 + 4, 64 );
+	PutFloat( verts + 160 + 8, 20 );
+	idList<unsigned char> bytes = fixture.Build( );
+	bspView_t			  bsp;
+	Check( bsp.Open( bytes.Ptr( ), bytes.Num( ) ), "triangle trace source rejected" );
+	bspModel_t world;
+	Check( bsp.ReadModel( 0, world ), "triangle trace world model rejected" );
+	geometrySettings_t	 settings;
+	uint64_t			 work		 = settings.limits.maximumReferences;
+	bool				 opaque[ 1 ] = { true };
+	worldTriangleTrace_t trace;
+	Check( trace.Build( bsp, opaque, 1, settings, work ) && trace.TriangleCount( ) == 1 && trace.MemoryBytes( ) > 0,
+		   "opaque model 0 triangle was not indexed" );
+	const double	   start[ 3 ] = { 8, 8, 0 };
+	const double	   end[ 3 ]	  = { 8, 8, 40 };
+	worldTriangleHit_t hit;
+	Check( trace.Trace( start, end, -1, settings.limits, work, hit ) && hit.surface == 0 && hit.fraction == 0.5 &&
+			   hit.normal[ 2 ] == 1,
+		   "opaque triangle did not intercept the ray at its source plane" );
+	Check( trace.Trace( end, start, -1, settings.limits, work, hit ) && hit.surface == 0 && hit.fraction == 0.5 &&
+			   hit.normal[ 2 ] == -1,
+		   "opaque triangle trace was not two-sided" );
+	Check( trace.Trace( start, end, 0, settings.limits, work, hit ) && hit.surface < 0,
+		   "source emitter occluded itself" );
+	retainedLight_t light;
+	light.origin[ 0 ]		= 8;
+	light.origin[ 1 ]		= 8;
+	light.direction[ 2 ]	= 1;
+	light.targetDistance	= 40;
+	light.targetVector[ 2 ] = 40;
+	light.targetRadius		= 4;
+	light.nativeRadius		= 40;
+	lightProjector_t   spot = SpotlightProjector( light );
+	lightRaySettings_t rays;
+	projectorTrim_t	   trim;
+	Check( TrimProjectorDepth( bsp, world, rays, settings.limits, work, spot, trim, &trace ) && trim.trimmed &&
+			   !trim.tilted && spot.end[ 2 ] == 28,
+		   "world triangle did not supply a conservative projector cap" );
+	spot = SpotlightProjector( light );
+	Check( TrimProjectorDepth( bsp, world, rays, settings.limits, work, spot, trim, &trace, 0 ) && !trim.trimmed &&
+			   spot.end[ 2 ] == 40,
+		   "excluded surface supplied a projector cap" );
+	uint64_t tinyWork = 1;
+	Check( !trace.Trace( start, end, -1, settings.limits, tinyWork, hit ) && hit.surface < 0,
+		   "triangle traversal work limit published a partial hit" );
+	opaque[ 0 ] = false;
+	Check( trace.Build( bsp, opaque, 1, settings, work ) && trace.TriangleCount( ) == 0,
+		   "ineligible material was indexed" );
+	opaque[ 0 ]					= true;
+	settings.limits.memoryLimit = size_t( bytes.Num( ) ) + 4096;
+	Check( !trace.Build( bsp, opaque, 1, settings, work ) && trace.TriangleCount( ) == 0,
+		   "triangle index exceeded memory limit or published partial data" );
+	PutInt( fixture.lumps[ LUMP_SHADERS ].Ptr( ) + 64, raven::SURF_SKY );
+	const idList<unsigned char> skyBytes = fixture.Build( );
+	bspView_t					skyBsp;
+	Check( skyBsp.Open( skyBytes.Ptr( ), skyBytes.Num( ) ) &&
+			   trace.Build( skyBsp, opaque, 1, geometrySettings_t( ), work ) && trace.TriangleCount( ) == 0,
+		   "source sky blocked a projector ray" );
+	settings				  = geometrySettings_t( );
+	int cancelAfter			  = 1;
+	settings.limits.cancelled = Cancel;
+	settings.limits.context	  = &cancelAfter;
+	Check( !trace.Build( bsp, opaque, 1, settings, work ) && trace.TriangleCount( ) == 0,
+		   "triangle index ignored cancellation" );
+}
 
 static void TestWorldRay( ) {
 	fixture_t	   fixture;
@@ -3141,6 +3233,7 @@ int main( int argc, char **argv ) {
 	TestProcVolume( );
 	TestProjectorAreaSides( );
 	TestProjectorSourceWalls( );
+	TestWorldTriangleOcclusion( );
 	TestWorldRay( );
 	TestBaseCoolantHurt( );
 	TestBaseSecurityBinding( );
