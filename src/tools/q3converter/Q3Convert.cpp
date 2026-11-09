@@ -1567,8 +1567,7 @@ static bool ExportMap( const bspView_t &bsp, const unsigned char *sourceBytes, i
 						static_cast<unsigned long long>( mapReport.spotlightRays ) );
 	}
 	if ( projectorAreas != NULL ) {
-		common->Printf( "q3Convert: native areas shortened the sides of %d spotlights\n",
-						mapReport.areaTrimmedSpotlights );
+		common->Printf( "q3Convert: native areas trimmed %d spotlight volumes\n", mapReport.areaTrimmedSpotlights );
 	}
 	if ( mapReport.structuralBrushes > 0 ) {
 		common->Printf( "q3Convert: reconstructed %d structural brushes from source BSP leaves\n",
@@ -2404,7 +2403,7 @@ static void ExportLitScene( const bspView_t &bsp, const unsigned char *bytes, in
 		return;
 	}
 	if ( projectorProc != NULL ) {
-		common->Printf( "q3Convert: native areas shortened the sides of %d surface lights\n", areaTrimmedSurfaces );
+		common->Printf( "q3Convert: native areas trimmed %d surface-light volumes\n", areaTrimmedSurfaces );
 	}
 	common->Printf( "q3Convert: lit scene bound %d native materials; visibility, lighting quality and campaign remain "
 					"unqualified\n",

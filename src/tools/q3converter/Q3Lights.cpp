@@ -308,11 +308,23 @@ bool FitProjectorAreaSides( const procAreaView_t &areas, const bspSettings_t &li
 	if ( !ProjectorCorners( spot, center, corners ) ) {
 		return true;
 	}
-	double anchor[ 3 ];
+	double endpoints[ 2 ][ 3 ];
 	for ( int axis = 0; axis < 3; ++axis ) {
-		anchor[ axis ] = ( corners[ 0 ][ axis ] + corners[ 4 ][ axis ] ) * 0.5;
+		endpoints[ 0 ][ axis ] = corners[ 0 ][ axis ];
+		endpoints[ 1 ][ axis ] = corners[ 4 ][ axis ];
 	}
-	const int owner = areas.AreaAt( anchor );
+	double		 anchor[ 3 ];
+	int			 owner			= procAreaView_t::SOLID;
+	double		 anchorFraction = 0;
+	const double fractions[]	= { 0.125, 0.25, 0.5, 0.75, 0.875 };
+	for ( int i = 0; i < 5 && owner < 0; ++i ) {
+		anchorFraction = fractions[ i ];
+		for ( int axis = 0; axis < 3; ++axis ) {
+			anchor[ axis ] =
+				endpoints[ 0 ][ axis ] + anchorFraction * ( endpoints[ 1 ][ axis ] - endpoints[ 0 ][ axis ] );
+		}
+		owner = areas.AreaAt( anchor );
+	}
 	if ( owner < 0 || !ProjectorCorners( spot, full, corners ) ) {
 		return true;
 	}
@@ -325,8 +337,9 @@ bool FitProjectorAreaSides( const procAreaView_t &areas, const bspSettings_t &li
 		return true;
 	}
 
-	// Start with a narrow central volume. If even that crosses a boundary,
-	// a side-only change cannot safely preserve this light's central beam.
+	// Start with a narrow central volume. Only shorten the caps if it
+	// crosses a native boundary even with this small aperture.
+	lightProjector_t fitted		 = spot;
 	double bounds[ 4 ] = { -0.05, 0.05, -0.05, 0.05 };
 	if ( !ProjectorCorners( spot, bounds, corners ) ) {
 		return true;
@@ -335,14 +348,58 @@ bool FitProjectorAreaSides( const procAreaView_t &areas, const bspSettings_t &li
 		return diagnostic.error == PROC_AREA_BAD_QUERY;
 	}
 	if ( !volume.contained ) {
-		return true;
+		double capFraction[ 2 ]	 = { 0, 1 };
+		double axisLengthSquared = 0;
+		for ( int axis = 0; axis < 3; ++axis ) {
+			const double span = endpoints[ 1 ][ axis ] - endpoints[ 0 ][ axis ];
+			axisLengthSquared += span * span;
+		}
+		const double axisLength = sqrt( axisLengthSquared );
+		if ( !( axisLength > 0.04 ) ) {
+			return true;
+		}
+		for ( int cap = 0; cap < 2; ++cap ) {
+			procAreaExit_t exit;
+			if ( !areas.FirstExit( anchor, endpoints[ cap ], owner, limits, remainingWork, exit, diagnostic ) ) {
+				return diagnostic.error == PROC_AREA_BAD_QUERY;
+			}
+			if ( exit.hit ) {
+				const double span	= cap - anchorFraction;
+				const double margin = fmin( fabs( span ) * exit.fraction, 0.02 / axisLength );
+				capFraction[ cap ]	= anchorFraction + span * exit.fraction + ( cap == 0 ? margin : -margin );
+			}
+		}
+		if ( ( capFraction[ 1 ] - capFraction[ 0 ] ) * axisLength < 0.04 ) {
+			return true;
+		}
+		fitted.nearDepth = 0;
+		fitted.farDepth	 = 0;
+		for ( int axis = 0; axis < 3; ++axis ) {
+			const double span	 = double( spot.end[ axis ] ) - spot.start[ axis ];
+			fitted.start[ axis ] = float( spot.start[ axis ] + capFraction[ 0 ] * span );
+			fitted.end[ axis ]	 = float( spot.start[ axis ] + capFraction[ 1 ] * span );
+			const double raySpan = endpoints[ 1 ][ axis ] - endpoints[ 0 ][ axis ];
+			fitted.nearDepth += float( ( endpoints[ 0 ][ axis ] - spot.origin[ axis ] + capFraction[ 0 ] * raySpan ) *
+									   spot.direction[ axis ] );
+			fitted.farDepth += float( ( endpoints[ 0 ][ axis ] - spot.origin[ axis ] + capFraction[ 1 ] * raySpan ) *
+									  spot.direction[ axis ] );
+		}
+		if ( !ProjectorCorners( fitted, bounds, corners ) ) {
+			return true;
+		}
+		if ( !areas.ContainsFrustum( corners, owner, limits, remainingWork, volume, diagnostic ) ) {
+			return diagnostic.error == PROC_AREA_BAD_QUERY;
+		}
+		if ( !volume.contained ) {
+			return true;
+		}
 	}
 	for ( int side = 0; side < 4; ++side ) {
 		double outside = full[ side ];
 		for ( int iteration = 0; iteration < 8; ++iteration ) {
 			const double inside = bounds[ side ];
 			bounds[ side ]		= iteration == 0 ? outside : ( inside + outside ) * 0.5;
-			if ( !ProjectorCorners( spot, bounds, corners ) ) {
+			if ( !ProjectorCorners( fitted, bounds, corners ) ) {
 				return true;
 			}
 			if ( !areas.ContainsFrustum( corners, owner, limits, remainingWork, volume, diagnostic ) ) {
@@ -361,7 +418,7 @@ bool FitProjectorAreaSides( const procAreaView_t &areas, const bspSettings_t &li
 		}
 	}
 
-	lightProjector_t candidate	 = spot;
+	lightProjector_t candidate	 = fitted;
 	const double	 centerRight = ( bounds[ 0 ] + bounds[ 1 ] ) * 0.5;
 	const double	 centerUp	 = ( bounds[ 2 ] + bounds[ 3 ] ) * 0.5;
 	for ( int axis = 0; axis < 3; ++axis ) {
