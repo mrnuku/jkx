@@ -540,11 +540,21 @@ bool bspView_t::ReadLeaf( int index, bspLeaf_t &out ) const {
 	}
 	const unsigned char *p = Record( LUMP_LEAVES, index );
 	out.cluster			   = Integer( p );
+	out.firstBrush		   = Integer( p + 40 );
+	out.brushCount		   = Integer( p + 44 );
 	for ( int bound = 0; bound < 2; ++bound ) {
 		for ( int axis = 0; axis < 3; ++axis ) {
 			out.bounds[ bound ][ axis ] = Integer( p + 8 + ( bound * 3 + axis ) * 4 );
 		}
 	}
+	return true;
+}
+
+bool bspView_t::ReadLeafBrush( int index, int &out ) const {
+	if ( !valid || !Range( index, 1, RecordCount( LUMP_LEAF_BRUSHES ) ) ) {
+		return false;
+	}
+	out = Integer( Record( LUMP_LEAF_BRUSHES, index ) );
 	return true;
 }
 
