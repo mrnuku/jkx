@@ -57,8 +57,6 @@ const idEventDef AI_EnableAutoBlink					( "enableAutoBlink" );
 const idEventDef AI_DisableAutoBlink				( "disableAutoBlink" );
 
 // Scripted Sequences
-const idEventDef AI_JKXStartNavGoal( "jkxStartNavGoal", "s", 'd' );
-const idEventDef AI_JKXNavGoalStatus( "jkxNavGoalStatus", "s", 'd' );
 const idEventDef AI_ScriptedMove					( "scriptedMove", "efd" );
 const idEventDef AI_ScriptedFace					( "scriptedFace", "ed" );
 const idEventDef AI_ScriptedAnim					( "scriptedAnim", "sddd" );

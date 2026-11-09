@@ -29,6 +29,8 @@ const idEventDef EV_Activate( "activate", "e" );
 const idEventDef EV_ActivateTargets( "activateTargets", "e" );
 const idEventDef EV_JKXUse( "jkxUse", "ss" );
 const idEventDef EV_JKXRemove( "jkxRemove", "ss" );
+const idEventDef AI_JKXStartNavGoal( "jkxStartNavGoal", "s", 'd' );
+const idEventDef AI_JKXNavGoalStatus( "jkxNavGoalStatus", "s", 'd' );
 const idEventDef EV_JKXAffect( "jkxAffect", "sss" );
 const idEventDef EV_NumTargets( "numTargets", NULL, 'f' );
 const idEventDef EV_GetTarget( "getTarget", "f", 'e' );
@@ -135,6 +137,8 @@ ABSTRACT_DECLARATION( idClass, idEntity )
 	EVENT( EV_JKXUse, idEntity::Event_JKXUse )
 	EVENT( EV_JKXRemove, idEntity::Event_JKXRemove )
 	EVENT( EV_JKXAffect, idEntity::Event_JKXAffect )
+	EVENT( AI_JKXStartNavGoal, idEntity::Event_JKXNavGoalUnsupported )
+	EVENT( AI_JKXNavGoalStatus, idEntity::Event_JKXNavGoalUnsupported )
 	EVENT( EV_NumTargets,			idEntity::Event_NumTargets )
 	EVENT( EV_GetTarget,			idEntity::Event_GetTarget )
 	EVENT( EV_RandomTarget,			idEntity::Event_RandomTarget )
@@ -5526,6 +5530,11 @@ void idEntity::Event_JKXRemove( const char *target, const char *source ) {
 	if ( !matched ) {
 		gameLocal.Warning( "JKX_SOURCE_REMOVE_EMPTY %s: '%s' on '%s'", source, target, GetName( ) );
 	}
+}
+
+void idEntity::Event_JKXNavGoalUnsupported( const char *goalName ) {
+	gameLocal.Warning( "JKX_NAVGOAL_REQUIRES_AI %s: '%s'", GetName( ), goalName );
+	idThread::ReturnInt( -1 );
 }
 
 void idEntity::Event_JKXAffect( const char *target, const char *callback, const char *source ) {

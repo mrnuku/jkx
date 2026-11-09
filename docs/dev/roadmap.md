@@ -1927,8 +1927,10 @@ profiles where appropriate; no wholesale merge or unmeasured lighting reset.
   (944, -444, -608). The native AI script events resolve named markers,
   request SDK movement and distinguish pending, arrived and failed.
   Touch goals check actor bounds, and explicit-radius goals check
-  distance from the actor origin. ICARUS SET_NAVGOAL translation and
-  a routed Kejim actor run remain open.
+  distance from the actor origin. A literal ICARUS SET_NAVGOAL waits
+  on the native result. Failure stops the current translated sequence,
+  including the caller of a joined task. A routed Kejim actor run
+  remains open.
   The updated retail Post scene compiled 182 bound materials and all
   three tripmine-switch destination collision models. In the loaded
   scene, developer activation of `q3_trigger_304` switched both panels
