@@ -1482,6 +1482,20 @@ bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, cons
 			}
 			continue;
 		}
+		if ( runner.cinematicSkip ) {
+			out.Text( "{\n\"classname\" \"jkx_script_runner\"\n\"name\" \"q3_skip_runner_" );
+			out.Integer( runner.sourceEntity );
+			out.Text( "\"\n\"q3_source_parent_entity\" \"" );
+			out.Integer( runner.sourceEntity );
+			out.Text( "\"\n\"jkx_function\" \"jkx_icarus_skip_runner_" );
+			out.Integer( runner.sourceEntity );
+			out.Text( "\"\n\"jkx_source_script\" \"" );
+			out.Text( runner.sourceScript );
+			if ( !out.Text( "\"\n}\n" ) ) {
+				return false;
+			}
+			continue;
+		}
 		if ( runner.nextMap[ 0 ] != '\0' ) {
 			out.Text( "{\n\"classname\" \"jkx_post_exit\"\n\"name\" \"q3_exit_" );
 			out.Integer( runner.sourceEntity );
@@ -1493,6 +1507,9 @@ bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, cons
 			out.VectorKey( "origin", runner.origin );
 			out.Text( "\"nextMap\" \"" );
 			out.Text( runner.nextMap );
+			if ( runner.campaignBoundary ) {
+				out.Text( "\"\n\"jkx_campaign_boundary\" \"1" );
+			}
 			if ( !out.Text( "\"\n}\n" ) ) {
 				return false;
 			}

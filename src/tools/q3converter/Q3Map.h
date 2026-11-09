@@ -79,6 +79,8 @@ struct mapScriptRunner_t {
 	bool  checkpoint;
 	char			 nextMap[ 128 ];
 	bool  counterCallback;
+	bool				 cinematicSkip;
+	bool				 campaignBoundary;
 	int	  triggerModel;
 	float triggerYaw;
 	float triggerRandom;
