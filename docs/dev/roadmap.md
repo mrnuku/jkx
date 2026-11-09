@@ -2364,6 +2364,12 @@ area meshes are outside the current import path.
   including the flags on Base's Easy-only `run_kyle_conv2` hint. A Release
   fixture verified that an excluded runner is absent on Medium and Hard and
   that its callback runs on Easy. Retail hint playback remains open.
+  ICARUS global voice now exports as nonlooping native global sound.
+  The Release converter translated the retail mine-placement script and
+  exported both miner lines. The translated sequence waits for the first
+  line, starts the second, delays 100 ms, opens the lab door and calls the
+  upper-body grip animation. Native global playback approximates Raven's
+  stereo panning. Actor binding and the live door sequence remain open.
   The generator's three player-only hazard volumes retain their authored damage
   and intervals. In a Release retail diagnostic, brush 238 removed 20 health.
   Attack left the switch alone, normal Use ran its authored shutdown, and the

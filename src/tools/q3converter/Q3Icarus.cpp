@@ -965,7 +965,7 @@ static bool FormatLoopSound( const icarusView_t &script, const icarusInstruction
 	}
 	char path[ 128 ] = { };
 	if ( !AsciiEqual( sample.Text( ), "null" ) &&
-		 ( sound == NULL || !sound( sample.Text( ), instruction.offset, false, path, context ) ||
+		 ( sound == NULL || !sound( sample.Text( ), instruction.offset, ICARUS_SOUND_DEFAULT, path, context ) ||
 		   !ScriptText( path ) ) ) {
 		return false;
 	}
@@ -1323,12 +1323,19 @@ static bool FormatFloatCondition( const icarusView_t &script, const icarusInstru
 	return true;
 }
 
-static bool IsAttenuatedVoiceChannel( const char *channel ) {
-	return channel != NULL && AsciiEqual( channel, "chan_voice_atten" );
+static icarusSoundMode_t VoiceSoundMode( const char *channel ) {
+	if ( channel != NULL && AsciiEqual( channel, "chan_voice_atten" ) ) {
+		return ICARUS_SOUND_ATTENUATED;
+	}
+	if ( channel != NULL && AsciiEqual( channel, "chan_voice_global" ) ) {
+		return ICARUS_SOUND_GLOBAL;
+	}
+	return ICARUS_SOUND_DEFAULT;
 }
 
 static bool IsVoiceChannel( const char *channel ) {
-	return channel != NULL && ( AsciiEqual( channel, "chan_voice" ) || IsAttenuatedVoiceChannel( channel ) );
+	return channel != NULL &&
+		   ( AsciiEqual( channel, "chan_voice" ) || VoiceSoundMode( channel ) != ICARUS_SOUND_DEFAULT );
 }
 
 static int RoffClipIndex( const icarusView_t &script, const icarusInstruction_t &instruction ) {
@@ -1810,8 +1817,7 @@ static bool WriteIcarusBody( const icarusView_t &script, const char *stem, idFil
 			const bool voice = IsVoiceChannel( channel.Text( ) );
 			char	   path[ 128 ];
 			if ( ( !voice && !AsciiEqual( channel.Text( ), "chan_auto" ) ) ||
-				 !sound( sample.Text( ), instruction.offset, IsAttenuatedVoiceChannel( channel.Text( ) ), path,
-						 context ) ||
+				 !sound( sample.Text( ), instruction.offset, VoiceSoundMode( channel.Text( ) ), path, context ) ||
 				 !ScriptText( path ) ) {
 				return false;
 			}
