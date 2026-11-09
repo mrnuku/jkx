@@ -221,6 +221,7 @@ void idCameraView::Stop( void ) {
 	if ( spawnArgs.GetBool( "jkx_ref_tag" ) ) {
 		ClearJKXFollow( );
 		ClearJKXTrack( );
+		ClearJKXPan( );
 	}
 	if ( g_debugCinematic.GetBool() ) {
 		gameLocal.Printf( "%d: '%s' stop\n", gameLocal.framenum, GetName() );
@@ -301,6 +302,7 @@ bool idCameraView::StartJKXFollow( const char *group, float speed, bool initialL
 	GetViewParms( &current );
 	const idAngles angles = current.viewaxis.ToAngles( );
 	ClearJKXFollow( );
+	ClearJKXPan( );
 	spawnArgs.Set( "jkx_camera_follow_group", group );
 	spawnArgs.SetFloat( "jkx_camera_follow_speed", speed == 0.0f ? 100.0f : speed );
 	spawnArgs.SetVector( "jkx_camera_follow_angles", idVec3( angles.pitch, angles.yaw, angles.roll ) );
@@ -452,9 +454,47 @@ void idCameraView::ApplyJKXTrack( idVec3 &origin ) const {
 	}
 }
 
+void idCameraView::ClearJKXPan( ) {
+	spawnArgs.Delete( "jkx_camera_pan_from" );
+	spawnArgs.Delete( "jkx_camera_pan_delta" );
+	spawnArgs.Delete( "jkx_camera_pan_start" );
+	spawnArgs.Delete( "jkx_camera_pan_duration" );
+}
+
+void idCameraView::StartJKXPan( const idMat3 &destination, int duration ) {
+	renderView_t view;
+	GetViewParms( &view );
+	const idAngles from = view.viewaxis.ToAngles( );
+	const idAngles to	= destination.ToAngles( );
+	idVec3		   delta;
+	for ( int i = 0; i < 3; ++i ) {
+		const float direct	= idMath::AngleNormalize360( to[ i ] ) - idMath::AngleNormalize360( from[ i ] );
+		const float wrapped = direct < 0.0f ? direct + 360.0f : direct - 360.0f;
+		delta[ i ]			= idMath::Fabs( direct ) < idMath::Fabs( wrapped ) ? direct : wrapped;
+	}
+	ClearJKXFollow( );
+	spawnArgs.SetVector( "jkx_camera_pan_from", idVec3( from.pitch, from.yaw, from.roll ) );
+	spawnArgs.SetVector( "jkx_camera_pan_delta", delta );
+	spawnArgs.SetInt( "jkx_camera_pan_start", gameLocal.time );
+	spawnArgs.SetInt( "jkx_camera_pan_duration", duration );
+}
+
+void idCameraView::ApplyJKXPan( idMat3 &axis ) const {
+	const int duration = spawnArgs.GetInt( "jkx_camera_pan_duration", "-1" );
+	if ( duration < 0 ) {
+		return;
+	}
+	const int	 elapsed  = gameLocal.time - spawnArgs.GetInt( "jkx_camera_pan_start" );
+	const float	 fraction = duration == 0 ? 1.0f : idMath::ClampFloat( 0.0f, 1.0f, float( elapsed ) / duration );
+	const idVec3 angles =
+		spawnArgs.GetVector( "jkx_camera_pan_from" ) + spawnArgs.GetVector( "jkx_camera_pan_delta" ) * fraction;
+	axis = idAngles( angles.x, angles.y, angles.z ).ToMat3( );
+}
+
 void idCameraView::PrepareJKXCut( const idCameraView *previous ) {
 	ClearJKXFollow( );
 	ClearJKXTrack( );
+	ClearJKXPan( );
 	spawnArgs.Delete( "jkx_camera_move_duration" );
 	spawnArgs.Delete( "jkx_camera_move_start" );
 	spawnArgs.Delete( "jkx_camera_move_from" );
@@ -563,6 +603,7 @@ void idCameraView::GetViewParms( renderView_t *view ) {
 	} else {
 		view->viewaxis = ent->GetPhysics()->GetAxis();
 	}
+	ApplyJKXPan( view->viewaxis );
 	ApplyJKXFollow( *view );
 
 	// RAVEN BEGIN

@@ -139,6 +139,7 @@ private:
 	void Event_JKXCameraZoom( float angle, float seconds );
 	void Event_JKXCameraShake( float amplitude, float milliseconds );
 	void Event_JKXCameraMove( const char *tag, float seconds );
+	void Event_JKXCameraPan( const char *tag, float seconds );
 	void Event_JKXCameraGroup( idEntity *owner, const char *group );
 	void Event_JKXCameraFollow( const char *group, float speed, float initialLerp );
 	void Event_JKXCameraFollowOffset( float offset );

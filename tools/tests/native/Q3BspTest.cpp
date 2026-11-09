@@ -3338,6 +3338,80 @@ static void TestIcarusCameraFollow( ) {
 		   "ICARUS accepted an unsupported follow lerp flag" );
 }
 
+static int AddCameraFixtureTypedFloat( unsigned char *bytes, int offset, int type, float value ) {
+	PutInt( bytes + offset, type );
+	PutInt( bytes + offset + 4, 4 );
+	PutFloat( bytes + offset + 8, value );
+	return offset + 12;
+}
+
+static int AddCameraFixtureZoom( unsigned char *bytes, int offset ) {
+	offset = AddIcarusLoopFixtureBlock( bytes, offset, 35, 3 );
+	offset = AddIcarusLoopFixtureNumber( bytes, offset, 58.0f );
+	offset = AddIcarusLoopFixtureNumber( bytes, offset, 60.0f );
+	return AddIcarusLoopFixtureNumber( bytes, offset, 0.0f );
+}
+
+static void TestIcarusCameraBeginOrdering( ) {
+	const float fadeFields[] = { 14.0f, 0.0f, 0.0f, 0.0f, 1.0f, 14.0f, 0.0f, 0.0f, 0.0f, 0.0f, 99999.0f };
+	for ( int variant = 0; variant < 2; ++variant ) {
+		unsigned char bytes[ 768 ] = { 73, 66, 73, 0, 195, 245, 200, 63 };
+		int			  offset	   = AddIcarusLoopFixtureBlock( bytes, 8, 35, 1 );
+		offset					   = AddIcarusLoopFixtureNumber( bytes, offset, 62.0f );
+		offset					   = AddIcarusLoopFixtureBlock( bytes, offset, 35, 12 );
+		offset					   = AddIcarusLoopFixtureNumber( bytes, offset, 60.0f );
+		for ( int field = 0; field < 11; ++field ) {
+			offset =
+				AddCameraFixtureTypedFloat( bytes, offset, field == 0 || field == 5 ? 14 : 6, fadeFields[ field ] );
+		}
+		int zoomDuration = 0;
+		if ( variant == 0 ) {
+			offset		 = AddCameraFixtureZoom( bytes, offset );
+			zoomDuration = offset - 4;
+		}
+		offset = AddIcarusLoopFixtureBlock( bytes, offset, 35, 5 );
+		offset = AddIcarusLoopFixtureNumber( bytes, offset, 59.0f );
+		offset = AddCameraFixtureTypedFloat( bytes, offset, 49, 49.0f );
+		offset = AddCameraFixtureText( bytes, offset, "kyle_floor_cam" );
+		offset = AddIcarusLoopFixtureNumber( bytes, offset, 54.0f );
+		offset = AddIcarusLoopFixtureNumber( bytes, offset, 0.0f );
+		offset = AddIcarusLoopFixtureBlock( bytes, offset, 35, 9 );
+		offset = AddIcarusLoopFixtureNumber( bytes, offset, 57.0f );
+		offset = AddCameraFixtureTypedFloat( bytes, offset, 49, 49.0f );
+		offset = AddCameraFixtureText( bytes, offset, "kyle_floor_cam" );
+		offset = AddIcarusLoopFixtureNumber( bytes, offset, 53.0f );
+		offset = AddCameraFixtureTypedFloat( bytes, offset, 14, 14.0f );
+		for ( int field = 0; field < 4; ++field ) {
+			offset = AddIcarusLoopFixtureNumber( bytes, offset, 0.0f );
+		}
+		if ( variant == 1 ) {
+			offset		 = AddCameraFixtureZoom( bytes, offset );
+			zoomDuration = offset - 4;
+		}
+		offset = AddIcarusLoopFixtureBlock( bytes, offset, 29, 1 );
+		offset = AddCameraFixtureText( bytes, offset, "camera_after_setup" );
+
+		icarusView_t		view;
+		icarusTranslation_t translation;
+		testFile_t			output;
+		Check( view.Open( bytes, offset ) && WriteIcarusScript( view, "camera_begin", &output, translation ),
+			   "ICARUS rejected an authored instant camera opener order" );
+		output.bytes.Append( 0 );
+		const char *script = reinterpret_cast<const char *>( output.bytes.Ptr( ) );
+		const char *fade   = strstr( script, "sys.fadeTo(" );
+		const char *begin  = strstr( script, "sys.jkxCameraBegin( \"kyle_floor_cam\", 60.000 )" );
+		const char *after  = strstr( script, "sys.println( \"camera_after_setup\" )" );
+		Check( fade != NULL && begin != NULL && after != NULL && fade < begin && begin < after &&
+				   strstr( script, "sys.jkxCameraZoom(" ) == NULL && strstr( fade, "sys.waitFrame(" ) == NULL,
+			   "ICARUS opener changed fade order, initial FOV or same-tic semantics" );
+		PutFloat( bytes + zoomDuration, 100.0f );
+		testFile_t invalid;
+		Check( view.Open( bytes, offset ) && !WriteIcarusScript( view, "camera_begin", &invalid, translation ) &&
+				   translation.offset == 8 && translation.opcode == 35,
+			   "ICARUS camera opener silently discarded timed zoom" );
+	}
+}
+
 static void TestIcarusCameraTrack( ) {
 	unsigned char bytes[ 320 ] = { 73, 66, 73, 0, 195, 245, 200, 63 };
 	int			  offset	   = AddIcarusLoopFixtureBlock( bytes, 8, 35, 5 );
@@ -3374,6 +3448,61 @@ static void TestIcarusCameraTrack( ) {
 	Check( view.Open( bytes, offset ) && !WriteIcarusScript( view, "track", &invalid, translation ) &&
 			   translation.offset == track && translation.opcode == 35,
 		   "ICARUS accepted an invalid TRACK lerp flag" );
+}
+
+static int AddTimedPanFixtureFloat( unsigned char *bytes, int offset, int type, float value ) {
+	PutInt( bytes + offset, type );
+	PutInt( bytes + offset + 4, 4 );
+	PutFloat( bytes + offset + 8, value );
+	return offset + 12;
+}
+
+static void TestIcarusTimedCameraPan( ) {
+	const char	  tag[]		   = "kyle3_end_closeup_cam1";
+	unsigned char bytes[ 384 ] = { 73, 66, 73, 0, 195, 245, 200, 63 };
+	int			  offset	   = AddIcarusLoopFixtureBlock( bytes, 8, 35, 5 );
+	offset					   = AddIcarusLoopFixtureNumber( bytes, offset, 59.0f );
+	offset					   = AddTimedPanFixtureFloat( bytes, offset, 49, 49.0f );
+	offset					   = AddCameraFixtureText( bytes, offset, tag );
+	offset					   = AddIcarusLoopFixtureNumber( bytes, offset, 54.0f );
+	offset					   = AddIcarusLoopFixtureNumber( bytes, offset, 2000.0f );
+	const int pan			   = offset;
+	offset					   = AddIcarusLoopFixtureBlock( bytes, offset, 35, 9 );
+	offset					   = AddIcarusLoopFixtureNumber( bytes, offset, 57.0f );
+	offset					   = AddTimedPanFixtureFloat( bytes, offset, 49, 49.0f );
+	offset					   = AddCameraFixtureText( bytes, offset, tag );
+	offset					   = AddIcarusLoopFixtureNumber( bytes, offset, 53.0f );
+	offset					   = AddTimedPanFixtureFloat( bytes, offset, 14, 14.0f );
+	const int direction		   = offset;
+	for ( int i = 0; i < 3; ++i ) {
+		offset = AddIcarusLoopFixtureNumber( bytes, offset, 0.0f );
+	}
+	offset = AddIcarusLoopFixtureNumber( bytes, offset, 2000.0f );
+	offset = AddIcarusLoopFixtureBlock( bytes, offset, 35, 3 );
+	offset = AddIcarusLoopFixtureNumber( bytes, offset, 58.0f );
+	offset = AddIcarusLoopFixtureNumber( bytes, offset, 50.0f );
+	offset = AddIcarusLoopFixtureNumber( bytes, offset, 2000.0f );
+
+	icarusView_t		view;
+	icarusTranslation_t translation;
+	testFile_t			output;
+	Check( view.Open( bytes, offset ) && WriteIcarusScript( view, "timed_pan", &output, translation ) &&
+			   translation.instructions == 3,
+		   "ICARUS rejected the authored timed move, pan and zoom" );
+	output.bytes.Append( 0 );
+	const char *script	   = reinterpret_cast<const char *>( output.bytes.Ptr( ) );
+	const char *move	   = strstr( script, "sys.jkxCameraMove( \"kyle3_end_closeup_cam1\", 2.000 )" );
+	const char *panCommand = strstr( script, "sys.jkxCameraPan( \"kyle3_end_closeup_cam1\", 2.000 )" );
+	const char *zoom	   = strstr( script, "sys.jkxCameraZoom( 50.000, 2.000 )" );
+	Check( move != NULL && panCommand != NULL && zoom != NULL && move < panCommand && panCommand < zoom &&
+			   strstr( move, "sys.wait" ) == NULL && strstr( move, "sys.jkxCameraCut(" ) == NULL,
+		   "ICARUS changed independent same-tic camera motion" );
+
+	PutFloat( bytes + direction + 8, 1.0f );
+	testFile_t invalid;
+	Check( view.Open( bytes, offset ) && !WriteIcarusScript( view, "timed_pan", &invalid, translation ) &&
+			   translation.offset == pan && translation.opcode == 35,
+		   "ICARUS accepted an unsupported explicit camera pan direction" );
 }
 
 static void TestIcarusCrystalProperties( ) {
@@ -3833,12 +3962,14 @@ int main( int argc, char **argv ) {
 	}
 	TestRavenClip( );
 	TestGlaView( );
+	TestIcarusTimedCameraPan( );
 	TestIcarusCrystalProperties( );
 	TestRoffClip( );
 	TestIcarusRoff( );
 	TestIcarusView( );
 	TestIcarusCameraShake( );
 	TestIcarusCameraFollow( );
+	TestIcarusCameraBeginOrdering( );
 	TestIcarusCameraTrack( );
 	TestIcarusUpperHold( );
 	TestIcarusRunClosure( );
