@@ -3421,6 +3421,12 @@ idMover_Binary::UpdateMoverSound
 */
 void idMover_Binary::UpdateMoverSound( moverState_t state ) {
 	if ( moveMaster == this ) {
+		if ( spawnArgs.GetString( "snd_jkx_move" )[ 0 ] != '\0' ) {
+			StopSound( SND_CHANNEL_BODY2, false );
+			if ( state == MOVER_1TO2 || state == MOVER_2TO1 ) {
+				StartSound( "snd_jkx_move", SND_CHANNEL_BODY2, SSF_LOOPING, false, NULL );
+			}
+		}
 		switch( state ) {
 			case MOVER_POS1:
 				break;

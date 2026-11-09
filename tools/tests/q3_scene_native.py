@@ -65,7 +65,7 @@ def fixture(second: str = "textures/fixture/cutout", third: str = "TEXTURES/FIXT
                     b'{"classname" "func_usable" "model" "*1" "targetname" "panel"}\n'
                     b'{"classname" "func_usable" "model" "*1" "targetname" "panel" "spawnflags" "1"}\n'
                     b'{"classname" "func_door" "model" "*2" "targetname" "panel" '
-                    b'"spawnflags" "16" "angle" "-1" "lip" "8"}\0')
+                    b'"spawnflags" "16" "angle" "-1" "lip" "8" "soundset" "fixture_door"}\0')
     shaders = ["textures/fixture/metal", second, third, "textures/absent/nodraw"]
     lumps[1] = b"".join(name.encode().ljust(64, b"\0") + struct.pack("<II", RAVEN_SURF_NODRAW if i == 3 else
                             second_flags if i == 1 and second_flags is not None else
@@ -268,6 +268,13 @@ def main() -> int:
         wav = struct.pack("<4sI8sIHHIIHH4sIhh", b"RIFF", 40, b"WAVEfmt ", 16,
                           1, 1, 44100, 88200, 2, 16, b"data", 4, 3000, -3000)
         archive.writestr("sound/fixture.wav", wav)
+        archive.writestr("sound/sound.txt", "; comment\nbmodelSet fixture_door\n"
+                         "subWaves movers/doors start loop end start end\n")
+        door_pcm = struct.pack("<hh", 3000, -3000) * 2205
+        door_wav = struct.pack("<4sI8sIHHIIHH4sI", b"RIFF", 36 + len(door_pcm), b"WAVEfmt ", 16,
+                               1, 1, 44100, 88200, 2, 16, b"data", len(door_pcm)) + door_pcm
+        for cue_name in ("start", "loop", "end"):
+            archive.writestr(f"sound/movers/doors/{cue_name}.wav", door_wav)
         archive.writestr("scripts/fixture/runner_ok.ibi", b"IBI\0" + struct.pack("<f", 1.57) +
                          struct.pack("<IIBII", 30, 1, 0, 4, len(value)) + value + cue + cue)
         message = b"counter fixture\0"
@@ -501,9 +508,17 @@ def main() -> int:
     if door is None or any(key not in door[2] for key in
                            ('"jkx_unpadded_travel" "1"', '"movedir" "-1"', '"lip" "8"', '"locked" "2"', '"wait" "2"')):
         raise AssertionError("The sliding door lost its travel or unlock-only initial state")
+    door_cues = dict(re.findall(r'"(snd_\w+)" "(sound/q3convert/[^"]+)"', door[2]))
+    if (set(door_cues) != {"snd_open", "snd_close", "snd_jkx_move", "snd_opened", "snd_closed"}
+            or door_cues["snd_open"] != door_cues["snd_close"]
+            or door_cues["snd_opened"] != door_cues["snd_closed"]
+            or len(set(door_cues.values())) != 3
+            or any((game / (cue_path + ".wav")).read_bytes() != door_wav for cue_path in door_cues.values())):
+        raise AssertionError("The native door did not retain its three authored sound samples")
     cues = list((game / "sound/q3convert").glob("q3_bound_runners_cue_*.wav"))
-    if (len(cues) != 1 or cues[0].read_bytes() != wav
-            or runner_script.count('owner.startSoundShader( "sound/q3convert/q3_bound_runners_cue_0", 0 )') != 2):
+    callback_cues = re.findall(r'owner\.startSoundShader\( "(sound/q3convert/[^"]+)", 0 \)', runner_script)
+    if (len(cues) != 4 or len(callback_cues) != 2 or callback_cues[0] != callback_cues[1]
+            or (game / (callback_cues[0] + ".wav")).read_bytes() != wav):
         raise AssertionError("Map-bound runner did not share its exported native sound sample")
     (scratch / "export.log").write_text(text, encoding="utf-8")
     if "lit scene bound 2 native materials" not in text or "lit scene failed" not in text:
@@ -767,7 +782,8 @@ void main() {{
     }}
 }}
 ''')
-    trigger_log = run(base+["+set", "com_skipLoadingContinue", "1", "+map", "q3convert/q3_bound_runners",
+    trigger_log = run(base+["+set", "com_skipLoadingContinue", "1", "+set", "s_showStartSound", "1",
+                            "+map", "q3convert/q3_bound_runners",
                             "+setviewpos", "0", "0", "105", "90", "+trigger", trigger[1], "+wait", "10",
                             "+echo", "JKX_TRIGGER_CORRECT_FACING",
                             "+setviewpos", "0", "0", "105", "270", "+trigger", trigger[1], "+wait", "140", "+quit"],
@@ -780,6 +796,9 @@ void main() {{
         raise AssertionError("The native switch did not toggle both panels and unlock its door without opening it")
     if "JKX_DOOR_AUTHORED_TRAVEL" not in lines:
         raise AssertionError("The unlocked native door did not move its authored distance")
+    for cue_key in ("snd_open", "snd_jkx_move", "snd_opened"):
+        if not re.search(r"Playing " + re.escape(door_cues[cue_key]) + r"(?:\.wav)? @", trigger_log):
+            raise AssertionError(f"The native mover did not play {cue_key}")
     (scratch / "dmap.log").write_text(text, encoding="utf-8")
     proc = runtime / f"jkx/maps/q3convert/{STEM}.proc"
     if ("leaked" in text.lower() or text.count("4 inside leafs") != 3 or not proc.is_file()

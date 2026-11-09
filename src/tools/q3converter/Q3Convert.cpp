@@ -870,6 +870,58 @@ static bool RunnerText( const entityView_t &entities, int index, const char *key
 	return true;
 }
 
+static bool CollectDoorSounds( const idList<unsigned char> &data, const char *name, mapScriptRunner_t &runner,
+							   campaignSoundContext_t &sounds ) {
+	bool selected = false;
+	for ( int offset = 0; offset < data.Num( ); ) {
+		const int start = offset;
+		while ( offset < data.Num( ) && data[ offset ] != '\n' ) {
+			++offset;
+		}
+		const int length = offset - start;
+		++offset;
+		if ( length <= 0 || length >= 1024 ) {
+			continue;
+		}
+		char line[ 1024 ];
+		memcpy( line, data.Ptr( ) + start, length );
+		line[ length ] = '\0';
+		char *comment  = strchr( line, ';' );
+		if ( comment != NULL ) {
+			*comment = '\0';
+		}
+		idCmdArgs args;
+		args.TokenizeString( line, true );
+		if ( args.Argc( ) == 0 ) {
+			continue;
+		}
+		if ( idStr::Icmp( args.Argv( 0 ), "bmodelSet" ) == 0 ) {
+			if ( selected ) {
+				return false;
+			}
+			selected = args.Argc( ) == 2 && idStr::Icmp( args.Argv( 1 ), name ) == 0;
+		} else if ( selected && idStr::Icmp( args.Argv( 0 ), "subWaves" ) == 0 ) {
+			if ( args.Argc( ) < 5 ) {
+				return false;
+			}
+			for ( int cue = 0; cue < 3; ++cue ) {
+				const char *sample = args.Argv( cue + 2 );
+				if ( idStr::Icmp( sample, "null" ) == 0 ) {
+					continue;
+				}
+				char	  path[ 512 ];
+				const int pathLength = idStr::snPrintf( path, sizeof( path ), "sound/%s/%s", args.Argv( 1 ), sample );
+				if ( pathLength < 0 || pathLength >= int( sizeof( path ) ) ||
+					 !CollectCampaignSound( path, 0, runner.doorSounds[ cue ], &sounds ) ) {
+					return false;
+				}
+			}
+			return true;
+		}
+	}
+	return false;
+}
+
 static bool CanonicalIcarusPath( const char *value, idStr &path ) {
 	char normalized[ 512 ];
 	if ( !archiveView_t::Normalize( value, normalized ) ) {
@@ -894,6 +946,8 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 	}
 	work -= entities.Diagnostic( ).references;
 	idList<unsigned char> bytes;
+	idList<unsigned char> doorSounds;
+	bool				  checkedDoorSounds = false;
 	idFile_Memory		  translated;
 	int					  deferred	 = 0;
 	int					  candidates = 0;
@@ -997,6 +1051,32 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 				}
 				if ( runner.doorDamage < 0 ) {
 					runner.doorDamage = 0;
+				}
+				char soundSet[ 128 ];
+				if ( !RunnerText( entities, index, "soundset", soundSet, sizeof( soundSet ) ) ) {
+					return false;
+				}
+				if ( soundSet[ 0 ] != '\0' ) {
+					if ( !checkedDoorSounds ) {
+						checkedDoorSounds = true;
+						assetReference_t reference;
+						if ( assets.Find( "sound/sound.txt", reference ) &&
+							 !assets.Read( reference, doorSounds, 1024u * 1024u ) ) {
+							return false;
+						}
+					}
+					if ( uint64_t( doorSounds.Num( ) ) > work ) {
+						return false;
+					}
+					work -= uint64_t( doorSounds.Num( ) );
+					const int			   firstSound	= runners.sounds.Num( );
+					campaignSoundContext_t soundContext = { assets, sceneStem, runners.sounds };
+					runner.doorSoundSet = CollectDoorSounds( doorSounds, soundSet, runner, soundContext );
+					if ( !runner.doorSoundSet ) {
+						runners.sounds.SetNum( firstSound );
+						memset( runner.doorSounds, 0, sizeof( runner.doorSounds ) );
+						common->Warning( "q3Convert: unresolved door sound set '%s' on entity %d", soundSet, index );
+					}
 				}
 			}
 			runners.entries.Append( runner );
