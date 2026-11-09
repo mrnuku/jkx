@@ -2242,6 +2242,17 @@ void idAI::Killed( idEntity *inflictor, idEntity *attacker, int damage, const id
 
 	aifl.dead = true;
 	StartJKXActorCallback( *this, "jkx_death_function" );
+	const char *keyDrop = spawnArgs.GetString( "def_jkx_security_key" );
+	if ( keyDrop[ 0 ] != '\0' && gameLocal.world != NULL && !gameLocal.isMultiplayer &&
+		 idStr::Icmp( gameLocal.world->spawnArgs.GetString( "jkx_title" ), "jk2" ) == 0 ) {
+		idDict keyArgs;
+		keyArgs.Set( "classname", keyDrop );
+		keyArgs.SetVector( "origin", physicsObj.GetOrigin( ) + idVec3( 0.0f, 0.0f, 8.0f ) );
+		idEntity *key = NULL;
+		if ( !gameLocal.SpawnEntityDef( keyArgs, &key ) || key == NULL ) {
+			gameLocal.Warning( "JKX_SECURITY_KEY_DROP_FAILED on '%s'", GetName( ) );
+		}
+	}
 
 	// turn off my flashlight, if I had one
 	ProcessEvent( &AI_Flashlight, false );

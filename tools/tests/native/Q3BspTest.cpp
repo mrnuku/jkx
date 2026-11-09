@@ -672,6 +672,45 @@ static void TestEntities( ) {
 		   "malformed/nonfinite entity numbers accepted" );
 }
 
+static void TestBaseSecurityBinding( ) {
+	fixture_t			  fixture;
+	idList<unsigned char> bytes = fixture.Build( );
+	bspView_t			  bsp;
+	Check( bsp.Open( bytes.Ptr( ), bytes.Num( ) ), "Base security fixture source rejected" );
+	mapScriptRunner_t entities[ 2 ] = { };
+	entities[ 0 ].baseSecurityPanel = true;
+	entities[ 0 ].sourceEntity		= 228;
+	entities[ 0 ].origin[ 0 ]		= 64;
+	entities[ 0 ].origin[ 1 ]		= 80;
+	entities[ 0 ].origin[ 2 ]		= 40;
+	memcpy( entities[ 0 ].relayTarget, "keydoor1", sizeof( "keydoor1" ) );
+	entities[ 1 ].actorKind	   = MAP_ACTOR_BASE_SECURITY_OFFICER;
+	entities[ 1 ].sourceEntity = 229;
+	entities[ 1 ].origin[ 0 ]  = 132;
+	entities[ 1 ].origin[ 1 ]  = 148;
+	entities[ 1 ].origin[ 2 ]  = 24;
+	memcpy( entities[ 1 ].scriptTargetName, "ambush_io", sizeof( "ambush_io" ) );
+	mapSettings_t settings;
+	settings.jk2Campaign	   = true;
+	settings.scriptRunners	   = entities;
+	settings.scriptRunnerCount = 2;
+	testFile_t	output;
+	mapReport_t report;
+	Check( WriteCollisionMap( bsp, 0, output, settings, report ), "Base security map export failed" );
+	output.bytes.Append( 0 );
+	const char *map = reinterpret_cast<const char *>( output.bytes.Ptr( ) );
+	Check(
+		strstr( map, "\"classname\" \"jkx_base_security_panel\"\n\"name\" \"q3_base_security_panel_228\"" ) != NULL &&
+			strstr( map, "\"jkx_security_key\" \"key1\"\n\"jkx_source_target\" \"keydoor1\"" ) != NULL &&
+			strstr( map, "\"origin\" \"64 80 40\"" ) != NULL &&
+			strstr( map, "\"classname\" \"jkx_base_security_officer\"\n\"name\" \"q3_base_security_officer_229\"" ) !=
+				NULL &&
+			strstr( map, "\"jkx_source_script_targetname\" \"ambush_io\"" ) != NULL &&
+			strstr( map, "\"def_jkx_security_key\" \"jkx_base_security_key\"" ) != NULL &&
+			strstr( map, "\"jkx_source_origin\" \"132 148 24\"\n\"origin\" \"132 148 0\"" ) != NULL,
+		"Base security export must preserve the panel, door, officer and key identities" );
+}
+
 static void TestCockpitSpeaker( ) {
 	fixture_t			  fixture;
 	idList<unsigned char> bytes = fixture.Build( );
@@ -2872,6 +2911,7 @@ int main( int argc, char **argv ) {
 	TestProjectorAreaSides( );
 	TestProjectorSourceWalls( );
 	TestWorldRay( );
+	TestBaseSecurityBinding( );
 	TestCockpitSpeaker( );
 	TestCinematicLookPoint( );
 	TestStructuralMap( );

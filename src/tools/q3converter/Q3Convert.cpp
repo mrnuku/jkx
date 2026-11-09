@@ -1136,6 +1136,7 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 	int					  janCount		 = 0;
 	int					  cinematicActorCount	 = 0;
 	int					  shuttleGuardCount		 = 0;
+	int					  baseSecurityCount		 = 0;
 	bool				  checkedGuardAssets	 = false;
 	bool				  haveGuardAssets		 = false;
 	int					  cockpitSpeakerCount	 = 0;
@@ -1194,8 +1195,17 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 																	  entities.Equal( *guardTarget, "st_guard2" ) );
 		const bool cockpitKyle = kyle && npcTarget != NULL && entities.Equal( *npcTarget, "cinematic1_kyle" );
 		const bool emplaced	   = classname != NULL && entities.Equal( *classname, "emplaced_gun" );
+		const entityString_t *keyMessage   = entities.Find( index, "message" );
+		const bool			  carriesKey1  = keyMessage != NULL && entities.Equal( *keyMessage, "key1" );
+		const bool			  baseSecurityPanel =
+			carriesKey1 && classname != NULL && entities.Equal( *classname, "misc_security_panel" );
+		const entityString_t *officerAlias		  = carriesKey1 ? entities.Find( index, "NPC_targetname" ) : NULL;
+		const bool			  baseSecurityOfficer = officerAlias != NULL && classname != NULL &&
+													entities.Equal( *classname, "NPC_Imperial" ) &&
+													entities.Equal( *officerAlias, "ambush_io" );
 		if ( !relay && !trigger && !usable && !door && !breakable && !jan && !cockpitKyle && !shuttleGuard &&
-			 !emplaced && !refTag && !lookPoint && !cockpitSpeaker && !scriptedMover && navGoalSize == 0 &&
+			 !baseSecurityPanel && !baseSecurityOfficer && !emplaced && !refTag && !lookPoint && !cockpitSpeaker &&
+			 !scriptedMover && navGoalSize == 0 &&
 			 ( classname == NULL || !entities.Equal( *classname, "target_scriptrunner" ) ) ) {
 			continue;
 		}
@@ -1247,6 +1257,41 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 			runner.emplacedMuzzles[ 0 ] = emplacedTags[ 1 ];
 			runner.emplacedMuzzles[ 1 ] = emplacedTags[ 2 ];
 			runners.entries.Append( runner );
+			continue;
+		}
+		if ( baseSecurityPanel || baseSecurityOfficer ) {
+			const bool haveAssets = fileSystem->ReadFile( "def/jkx_base_security.def", NULL ) > 0;
+			if ( !haveAssets || runner.wait != 0 || runner.delay != 0 || callback[ 0 ] != '\0' ||
+				 runner.targetName[ 0 ] != '\0' || runner.scriptTargetName[ 0 ] != '\0' ||
+				 entities.Find( index, "origin" ) == NULL ||
+				 !entities.Scalar( index, "angle", runner.actorYaw, found ) ) {
+				common->Warning(
+					"q3Convert: deferred Base security entity %d (missing asset bundle or unsupported fields)", index );
+				continue;
+			}
+			if ( baseSecurityPanel ) {
+				if ( flags != 0 ||
+					 !RunnerText( entities, index, "target", runner.relayTarget, sizeof( runner.relayTarget ) ) ||
+					 idStr::Icmp( runner.relayTarget, "keydoor1" ) != 0 || entities.Find( index, "target2" ) != NULL ) {
+					common->Warning( "q3Convert: deferred Base key panel %d (unsupported flags or target)", index );
+					continue;
+				}
+				runner.baseSecurityPanel = true;
+			} else {
+				const entityString_t *spawnScript = entities.Find( index, "spawnscript" );
+				if ( flags != 1 || spawnScript == NULL || !entities.Equal( *spawnScript, "kejim_base/ambush_stand" ) ||
+					 !RunnerText( entities, index, "NPC_targetname", runner.scriptTargetName,
+								  sizeof( runner.scriptTargetName ) ) ) {
+					common->Warning( "q3Convert: deferred Base security officer %d (unsupported source fields)",
+									 index );
+					continue;
+				}
+				runner.actorKind = MAP_ACTOR_BASE_SECURITY_OFFICER;
+				common->Warning( "q3Convert: Base officer %d key binding exported; ambush_stand callback deferred",
+								 index );
+			}
+			runners.entries.Append( runner );
+			++baseSecurityCount;
 			continue;
 		}
 		if ( shuttleGuard ) {
@@ -1769,7 +1814,7 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 	}
 	common->Printf( "q3Convert: prepared %d native JK2 script runners, %d deferred\n",
 					runners.entries.Num( ) - relayCount - triggerCount - usableCount - navGoalCount - janCount -
-						cinematicActorCount - cockpitSpeakerCount - shuttleGuardCount,
+						cinematicActorCount - cockpitSpeakerCount - shuttleGuardCount - baseSecurityCount,
 					deferred );
 	common->Printf( "q3Convert: prepared %d native JK2 point relays, %d deferred\n", relayCount, deferredRelays );
 	common->Printf( "q3Convert: prepared %d native JK2 brush triggers\n", triggerCount );
@@ -1777,6 +1822,7 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 	common->Printf( "q3Convert: prepared %d native Jan actors\n", janCount );
 	common->Printf( "q3Convert: prepared %d native JK2 cockpit actors\n", cinematicActorCount );
 	common->Printf( "q3Convert: prepared %d native JK2 shuttle guards\n", shuttleGuardCount );
+	common->Printf( "q3Convert: prepared %d native JK2 Base security entities\n", baseSecurityCount );
 	common->Printf( "q3Convert: prepared %d native JK2 cockpit speakers\n", cockpitSpeakerCount );
 	common->Printf( "q3Convert: prepared %d native JK2 toggled brush entities\n", usableCount );
 	return true;
