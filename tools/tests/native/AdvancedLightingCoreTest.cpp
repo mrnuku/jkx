@@ -42,6 +42,15 @@ int main() {
 			   !JKXLightVisible( JKX_LIGHT_UNTAGGED, true, false, true, false ) &&
 			   JKXLightVisible( subgroup, false, false, false, true ),
 		   "live light groups or probe-capture bypass changed" );
+	const jkxLightGroup_t direct = JKXClassifyLight( "lights/jkx/test/jkx_live_direct" );
+	Check( direct == JKX_LIGHT_LIVE_DIRECT &&
+			   JKXClassifyLight( "lights/jkx/test/jkx_live_direct_extra" ) == JKX_LIGHT_UNTAGGED &&
+			   JKXLightVisible( direct, false, true, false, false ) &&
+			   !JKXLightVisible( direct, true, false, true, false ) &&
+			   !JKXLightVisible( direct, true, true, true, true ) &&
+			   JKXLightVisible( direct, false, false, false, false, true ) &&
+			   !JKXLightVisible( direct, false, false, false, true, true ),
+		   "direct-only lights honor runtime groups and sweeps but never enter a grid capture" );
 	const jkxLightGroup_t bakePoint = JKXClassifyLight( "lights/jkx/test/jkx_bake_point" );
 	Check( bakePoint == JKX_LIGHT_BAKE_POINT && !JKXLightVisible( bakePoint, true, true, true, false ) &&
 			   JKXLightVisible( bakePoint, false, false, false, true ),
