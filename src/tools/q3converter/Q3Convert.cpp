@@ -6594,8 +6594,8 @@ static void ExportFixedBeamAsset( const char *base ) {
 	common->Printf( "q3Convert: exported native fixed beam using retail redline texture\n" );
 }
 
-static void RefreshRetainedLighting( const idCmdArgs &args, const bspView_t &bsp,
-									 const idList<unsigned char> &source ) {
+static void RefreshRetainedLighting( const idCmdArgs &args, const bspView_t &bsp, const idList<unsigned char> &source,
+									 bool grouped, bool bakeOnly, bool trimLights ) {
 	const char *inputStem  = args.Argv( 3 );
 	const char *outputStem = args.Argv( 4 );
 	if ( !idGameDirPolicy::IsPortableSegment( inputStem ) || !idGameDirPolicy::IsPortableSegment( outputStem ) ||
@@ -6605,8 +6605,10 @@ static void RefreshRetainedLighting( const idCmdArgs &args, const bspView_t &bsp
 		return;
 	}
 	mapSettings_t	   settings;
+	settings.groupPoints	= grouped;
+	settings.bakeOnlyPoints = bakeOnly;
 	lightRaySettings_t trim;
-	if ( args.Argc( ) == 8 ) {
+	if ( trimLights ) {
 		char *spacingEnd;
 		char *depthEnd;
 		trim.spacing		= strtod( args.Argv( 6 ), &spacingEnd );
@@ -6650,6 +6652,12 @@ static void RefreshRetainedLighting( const idCmdArgs &args, const bspView_t &bsp
 	settings.geometry.limits.memoryLimit -= source.Num( );
 	const idStr prefix			= idStr( "lights/jkx/" ) + inputStem;
 	settings.surfaceLightPrefix = prefix.c_str( );
+	if ( ( grouped && ( declManager->FindMaterial( prefix + "/jkx_sublight_fit", false ) == NULL ||
+						declManager->FindMaterial( prefix + "/spot/jkx_sublight_fit", false ) == NULL ) ) ||
+		 ( bakeOnly && declManager->FindMaterial( prefix + "/jkx_bake_point", false ) == NULL ) ) {
+		common->Warning( "q3Convert: light-refresh requires the source scene's generated light-role materials" );
+		return;
+	}
 	idFile_Memory replacement;
 	mapReport_t	  report;
 	if ( !WriteRetainedMapLights( bsp, replacement, settings, report ) ) {
@@ -6681,6 +6689,11 @@ static void RefreshRetainedLighting( const idCmdArgs &args, const bspView_t &bsp
 	}
 	if ( !success || !fileSystem->PromoteFile( pending, output ) ) {
 		fileSystem->RemoveFileChecked( pending );
+		if ( report.error == MAP_LIGHT_ROLE_CONFLICT ) {
+			common->Warning(
+				"q3Convert: light-refresh needs group-points and/or bake-only-points to retain source roles" );
+			return;
+		}
 		common->Warning( "q3Convert: light-refresh rejected the map or could not publish output (%d)",
 						 int( report.error ) );
 		return;
@@ -6869,6 +6882,12 @@ void Convert_f( const idCmdArgs &args ) {
 	const bool gridWrite   = idStr::Icmp( args.Argv( 1 ), "grid-write" ) == 0;
 	const bool lightRefresh = idStr::Icmp( args.Argv( 1 ), "light-refresh" ) == 0;
 	const int  argc		  = args.Argc( );
+	const bool refreshBake	= lightRefresh && argc > 5 && idStr::Icmp( args.Argv( argc - 1 ), "bake-only-points" ) == 0;
+	const int  refreshGroupEnd = argc - int( refreshBake );
+	const bool refreshGroup =
+		lightRefresh && refreshGroupEnd > 5 && idStr::Icmp( args.Argv( refreshGroupEnd - 1 ), "group-points" ) == 0;
+	const int  refreshTrimEnd = refreshGroupEnd - int( refreshGroup );
+	const bool refreshTrim = lightRefresh && refreshTrimEnd == 8 && idStr::Icmp( args.Argv( 5 ), "trim-lights" ) == 0;
 	const bool trimWorldTriangles =
 		scene && argc >= 7 && idStr::Icmp( args.Argv( argc - 1 ), "trim-world-triangles" ) == 0;
 	const int  triangleArgc = trimWorldTriangles ? argc - 1 : argc;
@@ -6898,7 +6917,7 @@ void Convert_f( const idCmdArgs &args ) {
 		( trimPoints || trimSpots || ( ( modelOnly || collision || scene || extract ) && argc == 5 ) ||
 		  ( scene && ( sceneArgc == 6 || ( sceneArgc == 7 && emitSurfaces ) ) ) || ( lightsInfo && argc == 3 ) ||
 		  ( fogInfo && argc == 4 ) || ( gridInfo && argc == 6 ) || ( gridWrite && argc == 5 ) ||
-		  ( lightRefresh && ( argc == 5 || ( argc == 8 && idStr::Icmp( args.Argv( 5 ), "trim-lights" ) == 0 ) ) ) );
+		  ( lightRefresh && ( refreshTrimEnd == 5 || refreshTrim ) ) );
 	if ( !validArgs ) {
 		common->Printf( "q3Convert model|collision|scene <OS BSP path> <model index> <output stem>\n" );
 		common->Printf( "q3Convert scene <OS BSP path> <model index> <output stem> <retail base directory> "
@@ -6940,7 +6959,7 @@ void Convert_f( const idCmdArgs &args ) {
 		common->Printf( "q3Convert icarus-translate <retail base directory> <logical IBI member> <output stem>\n" );
 		common->Printf( "q3Convert lights-info <OS BSP path>\n" );
 		common->Printf( "q3Convert light-refresh <OS BSP path> <input stem> <output stem> "
-						"[trim-lights <spacing> <reference depth>]\n" );
+						"[trim-lights <spacing> <reference depth>] [group-points] [bake-only-points]\n" );
 		common->Printf( "q3Convert grid-info <OS BSP path> <x> <y> <z>\n" );
 		common->Printf( "q3Convert grid-write <OS BSP path> <maps/q3convert/... without extension> <probe budget>\n" );
 		common->Printf( "q3Convert proc-area <OS PROC path> <native map geometry CRC> <x> <y> <z> [bounds]\n" );
@@ -6992,7 +7011,7 @@ void Convert_f( const idCmdArgs &args ) {
 		return;
 	}
 	if ( lightRefresh ) {
-		RefreshRetainedLighting( args, bsp, bytes );
+		RefreshRetainedLighting( args, bsp, bytes, refreshGroup, refreshBake, refreshTrim );
 		return;
 	}
 	if ( gridWrite ) {

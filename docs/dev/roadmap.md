@@ -2684,7 +2684,11 @@ area meshes are outside the current import path.
   retained entities and rejected duplicate, missing and foreign IDs,
   malformed entity boundaries and a mismatched source hash. The command
   regenerates retained lights with default authored settings or optional
-  ray trimming. Surface-light regeneration, layout overrides, companion
+  ray trimming. `group-points` recomputes subgroup overlap and
+  `bake-only-points` reapplies source eligibility using the original map's
+  light materials. A Release fixture verified byte-identical output with
+  both flags and rejection when the flags were omitted. Surface-light
+  regeneration, layout overrides, companion
   assets and rebake integration remain open.
   See [retained-light evidence](q3-converter-retained-lights.md).
   Stage-less authored sky cubes now export through bounded JPEG/TGA decoding to
