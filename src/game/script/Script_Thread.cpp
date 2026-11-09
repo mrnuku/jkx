@@ -59,6 +59,9 @@ static const idEventDef EV_Thread_JKXCameraCut( "jkxCameraCut", "s", 'd' );
 static const idEventDef EV_Thread_JKXCameraBegin( "jkxCameraBegin", "sf", 'd' );
 static const idEventDef EV_Thread_JKXCameraMove( "jkxCameraMove", "sf", 'd' );
 static const idEventDef EV_Thread_JKXCameraZoom( "jkxCameraZoom", "ff", 'd' );
+static const idEventDef EV_Thread_JKXCameraGroup( "jkxCameraGroup", "Es", 'd' );
+static const idEventDef EV_Thread_JKXCameraFollow( "jkxCameraFollow", "sff", 'd' );
+static const idEventDef EV_Thread_JKXCameraFollowOffset( "jkxCameraFollowOffset", "f", 'd' );
 const idEventDef EV_Thread_FirstPerson( "firstPerson", NULL );
 const idEventDef EV_Thread_Trace( "trace", "vvvvde", 'f' );
 const idEventDef EV_Thread_TracePoint( "tracePoint", "vvde", 'f' );
@@ -180,6 +183,9 @@ CLASS_DECLARATION( idClass, idThread )
 	EVENT( EV_Thread_JKXCameraBegin, idThread::Event_JKXCameraBegin )
 	EVENT( EV_Thread_JKXCameraZoom, idThread::Event_JKXCameraZoom )
 	EVENT( EV_Thread_JKXCameraMove, idThread::Event_JKXCameraMove )
+	EVENT( EV_Thread_JKXCameraGroup, idThread::Event_JKXCameraGroup )
+	EVENT( EV_Thread_JKXCameraFollow, idThread::Event_JKXCameraFollow )
+	EVENT( EV_Thread_JKXCameraFollowOffset, idThread::Event_JKXCameraFollowOffset )
 	EVENT( EV_Thread_FirstPerson,			idThread::Event_FirstPerson )
 	EVENT( EV_Thread_Trace,					idThread::Event_Trace )
 	EVENT( EV_Thread_TracePoint,			idThread::Event_TracePoint )
@@ -1864,7 +1870,52 @@ void idThread::Event_JKXCameraZoom( float angle, float seconds ) {
 	ReturnInt( 1 );
 }
 
+static bool IsJKXCameraFollowScene( ) {
+	return gameLocal.world != NULL && !gameLocal.isMultiplayer &&
+		   idStr::Icmp( gameLocal.world->spawnArgs.GetString( "jkx_title" ), "jk2" ) == 0;
+}
+
+void idThread::Event_JKXCameraGroup( idEntity *owner, const char *group ) {
+	if ( !IsJKXCameraFollowScene( ) || owner == NULL || group[ 0 ] == '\0' || strlen( group ) >= 128 ) {
+		ReturnInt( 0 );
+		return;
+	}
+	if ( idStr::Icmp( group, "null" ) == 0 || idStr::Icmp( group, "none" ) == 0 ) {
+		owner->spawnArgs.Delete( "jkx_camera_group" );
+	} else {
+		owner->spawnArgs.Set( "jkx_camera_group", group );
+	}
+	ReturnInt( 1 );
+}
+
+void idThread::Event_JKXCameraFollow( const char *group, float speed, float initialLerp ) {
+	idCameraView *camera = JKXTagCamera( gameLocal.GetCamera( ) );
+	if ( !IsJKXCameraFollowScene( ) || camera == NULL || group[ 0 ] == '\0' || strlen( group ) >= 128 ||
+		 !( speed >= 0.0f && speed <= 1000.0f ) || ( initialLerp != 0.0f && initialLerp != 1.0f ) ||
+		 !camera->StartJKXFollow( group, speed, initialLerp != 0.0f ) ) {
+		gameLocal.Warning( "JKX_CAMERA_FOLLOW_INVALID (group '%s', speed %g, initial lerp %g)", group, speed,
+						   initialLerp );
+		ReturnInt( 0 );
+		return;
+	}
+	ReturnInt( 1 );
+}
+
+void idThread::Event_JKXCameraFollowOffset( float offset ) {
+	idCameraView *camera = JKXTagCamera( gameLocal.GetCamera( ) );
+	if ( !IsJKXCameraFollowScene( ) || camera == NULL || !( offset >= -4096.0f && offset <= 4096.0f ) ) {
+		ReturnInt( 0 );
+		return;
+	}
+	camera->SetJKXFollowOffset( offset );
+	ReturnInt( 1 );
+}
+
 void idThread::Event_FirstPerson( void ) {
+	idCameraView *camera = JKXTagCamera( gameLocal.GetCamera( ) );
+	if ( camera != NULL ) {
+		camera->ClearJKXFollow( );
+	}
 	gameLocal.SetCamera( NULL );
 }
 

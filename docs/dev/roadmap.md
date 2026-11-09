@@ -2258,6 +2258,10 @@ area meshes are outside the current import path.
   The native torso-only hold retains the upper pose without cancelling
   scripted movement. A Release fixture confirmed the held hand pose, continued
   movement after a torso hold, and replacement by a new upper animation.
+  A Release camera fixture verified group-center aim, the authored Z offset,
+  retargeting after subject movement and clearing on a cut. The SDK rejected
+  a save during the active cinematic. Retail tracking and motion inputs are
+  documented in [Kejim Base cinematic motion references](jkx-base-cinematic-motion-reference.md).
   The full cinematics and their runtime presentation remain open.
   The five Base coolant volumes share the authored `c_hurt` alias. A Release
   fixture verified three health damage per tick, the one-second cooldown,

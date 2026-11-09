@@ -138,6 +138,9 @@ private:
 	void Event_JKXCameraBegin( const char *tag, float angle );
 	void Event_JKXCameraZoom( float angle, float seconds );
 	void Event_JKXCameraMove( const char *tag, float seconds );
+	void Event_JKXCameraGroup( idEntity *owner, const char *group );
+	void Event_JKXCameraFollow( const char *group, float speed, float initialLerp );
+	void Event_JKXCameraFollowOffset( float offset );
 	void						Event_FirstPerson( void );
 	void						Event_Trace( const idVec3 &start, const idVec3 &end, const idVec3 &mins, const idVec3 &maxs, int contents_mask, idEntity *passEntity );
 	void						Event_TracePoint( const idVec3 &start, const idVec3 &end, int contents_mask, idEntity *passEntity );

@@ -3035,6 +3035,56 @@ static void TestIcarusUpperHold( ) {
 		   "ICARUS accepted an unsupported timed upper hold" );
 }
 
+static int AddCameraFixtureText( unsigned char *bytes, int offset, const char *text ) {
+	const int length = int( strlen( text ) ) + 1;
+	PutInt( bytes + offset, 4 );
+	PutInt( bytes + offset + 4, length );
+	memcpy( bytes + offset + 8, text, length );
+	return offset + 8 + length;
+}
+
+static void TestIcarusCameraFollow( ) {
+	unsigned char bytes[ 320 ] = { 73, 66, 73, 0, 195, 245, 200, 63 };
+	int			  offset	   = AddIcarusLoopFixtureBlock( bytes, 8, 26, 2 );
+	offset					   = AddCameraFixtureText( bytes, offset, "SET_CAMERA_GROUP" );
+	offset					   = AddCameraFixtureText( bytes, offset, "cinematic_galak" );
+	const int follow		   = offset;
+	offset					   = AddIcarusLoopFixtureBlock( bytes, offset, 35, 4 );
+	offset					   = AddIcarusLoopFixtureNumber( bytes, offset, 68.0f );
+	offset					   = AddCameraFixtureText( bytes, offset, "cinematic_galak" );
+	offset					   = AddIcarusLoopFixtureNumber( bytes, offset, 6.0f );
+	const int lerp			   = offset;
+	offset					   = AddIcarusLoopFixtureNumber( bytes, offset, 1.0f );
+	offset					   = AddIcarusLoopFixtureBlock( bytes, offset, 35, 4 );
+	offset					   = AddIcarusLoopFixtureNumber( bytes, offset, 68.0f );
+	offset					   = AddCameraFixtureText( bytes, offset, "cinematic_galak" );
+	offset					   = AddIcarusLoopFixtureNumber( bytes, offset, 0.0f );
+	offset					   = AddIcarusLoopFixtureNumber( bytes, offset, 0.0f );
+	offset					   = AddIcarusLoopFixtureBlock( bytes, offset, 26, 2 );
+	offset					   = AddCameraFixtureText( bytes, offset, "SET_CAMERA_GROUP_Z_OFS" );
+	offset					   = AddCameraFixtureText( bytes, offset, "-6" );
+
+	icarusView_t		view;
+	icarusTranslation_t translation;
+	testFile_t			output;
+	Check( view.Open( bytes, offset ) && WriteIcarusScript( view, "follow", &output, translation ) &&
+			   translation.instructions == 4,
+		   "ICARUS camera follow could not translate the retail operands" );
+	output.bytes.Append( 0 );
+	const char *script = reinterpret_cast<const char *>( output.bytes.Ptr( ) );
+	const char *group  = strstr( script, "sys.jkxCameraGroup( owner, \"cinematic_galak\" )" );
+	const char *smooth = strstr( script, "sys.jkxCameraFollow( \"cinematic_galak\", 6.000, 1 )" );
+	const char *snap   = strstr( script, "sys.jkxCameraFollow( \"cinematic_galak\", 0.000, 0 )" );
+	const char *z	   = strstr( script, "sys.jkxCameraFollowOffset( -6.000 )" );
+	Check( group != NULL && smooth != NULL && snap != NULL && z != NULL && group < smooth && smooth < snap && snap < z,
+		   "ICARUS follow changed group ownership, speed, initial snap or Z offset" );
+	PutFloat( bytes + lerp + 8, 2.0f );
+	testFile_t invalid;
+	Check( view.Open( bytes, offset ) && !WriteIcarusScript( view, "follow", &invalid, translation ) &&
+			   translation.offset == follow && translation.opcode == 35,
+		   "ICARUS accepted an unsupported follow lerp flag" );
+}
+
 static void TestIcarusView( ) {
 	const unsigned char bytes[] = {
 		73, 66, 73, 0,	 195, 245, 200, 63, 32,	 0,	  0,   0,  1,	0,	 0,	  0,   0, 4, 0, 0, 0, 9,
@@ -3398,6 +3448,7 @@ int main( int argc, char **argv ) {
 	TestRavenClip( );
 	TestGlaView( );
 	TestIcarusView( );
+	TestIcarusCameraFollow( );
 	TestIcarusUpperHold( );
 	TestIcarusRunClosure( );
 	TestIcarusLiteralLoop( );
