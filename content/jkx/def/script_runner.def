@@ -31,3 +31,29 @@ entityDef jkx_post_exit {
 	"spawnclass" "idTarget_EndLevel"
 	"jkx_require_compiled_nextmap" "1"
 }
+
+entityDef jkx_tripmine {
+	"spawnclass" "idJKXTripMine"
+	"mins" "-4 -4 -4"
+	"maxs" "4 4 4"
+}
+
+entityDef jkx_tripmine_beam {
+	"spawnclass" "idBeam"
+	"noclipmodel" "1"
+	"jkx_external_beam_target" "1"
+	"width" "2"
+}
+
+entityDef jkx_damage_tripmine {
+	"damage" "90"
+	"radius" "256"
+	"noDifficultyScale" "1"
+	"noDynamicProtection" "1"
+}
+
+entityDef jkx_damage_tripmine_player_shot {
+	"inherit" "jkx_damage_tripmine"
+	"damage" "30"
+	"radius" "85"
+}
