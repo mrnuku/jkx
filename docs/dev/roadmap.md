@@ -1927,6 +1927,8 @@ profiles where appropriate; no wholesale merge or unmeasured lighting reset.
   color, with shared depth trimming. Moving and sky emitters remain open.
   Surface projectors now bind generated XY and depth attenuation images
   with black borders and stable JKX material names for runtime grouping.
+  World scene export can opt into largest-first overlap grouping for static
+  point lights. Projected-volume overlap remains open.
   Switch behavior, surface emission, ray trimming and grids remain open. See
   [retained-light evidence](q3-converter-retained-lights.md).
   Stage-less authored sky cubes now export through bounded JPEG/TGA decoding to

@@ -1208,17 +1208,21 @@ static void TestRetainedLights( ) {
 	bspView_t					bsp;
 	mapSettings_t				mapSettings;
 	mapSettings.retainedLights = &lights;
+	mapSettings.groupPoints		   = true;
+	mapSettings.surfaceLightPrefix = "lights/jkx/fixture";
 	mapReport_t report;
 	testFile_t	output;
 	Check( bsp.Open( bytes.Ptr( ), bytes.Num( ) ) && WriteCollisionMap( bsp, 0, output, mapSettings, report ) &&
-			   report.retainedLights == lights.Count( ),
+			   report.retainedLights == lights.Count( ) && report.groupedPointLights == 2,
 		   "native map lost retained light entities" );
 	output.bytes.Append( 0 );
 	const char *map = reinterpret_cast<const char *>( output.bytes.Ptr( ) );
 	Check( strstr( map, "\"name\" \"q3_light_4\"" ) != NULL && strstr( map, "\"_color\" \"0 0 0\"" ) != NULL &&
 			   strstr( map, "\"light_target\" \"0 0 -100\"" ) != NULL &&
 			   strstr( map, "\"q3_source_light_target\" \"8\"" ) != NULL &&
-			   strstr( map, "\"start_off\" \"1\"" ) != NULL,
+			   strstr( map, "\"start_off\" \"1\"" ) != NULL &&
+			   strstr( map, "\"jkx_parent_light\" \"q3_light_1\"" ) != NULL &&
+			   strstr( map, "\"q3_parent_overlap\" \"1\"" ) != NULL,
 		   "native map lost light state, source target or projector orientation" );
 	const retainedLight_t *first = lights.Light( 0 );
 	Check( first->sourceEntity == 1 && first->origin[ 0 ] == 1 && first->origin[ 1 ] == 2 && first->origin[ 2 ] == 3 &&
