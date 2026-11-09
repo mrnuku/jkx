@@ -2026,8 +2026,12 @@ profiles where appropriate; no wholesale merge or unmeasured lighting reset.
   a fixed pedestal under movement input, the downward pitch limit, and
   jump exit. Camera and muzzle samples agreed within one simulation tick
   while turning. The converter now exports the seat and both authored muzzle
-  transforms as joint-local data. Projectile firing and retail-route
-  validation remain open.
+  transforms as joint-local data. The native vehicle weapon alternates
+  projectiles between those muzzles with finite ammunition. An isolated
+  Release fixture left the heavy gate at 100 health after six hits, fired
+  its callback once on hit seven, and blocked the eighth shot with no ammo.
+  Driver health stayed at 100. Retail-route and firing-effect validation
+  remain open.
   Raven's bare polygonOffset now maps to native decal depth bias without
   changing stage blending. The Release material fixture verified the bias
   is written for the decal and does not carry into the next material.

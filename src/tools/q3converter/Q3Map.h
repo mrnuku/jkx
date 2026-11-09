@@ -63,6 +63,7 @@ struct mapScriptRunner_t {
 	bool  triggerCallback;
 	bool  emplacedGun;
 	float emplacedYaw;
+	int				 emplacedAmmo;
 	mapEmplacedTag_t emplacedSeat;
 	mapEmplacedTag_t emplacedMuzzles[ 2 ];
 	bool  janActor;
