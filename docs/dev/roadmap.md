@@ -2103,6 +2103,11 @@ profiles where appropriate; no wholesale merge or unmeasured lighting reset.
   cleanup without replaying it. An unrelated thread continued normally.
   The full retail cleanup script translates. The opening script now stops
   at SET_VIDEO_FADE_IN (opcode 26 at byte 85).
+  The native converter now validates and exports the opening RoQs. The
+  Release fixture verified byte-identical 512×512 exports with 341 crawl
+  frames and 436 bridge frames at 30 fps. Truncated and invalid headers
+  left no output. Crawl music and artwork, session playback and the
+  authored video instructions remain open.
   Cinematic actor binding, timed holds, general task joins,
   mid-move restoration and skip behavior remain open, as do
   full Post startup, bridge audio and mid-move saves.
