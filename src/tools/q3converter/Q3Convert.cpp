@@ -1495,6 +1495,8 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 											entities.Find( index, "script_targetname" ) != NULL &&
 											entities.Find( index, "endframe" ) != NULL &&
 											entities.Find( index, "usescript" ) == NULL;
+		const bool bridgeCrate =
+			index == 83 && classname != NULL && entities.Equal( *classname, "misc_exploding_crate" );
 		const bool usable = ( classname != NULL && entities.Equal( *classname, "func_usable" ) ) || frameStatic;
 		const bool			  door	  = classname != NULL && entities.Equal( *classname, "func_door" );
 		const bool			  breakable = classname != NULL && entities.Equal( *classname, "func_breakable" );
@@ -1605,12 +1607,13 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 														entities.Equal( *pointName, trainIdentity->alias )
 													? trainIdentity
 													: NULL;
-		if ( !relay && !trigger && !usable && !door && !breakable && !jan && !cockpitKyle && !cinematic2Actor &&
-			 !cinematic3Actor && !shuttleGuard && additionalKey == 0 && !ambushGlass && !baseTripMine &&
-			 !baseAmbushGuard && !crystalGuard && !labMiner && !coolantHurt && !generatorHurt && !baseSecurityPanel &&
-			 !baseSecurityOfficer && !emplaced && !ceilingTurret && !refTag && !cameraTrackCorner && !lookPoint &&
-			 !cockpitSpeaker && cinematicAudio == NULL && !sourceBeam && beamTrain == NULL && !mouseSpawner &&
-			 !scriptedMover && !dangerBlock && !crystalMover && !crystalCutter && !crystalPod && navGoalSize == 0 &&
+		if ( !relay && !trigger && !usable && !door && !breakable && !bridgeCrate && !jan && !cockpitKyle &&
+			 !cinematic2Actor && !cinematic3Actor && !shuttleGuard && additionalKey == 0 && !ambushGlass &&
+			 !baseTripMine && !baseAmbushGuard && !crystalGuard && !labMiner && !coolantHurt && !generatorHurt &&
+			 !baseSecurityPanel && !baseSecurityOfficer && !emplaced && !ceilingTurret && !refTag &&
+			 !cameraTrackCorner && !lookPoint && !cockpitSpeaker && cinematicAudio == NULL && !sourceBeam &&
+			 beamTrain == NULL && !mouseSpawner && !scriptedMover && !dangerBlock && !crystalMover && !crystalCutter &&
+			 !crystalPod && navGoalSize == 0 &&
 			 ( classname == NULL || !entities.Equal( *classname, "target_scriptrunner" ) ) ) {
 			continue;
 		}
@@ -1642,6 +1645,32 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 			} else {
 				++deferred;
 			}
+			continue;
+		}
+		if ( bridgeCrate ) {
+			const char			 *model	 = "models/q3convert/jkx_base_bridge_crate.lwo";
+			const entityString_t *origin = entities.Find( index, "origin" );
+			if ( origin == NULL || !entities.Equal( *origin, "-620 -1876 136" ) || flags != 0 || runner.delay != 0 ||
+				 runner.wait != 0 || callback[ 0 ] != '\0' || runner.targetName[ 0 ] != '\0' ||
+				 runner.scriptTargetName[ 0 ] != '\0' ||
+				 !RunnerText( entities, index, "target", runner.relayTarget, sizeof( runner.relayTarget ) ) ||
+				 idStr::Icmp( runner.relayTarget, "t360" ) != 0 || entities.Find( index, "health" ) != NULL ||
+				 entities.Find( index, "model" ) != NULL || entities.Find( index, "splashDamage" ) != NULL ||
+				 entities.Find( index, "splashRadius" ) != NULL || fileSystem->ReadFile( model, NULL ) <= 0 ) {
+				common->Warning( "q3Convert: deferred Base bridge crate (missing asset or unsupported source fields)" );
+				continue;
+			}
+			campaignSoundContext_t sounds = { assets, sceneStem, runners.sounds };
+			if ( !CollectCampaignSound( "sound/weapons/explosions/cargoexplode.wav", 0, ICARUS_SOUND_DEFAULT,
+										runner.breakableSound, &sounds ) ) {
+				common->Warning( "q3Convert: deferred Base bridge crate explosion sound" );
+				continue;
+			}
+			runner.breakable	   = true;
+			runner.breakableHealth = 40;
+			idStr::Copynz( runner.breakableModel, model, sizeof( runner.breakableModel ) );
+			runners.entries.Append( runner );
+			++usableCount;
 			continue;
 		}
 		if ( ceilingTurret ) {
@@ -2602,6 +2631,20 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 				continue;
 			}
 			runner.usableModel = int( modelIndex );
+			if ( usable && index == 279 && idStr::Icmp( runner.targetName, "t360" ) == 0 ) {
+				if ( modelIndex != 101 || model.brushCount != 1 || model.surfaceCount != 6 || flags != 0 ||
+					 runner.delay != 0 || runner.wait != 0 || callback[ 0 ] != '\0' ||
+					 !RunnerText( entities, index, "target", runner.relayTarget, sizeof( runner.relayTarget ) ) ||
+					 idStr::Icmp( runner.relayTarget, "od" ) != 0 || entities.Find( index, "target2" ) != NULL ||
+					 entities.Find( index, "endframe" ) != NULL ) {
+					common->Warning( "q3Convert: invalid Base bridge relay 279" );
+					return false;
+				}
+				runner.toggleBrushOutput = true;
+				runners.entries.Append( runner );
+				++usableCount;
+				continue;
+			}
 			if ( generatorSwitch ) {
 				bspSurface_t surface;
 				bspShader_t	 shader;
@@ -7112,6 +7155,10 @@ void Convert_f( const idCmdArgs &args ) {
 		ExportJK2CrystalBreak( args.Argv( 2 ) );
 		return;
 	}
+	if ( args.Argc( ) == 3 && idStr::Icmp( args.Argv( 1 ), "jk2-base-bridge-crate" ) == 0 ) {
+		ExportStaticMd3( args.Argv( 2 ), "models/map_objects/nar_shaddar/crate_xplode.md3", "jkx_base_bridge_crate" );
+		return;
+	}
 	if ( args.Argc( ) == 3 && idStr::Icmp( args.Argv( 1 ), "jk2-base-crystal" ) == 0 ) {
 		ExportStaticMd3( args.Argv( 2 ), "models/map_objects/kejim/inc_mod.md3", "jkx_base_cutter_crystal" );
 		return;
@@ -7320,6 +7367,7 @@ void Convert_f( const idCmdArgs &args ) {
 		common->Printf( "q3Convert jk2-base-security <retail base directory>\n" );
 		common->Printf( "q3Convert jk2-base-mouse <retail base directory>\n" );
 		common->Printf( "q3Convert jk2-base-crystal <retail base directory>\n" );
+		common->Printf( "q3Convert jk2-base-bridge-crate <retail base directory>\n" );
 		common->Printf( "q3Convert jk2-base-crystal-break <retail base directory>\n" );
 		common->Printf( "q3Convert jk2-base-cutter-machine <retail base directory>\n" );
 		common->Printf( "q3Convert jk2-base-cinematic-crystal <retail base directory>\n" );

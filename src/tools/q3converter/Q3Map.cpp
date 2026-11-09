@@ -1497,6 +1497,26 @@ bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, cons
 			}
 			continue;
 		}
+		if ( runner.breakableModel[ 0 ] != '\0' ) {
+			out.Text( "{\n\"classname\" \"jkx_breakable\"\n\"name\" \"q3_breakable_" );
+			out.Integer( runner.sourceEntity );
+			out.Text( "\"\n\"q3_source_entity\" \"" );
+			out.Integer( runner.sourceEntity );
+			out.Text( "\"\n\"model\" \"" );
+			out.Text( runner.breakableModel );
+			out.Text( "\"\n\"solid\" \"1\"\n\"jkx_breakable\" \"1\"\n\"health\" \"" );
+			out.Integer( runner.breakableHealth );
+			out.Text( "\"\n\"jkx_breakable_splash\" \"jkx_damage_bridge_crate\"\n\"jkx_source_target\" \"" );
+			out.Text( runner.relayTarget );
+			out.Text( "\"\n\"snd_jkx_break\" \"" );
+			out.Text( runner.breakableSound );
+			out.Text( "\"\n\"mins\" \"-24 -24 0\"\n\"maxs\" \"24 24 64\"\n" );
+			out.VectorKey( "origin", runner.origin );
+			if ( !out.Text( "}\n" ) ) {
+				return false;
+			}
+			continue;
+		}
 		if ( runner.usableModel > 0 ) {
 			bspModel_t model;
 			if ( settings.campaignModelStem == NULL || !bsp.ReadModel( runner.usableModel, model ) ||
@@ -1602,6 +1622,10 @@ bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, cons
 				out.Text( runner.inactive ? "1" : "0" );
 				if ( runner.playerUseBrush ) {
 					out.Text( "\"\n\"usable\" \"1\"\n\"jkx_player_use_brush\" \"1\"\n\"jkx_source_target\" \"" );
+					out.Text( runner.relayTarget );
+				}
+				if ( runner.toggleBrushOutput ) {
+					out.Text( "\"\n\"jkx_toggle_brush_output\" \"1\"\n\"jkx_source_target\" \"" );
 					out.Text( runner.relayTarget );
 				}
 				if ( runner.shaderFrames ) {

@@ -2374,11 +2374,16 @@ area meshes are outside the current import path.
   source actors 210 and 1031 with their authored aliases and crouch/stand
   callbacks. A fresh Release retail export contained both spawners and
   the authored lab-door runner. The Release map compiled with 22 native
-  areas and 488 world surfaces. After diagnostic placement, normal
-  movement opened door 431 and spawned both miners. Touch trigger 110
+  areas and 488 world surfaces. Diagnostic placement put Kyle within
+  trigger range of door 431, which opened and spawned both miners. Touch trigger 110
   played both lines in order and unlocked door 436 while it stayed shut.
-  Approaching door 436 then moved it to its authored 144-unit endpoint.
+  Player proximity then moved door 436 to its authored 144-unit endpoint.
   This verifies the lab gate independently of full-route traversal.
+  The bridge crate now exports as a native breakable with the retail bounds,
+  health, explosion cue and splash damage. Its `t360` brush relay dispatches
+  `od` to swap the paired brushes and start the authored bridge runner.
+  Native RBSP fixtures verify the crate and relay spawn arguments. Live fire,
+  bridge travel and officer-door approach remain separate runtime checks.
   The generator's three player-only hazard volumes retain their authored damage
   and intervals. In a Release retail diagnostic, brush 238 removed 20 health.
   Attack left the switch alone, normal Use ran its authored shutdown, and the
