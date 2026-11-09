@@ -10193,6 +10193,9 @@ idPlayer::HandleESC
 ==============
 */
 bool idPlayer::HandleESC( void ) {
+	if ( gameLocal.IsJKXCinematicSkipRunning( ) ) {
+		return true;
+	}
 	if ( weaponWheelActive || weaponWheelBlend > 0.0f ) {
 		ResetWeaponWheel( false );
 		return true;

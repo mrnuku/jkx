@@ -20,7 +20,7 @@ public:
 };
 
 const function_t *FindJKXTargetScript( const char *name, const idEntity &target );
-void StartJKXTargetScript( const function_t *function, idEntity *owner, const char *name, const idEntity &target );
+idThread *StartJKXTargetScript( const function_t *function, idEntity *owner, const char *name, const idEntity &target );
 
 class idTarget_JKXRelay : public idTarget {
 public:

@@ -35,13 +35,15 @@ const function_t *FindJKXTargetScript( const char *name, const idEntity &target 
 	return function;
 }
 
-void StartJKXTargetScript( const function_t *function, idEntity *owner, const char *name, const idEntity &target ) {
+idThread *StartJKXTargetScript( const function_t *function, idEntity *owner, const char *name,
+								const idEntity &target ) {
 	idThread *thread = new idThread;
 	thread->ClearStack( );
 	thread->PushEntity( owner );
 	thread->CallFunction( function, false );
 	thread->SetThreadName( va( "jkx:%s:%s", target.GetName( ), name ) );
 	thread->DelayedStart( 0 );
+	return thread;
 }
 
 CLASS_DECLARATION( idTarget, idTarget_JKXRelay )

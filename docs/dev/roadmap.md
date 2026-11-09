@@ -2092,12 +2092,17 @@ profiles where appropriate; no wholesale merge or unmeasured lighting reset.
   from the same shot after disarm. The standalone translator now shares the
   scene export's 256-cue limit and bounds aggregate audio output and work.
   The Release fixture exported the retail cockpit loop byte for byte as cue
-  17 and rejected 257 cues without leaving partial files. Retail translation
-  now stops at SET_CINEMATIC_SKIPSCRIPT (opcode 26 at byte 8).
+  17 and rejected 257 cues without leaving partial files.
   The skip script's AFFECT INSERT can clear the addressed ambient channel
   without replacing its running callback. A Release fixture used the retail
   INSERT bytes, verified the voice stopped while a pending armor update still
   ran, and rejected INSERT blocks that try to start a new loop.
+  Native skip registration now resolves the authored cleanup runner and
+  cancels only threads owned by the active tagged-camera cinematic. The
+  Release fixture restored an armed callback and then restored its pending
+  cleanup without replaying it. An unrelated thread continued normally.
+  The full retail cleanup script translates. The opening script now stops
+  at SET_VIDEO_FADE_IN (opcode 26 at byte 85).
   Cinematic actor binding, timed holds, general task joins,
   mid-move restoration and skip behavior remain open, as do
   full Post startup, bridge audio and mid-move saves.

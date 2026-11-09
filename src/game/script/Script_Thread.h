@@ -104,6 +104,8 @@ private:
 	void						Event_Random( float range ) const;
 	void						Event_GetTime( void );
 	void						Event_KillThread( const char *name );
+	void Event_JKXRegisterCinematicSkip( const char *sourceScript );
+	int jkxCinematicScope = 0;
 	void						Event_GetEntity( const char *name );
 	void						Event_Spawn( const char *classname );
 	void						Event_CopySpawnArgs( idEntity *ent );
@@ -268,6 +270,16 @@ public:
 	void						End( void );
 	static void					KillThread( const char *name );
 	static void					KillThread( int num );
+	static void CancelJKXCinematicScope( int scope );
+	static void CancelJKXAffectThread( const char *name, int scope );
+
+	int GetJKXCinematicScope( ) const {
+		return jkxCinematicScope;
+	}
+
+	void SetJKXCinematicScope( int scope ) {
+		jkxCinematicScope = scope;
+	}
 	bool						Execute( void );
 	void						ManualControl( void ) { manualControl = true; CancelEvents( &EV_Thread_Execute ); };
 	void						DoneProcessing( void ) { interpreter.doneProcessing = true; };

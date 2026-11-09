@@ -24,6 +24,7 @@ const idEventDef EV_Thread_GetCvar( "getcvar", "s", 's' );
 const idEventDef EV_Thread_Random( "random", "f", 'f' );
 const idEventDef EV_Thread_GetTime( "getTime", NULL, 'f' );
 const idEventDef EV_Thread_KillThread( "killthread", "s" );
+static const idEventDef EV_Thread_JKXRegisterCinematicSkip( "jkxRegisterCinematicSkip", "s", 'd' );
 const idEventDef EV_Thread_SetThreadName( "threadname", "s" );
 const idEventDef EV_Thread_GetEntity( "getEntity", "s", 'e' );
 const idEventDef EV_Thread_Spawn( "spawn", "s", 'e' );
@@ -141,6 +142,7 @@ CLASS_DECLARATION( idClass, idThread )
 	EVENT( EV_Thread_Random,				idThread::Event_Random )
 	EVENT( EV_Thread_GetTime,				idThread::Event_GetTime )
 	EVENT( EV_Thread_KillThread,			idThread::Event_KillThread )
+	EVENT( EV_Thread_JKXRegisterCinematicSkip, idThread::Event_JKXRegisterCinematicSkip )
 	EVENT( EV_Thread_SetThreadName,			idThread::Event_SetThreadName )
 	EVENT( EV_Thread_GetEntity,				idThread::Event_GetEntity )
 	EVENT( EV_Thread_Spawn,					idThread::Event_Spawn )
@@ -344,6 +346,8 @@ idThread::idThread
 */
 idThread::idThread( idInterpreter *source, const function_t *func, int args ) {
 	Init();
+	const idThread *parent = source->GetThread( );
+	jkxCinematicScope	   = parent != NULL ? parent->GetJKXCinematicScope( ) : 0;
 	interpreter.ThreadCall( source, func, args );
 	if ( g_debugScript.GetBool() ) {
 		gameLocal.Printf( "%d: create thread (%d) '%s'\n", gameLocal.time, threadNum, threadName.c_str() );
@@ -359,6 +363,8 @@ idThread::idThread( idInterpreter *source, idEntity *self, const function_t *fun
 	assert( self );
 
 	Init();
+	const idThread *parent = source->GetThread( );
+	jkxCinematicScope	   = parent != NULL ? parent->GetJKXCinematicScope( ) : 0;
 	SetThreadName( self->name );
 	interpreter.ThreadCall( source, func, args );
 	if ( g_debugScript.GetBool() ) {
@@ -426,6 +432,7 @@ void idThread::Save( idSaveGame *savefile ) const {
 	savefile->WriteBool( manualControl );
 
 	savefile->WriteInt( threadIndex );
+	savefile->WriteInt( jkxCinematicScope );
 }
 
 /*
@@ -477,6 +484,10 @@ void idThread::Restore( idRestoreGame *savefile ) {
 	savefile->ReadBool( manualControl );
 
 	savefile->ReadInt( threadIndex );
+	savefile->ReadInt( jkxCinematicScope );
+	if ( jkxCinematicScope < 0 || ( jkxCinematicScope != 0 && ( manualControl || !interpreter.terminateOnExit ) ) ) {
+		savefile->Error( "Invalid saved JKX cinematic thread ownership" );
+	}
 }
 
 /*
@@ -713,6 +724,31 @@ void idThread::KillThread( int num ) {
 	if ( thread ) {
 		// Tell thread to die.  It will delete itself on it's own.
 		thread->End();
+	}
+}
+
+void idThread::CancelJKXCinematicScope( int scope ) {
+	if ( scope == 0 ) {
+		return;
+	}
+	for ( int i = 0; i < threadList.Num( ); ++i ) {
+		idThread *thread = threadList[ i ];
+		if ( thread->jkxCinematicScope == scope ) {
+			thread->End( );
+			thread->CancelEvents( &EV_Thread_Execute );
+			thread->PostEventMS( &EV_Remove, 0 );
+		}
+	}
+}
+
+void idThread::CancelJKXAffectThread( const char *name, int scope ) {
+	for ( int i = 0; i < threadList.Num( ); ++i ) {
+		idThread *thread = threadList[ i ];
+		if ( thread->jkxCinematicScope == scope && idStr::Cmp( thread->GetThreadName( ), name ) == 0 ) {
+			thread->End( );
+			thread->CancelEvents( &EV_Thread_Execute );
+			thread->PostEventMS( &EV_Remove, 0 );
+		}
 	}
 }
 
@@ -1291,6 +1327,10 @@ void idThread::Event_GetTime( void ) {
 idThread::Event_KillThread
 ================
 */
+void idThread::Event_JKXRegisterCinematicSkip( const char *sourceScript ) {
+	ReturnInt( gameLocal.RegisterJKXCinematicSkip( sourceScript, *this ) );
+}
+
 void idThread::Event_KillThread( const char *name ) {
 	KillThread( name );
 }
