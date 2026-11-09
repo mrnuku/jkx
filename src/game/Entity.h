@@ -624,6 +624,7 @@ protected:
 	void					Event_FindTargets( void );
 	void					Event_ActivateTargets( idEntity *activator );
 	void Event_JKXUse( const char *target, const char *source );
+	void Event_JKXRemove( const char *target, const char *source );
 	void					Event_NumTargets( void );
 	void					Event_GetTarget( float index );
 	void					Event_RandomTarget( const char *ignore );

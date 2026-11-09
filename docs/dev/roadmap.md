@@ -1813,10 +1813,10 @@ profiles where appropriate; no wholesale merge or unmeasured lighting reset.
   Base has 76 roots and 79 reachable scripts (1,578 blocks). Neither walk
   reported missing or invalid scripts or unresolved RUN instructions.
   The Windows Release audit checks each script with the scene translator
-  and its sound resolver. Post has 8 translatable and 112 blocked scripts.
-  Base has 19 translatable and 60 blocked scripts. AFFECT and SET are the
-  most frequent first blockers in each map's own script directory (44 and
-  36 in Post, 16 and 10 in Base). The audit lists supported scripts and
+  and its sound resolver. Post has 12 translatable and 108 blocked scripts.
+  Base has 21 translatable and 58 blocked scripts. AFFECT and SET are the
+  most frequent first blockers in each map's own script directory (51 and
+  36 in Post, 18 and 10 in Base). The audit lists supported scripts and
   their sample counts, reports the file, opcode and byte offset for each
   blocker, and writes no script or sample output. A supported script still
   needs its native entities and authored activation path to work in-game.
@@ -1852,6 +1852,10 @@ profiles where appropriate; no wholesale merge or unmeasured lighting reset.
   event that dispatches to entities with matching source aliases. The isolated
   Windows fixture compiles retail `scenario2` into a native map script and
   verifies activation of all three SDK receivers through the selected JKX DLL.
+  Literal ICARUS REMOVE schedules native removal for every matching source
+  target name, including case variants, and supports `self`. Actors are
+  hidden and lose collision before delayed removal. World and player entities
+  are protected. Dynamic `enemy` resolution remains open.
   Reproduce it with `tools/tests/jkx_icarus_use.py` after the native scene
   fixture. The hidden client may need to be stopped after the activation
   and map-load markers. The native script-runner target also schedules that
