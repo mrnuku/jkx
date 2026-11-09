@@ -833,15 +833,21 @@ static bool FormatLookTarget( const icarusView_t &script, const icarusInstructio
 	if ( field == NULL ) {
 		return false;
 	}
-	const bool	   viewTarget = AsciiEqual( field, "set_viewtarget" );
+	const char *event = NULL;
+	if ( AsciiEqual( field, "set_viewtarget" ) ) {
+		event = "jkxViewTarget";
+	} else if ( AsciiEqual( field, "set_watchtarget" ) ) {
+		event = "jkxWatchTarget";
+	} else if ( AsciiEqual( field, "set_look_target" ) ) {
+		event = "jkxLookTarget";
+	}
 	icarusMember_t target;
-	if ( ( !viewTarget && !AsciiEqual( field, "set_look_target" ) ) || instruction.memberCount != 2 ||
-		 !script.ReadMember( instruction, 1, target ) || !ScriptText( target.Text( ) ) ||
-		 target.Text( )[ 0 ] == '\0' ) {
+	if ( event == NULL || instruction.memberCount != 2 || !script.ReadMember( instruction, 1, target ) ||
+		 !ScriptText( target.Text( ) ) || target.Text( )[ 0 ] == '\0' ) {
 		return false;
 	}
-	idStr::snPrintf( line, sizeof( line ), "\tif ( !owner.%s( \"%s\" ) ) { return%s; }\n",
-					 viewTarget ? "jkxViewTarget" : "jkxLookTarget", target.Text( ), taskBody ? " 0" : "" );
+	idStr::snPrintf( line, sizeof( line ), "\tif ( !owner.%s( \"%s\" ) ) { return%s; }\n", event, target.Text( ),
+					 taskBody ? " 0" : "" );
 	return true;
 }
 
@@ -1453,7 +1459,8 @@ bool WriteIcarusScript( const icarusView_t &script, const char *stem, idFile *fi
 					   "}\n#endif\n"
 					   "#ifndef JKX_NATIVE_LOOK_TARGET_EVENT\n#define JKX_NATIVE_LOOK_TARGET_EVENT\n"
 					   "scriptEvent float jkxLookTarget( string target );\n"
-					   "scriptEvent float jkxViewTarget( string target );\n#endif\n"
+					   "scriptEvent float jkxViewTarget( string target );\n"
+					   "scriptEvent float jkxWatchTarget( string target );\n#endif\n"
 					   "#ifndef JKX_NATIVE_OBJECTIVE_EVENT\n#define JKX_NATIVE_OBJECTIVE_EVENT\n"
 					   "scriptEvent float jkxObjective( string id, float action );\n#endif\n"
 					   "#ifndef JKX_NATIVE_BRUSH_FRAME_EVENT\n#define JKX_NATIVE_BRUSH_FRAME_EVENT\n"

@@ -1586,7 +1586,40 @@ void idAI::Think( void ) {
 idAI::UpdateFocus
 ============
 */
-void idAI::UpdateFocus ( const idMat3& orientationAxis ) {	
+bool idAI::GetJKXWatchPoint( idVec3 &point ) {
+	// The authored cinematic behavior uses the watch target for facing. In
+	// ordinary combat the target stays assigned while native aim takes priority.
+	if ( !cinematic || !spawnArgs.GetBool( "passive" ) || aifl.dead ) {
+		return false;
+	}
+	const int spawnId = spawnArgs.GetInt( "jkx_watch_target_id" );
+	if ( spawnId == 0 ) {
+		return false;
+	}
+	idEntityPtr<idEntity> reference;
+	if ( !reference.SetSpawnId( spawnId ) ) {
+		spawnArgs.Delete( "jkx_watch_target_id" );
+		return false;
+	}
+	idEntity *target = reference.GetEntity( );
+	if ( target == NULL || target->IsHidden( ) ) {
+		return false;
+	}
+	point = target->GetPhysics( )->GetOrigin( );
+	if ( target->IsType( idActor::Type ) ) {
+		point = static_cast<idActor *>( target )->GetEyePosition( );
+	}
+	return true;
+}
+
+void idAI::UpdateFocus( const idMat3 &orientationAxis ) {
+	idVec3 watchPoint;
+	if ( allowJointMod && allowEyeFocus && !lookTarget && GetJKXWatchPoint( watchPoint ) ) {
+		SetFocus( AIFOCUS_NONE, 0 );
+		currentFocusPos = watchPoint;
+		return;
+	}
+
 	// Alwasy look at enemy	
 	if ( !allowJointMod || !allowEyeFocus ) {
 		SetFocus ( AIFOCUS_NONE, 0 );

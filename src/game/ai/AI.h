@@ -803,6 +803,7 @@ public:
 	// AI script state management
 	void					UpdateStates					( void );
 	void					UpdateFocus						( const idMat3& orientationAxis );
+	bool GetJKXWatchPoint( idVec3 &point );
 	void					SetFocus						( aiFocus_t focus, int time );
 
 	// event?
@@ -1211,6 +1212,7 @@ private:
 	void Event_JKXLookTarget( const char *target );
 	void Event_JKXSetEnemy( const char *target );
 	void Event_JKXViewTarget( const char *target );
+	void Event_JKXWatchTarget( const char *target );
 	void Event_JKXSetLeader( const char *target );
 	void Event_JKXPlayAnim( const char *clip );
 	void Event_JKXPlayUpperAnim( const char *clip );

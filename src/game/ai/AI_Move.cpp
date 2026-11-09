@@ -1957,6 +1957,14 @@ void idAI::Turn( void ) {
 		animator.GetDeltaRotation( 0, gameLocal.time, rotateAxis );
 		move.current_yaw = idMath::AngleNormalize180( move.anim_turn_yaw + rotateAxis[ 0 ].ToYaw() );
 	} else {
+		idVec3 watchPoint;
+		if ( GetJKXWatchPoint( watchPoint ) ) {
+			idVec3 direction;
+			physicsObj.GetGravityAxis( ).ProjectVector( watchPoint - GetEyePosition( ), direction );
+			if ( Square( direction.x ) + Square( direction.y ) > 0.0f ) {
+				move.ideal_yaw = idMath::AngleNormalize180( direction.ToYaw( ) );
+			}
+		}
 		diff = idMath::AngleNormalize180( move.ideal_yaw - move.current_yaw );
 
 		if ( move.currentDirection != move.idealDirection ) {
