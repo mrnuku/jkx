@@ -32,6 +32,7 @@ If you have questions concerning this license or the applicable additional terms
 #include "Session_local.h"
 #include "ConsoleCompletion.h"
 #include "NativeInputPublications.h"
+#include "openq4_version_generated.h"
 
 void SCR_DrawTextLeftAlign( float &y, const char *text, ... ) id_attribute((format(printf,2,3)));
 void SCR_DrawTextRightAlign( float &y, const char *text, ... ) id_attribute((format(printf,2,3)));
