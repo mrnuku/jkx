@@ -2900,7 +2900,7 @@ idAI::AnimMove
 */
 void idAI::AnimMove( void ) {
 
-	if ( ai_useRVMasterMove.GetBool ( ) ) {
+	if ( ai_useRVMasterMove.GetBool( ) && move.moveCommand != MOVE_TO_POSITION_DIRECT ) {
 		RVMasterMove();
 		return;
 	}
@@ -2939,7 +2939,10 @@ void idAI::AnimMove( void ) {
 			move.moveStatus = MOVE_STATUS_MOVING;
 
 			// Otherwise, Update The Seek Pos
-			if ( !aifl.simpleThink && GetMovePos( move.goalPos, &goalReach ) ) {
+			if ( move.moveCommand == MOVE_TO_POSITION_DIRECT ) {
+				move.seekPos = move.moveDest;
+				DirectionalTurnToward( move.seekPos );
+			} else if ( !aifl.simpleThink && GetMovePos( move.goalPos, &goalReach ) ) {
 				if ( move.moveCommand != MOVE_WANDER ) {
 					CheckObstacleAvoidance( move.goalPos, move.seekPos, goalReach );
 				} else {

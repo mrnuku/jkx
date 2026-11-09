@@ -1920,10 +1920,14 @@ profiles where appropriate; no wholesale merge or unmeasured lighting reset.
   navgoal movement enabled.
   The retail enter_lift callback now translates all 18 emitted
   operations. A diagnostic invocation in retail Kejim Post routed Jan
-  from her authored spawn to enter_lift_start. Native AAS rejected the
-  second leg onto the moving floor. The authored autosave_1 target
-  now converts through the SDK checkpoint command. Normal trigger
-  activation and boarding remain open.
+  from her authored spawn to enter_lift_start. The final leg uses a
+  bounded native step when AAS cannot route onto a stationary converted
+  lift. Actor clearance and floor support are checked across the segment.
+  The Release probe reached (723.8, -393.89, -7.75) and Jan enabled the
+  lift via her authored NPC-only trigger. The authored autosave_1 target
+  converts through the SDK checkpoint command. The boarding probe used
+  an older compiled scene without that target and reported the absent
+  block_platform alias. Normal approach activation and riding remain open.
   A fresh Post export with jk2-runners compiled with shadowOpt 1 and
   bound both retail lift trigger scripts. In an isolated Release smoke,
   Kyle was positioned at (728, -480, 4) on the platform and the test

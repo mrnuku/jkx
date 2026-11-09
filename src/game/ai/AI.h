@@ -966,8 +966,7 @@ public:
 	*/
 
 public:
-
-	void					ScriptedMove					( idEntity* destEnt, float minDist, bool endWithIdle );
+	void ScriptedMove( idEntity *destEnt, float minDist, bool endWithIdle, bool allowJKXLift = false );
 	void					ScriptedFace					( idEntity* faceEnt, bool endWithIdle );
 	void					ScriptedAnim					( const char* animname, int blendFrames, bool loop, bool endWithIdle );
 	void					ScriptedPlaybackMove			( const char* playback, int flags, int numFrames );
@@ -1206,6 +1205,7 @@ private:
 
 	idEntity *FindJKXNavGoal( const char *goalName ) const;
 	bool ReachedJKXNavGoal( const idEntity &goal ) const;
+	bool JKXLiftStepDestination( const idEntity &goal, idVec3 &destination ) const;
 	void Event_JKXSetActor( const char *field, float value );
 	void Event_JKXStartNavGoal( const char *goalName );
 	void Event_JKXNavGoalStatus( const char *goalName );

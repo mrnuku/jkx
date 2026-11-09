@@ -5258,7 +5258,7 @@ void idAI::ScriptedStop ( void ) {
 idAI::ScriptedMove
 ================
 */
-void idAI::ScriptedMove ( idEntity* destEnt, float minDist, bool endWithIdle ) {
+void idAI::ScriptedMove( idEntity *destEnt, float minDist, bool endWithIdle, bool allowJKXLift ) {
 	if ( !ScriptedBegin ( endWithIdle ) ) {
 		return;
 	}
@@ -5266,9 +5266,16 @@ void idAI::ScriptedMove ( idEntity* destEnt, float minDist, bool endWithIdle ) {
 	//disable all temporary blocked reachabilities due to teammate obstacle avoidance
 	aiManager.UnMarkAllReachBlocked();
 	//attempt the move - NOTE: this *can* fail if there's no route or AAS obstacles are in the way!
-	const bool moveStarted = MoveToEntity ( destEnt, minDist );
+	bool moveStarted = MoveToEntity( destEnt, minDist );
 	//re-enable all temporary blocked reachabilities due to teammate obstacle avoidance
 	aiManager.ReMarkAllReachBlocked();
+
+	if ( !moveStarted && allowJKXLift && destEnt != NULL ) {
+		idVec3 destination;
+		if ( JKXLiftStepDestination( *destEnt, destination ) ) {
+			moveStarted = StartMove( MOVE_TO_POSITION_DIRECT, destination, 0, destEnt, NULL, minDist );
+		}
+	}
 
 	// A scripted move that cannot run is a hard progression blocker: the map
 	// script waits on scriptedDone() forever, or the sequence "completes"
