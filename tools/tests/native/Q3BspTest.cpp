@@ -1629,7 +1629,7 @@ static int InspectIcarus( const char *name ) {
 	return 0;
 }
 
-static void TestGlmView( const glaView_t &skeleton ) {
+static void TestGlmView( const glaView_t &skeleton, const glaView_t &rotatedSkeleton ) {
 	unsigned char data[ 496 ] = { };
 	PutInt( data, 0x4d474c32 );
 	PutInt( data + 4, 6 );
@@ -1709,6 +1709,28 @@ static void TestGlmView( const glaView_t &skeleton ) {
 	testFile_t invalidClip;
 	Check( !WriteMd5Anim( invalidClip, view, skeleton, 1, 1, 20 ) && invalidClip.bytes.Num( ) == 0,
 		   "MD5 animation accepted a clip beyond the GLA bank" );
+	ravenRigidTag_t tag;
+	Check( !ReadRavenRigidTag( view, skeleton, 0, tag ) && tag.bone == -1, "A GLM draw surface was accepted as a tag" );
+	unsigned char originalMesh[ sizeof( data ) ];
+	memcpy( originalMesh, data, sizeof( data ) );
+	PutInt( data + 232, 1 );
+	PutFloat( surface + 52, 4.0f );
+	PutFloat( surface + 84, 5.0f );
+	PutFloat( surface + 88, 4.0f );
+	PutFloat( surface + 116, 1.0f );
+	Check( view.Open( data, sizeof( data ), rotatedSkeleton ) && ReadRavenRigidTag( view, rotatedSkeleton, 0, tag ) &&
+			   tag.bone == 0 && tag.origin[ 0 ] == 0.0 && tag.origin[ 1 ] == 1.0 && tag.origin[ 2 ] == 0.0 &&
+			   tag.axis[ 0 ][ 1 ] == -1.0 && tag.axis[ 1 ][ 0 ] == 1.0 && tag.axis[ 2 ][ 2 ] == 1.0,
+		   "GLM tag lost its authored frame or native joint-local transform" );
+	PutInt( surface + 168, 1 );
+	Check( view.Open( data, sizeof( data ), rotatedSkeleton ) && !ReadRavenRigidTag( view, rotatedSkeleton, 0, tag ) &&
+			   tag.bone == -1,
+		   "GLM tag accepted repeated triangle indices or exposed stale output" );
+	PutInt( surface + 168, 2 );
+	PutFloat( surface + 88, 0.0f );
+	Check( view.Open( data, sizeof( data ), rotatedSkeleton ) && !ReadRavenRigidTag( view, rotatedSkeleton, 0, tag ),
+		   "GLM tag accepted collinear vertices" );
+	memcpy( data, originalMesh, sizeof( data ) );
 	PutInt( surface + 172, 1 );
 	Check( !view.Open( data, sizeof( data ), skeleton ) && view.SurfaceCount( ) == 0,
 		   "GLM invalid bone reference exposed geometry" );
@@ -1790,7 +1812,17 @@ static void TestGlaView( ) {
 			   view.ReadBone( 0, bone ) && strcmp( bone.name, "root" ) == 0 && bone.parent == -1 &&
 			   view.ReadLocalPose( 0, 0, pose ) && pose.rotation[ 0 ] == 1.0f && pose.translation[ 0 ] == 1.0f,
 		   "valid GLA skeleton or compressed pose was rejected" );
-	TestGlmView( view );
+	unsigned char rotatedData[ sizeof( data ) ];
+	memcpy( rotatedData, data, sizeof( data ) );
+	const float bind[ 12 ]		  = { 0, -1, 0, 2, 1, 0, 0, 0, 0, 0, 1, 0 };
+	const float inverseBind[ 12 ] = { 0, 1, 0, 0, -1, 0, 0, 2, 0, 0, 1, 0 };
+	for ( int i = 0; i < 12; ++i ) {
+		PutFloat( rotatedData + 176 + i * 4, bind[ i ] );
+		PutFloat( rotatedData + 224 + i * 4, inverseBind[ i ] );
+	}
+	glaView_t rotated;
+	Check( rotated.Open( rotatedData, sizeof( rotatedData ) ), "Rotated GLA tag fixture was rejected" );
+	TestGlmView( view, rotated );
 	bspSettings_t limits;
 	limits.maximumReferences = 0;
 	Check( !view.Open( data, sizeof( data ), limits ) && view.BoneCount( ) == 0 && !view.ReadLocalPose( 0, 0, pose ),
