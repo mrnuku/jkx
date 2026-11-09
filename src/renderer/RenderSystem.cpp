@@ -697,6 +697,10 @@ void idRenderSystemLocal::SetSpecialEffectParm( ESpecialEffectType Which, int Pa
 	specialEffectParms[ Which ][ Parm ] = Value;
 }
 
+void idRenderSystemLocal::SetLightGridBakeFilter( renderLightGridBakeFilter_t filter ) {
+	R_SetLightGridBakeFilter( filter );
+}
+
 void idRenderSystemLocal::SetPortalSkyCaptureViewCallback( renderPortalSkyCaptureViewCallback_t callback ) {
 	portalSkyCaptureViewCallback = callback;
 }

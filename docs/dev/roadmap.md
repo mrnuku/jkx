@@ -2238,7 +2238,10 @@ profiles where appropriate; no wholesale merge or unmeasured lighting reset.
   asymmetric fitting and rejection of stale geometry. Switch behavior,
   additional emitters and retail visual qualification remain open. The
   renderer now writes linear native probe atlases (metadata v8, pack v2)
-  and retains the legacy layout for older grids. Full retail bake coverage
+  and retains the legacy layout for older grids. Probe capture snapshots
+  game-owned render handles so actors, personal lights and temporary
+  effects cannot contribute. The isolated JKX Release fixture verified
+  entity and light exclusion and a successful six-probe bake. Full retail bake coverage
   and Vulkan runtime checks remain open.
   See [retained-light evidence](q3-converter-retained-lights.md).
   Stage-less authored sky cubes now export through bounded JPEG/TGA decoding to

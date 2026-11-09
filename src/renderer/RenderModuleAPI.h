@@ -84,7 +84,8 @@
 // 24 - Append-only idRenderSystem BeginGuiRoot preserves compatible HUD
 //      batches without weakening explicit render-target flush barriers.
 // 25 - Engine event-pump service for long synchronous offline renderer jobs.
-#define RENDER_API_VERSION			25
+// 26 - Append-only game-owned light-grid bake entity/light/effect filter callback.
+#define RENDER_API_VERSION			26
 #define RENDER_API_ENTRY_POINT		"GetRenderAPI"
 
 class idSys;

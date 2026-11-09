@@ -2006,6 +2006,9 @@ instantiate the dynamic model to find out
 ==================
 */
 void idInteraction::AddActiveInteraction( void ) {
+	if ( R_LightGridBakeExcludesEntity( entityDef ) || R_LightGridBakeExcludesLight( lightDef ) ) {
+		return;
+	}
 	// Probe lights are environment metadata, including interactions prepared
 	// at level load before R_AddLightSurfaces applies its per-view probe gate.
 	// Never publish those cached interactions into the classic fallback lists.

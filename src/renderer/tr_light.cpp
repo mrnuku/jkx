@@ -1773,6 +1773,11 @@ void R_AddLightSurfaces( void ) {
 	while ( *ptr ) {
 		vLight = *ptr;
 		light = vLight->lightDef;
+		if ( R_LightGridBakeExcludesLight( light ) ) {
+			*ptr			 = vLight->next;
+			light->viewCount = -1;
+			continue;
+		}
 
 		const idMaterial	*lightShader = light->lightShader;
 		if ( !lightShader ) {
@@ -2777,6 +2782,9 @@ void R_AddEffectSurfaces(void) {
 		if (!def) {
 			continue;
 		}
+		if ( R_LightGridBakeExcludesEffect( world, i, def->parms.loop, def->parms.ambient ) ) {
+			continue;
+		}
 		++totalDefs;
 		if (def->newEffect) {
 			++spawned;
@@ -3150,6 +3158,9 @@ static bool R_ThroughWorldOutlineEntityAllowed( const idRenderEntityLocal *def )
 	}
 	// Nothing to draw is the cheapest possible answer, and the game clears the
 	// colour rather than the flag when it turns the effect off.
+	if ( R_LightGridBakeExcludesEntity( def ) ) {
+		return false;
+	}
 	if ( def->parms.outlineColor[3] <= 0.0f || def->parms.outlineWidth <= 0.0f ) {
 		return false;
 	}
@@ -3360,6 +3371,9 @@ void R_AddModelSurfaces( void ) {
 
 	for ( int i = static_cast<int>( numViewEntities ) - 1; i >= 0; --i ) {
 		viewEntity_t *vEntity = sortedEntities[i];
+		if ( R_LightGridBakeExcludesEntity( vEntity->entityDef ) ) {
+			continue;
+		}
 
 		if ( useEntityScissors ) {
 			// calculate the screen area covered by the entity
