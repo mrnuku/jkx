@@ -2341,7 +2341,12 @@ area meshes are outside the current import path.
   Normal-route traversal and crystal-specific explosion effects remain open.
   The post-crystal trigger now has native one-shot Stormtrooper spawners that
   retain their source positions, facing and difficulty exclusions. The Release
-  converter fixture covers the emitted spawn fields. Retail trigger dispatch
+  converter fixture covers the emitted spawn fields. A fresh retail export
+  compiled with `shadowOpt 1`. In one Release diagnostic, the authored
+  `hurtbrushes_off` target enabled trigger 1574 and diagnostic placement
+  moved Kyle inside it. There were no guards before contact and the exact
+  eligible sets of four, six and eight spawned on Easy, Medium and Hard,
+  respectively. Repeated dispatch added no actors. Normal-route activation
   and guard combat remain open.
   The generator's three player-only hazard volumes retain their authored damage
   and intervals. In a Release retail diagnostic, brush 238 removed 20 health.
