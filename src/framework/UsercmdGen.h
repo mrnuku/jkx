@@ -63,6 +63,7 @@ const int BUTTON_VRCROUCH = BIT(10);
 // openQ4: the multiplayer quick-chat wheel is held open (_quickChat). Like the
 // weapon wheel it freezes the view and the weapon on both ends of the wire.
 const int BUTTON_QUICKCHAT = BIT(11);
+const int BUTTON_USE	   = BIT( 12 );
 // RAVEN END
 
 // usercmd_t->impulse commands

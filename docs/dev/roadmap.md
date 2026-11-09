@@ -1873,6 +1873,11 @@ profiles where appropriate; no wholesale merge or unmeasured lighting reset.
   its nested sample. Native single-player AFFECT binds the retail `kyle`
   alias to the local player. Authored trigger activation of that cue and
   the NPC SET operations in `jan_fight` remain open.
+  The input command `_use` carries a held-use bit in native user commands
+  and can be bound with `bind e _use`. A native JK2 single-player trigger
+  marked `jkx_require_use` checks the held bit on player touch. The eight
+  retail brush triggers that reference Post's `switch_sound` also require
+  facing and authored volume export, which remain open.
   Reproduce it with `tools/tests/jkx_icarus_use.py` after the native scene
   fixture. The hidden client may need to be stopped after the activation
   and map-load markers. The native script-runner target also schedules that
