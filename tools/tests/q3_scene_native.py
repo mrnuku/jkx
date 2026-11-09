@@ -368,6 +368,12 @@ def main() -> int:
                          + string_block(26, "SET_WALKING", "false") + string_block(26, "SET_RUNNING", "true")
                          + string_block(26, "SET_LOOK_FOR_ENEMIES", "true")
                          + string_block(26, "SET_CHASE_ENEMIES", "false") + string_block(26, "SET_DONTFIRE", "true")
+                         + string_block(26, "SET_IGNOREALERTS", "true")
+                         + string_block(26, "SET_NO_COMBAT_TALK", "true")
+                         + struct.pack("<IIB", 26, 2, 0) + string_block(26, "SET_VISRANGE")[9:]
+                         + struct.pack("<IIf", 6, 4, 512.5)
+                         + struct.pack("<IIB", 26, 2, 0) + string_block(26, "SET_EARSHOT")[9:]
+                         + struct.pack("<IIf", 6, 4, 256)
                          + struct.pack("<IIB", 26, 2, 0) + string_block(26, "SET_HEALTH")[9:]
                          + struct.pack("<IIf", 6, 4, 78)
                          + string_block(41, "go") + string_block(26, "SET_NAVGOAL", "leave_lift")
@@ -956,7 +962,9 @@ void main() {{
     }}
     sys.wait(0.2);
     if (npc.getHealth() == 78 && npc.getKey("jkx_no_enemy_chase") == "1" &&
-        npc.getKey("jkx_no_ranged_fire") == "1") {{
+        npc.getKey("jkx_no_ranged_fire") == "1" && npc.getKey("jkx_ignore_alerts") == "1" &&
+        npc.getKey("jkx_no_combat_talk") == "1" && npc.getFloatKey("jkx_vis_range") == 512.5 &&
+        npc.getFloatKey("earRange") == 256) {{
         sys.println("JKX_ICARUS_ACTOR_SET_APPLIED");
     }}
     npc.setOrigin('80 -64 3');

@@ -952,6 +952,18 @@ void idAI::Event_JKXSetActor( const char *field, float value ) {
 			return;
 		}
 		Event_SetHealth( value );
+	} else if ( idStr::Icmp( field, "SET_VISRANGE" ) == 0 || idStr::Icmp( field, "SET_EARSHOT" ) == 0 ) {
+		if ( !( value >= 0.0f && value <= 65536.0f ) ) {
+			idThread::ReturnInt( 0 );
+			return;
+		}
+		if ( idStr::Icmp( field, "SET_VISRANGE" ) == 0 ) {
+			combat.visRange = value;
+			spawnArgs.SetFloat( "jkx_vis_range", value );
+		} else {
+			combat.earRange = value;
+			spawnArgs.SetFloat( "earRange", value );
+		}
 	} else {
 		if ( value != 0.0f && value != 1.0f ) {
 			idThread::ReturnInt( 0 );
@@ -980,6 +992,11 @@ void idAI::Event_JKXSetActor( const char *field, float value ) {
 			ForceTacticalUpdate( );
 		} else if ( idStr::Icmp( field, "SET_DONTFIRE" ) == 0 ) {
 			spawnArgs.SetBool( "jkx_no_ranged_fire", enabled );
+		} else if ( idStr::Icmp( field, "SET_IGNOREALERTS" ) == 0 ) {
+			spawnArgs.SetBool( "jkx_ignore_alerts", enabled );
+		} else if ( idStr::Icmp( field, "SET_NO_COMBAT_TALK" ) == 0 ) {
+			combat.fl.noChatter = enabled;
+			spawnArgs.SetBool( "jkx_no_combat_talk", enabled );
 		} else if ( idStr::Icmp( field, "SET_BEHAVIOR_STATE" ) == 0 && enabled ) {
 			// Release the authored cinematic hold without changing the engine's cinematic tick policy.
 			spawnArgs.SetBool( "passive", false );
