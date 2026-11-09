@@ -172,7 +172,7 @@ struct mapSettings_t {
 	const sunLight_t		 *suns			  = NULL;
 	int						  sunCount		  = 0;
 	const lightRaySettings_t *pointTrim		  = NULL;
-	const worldTriangleTrace_t *projectorTriangles = NULL;
+	const worldTriangleTrace_t *worldTriangles	   = NULL;
 	const procAreaView_t	 *projectorAreas	 = NULL;
 	const lightRaySettings_t *spotTrim		  = NULL;
 	const mapSurfaceLight_t	 *surfaceLights		= NULL;
