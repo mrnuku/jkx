@@ -111,6 +111,7 @@ struct mapScriptRunner_t {
 	bool			 securityKeyRelease;
 	bool			 hologram;
 	bool  referenceTag;
+	bool			 cameraTrackCorner;
 	bool			 lookPoint;
 	char			 cockpitSound[ 128 ];
 	bool  cameraTag;

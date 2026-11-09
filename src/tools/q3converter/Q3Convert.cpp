@@ -1274,6 +1274,10 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 		const bool			  sourceBeam = classname != NULL && entities.Equal( *classname, "fx_target_beam" );
 		const bool refTag = classname != NULL && entities.Equal( *classname, "ref_tag" );
 		const entityString_t *pointName = entities.Find( index, "targetname" );
+		const bool cameraTrackCorner	 = classname != NULL && pointName != NULL &&
+										   entities.Equal( *classname, "path_corner" ) &&
+										   ( ( index == 1655 && entities.Equal( *pointName, "fyyar_pan_track1" ) ) ||
+											 ( index == 1657 && entities.Equal( *pointName, "fyyar_pan_track2" ) ) );
 		const bool			  cockpitSpeaker =
 			classname != NULL && entities.Equal( *classname, "target_speaker" ) && pointName != NULL &&
 			( entities.Equal( *pointName, "cin1_sound1" ) || entities.Equal( *pointName, "cin1_sound2" ) );
@@ -1330,8 +1334,8 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 								  pointName != NULL && entities.Equal( *pointName, "trip1" );
 		if ( !relay && !trigger && !usable && !door && !breakable && !jan && !cockpitKyle && !shuttleGuard &&
 			 additionalKey == 0 && !ambushGlass && !baseTripMine && !baseAmbushGuard && !coolantHurt &&
-			 !baseSecurityPanel && !baseSecurityOfficer && !emplaced && !refTag && !lookPoint && !cockpitSpeaker &&
-			 !sourceBeam && !scriptedMover && !crystalMover && navGoalSize == 0 &&
+			 !baseSecurityPanel && !baseSecurityOfficer && !emplaced && !refTag && !cameraTrackCorner && !lookPoint &&
+			 !cockpitSpeaker && !sourceBeam && !scriptedMover && !crystalMover && navGoalSize == 0 &&
 			 ( classname == NULL || !entities.Equal( *classname, "target_scriptrunner" ) ) ) {
 			continue;
 		}
@@ -1726,6 +1730,21 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 			runner.fixedBeamRandom = int( random * 1000.0f + 0.5f );
 			runners.entries.Append( runner );
 			++fixedBeamCount;
+			continue;
+		}
+		if ( cameraTrackCorner ) {
+			const bool	first = index == 1655;
+			const char *next  = first ? "fyyar_pan_track2" : "";
+			if ( flags != 0 || callback[ 0 ] != '\0' || runner.delay != 0.0f || runner.wait != 0.0f ||
+				 entities.Entity( index )->pairCount != ( first ? 4 : 3 ) ||
+				 !RunnerText( entities, index, "target", runner.relayTarget, sizeof( runner.relayTarget ) ) ||
+				 strcmp( runner.relayTarget, next ) != 0 || runner.origin[ 0 ] != ( first ? -2734.0f : -2706.0f ) ||
+				 runner.origin[ 1 ] != ( first ? -318.0f : -380.0f ) || runner.origin[ 2 ] != -18.0f ) {
+				common->Warning( "q3Convert: deferred Base camera track corner %d (unexpected source fields)", index );
+				continue;
+			}
+			runner.cameraTrackCorner = true;
+			runners.entries.Append( runner );
 			continue;
 		}
 		if ( refTag ) {

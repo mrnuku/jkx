@@ -1157,6 +1157,21 @@ bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, cons
 			out.Text( "}\n" );
 			continue;
 		}
+		if ( runner.cameraTrackCorner ) {
+			out.Text( "{\n\"classname\" \"func_static\"\n\"name\" \"q3_camera_path_" );
+			out.Text( runner.targetName );
+			out.Text(
+				"\"\n\"hide\" \"1\"\n\"solid\" \"0\"\n\"jkx_camera_track_corner\" \"1\"\n\"q3_source_entity\" \"" );
+			out.Integer( runner.sourceEntity );
+			out.Text( "\"\n\"jkx_source_targetname\" \"" );
+			out.Text( runner.targetName );
+			out.Text( "\"\n\"jkx_camera_track_next\" \"" );
+			out.Text( runner.relayTarget );
+			out.Text( "\"\n" );
+			out.VectorKey( "origin", runner.origin );
+			out.Text( "}\n" );
+			continue;
+		}
 		if ( runner.referenceTag ) {
 			out.Text( "{\n\"classname\" \"" );
 			out.Text( runner.cameraTag ? "func_cameraview" : "func_static" );

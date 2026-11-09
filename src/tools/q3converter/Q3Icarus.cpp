@@ -662,7 +662,7 @@ static bool FormatCamera( const icarusView_t &script, const icarusInstruction_t 
 						 milliseconds / 1000, milliseconds % 1000, taskBody ? " 0" : "" );
 		return true;
 	}
-	if ( kind == 0x42880000u ) { // Raven camera follow (68).
+	if ( kind == 0x42880000u || kind == 0x42840000u ) { // Raven FOLLOW (68) or TRACK (66).
 		icarusMember_t group;
 		icarusMember_t authoredSpeed;
 		icarusMember_t authoredLerp;
@@ -680,9 +680,9 @@ static bool FormatCamera( const icarusView_t &script, const icarusInstruction_t 
 			return false;
 		}
 		const int milliSpeed = int( speed * 1000.0f + 0.5f );
-		idStr::snPrintf( line, sizeof( line ), "\tif ( !sys.jkxCameraFollow( \"%s\", %d.%03d, %d ) ) { return%s; }\n",
-						 group.Text( ), milliSpeed / 1000, milliSpeed % 1000, lerpBits == 0 ? 0 : 1,
-						 taskBody ? " 0" : "" );
+		idStr::snPrintf( line, sizeof( line ), "\tif ( !sys.%s( \"%s\", %d.%03d, %d ) ) { return%s; }\n",
+						 kind == 0x42880000u ? "jkxCameraFollow" : "jkxCameraTrack", group.Text( ), milliSpeed / 1000,
+						 milliSpeed % 1000, lerpBits == 0 ? 0 : 1, taskBody ? " 0" : "" );
 		return true;
 	}
 	if ( kind == 0x42680000u ) { // Raven camera zoom (58).
@@ -1380,12 +1380,11 @@ static bool WriteIcarusBody( const icarusView_t &script, const char *stem, idFil
 				const char		   *moveTag = InstantCameraTag( script, instruction, false );
 				const char		   *panTag	= moveTag == NULL ? InstantCameraTag( script, instruction, true ) : NULL;
 				icarusInstruction_t next;
-				if ( ( moveTag != NULL || panTag != NULL ) && offset < end && script.ReadInstruction( offset, next ) ) {
-					const char *first  = moveTag != NULL ? moveTag : panTag;
-					const char *second = InstantCameraTag( script, next, moveTag != NULL );
-					if ( second == NULL || strcmp( first, second ) != 0 ) {
-						return false;
-					}
+				const char		   *first  = moveTag != NULL ? moveTag : panTag;
+				const char		   *second = first != NULL && offset < end && script.ReadInstruction( offset, next )
+												 ? InstantCameraTag( script, next, moveTag != NULL )
+												 : NULL;
+				if ( second != NULL && strcmp( first, second ) == 0 ) {
 					idStr::snPrintf( line, sizeof( line ), "\tif ( !sys.jkxCameraCut( \"%s\" ) ) { return%s; }\n",
 									 first, taskBody ? " 0" : "" );
 					offset = next.nextOffset;
@@ -1640,7 +1639,8 @@ static bool WriteIcarusLinkedScript( const icarusView_t &script, const char *ste
 					   "scriptEvent float jkxCameraZoom( float angle, float seconds );\n"
 					   "scriptEvent float jkxCameraGroup( entity owner, string group );\n"
 					   "scriptEvent float jkxCameraFollow( string group, float speed, float initialLerp );\n"
-					   "scriptEvent float jkxCameraFollowOffset( float offset );\n#endif\n"
+					   "scriptEvent float jkxCameraFollowOffset( float offset );\n"
+					   "scriptEvent float jkxCameraTrack( string corner, float speed, float initialLerp );\n#endif\n"
 					   "#ifndef JKX_NATIVE_LOOP_SOUND_EVENT\n#define JKX_NATIVE_LOOP_SOUND_EVENT\n"
 					   "scriptEvent float jkxLoopSound( string sample );\n#endif\n"
 					   "#ifndef JKX_NATIVE_USE_EVENT\n#define JKX_NATIVE_USE_EVENT\n"

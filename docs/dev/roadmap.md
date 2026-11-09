@@ -2267,7 +2267,18 @@ area meshes are outside the current import path.
   retargeting after subject movement and clearing on a cut. The SDK rejected
   a save during the active cinematic. Retail tracking and motion inputs are
   documented in [Kejim Base cinematic motion references](jkx-base-cinematic-motion-reference.md).
+  The native camera-track fixture reproduced the retail corner offset, moved
+  at approximately four units per second, followed a moving aim subject, and
+  stopped within the authored 16-unit arrival radius. The fixture uses an
+  isolated test room.
   The full cinematics and their runtime presentation remain open.
+  A Release conversion of retail Base exported 10 `lasers_good` and 11
+  `lasers_bad` fixed beams. A diagnostic placed the player at the two authored
+  crystal switches and used the normal Use input at each. Key 4 began hidden,
+  the first switch moved the crystal out, and the second released key 4 through
+  `machine_break`. This checks the switch sequence without qualifying the walking
+  route. Missing workers, effect targets and moving-beam aliases still produce
+  diagnostics during the sequence.
   The five Base coolant volumes share the authored `c_hurt` alias. A Release
   fixture verified three health damage per tick, the one-second cooldown,
   relay deactivation and reactivation, and removal on shutdown.
