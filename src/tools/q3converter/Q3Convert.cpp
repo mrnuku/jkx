@@ -1205,6 +1205,20 @@ static bool ReadEmplacedTags( assetSet_t &assets, uint64_t available, uint64_t &
 	return true;
 }
 
+static bool MapInlinesSourceWorld( idMapFile &map ) {
+	const idMapEntity *worldModel = map.FindEntity( "q3_source_world" );
+	return worldModel != NULL && worldModel->epairs.GetBool( "inline" );
+}
+
+static bool HasCompiledAreaGeometry( const idList<procAreaBounds_t> &bounds ) {
+	for ( int i = 0; i < bounds.Num( ); ++i ) {
+		if ( bounds[ i ].hasVertices ) {
+			return true;
+		}
+	}
+	return false;
+}
+
 static bool ResolveKejimBaseDestination( assetSet_t &assets, const char *stem, const bspSettings_t &limits,
 										 uint64_t &work, idStr &nextMap ) {
 	if ( !idGameDirPolicy::IsPortableSegment( stem ) || strchr( stem, '.' ) != NULL || strlen( stem ) > 100 ) {
@@ -1261,8 +1275,7 @@ static bool ResolveKejimBaseDestination( assetSet_t &assets, const char *stem, c
 			return false;
 		}
 		crc = map.GetGeometryCRC( );
-		const idMapEntity *worldModel = map.FindEntity( "q3_source_world" );
-		inlineWorld					  = worldModel != NULL && worldModel->epairs.GetBool( "inline" );
+		inlineWorld = MapInlinesSourceWorld( map );
 	}
 	idFileLocal			 proc( fileSystem->OpenFileRead( path + ".proc", false ) );
 	procAreaView_t		 ownership;
@@ -1274,19 +1287,9 @@ static bool ResolveKejimBaseDestination( assetSet_t &assets, const char *stem, c
 		 !ReadProcAreas( *proc, crc, procLimits, ownership, diagnostic, inlineWorld ? &compiledBounds : NULL ) ) {
 		return false;
 	}
-	if ( inlineWorld ) {
-		bool hasWorldGeometry = false;
-		for ( int i = 0; i < compiledBounds.Num( ); ++i ) {
-			if ( compiledBounds[ i ].hasVertices ) {
-				hasWorldGeometry = true;
-				break;
-			}
-		}
-		if ( !hasWorldGeometry ) {
-			common->Warning( "q3Convert: inline Base destination '%s' has an empty area PROC; recompile the map",
-							 stem );
-			return false;
-		}
+	if ( inlineWorld && !HasCompiledAreaGeometry( compiledBounds ) ) {
+		common->Warning( "q3Convert: inline Base destination '%s' has an empty area PROC; recompile the map", stem );
+		return false;
 	}
 	nextMap = idStr( "q3convert/" ) + stem;
 	return true;
@@ -4008,10 +4011,17 @@ static void ExportLitScene( const bspView_t &bsp, const unsigned char *bytes, in
 		idFileLocal			 file( refreshMap != NULL ? fileSystem->OpenFileRead( projectorProc, false )
 													  : fileSystem->OpenExplicitFileRead( projectorProc ) );
 		procAreaDiagnostic_t diagnostic;
+		idList<procAreaBounds_t> compiledBounds;
 		if ( static_cast<idFile *>( file ) == NULL ||
-			 !ReadProcAreas( *file, projectorMapCRC, limits, projectorAreas, diagnostic ) ) {
+			 !ReadProcAreas( *file, projectorMapCRC, limits, projectorAreas, diagnostic,
+							 inlineWorld ? &compiledBounds : NULL ) ) {
 			common->Warning( "q3Convert: cannot use native PROC '%s' (error %d)", projectorProc,
 							 int( diagnostic.error ) );
+			return;
+		}
+		if ( inlineWorld && !HasCompiledAreaGeometry( compiledBounds ) ) {
+			common->Warning( "q3Convert: inline world requires compiled area geometry in '%s'; recompile the map",
+							 projectorProc );
 			return;
 		}
 		limits.memoryLimit -= size_t( projectorAreas.StorageBytes( ) );
@@ -6941,6 +6951,7 @@ static void RefreshSurfaceLighting( const idCmdArgs &args, const bspView_t &bsp,
 	}
 	idStr	 proc;
 	uint32_t crc = 0;
+	bool	 inlineWorld = false;
 	if ( trimAreas ) {
 		proc			= inputBase + ".proc";
 		idStr alternate = inputBase;
@@ -6957,9 +6968,10 @@ static void RefreshSurfaceLighting( const idCmdArgs &args, const bspView_t &bsp,
 			return;
 		}
 		crc = native.GetGeometryCRC( );
+		inlineWorld = MapInlinesSourceWorld( native );
 	}
 	ExportLitScene( bsp, source.Ptr( ), 0, outputStem, args.Argv( 5 ), NULL, trimDepth ? &trim : NULL, true, false,
-					false, trimAreas ? proc.c_str( ) : NULL, crc, false, false, NULL, trimTriangles, &original,
+					false, trimAreas ? proc.c_str( ) : NULL, crc, inlineWorld, false, NULL, trimTriangles, &original,
 					allowKejimRamp, inputBase.c_str( ) );
 }
 

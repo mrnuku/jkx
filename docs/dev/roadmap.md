@@ -2754,6 +2754,10 @@ area meshes are outside the current import path.
   fixture compiled all four modes and verified matching area geometry
   for the two inline cases. To migrate a static scene, use a fresh output
   stem and rebuild its PROC and grid. Both modes can share a geometry CRC.
+  Area-side fitting now checks for compiled draw geometry for inline worlds.
+  Both full export and surface refresh rejected the empty-area Kejim Post
+  PROC before writing outputs. A matching populated inline PROC passed
+  surface refresh and trimmed 103 of 403 projectors.
   See [retained-light evidence](q3-converter-retained-lights.md).
   Stage-less authored sky cubes now export through bounded JPEG/TGA decoding to
   native Q4 camera cubemaps, with face provenance and explicit fallback/failure
