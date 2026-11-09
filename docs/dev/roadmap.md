@@ -1919,7 +1919,8 @@ profiles where appropriate; no wholesale merge or unmeasured lighting reset.
   native point lights and projectors with stable source IDs and time-zero
   states and honor explicit worldspawn ambient and used sky shader sunlight.
   The bounded Raven BSP ray query now supplies nearest opaque world-brush
-  hits for the converter's offline light trimming work.
+  hits for opt-in offline point-light trimming. Escaped faces keep their
+  original extent, and native emitter offsets preserve authored positions.
   Switch behavior, surface emission, ray trimming and grids remain open. See
   [retained-light evidence](q3-converter-retained-lights.md).
   Stage-less authored sky cubes now export through bounded JPEG/TGA decoding to
