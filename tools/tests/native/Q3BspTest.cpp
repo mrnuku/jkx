@@ -801,6 +801,40 @@ static void TestBaseCoolantHurt( ) {
 		   "danger-room source mover lost collision, immutable origin, callback or parameters" );
 	settings.scriptRunnerCount = 1;
 
+	mapScriptRunner_t coolantDoors[ 2 ] = { };
+	for ( int i = 0; i < 2; ++i ) {
+		mapScriptRunner_t &door = coolantDoors[ i ];
+		door.sourceEntity		= 286 + i;
+		door.usableModel		= mover.usableModel;
+		door.slidingDoor		= true;
+		door.doorTeamMember		= i == 1;
+		door.doorDirection		= i == 0 ? 360 : 180;
+		door.doorSpeed			= 400;
+		door.doorLip			= 8;
+		door.wait				= -1;
+		memcpy( door.targetName, "smalldoor", sizeof( "smalldoor" ) );
+		memcpy( door.doorTeam, "jkx_base_coolant_smalldoor", sizeof( "jkx_base_coolant_smalldoor" ) );
+	}
+	settings.scriptRunners	   = coolantDoors;
+	settings.scriptRunnerCount = 2;
+	testFile_t coolantDoorOutput;
+	Check( WriteCollisionMap( bsp, 0, coolantDoorOutput, settings, report ), "Base coolant door team export failed" );
+	coolantDoorOutput.bytes.Append( 0 );
+	const char *coolantMap = reinterpret_cast<const char *>( coolantDoorOutput.bytes.Ptr( ) );
+	const char *master	   = strstr( coolantMap, "\"name\" \"q3_door_286\"" );
+	const char *member	   = strstr( coolantMap, "\"name\" \"q3_door_287\"" );
+	Check(
+		master != NULL && member != NULL && master < member && strstr( master, "\"movedir\" \"360\"" ) != NULL &&
+			strstr( master, "\"team\" \"jkx_base_coolant_smalldoor\"\n\"jkx_source_targetname\" \"smalldoor\"" ) !=
+				NULL &&
+			strstr( member, "\"movedir\" \"180\"" ) != NULL && strstr( member, "\"wait\" \"-1\"" ) != NULL &&
+			strstr( member,
+					"\"no_touch\" \"1\"\n\"team\" \"jkx_base_coolant_smalldoor\"\n\"jkx_source_targetname\" \"\"" ) !=
+				NULL &&
+			strstr( member, "\"jkx_source_targetname\" \"smalldoor\"" ) == NULL,
+		"coolant door halves must share a native team and expose the authored alias only on the master" );
+	settings.scriptRunnerCount = 1;
+
 	mapScriptRunner_t actorTrigger = { };
 	actorTrigger.sourceEntity	   = 41;
 	actorTrigger.triggerModel	   = 1;
