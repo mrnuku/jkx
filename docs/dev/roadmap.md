@@ -1831,7 +1831,12 @@ profiles where appropriate; no wholesale merge or unmeasured lighting reset.
   that an unsupported callback is deferred. Retail Kejim Base exported five
   runners, including the source `scenario2` runner, and reported 49 deferred.
   The scene compiled without leaks, and the native JKX DLL compiled its map
-  script and finished loading the map. The remaining gameplay targets,
+  script and finished loading the map. The same scene option now also
+  exports simple point relays with source aliases, targets, delays and
+  waits. The SDK fixture verifies that a delayed relay reaches the
+  translated one-shot runner and all three receivers. Random relay
+  selection, team filters, and relay script callbacks remain open.
+  The remaining gameplay targets,
   a pending-event save/load round trip, translated WAIT execution and the
   remaining translation operations are open.
   Preserve the working reference runtime, local retail installations and saves.
