@@ -1824,8 +1824,12 @@ profiles where appropriate; no wholesale merge or unmeasured lighting reset.
   both closures, 192 references resolve to MP3 and five to WAV. Post's
   `code_sound` requests `switch2.wav` and resolves to the shipped MP3.
   The literal `sound/chars/st3/misc/30st3047.mp3` in `all_clear` remains
-  unresolved. Native sample conversion, playback and voice-task completion
-  remain open.
+  unresolved. `q3Convert sound` now exports a named retail sample to an
+  isolated native WAV, using the same archive lookup as the closure audit.
+  The offline MP3 decoder is [minimp3](https://github.com/lieff/minimp3)
+  under CC0-1.0, pinned at `ea99364f61c14656440e8d77e9c233ccf3124633`.
+  Automatic scene dependency export, script playback and voice-task
+  completion remain open.
   `q3Convert icarus-translate` now emits native functions for straight-line
   literal USE and PRINT, and numeric or literal randomized WAIT. It rejects
   unsupported instructions before promoting output. Windows Release translated
