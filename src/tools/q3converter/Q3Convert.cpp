@@ -1579,8 +1579,9 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 		const bool cockpitKyle = kyle && npcTarget != NULL && entities.Equal( *npcTarget, "cinematic1_kyle" );
 		const bool dangerTurret2 = index == 1514 || ( index >= 1519 && index <= 1521 );
 		const bool dangerTurret3 = index >= 1528 && index <= 1533;
-		const bool ceilingTurret =
-			( dangerTurret2 || dangerTurret3 ) && classname != NULL && entities.Equal( *classname, "misc_turret" );
+		const bool passageTurret		   = index == 631 || index == 634;
+		const bool ceilingTurret		   = ( dangerTurret2 || dangerTurret3 || passageTurret ) && classname != NULL &&
+											 entities.Equal( *classname, "misc_turret" );
 		const bool emplaced	   = classname != NULL && entities.Equal( *classname, "emplaced_gun" );
 		const entityString_t *keyMessage   = entities.Find( index, "message" );
 		const bool			  carriesKey1  = keyMessage != NULL && entities.Equal( *keyMessage, "key1" );
@@ -1722,8 +1723,14 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 			continue;
 		}
 		if ( ceilingTurret ) {
-			const char *alias = dangerTurret2 ? "danger_turret_2" : "danger_turret_3";
-			const bool	supported =
+			const char *alias = "turret2";
+			if ( dangerTurret2 ) {
+				alias = "danger_turret_2";
+			}
+			if ( dangerTurret3 ) {
+				alias = "danger_turret_3";
+			}
+			const bool supported =
 				flags == 1 && count == 1 && runner.wait == 0 && runner.delay == 0 &&
 				strcmp( runner.targetName, alias ) == 0 && runner.scriptTargetName[ 0 ] == '\0' &&
 				callback[ 0 ] == '\0' && entities.Find( index, "origin" ) != NULL &&
@@ -1732,9 +1739,9 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 				entities.Find( index, "health" ) == NULL &&
 				entities.Scalar( index, "angle", runner.emplacedYaw, found ) && found && runner.emplacedYaw >= 0 &&
 				runner.emplacedYaw <= 360 && entities.Scalar( index, "radius", runner.ceilingTurretRadius, found ) &&
-				found && runner.ceilingTurretRadius == 1024;
+				found && runner.ceilingTurretRadius == ( passageTurret ? 825 : 1024 );
 			if ( !supported || fileSystem->ReadFile( "def/jkx_base_ceiling_turret.def", NULL ) <= 0 ) {
-				common->Warning( "q3Convert: deferred danger ceiling turret %d (source contract or asset bundle)",
+				common->Warning( "q3Convert: deferred Base ceiling turret %d (source contract or asset bundle)",
 								 index );
 				continue;
 			}

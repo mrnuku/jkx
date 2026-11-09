@@ -2330,6 +2330,12 @@ area meshes are outside the current import path.
   authored activation states after each of the three switches. The same check
   confirmed the shutter endpoints and all 90 floor positions. Retail combat
   and normal-route progression remain open.
+  Kejim Base's separate passage turrets (source 631 and 634) also use the
+  native ceiling turret. The retail BSP gives them an 825-unit radius,
+  opposing headings and the `turret2` alias. Both start disabled and receive
+  activation through the existing one-second `td2` relay. The native export
+  fixture checks the alias, range, orientation and disabled state. The retail
+  passage encounter still needs a gameplay check.
   The installed crystal scripts translate their authored -128 and -64 unit
   offsets and switch the runner from disabled to its alternate callback.
   An isolated Release fixture verified disabled input, delayed rearming and

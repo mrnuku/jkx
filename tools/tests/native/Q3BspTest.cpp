@@ -940,20 +940,22 @@ static void TestBaseCoolantHurt( ) {
 			   strstr( shutterMap, "\"no_touch\" \"1\"\n\"jkx_source_targetname\" \"danger_turret_2\"" ) != NULL,
 		   "Base danger shutter lost its native toggle, direction, speed or activation alias" );
 
-	mapScriptRunner_t turrets[ 2 ] = { };
+	mapScriptRunner_t turrets[ 3 ] = { };
 	turrets[ 0 ].sourceEntity	   = 1514;
 	turrets[ 1 ].sourceEntity	   = 1528;
-	for ( int i = 0; i < 2; ++i ) {
+	turrets[ 2 ].sourceEntity	   = 631;
+	for ( int i = 0; i < 3; ++i ) {
 		mapScriptRunner_t &turret  = turrets[ i ];
 		turret.ceilingTurret	   = true;
 		turret.inactive			   = true;
-		turret.ceilingTurretRadius = 1024;
-		turret.emplacedYaw		   = i == 0 ? 90 : 270;
+		turret.ceilingTurretRadius = i == 2 ? 825 : 1024;
+		turret.emplacedYaw		   = i == 1 ? 270 : 90;
 	}
 	memcpy( turrets[ 0 ].targetName, "danger_turret_2", sizeof( "danger_turret_2" ) );
 	memcpy( turrets[ 1 ].targetName, "danger_turret_3", sizeof( "danger_turret_3" ) );
+	memcpy( turrets[ 2 ].targetName, "turret2", sizeof( "turret2" ) );
 	settings.scriptRunners	   = turrets;
-	settings.scriptRunnerCount = 2;
+	settings.scriptRunnerCount = 3;
 	testFile_t turretOutput;
 	Check( WriteCollisionMap( bsp, 0, turretOutput, settings, report ), "Base ceiling turret map export failed" );
 	turretOutput.bytes.Append( 0 );
@@ -968,6 +970,10 @@ static void TestBaseCoolantHurt( ) {
 			strstr( turretMap, "\"jkx_source_targetname\" \"danger_turret_3\"\n\"jkx_turret_start_off\" "
 							   "\"1\"\n\"angle\" \"270\"\n\"jkx_turret_radius\" \"1024\"" ) != NULL,
 		"Base ceiling turret groups lost original aliases, start state, radius or orientation" );
+	Check( strstr( turretMap, "\"classname\" \"jkx_ceiling_turret\"\n\"name\" \"q3_ceiling_turret_631\"" ) != NULL &&
+			   strstr( turretMap, "\"jkx_source_targetname\" \"turret2\"\n\"jkx_turret_start_off\" \"1\"\n"
+								  "\"angle\" \"90\"\n\"jkx_turret_radius\" \"825\"" ) != NULL,
+		   "Base passage turret lost its delayed relay alias or authored radius" );
 	settings.scriptRunnerCount = 1;
 
 	mapScriptRunner_t crystalGuard		  = { };
