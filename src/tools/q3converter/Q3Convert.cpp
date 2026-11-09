@@ -2622,7 +2622,7 @@ static bool ExportMap( const bspView_t &bsp, const unsigned char *sourceBytes, i
 					   int surfaceLightCount = 0, bool groupPoints = false, campaignRunners_t *campaign = NULL,
 					   const procAreaView_t *projectorAreas = NULL, uint32_t projectorMapCRC = 0,
 					   bool inlineWorld = false, bool bakeOnlyPoints = false,
-					   const worldTriangleTrace_t *projectorTriangles = NULL ) {
+					   const worldTriangleTrace_t *worldTriangles = NULL ) {
 	entitySettings_t entitySettings;
 	entitySettings.limits.maximumReferences = remainingWork;
 	if ( extraHeld >= entitySettings.limits.memoryLimit ) {
@@ -2674,7 +2674,7 @@ static bool ExportMap( const bspView_t &bsp, const unsigned char *sourceBytes, i
 		settings.pointTrim		= pointTrim;
 		settings.spotTrim		= spotTrim;
 		settings.projectorAreas = projectorAreas;
-		settings.projectorTriangles = projectorTriangles;
+		settings.worldTriangles = worldTriangles;
 		settings.inlineWorld	= inlineWorld;
 		settings.bakeOnlyPoints = bakeOnlyPoints;
 	}
@@ -2832,8 +2832,9 @@ static bool ExportMap( const bspView_t &bsp, const unsigned char *sourceBytes, i
 		return false;
 	}
 	if ( pointTrim != NULL ) {
-		common->Printf( "q3Convert: trimmed %d point lights with %llu world-brush rays\n", mapReport.trimmedPointLights,
-						static_cast<unsigned long long>( mapReport.pointRays ) );
+		common->Printf( "q3Convert: trimmed %d point lights with %llu %s rays\n", mapReport.trimmedPointLights,
+						static_cast<unsigned long long>( mapReport.pointRays ),
+						worldTriangles != NULL ? "combined brush/triangle" : "world-brush" );
 	}
 	if ( groupPoints ) {
 		common->Printf( "q3Convert: assigned %d overlapping point lights to the subgroup\n",
@@ -3582,7 +3583,10 @@ static void ExportLitScene( const bspView_t &bsp, const unsigned char *bytes, in
 		}
 		if ( success ) {
 			triangleTrace = &worldTriangles;
-			common->Printf( "q3Convert: projector occlusion indexed %d opaque world triangles (%llu bytes)\n",
+			const char *traceRole = spotTrim != NULL || projectorProc != NULL
+										? ( pointTrim != NULL ? "point/projector" : "projector" )
+										: "point";
+			common->Printf( "q3Convert: %s occlusion indexed %d opaque world triangles (%llu bytes)\n", traceRole,
 							worldTriangles.TriangleCount( ),
 							static_cast<unsigned long long>( worldTriangles.MemoryBytes( ) ) );
 		} else {
@@ -5714,7 +5718,7 @@ void Convert_f( const idCmdArgs &args ) {
 	const bool trimPoints = trimBoth || ( trimOption && idStr::Icmp( args.Argv( 6 ), "trim-points" ) == 0 );
 	const bool trimSpots	= trimBoth || ( trimOption && idStr::Icmp( args.Argv( 6 ), "trim-spots" ) == 0 );
 	const bool validArgs =
-		( !baseExit || emitRunners ) && ( !trimWorldTriangles || trimSpots || areaTrim ) &&
+		( !baseExit || emitRunners ) && ( !trimWorldTriangles || trimPoints || trimSpots || areaTrim ) &&
 		( trimPoints || trimSpots || ( ( modelOnly || collision || scene || extract ) && argc == 5 ) ||
 		  ( scene && ( sceneArgc == 6 || ( sceneArgc == 7 && emitSurfaces ) ) ) || ( lightsInfo && argc == 3 ) ||
 		  ( fogInfo && argc == 4 ) || ( gridInfo && argc == 6 ) || ( gridWrite && argc == 5 ) );

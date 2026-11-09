@@ -662,7 +662,7 @@ int PointTrimSegments( const lightRaySettings_t &settings ) {
 
 bool TrimPointLight( const bspView_t &bsp, const bspModel_t &world, const retainedLight_t &light,
 					 const lightRaySettings_t &settings, const bspSettings_t &limits, uint64_t &remainingWork,
-					 pointLightBounds_t &out ) {
+					 pointLightBounds_t &out, const worldTriangleTrace_t *triangles ) {
 	out				   = pointLightBounds_t( );
 	const int segments = PointTrimSegments( settings );
 	if ( segments == 0 || !( light.nativeRadius > 0 && light.nativeRadius <= 4096 ) ) {
@@ -707,17 +707,27 @@ bool TrimPointLight( const bspView_t &bsp, const bspModel_t &world, const retain
 						out.rays = result.rays;
 						return true;
 					}
-					if ( hit.brush < 0 ) {
+					worldTriangleHit_t triangle;
+					if ( triangles != NULL && !triangles->Trace( start, end, -1, limits, remainingWork, triangle ) ) {
+						return false;
+					}
+					const bool	 triangleFirst = triangle.surface >= 0 && triangle.fraction < hit.fraction;
+					const double fraction	   = triangleFirst ? triangle.fraction : hit.fraction;
+					if ( fraction <= 0.01 / original ) {
+						out.rays = result.rays;
+						return true;
+					}
+					if ( hit.brush < 0 && !triangleFirst ) {
 						result.escapedFaces |= 1 << face;
 						++misses;
 					} else {
-						const double depth = hit.fraction * original;
+						const double depth = fraction * original;
 						nearest			   = depth < nearest ? depth : nearest;
 						furthest		   = depth > furthest ? depth : furthest;
 						++hits;
 					}
 					for ( int component = 0; component < 3; ++component ) {
-						const double distance = delta[ component ] * hit.fraction;
+						const double distance = delta[ component ] * fraction;
 						minimum[ component ]  = distance < minimum[ component ] ? distance : minimum[ component ];
 						maximum[ component ]  = distance > maximum[ component ] ? distance : maximum[ component ];
 					}

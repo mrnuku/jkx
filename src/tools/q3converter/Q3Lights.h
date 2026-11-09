@@ -128,7 +128,7 @@ struct lightSettings_t {
 int PointTrimSegments( const lightRaySettings_t &settings );
 bool TrimPointLight( const bspView_t &bsp, const bspModel_t &world, const retainedLight_t &light,
 					 const lightRaySettings_t &settings, const bspSettings_t &limits, uint64_t &remainingWork,
-					 pointLightBounds_t &out );
+					 pointLightBounds_t &out, const worldTriangleTrace_t *triangles = NULL );
 
 struct lightDiagnostic_t {
 	lightError_t error		   = LIGHT_OK;

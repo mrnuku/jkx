@@ -1466,6 +1466,47 @@ static void TestWorldTriangleOcclusion( ) {
 		   "triangle index ignored cancellation" );
 }
 
+static void TestPointTriangleOcclusion( ) {
+	fixture_t fixture;
+	PutInt( fixture.lumps[ LUMP_SHADERS ].Ptr( ) + 64, 0 );
+	unsigned char *vertices		= fixture.lumps[ LUMP_VERTICES ].Ptr( );
+	const float	   xy[ 3 ][ 2 ] = { { -128, -128 }, { 256, -128 }, { -128, 256 } };
+	for ( int i = 0; i < 3; ++i ) {
+		PutFloat( vertices + i * 80, xy[ i ][ 0 ] );
+		PutFloat( vertices + i * 80 + 4, xy[ i ][ 1 ] );
+		PutFloat( vertices + i * 80 + 8, 20 );
+	}
+	const idList<unsigned char> bytes = fixture.Build( );
+	bspView_t					bsp;
+	bspModel_t					world;
+	if ( !bsp.Open( bytes.Ptr( ), bytes.Num( ) ) || !bsp.ReadModel( 0, world ) ) {
+		Check( false, "point triangle fixture could not open" );
+		return;
+	}
+	const geometrySettings_t settings;
+	uint64_t				 work = settings.limits.maximumReferences;
+	worldTriangleTrace_t	 trace;
+	bool					 opaque[] = { true };
+	Check( trace.Build( bsp, opaque, 1, settings, work ) && trace.TriangleCount( ) == 1,
+		   "point triangle fixture did not index the non-brush ceiling" );
+	retainedLight_t light;
+	light.nativeRadius = 40;
+	lightRaySettings_t rays;
+	rays.spacing = 32;
+	pointLightBounds_t bounds;
+	Check( TrimPointLight( bsp, world, light, rays, settings.limits, work, bounds ) && !bounds.trimmed,
+		   "brush-only trim changed a light without a solid brush" );
+	Check( TrimPointLight( bsp, world, light, rays, settings.limits, work, bounds, &trace ) && bounds.trimmed &&
+			   bounds.radius[ 0 ] == 40 && bounds.radius[ 1 ] == 40 && bounds.radius[ 2 ] == 34 &&
+			   bounds.origin[ 2 ] == -6 && bounds.center[ 2 ] == 6 && ( bounds.escapedFaces & 16 ) != 0 &&
+			   ( bounds.escapedFaces & 32 ) == 0,
+		   "triangle-only ceiling failed to trim one side with a fixed emitter and retained escapes" );
+	opaque[ 0 ] = false;
+	Check( trace.Build( bsp, opaque, 1, settings, work ) &&
+			   TrimPointLight( bsp, world, light, rays, settings.limits, work, bounds, &trace ) && !bounds.trimmed,
+		   "ineligible material trimmed a point light" );
+}
+
 static void TestWorldRay( ) {
 	fixture_t	   fixture;
 	const int	   brushCount = 4;
@@ -1556,6 +1597,32 @@ static void TestWorldRay( ) {
 			   bounds.origin[ 0 ] == -8 && bounds.center[ 0 ] == 8 && ( bounds.escapedFaces & 2 ) == 0 &&
 			   ( bounds.escapedFaces & 1 ) != 0,
 		   "point trim lost the emitter offset, wall margin or escaped bound" );
+	const float face[ 3 ][ 2 ]	 = { { -128, -128 }, { 256, -128 }, { -128, 256 } };
+	const float triangleDepths[] = { 20, 55 };
+	const float expectedRadii[]	 = { 46, 56 };
+	for ( int i = 0; i < 2; ++i ) {
+		unsigned char *vertices = fixture.lumps[ LUMP_VERTICES ].Ptr( );
+		for ( int vertex = 0; vertex < 3; ++vertex ) {
+			PutFloat( vertices + vertex * 80, triangleDepths[ i ] );
+			PutFloat( vertices + vertex * 80 + 4, face[ vertex ][ 0 ] );
+			PutFloat( vertices + vertex * 80 + 8, face[ vertex ][ 1 ] );
+		}
+		const idList<unsigned char> geometryBytes = fixture.Build( );
+		bspView_t					geometryBsp;
+		bspModel_t					geometryWorld;
+		worldTriangleTrace_t		geometryTrace;
+		const bool					materialEligibility[] = { true, false, false };
+		geometrySettings_t			geometrySettings;
+		uint64_t					geometryWork = geometrySettings.limits.maximumReferences;
+		Check( geometryBsp.Open( geometryBytes.Ptr( ), geometryBytes.Num( ) ) &&
+				   geometryBsp.ReadModel( 0, geometryWorld ) &&
+				   geometryTrace.Build( geometryBsp, materialEligibility, 3, geometrySettings, geometryWork ) &&
+				   TrimPointLight( geometryBsp, geometryWorld, light, settings, limits, geometryWork, bounds,
+								   &geometryTrace ) &&
+				   bounds.trimmed && bounds.radius[ 0 ] == expectedRadii[ i ] &&
+				   bounds.origin[ 0 ] + bounds.center[ 0 ] == light.origin[ 0 ],
+			   "point trim did not preserve the nearer of brush and triangle hits" );
+	}
 	light.protectedSource		= true;
 	const uint64_t previousWork = work;
 	Check( TrimPointLight( bsp, world, light, settings, limits, work, bounds ) && !bounds.trimmed && bounds.rays == 0 &&
@@ -3790,6 +3857,7 @@ int main( int argc, char **argv ) {
 	TestProjectorAreaSides( );
 	TestProjectorSourceWalls( );
 	TestWorldTriangleOcclusion( );
+	TestPointTriangleOcclusion( );
 	TestWorldRay( );
 	TestBaseCoolantHurt( );
 	TestBaseSecurityBinding( );

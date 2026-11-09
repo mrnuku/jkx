@@ -2577,6 +2577,14 @@ area meshes are outside the current import path.
   The bounded Raven BSP ray query now supplies nearest opaque world-brush
   hits for opt-in offline point-light trimming. Escaped faces keep their
   original extent, and native emitter offsets preserve authored positions.
+  Point-only conversion can also opt into the world-triangle index. Each ray
+  uses the nearer brush or triangle hit. Escapes retain the corresponding
+  original bounds, and trimming preserves the emitter and RGB values.
+  A matched retail Kejim Post export reduced the bounds of 150 of 279 point
+  lights relative to brush-only tracing. The other 129 bounds, all RGB values,
+  all spot and surface lights and the world mesh matched. The maximum emitter
+  displacement from output rounding was below 0.00001 units. This checks
+  conversion geometry. Runtime lighting and performance still need comparison.
   An opt-in spotlight depth pass fits axial or single-plane oblique caps
   through the same world query while retaining the authored aperture and aim.
   Opt-in world surface projectors use authored shader emission and image
