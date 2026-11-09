@@ -1360,6 +1360,11 @@ idTrigger_Hurt::Event_Touch
 */
 void idTrigger_Hurt::Event_Touch( idEntity *other, trace_t *trace ) {
 	const char *damage;
+	if ( spawnArgs.GetBool( "jkx_coolant_hurt" ) && gameLocal.world != NULL && !gameLocal.isMultiplayer &&
+		 idStr::Icmp( gameLocal.world->spawnArgs.GetString( "jkx_title" ), "jk2" ) == 0 &&
+		 ( other == NULL || !other->CanTakeDamage( ) || spawnArgs.GetBool( "jkx_inactive" ) ) ) {
+		return;
+	}
 
 // RAVEN BEGIN
 // kfuller: playeronly flag

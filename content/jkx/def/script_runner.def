@@ -19,3 +19,9 @@ entityDef jkx_damage_force_lightning {
 	"damage" "1"
 	"noArmor" "1"
 }
+
+entityDef jkx_damage_coolant {
+	"damage" "3"
+	"noDifficultyScale" "1"
+	"noDynamicProtection" "1"
+}

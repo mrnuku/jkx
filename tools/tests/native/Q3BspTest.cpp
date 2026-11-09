@@ -672,6 +672,45 @@ static void TestEntities( ) {
 		   "malformed/nonfinite entity numbers accepted" );
 }
 
+static void TestBaseCoolantHurt( ) {
+	fixture_t	   fixture;
+	unsigned char *planes = fixture.Allocate( LUMP_PLANES, 6 * 16 );
+	unsigned char *sides  = fixture.Allocate( LUMP_BRUSH_SIDES, 6 * 12 );
+	for ( int i = 0; i < 6; ++i ) {
+		PutFloat( planes + i * 16 + ( i / 2 ) * 4, ( i & 1 ) != 0 ? -1.0f : 1.0f );
+		PutFloat( planes + i * 16 + 12, 16.0f );
+		PutInt( sides + i * 12, i );
+		PutInt( sides + i * 12 + 8, -1 );
+	}
+	PutInt( fixture.Allocate( LUMP_BRUSHES, 12 ) + 4, 6 );
+	unsigned char *models = fixture.Allocate( LUMP_MODELS, 2 * 40 );
+	PutInt( models + 28, 1 );
+	PutInt( models + 40 + 36, 1 );
+	idList<unsigned char> bytes = fixture.Build( );
+	bspView_t			  bsp;
+	Check( bsp.Open( bytes.Ptr( ), bytes.Num( ) ), "Base coolant fixture source rejected" );
+	mapScriptRunner_t hazard  = { };
+	hazard.sourceEntity		  = 133;
+	hazard.triggerCoolantHurt = true;
+	hazard.triggerModel		  = 1;
+	hazard.wait				  = 1.0f;
+	memcpy( hazard.targetName, "c_hurt", sizeof( "c_hurt" ) );
+	mapSettings_t settings;
+	settings.jk2Campaign	   = true;
+	settings.scriptRunners	   = &hazard;
+	settings.scriptRunnerCount = 1;
+	testFile_t	output;
+	mapReport_t report;
+	Check( WriteCollisionMap( bsp, 0, output, settings, report ), "Base coolant hazard map export failed" );
+	output.bytes.Append( 0 );
+	const char *map = reinterpret_cast<const char *>( output.bytes.Ptr( ) );
+	Check( strstr( map, "\"classname\" \"trigger_hurt\"\n\"name\" \"q3_trigger_133\"" ) != NULL &&
+			   strstr( map, "\"jkx_source_targetname\" \"c_hurt\"" ) != NULL &&
+			   strstr( map, "\"on\" \"1\"\n\"delay\" \"1\"\n\"def_damage\" \"jkx_damage_coolant\"" ) != NULL &&
+			   strstr( map, "\"textures/common/trigmulti\"" ) != NULL,
+		   "Base coolant hazard must keep its alias, one-second damage interval and source brush" );
+}
+
 static void TestBaseSecurityBinding( ) {
 	fixture_t			  fixture;
 	idList<unsigned char> bytes = fixture.Build( );
@@ -2911,6 +2950,7 @@ int main( int argc, char **argv ) {
 	TestProjectorAreaSides( );
 	TestProjectorSourceWalls( );
 	TestWorldRay( );
+	TestBaseCoolantHurt( );
 	TestBaseSecurityBinding( );
 	TestCockpitSpeaker( );
 	TestCinematicLookPoint( );

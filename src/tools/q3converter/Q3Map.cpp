@@ -221,7 +221,9 @@ static bool WriteCampaignTrigger( const bspView_t &bsp, const mapScriptRunner_t 
 		report.error = MAP_BAD_INPUT;
 		return false;
 	}
-	out.Text( "{\n\"classname\" \"trigger_multiple\"\n\"name\" \"q3_trigger_" );
+	out.Text( "{\n\"classname\" \"" );
+	out.Text( trigger.triggerCoolantHurt ? "trigger_hurt" : "trigger_multiple" );
+	out.Text( "\"\n\"name\" \"q3_trigger_" );
 	out.Integer( trigger.sourceEntity );
 	out.Text( "\"\n\"model\" \"q3_trigger_" );
 	out.Integer( trigger.sourceEntity );
@@ -231,6 +233,13 @@ static bool WriteCampaignTrigger( const bspView_t &bsp, const mapScriptRunner_t 
 	out.Text( trigger.targetName );
 	out.Text( "\"\n\"jkx_source_script_targetname\" \"" );
 	out.Text( trigger.scriptTargetName );
+	if ( trigger.triggerCoolantHurt ) {
+		out.Text( "\"\n\"jkx_coolant_hurt\" \"1\"\n\"on\" \"1\"\n\"delay\" \"" );
+		out.Scalar( trigger.wait );
+		out.Text( "\"\n\"def_damage\" \"jkx_damage_coolant\"\n" );
+		return WriteCampaignBrushes( bsp, model, "textures/common/trigmulti", out, settings, report ) &&
+			   out.Text( "}\n" );
+	}
 	out.Text( "\"\n\"jkx_source_target\" \"" );
 	out.Text( trigger.relayTarget );
 	out.Text( "\"\n\"wait\" \"" );
