@@ -2671,6 +2671,10 @@ area meshes are outside the current import path.
   effects cannot contribute. The isolated JKX Release fixture verified
   entity and light exclusion and a successful six-probe bake. Full retail bake coverage
   and Vulkan runtime checks remain open.
+  The native retained-light writer can emit light entities independently of
+  world geometry. Release fixtures verify byte-identical light output with and
+  without bake-only points. Updating an existing map through this writer
+  remains open.
   See [retained-light evidence](q3-converter-retained-lights.md).
   Stage-less authored sky cubes now export through bounded JPEG/TGA decoding to
   native Q4 camera cubemaps, with face provenance and explicit fallback/failure

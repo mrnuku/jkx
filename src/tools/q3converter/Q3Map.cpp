@@ -691,6 +691,79 @@ static bool PrepareRetainedProjector( const bspView_t &bsp, const bspModel_t &mo
 	return true;
 }
 
+static bool WriteRetainedLights( const bspView_t &bsp, const bspModel_t &model, mapWriter_t &out,
+								 const mapSettings_t &settings, mapReport_t &report ) {
+	idList<pointLightBounds_t> groupedBounds;
+	idList<lightProjector_t>   groupedProjectors;
+	if ( settings.groupPoints ) {
+		const int count = settings.retainedLights->Count( );
+		if ( count > 4096 ||
+			 uint64_t( count + 16 ) * ( sizeof( pointLightBounds_t ) + sizeof( lightProjector_t ) ) >
+				 settings.geometry.limits.memoryLimit ||
+			 !SafePath( settings.surfaceLightPrefix ) ) {
+			report.error = MAP_GEOMETRY_ERROR;
+			return false;
+		}
+		groupedBounds.SetNum( count );
+		groupedProjectors.SetNum( count );
+		for ( int i = 0; i < count; ++i ) {
+			const retainedLight_t &light = *settings.retainedLights->Light( i );
+			if ( !PreparePointBounds( bsp, model, light, settings, report, groupedBounds[ i ] ) ||
+				 !PrepareRetainedProjector( bsp, model, light, settings, report, groupedProjectors[ i ] ) ) {
+				return false;
+			}
+		}
+		uint64_t work = settings.geometry.limits.maximumReferences - report.references;
+		if ( !GroupAuthoredLights( *settings.retainedLights, groupedProjectors, groupedBounds, settings.geometry.limits,
+								   work ) ) {
+			report.error = MAP_GEOMETRY_ERROR;
+			return false;
+		}
+		report.references = settings.geometry.limits.maximumReferences - work;
+	}
+	for ( int i = 0; i < settings.retainedLights->Count( ); ++i ) {
+		if ( !Poll( settings, report ) ) {
+			return false;
+		}
+		const retainedLight_t &light = *settings.retainedLights->Light( i );
+		pointLightBounds_t	   bounds;
+		if ( settings.groupPoints ) {
+			bounds = groupedBounds[ i ];
+			report.groupedAuthoredLights += bounds.parentEntity >= 0 ? 1 : 0;
+		} else if ( !PreparePointBounds( bsp, model, light, settings, report, bounds ) ) {
+			return false;
+		}
+		lightProjector_t projector;
+		if ( settings.groupPoints ) {
+			projector = groupedProjectors[ i ];
+		} else if ( !PrepareRetainedProjector( bsp, model, light, settings, report, projector ) ) {
+			return false;
+		}
+		const bool bakeOnly =
+			settings.bakeOnlyPoints && light.targetEntity < 0 && !light.protectedSource && !light.zeroContribution;
+		if ( !WriteRetainedLight( out, light, bounds, light.targetEntity >= 0 ? &projector : NULL,
+								  settings.surfaceLightPrefix, bakeOnly ) ) {
+			return false;
+		}
+		++report.retainedLights;
+		report.bakeOnlyPointLights += bakeOnly ? 1 : 0;
+	}
+	return true;
+}
+
+bool WriteRetainedMapLights( const bspView_t &bsp, idFile &file, const mapSettings_t &settings, mapReport_t &report ) {
+	report = mapReport_t( );
+	bspModel_t model;
+	if ( settings.retainedLights == NULL || !settings.retainedLights->IsValid( ) ||
+		 ( settings.surfaceSource != NULL && settings.surfaceSource != &bsp ) || !bsp.ReadModel( 0, model ) ||
+		 ( settings.bakeOnlyPoints && !SafePath( settings.surfaceLightPrefix ) ) ) {
+		report.error = MAP_BAD_INPUT;
+		return false;
+	}
+	mapWriter_t out( file, settings, report );
+	return WriteRetainedLights( bsp, model, out, settings, report );
+}
+
 bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, const mapSettings_t &settings,
 						mapReport_t &report ) {
 	report = mapReport_t( );
@@ -895,62 +968,8 @@ bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, cons
 		}
 		out.Text( "\"\n}\n" );
 	}
-	if ( settings.retainedLights != NULL ) {
-		idList<pointLightBounds_t> groupedBounds;
-		idList<lightProjector_t>   groupedProjectors;
-		if ( settings.groupPoints ) {
-			const int count = settings.retainedLights->Count( );
-			if ( count > 4096 ||
-				 uint64_t( count + 16 ) * ( sizeof( pointLightBounds_t ) + sizeof( lightProjector_t ) ) >
-					 settings.geometry.limits.memoryLimit ||
-				 !SafePath( settings.surfaceLightPrefix ) ) {
-				report.error = MAP_GEOMETRY_ERROR;
-				return false;
-			}
-			groupedBounds.SetNum( count );
-			groupedProjectors.SetNum( count );
-			for ( int i = 0; i < count; ++i ) {
-				const retainedLight_t &light = *settings.retainedLights->Light( i );
-				if ( !PreparePointBounds( bsp, model, light, settings, report, groupedBounds[ i ] ) ||
-					 !PrepareRetainedProjector( bsp, model, light, settings, report, groupedProjectors[ i ] ) ) {
-					return false;
-				}
-			}
-			uint64_t work = settings.geometry.limits.maximumReferences - report.references;
-			if ( !GroupAuthoredLights( *settings.retainedLights, groupedProjectors, groupedBounds,
-									   settings.geometry.limits, work ) ) {
-				report.error = MAP_GEOMETRY_ERROR;
-				return false;
-			}
-			report.references = settings.geometry.limits.maximumReferences - work;
-		}
-		for ( int i = 0; i < settings.retainedLights->Count( ); ++i ) {
-			if ( !Poll( settings, report ) ) {
-				return false;
-			}
-			const retainedLight_t &light = *settings.retainedLights->Light( i );
-			pointLightBounds_t	   bounds;
-			if ( settings.groupPoints ) {
-				bounds = groupedBounds[ i ];
-				report.groupedAuthoredLights += bounds.parentEntity >= 0 ? 1 : 0;
-			} else if ( !PreparePointBounds( bsp, model, light, settings, report, bounds ) ) {
-				return false;
-			}
-			lightProjector_t projector;
-			if ( settings.groupPoints ) {
-				projector = groupedProjectors[ i ];
-			} else if ( !PrepareRetainedProjector( bsp, model, light, settings, report, projector ) ) {
-				return false;
-			}
-			const bool bakeOnly =
-				settings.bakeOnlyPoints && light.targetEntity < 0 && !light.protectedSource && !light.zeroContribution;
-			if ( !WriteRetainedLight( out, light, bounds, light.targetEntity >= 0 ? &projector : NULL,
-									  settings.surfaceLightPrefix, bakeOnly ) ) {
-				return false;
-			}
-			++report.retainedLights;
-			report.bakeOnlyPointLights += bakeOnly ? 1 : 0;
-		}
+	if ( settings.retainedLights != NULL && !WriteRetainedLights( bsp, model, out, settings, report ) ) {
+		return false;
 	}
 	for ( int i = 0; i < settings.surfaceLightCount; ++i ) {
 		if ( !Poll( settings, report ) ) {
