@@ -293,17 +293,19 @@ def main() -> int:
             archive.writestr(f"sound/movers/doors/{cue_name}.wav", door_wav)
         archive.writestr("scripts/fixture/runner_ok.ibi", b"IBI\0" + struct.pack("<f", 1.57) +
                          struct.pack("<IIBII", 30, 1, 0, 4, len(value)) + value + cue + cue)
-        message = b"counter fixture\0"
-        archive.writestr("scripts/fixture/counter.ibi", b"IBI\0" + struct.pack("<f", 1.57) +
-                         struct.pack("<IIBII", 29, 1, 0, 4, len(message)) + message)
-        message = b"JKX_NAMED_NPC_TRIGGER\0"
-        archive.writestr("scripts/fixture/npc_arrived.ibi", b"IBI\0" + struct.pack("<f", 1.57) +
-                         struct.pack("<IIBII", 29, 1, 0, 4, len(message)) + message)
         def string_block(opcode, *values):
             fields = [value.encode() + b"\0" for value in values]
             return struct.pack("<IIB", opcode, len(fields), 0) + b"".join(
                 struct.pack("<II", 4, len(field)) + field for field in fields)
 
+        message = b"counter fixture\0"
+        archive.writestr("scripts/fixture/counter.ibi", b"IBI\0" + struct.pack("<f", 1.57) +
+                         struct.pack("<IIBIIf", 43, 2, 0, 6, 4, 6)
+                         + string_block(43, "fixture_global")[9:] + string_block(26, "fixture_global", "2")
+                         + struct.pack("<IIBII", 29, 1, 0, 4, len(message)) + message)
+        message = b"JKX_NAMED_NPC_TRIGGER\0"
+        archive.writestr("scripts/fixture/npc_arrived.ibi", b"IBI\0" + struct.pack("<f", 1.57) +
+                         struct.pack("<IIBII", 29, 1, 0, 4, len(message)) + message)
         voice_pcm = struct.pack("<hh", 3000, -3000) * (44100 * 15 // 2)
         voice_wav = struct.pack("<4sI8sIHHIIHH4sI", b"RIFF", 36 + len(voice_pcm), b"WAVEfmt ", 16,
                                 1, 1, 44100, 88200, 2, 16, b"data", len(voice_pcm)) + voice_pcm
@@ -311,6 +313,8 @@ def main() -> int:
         for phase in ("opening", "opened", "closed"):
             message = f"JKX_DOOR_{phase.upper()}_TARGET".encode() + b"\0"
             body = struct.pack("<IIBII", 29, 1, 0, 4, len(message)) + message
+            if phase == "opening":
+                body = string_block(26, "fixture_global", "+3.5") + body
             if phase == "closed":
                 task = b"fixture_task\0"
                 declaration, dispatch, join = (
@@ -858,6 +862,12 @@ void main() {{
     if (opened_z - closed_z >= 31 && opened_z - closed_z <= 33) {{
         sys.println("JKX_DOOR_AUTHORED_TRAVEL");
     }}
+    if ($player1.jkxGetFloatVar("fixture_global") == 5.5 &&
+        $player1.jkxFloatVar("Fixture_Global", 0, 0) &&
+        $player1.jkxGetFloatVar("Fixture_Global") == 0 &&
+        $player1.jkxGetFloatVar("fixture_global") == 5.5) {{
+        sys.println("JKX_ICARUS_FLOAT_SHARED_AND_CASE_SENSITIVE");
+    }}
     $player1.setOrigin('-80 88 2');
     sys.wait(0.2);
     $player1.setOrigin('0 -88 2');
@@ -914,6 +924,8 @@ void main() {{
         raise AssertionError("The compiled trigger did not reject wrong facing or dispatch its callback once")
     if "JKX_USABLE_INITIAL" not in lines or "JKX_SWITCH_TOGGLED_AND_UNLOCKED" not in lines:
         raise AssertionError("The native switch did not toggle both panels and unlock its door without opening it")
+    if "JKX_ICARUS_FLOAT_SHARED_AND_CASE_SENSITIVE" not in lines:
+        raise AssertionError("Translated float variable did not survive callback boundaries or preserve case")
     if "JKX_NAVGOAL_NATIVE_POSITION" not in lines:
         raise AssertionError("The native map did not spawn the hidden navigation marker at the authored origin")
     if "JKX_DOOR_AUTHORED_TRAVEL" not in lines:

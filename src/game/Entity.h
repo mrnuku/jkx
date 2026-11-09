@@ -628,6 +628,8 @@ protected:
 	void Event_JKXUse( const char *target, const char *source );
 	void Event_JKXRemove( const char *target, const char *source );
 	void Event_JKXNavGoalUnsupported( const char *goalName );
+	void Event_JKXFloatVar( const char *name, int operation, float value );
+	void Event_JKXGetFloatVar( const char *name );
 	void Event_JKXAffect( const char *target, const char *callback, const char *source );
 	void					Event_NumTargets( void );
 	void					Event_GetTarget( float index );
