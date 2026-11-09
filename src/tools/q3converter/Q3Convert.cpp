@@ -6,6 +6,7 @@
 #include "Q3Proc.h"
 #include "Q3Lights.h"
 #include "Q3LightLayout.h"
+#include "Q3BespinReceivers.h"
 #include "Q3TriangleTrace.h"
 #include "Q3SourceGrid.h"
 #include "Q3SourceGridWrite.h"
@@ -7049,7 +7050,7 @@ static bool PublishBespinLightLayout( const char *inputStem, const char *outputS
 
 static void CheckBespinLightLayout( const char *profilePath, const bspView_t &bsp, const idList<unsigned char> &source,
 									bspSettings_t limits, const char *inputStem, const char *outputStem,
-									bool recipeOnly ) {
+									bool recipeOnly, int receiverCount ) {
 	const char retailHash[] = "8215efa398336f6413ef9708a46cacac974bff15a65a031fee9ebb87290f7060";
 	char	   hash[ 65 ];
 	HashSourceBytes( source, hash );
@@ -7088,6 +7089,22 @@ static void CheckBespinLightLayout( const char *profilePath, const bspView_t &bs
 		common->Printf( "q3Convert: validated Bespin recipe (group %g, budget %d, coverage %.3f, shadowless %.3f)\n",
 						double( recipe.groupDistance ), recipe.maxDirect, double( recipe.coverage ),
 						double( recipe.shadowless ) );
+		if ( receiverCount > 0 ) {
+			geometrySettings_t geometry;
+			geometry.limits = limits;
+			// The sampler accounts for the BSP itself, while the recipe text remains live.
+			geometry.limits.memoryLimit += source.Num( );
+			uint64_t				 work = geometry.limits.maximumReferences;
+			idList<bespinReceiver_t> receivers;
+			geometryDiagnostic_t	 sampled;
+			if ( !SampleBespinReceivers( bsp, NULL, 0, receiverCount, geometry, work, receivers, sampled ) ) {
+				common->Warning( "q3Convert: Bespin receiver sampling failed (error %d, surface %d)",
+								 int( sampled.error ), sampled.sourceIndex );
+				return;
+			}
+			common->Printf( "q3Convert: sampled %d Bespin receivers (%llu references)\n", receivers.Num( ),
+							static_cast<unsigned long long>( sampled.referencesProcessed ) );
+		}
 		return;
 	}
 	bespinLightLayout_t layout;
@@ -7550,8 +7567,8 @@ void Convert_f( const idCmdArgs &args ) {
 		( trimPoints || trimSpots || ( ( modelOnly || collision || scene || extract ) && argc == 5 ) ||
 		  ( scene && ( sceneArgc == 6 || ( sceneArgc == 7 && emitSurfaces ) ) ) || ( lightsInfo && argc == 3 ) ||
 		  ( fogInfo && argc == 4 ) || ( gridInfo && argc == 6 ) || ( gridWrite && argc == 5 ) ||
-		  ( ( layoutCheck || recipeCheck ) && argc == 4 ) || ( layoutRefresh && argc == 6 ) ||
-		  ( lightRefresh && ( refreshTrimEnd == 5 || refreshTrim ) ) ||
+		  ( layoutCheck && argc == 4 ) || ( recipeCheck && ( argc == 4 || argc == 5 ) ) ||
+		  ( layoutRefresh && argc == 6 ) || ( lightRefresh && ( refreshTrimEnd == 5 || refreshTrim ) ) ||
 		  ( surfaceRefresh && ( surfaceRefreshDepthEnd == 6 || surfaceRefreshDepth ) &&
 			( !surfaceRefreshTriangles || surfaceRefreshDepth || surfaceRefreshAreas ) ) );
 	if ( !validArgs ) {
@@ -7601,7 +7618,8 @@ void Convert_f( const idCmdArgs &args ) {
 		common->Printf( "q3Convert icarus-translate <retail base directory> <logical IBI member> <output stem>\n" );
 		common->Printf( "q3Convert lights-info <OS BSP path>\n" );
 		common->Printf( "q3Convert light-layout-check <retail JK2 ffa_bespin BSP path> <JSON profile path>\n" );
-		common->Printf( "q3Convert light-layout-recipe-check <retail JK2 ffa_bespin BSP path> <JSON recipe path>\n" );
+		common->Printf( "q3Convert light-layout-recipe-check <retail JK2 ffa_bespin BSP path> <JSON recipe path> "
+						"[receiver count]\n" );
 		common->Printf( "q3Convert light-layout-refresh <retail JK2 ffa_bespin BSP path> <JSON profile path> <input "
 						"stem> <output stem>\n" );
 		common->Printf( "q3Convert surface-refresh <OS BSP path> <input stem> <output stem> <retail base directory> "
@@ -7664,9 +7682,15 @@ void Convert_f( const idCmdArgs &args ) {
 		return;
 	}
 	if ( layoutCheck || recipeCheck || layoutRefresh ) {
+		int receiverCount = 0;
+		if ( recipeCheck && argc == 5 &&
+			 ( !ModelIndex( args.Argv( 4 ), 8193, receiverCount ) || receiverCount == 0 ) ) {
+			common->Warning( "q3Convert: Bespin receiver count must be between 1 and 8192" );
+			return;
+		}
 		CheckBespinLightLayout( args.Argv( 3 ), bsp, bytes, settings.geometry.limits,
 								layoutRefresh ? args.Argv( 4 ) : NULL, layoutRefresh ? args.Argv( 5 ) : NULL,
-								recipeCheck );
+								recipeCheck, receiverCount );
 		return;
 	}
 	if ( lightRefresh ) {

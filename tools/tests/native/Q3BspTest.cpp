@@ -2,6 +2,7 @@
 #include "src/tools/q3converter/Q3SourceGrid.h"
 #include "src/tools/q3converter/Q3Proc.h"
 #include "src/tools/q3converter/Q3Geometry.h"
+#include "src/tools/q3converter/Q3BespinReceivers.h"
 #include "src/tools/q3converter/Q3TriangleTrace.h"
 #include "src/tools/q3converter/Q3Lwo.h"
 #include "src/tools/q3converter/Q3Md3.h"
@@ -267,6 +268,52 @@ static void TestTreeAndBudgets( ) {
 	ExpectError( fixture.Build( ), BSP_BAD_TREE, "disconnected node" );
 	PutInt( nodes + 4, int32_t( 0x80000000u ) );
 	ExpectError( fixture.Build( ), BSP_BAD_REFERENCE, "minimum-int child" );
+}
+
+static void TestBespinReceivers( ) {
+	fixture_t fixture;
+	PutInt( fixture.lumps[ LUMP_SHADERS ].Ptr( ) + 64, 0 );
+	unsigned char *vertices = fixture.lumps[ LUMP_VERTICES ].Ptr( );
+	PutFloat( vertices + 160, 0 );
+	PutFloat( vertices + 164, 1 );
+	for ( int i = 0; i < 3; ++i ) {
+		PutFloat( vertices + i * 80 + 60, -1.0f );
+	}
+	const idList<unsigned char> bytes = fixture.Build( );
+	bspView_t					bsp;
+	Check( bsp.Open( bytes.Ptr( ), bytes.Num( ) ), "receiver fixture BSP was rejected" );
+	geometrySettings_t		 settings;
+	geometryDiagnostic_t	 diagnostic;
+	idList<bespinReceiver_t> first;
+	idList<bespinReceiver_t> second;
+	uint64_t				 work = settings.limits.maximumReferences;
+	Check( SampleBespinReceivers( bsp, NULL, 0, 64, settings, work, first, diagnostic ) &&
+			   SampleBespinReceivers( bsp, NULL, 0, 64, settings, work, second, diagnostic ) && first.Num( ) == 64 &&
+			   second.Num( ) == 64 && diagnostic.referencesProcessed > 64,
+		   "deterministic receiver fixture failed to sample its only triangle" );
+	for ( int i = 0; i < first.Num( ) && i < second.Num( ); ++i ) {
+		const bespinReceiver_t &a = first[ i ];
+		const bespinReceiver_t &b = second[ i ];
+		Check( a.sourceSurface == 0 && a.normal[ 2 ] == -1 && a.position[ 2 ] == 0 && a.position[ 0 ] >= 0 &&
+				   a.position[ 1 ] >= 0 && a.position[ 0 ] + a.position[ 1 ] <= 1 &&
+				   memcmp( a.position, b.position, sizeof( a.position ) ) == 0 &&
+				   memcmp( a.normal, b.normal, sizeof( a.normal ) ) == 0,
+			   "receiver sample changed placement, source or authored normal" );
+	}
+	const bool omit[] = { false };
+	Check( !SampleBespinReceivers( bsp, omit, 1, 64, settings, work, first, diagnostic ) && first.Num( ) == 0,
+		   "receiver filter included an ineligible triangle" );
+	Check( !SampleBespinReceivers( bsp, omit, 0, 64, settings, work, first, diagnostic ) &&
+			   diagnostic.error == GEOMETRY_BAD_SETTINGS,
+		   "receiver sampler accepted a mismatched eligibility table" );
+	work = 1;
+	Check( !SampleBespinReceivers( bsp, NULL, 0, 64, settings, work, first, diagnostic ) &&
+			   diagnostic.error == GEOMETRY_WORK_LIMIT,
+		   "receiver sampler exceeded the shared work budget" );
+	settings.limits.memoryLimit = bytes.Num( );
+	Check( !SampleBespinReceivers( bsp, NULL, 0, 64, settings, work, first, diagnostic ) &&
+			   diagnostic.error == GEOMETRY_MEMORY_LIMIT,
+		   "receiver sampler exceeded the shared memory budget" );
 }
 
 static void TestSurfaceGeometry( ) {
@@ -4709,6 +4756,7 @@ int main( int argc, char **argv ) {
 	TestReferencesAndLighting( );
 	TestTreeAndBudgets( );
 	TestSurfaceGeometry( );
+	TestBespinReceivers( );
 	TestPatchGeometry( );
 	TestSpriteExport( );
 	TestCollisionGeometry( );
