@@ -7,6 +7,12 @@ entityDef jkx_cinematic_actor_spawner {
 	"noclipmodel" "1"
 }
 
+entityDef jkx_cinematic_hand_prop {
+	"spawnclass" "idAnimatedEntity"
+	"noclipmodel" "1"
+	"solid" "0"
+}
+
 entityDef jkx_relay {
 	"spawnclass" "idTarget_JKXRelay"
 }

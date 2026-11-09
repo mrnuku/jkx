@@ -25,6 +25,14 @@
 #include "../../imagetools/ImageTools.h"
 
 namespace q3converter {
+static const char *const CINEMATIC_HAND_DEFS	 = "def/jkx_cinematic_hand_props.def";
+static const char *const CINEMATIC_COMLINK_MODEL = "models/q3convert/jkx_cinematic_comlink.md5mesh";
+static const char *const CINEMATIC_CRYSTAL_MODEL = "models/q3convert/jkx_cinematic_crystal.md5mesh";
+
+static bool HaveCinematicHandProp( const char *model ) {
+	return fileSystem->ReadFile( CINEMATIC_HAND_DEFS, NULL ) > 0 && fileSystem->ReadFile( model, NULL ) > 0;
+}
+
 static int CompareArchiveNames( const idStr *a, const idStr *b ) {
 	const int order = idStr::Icmp( a->c_str( ), b->c_str( ) );
 	return order != 0 ? order : idStr::Cmp( a->c_str( ), b->c_str( ) );
@@ -1799,7 +1807,10 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 				}
 				work -= scriptWork;
 			}
-			idStr::Copynz( runner.actorSpawnDef, definition, sizeof( runner.actorSpawnDef ) );
+			const char *spawnDefinition = kyleActor && HaveCinematicHandProp( CINEMATIC_COMLINK_MODEL )
+											  ? "jkx_cinematic2_kyle_with_props"
+											  : definition;
+			idStr::Copynz( runner.actorSpawnDef, spawnDefinition, sizeof( runner.actorSpawnDef ) );
 			runners.entries.Append( runner );
 			++cinematicActorCount;
 			continue;
@@ -2521,6 +2532,14 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 			 !assets.Find( path, reference ) || !assets.Read( reference, bytes, 1024u * 1024u ) ) {
 			common->Warning( "q3Convert: deferred runner entity %d (unsupported flags or unavailable callback '%s')",
 							 index, callback );
+			++deferredCallback;
+			continue;
+		}
+		const bool cinematic2 = index == 115 && path.Icmp( "scripts/cinematics/cinematic2.ibi" ) == 0;
+		const bool cinematic3 = index == 1470 && path.Icmp( "scripts/cinematics/cinematic3.ibi" ) == 0;
+		if ( ( cinematic2 && !HaveCinematicHandProp( CINEMATIC_COMLINK_MODEL ) ) ||
+			 ( cinematic3 && !HaveCinematicHandProp( CINEMATIC_CRYSTAL_MODEL ) ) ) {
+			common->Warning( "q3Convert: deferred runner %d (missing native cinematic hand prop bundle)", index );
 			++deferredCallback;
 			continue;
 		}
@@ -4814,12 +4833,14 @@ static void ExportSkeletal( const char *base, const char *meshMember, const char
 			return;
 		}
 	}
-	if ( stem == NULL ) {
-		InspectSkeletalTags( mesh, skeleton );
-		return;
-	}
 	if ( attachment != NULL && !ReadSkeletalAttachment( mesh, skeleton, *attachment ) ) {
 		common->Warning( "q3Convert: invalid attachment '%s' in '%s'", attachment->tagName, meshMember );
+		return;
+	}
+	if ( stem == NULL ) {
+		if ( attachment == NULL ) {
+			InspectSkeletalTags( mesh, skeleton );
+		}
 		return;
 	}
 	int namedRange[ 3 ];
@@ -4957,6 +4978,73 @@ static void ExportJK2BridgeActors( const char *base ) {
 		fileSystem->RemoveFileChecked( owned[ i ] );
 	}
 	common->Warning( "q3Convert: JK2 bridge actor export failed; incomplete owned outputs removed" );
+}
+
+static void ExportJK2CinematicHandProps( const char *base ) {
+	const idStr output = CINEMATIC_HAND_DEFS;
+	if ( fileSystem->ReadFile( output, NULL ) >= 0 || fileSystem->ReadFile( output + ".pending", NULL ) >= 0 ) {
+		common->Warning( "q3Convert: JK2 cinematic hand prop bundle already exists" );
+		return;
+	}
+
+	struct handPropBinding_t {
+		const char *actor;
+		const char *mesh;
+		const char *tag;
+		const char *joint;
+		const char *hand;
+		const char *prop;
+		const char *model;
+	};
+
+	const handPropBinding_t bindings[] = {
+		{ "jkx_cinematic2_kyle", "models/players/kyle/model.glm", "*l_hand", "lhand", "left", "comlink",
+		  "jkx_cinematic_comlink_prop_model" },
+		{ "jkx_cinematic3_kyle", "models/players/kyle/model.glm", "*r_hand", "rhang_tag_bone", "right", "crystal",
+		  "jkx_cinematic_crystal_prop_model" },
+		{ "jkx_cinematic3_mon_mothma", "models/players/monmothma/model.glm", "*r_hand", "rhang_tag_bone", "right",
+		  "crystal", "jkx_cinematic_crystal_prop_model" },
+	};
+	const char *const skeleton = "models/players/_humanoid/_humanoid.gla";
+	idStr			  definitions =
+		"model jkx_cinematic_comlink_prop_model\n{\nmesh models/q3convert/jkx_cinematic_comlink.md5mesh\n}\n"
+		"model jkx_cinematic_crystal_prop_model\n{\nmesh models/q3convert/jkx_cinematic_crystal.md5mesh\n}\n";
+	for ( int i = 0; i < int( sizeof( bindings ) / sizeof( bindings[ 0 ] ) ); ++i ) {
+		const handPropBinding_t &binding	= bindings[ i ];
+		skeletalAttachment_t	 attachment = { binding.tag, idStr( ), vec3_origin, ang_zero };
+		ExportSkeletal( base, binding.mesh, skeleton, NULL, NULL, NULL, NULL, 0.0f, false, NULL, &attachment );
+		if ( attachment.joint.Icmp( binding.joint ) != 0 ) {
+			common->Warning( "q3Convert: missing or mismatched Raven hand tag %s on %s", binding.tag, binding.mesh );
+			return;
+		}
+		char declaration[ 1024 ];
+		idStr::snPrintf( declaration, sizeof( declaration ),
+						 "entityDef %s_with_props\n{\n\"inherit\" \"%s\"\n\"jkx_cinematic_hand_props\" \"1\"\n"
+						 "\"jkx_cinematic_hand_%s_joint\" \"%s\"\n"
+						 "\"jkx_cinematic_hand_%s_offset\" \"%s\"\n"
+						 "\"jkx_cinematic_hand_%s_angles\" \"%s\"\n"
+						 "\"jkx_cinematic_%s_model\" \"%s\"\n}\n",
+						 binding.actor, binding.actor, binding.hand, attachment.joint.c_str( ), binding.hand,
+						 attachment.offset.ToString( 9 ), binding.hand, attachment.angles.ToString( 9 ), binding.prop,
+						 binding.model );
+		definitions += declaration;
+	}
+	idList<idStr> owned;
+	ExportSkeletal( base, "models/map_objects/cinematics/comlink.glm", "*default", "jkx_cinematic_comlink", NULL, NULL,
+					"-", 0.0f, false, &owned );
+	if ( owned.Num( ) > 0 ) {
+		const int previous = owned.Num( );
+		ExportSkeletal( base, "models/map_objects/cinematics/crystal.glm", "*default", "jkx_cinematic_crystal", NULL,
+						NULL, "-", 0.0f, false, &owned );
+		if ( owned.Num( ) > previous && PublishGeneratedFile( output, definitions.c_str( ), definitions.Length( ) ) ) {
+			common->Printf( "q3Convert: exported JK2 cinematic hand props and three authored hand bindings\n" );
+			return;
+		}
+	}
+	for ( int i = 0; i < owned.Num( ); ++i ) {
+		fileSystem->RemoveFileChecked( owned[ i ] );
+	}
+	common->Warning( "q3Convert: cinematic hand prop export failed; incomplete owned outputs removed" );
 }
 
 static void ExportJK2Cinematic2Actors( const char *base ) {
@@ -5782,6 +5870,10 @@ void Convert_f( const idCmdArgs &args ) {
 		ExportJK2ShuttleGuards( args.Argv( 2 ) );
 		return;
 	}
+	if ( args.Argc( ) == 3 && idStr::Icmp( args.Argv( 1 ), "jk2-cinematic-hand-props" ) == 0 ) {
+		ExportJK2CinematicHandProps( args.Argv( 2 ) );
+		return;
+	}
 	if ( args.Argc( ) == 3 && idStr::Icmp( args.Argv( 1 ), "jk2-cinematic2-actors" ) == 0 ) {
 		ExportJK2Cinematic2Actors( args.Argv( 2 ) );
 		return;
@@ -5925,6 +6017,7 @@ void Convert_f( const idCmdArgs &args ) {
 		common->Printf( "q3Convert sound <retail base directory> <logical sample> <output stem>\n" );
 		common->Printf( "q3Convert roq <retail base directory> <video member> <output stem>\n" );
 		common->Printf( "q3Convert jk2-crawl <retail base directory>\n" );
+		common->Printf( "q3Convert jk2-cinematic-hand-props <retail base directory>\n" );
 		common->Printf( "q3Convert jk2-cinematic2-actors <retail base directory>\n" );
 		common->Printf( "q3Convert jk2-bridge-actors <retail base directory>\n" );
 		common->Printf( "q3Convert jk2-shuttle-guards <retail base directory>\n" );

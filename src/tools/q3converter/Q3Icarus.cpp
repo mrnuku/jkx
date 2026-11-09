@@ -994,6 +994,53 @@ static bool FormatObjective( const icarusView_t &script, const icarusInstruction
 	return true;
 }
 
+static bool FormatCinematicHandProp( const icarusView_t &script, const icarusInstruction_t &instruction,
+									 const char *field, const scriptBlock_t *blocks, int count, char ( &line )[ 384 ],
+									 bool taskBody ) {
+	if ( field == NULL || instruction.memberCount != 2 ) {
+		return false;
+	}
+	const bool addLeft	   = AsciiEqual( field, "set_addlhandbolt_model" );
+	const bool addRight	   = AsciiEqual( field, "set_addrhandbolt_model" );
+	const bool removeRight = AsciiEqual( field, "set_removerhandbolt_model" );
+	if ( !addLeft && !addRight && !removeRight ) {
+		return false;
+	}
+	const scriptBlock_t *receiver = NULL;
+	for ( int i = 0; i < count; ++i ) {
+		const scriptBlock_t &block = blocks[ i ];
+		if ( block.opcode == ICARUS_AFFECT && instruction.offset >= block.begin && instruction.offset < block.end &&
+			 ( receiver == NULL || block.begin > receiver->begin ) ) {
+			receiver = &block;
+		}
+	}
+	if ( receiver == NULL ) {
+		return false;
+	}
+	icarusMember_t operand;
+	if ( !script.ReadMember( instruction, 1, operand ) || operand.Text( ) == NULL ) {
+		return false;
+	}
+	const char *prop = NULL;
+	if ( addLeft && AsciiEqual( receiver->name, "cinematic2_kyle" ) &&
+		 AsciiEqual( operand.Text( ), "models/map_objects/cinematics/comlink.glm" ) ) {
+		prop = "comlink";
+	}
+	if ( AsciiEqual( receiver->name, "cinematic3_kyle" ) || AsciiEqual( receiver->name, "cinematic3_mon_mothma" ) ) {
+		if ( addRight && AsciiEqual( operand.Text( ), "models/map_objects/cinematics/crystal.glm" ) ) {
+			prop = "crystal";
+		} else if ( removeRight && AsciiEqual( operand.Text( ), "null" ) ) {
+			prop = "none";
+		}
+	}
+	if ( prop == NULL ) {
+		return false;
+	}
+	idStr::snPrintf( line, sizeof( line ), "\tif ( !owner.jkxCinematicHandProp( %d, \"%s\" ) ) { return%s; }\n",
+					 addLeft ? 0 : 1, prop, taskBody ? " 0" : "" );
+	return true;
+}
+
 static bool FormatCrystalProperty( const icarusView_t &script, const icarusInstruction_t &instruction,
 								   const char *field, const scriptBlock_t *blocks, int count, char ( &line )[ 384 ],
 								   bool taskBody ) {
@@ -1607,6 +1654,7 @@ static bool WriteIcarusBody( const icarusView_t &script, const char *stem, idFil
 			} else if ( !FormatActorSet( script, instruction, fieldName, line, taskBody ) &&
 						!FormatBrushSet( script, instruction, fieldName, line, taskBody ) &&
 						!FormatCrystalProperty( script, instruction, fieldName, blocks, count, line, taskBody ) &&
+						!FormatCinematicHandProp( script, instruction, fieldName, blocks, count, line, taskBody ) &&
 						!FormatObjective( script, instruction, fieldName, line, taskBody ) &&
 						!FormatLookTarget( script, instruction, fieldName, line, taskBody ) &&
 						!FormatCameraGroupSet( script, instruction, fieldName, line, taskBody ) &&
@@ -1768,6 +1816,8 @@ static bool WriteIcarusLinkedScript( const icarusView_t &script, const char *ste
 					   "scriptEvent float jkxStartRoff( float clip );\n"
 					   "scriptEvent float jkxRoffStatus( float token );\n"
 					   "scriptEvent float jkxCrystalProperty( float property, float value );\n#endif\n"
+					   "#ifndef JKX_NATIVE_CINEMATIC_HAND_PROP_EVENT\n#define JKX_NATIVE_CINEMATIC_HAND_PROP_EVENT\n"
+					   "scriptEvent float jkxCinematicHandProp( float hand, string prop );\n#endif\n"
 					   "#ifndef JKX_NATIVE_REMOVE_EVENT\n#define JKX_NATIVE_REMOVE_EVENT\n"
 					   "scriptEvent void jkxRemove( string target, string source );\n#endif\n"
 					   "#ifndef JKX_NATIVE_FLOAT_VAR_EVENT\n#define JKX_NATIVE_FLOAT_VAR_EVENT\n"

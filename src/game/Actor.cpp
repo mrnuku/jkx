@@ -329,6 +329,7 @@ const idEventDef AI_HasEnemies( "hasEnemies", NULL, 'd' );
 const idEventDef AI_NextEnemy( "nextEnemy", "E", 'e' );
 const idEventDef AI_ClosestEnemyToPoint( "closestEnemyToPoint", "v", 'e' );
 const idEventDef AI_GetHead( "getHead", NULL, 'e' );
+static const idEventDef EV_Actor_JKXCinematicHandProp( "jkxCinematicHandProp", "ds", 'd' );
 
 
 // RAVEN BEGIN
@@ -375,9 +376,10 @@ CLASS_DECLARATION( idAFEntity_Gibbable, idActor )
 	EVENT( AI_ClosestEnemyToPoint,		idActor::Event_ClosestEnemyToPoint )
 	EVENT( EV_StopSound,				idActor::Event_StopSound )
 	EVENT( AI_GetHead,					idActor::Event_GetHead )
+	EVENT( EV_Actor_JKXCinematicHandProp, idActor::Event_JKXCinematicHandProp )
 
-// RAVEN BEGIN
-// bdube: added
+	// RAVEN BEGIN
+	// bdube: added
 	EVENT( AI_Flashlight,				idActor::Event_Flashlight )
 	EVENT( AI_Teleport,					idActor::Event_Teleport )
 	EVENT( AI_EnterVehicle,				idActor::Event_EnterVehicle )
@@ -521,6 +523,21 @@ idActor::~idActor( void ) {
 idActor::Spawn
 =====================
 */
+static bool JKXCinematicPropModelAvailable( const char *model ) {
+	if ( model[ 0 ] == '\0' ) {
+		return false;
+	}
+	const idDeclModelDef *modelDef =
+		static_cast<const idDeclModelDef *>( declManager->FindType( DECL_MODELDEF, model, false ) );
+	if ( modelDef == NULL ) {
+		return false;
+	}
+	modelDef->Touch( );
+	const idRenderModel *renderModel = modelDef->ModelHandle( );
+	return renderModel != NULL && !renderModel->IsDefaultModel( ) && renderModel->NumJoints( ) > 0 &&
+		   idStr::Cmpn( renderModel->Name( ), "models/q3convert/", 17 ) == 0;
+}
+
 void idActor::Spawn( void ) {
 	idEntity		*ent;
 	idStr			jointName;
@@ -558,6 +575,16 @@ void idActor::Spawn( void ) {
 	frameBlend_t frameBlend = { 0, 0, 0, 1.0f, 0 };
 	animator.SetFrame( ANIMCHANNEL_ALL, animator.GetAnim( IK_ANIM ), frameBlend );
 // RAVEN END
+
+	if ( cinematic && spawnArgs.GetBool( "jkx_cinematic_hand_props" ) ) {
+		const char *const modelKeys[] = { "jkx_cinematic_comlink_model", "jkx_cinematic_crystal_model" };
+		for ( int i = 0; i < 2; ++i ) {
+			const char *model = spawnArgs.GetString( modelKeys[ i ] );
+			if ( model[ 0 ] != '\0' && !JKXCinematicPropModelAvailable( model ) ) {
+				gameLocal.Warning( "JKX_CINEMATIC_PROP_ASSET_MISSING '%s' on '%s'", model, GetName( ) );
+			}
+		}
+	}
 
 	// spawn any attachments we might have
 	const idKeyValue *kv = spawnArgs.MatchPrefix( "def_attach", NULL );
@@ -2006,6 +2033,107 @@ void idActor::Attach( idEntity *ent ) {
 	ent->SetAxis( newAxis );
 	ent->BindToJoint( this, joint, true );
 	ent->cinematic = cinematic;
+}
+
+static bool ReadJKXCinematicPropVector( const idDict &args, const char *key, idVec3 &result ) {
+	const char *text = args.GetString( key );
+	char		extra;
+	if ( sscanf( text, "%f %f %f %c", &result.x, &result.y, &result.z, &extra ) != 3 ) {
+		return false;
+	}
+	for ( int i = 0; i < 3; ++i ) {
+		if ( !( result[ i ] >= -4096.0f && result[ i ] <= 4096.0f ) ) {
+			return false;
+		}
+	}
+	return true;
+}
+
+void idActor::Event_JKXCinematicHandProp( int hand, const char *prop ) {
+	const bool remove  = idStr::Icmp( prop, "none" ) == 0;
+	const bool comlink = hand == 0 && idStr::Icmp( prop, "comlink" ) == 0;
+	const bool crystal = hand == 1 && idStr::Icmp( prop, "crystal" ) == 0;
+	if ( gameLocal.world == NULL || gameLocal.isMultiplayer || health <= 0 || !cinematic ||
+		 idStr::Icmp( gameLocal.world->spawnArgs.GetString( "jkx_title" ), "jk2" ) != 0 ||
+		 !spawnArgs.GetBool( "jkx_cinematic_hand_props" ) || ( hand != 0 && hand != 1 ) ||
+		 ( !remove && !comlink && !crystal ) ) {
+		gameLocal.Warning( "JKX_CINEMATIC_PROP_INVALID on '%s' (hand %d, prop '%s')", GetName( ), hand, prop );
+		idThread::ReturnInt( 0 );
+		return;
+	}
+	idEntity *previous		= NULL;
+	int		  previousIndex = -1;
+	for ( int i = 0; i < attachments.Num( ); ++i ) {
+		idEntity *attachment = attachments[ i ].ent.GetEntity( );
+		if ( attachment != NULL && attachment->GetBindMaster( ) == this &&
+			 attachment->spawnArgs.GetInt( "jkx_cinematic_prop_hand", "-1" ) == hand ) {
+			previous	  = attachment;
+			previousIndex = i;
+			break;
+		}
+	}
+	if ( !remove ) {
+		const char *model =
+			spawnArgs.GetString( comlink ? "jkx_cinematic_comlink_model" : "jkx_cinematic_crystal_model" );
+		const char		   *side	  = hand == 0 ? "left" : "right";
+		const char		   *jointName = spawnArgs.GetString( va( "jkx_cinematic_hand_%s_joint", side ) );
+		const jointHandle_t joint	  = animator.GetJointHandle( jointName );
+		idVec3				offset;
+		idVec3				angles;
+		idVec3				worldOrigin;
+		idMat3				worldAxis;
+		if ( joint == INVALID_JOINT ||
+			 !ReadJKXCinematicPropVector( spawnArgs, va( "jkx_cinematic_hand_%s_offset", side ), offset ) ||
+			 !ReadJKXCinematicPropVector( spawnArgs, va( "jkx_cinematic_hand_%s_angles", side ), angles ) ||
+			 !GetJointWorldTransform( joint, gameLocal.time, worldOrigin, worldAxis ) ) {
+			gameLocal.Warning( "JKX_CINEMATIC_PROP_BOLT_MISSING '%s' on '%s' (%s hand)", prop, GetName( ), side );
+			idThread::ReturnInt( 0 );
+			return;
+		}
+		if ( !JKXCinematicPropModelAvailable( model ) ) {
+			gameLocal.Warning( "JKX_CINEMATIC_PROP_ASSET_MISSING '%s' on '%s'", model, GetName( ) );
+			idThread::ReturnInt( 0 );
+			return;
+		}
+		if ( previous != NULL && idStr::Icmp( previous->spawnArgs.GetString( "model" ), model ) == 0 ) {
+			idThread::ReturnInt( 1 );
+			return;
+		}
+		idDict args;
+		args.Set( "classname", "jkx_cinematic_hand_prop" );
+		args.Set( "model", model );
+		args.Set( "remove", "1" );
+		args.Set( "joint", jointName );
+		args.SetInt( "jkx_cinematic_prop_hand", hand );
+		args.SetVector( "joint_local_offset", offset );
+		args.SetAngles( "angles", idAngles( angles.x, angles.y, angles.z ) );
+		idEntity *attachment = NULL;
+		if ( !gameLocal.SpawnEntityDef( args, &attachment ) || attachment == NULL ) {
+			gameLocal.Warning( "JKX_CINEMATIC_PROP_SPAWN_FAILED '%s' on '%s'", prop, GetName( ) );
+			idThread::ReturnInt( 0 );
+			return;
+		}
+		const int added = attachments.Num( );
+		Attach( attachment );
+		if ( attachment->GetBindMaster( ) != this ) {
+			attachments.RemoveIndex( added );
+			attachment->Hide( );
+			attachment->PostEventMS( &EV_Remove, 0 );
+			gameLocal.Warning( "JKX_CINEMATIC_PROP_BIND_FAILED '%s' on '%s'", prop, GetName( ) );
+			idThread::ReturnInt( 0 );
+			return;
+		}
+		if ( IsHidden( ) ) {
+			attachment->Hide( );
+		}
+	}
+	if ( previous != NULL ) {
+		previous->Hide( );
+		previous->Unbind( );
+		previous->PostEventMS( &EV_Remove, 0 );
+		attachments.RemoveIndex( previousIndex );
+	}
+	idThread::ReturnInt( 1 );
 }
 
 idEntity* idActor::FindAttachment( const char* attachmentName )

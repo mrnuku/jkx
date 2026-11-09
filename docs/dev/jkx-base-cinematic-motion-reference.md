@@ -68,6 +68,13 @@ call order preserved the 100 ms wait before Kyle, and his callback began 112 ms
 after the spawn sequence started. The sixth officer alias has no retail BSP
 entity. Full retail passage and animation playback remain open.
 
+The hand-prop exporter verified the native comlink and crystal transforms
+against the retail joint tags. A sealed Release fixture verified the comlink's
+world transform on two Kyle poses, rejected a missing joint, and restored two
+separate owners from a save. Removing one attachment left the other intact.
+The whole-frame screenshot comparison was inconclusive. Crystal attachment
+in the retail finale remains open.
+
 | Script byte | ICARUS command | Archive member | v2 records | Sample interval | Notetracks |
 | ---: | --- | --- | ---: | ---: | ---: |
 | 1744 | PLAY_ROFF `roff/cinematic3_crystal_rotate` | `scripts/roff/cinematic3_crystal_rotate.rof` | 60 | 50 ms | 0 |

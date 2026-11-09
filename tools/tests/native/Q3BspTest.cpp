@@ -3609,6 +3609,51 @@ static void TestRoffClip( ) {
 	Check( !ReadRoffClip( data, sizeof( data ), clip ), "ROFF accepted an infinite final delta" );
 }
 
+static void TestIcarusCinematicHandProps( ) {
+	unsigned char	  bytes[ 1024 ] = { 73, 66, 73, 0, 195, 245, 200, 63 };
+	const char *const actors[]		= { "cinematic2_kyle", "cinematic3_kyle", "cinematic3_mon_mothma",
+										"cinematic3_mon_mothma" };
+	const char *const fields[]		= { "SET_ADDLHANDBOLT_MODEL", "SET_ADDRHANDBOLT_MODEL", "SET_ADDRHANDBOLT_MODEL",
+										"SET_REMOVERHANDBOLT_MODEL" };
+	const char *const operands[]	= { "models/map_objects/cinematics/comlink.glm",
+										"models/map_objects/cinematics/crystal.glm",
+										"models/map_objects/cinematics/crystal.glm", "NULL" };
+	int				  offset		= 8;
+	int				  fieldOffset	= 0;
+	int				  firstActor	= 0;
+	for ( int i = 0; i < 4; ++i ) {
+		offset = AddIcarusLoopFixtureBlock( bytes, offset, 19, 2 );
+		if ( i == 0 ) {
+			firstActor = offset;
+		}
+		offset = AddCameraFixtureText( bytes, offset, actors[ i ] );
+		offset = AddIcarusLoopFixtureNumber( bytes, offset, 56.0f );
+		if ( i == 0 ) {
+			fieldOffset = offset;
+		}
+		offset = AddIcarusLoopFixtureBlock( bytes, offset, 26, 2 );
+		offset = AddCameraFixtureText( bytes, offset, fields[ i ] );
+		offset = AddCameraFixtureText( bytes, offset, operands[ i ] );
+		offset = AddIcarusLoopFixtureBlock( bytes, offset, 25, 0 );
+	}
+	icarusView_t		view;
+	icarusTranslation_t result;
+	testFile_t			file;
+	Check( view.Open( bytes, offset ) && WriteIcarusScript( view, "props", &file, result ),
+		   "ICARUS rejected authored cinematic hand props" );
+	file.bytes.Append( 0 );
+	const char *script = reinterpret_cast<const char *>( file.bytes.Ptr( ) );
+	Check( strstr( script, "jkxCinematicHandProp( 0, \"comlink\" )" ) != NULL &&
+			   strstr( script, "jkxCinematicHandProp( 1, \"crystal\" )" ) != NULL &&
+			   strstr( script, "jkxCinematicHandProp( 1, \"none\" )" ) != NULL,
+		   "ICARUS lost prop, hand or removal semantics" );
+	bytes[ firstActor + 8 ] = 'x';
+	testFile_t invalid;
+	Check( view.Open( bytes, offset ) && !WriteIcarusScript( view, "props", &invalid, result ) &&
+			   result.offset == fieldOffset && result.opcode == 26,
+		   "ICARUS accepted a hand prop on an unauthored actor" );
+}
+
 static void TestIcarusRoff( ) {
 	unsigned char bytes[ 512 ] = { 73, 66, 73, 0, 195, 245, 200, 63 };
 	int			  offset	   = AddIcarusLoopFixtureBlock( bytes, 8, 41, 1 );
@@ -4005,6 +4050,7 @@ int main( int argc, char **argv ) {
 	TestIcarusTimedCameraPan( );
 	TestIcarusCrystalProperties( );
 	TestRoffClip( );
+	TestIcarusCinematicHandProps( );
 	TestIcarusRoff( );
 	TestIcarusView( );
 	TestIcarusCameraShake( );
