@@ -142,6 +142,19 @@ fallback. The retail compile counts above precede this attenuation change.
 
 The opt-in pass currently handles world geometry. It reports unsupported sky
 emission and does not yet convert transformed or moving emitters. The
-emission tag records provenance in the map. Renderer filtering, historical
-side-plane containment, attenuation calibration and in-game validation
-remain open.
+emission tag records provenance in the map. The renderer recognizes the
+generated material namespace and applies the following live-view controls.
+
+| CVar | Default | Live lights controlled |
+| --- | ---: | --- |
+| `r_jkxSurfaceLights` | 1 | Generated surface projectors |
+| `r_jkxUntaggedLights` | 1 | Lights outside both groups |
+| `r_jkxSubLights` | 0 | Lights explicitly assigned the historical `jkx_sublight_fit` material alias |
+
+The grid baker bypasses these three switches only while capturing probe
+views. The converter still needs automatic overlap-based subgroup assignment.
+The Windows Release OpenGL build and native classification fixture pass,
+and an isolated renderer launch confirmed all three registered defaults.
+In-scene toggle comparisons and grid output comparisons remain unverified.
+Historical side-plane containment, attenuation calibration and in-game
+validation remain open.
