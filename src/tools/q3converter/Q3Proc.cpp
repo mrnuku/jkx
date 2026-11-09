@@ -76,6 +76,7 @@ bool procAreaView_t::Adopt( idList<procAreaNode_t> &source, int count, const bsp
 	}
 	nodes.Swap( source );
 	areaCount			  = count;
+	treeDepth			  = diagnostic.depth;
 	diagnostic.sourceNode = -1;
 	return true;
 }
@@ -83,6 +84,7 @@ bool procAreaView_t::Adopt( idList<procAreaNode_t> &source, int count, const bsp
 void procAreaView_t::Clear( ) {
 	nodes.Clear( );
 	areaCount = 0;
+	treeDepth = 0;
 }
 
 int procAreaView_t::AreaAt( const double point[ 3 ] ) const {
