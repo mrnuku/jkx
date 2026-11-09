@@ -7048,7 +7048,8 @@ static bool PublishBespinLightLayout( const char *inputStem, const char *outputS
 }
 
 static void CheckBespinLightLayout( const char *profilePath, const bspView_t &bsp, const idList<unsigned char> &source,
-									bspSettings_t limits, const char *inputStem, const char *outputStem ) {
+									bspSettings_t limits, const char *inputStem, const char *outputStem,
+									bool recipeOnly ) {
 	const char retailHash[] = "8215efa398336f6413ef9708a46cacac974bff15a65a031fee9ebb87290f7060";
 	char	   hash[ 65 ];
 	HashSourceBytes( source, hash );
@@ -7076,8 +7077,20 @@ static void CheckBespinLightLayout( const char *profilePath, const bspView_t &bs
 		return;
 	}
 	limits.memoryLimit -= size_t( heldBytes );
-	bespinLightLayout_t		 layout;
 	bespinLayoutDiagnostic_t diagnostic;
+	if ( recipeOnly ) {
+		bespinLightRecipe_t recipe;
+		if ( !ReadBespinLightRecipe( profile.Ptr( ), length, hash, lights, limits, recipe, diagnostic ) ) {
+			common->Warning( "q3Convert: light-layout-recipe-check rejected recipe (error %d, line %d)",
+							 int( diagnostic.error ), diagnostic.line );
+			return;
+		}
+		common->Printf( "q3Convert: validated Bespin recipe (group %g, budget %d, coverage %.3f, shadowless %.3f)\n",
+						double( recipe.groupDistance ), recipe.maxDirect, double( recipe.coverage ),
+						double( recipe.shadowless ) );
+		return;
+	}
+	bespinLightLayout_t layout;
 	if ( !ReadBespinLightLayout( profile.Ptr( ), length, hash, lights, limits, layout, diagnostic ) ) {
 		common->Warning( "q3Convert: light-layout-check rejected profile (error %d, line %d)", int( diagnostic.error ),
 						 diagnostic.line );
@@ -7488,6 +7501,7 @@ void Convert_f( const idCmdArgs &args ) {
 	const bool gridWrite   = idStr::Icmp( args.Argv( 1 ), "grid-write" ) == 0;
 	const bool lightRefresh = idStr::Icmp( args.Argv( 1 ), "light-refresh" ) == 0;
 	const bool layoutCheck	   = idStr::Icmp( args.Argv( 1 ), "light-layout-check" ) == 0;
+	const bool recipeCheck	   = idStr::Icmp( args.Argv( 1 ), "light-layout-recipe-check" ) == 0;
 	const bool layoutRefresh   = idStr::Icmp( args.Argv( 1 ), "light-layout-refresh" ) == 0;
 	const bool surfaceRefresh  = idStr::Icmp( args.Argv( 1 ), "surface-refresh" ) == 0;
 	const int  argc		  = args.Argc( );
@@ -7536,7 +7550,7 @@ void Convert_f( const idCmdArgs &args ) {
 		( trimPoints || trimSpots || ( ( modelOnly || collision || scene || extract ) && argc == 5 ) ||
 		  ( scene && ( sceneArgc == 6 || ( sceneArgc == 7 && emitSurfaces ) ) ) || ( lightsInfo && argc == 3 ) ||
 		  ( fogInfo && argc == 4 ) || ( gridInfo && argc == 6 ) || ( gridWrite && argc == 5 ) ||
-		  ( layoutCheck && argc == 4 ) || ( layoutRefresh && argc == 6 ) ||
+		  ( ( layoutCheck || recipeCheck ) && argc == 4 ) || ( layoutRefresh && argc == 6 ) ||
 		  ( lightRefresh && ( refreshTrimEnd == 5 || refreshTrim ) ) ||
 		  ( surfaceRefresh && ( surfaceRefreshDepthEnd == 6 || surfaceRefreshDepth ) &&
 			( !surfaceRefreshTriangles || surfaceRefreshDepth || surfaceRefreshAreas ) ) );
@@ -7587,6 +7601,7 @@ void Convert_f( const idCmdArgs &args ) {
 		common->Printf( "q3Convert icarus-translate <retail base directory> <logical IBI member> <output stem>\n" );
 		common->Printf( "q3Convert lights-info <OS BSP path>\n" );
 		common->Printf( "q3Convert light-layout-check <retail JK2 ffa_bespin BSP path> <JSON profile path>\n" );
+		common->Printf( "q3Convert light-layout-recipe-check <retail JK2 ffa_bespin BSP path> <JSON recipe path>\n" );
 		common->Printf( "q3Convert light-layout-refresh <retail JK2 ffa_bespin BSP path> <JSON profile path> <input "
 						"stem> <output stem>\n" );
 		common->Printf( "q3Convert surface-refresh <OS BSP path> <input stem> <output stem> <retail base directory> "
@@ -7603,7 +7618,7 @@ void Convert_f( const idCmdArgs &args ) {
 			"Writes q3convert assets under fs_savepath; source materials and gameplay require conversion.\n" );
 		return;
 	}
-	if ( !lightsInfo && !fogInfo && !gridInfo && !gridWrite && !layoutCheck && !layoutRefresh &&
+	if ( !lightsInfo && !fogInfo && !gridInfo && !gridWrite && !layoutCheck && !recipeCheck && !layoutRefresh &&
 		 !idGameDirPolicy::IsPortableSegment( args.Argv( 4 ) ) ) {
 		common->Warning( "q3Convert: output stem must be one portable filename segment" );
 		return;
@@ -7648,9 +7663,10 @@ void Convert_f( const idCmdArgs &args ) {
 		RefreshSurfaceLighting( args, bsp, bytes, surfaceRefreshDepth, surfaceRefreshAreas, surfaceRefreshTriangles );
 		return;
 	}
-	if ( layoutCheck || layoutRefresh ) {
+	if ( layoutCheck || recipeCheck || layoutRefresh ) {
 		CheckBespinLightLayout( args.Argv( 3 ), bsp, bytes, settings.geometry.limits,
-								layoutRefresh ? args.Argv( 4 ) : NULL, layoutRefresh ? args.Argv( 5 ) : NULL );
+								layoutRefresh ? args.Argv( 4 ) : NULL, layoutRefresh ? args.Argv( 5 ) : NULL,
+								recipeCheck );
 		return;
 	}
 	if ( lightRefresh ) {
