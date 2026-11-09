@@ -207,9 +207,13 @@ def main() -> int:
     if not translated_sound.resolve().is_relative_to(GAME.resolve()):
         parser.error("Translated sound must stay inside the isolated game profile")
     translated_sound.unlink(missing_ok=True)
-    for name in ("scenario2", "mousie1", "crystals_down", "code_sound", "ww2_cleanup"):
+    switch_sound = GAME / "sound/q3convert/q3_icarus_switch_sound_42.wav"
+    if not switch_sound.resolve().is_relative_to(GAME.resolve()):
+        parser.error("Translated switch sound must stay inside the isolated game profile")
+    switch_sound.unlink(missing_ok=True)
+    for name in ("scenario2", "mousie1", "crystals_down", "code_sound", "ww2_cleanup", "switch_sound"):
         (scripts / f"q3_icarus_{name}.script").unlink(missing_ok=True)
-        map_name = "kejim_post" if name in ("code_sound", "ww2_cleanup") else "kejim_base"
+        map_name = "kejim_post" if name in ("code_sound", "ww2_cleanup", "switch_sound") else "kejim_base"
         commands.extend([
             "+q3Convert", "icarus-translate", str(args.jk2_base.resolve()),
             f"scripts/{map_name}/{name}.ibi", f"q3_icarus_{name}",
@@ -225,10 +229,19 @@ def main() -> int:
         voice_instruction += struct.pack("<II", 4, len(value)) + value
     value = b"cleanup_target\0"
     remove_instruction = struct.pack("<IIBII", 34, 1, 0, 4, len(value)) + value
+    value = b"fixture_affect\0"
+    affect_start = (struct.pack("<IIBII", 19, 2, 0, 4, len(value)) + value +
+                    struct.pack("<IIf", 6, 4, 56))
+    affect_end = struct.pack("<IIB", 25, 0, 0)
+    stale = b"JKX_ICARUS_AFFECT_STALE\0"
+    first_affect = (affect_start + struct.pack("<IIBIIf", 23, 1, 0, 6, 4, 120) +
+                    struct.pack("<IIBII", 29, 1, 0, 4, len(stale)) + stale + affect_end)
+    second_affect = (affect_start + struct.pack("<IIBII", 34, 1, 0, 4, 5) + b"self\0" + affect_end)
     with ZipFile(voice_base / "assets0.pk3", "w") as archive:
         archive.writestr("sound/voice.wav", voice_pcm.getvalue())
         archive.writestr("scripts/voice.ibi", b"IBI\0" + struct.pack("<f", 1.57) +
-                         voice_instruction + remove_instruction)
+                         voice_instruction + remove_instruction + first_affect +
+                         struct.pack("<IIBIIf", 23, 1, 0, 6, 4, 48) + second_affect)
     (scripts / "q3_icarus_voice.script").unlink(missing_ok=True)
     (GAME / "sound/q3convert/q3_icarus_voice_8.wav").unlink(missing_ok=True)
     commands.extend([
@@ -246,7 +259,8 @@ def main() -> int:
         decoded, translatable, blocked = map(int, summary.groups())
         if decoded != expected or translatable + blocked != decoded or translatable == 0:
             raise AssertionError(f"Incorrect translation accounting for {map_name}")
-    if "ICARUS translation blocker 'scripts/kejim_base/crystals_down.ibi' (opcode 26 at byte 8)" not in translation_log:
+    if not re.search(r"ICARUS translation blocker 'scripts/kejim_base/crystals_down\.ibi' \(opcode 26 at byte \d+\)",
+                     translation_log):
         raise AssertionError("Closure audit did not identify the crystals-down translation blocker")
     if ("ICARUS sound scripts/kejim_post/code_sound.ibi:8 -> sound/movers/switches/switch2.mp3"
             not in translation_log):
@@ -254,7 +268,8 @@ def main() -> int:
     if ("ICARUS translatable 'scripts/kejim_post/code_sound.ibi' (1 sound assets)" not in translation_log
             or "ICARUS translation blocker 'scripts/kejim_post/code_sound.ibi'" in translation_log):
         raise AssertionError("Closure audit rejected a sound cue supported by scene export")
-    if "crystals_down.ibi' (opcode 26 at byte 8)" not in translation_log:
+    if not re.search(r"ICARUS translation failed for 'scripts/kejim_base/crystals_down\.ibi' \(opcode 26 at byte \d+\)",
+                     translation_log):
         raise AssertionError("Unsupported retail script lacked its expected diagnostic")
     if (scripts / "q3_icarus_crystals_down.script").exists():
         raise AssertionError("Unsupported retail script left output")
@@ -286,6 +301,10 @@ def main() -> int:
     sound_source = (scripts / "q3_icarus_code_sound.script").read_text(encoding="utf-8")
     voice_source = (scripts / "q3_icarus_voice.script").read_text(encoding="utf-8")
     cleanup_source = (scripts / "q3_icarus_ww2_cleanup.script").read_text(encoding="utf-8")
+    switch_source = (scripts / "q3_icarus_switch_sound.script").read_text(encoding="utf-8")
+    if (not switch_sound.is_file() or
+            'owner.jkxAffect( "kyle", "jkx_icarus_q3_icarus_switch_sound_affect_8"' not in switch_source):
+        raise AssertionError("Retail switch script lost its AFFECT receiver or nested sound")
     if 'owner.jkxRemove( "ww2_broken", "q3_icarus_ww2_cleanup:8" );' not in cleanup_source:
         raise AssertionError("Retail cleanup lost its REMOVE target or source offset")
     if not translated_sound.is_file():
@@ -357,6 +376,8 @@ def main() -> int:
         for name, alias in (("cleanup_a", "cleanup_target"), ("cleanup_b", "CLEANUP_TARGET")):
             output.write(f'\n{{\n"classname" "target_setkeyval"\n"name" "{name}"\n'
                          f'"jkx_source_targetname" "{alias}"\n}}\n')
+        output.write('\n{\n"classname" "target_setkeyval"\n"name" "affect_receiver"\n'
+                     '"jkx_source_script_targetname" "fixture_affect"\n}\n')
     (maps / f"{STEM}.script").write_text("\n".join((source, sound_source, voice_source)) + """
 void fixture_counter_callback(entity owner) {
     if (owner.getName() == "scenario_counter") {
@@ -413,6 +434,9 @@ void main() {
         if (sys.getEntity("cleanup_a") == $null_entity && sys.getEntity("cleanup_b") == $null_entity) {
             sys.println("JKX_ICARUS_REMOVE_VERIFIED");
         }
+        if (sys.getEntity("affect_receiver") == $null_entity) {
+            sys.println("JKX_ICARUS_AFFECT_VERIFIED");
+        }
     }
 }
 """, encoding="utf-8")
@@ -425,7 +449,7 @@ void main() {
     retail_playback = "Playing sound/q3convert/q3_icarus_code_sound_8 @"
     completion = ("JKX_ICARUS_INACTIVE_VERIFIED", "JKX_ICARUS_COUNTER_VERIFIED", "JKX_ICARUS_USE_VERIFIED",
                   "JKX_ICARUS_COUNTER_CALLBACK_FIRED",
-                  "JKX_ICARUS_VOICE_WAIT_VERIFIED", "JKX_ICARUS_REMOVE_VERIFIED",
+                  "JKX_ICARUS_VOICE_WAIT_VERIFIED", "JKX_ICARUS_REMOVE_VERIFIED", "JKX_ICARUS_AFFECT_VERIFIED",
                   f"msec to load q3convert/{STEM}", retail_playback)
     play_log = run(args.q4_base, "q3-icarus-play", [
         "+set", "com_skipLoadingContinue", "1", "+set", "s_showStartSound", "1", "+map", f"q3convert/{STEM}",
@@ -433,6 +457,7 @@ void main() {
     if (not all(marker in play_log for marker in completion) or
             play_log.splitlines().count("JKX_ICARUS_RUNNER_FIRED") != 1 or
             play_log.splitlines().count("JKX_ICARUS_COUNTER_CALLBACK_FIRED") != 1 or
+            "JKX_ICARUS_AFFECT_STALE" in play_log or
             play_log.index("JKX_ICARUS_COUNTER_CALLBACK_FIRED") < play_log.index("JKX_ICARUS_COUNTER_VERIFIED") or
             "baseline/jkx/game-sp_x64.dll" not in play_log.replace("\\", "/")):
         raise AssertionError("Translated script did not activate all receivers in the JKX module")
