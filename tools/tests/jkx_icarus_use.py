@@ -371,6 +371,16 @@ def main() -> int:
                   f'{{\n"classname" "target_setkeyval"\n"name" "marker_{suffix}"\n}}\n')
     play_world = world.replace('"jkx_counter_remaining" "2"',
                                '"jkx_counter_remaining" "2"\n"jkx_function" "fixture_counter_callback"', 1)
+    # Both triggers cover the player start. Only the ungated one may fire from touch.
+    for name, require_use in (("fixture_touch", 0), ("fixture_use_touch", 1)):
+        play_world += (f'\n{{\n"classname" "trigger_multiple"\n"name" "{name}"\n"model" "{name}"\n'
+                       f'"wait" "-1"\n"jkx_require_use" "{require_use}"\n"target" "{name}_setter"\n'
+                       '{\nbrushDef3\n{\n')
+        for plane in ("1 0 0 -48", "-1 0 0 -48", "0 1 0 -48", "0 -1 0 -48", "0 0 1 -112", "0 0 -1 24"):
+            play_world += f'( {plane} ) ( ( 0.015625 0 0 ) ( 0 0.015625 0 ) ) "textures/common/trigmulti"\n'
+        play_world += (f'}}\n}}\n}}\n{{\n"classname" "target_setkeyval"\n"name" "{name}_setter"\n'
+                       f'"target" "{name}_marker"\n"keyval" "jkx_checked;yes"\n}}\n'
+                       f'{{\n"classname" "target_setkeyval"\n"name" "{name}_marker"\n}}\n')
     (maps / f"{STEM}.map").write_text(play_world, encoding="utf-8")
     with (maps / f"{STEM}.map").open("a", encoding="utf-8") as output:
         for name, alias in (("cleanup_a", "cleanup_target"), ("cleanup_b", "CLEANUP_TARGET")):
@@ -422,7 +432,17 @@ void main() {
     owner.jkxUse("counter_entry", "fixture:last");
     owner.jkxUse("counter_entry", "fixture:exhausted");
     thread check_receivers();
-    sys.wait(0.5);
+    sys.wait(1);
+    entity touchMarker = sys.getEntity("fixture_touch_marker");
+    entity useMarker = sys.getEntity("fixture_use_touch_marker");
+    if (touchMarker.getKey("jkx_checked") == "yes" && useMarker.getKey("jkx_checked") != "yes") {
+        sys.println("JKX_HELD_USE_TOUCH_BLOCKED");
+    }
+    entity useTrigger = sys.getEntity("fixture_use_touch");
+    useTrigger.activate(owner);
+    if (useMarker.getKey("jkx_checked") == "yes") {
+        sys.println("JKX_HELD_USE_EXPLICIT_ACTIVATION");
+    }
     jkx_icarus_q3_icarus_code_sound(owner);
     jkx_icarus_q3_icarus_switch_sound(owner);
     float started = sys.getTime();
@@ -450,11 +470,13 @@ void main() {
     retail_playback = "Playing sound/q3convert/q3_icarus_code_sound_8 @"
     kyle_playback = "Playing sound/q3convert/q3_icarus_switch_sound_42 @"
     completion = ("JKX_ICARUS_INACTIVE_VERIFIED", "JKX_ICARUS_COUNTER_VERIFIED", "JKX_ICARUS_USE_VERIFIED",
+                  "JKX_HELD_USE_TOUCH_BLOCKED", "JKX_HELD_USE_EXPLICIT_ACTIVATION",
                   "JKX_ICARUS_COUNTER_CALLBACK_FIRED",
                   "JKX_ICARUS_VOICE_WAIT_VERIFIED", "JKX_ICARUS_REMOVE_VERIFIED", "JKX_ICARUS_AFFECT_VERIFIED",
                   f"msec to load q3convert/{STEM}", retail_playback, kyle_playback)
     play_log = run(args.q4_base, "q3-icarus-play", [
-        "+set", "com_skipLoadingContinue", "1", "+set", "s_showStartSound", "1", "+map", f"q3convert/{STEM}",
+        "+set", "com_skipLoadingContinue", "1", "+set", "s_showStartSound", "1", "+bind", "e", "_use",
+        "+map", f"q3convert/{STEM}", "+setviewpos", "0", "0", "105", "0",
     ], completion, quit_after_commands=False)
     if (not all(marker in play_log for marker in completion) or
             play_log.splitlines().count("JKX_ICARUS_RUNNER_FIRED") != 1 or
