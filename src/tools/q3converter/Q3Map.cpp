@@ -974,12 +974,24 @@ bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, cons
 			continue;
 		}
 		if ( runner.referenceTag ) {
-			out.Text( "{\n\"classname\" \"func_static\"\n\"name\" \"q3_ref_tag_" );
+			out.Text( "{\n\"classname\" \"" );
+			out.Text( runner.cameraTag ? "func_cameraview" : "func_static" );
+			out.Text( "\"\n\"name\" \"q3_ref_tag_" );
 			out.Text( runner.targetName );
 			out.Text( "\"\n\"hide\" \"1\"\n\"solid\" \"0\"\n\"jkx_ref_tag\" \"1\"\n\"q3_source_entity\" \"" );
 			out.Integer( runner.sourceEntity );
 			out.Text( "\"\n" );
 			out.VectorKey( "origin", runner.origin );
+			if ( runner.cameraTag ) {
+				out.Text( "\"ignore_enemies\" \"1\"\n\"rotation\" \"" );
+				for ( int i = 0; i < 9; ++i ) {
+					if ( i > 0 ) {
+						out.Text( " " );
+					}
+					out.Scalar( runner.cameraAxis[ i ] );
+				}
+				out.Text( "\"\n" );
+			}
 			out.Text( "}\n" );
 			continue;
 		}

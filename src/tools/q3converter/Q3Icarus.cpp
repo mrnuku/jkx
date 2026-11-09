@@ -474,6 +474,33 @@ static bool FormatActorSet( const icarusView_t &script, const icarusInstruction_
 	return true;
 }
 
+static const char *InstantCameraTag( const icarusView_t &script, const icarusInstruction_t &instruction, bool pan ) {
+	if ( instruction.opcode != ICARUS_CAMERA || instruction.flags != 0 || instruction.memberCount != ( pan ? 9 : 5 ) ) {
+		return NULL;
+	}
+	icarusMember_t tag;
+	if ( !script.ReadMember( instruction, 2, tag ) || !ScriptText( tag.Text( ) ) || tag.Text( )[ 0 ] == '\0' ) {
+		return NULL;
+	}
+
+	// Literal camera opcode, TAG token, lookup kind, and zero delta/duration.
+	const uint32_t	panFields[]	 = { 0x42640000u, 0x42440000u, 0, 0x42540000u, 0x41600000u, 0, 0, 0, 0 };
+	const uint32_t	moveFields[] = { 0x426c0000u, 0x42440000u, 0, 0x42580000u, 0 };
+	const uint32_t *fields		 = pan ? panFields : moveFields;
+	for ( int i = 0; i < instruction.memberCount; ++i ) {
+		if ( i == 2 ) {
+			continue;
+		}
+		icarusMember_t member;
+		const int	   expectedType = i == 1 ? 49 : ( pan && i == 4 ? 14 : 6 );
+		if ( !script.ReadMember( instruction, i, member ) || member.type != expectedType || member.length != 4 ||
+			 ReadU32( member.data ) != fields[ i ] ) {
+			return NULL;
+		}
+	}
+	return tag.Text( );
+}
+
 static bool FormatCamera( const icarusView_t &script, const icarusInstruction_t &instruction, char ( &line )[ 384 ] ) {
 	icarusMember_t command;
 	if ( !script.ReadMember( instruction, 0, command ) || command.type != 6 ) {
@@ -794,7 +821,19 @@ static bool WriteIcarusBody( const icarusView_t &script, const char *stem, idFil
 				offset = hold.nextOffset;
 			}
 		} else if ( instruction.opcode == ICARUS_CAMERA ) {
-			if ( !FormatCamera( script, instruction, line ) ) {
+			const char		   *moveTag = InstantCameraTag( script, instruction, false );
+			const char		   *panTag	= moveTag == NULL ? InstantCameraTag( script, instruction, true ) : NULL;
+			icarusInstruction_t next;
+			if ( ( moveTag != NULL || panTag != NULL ) && offset < end && script.ReadInstruction( offset, next ) ) {
+				const char *first  = moveTag != NULL ? moveTag : panTag;
+				const char *second = InstantCameraTag( script, next, moveTag != NULL );
+				if ( second == NULL || strcmp( first, second ) != 0 ) {
+					return false;
+				}
+				idStr::snPrintf( line, sizeof( line ), "\tsys.setCamera( sys.getEntity( \"q3_ref_tag_%s\" ) );\n",
+								 first );
+				offset = next.nextOffset;
+			} else if ( !FormatCamera( script, instruction, line ) ) {
 				return false;
 			}
 		} else if ( instruction.opcode == ICARUS_MOVE ) {
