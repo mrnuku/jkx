@@ -640,6 +640,18 @@ idMover::Killed
 */
 void idMover::Killed( idEntity *inflictor, idEntity *attacker, int damage, const idVec3 &dir, int location ) {
 	fl.takedamage = false;
+	const char *splash = spawnArgs.GetString( "jkx_mover_death_damage" );
+	if ( splash[ 0 ] != '\0' && gameLocal.world != NULL && !gameLocal.isMultiplayer &&
+		 idStr::Icmp( gameLocal.world->spawnArgs.GetString( "jkx_title" ), "jk2" ) == 0 ) {
+		idVec3 origin = GetPhysics( )->GetOrigin( );
+		origin.z	  = GetPhysics( )->GetAbsBounds( ).GetCenter( ).z;
+		GetPhysics( )->SetContents( 0 );
+		GetPhysics( )->DisableClip( );
+		Hide( );
+		PostEventMS( &EV_Remove, 50 );
+		gameLocal.RadiusDamage( origin, this, this, this, this, splash );
+		return;
+	}
 	ActivateTargets( this );
 }
 

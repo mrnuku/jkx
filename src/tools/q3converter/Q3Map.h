@@ -80,6 +80,8 @@ struct mapScriptRunner_t {
 	char			 nextMap[ 128 ];
 	bool  counterCallback;
 	bool				 cinematicSkip;
+	bool				 crystalCallback;
+	bool				 crystalPod;
 	bool				 campaignBoundary;
 	int	  triggerModel;
 	float triggerYaw;

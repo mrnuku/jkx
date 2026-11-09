@@ -1417,6 +1417,11 @@ bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, cons
 				}
 			}
 			out.VectorKey( "origin", runner.origin );
+			if ( runner.crystalPod ) {
+				out.VectorKey( "jkx_source_origin", runner.origin );
+				out.Text( "\"jkx_source_mover_speed\" \"15\"\n\"health\" \"20\"\n"
+						  "\"jkx_mover_death_damage\" \"jkx_damage_crystal_pod\"\n" );
+			}
 			out.VectorKey( "mins", runner.scriptedModelBounds[ 0 ] );
 			out.VectorKey( "maxs", runner.scriptedModelBounds[ 1 ] );
 			if ( !out.Text( "}\n" ) ) {
@@ -1718,6 +1723,10 @@ bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, cons
 		out.Scalar( runner.wait );
 		out.Text( "\"\n" );
 		out.Text( runner.inactive ? "\"jkx_inactive\" \"1\"\n" : "" );
+		if ( runner.crystalCallback ) {
+			out.Text( "\"jkx_allow_use_script_switch\" \"1\"\n"
+					  "\"jkx_alternate_use_script\" \"jkx_icarus_base_crystals_up\"\n" );
+		}
 		out.Text( runner.runOnActivator ? "\"jkx_run_on_activator\" \"1\"\n" : "" );
 		if ( !WriteCampaignNumericParms( out, runner ) ) {
 			return false;
