@@ -2798,7 +2798,13 @@ area meshes are outside the current import path.
   recognizes the experimental `jkx_live_direct` material role. These lights
   obey the untagged-light control during play, appear in diagnostic sweeps,
   and are excluded from grid capture even during a sweep. The native policy
-  fixture passed. Converter layout input and retail qualification remain open.
+  fixture passed. `q3Convert light-layout-check` reads explicit historical
+  Bespin profiles with `idLexer` and checks them against the installed retail
+  BSP hash and its 370 retained lights. A Release invocation accepted a
+  grouped row with two source IDs, independent radii and an emitter offset.
+  It rejected a duplicate source ID, a mismatched hash, an invalid number,
+  a trailing comment and a recipe. The command writes no map. Candidate
+  export, recipe generation and retail rendering qualification remain open.
   `q3Convert surface-refresh` regenerates world projectors and attenuation
   textures by BSP surface ID in a separate candidate namespace. A Release
   fixture verified unchanged geometry and source assets, matching no-trim
