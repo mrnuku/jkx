@@ -633,6 +633,7 @@ protected:
 	void Event_JKXLoopSound( const char *sample );
 	void Event_JKXSetBrushFrame( int setMode, float value );
 	void Event_JKXSetBrushVisible( float value );
+	void Event_JKXCrystalProperty( int property, float value );
 	void Event_JKXNavGoalUnsupported( const char *goalName );
 	void Event_JKXFloatVar( const char *name, int operation, float value );
 	void Event_JKXGetFloatVar( const char *name );

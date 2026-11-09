@@ -251,6 +251,38 @@ int MaterialFixtures( ) {
 		Check( !PlanMaterial( source, i, settings, plan, diagnostic ) && diagnostic.error == MATERIAL_UNSUPPORTED,
 			   "unflagged or secondary blended lightingDiffuse was accepted" );
 	}
+	const unsigned char crystal[] =
+		"models/map_objects/kejim/crystals2 {\ncull disable\n"
+		"{map gfx/effects/reflection blendFunc GL_ONE GL_ONE rgbGen identity tcGen environment tcMod scale 3 3}\n"
+		"{map models/map_objects/kejim/crystals2 blendFunc GL_DST_COLOR GL_SRC_COLOR rgbGen identity}\n"
+		"{map models/map_objects/kejim/crystals blendFunc GL_SRC_ALPHA GL_ONE_MINUS_SRC_ALPHA "
+		"rgbGen identity alphaGen wave sin 0.2 0 0 0}\n}\n"
+		"models/map_objects/test/crystals2 {\ncull disable\n"
+		"{map gfx/effects/reflection blendFunc GL_ONE GL_ONE rgbGen identity tcGen environment tcMod scale 3 3}\n"
+		"{map models/map_objects/kejim/crystals2 blendFunc GL_DST_COLOR GL_SRC_COLOR}\n"
+		"{map models/map_objects/kejim/crystals blendFunc blend}\n}\n";
+	Check( source.Open( crystal, sizeof( crystal ) ) && PlanMaterial( source, 0, settings, plan, diagnostic ) &&
+			   plan.sourceCrystalReflectionUv && plan.translucent && plan.noShadows && plan.twoSided &&
+			   plan.stages.Num( ) == 3 && plan.stages[ 2 ].alphaWave.kind == materialWave_t::SIN,
+		   "crystal emitter did not preserve the translucent three-pass material" );
+	const char *const crystalImages[] = { "textures/test/reflection.jpg", "textures/test/crystal2.tga",
+										  "textures/test/crystal_overlay.tga" };
+	materialFile_t	  crystalOutput;
+	Check(
+		WriteMaterial( source, plan, "textures/test/crystal2", crystalImages, 3, crystalOutput, settings, diagnostic ),
+		"crystal emitter native material failed to write" );
+	crystalOutput.bytes.Append( 0 );
+	const char *crystalText = reinterpret_cast<const char *>( crystalOutput.bytes.Ptr( ) );
+	const char *add			= strstr( crystalText, "blend add" );
+	const char *multiply	= strstr( crystalText, "blend gl_dst_color, gl_src_color" );
+	const char *alpha		= strstr( crystalText, "blend blend" );
+	Check( add != NULL && multiply != NULL && alpha != NULL && add < multiply && multiply < alpha &&
+			   strstr( crystalText, "scale 3, 3" ) != NULL && strstr( crystalText, "scaled mesh UVs" ) != NULL &&
+			   strstr( crystalText, "map \"textures/test/crystal_overlay.tga\"" ) != NULL,
+		   "crystal native blend order or explicit UV approximation changed" );
+	Check( !PlanMaterial( source, 1, settings, plan, diagnostic ) && diagnostic.error == MATERIAL_UNSUPPORTED &&
+			   !plan.sourceCrystalReflectionUv,
+		   "crystal exception admitted an unrelated first-stage environment map" );
 	const unsigned char effects[] =
 		"textures/glass {\nsurfaceparm trans\n"
 		"{map glass.tga blendFunc GL_ZERO GL_ONE_MINUS_SRC_COLOR}\n"

@@ -3154,6 +3154,101 @@ static void TestIcarusCameraTrack( ) {
 		   "ICARUS accepted an invalid TRACK lerp flag" );
 }
 
+static void TestIcarusCrystalProperties( ) {
+	unsigned char bytes[ 512 ] = { 73, 66, 73, 0, 195, 245, 200, 63 };
+	int			  offset	   = AddIcarusLoopFixtureBlock( bytes, 8, 19, 2 );
+	offset					   = AddCameraFixtureText( bytes, offset, "cinematic3_crystal" );
+	offset					   = AddIcarusLoopFixtureNumber( bytes, offset, 56.0f );
+	offset					   = AddIcarusLoopFixtureBlock( bytes, offset, 26, 2 );
+	offset					   = AddCameraFixtureText( bytes, offset, "SET_SCALE" );
+	const int scale			   = offset;
+	offset					   = AddIcarusLoopFixtureNumber( bytes, offset, 0.25f );
+	offset					   = AddIcarusLoopFixtureBlock( bytes, offset, 26, 2 );
+	offset					   = AddCameraFixtureText( bytes, offset, "SET_INVISIBLE" );
+	offset					   = AddCameraFixtureText( bytes, offset, "true" );
+	offset					   = AddIcarusLoopFixtureBlock( bytes, offset, 25, 0 );
+	offset					   = AddIcarusLoopFixtureBlock( bytes, offset, 19, 2 );
+	offset					   = AddCameraFixtureText( bytes, offset, "cin3_deskcrystal" );
+	offset					   = AddIcarusLoopFixtureNumber( bytes, offset, 56.0f );
+	offset					   = AddIcarusLoopFixtureBlock( bytes, offset, 26, 2 );
+	offset					   = AddCameraFixtureText( bytes, offset, "SET_INVISIBLE" );
+	offset					   = AddCameraFixtureText( bytes, offset, "false" );
+	offset					   = AddIcarusLoopFixtureBlock( bytes, offset, 25, 0 );
+
+	icarusView_t		view;
+	icarusTranslation_t result;
+	testFile_t			file;
+	Check( view.Open( bytes, offset ) && WriteIcarusScript( view, "crystals", &file, result ),
+		   "ICARUS rejected the retail crystal properties" );
+	file.bytes.Append( 0 );
+	const char *script = reinterpret_cast<const char *>( file.bytes.Ptr( ) );
+	Check( strstr( script, "owner.jkxCrystalProperty( 0, 0.250 )" ) != NULL &&
+			   strstr( script, "owner.jkxCrystalProperty( 1, 1 )" ) != NULL &&
+			   strstr( script, "owner.jkxCrystalProperty( 1, 0 )" ) != NULL,
+		   "ICARUS lost the retail crystal scale write or hide/show commands" );
+	PutFloat( bytes + scale + 8, 0.5f );
+	testFile_t invalid;
+	Check( view.Open( bytes, offset ) && !WriteIcarusScript( view, "crystals", &invalid, result ) &&
+			   result.opcode == 26,
+		   "ICARUS accepted an unsupported scale" );
+}
+
+static void TestRoffClip( ) {
+	unsigned char data[ 84 ] = { 'R', 'O', 'F', 'F' };
+	PutInt( data + 4, 2 );
+	PutInt( data + 8, 2 );
+	PutInt( data + 12, 50 );
+	PutFloat( data + 28, -4.0f );
+	PutFloat( data + 40, 30.0f );
+	PutInt( data + 44, -1 );
+	PutFloat( data + 60, -99.0f );
+	PutInt( data + 76, -1 );
+	roffClip_t clip;
+	Check( ReadRoffClip( data, sizeof( data ), clip ) && clip.frameCount == 2 && clip.milliseconds == 50 &&
+			   clip.samples[ 0 ][ 2 ] == 0.0f && clip.samples[ 1 ][ 2 ] == -4.0f && clip.samples[ 1 ][ 5 ] == 30.0f,
+		   "ROFF lost authored timing, axes, or Raven's terminal hold" );
+	Check( !ReadRoffClip( data, sizeof( data ) - 1, clip ), "ROFF accepted truncation" );
+	PutInt( data + 12, 49 );
+	Check( !ReadRoffClip( data, sizeof( data ), clip ), "ROFF accepted a too-short interval" );
+	PutInt( data + 12, 50 );
+	PutInt( data + 80, 1 );
+	Check( !ReadRoffClip( data, sizeof( data ), clip ), "ROFF silently discarded a note track" );
+	PutInt( data + 80, 0 );
+	PutInt( data + 60, 0x7f800000 );
+	Check( !ReadRoffClip( data, sizeof( data ), clip ), "ROFF accepted an infinite final delta" );
+}
+
+static void TestIcarusRoff( ) {
+	unsigned char bytes[ 512 ] = { 73, 66, 73, 0, 195, 245, 200, 63 };
+	int			  offset	   = AddIcarusLoopFixtureBlock( bytes, 8, 41, 1 );
+	offset					   = AddCameraFixtureText( bytes, offset, "LOWERCRYSTAL" );
+	const int play			   = offset;
+	offset					   = AddIcarusLoopFixtureBlock( bytes, offset, 48, 2 );
+	offset					   = AddCameraFixtureText( bytes, offset, "PLAY_ROFF" );
+	const int path			   = offset;
+	offset					   = AddCameraFixtureText( bytes, offset, "roff/cinematic3_crystal_lower" );
+	offset					   = AddIcarusLoopFixtureBlock( bytes, offset, 25, 0 );
+	offset					   = AddIcarusLoopFixtureBlock( bytes, offset, 42, 1 );
+	offset					   = AddCameraFixtureText( bytes, offset, "LOWERCRYSTAL" );
+
+	icarusView_t		view;
+	icarusTranslation_t result;
+	testFile_t			file;
+	Check( view.Open( bytes, offset ) && WriteIcarusScript( view, "roff", &file, result ),
+		   "ICARUS rejected the retail detached ROFF task" );
+	file.bytes.Append( 0 );
+	const char *script = reinterpret_cast<const char *>( file.bytes.Ptr( ) );
+	Check( strstr( script, "owner.jkxStartRoff( 1 )" ) != NULL &&
+			   strstr( script, "jkx_icarus_roff_task_8( owner, 0 )" ) != NULL &&
+			   strstr( script, "owner.jkxRoffStatus(" ) != NULL,
+		   "ICARUS lost ROFF playback token or detached task semantics" );
+	bytes[ path + 8 ] = 'x';
+	testFile_t invalid;
+	Check( view.Open( bytes, offset ) && !WriteIcarusScript( view, "roff", &invalid, result ) &&
+			   result.offset == play && result.opcode == 48,
+		   "ICARUS accepted an unsupported ROFF dependency" );
+}
+
 static void TestIcarusView( ) {
 	const unsigned char bytes[] = {
 		73, 66, 73, 0,	 195, 245, 200, 63, 32,	 0,	  0,   0,  1,	0,	 0,	  0,   0, 4, 0, 0, 0, 9,
@@ -3516,6 +3611,9 @@ int main( int argc, char **argv ) {
 	}
 	TestRavenClip( );
 	TestGlaView( );
+	TestIcarusCrystalProperties( );
+	TestRoffClip( );
+	TestIcarusRoff( );
 	TestIcarusView( );
 	TestIcarusCameraFollow( );
 	TestIcarusCameraTrack( );

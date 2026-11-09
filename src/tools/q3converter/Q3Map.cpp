@@ -1216,7 +1216,9 @@ bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, cons
 			out.Integer( runner.sourceEntity );
 			out.Text( "\"\n\"q3_source_entity\" \"" );
 			out.Integer( runner.sourceEntity );
-			out.Text( "\"\n\"jkx_scripted_mover\" \"1\"\n\"solid\" \"1\"\n\"model\" \"" );
+			out.Text( "\"\n\"jkx_scripted_mover\" \"1\"\n" );
+			out.Text( runner.cinematicCrystal ? "\"solid\" \"0\"\n" : "\"solid\" \"1\"\n" );
+			out.Text( "\"model\" \"" );
 			out.Text( runner.scriptedModel );
 			out.Text( "\"\n\"jkx_source_script_targetname\" \"" );
 			out.Text( runner.scriptTargetName );
@@ -1228,6 +1230,29 @@ bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, cons
 					out.Text( "\" \"" );
 					out.Text( runner.scriptedModelParms[ slot ] );
 					out.Text( "\"\n" );
+				}
+			}
+			if ( runner.cinematicCrystal ) {
+				out.Text( "\"nopush\" \"1\"\n\"jkx_cinematic_crystal\" \"1\"\n\"angle\" \"" );
+				out.Scalar( runner.cinematicCrystalYaw );
+				out.Text( "\"\n" );
+			}
+			if ( runner.scriptedRoffs.Num( ) == 2 ) {
+				out.Text( "\"jkx_roff_mover\" \"1\"\n" );
+				for ( int clipIndex = 0; clipIndex < runner.scriptedRoffs.Num( ); ++clipIndex ) {
+					const roffClip_t &clip = runner.scriptedRoffs[ clipIndex ];
+					char			  header[ 96 ];
+					idStr::snPrintf( header, sizeof( header ),
+									 "\"jkx_roff_%d_frames\" \"%d\"\n\"jkx_roff_%d_interval\" \"%d\"\n", clipIndex,
+									 clip.frameCount, clipIndex, clip.milliseconds );
+					out.Text( header );
+					for ( int frame = 0; frame < clip.frameCount; ++frame ) {
+						char key[ 48 ];
+						idStr::snPrintf( key, sizeof( key ), "jkx_roff_%d_%d_pos", clipIndex, frame );
+						out.VectorKey( key, clip.samples[ frame ] );
+						idStr::snPrintf( key, sizeof( key ), "jkx_roff_%d_%d_ang", clipIndex, frame );
+						out.VectorKey( key, clip.samples[ frame ] + 3 );
+					}
 				}
 			}
 			out.VectorKey( "origin", runner.origin );

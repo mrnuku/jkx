@@ -48,7 +48,8 @@ public:
 // RAVEN BEGIN
 // mekberg: added
 	void					Think( void );
-// RAVEN END
+	void CancelJKXRoff( int scope );
+	// RAVEN END
 
 	void					Save( idSaveGame *savefile ) const;
 	void					Restore( idRestoreGame *savefile );
@@ -193,6 +194,9 @@ private:
 	void					Event_MoveTo( idEntity *ent );
 	void					Event_MoveToPos( idVec3 &pos );
 	void Event_JKXMoveToTag( const char *tag, float seconds );
+	void UpdateJKXRoff( );
+	void Event_JKXStartRoff( int clip );
+	void Event_JKXRoffStatus( int token );
 	void Event_JKXMoveToTagParameter( int parameter, float seconds );
 	void					Event_MoveDir( float angle, float distance );
 	void					Event_MoveAccelerateTo( float speed, float time );
