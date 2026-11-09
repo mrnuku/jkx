@@ -19,8 +19,12 @@ public:
 	virtual void			Think			( void );
 	virtual idPhysics*		GetPhysics		( void ) const;	
 	virtual bool			Collide			( const trace_t &collision, const idVec3 &velocity );
-	
-	renderEntity_t*			GetRenderEntity	( void );
+
+	renderEntity_t *GetRenderEntity( void );
+
+	int GetModelDefHandle( ) const {
+		return entityDefHandle;
+	}
 
 	void					Save			( idSaveGame *savefile ) const;
 	void					Restore			( idRestoreGame *savefile );
