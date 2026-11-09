@@ -403,6 +403,7 @@ private:
 	void					Event_ClosestEnemyToPoint( const idVec3 &pos );
 	void					Event_StopSound( int channel, int netsync );
 	void					Event_GetHead( void );
+	void Event_JKXCinematicHandProp( int hand, const char *prop );
 
 	void					Event_Teleport		( idVec3 &newPos, idVec3 &newAngles );
 	void					Event_Flashlight	( bool enable );
