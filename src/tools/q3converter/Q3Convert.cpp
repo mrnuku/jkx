@@ -4531,14 +4531,14 @@ static void ExportJK2BaseTripMine( const char *base ) {
 						  "spawner \"flash\"\n{\ncount 1,1\nsprite\n{\nduration 0.3,0.3\nblend add\n"
 						  "material \"jkx/tripmine/flash\"\nstart { size { point 42,42 } fade { point 1 } }\n"
 						  "motion { size { envelope linear } fade { envelope linear } }\n"
-						  "end { size { point 80,80 } fade { point 0 } }\n}\n}\n}\n";
+						  "end { size { point 80,80 } fade { point 0 } }\n}\n}\n"
+						  "sound \"explosion\"\n{\nsoundShader \"sound/q3convert/jkx_base_tripmine_explode\"\n}\n}\n";
 	const char definitions[] =
 		"entityDef jkx_base_tripmine\n{\n\"inherit\" \"jkx_tripmine\"\n"
 		"\"model\" \"models/q3convert/jkx_base_tripmine.md5mesh\"\n"
 		"\"beamShader\" \"jkx/tripmine/beam\"\n\"fx_explode\" \"effects/q3convert/jkx_base_tripmine\"\n"
 		"\"snd_arm\" \"sound/q3convert/jkx_base_tripmine_arm\"\n"
-		"\"snd_hum\" \"sound/q3convert/jkx_base_tripmine_hum\"\n"
-		"\"snd_explode\" \"sound/q3convert/jkx_base_tripmine_explode\"\n}\n";
+		"\"snd_hum\" \"sound/q3convert/jkx_base_tripmine_hum\"\n}\n";
 	const idStr		  files[] = { "materials/q3convert/jkx_base_tripmine.mtr", "effects/q3convert/jkx_base_tripmine.fx",
 								  descriptor };
 	const char *const contents[] = { materials, effect, definitions };

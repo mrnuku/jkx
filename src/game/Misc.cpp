@@ -3748,8 +3748,8 @@ void idJKXTripMine::Detonate( bool shotByPlayer ) {
 	const idMat3 axis		   = GetPhysics( )->GetAxis( );
 	const idVec3 origin		   = GetPhysics( )->GetOrigin( );
 	const idVec3 outwardOrigin = origin + axis[ 0 ] * ( 4.0f + CM_CLIP_EPSILON );
-	PlayEffect( "fx_explode", outwardOrigin, axis );
-	StartSound( "snd_explode", SND_CHANNEL_ANY, 0, false, NULL );
+	// The world effect owns the flash and sound after this mine is removed.
+	gameLocal.PlayEffect( spawnArgs, "fx_explode", outwardOrigin, axis );
 	gameLocal.RadiusDamage( outwardOrigin, this, this, this, this,
 							shotByPlayer ? "jkx_damage_tripmine_player_shot" : "jkx_damage_tripmine" );
 	Hide( );
