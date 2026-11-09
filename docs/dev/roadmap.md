@@ -2106,7 +2106,10 @@ profiles where appropriate; no wholesale merge or unmeasured lighting reset.
   The Release fixture verified the lens on the activation tick, preservation
   across a cut, restoration of the player view and one scoped automatic skip.
   All 306 translated instructions of the retail opening now emit native
-  script. Cinematic actor binding and full-map playback remain open.
+  script. A split-channel Jan model now accepts both full-body and upper-body
+  playback. The Release fixture verified leg movement during a full-body clip,
+  a held final leg pose, and upper-body motion without changing that pose.
+  Cinematic asset packaging, actor binding and full-map playback remain open.
   The native converter now validates and exports the opening RoQs. The
   Release fixture verified byte-identical 512×512 exports with 341 crawl
   frames and 436 bridge frames at 30 fps. Truncated and invalid headers
