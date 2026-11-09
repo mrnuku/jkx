@@ -114,3 +114,10 @@ same BSP plane, the converter can use its normal to fit an oblique cap,
 provided the entire aperture stays within the original depth. Aim, aperture,
 origin and RGB are preserved. Side-plane trimming, surface emitters and
 additional occluder types remain open.
+
+In the isolated Windows Release runtime, retail Kejim Post with
+`trim-spots 32 64` cast 1,878 rays and trimmed 17 of 22 spotlights,
+including two oblique caps. A comparison of all 301 retained light entities
+found changes only in the cap keys of those 17 spotlights.
+`dmap shadowOpt 1` completed without leaks. Rendered cap appearance and
+frame time remain unmeasured.
