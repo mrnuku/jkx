@@ -11,7 +11,8 @@ enum mapError_t {
 	MAP_BAD_INPUT,
 	MAP_GEOMETRY_ERROR,
 	MAP_WRITE_ERROR,
-	MAP_OUTPUT_LIMIT
+	MAP_OUTPUT_LIMIT,
+	MAP_STRUCTURAL_ERROR
 };
 
 struct mapFog_t {
@@ -38,6 +39,7 @@ struct mapSettings_t {
 	int						 startCount = 0;
 	const mapFog_t			*fogs		= NULL;
 	int						 fogCount	= 0;
+	bool					 structuralCells = false;
 };
 
 struct mapStart_t {
@@ -60,6 +62,7 @@ struct mapReport_t {
 	int					 nonCollisionBrushes = 0;
 	int					 playerStarts		 = 0;
 	int					 sourceEntities		 = 0;
+	int					 structuralBrushes	 = 0;
 };
 
 // Writes a world collision map and optional zero-origin static render model.

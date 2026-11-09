@@ -32,7 +32,8 @@ rendered sky qualification remains open. The ordinary runtime TGA loader is unch
 
 The converter now binds local Raven fog with axial entry faces to native fog
 lights. Kejim Base exports its white fog with the authored bounds and depth.
-The sealed fog fixture compiles. The retail scene still has a structural leak.
+The sealed fog fixture compiles. Both retail Kejim maps now pass the native
+compiler flood check using reconstructed Raven BSP solid cells.
 
 The converter maps supported Raven billboards to native sprite deformation.
 Kejim Post exports and compiles with all sixteen billboard quads retained.
