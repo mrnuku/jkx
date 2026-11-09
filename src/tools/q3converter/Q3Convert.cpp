@@ -1319,7 +1319,12 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 				runner.actorKind = cockpitJan ? MAP_ACTOR_CINEMATIC_JAN : MAP_ACTOR_CINEMATIC_KYLE;
 				++cinematicActorCount;
 			} else {
-				runner.actorKind = MAP_ACTOR_JAN;
+				const bool crouchReady =
+					fileSystem->ReadFile( "def/jkx_jan_crouch.def", NULL ) > 0 &&
+					fileSystem->ReadFile( "models/q3convert/jkx_jan_crouch_idle.md5anim", NULL ) > 0 &&
+					fileSystem->ReadFile( "models/q3convert/jkx_jan_crouch_walk.md5anim", NULL ) > 0 &&
+					fileSystem->ReadFile( "models/q3convert/jkx_jan_crouch_walk_backwards.md5anim", NULL ) > 0;
+				runner.actorKind = crouchReady ? MAP_ACTOR_JAN_CROUCH_READY : MAP_ACTOR_JAN;
 				++janCount;
 			}
 			runners.entries.Append( runner );
@@ -3681,6 +3686,38 @@ static void ExportJK2BridgeActors( const char *base ) {
 	common->Warning( "q3Convert: JK2 bridge actor export failed; incomplete owned outputs removed" );
 }
 
+static void ExportJK2JanCrouch( const char *base ) {
+	const idStr output = "def/jkx_jan_crouch.def";
+	if ( fileSystem->ReadFile( output, NULL ) >= 0 || fileSystem->ReadFile( output + ".pending", NULL ) >= 0 ) {
+		common->Warning( "q3Convert: JK2 Jan crouch declaration already exists" );
+		return;
+	}
+	const char *const clips[]	   = { "BOTH_CROUCH1IDLE", "BOTH_CROUCH1WALK", "BOTH_CROUCH1WALKBACK" };
+	const char *const aliases[]	   = { "crouch_idle", "crouch_walk", "crouch_walk_backwards" };
+	const float		  rootSpeeds[] = { 0.0f, 35.0f, 0.0f };
+	idList<idStr>	  owned;
+	idStr			  definition = "model jkx_jan_crouch_model\n{\ninherit jkx_jan_model\n";
+	for ( int i = 0; i < 3; ++i ) {
+		const idStr stem   = idStr( "jkx_jan_" ) + aliases[ i ];
+		const int	before = owned.Num( );
+		ExportSkeletal( base, "models/players/jan/model.glm", "models/players/_humanoid/_humanoid.gla", stem, NULL,
+						clips[ i ], NULL, rootSpeeds[ i ], false, &owned );
+		if ( owned.Num( ) == before ) {
+			break;
+		}
+		definition += va( "anim %s models/q3convert/%s.md5anim\n", aliases[ i ], stem.c_str( ) );
+	}
+	definition += "}\n";
+	if ( owned.Num( ) == 3 && PublishGeneratedFile( output, definition.c_str( ), definition.Length( ) ) ) {
+		common->Printf( "q3Convert: exported three JK2 Jan crouch clips\n" );
+		return;
+	}
+	for ( int i = 0; i < owned.Num( ); ++i ) {
+		fileSystem->RemoveFileChecked( owned[ i ] );
+	}
+	common->Warning( "q3Convert: JK2 Jan crouch export failed; incomplete owned outputs removed" );
+}
+
 static void ExportJK2ShuttleGuards( const char *base ) {
 	const char *mesh	 = "models/players/stormtrooper/model.glm";
 	const char *skin	 = "models/players/stormtrooper/model_default.skin";
@@ -3758,6 +3795,10 @@ static void ProcAreaInfo( const idCmdArgs &args ) {
 }
 
 void Convert_f( const idCmdArgs &args ) {
+	if ( args.Argc( ) == 3 && idStr::Icmp( args.Argv( 1 ), "jk2-jan-crouch" ) == 0 ) {
+		ExportJK2JanCrouch( args.Argv( 2 ) );
+		return;
+	}
 	if ( args.Argc( ) == 3 && idStr::Icmp( args.Argv( 1 ), "jk2-shuttle-guards" ) == 0 ) {
 		ExportJK2ShuttleGuards( args.Argv( 2 ) );
 		return;
@@ -3890,6 +3931,7 @@ void Convert_f( const idCmdArgs &args ) {
 		common->Printf( "q3Convert roq <retail base directory> <video member> <output stem>\n" );
 		common->Printf( "q3Convert jk2-crawl <retail base directory>\n" );
 		common->Printf( "q3Convert jk2-bridge-actors <retail base directory>\n" );
+		common->Printf( "q3Convert jk2-jan-crouch <retail base directory>\n" );
 		common->Printf( "q3Convert skeletal-clip <retail base directory> <GLM member> <GLA member> <output stem> <clip "
 						"name> [root units/sec]\n" );
 		common->Printf( "q3Convert skeletal-anim <retail base directory> <GLM member> <GLA member> <output stem> "

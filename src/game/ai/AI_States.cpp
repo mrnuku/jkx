@@ -1548,6 +1548,9 @@ stateResult_t idAI::State_Legs_Idle ( const stateParms_t& parms ) {
 			const char* idleAnim;
 			move.fl.allowAnimMove = false;
 			idleAnim = GetIdleAnimName ( );
+			if ( move.fl.crouching && HasAnim( ANIMCHANNEL_LEGS, "crouch_idle" ) ) {
+				idleAnim = "crouch_idle";
+			}
 			if ( !legsAnim.IsIdle () || idStr::Icmp ( idleAnim, animator.CurrentAnim ( ANIMCHANNEL_LEGS )->AnimName ( ) ) ) {
 				IdleAnim ( ANIMCHANNEL_LEGS, idleAnim, parms.blendFrames );
 			}
@@ -1652,6 +1655,13 @@ stateResult_t idAI::State_Legs_Move ( const stateParms_t& parms ) {
 	move.fl.running = move.fl.idealRunning;
 	move.currentDirection = move.idealDirection;
 
+	if ( move.fl.crouching && HasAnim( ANIMCHANNEL_LEGS, "crouch_walk" ) ) {
+		animName = "crouch_walk";
+		if ( move.idealDirection == MOVEDIR_BACKWARD && HasAnim( ANIMCHANNEL_LEGS, "crouch_walk_backwards" ) ) {
+			animName = "crouch_walk_backwards";
+		}
+	}
+
 	PlayCycle ( ANIMCHANNEL_LEGS, animName, parms.blendFrames );
 
 	PostAnimState ( ANIMCHANNEL_LEGS, "Legs_MoveThink", parms.blendFrames );
@@ -1714,13 +1724,14 @@ idAI::UpdateRunStatus
 */
 bool idAI::UpdateRunStatus ( void ) {
 	// Get new run status
-	if ( !move.fl.moving || !CanMove() ) {
-		move.fl.idealRunning = false;		
-	} else if ( move.walkRange && !ai_useRVMasterMove.GetBool() && move.moveCommand != MOVE_TO_ENEMY && (DistanceTo ( move.moveDest ) - move.range) < move.walkRange ) {
+	if ( move.fl.crouching || !move.fl.moving || !CanMove( ) ) {
 		move.fl.idealRunning = false;
-	} else if ( IsTethered() && tether->IsRunForced ( ) ) {
+	} else if ( move.walkRange && !ai_useRVMasterMove.GetBool( ) && move.moveCommand != MOVE_TO_ENEMY &&
+				( DistanceTo( move.moveDest ) - move.range ) < move.walkRange ) {
+		move.fl.idealRunning = false;
+	} else if ( IsTethered( ) && tether->IsRunForced( ) ) {
 		move.fl.idealRunning = true;
-	} else if ( IsTethered() && tether->IsWalkForced ( ) ) {
+	} else if ( IsTethered( ) && tether->IsWalkForced( ) ) {
 		move.fl.idealRunning = false;
 	} else if ( move.fl.noWalk ) {
 		move.fl.idealRunning = true;
@@ -1739,7 +1750,7 @@ bool idAI::UpdateRunStatus ( void ) {
 	} else {
 		move.fl.idealRunning = true;
 	}
-	
+
 	return move.fl.running != move.fl.idealRunning;
 }
 

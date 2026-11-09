@@ -2110,12 +2110,13 @@ static void TestIcarusYaw( ) {
 }
 
 static void TestIcarusActorFlags( ) {
-	unsigned char bytes[ 256 ]		= { 73, 66, 73, 0, 195, 245, 200, 63 };
-	const char	 *fields[]			= { "SET_LEADER", "SET_LEADER", "SET_IGNOREENEMIES", "SET_IGNOREENEMIES" };
-	const char	 *values[]			= { "NULL", "none", "true", "false" };
+	unsigned char bytes[ 320 ]		= { 73, 66, 73, 0, 195, 245, 200, 63 };
+	const char	 *fields[]			= { "SET_LEADER",		 "SET_LEADER",	 "SET_IGNOREENEMIES",
+										"SET_IGNOREENEMIES", "SET_CROUCHED", "SET_CROUCHED" };
+	const char	 *values[]			= { "NULL", "none", "true", "false", "true", "false" };
 	int			  offset			= 8;
 	int			  leaderValueOffset = 0;
-	for ( int i = 0; i < 4; ++i ) {
+	for ( int i = 0; i < 6; ++i ) {
 		PutInt( bytes + offset, 26 );
 		PutInt( bytes + offset + 4, 2 );
 		offset += 9;
@@ -2135,14 +2136,16 @@ static void TestIcarusActorFlags( ) {
 	icarusTranslation_t translation;
 	testFile_t			output;
 	Check( view.Open( bytes, offset ) && WriteIcarusScript( view, "actor_flags", &output, translation ) &&
-			   translation.instructions == 4,
+			   translation.instructions == 6,
 		   "ICARUS leader clearing and enemy-ignore flags did not translate" );
 	output.bytes.Append( 0 );
 	const char *script = reinterpret_cast<const char *>( output.bytes.Ptr( ) );
 	const char *leader = strstr( script, "owner.jkxSetActor( \"SET_LEADER\", 0 )" );
 	Check( leader != NULL && strstr( leader + 1, "owner.jkxSetActor( \"SET_LEADER\", 0 )" ) != NULL &&
 			   strstr( script, "owner.jkxSetActor( \"SET_IGNOREENEMIES\", 1 )" ) != NULL &&
-			   strstr( script, "owner.jkxSetActor( \"SET_IGNOREENEMIES\", 0 )" ) != NULL,
+			   strstr( script, "owner.jkxSetActor( \"SET_IGNOREENEMIES\", 0 )" ) != NULL &&
+			   strstr( script, "owner.jkxSetActor( \"SET_CROUCHED\", 1 )" ) != NULL &&
+			   strstr( script, "owner.jkxSetActor( \"SET_CROUCHED\", 0 )" ) != NULL,
 		   "ICARUS actor flag mapping changed" );
 	memcpy( bytes + leaderValueOffset, "kyle", 4 );
 	testFile_t invalid;
