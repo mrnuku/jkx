@@ -2115,8 +2115,10 @@ profiles where appropriate; no wholesale merge or unmeasured lighting reset.
   Jan's console clip and Kyle's upper-body clip. Post conversion now binds
   both cockpit actors from their authored aliases, positions and yaw when the
   shared asset bundle is available. Gameplay Jan retains her own spawn path.
-  Focus markers, hologram receivers, speakers and full-map playback remain
-  open.
+  The converter exports the four cockpit focus markers as hidden, nonsolid
+  entities with their authored target aliases and origins. A native map
+  fixture covers the marker serialization. Hologram receivers, speakers and
+  full-map playback remain open.
   The native converter now validates and exports the opening RoQs. The
   Release fixture verified byte-identical 512×512 exports with 341 crawl
   frames and 436 bridge frames at 30 fps. Truncated and invalid headers

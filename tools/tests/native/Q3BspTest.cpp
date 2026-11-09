@@ -669,6 +669,34 @@ static void TestEntities( ) {
 		   "malformed/nonfinite entity numbers accepted" );
 }
 
+static void TestCinematicLookPoint( ) {
+	fixture_t			  fixture;
+	idList<unsigned char> bytes = fixture.Build( );
+	bspView_t			  bsp;
+	Check( bsp.Open( bytes.Ptr( ), bytes.Num( ) ), "look-point fixture source rejected" );
+	mapScriptRunner_t marker = { };
+	marker.lookPoint		 = true;
+	marker.sourceEntity		 = 1399;
+	memcpy( marker.targetName, "kyle_focus1", sizeof( "kyle_focus1" ) );
+	marker.origin[ 0 ] = 4134;
+	marker.origin[ 1 ] = -1730;
+	marker.origin[ 2 ] = 26;
+	mapSettings_t settings;
+	settings.jk2Campaign	   = true;
+	settings.scriptRunners	   = &marker;
+	settings.scriptRunnerCount = 1;
+	testFile_t	output;
+	mapReport_t report;
+	Check( WriteCollisionMap( bsp, 0, output, settings, report ), "look-point map export failed" );
+	output.bytes.Append( 0 );
+	const char *map = reinterpret_cast<const char *>( output.bytes.Ptr( ) );
+	Check( strstr( map, "\"classname\" \"func_static\"\n\"name\" \"q3_look_point_1399\"" ) != NULL &&
+			   strstr( map, "\"hide\" \"1\"\n\"solid\" \"0\"" ) != NULL &&
+			   strstr( map, "\"jkx_source_targetname\" \"kyle_focus1\"" ) != NULL &&
+			   strstr( map, "\"origin\" \"4134 -1730 26\"" ) != NULL && strstr( map, "\"jkx_ref_tag\"" ) == NULL,
+		   "look point must preserve its alias and position as a hidden non-solid receiver" );
+}
+
 static void TestStructuralMap( ) {
 	fixture_t	   fixture;
 	unsigned char *leaves = fixture.Allocate( LUMP_LEAVES, 2 * 48 );
@@ -2255,6 +2283,7 @@ int main( int argc, char **argv ) {
 	TestProjectorAreaSides( );
 	TestProjectorSourceWalls( );
 	TestWorldRay( );
+	TestCinematicLookPoint( );
 	TestStructuralMap( );
 	TestEntities( );
 	TestRetainedLights( );
