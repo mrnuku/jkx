@@ -110,8 +110,8 @@ bool TrimProjectorDepth( const bspView_t &bsp, const bspModel_t &world, const li
 
 class procAreaView_t;
 
-// Keep the apex and cap planes fixed. Shrink only the side planes of a
-// projector whose center ray can stay in its native render area.
+// Keep the apex fixed. Fit side planes within the owning render area,
+// clipping the center ray's depth caps if the original span crosses it.
 bool FitProjectorAreaSides( const procAreaView_t &areas, const bspSettings_t &limits, uint64_t &remainingWork,
 							lightProjector_t &projector, bool &trimmed );
 
