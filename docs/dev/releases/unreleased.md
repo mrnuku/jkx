@@ -337,6 +337,8 @@ See [release status](../../user/release-status.md) and the
   updates, preventing incompatible modules from surviving an incremental build.
 
 - Existing baked map lighting remains compatible with the updated image loader.
+- New light-grid bakes pack probes into compact tile rows, helping long areas
+  keep finer indirect-light detail. Existing bakes can still be used.
   Older generated texture caches are rebuilt automatically when needed.
 
 - Light grids baked with `bakeLightGrids` now come out right at any window

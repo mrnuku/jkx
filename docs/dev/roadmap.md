@@ -2236,7 +2236,10 @@ profiles where appropriate; no wholesale merge or unmeasured lighting reset.
   Opt-in side fitting uses the matching native PROC to constrain both
   spotlight and surface projector apertures. The Release fixture verifies
   asymmetric fitting and rejection of stale geometry. Switch behavior,
-  additional emitters, retail visual qualification and grids remain open.
+  additional emitters and retail visual qualification remain open. The
+  renderer now writes linear native probe atlases (metadata v8, pack v2)
+  and retains the legacy layout for older grids. Full retail bake coverage
+  and Vulkan runtime checks remain open.
   See [retained-light evidence](q3-converter-retained-lights.md).
   Stage-less authored sky cubes now export through bounded JPEG/TGA decoding to
   native Q4 camera cubemaps, with face provenance and explicit fallback/failure
