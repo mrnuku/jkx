@@ -1692,6 +1692,22 @@ static void TestGlmView( const glaView_t &skeleton ) {
 	Check( !view.Open( data, sizeof( data ), skeleton ), "GLM packed weight accepted an absent reference" );
 }
 
+static void TestRavenClip( ) {
+	const char			 config[] = "// animation ranges\r\n IDLE 2 8 -1 20\r\nRUN 10 12 4 -40 // reverse\n";
+	const unsigned char *data	  = reinterpret_cast<const unsigned char *>( config );
+	ravenClip_t			 clip;
+	Check( ReadRavenClip( data, sizeof( config ) - 1, "run", 22, clip ) && clip.first == 10 && clip.count == 12 &&
+			   clip.loopFrames == 4 && clip.frameRate == -40,
+		   "authored clip lost range, loop or reverse rate" );
+	Check( !ReadRavenClip( data, sizeof( config ) - 1, "RUN", 21, clip ) &&
+			   !ReadRavenClip( data, sizeof( config ) - 1, "missing", 22, clip ),
+		   "out-of-bank or absent clip was accepted" );
+	const char duplicate[] = "RUN 0 1 -1 10\nrun 1 1 -1 10";
+	Check( !ReadRavenClip( reinterpret_cast<const unsigned char *>( duplicate ), sizeof( duplicate ) - 1, "run", 22,
+						   clip ),
+		   "duplicate animation name was accepted" );
+}
+
 static void TestGlaView( ) {
 	unsigned char data[ 293 ] = { };
 	PutInt( data, 0x41474c32 );
@@ -1804,6 +1820,7 @@ int main( int argc, char **argv ) {
 	if ( argc == 3 && strcmp( argv[ 1 ], "--lights" ) == 0 ) {
 		return InspectFile( argv[ 2 ], false, false, true );
 	}
+	TestRavenClip( );
 	TestGlaView( );
 	TestIcarusView( );
 	TestValidAndRetainedLighting( );
