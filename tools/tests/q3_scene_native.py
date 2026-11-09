@@ -363,11 +363,13 @@ def main() -> int:
 
         pipe_affect = (struct.pack("<IIB", 19, 2, 0) + string_block(19, "fixture_pipe")[9:]
                        + struct.pack("<IIf", 6, 4, 56))
+        pipe_end = (struct.pack("<IIB", 26, 2, 0) + string_block(26, "SET_ENDFRAME")[9:]
+                    + struct.pack("<IIf", 6, 4, 1))
         pipe_frame = (struct.pack("<IIB", 26, 2, 0) + string_block(26, "SET_ANIMFRAME")[9:]
                       + struct.pack("<IIf", 6, 4, 3))
         archive.writestr("scripts/fixture/breakable_done.ibi", b"IBI\0" + struct.pack("<f", 1.57) +
                          string_block(29, "JKX_HEAVY_BREAKABLE_TARGET") + pipe_affect +
-                         string_block(26, "SET_SHADER_ANIM", "false") + pipe_frame +
+                         string_block(26, "SET_SHADER_ANIM", "false") + pipe_end + pipe_frame +
                          string_block(26, "SET_FUNC_USABLE_VISIBLE", "false") +
                          struct.pack("<IIB", 25, 0, 0))
         archive.writestr("scripts/fixture/level_start.ibi", b"IBI\0" + struct.pack("<f", 1.57) +
@@ -989,7 +991,8 @@ void main() {{
     entity fixtureSpawnPoint = sys.getEntity("q3_start_1");
     sys.println("JKX_AUTHORED_LEVEL_START_RETRY");
     fixtureSpawnPoint.activateTargets($player1);
-    if (pipe.getShaderParm(8) == 0 && pipe.getShaderParm(9) == 2) {{
+    if (pipe.getShaderParm(8) == 0 && pipe.getShaderParm(9) == 1 &&
+        pipe.getFloatKey("jkx_anim_end") == 1) {{
         sys.println("JKX_PIPE_AUTHORED_FRAME");
     }}
     // Ignore the other brush at the same coordinates to isolate the pipe's solid collision.

@@ -5664,13 +5664,15 @@ void idEntity::Event_JKXSetBrushFrame( int setMode, float value ) {
 	if ( gameLocal.world == NULL || gameLocal.isMultiplayer ||
 		 idStr::Icmp( gameLocal.world->spawnArgs.GetString( "jkx_title" ), "jk2" ) != 0 ||
 		 !spawnArgs.GetBool( "jkx_shader_frames" ) || !( value >= 0 && value <= 65535 ) || endFrame < 0 ||
-		 endFrame > 65535 || ( setMode != 0 && setMode != 1 ) || ( setMode == 1 && value != 0 && value != 1 ) ) {
+		 endFrame > 65535 || ( setMode < 0 || setMode > 2 ) || ( setMode == 1 && value != 0 && value != 1 ) ) {
 		gameLocal.Warning( "JKX_BRUSH_FRAME_INVALID on '%s' (mode %d, value %g)", GetName( ), setMode, value );
 		idThread::ReturnInt( 0 );
 		return;
 	}
 	if ( setMode == 1 ) {
 		SetShaderParm( 8, value );
+	} else if ( setMode == 2 ) {
+		spawnArgs.SetInt( "jkx_anim_end", int( value ) );
 	} else {
 		SetShaderParm( 9, idMath::ClampInt( 0, endFrame, int( value ) ) );
 	}
