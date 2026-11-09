@@ -903,6 +903,7 @@ public:
 	virtual void			CaptureRenderToFile( const char *fileName, bool fixAlpha, int outputWidth, int outputHeight );
 	virtual void			SetPortalSkyCaptureViewCallback( renderPortalSkyCaptureViewCallback_t callback );
 	virtual void SetLightGridBakeFilter( renderLightGridBakeFilter_t filter );
+	void GetDebugHudStats( renderDebugHudStats_t &stats ) const override;
 	virtual void			UnCrop();
 	virtual void			GetCardCaps( bool &oldCard, bool &nv10or20 );
 	virtual bool			UploadImage( const char *imageName, const byte *data, int width, int height );

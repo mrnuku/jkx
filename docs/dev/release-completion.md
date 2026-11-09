@@ -14,6 +14,18 @@ independent alpha. The diagnostic now also reports native stage conditions,
 verified at animation boundaries and wrap. It makes no rendering changes; see
 [diagnostic evidence](renderer-material-uv-diagnostic.md).
 
+## SDK performance HUD, unreleased
+
+The optional SDK performance HUD can display live renderer counters and
+scrolling timing graphs. Hiding it preserves the graph history for the
+loaded map. Malformed graphs are discarded while valid widgets continue
+to render.
+
+An isolated Windows Release OpenGL run at 1920 × 1080 verified nine live
+values and the expression graph on SDK page 5 in Kejim. It also checked
+hide and resume, menu and map reload, and the ordinary console diagnostics.
+The other SDK pages, multiplayer network graphs, and Vulkan remain open.
+
 ## Bounded JPEG loading, unreleased
 
 Progressive and grayscale JPEG textures can now load through the native image
