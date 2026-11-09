@@ -742,6 +742,13 @@ bool PlanMaterial( const shaderView_t &source, int shader, const materialSetting
 			++plan.approximations;
 			continue;
 		}
+		// An unmasked replace animation overwrites the preceding lightmap-filtered base.
+		if ( kept == 1 && opaqueLightmap && !plan.sourceSprite && stage.animated && stage.blend == MATERIAL_OPAQUE &&
+			 stage.alphaTest == MATERIAL_ALPHA_NONE && plan.stages[ 0 ].blend == MATERIAL_FILTER &&
+			 plan.stages[ 0 ].alphaTest == MATERIAL_ALPHA_NONE && !plan.stages[ 0 ].detail && !plan.stages[ 0 ].glow ) {
+			kept = 0;
+			++plan.approximations;
+		}
 		if ( kept == 0 && plan.sourceSprite ) {
 			plan.translucent = stage.blend != MATERIAL_OPAQUE;
 			plan.noShadows	 = true;
