@@ -3393,6 +3393,37 @@ static void TestIcarusYaw( ) {
 		   "ICARUS accepted a partially numeric lock angle" );
 }
 
+static void TestIcarusActorFlush( ) {
+	unsigned char bytes[ 64 ] = { 73, 66, 73, 0, 195, 245, 200, 63 };
+	PutInt( bytes + 8, 31 );
+	PutInt( bytes + 17, 26 );
+	PutInt( bytes + 21, 2 );
+	PutInt( bytes + 26, 4 );
+	PutInt( bytes + 30, sizeof( "SET_ANGERSCRIPT" ) );
+	memcpy( bytes + 34, "SET_ANGERSCRIPT", sizeof( "SET_ANGERSCRIPT" ) );
+	PutInt( bytes + 50, 4 );
+	PutInt( bytes + 54, sizeof( "NULL" ) );
+	memcpy( bytes + 58, "NULL", sizeof( "NULL" ) );
+
+	icarusView_t		view;
+	icarusTranslation_t translation;
+	testFile_t			output;
+	Check( view.Open( bytes, 63 ) && WriteIcarusScript( view, "actor_flush", &output, translation ) &&
+			   translation.instructions == 2,
+		   "ICARUS actor flush and callback clear did not translate" );
+	output.bytes.Append( 0 );
+	const char *script = reinterpret_cast<const char *>( output.bytes.Ptr( ) );
+	const char *flush  = strstr( script, "owner.jkxFlushActor();" );
+	Check( flush != NULL && strstr( flush, "owner.setKey( \"jkx_anger_function\", \"\" );" ) != NULL,
+		   "ICARUS flush must precede clearing the actor callback" );
+
+	bytes[ 16 ] = 1;
+	testFile_t invalid;
+	Check( view.Open( bytes, 63 ) && !WriteIcarusScript( view, "actor_flush", &invalid, translation ) &&
+			   translation.offset == 8,
+		   "ICARUS accepted unexpected actor flush flags" );
+}
+
 static void TestIcarusActorFlags( ) {
 	unsigned char bytes[ 512 ]		= { 73, 66, 73, 0, 195, 245, 200, 63 };
 	const char	 *fields[]			= { "SET_LEADER",		"SET_LEADER",	"SET_IGNOREENEMIES", "SET_IGNOREENEMIES",
@@ -4927,6 +4958,7 @@ int main( int argc, char **argv ) {
 	TestIcarusNamedNavGoal( );
 	TestIcarusYaw( );
 	TestIcarusActorFlags( );
+	TestIcarusActorFlush( );
 	TestIcarusFollowLeader( );
 	TestIcarusVoiceMode( "CHAN_VOICE_ATTEN", ICARUS_SOUND_ATTENUATED );
 	TestIcarusVoiceMode( "CHAN_VOICE_GLOBAL", ICARUS_SOUND_GLOBAL );

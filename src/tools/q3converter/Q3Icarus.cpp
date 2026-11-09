@@ -223,6 +223,7 @@ enum {
 	ICARUS_BLOCK_END = 25,
 	ICARUS_SET		 = 26,
 	ICARUS_LOOP		 = 27,
+	ICARUS_FLUSH	 = 31,
 	ICARUS_RUN		 = 32,
 	ICARUS_CAMERA	 = 35,
 	ICARUS_IF		 = 38,
@@ -490,15 +491,23 @@ static bool FormatUseScriptSwitch( const icarusView_t &script, const icarusInstr
 	return true;
 }
 
-static bool FormatPainScriptClear( const icarusView_t &script, const icarusInstruction_t &instruction,
-								   const char *field, char ( &line )[ 384 ] ) {
+static bool FormatActorCallbackClear( const icarusView_t &script, const icarusInstruction_t &instruction,
+									  const char *field, char ( &line )[ 384 ] ) {
 	icarusMember_t member;
-	if ( field == NULL || !AsciiEqual( field, "set_painscript" ) || instruction.memberCount != 2 ||
-		 !script.ReadMember( instruction, 1, member ) || member.Text( ) == NULL ||
-		 !AsciiEqual( member.Text( ), "null" ) ) {
+	if ( field == NULL || instruction.memberCount != 2 || !script.ReadMember( instruction, 1, member ) ||
+		 member.Text( ) == NULL || !AsciiEqual( member.Text( ), "null" ) ) {
 		return false;
 	}
-	idStr::snPrintf( line, sizeof( line ), "\towner.setKey( \"jkx_actor_pain_function\", \"\" );\n" );
+	const char *key = NULL;
+	if ( AsciiEqual( field, "set_painscript" ) ) {
+		key = "jkx_actor_pain_function";
+	} else if ( AsciiEqual( field, "set_angerscript" ) ) {
+		key = "jkx_anger_function";
+	}
+	if ( key == NULL ) {
+		return false;
+	}
+	idStr::snPrintf( line, sizeof( line ), "\towner.setKey( \"%s\", \"\" );\n", key );
 	return true;
 }
 
@@ -1825,7 +1834,7 @@ static bool WriteIcarusBody( const icarusView_t &script, const char *stem, idFil
 					return false;
 				}
 			} else if ( !FormatUseScriptSwitch( script, instruction, fieldName, line, taskBody ) &&
-						!FormatPainScriptClear( script, instruction, fieldName, line ) &&
+						!FormatActorCallbackClear( script, instruction, fieldName, line ) &&
 						!FormatActorSet( script, instruction, fieldName, line, taskBody ) &&
 						!FormatBrushSet( script, instruction, fieldName, line, taskBody ) &&
 						!FormatCrystalProperty( script, instruction, fieldName, blocks, count, line, taskBody ) &&
@@ -1867,6 +1876,13 @@ static bool WriteIcarusBody( const icarusView_t &script, const char *stem, idFil
 			} else {
 				idStr::snPrintf( line, sizeof( line ), "\towner.startSoundShader( \"%s\", 0 );\n", path );
 			}
+		} else if ( instruction.opcode == ICARUS_FLUSH ) {
+			// The Kejim combat callback starts by replacing the actor's previous sequence.
+			if ( taskBody || branch || runs != NULL || instruction.offset != icarusView_t::FIRST_INSTRUCTION ||
+				 instruction.flags != 0 || instruction.memberCount != 0 ) {
+				return false;
+			}
+			idStr::snPrintf( line, sizeof( line ), "\tif ( !owner ) { return; }\n\towner.jkxFlushActor();\n" );
 		} else if ( instruction.opcode == ICARUS_RUN ) {
 			char path[ 512 ];
 			if ( taskBody || runs == NULL || !CanonicalRunPath( script, instruction, path ) ) {
@@ -1969,6 +1985,7 @@ static bool WriteIcarusLinkedScript( const icarusView_t &script, const char *ste
 	char line[ 384 ];
 	if ( !ScriptWrite( file,
 					   "#ifndef JKX_NATIVE_CAMERA_EVENTS\n#define JKX_NATIVE_CAMERA_EVENTS\n"
+					   "scriptEvent void jkxFlushActor();\n"
 					   "scriptEvent float jkxRegisterCinematicSkip( string sourceScript );\n"
 					   "scriptEvent float jkxVideoPlay( string name );\n"
 					   "scriptEvent float jkxVideoFade( string direction, float enabled );\n"

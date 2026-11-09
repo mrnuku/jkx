@@ -778,6 +778,24 @@ void idThread::CancelJKXAffectThread( const char *name, int scope ) {
 	}
 }
 
+void idThread::FlushJKXActorCallbacks( int spawnId ) {
+	char	  actorPrefix[ 48 ];
+	char	  affectName[ 48 ];
+	const int prefixLength = idStr::snPrintf( actorPrefix, sizeof( actorPrefix ), "jkx-actor:%d:", spawnId );
+	idStr::snPrintf( affectName, sizeof( affectName ), "jkx-affect:%d:", spawnId );
+	for ( int i = 0; i < threadList.Num( ); ++i ) {
+		idThread   *thread = threadList[ i ];
+		const char *name   = thread->GetThreadName( );
+		if ( thread != currentThread && thread->lastExecuteTime > 0 &&
+			 thread->jkxCinematicScope == currentThread->jkxCinematicScope &&
+			 ( idStr::Cmpn( name, actorPrefix, prefixLength ) == 0 || idStr::Cmp( name, affectName ) == 0 ) ) {
+			thread->End( );
+			thread->CancelEvents( &EV_Thread_Execute );
+			thread->PostEventMS( &EV_Remove, 0 );
+		}
+	}
+}
+
 /*
 ================
 idThread::Execute

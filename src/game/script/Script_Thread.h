@@ -281,6 +281,7 @@ public:
 	static void					KillThread( int num );
 	static void CancelJKXCinematicScope( int scope );
 	static void CancelJKXAffectThread( const char *name, int scope );
+	static void FlushJKXActorCallbacks( int spawnId );
 
 	int GetJKXCinematicScope( ) const {
 		return jkxCinematicScope;

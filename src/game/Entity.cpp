@@ -42,6 +42,7 @@ static const idEventDef EV_JKXCrystalProperty( "jkxCrystalProperty", "df", 'd' )
 const idEventDef AI_JKXStartNavGoal( "jkxStartNavGoal", "s", 'd' );
 const idEventDef AI_JKXNavGoalStatus( "jkxNavGoalStatus", "s", 'd' );
 const idEventDef EV_JKXAffect( "jkxAffect", "sss" );
+const idEventDef		EV_JKXFlushActor( "jkxFlushActor", NULL );
 static const idEventDef EV_JKXInsertLoopClear( "jkxInsertLoopClear", "ss", 'd' );
 const idEventDef EV_NumTargets( "numTargets", NULL, 'f' );
 const idEventDef EV_GetTarget( "getTarget", "f", 'e' );
@@ -151,6 +152,7 @@ ABSTRACT_DECLARATION( idClass, idEntity )
 	EVENT( EV_JKXGetFloatVar, idEntity::Event_JKXGetFloatVar )
 	EVENT( EV_JKXTestFloatVar, idEntity::Event_JKXTestFloatVar )
 	EVENT( EV_JKXAffect, idEntity::Event_JKXAffect )
+	EVENT( EV_JKXFlushActor, idEntity::Event_JKXFlushActor )
 	EVENT( EV_JKXInsertLoopClear, idEntity::Event_JKXInsertLoopClear )
 	EVENT( AI_JKXStartNavGoal, idEntity::Event_JKXNavGoalUnsupported )
 	EVENT( AI_JKXSetActor, idEntity::Event_JKXSetActorUnsupported )
@@ -5820,6 +5822,15 @@ void idEntity::Event_JKXAffect( const char *target, const char *callback, const 
 	thread->CallFunction( function, false );
 	thread->SetThreadName( threadName );
 	thread->DelayedStart( 0 );
+}
+
+void idEntity::Event_JKXFlushActor( ) {
+	if ( idThread::CurrentThread( ) == NULL || gameLocal.world == NULL || gameLocal.isMultiplayer ||
+		 !IsType( idAI::Type ) || idStr::Icmp( gameLocal.world->spawnArgs.GetString( "jkx_title" ), "jk2" ) != 0 ) {
+		gameLocal.Error( "JKX actor FLUSH requires a JK2 single-player actor" );
+		return;
+	}
+	idThread::FlushJKXActorCallbacks( gameLocal.GetSpawnId( this ) );
 }
 
 void idEntity::ActivateJKXNamedTargets( const char *target, const char *source, idEntity *activator ) {
