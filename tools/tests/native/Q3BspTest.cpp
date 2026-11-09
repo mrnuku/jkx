@@ -835,6 +835,27 @@ static void TestBaseCoolantHurt( ) {
 		"coolant door halves must share a native team and expose the authored alias only on the master" );
 	settings.scriptRunnerCount = 1;
 
+	mapScriptRunner_t shutter = { };
+	shutter.sourceEntity	  = 1515;
+	shutter.usableModel		  = mover.usableModel;
+	shutter.slidingDoor		  = true;
+	shutter.doorToggle		  = true;
+	shutter.doorDirection	  = -1;
+	shutter.doorSpeed		  = 20;
+	shutter.doorLip			  = 8;
+	shutter.wait			  = -1;
+	memcpy( shutter.targetName, "danger_turret_2", sizeof( "danger_turret_2" ) );
+	settings.scriptRunners = &shutter;
+	testFile_t shutterOutput;
+	Check( WriteCollisionMap( bsp, 0, shutterOutput, settings, report ), "Base danger shutter map export failed" );
+	shutterOutput.bytes.Append( 0 );
+	const char *shutterMap = reinterpret_cast<const char *>( shutterOutput.bytes.Ptr( ) );
+	Check( strstr( shutterMap, "\"classname\" \"func_door\"\n\"name\" \"q3_door_1515\"" ) != NULL &&
+			   strstr( shutterMap, "\"movedir\" \"-1\"\n\"speed\" \"20\"" ) != NULL &&
+			   strstr( shutterMap, "\"wait\" \"0\"\n\"toggle\" \"1\"\n\"locked\" \"0\"" ) != NULL &&
+			   strstr( shutterMap, "\"no_touch\" \"1\"\n\"jkx_source_targetname\" \"danger_turret_2\"" ) != NULL,
+		   "Base danger shutter lost its native toggle, direction, speed or activation alias" );
+
 	mapScriptRunner_t actorTrigger = { };
 	actorTrigger.sourceEntity	   = 41;
 	actorTrigger.triggerModel	   = 1;
