@@ -766,8 +766,10 @@ static bool IsPlayerStart( const entityView_t &entities, int index ) {
 								  entities.Equal( *classname, "info_player_deathmatch" ) );
 }
 
+static bool RunnerText( const entityView_t &entities, int index, const char *key, char *out, int capacity );
+
 static bool PrepareStarts( const bspView_t &bsp, int modelIndex, const entityView_t &entities,
-						   idList<mapStart_t> &starts, geometrySettings_t &geometry ) {
+						   idList<mapStart_t> &starts, geometrySettings_t &geometry, bool jk2Campaign ) {
 	int count = 0;
 	if ( modelIndex == 0 ) {
 		for ( int i = 0; i < entities.Count( ); ++i ) {
@@ -799,6 +801,11 @@ static bool PrepareStarts( const bspView_t &bsp, int modelIndex, const entityVie
 		}
 		const idMat3 axis = idAngles( angles[ 0 ], angles[ 1 ], angles[ 2 ] ).ToMat3( );
 		memcpy( start.rotation, axis.ToFloatPtr( ), sizeof( start.rotation ) );
+		if ( jk2Campaign &&
+			 !RunnerText( entities, i, "target", start.campaignTarget, sizeof( start.campaignTarget ) ) ) {
+			common->Warning( "q3Convert: invalid player-start target at source entity %d", i );
+			return false;
+		}
 	}
 	geometry.limits.memoryLimit -= size_t( held );
 	geometry.limits.maximumReferences -= entities.Diagnostic( ).references;
@@ -1348,7 +1355,7 @@ static bool ExportMap( const bspView_t &bsp, const unsigned char *sourceBytes, i
 	idList<mapStart_t> starts;
 	settings.geometry.limits.memoryLimit -= size_t( extraHeld );
 	settings.geometry.limits.maximumReferences = remainingWork;
-	if ( !PrepareStarts( bsp, modelIndex, entities, starts, settings.geometry ) ) {
+	if ( !PrepareStarts( bsp, modelIndex, entities, starts, settings.geometry, campaign != NULL ) ) {
 		return false;
 	}
 	retainedLightSet_t lights;

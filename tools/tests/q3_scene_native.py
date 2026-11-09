@@ -41,7 +41,8 @@ def fixture(second: str = "textures/fixture/cutout", third: str = "TEXTURES/FIXT
     if script_root:
         world = b'{"classname" "worldspawn" "UseScript" "Scripts/Fixture/A.IBI"}\n'
     lumps[0] = (world +
-                b'{"classname" "info_player_start" "origin" "0 0 48"}\n'
+                (b'{"classname" "info_player_start" "origin" "0 0 48" "target" "level_start"}\n'
+                 if runner_entities else b'{"classname" "info_player_start" "origin" "0 0 48"}\n') +
                 b'{"classname" "target_speaker" "targetname" "deferred_audio"}\n'
                 b'{"classname" "light" "origin" "0 0 64" "scale" "0"}\n'
                 b'{"classname" "light" "origin" "0 0 64" "scale" ".1"}\n'
@@ -51,6 +52,8 @@ def fixture(second: str = "textures/fixture/cutout", third: str = "TEXTURES/FIXT
         lumps[0] = (lumps[0][:-1] +
                     b'\n{"classname" "target_scriptrunner" "targetname" "fixture_runner" '
                     b'"usescript" "Fixture/runner_ok" "delay" "0.125" "count" "2" "spawnflags" "129"}\n'
+                    b'{"classname" "target_scriptrunner" "targetname" "level_start" '
+                    b'"usescript" "fixture/level_start"}\n'
                     b'{"classname" "target_scriptrunner" "usescript" "fixture/a"}\n'
                     b'{"classname" "target_scriptrunner" "usescript" "fixture/task_without_wait"}\n'
                     b'{"classname" "target_relay" "targetname" "fixture_entry" "target" "fixture_runner" '
@@ -320,6 +323,8 @@ def main() -> int:
                          string_block(29, "JKX_HEAVY_BREAKABLE_TARGET") + pipe_affect +
                          string_block(26, "SET_SHADER_ANIM", "false") + pipe_frame +
                          struct.pack("<IIB", 25, 0, 0))
+        archive.writestr("scripts/fixture/level_start.ibi", b"IBI\0" + struct.pack("<f", 1.57) +
+                         string_block(29, "JKX_AUTHORED_LEVEL_START"))
         message = b"counter fixture\0"
         archive.writestr("scripts/fixture/counter.ibi", b"IBI\0" + struct.pack("<f", 1.57) +
                          struct.pack("<IIBIIf", 43, 2, 0, 6, 4, 6)
@@ -574,14 +579,14 @@ def main() -> int:
     runner_map = game / "maps/q3convert/q3_bound_runners.map"
     runner_text = runner_map.read_text()
     runner_script = runner_map.with_suffix(".script").read_text()
-    if (runner_text.count('"classname" "jkx_script_runner"') != 7
+    if (runner_text.count('"classname" "jkx_script_runner"') != 8
             or runner_text.count('"classname" "jkx_relay"') != 6
             or 'prepared 6 native JK2 point relays, 0 deferred' not in text
             or '"jkx_set_active" "1"' not in runner_text or '"jkx_set_active" "0"' not in runner_text
             or '"jkx_counter_remaining" "7"' not in runner_text or '"jkx_counter_target2" "progress"' not in runner_text
             or '"jkx_source_targetname" "callback_counter"' not in runner_text
             or 'sys.println( "counter fixture" );' not in runner_script
-            or 'prepared 7 native JK2 script runners, 2 deferred' not in text
+            or 'prepared 8 native JK2 script runners, 2 deferred' not in text
             or any(key not in runner_text for key in ('"jkx_title" "jk2"', '"delay" "0.125"', '"count" "2"',
                                                       '"jkx_inactive" "1"', '"jkx_run_on_activator" "1"',
                                                       '"jkx_source_targetname" "fixture_runner"',
@@ -593,6 +598,8 @@ def main() -> int:
     if (trigger is None or any(key not in trigger[2] for key in
                               ('"jkx_require_use" "1"', '"angleFacing" "270"', '"angleLimit" "60"', '"call" '))):
         raise AssertionError("Native trigger lost its inline model, callback or authored touch conditions")
+    if '"jkx_spawn_target" "level_start"' not in runner_text:
+        raise AssertionError("Native player start lost its authored output")
     usable = re.findall(r'"name" "q3_usable_(\d+)"\n"clipmodel" "q3_usable_clip_\1"\n"model" "[^"]+_b1\.lwo"'
                         r'\n"solid" "1"\n"hide" "([01])"', runner_text)
     pipe = re.search(r'"name" "(q3_usable_\d+)"([^}]*"jkx_source_script_targetname" "fixture_pipe"[^}]*)}', runner_text)
@@ -900,6 +907,9 @@ void main() {{
         sys.println("JKX_PIPE_INITIAL_FRAME");
     }}
     sys.wait(1);
+    entity fixtureSpawnPoint = sys.getEntity("q3_start_1");
+    sys.println("JKX_AUTHORED_LEVEL_START_RETRY");
+    fixtureSpawnPoint.activateTargets($player1);
     if (pipe.getShaderParm(8) == 0 && pipe.getShaderParm(9) == 2) {{
         sys.println("JKX_PIPE_AUTHORED_FRAME");
     }}
@@ -984,6 +994,9 @@ void main() {{
                       runtime, log, scratch / "trigger-process.log")
     fixture_def.unlink()
     lines = [line.strip() for line in trigger_log.splitlines()]
+    start_events = ("JKX_AUTHORED_LEVEL_START", "JKX_AUTHORED_LEVEL_START_RETRY")
+    if [line for line in lines if line in start_events] != list(start_events):
+        raise AssertionError("The authored player-start output must fire once")
     break_events = ("JKX_HEAVY_BREAKABLE_HIT", "JKX_HEAVY_BREAKABLE_TARGET")
     if [line for line in lines if line in break_events] != list(break_events):
         raise AssertionError("Heavy breakable accepted ordinary damage or fired its target more than once")
