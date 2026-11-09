@@ -1964,8 +1964,13 @@ profiles where appropriate; no wholesale merge or unmeasured lighting reset.
   fixture confirmed a rank-two jump spends ten energy once and the authored
   zero reset restores ordinary takeoff speed. The SDK uses a fixed ballistic
   boost. Raven can extend ascent by holding jump. Rank and energy use the SDK
-  save and level-transition paths, which still need live verification. Retail
-  startup now reaches SET_FORCE_PUSH_LEVEL (byte 90) in entity 124.
+  save and level-transition paths, which still need live verification. Push
+  and Pull now share that energy pool and affect visible native moveable
+  props. The Release fixture verified blocked targets consume no energy,
+  both impulse directions spend energy, and authored rank resets apply.
+  The current input path uses impulses 54 and 55. Default binds, character
+  and projectile interactions, and authored Force targets remain open.
+  Retail startup now reaches SET_FORCE_SPEED_LEVEL (byte 186) in entity 124.
   Frame-enabled usable brushes now run
   translated activation callbacks and dispatch their linked output. The
   Release fixture activated a panel twice and verified callback counts,

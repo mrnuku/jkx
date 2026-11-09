@@ -60,6 +60,10 @@ def fixture(second: str = "textures/fixture/cutout", third: str = "TEXTURES/FIXT
                     b'"usescript" "fixture/force_boost"}\n'
                     b'{"classname" "target_scriptrunner" "targetname" "fixture_force_reset" '
                     b'"usescript" "fixture/force_reset"}\n'
+                    b'{"classname" "target_scriptrunner" "targetname" "fixture_throw_grant" '
+                    b'"usescript" "fixture/throw_grant"}\n'
+                    b'{"classname" "target_scriptrunner" "targetname" "fixture_throw_clear" '
+                    b'"usescript" "fixture/throw_clear"}\n'
                     b'{"classname" "target_scriptrunner" "usescript" "fixture/a"}\n'
                     b'{"classname" "target_scriptrunner" "usescript" "fixture/task_without_wait"}\n'
                     b'{"classname" "target_relay" "targetname" "fixture_entry" "target" "fixture_runner" '
@@ -353,6 +357,10 @@ def main() -> int:
             archive.writestr(f"scripts/fixture/force_{phase}.ibi", b"IBI\0" + struct.pack("<f", 1.57)
                              + armor_affect + string_block(26, "SET_FORCE_JUMP_LEVEL", level)
                              + struct.pack("<IIB", 25, 0, 0))
+        for phase, level in (("grant", "1"), ("clear", "0")):
+            archive.writestr(f"scripts/fixture/throw_{phase}.ibi", b"IBI\0" + struct.pack("<f", 1.57)
+                             + armor_affect + string_block(26, "SET_FORCE_PUSH_LEVEL", level)
+                             + string_block(26, "SET_FORCE_PULL_LEVEL", level) + struct.pack("<IIB", 25, 0, 0))
         message = b"counter fixture\0"
         archive.writestr("scripts/fixture/counter.ibi", b"IBI\0" + struct.pack("<f", 1.57) +
                          struct.pack("<IIBIIf", 43, 2, 0, 6, 4, 6)
@@ -617,14 +625,14 @@ def main() -> int:
     runner_script = runner_map.with_suffix(".script").read_text()
     if 'sys.strToFloat( sys.getcvar( "g_skill" ) ) == 0' not in runner_script:
         raise AssertionError("Authored SET_SKILL must read the native difficulty")
-    if (runner_text.count('"classname" "jkx_script_runner"') != 11
+    if (runner_text.count('"classname" "jkx_script_runner"') != 13
             or runner_text.count('"classname" "jkx_relay"') != 6
             or 'prepared 6 native JK2 point relays, 0 deferred' not in text
             or '"jkx_set_active" "1"' not in runner_text or '"jkx_set_active" "0"' not in runner_text
             or '"jkx_counter_remaining" "7"' not in runner_text or '"jkx_counter_target2" "progress"' not in runner_text
             or '"jkx_source_targetname" "callback_counter"' not in runner_text
             or 'sys.println( "counter fixture" );' not in runner_script
-            or 'prepared 11 native JK2 script runners, 2 deferred' not in text
+            or 'prepared 13 native JK2 script runners, 2 deferred' not in text
             or any(key not in runner_text for key in ('"jkx_title" "jk2"', '"delay" "0.125"', '"count" "2"',
                                                       '"jkx_inactive" "1"', '"jkx_run_on_activator" "1"',
                                                       '"jkx_source_targetname" "fixture_runner"',
@@ -1078,7 +1086,7 @@ void main() {{
         if (velocity_z > boostVelocity) {{
             boostVelocity = velocity_z;
         }}
-        float energy = $player1.getFloatKey("jkx_force_jump_energy");
+        float energy = $player1.getFloatKey("jkx_force_energy");
         if (energy < lowestEnergy) {{
             lowestEnergy = energy;
         }}
@@ -1100,6 +1108,54 @@ void main() {{
         boostVelocity > resetVelocity * 2) {{
         sys.println("JKX_FORCE_JUMP_NATIVE_RESET");
     }}
+    while (sys.getcvar("jkx_fixture_force_phase") == "done") {{
+        sys.waitFrame();
+    }}
+    $player1.setOrigin('-96 -96 2');
+    $player1.setLinearVelocity('0 0 0');
+    sys.setSpawnArg("name", "jkx_force_fixture_barrel");
+    sys.setSpawnArg("origin", "0 64 2");
+    entity forceBarrel = sys.spawn("moveable_barrel_medium1a");
+    $player1.jkxUse("fixture_throw_grant", "fixture:force");
+    while (sys.getcvar("jkx_fixture_force_phase") == "blocked") {{
+        sys.waitFrame();
+    }}
+    vector blockedOrigin = forceBarrel.getWorldOrigin();
+    if (blockedOrigin_y > 62 && blockedOrigin_y < 66 && $player1.getFloatKey("jkx_force_energy") == 100) {{
+        sys.println("JKX_FORCE_THROW_BLOCKED");
+    }}
+    forceBarrel.setOrigin('-96 -36 2');
+    forceBarrel.setLinearVelocity('0 0 0');
+    float pushPeak = 0;
+    while (sys.getcvar("jkx_fixture_force_phase") == "push") {{
+        vector pushSample = forceBarrel.getLinearVelocity();
+        if (pushSample_y > pushPeak) {{
+            pushPeak = pushSample_y;
+        }}
+        sys.waitFrame();
+    }}
+    if (pushPeak > 100 && $player1.getFloatKey("jkx_force_energy") < 90) {{
+        sys.println("JKX_FORCE_THROW_PUSH");
+    }}
+    forceBarrel.setOrigin('-96 -36 2');
+    forceBarrel.setLinearVelocity('0 0 0');
+    float pullPeak = 0;
+    while (sys.getcvar("jkx_fixture_force_phase") == "pull") {{
+        vector pullSample = forceBarrel.getLinearVelocity();
+        if (pullSample_y < pullPeak) {{
+            pullPeak = pullSample_y;
+        }}
+        sys.waitFrame();
+    }}
+    if (pullPeak < -25 && $player1.getFloatKey("jkx_force_energy") < 78) {{
+        sys.println("JKX_FORCE_THROW_PULL");
+    }}
+    $player1.jkxUse("fixture_throw_clear", "fixture:force");
+    sys.wait(0.1);
+    if ($player1.getFloatKey("jkx_force_push_level") == 0 &&
+        $player1.getFloatKey("jkx_force_pull_level") == 0) {{
+        sys.println("JKX_FORCE_THROW_RANKS_RESET");
+    }}
 }}
 ''')
     fixture_def = game / "def/q3convert/fixture_breakable.def"
@@ -1119,7 +1175,17 @@ void main() {{
                             "+openq4_testInput", "100", "jump", "+wait", "65",
                             "+set", "jkx_fixture_force_phase", "reset", "+wait", "15",
                             "+openq4_testInput", "100", "jump", "+wait", "65",
-                            "+set", "jkx_fixture_force_phase", "done", "+wait", "15", "+quit"],
+                            "+set", "jkx_fixture_force_phase", "done", "+wait", "130",
+                            "+set", "jkx_fixture_force_phase", "blocked", "+wait", "15",
+                            "+openq4_testInput", "200", "aim", "jkx_force_fixture_barrel", "+wait", "8",
+                            "+openq4_testInput", "100", "impulse", "54", "aim", "jkx_force_fixture_barrel",
+                            "+wait", "44", "+set", "jkx_fixture_force_phase", "push", "+wait", "15",
+                            "+openq4_testInput", "200", "aim", "jkx_force_fixture_barrel", "+wait", "8",
+                            "+openq4_testInput", "100", "impulse", "54", "aim", "jkx_force_fixture_barrel",
+                            "+wait", "44", "+set", "jkx_fixture_force_phase", "pull", "+wait", "15",
+                            "+openq4_testInput", "200", "aim", "jkx_force_fixture_barrel", "+wait", "8",
+                            "+openq4_testInput", "100", "impulse", "55", "aim", "jkx_force_fixture_barrel",
+                            "+wait", "44", "+set", "jkx_fixture_force_phase", "complete", "+wait", "15", "+quit"],
                       runtime, log, scratch / "trigger-process.log")
     fixture_def.unlink()
     lines = [line.strip() for line in trigger_log.splitlines()]
@@ -1128,6 +1194,10 @@ void main() {{
         raise AssertionError("The authored player-start output must fire once")
     if not {"JKX_FORCE_JUMP_BOOST_COST", "JKX_FORCE_JUMP_NATIVE_RESET"}.issubset(lines):
         raise AssertionError("The authored Force Jump rank did not change native takeoff and charge exactly once")
+    throw_events = {"JKX_FORCE_THROW_BLOCKED", "JKX_FORCE_THROW_PUSH", "JKX_FORCE_THROW_PULL",
+                    "JKX_FORCE_THROW_RANKS_RESET"}
+    if not throw_events.issubset(lines):
+        raise AssertionError("The authored Force Throw ranks failed bounded prop interaction or reset")
     armor_events = {"JKX_INITIAL_ARMOR_ZERO", "JKX_HARD_ARMOR_UNCHANGED",
                     "JKX_MEDIUM_ARMOR_50", "JKX_EASY_ARMOR_100"}
     if not armor_events.issubset(lines):
