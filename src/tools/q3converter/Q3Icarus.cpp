@@ -216,6 +216,7 @@ static bool ScriptWrite( idFile *file, const char *line, icarusTranslation_t &re
 namespace {
 enum {
 	ICARUS_AFFECT	 = 19,
+	ICARUS_MOVE		 = 21,
 	ICARUS_WAIT		 = 23,
 	ICARUS_BLOCK_END = 25,
 	ICARUS_SET		 = 26,
@@ -649,6 +650,22 @@ static bool WriteIcarusBody( const icarusView_t &script, const char *stem, idFil
 			if ( joined ) {
 				offset = wait.nextOffset;
 			}
+		} else if ( instruction.opcode == ICARUS_MOVE ) {
+			icarusMember_t tagToken;
+			icarusMember_t tag;
+			icarusMember_t lookup;
+			double		   seconds;
+			if ( instruction.memberCount != 4 || !script.ReadMember( instruction, 0, tagToken ) ||
+				 tagToken.type != 49 || tagToken.length != 4 || ReadU32( tagToken.data ) != 0x42440000u ||
+				 !script.ReadMember( instruction, 1, tag ) || !ScriptText( tag.Text( ) ) || tag.Text( )[ 0 ] == '\0' ||
+				 !script.ReadMember( instruction, 2, lookup ) || lookup.type != 6 ||
+				 ReadU32( lookup.data ) != 0x42580000u || !WaitSeconds( script, instruction, 3, seconds ) ) {
+				return false;
+			}
+			const int milliseconds = int( seconds * 1000.0 + 0.5 );
+			idStr::snPrintf( line, sizeof( line ),
+							 "\tif ( !owner.jkxMoveToTag( \"%s\", %d.%03d ) ) { return%s; }\n\tsys.waitFor( owner );\n",
+							 tag.Text( ), milliseconds / 1000, milliseconds % 1000, taskBody ? " 0" : "" );
 		} else if ( instruction.opcode == ICARUS_WAIT ) {
 			double minimum;
 			double maximum;
@@ -763,6 +780,8 @@ bool WriteIcarusScript( const icarusView_t &script, const char *stem, idFile *fi
 	if ( !ScriptWrite( file,
 					   "#ifndef JKX_NATIVE_USE_EVENT\n#define JKX_NATIVE_USE_EVENT\n"
 					   "scriptEvent void jkxUse( string target, string source );\n#endif\n"
+					   "#ifndef JKX_NATIVE_MOVER_EVENT\n#define JKX_NATIVE_MOVER_EVENT\n"
+					   "scriptEvent float jkxMoveToTag( string tag, float seconds );\n#endif\n"
 					   "#ifndef JKX_NATIVE_REMOVE_EVENT\n#define JKX_NATIVE_REMOVE_EVENT\n"
 					   "scriptEvent void jkxRemove( string target, string source );\n#endif\n"
 					   "#ifndef JKX_NATIVE_FLOAT_VAR_EVENT\n#define JKX_NATIVE_FLOAT_VAR_EVENT\n"

@@ -1992,8 +1992,12 @@ profiles where appropriate; no wholesale merge or unmeasured lighting reset.
   resets. A Release fixture verified both resets and rejection of positive
   ranks. Kejim Base's coolant_power SET_ENDFRAME now updates the usable's
   stored frame limit. A Release scene fixture verified that a subsequent
-  frame request clamps to the new limit. Retail Base translation now
-  stops at the machine_bridge tagged MOVE to mb_start (byte 167).
+  frame request clamps to the new limit. The converter now emits scripted
+  brush movers and reference tags for position-only ICARUS MOVE commands.
+  A Release fixture verified intermediate movement, arrival and missing-tag
+  rejection. Retail Base translation passes both 1-second bridge commands
+  and reaches SET_OBJECTIVE_HIDE (byte 1189). Retail bridge execution,
+  movement sound and mid-move saves still need qualification.
   The saber offense code now accepts a native hilt pose,
   limits damage to the attack window, traces the moving blade and tracks
   contacts for one hit per target per swing. The Release sweep fixture

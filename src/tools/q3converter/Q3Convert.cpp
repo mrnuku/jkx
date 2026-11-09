@@ -1040,11 +1040,17 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 		const int			  doorLocked  = 16;
 		const bool			  relay		  = activate || deactivate || counter || checkpoint ||
 											( classname != NULL && entities.Equal( *classname, "target_relay" ) );
+		const bool refTag = classname != NULL && entities.Equal( *classname, "ref_tag" );
+		const bool scriptedMover =
+			classname != NULL && entities.Equal( *classname, "func_static" ) &&
+			entities.Find( index, "script_targetname" ) != NULL && entities.Find( index, "origin" ) != NULL &&
+			entities.Find( index, "model2" ) == NULL && entities.Find( index, "usescript" ) == NULL &&
+			entities.Find( index, "endframe" ) == NULL;
 		const int navGoalSize = classname != NULL ? NavGoalSize( entities, *classname ) : 0;
 		const bool jan		   = classname != NULL && entities.Equal( *classname, "NPC_Jan" );
 		const bool emplaced	   = classname != NULL && entities.Equal( *classname, "emplaced_gun" );
-		if ( !relay && !trigger && !usable && !door && !breakable && !jan && !emplaced && navGoalSize == 0 &&
-			 ( classname == NULL || !entities.Equal( *classname, "target_scriptrunner" ) ) ) {
+		if ( !relay && !trigger && !usable && !door && !breakable && !jan && !emplaced && !refTag && !scriptedMover &&
+			 navGoalSize == 0 && ( classname == NULL || !entities.Equal( *classname, "target_scriptrunner" ) ) ) {
 			continue;
 		}
 		if ( ++candidates > RUNNER_LIMIT ) {
@@ -1123,6 +1129,15 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 			++janCount;
 			continue;
 		}
+		if ( refTag ) {
+			if ( runner.targetName[ 0 ] == '\0' || flags != 0 || callback[ 0 ] != '\0' ) {
+				common->Warning( "q3Convert: deferred ref_tag entity %d (unsupported name or flags)", index );
+				continue;
+			}
+			runner.referenceTag = true;
+			runners.entries.Append( runner );
+			continue;
+		}
 		if ( navGoalSize != 0 ) {
 			if ( runner.targetName[ 0 ] == '\0' || flags > 1 || callback[ 0 ] != '\0' ||
 				 !entities.Scalar( index, "radius", runner.navGoalRadius, found ) || runner.navGoalRadius < 0 ||
@@ -1137,12 +1152,13 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 			continue;
 		}
 		runner.inactive = !counter && ( int( flags ) & 128 ) != 0;
-		if ( usable || door || breakable ) {
+		if ( usable || door || breakable || scriptedMover ) {
 			char modelName[ 32 ];
 			if ( ( int( flags ) & ~( door ? doorCrusher | doorLocked : ( breakable ? 32 : 1 ) ) ) != 0 ||
 				 ( !usable && callback[ 0 ] != '\0' ) ||
 				 ( usable && runner.targetName[ 0 ] == '\0' && runner.scriptTargetName[ 0 ] == '\0' ) ||
-				 runner.origin[ 0 ] != 0 || runner.origin[ 1 ] != 0 || runner.origin[ 2 ] != 0 ||
+				 ( !scriptedMover &&
+				   ( runner.origin[ 0 ] != 0 || runner.origin[ 1 ] != 0 || runner.origin[ 2 ] != 0 ) ) ||
 				 ( !breakable && entities.Find( index, "health" ) != NULL ) ||
 				 !RunnerText( entities, index, "model", modelName, sizeof( modelName ) ) || modelName[ 0 ] != '*' ) {
 				common->Warning( "q3Convert: deferred usable entity %d (unsupported source fields)", index );
@@ -1157,6 +1173,7 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 				continue;
 			}
 			runner.usableModel = int( modelIndex );
+			runner.scriptedMover = scriptedMover;
 			runner.inactive	   = ( int( flags ) & 1 ) != 0;
 			if ( usable ) {
 				float endFrame = 0;
