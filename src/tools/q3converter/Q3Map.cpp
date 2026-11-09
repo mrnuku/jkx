@@ -952,6 +952,26 @@ bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, cons
 		out.Text( "/jkx_surface_light_" );
 		out.Integer( light.sourceSurface );
 		out.Text( "\"\n" );
+		if ( light.boundMoverEntity >= 0 ) {
+			bool found = false;
+			for ( int j = 0; j < settings.scriptRunnerCount; ++j ) {
+				if ( !Poll( settings, report ) ) {
+					return false;
+				}
+				const mapScriptRunner_t &runner = settings.scriptRunners[ j ];
+				if ( runner.sourceEntity == light.boundMoverEntity && runner.scriptedMover && runner.usableModel > 0 ) {
+					found = true;
+					break;
+				}
+			}
+			if ( !found ) {
+				report.error = MAP_BAD_INPUT;
+				return false;
+			}
+			out.Text( "\"bind\" \"q3_mover_" );
+			out.Integer( light.boundMoverEntity );
+			out.Text( "\"\n\"noPrelight\" \"1\"\n" );
+		}
 		out.VectorKey( "origin", light.origin );
 		out.VectorKey( "light_origin", light.projector.origin );
 		out.VectorKey( "_color", light.color );

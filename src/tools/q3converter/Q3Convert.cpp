@@ -3837,10 +3837,31 @@ static void ExportLitScene( const bspView_t &bsp, const unsigned char *bytes, in
 			common->Warning( "q3Convert: could not index world triangles within geometry, work or memory limits" );
 		}
 	}
+	int						 boundSurfaceCount = 0;
+	const mapScriptRunner_t *exitRamp		   = NULL;
 	if ( success && emitSurfaces ) {
-		for ( int i = 0; i < model.surfaceCount && success; ++i ) {
+		for ( int i = 0; i < campaign.entries.Num( ); ++i ) {
+			const mapScriptRunner_t &entry = campaign.entries[ i ];
+			if ( entry.sourceEntity == 296 && entry.usableModel == 125 && entry.scriptedMover &&
+				 strcmp( entry.scriptTargetName, "exit_ramp" ) == 0 ) {
+				exitRamp = &entry;
+				break;
+			}
+		}
+	}
+	for ( int pass = 0; success && emitSurfaces && pass < ( exitRamp != NULL ? 2 : 1 ); ++pass ) {
+		const bool bound		= pass == 1;
+		bspModel_t emitterModel = model;
+		if ( bound && ( !bsp.ReadModel( exitRamp->usableModel, emitterModel ) || emitterModel.firstSurface != 13409 ||
+						emitterModel.surfaceCount != 18 || exitRamp->origin[ 0 ] != 5288 ||
+						exitRamp->origin[ 1 ] != 576 || exitRamp->origin[ 2 ] != -648 ) ) {
+			common->Warning( "q3Convert: unverified Kejim exit ramp emitter geometry" );
+			success = false;
+			break;
+		}
+		for ( int i = 0; i < emitterModel.surfaceCount && success; ++i ) {
 			bspSurface_t surface;
-			if ( remainingWork == 0 || !bsp.ReadSurface( model.firstSurface + i, surface ) ) {
+			if ( remainingWork == 0 || !bsp.ReadSurface( emitterModel.firstSurface + i, surface ) ) {
 				success = false;
 				break;
 			}
@@ -3860,8 +3881,8 @@ static void ExportLitScene( const bspView_t &bsp, const unsigned char *bytes, in
 			geometry.limits.maximumReferences = remainingWork;
 			surfaceMesh_t		 mesh;
 			geometryDiagnostic_t diagnostic;
-			if ( !DecodeSurface( bsp, model.firstSurface + i, geometry, mesh, diagnostic ) ) {
-				common->Warning( "q3Convert: cannot decode emitting surface %d", model.firstSurface + i );
+			if ( !DecodeSurface( bsp, emitterModel.firstSurface + i, geometry, mesh, diagnostic ) ) {
+				common->Warning( "q3Convert: cannot decode emitting surface %d", emitterModel.firstSurface + i );
 				success = false;
 				break;
 			}
@@ -3878,7 +3899,19 @@ static void ExportLitScene( const bspView_t &bsp, const unsigned char *bytes, in
 				success = false;
 				break;
 			}
-			if ( spotTrim != NULL ) {
+			if ( bound ) {
+				bspShader_t shader;
+				if ( ( mesh.sourceSurface != 13414 && mesh.sourceSurface != 13420 ) ||
+					 !bsp.ReadShader( mesh.source.shader, shader ) ||
+					 strcmp( shader.name, "textures/impdetention/light_white" ) != 0 ||
+					 !PlaceBoundSurfaceLight( light, exitRamp->sourceEntity, exitRamp->origin ) ) {
+					common->Warning( "q3Convert: unverified bound surface emitter %d", mesh.sourceSurface );
+					success = false;
+					break;
+				}
+				++boundSurfaceCount;
+			}
+			if ( !bound && spotTrim != NULL ) {
 				projectorTrim_t trim;
 				if ( !TrimProjectorDepth( bsp, model, *spotTrim, geometry.limits, remainingWork, light.projector, trim,
 										  triangleTrace, mesh.sourceSurface ) ) {
@@ -3887,7 +3920,7 @@ static void ExportLitScene( const bspView_t &bsp, const unsigned char *bytes, in
 					break;
 				}
 			}
-			if ( projectorProc != NULL ) {
+			if ( !bound && projectorProc != NULL ) {
 				bool trimmed;
 				if ( !FitProjectorAreaSides( projectorAreas, geometry.limits, remainingWork, light.projector, trimmed,
 											 &bsp, &model, triangleTrace, mesh.sourceSurface ) ) {
@@ -3904,8 +3937,12 @@ static void ExportLitScene( const bspView_t &bsp, const unsigned char *bytes, in
 			}
 			surfaceLights.Append( light );
 		}
-		emissions.Clear( );
 	}
+	if ( success && exitRamp != NULL && boundSurfaceCount != 2 ) {
+		common->Warning( "q3Convert: expected two bound Kejim exit ramp projectors, got %d", boundSurfaceCount );
+		success = false;
+	}
+	emissions.Clear( );
 	if ( success ) {
 		for ( int i = 0; i < shaderCount; ++i ) {
 			bindings[ i ] = names[ i ].IsEmpty( ) ? NULL : names[ i ].c_str( );
@@ -3987,7 +4024,10 @@ static void ExportLitScene( const bspView_t &bsp, const unsigned char *bytes, in
 					"unqualified\n",
 					generated );
 	if ( emitSurfaces ) {
-		common->Printf( "q3Convert: emitted %d world surface projectors\n", surfaceLights.Num( ) );
+		common->Printf( "q3Convert: emitted %d world surface projectors\n", surfaceLights.Num( ) - boundSurfaceCount );
+		if ( boundSurfaceCount != 0 ) {
+			common->Printf( "q3Convert: emitted %d mover-bound surface projectors\n", boundSurfaceCount );
+		}
 	}
 }
 
