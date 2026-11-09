@@ -2013,9 +2013,11 @@ profiles where appropriate; no wholesale merge or unmeasured lighting reset.
   converted mesh and clips verified the authored aim update and the
   non-solid generator pipe's initial frame in a Release map.
   The opening emplaced gun was present and inactive as authored. The
-  process failed with Windows heap corruption during map shutdown,
-  with and without Jan. The same map exited cleanly when the emplaced
-  entity was substituted for the diagnostic run. The guards and cinematic
+  process originally failed with Windows heap corruption during map
+  shutdown. The Windows Clang build dispatched seat-array deletion to a
+  scalar deleting destructor. Single-player seats are now non-polymorphic
+  values, and the same Release map exited cleanly with the chair present.
+  The guards and cinematic
   relay still do not resolve. The cinematic contains 74 scoped blocks,
   exceeding the current 64-block limit, plus untranslated camera and
   animation operations. Full Post startup, bridge audio and mid-move
