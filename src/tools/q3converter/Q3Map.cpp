@@ -1137,7 +1137,8 @@ bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, cons
 			if ( runner.actorSpawnCombat ) {
 				out.Text( "\"\n\"jkx_spawn_excluded_skills\" \"" );
 				out.Integer( runner.excludedSkills );
-			} else {
+			}
+			if ( runner.scriptTargetName[ 0 ] != '\0' ) {
 				out.Text( "\"\n\"jkx_spawn_actor_alias\" \"" );
 				out.Text( runner.scriptTargetName );
 			}
@@ -1146,7 +1147,9 @@ bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, cons
 			if ( runner.sourceScript[ 0 ] != '\0' ) {
 				out.Text( "\"\n\"jkx_source_spawn_script\" \"" );
 				out.Text( runner.sourceScript );
-				out.Text( "\"\n\"jkx_spawn_function\" \"jkx_icarus_base_cinematic2_start" );
+				out.Text( "\"\n\"jkx_spawn_function\" \"" );
+				out.Text( runner.actorSpawnFunction[ 0 ] != '\0' ? runner.actorSpawnFunction
+																 : "jkx_icarus_base_cinematic2_start" );
 			}
 			out.Text( "\"\n\"angle\" \"" );
 			out.Scalar( runner.actorYaw );

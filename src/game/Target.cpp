@@ -99,8 +99,11 @@ void idTarget_JKXCinematicSpawner::Event_Activate( idEntity *activator ) {
 	if ( combatSpawn ) {
 		args.Set( "name", va( "%s_actor", GetName( ) ) );
 		args.Set( "q3_source_entity", spawnArgs.GetString( "q3_source_entity" ) );
-	} else {
+	}
+	if ( alias[ 0 ] != '\0' ) {
 		args.Set( "jkx_source_script_targetname", alias );
+	}
+	if ( !combatSpawn ) {
 		args.Set( "jkx_source_targetname", spawnArgs.GetString( "jkx_source_targetname" ) );
 	}
 	args.SetVector( "origin", GetPhysics( )->GetOrigin( ) );

@@ -945,6 +945,26 @@ static void TestBaseCoolantHurt( ) {
 			   strstr( crystalGuardMap, "\"jkx_spawn_actor_alias\"" ) == NULL,
 		   "Base crystal guard lost source identity, difficulty gating, or native feet offset" );
 
+	mapScriptRunner_t labMiner = { };
+	labMiner.sourceEntity	   = 210;
+	labMiner.actorSpawnCombat  = true;
+	memcpy( labMiner.targetName, "lab_miners", sizeof( "lab_miners" ) );
+	memcpy( labMiner.scriptTargetName, "miner2", sizeof( "miner2" ) );
+	memcpy( labMiner.actorSpawnDef, "jkx_base_lab_miner", sizeof( "jkx_base_lab_miner" ) );
+	memcpy( labMiner.actorSpawnFunction, "jkx_icarus_base_lab_miner_crouch",
+			sizeof( "jkx_icarus_base_lab_miner_crouch" ) );
+	memcpy( labMiner.sourceScript, "scripts/kejim_base/ambush_crouch.ibi",
+			sizeof( "scripts/kejim_base/ambush_crouch.ibi" ) );
+	settings.scriptRunners = &labMiner;
+	testFile_t labMinerOutput;
+	Check( WriteCollisionMap( bsp, 0, labMinerOutput, settings, report ), "Base lab miner export failed" );
+	labMinerOutput.bytes.Append( 0 );
+	const char *labMinerMap = reinterpret_cast<const char *>( labMinerOutput.bytes.Ptr( ) );
+	Check( strstr( labMinerMap, "\"jkx_source_targetname\" \"lab_miners\"" ) != NULL &&
+			   strstr( labMinerMap, "\"jkx_spawn_actor_alias\" \"miner2\"" ) != NULL &&
+			   strstr( labMinerMap, "\"jkx_spawn_function\" \"jkx_icarus_base_lab_miner_crouch\"" ) != NULL,
+		   "Base lab miner lost source dispatch, spawned actor alias or authored callback" );
+
 	mapScriptRunner_t cutter = { };
 	cutter.sourceEntity		 = 146;
 	cutter.origin[ 0 ]		 = -3968;

@@ -109,6 +109,7 @@ struct mapScriptRunner_t {
 	bool			 actorInitialCrouch;
 	bool			 actorSpawnCallback;
 	char				 actorSpawnDef[ 48 ];
+	char				 actorSpawnFunction[ 64 ];
 	bool				 actorSpawnCombat;
 	int					 excludedSkills;
 	int				 actorSpawnParm1;
