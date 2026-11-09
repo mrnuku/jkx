@@ -1461,6 +1461,7 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 	int					  usableCount	 = 0;
 	int					  dangerBlockCount		 = 0;
 	int					  coolantDoorCount		 = 0;
+	int					  podDoorCount			 = 0;
 	bool				  boundDangerBlockScript = false;
 	int					  mouseSpawnerCount		 = 0;
 	int					  fixedBeamCount		 = 0;
@@ -2803,7 +2804,11 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 					( ( index == 286 && modelIndex == 108 ) || ( index == 287 && modelIndex == 109 ) ) &&
 					team != NULL && entities.Equal( *team, "smalldoor" ) && flags == 0 && runner.wait == -1 &&
 					idStr::Cmp( runner.targetName, "smalldoor" ) == 0 && entities.Entity( index )->pairCount == 7;
-				if ( runner.delay != 0 || ( team != NULL && !coolantDoor ) ||
+				const bool podDoor =
+					( ( index == 308 && modelIndex == 121 ) || ( index == 309 && modelIndex == 122 ) ) &&
+					team != NULL && entities.Equal( *team, "pod_door" ) && flags == 0 && runner.wait == 0 &&
+					runner.targetName[ 0 ] == '\0' && entities.Entity( index )->pairCount == ( index == 308 ? 6 : 5 );
+				if ( runner.delay != 0 || ( team != NULL && !coolantDoor && !podDoor ) ||
 					 !RunnerText( entities, index, "target", runner.doorTargets[ 0 ],
 								  sizeof( runner.doorTargets[ 0 ] ) ) ||
 					 !RunnerText( entities, index, "opentarget", runner.doorTargets[ 1 ],
@@ -2828,6 +2833,18 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 					idStr::Copynz( runner.doorTeam, "jkx_base_coolant_smalldoor", sizeof( runner.doorTeam ) );
 					runner.doorTeamMember = index == 287;
 					++coolantDoorCount;
+				}
+				if ( podDoor ) {
+					const bool master = index == 308;
+					if ( runner.doorDirection != ( master ? 270 : 90 ) ||
+						 idStr::Cmp( runner.doorTargets[ 0 ], master ? "podenemies" : "" ) != 0 ) {
+						common->Warning( "q3Convert: deferred Base pod door %d (unexpected direction or target)",
+										 index );
+						continue;
+					}
+					idStr::Copynz( runner.doorTeam, "jkx_base_pod_door", sizeof( runner.doorTeam ) );
+					runner.doorTeamMember = !master;
+					++podDoorCount;
 				}
 				runner.slidingDoor = true;
 				runner.doorLocked  = ( int( flags ) & doorLocked ) != 0;
@@ -3214,6 +3231,10 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 	}
 	if ( coolantDoorCount == 2 ) {
 		common->Printf( "q3Convert: prepared native JK2 Base coolant door pair\n" );
+	}
+	if ( podDoorCount != 0 && podDoorCount != 2 ) {
+		common->Warning( "q3Convert: Base pod door exported %d of 2 source halves", podDoorCount );
+		return false;
 	}
 	if ( crystalGuardCount != 0 && crystalGuardCount != 8 ) {
 		common->Warning( "q3Convert: Base crystal encounter exported %d of 8 source guards", crystalGuardCount );

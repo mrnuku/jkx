@@ -2352,7 +2352,11 @@ area meshes are outside the current import path.
   The converter also maps the pod encounter's `target_delay` (Base source
   38) to a native relay from `podenemies` to `trig_field2`. A Release fixture
   using the retail entity record confirmed a four-second activation delay
-  with no cooldown. The full pod encounter and its actor chain remain open.
+  with no cooldown. The two touch-operated pod door halves (308 and 309)
+  now export as one native mover team. A Release fixture using their retail
+  entity records confirmed opposite travel directions and a single opening
+  output to `podenemies` on the leading half. Retail door movement, the full
+  pod encounter and its actor chain remain open.
   The installed crystal scripts translate their authored -128 and -64 unit
   offsets and switch the runner from disabled to its alternate callback.
   An isolated Release fixture verified disabled input, delayed rearming and
