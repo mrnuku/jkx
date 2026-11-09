@@ -760,6 +760,16 @@ static void TestStructuralMap( ) {
 }
 
 static void TestProcAreas( ) {
+	procAreaBounds_t bounds;
+	const float		 first[ 3 ]			= { -12, 3, 4 };
+	const float		 second[ 3 ]		= { 7, -5, 4 };
+	const float		 invalidVertex[ 3 ] = { -20, HUGE_VALF, 8 };
+	Check( !bounds.hasVertices && bounds.AddVertex( first ) && bounds.AddVertex( second ) &&
+			   !bounds.AddVertex( invalidVertex ) && bounds.hasVertices && bounds.minimum[ 0 ] == -12 &&
+			   bounds.minimum[ 1 ] == -5 && bounds.minimum[ 2 ] == 4 && bounds.maximum[ 0 ] == 7 &&
+			   bounds.maximum[ 1 ] == 3 && bounds.maximum[ 2 ] == 4,
+		   "native PROC vertex bounds mishandled an extremum or partially applied an invalid vertex" );
+
 	idList<procAreaNode_t> source;
 	source.SetNum( 2 );
 	const procAreaNode_t root  = { { 1, 0, 0, -4 }, { 1, -1 } };
