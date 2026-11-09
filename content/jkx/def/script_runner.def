@@ -14,3 +14,8 @@ entityDef jkx_damage_force_grip {
 	"damage" "1"
 	"noArmor" "1"
 }
+
+entityDef jkx_damage_force_lightning {
+	"damage" "1"
+	"noArmor" "1"
+}

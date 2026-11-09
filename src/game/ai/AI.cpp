@@ -2099,6 +2099,10 @@ bool idAI::IsAllowedTarget( const idEntity *ent ) const {
 	if ( ent == NULL ) {
 		return true;
 	}
+	if ( gameLocal.time < spawnArgs.GetInt( "jkx_mind_trick_until" ) &&
+		 spawnArgs.GetInt( "jkx_mind_trick_owner" ) == gameLocal.GetSpawnId( ent ) ) {
+		return false;
+	}
 	if ( ignorePlayer && ent->IsType( idPlayer::GetClassType() ) ) {
 		return false;
 	}
@@ -2138,6 +2142,11 @@ bool idAI::Pain( idEntity *inflictor, idEntity *attacker, int damage, const idVe
 	}
 */
 
+	// A hit from the caster exposes them to the victim again.
+	if ( attacker != NULL && gameLocal.time < spawnArgs.GetInt( "jkx_mind_trick_until" ) &&
+		 spawnArgs.GetInt( "jkx_mind_trick_owner" ) == gameLocal.GetSpawnId( attacker ) ) {
+		spawnArgs.SetInt( "jkx_mind_trick_until", 0 );
+	}
 	// ignore damage from self
 	if ( attacker != this ) {
 		// React to taking pain

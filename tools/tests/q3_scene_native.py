@@ -72,6 +72,10 @@ def fixture(second: str = "textures/fixture/cutout", third: str = "TEXTURES/FIXT
                     b'"usescript" "fixture/grip_grant"}\n'
                     b'{"classname" "target_scriptrunner" "targetname" "fixture_grip_clear" '
                     b'"usescript" "fixture/grip_clear"}\n'
+                    b'{"classname" "target_scriptrunner" "targetname" "fixture_light_mind_grant" '
+                    b'"usescript" "fixture/light_mind_grant"}\n'
+                    b'{"classname" "target_scriptrunner" "targetname" "fixture_light_mind_clear" '
+                    b'"usescript" "fixture/light_mind_clear"}\n'
                     b'{"classname" "target_scriptrunner" "usescript" "fixture/a"}\n'
                     b'{"classname" "target_scriptrunner" "usescript" "fixture/task_without_wait"}\n'
                     b'{"classname" "target_relay" "targetname" "fixture_entry" "target" "fixture_runner" '
@@ -395,6 +399,10 @@ def main() -> int:
             archive.writestr(f"scripts/fixture/grip_{phase}.ibi", b"IBI\0" + struct.pack("<f", 1.57)
                              + armor_affect + string_block(26, "SET_FORCE_GRIP_LEVEL", level)
                              + struct.pack("<IIB", 25, 0, 0))
+        for phase, level in (("grant", "2"), ("clear", "0")):
+            archive.writestr(f"scripts/fixture/light_mind_{phase}.ibi", b"IBI\0" + struct.pack("<f", 1.57)
+                             + armor_affect + string_block(26, "SET_FORCE_MINDTRICK_LEVEL", level)
+                             + string_block(26, "SET_FORCE_LIGHTNING_LEVEL", level) + struct.pack("<IIB", 25, 0, 0))
         message = b"counter fixture\0"
         archive.writestr("scripts/fixture/counter.ibi", b"IBI\0" + struct.pack("<f", 1.57) +
                          struct.pack("<IIBIIf", 43, 2, 0, 6, 4, 6)
@@ -645,14 +653,14 @@ def main() -> int:
     runner_script = runner_map.with_suffix(".script").read_text()
     if 'sys.strToFloat( sys.getcvar( "g_skill" ) ) == 0' not in runner_script:
         raise AssertionError("Authored SET_SKILL must read the native difficulty")
-    if (runner_text.count('"classname" "jkx_script_runner"') != 17
+    if (runner_text.count('"classname" "jkx_script_runner"') != 19
             or runner_text.count('"classname" "jkx_relay"') != 6
             or 'prepared 6 native JK2 point relays, 0 deferred' not in text
             or '"jkx_set_active" "1"' not in runner_text or '"jkx_set_active" "0"' not in runner_text
             or '"jkx_counter_remaining" "7"' not in runner_text or '"jkx_counter_target2" "progress"' not in runner_text
             or '"jkx_source_targetname" "callback_counter"' not in runner_text
             or 'sys.println( "counter fixture" );' not in runner_script
-            or 'prepared 17 native JK2 script runners, 2 deferred' not in text
+            or 'prepared 19 native JK2 script runners, 2 deferred' not in text
             or any(key not in runner_text for key in ('"jkx_title" "jk2"', '"delay" "0.125"', '"count" "2"',
                                                       '"jkx_inactive" "1"', '"jkx_run_on_activator" "1"',
                                                       '"jkx_source_targetname" "fixture_runner"',
@@ -1229,6 +1237,8 @@ void main() {{
     while (sys.getcvar("jkx_fixture_force_phase") == "stop_heal") {{
         sys.waitFrame();
     }}
+    npc.remove();
+    jkxRoutedActor.remove();
     $player1.setOrigin('-96 -96 2');
     $player1.setLinearVelocity('0 0 0');
     sys.setSpawnArg("name", "jkx_fixture_grip_target");
@@ -1259,6 +1269,49 @@ void main() {{
         $player1.getFloatKey("jkx_force_grip_target") == 0 &&
         gripTarget.getFloatKey("jkx_force_grip_until") == 0) {{
         sys.println("JKX_FORCE_GRIP_RESET_RELEASE");
+    }}
+    while (sys.getcvar("jkx_fixture_force_phase") == "clear_grip") {{
+        sys.waitFrame();
+    }}
+    $player1.setKey("jkx_force_energy", "100");
+    gripTarget.setOrigin('-96 -36 2');
+    gripTarget.setLinearVelocity('0 0 0');
+    gripTarget.setKey("jkx_mind_trickable", "1");
+    gripTarget.jkxSetActor("SET_DONTFIRE", 1);
+    gripTarget.jkxSetActor("SET_CHASE_ENEMIES", 0);
+    gripTarget.setEnemy($player1);
+    float establishedEnemy = 0;
+    if (gripTarget.getEnemy() == $player1) {{
+        establishedEnemy = 1;
+    }}
+    $player1.jkxUse("fixture_light_mind_grant", "fixture:force");
+    while (sys.getcvar("jkx_fixture_force_phase") == "mind") {{
+        sys.waitFrame();
+    }}
+    gripTarget.setEnemy($player1);
+    if (establishedEnemy && gripTarget.getEnemy() != $player1 &&
+        gripTarget.getFloatKey("jkx_mind_trick_until") > 0 &&
+        $player1.getFloatKey("jkx_force_energy") == 80) {{
+        sys.println("JKX_MIND_TRICK_NATIVE");
+    }}
+    float healthBeforeLightning = gripTarget.getHealth();
+    float energyBeforeLightning = $player1.getFloatKey("jkx_force_energy");
+    while (sys.getcvar("jkx_fixture_force_phase") == "lightning") {{
+        sys.waitFrame();
+    }}
+    if (gripTarget.getHealth() < healthBeforeLightning &&
+        $player1.getFloatKey("jkx_force_energy") < energyBeforeLightning &&
+        gripTarget.getFloatKey("jkx_mind_trick_until") == 0) {{
+        sys.println("JKX_LIGHTNING_NATIVE");
+    }}
+    $player1.jkxUse("fixture_light_mind_clear", "fixture:force");
+    sys.wait(0.1);
+    gripTarget.setEnemy($player1);
+    if (gripTarget.getEnemy() == $player1 &&
+        $player1.getFloatKey("jkx_force_mindtrick_level") == 0 &&
+        $player1.getFloatKey("jkx_force_lightning_level") == 0 &&
+        $player1.getFloatKey("jkx_force_lightning_until") == 0) {{
+        sys.println("JKX_LIGHT_MIND_RANKS_RESET");
     }}
 }}
 ''')
@@ -1301,7 +1354,13 @@ void main() {{
                             "+set", "jkx_fixture_force_phase", "grip", "+wait", "15",
                             "+openq4_testInput", "250", "aim", "jkx_fixture_grip_target", "+wait", "8",
                             "+openq4_testInput", "1200", "forcegrip", "aim", "jkx_fixture_grip_target",
-                            "+wait", "53", "+set", "jkx_fixture_force_phase", "clear_grip", "+wait", "25", "+quit"]
+                            "+wait", "53", "+set", "jkx_fixture_force_phase", "clear_grip", "+wait", "40",
+                            "+set", "jkx_fixture_force_phase", "mind", "+wait", "15",
+                            "+openq4_testInput", "250", "aim", "jkx_fixture_grip_target", "+wait", "8",
+                            "+openq4_testInput", "100", "impulse", "58", "aim", "jkx_fixture_grip_target", "+wait", "18",
+                            "+set", "jkx_fixture_force_phase", "lightning", "+wait", "10",
+                            "+openq4_testInput", "650", "forcelightning", "aim", "jkx_fixture_grip_target", "+wait", "24",
+                            "+set", "jkx_fixture_force_phase", "clear_light_mind", "+wait", "25", "+quit"]
     trigger_cfg = game / "q3_scene_trigger.cfg"
     try:
         write_commands(trigger_cfg, trigger_commands)
@@ -1323,6 +1382,8 @@ void main() {{
         raise AssertionError("The authored Force Speed and Heal ranks failed native movement, health or reset")
     if not {"JKX_FORCE_GRIP_LIFT_AND_DAMAGE", "JKX_FORCE_GRIP_RESET_RELEASE"}.issubset(lines):
         raise AssertionError("Authored Force Grip failed native lift, damage, energy or rank reset")
+    if not {"JKX_MIND_TRICK_NATIVE", "JKX_LIGHTNING_NATIVE", "JKX_LIGHT_MIND_RANKS_RESET"}.issubset(lines):
+        raise AssertionError("Authored Mind Trick and Lightning failed native threat, damage, energy or reset")
     armor_events = {"JKX_INITIAL_ARMOR_ZERO", "JKX_HARD_ARMOR_UNCHANGED",
                     "JKX_MEDIUM_ARMOR_50", "JKX_EASY_ARMOR_100"}
     if not armor_events.issubset(lines):
