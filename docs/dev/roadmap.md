@@ -2208,7 +2208,9 @@ area meshes are outside the current import path.
   the solid pane with a native projectile, traced through the cleared opening,
   and confirmed it stayed cleared after save/load. Shards remain open.
   The converter translates the crouched guard's five-instruction spawn callback
-  to native SDK script. Release build and offline translation fixtures passed.
+  to native SDK script. The Release retail-map diagnostic confirmed the
+  callback ran at spawn and set no-flee, ignore-alerts, no-combat-talk and
+  no-chase state. The offline translation fixture also passed.
   The standing guards still need the authored tripmine and persistent watch
   target. The full retail encounter remains unqualified.
   The five Base coolant volumes share the authored `c_hurt` alias. A Release
