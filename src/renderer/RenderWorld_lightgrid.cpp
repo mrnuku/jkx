@@ -28,12 +28,12 @@ GNU General Public License for more details.
 
 static const char *LGRID_FILE_ID = "LGRID";
 static const int LIGHTGRID_PACK_MAGIC = ( 'L' << 0 ) | ( 'G' << 8 ) | ( 'P' << 16 ) | ( 'K' << 24 );
-static const int LIGHTGRID_PACK_VERSION = 1;
+static const int	LIGHTGRID_PACK_VERSION				= 2;
 static const int LIGHTGRID_SUPPORTED_VERSION_A = 3;
 static const int LIGHTGRID_SUPPORTED_VERSION_B = 4;
 static const int LIGHTGRID_SUPPORTED_VERSION_C = 5;
 static const int LIGHTGRID_SUPPORTED_VERSION_D = 6;
-static const int LIGHTGRID_CURRENT_VERSION = 7;
+static const int	LIGHTGRID_CURRENT_VERSION			= 8;
 static const int LIGHTGRID_BAKE_HEADER_VERSION = 1;
 static const int LIGHTGRID_DEFAULT_SINGLE_PROBE_SIZE = 16;
 static const int LIGHTGRID_DEFAULT_BORDER_SIZE = 2;
@@ -45,7 +45,7 @@ static const float LIGHTGRID_VISIBILITY_CONE_OFFSET = 0.12f;
 static const float LIGHTGRID_RELOCATION_CLEARANCE = 18.0f;
 static const float LIGHTGRID_RELOCATION_MAX_DISTANCE = 48.0f;
 static const float LIGHTGRID_RELOCATION_SEARCH_STEP = 8.0f;
-static const int LIGHTGRID_MAX_ATLAS_SIZE = 2048;
+static const int	LIGHTGRID_MAX_ATLAS_SIZE		   = oq4grid::ATLAS_SIZE;
 static const int LIGHTGRID_DEFAULT_CAPTURE_SIZE = 128;
 static const int LIGHTGRID_DEFAULT_BLENDS = 1;
 static const int LIGHTGRID_DEFAULT_SAMPLES = 128;
@@ -1110,11 +1110,11 @@ static bool LightGrid_WriteRGBRowsAsTGA( idFile *file, const byte *rgbPixels, in
 }
 
 static int LightGrid_GetProbePositionAtlasWidth( const LightGrid &lightGrid ) {
-	return Max( lightGrid.lightGridBounds[0] * lightGrid.lightGridBounds[2], 1 );
+	return lightGrid.AtlasColumns( );
 }
 
 static int LightGrid_GetProbePositionAtlasHeight( const LightGrid &lightGrid ) {
-	return Max( lightGrid.lightGridBounds[1], 1 );
+	return lightGrid.AtlasRows( );
 }
 
 static bool LightGrid_WriteProbePositionAtlas( idFile *file, const LightGrid &lightGrid ) {
@@ -1138,8 +1138,9 @@ static bool LightGrid_WriteProbePositionAtlas( idFile *file, const LightGrid &li
 
 				const lightGridPoint_t &gridPoint = lightGrid.lightGridPoints[ probeIndex ];
 				const idVec3 idealOrigin = LightGrid_GetIdealGridPointOrigin( lightGrid, gridCoord );
-				const int pixelX = x + z * lightGrid.lightGridBounds[0];
-				byte *pixel = pixels.Ptr() + ( y * width + pixelX ) * LIGHTGRID_BAKE_RGB_BYTES_PER_PIXEL;
+				int						column, row;
+				lightGrid.AtlasTile( x, y, z, column, row );
+				byte *pixel = pixels.Ptr( ) + ( row * width + column ) * LIGHTGRID_BAKE_RGB_BYTES_PER_PIXEL;
 				LightGrid_EncodeProbeRelocation( pixel, gridPoint.origin - idealOrigin, lightGrid.relocationMaxDistance );
 			}
 		}
@@ -1214,8 +1215,8 @@ static bool LightGrid_ReadPackChunkDirectoryEntry( idFile *file, lightGridPackCh
 
 static void LightGrid_BuildAreaBakePlan( const LightGrid &lightGrid, lightGridBakeAreaPlan_t &areaPlan ) {
 	areaPlan.areaIndex = lightGrid.area;
-	areaPlan.atlasWidth = Max( lightGrid.lightGridBounds[0] * lightGrid.lightGridBounds[2], 1 ) * lightGrid.imageSingleProbeSize;
-	areaPlan.atlasHeight = Max( lightGrid.lightGridBounds[1], 1 ) * lightGrid.imageSingleProbeSize;
+	areaPlan.atlasWidth		 = lightGrid.AtlasColumns( ) * lightGrid.imageSingleProbeSize;
+	areaPlan.atlasHeight	 = lightGrid.AtlasRows( ) * lightGrid.imageSingleProbeSize;
 	areaPlan.validProbeCount = 0;
 	areaPlan.probeTasks.Clear();
 
@@ -1231,21 +1232,26 @@ static void LightGrid_BuildAreaBakePlan( const LightGrid &lightGrid, lightGridBa
 				lightGridBakeProbeTask_t task;
 				task.origin = gridPoint.origin;
 				task.probeIndex = lightGrid.GridCoordToProbeIndex( gridCoord );
-				task.atlasX = ( x + z * lightGrid.lightGridBounds[0] ) * lightGrid.imageSingleProbeSize;
-				task.atlasY = y * lightGrid.imageSingleProbeSize;
+				int column, row;
+				lightGrid.AtlasTile( x, y, z, column, row );
+				task.atlasX = column * lightGrid.imageSingleProbeSize;
+				task.atlasY = row * lightGrid.imageSingleProbeSize;
 				areaPlan.probeTasks.Append( task );
 				areaPlan.validProbeCount++;
 			}
 		}
 	}
+	areaPlan.probeTasks.Sort( []( const lightGridBakeProbeTask_t *a, const lightGridBakeProbeTask_t *b ) {
+		return a->atlasY == b->atlasY ? a->atlasX - b->atlasX : a->atlasY - b->atlasY;
+	} );
 }
 
 static int LightGrid_GetAtlasWidth( const LightGrid &lightGrid ) {
-	return Max( lightGrid.lightGridBounds[0] * lightGrid.lightGridBounds[2], 1 ) * lightGrid.imageSingleProbeSize;
+	return lightGrid.AtlasColumns( ) * lightGrid.imageSingleProbeSize;
 }
 
 static int LightGrid_GetAtlasHeight( const LightGrid &lightGrid ) {
-	return Max( lightGrid.lightGridBounds[1], 1 ) * lightGrid.imageSingleProbeSize;
+	return lightGrid.AtlasRows( ) * lightGrid.imageSingleProbeSize;
 }
 
 static void LightGrid_InitBakeFileStats( lightGridBakeFileStats_t &stats ) {
@@ -1389,6 +1395,7 @@ static uint32_t LightGrid_CalculateBakeSettingsHash( const lightGridBakeOptions_
 			LightGrid_HashInt( hash, lightGrid.lightGridBounds[2] );
 			LightGrid_HashInt( hash, lightGrid.imageSingleProbeSize );
 			LightGrid_HashInt( hash, lightGrid.imageBorderSize );
+			LightGrid_HashInt( hash, lightGrid.atlasLayout );
 			LightGrid_HashFloat( hash, lightGrid.visibilityMaxDistance );
 			LightGrid_HashFloat( hash, lightGrid.relocationMaxDistance );
 			LightGrid_HashInt( hash, lightGrid.GridPointCount() );
@@ -1639,14 +1646,15 @@ static bool LightGrid_CommitStagedOutputFile( const lightGridStagedWrite_t &stag
 
 static bool LightGrid_WritePackPointData( idFile *file, const LightGrid &lightGrid ) {
 	if ( !LightGrid_WritePackInt( file, lightGrid.area ) ||
-		 !LightGrid_WritePackInt( file, lightGrid.lightGridPoints.Num() ) ||
+		 !LightGrid_WritePackInt( file, lightGrid.lightGridPoints.Num( ) ) ||
 		 !LightGrid_WritePackInt( file, lightGrid.imageSingleProbeSize ) ||
 		 !LightGrid_WritePackInt( file, lightGrid.imageBorderSize ) ||
 		 !LightGrid_WritePackVec3( file, lightGrid.lightGridOrigin ) ||
 		 !LightGrid_WritePackVec3( file, lightGrid.lightGridSize ) ||
-		 !LightGrid_WritePackInt( file, lightGrid.lightGridBounds[0] ) ||
-		 !LightGrid_WritePackInt( file, lightGrid.lightGridBounds[1] ) ||
-		 !LightGrid_WritePackInt( file, lightGrid.lightGridBounds[2] ) ||
+		 !LightGrid_WritePackInt( file, lightGrid.lightGridBounds[ 0 ] ) ||
+		 !LightGrid_WritePackInt( file, lightGrid.lightGridBounds[ 1 ] ) ||
+		 !LightGrid_WritePackInt( file, lightGrid.lightGridBounds[ 2 ] ) ||
+		 !LightGrid_WritePackInt( file, lightGrid.atlasLayout ) ||
 		 !LightGrid_WritePackFloat( file, lightGrid.visibilityMaxDistance ) ||
 		 !LightGrid_WritePackFloat( file, lightGrid.relocationMaxDistance ) ) {
 		return false;
@@ -1970,6 +1978,7 @@ static void LightGrid_WriteLightGridBlock( idFile *file, const LightGrid &lightG
 	file->WriteFloatString( "\t( %f %f %f )\n", lightGrid.lightGridOrigin.x, lightGrid.lightGridOrigin.y, lightGrid.lightGridOrigin.z );
 	file->WriteFloatString( "\t( %f %f %f )\n", lightGrid.lightGridSize.x, lightGrid.lightGridSize.y, lightGrid.lightGridSize.z );
 	file->WriteFloatString( "\t%i %i %i\n", lightGrid.lightGridBounds[0], lightGrid.lightGridBounds[1], lightGrid.lightGridBounds[2] );
+	file->WriteFloatString( "\tatlasLayout %i\n", lightGrid.atlasLayout );
 
 	for ( int i = 0; i < lightGrid.lightGridPoints.Num(); i++ ) {
 		const lightGridPoint_t &gridPoint = lightGrid.lightGridPoints[i];
@@ -2168,9 +2177,10 @@ static bool LightGrid_ReadPackHeader( idFile *file, int &packVersion, int &light
 		return false;
 	}
 
-	if ( magic != LIGHTGRID_PACK_MAGIC || packVersion != LIGHTGRID_PACK_VERSION ||
-		 lightGridVersion != LIGHTGRID_CURRENT_VERSION || bakeHeaderVersion != LIGHTGRID_BAKE_HEADER_VERSION ||
-		 numPortalAreas < 0 || chunkCount < 0 ) {
+	if ( magic != LIGHTGRID_PACK_MAGIC ||
+		 !( ( packVersion == 1 && lightGridVersion == 7 ) ||
+			( packVersion == LIGHTGRID_PACK_VERSION && lightGridVersion == LIGHTGRID_CURRENT_VERSION ) ) ||
+		 bakeHeaderVersion != LIGHTGRID_BAKE_HEADER_VERSION || numPortalAreas < 0 || chunkCount < 0 ) {
 		return false;
 	}
 	if ( chunkCount > numPortalAreas * 3 ) {
@@ -2346,7 +2356,7 @@ static void LightGrid_ClearAreas( idRenderWorldLocal *world ) {
 	}
 }
 
-static bool LightGrid_ReadPackPointData( idFile *file, idRenderWorldLocal *world ) {
+static bool LightGrid_ReadPackPointData( idFile *file, idRenderWorldLocal *world, int packVersion ) {
 	int areaIndex = -1;
 	int numLightGridPoints = 0;
 	int imageProbeSize = 0;
@@ -2372,15 +2382,24 @@ static bool LightGrid_ReadPackPointData( idFile *file, idRenderWorldLocal *world
 
 	if ( !LightGrid_ReadPackVec3( file, lightGrid.lightGridOrigin ) ||
 		 !LightGrid_ReadPackVec3( file, lightGrid.lightGridSize ) ||
-		 !LightGrid_ReadPackInt( file, lightGrid.lightGridBounds[0] ) ||
-		 !LightGrid_ReadPackInt( file, lightGrid.lightGridBounds[1] ) ||
-		 !LightGrid_ReadPackInt( file, lightGrid.lightGridBounds[2] ) ||
+		 !LightGrid_ReadPackInt( file, lightGrid.lightGridBounds[ 0 ] ) ||
+		 !LightGrid_ReadPackInt( file, lightGrid.lightGridBounds[ 1 ] ) ||
+		 !LightGrid_ReadPackInt( file, lightGrid.lightGridBounds[ 2 ] ) ||
+		 ( packVersion >= 2 && ( !LightGrid_ReadPackInt( file, lightGrid.atlasLayout ) || lightGrid.atlasLayout < 0 ||
+								 lightGrid.atlasLayout > 1 ) ) ||
 		 !LightGrid_ReadPackFloat( file, lightGrid.visibilityMaxDistance ) ||
 		 !LightGrid_ReadPackFloat( file, lightGrid.relocationMaxDistance ) ) {
 		return false;
 	}
 
-	if ( lightGrid.lightGridBounds[0] <= 0 || lightGrid.lightGridBounds[1] <= 0 || lightGrid.lightGridBounds[2] <= 0 ) {
+	int64_t pointProduct = 1;
+	for ( int axis = 0; axis < 3; ++axis ) {
+		if ( lightGrid.lightGridBounds[ axis ] <= 0 ||
+			 lightGrid.lightGridBounds[ axis ] > LIGHTGRID_DEFAULT_MAX_AREA_POINTS )
+			return false;
+		pointProduct *= lightGrid.lightGridBounds[ axis ];
+	}
+	if ( pointProduct != numLightGridPoints ) {
 		return false;
 	}
 
@@ -2486,7 +2505,7 @@ bool idRenderWorldLocal::LoadLightGridPackFile( const char *name ) {
 	}
 
 	for ( int i = 0; i < packPortalAreas; i++ ) {
-		if ( !LightGrid_ReadPackPointData( file, this ) ) {
+		if ( !LightGrid_ReadPackPointData( file, this, packVersion ) ) {
 			fileSystem->CloseFile( file );
 			common->Warning( "%s has invalid light-grid metadata", name );
 			return false;
@@ -2853,6 +2872,7 @@ void LightGrid::Clear() {
 	LightGrid_ClearPackedImageRef( packedVisibilityImage );
 	LightGrid_ClearPackedImageRef( packedProbeImage );
 	imageSingleProbeSize = LIGHTGRID_DEFAULT_SINGLE_PROBE_SIZE;
+	atlasLayout			  = 0;
 	imageBorderSize = LIGHTGRID_DEFAULT_BORDER_SIZE;
 	visibilityMaxDistance = LIGHTGRID_VISIBILITY_MAX_DISTANCE;
 	relocationMaxDistance = LIGHTGRID_RELOCATION_MAX_DISTANCE;
@@ -2913,6 +2933,7 @@ void LightGrid::SetupGrid( const idBounds &bounds, const idRenderWorld *world, c
 	packedProbeImage = existingPackedProbeImage;
 	area = areaIndex;
 	lightGridSize = preferredSize;
+	atlasLayout			  = 1;
 
 	if ( bounds.IsCleared() ) {
 		return;
@@ -2923,19 +2944,18 @@ void LightGrid::SetupGrid( const idBounds &bounds, const idRenderWorld *world, c
 
 	int growAxis = 0;
 	for ( ;; ) {
-		int numGridPoints = 1;
-
 		for ( int i = 0; i < 3; i++ ) {
 			if ( lightGridSize[i] <= 0.0f ) {
 				lightGridSize[i] = LIGHTGRID_DEFAULT_SIZE[i];
 			}
 
-			LightGrid_AlignAxis( bounds[0][i], bounds[1][i], boundsCenter[i], lightGridSize[i], lightGridOrigin[i], lightGridBounds[i] );
-			numGridPoints *= lightGridBounds[i];
+			LightGrid_AlignAxis( bounds[ 0 ][ i ], bounds[ 1 ][ i ], boundsCenter[ i ], lightGridSize[ i ],
+								 lightGridOrigin[ i ], lightGridBounds[ i ] );
 		}
 
-		const int atlasWidth = Max( lightGridBounds[0] * lightGridBounds[2], 1 ) * imageSingleProbeSize;
-		const int atlasHeight = Max( lightGridBounds[1], 1 ) * imageSingleProbeSize;
+		const int numGridPoints = oq4grid::LinearProbeCount( lightGridBounds );
+		const int atlasWidth	= AtlasColumns( ) * imageSingleProbeSize;
+		const int atlasHeight	= AtlasRows( ) * imageSingleProbeSize;
 
 		if ( numGridPoints <= maxGridPoints && atlasWidth <= LIGHTGRID_MAX_ATLAS_SIZE && atlasHeight <= LIGHTGRID_MAX_ATLAS_SIZE ) {
 			totalGridPointCount = numGridPoints;
@@ -3274,7 +3294,9 @@ bool idRenderWorldLocal::LoadLightGridFile( const char *name, bool osPath ) {
 	}
 
 	const int version = atoi( token.c_str() );
-	if ( version != LIGHTGRID_SUPPORTED_VERSION_A && version != LIGHTGRID_SUPPORTED_VERSION_B && version != LIGHTGRID_SUPPORTED_VERSION_C && version != LIGHTGRID_SUPPORTED_VERSION_D && version != LIGHTGRID_CURRENT_VERSION ) {
+	if ( version != LIGHTGRID_SUPPORTED_VERSION_A && version != LIGHTGRID_SUPPORTED_VERSION_B &&
+		 version != LIGHTGRID_SUPPORTED_VERSION_C && version != LIGHTGRID_SUPPORTED_VERSION_D && version != 7 &&
+		 version != LIGHTGRID_CURRENT_VERSION ) {
 		common->Warning( "%s has unsupported light-grid version %i", name, version );
 		delete src;
 		return false;
@@ -3288,7 +3310,7 @@ bool idRenderWorldLocal::LoadLightGridFile( const char *name, bool osPath ) {
 		}
 
 		if ( token == "lightGridPoints" ) {
-			fitsThisMap = ParseLightGridPoints( src );
+			fitsThisMap = ParseLightGridPoints( src, version );
 			continue;
 		}
 
@@ -3322,7 +3344,7 @@ Returns false when the block cannot apply to this map: it could not be read (the
 reports that), or it describes an area this build of the map does not have.
 ===================
 */
-bool idRenderWorldLocal::ParseLightGridPoints( idLexer *src ) {
+bool idRenderWorldLocal::ParseLightGridPoints( idLexer *src, int version ) {
 	src->ExpectTokenString( "{" );
 
 	const int areaIndex = src->ParseInt();
@@ -3335,7 +3357,7 @@ bool idRenderWorldLocal::ParseLightGridPoints( idLexer *src ) {
 	}
 
 	const int numLightGridPoints = src->ParseInt();
-	if ( numLightGridPoints < 0 ) {
+	if ( numLightGridPoints < 0 || numLightGridPoints > LIGHTGRID_DEFAULT_MAX_AREA_POINTS ) {
 		src->Error( "ParseLightGridPoints: bad numLightGridPoints %i", numLightGridPoints );
 		return false;
 	}
@@ -3361,6 +3383,21 @@ bool idRenderWorldLocal::ParseLightGridPoints( idLexer *src ) {
 	for ( int i = 0; i < 3; i++ ) {
 		lightGrid.lightGridBounds[i] = src->ParseInt();
 	}
+	if ( version >= 8 ) {
+		src->ExpectTokenString( "atlasLayout" );
+		lightGrid.atlasLayout = src->ParseInt( );
+		if ( lightGrid.atlasLayout < 0 || lightGrid.atlasLayout > 1 )
+			return false;
+	}
+	int64_t pointProduct = 1;
+	for ( int axis = 0; axis < 3; ++axis ) {
+		if ( lightGrid.lightGridBounds[ axis ] <= 0 ||
+			 lightGrid.lightGridBounds[ axis ] > LIGHTGRID_DEFAULT_MAX_AREA_POINTS )
+			return false;
+		pointProduct *= lightGrid.lightGridBounds[ axis ];
+	}
+	if ( pointProduct != numLightGridPoints )
+		return false;
 
 	if ( src->HadError() ) {
 		return false;
@@ -3820,7 +3857,7 @@ bool R_BakeCurrentLightGrids( const lightGridBakeOptions_t &options, const char 
 			idTempArray<byte> stripPixels( areaPlan.atlasWidth * lightGrid.imageSingleProbeSize * LIGHTGRID_BAKE_RGB_BYTES_PER_PIXEL );
 			idTempArray<byte> stripVisibilityPixels( areaPlan.atlasWidth * lightGrid.imageSingleProbeSize * LIGHTGRID_BAKE_RGB_BYTES_PER_PIXEL );
 			int nextTaskIndex = 0;
-			for ( int stripIndex = 0; stripIndex < lightGrid.lightGridBounds[1]; stripIndex++ ) {
+			for ( int stripIndex = 0; stripIndex < lightGrid.AtlasRows( ); stripIndex++ ) {
 				const int stripAtlasY = stripIndex * lightGrid.imageSingleProbeSize;
 				stripPixels.Zero();
 				stripVisibilityPixels.Zero();
