@@ -2395,10 +2395,13 @@ area meshes are outside the current import path.
   The diagnostic does not qualify the full route.
   At the separate machine-door switch, Release accepted normal Use after
   diagnostic placement. It swapped both indicators, moved the coolant bridge
-  to `cb1` and unlocked door 273 while it stayed shut. After placement on the
-  lower deck, walking east stopped at X −843 and a forward jump stopped at
-  X −836, short of the door. The deck-to-landing transition remains open for
-  collision investigation.
+  to `cb1` and unlocked door 273 while it stayed shut. Initial short inputs
+  ended before the landing. Native standing-hull traces found the mover deck
+  at Z −91.75 and the two world steps at Z −79.75 and −63.75, matching the
+  retail brush elevations within the collision margin. After diagnostic
+  placement on the lower deck, sustained forward input climbed both steps
+  and walked through door 273 to X −700.6. The approach from the upper
+  switch to the lower deck remains outside this check.
   In the same compiled Release map, diagnostic placement just outside exit
   trigger 41 followed by forward movement entered its brush and ran the
   cinematic chain. The quiet mechanics profile used the authored skip path
