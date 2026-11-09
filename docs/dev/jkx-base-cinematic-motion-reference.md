@@ -77,6 +77,12 @@ close-view capture hid the player weapon and held Kyle's pose. In the projected
 comlink region, attachment changed 519 pixels, and removal restored all of them.
 Both control captures matched. Crystal attachment in the retail finale remains open.
 
+Cinematic3 exports all 29 required native animation clips for Kyle, Jan and
+Mon Mothma. A sealed Release fixture loaded their three converted source
+entities at the authored positions and yaws, verified nonsolid native AI,
+and measured joint movement during representative clips. It did not run the
+full cinematic or the skip sequence.
+
 | Script byte | ICARUS command | Archive member | v2 records | Sample interval | Notetracks |
 | ---: | --- | --- | ---: | ---: | ---: |
 | 1744 | PLAY_ROFF `roff/cinematic3_crystal_rotate` | `scripts/roff/cinematic3_crystal_rotate.rof` | 60 | 50 ms | 0 |

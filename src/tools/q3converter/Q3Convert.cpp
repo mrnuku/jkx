@@ -33,6 +33,13 @@ static bool HaveCinematicHandProp( const char *model ) {
 	return fileSystem->ReadFile( CINEMATIC_HAND_DEFS, NULL ) > 0 && fileSystem->ReadFile( model, NULL ) > 0;
 }
 
+static bool HaveCinematic3Actors( ) {
+	return fileSystem->ReadFile( "def/jkx_cinematic3_actors.def", NULL ) > 0 &&
+		   fileSystem->ReadFile( "models/q3convert/jkx_cinematic3_kyle.md5mesh", NULL ) > 0 &&
+		   fileSystem->ReadFile( "models/q3convert/jkx_cinematic3_jan.md5mesh", NULL ) > 0 &&
+		   fileSystem->ReadFile( "models/q3convert/jkx_cinematic3_mon_mothma.md5mesh", NULL ) > 0;
+}
+
 static int CompareArchiveNames( const idStr *a, const idStr *b ) {
 	const int order = idStr::Icmp( a->c_str( ), b->c_str( ) );
 	return order != 0 ? order : idStr::Cmp( a->c_str( ), b->c_str( ) );
@@ -1444,6 +1451,7 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 		const int navGoalSize = classname != NULL ? NavGoalSize( entities, *classname ) : 0;
 		const bool			  cinematic2Actor	 = index == 1283 || index == 1291 || index == 1296 || index == 1298 ||
 												   index == 1347 || index == 1348 || index == 1683;
+		const bool			  cinematic3Actor	 = index == 1472 || index == 1473 || index == 1702;
 		const bool jan		   = classname != NULL && entities.Equal( *classname, "NPC_Jan" );
 		const bool			  kyle		  = classname != NULL && entities.Equal( *classname, "NPC_Kyle" );
 		const entityString_t *npcTarget	  = ( jan || kyle ) ? entities.Find( index, "NPC_targetname" ) : NULL;
@@ -1493,10 +1501,10 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 													? trainIdentity
 													: NULL;
 		if ( !relay && !trigger && !usable && !door && !breakable && !jan && !cockpitKyle && !cinematic2Actor &&
-			 !shuttleGuard && additionalKey == 0 && !ambushGlass && !baseTripMine && !baseAmbushGuard && !coolantHurt &&
-			 !generatorHurt && !baseSecurityPanel && !baseSecurityOfficer && !emplaced && !refTag &&
-			 !cameraTrackCorner && !lookPoint && !cockpitSpeaker && !sourceBeam && beamTrain == NULL && !mouseSpawner &&
-			 !scriptedMover && !crystalMover && navGoalSize == 0 &&
+			 !cinematic3Actor && !shuttleGuard && additionalKey == 0 && !ambushGlass && !baseTripMine &&
+			 !baseAmbushGuard && !coolantHurt && !generatorHurt && !baseSecurityPanel && !baseSecurityOfficer &&
+			 !emplaced && !refTag && !cameraTrackCorner && !lookPoint && !cockpitSpeaker && !sourceBeam &&
+			 beamTrain == NULL && !mouseSpawner && !scriptedMover && !crystalMover && navGoalSize == 0 &&
 			 ( classname == NULL || !entities.Equal( *classname, "target_scriptrunner" ) ) ) {
 			continue;
 		}
@@ -1833,6 +1841,36 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 			if ( !hasOfficer6 ) {
 				common->Warning( "q3Convert: retail cinematic2 spawner calls absent target cinematic_officer6" );
 			}
+		}
+		if ( cinematic3Actor ) {
+			const bool	kyleActor	= index == 1472;
+			const bool	janActor	= index == 1473;
+			const char *sourceClass = kyleActor ? "NPC_Kyle" : ( janActor ? "NPC_Jan" : "NPC_MonMothma" );
+			if ( classname == NULL || !entities.Equal( *classname, sourceClass ) ) {
+				continue;
+			}
+			const char *alias =
+				kyleActor ? "cinematic3_kyle" : ( janActor ? "cinematic3_jan" : "cinematic3_mon_mothma" );
+			const int sourceFlags = 32 | 64 | 128; // CINEMATIC, NOTSOLID, STARTINSOLID.
+			if ( flags != sourceFlags || count != 1 || runner.delay != 0 || runner.wait != 0 ||
+				 runner.targetName[ 0 ] != '\0' || runner.scriptTargetName[ 0 ] != '\0' || callback[ 0 ] != '\0' ||
+				 entities.Find( index, "origin" ) == NULL || entities.Find( index, "spawnscript" ) != NULL ||
+				 entities.Find( index, "NPC_target" ) != NULL ||
+				 !RunnerText( entities, index, "NPC_targetname", runner.scriptTargetName,
+							  sizeof( runner.scriptTargetName ) ) ||
+				 strcmp( runner.scriptTargetName, alias ) != 0 ||
+				 !entities.Scalar( index, "angle", runner.actorYaw, found ) || !found || !HaveCinematic3Actors( ) ) {
+				common->Warning( "q3Convert: deferred cinematic3 actor %d (%s): source contract or asset bundle", index,
+								 alias );
+				continue;
+			}
+			runner.actorKind	  = kyleActor ? MAP_ACTOR_CINEMATIC3_KYLE
+											  : ( janActor ? MAP_ACTOR_CINEMATIC3_JAN : MAP_ACTOR_CINEMATIC3_MOTHMA );
+			runner.actorCinematic = true;
+			runner.actorHandProps = !janActor && HaveCinematicHandProp( CINEMATIC_CRYSTAL_MODEL );
+			runners.entries.Append( runner );
+			++cinematicActorCount;
+			continue;
 		}
 		if ( jan || cockpitKyle ) {
 			const int  cinematic	= 32;
@@ -2537,6 +2575,11 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 		}
 		const bool cinematic2 = index == 115 && path.Icmp( "scripts/cinematics/cinematic2.ibi" ) == 0;
 		const bool cinematic3 = index == 1470 && path.Icmp( "scripts/cinematics/cinematic3.ibi" ) == 0;
+		if ( cinematic3 && !HaveCinematic3Actors( ) ) {
+			common->Warning( "q3Convert: deferred runner %d (missing native cinematic3 actor bundle)", index );
+			++deferredCallback;
+			continue;
+		}
 		if ( ( cinematic2 && !HaveCinematicHandProp( CINEMATIC_COMLINK_MODEL ) ) ||
 			 ( cinematic3 && !HaveCinematicHandProp( CINEMATIC_CRYSTAL_MODEL ) ) ) {
 			common->Warning( "q3Convert: deferred runner %d (missing native cinematic hand prop bundle)", index );
@@ -5107,6 +5150,87 @@ static void ExportJK2Cinematic2Actors( const char *base ) {
 	common->Warning( "q3Convert: JK2 cinematic2 actor export failed; incomplete owned outputs removed" );
 }
 
+static void ExportJK2Cinematic3Actors( const char *base ) {
+	static const char *const kyle[]	  = { "SIT1",
+										  "COCKPIT_HEADSHAKE",
+										  "COCKPIT_HEADTILTRSTART",
+										  "COCKPIT_HEADTILTRSTOP",
+										  "COCKPIT_SIT",
+										  "COCKPIT_TALKR1START",
+										  "EXAMINE2",
+										  "EXAMINE2START",
+										  "EXAMINE2STOP",
+										  "STAND1",
+										  NULL };
+	static const char *const jan[]	  = { "COCKPIT_SIT",
+										  "COCKPIT_HEADSHAKE",
+										  "COCKPIT_HEADTILTLSTART",
+										  "COCKPIT_HEADTILTLSTOP",
+										  "LEANLEFT2START",
+										  "STAND1",
+										  NULL };
+	static const char *const mothma[] = {
+		"STAND5",		  "EXAMINE1START", "EXAMINE1STOP", "HEADNOD",	 "HEADSHAKE",
+		"HEADTILTLSTART", "HEADTILTLSTOP", "REACH1START",  "REACH1STOP", "TALKGESTURE1",
+		"TALKGESTURE10",  "TALKGESTURE9",  "STAND1",	   NULL };
+	static const char *const names[] = { "kyle", "jan", "monmothma" };
+	static const char *const stems[] = { "jkx_cinematic3_kyle", "jkx_cinematic3_jan", "jkx_cinematic3_mon_mothma" };
+	static const char *const *const clips[]	 = { kyle, jan, mothma };
+	const char *const				skeleton = "models/players/_humanoid/_humanoid.gla";
+	const idStr						output	 = "def/jkx_cinematic3_actors.def";
+	if ( fileSystem->ReadFile( output, NULL ) >= 0 || fileSystem->ReadFile( output + ".pending", NULL ) >= 0 ) {
+		common->Warning( "q3Convert: JK2 cinematic3 actor bundle already exists" );
+		return;
+	}
+	idList<idStr> owned;
+	idStr		  definitions;
+	bool		  success = true;
+	for ( int actor = 0; actor < 3 && success; ++actor ) {
+		const char *stem	   = stems[ actor ];
+		const idStr source	   = idStr( "models/players/" ) + names[ actor ];
+		const idStr mesh	   = source + "/model.glm";
+		const idStr skin	   = source + "/model_default.skin";
+		const int	beforeMesh = owned.Num( );
+		ExportSkeletal( base, mesh, skeleton, stem, NULL, NULL, skin, 0.0f, true, &owned );
+		success		   = owned.Num( ) > beforeMesh;
+		idStr idle	   = idStr( "BOTH_" ) + clips[ actor ][ 0 ];
+		idStr idleStem = idStr( stem ) + "_" + idle;
+		idleStem.ToLower( );
+		char declaration[ 512 ];
+		idStr::snPrintf( declaration, sizeof( declaration ),
+						 "model %s_model\n{\nmesh models/q3convert/%s.md5mesh\n"
+						 "channel torso ( *lower_lumbar )\nchannel legs ( *jkx_origin -*lower_lumbar )\n"
+						 "anim idle models/q3convert/%s.md5anim\n",
+						 stem, stem, idleStem.c_str( ) );
+		definitions += declaration;
+		for ( int i = 0; clips[ actor ][ i ] != NULL && success; ++i ) {
+			const idStr clip	 = idStr( "BOTH_" ) + clips[ actor ][ i ];
+			idStr		clipStem = idStr( stem ) + "_" + clip;
+			clipStem.ToLower( );
+			const int beforeClip = owned.Num( );
+			ExportSkeletal( base, mesh, skeleton, clipStem, NULL, clip, NULL, 0.0f, false, &owned );
+			success = owned.Num( ) > beforeClip;
+			idStr::snPrintf( declaration, sizeof( declaration ), "anim %s models/q3convert/%s.md5anim\n", clip.c_str( ),
+							 clipStem.c_str( ) );
+			definitions += declaration;
+		}
+		idStr::snPrintf( declaration, sizeof( declaration ),
+						 "}\nentityDef %s\n{\n\"inherit\" \"jkx_jan\"\n\"model\" \"%s_model\"\n"
+						 "\"cinematic\" \"1\"\n\"static\" \"1\"\n\"passive\" \"1\"\n\"big_monster\" \"1\"\n"
+						 "\"jkx_actor_fill_material\" \"1\"\n}\n",
+						 stem, stem );
+		definitions += declaration;
+	}
+	if ( success && PublishGeneratedFile( output, definitions.c_str( ), definitions.Length( ) ) ) {
+		common->Printf( "q3Convert: exported JK2 cinematic3 Kyle, Jan and Mon Mothma actors\n" );
+		return;
+	}
+	for ( int i = 0; i < owned.Num( ); ++i ) {
+		fileSystem->RemoveFileChecked( owned[ i ] );
+	}
+	common->Warning( "q3Convert: JK2 cinematic3 actor export failed; incomplete owned outputs removed" );
+}
+
 static void ExportJK2JanCrouch( const char *base ) {
 	const idStr output = "def/jkx_jan_crouch.def";
 	if ( fileSystem->ReadFile( output, NULL ) >= 0 || fileSystem->ReadFile( output + ".pending", NULL ) >= 0 ) {
@@ -5874,6 +5998,10 @@ void Convert_f( const idCmdArgs &args ) {
 		ExportJK2CinematicHandProps( args.Argv( 2 ) );
 		return;
 	}
+	if ( args.Argc( ) == 3 && idStr::Icmp( args.Argv( 1 ), "jk2-cinematic3-actors" ) == 0 ) {
+		ExportJK2Cinematic3Actors( args.Argv( 2 ) );
+		return;
+	}
 	if ( args.Argc( ) == 3 && idStr::Icmp( args.Argv( 1 ), "jk2-cinematic2-actors" ) == 0 ) {
 		ExportJK2Cinematic2Actors( args.Argv( 2 ) );
 		return;
@@ -6018,6 +6146,7 @@ void Convert_f( const idCmdArgs &args ) {
 		common->Printf( "q3Convert roq <retail base directory> <video member> <output stem>\n" );
 		common->Printf( "q3Convert jk2-crawl <retail base directory>\n" );
 		common->Printf( "q3Convert jk2-cinematic-hand-props <retail base directory>\n" );
+		common->Printf( "q3Convert jk2-cinematic3-actors <retail base directory>\n" );
 		common->Printf( "q3Convert jk2-cinematic2-actors <retail base directory>\n" );
 		common->Printf( "q3Convert jk2-bridge-actors <retail base directory>\n" );
 		common->Printf( "q3Convert jk2-shuttle-guards <retail base directory>\n" );

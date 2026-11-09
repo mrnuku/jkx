@@ -1064,7 +1064,10 @@ bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, cons
 		if ( runner.actorKind != MAP_ACTOR_NONE ) {
 			const bool cockpitActor =
 				runner.actorKind == MAP_ACTOR_CINEMATIC_JAN || runner.actorKind == MAP_ACTOR_CINEMATIC_KYLE;
-			const char *stem		 = "jan";
+			const bool	cinematic3Actor = runner.actorKind == MAP_ACTOR_CINEMATIC3_KYLE ||
+										  runner.actorKind == MAP_ACTOR_CINEMATIC3_JAN ||
+										  runner.actorKind == MAP_ACTOR_CINEMATIC3_MOTHMA;
+			const char *stem			= "jan";
 			if ( runner.actorKind == MAP_ACTOR_STORMTROOPER || runner.actorKind == MAP_ACTOR_BASE_AMBUSH_GUARD ) {
 				stem = "stormtrooper";
 			} else if ( runner.actorKind == MAP_ACTOR_BASE_SECURITY_OFFICER ) {
@@ -1073,9 +1076,18 @@ bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, cons
 				stem = "cinematic_jan";
 			} else if ( runner.actorKind == MAP_ACTOR_CINEMATIC_KYLE ) {
 				stem = "cinematic_kyle";
+			} else if ( runner.actorKind == MAP_ACTOR_CINEMATIC3_KYLE ) {
+				stem = "cinematic3_kyle";
+			} else if ( runner.actorKind == MAP_ACTOR_CINEMATIC3_JAN ) {
+				stem = "cinematic3_jan";
+			} else if ( runner.actorKind == MAP_ACTOR_CINEMATIC3_MOTHMA ) {
+				stem = "cinematic3_mon_mothma";
 			}
 			out.Text( "{\n\"classname\" \"jkx_" );
 			out.Text( stem );
+			if ( runner.actorHandProps ) {
+				out.Text( "_with_props" );
+			}
 			out.Text( "\"\n\"name\" \"q3_" );
 			out.Text( stem );
 			out.Text( "_" );
@@ -1083,7 +1095,7 @@ bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, cons
 			out.Text( "\"\n\"q3_source_entity\" \"" );
 			out.Integer( runner.sourceEntity );
 			out.Text( "\"\n\"jkx_source_targetname\" \"" );
-			out.Text( runner.targetName[ 0 ] != '\0' ? runner.targetName : runner.scriptTargetName );
+			out.Text( cinematic3Actor || runner.targetName[ 0 ] != '\0' ? runner.targetName : runner.scriptTargetName );
 			out.Text( "\"\n\"jkx_source_script_targetname\" \"" );
 			out.Text( runner.scriptTargetName );
 			out.Text( "\"\n\"jkx_source_death_target\" \"" );
@@ -1141,7 +1153,10 @@ bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, cons
 			out.Scalar( runner.actorYaw );
 			out.Text( "\"\n" );
 			out.VectorKey( "jkx_source_origin", runner.origin );
-			const float footOffset	= cockpitActor ? 0.0f : 24.0f;
+			if ( cinematic3Actor ) {
+				out.Text( "\"jkx_source_spawnflags\" \"224\"\n" );
+			}
+			const float footOffset	= ( cockpitActor || cinematic3Actor ) ? 0.0f : 24.0f;
 			const float origin[ 3 ] = { runner.origin[ 0 ], runner.origin[ 1 ], runner.origin[ 2 ] - footOffset };
 			out.VectorKey( "origin", origin );
 			out.Text( "}\n" );

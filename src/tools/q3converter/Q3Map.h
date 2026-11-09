@@ -46,7 +46,10 @@ enum mapActorKind_t {
 	MAP_ACTOR_BASE_AMBUSH_GUARD,
 	MAP_ACTOR_BASE_SECURITY_OFFICER,
 	MAP_ACTOR_CINEMATIC_JAN,
-	MAP_ACTOR_CINEMATIC_KYLE
+	MAP_ACTOR_CINEMATIC_KYLE,
+	MAP_ACTOR_CINEMATIC3_KYLE,
+	MAP_ACTOR_CINEMATIC3_JAN,
+	MAP_ACTOR_CINEMATIC3_MOTHMA
 };
 
 static const int MAX_KEJIM_BEAM_TRAIN_CORNERS = 12;
@@ -94,6 +97,7 @@ struct mapScriptRunner_t {
 	mapEmplacedTag_t emplacedMuzzles[ 2 ];
 	mapActorKind_t	 actorKind;
 	bool			 actorCinematic;
+	bool				 actorHandProps;
 	float			 actorYaw;
 	bool			 actorInitialCrouch;
 	bool			 actorSpawnCallback;
