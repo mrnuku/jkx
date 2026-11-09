@@ -404,10 +404,12 @@ static bool FormatActorSet( const icarusView_t &script, const icarusInstruction_
 	const bool aim	  = AsciiEqual( field, "set_aim" );
 	const bool armor  = AsciiEqual( field, "set_armor" );
 	const bool saberOffense = AsciiEqual( field, "set_saber_offense" );
-	if ( saberOffense || AsciiEqual( field, "set_force_jump_level" ) || AsciiEqual( field, "set_force_push_level" ) ||
-		 AsciiEqual( field, "set_force_pull_level" ) || AsciiEqual( field, "set_force_speed_level" ) ||
-		 AsciiEqual( field, "set_force_heal_level" ) || AsciiEqual( field, "set_force_grip_level" ) ||
-		 AsciiEqual( field, "set_force_mindtrick_level" ) || AsciiEqual( field, "set_force_lightning_level" ) ) {
+	const bool saberReset	= AsciiEqual( field, "set_saber_throw" ) || AsciiEqual( field, "set_saber_defense" );
+	if ( saberOffense || saberReset || AsciiEqual( field, "set_force_jump_level" ) ||
+		 AsciiEqual( field, "set_force_push_level" ) || AsciiEqual( field, "set_force_pull_level" ) ||
+		 AsciiEqual( field, "set_force_speed_level" ) || AsciiEqual( field, "set_force_heal_level" ) ||
+		 AsciiEqual( field, "set_force_grip_level" ) || AsciiEqual( field, "set_force_mindtrick_level" ) ||
+		 AsciiEqual( field, "set_force_lightning_level" ) ) {
 		if ( operand.type == 6 ) {
 			const uint32_t bits = ReadU32( operand.data );
 			memcpy( &value, &bits, sizeof( value ) );
@@ -418,7 +420,7 @@ static bool FormatActorSet( const icarusView_t &script, const icarusInstruction_
 			}
 			value = float( text[ 0 ] - '0' );
 		}
-		const float maximumRank = saberOffense ? 1.0f : 3.0f;
+		const float maximumRank = saberReset ? 0.0f : ( saberOffense ? 1.0f : 3.0f );
 		if ( !( value >= 0.0f && value <= maximumRank ) || value != float( int( value ) ) ) {
 			return false;
 		}
