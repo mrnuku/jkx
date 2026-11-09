@@ -100,6 +100,7 @@ void idJKXSentry::SetPhase( phase_t next, int duration ) {
 	phase	   = next;
 	nextAction = gameLocal.time + duration;
 	spawnArgs.SetInt( "jkx_sentry_phase", phase );
+	spawnArgs.SetBool( "jkx_sentry_shielded", phase == SHIELDED );
 }
 
 bool idJKXSentry::FireBolt( idActor &target ) {

@@ -2409,8 +2409,13 @@ area meshes are outside the current import path.
   both bursts. The five retail Base sentry records exported with their
   `podenemies` or `coolant_enemies` aliases and authored skill exclusions.
   The scene converter requires the sentry model and sound bundles for these
-  spawns. Retail flight routes, shield reflection, DEMP interruption, death
-  effects and save/load behavior remain open.
+  spawns. Tagged light-energy bolts now reflect from the shield without
+  applying damage, retaining native ownership and lifetime. In a Release
+  fixture a sentry reflected ten tagged bolts and stayed at 187 health.
+  With the shield opened diagnostically, the reflection count held at ten
+  and health fell to 175. The generated guard and ceiling-turret bundles
+  need regeneration to pick up their tags. Retail flight routes, DEMP
+  interruption, death effects and save/load behavior remain open.
   The scripted guards' retail `nav_turret_death` callback now translates.
   The Release output clears the actor's use and pain callbacks before the
   authored wait and parameterized movement. The native actor supports
