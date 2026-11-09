@@ -1079,7 +1079,7 @@ bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, cons
 		if ( runner.usableModel > 0 ) {
 			bspModel_t model;
 			if ( settings.campaignModelStem == NULL || !bsp.ReadModel( runner.usableModel, model ) ||
-				 ( model.brushCount == 0 && !runner.shaderFrames ) ) {
+				 ( model.brushCount == 0 && !runner.shaderFrames && !runner.hologram ) ) {
 				report.error = MAP_BAD_INPUT;
 				return false;
 			}
@@ -1093,7 +1093,8 @@ bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, cons
 			}
 			out.Text( spawn );
 			out.Integer( runner.sourceEntity );
-			if ( model.brushCount > 0 ) {
+			const bool hasCollision = model.brushCount > 0 && !runner.hologram;
+			if ( hasCollision ) {
 				out.Text( "\"\n\"clipmodel\" \"q3_usable_clip_" );
 				out.Integer( runner.sourceEntity );
 			}
@@ -1102,11 +1103,14 @@ bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, cons
 			out.Text( "_b" );
 			out.Integer( runner.usableModel );
 			out.Text( ".lwo\"\n\"solid\" \"" );
-			out.Text( model.brushCount > 0 ? "1" : "0" );
+			out.Text( hasCollision ? "1" : "0" );
 			if ( runner.scriptedMover ) {
 				out.Text( "\"\n" );
 				out.VectorKey( "origin", runner.origin );
 				out.Text( "\"jkx_scripted_mover\" \"1" );
+				if ( runner.hologram ) {
+					out.Text( "\"\n\"nopush\" \"1" );
+				}
 			} else if ( runner.slidingDoor ) {
 				out.Text( "\"\n\"jkx_unpadded_travel\" \"1" );
 				out.Text( "\"\n\"movedir\" \"" );
@@ -1179,7 +1183,7 @@ bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, cons
 			out.Text( "\"\n\"q3_source_entity\" \"" );
 			out.Integer( runner.sourceEntity );
 			out.Text( "\"\n}\n" );
-			if ( model.brushCount == 0 ) {
+			if ( !hasCollision ) {
 				continue;
 			}
 			out.Text( "{\n\"classname\" \"func_static\"\n\"name\" \"q3_usable_clip_" );
