@@ -1650,6 +1650,14 @@ void idAI::UpdateFocus ( const idMat3& orientationAxis ) {
 	// Calculate the focus position
 	if ( focusType == AIFOCUS_NONE ) {
 		currentFocusPos = GetEyePosition() + orientationAxis[ 0 ] * 64.0f;
+		float authoredPitch;
+		if ( allowJointMod && allowEyeFocus && spawnArgs.GetFloat( "jkx_view_pitch", NULL, authoredPitch ) ) {
+			float sine;
+			float cosine;
+			idMath::SinCos( DEG2RAD( authoredPitch ), sine, cosine );
+			const idVec3 forward = orientationAxis[ 0 ] * cosine - physicsObj.GetGravityNormal( ) * sine;
+			currentFocusPos		 = GetEyePosition( ) + forward * 64.0f;
+		}
 	} else if ( focusType == AIFOCUS_COVER ) {
 		currentFocusPos = GetEyePosition() + aasSensor->Reserved()->Normal() * 64.0f;
 	} else if ( focusType == AIFOCUS_COVERLOOK ) {

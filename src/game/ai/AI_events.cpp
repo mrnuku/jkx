@@ -72,6 +72,7 @@ static const idEventDef AI_JKXHoldAnim( "jkxHoldAnim", NULL, 'd' );
 static const idEventDef AI_JKXPlayUpperAnim( "jkxPlayUpperAnim", "s", 'd' );
 static const idEventDef AI_JKXPlayAnim( "jkxPlayAnim", "s", 'd' );
 static const idEventDef AI_JKXLookTarget( "jkxLookTarget", "s", 'd' );
+static const idEventDef AI_JKXViewTarget( "jkxViewTarget", "s", 'd' );
 const idEventDef AI_LookAt							( "lookAt", "E" );
 const idEventDef AI_Attack							( "attack", "ss" );
 const idEventDef AI_LockEnemyOrigin					( "lockEnemyOrigin" );
@@ -159,6 +160,7 @@ CLASS_DECLARATION( idActor, idAI )
 	EVENT( AI_JKXStartNavGoal, idAI::Event_JKXStartNavGoal )
 	EVENT( AI_JKXSetActor, idAI::Event_JKXSetActor )
 	EVENT( AI_JKXLookTarget, idAI::Event_JKXLookTarget )
+	EVENT( AI_JKXViewTarget, idAI::Event_JKXViewTarget )
 	EVENT( AI_JKXPlayAnim, idAI::Event_JKXPlayAnim )
 	EVENT( AI_JKXPlayUpperAnim, idAI::Event_JKXPlayUpperAnim )
 	EVENT( AI_JKXHoldAnim, idAI::Event_JKXHoldAnim )
@@ -1005,6 +1007,19 @@ bool idAI::PlayJKXAnimation( const char *clip, bool upperOnly ) {
 	return aifl.scripted;
 }
 
+static idEntity *FindJKXActorTarget( const char *target ) {
+	idEntity *destination = idStr::Icmp( target, "kyle" ) == 0 ? gameLocal.GetLocalPlayer( ) : NULL;
+	for ( int i = 0; destination == NULL && i < gameLocal.num_entities && target[ 0 ] != '\0'; ++i ) {
+		idEntity *entity = gameLocal.entities[ i ];
+		if ( entity != NULL &&
+			 ( idStr::Icmp( target, entity->spawnArgs.GetString( "jkx_source_targetname" ) ) == 0 ||
+			   idStr::Icmp( target, entity->spawnArgs.GetString( "jkx_source_script_targetname" ) ) == 0 ) ) {
+			destination = entity;
+		}
+	}
+	return destination;
+}
+
 void idAI::Event_JKXLookTarget( const char *target ) {
 	if ( gameLocal.world == NULL || gameLocal.isMultiplayer || aifl.dead ||
 		 idStr::Icmp( gameLocal.world->spawnArgs.GetString( "jkx_title" ), "jk2" ) != 0 ) {
@@ -1021,21 +1036,44 @@ void idAI::Event_JKXLookTarget( const char *target ) {
 		return;
 	}
 
-	idEntity *destination = idStr::Icmp( target, "kyle" ) == 0 ? gameLocal.GetLocalPlayer( ) : NULL;
-	for ( int i = 0; destination == NULL && i < gameLocal.num_entities && target[ 0 ] != '\0'; ++i ) {
-		idEntity *entity = gameLocal.entities[ i ];
-		if ( entity != NULL &&
-			 ( idStr::Icmp( target, entity->spawnArgs.GetString( "jkx_source_targetname" ) ) == 0 ||
-			   idStr::Icmp( target, entity->spawnArgs.GetString( "jkx_source_script_targetname" ) ) == 0 ) ) {
-			destination = entity;
-		}
-	}
+	idEntity *destination = FindJKXActorTarget( target );
 	if ( destination == NULL || destination == this ) {
 		gameLocal.Warning( "JKX_LOOK_TARGET_INVALID on '%s' (target '%s')", GetName( ), target );
 		idThread::ReturnInt( 0 );
 		return;
 	}
 	Event_LookAt( destination );
+	idThread::ReturnInt( 1 );
+}
+
+void idAI::Event_JKXViewTarget( const char *target ) {
+	if ( gameLocal.world == NULL || gameLocal.isMultiplayer || aifl.dead ||
+		 idStr::Icmp( gameLocal.world->spawnArgs.GetString( "jkx_title" ), "jk2" ) != 0 ) {
+		idThread::ReturnInt( 0 );
+		return;
+	}
+	idEntity *destination = FindJKXActorTarget( target );
+	if ( destination == NULL || destination == this ) {
+		gameLocal.Warning( "JKX_VIEW_TARGET_INVALID on '%s' (target '%s')", GetName( ), target );
+		idThread::ReturnInt( 0 );
+		return;
+	}
+	const bool skipping = gameLocal.skipCinematic || gameLocal.IsJKXCinematicSkipRunning( );
+	idVec3	   point	= destination->GetPhysics( )->GetOrigin( );
+	if ( !skipping && destination->IsType( idActor::GetClassType( ) ) ) {
+		point = static_cast<idActor *>( destination )->GetEyePosition( );
+	}
+	idVec3 direction;
+	physicsObj.GetGravityAxis( ).ProjectVector( point - GetEyePosition( ), direction );
+	if ( !skipping && direction.LengthSqr( ) > 0.0f ) {
+		const float pitch =
+			idMath::ClampFloat( lookMin.pitch, lookMax.pitch, -idMath::AngleNormalize180( direction.ToPitch( ) ) );
+		spawnArgs.SetFloat( "jkx_view_pitch", pitch );
+	}
+	if ( Square( direction.x ) + Square( direction.y ) > 0.0f ) {
+		Event_JKXSetActor( "SET_DYAW", direction.ToYaw( ) );
+		return;
+	}
 	idThread::ReturnInt( 1 );
 }
 

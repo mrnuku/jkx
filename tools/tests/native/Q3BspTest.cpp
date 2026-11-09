@@ -2197,6 +2197,38 @@ static void TestIcarusAttenuatedVoice( ) {
 		   "ICARUS attenuated voice changed task startup or duration-based join" );
 }
 
+static void TestIcarusViewTarget( ) {
+	unsigned char bytes[ 128 ] = { 73, 66, 73, 0, 195, 245, 200, 63 };
+	const char	 *fields[]	   = { "SET_VIEWTARGET", "SET_LOOK_TARGET" };
+	const char	 *target	   = "st_guard2";
+	int			  offset	   = 8;
+	for ( int i = 0; i < 2; ++i ) {
+		PutInt( bytes + offset, 26 );
+		PutInt( bytes + offset + 4, 2 );
+		offset += 9;
+		const char *members[] = { fields[ i ], target };
+		for ( int member = 0; member < 2; ++member ) {
+			const int length = int( strlen( members[ member ] ) ) + 1;
+			PutInt( bytes + offset, 4 );
+			PutInt( bytes + offset + 4, length );
+			memcpy( bytes + offset + 8, members[ member ], length );
+			offset += 8 + length;
+		}
+	}
+	icarusView_t		view;
+	icarusTranslation_t translation;
+	testFile_t			output;
+	Check( view.Open( bytes, offset ) && WriteIcarusScript( view, "view_target", &output, translation ) &&
+			   translation.instructions == 2,
+		   "ICARUS authored view and look target did not translate" );
+	output.bytes.Append( 0 );
+	const char *script = reinterpret_cast<const char *>( output.bytes.Ptr( ) );
+	Check( strstr( script, "scriptEvent float jkxViewTarget( string target );" ) != NULL &&
+			   strstr( script, "owner.jkxViewTarget( \"st_guard2\" )" ) != NULL &&
+			   strstr( script, "owner.jkxLookTarget( \"st_guard2\" )" ) != NULL,
+		   "ICARUS one-shot view target and persistent look target were conflated" );
+}
+
 static void TestIcarusView( ) {
 	const unsigned char bytes[] = {
 		73, 66, 73, 0,	 195, 245, 200, 63, 32,	 0,	  0,   0,  1,	0,	 0,	  0,   0, 4, 0, 0, 0, 9,
@@ -2560,6 +2592,7 @@ int main( int argc, char **argv ) {
 	TestRavenClip( );
 	TestGlaView( );
 	TestIcarusView( );
+	TestIcarusViewTarget( );
 	TestIcarusYaw( );
 	TestIcarusActorFlags( );
 	TestIcarusAttenuatedVoice( );
