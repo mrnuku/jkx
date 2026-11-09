@@ -1472,6 +1472,8 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 	int					  shuttleGuardCount		 = 0;
 	int					  baseAmbushGuardCount	 = 0;
 	int					  crystalGuardCount		 = 0;
+	bool				  fieldRunnerScriptsBound = false;
+	int					  fieldRunnerCount		  = 0;
 	int					  baseSecurityCount		 = 0;
 	bool				  haveBaseTripMine		 = false;
 	bool				  checkedGuardAssets	 = false;
@@ -1568,6 +1570,8 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 		const bool			  cockpitJan  = jan && npcTarget != NULL && entities.Equal( *npcTarget, "cinematic1_jan" );
 		const bool			  stormtrooper = classname != NULL && entities.Equal( *classname, "NPC_Stormtrooper" );
 		const bool crystalGuard = stormtrooper && pointName != NULL && entities.Equal( *pointName, "crystal_enemies" );
+		const bool fieldRunner = stormtrooper && pointName != NULL && entities.Equal( *pointName, "podenemies" ) &&
+								 ( index == 218 || index == 1016 );
 		const entityString_t *guardTarget  = stormtrooper ? entities.Find( index, "NPC_targetname" ) : NULL;
 		const bool			  shuttleGuard = guardTarget != NULL && ( entities.Equal( *guardTarget, "st_guard1" ) ||
 																	  entities.Equal( *guardTarget, "st_guard2" ) );
@@ -1621,11 +1625,11 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 													: NULL;
 		if ( !relay && !trigger && !usable && !door && !breakable && !bridgeCrate && !generatorModel && !jan &&
 			 !cockpitKyle && !cinematic2Actor && !cinematic3Actor && !shuttleGuard && additionalKey == 0 &&
-			 !ambushGlass && !baseTripMine && !baseAmbushGuard && !crystalGuard && !labMiner && !coolantHurt &&
-			 !generatorHurt && !baseSecurityPanel && !baseSecurityOfficer && !emplaced && !ceilingTurret && !refTag &&
-			 !cameraTrackCorner && !lookPoint && !cockpitSpeaker && cinematicAudio == NULL && !sourceBeam &&
-			 beamTrain == NULL && !mouseSpawner && !scriptedMover && !dangerBlock && !crystalMover && !crystalCutter &&
-			 !crystalPod && navGoalSize == 0 &&
+			 !ambushGlass && !baseTripMine && !baseAmbushGuard && !crystalGuard && !fieldRunner && !labMiner &&
+			 !coolantHurt && !generatorHurt && !baseSecurityPanel && !baseSecurityOfficer && !emplaced &&
+			 !ceilingTurret && !refTag && !cameraTrackCorner && !lookPoint && !cockpitSpeaker &&
+			 cinematicAudio == NULL && !sourceBeam && beamTrain == NULL && !mouseSpawner && !scriptedMover &&
+			 !dangerBlock && !crystalMover && !crystalCutter && !crystalPod && navGoalSize == 0 &&
 			 ( classname == NULL || !entities.Equal( *classname, "target_scriptrunner" ) ) ) {
 			continue;
 		}
@@ -1915,11 +1919,72 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 			++mouseSpawnerCount;
 			continue;
 		}
-		if ( shuttleGuard || baseAmbushGuard || crystalGuard || labMiner ) {
+		if ( shuttleGuard || baseAmbushGuard || crystalGuard || fieldRunner || labMiner ) {
 			if ( !checkedGuardAssets ) {
 				haveGuardAssets	   = fileSystem->ReadFile( "def/jkx_shuttle_guards.def", NULL ) > 0 &&
 									 fileSystem->ReadFile( "models/q3convert/jkx_stormtrooper.md5mesh", NULL ) > 0;
 				checkedGuardAssets = true;
+			}
+			if ( fieldRunner ) {
+				const bool			  first			= index == 218;
+				const char			 *spawnPath		= first ? "kejim_base/stand_shoot" : "common/standnoshoot";
+				const char			 *goal			= first ? "nav_cells2" : "nav_cells1";
+				const char			 *alias			= first ? "ffield_runner1" : "ffield_runner2";
+				const entityString_t *authoredSpawn = entities.Find( index, "spawnscript" );
+				const entityString_t *authoredGoal	= entities.Find( index, "parm1" );
+				if ( !haveGuardAssets || flags != 0 || runner.wait != 0 || runner.delay != 0 || count != 1 ||
+					 entities.Entity( index )->pairCount != 8 || authoredSpawn == NULL ||
+					 !entities.Equal( *authoredSpawn, spawnPath ) || authoredGoal == NULL ||
+					 !entities.Equal( *authoredGoal, goal ) || strcmp( callback, "common/runnoshoot_guard" ) != 0 ||
+					 !RunnerText( entities, index, "NPC_targetname", runner.scriptTargetName,
+								  sizeof( runner.scriptTargetName ) ) ||
+					 strcmp( runner.scriptTargetName, alias ) != 0 ||
+					 !entities.Scalar( index, "angle", runner.actorYaw, found ) || !found ) {
+					common->Warning( "q3Convert: cannot export Base field runner %d (source contract or assets)",
+									 index );
+					return false;
+				}
+				if ( !fieldRunnerScriptsBound ) {
+					const char *const paths[] = { "scripts/kejim_base/stand_shoot.ibi",
+												  "scripts/common/standnoshoot.ibi",
+												  "scripts/common/runnoshoot_guard.ibi" };
+					const char *const stems[] = { "base_field_stand_shoot", "base_field_stand_no_shoot",
+												  "base_field_run" };
+					for ( int scriptIndex = 0; scriptIndex < 3; ++scriptIndex ) {
+						assetReference_t	reference;
+						icarusView_t		view;
+						icarusTranslation_t result = { };
+						translated.Clear( false );
+						if ( !assets.Find( paths[ scriptIndex ], reference ) ||
+							 !assets.Read( reference, bytes, 1024u ) || !view.Open( bytes.Ptr( ), bytes.Num( ) ) ||
+							 !WriteIcarusScript( view, stems[ scriptIndex ], &translated, result ) ) {
+							common->Warning(
+								"q3Convert: cannot translate Base field script '%s' (opcode %u at byte %d)",
+								paths[ scriptIndex ], result.opcode, result.offset );
+							return false;
+						}
+						const uint64_t scriptWork = uint64_t( bytes.Num( ) ) * 3;
+						const int	   length	  = translated.Length( );
+						if ( scriptWork > work || length > RUNNER_SCRIPT_LIMIT - runners.script.Length( ) ||
+							 runners.script.Write( translated.GetDataPtr( ), length ) != length ) {
+							return false;
+						}
+						work -= scriptWork;
+					}
+					fieldRunnerScriptsBound = true;
+				}
+				idStr::Copynz( runner.actorSpawnDef, "jkx_stormtrooper", sizeof( runner.actorSpawnDef ) );
+				idStr::snPrintf( runner.sourceScript, sizeof( runner.sourceScript ), "scripts/%s.ibi", spawnPath );
+				idStr::Copynz( runner.actorSpawnFunction,
+							   first ? "jkx_icarus_base_field_stand_shoot" : "jkx_icarus_base_field_stand_no_shoot",
+							   sizeof( runner.actorSpawnFunction ) );
+				idStr::Copynz( runner.actorUseFunction, "jkx_icarus_base_field_run",
+							   sizeof( runner.actorUseFunction ) );
+				idStr::Copynz( runner.actorNavParameter, goal, sizeof( runner.actorNavParameter ) );
+				runner.actorSpawnCombat = true;
+				runners.entries.Append( runner );
+				++fieldRunnerCount;
+				continue;
 			}
 			if ( crystalGuard ) {
 				// Raven reserves bits 8 through 10 for the three difficulty exclusions.
@@ -3236,6 +3301,10 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 		common->Warning( "q3Convert: Base pod door exported %d of 2 source halves", podDoorCount );
 		return false;
 	}
+	if ( fieldRunnerCount != 0 && fieldRunnerCount != 2 ) {
+		common->Warning( "q3Convert: Base field encounter exported %d of 2 source runners", fieldRunnerCount );
+		return false;
+	}
 	if ( crystalGuardCount != 0 && crystalGuardCount != 8 ) {
 		common->Warning( "q3Convert: Base crystal encounter exported %d of 8 source guards", crystalGuardCount );
 		return false;
@@ -3401,8 +3470,8 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 	common->Printf( "q3Convert: prepared %d native JK2 script runners, %d deferred\n",
 					runners.entries.Num( ) - relayCount - triggerCount - usableCount - navGoalCount - janCount -
 						cinematicActorCount - cockpitSpeakerCount - cinematicAudioCount - shuttleGuardCount -
-						baseAmbushGuardCount - crystalGuardCount - baseSecurityCount - fixedBeamCount -
-						mouseSpawnerCount - beamTrainCount - movingBeamCount,
+						baseAmbushGuardCount - crystalGuardCount - fieldRunnerCount - baseSecurityCount -
+						fixedBeamCount - mouseSpawnerCount - beamTrainCount - movingBeamCount,
 					deferred );
 	common->Printf( "q3Convert: prepared %d native JK2 point relays, %d deferred\n", relayCount, deferredRelays );
 	common->Printf( "q3Convert: prepared %d native JK2 brush triggers\n", triggerCount );

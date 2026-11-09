@@ -106,6 +106,11 @@ void idTarget_JKXCinematicSpawner::Event_Activate( idEntity *activator ) {
 	if ( !combatSpawn ) {
 		args.Set( "jkx_source_targetname", spawnArgs.GetString( "jkx_source_targetname" ) );
 	}
+	const char *useFunction = spawnArgs.GetString( "jkx_actor_use_function" );
+	if ( useFunction[ 0 ] != '\0' ) {
+		args.Set( "jkx_actor_use_function", useFunction );
+		args.Set( "jkx_source_parm1", spawnArgs.GetString( "jkx_source_parm1" ) );
+	}
 	args.SetVector( "origin", GetPhysics( )->GetOrigin( ) );
 	args.SetFloat( "angle", spawnArgs.GetFloat( "angle" ) );
 	idEntity *actor = NULL;

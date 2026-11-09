@@ -2366,8 +2366,12 @@ area meshes are outside the current import path.
   The retail `common/runnoshoot_guard` script now translates its string
   `SET_PARM1` navgoal read into a native movement task. Release translation
   confirmed that the joined task resolves the actor parameter and gates
-  continuation on arrival. The two actors still need spawn and use bindings
-  for `nav_cells2` and `nav_cells1` respectively.
+  continuation on arrival. Retail source actors 218 and 1016 now export as
+  native combat spawners on `podenemies`. A Release fixture verified their
+  distinct initial callbacks, `ffield_runner1` and `ffield_runner2` actor
+  aliases, and `nav_cells2` and `nav_cells1` use-script parameters. The
+  rebuilt JKX game module forwards the parameters to the spawned actors.
+  Actual arrival in the retail encounter still needs an AAS-enabled run.
   The installed crystal scripts translate their authored -128 and -64 unit
   offsets and switch the runner from disabled to its alternate callback.
   An isolated Release fixture verified disabled input, delayed rearming and
