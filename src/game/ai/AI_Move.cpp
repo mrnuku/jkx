@@ -1102,6 +1102,9 @@ idAI::MoveToEnemy
 =====================
 */
 bool idAI::MoveToEnemy( void ) {
+	if ( spawnArgs.GetBool( "jkx_no_enemy_chase" ) ) {
+		return false;
+	}
 	int			areaNum;
 	aasPath_t	path;
 	idVec3		pos;

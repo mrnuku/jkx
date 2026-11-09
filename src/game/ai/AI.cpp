@@ -3085,6 +3085,9 @@ idProjectile* idAI::AttackRanged (
 	const idVec3&	pushVelocity 
 	)	 
 {
+	if ( spawnArgs.GetBool( "jkx_no_ranged_fire" ) ) {
+		return NULL;
+	}
 	float				attack_accuracy;
 	float				attack_cone;
 	float				attack_spread;
