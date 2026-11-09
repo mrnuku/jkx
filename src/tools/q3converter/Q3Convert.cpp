@@ -5791,7 +5791,7 @@ static void ExportJK2BaseCeilingTurret( const char *base ) {
 		const char *soundShader =
 			"jkx_ceiling_turret_startup\n{\nsound/q3convert/jkx_ceiling_turret_startup.wav\n}\n"
 			"jkx_ceiling_turret_shutdown\n{\nsound/q3convert/jkx_ceiling_turret_shutdown.wav\n}\n";
-		const idStr soundDecl = "sound/q3convert/jkx_ceiling_turret.sndshd";
+		const idStr soundDecl = "sound/q3convert_jkx_ceiling_turret.sndshd";
 		if ( PublishGeneratedFile( soundDecl, soundShader, strlen( soundShader ) ) ) {
 			owned.Append( soundDecl );
 			if ( PublishGeneratedFile( descriptor, definition.c_str( ), definition.Length( ) ) ) {

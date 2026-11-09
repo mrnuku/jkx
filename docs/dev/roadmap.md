@@ -2322,8 +2322,11 @@ area meshes are outside the current import path.
   blocks reached their intended positions. A second retail Release check used
   all three switches and observed 0, 4, and 6 open shutters respectively. Each
   open shutter traveled 56 units in its authored direction. The ceiling turret
-  runtime and converter bindings are in place. Encounter combat and normal-route
-  progression remain open.
+  runtime and converter bindings are in place. An isolated Release room
+  verified that the turret waits and holds fire behind a wall, deals damage
+  when the bolt clears the wall, stops launching when disabled, and resumes
+  its saved wind-up after reload. One bolt already in flight landed after
+  disabling. Retail encounter combat and normal-route progression remain open.
   The generator's three player-only hazard volumes retain their authored damage
   and intervals. In a Release retail diagnostic, brush 238 removed 20 health.
   Attack left the switch alone, normal Use ran its authored shutdown, and the

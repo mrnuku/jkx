@@ -19,10 +19,11 @@ private:
 	void PublishState( );
 	void ResolveJoints( );
 	bool Friendly( const idEntity *entity ) const;
-	bool CanShoot( idActor &actor, const idVec3 &from ) const;
+	bool CanSee( idActor &actor, const idVec3 &from ) const;
+	bool MuzzleClear( const idVec3 &mount, const idVec3 &muzzle ) const;
 	idActor *FindTarget( const idVec3 &from ) const;
 	bool GetMuzzle( idVec3 &position );
-	void Fire( const idVec3 &position, const idVec3 &direction );
+	void Fire( const idVec3 &position, idActor &target );
 
 	idEntityPtr<idActor> enemy;
 	bool				 enabled		 = false;
@@ -142,15 +143,23 @@ bool idJKXCeilingTurret::Friendly( const idEntity *entity ) const {
 		   static_cast<const idActor *>( entity )->team == protectedTeam;
 }
 
-bool idJKXCeilingTurret::CanShoot( idActor &actor, const idVec3 &from ) const {
+static constexpr int CEILING_TURRET_SHOT_MASK = MASK_SHOT_BOUNDINGBOX | CONTENTS_PROJECTILECLIP;
+
+bool idJKXCeilingTurret::CanSee( idActor &actor, const idVec3 &from ) const {
 	if ( actor.health <= 0 || actor.fl.notarget || !actor.fl.takedamage || actor.IsHidden( ) || Friendly( &actor ) ||
 		 ( actor.GetPhysics( )->GetOrigin( ) - GetPhysics( )->GetOrigin( ) ).LengthSqr( ) >= radius * radius ) {
 		return false;
 	}
 	trace_t trace;
-	gameLocal.TracePoint( this, trace, from, actor.GetEyePosition( ), MASK_SHOT_BOUNDINGBOX | CONTENTS_PROJECTILECLIP,
-						  this );
+	gameLocal.TracePoint( this, trace, from, actor.GetEyePosition( ), CEILING_TURRET_SHOT_MASK, this );
 	return trace.fraction > 0.0f && ( trace.fraction == 1.0f || trace.c.entityNum == actor.entityNumber );
+}
+
+bool idJKXCeilingTurret::MuzzleClear( const idVec3 &mount, const idVec3 &muzzle ) const {
+	// A long barrel can put the muzzle beyond a nearby wall.
+	trace_t trace;
+	gameLocal.TracePoint( this, trace, mount, muzzle, CEILING_TURRET_SHOT_MASK, this );
+	return trace.fraction == 1.0f;
 }
 
 idActor *idJKXCeilingTurret::FindTarget( const idVec3 &from ) const {
@@ -164,7 +173,7 @@ idActor *idJKXCeilingTurret::FindTarget( const idVec3 &from ) const {
 		}
 		idActor	   *actor	 = static_cast<idActor *>( candidate );
 		const float distance = ( actor->GetPhysics( )->GetOrigin( ) - origin ).LengthSqr( );
-		if ( distance < bestDistance && CanShoot( *actor, from ) ) {
+		if ( distance < bestDistance && CanSee( *actor, from ) ) {
 			target		 = actor;
 			bestDistance = distance;
 		}
@@ -192,16 +201,17 @@ void idJKXCeilingTurret::Think( ) {
 		return;
 	}
 	idActor *target = enemy.GetEntity( );
+	const idVec3 mount	= GetPhysics( )->GetOrigin( );
 	if ( target == NULL && gameLocal.time >= nextSearch ) {
 		nextSearch = gameLocal.time + 100;
-		target	   = FindTarget( muzzle );
+		target	   = FindTarget( mount );
 		if ( target != NULL ) {
 			enemy	 = target;
 			nextShot = gameLocal.time + 1400;
 			StartSound( "snd_startup", SND_CHANNEL_ANY, 0, false, NULL );
 		}
 	}
-	if ( target != NULL && CanShoot( *target, muzzle ) ) {
+	if ( target != NULL && CanSee( *target, mount ) ) {
 		lostTargetUntil			  = gameLocal.time + 2000;
 		const idAngles desired	  = ( target->GetEyePosition( ) - muzzle ).ToAngles( );
 		const idAngles current	  = GetPhysics( )->GetAxis( ).ToAngles( );
@@ -218,12 +228,9 @@ void idJKXCeilingTurret::Think( ) {
 										  idAngles( currentPitch * pitchSign, 0.0f, 0.0f ).ToMat3( ) );
 		}
 		if ( gameLocal.time >= nextShot && fabsf( yawError ) < 4.0f && fabsf( pitchError ) < 4.0f &&
-			 GetMuzzle( muzzle ) && CanShoot( *target, muzzle ) ) {
-			nextShot		 = gameLocal.time + shotInterval;
-			idVec3 direction = target->GetEyePosition( ) - muzzle;
-			if ( direction.Normalize( ) > 0.001f ) {
-				Fire( muzzle, direction );
-			}
+			 GetMuzzle( muzzle ) && MuzzleClear( mount, muzzle ) && CanSee( *target, muzzle ) ) {
+			nextShot = gameLocal.time + shotInterval;
+			Fire( muzzle, *target );
 		}
 	} else if ( target != NULL && gameLocal.time >= lostTargetUntil ) {
 		enemy = NULL;
@@ -232,11 +239,26 @@ void idJKXCeilingTurret::Think( ) {
 	idAnimatedEntity::Think( );
 }
 
-void idJKXCeilingTurret::Fire( const idVec3 &position, const idVec3 &direction ) {
-	const idDict *def	 = gameLocal.FindEntityDefDict( spawnArgs.GetString( "def_projectile" ), false );
-	idEntity	 *entity = NULL;
-	if ( def == NULL || !gameLocal.SpawnEntityDef( *def, &entity ) || entity == NULL ||
-		 !entity->IsType( idProjectile::Type ) ) {
+void idJKXCeilingTurret::Fire( const idVec3 &position, idActor &target ) {
+	const idDict *def = gameLocal.FindEntityDefDict( spawnArgs.GetString( "def_projectile" ), false );
+	if ( def == NULL ) {
+		return;
+	}
+	const idVec3 aim	   = target.GetEyePosition( );
+	idVec3		 direction = aim - position;
+	if ( direction.Normalize( ) <= 0.001f ) {
+		return;
+	}
+	// The point trace can clear a corner while the bolt clips it.
+	const idBounds bounds( def->GetVector( "mins" ), def->GetVector( "maxs" ) );
+	const int	   mask = CEILING_TURRET_SHOT_MASK | CONTENTS_LARGESHOTCLIP;
+	trace_t		   trace;
+	gameLocal.TraceBounds( this, trace, position, aim, bounds, mask, this );
+	if ( trace.fraction < 1.0f && trace.c.entityNum != target.entityNumber ) {
+		return;
+	}
+	idEntity *entity = NULL;
+	if ( !gameLocal.SpawnEntityDef( *def, &entity ) || entity == NULL || !entity->IsType( idProjectile::Type ) ) {
 		if ( entity != NULL ) {
 			entity->PostEventMS( &EV_Remove, 0 );
 		}
