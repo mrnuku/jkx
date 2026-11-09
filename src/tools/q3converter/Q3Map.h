@@ -44,6 +44,7 @@ struct mapScriptRunner_t {
 	bool  changesActiveState;
 	bool  activeState;
 	bool  counter;
+	bool  counterCallback;
 };
 
 struct mapSettings_t {

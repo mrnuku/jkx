@@ -1864,8 +1864,10 @@ profiles where appropriate; no wholesale merge or unmeasured lighting reset.
   Native point counters with a target preserve the authored count and
   optional intermediate `target2`, then fire their main target once.
   This covers the target-driven form of Post's `st_death` counter.
-  Callback-driven counters, reset cycles and the authored combat route
-  remain open.
+  Counters can also start a supported translated use callback at zero,
+  with or without a main target. The second retail `st_death` counter
+  uses `jan_fight`, which still requires AFFECT translation. Reset cycles
+  and the authored combat route remain open.
   Reproduce it with `tools/tests/jkx_icarus_use.py` after the native scene
   fixture. The hidden client may need to be stopped after the activation
   and map-load markers. The native script-runner target also schedules that

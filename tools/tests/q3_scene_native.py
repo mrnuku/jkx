@@ -57,7 +57,9 @@ def fixture(second: str = "textures/fixture/cutout", third: str = "TEXTURES/FIXT
                     b'{"classname" "target_activate" "targetname" "enable" "target" "fixture_entry"}\n'
                     b'{"classname" "target_deactivate" "targetname" "disable" "target" "fixture_entry"}\n'
                     b'{"classname" "target_counter" "targetname" "counter" "target" "fixture_entry" '
-                    b'"target2" "progress" "count" "7"}\0')
+                    b'"target2" "progress" "count" "7"}\n'
+                    b'{"classname" "target_counter" "targetname" "callback_counter" '
+                    b'"usescript" "fixture/counter" "count" "2"}\0')
     shaders = ["textures/fixture/metal", second, third, "textures/absent/nodraw"]
     lumps[1] = b"".join(name.encode().ljust(64, b"\0") + struct.pack("<II", RAVEN_SURF_NODRAW if i == 3 else
                             second_flags if i == 1 and second_flags is not None else
@@ -255,6 +257,9 @@ def main() -> int:
         archive.writestr("sound/fixture.wav", wav)
         archive.writestr("scripts/fixture/runner_ok.ibi", b"IBI\0" + struct.pack("<f", 1.57) +
                          struct.pack("<IIBII", 30, 1, 0, 4, len(value)) + value + cue + cue)
+        message = b"counter fixture\0"
+        archive.writestr("scripts/fixture/counter.ibi", b"IBI\0" + struct.pack("<f", 1.57) +
+                         struct.pack("<IIBII", 29, 1, 0, 4, len(message)) + message)
         for script, dependencies in (("a", ("fixture/b",)), ("b", ("fixture/a", "fixture/missing"))):
             blocks = bytearray(b"IBI\0" + struct.pack("<f", 1.57))
             for dependency in dependencies:
@@ -455,10 +460,12 @@ def main() -> int:
     runner_text = runner_map.read_text()
     runner_script = runner_map.with_suffix(".script").read_text()
     if (runner_text.count('"classname" "jkx_script_runner"') != 1
-            or runner_text.count('"classname" "jkx_relay"') != 4
-            or 'prepared 4 native JK2 point relays, 0 deferred' not in text
+            or runner_text.count('"classname" "jkx_relay"') != 5
+            or 'prepared 5 native JK2 point relays, 0 deferred' not in text
             or '"jkx_set_active" "1"' not in runner_text or '"jkx_set_active" "0"' not in runner_text
             or '"jkx_counter_remaining" "7"' not in runner_text or '"jkx_counter_target2" "progress"' not in runner_text
+            or '"jkx_source_targetname" "callback_counter"' not in runner_text
+            or 'sys.println( "counter fixture" );' not in runner_script
             or 'prepared 1 native JK2 script runners, 1 deferred' not in text
             or any(key not in runner_text for key in ('"jkx_title" "jk2"', '"delay" "0.125"', '"count" "2"',
                                                       '"jkx_inactive" "1"', '"jkx_run_on_activator" "1"',

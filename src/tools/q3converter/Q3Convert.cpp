@@ -945,9 +945,9 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 		}
 		runner.inactive = !counter && ( int( flags ) & 128 ) != 0;
 		if ( relay ) {
-			if ( ( int( flags ) & ~128 ) != 0 || callback[ 0 ] != '\0' ||
+			if ( ( int( flags ) & ~128 ) != 0 || ( !counter && callback[ 0 ] != '\0' ) ||
 				 !RunnerText( entities, index, "target", runner.relayTarget, sizeof( runner.relayTarget ) ) ||
-				 runner.relayTarget[ 0 ] == '\0' ) {
+				 ( runner.relayTarget[ 0 ] == '\0' && ( !counter || callback[ 0 ] == '\0' ) ) ) {
 				common->Warning( "q3Convert: deferred relay entity %d (unsupported flags, callback or missing target)",
 								 index );
 				++deferredRelays;
@@ -970,17 +970,21 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 				runner.delay   = 0;
 				runner.wait	   = -1;
 			}
-			runners.entries.Append( runner );
-			++relayCount;
-			continue;
+			if ( callback[ 0 ] == '\0' ) {
+				runners.entries.Append( runner );
+				++relayCount;
+				continue;
+			}
+			runner.counterCallback = true;
 		}
 		idStr			 path;
 		assetReference_t reference;
+		int				&deferredCallback = counter ? deferredRelays : deferred;
 		if ( ( int( flags ) & ~( 1 | 128 ) ) != 0 || !CanonicalIcarusPath( callback, path ) ||
 			 !assets.Find( path, reference ) || !assets.Read( reference, bytes, 1024u * 1024u ) ) {
 			common->Warning( "q3Convert: deferred runner entity %d (unsupported flags or unavailable callback '%s')",
 							 index, callback );
-			++deferred;
+			++deferredCallback;
 			continue;
 		}
 		const uint64_t scriptWork = uint64_t( bytes.Num( ) ) * 3 + assets.Diagnostic( ).references;
@@ -992,7 +996,7 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 		if ( !script.Open( bytes.Ptr( ), bytes.Num( ) ) || script.Count( ) > 2048 ) {
 			common->Warning( "q3Convert: deferred runner entity %d (invalid or oversized callback '%s')", index,
 							 path.c_str( ) );
-			++deferred;
+			++deferredCallback;
 			continue;
 		}
 		translated.Clear( false );
@@ -1005,7 +1009,7 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 			runners.sounds.SetNum( firstSound );
 			common->Warning( "q3Convert: deferred runner entity %d callback '%s' (opcode %u at byte %d)", index,
 							 path.c_str( ), result.opcode, result.offset );
-			++deferred;
+			++deferredCallback;
 			continue;
 		}
 		const int length = translated.Length( );
@@ -1013,7 +1017,11 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 			 runners.script.Write( translated.GetDataPtr( ), length ) != length ) {
 			return false;
 		}
-		runner.count		  = int( count );
+		if ( counter ) {
+			++relayCount;
+		} else {
+			runner.count = int( count );
+		}
 		runner.runOnActivator = ( int( flags ) & 1 ) != 0;
 		runners.entries.Append( runner );
 	}

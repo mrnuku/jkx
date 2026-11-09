@@ -350,12 +350,20 @@ def main() -> int:
         world += (f'\n{{\n"classname" "target_setkeyval"\n"name" "receiver_{suffix}"\n"target" "marker_{suffix}"\n'
                   f'"jkx_source_targetname" "{alias}"\n"keyval" "jkx_checked;yes"\n}}\n'
                   f'{{\n"classname" "target_setkeyval"\n"name" "marker_{suffix}"\n}}\n')
-    (maps / f"{STEM}.map").write_text(world, encoding="utf-8")
+    play_world = world.replace('"jkx_counter_remaining" "2"',
+                               '"jkx_counter_remaining" "2"\n"jkx_function" "fixture_counter_callback"', 1)
+    (maps / f"{STEM}.map").write_text(play_world, encoding="utf-8")
     with (maps / f"{STEM}.map").open("a", encoding="utf-8") as output:
         for name, alias in (("cleanup_a", "cleanup_target"), ("cleanup_b", "CLEANUP_TARGET")):
             output.write(f'\n{{\n"classname" "target_setkeyval"\n"name" "{name}"\n'
                          f'"jkx_source_targetname" "{alias}"\n}}\n')
     (maps / f"{STEM}.script").write_text("\n".join((source, sound_source, voice_source)) + """
+void fixture_counter_callback(entity owner) {
+    if (owner.getName() == "scenario_counter") {
+        sys.println("JKX_ICARUS_COUNTER_CALLBACK_FIRED");
+    }
+}
+
 void fixture_scenario(entity owner) {
     sys.println("JKX_ICARUS_RUNNER_FIRED");
     jkx_icarus_q3_icarus_scenario2(owner);
@@ -416,6 +424,7 @@ void main() {
         raise AssertionError("Native script fixture failed structural compilation")
     retail_playback = "Playing sound/q3convert/q3_icarus_code_sound_8 @"
     completion = ("JKX_ICARUS_INACTIVE_VERIFIED", "JKX_ICARUS_COUNTER_VERIFIED", "JKX_ICARUS_USE_VERIFIED",
+                  "JKX_ICARUS_COUNTER_CALLBACK_FIRED",
                   "JKX_ICARUS_VOICE_WAIT_VERIFIED", "JKX_ICARUS_REMOVE_VERIFIED",
                   f"msec to load q3convert/{STEM}", retail_playback)
     play_log = run(args.q4_base, "q3-icarus-play", [
@@ -423,6 +432,8 @@ void main() {
     ], completion, quit_after_commands=False)
     if (not all(marker in play_log for marker in completion) or
             play_log.splitlines().count("JKX_ICARUS_RUNNER_FIRED") != 1 or
+            play_log.splitlines().count("JKX_ICARUS_COUNTER_CALLBACK_FIRED") != 1 or
+            play_log.index("JKX_ICARUS_COUNTER_CALLBACK_FIRED") < play_log.index("JKX_ICARUS_COUNTER_VERIFIED") or
             "baseline/jkx/game-sp_x64.dll" not in play_log.replace("\\", "/")):
         raise AssertionError("Translated script did not activate all receivers in the JKX module")
     print("Translated retail script activated all three native receivers")
