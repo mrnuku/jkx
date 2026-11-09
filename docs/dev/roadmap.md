@@ -1836,8 +1836,11 @@ profiles where appropriate; no wholesale merge or unmeasured lighting reset.
   waits. The SDK fixture verifies that a delayed relay reaches the
   translated one-shot runner and all three receivers. Random relay
   selection, team filters, and relay script callbacks remain open.
-  The remaining gameplay targets,
-  a pending-event save/load round trip, translated WAIT execution and the
+  The Windows Release fixture's `--persistence` check captures a pending
+  runner in an isolated map-start autosave. Reload resumes the callback
+  and a waiting native script thread, activates all receivers, and leaves
+  the runner exhausted after one execution without rerunning map main.
+  The remaining gameplay targets, translated WAIT execution and the
   remaining translation operations are open.
   Preserve the working reference runtime, local retail installations and saves.
   Keep layout-only and semantic changes distinguishable. No full rebuild,
