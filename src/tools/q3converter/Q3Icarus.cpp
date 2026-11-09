@@ -404,6 +404,24 @@ static bool FloatVariableName( const char *name ) {
 	return true;
 }
 
+static bool FormatLiteralMoverZOffset( const icarusView_t &script, const icarusInstruction_t &instruction,
+									   const char *field, char ( &line )[ 384 ], bool taskBody ) {
+	icarusMember_t member;
+	if ( field == NULL || !AsciiEqual( field, "set_z_offset" ) || instruction.memberCount != 2 ||
+		 !script.ReadMember( instruction, 1, member ) || member.type != 6 || member.length != 4 ) {
+		return false;
+	}
+	const uint32_t bits = ReadU32( member.data );
+	float		   offset;
+	memcpy( &offset, &bits, sizeof( offset ) );
+	if ( !( offset >= -4096.0f && offset <= 4096.0f ) ) {
+		return false;
+	}
+	idStr::snPrintf( line, sizeof( line ), "\tif ( !owner.jkxSetMoverZOffset( %.9f ) ) { return%s; }\n", offset,
+					 taskBody ? " 0" : "" );
+	return true;
+}
+
 static bool FormatSourceParmSet( const icarusView_t &script, const icarusInstruction_t &instruction, const char *field,
 								 char ( &line )[ 384 ], bool taskBody ) {
 	if ( field == NULL || instruction.memberCount != 4 ) {
@@ -1756,6 +1774,7 @@ static bool WriteIcarusBody( const icarusView_t &script, const char *stem, idFil
 						!FormatCinematicSkip( script, instruction, fieldName, line, taskBody ) &&
 						!FormatVideo( script, instruction, fieldName, line, taskBody ) &&
 						!FormatAnimation( script, instruction, line, taskBody ) &&
+						!FormatLiteralMoverZOffset( script, instruction, fieldName, line, taskBody ) &&
 						!FormatSourceParmSet( script, instruction, fieldName, line, taskBody ) &&
 						!FormatFloatVariable( script, instruction, line, taskBody ) ) {
 				return false;
