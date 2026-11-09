@@ -67,6 +67,7 @@ This file describes project goals, rules, and upstream credits for anyone workin
 - Always consider cross-platform compatibility for any changes.
 
 **JKX Rebuild: C/C++ Style**
+- Prefer `idLexer` for parsing standalone text definitions. Reuse an existing `idParser` path when the format relies on its preprocessing or expression handling.
 - Follow the root `.clang-format` and `docs/dev/cpp-style.md` for new and rebuilt JKX C/C++ code. Use clang-format 22.x (initial qualification: 22.1.3); validate profile compatibility before changing major versions.
 - Use four-column tabs, attached braces, spaced parentheses/subscripts and name-attached pointers/references. Put one statement and one variable declaration on each line. Use braces and expanded bodies for branches and loops; the ordinary for-loop header is exempt from the one-semicolon-per-line convention.
 - Do not use `auto`, including range variables, structured bindings, generic-lambda parameters or `decltype(auto)`, in new/rebuilt JKX code. Use explicit types or meaningful aliases. Do not disguise deduction with decltype(expression).
