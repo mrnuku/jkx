@@ -2387,8 +2387,20 @@ area meshes are outside the current import path.
   placement and weapon provisioning, blaster fire destroyed the crate and
   cleared its collision. The paired brushes swapped, the bridge reached `mb1`,
   and the officer door unlocked while remaining shut. A normal forward approach
-  then moved it up 112 units. The bridge script still reports an unresolved
-  `deac_locked_trigger2` target. The diagnostic does not qualify the full route.
+  then moved it up 112 units. The retail `bridge.ibi` calls
+  `deac_locked_trigger2` at byte 38, but the installed retail BSP has no
+  receiver by that name. Raven's target lookup skips unmatched calls. JKX
+  reports the missing receiver and continues the authored sequence. The
+  separate `deac_locked_trigger` relay serves the coolant-door sequence.
+  The diagnostic does not qualify the full route.
+  In the same compiled Release map, diagnostic placement just outside exit
+  trigger 41 followed by forward movement entered its brush and ran the
+  cinematic chain. The quiet mechanics profile used the authored skip path
+  and reached the `artus_mine` completion boundary. The full unskipped finale
+  and uninterrupted mission route remain unqualified. The run reported
+  missing generator aliases (`gen1`–`gen11`, `real_gen1`–`real_gen3`) and
+  cinematic references including `cinematic_officer6` and
+  `between_kyle_jan_focus`.
   The generator's three player-only hazard volumes retain their authored damage
   and intervals. In a Release retail diagnostic, brush 238 removed 20 health.
   Attack left the switch alone, normal Use ran its authored shutdown, and the
