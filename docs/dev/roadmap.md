@@ -1908,6 +1908,15 @@ profiles where appropriate; no wholesale merge or unmeasured lighting reset.
   thread. Standalone DO and general asynchronous joins remain
   unsupported. Jan leaving the lift still requires authored AI
   state and navigation operations.
+  A fresh Post export with jk2-runners compiled with shadowOpt 1 and
+  bound both retail lift trigger scripts. In an isolated Release smoke,
+  Kyle was positioned at (728, -480, 4) on the platform and the test
+  enabled the upper trigger through the authored relay (entity 178).
+  Player contact with trigger 383 ran the authored two-second delay,
+  started mover 384, and disabled the lift trigger during travel. Kyle
+  rode the platform to its 636-unit lower stop. The endpoint reported
+  run_leave_lift unresolved. The approach and relay activation were
+  diagnostic setup, so Jan and the normal mission route remain open.
   The updated retail Post scene compiled 182 bound materials and all
   three tripmine-switch destination collision models. In the loaded
   scene, developer activation of `q3_trigger_304` switched both panels
