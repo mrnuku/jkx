@@ -862,6 +862,44 @@ static void TestProcVolume( ) {
 		   "native PROC containment ignored cancellation" );
 }
 
+static void TestProjectorAreaSides( ) {
+	idList<procAreaNode_t> nodes;
+	const procAreaNode_t   portal = { { 0, 1, 0, -3 }, { -2, -1 } };
+	nodes.Append( portal );
+	bspSettings_t		 limits;
+	procAreaView_t		 areas;
+	procAreaDiagnostic_t diagnostic;
+	uint64_t			 work = 100000;
+	Check( areas.Adopt( nodes, 2, limits, work, diagnostic ), "side-fit portal fixture did not load" );
+
+	lightProjector_t spot			= { };
+	spot.direction[ 0 ]				= 1;
+	spot.target[ 0 ]				= 8;
+	spot.right[ 1 ]					= 4;
+	spot.up[ 2 ]					= 2;
+	spot.end[ 0 ]					= 8;
+	const lightProjector_t original = spot;
+	bool				   trimmed;
+	Check( FitProjectorAreaSides( areas, limits, work, spot, trimmed ) && trimmed && spot.target[ 1 ] < 0 &&
+			   spot.target[ 1 ] + spot.right[ 1 ] <= 3 && spot.target[ 1 ] + spot.right[ 1 ] > 2.9f &&
+			   spot.target[ 1 ] - spot.right[ 1 ] == -4 && spot.up[ 2 ] == original.up[ 2 ] &&
+			   spot.end[ 0 ] == original.end[ 0 ] && spot.origin[ 0 ] == original.origin[ 0 ],
+		   "side fit did not independently trim the portal-facing edge" );
+	Check( FitProjectorAreaSides( areas, limits, work, spot, trimmed ) && !trimmed,
+		   "already contained projector changed on a second pass" );
+
+	spot			 = original;
+	spot.origin[ 1 ] = 3;
+	Check( FitProjectorAreaSides( areas, limits, work, spot, trimmed ) && !trimmed &&
+			   spot.right[ 1 ] == original.right[ 1 ],
+		   "side fit clipped a central beam on an area boundary" );
+
+	spot = original;
+	work = 0;
+	Check( !FitProjectorAreaSides( areas, limits, work, spot, trimmed ) && !trimmed &&
+			   spot.right[ 1 ] == original.right[ 1 ],
+		   "side fit ignored work exhaustion or partially changed the beam" );
+}
 
 static void TestWorldRay( ) {
 	fixture_t	   fixture;
@@ -2091,6 +2129,7 @@ int main( int argc, char **argv ) {
 	TestCollisionMap( );
 	TestProcAreas( );
 	TestProcVolume( );
+	TestProjectorAreaSides( );
 	TestWorldRay( );
 	TestStructuralMap( );
 	TestEntities( );
