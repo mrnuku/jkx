@@ -2228,8 +2228,9 @@ area meshes are outside the current import path.
   identity across save/load. With `trip1` present, the retail converter bound
   the first officer and two standing guards to their original watch callback.
   A Release retail-map diagnostic confirmed all three actors acquired the
-  same mine and set all four behavior flags. Detonation presentation and the
-  full encounter route remain open.
+  same mine and set all four behavior flags. A separate Release fixture
+  confirmed the detonation starts the retail explosion cue once and its
+  native flash survives mine removal. Full encounter playback remains open.
   Flagless JK2 brush triggers preserve player and NPC touch eligibility,
   optional actor aliases and one-shot dispatch. The native export fixture
   covers the Base cinematic entrance trigger. Its downstream cinematic
