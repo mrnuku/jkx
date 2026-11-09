@@ -2009,8 +2009,17 @@ profiles where appropriate; no wholesale merge or unmeasured lighting reset.
   startup log reported missing Jan, two guards, the cinematic relay and
   gen_pipe. The latter has 20 render surfaces and zero collision brushes.
   The exporter now preserves render-only frame receivers as non-solid
-  entities, without a generated clip model. Full Post startup, bridge
-  audio and mid-move saves remain unqualified.
+  entities, without a generated clip model. A fresh Post export with Jan's
+  converted mesh and clips verified the authored aim update and the
+  non-solid generator pipe's initial frame in a Release map.
+  The opening emplaced gun was present and inactive as authored. The
+  process failed with Windows heap corruption during map shutdown,
+  with and without Jan. The same map exited cleanly when the emplaced
+  entity was substituted for the diagnostic run. The guards and cinematic
+  relay still do not resolve. The cinematic contains 74 scoped blocks,
+  exceeding the current 64-block limit, plus untranslated camera and
+  animation operations. Full Post startup, bridge audio and mid-move
+  saves remain unqualified.
   The saber offense code now accepts a native hilt pose,
   limits damage to the attack window, traces the moving blade and tracks
   contacts for one hit per target per swing. The Release sweep fixture
