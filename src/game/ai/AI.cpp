@@ -2467,6 +2467,11 @@ void idAI::Activate( idEntity *activator ) {
 	dormantStart = 0;
 
 	aifl.activated = true;
+	if ( spawnArgs.GetString( "jkx_actor_use_function" )[ 0 ] != '\0' && gameLocal.world != NULL &&
+		 !gameLocal.isMultiplayer && idStr::Icmp( gameLocal.world->spawnArgs.GetString( "jkx_title" ), "jk2" ) == 0 ) {
+		StartJKXActorCallback( *this, "jkx_actor_use_function" );
+		return;
+	}
 	if ( !activator || !activator->IsType( idPlayer::GetClassType() ) ) {
 		player = gameLocal.GetLocalPlayer();
 	} else {

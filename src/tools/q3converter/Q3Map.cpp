@@ -1207,6 +1207,12 @@ bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, cons
 				out.Text( runner.actorSpawnFunction[ 0 ] != '\0' ? runner.actorSpawnFunction
 																 : "jkx_icarus_base_cinematic2_start" );
 			}
+			if ( runner.actorUseFunction[ 0 ] != '\0' ) {
+				out.Text( "\"\n\"jkx_actor_use_function\" \"" );
+				out.Text( runner.actorUseFunction );
+				out.Text( "\"\n\"jkx_source_parm1\" \"" );
+				out.Text( runner.actorNavParameter );
+			}
 			out.Text( "\"\n\"angle\" \"" );
 			out.Scalar( runner.actorYaw );
 			out.Text( "\"\n" );
