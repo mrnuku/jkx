@@ -1403,8 +1403,10 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 				idStr::snPrintf( runner.sourceScript, sizeof( runner.sourceScript ), "scripts/%s.ibi", spawnScript );
 				runners.entries.Append( runner );
 				++baseAmbushGuardCount;
-				common->Warning( "q3Convert: Base ambush guard %d pose exported; spawn callback '%s' still deferred",
-								 index, runner.sourceScript );
+				if ( !baseAmbushCrouched ) {
+					common->Warning( "q3Convert: Base ambush guard %d spawn callback '%s' requires watch target trip1",
+									 index, runner.sourceScript );
+				}
 				continue;
 			}
 			const entityString_t *angerScript = entities.Find( index, "angerscript" );
@@ -1963,6 +1965,39 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 		runners.entries.Append( transition );
 		++relayCount;
 		common->Printf( "q3Convert: bound authored Post exit 278/279 to %s\n", nextMap.c_str( ) );
+	}
+	bool boundBaseCrouch2 = false;
+	for ( int i = 0; i < runners.entries.Num( ); ++i ) {
+		mapScriptRunner_t &entry = runners.entries[ i ];
+		if ( entry.actorKind != MAP_ACTOR_BASE_AMBUSH_GUARD || !entry.actorInitialCrouch ) {
+			continue;
+		}
+		if ( boundBaseCrouch2 ) {
+			entry.actorSpawnCallback = true;
+			continue;
+		}
+		assetReference_t	reference;
+		icarusView_t		view;
+		icarusTranslation_t result = { };
+		translated.Clear( false );
+		if ( !assets.Find( entry.sourceScript, reference ) || !assets.Read( reference, bytes, 1024u ) ||
+			 !view.Open( bytes.Ptr( ), bytes.Num( ) ) || view.Count( ) != 5 ||
+			 !WriteIcarusScript( view, "base_ambush_crouch2", &translated, result ) ) {
+			common->Warning( "q3Convert: deferred Base ambush guard %d spawn callback '%s' (opcode %u at byte %d)",
+							 entry.sourceEntity, entry.sourceScript, result.opcode, result.offset );
+			continue;
+		}
+		const uint64_t scriptWork = uint64_t( bytes.Num( ) ) * 3;
+		const int	   length	  = translated.Length( );
+		if ( scriptWork > work || length > RUNNER_SCRIPT_LIMIT - runners.script.Length( ) ||
+			 runners.script.Write( translated.GetDataPtr( ), length ) != length ) {
+			return false;
+		}
+		work -= scriptWork;
+		entry.actorSpawnCallback = true;
+		boundBaseCrouch2		 = true;
+		common->Printf( "q3Convert: bound Base ambush guard %d spawn callback '%s'\n", entry.sourceEntity,
+						entry.sourceScript );
 	}
 	if ( shuttleGuardCount != 0 ) {
 		const char *guardScript		= "scripts/kejim_post/attack_kyle2.ibi";

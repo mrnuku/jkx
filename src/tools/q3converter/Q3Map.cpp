@@ -1031,6 +1031,9 @@ bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, cons
 				if ( runner.actorInitialCrouch ) {
 					out.Text( "\"\n\"jkx_initial_crouch\" \"1" );
 				}
+				if ( runner.actorSpawnCallback ) {
+					out.Text( "\"\n\"script_init\" \"jkx_icarus_base_ambush_crouch2" );
+				}
 			}
 			if ( runner.actorKind == MAP_ACTOR_BASE_SECURITY_OFFICER ) {
 				out.Text( "\"\n\"def_jkx_security_key\" \"jkx_base_security_key" );

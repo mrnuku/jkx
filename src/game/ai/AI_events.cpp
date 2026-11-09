@@ -1260,6 +1260,9 @@ void idAI::Event_JKXSetActor( const char *field, float value ) {
 			spawnArgs.SetBool( "jkx_face_move_direction", enabled );
 		} else if ( idStr::Icmp( field, "SET_DONTFIRE" ) == 0 ) {
 			spawnArgs.SetBool( "jkx_no_ranged_fire", enabled );
+		} else if ( idStr::Icmp( field, "SET_DONT_FLEE" ) == 0 ) {
+			spawnArgs.SetBool( "jkx_no_flee", enabled );
+			ForceTacticalUpdate( );
 		} else if ( idStr::Icmp( field, "SET_IGNOREALERTS" ) == 0 ) {
 			spawnArgs.SetBool( "jkx_ignore_alerts", enabled );
 		} else if ( idStr::Icmp( field, "SET_MORELIGHT" ) == 0 && spawnArgs.GetBool( "jkx_actor_fill_material" ) ) {
