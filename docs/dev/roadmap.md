@@ -1807,7 +1807,12 @@ profiles where appropriate; no wholesale merge or unmeasured lighting reset.
   and reports literal script dependencies. Windows Release decoded all 177
   scripts under the two retail Kejim directories, totaling 3,044 blocks.
   The engine command resolved the literal crystals-up callback in the
-  archive. Dependency closure, source-to-SDK translation and execution
+  archive. `q3Convert icarus-map-info` walks the literal closure from
+  archived map entity callbacks, with edge and missing-path diagnostics.
+  Retail Post has 119 unique roots and 120 reachable scripts (2,726 blocks).
+  Base has 76 roots and 79 reachable scripts (1,578 blocks). Neither walk
+  reported missing or invalid scripts or unresolved RUN instructions.
+  Dynamically computed callbacks, source-to-SDK translation and execution
   remain open.
   Preserve the working reference runtime, local retail installations and saves.
   Keep layout-only and semantic changes distinguishable. No full rebuild,
