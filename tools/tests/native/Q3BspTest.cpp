@@ -1064,7 +1064,7 @@ static void TestCollisionMap( ) {
 	Check( report.brushes == 3 && report.opaqueBrushes == 1 && report.nonOpaqueBrushes == 1 &&
 			   report.filteredBrushes == 1 && report.nonCollisionBrushes == 1 && report.sourceAreaPortals == 1,
 		   "map collision classes or source portal provenance lost" );
-	Check( report.references == 30 && report.bytesWritten == uint64_t( output.bytes.Num( ) ),
+	Check( report.references == 45 && report.bytesWritten == uint64_t( output.bytes.Num( ) ),
 		   "map work or output accounting wrong" );
 	testFile_t repeat;
 	Check( WriteCollisionMap( bsp, 0, repeat, settings, report ) && repeat.bytes.Num( ) == output.bytes.Num( ) &&
@@ -1077,6 +1077,10 @@ static void TestCollisionMap( ) {
 	Check( strstr( text, "/solid_translucent\"" ) != NULL && strstr( text, "/filtered_5\"" ) != NULL &&
 			   strstr( text, "\"origin\" \"0 0 0\"" ) != NULL && strstr( text, settings.renderModel ) != NULL,
 		   "map material assignment or model transform changed" );
+	const char *portal = strstr( text, "textures/editor/visportal" );
+	Check( portal != NULL && strstr( portal + 1, "textures/editor/visportal" ) == NULL &&
+			   strstr( portal, "textures/common/nodraw" ) != NULL,
+		   "source areaportal did not emit exactly one native portal face" );
 	testFile_t materials;
 	Check( WriteCollisionMaterials( materials, settings, report ), "collision helpers failed" );
 	materials.bytes.Append( 0 );
