@@ -33,6 +33,7 @@ If you have questions concerning this license or the applicable additional terms
 #include "GameDirPolicy.h"
 #include "LevelLoadCacheManager.h"
 #include "openq4_paks_generated.h"
+#include "openq4_version_generated.h"
 #include "../sys/URLPolicy.h"
 
 #include <errno.h>

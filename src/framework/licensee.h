@@ -7,13 +7,12 @@
 ===============================================================================
 */
 
-#include "openq4_version_generated.h"
-
 // RAVEN BEGIN
 // rjohnson: this is the name of the game we are making
 #define PROJECT_NAME					"openQ4"
 #define PROJECT_AUTHOR					"themuffinator"
 #define PROJECT_COMPANY				"DarkMatter Productions"
+// Include the generated build stamp in translation units that use these version aliases.
 #define PROJECT_VERSION				OPENQ4_VERSION_SHORT
 #define PROJECT_VERSION_FULL			OPENQ4_VERSION
 #define PROJECT_VERSION_DATE			OPENQ4_VERSION_DATE
