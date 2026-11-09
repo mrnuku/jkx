@@ -193,8 +193,17 @@ With the cap fallback enabled, the same Release conversion and PROC
 trimmed 10 spotlights and 123 surface projectors. All 133 changed their
 caps, and 73 also changed their apertures. A comparison of the 704
 exported light entities found changes only in the native projection
-fields. These are export measurements. The modified scene still needs
-precomputed shadows, a grid bake and matched in-game captures.
+fields.
+
+The modified scene compiled with `shadowOpt 1` and kept 15 render areas.
+Dmap emitted zero precomputed shadow triangles because the visible world
+is exported as an external LWO, while the native area models have no
+visible surfaces. The Windows Release OpenGL baker wrote a v2 pack with
+v8 metadata using `size64 samples64 blends1 bounce1 limit32 grid 128 128 192`.
+It captured one valid probe in one of 15 areas. The other 14 probe slots
+were invalid, consistent with the native area models lacking usable bounds.
+This confirms the pack write path and leaves lighting coverage,
+precomputed shadows and visual qualification open.
 
 The shared fitter keeps the emitter fixed and first tries the existing
 depth caps. If even a narrow central beam crosses an area boundary, it
