@@ -1979,7 +1979,11 @@ profiles where appropriate; no wholesale merge or unmeasured lighting reset.
   Release fixture confirmed rank-two lift, damage, shared energy use and
   release on the authored rank-zero reset while input remained held.
   Retail actor eligibility and save/transition behavior still need live
-  checks. Retail startup now reaches SET_FORCE_MINDTRICK_LEVEL (byte 331)
+  checks. A focused Release probe verified that Mind Trick suppresses an
+  eligible actor's targeting of Kyle and spends 20 energy. Lightning dealt
+  damage, consumed shared energy and broke the trick. Both authored rank-zero
+  resets applied. Retail eligibility, audiovisual effects and save/transition
+  checks remain open. Retail startup now reaches SET_SABER_THROW (byte 437)
   in entity 124.
   Frame-enabled usable brushes now run
   translated activation callbacks and dispatch their linked output. The

@@ -65,6 +65,7 @@ const int BUTTON_VRCROUCH = BIT(10);
 const int BUTTON_QUICKCHAT = BIT(11);
 const int BUTTON_USE	   = BIT( 12 );
 const int BUTTON_FORCE_GRIP = BIT( 14 );
+const int BUTTON_FORCE_LIGHTNING = BIT( 15 );
 // RAVEN END
 
 // usercmd_t->impulse commands

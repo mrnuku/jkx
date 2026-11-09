@@ -1266,6 +1266,9 @@ private:
 	void UseJK2ForceSelf( bool heal );
 	void UpdateJK2ForceHeal( );
 	void UpdateJK2ForceGrip( );
+	void UseJK2MindTrick( );
+	void ClearJK2MindTrick( );
+	void UpdateJK2ForceLightning( );
 	void StopJK2ForceGrip( );
 	void Event_JKXSetActor( const char *field, float value );
 	void Event_JKXGetArmor( );

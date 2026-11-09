@@ -54,6 +54,12 @@ static const int   JK2_FORCE_GRIP_TICK_COST		= 3;
 static const int   JK2_FORCE_GRIP_TICK_INTERVAL = 500;
 static const int   JK2_FORCE_GRIP_HOLD_MSEC		= 100;
 
+static const int JK2_MIND_TRICK_IMPULSE		= 58;
+static const int JK2_MIND_TRICK_COST		= 20;
+static const int JK2_LIGHTNING_START_ENERGY = 25;
+static const int JK2_LIGHTNING_TICK_COST	= 2;
+static const int JK2_LIGHTNING_TICK_MSEC	= 100;
+
 static int JK2ForceEnergy( const idDict &args ) {
 	const int previous = args.GetInt( "jkx_force_jump_energy", "100" );
 	return idMath::ClampInt( 0, JK2_FORCE_MAX_ENERGY, args.GetInt( "jkx_force_energy", va( "%d", previous ) ) );
@@ -3558,6 +3564,8 @@ void idPlayer::SavePersistantInfo( void ) {
 		playerInfo.SetInt( "jkx_force_speed_level", spawnArgs.GetInt( "jkx_force_speed_level" ) );
 		playerInfo.SetInt( "jkx_force_heal_level", spawnArgs.GetInt( "jkx_force_heal_level" ) );
 		playerInfo.SetInt( "jkx_force_grip_level", spawnArgs.GetInt( "jkx_force_grip_level" ) );
+		playerInfo.SetInt( "jkx_force_mindtrick_level", spawnArgs.GetInt( "jkx_force_mindtrick_level" ) );
+		playerInfo.SetInt( "jkx_force_lightning_level", spawnArgs.GetInt( "jkx_force_lightning_level" ) );
 		playerInfo.SetInt( "jkx_force_energy", JK2ForceEnergy( spawnArgs ) );
 	}
 }
@@ -9874,6 +9882,10 @@ void idPlayer::PerformImpulse( int impulse ) {
 			UseJK2ForceSelf( impulse == JK2_FORCE_HEAL_IMPULSE );
 			return;
 		}
+		if ( impulse == JK2_MIND_TRICK_IMPULSE ) {
+			UseJK2MindTrick( );
+			return;
+		}
 	}
 
 //RAVEN BEGIN
@@ -10213,6 +10225,7 @@ void idPlayer::EvaluateControls( void ) {
 	UpdateViewAngles();
 	if ( IsJK2ForceWorld( ) && gameLocal.isNewFrame ) {
 		UpdateJK2ForceGrip( );
+		UpdateJK2ForceLightning( );
 	}
 }
 
@@ -11339,6 +11352,8 @@ void Cmd_OpenQ4TestInput_f( const idCmdArgs &args ) {
 			openq4TestInput.buttons |= BUTTON_ATTACK;
 		} else if ( !idStr::Icmp( arg, "forcegrip" ) ) {
 			openq4TestInput.buttons |= BUTTON_FORCE_GRIP;
+		} else if ( !idStr::Icmp( arg, "forcelightning" ) ) {
+			openq4TestInput.buttons |= BUTTON_FORCE_LIGHTNING;
 		} else if ( !idStr::Icmp( arg, "zoom" ) ) {
 			openq4TestInput.buttons |= BUTTON_ZOOM;
 		} else if ( !idStr::Icmp( arg, "run" ) ) {
@@ -14061,6 +14076,127 @@ void idPlayer::UpdateJK2ForceGrip( ) {
 	usercmd.buttons &= ~( BUTTON_ATTACK | BUTTON_ZOOM );
 }
 
+static bool IsJK2ForceHostile( const idPlayer *player, const idEntity *target ) {
+	return target != NULL && target->IsType( idAI::Type ) && target->health > 0 && target->fl.takedamage &&
+		   !target->IsHidden( ) && !target->spawnArgs.GetBool( "jkx_force_immune" ) &&
+		   static_cast<const idActor *>( target )->team != player->team;
+}
+
+void idPlayer::ClearJK2MindTrick( ) {
+	const int targetId = spawnArgs.GetInt( "jkx_mind_trick_target" );
+	if ( targetId == 0 ) {
+		return;
+	}
+	spawnArgs.SetInt( "jkx_mind_trick_target", 0 );
+	idEntityPtr<idEntity> reference;
+	reference.SetSpawnId( targetId );
+	idEntity *target = reference.GetEntity( );
+	if ( target != NULL && target->spawnArgs.GetInt( "jkx_mind_trick_owner" ) == gameLocal.GetSpawnId( this ) ) {
+		target->spawnArgs.SetInt( "jkx_mind_trick_owner", 0 );
+		target->spawnArgs.SetInt( "jkx_mind_trick_until", 0 );
+	}
+}
+
+void idPlayer::UseJK2MindTrick( ) {
+	const int rank	 = idMath::ClampInt( 0, 3, spawnArgs.GetInt( "jkx_force_mindtrick_level" ) );
+	const int energy = JK2ForceEnergy( spawnArgs );
+	if ( rank == 0 || energy < JK2_MIND_TRICK_COST || !CanUseJK2Force( this ) ||
+		 spawnArgs.GetInt( "jkx_force_grip_target" ) != 0 ) {
+		return;
+	}
+	const idVec3 eye = GetEyePosition( );
+	trace_t		 trace;
+	gameLocal.TracePoint( this, trace, eye, eye + viewAngles.ToForward( ) * 2048.0f, MASK_SHOT_BOUNDINGBOX, this );
+	if ( trace.fraction >= 1.0f || trace.c.entityNum < 0 || trace.c.entityNum >= gameLocal.num_entities ) {
+		return;
+	}
+	idEntity *target = gameLocal.entities[ trace.c.entityNum ];
+	if ( !IsJK2ForceHostile( this, target ) || !target->spawnArgs.GetBool( "jkx_mind_trickable" ) ) {
+		return;
+	}
+	ClearJK2MindTrick( );
+	target->spawnArgs.SetInt( "jkx_mind_trick_owner", gameLocal.GetSpawnId( this ) );
+	target->spawnArgs.SetInt( "jkx_mind_trick_until", gameLocal.time + 5000 * rank );
+	spawnArgs.SetInt( "jkx_mind_trick_target", gameLocal.GetSpawnId( target ) );
+	spawnArgs.SetInt( "jkx_force_energy", energy - JK2_MIND_TRICK_COST );
+	spawnArgs.SetInt( "jkx_force_regen_at", gameLocal.time + JK2_FORCE_RECOVERY_DELAY );
+	idAI *actor = static_cast<idAI *>( target );
+	if ( actor->GetEnemy( ) == this ) {
+		actor->ClearEnemy( );
+	}
+}
+
+void idPlayer::UpdateJK2ForceLightning( ) {
+	const bool held	   = ( usercmd.buttons & BUTTON_FORCE_LIGHTNING ) != 0;
+	const bool pressed = held && !spawnArgs.GetBool( "jkx_force_lightning_held" );
+	spawnArgs.SetBool( "jkx_force_lightning_held", held );
+	const int rank	 = idMath::ClampInt( 0, 3, spawnArgs.GetInt( "jkx_force_lightning_level" ) );
+	const int energy = JK2ForceEnergy( spawnArgs );
+	if ( rank == 0 || !CanUseJK2Force( this ) || spawnArgs.GetInt( "jkx_force_grip_target" ) != 0 ||
+		 ( rank > 1 && !held ) || energy < JK2_LIGHTNING_TICK_COST ) {
+		spawnArgs.SetInt( "jkx_force_lightning_until", 0 );
+		return;
+	}
+	int until = spawnArgs.GetInt( "jkx_force_lightning_until" );
+	if ( pressed && energy >= JK2_LIGHTNING_START_ENERGY && gameLocal.time >= until ) {
+		until = gameLocal.time + ( rank == 1 ? 300 : 3000 );
+		spawnArgs.SetInt( "jkx_force_lightning_until", until );
+		spawnArgs.SetInt( "jkx_force_lightning_tick", gameLocal.time );
+	}
+	if ( gameLocal.time >= until ) {
+		return;
+	}
+	usercmd.buttons &= ~( BUTTON_ATTACK | BUTTON_ZOOM );
+	if ( gameLocal.time < spawnArgs.GetInt( "jkx_force_lightning_tick" ) ) {
+		return;
+	}
+	spawnArgs.SetInt( "jkx_force_lightning_tick", gameLocal.time + JK2_LIGHTNING_TICK_MSEC );
+	spawnArgs.SetInt( "jkx_force_energy", energy - JK2_LIGHTNING_TICK_COST );
+	spawnArgs.SetInt( "jkx_force_regen_at", gameLocal.time + JK2_FORCE_RECOVERY_DELAY );
+	const idVec3 eye	 = GetEyePosition( );
+	const idVec3 forward = viewAngles.ToForward( );
+	trace_t		 trace;
+	if ( rank < 3 ) {
+		gameLocal.TracePoint( this, trace, eye, eye + forward * 2048.0f, MASK_SHOT_BOUNDINGBOX, this );
+		if ( trace.fraction < 1.0f && trace.c.entityNum >= 0 && trace.c.entityNum < gameLocal.num_entities ) {
+			idEntity *target = gameLocal.entities[ trace.c.entityNum ];
+			if ( IsJK2ForceHostile( this, target ) ) {
+				target->Damage( this, this, forward, "jkx_damage_force_lightning", 2.0f, INVALID_JOINT );
+			}
+		}
+		return;
+	}
+	int checked = 0;
+	int hit		= 0;
+	for ( int i = 0; i < gameLocal.num_entities && checked < 64 && hit < 8; ++i ) {
+		idEntity *target = gameLocal.entities[ i ];
+		if ( !IsJK2ForceHostile( this, target ) ) {
+			continue;
+		}
+		const idVec3 center	   = target->GetPhysics( )->GetAbsBounds( ).GetCenter( );
+		idVec3		 direction = center - eye;
+		const float	 distance  = direction.Normalize( );
+		const float	 dot	   = direction * forward;
+		if ( distance > 512.0f || dot < 0.5f ) {
+			continue;
+		}
+		++checked;
+		gameLocal.TracePoint( this, trace, eye, center, MASK_SHOT_BOUNDINGBOX, this );
+		if ( trace.fraction < 1.0f && trace.c.entityNum != target->entityNumber ) {
+			continue;
+		}
+		const int damage = 1 +
+						   ( distance < 100.0f	 ? 2
+							 : distance < 200.0f ? 1
+												 : 0 ) +
+						   ( dot > 0.9f	  ? 2
+							 : dot > 0.7f ? 1
+										  : 0 );
+		target->Damage( this, this, direction, "jkx_damage_force_lightning", float( damage ), INVALID_JOINT );
+		++hit;
+	}
+}
+
 void idPlayer::Event_JKXSetActor( const char *field, float value ) {
 	if ( !IsJK2ForceWorld( ) ) {
 		Event_JKXSetActorUnsupported( field, value );
@@ -14079,6 +14215,10 @@ void idPlayer::Event_JKXSetActor( const char *field, float value ) {
 		rankKey = "jkx_force_heal_level";
 	} else if ( idStr::Icmp( field, "SET_FORCE_GRIP_LEVEL" ) == 0 ) {
 		rankKey = "jkx_force_grip_level";
+	} else if ( idStr::Icmp( field, "SET_FORCE_MINDTRICK_LEVEL" ) == 0 ) {
+		rankKey = "jkx_force_mindtrick_level";
+	} else if ( idStr::Icmp( field, "SET_FORCE_LIGHTNING_LEVEL" ) == 0 ) {
+		rankKey = "jkx_force_lightning_level";
 	}
 	if ( rankKey != NULL && value >= 0.0f && value <= 3.0f && value == float( int( value ) ) ) {
 		spawnArgs.SetInt( rankKey, int( value ) );
@@ -14089,6 +14229,10 @@ void idPlayer::Event_JKXSetActor( const char *field, float value ) {
 				spawnArgs.SetInt( "jkx_force_heal_remaining", 0 );
 			} else if ( idStr::Cmp( rankKey, "jkx_force_grip_level" ) == 0 ) {
 				StopJK2ForceGrip( );
+			} else if ( idStr::Cmp( rankKey, "jkx_force_mindtrick_level" ) == 0 ) {
+				ClearJK2MindTrick( );
+			} else if ( idStr::Cmp( rankKey, "jkx_force_lightning_level" ) == 0 ) {
+				spawnArgs.SetInt( "jkx_force_lightning_until", 0 );
 			}
 		}
 	} else if ( idStr::Icmp( field, "SET_ARMOR" ) == 0 && value >= 0.0f && value <= 65535.0f ) {
