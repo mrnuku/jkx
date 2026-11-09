@@ -17,6 +17,7 @@ static const char *guiBinaryMoverStates[] = {
 };
 
 static const float OPENQ4_TURBO_MOVER_SPEED_SCALE = 2.0f;
+static const char *const JKX_CRYSTAL_BREAK_EFFECT		= "effects/q3convert/jkx_base_crystal_break";
 
 static bool OpenQ4_TurboMoversActive( void ) {
 	return OpenQ4_TurboModeActive();
@@ -459,6 +460,9 @@ void idMover::Spawn( void ) {
 	} else if ( spawnArgs.GetString( "jkx_mover_death_damage" )[ 0 ] != '\0' ) {
 		// The authored breakable uses a bounds-only clip model, which defaults to CONTENTS_BODY.
 		physicsObj.SetContents( CONTENTS_SOLID );
+		if ( idStr::Icmp( spawnArgs.GetString( "jkx_mover_death_damage" ), "jkx_damage_crystal_pod" ) == 0 ) {
+			declManager->FindType( DECL_EFFECT, JKX_CRYSTAL_BREAK_EFFECT, false );
+		}
 	}
 	if ( !renderEntity.hModel || !spawnArgs.GetBool( "nopush" ) ) {
 		physicsObj.SetPusher( 0 );
@@ -652,6 +656,12 @@ void idMover::Killed( idEntity *inflictor, idEntity *attacker, int damage, const
 		GetPhysics( )->DisableClip( );
 		Hide( );
 		PostEventMS( &EV_Remove, 50 );
+		if ( idStr::Icmp( splash, "jkx_damage_crystal_pod" ) == 0 ) {
+			const idDecl *effect = declManager->FindType( DECL_EFFECT, JKX_CRYSTAL_BREAK_EFFECT, false );
+			if ( effect != NULL ) {
+				gameLocal.PlayEffect( effect, origin, mat3_identity );
+			}
+		}
 		gameLocal.RadiusDamage( origin, this, this, this, this, splash );
 		return;
 	}

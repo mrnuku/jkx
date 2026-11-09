@@ -2338,7 +2338,12 @@ area meshes are outside the current import path.
   A Release diagnostic on the compiled retail map placed Kyle at the authored
   triggers and used the generator normally. All 14 pods reached both endpoints
   and blocked solid-only traces there. The one-shot trigger stayed spent.
-  Normal-route traversal and crystal-specific explosion effects remain open.
+  Normal-route traversal remains open. Export the pod break assets with
+  `q3Convert jk2-base-crystal-break`. A Release diagnostic lowered the retail
+  pods through the authored sequence, damaged one with the native radius
+  damage path, and verified that both byte-identical retail WAVs started
+  once after the lethal hit. The unbound glass flash outlived the removed
+  pod. Distributed bursts and bouncing metal debris remain unported.
   The cutter shutdown now has a nonsolid native model-switch target for source
   entity 146. Export both retail states with `q3Convert jk2-base-cutter-machine`
   before converting Base. A Release diagnostic added the emitted point entity
