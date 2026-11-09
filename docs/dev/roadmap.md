@@ -2335,8 +2335,10 @@ area meshes are outside the current import path.
   An isolated Release fixture verified disabled input, delayed rearming and
   alternate selection across save and reload. The scene exporter binds the
   14 solid pods at their authored bounds, speed, health and splash settings.
-  Retail trigger traversal, pod motion and crystal-specific explosion effects
-  remain open.
+  A Release diagnostic on the compiled retail map placed Kyle at the authored
+  triggers and used the generator normally. All 14 pods reached both endpoints
+  and blocked solid-only traces there. The one-shot trigger stayed spent.
+  Normal-route traversal and crystal-specific explosion effects remain open.
   The generator's three player-only hazard volumes retain their authored damage
   and intervals. In a Release retail diagnostic, brush 238 removed 20 health.
   Attack left the switch alone, normal Use ran its authored shutdown, and the
