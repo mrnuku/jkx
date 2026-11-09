@@ -554,6 +554,14 @@ When the render surface spans multiple monitors:
 
 3D world rendering is unchanged by these UI cvars.
 
+## Light Diagnostics
+
+- `com_showLightCount 1` adds the main camera's submitted light count below
+  the FPS counter. Use `r_viewLightCount` to read the same count in the console.
+- `r_showLightOrigins 1` marks the origin of each submitted light through
+  walls. Mode `2` adds the light ID and the number of interaction and
+  shadow surfaces. Set either control to `0` to turn it off.
+
 ## Useful Console Examples
 
 ### Recommended Modern Defaults

@@ -181,7 +181,11 @@ subgroup material and metadata on tagged lights. This does not qualify
 the visual result with the subgroup disabled.
 The Windows Release OpenGL build and native classification fixture pass,
 and an isolated renderer launch confirmed all three registered defaults.
-In-scene toggle comparisons and grid output comparisons remain unverified.
+The isolated Windows Release OpenGL room reported two submitted lights
+with the live groups enabled and zero with them disabled. A capture
+confirmed the localized `lights: 2` HUD and the mode-2 origin marker
+with its interaction and shadow counts. Retail-area measurements,
+Vulkan runtime validation and grid output comparisons remain open.
 For native area side fitting, export a baseline scene and compile it with
 dmap. Repeat conversion with the same output stem and geometry settings in
 a separate writable profile, appending

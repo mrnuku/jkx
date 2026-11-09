@@ -341,6 +341,8 @@ See [release status](../../user/release-status.md) and the
   keep finer indirect-light detail. Existing bakes can still be used.
 - New light-grid bakes leave out characters, temporary effects, runtime decals
   and personal lights, so they do not leave permanent lighting artifacts.
+- Use `com_showLightCount 1` to see how many lights the main camera submits
+  and `r_showLightOrigins 1` to locate them through walls.
   Older generated texture caches are rebuilt automatically when needed.
 
 - Light grids baked with `bakeLightGrids` now come out right at any window
