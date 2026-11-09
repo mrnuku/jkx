@@ -72,8 +72,10 @@ The hand-prop exporter verified the native comlink and crystal transforms
 against the retail joint tags. A sealed Release fixture verified the comlink's
 world transform on two Kyle poses, rejected a missing joint, and restored two
 separate owners from a save. Removing one attachment left the other intact.
-The whole-frame screenshot comparison was inconclusive. Crystal attachment
-in the retail finale remains open.
+The whole-frame screenshot comparison was inconclusive. A subsequent fixed
+close-view capture hid the player weapon and held Kyle's pose. In the projected
+comlink region, attachment changed 519 pixels, and removal restored all of them.
+Both control captures matched. Crystal attachment in the retail finale remains open.
 
 | Script byte | ICARUS command | Archive member | v2 records | Sample interval | Notetracks |
 | ---: | --- | --- | ---: | ---: | ---: |
