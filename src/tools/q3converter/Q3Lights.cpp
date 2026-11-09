@@ -1,5 +1,6 @@
 #include "Q3Lights.h"
 #include "Q3Geometry.h"
+#include "Q3Proc.h"
 #include <float.h>
 #include <math.h>
 
@@ -261,6 +262,126 @@ bool TrimProjectorDepth( const bspView_t &bsp, const bspModel_t &world, const li
 		}
 	}
 	out = result;
+	return true;
+}
+
+static bool ProjectorCorners( const lightProjector_t &spot, const double bounds[ 4 ], double corners[ 8 ][ 3 ] ) {
+	const double depth = ProjectorDot( spot.target, spot.direction );
+	float		 capNormal[ 3 ];
+	for ( int axis = 0; axis < 3; ++axis ) {
+		capNormal[ axis ] = spot.end[ axis ] - spot.start[ axis ];
+	}
+	const double nearPlane = ProjectorDot( capNormal, spot.start );
+	const double farPlane  = ProjectorDot( capNormal, spot.end );
+	if ( !( depth > 0 && nearPlane >= 0 && farPlane > nearPlane ) ) {
+		return false;
+	}
+	for ( int i = 0; i < 8; ++i ) {
+		const double u = bounds[ i & 1 ] / depth;
+		const double v = bounds[ 2 + ( ( i >> 1 ) & 1 ) ] / depth;
+		double		 ray[ 3 ];
+		double		 slope = 0;
+		for ( int axis = 0; axis < 3; ++axis ) {
+			ray[ axis ] = spot.target[ axis ] / depth + u * spot.right[ axis ] + v * spot.up[ axis ];
+			slope += ray[ axis ] * capNormal[ axis ];
+		}
+		if ( !( slope > 0 ) ) {
+			return false;
+		}
+		const double distance = ( i < 4 ? nearPlane : farPlane ) / slope;
+		for ( int axis = 0; axis < 3; ++axis ) {
+			corners[ i ][ axis ] = spot.origin[ axis ] + distance * ray[ axis ];
+		}
+	}
+	return true;
+}
+
+bool FitProjectorAreaSides( const procAreaView_t &areas, const bspSettings_t &limits, uint64_t &remainingWork,
+							lightProjector_t &spot, bool &trimmed ) {
+	trimmed = false;
+	if ( areas.AreaCount( ) <= 1 ) {
+		return true;
+	}
+	const double full[ 4 ]	 = { -1, 1, -1, 1 };
+	const double center[ 4 ] = { 0, 0, 0, 0 };
+	double		 corners[ 8 ][ 3 ];
+	if ( !ProjectorCorners( spot, center, corners ) ) {
+		return true;
+	}
+	double anchor[ 3 ];
+	for ( int axis = 0; axis < 3; ++axis ) {
+		anchor[ axis ] = ( corners[ 0 ][ axis ] + corners[ 4 ][ axis ] ) * 0.5;
+	}
+	const int owner = areas.AreaAt( anchor );
+	if ( owner < 0 || !ProjectorCorners( spot, full, corners ) ) {
+		return true;
+	}
+	procAreaContainment_t volume;
+	procAreaDiagnostic_t  diagnostic;
+	if ( !areas.ContainsFrustum( corners, owner, limits, remainingWork, volume, diagnostic ) ) {
+		return diagnostic.error == PROC_AREA_BAD_QUERY;
+	}
+	if ( volume.contained ) {
+		return true;
+	}
+
+	// Start with a narrow central volume. If even that crosses a boundary,
+	// a side-only change cannot safely preserve this light's central beam.
+	double bounds[ 4 ] = { -0.05, 0.05, -0.05, 0.05 };
+	if ( !ProjectorCorners( spot, bounds, corners ) ) {
+		return true;
+	}
+	if ( !areas.ContainsFrustum( corners, owner, limits, remainingWork, volume, diagnostic ) ) {
+		return diagnostic.error == PROC_AREA_BAD_QUERY;
+	}
+	if ( !volume.contained ) {
+		return true;
+	}
+	for ( int side = 0; side < 4; ++side ) {
+		double outside = full[ side ];
+		for ( int iteration = 0; iteration < 8; ++iteration ) {
+			const double inside = bounds[ side ];
+			bounds[ side ]		= iteration == 0 ? outside : ( inside + outside ) * 0.5;
+			if ( !ProjectorCorners( spot, bounds, corners ) ) {
+				return true;
+			}
+			if ( !areas.ContainsFrustum( corners, owner, limits, remainingWork, volume, diagnostic ) ) {
+				if ( diagnostic.error != PROC_AREA_BAD_QUERY ) {
+					return false;
+				}
+				volume.contained = false;
+			}
+			if ( volume.contained && iteration == 0 ) {
+				break;
+			}
+			if ( !volume.contained ) {
+				outside		   = bounds[ side ];
+				bounds[ side ] = inside;
+			}
+		}
+	}
+
+	lightProjector_t candidate	 = spot;
+	const double	 centerRight = ( bounds[ 0 ] + bounds[ 1 ] ) * 0.5;
+	const double	 centerUp	 = ( bounds[ 2 ] + bounds[ 3 ] ) * 0.5;
+	for ( int axis = 0; axis < 3; ++axis ) {
+		candidate.target[ axis ] =
+			float( spot.target[ axis ] + centerRight * spot.right[ axis ] + centerUp * spot.up[ axis ] );
+		candidate.right[ axis ] = float( spot.right[ axis ] * ( bounds[ 1 ] - bounds[ 0 ] ) * 0.5 );
+		candidate.up[ axis ]	= float( spot.up[ axis ] * ( bounds[ 3 ] - bounds[ 2 ] ) * 0.5 );
+	}
+	// Check the actual float values written to the map after encoding the
+	// asymmetric cone as a shifted target and scaled right/up vectors.
+	if ( !ProjectorCorners( candidate, full, corners ) ) {
+		return true;
+	}
+	if ( !areas.ContainsFrustum( corners, owner, limits, remainingWork, volume, diagnostic ) ) {
+		return diagnostic.error == PROC_AREA_BAD_QUERY;
+	}
+	if ( volume.contained ) {
+		spot	= candidate;
+		trimmed = true;
+	}
 	return true;
 }
 
