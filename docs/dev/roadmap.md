@@ -2219,8 +2219,11 @@ area meshes are outside the current import path.
   to native SDK script. The Release retail-map diagnostic confirmed the
   callback ran at spawn and set no-flee, ignore-alerts, no-combat-talk and
   no-chase state. The offline translation fixture also passed.
-  The standing guards still need the authored tripmine and persistent watch
-  target. The full retail encounter remains unqualified.
+  The native tripmine fixture verified mounting, projectile-only collision,
+  arming and a crossing detonation after save/load. The converter exports Base
+  `trip1` with its retail model and cues, and uses a native approximation for
+  its beam and flash. Retail arming, presentation and the standing guards'
+  persistent watch callback remain open. The full encounter is unqualified.
   Flagless JK2 brush triggers preserve player and NPC touch eligibility,
   optional actor aliases and one-shot dispatch. The native export fixture
   covers the Base cinematic entrance trigger. Its downstream cinematic

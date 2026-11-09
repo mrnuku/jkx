@@ -1292,10 +1292,13 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 		const bool coolantHurt = classname != NULL && entities.Equal( *classname, "trigger_hurt" ) &&
 								 pointName != NULL && entities.Equal( *pointName, "c_hurt" );
 		const bool ambushGlass = index == 302 && classname != NULL && entities.Equal( *classname, "func_glass" );
+		const bool baseTripMine = index == 211 && classname != NULL && entities.Equal( *classname, "misc_trip_mine" ) &&
+								  pointName != NULL && entities.Equal( *pointName, "trip1" );
 		if ( !relay && !trigger && !usable && !door && !breakable && !jan && !cockpitKyle && !shuttleGuard &&
-			 additionalKey == 0 && !ambushGlass && !baseAmbushGuard && !coolantHurt && !baseSecurityPanel &&
-			 !baseSecurityOfficer && !emplaced && !refTag && !lookPoint && !cockpitSpeaker && !scriptedMover &&
-			 navGoalSize == 0 && ( classname == NULL || !entities.Equal( *classname, "target_scriptrunner" ) ) ) {
+			 additionalKey == 0 && !ambushGlass && !baseTripMine && !baseAmbushGuard && !coolantHurt &&
+			 !baseSecurityPanel && !baseSecurityOfficer && !emplaced && !refTag && !lookPoint && !cockpitSpeaker &&
+			 !scriptedMover && navGoalSize == 0 &&
+			 ( classname == NULL || !entities.Equal( *classname, "target_scriptrunner" ) ) ) {
 			continue;
 		}
 		if ( ++candidates > RUNNER_LIMIT ) {
@@ -1392,6 +1395,20 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 			}
 			runners.entries.Append( runner );
 			++baseSecurityCount;
+			continue;
+		}
+		if ( baseTripMine ) {
+			if ( fileSystem->ReadFile( "def/jkx_base_tripmine.def", NULL ) <= 0 ||
+				 fileSystem->ReadFile( "models/q3convert/jkx_base_tripmine.md5mesh", NULL ) <= 0 || flags != 0 ||
+				 runner.delay != 2.0f || runner.wait != 0 || entities.Entity( index )->pairCount != 6 ||
+				 runner.origin[ 0 ] != -2884 || runner.origin[ 1 ] != -2284 || runner.origin[ 2 ] != -36 ||
+				 !entities.Scalar( index, "angle", runner.actorYaw, found ) || !found || runner.actorYaw != 360.0f ) {
+				common->Warning( "q3Convert: deferred Base trip1 mine %d (missing bundle or unsupported fields)",
+								 index );
+				continue;
+			}
+			runner.baseTripMine = true;
+			runners.entries.Append( runner );
 			continue;
 		}
 		if ( baseSecurityPanel || baseSecurityOfficer ) {
@@ -4439,6 +4456,98 @@ static void ExportJK2ShuttleGuards( const char *base ) {
 	common->Warning( "q3Convert: JK2 shuttle guard export failed; incomplete owned outputs removed" );
 }
 
+static void ExportJK2BaseTripMine( const char *base ) {
+	const idStr descriptor = "def/jkx_base_tripmine.def";
+	if ( fileSystem->ReadFile( descriptor, NULL ) >= 0 || fileSystem->ReadFile( descriptor + ".pending", NULL ) >= 0 ) {
+		common->Warning( "q3Convert: JK2 Base tripmine bundle already exists" );
+		return;
+	}
+	assetSet_t assets;
+	if ( !OpenSources( base, assets ) ) {
+		return;
+	}
+	idList<idStr> owned;
+	ExportSkeletal( base, "models/weapons2/laser_trap/laser_trap_w.glm", "*default", "jkx_base_tripmine", NULL, NULL,
+					"-", 0.0f, false, &owned );
+	bool			  success		 = owned.Num( ) != 0;
+	const char *const sourceSounds[] = { "sound/weapons/laser_trap/warning.mp3",
+										 "sound/weapons/laser_trap/hum_loop.wav", "sound/weapons/thermal/explode.mp3" };
+	const char *const soundPaths[]	 = { "sound/q3convert/jkx_base_tripmine_arm.wav",
+										 "sound/q3convert/jkx_base_tripmine_hum.wav",
+										 "sound/q3convert/jkx_base_tripmine_explode.wav" };
+	uint64_t		  outputBudget	 = 8u * 1024u * 1024u;
+	uint64_t		  workBudget	 = bspSettings_t( ).maximumReferences;
+	for ( int i = 0; i < 3 && success; ++i ) {
+		const idStr		 output = soundPaths[ i ];
+		assetReference_t reference;
+		success = ResolveIcarusSound( assets, sourceSounds[ i ], reference ) &&
+				  ExportResolvedSound( assets, reference, output, 1024u * 1024u, &outputBudget, &workBudget );
+		if ( success ) {
+			owned.Append( output );
+		}
+	}
+	const char *const sourceImages[] = { "gfx/misc/whiteline2.jpg", "gfx/exp/rocket_2.jpg" };
+	const char *const imagePaths[]	 = { "textures/q3convert/jkx_base_tripmine_beam.jpg",
+										 "textures/q3convert/jkx_base_tripmine_flash.jpg" };
+	for ( int i = 0; i < 2 && success; ++i ) {
+		const idStr			  output = imagePaths[ i ];
+		assetReference_t	  reference;
+		idList<byte>		  bytes;
+		idList<byte>		  pixels;
+		int					  width;
+		int					  height;
+		imageDecodeSettings_t limits;
+		limits.memoryLimit		= 4u * 1024u * 1024u;
+		limits.maximumDimension = 512;
+		limits.maximumPixels	= 512u * 512u;
+		imageDecodeDiagnostic_t diagnostic;
+		success = fileSystem->ReadFile( output, NULL ) < 0 && fileSystem->ReadFile( output + ".pending", NULL ) < 0 &&
+				  assets.Find( sourceImages[ i ], reference ) && assets.Read( reference, bytes, 64u * 1024u ) &&
+				  R_DecodeJpegMemory( bytes.Ptr( ), bytes.Num( ), pixels, width, height, limits, diagnostic ) &&
+				  PublishGeneratedFile( output, bytes.Ptr( ), bytes.Num( ) );
+		if ( success ) {
+			owned.Append( output );
+		}
+	}
+	const char materials[] =
+		"jkx/tripmine/beam\n{\ntranslucent\nnoShadows\ntwoSided\n{\nblend add\n"
+		"map textures/q3convert/jkx_base_tripmine_beam.jpg\nclamp\nred 0.05\ngreen 0.05\nblue 0.27\n}\n}\n"
+		"jkx/tripmine/flash\n{\ntranslucent\nnoShadows\ntwoSided\n{\nblend add\n"
+		"map textures/q3convert/jkx_base_tripmine_flash.jpg\nclamp\nvertexColor\n}\n}\n";
+	const char effect[] = "effect effects/q3convert/jkx_base_tripmine\n{\n"
+						  "spawner \"flash\"\n{\ncount 1,1\nsprite\n{\nduration 0.3,0.3\nblend add\n"
+						  "material \"jkx/tripmine/flash\"\nstart { size { point 42,42 } fade { point 1 } }\n"
+						  "motion { size { envelope linear } fade { envelope linear } }\n"
+						  "end { size { point 80,80 } fade { point 0 } }\n}\n}\n}\n";
+	const char definitions[] =
+		"entityDef jkx_base_tripmine\n{\n\"inherit\" \"jkx_tripmine\"\n"
+		"\"model\" \"models/q3convert/jkx_base_tripmine.md5mesh\"\n"
+		"\"beamShader\" \"jkx/tripmine/beam\"\n\"fx_explode\" \"effects/q3convert/jkx_base_tripmine\"\n"
+		"\"snd_arm\" \"sound/q3convert/jkx_base_tripmine_arm\"\n"
+		"\"snd_hum\" \"sound/q3convert/jkx_base_tripmine_hum\"\n"
+		"\"snd_explode\" \"sound/q3convert/jkx_base_tripmine_explode\"\n}\n";
+	const idStr		  files[] = { "materials/q3convert/jkx_base_tripmine.mtr", "effects/q3convert/jkx_base_tripmine.fx",
+								  descriptor };
+	const char *const contents[] = { materials, effect, definitions };
+	for ( int i = 0; i < 3 && success; ++i ) {
+		const idStr &output = files[ i ];
+		success = fileSystem->ReadFile( output, NULL ) < 0 && fileSystem->ReadFile( output + ".pending", NULL ) < 0 &&
+				  PublishGeneratedFile( output, contents[ i ], int( strlen( contents[ i ] ) ) );
+		if ( success ) {
+			owned.Append( output );
+		}
+	}
+	if ( success ) {
+		common->Printf(
+			"q3Convert: exported JK2 Base tripmine model and authored cues (native beam and flash approximation)\n" );
+		return;
+	}
+	for ( int i = 0; i < owned.Num( ); ++i ) {
+		fileSystem->RemoveFileChecked( owned[ i ] );
+	}
+	common->Warning( "q3Convert: JK2 Base tripmine export failed; incomplete owned outputs removed" );
+}
+
 static void ExportJK2BaseSecurity( const char *base ) {
 	const idStr output = "def/jkx_base_security.def";
 	if ( fileSystem->ReadFile( output, NULL ) >= 0 || fileSystem->ReadFile( output + ".pending", NULL ) >= 0 ) {
@@ -4840,6 +4949,10 @@ static void WriteSourceAmbientGrid( const idCmdArgs &args, const bspView_t &bsp,
 }
 
 void Convert_f( const idCmdArgs &args ) {
+	if ( args.Argc( ) == 3 && idStr::Icmp( args.Argv( 1 ), "jk2-base-tripmine" ) == 0 ) {
+		ExportJK2BaseTripMine( args.Argv( 2 ) );
+		return;
+	}
 	if ( args.Argc( ) == 3 && idStr::Icmp( args.Argv( 1 ), "jk2-base-security" ) == 0 ) {
 		ExportJK2BaseSecurity( args.Argv( 2 ) );
 		return;
@@ -4994,6 +5107,7 @@ void Convert_f( const idCmdArgs &args ) {
 		common->Printf( "q3Convert jk2-bridge-actors <retail base directory>\n" );
 		common->Printf( "q3Convert jk2-shuttle-guards <retail base directory>\n" );
 		common->Printf( "q3Convert jk2-base-security <retail base directory>\n" );
+		common->Printf( "q3Convert jk2-base-tripmine <retail base directory>\n" );
 		common->Printf( "q3Convert jk2-jan-crouch <retail base directory>\n" );
 		common->Printf( "q3Convert skeletal-clip <retail base directory> <GLM member> <GLA member> <output stem> <clip "
 						"name> [root units/sec]\n" );
