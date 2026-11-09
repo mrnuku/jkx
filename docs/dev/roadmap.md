@@ -2324,7 +2324,7 @@ profiles where appropriate; no wholesale merge or unmeasured lighting reset.
   Native scene export emits authored world areaportal brushes for dmap.
   Opt-in side fitting uses the matching native PROC to constrain both
   spotlight and surface projector apertures. The Release fixture verifies
-  asymmetric fitting and rejection of stale geometry. Switch behavior,
+  asymmetric fitting, transverse side-ray insets and rejection of stale geometry. Switch behavior,
   additional emitters and retail visual qualification remain open. The
   renderer now writes linear native probe atlases (metadata v8, pack v2)
   and retains the legacy layout for older grids. Probe capture snapshots

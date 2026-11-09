@@ -249,7 +249,12 @@ launch loaded all 45 chunks under bake settings hash `0x53211c8d`.
 The shared fitter keeps the emitter fixed and first tries the existing
 depth caps. If even a narrow central beam crosses an area boundary, it
 traces from a point inside the beam and limits the caps to the first
-native exits. It then expands each side independently and verifies the
-whole exported frustum. If it cannot find a contained volume, it keeps
-the original. The historical transverse-ray fitting method, attenuation
-calibration and in-game validation remain open.
+native exits. A 5×5 ray fan per side samples first exits against the native
+PROC. The fitter uses a common hit plane when the samples agree and a
+conservative axis-aligned support in projector space when they differ.
+It then expands each side independently and checks the serialized frustum
+against the native area. If it cannot find a contained volume, it keeps the
+original. The Release fixture verifies that a portal-facing edge gets an
+inset while the opposite edge and depth caps stay fixed. Historical
+source-geometry side hits, adaptive ray spacing, attenuation calibration
+and matched in-game validation remain open.
