@@ -1188,6 +1188,10 @@ bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, cons
 		if ( !relay || runner.counterCallback ) {
 			out.Text( "\"\n\"jkx_function\" \"jkx_icarus_runner_" );
 			out.Integer( runner.sourceEntity );
+			if ( !relay && runner.sourceScript[ 0 ] != '\0' ) {
+				out.Text( "\"\n\"jkx_source_script\" \"" );
+				out.Text( runner.sourceScript );
+			}
 		}
 		out.Text( "\"\n\"jkx_source_targetname\" \"" );
 		out.Text( runner.targetName );

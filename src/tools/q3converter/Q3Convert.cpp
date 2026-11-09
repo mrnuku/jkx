@@ -935,15 +935,11 @@ static bool CollectDoorSounds( const idList<unsigned char> &data, const char *na
 
 static bool CanonicalIcarusPath( const char *value, idStr &path ) {
 	char normalized[ 512 ];
-	if ( !archiveView_t::Normalize( value, normalized ) ) {
+	if ( !CanonicalIcarusPath( value, normalized ) ) {
 		return false;
 	}
-	path			 = idStr::Cmpn( normalized, "scripts/", 8 ) == 0 ? normalized : idStr( "scripts/" ) + normalized;
-	const int length = path.Length( );
-	if ( length < 4 || idStr::Cmp( path.c_str( ) + length - 4, ".ibi" ) != 0 ) {
-		path += ".ibi";
-	}
-	return path.Length( ) < int( sizeof( normalized ) );
+	path = normalized;
+	return true;
 }
 
 static int NavGoalSize( const entityView_t &entities, const entityString_t &classname ) {
@@ -1483,6 +1479,7 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 			runner.count = int( count );
 		}
 		runner.runOnActivator = ( int( flags ) & 1 ) != 0;
+		idStr::Copynz( runner.sourceScript, path.c_str( ), sizeof( runner.sourceScript ) );
 		runners.entries.Append( runner );
 	}
 	common->Printf( "q3Convert: prepared %d native JK2 script runners, %d deferred\n",
@@ -2872,6 +2869,16 @@ static void IcarusMapInfo( const char *base, const char *member ) {
 		int					offset = icarusView_t::FIRST_INSTRUCTION;
 		icarusInstruction_t instruction;
 		while ( view.ReadInstruction( offset, instruction ) ) {
+			if ( instruction.opcode == 26 && instruction.memberCount == 2 ) {
+				icarusMember_t field;
+				icarusMember_t dependency;
+				if ( view.ReadMember( instruction, 0, field ) && field.Text( ) != NULL &&
+					 idStr::Icmp( field.Text( ), "SET_CINEMATIC_SKIPSCRIPT" ) == 0 &&
+					 view.ReadMember( instruction, 1, dependency ) && dependency.Text( ) != NULL &&
+					 !EnqueueIcarus( dependency.Text( ), script.name, instruction.offset, scripts, work ) ) {
+					return;
+				}
+			}
 			if ( instruction.opcode == 20 ) {
 				++soundReferences;
 				icarusMember_t	 channel;

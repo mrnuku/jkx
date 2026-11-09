@@ -5783,8 +5783,11 @@ void idEntity::Event_JKXAffect( const char *target, const char *callback, const 
 	}
 	char threadName[ 48 ];
 	idStr::snPrintf( threadName, sizeof( threadName ), "jkx-affect:%d:", gameLocal.GetSpawnId( receiver ) );
-	idThread::KillThread( threadName );
+	const idThread *caller = idThread::CurrentThread( );
+	const int		scope  = caller != NULL ? caller->GetJKXCinematicScope( ) : 0;
+	idThread::CancelJKXAffectThread( threadName, scope );
 	idThread *thread = new idThread;
+	thread->SetJKXCinematicScope( scope );
 	thread->ClearStack( );
 	thread->PushEntity( receiver );
 	thread->CallFunction( function, false );

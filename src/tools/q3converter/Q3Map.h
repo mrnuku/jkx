@@ -41,6 +41,7 @@ struct mapScriptRunner_t {
 	float origin[ 3 ];
 	char  targetName[ 128 ];
 	char  scriptTargetName[ 128 ];
+	char			 sourceScript[ 512 ];
 	char  relayTarget[ 128 ];
 	char  counterTarget2[ 128 ];
 	int	  count;

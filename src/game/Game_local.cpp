@@ -668,6 +668,11 @@ void idGameLocal::Clear( void ) {
 	cinematicSkipTime = 0;
 	cinematicStopTime = 0;
 	cinematicMaxSkipTime = 0;
+	jkxCinematicSkipRunner	= NULL;
+	jkxCinematicScopeSerial = 0;
+	jkxCinematicActiveScope = 0;
+	jkxCinematicSkipThread	= 0;
+	jkxCinematicCameraOwned = false;
 	framenum = 0;
 	previousTime = 0;
 	time = 0;
@@ -1405,6 +1410,11 @@ void idGameLocal::SaveGame( idFile *f, saveType_t saveType ) {
 	savegame.WriteInt( cinematicMaxSkipTime );
 	savegame.WriteBool( inCinematic );
 	savegame.WriteBool( skipCinematic );
+	jkxCinematicSkipRunner.Save( &savegame );
+	savegame.WriteInt( jkxCinematicScopeSerial );
+	savegame.WriteInt( jkxCinematicActiveScope );
+	savegame.WriteBool( jkxCinematicCameraOwned );
+	savegame.WriteInt( IsJKXCinematicSkipRunning( ) ? jkxCinematicSkipThread : 0 );
 
 	savegame.WriteBool( isMultiplayer );
 	savegame.WriteInt( gameType );
@@ -1991,9 +2001,14 @@ void idGameLocal::LoadMap( const char *mapName, int randseed ) {
 	cinematicSkipTime = 0;
 	cinematicStopTime = 0;
 	cinematicMaxSkipTime = 0;
+	jkxCinematicSkipRunner	= NULL;
+	jkxCinematicScopeSerial = 0;
+	jkxCinematicActiveScope = 0;
+	jkxCinematicSkipThread	= 0;
+	jkxCinematicCameraOwned = false;
 
-// RAVEN BEGIN
-// ddynerman: main world instance
+	// RAVEN BEGIN
+	// ddynerman: main world instance
 	PACIFIER_UPDATE;
 	AddInstance( 0, true );
 	assert( instances.Num() == 1 && instances[ 0 ]->GetInstanceID() == 0 );
@@ -2852,6 +2867,18 @@ bool idGameLocal::InitFromSaveGame( const char *mapName, idRenderWorld *renderWo
 	savegame.ReadInt( cinematicMaxSkipTime );
 	savegame.ReadBool( inCinematic );
 	savegame.ReadBool( skipCinematic );
+	jkxCinematicSkipRunner.Restore( &savegame );
+	savegame.ReadInt( jkxCinematicScopeSerial );
+	savegame.ReadInt( jkxCinematicActiveScope );
+	savegame.ReadBool( jkxCinematicCameraOwned );
+	savegame.ReadInt( jkxCinematicSkipThread );
+	if ( jkxCinematicScopeSerial < 0 || jkxCinematicActiveScope < 0 || jkxCinematicSkipThread < 0 ||
+		 jkxCinematicActiveScope > jkxCinematicScopeSerial ||
+		 ( jkxCinematicCameraOwned && ( !inCinematic || jkxCinematicActiveScope == 0 ) ) ||
+		 ( jkxCinematicActiveScope != 0 ) != ( jkxCinematicSkipRunner.GetSpawnId( ) != 0 ) ||
+		 ( jkxCinematicActiveScope != 0 && jkxCinematicSkipThread != 0 ) ) {
+		savegame.Error( "Invalid saved JKX cinematic skip state" );
+	}
 
 	savegame.ReadBool( isMultiplayer );
 	savegame.ReadInt( (int &)gameType );
@@ -2932,6 +2959,19 @@ bool idGameLocal::InitFromSaveGame( const char *mapName, idRenderWorld *renderWo
 
 	// call the restore functions to read out all the data from the entities
 	savegame.RestoreObjects();
+	if ( jkxCinematicActiveScope != 0 ) {
+		const idEntity *runner = jkxCinematicSkipRunner.GetEntity( );
+		if ( runner == NULL || !runner->IsType( idTarget_JKXScriptRunner::Type ) ||
+			 FindJKXTargetScript( runner->spawnArgs.GetString( "jkx_function" ), *runner ) == NULL ) {
+			savegame.Error( "Invalid restored JKX cinematic skip callback" );
+		}
+	}
+	if ( jkxCinematicSkipThread != 0 ) {
+		const idThread *thread = idThread::GetThread( jkxCinematicSkipThread );
+		if ( thread == NULL || thread->GetJKXCinematicScope( ) != 0 ) {
+			savegame.Error( "Invalid restored JKX cinematic skip cleanup thread" );
+		}
+	}
 
 	mpGame.Reset();
 
@@ -7995,6 +8035,14 @@ void idGameLocal::SetCamera( idCamera *cam ) {
 		return;
 	}
 
+	const idThread *cameraThread = idThread::CurrentThread( );
+	const bool		owned = cam != NULL && cam->spawnArgs.GetBool( "jkx_ref_tag" ) && jkxCinematicActiveScope != 0 &&
+							cameraThread != NULL && cameraThread->GetJKXCinematicScope( ) == jkxCinematicActiveScope;
+	if ( jkxCinematicCameraOwned && !owned ) {
+		jkxCinematicActiveScope = 0;
+		jkxCinematicSkipRunner	= NULL;
+	}
+	jkxCinematicCameraOwned = owned;
 	camera = cam;
 	if ( camera ) {
 // RAVEN BEGIN
@@ -8116,12 +8164,78 @@ idCamera *idGameLocal::GetCamera( void ) const {
 	return camera;
 }
 
+bool idGameLocal::RegisterJKXCinematicSkip( const char *sourceScript, idThread &thread ) {
+	if ( world == NULL || isMultiplayer || idStr::Icmp( world->spawnArgs.GetString( "jkx_title" ), "jk2" ) != 0 ) {
+		return false;
+	}
+	if ( sourceScript[ 0 ] == '\0' ) {
+		if ( thread.GetJKXCinematicScope( ) == jkxCinematicActiveScope ||
+			 thread.GetThreadNum( ) == jkxCinematicSkipThread ) {
+			jkxCinematicSkipRunner	= NULL;
+			jkxCinematicActiveScope = 0;
+			jkxCinematicCameraOwned = false;
+			return true;
+		}
+		return false;
+	}
+	if ( jkxCinematicActiveScope != 0 || IsJKXCinematicSkipRunning( ) || jkxCinematicScopeSerial == 0x7fffffff ) {
+		return false;
+	}
+	idEntity *runner = NULL;
+	for ( int i = 0; i < num_entities; ++i ) {
+		idEntity *entity = entities[ i ];
+		if ( entity != NULL && entity->IsType( idTarget_JKXScriptRunner::Type ) &&
+			 idStr::Icmp( sourceScript, entity->spawnArgs.GetString( "jkx_source_script" ) ) == 0 ) {
+			if ( runner != NULL ) {
+				Warning( "Ambiguous JKX cinematic skip script '%s'", sourceScript );
+				return false;
+			}
+			runner = entity;
+		}
+	}
+	if ( runner == NULL || FindJKXTargetScript( runner->spawnArgs.GetString( "jkx_function" ), *runner ) == NULL ) {
+		Warning( "Missing JKX cinematic skip script '%s'", sourceScript );
+		return false;
+	}
+	jkxCinematicSkipRunner	= runner;
+	jkxCinematicActiveScope = ++jkxCinematicScopeSerial;
+	thread.SetJKXCinematicScope( jkxCinematicActiveScope );
+	return true;
+}
+
+bool idGameLocal::IsJKXCinematicSkipRunning( ) const {
+	return jkxCinematicSkipThread != 0 && idThread::GetThread( jkxCinematicSkipThread ) != NULL;
+}
+
 /*
 =============
 idGameLocal::SkipCinematic
 =============
 */
 bool idGameLocal::SkipCinematic( void ) {
+	if ( IsJKXCinematicSkipRunning( ) ) {
+		return true;
+	}
+	if ( inCinematic && jkxCinematicCameraOwned && jkxCinematicActiveScope != 0 ) {
+		idEntity *runner = jkxCinematicSkipRunner.GetEntity( );
+		idPlayer *player = GetLocalPlayer( );
+		if ( runner == NULL || player == NULL ) {
+			Warning( "JKX cinematic skip lost its callback or player" );
+			return true;
+		}
+		const char		 *name	   = runner->spawnArgs.GetString( "jkx_function" );
+		const function_t *callback = FindJKXTargetScript( name, *runner );
+		if ( callback == NULL ) {
+			return true;
+		}
+		const int scope			= jkxCinematicActiveScope;
+		jkxCinematicActiveScope = 0;
+		jkxCinematicSkipRunner	= NULL;
+		jkxCinematicCameraOwned = false;
+		idThread::CancelJKXCinematicScope( scope );
+		jkxCinematicSkipThread = StartJKXTargetScript( callback, player, name, *runner )->GetThreadNum( );
+		return true;
+	}
 	if ( camera ) {
 		if ( camera->spawnArgs.GetBool( "disconnect" ) ) {
 			camera->spawnArgs.SetBool( "disconnect", false );

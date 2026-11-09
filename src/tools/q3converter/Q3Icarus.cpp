@@ -1,5 +1,6 @@
 // Original offline reader for Raven ICARUS 1.57 compiled blocks. See JKX-R05.
 #include "Q3Icarus.h"
+#include "../../framework/GameDirPolicy.h"
 #include <cmath>
 
 namespace q3converter {
@@ -678,6 +679,22 @@ static bool FormatLoopSound( const icarusView_t &script, const icarusInstruction
 	return true;
 }
 
+static bool FormatCinematicSkip( const icarusView_t &script, const icarusInstruction_t &instruction, const char *field,
+								 char ( &line )[ 384 ], bool taskBody ) {
+	icarusMember_t member;
+	if ( field == NULL || !AsciiEqual( field, "set_cinematic_skipscript" ) || instruction.memberCount != 2 ||
+		 !script.ReadMember( instruction, 1, member ) || !ScriptText( member.Text( ) ) ) {
+		return false;
+	}
+	char path[ 512 ] = { };
+	if ( !AsciiEqual( member.Text( ), "null" ) && !CanonicalIcarusPath( member.Text( ), path ) ) {
+		return false;
+	}
+	idStr::snPrintf( line, sizeof( line ), "\tif ( !sys.jkxRegisterCinematicSkip( \"%s\" ) ) { return%s; }\n", path,
+					 taskBody ? " 0" : "" );
+	return true;
+}
+
 static bool FormatLookTarget( const icarusView_t &script, const icarusInstruction_t &instruction, const char *field,
 							  char ( &line )[ 384 ], bool taskBody ) {
 	icarusMember_t target;
@@ -1066,6 +1083,7 @@ static bool WriteIcarusBody( const icarusView_t &script, const char *stem, idFil
 						!FormatObjective( script, instruction, fieldName, line, taskBody ) &&
 						!FormatLookTarget( script, instruction, fieldName, line, taskBody ) &&
 						!FormatLoopSound( script, instruction, fieldName, line, taskBody, sound, context ) &&
+						!FormatCinematicSkip( script, instruction, fieldName, line, taskBody ) &&
 						!FormatAnimation( script, instruction, line, taskBody ) &&
 						!FormatFloatVariable( script, instruction, line, taskBody ) ) {
 				return false;
@@ -1121,6 +1139,46 @@ static bool WriteIcarusBody( const icarusView_t &script, const char *stem, idFil
 }
 } // namespace
 
+bool CanonicalIcarusPath( const char *value, char ( &out )[ 512 ] ) {
+	if ( value == NULL || value[ 0 ] == '\0' ) {
+		return false;
+	}
+	char normalized[ 512 ];
+	int	 count = 0;
+	int	 start = 0;
+	while ( true ) {
+		if ( count == int( sizeof( normalized ) ) ) {
+			return false;
+		}
+		const char c = value[ count ];
+		if ( c == '\0' || c == '/' || c == '\\' ) {
+			normalized[ count ] = '\0';
+			if ( !idGameDirPolicy::IsPortableSegment( normalized + start ) ) {
+				return false;
+			}
+			if ( c == '\0' ) {
+				break;
+			}
+			normalized[ count ] = '/';
+			start				= count + 1;
+		} else {
+			normalized[ count ] = char( idGameDirPolicy::LowerASCII( static_cast<unsigned char>( c ) ) );
+		}
+		++count;
+	}
+	const char	*prefix		  = count >= 8 && memcmp( normalized, "scripts/", 8 ) == 0 ? "" : "scripts/";
+	const char	*suffix		  = count >= 4 && strcmp( normalized + count - 4, ".ibi" ) == 0 ? "" : ".ibi";
+	const size_t prefixLength = strlen( prefix );
+	const size_t suffixLength = strlen( suffix );
+	if ( prefixLength + count + suffixLength >= sizeof( out ) ) {
+		return false;
+	}
+	memcpy( out, prefix, prefixLength );
+	memcpy( out + prefixLength, normalized, count );
+	memcpy( out + prefixLength + count, suffix, suffixLength + 1 );
+	return true;
+}
+
 bool WriteIcarusScript( const icarusView_t &script, const char *stem, idFile *file, icarusTranslation_t &result,
 						icarusSound_t sound, void *context ) {
 	result = icarusTranslation_t( );
@@ -1143,6 +1201,7 @@ bool WriteIcarusScript( const icarusView_t &script, const char *stem, idFile *fi
 	char line[ 384 ];
 	if ( !ScriptWrite( file,
 					   "#ifndef JKX_NATIVE_CAMERA_EVENTS\n#define JKX_NATIVE_CAMERA_EVENTS\n"
+					   "scriptEvent float jkxRegisterCinematicSkip( string sourceScript );\n"
 					   "scriptEvent float jkxCameraCut( string tag );\n"
 					   "scriptEvent float jkxCameraMove( string tag, float seconds );\n"
 					   "scriptEvent float jkxCameraZoom( float angle, float seconds );\n#endif\n"

@@ -499,8 +499,13 @@ public:
 	int						cinematicMaxSkipTime;	// time to end cinematic when skipping.  there's a possibility of an infinite loop if the map isn't set up right.
 	bool					inCinematic;			// game is playing cinematic (player controls frozen)
 	bool					skipCinematic;
+	idEntityPtr<idEntity>	jkxCinematicSkipRunner;
+	int						jkxCinematicScopeSerial = 0;
+	int						jkxCinematicActiveScope = 0;
+	bool					jkxCinematicCameraOwned = false;
+	int						jkxCinematicSkipThread	= 0;
 
-													// are kept up to date with changes to serverInfo
+	// are kept up to date with changes to serverInfo
 	int						framenum;
 	int						previousTime;			// time in msec of last frame
 	int						time;					// in msec
@@ -872,9 +877,11 @@ public:
 	void					SetCamera( idCamera *cam );
 	idCamera *				GetCamera( void ) const;
 	bool					SkipCinematic( void );
+	bool RegisterJKXCinematicSkip( const char *sourceScript, idThread &thread );
+	bool IsJKXCinematicSkipRunning( ) const;
 
-// RAVEN BEGIN
-// jscott: for portal skies
+	// RAVEN BEGIN
+	// jscott: for portal skies
 	idCamera				*GetPortalSky( void ) const;
 	void					SetPortalSky( idCamera *cam );
 // RAVEN END
