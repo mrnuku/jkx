@@ -4134,6 +4134,103 @@ static void ExportJK2ShuttleGuards( const char *base ) {
 	common->Warning( "q3Convert: JK2 shuttle guard export failed; incomplete owned outputs removed" );
 }
 
+static void ExportJK2BaseSecurity( const char *base ) {
+	const idStr output = "def/jkx_base_security.def";
+	if ( fileSystem->ReadFile( output, NULL ) >= 0 || fileSystem->ReadFile( output + ".pending", NULL ) >= 0 ) {
+		common->Warning( "q3Convert: JK2 Base security bundle already exists" );
+		return;
+	}
+	if ( fileSystem->ReadFile( "def/jkx_shuttle_guards.def", NULL ) <= 0 ||
+		 fileSystem->ReadFile( "models/q3convert/jkx_e11_world.md5mesh", NULL ) <= 0 ) {
+		common->Warning( "q3Convert: export jk2-shuttle-guards before jk2-base-security to stage the shared E-11" );
+		return;
+	}
+	assetSet_t assets;
+	if ( !OpenSources( base, assets ) ) {
+		return;
+	}
+
+	const char			*mesh		 = "models/players/imperial/model.glm";
+	const char			*skin		 = "models/players/imperial/model_officer.skin";
+	const char			*skeleton	 = "models/players/_humanoid/_humanoid.gla";
+	const char			*officerStem = "jkx_base_security_officer";
+	idList<idStr>		 owned;
+	skeletalAttachment_t rifle = { "*r_hand", idStr( ), vec3_origin, ang_zero };
+	ExportSkeletal( base, mesh, skeleton, officerStem, NULL, NULL, skin, 0.0f, true, &owned, &rifle );
+	bool			  success	   = owned.Num( ) != 0;
+	idStr			  definitions  = "model jkx_base_security_officer_model\n{\n"
+									 "mesh models/q3convert/jkx_base_security_officer.md5mesh\n"
+									 "channel torso ( *lower_lumbar )\nchannel legs ( *jkx_origin -*lower_lumbar )\n";
+	const char *const clips[]	   = { "BOTH_STAND3", "BOTH_WALK1",	 "BOTH_RUN1",	"BOTH_PAIN1",
+									   "BOTH_DEATH1", "BOTH_DEATH2", "BOTH_DEATH3", "BOTH_ATTACK3" };
+	const char *const aliases[]	   = { "idle", "walk", "run", "pain", "death1", "death2", "death3", "ranged_attack" };
+	const float		  rootSpeeds[] = { 0.0f, 55.0f, 200.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f };
+	for ( int i = 0; i < int( sizeof( clips ) / sizeof( clips[ 0 ] ) ) && success; ++i ) {
+		const idStr clipStem = idStr( officerStem ) + "_" + aliases[ i ];
+		const int	before	 = owned.Num( );
+		ExportSkeletal( base, mesh, skeleton, clipStem, NULL, clips[ i ], NULL, rootSpeeds[ i ], false, &owned );
+		success = owned.Num( ) > before;
+		definitions += va( "anim %s models/q3convert/%s.md5anim\n", aliases[ i ], clipStem.c_str( ) );
+		if ( idStr::Icmp( aliases[ i ], "ranged_attack" ) == 0 ) {
+			definitions += "{\nframe 2 ai_attack e11 rhand\n}\n";
+		}
+	}
+	const char *const sourceModels[] = { "models/map_objects/kejim/sec_panel.md3", "models/items/key.md3" };
+	const char *const modelStems[]	 = { "jkx_base_security_panel", "jkx_base_security_key" };
+	for ( int i = 0; i < 2 && success; ++i ) {
+		success = ExportStaticMd3( base, sourceModels[ i ], modelStems[ i ], &owned );
+	}
+	const char *const sourceSounds[] = { "sound/movers/sec_panel_fail.mp3", "sound/movers/sec_panel_pass.mp3",
+										 "sound/weapons/key_pkup.mp3" };
+	const char *const sounds[]		 = { "sound/q3convert/jkx_base_security_fail.wav",
+										 "sound/q3convert/jkx_base_security_pass.wav",
+										 "sound/q3convert/jkx_base_security_pickup.wav" };
+	uint64_t		  outputBudget	 = 8u * 1024u * 1024u;
+	uint64_t		  workBudget	 = bspSettings_t( ).maximumReferences;
+	for ( int i = 0; i < 3 && success; ++i ) {
+		assetReference_t reference;
+		const idStr		 sound = sounds[ i ];
+		success = ResolveIcarusSound( assets, sourceSounds[ i ], reference ) &&
+				  ExportResolvedSound( assets, reference, sound, 1024u * 1024u, &outputBudget, &workBudget );
+		if ( success ) {
+			owned.Append( sound );
+		}
+	}
+	definitions += "}\nentityDef jkx_base_security_officer\n{\n\"spawnclass\" \"idAI\"\n"
+				   "\"model\" \"jkx_base_security_officer_model\"\n\"health\" \"40\"\n\"team\" \"1\"\n"
+				   "\"use_aas\" \"aas32\"\n\"mins\" \"-16 -16 0\"\n\"maxs\" \"16 16 64\"\n"
+				   "\"action_rangedAttack\" \"1\"\n\"action_rangedAttack_anim\" \"ranged_attack\"\n"
+				   "\"action_rangedAttack_rate\" \"0.8\"\n\"action_rangedAttack_overrideLegs\" \"0\"\n"
+				   "\"def_attack_e11\" \"jkx_projectile_e11_guard\"\n\"attack_e11_accuracy\" \"6\"\n"
+				   "\"painThreshold\" \"1\"\n\"def_attach_e11\" \"jkx_base_security_officer_e11\"\n"
+				   "\"jkx_death_anim\" \"death\"\n\"removeDelay\" \"-1\"\n}\n"
+				   "entityDef jkx_base_security_officer_e11\n{\n\"inherit\" \"jkx_e11_held\"\n";
+	definitions +=
+		va( "\"joint\" \"%s\"\n\"joint_local_offset\" \"%.9g %.9g %.9g\"\n"
+			"\"angles\" \"%.9g %.9g %.9g\"\n}\n",
+			rifle.joint.c_str( ), double( rifle.offset.x ), double( rifle.offset.y ), double( rifle.offset.z ),
+			double( rifle.angles.pitch ), double( rifle.angles.yaw ), double( rifle.angles.roll ) );
+	definitions += "entityDef jkx_base_security_panel\n{\n\"spawnclass\" \"idStaticEntity\"\n"
+				   "\"model\" \"models/q3convert/jkx_base_security_panel.lwo\"\n\"solid\" \"1\"\n\"usable\" \"1\"\n"
+				   "\"mins\" \"-8 -8 -8\"\n\"maxs\" \"8 8 8\"\n"
+				   "\"jkx_security_inventory_name\" \"#str_981108\"\n"
+				   "\"snd_fail\" \"sound/q3convert/jkx_base_security_fail\"\n"
+				   "\"snd_pass\" \"sound/q3convert/jkx_base_security_pass\"\n}\n"
+				   "entityDef jkx_base_security_key\n{\n\"spawnclass\" \"idItem\"\n"
+				   "\"model\" \"models/q3convert/jkx_base_security_key.lwo\"\n"
+				   "\"inv_name\" \"#str_981108\"\n\"inv_carry\" \"1\"\n\"respawn\" \"0\"\n"
+				   "\"triggerbounds\" \"16 16 16\"\n"
+				   "\"snd_acquire\" \"sound/q3convert/jkx_base_security_pickup\"\n}\n";
+	if ( success && PublishGeneratedFile( output, definitions.c_str( ), definitions.Length( ) ) ) {
+		common->Printf( "q3Convert: exported JK2 Base security officer, panel and key bundle\n" );
+		return;
+	}
+	for ( int i = 0; i < owned.Num( ); ++i ) {
+		fileSystem->RemoveFileChecked( owned[ i ] );
+	}
+	common->Warning( "q3Convert: JK2 Base security bundle failed; incomplete owned outputs removed" );
+}
+
 static void ProcAreaInfo( const idCmdArgs &args ) {
 	const char				*crcArg = args.Argv( 3 );
 	char					*end;
@@ -4430,6 +4527,10 @@ static void WriteSourceAmbientGrid( const idCmdArgs &args, const bspView_t &bsp,
 }
 
 void Convert_f( const idCmdArgs &args ) {
+	if ( args.Argc( ) == 3 && idStr::Icmp( args.Argv( 1 ), "jk2-base-security" ) == 0 ) {
+		ExportJK2BaseSecurity( args.Argv( 2 ) );
+		return;
+	}
 	if ( args.Argc( ) == 5 && idStr::Icmp( args.Argv( 1 ), "md3-model" ) == 0 ) {
 		ExportStaticMd3( args.Argv( 2 ), args.Argv( 3 ), args.Argv( 4 ) );
 		return;
@@ -4574,6 +4675,8 @@ void Convert_f( const idCmdArgs &args ) {
 		common->Printf( "q3Convert roq <retail base directory> <video member> <output stem>\n" );
 		common->Printf( "q3Convert jk2-crawl <retail base directory>\n" );
 		common->Printf( "q3Convert jk2-bridge-actors <retail base directory>\n" );
+		common->Printf( "q3Convert jk2-shuttle-guards <retail base directory>\n" );
+		common->Printf( "q3Convert jk2-base-security <retail base directory>\n" );
 		common->Printf( "q3Convert jk2-jan-crouch <retail base directory>\n" );
 		common->Printf( "q3Convert skeletal-clip <retail base directory> <GLM member> <GLA member> <output stem> <clip "
 						"name> [root units/sec]\n" );
