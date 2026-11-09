@@ -985,13 +985,14 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 		const bool trigger = triggerOnce || ( classname != NULL && entities.Equal( *classname, "trigger_multiple" ) );
 		const bool			  usable  = classname != NULL && entities.Equal( *classname, "func_usable" );
 		const bool			  door	  = classname != NULL && entities.Equal( *classname, "func_door" );
+		const bool			  breakable = classname != NULL && entities.Equal( *classname, "func_breakable" );
 		const int			  doorCrusher = 4;
 		const int			  doorLocked  = 16;
 		const bool			  relay		  = activate || deactivate || counter || checkpoint ||
 											( classname != NULL && entities.Equal( *classname, "target_relay" ) );
 		const int navGoalSize = classname != NULL ? NavGoalSize( entities, *classname ) : 0;
 		const bool jan		   = classname != NULL && entities.Equal( *classname, "NPC_Jan" );
-		if ( !relay && !trigger && !usable && !door && !jan && navGoalSize == 0 &&
+		if ( !relay && !trigger && !usable && !door && !breakable && !jan && navGoalSize == 0 &&
 			 ( classname == NULL || !entities.Equal( *classname, "target_scriptrunner" ) ) ) {
 			continue;
 		}
@@ -1064,12 +1065,13 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 			continue;
 		}
 		runner.inactive = !counter && ( int( flags ) & 128 ) != 0;
-		if ( usable || door ) {
+		if ( usable || door || breakable ) {
 			char modelName[ 32 ];
-			if ( ( int( flags ) & ~( door ? doorCrusher | doorLocked : 1 ) ) != 0 || callback[ 0 ] != '\0' ||
-				 ( usable && runner.targetName[ 0 ] == '\0' ) || runner.origin[ 0 ] != 0 || runner.origin[ 1 ] != 0 ||
-				 runner.origin[ 2 ] != 0 || ( usable && entities.Find( index, "target" ) != NULL ) ||
-				 entities.Find( index, "health" ) != NULL ||
+			if ( ( int( flags ) & ~( door ? doorCrusher | doorLocked : ( breakable ? 32 : 1 ) ) ) != 0 ||
+				 callback[ 0 ] != '\0' || ( usable && runner.targetName[ 0 ] == '\0' ) || runner.origin[ 0 ] != 0 ||
+				 runner.origin[ 1 ] != 0 || runner.origin[ 2 ] != 0 ||
+				 ( usable && entities.Find( index, "target" ) != NULL ) ||
+				 ( !breakable && entities.Find( index, "health" ) != NULL ) ||
 				 !RunnerText( entities, index, "model", modelName, sizeof( modelName ) ) || modelName[ 0 ] != '*' ) {
 				common->Warning( "q3Convert: deferred usable entity %d (unsupported source fields)", index );
 				continue;
@@ -1084,6 +1086,22 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 			}
 			runner.usableModel = int( modelIndex );
 			runner.inactive	   = ( int( flags ) & 1 ) != 0;
+			if ( breakable ) {
+				float health = 10.0f;
+				if ( runner.delay != 0 || runner.wait != 0 || entities.Find( index, "paintarget" ) != NULL ||
+					 entities.Find( index, "model2" ) != NULL || entities.Find( index, "splashDamage" ) != NULL ||
+					 entities.Find( index, "splashRadius" ) != NULL || entities.Find( index, "team" ) != NULL ||
+					 !entities.Scalar( index, "health", health, found ) || health < 1.0f || health > 100000.0f ||
+					 health != float( int( health ) ) ||
+					 !RunnerText( entities, index, "target", runner.relayTarget, sizeof( runner.relayTarget ) ) ) {
+					common->Warning( "q3Convert: deferred breakable entity %d (unsupported damage or target fields)",
+									 index );
+					continue;
+				}
+				runner.breakable	   = true;
+				runner.breakableHeavy  = ( int( flags ) & 32 ) != 0;
+				runner.breakableHealth = int( health );
+			}
 			if ( door ) {
 				runner.doorSpeed  = 400;
 				runner.doorLip	  = 8;

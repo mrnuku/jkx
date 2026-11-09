@@ -5,3 +5,7 @@ entityDef jkx_script_runner {
 entityDef jkx_relay {
 	"spawnclass" "idTarget_JKXRelay"
 }
+
+entityDef jkx_breakable {
+	"spawnclass" "idDamagable"
+}

@@ -62,6 +62,9 @@ struct mapScriptRunner_t {
 	bool  navGoalSolidOK;
 	int	  usableModel;
 	bool  slidingDoor;
+	bool  breakable;
+	bool  breakableHeavy;
+	int	  breakableHealth;
 	bool  doorLocked;
 	bool  doorCrusher;
 	float doorDirection;

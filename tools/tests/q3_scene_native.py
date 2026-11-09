@@ -80,7 +80,11 @@ def fixture(second: str = "textures/fixture/cutout", third: str = "TEXTURES/FIXT
                     b'{"classname" "waypoint_navgoal" "targetname" "control" "origin" "0 32 3" "radius" "48"}\n'
                     b'{"classname" "target_scriptrunner" "targetname" "nav_runner" "count" "2" '
                     b'"usescript" "fixture/navgoal"}\n'
-                    b'{"classname" "target_autosave" "targetname" "fixture_checkpoint" "origin" "-80 -64 20"}\0')
+                    b'{"classname" "target_autosave" "targetname" "fixture_checkpoint" "origin" "-80 -64 20"}\n'
+                    b'{"classname" "func_breakable" "model" "*4" "spawnflags" "32" "health" "10" '
+                    b'"target" "breakable_done"}\n'
+                    b'{"classname" "target_scriptrunner" "targetname" "breakable_done" '
+                    b'"usescript" "fixture/breakable_done"}\0')
     shaders = ["textures/fixture/metal", second, third, "textures/absent/nodraw"]
     lumps[1] = b"".join(name.encode().ljust(64, b"\0") + struct.pack("<II", RAVEN_SURF_NODRAW if i == 3 else
                             second_flags if i == 1 and second_flags is not None else
@@ -120,6 +124,7 @@ def fixture(second: str = "textures/fixture/cutout", third: str = "TEXTURES/FIXT
         boxes.append(((-48, -48, 24), (48, 48, 112)))
         boxes.append(((88, 72, 24), (104, 104, 48)))
         boxes.append(((-112, 64, 0), (-48, 112, 96)))
+        boxes.append(((80, -112, 0), (112, -88, 48)))
     planes = []
     sides = []
     brushes = []
@@ -146,12 +151,13 @@ def fixture(second: str = "textures/fixture/cutout", third: str = "TEXTURES/FIXT
     lumps[2] = b"".join(planes)
     lumps[8] = b"".join(brushes)
     lumps[9] = b"".join(sides)
-    world_brushes = len(brushes) - 3 * int(runner_entities)
+    world_brushes = len(brushes) - 4 * int(runner_entities)
     lumps[7] = struct.pack("<6f4i", -144, -144, -16, 144, 144, 144, 0, 4, 0, world_brushes)
     if runner_entities:
         lumps[7] += struct.pack("<6f4i", -48, -48, 24, 48, 48, 112, 0, 1, world_brushes, 1)
         lumps[7] += struct.pack("<6f4i", 88, 72, 24, 104, 104, 48, 0, 1, world_brushes + 1, 1)
         lumps[7] += struct.pack("<6f4i", -112, 64, 0, -48, 112, 96, 0, 0, world_brushes + 2, 1)
+        lumps[7] += struct.pack("<6f4i", 80, -112, 0, 112, -88, 48, 0, 1, world_brushes + 3, 1)
     header = bytearray(b"RBSP" + struct.pack("<i", 1) + b"\0"*144)
     offset = len(header)
     for i, data in enumerate(lumps):
@@ -305,6 +311,8 @@ def main() -> int:
             end = struct.pack("<IIB", 25, 0, 0)
             return get + test + then + end + struct.pack("<IIB", 39, 0, 0) + otherwise + end
 
+        archive.writestr("scripts/fixture/breakable_done.ibi", b"IBI\0" + struct.pack("<f", 1.57) +
+                         string_block(29, "JKX_HEAVY_BREAKABLE_TARGET"))
         message = b"counter fixture\0"
         archive.writestr("scripts/fixture/counter.ibi", b"IBI\0" + struct.pack("<f", 1.57) +
                          struct.pack("<IIBIIf", 43, 2, 0, 6, 4, 6)
@@ -553,14 +561,14 @@ def main() -> int:
     runner_map = game / "maps/q3convert/q3_bound_runners.map"
     runner_text = runner_map.read_text()
     runner_script = runner_map.with_suffix(".script").read_text()
-    if (runner_text.count('"classname" "jkx_script_runner"') != 6
+    if (runner_text.count('"classname" "jkx_script_runner"') != 7
             or runner_text.count('"classname" "jkx_relay"') != 6
             or 'prepared 6 native JK2 point relays, 0 deferred' not in text
             or '"jkx_set_active" "1"' not in runner_text or '"jkx_set_active" "0"' not in runner_text
             or '"jkx_counter_remaining" "7"' not in runner_text or '"jkx_counter_target2" "progress"' not in runner_text
             or '"jkx_source_targetname" "callback_counter"' not in runner_text
             or 'sys.println( "counter fixture" );' not in runner_script
-            or 'prepared 6 native JK2 script runners, 2 deferred' not in text
+            or 'prepared 7 native JK2 script runners, 2 deferred' not in text
             or any(key not in runner_text for key in ('"jkx_title" "jk2"', '"delay" "0.125"', '"count" "2"',
                                                       '"jkx_inactive" "1"', '"jkx_run_on_activator" "1"',
                                                       '"jkx_source_targetname" "fixture_runner"',
@@ -609,6 +617,10 @@ def main() -> int:
         raise AssertionError("Native marker lost source navigation goal identity or shape")
     nav_runner = next(name for name, fields in re.findall(r'"name" "(q3_runner_\d+)"(.*?)\n}', runner_text, re.S)
                       if '"jkx_source_targetname" "nav_runner"' in fields)
+    breakable = re.search(r'"classname" "jkx_breakable"\n"name" "(q3_breakable_\d+)"(.*?)\n}', runner_text, re.S)
+    if not breakable or any(key not in breakable[2] for key in
+                           ('"health" "10"', '"damage_filter" "jkx_heavy"', '"jkx_source_target" "breakable_done"')):
+        raise AssertionError("The heavy breakable lost its damage policy or authored target")
     (scratch / "export.log").write_text(text, encoding="utf-8")
     if "lit scene bound 2 native materials" not in text or "lit scene failed" not in text:
         raise AssertionError("Native scene success/failure paths were not exercised")
@@ -933,13 +945,25 @@ void main() {{
     }}
 }}
 ''')
+    fixture_def = game / "def/q3convert/fixture_breakable.def"
+    fixture_def.parent.mkdir(parents=True, exist_ok=True)
+    fixture_def.write_text('entityDef damage_fixture_heavy { "damage" "30" "filter_jkx_heavy" "1" }\n',
+                           encoding="ascii")
     trigger_log = run(base+["+set", "com_skipLoadingContinue", "1", "+set", "s_showStartSound", "1",
                             "+map", "q3convert/q3_bound_runners",
                             "+setviewpos", "0", "0", "105", "90", "+trigger", trigger[1], "+wait", "10",
                             "+echo", "JKX_TRIGGER_CORRECT_FACING",
-                            "+setviewpos", "0", "0", "105", "270", "+trigger", trigger[1], "+wait", "520", "+quit"],
+                            "+setviewpos", "0", "0", "105", "270", "+trigger", trigger[1],
+                            "+damage", breakable[1], "100", "damage_moverCrush", "+wait", "10",
+                            "+echo", "JKX_HEAVY_BREAKABLE_HIT", "+damage", breakable[1], "1", "damage_fixture_heavy",
+                            "+wait", "10", "+damage", breakable[1], "1", "damage_fixture_heavy",
+                            "+wait", "520", "+quit"],
                       runtime, log, scratch / "trigger-process.log")
+    fixture_def.unlink()
     lines = [line.strip() for line in trigger_log.splitlines()]
+    break_events = ("JKX_HEAVY_BREAKABLE_HIT", "JKX_HEAVY_BREAKABLE_TARGET")
+    if [line for line in lines if line in break_events] != list(break_events):
+        raise AssertionError("Heavy breakable accepted ordinary damage or fired its target more than once")
     if (lines.count("counter fixture") != 1 or "JKX_TRIGGER_CORRECT_FACING" not in lines
             or lines.index("counter fixture") < lines.index("JKX_TRIGGER_CORRECT_FACING")):
         raise AssertionError("The compiled trigger did not reject wrong facing or dispatch its callback once")
