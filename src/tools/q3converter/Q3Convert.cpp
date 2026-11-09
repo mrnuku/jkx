@@ -5,6 +5,7 @@
 #include "Q3Map.h"
 #include "Q3Proc.h"
 #include "Q3Lights.h"
+#include "Q3LightLayout.h"
 #include "Q3TriangleTrace.h"
 #include "Q3SourceGrid.h"
 #include "Q3SourceGridWrite.h"
@@ -6956,6 +6957,50 @@ static void ExportFixedBeamAsset( const char *base ) {
 	common->Printf( "q3Convert: exported native fixed beam using retail redline texture\n" );
 }
 
+static void CheckBespinLightLayout( const char *profilePath, const bspView_t &bsp, const idList<unsigned char> &source,
+									bspSettings_t limits ) {
+	const char retailHash[] = "8215efa398336f6413ef9708a46cacac974bff15a65a031fee9ebb87290f7060";
+	char	   hash[ 65 ];
+	HashSourceBytes( source, hash );
+	if ( strcmp( hash, retailHash ) != 0 ) {
+		common->Warning( "q3Convert: light-layout-check requires the retail JK2 ffa_bespin BSP" );
+		return;
+	}
+	entityView_t	   entities;
+	retainedLightSet_t lights;
+	if ( !entities.Open( bsp ) || !lights.Open( entities, source.Num( ) ) || lights.Count( ) != 370 ) {
+		common->Warning( "q3Convert: light-layout-check expected 370 retained retail lights" );
+		return;
+	}
+	idFileLocal	   file( fileSystem->OpenExplicitFileRead( profilePath ) );
+	const int	   length	 = static_cast<idFile *>( file ) != NULL ? file->Length( ) : 0;
+	const uint64_t heldBytes = uint64_t( source.Num( ) ) + uint64_t( length > 0 ? length : 0 );
+	if ( length <= 0 || length > 2 * 1024 * 1024 || heldBytes >= limits.memoryLimit ) {
+		common->Warning( "q3Convert: light-layout-check profile is missing or exceeds its memory budget" );
+		return;
+	}
+	idList<char> profile;
+	profile.SetNum( length );
+	if ( file->Read( profile.Ptr( ), length ) != length ) {
+		common->Warning( "q3Convert: light-layout-check could not read the profile" );
+		return;
+	}
+	limits.memoryLimit -= size_t( heldBytes );
+	bespinLightLayout_t		 layout;
+	bespinLayoutDiagnostic_t diagnostic;
+	if ( !ReadBespinLightLayout( profile.Ptr( ), length, hash, lights, limits, layout, diagnostic ) ) {
+		common->Warning( "q3Convert: light-layout-check rejected profile (error %d, line %d)", int( diagnostic.error ),
+						 diagnostic.line );
+		return;
+	}
+	int direct = 0;
+	for ( int i = 0; i < layout.lights.Num( ); ++i ) {
+		direct += layout.lights[ i ].direct ? 1 : 0;
+	}
+	common->Printf( "q3Convert: validated Bespin light layout (%d rows, %d direct lights, %d source IDs)\n",
+					layout.lights.Num( ), direct, layout.sources.Num( ) );
+}
+
 static void RefreshRetainedLighting( const idCmdArgs &args, const bspView_t &bsp, const idList<unsigned char> &source,
 									 bool grouped, bool bakeOnly, bool trimLights ) {
 	const char *inputStem  = args.Argv( 3 );
@@ -7348,6 +7393,7 @@ void Convert_f( const idCmdArgs &args ) {
 	const bool gridInfo	   = idStr::Icmp( args.Argv( 1 ), "grid-info" ) == 0;
 	const bool gridWrite   = idStr::Icmp( args.Argv( 1 ), "grid-write" ) == 0;
 	const bool lightRefresh = idStr::Icmp( args.Argv( 1 ), "light-refresh" ) == 0;
+	const bool layoutCheck	   = idStr::Icmp( args.Argv( 1 ), "light-layout-check" ) == 0;
 	const bool surfaceRefresh  = idStr::Icmp( args.Argv( 1 ), "surface-refresh" ) == 0;
 	const int  argc		  = args.Argc( );
 	const bool surfaceRefreshTriangles =
@@ -7395,7 +7441,7 @@ void Convert_f( const idCmdArgs &args ) {
 		( trimPoints || trimSpots || ( ( modelOnly || collision || scene || extract ) && argc == 5 ) ||
 		  ( scene && ( sceneArgc == 6 || ( sceneArgc == 7 && emitSurfaces ) ) ) || ( lightsInfo && argc == 3 ) ||
 		  ( fogInfo && argc == 4 ) || ( gridInfo && argc == 6 ) || ( gridWrite && argc == 5 ) ||
-		  ( lightRefresh && ( refreshTrimEnd == 5 || refreshTrim ) ) ||
+		  ( layoutCheck && argc == 4 ) || ( lightRefresh && ( refreshTrimEnd == 5 || refreshTrim ) ) ||
 		  ( surfaceRefresh && ( surfaceRefreshDepthEnd == 6 || surfaceRefreshDepth ) &&
 			( !surfaceRefreshTriangles || surfaceRefreshDepth || surfaceRefreshAreas ) ) );
 	if ( !validArgs ) {
@@ -7444,6 +7490,7 @@ void Convert_f( const idCmdArgs &args ) {
 		common->Printf( "q3Convert icarus-info <retail base directory> <logical IBI member>\n" );
 		common->Printf( "q3Convert icarus-translate <retail base directory> <logical IBI member> <output stem>\n" );
 		common->Printf( "q3Convert lights-info <OS BSP path>\n" );
+		common->Printf( "q3Convert light-layout-check <retail JK2 ffa_bespin BSP path> <JSON profile path>\n" );
 		common->Printf( "q3Convert surface-refresh <OS BSP path> <input stem> <output stem> <retail base directory> "
 						"[trim-depth <spacing> <reference depth>] [trim-area-sides] [trim-world-triangles]\n" );
 		common->Printf( "q3Convert light-refresh <OS BSP path> <input stem> <output stem> "
@@ -7458,7 +7505,8 @@ void Convert_f( const idCmdArgs &args ) {
 			"Writes q3convert assets under fs_savepath; source materials and gameplay require conversion.\n" );
 		return;
 	}
-	if ( !lightsInfo && !fogInfo && !gridInfo && !gridWrite && !idGameDirPolicy::IsPortableSegment( args.Argv( 4 ) ) ) {
+	if ( !lightsInfo && !fogInfo && !gridInfo && !gridWrite && !layoutCheck &&
+		 !idGameDirPolicy::IsPortableSegment( args.Argv( 4 ) ) ) {
 		common->Warning( "q3Convert: output stem must be one portable filename segment" );
 		return;
 	}
@@ -7500,6 +7548,10 @@ void Convert_f( const idCmdArgs &args ) {
 	}
 	if ( surfaceRefresh ) {
 		RefreshSurfaceLighting( args, bsp, bytes, surfaceRefreshDepth, surfaceRefreshAreas, surfaceRefreshTriangles );
+		return;
+	}
+	if ( layoutCheck ) {
+		CheckBespinLightLayout( args.Argv( 3 ), bsp, bytes, settings.geometry.limits );
 		return;
 	}
 	if ( lightRefresh ) {
