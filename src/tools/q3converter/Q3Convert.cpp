@@ -2832,6 +2832,86 @@ static void ExportRoq( const char *base, const char *member, const char *stem ) 
 					output.c_str( ), width, height, frames, rate, audioChunks );
 }
 
+static bool PublishCrawlFile( const idStr &output, const void *data, int length ) {
+	const idStr pending = output + ".pending";
+	bool		written;
+	{
+		idFileLocal file( fileSystem->OpenFileWrite( pending ) );
+		written = static_cast<idFile *>( file ) != NULL && file->Write( data, length ) == length && file->Sync( );
+	}
+	if ( !written || !fileSystem->PromoteFile( pending, output ) ) {
+		fileSystem->RemoveFileChecked( pending );
+		return false;
+	}
+	return true;
+}
+
+static void ExportJK2Crawl( const char *base ) {
+	static const char *const imageNames[]	= { "tc_engl", "tc_francais", "tc_deutsch", "tc_espanol", "tc_taiwanese" };
+	static const char *const languages[]	= { "english", "french", "german", "spanish", "taiwanese" };
+	static const char		 materialPath[] = "materials/q3convert/jk2_crawl.mtr";
+	static const char		 soundPath[]	= "sound/q3convert/jk2_crawl.sndshd";
+	static const char		 musicPath[]	= "sound/q3convert/jk2_crawl.wav";
+	static const char		 soundDecl[]   = "q3convert/jk2/crawl_music\n{\nglobal\nsound/q3convert/jk2_crawl.wav\n}\n";
+	const int				 languageCount = int( sizeof( imageNames ) / sizeof( imageNames[ 0 ] ) );
+	assetSet_t				 assets;
+	assetReference_t		 music;
+	if ( !OpenSources( base, assets ) || !assets.Find( "music/cinematic_1.mp3", music ) ) {
+		common->Warning( "q3Convert: missing JK2 opening crawl music" );
+		return;
+	}
+	idList<idStr> owned;
+	idStr		  materials;
+	bool		  success = true;
+	for ( int i = 0; i < languageCount && success; ++i ) {
+		const idStr		 member = idStr( "menu/video/" ) + imageNames[ i ] + ".tga";
+		assetReference_t image;
+		if ( !assets.Find( member, image ) ) {
+			success = i != 0;
+			continue;
+		}
+		const idStr				output = idStr( "textures/q3convert/jk2_crawl/" ) + imageNames[ i ] + ".tga";
+		idList<byte>			bytes;
+		idList<byte>			decoded;
+		int						width;
+		int						height;
+		imageDecodeDiagnostic_t diagnostic;
+		success = fileSystem->ReadFile( output, NULL ) < 0 && fileSystem->ReadFile( output + ".pending", NULL ) < 0 &&
+				  assets.Read( image, bytes, 16u * 1024u * 1024u ) &&
+				  R_DecodeTgaMemory( bytes.Ptr( ), bytes.Num( ), decoded, width, height, imageDecodeSettings_t( ),
+									 diagnostic ) &&
+				  PublishCrawlFile( output, bytes.Ptr( ), bytes.Num( ) );
+		if ( success ) {
+			owned.Append( output );
+			char declaration[ 256 ];
+			idStr::snPrintf(
+				declaration, sizeof( declaration ),
+				"q3convert/jk2/crawl/%s\n{\nnoShadows\nnoOverlays\n{\nblend blend\nmap %s\nclamp\nvertexColor\n}\n}\n",
+				languages[ i ], output.c_str( ) );
+			materials += declaration;
+			common->Printf( "q3Convert: crawl artwork %s (%dx%d)\n", languages[ i ], width, height );
+		}
+	}
+	const char *const declarations[]	 = { materialPath, soundPath };
+	const char *const declarationsText[] = { materials.c_str( ), soundDecl };
+	for ( int i = 0; i < 2 && success; ++i ) {
+		const idStr output = declarations[ i ];
+		success = fileSystem->ReadFile( output, NULL ) < 0 && fileSystem->ReadFile( output + ".pending", NULL ) < 0 &&
+				  PublishCrawlFile( output, declarationsText[ i ], int( strlen( declarationsText[ i ] ) ) );
+		if ( success ) {
+			owned.Append( output );
+		}
+	}
+	if ( success && ExportResolvedSound( assets, music, musicPath ) ) {
+		common->Printf( "q3Convert: exported JK2 opening crawl artwork and music\n" );
+		return;
+	}
+	for ( int i = 0; i < owned.Num( ); ++i ) {
+		fileSystem->RemoveFileChecked( owned[ i ] );
+	}
+	common->Warning( "q3Convert: JK2 crawl export failed; incomplete owned outputs removed" );
+}
+
 static void ExportIcarusSound( const char *base, const char *member, const char *stem ) {
 	if ( !idGameDirPolicy::IsPortableSegment( stem ) ) {
 		common->Warning( "q3Convert: invalid sound output stem" );
@@ -3334,6 +3414,10 @@ static void ProcAreaInfo( const idCmdArgs &args ) {
 }
 
 void Convert_f( const idCmdArgs &args ) {
+	if ( args.Argc( ) == 3 && idStr::Icmp( args.Argv( 1 ), "jk2-crawl" ) == 0 ) {
+		ExportJK2Crawl( args.Argv( 2 ) );
+		return;
+	}
 	if ( args.Argc( ) == 5 && idStr::Icmp( args.Argv( 1 ), "roq" ) == 0 ) {
 		ExportRoq( args.Argv( 2 ), args.Argv( 3 ), args.Argv( 4 ) );
 		return;
@@ -3451,6 +3535,7 @@ void Convert_f( const idCmdArgs &args ) {
 		common->Printf( "q3Convert shader-info <OS shader source path>\n" );
 		common->Printf( "q3Convert sound <retail base directory> <logical sample> <output stem>\n" );
 		common->Printf( "q3Convert roq <retail base directory> <video member> <output stem>\n" );
+		common->Printf( "q3Convert jk2-crawl <retail base directory>\n" );
 		common->Printf( "q3Convert skeletal-clip <retail base directory> <GLM member> <GLA member> <output stem> <clip "
 						"name> [root units/sec]\n" );
 		common->Printf( "q3Convert skeletal-anim <retail base directory> <GLM member> <GLA member> <output stem> "

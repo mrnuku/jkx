@@ -2106,8 +2106,11 @@ profiles where appropriate; no wholesale merge or unmeasured lighting reset.
   The native converter now validates and exports the opening RoQs. The
   Release fixture verified byte-identical 512×512 exports with 341 crawl
   frames and 436 bridge frames at 30 fps. Truncated and invalid headers
-  left no output. Crawl music and artwork, session playback and the
-  authored video instructions remain open.
+  left no output. The crawl exporter copies five installed language overlays
+  byte for byte, decodes the external score to 81.14 seconds of stereo PCM,
+  and generates native material and sound declarations. The Release fixture
+  verified rollback after a malformed overlay and preservation of an existing
+  bundle. Session playback and the authored video instructions remain open.
   Cinematic actor binding, timed holds, general task joins,
   mid-move restoration and skip behavior remain open, as do
   full Post startup, bridge audio and mid-move saves.
