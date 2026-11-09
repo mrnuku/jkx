@@ -1434,6 +1434,8 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 			entities.Find( index, "model2" ) == NULL && entities.Find( index, "usescript" ) == NULL &&
 			entities.Find( index, "endframe" ) == NULL;
 		const int navGoalSize = classname != NULL ? NavGoalSize( entities, *classname ) : 0;
+		const bool			  cinematic2Actor	 = index == 1283 || index == 1291 || index == 1296 || index == 1298 ||
+												   index == 1347 || index == 1348 || index == 1683;
 		const bool jan		   = classname != NULL && entities.Equal( *classname, "NPC_Jan" );
 		const bool			  kyle		  = classname != NULL && entities.Equal( *classname, "NPC_Kyle" );
 		const entityString_t *npcTarget	  = ( jan || kyle ) ? entities.Find( index, "NPC_targetname" ) : NULL;
@@ -1482,8 +1484,8 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 														entities.Equal( *pointName, trainIdentity->alias )
 													? trainIdentity
 													: NULL;
-		if ( !relay && !trigger && !usable && !door && !breakable && !jan && !cockpitKyle && !shuttleGuard &&
-			 additionalKey == 0 && !ambushGlass && !baseTripMine && !baseAmbushGuard && !coolantHurt &&
+		if ( !relay && !trigger && !usable && !door && !breakable && !jan && !cockpitKyle && !cinematic2Actor &&
+			 !shuttleGuard && additionalKey == 0 && !ambushGlass && !baseTripMine && !baseAmbushGuard && !coolantHurt &&
 			 !generatorHurt && !baseSecurityPanel && !baseSecurityOfficer && !emplaced && !refTag &&
 			 !cameraTrackCorner && !lookPoint && !cockpitSpeaker && !sourceBeam && beamTrain == NULL && !mouseSpawner &&
 			 !scriptedMover && !crystalMover && navGoalSize == 0 &&
@@ -1736,6 +1738,90 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 			runners.entries.Append( runner );
 			++shuttleGuardCount;
 			continue;
+		}
+		if ( cinematic2Actor ) {
+			const bool	kyleActor	  = index == 1283;
+			const bool	galakActor	  = index == 1298;
+			const char *expectedClass = kyleActor ? "NPC_Kyle" : ( galakActor ? "NPC_Galak" : "NPC_Imperial" );
+			if ( classname == NULL || !entities.Equal( *classname, expectedClass ) ) {
+				continue;
+			}
+			const char			 *alias		 = kyleActor	   ? "cinematic2_kyle"
+											   : galakActor	   ? "cinematic_galak"
+											   : index == 1347 ? "cinematic_officer1"
+											   : index == 1291 ? "cinematic_officer2"
+											   : index == 1296 ? "cinematic_officer3"
+											   : index == 1683 ? "cinematic_officer4"
+															   : "cinematic_officer5";
+			const char			 *definition = kyleActor	? "jkx_cinematic2_kyle"
+											   : galakActor ? "jkx_cinematic2_galak"
+															: "jkx_cinematic2_imperial";
+			const entityString_t *spawn		 = entities.Find( index, "spawnscript" );
+			if ( flags != ( galakActor ? 224 : 96 ) || count != 1 || runner.delay != 0 || runner.wait != 0 ||
+				 strcmp( runner.targetName, alias ) != 0 || callback[ 0 ] != '\0' ||
+				 runner.scriptTargetName[ 0 ] != '\0' || entities.Find( index, "origin" ) == NULL ||
+				 !RunnerText( entities, index, "NPC_targetname", runner.scriptTargetName,
+							  sizeof( runner.scriptTargetName ) ) ||
+				 strcmp( runner.scriptTargetName, alias ) != 0 ||
+				 !entities.Scalar( index, "angle", runner.actorYaw, found ) || !found ||
+				 ( kyleActor ? spawn == NULL || !entities.Equal( *spawn, "cinematics/cinematic2_start" )
+							 : spawn != NULL ) ||
+				 fileSystem->ReadFile( "def/jkx_cinematic2_actors.def", NULL ) <= 0 ||
+				 fileSystem->ReadFile( va( "models/q3convert/%s.md5mesh", definition ), NULL ) <= 0 ) {
+				common->Warning( "q3Convert: deferred cinematic2 actor %d (%s): source contract or asset bundle", index,
+								 alias );
+				continue;
+			}
+			if ( kyleActor ) {
+				idStr::Copynz( runner.sourceScript, "scripts/cinematics/cinematic2_start.ibi",
+							   sizeof( runner.sourceScript ) );
+				assetReference_t	reference;
+				icarusView_t		view;
+				icarusTranslation_t result = { };
+				icarusInstruction_t instruction;
+				icarusMember_t		target;
+				translated.Clear( false );
+				if ( !assets.Find( runner.sourceScript, reference ) || !assets.Read( reference, bytes, 1024 ) ||
+					 !view.Open( bytes.Ptr( ), bytes.Num( ) ) || view.Count( ) != 1 ||
+					 !view.ReadInstruction( icarusView_t::FIRST_INSTRUCTION, instruction ) ||
+					 instruction.opcode != 30 || instruction.flags != 0 || instruction.memberCount != 1 ||
+					 !view.ReadMember( instruction, 0, target ) || target.Text( ) == NULL ||
+					 strcmp( target.Text( ), "cinematic2_script" ) != 0 ||
+					 !WriteIcarusScript( view, "base_cinematic2_start", &translated, result ) ) {
+					common->Warning( "q3Convert: deferred cinematic2 Kyle spawn callback" );
+					continue;
+				}
+				const uint64_t scriptWork = uint64_t( bytes.Num( ) ) * 3;
+				const int	   length	  = translated.Length( );
+				if ( scriptWork > work || length > RUNNER_SCRIPT_LIMIT - runners.script.Length( ) ||
+					 runners.script.Write( translated.GetDataPtr( ), length ) != length ) {
+					return false;
+				}
+				work -= scriptWork;
+			}
+			idStr::Copynz( runner.actorSpawnDef, definition, sizeof( runner.actorSpawnDef ) );
+			runners.entries.Append( runner );
+			++cinematicActorCount;
+			continue;
+		}
+		if ( index == 40 && strcmp( runner.targetName, "cinematic2_spawner" ) == 0 &&
+			 strcmp( callback, "kejim_base/spawn_cin2_kyle" ) == 0 ) {
+			bool hasOfficer6 = false;
+			for ( int candidate = 0; candidate < entities.Count( ); ++candidate ) {
+				const uint64_t searchWork = uint64_t( entities.Entity( candidate )->pairCount ) + 1;
+				if ( searchWork > work ) {
+					return false;
+				}
+				work -= searchWork;
+				const entityString_t *target = entities.Find( candidate, "targetname" );
+				if ( target != NULL && entities.Equal( *target, "cinematic_officer6" ) ) {
+					hasOfficer6 = true;
+					break;
+				}
+			}
+			if ( !hasOfficer6 ) {
+				common->Warning( "q3Convert: retail cinematic2 spawner calls absent target cinematic_officer6" );
+			}
 		}
 		if ( jan || cockpitKyle ) {
 			const int  cinematic	= 32;
@@ -4539,7 +4625,7 @@ static bool ExportStaticMd3( const char *base, const char *member, const char *s
 
 static bool BindSkeletalMaterials( assetSet_t &assets, const glmView_t &mesh, const char *skinMember, const char *stem,
 								   uint64_t held, idList<idStr> &native, idList<const char *> &materials,
-								   idList<idStr> &owned, bool actorFill ) {
+								   idList<idStr> &owned, bool actorFill, const char *hiddenSurface ) {
 	assetReference_t		 reference;
 	idList<unsigned char>	 skinBytes;
 	idList<ravenSkinEntry_t> skin;
@@ -4573,8 +4659,11 @@ static bool BindSkeletalMaterials( assetSet_t &assets, const glmView_t &mesh, co
 		if ( !mesh.ReadSurface( i, surface ) ) {
 			return false;
 		}
+		materials[ i ] = NULL;
+		if ( hiddenSurface != NULL && idStr::Icmp( surface.name, hiddenSurface ) == 0 ) {
+			continue;
+		}
 		const char *shader = RavenSurfaceShader( surface, skin );
-		materials[ i ]	   = NULL;
 		if ( shader == NULL ) {
 			continue;
 		}
@@ -4684,7 +4773,7 @@ static bool ReadSkeletalAttachment( const glmView_t &mesh, const glaView_t &skel
 static void ExportSkeletal( const char *base, const char *meshMember, const char *skeletonMember, const char *stem,
 							const int *clip = NULL, const char *clipName = NULL, const char *skinMember = NULL,
 							float rootSpeed = 0.0f, bool actorFill = false, idList<idStr> *bundle = NULL,
-							skeletalAttachment_t *attachment = NULL ) {
+							skeletalAttachment_t *attachment = NULL, const char *hiddenSurface = NULL ) {
 	if ( stem != NULL && !idGameDirPolicy::IsPortableSegment( stem ) ) {
 		common->Warning( "q3Convert: invalid skeletal output stem" );
 		return;
@@ -4763,8 +4852,9 @@ static void ExportSkeletal( const char *base, const char *meshMember, const char
 	idList<idStr>		 nativeMaterials;
 	idList<const char *> materials;
 	const uint64_t		 held = uint64_t( meshBytes.NumAllocated( ) ) + skeletonBytes.NumAllocated( );
-	const bool bound   = skinMember == NULL || BindSkeletalMaterials( assets, mesh, skinMember, stem, held,
-																	  nativeMaterials, materials, owned, actorFill );
+	const bool			 bound =
+		skinMember == NULL || BindSkeletalMaterials( assets, mesh, skinMember, stem, held, nativeMaterials, materials,
+													 owned, actorFill, hiddenSurface );
 	bool	   written = false;
 	if ( bound ) {
 		idFileLocal file( fileSystem->OpenFileWrite( pending ) );
@@ -4867,6 +4957,66 @@ static void ExportJK2BridgeActors( const char *base ) {
 		fileSystem->RemoveFileChecked( owned[ i ] );
 	}
 	common->Warning( "q3Convert: JK2 bridge actor export failed; incomplete owned outputs removed" );
+}
+
+static void ExportJK2Cinematic2Actors( const char *base ) {
+	static const char *const kyle[]	 = { "STAND5", "TALKCOMM1", "TALKCOMM1START", "TALKCOMM1STOP", "WALK1", NULL };
+	static const char *const galak[] = { "STAND5",		 "BUTTON1", "STAND1", "TALKGESTURE11START", "TALKGESTURE11STOP",
+										 "TALKGESTURE2", NULL };
+	static const char *const imperial[]		 = { "STAND5", "STAND1", "STAND4", "CONSOLE1", "WALK1", NULL };
+	static const char *const names[]		 = { "kyle", "galak", "imperial" };
+	static const char *const *const clips[]	 = { kyle, galak, imperial };
+	const char *const				skeleton = "models/players/_humanoid/_humanoid.gla";
+	const idStr						output	 = "def/jkx_cinematic2_actors.def";
+	if ( fileSystem->ReadFile( output, NULL ) >= 0 || fileSystem->ReadFile( output + ".pending", NULL ) >= 0 ) {
+		common->Warning( "q3Convert: JK2 cinematic2 actor bundle already exists" );
+		return;
+	}
+	idList<idStr> owned;
+	idStr		  definitions;
+	bool		  success = true;
+	for ( int actor = 0; actor < 3 && success; ++actor ) {
+		const idStr stem		  = idStr( "jkx_cinematic2_" ) + names[ actor ];
+		const idStr source		  = idStr( "models/players/" ) + names[ actor ];
+		const idStr mesh		  = source + "/model.glm";
+		const idStr skin		  = source + "/model_default.skin";
+		const char *hiddenSurface = actor == 2 ? "l_arm_key" : NULL;
+		const int	beforeMesh	  = owned.Num( );
+		ExportSkeletal( base, mesh, skeleton, stem, NULL, NULL, skin, 0.0f, true, &owned, NULL, hiddenSurface );
+		success = owned.Num( ) > beforeMesh;
+		char declaration[ 512 ];
+		idStr::snPrintf( declaration, sizeof( declaration ),
+						 "model %s_model\n{\nmesh models/q3convert/%s.md5mesh\n"
+						 "channel torso ( *lower_lumbar )\nchannel legs ( *jkx_origin -*lower_lumbar )\n"
+						 "anim idle models/q3convert/%s_both_stand5.md5anim\n",
+						 stem.c_str( ), stem.c_str( ), stem.c_str( ) );
+		definitions += declaration;
+		for ( int i = 0; clips[ actor ][ i ] != NULL && success; ++i ) {
+			const idStr clip	 = idStr( "BOTH_" ) + clips[ actor ][ i ];
+			idStr		clipStem = stem + "_" + clip;
+			clipStem.ToLower( );
+			const int beforeClip = owned.Num( );
+			ExportSkeletal( base, mesh, skeleton, clipStem, NULL, clip, NULL, 0.0f, false, &owned );
+			success = owned.Num( ) > beforeClip;
+			idStr::snPrintf( declaration, sizeof( declaration ), "anim %s models/q3convert/%s.md5anim\n", clip.c_str( ),
+							 clipStem.c_str( ) );
+			definitions += declaration;
+		}
+		idStr::snPrintf( declaration, sizeof( declaration ),
+						 "}\nentityDef %s\n{\n\"inherit\" \"jkx_jan\"\n\"model\" \"%s_model\"\n"
+						 "\"cinematic\" \"1\"\n\"passive\" \"1\"\n\"big_monster\" \"1\"\n"
+						 "\"jkx_actor_fill_material\" \"1\"\n}\n",
+						 stem.c_str( ), stem.c_str( ) );
+		definitions += declaration;
+	}
+	if ( success && PublishGeneratedFile( output, definitions.c_str( ), definitions.Length( ) ) ) {
+		common->Printf( "q3Convert: exported JK2 cinematic2 Kyle, Galak and Imperial actors\n" );
+		return;
+	}
+	for ( int i = 0; i < owned.Num( ); ++i ) {
+		fileSystem->RemoveFileChecked( owned[ i ] );
+	}
+	common->Warning( "q3Convert: JK2 cinematic2 actor export failed; incomplete owned outputs removed" );
 }
 
 static void ExportJK2JanCrouch( const char *base ) {
@@ -5632,6 +5782,10 @@ void Convert_f( const idCmdArgs &args ) {
 		ExportJK2ShuttleGuards( args.Argv( 2 ) );
 		return;
 	}
+	if ( args.Argc( ) == 3 && idStr::Icmp( args.Argv( 1 ), "jk2-cinematic2-actors" ) == 0 ) {
+		ExportJK2Cinematic2Actors( args.Argv( 2 ) );
+		return;
+	}
 	if ( args.Argc( ) == 3 && idStr::Icmp( args.Argv( 1 ), "jk2-bridge-actors" ) == 0 ) {
 		ExportJK2BridgeActors( args.Argv( 2 ) );
 		return;
@@ -5771,6 +5925,7 @@ void Convert_f( const idCmdArgs &args ) {
 		common->Printf( "q3Convert sound <retail base directory> <logical sample> <output stem>\n" );
 		common->Printf( "q3Convert roq <retail base directory> <video member> <output stem>\n" );
 		common->Printf( "q3Convert jk2-crawl <retail base directory>\n" );
+		common->Printf( "q3Convert jk2-cinematic2-actors <retail base directory>\n" );
 		common->Printf( "q3Convert jk2-bridge-actors <retail base directory>\n" );
 		common->Printf( "q3Convert jk2-shuttle-guards <retail base directory>\n" );
 		common->Printf( "q3Convert jk2-base-security <retail base directory>\n" );

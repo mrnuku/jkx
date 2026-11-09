@@ -2,6 +2,11 @@ entityDef jkx_script_runner {
 	"spawnclass" "idTarget_JKXScriptRunner"
 }
 
+entityDef jkx_cinematic_actor_spawner {
+	"spawnclass" "idTarget_JKXCinematicSpawner"
+	"noclipmodel" "1"
+}
+
 entityDef jkx_relay {
 	"spawnclass" "idTarget_JKXRelay"
 }
