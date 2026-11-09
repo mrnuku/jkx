@@ -951,9 +951,11 @@ void idAI::Event_GetReachableEntityPosition( idEntity *ent ) {
 void idAI::Event_JKXHoldAnim( ) {
 	const idDeclModelDef *model		= animator.ModelDef( );
 	const idAnimBlend	 *animation = animator.CurrentAnim( ANIMCHANNEL_TORSO );
+	const int			  torsoJoints = model != NULL ? model->NumJointsOnChannel( ANIMCHANNEL_TORSO ) : 0;
+	const int			  legJoints	  = model != NULL ? model->NumJointsOnChannel( ANIMCHANNEL_LEGS ) : 0;
 	if ( gameLocal.world == NULL || gameLocal.isMultiplayer ||
 		 idStr::Icmp( gameLocal.world->spawnArgs.GetString( "jkx_title" ), "jk2" ) != 0 || model == NULL ||
-		 model->NumJointsOnChannel( ANIMCHANNEL_TORSO ) != animator.NumJoints( ) || animation == NULL ||
+		 torsoJoints <= 0 || torsoJoints + legJoints != animator.NumJoints( ) || animation == NULL ||
 		 animation->AnimNum( ) <= 0 || animation->NumFrames( ) <= 0 || !ScriptedBegin( false ) ) {
 		gameLocal.Warning( "JKX_ANIMATION_HOLD_UNAVAILABLE on '%s'", GetName( ) );
 		idThread::ReturnInt( 0 );
@@ -967,6 +969,9 @@ void idAI::Event_JKXHoldAnim( ) {
 	SetAnimState( ANIMCHANNEL_LEGS, "Wait_Frame" );
 	SetAnimState( ANIMCHANNEL_TORSO, "Torso_ScriptedAnim" );
 	DisableAnimState( ANIMCHANNEL_LEGS );
+	if ( legJoints > 0 ) {
+		animator.SetFrame( ANIMCHANNEL_LEGS, animNum, frame );
+	}
 	SetState( "Wait_ScriptedDone" );
 	PostState( "State_ScriptedStop" );
 	idThread::ReturnInt( 1 );
@@ -989,9 +994,9 @@ bool idAI::PlayJKXAnimation( const char *clip, bool upperOnly ) {
 		return false;
 	}
 	const int  torsoJoints = model->NumJointsOnChannel( ANIMCHANNEL_TORSO );
-	const bool valid	   = upperOnly ? torsoJoints > 0 && torsoJoints < animator.NumJoints( ) &&
-											 model->NumJointsOnChannel( ANIMCHANNEL_LEGS ) > 0
-									   : torsoJoints == animator.NumJoints( );
+	const int  legJoints   = model->NumJointsOnChannel( ANIMCHANNEL_LEGS );
+	const bool valid =
+		torsoJoints > 0 && torsoJoints + legJoints == animator.NumJoints( ) && ( !upperOnly || legJoints > 0 );
 	if ( !valid ) {
 		gameLocal.Warning( "JKX_ANIMATION_CHANNEL_INVALID on '%s' (clip '%s')", GetName( ), clip );
 		return false;
