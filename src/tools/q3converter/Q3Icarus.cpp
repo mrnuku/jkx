@@ -1398,6 +1398,28 @@ static const char *SingleNavGoalTask( const icarusView_t &script, const scriptBl
 	return ReadNavGoal( script, movement );
 }
 
+static bool FormatParameterNavGoal( const icarusView_t &script, const icarusInstruction_t &instruction,
+									char ( &line )[ 384 ], bool							   taskBody ) {
+	icarusMember_t getToken;
+	icarusMember_t type;
+	icarusMember_t parameter;
+	if ( instruction.flags != 0 || instruction.memberCount != 4 || !script.ReadMember( instruction, 1, getToken ) ||
+		 getToken.type != 36 || getToken.length != 4 || ReadU32( getToken.data ) != 0x42100000u ||
+		 !script.ReadMember( instruction, 2, type ) || type.type != 6 || type.length != 4 ||
+		 ReadU32( type.data ) != 0x40800000u || !script.ReadMember( instruction, 3, parameter ) ||
+		 parameter.Text( ) == NULL || !AsciiEqual( parameter.Text( ), "set_parm1" ) ) {
+		return false;
+	}
+	const int offset  = instruction.offset;
+	const int written = idStr::snPrintf(
+		line, sizeof( line ),
+		"\tif ( !owner ) { return%s; }\n"
+		"\tstring jkxNavGoal%d = owner.getKey( \"jkx_source_parm1\" );\n"
+		"\tif ( jkxNavGoal%d == \"\" || !jkxIcarusWaitForNavGoal( owner, jkxNavGoal%d ) ) { return%s; }\n",
+		taskBody ? " 0" : "", offset, offset, offset, taskBody ? " 0" : "" );
+	return written > 0 && written < int( sizeof( line ) );
+}
+
 static bool IsVoiceThenLoopTask( const icarusView_t &script, const scriptBlock_t &task ) {
 	icarusInstruction_t voice;
 	icarusInstruction_t loop;
@@ -1783,12 +1805,13 @@ static bool WriteIcarusBody( const icarusView_t &script, const char *stem, idFil
 			const bool navGoal = fieldName != NULL && AsciiEqual( fieldName, "set_navgoal" );
 			if ( navGoal ) {
 				const char *goal = ReadNavGoal( script, instruction );
-				if ( goal == NULL ) {
+				if ( goal != NULL ) {
+					idStr::snPrintf( line, sizeof( line ),
+									 "\tif ( !jkxIcarusWaitForNavGoal( owner, \"%s\" ) ) { return%s; }\n", goal,
+									 taskBody ? " 0" : "" );
+				} else if ( !FormatParameterNavGoal( script, instruction, line, taskBody ) ) {
 					return false;
 				}
-				idStr::snPrintf( line, sizeof( line ),
-								 "\tif ( !jkxIcarusWaitForNavGoal( owner, \"%s\" ) ) { return%s; }\n", goal,
-								 taskBody ? " 0" : "" );
 			} else if ( !FormatUseScriptSwitch( script, instruction, fieldName, line, taskBody ) &&
 						!FormatActorSet( script, instruction, fieldName, line, taskBody ) &&
 						!FormatBrushSet( script, instruction, fieldName, line, taskBody ) &&

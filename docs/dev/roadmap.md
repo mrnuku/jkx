@@ -2363,6 +2363,11 @@ area meshes are outside the current import path.
   a diagnostic position, and the actor chain remains incomplete. Relays 1042
   and 1043 reached their outputs but found no `ffield_runner1` or
   `ffield_runner2` receivers.
+  The retail `common/runnoshoot_guard` script now translates its string
+  `SET_PARM1` navgoal read into a native movement task. Release translation
+  confirmed that the joined task resolves the actor parameter and gates
+  continuation on arrival. The two actors still need spawn and use bindings
+  for `nav_cells2` and `nav_cells1` respectively.
   The installed crystal scripts translate their authored -128 and -64 unit
   offsets and switch the runner from disabled to its alternate callback.
   An isolated Release fixture verified disabled input, delayed rearming and
