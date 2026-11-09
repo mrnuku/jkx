@@ -651,6 +651,9 @@ void idDamagable::BecomeBroken( idEntity *activator ) {
 			return;
 		}
 		spawnArgs.SetBool( "jkx_broken", true );
+		if ( spawnArgs.GetString( "snd_jkx_break" )[ 0 ] != '\0' ) {
+			StartSound( "snd_jkx_break", SND_CHANNEL_ANY, 0, false, NULL );
+		}
 		fl.takedamage = false;
 		GetPhysics( )->SetContents( 0 );
 		GetPhysics( )->DisableClip( );

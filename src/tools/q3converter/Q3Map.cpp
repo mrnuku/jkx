@@ -1205,6 +1205,10 @@ bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, cons
 			} else if ( runner.breakable ) {
 				out.Text( "\"\n\"jkx_breakable\" \"1\"\n\"health\" \"" );
 				out.Integer( runner.breakableHealth );
+				if ( runner.breakableSound[ 0 ] != '\0' ) {
+					out.Text( "\"\n\"snd_jkx_break\" \"" );
+					out.Text( runner.breakableSound );
+				}
 				out.Text( "\"\n\"jkx_source_target\" \"" );
 				out.Text( runner.relayTarget );
 				if ( runner.breakableHeavy ) {
