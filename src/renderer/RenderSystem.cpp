@@ -1396,6 +1396,7 @@ BeginFrame
 */
 void idRenderSystemLocal::BeginFrame( int windowWidth, int windowHeight ) {
 	setBufferCommand_t	*cmd;
+	r_viewLightCount.SetInteger( 0 );
 
 	if ( !glConfig.isInitialized ) {
 		return;

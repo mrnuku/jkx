@@ -5007,6 +5007,11 @@ void	idConsoleLocal::Draw( bool forceFullScreen ) {
 	if ( showFPSMode == 2 || ( showFPSMode > 0 && sessLocal.IsMapSpawned() && !sessLocal.IsGUIActive() ) ) {
 		y = SCR_DrawFPS( 0 );
 	}
+	if ( com_showLightCount.GetBool( ) && sessLocal.IsMapSpawned( ) && !sessLocal.IsGUIActive( ) ) {
+		SCR_DrawTextRightAlign(
+			y, "%s",
+			va( common->GetLocalizedString( "#str_231545" ), cvarSystem->GetCVarInteger( "r_viewLightCount" ) ) );
+	}
 
 	if ( com_showFramePacing.GetInteger() > 0 ) {
 		y = SCR_DrawFramePacing( y );
