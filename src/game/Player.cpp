@@ -7241,7 +7241,8 @@ void idPlayer::Weapon_Usable( void ) {
 	if ( ( usercmd.buttons & BUTTON_ATTACK ) && !( oldButtons & BUTTON_ATTACK ) &&
 		 ( focused == NULL ||
 		   ( !focused->IsType( rvJKXEmplaced::Type ) &&
-			 ( !IsJK2ForceWorld( ) || focused->spawnArgs.GetString( "jkx_security_key" )[ 0 ] == '\0' ) ) ) ) {
+			 ( !IsJK2ForceWorld( ) || ( focused->spawnArgs.GetString( "jkx_security_key" )[ 0 ] == '\0' &&
+										!focused->spawnArgs.GetBool( "jkx_player_use_brush" ) ) ) ) ) ) {
 		focusEnt->ProcessEvent ( &EV_Activate, this  );
 
 		ClearFocus ( );
@@ -7396,8 +7397,8 @@ void idPlayer::UpdateWeapon( void ) {
 	if ( ( usercmd.buttons & BUTTON_USE ) && !( oldButtons & BUTTON_USE ) && !g_dragEntity.GetInteger( ) &&
 		 ( focusType == FOCUS_VEHICLE || focusType == FOCUS_USABLE_VEHICLE || focusType == FOCUS_USABLE ) &&
 		 focused != NULL && IsJK2ForceWorld( ) &&
-		 ( focused->IsType( rvJKXEmplaced::Type ) ||
-		   focused->spawnArgs.GetString( "jkx_security_key" )[ 0 ] != '\0' ) ) {
+		 ( focused->IsType( rvJKXEmplaced::Type ) || focused->spawnArgs.GetString( "jkx_security_key" )[ 0 ] != '\0' ||
+		   focused->spawnArgs.GetBool( "jkx_player_use_brush" ) ) ) {
 		focused->ProcessEvent( &EV_Activate, this );
 		ClearFocus( );
 		return;

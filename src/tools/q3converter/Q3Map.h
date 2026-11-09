@@ -83,7 +83,8 @@ struct mapScriptRunner_t {
 	bool  triggerUse;
 	bool  triggerNPCOnly;
 	bool			 triggerAnyActor;
-	bool			 triggerCoolantHurt;
+	int					 triggerHurtDamage;
+	bool				 triggerHurtPlayerOnly;
 	char  triggerNPCName[ 128 ];
 	bool  triggerCallback;
 	bool  emplacedGun;
@@ -101,6 +102,7 @@ struct mapScriptRunner_t {
 	float navGoalRadius;
 	bool  navGoalSolidOK;
 	int	  usableModel;
+	bool				 playerUseBrush;
 	bool  shaderFrames;
 	int	  shaderEndFrame;
 	bool  usableCallback;

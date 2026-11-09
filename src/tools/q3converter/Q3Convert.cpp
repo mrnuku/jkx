@@ -1468,8 +1468,10 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 				additionalKey = 4;
 			}
 		}
-		const bool coolantHurt = classname != NULL && entities.Equal( *classname, "trigger_hurt" ) &&
-								 pointName != NULL && entities.Equal( *pointName, "c_hurt" );
+		const bool sourceHurt  = classname != NULL && entities.Equal( *classname, "trigger_hurt" ) && pointName != NULL;
+		const bool coolantHurt = sourceHurt && entities.Equal( *pointName, "c_hurt" );
+		const bool generatorHurt =
+			sourceHurt && entities.Equal( *pointName, "gen_hurt" ) && ( index == 238 || index == 648 || index == 1054 );
 		const bool ambushGlass = index == 302 && classname != NULL && entities.Equal( *classname, "func_glass" );
 		const bool baseTripMine = index == 211 && classname != NULL && entities.Equal( *classname, "misc_trip_mine" ) &&
 								  pointName != NULL && entities.Equal( *pointName, "trip1" );
@@ -1482,9 +1484,10 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 													: NULL;
 		if ( !relay && !trigger && !usable && !door && !breakable && !jan && !cockpitKyle && !shuttleGuard &&
 			 additionalKey == 0 && !ambushGlass && !baseTripMine && !baseAmbushGuard && !coolantHurt &&
-			 !baseSecurityPanel && !baseSecurityOfficer && !emplaced && !refTag && !cameraTrackCorner && !lookPoint &&
-			 !cockpitSpeaker && !sourceBeam && beamTrain == NULL && !mouseSpawner && !scriptedMover && !crystalMover &&
-			 navGoalSize == 0 && ( classname == NULL || !entities.Equal( *classname, "target_scriptrunner" ) ) ) {
+			 !generatorHurt && !baseSecurityPanel && !baseSecurityOfficer && !emplaced && !refTag &&
+			 !cameraTrackCorner && !lookPoint && !cockpitSpeaker && !sourceBeam && beamTrain == NULL && !mouseSpawner &&
+			 !scriptedMover && !crystalMover && navGoalSize == 0 &&
+			 ( classname == NULL || !entities.Equal( *classname, "target_scriptrunner" ) ) ) {
 			continue;
 		}
 		if ( ++candidates > RUNNER_LIMIT ) {
@@ -2122,10 +2125,15 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 										  ( index == 164 && strcmp( runner.targetName, "laser_border2" ) == 0 ) ||
 										  ( index == 165 && strcmp( runner.targetName, "laser_border1" ) == 0 ) );
 			const int  breakableFlags = laserBreakable ? 1 : 32; // Raven INVINCIBLE or HEAVY_WEAP.
+			const bool generatorSwitch =
+				usable && index == 234 && flags == 64 && entities.Find( index, "target" ) != NULL;
+			const int usableFlags = generatorSwitch ? 64 : 1; // Raven PLAYER_USE or STARTOFF.
 			char modelName[ 32 ];
-			if ( ( int( flags ) & ~( door ? doorCrusher | doorLocked : ( breakable ? breakableFlags : 1 ) ) ) != 0 ||
+			if ( ( int( flags ) &
+				   ~( door ? doorCrusher | doorLocked : ( breakable ? breakableFlags : usableFlags ) ) ) != 0 ||
 				 ( frameStatic && flags != 0 ) || ( !usable && callback[ 0 ] != '\0' ) ||
-				 ( usable && runner.targetName[ 0 ] == '\0' && runner.scriptTargetName[ 0 ] == '\0' ) ||
+				 ( usable && !generatorSwitch && runner.targetName[ 0 ] == '\0' &&
+				   runner.scriptTargetName[ 0 ] == '\0' ) ||
 				 ( !scriptedMover && !hologram &&
 				   ( runner.origin[ 0 ] != 0 || runner.origin[ 1 ] != 0 || runner.origin[ 2 ] != 0 ) ) ||
 				 ( !breakable && entities.Find( index, "health" ) != NULL ) ||
@@ -2143,6 +2151,25 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 				continue;
 			}
 			runner.usableModel = int( modelIndex );
+			if ( generatorSwitch ) {
+				bspSurface_t surface;
+				bspShader_t	 shader;
+				if ( modelIndex != 78 || model.brushCount != 1 || model.surfaceCount != 1 ||
+					 !bsp.ReadSurface( model.firstSurface, surface ) || !bsp.ReadShader( surface.shader, shader ) ||
+					 idStr::Icmp( shader.name, "textures/kejim/keyport" ) != 0 || runner.wait != 0 ||
+					 runner.delay != 0 || callback[ 0 ] != '\0' || runner.targetName[ 0 ] != '\0' ||
+					 runner.scriptTargetName[ 0 ] != '\0' ||
+					 !RunnerText( entities, index, "target", runner.relayTarget, sizeof( runner.relayTarget ) ) ||
+					 strcmp( runner.relayTarget, "hurtbrushes_off" ) != 0 ||
+					 entities.Find( index, "target2" ) != NULL || entities.Find( index, "endframe" ) != NULL ) {
+					common->Warning( "q3Convert: deferred generator switch %d (unsupported source fields)", index );
+					continue;
+				}
+				runner.playerUseBrush = true;
+				runners.entries.Append( runner );
+				++usableCount;
+				continue;
+			}
 			if ( hologram ) {
 				const char *expectedShader = "textures/video/mon_mothma";
 				if ( hologramIdle ) {
@@ -2284,16 +2311,19 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 			}
 			runner.usableCallback = true;
 		}
-		if ( coolantHurt ) {
+		if ( coolantHurt || generatorHurt ) {
 			char  modelName[ 32 ];
 			float damage = 0.0f;
-			if ( flags != 0 || runner.delay != 0 || runner.wait != 1 || callback[ 0 ] != '\0' ||
+			const int	expectedDamage = coolantHurt ? 3 : ( index == 238 ? 20 : ( index == 648 ? 25 : 2 ) );
+			const float expectedWait   = generatorHurt && index == 648 ? 0.5f : 1.0f;
+			const int	expectedFlags  = generatorHurt ? 2 : 0; // Raven PLAYER_ONLY.
+			if ( flags != expectedFlags || runner.delay != 0 || runner.wait != expectedWait || callback[ 0 ] != '\0' ||
 				 runner.scriptTargetName[ 0 ] != '\0' || entities.Find( index, "origin" ) != NULL ||
 				 entities.Find( index, "target" ) != NULL || entities.Find( index, "noise" ) != NULL ||
 				 entities.Find( index, "NPC_targetname" ) != NULL || !entities.Scalar( index, "dmg", damage, found ) ||
-				 !found || damage != 3 || !RunnerText( entities, index, "model", modelName, sizeof( modelName ) ) ||
-				 modelName[ 0 ] != '*' ) {
-				common->Warning( "q3Convert: deferred coolant hazard %d (unsupported source fields)", index );
+				 !found || damage != expectedDamage ||
+				 !RunnerText( entities, index, "model", modelName, sizeof( modelName ) ) || modelName[ 0 ] != '*' ) {
+				common->Warning( "q3Convert: deferred campaign hazard %d (unsupported source fields)", index );
 				continue;
 			}
 			char	  *end;
@@ -2301,11 +2331,12 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 			bspModel_t model;
 			if ( modelIndex <= 0 || modelIndex >= bsp.RecordCount( LUMP_MODELS ) || *end != '\0' ||
 				 !bsp.ReadModel( int( modelIndex ), model ) || model.brushCount <= 0 ) {
-				common->Warning( "q3Convert: deferred coolant hazard %d (invalid brush model)", index );
+				common->Warning( "q3Convert: deferred campaign hazard %d (invalid brush model)", index );
 				continue;
 			}
 			runner.triggerModel		  = int( modelIndex );
-			runner.triggerCoolantHurt = true;
+			runner.triggerHurtDamage	 = expectedDamage;
+			runner.triggerHurtPlayerOnly = generatorHurt;
 			runners.entries.Append( runner );
 			++triggerCount;
 			continue;
@@ -3823,6 +3854,13 @@ static bool ResolveIcarusSound( const assetSet_t &assets, const char *sample, as
 }
 
 static bool WriteDecodedMp3( const idList<unsigned char> &bytes, idFile &file, uint64_t outputLimit ) {
+	int		  inputBytes = bytes.Num( );
+	const int id3v1Size	 = 128;
+	// Short Raven cues can end before minimp3's initial frame-sync window.
+	// Pass only audio bytes so the trailing ID3v1 tag cannot look like a bad frame.
+	if ( inputBytes >= id3v1Size && memcmp( bytes.Ptr( ) + inputBytes - id3v1Size, "TAG", 3 ) == 0 ) {
+		inputBytes -= id3v1Size;
+	}
 	const unsigned char blank[ 44 ] = { 0 };
 	if ( outputLimit < sizeof( blank ) || file.Write( blank, sizeof( blank ) ) != sizeof( blank ) ) {
 		return false;
@@ -3833,12 +3871,11 @@ static bool WriteDecodedMp3( const idList<unsigned char> &bytes, idFile &file, u
 	int			 channels = 0;
 	int			 rate	  = 0;
 	unsigned int pcmBytes = 0;
-	while ( offset < bytes.Num( ) ) {
+	while ( offset < inputBytes ) {
 		mp3dec_frame_info_t frame = { };
 		mp3d_sample_t		samples[ MINIMP3_MAX_SAMPLES_PER_FRAME ];
-		const int			frames =
-			mp3dec_decode_frame( &decoder, bytes.Ptr( ) + offset, bytes.Num( ) - offset, samples, &frame );
-		if ( frame.frame_bytes <= 0 || frame.frame_bytes > bytes.Num( ) - offset ) {
+		const int frames = mp3dec_decode_frame( &decoder, bytes.Ptr( ) + offset, inputBytes - offset, samples, &frame );
+		if ( frame.frame_bytes <= 0 || frame.frame_bytes > inputBytes - offset ) {
 			break;
 		}
 		offset += frame.frame_bytes;
