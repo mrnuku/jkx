@@ -1153,6 +1153,22 @@ static bool FormatBrushSet( const icarusView_t &script, const icarusInstruction_
 	return true;
 }
 
+static bool ReadZeroMoveAngles( const icarusView_t &script, const icarusInstruction_t &instruction ) {
+	icarusMember_t marker;
+	if ( instruction.memberCount != 8 || !script.ReadMember( instruction, 3, marker ) || marker.type != 14 ||
+		 marker.length != 4 || ReadU32( marker.data ) != 0x41600000u ) {
+		return false;
+	}
+	for ( int index = 4; index < 7; ++index ) {
+		icarusMember_t angle;
+		if ( !script.ReadMember( instruction, index, angle ) || angle.type != 6 || angle.length != 4 ||
+			 ( ReadU32( angle.data ) & 0x7fffffffu ) != 0 ) {
+			return false;
+		}
+	}
+	return true;
+}
+
 static int ReadMoveTagParameter( const icarusView_t &script, const icarusInstruction_t &instruction ) {
 	icarusMember_t getToken;
 	icarusMember_t stringToken;
@@ -1586,11 +1602,13 @@ static bool WriteIcarusBody( const icarusView_t &script, const char *stem, idFil
 			double		   seconds;
 			const int	   parameter   = ReadMoveTagParameter( script, instruction );
 			const int	   lookupIndex = parameter != 0 ? 4 : 2;
-			if ( ( instruction.memberCount != 4 && parameter == 0 ) || !script.ReadMember( instruction, 0, tagToken ) ||
-				 tagToken.type != 49 || tagToken.length != 4 || ReadU32( tagToken.data ) != 0x42440000u ||
-				 !script.ReadMember( instruction, lookupIndex, lookup ) || lookup.type != 6 ||
-				 ReadU32( lookup.data ) != 0x42580000u ||
-				 !WaitSeconds( script, instruction, lookupIndex + 1, seconds ) ) {
+			const bool	   zeroAngles	 = ReadZeroMoveAngles( script, instruction );
+			const int	   durationIndex = zeroAngles ? 7 : lookupIndex + 1;
+			if ( ( instruction.memberCount != 4 && parameter == 0 && !zeroAngles ) ||
+				 !script.ReadMember( instruction, 0, tagToken ) || tagToken.type != 49 || tagToken.length != 4 ||
+				 ReadU32( tagToken.data ) != 0x42440000u || !script.ReadMember( instruction, lookupIndex, lookup ) ||
+				 lookup.type != 6 || lookup.length != 4 || ReadU32( lookup.data ) != 0x42580000u ||
+				 !WaitSeconds( script, instruction, durationIndex, seconds ) ) {
 				return false;
 			}
 			const int milliseconds = int( seconds * 1000.0 + 0.5 );
@@ -1607,10 +1625,10 @@ static bool WriteIcarusBody( const icarusView_t &script, const char *stem, idFil
 					 tag.Text( )[ 0 ] == '\0' ) {
 					return false;
 				}
-				idStr::snPrintf(
-					line, sizeof( line ),
-					"\tif ( !owner.jkxMoveToTag( \"%s\", %d.%03d ) ) { return%s; }\n\tsys.waitFor( owner );\n",
-					tag.Text( ), milliseconds / 1000, milliseconds % 1000, taskBody ? " 0" : "" );
+				idStr::snPrintf( line, sizeof( line ),
+								 "\tif ( !owner.%s( \"%s\", %d.%03d ) ) { return%s; }\n\tsys.waitFor( owner );\n",
+								 zeroAngles ? "jkxMoveToTagZeroAngles" : "jkxMoveToTag", tag.Text( ),
+								 milliseconds / 1000, milliseconds % 1000, taskBody ? " 0" : "" );
 			}
 		} else if ( instruction.opcode == ICARUS_WAIT ) {
 			icarusMember_t name;
@@ -1839,6 +1857,7 @@ static bool WriteIcarusLinkedScript( const icarusView_t &script, const char *ste
 					   "scriptEvent void jkxUse( string target, string source );\n#endif\n"
 					   "#ifndef JKX_NATIVE_MOVER_EVENT\n#define JKX_NATIVE_MOVER_EVENT\n"
 					   "scriptEvent float jkxMoveToTag( string tag, float seconds );\n"
+					   "scriptEvent float jkxMoveToTagZeroAngles( string tag, float seconds );\n"
 					   "scriptEvent float jkxMoveToTagParameter( float parameter, float seconds );\n"
 					   "scriptEvent float jkxStartRoff( float clip );\n"
 					   "scriptEvent float jkxRoffStatus( float token );\n"

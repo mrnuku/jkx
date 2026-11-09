@@ -65,6 +65,7 @@ const idEventDef EV_DecelTime( "decelTime", "f" );
 const idEventDef EV_MoveTo( "moveTo", "e" );
 const idEventDef EV_MoveToPos( "moveToPos", "v" );
 const idEventDef EV_JKXMoveToTag( "jkxMoveToTag", "sf", 'd' );
+const idEventDef		EV_JKXMoveToTagZeroAngles( "jkxMoveToTagZeroAngles", "sf", 'd' );
 static const idEventDef EV_JKXStartRoff( "jkxStartRoff", "d", 'd' );
 static const idEventDef EV_JKXRoffStatus( "jkxRoffStatus", "d", 'd' );
 const idEventDef EV_JKXMoveToTagParameter( "jkxMoveToTagParameter", "df", 'd' );
@@ -120,6 +121,7 @@ CLASS_DECLARATION( idEntity, idMover )
 	EVENT( EV_MoveTo,				idMover::Event_MoveTo )
 	EVENT( EV_MoveToPos,			idMover::Event_MoveToPos )
 	EVENT( EV_JKXMoveToTag, idMover::Event_JKXMoveToTag )
+	EVENT( EV_JKXMoveToTagZeroAngles, idMover::Event_JKXMoveToTagZeroAngles )
 	EVENT( EV_JKXStartRoff, idMover::Event_JKXStartRoff )
 	EVENT( EV_JKXRoffStatus, idMover::Event_JKXRoffStatus )
 	EVENT( EV_JKXMoveToTagParameter, idMover::Event_JKXMoveToTagParameter )
@@ -1476,6 +1478,18 @@ void idMover::Event_JKXRoffStatus( int token ) {
 	} else {
 		idThread::ReturnInt( spawnArgs.GetBool( "jkx_roff_complete" ) ? 0 : -1 );
 	}
+}
+
+void idMover::Event_JKXMoveToTagZeroAngles( const char *tag, float seconds ) {
+	// The supported Raven form has an explicit identity orientation. An already
+	// aligned mover can use the native translation without a second callback.
+	if ( !GetPhysics( )->GetAxis( ).Compare( mat3_identity, 0.001f ) ) {
+		gameLocal.Warning( "JKX_MOVE_INVALID on '%s' (tag '%s', zero angles require an aligned mover)", GetName( ),
+						   tag );
+		idThread::ReturnInt( 0 );
+		return;
+	}
+	Event_JKXMoveToTag( tag, seconds );
 }
 
 void idMover::Event_JKXMoveToTag( const char *tag, float seconds ) {
