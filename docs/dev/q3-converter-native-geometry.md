@@ -97,5 +97,14 @@ attenuation follows the new radii.
 
 Targeted, protected and zero-contribution lights skip this pass. The log
 records how many point lights changed and how many rays were cast. A failed
-trace aborts scene export. This pass currently considers opaque world
-brushes. Projectors and other occluder types remain separate work.
+trace aborts scene export. This pass currently considers opaque world brushes.
+
+World export also accepts `trim-spots <spacing> <reference depth>` for
+spotlight depth, or `trim-lights` with the same arguments for both passes.
+Projector rays follow the authored aperture from a small distance past the
+apex. Any escape or invalid start preserves the original cap. The capped
+volume encloses all sampled hits plus a margin. When all rays meet the
+same BSP plane, the converter can use its normal to fit an oblique cap,
+provided the entire aperture stays within the original depth. Aim, aperture,
+origin and RGB are preserved. Side-plane trimming, surface emitters and
+additional occluder types remain open.

@@ -792,7 +792,8 @@ static bool ExportMap( const bspView_t &bsp, const unsigned char *sourceBytes, i
 					   bool withModel, const char *const *materials = NULL, int materialCount = 0,
 					   uint64_t extraHeld = 0, uint64_t remainingWork = 64u * 1024u * 1024u,
 					   uint64_t remainingOutput = 512u * 1024u * 1024u, const mapFog_t *fogs = NULL, int fogCount = 0,
-					   const sunLight_t *suns = NULL, int sunCount = 0, const pointTrimSettings_t *pointTrim = NULL ) {
+					   const sunLight_t *suns = NULL, int sunCount = 0, const lightRaySettings_t *pointTrim = NULL,
+					   const lightRaySettings_t *spotTrim = NULL ) {
 	entitySettings_t entitySettings;
 	entitySettings.limits.maximumReferences = remainingWork;
 	if ( extraHeld >= entitySettings.limits.memoryLimit ) {
@@ -842,6 +843,7 @@ static bool ExportMap( const bspView_t &bsp, const unsigned char *sourceBytes, i
 		settings.geometry.limits.maximumReferences -= lights.Diagnostic( ).references;
 		settings.retainedLights = &lights;
 		settings.pointTrim		= pointTrim;
+		settings.spotTrim		= spotTrim;
 	}
 	settings.entities	= &entities;
 	settings.surfaceSource = &bsp;
@@ -954,9 +956,9 @@ static bool ExportMap( const bspView_t &bsp, const unsigned char *sourceBytes, i
 			int( materialReport.error ), int( mapReport.error ), int( mapReport.geometry.error ),
 			int( entityReport.error ), int( modelReport.error ) );
 		if ( mapReport.failedLightEntity >= 0 ) {
-			common->Warning(
-				"q3Convert: point trim trace failed at source light %d (work limit, cancellation or invalid BSP)",
-				mapReport.failedLightEntity );
+			common->Warning( "q3Convert: light trim trace failed at source light %d (sample/work limit, cancellation "
+							 "or invalid BSP)",
+							 mapReport.failedLightEntity );
 		}
 		return false;
 	}
@@ -965,6 +967,11 @@ static bool ExportMap( const bspView_t &bsp, const unsigned char *sourceBytes, i
 	if ( pointTrim != NULL ) {
 		common->Printf( "q3Convert: trimmed %d point lights with %llu world-brush rays\n", mapReport.trimmedPointLights,
 						static_cast<unsigned long long>( mapReport.pointRays ) );
+	}
+	if ( spotTrim != NULL ) {
+		common->Printf( "q3Convert: trimmed %d spotlights (%d tilted caps) with %llu world-brush rays\n",
+						mapReport.trimmedSpotlights, mapReport.tiltedSpotlights,
+						static_cast<unsigned long long>( mapReport.spotlightRays ) );
 	}
 	if ( mapReport.structuralBrushes > 0 ) {
 		common->Printf( "q3Convert: reconstructed %d structural brushes from source BSP leaves\n",
@@ -1115,7 +1122,8 @@ static bool CollectSunLights( const shaderView_t &source, int shader, const bspM
 }
 
 static void ExportLitScene( const bspView_t &bsp, const unsigned char *bytes, int modelIndex, const char *stem,
-							const char *retailBase, const pointTrimSettings_t *pointTrim ) {
+							const char *retailBase, const lightRaySettings_t *pointTrim,
+							const lightRaySettings_t *spotTrim ) {
 	bspModel_t model;
 	if ( !bsp.ReadModel( modelIndex, model ) ) {
 		return;
@@ -1323,7 +1331,7 @@ static void ExportLitScene( const bspView_t &bsp, const unsigned char *bytes, in
 			remainingWork -= uint64_t( owned.Num( ) );
 			success =
 				ExportMap( bsp, bytes, modelIndex, stem, true, bindings.Ptr( ), bindings.Num( ), held, remainingWork,
-						   remainingOutput, fogs.Ptr( ), fogs.Num( ), suns.Ptr( ), suns.Num( ), pointTrim );
+						   remainingOutput, fogs.Ptr( ), fogs.Num( ), suns.Ptr( ), suns.Num( ), pointTrim, spotTrim );
 		}
 	}
 	if ( !success ) {
@@ -1354,13 +1362,16 @@ void Convert_f( const idCmdArgs &args ) {
 	const bool fogInfo	  = idStr::Icmp( args.Argv( 1 ), "fog-info" ) == 0;
 	const bool lightsInfo = idStr::Icmp( args.Argv( 1 ), "lights-info" ) == 0;
 	const int  argc		  = args.Argc( );
-	const bool trimPoints = scene && argc == 9 && idStr::Icmp( args.Argv( 6 ), "trim-points" ) == 0;
-	const bool validArgs  = trimPoints || ( ( modelOnly || collision || scene || extract ) && argc == 5 ) ||
-							( scene && argc == 6 ) || ( lightsInfo && argc == 3 ) || ( fogInfo && argc == 4 );
+	const bool trimOption = scene && argc == 9;
+	const bool trimBoth	  = trimOption && idStr::Icmp( args.Argv( 6 ), "trim-lights" ) == 0;
+	const bool trimPoints = trimBoth || ( trimOption && idStr::Icmp( args.Argv( 6 ), "trim-points" ) == 0 );
+	const bool trimSpots  = trimBoth || ( trimOption && idStr::Icmp( args.Argv( 6 ), "trim-spots" ) == 0 );
+	const bool validArgs = trimPoints || trimSpots || ( ( modelOnly || collision || scene || extract ) && argc == 5 ) ||
+						   ( scene && argc == 6 ) || ( lightsInfo && argc == 3 ) || ( fogInfo && argc == 4 );
 	if ( !validArgs ) {
 		common->Printf( "q3Convert model|collision|scene <OS BSP path> <model index> <output stem>\n" );
 		common->Printf( "q3Convert scene <OS BSP path> <model index> <output stem> <retail base directory> "
-						"[trim-points <spacing> <reference depth>]\n" );
+						"[trim-points|trim-spots|trim-lights <spacing> <reference depth>]\n" );
 		common->Printf( "q3Convert extract <OS PK3 path> <logical member> <output stem>\n" );
 		common->Printf( "q3Convert shader-info <OS shader source path>\n" );
 		common->Printf( "q3Convert lights-info <OS BSP path>\n" );
@@ -1468,19 +1479,20 @@ void Convert_f( const idCmdArgs &args ) {
 	}
 	if ( !modelOnly ) {
 		if ( scene && argc >= 6 ) {
-			pointTrimSettings_t trim;
-			if ( trimPoints ) {
+			lightRaySettings_t trim;
+			if ( trimPoints || trimSpots ) {
 				char *spacingEnd;
 				char *depthEnd;
 				trim.spacing		= strtod( args.Argv( 7 ), &spacingEnd );
 				trim.referenceDepth = strtod( args.Argv( 8 ), &depthEnd );
 				if ( model != 0 || *spacingEnd != '\0' || *depthEnd != '\0' || PointTrimSegments( trim ) == 0 ) {
-					common->Warning(
-						"q3Convert: trim-points requires model 0 and a positive grid of at most 51 segments per face" );
+					common->Warning( "q3Convert: light trimming requires model 0 and a positive grid of at most 51 "
+									 "segments per face" );
 					return;
 				}
 			}
-			ExportLitScene( bsp, bytes.Ptr( ), model, args.Argv( 4 ), args.Argv( 5 ), trimPoints ? &trim : NULL );
+			ExportLitScene( bsp, bytes.Ptr( ), model, args.Argv( 4 ), args.Argv( 5 ), trimPoints ? &trim : NULL,
+							trimSpots ? &trim : NULL );
 			return;
 		}
 		ExportMap( bsp, bytes.Ptr( ), model, args.Argv( 4 ), scene );

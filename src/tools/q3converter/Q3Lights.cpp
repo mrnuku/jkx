@@ -123,7 +123,148 @@ bool DecodeAmbientLight( const entityView_t &source, const bspModel_t &world, am
 	return true;
 }
 
-int PointTrimSegments( const pointTrimSettings_t &settings ) {
+lightProjector_t SpotlightProjector( const retainedLight_t &light ) {
+	lightProjector_t spot		= { };
+	const float		 x			= light.direction[ 0 ];
+	const float		 y			= light.direction[ 1 ];
+	const float		 z			= light.direction[ 2 ];
+	float			 right[ 3 ] = { y, -x, 0 };
+	if ( fabsf( z ) > 0.99f ) {
+		right[ 0 ] = -z;
+		right[ 1 ] = 0;
+		right[ 2 ] = x;
+	}
+	const float length = sqrtf( right[ 0 ] * right[ 0 ] + right[ 1 ] * right[ 1 ] + right[ 2 ] * right[ 2 ] );
+	for ( int axis = 0; axis < 3; ++axis ) {
+		right[ axis ]		   = right[ axis ] / length * light.targetRadius;
+		spot.origin[ axis ]	   = light.origin[ axis ];
+		spot.direction[ axis ] = light.direction[ axis ];
+		spot.target[ axis ]	   = light.targetVector[ axis ];
+		spot.right[ axis ]	   = right[ axis ];
+		spot.end[ axis ]	   = light.direction[ axis ] * light.nativeRadius;
+	}
+	spot.up[ 0 ]	 = right[ 1 ] * z - right[ 2 ] * y;
+	spot.up[ 1 ]	 = right[ 2 ] * x - right[ 0 ] * z;
+	spot.up[ 2 ]	 = right[ 0 ] * y - right[ 1 ] * x;
+	spot.targetDepth = light.targetDistance;
+	spot.farDepth	 = light.nativeRadius;
+	return spot;
+}
+
+static double ProjectorDot( const float a[ 3 ], const float b[ 3 ] ) {
+	return double( a[ 0 ] ) * b[ 0 ] + double( a[ 1 ] ) * b[ 1 ] + double( a[ 2 ] ) * b[ 2 ];
+}
+
+bool TrimProjectorDepth( const bspView_t &bsp, const bspModel_t &world, const lightRaySettings_t &settings,
+						 const bspSettings_t &limits, uint64_t &remainingWork, lightProjector_t &spot,
+						 projectorTrim_t &out ) {
+	out = projectorTrim_t( );
+	if ( !( settings.spacing > 0 && settings.spacing <= FLT_MAX && settings.referenceDepth > 0 &&
+			settings.referenceDepth <= FLT_MAX && spot.targetDepth > 0 && spot.nearDepth >= 0 ) ) {
+		return false;
+	}
+	const double rayStartDepth = fmax( 1, spot.nearDepth );
+	if ( spot.farDepth <= rayStartDepth ) {
+		return true;
+	}
+	const double expansion = fmax( rayStartDepth, settings.referenceDepth ) / spot.targetDepth;
+	const double width	   = sqrt( ProjectorDot( spot.right, spot.right ) ) * expansion * 2;
+	const double height	   = sqrt( ProjectorDot( spot.up, spot.up ) ) * expansion * 2;
+	const double columns   = fmax( 4, ceil( width / settings.spacing ) );
+	const double rows	   = fmax( 4, ceil( height / settings.spacing ) );
+	if ( columns > 127 || rows > 127 ) {
+		return false;
+	}
+	int				nx			= int( columns );
+	int				ny			= int( rows );
+	double			nearest		= spot.farDepth;
+	double			furthest	= 0;
+	int				commonPlane = -1;
+	bool			flat		= true;
+	projectorTrim_t result;
+	for ( int pass = 0; pass < 2; ++pass ) {
+		for ( int y = 0; y <= ny; ++y ) {
+			for ( int x = 0; x <= nx; ++x ) {
+				if ( pass == 1 && ( ( x | y ) & 1 ) == 0 ) {
+					continue;
+				}
+				const double u = ( 2.0 * x / nx - 1 ) / spot.targetDepth;
+				const double v = ( 2.0 * y / ny - 1 ) / spot.targetDepth;
+				double		 start[ 3 ];
+				double		 end[ 3 ];
+				for ( int axis = 0; axis < 3; ++axis ) {
+					const double ray = spot.direction[ axis ] + u * spot.right[ axis ] + v * spot.up[ axis ];
+					start[ axis ]	 = spot.origin[ axis ] + rayStartDepth * ray;
+					end[ axis ]		 = spot.origin[ axis ] + spot.farDepth * ray;
+				}
+				worldRay_t hit;
+				if ( !TraceWorldRay( bsp, world, start, end, limits, remainingWork, hit ) ) {
+					return false;
+				}
+				++result.rays;
+				if ( hit.brush < 0 || hit.startSolid || hit.fraction * ( spot.farDepth - rayStartDepth ) <= 0.01 ) {
+					out = result;
+					return true;
+				}
+				bspBrushSide_t side;
+				if ( !bsp.ReadBrushSide( hit.side, side ) ) {
+					return false;
+				}
+				if ( commonPlane < 0 ) {
+					commonPlane = side.plane;
+				}
+				flat			   = flat && commonPlane == side.plane;
+				const double depth = rayStartDepth + hit.fraction * ( spot.farDepth - rayStartDepth );
+				nearest			   = fmin( nearest, depth );
+				furthest		   = fmax( furthest, depth );
+			}
+		}
+		if ( furthest - nearest <= fmax( 16, furthest * 0.2 ) ) {
+			break;
+		}
+		nx *= 2;
+		ny *= 2;
+	}
+	double		 cap	 = fmin( spot.farDepth, furthest + 8 );
+	double		 nearCap = spot.nearDepth;
+	const float *normal	 = spot.direction;
+	float		 receiverNormal[ 3 ];
+	if ( flat ) {
+		bspPlane_t plane;
+		if ( !bsp.ReadPlane( commonPlane, plane ) ) {
+			return false;
+		}
+		const double length = sqrt( ProjectorDot( plane.normal, plane.normal ) );
+		const double scale	= ( ProjectorDot( plane.normal, spot.direction ) < 0 ? -1 : 1 ) / length;
+		for ( int axis = 0; axis < 3; ++axis ) {
+			receiverNormal[ axis ] = float( plane.normal[ axis ] * scale );
+		}
+		const double axial = ProjectorDot( receiverNormal, spot.direction );
+		const double lateral =
+			( fabs( ProjectorDot( receiverNormal, spot.right ) ) + fabs( ProjectorDot( receiverNormal, spot.up ) ) ) /
+			spot.targetDepth;
+		const double planeNear = ( axial + lateral ) * spot.nearDepth;
+		const double planeFar  = scale * ( plane.distance - ProjectorDot( plane.normal, spot.origin ) ) + 8;
+		if ( axial - lateral > 0.01 && planeFar > planeNear + 0.01 && planeFar <= ( axial - lateral ) * spot.farDepth &&
+			 planeFar / axial <= cap ) {
+			normal		  = receiverNormal;
+			cap			  = planeFar;
+			nearCap		  = planeNear;
+			result.tilted = axial < 0.9999;
+		}
+	}
+	result.trimmed = normal != spot.direction || cap < spot.farDepth - 0.01;
+	if ( result.trimmed ) {
+		for ( int axis = 0; axis < 3; ++axis ) {
+			spot.start[ axis ] = float( normal[ axis ] * nearCap );
+			spot.end[ axis ]   = float( normal[ axis ] * cap );
+		}
+	}
+	out = result;
+	return true;
+}
+
+int PointTrimSegments( const lightRaySettings_t &settings ) {
 	if ( !( settings.spacing > 0 && settings.spacing <= FLT_MAX && settings.referenceDepth > 0 &&
 			settings.referenceDepth <= FLT_MAX ) ) {
 		return 0;
@@ -133,7 +274,7 @@ int PointTrimSegments( const pointTrimSettings_t &settings ) {
 }
 
 bool TrimPointLight( const bspView_t &bsp, const bspModel_t &world, const retainedLight_t &light,
-					 const pointTrimSettings_t &settings, const bspSettings_t &limits, uint64_t &remainingWork,
+					 const lightRaySettings_t &settings, const bspSettings_t &limits, uint64_t &remainingWork,
 					 pointLightBounds_t &out ) {
 	out				   = pointLightBounds_t( );
 	const int segments = PointTrimSegments( settings );
