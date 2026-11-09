@@ -3735,11 +3735,13 @@ static void ExportJK2ShuttleGuards( const char *base ) {
 	idStr			  definitions = "model jkx_stormtrooper_model\n{\nmesh models/q3convert/jkx_stormtrooper.md5mesh\n"
 									"channel torso ( *lower_lumbar )\nchannel legs ( *jkx_origin -*lower_lumbar )\n";
 	const char *const clips[]	  = { "BOTH_STAND3", "BOTH_WALK1", "BOTH_RUN1", "BOTH_PAIN1", "BOTH_DEATH1" };
+	// The retail StormTrooper definition's final walkSpeed and runSpeed entries.
+	const float		  rootSpeeds[] = { 0.0f, 55.0f, 200.0f, 0.0f, 0.0f };
 	const char *const aliases[]	  = { "idle", "walk", "run", "pain", "death" };
 	for ( int i = 0; i < 5 && success; ++i ) {
 		const idStr clipStem   = idStr( stem ) + "_" + aliases[ i ];
 		const int	beforeClip = owned.Num( );
-		ExportSkeletal( base, mesh, skeleton, clipStem, NULL, clips[ i ], NULL, 0.0f, false, &owned );
+		ExportSkeletal( base, mesh, skeleton, clipStem, NULL, clips[ i ], NULL, rootSpeeds[ i ], false, &owned );
 		success = owned.Num( ) > beforeClip;
 		definitions += va( "anim %s models/q3convert/%s.md5anim\n", aliases[ i ], clipStem.c_str( ) );
 	}
