@@ -2200,6 +2200,74 @@ static void TestIcarusAttenuatedVoice( ) {
 		   "ICARUS attenuated voice changed task startup or duration-based join" );
 }
 
+static void TestIcarusNamedNavGoal( ) {
+	unsigned char	  bytes[ 256 ]	 = { 73, 66, 73, 0, 195, 245, 200, 63 };
+	const int		  opcodes[]		 = { 41, 26, 25, 42, 30, 23, 30 };
+	const int		  members[]		 = { 1, 2, 0, 1, 1, 1, 1 };
+	const char *const texts[]		 = { "patrol", "SET_NAVGOAL", "post", "patrol", "midway", "patrol", "arrived" };
+	int				  offset		 = 8;
+	int				  textIndex		 = 0;
+	int				  goalTextOffset = 0;
+	int				  waitTextOffset = 0;
+	int				  goalInstructionOffset = 0;
+	int				  waitInstructionOffset = 0;
+	for ( int i = 0; i < int( sizeof( opcodes ) / sizeof( opcodes[ 0 ] ) ); ++i ) {
+		if ( opcodes[ i ] == 26 ) {
+			goalInstructionOffset = offset;
+		} else if ( opcodes[ i ] == 23 ) {
+			waitInstructionOffset = offset;
+		}
+		PutInt( bytes + offset, opcodes[ i ] );
+		PutInt( bytes + offset + 4, members[ i ] );
+		offset += 9;
+		for ( int member = 0; member < members[ i ]; ++member ) {
+			const char *text   = texts[ textIndex++ ];
+			const int	length = int( strlen( text ) ) + 1;
+			PutInt( bytes + offset, 4 );
+			PutInt( bytes + offset + 4, length );
+			if ( opcodes[ i ] == 26 && member == 1 ) {
+				goalTextOffset = offset + 8;
+			} else if ( opcodes[ i ] == 23 ) {
+				waitTextOffset = offset + 8;
+			}
+			memcpy( bytes + offset + 8, text, length );
+			offset += 8 + length;
+		}
+	}
+	icarusView_t		view;
+	icarusTranslation_t translation;
+	testFile_t			output;
+	Check( view.Open( bytes, offset ) && WriteIcarusScript( view, "named_nav", &output, translation ),
+		   "ICARUS named movement did not translate" );
+	output.bytes.Append( 0 );
+	const char *script	= reinterpret_cast<const char *>( output.bytes.Ptr( ) );
+	const char *start	= strstr( script, "jkxNavStatus8 = owner.jkxStartNavGoal( \"post\" )" );
+	const char *midway	= strstr( script, "owner.jkxUse( \"midway\"" );
+	const char *join	= strstr( script, "jkxIcarusJoinNavGoal( owner, \"post\", jkxNavStatus8 )" );
+	const char *arrived = strstr( script, "owner.jkxUse( \"arrived\"" );
+	Check( start != NULL && midway != NULL && join != NULL && arrived != NULL && start < midway && midway < join &&
+			   join < arrived &&
+			   strstr( start + sizeof( "jkxNavStatus8 = owner.jkxStartNavGoal( \"post\" )" ) - 1,
+					   "owner.jkxStartNavGoal(" ) == NULL &&
+			   strstr( script, "thread jkx_" ) == NULL &&
+			   strstr( script, "if ( jkxNavStatus8 < 0 ) { return; }" ) != NULL &&
+			   strstr( script, "status = owner.jkxNavGoalStatus( goal )" ) != NULL &&
+			   strstr( script, "return status > 0;" ) != NULL,
+		   "ICARUS named movement must launch once, keep work between DO and WAIT, and gate continuation on arrival" );
+
+	memcpy( bytes + waitTextOffset, "unseen", sizeof( "unseen" ) );
+	testFile_t unknownWait;
+	Check( view.Open( bytes, offset ) && !WriteIcarusScript( view, "named_nav", &unknownWait, translation ) &&
+			   translation.offset == waitInstructionOffset && translation.opcode == 23,
+		   "unknown named movement WAIT did not report its source instruction" );
+	memcpy( bytes + waitTextOffset, "patrol", sizeof( "patrol" ) );
+	memcpy( bytes + goalTextOffset, "null", sizeof( "null" ) );
+	testFile_t invalidGoal;
+	Check( view.Open( bytes, offset ) && !WriteIcarusScript( view, "named_nav", &invalidGoal, translation ) &&
+			   translation.offset == goalInstructionOffset && translation.opcode == 26,
+		   "invalid named movement goal did not report its source instruction" );
+}
+
 static void TestIcarusViewTarget( ) {
 	unsigned char bytes[ 128 ] = { 73, 66, 73, 0, 195, 245, 200, 63 };
 	const char	 *fields[]	   = { "SET_VIEWTARGET", "SET_LOOK_TARGET" };
@@ -2596,6 +2664,7 @@ int main( int argc, char **argv ) {
 	TestGlaView( );
 	TestIcarusView( );
 	TestIcarusViewTarget( );
+	TestIcarusNamedNavGoal( );
 	TestIcarusYaw( );
 	TestIcarusActorFlags( );
 	TestIcarusAttenuatedVoice( );
