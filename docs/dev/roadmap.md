@@ -1939,6 +1939,12 @@ profiles where appropriate; no wholesale merge or unmeasured lighting reset.
   124 still defers at SET_SHADER_ANIM (byte 3560). The block_platform alias
   is absent from the retail entity lump. Normal turret damage, startup
   activation and companion riding remain open.
+  Converted animation stages now support per-entity frame selection alongside
+  their automatic clock. The Release renderer fixture verified 75 manual
+  stage evaluations across looping, frozen, one-shot and diffuse materials.
+  The retail startup commands address gen_pipe (source usable 116), whose
+  coolant stage uses a two-frame animMap. Binding its script-only alias,
+  initial frame range and native ICARUS events remains open.
   A fresh Post export with jk2-runners compiled with shadowOpt 1 and
   bound both retail lift trigger scripts. In an isolated Release smoke,
   Kyle was positioned at (728, -480, 4) on the platform and the test
