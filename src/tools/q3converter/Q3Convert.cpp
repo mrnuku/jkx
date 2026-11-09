@@ -1075,10 +1075,9 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 		if ( usable || door || breakable ) {
 			char modelName[ 32 ];
 			if ( ( int( flags ) & ~( door ? doorCrusher | doorLocked : ( breakable ? 32 : 1 ) ) ) != 0 ||
-				 callback[ 0 ] != '\0' ||
+				 ( !usable && callback[ 0 ] != '\0' ) ||
 				 ( usable && runner.targetName[ 0 ] == '\0' && runner.scriptTargetName[ 0 ] == '\0' ) ||
 				 runner.origin[ 0 ] != 0 || runner.origin[ 1 ] != 0 || runner.origin[ 2 ] != 0 ||
-				 ( usable && entities.Find( index, "target" ) != NULL ) ||
 				 ( !breakable && entities.Find( index, "health" ) != NULL ) ||
 				 !RunnerText( entities, index, "model", modelName, sizeof( modelName ) ) || modelName[ 0 ] != '*' ) {
 				common->Warning( "q3Convert: deferred usable entity %d (unsupported source fields)", index );
@@ -1099,6 +1098,15 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 				if ( !entities.Scalar( index, "endframe", endFrame, found ) ||
 					 !( endFrame >= 0 && endFrame <= 65535 ) || endFrame != float( int( endFrame ) ) ) {
 					common->Warning( "q3Convert: deferred usable entity %d (invalid shader end frame)", index );
+					continue;
+				}
+				if ( !RunnerText( entities, index, "target", runner.relayTarget, sizeof( runner.relayTarget ) ) ||
+					 ( ( callback[ 0 ] != '\0' || runner.relayTarget[ 0 ] != '\0' ) &&
+					   ( endFrame == 0 || runner.delay != 0 || runner.wait != 0 ||
+						 entities.Find( index, "target2" ) != NULL ||
+						 entities.Find( index, "deathscript" ) != NULL ) ) ) {
+					common->Warning( "q3Convert: deferred usable entity %d (unsupported callback or output fields)",
+									 index );
 					continue;
 				}
 				runner.shaderFrames	  = true;
@@ -1180,9 +1188,12 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 					}
 				}
 			}
-			runners.entries.Append( runner );
-			++usableCount;
-			continue;
+			if ( !usable || callback[ 0 ] == '\0' ) {
+				runners.entries.Append( runner );
+				++usableCount;
+				continue;
+			}
+			runner.usableCallback = true;
 		}
 		if ( trigger ) {
 			const int  playerOnly	= 1;
@@ -1313,6 +1324,8 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 			++relayCount;
 		} else if ( trigger ) {
 			++triggerCount;
+		} else if ( runner.usableCallback ) {
+			++usableCount;
 		} else {
 			runner.count = int( count );
 		}

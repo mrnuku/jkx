@@ -69,6 +69,9 @@ def fixture(second: str = "textures/fixture/cutout", third: str = "TEXTURES/FIXT
                     b'{"classname" "func_usable" "model" "*1" "targetname" "panel"}\n'
                     b'{"classname" "func_usable" "model" "*1" "targetname" "panel" "spawnflags" "1"}\n'
                     b'{"classname" "func_usable" "model" "*1" "script_targetname" "fixture_pipe" "endframe" "2"}\n'
+                    b'{"classname" "func_usable" "model" "*5" "targetname" "fixture_code_panel" '
+                    b'"usescript" "fixture/code_panel" "target" "fixture_code_display" "endframe" "1"}\n'
+                    b'{"classname" "func_usable" "model" "*5" "targetname" "fixture_code_display" "endframe" "1"}\n'
                     b'{"classname" "target_scriptrunner" "targetname" "door_opening" "usescript" "fixture/door_opening"}\n'
                     b'{"classname" "target_scriptrunner" "targetname" "door_opened" "usescript" "fixture/door_opened"}\n'
                     b'{"classname" "target_scriptrunner" "targetname" "door_closed" "usescript" "fixture/door_closed"}\n'
@@ -129,6 +132,7 @@ def fixture(second: str = "textures/fixture/cutout", third: str = "TEXTURES/FIXT
         boxes.append(((88, 72, 24), (104, 104, 48)))
         boxes.append(((-112, 64, 0), (-48, 112, 96)))
         boxes.append(((80, -112, 0), (112, -88, 48)))
+        boxes.append(((80, 24, 24), (112, 48, 88)))
     planes = []
     sides = []
     brushes = []
@@ -155,13 +159,14 @@ def fixture(second: str = "textures/fixture/cutout", third: str = "TEXTURES/FIXT
     lumps[2] = b"".join(planes)
     lumps[8] = b"".join(brushes)
     lumps[9] = b"".join(sides)
-    world_brushes = len(brushes) - 4 * int(runner_entities)
+    world_brushes = len(brushes) - 5 * int(runner_entities)
     lumps[7] = struct.pack("<6f4i", -144, -144, -16, 144, 144, 144, 0, 4, 0, world_brushes)
     if runner_entities:
         lumps[7] += struct.pack("<6f4i", -48, -48, 24, 48, 48, 112, 0, 1, world_brushes, 1)
         lumps[7] += struct.pack("<6f4i", 88, 72, 24, 104, 104, 48, 0, 1, world_brushes + 1, 1)
         lumps[7] += struct.pack("<6f4i", -112, 64, 0, -48, 112, 96, 0, 0, world_brushes + 2, 1)
         lumps[7] += struct.pack("<6f4i", 80, -112, 0, 112, -88, 48, 0, 1, world_brushes + 3, 1)
+        lumps[7] += struct.pack("<6f4i", 80, 24, 24, 112, 48, 88, 0, 1, world_brushes + 4, 1)
     header = bytearray(b"RBSP" + struct.pack("<i", 1) + b"\0"*144)
     offset = len(header)
     for i, data in enumerate(lumps):
@@ -326,6 +331,8 @@ def main() -> int:
                          struct.pack("<IIB", 25, 0, 0))
         archive.writestr("scripts/fixture/level_start.ibi", b"IBI\0" + struct.pack("<f", 1.57) +
                          string_block(29, "JKX_AUTHORED_LEVEL_START"))
+        archive.writestr("scripts/fixture/code_panel.ibi", b"IBI\0" + struct.pack("<f", 1.57) +
+                         string_block(26, "fixture_code_uses", "+1"))
         message = b"counter fixture\0"
         archive.writestr("scripts/fixture/counter.ibi", b"IBI\0" + struct.pack("<f", 1.57) +
                          struct.pack("<IIBIIf", 43, 2, 0, 6, 4, 6)
@@ -614,6 +621,11 @@ def main() -> int:
     pipe = re.search(r'"name" "(q3_usable_\d+)"([^}]*"jkx_source_script_targetname" "fixture_pipe"[^}]*)}', runner_text)
     if pipe is None or '"jkx_anim_end" "2"' not in pipe[2] or '"shaderParm8" "1"' not in pipe[2]:
         raise AssertionError("The script-only usable lost its shader frame state")
+    code_panel = re.search(r'"name" "(q3_usable_\d+)"([^}]*"jkx_source_targetname" "fixture_code_panel"[^}]*)}', runner_text)
+    code_display = re.search(r'"name" "(q3_usable_\d+)"([^}]*"jkx_source_targetname" "fixture_code_display"[^}]*)}', runner_text)
+    if (code_panel is None or code_display is None or '"jkx_function" "jkx_icarus_runner_' not in code_panel[2]
+            or '"jkx_source_target" "fixture_code_display"' not in code_panel[2]):
+        raise AssertionError("The usable panel lost its callback or display output")
     if len(usable) != 3 or {state for _, state in usable} != {"0", "1"}:
         raise AssertionError("The paired usable brush states did not share a native render model")
     if not (game / "models/q3convert/q3_bound_runners_b1.lwo").is_file():
@@ -975,6 +987,21 @@ void main() {{
         npc.getFloatKey("earRange") == 256 && npc.getFloatKey("jkx_attack_accuracy") == 4) {{
         sys.println("JKX_ICARUS_ACTOR_SET_APPLIED");
     }}
+    entity panel = sys.getEntity("{code_panel[1]}");
+    entity display = sys.getEntity("{code_display[1]}");
+    if ($player1.jkxFloatVar("fixture_code_uses", 0, 0)) {{
+        $player1.jkxUse("fixture_code_panel", "fixture:code_panel");
+        sys.waitFrame();
+        if (panel.getShaderParm(9) == 1 && display.getShaderParm(9) == 1 &&
+            $player1.jkxGetFloatVar("fixture_code_uses") == 1) {{
+            $player1.jkxUse("fixture_code_panel", "fixture:code_panel");
+            sys.waitFrame();
+            if (panel.getShaderParm(9) == 0 && display.getShaderParm(9) == 0 &&
+                !panel.isHidden() && !display.isHidden() && $player1.jkxGetFloatVar("fixture_code_uses") == 2) {{
+                sys.println("JKX_CODE_PANEL_CALLBACK_AND_OUTPUT");
+            }}
+        }}
+    }}
     npc.setOrigin('80 -64 3');
     entity jkxRoutedActor = sys.getEntity("jkx_fixture_routed_actor");
     float jkxRouteStatus = jkxRoutedActor.jkxStartNavGoal("leave_lift");
@@ -1046,6 +1073,8 @@ void main() {{
     route_events = ("JKX_NAVGOAL_ROUTE_STARTED", "JKX_NAVGOAL_ROUTE_ARRIVED")
     if [line for line in lines if line in route_events] != list(route_events):
         raise AssertionError("The native actor did not walk its compiled AAS route to the Raven navgoal")
+    if "JKX_CODE_PANEL_CALLBACK_AND_OUTPUT" not in lines:
+        raise AssertionError("The native code panel did not run its callback and cycle its output")
     if "JKX_ICARUS_ACTOR_SET_APPLIED" not in lines:
         raise AssertionError("Translated actor state did not apply native health and combat controls")
     if not re.search(r"Saved 'Checkpoint[01]'", trigger_log, re.I):

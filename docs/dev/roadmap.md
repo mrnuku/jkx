@@ -1958,8 +1958,13 @@ profiles where appropriate; no wholesale merge or unmeasured lighting reset.
   the affected actor. The Release fixture verified that Jan's authored aim
   value of 4 selects 4 degrees of spread. Retail shot behavior remains
   unverified. Campaign preparation now reaches SET_FORCE_JUMP_LEVEL
-  (byte 42) in startup entity 124. Code-panel activation callbacks remain
-  open. The exporter carries the authored
+  (byte 42) in startup entity 124. Frame-enabled usable brushes now run
+  translated activation callbacks and dispatch their linked output. The
+  Release fixture activated a panel twice and verified callback counts,
+  frame advance and wrap on the panel and display, and unchanged visibility.
+  The Post preparation pass admitted all nine retail code panels and counted
+  136 converted toggled brushes. The retail puzzle still needs a playthrough.
+  The exporter carries the authored
   player-start target in JK2 campaign scenes. Post source start 413 targets
   level_start and Base start 313 targets introscript. The native player
   start dispatches the converted alias through its normal queued spawn event,
