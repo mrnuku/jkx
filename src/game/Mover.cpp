@@ -65,6 +65,7 @@ const idEventDef EV_DecelTime( "decelTime", "f" );
 const idEventDef EV_MoveTo( "moveTo", "e" );
 const idEventDef EV_MoveToPos( "moveToPos", "v" );
 const idEventDef EV_JKXMoveToTag( "jkxMoveToTag", "sf", 'd' );
+const idEventDef EV_JKXMoveToTagParameter( "jkxMoveToTagParameter", "df", 'd' );
 const idEventDef EV_Move( "move", "ff" );
 const idEventDef EV_MoveAccelerateTo( "accelTo", "ff" );
 const idEventDef EV_MoveDecelerateTo( "decelTo", "ff" );
@@ -117,6 +118,7 @@ CLASS_DECLARATION( idEntity, idMover )
 	EVENT( EV_MoveTo,				idMover::Event_MoveTo )
 	EVENT( EV_MoveToPos,			idMover::Event_MoveToPos )
 	EVENT( EV_JKXMoveToTag, idMover::Event_JKXMoveToTag )
+	EVENT( EV_JKXMoveToTagParameter, idMover::Event_JKXMoveToTagParameter )
 	EVENT( EV_Move,					idMover::Event_MoveDir )
 	EVENT( EV_MoveAccelerateTo,		idMover::Event_MoveAccelerateTo )
 	EVENT( EV_MoveDecelerateTo,		idMover::Event_MoveDecelerateTo )
@@ -1378,6 +1380,20 @@ idMover::Event_MoveToPos
 */
 void idMover::Event_MoveToPos( idVec3 &pos ) {
 	MoveToPos( pos );
+}
+
+void idMover::Event_JKXMoveToTagParameter( int parameter, float seconds ) {
+	if ( parameter < 1 || parameter > 16 ) {
+		idThread::ReturnInt( 0 );
+		return;
+	}
+	const char *tag = spawnArgs.GetString( va( "jkx_source_parm%d", parameter ) );
+	if ( tag[ 0 ] == '\0' ) {
+		gameLocal.Warning( "JKX_MOVE_PARAMETER_MISSING on '%s' (parm %d)", GetName( ), parameter );
+		idThread::ReturnInt( 0 );
+		return;
+	}
+	Event_JKXMoveToTag( tag, seconds );
 }
 
 void idMover::Event_JKXMoveToTag( const char *tag, float seconds ) {
