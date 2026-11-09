@@ -5,6 +5,7 @@
 #include "src/tools/q3converter/Q3Entities.h"
 #include "src/tools/q3converter/Q3Lights.h"
 #include "src/tools/q3converter/Q3Icarus.h"
+#include "src/tools/q3converter/Q3Skeletal.h"
 #include "src/tools/q3converter/Q3Shader.h"
 #include "src/tools/q3converter/Q3Surface.h"
 #include "src/tools/q3converter/RavenFlags.h"
@@ -1628,7 +1629,80 @@ static int InspectIcarus( const char *name ) {
 	return 0;
 }
 
+static void TestGlaView( ) {
+	unsigned char data[ 293 ] = { };
+	PutInt( data, 0x41474c32 );
+	PutInt( data + 4, 6 );
+	PutFloat( data + 72, 1.0f );
+	PutInt( data + 76, 1 );
+	PutInt( data + 80, 276 );
+	PutInt( data + 84, 1 );
+	PutInt( data + 88, 279 );
+	PutInt( data + 92, 104 );
+	PutInt( data + 96, sizeof( data ) );
+	PutInt( data + 100, 4 );
+	memcpy( data + 104, "root", 5 );
+	PutInt( data + 172, -1 );
+	for ( int row = 0; row < 3; ++row ) {
+		PutFloat( data + 176 + row * 20, 1.0f );
+		PutFloat( data + 224 + row * 20, 1.0f );
+	}
+	const unsigned int values[] = { 49149, 32766, 32766, 32766, 32832, 32768, 32768 };
+	for ( int i = 0; i < 7; ++i ) {
+		data[ 279 + i * 2 ] = static_cast<unsigned char>( values[ i ] );
+		data[ 280 + i * 2 ] = static_cast<unsigned char>( values[ i ] >> 8 );
+	}
+	glaView_t view;
+	glaBone_t bone;
+	glaPose_t pose;
+	Check( view.Open( data, sizeof( data ) ) && view.BoneCount( ) == 1 && view.FrameCount( ) == 1 &&
+			   view.ReadBone( 0, bone ) && strcmp( bone.name, "root" ) == 0 && bone.parent == -1 &&
+			   view.ReadLocalPose( 0, 0, pose ) && pose.rotation[ 0 ] == 1.0f && pose.translation[ 0 ] == 1.0f,
+		   "valid GLA skeleton or compressed pose was rejected" );
+	bspSettings_t limits;
+	limits.maximumReferences = 0;
+	Check( !view.Open( data, sizeof( data ), limits ) && view.BoneCount( ) == 0 && !view.ReadLocalPose( 0, 0, pose ),
+		   "GLA work limit exposed stale data" );
+	limits			 = bspSettings_t( );
+	limits.cancelled = []( void * ) -> bool {
+		return true;
+	};
+	Check( !view.Open( data, sizeof( data ), limits ), "GLA cancellation ignored" );
+	data[ 276 ] = 1;
+	Check( !view.Open( data, sizeof( data ) ), "GLA pose index outside its pool accepted" );
+	data[ 276 ] = 0;
+	PutInt( data + 172, 0 );
+	Check( !view.Open( data, sizeof( data ) ), "GLA self-parent accepted" );
+	PutInt( data + 172, -1 );
+	data[ 279 ] = 0;
+	data[ 280 ] = 0;
+	Check( !view.Open( data, sizeof( data ) ), "GLA invalid compressed quaternion accepted" );
+}
+
+static int InspectGla( const char *name ) {
+	FILE *file = fopen( name, "rb" );
+	if ( file == NULL ) {
+		return 2;
+	}
+	const int			  limit = 64 * 1024 * 1024;
+	idList<unsigned char> bytes;
+	bytes.SetNum( limit + 1 );
+	const int  length	 = int( fread( bytes.Ptr( ), 1, size_t( bytes.Num( ) ), file ) );
+	const bool readError = ferror( file ) != 0;
+	fclose( file );
+	glaView_t view;
+	if ( readError || length > limit || !view.Open( bytes.Ptr( ), length ) ) {
+		fprintf( stderr, "Invalid GLA skeleton or frame pool\n" );
+		return 1;
+	}
+	printf( "GLA: %d bones, %d frames\n", view.BoneCount( ), view.FrameCount( ) );
+	return 0;
+}
+
 int main( int argc, char **argv ) {
+	if ( argc == 3 && strcmp( argv[ 1 ], "--gla" ) == 0 ) {
+		return InspectGla( argv[ 2 ] );
+	}
 	if ( argc == 3 && strcmp( argv[ 1 ], "--icarus" ) == 0 ) {
 		return InspectIcarus( argv[ 2 ] );
 	}
@@ -1644,6 +1718,7 @@ int main( int argc, char **argv ) {
 	if ( argc == 3 && strcmp( argv[ 1 ], "--lights" ) == 0 ) {
 		return InspectFile( argv[ 2 ], false, false, true );
 	}
+	TestGlaView( );
 	TestIcarusView( );
 	TestValidAndRetainedLighting( );
 	TestMalformedDirectory( );
