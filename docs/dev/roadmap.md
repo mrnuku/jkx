@@ -2210,7 +2210,9 @@ area meshes are outside the current import path.
   `machine2` and emitted both parameter-selected moves. The retail model now
   exports with its premultiplied containment glass and additive overlay.
   Native ambient shading approximates Raven's vertex lighting on that stage.
-  In-game movement through the retail machine controls remains open.
+  A Release retail-map diagnostic activated `machine2` directly and verified
+  both authored endpoint positions. Normal interaction, beam effects and
+  machine-break progression remain open.
   A Release fixture for the ambush's held-fire command verified native
   projectile damage without enemy acquisition and confirmed that firing stops
   on release. Movement-facing translation is covered offline. The authored
