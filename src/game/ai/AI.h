@@ -968,7 +968,8 @@ public:
 public:
 	void ScriptedMove( idEntity *destEnt, float minDist, bool endWithIdle, bool allowJKXLift = false );
 	void					ScriptedFace					( idEntity* faceEnt, bool endWithIdle );
-	void					ScriptedAnim					( const char* animname, int blendFrames, bool loop, bool endWithIdle );
+	void ScriptedAnim( const char *animname, int blendFrames, bool loop, bool endWithIdle,
+					   bool preserveLegPose = false );
 	void					ScriptedPlaybackMove			( const char* playback, int flags, int numFrames );
 	void					ScriptedPlaybackAim				( const char* playback, int flags, int numFrames );
 	void					ScriptedAction					( idEntity* actionEnt, bool endWithIdle );
@@ -1209,6 +1210,8 @@ private:
 	void Event_JKXSetActor( const char *field, float value );
 	void Event_JKXLookTarget( const char *target );
 	void Event_JKXPlayAnim( const char *clip );
+	void Event_JKXPlayUpperAnim( const char *clip );
+	bool PlayJKXAnimation( const char *clip, bool upperOnly );
 	void Event_JKXHoldAnim( );
 	void Event_JKXStartNavGoal( const char *goalName );
 	void Event_JKXNavGoalStatus( const char *goalName );

@@ -5378,7 +5378,7 @@ another operation which will stop a scripted sequence is called. When done can o
 back to their normal processing if endWithIdle is set to true.
 ================
 */
-void idAI::ScriptedAnim ( const char* animname, int blendFrames, bool loop, bool endWithIdle ) {
+void idAI::ScriptedAnim( const char *animname, int blendFrames, bool loop, bool endWithIdle, bool preserveLegPose ) {
 	// Start the scripted sequence
 	if ( !ScriptedBegin ( endWithIdle, true ) ) {
 		return;
@@ -5386,18 +5386,23 @@ void idAI::ScriptedAnim ( const char* animname, int blendFrames, bool loop, bool
 	
 	TurnToward ( move.current_yaw );
 
-	if ( loop ) {
-		// Loop the given animation
-		PlayCycle ( ANIMCHANNEL_TORSO, animname, blendFrames );		
+	if ( preserveLegPose ) {
+		animator.PlayAnim( ANIMCHANNEL_TORSO, GetAnim( ANIMCHANNEL_TORSO, animname ), gameLocal.time,
+						   FRAME2MS( blendFrames ) );
+		SetAnimState( ANIMCHANNEL_TORSO, "Torso_ScriptedAnim" );
+		// The ordinary override also synchronizes the legs to the torso clip.
+		legsAnim.Disable( );
 	} else {
-		// Play the given animation
-		PlayAnim ( ANIMCHANNEL_TORSO, animname, blendFrames );
-	}
-	
-	SetAnimState ( ANIMCHANNEL_LEGS, "Wait_Frame" );
-	SetAnimState ( ANIMCHANNEL_TORSO, "Torso_ScriptedAnim" );
+		if ( loop ) {
+			PlayCycle( ANIMCHANNEL_TORSO, animname, blendFrames );
+		} else {
+			PlayAnim( ANIMCHANNEL_TORSO, animname, blendFrames );
+		}
 
-	DisableAnimState ( ANIMCHANNEL_LEGS );
+		SetAnimState( ANIMCHANNEL_LEGS, "Wait_Frame" );
+		SetAnimState( ANIMCHANNEL_TORSO, "Torso_ScriptedAnim" );
+		DisableAnimState( ANIMCHANNEL_LEGS );
+	}
 
 	SetState ( "Wait_ScriptedDone" );
 	PostState ( "State_ScriptedStop" );
