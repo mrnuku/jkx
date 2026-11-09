@@ -1884,6 +1884,9 @@ profiles where appropriate; no wholesale merge or unmeasured lighting reset.
   The same autosave captures the retail `mousie1` translation during its
   six-second wait. Reload preserves the early target activations, resumes
   the script once, and reaches the late target after the wait.
+  The same fixture disables a relay before saving. After reload, the
+  disabled relay rejects activation and delivers its target only after
+  an explicit enable gate fires.
   The remaining gameplay targets and translation operations are open.
   Preserve the working reference runtime, local retail installations and saves.
   Keep layout-only and semantic changes distinguishable. No full rebuild,
