@@ -1895,8 +1895,9 @@ profiles where appropriate; no wholesale merge or unmeasured lighting reset.
   zero-origin sliding `func_door` brushes now use the same asset path
   and the native binary mover, with travel measured from unpadded local
   collision bounds. An authored locked door uses the SDK's
-  unlock-only first activation. Complex flags, portal repair and Raven
-  door sound-set conversion remain open.
+  unlock-only first activation. Raven brush-model sound sets supply start,
+  looping travel and endpoint cues for these doors. Complex flags, portal
+  repair and retail audio qualification remain open.
   The updated retail Post scene compiled 182 bound materials and all
   three tripmine-switch destination collision models. In the loaded
   scene, developer activation of `q3_trigger_304` switched both panels
