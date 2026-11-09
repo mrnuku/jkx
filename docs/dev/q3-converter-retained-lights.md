@@ -279,8 +279,16 @@ opaque world triangles in 11,387,328 bytes and changed the fitted volumes of
 six authored spots and 32 surface projectors. The axial pass trimmed 22 spots
 with triangle tracing and 17 without it. The side pass accepted 109 surface
 volumes with triangle tracing and 123 without it. Non-projector light records
-matched exactly. This comparison covers exported volumes. Visual and
-performance qualification still require compiled scenes.
+matched exactly.
+
+Both exports compiled with `shadowOpt 1`, 15 areas, geometry CRC
+`2196903770`, identical collision hashes and 540,502 compiled shadow
+triangles. At the warehouse pose `(1930.7, -1098.7, -579.5)`, area 11,
+each view reported 12 affecting lights and 34 visible lights. The matched
+1920×1080 screenshots used 8× MSAA, SMAA medium and stencil shadows with
+the grid disabled. The projector edges changed locally, but the foreground
+remained overexposed in both. This comparison leaves final grid lighting,
+other poses and timed performance open.
 
 
 ### Retail Kejim static model ownership
