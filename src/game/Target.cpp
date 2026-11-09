@@ -99,6 +99,10 @@ void idTarget_JKXRelay::Event_Activate( idEntity *activator ) {
 }
 
 void idTarget_JKXRelay::Event_Relay( idEntity *activator ) {
+	if ( spawnArgs.GetBool( "jkx_checkpoint" ) ) {
+		cmdSystem->BufferCommandText( CMD_EXEC_INSERT, "saveGame checkPoint\n" );
+		return;
+	}
 	const idKeyValue *active = spawnArgs.FindKey( "jkx_set_active" );
 	if ( active != NULL ) {
 		const char *target	= spawnArgs.GetString( "jkx_source_target" );

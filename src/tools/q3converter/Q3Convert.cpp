@@ -980,14 +980,15 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 		const bool			  activate	 = classname != NULL && entities.Equal( *classname, "target_activate" );
 		const bool			  deactivate = classname != NULL && entities.Equal( *classname, "target_deactivate" );
 		const bool			  counter	 = classname != NULL && entities.Equal( *classname, "target_counter" );
+		const bool			  checkpoint  = classname != NULL && entities.Equal( *classname, "target_autosave" );
 		const bool			  triggerOnce = classname != NULL && entities.Equal( *classname, "trigger_once" );
 		const bool trigger = triggerOnce || ( classname != NULL && entities.Equal( *classname, "trigger_multiple" ) );
 		const bool			  usable  = classname != NULL && entities.Equal( *classname, "func_usable" );
 		const bool			  door	  = classname != NULL && entities.Equal( *classname, "func_door" );
 		const int			  doorCrusher = 4;
 		const int			  doorLocked  = 16;
-		const bool			  relay =
-			activate || deactivate || counter || ( classname != NULL && entities.Equal( *classname, "target_relay" ) );
+		const bool			  relay		  = activate || deactivate || counter || checkpoint ||
+											( classname != NULL && entities.Equal( *classname, "target_relay" ) );
 		const int navGoalSize = classname != NULL ? NavGoalSize( entities, *classname ) : 0;
 		const bool jan		   = classname != NULL && entities.Equal( *classname, "NPC_Jan" );
 		if ( !relay && !trigger && !usable && !door && !jan && navGoalSize == 0 &&
@@ -1199,12 +1200,15 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 		if ( relay ) {
 			if ( ( int( flags ) & ~128 ) != 0 || ( !counter && callback[ 0 ] != '\0' ) ||
 				 !RunnerText( entities, index, "target", runner.relayTarget, sizeof( runner.relayTarget ) ) ||
-				 ( runner.relayTarget[ 0 ] == '\0' && ( !counter || callback[ 0 ] == '\0' ) ) ) {
+				 ( runner.relayTarget[ 0 ] == '\0' && !checkpoint && ( !counter || callback[ 0 ] == '\0' ) ) ||
+				 ( checkpoint && ( runner.targetName[ 0 ] == '\0' || flags != 0 || runner.delay != 0 ||
+								   runner.wait != 0 || runner.relayTarget[ 0 ] != '\0' ) ) ) {
 				common->Warning( "q3Convert: deferred relay entity %d (unsupported flags, callback or missing target)",
 								 index );
 				++deferredRelays;
 				continue;
 			}
+			runner.checkpoint		  = checkpoint;
 			runner.changesActiveState = activate || deactivate;
 			runner.activeState		  = activate;
 			if ( counter ) {

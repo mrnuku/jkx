@@ -44,6 +44,7 @@ struct mapScriptRunner_t {
 	bool  changesActiveState;
 	bool  activeState;
 	bool  counter;
+	bool  checkpoint;
 	bool  counterCallback;
 	int	  triggerModel;
 	float triggerYaw;

@@ -996,7 +996,7 @@ bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, cons
 			}
 			continue;
 		}
-		const bool				 relay	= runner.counter || runner.relayTarget[ 0 ] != '\0';
+		const bool relay = runner.counter || runner.checkpoint || runner.relayTarget[ 0 ] != '\0';
 		out.Text( relay ? "{\n\"classname\" \"jkx_relay\"\n\"name\" \"q3_relay_"
 						: "{\n\"classname\" \"jkx_script_runner\"\n\"name\" \"q3_runner_" );
 		out.Integer( runner.sourceEntity );
@@ -1010,6 +1010,9 @@ bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, cons
 				out.Integer( runner.count );
 				out.Text( "\"\n\"jkx_counter_target2\" \"" );
 				out.Text( runner.counterTarget2 );
+			}
+			if ( runner.checkpoint ) {
+				out.Text( "\"\n\"jkx_checkpoint\" \"1" );
 			}
 			if ( runner.changesActiveState ) {
 				out.Text( runner.activeState ? "\"\n\"jkx_set_active\" \"1" : "\"\n\"jkx_set_active\" \"0" );

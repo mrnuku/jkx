@@ -1919,7 +1919,11 @@ profiles where appropriate; no wholesale merge or unmeasured lighting reset.
   the cinematic passive hold, and chase suppression leaves authored
   navgoal movement enabled.
   The retail enter_lift callback now translates all 18 emitted
-  operations. Its normal activation and route remain unqualified.
+  operations. A diagnostic invocation in retail Kejim Post routed Jan
+  from her authored spawn to enter_lift_start. Native AAS rejected the
+  second leg onto the moving floor. The authored autosave_1 target
+  now converts through the SDK checkpoint command. Normal trigger
+  activation and boarding remain open.
   A fresh Post export with jk2-runners compiled with shadowOpt 1 and
   bound both retail lift trigger scripts. In an isolated Release smoke,
   Kyle was positioned at (728, -480, 4) on the platform and the test
