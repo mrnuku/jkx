@@ -1856,6 +1856,11 @@ profiles where appropriate; no wholesale merge or unmeasured lighting reset.
   target name, including case variants, and supports `self`. Actors are
   hidden and lose collision before delayed removal. World and player entities
   are protected. Dynamic `enemy` resolution remains open.
+  Point `target_activate` and `target_deactivate` now export native gates
+  that change whether source-named runners and relays accept future
+  activations. This covers the entity relationship from Post's `act_valve`
+  to `run_shoot_valves` once its callback is supported. Gates targeting
+  other source classes and gate callbacks remain open.
   Reproduce it with `tools/tests/jkx_icarus_use.py` after the native scene
   fixture. The hidden client may need to be stopped after the activation
   and map-load markers. The native script-runner target also schedules that

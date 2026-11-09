@@ -287,6 +287,20 @@ def main() -> int:
 "jkx_source_target" "scenario2"
 "delay" "0.01"
 }
+{
+"classname" "jkx_relay"
+"name" "scenario_disable"
+"jkx_source_targetname" "disable_entry"
+"jkx_source_target" "scenario_entry"
+"jkx_set_active" "0"
+}
+{
+"classname" "jkx_relay"
+"name" "scenario_enable"
+"jkx_source_targetname" "enable_entry"
+"jkx_source_target" "scenario_entry"
+"jkx_set_active" "1"
+}
 '''
     for suffix, alias in (("a", "danger_turret_2"), ("b", "DANGER_TURRET_2"), ("c", "scenario2_door")):
         world += (f'\n{{\n"classname" "target_setkeyval"\n"name" "receiver_{suffix}"\n"target" "marker_{suffix}"\n'
@@ -318,6 +332,14 @@ void check_receivers() {
 
 void main() {
     entity owner = sys.getEntity("worldMap");
+    owner.jkxUse("disable_entry", "fixture:disable");
+    owner.jkxUse("scenario_entry", "fixture:inactive");
+    sys.wait(0.08);
+    entity marker = sys.getEntity("marker_a");
+    if (marker.getKey("jkx_checked") != "yes") {
+        sys.println("JKX_ICARUS_INACTIVE_VERIFIED");
+    }
+    owner.jkxUse("enable_entry", "fixture:enable");
     owner.jkxUse("scenario_entry", "fixture:first");
     owner.jkxUse("scenario_entry", "fixture:pending");
     thread check_receivers();
@@ -343,7 +365,8 @@ void main() {
     if "leaked" in compiler_log.lower() or not proc.is_file():
         raise AssertionError("Native script fixture failed structural compilation")
     retail_playback = "Playing sound/q3convert/q3_icarus_code_sound_8 @"
-    completion = ("JKX_ICARUS_USE_VERIFIED", "JKX_ICARUS_VOICE_WAIT_VERIFIED", "JKX_ICARUS_REMOVE_VERIFIED",
+    completion = ("JKX_ICARUS_INACTIVE_VERIFIED", "JKX_ICARUS_USE_VERIFIED",
+                  "JKX_ICARUS_VOICE_WAIT_VERIFIED", "JKX_ICARUS_REMOVE_VERIFIED",
                   f"msec to load q3convert/{STEM}", retail_playback)
     play_log = run(args.q4_base, "q3-icarus-play", [
         "+set", "com_skipLoadingContinue", "1", "+set", "s_showStartSound", "1", "+map", f"q3convert/{STEM}",
