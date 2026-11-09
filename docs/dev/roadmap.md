@@ -2342,8 +2342,13 @@ area meshes are outside the current import path.
   scene, placed Kyle just west of trigger 254, then walked him east from
   X=-2344 to X=-2294.5 at Y=-2048. Both turrets were still off on entry and
   subsequently enabled through the authored trigger and relay without a
-  developer activation. Neither fired from that pose. Combat and the full
-  approach from mission spawn remain open.
+  developer activation. Neither fired from that pose. A Release combat
+  diagnostic repeated the trigger approach and positioned Kyle in the two
+  opened firing lanes at (-2496, -2056, 4.4) and (-2496, -1528, 4.4).
+  Turrets 631 and 634 fired five bolts each at their respective positions.
+  Kyle took five points per hit, dropping from 100 to 75 and then 50 health.
+  The diagnostic used position commands between lanes. The full approach
+  from mission spawn and a continuous fight through the passage remain open.
   The installed crystal scripts translate their authored -128 and -64 unit
   offsets and switch the runner from disabled to its alternate callback.
   An isolated Release fixture verified disabled input, delayed rearming and
