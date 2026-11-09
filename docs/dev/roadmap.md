@@ -2207,8 +2207,10 @@ area meshes are outside the current import path.
   scripts, corpse presentation and the upstream machine sequence remain open.
   The crystal mover preserves its retail collision bounds and both authored
   movement tags in the native map fixture. The Release translator decoded
-  `machine2` and emitted both parameter-selected moves. The retail model
-  export still requires support for its blended containment material.
+  `machine2` and emitted both parameter-selected moves. The retail model now
+  exports with its premultiplied containment glass and additive overlay.
+  Native ambient shading approximates Raven's vertex lighting on that stage.
+  In-game movement through the retail machine controls remains open.
   A Release fixture for the ambush's held-fire command verified native
   projectile damage without enemy acquisition and confirmed that firing stops
   on release. Movement-facing translation is covered offline. The authored

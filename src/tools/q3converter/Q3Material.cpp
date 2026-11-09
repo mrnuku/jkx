@@ -803,8 +803,14 @@ bool PlanMaterial( const shaderView_t &source, int shader, const materialSetting
 			plan.translucent = !stage.diffuse;
 			plan.noShadows	 = plan.translucent;
 		}
+		// Raven uses vertex lighting on the premultiplied crystal enclosure.
+		// Keep its base and alpha as an ambient stage because the SDK's
+		// native diffuse interaction would discard the authored blend.
+		const bool ambientVertexLitBase = kept == 0 && plan.sourceNoLightmap && plan.sourceOnlyVertexLighting &&
+										  !plan.sourceSprite && stage.sourceFactor == FACTOR_ONE &&
+										  stage.destinationFactor == FACTOR_ONE_MINUS_SRC_ALPHA;
 		if ( ( kept != 0 && stage.blend == MATERIAL_OPAQUE ) || ( stage.depthWrite && !stage.diffuse ) ||
-			 ( stage.sourceLightingDiffuse && !stage.diffuse ) ) {
+			 ( stage.sourceLightingDiffuse && !stage.diffuse && !ambientVertexLitBase ) ) {
 			plan.stages.Clear( );
 			return Fail( source, diagnostic, MATERIAL_UNSUPPORTED,
 						 source.Directive( source.Stage( i )->firstDirective )->firstToken );

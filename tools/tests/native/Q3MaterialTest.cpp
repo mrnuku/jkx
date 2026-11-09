@@ -223,6 +223,34 @@ int MaterialFixtures( ) {
 	Check( source.Open( badBake, sizeof( badBake ) ) && !PlanMaterial( source, 0, settings, plan, diagnostic ) &&
 			   diagnostic.error == MATERIAL_BAD_SOURCE,
 		   "malformed bake flag silently accepted" );
+	const unsigned char vertexLitBlend[] =
+		"models/test/enclosure\n{\nq3map_nolightmap\nq3map_onlyvertexlighting\n"
+		"{map models/test/enclosure blendFunc GL_ONE GL_ONE_MINUS_SRC_ALPHA rgbGen lightingDiffuse}\n"
+		"{map models/test/enclosure_glow blendFunc GL_ONE GL_ONE}\n}\n"
+		"models/test/unflagged {{map a.tga blendFunc GL_ONE GL_ONE_MINUS_SRC_ALPHA rgbGen lightingDiffuse}}\n"
+		"models/test/overlay {\nq3map_nolightmap\nq3map_onlyvertexlighting\n"
+		"{map a.tga}\n{map b.tga blendFunc GL_ONE GL_ONE_MINUS_SRC_ALPHA rgbGen lightingDiffuse}\n}\n";
+	Check( source.Open( vertexLitBlend, sizeof( vertexLitBlend ) ) &&
+			   PlanMaterial( source, 0, settings, plan, diagnostic ) && plan.translucent && plan.noShadows &&
+			   plan.sourceNoLightmap && plan.sourceOnlyVertexLighting && plan.stages.Num( ) == 2 &&
+			   !plan.stages[ 0 ].diffuse && plan.stages[ 0 ].sourceLightingDiffuse &&
+			   plan.stages[ 0 ].sourceFactor == FACTOR_ONE &&
+			   plan.stages[ 0 ].destinationFactor == FACTOR_ONE_MINUS_SRC_ALPHA &&
+			   plan.stages[ 1 ].blend == MATERIAL_ADD && plan.approximations >= 3,
+		   "premultiplied vertex-lit enclosure or its additive overlay was rejected" );
+	materialFile_t enclosure;
+	Check( WriteMaterial( source, plan, "textures/test/enclosure", images, 2, enclosure, settings, diagnostic ),
+		   "vertex-lit enclosure output failed" );
+	enclosure.bytes.Append( 0 );
+	const char *enclosureText = reinterpret_cast<const char *>( enclosure.bytes.Ptr( ) );
+	Check( strstr( enclosureText, "blend gl_one, gl_one_minus_src_alpha" ) != NULL &&
+			   strstr( enclosureText, "map \"textures/test/panel.tga\"" ) != NULL &&
+			   strstr( enclosureText, "blend add" ) != NULL && strstr( enclosureText, "blend diffusemap" ) == NULL,
+		   "vertex-lit enclosure lost authored alpha or additive overlay" );
+	for ( int i = 1; i <= 2; ++i ) {
+		Check( !PlanMaterial( source, i, settings, plan, diagnostic ) && diagnostic.error == MATERIAL_UNSUPPORTED,
+			   "unflagged or secondary blended lightingDiffuse was accepted" );
+	}
 	const unsigned char effects[] =
 		"textures/glass {\nsurfaceparm trans\n"
 		"{map glass.tga blendFunc GL_ZERO GL_ONE_MINUS_SRC_COLOR}\n"
