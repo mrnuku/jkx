@@ -977,8 +977,19 @@ bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, cons
 			out.Text( "}\n" );
 			continue;
 		}
-		if ( runner.janActor ) {
-			out.Text( "{\n\"classname\" \"jkx_jan\"\n\"name\" \"q3_jan_" );
+		if ( runner.actorKind != MAP_ACTOR_NONE ) {
+			const bool	cockpitActor = runner.actorKind != MAP_ACTOR_JAN;
+			const char *stem		 = "jan";
+			if ( runner.actorKind == MAP_ACTOR_CINEMATIC_JAN ) {
+				stem = "cinematic_jan";
+			} else if ( runner.actorKind == MAP_ACTOR_CINEMATIC_KYLE ) {
+				stem = "cinematic_kyle";
+			}
+			out.Text( "{\n\"classname\" \"jkx_" );
+			out.Text( stem );
+			out.Text( "\"\n\"name\" \"q3_" );
+			out.Text( stem );
+			out.Text( "_" );
 			out.Integer( runner.sourceEntity );
 			out.Text( "\"\n\"q3_source_entity\" \"" );
 			out.Integer( runner.sourceEntity );
@@ -989,12 +1000,13 @@ bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, cons
 			out.Text( "\"\n\"jkx_source_death_target\" \"" );
 			out.Text( runner.relayTarget );
 			out.Text( "\"\n\"cinematic\" \"" );
-			out.Text( runner.janCinematic ? "1\"\n\"passive\" \"1" : "0" );
+			out.Text( runner.actorCinematic ? "1\"\n\"passive\" \"1" : "0" );
 			out.Text( "\"\n\"angle\" \"" );
-			out.Scalar( runner.janYaw );
+			out.Scalar( runner.actorYaw );
 			out.Text( "\"\n" );
 			out.VectorKey( "jkx_source_origin", runner.origin );
-			const float origin[ 3 ] = { runner.origin[ 0 ], runner.origin[ 1 ], runner.origin[ 2 ] - 24.0f };
+			const float footOffset	= cockpitActor ? 0.0f : 24.0f;
+			const float origin[ 3 ] = { runner.origin[ 0 ], runner.origin[ 1 ], runner.origin[ 2 ] - footOffset };
 			out.VectorKey( "origin", origin );
 			out.Text( "}\n" );
 			continue;

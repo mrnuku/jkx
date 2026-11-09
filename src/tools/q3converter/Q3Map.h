@@ -36,6 +36,13 @@ struct mapEmplacedTag_t {
 	float axis[ 3 ][ 3 ];
 };
 
+enum mapActorKind_t {
+	MAP_ACTOR_NONE,
+	MAP_ACTOR_JAN,
+	MAP_ACTOR_CINEMATIC_JAN,
+	MAP_ACTOR_CINEMATIC_KYLE
+};
+
 struct mapScriptRunner_t {
 	int	  sourceEntity;
 	float origin[ 3 ];
@@ -67,9 +74,9 @@ struct mapScriptRunner_t {
 	int				 emplacedAmmo;
 	mapEmplacedTag_t emplacedSeat;
 	mapEmplacedTag_t emplacedMuzzles[ 2 ];
-	bool  janActor;
-	bool  janCinematic;
-	float janYaw;
+	mapActorKind_t	 actorKind;
+	bool			 actorCinematic;
+	float			 actorYaw;
 	int	  navGoalSize;
 	float navGoalRadius;
 	bool  navGoalSolidOK;

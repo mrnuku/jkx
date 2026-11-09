@@ -2112,8 +2112,11 @@ profiles where appropriate; no wholesale merge or unmeasured lighting reset.
   The bridge actor exporter packages both retail skins and all 25 required
   cockpit clips. It publishes the shared declaration only after the assets
   are present. The Release fixture spawned both generated actors and played
-  Jan's console clip and Kyle's upper-body clip. Map binding and full-map
-  playback remain open.
+  Jan's console clip and Kyle's upper-body clip. Post conversion now binds
+  both cockpit actors from their authored aliases, positions and yaw when the
+  shared asset bundle is available. Gameplay Jan retains her own spawn path.
+  Focus markers, hologram receivers, speakers and full-map playback remain
+  open.
   The native converter now validates and exports the opening RoQs. The
   Release fixture verified byte-identical 512×512 exports with 341 crawl
   frames and 436 bridge frames at 30 fps. Truncated and invalid headers
