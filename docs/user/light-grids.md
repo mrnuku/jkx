@@ -49,6 +49,8 @@ Notes:
 openQ4's current light-grid path:
 - adds indirect diffuse lighting from precomputed probes
 - prefers one `.lightgridpack` file per map when present
+- packs new probes into compact tile rows so long render areas can retain more
+  detail within the texture limit. Existing packed and loose grids still load.
 - falls back to one `.lightgrid` metadata file plus baked per-area atlas images
 - samples that data at runtime when `r_useLightGrid 1`
 - uses visibility moments during interpolation to reduce wall and corner light leaks
