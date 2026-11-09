@@ -70,6 +70,7 @@ struct mapScriptRunner_t {
 	bool  triggerFacing;
 	bool  triggerUse;
 	bool  triggerNPCOnly;
+	bool			 triggerCoolantHurt;
 	char  triggerNPCName[ 128 ];
 	bool  triggerCallback;
 	bool  emplacedGun;

@@ -1204,9 +1204,11 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 		const bool			  baseSecurityOfficer = officerAlias != NULL && classname != NULL &&
 													entities.Equal( *classname, "NPC_Imperial" ) &&
 													entities.Equal( *officerAlias, "ambush_io" );
+		const bool coolantHurt = classname != NULL && entities.Equal( *classname, "trigger_hurt" ) &&
+								 pointName != NULL && entities.Equal( *pointName, "c_hurt" );
 		if ( !relay && !trigger && !usable && !door && !breakable && !jan && !cockpitKyle && !shuttleGuard &&
-			 !baseSecurityPanel && !baseSecurityOfficer && !emplaced && !refTag && !lookPoint && !cockpitSpeaker &&
-			 !scriptedMover && navGoalSize == 0 &&
+			 !coolantHurt && !baseSecurityPanel && !baseSecurityOfficer && !emplaced && !refTag && !lookPoint &&
+			 !cockpitSpeaker && !scriptedMover && navGoalSize == 0 &&
 			 ( classname == NULL || !entities.Equal( *classname, "target_scriptrunner" ) ) ) {
 			continue;
 		}
@@ -1628,6 +1630,32 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 				continue;
 			}
 			runner.usableCallback = true;
+		}
+		if ( coolantHurt ) {
+			char  modelName[ 32 ];
+			float damage = 0.0f;
+			if ( flags != 0 || runner.delay != 0 || runner.wait != 1 || callback[ 0 ] != '\0' ||
+				 runner.scriptTargetName[ 0 ] != '\0' || entities.Find( index, "origin" ) != NULL ||
+				 entities.Find( index, "target" ) != NULL || entities.Find( index, "noise" ) != NULL ||
+				 entities.Find( index, "NPC_targetname" ) != NULL || !entities.Scalar( index, "dmg", damage, found ) ||
+				 !found || damage != 3 || !RunnerText( entities, index, "model", modelName, sizeof( modelName ) ) ||
+				 modelName[ 0 ] != '*' ) {
+				common->Warning( "q3Convert: deferred coolant hazard %d (unsupported source fields)", index );
+				continue;
+			}
+			char	  *end;
+			const long modelIndex = strtol( modelName + 1, &end, 10 );
+			bspModel_t model;
+			if ( modelIndex <= 0 || modelIndex >= bsp.RecordCount( LUMP_MODELS ) || *end != '\0' ||
+				 !bsp.ReadModel( int( modelIndex ), model ) || model.brushCount <= 0 ) {
+				common->Warning( "q3Convert: deferred coolant hazard %d (invalid brush model)", index );
+				continue;
+			}
+			runner.triggerModel		  = int( modelIndex );
+			runner.triggerCoolantHurt = true;
+			runners.entries.Append( runner );
+			++triggerCount;
+			continue;
 		}
 		if ( trigger ) {
 			const int  playerOnly	= 1;
