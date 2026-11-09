@@ -2312,8 +2312,11 @@ area meshes are outside the current import path.
   A retail Release diagnostic reached each switch by teleport and used the
   normal interaction command. All 90 blocks reached the authored heights in
   each preset, and a native trace hit a moved block in each configuration.
-  Presets 2 and 3 still report unresolved turret targets. Encounter combat,
-  normal-route progression, and mid-motion save restoration remain open.
+  A separate isolated Release save captured preset 1 in motion. After reload,
+  the sampled block continued moving, the switch stayed consumed, and all 90
+  blocks reached their intended positions. Presets 2 and 3 still report
+  unresolved turret targets. Encounter combat and normal-route progression
+  remain open.
   The generator's three player-only hazard volumes retain their authored damage
   and intervals. In a Release retail diagnostic, brush 238 removed 20 health.
   Attack left the switch alone, normal Use ran its authored shutdown, and the
