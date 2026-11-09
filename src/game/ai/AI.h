@@ -1210,6 +1210,7 @@ private:
 	void Event_JKXSetActor( const char *field, float value );
 	void Event_JKXLookTarget( const char *target );
 	void Event_JKXViewTarget( const char *target );
+	void Event_JKXSetLeader( const char *target );
 	void Event_JKXPlayAnim( const char *clip );
 	void Event_JKXPlayUpperAnim( const char *clip );
 	bool PlayJKXAnimation( const char *clip, bool upperOnly );
