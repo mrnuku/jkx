@@ -1698,6 +1698,14 @@ static void TestGlmView( const glaView_t &skeleton ) {
 	Check( strstr( animation, "numFrames 1\nnumJoints 2\nframeRate 20" ) != NULL &&
 			   strstr( animation, "\"root\" 0 63 0" ) != NULL && strstr( animation, "frame 0 {\n0 1 0 " ) != NULL,
 		   "MD5 animation lost hierarchy or transformed translation" );
+	testFile_t locomotion;
+	Check( WriteMd5Anim( locomotion, view, skeleton, 0, 1, 20, bspSettings_t( ), 55.0f ),
+		   "MD5 root motion clip failed export" );
+	locomotion.bytes.Append( 0 );
+	const char *moving = reinterpret_cast<const char *>( locomotion.bytes.Ptr( ) );
+	Check( strstr( moving, "numAnimatedComponents 7" ) != NULL && strstr( moving, "\"jkx_origin\" -1 1 0" ) != NULL &&
+			   strstr( moving, "\"root\" 0 63 1" ) != NULL,
+		   "MD5 root translation overlapped the source joint components" );
 	testFile_t invalidClip;
 	Check( !WriteMd5Anim( invalidClip, view, skeleton, 1, 1, 20 ) && invalidClip.bytes.Num( ) == 0,
 		   "MD5 animation accepted a clip beyond the GLA bank" );
