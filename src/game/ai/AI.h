@@ -1204,6 +1204,10 @@ private:
 	void					Event_Speak							( const char *speechDecl );
 	void					Event_SpeakRandom					( const char *speechDecl );
 
+	idEntity *FindJKXNavGoal( const char *goalName ) const;
+	bool ReachedJKXNavGoal( const idEntity &goal ) const;
+	void Event_JKXStartNavGoal( const char *goalName );
+	void Event_JKXNavGoalStatus( const char *goalName );
 	void					Event_ScriptedMove					( idEntity* destEnt, float minDist, bool endWithIdle );
 	void					Event_ScriptedFace					( idEntity* faceEnt, bool endWithIdle );
 	void					Event_ScriptedAnim					( const char* animname, int blendFrames, bool loop, bool endWithIdle );
