@@ -1845,7 +1845,7 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 				}
 				idStr::Copynz( runner.actorSpawnDef, "jkx_stormtrooper", sizeof( runner.actorSpawnDef ) );
 				runner.actorSpawnCombat			= true;
-				runner.actorSpawnExcludedSkills = sourceFlags >> difficultyShift;
+				runner.excludedSkills			= sourceFlags >> difficultyShift;
 				runners.entries.Append( runner );
 				++crystalGuardCount;
 				continue;
@@ -2868,12 +2868,19 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 		idStr			 path;
 		assetReference_t reference;
 		int				&deferredCallback = counter ? deferredRelays : deferred;
-		if ( ( !trigger && ( int( flags ) & ~( 1 | 128 ) ) != 0 ) || !CanonicalIcarusPath( callback, path ) ||
+		const bool		 difficultyRunner = classname != NULL && entities.Equal( *classname, "target_scriptrunner" );
+		const int		 difficultyShift  = 8;
+		const int		 difficultyMask	  = 7 << difficultyShift;
+		const int		 allowedFlags	  = 1 | 128 | ( difficultyRunner ? difficultyMask : 0 );
+		if ( ( !trigger && ( int( flags ) & ~allowedFlags ) != 0 ) || !CanonicalIcarusPath( callback, path ) ||
 			 !assets.Find( path, reference ) || !assets.Read( reference, bytes, 1024u * 1024u ) ) {
 			common->Warning( "q3Convert: deferred runner entity %d (unsupported flags or unavailable callback '%s')",
 							 index, callback );
 			++deferredCallback;
 			continue;
+		}
+		if ( difficultyRunner ) {
+			runner.excludedSkills = ( int( flags ) & difficultyMask ) >> difficultyShift;
 		}
 		if ( path.Icmp( "scripts/kejim_base/dangerset.ibi" ) == 0 ) {
 			const int preset = index == 1361 ? 1 : ( index == 1452 ? 2 : ( index == 1454 ? 3 : 0 ) );

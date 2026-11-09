@@ -923,7 +923,7 @@ static void TestBaseCoolantHurt( ) {
 	mapScriptRunner_t crystalGuard		  = { };
 	crystalGuard.sourceEntity			  = 190;
 	crystalGuard.actorSpawnCombat		  = true;
-	crystalGuard.actorSpawnExcludedSkills = 2;
+	crystalGuard.excludedSkills			  = 2;
 	crystalGuard.actorYaw				  = 360;
 	crystalGuard.origin[ 0 ]			  = -4284;
 	crystalGuard.origin[ 1 ]			  = -1076;
@@ -1127,6 +1127,7 @@ static void TestScriptedCrystalModel( ) {
 	memcpy( sequence[ 0 ].scriptTargetName, "cry01", sizeof( "cry01" ) );
 	sequence[ 1 ].sourceEntity	  = 80;
 	sequence[ 1 ].crystalCallback = true;
+	sequence[ 1 ].excludedSkills  = 6;
 	memcpy( sequence[ 1 ].targetName, "crystal_pains", sizeof( "crystal_pains" ) );
 	settings.scriptRunners	   = sequence;
 	settings.scriptRunnerCount = 2;
@@ -1138,7 +1139,8 @@ static void TestScriptedCrystalModel( ) {
 			   strstr( sequenceMap, "\"jkx_source_mover_speed\" \"15\"\n\"health\" \"20\"" ) != NULL &&
 			   strstr( sequenceMap, "\"jkx_mover_death_damage\" \"jkx_damage_crystal_pod\"" ) != NULL &&
 			   strstr( sequenceMap, "\"jkx_allow_use_script_switch\" \"1\"\n"
-									"\"jkx_alternate_use_script\" \"jkx_icarus_base_crystals_up\"" ) != NULL,
+									"\"jkx_alternate_use_script\" \"jkx_icarus_base_crystals_up\"\n"
+									"\"jkx_spawn_excluded_skills\" \"6\"" ) != NULL,
 		   "crystal pod or alternate callback lost its native binding" );
 }
 

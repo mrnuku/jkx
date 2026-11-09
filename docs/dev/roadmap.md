@@ -2360,6 +2360,10 @@ area meshes are outside the current import path.
   eligible sets of four, six and eight spawned on Easy, Medium and Hard,
   respectively. Repeated dispatch added no actors. Normal-route activation
   and guard combat remain open.
+  The converter now retains Raven difficulty exclusions on script runners,
+  including the flags on Base's Easy-only `run_kyle_conv2` hint. A Release
+  fixture verified that an excluded runner is absent on Medium and Hard and
+  that its callback runs on Easy. Retail hint playback remains open.
   The generator's three player-only hazard volumes retain their authored damage
   and intervals. In a Release retail diagnostic, brush 238 removed 20 health.
   Attack left the switch alone, normal Use ran its authored shutdown, and the
