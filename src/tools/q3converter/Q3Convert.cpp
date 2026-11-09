@@ -3886,25 +3886,23 @@ static bool ExportSurfaceRamps( const char *stem, const mapSurfaceLight_t &light
 	return true;
 }
 
-static bool RefreshScriptSlotAvailable( const idStr &outputBase ) {
-	const idStr script = outputBase + ".script";
-	return fileSystem->ReadFile( script, NULL ) < 0 && fileSystem->ReadFile( script + ".pending", NULL ) < 0;
+static bool RefreshFileSlotAvailable( const idStr &path ) {
+	return fileSystem->ReadFile( path, NULL ) < 0 && fileSystem->ReadFile( path + ".pending", NULL ) < 0;
 }
 
-static bool CopyRefreshScript( const idStr &inputBase, const idStr &outputBase, bool &published ) {
-	published = false;
-	if ( !RefreshScriptSlotAvailable( outputBase ) ) {
+static bool CopyRefreshFile( const idStr &inputPath, const idStr &output, int sizeLimit, bool required,
+							 idList<idStr> &owned ) {
+	if ( !RefreshFileSlotAvailable( output ) ) {
 		return false;
 	}
-	idFileLocal input( fileSystem->OpenFileRead( inputBase + ".script", false ) );
+	idFileLocal input( fileSystem->OpenFileRead( inputPath, false ) );
 	if ( static_cast<idFile *>( input ) == NULL ) {
-		return true;
+		return !required;
 	}
 	const int size = input->Length( );
-	if ( size <= 0 || size > RUNNER_SCRIPT_LIMIT ) {
+	if ( size <= 0 || size > sizeLimit ) {
 		return false;
 	}
-	const idStr output	= outputBase + ".script";
 	const idStr pending = output + ".pending";
 	bool		success;
 	{
@@ -3918,11 +3916,23 @@ static bool CopyRefreshScript( const idStr &inputBase, const idStr &outputBase, 
 		}
 		success = success && file->Sync( );
 	}
-	published = success && fileSystem->PromoteFile( pending, output );
-	if ( !published ) {
+	if ( !success || !fileSystem->PromoteFile( pending, output ) ) {
 		fileSystem->RemoveFileChecked( pending );
+		return false;
 	}
-	return published;
+	owned.Append( output );
+	return true;
+}
+
+static bool RefreshCompanionSlotsAvailable( const idStr &outputBase ) {
+	return RefreshFileSlotAvailable( outputBase + ".script" ) &&
+		   RefreshFileSlotAvailable( outputBase + ".entities.json" );
+}
+
+static bool CopyRefreshCompanions( const idStr &inputBase, const idStr &outputBase, idList<idStr> &owned ) {
+	return CopyRefreshFile( inputBase + ".script", outputBase + ".script", RUNNER_SCRIPT_LIMIT, false, owned ) &&
+		   CopyRefreshFile( inputBase + ".entities.json", outputBase + ".entities.json", 64 * 1024 * 1024, true,
+							owned );
 }
 
 static bool PublishSurfaceRefresh( const char *stem, const idStr &inputBase, const idList<char> &original,
@@ -3960,12 +3970,7 @@ static bool PublishSurfaceRefresh( const char *stem, const idStr &inputBase, con
 	}
 	if ( success && fileSystem->PromoteFile( pendingMaterial, material ) ) {
 		owned.Append( material );
-		bool	   scriptPublished;
-		const bool scriptReady = CopyRefreshScript( inputBase, outputBase, scriptPublished );
-		if ( scriptPublished ) {
-			owned.Append( outputBase + ".script" );
-		}
-		if ( scriptReady && fileSystem->PromoteFile( pendingMap, map ) ) {
+		if ( CopyRefreshCompanions( inputBase, outputBase, owned ) && fileSystem->PromoteFile( pendingMap, map ) ) {
 			common->Printf( "q3Convert: refreshed %d world surface lights and attenuation ramps in %s\n", refreshed,
 							map.c_str( ) );
 			return true;
@@ -6795,7 +6800,7 @@ static void RefreshRetainedLighting( const idCmdArgs &args, const bspView_t &bsp
 	const idStr outputBase = idStr( "maps/q3convert/" ) + outputStem;
 	const idStr output	   = outputBase + ".map";
 	const idStr pending	  = output + ".pending";
-	if ( GridPathExists( output ) || GridPathExists( pending ) || !RefreshScriptSlotAvailable( outputBase ) ) {
+	if ( GridPathExists( output ) || GridPathExists( pending ) || !RefreshCompanionSlotsAvailable( outputBase ) ) {
 		common->Warning( "q3Convert: light-refresh output already exists: %s", output.c_str( ) );
 		return;
 	}
@@ -6859,12 +6864,12 @@ static void RefreshRetainedLighting( const idCmdArgs &args, const bspView_t &bsp
 										   replacement.Length( ), *candidate, settings, report ) &&
 				  candidate->Sync( );
 	}
-	bool scriptPublished = false;
-	if ( !success || !CopyRefreshScript( inputBase, outputBase, scriptPublished ) ||
+	idList<idStr> companions;
+	if ( !success || !CopyRefreshCompanions( inputBase, outputBase, companions ) ||
 		 !fileSystem->PromoteFile( pending, output ) ) {
 		fileSystem->RemoveFileChecked( pending );
-		if ( scriptPublished ) {
-			fileSystem->RemoveFileChecked( outputBase + ".script" );
+		for ( int i = 0; i < companions.Num( ); ++i ) {
+			fileSystem->RemoveFileChecked( companions[ i ] );
 		}
 		if ( report.error == MAP_LIGHT_ROLE_CONFLICT ) {
 			common->Warning(
@@ -6905,7 +6910,7 @@ static void RefreshSurfaceLighting( const idCmdArgs &args, const bspView_t &bsp,
 	if ( GridPathExists( outputBase + ".map" ) || GridPathExists( outputBase + ".map.pending" ) ||
 		 GridPathExists( outputBase + ".proc" ) || GridPathExists( outputBase + ".mapc" ) ||
 		 GridPathExists( material ) || GridPathExists( material + ".pending" ) ||
-		 !RefreshScriptSlotAvailable( outputBase ) ) {
+		 !RefreshCompanionSlotsAvailable( outputBase ) ) {
 		common->Warning( "q3Convert: surface-refresh requires a fresh output namespace" );
 		return;
 	}

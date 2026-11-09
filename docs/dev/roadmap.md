@@ -2730,8 +2730,11 @@ area meshes are outside the current import path.
   under the candidate name before publishing the MAP. The script can still
   reference the original scene's assets. A Release fixture verified rollback
   and destination protection, then loaded both renamed maps and observed the
-  copied script running. Compiled geometry, grid data and
-  provenance are separate from this script copy. Layout overrides and rebake
+  copied script running. Both refresh commands also copy the verified
+  source BSP provenance sidecar byte for byte. A Release fixture checked
+  destination conflicts and rollback, then verified that `grid-write`
+  accepted both candidate sidecars and reached its compiled-geometry
+  check. Compiled geometry and grids are built separately. Layout overrides and rebake
   integration remain open. A bounded native bake of the refreshed Kejim
   Post candidate wrote a three-chunk pack. A fresh Release process loaded
   all three chunks with matching settings and preloaded the single usable
