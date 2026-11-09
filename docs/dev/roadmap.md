@@ -2027,10 +2027,12 @@ profiles where appropriate; no wholesale merge or unmeasured lighting reset.
   SET_ANIM_BOTH now plays a named full-body clip on a configured native
   AI actor and waits for its scripted completion. A Release fixture
   played the 10-frame retail BOTH_COCKPIT_TALKR1START clip and rejected
-  a missing clip. The retail translator now stops at
-  SET_ANIM_HOLDTIME_BOTH (byte 17258). Cinematic actor binding, hold
-  timing, unjoined animation tasks, camera and skip behavior remain
-  open, as do
+  a missing clip. The opening cinematic's indefinite full-body hold
+  retains the final pose until another clip replaces it. The Release
+  fixture verified a stable head joint and a subsequent clip completion.
+  The retail translator now stops at camera disable (byte 17346).
+  Cinematic actor binding, timed holds, unjoined animation tasks,
+  camera and skip behavior remain open, as do
   full Post startup, bridge audio and mid-move saves.
   The saber offense code now accepts a native hilt pose,
   limits damage to the attack window, traces the moving blade and tracks
