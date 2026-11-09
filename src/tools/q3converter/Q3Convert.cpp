@@ -3549,10 +3549,51 @@ static void InspectSkeletalTags( const glmView_t &mesh, const glaView_t &skeleto
 					unsupportedTags, skeleton.BoneCount( ), skeleton.FrameCount( ) );
 }
 
+struct skeletalAttachment_t {
+	const char *tagName;
+	idStr		joint;
+	idVec3		offset;
+	idAngles	angles;
+};
+
+static bool ReadSkeletalAttachment( const glmView_t &mesh, const glaView_t &skeleton,
+									skeletalAttachment_t &attachment ) {
+	for ( int i = 0; i < mesh.SurfaceCount( ); ++i ) {
+		glmSurface_t surface;
+		if ( !mesh.ReadSurface( i, surface ) ) {
+			return false;
+		}
+		if ( idStr::Icmp( surface.name, attachment.tagName ) != 0 ) {
+			continue;
+		}
+		ravenRigidTag_t tag;
+		glaBone_t		bone;
+		if ( !ReadRavenRigidTag( mesh, skeleton, i, tag ) || !skeleton.ReadBone( tag.bone, bone ) ) {
+			return false;
+		}
+		idVec3 first;
+		idVec3 second;
+		idVec3 third;
+		for ( int j = 0; j < 3; ++j ) {
+			attachment.offset[ j ] = float( tag.origin[ j ] );
+			// Raven attachment columns are (-tag X, tag Y, -tag Z).
+			// The converted child has a +90 degree Z rotation, so apply its inverse here.
+			first[ j ]	= -float( tag.axis[ 1 ][ j ] );
+			second[ j ] = -float( tag.axis[ 0 ][ j ] );
+			third[ j ]	= -float( tag.axis[ 2 ][ j ] );
+		}
+		attachment.joint  = bone.name;
+		attachment.angles = idMat3( first, second, third ).ToAngles( );
+		return true;
+	}
+	return false;
+}
+
 // A NULL stem requests read-only tag inspection using the same input checks.
 static void ExportSkeletal( const char *base, const char *meshMember, const char *skeletonMember, const char *stem,
 							const int *clip = NULL, const char *clipName = NULL, const char *skinMember = NULL,
-							float rootSpeed = 0.0f, bool actorFill = false, idList<idStr> *bundle = NULL ) {
+							float rootSpeed = 0.0f, bool actorFill = false, idList<idStr> *bundle = NULL,
+							skeletalAttachment_t *attachment = NULL ) {
 	if ( stem != NULL && !idGameDirPolicy::IsPortableSegment( stem ) ) {
 		common->Warning( "q3Convert: invalid skeletal output stem" );
 		return;
@@ -3595,6 +3636,10 @@ static void ExportSkeletal( const char *base, const char *meshMember, const char
 	}
 	if ( stem == NULL ) {
 		InspectSkeletalTags( mesh, skeleton );
+		return;
+	}
+	if ( attachment != NULL && !ReadSkeletalAttachment( mesh, skeleton, *attachment ) ) {
+		common->Warning( "q3Convert: invalid attachment '%s' in '%s'", attachment->tagName, meshMember );
 		return;
 	}
 	int namedRange[ 3 ];
@@ -3777,8 +3822,15 @@ static void ExportJK2ShuttleGuards( const char *base ) {
 	}
 
 	idList<idStr> owned;
-	ExportSkeletal( base, mesh, skeleton, stem, NULL, NULL, skin, 0.0f, true, &owned );
-	bool			  success	  = owned.Num( ) > 0;
+	skeletalAttachment_t rifle = { "*r_hand", idStr( ), vec3_origin, ang_zero };
+	ExportSkeletal( base, mesh, skeleton, stem, NULL, NULL, skin, 0.0f, true, &owned, &rifle );
+	bool success = owned.Num( ) > 0;
+	if ( success ) {
+		const int beforeRifle = owned.Num( );
+		ExportSkeletal( base, "models/weapons2/blaster_r/blaster_w.glm", "*default", "jkx_e11_world", NULL, NULL, "-",
+						0.0f, false, &owned );
+		success = owned.Num( ) > beforeRifle;
+	}
 	idStr			  definitions = "model jkx_stormtrooper_model\n{\nmesh models/q3convert/jkx_stormtrooper.md5mesh\n"
 									"channel torso ( *lower_lumbar )\nchannel legs ( *jkx_origin -*lower_lumbar )\n";
 	const char *const clips[] = { "BOTH_STAND3", "BOTH_WALK1",	"BOTH_RUN1",
@@ -3803,13 +3855,22 @@ static void ExportJK2ShuttleGuards( const char *base ) {
 				   "\"action_rangedAttack\" \"1\"\n\"action_rangedAttack_anim\" \"ranged_attack\"\n"
 				   "\"action_rangedAttack_rate\" \"0.8\"\n\"action_rangedAttack_overrideLegs\" \"0\"\n"
 				   "\"def_attack_e11\" \"jkx_projectile_e11_guard\"\n\"attack_e11_accuracy\" \"1\"\n"
-				   "\"painThreshold\" \"1\"\n}\n"
+				   "\"painThreshold\" \"1\"\n\"def_attach_e11\" \"jkx_e11_held\"\n}\n"
 				   "entityDef jkx_projectile_e11_guard\n{\n\"inherit\" \"projectile_blaster\"\n"
 				   "\"def_damage\" \"jkx_damage_e11_guard\"\n\"velocity\" \"1150 0 0\"\n"
 				   "\"mins\" \"-1 -1 -1\"\n\"maxs\" \"1 1 1\"\n\"impact_gib\" \"0\"\n"
 				   "\"push\" \"300\"\n}\n"
 				   "entityDef jkx_damage_e11_guard\n{\n\"inherit\" \"damage_blaster\"\n"
 				   "\"damage\" \"12\"\n\"noDifficultyScale\" \"1\"\n\"noDynamicProtection\" \"1\"\n}\n";
+	definitions += "model jkx_e11_world_model\n{\nmesh models/q3convert/jkx_e11_world.md5mesh\n}\n"
+				   "entityDef jkx_e11_held\n{\n\"spawnclass\" \"idAnimatedEntity\"\n"
+				   "\"model\" \"jkx_e11_world_model\"\n"
+				   "\"noclipmodel\" \"1\"\n\"remove\" \"1\"\n\"jkx_weapon_attachment\" \"1\"\n";
+	definitions +=
+		va( "\"joint\" \"%s\"\n\"joint_local_offset\" \"%.9g %.9g %.9g\"\n"
+			"\"angles\" \"%.9g %.9g %.9g\"\n}\n",
+			rifle.joint.c_str( ), double( rifle.offset.x ), double( rifle.offset.y ), double( rifle.offset.z ),
+			double( rifle.angles.pitch ), double( rifle.angles.yaw ), double( rifle.angles.roll ) );
 	if ( success && PublishGeneratedFile( output, definitions.c_str( ), definitions.Length( ) ) ) {
 		common->Printf( "q3Convert: exported JK2 shuttle guard skeletal assets\n" );
 		return;

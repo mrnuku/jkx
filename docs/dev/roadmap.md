@@ -2178,8 +2178,11 @@ area meshes are outside the current import path.
   shared encounter runner. A focused Release fixture verified that a guard's
   authored firing clip launches a native E-11 projectile that damages Kyle
   after travel. The projectile uses SDK visuals with retail normal-difficulty
-  speed and damage. The full retail encounter, visible held rifle, and
-  authored pain/death presentation remain open.
+  speed and damage. The guard bundle now exports the retail E-11 mesh and
+  attaches it at the authored hand tag. A Release fixture confirmed the
+  attachment spawned during firing and disappeared on disarm. In-game grip
+  alignment, the full retail encounter, and authored pain/death presentation
+  remain open.
   Full-map panel motion, audio playback and campaign handoff remain open.
   The native converter now validates and exports the opening RoQs. The
   Release fixture verified byte-identical 512×512 exports with 341 crawl
