@@ -811,14 +811,18 @@ static bool FormatCinematicSkip( const icarusView_t &script, const icarusInstruc
 
 static bool FormatLookTarget( const icarusView_t &script, const icarusInstruction_t &instruction, const char *field,
 							  char ( &line )[ 384 ], bool taskBody ) {
+	if ( field == NULL ) {
+		return false;
+	}
+	const bool	   viewTarget = AsciiEqual( field, "set_viewtarget" );
 	icarusMember_t target;
-	if ( field == NULL || !AsciiEqual( field, "set_look_target" ) || instruction.memberCount != 2 ||
+	if ( ( !viewTarget && !AsciiEqual( field, "set_look_target" ) ) || instruction.memberCount != 2 ||
 		 !script.ReadMember( instruction, 1, target ) || !ScriptText( target.Text( ) ) ||
 		 target.Text( )[ 0 ] == '\0' ) {
 		return false;
 	}
-	idStr::snPrintf( line, sizeof( line ), "\tif ( !owner.jkxLookTarget( \"%s\" ) ) { return%s; }\n", target.Text( ),
-					 taskBody ? " 0" : "" );
+	idStr::snPrintf( line, sizeof( line ), "\tif ( !owner.%s( \"%s\" ) ) { return%s; }\n",
+					 viewTarget ? "jkxViewTarget" : "jkxLookTarget", target.Text( ), taskBody ? " 0" : "" );
 	return true;
 }
 
@@ -1392,7 +1396,8 @@ bool WriteIcarusScript( const icarusView_t &script, const char *stem, idFile *fi
 					   "\tif ( !!actor ) { actor.jkxHoldAnim(); }\n"
 					   "}\n#endif\n"
 					   "#ifndef JKX_NATIVE_LOOK_TARGET_EVENT\n#define JKX_NATIVE_LOOK_TARGET_EVENT\n"
-					   "scriptEvent float jkxLookTarget( string target );\n#endif\n"
+					   "scriptEvent float jkxLookTarget( string target );\n"
+					   "scriptEvent float jkxViewTarget( string target );\n#endif\n"
 					   "#ifndef JKX_NATIVE_OBJECTIVE_EVENT\n#define JKX_NATIVE_OBJECTIVE_EVENT\n"
 					   "scriptEvent float jkxObjective( string id, float action );\n#endif\n"
 					   "#ifndef JKX_NATIVE_BRUSH_FRAME_EVENT\n#define JKX_NATIVE_BRUSH_FRAME_EVENT\n"
