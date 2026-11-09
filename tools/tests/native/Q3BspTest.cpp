@@ -1599,6 +1599,7 @@ static void TestIcarusView( ) {
 	nativeScript.bytes.Append( 0 );
 	const char *text = reinterpret_cast<const char *>( nativeScript.bytes.Ptr( ) );
 	Check( strstr( text, "owner.jkxUse( \"mouse_door\", \"simple:8\" );" ) != NULL &&
+			   strstr( text, "scriptEvent void jkxUse( string target, string source );" ) != NULL &&
 			   strstr( text, "sys.wait( 1.250000000 );" ) != NULL,
 		   "translated USE target, source offset or WAIT units changed" );
 	testFile_t unsupported;

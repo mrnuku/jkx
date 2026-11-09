@@ -221,6 +221,12 @@ bool WriteIcarusScript( const icarusView_t &script, const char *stem, idFile &fi
 		}
 	}
 	char line[ 384 ];
+	if ( !ScriptWrite( file,
+					   "#ifndef JKX_NATIVE_USE_EVENT\n#define JKX_NATIVE_USE_EVENT\n"
+					   "scriptEvent void jkxUse( string target, string source );\n#endif\n",
+					   result ) ) {
+		return false;
+	}
 	idStr::snPrintf( line, sizeof( line ), "void jkx_icarus_%s( entity owner ) {\n", stem );
 	if ( !ScriptWrite( file, line, result ) ) {
 		return false;
