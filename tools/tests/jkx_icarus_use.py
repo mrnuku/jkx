@@ -244,7 +244,7 @@ def main() -> int:
                          struct.pack("<IIBIIf", 23, 1, 0, 6, 4, 48) + second_affect)
     (scripts / "q3_icarus_voice.script").unlink(missing_ok=True)
     (GAME / "sound/q3convert/q3_icarus_voice_8.wav").unlink(missing_ok=True)
-    voice_decl = GAME / "sound/q3convert/q3_icarus_voice_8.sndshd"
+    voice_decl = GAME / "sound/q3convert_q3_icarus_voice_8.sndshd"
     voice_decl.unlink(missing_ok=True)
     commands.extend([
         "+q3Convert", "icarus-translate", str(voice_base), "scripts/voice.ibi", "q3_icarus_voice",

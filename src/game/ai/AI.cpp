@@ -2302,7 +2302,22 @@ void idAI::Killed( idEntity *inflictor, idEntity *attacker, int damage, const id
 	physicsObj.GetClipModel()->Unlink();
 
 	Unbind();
-	if ( g_perfTest_aiNoRagdoll.GetBool() ) {
+	const char *authoredDeath = spawnArgs.GetString( "jkx_death_anim" );
+	int			deathAnim	  = 0;
+	if ( authoredDeath[ 0 ] != '\0' && !fl.quickBurn && !IsHidden( ) && !g_perfTest_aiNoRagdoll.GetBool( ) &&
+		 gameLocal.world != NULL && !gameLocal.isMultiplayer &&
+		 idStr::Icmp( gameLocal.world->spawnArgs.GetString( "jkx_title" ), "jk2" ) == 0 ) {
+		deathAnim = animator.GetAnim( authoredDeath );
+		if ( deathAnim == 0 ) {
+			gameLocal.Warning( "JKX_DEATH_ANIMATION_UNAVAILABLE on '%s' (clip '%s')", GetName( ), authoredDeath );
+		}
+	}
+	if ( deathAnim != 0 ) {
+		spawnArgs.SetInt( "jkx_death_anim_index", deathAnim );
+		StartSound( "snd_death", SND_CHANNEL_VOICE, 0, false, NULL );
+		physicsObj.SetLinearVelocity( vec3_zero );
+		physicsObj.DisableImpact( );
+	} else if ( g_perfTest_aiNoRagdoll.GetBool( ) ) {
 		if ( spawnArgs.MatchPrefix( "lipsync_death" ) ) {
 			Speak( "lipsync_death", true );
 		} else {
@@ -2312,7 +2327,7 @@ void idAI::Killed( idEntity *inflictor, idEntity *attacker, int damage, const id
 		physicsObj.PutToRest();
 		physicsObj.DisableImpact();
 
-	} else if( fl.quickBurn ){
+	} else if ( fl.quickBurn ) {
 		if ( spawnArgs.MatchPrefix( "lipsync_death" ) ) {
 			Speak( "lipsync_death", true );
 		} else {
