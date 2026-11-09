@@ -1999,8 +1999,13 @@ profiles where appropriate; no wholesale merge or unmeasured lighting reset.
   The converter maps objective show, hide and success to the localized
   native objective list. The Release fixture verified duplicate suppression
   and removal of hidden completed entries from saved objective metadata.
-  Both retail startup scripts still need in-map execution checks. Bridge
-  movement audio and mid-move saves remain unqualified.
+  The isolated Release Base map ran startup from its authored spawn.
+  Both bridges reached their authored destinations, coolant_power reached
+  frame limit 7 and the resulting save contained the three localized
+  Base objectives. Startup reported unresolved generator models and
+  the nextmouse NPC spawn. Animated script-named brush models now export
+  as frame receivers, covering the previously missing gen_pipes brush.
+  Post startup, bridge audio and mid-move saves remain unqualified.
   The saber offense code now accepts a native hilt pose,
   limits damage to the attack window, traces the moving blade and tracks
   contacts for one hit per target per swing. The Release sweep fixture

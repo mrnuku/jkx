@@ -90,7 +90,7 @@ def fixture(second: str = "textures/fixture/cutout", third: str = "TEXTURES/FIXT
                     b'"spawnflags" "7" "angle" "270" "usescript" "fixture/counter" "target" "panel"}\n'
                     b'{"classname" "func_usable" "model" "*1" "targetname" "panel"}\n'
                     b'{"classname" "func_usable" "model" "*1" "targetname" "panel" "spawnflags" "1"}\n'
-                    b'{"classname" "func_usable" "model" "*1" "script_targetname" "fixture_pipe" "endframe" "2"}\n'
+                    b'{"classname" "func_static" "model" "*1" "script_targetname" "fixture_pipe" "endframe" "2"}\n'
                     b'{"classname" "func_usable" "model" "*5" "targetname" "fixture_code_panel" '
                     b'"usescript" "fixture/code_panel" "target" "fixture_code_display" "endframe" "1"}\n'
                     b'{"classname" "func_usable" "model" "*5" "targetname" "fixture_code_display" "endframe" "1"}\n'
