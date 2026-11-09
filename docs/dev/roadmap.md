@@ -2181,7 +2181,9 @@ area meshes are outside the current import path.
   speed and damage. The guard bundle now exports the retail E-11 mesh and
   attaches it at the authored hand tag. A Release fixture confirmed the
   attachment spawned during firing and disappeared on disarm. In-game grip
-  alignment and authored pain/death presentation remain open. In an isolated
+  alignment remains open. A focused Release probe resolved the retail guard
+  pain and death cues, played an authored fall and held its final frame with
+  the rifle removed. Ragdoll handoff remains open. In an isolated
   retail Post probe, a scripted enemy assignment seeded guard aggression.
   The authored callback removed the patrol runner, both guards targeted
   Kyle, and Jan acquired him as leader with the expected 266-unit outer

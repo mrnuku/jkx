@@ -3104,7 +3104,10 @@ static bool PublishGeneratedFile( const idStr &output, const void *data, int len
 static bool ExportIcarusVoiceShader( const idStr &sample, idStr &output, uint64_t &outputBudget ) {
 	idStr shader = sample;
 	shader.StripFileExtension( );
-	output = shader + ".sndshd";
+	idStr basename = shader;
+	basename.StripPath( );
+	// Native sound declarations are discovered only at the top level of sound/.
+	output = idStr( "sound/q3convert_" ) + basename + ".sndshd";
 	// Raven starts attenuation at 256 * 1.35 units and drops to zero after another 1 / 0.004 units.
 	// The native sound curve uses the same endpoints with its own interpolation and occlusion.
 	const idStr decl = shader + "\n{\n\tminDistance 345.6\n\tmaxDistance 595.6\n\t" + sample + "\n}\n";
@@ -3810,6 +3813,49 @@ static void ExportJK2JanCrouch( const char *base ) {
 	common->Warning( "q3Convert: JK2 Jan crouch export failed; incomplete owned outputs removed" );
 }
 
+static bool ExportJK2ShuttleGuardVoices( const char *base, idList<idStr> &owned ) {
+	static const char *const clips[]	= { "pain25", "pain50", "pain75", "pain100", "death1", "death2", "death3" };
+	const idStr				 descriptor = "sound/jkx_shuttle_guard.sndshd";
+	if ( fileSystem->ReadFile( descriptor, NULL ) >= 0 || fileSystem->ReadFile( descriptor + ".pending", NULL ) >= 0 ) {
+		return false;
+	}
+	assetSet_t assets;
+	if ( !OpenSources( base, assets ) ) {
+		return false;
+	}
+	uint64_t outputBudget = 8u * 1024u * 1024u;
+	uint64_t workBudget	  = bspSettings_t( ).maximumReferences;
+	idStr	 declarations;
+	for ( int i = 0; i < int( sizeof( clips ) / sizeof( clips[ 0 ] ) ); ++i ) {
+		const idStr		 source = idStr( "sound/chars/st1/misc/" ) + clips[ i ] + ".mp3";
+		const idStr		 sample = idStr( "sound/q3convert/jkx_shuttle_guard_" ) + clips[ i ] + ".wav";
+		assetReference_t reference;
+		if ( !ResolveIcarusSound( assets, source.c_str( ), reference ) ||
+			 !ExportResolvedSound( assets, reference, sample, 1024u * 1024u, &outputBudget, &workBudget ) ) {
+			common->Warning( "q3Convert: cannot export shuttle guard voice '%s'", source.c_str( ) );
+			return false;
+		}
+		owned.Append( sample );
+		// Match the distance endpoints of Raven's normal voice channel.
+		if ( i < 4 ) {
+			declarations += va( "jkx_shuttle_guard_%s\n{\nminDistance 768\nmaxDistance 2018\n%s\n}\n", clips[ i ],
+								sample.c_str( ) );
+		} else {
+			if ( i == 4 ) {
+				declarations += "jkx_shuttle_guard_death\n{\nminDistance 768\nmaxDistance 2018\n";
+			}
+			declarations += sample + "\n";
+		}
+	}
+	declarations += "}\n";
+	if ( uint64_t( declarations.Length( ) ) > outputBudget ||
+		 !PublishGeneratedFile( descriptor, declarations.c_str( ), declarations.Length( ) ) ) {
+		return false;
+	}
+	owned.Append( descriptor );
+	return true;
+}
+
 static void ExportJK2ShuttleGuards( const char *base ) {
 	const char *mesh	 = "models/players/stormtrooper/model.glm";
 	const char *skin	 = "models/players/stormtrooper/model_default.skin";
@@ -3833,11 +3879,11 @@ static void ExportJK2ShuttleGuards( const char *base ) {
 	}
 	idStr			  definitions = "model jkx_stormtrooper_model\n{\nmesh models/q3convert/jkx_stormtrooper.md5mesh\n"
 									"channel torso ( *lower_lumbar )\nchannel legs ( *jkx_origin -*lower_lumbar )\n";
-	const char *const clips[] = { "BOTH_STAND3", "BOTH_WALK1",	"BOTH_RUN1",
-								  "BOTH_PAIN1",	 "BOTH_DEATH1", "BOTH_ATTACK3" };
+	const char *const clips[] = { "BOTH_STAND3", "BOTH_WALK1",	"BOTH_RUN1",   "BOTH_PAIN1",
+								  "BOTH_DEATH1", "BOTH_DEATH2", "BOTH_DEATH3", "BOTH_ATTACK3" };
 	// The retail StormTrooper definition's final walkSpeed and runSpeed entries.
-	const float		  rootSpeeds[] = { 0.0f, 55.0f, 200.0f, 0.0f, 0.0f, 0.0f };
-	const char *const aliases[]	   = { "idle", "walk", "run", "pain", "death", "ranged_attack" };
+	const float		  rootSpeeds[] = { 0.0f, 55.0f, 200.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f };
+	const char *const aliases[]	   = { "idle", "walk", "run", "pain", "death1", "death2", "death3", "ranged_attack" };
 	const int		  clipCount	   = int( sizeof( clips ) / sizeof( clips[ 0 ] ) );
 	for ( int i = 0; i < clipCount && success; ++i ) {
 		const idStr clipStem   = idStr( stem ) + "_" + aliases[ i ];
@@ -3855,7 +3901,13 @@ static void ExportJK2ShuttleGuards( const char *base ) {
 				   "\"action_rangedAttack\" \"1\"\n\"action_rangedAttack_anim\" \"ranged_attack\"\n"
 				   "\"action_rangedAttack_rate\" \"0.8\"\n\"action_rangedAttack_overrideLegs\" \"0\"\n"
 				   "\"def_attack_e11\" \"jkx_projectile_e11_guard\"\n\"attack_e11_accuracy\" \"1\"\n"
-				   "\"painThreshold\" \"1\"\n\"def_attach_e11\" \"jkx_e11_held\"\n}\n"
+				   "\"painThreshold\" \"1\"\n\"def_attach_e11\" \"jkx_e11_held\"\n"
+				   "\"jkx_death_anim\" \"death\"\n\"removeDelay\" \"-1\"\n"
+				   "\"snd_pain_small\" \"jkx_shuttle_guard_pain25\"\n"
+				   "\"snd_pain_medium\" \"jkx_shuttle_guard_pain50\"\n"
+				   "\"snd_pain_large\" \"jkx_shuttle_guard_pain75\"\n"
+				   "\"snd_pain_huge\" \"jkx_shuttle_guard_pain100\"\n"
+				   "\"snd_death\" \"jkx_shuttle_guard_death\"\n}\n"
 				   "entityDef jkx_projectile_e11_guard\n{\n\"inherit\" \"projectile_blaster\"\n"
 				   "\"def_damage\" \"jkx_damage_e11_guard\"\n\"velocity\" \"1150 0 0\"\n"
 				   "\"mins\" \"-1 -1 -1\"\n\"maxs\" \"1 1 1\"\n\"impact_gib\" \"0\"\n"
@@ -3871,8 +3923,9 @@ static void ExportJK2ShuttleGuards( const char *base ) {
 			"\"angles\" \"%.9g %.9g %.9g\"\n}\n",
 			rifle.joint.c_str( ), double( rifle.offset.x ), double( rifle.offset.y ), double( rifle.offset.z ),
 			double( rifle.angles.pitch ), double( rifle.angles.yaw ), double( rifle.angles.roll ) );
-	if ( success && PublishGeneratedFile( output, definitions.c_str( ), definitions.Length( ) ) ) {
-		common->Printf( "q3Convert: exported JK2 shuttle guard skeletal assets\n" );
+	if ( success && ExportJK2ShuttleGuardVoices( base, owned ) &&
+		 PublishGeneratedFile( output, definitions.c_str( ), definitions.Length( ) ) ) {
+		common->Printf( "q3Convert: exported JK2 shuttle guard skeletal assets and voice cues\n" );
 		return;
 	}
 	for ( int i = 0; i < owned.Num( ); ++i ) {

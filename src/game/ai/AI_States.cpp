@@ -723,6 +723,26 @@ idAI::State_Killed
 ================
 */
 stateResult_t idAI::State_Killed ( const stateParms_t& parms ) {
+	enum {
+		STAGE_WAIT_AUTHORED_DEATH = 1
+	};
+
+	const int deathAnim = spawnArgs.GetInt( "jkx_death_anim_index" );
+	if ( parms.stage == STAGE_WAIT_AUTHORED_DEATH ) {
+		const idAnimBlend *fall = animator.CurrentAnim( ANIMCHANNEL_ALL );
+		if ( fall != NULL && fall->AnimNum( ) == deathAnim && gameLocal.time < fall->GetEndTime( ) ) {
+			return SRESULT_WAIT;
+		}
+		const idAnim *clip = animator.GetAnim( deathAnim );
+		if ( clip != NULL && clip->NumFrames( ) > 0 ) {
+			const int		   last	 = clip->NumFrames( ) - 1;
+			const frameBlend_t frame = { 0, last, last, 1.0f, 0.0f };
+			animator.SetFrame( ANIMCHANNEL_ALL, deathAnim, frame );
+		}
+		PostState( spawnArgs.GetBool( "remove_on_death" ) ? "State_Remove" : "State_Dead" );
+		return SRESULT_DONE;
+	}
+
 	disablePain = true;
 
 	//quickburning subjects skip all this jazz
@@ -740,6 +760,10 @@ stateResult_t idAI::State_Killed ( const stateParms_t& parms ) {
 
 	// Make sure all animations stop
 	animator.ClearAllAnims ( gameLocal.time, 0 );
+	if ( deathAnim != 0 ) {
+		animator.PlayAnim( ANIMCHANNEL_ALL, deathAnim, gameLocal.time, 0 );
+		return SRESULT_STAGE( STAGE_WAIT_AUTHORED_DEATH );
+	}
 
 	if( spawnArgs.GetBool ( "remove_on_death" )  ){
 		PostState ( "State_Remove" );
