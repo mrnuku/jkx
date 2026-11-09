@@ -1,3 +1,7 @@
 entityDef jkx_script_runner {
 	"spawnclass" "idTarget_JKXScriptRunner"
 }
+
+entityDef jkx_relay {
+	"spawnclass" "idTarget_JKXRelay"
+}
