@@ -86,4 +86,16 @@ ordering, sky and clip filtering, tangents, solid starts and cancellation.
 
 This is the world-brush query for offline light-volume trimming. Render
 surfaces, patches and static models still need their own occluder handling.
-The query does not yet change exported light volumes.
+World scene export can opt into point-light trimming by appending
+`trim-points <spacing> <reference depth>` after the retail base directory.
+Both distances are in source units. The converter samples six faces and
+refines mixed or uneven hits. It keeps the original extent on escaped faces
+and around emitters inside or touching a solid. Other fitted extents include
+an eight-unit margin. The native `light_center` keeps the authored emitter
+in place when the fitted box center shifts. RGB stays fixed, while native
+attenuation follows the new radii.
+
+Targeted, protected and zero-contribution lights skip this pass. The log
+records how many point lights changed and how many rays were cast. A failed
+trace aborts scene export. This pass currently considers opaque world
+brushes. Projectors and other occluder types remain separate work.
