@@ -875,6 +875,23 @@ bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, cons
 			return false;
 		}
 		const mapScriptRunner_t &runner = settings.scriptRunners[ i ];
+		if ( runner.navGoalSize > 0 ) {
+			out.Text( "{\n\"classname\" \"func_static\"\n\"name\" \"q3_navgoal_" );
+			out.Integer( runner.sourceEntity );
+			out.Text( "\"\n\"hide\" \"1\"\n\"solid\" \"0\"\n\"q3_source_entity\" \"" );
+			out.Integer( runner.sourceEntity );
+			out.Text( "\"\n\"jkx_navgoal_name\" \"" );
+			out.Text( runner.targetName );
+			out.Text( "\"\n\"jkx_navgoal_half_width\" \"" );
+			out.Integer( runner.navGoalSize );
+			out.Text( "\"\n\"jkx_navgoal_radius\" \"" );
+			out.Scalar( runner.navGoalRadius );
+			out.Text( "\"\n\"jkx_navgoal_solid_ok\" \"" );
+			out.Text( runner.navGoalSolidOK ? "1\"\n" : "0\"\n" );
+			out.VectorKey( "origin", runner.origin );
+			out.Text( "}\n" );
+			continue;
+		}
 		if ( runner.usableModel > 0 ) {
 			bspModel_t model;
 			if ( settings.campaignModelStem == NULL || !bsp.ReadModel( runner.usableModel, model ) ||

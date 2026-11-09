@@ -74,7 +74,10 @@ def fixture(second: str = "textures/fixture/cutout", third: str = "TEXTURES/FIXT
                     b'{"classname" "trigger_once" "model" "*3" "spawnflags" "16" '
                     b'"NPC_targetname" "fixture_jan" "target" "npc_arrived"}\n'
                     b'{"classname" "target_scriptrunner" "targetname" "npc_arrived" '
-                    b'"usescript" "fixture/npc_arrived"}\0')
+                    b'"usescript" "fixture/npc_arrived"}\n'
+                    b'{"classname" "waypoint_navgoal_4" "targetname" "leave_lift" "origin" "-88 24 3" '
+                    b'"spawnflags" "1"}\n'
+                    b'{"classname" "waypoint_navgoal" "targetname" "control" "origin" "0 32 3" "radius" "48"}\0')
     shaders = ["textures/fixture/metal", second, third, "textures/absent/nodraw"]
     lumps[1] = b"".join(name.encode().ljust(64, b"\0") + struct.pack("<II", RAVEN_SURF_NODRAW if i == 3 else
                             second_flags if i == 1 and second_flags is not None else
@@ -554,6 +557,14 @@ def main() -> int:
     npc_trigger = next((args for _, args in npc_triggers if '"jkx_npc_touch" "1"' in args), "")
     if any(key not in npc_trigger for key in ('"jkx_npc_touch_name" "fixture_jan"', '"noClient" "1"')):
         raise AssertionError("NPC-only trigger lost the authored script identity")
+    goals = {label: (native, data) for native, label, data in re.findall(
+        r'"name" "(q3_navgoal_\d+)"\n"hide" "1"\n"solid" "0".*?'
+        r'"jkx_navgoal_name" "([^"]+)"(.*?)\n}', runner_text, re.S)}
+    if (set(goals) != {"leave_lift", "control"} or "prepared 2 native JK2 navigation goals" not in text
+            or not all(key in goals["leave_lift"][1] for key in
+                       ('"jkx_navgoal_half_width" "4"', '"jkx_navgoal_solid_ok" "1"', '"origin" "-88 24 3"'))
+            or '"jkx_navgoal_radius" "48"' not in goals["control"][1]):
+        raise AssertionError("Native marker lost source navigation goal identity or shape")
     (scratch / "export.log").write_text(text, encoding="utf-8")
     if "lit scene bound 2 native materials" not in text or "lit scene failed" not in text:
         raise AssertionError("Native scene success/failure paths were not exercised")
@@ -801,6 +812,10 @@ void main() {{
     entity hidden = sys.getEntity("{hidden}");
     entity door = sys.getEntity("{door[1]}");
     vector closed = door.getOrigin();
+    entity jkxGoal = sys.getEntity("{goals["leave_lift"][0]}");
+    if (jkxGoal.isHidden() && jkxGoal.getOrigin() == '-88 24 3') {{
+        sys.println("JKX_NAVGOAL_NATIVE_POSITION");
+    }}
     if (!visible.isHidden() && hidden.isHidden() && door.getKey("locked") == "2") {{
         sys.println("JKX_USABLE_INITIAL");
     }}
@@ -841,6 +856,8 @@ void main() {{
         raise AssertionError("The compiled trigger did not reject wrong facing or dispatch its callback once")
     if "JKX_USABLE_INITIAL" not in lines or "JKX_SWITCH_TOGGLED_AND_UNLOCKED" not in lines:
         raise AssertionError("The native switch did not toggle both panels and unlock its door without opening it")
+    if "JKX_NAVGOAL_NATIVE_POSITION" not in lines:
+        raise AssertionError("The native map did not spawn the hidden navigation marker at the authored origin")
     if "JKX_DOOR_AUTHORED_TRAVEL" not in lines:
         raise AssertionError("The unlocked native door did not move its authored distance")
     door_events = ("JKX_SWITCH_TOGGLED_AND_UNLOCKED", "JKX_DOOR_USE", "JKX_DOOR_OPENING_TARGET",
