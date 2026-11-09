@@ -2405,8 +2405,14 @@ area meshes are outside the current import path.
   Both neutral turrets started enabled. Turret 1511 fired 13 bolts during
   the probe, and guard health fell from 30/30 to 5/0. The log did not
   identify individual damage sources. Turret 1512 did not fire at the
-  sampled positions. Independent pain activation and a continuous route
-  through the encounter remain open.
+  sampled positions. A follow-up reused the compiled scene and applied a
+  two-point diagnostic hit to guard 1012 before Kyle reached trigger 201.
+  The guard survived at 28 health, both callback bindings cleared in the
+  damage frame, and the script started once. Walking into trigger 201 then
+  started only guard 1013's script. Both reached their goals again. At the
+  separate diagnostic position (-1208, -2416, -187.6), turret 1512 fired 11
+  bolts and Kyle took repeated five-point hits. The continuous route through
+  the encounter remains open.
   The installed crystal scripts translate their authored -128 and -64 unit
   offsets and switch the runner from disabled to its alternate callback.
   An isolated Release fixture verified disabled input, delayed rearming and
