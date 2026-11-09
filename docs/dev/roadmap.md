@@ -2047,8 +2047,11 @@ profiles where appropriate; no wholesale merge or unmeasured lighting reset.
   Detached voice-only tasks now retain their playback deadline in the
   native script frame. A Release fixture verified that early WAIT joins
   consume the remaining playback time and late joins return immediately.
-  The retail translator passes WAIT MON_LINE4 and stops at SET_LOOPSOUND
-  (byte 16358). Cinematic actor binding, timed holds, general task joins,
+  SET_LOOPSOUND now exports its retail sample through the existing sound
+  resolver and starts or clears the actor's ambient channel. A Release
+  fixture saw a 200 ms sample still playing after one second and verified
+  that clearing it left dialogue playing. The retail translator now stops
+  at SET_ANIM_UPPER (byte 10988). Cinematic actor binding, timed holds, general task joins,
   timed camera movement and skip behavior remain open, as do
   full Post startup, bridge audio and mid-move saves.
   The saber offense code now accepts a native hilt pose,
