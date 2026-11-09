@@ -2371,7 +2371,14 @@ area meshes are outside the current import path.
   distinct initial callbacks, `ffield_runner1` and `ffield_runner2` actor
   aliases, and `nav_cells2` and `nav_cells1` use-script parameters. The
   rebuilt JKX game module forwards the parameters to the spawned actors.
-  Actual arrival in the retail encounter still needs an AAS-enabled run.
+  In a Release retail conversion compiled with `shadowOpt 1` and AAS,
+  Kyle walked into the pod door's touch volume from a diagnostic position.
+  The authored relay chain spawned both guards and started their use
+  scripts. Runner 218 reached the `nav_cells2` touch goal at
+  (-835, -470.87, -127.97), and runner 1016 reached `nav_cells1` at
+  (-507.94, -476.69, -127.75). Both native tasks reported arrival. The
+  test covers these two runners and leaves the rest of the pod encounter,
+  combat and the full mission route unqualified.
   The installed crystal scripts translate their authored -128 and -64 unit
   offsets and switch the runner from disabled to its alternate callback.
   An isolated Release fixture verified disabled input, delayed rearming and
