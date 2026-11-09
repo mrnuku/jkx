@@ -412,7 +412,10 @@ int MaterialFixtures( ) {
 		"textures/missing {\n{oneShotAnimMap 1}\n}\n"
 		"textures/conflict {\n{map a.tga\nanimMap 1 a.tga b.tga}\n}\n"
 		"textures/helper {\n{animMap 1 $lightmap a.tga}\n}\n"
-		"textures/environment {\n{map a.tga}\n{animMap 1 b.tga c.tga\nblendFunc add\ntcGen environment}\n}\n";
+		"textures/environment {\n{map a.tga}\n{animMap 1 b.tga c.tga\nblendFunc add\ntcGen environment}\n}\n"
+		"textures/replace {\n{map $lightmap}\n{map base.tga\nblendFunc filter}\n"
+		"{animMap 1 a.tga b.tga c.tga d.tga e.tga\nblendFunc GL_ONE GL_ZERO}\n"
+		"{map glow.tga\nblendFunc add}\n}\n";
 	Check( source.Open( animations, sizeof( animations ) ) && PlanMaterial( source, 0, settings, plan, diagnostic ) &&
 			   plan.stages[ 0 ].oneShot && plan.stages[ 0 ].frameCount == 3 && MaterialImageCount( plan ) == 3 &&
 			   strcmp( plan.stages[ 0 ].FrameImage( 1 ), "b.tga" ) == 0 && plan.stages[ 0 ].FrameImage( 3 ) == NULL,
@@ -444,6 +447,11 @@ int MaterialFixtures( ) {
 		Check( !PlanMaterial( source, i, settings, plan, diagnostic ) && !plan.valid,
 			   "malformed or unsupported animated stage accepted" );
 	}
+	Check( PlanMaterial( source, 8, settings, plan, diagnostic ) && plan.stages.Num( ) == 2 &&
+			   plan.stages[ 0 ].diffuse && plan.stages[ 0 ].frameCount == 5 &&
+			   strcmp( plan.stages[ 0 ].FrameImage( 0 ), "a.tga" ) == 0 && plan.stages[ 1 ].blend == MATERIAL_ADD &&
+			   MaterialImageCount( plan ) == 6,
+		   "opaque replacement animation lost its frames or following glow" );
 	char boundedAnimation[ 8192 ];
 	for ( int count = 32; count <= 33; ++count ) {
 		int length = idStr::snPrintf( boundedAnimation, sizeof( boundedAnimation ), "textures/bounded {\n{animMap 1" );

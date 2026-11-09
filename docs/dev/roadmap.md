@@ -1897,6 +1897,10 @@ profiles where appropriate; no wholesale merge or unmeasured lighting reset.
   collision bounds. An authored locked door uses the SDK's
   unlock-only first activation. Complex flags, portal repair and Raven
   door sound-set conversion remain open.
+  Retail brush export exposed a replace animation on Kejim's
+  `flashscreen_base` material. A full-coverage opaque animation now
+  replaces its preceding lightmap-filtered base while retaining later
+  glow passes. The native fixture checks all five animation frames.
   Reproduce it with `tools/tests/jkx_icarus_use.py` after the native scene
   fixture. The hidden client may need to be stopped after the activation
   and map-load markers. The native script-runner target also schedules that
