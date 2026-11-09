@@ -1921,6 +1921,8 @@ profiles where appropriate; no wholesale merge or unmeasured lighting reset.
   The bounded Raven BSP ray query now supplies nearest opaque world-brush
   hits for opt-in offline point-light trimming. Escaped faces keep their
   original extent, and native emitter offsets preserve authored positions.
+  An opt-in spotlight depth pass fits axial or single-plane oblique caps
+  through the same world query while retaining the authored aperture and aim.
   Switch behavior, surface emission, ray trimming and grids remain open. See
   [retained-light evidence](q3-converter-retained-lights.md).
   Stage-less authored sky cubes now export through bounded JPEG/TGA decoding to

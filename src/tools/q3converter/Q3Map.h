@@ -9,7 +9,7 @@ namespace q3converter {
 class retainedLightSet_t;
 struct ambientLight_t;
 struct sunLight_t;
-struct pointTrimSettings_t;
+struct lightRaySettings_t;
 enum mapError_t {
 	MAP_OK,
 	MAP_BAD_INPUT,
@@ -48,7 +48,8 @@ struct mapSettings_t {
 	const ambientLight_t	 *ambient		  = NULL;
 	const sunLight_t		 *suns			  = NULL;
 	int						  sunCount		  = 0;
-	const pointTrimSettings_t *pointTrim	   = NULL;
+	const lightRaySettings_t *pointTrim		  = NULL;
+	const lightRaySettings_t *spotTrim		  = NULL;
 };
 
 struct mapStart_t {
@@ -76,6 +77,9 @@ struct mapReport_t {
 	int					 trimmedPointLights	 = 0;
 	uint64_t			 pointRays			 = 0;
 	int					 failedLightEntity	 = -1;
+	int					 trimmedSpotlights	 = 0;
+	int					 tiltedSpotlights	 = 0;
+	uint64_t			 spotlightRays		 = 0;
 };
 
 // Writes a world collision map and optional zero-origin static render model.

@@ -471,7 +471,8 @@ private:
 };
 } // namespace
 
-static bool WriteRetainedLight( mapWriter_t &out, const retainedLight_t &light, const pointLightBounds_t &bounds ) {
+static bool WriteRetainedLight( mapWriter_t &out, const retainedLight_t &light, const pointLightBounds_t &bounds,
+								const lightProjector_t *projector ) {
 	out.Text( "{\n\"classname\" \"light\"\n\"name\" \"q3_light_" );
 	out.Integer( light.sourceEntity );
 	out.Text( "\"\n\"q3_source_entity\" \"" );
@@ -501,28 +502,12 @@ static bool WriteRetainedLight( mapWriter_t &out, const retainedLight_t &light, 
 			out.Text( "\"\n" );
 		}
 	} else {
-		const float x		   = light.direction[ 0 ];
-		const float y		   = light.direction[ 1 ];
-		const float z		   = light.direction[ 2 ];
-		float		right[ 3 ] = { y, -x, 0 };
-		if ( fabsf( z ) > 0.99f ) {
-			right[ 0 ] = -z;
-			right[ 1 ] = 0;
-			right[ 2 ] = x;
-		}
-		const float length = sqrtf( right[ 0 ] * right[ 0 ] + right[ 1 ] * right[ 1 ] + right[ 2 ] * right[ 2 ] );
-		float		end[ 3 ];
-		for ( int axis = 0; axis < 3; ++axis ) {
-			right[ axis ] = ( right[ axis ] / length ) * light.targetRadius;
-			end[ axis ]	  = light.direction[ axis ] * light.nativeRadius;
-		}
-		const float up[ 3 ] = { right[ 1 ] * z - right[ 2 ] * y, right[ 2 ] * x - right[ 0 ] * z,
-								right[ 0 ] * y - right[ 1 ] * x };
-		out.VectorKey( "light_target", light.targetVector );
-		out.VectorKey( "light_right", right );
-		out.VectorKey( "light_up", up );
-		out.VectorKey( "light_start", black );
-		out.VectorKey( "light_end", end );
+		const lightProjector_t &spot = *projector;
+		out.VectorKey( "light_target", spot.target );
+		out.VectorKey( "light_right", spot.right );
+		out.VectorKey( "light_up", spot.up );
+		out.VectorKey( "light_start", spot.start );
+		out.VectorKey( "light_end", spot.end );
 		out.Text( "\"q3_source_light_target\" \"" );
 		out.Integer( light.targetEntity );
 		out.Text( "\"\n" );
@@ -703,7 +688,25 @@ bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, cons
 				report.pointRays += bounds.rays;
 				report.trimmedPointLights += bounds.trimmed ? 1 : 0;
 			}
-			if ( !WriteRetainedLight( out, light, bounds ) ) {
+			lightProjector_t projector;
+			if ( light.targetEntity >= 0 ) {
+				projector = SpotlightProjector( light );
+				if ( settings.spotTrim != NULL && !light.startOff && !light.zeroContribution && !light.subtractive ) {
+					uint64_t		work = settings.geometry.limits.maximumReferences - report.references;
+					projectorTrim_t result;
+					if ( !TrimProjectorDepth( bsp, model, *settings.spotTrim, settings.geometry.limits, work, projector,
+											  result ) ) {
+						report.error			 = MAP_GEOMETRY_ERROR;
+						report.failedLightEntity = light.sourceEntity;
+						return false;
+					}
+					report.references = settings.geometry.limits.maximumReferences - work;
+					report.spotlightRays += result.rays;
+					report.trimmedSpotlights += result.trimmed ? 1 : 0;
+					report.tiltedSpotlights += result.tilted ? 1 : 0;
+				}
+			}
+			if ( !WriteRetainedLight( out, light, bounds, light.targetEntity >= 0 ? &projector : NULL ) ) {
 				return false;
 			}
 			++report.retainedLights;
