@@ -58,6 +58,7 @@ struct mapScriptRunner_t {
 	float doorSpeed;
 	float doorLip;
 	float doorDamage;
+	char  doorTargets[ 3 ][ 128 ];
 	char  doorSounds[ 3 ][ 128 ];
 	bool  doorSoundSet;
 };

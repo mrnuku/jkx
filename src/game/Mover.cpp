@@ -3546,8 +3546,22 @@ void idMover_Binary::Enable( bool b ) {
 idMover_Binary::Event_MatchActivateTeam
 ================
 */
+static void ActivateJKXDoorTarget( idMover_Binary &door, const char *key ) {
+	const char *target = door.spawnArgs.GetString( key );
+	if ( target[ 0 ] == '\0' || gameLocal.world == NULL || gameLocal.isMultiplayer ||
+		 idStr::Icmp( gameLocal.world->spawnArgs.GetString( "jkx_title" ), "jk2" ) != 0 ) {
+		return;
+	}
+	idEntity *activator = door.GetActivator( );
+	door.ActivateJKXNamedTargets( target, door.GetName( ), activator != NULL ? activator : &door );
+}
+
 void idMover_Binary::Event_MatchActivateTeam( moverState_t newstate, int time ) {
+	const bool opening = moveMaster == this && moverState == MOVER_POS1 && newstate == MOVER_1TO2;
 	MatchActivateTeam( newstate, time );
+	if ( opening ) {
+		ActivateJKXDoorTarget( *this, "jkx_door_on_opening" );
+	}
 }
 
 /*
@@ -3684,8 +3698,11 @@ void idMover_Binary::Event_Reached_BinaryMover( void ) {
 
 		// fire targets
 		ActivateTargets( moveMaster->GetActivator() );
-		
+
 		SetBlocked ( false );
+		if ( moveMaster == this ) {
+			ActivateJKXDoorTarget( *this, "jkx_door_on_opened" );
+		}
 	} else if ( moverState == MOVER_2TO1 ) {
 		// reached pos1
 		idThread::ObjectMoveDone( move_thread, this );
@@ -3714,6 +3731,9 @@ void idMover_Binary::Event_Reached_BinaryMover( void ) {
 		}
 
 		SetBlocked ( false );
+		if ( moveMaster == this ) {
+			ActivateJKXDoorTarget( *this, "jkx_door_on_closed" );
+		}
 	} else {
 		gameLocal.Error( "Event_Reached_BinaryMover: bad moverState" );
 	}

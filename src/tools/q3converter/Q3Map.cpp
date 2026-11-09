@@ -903,6 +903,15 @@ bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, cons
 				out.Text( runner.doorLocked ? "2" : "0" );
 				out.Text( "\"\n\"no_touch\" \"" );
 				out.Text( !runner.doorLocked && runner.targetName[ 0 ] != '\0' ? "1" : "0" );
+				const char *const targetKeys[] = { "jkx_door_on_opening", "jkx_door_on_opened", "jkx_door_on_closed" };
+				for ( int target = 0; target < 3; ++target ) {
+					if ( runner.doorTargets[ target ][ 0 ] != '\0' ) {
+						out.Text( "\"\n\"" );
+						out.Text( targetKeys[ target ] );
+						out.Text( "\" \"" );
+						out.Text( runner.doorTargets[ target ] );
+					}
+				}
 				if ( runner.doorSoundSet ) {
 					const char *const keys[] = { "snd_open", "snd_close", "snd_jkx_move", "snd_opened", "snd_closed" };
 					const int		  cues[] = { 0, 0, 1, 2, 2 };
