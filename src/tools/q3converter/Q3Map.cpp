@@ -1000,6 +1000,24 @@ bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, cons
 			return false;
 		}
 		const mapScriptRunner_t &runner = settings.scriptRunners[ i ];
+		if ( runner.ceilingTurret ) {
+			out.Text( "{\n\"classname\" \"jkx_ceiling_turret\"\n\"name\" \"q3_ceiling_turret_" );
+			out.Integer( runner.sourceEntity );
+			out.Text( "\"\n\"q3_source_entity\" \"" );
+			out.Integer( runner.sourceEntity );
+			out.Text( "\"\n\"jkx_source_targetname\" \"" );
+			out.Text( runner.targetName );
+			out.Text( "\"\n\"jkx_turret_start_off\" \"" );
+			out.Text( runner.inactive ? "1" : "0" );
+			out.Text( "\"\n\"angle\" \"" );
+			out.Scalar( runner.emplacedYaw );
+			out.Text( "\"\n\"jkx_turret_radius\" \"" );
+			out.Scalar( runner.ceilingTurretRadius );
+			out.Text( "\"\n" );
+			out.VectorKey( "origin", runner.origin );
+			out.Text( "}\n" );
+			continue;
+		}
 		if ( runner.emplacedGun ) {
 			out.Text( "{\n\"classname\" \"jkx_emplaced\"\n\"name\" \"q3_emplaced_" );
 			out.Integer( runner.sourceEntity );

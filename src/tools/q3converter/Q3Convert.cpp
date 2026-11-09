@@ -1517,6 +1517,10 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 			guardTarget != NULL && ( baseAmbushCrouched || entities.Equal( *guardTarget, "ambush_st1" ) ||
 									 entities.Equal( *guardTarget, "shoot_glass" ) );
 		const bool cockpitKyle = kyle && npcTarget != NULL && entities.Equal( *npcTarget, "cinematic1_kyle" );
+		const bool dangerTurret2 = index == 1514 || ( index >= 1519 && index <= 1521 );
+		const bool dangerTurret3 = index >= 1528 && index <= 1533;
+		const bool ceilingTurret =
+			( dangerTurret2 || dangerTurret3 ) && classname != NULL && entities.Equal( *classname, "misc_turret" );
 		const bool emplaced	   = classname != NULL && entities.Equal( *classname, "emplaced_gun" );
 		const entityString_t *keyMessage   = entities.Find( index, "message" );
 		const bool			  carriesKey1  = keyMessage != NULL && entities.Equal( *keyMessage, "key1" );
@@ -1555,9 +1559,10 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 		if ( !relay && !trigger && !usable && !door && !breakable && !jan && !cockpitKyle && !cinematic2Actor &&
 			 !cinematic3Actor && !shuttleGuard && additionalKey == 0 && !ambushGlass && !baseTripMine &&
 			 !baseAmbushGuard && !coolantHurt && !generatorHurt && !baseSecurityPanel && !baseSecurityOfficer &&
-			 !emplaced && !refTag && !cameraTrackCorner && !lookPoint && !cockpitSpeaker && cinematicAudio == NULL &&
-			 !sourceBeam && beamTrain == NULL && !mouseSpawner && !scriptedMover && !dangerBlock && !crystalMover &&
-			 navGoalSize == 0 && ( classname == NULL || !entities.Equal( *classname, "target_scriptrunner" ) ) ) {
+			 !emplaced && !ceilingTurret && !refTag && !cameraTrackCorner && !lookPoint && !cockpitSpeaker &&
+			 cinematicAudio == NULL && !sourceBeam && beamTrain == NULL && !mouseSpawner && !scriptedMover &&
+			 !dangerBlock && !crystalMover && navGoalSize == 0 &&
+			 ( classname == NULL || !entities.Equal( *classname, "target_scriptrunner" ) ) ) {
 			continue;
 		}
 		if ( ++candidates > RUNNER_LIMIT ) {
@@ -1588,6 +1593,28 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 			} else {
 				++deferred;
 			}
+			continue;
+		}
+		if ( ceilingTurret ) {
+			const char *alias = dangerTurret2 ? "danger_turret_2" : "danger_turret_3";
+			const bool	supported =
+				flags == 1 && count == 1 && runner.wait == 0 && runner.delay == 0 &&
+				strcmp( runner.targetName, alias ) == 0 && runner.scriptTargetName[ 0 ] == '\0' &&
+				callback[ 0 ] == '\0' && entities.Find( index, "origin" ) != NULL &&
+				entities.Find( index, "target" ) == NULL && entities.Find( index, "target2" ) == NULL &&
+				entities.Find( index, "team" ) == NULL && entities.Find( index, "dmg" ) == NULL &&
+				entities.Find( index, "health" ) == NULL &&
+				entities.Scalar( index, "angle", runner.emplacedYaw, found ) && found && runner.emplacedYaw >= 0 &&
+				runner.emplacedYaw <= 360 && entities.Scalar( index, "radius", runner.ceilingTurretRadius, found ) &&
+				found && runner.ceilingTurretRadius == 1024;
+			if ( !supported || fileSystem->ReadFile( "def/jkx_base_ceiling_turret.def", NULL ) <= 0 ) {
+				common->Warning( "q3Convert: deferred danger ceiling turret %d (source contract or asset bundle)",
+								 index );
+				continue;
+			}
+			runner.ceilingTurret = true;
+			runner.inactive		 = true;
+			runners.entries.Append( runner );
 			continue;
 		}
 		if ( emplaced ) {
@@ -5698,6 +5725,87 @@ static void ExportJK2ShuttleGuards( const char *base ) {
 	common->Warning( "q3Convert: JK2 shuttle guard export failed; incomplete owned outputs removed" );
 }
 
+static void ExportJK2BaseCeilingTurret( const char *base ) {
+	const char *const mesh		 = "models/map_objects/imp_mine/turret_canon.glm";
+	const char *const skeleton	 = "models/map_objects/imp_mine/turret_cannon.gla";
+	const char *const stem		 = "jkx_base_ceiling_turret";
+	const char *const damaged	 = "jkx_base_ceiling_turret_damage";
+	const idStr		  descriptor = "def/jkx_base_ceiling_turret.def";
+	if ( fileSystem->ReadFile( descriptor, NULL ) >= 0 || fileSystem->ReadFile( descriptor + ".pending", NULL ) >= 0 ) {
+		common->Warning( "q3Convert: JK2 ceiling turret bundle already exists" );
+		return;
+	}
+	assetSet_t assets;
+	if ( !OpenSources( base, assets ) ) {
+		return;
+	}
+	idList<idStr>		 owned;
+	skeletalAttachment_t muzzle = { };
+	muzzle.tagName				= "*flash03";
+	ExportSkeletal( base, mesh, skeleton, stem, NULL, NULL, "-", 0.0f, false, &owned, &muzzle );
+	bool	  success	= owned.Num( ) > 0;
+	const int idle[ 3 ] = { 0, 1, 24 };
+	if ( success ) {
+		const int before = owned.Num( );
+		ExportSkeletal( base, mesh, skeleton, "jkx_base_ceiling_turret_idle", idle, NULL, NULL, 0.0f, false, &owned );
+		success = owned.Num( ) > before;
+	}
+	if ( success ) {
+		success = ExportStaticMd3( base, "models/map_objects/imp_mine/turret_damage.md3", damaged, &owned );
+	}
+	const char *const sourceSounds[] = { "sound/chars/turret/startup.mp3", "sound/chars/turret/shutdown.mp3" };
+	const char *const outputSounds[] = { "sound/q3convert/jkx_ceiling_turret_startup.wav",
+										 "sound/q3convert/jkx_ceiling_turret_shutdown.wav" };
+	uint64_t		  outputBudget	 = 4u * 1024u * 1024u;
+	uint64_t		  workBudget	 = bspSettings_t( ).maximumReferences;
+	for ( int i = 0; i < 2 && success; ++i ) {
+		assetReference_t reference;
+		success =
+			ResolveIcarusSound( assets, sourceSounds[ i ], reference ) &&
+			ExportResolvedSound( assets, reference, outputSounds[ i ], 1024u * 1024u, &outputBudget, &workBudget );
+		if ( success ) {
+			owned.Append( outputSounds[ i ] );
+		}
+	}
+	if ( success ) {
+		idStr definition =
+			"model jkx_base_ceiling_turret_model\n{\nmesh models/q3convert/jkx_base_ceiling_turret.md5mesh\n"
+			"anim idle models/q3convert/jkx_base_ceiling_turret_idle.md5anim\n}\n"
+			"entityDef jkx_ceiling_turret\n{\n\"spawnclass\" \"idJKXCeilingTurret\"\n"
+			"\"model\" \"jkx_base_ceiling_turret_model\"\n\"mins\" \"-10 -10 -30\"\n\"maxs\" \"10 10 0\"\n"
+			"\"def_projectile\" \"jkx_ceiling_turret_projectile\"\n\"health\" \"100\"\n"
+			"\"jkx_turret_damaged_model\" \"models/q3convert/jkx_base_ceiling_turret_damage.lwo\"\n"
+			"\"snd_startup\" \"jkx_ceiling_turret_startup\"\n\"snd_shutdown\" \"jkx_ceiling_turret_shutdown\"\n";
+		char tag[ 512 ];
+		idStr::snPrintf( tag, sizeof( tag ),
+						 "\"jkx_turret_muzzle_joint\" \"%s\"\n\"jkx_turret_muzzle_offset\" \"%.9g %.9g %.9g\"\n}\n",
+						 muzzle.joint.c_str( ), muzzle.offset.x, muzzle.offset.y, muzzle.offset.z );
+		definition += tag;
+		definition +=
+			"entityDef jkx_ceiling_turret_projectile\n{\n\"inherit\" \"projectile_blaster\"\n"
+			"\"def_damage\" \"jkx_ceiling_turret_damage\"\n\"velocity\" \"1100 0 0\"\n"
+			"\"mins\" \"-1.5 -1.5 -1.5\"\n\"maxs\" \"1.5 1.5 1.5\"\n"
+			"\"clipmask_rendermodel\" \"0\"\n\"impact_gib\" \"0\"\n\"push\" \"0\"\n}\n"
+			"entityDef jkx_ceiling_turret_damage\n{\n\"inherit\" \"damage_blaster\"\n"
+			"\"damage\" \"5\"\n\"knockback\" \"0\"\n\"noDifficultyScale\" \"1\"\n\"noDynamicProtection\" \"1\"\n}\n";
+		const char *soundShader =
+			"jkx_ceiling_turret_startup\n{\nsound/q3convert/jkx_ceiling_turret_startup.wav\n}\n"
+			"jkx_ceiling_turret_shutdown\n{\nsound/q3convert/jkx_ceiling_turret_shutdown.wav\n}\n";
+		const idStr soundDecl = "sound/q3convert/jkx_ceiling_turret.sndshd";
+		if ( PublishGeneratedFile( soundDecl, soundShader, strlen( soundShader ) ) ) {
+			owned.Append( soundDecl );
+			if ( PublishGeneratedFile( descriptor, definition.c_str( ), definition.Length( ) ) ) {
+				common->Printf( "q3Convert: exported JK2 Base ceiling turret mesh, muzzle, damage model and sounds\n" );
+				return;
+			}
+		}
+	}
+	for ( int i = 0; i < owned.Num( ); ++i ) {
+		fileSystem->RemoveFileChecked( owned[ i ] );
+	}
+	common->Warning( "q3Convert: JK2 Base ceiling turret export failed; incomplete owned outputs removed" );
+}
+
 static void ExportJK2BaseTripMine( const char *base ) {
 	const idStr descriptor = "def/jkx_base_tripmine.def";
 	if ( fileSystem->ReadFile( descriptor, NULL ) >= 0 || fileSystem->ReadFile( descriptor + ".pending", NULL ) >= 0 ) {
@@ -6259,6 +6367,10 @@ void Convert_f( const idCmdArgs &args ) {
 		ExportFixedBeamAsset( args.Argv( 2 ) );
 		return;
 	}
+	if ( args.Argc( ) == 3 && idStr::Icmp( args.Argv( 1 ), "jk2-base-ceiling-turret" ) == 0 ) {
+		ExportJK2BaseCeilingTurret( args.Argv( 2 ) );
+		return;
+	}
 	if ( args.Argc( ) == 3 && idStr::Icmp( args.Argv( 1 ), "jk2-base-tripmine" ) == 0 ) {
 		ExportJK2BaseTripMine( args.Argv( 2 ) );
 		return;
@@ -6458,6 +6570,7 @@ void Convert_f( const idCmdArgs &args ) {
 		common->Printf( "q3Convert jk2-base-crystal <retail base directory>\n" );
 		common->Printf( "q3Convert jk2-base-cinematic-crystal <retail base directory>\n" );
 		common->Printf( "q3Convert fixed-beam-assets <retail base directory>\n" );
+		common->Printf( "q3Convert jk2-base-ceiling-turret <retail base directory>\n" );
 		common->Printf( "q3Convert jk2-base-tripmine <retail base directory>\n" );
 		common->Printf( "q3Convert jk2-jan-crouch <retail base directory>\n" );
 		common->Printf( "q3Convert skeletal-clip <retail base directory> <GLM member> <GLA member> <output stem> <clip "
