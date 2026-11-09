@@ -2904,16 +2904,18 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 			const bool npcTouch		= !playerTouch && ( triggerFlags & npcOnly ) != 0;
 			const bool anyActorTouch = !playerTouch && !npcTouch;
 			char modelName[ 32 ];
+			char	   noise[ 512 ];
 			if ( !RunnerText( entities, index, "model", modelName, sizeof( modelName ) ) || modelName[ 0 ] != '*' ||
 				 ( triggerFlags & ~( playerOnly | facing | useButton | npcOnly | inactive ) ) != 0 ||
 				 ( !playerTouch && ( triggerFlags & ( facing | useButton ) ) != 0 ) ||
 				 !RunnerText( entities, index, "NPC_targetname", runner.triggerNPCName,
 							  sizeof( runner.triggerNPCName ) ) ||
-				 entities.Find( index, "target2" ) != NULL || entities.Find( index, "noise" ) != NULL ||
+				 entities.Find( index, "target2" ) != NULL ||
+				 !RunnerText( entities, index, "noise", noise, sizeof( noise ) ) ||
 				 entities.Find( index, "soundSet" ) != NULL || entities.Find( index, "team" ) != NULL ||
 				 runner.origin[ 0 ] != 0 || runner.origin[ 1 ] != 0 || runner.origin[ 2 ] != 0 ||
 				 !RunnerText( entities, index, "target", runner.relayTarget, sizeof( runner.relayTarget ) ) ||
-				 ( runner.relayTarget[ 0 ] == '\0' && callback[ 0 ] == '\0' ) ||
+				 ( runner.relayTarget[ 0 ] == '\0' && callback[ 0 ] == '\0' && noise[ 0 ] == '\0' ) ||
 				 !entities.Scalar( index, "random", runner.triggerRandom, found ) || runner.triggerRandom < 0 ||
 				 ( runner.triggerRandom > 0 && runner.triggerRandom >= runner.wait ) ||
 				 !entities.Scalar( index, "angle", runner.triggerYaw, found ) ||
@@ -2927,6 +2929,12 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 			if ( modelIndex <= 0 || modelIndex >= bsp.RecordCount( LUMP_MODELS ) || *end != '\0' ||
 				 !bsp.ReadModel( int( modelIndex ), model ) || model.brushCount <= 0 ) {
 				common->Warning( "q3Convert: deferred brush trigger entity %d (invalid brush model)", index );
+				continue;
+			}
+			campaignSoundContext_t sounds = { assets, sceneStem, runners.sounds };
+			if ( noise[ 0 ] != '\0' &&
+				 !CollectCampaignSound( noise, 0, ICARUS_SOUND_ATTENUATED, runner.triggerSound, &sounds ) ) {
+				common->Warning( "q3Convert: deferred brush trigger entity %d (unresolved sound)", index );
 				continue;
 			}
 			runner.triggerModel	   = int( modelIndex );

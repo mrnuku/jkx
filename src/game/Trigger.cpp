@@ -468,6 +468,7 @@ void idTrigger_Multi::TriggerAction( idEntity *activator ) {
 	if ( spawnArgs.GetBool( "jkx_brush_trigger" ) && gameLocal.world != NULL && !gameLocal.isMultiplayer &&
 		 idStr::Icmp( gameLocal.world->spawnArgs.GetString( "jkx_title" ), "jk2" ) == 0 ) {
 		idEntityPtr<idEntity> self( this );
+		idEntityPtr<idEntity> soundEmitter( activator );
 		CallScript( this );
 		const char *sourceTarget = spawnArgs.GetString( "jkx_source_target" );
 		if ( sourceTarget[ 0 ] != '\0' ) {
@@ -475,6 +476,11 @@ void idTrigger_Multi::TriggerAction( idEntity *activator ) {
 		}
 		if ( self.GetEntity( ) == NULL ) {
 			return;
+		}
+		const char *sound	= spawnArgs.GetString( "snd_jkx_trigger" );
+		idEntity   *emitter = soundEmitter.GetEntity( );
+		if ( sound[ 0 ] != '\0' && emitter != NULL ) {
+			emitter->StartSoundShader( declManager->FindSound( sound ), SND_CHANNEL_ANY, 0, false, NULL );
 		}
 	} else {
 		ActivateTargets( triggerWithSelf ? this : activator );
