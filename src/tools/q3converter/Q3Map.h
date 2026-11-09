@@ -35,6 +35,7 @@ struct mapScriptRunner_t {
 	char  targetName[ 128 ];
 	char  scriptTargetName[ 128 ];
 	char  relayTarget[ 128 ];
+	char  counterTarget2[ 128 ];
 	int	  count;
 	float delay;
 	float wait;
@@ -42,6 +43,7 @@ struct mapScriptRunner_t {
 	bool  runOnActivator;
 	bool  changesActiveState;
 	bool  activeState;
+	bool  counter;
 };
 
 struct mapSettings_t {

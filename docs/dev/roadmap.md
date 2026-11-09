@@ -1861,6 +1861,11 @@ profiles where appropriate; no wholesale merge or unmeasured lighting reset.
   activations. This covers the entity relationship from Post's `act_valve`
   to `run_shoot_valves` once its callback is supported. Gates targeting
   other source classes and gate callbacks remain open.
+  Native point counters with a target preserve the authored count and
+  optional intermediate `target2`, then fire their main target once.
+  This covers the target-driven form of Post's `st_death` counter.
+  Callback-driven counters, reset cycles and the authored combat route
+  remain open.
   Reproduce it with `tools/tests/jkx_icarus_use.py` after the native scene
   fixture. The hidden client may need to be stopped after the activation
   and map-load markers. The native script-runner target also schedules that
@@ -1886,7 +1891,9 @@ profiles where appropriate; no wholesale merge or unmeasured lighting reset.
   the script once, and reaches the late target after the wait.
   The same fixture disables a relay before saving. After reload, the
   disabled relay rejects activation and delivers its target only after
-  an explicit enable gate fires.
+  an explicit enable gate fires. A two-use counter consumes its first
+  activation before that save and delivers its main target on the next
+  activation after reload.
   The remaining gameplay targets and translation operations are open.
   Preserve the working reference runtime, local retail installations and saves.
   Keep layout-only and semantic changes distinguishable. No full rebuild,

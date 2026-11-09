@@ -908,8 +908,9 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 		const entityString_t *classname = entities.Find( index, "classname" );
 		const bool			  activate	 = classname != NULL && entities.Equal( *classname, "target_activate" );
 		const bool			  deactivate = classname != NULL && entities.Equal( *classname, "target_deactivate" );
+		const bool			  counter	 = classname != NULL && entities.Equal( *classname, "target_counter" );
 		const bool			  relay =
-			activate || deactivate || ( classname != NULL && entities.Equal( *classname, "target_relay" ) );
+			activate || deactivate || counter || ( classname != NULL && entities.Equal( *classname, "target_relay" ) );
 		if ( !relay && ( classname == NULL || !entities.Equal( *classname, "target_scriptrunner" ) ) ) {
 			continue;
 		}
@@ -918,7 +919,7 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 		}
 		mapScriptRunner_t runner = { };
 		runner.sourceEntity		 = index;
-		float count				 = 1;
+		float count				 = counter ? 2 : 1;
 		float flags				 = 0;
 		bool  found;
 		char  callback[ 512 ];
@@ -942,7 +943,7 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 			}
 			continue;
 		}
-		runner.inactive = ( int( flags ) & 128 ) != 0;
+		runner.inactive = !counter && ( int( flags ) & 128 ) != 0;
 		if ( relay ) {
 			if ( ( int( flags ) & ~128 ) != 0 || callback[ 0 ] != '\0' ||
 				 !RunnerText( entities, index, "target", runner.relayTarget, sizeof( runner.relayTarget ) ) ||
@@ -954,6 +955,21 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 			}
 			runner.changesActiveState = activate || deactivate;
 			runner.activeState		  = activate;
+			if ( counter ) {
+				float resets = 0;
+				if ( count < 0 || !entities.Scalar( index, "bounceCount", resets, found ) || resets != 0 ||
+					 !RunnerText( entities, index, "target2", runner.counterTarget2,
+								  sizeof( runner.counterTarget2 ) ) ) {
+					common->Warning( "q3Convert: deferred counter entity %d (invalid count, reset or secondary target)",
+									 index );
+					++deferredRelays;
+					continue;
+				}
+				runner.counter = true;
+				runner.count   = count == 0 ? 2 : int( count );
+				runner.delay   = 0;
+				runner.wait	   = -1;
+			}
 			runners.entries.Append( runner );
 			++relayCount;
 			continue;

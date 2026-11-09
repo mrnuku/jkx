@@ -51,6 +51,18 @@ void idTarget_JKXRelay::Event_Activate( idEntity *activator ) {
 	if ( firing || nextUse < 0 || gameLocal.time < nextUse || spawnArgs.GetBool( "jkx_inactive" ) ) {
 		return;
 	}
+	if ( spawnArgs.FindKey( "jkx_counter_remaining" ) != NULL ) {
+		const int remaining = spawnArgs.GetInt( "jkx_counter_remaining" );
+		if ( remaining <= 0 ) {
+			return;
+		}
+		spawnArgs.SetInt( "jkx_counter_remaining", remaining - 1 );
+		if ( remaining == 1 ) {
+			nextUse = -1;
+		}
+		Event_Relay( activator );
+		return;
+	}
 	const float delay = spawnArgs.GetFloat( "delay" );
 	const float wait  = spawnArgs.GetFloat( "wait" );
 	if ( !( delay >= 0 && delay <= 600 && wait >= -600 && wait <= 600 ) ) {
@@ -87,7 +99,11 @@ void idTarget_JKXRelay::Event_Relay( idEntity *activator ) {
 	}
 	idEntityPtr<idEntity> self( this );
 	firing = true;
-	ActivateJKXNamedTargets( spawnArgs.GetString( "jkx_source_target" ), GetName( ), activator );
+	const bool	intermediate = spawnArgs.GetInt( "jkx_counter_remaining" ) > 0;
+	const char *target		 = spawnArgs.GetString( intermediate ? "jkx_counter_target2" : "jkx_source_target" );
+	if ( !intermediate || target[ 0 ] != '\0' ) {
+		ActivateJKXNamedTargets( target, GetName( ), activator );
+	}
 	idEntity *relay = self.GetEntity( );
 	if ( relay != NULL ) {
 		static_cast<idTarget_JKXRelay *>( relay )->firing = false;

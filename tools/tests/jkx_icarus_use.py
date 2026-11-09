@@ -105,7 +105,7 @@ void verify_saved_thread() {
         sys.println("JKX_RESTORED_GATE_INACTIVE");
     }
     owner.jkxUse("enable_entry", "fixture:enable_after_restore");
-    owner.jkxUse("scenario_entry", "fixture:active_after_restore");
+    owner.jkxUse("counter_entry", "fixture:counter_final_after_restore");
     sys.wait(0.08);
     if (gateMarker.getKey("jkx_checked") == "yes") {
         sys.println("JKX_RESTORED_GATE_ENABLED");
@@ -127,6 +127,11 @@ void main() {
     owner.jkxUse("scenario2", "fixture:arm_before_save");
     owner.jkxUse("disable_entry", "fixture:disable_before_save");
     sys.println("JKX_GATE_DISABLED_BEFORE_SAVE");
+    owner.jkxUse("counter_entry", "fixture:counter_first_before_save");
+    entity counter = sys.getEntity("scenario_counter");
+    if (counter.getKey("jkx_counter_remaining") == "1") {
+        sys.println("JKX_COUNTER_PARTIAL_BEFORE_SAVE");
+    }
     sys.println("JKX_PENDING_CALLBACK_ARMED");
     thread run_translated_wait(owner);
     sys.waitFrame();
@@ -156,8 +161,9 @@ void main() {
 
     before_save = save_log.split(saved, 1)[0]
     if ("JKX_TRANSLATED_WAIT_STARTED" not in before_save or "JKX_TRANSLATED_WAIT_FINISHED" in before_save
-            or "JKX_GATE_DISABLED_BEFORE_SAVE" not in before_save):
-        raise AssertionError("Save did not capture the translated wait and disabled gate")
+            or "JKX_GATE_DISABLED_BEFORE_SAVE" not in before_save
+            or "JKX_COUNTER_PARTIAL_BEFORE_SAVE" not in before_save):
+        raise AssertionError("Save did not capture the translated wait, disabled gate and partial counter")
 
     restored = ("JKX_PENDING_STATE_VERIFIED", "JKX_RESTORED_WAIT_PENDING",
                 "JKX_RESTORED_GATE_INACTIVE", "JKX_RESTORED_GATE_ENABLED",
@@ -170,6 +176,7 @@ void main() {
             or [lines.index(marker) for marker in restored] != sorted(lines.index(marker) for marker in restored)
             or "JKX_PENDING_CALLBACK_ARMED" in load_log or "JKX_TRANSLATED_WAIT_STARTED" in load_log
             or "JKX_GATE_DISABLED_BEFORE_SAVE" in load_log
+            or "JKX_COUNTER_PARTIAL_BEFORE_SAVE" in load_log
             or load_log.splitlines().count("JKX_PENDING_CALLBACK_FIRED") != 1
             or "baseline/jkx/game-sp_x64.dll" not in load_log.replace("\\", "/")):
         raise AssertionError("Native save did not resume the pending event and script thread exactly once")
@@ -319,6 +326,25 @@ def main() -> int:
 "jkx_source_target" "scenario_entry"
 "jkx_set_active" "1"
 }
+{
+"classname" "jkx_relay"
+"name" "scenario_counter"
+"jkx_source_targetname" "counter_entry"
+"jkx_source_target" "scenario_entry"
+"jkx_counter_target2" "counter_progress"
+"jkx_counter_remaining" "2"
+}
+{
+"classname" "target_setkeyval"
+"name" "counter_progress_receiver"
+"jkx_source_targetname" "counter_progress"
+"target" "counter_progress_marker"
+"keyval" "jkx_checked;yes"
+}
+{
+"classname" "target_setkeyval"
+"name" "counter_progress_marker"
+}
 '''
     for suffix, alias in (("a", "danger_turret_2"), ("b", "DANGER_TURRET_2"), ("c", "scenario2_door")):
         world += (f'\n{{\n"classname" "target_setkeyval"\n"name" "receiver_{suffix}"\n"target" "marker_{suffix}"\n'
@@ -358,8 +384,14 @@ void main() {
         sys.println("JKX_ICARUS_INACTIVE_VERIFIED");
     }
     owner.jkxUse("enable_entry", "fixture:enable");
-    owner.jkxUse("scenario_entry", "fixture:first");
-    owner.jkxUse("scenario_entry", "fixture:pending");
+    owner.jkxUse("counter_entry", "fixture:first");
+    sys.wait(0.08);
+    entity progress = sys.getEntity("counter_progress_marker");
+    if (progress.getKey("jkx_checked") == "yes" && marker.getKey("jkx_checked") != "yes") {
+        sys.println("JKX_ICARUS_COUNTER_VERIFIED");
+    }
+    owner.jkxUse("counter_entry", "fixture:last");
+    owner.jkxUse("counter_entry", "fixture:exhausted");
     thread check_receivers();
     sys.wait(0.5);
     jkx_icarus_q3_icarus_code_sound(owner);
@@ -383,7 +415,7 @@ void main() {
     if "leaked" in compiler_log.lower() or not proc.is_file():
         raise AssertionError("Native script fixture failed structural compilation")
     retail_playback = "Playing sound/q3convert/q3_icarus_code_sound_8 @"
-    completion = ("JKX_ICARUS_INACTIVE_VERIFIED", "JKX_ICARUS_USE_VERIFIED",
+    completion = ("JKX_ICARUS_INACTIVE_VERIFIED", "JKX_ICARUS_COUNTER_VERIFIED", "JKX_ICARUS_USE_VERIFIED",
                   "JKX_ICARUS_VOICE_WAIT_VERIFIED", "JKX_ICARUS_REMOVE_VERIFIED",
                   f"msec to load q3convert/{STEM}", retail_playback)
     play_log = run(args.q4_base, "q3-icarus-play", [
