@@ -28,6 +28,16 @@ The wrapper initializes the Visual Studio tools. The native file selects
 a compiler cache configured for MSVC without the explicit Meson wipe/reconfigure.
 Building does not install these baseline binaries over the working JKX runtime.
 
+On Windows, a compile can link successfully and then fail while staging the
+OpenAL runtime. If the checkout lacks the bundled x64 DLL, set
+`OPENQ4_OPENAL_ROOT` to an existing x64 OpenAL Soft package root containing
+`bin/OpenAL32.dll`. After linking, rerun only the staging check to recover
+without recompiling or writing to `.install/`.
+
+```powershell
+python tools/build/stage_windows_runtime.py --source-root "$PWD" --build-dir "$PWD/builddir"
+```
+
 The Python entry point requires Python 3.11+ and runs without PowerShell on all
 three desktop platforms. Only Visual Studio's own environment initialization
 uses its vendor batch file on Windows; Meson and helper arguments are passed
