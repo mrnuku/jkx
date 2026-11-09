@@ -42,6 +42,12 @@ rendered sky qualification remains open. The ordinary runtime TGA loader is unch
 
 ## JKX rebuild formatting foundation, developer-only
 
+The generated version stamp stays out of the shared precompiled headers.
+Changing the commit stamp in the targeted Windows Release build recompiled
+eight C++ files and the version resource. Before the change, the four affected
+precompiled headers fed 535 objects. The executable's product and file versions
+matched the generated metadata.
+
 The converter now binds local Raven fog with axial entry faces to native fog
 lights. Kejim Base exports its white fog with the authored bounds and depth.
 The sealed fog fixture compiles. Both retail Kejim maps now pass the native
