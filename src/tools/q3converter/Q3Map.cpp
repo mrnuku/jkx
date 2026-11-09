@@ -251,8 +251,10 @@ static bool WriteCampaignTrigger( const bspView_t &bsp, const mapScriptRunner_t 
 	out.Text( "\"\n" );
 	out.Text( trigger.inactive ? "\"jkx_inactive\" \"1\"\n" : "" );
 	out.Text( trigger.triggerUse ? "\"jkx_require_use\" \"1\"\n" : "" );
-	if ( trigger.triggerNPCOnly ) {
-		out.Text( "\"noClient\" \"1\"\n\"jkx_npc_touch\" \"1\"\n\"jkx_npc_touch_name\" \"" );
+	if ( trigger.triggerNPCOnly || trigger.triggerAnyActor ) {
+		out.Text( trigger.triggerNPCOnly ? "\"noClient\" \"1\"\n\"jkx_npc_touch\" \"1\"\n"
+										 : "\"anyTouch\" \"1\"\n\"jkx_actor_touch\" \"1\"\n" );
+		out.Text( "\"jkx_npc_touch_name\" \"" );
 		out.Text( trigger.triggerNPCName );
 		out.Text( "\"\n" );
 	}

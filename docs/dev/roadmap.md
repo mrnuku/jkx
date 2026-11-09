@@ -2213,6 +2213,10 @@ area meshes are outside the current import path.
   no-chase state. The offline translation fixture also passed.
   The standing guards still need the authored tripmine and persistent watch
   target. The full retail encounter remains unqualified.
+  Flagless JK2 brush triggers preserve player and NPC touch eligibility,
+  optional actor aliases and one-shot dispatch. The native export fixture
+  covers the Base cinematic entrance trigger. Its downstream cinematic
+  runners and gameplay replay remain open.
   The five Base coolant volumes share the authored `c_hurt` alias. A Release
   fixture verified three health damage per tick, the one-second cooldown,
   relay deactivation and reactivation, and removal on shutdown.
