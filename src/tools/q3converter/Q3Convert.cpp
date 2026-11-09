@@ -3935,6 +3935,17 @@ static bool CopyRefreshCompanions( const idStr &inputBase, const idStr &outputBa
 							owned );
 }
 
+static bool ValidateRampMaterial( const char *name ) {
+	char normalized[ 512 ];
+	if ( !archiveView_t::Normalize( name, normalized ) || strcmp( name, normalized ) != 0 ) {
+		return false;
+	}
+	const idMaterial *material = declManager->FindMaterial( name, false );
+	const idStr		  path	   = name;
+	return material != NULL && !material->TestMaterialFlag( MF_DEFAULTED ) &&
+		   fileSystem->ReadFile( path + "_xy.tga", NULL ) > 0 && fileSystem->ReadFile( path + "_z.tga", NULL ) > 0;
+}
+
 static bool PublishSurfaceRefresh( const char *stem, const idStr &inputBase, const idList<char> &original,
 								   const idList<mapSurfaceLight_t> &lights, bool allowKejimRamp, idList<idStr> &owned,
 								   size_t memoryLimit ) {
@@ -3959,7 +3970,7 @@ static bool PublishSurfaceRefresh( const char *stem, const idStr &inputBase, con
 		idFileLocal file( fileSystem->OpenFileWrite( pendingMap ) );
 		success = static_cast<idFile *>( file ) != NULL &&
 				  SpliceSurfaceMapLights( original.Ptr( ), original.Num( ), entities.GetDataPtr( ), entities.Length( ),
-										  *file, settings, allowKejimRamp, report ) &&
+										  *file, settings, allowKejimRamp ? ValidateRampMaterial : NULL, report ) &&
 				  file->Sync( );
 	}
 	const int refreshed = report.surfaceLightsRefreshed;
@@ -6944,16 +6955,7 @@ static void RefreshSurfaceLighting( const idCmdArgs &args, const bspView_t &bsp,
 			return;
 		}
 	}
-	bool allowKejimRamp = strcmp( hash, "7758dd300182c96fc99bba3aa65ef2fba48daacf77d10a66af3c98429725fa48" ) == 0;
-	if ( allowKejimRamp ) {
-		const idStr prefix = idStr( "lights/jkx/" ) + inputStem;
-		const idStr first  = prefix + "/jkx_surface_light_13414";
-		const idStr second = prefix + "/jkx_surface_light_13420";
-		allowKejimRamp = declManager->FindMaterial( first, false ) != NULL &&
-						 declManager->FindMaterial( second, false ) != NULL && GridPathExists( first + "_xy.tga" ) &&
-						 GridPathExists( first + "_z.tga" ) && GridPathExists( second + "_xy.tga" ) &&
-						 GridPathExists( second + "_z.tga" );
-	}
+	const bool allowKejimRamp = strcmp( hash, "7758dd300182c96fc99bba3aa65ef2fba48daacf77d10a66af3c98429725fa48" ) == 0;
 	idStr	 proc;
 	uint32_t crc = 0;
 	bool	 inlineWorld = false;
