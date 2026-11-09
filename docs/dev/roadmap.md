@@ -2379,6 +2379,13 @@ area meshes are outside the current import path.
   (-507.94, -476.69, -127.75). Both native tasks reported arrival. The
   test covers these two runners and leaves the rest of the pod encounter,
   combat and the full mission route unqualified.
+  The converter also binds the three unscripted stormtroopers (219, 223,
+  1015) and Imperial officer (220) to the `podenemies` combat spawner chain.
+  A Release fixture using the retail entity records verified their native
+  actor definitions, headings and difficulty exclusions. The officer reuses
+  the existing Base security officer model and combat setup without a key
+  drop. Their retail combat, the two scripted guards and the sentry droids
+  remain open.
   The installed crystal scripts translate their authored -128 and -64 unit
   offsets and switch the runner from disabled to its alternate callback.
   An isolated Release fixture verified disabled input, delayed rearming and

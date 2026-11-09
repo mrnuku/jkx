@@ -1474,6 +1474,7 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 	int					  crystalGuardCount		 = 0;
 	bool				  fieldRunnerScriptsBound = false;
 	int					  fieldRunnerCount		  = 0;
+	int					  podGuardCount			  = 0;
 	int					  baseSecurityCount		 = 0;
 	bool				  haveBaseTripMine		 = false;
 	bool				  checkedGuardAssets	 = false;
@@ -1572,6 +1573,9 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 		const bool crystalGuard = stormtrooper && pointName != NULL && entities.Equal( *pointName, "crystal_enemies" );
 		const bool fieldRunner = stormtrooper && pointName != NULL && entities.Equal( *pointName, "podenemies" ) &&
 								 ( index == 218 || index == 1016 );
+		const bool podOfficer = index == 220 && classname != NULL && entities.Equal( *classname, "NPC_Imperial" );
+		const bool podGuard	  = pointName != NULL && entities.Equal( *pointName, "podenemies" ) &&
+								( podOfficer || ( stormtrooper && ( index == 219 || index == 223 || index == 1015 ) ) );
 		const entityString_t *guardTarget  = stormtrooper ? entities.Find( index, "NPC_targetname" ) : NULL;
 		const bool			  shuttleGuard = guardTarget != NULL && ( entities.Equal( *guardTarget, "st_guard1" ) ||
 																	  entities.Equal( *guardTarget, "st_guard2" ) );
@@ -1625,8 +1629,8 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 													: NULL;
 		if ( !relay && !trigger && !usable && !door && !breakable && !bridgeCrate && !generatorModel && !jan &&
 			 !cockpitKyle && !cinematic2Actor && !cinematic3Actor && !shuttleGuard && additionalKey == 0 &&
-			 !ambushGlass && !baseTripMine && !baseAmbushGuard && !crystalGuard && !fieldRunner && !labMiner &&
-			 !coolantHurt && !generatorHurt && !baseSecurityPanel && !baseSecurityOfficer && !emplaced &&
+			 !ambushGlass && !baseTripMine && !baseAmbushGuard && !crystalGuard && !fieldRunner && !podGuard &&
+			 !labMiner && !coolantHurt && !generatorHurt && !baseSecurityPanel && !baseSecurityOfficer && !emplaced &&
 			 !ceilingTurret && !refTag && !cameraTrackCorner && !lookPoint && !cockpitSpeaker &&
 			 cinematicAudio == NULL && !sourceBeam && beamTrain == NULL && !mouseSpawner && !scriptedMover &&
 			 !dangerBlock && !crystalMover && !crystalCutter && !crystalPod && navGoalSize == 0 &&
@@ -1919,7 +1923,7 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 			++mouseSpawnerCount;
 			continue;
 		}
-		if ( shuttleGuard || baseAmbushGuard || crystalGuard || fieldRunner || labMiner ) {
+		if ( shuttleGuard || baseAmbushGuard || crystalGuard || fieldRunner || podGuard || labMiner ) {
 			if ( !checkedGuardAssets ) {
 				haveGuardAssets	   = fileSystem->ReadFile( "def/jkx_shuttle_guards.def", NULL ) > 0 &&
 									 fileSystem->ReadFile( "models/q3convert/jkx_stormtrooper.md5mesh", NULL ) > 0;
@@ -1986,24 +1990,30 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 				++fieldRunnerCount;
 				continue;
 			}
-			if ( crystalGuard ) {
+			if ( crystalGuard || podGuard ) {
 				// Raven reserves bits 8 through 10 for the three difficulty exclusions.
 				const int difficultyShift = 8;
 				const int difficultyMask  = 7 << difficultyShift;
 				const int sourceFlags	  = static_cast<int>( flags );
 				if ( !haveGuardAssets || ( sourceFlags & ~difficultyMask ) != 0 ||
+					 ( podOfficer && fileSystem->ReadFile( "def/jkx_base_security.def", NULL ) <= 0 ) ||
 					 entities.Entity( index )->pairCount != ( entities.Find( index, "spawnflags" ) != NULL ? 5 : 4 ) ||
 					 !entities.Scalar( index, "angle", runner.actorYaw, found ) || !found ) {
 					common->Warning(
-						"q3Convert: cannot export Base crystal guard %d (missing assets or unsupported fields)",
+						"q3Convert: cannot export Base encounter guard %d (missing assets or unsupported fields)",
 						index );
 					return false;
 				}
-				idStr::Copynz( runner.actorSpawnDef, "jkx_stormtrooper", sizeof( runner.actorSpawnDef ) );
+				idStr::Copynz( runner.actorSpawnDef, podOfficer ? "jkx_base_security_officer" : "jkx_stormtrooper",
+							   sizeof( runner.actorSpawnDef ) );
 				runner.actorSpawnCombat			= true;
 				runner.excludedSkills			= sourceFlags >> difficultyShift;
 				runners.entries.Append( runner );
-				++crystalGuardCount;
+				if ( podGuard ) {
+					++podGuardCount;
+				} else {
+					++crystalGuardCount;
+				}
 				continue;
 			}
 			if ( labMiner ) {
@@ -3301,6 +3311,10 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 		common->Warning( "q3Convert: Base pod door exported %d of 2 source halves", podDoorCount );
 		return false;
 	}
+	if ( podGuardCount != 0 && podGuardCount != 4 ) {
+		common->Warning( "q3Convert: Base pod encounter exported %d of 4 unscripted guards", podGuardCount );
+		return false;
+	}
 	if ( fieldRunnerCount != 0 && fieldRunnerCount != 2 ) {
 		common->Warning( "q3Convert: Base field encounter exported %d of 2 source runners", fieldRunnerCount );
 		return false;
@@ -3470,8 +3484,8 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 	common->Printf( "q3Convert: prepared %d native JK2 script runners, %d deferred\n",
 					runners.entries.Num( ) - relayCount - triggerCount - usableCount - navGoalCount - janCount -
 						cinematicActorCount - cockpitSpeakerCount - cinematicAudioCount - shuttleGuardCount -
-						baseAmbushGuardCount - crystalGuardCount - fieldRunnerCount - baseSecurityCount -
-						fixedBeamCount - mouseSpawnerCount - beamTrainCount - movingBeamCount,
+						baseAmbushGuardCount - crystalGuardCount - fieldRunnerCount - podGuardCount -
+						baseSecurityCount - fixedBeamCount - mouseSpawnerCount - beamTrainCount - movingBeamCount,
 					deferred );
 	common->Printf( "q3Convert: prepared %d native JK2 point relays, %d deferred\n", relayCount, deferredRelays );
 	common->Printf( "q3Convert: prepared %d native JK2 brush triggers\n", triggerCount );
