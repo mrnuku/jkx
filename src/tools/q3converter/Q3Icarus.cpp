@@ -613,6 +613,24 @@ static bool FormatAnimation( const icarusView_t &script, const icarusInstruction
 	return true;
 }
 
+static bool FormatLoopSound( const icarusView_t &script, const icarusInstruction_t &instruction, const char *field,
+							 char ( &line )[ 384 ], bool taskBody, icarusSound_t sound, void *context ) {
+	icarusMember_t sample;
+	if ( field == NULL || !AsciiEqual( field, "set_loopsound" ) || instruction.memberCount != 2 ||
+		 !script.ReadMember( instruction, 1, sample ) || !ScriptText( sample.Text( ) ) ||
+		 sample.Text( )[ 0 ] == '\0' ) {
+		return false;
+	}
+	char path[ 128 ] = { };
+	if ( !AsciiEqual( sample.Text( ), "null" ) &&
+		 ( sound == NULL || !sound( sample.Text( ), instruction.offset, path, context ) || !ScriptText( path ) ) ) {
+		return false;
+	}
+	idStr::snPrintf( line, sizeof( line ), "\tif ( !owner.jkxLoopSound( \"%s\" ) ) { return%s; }\n", path,
+					 taskBody ? " 0" : "" );
+	return true;
+}
+
 static bool FormatLookTarget( const icarusView_t &script, const icarusInstruction_t &instruction, const char *field,
 							  char ( &line )[ 384 ], bool taskBody ) {
 	icarusMember_t target;
@@ -946,6 +964,7 @@ static bool WriteIcarusBody( const icarusView_t &script, const char *stem, idFil
 						!FormatBrushSet( script, instruction, fieldName, line, taskBody ) &&
 						!FormatObjective( script, instruction, fieldName, line, taskBody ) &&
 						!FormatLookTarget( script, instruction, fieldName, line, taskBody ) &&
+						!FormatLoopSound( script, instruction, fieldName, line, taskBody, sound, context ) &&
 						!FormatAnimation( script, instruction, line, taskBody ) &&
 						!FormatFloatVariable( script, instruction, line, taskBody ) ) {
 				return false;
@@ -1025,6 +1044,8 @@ bool WriteIcarusScript( const icarusView_t &script, const char *stem, idFile *fi
 					   "#ifndef JKX_NATIVE_CAMERA_EVENTS\n#define JKX_NATIVE_CAMERA_EVENTS\n"
 					   "scriptEvent float jkxCameraCut( string tag );\n"
 					   "scriptEvent float jkxCameraZoom( float angle, float seconds );\n#endif\n"
+					   "#ifndef JKX_NATIVE_LOOP_SOUND_EVENT\n#define JKX_NATIVE_LOOP_SOUND_EVENT\n"
+					   "scriptEvent float jkxLoopSound( string sample );\n#endif\n"
 					   "#ifndef JKX_NATIVE_USE_EVENT\n#define JKX_NATIVE_USE_EVENT\n"
 					   "scriptEvent void jkxUse( string target, string source );\n#endif\n"
 					   "#ifndef JKX_NATIVE_MOVER_EVENT\n#define JKX_NATIVE_MOVER_EVENT\n"

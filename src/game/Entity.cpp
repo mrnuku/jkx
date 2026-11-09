@@ -34,6 +34,7 @@ const idEventDef EV_JKXFloatVar( "jkxFloatVar", "sdf", 'd' );
 const idEventDef EV_JKXGetFloatVar( "jkxGetFloatVar", "s", 'f' );
 const idEventDef EV_JKXTestFloatVar( "jkxTestFloatVar", "sdf", 'd' );
 const idEventDef AI_JKXSetActor( "jkxSetActor", "sf", 'd' );
+static const idEventDef EV_JKXLoopSound( "jkxLoopSound", "s", 'd' );
 const idEventDef EV_JKXObjective( "jkxObjective", "sd", 'd' );
 const idEventDef EV_JKXSetBrushFrame( "jkxSetBrushFrame", "df", 'd' );
 const idEventDef EV_JKXSetBrushVisible( "jkxSetBrushVisible", "f", 'd' );
@@ -151,6 +152,7 @@ ABSTRACT_DECLARATION( idClass, idEntity )
 	EVENT( AI_JKXStartNavGoal, idEntity::Event_JKXNavGoalUnsupported )
 	EVENT( AI_JKXSetActor, idEntity::Event_JKXSetActorUnsupported )
 	EVENT( EV_JKXObjective, idEntity::Event_JKXObjective )
+	EVENT( EV_JKXLoopSound, idEntity::Event_JKXLoopSound )
 	EVENT( EV_JKXSetBrushFrame, idEntity::Event_JKXSetBrushFrame )
 	EVENT( EV_JKXSetBrushVisible, idEntity::Event_JKXSetBrushVisible )
 	EVENT( AI_JKXNavGoalStatus, idEntity::Event_JKXNavGoalUnsupported )
@@ -5659,6 +5661,21 @@ void idEntity::Event_JKXTestFloatVar( const char *name, int comparison, float va
 void idEntity::Event_JKXSetActorUnsupported( const char *field, float value ) {
 	gameLocal.Warning( "JKX_ACTOR_SET_REQUIRES_AI %s: '%s'", GetName( ), field );
 	idThread::ReturnInt( 0 );
+}
+
+void idEntity::Event_JKXLoopSound( const char *sample ) {
+	if ( gameLocal.world == NULL || gameLocal.isMultiplayer ||
+		 idStr::Icmp( gameLocal.world->spawnArgs.GetString( "jkx_title" ), "jk2" ) != 0 ) {
+		idThread::ReturnInt( 0 );
+		return;
+	}
+	if ( sample[ 0 ] == '\0' ) {
+		StopSound( SND_CHANNEL_AMBIENT, false );
+		idThread::ReturnInt( 1 );
+		return;
+	}
+	const idSoundShader *shader = declManager->FindSound( sample );
+	idThread::ReturnInt( StartSoundShader( shader, SND_CHANNEL_AMBIENT, SSF_LOOPING, false, NULL ) );
 }
 
 void idEntity::Event_JKXObjective( const char *id, int action ) {
