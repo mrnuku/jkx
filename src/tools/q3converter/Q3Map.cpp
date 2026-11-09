@@ -825,11 +825,17 @@ bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, cons
 			lightProjector_t projector;
 			if ( light.targetEntity >= 0 ) {
 				projector = SpotlightProjector( light );
-				if ( settings.spotTrim != NULL && !light.startOff && !light.zeroContribution && !light.subtractive ) {
+				if ( ( settings.spotTrim != NULL || settings.projectorAreas != NULL ) && !light.startOff &&
+					 !light.zeroContribution && !light.subtractive ) {
 					uint64_t		work = settings.geometry.limits.maximumReferences - report.references;
 					projectorTrim_t result;
-					if ( !TrimProjectorDepth( bsp, model, *settings.spotTrim, settings.geometry.limits, work, projector,
-											  result ) ) {
+					bool			sideTrimmed = false;
+					if ( ( settings.spotTrim != NULL &&
+						   !TrimProjectorDepth( bsp, model, *settings.spotTrim, settings.geometry.limits, work,
+												projector, result ) ) ||
+						 ( settings.projectorAreas != NULL &&
+						   !FitProjectorAreaSides( *settings.projectorAreas, settings.geometry.limits, work, projector,
+												   sideTrimmed ) ) ) {
 						report.error			 = MAP_GEOMETRY_ERROR;
 						report.failedLightEntity = light.sourceEntity;
 						return false;
@@ -837,6 +843,7 @@ bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, cons
 					report.references = settings.geometry.limits.maximumReferences - work;
 					report.spotlightRays += result.rays;
 					report.trimmedSpotlights += result.trimmed ? 1 : 0;
+					report.areaTrimmedSpotlights += sideTrimmed ? 1 : 0;
 					report.tiltedSpotlights += result.tilted ? 1 : 0;
 				}
 			}
