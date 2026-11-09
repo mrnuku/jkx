@@ -1467,6 +1467,10 @@ bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, cons
 				}
 				out.Text( "\"\n\"no_touch\" \"" );
 				out.Text( !runner.doorLocked && runner.targetName[ 0 ] != '\0' ? "1" : "0" );
+				if ( runner.doorTeam[ 0 ] != '\0' ) {
+					out.Text( "\"\n\"team\" \"" );
+					out.Text( runner.doorTeam );
+				}
 				const char *const targetKeys[] = { "jkx_door_on_opening", "jkx_door_on_opened", "jkx_door_on_closed" };
 				for ( int target = 0; target < 3; ++target ) {
 					if ( runner.doorTargets[ target ][ 0 ] != '\0' ) {
@@ -1522,7 +1526,8 @@ bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, cons
 				}
 			}
 			out.Text( "\"\n\"jkx_source_targetname\" \"" );
-			out.Text( runner.targetName );
+			// Native mover teams receive the authored USE once through their master.
+			out.Text( runner.doorTeamMember ? "" : runner.targetName );
 			out.Text( "\"\n\"jkx_source_script_targetname\" \"" );
 			out.Text( runner.scriptTargetName );
 			out.Text( "\"\n\"q3_source_entity\" \"" );

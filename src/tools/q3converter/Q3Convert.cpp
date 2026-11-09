@@ -1422,6 +1422,7 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 	int					  deferredRelays = 0;
 	int					  usableCount	 = 0;
 	int					  dangerBlockCount		 = 0;
+	int					  coolantDoorCount		 = 0;
 	bool				  boundDangerBlockScript = false;
 	int					  mouseSpawnerCount		 = 0;
 	int					  fixedBeamCount		 = 0;
@@ -2523,7 +2524,12 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 				runner.doorSpeed  = 400;
 				runner.doorLip	  = 8;
 				runner.doorDamage = 2;
-				if ( runner.delay != 0 || entities.Find( index, "team" ) != NULL ||
+				const entityString_t *team = entities.Find( index, "team" );
+				const bool			  coolantDoor =
+					( ( index == 286 && modelIndex == 108 ) || ( index == 287 && modelIndex == 109 ) ) &&
+					team != NULL && entities.Equal( *team, "smalldoor" ) && flags == 0 && runner.wait == -1 &&
+					idStr::Cmp( runner.targetName, "smalldoor" ) == 0 && entities.Entity( index )->pairCount == 7;
+				if ( runner.delay != 0 || ( team != NULL && !coolantDoor ) ||
 					 !RunnerText( entities, index, "target", runner.doorTargets[ 0 ],
 								  sizeof( runner.doorTargets[ 0 ] ) ) ||
 					 !RunnerText( entities, index, "opentarget", runner.doorTargets[ 1 ],
@@ -2539,6 +2545,15 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 					 !entities.Scalar( index, "dmg", runner.doorDamage, found ) ) {
 					common->Warning( "q3Convert: deferred door entity %d (unsupported mover fields)", index );
 					continue;
+				}
+				if ( coolantDoor ) {
+					if ( runner.doorDirection != ( index == 286 ? 360 : 180 ) ) {
+						common->Warning( "q3Convert: deferred Base coolant door %d (unexpected direction)", index );
+						continue;
+					}
+					idStr::Copynz( runner.doorTeam, "jkx_base_coolant_smalldoor", sizeof( runner.doorTeam ) );
+					runner.doorTeamMember = index == 287;
+					++coolantDoorCount;
 				}
 				runner.slidingDoor = true;
 				runner.doorLocked  = ( int( flags ) & doorLocked ) != 0;
@@ -2856,6 +2871,13 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 			runners.entries.Append( boundary );
 			++relayCount;
 		}
+	}
+	if ( coolantDoorCount != 0 && coolantDoorCount != 2 ) {
+		common->Warning( "q3Convert: Base coolant door exported %d of 2 source halves", coolantDoorCount );
+		return false;
+	}
+	if ( coolantDoorCount == 2 ) {
+		common->Printf( "q3Convert: prepared native JK2 Base coolant door pair\n" );
 	}
 	if ( dangerBlockCount != 0 && dangerBlockCount != 90 ) {
 		common->Warning( "q3Convert: Base danger room exported %d of 90 source movers", dangerBlockCount );
