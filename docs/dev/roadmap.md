@@ -1947,7 +1947,11 @@ profiles where appropriate; no wholesale merge or unmeasured lighting reset.
   range at 40 fps. The Release animator played all 26 frames on the
   converted mesh. The maximum global transform component difference
   against independently decoded, normalized GLA poses was below
-  0.00004. Skin and material binding, automatic clip selection and
+  0.00004. Named skeletal-clip export now resolves animation.cfg beside
+  the referenced GLA. Retail BOTH_RUN1 matched the numeric export
+  byte for byte. BOTH_B2_BL___ emitted its three source frames in
+  reverse order at 10 fps. The authored loop count is reported for
+  future model-definition binding. Skin and material binding and
   gameplay actor integration remain open.
   The updated retail Post scene compiled 182 bound materials and all
   three tripmine-switch destination collision models. In the loaded
