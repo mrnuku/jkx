@@ -521,6 +521,8 @@ bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, cons
 	bspModel_t model;
 	if ( ( settings.surfaceSource != NULL && settings.surfaceSource != &bsp ) || !bsp.ReadModel( modelIndex, model ) ||
 		 !ValidFogs( settings ) || !SafePath( settings.materialPrefix ) || settings.sunCount < 0 ||
+		 settings.surfaceLightCount < 0 ||
+		 ( settings.surfaceLightCount > 0 && ( settings.surfaceLights == NULL || modelIndex != 0 ) ) ||
 		 ( settings.sunCount > 0 && ( settings.suns == NULL || modelIndex != 0 ) ) ||
 		 ( settings.retainedLights != NULL && ( modelIndex != 0 || !settings.retainedLights->IsValid( ) ) ) ||
 		 ( settings.renderModel != NULL && !SafePath( settings.renderModel ) ) || settings.startCount < 0 ||
@@ -711,6 +713,24 @@ bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, cons
 			}
 			++report.retainedLights;
 		}
+	}
+	for ( int i = 0; i < settings.surfaceLightCount; ++i ) {
+		if ( !Poll( settings, report ) ) {
+			return false;
+		}
+		const mapSurfaceLight_t &light = settings.surfaceLights[ i ];
+		out.Text( "{\n\"classname\" \"light\"\n\"name\" \"q3_surface_light_" );
+		out.Integer( light.sourceSurface );
+		out.Text( "\"\n\"jkx_surface_light\" \"1\"\n" );
+		out.VectorKey( "origin", light.origin );
+		out.VectorKey( "light_origin", light.projector.origin );
+		out.VectorKey( "_color", light.color );
+		out.VectorKey( "light_target", light.projector.target );
+		out.VectorKey( "light_right", light.projector.right );
+		out.VectorKey( "light_up", light.projector.up );
+		out.VectorKey( "light_start", light.projector.start );
+		out.VectorKey( "light_end", light.projector.end );
+		out.Text( "}\n" );
 	}
 	for ( int i = 0; i < settings.sunCount; ++i ) {
 		if ( !Poll( settings, report ) ) {
