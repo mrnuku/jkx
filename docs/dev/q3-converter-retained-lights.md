@@ -271,3 +271,29 @@ brushes and native area boundaries.
 
 The option remains opt-in. Transformed static models, adaptive ray spacing,
 attenuation calibration and matched in-game validation remain open.
+
+
+### Retail Kejim static model ownership
+
+Kejim Post contains nine compile-time `misc_model` placements of
+`models/map_objects/cairn/cargo_sm.md3` (#686–690 and #1631–1634). Kejim
+Base contains one compile-time `misc_model` placement of
+`models/map_objects/kejim/crate_04.md3` (#253). Neither map contains a
+`misc_model_static` entity.
+
+The audit decoded each retail MD3 and matched its transformed vertices and
+triangle vertex sets to the same material in BSP model 0. Material names
+were compared without the image extension. All 594 Post triangles and all
+126 Base triangles matched. The maximum vertex error was 0.000136 units.
+Outcast's `SP_misc_model` frees these entities at runtime. Their geometry
+is compiled into the world, and the class contributes no separate runtime
+collision. Export their existing BSP surfaces and preserve the map's
+existing brush collision.
+
+For a future separately emitted static placement, first establish that its
+rendered geometry is absent from world model 0. Bind the source entity,
+material and transform to the native render entity before admitting it to
+the projector trace. Give it collision only when the source class has
+collision, and use its authored bounds or a separately verified hull.
+Kejim's ammo racks, weapon racks, cargo and breakables have gameplay
+behavior and stay outside this immutable occluder path.
