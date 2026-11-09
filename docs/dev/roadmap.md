@@ -2021,8 +2021,11 @@ profiles where appropriate; no wholesale merge or unmeasured lighting reset.
   relay still do not resolve. The cinematic's 74 blocks and 17 nested
   scopes fit the revised bounded translator. The Release translator
   accepted 128 blocks and 24 nested scopes and rejected one above
-  each limit. The retail script now stops at SET_LOOK_TARGET (byte
-  17138). Camera, animation and skip behavior remain open, as do
+  each limit. SET_LOOK_TARGET now maps source aliases and clear tokens to
+  the native AI gaze target. A Release Post probe exercised the native
+  event on Jan and verified rejection of missing and self targets.
+  The retail translator now stops at BOTH_COCKPIT_TALKR1START (byte
+  17194). Camera, animation and skip behavior remain open, as do
   full Post startup, bridge audio and mid-move saves.
   The saber offense code now accepts a native hilt pose,
   limits damage to the attack window, traces the moving blade and tracks
