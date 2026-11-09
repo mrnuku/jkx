@@ -403,7 +403,8 @@ static bool FormatActorSet( const icarusView_t &script, const icarusInstruction_
 	const bool health = AsciiEqual( field, "set_health" );
 	const bool aim	  = AsciiEqual( field, "set_aim" );
 	const bool armor  = AsciiEqual( field, "set_armor" );
-	if ( AsciiEqual( field, "set_force_jump_level" ) || AsciiEqual( field, "set_force_push_level" ) ||
+	const bool saberOffense = AsciiEqual( field, "set_saber_offense" );
+	if ( saberOffense || AsciiEqual( field, "set_force_jump_level" ) || AsciiEqual( field, "set_force_push_level" ) ||
 		 AsciiEqual( field, "set_force_pull_level" ) || AsciiEqual( field, "set_force_speed_level" ) ||
 		 AsciiEqual( field, "set_force_heal_level" ) || AsciiEqual( field, "set_force_grip_level" ) ||
 		 AsciiEqual( field, "set_force_mindtrick_level" ) || AsciiEqual( field, "set_force_lightning_level" ) ) {
@@ -417,7 +418,8 @@ static bool FormatActorSet( const icarusView_t &script, const icarusInstruction_
 			}
 			value = float( text[ 0 ] - '0' );
 		}
-		if ( !( value >= 0.0f && value <= 3.0f ) || value != float( int( value ) ) ) {
+		const float maximumRank = saberOffense ? 1.0f : 3.0f;
+		if ( !( value >= 0.0f && value <= maximumRank ) || value != float( int( value ) ) ) {
 			return false;
 		}
 	} else if ( health || aim || armor || AsciiEqual( field, "set_visrange" ) || AsciiEqual( field, "set_earshot" ) ) {

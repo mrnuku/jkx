@@ -3566,6 +3566,7 @@ void idPlayer::SavePersistantInfo( void ) {
 		playerInfo.SetInt( "jkx_force_grip_level", spawnArgs.GetInt( "jkx_force_grip_level" ) );
 		playerInfo.SetInt( "jkx_force_mindtrick_level", spawnArgs.GetInt( "jkx_force_mindtrick_level" ) );
 		playerInfo.SetInt( "jkx_force_lightning_level", spawnArgs.GetInt( "jkx_force_lightning_level" ) );
+		playerInfo.SetInt( "jkx_saber_offense", spawnArgs.GetInt( "jkx_saber_offense" ) );
 		playerInfo.SetInt( "jkx_force_energy", JK2ForceEnergy( spawnArgs ) );
 	}
 }
@@ -14200,6 +14201,11 @@ void idPlayer::UpdateJK2ForceLightning( ) {
 void idPlayer::Event_JKXSetActor( const char *field, float value ) {
 	if ( !IsJK2ForceWorld( ) ) {
 		Event_JKXSetActorUnsupported( field, value );
+		return;
+	}
+	if ( idStr::Icmp( field, "SET_SABER_OFFENSE" ) == 0 && ( value == 0.0f || value == 1.0f ) ) {
+		spawnArgs.SetInt( "jkx_saber_offense", int( value ) );
+		idThread::ReturnInt( 1 );
 		return;
 	}
 	const char *rankKey = NULL;
