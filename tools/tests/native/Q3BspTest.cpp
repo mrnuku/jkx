@@ -4120,6 +4120,32 @@ static void TestIcarusView( ) {
 		   "unsupported ICARUS instruction did not fail with its source offset" );
 }
 
+static void TestIcarusUseScriptSwitch( ) {
+	unsigned char bytes[ 256 ] = { 'I', 'B', 'I', 0, 0xc3, 0xf5, 0xc8, 0x3f };
+	int			  offset	   = AddIcarusLoopFixtureBlock( bytes, 8, 26, 2 );
+	offset					   = AddCameraFixtureText( bytes, offset, "SET_USESCRIPT" );
+	offset					   = AddCameraFixtureText( bytes, offset, "NULL" );
+	const int alternate		   = offset;
+	offset					   = AddIcarusLoopFixtureBlock( bytes, offset, 26, 2 );
+	offset					   = AddCameraFixtureText( bytes, offset, "SET_USESCRIPT" );
+	const int path			   = offset;
+	offset					   = AddCameraFixtureText( bytes, offset, "kejim_base/crystals_up" );
+	icarusView_t		view;
+	icarusTranslation_t result;
+	testFile_t			file;
+	Check( view.Open( bytes, offset ) && WriteIcarusScript( view, "usescript", &file, result ),
+		   "authored SET_USESCRIPT transitions translate" );
+	file.bytes.Append( 0 );
+	const char *script = reinterpret_cast<const char *>( file.bytes.Ptr( ) );
+	Check( strstr( script, "owner.jkxSetUseScript( 0 )" ) != NULL &&
+			   strstr( script, "owner.jkxSetUseScript( 1 )" ) != NULL,
+		   "SET_USESCRIPT uses bounded native selectors" );
+	bytes[ path + 8 ] = 'x';
+	Check( view.Open( bytes, offset ) && !WriteIcarusScript( view, "usescript", NULL, result ) &&
+			   result.offset == alternate && result.opcode == 26,
+		   "unbound SET_USESCRIPT path is rejected" );
+}
+
 static int InspectIcarus( const char *name ) {
 	FILE *file = fopen( name, "rb" );
 	if ( file == NULL ) {
@@ -4429,6 +4455,7 @@ int main( int argc, char **argv ) {
 	TestIcarusRoff( );
 	TestIcarusLiteralMoverZOffset( );
 	TestIcarusView( );
+	TestIcarusUseScriptSwitch( );
 	TestIcarusSourceParmSets( );
 	TestIcarusCameraShake( );
 	TestIcarusCameraFollow( );

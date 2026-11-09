@@ -64,9 +64,11 @@ private:
 	int	 remaining;
 	int	 nextUse;
 	bool pending;
+	int	 useScriptSelection;
 
 	void Event_Activate( idEntity *activator );
 	void Event_Run( idEntity *activator );
+	void Event_SetUseScript( float selection );
 };
 
 
