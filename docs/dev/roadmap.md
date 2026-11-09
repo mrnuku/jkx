@@ -1761,8 +1761,11 @@ The native converter can inspect Raven's original light grid with `q3Convert
 grid-info <BSP> <x> <y> <z>`. It reports raw time-zero ambient and direct RGB
 and valid interpolation weight. The native fixture covers palette indirection,
 light styles, sparse cells, and resource limits. Source-grid inspection is
-read-only and independent of native rebakes. The optional ambient writer
-remains open.
+read-only and independent of native rebakes. Release probes at the retail
+Kejim spawn points matched independent BSP decoding. Post ambient RGB was
+`(0.035418, 0.035418, 0.039114)` and Base was
+`(0.202390, 0.202788, 0.206970)`, both at full valid interpolation weight.
+The optional ambient writer remains open.
 
 - [x] **JKX-R01 - P1, formatting foundation.** Derive a clang-format profile
   from legacy id/Raven code, record explicit-type and expanded-statement rules

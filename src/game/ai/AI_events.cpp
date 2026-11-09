@@ -1170,6 +1170,20 @@ void idAI::Event_JKXSetActor( const char *field, float value ) {
 		} else if ( idStr::Icmp( field, "SET_IGNOREENEMIES" ) == 0 ) {
 			combat.fl.ignoreEnemies = enabled;
 			ForceTacticalUpdate( );
+		} else if ( idStr::Icmp( field, "SET_CROUCHED" ) == 0 ) {
+			if ( enabled &&
+				 ( !HasAnim( ANIMCHANNEL_LEGS, "crouch_idle" ) || !HasAnim( ANIMCHANNEL_LEGS, "crouch_walk" ) ) ) {
+				gameLocal.Warning( "JKX_CROUCH_ANIMATION_UNAVAILABLE on '%s'", GetName( ) );
+				idThread::ReturnInt( 0 );
+				return;
+			}
+			if ( move.fl.crouching != enabled ) {
+				// Keep the standing clip and navigation bounds until crouch clearance is supported.
+				move.fl.crouching = enabled;
+				if ( !aifl.scripted && !aifl.action && !legsAnim.Disabled( ) ) {
+					SetAnimState( ANIMCHANNEL_LEGS, move.fl.moving && CanMove( ) ? "Legs_Move" : "Legs_Idle", 4 );
+				}
+			}
 		} else if ( idStr::Icmp( field, "SET_CHASE_ENEMIES" ) == 0 ) {
 			spawnArgs.SetBool( "jkx_no_enemy_chase", !enabled );
 			if ( !enabled && move.moveCommand == MOVE_TO_ENEMY ) {

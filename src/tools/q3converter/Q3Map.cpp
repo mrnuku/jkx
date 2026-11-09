@@ -1002,6 +1002,9 @@ bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, cons
 			out.Text( runner.scriptTargetName );
 			out.Text( "\"\n\"jkx_source_death_target\" \"" );
 			out.Text( runner.relayTarget );
+			if ( runner.actorKind == MAP_ACTOR_JAN_CROUCH_READY ) {
+				out.Text( "\"\n\"model\" \"jkx_jan_crouch_model" );
+			}
 			out.Text( "\"\n\"cinematic\" \"" );
 			out.Text( runner.actorCinematic ? "1\"\n\"passive\" \"1" : "0" );
 			out.Text( "\"\n\"angle\" \"" );
