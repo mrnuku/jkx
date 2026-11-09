@@ -1084,6 +1084,11 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 		const bool			  relay		  = activate || deactivate || counter || checkpoint ||
 											( classname != NULL && entities.Equal( *classname, "target_relay" ) );
 		const bool refTag = classname != NULL && entities.Equal( *classname, "ref_tag" );
+		const entityString_t *pointName = entities.Find( index, "targetname" );
+		const bool			  lookPoint =
+			classname != NULL && entities.Equal( *classname, "info_notnull" ) && pointName != NULL &&
+			( entities.Equal( *pointName, "jan_focus1" ) || entities.Equal( *pointName, "jan_focus2" ) ||
+			  entities.Equal( *pointName, "kyle_focus1" ) || entities.Equal( *pointName, "kyle_focus2" ) );
 		const bool scriptedMover =
 			classname != NULL && entities.Equal( *classname, "func_static" ) &&
 			entities.Find( index, "script_targetname" ) != NULL && entities.Find( index, "origin" ) != NULL &&
@@ -1097,7 +1102,7 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 		const bool cockpitKyle = kyle && npcTarget != NULL && entities.Equal( *npcTarget, "cinematic1_kyle" );
 		const bool emplaced	   = classname != NULL && entities.Equal( *classname, "emplaced_gun" );
 		if ( !relay && !trigger && !usable && !door && !breakable && !jan && !cockpitKyle && !emplaced && !refTag &&
-			 !scriptedMover && navGoalSize == 0 &&
+			 !lookPoint && !scriptedMover && navGoalSize == 0 &&
 			 ( classname == NULL || !entities.Equal( *classname, "target_scriptrunner" ) ) ) {
 			continue;
 		}
@@ -1199,6 +1204,17 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 				runner.actorKind = MAP_ACTOR_JAN;
 				++janCount;
 			}
+			runners.entries.Append( runner );
+			continue;
+		}
+		if ( lookPoint ) {
+			if ( flags != 0 || runner.delay != 0 || runner.wait != 0 || callback[ 0 ] != '\0' ||
+				 runner.scriptTargetName[ 0 ] != '\0' || entities.Find( index, "origin" ) == NULL ||
+				 entities.Find( index, "target" ) != NULL || entities.Find( index, "model" ) != NULL ) {
+				common->Warning( "q3Convert: deferred cinematic look point %d (unsupported source fields)", index );
+				continue;
+			}
+			runner.lookPoint = true;
 			runners.entries.Append( runner );
 			continue;
 		}

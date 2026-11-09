@@ -87,6 +87,7 @@ struct mapScriptRunner_t {
 	bool  slidingDoor;
 	bool  scriptedMover;
 	bool  referenceTag;
+	bool			 lookPoint;
 	bool  cameraTag;
 	float cameraAxis[ 9 ];
 	bool  breakable;
