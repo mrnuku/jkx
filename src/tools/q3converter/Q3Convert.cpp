@@ -8,6 +8,7 @@
 #include "Q3LightLayout.h"
 #include "Q3BespinReceivers.h"
 #include "Q3BespinGroups.h"
+#include "Q3BespinRanking.h"
 #include "Q3TriangleTrace.h"
 #include "Q3SourceGrid.h"
 #include "Q3SourceGridWrite.h"
@@ -7049,6 +7050,79 @@ static bool PublishBespinLightLayout( const char *inputStem, const char *outputS
 	return false;
 }
 
+struct bespinRankTrace_t {
+	const worldTriangleTrace_t &triangles;
+	const bspSettings_t		   &limits;
+};
+
+static bool TraceBespinReceiver( void *context, const bespinReceiver_t &receiver, const float emitter[ 3 ],
+								 uint64_t &work, bool &visible ) {
+	const bespinRankTrace_t &trace = *static_cast<const bespinRankTrace_t *>( context );
+	double					 start[ 3 ];
+	double					 end[ 3 ];
+	for ( int axis = 0; axis < 3; ++axis ) {
+		start[ axis ] = double( receiver.position[ axis ] ) + 0.5 * receiver.normal[ axis ];
+		end[ axis ]	  = emitter[ axis ];
+	}
+	worldTriangleHit_t hit;
+	if ( !trace.triangles.Trace( start, end, receiver.sourceSurface, trace.limits, work, hit ) ) {
+		return false;
+	}
+	visible = hit.surface < 0;
+	return true;
+}
+
+static bool CheckBespinRanking( const bspView_t &bsp, const retainedLightSet_t &lights,
+								const idList<bespinReceiver_t> &receivers, const bespinLightRecipe_t &recipe,
+								geometrySettings_t geometry, uint64_t &work, bespinLightLayout_t &groups,
+								bespinLayoutDiagnostic_t &diagnostic ) {
+	idList<bool> opaque;
+	opaque.SetNum( bsp.RecordCount( LUMP_SHADERS ) );
+	for ( int i = 0; i < opaque.Num( ); ++i ) {
+		bspShader_t shader;
+		if ( !bsp.ReadShader( i, shader ) ) {
+			return false;
+		}
+		opaque[ i ] = ( shader.contents & raven::CONTENTS_OPAQUE ) != 0 &&
+					  ( shader.contents & ( raven::CONTENTS_FOG | raven::CONTENTS_TRANSLUCENT ) ) == 0 &&
+					  ( shader.surfaceFlags & ( raven::SURF_SKY | raven::SURF_NODRAW ) ) == 0;
+	}
+	const uint64_t held = uint64_t( receivers.NumAllocated( ) ) * sizeof( bespinReceiver_t ) +
+						  uint64_t( groups.lights.NumAllocated( ) ) * sizeof( bespinLayoutLight_t ) +
+						  uint64_t( groups.sources.NumAllocated( ) ) * sizeof( int ) +
+						  opaque.NumAllocated( ) * sizeof( bool );
+	if ( held + bsp.FileBytes( ) >= geometry.limits.memoryLimit ) {
+		return false;
+	}
+	geometry.limits.memoryLimit -= size_t( held );
+	worldTriangleTrace_t triangles;
+	if ( !triangles.Build( bsp, opaque.Ptr( ), opaque.Num( ), geometry, work ) ||
+		 uint64_t( bsp.FileBytes( ) ) + triangles.MemoryBytes( ) >= geometry.limits.memoryLimit ) {
+		return false;
+	}
+	geometry.limits.memoryLimit -= size_t( bsp.FileBytes( ) + triangles.MemoryBytes( ) );
+	bespinRankTrace_t	trace = { triangles, geometry.limits };
+	bespinLightScores_t scores;
+	if ( !RankBespinDirectLights( lights, receivers, recipe, TraceBespinReceiver, &trace, geometry.limits, work, groups,
+								  scores, diagnostic ) ) {
+		return false;
+	}
+	int direct	   = 0;
+	int keys	   = 0;
+	int shadowless = 0;
+	for ( int i = 0; i < groups.lights.Num( ); ++i ) {
+		const bespinLayoutLight_t &light = groups.lights[ i ];
+		if ( light.direct ) {
+			++direct;
+			keys += light.key ? 1 : 0;
+			shadowless += light.shadows ? 0 : 1;
+		}
+	}
+	common->Printf( "q3Convert: ranked Bespin layout (%d direct, %d keys, %d shadowless, %d opaque triangles)\n",
+					direct, keys, shadowless, triangles.TriangleCount( ) );
+	return true;
+}
+
 static void CheckBespinLightLayout( const char *profilePath, const bspView_t &bsp, const idList<unsigned char> &source,
 									bspSettings_t limits, const char *inputStem, const char *outputStem,
 									bool recipeOnly, int receiverCount ) {
@@ -7105,7 +7179,6 @@ static void CheckBespinLightLayout( const char *profilePath, const bspView_t &bs
 			}
 			common->Printf( "q3Convert: sampled %d Bespin receivers (%llu references)\n", receivers.Num( ),
 							static_cast<unsigned long long>( sampled.referencesProcessed ) );
-			receivers.Clear( );
 			idList<bool> visibility;
 			if ( recipe.groupDistance > 0 &&
 				 !BuildBespinBrushVisibility( bsp, lights, recipe.groupDistance, geometry.limits, work, visibility ) ) {
@@ -7121,6 +7194,11 @@ static void CheckBespinLightLayout( const char *profilePath, const bspView_t &bs
 			common->Printf(
 				"q3Convert: grouped %d Bespin source lights into %d candidates (opaque BSP brush visibility)\n",
 				groups.sources.Num( ), groups.lights.Num( ) );
+			visibility.Clear( );
+			if ( !CheckBespinRanking( bsp, lights, receivers, recipe, geometry, work, groups, diagnostic ) ) {
+				common->Warning( "q3Convert: Bespin ranking failed or exhausted its budget (error %d)",
+								 int( diagnostic.error ) );
+			}
 		}
 		return;
 	}
