@@ -1061,6 +1061,27 @@ static void TestBaseCoolantHurt( ) {
 			   strstr( actorMap, "\"noClient\"" ) == NULL,
 		   "Flagless Base trigger must accept players and NPCs and retain one-shot dispatch" );
 
+	mapScriptRunner_t hint = { };
+	hint.sourceEntity	   = 13;
+	hint.triggerModel	   = 1;
+	hint.triggerUse		   = true;
+	hint.triggerFacing	   = true;
+	hint.triggerYaw		   = 360;
+	hint.wait			   = 2;
+	memcpy( hint.targetName, "locked_trigger", sizeof( "locked_trigger" ) );
+	memcpy( hint.triggerSound, "sound/q3convert/locked_cue", sizeof( "sound/q3convert/locked_cue" ) );
+	settings.scriptRunners = &hint;
+	testFile_t hintOutput;
+	Check( WriteCollisionMap( bsp, 0, hintOutput, settings, report ), "sound-only trigger export failed" );
+	hintOutput.bytes.Append( 0 );
+	const char *hintMap = reinterpret_cast<const char *>( hintOutput.bytes.Ptr( ) );
+	Check( strstr( hintMap, "\"jkx_source_targetname\" \"locked_trigger\"" ) != NULL &&
+			   strstr( hintMap, "\"jkx_source_target\" \"\"\n\"wait\" \"2\"" ) != NULL &&
+			   strstr( hintMap, "\"jkx_require_use\" \"1\"\n\"snd_jkx_trigger\" \"sound/q3convert/locked_cue\"" ) !=
+				   NULL &&
+			   strstr( hintMap, "\"angleLimit\" \"60\"\n\"angleFacing\" \"360\"" ) != NULL,
+		   "sound-only trigger lost its alias, cue, Use, facing or cooldown" );
+
 	mapScriptRunner_t mouse[ 2 ] = { };
 	mouse[ 0 ].sourceEntity		 = 644;
 	mouse[ 0 ].mouseSpawner		 = true;

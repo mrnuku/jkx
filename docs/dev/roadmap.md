@@ -2413,7 +2413,14 @@ area meshes are outside the current import path.
   the upper catwalk and reached the coolant elevator without another teleport.
   His feet and the platform were both at approximately Z −13.5 on the return
   leg. The upper walk and lower walk are verified as separate segments. The
-  transfer between them on the elevator's lower stop still needs one run.
+  joined Release diagnostic rode the elevator to its Z −88 lower stop, walked
+  off and crossed the coolant bridge without repositioning after the upper
+  switch. It stopped at the door plane at Y −1267, short of the centered line
+  used in the earlier successful lower-only crossing. The joined door passage
+  remains open for verification.
+  Sound-only brush triggers now retain their cue and source alias. This binds
+  the `locked_trigger` hint to the existing machine-door relay. The native
+  fixture covers the exported cue, facing angle, Use flag and cooldown.
   In the same compiled Release map, diagnostic placement just outside exit
   trigger 41 followed by forward movement entered its brush and ran the
   cinematic chain. The quiet mechanics profile used the authored skip path
