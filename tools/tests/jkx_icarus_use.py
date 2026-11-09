@@ -67,7 +67,8 @@ def run(q4_base: Path, label: str, commands: list[str], completion: tuple[str, .
 
 def verify_pending_save(q4_base: Path, maps: Path, world: str, source: str, wait_source: str) -> None:
     world = world.replace('"delay" "0.01"\n"count" "1"', '"delay" "2"\n"count" "1"', 1)
-    for alias in ("poot1", "poot2", "mouse_door"):
+    world = world.replace('"jkx_source_target" "scenario2"', '"jkx_source_target" "saved_gate_target"', 1)
+    for alias in ("poot1", "poot2", "mouse_door", "saved_gate_target"):
         world += (f'\n{{\n"classname" "target_setkeyval"\n"name" "receiver_{alias}"\n'
                   f'"target" "marker_{alias}"\n"jkx_source_targetname" "{alias}"\n'
                   f'"keyval" "jkx_checked;yes"\n}}\n'
@@ -97,7 +98,19 @@ void verify_saved_thread() {
         late.getKey("jkx_checked") != "yes") {
         sys.println("JKX_RESTORED_WAIT_PENDING");
     }
-    sys.wait(4);
+    owner.jkxUse("scenario_entry", "fixture:inactive_after_restore");
+    sys.wait(0.08);
+    entity gateMarker = sys.getEntity("marker_saved_gate_target");
+    if (gateMarker.getKey("jkx_checked") != "yes") {
+        sys.println("JKX_RESTORED_GATE_INACTIVE");
+    }
+    owner.jkxUse("enable_entry", "fixture:enable_after_restore");
+    owner.jkxUse("scenario_entry", "fixture:active_after_restore");
+    sys.wait(0.08);
+    if (gateMarker.getKey("jkx_checked") == "yes") {
+        sys.println("JKX_RESTORED_GATE_ENABLED");
+    }
+    sys.wait(3.84);
     if (late.getKey("jkx_checked") == "yes") {
         sys.println("JKX_RESTORED_WAIT_VERIFIED");
     }
@@ -112,6 +125,8 @@ void run_translated_wait(entity owner) {
 void main() {
     entity owner = sys.getEntity("worldMap");
     owner.jkxUse("scenario2", "fixture:arm_before_save");
+    owner.jkxUse("disable_entry", "fixture:disable_before_save");
+    sys.println("JKX_GATE_DISABLED_BEFORE_SAVE");
     sys.println("JKX_PENDING_CALLBACK_ARMED");
     thread run_translated_wait(owner);
     sys.waitFrame();
@@ -140,10 +155,12 @@ void main() {
         raise AssertionError("Save did not capture a still-pending native callback")
 
     before_save = save_log.split(saved, 1)[0]
-    if "JKX_TRANSLATED_WAIT_STARTED" not in before_save or "JKX_TRANSLATED_WAIT_FINISHED" in before_save:
-        raise AssertionError("Save did not capture the translated script during its wait")
+    if ("JKX_TRANSLATED_WAIT_STARTED" not in before_save or "JKX_TRANSLATED_WAIT_FINISHED" in before_save
+            or "JKX_GATE_DISABLED_BEFORE_SAVE" not in before_save):
+        raise AssertionError("Save did not capture the translated wait and disabled gate")
 
     restored = ("JKX_PENDING_STATE_VERIFIED", "JKX_RESTORED_WAIT_PENDING",
+                "JKX_RESTORED_GATE_INACTIVE", "JKX_RESTORED_GATE_ENABLED",
                 "JKX_TRANSLATED_WAIT_FINISHED", "JKX_RESTORED_WAIT_VERIFIED")
     load_log = run(q4_base, "q3-icarus-load", [
         "+set", "com_skipLoadingContinue", "1", "+loadGame", slot,
@@ -152,10 +169,11 @@ void main() {
     if (any(lines.count(marker) != 1 for marker in restored)
             or [lines.index(marker) for marker in restored] != sorted(lines.index(marker) for marker in restored)
             or "JKX_PENDING_CALLBACK_ARMED" in load_log or "JKX_TRANSLATED_WAIT_STARTED" in load_log
+            or "JKX_GATE_DISABLED_BEFORE_SAVE" in load_log
             or load_log.splitlines().count("JKX_PENDING_CALLBACK_FIRED") != 1
             or "baseline/jkx/game-sp_x64.dll" not in load_log.replace("\\", "/")):
         raise AssertionError("Native save did not resume the pending event and script thread exactly once")
-    print("Restored the pending native runner and resumed the retail mousie1 wait exactly once")
+    print("Restored the disabled relay and pending runner, and resumed the retail mousie1 wait exactly once")
 
 
 def main() -> int:
