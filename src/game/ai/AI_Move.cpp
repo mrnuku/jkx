@@ -1863,6 +1863,11 @@ bool idAI::DirectionalTurnToward ( const idVec3 &pos ) {
 		0.0f, 180.0f, -90.0f, 90.0f
 	};
 
+	if ( spawnArgs.GetBool( "jkx_face_move_direction" ) ) {
+		move.idealDirection = MOVEDIR_FORWARD;
+		return TurnToward( pos );
+	}
+
 	// Issue standard TurnToward if we are not currently eligible for directional movement
 	if ( combat.tacticalCurrent != AITACTICAL_MOVE_PLAYERPUSH ) {
 		//always move directionally when getting out of the player's way

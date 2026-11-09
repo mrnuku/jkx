@@ -1248,6 +1248,16 @@ void idAI::Event_JKXSetActor( const char *field, float value ) {
 				StopMove( MOVE_STATUS_DONE );
 			}
 			ForceTacticalUpdate( );
+		} else if ( idStr::Icmp( field, "SET_FIRE_WEAPON" ) == 0 ) {
+			if ( enabled && ( actionRangedAttack.fl.disabled || actionRangedAttack.anims.Num( ) == 0 ||
+							  spawnArgs.GetBool( "jkx_weapon_none" ) ) ) {
+				gameLocal.Warning( "JKX_FORCED_FIRE_UNAVAILABLE on '%s'", GetName( ) );
+				idThread::ReturnInt( 0 );
+				return;
+			}
+			spawnArgs.SetBool( "jkx_force_fire", enabled );
+		} else if ( idStr::Icmp( field, "SET_FACE_MOVEDIR" ) == 0 ) {
+			spawnArgs.SetBool( "jkx_face_move_direction", enabled );
 		} else if ( idStr::Icmp( field, "SET_DONTFIRE" ) == 0 ) {
 			spawnArgs.SetBool( "jkx_no_ranged_fire", enabled );
 		} else if ( idStr::Icmp( field, "SET_IGNOREALERTS" ) == 0 ) {
@@ -1515,8 +1525,11 @@ void idAI::Event_SetPassivePrefix ( const char* prefix ) {
 idAI::Event_Attack
 ================
 */
-void idAI::Event_Attack ( const char* attackName, const char* jointName ) { 
-	Attack ( attackName, animator.GetJointHandle ( jointName ), enemy.ent ); // , physicsObj.GetPushedLinearVelocity ( ) ); 
+void idAI::Event_Attack( const char *attackName, const char *jointName ) {
+	if ( spawnArgs.GetBool( "jkx_force_fire_action" ) && !spawnArgs.GetBool( "jkx_force_fire" ) ) {
+		return;
+	}
+	Attack ( attackName, animator.GetJointHandle ( jointName ), enemy.ent ); // , physicsObj.GetPushedLinearVelocity ( ) );
 }
 
 /*
