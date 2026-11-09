@@ -2448,6 +2448,18 @@ area meshes are outside the current import path.
   guards selected Kyle as their enemy. The test used relocated entities
   and explicit dispatch. The retail approach, trigger timing, combat
   route and general ICARUS sequence semantics remain open.
+  The converter binds coolant runner 1563 to the same encounter target.
+  It translates the retail timed USE loop as a single native script
+  thread. The damage brushes start active, receive `c_on` at three seconds,
+  receive `c_off` at six seconds, then alternate every three seconds.
+  The authored shutdown disables further dispatch before removing the
+  damage brushes. An isolated Release fixture exported both retail
+  scripts and confirmed active, inactive and active relay states at
+  three, six and nine seconds after dispatch. A second dispatch did
+  not start another thread, and shutdown removed the test receiver and
+  stopped later dispatch. The fixture used a stand-in hazard receiver.
+  The script retains the steam toggles. Their five FX receivers, the
+  retail crossing and timed-cycle save/restore qualification remain open.
   The scripted guards' retail `nav_turret_death` callback now translates.
   The Release output clears the actor's use and pain callbacks before the
   authored wait and parameterized movement. The native actor supports
