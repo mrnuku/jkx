@@ -2307,6 +2307,10 @@ area meshes are outside the current import path.
   in the upper touch volume and carried Kyle down 216 units and back. The
   measured descent took 2.99 seconds against the authored 2 seconds. Timing,
   the other three rides, and normal-route qualification remain open.
+  In the retail coolant passage, a Release diagnostic used the authored switch
+  and moved both native door halves 48 units in opposite directions. The closed
+  and open indicators swapped and the doors stayed open. The diagnostic's
+  movement route stopped short of the doorway, so traversal remains open.
   The danger-room export binds the three scenario runners and 90 floor movers
   to their source parameters. Native fixtures cover the generated bindings.
   A retail Release diagnostic reached each switch by teleport and used the
