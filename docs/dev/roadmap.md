@@ -1959,9 +1959,14 @@ profiles where appropriate; no wholesale merge or unmeasured lighting reset.
   value of 4 selects 4 degrees of spread. Retail shot behavior remains
   unverified. The Release fixture ran Kyle's authored SET_SKILL and SET_ARMOR
   conditions. It verified zero armor on fresh entry, 100 on easy, 50 on
-  medium and preservation of 17 existing armor on hard. Retail startup still
-  reaches SET_FORCE_JUMP_LEVEL (byte 42) in entity 124. Frame-enabled usable
-  brushes now run
+  medium and preservation of 17 existing armor on hard. SET_FORCE_JUMP_LEVEL
+  now selects the native jump height for ranks zero through three. The Release
+  fixture confirmed a rank-two jump spends ten energy once and the authored
+  zero reset restores ordinary takeoff speed. The SDK uses a fixed ballistic
+  boost. Raven can extend ascent by holding jump. Rank and energy use the SDK
+  save and level-transition paths, which still need live verification. Retail
+  startup now reaches SET_FORCE_PUSH_LEVEL (byte 90) in entity 124.
+  Frame-enabled usable brushes now run
   translated activation callbacks and dispatch their linked output. The
   Release fixture activated a panel twice and verified callback counts,
   frame advance and wrap on the panel and display, and unchanged visibility.
