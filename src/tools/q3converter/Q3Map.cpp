@@ -1426,6 +1426,42 @@ bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, cons
 			}
 			continue;
 		}
+		if ( runner.beamTrainCount != 0 ) {
+			if ( runner.beamTrainCount < 2 || runner.beamTrainCount > MAX_KEJIM_BEAM_TRAIN_CORNERS ) {
+				return false;
+			}
+			out.Text( "{\n\"classname\" \"jkx_moving_beam_target\"\n\"name\" \"q3_beam_target_" );
+			out.Text( runner.targetName );
+			out.Text( "\"\n\"q3_source_entity\" \"" );
+			out.Integer( runner.sourceEntity );
+			out.Text( "\"\n\"jkx_source_targetname\" \"" );
+			out.Text( runner.targetName );
+			out.Text( "\"\n\"jkx_train_count\" \"" );
+			out.Integer( runner.beamTrainCount );
+			out.Text( runner.beamTrainLoop ? "\"\n\"jkx_train_loop\" \"1\"\n" : "\"\n\"jkx_train_loop\" \"0\"\n" );
+			out.Text( runner.beamTrainStartOn ? "\"jkx_train_start_on\" \"1\"\n" : "\"jkx_train_start_on\" \"0\"\n" );
+			out.VectorKey( "origin", runner.origin );
+			for ( int j = 0; j < runner.beamTrainCount; ++j ) {
+				const mapBeamTrainCorner_t &corner = runner.beamTrainCorners[ j ];
+				char						key[ 48 ];
+				idStr::snPrintf( key, sizeof( key ), "jkx_train_corner_%d", j );
+				out.VectorKey( key, corner.origin );
+				idStr::snPrintf( key, sizeof( key ), "\"jkx_train_speed_%d\" \"", j );
+				out.Text( key );
+				out.Scalar( corner.speed );
+				out.Text( "\"\n" );
+				if ( corner.fire[ 0 ] != '\0' ) {
+					idStr::snPrintf( key, sizeof( key ), "\"jkx_train_fire_%d\" \"", j );
+					out.Text( key );
+					out.Text( corner.fire );
+					out.Text( "\"\n" );
+				}
+			}
+			if ( !out.Text( "}\n" ) ) {
+				return false;
+			}
+			continue;
+		}
 		if ( runner.fixedBeam ) {
 			out.Text( "{\n\"classname\" \"jkx_fixed_beam\"\n\"name\" \"q3_fixed_beam_" );
 			out.Integer( runner.sourceEntity );
@@ -1441,7 +1477,13 @@ bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, cons
 			out.Integer( runner.fixedBeamRandom );
 			out.Text( "\"\n" );
 			out.VectorKey( "origin", runner.origin );
-			out.VectorKey( "jkx_beam_endpoint", runner.fixedBeamEndpoint );
+			if ( runner.movingBeamTarget[ 0 ] == '\0' ) {
+				out.VectorKey( "jkx_beam_endpoint", runner.fixedBeamEndpoint );
+			} else {
+				out.Text( "\"jkx_beam_target_alias\" \"" );
+				out.Text( runner.movingBeamTarget );
+				out.Text( "\"\n" );
+			}
 			if ( !out.Text( "}\n" ) ) {
 				return false;
 			}

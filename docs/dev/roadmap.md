@@ -2279,6 +2279,9 @@ area meshes are outside the current import path.
   `machine_break`. This checks the switch sequence without qualifying the walking
   route. Missing workers, effect targets and moving-beam aliases still produce
   diagnostics during the sequence.
+  The native moving-beam fixture checked eased movement, beam damage at the
+  moving endpoint, breakable collision removal on a departure target, safe
+  handling of a removed endpoint and save/load without replaying that target.
   A Release diagnostic in retail Base placed Kyle at the mouse station and
   used the normal controls to take over the spawned droid, drive it through
   trigger 645, open door 241 and return to Kyle with jump. The station was

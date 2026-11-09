@@ -1212,6 +1212,143 @@ static bool ResolveKejimBaseDestination( assetSet_t &assets, const char *stem, c
 	return true;
 }
 
+struct kejimBeamTrain_t {
+	int			entity;
+	int			model;
+	const char *alias;
+	const char *firstCorner;
+	int			speed;
+	bool		startOn;
+};
+
+static const kejimBeamTrain_t *KejimBeamTrain( int entity ) {
+	static const kejimBeamTrain_t trains[] = { { 159, 62, "moving_laser_end1", "pc_laser1", 30, false },
+											   { 1221, 185, "moving_laser_end2", "pc_laser4", 30, false },
+											   { 1228, 186, "moving_laser_end3", "mle1", 30, false },
+											   { 1236, 187, "moving_laser_end4", "zig1", 30, false },
+											   { 1242, 188, "moving_laser_end5", "zag1", 30, false },
+											   { 1632, 353, "laser_middle_move", "middle_move1", 30, true },
+											   { 1633, 354, "laser_middle_move2", "middle_move1", 10, true },
+											   { 1635, 355, "laser_middle_move3", "middle_move1", 17, true } };
+	for ( int i = 0; i < int( sizeof( trains ) / sizeof( trains[ 0 ] ) ); ++i ) {
+		if ( trains[ i ].entity == entity ) {
+			return &trains[ i ];
+		}
+	}
+	return NULL;
+}
+
+static bool FindBeamTrainCorner( const entityView_t &entities, const char *alias, uint64_t &work, int &corner,
+								 bool &hasOutput ) {
+	corner	  = -1;
+	hasOutput = false;
+	for ( int i = 0; i < entities.Count( ); ++i ) {
+		const uint64_t charge = uint64_t( entities.Entity( i )->pairCount ) + 1;
+		if ( charge > work ) {
+			return false;
+		}
+		work -= charge;
+		const entityString_t *name = entities.Find( i, "targetname" );
+		if ( name == NULL || !entities.Equal( *name, alias ) ) {
+			continue;
+		}
+		const entityString_t *classname = entities.Find( i, "classname" );
+		if ( classname == NULL ) {
+			return false;
+		}
+		if ( entities.Equal( *classname, "path_corner" ) ) {
+			if ( corner >= 0 ) {
+				return false;
+			}
+			corner = i;
+		} else {
+			hasOutput = true;
+		}
+	}
+	return true;
+}
+
+static bool ReadKejimBeamTrain( const bspView_t &bsp, const entityView_t &entities, const kejimBeamTrain_t &train,
+								float flags, mapScriptRunner_t &runner, uint64_t &work ) {
+	char		modelName[ 32 ];
+	char		expectedModel[ 32 ];
+	char		firstAlias[ 64 ];
+	float		speed = 0;
+	bool		found;
+	bspModel_t	model;
+	bspBrush_t	brush;
+	bspShader_t shader;
+	idStr::snPrintf( expectedModel, sizeof( expectedModel ), "*%d", train.model );
+	if ( strcmp( runner.targetName, train.alias ) != 0 || flags != ( train.startOn ? 1 : 0 ) ||
+		 !RunnerText( entities, train.entity, "model", modelName, sizeof( modelName ) ) ||
+		 strcmp( modelName, expectedModel ) != 0 ||
+		 !RunnerText( entities, train.entity, "target", firstAlias, sizeof( firstAlias ) ) ||
+		 strcmp( firstAlias, train.firstCorner ) != 0 || !entities.Scalar( train.entity, "speed", speed, found ) ||
+		 !found || speed != float( train.speed ) || !bsp.ReadModel( train.model, model ) || model.surfaceCount != 0 ||
+		 model.brushCount != 1 || !bsp.ReadBrush( model.firstBrush, brush ) || brush.sideCount != 6 ||
+		 !bsp.ReadShader( brush.shader, shader ) || shader.contents != raven::CONTENTS_TRANSLUCENT ||
+		 strcmp( shader.name, "textures/system/nodraw" ) != 0 ) {
+		return false;
+	}
+	for ( int i = 0; i < brush.sideCount; ++i ) {
+		bspBrushSide_t side;
+		if ( !bsp.ReadBrushSide( brush.firstSide + i, side ) || !bsp.ReadShader( side.shader, shader ) ||
+			 strcmp( shader.name, "textures/system/nodraw" ) != 0 ) {
+			return false;
+		}
+	}
+	int	 corner;
+	bool hasOutput;
+	if ( !FindBeamTrainCorner( entities, firstAlias, work, corner, hasOutput ) || corner < 0 ) {
+		return false;
+	}
+	int visited[ MAX_KEJIM_BEAM_TRAIN_CORNERS ];
+	while ( runner.beamTrainCount < MAX_KEJIM_BEAM_TRAIN_CORNERS ) {
+		const int index				= runner.beamTrainCount++;
+		visited[ index ]			= corner;
+		mapBeamTrainCorner_t &point = runner.beamTrainCorners[ index ];
+		char				  next[ 64 ];
+		point.speed = speed;
+		if ( !entities.Vector( corner, "origin", point.origin, found ) || !found ||
+			 !entities.Scalar( corner, "speed", point.speed, found ) || point.speed < 1 || point.speed > 4096 ||
+			 entities.Find( corner, "wait" ) != NULL || entities.Find( corner, "spawnflags" ) != NULL ||
+			 entities.Find( corner, "linear" ) != NULL ||
+			 !RunnerText( entities, corner, "target", next, sizeof( next ) ) ) {
+			return false;
+		}
+		if ( next[ 0 ] == '\0' ) {
+			break;
+		}
+		if ( !FindBeamTrainCorner( entities, next, work, corner, hasOutput ) ) {
+			return false;
+		}
+		if ( corner < 0 ) {
+			if ( train.entity != 159 || strcmp( next, "laser_border6" ) != 0 || hasOutput ) {
+				return false;
+			}
+			common->Printf( "q3Convert: Kejim beam train %d stops before absent '%s'\n", train.entity, next );
+			break;
+		}
+		if ( hasOutput ) {
+			idStr::Copynz( point.fire, next, sizeof( point.fire ) );
+		}
+		if ( corner == visited[ 0 ] ) {
+			runner.beamTrainLoop = true;
+			break;
+		}
+		for ( int i = 1; i <= index; ++i ) {
+			if ( corner == visited[ i ] ) {
+				return false;
+			}
+		}
+		if ( runner.beamTrainCount == MAX_KEJIM_BEAM_TRAIN_CORNERS ) {
+			return false;
+		}
+	}
+	runner.beamTrainStartOn = train.startOn;
+	return runner.beamTrainCount >= 2;
+}
+
 static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, uint64_t available, uint64_t &work,
 									const char *sceneStem, const char *baseExitStem, campaignRunners_t &runners ) {
 	entitySettings_t settings;
@@ -1234,6 +1371,8 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 	int					  usableCount	 = 0;
 	int					  mouseSpawnerCount		 = 0;
 	int					  fixedBeamCount		 = 0;
+	int					  beamTrainCount		 = 0;
+	int					  movingBeamCount		 = 0;
 	int					  janCount		 = 0;
 	int					  cinematicActorCount	 = 0;
 	int					  shuttleGuardCount		 = 0;
@@ -1335,11 +1474,17 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 		const bool baseTripMine = index == 211 && classname != NULL && entities.Equal( *classname, "misc_trip_mine" ) &&
 								  pointName != NULL && entities.Equal( *pointName, "trip1" );
 		const bool mouseSpawner = index == 644 && classname != NULL && entities.Equal( *classname, "NPC_Droid_Mouse" );
+		const kejimBeamTrain_t *trainIdentity = KejimBeamTrain( index );
+		const kejimBeamTrain_t *beamTrain	  = trainIdentity != NULL && classname != NULL && pointName != NULL &&
+														entities.Equal( *classname, "func_train" ) &&
+														entities.Equal( *pointName, trainIdentity->alias )
+													? trainIdentity
+													: NULL;
 		if ( !relay && !trigger && !usable && !door && !breakable && !jan && !cockpitKyle && !shuttleGuard &&
 			 additionalKey == 0 && !ambushGlass && !baseTripMine && !baseAmbushGuard && !coolantHurt &&
 			 !baseSecurityPanel && !baseSecurityOfficer && !emplaced && !refTag && !cameraTrackCorner && !lookPoint &&
-			 !cockpitSpeaker && !sourceBeam && !mouseSpawner && !scriptedMover && !crystalMover && navGoalSize == 0 &&
-			 ( classname == NULL || !entities.Equal( *classname, "target_scriptrunner" ) ) ) {
+			 !cockpitSpeaker && !sourceBeam && beamTrain == NULL && !mouseSpawner && !scriptedMover && !crystalMover &&
+			 navGoalSize == 0 && ( classname == NULL || !entities.Equal( *classname, "target_scriptrunner" ) ) ) {
 			continue;
 		}
 		if ( ++candidates > RUNNER_LIMIT ) {
@@ -1791,6 +1936,17 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 			++usableCount;
 			continue;
 		}
+		if ( beamTrain != NULL ) {
+			if ( callback[ 0 ] != '\0' || runner.delay != 0 || runner.wait != 0 ||
+				 runner.scriptTargetName[ 0 ] != '\0' ||
+				 !ReadKejimBeamTrain( bsp, entities, *beamTrain, flags, runner, work ) ) {
+				common->Warning( "q3Convert: unsupported Kejim moving beam train %d", index );
+				return false;
+			}
+			runners.entries.Append( runner );
+			++beamTrainCount;
+			continue;
+		}
 		if ( sourceBeam ) {
 			char  endpoint[ 128 ];
 			float damage   = 0;
@@ -1825,10 +1981,14 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 				}
 			}
 			const entityString_t *targetClass = entities.Find( targetIndex, "classname" );
-			if ( targetClass == NULL || !entities.Equal( *targetClass, "info_null" ) ||
-				 !entities.Vector( targetIndex, "origin", runner.fixedBeamEndpoint, found ) || !found ) {
-				common->Warning( "q3Convert: deferred source beam %d endpoint '%s' (requires a fixed info_null target)",
-								 index, endpoint );
+			const kejimBeamTrain_t *movingTarget = KejimBeamTrain( targetIndex );
+			if ( movingTarget != NULL && targetClass != NULL && entities.Equal( *targetClass, "func_train" ) &&
+				 strcmp( endpoint, movingTarget->alias ) == 0 ) {
+				idStr::Copynz( runner.movingBeamTarget, endpoint, sizeof( runner.movingBeamTarget ) );
+			} else if ( targetClass == NULL || !entities.Equal( *targetClass, "info_null" ) ||
+						!entities.Vector( targetIndex, "origin", runner.fixedBeamEndpoint, found ) || !found ) {
+				common->Warning( "q3Convert: deferred source beam %d endpoint '%s' (unsupported target)", index,
+								 endpoint );
 				continue;
 			}
 			runner.fixedBeam	   = true;
@@ -1836,7 +1996,11 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 			runner.fixedBeamWait   = int( runner.wait * 1000.0f + 0.5f );
 			runner.fixedBeamRandom = int( random * 1000.0f + 0.5f );
 			runners.entries.Append( runner );
-			++fixedBeamCount;
+			if ( runner.movingBeamTarget[ 0 ] == '\0' ) {
+				++fixedBeamCount;
+			} else {
+				++movingBeamCount;
+			}
 			continue;
 		}
 		if ( cameraTrackCorner ) {
@@ -2411,7 +2575,7 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 	common->Printf( "q3Convert: prepared %d native JK2 script runners, %d deferred\n",
 					runners.entries.Num( ) - relayCount - triggerCount - usableCount - navGoalCount - janCount -
 						cinematicActorCount - cockpitSpeakerCount - shuttleGuardCount - baseAmbushGuardCount -
-						baseSecurityCount - fixedBeamCount - mouseSpawnerCount,
+						baseSecurityCount - fixedBeamCount - mouseSpawnerCount - beamTrainCount - movingBeamCount,
 					deferred );
 	common->Printf( "q3Convert: prepared %d native JK2 point relays, %d deferred\n", relayCount, deferredRelays );
 	common->Printf( "q3Convert: prepared %d native JK2 brush triggers\n", triggerCount );
@@ -2423,6 +2587,8 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 	common->Printf( "q3Convert: prepared %d native JK2 Base security entities\n", baseSecurityCount );
 	common->Printf( "q3Convert: prepared %d native JK2 cockpit speakers\n", cockpitSpeakerCount );
 	common->Printf( "q3Convert: prepared %d native JK2 Base mouse spawners\n", mouseSpawnerCount );
+	common->Printf( "q3Convert: prepared %d native JK2 moving beam trains\n", beamTrainCount );
+	common->Printf( "q3Convert: prepared %d native JK2 moving beams\n", movingBeamCount );
 	common->Printf( "q3Convert: prepared %d native JK2 fixed beams\n", fixedBeamCount );
 	common->Printf( "q3Convert: prepared %d native JK2 toggled brush entities\n", usableCount );
 	return true;

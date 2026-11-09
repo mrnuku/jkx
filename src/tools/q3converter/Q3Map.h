@@ -49,6 +49,14 @@ enum mapActorKind_t {
 	MAP_ACTOR_CINEMATIC_KYLE
 };
 
+static const int MAX_KEJIM_BEAM_TRAIN_CORNERS = 12;
+
+struct mapBeamTrainCorner_t {
+	float origin[ 3 ];
+	float speed;
+	char  fire[ 64 ];
+};
+
 struct mapScriptRunner_t {
 	int	  sourceEntity;
 	float origin[ 3 ];
@@ -98,6 +106,11 @@ struct mapScriptRunner_t {
 	bool  usableCallback;
 	bool  slidingDoor;
 	bool			   mouseSpawner;
+	int					 beamTrainCount;
+	bool				 beamTrainLoop;
+	bool				 beamTrainStartOn;
+	mapBeamTrainCorner_t beamTrainCorners[ MAX_KEJIM_BEAM_TRAIN_CORNERS ];
+	char				 movingBeamTarget[ 64 ];
 	bool			 fixedBeam;
 	float			 fixedBeamEndpoint[ 3 ];
 	int				 fixedBeamDamage;

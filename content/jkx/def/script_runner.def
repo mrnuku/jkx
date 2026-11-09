@@ -58,6 +58,12 @@ entityDef jkx_damage_tripmine_player_shot {
 	"radius" "85"
 }
 
+entityDef jkx_moving_beam_target {
+	"spawnclass" "idJKXMovingBeamTarget"
+	"noclipmodel" "1"
+	"cinematic" "1"
+}
+
 entityDef jkx_fixed_beam {
 	"spawnclass" "idJKXFixedBeam"
 	"noclipmodel" "1"
