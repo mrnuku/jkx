@@ -1,5 +1,6 @@
 // Original offline reader for Raven ICARUS 1.57 compiled blocks. See JKX-R05.
 #include "Q3Icarus.h"
+#include <cmath>
 
 namespace q3converter {
 namespace {
@@ -219,7 +220,9 @@ enum {
 	ICARUS_BLOCK_END = 25,
 	ICARUS_SET		 = 26,
 	ICARUS_TASK		 = 41,
-	ICARUS_DO		 = 42
+	ICARUS_DO		 = 42,
+	ICARUS_DECLARE	 = 43,
+	ICARUS_FREE		 = 44
 };
 
 struct scriptBlock_t {
@@ -300,6 +303,70 @@ static bool CollectScriptBlocks( const icarusView_t &script, scriptBlock_t ( &bl
 		return false;
 	}
 	end = offset;
+	return true;
+}
+
+static bool FloatVariableName( const char *name ) {
+	if ( name == NULL || name[ 0 ] == '\0' || strlen( name ) > 64 ) {
+		return false;
+	}
+	for ( const char *at = name; *at != '\0'; ++at ) {
+		const char ch = *at;
+		if ( !( ( ch >= 'A' && ch <= 'Z' ) || ( ch >= 'a' && ch <= 'z' ) || ch == '_' ||
+				( at != name && ch >= '0' && ch <= '9' ) ) ) {
+			return false;
+		}
+	}
+	return true;
+}
+
+static bool FormatFloatVariable( const icarusView_t &script, const icarusInstruction_t &instruction,
+								 char ( &line )[ 384 ], bool							taskBody ) {
+	icarusMember_t name;
+	icarusMember_t operand;
+	int			   operation;
+	float		   value = 0.0f;
+	if ( instruction.opcode == ICARUS_DECLARE ) {
+		if ( instruction.memberCount != 2 || !script.ReadMember( instruction, 0, operand ) || operand.type != 6 ||
+			 ReadU32( operand.data ) != 0x40c00000u || !script.ReadMember( instruction, 1, name ) ) {
+			return false;
+		}
+		operation = 0;
+	} else if ( instruction.opcode == ICARUS_FREE ) {
+		if ( instruction.memberCount != 1 || !script.ReadMember( instruction, 0, name ) ) {
+			return false;
+		}
+		operation = 3;
+	} else {
+		if ( instruction.memberCount != 2 || !script.ReadMember( instruction, 0, name ) ||
+			 !script.ReadMember( instruction, 1, operand ) || operand.Text( ) == NULL ) {
+			return false;
+		}
+		const char *text = operand.Text( );
+		char	   *end;
+		value = strtof( text, &end );
+		if ( end == text || *end != '\0' || !std::isfinite( value ) ) {
+			return false;
+		}
+		operation = value != 0.0f && ( text[ 0 ] == '+' || text[ 0 ] == '-' ) ? 2 : 1;
+	}
+	if ( !FloatVariableName( name.Text( ) ) ) {
+		return false;
+	}
+	const char *nameText = name.Text( );
+	if ( instruction.opcode == ICARUS_SET && ( nameText[ 0 ] == 's' || nameText[ 0 ] == 'S' ) &&
+		 ( nameText[ 1 ] == 'e' || nameText[ 1 ] == 'E' ) && ( nameText[ 2 ] == 't' || nameText[ 2 ] == 'T' ) &&
+		 nameText[ 3 ] == '_' ) {
+		return false;
+	}
+	idStr::snPrintf( line, sizeof( line ), "\tif ( !owner.jkxFloatVar( \"%s\", %d, %.9g ) ) { return%s; }\n", nameText,
+					 operation, double( value ), taskBody ? " 0" : "" );
+	for ( char *at = line; *at != '\0'; ++at ) {
+		// Separate arguments use comma-space, while a decimal comma has a digit after it.
+		if ( *at == ',' && at[ 1 ] >= '0' && at[ 1 ] <= '9' ) {
+			*at = '.';
+		}
+	}
 	return true;
 }
 
@@ -390,16 +457,23 @@ static bool WriteIcarusBody( const icarusView_t &script, const char *stem, idFil
 					*at = '.';
 				}
 			}
-		} else if ( instruction.opcode == ICARUS_SET ) {
+		} else if ( instruction.opcode == ICARUS_SET || instruction.opcode == ICARUS_DECLARE ||
+					instruction.opcode == ICARUS_FREE ) {
 			icarusMember_t field;
-			icarusMember_t goal;
-			if ( instruction.memberCount != 2 || !script.ReadMember( instruction, 0, field ) || field.Text( ) == NULL ||
-				 !AsciiEqual( field.Text( ), "set_navgoal" ) || !script.ReadMember( instruction, 1, goal ) ||
-				 !ScriptText( goal.Text( ) ) || goal.Text( )[ 0 ] == '\0' || AsciiEqual( goal.Text( ), "null" ) ) {
+			const bool	   navGoal = instruction.opcode == ICARUS_SET && script.ReadMember( instruction, 0, field ) &&
+									 field.Text( ) != NULL && AsciiEqual( field.Text( ), "set_navgoal" );
+			if ( navGoal ) {
+				icarusMember_t goal;
+				if ( instruction.memberCount != 2 || !script.ReadMember( instruction, 1, goal ) ||
+					 !ScriptText( goal.Text( ) ) || goal.Text( )[ 0 ] == '\0' || AsciiEqual( goal.Text( ), "null" ) ) {
+					return false;
+				}
+				idStr::snPrintf( line, sizeof( line ),
+								 "\tif ( !jkxIcarusWaitForNavGoal( owner, \"%s\" ) ) { return%s; }\n", goal.Text( ),
+								 taskBody ? " 0" : "" );
+			} else if ( !FormatFloatVariable( script, instruction, line, taskBody ) ) {
 				return false;
 			}
-			idStr::snPrintf( line, sizeof( line ), "\tif ( !jkxIcarusWaitForNavGoal( owner, \"%s\" ) ) { return%s; }\n",
-							 goal.Text( ), taskBody ? " 0" : "" );
 		} else if ( instruction.opcode == 20 && sound != NULL ) {
 			icarusMember_t channel;
 			icarusMember_t sample;
@@ -475,7 +549,10 @@ bool WriteIcarusScript( const icarusView_t &script, const char *stem, idFile *fi
 					   "#ifndef JKX_NATIVE_USE_EVENT\n#define JKX_NATIVE_USE_EVENT\n"
 					   "scriptEvent void jkxUse( string target, string source );\n#endif\n"
 					   "#ifndef JKX_NATIVE_REMOVE_EVENT\n#define JKX_NATIVE_REMOVE_EVENT\n"
-					   "scriptEvent void jkxRemove( string target, string source );\n#endif\n",
+					   "scriptEvent void jkxRemove( string target, string source );\n#endif\n"
+					   "#ifndef JKX_NATIVE_FLOAT_VAR_EVENT\n#define JKX_NATIVE_FLOAT_VAR_EVENT\n"
+					   "scriptEvent float jkxFloatVar( string name, float operation, float value );\n"
+					   "scriptEvent float jkxGetFloatVar( string name );\n#endif\n",
 					   result ) ) {
 		return false;
 	}

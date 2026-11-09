@@ -2,6 +2,7 @@
 
 
 #include "Game_local.h"
+#include <cmath>
 
 // RAVEN BEGIN
 // bdube: client effects
@@ -29,6 +30,8 @@ const idEventDef EV_Activate( "activate", "e" );
 const idEventDef EV_ActivateTargets( "activateTargets", "e" );
 const idEventDef EV_JKXUse( "jkxUse", "ss" );
 const idEventDef EV_JKXRemove( "jkxRemove", "ss" );
+const idEventDef EV_JKXFloatVar( "jkxFloatVar", "sdf", 'd' );
+const idEventDef EV_JKXGetFloatVar( "jkxGetFloatVar", "s", 'f' );
 const idEventDef AI_JKXStartNavGoal( "jkxStartNavGoal", "s", 'd' );
 const idEventDef AI_JKXNavGoalStatus( "jkxNavGoalStatus", "s", 'd' );
 const idEventDef EV_JKXAffect( "jkxAffect", "sss" );
@@ -136,6 +139,8 @@ ABSTRACT_DECLARATION( idClass, idEntity )
 	EVENT( EV_ActivateTargets,		idEntity::Event_ActivateTargets )
 	EVENT( EV_JKXUse, idEntity::Event_JKXUse )
 	EVENT( EV_JKXRemove, idEntity::Event_JKXRemove )
+	EVENT( EV_JKXFloatVar, idEntity::Event_JKXFloatVar )
+	EVENT( EV_JKXGetFloatVar, idEntity::Event_JKXGetFloatVar )
 	EVENT( EV_JKXAffect, idEntity::Event_JKXAffect )
 	EVENT( AI_JKXStartNavGoal, idEntity::Event_JKXNavGoalUnsupported )
 	EVENT( AI_JKXNavGoalStatus, idEntity::Event_JKXNavGoalUnsupported )
@@ -5530,6 +5535,84 @@ void idEntity::Event_JKXRemove( const char *target, const char *source ) {
 	if ( !matched ) {
 		gameLocal.Warning( "JKX_SOURCE_REMOVE_EMPTY %s: '%s' on '%s'", source, target, GetName( ) );
 	}
+}
+
+static bool JKXFloatVarKey( const char *name, char ( &key )[ 145 ] ) {
+	if ( gameLocal.world == NULL || gameLocal.isMultiplayer ||
+		 idStr::Icmp( gameLocal.world->spawnArgs.GetString( "jkx_title" ), "jk2" ) != 0 ) {
+		return false;
+	}
+	const char	 prefix[] = "jkx_icarus_var_";
+	const size_t length	  = strlen( name );
+	if ( length == 0 || length > 64 ) {
+		return false;
+	}
+	// Source variable names are case-sensitive; the native dictionary keys are not.
+	memcpy( key, prefix, sizeof( prefix ) - 1 );
+	const char hex[] = "0123456789abcdef";
+	char	  *out	 = key + sizeof( prefix ) - 1;
+	for ( size_t i = 0; i < length; ++i ) {
+		const unsigned char ch = name[ i ];
+		if ( !( ( ch >= 'A' && ch <= 'Z' ) || ( ch >= 'a' && ch <= 'z' ) || ch == '_' ||
+				( i != 0 && ch >= '0' && ch <= '9' ) ) ) {
+			return false;
+		}
+		*out++ = hex[ ch >> 4 ];
+		*out++ = hex[ ch & 15 ];
+	}
+	*out = '\0';
+	return true;
+}
+
+void idEntity::Event_JKXFloatVar( const char *name, int operation, float value ) {
+	char key[ 145 ];
+	if ( !JKXFloatVarKey( name, key ) || !std::isfinite( value ) || operation < 0 || operation > 3 ) {
+		idThread::ReturnInt( 0 );
+		return;
+	}
+	idDict	  &variables = gameLocal.world->spawnArgs;
+	const bool declared	 = variables.FindKey( key ) != NULL;
+	if ( operation == 0 ) {
+		if ( !declared ) {
+			int count = 0;
+			for ( const idKeyValue *entry = variables.MatchPrefix( "jkx_icarus_var_" ); entry != NULL;
+				  entry					  = variables.MatchPrefix( "jkx_icarus_var_", entry ) ) {
+				++count;
+			}
+			if ( count >= 256 ) {
+				gameLocal.Warning( "JKX_ICARUS_VAR_LIMIT '%s'", name );
+				idThread::ReturnInt( 0 );
+				return;
+			}
+			variables.Set( key, "0" );
+		}
+	} else if ( operation == 3 ) {
+		variables.Delete( key );
+	} else if ( !declared ) {
+		gameLocal.Warning( "JKX_ICARUS_VAR_UNDECLARED '%s'", name );
+		idThread::ReturnInt( 0 );
+		return;
+	} else {
+		if ( operation == 2 ) {
+			value += variables.GetFloat( key );
+		}
+		if ( !std::isfinite( value ) ) {
+			idThread::ReturnInt( 0 );
+			return;
+		}
+		variables.Set( key, va( "%.9g", double( value ) ) );
+	}
+	idThread::ReturnInt( 1 );
+}
+
+void idEntity::Event_JKXGetFloatVar( const char *name ) {
+	char key[ 145 ];
+	if ( !JKXFloatVarKey( name, key ) || gameLocal.world->spawnArgs.FindKey( key ) == NULL ) {
+		gameLocal.Warning( "JKX_ICARUS_VAR_UNDECLARED '%s'", name );
+		idThread::ReturnFloat( 0.0f );
+		return;
+	}
+	idThread::ReturnFloat( gameLocal.world->spawnArgs.GetFloat( key ) );
 }
 
 void idEntity::Event_JKXNavGoalUnsupported( const char *goalName ) {
