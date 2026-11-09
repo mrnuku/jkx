@@ -1652,6 +1652,7 @@ void idRenderSystemLocal::EndFrame( int *frontEndMsec, int *backEndMsec ) {
 		backEnd.pc.c_indexes );
 
 	// print any other statistics and clear all of them
+	R_RecordLightSweepFrame( );
 	R_PerformanceCounters();
 
 	// use the other buffers next frame, because another CPU
