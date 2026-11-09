@@ -2018,10 +2018,12 @@ profiles where appropriate; no wholesale merge or unmeasured lighting reset.
   scalar deleting destructor. Single-player seats are now non-polymorphic
   values, and the same Release map exited cleanly with the chair present.
   The guards and cinematic
-  relay still do not resolve. The cinematic contains 74 scoped blocks,
-  exceeding the current 64-block limit, plus untranslated camera and
-  animation operations. Full Post startup, bridge audio and mid-move
-  saves remain unqualified.
+  relay still do not resolve. The cinematic's 74 blocks and 17 nested
+  scopes fit the revised bounded translator. The Release translator
+  accepted 128 blocks and 24 nested scopes and rejected one above
+  each limit. The retail script now stops at SET_LOOK_TARGET (byte
+  17138). Camera, animation and skip behavior remain open, as do
+  full Post startup, bridge audio and mid-move saves.
   The saber offense code now accepts a native hilt pose,
   limits damage to the attack window, traces the moving blade and tracks
   contacts for one hit per target per swing. The Release sweep fixture

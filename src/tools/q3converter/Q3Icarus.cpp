@@ -238,9 +238,12 @@ struct scriptBlock_t {
 	int			after;
 };
 
-static bool CollectScriptBlocks( const icarusView_t &script, scriptBlock_t ( &blocks )[ 64 ], int &count, int &end,
-								 bool &hasNavGoal, icarusTranslation_t &result ) {
-	int					stack[ 16 ];
+static const int MAX_SCRIPT_BLOCKS = 128;
+static const int MAX_SCRIPT_DEPTH  = 24;
+
+static bool CollectScriptBlocks( const icarusView_t &script, scriptBlock_t ( &blocks )[ MAX_SCRIPT_BLOCKS ], int &count,
+								 int &end, bool &hasNavGoal, icarusTranslation_t &result ) {
+	int					stack[ MAX_SCRIPT_DEPTH ];
 	int					depth  = 0;
 	int					lastClosed = -1;
 	int					offset = icarusView_t::FIRST_INSTRUCTION;
@@ -265,7 +268,7 @@ static bool CollectScriptBlocks( const icarusView_t &script, scriptBlock_t ( &bl
 			return false;
 		}
 		if ( instruction.opcode != ICARUS_BLOCK_END ) {
-			if ( depth == 16 || count == 64 ) {
+			if ( depth == MAX_SCRIPT_DEPTH || count == MAX_SCRIPT_BLOCKS ) {
 				return false;
 			}
 			const int	parentBegin = depth == 0 ? icarusView_t::FIRST_INSTRUCTION : blocks[ stack[ depth - 1 ] ].begin;
@@ -790,7 +793,7 @@ bool WriteIcarusScript( const icarusView_t &script, const char *stem, idFile *fi
 			return false;
 		}
 	}
-	scriptBlock_t blocks[ 64 ];
+	scriptBlock_t blocks[ MAX_SCRIPT_BLOCKS ];
 	int			  count = 0;
 	int			  end	= 0;
 	bool		  hasNavGoal = false;
