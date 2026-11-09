@@ -992,7 +992,7 @@ struct campaignRunners_t {
 static bool ResolveIcarusSound( const assetSet_t &assets, const char *sample, assetReference_t &reference );
 static bool ExportResolvedSound( assetSet_t &assets, const assetReference_t &reference, const idStr &output,
 								 uint64_t inputLimit = 16u * 1024u * 1024u, uint64_t *outputBudget = NULL,
-								 uint64_t *workBudget = NULL );
+								 uint64_t *workBudget = NULL, bool expandPcm8 = false );
 
 static bool ExportIcarusSoundShader( const idStr &sample, idStr &output, uint64_t &outputBudget, bool music = false,
 									 bool globalVoice = false );
@@ -4938,6 +4938,14 @@ static bool ResolveIcarusSound( const assetSet_t &assets, const char *sample, as
 	return assets.Find( wave, reference ) || assets.Find( mp3, reference );
 }
 
+static bool WritePcm16Header( idFile &file, unsigned int pcmBytes, int channels, int rate ) {
+	return pcmBytes > 0 && file.Write( "RIFF", 4 ) == 4 && file.WriteUnsignedInt( 36 + pcmBytes ) == 4 &&
+		   file.Write( "WAVEfmt ", 8 ) == 8 && file.WriteUnsignedInt( 16 ) == 4 && file.WriteUnsignedShort( 1 ) == 2 &&
+		   file.WriteUnsignedShort( channels ) == 2 && file.WriteUnsignedInt( rate ) == 4 &&
+		   file.WriteUnsignedInt( rate * channels * 2 ) == 4 && file.WriteUnsignedShort( channels * 2 ) == 2 &&
+		   file.WriteUnsignedShort( 16 ) == 2 && file.Write( "data", 4 ) == 4 && file.WriteUnsignedInt( pcmBytes ) == 4;
+}
+
 static bool WriteDecodedMp3( const idList<unsigned char> &bytes, idFile &file, uint64_t outputLimit ) {
 	int		  inputBytes = bytes.Num( );
 	const int id3v1Size	 = 128;
@@ -4991,16 +4999,48 @@ static bool WriteDecodedMp3( const idList<unsigned char> &bytes, idFile &file, u
 		}
 		pcmBytes += blockBytes;
 	}
-	return pcmBytes > 0 && file.Seek( 0, FS_SEEK_SET ) == 0 && file.Write( "RIFF", 4 ) == 4 &&
-		   file.WriteUnsignedInt( 36 + pcmBytes ) == 4 && file.Write( "WAVEfmt ", 8 ) == 8 &&
-		   file.WriteUnsignedInt( 16 ) == 4 && file.WriteUnsignedShort( 1 ) == 2 &&
-		   file.WriteUnsignedShort( channels ) == 2 && file.WriteUnsignedInt( rate ) == 4 &&
-		   file.WriteUnsignedInt( rate * channels * 2 ) == 4 && file.WriteUnsignedShort( channels * 2 ) == 2 &&
-		   file.WriteUnsignedShort( 16 ) == 2 && file.Write( "data", 4 ) == 4 && file.WriteUnsignedInt( pcmBytes ) == 4;
+	return file.Seek( 0, FS_SEEK_SET ) == 0 && WritePcm16Header( file, pcmBytes, channels, rate );
+}
+
+static unsigned int ReadWaveU32( const unsigned char *bytes ) {
+	return unsigned( bytes[ 0 ] ) | unsigned( bytes[ 1 ] ) << 8 | unsigned( bytes[ 2 ] ) << 16 |
+		   unsigned( bytes[ 3 ] ) << 24;
+}
+
+static bool WriteExpandedPcm8( const idList<unsigned char> &bytes, idFile &file, uint64_t outputLimit ) {
+	const unsigned char *header	  = bytes.Ptr( );
+	const unsigned char	 format[] = { 1, 0, 1, 0 };
+	const unsigned char	 layout[] = { 1, 0, 8, 0 };
+	if ( bytes.Num( ) < 44 || memcmp( header, "RIFF", 4 ) != 0 ||
+		 ReadWaveU32( header + 4 ) != unsigned( bytes.Num( ) - 8 ) || memcmp( header + 8, "WAVEfmt ", 8 ) != 0 ||
+		 ReadWaveU32( header + 16 ) != 16 || memcmp( header + 20, format, sizeof( format ) ) != 0 ||
+		 memcmp( header + 32, layout, sizeof( layout ) ) != 0 || memcmp( header + 36, "data", 4 ) != 0 ) {
+		return false;
+	}
+	const unsigned int rate	 = ReadWaveU32( header + 24 );
+	const unsigned int count = ReadWaveU32( header + 40 );
+	if ( rate == 0 || rate > 48000 || ReadWaveU32( header + 28 ) != rate || count > unsigned( bytes.Num( ) - 44 ) ||
+		 44u + uint64_t( count ) * 2 > outputLimit || !WritePcm16Header( file, count * 2, 1, int( rate ) ) ) {
+		return false;
+	}
+	unsigned char pcm[ 2048 ];
+	for ( unsigned int offset = 0; offset < count; ) {
+		const unsigned int remaining = count - offset;
+		const unsigned int block	 = remaining < sizeof( pcm ) / 2 ? remaining : sizeof( pcm ) / 2;
+		for ( unsigned int i = 0; i < block; ++i ) {
+			pcm[ i * 2 ]	 = 0;
+			pcm[ i * 2 + 1 ] = header[ 44 + offset + i ] ^ 0x80;
+		}
+		if ( file.Write( pcm, block * 2 ) != int( block * 2 ) ) {
+			return false;
+		}
+		offset += block;
+	}
+	return true;
 }
 
 static bool ExportResolvedSound( assetSet_t &assets, const assetReference_t &reference, const idStr &output,
-								 uint64_t inputLimit, uint64_t *outputBudget, uint64_t *workBudget ) {
+								 uint64_t inputLimit, uint64_t *outputBudget, uint64_t *workBudget, bool expandPcm8 ) {
 	idList<unsigned char> bytes;
 	const uint64_t		  maxInput = 16u * 1024u * 1024u;
 	if ( !assets.Read( reference, bytes, inputLimit < maxInput ? inputLimit : maxInput ) ) {
@@ -5025,12 +5065,14 @@ static bool ExportResolvedSound( assetSet_t &assets, const assetReference_t &ref
 		idFileLocal file( fileSystem->OpenFileWrite( pending ) );
 		const bool	mp3 = idStr::CheckExtension( reference.name, ".mp3" );
 		const uint64_t outputLimit = outputBudget != NULL ? *outputBudget : 128u * 1024u * 1024u;
-		success = static_cast<idFile *>( file ) != NULL &&
-				  ( mp3 ? WriteDecodedMp3( bytes, *static_cast<idFile *>( file ), outputLimit )
-						: bytes.Num( ) >= 44 && uint64_t( bytes.Num( ) ) <= outputLimit &&
-							  memcmp( bytes.Ptr( ), "RIFF", 4 ) == 0 && memcmp( bytes.Ptr( ) + 8, "WAVE", 4 ) == 0 &&
-							  file->Write( bytes.Ptr( ), bytes.Num( ) ) == bytes.Num( ) ) &&
-				  file->Sync( );
+		success =
+			static_cast<idFile *>( file ) != NULL &&
+			( mp3		   ? WriteDecodedMp3( bytes, *static_cast<idFile *>( file ), outputLimit )
+			  : expandPcm8 ? WriteExpandedPcm8( bytes, *static_cast<idFile *>( file ), outputLimit )
+						   : bytes.Num( ) >= 44 && uint64_t( bytes.Num( ) ) <= outputLimit &&
+								 memcmp( bytes.Ptr( ), "RIFF", 4 ) == 0 && memcmp( bytes.Ptr( ) + 8, "WAVE", 4 ) == 0 &&
+								 file->Write( bytes.Ptr( ), bytes.Num( ) ) == bytes.Num( ) ) &&
+			file->Sync( );
 		if ( success ) {
 			// The permanent file counts the rewritten WAV header a second time.
 			written = uint64_t( file->Length( ) ) - ( mp3 ? 44 : 0 );
@@ -6800,6 +6842,68 @@ static void ExportJK2SentryModel( const char *base ) {
 	common->Warning( "q3Convert: JK2 sentry model bundle failed; incomplete owned outputs removed" );
 }
 
+static void ExportJK2SentrySounds( const char *base ) {
+	const idStr output = "sound/q3convert_jkx_sentry.sndshd";
+	if ( fileSystem->ReadFile( output, NULL ) >= 0 || fileSystem->ReadFile( output + ".pending", NULL ) >= 0 ) {
+		common->Warning( "q3Convert: JK2 sentry sound bundle already exists" );
+		return;
+	}
+	assetSet_t assets;
+	if ( !OpenSources( base, assets ) ) {
+		return;
+	}
+	const char *const sources[] = { "sentry_hover_1_lp.wav",
+									"sentry_hover_2_lp.wav",
+									"sentry_shield_open.mp3",
+									"sentry_shield_close.mp3",
+									"sentry_pain.mp3",
+									"sentry_explo.mp3",
+									"talk1.wav",
+									"talk2.wav",
+									"talk3.wav" };
+	const char *const names[]	= { "hover_idle", "hover_combat", "shield_open", "shield_close", "pain",
+									"death",	  "talk1",		  "talk2",		 "talk3" };
+	idList<idStr>	  owned;
+	idStr			  declaration;
+	uint64_t		  outputBudget = 8u * 1024u * 1024u;
+	uint64_t		  workBudget   = bspSettings_t( ).maximumReferences;
+	bool			  success	   = true;
+	for ( int i = 0; success && i < int( sizeof( sources ) / sizeof( sources[ 0 ] ) ); ++i ) {
+		const idStr		 source = idStr( "sound/chars/sentry/misc/" ) + sources[ i ];
+		const idStr		 name	= idStr( "jkx_sentry_" ) + names[ i ];
+		const idStr		 sample = idStr( "sound/q3convert/" ) + name + ".wav";
+		assetReference_t reference;
+		success = ResolveIcarusSound( assets, source, reference ) &&
+				  ExportResolvedSound( assets, reference, sample, 1024u * 1024u, &outputBudget, &workBudget, i >= 6 );
+		if ( !success ) {
+			common->Warning( "q3Convert: cannot export sentry sound '%s'", source.c_str( ) );
+			break;
+		}
+		owned.Append( sample );
+		if ( i < 6 ) {
+			declaration += name + "\n{\n";
+			if ( i < 2 ) {
+				declaration += "looping\n";
+			}
+			declaration += sample + "\n}\n";
+		} else {
+			if ( i == 6 ) {
+				declaration += "jkx_sentry_chatter\n{\n";
+			}
+			declaration += sample + "\n";
+		}
+	}
+	declaration += "}\n";
+	if ( success && PublishGeneratedFile( output, declaration.c_str( ), declaration.Length( ) ) ) {
+		common->Printf( "q3Convert: exported nine JK2 sentry sounds and seven native sound shaders\n" );
+		return;
+	}
+	for ( int i = owned.Num( ) - 1; i >= 0; --i ) {
+		fileSystem->RemoveFileChecked( owned[ i ] );
+	}
+	common->Warning( "q3Convert: JK2 sentry sound export failed; incomplete owned outputs removed" );
+}
+
 static void ExportJK2BaseMouse( const char *base ) {
 	const idStr output = "def/jkx_base_mouse.def";
 	if ( fileSystem->ReadFile( output, NULL ) >= 0 || fileSystem->ReadFile( output + ".pending", NULL ) >= 0 ) {
@@ -7646,6 +7750,10 @@ static void RefreshSurfaceLighting( const idCmdArgs &args, const bspView_t &bsp,
 }
 
 void Convert_f( const idCmdArgs &args ) {
+	if ( args.Argc( ) == 3 && idStr::Icmp( args.Argv( 1 ), "jk2-sentry-sounds" ) == 0 ) {
+		ExportJK2SentrySounds( args.Argv( 2 ) );
+		return;
+	}
 	if ( args.Argc( ) == 3 && idStr::Icmp( args.Argv( 1 ), "jk2-sentry-model" ) == 0 ) {
 		ExportJK2SentryModel( args.Argv( 2 ) );
 		return;
@@ -7928,6 +8036,7 @@ void Convert_f( const idCmdArgs &args ) {
 		common->Printf( "q3Convert fixed-beam-assets <retail base directory>\n" );
 		common->Printf( "q3Convert jk2-base-ceiling-turret <retail base directory>\n" );
 		common->Printf( "q3Convert jk2-sentry-model <retail base directory>\n" );
+		common->Printf( "q3Convert jk2-sentry-sounds <retail base directory>\n" );
 		common->Printf( "q3Convert jk2-base-tripmine <retail base directory>\n" );
 		common->Printf( "q3Convert jk2-jan-crouch <retail base directory>\n" );
 		common->Printf( "q3Convert skeletal-clip <retail base directory> <GLM member> <GLA member> <output stem> <clip "

@@ -2394,6 +2394,11 @@ area meshes are outside the current import path.
   bundle also resolves retail muzzle tags `*flash1`, `*flash2` and
   `*flash03` to the three `Bone_muzzel` joints and their local offsets.
   The Release export verified all three joints against the MD5 mesh.
+  `q3Convert jk2-sentry-sounds` exports nine retail cues with two native
+  hover loops and one three-sample chatter declaration. The three 8-bit
+  chatter clips are expanded to signed 16-bit PCM for OpenAL. Release
+  checks verified exact expanded sample values, unchanged frame counts
+  and rates, and rejection of an overwrite.
   Sentry combat behavior and the five Base spawns still need implementation.
   The scripted guards' retail `nav_turret_death` callback now translates.
   The Release output clears the actor's use and pain callbacks before the
