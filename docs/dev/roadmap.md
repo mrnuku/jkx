@@ -2825,8 +2825,11 @@ area meshes are outside the current import path.
   fixture verifies occlusion, tie order and protected shadows. On retail
   Bespin, 4,096 samples and 18,853 opaque triangles produced 48 selected
   lights, including 32 keys. The 50% shadowless recipe removed shadows from
-  8 of 16 selected fill lights on both runs. Triangle occlusion for grouping
-  remains open.
+  8 of 16 selected fill lights on both runs. Grouping now also checks the
+  opaque world triangle index used by ranking. The native fixture verifies
+  that an opaque triangle blocks grouping across a brush-clear path and a
+  non-opaque triangle leaves the pair eligible. Retail grouping counts above
+  describe the earlier brush-only pass.
   `q3Convert light-layout-recipe-refresh` publishes grouped, ranked and shaped
   candidates. The retail 128-unit grouping and 48-light recipe with 97% sample
   coverage produced 48 independent XYZ volumes and 48 emitter offsets while

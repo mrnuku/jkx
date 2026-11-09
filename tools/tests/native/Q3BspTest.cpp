@@ -1889,6 +1889,10 @@ static void TestWorldTriangleOcclusion( ) {
 	PutFloat( verts + 160, 0 );
 	PutFloat( verts + 160 + 4, 64 );
 	PutFloat( verts + 160 + 8, 20 );
+	const char pairText[] = "{\"classname\" \"worldspawn\"}\n"
+							"{\"classname\" \"light\" \"origin\" \"8 8 0\" \"light\" \"16\"}\n"
+							"{\"classname\" \"light\" \"origin\" \"8 8 40\" \"light\" \"16\"}\n";
+	memcpy( fixture.Allocate( LUMP_ENTITIES, sizeof( pairText ) ), pairText, sizeof( pairText ) );
 	idList<unsigned char> bytes = fixture.Build( );
 	bspView_t			  bsp;
 	Check( bsp.Open( bytes.Ptr( ), bytes.Num( ) ), "triangle trace source rejected" );
@@ -1911,6 +1915,20 @@ static void TestWorldTriangleOcclusion( ) {
 		   "opaque triangle trace was not two-sided" );
 	Check( trace.Trace( start, end, 0, settings.limits, work, hit ) && hit.surface < 0,
 		   "source emitter occluded itself" );
+	retainedLightSet_t pair;
+	entityView_t	   pairEntities;
+	Check( pairEntities.Open( bsp ) && pair.Open( pairEntities, bytes.Num( ) ),
+		   "triangle visibility fixture lights rejected" );
+	idList<bool> visibility;
+	Check( BuildBespinPairVisibility( bsp, pair, 64, trace, settings.limits, work, visibility ) &&
+			   visibility.Num( ) == 4 && !visibility[ 1 ] && !visibility[ 2 ],
+		   "Bespin grouping saw through an opaque triangle" );
+	opaque[ 0 ] = false;
+	worldTriangleTrace_t clearTrace;
+	Check( clearTrace.Build( bsp, opaque, 1, settings, work ) &&
+			   BuildBespinPairVisibility( bsp, pair, 64, clearTrace, settings.limits, work, visibility ) &&
+			   visibility.Num( ) == 4 && visibility[ 1 ] && visibility[ 2 ],
+		   "Bespin grouping blocked a pair across a non-opaque triangle" );
 	retainedLight_t light;
 	light.origin[ 0 ]		= 8;
 	light.origin[ 1 ]		= 8;
