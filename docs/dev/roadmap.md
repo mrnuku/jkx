@@ -2788,7 +2788,11 @@ area meshes are outside the current import path.
   preserved every byte outside the retained-light entities. The candidates
   were compared offline. The converter now shares surface-light entity
   and material emission between full-map and standalone output, including
-  mover bindings and the paths to both attenuation textures.
+  mover bindings and the paths to both attenuation textures. The renderer
+  recognizes the experimental `jkx_live_direct` material role. These lights
+  obey the untagged-light control during play, appear in diagnostic sweeps,
+  and are excluded from grid capture even during a sweep. The native policy
+  fixture passed. Converter layout input and retail qualification remain open.
   `q3Convert surface-refresh` regenerates world projectors and attenuation
   textures by BSP surface ID in a separate candidate namespace. A Release
   fixture verified unchanged geometry and source assets, matching no-trim
