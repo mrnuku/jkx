@@ -55,6 +55,24 @@ retains its source material names. Hilt attachment and the blade
 socket require separate conversion. The native fixture inspector also
 accepts `--glm "*default" <extracted-saber_w.glm>`.
 
+## Embedded skeletal materials and rigid tags
+
+Use `skeletal-skin` with `-` as the skin argument to bind the GLM's
+embedded material names. `skeletal-tags` reports the native joint-local
+transforms of rigid attachment triangles without generating assets.
+
+```text
+q3Convert skeletal-tags <base> models/weapons2/saber/saber_w.glm "*default"
+q3Convert skeletal-skin <base> models/weapons2/saber/saber_w.glm "*default" - jkx_saber_hilt
+q3Convert skeletal-tags <base> models/map_objects/imp_mine/turret_chair.glm models/map_objects/imp_mine/turret_chair.gla
+q3Convert skeletal-skin <base> models/map_objects/imp_mine/turret_chair.glm models/map_objects/imp_mine/turret_chair.gla - jkx_turret_chair
+```
+
+The Release asset probe recovered the saber's `*flash` and `*parent` tags
+and the chair's `*seat`, `*flash01` and `*flash02` tags. Both meshes
+loaded as native models with generated material bindings. Runtime socket,
+weapon and seat behavior still need to be wired and tested.
+
 ## Limits and evidence
 
 Memory is calculated before allocation, including retained BSP bytes, current

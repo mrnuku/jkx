@@ -2113,9 +2113,14 @@ static bool BindSkeletalMaterials( assetSet_t &assets, const glmView_t &mesh, co
 	idList<unsigned char>	 skinBytes;
 	idList<ravenSkinEntry_t> skin;
 	shaderLibrary_t			 library;
-	if ( !assets.Find( skinMember, reference ) || !assets.Read( reference, skinBytes, 1024 * 1024 ) ||
-		 !ReadRavenSkin( skinBytes.Ptr( ), skinBytes.Num( ), skin ) || !library.Open( assets ) ) {
-		common->Warning( "q3Convert: invalid skeletal skin or shader library '%s'", skinMember );
+	if ( strcmp( skinMember, "-" ) != 0 &&
+		 ( !assets.Find( skinMember, reference ) || !assets.Read( reference, skinBytes, 1024 * 1024 ) ||
+		   !ReadRavenSkin( skinBytes.Ptr( ), skinBytes.Num( ), skin ) ) ) {
+		common->Warning( "q3Convert: invalid skeletal skin '%s'", skinMember );
+		return false;
+	}
+	if ( !library.Open( assets ) ) {
+		common->Warning( "q3Convert: invalid skeletal shader library" );
 		return false;
 	}
 	const shaderView_t			implicitSource;
@@ -2173,10 +2178,42 @@ static bool BindSkeletalMaterials( assetSet_t &assets, const glmView_t &mesh, co
 	return true;
 }
 
+static void InspectSkeletalTags( const glmView_t &mesh, const glaView_t &skeleton ) {
+	int rigidTags		= 0;
+	int unsupportedTags = 0;
+	for ( int i = 0; i < mesh.SurfaceCount( ); ++i ) {
+		glmSurface_t surface;
+		if ( !mesh.ReadSurface( i, surface ) ) {
+			common->Warning( "q3Convert: unable to read skeletal surface %d", i );
+			return;
+		}
+		if ( ( surface.flags & 1u ) == 0 ) {
+			continue;
+		}
+		ravenRigidTag_t tag;
+		glaBone_t		bone;
+		if ( !ReadRavenRigidTag( mesh, skeleton, i, tag ) || !skeleton.ReadBone( tag.bone, bone ) ) {
+			common->Warning( "q3Convert: unsupported Raven tag '%s' (surface %d)", surface.name, i );
+			++unsupportedTags;
+			continue;
+		}
+		common->Printf( "q3Convert: Raven tag '%s' surface %d bone %d '%s' origin (%.9g %.9g %.9g) "
+						"axes (%.9g %.9g %.9g) (%.9g %.9g %.9g) (%.9g %.9g %.9g)\n",
+						surface.name, i, tag.bone, bone.name, tag.origin[ 0 ], tag.origin[ 1 ], tag.origin[ 2 ],
+						tag.axis[ 0 ][ 0 ], tag.axis[ 0 ][ 1 ], tag.axis[ 0 ][ 2 ], tag.axis[ 1 ][ 0 ],
+						tag.axis[ 1 ][ 1 ], tag.axis[ 1 ][ 2 ], tag.axis[ 2 ][ 0 ], tag.axis[ 2 ][ 1 ],
+						tag.axis[ 2 ][ 2 ] );
+		++rigidTags;
+	}
+	common->Printf( "q3Convert: %d rigid Raven tags, %d unsupported (%d bones, %d frames)\n", rigidTags,
+					unsupportedTags, skeleton.BoneCount( ), skeleton.FrameCount( ) );
+}
+
+// A NULL stem requests read-only tag inspection using the same input checks.
 static void ExportSkeletal( const char *base, const char *meshMember, const char *skeletonMember, const char *stem,
 							const int *clip = NULL, const char *clipName = NULL, const char *skinMember = NULL,
 							float rootSpeed = 0.0f ) {
-	if ( !idGameDirPolicy::IsPortableSegment( stem ) ) {
+	if ( stem != NULL && !idGameDirPolicy::IsPortableSegment( stem ) ) {
 		common->Warning( "q3Convert: invalid skeletal output stem" );
 		return;
 	}
@@ -2215,6 +2252,10 @@ static void ExportSkeletal( const char *base, const char *meshMember, const char
 							 skeletonReference.name );
 			return;
 		}
+	}
+	if ( stem == NULL ) {
+		InspectSkeletalTags( mesh, skeleton );
+		return;
 	}
 	int namedRange[ 3 ];
 	if ( clipName != NULL ) {
@@ -2270,6 +2311,8 @@ static void ExportSkeletal( const char *base, const char *meshMember, const char
 	if ( clip != NULL ) {
 		common->Printf( "q3Convert: wrote native MD5 animation %s (%d frames at %d fps)\n", output.c_str( ), clip[ 1 ],
 						( clip[ 2 ] < 0 ? -clip[ 2 ] : clip[ 2 ] ) );
+	} else if ( skinMember != NULL && strcmp( skinMember, "-" ) == 0 ) {
+		common->Printf( "q3Convert: wrote native MD5 mesh %s with bound embedded Raven shaders\n", output.c_str( ) );
 	} else if ( skinMember != NULL ) {
 		common->Printf( "q3Convert: wrote native MD5 mesh %s with bound Raven skin %s\n", output.c_str( ), skinMember );
 	} else {
@@ -2278,6 +2321,10 @@ static void ExportSkeletal( const char *base, const char *meshMember, const char
 }
 
 void Convert_f( const idCmdArgs &args ) {
+	if ( args.Argc( ) == 5 && idStr::Icmp( args.Argv( 1 ), "skeletal-tags" ) == 0 ) {
+		ExportSkeletal( args.Argv( 2 ), args.Argv( 3 ), args.Argv( 4 ), NULL );
+		return;
+	}
 	if ( args.Argc( ) == 7 && idStr::Icmp( args.Argv( 1 ), "skeletal-skin" ) == 0 ) {
 		ExportSkeletal( args.Argv( 2 ), args.Argv( 3 ), args.Argv( 4 ), args.Argv( 6 ), NULL, NULL, args.Argv( 5 ) );
 		return;
@@ -2368,8 +2415,9 @@ void Convert_f( const idCmdArgs &args ) {
 						"name> [root units/sec]\n" );
 		common->Printf( "q3Convert skeletal-anim <retail base directory> <GLM member> <GLA member> <output stem> "
 						"<first frame> <count> <fps>\n" );
-		common->Printf(
-			"q3Convert skeletal-skin <retail base directory> <GLM member> <GLA member> <skin member> <output stem>\n" );
+		common->Printf( "q3Convert skeletal-skin <retail base directory> <GLM member> <GLA member|*default> <skin "
+						"member|-> <output stem>\n" );
+		common->Printf( "q3Convert skeletal-tags <retail base directory> <GLM member> <GLA member|*default>\n" );
 		common->Printf(
 			"q3Convert skeletal-mesh <retail base directory> <GLM member> <GLA member|*default> <output stem>\n" );
 		common->Printf( "q3Convert icarus-map-info <retail base directory> <logical BSP member>\n" );
