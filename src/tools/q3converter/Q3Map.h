@@ -53,6 +53,9 @@ struct mapScriptRunner_t {
 	bool  triggerNPCOnly;
 	char  triggerNPCName[ 128 ];
 	bool  triggerCallback;
+	int	  navGoalSize;
+	float navGoalRadius;
+	bool  navGoalSolidOK;
 	int	  usableModel;
 	bool  slidingDoor;
 	bool  doorLocked;

@@ -935,6 +935,18 @@ static bool CanonicalIcarusPath( const char *value, idStr &path ) {
 	return path.Length( ) < int( sizeof( normalized ) );
 }
 
+static int NavGoalSize( const entityView_t &entities, const entityString_t &classname ) {
+	const char *const classes[] = { "waypoint_navgoal", "waypoint_navgoal_8", "waypoint_navgoal_4",
+									"waypoint_navgoal_2", "waypoint_navgoal_1" };
+	const int		  sizes[]	= { 16, 8, 4, 2, 1 };
+	for ( int i = 0; i < 5; ++i ) {
+		if ( entities.Equal( classname, classes[ i ] ) ) {
+			return sizes[ i ];
+		}
+	}
+	return 0;
+}
+
 static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, uint64_t available, uint64_t &work,
 									const char *sceneStem, campaignRunners_t &runners ) {
 	entitySettings_t settings;
@@ -955,6 +967,7 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 	int					  triggerCount	 = 0;
 	int					  deferredRelays = 0;
 	int					  usableCount	 = 0;
+	int					  navGoalCount	 = 0;
 	for ( int index = 0; index < entities.Count( ); ++index ) {
 		const uint64_t lookup = uint64_t( entities.Entity( index )->pairCount ) * 10 + 1;
 		if ( lookup > work ) {
@@ -973,7 +986,8 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 		const int			  doorLocked  = 16;
 		const bool			  relay =
 			activate || deactivate || counter || ( classname != NULL && entities.Equal( *classname, "target_relay" ) );
-		if ( !relay && !trigger && !usable && !door &&
+		const int navGoalSize = classname != NULL ? NavGoalSize( entities, *classname ) : 0;
+		if ( !relay && !trigger && !usable && !door && navGoalSize == 0 &&
 			 ( classname == NULL || !entities.Equal( *classname, "target_scriptrunner" ) ) ) {
 			continue;
 		}
@@ -1004,6 +1018,19 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 			} else {
 				++deferred;
 			}
+			continue;
+		}
+		if ( navGoalSize != 0 ) {
+			if ( runner.targetName[ 0 ] == '\0' || flags > 1 || callback[ 0 ] != '\0' ||
+				 !entities.Scalar( index, "radius", runner.navGoalRadius, found ) || runner.navGoalRadius < 0 ||
+				 runner.navGoalRadius > 4096 || ( navGoalSize != 16 && runner.navGoalRadius != 0 ) ) {
+				common->Warning( "q3Convert: deferred navgoal entity %d (invalid name, radius or flags)", index );
+				continue;
+			}
+			runner.navGoalSize	  = navGoalSize;
+			runner.navGoalSolidOK = int( flags ) == 1;
+			runners.entries.Append( runner );
+			++navGoalCount;
 			continue;
 		}
 		runner.inactive = !counter && ( int( flags ) & 128 ) != 0;
@@ -1224,9 +1251,10 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 		runners.entries.Append( runner );
 	}
 	common->Printf( "q3Convert: prepared %d native JK2 script runners, %d deferred\n",
-					runners.entries.Num( ) - relayCount - triggerCount - usableCount, deferred );
+					runners.entries.Num( ) - relayCount - triggerCount - usableCount - navGoalCount, deferred );
 	common->Printf( "q3Convert: prepared %d native JK2 point relays, %d deferred\n", relayCount, deferredRelays );
 	common->Printf( "q3Convert: prepared %d native JK2 brush triggers\n", triggerCount );
+	common->Printf( "q3Convert: prepared %d native JK2 navigation goals\n", navGoalCount );
 	common->Printf( "q3Convert: prepared %d native JK2 toggled brush entities\n", usableCount );
 	return true;
 }
