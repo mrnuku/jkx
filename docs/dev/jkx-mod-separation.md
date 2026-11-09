@@ -53,7 +53,8 @@ Six failure fixtures in `tools/tests/jkx_mod_packaging.py` also pass: missing
 modules cannot fall back to base content, ambiguous architectures are rejected,
 stale staged bytes and wrong manifests do not load, and a failed native probe
 cannot qualify the package. The install plan contains only the native module
-and manifest under jkx, with no stamps or import libraries. The existing engine's
+and manifest under jkx, plus the mod-owned script-runner definition. It
+installs no stamps or import libraries. The existing engine's
 general mod-loader fallback policy is unchanged.
 
 A subsequent hidden native-tool session exposed an incomplete manifest: the
