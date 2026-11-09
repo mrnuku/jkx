@@ -1748,7 +1748,158 @@ static void IcarusInfo( const char *base, const char *member ) {
 	}
 }
 
+struct icarusPath_t {
+	char name[ 512 ];
+};
+
+static bool EnqueueIcarus( const char *value, const char *parent, int index, idList<icarusPath_t> &scripts,
+						   uint64_t &work ) {
+	if ( value[ 0 ] == '\0' || idStr::Icmp( value, "none" ) == 0 || idStr::Icmp( value, "null" ) == 0 ) {
+		return true;
+	}
+	char normalized[ 512 ];
+	if ( !archiveView_t::Normalize( value, normalized ) ) {
+		common->Warning( "q3Convert: invalid script path in %s at %d", parent, index );
+		return false;
+	}
+	idStr	  path	 = idStr::Cmpn( normalized, "scripts/", 8 ) == 0 ? normalized : idStr( "scripts/" ) + normalized;
+	const int length = path.Length( );
+	if ( length < 4 || idStr::Cmp( path.c_str( ) + length - 4, ".ibi" ) != 0 ) {
+		path += ".ibi";
+	}
+	if ( path.Length( ) >= int( sizeof( normalized ) ) || uint64_t( scripts.Num( ) ) + 1 > work ) {
+		common->Warning( "q3Convert: ICARUS path or lookup budget exhausted in %s at %d", parent, index );
+		return false;
+	}
+	work -= uint64_t( scripts.Num( ) ) + 1;
+	common->Printf( "q3Convert: ICARUS edge %s:%d -> %s\n", parent, index, path.c_str( ) );
+	for ( int i = 0; i < scripts.Num( ); ++i ) {
+		if ( idStr::Cmp( scripts[ i ].name, path.c_str( ) ) == 0 ) {
+			return true;
+		}
+	}
+	if ( scripts.Num( ) == 4096 ) {
+		common->Warning( "q3Convert: ICARUS graph exceeds 4096 scripts" );
+		return false;
+	}
+	icarusPath_t record;
+	idStr::Copynz( record.name, path.c_str( ), sizeof( record.name ) );
+	scripts.Append( record );
+	return true;
+}
+
+static void IcarusMapInfo( const char *base, const char *member ) {
+	bspSettings_t  limits;
+	const uint64_t scratch = uint64_t( 4096 + 16 ) * sizeof( icarusPath_t ) + icarusView_t::MAX_BYTES + 65536;
+	limits.memoryLimit -= size_t( scratch );
+	assetSet_t			 assets;
+	assetReference_t	 reference;
+	idList<icarusPath_t> scripts;
+	uint64_t			 work = limits.maximumReferences;
+	if ( !OpenSources( base, assets, limits ) || assets.MemoryBytes( ) >= limits.memoryLimit ) {
+		return;
+	}
+	limits.memoryLimit -= size_t( assets.MemoryBytes( ) );
+	int invalid = 0;
+	{
+		idList<unsigned char> bytes;
+		bspView_t			  bsp;
+		entityView_t		  entities;
+		entitySettings_t	  settings;
+		settings.limits = limits;
+		if ( !assets.Find( member, reference ) || !assets.Read( reference, bytes, limits.memoryLimit ) ||
+			 !bsp.Open( bytes.Ptr( ), bytes.Num( ), limits ) || !entities.Open( bsp, settings ) ) {
+			common->Warning( "q3Convert: cannot read entities for ICARUS map '%s'", member );
+			return;
+		}
+		const uint64_t sourceWork =
+			assets.Diagnostic( ).references + bsp.Diagnostic( ).referencesChecked + entities.Diagnostic( ).references;
+		if ( sourceWork > work ) {
+			common->Warning( "q3Convert: ICARUS map validation exceeds the work budget" );
+			return;
+		}
+		work -= sourceWork;
+		for ( int entity = 0; entity < entities.Count( ); ++entity ) {
+			for ( int pairIndex = 0; pairIndex < entities.Entity( entity )->pairCount; ++pairIndex ) {
+				if ( work == 0 ) {
+					common->Warning( "q3Convert: ICARUS map entity budget exhausted" );
+					return;
+				}
+				--work;
+				const entityPair_t	 *pair	 = entities.Pair( entity, pairIndex );
+				const entityString_t &key	 = pair->key;
+				const entityString_t  suffix = { key.offset + key.length - 6, 6 };
+				if ( key.length < 6 || !entities.Equal( suffix, "script" ) ) {
+					continue;
+				}
+				char value[ 512 ];
+				if ( !entities.CopyString( pair->value, value, sizeof( value ) ) ) {
+					common->Warning( "q3Convert: oversized ICARUS reference on entity %d", entity );
+					++invalid;
+				} else if ( !EnqueueIcarus( value, "entity", entity, scripts, work ) ) {
+					++invalid;
+				}
+			}
+		}
+	}
+	const int			  roots		  = scripts.Num( );
+	int					  missing	  = 0;
+	int					  decoded	  = 0;
+	int					  dynamicRuns = 0;
+	uint64_t			  blocks	  = 0;
+	idList<unsigned char> bytes;
+	for ( int i = 0; i < scripts.Num( ); ++i ) {
+		const icarusPath_t script = scripts[ i ];
+		if ( !assets.Find( script.name, reference ) ) {
+			common->Warning( "q3Convert: missing ICARUS dependency '%s'", script.name );
+			++missing;
+			continue;
+		}
+		if ( !assets.Read( reference, bytes, icarusView_t::MAX_BYTES ) ) {
+			common->Warning( "q3Convert: cannot read ICARUS dependency '%s'", script.name );
+			++invalid;
+			continue;
+		}
+		const uint64_t scriptWork = uint64_t( bytes.Num( ) ) + assets.Diagnostic( ).references;
+		if ( scriptWork > work ) {
+			common->Warning( "q3Convert: ICARUS graph work budget exhausted at '%s'", script.name );
+			return;
+		}
+		work -= scriptWork;
+		icarusView_t view;
+		if ( !view.Open( bytes.Ptr( ), bytes.Num( ) ) ) {
+			common->Warning( "q3Convert: invalid ICARUS dependency '%s' (error %d at byte %d)", script.name,
+							 int( view.Error( ) ), view.ErrorOffset( ) );
+			++invalid;
+			continue;
+		}
+		++decoded;
+		blocks += uint64_t( view.Count( ) );
+		int					offset = icarusView_t::FIRST_INSTRUCTION;
+		icarusInstruction_t instruction;
+		while ( view.ReadInstruction( offset, instruction ) ) {
+			const char *dependency = view.LiteralDependency( instruction );
+			if ( dependency != NULL ) {
+				if ( !EnqueueIcarus( dependency, script.name, offset, scripts, work ) ) {
+					++invalid;
+				}
+			} else if ( instruction.opcode == 32 ) {
+				common->Warning( "q3Convert: unresolved ICARUS RUN in '%s' at byte %d", script.name, offset );
+				++dynamicRuns;
+			}
+			offset = instruction.nextOffset;
+		}
+	}
+	common->Printf( "q3Convert: ICARUS map '%s': %d roots, %d decoded scripts, %llu blocks, %d missing, "
+					"%d invalid, %d unresolved RUN instructions\n",
+					member, roots, decoded, static_cast<unsigned long long>( blocks ), missing, invalid, dynamicRuns );
+}
+
 void Convert_f( const idCmdArgs &args ) {
+	if ( args.Argc( ) == 4 && idStr::Icmp( args.Argv( 1 ), "icarus-map-info" ) == 0 ) {
+		IcarusMapInfo( args.Argv( 2 ), args.Argv( 3 ) );
+		return;
+	}
 	if ( args.Argc( ) == 4 && idStr::Icmp( args.Argv( 1 ), "icarus-info" ) == 0 ) {
 		IcarusInfo( args.Argv( 2 ), args.Argv( 3 ) );
 		return;
@@ -1786,6 +1937,7 @@ void Convert_f( const idCmdArgs &args ) {
 			"[trim-points|trim-spots|trim-lights <spacing> <reference depth>] [surface-lights] [group-points]\n" );
 		common->Printf( "q3Convert extract <OS PK3 path> <logical member> <output stem>\n" );
 		common->Printf( "q3Convert shader-info <OS shader source path>\n" );
+		common->Printf( "q3Convert icarus-map-info <retail base directory> <logical BSP member>\n" );
 		common->Printf( "q3Convert icarus-info <retail base directory> <logical IBI member>\n" );
 		common->Printf( "q3Convert lights-info <OS BSP path>\n" );
 		common->Printf( "q3Convert fog-info <OS BSP path> <fog index>\n" );
