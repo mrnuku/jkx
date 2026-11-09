@@ -2044,9 +2044,12 @@ profiles where appropriate; no wholesale merge or unmeasured lighting reset.
   and yaw. Authored zoom now uses native FOV interpolation and survives
   tagged cuts. A Release fixture verified 70-degree FOV at both tags
   and a fresh 90-degree view after returning to the player.
-  The retail translator advances to WAIT MON_LINE4 (byte 16120).
-  Cinematic actor binding, timed holds, named asynchronous joins, timed
-  camera movement and skip behavior remain open, as do
+  Detached voice-only tasks now retain their playback deadline in the
+  native script frame. A Release fixture verified that early WAIT joins
+  consume the remaining playback time and late joins return immediately.
+  The retail translator passes WAIT MON_LINE4 and stops at SET_LOOPSOUND
+  (byte 16358). Cinematic actor binding, timed holds, general task joins,
+  timed camera movement and skip behavior remain open, as do
   full Post startup, bridge audio and mid-move saves.
   The saber offense code now accepts a native hilt pose,
   limits damage to the attack window, traces the moving blade and tracks
