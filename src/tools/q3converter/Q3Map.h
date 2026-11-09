@@ -99,6 +99,7 @@ struct mapScriptRunner_t {
 	bool  emplacedGun;
 	bool				 ceilingTurret;
 	float				 ceilingTurretRadius;
+	bool				 ceilingTurretNeutral;
 	float emplacedYaw;
 	int				 emplacedAmmo;
 	mapEmplacedTag_t emplacedSeat;

@@ -940,7 +940,7 @@ static void TestBaseCoolantHurt( ) {
 			   strstr( shutterMap, "\"no_touch\" \"1\"\n\"jkx_source_targetname\" \"danger_turret_2\"" ) != NULL,
 		   "Base danger shutter lost its native toggle, direction, speed or activation alias" );
 
-	mapScriptRunner_t turrets[ 3 ] = { };
+	mapScriptRunner_t turrets[ 4 ] = { };
 	turrets[ 0 ].sourceEntity	   = 1514;
 	turrets[ 1 ].sourceEntity	   = 1528;
 	turrets[ 2 ].sourceEntity	   = 631;
@@ -954,8 +954,13 @@ static void TestBaseCoolantHurt( ) {
 	memcpy( turrets[ 0 ].targetName, "danger_turret_2", sizeof( "danger_turret_2" ) );
 	memcpy( turrets[ 1 ].targetName, "danger_turret_3", sizeof( "danger_turret_3" ) );
 	memcpy( turrets[ 2 ].targetName, "turret2", sizeof( "turret2" ) );
+	turrets[ 3 ].sourceEntity		  = 1511;
+	turrets[ 3 ].ceilingTurret		  = true;
+	turrets[ 3 ].ceilingTurretNeutral = true;
+	turrets[ 3 ].ceilingTurretRadius  = 1024;
+	turrets[ 3 ].emplacedYaw		  = 315;
 	settings.scriptRunners	   = turrets;
-	settings.scriptRunnerCount = 3;
+	settings.scriptRunnerCount		  = 4;
 	testFile_t turretOutput;
 	Check( WriteCollisionMap( bsp, 0, turretOutput, settings, report ), "Base ceiling turret map export failed" );
 	turretOutput.bytes.Append( 0 );
@@ -974,6 +979,11 @@ static void TestBaseCoolantHurt( ) {
 			   strstr( turretMap, "\"jkx_source_targetname\" \"turret2\"\n\"jkx_turret_start_off\" \"1\"\n"
 								  "\"angle\" \"90\"\n\"jkx_turret_radius\" \"825\"" ) != NULL,
 		   "Base passage turret lost its delayed relay alias or authored radius" );
+	Check( strstr( turretMap, "\"name\" \"q3_ceiling_turret_1511\"" ) != NULL &&
+			   strstr( turretMap, "\"jkx_source_targetname\" \"\"\n\"jkx_turret_start_off\" \"0\"\n"
+								  "\"angle\" \"315\"\n\"jkx_turret_radius\" \"1024\"\n"
+								  "\"jkx_turret_protected_team\" \"-1\"" ) != NULL,
+		   "Base neutral turret lost its initial state or neutral target policy" );
 	settings.scriptRunnerCount = 1;
 
 	mapScriptRunner_t crystalGuard		  = { };

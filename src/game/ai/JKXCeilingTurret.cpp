@@ -139,7 +139,7 @@ void idJKXCeilingTurret::Event_Toggle( idEntity *activator ) {
 }
 
 bool idJKXCeilingTurret::Friendly( const idEntity *entity ) const {
-	return entity != NULL && entity->IsType( idActor::Type ) &&
+	return protectedTeam >= 0 && entity != NULL && entity->IsType( idActor::Type ) &&
 		   static_cast<const idActor *>( entity )->team == protectedTeam;
 }
 
