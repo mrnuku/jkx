@@ -145,7 +145,16 @@ once. The test stayed in Kejim Base at the Artus Mine boundary.
 
 This check used automatic skipping and a diagnostic teleport. Continuous
 play through the map and uninterrupted finale presentation still require
-qualification. Cinematic2's bridge ambience and music bindings remain open.
+qualification.
+
+The retail audio export resolves both bridge loops and both music cues.
+Source speaker #1717 stays at its authored position. Speaker #1716 follows
+the activating cinematic Kyle actor. Cleanup removes both loops and replaces
+the cinematic cue with the retail Kejim Base exploration track. Raven's
+dynamic transitions between exploration and action music remain open.
+An isolated Release sound-world check confirmed the stationary and moving
+speaker origins, toggle off and on, removal of both active loops, and music
+replacement on the same logical channel. Music was muted during the check.
 
 ## Installed member identity
 

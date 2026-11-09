@@ -105,6 +105,11 @@ entityDef jkx_damage_fixed_beam {
 	"noDynamicProtection" "1"
 }
 
+entityDef jkx_cinematic_music {
+	"spawnclass" "idJKXCinematicMusic"
+	"noclipmodel" "1"
+}
+
 entityDef jkx_mouse_spawner {
 	"spawnclass" "idJKXMouseSpawner"
 	"noclipmodel" "1"

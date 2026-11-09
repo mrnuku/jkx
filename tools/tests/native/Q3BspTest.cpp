@@ -1064,6 +1064,65 @@ static void TestCockpitSpeaker( ) {
 		   "cockpit speaker must export a positional autostart loop and preserve its cleanup alias" );
 }
 
+static void TestCinematic2Audio( ) {
+	fixture_t			  fixture;
+	idList<unsigned char> bytes = fixture.Build( );
+	bspView_t			  bsp;
+	Check( bsp.Open( bytes.Ptr( ), bytes.Num( ) ), "cinematic2 audio fixture source rejected" );
+	mapScriptRunner_t audio[ 4 ]  = { };
+	const char		 *aliases[]	  = { "restart_music02", "music02", "cin2_bridgenoise2", "cin2_bridgenoise" };
+	const int		  sourceIds[] = { 1, 37, 1716, 1717 };
+	for ( int i = 0; i < 4; ++i ) {
+		audio[ i ].sourceEntity		  = sourceIds[ i ];
+		audio[ i ].cinematicAudio	  = true;
+		audio[ i ].cinematicMusic	  = i < 2;
+		audio[ i ].speakerOnActivator = i == 2;
+		snprintf( audio[ i ].targetName, sizeof( audio[ i ].targetName ), "%s", aliases[ i ] );
+		snprintf( audio[ i ].cockpitSound, sizeof( audio[ i ].cockpitSound ), "sound/q3convert/audio_%d", i );
+	}
+	mapSettings_t settings;
+	settings.jk2Campaign	   = true;
+	settings.scriptRunners	   = audio;
+	settings.scriptRunnerCount = 4;
+	testFile_t	output;
+	mapReport_t report;
+	Check( WriteCollisionMap( bsp, 0, output, settings, report ), "cinematic2 audio map export failed" );
+	output.bytes.Append( 0 );
+	const char *map = reinterpret_cast<const char *>( output.bytes.Ptr( ) );
+	for ( int i = 0; i < 4; ++i ) {
+		const char *namePrefix = i < 2 ? "q3_cinematic_music_" : "q3_cinematic_speaker_";
+		const char *classname  = i < 2 ? "jkx_cinematic_music" : "speaker";
+		char		header[ 128 ];
+		snprintf( header, sizeof( header ), "\"classname\" \"%s\"\n\"name\" \"%s%d\"", classname, namePrefix,
+				  sourceIds[ i ] );
+		const char *entity = strstr( map, header );
+		Check( entity != NULL, "cinematic2 native audio classname and source name must match" );
+		if ( entity == NULL ) {
+			continue;
+		}
+		const char *end = strchr( entity, '}' );
+		char		body[ 1024 ];
+		Check( end != NULL && size_t( end - entity ) < sizeof( body ), "cinematic2 audio entity must close" );
+		if ( end == NULL || size_t( end - entity ) >= sizeof( body ) ) {
+			continue;
+		}
+		memcpy( body, entity, end - entity );
+		body[ end - entity ] = '\0';
+		char alias[ 128 ];
+		snprintf( alias, sizeof( alias ), "\"jkx_source_targetname\" \"%s\"", aliases[ i ] );
+		char sound[ 128 ];
+		snprintf( sound, sizeof( sound ), "\"s_shader\" \"sound/q3convert/audio_%d\"", i );
+		Check( strstr( body, alias ) != NULL && strstr( body, sound ) != NULL &&
+				   strstr( body, "\"s_waitfortrigger\" \"1\"" ) != NULL &&
+				   strstr( body, "\"cinematic\" \"1\"" ) != NULL &&
+				   ( strstr( body, "\"s_looping\" \"1\"\n\"s_waitfortrigger\" \"1\"\n\"s_global\" \"0\"" ) != NULL ) ==
+					   ( i >= 2 ) &&
+				   ( strstr( body, "\"jkx_cinematic_speaker_loop\" \"1\"" ) != NULL ) == ( i >= 2 ) &&
+				   ( strstr( body, "\"jkx_speaker_on_activator\" \"1\"" ) != NULL ) == ( i == 2 ),
+			   "cinematic2 audio must preserve exact alias, trigger state and activator mode" );
+	}
+}
+
 static void TestCinematicLookPoint( ) {
 	fixture_t			  fixture;
 	idList<unsigned char> bytes = fixture.Build( );
@@ -4182,6 +4241,7 @@ int main( int argc, char **argv ) {
 	TestMovingTargetBeam( );
 	TestKejimPostExit( );
 	TestCockpitSpeaker( );
+	TestCinematic2Audio( );
 	TestCinematicLookPoint( );
 	TestStructuralMap( );
 	TestEntities( );

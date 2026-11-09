@@ -873,6 +873,37 @@ static bool IsPlayerStart( const entityView_t &entities, int index ) {
 								  entities.Equal( *classname, "info_player_deathmatch" ) );
 }
 
+struct cinematicAudioSource_t {
+	int			entity;
+	const char *classname;
+	const char *alias;
+	const char *origin;
+	const char *sourceKey;
+	const char *sourceValue;
+	const char *sample;
+	int			flags;
+	bool		music;
+};
+
+static const cinematicAudioSource_t *Cinematic2AudioSource( int index ) {
+	static const cinematicAudioSource_t sources[] = {
+		{ 1, "target_play_music", "restart_music02", "-2676 -412 20", "music", "kejim_base",
+		  "music/kejim_base/kejimbase_explore.mp3", 0, true },
+		{ 37, "target_play_music", "music02", "364 836 68", "music", "music/in_game_cutscenes/cin_02",
+		  "music/in_game_cutscenes/cin_02.mp3", 0, true },
+		{ 1716, "target_speaker", "cin2_bridgenoise2", "-2704 -568 -16", "noise",
+		  "sound/ambience/doomgiver/doom_interior.wav", "sound/ambience/doomgiver/doom_interior.wav", 10, false },
+		{ 1717, "target_speaker", "cin2_bridgenoise", "-2704 -584 -16", "noise",
+		  "sound/ambience/doomgiver/doom_bridge.wav", "sound/ambience/doomgiver/doom_bridge.wav", 6, false },
+	};
+	for ( int i = 0; i < int( sizeof( sources ) / sizeof( sources[ 0 ] ) ); ++i ) {
+		if ( sources[ i ].entity == index ) {
+			return &sources[ i ];
+		}
+	}
+	return NULL;
+}
+
 static bool RunnerText( const entityView_t &entities, int index, const char *key, char *out, int capacity );
 
 static bool PrepareStarts( const bspView_t &bsp, int modelIndex, const entityView_t &entities,
@@ -927,6 +958,7 @@ struct icarusSoundEntry_t {
 	assetReference_t reference;
 	idStr			 path;
 	bool			 attenuated;
+	bool			 music = false;
 };
 
 static const int ICARUS_SOUND_LIMIT = 256;
@@ -948,7 +980,7 @@ static bool ExportResolvedSound( assetSet_t &assets, const assetReference_t &ref
 								 uint64_t inputLimit = 16u * 1024u * 1024u, uint64_t *outputBudget = NULL,
 								 uint64_t *workBudget = NULL );
 
-static bool ExportIcarusVoiceShader( const idStr &sample, idStr &output, uint64_t &outputBudget );
+static bool ExportIcarusSoundShader( const idStr &sample, idStr &output, uint64_t &outputBudget, bool music = false );
 
 struct campaignRunContext_t {
 	assetSet_t &assets;
@@ -970,17 +1002,18 @@ static bool LoadCampaignIcarusRun( const char *path, idList<unsigned char> &byte
 	return true;
 }
 
-static bool CollectCampaignSound( const char *sample, int, bool attenuated, char ( &path )[ 128 ], void *context ) {
-	campaignSoundContext_t &campaign = *static_cast<campaignSoundContext_t *>( context );
-	assetReference_t		reference;
-	if ( strlen( campaign.stem ) > 100 || !ResolveIcarusSound( campaign.assets, sample, reference ) ) {
+static bool CollectCampaignAudio( campaignSoundContext_t &campaign, const char *sample, bool attenuated, bool music,
+								  char ( &path )[ 128 ] ) {
+	assetReference_t reference;
+	if ( strlen( campaign.stem ) > 100 || ( music ? !campaign.assets.Find( sample, reference )
+												  : !ResolveIcarusSound( campaign.assets, sample, reference ) ) ) {
 		return false;
 	}
 	int index = 0;
 	for ( ; index < campaign.entries.Num( ); ++index ) {
 		const assetReference_t &previous = campaign.entries[ index ].reference;
 		if ( previous.archive == reference.archive && previous.entry == reference.entry &&
-			 campaign.entries[ index ].attenuated == attenuated ) {
+			 campaign.entries[ index ].attenuated == attenuated && campaign.entries[ index ].music == music ) {
 			break;
 		}
 	}
@@ -989,10 +1022,14 @@ static bool CollectCampaignSound( const char *sample, int, bool attenuated, char
 		if ( index >= ICARUS_SOUND_LIMIT ) {
 			return false;
 		}
-		icarusSoundEntry_t entry = { reference, idStr( path ) + ".wav", attenuated };
+		icarusSoundEntry_t entry = { reference, idStr( path ) + ".wav", attenuated, music };
 		campaign.entries.Append( entry );
 	}
 	return true;
+}
+
+static bool CollectCampaignSound( const char *sample, int, bool attenuated, char ( &path )[ 128 ], void *context ) {
+	return CollectCampaignAudio( *static_cast<campaignSoundContext_t *>( context ), sample, attenuated, false, path );
 }
 
 static bool RunnerText( const entityView_t &entities, int index, const char *key, char *out, int capacity ) {
@@ -1397,6 +1434,7 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 	bool				  checkedGuardAssets	 = false;
 	bool				  haveGuardAssets		 = false;
 	int					  cockpitSpeakerCount	 = 0;
+	int					  cinematicAudioCount	 = 0;
 	bool				  checkedCinematicActors = false;
 	bool				  haveCinematicActors	 = false;
 	int					  navGoalCount	 = 0;
@@ -1437,6 +1475,12 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 		const bool			  cockpitSpeaker =
 			classname != NULL && entities.Equal( *classname, "target_speaker" ) && pointName != NULL &&
 			( entities.Equal( *pointName, "cin1_sound1" ) || entities.Equal( *pointName, "cin1_sound2" ) );
+		const cinematicAudioSource_t *cinematicAudio = Cinematic2AudioSource( index );
+		if ( cinematicAudio != NULL &&
+			 ( classname == NULL || pointName == NULL || !entities.Equal( *classname, cinematicAudio->classname ) ||
+			   !entities.Equal( *pointName, cinematicAudio->alias ) ) ) {
+			cinematicAudio = NULL;
+		}
 		const bool			  lookPoint =
 			classname != NULL && entities.Equal( *classname, "info_notnull" ) && pointName != NULL &&
 			( entities.Equal( *pointName, "jan_focus1" ) || entities.Equal( *pointName, "jan_focus2" ) ||
@@ -1503,8 +1547,8 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 		if ( !relay && !trigger && !usable && !door && !breakable && !jan && !cockpitKyle && !cinematic2Actor &&
 			 !cinematic3Actor && !shuttleGuard && additionalKey == 0 && !ambushGlass && !baseTripMine &&
 			 !baseAmbushGuard && !coolantHurt && !generatorHurt && !baseSecurityPanel && !baseSecurityOfficer &&
-			 !emplaced && !refTag && !cameraTrackCorner && !lookPoint && !cockpitSpeaker && !sourceBeam &&
-			 beamTrain == NULL && !mouseSpawner && !scriptedMover && !crystalMover && navGoalSize == 0 &&
+			 !emplaced && !refTag && !cameraTrackCorner && !lookPoint && !cockpitSpeaker && cinematicAudio == NULL &&
+			 !sourceBeam && beamTrain == NULL && !mouseSpawner && !scriptedMover && !crystalMover && navGoalSize == 0 &&
 			 ( classname == NULL || !entities.Equal( *classname, "target_scriptrunner" ) ) ) {
 			continue;
 		}
@@ -1926,6 +1970,36 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 				++janCount;
 			}
 			runners.entries.Append( runner );
+			continue;
+		}
+		if ( cinematicAudio != NULL ) {
+			const entityString_t *origin = entities.Find( index, "origin" );
+			const entityString_t *sample = entities.Find( index, cinematicAudio->sourceKey );
+			if ( entities.Entity( index )->pairCount != ( cinematicAudio->music ? 4 : 5 ) ||
+				 flags != cinematicAudio->flags || origin == NULL ||
+				 !entities.Equal( *origin, cinematicAudio->origin ) || sample == NULL ||
+				 !entities.Equal( *sample, cinematicAudio->sourceValue ) ) {
+				common->Warning( "q3Convert: deferred cinematic2 audio '%s' (unsupported source fields)",
+								 cinematicAudio->alias );
+				++deferred;
+				continue;
+			}
+			campaignSoundContext_t soundContext = { assets, sceneStem, runners.sounds };
+			if ( !CollectCampaignAudio( soundContext, cinematicAudio->sample, false, cinematicAudio->music,
+										runner.cockpitSound ) ) {
+				common->Warning( "q3Convert: deferred cinematic2 audio '%s' (missing '%s' or sound budget exhausted)",
+								 cinematicAudio->alias, cinematicAudio->sample );
+				++deferred;
+				continue;
+			}
+			runner.cinematicAudio	  = true;
+			runner.cinematicMusic	  = cinematicAudio->music;
+			runner.speakerOnActivator = ( cinematicAudio->flags & 8 ) != 0;
+			runners.entries.Append( runner );
+			++cinematicAudioCount;
+			if ( index == 1 ) {
+				common->Printf( "q3Convert: cinematic2 restart_music02 restores the Kejim Base explore loop\n" );
+			}
 			continue;
 		}
 		if ( cockpitSpeaker ) {
@@ -2837,8 +2911,9 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 	}
 	common->Printf( "q3Convert: prepared %d native JK2 script runners, %d deferred\n",
 					runners.entries.Num( ) - relayCount - triggerCount - usableCount - navGoalCount - janCount -
-						cinematicActorCount - cockpitSpeakerCount - shuttleGuardCount - baseAmbushGuardCount -
-						baseSecurityCount - fixedBeamCount - mouseSpawnerCount - beamTrainCount - movingBeamCount,
+						cinematicActorCount - cockpitSpeakerCount - cinematicAudioCount - shuttleGuardCount -
+						baseAmbushGuardCount - baseSecurityCount - fixedBeamCount - mouseSpawnerCount - beamTrainCount -
+						movingBeamCount,
 					deferred );
 	common->Printf( "q3Convert: prepared %d native JK2 point relays, %d deferred\n", relayCount, deferredRelays );
 	common->Printf( "q3Convert: prepared %d native JK2 brush triggers\n", triggerCount );
@@ -2849,6 +2924,7 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 	common->Printf( "q3Convert: prepared %d native JK2 Base ambush guards\n", baseAmbushGuardCount );
 	common->Printf( "q3Convert: prepared %d native JK2 Base security entities\n", baseSecurityCount );
 	common->Printf( "q3Convert: prepared %d native JK2 cockpit speakers\n", cockpitSpeakerCount );
+	common->Printf( "q3Convert: prepared %d native JK2 cinematic2 audio targets\n", cinematicAudioCount );
 	common->Printf( "q3Convert: prepared %d native JK2 Base mouse spawners\n", mouseSpawnerCount );
 	common->Printf( "q3Convert: prepared %d native JK2 moving beam trains\n", beamTrainCount );
 	common->Printf( "q3Convert: prepared %d native JK2 moving beams\n", movingBeamCount );
@@ -3802,9 +3878,9 @@ static void ExportLitScene( const bspView_t &bsp, const unsigned char *bytes, in
 										   &remainingOutput, &remainingWork );
 			if ( success ) {
 				owned.Append( sound.path );
-				if ( sound.attenuated ) {
+				if ( sound.attenuated || sound.music ) {
 					idStr shader;
-					success = ExportIcarusVoiceShader( sound.path, shader, remainingOutput );
+					success = ExportIcarusSoundShader( sound.path, shader, remainingOutput, sound.music );
 					if ( success ) {
 						owned.Append( shader );
 					}
@@ -4272,7 +4348,7 @@ static bool PublishGeneratedFile( const idStr &output, const void *data, int len
 	return true;
 }
 
-static bool ExportIcarusVoiceShader( const idStr &sample, idStr &output, uint64_t &outputBudget ) {
+static bool ExportIcarusSoundShader( const idStr &sample, idStr &output, uint64_t &outputBudget, bool music ) {
 	idStr shader = sample;
 	shader.StripFileExtension( );
 	idStr basename = shader;
@@ -4281,11 +4357,13 @@ static bool ExportIcarusVoiceShader( const idStr &sample, idStr &output, uint64_
 	output = idStr( "sound/q3convert_" ) + basename + ".sndshd";
 	// Raven starts attenuation at 256 * 1.35 units and drops to zero after another 1 / 0.004 units.
 	// The native sound curve uses the same endpoints with its own interpolation and occlusion.
-	const idStr decl = shader + "\n{\n\tminDistance 345.6\n\tmaxDistance 595.6\n\t" + sample + "\n}\n";
+	const char *parameters =
+		music ? "\tglobal\n\tlooping\n\tnoRandomStart\n\tsoundClass 3\n" : "\tminDistance 345.6\n\tmaxDistance 595.6\n";
+	const idStr decl = shader + "\n{\n" + parameters + "\t" + sample + "\n}\n";
 	if ( uint64_t( decl.Length( ) ) > outputBudget || fileSystem->ReadFile( output, NULL ) >= 0 ||
 		 fileSystem->ReadFile( output + ".pending", NULL ) >= 0 ||
 		 !PublishGeneratedFile( output, decl.c_str( ), decl.Length( ) ) ) {
-		common->Warning( "q3Convert: cannot publish attenuated ICARUS sound shader '%s'", output.c_str( ) );
+		common->Warning( "q3Convert: cannot publish ICARUS sound shader '%s'", output.c_str( ) );
 		return false;
 	}
 	outputBudget -= uint64_t( decl.Length( ) );
@@ -4617,7 +4695,7 @@ static void IcarusTranslate( const char *base, const char *member, const char *s
 			published.Append( sound.path );
 			if ( sound.attenuated ) {
 				idStr shader;
-				success = ExportIcarusVoiceShader( sound.path, shader, outputBudget );
+				success = ExportIcarusSoundShader( sound.path, shader, outputBudget );
 				if ( success ) {
 					published.Append( shader );
 				}
