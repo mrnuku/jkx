@@ -114,6 +114,7 @@ struct mapStart_t {
 	int	  sourceEntity;
 	float origin[ 3 ];
 	float rotation[ 9 ];
+	char  campaignTarget[ 128 ];
 };
 
 struct mapReport_t {

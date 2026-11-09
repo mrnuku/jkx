@@ -54,6 +54,7 @@ const idEventDef EV_TeleportStage( "<TeleportStage>", "e" );
 
 CLASS_DECLARATION( idEntity, idPlayerStart )
 	EVENT( EV_Activate,			idPlayerStart::Event_Teleport )
+	EVENT( EV_ActivateTargets, idPlayerStart::Event_ActivateSpawnTargets )
 	EVENT( EV_TeleportStage,	idPlayerStart::Event_TeleportStage )
 END_CLASS
 
@@ -64,6 +65,21 @@ idPlayerStart::idPlayerStart
 */
 idPlayerStart::idPlayerStart( void ) {
 	teleportStage = 0;
+}
+
+void idPlayerStart::Event_ActivateSpawnTargets( idEntity *activator ) {
+	const char *target = spawnArgs.GetString( "jkx_spawn_target" );
+	if ( target[ 0 ] == '\0' || gameLocal.world == NULL || gameLocal.isMultiplayer ||
+		 idStr::Icmp( gameLocal.world->spawnArgs.GetString( "jkx_title" ), "jk2" ) != 0 ) {
+		ActivateTargets( activator );
+		return;
+	}
+	if ( activator == NULL || activator != gameLocal.GetLocalPlayer( ) ||
+		 spawnArgs.GetBool( "jkx_spawn_target_fired" ) ) {
+		return;
+	}
+	spawnArgs.SetBool( "jkx_spawn_target_fired", true );
+	ActivateJKXNamedTargets( target, GetName( ), activator );
 }
 
 /*

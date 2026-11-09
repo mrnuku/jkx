@@ -1112,6 +1112,10 @@ bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, cons
 			}
 			out.Scalar( start.rotation[ axis ] );
 		}
+		if ( settings.jk2Campaign && start.campaignTarget[ 0 ] != '\0' ) {
+			out.Text( "\"\n\"jkx_spawn_target\" \"" );
+			out.Text( start.campaignTarget );
+		}
 		out.Text( "\"\n}\n" );
 		++report.playerStarts;
 	}

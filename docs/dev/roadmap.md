@@ -1949,8 +1949,12 @@ profiles where appropriate; no wholesale merge or unmeasured lighting reset.
   mode and clamped the requested frame to its authored limit. Both retail
   generator callbacks translated. The retail campaign preparation now reports
   14 prepared runners and 70 deferred. Startup entity 124 still defers at
-  SET_IGNOREALERTS (byte 2133). The player start's level_start output also
-  needs to be wired before retail startup can run through normal gameplay.
+  SET_IGNOREALERTS (byte 2133). The exporter now carries the authored
+  player-start target in JK2 campaign scenes. Post source start 413 targets
+  level_start and Base start 313 targets introscript. The native player
+  start dispatches the converted alias through its normal queued spawn event,
+  once per map instance. The one-shot marker uses the SDK's saved entity
+  state. Retail startup still needs the actor, panel and cinematic callbacks.
   A fresh Post export with jk2-runners compiled with shadowOpt 1 and
   bound both retail lift trigger scripts. In an isolated Release smoke,
   Kyle was positioned at (728, -480, 4) on the platform and the test
