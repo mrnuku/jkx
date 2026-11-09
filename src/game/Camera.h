@@ -44,6 +44,8 @@ public:
 	void					Spawn( );
 	virtual void			GetViewParms( renderView_t *view );
 	virtual void			Stop( void );
+	void PrepareJKXCut( const idCameraView *previous );
+	void SetJKXZoom( float angle, float seconds );
 
 protected:
 	void					Event_Activate( idEntity *activator );

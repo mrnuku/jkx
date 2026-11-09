@@ -188,6 +188,19 @@ void idCameraView::Event_BlendFOV ( float beginFOV, float endFOV, float blendTim
 idCameraView::Event_GetFOV
 =====================
 */
+void idCameraView::PrepareJKXCut( const idCameraView *previous ) {
+	if ( previous != NULL ) {
+		fov = previous->fov;
+	} else {
+		const float angle = spawnArgs.GetFloat( "fov", "90" );
+		fov.Init( gameLocal.time, 0, angle, angle );
+	}
+}
+
+void idCameraView::SetJKXZoom( float angle, float seconds ) {
+	Event_BlendFOV( fov.GetCurrentValue( gameLocal.time ), angle, seconds );
+}
+
 void idCameraView::Event_GetFOV() 
 {
 	idThread::ReturnFloat(fov.GetCurrentValue(gameLocal.time));
