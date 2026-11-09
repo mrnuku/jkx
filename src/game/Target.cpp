@@ -22,6 +22,59 @@ CLASS_DECLARATION( idEntity, idTarget )
 END_CLASS
 
 const idEventDef EV_JKXRunnerExecute( "<jkxRunnerExecute>", "E" );
+const idEventDef EV_JKXRelayExecute( "<jkxRelayExecute>", "E" );
+
+CLASS_DECLARATION( idTarget, idTarget_JKXRelay )
+EVENT( EV_Activate, idTarget_JKXRelay::Event_Activate )
+EVENT( EV_JKXRelayExecute, idTarget_JKXRelay::Event_Relay )
+END_CLASS
+
+void idTarget_JKXRelay::Spawn( ) {
+	nextUse = 0;
+	firing	= false;
+}
+
+void idTarget_JKXRelay::Save( idSaveGame *savefile ) const {
+	savefile->WriteInt( nextUse );
+}
+
+void idTarget_JKXRelay::Restore( idRestoreGame *savefile ) {
+	savefile->ReadInt( nextUse );
+	firing = false;
+}
+
+void idTarget_JKXRelay::Event_Activate( idEntity *activator ) {
+	if ( gameLocal.world == NULL || gameLocal.isMultiplayer ||
+		 idStr::Icmp( gameLocal.world->spawnArgs.GetString( "jkx_title" ), "jk2" ) != 0 ) {
+		return;
+	}
+	if ( firing || nextUse < 0 || gameLocal.time < nextUse || spawnArgs.GetBool( "jkx_inactive" ) ) {
+		return;
+	}
+	const float delay = spawnArgs.GetFloat( "delay" );
+	const float wait  = spawnArgs.GetFloat( "wait" );
+	if ( !( delay >= 0 && delay <= 600 && wait >= -600 && wait <= 600 ) ) {
+		gameLocal.Warning( "JKX relay '%s' has invalid timing", GetName( ) );
+		return;
+	}
+	if ( delay > 0 ) {
+		CancelEvents( &EV_JKXRelayExecute );
+		PostEventMS( &EV_JKXRelayExecute, SEC2MS( delay ), activator );
+		return;
+	}
+	nextUse = wait < 0 ? -1 : gameLocal.time + SEC2MS( wait );
+	Event_Relay( activator );
+}
+
+void idTarget_JKXRelay::Event_Relay( idEntity *activator ) {
+	idEntityPtr<idEntity> self( this );
+	firing = true;
+	ActivateJKXNamedTargets( spawnArgs.GetString( "jkx_source_target" ), GetName( ), activator );
+	idEntity *relay = self.GetEntity( );
+	if ( relay != NULL ) {
+		static_cast<idTarget_JKXRelay *>( relay )->firing = false;
+	}
+}
 
 CLASS_DECLARATION( idTarget, idTarget_JKXScriptRunner )
 EVENT( EV_Activate, idTarget_JKXScriptRunner::Event_Activate )
