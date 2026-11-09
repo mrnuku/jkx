@@ -61,6 +61,13 @@ MOVE, PAN and ZOOM commands in a sealed room. It measured simultaneous position,
 yaw and FOV interpolation, shortest yaw wrap across 180 degrees, and clearing of
 the pan when cutting, reopening the camera or returning to first person.
 
+The cinematic2 actor bundle exports native Kyle, Galak and Imperial rigs and
+their authored clips. In a sealed fixture, normal movement fired the retail
+spawn callback and created one Galak, five officers and one Kyle. The translated
+call order preserved the 100 ms wait before Kyle, and his callback began 112 ms
+after the spawn sequence started. The sixth officer alias has no retail BSP
+entity. Full retail passage and animation playback remain open.
+
 | Script byte | ICARUS command | Archive member | v2 records | Sample interval | Notetracks |
 | ---: | --- | --- | ---: | ---: | ---: |
 | 1744 | PLAY_ROFF `roff/cinematic3_crystal_rotate` | `scripts/roff/cinematic3_crystal_rotate.rof` | 60 | 50 ms | 0 |

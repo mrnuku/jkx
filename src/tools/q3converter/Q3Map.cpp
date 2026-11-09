@@ -1016,6 +1016,33 @@ bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, cons
 			}
 			continue;
 		}
+		if ( runner.actorSpawnDef[ 0 ] != '\0' ) {
+			out.Text( "{\n\"classname\" \"jkx_cinematic_actor_spawner\"\n\"name\" \"q3_cinematic_actor_spawner_" );
+			out.Integer( runner.sourceEntity );
+			out.Text( "\"\n\"q3_source_entity\" \"" );
+			out.Integer( runner.sourceEntity );
+			out.Text( "\"\n\"jkx_source_targetname\" \"" );
+			out.Text( runner.targetName );
+			out.Text( "\"\n\"jkx_spawn_actor_alias\" \"" );
+			out.Text( runner.scriptTargetName );
+			out.Text( "\"\n\"def_jkx_spawn_actor\" \"" );
+			out.Text( runner.actorSpawnDef );
+			if ( runner.sourceScript[ 0 ] != '\0' ) {
+				out.Text( "\"\n\"jkx_source_spawn_script\" \"" );
+				out.Text( runner.sourceScript );
+				out.Text( "\"\n\"jkx_spawn_function\" \"jkx_icarus_base_cinematic2_start" );
+			}
+			out.Text( "\"\n\"angle\" \"" );
+			out.Scalar( runner.actorYaw );
+			out.Text( "\"\n" );
+			out.VectorKey( "jkx_source_origin", runner.origin );
+			const float origin[ 3 ] = { runner.origin[ 0 ], runner.origin[ 1 ], runner.origin[ 2 ] - 24.0f };
+			out.VectorKey( "origin", origin );
+			if ( !out.Text( "}\n" ) ) {
+				return false;
+			}
+			continue;
+		}
 		if ( runner.actorKind != MAP_ACTOR_NONE ) {
 			const bool cockpitActor =
 				runner.actorKind == MAP_ACTOR_CINEMATIC_JAN || runner.actorKind == MAP_ACTOR_CINEMATIC_KYLE;
