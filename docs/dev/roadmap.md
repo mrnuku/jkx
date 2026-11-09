@@ -2369,7 +2369,11 @@ area meshes are outside the current import path.
   exported both miner lines. The translated sequence waits for the first
   line, starts the second, delays 100 ms, opens the lab door and calls the
   upper-body grip animation. Native global playback approximates Raven's
-  stereo panning. Actor binding and the live door sequence remain open.
+  stereo panning. Export `q3Convert jk2-base-lab-miners` after the shuttle
+  guard bundle to add the lab miner model and grip clip. Kejim Base binds
+  source actors 210 and 1031 with their authored aliases and crouch/stand
+  callbacks. A fresh Release retail export contained both spawners and
+  the authored lab-door runner. The live door sequence remains open.
   The generator's three player-only hazard volumes retain their authored damage
   and intervals. In a Release retail diagnostic, brush 238 removed 20 health.
   Attack left the switch alone, normal Use ran its authored shutdown, and the

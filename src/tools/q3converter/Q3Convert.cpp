@@ -1558,6 +1558,9 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 		const entityString_t *guardTarget  = stormtrooper ? entities.Find( index, "NPC_targetname" ) : NULL;
 		const bool			  shuttleGuard = guardTarget != NULL && ( entities.Equal( *guardTarget, "st_guard1" ) ||
 																	  entities.Equal( *guardTarget, "st_guard2" ) );
+		const bool labMiner = guardTarget != NULL && pointName != NULL && entities.Equal( *pointName, "lab_miners" ) &&
+							  ( ( index == 210 && entities.Equal( *guardTarget, "miner2" ) ) ||
+								( index == 1031 && entities.Equal( *guardTarget, "miner1" ) ) );
 		const bool			  baseAmbushCrouched = guardTarget != NULL && entities.Equal( *guardTarget, "ambush_st2" );
 		const bool			  baseAmbushGuard =
 			guardTarget != NULL && ( baseAmbushCrouched || entities.Equal( *guardTarget, "ambush_st1" ) ||
@@ -1604,7 +1607,7 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 													: NULL;
 		if ( !relay && !trigger && !usable && !door && !breakable && !jan && !cockpitKyle && !cinematic2Actor &&
 			 !cinematic3Actor && !shuttleGuard && additionalKey == 0 && !ambushGlass && !baseTripMine &&
-			 !baseAmbushGuard && !crystalGuard && !coolantHurt && !generatorHurt && !baseSecurityPanel &&
+			 !baseAmbushGuard && !crystalGuard && !labMiner && !coolantHurt && !generatorHurt && !baseSecurityPanel &&
 			 !baseSecurityOfficer && !emplaced && !ceilingTurret && !refTag && !cameraTrackCorner && !lookPoint &&
 			 !cockpitSpeaker && cinematicAudio == NULL && !sourceBeam && beamTrain == NULL && !mouseSpawner &&
 			 !scriptedMover && !dangerBlock && !crystalMover && !crystalCutter && !crystalPod && navGoalSize == 0 &&
@@ -1826,7 +1829,7 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 			++mouseSpawnerCount;
 			continue;
 		}
-		if ( shuttleGuard || baseAmbushGuard || crystalGuard ) {
+		if ( shuttleGuard || baseAmbushGuard || crystalGuard || labMiner ) {
 			if ( !checkedGuardAssets ) {
 				haveGuardAssets	   = fileSystem->ReadFile( "def/jkx_shuttle_guards.def", NULL ) > 0 &&
 									 fileSystem->ReadFile( "models/q3convert/jkx_stormtrooper.md5mesh", NULL ) > 0;
@@ -1850,6 +1853,29 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 				runner.excludedSkills			= sourceFlags >> difficultyShift;
 				runners.entries.Append( runner );
 				++crystalGuardCount;
+				continue;
+			}
+			if ( labMiner ) {
+				const char			 *spawnPath = index == 210 ? "kejim_base/ambush_crouch" : "kejim_base/ambush_stand";
+				const entityString_t *authoredSpawn	 = entities.Find( index, "spawnscript" );
+				const entityString_t *authoredOrigin = entities.Find( index, "origin" );
+				if ( !haveGuardAssets || fileSystem->ReadFile( "def/jkx_base_lab_miners.def", NULL ) <= 0 ||
+					 fileSystem->ReadFile( "models/q3convert/jkx_base_miner_grip.md5anim", NULL ) <= 0 || flags != 32 ||
+					 runner.delay != 0 || runner.wait != 0 || callback[ 0 ] != '\0' || authoredSpawn == NULL ||
+					 !entities.Equal( *authoredSpawn, spawnPath ) || authoredOrigin == NULL ||
+					 !entities.Equal( *authoredOrigin, index == 210 ? "-2908 -2284 -40" : "-2932 -2324 -40" ) ||
+					 !entities.Scalar( index, "angle", runner.actorYaw, found ) || !found ||
+					 runner.actorYaw != ( index == 210 ? 360.0f : 45.0f ) ||
+					 !RunnerText( entities, index, "NPC_targetname", runner.scriptTargetName,
+								  sizeof( runner.scriptTargetName ) ) ) {
+					common->Warning(
+						"q3Convert: cannot export Base lab miner %d (missing assets or unsupported fields)", index );
+					return false;
+				}
+				runner.actorSpawnCombat = true;
+				idStr::Copynz( runner.actorSpawnDef, "jkx_base_lab_miner", sizeof( runner.actorSpawnDef ) );
+				idStr::snPrintf( runner.sourceScript, sizeof( runner.sourceScript ), "scripts/%s.ibi", spawnPath );
+				runners.entries.Append( runner );
 				continue;
 			}
 			if ( baseAmbushGuard ) {
@@ -3118,15 +3144,18 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 	}
 	const char *const baseSpawnPaths[] = { "scripts/kejim_base/ambush_crouch2.ibi",
 										   "scripts/kejim_base/ambush_stand.ibi", "scripts/common/crouchshoot.ibi",
-										   "scripts/kejim_base/ignore_attack.ibi" };
+										   "scripts/kejim_base/ignore_attack.ibi",
+										   "scripts/kejim_base/ambush_crouch.ibi" };
 	const char *const baseSpawnStems[] = { "base_ambush_crouch2", "base_ambush_stand", "base_key2_spawn",
-										   "base_key3_spawn" };
-	const int		  baseSpawnInstructionCounts[] = { 5, 5, 6, 6 };
+										   "base_key3_spawn", "base_lab_miner_crouch" };
+	const int		  baseSpawnInstructionCounts[] = { 5, 5, 6, 6, 5 };
 	const int		  baseSpawnCount			   = int( sizeof( baseSpawnPaths ) / sizeof( baseSpawnPaths[ 0 ] ) );
 	bool			  boundBaseSpawn[ sizeof( baseSpawnPaths ) / sizeof( baseSpawnPaths[ 0 ] ) ] = { };
 	for ( int i = 0; i < runners.entries.Num( ); ++i ) {
 		mapScriptRunner_t &entry = runners.entries[ i ];
-		if ( entry.actorKind != MAP_ACTOR_BASE_AMBUSH_GUARD && entry.actorKind != MAP_ACTOR_BASE_SECURITY_OFFICER ) {
+		const bool		   labMiner = idStr::Icmp( entry.actorSpawnDef, "jkx_base_lab_miner" ) == 0;
+		if ( !labMiner && entry.actorKind != MAP_ACTOR_BASE_AMBUSH_GUARD &&
+			 entry.actorKind != MAP_ACTOR_BASE_SECURITY_OFFICER ) {
 			continue;
 		}
 		int callbackIndex = 0;
@@ -3135,14 +3164,22 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 			++callbackIndex;
 		}
 		if ( callbackIndex == baseSpawnCount ) {
+			if ( labMiner ) {
+				return false;
+			}
 			continue;
 		}
-		if ( callbackIndex == 1 && !haveBaseTripMine ) {
+		if ( ( callbackIndex == 1 || labMiner ) && !haveBaseTripMine ) {
 			common->Warning( "q3Convert: deferred Base actor %d spawn callback '%s' (trip1 mine not exported)",
 							 entry.sourceEntity, entry.sourceScript );
+			if ( labMiner ) {
+				return false;
+			}
 			continue;
 		}
-		const char *role = entry.actorKind == MAP_ACTOR_BASE_SECURITY_OFFICER ? "security officer" : "ambush guard";
+		const char *role =
+			labMiner ? "lab miner"
+					 : ( entry.actorKind == MAP_ACTOR_BASE_SECURITY_OFFICER ? "security officer" : "ambush guard" );
 		if ( !boundBaseSpawn[ callbackIndex ] ) {
 			assetReference_t	reference;
 			icarusView_t		view;
@@ -3154,6 +3191,9 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 				 !WriteIcarusScript( view, baseSpawnStems[ callbackIndex ], &translated, result ) ) {
 				common->Warning( "q3Convert: deferred Base actor %d spawn callback '%s' (opcode %u at byte %d)",
 								 entry.sourceEntity, entry.sourceScript, result.opcode, result.offset );
+				if ( labMiner ) {
+					return false;
+				}
 				continue;
 			}
 			const uint64_t scriptWork = uint64_t( bytes.Num( ) ) * 3;
@@ -3166,6 +3206,10 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 			boundBaseSpawn[ callbackIndex ] = true;
 		}
 		entry.actorSpawnCallback = true;
+		if ( labMiner ) {
+			idStr::snPrintf( entry.actorSpawnFunction, sizeof( entry.actorSpawnFunction ), "jkx_icarus_%s",
+							 baseSpawnStems[ callbackIndex ] );
+		}
 		if ( entry.securityKey == 2 ) {
 			// The authored callback now owns the initial crouch at activation.
 			entry.actorInitialCrouch = false;
@@ -5990,6 +6034,30 @@ static bool ExportJK2ShuttleGuardVoices( const char *base, idList<idStr> &owned 
 	return true;
 }
 
+static void ExportJK2LabMiners( const char *base ) {
+	const idStr descriptor = "def/jkx_base_lab_miners.def";
+	if ( fileSystem->ReadFile( "def/jkx_shuttle_guards.def", NULL ) <= 0 ||
+		 fileSystem->ReadFile( descriptor, NULL ) >= 0 || fileSystem->ReadFile( descriptor + ".pending", NULL ) >= 0 ) {
+		common->Warning( "q3Convert: lab miners require the existing shuttle guard bundle and unowned outputs" );
+		return;
+	}
+	idList<idStr> owned;
+	ExportSkeletal( base, "models/players/stormtrooper/model.glm", "models/players/_humanoid/_humanoid.gla",
+					"jkx_base_miner_grip", NULL, "BOTH_FORCEGRIP1", NULL, 0.0f, false, &owned );
+	const char definition[] = "model jkx_base_lab_miner_model\n{\ninherit jkx_stormtrooper_model\n"
+							  "anim BOTH_FORCEGRIP1 models/q3convert/jkx_base_miner_grip.md5anim\n}\n"
+							  "entityDef jkx_base_lab_miner\n{\n\"inherit\" \"jkx_stormtrooper\"\n"
+							  "\"model\" \"jkx_base_lab_miner_model\"\n\"cinematic\" \"1\"\n\"passive\" \"1\"\n}\n";
+	if ( owned.Num( ) == 1 && PublishGeneratedFile( descriptor, definition, sizeof( definition ) - 1 ) ) {
+		common->Printf( "q3Convert: exported JK2 lab miner guard overlay and authored grip clip\n" );
+		return;
+	}
+	for ( int i = 0; i < owned.Num( ); ++i ) {
+		fileSystem->RemoveFileChecked( owned[ i ] );
+	}
+	common->Warning( "q3Convert: lab miner overlay export failed" );
+}
+
 static void ExportJK2ShuttleGuards( const char *base ) {
 	const char *mesh	 = "models/players/stormtrooper/model.glm";
 	const char *skin	 = "models/players/stormtrooper/model_default.skin";
@@ -7060,6 +7128,10 @@ void Convert_f( const idCmdArgs &args ) {
 		ExportJK2JanCrouch( args.Argv( 2 ) );
 		return;
 	}
+	if ( args.Argc( ) == 3 && idStr::Icmp( args.Argv( 1 ), "jk2-base-lab-miners" ) == 0 ) {
+		ExportJK2LabMiners( args.Argv( 2 ) );
+		return;
+	}
 	if ( args.Argc( ) == 3 && idStr::Icmp( args.Argv( 1 ), "jk2-shuttle-guards" ) == 0 ) {
 		ExportJK2ShuttleGuards( args.Argv( 2 ) );
 		return;
@@ -7244,6 +7316,7 @@ void Convert_f( const idCmdArgs &args ) {
 		common->Printf( "q3Convert jk2-cinematic2-actors <retail base directory>\n" );
 		common->Printf( "q3Convert jk2-bridge-actors <retail base directory>\n" );
 		common->Printf( "q3Convert jk2-shuttle-guards <retail base directory>\n" );
+		common->Printf( "q3Convert jk2-base-lab-miners <retail base directory>\n" );
 		common->Printf( "q3Convert jk2-base-security <retail base directory>\n" );
 		common->Printf( "q3Convert jk2-base-mouse <retail base directory>\n" );
 		common->Printf( "q3Convert jk2-base-crystal <retail base directory>\n" );
