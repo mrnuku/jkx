@@ -768,6 +768,39 @@ static void TestBaseCoolantHurt( ) {
 	settings.surfaceLightCount = 0;
 	settings.surfaceLights	   = NULL;
 
+	mapScriptRunner_t danger[ 2 ] = { };
+	danger[ 0 ]					  = mover;
+	danger[ 0 ].sourceEntity	  = 1392;
+	danger[ 0 ].moverUseCallback  = true;
+	danger[ 0 ].numericParmCount  = 3;
+	danger[ 0 ].numericParms[ 0 ] = -16;
+	danger[ 0 ].numericParms[ 2 ] = 32;
+	memcpy( danger[ 0 ].targetName, "dangerblocks", sizeof( "dangerblocks" ) );
+	memcpy( danger[ 0 ].scriptTargetName, "block1", sizeof( "block1" ) );
+	memcpy( danger[ 0 ].sourceScript, "scripts/kejim_base/block_move.ibi",
+			sizeof( "scripts/kejim_base/block_move.ibi" ) );
+	danger[ 1 ].sourceEntity	  = 1361;
+	danger[ 1 ].numericParmCount  = 1;
+	danger[ 1 ].numericParms[ 0 ] = 1;
+	memcpy( danger[ 1 ].targetName, "scenario1", sizeof( "scenario1" ) );
+	settings.scriptRunners	   = danger;
+	settings.scriptRunnerCount = 2;
+	testFile_t dangerOutput;
+	Check( WriteCollisionMap( bsp, 0, dangerOutput, settings, report ), "Base danger-room map export failed" );
+	dangerOutput.bytes.Append( 0 );
+	const char *dangerMap = reinterpret_cast<const char *>( dangerOutput.bytes.Ptr( ) );
+	Check( strstr( dangerMap, "\"classname\" \"func_mover\"\n\"name\" \"q3_mover_1392\"" ) != NULL &&
+			   strstr( dangerMap, "\"name\" \"q3_usable_clip_1392\"" ) != NULL &&
+			   strstr( dangerMap, "\"jkx_source_origin\" \"5288 576 -648\"" ) != NULL &&
+			   strstr( dangerMap, "\"jkx_mover_use_function\" \"jkx_icarus_danger_block_move\"" ) != NULL &&
+			   strstr( dangerMap,
+					   "\"jkx_source_parm1\" \"-16\"\n\"jkx_source_parm2\" \"0\"\n\"jkx_source_parm3\" \"32\"" ) !=
+				   NULL &&
+			   strstr( dangerMap, "\"jkx_source_targetname\" \"scenario1\"" ) != NULL &&
+			   strstr( dangerMap, "\"jkx_source_parm1\" \"1\"" ) != NULL,
+		   "danger-room source mover lost collision, immutable origin, callback or parameters" );
+	settings.scriptRunnerCount = 1;
+
 	mapScriptRunner_t actorTrigger = { };
 	actorTrigger.sourceEntity	   = 41;
 	actorTrigger.triggerModel	   = 1;
