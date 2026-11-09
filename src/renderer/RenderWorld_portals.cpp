@@ -950,8 +950,7 @@ void idRenderWorldLocal::AddAreaLightRefs( int areaNum, const portalStack_t *ps 
 		if ( R_LightGridBakeExcludesLight( light ) ) {
 			continue;
 		}
-		if ( !( surface && untagged && subgroup ) &&
-			 !JKXLightVisible( JKXClassifyLight( light->lightShader->GetName( ) ), surface, untagged, subgroup,
+		if ( !JKXLightVisible( JKXClassifyLight( light->lightShader->GetName( ) ), surface, untagged, subgroup,
 							   bake ) ) {
 			continue;
 		}

@@ -1352,7 +1352,7 @@ static bool ExportMap( const bspView_t &bsp, const unsigned char *sourceBytes, i
 					   const lightRaySettings_t *spotTrim = NULL, const mapSurfaceLight_t *surfaceLights = NULL,
 					   int surfaceLightCount = 0, bool groupPoints = false, campaignRunners_t *campaign = NULL,
 					   const procAreaView_t *projectorAreas = NULL, uint32_t projectorMapCRC = 0,
-					   bool inlineWorld = false ) {
+					   bool inlineWorld = false, bool bakeOnlyPoints = false ) {
 	entitySettings_t entitySettings;
 	entitySettings.limits.maximumReferences = remainingWork;
 	if ( extraHeld >= entitySettings.limits.memoryLimit ) {
@@ -1405,6 +1405,7 @@ static bool ExportMap( const bspView_t &bsp, const unsigned char *sourceBytes, i
 		settings.spotTrim		= spotTrim;
 		settings.projectorAreas = projectorAreas;
 		settings.inlineWorld	= inlineWorld;
+		settings.bakeOnlyPoints = bakeOnlyPoints;
 	}
 	settings.entities	= &entities;
 	settings.surfaceSource = &bsp;
@@ -1570,6 +1571,10 @@ static bool ExportMap( const bspView_t &bsp, const unsigned char *sourceBytes, i
 	}
 	if ( projectorAreas != NULL ) {
 		common->Printf( "q3Convert: native areas trimmed %d spotlight volumes\n", mapReport.areaTrimmedSpotlights );
+	}
+	if ( bakeOnlyPoints ) {
+		common->Printf( "q3Convert: tagged %d static point lights for grid capture only\n",
+						mapReport.bakeOnlyPointLights );
 	}
 	if ( mapReport.structuralBrushes > 0 ) {
 		common->Printf( "q3Convert: reconstructed %d structural brushes from source BSP leaves\n",
@@ -1988,7 +1993,8 @@ static bool ExportSurfaceRamps( const char *stem, const mapSurfaceLight_t &light
 static void ExportLitScene( const bspView_t &bsp, const unsigned char *bytes, int modelIndex, const char *stem,
 							const char *retailBase, const lightRaySettings_t *pointTrim,
 							const lightRaySettings_t *spotTrim, bool emitSurfaces, bool groupPoints, bool emitRunners,
-							const char *projectorProc, uint32_t projectorMapCRC, bool inlineWorld ) {
+							const char *projectorProc, uint32_t projectorMapCRC, bool inlineWorld,
+							bool bakeOnlyPoints ) {
 	bspModel_t model;
 	if ( !bsp.ReadModel( modelIndex, model ) ) {
 		return;
@@ -2390,11 +2396,11 @@ static void ExportLitScene( const bspView_t &bsp, const unsigned char *bytes, in
 			success = false;
 		} else {
 			remainingWork -= uint64_t( owned.Num( ) );
-			success =
-				ExportMap( bsp, bytes, modelIndex, stem, true, bindings.Ptr( ), bindings.Num( ), held, remainingWork,
-						   remainingOutput, fogs.Ptr( ), fogs.Num( ), suns.Ptr( ), suns.Num( ), pointTrim, spotTrim,
-						   surfaceLights.Ptr( ), surfaceLights.Num( ), groupPoints, emitRunners ? &campaign : NULL,
-						   projectorProc != NULL ? &projectorAreas : NULL, projectorMapCRC, inlineWorld );
+			success = ExportMap( bsp, bytes, modelIndex, stem, true, bindings.Ptr( ), bindings.Num( ), held,
+								 remainingWork, remainingOutput, fogs.Ptr( ), fogs.Num( ), suns.Ptr( ), suns.Num( ),
+								 pointTrim, spotTrim, surfaceLights.Ptr( ), surfaceLights.Num( ), groupPoints,
+								 emitRunners ? &campaign : NULL, projectorProc != NULL ? &projectorAreas : NULL,
+								 projectorMapCRC, inlineWorld, bakeOnlyPoints );
 		}
 	}
 	if ( !success ) {
@@ -3161,9 +3167,11 @@ void Convert_f( const idCmdArgs &args ) {
 	const int  inlineArgc  = inlineWorld ? areaArgc - 1 : areaArgc;
 	const bool emitRunners = scene && inlineArgc >= 7 && idStr::Icmp( args.Argv( inlineArgc - 1 ), "jk2-runners" ) == 0;
 	const int  runnerArgc  = emitRunners ? inlineArgc - 1 : inlineArgc;
-	const bool groupPoints =
-		scene && runnerArgc >= 7 && idStr::Icmp( args.Argv( runnerArgc - 1 ), "group-points" ) == 0;
-	const int  sceneArgc	= groupPoints ? runnerArgc - 1 : runnerArgc;
+	const bool bakeOnlyPoints =
+		scene && runnerArgc >= 7 && idStr::Icmp( args.Argv( runnerArgc - 1 ), "bake-only-points" ) == 0;
+	const int  bakeArgc		= bakeOnlyPoints ? runnerArgc - 1 : runnerArgc;
+	const bool groupPoints	= scene && bakeArgc >= 7 && idStr::Icmp( args.Argv( bakeArgc - 1 ), "group-points" ) == 0;
+	const int  sceneArgc	= groupPoints ? bakeArgc - 1 : bakeArgc;
 	const bool emitSurfaces = scene && ( sceneArgc == 7 || sceneArgc == 10 ) &&
 							  idStr::Icmp( args.Argv( sceneArgc - 1 ), "surface-lights" ) == 0;
 	const bool trimOption	= scene && ( sceneArgc == 9 || ( sceneArgc == 10 && emitSurfaces ) );
@@ -3175,10 +3183,10 @@ void Convert_f( const idCmdArgs &args ) {
 						   ( lightsInfo && argc == 3 ) || ( fogInfo && argc == 4 );
 	if ( !validArgs ) {
 		common->Printf( "q3Convert model|collision|scene <OS BSP path> <model index> <output stem>\n" );
-		common->Printf(
-			"q3Convert scene <OS BSP path> <model index> <output stem> <retail base directory> "
-			"[trim-points|trim-spots|trim-lights <spacing> <reference depth>] [surface-lights] "
-			"[group-points] [jk2-runners] [inline-world] [trim-area-sides <OS PROC path> <map geometry CRC>]\n" );
+		common->Printf( "q3Convert scene <OS BSP path> <model index> <output stem> <retail base directory> "
+						"[trim-points|trim-spots|trim-lights <spacing> <reference depth>] [surface-lights] "
+						"[group-points] [bake-only-points] [jk2-runners] [inline-world] [trim-area-sides <OS PROC "
+						"path> <map geometry CRC>]\n" );
 		common->Printf( "q3Convert extract <OS PK3 path> <logical member> <output stem>\n" );
 		common->Printf( "q3Convert shader-info <OS shader source path>\n" );
 		common->Printf( "q3Convert sound <retail base directory> <logical sample> <output stem>\n" );
@@ -3301,7 +3309,7 @@ void Convert_f( const idCmdArgs &args ) {
 	if ( !modelOnly ) {
 		if ( scene && argc >= 6 ) {
 			lightRaySettings_t trim;
-			if ( ( emitSurfaces || groupPoints || emitRunners ) && model != 0 ) {
+			if ( ( emitSurfaces || groupPoints || bakeOnlyPoints || emitRunners ) && model != 0 ) {
 				common->Warning( "q3Convert: surface-lights, group-points and jk2-runners require world model 0" );
 				return;
 			}
@@ -3333,7 +3341,7 @@ void Convert_f( const idCmdArgs &args ) {
 			}
 			ExportLitScene( bsp, bytes.Ptr( ), model, args.Argv( 4 ), args.Argv( 5 ), trimPoints ? &trim : NULL,
 							trimSpots ? &trim : NULL, emitSurfaces, groupPoints, emitRunners,
-							areaTrim ? args.Argv( argc - 2 ) : NULL, projectorMapCRC, inlineWorld );
+							areaTrim ? args.Argv( argc - 2 ) : NULL, projectorMapCRC, inlineWorld, bakeOnlyPoints );
 			return;
 		}
 		ExportMap( bsp, bytes.Ptr( ), model, args.Argv( 4 ), scene );

@@ -108,6 +108,7 @@ struct mapSettings_t {
 	const mapSurfaceLight_t	 *surfaceLights		= NULL;
 	int						  surfaceLightCount = 0;
 	const char				 *surfaceLightPrefix = NULL;
+	bool					  bakeOnlyPoints	 = false;
 	bool					  groupPoints		 = false;
 	const mapScriptRunner_t	 *scriptRunners		 = NULL;
 	int						  scriptRunnerCount	 = 0;
@@ -140,6 +141,7 @@ struct mapReport_t {
 	int					 trimmedPointLights	 = 0;
 	uint64_t			 pointRays			 = 0;
 	int					 failedLightEntity	 = -1;
+	int					 bakeOnlyPointLights   = 0;
 	int					 areaTrimmedSpotlights = 0;
 	int					 trimmedSpotlights	 = 0;
 	int					 tiltedSpotlights	 = 0;
