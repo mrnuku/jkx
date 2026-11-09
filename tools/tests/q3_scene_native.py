@@ -33,7 +33,8 @@ def digest(path: Path) -> str:
 
 def fixture(second: str = "textures/fixture/cutout", third: str = "TEXTURES/FIXTURE/METAL",
             third_flags: int | None = None, second_flags: int | None = None,
-            sprite_patch: bool = False, fog_volume: bool = False, script_root: bool = False) -> bytes:
+            sprite_patch: bool = False, fog_volume: bool = False, script_root: bool = False,
+            runner_entities: bool = False) -> bytes:
     lumps = [b""] * 18
     world = (b'{"classname" "worldspawn" "ambient" "51" "_color" "1 .5 0"}\n'
              if fog_volume else b'{"classname" "worldspawn"}\n')
@@ -46,6 +47,11 @@ def fixture(second: str = "textures/fixture/cutout", third: str = "TEXTURES/FIXT
                 b'{"classname" "light" "origin" "0 0 64" "scale" ".1"}\n'
                 b'{"classname" "light" "origin" "0 0 64" "target" "fixture_aim"}\n'
                 b'{"classname" "info_null" "targetname" "fixture_aim" "origin" "64 0 64"}\0')
+    if runner_entities:
+        lumps[0] = (lumps[0][:-1] +
+                    b'\n{"classname" "target_scriptrunner" "targetname" "fixture_runner" '
+                    b'"usescript" "Fixture/runner_ok" "delay" "0.125" "count" "2" "spawnflags" "129"}\n'
+                    b'{"classname" "target_scriptrunner" "usescript" "fixture/a"}\0')
     shaders = ["textures/fixture/metal", second, third, "textures/absent/nodraw"]
     lumps[1] = b"".join(name.encode().ljust(64, b"\0") + struct.pack("<II", RAVEN_SURF_NODRAW if i == 3 else
                             second_flags if i == 1 and second_flags is not None else
@@ -187,7 +193,7 @@ def main() -> int:
              "q3_bound_feedback", "q3_implicit_direct", "q3_effect_glass", "q3_effect_floor", "q3_effect_constant",
              "q3_effect_wave", "q3_effect_noise", "q3_effect_random", "q3_effect_random_limits", "q3_effect_square", "q3_effect_triangle", "q3_effect_saw", "q3_effect_inverse", "q3_effect_stretch", "q3_effect_stretch_order", "q3_effect_motion", "q3_effect_rotate", "q3_effect_turb", "q3_effect_force", "q3_effect_water",
              "q3_sky_day", "q3_sky_sparse", "q3_sky_missing", "q3_sky_nonsquare", "q3_sky_corrupt",
-             "q3_bound_sky", "q3_bound_sky_implicit", "q3_bound_sprite", "q3_bound_fog"]
+             "q3_bound_sky", "q3_bound_sky_implicit", "q3_bound_sprite", "q3_bound_fog", "q3_bound_runners"]
     stems += ["q3_effect_stretch_"+kind for kind in STRETCH_WAVES]
     stems += ["q3_animation_"+kind for kind in (*ANIMATIONS, "missing")]
     for stem in stems:
@@ -233,6 +239,9 @@ def main() -> int:
     archive_path = scratch / "assets0.pk3"
     with zipfile.ZipFile(archive_path, "w", compression=zipfile.ZIP_DEFLATED) as archive:
         archive.writestr("maps/icarus_fixture.bsp", fixture(script_root=True))
+        value = b"fixture_target\0"
+        archive.writestr("scripts/fixture/runner_ok.ibi", b"IBI\0" + struct.pack("<f", 1.57) +
+                         struct.pack("<IIBII", 30, 1, 0, 4, len(value)) + value)
         for script, dependencies in (("a", ("fixture/b",)), ("b", ("fixture/a", "fixture/missing"))):
             blocks = bytearray(b"IBI\0" + struct.pack("<f", 1.57))
             for dependency in dependencies:
@@ -304,6 +313,9 @@ def main() -> int:
     fog_source = scratch / "fog.bsp"
     fog_source.write_bytes(fixture(second="textures/fixture/fog", fog_volume=True))
     inputs.append(fog_source)
+    runner_source = scratch / "runner.bsp"
+    runner_source.write_bytes(fixture(runner_entities=True))
+    inputs.append(runner_source)
     before = {str(path): digest(path) for path in inputs}
     sentinel = game / "maps/q3convert/q3_bound_existing.map"
     sentinel.parent.mkdir(parents=True, exist_ok=True)
@@ -321,6 +333,7 @@ def main() -> int:
             commands += ["surface-lights"]
     commands += ["+q3Convert", "lights-info", str(inputs[0])]
     commands += ["+q3Convert", "icarus-map-info", str(scratch), "maps/icarus_fixture.bsp"]
+    commands += ["+q3Convert", "scene", str(runner_source), "0", "q3_bound_runners", str(scratch), "jk2-runners"]
     commands += ["+rendererMaterialImageInfo", f"lights/jkx/{STEM}/jkx_surface_light_0", "0"]
     commands += ["+q3Convert", "material", str(scratch), "-", "textures/panel", "q3_implicit_direct"]
     for effect in ("glass", "floor", "constant", "motion", "rotate", "turb", "stretch", "stretch_order", "wave", "noise", "random", "random_limits", "square", "triangle", "saw", "inverse", "force", "water"):
@@ -425,6 +438,15 @@ def main() -> int:
             or "scripts/fixture/b.ibi:8 -> scripts/fixture/a.ibi" not in text
             or "missing ICARUS dependency 'scripts/fixture/missing.ibi'" not in text):
         raise AssertionError("ICARUS closure lost canonical roots, cyclic edges or missing dependencies")
+    runner_map = game / "maps/q3convert/q3_bound_runners.map"
+    runner_text = runner_map.read_text()
+    if (runner_text.count('"classname" "jkx_script_runner"') != 1
+            or 'prepared 1 native JK2 script runners, 1 deferred' not in text
+            or any(key not in runner_text for key in ('"jkx_title" "jk2"', '"delay" "0.125"', '"count" "2"',
+                                                      '"jkx_inactive" "1"', '"jkx_run_on_activator" "1"',
+                                                      '"jkx_source_targetname" "fixture_runner"'))
+            or 'owner.jkxUse( "fixture_target"' not in runner_map.with_suffix(".script").read_text()):
+        raise AssertionError("Native runner export lost source identity, policy or callback")
     (scratch / "export.log").write_text(text, encoding="utf-8")
     if "lit scene bound 2 native materials" not in text or "lit scene failed" not in text:
         raise AssertionError("Native scene success/failure paths were not exercised")
