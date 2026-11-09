@@ -2206,9 +2206,11 @@ area meshes are outside the current import path.
   relay deactivation and reactivation, and removal on shutdown.
   Post's authored exit can opt into a named, compiled Base conversion via
   `jk2-next-base`. The converter checks Base's retail provenance and map/PROC
-  identity before binding the native session transition. Retail trigger and
-  cross-map persistence qualification remain open.
-  Full-map panel motion, audio playback and campaign handoff remain open.
+  identity before binding the native session transition. A Release diagnostic
+  entered the retail trigger volume directly and verified Base startup, its
+  arrival autosave, and carryover of 71 health and 37 armor. The normal route
+  and the broader cross-map persistence checks remain open.
+  Full-map panel motion and audio playback remain open.
   The native converter now validates and exports the opening RoQs. The
   Release fixture verified byte-identical 512×512 exports with 341 crawl
   frames and 436 bridge frames at 30 fps. Truncated and invalid headers
