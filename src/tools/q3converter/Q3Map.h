@@ -233,6 +233,7 @@ struct mapReport_t {
 	int					 playerStarts		 = 0;
 	int					 sourceEntities		 = 0;
 	int					 structuralBrushes	 = 0;
+	int					 surfaceLightsRefreshed = 0;
 	int					 retainedLights		 = 0;
 	int					 trimmedPointLights	 = 0;
 	uint64_t			 pointRays			 = 0;
@@ -260,6 +261,9 @@ bool SpliceRetainedMapLights( const char *original, int originalSize, const char
 							  idFile &output, const mapSettings_t &settings, mapReport_t &report );
 // Writes only the native declarations for the supplied surface-light ramp pairs.
 bool WriteSurfaceLightMaterials( idFile &file, const mapSettings_t &settings, mapReport_t &report );
+// Updates the exact regenerated world-surface set, preserving authorized ramp bindings.
+bool SpliceSurfaceMapLights( const char *original, int originalSize, const char *replacement, int replacementSize,
+							 idFile &output, const mapSettings_t &settings, bool allowKejimRamp, mapReport_t &report );
 bool WriteCollisionMaterials( idFile &file, const mapSettings_t &settings, mapReport_t &report );
 bool WriteEntityProvenance( idFile &file, const mapSettings_t &settings, mapReport_t &report );
 } // namespace q3converter

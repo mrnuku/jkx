@@ -3856,11 +3856,59 @@ static bool ExportSurfaceRamps( const char *stem, const mapSurfaceLight_t &light
 	return true;
 }
 
+static bool PublishSurfaceRefresh( const char *stem, const idList<char> &original,
+								   const idList<mapSurfaceLight_t> &lights, bool allowKejimRamp, idList<idStr> &owned,
+								   size_t memoryLimit ) {
+	const idStr	  prefix = idStr( "lights/jkx/" ) + stem;
+	mapSettings_t settings;
+	settings.geometry.limits.memoryLimit = memoryLimit;
+	settings.surfaceLights				 = lights.Ptr( );
+	settings.surfaceLightCount			 = lights.Num( );
+	settings.surfaceLightPrefix			 = prefix.c_str( );
+	mapReport_t	  report;
+	idFile_Memory entities;
+	if ( !WriteSurfaceMapLights( entities, settings, report ) ) {
+		return false;
+	}
+	const idStr map				= idStr( "maps/q3convert/" ) + stem + ".map";
+	const idStr material		= idStr( "materials/q3convert/" ) + stem + "_surface_lights.mtr";
+	const idStr pendingMap		= map + ".pending";
+	const idStr pendingMaterial = material + ".pending";
+	bool		success;
+	{
+		idFileLocal file( fileSystem->OpenFileWrite( pendingMap ) );
+		success = static_cast<idFile *>( file ) != NULL &&
+				  SpliceSurfaceMapLights( original.Ptr( ), original.Num( ), entities.GetDataPtr( ), entities.Length( ),
+										  *file, settings, allowKejimRamp, report ) &&
+				  file->Sync( );
+	}
+	const int refreshed = report.surfaceLightsRefreshed;
+	if ( success ) {
+		idFileLocal file( fileSystem->OpenFileWrite( pendingMaterial ) );
+		success = static_cast<idFile *>( file ) != NULL && WriteSurfaceLightMaterials( *file, settings, report ) &&
+				  file->Sync( );
+	}
+	if ( success && fileSystem->PromoteFile( pendingMaterial, material ) ) {
+		owned.Append( material );
+		if ( fileSystem->PromoteFile( pendingMap, map ) ) {
+			common->Printf( "q3Convert: refreshed %d world surface lights and attenuation ramps in %s\n", refreshed,
+							map.c_str( ) );
+			return true;
+		}
+	}
+	fileSystem->RemoveFileChecked( pendingMap );
+	fileSystem->RemoveFileChecked( pendingMaterial );
+	common->Warning( "q3Convert: surface-refresh rejected the map or could not publish outputs (%d)",
+					 int( report.error ) );
+	return false;
+}
+
 static void ExportLitScene( const bspView_t &bsp, const unsigned char *bytes, int modelIndex, const char *stem,
 							const char *retailBase, const lightRaySettings_t *pointTrim,
 							const lightRaySettings_t *spotTrim, bool emitSurfaces, bool groupPoints, bool emitRunners,
 							const char *projectorProc, uint32_t projectorMapCRC, bool inlineWorld, bool bakeOnlyPoints,
-							const char *baseExitStem, bool trimWorldTriangles ) {
+							const char *baseExitStem, bool trimWorldTriangles, const idList<char> *refreshMap = NULL,
+							bool allowKejimRamp = false ) {
 	bspModel_t model;
 	if ( !bsp.ReadModel( modelIndex, model ) ) {
 		return;
@@ -3875,7 +3923,8 @@ static void ExportLitScene( const bspView_t &bsp, const unsigned char *bytes, in
 							   ( emitSurfaces ? uint64_t( shaderCount + 16 ) * sizeof( surfaceEmission_t ) +
 													uint64_t( MAX_SURFACE_LIGHTS + 16 ) * sizeof( mapSurfaceLight_t )
 											  : 0 ) +
-							   ( emitRunners ? RUNNER_SCRATCH_BYTES : 0 );
+							   ( emitRunners ? RUNNER_SCRATCH_BYTES : 0 ) +
+							   ( refreshMap != NULL ? uint64_t( refreshMap->NumAllocated( ) ) : 0 );
 	bspSettings_t  limits;
 	if ( baseHeld >= limits.memoryLimit || strlen( stem ) > 200 ) {
 		common->Warning( "q3Convert: scene input/table budget or material namespace limit exceeded" );
@@ -4027,7 +4076,7 @@ static void ExportLitScene( const bspView_t &bsp, const unsigned char *bytes, in
 		materialSettings_t fogSettings;
 		fogSettings.limits.memoryLimit -=
 			size_t( baseHeld + assets.MemoryBytes( ) + library.MemoryBytes( ) + exportTableBudget );
-		if ( !PrepareFogs( bsp, model, library, fogSettings, remainingWork, fogs ) ) {
+		if ( refreshMap == NULL && !PrepareFogs( bsp, model, library, fogSettings, remainingWork, fogs ) ) {
 			return;
 		}
 		exported.SetNum( library.Count( ) );
@@ -4043,6 +4092,9 @@ static void ExportLitScene( const bspView_t &bsp, const unsigned char *bytes, in
 			bspShader_t shader;
 			bsp.ReadShader( i, shader );
 			if ( used[ i ] == 2 ) {
+				if ( refreshMap != NULL ) {
+					continue;
+				}
 				bool bound = false;
 				for ( int fog = 0; fog < fogs.Num( ) && remainingWork != 0; ++fog ) {
 					--remainingWork;
@@ -4062,7 +4114,8 @@ static void ExportLitScene( const bspView_t &bsp, const unsigned char *bytes, in
 			const int				   selected	  = library.Find( shader.name );
 			const libraryDefinition_t *definition = library.Definition( selected );
 			const libraryFile_t		  *file		  = definition != NULL ? library.File( definition->file ) : NULL;
-			if ( modelIndex == 0 && file != NULL && ( shader.surfaceFlags & raven::SURF_SKY ) != 0 &&
+			if ( refreshMap == NULL && modelIndex == 0 && file != NULL &&
+				 ( shader.surfaceFlags & raven::SURF_SKY ) != 0 &&
 				 !CollectSunLights( file->view, definition->shader, model, shader.name, remainingWork, suns ) ) {
 				success = false;
 				break;
@@ -4078,6 +4131,9 @@ static void ExportLitScene( const bspView_t &bsp, const unsigned char *bytes, in
 					success = false;
 					break;
 				}
+			}
+			if ( refreshMap != NULL ) {
+				continue;
 			}
 			if ( definition == NULL ) {
 				char key[ 512 ];
@@ -4289,6 +4345,20 @@ static void ExportLitScene( const bspView_t &bsp, const unsigned char *bytes, in
 		success = false;
 	}
 	emissions.Clear( );
+	if ( refreshMap != NULL ) {
+		const uint64_t held		   = uint64_t( bsp.FileBytes( ) ) + PathMemory( owned ) +
+									 uint64_t( surfaceLights.NumAllocated( ) ) * sizeof( mapSurfaceLight_t );
+		const size_t   memoryLimit = bspSettings_t( ).memoryLimit;
+		if ( !success || held >= memoryLimit ||
+			 !PublishSurfaceRefresh( stem, *refreshMap, surfaceLights, allowKejimRamp, owned,
+									 memoryLimit - size_t( held ) ) ) {
+			for ( int i = 0; i < owned.Num( ); ++i ) {
+				fileSystem->RemoveFileChecked( owned[ i ] );
+			}
+			common->Warning( "q3Convert: surface-refresh failed; generated dependencies from this invocation removed" );
+		}
+		return;
+	}
 	if ( success ) {
 		for ( int i = 0; i < shaderCount; ++i ) {
 			bindings[ i ] = names[ i ].IsEmpty( ) ? NULL : names[ i ].c_str( );
@@ -6702,6 +6772,79 @@ static void RefreshRetainedLighting( const idCmdArgs &args, const bspView_t &bsp
 					output.c_str( ) );
 }
 
+static void RefreshSurfaceLighting( const idCmdArgs &args, const bspView_t &bsp, const idList<unsigned char> &source ) {
+	const char *inputStem  = args.Argv( 3 );
+	const char *outputStem = args.Argv( 4 );
+	if ( !idGameDirPolicy::IsPortableSegment( inputStem ) || !idGameDirPolicy::IsPortableSegment( outputStem ) ||
+		 strchr( inputStem, '.' ) != NULL || strchr( outputStem, '.' ) != NULL || strlen( inputStem ) > 100 ||
+		 strlen( outputStem ) > 100 || idStr::Icmp( inputStem, outputStem ) == 0 ) {
+		common->Warning( "q3Convert: surface-refresh requires distinct portable map stems" );
+		return;
+	}
+	lightRaySettings_t trim;
+	if ( args.Argc( ) == 9 ) {
+		char *spacingEnd;
+		char *depthEnd;
+		trim.spacing		= strtod( args.Argv( 7 ), &spacingEnd );
+		trim.referenceDepth = strtod( args.Argv( 8 ), &depthEnd );
+		if ( *spacingEnd != '\0' || *depthEnd != '\0' || PointTrimSegments( trim ) == 0 ) {
+			common->Warning( "q3Convert: surface-refresh requires a positive trim grid of at most 51 segments" );
+			return;
+		}
+	}
+	const idStr inputBase  = idStr( "maps/q3convert/" ) + inputStem;
+	const idStr outputBase = idStr( "maps/q3convert/" ) + outputStem;
+	const idStr material   = idStr( "materials/q3convert/" ) + outputStem + "_surface_lights.mtr";
+	if ( GridPathExists( outputBase + ".map" ) || GridPathExists( outputBase + ".map.pending" ) ||
+		 GridPathExists( outputBase + ".proc" ) || GridPathExists( outputBase + ".mapc" ) ||
+		 GridPathExists( material ) || GridPathExists( material + ".pending" ) ) {
+		common->Warning( "q3Convert: surface-refresh requires a fresh output namespace" );
+		return;
+	}
+	char hash[ 65 ];
+	HashSourceBytes( source, hash );
+	const idStr header = va( "{\n\"version\":1,\n\"stringEncoding\":\"source-bytes-as-U+0000-U+00FF\",\n"
+							 "\"sourceBspSha256\":\"%s\",",
+							 hash );
+	{
+		idFileLocal provenance( fileSystem->OpenFileRead( inputBase + ".entities.json", false ) );
+		char		prefix[ 256 ];
+		if ( static_cast<idFile *>( provenance ) == NULL ||
+			 provenance->Read( prefix, header.Length( ) ) != header.Length( ) ||
+			 memcmp( prefix, header.c_str( ), header.Length( ) ) != 0 ) {
+			common->Warning( "q3Convert: surface-refresh BSP does not match map provenance" );
+			return;
+		}
+	}
+	idList<char> original;
+	{
+		idFileLocal input( fileSystem->OpenFileRead( inputBase + ".map", false ) );
+		const int	length = static_cast<idFile *>( input ) != NULL ? input->Length( ) : 0;
+		if ( length <= 0 || length > 64 * 1024 * 1024 ||
+			 uint64_t( length ) * 3 + source.Num( ) >= bspSettings_t( ).memoryLimit ) {
+			common->Warning( "q3Convert: surface-refresh input map is missing or exceeds its memory budget" );
+			return;
+		}
+		original.SetNum( length );
+		if ( input->Read( original.Ptr( ), length ) != length ) {
+			common->Warning( "q3Convert: surface-refresh input map read failed" );
+			return;
+		}
+	}
+	bool allowKejimRamp = strcmp( hash, "7758dd300182c96fc99bba3aa65ef2fba48daacf77d10a66af3c98429725fa48" ) == 0;
+	if ( allowKejimRamp ) {
+		const idStr prefix = idStr( "lights/jkx/" ) + inputStem;
+		const idStr first  = prefix + "/jkx_surface_light_13414";
+		const idStr second = prefix + "/jkx_surface_light_13420";
+		allowKejimRamp = declManager->FindMaterial( first, false ) != NULL &&
+						 declManager->FindMaterial( second, false ) != NULL && GridPathExists( first + "_xy.tga" ) &&
+						 GridPathExists( first + "_z.tga" ) && GridPathExists( second + "_xy.tga" ) &&
+						 GridPathExists( second + "_z.tga" );
+	}
+	ExportLitScene( bsp, source.Ptr( ), 0, outputStem, args.Argv( 5 ), NULL, args.Argc( ) == 9 ? &trim : NULL, true,
+					false, false, NULL, 0, false, false, NULL, false, &original, allowKejimRamp );
+}
+
 void Convert_f( const idCmdArgs &args ) {
 	if ( args.Argc( ) == 3 && idStr::Icmp( args.Argv( 1 ), "jk2-base-mouse" ) == 0 ) {
 		ExportJK2BaseMouse( args.Argv( 2 ) );
@@ -6881,6 +7024,7 @@ void Convert_f( const idCmdArgs &args ) {
 	const bool gridInfo	   = idStr::Icmp( args.Argv( 1 ), "grid-info" ) == 0;
 	const bool gridWrite   = idStr::Icmp( args.Argv( 1 ), "grid-write" ) == 0;
 	const bool lightRefresh = idStr::Icmp( args.Argv( 1 ), "light-refresh" ) == 0;
+	const bool surfaceRefresh  = idStr::Icmp( args.Argv( 1 ), "surface-refresh" ) == 0;
 	const int  argc		  = args.Argc( );
 	const bool refreshBake	= lightRefresh && argc > 5 && idStr::Icmp( args.Argv( argc - 1 ), "bake-only-points" ) == 0;
 	const int  refreshGroupEnd = argc - int( refreshBake );
@@ -6917,7 +7061,8 @@ void Convert_f( const idCmdArgs &args ) {
 		( trimPoints || trimSpots || ( ( modelOnly || collision || scene || extract ) && argc == 5 ) ||
 		  ( scene && ( sceneArgc == 6 || ( sceneArgc == 7 && emitSurfaces ) ) ) || ( lightsInfo && argc == 3 ) ||
 		  ( fogInfo && argc == 4 ) || ( gridInfo && argc == 6 ) || ( gridWrite && argc == 5 ) ||
-		  ( lightRefresh && ( refreshTrimEnd == 5 || refreshTrim ) ) );
+		  ( lightRefresh && ( refreshTrimEnd == 5 || refreshTrim ) ) ||
+		  ( surfaceRefresh && ( argc == 6 || ( argc == 9 && idStr::Icmp( args.Argv( 6 ), "trim-depth" ) == 0 ) ) ) );
 	if ( !validArgs ) {
 		common->Printf( "q3Convert model|collision|scene <OS BSP path> <model index> <output stem>\n" );
 		common->Printf( "q3Convert scene <OS BSP path> <model index> <output stem> <retail base directory> "
@@ -6958,6 +7103,8 @@ void Convert_f( const idCmdArgs &args ) {
 		common->Printf( "q3Convert icarus-info <retail base directory> <logical IBI member>\n" );
 		common->Printf( "q3Convert icarus-translate <retail base directory> <logical IBI member> <output stem>\n" );
 		common->Printf( "q3Convert lights-info <OS BSP path>\n" );
+		common->Printf( "q3Convert surface-refresh <OS BSP path> <input stem> <output stem> <retail base directory> "
+						"[trim-depth <spacing> <reference depth>]\n" );
 		common->Printf( "q3Convert light-refresh <OS BSP path> <input stem> <output stem> "
 						"[trim-lights <spacing> <reference depth>] [group-points] [bake-only-points]\n" );
 		common->Printf( "q3Convert grid-info <OS BSP path> <x> <y> <z>\n" );
@@ -7008,6 +7155,10 @@ void Convert_f( const idCmdArgs &args ) {
 	if ( !bsp.Open( bytes.Ptr( ), bytes.Num( ), settings.geometry.limits ) ) {
 		common->Warning( "q3Convert: %s (lump %d, record %d)", bspView_t::ErrorText( bsp.Diagnostic( ).error ),
 						 bsp.Diagnostic( ).lump, bsp.Diagnostic( ).record );
+		return;
+	}
+	if ( surfaceRefresh ) {
+		RefreshSurfaceLighting( args, bsp, bytes );
 		return;
 	}
 	if ( lightRefresh ) {

@@ -2694,9 +2694,13 @@ area meshes are outside the current import path.
   preserved every byte outside the retained-light entities. The candidates
   were compared offline. The converter now shares surface-light entity
   and material emission between full-map and standalone output, including
-  mover bindings and the paths to both attenuation textures. Surface
-  refresh still needs to regenerate those textures and replace matching
-  source surface IDs. Rendered lighting, layout
+  mover bindings and the paths to both attenuation textures.
+  `q3Convert surface-refresh` regenerates world projectors and attenuation
+  textures by BSP surface ID in a separate candidate namespace. A Release
+  fixture verified unchanged geometry and source assets, matching no-trim
+  attenuation bytes, and rollback on an unknown surface ID. The command
+  can trim depth against source brushes. Retail mover preservation, rendered
+  lighting, triangle and area side trimming in refresh, layout
   overrides, companion assets and rebake integration remain open.
   See [retained-light evidence](q3-converter-retained-lights.md).
   Stage-less authored sky cubes now export through bounded JPEG/TGA decoding to

@@ -36,8 +36,8 @@ static bool Punctuation( const idToken &token, const char *value ) {
 	return token.type == TT_PUNCTUATION && token == value;
 }
 
-static int FindRetainedLight( const retainedLightSet_t &lights, const char *sourceId ) {
-	if ( sourceId == NULL || *sourceId < '1' || *sourceId > '9' ) {
+static int ReadLightId( const char *sourceId ) {
+	if ( sourceId == NULL || *sourceId < '0' || *sourceId > '9' || ( *sourceId == '0' && sourceId[ 1 ] != '\0' ) ) {
 		return -1;
 	}
 	int id = 0;
@@ -47,11 +47,16 @@ static int FindRetainedLight( const retainedLightSet_t &lights, const char *sour
 		}
 		id = id * 10 + ( *p - '0' );
 	}
+	return id;
+}
+
+static int FindLight( const mapSettings_t &settings, bool surfaces, int count, int id ) {
 	int first = 0;
-	int end	  = lights.Count( );
+	int end	  = count;
 	while ( first < end ) {
 		const int middle	= first + ( end - first ) / 2;
-		const int candidate = lights.Light( middle )->sourceEntity;
+		const int candidate = surfaces ? settings.surfaceLights[ middle ].sourceSurface
+									   : settings.retainedLights->Light( middle )->sourceEntity;
 		if ( candidate == id ) {
 			return middle;
 		}
@@ -64,9 +69,9 @@ static int FindRetainedLight( const retainedLightSet_t &lights, const char *sour
 	return -1;
 }
 
-static bool ReadRetainedSpans( const char *text, int size, bool completeMap, const retainedLightSet_t &lights,
-							   const mapSettings_t &settings, mapReport_t &report, idList<retainedSpan_t> &spans,
-							   idList<int> &lookup ) {
+static bool ReadLightSpans( const char *text, int size, bool completeMap, bool surfaces, bool allowKejimRamp, int count,
+							const mapSettings_t &settings, mapReport_t &report, idList<retainedSpan_t> &spans,
+							idList<int> &lookup ) {
 	// A token beyond the source distinguishes clean EOF from a swallowed block comment.
 	static const char eof[] = "\nq3RefreshInputEnd";
 	idList<char>	  input;
@@ -81,16 +86,20 @@ static bool ReadRetainedSpans( const char *text, int size, bool completeMap, con
 		   !ReadRefreshToken( lexer, token, settings, report ) || token.type != TT_NUMBER || token != "3" ) ) {
 		return false;
 	}
-	lookup.SetNum( lights.Count( ) );
+	lookup.SetNum( count );
 	for ( int i = 0; i < lookup.Num( ); ++i ) {
 		lookup[ i ] = -1;
 	}
+	const char *prefix		 = surfaces ? "q3_surface_light_" : "q3_light_";
+	const int	prefixLength = surfaces ? 17 : 9;
 	int entityCount = 0;
+	int			rampLights	 = 0;
+	bool		hasRampOwner = false;
 	while ( ReadRefreshToken( lexer, token, settings, report ) ) {
 		const int begin = lexer.GetLastWhiteSpaceEnd( );
 		if ( begin >= size ) {
-			return begin == size + 1 && token == "q3RefreshInputEnd" && spans.Num( ) == lights.Count( ) &&
-				   ( !completeMap || entityCount > 0 );
+			return begin == size + 1 && token == "q3RefreshInputEnd" && spans.Num( ) == count &&
+				   ( !completeMap || entityCount > 0 ) && ( rampLights == 0 || ( rampLights == 3 && hasRampOwner ) );
 		}
 		if ( !Punctuation( token, "{" ) ) {
 			return false;
@@ -98,6 +107,18 @@ static bool ReadRetainedSpans( const char *text, int size, bool completeMap, con
 		idStr classname;
 		idStr name;
 		idStr sourceId;
+		idStr texture;
+		idStr bind;
+		idStr model;
+		idStr origin;
+		idStr scriptAlias;
+		bool  surfaceTag	= false;
+		bool  hasSurfaceTag = false;
+		bool  hasNoPrelight = false;
+		bool  hasBind		= false;
+		bool  hasTexture	= false;
+		bool  noPrelight	= false;
+		bool  scriptedMover = false;
 		bool  hasClass		= false;
 		bool  hasName		= false;
 		bool  hasSourceId	= false;
@@ -145,10 +166,43 @@ static bool ReadRetainedSpans( const char *text, int size, bool completeMap, con
 				} else if ( token.Icmp( "jkx_light_group" ) == 0 || token.Icmp( "jkx_parent_light" ) == 0 ||
 							token.Icmp( "q3_parent_overlap" ) == 0 ) {
 					grouped = true;
+				} else if ( surfaces && token.Icmp( "jkx_surface_light" ) == 0 ) {
+					if ( hasSurfaceTag ) {
+						return false;
+					}
+					hasSurfaceTag = true;
+					surfaceTag	  = value == "1";
+				} else if ( surfaces && token.Icmp( "bind" ) == 0 ) {
+					if ( hasBind ) {
+						return false;
+					}
+					hasBind = true;
+					bind	= value;
+				} else if ( surfaces && token.Icmp( "noPrelight" ) == 0 ) {
+					if ( hasNoPrelight ) {
+						return false;
+					}
+					hasNoPrelight = true;
+					noPrelight	  = value == "1";
+				} else if ( surfaces && token.Icmp( "model" ) == 0 ) {
+					model = value;
+				} else if ( surfaces && token.Icmp( "origin" ) == 0 ) {
+					origin = value;
+				} else if ( surfaces && token.Icmp( "jkx_source_script_targetname" ) == 0 ) {
+					scriptAlias = value;
+				} else if ( surfaces && token.Icmp( "jkx_scripted_mover" ) == 0 ) {
+					scriptedMover = value == "1";
 				} else if ( token.Icmp( "texture" ) == 0 ) {
-					const char *texture	  = value.c_str( );
-					const char *separator = strrchr( texture, '/' );
-					const char *leaf	  = separator != NULL ? separator + 1 : texture;
+					if ( surfaces ) {
+						if ( hasTexture ) {
+							return false;
+						}
+						hasTexture = true;
+						texture	   = value;
+					}
+					const char *textureName = value.c_str( );
+					const char *separator	= strrchr( textureName, '/' );
+					const char *leaf		= separator != NULL ? separator + 1 : textureName;
 					bakeOnly |= idStr::Icmp( leaf, "jkx_bake_point" ) == 0;
 					grouped |= idStr::Icmp( leaf, "jkx_sublight_fit" ) == 0;
 				}
@@ -158,22 +212,57 @@ static bool ReadRetainedSpans( const char *text, int size, bool completeMap, con
 		if ( completeMap && entityCount == 1 && classname.Icmp( "worldspawn" ) != 0 ) {
 			return false;
 		}
-		const bool reserved = name.Icmpn( "q3_light_", 9 ) == 0;
+		const bool reserved = name.Icmpn( prefix, prefixLength ) == 0;
+		if ( surfaces && completeMap && allowKejimRamp && name.Icmp( "q3_mover_296" ) == 0 ) {
+			if ( hasRampOwner || name != "q3_mover_296" || classname != "func_mover" || !scriptedMover ||
+				 sourceId != "296" || origin != "5288 576 -648" || scriptAlias != "exit_ramp" ||
+				 model.Cmpn( "models/q3convert/", 17 ) != 0 || model.Length( ) <= 9 ||
+				 model.Right( 9 ) != "_b125.lwo" ) {
+				return false;
+			}
+			hasRampOwner = true;
+		}
 		if ( !reserved ) {
-			if ( !completeMap || ( classname.Icmp( "light" ) == 0 && hasSourceId ) ) {
+			if ( !completeMap || ( surfaces && hasSurfaceTag ) ||
+				 ( !surfaces && classname.Icmp( "light" ) == 0 && hasSourceId ) ) {
 				return false;
 			}
 			continue;
 		}
-		if ( classname.Icmp( "light" ) != 0 || hasPrimitives || !hasSourceId || name.Cmpn( "q3_light_", 9 ) != 0 ||
-			 strcmp( name.c_str( ) + 9, sourceId.c_str( ) ) != 0 ) {
+		if ( classname.Icmp( "light" ) != 0 || hasPrimitives || name.Cmpn( prefix, prefixLength ) != 0 ) {
 			return false;
 		}
-		if ( ( bakeOnly && !settings.bakeOnlyPoints ) || ( grouped && !settings.groupPoints ) ) {
-			report.error = MAP_LIGHT_ROLE_CONFLICT;
+		const int id = ReadLightId( surfaces ? name.c_str( ) + prefixLength : sourceId.c_str( ) );
+		if ( id < 0 ) {
 			return false;
 		}
-		const int light = FindRetainedLight( lights, sourceId.c_str( ) );
+		if ( surfaces ) {
+			const char *leaf	 = strrchr( texture.c_str( ), '/' );
+			const idStr expected = va( "/jkx_surface_light_%d", id );
+			if ( !surfaceTag || hasSourceId || texture.Cmpn( "lights/jkx/", 11 ) != 0 || leaf == NULL ||
+				 strcmp( leaf, expected.c_str( ) ) != 0 ||
+				 ( !completeMap && texture != idStr( settings.surfaceLightPrefix ) + expected ) ) {
+				return false;
+			}
+			if ( hasBind || hasNoPrelight ) {
+				const int rampBit = id == 13414 ? 1 : ( id == 13420 ? 2 : 0 );
+				if ( !completeMap || !allowKejimRamp || rampBit == 0 || ( rampLights & rampBit ) != 0 ||
+					 bind != "q3_mover_296" || !noPrelight ) {
+					return false;
+				}
+				rampLights |= rampBit;
+				continue;
+			}
+		} else {
+			if ( !hasSourceId || strcmp( name.c_str( ) + prefixLength, sourceId.c_str( ) ) != 0 ) {
+				return false;
+			}
+			if ( ( bakeOnly && !settings.bakeOnlyPoints ) || ( grouped && !settings.groupPoints ) ) {
+				report.error = MAP_LIGHT_ROLE_CONFLICT;
+				return false;
+			}
+		}
+		const int light = FindLight( settings, surfaces, count, id );
 		if ( light < 0 || lookup[ light ] != -1 ) {
 			return false;
 		}
@@ -198,23 +287,21 @@ static bool WriteRefreshBytes( idFile &output, const char *data, int size, mapRe
 	}
 	return true;
 }
-} // namespace
 
-bool SpliceRetainedMapLights( const char *original, int originalSize, const char *replacement, int replacementSize,
-							  idFile &output, const mapSettings_t &settings, mapReport_t &report ) {
+static bool SpliceLightSpans( const char *original, int originalSize, const char *replacement, int replacementSize,
+							  idFile &output, const mapSettings_t &settings, bool surfaces, bool allowKejimRamp,
+							  int count, mapReport_t &report ) {
 	report								   = mapReport_t( );
-	const int				  maxInputSize = 64 * 1024 * 1024;
-	const retainedLightSet_t *lights	   = settings.retainedLights;
+	const int maxInputSize				   = 64 * 1024 * 1024;
 	if ( original == NULL || replacement == NULL || originalSize <= 0 || originalSize > maxInputSize ||
-		 replacementSize < 0 || replacementSize > maxInputSize || lights == NULL || !lights->IsValid( ) ||
-		 memchr( original, 0, originalSize ) != NULL || memchr( replacement, 0, replacementSize ) != NULL ) {
+		 replacementSize < 0 || replacementSize > maxInputSize || memchr( original, 0, originalSize ) != NULL ||
+		 memchr( replacement, 0, replacementSize ) != NULL ) {
 		report.error = MAP_BAD_INPUT;
 		return false;
 	}
 	const uint64_t inputBytes = uint64_t( originalSize ) + replacementSize;
 	const uint64_t peakBytes  = inputBytes + Max( originalSize, replacementSize ) +
-								uint64_t( lights->Count( ) + 32 ) * 2 * ( sizeof( retainedSpan_t ) + sizeof( int ) ) +
-								256;
+								uint64_t( count + 32 ) * 2 * ( sizeof( retainedSpan_t ) + sizeof( int ) ) + 256;
 	if ( peakBytes > settings.geometry.limits.memoryLimit ) {
 		report.error = MAP_GEOMETRY_ERROR;
 		return false;
@@ -224,11 +311,12 @@ bool SpliceRetainedMapLights( const char *original, int originalSize, const char
 	idList<retainedSpan_t> replacementSpans;
 	idList<int>			   lookup;
 	idList<int>			   sourceLookup;
-	originalSpans.Resize( lights->Count( ) );
-	replacementSpans.Resize( lights->Count( ) );
-	if ( !ReadRetainedSpans( original, originalSize, true, *lights, settings, report, originalSpans, sourceLookup ) ||
-		 !ReadRetainedSpans( replacement, replacementSize, false, *lights, settings, report, replacementSpans,
-							 lookup ) ) {
+	originalSpans.Resize( count );
+	replacementSpans.Resize( count );
+	if ( !ReadLightSpans( original, originalSize, true, surfaces, allowKejimRamp, count, settings, report,
+						  originalSpans, sourceLookup ) ||
+		 !ReadLightSpans( replacement, replacementSize, false, surfaces, false, count, settings, report,
+						  replacementSpans, lookup ) ) {
 		if ( report.error == MAP_OK ) {
 			report.error = MAP_BAD_INPUT;
 		}
@@ -255,9 +343,46 @@ bool SpliceRetainedMapLights( const char *original, int originalSize, const char
 			return false;
 		}
 		cursor = old.end;
-		++report.retainedLights;
+		if ( surfaces ) {
+			++report.surfaceLightsRefreshed;
+		} else {
+			++report.retainedLights;
+		}
 	}
 	return RefreshPoll( settings, report ) &&
 		   WriteRefreshBytes( output, original + cursor, originalSize - cursor, report );
+}
+} // namespace
+
+bool SpliceRetainedMapLights( const char *original, int originalSize, const char *replacement, int replacementSize,
+							  idFile &output, const mapSettings_t &settings, mapReport_t &report ) {
+	if ( settings.retainedLights == NULL || !settings.retainedLights->IsValid( ) ) {
+		report		 = mapReport_t( );
+		report.error = MAP_BAD_INPUT;
+		return false;
+	}
+	return SpliceLightSpans( original, originalSize, replacement, replacementSize, output, settings, false, false,
+							 settings.retainedLights->Count( ), report );
+}
+
+bool SpliceSurfaceMapLights( const char *original, int originalSize, const char *replacement, int replacementSize,
+							 idFile &output, const mapSettings_t &settings, bool allowKejimRamp, mapReport_t &report ) {
+	report = mapReport_t( );
+	if ( settings.surfaceLights == NULL || settings.surfaceLightCount <= 0 || settings.surfaceLightCount > 8192 ||
+		 settings.surfaceLightPrefix == NULL ) {
+		report.error = MAP_BAD_INPUT;
+		return false;
+	}
+	int previous = -1;
+	for ( int i = 0; i < settings.surfaceLightCount; ++i ) {
+		const mapSurfaceLight_t &light = settings.surfaceLights[ i ];
+		if ( light.sourceSurface <= previous || light.boundMoverEntity >= 0 ) {
+			report.error = MAP_BAD_INPUT;
+			return false;
+		}
+		previous = light.sourceSurface;
+	}
+	return SpliceLightSpans( original, originalSize, replacement, replacementSize, output, settings, true,
+							 allowKejimRamp, settings.surfaceLightCount, report );
 }
 } // namespace q3converter
