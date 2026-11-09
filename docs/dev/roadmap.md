@@ -2715,7 +2715,13 @@ area meshes are outside the current import path.
   opaque triangles as full conversion, regenerated 403 world projectors,
   and side-trimmed 109 of them. Both ramp projectors and all other map bytes
   were preserved. Classification reads retail material plans and does not
-  account for local edits to generated native materials. Rendered lighting, layout
+  account for local edits to generated native materials. A separate Release
+  build of the candidate loaded at 1080p and reached area 11. With the grid
+  and other light groups disabled, projector 6988 reported two local and one
+  global lit surfaces. Matched surface-on/off captures showed a visible
+  response on the held rifle, while most of the view stayed dark. This
+  verifies runtime interaction, with map-wide lighting quality still open.
+  Layout
   overrides, companion assets and rebake integration remain open.
   See [retained-light evidence](q3-converter-retained-lights.md).
   Stage-less authored sky cubes now export through bounded JPEG/TGA decoding to
