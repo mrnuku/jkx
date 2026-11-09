@@ -490,6 +490,18 @@ static bool FormatUseScriptSwitch( const icarusView_t &script, const icarusInstr
 	return true;
 }
 
+static bool FormatPainScriptClear( const icarusView_t &script, const icarusInstruction_t &instruction,
+								   const char *field, char ( &line )[ 384 ] ) {
+	icarusMember_t member;
+	if ( field == NULL || !AsciiEqual( field, "set_painscript" ) || instruction.memberCount != 2 ||
+		 !script.ReadMember( instruction, 1, member ) || member.Text( ) == NULL ||
+		 !AsciiEqual( member.Text( ), "null" ) ) {
+		return false;
+	}
+	idStr::snPrintf( line, sizeof( line ), "\towner.setKey( \"jkx_actor_pain_function\", \"\" );\n" );
+	return true;
+}
+
 static bool FormatFloatVariable( const icarusView_t &script, const icarusInstruction_t &instruction,
 								 char ( &line )[ 384 ], bool							taskBody ) {
 	icarusMember_t name;
@@ -1813,6 +1825,7 @@ static bool WriteIcarusBody( const icarusView_t &script, const char *stem, idFil
 					return false;
 				}
 			} else if ( !FormatUseScriptSwitch( script, instruction, fieldName, line, taskBody ) &&
+						!FormatPainScriptClear( script, instruction, fieldName, line ) &&
 						!FormatActorSet( script, instruction, fieldName, line, taskBody ) &&
 						!FormatBrushSet( script, instruction, fieldName, line, taskBody ) &&
 						!FormatCrystalProperty( script, instruction, fieldName, blocks, count, line, taskBody ) &&

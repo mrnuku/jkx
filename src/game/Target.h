@@ -19,6 +19,8 @@ public:
 	CLASS_PROTOTYPE( idTarget );
 };
 
+extern const idEventDef EV_JKXSetUseScript;
+
 const function_t *FindJKXTargetScript( const char *name, const idEntity &target );
 idThread *StartJKXTargetScript( const function_t *function, idEntity *owner, const char *name, const idEntity &target );
 

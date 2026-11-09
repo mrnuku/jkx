@@ -2386,6 +2386,12 @@ area meshes are outside the current import path.
   the existing Base security officer model and combat setup without a key
   drop. Their retail combat, the two scripted guards and the sentry droids
   remain open.
+  The scripted guards' retail `nav_turret_death` callback now translates.
+  The Release output clears the actor's use and pain callbacks before the
+  authored wait and parameterized movement. The native actor supports
+  clearing its use binding without changing the script-runner switch
+  behavior. Spawning the guards, invoking the callback on pain or through
+  `deadmenrunning`, and the neutral turrets remain open.
   The installed crystal scripts translate their authored -128 and -64 unit
   offsets and switch the runner from disabled to its alternate callback.
   An isolated Release fixture verified disabled input, delayed rearming and
