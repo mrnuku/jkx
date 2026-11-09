@@ -2113,8 +2113,12 @@ profiles where appropriate; no wholesale merge or unmeasured lighting reset.
   bundle. Native RoQ material stages can now hold the final frame and restart
   after EOF. The Release OpenGL decoder fixture verified all 341 and 436
   retail frames, including the audio-first bridge stream, and checked that
-  ordinary one-shot playback releases its image. Session playback and the
-  authored video instructions remain open.
+  ordinary one-shot playback releases its image. The session can play a
+  bounded full-screen movie sequence with a separate sound world. The
+  Release fixture used shortened clips to verify that game time stayed at
+  480 ms across both movies, saving was blocked during playback, and play
+  resumed after completion or the quiet-test bypass. Authored video commands,
+  full-length presentation and interactive dismissal remain open.
   Cinematic actor binding, timed holds, general task joins,
   mid-move restoration and skip behavior remain open, as do
   full Post startup, bridge audio and mid-move saves.

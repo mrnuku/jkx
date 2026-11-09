@@ -2850,7 +2850,7 @@ static void ExportJK2Crawl( const char *base ) {
 	static const char *const imageNames[]	= { "tc_engl", "tc_francais", "tc_deutsch", "tc_espanol", "tc_taiwanese" };
 	static const char *const languages[]	= { "english", "french", "german", "spanish", "taiwanese" };
 	static const char		 materialPath[] = "materials/q3convert/jk2_crawl.mtr";
-	static const char		 soundPath[]	= "sound/q3convert/jk2_crawl.sndshd";
+	static const char		 soundPath[]	= "sound/jk2_crawl.sndshd";
 	static const char		 musicPath[]	= "sound/q3convert/jk2_crawl.wav";
 	static const char		 soundDecl[]   = "q3convert/jk2/crawl_music\n{\nglobal\nsound/q3convert/jk2_crawl.wav\n}\n";
 	const int				 languageCount = int( sizeof( imageNames ) / sizeof( imageNames[ 0 ] ) );

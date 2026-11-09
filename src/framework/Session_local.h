@@ -805,6 +805,30 @@ public:
 	int					emptyDrawCount;				// watchdog to force the main menu to restart
 #endif
 
+	static const int MAX_JKX_MOVIES = 8;
+
+	struct jkxMovie_t {
+		idStr			  name;
+		idStr			  audio;
+		const idMaterial *video	   = NULL;
+		const idMaterial *crawl	   = NULL;
+		int				  duration = 0;
+		bool			  fadeIn   = false;
+		bool			  fadeOut  = false;
+	};
+
+	jkxMovie_t	  jkxMovies[ MAX_JKX_MOVIES ];
+	int			  jkxMovieCount		 = 0;
+	int			  jkxMovieIndex		 = 0;
+	unsigned int  jkxMovieStart		 = 0;
+	bool		  jkxMoviePausedGame = false;
+	idSoundWorld *jkxMovieSoundWorld = NULL;
+
+	void StartJKXMovies( const idCmdArgs &args );
+	void StartJKXMovie( );
+	void StopJKXMovie( const char *reason, bool advance );
+	void DrawJKXMovie( );
+
 	//=====================================
 	void				Clear();
 	void				StopInternal( bool preserveWipe );
