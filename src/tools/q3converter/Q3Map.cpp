@@ -472,7 +472,7 @@ private:
 } // namespace
 
 static bool WriteRetainedLight( mapWriter_t &out, const retainedLight_t &light, const pointLightBounds_t &bounds,
-								const lightProjector_t *projector ) {
+								const lightProjector_t *projector, const char *lightPrefix ) {
 	out.Text( "{\n\"classname\" \"light\"\n\"name\" \"q3_light_" );
 	out.Integer( light.sourceEntity );
 	out.Text( "\"\n\"q3_source_entity\" \"" );
@@ -485,6 +485,15 @@ static bool WriteRetainedLight( mapWriter_t &out, const retainedLight_t &light, 
 	out.VectorKey( "_color", light.subtractive ? black : light.timeZeroColor );
 	if ( light.subtractive ) {
 		out.Text( "\"q3_subtractive\" \"1\"\n" );
+	}
+	if ( bounds.parentEntity >= 0 ) {
+		out.Text( "\"texture\" \"" );
+		out.Text( lightPrefix );
+		out.Text( "/jkx_sublight_fit\"\n\"jkx_light_group\" \"sub\"\n\"jkx_parent_light\" \"q3_light_" );
+		out.Integer( bounds.parentEntity );
+		out.Text( "\"\n\"q3_parent_overlap\" \"" );
+		out.Scalar( bounds.parentOverlap );
+		out.Text( "\"\n" );
 	}
 	if ( light.startOff ) {
 		out.Text( "\"start_off\" \"1\"\n" );
@@ -513,6 +522,23 @@ static bool WriteRetainedLight( mapWriter_t &out, const retainedLight_t &light, 
 		out.Text( "\"\n" );
 	}
 	return out.Text( "}\n" );
+}
+
+static bool PreparePointBounds( const bspView_t &bsp, const bspModel_t &model, const retainedLight_t &light,
+								const mapSettings_t &settings, mapReport_t &report, pointLightBounds_t &bounds ) {
+	if ( settings.pointTrim == NULL ) {
+		return true;
+	}
+	uint64_t work = settings.geometry.limits.maximumReferences - report.references;
+	if ( !TrimPointLight( bsp, model, light, *settings.pointTrim, settings.geometry.limits, work, bounds ) ) {
+		report.error			 = MAP_GEOMETRY_ERROR;
+		report.failedLightEntity = light.sourceEntity;
+		return false;
+	}
+	report.references = settings.geometry.limits.maximumReferences - work;
+	report.pointRays += bounds.rays;
+	report.trimmedPointLights += bounds.trimmed ? 1 : 0;
+	return true;
 }
 
 bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, const mapSettings_t &settings,
@@ -673,23 +699,40 @@ bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, cons
 		out.Text( "\"\n}\n" );
 	}
 	if ( settings.retainedLights != NULL ) {
+		idList<pointLightBounds_t> groupedBounds;
+		if ( settings.groupPoints ) {
+			const int count = settings.retainedLights->Count( );
+			if ( count > 4096 ||
+				 uint64_t( count + 16 ) * sizeof( pointLightBounds_t ) > settings.geometry.limits.memoryLimit ||
+				 !SafePath( settings.surfaceLightPrefix ) ) {
+				report.error = MAP_GEOMETRY_ERROR;
+				return false;
+			}
+			groupedBounds.SetNum( count );
+			for ( int i = 0; i < count; ++i ) {
+				if ( !PreparePointBounds( bsp, model, *settings.retainedLights->Light( i ), settings, report,
+										  groupedBounds[ i ] ) ) {
+					return false;
+				}
+			}
+			uint64_t work = settings.geometry.limits.maximumReferences - report.references;
+			if ( !GroupPointLights( *settings.retainedLights, groupedBounds, settings.geometry.limits, work ) ) {
+				report.error = MAP_GEOMETRY_ERROR;
+				return false;
+			}
+			report.references = settings.geometry.limits.maximumReferences - work;
+		}
 		for ( int i = 0; i < settings.retainedLights->Count( ); ++i ) {
 			if ( !Poll( settings, report ) ) {
 				return false;
 			}
 			const retainedLight_t &light = *settings.retainedLights->Light( i );
 			pointLightBounds_t	   bounds;
-			if ( settings.pointTrim != NULL ) {
-				uint64_t work = settings.geometry.limits.maximumReferences - report.references;
-				if ( !TrimPointLight( bsp, model, light, *settings.pointTrim, settings.geometry.limits, work,
-									  bounds ) ) {
-					report.error			 = MAP_GEOMETRY_ERROR;
-					report.failedLightEntity = light.sourceEntity;
-					return false;
-				}
-				report.references = settings.geometry.limits.maximumReferences - work;
-				report.pointRays += bounds.rays;
-				report.trimmedPointLights += bounds.trimmed ? 1 : 0;
+			if ( settings.groupPoints ) {
+				bounds = groupedBounds[ i ];
+				report.groupedPointLights += bounds.parentEntity >= 0 ? 1 : 0;
+			} else if ( !PreparePointBounds( bsp, model, light, settings, report, bounds ) ) {
+				return false;
 			}
 			lightProjector_t projector;
 			if ( light.targetEntity >= 0 ) {
@@ -709,7 +752,8 @@ bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, cons
 					report.tiltedSpotlights += result.tilted ? 1 : 0;
 				}
 			}
-			if ( !WriteRetainedLight( out, light, bounds, light.targetEntity >= 0 ? &projector : NULL ) ) {
+			if ( !WriteRetainedLight( out, light, bounds, light.targetEntity >= 0 ? &projector : NULL,
+									  settings.surfaceLightPrefix ) ) {
 				return false;
 			}
 			++report.retainedLights;
@@ -934,6 +978,15 @@ bool WriteCollisionMaterials( idFile &file, const mapSettings_t &settings, mapRe
 		}
 	}
 
+	if ( settings.groupPoints ) {
+		if ( !SafePath( settings.surfaceLightPrefix ) ) {
+			report.error = MAP_BAD_INPUT;
+			return false;
+		}
+		out.Text( settings.surfaceLightPrefix );
+		out.Text( "/jkx_sublight_fit\n{\nlightFalloffImage makeIntensity( gfx/lights/squarelight1a.tga )\n"
+				  "{\nmap gfx/lights/squarelight1.tga\ncolored\nzeroClamp\n}\n}\n" );
+	}
 	if ( settings.sunCount > 0 ) {
 		out.Text( settings.materialPrefix );
 		out.Text( "/sun\n{\nlightFalloffImage _white\n{\nmap _white\ncolored\n}\n}\n" );
