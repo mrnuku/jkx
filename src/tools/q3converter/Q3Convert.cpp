@@ -6751,6 +6751,40 @@ static void ExportJK2BaseSecurity( const char *base ) {
 	common->Warning( "q3Convert: JK2 Base security bundle failed; incomplete owned outputs removed" );
 }
 
+static void ExportJK2SentryModel( const char *base ) {
+	const char *const mesh	   = "models/players/sentry/model.glm";
+	const char *const skeleton = "models/players/sentry/sentry.gla";
+	const idStr		  output   = "def/jkx_sentry_model.def";
+	if ( fileSystem->ReadFile( output, NULL ) >= 0 || fileSystem->ReadFile( output + ".pending", NULL ) >= 0 ) {
+		common->Warning( "q3Convert: JK2 sentry model bundle already exists" );
+		return;
+	}
+
+	idList<idStr> owned;
+	ExportSkeletal( base, mesh, skeleton, "jkx_sentry", NULL, NULL, "-", 0.0f, false, &owned );
+	bool			  success	 = owned.Num( ) > 0;
+	idStr			  definition = "model jkx_sentry_model\n{\nmesh models/q3convert/jkx_sentry.md5mesh\n";
+	const char *const clips[]	 = { "BOTH_STAND1",	  "BOTH_WALK1",		   "BOTH_ATTACK1",
+									 "BOTH_POWERUP1", "BOTH_FLY_SHIELDED", "BOTH_SLEEP1" };
+	const char *const aliases[]	 = { "idle", "walk", "attack", "powerup", "shield", "sleep" };
+	for ( int i = 0; success && i < int( sizeof( clips ) / sizeof( clips[ 0 ] ) ); ++i ) {
+		const idStr stem   = idStr( "jkx_sentry_" ) + aliases[ i ];
+		const int	before = owned.Num( );
+		ExportSkeletal( base, mesh, skeleton, stem, NULL, clips[ i ], NULL, 0.0f, false, &owned );
+		success = owned.Num( ) > before;
+		definition += va( "anim %s models/q3convert/%s.md5anim\n", aliases[ i ], stem.c_str( ) );
+	}
+	definition += "}\n";
+	if ( success && PublishGeneratedFile( output, definition.c_str( ), definition.Length( ) ) ) {
+		common->Printf( "q3Convert: exported native JK2 sentry mesh and six authored clips\n" );
+		return;
+	}
+	for ( int i = owned.Num( ) - 1; i >= 0; --i ) {
+		fileSystem->RemoveFileChecked( owned[ i ] );
+	}
+	common->Warning( "q3Convert: JK2 sentry model bundle failed; incomplete owned outputs removed" );
+}
+
 static void ExportJK2BaseMouse( const char *base ) {
 	const idStr output = "def/jkx_base_mouse.def";
 	if ( fileSystem->ReadFile( output, NULL ) >= 0 || fileSystem->ReadFile( output + ".pending", NULL ) >= 0 ) {
@@ -7597,6 +7631,10 @@ static void RefreshSurfaceLighting( const idCmdArgs &args, const bspView_t &bsp,
 }
 
 void Convert_f( const idCmdArgs &args ) {
+	if ( args.Argc( ) == 3 && idStr::Icmp( args.Argv( 1 ), "jk2-sentry-model" ) == 0 ) {
+		ExportJK2SentryModel( args.Argv( 2 ) );
+		return;
+	}
 	if ( args.Argc( ) == 3 && idStr::Icmp( args.Argv( 1 ), "jk2-base-mouse" ) == 0 ) {
 		ExportJK2BaseMouse( args.Argv( 2 ) );
 		return;
@@ -7874,6 +7912,7 @@ void Convert_f( const idCmdArgs &args ) {
 		common->Printf( "q3Convert jk2-base-cinematic-crystal <retail base directory>\n" );
 		common->Printf( "q3Convert fixed-beam-assets <retail base directory>\n" );
 		common->Printf( "q3Convert jk2-base-ceiling-turret <retail base directory>\n" );
+		common->Printf( "q3Convert jk2-sentry-model <retail base directory>\n" );
 		common->Printf( "q3Convert jk2-base-tripmine <retail base directory>\n" );
 		common->Printf( "q3Convert jk2-jan-crouch <retail base directory>\n" );
 		common->Printf( "q3Convert skeletal-clip <retail base directory> <GLM member> <GLA member> <output stem> <clip "
