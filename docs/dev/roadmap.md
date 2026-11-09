@@ -1824,9 +1824,13 @@ profiles where appropriate; no wholesale merge or unmeasured lighting reset.
   fixture. The hidden client may need to be stopped after the activation
   and map-load markers. The native script-runner target also schedules that
   fixture callback after a delay and executes it once despite repeated
-  activation. The SDK saves its count, cooldown and pending flag. Retail
-  entity export, a pending-event save/load round trip, translated WAIT
-  execution and the remaining translation operations are open.
+  activation. The SDK saves its count, cooldown and pending flag.
+  The asset-bound scene option `jk2-runners` emits supported retail runner
+  entities and their callbacks as an adjacent native map script. The engine
+  fixture verifies the alias, delay, count and activation flags, and checks
+  that an unsupported callback is deferred. The remaining gameplay targets,
+  a pending-event save/load round trip, translated WAIT execution and the
+  remaining translation operations are open.
   Preserve the working reference runtime, local retail installations and saves.
   Keep layout-only and semantic changes distinguishable. No full rebuild,
   mod-runtime or campaign qualification is implied by the formatting foundation.
