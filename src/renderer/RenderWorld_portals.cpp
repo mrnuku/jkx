@@ -30,7 +30,15 @@ If you have questions concerning this license or the applicable additional terms
 
 
 #include "tr_local.h"
+#include "JKXLightGroups.h"
 #include "../sound/sound.h"
+
+static idCVar r_jkxSurfaceLights( "r_jkxSurfaceLights", "1", CVAR_RENDERER | CVAR_BOOL,
+								  "show live JKX surface projectors" );
+static idCVar r_jkxUntaggedLights( "r_jkxUntaggedLights", "1", CVAR_RENDERER | CVAR_BOOL,
+								   "show live lights outside the JKX surface and subgroup tags" );
+static idCVar r_jkxSubLights( "r_jkxSubLights", "0", CVAR_RENDERER | CVAR_BOOL,
+							  "show the JKX retained-light subgroup in live views" );
 
 static ID_INLINE idSoundEmitter *R_GetPortalShaderSoundEmitter( int soundEmitterHandle ) {
 	if ( soundEmitterHandle == 0 || soundSystem == NULL ) {
@@ -929,9 +937,18 @@ void idRenderWorldLocal::AddAreaLightRefs( int areaNum, const portalStack_t *ps 
 	viewLight_t			*vLight;
 
 	area = &portalAreas[ areaNum ];
+	const bool surface	= r_jkxSurfaceLights.GetBool( );
+	const bool untagged = r_jkxUntaggedLights.GetBool( );
+	const bool subgroup = r_jkxSubLights.GetBool( );
+	const bool bake		= R_IsLightGridProbeCapture( this );
 
 	for ( lref = area->lightRefs.areaNext ; lref != &area->lightRefs ; lref = lref->areaNext ) {
 		light = lref->light;
+		if ( !( surface && untagged && subgroup ) &&
+			 !JKXLightVisible( JKXClassifyLight( light->lightShader->GetName( ) ), surface, untagged, subgroup,
+							   bake ) ) {
+			continue;
+		}
 
 		// debug tool to allow viewing of only one light at a time
 		if ( r_singleLight.GetInteger() >= 0 && r_singleLight.GetInteger() != light->index ) {
