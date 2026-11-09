@@ -899,6 +899,16 @@ static void TestProjectorAreaSides( ) {
 	Check( !FitProjectorAreaSides( areas, limits, work, spot, trimmed ) && !trimmed &&
 			   spot.right[ 1 ] == original.right[ 1 ],
 		   "side fit ignored work exhaustion or partially changed the beam" );
+
+	const procAreaNode_t depthPortal = { { 1, 0, 0, -3 }, { -2, -1 } };
+	nodes.Append( depthPortal );
+	work = 100000;
+	Check( areas.Adopt( nodes, 2, limits, work, diagnostic ), "depth-fit portal fixture did not load" );
+	spot = original;
+	Check( FitProjectorAreaSides( areas, limits, work, spot, trimmed ) && trimmed && spot.start[ 0 ] == 0 &&
+			   spot.end[ 0 ] < 3 && spot.end[ 0 ] > 2.9f && spot.end[ 0 ] == spot.farDepth &&
+			   spot.right[ 1 ] == original.right[ 1 ] && spot.origin[ 0 ] == original.origin[ 0 ],
+		   "area fit did not cap the central beam at its first portal" );
 }
 
 static void TestWorldRay( ) {
