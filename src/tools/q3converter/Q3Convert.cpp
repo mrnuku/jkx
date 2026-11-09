@@ -1251,6 +1251,7 @@ static bool ResolveKejimBaseDestination( assetSet_t &assets, const char *stem, c
 		}
 	}
 	uint32_t crc;
+	bool	 inlineWorld = false;
 	{
 		const int length = fileSystem->ReadFile( path + ".map", NULL );
 		idMapFile map;
@@ -1260,14 +1261,32 @@ static bool ResolveKejimBaseDestination( assetSet_t &assets, const char *stem, c
 			return false;
 		}
 		crc = map.GetGeometryCRC( );
+		const idMapEntity *worldModel = map.FindEntity( "q3_source_world" );
+		inlineWorld					  = worldModel != NULL && worldModel->epairs.GetBool( "inline" );
 	}
 	idFileLocal			 proc( fileSystem->OpenFileRead( path + ".proc", false ) );
 	procAreaView_t		 ownership;
 	procAreaDiagnostic_t diagnostic;
 	bspSettings_t		 procLimits = limits;
 	procLimits.maximumReferences	= work;
-	if ( static_cast<idFile *>( proc ) == NULL || !ReadProcAreas( *proc, crc, procLimits, ownership, diagnostic ) ) {
+	idList<procAreaBounds_t> compiledBounds;
+	if ( static_cast<idFile *>( proc ) == NULL ||
+		 !ReadProcAreas( *proc, crc, procLimits, ownership, diagnostic, inlineWorld ? &compiledBounds : NULL ) ) {
 		return false;
+	}
+	if ( inlineWorld ) {
+		bool hasWorldGeometry = false;
+		for ( int i = 0; i < compiledBounds.Num( ); ++i ) {
+			if ( compiledBounds[ i ].hasVertices ) {
+				hasWorldGeometry = true;
+				break;
+			}
+		}
+		if ( !hasWorldGeometry ) {
+			common->Warning( "q3Convert: inline Base destination '%s' has an empty area PROC; recompile the map",
+							 stem );
+			return false;
+		}
 	}
 	nextMap = idStr( "q3convert/" ) + stem;
 	return true;

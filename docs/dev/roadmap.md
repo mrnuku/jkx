@@ -2372,6 +2372,11 @@ area meshes are outside the current import path.
   entered the retail trigger volume directly and verified Base startup, its
   arrival autosave, and carryover of 71 health and 37 armor. The normal route
   and the broader cross-map persistence checks remain open.
+  For an inline Base destination, the converter also requires draw geometry
+  in the compiled area models. A Release test added only inline flags to an
+  isolated copy of the retail Base MAP and paired it with the same-CRC
+  static PROC. The converter rejected the empty-area pair and accepted the
+  original static destination.
   Full-map panel motion and audio playback remain open.
   The native converter now validates and exports the opening RoQs. The
   Release fixture verified byte-identical 512×512 exports with 341 crawl
