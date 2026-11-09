@@ -121,3 +121,21 @@ including two oblique caps. A comparison of all 301 retained light entities
 found changes only in the cap keys of those 17 spotlights.
 `dmap shadowOpt 1` completed without leaks. Rendered cap appearance and
 frame time remain unmeasured.
+
+## Jan's Kejim Post actor
+
+With the JKX mod active, run these converter commands against the retail JK2
+base directory before exporting the world scene with `jk2-runners`. Replace
+`<base>` with the quoted retail base directory.
+
+```text
+q3Convert skeletal-skin <base> models/players/jan/model.glm models/players/_humanoid/_humanoid.gla models/players/jan/model_default.skin jkx_jan
+q3Convert skeletal-clip <base> models/players/jan/model.glm models/players/_humanoid/_humanoid.gla jkx_jan_idle BOTH_STAND1
+q3Convert skeletal-clip <base> models/players/jan/model.glm models/players/_humanoid/_humanoid.gla jkx_jan_walk BOTH_WALK1 55
+q3Convert skeletal-clip <base> models/players/jan/model.glm models/players/_humanoid/_humanoid.gla jkx_jan_run BOTH_RUN1 200
+```
+
+The packaged `jan.def` binds those outputs to an SDK actor. The world
+converter admits her gameplay spawn when all four assets are available.
+The separate cinematic duplicate uses unsupported no-solid and
+start-in-solid flags and is reported as deferred.

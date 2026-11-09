@@ -875,6 +875,28 @@ bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, cons
 			return false;
 		}
 		const mapScriptRunner_t &runner = settings.scriptRunners[ i ];
+		if ( runner.janActor ) {
+			out.Text( "{\n\"classname\" \"jkx_jan\"\n\"name\" \"q3_jan_" );
+			out.Integer( runner.sourceEntity );
+			out.Text( "\"\n\"q3_source_entity\" \"" );
+			out.Integer( runner.sourceEntity );
+			out.Text( "\"\n\"jkx_source_targetname\" \"" );
+			out.Text( runner.scriptTargetName );
+			out.Text( "\"\n\"jkx_source_script_targetname\" \"" );
+			out.Text( runner.scriptTargetName );
+			out.Text( "\"\n\"jkx_source_death_target\" \"" );
+			out.Text( runner.relayTarget );
+			out.Text( "\"\n\"cinematic\" \"" );
+			out.Text( runner.janCinematic ? "1\"\n\"passive\" \"1" : "0" );
+			out.Text( "\"\n\"angle\" \"" );
+			out.Scalar( runner.janYaw );
+			out.Text( "\"\n" );
+			out.VectorKey( "jkx_source_origin", runner.origin );
+			const float origin[ 3 ] = { runner.origin[ 0 ], runner.origin[ 1 ], runner.origin[ 2 ] - 24.0f };
+			out.VectorKey( "origin", origin );
+			out.Text( "}\n" );
+			continue;
+		}
 		if ( runner.navGoalSize > 0 ) {
 			out.Text( "{\n\"classname\" \"func_static\"\n\"name\" \"q3_navgoal_" );
 			out.Integer( runner.sourceEntity );

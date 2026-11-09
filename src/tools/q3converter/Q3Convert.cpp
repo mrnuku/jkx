@@ -968,6 +968,7 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 	int					  triggerCount	 = 0;
 	int					  deferredRelays = 0;
 	int					  usableCount	 = 0;
+	int					  janCount		 = 0;
 	int					  navGoalCount	 = 0;
 	for ( int index = 0; index < entities.Count( ); ++index ) {
 		const uint64_t lookup = uint64_t( entities.Entity( index )->pairCount ) * 10 + 1;
@@ -988,7 +989,8 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 		const bool			  relay =
 			activate || deactivate || counter || ( classname != NULL && entities.Equal( *classname, "target_relay" ) );
 		const int navGoalSize = classname != NULL ? NavGoalSize( entities, *classname ) : 0;
-		if ( !relay && !trigger && !usable && !door && navGoalSize == 0 &&
+		const bool jan		   = classname != NULL && entities.Equal( *classname, "NPC_Jan" );
+		if ( !relay && !trigger && !usable && !door && !jan && navGoalSize == 0 &&
 			 ( classname == NULL || !entities.Equal( *classname, "target_scriptrunner" ) ) ) {
 			continue;
 		}
@@ -1019,6 +1021,32 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 			} else {
 				++deferred;
 			}
+			continue;
+		}
+		if ( jan ) {
+			const int		  cinematic	 = 32;
+			const char *const required[] = {
+				"models/q3convert/jkx_jan.md5mesh", "models/q3convert/jkx_jan_idle.md5anim",
+				"models/q3convert/jkx_jan_walk.md5anim", "models/q3convert/jkx_jan_run.md5anim" };
+			bool haveAssets = true;
+			for ( int i = 0; i < 4; ++i ) {
+				haveAssets &= fileSystem->ReadFile( required[ i ], NULL ) > 0;
+			}
+			if ( !haveAssets || ( int( flags ) & ~cinematic ) != 0 || runner.targetName[ 0 ] != '\0' ||
+				 callback[ 0 ] != '\0' || runner.delay != 0 ||
+				 !RunnerText( entities, index, "NPC_targetname", runner.scriptTargetName,
+							  sizeof( runner.scriptTargetName ) ) ||
+				 runner.scriptTargetName[ 0 ] == '\0' ||
+				 !RunnerText( entities, index, "NPC_target", runner.relayTarget, sizeof( runner.relayTarget ) ) ||
+				 !entities.Scalar( index, "angle", runner.janYaw, found ) ) {
+				common->Warning(
+					"q3Convert: deferred Jan entity %d (missing skeletal assets or unsupported spawn fields)", index );
+				continue;
+			}
+			runner.janActor		= true;
+			runner.janCinematic = ( int( flags ) & cinematic ) != 0;
+			runners.entries.Append( runner );
+			++janCount;
 			continue;
 		}
 		if ( navGoalSize != 0 ) {
@@ -1252,10 +1280,12 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 		runners.entries.Append( runner );
 	}
 	common->Printf( "q3Convert: prepared %d native JK2 script runners, %d deferred\n",
-					runners.entries.Num( ) - relayCount - triggerCount - usableCount - navGoalCount, deferred );
+					runners.entries.Num( ) - relayCount - triggerCount - usableCount - navGoalCount - janCount,
+					deferred );
 	common->Printf( "q3Convert: prepared %d native JK2 point relays, %d deferred\n", relayCount, deferredRelays );
 	common->Printf( "q3Convert: prepared %d native JK2 brush triggers\n", triggerCount );
 	common->Printf( "q3Convert: prepared %d native JK2 navigation goals\n", navGoalCount );
+	common->Printf( "q3Convert: prepared %d native Jan actors\n", janCount );
 	common->Printf( "q3Convert: prepared %d native JK2 toggled brush entities\n", usableCount );
 	return true;
 }
