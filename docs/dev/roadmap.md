@@ -1917,6 +1917,10 @@ profiles where appropriate; no wholesale merge or unmeasured lighting reset.
   rode the platform to its 636-unit lower stop. The endpoint reported
   run_leave_lift unresolved. The approach and relay activation were
   diagnostic setup, so Jan and the normal mission route remain open.
+  The converter now admits the authored NPC-only touch volumes. Post
+  entities 55 and 177 filter on Jan's script name, while Post 117 and
+  Base 645 accept any native AI actor. Jan's actor and scripted movement
+  are still needed for the unaided route.
   The updated retail Post scene compiled 182 bound materials and all
   three tripmine-switch destination collision models. In the loaded
   scene, developer activation of `q3_trigger_304` switched both panels

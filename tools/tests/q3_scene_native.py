@@ -70,7 +70,11 @@ def fixture(second: str = "textures/fixture/cutout", third: str = "TEXTURES/FIXT
                     b'{"classname" "target_scriptrunner" "targetname" "door_closed" "usescript" "fixture/door_closed"}\n'
                     b'{"classname" "func_door" "model" "*2" "targetname" "panel" '
                     b'"target" "door_opening" "opentarget" "door_opened" "closetarget" "door_closed" '
-                    b'"spawnflags" "20" "angle" "-1" "lip" "-8" "soundset" "fixture_door"}\0')
+                    b'"spawnflags" "20" "angle" "-1" "lip" "-8" "soundset" "fixture_door"}\n'
+                    b'{"classname" "trigger_once" "model" "*3" "spawnflags" "16" '
+                    b'"NPC_targetname" "fixture_jan" "target" "npc_arrived"}\n'
+                    b'{"classname" "target_scriptrunner" "targetname" "npc_arrived" '
+                    b'"usescript" "fixture/npc_arrived"}\0')
     shaders = ["textures/fixture/metal", second, third, "textures/absent/nodraw"]
     lumps[1] = b"".join(name.encode().ljust(64, b"\0") + struct.pack("<II", RAVEN_SURF_NODRAW if i == 3 else
                             second_flags if i == 1 and second_flags is not None else
@@ -109,6 +113,7 @@ def fixture(second: str = "textures/fixture/cutout", third: str = "TEXTURES/FIXT
     if runner_entities:
         boxes.append(((-48, -48, 24), (48, 48, 112)))
         boxes.append(((88, 72, 24), (104, 104, 48)))
+        boxes.append(((-112, 64, 0), (-48, 112, 96)))
     planes = []
     sides = []
     brushes = []
@@ -135,11 +140,12 @@ def fixture(second: str = "textures/fixture/cutout", third: str = "TEXTURES/FIXT
     lumps[2] = b"".join(planes)
     lumps[8] = b"".join(brushes)
     lumps[9] = b"".join(sides)
-    world_brushes = len(brushes) - 2 * int(runner_entities)
+    world_brushes = len(brushes) - 3 * int(runner_entities)
     lumps[7] = struct.pack("<6f4i", -144, -144, -16, 144, 144, 144, 0, 4, 0, world_brushes)
     if runner_entities:
         lumps[7] += struct.pack("<6f4i", -48, -48, 24, 48, 48, 112, 0, 1, world_brushes, 1)
         lumps[7] += struct.pack("<6f4i", 88, 72, 24, 104, 104, 48, 0, 1, world_brushes + 1, 1)
+        lumps[7] += struct.pack("<6f4i", -112, 64, 0, -48, 112, 96, 0, 0, world_brushes + 2, 1)
     header = bytearray(b"RBSP" + struct.pack("<i", 1) + b"\0"*144)
     offset = len(header)
     for i, data in enumerate(lumps):
@@ -284,6 +290,9 @@ def main() -> int:
                          struct.pack("<IIBII", 30, 1, 0, 4, len(value)) + value + cue + cue)
         message = b"counter fixture\0"
         archive.writestr("scripts/fixture/counter.ibi", b"IBI\0" + struct.pack("<f", 1.57) +
+                         struct.pack("<IIBII", 29, 1, 0, 4, len(message)) + message)
+        message = b"JKX_NAMED_NPC_TRIGGER\0"
+        archive.writestr("scripts/fixture/npc_arrived.ibi", b"IBI\0" + struct.pack("<f", 1.57) +
                          struct.pack("<IIBII", 29, 1, 0, 4, len(message)) + message)
         for phase in ("opening", "opened", "closed"):
             message = f"JKX_DOOR_{phase.upper()}_TARGET".encode() + b"\0"
@@ -499,14 +508,14 @@ def main() -> int:
     runner_map = game / "maps/q3convert/q3_bound_runners.map"
     runner_text = runner_map.read_text()
     runner_script = runner_map.with_suffix(".script").read_text()
-    if (runner_text.count('"classname" "jkx_script_runner"') != 4
+    if (runner_text.count('"classname" "jkx_script_runner"') != 5
             or runner_text.count('"classname" "jkx_relay"') != 5
             or 'prepared 5 native JK2 point relays, 0 deferred' not in text
             or '"jkx_set_active" "1"' not in runner_text or '"jkx_set_active" "0"' not in runner_text
             or '"jkx_counter_remaining" "7"' not in runner_text or '"jkx_counter_target2" "progress"' not in runner_text
             or '"jkx_source_targetname" "callback_counter"' not in runner_text
             or 'sys.println( "counter fixture" );' not in runner_script
-            or 'prepared 4 native JK2 script runners, 2 deferred' not in text
+            or 'prepared 5 native JK2 script runners, 2 deferred' not in text
             or any(key not in runner_text for key in ('"jkx_title" "jk2"', '"delay" "0.125"', '"count" "2"',
                                                       '"jkx_inactive" "1"', '"jkx_run_on_activator" "1"',
                                                       '"jkx_source_targetname" "fixture_runner"',
@@ -541,6 +550,10 @@ def main() -> int:
     if (len(cues) != 4 or len(callback_cues) != 2 or callback_cues[0] != callback_cues[1]
             or (game / (callback_cues[0] + ".wav")).read_bytes() != wav):
         raise AssertionError("Map-bound runner did not share its exported native sound sample")
+    npc_triggers = re.findall(r'"name" "(q3_trigger_\d+)"\n"model" "\1"([^{]+)', runner_text)
+    npc_trigger = next((args for _, args in npc_triggers if '"jkx_npc_touch" "1"' in args), "")
+    if any(key not in npc_trigger for key in ('"jkx_npc_touch_name" "fixture_jan"', '"noClient" "1"')):
+        raise AssertionError("NPC-only trigger lost the authored script identity")
     (scratch / "export.log").write_text(text, encoding="utf-8")
     if "lit scene bound 2 native materials" not in text or "lit scene failed" not in text:
         raise AssertionError("Native scene success/failure paths were not exercised")
@@ -802,6 +815,18 @@ void main() {{
     if (opened_z - closed_z >= 31 && opened_z - closed_z <= 33) {{
         sys.println("JKX_DOOR_AUTHORED_TRAVEL");
     }}
+    $player1.setOrigin('-80 88 2');
+    sys.wait(0.2);
+    $player1.setOrigin('0 -88 2');
+    sys.setSpawnArg("origin", "-80 88 2");
+    sys.setSpawnArg("ignoreEnemies", "1");
+    sys.setSpawnArg("jkx_source_script_targetname", "other_npc");
+    entity npc = sys.spawn("char_marine");
+    sys.wait(0.3);
+    sys.println("JKX_NPC_MATCH_NEXT");
+    npc.setKey("jkx_source_script_targetname", "FIXTURE_JAN");
+    npc.setOrigin('-80 88 24');
+    sys.wait(0.5);
 }}
 ''')
     trigger_log = run(base+["+set", "com_skipLoadingContinue", "1", "+set", "s_showStartSound", "1",
@@ -823,6 +848,9 @@ void main() {{
                    "JKX_DOOR_TASK_JOINED")
     if [line for line in lines if line in door_events] != list(door_events):
         raise AssertionError("Door targets fired out of order or more than once")
+    if [line for line in lines if line in ("JKX_NPC_MATCH_NEXT", "JKX_NAMED_NPC_TRIGGER")] != [
+            "JKX_NPC_MATCH_NEXT", "JKX_NAMED_NPC_TRIGGER"]:
+        raise AssertionError("NPC-only trigger admitted the player or wrong actor, or missed the matching actor")
     for cue_key in ("snd_open", "snd_jkx_move", "snd_opened"):
         if not re.search(r"Playing " + re.escape(door_cues[cue_key]) + r"(?:\.wav)? @", trigger_log):
             raise AssertionError(f"The native mover did not play {cue_key}")

@@ -50,6 +50,8 @@ struct mapScriptRunner_t {
 	float triggerRandom;
 	bool  triggerFacing;
 	bool  triggerUse;
+	bool  triggerNPCOnly;
+	char  triggerNPCName[ 128 ];
 	bool  triggerCallback;
 	int	  usableModel;
 	bool  slidingDoor;

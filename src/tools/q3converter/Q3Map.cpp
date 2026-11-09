@@ -242,6 +242,11 @@ static bool WriteCampaignTrigger( const bspView_t &bsp, const mapScriptRunner_t 
 	out.Text( "\"\n" );
 	out.Text( trigger.inactive ? "\"jkx_inactive\" \"1\"\n" : "" );
 	out.Text( trigger.triggerUse ? "\"jkx_require_use\" \"1\"\n" : "" );
+	if ( trigger.triggerNPCOnly ) {
+		out.Text( "\"noClient\" \"1\"\n\"jkx_npc_touch\" \"1\"\n\"jkx_npc_touch_name\" \"" );
+		out.Text( trigger.triggerNPCName );
+		out.Text( "\"\n" );
+	}
 	if ( trigger.triggerFacing ) {
 		out.Text( "\"facing\" \"1\"\n\"angleLimit\" \"60\"\n\"angleFacing\" \"" );
 		out.Scalar( trigger.triggerYaw );

@@ -1092,13 +1092,23 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 			continue;
 		}
 		if ( trigger ) {
+			const int  playerOnly	= 1;
+			const int  facing		= 2;
+			const int  useButton	= 4;
+			const int  npcOnly		= 16;
+			const int  inactive		= 128;
+			const int  triggerFlags = int( flags );
+			const bool playerTouch	= ( triggerFlags & playerOnly ) != 0;
+			const bool npcTouch		= !playerTouch && ( triggerFlags & npcOnly ) != 0;
 			char modelName[ 32 ];
 			if ( !RunnerText( entities, index, "model", modelName, sizeof( modelName ) ) || modelName[ 0 ] != '*' ||
-				 ( int( flags ) & ~( 1 | 2 | 4 | 128 ) ) != 0 || ( int( flags ) & 1 ) == 0 ||
+				 ( triggerFlags & ~( playerOnly | facing | useButton | npcOnly | inactive ) ) != 0 ||
+				 ( !playerTouch && !npcTouch ) || ( npcTouch && ( triggerFlags & ( facing | useButton ) ) != 0 ) ||
+				 !RunnerText( entities, index, "NPC_targetname", runner.triggerNPCName,
+							  sizeof( runner.triggerNPCName ) ) ||
 				 entities.Find( index, "target2" ) != NULL || entities.Find( index, "noise" ) != NULL ||
 				 entities.Find( index, "soundSet" ) != NULL || entities.Find( index, "team" ) != NULL ||
-				 entities.Find( index, "NPC_targetname" ) != NULL || runner.origin[ 0 ] != 0 ||
-				 runner.origin[ 1 ] != 0 || runner.origin[ 2 ] != 0 ||
+				 runner.origin[ 0 ] != 0 || runner.origin[ 1 ] != 0 || runner.origin[ 2 ] != 0 ||
 				 !RunnerText( entities, index, "target", runner.relayTarget, sizeof( runner.relayTarget ) ) ||
 				 ( runner.relayTarget[ 0 ] == '\0' && callback[ 0 ] == '\0' ) ||
 				 !entities.Scalar( index, "random", runner.triggerRandom, found ) || runner.triggerRandom < 0 ||
@@ -1117,8 +1127,9 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 				continue;
 			}
 			runner.triggerModel	   = int( modelIndex );
-			runner.triggerFacing   = ( int( flags ) & 2 ) != 0;
-			runner.triggerUse	   = ( int( flags ) & 4 ) != 0;
+			runner.triggerFacing   = ( triggerFlags & facing ) != 0;
+			runner.triggerUse	   = ( triggerFlags & useButton ) != 0;
+			runner.triggerNPCOnly  = npcTouch;
 			runner.triggerCallback = callback[ 0 ] != '\0';
 			if ( triggerOnce || runner.wait < 0 ) {
 				runner.wait = -1;
