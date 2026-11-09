@@ -33,10 +33,12 @@ def digest(path: Path) -> str:
 
 def fixture(second: str = "textures/fixture/cutout", third: str = "TEXTURES/FIXTURE/METAL",
             third_flags: int | None = None, second_flags: int | None = None,
-            sprite_patch: bool = False, fog_volume: bool = False) -> bytes:
+            sprite_patch: bool = False, fog_volume: bool = False, script_root: bool = False) -> bytes:
     lumps = [b""] * 18
     world = (b'{"classname" "worldspawn" "ambient" "51" "_color" "1 .5 0"}\n'
              if fog_volume else b'{"classname" "worldspawn"}\n')
+    if script_root:
+        world = b'{"classname" "worldspawn" "UseScript" "Scripts/Fixture/A.IBI"}\n'
     lumps[0] = (world +
                 b'{"classname" "info_player_start" "origin" "0 0 48"}\n'
                 b'{"classname" "target_speaker" "targetname" "deferred_audio"}\n'
@@ -230,6 +232,14 @@ def main() -> int:
     panel = struct.pack("<BBBHHBHHHHBB", 0, 0, 2, 0, 0, 0, 0, 0, 2, 2, 32, 0x28) + bytes([20, 50, 180, 255])*4
     archive_path = scratch / "assets0.pk3"
     with zipfile.ZipFile(archive_path, "w", compression=zipfile.ZIP_DEFLATED) as archive:
+        archive.writestr("maps/icarus_fixture.bsp", fixture(script_root=True))
+        for script, dependencies in (("a", ("fixture/b",)), ("b", ("fixture/a", "fixture/missing"))):
+            blocks = bytearray(b"IBI\0" + struct.pack("<f", 1.57))
+            for dependency in dependencies:
+                value = dependency.encode() + b"\0"
+                blocks.extend(struct.pack("<IIBII", 32, 1, 0, 4, len(value)) + value)
+            blocks.extend(struct.pack("<IIB", 50, 0, 0))
+            archive.writestr(f"scripts/fixture/{script}.ibi", blocks)
         archive.writestr("shaders/fixture.shader", "textures/fixture/metal {\nmaterial hollowmetal\nsurfaceparm metalsteps\n"
                           "q3map_nolightmap\nq3map_surfacelight 80\n"
                           "{map $lightmap}\n{map textures/panel.tga blendFunc filter}\n}\n"
@@ -310,6 +320,7 @@ def main() -> int:
         if stem == STEM:
             commands += ["surface-lights"]
     commands += ["+q3Convert", "lights-info", str(inputs[0])]
+    commands += ["+q3Convert", "icarus-map-info", str(scratch), "maps/icarus_fixture.bsp"]
     commands += ["+rendererMaterialImageInfo", f"lights/jkx/{STEM}/jkx_surface_light_0", "0"]
     commands += ["+q3Convert", "material", str(scratch), "-", "textures/panel", "q3_implicit_direct"]
     for effect in ("glass", "floor", "constant", "motion", "rotate", "turb", "stretch", "stretch_order", "wave", "noise", "random", "random_limits", "square", "triangle", "saw", "inverse", "force", "water"):
@@ -410,6 +421,10 @@ def main() -> int:
         lines.append(" ".join(command))
     (game / "q3_scene_commands.cfg").write_text("\n".join(lines)+"\n", encoding="utf-8")
     text = run(base+["+exec", "q3_scene_commands.cfg"], runtime, log, scratch / "export-process.log")
+    if ("1 roots, 2 decoded scripts, 5 blocks, 1 missing, 0 invalid, 0 unresolved RUN" not in text
+            or "scripts/fixture/b.ibi:8 -> scripts/fixture/a.ibi" not in text
+            or "missing ICARUS dependency 'scripts/fixture/missing.ibi'" not in text):
+        raise AssertionError("ICARUS closure lost canonical roots, cyclic edges or missing dependencies")
     (scratch / "export.log").write_text(text, encoding="utf-8")
     if "lit scene bound 2 native materials" not in text or "lit scene failed" not in text:
         raise AssertionError("Native scene success/failure paths were not exercised")
