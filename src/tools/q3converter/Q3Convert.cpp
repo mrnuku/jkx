@@ -1474,6 +1474,7 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 	int					  crystalGuardCount		 = 0;
 	bool				  podActorScriptsBound[ 4 ] = { };
 	int					  turretRunnerCount			= 0;
+	int					  sentryCount				= 0;
 	int					  fieldRunnerCount		  = 0;
 	int					  podGuardCount			  = 0;
 	int					  baseSecurityCount		 = 0;
@@ -1577,6 +1578,11 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 		const bool turretRunner = stormtrooper && pointName != NULL && entities.Equal( *pointName, "podenemies" ) &&
 								  ( index == 1012 || index == 1013 );
 		const bool podOfficer = index == 220 && classname != NULL && entities.Equal( *classname, "NPC_Imperial" );
+		const bool podSentry	 = index == 222 || index == 1564 || index == 1565;
+		const bool coolantSentry = index == 224 || index == 1011;
+		const bool sentry		 = ( podSentry || coolantSentry ) && classname != NULL && pointName != NULL &&
+								   entities.Equal( *classname, "NPC_Droid_Sentry" ) &&
+								   entities.Equal( *pointName, podSentry ? "podenemies" : "coolant_enemies" );
 		const bool podGuard	  = pointName != NULL && entities.Equal( *pointName, "podenemies" ) &&
 								( podOfficer || ( stormtrooper && ( index == 219 || index == 223 || index == 1015 ) ) );
 		const entityString_t *guardTarget  = stormtrooper ? entities.Find( index, "NPC_targetname" ) : NULL;
@@ -1633,11 +1639,11 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 													: NULL;
 		if ( !relay && !trigger && !usable && !door && !breakable && !bridgeCrate && !generatorModel && !jan &&
 			 !cockpitKyle && !cinematic2Actor && !cinematic3Actor && !shuttleGuard && additionalKey == 0 &&
-			 !ambushGlass && !baseTripMine && !baseAmbushGuard && !crystalGuard && !fieldRunner && !turretRunner &&
-			 !podGuard && !labMiner && !coolantHurt && !generatorHurt && !baseSecurityPanel && !baseSecurityOfficer &&
-			 !emplaced && !ceilingTurret && !refTag && !cameraTrackCorner && !lookPoint && !cockpitSpeaker &&
-			 cinematicAudio == NULL && !sourceBeam && beamTrain == NULL && !mouseSpawner && !scriptedMover &&
-			 !dangerBlock && !crystalMover && !crystalCutter && !crystalPod && navGoalSize == 0 &&
+			 !ambushGlass && !baseTripMine && !baseAmbushGuard && !crystalGuard && !sentry && !fieldRunner &&
+			 !turretRunner && !podGuard && !labMiner && !coolantHurt && !generatorHurt && !baseSecurityPanel &&
+			 !baseSecurityOfficer && !emplaced && !ceilingTurret && !refTag && !cameraTrackCorner && !lookPoint &&
+			 !cockpitSpeaker && cinematicAudio == NULL && !sourceBeam && beamTrain == NULL && !mouseSpawner &&
+			 !scriptedMover && !dangerBlock && !crystalMover && !crystalCutter && !crystalPod && navGoalSize == 0 &&
 			 ( classname == NULL || !entities.Equal( *classname, "target_scriptrunner" ) ) ) {
 			continue;
 		}
@@ -1927,6 +1933,28 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 			runner.mouseSpawner = true;
 			runners.entries.Append( runner );
 			++mouseSpawnerCount;
+			continue;
+		}
+		if ( sentry ) {
+			if ( fileSystem->ReadFile( "def/jkx_sentry_model.def", NULL ) <= 0 ||
+				 fileSystem->ReadFile( "models/q3convert/jkx_sentry.md5mesh", NULL ) <= 0 ||
+				 fileSystem->ReadFile( "sound/q3convert_jkx_sentry.sndshd", NULL ) <= 0 ) {
+				common->Warning( "q3Convert: deferred Base sentry %d (missing model or sound bundle)", index );
+				continue;
+			}
+			const int expectedFlags = index == 1564 ? 256 : ( index == 1565 ? 768 : 0 );
+			if ( count != 1 || flags != expectedFlags || runner.wait != 0 || runner.delay != 0 ||
+				 callback[ 0 ] != '\0' || entities.Entity( index )->pairCount != ( expectedFlags != 0 ? 5 : 4 ) ||
+				 entities.Find( index, "origin" ) == NULL ||
+				 !entities.Scalar( index, "angle", runner.actorYaw, found ) || !found ) {
+				common->Warning( "q3Convert: deferred Base sentry %d (unsupported source fields)", index );
+				continue;
+			}
+			idStr::Copynz( runner.actorSpawnDef, "jkx_sentry", sizeof( runner.actorSpawnDef ) );
+			runner.actorSpawnCombat = true;
+			runner.excludedSkills	= expectedFlags >> 8;
+			runners.entries.Append( runner );
+			++sentryCount;
 			continue;
 		}
 		if ( shuttleGuard || baseAmbushGuard || crystalGuard || fieldRunner || turretRunner || podGuard || labMiner ) {
@@ -3509,7 +3537,7 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 	common->Printf( "q3Convert: prepared %d native JK2 script runners, %d deferred\n",
 					runners.entries.Num( ) - relayCount - triggerCount - usableCount - navGoalCount - janCount -
 						cinematicActorCount - cockpitSpeakerCount - cinematicAudioCount - shuttleGuardCount -
-						baseAmbushGuardCount - crystalGuardCount - fieldRunnerCount - turretRunnerCount -
+						baseAmbushGuardCount - sentryCount - crystalGuardCount - fieldRunnerCount - turretRunnerCount -
 						podGuardCount - baseSecurityCount - fixedBeamCount - mouseSpawnerCount - beamTrainCount -
 						movingBeamCount,
 					deferred );
