@@ -323,9 +323,11 @@ void main() {
     compiler_log = run(args.q4_base, "q3-icarus-dmap", ["+dmap", "shadowOpt", "1", f"maps/q3convert/{STEM}"])
     if "leaked" in compiler_log.lower() or not proc.is_file():
         raise AssertionError("Native script fixture failed structural compilation")
-    completion = ("JKX_ICARUS_USE_VERIFIED", "JKX_ICARUS_VOICE_WAIT_VERIFIED", f"msec to load q3convert/{STEM}")
+    retail_playback = "Playing sound/q3convert/q3_icarus_code_sound_8 @"
+    completion = ("JKX_ICARUS_USE_VERIFIED", "JKX_ICARUS_VOICE_WAIT_VERIFIED",
+                  f"msec to load q3convert/{STEM}", retail_playback)
     play_log = run(args.q4_base, "q3-icarus-play", [
-        "+set", "com_skipLoadingContinue", "1", "+map", f"q3convert/{STEM}",
+        "+set", "com_skipLoadingContinue", "1", "+set", "s_showStartSound", "1", "+map", f"q3convert/{STEM}",
     ], completion, quit_after_commands=False)
     if (not all(marker in play_log for marker in completion) or
             play_log.splitlines().count("JKX_ICARUS_RUNNER_FIRED") != 1 or
