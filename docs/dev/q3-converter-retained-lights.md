@@ -290,6 +290,13 @@ the grid disabled. The projector edges changed locally, but the foreground
 remained overexposed in both. This comparison leaves final grid lighting,
 other poses and timed performance open.
 
+A separate coarse bake of the triangle candidate used `size64 samples64
+blends1 bounce1 limit32 grid 128 128 192`. It processed 212 valid probes
+across 15 areas and wrote 45 packed chunks. On a fresh Release map load,
+all 45 chunks were assigned and all 15 areas preloaded. This verifies the
+packed-grid path for the candidate. The coarse coverage and the all-live
+direct-light layout leave final brightness and performance unqualified.
+
 
 ### Retail Kejim static model ownership
 
