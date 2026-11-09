@@ -1,4 +1,4 @@
-# Retained Raven light decoding
+# Retained Raven light decoding and native export
 
 This JKX-R06 component rebuilds retained authored light inspection in native
 C++ with idTech containers and no STL. `q3Convert lights-info <OS BSP path>`
@@ -77,6 +77,23 @@ Reproduce the retail check using `tools/tests/q3_bsp_retail.py --lights` with bo
 retail base directories, the native reader, an explicit inventory and an ignored
 report destination. The existing reusable scratch processes one BSP at a time.
 Raw reports, inputs and generated fixtures remain local and ignored. Native
-illumination, full source-light export, ray trimming, grids, visibility, campaign
-play and native Linux/macOS execution remain open. The playable runtime and saves
-are unchanged.
+illumination, ray trimming, grids, visibility, campaign play and native
+Linux/macOS execution remain open.
+
+## Native scene export
+
+Asset-bound world scene conversion emits ordinary native point lights and
+projectors under stable `q3_light_<source entity>` names. The exported projector
+uses the authored target and target-plane radius for aim and aperture, and the
+scale-independent range for its axial end. Native lights retain the source
+style and target IDs and use the time-zero RGB. Explicit zero lights remain in
+the scene, and start-off sources use the native `start_off` flag. Subtractive
+sources remain identifiable in the native map and keep their signed input in
+source provenance. Their native RGB is zero pending support for negative light.
+Source switches and animated styles still require gameplay integration.
+
+The native fixture checks export count, a zero light, the target vector and
+source target ID, and the start-off key. Windows Clang Release client and
+native fixture builds pass, with no clangd diagnostics on the changed
+converter implementation files. Surface emission, sun, ambient and offline
+ray trimming remain separate converter stages.

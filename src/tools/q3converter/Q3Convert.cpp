@@ -814,6 +814,27 @@ static bool ExportMap( const bspView_t &bsp, const unsigned char *sourceBytes, i
 	if ( !PrepareStarts( bsp, modelIndex, entities, starts, settings.geometry ) ) {
 		return false;
 	}
+	retainedLightSet_t lights;
+	if ( materials != NULL && modelIndex == 0 ) {
+		lightSettings_t lightSettings;
+		lightSettings.limits				   = entitySettings.limits;
+		lightSettings.limits.maximumReferences = settings.geometry.limits.maximumReferences;
+		const uint64_t sourceHeld =
+			uint64_t( bsp.FileBytes( ) ) + uint64_t( starts.NumAllocated( ) ) * sizeof( mapStart_t );
+		if ( !lights.Open( entities, sourceHeld, lightSettings ) ) {
+			common->Warning( "q3Convert: retained light export failed (%d, entity %d)",
+							 int( lights.Diagnostic( ).error ), lights.Diagnostic( ).sourceEntity );
+			return false;
+		}
+		const uint64_t lightStorage = uint64_t( lights.Count( ) + 16 ) * sizeof( retainedLight_t );
+		if ( lightStorage >= settings.geometry.limits.memoryLimit ) {
+			common->Warning( "q3Convert: retained lights exhaust scene working memory" );
+			return false;
+		}
+		settings.geometry.limits.memoryLimit -= size_t( lightStorage );
+		settings.geometry.limits.maximumReferences -= lights.Diagnostic( ).references;
+		settings.retainedLights = &lights;
+	}
 	settings.entities	= &entities;
 	settings.surfaceSource = &bsp;
 	settings.starts		= starts.Ptr( );
@@ -929,6 +950,9 @@ static bool ExportMap( const bspView_t &bsp, const unsigned char *sourceBytes, i
 	if ( mapReport.structuralBrushes > 0 ) {
 		common->Printf( "q3Convert: reconstructed %d structural brushes from source BSP leaves\n",
 						mapReport.structuralBrushes );
+	}
+	if ( settings.retainedLights != NULL ) {
+		common->Printf( "q3Convert: emitted %d retained source lights\n", mapReport.retainedLights );
 	}
 	common->Printf( "q3Convert: wrote %s (%d brushes: %d opaque, %d non-opaque solid, %d filtered)\n",
 					outputs[ 1 ].c_str( ), mapReport.brushes, mapReport.opaqueBrushes, mapReport.nonOpaqueBrushes,
@@ -1231,9 +1255,9 @@ static void ExportLitScene( const bspView_t &bsp, const unsigned char *bytes, in
 		common->Warning( "q3Convert: lit scene failed; generated dependencies from this invocation removed" );
 		return;
 	}
-	common->Printf(
-		"q3Convert: lit scene bound %d native materials; visibility, authored lights and campaign remain unqualified\n",
-		generated );
+	common->Printf( "q3Convert: lit scene bound %d native materials; visibility, lighting quality and campaign remain "
+					"unqualified\n",
+					generated );
 }
 
 void Convert_f( const idCmdArgs &args ) {

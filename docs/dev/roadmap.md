@@ -1915,8 +1915,10 @@ profiles where appropriate; no wholesale merge or unmeasured lighting reset.
   contribution, scale-independent ranges, style snapshots and authored targets.
   Native fixtures and engine inspection pass. Both Kejim maps retain all 301/385
   lights and resolve 22 spotlights each. The 102-map audit identifies two JK2
-  target cases requiring an explicit policy; native light export, switch behavior,
-  surface/sun generation, ray trimming and grids remain open. See
+  target cases requiring an explicit policy. Asset-bound world scenes now emit
+  native point lights and projectors with stable source IDs and time-zero
+  states. Switch behavior, surface/sun generation, ray trimming and grids remain
+  open. See
   [retained-light evidence](q3-converter-retained-lights.md).
   Stage-less authored sky cubes now export through bounded JPEG/TGA decoding to
   native Q4 camera cubemaps, with face provenance and explicit fallback/failure
