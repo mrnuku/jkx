@@ -2727,7 +2727,14 @@ area meshes are outside the current import path.
   and destination protection, then loaded both renamed maps and observed the
   copied script running. Compiled geometry, grid data and
   provenance are separate from this script copy. Layout overrides and rebake
-  integration remain open.
+  integration remain open. A bounded native bake of the refreshed Kejim
+  Post candidate wrote a three-chunk pack. A fresh Release process loaded
+  all three chunks with matching settings and preloaded the single usable
+  area. Both trial spacings yielded one relocated valid probe and 14
+  invalid probes across 15 render areas. The candidate's classic PROC has
+  zero draw surfaces in all 15 area models because the visible world is
+  a separate static model. Use inline world geometry for the coverage
+  qualification. The sparse pack verifies bake and reload only.
   See [retained-light evidence](q3-converter-retained-lights.md).
   Stage-less authored sky cubes now export through bounded JPEG/TGA decoding to
   native Q4 camera cubemaps, with face provenance and explicit fallback/failure
