@@ -222,6 +222,7 @@ enum {
 	ICARUS_WAIT		 = 23,
 	ICARUS_BLOCK_END = 25,
 	ICARUS_SET		 = 26,
+	ICARUS_LOOP		 = 27,
 	ICARUS_RUN		 = 32,
 	ICARUS_CAMERA	 = 35,
 	ICARUS_IF		 = 38,
@@ -256,6 +257,22 @@ static bool IsInsertedLoopClear( const icarusView_t &script, const scriptBlock_t
 		   script.ReadMember( clear, 1, sample ) && sample.Text( ) != NULL && AsciiEqual( sample.Text( ), "null" );
 }
 
+static bool ReadLiteralLoopCount( const icarusView_t &script, const icarusInstruction_t &instruction, int &count ) {
+	icarusMember_t member;
+	if ( instruction.memberCount != 1 || !script.ReadMember( instruction, 0, member ) || member.type != 6 ) {
+		return false;
+	}
+	const uint32_t bits = ReadU32( member.data );
+	float		   authored;
+	memcpy( &authored, &bits, sizeof( authored ) );
+	if ( !( authored >= -1.0f && authored <= 1024.0f ) || float( int( authored ) ) != authored ) {
+		return false;
+	}
+	// Raven enters the loop before testing the count, including when the count is zero.
+	count = authored == 0.0f ? 1 : int( authored );
+	return true;
+}
+
 static bool CollectScriptBlocks( const icarusView_t &script, scriptBlock_t ( &blocks )[ MAX_SCRIPT_BLOCKS ], int &count,
 								 int &end, bool &hasNavGoal, icarusTranslation_t &result ) {
 	int					stack[ MAX_SCRIPT_DEPTH ];
@@ -274,7 +291,7 @@ static bool CollectScriptBlocks( const icarusView_t &script, scriptBlock_t ( &bl
 		}
 		if ( instruction.opcode != ICARUS_AFFECT && instruction.opcode != ICARUS_TASK &&
 			 instruction.opcode != ICARUS_IF && instruction.opcode != ICARUS_ELSE &&
-			 instruction.opcode != ICARUS_BLOCK_END ) {
+			 instruction.opcode != ICARUS_LOOP && instruction.opcode != ICARUS_BLOCK_END ) {
 			continue;
 		}
 		result.offset = instruction.offset;
@@ -293,6 +310,22 @@ static bool CollectScriptBlocks( const icarusView_t &script, scriptBlock_t ( &bl
 				if ( instruction.memberCount != 0 || lastClosed < 0 || blocks[ lastClosed ].opcode != ICARUS_IF ||
 					 blocks[ lastClosed ].parentBegin != parentBegin ||
 					 blocks[ lastClosed ].after != instruction.offset ) {
+					return false;
+				}
+			} else if ( instruction.opcode == ICARUS_LOOP ) {
+				int iterations;
+				if ( !ReadLiteralLoopCount( script, instruction, iterations ) ) {
+					return false;
+				}
+				bool affectOwner = false;
+				for ( int ancestor = 0; ancestor < depth; ++ancestor ) {
+					const uint32_t opcode = blocks[ stack[ ancestor ] ].opcode;
+					if ( opcode == ICARUS_TASK ) {
+						return false;
+					}
+					affectOwner |= opcode == ICARUS_AFFECT;
+				}
+				if ( iterations < 0 && !affectOwner ) {
 					return false;
 				}
 			} else if ( instruction.opcode != ICARUS_IF ) {
@@ -1043,14 +1076,23 @@ static bool IsVoiceThenLoopTask( const icarusView_t &script, const scriptBlock_t
 
 static const scriptBlock_t *FindLocalTask( const scriptBlock_t *blocks, int count, int scope, int offset,
 										   const char *name ) {
-	for ( int i = 0; i < count; ++i ) {
-		const scriptBlock_t &block = blocks[ i ];
-		if ( block.opcode == ICARUS_TASK && block.parentBegin == scope && block.offset < offset &&
-			 strcmp( block.name, name ) == 0 ) {
-			return &block;
+	while ( true ) {
+		int enclosingScope = -1;
+		for ( int i = 0; i < count; ++i ) {
+			const scriptBlock_t &block = blocks[ i ];
+			if ( block.opcode == ICARUS_TASK && block.parentBegin == scope && block.offset < offset &&
+				 strcmp( block.name, name ) == 0 ) {
+				return &block;
+			}
+			if ( block.opcode == ICARUS_LOOP && block.begin == scope ) {
+				enclosingScope = block.parentBegin;
+			}
 		}
+		if ( enclosingScope < 0 ) {
+			return NULL;
+		}
+		scope = enclosingScope;
 	}
-	return NULL;
 }
 
 struct runBinding_t {
@@ -1106,6 +1148,37 @@ static bool WriteIcarusBody( const icarusView_t &script, const char *stem, idFil
 				}
 				pendingMovie = false;
 			}
+		}
+		if ( instruction.opcode == ICARUS_LOOP ) {
+			int index = 0;
+			while ( index < count && blocks[ index ].offset != instruction.offset ) {
+				++index;
+			}
+			int iterations;
+			if ( index == count || !ReadLiteralLoopCount( script, instruction, iterations ) ) {
+				return false;
+			}
+			if ( iterations < 0 ) {
+				idStr::snPrintf( line, sizeof( line ), "\twhile ( !!owner ) {\n" );
+			} else {
+				idStr::snPrintf( line, sizeof( line ),
+								 "\tfloat jkxLoop%d = 0;\n\twhile ( !!owner && jkxLoop%d < %d ) {\n"
+								 "\tjkxLoop%d = jkxLoop%d + 1;\n",
+								 instruction.offset, instruction.offset, iterations, instruction.offset,
+								 instruction.offset );
+			}
+			if ( !ScriptWrite( file, line, result ) ||
+				 !ScriptWrite( file, "\tsys.waitFrame();\n\tif ( !owner ) { return; }\n", result ) ) {
+				return false;
+			}
+			const scriptBlock_t &body = blocks[ index ];
+			if ( !WriteIcarusBody( script, stem, file, result, sound, context, blocks, count, body.begin, body.end,
+								   false, taskBody, runs, true ) ) {
+				return false;
+			}
+			++result.instructions;
+			offset = body.after;
+			continue;
 		}
 		if ( instruction.opcode == ICARUS_IF || instruction.opcode == ICARUS_ELSE ) {
 			int index = 0;
@@ -1587,8 +1660,8 @@ static bool WriteIcarusLinkedScript( const icarusView_t &script, const char *ste
 	}
 	for ( int i = count - 1; i >= 0; --i ) {
 		const scriptBlock_t &block = blocks[ i ];
-		if ( block.opcode == ICARUS_IF || block.opcode == ICARUS_ELSE || block.insertLoopClear ||
-			 ( block.opcode == ICARUS_TASK && SingleNavGoalTask( script, block ) != NULL ) ) {
+		if ( block.opcode == ICARUS_IF || block.opcode == ICARUS_ELSE || block.opcode == ICARUS_LOOP ||
+			 block.insertLoopClear || ( block.opcode == ICARUS_TASK && SingleNavGoalTask( script, block ) != NULL ) ) {
 			continue;
 		}
 		const bool			 task  = block.opcode == ICARUS_TASK;
