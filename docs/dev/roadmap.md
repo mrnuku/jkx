@@ -1891,12 +1891,19 @@ profiles where appropriate; no wholesale merge or unmeasured lighting reset.
   `func_usable` brushes with a native LWO, original convex collision and
   start-off visibility. They use the SDK static visibility/solidity toggle.
   Occupied-volume reactivation, scripted and animated variants, physical
-  held-Use activation and retail panel behavior remain open. Simple
+  held-Use activation and retail panel appearance remain open. Simple
   zero-origin sliding `func_door` brushes now use the same asset path
   and the native binary mover, with travel measured from unpadded local
   collision bounds. An authored locked door uses the SDK's
   unlock-only first activation. Complex flags, portal repair and Raven
   door sound-set conversion remain open.
+  The updated retail Post scene compiled 182 bound materials and all
+  three tripmine-switch destination collision models. In the loaded
+  scene, developer activation of `q3_trigger_304` switched both panels
+  and unlocked `q3_door_464` while it stayed closed. A subsequent explicit
+  activation moved the door 144 units upward and it returned to its
+  original position. The authored held-Use and doorway approach still
+  need qualification.
   Retail brush export exposed a replace animation on Kejim's
   `flashscreen_base` material. A full-coverage opaque animation now
   replaces its preceding lightmap-filtered base while retaining later

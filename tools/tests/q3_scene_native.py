@@ -64,7 +64,7 @@ def fixture(second: str = "textures/fixture/cutout", third: str = "TEXTURES/FIXT
                     b'"spawnflags" "7" "angle" "270" "usescript" "fixture/counter" "target" "panel"}\n'
                     b'{"classname" "func_usable" "model" "*1" "targetname" "panel"}\n'
                     b'{"classname" "func_usable" "model" "*1" "targetname" "panel" "spawnflags" "1"}\n'
-                    b'{"classname" "func_door" "model" "*2" "targetname" "door_panel" '
+                    b'{"classname" "func_door" "model" "*2" "targetname" "panel" '
                     b'"spawnflags" "16" "angle" "-1" "lip" "8"}\0')
     shaders = ["textures/fixture/metal", second, third, "textures/absent/nodraw"]
     lumps[1] = b"".join(name.encode().ljust(64, b"\0") + struct.pack("<II", RAVEN_SURF_NODRAW if i == 3 else
@@ -103,7 +103,7 @@ def fixture(second: str = "textures/fixture/cutout", third: str = "TEXTURES/FIXT
              ((-128, -128, -16), (128, 128, 0)), ((-128, -128, 128), (128, 128, 144))]
     if runner_entities:
         boxes.append(((-48, -48, 24), (48, 48, 112)))
-        boxes.append(((88, -16, 24), (104, 16, 48)))
+        boxes.append(((88, 72, 24), (104, 104, 48)))
     planes = []
     sides = []
     brushes = []
@@ -134,7 +134,7 @@ def fixture(second: str = "textures/fixture/cutout", third: str = "TEXTURES/FIXT
     lumps[7] = struct.pack("<6f4i", -144, -144, -16, 144, 144, 144, 0, 4, 0, world_brushes)
     if runner_entities:
         lumps[7] += struct.pack("<6f4i", -48, -48, 24, 48, 48, 112, 0, 1, world_brushes, 1)
-        lumps[7] += struct.pack("<6f4i", 88, -16, 24, 104, 16, 48, 0, 1, world_brushes + 1, 1)
+        lumps[7] += struct.pack("<6f4i", 88, 72, 24, 104, 104, 48, 0, 1, world_brushes + 1, 1)
     header = bytearray(b"RBSP" + struct.pack("<i", 1) + b"\0"*144)
     offset = len(header)
     for i, data in enumerate(lumps):
@@ -750,17 +750,14 @@ def main() -> int:
 void main() {{
     entity visible = sys.getEntity("{visible}");
     entity hidden = sys.getEntity("{hidden}");
-    if (!visible.isHidden() && hidden.isHidden()) {{
-        sys.println("JKX_USABLE_INITIAL");
-    }}
-    sys.wait(0.2);
     entity door = sys.getEntity("{door[1]}");
     vector closed = door.getOrigin();
-    if (door.getKey("locked") == "2") {{
-        door.activate(door);
-        if (door.getKey("locked") == "0" && door.getOrigin() == closed) {{
-            sys.println("JKX_DOOR_UNLOCKED_CLOSED");
-        }}
+    if (!visible.isHidden() && hidden.isHidden() && door.getKey("locked") == "2") {{
+        sys.println("JKX_USABLE_INITIAL");
+    }}
+    sys.wait(1);
+    if (visible.isHidden() && !hidden.isHidden() && door.getKey("locked") == "0" && door.getOrigin() == closed) {{
+        sys.println("JKX_SWITCH_TOGGLED_AND_UNLOCKED");
     }}
     door.activate(door);
     sys.wait(0.5);
@@ -768,25 +765,21 @@ void main() {{
     if (opened_z - closed_z >= 15 && opened_z - closed_z <= 17) {{
         sys.println("JKX_DOOR_AUTHORED_TRAVEL");
     }}
-    sys.wait(0.5);
-    if (visible.isHidden() && !hidden.isHidden()) {{
-        sys.println("JKX_USABLE_TOGGLED");
-    }}
 }}
 ''')
     trigger_log = run(base+["+set", "com_skipLoadingContinue", "1", "+map", "q3convert/q3_bound_runners",
                             "+setviewpos", "0", "0", "105", "90", "+trigger", trigger[1], "+wait", "10",
                             "+echo", "JKX_TRIGGER_CORRECT_FACING",
-                            "+setviewpos", "0", "0", "105", "270", "+trigger", trigger[1], "+wait", "90", "+quit"],
+                            "+setviewpos", "0", "0", "105", "270", "+trigger", trigger[1], "+wait", "140", "+quit"],
                       runtime, log, scratch / "trigger-process.log")
     lines = [line.strip() for line in trigger_log.splitlines()]
     if (lines.count("counter fixture") != 1 or "JKX_TRIGGER_CORRECT_FACING" not in lines
             or lines.index("counter fixture") < lines.index("JKX_TRIGGER_CORRECT_FACING")):
         raise AssertionError("The compiled trigger did not reject wrong facing or dispatch its callback once")
-    if "JKX_USABLE_INITIAL" not in lines or "JKX_USABLE_TOGGLED" not in lines:
-        raise AssertionError("The native switch did not toggle its paired usable brush states")
-    if "JKX_DOOR_UNLOCKED_CLOSED" not in lines or "JKX_DOOR_AUTHORED_TRAVEL" not in lines:
-        raise AssertionError("The native door did not unlock first and then move its authored distance")
+    if "JKX_USABLE_INITIAL" not in lines or "JKX_SWITCH_TOGGLED_AND_UNLOCKED" not in lines:
+        raise AssertionError("The native switch did not toggle both panels and unlock its door without opening it")
+    if "JKX_DOOR_AUTHORED_TRAVEL" not in lines:
+        raise AssertionError("The unlocked native door did not move its authored distance")
     (scratch / "dmap.log").write_text(text, encoding="utf-8")
     proc = runtime / f"jkx/maps/q3convert/{STEM}.proc"
     if ("leaked" in text.lower() or text.count("4 inside leafs") != 3 or not proc.is_file()
