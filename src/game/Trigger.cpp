@@ -465,8 +465,21 @@ void idTrigger_Multi::TriggerAction( idEntity *activator ) {
 		return;
 	}
 // RAVEN END
-	ActivateTargets( triggerWithSelf ? this : activator );
-	CallScript( triggerWithSelf ? this : activator );
+	if ( spawnArgs.GetBool( "jkx_brush_trigger" ) && gameLocal.world != NULL && !gameLocal.isMultiplayer &&
+		 idStr::Icmp( gameLocal.world->spawnArgs.GetString( "jkx_title" ), "jk2" ) == 0 ) {
+		idEntityPtr<idEntity> self( this );
+		CallScript( this );
+		const char *sourceTarget = spawnArgs.GetString( "jkx_source_target" );
+		if ( sourceTarget[ 0 ] != '\0' ) {
+			ActivateJKXNamedTargets( sourceTarget, GetName( ), activator );
+		}
+		if ( self.GetEntity( ) == NULL ) {
+			return;
+		}
+	} else {
+		ActivateTargets( triggerWithSelf ? this : activator );
+		CallScript( triggerWithSelf ? this : activator );
+	}
 
 	if ( wait >= 0 ) {
 		nextTriggerTime = gameLocal.time + SEC2MS( wait + random * gameLocal.random.CRandomFloat() );
@@ -498,6 +511,9 @@ so wait for the delay time before firing
 ================
 */
 void idTrigger_Multi::Event_Trigger( idEntity *activator ) {
+	if ( spawnArgs.GetBool( "jkx_brush_trigger" ) && spawnArgs.GetBool( "jkx_inactive" ) ) {
+		return;
+	}
 	if ( name == "trigger_once_47" ) {
 		gameLocal.Printf(
 			"DBG trigger event name='%s' activator='%s' now=%d nextTriggerTime=%d triggerFirst=%d\n",
@@ -659,6 +675,9 @@ idTrigger_Multi::Event_Touch
 ================
 */
 void idTrigger_Multi::Event_Touch( idEntity *other, trace_t *trace ) {
+	if ( spawnArgs.GetBool( "jkx_brush_trigger" ) && spawnArgs.GetBool( "jkx_inactive" ) ) {
+		return;
+	}
 	if ( name == "trigger_once_47" ) {
 		gameLocal.Printf(
 			"DBG trigger touch name='%s' by='%s' now=%d nextTriggerTime=%d touchClient=%d touchOther=%d touchVehicle=%d traceId=%d otherWorld=%d triggerWorld=%d\n",

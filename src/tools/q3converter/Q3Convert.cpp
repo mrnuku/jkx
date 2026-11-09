@@ -898,6 +898,7 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 	int					  deferred	 = 0;
 	int					  candidates = 0;
 	int					  relayCount	 = 0;
+	int					  triggerCount	 = 0;
 	int					  deferredRelays = 0;
 	for ( int index = 0; index < entities.Count( ); ++index ) {
 		const uint64_t lookup = uint64_t( entities.Entity( index )->pairCount ) * 10 + 1;
@@ -909,9 +910,11 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 		const bool			  activate	 = classname != NULL && entities.Equal( *classname, "target_activate" );
 		const bool			  deactivate = classname != NULL && entities.Equal( *classname, "target_deactivate" );
 		const bool			  counter	 = classname != NULL && entities.Equal( *classname, "target_counter" );
+		const bool			  triggerOnce = classname != NULL && entities.Equal( *classname, "trigger_once" );
+		const bool trigger = triggerOnce || ( classname != NULL && entities.Equal( *classname, "trigger_multiple" ) );
 		const bool			  relay =
 			activate || deactivate || counter || ( classname != NULL && entities.Equal( *classname, "target_relay" ) );
-		if ( !relay && ( classname == NULL || !entities.Equal( *classname, "target_scriptrunner" ) ) ) {
+		if ( !relay && !trigger && ( classname == NULL || !entities.Equal( *classname, "target_scriptrunner" ) ) ) {
 			continue;
 		}
 		if ( ++candidates > RUNNER_LIMIT ) {
@@ -933,7 +936,7 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 			 !entities.Scalar( index, "delay", runner.delay, found ) ||
 			 !entities.Scalar( index, "wait", runner.wait, found ) || count < -1 || count > 65536 || flags < 0 ||
 			 flags > 65535 || count != float( int( count ) ) || flags != float( int( flags ) ) || runner.delay < 0 ||
-			 runner.delay > 600 || runner.wait < ( relay ? -600 : 0 ) || runner.wait > 600 ) {
+			 runner.delay > 600 || runner.wait < ( relay || trigger ? -600 : 0 ) || runner.wait > 600 ) {
 			common->Warning( "q3Convert: deferred %s entity %d with invalid source fields", relay ? "relay" : "runner",
 							 index );
 			if ( relay ) {
@@ -944,6 +947,44 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 			continue;
 		}
 		runner.inactive = !counter && ( int( flags ) & 128 ) != 0;
+		if ( trigger ) {
+			char modelName[ 32 ];
+			if ( !RunnerText( entities, index, "model", modelName, sizeof( modelName ) ) || modelName[ 0 ] != '*' ||
+				 ( int( flags ) & ~( 1 | 2 | 4 | 128 ) ) != 0 || ( int( flags ) & 1 ) == 0 ||
+				 entities.Find( index, "target2" ) != NULL || entities.Find( index, "noise" ) != NULL ||
+				 entities.Find( index, "soundSet" ) != NULL || entities.Find( index, "team" ) != NULL ||
+				 entities.Find( index, "NPC_targetname" ) != NULL || runner.origin[ 0 ] != 0 ||
+				 runner.origin[ 1 ] != 0 || runner.origin[ 2 ] != 0 ||
+				 !RunnerText( entities, index, "target", runner.relayTarget, sizeof( runner.relayTarget ) ) ||
+				 ( runner.relayTarget[ 0 ] == '\0' && callback[ 0 ] == '\0' ) ||
+				 !entities.Scalar( index, "random", runner.triggerRandom, found ) || runner.triggerRandom < 0 ||
+				 ( runner.triggerRandom > 0 && runner.triggerRandom >= runner.wait ) ||
+				 !entities.Scalar( index, "angle", runner.triggerYaw, found ) ||
+				 ( ( int( flags ) & 2 ) != 0 && ( !found || runner.triggerYaw < 0 || runner.triggerYaw > 360 ) ) ) {
+				common->Warning( "q3Convert: deferred brush trigger entity %d (unsupported source fields)", index );
+				continue;
+			}
+			char	  *end;
+			const long modelIndex = strtol( modelName + 1, &end, 10 );
+			bspModel_t model;
+			if ( modelIndex <= 0 || modelIndex >= bsp.RecordCount( LUMP_MODELS ) || *end != '\0' ||
+				 !bsp.ReadModel( int( modelIndex ), model ) || model.brushCount <= 0 ) {
+				common->Warning( "q3Convert: deferred brush trigger entity %d (invalid brush model)", index );
+				continue;
+			}
+			runner.triggerModel	   = int( modelIndex );
+			runner.triggerFacing   = ( int( flags ) & 2 ) != 0;
+			runner.triggerUse	   = ( int( flags ) & 4 ) != 0;
+			runner.triggerCallback = callback[ 0 ] != '\0';
+			if ( triggerOnce || runner.wait < 0 ) {
+				runner.wait = -1;
+			}
+			if ( !runner.triggerCallback ) {
+				runners.entries.Append( runner );
+				++triggerCount;
+				continue;
+			}
+		}
 		if ( relay ) {
 			if ( ( int( flags ) & ~128 ) != 0 || ( !counter && callback[ 0 ] != '\0' ) ||
 				 !RunnerText( entities, index, "target", runner.relayTarget, sizeof( runner.relayTarget ) ) ||
@@ -980,7 +1021,7 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 		idStr			 path;
 		assetReference_t reference;
 		int				&deferredCallback = counter ? deferredRelays : deferred;
-		if ( ( int( flags ) & ~( 1 | 128 ) ) != 0 || !CanonicalIcarusPath( callback, path ) ||
+		if ( ( !trigger && ( int( flags ) & ~( 1 | 128 ) ) != 0 ) || !CanonicalIcarusPath( callback, path ) ||
 			 !assets.Find( path, reference ) || !assets.Read( reference, bytes, 1024u * 1024u ) ) {
 			common->Warning( "q3Convert: deferred runner entity %d (unsupported flags or unavailable callback '%s')",
 							 index, callback );
@@ -1019,6 +1060,8 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 		}
 		if ( counter ) {
 			++relayCount;
+		} else if ( trigger ) {
+			++triggerCount;
 		} else {
 			runner.count = int( count );
 		}
@@ -1026,8 +1069,9 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 		runners.entries.Append( runner );
 	}
 	common->Printf( "q3Convert: prepared %d native JK2 script runners, %d deferred\n",
-					runners.entries.Num( ) - relayCount, deferred );
+					runners.entries.Num( ) - relayCount - triggerCount, deferred );
 	common->Printf( "q3Convert: prepared %d native JK2 point relays, %d deferred\n", relayCount, deferredRelays );
+	common->Printf( "q3Convert: prepared %d native JK2 brush triggers\n", triggerCount );
 	return true;
 }
 

@@ -177,6 +177,77 @@ static bool Poll( const mapSettings_t &settings, mapReport_t &report ) {
 	return true;
 }
 
+static bool WriteCampaignTrigger( const bspView_t &bsp, const mapScriptRunner_t &trigger, mapWriter_t &out,
+								  const mapSettings_t &settings, mapReport_t &report ) {
+	bspModel_t model;
+	if ( !bsp.ReadModel( trigger.triggerModel, model ) || model.brushCount <= 0 ) {
+		report.error = MAP_BAD_INPUT;
+		return false;
+	}
+	out.Text( "{\n\"classname\" \"trigger_multiple\"\n\"name\" \"q3_trigger_" );
+	out.Integer( trigger.sourceEntity );
+	out.Text( "\"\n\"model\" \"q3_trigger_" );
+	out.Integer( trigger.sourceEntity );
+	out.Text( "\"\n\"jkx_brush_trigger\" \"1\"\n\"q3_source_entity\" \"" );
+	out.Integer( trigger.sourceEntity );
+	out.Text( "\"\n\"jkx_source_targetname\" \"" );
+	out.Text( trigger.targetName );
+	out.Text( "\"\n\"jkx_source_script_targetname\" \"" );
+	out.Text( trigger.scriptTargetName );
+	out.Text( "\"\n\"jkx_source_target\" \"" );
+	out.Text( trigger.relayTarget );
+	out.Text( "\"\n\"wait\" \"" );
+	out.Scalar( trigger.wait );
+	out.Text( "\"\n\"random\" \"" );
+	out.Scalar( trigger.triggerRandom );
+	out.Text( "\"\n\"delay\" \"" );
+	out.Scalar( trigger.delay );
+	out.Text( "\"\n" );
+	out.Text( trigger.inactive ? "\"jkx_inactive\" \"1\"\n" : "" );
+	out.Text( trigger.triggerUse ? "\"jkx_require_use\" \"1\"\n" : "" );
+	if ( trigger.triggerFacing ) {
+		out.Text( "\"facing\" \"1\"\n\"angleLimit\" \"60\"\n\"angleFacing\" \"" );
+		out.Scalar( trigger.triggerYaw );
+		out.Text( "\"\n" );
+	}
+	if ( trigger.triggerCallback ) {
+		out.Text( "\"call\" \"jkx_icarus_runner_" );
+		out.Integer( trigger.sourceEntity );
+		out.Text( "\"\n" );
+	}
+	collisionHull_t hull;
+	for ( int i = 0; i < model.brushCount; ++i ) {
+		geometrySettings_t geometry = settings.geometry;
+		geometry.limits.memoryLimit -= 4096;
+		geometry.limits.maximumReferences -= report.references;
+		if ( !DecodeBrush( bsp, model.firstBrush + i, geometry, hull, report.geometry ) ) {
+			report.error = MAP_GEOMETRY_ERROR;
+			return false;
+		}
+		report.references += report.geometry.referencesProcessed;
+		if ( hull.sides.Num( ) < 4 ) {
+			report.error = MAP_BAD_INPUT;
+			return false;
+		}
+		out.Text( "{\nbrushDef3\n{\n" );
+		for ( int side = 0; side < hull.sides.Num( ); ++side ) {
+			if ( !Poll( settings, report ) ) {
+				return false;
+			}
+			const bspPlane_t &plane = hull.sides[ side ].plane;
+			out.Text( "( " );
+			for ( int axis = 0; axis < 3; ++axis ) {
+				out.Scalar( plane.normal[ axis ] );
+				out.Text( " " );
+			}
+			out.Scalar( -plane.distance );
+			out.Text( " ) ( ( 0.015625 0 0 ) ( 0 0.015625 0 ) ) \"textures/common/trigmulti\"\n" );
+		}
+		out.Text( "}\n}\n" );
+	}
+	return out.Text( "}\n" );
+}
+
 static int FilterMask( const collisionPolicy_t &policy ) {
 	return ( policy.blocksPlayers ? 1 : 0 ) | ( policy.blocksActors ? 2 : 0 ) | ( policy.blocksShots ? 4 : 0 ) |
 		   ( policy.restrictsBots ? 8 : 0 );
@@ -792,6 +863,12 @@ bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, cons
 			return false;
 		}
 		const mapScriptRunner_t &runner = settings.scriptRunners[ i ];
+		if ( runner.triggerModel > 0 ) {
+			if ( !WriteCampaignTrigger( bsp, runner, out, settings, report ) ) {
+				return false;
+			}
+			continue;
+		}
 		const bool				 relay	= runner.counter || runner.relayTarget[ 0 ] != '\0';
 		out.Text( relay ? "{\n\"classname\" \"jkx_relay\"\n\"name\" \"q3_relay_"
 						: "{\n\"classname\" \"jkx_script_runner\"\n\"name\" \"q3_runner_" );

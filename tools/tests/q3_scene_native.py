@@ -59,7 +59,9 @@ def fixture(second: str = "textures/fixture/cutout", third: str = "TEXTURES/FIXT
                     b'{"classname" "target_counter" "targetname" "counter" "target" "fixture_entry" '
                     b'"target2" "progress" "count" "7"}\n'
                     b'{"classname" "target_counter" "targetname" "callback_counter" '
-                    b'"usescript" "fixture/counter" "count" "2"}\0')
+                    b'"usescript" "fixture/counter" "count" "2"}\n'
+                    b'{"classname" "trigger_once" "model" "*1" "targetname" "switch" '
+                    b'"spawnflags" "7" "angle" "270" "usescript" "fixture/counter"}\0')
     shaders = ["textures/fixture/metal", second, third, "textures/absent/nodraw"]
     lumps[1] = b"".join(name.encode().ljust(64, b"\0") + struct.pack("<II", RAVEN_SURF_NODRAW if i == 3 else
                             second_flags if i == 1 and second_flags is not None else
@@ -95,6 +97,8 @@ def fixture(second: str = "textures/fixture/cutout", third: str = "TEXTURES/FIXT
     boxes = [((-144, -144, -16), (-128, 144, 144)), ((128, -144, -16), (144, 144, 144)),
              ((-128, -144, -16), (128, -128, 144)), ((-128, 128, -16), (128, 144, 144)),
              ((-128, -128, -16), (128, 128, 0)), ((-128, -128, 128), (128, 128, 144))]
+    if runner_entities:
+        boxes.append(((-48, -48, 24), (48, 48, 112)))
     planes = []
     sides = []
     brushes = []
@@ -121,7 +125,10 @@ def fixture(second: str = "textures/fixture/cutout", third: str = "TEXTURES/FIXT
     lumps[2] = b"".join(planes)
     lumps[8] = b"".join(brushes)
     lumps[9] = b"".join(sides)
-    lumps[7] = struct.pack("<6f4i", -144, -144, -16, 144, 144, 144, 0, 4, 0, len(brushes))
+    world_brushes = len(brushes) - int(runner_entities)
+    lumps[7] = struct.pack("<6f4i", -144, -144, -16, 144, 144, 144, 0, 4, 0, world_brushes)
+    if runner_entities:
+        lumps[7] += struct.pack("<6f4i", -48, -48, 24, 48, 48, 112, 4, 0, world_brushes, 1)
     header = bytearray(b"RBSP" + struct.pack("<i", 1) + b"\0"*144)
     offset = len(header)
     for i, data in enumerate(lumps):
@@ -473,6 +480,11 @@ def main() -> int:
                                                       '"jkx_source_target" "fixture_runner"', '"wait" "-1"'))
             or 'owner.jkxUse( "fixture_target"' not in runner_script):
         raise AssertionError("Native runner export lost source identity, policy or callback")
+    trigger = re.search(r'"classname" "trigger_multiple"\n"name" "(q3_trigger_\d+)"\n"model" "\1"(.*?)trigmulti',
+                        runner_text, re.S)
+    if (trigger is None or any(key not in trigger[2] for key in
+                              ('"jkx_require_use" "1"', '"angleFacing" "270"', '"angleLimit" "60"', '"call" '))):
+        raise AssertionError("Native trigger lost its inline model, callback or authored touch conditions")
     cues = list((game / "sound/q3convert").glob("q3_bound_runners_cue_*.wav"))
     if (len(cues) != 1 or cues[0].read_bytes() != wav
             or runner_script.count('owner.startSoundShader( "sound/q3convert/q3_bound_runners_cue_0", 0 )') != 2):
@@ -705,11 +717,19 @@ def main() -> int:
         raise ValueError("Unexpected fog compiler output path")
     fog_proc.unlink(missing_ok=True)
     text = run(base+["+dmap", "shadowOpt", "1", f"maps/q3convert/{STEM}",
-                     "+dmap", "shadowOpt", "1", "maps/q3convert/q3_bound_fog", "+quit"], runtime,
+                     "+dmap", "shadowOpt", "1", "maps/q3convert/q3_bound_fog",
+                     "+dmap", "shadowOpt", "1", "maps/q3convert/q3_bound_runners", "+quit"], runtime,
                log, scratch / "dmap-process.log")
+    if f'collisionModel "{trigger[1]}"' not in runner_map.with_suffix(".cm").read_text(encoding="utf-8"):
+        raise AssertionError("dmap did not produce the exported trigger collision model")
+    trigger_log = run(base+["+set", "com_skipLoadingContinue", "1", "+map", "q3convert/q3_bound_runners",
+                            "+setviewpos", "0", "0", "105", "270", "+trigger", trigger[1],
+                            "+wait", "30", "+quit"], runtime, log, scratch / "trigger-process.log")
+    if trigger_log.splitlines().count("counter fixture") != 1:
+        raise AssertionError("The compiled trigger did not dispatch its translated use callback exactly once")
     (scratch / "dmap.log").write_text(text, encoding="utf-8")
     proc = runtime / f"jkx/maps/q3convert/{STEM}.proc"
-    if ("leaked" in text.lower() or text.count("4 inside leafs") != 2 or not proc.is_file()
+    if ("leaked" in text.lower() or text.count("4 inside leafs") != 3 or not proc.is_file()
             or not fog_proc.is_file() or not map_path.with_suffix(".cm").is_file()
             or not (game / "maps/q3convert/q3_bound_fog.cm").is_file()):
         raise AssertionError("Material-bound native scene failed structural compilation")
