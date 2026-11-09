@@ -1139,6 +1139,32 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 				continue;
 			}
 			runner.referenceTag = true;
+			char focus[ 128 ];
+			if ( !RunnerText( entities, index, "target", focus, sizeof( focus ) ) ) {
+				return false;
+			}
+			for ( int i = 0; focus[ 0 ] != '\0' && i < entities.Count( ); ++i ) {
+				const uint64_t charge = uint64_t( entities.Entity( i )->pairCount ) + 1;
+				if ( charge > work ) {
+					return false;
+				}
+				work -= charge;
+				const entityString_t *name = entities.Find( i, "targetname" );
+				if ( name == NULL || !entities.Equal( *name, focus ) ) {
+					continue;
+				}
+				float position[ 3 ];
+				if ( entities.Vector( i, "origin", position, found ) && found ) {
+					const idVec3 direction( position[ 0 ] - runner.origin[ 0 ], position[ 1 ] - runner.origin[ 1 ],
+											position[ 2 ] - runner.origin[ 2 ] );
+					if ( direction.LengthSqr( ) > 0.0f ) {
+						const idMat3 axis = direction.ToAngles( ).ToMat3( );
+						memcpy( runner.cameraAxis, axis.ToFloatPtr( ), sizeof( runner.cameraAxis ) );
+						runner.cameraTag = true;
+					}
+				}
+				break;
+			}
 			runners.entries.Append( runner );
 			continue;
 		}

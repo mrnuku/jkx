@@ -2037,9 +2037,13 @@ profiles where appropriate; no wholesale merge or unmeasured lighting reset.
   translator now runs the single-clip DO and immediate indefinite hold
   pattern on a separate native script thread. A Release fixture verified
   that the caller continued during playback and the final pose held.
-  The retail translator passes JAN_TILTHEAD1 and stops at the camera
-  move to holo_closeup (byte 14899). Cinematic actor binding, timed
-  holds, other unjoined task patterns, remaining camera commands and
+  The translator combines adjacent instantaneous MOVE and PAN commands
+  that reference the same tag into a native camera cut, in either order.
+  Exported camera tags face their source focus entities. A Release
+  fixture verified both command orders and the resulting view origin
+  and yaw. The retail translator passes holo_closeup and stops at a
+  camera zoom (byte 15103). Cinematic actor binding, timed holds,
+  other unjoined task patterns, timed camera motion and zoom state, and
   skip behavior remain open, as do
   full Post startup, bridge audio and mid-move saves.
   The saber offense code now accepts a native hilt pose,
