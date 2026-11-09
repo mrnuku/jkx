@@ -808,10 +808,51 @@ static const uint64_t RUNNER_SCRATCH_BYTES = 20u * 1024u * 1024u;
 static const int	  RUNNER_LIMIT		   = 1024;
 static const int	  RUNNER_SCRIPT_LIMIT  = 2 * 1024 * 1024;
 
+struct icarusSoundEntry_t {
+	assetReference_t reference;
+	idStr			 path;
+};
+
+struct campaignSoundContext_t {
+	const assetSet_t		   &assets;
+	const char				   *stem;
+	idList<icarusSoundEntry_t> &entries;
+};
+
 struct campaignRunners_t {
 	idList<mapScriptRunner_t> entries;
 	idFile_Memory			  script;
+	idList<icarusSoundEntry_t> sounds;
 };
+
+static bool ResolveIcarusSound( const assetSet_t &assets, const char *sample, assetReference_t &reference );
+static bool ExportResolvedSound( assetSet_t &assets, const assetReference_t &reference, const idStr &output,
+								 uint64_t inputLimit = 16u * 1024u * 1024u, uint64_t *outputBudget = NULL,
+								 uint64_t *workBudget = NULL );
+
+static bool CollectCampaignSound( const char *sample, int, char ( &path )[ 128 ], void *context ) {
+	campaignSoundContext_t &campaign = *static_cast<campaignSoundContext_t *>( context );
+	assetReference_t		reference;
+	if ( strlen( campaign.stem ) > 100 || !ResolveIcarusSound( campaign.assets, sample, reference ) ) {
+		return false;
+	}
+	int index = 0;
+	for ( ; index < campaign.entries.Num( ); ++index ) {
+		const assetReference_t &previous = campaign.entries[ index ].reference;
+		if ( previous.archive == reference.archive && previous.entry == reference.entry ) {
+			break;
+		}
+	}
+	idStr::snPrintf( path, sizeof( path ), "sound/q3convert/%s_cue_%d", campaign.stem, index );
+	if ( index == campaign.entries.Num( ) ) {
+		if ( index >= 256 ) {
+			return false;
+		}
+		icarusSoundEntry_t entry = { reference, idStr( path ) + ".wav" };
+		campaign.entries.Append( entry );
+	}
+	return true;
+}
 
 static bool RunnerText( const entityView_t &entities, int index, const char *key, char *out, int capacity ) {
 	out[ 0 ]					= '\0';
@@ -841,7 +882,7 @@ static bool CanonicalIcarusPath( const char *value, idStr &path ) {
 }
 
 static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, uint64_t available, uint64_t &work,
-									campaignRunners_t &runners ) {
+									const char *sceneStem, campaignRunners_t &runners ) {
 	entitySettings_t settings;
 	settings.limits.memoryLimit		  = size_t( available );
 	settings.limits.maximumReferences = work;
@@ -935,7 +976,10 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 		char stem[ 32 ];
 		idStr::snPrintf( stem, sizeof( stem ), "runner_%d", index );
 		icarusTranslation_t result;
-		if ( !WriteIcarusScript( script, stem, &translated, result ) ) {
+		const int			   firstSound	= runners.sounds.Num( );
+		campaignSoundContext_t soundContext = { assets, sceneStem, runners.sounds };
+		if ( !WriteIcarusScript( script, stem, &translated, result, CollectCampaignSound, &soundContext ) ) {
+			runners.sounds.SetNum( firstSound );
 			common->Warning( "q3Convert: deferred runner entity %d callback '%s' (opcode %u at byte %d)", index,
 							 path.c_str( ), result.opcode, result.offset );
 			++deferred;
@@ -1665,7 +1709,7 @@ static void ExportLitScene( const bspView_t &bsp, const unsigned char *bytes, in
 			if ( assets.MemoryBytes( ) >= limits.memoryLimit ||
 				 !PrepareCampaignRunners( bsp, assets,
 										  limits.memoryLimit - assets.MemoryBytes( ) + uint64_t( bsp.FileBytes( ) ),
-										  remainingWork, campaign ) ) {
+										  remainingWork, stem, campaign ) ) {
 				common->Warning( "q3Convert: JK2 script runner preparation exceeded its input or resource limits" );
 				return;
 			}
@@ -1799,6 +1843,17 @@ static void ExportLitScene( const bspView_t &bsp, const unsigned char *bytes, in
 				}
 				++generated;
 				common->Printf( "q3Convert: scene shader %d '%s' -> %s\n", i, shader.name, names[ i ].c_str( ) );
+			}
+		}
+		for ( int i = 0; i < campaign.sounds.Num( ) && success; ++i ) {
+			const icarusSoundEntry_t &sound = campaign.sounds[ i ];
+			const uint64_t			  held	= assets.MemoryBytes( ) + library.MemoryBytes( ) + exportTableBudget +
+											  PathMemory( owned ) + nameStorage + keyStorage;
+			success = held < limits.memoryLimit &&
+					  ExportResolvedSound( assets, sound.reference, sound.path, limits.memoryLimit - held,
+										   &remainingOutput, &remainingWork );
+			if ( success ) {
+				owned.Append( sound.path );
 			}
 		}
 	}
@@ -1969,9 +2024,9 @@ static bool ResolveIcarusSound( const assetSet_t &assets, const char *sample, as
 	return assets.Find( wave, reference ) || assets.Find( mp3, reference );
 }
 
-static bool WriteDecodedMp3( const idList<unsigned char> &bytes, idFile &file ) {
+static bool WriteDecodedMp3( const idList<unsigned char> &bytes, idFile &file, uint64_t outputLimit ) {
 	const unsigned char blank[ 44 ] = { 0 };
-	if ( file.Write( blank, sizeof( blank ) ) != sizeof( blank ) ) {
+	if ( outputLimit < sizeof( blank ) || file.Write( blank, sizeof( blank ) ) != sizeof( blank ) ) {
 		return false;
 	}
 	mp3dec_t decoder;
@@ -2001,7 +2056,8 @@ static bool WriteDecodedMp3( const idList<unsigned char> &bytes, idFile &file ) 
 		rate						   = frame.hz;
 		const int		   sampleCount = frames * channels;
 		const unsigned int blockBytes  = sampleCount * 2;
-		if ( blockBytes > 64u * 1024u * 1024u - pcmBytes ) {
+		if ( blockBytes > 64u * 1024u * 1024u - pcmBytes ||
+			 sizeof( blank ) + uint64_t( pcmBytes ) + blockBytes > outputLimit ) {
 			return false;
 		}
 		unsigned char pcm[ 2 * MINIMP3_MAX_SAMPLES_PER_FRAME ];
@@ -2023,11 +2079,20 @@ static bool WriteDecodedMp3( const idList<unsigned char> &bytes, idFile &file ) 
 		   file.WriteUnsignedShort( 16 ) == 2 && file.Write( "data", 4 ) == 4 && file.WriteUnsignedInt( pcmBytes ) == 4;
 }
 
-static bool ExportResolvedSound( assetSet_t &assets, const assetReference_t &reference, const idStr &output ) {
+static bool ExportResolvedSound( assetSet_t &assets, const assetReference_t &reference, const idStr &output,
+								 uint64_t inputLimit, uint64_t *outputBudget, uint64_t *workBudget ) {
 	idList<unsigned char> bytes;
-	if ( !assets.Read( reference, bytes, 16u * 1024u * 1024u ) ) {
+	const uint64_t		  maxInput = 16u * 1024u * 1024u;
+	if ( !assets.Read( reference, bytes, inputLimit < maxInput ? inputLimit : maxInput ) ) {
 		common->Warning( "q3Convert: cannot read retail sound '%s'", reference.name );
 		return false;
+	}
+	const uint64_t work = assets.Diagnostic( ).references + uint64_t( bytes.Num( ) );
+	if ( workBudget != NULL ) {
+		if ( work > *workBudget ) {
+			return false;
+		}
+		*workBudget -= work;
 	}
 	const idStr pending = output + ".pending";
 	if ( fileSystem->ReadFile( output, NULL ) >= 0 || fileSystem->ReadFile( pending, NULL ) >= 0 ) {
@@ -2035,15 +2100,24 @@ static bool ExportResolvedSound( assetSet_t &assets, const assetReference_t &ref
 		return false;
 	}
 	bool success;
+	uint64_t written = 0;
 	{
 		idFileLocal file( fileSystem->OpenFileWrite( pending ) );
 		const bool	mp3 = idStr::CheckExtension( reference.name, ".mp3" );
-		success			= static_cast<idFile *>( file ) != NULL &&
-						  ( mp3 ? WriteDecodedMp3( bytes, *static_cast<idFile *>( file ) )
-								: bytes.Num( ) >= 44 && memcmp( bytes.Ptr( ), "RIFF", 4 ) == 0 &&
-									  memcmp( bytes.Ptr( ) + 8, "WAVE", 4 ) == 0 &&
-									  file->Write( bytes.Ptr( ), bytes.Num( ) ) == bytes.Num( ) ) &&
-						  file->Sync( );
+		const uint64_t outputLimit = outputBudget != NULL ? *outputBudget : 128u * 1024u * 1024u;
+		success = static_cast<idFile *>( file ) != NULL &&
+				  ( mp3 ? WriteDecodedMp3( bytes, *static_cast<idFile *>( file ), outputLimit )
+						: bytes.Num( ) >= 44 && uint64_t( bytes.Num( ) ) <= outputLimit &&
+							  memcmp( bytes.Ptr( ), "RIFF", 4 ) == 0 && memcmp( bytes.Ptr( ) + 8, "WAVE", 4 ) == 0 &&
+							  file->Write( bytes.Ptr( ), bytes.Num( ) ) == bytes.Num( ) ) &&
+				  file->Sync( );
+		if ( success ) {
+			// The permanent file counts the rewritten WAV header a second time.
+			written = uint64_t( file->Length( ) ) - ( mp3 ? 44 : 0 );
+		}
+	}
+	if ( outputBudget != NULL ) {
+		*outputBudget -= written;
 	}
 	if ( !success || !fileSystem->PromoteFile( pending, output ) ) {
 		fileSystem->RemoveFileChecked( pending );

@@ -199,7 +199,8 @@ def main() -> int:
     stems += ["q3_effect_stretch_"+kind for kind in STRETCH_WAVES]
     stems += ["q3_animation_"+kind for kind in (*ANIMATIONS, "missing")]
     for stem in stems:
-        for directory in ("maps/q3convert", "models/q3convert", "materials/q3convert", "source/q3convert"):
+        for directory in ("maps/q3convert", "models/q3convert", "materials/q3convert", "source/q3convert",
+                          "sound/q3convert"):
             parent = game / directory
             for path in parent.glob(stem+"*") if parent.exists() else []:
                 if path.is_file() and path.resolve().is_relative_to(game):
@@ -242,8 +243,14 @@ def main() -> int:
     with zipfile.ZipFile(archive_path, "w", compression=zipfile.ZIP_DEFLATED) as archive:
         archive.writestr("maps/icarus_fixture.bsp", fixture(script_root=True))
         value = b"fixture_target\0"
+        cue = struct.pack("<IIB", 20, 2, 0)
+        for field in (b"CHAN_AUTO\0", b"sound/fixture.wav\0"):
+            cue += struct.pack("<II", 4, len(field)) + field
+        wav = struct.pack("<4sI8sIHHIIHH4sIhh", b"RIFF", 40, b"WAVEfmt ", 16,
+                          1, 1, 44100, 88200, 2, 16, b"data", 4, 3000, -3000)
+        archive.writestr("sound/fixture.wav", wav)
         archive.writestr("scripts/fixture/runner_ok.ibi", b"IBI\0" + struct.pack("<f", 1.57) +
-                         struct.pack("<IIBII", 30, 1, 0, 4, len(value)) + value)
+                         struct.pack("<IIBII", 30, 1, 0, 4, len(value)) + value + cue + cue)
         for script, dependencies in (("a", ("fixture/b",)), ("b", ("fixture/a", "fixture/missing"))):
             blocks = bytearray(b"IBI\0" + struct.pack("<f", 1.57))
             for dependency in dependencies:
@@ -442,6 +449,7 @@ def main() -> int:
         raise AssertionError("ICARUS closure lost canonical roots, cyclic edges or missing dependencies")
     runner_map = game / "maps/q3convert/q3_bound_runners.map"
     runner_text = runner_map.read_text()
+    runner_script = runner_map.with_suffix(".script").read_text()
     if (runner_text.count('"classname" "jkx_script_runner"') != 1
             or runner_text.count('"classname" "jkx_relay"') != 1
             or 'prepared 1 native JK2 point relays, 0 deferred' not in text
@@ -450,8 +458,12 @@ def main() -> int:
                                                       '"jkx_inactive" "1"', '"jkx_run_on_activator" "1"',
                                                       '"jkx_source_targetname" "fixture_runner"',
                                                       '"jkx_source_target" "fixture_runner"', '"wait" "-1"'))
-            or 'owner.jkxUse( "fixture_target"' not in runner_map.with_suffix(".script").read_text()):
+            or 'owner.jkxUse( "fixture_target"' not in runner_script):
         raise AssertionError("Native runner export lost source identity, policy or callback")
+    cues = list((game / "sound/q3convert").glob("q3_bound_runners_cue_*.wav"))
+    if (len(cues) != 1 or cues[0].read_bytes() != wav
+            or runner_script.count('owner.startSoundShader( "sound/q3convert/q3_bound_runners_cue_0", 0 )') != 2):
+        raise AssertionError("Map-bound runner did not share its exported native sound sample")
     (scratch / "export.log").write_text(text, encoding="utf-8")
     if "lit scene bound 2 native materials" not in text or "lit scene failed" not in text:
         raise AssertionError("Native scene success/failure paths were not exercised")
