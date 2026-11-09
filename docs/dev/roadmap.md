@@ -2338,9 +2338,12 @@ area meshes are outside the current import path.
   export verified both rows and relay 72 against the retail Base scene, and
   `dmap noAAS shadowOpt 1` compiled it without leaks. In the isolated map,
   diagnostic activation of relay 72 left both turrets off at 0.4 seconds
-  and enabled both by 1.2 seconds. Trigger 254 can be approached eastward
-  from `setviewpos -2344 -2048 4 0` based on the source collision geometry.
-  Player contact with that trigger and combat in the passage remain open.
+  and enabled both by 1.2 seconds. A second Release check reused the compiled
+  scene, placed Kyle just west of trigger 254, then walked him east from
+  X=-2344 to X=-2294.5 at Y=-2048. Both turrets were still off on entry and
+  subsequently enabled through the authored trigger and relay without a
+  developer activation. Neither fired from that pose. Combat and the full
+  approach from mission spawn remain open.
   The installed crystal scripts translate their authored -128 and -64 unit
   offsets and switch the runner from disabled to its alternate callback.
   An isolated Release fixture verified disabled input, delayed rearming and
