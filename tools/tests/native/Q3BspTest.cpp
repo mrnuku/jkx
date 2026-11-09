@@ -2999,6 +2999,42 @@ static void TestIcarusLiteralLoop( ) {
 		   "ICARUS accepted an unbounded foreground loop" );
 }
 
+static void TestIcarusUpperHold( ) {
+	unsigned char bytes[ 192 ] = { 73, 66, 73, 0, 195, 245, 200, 63 };
+	int			  offset	   = AddIcarusRunFixtureText( bytes, 8, 26, "SET_ANIM_UPPER" );
+	PutInt( bytes + 12, 2 );
+	const char clip[] = "BOTH_COCKPIT_TALKR1START";
+	PutInt( bytes + offset, 4 );
+	PutInt( bytes + offset + 4, sizeof( clip ) );
+	memcpy( bytes + offset + 8, clip, sizeof( clip ) );
+	offset += 8 + sizeof( clip );
+	const int hold = offset;
+	offset		   = AddIcarusRunFixtureText( bytes, offset, 26, "SET_ANIM_HOLDTIME_UPPER" );
+	PutInt( bytes + hold + 4, 2 );
+	PutInt( bytes + offset, 6 );
+	PutInt( bytes + offset + 4, 4 );
+	PutFloat( bytes + offset + 8, -1.0f );
+	offset += 12;
+
+	icarusView_t		view;
+	icarusTranslation_t translation;
+	testFile_t			output;
+	Check( view.Open( bytes, offset ) && WriteIcarusScript( view, "upper_hold", &output, translation ) &&
+			   translation.instructions == 2,
+		   "ICARUS upper animation hold could not translate the retail operand" );
+	output.bytes.Append( 0 );
+	const char *script	  = reinterpret_cast<const char *>( output.bytes.Ptr( ) );
+	const char *play	  = strstr( script, "owner.jkxPlayUpperAnim( \"BOTH_COCKPIT_TALKR1START\" )" );
+	const char *upperHold = strstr( script, "owner.jkxHoldUpperAnim()" );
+	Check( play != NULL && upperHold != NULL && play < upperHold && strstr( script, "owner.jkxHoldAnim()" ) == NULL,
+		   "ICARUS upper hold did not retain independent channel and order" );
+	PutFloat( bytes + offset - 4, 120.0f );
+	testFile_t unsupported;
+	Check( view.Open( bytes, offset ) && !WriteIcarusScript( view, "upper_hold", &unsupported, translation ) &&
+			   translation.offset == hold && translation.opcode == 26,
+		   "ICARUS accepted an unsupported timed upper hold" );
+}
+
 static void TestIcarusView( ) {
 	const unsigned char bytes[] = {
 		73, 66, 73, 0,	 195, 245, 200, 63, 32,	 0,	  0,   0,  1,	0,	 0,	  0,   0, 4, 0, 0, 0, 9,
@@ -3362,6 +3398,7 @@ int main( int argc, char **argv ) {
 	TestRavenClip( );
 	TestGlaView( );
 	TestIcarusView( );
+	TestIcarusUpperHold( );
 	TestIcarusRunClosure( );
 	TestIcarusLiteralLoop( );
 	TestIcarusEnemy( );

@@ -69,6 +69,7 @@ const idEventDef AI_ScriptedJumpDown				( "scriptedJumpDown", "f" );
 
 // Misc
 static const idEventDef AI_JKXHoldAnim( "jkxHoldAnim", NULL, 'd' );
+static const idEventDef AI_JKXHoldUpperAnim( "jkxHoldUpperAnim", NULL, 'd' );
 static const idEventDef AI_JKXPlayUpperAnim( "jkxPlayUpperAnim", "s", 'd' );
 static const idEventDef AI_JKXPlayAnim( "jkxPlayAnim", "s", 'd' );
 static const idEventDef AI_JKXLookTarget( "jkxLookTarget", "s", 'd' );
@@ -170,6 +171,7 @@ CLASS_DECLARATION( idActor, idAI )
 	EVENT( AI_JKXPlayAnim, idAI::Event_JKXPlayAnim )
 	EVENT( AI_JKXPlayUpperAnim, idAI::Event_JKXPlayUpperAnim )
 	EVENT( AI_JKXHoldAnim, idAI::Event_JKXHoldAnim )
+	EVENT( AI_JKXHoldUpperAnim, idAI::Event_JKXHoldUpperAnim )
 	EVENT( AI_JKXNavGoalStatus, idAI::Event_JKXNavGoalStatus )
 	EVENT( AI_ScriptedMove,						idAI::Event_ScriptedMove )
 	EVENT( AI_ScriptedFace,						idAI::Event_ScriptedFace )
@@ -957,22 +959,36 @@ void idAI::Event_GetReachableEntityPosition( idEntity *ent ) {
 }
 
 void idAI::Event_JKXHoldAnim( ) {
+	idThread::ReturnInt( HoldJKXAnimation( false ) );
+}
+
+void idAI::Event_JKXHoldUpperAnim( ) {
+	idThread::ReturnInt( HoldJKXAnimation( true ) );
+}
+
+bool idAI::HoldJKXAnimation( bool upperOnly ) {
 	const idDeclModelDef *model		= animator.ModelDef( );
 	const idAnimBlend	 *animation = animator.CurrentAnim( ANIMCHANNEL_TORSO );
 	const int			  torsoJoints = model != NULL ? model->NumJointsOnChannel( ANIMCHANNEL_TORSO ) : 0;
 	const int			  legJoints	  = model != NULL ? model->NumJointsOnChannel( ANIMCHANNEL_LEGS ) : 0;
 	if ( gameLocal.world == NULL || gameLocal.isMultiplayer ||
-		 idStr::Icmp( gameLocal.world->spawnArgs.GetString( "jkx_title" ), "jk2" ) != 0 || model == NULL ||
+		 idStr::Icmp( gameLocal.world->spawnArgs.GetString( "jkx_title" ), "jk2" ) != 0 || model == NULL || aifl.dead ||
 		 torsoJoints <= 0 || torsoJoints + legJoints != animator.NumJoints( ) || animation == NULL ||
-		 animation->AnimNum( ) <= 0 || animation->NumFrames( ) <= 0 || !ScriptedBegin( false ) ) {
+		 animation->AnimNum( ) <= 0 || animation->NumFrames( ) <= 0 || ( upperOnly && legJoints <= 0 ) ||
+		 ( !upperOnly && !ScriptedBegin( false ) ) ) {
 		gameLocal.Warning( "JKX_ANIMATION_HOLD_UNAVAILABLE on '%s'", GetName( ) );
-		idThread::ReturnInt( 0 );
-		return;
+		return false;
 	}
 
 	const int		   animNum	 = animation->AnimNum( );
 	const int		   lastFrame = animation->NumFrames( ) - 1;
 	const frameBlend_t frame	 = { 0, lastFrame, lastFrame, 1.0f, 0.0f };
+	if ( upperOnly ) {
+		// Keep the leg animation state and main movement state out of an upper-channel hold.
+		torsoAnim.GetStateThread( ).Clear( );
+		animator.SetFrame( ANIMCHANNEL_TORSO, animNum, frame );
+		return true;
+	}
 	animator.SetFrame( ANIMCHANNEL_TORSO, animNum, frame );
 	SetAnimState( ANIMCHANNEL_LEGS, "Wait_Frame" );
 	SetAnimState( ANIMCHANNEL_TORSO, "Torso_ScriptedAnim" );
@@ -982,7 +998,7 @@ void idAI::Event_JKXHoldAnim( ) {
 	}
 	SetState( "Wait_ScriptedDone" );
 	PostState( "State_ScriptedStop" );
-	idThread::ReturnInt( 1 );
+	return true;
 }
 
 void idAI::Event_JKXPlayAnim( const char *clip ) {

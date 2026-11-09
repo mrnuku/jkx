@@ -1218,6 +1218,8 @@ private:
 	void Event_JKXPlayUpperAnim( const char *clip );
 	bool PlayJKXAnimation( const char *clip, bool upperOnly );
 	void Event_JKXHoldAnim( );
+	void Event_JKXHoldUpperAnim( );
+	bool HoldJKXAnimation( bool upperOnly );
 	void Event_JKXStartNavGoal( const char *goalName );
 	void Event_JKXNavGoalStatus( const char *goalName );
 	void					Event_ScriptedMove					( idEntity* destEnt, float minDist, bool endWithIdle );
