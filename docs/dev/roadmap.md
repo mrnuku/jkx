@@ -2255,6 +2255,9 @@ area meshes are outside the current import path.
   retail final cinematics now pass loop structure validation. Bounded literal
   loops yield between iterations, and persistent loops require an affected
   entity owner. The Release translator emitted both retail skip scripts.
+  The native torso-only hold retains the upper pose without cancelling
+  scripted movement. A Release fixture confirmed the held hand pose, continued
+  movement after a torso hold, and replacement by a new upper animation.
   The full cinematics and their runtime presentation remain open.
   The five Base coolant volumes share the authored `c_hurt` alias. A Release
   fixture verified three health damage per tick, the one-second cooldown,

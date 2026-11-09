@@ -745,12 +745,14 @@ static const char *ReadCameraBegin( const icarusView_t &script, int offset, int 
 	return tag;
 }
 
-static bool IsIndefiniteAnimationHold( const icarusView_t &script, const icarusInstruction_t &instruction ) {
+static bool IsIndefiniteAnimationHold( const icarusView_t &script, const icarusInstruction_t &instruction,
+									   bool upperOnly = false ) {
 	icarusMember_t field;
 	icarusMember_t duration;
 	return instruction.opcode == ICARUS_SET && instruction.flags == 0 && instruction.memberCount == 2 &&
 		   script.ReadMember( instruction, 0, field ) && field.Text( ) != NULL &&
-		   AsciiEqual( field.Text( ), "set_anim_holdtime_both" ) && script.ReadMember( instruction, 1, duration ) &&
+		   AsciiEqual( field.Text( ), upperOnly ? "set_anim_holdtime_upper" : "set_anim_holdtime_both" ) &&
+		   script.ReadMember( instruction, 1, duration ) &&
 		   ( ( duration.Text( ) != NULL && strcmp( duration.Text( ), "-1" ) == 0 ) ||
 			 ( duration.type == 6 && ReadU32( duration.data ) == 0xbf800000u ) );
 }
@@ -769,8 +771,10 @@ static const char *BodyClip( const icarusView_t &script, const icarusInstruction
 
 static bool FormatAnimation( const icarusView_t &script, const icarusInstruction_t &instruction, char ( &line )[ 384 ],
 							 bool taskBody ) {
-	if ( IsIndefiniteAnimationHold( script, instruction ) ) {
-		idStr::snPrintf( line, sizeof( line ), "\tif ( !owner.jkxHoldAnim() ) { return%s; }\n", taskBody ? " 0" : "" );
+	const bool upperHold = IsIndefiniteAnimationHold( script, instruction, true );
+	if ( upperHold || IsIndefiniteAnimationHold( script, instruction ) ) {
+		idStr::snPrintf( line, sizeof( line ), "\tif ( !owner.%s() ) { return%s; }\n",
+						 upperHold ? "jkxHoldUpperAnim" : "jkxHoldAnim", taskBody ? " 0" : "" );
 		return true;
 	}
 	const char *upperClip = BodyClip( script, instruction, true );
@@ -1602,6 +1606,7 @@ static bool WriteIcarusLinkedScript( const icarusView_t &script, const char *ste
 					   "scriptEvent float jkxPlayAnim( string clip );\n"
 					   "scriptEvent float jkxPlayUpperAnim( string clip );\n"
 					   "scriptEvent float jkxHoldAnim();\n"
+					   "scriptEvent float jkxHoldUpperAnim();\n"
 					   "scriptEvent float scriptedDone();\n"
 					   "void jkxIcarusPlayAndHold( entity actor, string clip ) {\n"
 					   "\tif ( !actor || !actor.jkxPlayAnim( clip ) ) { return; }\n"
