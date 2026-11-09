@@ -4040,6 +4040,26 @@ static void TestIcarusRoff( ) {
 		   "ICARUS accepted an unsupported ROFF dependency" );
 }
 
+static void TestIcarusLiteralMoverZOffset( ) {
+	unsigned char bytes[ 128 ] = { 'I', 'B', 'I', 0, 0xc3, 0xf5, 0xc8, 0x3f };
+	int			  offset	   = AddIcarusLoopFixtureBlock( bytes, 8, 26, 2 );
+	offset					   = AddCameraFixtureText( bytes, offset, "SET_Z_OFFSET" );
+	const int valueOffset	   = offset;
+	offset					   = AddIcarusLoopFixtureNumber( bytes, offset, -128.0f );
+	icarusView_t		view;
+	icarusTranslation_t result;
+	testFile_t			file;
+	Check( view.Open( bytes, offset ) && WriteIcarusScript( view, "literal_z", &file, result ),
+		   "literal SET_Z_OFFSET translates" );
+	file.bytes.Append( 0 );
+	Check( strstr( reinterpret_cast<const char *>( file.bytes.Ptr( ) ), "owner.jkxSetMoverZOffset( -128." ) != NULL,
+		   "literal SET_Z_OFFSET lowers to the native mover event" );
+	AddIcarusLoopFixtureNumber( bytes, valueOffset, -4097.0f );
+	Check( view.Open( bytes, offset ) && !WriteIcarusScript( view, "literal_z", NULL, result ) && result.offset == 8 &&
+			   result.opcode == 26,
+		   "out-of-bounds literal Z offset is rejected" );
+}
+
 static void TestIcarusView( ) {
 	const unsigned char bytes[] = {
 		73, 66, 73, 0,	 195, 245, 200, 63, 32,	 0,	  0,   0,  1,	0,	 0,	  0,   0, 4, 0, 0, 0, 9,
@@ -4407,6 +4427,7 @@ int main( int argc, char **argv ) {
 	TestRoffClip( );
 	TestIcarusCinematicHandProps( );
 	TestIcarusRoff( );
+	TestIcarusLiteralMoverZOffset( );
 	TestIcarusView( );
 	TestIcarusSourceParmSets( );
 	TestIcarusCameraShake( );
