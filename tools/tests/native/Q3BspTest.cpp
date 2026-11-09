@@ -3336,6 +3336,46 @@ static void TestIcarusCameraShake( ) {
 		   "ICARUS accepted a negative camera shake duration" );
 }
 
+static void TestIcarusCinematicActorDimensions( ) {
+	unsigned char bytes[ 384 ] = { 73, 66, 73, 0, 195, 245, 200, 63 };
+	int			  offset	   = AddIcarusLoopFixtureBlock( bytes, 8, 26, 2 );
+	offset					   = AddCameraFixtureText( bytes, offset, "SET_WALKSPEED" );
+	const int walkOperand	   = offset;
+	offset					   = AddCameraFixtureText( bytes, offset, "40" );
+	offset					   = AddIcarusLoopFixtureBlock( bytes, offset, 26, 2 );
+	offset					   = AddCameraFixtureText( bytes, offset, "SET_RUNSPEED" );
+	offset					   = AddCameraFixtureText( bytes, offset, "55" );
+	const int width			   = offset;
+	offset					   = AddIcarusLoopFixtureBlock( bytes, offset, 26, 2 );
+	offset					   = AddCameraFixtureText( bytes, offset, "SET_WIDTH" );
+	offset					   = AddIcarusLoopFixtureNumber( bytes, offset, 16.0f );
+
+	icarusView_t		view;
+	icarusTranslation_t translation;
+	testFile_t			output;
+	Check( view.Open( bytes, offset ) && WriteIcarusScript( view, "cinematic_dimensions", &output, translation ) &&
+			   translation.instructions == 3,
+		   "ICARUS rejected cinematic actor dimensions or string speeds" );
+	output.bytes.Append( 0 );
+	const char *script = reinterpret_cast<const char *>( output.bytes.Ptr( ) );
+	const char *walk   = strstr( script, "owner.jkxSetActor( \"SET_WALKSPEED\", 40 )" );
+	const char *run	   = strstr( script, "owner.jkxSetActor( \"SET_RUNSPEED\", 55 )" );
+	const char *box	   = strstr( script, "owner.jkxSetActor( \"SET_WIDTH\", 16 )" );
+	Check( walk != NULL && run != NULL && box != NULL && walk < run && run < box,
+		   "ICARUS lost authored actor values or ordering" );
+	PutFloat( bytes + offset - 4, 16.5f );
+	testFile_t badWidth;
+	Check( view.Open( bytes, offset ) && !WriteIcarusScript( view, "cinematic_dimensions", &badWidth, translation ) &&
+			   translation.offset == width && translation.opcode == 26,
+		   "ICARUS accepted a fractional actor half-width" );
+	PutFloat( bytes + offset - 4, 16.0f );
+	bytes[ walkOperand + 9 ] = 'x';
+	testFile_t badSpeed;
+	Check( view.Open( bytes, offset ) && !WriteIcarusScript( view, "cinematic_dimensions", &badSpeed, translation ) &&
+			   translation.offset == 8 && translation.opcode == 26,
+		   "ICARUS accepted a partially numeric actor speed" );
+}
+
 static void TestIcarusCameraFollow( ) {
 	unsigned char bytes[ 320 ] = { 73, 66, 73, 0, 195, 245, 200, 63 };
 	int			  offset	   = AddIcarusLoopFixtureBlock( bytes, 8, 26, 2 );
@@ -4063,6 +4103,7 @@ int main( int argc, char **argv ) {
 	TestIcarusEnemy( );
 	TestIcarusMoveTagParameter( );
 	TestIcarusMouseEvents( );
+	TestIcarusCinematicActorDimensions( );
 	TestIcarusViewTarget( );
 	TestIcarusNamedNavGoal( );
 	TestIcarusYaw( );

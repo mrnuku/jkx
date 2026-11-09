@@ -1157,6 +1157,47 @@ void idAI::Event_JKXSetEnemy( const char *target ) {
 	idThread::ReturnInt( 1 );
 }
 
+bool idAI::SetJKXActorWidth( float halfWidth ) {
+	if ( !cinematic || GetPhysics( ) != &physicsObj || !( halfWidth >= 1.0f && halfWidth <= 128.0f ) ||
+		 halfWidth != float( int( halfWidth ) ) ) {
+		return false;
+	}
+	idClipModel *clip = physicsObj.GetClipModel( );
+	if ( clip == NULL || !clip->IsTraceModel( ) ) {
+		return false;
+	}
+	const idBounds oldBounds = clip->GetBounds( );
+	idBounds	   bounds	 = oldBounds;
+	bounds[ 0 ].x			 = -halfWidth;
+	bounds[ 0 ].y			 = -halfWidth;
+	bounds[ 1 ].x			 = halfWidth;
+	bounds[ 1 ].y			 = halfWidth;
+	const bool box			 = clip->GetTraceModel( )->type == TRM_BOX;
+	if ( box && bounds == oldBounds ) {
+		return true;
+	}
+	const idTraceModel shape( bounds );
+	const bool		   expands = !box || bounds[ 0 ].x < oldBounds[ 0 ].x || bounds[ 0 ].y < oldBounds[ 0 ].y ||
+								 bounds[ 1 ].x > oldBounds[ 1 ].x || bounds[ 1 ].y > oldBounds[ 1 ].y;
+	const bool		   linked  = clip->IsLinked( );
+	if ( expands && linked && clip->IsEnabled( ) && clip->GetContents( ) != 0 ) {
+		const idClipModel proposed( shape );
+		if ( gameLocal.Contents( this, clip->GetOrigin( ), &proposed, clip->GetAxis( ), physicsObj.GetClipMask( ),
+								 this ) != 0 ) {
+			gameLocal.Warning( "JKX_ACTOR_WIDTH_BLOCKED on '%s' (half-width %g)", GetName( ), halfWidth );
+			return false;
+		}
+	}
+	// Replace only the movement hull shape. Preserve origin, height, contents,
+	// owner, enabled/link state and the SDK's separate combat hit models.
+	clip->Unlink( );
+	clip->LoadModel( shape, NULL );
+	if ( linked ) {
+		clip->Link( );
+	}
+	return true;
+}
+
 void idAI::Event_JKXSetActor( const char *field, float value ) {
 	if ( gameLocal.world == NULL || gameLocal.isMultiplayer || aifl.dead ||
 		 idStr::Icmp( gameLocal.world->spawnArgs.GetString( "jkx_title" ), "jk2" ) != 0 ) {
@@ -1169,6 +1210,16 @@ void idAI::Event_JKXSetActor( const char *field, float value ) {
 			return;
 		}
 		Event_SetHealth( value );
+	} else if ( idStr::Icmp( field, "SET_WIDTH" ) == 0 ) {
+		idThread::ReturnInt( SetJKXActorWidth( value ) ? 1 : 0 );
+		return;
+	} else if ( idStr::Icmp( field, "SET_WALKSPEED" ) == 0 || idStr::Icmp( field, "SET_RUNSPEED" ) == 0 ) {
+		if ( !cinematic || !( value >= 0.0f && value <= 2000.0f ) ) {
+			idThread::ReturnInt( 0 );
+			return;
+		}
+		const bool running = idStr::Icmp( field, "SET_RUNSPEED" ) == 0;
+		spawnArgs.SetFloat( running ? "jkx_script_run_speed" : "jkx_script_walk_speed", value );
 	} else if ( idStr::Icmp( field, "SET_AIM" ) == 0 ) {
 		if ( !( value >= 1.0f && value < 6.0f ) ) {
 			idThread::ReturnInt( 0 );
