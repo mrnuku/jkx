@@ -1818,6 +1818,14 @@ profiles where appropriate; no wholesale merge or unmeasured lighting reset.
   most often AFFECT (39) and SET (36) in Post, and SOUND (24), AFFECT (12)
   and SET (10) in Base's own script directory. The audit logs the file,
   opcode and byte offset for each blocker without writing script output.
+  The closure audit also resolves literal SOUND samples through the retail
+  archives, trying WAV before MP3 after stripping the authored extension.
+  Post resolved 124 of 125 references and Base resolved all 73. Across
+  both closures, 192 references resolve to MP3 and five to WAV. Post's
+  `code_sound` requests `switch2.wav` and resolves to the shipped MP3.
+  The literal `sound/chars/st3/misc/30st3047.mp3` in `all_clear` remains
+  unresolved. Native sample conversion, playback and voice-task completion
+  remain open.
   `q3Convert icarus-translate` now emits native functions for straight-line
   literal USE and PRINT, and numeric or literal randomized WAIT. It rejects
   unsupported instructions before promoting output. Windows Release translated

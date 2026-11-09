@@ -1956,6 +1956,18 @@ static bool EnqueueIcarus( const char *value, const char *parent, int index, idL
 	return true;
 }
 
+static bool ResolveIcarusSound( const assetSet_t &assets, const char *sample, assetReference_t &reference ) {
+	char normalized[ 512 ];
+	if ( !archiveView_t::Normalize( sample, normalized ) || idStr::Cmpn( normalized, "sound/", 6 ) != 0 ) {
+		return false;
+	}
+	idStr path( normalized );
+	path.StripFileExtension( );
+	const idStr wave = path + ".wav";
+	const idStr mp3	 = path + ".mp3";
+	return assets.Find( wave, reference ) || assets.Find( mp3, reference );
+}
+
 static void IcarusMapInfo( const char *base, const char *member ) {
 	bspSettings_t  limits;
 	const uint64_t scratch = uint64_t( 4096 + 16 ) * sizeof( icarusPath_t ) + icarusView_t::MAX_BYTES + 65536;
@@ -2015,6 +2027,8 @@ static void IcarusMapInfo( const char *base, const char *member ) {
 	int					  decoded	  = 0;
 	int					  dynamicRuns = 0;
 	int					  translatable = 0;
+	int					  soundReferences = 0;
+	int					  resolvedSounds  = 0;
 	uint64_t			  blocks	  = 0;
 	idList<unsigned char> bytes;
 	for ( int i = 0; i < scripts.Num( ); ++i ) {
@@ -2054,6 +2068,20 @@ static void IcarusMapInfo( const char *base, const char *member ) {
 		int					offset = icarusView_t::FIRST_INSTRUCTION;
 		icarusInstruction_t instruction;
 		while ( view.ReadInstruction( offset, instruction ) ) {
+			if ( instruction.opcode == 20 ) {
+				++soundReferences;
+				icarusMember_t	 channel;
+				icarusMember_t	 sample;
+				assetReference_t sound;
+				if ( instruction.memberCount == 2 && view.ReadMember( instruction, 0, channel ) &&
+					 view.ReadMember( instruction, 1, sample ) && channel.Text( ) != NULL &&
+					 ResolveIcarusSound( assets, sample.Text( ), sound ) ) {
+					++resolvedSounds;
+					common->Printf( "q3Convert: ICARUS sound %s:%d -> %s\n", script.name, offset, sound.name );
+				} else {
+					common->Warning( "q3Convert: unresolved ICARUS SOUND in '%s' at byte %d", script.name, offset );
+				}
+			}
 			const char *dependency = view.LiteralDependency( instruction );
 			if ( dependency != NULL ) {
 				if ( !EnqueueIcarus( dependency, script.name, offset, scripts, work ) ) {
@@ -2070,6 +2098,8 @@ static void IcarusMapInfo( const char *base, const char *member ) {
 					"%d invalid, %d unresolved RUN instructions, %d translatable, %d blocked\n",
 					member, roots, decoded, static_cast<unsigned long long>( blocks ), missing, invalid, dynamicRuns,
 					translatable, decoded - translatable );
+	common->Printf( "q3Convert: ICARUS sounds '%s': %d resolved, %d unresolved\n", member, resolvedSounds,
+					soundReferences - resolvedSounds );
 }
 
 static void IcarusTranslate( const char *base, const char *member, const char *stem ) {

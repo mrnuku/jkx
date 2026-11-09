@@ -194,6 +194,9 @@ def main() -> int:
             raise AssertionError(f"Incorrect translation accounting for {map_name}")
     if "ICARUS translation blocker 'scripts/kejim_base/crystals_down.ibi' (opcode 26 at byte 8)" not in translation_log:
         raise AssertionError("Closure audit did not identify the crystals-down translation blocker")
+    if ("ICARUS sound scripts/kejim_post/code_sound.ibi:8 -> sound/movers/switches/switch2.mp3"
+            not in translation_log):
+        raise AssertionError("Closure audit did not resolve the retail WAV reference to its MP3 sample")
     if "crystals_down.ibi' (opcode 26 at byte 8)" not in translation_log:
         raise AssertionError("Unsupported retail script lacked its expected diagnostic")
     if (scripts / "q3_icarus_crystals_down.script").exists():
