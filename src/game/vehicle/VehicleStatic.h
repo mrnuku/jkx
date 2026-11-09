@@ -38,6 +38,7 @@ public:
 
 	void Spawn( );
 	int AddDriver( int position, idActor *driver ) override;
+	void SetInput( int position, const usercmd_t &cmd, const idAngles &angles ) override;
 	void GetEyePosition( int position, idVec3 &origin, idMat3 &axis ) override;
 
 private:

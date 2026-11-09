@@ -8943,6 +8943,7 @@ bool idPlayer::UpdateBenchmarkViewSweep( void ) {
 void idPlayer::UpdateViewAngles( void ) {
 	int i;
 	idAngles delta;
+	const idAngles previous = viewAngles;
 
 	// openQ4 VR: the weapon hand moves the wheel's cursor, and holding the view
 	// still against it would turn the tracked world with the hand instead
@@ -9008,6 +9009,18 @@ void idPlayer::UpdateViewAngles( void ) {
 			// don't let the player look up more than 89 degrees
 			viewAngles.pitch = pm_minviewpitch.GetFloat();
 		}
+	}
+
+	const rvVehicle *mounted = vehicleController.GetVehicle( );
+	if ( mounted != NULL && mounted->IsType( rvJKXEmplaced::Type ) && IsJK2ForceWorld( ) ) {
+		const float maximumTurn = 360.0f * MS2SEC( gameLocal.GetMSec( ) );
+		const float yawDelta	= idMath::AngleDelta( viewAngles.yaw, previous.yaw );
+		viewAngles.yaw =
+			idMath::AngleNormalize180( previous.yaw + idMath::ClampFloat( -maximumTurn, maximumTurn, yawDelta ) );
+		const float pitchDelta = idMath::ClampFloat( -35.0f, 30.0f, viewAngles.pitch ) - previous.pitch;
+		viewAngles.pitch	   = idMath::ClampFloat(
+			-35.0f, 30.0f, previous.pitch + idMath::ClampFloat( -maximumTurn, maximumTurn, pitchDelta ) );
+		viewAngles.roll = 0.0f;
 	}
 
 	UpdateBenchmarkViewSweep();
@@ -11102,7 +11115,11 @@ void idPlayer::Think( void ) {
 
 	}
 
-	if ( IsInVehicle ( ) ) {	
+	if ( IsInVehicle ( ) ) {
+		const rvVehicle *mounted = vehicleController.GetVehicle( );
+		if ( mounted != NULL && mounted->IsType( rvJKXEmplaced::Type ) && IsJK2ForceWorld( ) ) {
+			UpdateViewAngles( );
+		}
 		UpdateVRVehicleFrame();
 		vehicleController.SetInput ( usercmd, viewAngles );
 				

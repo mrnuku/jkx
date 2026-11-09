@@ -2021,6 +2021,11 @@ profiles where appropriate; no wholesale merge or unmeasured lighting reset.
   shutdown. The Windows Clang build dispatched seat-array deletion to a
   scalar deleting destructor. Single-player seats are now non-polymorphic
   values, and the same Release map exited cleanly with the chair present.
+  The mounted JK2 player now drives the camera and turret swivel from the
+  same rate-limited aim. An isolated Release fixture verified Use mounting,
+  a fixed pedestal under movement input, the downward pitch limit, and
+  jump exit. Camera and muzzle samples agreed within one simulation tick
+  while turning. Projectile firing and retail-route validation remain open.
   The guards and cinematic
   relay still do not resolve. The cinematic's 74 blocks and 17 nested
   scopes fit the revised bounded translator. The Release translator
