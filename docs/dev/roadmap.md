@@ -2382,8 +2382,13 @@ area meshes are outside the current import path.
   The bridge crate now exports as a native breakable with the retail bounds,
   health, explosion cue and splash damage. Its `t360` brush relay dispatches
   `od` to swap the paired brushes and start the authored bridge runner.
-  Native RBSP fixtures verify the crate and relay spawn arguments. Live fire,
-  bridge travel and officer-door approach remain separate runtime checks.
+  Native RBSP fixtures verify the crate and relay spawn arguments. The Release
+  retail export compiled with `shadowOpt 1` without a leak. After diagnostic
+  placement and weapon provisioning, blaster fire destroyed the crate and
+  cleared its collision. The paired brushes swapped, the bridge reached `mb1`,
+  and the officer door unlocked while remaining shut. A normal forward approach
+  then moved it up 112 units. The bridge script still reports an unresolved
+  `deac_locked_trigger2` target. The diagnostic does not qualify the full route.
   The generator's three player-only hazard volumes retain their authored damage
   and intervals. In a Release retail diagnostic, brush 238 removed 20 health.
   Attack left the switch alone, normal Use ran its authored shutdown, and the
