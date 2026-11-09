@@ -2110,7 +2110,11 @@ profiles where appropriate; no wholesale merge or unmeasured lighting reset.
   byte for byte, decodes the external score to 81.14 seconds of stereo PCM,
   and generates native material and sound declarations. The Release fixture
   verified rollback after a malformed overlay and preservation of an existing
-  bundle. Session playback and the authored video instructions remain open.
+  bundle. Native RoQ material stages can now hold the final frame and restart
+  after EOF. The Release OpenGL decoder fixture verified all 341 and 436
+  retail frames, including the audio-first bridge stream, and checked that
+  ordinary one-shot playback releases its image. Session playback and the
+  authored video instructions remain open.
   Cinematic actor binding, timed holds, general task joins,
   mid-move restoration and skip behavior remain open, as do
   full Post startup, bridge audio and mid-move saves.
