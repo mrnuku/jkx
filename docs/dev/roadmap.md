@@ -1757,6 +1757,13 @@ controls in their owning converter/engine/mod components. Retain source identity
 and each original qualification limitation. Carry experimental choices as explicit
 profiles where appropriate; no wholesale merge or unmeasured lighting reset.
 
+The native converter can inspect Raven's original light grid with `q3Convert
+grid-info <BSP> <x> <y> <z>`. It reports raw time-zero ambient and direct RGB
+and valid interpolation weight. The native fixture covers palette indirection,
+light styles, sparse cells, and resource limits. Source-grid inspection is
+read-only and independent of native rebakes. The optional ambient writer
+remains open.
+
 - [x] **JKX-R01 - P1, formatting foundation.** Derive a clang-format profile
   from legacy id/Raven code, record explicit-type and expanded-statement rules
   in AGENTS.md, and supply a small before/after specimen. Qualified with

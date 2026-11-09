@@ -4,6 +4,7 @@
 #include "Q3Map.h"
 #include "Q3Proc.h"
 #include "Q3Lights.h"
+#include "Q3SourceGrid.h"
 #include "Q3Icarus.h"
 #include "Q3Skeletal.h"
 #include "Q3Archive.h"
@@ -3855,6 +3856,7 @@ void Convert_f( const idCmdArgs &args ) {
 	const bool extract	 = idStr::Icmp( args.Argv( 1 ), "extract" ) == 0;
 	const bool fogInfo	  = idStr::Icmp( args.Argv( 1 ), "fog-info" ) == 0;
 	const bool lightsInfo = idStr::Icmp( args.Argv( 1 ), "lights-info" ) == 0;
+	const bool gridInfo	   = idStr::Icmp( args.Argv( 1 ), "grid-info" ) == 0;
 	const int  argc		  = args.Argc( );
 	const bool areaTrim	   = scene && argc >= 9 && idStr::Icmp( args.Argv( argc - 3 ), "trim-area-sides" ) == 0;
 	const int  areaArgc	   = areaTrim ? argc - 3 : argc;
@@ -3875,7 +3877,7 @@ void Convert_f( const idCmdArgs &args ) {
 	const bool trimSpots	= trimBoth || ( trimOption && idStr::Icmp( args.Argv( 6 ), "trim-spots" ) == 0 );
 	const bool validArgs = trimPoints || trimSpots || ( ( modelOnly || collision || scene || extract ) && argc == 5 ) ||
 						   ( scene && ( sceneArgc == 6 || ( sceneArgc == 7 && emitSurfaces ) ) ) ||
-						   ( lightsInfo && argc == 3 ) || ( fogInfo && argc == 4 );
+						   ( lightsInfo && argc == 3 ) || ( fogInfo && argc == 4 ) || ( gridInfo && argc == 6 );
 	if ( !validArgs ) {
 		common->Printf( "q3Convert model|collision|scene <OS BSP path> <model index> <output stem>\n" );
 		common->Printf( "q3Convert scene <OS BSP path> <model index> <output stem> <retail base directory> "
@@ -3901,6 +3903,7 @@ void Convert_f( const idCmdArgs &args ) {
 		common->Printf( "q3Convert icarus-info <retail base directory> <logical IBI member>\n" );
 		common->Printf( "q3Convert icarus-translate <retail base directory> <logical IBI member> <output stem>\n" );
 		common->Printf( "q3Convert lights-info <OS BSP path>\n" );
+		common->Printf( "q3Convert grid-info <OS BSP path> <x> <y> <z>\n" );
 		common->Printf( "q3Convert proc-area <OS PROC path> <native map geometry CRC> <x> <y> <z>\n" );
 		common->Printf( "q3Convert fog-info <OS BSP path> <fog index>\n" );
 		common->Printf(
@@ -3909,7 +3912,7 @@ void Convert_f( const idCmdArgs &args ) {
 			"Writes q3convert assets under fs_savepath; source materials and gameplay require conversion.\n" );
 		return;
 	}
-	if ( !lightsInfo && !fogInfo && !idGameDirPolicy::IsPortableSegment( args.Argv( 4 ) ) ) {
+	if ( !lightsInfo && !fogInfo && !gridInfo && !idGameDirPolicy::IsPortableSegment( args.Argv( 4 ) ) ) {
 		common->Warning( "q3Convert: output stem must be one portable filename segment" );
 		return;
 	}
@@ -3947,6 +3950,40 @@ void Convert_f( const idCmdArgs &args ) {
 	if ( !bsp.Open( bytes.Ptr( ), bytes.Num( ), settings.geometry.limits ) ) {
 		common->Warning( "q3Convert: %s (lump %d, record %d)", bspView_t::ErrorText( bsp.Diagnostic( ).error ),
 						 bsp.Diagnostic( ).lump, bsp.Diagnostic( ).record );
+		return;
+	}
+	if ( gridInfo ) {
+		double point[ 3 ];
+		for ( int axis = 0; axis < 3; ++axis ) {
+			const char *coordinate = args.Argv( axis + 3 );
+			char	   *end;
+			point[ axis ] = strtod( coordinate, &end );
+			if ( end == coordinate || *end != '\0' ) {
+				common->Warning( "q3Convert: expected finite source grid coordinates" );
+				return;
+			}
+		}
+		entityView_t	   entities;
+		sourceGridView_t   grid;
+		sourceGridSample_t sample;
+		uint64_t		   remainingWork = settings.geometry.limits.maximumReferences;
+		if ( !entities.Open( bsp ) || !grid.Open( bsp, entities, settings.geometry.limits, remainingWork ) ) {
+			common->Warning( "q3Convert: source grid decode failed (entity error %d, grid error %d)",
+							 int( entities.Diagnostic( ).error ), int( grid.Error( ) ) );
+			return;
+		}
+		if ( !grid.Sample( point, sample ) ) {
+			common->Warning( "q3Convert: cannot sample source grid at the supplied coordinates" );
+			return;
+		}
+		const sourceGridLayout_t &layout = grid.Layout( );
+		common->Printf( "q3Convert: source grid %d %d %d origin (%g %g %g) spacing (%g %g %g)\n",
+						layout.dimensions[ 0 ], layout.dimensions[ 1 ], layout.dimensions[ 2 ], layout.origin[ 0 ],
+						layout.origin[ 1 ], layout.origin[ 2 ], double( layout.spacing[ 0 ] ),
+						double( layout.spacing[ 1 ] ), double( layout.spacing[ 2 ] ) );
+		common->Printf( "q3Convert: source grid raw ambient (%.9f %.9f %.9f) direct (%.9f %.9f %.9f) weight %.9f\n",
+						sample.ambient[ 0 ], sample.ambient[ 1 ], sample.ambient[ 2 ], sample.direct[ 0 ],
+						sample.direct[ 1 ], sample.direct[ 2 ], sample.validWeight );
 		return;
 	}
 	if ( fogInfo ) {

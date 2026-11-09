@@ -1,4 +1,5 @@
 #include "src/tools/q3converter/Q3Bsp.h"
+#include "src/tools/q3converter/Q3SourceGrid.h"
 #include "src/tools/q3converter/Q3Proc.h"
 #include "src/tools/q3converter/Q3Geometry.h"
 #include "src/tools/q3converter/Q3Lwo.h"
@@ -10,6 +11,7 @@
 #include "src/tools/q3converter/Q3Shader.h"
 #include "src/tools/q3converter/Q3Surface.h"
 #include "src/tools/q3converter/RavenFlags.h"
+#include <math.h>
 
 using namespace q3converter;
 
@@ -1553,6 +1555,130 @@ static void TestAmbientLight( ) {
 	}
 }
 
+static void TestSourceGrid( ) {
+	fixture_t  fixture;
+	const char text[] = "{\"classname\" \"worldspawn\" \"gridsize\" \"10 10 20\" "
+						"\"ls_2r\" \"sz\" \"ls_2g\" \"az\" \"ls_2b\" \"zz\"}";
+	memcpy( fixture.Allocate( LUMP_ENTITIES, sizeof( text ) ), text, sizeof( text ) );
+	unsigned char *model = fixture.lumps[ LUMP_MODELS ].Ptr( );
+	PutFloat( model, 1 );
+	PutFloat( model + 4, -5 );
+	PutFloat( model + 12, 20 );
+	PutFloat( model + 16, 10 );
+
+	const int	   recordCount = 258;
+	unsigned char *palette	   = fixture.Allocate( LUMP_LIGHT_GRID, recordCount * 30 );
+	for ( int i = 0; i < recordCount; ++i ) {
+		memset( palette + i * 30 + 24, 255, 4 );
+	}
+	palette[ 2 * 30 + 24 ] = 0; // Valid black cell.
+	unsigned char *styled  = palette + 257 * 30;
+	for ( int slot = 0; slot < 2; ++slot ) {
+		for ( int channel = 0; channel < 3; ++channel ) {
+			styled[ slot * 3 + channel ]	  = static_cast<unsigned char>( 51 * ( channel + 1 ) );
+			styled[ 12 + slot * 3 + channel ] = static_cast<unsigned char>( 25 * ( channel + 1 ) );
+		}
+	}
+	styled[ 24 ]					  = 0;
+	styled[ 25 ]					  = 2;
+	unsigned char *indices			  = fixture.Allocate( LUMP_LIGHT_ARRAY, 8 );
+	indices[ 0 ]					  = 1;
+	indices[ 1 ]					  = 1;
+	indices[ 4 ]					  = 1;
+	indices[ 5 ]					  = 1;
+	indices[ 6 ]					  = 2;
+	const idList<unsigned char> bytes = fixture.Build( );
+	bspView_t					bsp;
+	entityView_t				entities;
+	if ( !bsp.Open( bytes.Ptr( ), bytes.Num( ) ) || !entities.Open( bsp ) ) {
+		Check( false, "source grid fixture BSP failed to open" );
+		return;
+	}
+	bspSettings_t	 limits;
+	uint64_t		 work = 10000;
+	sourceGridView_t grid;
+	Check( grid.Open( bsp, entities, limits, work ) && grid.Error( ) == SOURCE_GRID_OK &&
+			   grid.Layout( ).cellCount == 4 && grid.Layout( ).dimensions[ 0 ] == 2 &&
+			   grid.Layout( ).dimensions[ 1 ] == 2 && grid.Layout( ).dimensions[ 2 ] == 1 &&
+			   grid.Layout( ).origin[ 0 ] == 10 && grid.Layout( ).origin[ 1 ] == 0 &&
+			   grid.Layout( ).spacing[ 2 ] == 20 && work < 10000,
+		   "source grid layout or work accounting changed" );
+	sourceGridCell_t cell;
+	Check( grid.ReadCell( 0, cell ) && cell.ambient[ 1 ][ 2 ] == 153 && cell.styles[ 1 ] == 2 &&
+			   grid.ReadCell( 2, cell ) && cell.direct[ 1 ][ 2 ] == 75 && !grid.ReadCell( 4, cell ),
+		   "source grid lost 16-bit shared palette indirection" );
+	sourceGridSample_t sample;
+	const double	   origin[ 3 ]	= { 10, 0, 0 };
+	const double	   middle[ 3 ]	= { 15, 5, 0 };
+	const double	   missing[ 3 ] = { 20, 0, 0 };
+	const double	   black[ 3 ]	= { 20, 10, 0 };
+	const double	   clamped[ 3 ] = { -100, -50, 200 };
+	const double	   styledRed	= 1 + 183.0 / 255;
+	Check( grid.Sample( origin, sample ) && sample.validWeight == 1 && sample.direction[ 2 ] == 1 &&
+			   fabs( sample.ambient[ 0 ] - 0.2 * styledRed ) < 1e-8 && fabs( sample.ambient[ 1 ] - 0.4 ) < 1e-12 &&
+			   fabs( sample.ambient[ 2 ] - 1.2 ) < 1e-12 && fabs( sample.direct[ 0 ] - 25 * styledRed / 255 ) < 1e-8,
+		   "source grid did not preserve styles, channel scale or ambient/direct separation" );
+	Check( grid.Sample( middle, sample ) && sample.validWeight == 0.75 &&
+			   fabs( sample.ambient[ 0 ] - 0.4 * styledRed / 3 ) < 1e-8 &&
+			   fabs( sample.direct[ 0 ] - 50 * styledRed / 765 ) < 1e-8,
+		   "source grid did not renormalize across a sparse two-axis neighborhood" );
+	Check( grid.Sample( missing, sample ) && sample.validWeight == 0 && sample.ambient[ 0 ] == 0 &&
+			   grid.Sample( black, sample ) && sample.validWeight == 1 && sample.ambient[ 0 ] == 0,
+		   "source grid conflated missing and valid black cells" );
+	Check( grid.Sample( clamped, sample ) && sample.validWeight == 1 &&
+			   fabs( sample.ambient[ 0 ] - 0.2 * styledRed ) < 1e-8,
+		   "source grid edge clamping changed" );
+
+	work = 1;
+	Check( !grid.Open( bsp, entities, limits, work ) && grid.Error( ) == SOURCE_GRID_WORK_LIMIT &&
+			   !grid.Sample( origin, sample ),
+		   "source grid exposed a sample after budget failure" );
+	work			   = 10000;
+	limits.memoryLimit = 1;
+	Check( !grid.Open( bsp, entities, limits, work ) && grid.Error( ) == SOURCE_GRID_MEMORY_LIMIT,
+		   "source grid ignored its memory limit" );
+	limits			 = bspSettings_t( );
+	int cancelAfter	 = 1;
+	limits.cancelled = Cancel;
+	limits.context	 = &cancelAfter;
+	Check( !grid.Open( bsp, entities, limits, work ) && grid.Error( ) == SOURCE_GRID_CANCELLED,
+		   "source grid ignored cancellation" );
+	limits = bspSettings_t( );
+	PutFloat( model + 12, 30 );
+	const idList<unsigned char> mismatch = fixture.Build( );
+	Check( bsp.Open( mismatch.Ptr( ), mismatch.Num( ) ) && entities.Open( bsp ) &&
+			   !grid.Open( bsp, entities, limits, work ) && grid.Error( ) == SOURCE_GRID_BAD_LAYOUT,
+		   "source grid accepted a cell count inconsistent with world bounds" );
+	PutFloat( model + 12, 20 );
+	const char invalidStyle[] = "{\"classname\" \"worldspawn\" \"gridsize\" \"10 10 20\" "
+								"\"ls_2r\" \"z!\" \"ls_2g\" \"zz\" \"ls_2b\" \"zz\"}";
+	memcpy( fixture.Allocate( LUMP_ENTITIES, sizeof( invalidStyle ) ), invalidStyle, sizeof( invalidStyle ) );
+	const idList<unsigned char> malformed = fixture.Build( );
+	Check( bsp.Open( malformed.Ptr( ), malformed.Num( ) ) && entities.Open( bsp ) &&
+			   !grid.Open( bsp, entities, limits, work ) && grid.Error( ) == SOURCE_GRID_BAD_STYLE,
+		   "source grid accepted an invalid active light style" );
+	const char unequalStyle[] = "{\"classname\" \"worldspawn\" \"gridsize\" \"10 10 20\" \"ls_2r\" \"zz\"}";
+	memcpy( fixture.Allocate( LUMP_ENTITIES, sizeof( unequalStyle ) ), unequalStyle, sizeof( unequalStyle ) );
+	const idList<unsigned char> unequal = fixture.Build( );
+	Check( bsp.Open( unequal.Ptr( ), unequal.Num( ) ) && entities.Open( bsp ) &&
+			   !grid.Open( bsp, entities, limits, work ) && grid.Error( ) == SOURCE_GRID_BAD_STYLE,
+		   "source grid accepted RGB styles with unequal pattern lengths" );
+	const char defaultStyle[] = "{\"classname\" \"worldspawn\" \"gridsize\" \"10 10 20\"}";
+	memcpy( fixture.Allocate( LUMP_ENTITIES, sizeof( defaultStyle ) ), defaultStyle, sizeof( defaultStyle ) );
+	const idList<unsigned char> defaults = fixture.Build( );
+	work								 = 10000;
+	Check( bsp.Open( defaults.Ptr( ), defaults.Num( ) ) && entities.Open( bsp ) &&
+			   grid.Open( bsp, entities, limits, work ) && grid.Sample( origin, sample ) &&
+			   fabs( sample.ambient[ 0 ] - 0.2 ) < 1e-12 && fabs( sample.ambient[ 2 ] - 0.6 ) < 1e-12,
+		   "source grid did not apply Raven's default pulse at time zero" );
+	styled[ 25 ]							 = 254;
+	const idList<unsigned char> invalidIndex = fixture.Build( );
+	Check( bsp.Open( invalidIndex.Ptr( ), invalidIndex.Num( ) ) && entities.Open( bsp ) &&
+			   !grid.Open( bsp, entities, limits, work ) && grid.Error( ) == SOURCE_GRID_BAD_STYLE,
+		   "source grid accepted an out-of-range active style index" );
+}
+
+
 static void TestRetainedLights( ) {
 	const char *text =
 		"{\"classname\" \"worldspawn\" \"ls_2r\" \"a\" \"ls_2g\" \"gm\" \"ls_2b\" \"ma\"}\n"
@@ -2459,6 +2585,7 @@ int main( int argc, char **argv ) {
 	TestCinematicLookPoint( );
 	TestStructuralMap( );
 	TestEntities( );
+	TestSourceGrid( );
 	TestRetainedLights( );
 	TestAmbientLight( );
 	TestShaderRecords( );
