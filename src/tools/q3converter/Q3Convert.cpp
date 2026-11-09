@@ -963,7 +963,8 @@ static bool ExportMap( const bspView_t &bsp, const unsigned char *sourceBytes, i
 					   uint64_t remainingOutput = 512u * 1024u * 1024u, const mapFog_t *fogs = NULL, int fogCount = 0,
 					   const sunLight_t *suns = NULL, int sunCount = 0, const lightRaySettings_t *pointTrim = NULL,
 					   const lightRaySettings_t *spotTrim = NULL, const mapSurfaceLight_t *surfaceLights = NULL,
-					   int surfaceLightCount = 0, bool groupPoints = false, campaignRunners_t *campaign = NULL ) {
+					   int surfaceLightCount = 0, bool groupPoints = false, campaignRunners_t *campaign = NULL,
+					   const procAreaView_t *projectorAreas = NULL, uint32_t projectorMapCRC = 0 ) {
 	entitySettings_t entitySettings;
 	entitySettings.limits.maximumReferences = remainingWork;
 	if ( extraHeld >= entitySettings.limits.memoryLimit ) {
@@ -1014,6 +1015,7 @@ static bool ExportMap( const bspView_t &bsp, const unsigned char *sourceBytes, i
 		settings.retainedLights = &lights;
 		settings.pointTrim		= pointTrim;
 		settings.spotTrim		= spotTrim;
+		settings.projectorAreas = projectorAreas;
 	}
 	settings.entities	= &entities;
 	settings.surfaceSource = &bsp;
@@ -1052,7 +1054,8 @@ static bool ExportMap( const bspView_t &bsp, const unsigned char *sourceBytes, i
 	idStr	  pending[ 5 ];
 	const int count = campaign != NULL && campaign->script.Length( ) > 0 ? 5 : ( withModel ? 4 : 3 );
 	for ( int i = 0; i < count; ++i ) {
-		pending[ i ] = outputs[ i ] + ".pending";
+		pending[ i ] = i == 1 && projectorAreas != NULL ? idStr( "maps/" ) + base + "_area_pending.map"
+														: outputs[ i ] + ".pending";
 		if ( fileSystem->ReadFile( outputs[ i ], NULL ) >= 0 || fileSystem->ReadFile( pending[ i ], NULL ) >= 0 ) {
 			common->Warning( "q3Convert: output set already exists: %s", outputs[ i ].c_str( ) );
 			return false;
@@ -1119,6 +1122,18 @@ static bool ExportMap( const bspView_t &bsp, const unsigned char *sourceBytes, i
 			success = file->Sync( );
 		}
 	}
+	if ( success && projectorAreas != NULL ) {
+		idMapFile generated;
+		if ( !generated.Parse( pending[ 1 ], true ) ) {
+			common->Warning( "q3Convert: cannot parse pending native map for area verification: %s",
+							 pending[ 1 ].c_str( ) );
+			success = false;
+		} else if ( generated.GetGeometryCRC( ) != projectorMapCRC ) {
+			common->Warning( "q3Convert: generated map geometry does not match the native PROC (%u versus %u)",
+							 generated.GetGeometryCRC( ), projectorMapCRC );
+			success = false;
+		}
+	}
 	int promoted = 0;
 	for ( int i = 0; i < count && success; ++i ) {
 		success = fileSystem->PromoteFile( pending[ i ], outputs[ i ] );
@@ -1162,6 +1177,10 @@ static bool ExportMap( const bspView_t &bsp, const unsigned char *sourceBytes, i
 		common->Printf( "q3Convert: trimmed %d spotlights (%d tilted caps) with %llu world-brush rays\n",
 						mapReport.trimmedSpotlights, mapReport.tiltedSpotlights,
 						static_cast<unsigned long long>( mapReport.spotlightRays ) );
+	}
+	if ( projectorAreas != NULL ) {
+		common->Printf( "q3Convert: native areas shortened the sides of %d spotlights\n",
+						mapReport.areaTrimmedSpotlights );
 	}
 	if ( mapReport.structuralBrushes > 0 ) {
 		common->Printf( "q3Convert: reconstructed %d structural brushes from source BSP leaves\n",
@@ -1516,6 +1535,9 @@ static bool WriteSurfaceRamp( idFile &file, const mapSurfaceLight_t &light, bool
 	const double areaRadiusSquared = double( light.emittingArea ) / 3.141592653589793;
 	const double halfWidth		   = right.Length( );
 	const double halfHeight		   = up.Length( );
+	const idVec3 target( spot.target[ 0 ], spot.target[ 1 ], spot.target[ 2 ] );
+	const double centerRight = halfWidth > 0 ? double( target * right ) / halfWidth : 0;
+	const double centerUp	 = halfHeight > 0 ? double( target * up ) / halfHeight : 0;
 	byte		 row[ size * 3 ];
 	for ( int y = 0; y < rows; ++y ) {
 		if ( limits.cancelled != NULL && limits.cancelled( limits.context ) ) {
@@ -1527,8 +1549,8 @@ static bool WriteSurfaceRamp( idFile &file, const mapSurfaceLight_t &light, bool
 				const double u		  = ( x + 0.5 ) / size;
 				const double v		  = ( y + 0.5 ) / size;
 				const double dz		  = nearest + u * ( furthest - nearest );
-				const double dx		  = ( 2 * u - 1 ) * halfWidth;
-				const double dy		  = ( 2 * v - 1 ) * halfHeight;
+				const double dx		  = ( 2 * u - 1 ) * halfWidth + centerRight;
+				const double dy		  = ( 2 * v - 1 ) * halfHeight - centerUp;
 				const double response = depth
 											? areaRadiusSquared / ( areaRadiusSquared + dz * dz )
 											: pow( areaRadiusSquared / ( areaRadiusSquared + dx * dx + dy * dy ), 1.5 );
@@ -1576,8 +1598,8 @@ static bool ExportSurfaceRamps( const char *stem, const mapSurfaceLight_t &light
 
 static void ExportLitScene( const bspView_t &bsp, const unsigned char *bytes, int modelIndex, const char *stem,
 							const char *retailBase, const lightRaySettings_t *pointTrim,
-							const lightRaySettings_t *spotTrim, bool emitSurfaces, bool groupPoints,
-							bool emitRunners ) {
+							const lightRaySettings_t *spotTrim, bool emitSurfaces, bool groupPoints, bool emitRunners,
+							const char *projectorProc, uint32_t projectorMapCRC ) {
 	bspModel_t model;
 	if ( !bsp.ReadModel( modelIndex, model ) ) {
 		return;
@@ -1598,6 +1620,20 @@ static void ExportLitScene( const bspView_t &bsp, const unsigned char *bytes, in
 		return;
 	}
 	limits.memoryLimit -= size_t( baseHeld );
+	procAreaView_t projectorAreas;
+	if ( projectorProc != NULL ) {
+		idFileLocal			 file( fileSystem->OpenExplicitFileRead( projectorProc ) );
+		procAreaDiagnostic_t diagnostic;
+		if ( static_cast<idFile *>( file ) == NULL ||
+			 !ReadProcAreas( *file, projectorMapCRC, limits, projectorAreas, diagnostic ) ) {
+			common->Warning( "q3Convert: cannot use native PROC '%s' (error %d)", projectorProc,
+							 int( diagnostic.error ) );
+			return;
+		}
+		limits.memoryLimit -= size_t( projectorAreas.StorageBytes( ) );
+		limits.maximumReferences -= uint64_t( file->Length( ) ) + projectorAreas.NodeCount( );
+	}
+	int			   areaTrimmedSurfaces = 0;
 	const uint64_t initialWork = uint64_t( model.surfaceCount ) * 2 + uint64_t( shaderCount ) * 32;
 	if ( initialWork > limits.maximumReferences ) {
 		common->Warning( "q3Convert: scene material inventory exceeds work budget" );
@@ -1852,6 +1888,16 @@ static void ExportLitScene( const bspView_t &bsp, const unsigned char *bytes, in
 					break;
 				}
 			}
+			if ( projectorProc != NULL ) {
+				bool trimmed;
+				if ( !FitProjectorAreaSides( projectorAreas, geometry.limits, remainingWork, light.projector,
+											 trimmed ) ) {
+					common->Warning( "q3Convert: native area side fitting failed for surface %d", mesh.sourceSurface );
+					success = false;
+					break;
+				}
+				areaTrimmedSurfaces += trimmed ? 1 : 0;
+			}
 			if ( !ExportSurfaceRamps( stem, light, geometry.limits, owned, remainingOutput, remainingImageWork ) ) {
 				common->Warning( "q3Convert: surface attenuation output failed for surface %d", mesh.sourceSurface );
 				success = false;
@@ -1869,7 +1915,7 @@ static void ExportLitScene( const bspView_t &bsp, const unsigned char *bytes, in
 							  uint64_t( fogs.NumAllocated( ) ) * sizeof( mapFog_t ) +
 							  uint64_t( suns.NumAllocated( ) ) * sizeof( sunLight_t ) +
 							  uint64_t( surfaceLights.NumAllocated( ) ) * sizeof( mapSurfaceLight_t ) + 262144 +
-							  ( emitRunners ? RUNNER_SCRATCH_BYTES : 0 );
+							  ( emitRunners ? RUNNER_SCRATCH_BYTES : 0 ) + projectorAreas.StorageBytes( );
 		if ( uint64_t( owned.Num( ) ) > remainingWork ) {
 			success = false;
 		} else {
@@ -1877,7 +1923,8 @@ static void ExportLitScene( const bspView_t &bsp, const unsigned char *bytes, in
 			success =
 				ExportMap( bsp, bytes, modelIndex, stem, true, bindings.Ptr( ), bindings.Num( ), held, remainingWork,
 						   remainingOutput, fogs.Ptr( ), fogs.Num( ), suns.Ptr( ), suns.Num( ), pointTrim, spotTrim,
-						   surfaceLights.Ptr( ), surfaceLights.Num( ), groupPoints, emitRunners ? &campaign : NULL );
+						   surfaceLights.Ptr( ), surfaceLights.Num( ), groupPoints, emitRunners ? &campaign : NULL,
+						   projectorProc != NULL ? &projectorAreas : NULL, projectorMapCRC );
 		}
 	}
 	if ( !success ) {
@@ -1886,6 +1933,9 @@ static void ExportLitScene( const bspView_t &bsp, const unsigned char *bytes, in
 		}
 		common->Warning( "q3Convert: lit scene failed; generated dependencies from this invocation removed" );
 		return;
+	}
+	if ( projectorProc != NULL ) {
+		common->Printf( "q3Convert: native areas shortened the sides of %d surface lights\n", areaTrimmedSurfaces );
 	}
 	common->Printf( "q3Convert: lit scene bound %d native materials; visibility, lighting quality and campaign remain "
 					"unqualified\n",
@@ -2433,8 +2483,10 @@ void Convert_f( const idCmdArgs &args ) {
 	const bool fogInfo	  = idStr::Icmp( args.Argv( 1 ), "fog-info" ) == 0;
 	const bool lightsInfo = idStr::Icmp( args.Argv( 1 ), "lights-info" ) == 0;
 	const int  argc		  = args.Argc( );
-	const bool emitRunners = scene && argc >= 7 && idStr::Icmp( args.Argv( argc - 1 ), "jk2-runners" ) == 0;
-	const int  runnerArgc  = emitRunners ? argc - 1 : argc;
+	const bool areaTrim	   = scene && argc >= 9 && idStr::Icmp( args.Argv( argc - 3 ), "trim-area-sides" ) == 0;
+	const int  areaArgc	   = areaTrim ? argc - 3 : argc;
+	const bool emitRunners = scene && areaArgc >= 7 && idStr::Icmp( args.Argv( areaArgc - 1 ), "jk2-runners" ) == 0;
+	const int  runnerArgc  = emitRunners ? areaArgc - 1 : areaArgc;
 	const bool groupPoints =
 		scene && runnerArgc >= 7 && idStr::Icmp( args.Argv( runnerArgc - 1 ), "group-points" ) == 0;
 	const int  sceneArgc	= groupPoints ? runnerArgc - 1 : runnerArgc;
@@ -2451,7 +2503,7 @@ void Convert_f( const idCmdArgs &args ) {
 		common->Printf( "q3Convert model|collision|scene <OS BSP path> <model index> <output stem>\n" );
 		common->Printf( "q3Convert scene <OS BSP path> <model index> <output stem> <retail base directory> "
 						"[trim-points|trim-spots|trim-lights <spacing> <reference depth>] [surface-lights] "
-						"[group-points] [jk2-runners]\n" );
+						"[group-points] [jk2-runners] [trim-area-sides <OS PROC path> <map geometry CRC>]\n" );
 		common->Printf( "q3Convert extract <OS PK3 path> <logical member> <output stem>\n" );
 		common->Printf( "q3Convert shader-info <OS shader source path>\n" );
 		common->Printf( "q3Convert skeletal-clip <retail base directory> <GLM member> <GLA member> <output stem> <clip "
@@ -2588,8 +2640,20 @@ void Convert_f( const idCmdArgs &args ) {
 					return;
 				}
 			}
+			uint32_t projectorMapCRC = 0;
+			if ( areaTrim ) {
+				const char				*crc = args.Argv( argc - 1 );
+				char					*end;
+				const unsigned long long parsed = strtoull( crc, &end, 10 );
+				if ( model != 0 || *crc < '0' || *crc > '9' || *end != '\0' || parsed > UINT32_MAX ) {
+					common->Warning( "q3Convert: area side fitting requires model 0 and an unsigned map geometry CRC" );
+					return;
+				}
+				projectorMapCRC = uint32_t( parsed );
+			}
 			ExportLitScene( bsp, bytes.Ptr( ), model, args.Argv( 4 ), args.Argv( 5 ), trimPoints ? &trim : NULL,
-							trimSpots ? &trim : NULL, emitSurfaces, groupPoints, emitRunners );
+							trimSpots ? &trim : NULL, emitSurfaces, groupPoints, emitRunners,
+							areaTrim ? args.Argv( argc - 2 ) : NULL, projectorMapCRC );
 			return;
 		}
 		ExportMap( bsp, bytes.Ptr( ), model, args.Argv( 4 ), scene );

@@ -7,6 +7,7 @@ class idFile;
 
 namespace q3converter {
 class retainedLightSet_t;
+class procAreaView_t;
 struct ambientLight_t;
 struct sunLight_t;
 struct mapSurfaceLight_t;
@@ -63,6 +64,7 @@ struct mapSettings_t {
 	const sunLight_t		 *suns			  = NULL;
 	int						  sunCount		  = 0;
 	const lightRaySettings_t *pointTrim		  = NULL;
+	const procAreaView_t	 *projectorAreas	 = NULL;
 	const lightRaySettings_t *spotTrim		  = NULL;
 	const mapSurfaceLight_t	 *surfaceLights		= NULL;
 	int						  surfaceLightCount = 0;
@@ -98,6 +100,7 @@ struct mapReport_t {
 	int					 trimmedPointLights	 = 0;
 	uint64_t			 pointRays			 = 0;
 	int					 failedLightEntity	 = -1;
+	int					 areaTrimmedSpotlights = 0;
 	int					 trimmedSpotlights	 = 0;
 	int					 tiltedSpotlights	 = 0;
 	uint64_t			 spotlightRays		 = 0;

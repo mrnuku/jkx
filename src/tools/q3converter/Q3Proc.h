@@ -78,6 +78,10 @@ public:
 		return nodes.Num( );
 	}
 
+	uint64_t StorageBytes( ) const {
+		return uint64_t( nodes.NumAllocated( ) ) * sizeof( procAreaNode_t );
+	}
+
 private:
 	idList<procAreaNode_t> nodes;
 	int					   areaCount = 0;
