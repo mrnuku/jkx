@@ -473,6 +473,19 @@ static bool FormatActorSet( const icarusView_t &script, const icarusInstruction_
 	return true;
 }
 
+static bool FormatLookTarget( const icarusView_t &script, const icarusInstruction_t &instruction, const char *field,
+							  char ( &line )[ 384 ], bool taskBody ) {
+	icarusMember_t target;
+	if ( field == NULL || !AsciiEqual( field, "set_look_target" ) || instruction.memberCount != 2 ||
+		 !script.ReadMember( instruction, 1, target ) || !ScriptText( target.Text( ) ) ||
+		 target.Text( )[ 0 ] == '\0' ) {
+		return false;
+	}
+	idStr::snPrintf( line, sizeof( line ), "\tif ( !owner.jkxLookTarget( \"%s\" ) ) { return%s; }\n", target.Text( ),
+					 taskBody ? " 0" : "" );
+	return true;
+}
+
 static bool FormatObjective( const icarusView_t &script, const icarusInstruction_t &instruction, const char *field,
 							 char ( &line )[ 384 ], bool taskBody ) {
 	if ( field == NULL || instruction.memberCount != 2 ) {
@@ -727,6 +740,7 @@ static bool WriteIcarusBody( const icarusView_t &script, const char *stem, idFil
 			} else if ( !FormatActorSet( script, instruction, fieldName, line, taskBody ) &&
 						!FormatBrushSet( script, instruction, fieldName, line, taskBody ) &&
 						!FormatObjective( script, instruction, fieldName, line, taskBody ) &&
+						!FormatLookTarget( script, instruction, fieldName, line, taskBody ) &&
 						!FormatFloatVariable( script, instruction, line, taskBody ) ) {
 				return false;
 			}
@@ -815,6 +829,8 @@ bool WriteIcarusScript( const icarusView_t &script, const char *stem, idFile *fi
 					   "#ifndef JKX_NATIVE_ACTOR_SET_EVENT\n#define JKX_NATIVE_ACTOR_SET_EVENT\n"
 					   "scriptEvent float jkxSetActor( string field, float value );\n"
 					   "scriptEvent float jkxGetArmor();\n#endif\n"
+					   "#ifndef JKX_NATIVE_LOOK_TARGET_EVENT\n#define JKX_NATIVE_LOOK_TARGET_EVENT\n"
+					   "scriptEvent float jkxLookTarget( string target );\n#endif\n"
 					   "#ifndef JKX_NATIVE_OBJECTIVE_EVENT\n#define JKX_NATIVE_OBJECTIVE_EVENT\n"
 					   "scriptEvent float jkxObjective( string id, float action );\n#endif\n"
 					   "#ifndef JKX_NATIVE_BRUSH_FRAME_EVENT\n#define JKX_NATIVE_BRUSH_FRAME_EVENT\n"

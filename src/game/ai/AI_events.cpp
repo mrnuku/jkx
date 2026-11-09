@@ -68,6 +68,7 @@ const idEventDef AI_ScriptedStop					( "scriptedStop" );
 const idEventDef AI_ScriptedJumpDown				( "scriptedJumpDown", "f" );
 
 // Misc
+static const idEventDef AI_JKXLookTarget( "jkxLookTarget", "s", 'd' );
 const idEventDef AI_LookAt							( "lookAt", "E" );
 const idEventDef AI_Attack							( "attack", "ss" );
 const idEventDef AI_LockEnemyOrigin					( "lockEnemyOrigin" );
@@ -154,6 +155,7 @@ CLASS_DECLARATION( idActor, idAI )
 	// Scripted sequences
 	EVENT( AI_JKXStartNavGoal, idAI::Event_JKXStartNavGoal )
 	EVENT( AI_JKXSetActor, idAI::Event_JKXSetActor )
+	EVENT( AI_JKXLookTarget, idAI::Event_JKXLookTarget )
 	EVENT( AI_JKXNavGoalStatus, idAI::Event_JKXNavGoalStatus )
 	EVENT( AI_ScriptedMove,						idAI::Event_ScriptedMove )
 	EVENT( AI_ScriptedFace,						idAI::Event_ScriptedFace )
@@ -938,6 +940,40 @@ void idAI::Event_GetReachableEntityPosition( idEntity *ent ) {
 	}
 
 	idThread::ReturnVector( pos );
+}
+
+void idAI::Event_JKXLookTarget( const char *target ) {
+	if ( gameLocal.world == NULL || gameLocal.isMultiplayer || aifl.dead ||
+		 idStr::Icmp( gameLocal.world->spawnArgs.GetString( "jkx_title" ), "jk2" ) != 0 ) {
+		idThread::ReturnInt( 0 );
+		return;
+	}
+
+	if ( idStr::Icmp( target, "null" ) == 0 || idStr::Icmp( target, "none" ) == 0 ) {
+		Event_LookAt( NULL );
+		if ( focusType == AIFOCUS_TARGET ) {
+			SetFocus( AIFOCUS_NONE, 0 );
+		}
+		idThread::ReturnInt( 1 );
+		return;
+	}
+
+	idEntity *destination = idStr::Icmp( target, "kyle" ) == 0 ? gameLocal.GetLocalPlayer( ) : NULL;
+	for ( int i = 0; destination == NULL && i < gameLocal.num_entities && target[ 0 ] != '\0'; ++i ) {
+		idEntity *entity = gameLocal.entities[ i ];
+		if ( entity != NULL &&
+			 ( idStr::Icmp( target, entity->spawnArgs.GetString( "jkx_source_targetname" ) ) == 0 ||
+			   idStr::Icmp( target, entity->spawnArgs.GetString( "jkx_source_script_targetname" ) ) == 0 ) ) {
+			destination = entity;
+		}
+	}
+	if ( destination == NULL || destination == this ) {
+		gameLocal.Warning( "JKX_LOOK_TARGET_INVALID on '%s' (target '%s')", GetName( ), target );
+		idThread::ReturnInt( 0 );
+		return;
+	}
+	Event_LookAt( destination );
+	idThread::ReturnInt( 1 );
 }
 
 void idAI::Event_JKXSetActor( const char *field, float value ) {
