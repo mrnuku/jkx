@@ -318,8 +318,9 @@ static bool ExportSkyMaterial( assetSet_t &assets, const shaderView_t &source, c
 		}
 	}
 	if ( success ) {
-		declManager->RegisterDeclFolder( "materials/q3convert", ".mtr", DECL_MATERIAL );
-		const idMaterial *native = declManager->FindMaterial( nativeName, false );
+		const idMaterial *native = DeclManager_RegisterFile( paths[ 8 ], DECL_MATERIAL )
+									   ? declManager->FindMaterial( nativeName, false )
+									   : NULL;
 		success = native != NULL && !native->TestMaterialFlag( MF_DEFAULTED ) && native->TestMaterialFlag( MF_SKY ) &&
 				  native->Coverage( ) == MC_OPAQUE && native->GetNumStages( ) == 1 &&
 				  idStr::Icmp( native->GetFileName( ), paths[ 8 ] ) == 0;
@@ -623,8 +624,8 @@ static bool ExportMaterial( assetSet_t &assets, const shaderView_t &source, cons
 		common->Warning( "q3Convert: material output failed; incomplete owned outputs removed" );
 		return false;
 	}
-	declManager->RegisterDeclFolder( "materials/q3convert", ".mtr", DECL_MATERIAL );
-	const idMaterial  *native			= declManager->FindMaterial( nativeName, false );
+	const idMaterial *native =
+		DeclManager_RegisterFile( materialPath, DECL_MATERIAL ) ? declManager->FindMaterial( nativeName, false ) : NULL;
 	const surfTypes_t  surfaceTypes[ SURFACE_TYPE_COUNT ] = { SURFTYPE_NONE,  SURFTYPE_WOOD,   SURFTYPE_METAL,
 															  SURFTYPE_STONE, SURFTYPE_GLASS,  SURFTYPE_LIQUID,
 															  SURFTYPE_FLESH, SURFTYPE_PLASTIC };
@@ -2510,6 +2511,12 @@ static bool ExportMap( const bspView_t &bsp, const unsigned char *sourceBytes, i
 			++promoted;
 		}
 	}
+	if ( success ) {
+		success = DeclManager_RegisterFile( outputs[ 0 ], DECL_MATERIAL );
+		if ( !success ) {
+			common->Warning( "q3Convert: generated map material file could not be registered" );
+		}
+	}
 	if ( !success ) {
 		for ( int i = 0; i < created; ++i ) {
 			fileSystem->RemoveFileChecked( pending[ i ] );
@@ -2532,8 +2539,6 @@ static bool ExportMap( const bspView_t &bsp, const unsigned char *sourceBytes, i
 		}
 		return false;
 	}
-	// Generated files did not exist during startup declaration discovery.
-	declManager->RegisterDeclFolder( "materials/q3convert", ".mtr", DECL_MATERIAL );
 	if ( pointTrim != NULL ) {
 		common->Printf( "q3Convert: trimmed %d point lights with %llu world-brush rays\n", mapReport.trimmedPointLights,
 						static_cast<unsigned long long>( mapReport.pointRays ) );
@@ -5210,8 +5215,9 @@ static void ExportFixedBeamAsset( const char *base ) {
 		common->Warning( "q3Convert: cannot export native fixed beam material" );
 		return;
 	}
-	declManager->RegisterDeclFolder( "materials/q3convert", ".mtr", DECL_MATERIAL );
-	const idMaterial *verified = declManager->FindMaterial( "jkx/target_beam/red", false );
+	const idMaterial *verified = DeclManager_RegisterFile( material, DECL_MATERIAL )
+									 ? declManager->FindMaterial( "jkx/target_beam/red", false )
+									 : NULL;
 	if ( verified == NULL || verified->TestMaterialFlag( MF_DEFAULTED ) ||
 		 idStr::Icmp( verified->GetFileName( ), material ) != 0 ) {
 		fileSystem->RemoveFileChecked( material );

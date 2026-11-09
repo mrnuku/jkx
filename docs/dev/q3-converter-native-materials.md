@@ -99,3 +99,10 @@ validation, rendered comparisons, automatic map-wide material binding, remaining
 shader operations and native lighting export remain open. Native Linux/macOS
 execution and non-ASCII filesystem paths are also unqualified. Existing playable
 runtime content, saves and captures remain unchanged.
+
+The converter registers each promoted material file through the existing layered
+declaration loader. A Release diagnostic generated two materials in one process.
+Each was read once on creation, and `reloadFile` reread only the requested file.
+A separate Kejim Base retail conversion emitted the same 170 material records
+and 21 fixed beams as the prior run. The retail runs used different log verbosity,
+so their elapsed times do not establish a controlled speedup.
