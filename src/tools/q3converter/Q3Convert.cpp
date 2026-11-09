@@ -2852,7 +2852,9 @@ static void ExportJK2Crawl( const char *base ) {
 	static const char		 materialPath[] = "materials/q3convert/jk2_crawl.mtr";
 	static const char		 soundPath[]	= "sound/jk2_crawl.sndshd";
 	static const char		 musicPath[]	= "sound/q3convert/jk2_crawl.wav";
-	static const char		 soundDecl[]   = "q3convert/jk2/crawl_music\n{\nglobal\nsound/q3convert/jk2_crawl.wav\n}\n";
+	static const char		 defPath[]		= "def/jk2_opening_movies.def";
+	static const char		 soundDecl[]	= "q3convert/jk2/crawl_music\n{\nglobal\nsound/q3convert/jk2_crawl.wav\n}\n"
+											  "jkx/jk2/video/jk0101\n{\nglobal\nvideo/q3convert/jk0101.roq\n}\n";
 	const int				 languageCount = int( sizeof( imageNames ) / sizeof( imageNames[ 0 ] ) );
 	assetSet_t				 assets;
 	assetReference_t		 music;
@@ -2861,7 +2863,11 @@ static void ExportJK2Crawl( const char *base ) {
 		return;
 	}
 	idList<idStr> owned;
-	idStr		  materials;
+	idStr materials	  = "jkx/jk2/video/jk0101_sw\n{\n{\nvideoMap hold video/q3convert/jk0101_sw.roq\ncolored\n}\n}\n"
+						"jkx/jk2/video/jk0101\n{\n{\nvideoMap video/q3convert/jk0101.roq\ncolored\n}\n}\n";
+	idStr definitions = "entityDef jkx_video_jk0101\n{\n\"jkx_video_ms\" \"14534\"\n\"jkx_has_audio\" \"1\"\n}\n"
+						"entityDef jkx_video_jk0101_sw\n{\n\"jkx_video_ms\" \"11367\"\n\"jkx_duration_ms\" \"81000\"\n"
+						"\"jkx_has_audio\" \"1\"\n\"jkx_audio\" \"q3convert/jk2/crawl_music\"\n\"jkx_crawl\" \"1\"\n";
 	bool		  success = true;
 	for ( int i = 0; i < languageCount && success; ++i ) {
 		const idStr		 member = idStr( "menu/video/" ) + imageNames[ i ] + ".tga";
@@ -2889,12 +2895,16 @@ static void ExportJK2Crawl( const char *base ) {
 				"q3convert/jk2/crawl/%s\n{\nnoShadows\nnoOverlays\n{\nblend blend\nmap %s\nclamp\nvertexColor\n}\n}\n",
 				languages[ i ], output.c_str( ) );
 			materials += declaration;
+			idStr::snPrintf( declaration, sizeof( declaration ), "\"jkx_crawl_%s\" \"q3convert/jk2/crawl/%s\"\n",
+							 languages[ i ], languages[ i ] );
+			definitions += declaration;
 			common->Printf( "q3Convert: crawl artwork %s (%dx%d)\n", languages[ i ], width, height );
 		}
 	}
-	const char *const declarations[]	 = { materialPath, soundPath };
-	const char *const declarationsText[] = { materials.c_str( ), soundDecl };
-	for ( int i = 0; i < 2 && success; ++i ) {
+	definitions += "}\n";
+	const char *const declarations[]	 = { materialPath, soundPath, defPath };
+	const char *const declarationsText[] = { materials.c_str( ), soundDecl, definitions.c_str( ) };
+	for ( int i = 0; i < 3 && success; ++i ) {
 		const idStr output = declarations[ i ];
 		success = fileSystem->ReadFile( output, NULL ) < 0 && fileSystem->ReadFile( output + ".pending", NULL ) < 0 &&
 				  PublishCrawlFile( output, declarationsText[ i ], int( strlen( declarationsText[ i ] ) ) );
