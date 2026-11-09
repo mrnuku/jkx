@@ -1464,6 +1464,16 @@ void R_RenderView( viewDef_t *parms ) {
 
 	// any viewLight that didn't have visible surfaces can have it's shadows removed
 	R_RemoveUnecessaryViewLights();
+	if ( parms == tr.primaryView && !parms->isSubview && parms->renderWorld != NULL &&
+		 !R_IsLightGridProbeCapture( parms->renderWorld ) ) {
+		// Count the retained camera list, not the accumulated frame counter:
+		// mirrors and remote cameras must not inflate the on-screen value.
+		int lightCount = 0;
+		for ( const viewLight_t *light = parms->viewLights; light != NULL; light = light->next ) {
+			++lightCount;
+		}
+		r_viewLightCount.SetInteger( lightCount );
+	}
 	if ( reportViewBuildTimes ) {
 		const int now = Sys_Milliseconds();
 		viewBuildPruneMsec = now - viewBuildLastMark;
