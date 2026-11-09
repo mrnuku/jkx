@@ -1052,6 +1052,9 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 	int					  deferredRelays = 0;
 	int					  usableCount	 = 0;
 	int					  janCount		 = 0;
+	int					  cinematicActorCount	 = 0;
+	bool				  checkedCinematicActors = false;
+	bool				  haveCinematicActors	 = false;
 	int					  navGoalCount	 = 0;
 	bool				  checkedEmplacedTags = false;
 	bool				  haveEmplacedTags	  = false;
@@ -1088,9 +1091,14 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 			entities.Find( index, "endframe" ) == NULL;
 		const int navGoalSize = classname != NULL ? NavGoalSize( entities, *classname ) : 0;
 		const bool jan		   = classname != NULL && entities.Equal( *classname, "NPC_Jan" );
+		const bool			  kyle		  = classname != NULL && entities.Equal( *classname, "NPC_Kyle" );
+		const entityString_t *npcTarget	  = ( jan || kyle ) ? entities.Find( index, "NPC_targetname" ) : NULL;
+		const bool			  cockpitJan  = jan && npcTarget != NULL && entities.Equal( *npcTarget, "cinematic1_jan" );
+		const bool cockpitKyle = kyle && npcTarget != NULL && entities.Equal( *npcTarget, "cinematic1_kyle" );
 		const bool emplaced	   = classname != NULL && entities.Equal( *classname, "emplaced_gun" );
-		if ( !relay && !trigger && !usable && !door && !breakable && !jan && !emplaced && !refTag && !scriptedMover &&
-			 navGoalSize == 0 && ( classname == NULL || !entities.Equal( *classname, "target_scriptrunner" ) ) ) {
+		if ( !relay && !trigger && !usable && !door && !breakable && !jan && !cockpitKyle && !emplaced && !refTag &&
+			 !scriptedMover && navGoalSize == 0 &&
+			 ( classname == NULL || !entities.Equal( *classname, "target_scriptrunner" ) ) ) {
 			continue;
 		}
 		if ( ++candidates > RUNNER_LIMIT ) {
@@ -1143,30 +1151,55 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 			runners.entries.Append( runner );
 			continue;
 		}
-		if ( jan ) {
-			const int		  cinematic	 = 32;
-			const char *const required[] = {
-				"models/q3convert/jkx_jan.md5mesh", "models/q3convert/jkx_jan_idle.md5anim",
-				"models/q3convert/jkx_jan_walk.md5anim", "models/q3convert/jkx_jan_run.md5anim" };
+		if ( jan || cockpitKyle ) {
+			const int  cinematic	= 32;
+			const int  notSolid		= 64;
+			const int  startInSolid = 128;
+			const bool cockpitActor = cockpitJan || cockpitKyle;
+			const bool validFlags =
+				cockpitActor ? flags == cinematic + notSolid + startInSolid : ( flags == 0 || flags == cinematic );
 			bool haveAssets = true;
-			for ( int i = 0; i < 4; ++i ) {
-				haveAssets &= fileSystem->ReadFile( required[ i ], NULL ) > 0;
+			if ( cockpitActor ) {
+				if ( !checkedCinematicActors ) {
+					const char *const required[] = { "models/q3convert/jkx_cinematic_jan.md5mesh",
+													 "models/q3convert/jkx_cinematic_kyle.md5mesh",
+													 "def/jkx_cinematic_actors.def" };
+					haveCinematicActors			 = true;
+					for ( int i = 0; i < int( sizeof( required ) / sizeof( required[ 0 ] ) ); ++i ) {
+						haveCinematicActors &= fileSystem->ReadFile( required[ i ], NULL ) > 0;
+					}
+					checkedCinematicActors = true;
+				}
+				haveAssets = haveCinematicActors;
+			} else {
+				const char *const required[] = {
+					"models/q3convert/jkx_jan.md5mesh", "models/q3convert/jkx_jan_idle.md5anim",
+					"models/q3convert/jkx_jan_walk.md5anim", "models/q3convert/jkx_jan_run.md5anim" };
+				for ( int i = 0; i < int( sizeof( required ) / sizeof( required[ 0 ] ) ); ++i ) {
+					haveAssets &= fileSystem->ReadFile( required[ i ], NULL ) > 0;
+				}
 			}
-			if ( !haveAssets || ( int( flags ) & ~cinematic ) != 0 || runner.targetName[ 0 ] != '\0' ||
-				 callback[ 0 ] != '\0' || runner.delay != 0 ||
+			if ( !haveAssets || !validFlags || runner.targetName[ 0 ] != '\0' || callback[ 0 ] != '\0' ||
+				 runner.delay != 0 ||
 				 !RunnerText( entities, index, "NPC_targetname", runner.scriptTargetName,
 							  sizeof( runner.scriptTargetName ) ) ||
 				 runner.scriptTargetName[ 0 ] == '\0' ||
 				 !RunnerText( entities, index, "NPC_target", runner.relayTarget, sizeof( runner.relayTarget ) ) ||
-				 !entities.Scalar( index, "angle", runner.janYaw, found ) ) {
+				 !entities.Scalar( index, "angle", runner.actorYaw, found ) ) {
 				common->Warning(
-					"q3Convert: deferred Jan entity %d (missing skeletal assets or unsupported spawn fields)", index );
+					"q3Convert: deferred %s entity %d (missing skeletal assets or unsupported spawn fields)",
+					cockpitActor ? "cockpit actor" : "Jan", index );
 				continue;
 			}
-			runner.janActor		= true;
-			runner.janCinematic = ( int( flags ) & cinematic ) != 0;
+			runner.actorCinematic = cockpitActor || flags == cinematic;
+			if ( cockpitActor ) {
+				runner.actorKind = cockpitJan ? MAP_ACTOR_CINEMATIC_JAN : MAP_ACTOR_CINEMATIC_KYLE;
+				++cinematicActorCount;
+			} else {
+				runner.actorKind = MAP_ACTOR_JAN;
+				++janCount;
+			}
 			runners.entries.Append( runner );
-			++janCount;
 			continue;
 		}
 		if ( refTag ) {
@@ -1483,12 +1516,14 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 		runners.entries.Append( runner );
 	}
 	common->Printf( "q3Convert: prepared %d native JK2 script runners, %d deferred\n",
-					runners.entries.Num( ) - relayCount - triggerCount - usableCount - navGoalCount - janCount,
+					runners.entries.Num( ) - relayCount - triggerCount - usableCount - navGoalCount - janCount -
+						cinematicActorCount,
 					deferred );
 	common->Printf( "q3Convert: prepared %d native JK2 point relays, %d deferred\n", relayCount, deferredRelays );
 	common->Printf( "q3Convert: prepared %d native JK2 brush triggers\n", triggerCount );
 	common->Printf( "q3Convert: prepared %d native JK2 navigation goals\n", navGoalCount );
 	common->Printf( "q3Convert: prepared %d native Jan actors\n", janCount );
+	common->Printf( "q3Convert: prepared %d native JK2 cockpit actors\n", cinematicActorCount );
 	common->Printf( "q3Convert: prepared %d native JK2 toggled brush entities\n", usableCount );
 	return true;
 }
