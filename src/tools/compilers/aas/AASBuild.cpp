@@ -582,25 +582,22 @@ idBrushList idAASBuild::AddBrushesForMapFile( const idMapFile * mapFile, idBrush
 idAASBuild::CheckForEntities
 ============
 */
-bool idAASBuild::CheckForEntities( const idMapFile *mapFile, idStrList &entityClassNames ) const {
-	int		i;
-	idStr	classname;
-
+bool idAASBuild::CheckForEntities( const idMapFile *mapFile, idList<int> &entityIndices ) const {
 	com_editors |= EDITOR_AAS;
 
-	for ( i = 0; i < mapFile->GetNumEntities(); i++ ) {
-		if ( !mapFile->GetEntity(i)->epairs.GetString( "classname", "", classname ) ) {
-			continue;
+	for ( int i = 1; i < mapFile->GetNumEntities( ); ++i ) {
+		const idDict &epairs	= mapFile->GetEntity( i )->epairs;
+		const char	 *classname = epairs.GetString( "classname" );
+		if ( idStr::Icmp( classname, "jkx_combat_actor_spawner" ) == 0 ) {
+			classname = epairs.GetString( "def_jkx_spawn_actor" );
 		}
-
-		if ( aasSettings->ValidEntity( classname ) ) {
-			entityClassNames.AddUnique( classname );
+		if ( classname[ 0 ] != '\0' && aasSettings->ValidEntity( classname ) ) {
+			entityIndices.Append( i );
 		}
 	}
 
 	com_editors &= ~EDITOR_AAS;
-
-	return ( entityClassNames.Num() != 0 );
+	return entityIndices.Num( ) != 0;
 }
 
 /*
@@ -681,7 +678,7 @@ bool idAASBuild::Build( const idStr &fileName, const idAASSettings *settings ) {
 	idStr name;
 	idAASReach reach;
 	idAASCluster cluster;
-	idStrList entityClassNames;
+	idList<int>			 entityIndices;
 
 	startTime = Sys_Milliseconds();
 
@@ -705,7 +702,7 @@ bool idAASBuild::Build( const idStr &fileName, const idAASSettings *settings ) {
 	mapFile->Resolve();
 
 	// check if this map has any entities that use this AAS file
-	if ( !CheckForEntities( mapFile, entityClassNames ) ) {
+	if ( !CheckForEntities( mapFile, entityIndices ) ) {
 		// Quake 4 writes a placeholder file for every declared AAS type even when
 		// a map has nothing that uses it, so the runtime can tell "this map has no
 		// aasXX navigation by design" (idAASFile::IsDummyFile, which loads quietly)
@@ -772,7 +769,7 @@ bool idAASBuild::Build( const idStr &fileName, const idAASSettings *settings ) {
 	bsp.Portalize();
 
 	// remove subspaces not reachable by entities
-	if ( !bsp.RemoveOutside( mapFile, AREACONTENTS_SOLID, entityClassNames ) ) {
+	if ( !bsp.RemoveOutside( mapFile, AREACONTENTS_SOLID, entityIndices ) ) {
 		bsp.LeakFile( name );
 		delete mapFile;
 		common->Printf( "%s has no outside\n", name.c_str() );

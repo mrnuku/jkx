@@ -2424,8 +2424,14 @@ area meshes are outside the current import path.
   restored runs finished at seven shots and 79 player health. A second save
   preserved a DEMP-interrupted sentry at 185 health with its shield closed
   and five shots fired. It fired its next seven-shot burst after the restored
-  cooldown. These checks used the isolated sentry fixture. Retail flight
-  routes, a playable DEMP2 weapon and visual effect qualification remain open.
+  cooldown. These checks used the isolated sentry fixture. The AAS compiler
+  now seeds navigation from each combat spawner whose actor uses that AAS
+  type. Retail Kejim Base produced and loaded a populated `aas48`. At medium
+  difficulty, walking into the pod and coolant doors spawned sentries 222,
+  1564, 224 and 1011 at 187 health and excluded sentry 1565. At a diagnostic
+  pose in the coolant encounter, both sentries moved and fired seven bolts.
+  Continuous retail flight routes, a playable DEMP2 weapon and visual effect
+  qualification remain open.
   The scripted guards' retail `nav_turret_death` callback now translates.
   The Release output clears the actor's use and pain callbacks before the
   authored wait and parameterized movement. The native actor supports

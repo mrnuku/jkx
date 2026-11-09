@@ -1496,36 +1496,14 @@ idBrushBSP::FloodFromEntities
   Marks all nodes that can be reached by entites.
 ============
 */
-bool idBrushBSP::FloodFromEntities( const idMapFile *mapFile, int contents, const idStrList &classNames ) {
-	int i, j;
-	bool inside;
-	idVec3 origin;
-	idMapEntity *mapEnt;
-	idStr classname;
-
-	inside = false;
+bool idBrushBSP::FloodFromEntities( const idMapFile *mapFile, int contents, const idList<int> &entityIndices ) {
+	bool inside		  = false;
 	outside->occupied = 0;
 
-	// skip the first entity which is assumed to be the worldspawn
-	for ( i = 1; i < mapFile->GetNumEntities(); i++ ) {
-
-		mapEnt = mapFile->GetEntity( i );
-
+	for ( int i = 0; i < entityIndices.Num( ); ++i ) {
+		const idMapEntity *mapEnt = mapFile->GetEntity( entityIndices[ i ] );
+		idVec3			   origin;
 		if ( !mapEnt->epairs.GetVector( "origin", "", origin ) ) {
-			continue;
-		}
-
-		if ( !mapEnt->epairs.GetString( "classname", "", classname ) ) {
-			continue;
-		}
-
-		for ( j = 0; j < classNames.Num(); j++ ) {
-			if ( classname.Icmp( classNames[j] ) == 0 ) {
-				break;
-			}
-		}
-
-		if ( j >= classNames.Num() ) {
 			continue;
 		}
 
@@ -1538,15 +1516,16 @@ bool idBrushBSP::FloodFromEntities( const idMapFile *mapFile, int contents, cons
 
 		if ( outside->occupied ) {
 			leakOrigin = origin;
+			if ( inside ) {
+				common->Warning( "reached outside from entity %d (%s)", entityIndices[ i ],
+								 mapEnt->epairs.GetString( "classname" ) );
+			}
 			break;
 		}
 	}
 
 	if ( !inside ) {
 		common->Warning( "no entities inside" );
-	}
-	else if ( outside->occupied ) {
-		common->Warning( "reached outside from entity %d (%s)", i, classname.c_str() );
 	}
 
 	return ( inside && !outside->occupied );
@@ -1588,12 +1567,12 @@ void idBrushBSP::RemoveOutside_r( idBrushBSPNode *node, int contents ) {
 idBrushBSP::RemoveOutside
 ============
 */
-bool idBrushBSP::RemoveOutside( const idMapFile *mapFile, int contents, const idStrList &classNames ) {
+bool idBrushBSP::RemoveOutside( const idMapFile *mapFile, int contents, const idList<int> &entityIndices ) {
 	common->Printf( "[Remove Outside]\n" );
 
 	solidLeafNodes = outsideLeafNodes = insideLeafNodes = 0;
 
-	if ( !FloodFromEntities( mapFile, contents, classNames ) ) {
+	if ( !FloodFromEntities( mapFile, contents, entityIndices ) ) {
 		return false;
 	}
 
