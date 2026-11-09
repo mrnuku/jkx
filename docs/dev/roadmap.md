@@ -1926,6 +1926,8 @@ profiles where appropriate; no wholesale merge or unmeasured lighting reset.
   through the same world query while retaining the authored aperture and aim.
   Opt-in world surface projectors use authored shader emission and image
   color, with shared depth trimming. Moving and sky emitters remain open.
+  Surface projectors now bind generated XY and depth attenuation images
+  with black borders and stable JKX material names for runtime grouping.
   Switch behavior, surface emission, ray trimming and grids remain open. See
   [retained-light evidence](q3-converter-retained-lights.md).
   Stage-less authored sky cubes now export through bounded JPEG/TGA decoding to

@@ -522,7 +522,8 @@ bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, cons
 	if ( ( settings.surfaceSource != NULL && settings.surfaceSource != &bsp ) || !bsp.ReadModel( modelIndex, model ) ||
 		 !ValidFogs( settings ) || !SafePath( settings.materialPrefix ) || settings.sunCount < 0 ||
 		 settings.surfaceLightCount < 0 ||
-		 ( settings.surfaceLightCount > 0 && ( settings.surfaceLights == NULL || modelIndex != 0 ) ) ||
+		 ( settings.surfaceLightCount > 0 &&
+		   ( settings.surfaceLights == NULL || modelIndex != 0 || !SafePath( settings.surfaceLightPrefix ) ) ) ||
 		 ( settings.sunCount > 0 && ( settings.suns == NULL || modelIndex != 0 ) ) ||
 		 ( settings.retainedLights != NULL && ( modelIndex != 0 || !settings.retainedLights->IsValid( ) ) ) ||
 		 ( settings.renderModel != NULL && !SafePath( settings.renderModel ) ) || settings.startCount < 0 ||
@@ -722,6 +723,11 @@ bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, cons
 		out.Text( "{\n\"classname\" \"light\"\n\"name\" \"q3_surface_light_" );
 		out.Integer( light.sourceSurface );
 		out.Text( "\"\n\"jkx_surface_light\" \"1\"\n" );
+		out.Text( "\"texture\" \"" );
+		out.Text( settings.surfaceLightPrefix );
+		out.Text( "/jkx_surface_light_" );
+		out.Integer( light.sourceSurface );
+		out.Text( "\"\n" );
 		out.VectorKey( "origin", light.origin );
 		out.VectorKey( "light_origin", light.projector.origin );
 		out.VectorKey( "_color", light.color );
@@ -904,6 +910,30 @@ bool WriteCollisionMaterials( idFile &file, const mapSettings_t &settings, mapRe
 		}
 	}
 	mapWriter_t out( file, settings, report );
+	if ( settings.surfaceLightCount > 0 &&
+		 ( settings.surfaceLights == NULL || !SafePath( settings.surfaceLightPrefix ) ) ) {
+		report.error = MAP_BAD_INPUT;
+		return false;
+	}
+	for ( int i = 0; i < settings.surfaceLightCount; ++i ) {
+		if ( !Poll( settings, report ) ) {
+			return false;
+		}
+		const int surface = settings.surfaceLights[ i ].sourceSurface;
+		for ( int field = 0; field < 3; ++field ) {
+			out.Text( settings.surfaceLightPrefix );
+			out.Text( "/jkx_surface_light_" );
+			out.Integer( surface );
+			if ( field == 0 ) {
+				out.Text( "\n{\nzeroclamp\nlightFalloffImage " );
+			} else if ( field == 1 ) {
+				out.Text( "_z.tga\n{\nmap " );
+			} else {
+				out.Text( "_xy.tga\nzeroclamp\ncolored\n}\n}\n" );
+			}
+		}
+	}
+
 	if ( settings.sunCount > 0 ) {
 		out.Text( settings.materialPrefix );
 		out.Text( "/sun\n{\nlightFalloffImage _white\n{\nmap _white\ncolored\n}\n}\n" );

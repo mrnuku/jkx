@@ -91,6 +91,8 @@ struct mapSurfaceLight_t {
 	float			 origin[ 3 ];
 	lightProjector_t projector;
 	float			 color[ 3 ];
+	float			 emittingArea;
+	float			 apexOffset;
 };
 
 struct projectorTrim_t {
