@@ -11895,7 +11895,7 @@ void idPlayer::CalcDamagePoints( idEntity *inflictor, idEntity *attacker, const 
 
 	idPlayer *player = attacker->IsType( idPlayer::Type ) ? static_cast<idPlayer*>(attacker) : NULL;
 	if ( !gameLocal.isMultiplayer ) {
-		if ( inflictor != gameLocal.world ) {
+		if ( inflictor != gameLocal.world && !( IsJK2ForceWorld( ) && damageDef->GetBool( "noDifficultyScale" ) ) ) {
 			switch ( g_skill.GetInteger() ) {
 				case 0: 
 					damage = ceil(0.80f*(float)damage);
@@ -11912,7 +11912,7 @@ void idPlayer::CalcDamagePoints( idEntity *inflictor, idEntity *attacker, const 
 				default:
 					//damage *= 1.1f;  reverted to 1.0 for default damage... as per Biessman's request.
 					break;
-			}	
+			}
 		}
 	}
 
@@ -12196,7 +12196,7 @@ void idPlayer::Damage( idEntity *inflictor, idEntity *attacker, const idVec3 &di
 
 	// do the damage
 	if ( damage > 0 ) {
-		if ( !gameLocal.isMultiplayer ) {
+		if ( !gameLocal.isMultiplayer && !( IsJK2ForceWorld( ) && damageDef->dict.GetBool( "noDynamicProtection" ) ) ) {
 			if ( g_useDynamicProtection.GetBool() && g_skill.GetInteger() < 2 ) {
 				if ( gameLocal.time > lastDmgTime + 500 && dynamicProtectionScale > 0.25f ) {
 					dynamicProtectionScale -= 0.05f;
