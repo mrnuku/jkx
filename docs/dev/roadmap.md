@@ -1870,8 +1870,9 @@ profiles where appropriate; no wholesale merge or unmeasured lighting reset.
   to a source-named entity and replace its prior translated AFFECT thread.
   Dynamic targets, INSERT, and interruption of other native or NPC tasks
   remain open. Post's retail `switch_sound` now translates and exports
-  its nested sample. Runtime binding of its `kyle` target remains open,
-  as do the NPC SET operations in `jan_fight`.
+  its nested sample. Native single-player AFFECT binds the retail `kyle`
+  alias to the local player. Authored trigger activation of that cue and
+  the NPC SET operations in `jan_fight` remain open.
   Reproduce it with `tools/tests/jkx_icarus_use.py` after the native scene
   fixture. The hidden client may need to be stopped after the activation
   and map-load markers. The native script-runner target also schedules that

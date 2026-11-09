@@ -5540,25 +5540,29 @@ void idEntity::Event_JKXAffect( const char *target, const char *callback, const 
 		gameLocal.Warning( "JKX_SOURCE_AFFECT_CALLBACK %s: '%s'", source, callback );
 		return;
 	}
-	for ( int i = 0; i < gameLocal.num_entities && target[ 0 ] != '\0'; ++i ) {
+	// The source game assigns this script alias to the single-player client.
+	idEntity *receiver = idStr::Icmp( target, "kyle" ) == 0 ? gameLocal.GetLocalPlayer( ) : NULL;
+	for ( int i = 0; receiver == NULL && i < gameLocal.num_entities && target[ 0 ] != '\0'; ++i ) {
 		idEntity *entity = gameLocal.entities[ i ];
-		if ( entity == NULL ||
-			 ( idStr::Icmp( target, entity->spawnArgs.GetString( "jkx_source_script_targetname" ) ) != 0 &&
-			   idStr::Icmp( target, entity->spawnArgs.GetString( "jkx_source_targetname" ) ) != 0 ) ) {
-			continue;
+		if ( entity != NULL &&
+			 ( idStr::Icmp( target, entity->spawnArgs.GetString( "jkx_source_script_targetname" ) ) == 0 ||
+			   idStr::Icmp( target, entity->spawnArgs.GetString( "jkx_source_targetname" ) ) == 0 ) ) {
+			receiver = entity;
 		}
-		char threadName[ 48 ];
-		idStr::snPrintf( threadName, sizeof( threadName ), "jkx-affect:%d:", gameLocal.GetSpawnId( entity ) );
-		idThread::KillThread( threadName );
-		idThread *thread = new idThread;
-		thread->ClearStack( );
-		thread->PushEntity( entity );
-		thread->CallFunction( function, false );
-		thread->SetThreadName( threadName );
-		thread->DelayedStart( 0 );
+	}
+	if ( receiver == NULL ) {
+		gameLocal.Warning( "JKX_SOURCE_AFFECT_EMPTY %s: '%s' on '%s'", source, target, GetName( ) );
 		return;
 	}
-	gameLocal.Warning( "JKX_SOURCE_AFFECT_EMPTY %s: '%s' on '%s'", source, target, GetName( ) );
+	char threadName[ 48 ];
+	idStr::snPrintf( threadName, sizeof( threadName ), "jkx-affect:%d:", gameLocal.GetSpawnId( receiver ) );
+	idThread::KillThread( threadName );
+	idThread *thread = new idThread;
+	thread->ClearStack( );
+	thread->PushEntity( receiver );
+	thread->CallFunction( function, false );
+	thread->SetThreadName( threadName );
+	thread->DelayedStart( 0 );
 }
 
 void idEntity::ActivateJKXNamedTargets( const char *target, const char *source, idEntity *activator ) {

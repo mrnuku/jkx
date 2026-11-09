@@ -378,7 +378,7 @@ def main() -> int:
                          f'"jkx_source_targetname" "{alias}"\n}}\n')
         output.write('\n{\n"classname" "target_setkeyval"\n"name" "affect_receiver"\n'
                      '"jkx_source_script_targetname" "fixture_affect"\n}\n')
-    (maps / f"{STEM}.script").write_text("\n".join((source, sound_source, voice_source)) + """
+    (maps / f"{STEM}.script").write_text("\n".join((source, sound_source, voice_source, switch_source)) + """
 void fixture_counter_callback(entity owner) {
     if (owner.getName() == "scenario_counter") {
         sys.println("JKX_ICARUS_COUNTER_CALLBACK_FIRED");
@@ -424,6 +424,7 @@ void main() {
     thread check_receivers();
     sys.wait(0.5);
     jkx_icarus_q3_icarus_code_sound(owner);
+    jkx_icarus_q3_icarus_switch_sound(owner);
     float started = sys.getTime();
     jkx_icarus_q3_icarus_voice(owner);
     if (sys.getTime() - started >= 0.18) {
@@ -447,16 +448,18 @@ void main() {
     if "leaked" in compiler_log.lower() or not proc.is_file():
         raise AssertionError("Native script fixture failed structural compilation")
     retail_playback = "Playing sound/q3convert/q3_icarus_code_sound_8 @"
+    kyle_playback = "Playing sound/q3convert/q3_icarus_switch_sound_42 @"
     completion = ("JKX_ICARUS_INACTIVE_VERIFIED", "JKX_ICARUS_COUNTER_VERIFIED", "JKX_ICARUS_USE_VERIFIED",
                   "JKX_ICARUS_COUNTER_CALLBACK_FIRED",
                   "JKX_ICARUS_VOICE_WAIT_VERIFIED", "JKX_ICARUS_REMOVE_VERIFIED", "JKX_ICARUS_AFFECT_VERIFIED",
-                  f"msec to load q3convert/{STEM}", retail_playback)
+                  f"msec to load q3convert/{STEM}", retail_playback, kyle_playback)
     play_log = run(args.q4_base, "q3-icarus-play", [
         "+set", "com_skipLoadingContinue", "1", "+set", "s_showStartSound", "1", "+map", f"q3convert/{STEM}",
     ], completion, quit_after_commands=False)
     if (not all(marker in play_log for marker in completion) or
             play_log.splitlines().count("JKX_ICARUS_RUNNER_FIRED") != 1 or
             play_log.splitlines().count("JKX_ICARUS_COUNTER_CALLBACK_FIRED") != 1 or
+            play_log.count(kyle_playback) != 1 or
             "JKX_ICARUS_AFFECT_STALE" in play_log or
             play_log.index("JKX_ICARUS_COUNTER_CALLBACK_FIRED") < play_log.index("JKX_ICARUS_COUNTER_VERIFIED") or
             "baseline/jkx/game-sp_x64.dll" not in play_log.replace("\\", "/")):
