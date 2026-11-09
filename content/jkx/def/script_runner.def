@@ -26,6 +26,13 @@ entityDef jkx_breakable {
 	"spawnclass" "idDamagable"
 }
 
+entityDef jkx_damage_bridge_crate {
+	"damage" "50"
+	"radius" "128"
+	"noDifficultyScale" "1"
+	"noDynamicProtection" "1"
+}
+
 entityDef jkx_damage_crystal_pod {
 	"damage" "50"
 	"radius" "75"

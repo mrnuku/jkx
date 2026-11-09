@@ -162,6 +162,8 @@ struct mapScriptRunner_t {
 	bool  breakableHeavy;
 	int	  breakableHealth;
 	char			 breakableSound[ 128 ];
+	char				 breakableModel[ 128 ];
+	bool				 toggleBrushOutput;
 	bool  doorLocked;
 	bool  doorCrusher;
 	bool				 doorToggle;

@@ -655,12 +655,19 @@ void idDamagable::BecomeBroken( idEntity *activator ) {
 			StartSound( "snd_jkx_break", SND_CHANNEL_ANY, 0, false, NULL );
 		}
 		fl.takedamage = false;
+		idVec3 splashOrigin				= GetPhysics( )->GetOrigin( );
+		splashOrigin.z					= GetPhysics( )->GetAbsBounds( ).GetCenter( ).z;
+		const idStr				 splash = spawnArgs.GetString( "jkx_breakable_splash" );
+		idEntityPtr<idDamagable> self( this );
 		GetPhysics( )->SetContents( 0 );
 		GetPhysics( )->DisableClip( );
 		Hide( );
 		const char *target = spawnArgs.GetString( "jkx_source_target" );
 		if ( target[ 0 ] != '\0' ) {
 			ActivateJKXNamedTargets( target, GetName( ), activator );
+		}
+		if ( !splash.IsEmpty( ) && self.GetEntity( ) != NULL ) {
+			gameLocal.RadiusDamage( splashOrigin, this, this, this, this, splash.c_str( ) );
 		}
 		return;
 	}
@@ -2646,6 +2653,25 @@ void idStaticEntity::Event_Activate( idEntity *activator ) {
 		const char *target = spawnArgs.GetString( "jkx_source_target" );
 		if ( target[ 0 ] != '\0' ) {
 			ActivateJKXNamedTargets( target, GetName( ), activator );
+		}
+		return;
+	}
+	if ( spawnArgs.GetBool( "jkx_toggle_brush_output" ) && gameLocal.world != NULL && !gameLocal.isMultiplayer &&
+		 idStr::Icmp( gameLocal.world->spawnArgs.GetString( "jkx_title" ), "jk2" ) == 0 ) {
+		if ( jkxUsableFiring ) {
+			return;
+		}
+		if ( IsHidden( ) ) {
+			Show( );
+			return;
+		}
+		Hide( );
+		idEntityPtr<idStaticEntity> self( this );
+		jkxUsableFiring = true;
+		ActivateJKXNamedTargets( spawnArgs.GetString( "jkx_source_target" ), GetName( ), activator );
+		idStaticEntity *remaining = self.GetEntity( );
+		if ( remaining != NULL ) {
+			remaining->jkxUsableFiring = false;
 		}
 		return;
 	}

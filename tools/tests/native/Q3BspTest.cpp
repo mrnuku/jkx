@@ -965,6 +965,45 @@ static void TestBaseCoolantHurt( ) {
 			   strstr( labMinerMap, "\"jkx_spawn_function\" \"jkx_icarus_base_lab_miner_crouch\"" ) != NULL,
 		   "Base lab miner lost source dispatch, spawned actor alias or authored callback" );
 
+	mapScriptRunner_t bridgeCrate = { };
+	bridgeCrate.sourceEntity	  = 83;
+	bridgeCrate.breakable		  = true;
+	bridgeCrate.breakableHealth	  = 40;
+	bridgeCrate.origin[ 0 ]		  = -620;
+	bridgeCrate.origin[ 1 ]		  = -1876;
+	bridgeCrate.origin[ 2 ]		  = 136;
+	memcpy( bridgeCrate.breakableModel, "models/q3convert/jkx_base_bridge_crate.lwo",
+			sizeof( "models/q3convert/jkx_base_bridge_crate.lwo" ) );
+	memcpy( bridgeCrate.relayTarget, "t360", sizeof( "t360" ) );
+	memcpy( bridgeCrate.breakableSound, "sound/q3convert/crate_cue", sizeof( "sound/q3convert/crate_cue" ) );
+	settings.scriptRunners = &bridgeCrate;
+	testFile_t crateOutput;
+	Check( WriteCollisionMap( bsp, 0, crateOutput, settings, report ), "Base bridge crate export failed" );
+	crateOutput.bytes.Append( 0 );
+	const char *crateMap = reinterpret_cast<const char *>( crateOutput.bytes.Ptr( ) );
+	Check( strstr( crateMap, "\"name\" \"q3_breakable_83\"" ) != NULL &&
+			   strstr( crateMap, "\"health\" \"40\"" ) != NULL &&
+			   strstr( crateMap, "\"jkx_breakable_splash\" \"jkx_damage_bridge_crate\"" ) != NULL &&
+			   strstr( crateMap, "\"jkx_source_target\" \"t360\"" ) != NULL &&
+			   strstr( crateMap, "\"mins\" \"-24 -24 0\"\n\"maxs\" \"24 24 64\"" ) != NULL,
+		   "Base bridge crate lost target, authored collision or damage settings" );
+
+	mapScriptRunner_t bridgeRelay = { };
+	bridgeRelay.sourceEntity	  = 279;
+	bridgeRelay.usableModel		  = mover.usableModel;
+	bridgeRelay.toggleBrushOutput = true;
+	memcpy( bridgeRelay.targetName, "t360", sizeof( "t360" ) );
+	memcpy( bridgeRelay.relayTarget, "od", sizeof( "od" ) );
+	settings.scriptRunners = &bridgeRelay;
+	testFile_t relayOutput;
+	Check( WriteCollisionMap( bsp, 0, relayOutput, settings, report ), "Base bridge relay export failed" );
+	relayOutput.bytes.Append( 0 );
+	const char *relayMap = reinterpret_cast<const char *>( relayOutput.bytes.Ptr( ) );
+	Check( strstr( relayMap, "\"name\" \"q3_usable_279\"" ) != NULL &&
+			   strstr( relayMap, "\"jkx_toggle_brush_output\" \"1\"\n\"jkx_source_target\" \"od\"" ) != NULL &&
+			   strstr( relayMap, "\"jkx_source_targetname\" \"t360\"" ) != NULL,
+		   "Base bridge relay lost its authored toggle and target chain" );
+
 	mapScriptRunner_t cutter = { };
 	cutter.sourceEntity		 = 146;
 	cutter.origin[ 0 ]		 = -3968;
