@@ -81,6 +81,7 @@ typedef struct lightGridPackedImageRef_s {
 	int						height;
 } lightGridPackedImageRef_t;
 
+#include "LightGridLayout.h"
 class LightGrid {
 public:
 	idVec3					lightGridOrigin;
@@ -99,6 +100,19 @@ public:
 	lightGridPackedImageRef_t packedVisibilityImage;
 	lightGridPackedImageRef_t packedProbeImage;
 	int						imageSingleProbeSize;
+	int						  atlasLayout; // 0: legacy XZ/Y; 1: linear probe tiles
+
+	int AtlasColumns( ) const {
+		return oq4grid::Columns( atlasLayout, lightGridBounds, imageSingleProbeSize );
+	}
+
+	int AtlasRows( ) const {
+		return oq4grid::Rows( atlasLayout, lightGridBounds, imageSingleProbeSize );
+	}
+
+	void AtlasTile( int x, int y, int z, int &column, int &row ) const {
+		oq4grid::Tile( atlasLayout, lightGridBounds, x, y, z, imageSingleProbeSize, column, row );
+	}
 	int						imageBorderSize;
 	float					visibilityMaxDistance;
 	float					relocationMaxDistance;
@@ -316,7 +330,7 @@ public:
 	bool					AnyLightGridAvailable();
 	bool					LoadLightGridFile( const char *name, bool osPath = false );	// osPath: name is an OS path, not a game path
 	bool					LoadLightGridPackFile( const char *name );
-	bool					ParseLightGridPoints( idLexer *src );
+	bool ParseLightGridPoints( idLexer *src, int version );
 	bool					ParseLightGridVisibility( idLexer *src );
 	void					WriteLightGridsToFile( const char *name ) const;
 
