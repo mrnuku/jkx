@@ -779,7 +779,7 @@ static void TestWorldRay( ) {
 	limits.cancelled = NULL;
 	work			 = 100000;
 	retainedLight_t		light;
-	pointTrimSettings_t settings;
+	lightRaySettings_t	settings;
 	settings.spacing = 32;
 	pointLightBounds_t bounds;
 	Check( TrimPointLight( bsp, world, light, settings, limits, work, bounds ) && bounds.trimmed &&
@@ -796,6 +796,26 @@ static void TestWorldRay( ) {
 	light.origin[ 0 ]	  = 45;
 	Check( TrimPointLight( bsp, world, light, settings, limits, work, bounds ) && !bounds.trimmed && bounds.rays == 1,
 		   "point trim accepted a start inside solid" );
+
+	light.origin[ 0 ]	  = 0;
+	light.direction[ 0 ]  = 0.8f;
+	light.direction[ 1 ]  = 0.6f;
+	light.direction[ 2 ]  = 0;
+	light.targetDistance  = 64;
+	light.targetRadius	  = 10;
+	light.nativeRadius	  = 96;
+	lightProjector_t spot = SpotlightProjector( light );
+	projectorTrim_t	 projection;
+	Check( TrimProjectorDepth( bsp, world, settings, limits, work, spot, projection ) && projection.trimmed &&
+			   projection.tilted && spot.end[ 0 ] == 48 && spot.end[ 1 ] == 0 && spot.end[ 2 ] == 0 &&
+			   spot.right[ 1 ] < 0,
+		   "projector did not use the common oblique receiver cap" );
+	light.direction[ 0 ] = -1;
+	light.direction[ 1 ] = 0;
+	spot				 = SpotlightProjector( light );
+	Check( TrimProjectorDepth( bsp, world, settings, limits, work, spot, projection ) && !projection.trimmed &&
+			   spot.end[ 0 ] == -96 && projection.rays > 0,
+		   "projector did not preserve its original depth on escape" );
 }
 
 static void TestCollisionMap( ) {

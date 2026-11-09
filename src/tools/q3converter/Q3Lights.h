@@ -23,7 +23,7 @@ struct sunLight_t {
 
 bool DecodeSunLight( const shaderView_t &source, int directive, const bspModel_t &world, sunLight_t &out );
 
-struct pointTrimSettings_t {
+struct lightRaySettings_t {
 	double spacing		  = 8;
 	double referenceDepth = 64;
 };
@@ -73,14 +73,38 @@ struct retainedLight_t {
 	bool		 subtractive		= false;
 };
 
+struct lightProjector_t {
+	float origin[ 3 ];
+	float direction[ 3 ];
+	float target[ 3 ];
+	float right[ 3 ];
+	float up[ 3 ];
+	float start[ 3 ];
+	float end[ 3 ];
+	float targetDepth;
+	float nearDepth;
+	float farDepth;
+};
+
+struct projectorTrim_t {
+	int	 rays	 = 0;
+	bool trimmed = false;
+	bool tilted	 = false;
+};
+
+lightProjector_t SpotlightProjector( const retainedLight_t &light );
+bool TrimProjectorDepth( const bspView_t &bsp, const bspModel_t &world, const lightRaySettings_t &settings,
+						 const bspSettings_t &limits, uint64_t &remainingWork, lightProjector_t &projector,
+						 projectorTrim_t &out );
+
 struct lightSettings_t {
 	bspSettings_t limits;
 	int			  maximumLights = 65536;
 };
 
-int PointTrimSegments( const pointTrimSettings_t &settings );
+int PointTrimSegments( const lightRaySettings_t &settings );
 bool TrimPointLight( const bspView_t &bsp, const bspModel_t &world, const retainedLight_t &light,
-					 const pointTrimSettings_t &settings, const bspSettings_t &limits, uint64_t &remainingWork,
+					 const lightRaySettings_t &settings, const bspSettings_t &limits, uint64_t &remainingWork,
 					 pointLightBounds_t &out );
 
 struct lightDiagnostic_t {
