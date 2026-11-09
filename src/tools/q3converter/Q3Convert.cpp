@@ -417,6 +417,21 @@ static bool InspectRoq( const idList<unsigned char> &bytes, roqInfo_t &info, uin
 	return info.offset == bytes.Num( ) && info.frames > 0;
 }
 
+static materialCoverage_t PlannedCoverage( const materialPlan_t &plan ) {
+	for ( int i = 0; i < plan.stages.Num( ); ++i ) {
+		if ( plan.stages[ i ].alphaTest != MATERIAL_ALPHA_NONE ) {
+			return MC_PERFORATED;
+		}
+	}
+	return plan.translucent ? MC_TRANSLUCENT : MC_OPAQUE;
+}
+
+static bool IsOpaqueOccluder( const materialPlan_t &plan, materialCoverage_t coverage ) {
+	return coverage == MC_OPAQUE && !plan.noShadows && !plan.nonSolid && !plan.sourceWater && !plan.sourceForcefield &&
+		   !plan.sourcePolygonOffset && !plan.sourceSprite && !plan.sourceWaveDeform && !plan.sourceSky &&
+		   !plan.sourceFog;
+}
+
 static bool ExportMaterial( assetSet_t &assets, const shaderView_t &source, const idList<unsigned char> &shaderBytes,
 							int shader, uint64_t otherHeld, const char *stem, idStr &nativeName, idList<idStr> &owned,
 							uint64_t &remainingWork, uint64_t &remainingOutput, uint64_t &remainingImageWork,
@@ -645,12 +660,7 @@ static bool ExportMaterial( assetSet_t &assets, const shaderView_t &source, cons
 	const surfTypes_t  surfaceTypes[ SURFACE_TYPE_COUNT ] = { SURFTYPE_NONE,  SURFTYPE_WOOD,   SURFTYPE_METAL,
 															  SURFTYPE_STONE, SURFTYPE_GLASS,  SURFTYPE_LIQUID,
 															  SURFTYPE_FLESH, SURFTYPE_PLASTIC };
-	materialCoverage_t expectedCoverage = plan.translucent ? MC_TRANSLUCENT : MC_OPAQUE;
-	for ( int i = 0; i < plan.stages.Num( ); ++i ) {
-		if ( plan.stages[ i ].alphaTest != MATERIAL_ALPHA_NONE ) {
-			expectedCoverage = MC_PERFORATED;
-		}
-	}
+	const materialCoverage_t expectedCoverage					= PlannedCoverage( plan );
 	if ( native == NULL || native->TestMaterialFlag( MF_DEFAULTED ) || native->Coverage( ) != expectedCoverage ||
 		 native->GetSurfaceType( ) != surfaceTypes[ plan.surface.type ] ||
 		 ( materialVideo && native->CinematicLength( ) <= 0 ) ||
@@ -662,9 +672,7 @@ static bool ExportMaterial( assetSet_t &assets, const shaderView_t &source, cons
 		return false;
 	}
 	if ( opaqueOccluder != NULL ) {
-		*opaqueOccluder = expectedCoverage == MC_OPAQUE && !plan.noShadows && !plan.nonSolid && !plan.sourceWater &&
-						  !plan.sourceForcefield && !plan.sourcePolygonOffset && !plan.sourceSprite &&
-						  !plan.sourceWaveDeform;
+		*opaqueOccluder = IsOpaqueOccluder( plan, expectedCoverage );
 	}
 	common->Printf(
 		"q3Convert: native material parse verified (coverage %d, %d native stages, surface type %d, flags 0x%x)\n",
@@ -4134,6 +4142,22 @@ static void ExportLitScene( const bspView_t &bsp, const unsigned char *bytes, in
 				}
 			}
 			if ( refreshMap != NULL ) {
+				if ( trimWorldTriangles && ( shader.surfaceFlags & raven::SURF_SKY ) == 0 ) {
+					materialSettings_t settings		  = fogSettings;
+					settings.limits.maximumReferences = remainingWork;
+					materialPlan_t		 plan;
+					materialDiagnostic_t diagnostic;
+					const bool			 planned =
+						file != NULL ? PlanMaterial( file->view, definition->shader, settings, plan, diagnostic )
+									 : PlanImplicitMaterial( shader.name, settings, plan, diagnostic );
+					if ( !planned || diagnostic.references > remainingWork ) {
+						common->Warning( "q3Convert: cannot classify triangle occluder '%s'", shader.name );
+						success = false;
+						break;
+					}
+					remainingWork -= diagnostic.references;
+					opaqueOccluders[ i ] = IsOpaqueOccluder( plan, PlannedCoverage( plan ) );
+				}
 				continue;
 			}
 			if ( definition == NULL ) {
@@ -6776,7 +6800,7 @@ static void RefreshRetainedLighting( const idCmdArgs &args, const bspView_t &bsp
 }
 
 static void RefreshSurfaceLighting( const idCmdArgs &args, const bspView_t &bsp, const idList<unsigned char> &source,
-									bool trimDepth, bool trimAreas ) {
+									bool trimDepth, bool trimAreas, bool trimTriangles ) {
 	const char *inputStem  = args.Argv( 3 );
 	const char *outputStem = args.Argv( 4 );
 	if ( !idGameDirPolicy::IsPortableSegment( inputStem ) || !idGameDirPolicy::IsPortableSegment( outputStem ) ||
@@ -6865,7 +6889,7 @@ static void RefreshSurfaceLighting( const idCmdArgs &args, const bspView_t &bsp,
 		crc = native.GetGeometryCRC( );
 	}
 	ExportLitScene( bsp, source.Ptr( ), 0, outputStem, args.Argv( 5 ), NULL, trimDepth ? &trim : NULL, true, false,
-					false, trimAreas ? proc.c_str( ) : NULL, crc, false, false, NULL, false, &original,
+					false, trimAreas ? proc.c_str( ) : NULL, crc, false, false, NULL, trimTriangles, &original,
 					allowKejimRamp );
 }
 
@@ -7050,9 +7074,12 @@ void Convert_f( const idCmdArgs &args ) {
 	const bool lightRefresh = idStr::Icmp( args.Argv( 1 ), "light-refresh" ) == 0;
 	const bool surfaceRefresh  = idStr::Icmp( args.Argv( 1 ), "surface-refresh" ) == 0;
 	const int  argc		  = args.Argc( );
-	const bool surfaceRefreshAreas =
-		surfaceRefresh && argc > 6 && idStr::Icmp( args.Argv( argc - 1 ), "trim-area-sides" ) == 0;
-	const int  surfaceRefreshDepthEnd = argc - int( surfaceRefreshAreas );
+	const bool surfaceRefreshTriangles =
+		surfaceRefresh && argc > 6 && idStr::Icmp( args.Argv( argc - 1 ), "trim-world-triangles" ) == 0;
+	const int  surfaceRefreshAreaEnd  = argc - int( surfaceRefreshTriangles );
+	const bool surfaceRefreshAreas	  = surfaceRefresh && surfaceRefreshAreaEnd > 6 &&
+										idStr::Icmp( args.Argv( surfaceRefreshAreaEnd - 1 ), "trim-area-sides" ) == 0;
+	const int  surfaceRefreshDepthEnd = surfaceRefreshAreaEnd - int( surfaceRefreshAreas );
 	const bool surfaceRefreshDepth =
 		surfaceRefresh && surfaceRefreshDepthEnd == 9 && idStr::Icmp( args.Argv( 6 ), "trim-depth" ) == 0;
 	const bool refreshBake	= lightRefresh && argc > 5 && idStr::Icmp( args.Argv( argc - 1 ), "bake-only-points" ) == 0;
@@ -7091,7 +7118,8 @@ void Convert_f( const idCmdArgs &args ) {
 		  ( scene && ( sceneArgc == 6 || ( sceneArgc == 7 && emitSurfaces ) ) ) || ( lightsInfo && argc == 3 ) ||
 		  ( fogInfo && argc == 4 ) || ( gridInfo && argc == 6 ) || ( gridWrite && argc == 5 ) ||
 		  ( lightRefresh && ( refreshTrimEnd == 5 || refreshTrim ) ) ||
-		  ( surfaceRefresh && ( surfaceRefreshDepthEnd == 6 || surfaceRefreshDepth ) ) );
+		  ( surfaceRefresh && ( surfaceRefreshDepthEnd == 6 || surfaceRefreshDepth ) &&
+			( !surfaceRefreshTriangles || surfaceRefreshDepth || surfaceRefreshAreas ) ) );
 	if ( !validArgs ) {
 		common->Printf( "q3Convert model|collision|scene <OS BSP path> <model index> <output stem>\n" );
 		common->Printf( "q3Convert scene <OS BSP path> <model index> <output stem> <retail base directory> "
@@ -7133,7 +7161,7 @@ void Convert_f( const idCmdArgs &args ) {
 		common->Printf( "q3Convert icarus-translate <retail base directory> <logical IBI member> <output stem>\n" );
 		common->Printf( "q3Convert lights-info <OS BSP path>\n" );
 		common->Printf( "q3Convert surface-refresh <OS BSP path> <input stem> <output stem> <retail base directory> "
-						"[trim-depth <spacing> <reference depth>] [trim-area-sides]\n" );
+						"[trim-depth <spacing> <reference depth>] [trim-area-sides] [trim-world-triangles]\n" );
 		common->Printf( "q3Convert light-refresh <OS BSP path> <input stem> <output stem> "
 						"[trim-lights <spacing> <reference depth>] [group-points] [bake-only-points]\n" );
 		common->Printf( "q3Convert grid-info <OS BSP path> <x> <y> <z>\n" );
@@ -7187,7 +7215,7 @@ void Convert_f( const idCmdArgs &args ) {
 		return;
 	}
 	if ( surfaceRefresh ) {
-		RefreshSurfaceLighting( args, bsp, bytes, surfaceRefreshDepth, surfaceRefreshAreas );
+		RefreshSurfaceLighting( args, bsp, bytes, surfaceRefreshDepth, surfaceRefreshAreas, surfaceRefreshTriangles );
 		return;
 	}
 	if ( lightRefresh ) {
