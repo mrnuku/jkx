@@ -2106,8 +2106,75 @@ static void IcarusTranslate( const char *base, const char *member, const char *s
 					output.c_str( ) );
 }
 
+static bool BindSkeletalMaterials( assetSet_t &assets, const glmView_t &mesh, const char *skinMember, const char *stem,
+								   uint64_t held, idList<idStr> &native, idList<const char *> &materials,
+								   idList<idStr> &owned ) {
+	assetReference_t		 reference;
+	idList<unsigned char>	 skinBytes;
+	idList<ravenSkinEntry_t> skin;
+	shaderLibrary_t			 library;
+	if ( !assets.Find( skinMember, reference ) || !assets.Read( reference, skinBytes, 1024 * 1024 ) ||
+		 !ReadRavenSkin( skinBytes.Ptr( ), skinBytes.Num( ), skin ) || !library.Open( assets ) ) {
+		common->Warning( "q3Convert: invalid skeletal skin or shader library '%s'", skinMember );
+		return false;
+	}
+	const shaderView_t			implicitSource;
+	const idList<unsigned char> implicitBytes;
+	const uint64_t				budget = bspSettings_t( ).maximumReferences;
+	if ( library.Diagnostic( ).references > budget ) {
+		return false;
+	}
+	uint64_t work	   = budget - library.Diagnostic( ).references;
+	uint64_t output	   = 512u * 1024u * 1024u;
+	uint64_t imageWork = output;
+	held += skinBytes.NumAllocated( ) + uint64_t( skin.NumAllocated( ) ) * sizeof( ravenSkinEntry_t );
+	native.SetNum( mesh.SurfaceCount( ) );
+	materials.SetNum( mesh.SurfaceCount( ) );
+	idList<idStr> sourceNames;
+	sourceNames.SetNum( mesh.SurfaceCount( ) );
+	for ( int i = 0; i < mesh.SurfaceCount( ); ++i ) {
+		glmSurface_t surface;
+		if ( !mesh.ReadSurface( i, surface ) ) {
+			return false;
+		}
+		const char *shader = RavenSurfaceShader( surface, skin );
+		materials[ i ]	   = NULL;
+		if ( shader == NULL ) {
+			continue;
+		}
+		char normalized[ 512 ];
+		if ( !archiveView_t::Normalize( shader, normalized ) ) {
+			return false;
+		}
+		sourceNames[ i ] = normalized;
+		int shared		 = 0;
+		while ( shared < i && sourceNames[ shared ].Icmp( normalized ) != 0 ) {
+			++shared;
+		}
+		if ( shared < i ) {
+			materials[ i ] = materials[ shared ];
+			continue;
+		}
+		const idStr				   materialStem = idStr( stem ) + "_skin_" + va( "%d", i );
+		const libraryDefinition_t *definition	= library.Definition( library.Find( normalized ) );
+		const libraryFile_t		  *source		= definition != NULL ? library.File( definition->file ) : NULL;
+		const uint64_t			   extra = source == NULL ? library.MemoryBytes( )
+														  : library.MemoryBytes( ) - source->view.MemoryBytes( ) -
+																uint64_t( source->bytes.NumAllocated( ) );
+		if ( !ExportMaterial( assets, source != NULL ? source->view : implicitSource,
+							  source != NULL ? source->bytes : implicitBytes,
+							  definition != NULL ? definition->shader : -1, held + extra, materialStem, native[ i ],
+							  owned, work, output, imageWork, source == NULL ? normalized : NULL ) ) {
+			common->Warning( "q3Convert: failed skeletal shader '%s' on '%s'", normalized, surface.name );
+			return false;
+		}
+		materials[ i ] = native[ i ].c_str( );
+	}
+	return true;
+}
+
 static void ExportSkeletal( const char *base, const char *meshMember, const char *skeletonMember, const char *stem,
-							const int *clip = NULL, const char *clipName = NULL ) {
+							const int *clip = NULL, const char *clipName = NULL, const char *skinMember = NULL ) {
 	if ( !idGameDirPolicy::IsPortableSegment( stem ) ) {
 		common->Warning( "q3Convert: invalid skeletal output stem" );
 		return;
@@ -2164,28 +2231,45 @@ static void ExportSkeletal( const char *base, const char *meshMember, const char
 		common->Warning( "q3Convert: skeletal output already exists: %s", output.c_str( ) );
 		return;
 	}
-	bool written;
-	{
+	idList<idStr>		 owned;
+	idList<idStr>		 nativeMaterials;
+	idList<const char *> materials;
+	const uint64_t		 held = uint64_t( meshBytes.NumAllocated( ) ) + skeletonBytes.NumAllocated( );
+	const bool bound = skinMember == NULL ||
+					   BindSkeletalMaterials( assets, mesh, skinMember, stem, held, nativeMaterials, materials, owned );
+	bool	   written = false;
+	if ( bound ) {
 		idFileLocal file( fileSystem->OpenFileWrite( pending ) );
 		written = static_cast<idFile *>( file ) != NULL &&
 				  ( clip != NULL ? WriteMd5Anim( *file, mesh, skeleton, clip[ 0 ], clip[ 1 ], clip[ 2 ] )
-								 : WriteMd5Mesh( *file, mesh, skeleton ) ) &&
+								 : WriteMd5Mesh( *file, mesh, skeleton, bspSettings_t( ), materials.Ptr( ) ) ) &&
 				  file->Sync( );
 	}
 	if ( !written || !fileSystem->PromoteFile( pending, output ) ) {
-		fileSystem->RemoveFileChecked( pending );
+		if ( bound ) {
+			fileSystem->RemoveFileChecked( pending );
+		}
+		for ( int i = 0; i < owned.Num( ); ++i ) {
+			fileSystem->RemoveFileChecked( owned[ i ] );
+		}
 		common->Warning( "q3Convert: MD5 export failed" );
 		return;
 	}
 	if ( clip != NULL ) {
 		common->Printf( "q3Convert: wrote native MD5 animation %s (%d frames at %d fps)\n", output.c_str( ), clip[ 1 ],
 						( clip[ 2 ] < 0 ? -clip[ 2 ] : clip[ 2 ] ) );
+	} else if ( skinMember != NULL ) {
+		common->Printf( "q3Convert: wrote native MD5 mesh %s with bound Raven skin %s\n", output.c_str( ), skinMember );
 	} else {
 		common->Printf( "q3Convert: wrote native MD5 mesh %s; source material names retained\n", output.c_str( ) );
 	}
 }
 
 void Convert_f( const idCmdArgs &args ) {
+	if ( args.Argc( ) == 7 && idStr::Icmp( args.Argv( 1 ), "skeletal-skin" ) == 0 ) {
+		ExportSkeletal( args.Argv( 2 ), args.Argv( 3 ), args.Argv( 4 ), args.Argv( 6 ), NULL, NULL, args.Argv( 5 ) );
+		return;
+	}
 	if ( args.Argc( ) == 7 && idStr::Icmp( args.Argv( 1 ), "skeletal-clip" ) == 0 ) {
 		ExportSkeletal( args.Argv( 2 ), args.Argv( 3 ), args.Argv( 4 ), args.Argv( 5 ), NULL, args.Argv( 6 ) );
 		return;
@@ -2261,6 +2345,8 @@ void Convert_f( const idCmdArgs &args ) {
 			"q3Convert skeletal-clip <retail base directory> <GLM member> <GLA member> <output stem> <clip name>\n" );
 		common->Printf( "q3Convert skeletal-anim <retail base directory> <GLM member> <GLA member> <output stem> "
 						"<first frame> <count> <fps>\n" );
+		common->Printf(
+			"q3Convert skeletal-skin <retail base directory> <GLM member> <GLA member> <skin member> <output stem>\n" );
 		common->Printf( "q3Convert skeletal-mesh <retail base directory> <GLM member> <GLA member> <output stem>\n" );
 		common->Printf( "q3Convert icarus-map-info <retail base directory> <logical BSP member>\n" );
 		common->Printf( "q3Convert icarus-info <retail base directory> <logical IBI member>\n" );

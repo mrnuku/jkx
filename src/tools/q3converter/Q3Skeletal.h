@@ -80,8 +80,16 @@ private:
 	uint32_t			 surfaceOffsets[ MAX_SURFACES ]; // Highest-detail LOD.
 };
 
+struct ravenSkinEntry_t {
+	char surface[ 64 ];
+	char shader[ 256 ];
+};
+
+bool ReadRavenSkin( const unsigned char *data, int length, idList<ravenSkinEntry_t> &out );
+const char *RavenSurfaceShader( const glmSurface_t &surface, const idList<ravenSkinEntry_t> &skin );
+
 bool WriteMd5Mesh( idFile &file, const glmView_t &mesh, const glaView_t &skeleton,
-				   const bspSettings_t &limits = bspSettings_t( ) );
+				   const bspSettings_t &limits = bspSettings_t( ), const char *const *materials = NULL );
 
 struct ravenClip_t {
 	int first;
