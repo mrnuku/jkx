@@ -220,6 +220,7 @@ enum {
 	ICARUS_WAIT		 = 23,
 	ICARUS_BLOCK_END = 25,
 	ICARUS_SET		 = 26,
+	ICARUS_CAMERA	 = 35,
 	ICARUS_IF		 = 38,
 	ICARUS_ELSE		 = 39,
 	ICARUS_TASK		 = 41,
@@ -473,6 +474,58 @@ static bool FormatActorSet( const icarusView_t &script, const icarusInstruction_
 	return true;
 }
 
+static bool FormatCamera( const icarusView_t &script, const icarusInstruction_t &instruction, char ( &line )[ 384 ] ) {
+	icarusMember_t command;
+	if ( !script.ReadMember( instruction, 0, command ) || command.type != 6 ) {
+		return false;
+	}
+	const uint32_t kind = ReadU32( command.data );
+	if ( kind == 0x427c0000u && instruction.memberCount == 1 ) { // Raven camera disable (63).
+		idStr::snPrintf( line, sizeof( line ), "\tsys.firstPerson();\n" );
+		return true;
+	}
+	if ( kind != 0x42700000u || instruction.memberCount != 12 ) { // Raven camera fade (60).
+		return false;
+	}
+
+	float colors[ 8 ];
+	for ( int i = 0; i < 10; ++i ) {
+		icarusMember_t member;
+		if ( !script.ReadMember( instruction, i + 1, member ) || member.length != 4 ) {
+			return false;
+		}
+		const uint32_t bits = ReadU32( member.data );
+		if ( i == 0 || i == 5 ) {
+			if ( member.type != 14 || bits != 0x41600000u ) { // Literal vector marker.
+				return false;
+			}
+			continue;
+		}
+		float value;
+		memcpy( &value, &bits, sizeof( value ) );
+		if ( member.type != 6 || !( value >= 0.0f && value <= 1.0f ) ) {
+			return false;
+		}
+		colors[ i < 5 ? i - 1 : i - 2 ] = value;
+	}
+	double seconds;
+	if ( !WaitSeconds( script, instruction, 11, seconds ) ) {
+		return false;
+	}
+	idStr::snPrintf( line, sizeof( line ),
+					 "\tsys.fadeTo( '%.9g %.9g %.9g', %.9g, 0 );\n"
+					 "\tsys.fadeTo( '%.9g %.9g %.9g', %.9g, %.9g );\n",
+					 double( colors[ 0 ] ), double( colors[ 1 ] ), double( colors[ 2 ] ), double( colors[ 3 ] ),
+					 double( colors[ 4 ] ), double( colors[ 5 ] ), double( colors[ 6 ] ), double( colors[ 7 ] ),
+					 seconds );
+	for ( char *at = line; *at != '\0'; ++at ) {
+		if ( *at == ',' && at[ 1 ] >= '0' && at[ 1 ] <= '9' ) {
+			*at = '.';
+		}
+	}
+	return true;
+}
+
 static bool FormatAnimation( const icarusView_t &script, const icarusInstruction_t &instruction, const char *field,
 							 char ( &line )[ 384 ], bool taskBody ) {
 	if ( field != NULL && AsciiEqual( field, "set_anim_holdtime_both" ) ) {
@@ -709,6 +762,10 @@ static bool WriteIcarusBody( const icarusView_t &script, const char *stem, idFil
 							 blocks[ task ].offset, joined ? 1 : 0 );
 			if ( joined ) {
 				offset = wait.nextOffset;
+			}
+		} else if ( instruction.opcode == ICARUS_CAMERA ) {
+			if ( !FormatCamera( script, instruction, line ) ) {
+				return false;
 			}
 		} else if ( instruction.opcode == ICARUS_MOVE ) {
 			icarusMember_t tagToken;
