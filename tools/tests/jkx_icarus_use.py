@@ -225,7 +225,7 @@ def main() -> int:
         sample.setparams((1, 2, 44100, 0, "NONE", "not compressed"))
         sample.writeframes(struct.pack("<hh", 3000, -3000) * 4410)
     voice_instruction = struct.pack("<IIB", 20, 2, 0)
-    for value in (b"CHAN_VOICE\0", b"sound/voice.wav\0"):
+    for value in (b"CHAN_VOICE_ATTEN\0", b"sound/voice.wav\0"):
         voice_instruction += struct.pack("<II", 4, len(value)) + value
     value = b"cleanup_target\0"
     remove_instruction = struct.pack("<IIBII", 34, 1, 0, 4, len(value)) + value
@@ -244,10 +244,17 @@ def main() -> int:
                          struct.pack("<IIBIIf", 23, 1, 0, 6, 4, 48) + second_affect)
     (scripts / "q3_icarus_voice.script").unlink(missing_ok=True)
     (GAME / "sound/q3convert/q3_icarus_voice_8.wav").unlink(missing_ok=True)
+    voice_decl = GAME / "sound/q3convert/q3_icarus_voice_8.sndshd"
+    voice_decl.unlink(missing_ok=True)
     commands.extend([
         "+q3Convert", "icarus-translate", str(voice_base), "scripts/voice.ibi", "q3_icarus_voice",
     ])
     translation_log = run(args.q4_base, "q3-icarus-translate", commands)
+    if voice_decl.read_text(encoding="utf-8").split() != [
+        "sound/q3convert/q3_icarus_voice_8", "{", "minDistance", "345.6",
+        "maxDistance", "595.6", "sound/q3convert/q3_icarus_voice_8.wav", "}",
+    ]:
+        raise AssertionError("Attenuated voice shader lost its source cue or distance endpoints")
     for map_name, expected in (("kejim_post", 120), ("kejim_base", 79)):
         summary = re.search(
             rf"ICARUS map 'maps/{map_name}\.bsp': \d+ roots, (\d+) decoded scripts, \d+ blocks, "

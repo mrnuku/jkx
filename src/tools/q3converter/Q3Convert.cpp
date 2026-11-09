@@ -896,6 +896,7 @@ static const int	  RUNNER_SCRIPT_LIMIT  = 2 * 1024 * 1024;
 struct icarusSoundEntry_t {
 	assetReference_t reference;
 	idStr			 path;
+	bool			 attenuated;
 };
 
 static const int ICARUS_SOUND_LIMIT = 256;
@@ -917,7 +918,9 @@ static bool ExportResolvedSound( assetSet_t &assets, const assetReference_t &ref
 								 uint64_t inputLimit = 16u * 1024u * 1024u, uint64_t *outputBudget = NULL,
 								 uint64_t *workBudget = NULL );
 
-static bool CollectCampaignSound( const char *sample, int, char ( &path )[ 128 ], void *context ) {
+static bool ExportIcarusVoiceShader( const idStr &sample, idStr &output, uint64_t &outputBudget );
+
+static bool CollectCampaignSound( const char *sample, int, bool attenuated, char ( &path )[ 128 ], void *context ) {
 	campaignSoundContext_t &campaign = *static_cast<campaignSoundContext_t *>( context );
 	assetReference_t		reference;
 	if ( strlen( campaign.stem ) > 100 || !ResolveIcarusSound( campaign.assets, sample, reference ) ) {
@@ -926,7 +929,8 @@ static bool CollectCampaignSound( const char *sample, int, char ( &path )[ 128 ]
 	int index = 0;
 	for ( ; index < campaign.entries.Num( ); ++index ) {
 		const assetReference_t &previous = campaign.entries[ index ].reference;
-		if ( previous.archive == reference.archive && previous.entry == reference.entry ) {
+		if ( previous.archive == reference.archive && previous.entry == reference.entry &&
+			 campaign.entries[ index ].attenuated == attenuated ) {
 			break;
 		}
 	}
@@ -935,7 +939,7 @@ static bool CollectCampaignSound( const char *sample, int, char ( &path )[ 128 ]
 		if ( index >= ICARUS_SOUND_LIMIT ) {
 			return false;
 		}
-		icarusSoundEntry_t entry = { reference, idStr( path ) + ".wav" };
+		icarusSoundEntry_t entry = { reference, idStr( path ) + ".wav", attenuated };
 		campaign.entries.Append( entry );
 	}
 	return true;
@@ -997,7 +1001,7 @@ static bool CollectDoorSounds( const idList<unsigned char> &data, const char *na
 				char	  path[ 512 ];
 				const int pathLength = idStr::snPrintf( path, sizeof( path ), "sound/%s/%s", args.Argv( 1 ), sample );
 				if ( pathLength < 0 || pathLength >= int( sizeof( path ) ) ||
-					 !CollectCampaignSound( path, 0, runner.doorSounds[ cue ], &sounds ) ) {
+					 !CollectCampaignSound( path, 0, false, runner.doorSounds[ cue ], &sounds ) ) {
 					return false;
 				}
 			}
@@ -1304,7 +1308,7 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 				continue;
 			}
 			campaignSoundContext_t soundContext = { assets, sceneStem, runners.sounds };
-			if ( !CollectCampaignSound( expectedSound, 0, runner.cockpitSound, &soundContext ) ) {
+			if ( !CollectCampaignSound( expectedSound, 0, false, runner.cockpitSound, &soundContext ) ) {
 				common->Warning( "q3Convert: deferred cockpit speaker %d (missing '%s' or sound budget exhausted)",
 								 index, expectedSound );
 				continue;
@@ -2611,6 +2615,13 @@ static void ExportLitScene( const bspView_t &bsp, const unsigned char *bytes, in
 										   &remainingOutput, &remainingWork );
 			if ( success ) {
 				owned.Append( sound.path );
+				if ( sound.attenuated ) {
+					idStr shader;
+					success = ExportIcarusVoiceShader( sound.path, shader, remainingOutput );
+					if ( success ) {
+						owned.Append( shader );
+					}
+				}
 			}
 		}
 	}
@@ -3001,6 +3012,23 @@ static bool PublishGeneratedFile( const idStr &output, const void *data, int len
 	return true;
 }
 
+static bool ExportIcarusVoiceShader( const idStr &sample, idStr &output, uint64_t &outputBudget ) {
+	idStr shader = sample;
+	shader.StripFileExtension( );
+	output = shader + ".sndshd";
+	// Raven starts attenuation at 256 * 1.35 units and drops to zero after another 1 / 0.004 units.
+	// The native sound curve uses the same endpoints with its own interpolation and occlusion.
+	const idStr decl = shader + "\n{\n\tminDistance 345.6\n\tmaxDistance 595.6\n\t" + sample + "\n}\n";
+	if ( uint64_t( decl.Length( ) ) > outputBudget || fileSystem->ReadFile( output, NULL ) >= 0 ||
+		 fileSystem->ReadFile( output + ".pending", NULL ) >= 0 ||
+		 !PublishGeneratedFile( output, decl.c_str( ), decl.Length( ) ) ) {
+		common->Warning( "q3Convert: cannot publish attenuated ICARUS sound shader '%s'", output.c_str( ) );
+		return false;
+	}
+	outputBudget -= uint64_t( decl.Length( ) );
+	return true;
+}
+
 static void ExportJK2Crawl( const char *base ) {
 	static const char *const imageNames[]	= { "tc_engl", "tc_francais", "tc_deutsch", "tc_espanol", "tc_taiwanese" };
 	static const char *const languages[]	= { "english", "french", "german", "spanish", "taiwanese" };
@@ -3242,17 +3270,13 @@ static void IcarusMapInfo( const char *base, const char *member ) {
 }
 
 struct icarusSoundExport_t {
-	struct entry_t {
-		assetReference_t reference;
-		idStr			 path;
-	};
-
-	const assetSet_t &assets;
-	const char		 *stem;
-	idList<entry_t>	  entries;
+	const assetSet_t		  &assets;
+	const char				  *stem;
+	idList<icarusSoundEntry_t> entries;
 };
 
-static bool CollectIcarusSound( const char *sample, int offset, char ( &path )[ 128 ], void *context ) {
+static bool CollectIcarusSound( const char *sample, int offset, bool attenuated, char ( &path )[ 128 ],
+								void *context ) {
 	icarusSoundExport_t &exporter = *static_cast<icarusSoundExport_t *>( context );
 	assetReference_t	 reference;
 	if ( exporter.entries.Num( ) >= ICARUS_SOUND_LIMIT ) {
@@ -3264,7 +3288,7 @@ static bool CollectIcarusSound( const char *sample, int offset, char ( &path )[ 
 		return false;
 	}
 	idStr::snPrintf( path, sizeof( path ), "sound/q3convert/%s_%d", exporter.stem, offset );
-	icarusSoundExport_t::entry_t entry = { reference, idStr( path ) + ".wav" };
+	icarusSoundEntry_t entry = { reference, idStr( path ) + ".wav", attenuated };
 	exporter.entries.Append( entry );
 	return true;
 }
@@ -3304,19 +3328,26 @@ static void IcarusTranslate( const char *base, const char *member, const char *s
 	}
 	uint64_t outputBudget = 128u * 1024u * 1024u;
 	uint64_t workBudget	  = bspSettings_t( ).maximumReferences;
-	int published = 0;
-	while ( success && published < sounds.entries.Num( ) ) {
-		const icarusSoundExport_t::entry_t &sound = sounds.entries[ published ];
+	idList<idStr> published;
+	for ( int i = 0; i < sounds.entries.Num( ) && success; ++i ) {
+		const icarusSoundEntry_t &sound = sounds.entries[ i ];
 		success =
 			ExportResolvedSound( assets, sound.reference, sound.path, 16u * 1024u * 1024u, &outputBudget, &workBudget );
 		if ( success ) {
-			++published;
+			published.Append( sound.path );
+			if ( sound.attenuated ) {
+				idStr shader;
+				success = ExportIcarusVoiceShader( sound.path, shader, outputBudget );
+				if ( success ) {
+					published.Append( shader );
+				}
+			}
 		}
 	}
 	if ( !success || !fileSystem->PromoteFile( pending, output ) ) {
 		fileSystem->RemoveFileChecked( pending );
-		for ( int i = 0; i < published; ++i ) {
-			fileSystem->RemoveFileChecked( sounds.entries[ i ].path );
+		for ( int i = 0; i < published.Num( ); ++i ) {
+			fileSystem->RemoveFileChecked( published[ i ] );
 		}
 		common->Warning( "q3Convert: ICARUS translation failed for '%s' (opcode %u at byte %d)", reference.name,
 						 result.opcode, result.offset );

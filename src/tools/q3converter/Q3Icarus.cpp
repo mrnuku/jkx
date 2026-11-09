@@ -736,7 +736,8 @@ static bool FormatLoopSound( const icarusView_t &script, const icarusInstruction
 	}
 	char path[ 128 ] = { };
 	if ( !AsciiEqual( sample.Text( ), "null" ) &&
-		 ( sound == NULL || !sound( sample.Text( ), instruction.offset, path, context ) || !ScriptText( path ) ) ) {
+		 ( sound == NULL || !sound( sample.Text( ), instruction.offset, false, path, context ) ||
+		   !ScriptText( path ) ) ) {
 		return false;
 	}
 	idStr::snPrintf( line, sizeof( line ), "\tif ( !owner.jkxLoopSound( \"%s\" ) ) { return%s; }\n", path,
@@ -923,12 +924,20 @@ static bool FormatFloatCondition( const icarusView_t &script, const icarusInstru
 	return true;
 }
 
+static bool IsAttenuatedVoiceChannel( const char *channel ) {
+	return channel != NULL && AsciiEqual( channel, "chan_voice_atten" );
+}
+
+static bool IsVoiceChannel( const char *channel ) {
+	return channel != NULL && ( AsciiEqual( channel, "chan_voice" ) || IsAttenuatedVoiceChannel( channel ) );
+}
+
 static bool IsVoiceOnlyTask( const icarusView_t &script, const scriptBlock_t &task ) {
 	icarusInstruction_t sound;
 	icarusMember_t		channel;
 	return script.ReadInstruction( task.begin, sound ) && sound.opcode == 20 && sound.flags == 0 &&
 		   sound.nextOffset == task.end && sound.memberCount == 2 && script.ReadMember( sound, 0, channel ) &&
-		   channel.Text( ) != NULL && AsciiEqual( channel.Text( ), "chan_voice" );
+		   IsVoiceChannel( channel.Text( ) );
 }
 
 static const char *SingleBodyAnimationTask( const icarusView_t &script, const scriptBlock_t &task ) {
@@ -946,7 +955,7 @@ static bool IsVoiceThenLoopTask( const icarusView_t &script, const scriptBlock_t
 	icarusMember_t		field;
 	return script.ReadInstruction( task.begin, voice ) && voice.opcode == 20 && voice.flags == 0 &&
 		   voice.memberCount == 2 && script.ReadMember( voice, 0, channel ) && channel.Text( ) != NULL &&
-		   AsciiEqual( channel.Text( ), "chan_voice" ) && voice.nextOffset < task.end &&
+		   IsVoiceChannel( channel.Text( ) ) && voice.nextOffset < task.end &&
 		   script.ReadInstruction( voice.nextOffset, loop ) && loop.nextOffset == task.end &&
 		   loop.opcode == ICARUS_SET && loop.flags == 0 && loop.memberCount == 2 &&
 		   script.ReadMember( loop, 0, field ) && field.Text( ) != NULL && AsciiEqual( field.Text( ), "set_loopsound" );
@@ -1236,10 +1245,12 @@ static bool WriteIcarusBody( const icarusView_t &script, const char *stem, idFil
 				 !script.ReadMember( instruction, 1, sample ) || channel.Text( ) == NULL || sample.Text( ) == NULL ) {
 				return false;
 			}
-			const bool voice = AsciiEqual( channel.Text( ), "chan_voice" );
+			const bool voice = IsVoiceChannel( channel.Text( ) );
 			char	   path[ 128 ];
 			if ( ( !voice && !AsciiEqual( channel.Text( ), "chan_auto" ) ) ||
-				 !sound( sample.Text( ), instruction.offset, path, context ) || !ScriptText( path ) ) {
+				 !sound( sample.Text( ), instruction.offset, IsAttenuatedVoiceChannel( channel.Text( ) ), path,
+						 context ) ||
+				 !ScriptText( path ) ) {
 				return false;
 			}
 			if ( voice && taskBody ) {

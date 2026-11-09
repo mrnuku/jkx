@@ -1983,6 +1983,52 @@ static void TestIcarusYaw( ) {
 		   "ICARUS accepted a partially numeric lock angle" );
 }
 
+static bool TestIcarusVoiceSample( const char *sample, int, bool attenuated, char ( &path )[ 128 ], void *context ) {
+	int &calls = *static_cast<int *>( context );
+	++calls;
+	if ( !attenuated || strcmp( sample, "sound/jan.wav" ) != 0 ) {
+		return false;
+	}
+	idStr::snPrintf( path, sizeof( path ), "sound/q3convert/jan_cue" );
+	return true;
+}
+
+static void TestIcarusAttenuatedVoice( ) {
+	unsigned char bytes[ 256 ] = { 73, 66, 73, 0, 195, 245, 200, 63 };
+	const int	  opcodes[]	   = { 41, 20, 25, 42, 23 };
+	const int	  members[]	   = { 1, 2, 0, 1, 1 };
+	const char	 *texts[]	   = { "shh", "CHAN_VOICE_ATTEN", "sound/jan.wav", "shh", "shh" };
+	int			  offset	   = 8;
+	int			  textIndex	   = 0;
+	for ( int i = 0; i < 5; ++i ) {
+		PutInt( bytes + offset, opcodes[ i ] );
+		PutInt( bytes + offset + 4, members[ i ] );
+		offset += 9;
+		for ( int member = 0; member < members[ i ]; ++member ) {
+			const char *text   = texts[ textIndex++ ];
+			const int	length = int( strlen( text ) ) + 1;
+			PutInt( bytes + offset, 4 );
+			PutInt( bytes + offset + 4, length );
+			memcpy( bytes + offset + 8, text, length );
+			offset += 8 + length;
+		}
+	}
+	icarusView_t		view;
+	icarusTranslation_t translation;
+	testFile_t			output;
+	int					calls = 0;
+	Check( view.Open( bytes, offset ) &&
+			   WriteIcarusScript( view, "attenuated", &output, translation, TestIcarusVoiceSample, &calls ) &&
+			   calls == 1,
+		   "ICARUS attenuated voice did not preserve the source sample and channel" );
+	output.bytes.Append( 0 );
+	const char *script = reinterpret_cast<const char *>( output.bytes.Ptr( ) );
+	Check( strstr( script, "return owner.startSoundShader( \"sound/q3convert/jan_cue\", 1 )" ) != NULL &&
+			   strstr( script, "jkxVoiceEnd8 = sys.getTime() + jkx_icarus_attenuated_task_8( owner, 0 )" ) != NULL &&
+			   strstr( script, "sys.wait( jkxVoiceEnd8 - sys.getTime() )" ) != NULL,
+		   "ICARUS attenuated voice changed task startup or duration-based join" );
+}
+
 static void TestIcarusView( ) {
 	const unsigned char bytes[] = {
 		73, 66, 73, 0,	 195, 245, 200, 63, 32,	 0,	  0,   0,  1,	0,	 0,	  0,   0, 4, 0, 0, 0, 9,
@@ -2347,6 +2393,7 @@ int main( int argc, char **argv ) {
 	TestGlaView( );
 	TestIcarusView( );
 	TestIcarusYaw( );
+	TestIcarusAttenuatedVoice( );
 	TestValidAndRetainedLighting( );
 	TestMalformedDirectory( );
 	TestReferencesAndLighting( );
