@@ -676,6 +676,8 @@ public:
 	// steering
 	virtual void			ApplyImpulse					( idEntity *ent, int id, const idVec3 &point, const idVec3 &impulse, bool splash = false );
 	void					GetAnimMoveDelta				( const idMat3 &oldaxis, const idMat3 &axis, idVec3 &delta );
+	bool SetJKXActorWidth( float halfWidth );
+	void ApplyJKXScriptMoveSpeed( idVec3 &delta ) const;
 	void					CheckObstacleAvoidance			( const idVec3 &goalPos, idVec3 &newPos, idReachability* goalReach=0  );
 	bool					GetMovePos						( idVec3 &seekPos, idReachability** seekReach=0 );
 

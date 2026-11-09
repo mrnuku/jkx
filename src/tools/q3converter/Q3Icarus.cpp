@@ -468,6 +468,7 @@ static bool FormatActorSet( const icarusView_t &script, const icarusInstruction_
 	const bool aim	  = AsciiEqual( field, "set_aim" );
 	const bool armor  = AsciiEqual( field, "set_armor" );
 	const bool moveSpeed	= AsciiEqual( field, "set_walkspeed" ) || AsciiEqual( field, "set_runspeed" );
+	const bool width		= AsciiEqual( field, "set_width" );
 	const bool saberOffense = AsciiEqual( field, "set_saber_offense" );
 	const bool saberReset	= AsciiEqual( field, "set_saber_throw" ) || AsciiEqual( field, "set_saber_defense" );
 	if ( AsciiEqual( field, "set_lockyaw" ) ) {
@@ -516,6 +517,32 @@ static bool FormatActorSet( const icarusView_t &script, const icarusInstruction_
 		if ( !( value >= 0.0f && value <= maximumRank ) || value != float( int( value ) ) ) {
 			return false;
 		}
+	} else if ( width ) {
+		if ( operand.type != 6 || operand.length != 4 ) {
+			return false;
+		}
+		const uint32_t bits = ReadU32( operand.data );
+		memcpy( &value, &bits, sizeof( value ) );
+		if ( !( value >= 1.0f && value <= 128.0f ) || value != float( int( value ) ) ) {
+			return false;
+		}
+	} else if ( moveSpeed && operand.Text( ) != NULL ) {
+		const char	*text	= operand.Text( );
+		const size_t length = strlen( text );
+		if ( length == 0 || length > 4 ) {
+			return false;
+		}
+		int speed = 0;
+		for ( size_t i = 0; i < length; ++i ) {
+			if ( text[ i ] < '0' || text[ i ] > '9' ) {
+				return false;
+			}
+			speed = speed * 10 + text[ i ] - '0';
+		}
+		if ( speed > 2000 ) {
+			return false;
+		}
+		value = float( speed );
 	} else if ( health || aim || armor || moveSpeed || AsciiEqual( field, "set_visrange" ) ||
 				AsciiEqual( field, "set_earshot" ) || AsciiEqual( field, "set_followdist" ) ) {
 		if ( operand.type != 6 ) {

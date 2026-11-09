@@ -2914,6 +2914,26 @@ void idAI::SlideMove( void ) {
 	}
 }
 
+void idAI::ApplyJKXScriptMoveSpeed( idVec3 &delta ) const {
+	const idEntity *goal = move.goalEntity.GetEntity( );
+	if ( !cinematic || !aifl.scripted || goal == NULL ||
+		 goal->spawnArgs.GetString( "jkx_navgoal_name" )[ 0 ] == '\0' ) {
+		return;
+	}
+	const bool	running = !move.fl.noRun && ( move.fl.noWalk || move.fl.running );
+	const char *key		= running ? "jkx_script_run_speed" : "jkx_script_walk_speed";
+	float		speed;
+	if ( !spawnArgs.GetFloat( key, "0", speed ) ) {
+		return;
+	}
+	const idVec3 &gravity	 = physicsObj.GetGravityNormal( );
+	const idVec3  vertical	 = gravity * ( delta * gravity );
+	idVec3		  horizontal = delta - vertical;
+	if ( horizontal.Normalize( ) > VECTOR_EPSILON ) {
+		delta = vertical + horizontal * ( speed * MS2SEC( gameLocal.msec ) );
+	}
+}
+
 /*
 =====================
 idAI::AnimMove
@@ -2994,8 +3014,10 @@ void idAI::AnimMove( void ) {
 		}
 	} else if ( move.fl.allowAnimMove ) {
 		GetAnimMoveDelta( oldaxis, viewAxis, delta );
+		ApplyJKXScriptMoveSpeed( delta );
 	} else if ( move.fl.allowPrevAnimMove ) {
 		GetAnimMoveDelta( oldaxis, viewAxis, delta );
+		ApplyJKXScriptMoveSpeed( delta );
 		float speed = delta.LengthFast();
 		delta = goalDelta;
 		delta.Normalize();
@@ -4806,6 +4828,9 @@ void idAI::RVMasterMove( void ) {
 	if (move.moveType == MOVETYPE_ANIM) {
 		if ( move.fl.allowAnimMove || move.fl.allowPrevAnimMove ) {
 			GetAnimMoveDelta( myAxis, viewAxis, moveDelta );
+			if ( seekMove ) {
+				ApplyJKXScriptMoveSpeed( moveDelta );
+			}
 		} else {
 			moveDelta.Zero();
 		}
