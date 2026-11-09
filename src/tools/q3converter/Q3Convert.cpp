@@ -3,6 +3,7 @@
 #include "Q3Lwo.h"
 #include "Q3Map.h"
 #include "Q3Lights.h"
+#include "Q3Icarus.h"
 #include "Q3Archive.h"
 #include "Q3Shader.h"
 #include "Q3Material.h"
@@ -1715,7 +1716,43 @@ static void ExportLitScene( const bspView_t &bsp, const unsigned char *bytes, in
 	}
 }
 
+static void IcarusInfo( const char *base, const char *member ) {
+	assetSet_t			  assets;
+	assetReference_t	  reference;
+	idList<unsigned char> bytes;
+	if ( !OpenSources( base, assets ) || !assets.Find( member, reference ) ||
+		 !assets.Read( reference, bytes, icarusView_t::MAX_BYTES ) ) {
+		common->Warning( "q3Convert: cannot read ICARUS archive member '%s'", member );
+		return;
+	}
+	icarusView_t script;
+	if ( !script.Open( bytes.Ptr( ), bytes.Num( ) ) ) {
+		common->Warning( "q3Convert: malformed ICARUS script '%s' (error %d at byte %d)", reference.name,
+						 int( script.Error( ) ), script.ErrorOffset( ) );
+		return;
+	}
+	common->Printf( "q3Convert: ICARUS '%s': %d blocks\n", reference.name, script.Count( ) );
+	int					offset = icarusView_t::FIRST_INSTRUCTION;
+	icarusInstruction_t instruction;
+	while ( script.ReadInstruction( offset, instruction ) ) {
+		const char *dependency = script.LiteralDependency( instruction );
+		if ( dependency != NULL ) {
+			char normalized[ 512 ];
+			if ( archiveView_t::Normalize( dependency, normalized ) ) {
+				common->Printf( "q3Convert: ICARUS dependency at byte %d: %s\n", offset, normalized );
+			} else {
+				common->Warning( "q3Convert: ICARUS dependency at byte %d is not a portable path", offset );
+			}
+		}
+		offset = instruction.nextOffset;
+	}
+}
+
 void Convert_f( const idCmdArgs &args ) {
+	if ( args.Argc( ) == 4 && idStr::Icmp( args.Argv( 1 ), "icarus-info" ) == 0 ) {
+		IcarusInfo( args.Argv( 2 ), args.Argv( 3 ) );
+		return;
+	}
 	if ( args.Argc( ) == 6 && idStr::Icmp( args.Argv( 1 ), "material" ) == 0 ) {
 		ConvertMaterial( args );
 		return;
@@ -1749,6 +1786,7 @@ void Convert_f( const idCmdArgs &args ) {
 			"[trim-points|trim-spots|trim-lights <spacing> <reference depth>] [surface-lights] [group-points]\n" );
 		common->Printf( "q3Convert extract <OS PK3 path> <logical member> <output stem>\n" );
 		common->Printf( "q3Convert shader-info <OS shader source path>\n" );
+		common->Printf( "q3Convert icarus-info <retail base directory> <logical IBI member>\n" );
 		common->Printf( "q3Convert lights-info <OS BSP path>\n" );
 		common->Printf( "q3Convert fog-info <OS BSP path> <fog index>\n" );
 		common->Printf(
