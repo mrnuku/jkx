@@ -2194,8 +2194,9 @@ area meshes are outside the current import path.
   For Base, the native converter exported the first security officer, panel,
   key, and their retail cues. The panel and key use native static meshes. The
   officer drops a persistent pickup as an SDK approximation of corpse
-  looting. The native fixture covers the source binding. In-game pickup,
-  save/load, unlock, and the remaining Base encounter stay open.
+  looting. The native fixture covers the source binding. A Release interaction
+  fixture verified E gating, one drop, save/reload, native pickup, consumption,
+  and one-shot unlock. The retail ambush and remaining Base encounter stay open.
   Full-map panel motion, audio playback and campaign handoff remain open.
   The native converter now validates and exports the opening RoQs. The
   Release fixture verified byte-identical 512×512 exports with 341 crawl
