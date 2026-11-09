@@ -475,6 +475,16 @@ static bool FormatActorSet( const icarusView_t &script, const icarusInstruction_
 
 static bool FormatAnimation( const icarusView_t &script, const icarusInstruction_t &instruction, const char *field,
 							 char ( &line )[ 384 ], bool taskBody ) {
+	if ( field != NULL && AsciiEqual( field, "set_anim_holdtime_both" ) ) {
+		icarusMember_t duration;
+		if ( instruction.memberCount != 2 || !script.ReadMember( instruction, 1, duration ) ||
+			 !( ( duration.Text( ) != NULL && strcmp( duration.Text( ), "-1" ) == 0 ) ||
+				( duration.type == 6 && ReadU32( duration.data ) == 0xbf800000u ) ) ) {
+			return false;
+		}
+		idStr::snPrintf( line, sizeof( line ), "\tif ( !owner.jkxHoldAnim() ) { return%s; }\n", taskBody ? " 0" : "" );
+		return true;
+	}
 	icarusMember_t clip;
 	if ( field == NULL || !AsciiEqual( field, "set_anim_both" ) || instruction.memberCount != 2 ||
 		 !script.ReadMember( instruction, 1, clip ) || !ScriptText( clip.Text( ) ) || clip.Text( )[ 0 ] == '\0' ) {
@@ -846,6 +856,7 @@ bool WriteIcarusScript( const icarusView_t &script, const char *stem, idFile *fi
 					   "scriptEvent float jkxGetArmor();\n#endif\n"
 					   "#ifndef JKX_NATIVE_ANIM_EVENT\n#define JKX_NATIVE_ANIM_EVENT\n"
 					   "scriptEvent float jkxPlayAnim( string clip );\n"
+					   "scriptEvent float jkxHoldAnim();\n"
 					   "scriptEvent float scriptedDone();\n#endif\n"
 					   "#ifndef JKX_NATIVE_LOOK_TARGET_EVENT\n#define JKX_NATIVE_LOOK_TARGET_EVENT\n"
 					   "scriptEvent float jkxLookTarget( string target );\n#endif\n"

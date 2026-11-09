@@ -68,6 +68,7 @@ const idEventDef AI_ScriptedStop					( "scriptedStop" );
 const idEventDef AI_ScriptedJumpDown				( "scriptedJumpDown", "f" );
 
 // Misc
+static const idEventDef AI_JKXHoldAnim( "jkxHoldAnim", NULL, 'd' );
 static const idEventDef AI_JKXPlayAnim( "jkxPlayAnim", "s", 'd' );
 static const idEventDef AI_JKXLookTarget( "jkxLookTarget", "s", 'd' );
 const idEventDef AI_LookAt							( "lookAt", "E" );
@@ -158,6 +159,7 @@ CLASS_DECLARATION( idActor, idAI )
 	EVENT( AI_JKXSetActor, idAI::Event_JKXSetActor )
 	EVENT( AI_JKXLookTarget, idAI::Event_JKXLookTarget )
 	EVENT( AI_JKXPlayAnim, idAI::Event_JKXPlayAnim )
+	EVENT( AI_JKXHoldAnim, idAI::Event_JKXHoldAnim )
 	EVENT( AI_JKXNavGoalStatus, idAI::Event_JKXNavGoalStatus )
 	EVENT( AI_ScriptedMove,						idAI::Event_ScriptedMove )
 	EVENT( AI_ScriptedFace,						idAI::Event_ScriptedFace )
@@ -942,6 +944,30 @@ void idAI::Event_GetReachableEntityPosition( idEntity *ent ) {
 	}
 
 	idThread::ReturnVector( pos );
+}
+
+void idAI::Event_JKXHoldAnim( ) {
+	const idDeclModelDef *model		= animator.ModelDef( );
+	const idAnimBlend	 *animation = animator.CurrentAnim( ANIMCHANNEL_TORSO );
+	if ( gameLocal.world == NULL || gameLocal.isMultiplayer ||
+		 idStr::Icmp( gameLocal.world->spawnArgs.GetString( "jkx_title" ), "jk2" ) != 0 || model == NULL ||
+		 model->NumJointsOnChannel( ANIMCHANNEL_TORSO ) != animator.NumJoints( ) || animation == NULL ||
+		 animation->AnimNum( ) <= 0 || animation->NumFrames( ) <= 0 || !ScriptedBegin( false ) ) {
+		gameLocal.Warning( "JKX_ANIMATION_HOLD_UNAVAILABLE on '%s'", GetName( ) );
+		idThread::ReturnInt( 0 );
+		return;
+	}
+
+	const int		   animNum	 = animation->AnimNum( );
+	const int		   lastFrame = animation->NumFrames( ) - 1;
+	const frameBlend_t frame	 = { 0, lastFrame, lastFrame, 1.0f, 0.0f };
+	animator.SetFrame( ANIMCHANNEL_TORSO, animNum, frame );
+	SetAnimState( ANIMCHANNEL_LEGS, "Wait_Frame" );
+	SetAnimState( ANIMCHANNEL_TORSO, "Torso_ScriptedAnim" );
+	DisableAnimState( ANIMCHANNEL_LEGS );
+	SetState( "Wait_ScriptedDone" );
+	PostState( "State_ScriptedStop" );
+	idThread::ReturnInt( 1 );
 }
 
 void idAI::Event_JKXPlayAnim( const char *clip ) {
