@@ -1499,6 +1499,9 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 			crystalSlot >= 0 && classname != NULL && entities.Equal( *classname, "misc_model_breakable" ) &&
 			entities.Find( index, "script_targetname" ) != NULL &&
 			entities.Equal( *entities.Find( index, "script_targetname" ), crystalAliases[ crystalSlot ] );
+		const bool crystalCutter = index == 146 && classname != NULL && pointName != NULL &&
+								   entities.Equal( *classname, "misc_model_breakable" ) &&
+								   entities.Equal( *pointName, "crystal_cutter" );
 		const bool crystalMover = ( index == 149 || index == 1713 || index == 1714 ) && classname != NULL &&
 								  entities.Equal( *classname, "misc_model_breakable" );
 		const entityString_t *sourceUse	  = entities.Find( index, "usescript" );
@@ -1572,7 +1575,7 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 			 !baseAmbushGuard && !crystalGuard && !coolantHurt && !generatorHurt && !baseSecurityPanel &&
 			 !baseSecurityOfficer && !emplaced && !ceilingTurret && !refTag && !cameraTrackCorner && !lookPoint &&
 			 !cockpitSpeaker && cinematicAudio == NULL && !sourceBeam && beamTrain == NULL && !mouseSpawner &&
-			 !scriptedMover && !dangerBlock && !crystalMover && !crystalPod && navGoalSize == 0 &&
+			 !scriptedMover && !dangerBlock && !crystalMover && !crystalCutter && !crystalPod && navGoalSize == 0 &&
 			 ( classname == NULL || !entities.Equal( *classname, "target_scriptrunner" ) ) ) {
 			continue;
 		}
@@ -2133,6 +2136,26 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 			runner.cinematicCrystalYaw = 225.0f;
 			idStr::Copynz( runner.scriptedModel, nativeModel, sizeof( runner.scriptedModel ) );
 			runners.entries.Append( runner );
+			continue;
+		}
+		if ( crystalCutter ) {
+			const int			  useModel		 = 32;
+			const int			  useNotBreak	 = 64;
+			const entityString_t *model			 = entities.Find( index, "model" );
+			const char			 *baseModel		 = "models/q3convert/jkx_base_cutter_machine.lwo";
+			const char			 *alternateModel = "models/q3convert/jkx_base_cutter_machine_used.lwo";
+			if ( entities.Entity( index )->pairCount != 7 || flags != ( useModel | useNotBreak ) || model == NULL ||
+				 !entities.Equal( *model, "models/map_objects/kejim/cutter.md3" ) || runner.origin[ 0 ] != -3968 ||
+				 runner.origin[ 1 ] != -2016 || runner.origin[ 2 ] != -56 ||
+				 fileSystem->ReadFile( baseModel, NULL ) <= 0 || fileSystem->ReadFile( alternateModel, NULL ) <= 0 ) {
+				common->Warning( "q3Convert: deferred Base crystal cutter %d (unsupported fields or missing assets)",
+								 index );
+				continue;
+			}
+			idStr::Copynz( runner.scriptedModel, baseModel, sizeof( runner.scriptedModel ) );
+			idStr::Copynz( runner.alternateModel, alternateModel, sizeof( runner.alternateModel ) );
+			runners.entries.Append( runner );
+			++usableCount;
 			continue;
 		}
 		if ( index == 1713 && classname != NULL && entities.Equal( *classname, "misc_model_breakable" ) &&
@@ -6521,6 +6544,20 @@ void Convert_f( const idCmdArgs &args ) {
 		}
 		return;
 	}
+	if ( args.Argc( ) == 3 && idStr::Icmp( args.Argv( 1 ), "jk2-base-cutter-machine" ) == 0 ) {
+		idList<idStr> owned;
+		if ( ExportStaticMd3( args.Argv( 2 ), "models/map_objects/kejim/cutter.md3", "jkx_base_cutter_machine",
+							  &owned ) &&
+			 !ExportStaticMd3( args.Argv( 2 ), "models/map_objects/kejim/cutter_u1.md3",
+							   "jkx_base_cutter_machine_used" ) ) {
+			for ( int i = owned.Num( ) - 1; i >= 0; --i ) {
+				if ( !fileSystem->RemoveFileChecked( owned[ i ].c_str( ) ) ) {
+					common->Warning( "q3Convert: cannot remove failed cutter asset '%s'", owned[ i ].c_str( ) );
+				}
+			}
+		}
+		return;
+	}
 	if ( args.Argc( ) == 3 && idStr::Icmp( args.Argv( 1 ), "jk2-base-crystal" ) == 0 ) {
 		ExportStaticMd3( args.Argv( 2 ), "models/map_objects/kejim/inc_mod.md3", "jkx_base_cutter_crystal" );
 		return;
@@ -6700,6 +6737,7 @@ void Convert_f( const idCmdArgs &args ) {
 		common->Printf( "q3Convert jk2-base-security <retail base directory>\n" );
 		common->Printf( "q3Convert jk2-base-mouse <retail base directory>\n" );
 		common->Printf( "q3Convert jk2-base-crystal <retail base directory>\n" );
+		common->Printf( "q3Convert jk2-base-cutter-machine <retail base directory>\n" );
 		common->Printf( "q3Convert jk2-base-cinematic-crystal <retail base directory>\n" );
 		common->Printf( "q3Convert fixed-beam-assets <retail base directory>\n" );
 		common->Printf( "q3Convert jk2-base-ceiling-turret <retail base directory>\n" );

@@ -139,6 +139,7 @@ struct mapScriptRunner_t {
 	bool			   cinematicCrystal;
 	float			   cinematicCrystalYaw;
 	char			 scriptedModel[ 128 ];
+	char				 alternateModel[ 128 ];
 	char			 scriptedModelParms[ 2 ][ 64 ];
 	float			 scriptedModelBounds[ 2 ][ 3 ];
 	bool			 baseSecurityPanel;

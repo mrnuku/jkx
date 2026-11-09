@@ -911,6 +911,28 @@ static void TestBaseCoolantHurt( ) {
 			   strstr( crystalGuardMap, "\"jkx_spawn_actor_alias\"" ) == NULL,
 		   "Base crystal guard lost source identity, difficulty gating, or native feet offset" );
 
+	mapScriptRunner_t cutter = { };
+	cutter.sourceEntity		 = 146;
+	cutter.origin[ 0 ]		 = -3968;
+	cutter.origin[ 1 ]		 = -2016;
+	cutter.origin[ 2 ]		 = -56;
+	memcpy( cutter.targetName, "crystal_cutter", sizeof( "crystal_cutter" ) );
+	memcpy( cutter.scriptedModel, "models/q3convert/cutter.lwo", sizeof( "models/q3convert/cutter.lwo" ) );
+	memcpy( cutter.alternateModel, "models/q3convert/cutter_used.lwo", sizeof( "models/q3convert/cutter_used.lwo" ) );
+	settings.scriptRunners	   = &cutter;
+	settings.scriptRunnerCount = 1;
+	testFile_t cutterOutput;
+	Check( WriteCollisionMap( bsp, 0, cutterOutput, settings, report ), "Base cutter export failed" );
+	cutterOutput.bytes.Append( 0 );
+	const char *cutterMap = reinterpret_cast<const char *>( cutterOutput.bytes.Ptr( ) );
+	Check( strstr( cutterMap, "\"classname\" \"func_static\"\n\"name\" \"q3_model_toggle_146\"" ) != NULL &&
+			   strstr( cutterMap, "\"jkx_source_targetname\" \"crystal_cutter\"\n\"solid\" \"0\"" ) != NULL &&
+			   strstr( cutterMap, "\"model\" \"models/q3convert/cutter.lwo\"\n\"model_jkx_alternate\" "
+								  "\"models/q3convert/cutter_used.lwo\"" ) != NULL &&
+			   strstr( cutterMap, "\"origin\" \"-3968 -2016 -56\"" ) != NULL &&
+			   strstr( cutterMap, "q3_usable_clip_146" ) == NULL,
+		   "Base cutter must preserve both model states and the authored nonsolid USE alias" );
+
 	mapScriptRunner_t actorTrigger = { };
 	actorTrigger.sourceEntity	   = 41;
 	actorTrigger.triggerModel	   = 1;

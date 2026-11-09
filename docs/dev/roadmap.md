@@ -2339,6 +2339,10 @@ area meshes are outside the current import path.
   triggers and used the generator normally. All 14 pods reached both endpoints
   and blocked solid-only traces there. The one-shot trigger stayed spent.
   Normal-route traversal and crystal-specific explosion effects remain open.
+  The cutter shutdown now has a nonsolid native model-switch target for source
+  entity 146. Export both retail states with `q3Convert jk2-base-cutter-machine`
+  before converting Base. The cutter's visual transition and save/load still
+  need retail runtime verification.
   The post-crystal trigger now has native one-shot Stormtrooper spawners that
   retain their source positions, facing and difficulty exclusions. The Release
   converter fixture covers the emitted spawn fields. A fresh retail export

@@ -2602,6 +2602,20 @@ idStaticEntity::Event_Activate
 ================
 */
 void idStaticEntity::Event_Activate( idEntity *activator ) {
+	const char *alternate = spawnArgs.GetString( "model_jkx_alternate" );
+	if ( alternate[ 0 ] != '\0' && gameLocal.world != NULL && !gameLocal.isMultiplayer &&
+		 idStr::Icmp( gameLocal.world->spawnArgs.GetString( "jkx_title" ), "jk2" ) == 0 ) {
+		// Native entity saves already persist the current render model.
+		const bool usingAlternate =
+			renderEntity.hModel != NULL && idStr::Icmp( renderEntity.hModel->Name( ), alternate ) == 0;
+		const char *next = usingAlternate ? spawnArgs.GetString( "model" ) : alternate;
+		if ( next[ 0 ] == '\0' || renderModelManager->CheckModel( next ) == NULL ) {
+			gameLocal.Warning( "JKX model toggle '%s' cannot load '%s'", GetName( ), next );
+			return;
+		}
+		SetModel( next );
+		return;
+	}
 	const char *securityKey = spawnArgs.GetString( "jkx_security_key" );
 	if ( securityKey[ 0 ] != '\0' && gameLocal.world != NULL && !gameLocal.isMultiplayer &&
 		 idStr::Icmp( gameLocal.world->spawnArgs.GetString( "jkx_title" ), "jk2" ) == 0 ) {
