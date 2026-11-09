@@ -1822,8 +1822,11 @@ profiles where appropriate; no wholesale merge or unmeasured lighting reset.
   verifies activation of all three SDK receivers through the selected JKX DLL.
   Reproduce it with `tools/tests/jkx_icarus_use.py` after the native scene
   fixture. The hidden client may need to be stopped after the activation
-  and map-load markers. Retail entity wiring, WAIT execution and the remaining
-  translation operations are open.
+  and map-load markers. The native script-runner target also schedules that
+  fixture callback after a delay and executes it once despite repeated
+  activation. The SDK saves its count, cooldown and pending flag. Retail
+  entity export, a pending-event save/load round trip, translated WAIT
+  execution and the remaining translation operations are open.
   Preserve the working reference runtime, local retail installations and saves.
   Keep layout-only and semantic changes distinguishable. No full rebuild,
   mod-runtime or campaign qualification is implied by the formatting foundation.

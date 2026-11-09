@@ -91,21 +91,45 @@ def main() -> int:
     world = source_map.read_text(encoding="utf-8").replace(
         '"classname" "worldspawn"', '"classname" "worldspawn"\n"name" "worldMap"\n"jkx_title" "jk2"', 1,
     )
+    world += '''
+{
+"classname" "jkx_script_runner"
+"name" "scenario_runner"
+"jkx_source_targetname" "scenario2"
+"jkx_function" "fixture_scenario"
+"delay" "0.01"
+"count" "1"
+}
+'''
     for suffix, alias in (("a", "danger_turret_2"), ("b", "DANGER_TURRET_2"), ("c", "scenario2_door")):
         world += (f'\n{{\n"classname" "target_setkeyval"\n"name" "receiver_{suffix}"\n"target" "marker_{suffix}"\n'
                   f'"jkx_source_targetname" "{alias}"\n"keyval" "jkx_checked;yes"\n}}\n'
                   f'{{\n"classname" "target_setkeyval"\n"name" "marker_{suffix}"\n}}\n')
     (maps / f"{STEM}.map").write_text(world, encoding="utf-8")
     (maps / f"{STEM}.script").write_text(source + """
-void main() {
-    entity owner = sys.getEntity("worldMap");
+void fixture_scenario(entity owner) {
+    sys.println("JKX_ICARUS_RUNNER_FIRED");
     jkx_icarus_q3_icarus_scenario2(owner);
+}
+
+void check_receivers() {
+    sys.wait(0.04);
+    entity owner = sys.getEntity("worldMap");
+    owner.jkxUse("scenario2", "fixture:spent");
+    sys.wait(0.04);
     entity a = sys.getEntity("marker_a");
     entity b = sys.getEntity("marker_b");
     entity c = sys.getEntity("marker_c");
     if (a.getKey("jkx_checked") == "yes" && b.getKey("jkx_checked") == "yes" && c.getKey("jkx_checked") == "yes") {
         sys.println("JKX_ICARUS_USE_VERIFIED");
     }
+}
+
+void main() {
+    entity owner = sys.getEntity("worldMap");
+    owner.jkxUse("scenario2", "fixture:first");
+    owner.jkxUse("scenario2", "fixture:pending");
+    thread check_receivers();
 }
 """, encoding="utf-8")
 
@@ -117,6 +141,7 @@ void main() {
     completion = ("JKX_ICARUS_USE_VERIFIED", f"msec to load q3convert/{STEM}")
     play_log = run(args.q4_base, "q3-icarus-play", ["+map", f"q3convert/{STEM}"], completion)
     if (not all(marker in play_log for marker in completion) or
+            play_log.splitlines().count("JKX_ICARUS_RUNNER_FIRED") != 1 or
             "baseline/jkx/game-sp_x64.dll" not in play_log.replace("\\", "/")):
         raise AssertionError("Translated script did not activate all receivers in the JKX module")
     print("Translated retail script activated all three native receivers")
