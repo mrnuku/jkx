@@ -1803,6 +1803,12 @@ profiles where appropriate; no wholesale merge or unmeasured lighting reset.
   carried-forward sources and preserve ownership, ordering, allocation and bounds
   behavior. Keep generic library extensions independently reviewable; the old
   standalone converter remains a reference until replaced.
+  The native offline ICARUS reader validates the retail 1.57 block format
+  and reports literal script dependencies. Windows Release decoded all 177
+  scripts under the two retail Kejim directories, totaling 3,044 blocks.
+  The engine command resolved the literal crystals-up callback in the
+  archive. Dependency closure, source-to-SDK translation and execution
+  remain open.
   Preserve the working reference runtime, local retail installations and saves.
   Keep layout-only and semantic changes distinguishable. No full rebuild,
   mod-runtime or campaign qualification is implied by the formatting foundation.
