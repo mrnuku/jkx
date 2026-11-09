@@ -1279,9 +1279,10 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 													entities.Equal( *officerAlias, "ambush_io" );
 		const bool coolantHurt = classname != NULL && entities.Equal( *classname, "trigger_hurt" ) &&
 								 pointName != NULL && entities.Equal( *pointName, "c_hurt" );
+		const bool ambushGlass = index == 302 && classname != NULL && entities.Equal( *classname, "func_glass" );
 		if ( !relay && !trigger && !usable && !door && !breakable && !jan && !cockpitKyle && !shuttleGuard &&
-			 !baseAmbushGuard && !coolantHurt && !baseSecurityPanel && !baseSecurityOfficer && !emplaced && !refTag &&
-			 !lookPoint && !cockpitSpeaker && !scriptedMover && navGoalSize == 0 &&
+			 !ambushGlass && !baseAmbushGuard && !coolantHurt && !baseSecurityPanel && !baseSecurityOfficer &&
+			 !emplaced && !refTag && !lookPoint && !cockpitSpeaker && !scriptedMover && navGoalSize == 0 &&
 			 ( classname == NULL || !entities.Equal( *classname, "target_scriptrunner" ) ) ) {
 			continue;
 		}
@@ -1574,6 +1575,44 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 			continue;
 		}
 		runner.inactive = !counter && ( int( flags ) & 128 ) != 0;
+		if ( ambushGlass ) {
+			const entityString_t *sourceModel = entities.Find( index, "model" );
+			bspModel_t			  model;
+			const int			  glassModel = 119;
+			if ( sourceModel == NULL || !entities.Equal( *sourceModel, "*119" ) ||
+				 !bsp.ReadModel( glassModel, model ) || model.brushCount != 1 || model.surfaceCount != 6 ||
+				 model.minimum[ 0 ] != 184 || model.minimum[ 1 ] != 714 || model.minimum[ 2 ] != 8 ||
+				 model.maximum[ 0 ] != 248 || model.maximum[ 1 ] != 718 || model.maximum[ 2 ] != 120 ||
+				 entities.Entity( index )->pairCount != 2 ) {
+				common->Warning( "q3Convert: deferred Base ambush glass %d (unexpected source model or fields)",
+								 index );
+				continue;
+			}
+			bool authoredMaterial = true;
+			for ( int i = 0; i < model.surfaceCount; ++i ) {
+				bspSurface_t surface;
+				bspShader_t	 shader;
+				if ( !bsp.ReadSurface( model.firstSurface + i, surface ) || !bsp.ReadShader( surface.shader, shader ) ||
+					 idStr::Icmp( shader.name, "textures/tests/glass1" ) != 0 ||
+					 ( shader.contents & raven::CONTENTS_SOLID ) == 0 ) {
+					authoredMaterial = false;
+					break;
+				}
+			}
+			campaignSoundContext_t soundContext = { assets, sceneStem, runners.sounds };
+			if ( !authoredMaterial || !CollectCampaignSound( "sound/effects/glassbreak1.wav", 0, true,
+															 runner.breakableSound, &soundContext ) ) {
+				common->Warning( "q3Convert: deferred Base ambush glass %d (missing authored material or sound)",
+								 index );
+				continue;
+			}
+			runner.usableModel	   = glassModel;
+			runner.breakable	   = true;
+			runner.breakableHealth = 1;
+			runners.entries.Append( runner );
+			++usableCount;
+			continue;
+		}
 		if ( usable || door || breakable || scriptedMover ) {
 			const char *scriptTarget = runner.scriptTargetName;
 			const bool	hologramIdle = idStr::Icmp( scriptTarget, "mon_mothma_idle" ) == 0;

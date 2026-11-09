@@ -2201,8 +2201,11 @@ area meshes are outside the current import path.
   projectile damage without enemy acquisition and confirmed that firing stops
   on release. Movement-facing translation is covered offline. The authored
   Base ambush now exports all three retail actors and the crouched guard's
-  starting pose using converted Stormtrooper clips. Spawn callbacks, glass
-  break and a retail gameplay replay remain open.
+  starting pose using converted Stormtrooper clips. The retail conversion
+  compiled with unique script aliases for all three guards. Base's first
+  ambush pane now exports through the native breakable path with its solid
+  hull, one-hit clearance and authored break cue. Shards, spawn callbacks and
+  retail gameplay replay remain open.
   The five Base coolant volumes share the authored `c_hurt` alias. A Release
   fixture verified three health damage per tick, the one-second cooldown,
   relay deactivation and reactivation, and removal on shutdown.
