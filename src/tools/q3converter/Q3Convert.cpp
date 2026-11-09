@@ -1512,8 +1512,9 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 		const int			  doorCrusher = 4;
 		const int			  doorToggle  = 8;
 		const int			  doorLocked  = 16;
-		const bool			  relay		  = activate || deactivate || counter || checkpoint ||
-											( classname != NULL && entities.Equal( *classname, "target_relay" ) );
+		const bool			  delayedTarget = classname != NULL && entities.Equal( *classname, "target_delay" );
+		const bool			  relay			= activate || deactivate || counter || checkpoint || delayedTarget ||
+											  ( classname != NULL && entities.Equal( *classname, "target_relay" ) );
 		const bool			  sourceBeam = classname != NULL && entities.Equal( *classname, "fx_target_beam" );
 		const bool refTag = classname != NULL && entities.Equal( *classname, "ref_tag" );
 		const entityString_t *pointName = entities.Find( index, "targetname" );
@@ -2969,11 +2970,18 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 				 !RunnerText( entities, index, "target", runner.relayTarget, sizeof( runner.relayTarget ) ) ||
 				 ( runner.relayTarget[ 0 ] == '\0' && !checkpoint && ( !counter || callback[ 0 ] == '\0' ) ) ||
 				 ( checkpoint && ( runner.targetName[ 0 ] == '\0' || flags != 0 || runner.delay != 0 ||
-								   runner.wait != 0 || runner.relayTarget[ 0 ] != '\0' ) ) ) {
+								   runner.wait != 0 || runner.relayTarget[ 0 ] != '\0' ) ) ||
+				 ( delayedTarget &&
+				   ( flags != 0 || count != 1 || runner.delay != 0 || runner.wait <= 0 ||
+					 entities.Find( index, "random" ) != NULL || entities.Find( index, "target2" ) != NULL ) ) ) {
 				common->Warning( "q3Convert: deferred relay entity %d (unsupported flags, callback or missing target)",
 								 index );
 				++deferredRelays;
 				continue;
+			}
+			if ( delayedTarget ) {
+				runner.delay = runner.wait;
+				runner.wait	 = 0;
 			}
 			runner.checkpoint		  = checkpoint;
 			runner.changesActiveState = activate || deactivate;
