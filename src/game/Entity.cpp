@@ -35,6 +35,7 @@ const idEventDef EV_JKXGetFloatVar( "jkxGetFloatVar", "s", 'f' );
 const idEventDef EV_JKXTestFloatVar( "jkxTestFloatVar", "sdf", 'd' );
 const idEventDef AI_JKXSetActor( "jkxSetActor", "sf", 'd' );
 const idEventDef EV_JKXSetBrushFrame( "jkxSetBrushFrame", "df", 'd' );
+const idEventDef EV_JKXSetBrushVisible( "jkxSetBrushVisible", "f", 'd' );
 const idEventDef AI_JKXStartNavGoal( "jkxStartNavGoal", "s", 'd' );
 const idEventDef AI_JKXNavGoalStatus( "jkxNavGoalStatus", "s", 'd' );
 const idEventDef EV_JKXAffect( "jkxAffect", "sss" );
@@ -149,6 +150,7 @@ ABSTRACT_DECLARATION( idClass, idEntity )
 	EVENT( AI_JKXStartNavGoal, idEntity::Event_JKXNavGoalUnsupported )
 	EVENT( AI_JKXSetActor, idEntity::Event_JKXSetActorUnsupported )
 	EVENT( EV_JKXSetBrushFrame, idEntity::Event_JKXSetBrushFrame )
+	EVENT( EV_JKXSetBrushVisible, idEntity::Event_JKXSetBrushVisible )
 	EVENT( AI_JKXNavGoalStatus, idEntity::Event_JKXNavGoalUnsupported )
 	EVENT( EV_NumTargets,			idEntity::Event_NumTargets )
 	EVENT( EV_GetTarget,			idEntity::Event_GetTarget )
@@ -5671,6 +5673,23 @@ void idEntity::Event_JKXSetBrushFrame( int setMode, float value ) {
 		SetShaderParm( 8, value );
 	} else {
 		SetShaderParm( 9, idMath::ClampInt( 0, endFrame, int( value ) ) );
+	}
+	idThread::ReturnInt( 1 );
+}
+
+void idEntity::Event_JKXSetBrushVisible( float value ) {
+	if ( gameLocal.world == NULL || gameLocal.isMultiplayer ||
+		 idStr::Icmp( gameLocal.world->spawnArgs.GetString( "jkx_title" ), "jk2" ) != 0 ||
+		 !spawnArgs.GetBool( "jkx_shader_frames" ) || ( value != 0 && value != 1 ) ) {
+		gameLocal.Warning( "JKX_BRUSH_VISIBILITY_INVALID on '%s' (value %g)", GetName( ), value );
+		idThread::ReturnInt( 0 );
+		return;
+	}
+	// The authored command only changes rendering. Static entity overrides also change collision.
+	if ( value == 1 ) {
+		idEntity::Show( );
+	} else {
+		idEntity::Hide( );
 	}
 	idThread::ReturnInt( 1 );
 }
