@@ -2458,8 +2458,15 @@ area meshes are outside the current import path.
   three, six and nine seconds after dispatch. A second dispatch did
   not start another thread, and shutdown removed the test receiver and
   stopped later dispatch. The fixture used a stand-in hazard receiver.
-  The script retains the steam toggles. Their five FX receivers, the
-  retail crossing and timed-cycle save/restore qualification remain open.
+  Export `q3Convert jk2-base-coolant-steam` before the Base scene to
+  provide the retail steam sprite and two native BSE declarations. The
+  converter binds all five source emitters with their original aim markers
+  and mixed starting states. BSE approximates the randomized spawn delays
+  with continuous emission over the authored ranges. The Release export
+  verified all five retail aim directions. In an isolated room, the single
+  pressurized jet started on, all five toggled at three and six seconds,
+  and the retail shutdown removed all five. The retail crossing, appearance
+  comparison and timed-cycle save/restore remain open.
   The scripted guards' retail `nav_turret_death` callback now translates.
   The Release output clears the actor's use and pain callbacks before the
   authored wait and parameterized movement. The native actor supports

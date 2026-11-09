@@ -1309,6 +1309,36 @@ static void TestScriptedCrystalModel( ) {
 		   "crystal pod or alternate callback lost its native binding" );
 }
 
+static void TestCoolantSteam( ) {
+	fixture_t					fixture;
+	const idList<unsigned char> bytes = fixture.Build( );
+	bspView_t					bsp;
+	Check( bsp.Open( bytes.Ptr( ), bytes.Num( ) ), "coolant steam fixture BSP rejected" );
+	mapScriptRunner_t jets[ 2 ] = { };
+	const float		  axis[ 9 ] = { 0, 1, 0, -1, 0, 0, 0, 0, 1 };
+	for ( int i = 0; i < 2; ++i ) {
+		jets[ i ].sourceEntity		  = i == 0 ? 545 : 554;
+		jets[ i ].coolantSteam		  = i + 1;
+		jets[ i ].coolantSteamStartOn = i == 1;
+		memcpy( jets[ i ].coolantSteamAxis, axis, sizeof( axis ) );
+	}
+	mapSettings_t settings;
+	settings.jk2Campaign	   = true;
+	settings.scriptRunners	   = jets;
+	settings.scriptRunnerCount = 2;
+	testFile_t	output;
+	mapReport_t report;
+	Check( WriteCollisionMap( bsp, 0, output, settings, report ), "coolant steam map export failed" );
+	output.bytes.Append( 0 );
+	const char *map = reinterpret_cast<const char *>( output.bytes.Ptr( ) );
+	Check( strstr( map, "\"classname\" \"func_fx\"\n\"name\" \"q3_coolant_steam_545\"" ) != NULL &&
+			   strstr( map, "\"jkx_source_targetname\" \"coolant\"\n\"loop\" \"1\"" ) != NULL &&
+			   strstr( map, "\"fx\" \"effects/q3convert/jkx_base_coolant\"\n\"start_on\" \"0\"" ) != NULL &&
+			   strstr( map, "\"fx\" \"effects/q3convert/jkx_base_pressurized_steam\"\n\"start_on\" \"1\"" ) != NULL &&
+			   strstr( map, "\"rotation\" \"0 1 0 -1 0 0 0 0 1\"" ) != NULL,
+		   "coolant steam export lost native class, activation alias, start states or axis" );
+}
+
 static void TestFixedTargetBeam( ) {
 	fixture_t					fixture;
 	const idList<unsigned char> bytes = fixture.Build( );
@@ -5024,6 +5054,7 @@ int main( int argc, char **argv ) {
 	TestAdditionalBaseKeys( );
 	TestScriptedCrystalModel( );
 	TestFixedTargetBeam( );
+	TestCoolantSteam( );
 	TestMovingTargetBeam( );
 	TestKejimPostExit( );
 	TestCockpitSpeaker( );
