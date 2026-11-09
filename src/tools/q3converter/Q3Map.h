@@ -51,6 +51,7 @@ struct mapScriptRunner_t {
 	bool  triggerFacing;
 	bool  triggerUse;
 	bool  triggerCallback;
+	int	  usableModel;
 };
 
 struct mapSettings_t {
@@ -62,6 +63,7 @@ struct mapSettings_t {
 	uint64_t		   outputLimit	  = 512u * 1024u * 1024u;
 	const char		  *materialPrefix = "textures/q3convert/collision";
 	const char		  *renderModel	  = NULL;
+	const char		   *campaignModelStem = NULL;
 	const entityView_t *entities	   = NULL;
 	// Borrowed native poses, in strictly increasing source-entity order.
 	const struct mapStart_t *starts		= NULL;

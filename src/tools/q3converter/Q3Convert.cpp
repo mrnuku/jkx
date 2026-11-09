@@ -900,6 +900,7 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 	int					  relayCount	 = 0;
 	int					  triggerCount	 = 0;
 	int					  deferredRelays = 0;
+	int					  usableCount	 = 0;
 	for ( int index = 0; index < entities.Count( ); ++index ) {
 		const uint64_t lookup = uint64_t( entities.Entity( index )->pairCount ) * 10 + 1;
 		if ( lookup > work ) {
@@ -912,9 +913,11 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 		const bool			  counter	 = classname != NULL && entities.Equal( *classname, "target_counter" );
 		const bool			  triggerOnce = classname != NULL && entities.Equal( *classname, "trigger_once" );
 		const bool trigger = triggerOnce || ( classname != NULL && entities.Equal( *classname, "trigger_multiple" ) );
+		const bool			  usable  = classname != NULL && entities.Equal( *classname, "func_usable" );
 		const bool			  relay =
 			activate || deactivate || counter || ( classname != NULL && entities.Equal( *classname, "target_relay" ) );
-		if ( !relay && !trigger && ( classname == NULL || !entities.Equal( *classname, "target_scriptrunner" ) ) ) {
+		if ( !relay && !trigger && !usable &&
+			 ( classname == NULL || !entities.Equal( *classname, "target_scriptrunner" ) ) ) {
 			continue;
 		}
 		if ( ++candidates > RUNNER_LIMIT ) {
@@ -947,6 +950,29 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 			continue;
 		}
 		runner.inactive = !counter && ( int( flags ) & 128 ) != 0;
+		if ( usable ) {
+			char modelName[ 32 ];
+			if ( ( int( flags ) & ~1 ) != 0 || callback[ 0 ] != '\0' || runner.targetName[ 0 ] == '\0' ||
+				 runner.origin[ 0 ] != 0 || runner.origin[ 1 ] != 0 || runner.origin[ 2 ] != 0 ||
+				 entities.Find( index, "target" ) != NULL || entities.Find( index, "health" ) != NULL ||
+				 !RunnerText( entities, index, "model", modelName, sizeof( modelName ) ) || modelName[ 0 ] != '*' ) {
+				common->Warning( "q3Convert: deferred usable entity %d (unsupported source fields)", index );
+				continue;
+			}
+			char	  *end;
+			const long modelIndex = strtol( modelName + 1, &end, 10 );
+			bspModel_t model;
+			if ( modelIndex <= 0 || modelIndex >= bsp.RecordCount( LUMP_MODELS ) || *end != '\0' ||
+				 !bsp.ReadModel( int( modelIndex ), model ) || model.brushCount <= 0 || model.surfaceCount <= 0 ) {
+				common->Warning( "q3Convert: deferred usable entity %d (invalid brush model)", index );
+				continue;
+			}
+			runner.usableModel = int( modelIndex );
+			runner.inactive	   = ( int( flags ) & 1 ) != 0;
+			runners.entries.Append( runner );
+			++usableCount;
+			continue;
+		}
 		if ( trigger ) {
 			char modelName[ 32 ];
 			if ( !RunnerText( entities, index, "model", modelName, sizeof( modelName ) ) || modelName[ 0 ] != '*' ||
@@ -1069,9 +1095,10 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 		runners.entries.Append( runner );
 	}
 	common->Printf( "q3Convert: prepared %d native JK2 script runners, %d deferred\n",
-					runners.entries.Num( ) - relayCount - triggerCount, deferred );
+					runners.entries.Num( ) - relayCount - triggerCount - usableCount, deferred );
 	common->Printf( "q3Convert: prepared %d native JK2 point relays, %d deferred\n", relayCount, deferredRelays );
 	common->Printf( "q3Convert: prepared %d native JK2 brush triggers\n", triggerCount );
+	common->Printf( "q3Convert: prepared %d native JK2 toggled brush entities\n", usableCount );
 	return true;
 }
 
@@ -1164,6 +1191,7 @@ static bool ExportMap( const bspView_t &bsp, const unsigned char *sourceBytes, i
 	outputs[ 4 ] = idStr( "maps/" ) + base + ".script";
 	if ( campaign != NULL ) {
 		settings.jk2Campaign	   = true;
+		settings.campaignModelStem = stem;
 		settings.scriptRunners	   = campaign->entries.Ptr( );
 		settings.scriptRunnerCount = campaign->entries.Num( );
 	}
@@ -1788,6 +1816,30 @@ static void ExportLitScene( const bspView_t &bsp, const unsigned char *bytes, in
 				common->Warning( "q3Convert: JK2 script runner preparation exceeded its input or resource limits" );
 				return;
 			}
+			for ( int i = 0; i < campaign.entries.Num( ); ++i ) {
+				const int usableModel = campaign.entries[ i ].usableModel;
+				if ( usableModel == 0 ) {
+					continue;
+				}
+				bspModel_t usable;
+				if ( !bsp.ReadModel( usableModel, usable ) || uint64_t( usable.surfaceCount ) > remainingWork ) {
+					common->Warning( "q3Convert: usable model material inventory exceeded its limits" );
+					return;
+				}
+				remainingWork -= uint64_t( usable.surfaceCount );
+				for ( int surfaceIndex = 0; surfaceIndex < usable.surfaceCount; ++surfaceIndex ) {
+					bspSurface_t surface;
+					bspShader_t	 shader;
+					if ( !bsp.ReadSurface( usable.firstSurface + surfaceIndex, surface ) ||
+						 !bsp.ReadShader( surface.shader, shader ) ) {
+						return;
+					}
+					if ( surface.type != 4 && ( shader.surfaceFlags & raven::SURF_NODRAW ) == 0 &&
+						 ( surface.type == 2 || surface.indexCount > 0 ) ) {
+						used[ surface.shader ] = ( shader.contents & raven::CONTENTS_FOG ) != 0 ? 2 : 1;
+					}
+				}
+			}
 		}
 		librarySettings_t librarySettings;
 		librarySettings.shaders.limits					 = limits;
@@ -1994,6 +2046,52 @@ static void ExportLitScene( const bspView_t &bsp, const unsigned char *bytes, in
 		for ( int i = 0; i < shaderCount; ++i ) {
 			bindings[ i ] = names[ i ].IsEmpty( ) ? NULL : names[ i ].c_str( );
 		}
+		idList<int> exportedUsables;
+		for ( int i = 0; i < campaign.entries.Num( ) && success; ++i ) {
+			const int usableModel = campaign.entries[ i ].usableModel;
+			if ( usableModel == 0 || exportedUsables.FindIndex( usableModel ) >= 0 ) {
+				continue;
+			}
+			const idStr output	= idStr( "models/q3convert/" ) + stem + va( "_b%d.lwo", usableModel );
+			const idStr pending = output + ".pending";
+			if ( fileSystem->ReadFile( output, NULL ) >= 0 || fileSystem->ReadFile( pending, NULL ) >= 0 ) {
+				common->Warning( "q3Convert: usable model output already exists: %s", output.c_str( ) );
+				success = false;
+				break;
+			}
+			lwoSettings_t  modelSettings;
+			const uint64_t modelHeld =
+				tableBudget + PathMemory( owned ) + nameStorage + keyStorage + RUNNER_SCRATCH_BYTES;
+			if ( modelHeld >= modelSettings.geometry.limits.memoryLimit ) {
+				success = false;
+				break;
+			}
+			modelSettings.geometry.limits.memoryLimit -= size_t( modelHeld );
+			modelSettings.geometry.limits.maximumReferences = remainingWork;
+			modelSettings.materialNames						= bindings.Ptr( );
+			modelSettings.materialNameCount					= shaderCount;
+			modelSettings.outputLimit						= remainingOutput;
+			lwoReport_t report;
+			{
+				idFileLocal file( fileSystem->OpenFileWrite( pending ) );
+				success = static_cast<idFile *>( file ) != NULL &&
+						  WriteLwoModel( bsp, usableModel, *static_cast<idFile *>( file ), modelSettings, report ) &&
+						  file->Sync( );
+			}
+			if ( !success || !fileSystem->PromoteFile( pending, output ) ) {
+				fileSystem->RemoveFileChecked( pending );
+				common->Warning( "q3Convert: usable model export failed for BSP model %d (%d)", usableModel,
+								 int( report.error ) );
+				success = false;
+				break;
+			}
+			remainingWork -= report.references;
+			remainingOutput -= report.bytesWritten;
+			owned.Append( output );
+			exportedUsables.Append( usableModel );
+		}
+	}
+	if ( success ) {
 		const uint64_t held = tableBudget + PathMemory( owned ) + nameStorage + keyStorage +
 							  uint64_t( fogs.NumAllocated( ) ) * sizeof( mapFog_t ) +
 							  uint64_t( suns.NumAllocated( ) ) * sizeof( sunLight_t ) +

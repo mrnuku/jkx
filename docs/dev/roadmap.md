@@ -1886,8 +1886,12 @@ profiles where appropriate; no wholesale merge or unmeasured lighting reset.
   their compiled collision models and callbacks. At the fourth tripmine
   switch (`q3_trigger_304`), developer activation at yaw 90 was rejected
   and yaw 270 started the retail button cue once. The destination
-  `tripmines_door4` is still missing from native dispatch. Physical
-  held-Use activation and door movement remain open.
+  `tripmines_door4` names two complementary `func_usable` panels and a
+  separate moving door. Scene export now handles simple named, zero-origin
+  `func_usable` brushes with a native LWO, original convex collision and
+  start-off visibility. They use the SDK static visibility/solidity toggle.
+  Occupied-volume reactivation, scripted and animated variants, physical
+  held-Use activation, and the moving door remain open.
   Reproduce it with `tools/tests/jkx_icarus_use.py` after the native scene
   fixture. The hidden client may need to be stopped after the activation
   and map-load markers. The native script-runner target also schedules that

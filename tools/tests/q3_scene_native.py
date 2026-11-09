@@ -61,7 +61,9 @@ def fixture(second: str = "textures/fixture/cutout", third: str = "TEXTURES/FIXT
                     b'{"classname" "target_counter" "targetname" "callback_counter" '
                     b'"usescript" "fixture/counter" "count" "2"}\n'
                     b'{"classname" "trigger_once" "model" "*1" "targetname" "switch" '
-                    b'"spawnflags" "7" "angle" "270" "usescript" "fixture/counter"}\0')
+                    b'"spawnflags" "7" "angle" "270" "usescript" "fixture/counter" "target" "panel"}\n'
+                    b'{"classname" "func_usable" "model" "*1" "targetname" "panel"}\n'
+                    b'{"classname" "func_usable" "model" "*1" "targetname" "panel" "spawnflags" "1"}\0')
     shaders = ["textures/fixture/metal", second, third, "textures/absent/nodraw"]
     lumps[1] = b"".join(name.encode().ljust(64, b"\0") + struct.pack("<II", RAVEN_SURF_NODRAW if i == 3 else
                             second_flags if i == 1 and second_flags is not None else
@@ -128,7 +130,7 @@ def fixture(second: str = "textures/fixture/cutout", third: str = "TEXTURES/FIXT
     world_brushes = len(brushes) - int(runner_entities)
     lumps[7] = struct.pack("<6f4i", -144, -144, -16, 144, 144, 144, 0, 4, 0, world_brushes)
     if runner_entities:
-        lumps[7] += struct.pack("<6f4i", -48, -48, 24, 48, 48, 112, 4, 0, world_brushes, 1)
+        lumps[7] += struct.pack("<6f4i", -48, -48, 24, 48, 48, 112, 0, 1, world_brushes, 1)
     header = bytearray(b"RBSP" + struct.pack("<i", 1) + b"\0"*144)
     offset = len(header)
     for i, data in enumerate(lumps):
@@ -485,6 +487,12 @@ def main() -> int:
     if (trigger is None or any(key not in trigger[2] for key in
                               ('"jkx_require_use" "1"', '"angleFacing" "270"', '"angleLimit" "60"', '"call" '))):
         raise AssertionError("Native trigger lost its inline model, callback or authored touch conditions")
+    usable = re.findall(r'"name" "q3_usable_(\d+)"\n"clipmodel" "q3_usable_clip_\1"\n"model" "[^"]+_b1\.lwo"'
+                        r'\n"solid" "1"\n"hide" "([01])"', runner_text)
+    if len(usable) != 2 or {state for _, state in usable} != {"0", "1"}:
+        raise AssertionError("The paired usable brush states did not share a native render model")
+    if not (game / "models/q3convert/q3_bound_runners_b1.lwo").is_file():
+        raise AssertionError("The usable brush render asset is missing")
     cues = list((game / "sound/q3convert").glob("q3_bound_runners_cue_*.wav"))
     if (len(cues) != 1 or cues[0].read_bytes() != wav
             or runner_script.count('owner.startSoundShader( "sound/q3convert/q3_bound_runners_cue_0", 0 )') != 2):
@@ -720,17 +728,38 @@ def main() -> int:
                      "+dmap", "shadowOpt", "1", "maps/q3convert/q3_bound_fog",
                      "+dmap", "shadowOpt", "1", "maps/q3convert/q3_bound_runners", "+quit"], runtime,
                log, scratch / "dmap-process.log")
-    if f'collisionModel "{trigger[1]}"' not in runner_map.with_suffix(".cm").read_text(encoding="utf-8"):
+    collision = runner_map.with_suffix(".cm").read_text(encoding="utf-8")
+    if f'collisionModel "{trigger[1]}"' not in collision:
         raise AssertionError("dmap did not produce the exported trigger collision model")
+    if any(f'collisionModel "q3_usable_clip_{source_id}"' not in collision for source_id, _ in usable):
+        raise AssertionError("dmap did not retain the usable brush collision models")
+    visible, hidden = (next(f"q3_usable_{source_id}" for source_id, state in usable if state == value)
+                       for value in ("0", "1"))
+    with runner_map.with_suffix(".script").open("a", encoding="utf-8") as output:
+        output.write(f'''
+void main() {{
+    entity visible = sys.getEntity("{visible}");
+    entity hidden = sys.getEntity("{hidden}");
+    if (!visible.isHidden() && hidden.isHidden()) {{
+        sys.println("JKX_USABLE_INITIAL");
+    }}
+    sys.wait(1);
+    if (visible.isHidden() && !hidden.isHidden()) {{
+        sys.println("JKX_USABLE_TOGGLED");
+    }}
+}}
+''')
     trigger_log = run(base+["+set", "com_skipLoadingContinue", "1", "+map", "q3convert/q3_bound_runners",
                             "+setviewpos", "0", "0", "105", "90", "+trigger", trigger[1], "+wait", "10",
                             "+echo", "JKX_TRIGGER_CORRECT_FACING",
-                            "+setviewpos", "0", "0", "105", "270", "+trigger", trigger[1], "+wait", "30", "+quit"],
+                            "+setviewpos", "0", "0", "105", "270", "+trigger", trigger[1], "+wait", "90", "+quit"],
                       runtime, log, scratch / "trigger-process.log")
     lines = [line.strip() for line in trigger_log.splitlines()]
     if (lines.count("counter fixture") != 1 or "JKX_TRIGGER_CORRECT_FACING" not in lines
             or lines.index("counter fixture") < lines.index("JKX_TRIGGER_CORRECT_FACING")):
         raise AssertionError("The compiled trigger did not reject wrong facing or dispatch its callback once")
+    if "JKX_USABLE_INITIAL" not in lines or "JKX_USABLE_TOGGLED" not in lines:
+        raise AssertionError("The native switch did not toggle its paired usable brush states")
     (scratch / "dmap.log").write_text(text, encoding="utf-8")
     proc = runtime / f"jkx/maps/q3convert/{STEM}.proc"
     if ("leaked" in text.lower() or text.count("4 inside leafs") != 3 or not proc.is_file()
