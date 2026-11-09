@@ -227,7 +227,9 @@ bool WriteIcarusScript( const icarusView_t &script, const char *stem, idFile *fi
 	char line[ 384 ];
 	if ( !ScriptWrite( file,
 					   "#ifndef JKX_NATIVE_USE_EVENT\n#define JKX_NATIVE_USE_EVENT\n"
-					   "scriptEvent void jkxUse( string target, string source );\n#endif\n",
+					   "scriptEvent void jkxUse( string target, string source );\n#endif\n"
+					   "#ifndef JKX_NATIVE_REMOVE_EVENT\n#define JKX_NATIVE_REMOVE_EVENT\n"
+					   "scriptEvent void jkxRemove( string target, string source );\n#endif\n",
 					   result ) ) {
 		return false;
 	}
@@ -285,15 +287,19 @@ bool WriteIcarusScript( const icarusView_t &script, const char *stem, idFile *fi
 			} else {
 				idStr::snPrintf( line, sizeof( line ), "\towner.startSoundShader( \"%s\", 0 );\n", path );
 			}
-		} else if ( instruction.opcode == 29 || instruction.opcode == 30 ) {
+		} else if ( instruction.opcode == 29 || instruction.opcode == 30 || instruction.opcode == 34 ) {
 			icarusMember_t member;
 			if ( instruction.memberCount != 1 || !script.ReadMember( instruction, 0, member ) ||
 				 !ScriptText( member.Text( ) ) ) {
 				return false;
 			}
-			if ( instruction.opcode == 30 ) {
-				idStr::snPrintf( line, sizeof( line ), "\towner.jkxUse( \"%s\", \"%s:%d\" );\n", member.Text( ), stem,
-								 instruction.offset );
+			if ( instruction.opcode == 30 || instruction.opcode == 34 ) {
+				if ( instruction.opcode == 34 && AsciiEqual( member.Text( ), "enemy" ) ) {
+					return false;
+				}
+				const char *event = instruction.opcode == 30 ? "jkxUse" : "jkxRemove";
+				idStr::snPrintf( line, sizeof( line ), "\towner.%s( \"%s\", \"%s:%d\" );\n", event, member.Text( ),
+								 stem, instruction.offset );
 			} else {
 				idStr::snPrintf( line, sizeof( line ), "\tsys.println( \"%s\" );\n", member.Text( ) );
 			}

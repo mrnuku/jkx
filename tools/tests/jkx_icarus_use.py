@@ -182,9 +182,9 @@ def main() -> int:
     if not translated_sound.resolve().is_relative_to(GAME.resolve()):
         parser.error("Translated sound must stay inside the isolated game profile")
     translated_sound.unlink(missing_ok=True)
-    for name in ("scenario2", "mousie1", "crystals_down", "code_sound"):
+    for name in ("scenario2", "mousie1", "crystals_down", "code_sound", "ww2_cleanup"):
         (scripts / f"q3_icarus_{name}.script").unlink(missing_ok=True)
-        map_name = "kejim_post" if name == "code_sound" else "kejim_base"
+        map_name = "kejim_post" if name in ("code_sound", "ww2_cleanup") else "kejim_base"
         commands.extend([
             "+q3Convert", "icarus-translate", str(args.jk2_base.resolve()),
             f"scripts/{map_name}/{name}.ibi", f"q3_icarus_{name}",
@@ -198,9 +198,12 @@ def main() -> int:
     voice_instruction = struct.pack("<IIB", 20, 2, 0)
     for value in (b"CHAN_VOICE\0", b"sound/voice.wav\0"):
         voice_instruction += struct.pack("<II", 4, len(value)) + value
+    value = b"cleanup_target\0"
+    remove_instruction = struct.pack("<IIBII", 34, 1, 0, 4, len(value)) + value
     with ZipFile(voice_base / "assets0.pk3", "w") as archive:
         archive.writestr("sound/voice.wav", voice_pcm.getvalue())
-        archive.writestr("scripts/voice.ibi", b"IBI\0" + struct.pack("<f", 1.57) + voice_instruction)
+        archive.writestr("scripts/voice.ibi", b"IBI\0" + struct.pack("<f", 1.57) +
+                         voice_instruction + remove_instruction)
     (scripts / "q3_icarus_voice.script").unlink(missing_ok=True)
     (GAME / "sound/q3convert/q3_icarus_voice_8.wav").unlink(missing_ok=True)
     commands.extend([
@@ -257,6 +260,9 @@ def main() -> int:
     source = (scripts / "q3_icarus_scenario2.script").read_text(encoding="utf-8")
     sound_source = (scripts / "q3_icarus_code_sound.script").read_text(encoding="utf-8")
     voice_source = (scripts / "q3_icarus_voice.script").read_text(encoding="utf-8")
+    cleanup_source = (scripts / "q3_icarus_ww2_cleanup.script").read_text(encoding="utf-8")
+    if 'owner.jkxRemove( "ww2_broken", "q3_icarus_ww2_cleanup:8" );' not in cleanup_source:
+        raise AssertionError("Retail cleanup lost its REMOVE target or source offset")
     if not translated_sound.is_file():
         raise AssertionError("Standalone translation did not export its retail sample")
     if source.count("owner.jkxUse(") != 2:
@@ -287,6 +293,10 @@ def main() -> int:
                   f'"jkx_source_targetname" "{alias}"\n"keyval" "jkx_checked;yes"\n}}\n'
                   f'{{\n"classname" "target_setkeyval"\n"name" "marker_{suffix}"\n}}\n')
     (maps / f"{STEM}.map").write_text(world, encoding="utf-8")
+    with (maps / f"{STEM}.map").open("a", encoding="utf-8") as output:
+        for name, alias in (("cleanup_a", "cleanup_target"), ("cleanup_b", "CLEANUP_TARGET")):
+            output.write(f'\n{{\n"classname" "target_setkeyval"\n"name" "{name}"\n'
+                         f'"jkx_source_targetname" "{alias}"\n}}\n')
     (maps / f"{STEM}.script").write_text("\n".join((source, sound_source, voice_source)) + """
 void fixture_scenario(entity owner) {
     sys.println("JKX_ICARUS_RUNNER_FIRED");
@@ -318,6 +328,12 @@ void main() {
     if (sys.getTime() - started >= 0.18) {
         sys.println("JKX_ICARUS_VOICE_WAIT_VERIFIED");
     }
+    if (sys.getEntity("cleanup_a") != $null_entity && sys.getEntity("cleanup_b") != $null_entity) {
+        sys.wait(0.15);
+        if (sys.getEntity("cleanup_a") == $null_entity && sys.getEntity("cleanup_b") == $null_entity) {
+            sys.println("JKX_ICARUS_REMOVE_VERIFIED");
+        }
+    }
 }
 """, encoding="utf-8")
 
@@ -327,7 +343,7 @@ void main() {
     if "leaked" in compiler_log.lower() or not proc.is_file():
         raise AssertionError("Native script fixture failed structural compilation")
     retail_playback = "Playing sound/q3convert/q3_icarus_code_sound_8 @"
-    completion = ("JKX_ICARUS_USE_VERIFIED", "JKX_ICARUS_VOICE_WAIT_VERIFIED",
+    completion = ("JKX_ICARUS_USE_VERIFIED", "JKX_ICARUS_VOICE_WAIT_VERIFIED", "JKX_ICARUS_REMOVE_VERIFIED",
                   f"msec to load q3convert/{STEM}", retail_playback)
     play_log = run(args.q4_base, "q3-icarus-play", [
         "+set", "com_skipLoadingContinue", "1", "+set", "s_showStartSound", "1", "+map", f"q3convert/{STEM}",

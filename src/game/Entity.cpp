@@ -28,6 +28,7 @@ const idEventDef EV_SetName( "setName", "s" );
 const idEventDef EV_Activate( "activate", "e" );
 const idEventDef EV_ActivateTargets( "activateTargets", "e" );
 const idEventDef EV_JKXUse( "jkxUse", "ss" );
+const idEventDef EV_JKXRemove( "jkxRemove", "ss" );
 const idEventDef EV_NumTargets( "numTargets", NULL, 'f' );
 const idEventDef EV_GetTarget( "getTarget", "f", 'e' );
 const idEventDef EV_RandomTarget( "randomTarget", "s", 'e' );
@@ -131,6 +132,7 @@ ABSTRACT_DECLARATION( idClass, idEntity )
 	EVENT( EV_FindTargets,			idEntity::Event_FindTargets )
 	EVENT( EV_ActivateTargets,		idEntity::Event_ActivateTargets )
 	EVENT( EV_JKXUse, idEntity::Event_JKXUse )
+	EVENT( EV_JKXRemove, idEntity::Event_JKXRemove )
 	EVENT( EV_NumTargets,			idEntity::Event_NumTargets )
 	EVENT( EV_GetTarget,			idEntity::Event_GetTarget )
 	EVENT( EV_RandomTarget,			idEntity::Event_RandomTarget )
@@ -5489,6 +5491,39 @@ void idEntity::Event_JKXUse( const char *target, const char *source ) {
 		return;
 	}
 	ActivateJKXNamedTargets( target, source, this );
+}
+
+void idEntity::Event_JKXRemove( const char *target, const char *source ) {
+	if ( gameLocal.world == NULL || gameLocal.isMultiplayer ||
+		 idStr::Icmp( gameLocal.world->spawnArgs.GetString( "jkx_title" ), "jk2" ) != 0 ) {
+		gameLocal.Error( "JKX authored REMOVE requires JK2 single-player" );
+		return;
+	}
+	const bool self	   = idStr::Icmp( target, "self" ) == 0;
+	bool	   matched = false;
+	for ( int i = 0; i < gameLocal.num_entities; ++i ) {
+		idEntity *entity = gameLocal.entities[ i ];
+		if ( entity == NULL ||
+			 ( self ? entity != this
+					: target[ 0 ] == '\0' ||
+						  idStr::Icmp( target, entity->spawnArgs.GetString( "jkx_source_targetname" ) ) != 0 ) ) {
+			continue;
+		}
+		if ( entity == gameLocal.world || entity->IsType( idPlayer::Type ) ) {
+			gameLocal.Warning( "JKX_SOURCE_REMOVE_PROTECTED %s: '%s'", source, entity->GetName( ) );
+			continue;
+		}
+		matched			 = true;
+		const bool actor = entity->IsType( idActor::Type );
+		if ( actor ) {
+			entity->Hide( );
+			entity->GetPhysics( )->SetContents( 0 );
+		}
+		entity->PostEventMS( &EV_Remove, actor ? 500 : 100 );
+	}
+	if ( !matched ) {
+		gameLocal.Warning( "JKX_SOURCE_REMOVE_EMPTY %s: '%s' on '%s'", source, target, GetName( ) );
+	}
 }
 
 void idEntity::ActivateJKXNamedTargets( const char *target, const char *source, idEntity *activator ) {
