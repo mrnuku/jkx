@@ -820,6 +820,7 @@ static bool ExportMap( const bspView_t &bsp, const unsigned char *sourceBytes, i
 	settings.startCount = starts.Num( );
 	settings.fogs		   = fogs;
 	settings.fogCount	   = fogCount;
+	settings.structuralCells = materials != NULL;
 	unsigned char digest[ 32 ];
 	idCrypto::SHA256( sourceBytes, size_t( bsp.FileBytes( ) ), digest );
 	char		sourceHash[ 65 ];
@@ -925,6 +926,10 @@ static bool ExportMap( const bspView_t &bsp, const unsigned char *sourceBytes, i
 	}
 	// Generated files did not exist during startup declaration discovery.
 	declManager->RegisterDeclFolder( "materials/q3convert", ".mtr", DECL_MATERIAL );
+	if ( mapReport.structuralBrushes > 0 ) {
+		common->Printf( "q3Convert: reconstructed %d structural brushes from source BSP leaves\n",
+						mapReport.structuralBrushes );
+	}
 	common->Printf( "q3Convert: wrote %s (%d brushes: %d opaque, %d non-opaque solid, %d filtered)\n",
 					outputs[ 1 ].c_str( ), mapReport.brushes, mapReport.opaqueBrushes, mapReport.nonOpaqueBrushes,
 					mapReport.filteredBrushes );

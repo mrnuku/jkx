@@ -2,6 +2,7 @@
 #include "Q3Surface.h"
 #include "RavenFlags.h"
 #include "../../framework/GameDirPolicy.h"
+#include <math.h>
 
 namespace q3converter {
 namespace {
@@ -182,6 +183,278 @@ static void Material( mapWriter_t &out, const mapSettings_t &settings, int kind,
 		out.Integer( profile );
 	}
 }
+
+// Each root-to-leaf path is a convex intersection of the original split
+// half-spaces. Clip one candidate face at a time and stream the active planes.
+class structuralWriter_t {
+public:
+	structuralWriter_t( const bspView_t &source, const mapSettings_t &options, mapReport_t &result,
+						mapWriter_t &writer )
+		: bsp( source ), settings( options ), report( result ), out( writer ) {
+	}
+
+	bool Write( const bspModel_t &model ) {
+		const uint64_t scratch = 128u * 1024u;
+		if ( uint64_t( bsp.FileBytes( ) ) + scratch > settings.geometry.limits.memoryLimit ) {
+			report.error		  = MAP_GEOMETRY_ERROR;
+			report.geometry.error = GEOMETRY_MEMORY_LIMIT;
+			return false;
+		}
+		const uint64_t peak = uint64_t( bsp.FileBytes( ) ) + scratch;
+		if ( peak > report.peakMemoryBytes ) {
+			report.peakMemoryBytes = peak;
+		}
+		float low[ 3 ];
+		float high[ 3 ];
+		for ( int axis = 0; axis < 3; ++axis ) {
+			low[ axis ]	 = model.minimum[ axis ];
+			high[ axis ] = model.maximum[ axis ];
+		}
+		bool open = false;
+		for ( int i = 0; i < bsp.RecordCount( LUMP_LEAVES ); ++i ) {
+			bspLeaf_t leaf;
+			if ( !Work( 1 ) || !bsp.ReadLeaf( i, leaf ) ) {
+				return false;
+			}
+			if ( leaf.cluster < 0 ) {
+				continue;
+			}
+			open = true;
+			for ( int axis = 0; axis < 3; ++axis ) {
+				const float leafLow	 = float( leaf.bounds[ 0 ][ axis ] );
+				const float leafHigh = float( leaf.bounds[ 1 ][ axis ] );
+				if ( leafLow < low[ axis ] ) {
+					low[ axis ] = leafLow;
+				}
+				if ( leafHigh > high[ axis ] ) {
+					high[ axis ] = leafHigh;
+				}
+			}
+		}
+		if ( !open ) {
+			return BadCell( );
+		}
+		span = 1;
+		for ( int axis = 0; axis < 3; ++axis ) {
+			low[ axis ] -= 64;
+			high[ axis ] += 64;
+			if ( low[ axis ] < -65536 || high[ axis ] > 65536 || low[ axis ] >= high[ axis ] ) {
+				return BadCell( );
+			}
+			span += fabs( double( low[ axis ] ) ) + fabs( double( high[ axis ] ) );
+			planes[ axis * 2 ]					  = bspPlane_t( );
+			planes[ axis * 2 ].normal[ axis ]	  = -1;
+			planes[ axis * 2 ].distance			  = -low[ axis ];
+			planes[ axis * 2 + 1 ]				  = bspPlane_t( );
+			planes[ axis * 2 + 1 ].normal[ axis ] = 1;
+			planes[ axis * 2 + 1 ].distance		  = high[ axis ];
+		}
+		return Visit( 0, 6 ) && ( reachedOpen || BadCell( ) );
+	}
+
+private:
+	enum {
+		MAX_PLANES = 262,
+		MAX_POINTS = MAX_PLANES + 4
+	};
+
+	struct point_t {
+		double value[ 3 ];
+	};
+
+	bool BadCell( ) {
+		report.error = MAP_STRUCTURAL_ERROR;
+		return false;
+	}
+
+	bool Work( uint64_t count ) {
+		if ( count > settings.geometry.limits.maximumReferences - report.references ) {
+			report.error		  = MAP_GEOMETRY_ERROR;
+			report.geometry.error = GEOMETRY_WORK_LIMIT;
+			return false;
+		}
+		report.references += count;
+		return Poll( settings, report );
+	}
+
+	static double Distance( const point_t &point, const bspPlane_t &plane ) {
+		const double d = point.value[ 0 ] * plane.normal[ 0 ] + point.value[ 1 ] * plane.normal[ 1 ] +
+						 point.value[ 2 ] * plane.normal[ 2 ] - plane.distance;
+		return fabs( d ) <= 1e-7 ? 0 : d;
+	}
+
+	int Clip( const point_t *input, int count, point_t *output, const bspPlane_t &plane ) {
+		int	   written	= 0;
+		int	   previous = count - 1;
+		double a		= Distance( input[ previous ], plane );
+		for ( int current = 0; current < count; ++current ) {
+			const double b = Distance( input[ current ], plane );
+			if ( ( a < 0 && b > 0 ) || ( a > 0 && b < 0 ) ) {
+				if ( written == MAX_POINTS ) {
+					return -1;
+				}
+				const double fraction = a / ( a - b );
+				for ( int axis = 0; axis < 3; ++axis ) {
+					output[ written ].value[ axis ] =
+						input[ previous ].value[ axis ] +
+						fraction * ( input[ current ].value[ axis ] - input[ previous ].value[ axis ] );
+				}
+				++written;
+			}
+			if ( b <= 0 ) {
+				if ( written == MAX_POINTS ) {
+					return -1;
+				}
+				output[ written++ ] = input[ current ];
+			}
+			previous = current;
+			a		 = b;
+		}
+		return written;
+	}
+
+	bool Face( int face, int planeCount, double &area ) {
+		const bspPlane_t &plane			= planes[ face ];
+		const double	  x				= plane.normal[ 0 ];
+		const double	  y				= plane.normal[ 1 ];
+		const double	  z				= plane.normal[ 2 ];
+		const double	  lengthSquared = x * x + y * y + z * z;
+		const bool		  vertical		= fabs( z ) > .9;
+		const double	  u[ 3 ]		= { vertical ? -z : -y, vertical ? 0 : x, vertical ? x : 0 };
+		const double	  v[ 3 ]		= { y * u[ 2 ] - z * u[ 1 ], z * u[ 0 ] - x * u[ 2 ], x * u[ 1 ] - y * u[ 0 ] };
+		const int		  signs[ 4 ][ 2 ] = { { -1, -1 }, { 1, -1 }, { 1, 1 }, { -1, 1 } };
+		for ( int i = 0; i < 4; ++i ) {
+			for ( int axis = 0; axis < 3; ++axis ) {
+				points[ 0 ][ i ].value[ axis ] =
+					plane.normal[ axis ] * double( plane.distance ) / lengthSquared +
+					span * 4 * ( signs[ i ][ 0 ] * u[ axis ] + signs[ i ][ 1 ] * v[ axis ] );
+			}
+		}
+		int count  = 4;
+		int buffer = 0;
+		for ( int i = 0; i < planeCount && count >= 3; ++i ) {
+			if ( i == face ) {
+				continue;
+			}
+			if ( !Work( uint64_t( count ) ) ) {
+				return false;
+			}
+			count = Clip( points[ buffer ], count, points[ 1 - buffer ], planes[ i ] );
+			if ( count < 0 ) {
+				return BadCell( );
+			}
+			buffer = 1 - buffer;
+		}
+		area				   = 0;
+		const point_t *polygon = points[ buffer ];
+		for ( int i = 1; i + 1 < count; ++i ) {
+			double a[ 3 ];
+			double b[ 3 ];
+			for ( int axis = 0; axis < 3; ++axis ) {
+				a[ axis ] = polygon[ i ].value[ axis ] - polygon[ 0 ].value[ axis ];
+				b[ axis ] = polygon[ i + 1 ].value[ axis ] - polygon[ 0 ].value[ axis ];
+			}
+			area += x * ( a[ 1 ] * b[ 2 ] - a[ 2 ] * b[ 1 ] ) + y * ( a[ 2 ] * b[ 0 ] - a[ 0 ] * b[ 2 ] ) +
+					z * ( a[ 0 ] * b[ 1 ] - a[ 1 ] * b[ 0 ] );
+		}
+		area = fabs( area ) * .5 / lengthSquared;
+		return true;
+	}
+
+	bool Emit( int leaf, int planeCount ) {
+		int	   active[ MAX_PLANES ];
+		int	   count  = 0;
+		double volume = 0;
+		for ( int i = 0; i < planeCount; ++i ) {
+			bool duplicate = false;
+			for ( int j = 0; j < count; ++j ) {
+				const bspPlane_t &other = planes[ active[ j ] ];
+				const bspPlane_t &plane = planes[ i ];
+				if ( plane.distance == other.distance && plane.normal[ 0 ] == other.normal[ 0 ] &&
+					 plane.normal[ 1 ] == other.normal[ 1 ] && plane.normal[ 2 ] == other.normal[ 2 ] ) {
+					duplicate = true;
+					break;
+				}
+			}
+			if ( duplicate ) {
+				continue;
+			}
+			double area;
+			if ( !Face( i, planeCount, area ) ) {
+				return false;
+			}
+			if ( area > 1e-8 ) {
+				active[ count++ ] = i;
+				volume += area * planes[ i ].distance / 3;
+			}
+		}
+		if ( count < 4 || volume <= 1e-6 ) {
+			return true;
+		}
+		if ( report.structuralBrushes >= 65536 ) {
+			return BadCell( );
+		}
+		out.Text( "// source solid leaf " );
+		out.Integer( leaf );
+		out.Text( "\n{\nbrushDef3\n{\n" );
+		for ( int i = 0; i < count; ++i ) {
+			const bspPlane_t &plane = planes[ active[ i ] ];
+			out.Text( "( " );
+			for ( int axis = 0; axis < 3; ++axis ) {
+				out.Scalar( plane.normal[ axis ] );
+				out.Text( " " );
+			}
+			out.Scalar( -plane.distance );
+			out.Text( " ) ( ( 0.015625 0 0 ) ( 0 0.015625 0 ) ) \"" );
+			Material( out, settings, -2 );
+			out.Text( "\"\n" );
+		}
+		out.Text( "}\n}\n" );
+		++report.structuralBrushes;
+		return report.error == MAP_OK;
+	}
+
+	bool Visit( int index, int planeCount ) {
+		if ( !Work( 1 ) ) {
+			return false;
+		}
+		if ( index < 0 ) {
+			const int leafIndex = int( -int64_t( index ) - 1 );
+			bspLeaf_t leaf;
+			if ( !bsp.ReadLeaf( leafIndex, leaf ) ) {
+				return BadCell( );
+			}
+			if ( leaf.cluster >= 0 ) {
+				reachedOpen = true;
+				return true;
+			}
+			return Emit( leafIndex, planeCount );
+		}
+		bspNode_t  node;
+		bspPlane_t plane;
+		if ( planeCount >= MAX_PLANES || !bsp.ReadNode( index, node ) || !bsp.ReadPlane( node.plane, plane ) ) {
+			return BadCell( );
+		}
+		planes[ planeCount ].distance = -plane.distance;
+		for ( int axis = 0; axis < 3; ++axis ) {
+			planes[ planeCount ].normal[ axis ] = -plane.normal[ axis ];
+		}
+		if ( !Visit( node.children[ 0 ], planeCount + 1 ) ) {
+			return false;
+		}
+		planes[ planeCount ] = plane;
+		return Visit( node.children[ 1 ], planeCount + 1 );
+	}
+
+	const bspView_t		&bsp;
+	const mapSettings_t &settings;
+	mapReport_t			&report;
+	mapWriter_t			&out;
+	bspPlane_t			 planes[ MAX_PLANES ];
+	point_t				 points[ 2 ][ MAX_POINTS ];
+	double				 span;
+	bool				 reachedOpen = false;
+};
 } // namespace
 
 bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, const mapSettings_t &settings,
@@ -294,6 +567,12 @@ bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, cons
 			++report.nonOpaqueBrushes;
 		} else {
 			++report.filteredBrushes;
+		}
+	}
+	if ( settings.structuralCells && modelIndex == 0 && bsp.RecordCount( LUMP_NODES ) > 0 ) {
+		structuralWriter_t structural( bsp, settings, report, out );
+		if ( !structural.Write( model ) ) {
+			return false;
 		}
 	}
 	out.Text( "}\n" );
