@@ -709,6 +709,73 @@ bool PrepareMd5Joints( const glaView_t &skeleton, md5Joint_t *joints, int *nativ
 
 } // namespace
 
+bool ReadRavenRigidTag( const glmView_t &mesh, const glaView_t &skeleton, int surfaceIndex, ravenRigidTag_t &out ) {
+	out = ravenRigidTag_t( );
+	glmSurface_t surface;
+	uint32_t	 triangle[ 3 ];
+	if ( mesh.BoneCount( ) != skeleton.BoneCount( ) || !mesh.ReadSurface( surfaceIndex, surface ) ||
+		 ( surface.flags & 1u ) == 0 || surface.vertices != 3 || surface.triangles != 1 ||
+		 !mesh.ReadTriangle( surfaceIndex, 0, triangle ) || triangle[ 0 ] == triangle[ 1 ] ||
+		 triangle[ 0 ] == triangle[ 2 ] || triangle[ 1 ] == triangle[ 2 ] ) {
+		return false;
+	}
+	glmVertex_t vertices[ 3 ];
+	for ( int i = 0; i < 3; ++i ) {
+		if ( !mesh.ReadVertex( surfaceIndex, i, vertices[ i ] ) || vertices[ i ].weightCount != 1 ||
+			 vertices[ i ].weights[ 0 ] != 1.0f || vertices[ i ].bones[ 0 ] != vertices[ 0 ].bones[ 0 ] ) {
+			return false;
+		}
+	}
+	const int  bone = vertices[ 0 ].bones[ 0 ];
+	md5Joint_t joint;
+	if ( !skeleton.ReadBone( bone, joint.source ) || !RigidBind( joint ) ) {
+		return false;
+	}
+
+	// Raven encodes the tag frame in the authored vertex order. Vertex 2
+	// is the origin, and the two edges are orthogonalized before binding.
+	double basis[ 3 ][ 3 ];
+	for ( int component = 0; component < 3; ++component ) {
+		basis[ 0 ][ component ] = double( vertices[ 0 ].position[ component ] ) - vertices[ 2 ].position[ component ];
+		basis[ 1 ][ component ] = double( vertices[ 1 ].position[ component ] ) - vertices[ 0 ].position[ component ];
+	}
+	const double firstLength = std::sqrt( Dot3( basis[ 0 ], basis[ 0 ] ) );
+	if ( firstLength <= 1e-9 ) {
+		return false;
+	}
+	for ( int component = 0; component < 3; ++component ) {
+		basis[ 0 ][ component ] /= firstLength;
+	}
+	const double projection = Dot3( basis[ 0 ], basis[ 1 ] );
+	for ( int component = 0; component < 3; ++component ) {
+		basis[ 1 ][ component ] -= projection * basis[ 0 ][ component ];
+	}
+	const double secondLength = std::sqrt( Dot3( basis[ 1 ], basis[ 1 ] ) );
+	if ( secondLength <= 1e-9 ) {
+		return false;
+	}
+	for ( int component = 0; component < 3; ++component ) {
+		basis[ 1 ][ component ] /= secondLength;
+	}
+	for ( int component = 0; component < 3; ++component ) {
+		const int next			= ( component + 1 ) % 3;
+		const int last			= ( component + 2 ) % 3;
+		basis[ 2 ][ component ] = basis[ 0 ][ next ] * basis[ 1 ][ last ] - basis[ 0 ][ last ] * basis[ 1 ][ next ];
+	}
+
+	out.bone = bone;
+	for ( int row = 0; row < 3; ++row ) {
+		const double relative = double( vertices[ 2 ].position[ row ] ) - joint.source.bind[ row ][ 3 ];
+		for ( int component = 0; component < 3; ++component ) {
+			out.origin[ component ] += joint.axis[ row ][ component ] * relative;
+			for ( int tagAxis = 0; tagAxis < 3; ++tagAxis ) {
+				out.axis[ tagAxis ][ component ] += joint.axis[ row ][ component ] * basis[ tagAxis ][ row ];
+			}
+		}
+	}
+	return true;
+}
+
 bool ReadRavenSkin( const unsigned char *data, int length, idList<ravenSkinEntry_t> &out ) {
 	out.Clear( );
 	if ( data == NULL || length < 1 || length > 1024 * 1024 || memchr( data, 0, length ) != NULL ) {
