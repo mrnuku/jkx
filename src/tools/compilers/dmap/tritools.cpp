@@ -294,6 +294,10 @@ void		TriVertsFromOriginal( mapTri_t *tri, const mapTri_t *original ) {
 				 + b * original->v[1].normal[j] + c * original->v[2].normal[j];
 		}
 		tri->v[i].normal.Normalize();
+		for ( j = 0; j < 4; ++j ) {
+			tri->v[ i ].color[ j ] = idMath::Ftob( a * original->v[ 0 ].color[ j ] + b * original->v[ 1 ].color[ j ] +
+												   c * original->v[ 2 ].color[ j ] );
+		}
 	}
 }
 
