@@ -401,17 +401,19 @@ static bool FormatActorSet( const icarusView_t &script, const icarusInstruction_
 	}
 	float	   value;
 	const bool health = AsciiEqual( field, "set_health" );
-	if ( health || AsciiEqual( field, "set_visrange" ) || AsciiEqual( field, "set_earshot" ) ) {
+	const bool aim	  = AsciiEqual( field, "set_aim" );
+	if ( health || aim || AsciiEqual( field, "set_visrange" ) || AsciiEqual( field, "set_earshot" ) ) {
 		if ( operand.type != 6 ) {
 			return false;
 		}
 		const uint32_t bits = ReadU32( operand.data );
 		float		   authored;
 		memcpy( &authored, &bits, sizeof( authored ) );
-		if ( !( authored >= ( health ? 1.0f : 0.0f ) && authored <= ( health ? 100000.0f : 65536.0f ) ) ) {
+		if ( !( authored >= ( health || aim ? 1.0f : 0.0f ) && authored <= ( health ? 100000.0f : 65536.0f ) ) ||
+			 ( aim && authored >= 6.0f ) ) {
 			return false;
 		}
-		value = health ? float( int( authored ) ) : authored;
+		value = health || aim ? float( int( authored ) ) : authored;
 	} else {
 		const char *text = operand.Text( );
 		if ( text == NULL ) {

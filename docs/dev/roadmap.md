@@ -1954,8 +1954,11 @@ profiles where appropriate; no wholesale merge or unmeasured lighting reset.
   Retail guard placement and combat still need validation. The native
   SET_FUNC_USABLE_VISIBLE event changes rendering while keeping collision.
   A Release fixture confirmed that the hidden brush still blocks a trace
-  and can be shown again. Retail campaign preparation now reaches SET_AIM
-  (byte 876) in startup entity 124. Code-panel activation callbacks remain
+  and can be shown again. SET_AIM now sets the SDK projectile spread for
+  the affected actor. The Release fixture verified that Jan's authored aim
+  value of 4 selects 4 degrees of spread. Retail shot behavior remains
+  unverified. Campaign preparation now reaches SET_FORCE_JUMP_LEVEL
+  (byte 42) in startup entity 124. Code-panel activation callbacks remain
   open. The exporter carries the authored
   player-start target in JK2 campaign scenes. Post source start 413 targets
   level_start and Base start 313 targets introscript. The native player

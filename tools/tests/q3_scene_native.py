@@ -377,6 +377,8 @@ def main() -> int:
                          + struct.pack("<IIf", 6, 4, 256)
                          + struct.pack("<IIB", 26, 2, 0) + string_block(26, "SET_HEALTH")[9:]
                          + struct.pack("<IIf", 6, 4, 78)
+                         + struct.pack("<IIB", 26, 2, 0) + string_block(26, "SET_AIM")[9:]
+                         + struct.pack("<IIf", 6, 4, 4)
                          + string_block(41, "go") + string_block(26, "SET_NAVGOAL", "leave_lift")
                          + string_block(29, "JKX_ICARUS_NAVGOAL_ARRIVED") + end
                          + string_block(42, "go") + string_block(23, "go")
@@ -970,7 +972,7 @@ void main() {{
     if (npc.getHealth() == 78 && npc.getKey("jkx_no_enemy_chase") == "1" &&
         npc.getKey("jkx_no_ranged_fire") == "1" && npc.getKey("jkx_ignore_alerts") == "1" &&
         npc.getKey("jkx_no_combat_talk") == "1" && npc.getFloatKey("jkx_vis_range") == 512.5 &&
-        npc.getFloatKey("earRange") == 256) {{
+        npc.getFloatKey("earRange") == 256 && npc.getFloatKey("jkx_attack_accuracy") == 4) {{
         sys.println("JKX_ICARUS_ACTOR_SET_APPLIED");
     }}
     npc.setOrigin('80 -64 3');

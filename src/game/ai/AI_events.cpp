@@ -952,6 +952,13 @@ void idAI::Event_JKXSetActor( const char *field, float value ) {
 			return;
 		}
 		Event_SetHealth( value );
+	} else if ( idStr::Icmp( field, "SET_AIM" ) == 0 ) {
+		if ( !( value >= 1.0f && value < 6.0f ) ) {
+			idThread::ReturnInt( 0 );
+			return;
+		}
+		// Convert the Raven aim scale to the SDK shot jitter in degrees.
+		spawnArgs.SetFloat( "jkx_attack_accuracy", 2.0f * float( 6 - int( value ) ) );
 	} else if ( idStr::Icmp( field, "SET_VISRANGE" ) == 0 || idStr::Icmp( field, "SET_EARSHOT" ) == 0 ) {
 		if ( !( value >= 0.0f && value <= 65536.0f ) ) {
 			idThread::ReturnInt( 0 );
