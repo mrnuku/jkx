@@ -106,7 +106,9 @@ void idTarget_JKXRelay::Event_Relay( idEntity *activator ) {
 		for ( int i = 0; i < gameLocal.num_entities && target[ 0 ] != '\0'; ++i ) {
 			idEntity *entity = gameLocal.entities[ i ];
 			if ( entity == NULL || idStr::Icmp( target, entity->spawnArgs.GetString( "jkx_source_targetname" ) ) != 0 ||
-				 ( !entity->IsType( idTarget_JKXRelay::Type ) && !entity->IsType( idTarget_JKXScriptRunner::Type ) ) ) {
+				 ( !entity->IsType( idTarget_JKXRelay::Type ) && !entity->IsType( idTarget_JKXScriptRunner::Type ) &&
+				   !( entity->IsType( idTrigger_Multi::Type ) &&
+					  entity->spawnArgs.GetBool( "jkx_brush_trigger" ) ) ) ) {
 				continue;
 			}
 			entity->spawnArgs.SetBool( "jkx_inactive", !spawnArgs.GetBool( "jkx_set_active" ) );

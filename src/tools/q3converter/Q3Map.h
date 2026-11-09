@@ -45,6 +45,12 @@ struct mapScriptRunner_t {
 	bool  activeState;
 	bool  counter;
 	bool  counterCallback;
+	int	  triggerModel;
+	float triggerYaw;
+	float triggerRandom;
+	bool  triggerFacing;
+	bool  triggerUse;
+	bool  triggerCallback;
 };
 
 struct mapSettings_t {

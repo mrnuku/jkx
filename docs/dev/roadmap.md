@@ -1875,9 +1875,13 @@ profiles where appropriate; no wholesale merge or unmeasured lighting reset.
   the NPC SET operations in `jan_fight` remain open.
   The input command `_use` carries a held-use bit in native user commands
   and can be bound with `bind e _use`. A native JK2 single-player trigger
-  marked `jkx_require_use` checks the held bit on player touch. The eight
-  retail brush triggers that reference Post's `switch_sound` also require
-  facing and authored volume export, which remain open.
+  marked `jkx_require_use` checks the held bit on player touch. Scene
+  export converts supported player-only `trigger_once` and
+  `trigger_multiple` inline brush models to native trigger volumes with
+  source aliases, timing, facing, held Use and translated use callbacks.
+  Activation gates can toggle those volumes. NPC, fire-button, team,
+  secondary-target and nonzero-origin variants remain deferred. The
+  authored Kejim switch routes still need gameplay qualification.
   Reproduce it with `tools/tests/jkx_icarus_use.py` after the native scene
   fixture. The hidden client may need to be stopped after the activation
   and map-load markers. The native script-runner target also schedules that
