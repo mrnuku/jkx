@@ -1629,6 +1629,53 @@ static int InspectIcarus( const char *name ) {
 	return 0;
 }
 
+static void TestGlmView( const glaView_t &skeleton ) {
+	unsigned char data[ 496 ] = { };
+	PutInt( data, 0x4d474c32 );
+	PutInt( data + 4, 6 );
+	memcpy( data + 72, "models/root", 12 );
+	PutInt( data + 140, 1 );
+	PutInt( data + 144, 1 );
+	PutInt( data + 148, 312 );
+	PutInt( data + 152, 1 );
+	PutInt( data + 156, 168 );
+	PutInt( data + 160, sizeof( data ) );
+	PutInt( data + 164, 4 );
+	memcpy( data + 168, "body", 5 );
+	memcpy( data + 236, "models/body", 12 );
+	PutInt( data + 304, -1 );
+	PutInt( data + 312, 184 );
+	PutInt( data + 316, 4 );
+	unsigned char *surface = data + 320;
+	PutInt( surface + 8, -320 );
+	PutInt( surface + 12, 3 );
+	PutInt( surface + 16, 40 );
+	PutInt( surface + 20, 1 );
+	PutInt( surface + 24, 160 );
+	PutInt( surface + 28, 1 );
+	PutInt( surface + 32, 172 );
+	PutInt( surface + 36, 176 );
+	PutInt( surface + 164, 1 );
+	PutInt( surface + 168, 2 );
+	PutFloat( surface + 52, 3.0f );
+	glmView_t	 view;
+	glmSurface_t mesh;
+	glmVertex_t	 vertex;
+	uint32_t	 triangle[ 3 ];
+	Check( view.Open( data, sizeof( data ), skeleton ) && view.LodCount( ) == 1 && view.ReadSurface( 0, mesh ) &&
+			   strcmp( mesh.name, "body" ) == 0 && mesh.vertices == 3 && view.ReadVertex( 0, 0, vertex ) &&
+			   vertex.position[ 0 ] == 3.0f && vertex.weightCount == 1 && vertex.bones[ 0 ] == 0 &&
+			   vertex.weights[ 0 ] == 1.0f && view.ReadTriangle( 0, 0, triangle ) && triangle[ 1 ] == 1 &&
+			   triangle[ 2 ] == 2,
+		   "valid GLM geometry or bone weights were rejected" );
+	PutInt( surface + 172, 1 );
+	Check( !view.Open( data, sizeof( data ), skeleton ) && view.SurfaceCount( ) == 0,
+		   "GLM invalid bone reference exposed geometry" );
+	PutInt( surface + 172, 0 );
+	PutInt( surface + 40 + 24, 1 );
+	Check( !view.Open( data, sizeof( data ), skeleton ), "GLM packed weight accepted an absent reference" );
+}
+
 static void TestGlaView( ) {
 	unsigned char data[ 293 ] = { };
 	PutInt( data, 0x41474c32 );
@@ -1659,6 +1706,7 @@ static void TestGlaView( ) {
 			   view.ReadBone( 0, bone ) && strcmp( bone.name, "root" ) == 0 && bone.parent == -1 &&
 			   view.ReadLocalPose( 0, 0, pose ) && pose.rotation[ 0 ] == 1.0f && pose.translation[ 0 ] == 1.0f,
 		   "valid GLA skeleton or compressed pose was rejected" );
+	TestGlmView( view );
 	bspSettings_t limits;
 	limits.maximumReferences = 0;
 	Check( !view.Open( data, sizeof( data ), limits ) && view.BoneCount( ) == 0 && !view.ReadLocalPose( 0, 0, pose ),
@@ -1679,7 +1727,7 @@ static void TestGlaView( ) {
 	Check( !view.Open( data, sizeof( data ) ), "GLA invalid compressed quaternion accepted" );
 }
 
-static int InspectGla( const char *name ) {
+static int InspectGla( const char *name, const char *meshName = NULL ) {
 	FILE *file = fopen( name, "rb" );
 	if ( file == NULL ) {
 		return 2;
@@ -1696,10 +1744,32 @@ static int InspectGla( const char *name ) {
 		return 1;
 	}
 	printf( "GLA: %d bones, %d frames\n", view.BoneCount( ), view.FrameCount( ) );
+	if ( meshName == NULL ) {
+		return 0;
+	}
+	file = fopen( meshName, "rb" );
+	if ( file == NULL ) {
+		return 2;
+	}
+	idList<unsigned char> meshBytes;
+	meshBytes.SetNum( limit + 1 );
+	const int  meshLength	 = int( fread( meshBytes.Ptr( ), 1, size_t( meshBytes.Num( ) ), file ) );
+	const bool meshReadError = ferror( file ) != 0;
+	fclose( file );
+	glmView_t mesh;
+	if ( meshReadError || meshLength > limit || !mesh.Open( meshBytes.Ptr( ), meshLength, view ) ) {
+		fprintf( stderr, "Invalid GLM mesh\n" );
+		return 1;
+	}
+	printf( "GLM: %d surfaces, %d LODs, animation %s\n", mesh.SurfaceCount( ), mesh.LodCount( ),
+			mesh.AnimationPath( ) );
 	return 0;
 }
 
 int main( int argc, char **argv ) {
+	if ( argc == 4 && strcmp( argv[ 1 ], "--glm" ) == 0 ) {
+		return InspectGla( argv[ 2 ], argv[ 3 ] );
+	}
 	if ( argc == 3 && strcmp( argv[ 1 ], "--gla" ) == 0 ) {
 		return InspectGla( argv[ 2 ] );
 	}
