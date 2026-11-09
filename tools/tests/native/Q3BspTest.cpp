@@ -886,6 +886,31 @@ static void TestBaseCoolantHurt( ) {
 		"Base ceiling turret groups lost original aliases, start state, radius or orientation" );
 	settings.scriptRunnerCount = 1;
 
+	mapScriptRunner_t crystalGuard		  = { };
+	crystalGuard.sourceEntity			  = 190;
+	crystalGuard.actorSpawnCombat		  = true;
+	crystalGuard.actorSpawnExcludedSkills = 2;
+	crystalGuard.actorYaw				  = 360;
+	crystalGuard.origin[ 0 ]			  = -4284;
+	crystalGuard.origin[ 1 ]			  = -1076;
+	crystalGuard.origin[ 2 ]			  = -168;
+	memcpy( crystalGuard.targetName, "crystal_enemies", sizeof( "crystal_enemies" ) );
+	memcpy( crystalGuard.actorSpawnDef, "jkx_stormtrooper", sizeof( "jkx_stormtrooper" ) );
+	settings.scriptRunners = &crystalGuard;
+	testFile_t crystalGuardOutput;
+	Check( WriteCollisionMap( bsp, 0, crystalGuardOutput, settings, report ), "Base crystal guard export failed" );
+	crystalGuardOutput.bytes.Append( 0 );
+	const char *crystalGuardMap = reinterpret_cast<const char *>( crystalGuardOutput.bytes.Ptr( ) );
+	Check( strstr( crystalGuardMap,
+				   "\"classname\" \"jkx_combat_actor_spawner\"\n\"name\" \"q3_combat_actor_spawner_190\"" ) != NULL &&
+			   strstr( crystalGuardMap,
+					   "\"jkx_source_targetname\" \"crystal_enemies\"\n\"jkx_spawn_excluded_skills\" \"2\"" ) != NULL &&
+			   strstr( crystalGuardMap, "\"def_jkx_spawn_actor\" \"jkx_stormtrooper\"\n\"angle\" \"360\"" ) != NULL &&
+			   strstr( crystalGuardMap,
+					   "\"jkx_source_origin\" \"-4284 -1076 -168\"\n\"origin\" \"-4284 -1076 -192\"" ) != NULL &&
+			   strstr( crystalGuardMap, "\"jkx_spawn_actor_alias\"" ) == NULL,
+		   "Base crystal guard lost source identity, difficulty gating, or native feet offset" );
+
 	mapScriptRunner_t actorTrigger = { };
 	actorTrigger.sourceEntity	   = 41;
 	actorTrigger.triggerModel	   = 1;

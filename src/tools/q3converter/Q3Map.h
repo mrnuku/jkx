@@ -108,6 +108,8 @@ struct mapScriptRunner_t {
 	bool			 actorInitialCrouch;
 	bool			 actorSpawnCallback;
 	char				 actorSpawnDef[ 48 ];
+	bool				 actorSpawnCombat;
+	int					 actorSpawnExcludedSkills;
 	int				 actorSpawnParm1;
 	int	  navGoalSize;
 	float navGoalRadius;

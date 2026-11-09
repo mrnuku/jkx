@@ -54,6 +54,15 @@ END_CLASS
 
 void idTarget_JKXCinematicSpawner::Spawn( ) {
 	spawned = false;
+	if ( spawnArgs.GetBool( "jkx_combat_spawn" ) ) {
+		// Raven's three difficulty categories map the native harder settings to Hard.
+		const int skill	   = idMath::ClampInt( 0, 2, g_skill.GetInteger( ) );
+		const int excluded = spawnArgs.GetInt( "jkx_spawn_excluded_skills" );
+		if ( ( excluded & ( 1 << skill ) ) != 0 ) {
+			spawnArgs.Delete( "jkx_source_targetname" );
+			PostEventMS( &EV_Remove, 0 );
+		}
+	}
 }
 
 void idTarget_JKXCinematicSpawner::Save( idSaveGame *savefile ) const {
@@ -72,8 +81,9 @@ void idTarget_JKXCinematicSpawner::Event_Activate( idEntity *activator ) {
 	const char *actorDef = spawnArgs.GetString( "def_jkx_spawn_actor" );
 	const char *alias	 = spawnArgs.GetString( "jkx_spawn_actor_alias" );
 	const char *callback = spawnArgs.GetString( "jkx_spawn_function" );
-	if ( actorDef[ 0 ] == '\0' || alias[ 0 ] == '\0' ) {
-		gameLocal.Warning( "JKX cinematic spawner '%s' lacks an actor definition or alias", GetName( ) );
+	const bool	combatSpawn = spawnArgs.GetBool( "jkx_combat_spawn" );
+	if ( actorDef[ 0 ] == '\0' || ( !combatSpawn && alias[ 0 ] == '\0' ) ) {
+		gameLocal.Warning( "JKX actor spawner '%s' lacks an actor definition or required alias", GetName( ) );
 		return;
 	}
 	const function_t *function = NULL;
@@ -85,20 +95,25 @@ void idTarget_JKXCinematicSpawner::Event_Activate( idEntity *activator ) {
 	}
 	idDict args;
 	args.Set( "classname", actorDef );
-	args.Set( "jkx_source_script_targetname", alias );
-	args.Set( "jkx_source_targetname", spawnArgs.GetString( "jkx_source_targetname" ) );
+	if ( combatSpawn ) {
+		args.Set( "name", va( "%s_actor", GetName( ) ) );
+		args.Set( "q3_source_entity", spawnArgs.GetString( "q3_source_entity" ) );
+	} else {
+		args.Set( "jkx_source_script_targetname", alias );
+		args.Set( "jkx_source_targetname", spawnArgs.GetString( "jkx_source_targetname" ) );
+	}
 	args.SetVector( "origin", GetPhysics( )->GetOrigin( ) );
 	args.SetFloat( "angle", spawnArgs.GetFloat( "angle" ) );
 	idEntity *actor = NULL;
 	if ( !gameLocal.SpawnEntityDef( args, &actor ) || actor == NULL || !actor->IsType( idAI::Type ) ) {
-		gameLocal.Warning( "JKX cinematic spawner '%s' cannot spawn '%s'", GetName( ), actorDef );
+		gameLocal.Warning( "JKX actor spawner '%s' cannot spawn '%s'", GetName( ), actorDef );
 		if ( actor != NULL ) {
 			actor->PostEventMS( &EV_Remove, 0 );
 		}
 		return;
 	}
 	spawned = true;
-	// The source target identity moves from the one-shot spawner to the actor.
+	// A one-shot spawner retires its dispatch alias. Cinematic actors inherit it above.
 	spawnArgs.Delete( "jkx_source_targetname" );
 	if ( function != NULL ) {
 		StartJKXTargetScript( function, actor, callback, *this );
