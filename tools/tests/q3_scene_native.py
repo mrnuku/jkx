@@ -723,10 +723,14 @@ def main() -> int:
     if f'collisionModel "{trigger[1]}"' not in runner_map.with_suffix(".cm").read_text(encoding="utf-8"):
         raise AssertionError("dmap did not produce the exported trigger collision model")
     trigger_log = run(base+["+set", "com_skipLoadingContinue", "1", "+map", "q3convert/q3_bound_runners",
-                            "+setviewpos", "0", "0", "105", "270", "+trigger", trigger[1],
-                            "+wait", "30", "+quit"], runtime, log, scratch / "trigger-process.log")
-    if trigger_log.splitlines().count("counter fixture") != 1:
-        raise AssertionError("The compiled trigger did not dispatch its translated use callback exactly once")
+                            "+setviewpos", "0", "0", "105", "90", "+trigger", trigger[1], "+wait", "10",
+                            "+echo", "JKX_TRIGGER_CORRECT_FACING",
+                            "+setviewpos", "0", "0", "105", "270", "+trigger", trigger[1], "+wait", "30", "+quit"],
+                      runtime, log, scratch / "trigger-process.log")
+    lines = [line.strip() for line in trigger_log.splitlines()]
+    if (lines.count("counter fixture") != 1 or "JKX_TRIGGER_CORRECT_FACING" not in lines
+            or lines.index("counter fixture") < lines.index("JKX_TRIGGER_CORRECT_FACING")):
+        raise AssertionError("The compiled trigger did not reject wrong facing or dispatch its callback once")
     (scratch / "dmap.log").write_text(text, encoding="utf-8")
     proc = runtime / f"jkx/maps/q3convert/{STEM}.proc"
     if ("leaked" in text.lower() or text.count("4 inside leafs") != 3 or not proc.is_file()
