@@ -2160,7 +2160,11 @@ The optional ambient writer remains open.
   cover and reporting `MOVE_STATUS_DONE`. Both guards entered scripted
   movement but stayed at their spawn positions. Their exported walk/run
   clips now use the retail StormTrooper definition's 55/200 unit speeds.
-  Regenerated guard movement and the combat transition remain to be tested.
+  After regenerating those two clips in the isolated profile, both guards
+  reported `MOVE_STATUS_DONE` within the SDK arrival tolerance of their
+  final return waypoints. Jan still reached cover in the same replay.
+  The combat transition, normal cinematic completion and save/load during
+  active patrol remain open.
   Full-map panel motion, audio playback and campaign handoff remain open.
   The native converter now validates and exports the opening RoQs. The
   Release fixture verified byte-identical 512×512 exports with 341 crawl
