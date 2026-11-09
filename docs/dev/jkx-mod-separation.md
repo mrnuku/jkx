@@ -61,10 +61,19 @@ engine rejected the mod for a missing `releaseDate` and used its normal base-gam
 fallback. That session is not JKX runtime qualification. The generated manifest
 now supplies all six fields required by the engine. Packaging checks reject
 missing, empty and non-string metadata before attempting a DLL load. This closes
-the manifest validation gap in the original export-only probe; an engine-selected
-converted map remains a separate gate.
+the manifest validation gap in the original export-only probe.
 
-Native Linux/macOS builds, an engine-selected JKX module entering a converted map,
+In the isolated Windows Release runtime, `+set fs_game jkx +set si_gameType
+singleplayer` selected `jkx/game-sp_x64.dll` for both compiled Kejim structural
+scenes. The DLL SHA-256 was
+`4c5864f79a40917c239ca65ac2d16bb1dadd832a4c98a9b5f35d159d26e64a5b4`.
+Both logs record `SpawnPlayer: 0` and completed map loads, at 4073 ms for Post
+and 2354 ms for Base. The queued wait/position/quit sequence did not finish in
+either hidden session. This evidence covers module selection and player spawn
+on the structural scenes that preceded authored-light export. Clean exit,
+movement and campaign progression remain open.
+
+Native Linux/macOS builds, normal gameplay through both converted maps,
 converted-content packaging, full no-STL game audit and campaign behavior remain
 unqualified. Keep JKX-R04 open in [the roadmap](roadmap.md) until those applicable
 gates are established.

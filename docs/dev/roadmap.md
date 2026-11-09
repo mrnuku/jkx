@@ -1791,8 +1791,9 @@ profiles where appropriate; no wholesale merge or unmeasured lighting reset.
   build and real native API-export probe pass. A hidden tool session exposed
   missing required manifest metadata; the template and six packaging fixtures
   now validate all loader-required fields. Base-game fallback cannot qualify JKX.
-  Engine-selected converted-map
-  gameplay and mod-content packaging remain open. See [mod evidence](jkx-mod-separation.md).
+  Windows Release selected the JKX DLL and reached player spawn on both Kejim
+  structural scenes. Normal gameplay and mod-content packaging remain open.
+  See [mod evidence](jkx-mod-separation.md).
 - [ ] **JKX-R05 - P1, incremental port rebuild.** Reintroduce converter,
   gameplay and presentation in bounded reviewed components with explicit types,
   consistent formatting, diagnostics, builds and relevant behavior evidence.
