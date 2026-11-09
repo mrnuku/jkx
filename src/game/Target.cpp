@@ -43,7 +43,11 @@ idThread *StartJKXTargetScript( const function_t *function, idEntity *owner, con
 	thread->ClearStack( );
 	thread->PushEntity( owner );
 	thread->CallFunction( function, false );
-	thread->SetThreadName( va( "jkx:%s:%s", target.GetName( ), name ) );
+	if ( owner != NULL && owner->IsType( idAI::Type ) ) {
+		thread->SetThreadName( va( "jkx-actor:%d:%s:%s", gameLocal.GetSpawnId( owner ), target.GetName( ), name ) );
+	} else {
+		thread->SetThreadName( va( "jkx:%s:%s", target.GetName( ), name ) );
+	}
 	thread->DelayedStart( 0 );
 	return thread;
 }

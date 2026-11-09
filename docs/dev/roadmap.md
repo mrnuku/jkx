@@ -2432,6 +2432,17 @@ area meshes are outside the current import path.
   pose in the coolant encounter, both sentries moved and fired seven bolts.
   Continuous retail flight routes, a playable DEMP2 weapon and visual effect
   qualification remain open.
+  The coolant encounter binds retail stormtroopers 1008, 1009, 1010 and
+  1046 to `coolant_enemies`. The catwalk pair retains its crouched and
+  standing spawn scripts and the relay-driven `madatkyle` callback. The
+  standalone actor FLUSH translation retires older native callbacks for
+  the same actor and scope while the current callback continues. Pending
+  callbacks and in-flight game actions are retained. This covers the
+  coolant callback's use of FLUSH. The native fixtures verified translation
+  order and rejected malformed FLUSH flags. An isolated Release conversion
+  using the four retail records and three retail scripts verified the
+  generated spawners and catwalk callbacks. The full retail combat route
+  and general ICARUS sequence semantics remain open.
   The scripted guards' retail `nav_turret_death` callback now translates.
   The Release output clears the actor's use and pain callbacks before the
   authored wait and parameterized movement. The native actor supports
