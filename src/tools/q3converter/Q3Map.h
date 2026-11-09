@@ -54,6 +54,7 @@ struct mapScriptRunner_t {
 	int	  usableModel;
 	bool  slidingDoor;
 	bool  doorLocked;
+	bool  doorCrusher;
 	float doorDirection;
 	float doorSpeed;
 	float doorLip;

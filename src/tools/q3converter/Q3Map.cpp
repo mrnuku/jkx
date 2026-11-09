@@ -901,6 +901,9 @@ bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, cons
 				out.Scalar( runner.wait );
 				out.Text( "\"\n\"locked\" \"" );
 				out.Text( runner.doorLocked ? "2" : "0" );
+				if ( runner.doorCrusher ) {
+					out.Text( "\"\n\"crusher\" \"1" );
+				}
 				out.Text( "\"\n\"no_touch\" \"" );
 				out.Text( !runner.doorLocked && runner.targetName[ 0 ] != '\0' ? "1" : "0" );
 				const char *const targetKeys[] = { "jkx_door_on_opening", "jkx_door_on_opened", "jkx_door_on_closed" };
