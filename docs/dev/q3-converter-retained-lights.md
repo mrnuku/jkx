@@ -95,5 +95,11 @@ Source switches and animated styles still require gameplay integration.
 The native fixture checks export count, a zero light, the target vector and
 source target ID, and the start-off key. Windows Clang Release client and
 native fixture builds pass, with no clangd diagnostics on the changed
-converter implementation files. Surface emission, sun, ambient and offline
-ray trimming remain separate converter stages.
+converter implementation files. In the isolated Windows Release runtime, both
+retail scenes compiled with `dmap shadowOpt 1` and no leak. The generated maps
+contain 301 retained lights in Post and 385 in Base, with 22 projectors each.
+The compiler result establishes native scene compatibility. In-game lighting
+quality and performance remain unmeasured for these exports.
+
+Surface emission, sun, ambient and offline ray trimming remain separate
+converter stages.
