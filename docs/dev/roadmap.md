@@ -2734,7 +2734,15 @@ area meshes are outside the current import path.
   invalid probes across 15 render areas. The candidate's classic PROC has
   zero draw surfaces in all 15 area models because the visible world is
   a separate static model. Use inline world geometry for the coverage
-  qualification. The sparse pack verifies bake and reload only.
+  qualification. The sparse pack verifies bake and reload only. A separate
+  diagnostic copy added the converter's existing `inline-world` keys to
+  the refreshed world entity and compiled with `shadowOpt 1`. Its 15
+  compiled area meshes were populated. The native bake used size 64,
+  64 samples, one blend and bounce, and a 32-probe area cap. It recorded
+  212 valid probes (103 relocated, 29 near solid) and 101 invalid probes
+  across all 15 areas. A fresh Release renderer loaded all 45 chunks and
+  preloaded 15/15 areas with settings hash `0x5a853174`. Grid lighting
+  quality and campaign-route qualification remain open.
   See [retained-light evidence](q3-converter-retained-lights.md).
   Stage-less authored sky cubes now export through bounded JPEG/TGA decoding to
   native Q4 camera cubemaps, with face provenance and explicit fallback/failure
