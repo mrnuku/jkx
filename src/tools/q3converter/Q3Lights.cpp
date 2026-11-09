@@ -576,4 +576,84 @@ const retainedLight_t *retainedLightSet_t::Light( int index ) const {
 const lightDiagnostic_t &retainedLightSet_t::Diagnostic( ) const {
 	return diagnostic;
 }
+
+namespace {
+struct pointOverlap_t {
+	int	   index;
+	int	   entity;
+	double volume;
+	double minimum[ 3 ];
+	double maximum[ 3 ];
+};
+
+static int ComparePointVolumes( const pointOverlap_t *a, const pointOverlap_t *b ) {
+	if ( a->volume != b->volume ) {
+		return a->volume > b->volume ? -1 : 1;
+	}
+	return a->entity - b->entity;
+}
+} // namespace
+
+bool GroupPointLights( const retainedLightSet_t &lights, idList<pointLightBounds_t> &bounds,
+					   const bspSettings_t &limits, uint64_t &work ) {
+	const int	   count   = lights.Count( );
+	const uint64_t storage = uint64_t( count + 16 ) * ( sizeof( pointOverlap_t ) + sizeof( pointLightBounds_t ) );
+	if ( !lights.IsValid( ) || count != bounds.Num( ) || count > 4096 || storage > limits.memoryLimit ) {
+		return false;
+	}
+	idList<pointOverlap_t> sorted;
+	sorted.Resize( count );
+	for ( int i = 0; i < count; ++i ) {
+		const retainedLight_t	 &light = *lights.Light( i );
+		const pointLightBounds_t &box	= bounds[ i ];
+		if ( light.targetEntity >= 0 || light.protectedSource || light.zeroContribution ) {
+			continue;
+		}
+		pointOverlap_t shape;
+		shape.index	 = i;
+		shape.entity = light.sourceEntity;
+		shape.volume = 1;
+		for ( int axis = 0; axis < 3; ++axis ) {
+			const double origin	  = box.trimmed ? box.origin[ axis ] : light.origin[ axis ];
+			const double radius	  = box.trimmed ? box.radius[ axis ] : light.nativeRadius;
+			shape.minimum[ axis ] = origin - radius;
+			shape.maximum[ axis ] = origin + radius;
+			shape.volume *= 2 * radius;
+		}
+		sorted.Append( shape );
+	}
+	const uint64_t comparisons = uint64_t( sorted.Num( ) ) * uint64_t( sorted.Num( ) );
+	if ( comparisons > work ) {
+		return false;
+	}
+	work -= comparisons;
+	sorted.Sort( ComparePointVolumes );
+	for ( int i = 0; i < sorted.Num( ); ++i ) {
+		if ( limits.cancelled != NULL && limits.cancelled( limits.context ) ) {
+			return false;
+		}
+		const pointOverlap_t &parent = sorted[ i ];
+		if ( bounds[ parent.index ].parentEntity >= 0 ) {
+			continue;
+		}
+		for ( int j = i + 1; j < sorted.Num( ); ++j ) {
+			const pointOverlap_t &child = sorted[ j ];
+			pointLightBounds_t	 &link	= bounds[ child.index ];
+			if ( link.parentEntity >= 0 ) {
+				continue;
+			}
+			double shared = 1;
+			for ( int axis = 0; axis < 3; ++axis ) {
+				const double width = fmin( parent.maximum[ axis ], child.maximum[ axis ] ) -
+									 fmax( parent.minimum[ axis ], child.minimum[ axis ] );
+				shared *= fmax( 0, width );
+			}
+			if ( shared > fmax( 0.000001, parent.volume * 0.0000000001 ) ) {
+				link.parentEntity  = parent.entity;
+				link.parentOverlap = float( shared / parent.volume );
+			}
+		}
+	}
+	return true;
+}
 } // namespace q3converter
