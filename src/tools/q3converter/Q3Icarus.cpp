@@ -212,7 +212,8 @@ static bool ScriptWrite( idFile *file, const char *line, icarusTranslation_t &re
 }
 } // namespace
 
-bool WriteIcarusScript( const icarusView_t &script, const char *stem, idFile *file, icarusTranslation_t &result ) {
+bool WriteIcarusScript( const icarusView_t &script, const char *stem, idFile *file, icarusTranslation_t &result,
+						icarusSound_t sound, void *context ) {
 	result = icarusTranslation_t( );
 	if ( script.Error( ) != ICARUS_OK || stem == NULL || stem[ 0 ] == '\0' || strlen( stem ) > 80 ) {
 		return false;
@@ -265,6 +266,24 @@ bool WriteIcarusScript( const icarusView_t &script, const char *stem, idFile *fi
 				if ( *at == ',' ) {
 					*at = '.';
 				}
+			}
+		} else if ( instruction.opcode == 20 && sound != NULL ) {
+			icarusMember_t channel;
+			icarusMember_t sample;
+			if ( instruction.memberCount != 2 || !script.ReadMember( instruction, 0, channel ) ||
+				 !script.ReadMember( instruction, 1, sample ) || channel.Text( ) == NULL || sample.Text( ) == NULL ) {
+				return false;
+			}
+			const bool voice = AsciiEqual( channel.Text( ), "chan_voice" );
+			char	   path[ 128 ];
+			if ( ( !voice && !AsciiEqual( channel.Text( ), "chan_auto" ) ) ||
+				 !sound( sample.Text( ), instruction.offset, path, context ) || !ScriptText( path ) ) {
+				return false;
+			}
+			if ( voice ) {
+				idStr::snPrintf( line, sizeof( line ), "\tsys.wait( owner.startSoundShader( \"%s\", 1 ) );\n", path );
+			} else {
+				idStr::snPrintf( line, sizeof( line ), "\towner.startSoundShader( \"%s\", 0 );\n", path );
 			}
 		} else if ( instruction.opcode == 29 || instruction.opcode == 30 ) {
 			icarusMember_t member;

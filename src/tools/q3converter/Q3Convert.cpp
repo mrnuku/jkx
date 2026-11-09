@@ -2023,24 +2023,16 @@ static bool WriteDecodedMp3( const idList<unsigned char> &bytes, idFile &file ) 
 		   file.WriteUnsignedShort( 16 ) == 2 && file.Write( "data", 4 ) == 4 && file.WriteUnsignedInt( pcmBytes ) == 4;
 }
 
-static void ExportIcarusSound( const char *base, const char *member, const char *stem ) {
-	if ( !idGameDirPolicy::IsPortableSegment( stem ) ) {
-		common->Warning( "q3Convert: invalid sound output stem" );
-		return;
-	}
-	assetSet_t			  assets;
-	assetReference_t	  reference;
+static bool ExportResolvedSound( assetSet_t &assets, const assetReference_t &reference, const idStr &output ) {
 	idList<unsigned char> bytes;
-	if ( !OpenSources( base, assets ) || !ResolveIcarusSound( assets, member, reference ) ||
-		 !assets.Read( reference, bytes, 16u * 1024u * 1024u ) ) {
-		common->Warning( "q3Convert: cannot read retail sound '%s'", member );
-		return;
+	if ( !assets.Read( reference, bytes, 16u * 1024u * 1024u ) ) {
+		common->Warning( "q3Convert: cannot read retail sound '%s'", reference.name );
+		return false;
 	}
-	const idStr output	= idStr( "sound/q3convert/" ) + stem + ".wav";
 	const idStr pending = output + ".pending";
 	if ( fileSystem->ReadFile( output, NULL ) >= 0 || fileSystem->ReadFile( pending, NULL ) >= 0 ) {
 		common->Warning( "q3Convert: sound output already exists: %s", output.c_str( ) );
-		return;
+		return false;
 	}
 	bool success;
 	{
@@ -2056,9 +2048,24 @@ static void ExportIcarusSound( const char *base, const char *member, const char 
 	if ( !success || !fileSystem->PromoteFile( pending, output ) ) {
 		fileSystem->RemoveFileChecked( pending );
 		common->Warning( "q3Convert: sound export failed for '%s'", reference.name );
-		return;
+		return false;
 	}
 	common->Printf( "q3Convert: exported sound '%s' -> %s\n", reference.name, output.c_str( ) );
+	return true;
+}
+
+static void ExportIcarusSound( const char *base, const char *member, const char *stem ) {
+	if ( !idGameDirPolicy::IsPortableSegment( stem ) ) {
+		common->Warning( "q3Convert: invalid sound output stem" );
+		return;
+	}
+	assetSet_t		 assets;
+	assetReference_t reference;
+	if ( !OpenSources( base, assets ) || !ResolveIcarusSound( assets, member, reference ) ) {
+		common->Warning( "q3Convert: cannot find retail sound '%s'", member );
+		return;
+	}
+	ExportResolvedSound( assets, reference, idStr( "sound/q3convert/" ) + stem + ".wav" );
 }
 
 static void IcarusMapInfo( const char *base, const char *member ) {
@@ -2195,6 +2202,29 @@ static void IcarusMapInfo( const char *base, const char *member ) {
 					soundReferences - resolvedSounds );
 }
 
+struct icarusSoundExport_t {
+	struct entry_t {
+		assetReference_t reference;
+		idStr			 path;
+	};
+
+	const assetSet_t &assets;
+	const char		 *stem;
+	idList<entry_t>	  entries;
+};
+
+static bool CollectIcarusSound( const char *sample, int offset, char ( &path )[ 128 ], void *context ) {
+	icarusSoundExport_t &exporter = *static_cast<icarusSoundExport_t *>( context );
+	assetReference_t	 reference;
+	if ( exporter.entries.Num( ) >= 16 || !ResolveIcarusSound( exporter.assets, sample, reference ) ) {
+		return false;
+	}
+	idStr::snPrintf( path, sizeof( path ), "sound/q3convert/%s_%d", exporter.stem, offset );
+	icarusSoundExport_t::entry_t entry = { reference, idStr( path ) + ".wav" };
+	exporter.entries.Append( entry );
+	return true;
+}
+
 static void IcarusTranslate( const char *base, const char *member, const char *stem ) {
 	if ( !idGameDirPolicy::IsPortableSegment( stem ) ) {
 		common->Warning( "q3Convert: invalid ICARUS output stem" );
@@ -2222,13 +2252,25 @@ static void IcarusTranslate( const char *base, const char *member, const char *s
 	}
 	bool				success;
 	icarusTranslation_t result;
+	icarusSoundExport_t sounds = { assets, stem, { } };
 	{
 		idFileLocal file( fileSystem->OpenFileWrite( pending ) );
-		success =
-			static_cast<idFile *>( file ) != NULL && WriteIcarusScript( view, stem, file, result ) && file->Sync( );
+		success = static_cast<idFile *>( file ) != NULL &&
+				  WriteIcarusScript( view, stem, file, result, CollectIcarusSound, &sounds ) && file->Sync( );
+	}
+	int published = 0;
+	while ( success && published < sounds.entries.Num( ) ) {
+		const icarusSoundExport_t::entry_t &sound = sounds.entries[ published ];
+		success									  = ExportResolvedSound( assets, sound.reference, sound.path );
+		if ( success ) {
+			++published;
+		}
 	}
 	if ( !success || !fileSystem->PromoteFile( pending, output ) ) {
 		fileSystem->RemoveFileChecked( pending );
+		for ( int i = 0; i < published; ++i ) {
+			fileSystem->RemoveFileChecked( sounds.entries[ i ].path );
+		}
 		common->Warning( "q3Convert: ICARUS translation failed for '%s' (opcode %u at byte %d)", reference.name,
 						 result.opcode, result.offset );
 		return;

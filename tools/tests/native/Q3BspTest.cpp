@@ -1593,7 +1593,7 @@ static void TestIcarusView( ) {
 		101, 95, 100, 111, 111, 114, 0,	  23, 0,  0, 0, 1, 0, 0, 0, 0, 6, 0, 0, 0, 4, 0,  0, 0, 0, 64,	156, 68 };
 	icarusTranslation_t translation;
 	testFile_t			nativeScript;
-	Check( view.Open( simple, sizeof( simple ) ) && WriteIcarusScript( view, "simple", nativeScript, translation ) &&
+	Check( view.Open( simple, sizeof( simple ) ) && WriteIcarusScript( view, "simple", &nativeScript, translation ) &&
 			   translation.instructions == 2,
 		   "supported ICARUS script could not translate" );
 	nativeScript.bytes.Append( 0 );
@@ -1603,8 +1603,9 @@ static void TestIcarusView( ) {
 			   strstr( text, "sys.wait( 1.250000000 );" ) != NULL,
 		   "translated USE target, source offset or WAIT units changed" );
 	testFile_t unsupported;
-	Check( view.Open( bytes, sizeof( bytes ) ) && !WriteIcarusScript( view, "unsupported", unsupported, translation ) &&
-			   translation.offset == 8 && translation.opcode == 32,
+	Check( view.Open( bytes, sizeof( bytes ) ) &&
+			   !WriteIcarusScript( view, "unsupported", &unsupported, translation ) && translation.offset == 8 &&
+			   translation.opcode == 32,
 		   "unsupported ICARUS instruction did not fail with its source offset" );
 }
 
