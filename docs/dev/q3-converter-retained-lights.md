@@ -189,8 +189,17 @@ depth fitting shortened 17 spotlights, including two tilted caps. The
 side-only pass changed zero lights, so this run establishes the two-pass
 export path without qualifying retail side trimming or lighting quality.
 
-The shared side fitter keeps the emitter and existing depth caps fixed. It
-tries an asymmetric aperture inside the owning render area and retains the
-original aperture when the central beam cannot fit. The historical transverse
-ray fitting method, attenuation calibration and in-game validation remain
-open.
+With the cap fallback enabled, the same Release conversion and PROC
+trimmed 10 spotlights and 123 surface projectors. All 133 changed their
+caps, and 73 also changed their apertures. A comparison of the 704
+exported light entities found changes only in the native projection
+fields. These are export measurements. The modified scene still needs
+precomputed shadows, a grid bake and matched in-game captures.
+
+The shared fitter keeps the emitter fixed and first tries the existing
+depth caps. If even a narrow central beam crosses an area boundary, it
+traces from a point inside the beam and limits the caps to the first
+native exits. It then expands each side independently and verifies the
+whole exported frustum. If it cannot find a contained volume, it keeps
+the original. The historical transverse-ray fitting method, attenuation
+calibration and in-game validation remain open.
