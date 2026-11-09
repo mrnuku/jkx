@@ -2403,10 +2403,14 @@ area meshes are outside the current import path.
   exposed and recharge cycle. It uses the authored muzzle joints and hover
   and shield cues. In a sealed Release room at medium difficulty it spawned
   with 187 health and fired two seven-shot bursts. Player health dropped from
-  100 to 61 by the final sample. The fixture compiled without leaks, but the
-  AAS builder rejected the sentry bounds for `aas48`, so flight routing is
-  unqualified. Shield reflection, DEMP interruption, death effects, save/load
-  behavior and the five Base spawn bindings remain open.
+  100 to 61 by the final sample. The sentry now uses a foot-based physics
+  origin and a 24-unit model offset, preserving the retail hull and model
+  placement. The Release fixture compiled and loaded `aas48` and repeated
+  both bursts. The five retail Base sentry records exported with their
+  `podenemies` or `coolant_enemies` aliases and authored skill exclusions.
+  The scene converter requires the sentry model and sound bundles for these
+  spawns. Retail flight routes, shield reflection, DEMP interruption, death
+  effects and save/load behavior remain open.
   The scripted guards' retail `nav_turret_death` callback now translates.
   The Release output clears the actor's use and pain callbacks before the
   authored wait and parameterized movement. The native actor supports
