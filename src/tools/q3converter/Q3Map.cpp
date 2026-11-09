@@ -1003,7 +1003,7 @@ bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, cons
 		if ( runner.usableModel > 0 ) {
 			bspModel_t model;
 			if ( settings.campaignModelStem == NULL || !bsp.ReadModel( runner.usableModel, model ) ||
-				 model.brushCount <= 0 ) {
+				 ( model.brushCount == 0 && !runner.shaderFrames ) ) {
 				report.error = MAP_BAD_INPUT;
 				return false;
 			}
@@ -1017,13 +1017,16 @@ bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, cons
 			}
 			out.Text( spawn );
 			out.Integer( runner.sourceEntity );
-			out.Text( "\"\n\"clipmodel\" \"q3_usable_clip_" );
-			out.Integer( runner.sourceEntity );
+			if ( model.brushCount > 0 ) {
+				out.Text( "\"\n\"clipmodel\" \"q3_usable_clip_" );
+				out.Integer( runner.sourceEntity );
+			}
 			out.Text( "\"\n\"model\" \"models/q3convert/" );
 			out.Text( settings.campaignModelStem );
 			out.Text( "_b" );
 			out.Integer( runner.usableModel );
-			out.Text( ".lwo\"\n\"solid\" \"1" );
+			out.Text( ".lwo\"\n\"solid\" \"" );
+			out.Text( model.brushCount > 0 ? "1" : "0" );
 			if ( runner.scriptedMover ) {
 				out.Text( "\"\n" );
 				out.VectorKey( "origin", runner.origin );
@@ -1099,7 +1102,11 @@ bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, cons
 			out.Text( runner.scriptTargetName );
 			out.Text( "\"\n\"q3_source_entity\" \"" );
 			out.Integer( runner.sourceEntity );
-			out.Text( "\"\n}\n{\n\"classname\" \"func_static\"\n\"name\" \"q3_usable_clip_" );
+			out.Text( "\"\n}\n" );
+			if ( model.brushCount == 0 ) {
+				continue;
+			}
+			out.Text( "{\n\"classname\" \"func_static\"\n\"name\" \"q3_usable_clip_" );
 			out.Integer( runner.sourceEntity );
 			out.Text( "\"\n\"model\" \"q3_usable_clip_" );
 			out.Integer( runner.sourceEntity );

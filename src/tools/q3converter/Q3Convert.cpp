@@ -1172,7 +1172,8 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 			const long modelIndex = strtol( modelName + 1, &end, 10 );
 			bspModel_t model;
 			if ( modelIndex <= 0 || modelIndex >= bsp.RecordCount( LUMP_MODELS ) || *end != '\0' ||
-				 !bsp.ReadModel( int( modelIndex ), model ) || model.brushCount <= 0 || model.surfaceCount <= 0 ) {
+				 !bsp.ReadModel( int( modelIndex ), model ) || model.surfaceCount <= 0 ||
+				 ( model.brushCount == 0 && !usable ) ) {
 				common->Warning( "q3Convert: deferred usable entity %d (invalid brush model)", index );
 				continue;
 			}
