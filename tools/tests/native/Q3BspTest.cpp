@@ -1038,6 +1038,27 @@ static void TestScriptedCrystalModel( ) {
 			   strstr( map, "\"jkx_source_parm1\" \"crystal_in\"\n\"jkx_source_parm2\" \"crystal_out\"" ) != NULL &&
 			   strstr( map, "\"origin\" \"-3968 -2016 -28\"\n\"mins\" \"-12 -13 1\"\n\"maxs\" \"12 12 258\"" ) != NULL,
 		   "cutter crystal export lost mover bounds, source alias or parameter tags" );
+
+	mapScriptRunner_t sequence[ 2 ] = { runner, { } };
+	sequence[ 0 ].sourceEntity		= 489;
+	sequence[ 0 ].crystalPod		= true;
+	sequence[ 0 ].origin[ 2 ]		= -112;
+	memcpy( sequence[ 0 ].scriptTargetName, "cry01", sizeof( "cry01" ) );
+	sequence[ 1 ].sourceEntity	  = 80;
+	sequence[ 1 ].crystalCallback = true;
+	memcpy( sequence[ 1 ].targetName, "crystal_pains", sizeof( "crystal_pains" ) );
+	settings.scriptRunners	   = sequence;
+	settings.scriptRunnerCount = 2;
+	testFile_t sequenceOutput;
+	Check( WriteCollisionMap( bsp, 0, sequenceOutput, settings, report ), "crystal sequence map export failed" );
+	sequenceOutput.bytes.Append( 0 );
+	const char *sequenceMap = reinterpret_cast<const char *>( sequenceOutput.bytes.Ptr( ) );
+	Check( strstr( sequenceMap, "\"jkx_source_script_targetname\" \"cry01\"" ) != NULL &&
+			   strstr( sequenceMap, "\"jkx_source_mover_speed\" \"15\"\n\"health\" \"20\"" ) != NULL &&
+			   strstr( sequenceMap, "\"jkx_mover_death_damage\" \"jkx_damage_crystal_pod\"" ) != NULL &&
+			   strstr( sequenceMap, "\"jkx_allow_use_script_switch\" \"1\"\n"
+									"\"jkx_alternate_use_script\" \"jkx_icarus_base_crystals_up\"" ) != NULL,
+		   "crystal pod or alternate callback lost its native binding" );
 }
 
 static void TestFixedTargetBeam( ) {

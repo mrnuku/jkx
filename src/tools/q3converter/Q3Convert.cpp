@@ -1490,6 +1490,14 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 			classname != NULL && entities.Equal( *classname, "info_notnull" ) && pointName != NULL &&
 			( entities.Equal( *pointName, "jan_focus1" ) || entities.Equal( *pointName, "jan_focus2" ) ||
 			  entities.Equal( *pointName, "kyle_focus1" ) || entities.Equal( *pointName, "kyle_focus2" ) );
+		const char *const crystalAliases[] = { "cry01", "cry12", "cry11", "cry10", "cry09", "cry13", "cry14",
+											   "cry04", "cry07", "cry03", "cry06", "cry02", "cry05", "cry08" };
+		const int		  crystalSlot =
+			index >= 489 && index <= 495 ? index - 489 : ( index >= 669 && index <= 675 ? index - 669 + 7 : -1 );
+		const bool crystalPod =
+			crystalSlot >= 0 && classname != NULL && entities.Equal( *classname, "misc_model_breakable" ) &&
+			entities.Find( index, "script_targetname" ) != NULL &&
+			entities.Equal( *entities.Find( index, "script_targetname" ), crystalAliases[ crystalSlot ] );
 		const bool crystalMover = ( index == 149 || index == 1713 || index == 1714 ) && classname != NULL &&
 								  entities.Equal( *classname, "misc_model_breakable" );
 		const entityString_t *sourceUse	  = entities.Find( index, "usescript" );
@@ -1562,7 +1570,7 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 			 !baseAmbushGuard && !coolantHurt && !generatorHurt && !baseSecurityPanel && !baseSecurityOfficer &&
 			 !emplaced && !ceilingTurret && !refTag && !cameraTrackCorner && !lookPoint && !cockpitSpeaker &&
 			 cinematicAudio == NULL && !sourceBeam && beamTrain == NULL && !mouseSpawner && !scriptedMover &&
-			 !dangerBlock && !crystalMover && navGoalSize == 0 &&
+			 !dangerBlock && !crystalMover && !crystalPod && navGoalSize == 0 &&
 			 ( classname == NULL || !entities.Equal( *classname, "target_scriptrunner" ) ) ) {
 			continue;
 		}
@@ -2142,6 +2150,40 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 			runner.cinematicCrystalYaw = 170.0f;
 			idStr::Copynz( runner.scriptedModel, nativeModel, sizeof( runner.scriptedModel ) );
 			runners.entries.Append( runner );
+			continue;
+		}
+		if ( crystalPod ) {
+			const entityString_t *model		  = entities.Find( index, "model" );
+			const entityString_t *minimum	  = entities.Find( index, "mins" );
+			const entityString_t *maximum	  = entities.Find( index, "maxs" );
+			const char			 *nativeModel = "models/q3convert/jkx_base_cutter_crystal.lwo";
+			float				  speed		  = 0.0f;
+			float				  health	  = 0.0f;
+			float				  splash	  = 0.0f;
+			float				  radius	  = 0.0f;
+			float				  material	  = 0.0f;
+			if ( model == NULL || !entities.Equal( *model, "models/map_objects/kejim/inc_mod.md3" ) ||
+				 entities.Find( index, "origin" ) == NULL || minimum == NULL ||
+				 !entities.Equal( *minimum, "-12 -13 1" ) || maximum == NULL ||
+				 !entities.Equal( *maximum, "12 12 258" ) || flags != 73 || runner.delay != 0 || runner.wait != 0 ||
+				 callback[ 0 ] != '\0' || runner.targetName[ 0 ] != '\0' || entities.Find( index, "target" ) != NULL ||
+				 entities.Find( index, "angle" ) != NULL || entities.Find( index, "angles" ) != NULL ||
+				 !entities.Vector( index, "mins", runner.scriptedModelBounds[ 0 ], found ) || !found ||
+				 !entities.Vector( index, "maxs", runner.scriptedModelBounds[ 1 ], found ) || !found ||
+				 !entities.Scalar( index, "speed", speed, found ) || !found || speed != 15.0f ||
+				 !entities.Scalar( index, "health", health, found ) || !found || health != 20.0f ||
+				 !entities.Scalar( index, "splashDamage", splash, found ) || !found || splash != 50.0f ||
+				 !entities.Scalar( index, "splashRadius", radius, found ) || !found || radius != 75.0f ||
+				 !entities.Scalar( index, "material", material, found ) || !found || material != 6.0f ||
+				 fileSystem->ReadFile( nativeModel, NULL ) <= 0 ) {
+				common->Warning( "q3Convert: deferred Base crystal pod %d (source fields or crystal model)", index );
+				continue;
+			}
+			runner.scriptedMover = true;
+			runner.crystalPod	 = true;
+			idStr::Copynz( runner.scriptedModel, nativeModel, sizeof( runner.scriptedModel ) );
+			runners.entries.Append( runner );
+			++usableCount;
 			continue;
 		}
 		if ( crystalMover && index == 149 ) {
@@ -2858,9 +2900,37 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 			skip.cinematicSkip = true;
 			idStr::Copynz( skip.sourceScript, skipPath.c_str( ), sizeof( skip.sourceScript ) );
 		}
+		idFile_Memory crystalUp;
+		if ( path.Icmp( "scripts/kejim_base/crystals_down.ibi" ) == 0 ) {
+			const char			 *alternate = "scripts/kejim_base/crystals_up.ibi";
+			assetReference_t	  upReference;
+			idList<unsigned char> upBytes;
+			icarusView_t		  upScript;
+			icarusTranslation_t	  upResult = { };
+			if ( index != 80 || count != -1 || flags != 0 || runner.delay != 0 || runner.wait != 0 ||
+				 idStr::Icmp( runner.targetName, "crystal_pains" ) != 0 || !assets.Find( alternate, upReference ) ||
+				 !assets.Read( upReference, upBytes, 16384 ) || !upScript.Open( upBytes.Ptr( ), upBytes.Num( ) ) ||
+				 upScript.Count( ) > 64 ||
+				 !WriteIcarusScript( upScript, "base_crystals_up", &crystalUp, upResult, CollectCampaignSound,
+									 &soundContext ) ) {
+				common->Warning( "q3Convert: deferred runner %d: alternate '%s' unavailable (opcode %u at byte %d)",
+								 index, alternate, upResult.opcode, upResult.offset );
+				runners.sounds.SetNum( firstSound );
+				++deferredCallback;
+				continue;
+			}
+			const uint64_t upWork = uint64_t( upBytes.Num( ) ) * 3 + assets.Diagnostic( ).references;
+			if ( upWork > work ) {
+				return false;
+			}
+			work -= upWork;
+			runner.crystalCallback = true;
+		}
 		const int length = translated.Length( );
 		const int skipLength = skipTranslated.Length( );
-		if ( length + skipLength > RUNNER_SCRIPT_LIMIT - runners.script.Length( ) ||
+		const int crystalLength = crystalUp.Length( );
+		if ( length + skipLength + crystalLength > RUNNER_SCRIPT_LIMIT - runners.script.Length( ) ||
+			 ( crystalLength > 0 && runners.script.Write( crystalUp.GetDataPtr( ), crystalLength ) != crystalLength ) ||
 			 runners.script.Write( translated.GetDataPtr( ), length ) != length ||
 			 ( skipLength > 0 && runners.script.Write( skipTranslated.GetDataPtr( ), skipLength ) != skipLength ) ) {
 			return false;
@@ -2901,6 +2971,17 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 			runners.entries.Append( boundary );
 			++relayCount;
 		}
+	}
+	int	 crystalPods	 = 0;
+	bool crystalSequence = false;
+	for ( int entry = 0; entry < runners.entries.Num( ); ++entry ) {
+		crystalPods += runners.entries[ entry ].crystalPod ? 1 : 0;
+		crystalSequence |= runners.entries[ entry ].crystalCallback;
+	}
+	if ( ( crystalSequence || crystalPods != 0 ) && ( !crystalSequence || crystalPods != 14 ) ) {
+		common->Warning( "q3Convert: incomplete Base crystal sequence: %d of 14 pods, callback %d", crystalPods,
+						 crystalSequence );
+		return false;
 	}
 	if ( coolantDoorCount != 0 && coolantDoorCount != 2 ) {
 		common->Warning( "q3Convert: Base coolant door exported %d of 2 source halves", coolantDoorCount );
