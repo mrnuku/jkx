@@ -39,6 +39,44 @@ private:
 	uint32_t			 boneOffsets[ MAX_BONES ];
 };
 
+struct glmSurface_t {
+	char	 name[ 64 ];
+	char	 shader[ 64 ];
+	int		 parent;
+	uint32_t flags;
+	int		 vertices;
+	int		 triangles;
+};
+
+struct glmVertex_t {
+	float position[ 3 ];
+	float normal[ 3 ];
+	float uv[ 2 ];
+	int	  weightCount;
+	int	  bones[ 4 ];
+	float weights[ 4 ];
+};
+
+class glmView_t {
+public:
+	static const int MAX_SURFACES = 1024;
+	bool Open( const unsigned char *data, int length, const glaView_t &skeleton,
+			   const bspSettings_t &limits = bspSettings_t( ) );
+	const char *AnimationPath( ) const;
+	int SurfaceCount( ) const;
+	int LodCount( ) const;
+	bool ReadSurface( int surface, glmSurface_t &out ) const;
+	bool ReadVertex( int surface, int vertex, glmVertex_t &out ) const;
+	bool ReadTriangle( int surface, int triangle, uint32_t ( &out )[ 3 ] ) const;
+
+private:
+	const unsigned char *bytes	  = NULL;
+	int					 surfaces = 0;
+	int					 lods	  = 0;
+	uint32_t			 hierarchyOffsets[ MAX_SURFACES ];
+	uint32_t			 surfaceOffsets[ MAX_SURFACES ]; // Highest-detail LOD.
+};
+
 } // namespace q3converter
 
 #endif
