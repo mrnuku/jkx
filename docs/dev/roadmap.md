@@ -2121,8 +2121,11 @@ profiles where appropriate; no wholesale merge or unmeasured lighting reset.
   commands now feed the native session. An isolated Release fixture used the
   retail instruction sequence with shortened playback and verified both fade
   pairs, the authored inter-clip wait and bridge continuation after playback.
-  Generated playback declarations, full-length presentation and interactive
-  dismissal remain open.
+  Generated playback declarations now bind both retail clips to their native
+  materials and audio. An isolated Release run completed the 81-second crawl
+  and 14.534-second bridge movie at their authored durations. OpenAL reported
+  the external crawl score and embedded bridge audio playing. Visual crawl
+  comparison, interactive dismissal and the full opening route remain open.
   Cinematic actor binding, timed holds, general task joins,
   mid-move restoration and skip behavior remain open, as do
   full Post startup, bridge audio and mid-move saves.
