@@ -654,7 +654,7 @@ static bool FormatCamera( const icarusView_t &script, const icarusInstruction_t 
 	if ( kind == 0x426c0000u ) { // Raven camera move (59).
 		double		seconds;
 		const char *tag = CameraTag( script, instruction, false, seconds );
-		if ( tag == NULL || seconds < 0.001 ) {
+		if ( tag == NULL || ( seconds > 0.0 && seconds < 0.001 ) ) {
 			return false;
 		}
 		const int milliseconds = int( seconds * 1000.0 + 0.5 );
