@@ -2355,8 +2355,14 @@ area meshes are outside the current import path.
   with no cooldown. The two touch-operated pod door halves (308 and 309)
   now export as one native mover team. A Release fixture using their retail
   entity records confirmed opposite travel directions and a single opening
-  output to `podenemies` on the leading half. Retail door movement, the full
-  pod encounter and its actor chain remain open.
+  output to `podenemies` on the leading half. In the compiled retail scene,
+  Kyle walked east from X=-384 to X=-247.8 at Y=-1264. Both halves opened
+  by 44 units in opposite directions while the field retained its initial
+  state. After the delay, both doors had closed, the original field was
+  hidden, and its two alternate pieces were visible. The approach began at
+  a diagnostic position, and the actor chain remains incomplete. Relays 1042
+  and 1043 reached their outputs but found no `ffield_runner1` or
+  `ffield_runner2` receivers.
   The installed crystal scripts translate their authored -128 and -64 unit
   offsets and switch the runner from disabled to its alternate callback.
   An isolated Release fixture verified disabled input, delayed rearming and
