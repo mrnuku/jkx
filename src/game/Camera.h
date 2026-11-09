@@ -46,6 +46,7 @@ public:
 	virtual void			Stop( void );
 	void PrepareJKXCut( const idCameraView *previous );
 	void SetJKXZoom( float angle, float seconds );
+	void StartJKXMove( const idVec3 &destination, int duration );
 
 protected:
 	void					Event_Activate( idEntity *activator );

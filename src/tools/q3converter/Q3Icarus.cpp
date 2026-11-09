@@ -474,7 +474,8 @@ static bool FormatActorSet( const icarusView_t &script, const icarusInstruction_
 	return true;
 }
 
-static const char *InstantCameraTag( const icarusView_t &script, const icarusInstruction_t &instruction, bool pan ) {
+static const char *CameraTag( const icarusView_t &script, const icarusInstruction_t &instruction, bool pan,
+							  double &seconds ) {
 	if ( instruction.opcode != ICARUS_CAMERA || instruction.flags != 0 || instruction.memberCount != ( pan ? 9 : 5 ) ) {
 		return NULL;
 	}
@@ -487,7 +488,7 @@ static const char *InstantCameraTag( const icarusView_t &script, const icarusIns
 	const uint32_t	panFields[]	 = { 0x42640000u, 0x42440000u, 0, 0x42540000u, 0x41600000u, 0, 0, 0, 0 };
 	const uint32_t	moveFields[] = { 0x426c0000u, 0x42440000u, 0, 0x42580000u, 0 };
 	const uint32_t *fields		 = pan ? panFields : moveFields;
-	for ( int i = 0; i < instruction.memberCount; ++i ) {
+	for ( int i = 0; i < instruction.memberCount - 1; ++i ) {
 		if ( i == 2 ) {
 			continue;
 		}
@@ -498,7 +499,13 @@ static const char *InstantCameraTag( const icarusView_t &script, const icarusIns
 			return NULL;
 		}
 	}
-	return tag.Text( );
+	return WaitSeconds( script, instruction, instruction.memberCount - 1, seconds ) ? tag.Text( ) : NULL;
+}
+
+static const char *InstantCameraTag( const icarusView_t &script, const icarusInstruction_t &instruction, bool pan ) {
+	double		seconds;
+	const char *tag = CameraTag( script, instruction, pan, seconds );
+	return tag != NULL && seconds == 0.0 ? tag : NULL;
 }
 
 static bool FormatCamera( const icarusView_t &script, const icarusInstruction_t &instruction, char ( &line )[ 384 ],
@@ -510,6 +517,17 @@ static bool FormatCamera( const icarusView_t &script, const icarusInstruction_t 
 	const uint32_t kind = ReadU32( command.data );
 	if ( kind == 0x427c0000u && instruction.memberCount == 1 ) { // Raven camera disable (63).
 		idStr::snPrintf( line, sizeof( line ), "\tsys.firstPerson();\n" );
+		return true;
+	}
+	if ( kind == 0x426c0000u ) { // Raven camera move (59).
+		double		seconds;
+		const char *tag = CameraTag( script, instruction, false, seconds );
+		if ( tag == NULL || seconds < 0.001 ) {
+			return false;
+		}
+		const int milliseconds = int( seconds * 1000.0 + 0.5 );
+		idStr::snPrintf( line, sizeof( line ), "\tif ( !sys.jkxCameraMove( \"%s\", %d.%03d ) ) { return%s; }\n", tag,
+						 milliseconds / 1000, milliseconds % 1000, taskBody ? " 0" : "" );
 		return true;
 	}
 	if ( kind == 0x42680000u ) { // Raven camera zoom (58).
@@ -1044,6 +1062,7 @@ bool WriteIcarusScript( const icarusView_t &script, const char *stem, idFile *fi
 	if ( !ScriptWrite( file,
 					   "#ifndef JKX_NATIVE_CAMERA_EVENTS\n#define JKX_NATIVE_CAMERA_EVENTS\n"
 					   "scriptEvent float jkxCameraCut( string tag );\n"
+					   "scriptEvent float jkxCameraMove( string tag, float seconds );\n"
 					   "scriptEvent float jkxCameraZoom( float angle, float seconds );\n#endif\n"
 					   "#ifndef JKX_NATIVE_LOOP_SOUND_EVENT\n#define JKX_NATIVE_LOOP_SOUND_EVENT\n"
 					   "scriptEvent float jkxLoopSound( string sample );\n#endif\n"

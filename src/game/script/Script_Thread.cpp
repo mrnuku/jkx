@@ -52,6 +52,7 @@ const idEventDef EV_Thread_OnSignal( "onSignal", "des" );
 const idEventDef EV_Thread_ClearSignal( "clearSignalThread", "de" );
 const idEventDef EV_Thread_SetCamera( "setCamera", "e" );
 static const idEventDef EV_Thread_JKXCameraCut( "jkxCameraCut", "s", 'd' );
+static const idEventDef EV_Thread_JKXCameraMove( "jkxCameraMove", "sf", 'd' );
 static const idEventDef EV_Thread_JKXCameraZoom( "jkxCameraZoom", "ff", 'd' );
 const idEventDef EV_Thread_FirstPerson( "firstPerson", NULL );
 const idEventDef EV_Thread_Trace( "trace", "vvvvde", 'f' );
@@ -169,6 +170,7 @@ CLASS_DECLARATION( idClass, idThread )
 	EVENT( EV_Thread_SetCamera,				idThread::Event_SetCamera )
 	EVENT( EV_Thread_JKXCameraCut, idThread::Event_JKXCameraCut )
 	EVENT( EV_Thread_JKXCameraZoom, idThread::Event_JKXCameraZoom )
+	EVENT( EV_Thread_JKXCameraMove, idThread::Event_JKXCameraMove )
 	EVENT( EV_Thread_FirstPerson,			idThread::Event_FirstPerson )
 	EVENT( EV_Thread_Trace,					idThread::Event_Trace )
 	EVENT( EV_Thread_TracePoint,			idThread::Event_TracePoint )
@@ -1704,6 +1706,19 @@ void idThread::Event_JKXCameraCut( const char *tag ) {
 	camera->PrepareJKXCut( JKXTagCamera( gameLocal.GetCamera( ) ) );
 	gameLocal.SetCamera( camera );
 	ReturnInt( gameLocal.GetCamera( ) == camera );
+}
+
+void idThread::Event_JKXCameraMove( const char *tag, float seconds ) {
+	idCameraView   *camera		= JKXTagCamera( gameLocal.GetCamera( ) );
+	const idEntity *destination = gameLocal.FindEntity( va( "q3_ref_tag_%s", tag ) );
+	if ( camera == NULL || destination == NULL || !destination->spawnArgs.GetBool( "jkx_ref_tag" ) ||
+		 !( seconds >= 0.001f && seconds <= 600.0f ) ) {
+		gameLocal.Warning( "JKX_CAMERA_MOVE_INVALID (tag '%s', duration %g)", tag, seconds );
+		ReturnInt( 0 );
+		return;
+	}
+	camera->StartJKXMove( destination->GetPhysics( )->GetOrigin( ), SEC2MS( seconds ) );
+	ReturnInt( 1 );
 }
 
 void idThread::Event_JKXCameraZoom( float angle, float seconds ) {
