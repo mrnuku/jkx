@@ -815,6 +815,13 @@ void idAI::Spawn( void ) {
 
 	// Setup Move Data
 	move.Spawn( spawnArgs );
+	if ( spawnArgs.GetBool( "jkx_initial_crouch" ) && gameLocal.world != NULL && !gameLocal.isMultiplayer &&
+		 idStr::Icmp( gameLocal.world->spawnArgs.GetString( "jkx_title" ), "jk2" ) == 0 ) {
+		move.fl.crouching = HasAnim( ANIMCHANNEL_LEGS, "crouch_idle" ) && HasAnim( ANIMCHANNEL_LEGS, "crouch_walk" );
+		if ( !move.fl.crouching ) {
+			gameLocal.Warning( "JKX_CROUCH_ANIMATION_UNAVAILABLE on '%s'", GetName( ) );
+		}
+	}
 
 	pain.threshold		= spawnArgs.GetInt ( "painThreshold", "0" );
 	pain.takenThisFrame	= 0;		
