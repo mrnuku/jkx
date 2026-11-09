@@ -18,6 +18,8 @@ extern const idEventDef EV_Touch;
 extern const idEventDef EV_Use;
 extern const idEventDef EV_Activate;
 extern const idEventDef EV_ActivateTargets;
+extern const idEventDef AI_JKXStartNavGoal;
+extern const idEventDef AI_JKXNavGoalStatus;
 extern const idEventDef EV_Hide;
 extern const idEventDef EV_Show;
 extern const idEventDef EV_GetShaderParm;
@@ -625,6 +627,7 @@ protected:
 	void					Event_ActivateTargets( idEntity *activator );
 	void Event_JKXUse( const char *target, const char *source );
 	void Event_JKXRemove( const char *target, const char *source );
+	void Event_JKXNavGoalUnsupported( const char *goalName );
 	void Event_JKXAffect( const char *target, const char *callback, const char *source );
 	void					Event_NumTargets( void );
 	void					Event_GetTarget( float index );

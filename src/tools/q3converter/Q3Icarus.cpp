@@ -217,6 +217,7 @@ enum {
 	ICARUS_AFFECT	 = 19,
 	ICARUS_WAIT		 = 23,
 	ICARUS_BLOCK_END = 25,
+	ICARUS_SET		 = 26,
 	ICARUS_TASK		 = 41,
 	ICARUS_DO		 = 42
 };
@@ -232,13 +233,20 @@ struct scriptBlock_t {
 };
 
 static bool CollectScriptBlocks( const icarusView_t &script, scriptBlock_t ( &blocks )[ 64 ], int &count, int &end,
-								 icarusTranslation_t &result ) {
+								 bool &hasNavGoal, icarusTranslation_t &result ) {
 	int					stack[ 16 ];
 	int					depth  = 0;
 	int					offset = icarusView_t::FIRST_INSTRUCTION;
 	icarusInstruction_t instruction;
 	while ( script.ReadInstruction( offset, instruction ) ) {
 		offset = instruction.nextOffset;
+		if ( instruction.opcode == ICARUS_SET ) {
+			icarusMember_t field;
+			if ( script.ReadMember( instruction, 0, field ) && field.Text( ) != NULL &&
+				 AsciiEqual( field.Text( ), "set_navgoal" ) ) {
+				hasNavGoal = true;
+			}
+		}
 		if ( instruction.opcode != ICARUS_AFFECT && instruction.opcode != ICARUS_TASK &&
 			 instruction.opcode != ICARUS_BLOCK_END ) {
 			continue;
@@ -348,7 +356,8 @@ static bool WriteIcarusBody( const icarusView_t &script, const char *stem, idFil
 				return false;
 			}
 			// An adjacent wait can share the caller's native thread and saved script stack.
-			idStr::snPrintf( line, sizeof( line ), "\tjkx_icarus_%s_task_%d( owner );\n", stem, blocks[ task ].offset );
+			idStr::snPrintf( line, sizeof( line ), "\tif ( !jkx_icarus_%s_task_%d( owner ) ) { return; }\n", stem,
+							 blocks[ task ].offset );
 			offset = wait.nextOffset;
 		} else if ( instruction.opcode == ICARUS_WAIT ) {
 			double minimum;
@@ -370,6 +379,16 @@ static bool WriteIcarusBody( const icarusView_t &script, const char *stem, idFil
 					*at = '.';
 				}
 			}
+		} else if ( instruction.opcode == ICARUS_SET ) {
+			icarusMember_t field;
+			icarusMember_t goal;
+			if ( instruction.memberCount != 2 || !script.ReadMember( instruction, 0, field ) || field.Text( ) == NULL ||
+				 !AsciiEqual( field.Text( ), "set_navgoal" ) || !script.ReadMember( instruction, 1, goal ) ||
+				 !ScriptText( goal.Text( ) ) || goal.Text( )[ 0 ] == '\0' || AsciiEqual( goal.Text( ), "null" ) ) {
+				return false;
+			}
+			idStr::snPrintf( line, sizeof( line ), "\tif ( !jkxIcarusWaitForNavGoal( owner, \"%s\" ) ) { return%s; }\n",
+							 goal.Text( ), taskBody ? " 0" : "" );
 		} else if ( instruction.opcode == 20 && sound != NULL ) {
 			icarusMember_t channel;
 			icarusMember_t sample;
@@ -412,7 +431,7 @@ static bool WriteIcarusBody( const icarusView_t &script, const char *stem, idFil
 		}
 		++result.instructions;
 	}
-	return ScriptWrite( file, "}\n", result );
+	return ScriptWrite( file, taskBody ? "\treturn 1;\n}\n" : "}\n", result );
 }
 } // namespace
 
@@ -431,7 +450,8 @@ bool WriteIcarusScript( const icarusView_t &script, const char *stem, idFile *fi
 	scriptBlock_t blocks[ 64 ];
 	int			  count = 0;
 	int			  end	= 0;
-	if ( !CollectScriptBlocks( script, blocks, count, end, result ) ) {
+	bool		  hasNavGoal = false;
+	if ( !CollectScriptBlocks( script, blocks, count, end, hasNavGoal, result ) ) {
 		return false;
 	}
 	char line[ 384 ];
@@ -454,11 +474,26 @@ bool WriteIcarusScript( const icarusView_t &script, const char *stem, idFile *fi
 					   result ) ) {
 		return false;
 	}
+	if ( hasNavGoal && !ScriptWrite( file,
+									 "#ifndef JKX_NATIVE_NAVGOAL_EVENT\n#define JKX_NATIVE_NAVGOAL_EVENT\n"
+									 "scriptEvent float jkxStartNavGoal( string goal );\n"
+									 "scriptEvent float jkxNavGoalStatus( string goal );\n"
+									 "float jkxIcarusWaitForNavGoal( entity owner, string goal ) {\n"
+									 "\tif ( !owner ) { return 0; }\n"
+									 "\tfloat status = owner.jkxStartNavGoal( goal );\n"
+									 "\twhile ( status == 0 ) {\n"
+									 "\t\tsys.waitFrame();\n"
+									 "\t\tif ( !owner ) { return 0; }\n"
+									 "\t\tstatus = owner.jkxNavGoalStatus( goal );\n"
+									 "\t}\n\treturn status > 0;\n}\n#endif\n",
+									 result ) ) {
+		return false;
+	}
 	for ( int i = count - 1; i >= 0; --i ) {
 		const scriptBlock_t &block = blocks[ i ];
 		const bool			 task  = block.opcode == ICARUS_TASK;
-		idStr::snPrintf( line, sizeof( line ), "void jkx_icarus_%s_%s_%d( entity owner ) {\n", stem,
-						 task ? "task" : "affect", block.offset );
+		idStr::snPrintf( line, sizeof( line ), "%s jkx_icarus_%s_%s_%d( entity owner ) {\n", task ? "float" : "void",
+						 stem, task ? "task" : "affect", block.offset );
 		if ( !ScriptWrite( file, line, result ) || !WriteIcarusBody( script, stem, file, result, sound, context, blocks,
 																	 count, block.begin, block.end, false, task ) ) {
 			return false;

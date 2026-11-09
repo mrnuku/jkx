@@ -77,7 +77,9 @@ def fixture(second: str = "textures/fixture/cutout", third: str = "TEXTURES/FIXT
                     b'"usescript" "fixture/npc_arrived"}\n'
                     b'{"classname" "waypoint_navgoal_4" "targetname" "leave_lift" "origin" "-88 24 3" '
                     b'"spawnflags" "1"}\n'
-                    b'{"classname" "waypoint_navgoal" "targetname" "control" "origin" "0 32 3" "radius" "48"}\0')
+                    b'{"classname" "waypoint_navgoal" "targetname" "control" "origin" "0 32 3" "radius" "48"}\n'
+                    b'{"classname" "target_scriptrunner" "targetname" "nav_runner" "count" "2" '
+                    b'"usescript" "fixture/navgoal"}\0')
     shaders = ["textures/fixture/metal", second, third, "textures/absent/nodraw"]
     lumps[1] = b"".join(name.encode().ljust(64, b"\0") + struct.pack("<II", RAVEN_SURF_NODRAW if i == 3 else
                             second_flags if i == 1 and second_flags is not None else
@@ -312,6 +314,19 @@ def main() -> int:
             archive.writestr(f"scripts/fixture/door_{phase}.ibi", b"IBI\0" + struct.pack("<f", 1.57) + body)
         archive.writestr("scripts/fixture/task_without_wait.ibi", b"IBI\0" + struct.pack("<f", 1.57)
                          + declaration + wait + struct.pack("<IIB", 25, 0, 0) + dispatch)
+        def string_block(opcode, *values):
+            fields = [value.encode() + b"\0" for value in values]
+            return struct.pack("<IIB", opcode, len(fields), 0) + b"".join(
+                struct.pack("<II", 4, len(field)) + field for field in fields)
+
+        affect = (struct.pack("<IIB", 19, 2, 0) + string_block(19, "fixture_jan")[9:]
+                  + struct.pack("<IIf", 6, 4, 56))
+        end = struct.pack("<IIB", 25, 0, 0)
+        archive.writestr("scripts/fixture/navgoal.ibi", b"IBI\0" + struct.pack("<f", 1.57)
+                         + affect + string_block(41, "go") + string_block(26, "SET_NAVGOAL", "leave_lift")
+                         + string_block(29, "JKX_ICARUS_NAVGOAL_ARRIVED") + end
+                         + string_block(42, "go") + string_block(23, "go")
+                         + string_block(29, "JKX_ICARUS_NAVGOAL_JOINED") + end)
         for script, dependencies in (("a", ("fixture/b",)), ("b", ("fixture/a", "fixture/missing"))):
             blocks = bytearray(b"IBI\0" + struct.pack("<f", 1.57))
             for dependency in dependencies:
@@ -511,14 +526,14 @@ def main() -> int:
     runner_map = game / "maps/q3convert/q3_bound_runners.map"
     runner_text = runner_map.read_text()
     runner_script = runner_map.with_suffix(".script").read_text()
-    if (runner_text.count('"classname" "jkx_script_runner"') != 5
+    if (runner_text.count('"classname" "jkx_script_runner"') != 6
             or runner_text.count('"classname" "jkx_relay"') != 5
             or 'prepared 5 native JK2 point relays, 0 deferred' not in text
             or '"jkx_set_active" "1"' not in runner_text or '"jkx_set_active" "0"' not in runner_text
             or '"jkx_counter_remaining" "7"' not in runner_text or '"jkx_counter_target2" "progress"' not in runner_text
             or '"jkx_source_targetname" "callback_counter"' not in runner_text
             or 'sys.println( "counter fixture" );' not in runner_script
-            or 'prepared 5 native JK2 script runners, 2 deferred' not in text
+            or 'prepared 6 native JK2 script runners, 2 deferred' not in text
             or any(key not in runner_text for key in ('"jkx_title" "jk2"', '"delay" "0.125"', '"count" "2"',
                                                       '"jkx_inactive" "1"', '"jkx_run_on_activator" "1"',
                                                       '"jkx_source_targetname" "fixture_runner"',
@@ -565,6 +580,8 @@ def main() -> int:
                        ('"jkx_navgoal_half_width" "4"', '"jkx_navgoal_solid_ok" "1"', '"origin" "-88 24 3"'))
             or '"jkx_navgoal_radius" "48"' not in goals["control"][1]):
         raise AssertionError("Native marker lost source navigation goal identity or shape")
+    nav_runner = next(name for name, fields in re.findall(r'"name" "(q3_runner_\d+)"(.*?)\n}', runner_text, re.S)
+                      if '"jkx_source_targetname" "nav_runner"' in fields)
     (scratch / "export.log").write_text(text, encoding="utf-8")
     if "lit scene bound 2 native materials" not in text or "lit scene failed" not in text:
         raise AssertionError("Native scene success/failure paths were not exercised")
@@ -807,8 +824,6 @@ def main() -> int:
                        for value in ("0", "1"))
     with runner_map.with_suffix(".script").open("a", encoding="utf-8") as output:
         output.write(f'''
-scriptEvent float jkxStartNavGoal( string goal );
-scriptEvent float jkxNavGoalStatus( string goal );
 void main() {{
     entity visible = sys.getEntity("{visible}");
     entity hidden = sys.getEntity("{hidden}");
@@ -847,7 +862,12 @@ void main() {{
     if (npc.jkxStartNavGoal("missing") < 0 && npc.jkxStartNavGoal("leave_lift") < 0) {{
         sys.println("JKX_NAVGOAL_REJECTS_UNREACHABLE");
     }}
+    entity jkxNavRunner = sys.getEntity("{nav_runner}");
+    jkxNavRunner.activate($player1);
+    sys.wait(0.2);
+    sys.println("JKX_ICARUS_NAVGOAL_RETRY");
     npc.setOrigin('-88 24 3');
+    jkxNavRunner.activate($player1);
     if (npc.jkxStartNavGoal("LEAVE_LIFT") == 1 && npc.jkxNavGoalStatus("leave_lift") == 1) {{
         sys.println("JKX_NAVGOAL_ARRIVAL");
     }}
@@ -879,6 +899,9 @@ void main() {{
         raise AssertionError("NPC-only trigger admitted the player or wrong actor, or missed the matching actor")
     if not {"JKX_NAVGOAL_REJECTS_UNREACHABLE", "JKX_NAVGOAL_ARRIVAL"}.issubset(lines):
         raise AssertionError("Native navgoal API confused a missing route with arrival")
+    nav_events = ("JKX_ICARUS_NAVGOAL_RETRY", "JKX_ICARUS_NAVGOAL_ARRIVED", "JKX_ICARUS_NAVGOAL_JOINED")
+    if [line for line in lines if line in nav_events] != list(nav_events):
+        raise AssertionError("Translated navgoal resumed a failed task or missed the successful join")
     for cue_key in ("snd_open", "snd_jkx_move", "snd_opened"):
         if not re.search(r"Playing " + re.escape(door_cues[cue_key]) + r"(?:\.wav)? @", trigger_log):
             raise AssertionError(f"The native mover did not play {cue_key}")
