@@ -803,13 +803,143 @@ static bool PrepareStarts( const bspView_t &bsp, int modelIndex, const entityVie
 	return true;
 }
 
+static const uint64_t RUNNER_SCRATCH_BYTES = 20u * 1024u * 1024u;
+static const int	  RUNNER_LIMIT		   = 1024;
+static const int	  RUNNER_SCRIPT_LIMIT  = 2 * 1024 * 1024;
+
+struct campaignRunners_t {
+	idList<mapScriptRunner_t> entries;
+	idFile_Memory			  script;
+};
+
+static bool RunnerText( const entityView_t &entities, int index, const char *key, char *out, int capacity ) {
+	out[ 0 ]					= '\0';
+	const entityString_t *value = entities.Find( index, key );
+	if ( value != NULL && !entities.CopyString( *value, out, capacity ) ) {
+		return false;
+	}
+	for ( const char *at = out; *at != '\0'; ++at ) {
+		if ( *at < 32 || *at > 126 || *at == '"' || *at == '\\' ) {
+			return false;
+		}
+	}
+	return true;
+}
+
+static bool CanonicalIcarusPath( const char *value, idStr &path ) {
+	char normalized[ 512 ];
+	if ( !archiveView_t::Normalize( value, normalized ) ) {
+		return false;
+	}
+	path			 = idStr::Cmpn( normalized, "scripts/", 8 ) == 0 ? normalized : idStr( "scripts/" ) + normalized;
+	const int length = path.Length( );
+	if ( length < 4 || idStr::Cmp( path.c_str( ) + length - 4, ".ibi" ) != 0 ) {
+		path += ".ibi";
+	}
+	return path.Length( ) < int( sizeof( normalized ) );
+}
+
+static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, uint64_t available, uint64_t &work,
+									campaignRunners_t &runners ) {
+	entitySettings_t settings;
+	settings.limits.memoryLimit		  = size_t( available );
+	settings.limits.maximumReferences = work;
+	entityView_t entities;
+	if ( !entities.Open( bsp, settings ) ) {
+		return false;
+	}
+	work -= entities.Diagnostic( ).references;
+	idList<unsigned char> bytes;
+	idFile_Memory		  translated;
+	int					  deferred	 = 0;
+	int					  candidates = 0;
+	for ( int index = 0; index < entities.Count( ); ++index ) {
+		const uint64_t lookup = uint64_t( entities.Entity( index )->pairCount ) * 10 + 1;
+		if ( lookup > work ) {
+			return false;
+		}
+		work -= lookup;
+		const entityString_t *classname = entities.Find( index, "classname" );
+		if ( classname == NULL || !entities.Equal( *classname, "target_scriptrunner" ) ) {
+			continue;
+		}
+		if ( ++candidates > RUNNER_LIMIT ) {
+			return false;
+		}
+		mapScriptRunner_t runner = { };
+		runner.sourceEntity		 = index;
+		float count				 = 1;
+		float flags				 = 0;
+		bool  found;
+		char  callback[ 512 ];
+		if ( !RunnerText( entities, index, "targetname", runner.targetName, sizeof( runner.targetName ) ) ||
+			 !RunnerText( entities, index, "script_targetname", runner.scriptTargetName,
+						  sizeof( runner.scriptTargetName ) ) ||
+			 !RunnerText( entities, index, "usescript", callback, sizeof( callback ) ) ||
+			 !entities.Vector( index, "origin", runner.origin, found ) ||
+			 !entities.Scalar( index, "count", count, found ) ||
+			 !entities.Scalar( index, "spawnflags", flags, found ) ||
+			 !entities.Scalar( index, "delay", runner.delay, found ) ||
+			 !entities.Scalar( index, "wait", runner.wait, found ) || count < -1 || count > 65536 || flags < 0 ||
+			 flags > 65535 || count != float( int( count ) ) || flags != float( int( flags ) ) || runner.delay < 0 ||
+			 runner.delay > 600 || runner.wait < 0 || runner.wait > 600 ) {
+			common->Warning( "q3Convert: deferred runner entity %d with invalid source fields", index );
+			++deferred;
+			continue;
+		}
+		idStr			 path;
+		assetReference_t reference;
+		if ( ( int( flags ) & ~( 1 | 128 ) ) != 0 || !CanonicalIcarusPath( callback, path ) ||
+			 !assets.Find( path, reference ) || !assets.Read( reference, bytes, 1024u * 1024u ) ) {
+			common->Warning( "q3Convert: deferred runner entity %d (unsupported flags or unavailable callback '%s')",
+							 index, callback );
+			++deferred;
+			continue;
+		}
+		const uint64_t scriptWork = uint64_t( bytes.Num( ) ) * 3 + assets.Diagnostic( ).references;
+		if ( scriptWork > work ) {
+			return false;
+		}
+		work -= scriptWork;
+		icarusView_t script;
+		if ( !script.Open( bytes.Ptr( ), bytes.Num( ) ) || script.Count( ) > 2048 ) {
+			common->Warning( "q3Convert: deferred runner entity %d (invalid or oversized callback '%s')", index,
+							 path.c_str( ) );
+			++deferred;
+			continue;
+		}
+		translated.Clear( false );
+		char stem[ 32 ];
+		idStr::snPrintf( stem, sizeof( stem ), "runner_%d", index );
+		icarusTranslation_t result;
+		if ( !WriteIcarusScript( script, stem, translated, result ) ) {
+			common->Warning( "q3Convert: deferred runner entity %d callback '%s' (opcode %u at byte %d)", index,
+							 path.c_str( ), result.opcode, result.offset );
+			++deferred;
+			continue;
+		}
+		const int length = translated.Length( );
+		if ( length > RUNNER_SCRIPT_LIMIT - runners.script.Length( ) ||
+			 runners.script.Write( translated.GetDataPtr( ), length ) != length ) {
+			return false;
+		}
+		runner.count		  = int( count );
+		runner.inactive		  = ( int( flags ) & 128 ) != 0;
+		runner.runOnActivator = ( int( flags ) & 1 ) != 0;
+		runners.entries.Append( runner );
+	}
+	common->Printf( "q3Convert: prepared %d native JK2 script runners, %d deferred\n", runners.entries.Num( ),
+					deferred );
+	return true;
+}
+
 static bool ExportMap( const bspView_t &bsp, const unsigned char *sourceBytes, int modelIndex, const char *stem,
 					   bool withModel, const char *const *materials = NULL, int materialCount = 0,
 					   uint64_t extraHeld = 0, uint64_t remainingWork = 64u * 1024u * 1024u,
 					   uint64_t remainingOutput = 512u * 1024u * 1024u, const mapFog_t *fogs = NULL, int fogCount = 0,
 					   const sunLight_t *suns = NULL, int sunCount = 0, const lightRaySettings_t *pointTrim = NULL,
 					   const lightRaySettings_t *spotTrim = NULL, const mapSurfaceLight_t *surfaceLights = NULL,
-					   int surfaceLightCount = 0, bool groupPoints = false ) {
+					   int surfaceLightCount = 0, bool groupPoints = false, campaignRunners_t *campaign = NULL ) {
 	entitySettings_t entitySettings;
 	entitySettings.limits.maximumReferences = remainingWork;
 	if ( extraHeld >= entitySettings.limits.memoryLimit ) {
@@ -884,13 +1014,19 @@ static bool ExportMap( const bspView_t &bsp, const unsigned char *sourceBytes, i
 	sourceHash[ 64 ]		 = '\0';
 	settings.sourceBspSha256 = sourceHash;
 	const idStr base = idStr( "q3convert/" ) + stem;
-	idStr		outputs[ 4 ];
+	idStr		outputs[ 5 ];
 	outputs[ 0 ] = idStr( "materials/" ) + base + ".mtr";
 	outputs[ 1 ] = idStr( "maps/" ) + base + ".map";
 	outputs[ 2 ] = idStr( "maps/" ) + base + ".entities.json";
 	outputs[ 3 ] = idStr( "models/" ) + base + ".lwo";
-	idStr	  pending[ 4 ];
-	const int count = withModel ? 4 : 3;
+	outputs[ 4 ] = idStr( "maps/" ) + base + ".script";
+	if ( campaign != NULL ) {
+		settings.jk2Campaign	   = true;
+		settings.scriptRunners	   = campaign->entries.Ptr( );
+		settings.scriptRunnerCount = campaign->entries.Num( );
+	}
+	idStr	  pending[ 5 ];
+	const int count = campaign != NULL && campaign->script.Length( ) > 0 ? 5 : ( withModel ? 4 : 3 );
 	for ( int i = 0; i < count; ++i ) {
 		pending[ i ] = outputs[ i ] + ".pending";
 		if ( fileSystem->ReadFile( outputs[ i ], NULL ) >= 0 || fileSystem->ReadFile( pending[ i ], NULL ) >= 0 ) {
@@ -936,6 +1072,10 @@ static bool ExportMap( const bspView_t &bsp, const unsigned char *sourceBytes, i
 		} else if ( i == 2 ) {
 			success = WriteEntityProvenance( *static_cast<idFile *>( file ), settings, entityReport );
 			settings.geometry.limits.maximumReferences -= entityReport.references;
+		} else if ( i == 4 ) {
+			const int length = campaign->script.Length( );
+			success			 = uint64_t( length ) <= remainingOutput &&
+							   file->Write( campaign->script.GetDataPtr( ), length ) == length;
 		} else {
 			lwoSettings_t modelSettings;
 			modelSettings.geometry = settings.geometry;
@@ -950,7 +1090,8 @@ static bool ExportMap( const bspView_t &bsp, const unsigned char *sourceBytes, i
 			remainingOutput -= i == 0	? materialReport.bytesWritten
 							   : i == 1 ? mapReport.bytesWritten
 							   : i == 2 ? entityReport.bytesWritten
-										: modelReport.bytesWritten;
+							   : i == 3 ? modelReport.bytesWritten
+										: uint64_t( campaign->script.Length( ) );
 			success = file->Sync( );
 		}
 	}
@@ -1411,7 +1552,8 @@ static bool ExportSurfaceRamps( const char *stem, const mapSurfaceLight_t &light
 
 static void ExportLitScene( const bspView_t &bsp, const unsigned char *bytes, int modelIndex, const char *stem,
 							const char *retailBase, const lightRaySettings_t *pointTrim,
-							const lightRaySettings_t *spotTrim, bool emitSurfaces, bool groupPoints ) {
+							const lightRaySettings_t *spotTrim, bool emitSurfaces, bool groupPoints,
+							bool emitRunners ) {
 	bspModel_t model;
 	if ( !bsp.ReadModel( modelIndex, model ) ) {
 		return;
@@ -1424,7 +1566,8 @@ static void ExportLitScene( const bspView_t &bsp, const unsigned char *bytes, in
 							   uint64_t( MAX_SCENE_SUNS + 16 ) * sizeof( sunLight_t ) + 262144 +
 							   ( emitSurfaces ? uint64_t( shaderCount + 16 ) * sizeof( surfaceEmission_t ) +
 													uint64_t( MAX_SURFACE_LIGHTS + 16 ) * sizeof( mapSurfaceLight_t )
-											  : 0 );
+											  : 0 ) +
+							   ( emitRunners ? RUNNER_SCRATCH_BYTES : 0 );
 	bspSettings_t  limits;
 	if ( baseHeld >= limits.memoryLimit || strlen( stem ) > 200 ) {
 		common->Warning( "q3Convert: scene input/table budget or material namespace limit exceeded" );
@@ -1449,6 +1592,7 @@ static void ExportLitScene( const bspView_t &bsp, const unsigned char *bytes, in
 	idList<sunLight_t>	 suns;
 	idList<surfaceEmission_t> emissions;
 	idList<mapSurfaceLight_t> surfaceLights;
+	campaignRunners_t		  campaign;
 	if ( emitSurfaces ) {
 		emissions.SetNum( shaderCount );
 	}
@@ -1493,6 +1637,15 @@ static void ExportLitScene( const bspView_t &bsp, const unsigned char *bytes, in
 		assetSet_t assets;
 		if ( !OpenSources( retailBase, assets, limits ) ) {
 			return;
+		}
+		if ( emitRunners ) {
+			if ( assets.MemoryBytes( ) >= limits.memoryLimit ||
+				 !PrepareCampaignRunners( bsp, assets,
+										  limits.memoryLimit - assets.MemoryBytes( ) + uint64_t( bsp.FileBytes( ) ),
+										  remainingWork, campaign ) ) {
+				common->Warning( "q3Convert: JK2 script runner preparation exceeded its input or resource limits" );
+				return;
+			}
 		}
 		librarySettings_t librarySettings;
 		librarySettings.shaders.limits					 = limits;
@@ -1691,14 +1844,16 @@ static void ExportLitScene( const bspView_t &bsp, const unsigned char *bytes, in
 		const uint64_t held = tableBudget + PathMemory( owned ) + nameStorage + keyStorage +
 							  uint64_t( fogs.NumAllocated( ) ) * sizeof( mapFog_t ) +
 							  uint64_t( suns.NumAllocated( ) ) * sizeof( sunLight_t ) +
-							  uint64_t( surfaceLights.NumAllocated( ) ) * sizeof( mapSurfaceLight_t ) + 262144;
+							  uint64_t( surfaceLights.NumAllocated( ) ) * sizeof( mapSurfaceLight_t ) + 262144 +
+							  ( emitRunners ? RUNNER_SCRATCH_BYTES : 0 );
 		if ( uint64_t( owned.Num( ) ) > remainingWork ) {
 			success = false;
 		} else {
 			remainingWork -= uint64_t( owned.Num( ) );
-			success = ExportMap( bsp, bytes, modelIndex, stem, true, bindings.Ptr( ), bindings.Num( ), held,
-								 remainingWork, remainingOutput, fogs.Ptr( ), fogs.Num( ), suns.Ptr( ), suns.Num( ),
-								 pointTrim, spotTrim, surfaceLights.Ptr( ), surfaceLights.Num( ), groupPoints );
+			success =
+				ExportMap( bsp, bytes, modelIndex, stem, true, bindings.Ptr( ), bindings.Num( ), held, remainingWork,
+						   remainingOutput, fogs.Ptr( ), fogs.Num( ), suns.Ptr( ), suns.Num( ), pointTrim, spotTrim,
+						   surfaceLights.Ptr( ), surfaceLights.Num( ), groupPoints, emitRunners ? &campaign : NULL );
 		}
 	}
 	if ( !success ) {
@@ -1757,17 +1912,8 @@ static bool EnqueueIcarus( const char *value, const char *parent, int index, idL
 	if ( value[ 0 ] == '\0' || idStr::Icmp( value, "none" ) == 0 || idStr::Icmp( value, "null" ) == 0 ) {
 		return true;
 	}
-	char normalized[ 512 ];
-	if ( !archiveView_t::Normalize( value, normalized ) ) {
-		common->Warning( "q3Convert: invalid script path in %s at %d", parent, index );
-		return false;
-	}
-	idStr	  path	 = idStr::Cmpn( normalized, "scripts/", 8 ) == 0 ? normalized : idStr( "scripts/" ) + normalized;
-	const int length = path.Length( );
-	if ( length < 4 || idStr::Cmp( path.c_str( ) + length - 4, ".ibi" ) != 0 ) {
-		path += ".ibi";
-	}
-	if ( path.Length( ) >= int( sizeof( normalized ) ) || uint64_t( scripts.Num( ) ) + 1 > work ) {
+	idStr path;
+	if ( !CanonicalIcarusPath( value, path ) || uint64_t( scripts.Num( ) ) + 1 > work ) {
 		common->Warning( "q3Convert: ICARUS path or lookup budget exhausted in %s at %d", parent, index );
 		return false;
 	}
@@ -1965,8 +2111,11 @@ void Convert_f( const idCmdArgs &args ) {
 	const bool fogInfo	  = idStr::Icmp( args.Argv( 1 ), "fog-info" ) == 0;
 	const bool lightsInfo = idStr::Icmp( args.Argv( 1 ), "lights-info" ) == 0;
 	const int  argc		  = args.Argc( );
-	const bool groupPoints	= scene && argc >= 7 && idStr::Icmp( args.Argv( argc - 1 ), "group-points" ) == 0;
-	const int  sceneArgc	= groupPoints ? argc - 1 : argc;
+	const bool emitRunners = scene && argc >= 7 && idStr::Icmp( args.Argv( argc - 1 ), "jk2-runners" ) == 0;
+	const int  runnerArgc  = emitRunners ? argc - 1 : argc;
+	const bool groupPoints =
+		scene && runnerArgc >= 7 && idStr::Icmp( args.Argv( runnerArgc - 1 ), "group-points" ) == 0;
+	const int  sceneArgc	= groupPoints ? runnerArgc - 1 : runnerArgc;
 	const bool emitSurfaces = scene && ( sceneArgc == 7 || sceneArgc == 10 ) &&
 							  idStr::Icmp( args.Argv( sceneArgc - 1 ), "surface-lights" ) == 0;
 	const bool trimOption	= scene && ( sceneArgc == 9 || ( sceneArgc == 10 && emitSurfaces ) );
@@ -1978,9 +2127,9 @@ void Convert_f( const idCmdArgs &args ) {
 						   ( lightsInfo && argc == 3 ) || ( fogInfo && argc == 4 );
 	if ( !validArgs ) {
 		common->Printf( "q3Convert model|collision|scene <OS BSP path> <model index> <output stem>\n" );
-		common->Printf(
-			"q3Convert scene <OS BSP path> <model index> <output stem> <retail base directory> "
-			"[trim-points|trim-spots|trim-lights <spacing> <reference depth>] [surface-lights] [group-points]\n" );
+		common->Printf( "q3Convert scene <OS BSP path> <model index> <output stem> <retail base directory> "
+						"[trim-points|trim-spots|trim-lights <spacing> <reference depth>] [surface-lights] "
+						"[group-points] [jk2-runners]\n" );
 		common->Printf( "q3Convert extract <OS PK3 path> <logical member> <output stem>\n" );
 		common->Printf( "q3Convert shader-info <OS shader source path>\n" );
 		common->Printf( "q3Convert icarus-map-info <retail base directory> <logical BSP member>\n" );
@@ -2092,8 +2241,8 @@ void Convert_f( const idCmdArgs &args ) {
 	if ( !modelOnly ) {
 		if ( scene && argc >= 6 ) {
 			lightRaySettings_t trim;
-			if ( ( emitSurfaces || groupPoints ) && model != 0 ) {
-				common->Warning( "q3Convert: surface-lights and group-points require world model 0" );
+			if ( ( emitSurfaces || groupPoints || emitRunners ) && model != 0 ) {
+				common->Warning( "q3Convert: surface-lights, group-points and jk2-runners require world model 0" );
 				return;
 			}
 			if ( trimPoints || trimSpots ) {
@@ -2108,7 +2257,7 @@ void Convert_f( const idCmdArgs &args ) {
 				}
 			}
 			ExportLitScene( bsp, bytes.Ptr( ), model, args.Argv( 4 ), args.Argv( 5 ), trimPoints ? &trim : NULL,
-							trimSpots ? &trim : NULL, emitSurfaces, groupPoints );
+							trimSpots ? &trim : NULL, emitSurfaces, groupPoints, emitRunners );
 			return;
 		}
 		ExportMap( bsp, bytes.Ptr( ), model, args.Argv( 4 ), scene );

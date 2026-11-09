@@ -29,6 +29,18 @@ struct mapFog_t {
 	float depth;
 };
 
+struct mapScriptRunner_t {
+	int	  sourceEntity;
+	float origin[ 3 ];
+	char  targetName[ 128 ];
+	char  scriptTargetName[ 128 ];
+	int	  count;
+	float delay;
+	float wait;
+	bool  inactive;
+	bool  runOnActivator;
+};
+
 struct mapSettings_t {
 	// Optional source metadata for typed collision-helper declarations. When set,
 	// WriteCollisionMap requires the same BSP instance used by this declaration set.
@@ -55,6 +67,9 @@ struct mapSettings_t {
 	int						  surfaceLightCount = 0;
 	const char				 *surfaceLightPrefix = NULL;
 	bool					  groupPoints		 = false;
+	const mapScriptRunner_t	 *scriptRunners		 = NULL;
+	int						  scriptRunnerCount	 = 0;
+	bool					  jk2Campaign		 = false;
 };
 
 struct mapStart_t {
