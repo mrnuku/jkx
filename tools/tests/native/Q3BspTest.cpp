@@ -709,6 +709,22 @@ static void TestBaseCoolantHurt( ) {
 			   strstr( map, "\"on\" \"1\"\n\"delay\" \"1\"\n\"def_damage\" \"jkx_damage_coolant\"" ) != NULL &&
 			   strstr( map, "\"textures/common/trigmulti\"" ) != NULL,
 		   "Base coolant hazard must keep its alias, one-second damage interval and source brush" );
+
+	mapScriptRunner_t actorTrigger = { };
+	actorTrigger.sourceEntity	   = 41;
+	actorTrigger.triggerModel	   = 1;
+	actorTrigger.triggerAnyActor   = true;
+	actorTrigger.wait			   = -1.0f;
+	memcpy( actorTrigger.relayTarget, "cinematic2_spawner", sizeof( "cinematic2_spawner" ) );
+	settings.scriptRunners = &actorTrigger;
+	testFile_t actorOutput;
+	Check( WriteCollisionMap( bsp, 0, actorOutput, settings, report ), "Base actor trigger map export failed" );
+	actorOutput.bytes.Append( 0 );
+	const char *actorMap = reinterpret_cast<const char *>( actorOutput.bytes.Ptr( ) );
+	Check( strstr( actorMap, "\"jkx_source_target\" \"cinematic2_spawner\"\n\"wait\" \"-1\"" ) != NULL &&
+			   strstr( actorMap, "\"anyTouch\" \"1\"\n\"jkx_actor_touch\" \"1\"" ) != NULL &&
+			   strstr( actorMap, "\"noClient\"" ) == NULL,
+		   "Flagless Base trigger must accept players and NPCs and retain one-shot dispatch" );
 }
 
 static void TestBaseSecurityBinding( ) {

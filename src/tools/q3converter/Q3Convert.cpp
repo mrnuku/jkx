@@ -1810,10 +1810,11 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 			const int  triggerFlags = int( flags );
 			const bool playerTouch	= ( triggerFlags & playerOnly ) != 0;
 			const bool npcTouch		= !playerTouch && ( triggerFlags & npcOnly ) != 0;
+			const bool anyActorTouch = !playerTouch && !npcTouch;
 			char modelName[ 32 ];
 			if ( !RunnerText( entities, index, "model", modelName, sizeof( modelName ) ) || modelName[ 0 ] != '*' ||
 				 ( triggerFlags & ~( playerOnly | facing | useButton | npcOnly | inactive ) ) != 0 ||
-				 ( !playerTouch && !npcTouch ) || ( npcTouch && ( triggerFlags & ( facing | useButton ) ) != 0 ) ||
+				 ( !playerTouch && ( triggerFlags & ( facing | useButton ) ) != 0 ) ||
 				 !RunnerText( entities, index, "NPC_targetname", runner.triggerNPCName,
 							  sizeof( runner.triggerNPCName ) ) ||
 				 entities.Find( index, "target2" ) != NULL || entities.Find( index, "noise" ) != NULL ||
@@ -1840,6 +1841,7 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 			runner.triggerFacing   = ( triggerFlags & facing ) != 0;
 			runner.triggerUse	   = ( triggerFlags & useButton ) != 0;
 			runner.triggerNPCOnly  = npcTouch;
+			runner.triggerAnyActor = anyActorTouch;
 			runner.triggerCallback = callback[ 0 ] != '\0';
 			if ( triggerOnce || runner.wait < 0 ) {
 				runner.wait = -1;
