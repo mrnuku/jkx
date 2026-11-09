@@ -232,6 +232,7 @@ const idEventDef EV_Player_GetAmmoData( "getAmmoData", "s", 'v');
 const idEventDef EV_Player_RefillAmmo( "refillAmmo" );
 const idEventDef EV_Player_SetExtraProjPassEntity( "setExtraProjPassEntity", "E" );
 const idEventDef EV_Player_SetArmor( "setArmor", "f" );
+const idEventDef EV_Player_JKXGetArmor( "jkxGetArmor", NULL, 'f' );
 const idEventDef EV_Player_DamageEffect( "damageEffect", "sE" );
 const idEventDef EV_Player_AllowFallDamage( "allowFallDamage", "d" );
 
@@ -314,7 +315,9 @@ CLASS_DECLARATION( idActor, idPlayer )
 	EVENT( AI_SetHealth,					idPlayer::Event_SetHealth )
 //MCG: setArmor
 	EVENT( EV_Player_SetArmor,				idPlayer::Event_SetArmor )
-// RAVEN END;
+	EVENT( AI_JKXSetActor, idPlayer::Event_JKXSetActor )
+	EVENT( EV_Player_JKXGetArmor, idPlayer::Event_JKXGetArmor )
+	// RAVEN END;
 	EVENT( EV_Player_SetExtraProjPassEntity,idPlayer::Event_SetExtraProjPassEntity )
 //MCG: direct damage
 	EVENT( EV_Player_DamageEffect,			idPlayer::Event_DamageEffect )
@@ -3443,6 +3446,11 @@ void idPlayer::RestorePersistantInfo( void ) {
 		spawnArgs.SetInt( "openq4_playSeconds", 0 );
 	}
 
+	// Authored JK2 startup grants any initial armor. Carried armor comes from the native inventory.
+	if ( !gameLocal.isMultiplayer && gameLocal.world != NULL && persistent.FindKey( "armor" ) == NULL &&
+		 idStr::Icmp( gameLocal.world->spawnArgs.GetString( "jkx_title" ), "jk2" ) == 0 ) {
+		spawnArgs.SetInt( "armor", 0 );
+	}
 	inventory.RestoreInventory( this, spawnArgs );
  	health = spawnArgs.GetInt( "health", "100" );
  	if ( !gameLocal.isClient ) {
@@ -13695,6 +13703,21 @@ idPlayer::Event_SetArmor
 */
 void idPlayer::Event_SetArmor( float newArmor ) {
 	inventory.armor = idMath::ClampInt( 0 , inventory.maxarmor, newArmor );
+}
+
+void idPlayer::Event_JKXSetActor( const char *field, float value ) {
+	if ( gameLocal.world == NULL || gameLocal.isMultiplayer ||
+		 idStr::Icmp( gameLocal.world->spawnArgs.GetString( "jkx_title" ), "jk2" ) != 0 ||
+		 idStr::Icmp( field, "SET_ARMOR" ) != 0 || !( value >= 0.0f && value <= 65535.0f ) ) {
+		Event_JKXSetActorUnsupported( field, value );
+		return;
+	}
+	Event_SetArmor( value );
+	idThread::ReturnInt( 1 );
+}
+
+void idPlayer::Event_JKXGetArmor( ) {
+	idThread::ReturnFloat( inventory.armor );
 }
 
 /*

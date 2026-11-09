@@ -54,6 +54,8 @@ def fixture(second: str = "textures/fixture/cutout", third: str = "TEXTURES/FIXT
                     b'"usescript" "Fixture/runner_ok" "delay" "0.125" "count" "2" "spawnflags" "129"}\n'
                     b'{"classname" "target_scriptrunner" "targetname" "level_start" '
                     b'"usescript" "fixture/level_start"}\n'
+                    b'{"classname" "target_scriptrunner" "targetname" "fixture_armor" '
+                    b'"usescript" "fixture/armor" "count" "-1"}\n'
                     b'{"classname" "target_scriptrunner" "usescript" "fixture/a"}\n'
                     b'{"classname" "target_scriptrunner" "usescript" "fixture/task_without_wait"}\n'
                     b'{"classname" "target_relay" "targetname" "fixture_entry" "target" "fixture_runner" '
@@ -314,11 +316,12 @@ def main() -> int:
             return struct.pack("<IIB", opcode, len(fields), 0) + b"".join(
                 struct.pack("<II", 4, len(field)) + field for field in fields)
 
-        def float_branch(variable, literal, then, otherwise):
+        def float_branch(variable, literal, then, otherwise=None):
             get = struct.pack("<IIBIIfIIf", 38, 5, 0, 36, 4, 36, 6, 4, 6)
             test = string_block(38, variable)[9:] + struct.pack("<IIIIIf", 17, 4, 0, 6, 4, literal)
             end = struct.pack("<IIB", 25, 0, 0)
-            return get + test + then + end + struct.pack("<IIB", 39, 0, 0) + otherwise + end
+            branch = get + test + then + end
+            return branch if otherwise is None else branch + struct.pack("<IIB", 39, 0, 0) + otherwise + end
 
         pipe_affect = (struct.pack("<IIB", 19, 2, 0) + string_block(19, "fixture_pipe")[9:]
                        + struct.pack("<IIf", 6, 4, 56))
@@ -333,6 +336,15 @@ def main() -> int:
                          string_block(29, "JKX_AUTHORED_LEVEL_START"))
         archive.writestr("scripts/fixture/code_panel.ibi", b"IBI\0" + struct.pack("<f", 1.57) +
                          string_block(26, "fixture_code_uses", "+1"))
+        armor_affect = (struct.pack("<IIB", 19, 2, 0) + string_block(19, "kyle")[9:]
+                        + struct.pack("<IIf", 6, 4, 56))
+        def armor_set(value):
+            return (struct.pack("<IIB", 26, 2, 0) + string_block(26, "SET_ARMOR")[9:]
+                    + struct.pack("<IIf", 6, 4, value))
+        armor_script = float_branch("SET_SKILL", 0, armor_set(100),
+                                    float_branch("SET_SKILL", 1, armor_set(50)))
+        archive.writestr("scripts/fixture/armor.ibi", b"IBI\0" + struct.pack("<f", 1.57) + armor_affect +
+                         armor_script + struct.pack("<IIB", 25, 0, 0))
         message = b"counter fixture\0"
         archive.writestr("scripts/fixture/counter.ibi", b"IBI\0" + struct.pack("<f", 1.57) +
                          struct.pack("<IIBIIf", 43, 2, 0, 6, 4, 6)
@@ -595,14 +607,16 @@ def main() -> int:
     runner_map = game / "maps/q3convert/q3_bound_runners.map"
     runner_text = runner_map.read_text()
     runner_script = runner_map.with_suffix(".script").read_text()
-    if (runner_text.count('"classname" "jkx_script_runner"') != 8
+    if 'sys.strToFloat( sys.getcvar( "g_skill" ) ) == 0' not in runner_script:
+        raise AssertionError("Authored SET_SKILL must read the native difficulty")
+    if (runner_text.count('"classname" "jkx_script_runner"') != 9
             or runner_text.count('"classname" "jkx_relay"') != 6
             or 'prepared 6 native JK2 point relays, 0 deferred' not in text
             or '"jkx_set_active" "1"' not in runner_text or '"jkx_set_active" "0"' not in runner_text
             or '"jkx_counter_remaining" "7"' not in runner_text or '"jkx_counter_target2" "progress"' not in runner_text
             or '"jkx_source_targetname" "callback_counter"' not in runner_text
             or 'sys.println( "counter fixture" );' not in runner_script
-            or 'prepared 8 native JK2 script runners, 2 deferred' not in text
+            or 'prepared 9 native JK2 script runners, 2 deferred' not in text
             or any(key not in runner_text for key in ('"jkx_title" "jk2"', '"delay" "0.125"', '"count" "2"',
                                                       '"jkx_inactive" "1"', '"jkx_run_on_activator" "1"',
                                                       '"jkx_source_targetname" "fixture_runner"',
@@ -1002,6 +1016,30 @@ void main() {{
             }}
         }}
     }}
+    if ($player1.jkxGetArmor() == 0) {{
+        sys.println("JKX_INITIAL_ARMOR_ZERO");
+    }}
+    string originalSkill = sys.getcvar("g_skill");
+    sys.setcvar("g_skill", "2");
+    $player1.setArmor(17);
+    $player1.jkxUse("fixture_armor", "fixture:armor");
+    sys.wait(0.1);
+    if ($player1.jkxGetArmor() == 17) {{
+        sys.println("JKX_HARD_ARMOR_UNCHANGED");
+    }}
+    sys.setcvar("g_skill", "1");
+    $player1.jkxUse("fixture_armor", "fixture:armor");
+    sys.wait(0.1);
+    if ($player1.jkxGetArmor() == 50) {{
+        sys.println("JKX_MEDIUM_ARMOR_50");
+    }}
+    sys.setcvar("g_skill", "0");
+    $player1.jkxUse("fixture_armor", "fixture:armor");
+    sys.wait(0.1);
+    if ($player1.jkxGetArmor() == 100) {{
+        sys.println("JKX_EASY_ARMOR_100");
+    }}
+    sys.setcvar("g_skill", originalSkill);
     npc.setOrigin('80 -64 3');
     entity jkxRoutedActor = sys.getEntity("jkx_fixture_routed_actor");
     float jkxRouteStatus = jkxRoutedActor.jkxStartNavGoal("leave_lift");
@@ -1040,6 +1078,10 @@ void main() {{
     start_events = ("JKX_AUTHORED_LEVEL_START", "JKX_AUTHORED_LEVEL_START_RETRY")
     if [line for line in lines if line in start_events] != list(start_events):
         raise AssertionError("The authored player-start output must fire once")
+    armor_events = {"JKX_INITIAL_ARMOR_ZERO", "JKX_HARD_ARMOR_UNCHANGED",
+                    "JKX_MEDIUM_ARMOR_50", "JKX_EASY_ARMOR_100"}
+    if not armor_events.issubset(lines):
+        raise AssertionError("The translated Kyle initializer did not apply native skill-dependent armor")
     break_events = ("JKX_HEAVY_BREAKABLE_HIT", "JKX_HEAVY_BREAKABLE_TARGET")
     if [line for line in lines if line in break_events] != list(break_events):
         raise AssertionError("Heavy breakable accepted ordinary damage or fired its target more than once")

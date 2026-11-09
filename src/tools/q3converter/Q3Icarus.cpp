@@ -402,7 +402,8 @@ static bool FormatActorSet( const icarusView_t &script, const icarusInstruction_
 	float	   value;
 	const bool health = AsciiEqual( field, "set_health" );
 	const bool aim	  = AsciiEqual( field, "set_aim" );
-	if ( health || aim || AsciiEqual( field, "set_visrange" ) || AsciiEqual( field, "set_earshot" ) ) {
+	const bool armor  = AsciiEqual( field, "set_armor" );
+	if ( health || aim || armor || AsciiEqual( field, "set_visrange" ) || AsciiEqual( field, "set_earshot" ) ) {
 		if ( operand.type != 6 ) {
 			return false;
 		}
@@ -410,10 +411,10 @@ static bool FormatActorSet( const icarusView_t &script, const icarusInstruction_
 		float		   authored;
 		memcpy( &authored, &bits, sizeof( authored ) );
 		if ( !( authored >= ( health || aim ? 1.0f : 0.0f ) && authored <= ( health ? 100000.0f : 65536.0f ) ) ||
-			 ( aim && authored >= 6.0f ) ) {
+			 ( aim && authored >= 6.0f ) || ( armor && authored > 65535.0f ) ) {
 			return false;
 		}
-		value = health || aim ? float( int( authored ) ) : authored;
+		value = health || aim || armor ? float( int( authored ) ) : authored;
 	} else {
 		const char *text = operand.Text( );
 		if ( text == NULL ) {
@@ -519,6 +520,12 @@ static bool FormatFloatCondition( const icarusView_t &script, const icarusInstru
 		if ( *at == ',' ) {
 			*at = '.';
 		}
+	}
+	if ( AsciiEqual( args[ 2 ].Text( ), "set_skill" ) ) {
+		const char *const comparisons[] = { ">", "<", "==", "!=" };
+		idStr::snPrintf( line, sizeof( line ), "\tif ( sys.strToFloat( sys.getcvar( \"g_skill\" ) ) %s %s ) {\n",
+						 comparisons[ args[ 3 ].type - 15 ], number );
+		return true;
 	}
 	idStr::snPrintf( line, sizeof( line ),
 					 "\tfloat jkxIf%d = owner.jkxTestFloatVar( \"%s\", %u, %s );\n"
@@ -741,7 +748,8 @@ bool WriteIcarusScript( const icarusView_t &script, const char *stem, idFile *fi
 					   "scriptEvent float jkxGetFloatVar( string name );\n"
 					   "scriptEvent float jkxTestFloatVar( string name, float comparison, float value );\n#endif\n"
 					   "#ifndef JKX_NATIVE_ACTOR_SET_EVENT\n#define JKX_NATIVE_ACTOR_SET_EVENT\n"
-					   "scriptEvent float jkxSetActor( string field, float value );\n#endif\n"
+					   "scriptEvent float jkxSetActor( string field, float value );\n"
+					   "scriptEvent float jkxGetArmor();\n#endif\n"
 					   "#ifndef JKX_NATIVE_BRUSH_FRAME_EVENT\n#define JKX_NATIVE_BRUSH_FRAME_EVENT\n"
 					   "scriptEvent float jkxSetBrushFrame( float setMode, float value );\n"
 					   "scriptEvent float jkxSetBrushVisible( float value );\n#endif\n",
