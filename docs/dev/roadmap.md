@@ -2327,6 +2327,13 @@ area meshes are outside the current import path.
   when the bolt clears the wall, stops launching when disabled, and resumes
   its saved wind-up after reload. One bolt already in flight landed after
   disabling. Retail encounter combat and normal-route progression remain open.
+  The installed crystal scripts translate their authored -128 and -64 unit
+  offsets and switch the runner from disabled to its alternate callback.
+  An isolated Release fixture verified disabled input, delayed rearming and
+  alternate selection across save and reload. The scene exporter binds the
+  14 solid pods at their authored bounds, speed, health and splash settings.
+  Retail trigger traversal, pod motion and crystal-specific explosion effects
+  remain open.
   The generator's three player-only hazard volumes retain their authored damage
   and intervals. In a Release retail diagnostic, brush 238 removed 20 health.
   Attack left the switch alone, normal Use ran its authored shutdown, and the
