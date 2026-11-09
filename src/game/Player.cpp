@@ -6222,6 +6222,68 @@ void idPlayer::GiveObjective( const char *title, const char *text, const char *s
 	}
 }
 
+bool idPlayer::SetJKXObjective( const char *id, int action ) {
+	enum {
+		HIDE,
+		SHOW,
+		SUCCEED
+	};
+
+	if ( !IsJK2ForceWorld( ) || gameLocal.isMultiplayer || action < HIDE || action > SUCCEED ) {
+		return false;
+	}
+
+	static const struct {
+		const char *id;
+		const char *title;
+	} objectives[] = { { "KEJIM_POST_OBJ1", "#str_981100" }, { "KEJIM_POST_OBJ2", "#str_981101" },
+					   { "KEJIM_POST_OBJ3", "#str_981102" }, { "KEJIM_POST_OBJ4", "#str_981103" },
+					   { "KEJIM_POST_OBJ5", "#str_981104" }, { "KEJIM_BASE_OBJ1", "#str_981105" },
+					   { "KEJIM_BASE_OBJ2", "#str_981106" }, { "KEJIM_BASE_OBJ3", "#str_981107" } };
+
+	const char *titleKey = NULL;
+	for ( int i = 0; i < int( sizeof( objectives ) / sizeof( objectives[ 0 ] ) ); ++i ) {
+		if ( idStr::Icmp( objectives[ i ].id, id ) == 0 ) {
+			titleKey = objectives[ i ].title;
+			break;
+		}
+	}
+	if ( titleKey == NULL ) {
+		return false;
+	}
+
+	const idStr title = common->GetLocalizedString( titleKey );
+	for ( int i = 0; i < inventory.objectiveNames.Num( ); ++i ) {
+		if ( inventory.objectiveNames[ i ].title.Icmp( title ) == 0 ) {
+			if ( action == SUCCEED ) {
+				CompleteObjective( titleKey );
+			} else if ( action == HIDE ) {
+				inventory.objectiveNames.RemoveIndex( i );
+				UpdateObjectiveInfo( );
+			}
+			return true;
+		}
+	}
+	if ( action == SUCCEED ) {
+		return true;
+	}
+	for ( int i = 0; i < inventory.completedObjectives.Num( ); ++i ) {
+		if ( inventory.completedObjectives[ i ].title.Icmp( title ) == 0 ) {
+			inventory.completedObjectives.RemoveIndex( i );
+			for ( int index = i; index < inventory.completedObjectives.Num( ); ++index ) {
+				spawnArgs.Set( va( "openq4_objectiveDone%d", index ), inventory.completedObjectives[ index ].title );
+			}
+			spawnArgs.Delete( va( "openq4_objectiveDone%d", inventory.completedObjectives.Num( ) ) );
+			break;
+		}
+	}
+	if ( action == SHOW ) {
+		GiveObjective( titleKey, "", "" );
+	}
+	UpdateObjectiveInfo( );
+	return true;
+}
+
 /*
 ===============
 idPlayer::CompleteObjective

@@ -34,6 +34,7 @@ const idEventDef EV_JKXFloatVar( "jkxFloatVar", "sdf", 'd' );
 const idEventDef EV_JKXGetFloatVar( "jkxGetFloatVar", "s", 'f' );
 const idEventDef EV_JKXTestFloatVar( "jkxTestFloatVar", "sdf", 'd' );
 const idEventDef AI_JKXSetActor( "jkxSetActor", "sf", 'd' );
+const idEventDef EV_JKXObjective( "jkxObjective", "sd", 'd' );
 const idEventDef EV_JKXSetBrushFrame( "jkxSetBrushFrame", "df", 'd' );
 const idEventDef EV_JKXSetBrushVisible( "jkxSetBrushVisible", "f", 'd' );
 const idEventDef AI_JKXStartNavGoal( "jkxStartNavGoal", "s", 'd' );
@@ -149,6 +150,7 @@ ABSTRACT_DECLARATION( idClass, idEntity )
 	EVENT( EV_JKXAffect, idEntity::Event_JKXAffect )
 	EVENT( AI_JKXStartNavGoal, idEntity::Event_JKXNavGoalUnsupported )
 	EVENT( AI_JKXSetActor, idEntity::Event_JKXSetActorUnsupported )
+	EVENT( EV_JKXObjective, idEntity::Event_JKXObjective )
 	EVENT( EV_JKXSetBrushFrame, idEntity::Event_JKXSetBrushFrame )
 	EVENT( EV_JKXSetBrushVisible, idEntity::Event_JKXSetBrushVisible )
 	EVENT( AI_JKXNavGoalStatus, idEntity::Event_JKXNavGoalUnsupported )
@@ -5656,6 +5658,16 @@ void idEntity::Event_JKXTestFloatVar( const char *name, int comparison, float va
 
 void idEntity::Event_JKXSetActorUnsupported( const char *field, float value ) {
 	gameLocal.Warning( "JKX_ACTOR_SET_REQUIRES_AI %s: '%s'", GetName( ), field );
+	idThread::ReturnInt( 0 );
+}
+
+void idEntity::Event_JKXObjective( const char *id, int action ) {
+	idPlayer *player = gameLocal.GetLocalPlayer( );
+	if ( player != NULL && player->SetJKXObjective( id, action ) ) {
+		idThread::ReturnInt( 1 );
+		return;
+	}
+	gameLocal.Warning( "JKX_OBJECTIVE_INVALID on '%s' (objective '%s', action %d)", GetName( ), id, action );
 	idThread::ReturnInt( 0 );
 }
 
