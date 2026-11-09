@@ -966,7 +966,7 @@ static const int	  RUNNER_SCRIPT_LIMIT  = 2 * 1024 * 1024;
 struct icarusSoundEntry_t {
 	assetReference_t reference;
 	idStr			 path;
-	bool			 attenuated;
+	icarusSoundMode_t mode;
 	bool			 music = false;
 };
 
@@ -989,7 +989,8 @@ static bool ExportResolvedSound( assetSet_t &assets, const assetReference_t &ref
 								 uint64_t inputLimit = 16u * 1024u * 1024u, uint64_t *outputBudget = NULL,
 								 uint64_t *workBudget = NULL );
 
-static bool ExportIcarusSoundShader( const idStr &sample, idStr &output, uint64_t &outputBudget, bool music = false );
+static bool ExportIcarusSoundShader( const idStr &sample, idStr &output, uint64_t &outputBudget, bool music = false,
+									 bool globalVoice = false );
 
 struct campaignRunContext_t {
 	assetSet_t &assets;
@@ -1011,8 +1012,8 @@ static bool LoadCampaignIcarusRun( const char *path, idList<unsigned char> &byte
 	return true;
 }
 
-static bool CollectCampaignAudio( campaignSoundContext_t &campaign, const char *sample, bool attenuated, bool music,
-								  char ( &path )[ 128 ] ) {
+static bool CollectCampaignAudio( campaignSoundContext_t &campaign, const char *sample, icarusSoundMode_t mode,
+								  bool music, char ( &path )[ 128 ] ) {
 	assetReference_t reference;
 	if ( strlen( campaign.stem ) > 100 || ( music ? !campaign.assets.Find( sample, reference )
 												  : !ResolveIcarusSound( campaign.assets, sample, reference ) ) ) {
@@ -1022,7 +1023,7 @@ static bool CollectCampaignAudio( campaignSoundContext_t &campaign, const char *
 	for ( ; index < campaign.entries.Num( ); ++index ) {
 		const assetReference_t &previous = campaign.entries[ index ].reference;
 		if ( previous.archive == reference.archive && previous.entry == reference.entry &&
-			 campaign.entries[ index ].attenuated == attenuated && campaign.entries[ index ].music == music ) {
+			 campaign.entries[ index ].mode == mode && campaign.entries[ index ].music == music ) {
 			break;
 		}
 	}
@@ -1031,14 +1032,15 @@ static bool CollectCampaignAudio( campaignSoundContext_t &campaign, const char *
 		if ( index >= ICARUS_SOUND_LIMIT ) {
 			return false;
 		}
-		icarusSoundEntry_t entry = { reference, idStr( path ) + ".wav", attenuated, music };
+		icarusSoundEntry_t entry = { reference, idStr( path ) + ".wav", mode, music };
 		campaign.entries.Append( entry );
 	}
 	return true;
 }
 
-static bool CollectCampaignSound( const char *sample, int, bool attenuated, char ( &path )[ 128 ], void *context ) {
-	return CollectCampaignAudio( *static_cast<campaignSoundContext_t *>( context ), sample, attenuated, false, path );
+static bool CollectCampaignSound( const char *sample, int, icarusSoundMode_t mode, char ( &path )[ 128 ],
+								  void *context ) {
+	return CollectCampaignAudio( *static_cast<campaignSoundContext_t *>( context ), sample, mode, false, path );
 }
 
 static bool RunnerText( const entityView_t &entities, int index, const char *key, char *out, int capacity ) {
@@ -1097,7 +1099,7 @@ static bool CollectDoorSounds( const idList<unsigned char> &data, const char *na
 				char	  path[ 512 ];
 				const int pathLength = idStr::snPrintf( path, sizeof( path ), "sound/%s/%s", args.Argv( 1 ), sample );
 				if ( pathLength < 0 || pathLength >= int( sizeof( path ) ) ||
-					 !CollectCampaignSound( path, 0, false, runner.doorSounds[ cue ], &sounds ) ) {
+					 !CollectCampaignSound( path, 0, ICARUS_SOUND_DEFAULT, runner.doorSounds[ cue ], &sounds ) ) {
 					return false;
 				}
 			}
@@ -2084,8 +2086,8 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 				continue;
 			}
 			campaignSoundContext_t soundContext = { assets, sceneStem, runners.sounds };
-			if ( !CollectCampaignAudio( soundContext, cinematicAudio->sample, false, cinematicAudio->music,
-										runner.cockpitSound ) ) {
+			if ( !CollectCampaignAudio( soundContext, cinematicAudio->sample, ICARUS_SOUND_DEFAULT,
+										cinematicAudio->music, runner.cockpitSound ) ) {
 				common->Warning( "q3Convert: deferred cinematic2 audio '%s' (missing '%s' or sound budget exhausted)",
 								 cinematicAudio->alias, cinematicAudio->sample );
 				++deferred;
@@ -2120,7 +2122,7 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 				continue;
 			}
 			campaignSoundContext_t soundContext = { assets, sceneStem, runners.sounds };
-			if ( !CollectCampaignSound( expectedSound, 0, false, runner.cockpitSound, &soundContext ) ) {
+			if ( !CollectCampaignSound( expectedSound, 0, ICARUS_SOUND_DEFAULT, runner.cockpitSound, &soundContext ) ) {
 				common->Warning( "q3Convert: deferred cockpit speaker %d (missing '%s' or sound budget exhausted)",
 								 index, expectedSound );
 				continue;
@@ -2457,8 +2459,9 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 				}
 			}
 			campaignSoundContext_t soundContext = { assets, sceneStem, runners.sounds };
-			if ( !authoredMaterial || !CollectCampaignSound( "sound/effects/glassbreak1.wav", 0, true,
-															 runner.breakableSound, &soundContext ) ) {
+			if ( !authoredMaterial ||
+				 !CollectCampaignSound( "sound/effects/glassbreak1.wav", 0, ICARUS_SOUND_ATTENUATED,
+										runner.breakableSound, &soundContext ) ) {
 				common->Warning( "q3Convert: deferred Base ambush glass %d (missing authored material or sound)",
 								 index );
 				continue;
@@ -4326,9 +4329,10 @@ static void ExportLitScene( const bspView_t &bsp, const unsigned char *bytes, in
 										   &remainingOutput, &remainingWork );
 			if ( success ) {
 				owned.Append( sound.path );
-				if ( sound.attenuated || sound.music ) {
+				if ( sound.mode != ICARUS_SOUND_DEFAULT || sound.music ) {
 					idStr shader;
-					success = ExportIcarusSoundShader( sound.path, shader, remainingOutput, sound.music );
+					success = ExportIcarusSoundShader( sound.path, shader, remainingOutput, sound.music,
+													   sound.mode == ICARUS_SOUND_GLOBAL );
 					if ( success ) {
 						owned.Append( shader );
 					}
@@ -4812,7 +4816,8 @@ static bool PublishGeneratedFile( const idStr &output, const void *data, int len
 	return true;
 }
 
-static bool ExportIcarusSoundShader( const idStr &sample, idStr &output, uint64_t &outputBudget, bool music ) {
+static bool ExportIcarusSoundShader( const idStr &sample, idStr &output, uint64_t &outputBudget, bool music,
+									 bool globalVoice ) {
 	idStr shader = sample;
 	shader.StripFileExtension( );
 	idStr basename = shader;
@@ -4821,8 +4826,8 @@ static bool ExportIcarusSoundShader( const idStr &sample, idStr &output, uint64_
 	output = idStr( "sound/q3convert_" ) + basename + ".sndshd";
 	// Raven starts attenuation at 256 * 1.35 units and drops to zero after another 1 / 0.004 units.
 	// The native sound curve uses the same endpoints with its own interpolation and occlusion.
-	const char *parameters =
-		music ? "\tglobal\n\tlooping\n\tnoRandomStart\n\tsoundClass 3\n" : "\tminDistance 345.6\n\tmaxDistance 595.6\n";
+	const char *parameters = music ? "\tglobal\n\tlooping\n\tnoRandomStart\n\tsoundClass 3\n"
+								   : ( globalVoice ? "\tglobal\n" : "\tminDistance 345.6\n\tmaxDistance 595.6\n" );
 	const idStr decl = shader + "\n{\n" + parameters + "\t" + sample + "\n}\n";
 	if ( uint64_t( decl.Length( ) ) > outputBudget || fileSystem->ReadFile( output, NULL ) >= 0 ||
 		 fileSystem->ReadFile( output + ".pending", NULL ) >= 0 ||
@@ -5081,7 +5086,7 @@ struct icarusSoundExport_t {
 	bool					   linked;
 };
 
-static bool CollectIcarusSound( const char *sample, int offset, bool attenuated, char ( &path )[ 128 ],
+static bool CollectIcarusSound( const char *sample, int offset, icarusSoundMode_t mode, char ( &path )[ 128 ],
 								void *context ) {
 	icarusSoundExport_t &exporter = *static_cast<icarusSoundExport_t *>( context );
 	assetReference_t	 reference;
@@ -5099,7 +5104,7 @@ static bool CollectIcarusSound( const char *sample, int offset, bool attenuated,
 	} else {
 		idStr::snPrintf( path, sizeof( path ), "sound/q3convert/%s_%d", exporter.stem, offset );
 	}
-	icarusSoundEntry_t entry = { reference, idStr( path ) + ".wav", attenuated };
+	icarusSoundEntry_t entry = { reference, idStr( path ) + ".wav", mode };
 	exporter.entries.Append( entry );
 	return true;
 }
@@ -5157,9 +5162,10 @@ static void IcarusTranslate( const char *base, const char *member, const char *s
 			ExportResolvedSound( assets, sound.reference, sound.path, 16u * 1024u * 1024u, &outputBudget, &workBudget );
 		if ( success ) {
 			published.Append( sound.path );
-			if ( sound.attenuated ) {
+			if ( sound.mode != ICARUS_SOUND_DEFAULT ) {
 				idStr shader;
-				success = ExportIcarusSoundShader( sound.path, shader, outputBudget );
+				success = ExportIcarusSoundShader( sound.path, shader, outputBudget, false,
+												   sound.mode == ICARUS_SOUND_GLOBAL );
 				if ( success ) {
 					published.Append( shader );
 				}

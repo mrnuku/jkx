@@ -3172,21 +3172,27 @@ static void TestIcarusFollowLeader( ) {
 		   "ICARUS negative follow distance did not report its source instruction" );
 }
 
-static bool TestIcarusVoiceSample( const char *sample, int, bool attenuated, char ( &path )[ 128 ], void *context ) {
-	int &calls = *static_cast<int *>( context );
-	++calls;
-	if ( !attenuated || strcmp( sample, "sound/jan.wav" ) != 0 ) {
+struct icarusVoiceFixture_t {
+	icarusSoundMode_t mode;
+	int				  calls;
+};
+
+static bool TestIcarusVoiceSample( const char *sample, int, icarusSoundMode_t mode, char ( &path )[ 128 ],
+								   void *context ) {
+	icarusVoiceFixture_t &fixture = *static_cast<icarusVoiceFixture_t *>( context );
+	++fixture.calls;
+	if ( mode != fixture.mode || strcmp( sample, "sound/jan.wav" ) != 0 ) {
 		return false;
 	}
 	idStr::snPrintf( path, sizeof( path ), "sound/q3convert/jan_cue" );
 	return true;
 }
 
-static void TestIcarusAttenuatedVoice( ) {
+static void TestIcarusVoiceMode( const char *channel, icarusSoundMode_t mode ) {
 	unsigned char bytes[ 256 ] = { 73, 66, 73, 0, 195, 245, 200, 63 };
 	const int	  opcodes[]	   = { 41, 20, 25, 42, 23 };
 	const int	  members[]	   = { 1, 2, 0, 1, 1 };
-	const char	 *texts[]	   = { "shh", "CHAN_VOICE_ATTEN", "sound/jan.wav", "shh", "shh" };
+	const char	 *texts[]	   = { "shh", channel, "sound/jan.wav", "shh", "shh" };
 	int			  offset	   = 8;
 	int			  textIndex	   = 0;
 	for ( int i = 0; i < 5; ++i ) {
@@ -3205,17 +3211,17 @@ static void TestIcarusAttenuatedVoice( ) {
 	icarusView_t		view;
 	icarusTranslation_t translation;
 	testFile_t			output;
-	int					calls = 0;
+	icarusVoiceFixture_t fixture = { mode, 0 };
 	Check( view.Open( bytes, offset ) &&
-			   WriteIcarusScript( view, "attenuated", &output, translation, TestIcarusVoiceSample, &calls ) &&
-			   calls == 1,
-		   "ICARUS attenuated voice did not preserve the source sample and channel" );
+			   WriteIcarusScript( view, "voice_mode", &output, translation, TestIcarusVoiceSample, &fixture ) &&
+			   fixture.calls == 1,
+		   "ICARUS voice did not preserve the source sample and channel mode" );
 	output.bytes.Append( 0 );
 	const char *script = reinterpret_cast<const char *>( output.bytes.Ptr( ) );
 	Check( strstr( script, "return owner.startSoundShader( \"sound/q3convert/jan_cue\", 1 )" ) != NULL &&
-			   strstr( script, "jkxVoiceEnd8 = sys.getTime() + jkx_icarus_attenuated_task_8( owner, 0 )" ) != NULL &&
+			   strstr( script, "jkxVoiceEnd8 = sys.getTime() + jkx_icarus_voice_mode_task_8( owner, 0 )" ) != NULL &&
 			   strstr( script, "sys.wait( jkxVoiceEnd8 - sys.getTime() )" ) != NULL,
-		   "ICARUS attenuated voice changed task startup or duration-based join" );
+		   "ICARUS voice changed task startup or duration-based join" );
 }
 
 static void TestIcarusNamedNavGoal( ) {
@@ -4597,7 +4603,8 @@ int main( int argc, char **argv ) {
 	TestIcarusYaw( );
 	TestIcarusActorFlags( );
 	TestIcarusFollowLeader( );
-	TestIcarusAttenuatedVoice( );
+	TestIcarusVoiceMode( "CHAN_VOICE_ATTEN", ICARUS_SOUND_ATTENUATED );
+	TestIcarusVoiceMode( "CHAN_VOICE_GLOBAL", ICARUS_SOUND_GLOBAL );
 	TestValidAndRetainedLighting( );
 	TestMalformedDirectory( );
 	TestReferencesAndLighting( );

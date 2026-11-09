@@ -63,7 +63,13 @@ struct icarusTranslation_t {
 bool CanonicalIcarusPath( const char *value, char ( &out )[ 512 ] );
 
 // A null file checks the same translation rules without emitting output.
-typedef bool ( *icarusSound_t )( const char *sample, int offset, bool attenuated, char ( &path )[ 128 ],
+enum icarusSoundMode_t {
+	ICARUS_SOUND_DEFAULT,
+	ICARUS_SOUND_ATTENUATED,
+	ICARUS_SOUND_GLOBAL
+};
+
+typedef bool ( *icarusSound_t )( const char *sample, int offset, icarusSoundMode_t mode, char ( &path )[ 128 ],
 								 void *context );
 bool WriteIcarusScript( const icarusView_t &script, const char *stem, idFile *file, icarusTranslation_t &result,
 						icarusSound_t sound = NULL, void *context = NULL );
