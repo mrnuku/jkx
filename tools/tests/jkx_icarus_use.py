@@ -223,6 +223,9 @@ def main() -> int:
     if ("ICARUS sound scripts/kejim_post/code_sound.ibi:8 -> sound/movers/switches/switch2.mp3"
             not in translation_log):
         raise AssertionError("Closure audit did not resolve the retail WAV reference to its MP3 sample")
+    if ("ICARUS translatable 'scripts/kejim_post/code_sound.ibi' (1 sound assets)" not in translation_log
+            or "ICARUS translation blocker 'scripts/kejim_post/code_sound.ibi'" in translation_log):
+        raise AssertionError("Closure audit rejected a sound cue supported by scene export")
     if "crystals_down.ibi' (opcode 26 at byte 8)" not in translation_log:
         raise AssertionError("Unsupported retail script lacked its expected diagnostic")
     if (scripts / "q3_icarus_crystals_down.script").exists():
