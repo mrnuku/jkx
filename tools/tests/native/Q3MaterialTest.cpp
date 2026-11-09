@@ -147,6 +147,16 @@ int MaterialFixtures( ) {
 	implicit.bytes.Append( 0 );
 	Check( strstr( reinterpret_cast<const char *>( implicit.bytes.Ptr( ) ), "blend diffusemap" ) != NULL,
 		   "implicit material lost native lighting response" );
+	materialFile_t withFill;
+	settings.actorFill = true;
+	Check( WriteMaterial( emptySource, plan, "textures/test/implicit", images, 2, withFill, settings, diagnostic ),
+		   "opt-in actor fill material failed to write" );
+	withFill.bytes.Append( 0 );
+	Check( strstr( reinterpret_cast<const char *>( withFill.bytes.Ptr( ) ),
+				   "if ( parm10 > 0 )\nblend add\nrgb parm10" ) != NULL &&
+			   strstr( reinterpret_cast<const char *>( implicit.bytes.Ptr( ) ), "parm10" ) == NULL,
+		   "actor fill was missing or enabled without opt-in" );
+	settings.actorFill = false;
 	plan.sourceShader = 0;
 	materialFile_t forged;
 	Check( !WriteMaterial( emptySource, plan, "textures/test/forged", images, 2, forged, settings, diagnostic ) &&

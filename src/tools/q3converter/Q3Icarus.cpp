@@ -455,7 +455,7 @@ static bool FormatActorSet( const icarusView_t &script, const icarusInstruction_
 			if ( !AsciiEqual( field, "set_running" ) && !AsciiEqual( field, "set_walking" ) &&
 				 !AsciiEqual( field, "set_look_for_enemies" ) && !AsciiEqual( field, "set_chase_enemies" ) &&
 				 !AsciiEqual( field, "set_dontfire" ) && !AsciiEqual( field, "set_ignorealerts" ) &&
-				 !AsciiEqual( field, "set_no_combat_talk" ) ) {
+				 !AsciiEqual( field, "set_no_combat_talk" ) && !AsciiEqual( field, "set_morelight" ) ) {
 				return false;
 			}
 			if ( !AsciiEqual( text, "true" ) && !AsciiEqual( text, "false" ) ) {
