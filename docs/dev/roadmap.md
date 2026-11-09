@@ -2803,8 +2803,15 @@ area meshes are outside the current import path.
   BSP hash and its 370 retained lights. A Release invocation accepted a
   grouped row with two source IDs, independent radii and an emitter offset.
   It rejected a duplicate source ID, a mismatched hash, an invalid number,
-  a trailing comment and a recipe. The command writes no map. Candidate
-  export, recipe generation and retail rendering qualification remain open.
+  a trailing comment and a recipe. The check command writes no map.
+  `q3Convert light-layout-refresh` requires a matching baseline built with
+  `bake-only-points`. It validates the original light roles, preserves the
+  source MAP bytes, and appends replacements using a separate direct-only
+  material. The Release export kept all 370 retail bake lights and added a
+  grouped replacement with independent radii and an emitter offset. It
+  rejected an existing output and refused to stack a second layout on an
+  existing candidate. Candidates need fresh native shadow compilation.
+  Recipe generation and retail rendering qualification remain open.
   `q3Convert surface-refresh` regenerates world projectors and attenuation
   textures by BSP surface ID in a separate candidate namespace. A Release
   fixture verified unchanged geometry and source assets, matching no-trim

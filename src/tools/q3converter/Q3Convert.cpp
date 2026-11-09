@@ -6957,8 +6957,93 @@ static void ExportFixedBeamAsset( const char *base ) {
 	common->Printf( "q3Convert: exported native fixed beam using retail redline texture\n" );
 }
 
+static bool PublishBespinLightLayout( const char *inputStem, const char *outputStem, const char *hash,
+									  const retainedLightSet_t &lights, const bespinLightLayout_t &layout,
+									  const bspSettings_t &limits ) {
+	if ( !idGameDirPolicy::IsPortableSegment( inputStem ) || !idGameDirPolicy::IsPortableSegment( outputStem ) ||
+		 strchr( inputStem, '.' ) != NULL || strchr( outputStem, '.' ) != NULL || strlen( inputStem ) > 100 ||
+		 strlen( outputStem ) > 100 || idStr::Icmp( inputStem, outputStem ) == 0 ) {
+		return false;
+	}
+	const idStr inputBase		= idStr( "maps/q3convert/" ) + inputStem;
+	const idStr outputBase		= idStr( "maps/q3convert/" ) + outputStem;
+	const idStr map				= outputBase + ".map";
+	const idStr material		= idStr( "materials/q3convert/" ) + outputStem + "_direct_lights.mtr";
+	const idStr pendingMap		= map + ".pending";
+	const idStr pendingMaterial = material + ".pending";
+	if ( !RefreshFileSlotAvailable( map ) || !RefreshFileSlotAvailable( material ) ||
+		 !RefreshCompanionSlotsAvailable( outputBase ) || GridPathExists( outputBase + ".proc" ) ||
+		 GridPathExists( outputBase + ".cm" ) || GridPathExists( outputBase + ".lightgridpack" ) ||
+		 GridPathExists( map + Lexer::sCompiledFileSuffix ) ) {
+		return false;
+	}
+	const idStr header = va( "{\n\"version\":1,\n\"stringEncoding\":\"source-bytes-as-U+0000-U+00FF\",\n"
+							 "\"sourceBspSha256\":\"%s\",",
+							 hash );
+	{
+		idFileLocal provenance( fileSystem->OpenFileRead( inputBase + ".entities.json", false ) );
+		char		prefix[ 256 ];
+		if ( static_cast<idFile *>( provenance ) == NULL ||
+			 provenance->Read( prefix, header.Length( ) ) != header.Length( ) ||
+			 memcmp( prefix, header.c_str( ), header.Length( ) ) != 0 ) {
+			return false;
+		}
+	}
+	idList<char> original;
+	{
+		idFileLocal input( fileSystem->OpenFileRead( inputBase + ".map", false ) );
+		const int	size = static_cast<idFile *>( input ) != NULL ? input->Length( ) : 0;
+		if ( size <= 0 || size > 64 * 1024 * 1024 || uint64_t( size ) * 2 + 65536 > limits.memoryLimit ) {
+			return false;
+		}
+		original.SetNum( size );
+		if ( input->Read( original.Ptr( ), size ) != size ) {
+			return false;
+		}
+	}
+	const idStr		  sourcePrefix = idStr( "lights/jkx/" ) + inputStem;
+	const idMaterial *bakeMaterial = declManager->FindMaterial( sourcePrefix + "/jkx_bake_point", false );
+	if ( bakeMaterial == NULL || bakeMaterial->TestMaterialFlag( MF_DEFAULTED ) ) {
+		return false;
+	}
+	mapSettings_t settings;
+	settings.geometry.limits	= limits;
+	settings.retainedLights		= &lights;
+	settings.bakeOnlyPoints		= true;
+	settings.surfaceLightPrefix = sourcePrefix.c_str( );
+	mapReport_t report;
+	if ( !ValidateBespinBakeMap( original.Ptr( ), original.Num( ), settings, report ) ) {
+		return false;
+	}
+	const idStr directPrefix = idStr( "lights/jkx/" ) + outputStem;
+	bool		success;
+	{
+		idFileLocal candidate( fileSystem->OpenFileWrite( pendingMap ) );
+		idFileLocal decl( fileSystem->OpenFileWrite( pendingMaterial ) );
+		success = static_cast<idFile *>( candidate ) != NULL && static_cast<idFile *>( decl ) != NULL &&
+				  candidate->Write( original.Ptr( ), original.Num( ) ) == original.Num( ) &&
+				  WriteBespinDirectLights( *candidate, *decl, layout, directPrefix.c_str( ), settings, report ) &&
+				  candidate->Sync( ) && decl->Sync( );
+	}
+	idList<idStr> owned;
+	if ( success && fileSystem->PromoteFile( pendingMaterial, material ) ) {
+		owned.Append( material );
+		if ( CopyRefreshCompanions( inputBase, outputBase, owned ) && fileSystem->PromoteFile( pendingMap, map ) ) {
+			common->Printf( "q3Convert: wrote Bespin direct layout %s; compile fresh shadow data before use\n",
+							map.c_str( ) );
+			return true;
+		}
+	}
+	fileSystem->RemoveFileChecked( pendingMap );
+	fileSystem->RemoveFileChecked( pendingMaterial );
+	for ( int i = 0; i < owned.Num( ); ++i ) {
+		fileSystem->RemoveFileChecked( owned[ i ] );
+	}
+	return false;
+}
+
 static void CheckBespinLightLayout( const char *profilePath, const bspView_t &bsp, const idList<unsigned char> &source,
-									bspSettings_t limits ) {
+									bspSettings_t limits, const char *inputStem, const char *outputStem ) {
 	const char retailHash[] = "8215efa398336f6413ef9708a46cacac974bff15a65a031fee9ebb87290f7060";
 	char	   hash[ 65 ];
 	HashSourceBytes( source, hash );
@@ -6999,6 +7084,10 @@ static void CheckBespinLightLayout( const char *profilePath, const bspView_t &bs
 	}
 	common->Printf( "q3Convert: validated Bespin light layout (%d rows, %d direct lights, %d source IDs)\n",
 					layout.lights.Num( ), direct, layout.sources.Num( ) );
+	if ( inputStem != NULL && !PublishBespinLightLayout( inputStem, outputStem, hash, lights, layout, limits ) ) {
+		common->Warning(
+			"q3Convert: light-layout-refresh requires a matching bake-only baseline and unused output stem" );
+	}
 }
 
 static void RefreshRetainedLighting( const idCmdArgs &args, const bspView_t &bsp, const idList<unsigned char> &source,
@@ -7394,6 +7483,7 @@ void Convert_f( const idCmdArgs &args ) {
 	const bool gridWrite   = idStr::Icmp( args.Argv( 1 ), "grid-write" ) == 0;
 	const bool lightRefresh = idStr::Icmp( args.Argv( 1 ), "light-refresh" ) == 0;
 	const bool layoutCheck	   = idStr::Icmp( args.Argv( 1 ), "light-layout-check" ) == 0;
+	const bool layoutRefresh   = idStr::Icmp( args.Argv( 1 ), "light-layout-refresh" ) == 0;
 	const bool surfaceRefresh  = idStr::Icmp( args.Argv( 1 ), "surface-refresh" ) == 0;
 	const int  argc		  = args.Argc( );
 	const bool surfaceRefreshTriangles =
@@ -7441,7 +7531,8 @@ void Convert_f( const idCmdArgs &args ) {
 		( trimPoints || trimSpots || ( ( modelOnly || collision || scene || extract ) && argc == 5 ) ||
 		  ( scene && ( sceneArgc == 6 || ( sceneArgc == 7 && emitSurfaces ) ) ) || ( lightsInfo && argc == 3 ) ||
 		  ( fogInfo && argc == 4 ) || ( gridInfo && argc == 6 ) || ( gridWrite && argc == 5 ) ||
-		  ( layoutCheck && argc == 4 ) || ( lightRefresh && ( refreshTrimEnd == 5 || refreshTrim ) ) ||
+		  ( layoutCheck && argc == 4 ) || ( layoutRefresh && argc == 6 ) ||
+		  ( lightRefresh && ( refreshTrimEnd == 5 || refreshTrim ) ) ||
 		  ( surfaceRefresh && ( surfaceRefreshDepthEnd == 6 || surfaceRefreshDepth ) &&
 			( !surfaceRefreshTriangles || surfaceRefreshDepth || surfaceRefreshAreas ) ) );
 	if ( !validArgs ) {
@@ -7491,6 +7582,8 @@ void Convert_f( const idCmdArgs &args ) {
 		common->Printf( "q3Convert icarus-translate <retail base directory> <logical IBI member> <output stem>\n" );
 		common->Printf( "q3Convert lights-info <OS BSP path>\n" );
 		common->Printf( "q3Convert light-layout-check <retail JK2 ffa_bespin BSP path> <JSON profile path>\n" );
+		common->Printf( "q3Convert light-layout-refresh <retail JK2 ffa_bespin BSP path> <JSON profile path> <input "
+						"stem> <output stem>\n" );
 		common->Printf( "q3Convert surface-refresh <OS BSP path> <input stem> <output stem> <retail base directory> "
 						"[trim-depth <spacing> <reference depth>] [trim-area-sides] [trim-world-triangles]\n" );
 		common->Printf( "q3Convert light-refresh <OS BSP path> <input stem> <output stem> "
@@ -7505,7 +7598,7 @@ void Convert_f( const idCmdArgs &args ) {
 			"Writes q3convert assets under fs_savepath; source materials and gameplay require conversion.\n" );
 		return;
 	}
-	if ( !lightsInfo && !fogInfo && !gridInfo && !gridWrite && !layoutCheck &&
+	if ( !lightsInfo && !fogInfo && !gridInfo && !gridWrite && !layoutCheck && !layoutRefresh &&
 		 !idGameDirPolicy::IsPortableSegment( args.Argv( 4 ) ) ) {
 		common->Warning( "q3Convert: output stem must be one portable filename segment" );
 		return;
@@ -7550,8 +7643,9 @@ void Convert_f( const idCmdArgs &args ) {
 		RefreshSurfaceLighting( args, bsp, bytes, surfaceRefreshDepth, surfaceRefreshAreas, surfaceRefreshTriangles );
 		return;
 	}
-	if ( layoutCheck ) {
-		CheckBespinLightLayout( args.Argv( 3 ), bsp, bytes, settings.geometry.limits );
+	if ( layoutCheck || layoutRefresh ) {
+		CheckBespinLightLayout( args.Argv( 3 ), bsp, bytes, settings.geometry.limits,
+								layoutRefresh ? args.Argv( 4 ) : NULL, layoutRefresh ? args.Argv( 5 ) : NULL );
 		return;
 	}
 	if ( lightRefresh ) {

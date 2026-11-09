@@ -71,7 +71,8 @@ static int FindLight( const mapSettings_t &settings, bool surfaces, int count, i
 
 static bool ReadLightSpans( const char *text, int size, bool completeMap, bool surfaces,
 							bool ( *validateRampMaterial )( const char * ), int count, const mapSettings_t &settings,
-							mapReport_t &report, idList<retainedSpan_t> &spans, idList<int> &lookup ) {
+							mapReport_t &report, idList<retainedSpan_t> &spans, idList<int> &lookup,
+							const char *requiredBakeMaterial = NULL ) {
 	// A token beyond the source distinguishes clean EOF from a swallowed block comment.
 	static const char eof[] = "\nq3RefreshInputEnd";
 	idList<char>	  input;
@@ -125,6 +126,8 @@ static bool ReadLightSpans( const char *text, int size, bool completeMap, bool s
 		bool  hasPrimitives = false;
 		bool  grouped		= false;
 		bool  bakeOnly		= false;
+		bool  hasBakeOnlyKey = false;
+		bool  directTag		 = false;
 		int	  depth			= 1;
 		while ( depth > 0 ) {
 			if ( !ReadRefreshToken( lexer, token, settings, report ) || lexer.GetLastWhiteSpaceEnd( ) >= size ) {
@@ -162,7 +165,13 @@ static bool ReadLightSpans( const char *text, int size, bool completeMap, bool s
 					sourceId	= value;
 					hasSourceId = true;
 				} else if ( token.Icmp( "jkx_bake_only" ) == 0 ) {
+					if ( requiredBakeMaterial != NULL && ( hasBakeOnlyKey || value != "1" ) ) {
+						return false;
+					}
+					hasBakeOnlyKey = true;
 					bakeOnly = true;
+				} else if ( token.Icmp( "jkx_live_direct" ) == 0 ) {
+					directTag = true;
 				} else if ( token.Icmp( "jkx_light_group" ) == 0 || token.Icmp( "jkx_parent_light" ) == 0 ||
 							token.Icmp( "q3_parent_overlap" ) == 0 ) {
 					grouped = true;
@@ -193,7 +202,7 @@ static bool ReadLightSpans( const char *text, int size, bool completeMap, bool s
 				} else if ( surfaces && token.Icmp( "jkx_scripted_mover" ) == 0 ) {
 					scriptedMover = value == "1";
 				} else if ( token.Icmp( "texture" ) == 0 ) {
-					if ( surfaces ) {
+					if ( surfaces || requiredBakeMaterial != NULL ) {
 						if ( hasTexture ) {
 							return false;
 						}
@@ -204,11 +213,15 @@ static bool ReadLightSpans( const char *text, int size, bool completeMap, bool s
 					const char *separator	= strrchr( textureName, '/' );
 					const char *leaf		= separator != NULL ? separator + 1 : textureName;
 					bakeOnly |= idStr::Icmp( leaf, "jkx_bake_point" ) == 0;
+					directTag |= idStr::Icmp( leaf, "jkx_live_direct" ) == 0;
 					grouped |= idStr::Icmp( leaf, "jkx_sublight_fit" ) == 0;
 				}
 			}
 		}
 		++entityCount;
+		if ( requiredBakeMaterial != NULL && ( directTag || name.Icmpn( "jkx_direct_", 11 ) == 0 ) ) {
+			return false;
+		}
 		if ( completeMap && entityCount == 1 && classname.Icmp( "worldspawn" ) != 0 ) {
 			return false;
 		}
@@ -255,6 +268,9 @@ static bool ReadLightSpans( const char *text, int size, bool completeMap, bool s
 			}
 		} else {
 			if ( !hasSourceId || strcmp( name.c_str( ) + prefixLength, sourceId.c_str( ) ) != 0 ) {
+				return false;
+			}
+			if ( requiredBakeMaterial != NULL && ( !hasBakeOnlyKey || texture != requiredBakeMaterial || grouped ) ) {
 				return false;
 			}
 			if ( ( bakeOnly && !settings.bakeOnlyPoints ) || ( grouped && !settings.groupPoints ) ) {
@@ -353,6 +369,21 @@ static bool SpliceLightSpans( const char *original, int originalSize, const char
 		   WriteRefreshBytes( output, original + cursor, originalSize - cursor, report );
 }
 } // namespace
+
+bool ValidateBespinBakeMap( const char *source, int size, const mapSettings_t &settings, mapReport_t &report ) {
+	if ( source == NULL || size <= 0 || size > 64 * 1024 * 1024 || memchr( source, 0, size ) != NULL ||
+		 settings.retainedLights == NULL || settings.retainedLights->Count( ) != 370 ||
+		 settings.surfaceLightPrefix == NULL || !settings.bakeOnlyPoints ||
+		 uint64_t( size ) * 2 + 65536 > settings.geometry.limits.memoryLimit ) {
+		report.error = MAP_BAD_INPUT;
+		return false;
+	}
+	const idStr			   material = idStr( settings.surfaceLightPrefix ) + "/jkx_bake_point";
+	idList<retainedSpan_t> spans;
+	idList<int>			   lookup;
+	return ReadLightSpans( source, size, true, false, NULL, settings.retainedLights->Count( ), settings, report, spans,
+						   lookup, material.c_str( ) );
+}
 
 bool SpliceRetainedMapLights( const char *original, int originalSize, const char *replacement, int replacementSize,
 							  idFile &output, const mapSettings_t &settings, mapReport_t &report ) {

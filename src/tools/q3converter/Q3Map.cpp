@@ -1,4 +1,5 @@
 #include "Q3Map.h"
+#include "Q3LightLayout.h"
 #include "Q3Lights.h"
 #include "Q3Surface.h"
 #include "RavenFlags.h"
@@ -589,6 +590,56 @@ private:
 	bool				 reachedOpen = false;
 };
 } // namespace
+
+static const char POINT_LIGHT_MATERIAL[] = "\n{\nlightFalloffImage makeIntensity( gfx/lights/squarelight1a.tga )\n"
+										   "{\nmap gfx/lights/squarelight1.tga\ncolored\nzeroClamp\n}\n}\n";
+
+bool WriteBespinDirectLights( idFile &entities, idFile &material, const bespinLightLayout_t &layout, const char *prefix,
+							  const mapSettings_t &settings, mapReport_t &report ) {
+	if ( !SafePath( prefix ) ) {
+		report.error = MAP_BAD_INPUT;
+		return false;
+	}
+	mapWriter_t out( entities, settings, report );
+	mapWriter_t decl( material, settings, report );
+	if ( !decl.Text( prefix ) || !decl.Text( "/jkx_live_direct" ) || !decl.Text( POINT_LIGHT_MATERIAL ) ) {
+		return false;
+	}
+	for ( int i = 0; i < layout.lights.Num( ); ++i ) {
+		const bespinLayoutLight_t &light = layout.lights[ i ];
+		if ( !light.direct ) {
+			continue;
+		}
+		if ( !Poll( settings, report ) ) {
+			return false;
+		}
+		out.Text( "\n{\n\"classname\" \"light\"\n\"name\" \"jkx_direct_" );
+		out.Integer( layout.sources[ light.firstSource ] );
+		out.Text( "\"\n\"jkx_live_direct\" \"1\"\n\"jkx_layout_sources\" \"" );
+		for ( int member = 0; member < light.sourceCount; ++member ) {
+			if ( member != 0 ) {
+				out.Text( " " );
+			}
+			out.Integer( layout.sources[ light.firstSource + member ] );
+		}
+		out.Text( "\"\n\"texture\" \"" );
+		out.Text( prefix );
+		out.Text( "/jkx_live_direct\"\n" );
+		const float center[ 3 ] = { light.emitter[ 0 ] - light.origin[ 0 ], light.emitter[ 1 ] - light.origin[ 1 ],
+									light.emitter[ 2 ] - light.origin[ 2 ] };
+		out.VectorKey( "origin", light.origin );
+		out.VectorKey( "light_center", center );
+		out.VectorKey( "light_radius", light.radius );
+		out.VectorKey( "_color", light.color );
+		if ( !light.shadows ) {
+			out.Text( "\"noshadows\" \"1\"\n" );
+		}
+		if ( !out.Text( "}\n" ) ) {
+			return false;
+		}
+	}
+	return true;
+}
 
 static bool WriteRetainedLight( mapWriter_t &out, const retainedLight_t &light, const pointLightBounds_t &bounds,
 								const lightProjector_t *projector, const char *lightPrefix, bool bakeOnly ) {
@@ -2086,8 +2137,7 @@ bool WriteCollisionMaterials( idFile &file, const mapSettings_t &settings, mapRe
 			}
 			out.Text( settings.surfaceLightPrefix );
 			out.Text( role == 0 ? "/jkx_sublight_fit" : "/jkx_bake_point" );
-			out.Text( "\n{\nlightFalloffImage makeIntensity( gfx/lights/squarelight1a.tga )\n"
-					  "{\nmap gfx/lights/squarelight1.tga\ncolored\nzeroClamp\n}\n}\n" );
+			out.Text( POINT_LIGHT_MATERIAL );
 		}
 	}
 	if ( settings.groupPoints ) {

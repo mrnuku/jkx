@@ -267,6 +267,11 @@ bool SpliceRetainedMapLights( const char *original, int originalSize, const char
 							  idFile &output, const mapSettings_t &settings, mapReport_t &report );
 // Writes only the native declarations for the supplied surface-light ramp pairs.
 bool WriteSurfaceLightMaterials( idFile &file, const mapSettings_t &settings, mapReport_t &report );
+
+struct bespinLightLayout_t;
+bool ValidateBespinBakeMap( const char *source, int size, const mapSettings_t &settings, mapReport_t &report );
+bool WriteBespinDirectLights( idFile &entities, idFile &material, const bespinLightLayout_t &layout, const char *prefix,
+							  const mapSettings_t &settings, mapReport_t &report );
 // Updates the exact regenerated world-surface set, preserving authorized ramp bindings.
 bool SpliceSurfaceMapLights( const char *original, int originalSize, const char *replacement, int replacementSize,
 							 idFile &output, const mapSettings_t						 &settings,
