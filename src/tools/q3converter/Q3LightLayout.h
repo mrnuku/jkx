@@ -31,6 +31,13 @@ enum bespinLayoutError_t {
 	BESPIN_LAYOUT_CANCELLED
 };
 
+struct bespinLightRecipe_t {
+	float groupDistance = 0;
+	int	  maxDirect		= 370;
+	float coverage		= 1;
+	float shadowless	= 0;
+};
+
 struct bespinLayoutDiagnostic_t {
 	bespinLayoutError_t error = BESPIN_LAYOUT_OK;
 	int					line  = 1;
@@ -39,6 +46,9 @@ struct bespinLayoutDiagnostic_t {
 bool ReadBespinLightLayout( const char *text, int length, const char *expectedSha256,
 							const retainedLightSet_t &retained, const bspSettings_t &limits,
 							bespinLightLayout_t &layout, bespinLayoutDiagnostic_t &diagnostic );
+bool ReadBespinLightRecipe( const char *text, int length, const char *expectedSha256,
+							const retainedLightSet_t &retained, const bspSettings_t &limits,
+							bespinLightRecipe_t &recipe, bespinLayoutDiagnostic_t &diagnostic );
 }
 
 #endif

@@ -68,7 +68,7 @@ public:
 										   LEXFL_NOFATALERRORS | LEXFL_NOSTRINGCONCAT | LEXFL_NOSTRINGESCAPECHARS ) {
 	}
 
-	bool Parse( const char *expectedSha256 );
+	bool Parse( const char *expectedSha256, bespinLightRecipe_t *recipe );
 
 private:
 	bool Fail( bespinLayoutError_t error );
@@ -84,6 +84,7 @@ private:
 	bool Light( );
 	bool Lights( );
 	bool Analysis( );
+	bool Recipe( bespinLightRecipe_t &recipe );
 	const char				 *text;
 	int						  sourceSize;
 	const retainedLightSet_t &retained;
@@ -349,21 +350,80 @@ bool layoutParser_t::Analysis( ) {
 	return Consume( "}" );
 }
 
-bool layoutParser_t::Parse( const char *expectedSha256 ) {
+bool layoutParser_t::Recipe( bespinLightRecipe_t &recipe ) {
+	if ( !Consume( "{" ) ) {
+		return false;
+	}
+	const char *const fields[]	 = { "group_distance", "max_direct", "coverage", "shadowless" };
+	unsigned int	  seenFields = 0;
+	if ( Punctuation( "}" ) ) {
+		return Next( );
+	}
+	for ( ;; ) {
+		int index = 0;
+		while ( index < 4 && !Name( fields[ index ] ) ) {
+			++index;
+		}
+		if ( index == 4 || ( seenFields & ( 1u << index ) ) != 0 ) {
+			return Fail( BESPIN_LAYOUT_SYNTAX );
+		}
+		seenFields |= 1u << index;
+		double value;
+		if ( !Next( ) || !Consume( ":" ) || !Number( value ) ) {
+			return false;
+		}
+		switch ( index ) {
+			case 0:
+				if ( value != 0 && value != 64 && value != 128 ) {
+					return Fail( BESPIN_LAYOUT_SYNTAX );
+				}
+				recipe.groupDistance = float( value );
+				break;
+			case 1:
+				if ( value < 1 || value > MAX_LIGHTS || value != int( value ) ) {
+					return Fail( BESPIN_LAYOUT_SYNTAX );
+				}
+				recipe.maxDirect = int( value );
+				break;
+			case 2:
+				if ( value < 0.95 || value > 1 ) {
+					return Fail( BESPIN_LAYOUT_SYNTAX );
+				}
+				recipe.coverage = float( value );
+				break;
+			case 3:
+				if ( value < 0 || value > 0.75 ) {
+					return Fail( BESPIN_LAYOUT_SYNTAX );
+				}
+				recipe.shadowless = float( value );
+				break;
+		}
+		if ( !Punctuation( "," ) ) {
+			return Consume( "}" );
+		}
+		if ( !Next( ) ) {
+			return false;
+		}
+	}
+}
+
+bool layoutParser_t::Parse( const char *expectedSha256, bespinLightRecipe_t *recipe ) {
 	if ( !Next( ) || !Consume( "{" ) ) {
 		return false;
 	}
-	static const char *const fields[] = { "version", "title", "map", "bsp_sha256", "lights", "analysis" };
+	const char *const		 fields[] = { "version", "title", "map", "bsp_sha256", recipe == NULL ? "lights" : "recipe",
+										  "analysis" };
+	const int				 fieldCount = recipe == NULL ? 6 : 5;
 	unsigned int			 mask	  = 0;
 	for ( ;; ) {
-		if ( Name( "recipe" ) ) {
+		if ( recipe == NULL && Name( "recipe" ) ) {
 			return Fail( BESPIN_LAYOUT_UNSUPPORTED_RECIPE );
 		}
 		int index = 0;
-		while ( index < 6 && !Name( fields[ index ] ) ) {
+		while ( index < fieldCount && !Name( fields[ index ] ) ) {
 			++index;
 		}
-		if ( index == 6 || ( mask & ( 1u << index ) ) != 0 ) {
+		if ( index == fieldCount || ( mask & ( 1u << index ) ) != 0 ) {
 			return Fail( BESPIN_LAYOUT_SYNTAX );
 		}
 		mask |= 1u << index;
@@ -380,7 +440,7 @@ bool layoutParser_t::Parse( const char *expectedSha256 ) {
 			if ( !String( expected[ index - 1 ] ) ) {
 				return false;
 			}
-		} else if ( index == 4 ? !Lights( ) : !Analysis( ) ) {
+		} else if ( index == 4 ? !( recipe != NULL ? Recipe( *recipe ) : Lights( ) ) : !Analysis( ) ) {
 			return false;
 		}
 		if ( !Punctuation( "," ) ) {
@@ -390,17 +450,18 @@ bool layoutParser_t::Parse( const char *expectedSha256 ) {
 			return false;
 		}
 	}
-	if ( ( mask & 31 ) != 31 || !hasDirect || !Consume( "}" ) || token.type != TT_NAME || token != END_MARKER + 1 ||
-		 lexer.GetLastWhiteSpaceEnd( ) != sourceSize + 1 ) {
+	if ( ( mask & 31 ) != 31 || ( recipe == NULL && !hasDirect ) || !Consume( "}" ) || token.type != TT_NAME ||
+		 token != END_MARKER + 1 || lexer.GetLastWhiteSpaceEnd( ) != sourceSize + 1 ) {
 		return Fail( BESPIN_LAYOUT_SYNTAX );
 	}
 	return true;
 }
 } // namespace
 
-bool ReadBespinLightLayout( const char *text, int length, const char *expectedSha256,
-							const retainedLightSet_t &retained, const bspSettings_t &limits,
-							bespinLightLayout_t &layout, bespinLayoutDiagnostic_t &diagnostic ) {
+static bool ReadBespinLayoutInput( const char *text, int length, const char *expectedSha256,
+								   const retainedLightSet_t &retained, const bspSettings_t &limits,
+								   bespinLightLayout_t &layout, bespinLightRecipe_t *recipe,
+								   bespinLayoutDiagnostic_t &diagnostic ) {
 	layout.lights.Clear( );
 	layout.sources.Clear( );
 	diagnostic = bespinLayoutDiagnostic_t( );
@@ -422,14 +483,35 @@ bool ReadBespinLightLayout( const char *text, int length, const char *expectedSh
 	input.SetNum( length + sizeof( END_MARKER ) );
 	memcpy( input.Ptr( ), text, length );
 	memcpy( input.Ptr( ) + length, END_MARKER, sizeof( END_MARKER ) );
-	layout.lights.Resize( retained.Count( ) );
-	layout.sources.Resize( retained.Count( ) );
+	if ( recipe == NULL ) {
+		layout.lights.Resize( retained.Count( ) );
+		layout.sources.Resize( retained.Count( ) );
+	}
 	layoutParser_t parser( input.Ptr( ), length, retained, limits, layout, diagnostic );
-	if ( !parser.Parse( expectedSha256 ) ) {
+	if ( !parser.Parse( expectedSha256, recipe ) ) {
 		layout.lights.Clear( );
 		layout.sources.Clear( );
 		return false;
 	}
+	return true;
+}
+
+bool ReadBespinLightLayout( const char *text, int length, const char *expectedSha256,
+							const retainedLightSet_t &retained, const bspSettings_t &limits,
+							bespinLightLayout_t &layout, bespinLayoutDiagnostic_t &diagnostic ) {
+	return ReadBespinLayoutInput( text, length, expectedSha256, retained, limits, layout, NULL, diagnostic );
+}
+
+bool ReadBespinLightRecipe( const char *text, int length, const char *expectedSha256,
+							const retainedLightSet_t &retained, const bspSettings_t &limits,
+							bespinLightRecipe_t &recipe, bespinLayoutDiagnostic_t &diagnostic ) {
+	bespinLightLayout_t unusedLayout;
+	bespinLightRecipe_t parsed;
+	recipe = bespinLightRecipe_t( );
+	if ( !ReadBespinLayoutInput( text, length, expectedSha256, retained, limits, unusedLayout, &parsed, diagnostic ) ) {
+		return false;
+	}
+	recipe = parsed;
 	return true;
 }
 }
