@@ -2,6 +2,7 @@
 #include "Q3Convert.h"
 #include "Q3Lwo.h"
 #include "Q3Map.h"
+#include "Q3Proc.h"
 #include "Q3Lights.h"
 #include "Q3Icarus.h"
 #include "Q3Skeletal.h"
@@ -2987,7 +2988,49 @@ static void ExportSkeletal( const char *base, const char *meshMember, const char
 	}
 }
 
+static void ProcAreaInfo( const idCmdArgs &args ) {
+	const char				*crcArg = args.Argv( 3 );
+	char					*end;
+	const unsigned long long crc = strtoull( crcArg, &end, 10 );
+	if ( *crcArg < '0' || *crcArg > '9' || *end != '\0' || crc > UINT32_MAX ) {
+		common->Warning( "q3Convert: expected unsigned native map geometry CRC" );
+		return;
+	}
+	double point[ 3 ];
+	for ( int axis = 0; axis < 3; ++axis ) {
+		const char *arg = args.Argv( axis + 4 );
+		point[ axis ]	= strtod( arg, &end );
+		if ( end == arg || *end != '\0' ) {
+			common->Warning( "q3Convert: expected finite point coordinates" );
+			return;
+		}
+	}
+	idFileLocal file( fileSystem->OpenExplicitFileRead( args.Argv( 2 ) ) );
+	if ( static_cast<idFile *>( file ) == NULL ) {
+		common->Warning( "q3Convert: cannot open native PROC '%s'", args.Argv( 2 ) );
+		return;
+	}
+	procAreaView_t		 view;
+	procAreaDiagnostic_t diagnostic;
+	if ( !ReadProcAreas( *static_cast<idFile *>( file ), uint32_t( crc ), bspSettings_t( ), view, diagnostic ) ) {
+		common->Warning( "q3Convert: native PROC ownership rejected (error %d, node %d)", int( diagnostic.error ),
+						 diagnostic.sourceNode );
+		return;
+	}
+	const int area = view.AreaAt( point );
+	if ( area == procAreaView_t::INVALID ) {
+		common->Warning( "q3Convert: expected finite point coordinates" );
+		return;
+	}
+	common->Printf( "q3Convert: native PROC ownership: %d areas, %d nodes, depth %d, point area %d (-1 = solid)\n",
+					view.AreaCount( ), view.NodeCount( ), diagnostic.depth, area );
+}
+
 void Convert_f( const idCmdArgs &args ) {
+	if ( args.Argc( ) == 7 && idStr::Icmp( args.Argv( 1 ), "proc-area" ) == 0 ) {
+		ProcAreaInfo( args );
+		return;
+	}
 	if ( args.Argc( ) == 5 && idStr::Icmp( args.Argv( 1 ), "skeletal-tags" ) == 0 ) {
 		ExportSkeletal( args.Argv( 2 ), args.Argv( 3 ), args.Argv( 4 ), NULL );
 		return;
@@ -3096,6 +3139,7 @@ void Convert_f( const idCmdArgs &args ) {
 		common->Printf( "q3Convert icarus-info <retail base directory> <logical IBI member>\n" );
 		common->Printf( "q3Convert icarus-translate <retail base directory> <logical IBI member> <output stem>\n" );
 		common->Printf( "q3Convert lights-info <OS BSP path>\n" );
+		common->Printf( "q3Convert proc-area <OS PROC path> <native map geometry CRC> <x> <y> <z>\n" );
 		common->Printf( "q3Convert fog-info <OS BSP path> <fog index>\n" );
 		common->Printf(
 			"q3Convert material <retail base directory> <shader member or -> <shader name> <output stem>\n" );

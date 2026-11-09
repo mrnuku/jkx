@@ -1,4 +1,5 @@
 #include "src/tools/q3converter/Q3Bsp.h"
+#include "src/tools/q3converter/Q3Proc.h"
 #include "src/tools/q3converter/Q3Geometry.h"
 #include "src/tools/q3converter/Q3Lwo.h"
 #include "src/tools/q3converter/Q3Map.h"
@@ -698,6 +699,74 @@ static void TestStructuralMap( ) {
 	Check( !WriteCollisionMap( bsp, 0, limited, settings, report ) && report.geometry.error == GEOMETRY_WORK_LIMIT,
 		   "structural work budget ignored" );
 }
+
+static void TestProcAreas( ) {
+	idList<procAreaNode_t> source;
+	source.SetNum( 2 );
+	const procAreaNode_t root  = { { 1, 0, 0, -4 }, { 1, -1 } };
+	const procAreaNode_t split = { { 0, 0, 1, -2 }, { -2, 0 } };
+	source[ 0 ]				   = root;
+	source[ 1 ]				   = split;
+	bspSettings_t		 limits;
+	procAreaDiagnostic_t diagnostic;
+	uint64_t			 work = 2;
+	procAreaView_t		 view;
+	const double		 area0[ 3 ]	  = { 4, 0, 0 };
+	const double		 area1[ 3 ]	  = { 5, 0, 3 };
+	const double		 solid[ 3 ]	  = { 5, 0, 2 };
+	const double		 invalid[ 3 ] = { 1e300, 0, 0 };
+	Check( view.Adopt( source, 2, limits, work, diagnostic ) && source.Num( ) == 0 && work == 0 &&
+			   diagnostic.depth == 2 && view.NodeCount( ) == 2 && view.AreaCount( ) == 2 && view.AreaAt( area0 ) == 0 &&
+			   view.AreaAt( area1 ) == 1 && view.AreaAt( solid ) == procAreaView_t::SOLID &&
+			   view.AreaAt( invalid ) == procAreaView_t::INVALID,
+		   "native PROC ownership or halfspace tie rule changed" );
+	source.SetNum( 2 );
+	source[ 0 ]				  = root;
+	source[ 1 ]				  = split;
+	source[ 1 ].children[ 1 ] = 1;
+	work					  = 2;
+	Check( !view.Adopt( source, 2, limits, work, diagnostic ) && diagnostic.error == PROC_AREA_BAD_TREE &&
+			   source.Num( ) == 2 && view.AreaAt( area0 ) == procAreaView_t::INVALID,
+		   "native PROC accepted a cycle" );
+	source[ 1 ]				  = split;
+	source[ 0 ].children[ 0 ] = -1;
+	work					  = 2;
+	Check( !view.Adopt( source, 2, limits, work, diagnostic ) && diagnostic.error == PROC_AREA_BAD_TREE,
+		   "native PROC accepted an unreachable node" );
+	source[ 0 ]				  = root;
+	source[ 1 ].children[ 0 ] = -3;
+	work					  = 2;
+	Check( !view.Adopt( source, 2, limits, work, diagnostic ) && diagnostic.error == PROC_AREA_BAD_TREE,
+		   "native PROC accepted an out-of-range area leaf" );
+	source[ 1 ]			= split;
+	limits.maximumDepth = 1;
+	work				= 2;
+	Check( !view.Adopt( source, 2, limits, work, diagnostic ) && diagnostic.error == PROC_AREA_DEPTH_LIMIT,
+		   "native PROC ignored its depth limit" );
+	limits = bspSettings_t( );
+	work   = 1;
+	Check( !view.Adopt( source, 2, limits, work, diagnostic ) && diagnostic.error == PROC_AREA_WORK_LIMIT,
+		   "native PROC ignored its shared work budget" );
+	limits.memoryLimit = 1;
+	work			   = 2;
+	Check( !view.Adopt( source, 2, limits, work, diagnostic ) && diagnostic.error == PROC_AREA_MEMORY_LIMIT,
+		   "native PROC ignored its memory budget" );
+	limits			 = bspSettings_t( );
+	int cancelAfter	 = 1;
+	limits.cancelled = Cancel;
+	limits.context	 = &cancelAfter;
+	work			 = 2;
+	Check( !view.Adopt( source, 2, limits, work, diagnostic ) && diagnostic.error == PROC_AREA_CANCELLED,
+		   "native PROC ignored cancellation" );
+	limits						= bspSettings_t( );
+	const procAreaNode_t single = { { 0, 0, 0, 0 }, { -1, -1 } };
+	source.SetNum( 1 );
+	source[ 0 ] = single;
+	work		= 1;
+	Check( view.Adopt( source, 1, limits, work, diagnostic ) && view.AreaAt( area0 ) == 0 && view.AreaAt( area1 ) == 0,
+		   "native dmap single-leaf sentinel did not resolve to area zero" );
+}
+
 
 static void TestWorldRay( ) {
 	fixture_t	   fixture;
@@ -1926,6 +1995,7 @@ int main( int argc, char **argv ) {
 	TestLwoLargeIndices( );
 	TestLwoMaterialIdentity( );
 	TestCollisionMap( );
+	TestProcAreas( );
 	TestWorldRay( );
 	TestStructuralMap( );
 	TestEntities( );
