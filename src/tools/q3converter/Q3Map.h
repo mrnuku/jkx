@@ -126,6 +126,9 @@ struct mapScriptRunner_t {
 	int				 fixedBeamWait;
 	int				 fixedBeamRandom;
 	bool  scriptedMover;
+	bool				 moverUseCallback;
+	int					 numericParmCount;
+	int					 numericParms[ 3 ];
 	idList<roffClip_t> scriptedRoffs;
 	bool			   cinematicCrystal;
 	float			   cinematicCrystalYaw;

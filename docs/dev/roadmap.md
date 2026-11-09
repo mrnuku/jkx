@@ -2302,6 +2302,14 @@ area meshes are outside the current import path.
   The five Base coolant volumes share the authored `c_hurt` alias. A Release
   fixture verified three health damage per tick, the one-second cooldown,
   relay deactivation and reactivation, and removal on shutdown.
+  The four Base elevator runners translate their authored zero-angle moves.
+  A retail Release diagnostic boarded the coolant elevator at a clear point
+  in the upper touch volume and carried Kyle down 216 units and back. The
+  measured descent took 2.99 seconds against the authored 2 seconds. Timing,
+  the other three rides, and normal-route qualification remain open.
+  The danger-room export binds the three scenario runners and 90 floor movers
+  to their source parameters. Native fixtures cover the generated bindings.
+  In-game scenario progression and mid-motion save restoration remain open.
   The generator's three player-only hazard volumes retain their authored damage
   and intervals. In a Release retail diagnostic, brush 238 removed 20 health.
   Attack left the switch alone, normal Use ran its authored shutdown, and the

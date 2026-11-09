@@ -177,6 +177,19 @@ static bool Poll( const mapSettings_t &settings, mapReport_t &report ) {
 	return true;
 }
 
+static bool WriteCampaignNumericParms( mapWriter_t &out, const mapScriptRunner_t &runner ) {
+	if ( runner.numericParmCount < 0 || runner.numericParmCount > 3 ) {
+		return false;
+	}
+	for ( int slot = 0; slot < runner.numericParmCount; ++slot ) {
+		if ( !out.Text( "\"jkx_source_parm" ) || !out.Integer( slot + 1 ) || !out.Text( "\" \"" ) ||
+			 !out.Integer( runner.numericParms[ slot ] ) || !out.Text( "\"\n" ) ) {
+			return false;
+		}
+	}
+	return true;
+}
+
 static bool WriteCampaignBrushes( const bspView_t &bsp, const bspModel_t &model, const char *material, mapWriter_t &out,
 								  const mapSettings_t &settings, mapReport_t &report ) {
 	collisionHull_t hull;
@@ -1424,6 +1437,13 @@ bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, cons
 			if ( runner.scriptedMover ) {
 				out.Text( "\"\n" );
 				out.VectorKey( "origin", runner.origin );
+				if ( runner.moverUseCallback ) {
+					out.VectorKey( "jkx_source_origin", runner.origin );
+					out.Text( "\"jkx_mover_use_function\" \"jkx_icarus_danger_block_move\"\n"
+							  "\"jkx_source_use_script\" \"" );
+					out.Text( runner.sourceScript );
+					out.Text( "\"\n" );
+				}
 				out.Text( "\"jkx_scripted_mover\" \"1" );
 				if ( runner.hologram ) {
 					out.Text( "\"\n\"nopush\" \"1" );
@@ -1507,7 +1527,10 @@ bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, cons
 			out.Text( runner.scriptTargetName );
 			out.Text( "\"\n\"q3_source_entity\" \"" );
 			out.Integer( runner.sourceEntity );
-			out.Text( "\"\n}\n" );
+			out.Text( "\"\n" );
+			if ( !WriteCampaignNumericParms( out, runner ) || !out.Text( "}\n" ) ) {
+				return false;
+			}
 			if ( !hasCollision ) {
 				continue;
 			}
@@ -1669,6 +1692,9 @@ bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, cons
 		out.Text( "\"\n" );
 		out.Text( runner.inactive ? "\"jkx_inactive\" \"1\"\n" : "" );
 		out.Text( runner.runOnActivator ? "\"jkx_run_on_activator\" \"1\"\n" : "" );
+		if ( !WriteCampaignNumericParms( out, runner ) ) {
+			return false;
+		}
 		out.VectorKey( "origin", runner.origin );
 		out.Text( "}\n" );
 	}

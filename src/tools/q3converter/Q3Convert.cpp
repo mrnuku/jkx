@@ -1421,6 +1421,8 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 	int					  triggerCount	 = 0;
 	int					  deferredRelays = 0;
 	int					  usableCount	 = 0;
+	int					  dangerBlockCount		 = 0;
+	bool				  boundDangerBlockScript = false;
 	int					  mouseSpawnerCount		 = 0;
 	int					  fixedBeamCount		 = 0;
 	int					  beamTrainCount		 = 0;
@@ -1487,6 +1489,10 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 			  entities.Equal( *pointName, "kyle_focus1" ) || entities.Equal( *pointName, "kyle_focus2" ) );
 		const bool crystalMover = ( index == 149 || index == 1713 || index == 1714 ) && classname != NULL &&
 								  entities.Equal( *classname, "misc_model_breakable" );
+		const entityString_t *sourceUse	  = entities.Find( index, "usescript" );
+		const bool			  dangerBlock = classname != NULL && entities.Equal( *classname, "func_static" ) &&
+											pointName != NULL && entities.Equal( *pointName, "dangerblocks" ) &&
+											sourceUse != NULL && entities.Equal( *sourceUse, "kejim_base/block_move" );
 		const bool scriptedMover =
 			classname != NULL && entities.Equal( *classname, "func_static" ) &&
 			entities.Find( index, "script_targetname" ) != NULL && entities.Find( index, "origin" ) != NULL &&
@@ -1548,8 +1554,8 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 			 !cinematic3Actor && !shuttleGuard && additionalKey == 0 && !ambushGlass && !baseTripMine &&
 			 !baseAmbushGuard && !coolantHurt && !generatorHurt && !baseSecurityPanel && !baseSecurityOfficer &&
 			 !emplaced && !refTag && !cameraTrackCorner && !lookPoint && !cockpitSpeaker && cinematicAudio == NULL &&
-			 !sourceBeam && beamTrain == NULL && !mouseSpawner && !scriptedMover && !crystalMover && navGoalSize == 0 &&
-			 ( classname == NULL || !entities.Equal( *classname, "target_scriptrunner" ) ) ) {
+			 !sourceBeam && beamTrain == NULL && !mouseSpawner && !scriptedMover && !dangerBlock && !crystalMover &&
+			 navGoalSize == 0 && ( classname == NULL || !entities.Equal( *classname, "target_scriptrunner" ) ) ) {
 			continue;
 		}
 		if ( ++candidates > RUNNER_LIMIT ) {
@@ -2317,6 +2323,66 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 			++usableCount;
 			continue;
 		}
+		if ( dangerBlock ) {
+			char	   modelName[ 32 ];
+			bspModel_t model;
+			char	  *end;
+			if ( flags != 0 || count != 1 || runner.wait != 0 || runner.delay != 0 ||
+				 idStr::Icmpn( runner.scriptTargetName, "block", 5 ) != 0 || entities.Find( index, "origin" ) == NULL ||
+				 entities.Find( index, "angles" ) != NULL || entities.Find( index, "angle" ) != NULL ||
+				 entities.Find( index, "speed" ) != NULL || entities.Find( index, "model2" ) != NULL ||
+				 entities.Find( index, "target" ) != NULL ||
+				 !RunnerText( entities, index, "model", modelName, sizeof( modelName ) ) || modelName[ 0 ] != '*' ) {
+				common->Warning( "q3Convert: invalid Base danger block %d", index );
+				return false;
+			}
+			const long modelIndex = strtol( modelName + 1, &end, 10 );
+			if ( *end != '\0' || modelIndex <= 0 || modelIndex >= bsp.RecordCount( LUMP_MODELS ) ||
+				 !bsp.ReadModel( int( modelIndex ), model ) || model.brushCount <= 0 || model.surfaceCount <= 0 ) {
+				common->Warning( "q3Convert: invalid Base danger block %d brush model", index );
+				return false;
+			}
+			for ( int slot = 0; slot < 3; ++slot ) {
+				float value = 0.0f;
+				if ( !entities.Scalar( index, va( "parm%d", slot + 1 ), value, found ) || !found ||
+					 !( value >= -32.0f && value <= 192.0f ) || value != float( int( value ) ) ) {
+					common->Warning( "q3Convert: invalid Base danger block %d parameter %d", index, slot + 1 );
+					return false;
+				}
+				runner.numericParms[ slot ] = int( value );
+			}
+			if ( !boundDangerBlockScript ) {
+				const char *const	path = "scripts/kejim_base/block_move.ibi";
+				assetReference_t	reference;
+				icarusView_t		script;
+				icarusTranslation_t result = { };
+				translated.Clear( false );
+				if ( !assets.Find( path, reference ) || !assets.Read( reference, bytes, 4096 ) ||
+					 !script.Open( bytes.Ptr( ), bytes.Num( ) ) || script.Count( ) > 64 ||
+					 !WriteIcarusScript( script, "danger_block_move", &translated, result ) ) {
+					common->Warning( "q3Convert: failed Base danger block callback at opcode %u, byte %d",
+									 result.opcode, result.offset );
+					return false;
+				}
+				const uint64_t scriptWork = uint64_t( bytes.Num( ) ) * 3 + assets.Diagnostic( ).references;
+				const int	   length	  = translated.Length( );
+				if ( scriptWork > work || length > RUNNER_SCRIPT_LIMIT - runners.script.Length( ) ||
+					 runners.script.Write( translated.GetDataPtr( ), length ) != length ) {
+					return false;
+				}
+				work -= scriptWork;
+				boundDangerBlockScript = true;
+			}
+			runner.scriptedMover	= true;
+			runner.moverUseCallback = true;
+			runner.usableModel		= int( modelIndex );
+			runner.numericParmCount = 3;
+			idStr::Copynz( runner.sourceScript, "scripts/kejim_base/block_move.ibi", sizeof( runner.sourceScript ) );
+			runners.entries.Append( runner );
+			++usableCount;
+			++dangerBlockCount;
+			continue;
+		}
 		if ( usable || door || breakable || scriptedMover ) {
 			const char *scriptTarget = runner.scriptTargetName;
 			const bool	hologramIdle = idStr::Icmp( scriptTarget, "mon_mothma_idle" ) == 0;
@@ -2647,6 +2713,18 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 			++deferredCallback;
 			continue;
 		}
+		if ( path.Icmp( "scripts/kejim_base/dangerset.ibi" ) == 0 ) {
+			const int preset = index == 1361 ? 1 : ( index == 1452 ? 2 : ( index == 1454 ? 3 : 0 ) );
+			float	  value	 = 0.0f;
+			if ( preset == 0 || classname == NULL || !entities.Equal( *classname, "target_scriptrunner" ) ||
+				 idStr::Icmp( runner.targetName, va( "scenario%d", preset ) ) != 0 ||
+				 !entities.Scalar( index, "parm1", value, found ) || !found || value != float( preset ) ) {
+				common->Warning( "q3Convert: invalid Base danger scenario %d", index );
+				return false;
+			}
+			runner.numericParmCount	 = 1;
+			runner.numericParms[ 0 ] = preset;
+		}
 		const bool cinematic2 = index == 115 && path.Icmp( "scripts/cinematics/cinematic2.ibi" ) == 0;
 		const bool cinematic3 = index == 1470 && path.Icmp( "scripts/cinematics/cinematic3.ibi" ) == 0;
 		if ( cinematic3 && !HaveCinematic3Actors( ) ) {
@@ -2778,6 +2856,13 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 			runners.entries.Append( boundary );
 			++relayCount;
 		}
+	}
+	if ( dangerBlockCount != 0 && dangerBlockCount != 90 ) {
+		common->Warning( "q3Convert: Base danger room exported %d of 90 source movers", dangerBlockCount );
+		return false;
+	}
+	if ( dangerBlockCount != 0 ) {
+		common->Printf( "q3Convert: prepared %d native JK2 danger-room movers\n", dangerBlockCount );
 	}
 	if ( baseExitStem != NULL ) {
 		bool haveExitTrigger = false;
