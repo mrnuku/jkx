@@ -1951,8 +1951,11 @@ profiles where appropriate; no wholesale merge or unmeasured lighting reset.
   the referenced GLA. Retail BOTH_RUN1 matched the numeric export
   byte for byte. BOTH_B2_BL___ emitted its three source frames in
   reverse order at 10 fps. The authored loop count is reported for
-  future model-definition binding. Skin and material binding and
-  gameplay actor integration remain open.
+  future model-definition binding. The skeletal-skin command applies
+  authored skin overrides and publishes native materials and images
+  with the weighted mesh. Jan's retail default skin produced eight
+  unique native material bindings, all resolved by the Release model
+  loader. In-game appearance and gameplay actor integration remain open.
   The updated retail Post scene compiled 182 bound materials and all
   three tripmine-switch destination collision models. In the loaded
   scene, developer activation of `q3_trigger_304` switched both panels
