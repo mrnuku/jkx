@@ -990,7 +990,7 @@ bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, cons
 			const bool cockpitActor =
 				runner.actorKind == MAP_ACTOR_CINEMATIC_JAN || runner.actorKind == MAP_ACTOR_CINEMATIC_KYLE;
 			const char *stem		 = "jan";
-			if ( runner.actorKind == MAP_ACTOR_STORMTROOPER ) {
+			if ( runner.actorKind == MAP_ACTOR_STORMTROOPER || runner.actorKind == MAP_ACTOR_BASE_AMBUSH_GUARD ) {
 				stem = "stormtrooper";
 			} else if ( runner.actorKind == MAP_ACTOR_BASE_SECURITY_OFFICER ) {
 				stem = "base_security_officer";
@@ -1020,6 +1020,17 @@ bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, cons
 				out.Text( runner.sourceScript );
 				out.Text( "\"\n\"jkx_anger_function\" \"jkx_icarus_shuttle_guard_callback" );
 				out.Text( "\"\n\"jkx_death_function\" \"jkx_icarus_shuttle_guard_callback" );
+			}
+			if ( runner.actorKind == MAP_ACTOR_BASE_AMBUSH_GUARD ) {
+				out.Text( "\"\n\"jkx_source_spawn_script\" \"" );
+				out.Text( runner.sourceScript );
+				if ( runner.actorSpawnParm1 != 0 ) {
+					out.Text( "\"\n\"jkx_source_parm1\" \"" );
+					out.Integer( runner.actorSpawnParm1 );
+				}
+				if ( runner.actorInitialCrouch ) {
+					out.Text( "\"\n\"jkx_initial_crouch\" \"1" );
+				}
 			}
 			if ( runner.actorKind == MAP_ACTOR_BASE_SECURITY_OFFICER ) {
 				out.Text( "\"\n\"def_jkx_security_key\" \"jkx_base_security_key" );

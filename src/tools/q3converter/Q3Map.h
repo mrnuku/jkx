@@ -41,6 +41,7 @@ enum mapActorKind_t {
 	MAP_ACTOR_JAN,
 	MAP_ACTOR_JAN_CROUCH_READY,
 	MAP_ACTOR_STORMTROOPER,
+	MAP_ACTOR_BASE_AMBUSH_GUARD,
 	MAP_ACTOR_BASE_SECURITY_OFFICER,
 	MAP_ACTOR_CINEMATIC_JAN,
 	MAP_ACTOR_CINEMATIC_KYLE
@@ -82,6 +83,8 @@ struct mapScriptRunner_t {
 	mapActorKind_t	 actorKind;
 	bool			 actorCinematic;
 	float			 actorYaw;
+	bool			 actorInitialCrouch;
+	int				 actorSpawnParm1;
 	int	  navGoalSize;
 	float navGoalRadius;
 	bool  navGoalSolidOK;

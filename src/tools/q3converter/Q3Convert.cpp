@@ -1205,6 +1205,7 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 	int					  janCount		 = 0;
 	int					  cinematicActorCount	 = 0;
 	int					  shuttleGuardCount		 = 0;
+	int					  baseAmbushGuardCount	 = 0;
 	int					  baseSecurityCount		 = 0;
 	bool				  checkedGuardAssets	 = false;
 	bool				  haveGuardAssets		 = false;
@@ -1262,6 +1263,10 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 		const entityString_t *guardTarget  = stormtrooper ? entities.Find( index, "NPC_targetname" ) : NULL;
 		const bool			  shuttleGuard = guardTarget != NULL && ( entities.Equal( *guardTarget, "st_guard1" ) ||
 																	  entities.Equal( *guardTarget, "st_guard2" ) );
+		const bool			  baseAmbushCrouched = guardTarget != NULL && entities.Equal( *guardTarget, "ambush_st2" );
+		const bool			  baseAmbushGuard =
+			guardTarget != NULL && ( baseAmbushCrouched || entities.Equal( *guardTarget, "ambush_st1" ) ||
+									 entities.Equal( *guardTarget, "shoot_glass" ) );
 		const bool cockpitKyle = kyle && npcTarget != NULL && entities.Equal( *npcTarget, "cinematic1_kyle" );
 		const bool emplaced	   = classname != NULL && entities.Equal( *classname, "emplaced_gun" );
 		const entityString_t *keyMessage   = entities.Find( index, "message" );
@@ -1275,8 +1280,8 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 		const bool coolantHurt = classname != NULL && entities.Equal( *classname, "trigger_hurt" ) &&
 								 pointName != NULL && entities.Equal( *pointName, "c_hurt" );
 		if ( !relay && !trigger && !usable && !door && !breakable && !jan && !cockpitKyle && !shuttleGuard &&
-			 !coolantHurt && !baseSecurityPanel && !baseSecurityOfficer && !emplaced && !refTag && !lookPoint &&
-			 !cockpitSpeaker && !scriptedMover && navGoalSize == 0 &&
+			 !baseAmbushGuard && !coolantHurt && !baseSecurityPanel && !baseSecurityOfficer && !emplaced && !refTag &&
+			 !lookPoint && !cockpitSpeaker && !scriptedMover && navGoalSize == 0 &&
 			 ( classname == NULL || !entities.Equal( *classname, "target_scriptrunner" ) ) ) {
 			continue;
 		}
@@ -1365,11 +1370,41 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 			++baseSecurityCount;
 			continue;
 		}
-		if ( shuttleGuard ) {
+		if ( shuttleGuard || baseAmbushGuard ) {
 			if ( !checkedGuardAssets ) {
 				haveGuardAssets	   = fileSystem->ReadFile( "def/jkx_shuttle_guards.def", NULL ) > 0 &&
 									 fileSystem->ReadFile( "models/q3convert/jkx_stormtrooper.md5mesh", NULL ) > 0;
 				checkedGuardAssets = true;
+			}
+			if ( baseAmbushGuard ) {
+				const char *spawnScript = baseAmbushCrouched ? "kejim_base/ambush_crouch2" : "kejim_base/ambush_stand";
+				const entityString_t *authoredSpawn = entities.Find( index, "spawnscript" );
+				float				  parm1			= 0.0f;
+				if ( !haveGuardAssets || flags != 0 || runner.targetName[ 0 ] != '\0' ||
+					 runner.scriptTargetName[ 0 ] != '\0' || callback[ 0 ] != '\0' || runner.wait != 0 ||
+					 runner.delay != 0 || entities.Find( index, "origin" ) == NULL || authoredSpawn == NULL ||
+					 !entities.Equal( *authoredSpawn, spawnScript ) ||
+					 !RunnerText( entities, index, "NPC_targetname", runner.scriptTargetName,
+								  sizeof( runner.scriptTargetName ) ) ||
+					 !entities.Scalar( index, "angle", runner.actorYaw, found ) ||
+					 !entities.Scalar( index, "parm1", parm1, found ) || ( found && parm1 != 7000.0f ) ||
+					 ( baseAmbushCrouched &&
+					   ( fileSystem->ReadFile( "models/q3convert/jkx_stormtrooper_crouch_idle.md5anim", NULL ) <= 0 ||
+						 fileSystem->ReadFile( "models/q3convert/jkx_stormtrooper_crouch_walk.md5anim", NULL ) <=
+							 0 ) ) ) {
+					common->Warning( "q3Convert: deferred Base ambush guard %d (missing assets or unsupported fields)",
+									 index );
+					continue;
+				}
+				runner.actorKind		  = MAP_ACTOR_BASE_AMBUSH_GUARD;
+				runner.actorInitialCrouch = baseAmbushCrouched;
+				runner.actorSpawnParm1	  = int( parm1 );
+				idStr::snPrintf( runner.sourceScript, sizeof( runner.sourceScript ), "scripts/%s.ibi", spawnScript );
+				runners.entries.Append( runner );
+				++baseAmbushGuardCount;
+				common->Warning( "q3Convert: Base ambush guard %d pose exported; spawn callback '%s' still deferred",
+								 index, runner.sourceScript );
+				continue;
 			}
 			const entityString_t *angerScript = entities.Find( index, "angerscript" );
 			const entityString_t *deathScript = entities.Find( index, "deathscript" );
@@ -1938,7 +1973,8 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 	}
 	common->Printf( "q3Convert: prepared %d native JK2 script runners, %d deferred\n",
 					runners.entries.Num( ) - relayCount - triggerCount - usableCount - navGoalCount - janCount -
-						cinematicActorCount - cockpitSpeakerCount - shuttleGuardCount - baseSecurityCount,
+						cinematicActorCount - cockpitSpeakerCount - shuttleGuardCount - baseAmbushGuardCount -
+						baseSecurityCount,
 					deferred );
 	common->Printf( "q3Convert: prepared %d native JK2 point relays, %d deferred\n", relayCount, deferredRelays );
 	common->Printf( "q3Convert: prepared %d native JK2 brush triggers\n", triggerCount );
@@ -1946,6 +1982,7 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 	common->Printf( "q3Convert: prepared %d native Jan actors\n", janCount );
 	common->Printf( "q3Convert: prepared %d native JK2 cockpit actors\n", cinematicActorCount );
 	common->Printf( "q3Convert: prepared %d native JK2 shuttle guards\n", shuttleGuardCount );
+	common->Printf( "q3Convert: prepared %d native JK2 Base ambush guards\n", baseAmbushGuardCount );
 	common->Printf( "q3Convert: prepared %d native JK2 Base security entities\n", baseSecurityCount );
 	common->Printf( "q3Convert: prepared %d native JK2 cockpit speakers\n", cockpitSpeakerCount );
 	common->Printf( "q3Convert: prepared %d native JK2 toggled brush entities\n", usableCount );
@@ -4202,11 +4239,22 @@ static void ExportJK2ShuttleGuards( const char *base ) {
 	}
 	idStr			  definitions = "model jkx_stormtrooper_model\n{\nmesh models/q3convert/jkx_stormtrooper.md5mesh\n"
 									"channel torso ( *lower_lumbar )\nchannel legs ( *jkx_origin -*lower_lumbar )\n";
-	const char *const clips[] = { "BOTH_STAND3", "BOTH_WALK1",	"BOTH_RUN1",   "BOTH_PAIN1",
-								  "BOTH_DEATH1", "BOTH_DEATH2", "BOTH_DEATH3", "BOTH_ATTACK3" };
+	const char *const clips[] = { "BOTH_STAND3",	  "BOTH_WALK1",		  "BOTH_RUN1",			 "BOTH_PAIN1",
+								  "BOTH_DEATH1",	  "BOTH_DEATH2",	  "BOTH_DEATH3",		 "BOTH_ATTACK3",
+								  "BOTH_CROUCH1IDLE", "BOTH_CROUCH1WALK", "BOTH_CROUCH1WALKBACK" };
 	// The retail StormTrooper definition's final walkSpeed and runSpeed entries.
-	const float		  rootSpeeds[] = { 0.0f, 55.0f, 200.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f };
-	const char *const aliases[]	   = { "idle", "walk", "run", "pain", "death1", "death2", "death3", "ranged_attack" };
+	const float		  rootSpeeds[] = { 0.0f, 55.0f, 200.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 35.0f, 35.0f };
+	const char *const aliases[]	   = { "idle",
+									   "walk",
+									   "run",
+									   "pain",
+									   "death1",
+									   "death2",
+									   "death3",
+									   "ranged_attack",
+									   "crouch_idle",
+									   "crouch_walk",
+									   "crouch_walk_backwards" };
 	const int		  clipCount	   = int( sizeof( clips ) / sizeof( clips[ 0 ] ) );
 	for ( int i = 0; i < clipCount && success; ++i ) {
 		const idStr clipStem   = idStr( stem ) + "_" + aliases[ i ];

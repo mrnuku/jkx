@@ -2200,7 +2200,9 @@ area meshes are outside the current import path.
   A Release fixture for the ambush's held-fire command verified native
   projectile damage without enemy acquisition and confirmed that firing stops
   on release. Movement-facing translation is covered offline. The authored
-  Base ambush still needs its actors, glass break and a retail replay.
+  Base ambush now exports all three retail actors and the crouched guard's
+  starting pose using converted Stormtrooper clips. Spawn callbacks, glass
+  break and a retail gameplay replay remain open.
   The five Base coolant volumes share the authored `c_hurt` alias. A Release
   fixture verified three health damage per tick, the one-second cooldown,
   relay deactivation and reactivation, and removal on shutdown.
