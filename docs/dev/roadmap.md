@@ -2818,8 +2818,15 @@ area meshes are outside the current import path.
   volumes and preserves radius-cubed weighted RGB. The native fixture covers
   blocked pairs, transitive chains, energy and work-limit failure. Release
   produced 370 candidates without grouping, 368 at 64 units, and 326 at 128
-  units on two runs. Triangle-only occlusion, ranking and radius shaping
-  remain open for this recipe path.
+  units on two runs. The ranking diagnostic scores the grouped lights against
+  the sampled receivers, using a triangle BVH filtered by Raven opaque flags.
+  It keeps key lights shadowed and selects remaining lights by marginal
+  receiver coverage with deterministic source-ID tie breaks. The native
+  fixture verifies occlusion, tie order and protected shadows. On retail
+  Bespin, 4,096 samples and 18,853 opaque triangles produced 48 selected
+  lights, including 32 keys. The 50% shadowless recipe removed shadows from
+  8 of 16 selected fill lights on both runs. Triangle occlusion for grouping,
+  radius shaping and recipe-driven candidate publication remain open.
   `q3Convert light-layout-refresh` requires a matching baseline built with
   `bake-only-points`. It validates the original light roles, preserves the
   source MAP bytes, and appends replacements using a separate direct-only

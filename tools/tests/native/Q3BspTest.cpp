@@ -4,6 +4,7 @@
 #include "src/tools/q3converter/Q3Geometry.h"
 #include "src/tools/q3converter/Q3BespinReceivers.h"
 #include "src/tools/q3converter/Q3BespinGroups.h"
+#include "src/tools/q3converter/Q3BespinRanking.h"
 #include "src/tools/q3converter/Q3TriangleTrace.h"
 #include "src/tools/q3converter/Q3Lwo.h"
 #include "src/tools/q3converter/Q3Md3.h"
@@ -2765,6 +2766,59 @@ static void TestAuthoredLightOverlapVolumes( ) {
 		   "convex overlap exceeded work budget or published a partial result" );
 }
 
+static bool RankFixtureVisibility( void *, const bespinReceiver_t &, const float emitter[ 3 ], uint64_t &,
+								   bool &visible ) {
+	visible = emitter[ 0 ] != 512;
+	return true;
+}
+
+static void TestBespinLightRanking( ) {
+	const char		   text[] = "{\"classname\" \"worldspawn\"}\n"
+								"{\"classname\" \"light\" \"origin\" \"0 0 16\" \"light\" \"16\"}\n"
+								"{\"classname\" \"light\" \"origin\" \"256 0 16\" \"light\" \"16\"}\n"
+								"{\"classname\" \"light\" \"origin\" \"512 0 16\" \"light\" \"16\"}\n";
+	retainedLightSet_t retained;
+	Check( DecodeLightText( text, retained ) && retained.Count( ) == 3, "ranking fixture lights rejected" );
+	bspSettings_t			 limits;
+	bespinLightLayout_t		 layout;
+	bespinLayoutDiagnostic_t diagnostic;
+	uint64_t				 work = limits.maximumReferences;
+	Check( BuildBespinLightGroups( retained, 0, NULL, 0, limits, work, layout, diagnostic ) &&
+			   layout.lights.Num( ) == 3,
+		   "ranking fixture grouping failed" );
+	if ( layout.lights.Num( ) != 3 ) {
+		return;
+	}
+	idList<bespinReceiver_t> receivers;
+	for ( int i = 0; i < 3; ++i ) {
+		const bespinReceiver_t receiver = { { float( i * 256 ), 0, 0 }, { 0, 0, 1 }, 0 };
+		receivers.Append( receiver );
+	}
+	bespinLightRecipe_t recipe;
+	recipe.maxDirect  = 2;
+	recipe.shadowless = 1;
+	bespinLightScores_t scores;
+	Check( RankBespinDirectLights( retained, receivers, recipe, RankFixtureVisibility, NULL, limits, work, layout,
+								   scores, diagnostic ) &&
+			   scores.reference.Num( ) == 3 && scores.contributions.Num( ) == 9,
+		   "ranking fixture evaluation failed" );
+	Check( layout.lights[ 0 ].direct && layout.lights[ 0 ].key && layout.lights[ 0 ].shadows &&
+			   layout.lights[ 1 ].direct && !layout.lights[ 1 ].key && !layout.lights[ 1 ].shadows &&
+			   !layout.lights[ 2 ].direct,
+		   "light selection lost stable key, shadow budget or occlusion" );
+	if ( scores.contributions.Num( ) == 9 ) {
+		Check( scores.contributions[ 0 ] > 0 && scores.contributions[ 4 ] > 0 && scores.contributions[ 8 ] == 0 &&
+				   scores.reference[ 2 ] == 0,
+			   "receiver occlusion did not reach reference and grouped contributions" );
+	}
+	work = 1;
+	Check( !RankBespinDirectLights( retained, receivers, recipe, RankFixtureVisibility, NULL, limits, work, layout,
+									scores, diagnostic ) &&
+			   diagnostic.error == BESPIN_LAYOUT_LIMIT && scores.reference.Num( ) == 0 && layout.lights[ 1 ].direct &&
+			   !layout.lights[ 1 ].shadows,
+		   "ranking exhaustion exposed scores or modified the previous layout" );
+}
+
 static void TestBespinLightGroups( ) {
 	const char		   text[] = "{\"classname\" \"worldspawn\"}\n"
 								"{\"classname\" \"light\" \"origin\" \"0 0 0\" \"light\" \"16\"}\n"
@@ -4802,6 +4856,7 @@ int main( int argc, char **argv ) {
 	TestSurfaceGeometry( );
 	TestBespinReceivers( );
 	TestBespinLightGroups( );
+	TestBespinLightRanking( );
 	TestPatchGeometry( );
 	TestSpriteExport( );
 	TestCollisionGeometry( );
