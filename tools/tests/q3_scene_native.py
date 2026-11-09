@@ -35,7 +35,9 @@ def fixture(second: str = "textures/fixture/cutout", third: str = "TEXTURES/FIXT
             third_flags: int | None = None, second_flags: int | None = None,
             sprite_patch: bool = False, fog_volume: bool = False) -> bytes:
     lumps = [b""] * 18
-    lumps[0] = (b'{"classname" "worldspawn"}\n'
+    world = (b'{"classname" "worldspawn" "ambient" "51" "_color" "1 .5 0"}\n'
+             if fog_volume else b'{"classname" "worldspawn"}\n')
+    lumps[0] = (world +
                 b'{"classname" "info_player_start" "origin" "0 0 48"}\n'
                 b'{"classname" "target_speaker" "targetname" "deferred_audio"}\n'
                 b'{"classname" "light" "origin" "0 0 64" "scale" "0"}\n'
@@ -484,6 +486,9 @@ def main() -> int:
             raise AssertionError(f"Fog light binding missing {expected}")
     if "\nfogLight\n" not in fog_material or b"q3_bound_fog_m1" in fog_tags:
         raise AssertionError("Fog volume material missing or source boundary survived")
+    if ('"name" "q3_ambient"' not in fog_map or '"nospecular" "1"' not in fog_map
+            or "\nambientLight\n" not in fog_material):
+        raise AssertionError("Authored world ambient did not bind a native ambient light")
     feedback_surfaces = re.findall(r"^\s*\d+:\s*(\d+)\s+(\d+)\s+(textures/q3convert/q3_bound_feedback_m[012]/material)",
                                   text, flags=re.MULTILINE)
     if feedback_surfaces != [("4", "2", f"textures/q3convert/q3_bound_feedback_m{i}/material") for i in range(3)]:

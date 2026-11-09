@@ -815,7 +815,14 @@ static bool ExportMap( const bspView_t &bsp, const unsigned char *sourceBytes, i
 		return false;
 	}
 	retainedLightSet_t lights;
+	ambientLight_t	   ambient;
 	if ( materials != NULL && modelIndex == 0 ) {
+		bspModel_t world;
+		if ( !bsp.ReadModel( 0, world ) || !DecodeAmbientLight( entities, world, ambient ) ) {
+			common->Warning( "q3Convert: invalid worldspawn ambient lighting or world bounds" );
+			return false;
+		}
+		settings.ambient = &ambient;
 		lightSettings_t lightSettings;
 		lightSettings.limits				   = entitySettings.limits;
 		lightSettings.limits.maximumReferences = settings.geometry.limits.maximumReferences;

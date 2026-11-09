@@ -685,6 +685,18 @@ bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, cons
 			++report.retainedLights;
 		}
 	}
+	if ( settings.ambient != NULL && settings.ambient->present ) {
+		if ( !Poll( settings, report ) ) {
+			return false;
+		}
+		out.Text( "{\n\"classname\" \"light\"\n\"name\" \"q3_ambient\"\n\"texture\" \"" );
+		out.Text( settings.materialPrefix );
+		out.Text( "/ambient\"\n\"noshadows\" \"1\"\n\"nospecular\" \"1\"\n" );
+		out.VectorKey( "origin", settings.ambient->origin );
+		out.VectorKey( "light_radius", settings.ambient->radius );
+		out.VectorKey( "_color", settings.ambient->color );
+		out.Text( "}\n" );
+	}
 	report.sourceEntities = settings.entities != NULL ? settings.entities->Count( ) : 0;
 	for ( int i = 0; i < settings.startCount; ++i ) {
 		if ( !Poll( settings, report ) ) {
@@ -829,6 +841,10 @@ bool WriteCollisionMaterials( idFile &file, const mapSettings_t &settings, mapRe
 		}
 	}
 	mapWriter_t out( file, settings, report );
+	if ( settings.ambient != NULL && settings.ambient->present ) {
+		out.Text( settings.materialPrefix );
+		out.Text( "/ambient\n{\nambientLight\nnoShadows\nlightFalloffImage _white\n{\nmap _white\ncolored\n}\n}\n" );
+	}
 	if ( settings.fogCount > 0 ) {
 		out.Text( settings.materialPrefix );
 		out.Text( "/fog\n{\nfogLight\nnoShadows\nlightFalloffImage _noFalloff\n{\nmap _white\ncolored\n}\n}\n" );
