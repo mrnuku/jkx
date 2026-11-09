@@ -1987,8 +1987,11 @@ profiles where appropriate; no wholesale merge or unmeasured lighting reset.
   eligible actor's targeting of Kyle and spends 20 energy. Lightning dealt
   damage, consumed shared energy and broke the trick. Both authored rank-zero
   resets applied. Retail eligibility, audiovisual effects and save/transition
-  checks remain open. Retail startup now reaches SET_SABER_THROW (byte 437)
-  in entity 124. The saber offense code now accepts a native hilt pose,
+  checks remain open. Kejim Post's complete retail startup script now
+  translates after adding the authored zero-rank saber throw and defense
+  resets. A Release fixture verified both resets and rejection of positive
+  ranks. Kejim Base startup reaches coolant_power SET_ENDFRAME at byte 3760.
+  The saber offense code now accepts a native hilt pose,
   limits damage to the attack window, traces the moving blade and tracks
   contacts for one hit per target per swing. The Release sweep fixture
   passed. The native JKX weapon class now drives the sweep from the hilt

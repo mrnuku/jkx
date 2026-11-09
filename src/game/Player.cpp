@@ -14241,6 +14241,18 @@ void idPlayer::Event_JKXSetActor( const char *field, float value ) {
 		Event_JKXSetActorUnsupported( field, value );
 		return;
 	}
+	// Kejim explicitly clears these ranks. Higher ranks require their own gameplay.
+	const char *saberResetKey = NULL;
+	if ( idStr::Icmp( field, "SET_SABER_THROW" ) == 0 ) {
+		saberResetKey = "jkx_saber_throw";
+	} else if ( idStr::Icmp( field, "SET_SABER_DEFENSE" ) == 0 ) {
+		saberResetKey = "jkx_saber_defense";
+	}
+	if ( saberResetKey != NULL && value == 0.0f ) {
+		spawnArgs.SetInt( saberResetKey, 0 );
+		idThread::ReturnInt( 1 );
+		return;
+	}
 	if ( idStr::Icmp( field, "SET_SABER_OFFENSE" ) == 0 && ( value == 0.0f || value == 1.0f ) ) {
 		spawnArgs.SetInt( "jkx_saber_offense", int( value ) );
 		idThread::ReturnInt( 1 );
