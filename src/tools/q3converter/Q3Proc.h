@@ -22,13 +22,29 @@ enum procAreaError_t {
 	PROC_AREA_DEPTH_LIMIT,
 	PROC_AREA_MEMORY_LIMIT,
 	PROC_AREA_WORK_LIMIT,
-	PROC_AREA_CANCELLED
+	PROC_AREA_CANCELLED,
+	PROC_AREA_BAD_QUERY,
+	PROC_AREA_FRAGMENT_LIMIT
 };
 
 struct procAreaDiagnostic_t {
 	procAreaError_t error	   = PROC_AREA_OK;
 	int				sourceNode = -1;
 	int				depth	   = 0;
+};
+
+struct procAreaExit_t {
+	bool   hit		   = false;
+	double fraction	   = 1;
+	int	   area		   = -1;
+	double normal[ 3 ] = { };
+	double point[ 3 ]  = { };
+};
+
+struct procAreaContainment_t {
+	bool   contained  = false;
+	int	   area		  = -1;
+	double point[ 3 ] = { };
 };
 
 class procAreaView_t {
@@ -44,6 +60,15 @@ public:
 				procAreaDiagnostic_t &diagnostic );
 	void Clear( );
 	int AreaAt( const double point[ 3 ] ) const;
+	// Starting in owner, return the first exit into another area or solid.
+	// A boundary touch with no traversed foreign span is not an exit.
+	bool FirstExit( const double start[ 3 ], const double end[ 3 ], int owner, const bspSettings_t &limits,
+					uint64_t &remainingWork, procAreaExit_t &out, procAreaDiagnostic_t &diagnostic ) const;
+	// Corner order is near/far, then Y, then X. The near cap can collapse to
+	// the projector apex. Returns false on incomplete or invalid queries.
+	// A successful negative result includes an interior foreign-area witness.
+	bool ContainsFrustum( const double corners[ 8 ][ 3 ], int owner, const bspSettings_t &limits,
+						  uint64_t &remainingWork, procAreaContainment_t &out, procAreaDiagnostic_t &diagnostic ) const;
 
 	int AreaCount( ) const {
 		return areaCount;
@@ -56,6 +81,7 @@ public:
 private:
 	idList<procAreaNode_t> nodes;
 	int					   areaCount = 0;
+	int					   treeDepth = 0;
 };
 
 // Input must be a native dmap text PROC. Compare its stored CRC with the

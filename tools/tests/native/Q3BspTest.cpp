@@ -767,6 +767,101 @@ static void TestProcAreas( ) {
 		   "native dmap single-leaf sentinel did not resolve to area zero" );
 }
 
+static void TestProcVolume( ) {
+	idList<procAreaNode_t> nodes;
+	nodes.SetNum( 2 );
+	const procAreaNode_t enter = { { 1, 0, 0, 0.5f }, { 1, -1 } };
+	const procAreaNode_t leave = { { 1, 0, 0, -0.5f }, { -1, -2 } };
+	nodes[ 0 ]				   = enter;
+	nodes[ 1 ]				   = leave;
+	bspSettings_t		 limits;
+	procAreaDiagnostic_t diagnostic;
+	uint64_t			 work = 100000;
+	procAreaView_t		 view;
+	Check( view.Adopt( nodes, 2, limits, work, diagnostic ), "native PROC slab did not load" );
+
+	const double   start[ 3 ]	 = { -2, 0, 0 };
+	const double   end[ 3 ]		 = { 2, 0, 0 };
+	const double   boundary[ 3 ] = { -0.5, 0, 0 };
+	procAreaExit_t exit;
+	Check( view.FirstExit( start, end, 0, limits, work, exit, diagnostic ) && exit.hit && exit.area == 1 &&
+			   exit.fraction == 0.375 && exit.normal[ 0 ] == 1 && exit.point[ 0 ] == -0.5,
+		   "forward PROC segment did not return the first foreign span" );
+	Check( view.FirstExit( end, start, 0, limits, work, exit, diagnostic ) && exit.hit && exit.area == 1 &&
+			   exit.fraction == 0.375 && exit.normal[ 0 ] == -1 && exit.point[ 0 ] == 0.5,
+		   "reverse PROC segment did not preserve the closest exit and oriented normal" );
+	Check( view.FirstExit( start, boundary, 0, limits, work, exit, diagnostic ) && !exit.hit,
+		   "touching a native split at the end of a segment counted as an exit" );
+	Check( view.FirstExit( boundary, end, 0, limits, work, exit, diagnostic ) && exit.hit && exit.fraction == 0 &&
+			   exit.normal[ 0 ] == 1,
+		   "leaving the native split at the segment origin lost its normal" );
+	Check( !view.FirstExit( start, end, 1, limits, work, exit, diagnostic ) && diagnostic.error == PROC_AREA_BAD_QUERY,
+		   "PROC segment accepted an anchor in a different area" );
+
+	double corners[ 8 ][ 3 ] = { { -2, -1, -1 }, { -2, -1, 1 }, { -2, 1, -1 }, { -2, 1, 1 },
+								 { 2, -2, -2 },	 { 2, -2, 2 },	{ 2, 2, -2 },  { 2, 2, 2 } };
+	for ( int i = 0; i < 8; ++i ) {
+		Check( view.AreaAt( corners[ i ] ) == 0, "slab fixture needs all corners in its owner" );
+	}
+	procAreaContainment_t volume;
+	Check( view.ContainsFrustum( corners, 0, limits, work, volume, diagnostic ) && !volume.contained &&
+			   volume.area == 1 && volume.point[ 0 ] > -0.5 && volume.point[ 0 ] < 0.5 &&
+			   view.AreaAt( volume.point ) == 1,
+		   "corner-only containment missed a foreign slab through the frustum" );
+	for ( int i = 4; i < 8; ++i ) {
+		corners[ i ][ 0 ] = -0.5;
+	}
+	Check( view.ContainsFrustum( corners, 0, limits, work, volume, diagnostic ) && volume.contained,
+		   "touching a foreign area at a shared face rejected an otherwise contained frustum" );
+	for ( int i = 0; i < 4; ++i ) {
+		corners[ i ][ 1 ] = 0;
+		corners[ i ][ 2 ] = 0;
+	}
+	Check( view.ContainsFrustum( corners, 0, limits, work, volume, diagnostic ) && volume.contained,
+		   "native spotlight with a collapsed near cap was rejected" );
+	corners[ 7 ][ 0 ] = -1;
+	Check( !view.ContainsFrustum( corners, 0, limits, work, volume, diagnostic ) &&
+			   diagnostic.error == PROC_AREA_BAD_QUERY,
+		   "malformed nonplanar frustum was accepted" );
+	corners[ 7 ][ 0 ] = -0.5;
+
+	nodes.SetNum( 2 );
+	nodes[ 0 ]				 = enter;
+	nodes[ 1 ]				 = leave;
+	nodes[ 1 ].children[ 1 ] = 0;
+	Check( view.Adopt( nodes, 1, limits, work, diagnostic ), "native PROC solid slab did not load" );
+	Check( view.FirstExit( start, end, 0, limits, work, exit, diagnostic ) && exit.hit &&
+			   exit.area == procAreaView_t::SOLID && exit.fraction == 0.375,
+		   "native PROC segment treated solid as owner" );
+	for ( int i = 4; i < 8; ++i ) {
+		corners[ i ][ 0 ] = 2;
+	}
+	Check( view.ContainsFrustum( corners, 0, limits, work, volume, diagnostic ) && !volume.contained &&
+			   volume.area == procAreaView_t::SOLID,
+		   "native PROC frustum treated solid as owner" );
+	limits.memoryLimit = 1;
+	Check( !view.FirstExit( start, end, 0, limits, work, exit, diagnostic ) &&
+			   diagnostic.error == PROC_AREA_MEMORY_LIMIT,
+		   "native PROC segment ignored memory budget" );
+	Check( !view.ContainsFrustum( corners, 0, limits, work, volume, diagnostic ) &&
+			   diagnostic.error == PROC_AREA_MEMORY_LIMIT,
+		   "native PROC containment ignored memory budget" );
+	limits = bspSettings_t( );
+	work   = 0;
+	Check( !view.FirstExit( start, end, 0, limits, work, exit, diagnostic ) && diagnostic.error == PROC_AREA_WORK_LIMIT,
+		   "native PROC segment ignored work budget" );
+	Check( !view.ContainsFrustum( corners, 0, limits, work, volume, diagnostic ) &&
+			   diagnostic.error == PROC_AREA_WORK_LIMIT,
+		   "native PROC containment ignored work budget" );
+	int cancelAfter	 = 1;
+	limits.cancelled = Cancel;
+	limits.context	 = &cancelAfter;
+	work			 = 1000;
+	Check( !view.ContainsFrustum( corners, 0, limits, work, volume, diagnostic ) &&
+			   diagnostic.error == PROC_AREA_CANCELLED,
+		   "native PROC containment ignored cancellation" );
+}
+
 
 static void TestWorldRay( ) {
 	fixture_t	   fixture;
@@ -1996,6 +2091,7 @@ int main( int argc, char **argv ) {
 	TestLwoMaterialIdentity( );
 	TestCollisionMap( );
 	TestProcAreas( );
+	TestProcVolume( );
 	TestWorldRay( );
 	TestStructuralMap( );
 	TestEntities( );
