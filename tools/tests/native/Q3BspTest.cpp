@@ -1983,6 +1983,48 @@ static void TestIcarusYaw( ) {
 		   "ICARUS accepted a partially numeric lock angle" );
 }
 
+static void TestIcarusActorFlags( ) {
+	unsigned char bytes[ 256 ]		= { 73, 66, 73, 0, 195, 245, 200, 63 };
+	const char	 *fields[]			= { "SET_LEADER", "SET_LEADER", "SET_IGNOREENEMIES", "SET_IGNOREENEMIES" };
+	const char	 *values[]			= { "NULL", "none", "true", "false" };
+	int			  offset			= 8;
+	int			  leaderValueOffset = 0;
+	for ( int i = 0; i < 4; ++i ) {
+		PutInt( bytes + offset, 26 );
+		PutInt( bytes + offset + 4, 2 );
+		offset += 9;
+		const char *members[] = { fields[ i ], values[ i ] };
+		for ( int member = 0; member < 2; ++member ) {
+			const int length = int( strlen( members[ member ] ) ) + 1;
+			PutInt( bytes + offset, 4 );
+			PutInt( bytes + offset + 4, length );
+			memcpy( bytes + offset + 8, members[ member ], length );
+			if ( i == 0 && member == 1 ) {
+				leaderValueOffset = offset + 8;
+			}
+			offset += 8 + length;
+		}
+	}
+	icarusView_t		view;
+	icarusTranslation_t translation;
+	testFile_t			output;
+	Check( view.Open( bytes, offset ) && WriteIcarusScript( view, "actor_flags", &output, translation ) &&
+			   translation.instructions == 4,
+		   "ICARUS leader clearing and enemy-ignore flags did not translate" );
+	output.bytes.Append( 0 );
+	const char *script = reinterpret_cast<const char *>( output.bytes.Ptr( ) );
+	const char *leader = strstr( script, "owner.jkxSetActor( \"SET_LEADER\", 0 )" );
+	Check( leader != NULL && strstr( leader + 1, "owner.jkxSetActor( \"SET_LEADER\", 0 )" ) != NULL &&
+			   strstr( script, "owner.jkxSetActor( \"SET_IGNOREENEMIES\", 1 )" ) != NULL &&
+			   strstr( script, "owner.jkxSetActor( \"SET_IGNOREENEMIES\", 0 )" ) != NULL,
+		   "ICARUS actor flag mapping changed" );
+	memcpy( bytes + leaderValueOffset, "kyle", 4 );
+	testFile_t invalid;
+	Check( view.Open( bytes, offset ) && !WriteIcarusScript( view, "actor_flags", &invalid, translation ) &&
+			   translation.offset == 8,
+		   "ICARUS silently accepted an unsupported named leader" );
+}
+
 static bool TestIcarusVoiceSample( const char *sample, int, bool attenuated, char ( &path )[ 128 ], void *context ) {
 	int &calls = *static_cast<int *>( context );
 	++calls;
@@ -2393,6 +2435,7 @@ int main( int argc, char **argv ) {
 	TestGlaView( );
 	TestIcarusView( );
 	TestIcarusYaw( );
+	TestIcarusActorFlags( );
 	TestIcarusAttenuatedVoice( );
 	TestValidAndRetainedLighting( );
 	TestMalformedDirectory( );

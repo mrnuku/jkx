@@ -503,6 +503,11 @@ static bool FormatActorSet( const icarusView_t &script, const icarusInstruction_
 				return false;
 			}
 			value = 0;
+		} else if ( AsciiEqual( field, "set_leader" ) ) {
+			if ( !AsciiEqual( text, "null" ) && !AsciiEqual( text, "none" ) ) {
+				return false;
+			}
+			value = 0;
 		} else if ( AsciiEqual( field, "set_behavior_state" ) ) {
 			if ( !AsciiEqual( text, "bs_default" ) ) {
 				return false;
@@ -511,8 +516,9 @@ static bool FormatActorSet( const icarusView_t &script, const icarusInstruction_
 		} else {
 			if ( !AsciiEqual( field, "set_running" ) && !AsciiEqual( field, "set_walking" ) &&
 				 !AsciiEqual( field, "set_look_for_enemies" ) && !AsciiEqual( field, "set_chase_enemies" ) &&
-				 !AsciiEqual( field, "set_dontfire" ) && !AsciiEqual( field, "set_ignorealerts" ) &&
-				 !AsciiEqual( field, "set_no_combat_talk" ) && !AsciiEqual( field, "set_morelight" ) ) {
+				 !AsciiEqual( field, "set_dontfire" ) && !AsciiEqual( field, "set_ignoreenemies" ) &&
+				 !AsciiEqual( field, "set_ignorealerts" ) && !AsciiEqual( field, "set_no_combat_talk" ) &&
+				 !AsciiEqual( field, "set_morelight" ) ) {
 				return false;
 			}
 			if ( !AsciiEqual( text, "true" ) && !AsciiEqual( text, "false" ) ) {

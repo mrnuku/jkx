@@ -1083,6 +1083,8 @@ void idAI::Event_JKXSetActor( const char *field, float value ) {
 				TurnToward( value );
 			}
 		}
+	} else if ( idStr::Icmp( field, "SET_LEADER" ) == 0 && value == 0.0f ) {
+		SetLeader( NULL );
 	} else if ( idStr::Icmp( field, "SET_WEAPON" ) == 0 && value == 0.0f ) {
 		if ( !spawnArgs.GetBool( "jkx_weapon_none" ) ) {
 			spawnArgs.SetBool( "jkx_weapon_none", true );
@@ -1126,6 +1128,9 @@ void idAI::Event_JKXSetActor( const char *field, float value ) {
 		} else if ( idStr::Icmp( field, "SET_LOOK_FOR_ENEMIES" ) == 0 ) {
 			combat.fl.ignoreEnemies = !enabled;
 			combat.fl.aware			= enabled;
+			ForceTacticalUpdate( );
+		} else if ( idStr::Icmp( field, "SET_IGNOREENEMIES" ) == 0 ) {
+			combat.fl.ignoreEnemies = enabled;
 			ForceTacticalUpdate( );
 		} else if ( idStr::Icmp( field, "SET_CHASE_ENEMIES" ) == 0 ) {
 			spawnArgs.SetBool( "jkx_no_enemy_chase", !enabled );
