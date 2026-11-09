@@ -2398,8 +2398,15 @@ area meshes are outside the current import path.
   waypoints. The adjacent neutral turrets (1511 and 1512) now export
   enabled with the authored origin, heading and 1,024-unit range. The
   native neutral policy protects neither combat team. Native and retail
-  export fixtures passed. Live activation through `deadmenrunning`, pain
-  behavior and target selection in this encounter remain unqualified.
+  export fixtures passed. In the AAS-enabled Release retail scene, Kyle
+  opened the pod doors and then walked north into trigger 201 from a
+  diagnostic position. `deadmenrunning` started each guard callback once.
+  Guards 1012 and 1013 reached `nav_turret_death1` and `nav_turret_death2`.
+  Both neutral turrets started enabled. Turret 1511 fired 13 bolts during
+  the probe, and guard health fell from 30/30 to 5/0. The log did not
+  identify individual damage sources. Turret 1512 did not fire at the
+  sampled positions. Independent pain activation and a continuous route
+  through the encounter remain open.
   The installed crystal scripts translate their authored -128 and -64 unit
   offsets and switch the runner from disabled to its alternate callback.
   An isolated Release fixture verified disabled input, delayed rearming and
