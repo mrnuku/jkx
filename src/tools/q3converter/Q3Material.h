@@ -103,6 +103,7 @@ struct materialStage_t {
 	float				  frameRate										= 0;
 	bool				  animated										= false;
 	bool				  oneShot										= false;
+	bool				  video											= false;
 	const char *FrameImage( int frame ) const;
 
 	materialBlend_t blend				  = MATERIAL_OPAQUE;
