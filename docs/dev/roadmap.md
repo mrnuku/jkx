@@ -2417,8 +2417,15 @@ area meshes are outside the current import path.
   source order. The shell uses an ambient pass as an approximation of Raven's
   model lighting. Release exported the retail MD3 with 260 vertices and 217
   triangles, and the native parser accepted all seven material stages. Native
-  fixtures passed for frame selection and map emission. In-map startup and
-  shutdown visuals remain to be checked. Two other reported references,
+  fixtures passed for frame selection and map emission. The Release retail
+  scene exported all 14 entities with their source aliases and bounds and
+  compiled with `shadowOpt 1` without leaking. In the isolated gameplay run,
+  startup set all 14 generators to manual frame 0. After diagnostic placement,
+  normal Use on source switch 234 set `gen1`–`gen11` to frame 1 and left the
+  three `real_gen` models on frame 0. Matched 1080p captures show the blue
+  lighting detail dimming while the metal housings stay visible. This checks
+  the switch and its presentation without qualifying the approach route.
+  Two other reported references,
   `cinematic_officer6` and `between_kyle_jan_focus`, have no retail receivers.
   Only officers 1–5 are placed, and the missing focus marker's camera group is
   never followed by the retail finale script.
