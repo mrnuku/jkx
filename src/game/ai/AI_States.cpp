@@ -2015,6 +2015,10 @@ Filters out tactical types from the given available list.
 ================
 */
 int idAI::FilterTactical ( int availableTactical ) {
+	if ( spawnArgs.GetBool( "jkx_no_enemy_chase" ) ) {
+		availableTactical &=
+			~( AITACTICAL_MELEE_BIT | AITACTICAL_RANGED_BITS | AITACTICAL_COVER_BITS | AITACTICAL_HIDE_BIT );
+	}
 	// No passive if we are agressive
 	if ( enemy.ent || combat.fl.aware ) {
 		availableTactical &= ~(AITACTICAL_PASSIVE_BIT);

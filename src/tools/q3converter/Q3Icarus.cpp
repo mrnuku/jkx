@@ -390,6 +390,54 @@ static bool FormatFloatVariable( const icarusView_t &script, const icarusInstruc
 	return true;
 }
 
+static bool FormatActorSet( const icarusView_t &script, const icarusInstruction_t &instruction, const char *field,
+							char ( &line )[ 384 ], bool taskBody ) {
+	if ( field == NULL || instruction.memberCount != 2 ) {
+		return false;
+	}
+	icarusMember_t operand;
+	if ( !script.ReadMember( instruction, 1, operand ) ) {
+		return false;
+	}
+	int value;
+	if ( AsciiEqual( field, "set_health" ) ) {
+		if ( operand.type != 6 ) {
+			return false;
+		}
+		const uint32_t bits = ReadU32( operand.data );
+		float		   authored;
+		memcpy( &authored, &bits, sizeof( authored ) );
+		if ( !( authored >= 1.0f && authored <= 100000.0f ) ) {
+			return false;
+		}
+		value = int( authored );
+	} else {
+		const char *text = operand.Text( );
+		if ( text == NULL ) {
+			return false;
+		}
+		if ( AsciiEqual( field, "set_behavior_state" ) ) {
+			if ( !AsciiEqual( text, "bs_default" ) ) {
+				return false;
+			}
+			value = 1;
+		} else {
+			if ( !AsciiEqual( field, "set_running" ) && !AsciiEqual( field, "set_walking" ) &&
+				 !AsciiEqual( field, "set_look_for_enemies" ) && !AsciiEqual( field, "set_chase_enemies" ) &&
+				 !AsciiEqual( field, "set_dontfire" ) ) {
+				return false;
+			}
+			if ( !AsciiEqual( text, "true" ) && !AsciiEqual( text, "false" ) ) {
+				return false;
+			}
+			value = AsciiEqual( text, "true" ) ? 1 : 0;
+		}
+	}
+	idStr::snPrintf( line, sizeof( line ), "\tif ( !owner.jkxSetActor( \"%s\", %d ) ) { return%s; }\n", field, value,
+					 taskBody ? " 0" : "" );
+	return true;
+}
+
 static bool FormatFloatCondition( const icarusView_t &script, const icarusInstruction_t &instruction,
 								  char ( &line )[ 384 ], bool							 taskBody ) {
 	icarusMember_t args[ 5 ];
@@ -543,8 +591,9 @@ static bool WriteIcarusBody( const icarusView_t &script, const char *stem, idFil
 		} else if ( instruction.opcode == ICARUS_SET || instruction.opcode == ICARUS_DECLARE ||
 					instruction.opcode == ICARUS_FREE ) {
 			icarusMember_t field;
-			const bool	   navGoal = instruction.opcode == ICARUS_SET && script.ReadMember( instruction, 0, field ) &&
-									 field.Text( ) != NULL && AsciiEqual( field.Text( ), "set_navgoal" );
+			const char	  *fieldName =
+				instruction.opcode == ICARUS_SET && script.ReadMember( instruction, 0, field ) ? field.Text( ) : NULL;
+			const bool navGoal = fieldName != NULL && AsciiEqual( fieldName, "set_navgoal" );
 			if ( navGoal ) {
 				icarusMember_t goal;
 				if ( instruction.memberCount != 2 || !script.ReadMember( instruction, 1, goal ) ||
@@ -554,7 +603,8 @@ static bool WriteIcarusBody( const icarusView_t &script, const char *stem, idFil
 				idStr::snPrintf( line, sizeof( line ),
 								 "\tif ( !jkxIcarusWaitForNavGoal( owner, \"%s\" ) ) { return%s; }\n", goal.Text( ),
 								 taskBody ? " 0" : "" );
-			} else if ( !FormatFloatVariable( script, instruction, line, taskBody ) ) {
+			} else if ( !FormatActorSet( script, instruction, fieldName, line, taskBody ) &&
+						!FormatFloatVariable( script, instruction, line, taskBody ) ) {
 				return false;
 			}
 		} else if ( instruction.opcode == 20 && sound != NULL ) {
@@ -636,7 +686,9 @@ bool WriteIcarusScript( const icarusView_t &script, const char *stem, idFile *fi
 					   "#ifndef JKX_NATIVE_FLOAT_VAR_EVENT\n#define JKX_NATIVE_FLOAT_VAR_EVENT\n"
 					   "scriptEvent float jkxFloatVar( string name, float operation, float value );\n"
 					   "scriptEvent float jkxGetFloatVar( string name );\n"
-					   "scriptEvent float jkxTestFloatVar( string name, float comparison, float value );\n#endif\n",
+					   "scriptEvent float jkxTestFloatVar( string name, float comparison, float value );\n#endif\n"
+					   "#ifndef JKX_NATIVE_ACTOR_SET_EVENT\n#define JKX_NATIVE_ACTOR_SET_EVENT\n"
+					   "scriptEvent float jkxSetActor( string field, float value );\n#endif\n",
 					   result ) ) {
 		return false;
 	}

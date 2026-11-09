@@ -33,6 +33,7 @@ const idEventDef EV_JKXRemove( "jkxRemove", "ss" );
 const idEventDef EV_JKXFloatVar( "jkxFloatVar", "sdf", 'd' );
 const idEventDef EV_JKXGetFloatVar( "jkxGetFloatVar", "s", 'f' );
 const idEventDef EV_JKXTestFloatVar( "jkxTestFloatVar", "sdf", 'd' );
+const idEventDef AI_JKXSetActor( "jkxSetActor", "sf", 'd' );
 const idEventDef AI_JKXStartNavGoal( "jkxStartNavGoal", "s", 'd' );
 const idEventDef AI_JKXNavGoalStatus( "jkxNavGoalStatus", "s", 'd' );
 const idEventDef EV_JKXAffect( "jkxAffect", "sss" );
@@ -145,6 +146,7 @@ ABSTRACT_DECLARATION( idClass, idEntity )
 	EVENT( EV_JKXTestFloatVar, idEntity::Event_JKXTestFloatVar )
 	EVENT( EV_JKXAffect, idEntity::Event_JKXAffect )
 	EVENT( AI_JKXStartNavGoal, idEntity::Event_JKXNavGoalUnsupported )
+	EVENT( AI_JKXSetActor, idEntity::Event_JKXSetActorUnsupported )
 	EVENT( AI_JKXNavGoalStatus, idEntity::Event_JKXNavGoalUnsupported )
 	EVENT( EV_NumTargets,			idEntity::Event_NumTargets )
 	EVENT( EV_GetTarget,			idEntity::Event_GetTarget )
@@ -5646,6 +5648,11 @@ void idEntity::Event_JKXTestFloatVar( const char *name, int comparison, float va
 			idThread::ReturnInt( -1 );
 			break;
 	}
+}
+
+void idEntity::Event_JKXSetActorUnsupported( const char *field, float value ) {
+	gameLocal.Warning( "JKX_ACTOR_SET_REQUIRES_AI %s: '%s'", GetName( ), field );
+	idThread::ReturnInt( 0 );
 }
 
 void idEntity::Event_JKXNavGoalUnsupported( const char *goalName ) {

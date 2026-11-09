@@ -153,6 +153,7 @@ CLASS_DECLARATION( idActor, idAI )
 
 	// Scripted sequences
 	EVENT( AI_JKXStartNavGoal, idAI::Event_JKXStartNavGoal )
+	EVENT( AI_JKXSetActor, idAI::Event_JKXSetActor )
 	EVENT( AI_JKXNavGoalStatus, idAI::Event_JKXNavGoalStatus )
 	EVENT( AI_ScriptedMove,						idAI::Event_ScriptedMove )
 	EVENT( AI_ScriptedFace,						idAI::Event_ScriptedFace )
@@ -937,6 +938,60 @@ void idAI::Event_GetReachableEntityPosition( idEntity *ent ) {
 	}
 
 	idThread::ReturnVector( pos );
+}
+
+void idAI::Event_JKXSetActor( const char *field, float value ) {
+	if ( gameLocal.world == NULL || gameLocal.isMultiplayer || aifl.dead ||
+		 idStr::Icmp( gameLocal.world->spawnArgs.GetString( "jkx_title" ), "jk2" ) != 0 ) {
+		idThread::ReturnInt( 0 );
+		return;
+	}
+	if ( idStr::Icmp( field, "SET_HEALTH" ) == 0 ) {
+		if ( !( value >= 1 && value <= 100000 ) ) {
+			idThread::ReturnInt( 0 );
+			return;
+		}
+		Event_SetHealth( value );
+	} else {
+		if ( value != 0.0f && value != 1.0f ) {
+			idThread::ReturnInt( 0 );
+			return;
+		}
+		const bool enabled = value == 1.0f;
+		if ( idStr::Icmp( field, "SET_RUNNING" ) == 0 ) {
+			move.fl.noWalk = enabled;
+			if ( enabled ) {
+				move.fl.noRun = false;
+			}
+		} else if ( idStr::Icmp( field, "SET_WALKING" ) == 0 ) {
+			move.fl.noRun = enabled;
+			if ( enabled ) {
+				move.fl.noWalk = false;
+			}
+		} else if ( idStr::Icmp( field, "SET_LOOK_FOR_ENEMIES" ) == 0 ) {
+			combat.fl.ignoreEnemies = !enabled;
+			combat.fl.aware			= enabled;
+			ForceTacticalUpdate( );
+		} else if ( idStr::Icmp( field, "SET_CHASE_ENEMIES" ) == 0 ) {
+			spawnArgs.SetBool( "jkx_no_enemy_chase", !enabled );
+			if ( !enabled && move.moveCommand == MOVE_TO_ENEMY ) {
+				StopMove( MOVE_STATUS_DONE );
+			}
+			ForceTacticalUpdate( );
+		} else if ( idStr::Icmp( field, "SET_DONTFIRE" ) == 0 ) {
+			spawnArgs.SetBool( "jkx_no_ranged_fire", enabled );
+		} else if ( idStr::Icmp( field, "SET_BEHAVIOR_STATE" ) == 0 && enabled ) {
+			// Release the authored cinematic hold without changing the engine's cinematic tick policy.
+			spawnArgs.SetBool( "passive", false );
+			WakeUp( );
+			ForceTacticalUpdate( );
+		} else {
+			gameLocal.Warning( "JKX_ACTOR_SET_UNSUPPORTED %s: '%s'", GetName( ), field );
+			idThread::ReturnInt( 0 );
+			return;
+		}
+	}
+	idThread::ReturnInt( 1 );
 }
 
 idEntity *idAI::FindJKXNavGoal( const char *goalName ) const {

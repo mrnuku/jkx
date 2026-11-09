@@ -343,7 +343,13 @@ def main() -> int:
                   + struct.pack("<IIf", 6, 4, 56))
         end = struct.pack("<IIB", 25, 0, 0)
         archive.writestr("scripts/fixture/navgoal.ibi", b"IBI\0" + struct.pack("<f", 1.57)
-                         + affect + string_block(41, "go") + string_block(26, "SET_NAVGOAL", "leave_lift")
+                         + affect + string_block(26, "SET_BEHAVIOR_STATE", "BS_DEFAULT")
+                         + string_block(26, "SET_WALKING", "false") + string_block(26, "SET_RUNNING", "true")
+                         + string_block(26, "SET_LOOK_FOR_ENEMIES", "true")
+                         + string_block(26, "SET_CHASE_ENEMIES", "false") + string_block(26, "SET_DONTFIRE", "true")
+                         + struct.pack("<IIB", 26, 2, 0) + string_block(26, "SET_HEALTH")[9:]
+                         + struct.pack("<IIf", 6, 4, 78)
+                         + string_block(41, "go") + string_block(26, "SET_NAVGOAL", "leave_lift")
                          + string_block(29, "JKX_ICARUS_NAVGOAL_ARRIVED") + end
                          + string_block(42, "go") + string_block(23, "go")
                          + string_block(29, "JKX_ICARUS_NAVGOAL_JOINED") + end)
@@ -903,6 +909,10 @@ void main() {{
         sys.println("JKX_NAVGOAL_ARRIVAL");
     }}
     sys.wait(0.2);
+    if (npc.getHealth() == 78 && npc.getKey("jkx_no_enemy_chase") == "1" &&
+        npc.getKey("jkx_no_ranged_fire") == "1") {{
+        sys.println("JKX_ICARUS_ACTOR_SET_APPLIED");
+    }}
     npc.setOrigin('80 -64 3');
     entity jkxRoutedActor = sys.getEntity("jkx_fixture_routed_actor");
     float jkxRouteStatus = jkxRoutedActor.jkxStartNavGoal("leave_lift");
@@ -954,6 +964,8 @@ void main() {{
     route_events = ("JKX_NAVGOAL_ROUTE_STARTED", "JKX_NAVGOAL_ROUTE_ARRIVED")
     if [line for line in lines if line in route_events] != list(route_events):
         raise AssertionError("The native actor did not walk its compiled AAS route to the Raven navgoal")
+    if "JKX_ICARUS_ACTOR_SET_APPLIED" not in lines:
+        raise AssertionError("Translated actor state did not apply native health and combat controls")
     nav_events = ("JKX_ICARUS_NAVGOAL_RETRY", "JKX_ICARUS_NAVGOAL_ARRIVED", "JKX_ICARUS_NAVGOAL_JOINED")
     if [line for line in lines if line in nav_events] != list(nav_events):
         raise AssertionError("Translated navgoal resumed a failed task or missed the successful join")

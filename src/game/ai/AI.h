@@ -1206,6 +1206,7 @@ private:
 
 	idEntity *FindJKXNavGoal( const char *goalName ) const;
 	bool ReachedJKXNavGoal( const idEntity &goal ) const;
+	void Event_JKXSetActor( const char *field, float value );
 	void Event_JKXStartNavGoal( const char *goalName );
 	void Event_JKXNavGoalStatus( const char *goalName );
 	void					Event_ScriptedMove					( idEntity* destEnt, float minDist, bool endWithIdle );

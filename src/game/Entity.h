@@ -19,6 +19,7 @@ extern const idEventDef EV_Use;
 extern const idEventDef EV_Activate;
 extern const idEventDef EV_ActivateTargets;
 extern const idEventDef AI_JKXStartNavGoal;
+extern const idEventDef AI_JKXSetActor;
 extern const idEventDef AI_JKXNavGoalStatus;
 extern const idEventDef EV_Hide;
 extern const idEventDef EV_Show;
@@ -627,6 +628,7 @@ protected:
 	void					Event_ActivateTargets( idEntity *activator );
 	void Event_JKXUse( const char *target, const char *source );
 	void Event_JKXRemove( const char *target, const char *source );
+	void Event_JKXSetActorUnsupported( const char *field, float value );
 	void Event_JKXNavGoalUnsupported( const char *goalName );
 	void Event_JKXFloatVar( const char *name, int operation, float value );
 	void Event_JKXGetFloatVar( const char *name );

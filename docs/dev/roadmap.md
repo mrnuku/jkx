@@ -1913,7 +1913,13 @@ profiles where appropriate; no wholesale merge or unmeasured lighting reset.
   uses this float form. Literal IF/ELSE now tests a float GET against
   a literal, including the equality checks on base_alerted. An undeclared
   variable stops the translated sequence. Save/reload qualification,
-  general asynchronous joins and Jan's remaining AI operations remain open.
+  and general asynchronous joins remain open. The lift approach actor
+  settings now map to SDK default behavior, walk/run, awareness,
+  chase, ranged-fire and health controls. Default behavior releases
+  the cinematic passive hold, and chase suppression leaves authored
+  navgoal movement enabled.
+  The retail enter_lift callback now translates all 18 emitted
+  operations. Its normal activation and route remain unqualified.
   A fresh Post export with jk2-runners compiled with shadowOpt 1 and
   bound both retail lift trigger scripts. In an isolated Release smoke,
   Kyle was positioned at (728, -480, 4) on the platform and the test
