@@ -1905,9 +1905,10 @@ profiles where appropriate; no wholesale merge or unmeasured lighting reset.
   the Release build moved the lift down 636 units to its authored stop.
   The translator binds a local literal ICARUS task followed by an
   adjacent matching DO and WAIT to a native function on the caller
-  thread. Standalone DO and general asynchronous joins remain
-  unsupported. Jan leaving the lift still requires authored AI
-  state and navigation operations.
+  thread. A standalone DO also admits a single voice cue without
+  blocking the caller, as used before Jan walks onto the lift.
+  General asynchronous task joins, script variables and Jan's remaining
+  authored AI state operations remain open.
   A fresh Post export with jk2-runners compiled with shadowOpt 1 and
   bound both retail lift trigger scripts. In an isolated Release smoke,
   Kyle was positioned at (728, -480, 4) on the platform and the test
