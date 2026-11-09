@@ -1,4 +1,5 @@
 #include "Q3Lights.h"
+#include "Q3Geometry.h"
 #include <float.h>
 #include <math.h>
 
@@ -119,6 +120,98 @@ bool DecodeAmbientLight( const entityView_t &source, const bspModel_t &world, am
 	}
 	light.present = true;
 	out			  = light;
+	return true;
+}
+
+int PointTrimSegments( const pointTrimSettings_t &settings ) {
+	if ( !( settings.spacing > 0 && settings.spacing <= FLT_MAX && settings.referenceDepth > 0 &&
+			settings.referenceDepth <= FLT_MAX ) ) {
+		return 0;
+	}
+	const double segments = ceil( 2 * settings.referenceDepth / settings.spacing );
+	return segments <= 51 ? ( segments >= 1 ? int( segments ) : 1 ) : 0;
+}
+
+bool TrimPointLight( const bspView_t &bsp, const bspModel_t &world, const retainedLight_t &light,
+					 const pointTrimSettings_t &settings, const bspSettings_t &limits, uint64_t &remainingWork,
+					 pointLightBounds_t &out ) {
+	out				   = pointLightBounds_t( );
+	const int segments = PointTrimSegments( settings );
+	if ( segments == 0 || !( light.nativeRadius > 0 && light.nativeRadius <= 4096 ) ) {
+		return false;
+	}
+	if ( light.protectedSource || light.targetEntity >= 0 || light.zeroContribution ) {
+		return true;
+	}
+	const double	   start[ 3 ]	= { light.origin[ 0 ], light.origin[ 1 ], light.origin[ 2 ] };
+	const double	   original		= light.nativeRadius;
+	double			   minimum[ 3 ] = { };
+	double			   maximum[ 3 ] = { };
+	pointLightBounds_t result;
+	for ( int face = 0; face < 6; ++face ) {
+		const int	 axis	  = face / 2;
+		const int	 u		  = ( axis + 1 ) % 3;
+		const int	 v		  = ( axis + 2 ) % 3;
+		const double sign	  = ( face & 1 ) != 0 ? 1 : -1;
+		int			 hits	  = 0;
+		int			 misses	  = 0;
+		double		 nearest  = original;
+		double		 furthest = 0;
+		int			 count	  = segments;
+		for ( int pass = 0; pass < 2; ++pass ) {
+			for ( int y = 0; y <= count; ++y ) {
+				for ( int x = 0; x <= count; ++x ) {
+					if ( pass == 1 && ( ( x | y ) & 1 ) == 0 ) {
+						continue;
+					}
+					double delta[ 3 ];
+					delta[ axis ]		  = sign * original;
+					delta[ u ]			  = ( 2.0 * x / count - 1 ) * original;
+					delta[ v ]			  = ( 2.0 * y / count - 1 ) * original;
+					const double end[ 3 ] = { start[ 0 ] + delta[ 0 ], start[ 1 ] + delta[ 1 ],
+											  start[ 2 ] + delta[ 2 ] };
+					worldRay_t	 hit;
+					if ( !TraceWorldRay( bsp, world, start, end, limits, remainingWork, hit ) ) {
+						return false;
+					}
+					++result.rays;
+					if ( hit.startSolid || hit.fraction <= 0.01 / original ) {
+						out.rays = result.rays;
+						return true;
+					}
+					if ( hit.brush < 0 ) {
+						result.escapedFaces |= 1 << face;
+						++misses;
+					} else {
+						const double depth = hit.fraction * original;
+						nearest			   = depth < nearest ? depth : nearest;
+						furthest		   = depth > furthest ? depth : furthest;
+						++hits;
+					}
+					for ( int component = 0; component < 3; ++component ) {
+						const double distance = delta[ component ] * hit.fraction;
+						minimum[ component ]  = distance < minimum[ component ] ? distance : minimum[ component ];
+						maximum[ component ]  = distance > maximum[ component ] ? distance : maximum[ component ];
+					}
+				}
+			}
+			if ( hits == 0 || ( misses == 0 && furthest - nearest <= fmax( 16, furthest * 0.2 ) ) ) {
+				break;
+			}
+			count *= 2;
+		}
+	}
+	for ( int axis = 0; axis < 3; ++axis ) {
+		const double lo =
+			( result.escapedFaces & ( 1 << ( axis * 2 ) ) ) != 0 ? -original : fmax( -original, minimum[ axis ] - 8 );
+		const double hi =
+			( result.escapedFaces & ( 2 << ( axis * 2 ) ) ) != 0 ? original : fmin( original, maximum[ axis ] + 8 );
+		result.radius[ axis ] = float( ( hi - lo ) * 0.5 );
+		result.origin[ axis ] = float( start[ axis ] + ( hi + lo ) * 0.5 );
+		result.center[ axis ] = light.origin[ axis ] - result.origin[ axis ];
+		result.trimmed		  = result.trimmed || lo > -original + 0.01 || hi < original - 0.01;
+	}
+	out = result;
 	return true;
 }
 

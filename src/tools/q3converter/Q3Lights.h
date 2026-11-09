@@ -23,6 +23,20 @@ struct sunLight_t {
 
 bool DecodeSunLight( const shaderView_t &source, int directive, const bspModel_t &world, sunLight_t &out );
 
+struct pointTrimSettings_t {
+	double spacing		  = 8;
+	double referenceDepth = 64;
+};
+
+struct pointLightBounds_t {
+	float origin[ 3 ]  = { };
+	float radius[ 3 ]  = { };
+	float center[ 3 ]  = { };
+	int	  rays		   = 0;
+	int	  escapedFaces = 0;
+	bool  trimmed	   = false;
+};
+
 enum lightError_t {
 	LIGHT_OK,
 	LIGHT_BAD_SOURCE,
@@ -63,6 +77,11 @@ struct lightSettings_t {
 	bspSettings_t limits;
 	int			  maximumLights = 65536;
 };
+
+int PointTrimSegments( const pointTrimSettings_t &settings );
+bool TrimPointLight( const bspView_t &bsp, const bspModel_t &world, const retainedLight_t &light,
+					 const pointTrimSettings_t &settings, const bspSettings_t &limits, uint64_t &remainingWork,
+					 pointLightBounds_t &out );
 
 struct lightDiagnostic_t {
 	lightError_t error		   = LIGHT_OK;

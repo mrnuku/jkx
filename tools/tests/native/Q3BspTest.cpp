@@ -722,7 +722,7 @@ static void TestWorldRay( ) {
 			const bool	   negative = ( side & 1 ) != 0;
 			unsigned char *plane	= planes + ( index + 1 ) * 16;
 			PutFloat( plane + ( side / 2 ) * 4, negative ? -1 : 1 );
-			PutFloat( plane + 12, side >= 2 ? 8 : ( negative ? -startX[ i ] : startX[ i ] + 10 ) );
+			PutFloat( plane + 12, side >= 2 ? 128 : ( negative ? -startX[ i ] : startX[ i ] + 10 ) );
 			PutInt( sides + index * 12, index + 1 );
 			PutInt( sides + index * 12 + 4, i < 2 ? i : 2 );
 			PutInt( sides + index * 12 + 8, -1 );
@@ -751,8 +751,8 @@ static void TestWorldRay( ) {
 	const double  inside[ 3 ]		= { 45, 0, 0 };
 	const double  end[ 3 ]			= { 80, 0, 0 };
 	const double  shortRay[ 3 ]		= { 36, 0, 0 };
-	const double  tangentStart[ 3 ] = { 0, 8, 0 };
-	const double  tangentEnd[ 3 ]	= { 80, 8, 0 };
+	const double  tangentStart[ 3 ] = { 0, 128, 0 };
+	const double  tangentEnd[ 3 ]	= { 80, 128, 0 };
 	bspSettings_t limits;
 	uint64_t	  work = 1024;
 	worldRay_t	  hit;
@@ -775,6 +775,27 @@ static void TestWorldRay( ) {
 	work			 = 1024;
 	Check( !TraceWorldRay( bsp, world, start, end, limits, work, hit ) && work == 1024,
 		   "world ray ignored cancellation" );
+
+	limits.cancelled = NULL;
+	work			 = 100000;
+	retainedLight_t		light;
+	pointTrimSettings_t settings;
+	settings.spacing = 32;
+	pointLightBounds_t bounds;
+	Check( TrimPointLight( bsp, world, light, settings, limits, work, bounds ) && bounds.trimmed &&
+			   bounds.radius[ 0 ] == 56 && bounds.radius[ 1 ] == 64 && bounds.radius[ 2 ] == 64 &&
+			   bounds.origin[ 0 ] == -8 && bounds.center[ 0 ] == 8 && ( bounds.escapedFaces & 2 ) == 0 &&
+			   ( bounds.escapedFaces & 1 ) != 0,
+		   "point trim lost the emitter offset, wall margin or escaped bound" );
+	light.protectedSource		= true;
+	const uint64_t previousWork = work;
+	Check( TrimPointLight( bsp, world, light, settings, limits, work, bounds ) && !bounds.trimmed && bounds.rays == 0 &&
+			   previousWork == work,
+		   "protected point light was traced or trimmed" );
+	light.protectedSource = false;
+	light.origin[ 0 ]	  = 45;
+	Check( TrimPointLight( bsp, world, light, settings, limits, work, bounds ) && !bounds.trimmed && bounds.rays == 1,
+		   "point trim accepted a start inside solid" );
 }
 
 static void TestCollisionMap( ) {

@@ -471,7 +471,7 @@ private:
 };
 } // namespace
 
-static bool WriteRetainedLight( mapWriter_t &out, const retainedLight_t &light ) {
+static bool WriteRetainedLight( mapWriter_t &out, const retainedLight_t &light, const pointLightBounds_t &bounds ) {
 	out.Text( "{\n\"classname\" \"light\"\n\"name\" \"q3_light_" );
 	out.Integer( light.sourceEntity );
 	out.Text( "\"\n\"q3_source_entity\" \"" );
@@ -479,7 +479,7 @@ static bool WriteRetainedLight( mapWriter_t &out, const retainedLight_t &light )
 	out.Text( "\"\n\"q3_light_style\" \"" );
 	out.Integer( light.style );
 	out.Text( "\"\n" );
-	out.VectorKey( "origin", light.origin );
+	out.VectorKey( "origin", bounds.trimmed ? bounds.origin : light.origin );
 	const float black[ 3 ] = { 0, 0, 0 };
 	out.VectorKey( "_color", light.subtractive ? black : light.timeZeroColor );
 	if ( light.subtractive ) {
@@ -493,7 +493,13 @@ static bool WriteRetainedLight( mapWriter_t &out, const retainedLight_t &light )
 	}
 	if ( light.targetEntity < 0 ) {
 		const float radius[ 3 ] = { light.nativeRadius, light.nativeRadius, light.nativeRadius };
-		out.VectorKey( "light_radius", radius );
+		out.VectorKey( "light_radius", bounds.trimmed ? bounds.radius : radius );
+		if ( bounds.trimmed ) {
+			out.VectorKey( "light_center", bounds.center );
+			out.Text( "\"q3_point_trim_escape_mask\" \"" );
+			out.Integer( bounds.escapedFaces );
+			out.Text( "\"\n" );
+		}
 	} else {
 		const float x		   = light.direction[ 0 ];
 		const float y		   = light.direction[ 1 ];
@@ -680,7 +686,24 @@ bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, cons
 	}
 	if ( settings.retainedLights != NULL ) {
 		for ( int i = 0; i < settings.retainedLights->Count( ); ++i ) {
-			if ( !Poll( settings, report ) || !WriteRetainedLight( out, *settings.retainedLights->Light( i ) ) ) {
+			if ( !Poll( settings, report ) ) {
+				return false;
+			}
+			const retainedLight_t &light = *settings.retainedLights->Light( i );
+			pointLightBounds_t	   bounds;
+			if ( settings.pointTrim != NULL ) {
+				uint64_t work = settings.geometry.limits.maximumReferences - report.references;
+				if ( !TrimPointLight( bsp, model, light, *settings.pointTrim, settings.geometry.limits, work,
+									  bounds ) ) {
+					report.error			 = MAP_GEOMETRY_ERROR;
+					report.failedLightEntity = light.sourceEntity;
+					return false;
+				}
+				report.references = settings.geometry.limits.maximumReferences - work;
+				report.pointRays += bounds.rays;
+				report.trimmedPointLights += bounds.trimmed ? 1 : 0;
+			}
+			if ( !WriteRetainedLight( out, light, bounds ) ) {
 				return false;
 			}
 			++report.retainedLights;
