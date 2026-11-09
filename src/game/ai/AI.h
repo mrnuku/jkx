@@ -1213,6 +1213,7 @@ private:
 	void Event_JKXSetActor( const char *field, float value );
 	void Event_JKXLookTarget( const char *target );
 	void Event_JKXSetEnemy( const char *target );
+	void Event_JKXSetUseScript( float selection );
 	void Event_JKXViewTarget( const char *target );
 	void Event_JKXWatchTarget( const char *target );
 	void Event_JKXSetLeader( const char *target );

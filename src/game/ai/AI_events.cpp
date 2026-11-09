@@ -165,6 +165,7 @@ CLASS_DECLARATION( idActor, idAI )
 	EVENT( AI_JKXSetActor, idAI::Event_JKXSetActor )
 	EVENT( AI_JKXLookTarget, idAI::Event_JKXLookTarget )
 	EVENT( AI_JKXSetEnemy, idAI::Event_JKXSetEnemy )
+	EVENT( EV_JKXSetUseScript, idAI::Event_JKXSetUseScript )
 	EVENT( AI_JKXViewTarget, idAI::Event_JKXViewTarget )
 	EVENT( AI_JKXWatchTarget, idAI::Event_JKXWatchTarget )
 	EVENT( AI_JKXSetLeader, idAI::Event_JKXSetLeader )
@@ -1134,6 +1135,16 @@ void idAI::Event_JKXSetLeader( const char *target ) {
 	}
 	SetLeader( destination );
 	idThread::ReturnInt( 1 );
+}
+
+void idAI::Event_JKXSetUseScript( float selection ) {
+	if ( selection != 0.0f || gameLocal.world == NULL || gameLocal.isMultiplayer ||
+		 idStr::Icmp( gameLocal.world->spawnArgs.GetString( "jkx_title" ), "jk2" ) != 0 ) {
+		idThread::ReturnFloat( 0.0f );
+		return;
+	}
+	spawnArgs.Delete( "jkx_actor_use_function" );
+	idThread::ReturnFloat( 1.0f );
 }
 
 void idAI::Event_JKXSetEnemy( const char *target ) {
