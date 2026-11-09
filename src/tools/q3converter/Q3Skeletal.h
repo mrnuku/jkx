@@ -101,7 +101,7 @@ struct ravenClip_t {
 bool ReadRavenClip( const unsigned char *data, int length, const char *name, int totalFrames, ravenClip_t &out );
 
 bool WriteMd5Anim( idFile &file, const glmView_t &mesh, const glaView_t &skeleton, int first, int count, int frameRate,
-				   const bspSettings_t &limits = bspSettings_t( ) );
+				   const bspSettings_t &limits = bspSettings_t( ), float rootSpeed = 0.0f );
 
 } // namespace q3converter
 
