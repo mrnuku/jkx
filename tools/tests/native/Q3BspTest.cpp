@@ -1587,6 +1587,24 @@ static void TestIcarusView( ) {
 	limits.context	 = &remaining;
 	Check( !view.Open( bytes, sizeof( bytes ), limits ) && view.Error( ) == ICARUS_CANCELLED,
 		   "ICARUS cancellation ignored" );
+
+	const unsigned char simple[] = {
+		73,	 66, 73,  0,   195, 245, 200, 63, 30, 0, 0, 0, 1, 0, 0, 0, 0, 4, 0, 0, 0, 11, 0, 0, 0, 109, 111, 117, 115,
+		101, 95, 100, 111, 111, 114, 0,	  23, 0,  0, 0, 1, 0, 0, 0, 0, 6, 0, 0, 0, 4, 0,  0, 0, 0, 64,	156, 68 };
+	icarusTranslation_t translation;
+	testFile_t			nativeScript;
+	Check( view.Open( simple, sizeof( simple ) ) && WriteIcarusScript( view, "simple", nativeScript, translation ) &&
+			   translation.instructions == 2,
+		   "supported ICARUS script could not translate" );
+	nativeScript.bytes.Append( 0 );
+	const char *text = reinterpret_cast<const char *>( nativeScript.bytes.Ptr( ) );
+	Check( strstr( text, "owner.jkxUse( \"mouse_door\", \"simple:8\" );" ) != NULL &&
+			   strstr( text, "sys.wait( 1.250000000 );" ) != NULL,
+		   "translated USE target, source offset or WAIT units changed" );
+	testFile_t unsupported;
+	Check( view.Open( bytes, sizeof( bytes ) ) && !WriteIcarusScript( view, "unsupported", unsupported, translation ) &&
+			   translation.offset == 8 && translation.opcode == 32,
+		   "unsupported ICARUS instruction did not fail with its source offset" );
 }
 
 static int InspectIcarus( const char *name ) {
