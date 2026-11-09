@@ -253,6 +253,8 @@ bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, cons
 // Writes only retained world-model light entities, in full-map export order.
 // The caller owns transactions and must discard partial output on failure.
 bool WriteRetainedMapLights( const bspView_t &bsp, idFile &file, const mapSettings_t &settings, mapReport_t &report );
+// Writes surface-light entities in full-map order, with any mover bindings.
+bool WriteSurfaceMapLights( idFile &file, const mapSettings_t &settings, mapReport_t &report );
 // Replaces only existing retained world-light spans. Caller owns output transaction.
 bool SpliceRetainedMapLights( const char *original, int originalSize, const char *replacement, int replacementSize,
 							  idFile &output, const mapSettings_t &settings, mapReport_t &report );

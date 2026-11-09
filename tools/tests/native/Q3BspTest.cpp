@@ -760,10 +760,20 @@ static void TestBaseCoolantHurt( ) {
 			   strstr( boundMap, "\"origin\" \"5276 520 -648\"\n\"light_origin\" \"5276 520 -748\"" ) != NULL &&
 			   strstr( boundMap, "\"classname\" \"func_mover\"\n\"name\" \"q3_mover_296\"" ) != NULL,
 		   "bound projector lost its native mover, noPrelight policy or source identity" );
+	testFile_t	surfaceOnly;
+	const char *surfaceBegin = strstr( boundMap, "{\n\"classname\" \"light\"\n\"name\" \"q3_surface_light_13414\"\n" );
+	const char *surfaceEnd	 = surfaceBegin != NULL ? strstr( surfaceBegin, "}\n" ) : NULL;
+	Check( WriteSurfaceMapLights( surfaceOnly, settings, report ) && surfaceEnd != NULL &&
+			   surfaceEnd + 2 - surfaceBegin == surfaceOnly.bytes.Num( ) &&
+			   memcmp( surfaceBegin, surfaceOnly.bytes.Ptr( ), surfaceOnly.bytes.Num( ) ) == 0,
+		   "standalone bound projector bytes differ from full map" );
 	settings.scriptRunnerCount = 0;
 	testFile_t orphanOutput;
 	Check( !WriteCollisionMap( bsp, 0, orphanOutput, settings, report ) && report.error == MAP_BAD_INPUT,
 		   "orphaned bound projector was exported" );
+	testFile_t orphanSurfaceOnly;
+	Check( !WriteSurfaceMapLights( orphanSurfaceOnly, settings, report ) && report.error == MAP_BAD_INPUT,
+		   "standalone export accepted an orphaned bound projector" );
 	settings.scriptRunnerCount = 1;
 	settings.surfaceLightCount = 0;
 	settings.surfaceLights	   = NULL;

@@ -2692,8 +2692,11 @@ area meshes are outside the current import path.
   byte for byte. A 32-unit ray grid at a 64-unit reference depth changed
   306 point lights and 11 projected lights, kept all 385 source IDs, and
   preserved every byte outside the retained-light entities. The candidates
-  were compared offline. Rendered lighting, surface-light regeneration,
-  layout overrides, companion assets and rebake integration remain open.
+  were compared offline. The converter now shares surface-light entity
+  emission between full-map and standalone output, including mover
+  bindings. Surface refresh still needs to regenerate attenuation assets
+  and replace matching source surface IDs. Rendered lighting, layout
+  overrides, companion assets and rebake integration remain open.
   See [retained-light evidence](q3-converter-retained-lights.md).
   Stage-less authored sky cubes now export through bounded JPEG/TGA decoding to
   native Q4 camera cubemaps, with face provenance and explicit fallback/failure

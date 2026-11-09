@@ -764,6 +764,66 @@ bool WriteRetainedMapLights( const bspView_t &bsp, idFile &file, const mapSettin
 	return WriteRetainedLights( bsp, model, out, settings, report );
 }
 
+static bool WriteSurfaceLights( mapWriter_t &out, const mapSettings_t &settings, mapReport_t &report ) {
+	for ( int i = 0; i < settings.surfaceLightCount; ++i ) {
+		if ( !Poll( settings, report ) ) {
+			return false;
+		}
+		const mapSurfaceLight_t &light = settings.surfaceLights[ i ];
+		out.Text( "{\n\"classname\" \"light\"\n\"name\" \"q3_surface_light_" );
+		out.Integer( light.sourceSurface );
+		out.Text( "\"\n\"jkx_surface_light\" \"1\"\n" );
+		out.Text( "\"texture\" \"" );
+		out.Text( settings.surfaceLightPrefix );
+		out.Text( "/jkx_surface_light_" );
+		out.Integer( light.sourceSurface );
+		out.Text( "\"\n" );
+		if ( light.boundMoverEntity >= 0 ) {
+			bool found = false;
+			for ( int j = 0; j < settings.scriptRunnerCount; ++j ) {
+				if ( !Poll( settings, report ) ) {
+					return false;
+				}
+				const mapScriptRunner_t &runner = settings.scriptRunners[ j ];
+				if ( runner.sourceEntity == light.boundMoverEntity && runner.scriptedMover && runner.usableModel > 0 ) {
+					found = true;
+					break;
+				}
+			}
+			if ( !found ) {
+				report.error = MAP_BAD_INPUT;
+				return false;
+			}
+			out.Text( "\"bind\" \"q3_mover_" );
+			out.Integer( light.boundMoverEntity );
+			out.Text( "\"\n\"noPrelight\" \"1\"\n" );
+		}
+		out.VectorKey( "origin", light.origin );
+		out.VectorKey( "light_origin", light.projector.origin );
+		out.VectorKey( "_color", light.color );
+		out.VectorKey( "light_target", light.projector.target );
+		out.VectorKey( "light_right", light.projector.right );
+		out.VectorKey( "light_up", light.projector.up );
+		out.VectorKey( "light_start", light.projector.start );
+		out.VectorKey( "light_end", light.projector.end );
+		out.Text( "}\n" );
+	}
+	return report.error == MAP_OK;
+}
+
+bool WriteSurfaceMapLights( idFile &file, const mapSettings_t &settings, mapReport_t &report ) {
+	report = mapReport_t( );
+	if ( settings.surfaceLightCount < 0 || settings.scriptRunnerCount < 0 ||
+		 ( settings.surfaceLightCount > 0 &&
+		   ( settings.surfaceLights == NULL || !SafePath( settings.surfaceLightPrefix ) ) ) ||
+		 ( settings.scriptRunnerCount > 0 && settings.scriptRunners == NULL ) ) {
+		report.error = MAP_BAD_INPUT;
+		return false;
+	}
+	mapWriter_t out( file, settings, report );
+	return WriteSurfaceLights( out, settings, report );
+}
+
 bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, const mapSettings_t &settings,
 						mapReport_t &report ) {
 	report = mapReport_t( );
@@ -971,48 +1031,8 @@ bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, cons
 	if ( settings.retainedLights != NULL && !WriteRetainedLights( bsp, model, out, settings, report ) ) {
 		return false;
 	}
-	for ( int i = 0; i < settings.surfaceLightCount; ++i ) {
-		if ( !Poll( settings, report ) ) {
-			return false;
-		}
-		const mapSurfaceLight_t &light = settings.surfaceLights[ i ];
-		out.Text( "{\n\"classname\" \"light\"\n\"name\" \"q3_surface_light_" );
-		out.Integer( light.sourceSurface );
-		out.Text( "\"\n\"jkx_surface_light\" \"1\"\n" );
-		out.Text( "\"texture\" \"" );
-		out.Text( settings.surfaceLightPrefix );
-		out.Text( "/jkx_surface_light_" );
-		out.Integer( light.sourceSurface );
-		out.Text( "\"\n" );
-		if ( light.boundMoverEntity >= 0 ) {
-			bool found = false;
-			for ( int j = 0; j < settings.scriptRunnerCount; ++j ) {
-				if ( !Poll( settings, report ) ) {
-					return false;
-				}
-				const mapScriptRunner_t &runner = settings.scriptRunners[ j ];
-				if ( runner.sourceEntity == light.boundMoverEntity && runner.scriptedMover && runner.usableModel > 0 ) {
-					found = true;
-					break;
-				}
-			}
-			if ( !found ) {
-				report.error = MAP_BAD_INPUT;
-				return false;
-			}
-			out.Text( "\"bind\" \"q3_mover_" );
-			out.Integer( light.boundMoverEntity );
-			out.Text( "\"\n\"noPrelight\" \"1\"\n" );
-		}
-		out.VectorKey( "origin", light.origin );
-		out.VectorKey( "light_origin", light.projector.origin );
-		out.VectorKey( "_color", light.color );
-		out.VectorKey( "light_target", light.projector.target );
-		out.VectorKey( "light_right", light.projector.right );
-		out.VectorKey( "light_up", light.projector.up );
-		out.VectorKey( "light_start", light.projector.start );
-		out.VectorKey( "light_end", light.projector.end );
-		out.Text( "}\n" );
+	if ( !WriteSurfaceLights( out, settings, report ) ) {
+		return false;
 	}
 	for ( int i = 0; i < settings.scriptRunnerCount; ++i ) {
 		if ( !Poll( settings, report ) ) {
