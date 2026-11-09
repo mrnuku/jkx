@@ -14215,6 +14215,27 @@ void idPlayer::UpdateJK2ForceLightning( ) {
 	}
 }
 
+bool idPlayer::StartJKXSaberAttackPose( int animation ) {
+	const idDeclModelDef *model = animator.ModelDef( );
+	if ( !IsJK2ForceWorld( ) || health <= 0 || animation == 0 || torsoAnim.Disabled( ) || model == NULL ||
+		 model->NumJointsOnChannel( ANIMCHANNEL_TORSO ) == 0 ) {
+		return false;
+	}
+	torsoAnim.Disable( );
+	animator.PlayAnim( ANIMCHANNEL_TORSO, animation, gameLocal.time, 0 );
+	return true;
+}
+
+void idPlayer::StopJKXSaberAttackPose( int animation ) {
+	const idAnimBlend *pose = animator.CurrentAnim( ANIMCHANNEL_TORSO );
+	if ( torsoAnim.Disabled( ) ) {
+		torsoAnim.Enable( 2 );
+		if ( health > 0 && pose != NULL && pose->AnimNum( ) == animation ) {
+			animator.SyncAnimChannels( ANIMCHANNEL_TORSO, ANIMCHANNEL_LEGS, gameLocal.time, FRAME2MS( 2 ) );
+		}
+	}
+}
+
 void idPlayer::Event_JKXSetActor( const char *field, float value ) {
 	if ( !IsJK2ForceWorld( ) ) {
 		Event_JKXSetActorUnsupported( field, value );
