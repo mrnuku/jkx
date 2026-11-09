@@ -1009,7 +1009,7 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 			char modelName[ 32 ];
 			if ( ( int( flags ) & ~( door ? 16 : 1 ) ) != 0 || callback[ 0 ] != '\0' ||
 				 ( usable && runner.targetName[ 0 ] == '\0' ) || runner.origin[ 0 ] != 0 || runner.origin[ 1 ] != 0 ||
-				 runner.origin[ 2 ] != 0 || entities.Find( index, "target" ) != NULL ||
+				 runner.origin[ 2 ] != 0 || ( usable && entities.Find( index, "target" ) != NULL ) ||
 				 entities.Find( index, "health" ) != NULL ||
 				 !RunnerText( entities, index, "model", modelName, sizeof( modelName ) ) || modelName[ 0 ] != '*' ) {
 				common->Warning( "q3Convert: deferred usable entity %d (unsupported source fields)", index );
@@ -1030,7 +1030,12 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 				runner.doorLip	  = 8;
 				runner.doorDamage = 2;
 				if ( runner.delay != 0 || entities.Find( index, "team" ) != NULL ||
-					 entities.Find( index, "opentarget" ) != NULL || entities.Find( index, "closetarget" ) != NULL ||
+					 !RunnerText( entities, index, "target", runner.doorTargets[ 0 ],
+								  sizeof( runner.doorTargets[ 0 ] ) ) ||
+					 !RunnerText( entities, index, "opentarget", runner.doorTargets[ 1 ],
+								  sizeof( runner.doorTargets[ 1 ] ) ) ||
+					 !RunnerText( entities, index, "closetarget", runner.doorTargets[ 2 ],
+								  sizeof( runner.doorTargets[ 2 ] ) ) ||
 					 entities.Find( index, "target2" ) != NULL || entities.Find( index, "model2" ) != NULL ||
 					 !entities.Scalar( index, "angle", runner.doorDirection, found ) ||
 					 ( runner.doorDirection != -1 && runner.doorDirection != -2 &&

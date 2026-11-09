@@ -64,7 +64,11 @@ def fixture(second: str = "textures/fixture/cutout", third: str = "TEXTURES/FIXT
                     b'"spawnflags" "7" "angle" "270" "usescript" "fixture/counter" "target" "panel"}\n'
                     b'{"classname" "func_usable" "model" "*1" "targetname" "panel"}\n'
                     b'{"classname" "func_usable" "model" "*1" "targetname" "panel" "spawnflags" "1"}\n'
+                    b'{"classname" "target_scriptrunner" "targetname" "door_opening" "usescript" "fixture/door_opening"}\n'
+                    b'{"classname" "target_scriptrunner" "targetname" "door_opened" "usescript" "fixture/door_opened"}\n'
+                    b'{"classname" "target_scriptrunner" "targetname" "door_closed" "usescript" "fixture/door_closed"}\n'
                     b'{"classname" "func_door" "model" "*2" "targetname" "panel" '
+                    b'"target" "door_opening" "opentarget" "door_opened" "closetarget" "door_closed" '
                     b'"spawnflags" "16" "angle" "-1" "lip" "8" "soundset" "fixture_door"}\0')
     shaders = ["textures/fixture/metal", second, third, "textures/absent/nodraw"]
     lumps[1] = b"".join(name.encode().ljust(64, b"\0") + struct.pack("<II", RAVEN_SURF_NODRAW if i == 3 else
@@ -280,6 +284,10 @@ def main() -> int:
         message = b"counter fixture\0"
         archive.writestr("scripts/fixture/counter.ibi", b"IBI\0" + struct.pack("<f", 1.57) +
                          struct.pack("<IIBII", 29, 1, 0, 4, len(message)) + message)
+        for phase in ("opening", "opened", "closed"):
+            message = f"JKX_DOOR_{phase.upper()}_TARGET".encode() + b"\0"
+            archive.writestr(f"scripts/fixture/door_{phase}.ibi", b"IBI\0" + struct.pack("<f", 1.57) +
+                             struct.pack("<IIBII", 29, 1, 0, 4, len(message)) + message)
         for script, dependencies in (("a", ("fixture/b",)), ("b", ("fixture/a", "fixture/missing"))):
             blocks = bytearray(b"IBI\0" + struct.pack("<f", 1.57))
             for dependency in dependencies:
@@ -479,14 +487,14 @@ def main() -> int:
     runner_map = game / "maps/q3convert/q3_bound_runners.map"
     runner_text = runner_map.read_text()
     runner_script = runner_map.with_suffix(".script").read_text()
-    if (runner_text.count('"classname" "jkx_script_runner"') != 1
+    if (runner_text.count('"classname" "jkx_script_runner"') != 4
             or runner_text.count('"classname" "jkx_relay"') != 5
             or 'prepared 5 native JK2 point relays, 0 deferred' not in text
             or '"jkx_set_active" "1"' not in runner_text or '"jkx_set_active" "0"' not in runner_text
             or '"jkx_counter_remaining" "7"' not in runner_text or '"jkx_counter_target2" "progress"' not in runner_text
             or '"jkx_source_targetname" "callback_counter"' not in runner_text
             or 'sys.println( "counter fixture" );' not in runner_script
-            or 'prepared 1 native JK2 script runners, 1 deferred' not in text
+            or 'prepared 4 native JK2 script runners, 1 deferred' not in text
             or any(key not in runner_text for key in ('"jkx_title" "jk2"', '"delay" "0.125"', '"count" "2"',
                                                       '"jkx_inactive" "1"', '"jkx_run_on_activator" "1"',
                                                       '"jkx_source_targetname" "fixture_runner"',
@@ -774,6 +782,7 @@ void main() {{
     if (visible.isHidden() && !hidden.isHidden() && door.getKey("locked") == "0" && door.getOrigin() == closed) {{
         sys.println("JKX_SWITCH_TOGGLED_AND_UNLOCKED");
     }}
+    sys.println("JKX_DOOR_USE");
     door.activate(door);
     sys.wait(0.5);
     vector opened = door.getOrigin();
@@ -786,7 +795,7 @@ void main() {{
                             "+map", "q3convert/q3_bound_runners",
                             "+setviewpos", "0", "0", "105", "90", "+trigger", trigger[1], "+wait", "10",
                             "+echo", "JKX_TRIGGER_CORRECT_FACING",
-                            "+setviewpos", "0", "0", "105", "270", "+trigger", trigger[1], "+wait", "140", "+quit"],
+                            "+setviewpos", "0", "0", "105", "270", "+trigger", trigger[1], "+wait", "250", "+quit"],
                       runtime, log, scratch / "trigger-process.log")
     lines = [line.strip() for line in trigger_log.splitlines()]
     if (lines.count("counter fixture") != 1 or "JKX_TRIGGER_CORRECT_FACING" not in lines
@@ -796,6 +805,10 @@ void main() {{
         raise AssertionError("The native switch did not toggle both panels and unlock its door without opening it")
     if "JKX_DOOR_AUTHORED_TRAVEL" not in lines:
         raise AssertionError("The unlocked native door did not move its authored distance")
+    door_events = ("JKX_SWITCH_TOGGLED_AND_UNLOCKED", "JKX_DOOR_USE", "JKX_DOOR_OPENING_TARGET",
+                   "JKX_DOOR_OPENED_TARGET", "JKX_DOOR_AUTHORED_TRAVEL", "JKX_DOOR_CLOSED_TARGET")
+    if [line for line in lines if line in door_events] != list(door_events):
+        raise AssertionError("Door targets fired out of order or more than once")
     for cue_key in ("snd_open", "snd_jkx_move", "snd_opened"):
         if not re.search(r"Playing " + re.escape(door_cues[cue_key]) + r"(?:\.wav)? @", trigger_log):
             raise AssertionError(f"The native mover did not play {cue_key}")
