@@ -79,7 +79,8 @@ def fixture(second: str = "textures/fixture/cutout", third: str = "TEXTURES/FIXT
                     b'"spawnflags" "1"}\n'
                     b'{"classname" "waypoint_navgoal" "targetname" "control" "origin" "0 32 3" "radius" "48"}\n'
                     b'{"classname" "target_scriptrunner" "targetname" "nav_runner" "count" "2" '
-                    b'"usescript" "fixture/navgoal"}\0')
+                    b'"usescript" "fixture/navgoal"}\n'
+                    b'{"classname" "target_autosave" "targetname" "fixture_checkpoint" "origin" "-80 -64 20"}\0')
     shaders = ["textures/fixture/metal", second, third, "textures/absent/nodraw"]
     lumps[1] = b"".join(name.encode().ljust(64, b"\0") + struct.pack("<II", RAVEN_SURF_NODRAW if i == 3 else
                             second_flags if i == 1 and second_flags is not None else
@@ -553,8 +554,8 @@ def main() -> int:
     runner_text = runner_map.read_text()
     runner_script = runner_map.with_suffix(".script").read_text()
     if (runner_text.count('"classname" "jkx_script_runner"') != 6
-            or runner_text.count('"classname" "jkx_relay"') != 5
-            or 'prepared 5 native JK2 point relays, 0 deferred' not in text
+            or runner_text.count('"classname" "jkx_relay"') != 6
+            or 'prepared 6 native JK2 point relays, 0 deferred' not in text
             or '"jkx_set_active" "1"' not in runner_text or '"jkx_set_active" "0"' not in runner_text
             or '"jkx_counter_remaining" "7"' not in runner_text or '"jkx_counter_target2" "progress"' not in runner_text
             or '"jkx_source_targetname" "callback_counter"' not in runner_text
@@ -926,6 +927,7 @@ void main() {{
             vector jkxRoutedOrigin = jkxRoutedActor.getOrigin();
             if (jkxRoutedOrigin_y > 0) {{
                 sys.println("JKX_NAVGOAL_ROUTE_ARRIVED");
+                $player1.jkxUse("fixture_checkpoint", "fixture:checkpoint");
             }}
         }}
     }}
@@ -966,6 +968,8 @@ void main() {{
         raise AssertionError("The native actor did not walk its compiled AAS route to the Raven navgoal")
     if "JKX_ICARUS_ACTOR_SET_APPLIED" not in lines:
         raise AssertionError("Translated actor state did not apply native health and combat controls")
+    if not re.search(r"Saved 'Checkpoint[01]'", trigger_log, re.I):
+        raise AssertionError("Authored checkpoint did not write a native checkpoint save")
     nav_events = ("JKX_ICARUS_NAVGOAL_RETRY", "JKX_ICARUS_NAVGOAL_ARRIVED", "JKX_ICARUS_NAVGOAL_JOINED")
     if [line for line in lines if line in nav_events] != list(nav_events):
         raise AssertionError("Translated navgoal resumed a failed task or missed the successful join")
