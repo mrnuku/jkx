@@ -934,7 +934,7 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 		char stem[ 32 ];
 		idStr::snPrintf( stem, sizeof( stem ), "runner_%d", index );
 		icarusTranslation_t result;
-		if ( !WriteIcarusScript( script, stem, translated, result ) ) {
+		if ( !WriteIcarusScript( script, stem, &translated, result ) ) {
 			common->Warning( "q3Convert: deferred runner entity %d callback '%s' (opcode %u at byte %d)", index,
 							 path.c_str( ), result.opcode, result.offset );
 			++deferred;
@@ -2014,6 +2014,7 @@ static void IcarusMapInfo( const char *base, const char *member ) {
 	int					  missing	  = 0;
 	int					  decoded	  = 0;
 	int					  dynamicRuns = 0;
+	int					  translatable = 0;
 	uint64_t			  blocks	  = 0;
 	idList<unsigned char> bytes;
 	for ( int i = 0; i < scripts.Num( ); ++i ) {
@@ -2043,6 +2044,13 @@ static void IcarusMapInfo( const char *base, const char *member ) {
 		}
 		++decoded;
 		blocks += uint64_t( view.Count( ) );
+		icarusTranslation_t translation;
+		if ( WriteIcarusScript( view, "audit", NULL, translation ) ) {
+			++translatable;
+		} else {
+			common->Printf( "q3Convert: ICARUS translation blocker '%s' (opcode %u at byte %d)\n", script.name,
+							translation.opcode, translation.offset );
+		}
 		int					offset = icarusView_t::FIRST_INSTRUCTION;
 		icarusInstruction_t instruction;
 		while ( view.ReadInstruction( offset, instruction ) ) {
@@ -2059,8 +2067,9 @@ static void IcarusMapInfo( const char *base, const char *member ) {
 		}
 	}
 	common->Printf( "q3Convert: ICARUS map '%s': %d roots, %d decoded scripts, %llu blocks, %d missing, "
-					"%d invalid, %d unresolved RUN instructions\n",
-					member, roots, decoded, static_cast<unsigned long long>( blocks ), missing, invalid, dynamicRuns );
+					"%d invalid, %d unresolved RUN instructions, %d translatable, %d blocked\n",
+					member, roots, decoded, static_cast<unsigned long long>( blocks ), missing, invalid, dynamicRuns,
+					translatable, decoded - translatable );
 }
 
 static void IcarusTranslate( const char *base, const char *member, const char *stem ) {
@@ -2093,7 +2102,7 @@ static void IcarusTranslate( const char *base, const char *member, const char *s
 	{
 		idFileLocal file( fileSystem->OpenFileWrite( pending ) );
 		success =
-			static_cast<idFile *>( file ) != NULL && WriteIcarusScript( view, stem, *file, result ) && file->Sync( );
+			static_cast<idFile *>( file ) != NULL && WriteIcarusScript( view, stem, file, result ) && file->Sync( );
 	}
 	if ( !success || !fileSystem->PromoteFile( pending, output ) ) {
 		fileSystem->RemoveFileChecked( pending );

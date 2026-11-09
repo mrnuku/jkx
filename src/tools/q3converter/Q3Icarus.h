@@ -60,7 +60,7 @@ struct icarusTranslation_t {
 	bool	 writeFailed  = false;
 };
 
-// Emits one native SDK function for a supported straight-line script.
-bool WriteIcarusScript( const icarusView_t &script, const char *stem, idFile &file, icarusTranslation_t &result );
+// A null file checks the same translation rules without emitting output.
+bool WriteIcarusScript( const icarusView_t &script, const char *stem, idFile *file, icarusTranslation_t &result );
 } // namespace q3converter
 #endif
