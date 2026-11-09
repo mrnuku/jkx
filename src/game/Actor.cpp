@@ -1996,6 +1996,10 @@ void idActor::Attach( idEntity *ent ) {
 	GetJointWorldTransform( joint, gameLocal.time, origin, axis );
 	attach.ent = ent;
 
+	idVec3 jointOffset;
+	if ( ent->spawnArgs.GetVector( "joint_local_offset", NULL, jointOffset ) ) {
+		origin += jointOffset * axis;
+	}
 	ent->SetOrigin( origin + originOffset * renderEntity.axis );
 	idMat3 rotate = angleOffset.ToMat3();
 	idMat3 newAxis = rotate * axis;
