@@ -566,6 +566,26 @@ int MaterialFixtures( ) {
 			   strcmp( plan.stages[ 0 ].FrameImage( 0 ), "a.tga" ) == 0 && plan.stages[ 1 ].blend == MATERIAL_ADD &&
 			   MaterialImageCount( plan ) == 6,
 		   "opaque replacement animation lost its frames or following glow" );
+	const unsigned char turretGlow[] = "models/map_objects/imp_mine/turret_cannon_base {\n"
+									   "{map body.tga rgbGen lightingDiffuse}\n"
+									   "{animMap 2 glow.tga black.tga\nblendFunc add\nrgbGen wave sin .3 1 0 1.5}\n}\n";
+	materialSettings_t	mode		 = settings;
+	mode.entityModeFrames			 = true;
+	const char *turretImages[]		 = { "textures/body.tga", "textures/glow.tga", "textures/black.tga" };
+	Check( source.Open( turretGlow, sizeof( turretGlow ) ) && PlanMaterial( source, 0, mode, plan, diagnostic ),
+		   "source turret glow planning failed" );
+	materialFile_t turretFile;
+	Check( WriteMaterial( source, plan, "textures/test/turret", turretImages, 3, turretFile, mode, diagnostic ),
+		   "native entity-mode turret glow export failed" );
+	turretFile.bytes.Append( 0 );
+	const char *turretText = reinterpret_cast<const char *>( turretFile.bytes.Ptr( ) );
+	const char *glowStage  = strstr( turretText, "if ( parm7 == 0 )\nblend add" );
+	const char *offStage   = strstr( turretText, "if ( parm7 == 1 )\nblend add" );
+	const char *glowImage  = glowStage != NULL ? strstr( glowStage, "textures/glow.tga" ) : NULL;
+	Check( glowStage != NULL && offStage != NULL && glowStage < offStage &&
+			   strstr( glowStage, "sinTable[ 0 + time * 1.5 ]" ) != NULL && glowImage != NULL && glowImage < offStage &&
+			   strstr( offStage, "textures/black.tga" ) != NULL && strstr( turretText, "parm8" ) == NULL,
+		   "turret glow must keep authored wave and select glow/black by entity mode only" );
 	char boundedAnimation[ 8192 ];
 	for ( int count = 32; count <= 33; ++count ) {
 		int length = idStr::snPrintf( boundedAnimation, sizeof( boundedAnimation ), "textures/bounded {\n{animMap 1" );

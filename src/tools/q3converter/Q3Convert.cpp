@@ -421,12 +421,13 @@ static bool ExportMaterial( assetSet_t &assets, const shaderView_t &source, cons
 							int shader, uint64_t otherHeld, const char *stem, idStr &nativeName, idList<idStr> &owned,
 							uint64_t &remainingWork, uint64_t &remainingOutput, uint64_t &remainingImageWork,
 							const char *implicitImage = NULL, const bspShader_t *compiledShader = NULL,
-							bool actorFill = false, bool *opaqueOccluder = NULL ) {
+							bool actorFill = false, bool *opaqueOccluder = NULL, bool entityModeFrames = false ) {
 	if ( opaqueOccluder != NULL ) {
 		*opaqueOccluder = false;
 	}
 	materialSettings_t settings;
 	settings.actorFill				  = actorFill;
+	settings.entityModeFrames		  = entityModeFrames;
 	settings.limits.maximumReferences = remainingWork;
 	const uint64_t	   globalBudget = settings.limits.memoryLimit;
 	if ( assets.MemoryBytes( ) + otherHeld + 262144 >= globalBudget ) {
@@ -4853,7 +4854,8 @@ static void IcarusTranslate( const char *base, const char *member, const char *s
 
 static bool BindStaticMd3Materials( assetSet_t &assets, const idList<surfaceMesh_t> &meshes, const char *stem,
 									uint64_t meshBytes, idList<idStr> &names, idList<const char *> &materials,
-									idList<idStr> &owned, uint64_t &work, uint64_t &outputBudget ) {
+									idList<idStr> &owned, uint64_t &work, uint64_t &outputBudget,
+									const char *entityModeShader ) {
 	librarySettings_t options;
 	const uint64_t bindingBytes = uint64_t( meshes.Num( ) ) * ( 2 * sizeof( idStr ) + sizeof( const char * ) + 1024 );
 	if ( meshBytes + bindingBytes >= options.shaders.limits.memoryLimit ) {
@@ -4906,10 +4908,11 @@ static bool BindStaticMd3Materials( assetSet_t &assets, const idList<surfaceMesh
 		if ( source != NULL ) {
 			otherHeld -= source->view.MemoryBytes( ) + uint64_t( source->bytes.NumAllocated( ) );
 		}
-		if ( !ExportMaterial( assets, source != NULL ? source->view : implicitSource,
-							  source != NULL ? source->bytes : implicitBytes,
-							  definition != NULL ? definition->shader : -1, otherHeld, materialStem, names[ surface ],
-							  owned, work, outputBudget, imageWork, definition == NULL ? normalized : NULL ) ||
+		if ( !ExportMaterial(
+				 assets, source != NULL ? source->view : implicitSource, source != NULL ? source->bytes : implicitBytes,
+				 definition != NULL ? definition->shader : -1, otherHeld, materialStem, names[ surface ], owned, work,
+				 outputBudget, imageWork, definition == NULL ? normalized : NULL, NULL, false, NULL,
+				 entityModeShader != NULL && sourceNames[ surface ].Icmp( entityModeShader ) == 0 ) ||
 			 names[ surface ].IsEmpty( ) ) {
 			common->Warning( "q3Convert: failed MD3 shader '%s' on surface %d", normalized, surface );
 			return false;
@@ -4919,7 +4922,8 @@ static bool BindStaticMd3Materials( assetSet_t &assets, const idList<surfaceMesh
 	return true;
 }
 
-static bool ExportStaticMd3( const char *base, const char *member, const char *stem, idList<idStr> *published = NULL ) {
+static bool ExportStaticMd3( const char *base, const char *member, const char *stem, idList<idStr> *published = NULL,
+							 const char *entityModeShader = NULL ) {
 	char logical[ 512 ];
 	if ( !idGameDirPolicy::IsPortableSegment( stem ) || strlen( stem ) > 180 ||
 		 !archiveView_t::Normalize( member, logical ) || idStr::Cmpn( logical, "models/", 7 ) != 0 ||
@@ -4966,8 +4970,8 @@ static bool ExportStaticMd3( const char *base, const char *member, const char *s
 	idList<const char *> materials;
 	lwoReport_t			 report;
 	bool				 staged = false;
-	bool				 success =
-		BindStaticMd3Materials( assets, meshes, stem, meshBytes, names, materials, owned, work, outputBudget );
+	bool success = BindStaticMd3Materials( assets, meshes, stem, meshBytes, names, materials, owned, work, outputBudget,
+										   entityModeShader );
 	if ( success ) {
 		lwoSettings_t settings;
 		settings.geometry.limits				   = limits;
@@ -5006,7 +5010,8 @@ static bool ExportStaticMd3( const char *base, const char *member, const char *s
 
 static bool BindSkeletalMaterials( assetSet_t &assets, const glmView_t &mesh, const char *skinMember, const char *stem,
 								   uint64_t held, idList<idStr> &native, idList<const char *> &materials,
-								   idList<idStr> &owned, bool actorFill, const char *hiddenSurface ) {
+								   idList<idStr> &owned, bool actorFill, const char *hiddenSurface,
+								   const char *entityModeShader ) {
 	assetReference_t		 reference;
 	idList<unsigned char>	 skinBytes;
 	idList<ravenSkinEntry_t> skin;
@@ -5052,9 +5057,24 @@ static bool BindSkeletalMaterials( assetSet_t &assets, const glmView_t &mesh, co
 		if ( !archiveView_t::Normalize( shader, normalized ) ) {
 			return false;
 		}
-		sourceNames[ i ] = normalized;
+		idStr authoredName	  = normalized;
+		int	  definitionIndex = library.Find( normalized );
+		if ( entityModeShader != NULL && definitionIndex < 0 && idStr::CheckExtension( normalized, ".tga" ) ) {
+			idStr withoutExtension = normalized;
+			withoutExtension.StripFileExtension( );
+			if ( withoutExtension.Icmp( entityModeShader ) == 0 ) {
+				definitionIndex = library.Find( withoutExtension );
+				authoredName	= withoutExtension;
+			}
+		}
+		const bool entityModeFrames = entityModeShader != NULL && authoredName.Icmp( entityModeShader ) == 0;
+		if ( entityModeFrames && definitionIndex < 0 ) {
+			common->Warning( "q3Convert: missing entity-controlled shader '%s'", authoredName.c_str( ) );
+			return false;
+		}
+		sourceNames[ i ] = authoredName;
 		int shared		 = 0;
-		while ( shared < i && sourceNames[ shared ].Icmp( normalized ) != 0 ) {
+		while ( shared < i && sourceNames[ shared ].Icmp( authoredName ) != 0 ) {
 			++shared;
 		}
 		if ( shared < i ) {
@@ -5062,15 +5082,15 @@ static bool BindSkeletalMaterials( assetSet_t &assets, const glmView_t &mesh, co
 			continue;
 		}
 		const idStr				   materialStem = idStr( stem ) + "_skin_" + va( "%d", i );
-		const libraryDefinition_t *definition	= library.Definition( library.Find( normalized ) );
+		const libraryDefinition_t *definition	= library.Definition( definitionIndex );
 		const libraryFile_t		  *source		= definition != NULL ? library.File( definition->file ) : NULL;
 		const uint64_t			   extra = source == NULL ? library.MemoryBytes( )
 														  : library.MemoryBytes( ) - source->view.MemoryBytes( ) -
 																uint64_t( source->bytes.NumAllocated( ) );
-		if ( !ExportMaterial( assets, source != NULL ? source->view : implicitSource,
-							  source != NULL ? source->bytes : implicitBytes,
-							  definition != NULL ? definition->shader : -1, held + extra, materialStem, native[ i ],
-							  owned, work, output, imageWork, source == NULL ? normalized : NULL, NULL, actorFill ) ) {
+		if ( !ExportMaterial(
+				 assets, source != NULL ? source->view : implicitSource, source != NULL ? source->bytes : implicitBytes,
+				 definition != NULL ? definition->shader : -1, held + extra, materialStem, native[ i ], owned, work,
+				 output, imageWork, source == NULL ? normalized : NULL, NULL, actorFill, NULL, entityModeFrames ) ) {
 			common->Warning( "q3Convert: failed skeletal shader '%s' on '%s'", normalized, surface.name );
 			return false;
 		}
@@ -5154,7 +5174,8 @@ static bool ReadSkeletalAttachment( const glmView_t &mesh, const glaView_t &skel
 static void ExportSkeletal( const char *base, const char *meshMember, const char *skeletonMember, const char *stem,
 							const int *clip = NULL, const char *clipName = NULL, const char *skinMember = NULL,
 							float rootSpeed = 0.0f, bool actorFill = false, idList<idStr> *bundle = NULL,
-							skeletalAttachment_t *attachment = NULL, const char *hiddenSurface = NULL ) {
+							skeletalAttachment_t *attachment = NULL, const char *hiddenSurface = NULL,
+							const char *entityModeShader = NULL ) {
 	if ( stem != NULL && !idGameDirPolicy::IsPortableSegment( stem ) ) {
 		common->Warning( "q3Convert: invalid skeletal output stem" );
 		return;
@@ -5237,7 +5258,7 @@ static void ExportSkeletal( const char *base, const char *meshMember, const char
 	const uint64_t		 held = uint64_t( meshBytes.NumAllocated( ) ) + skeletonBytes.NumAllocated( );
 	const bool			 bound =
 		skinMember == NULL || BindSkeletalMaterials( assets, mesh, skinMember, stem, held, nativeMaterials, materials,
-													 owned, actorFill, hiddenSurface );
+													 owned, actorFill, hiddenSurface, entityModeShader );
 	bool	   written = false;
 	if ( bound ) {
 		idFileLocal file( fileSystem->OpenFileWrite( pending ) );
@@ -5730,6 +5751,7 @@ static void ExportJK2BaseCeilingTurret( const char *base ) {
 	const char *const skeleton	 = "models/map_objects/imp_mine/turret_cannon.gla";
 	const char *const stem		 = "jkx_base_ceiling_turret";
 	const char *const damaged	 = "jkx_base_ceiling_turret_damage";
+	const char *const glowShader = "models/map_objects/imp_mine/turret_cannon_base";
 	const idStr		  descriptor = "def/jkx_base_ceiling_turret.def";
 	if ( fileSystem->ReadFile( descriptor, NULL ) >= 0 || fileSystem->ReadFile( descriptor + ".pending", NULL ) >= 0 ) {
 		common->Warning( "q3Convert: JK2 ceiling turret bundle already exists" );
@@ -5742,7 +5764,7 @@ static void ExportJK2BaseCeilingTurret( const char *base ) {
 	idList<idStr>		 owned;
 	skeletalAttachment_t muzzle = { };
 	muzzle.tagName				= "*flash03";
-	ExportSkeletal( base, mesh, skeleton, stem, NULL, NULL, "-", 0.0f, false, &owned, &muzzle );
+	ExportSkeletal( base, mesh, skeleton, stem, NULL, NULL, "-", 0.0f, false, &owned, &muzzle, NULL, glowShader );
 	bool	  success	= owned.Num( ) > 0;
 	const int idle[ 3 ] = { 0, 1, 24 };
 	if ( success ) {
@@ -5751,7 +5773,7 @@ static void ExportJK2BaseCeilingTurret( const char *base ) {
 		success = owned.Num( ) > before;
 	}
 	if ( success ) {
-		success = ExportStaticMd3( base, "models/map_objects/imp_mine/turret_damage.md3", damaged, &owned );
+		success = ExportStaticMd3( base, "models/map_objects/imp_mine/turret_damage.md3", damaged, &owned, glowShader );
 	}
 	const char *const sourceSounds[] = { "sound/chars/turret/startup.mp3", "sound/chars/turret/shutdown.mp3" };
 	const char *const outputSounds[] = { "sound/q3convert/jkx_ceiling_turret_startup.wav",
