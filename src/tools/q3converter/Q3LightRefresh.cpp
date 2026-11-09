@@ -102,6 +102,8 @@ static bool ReadRetainedSpans( const char *text, int size, bool completeMap, con
 		bool  hasName		= false;
 		bool  hasSourceId	= false;
 		bool  hasPrimitives = false;
+		bool  grouped		= false;
+		bool  bakeOnly		= false;
 		int	  depth			= 1;
 		while ( depth > 0 ) {
 			if ( !ReadRefreshToken( lexer, token, settings, report ) || lexer.GetLastWhiteSpaceEnd( ) >= size ) {
@@ -138,6 +140,17 @@ static bool ReadRetainedSpans( const char *text, int size, bool completeMap, con
 					}
 					sourceId	= value;
 					hasSourceId = true;
+				} else if ( token.Icmp( "jkx_bake_only" ) == 0 ) {
+					bakeOnly = true;
+				} else if ( token.Icmp( "jkx_light_group" ) == 0 || token.Icmp( "jkx_parent_light" ) == 0 ||
+							token.Icmp( "q3_parent_overlap" ) == 0 ) {
+					grouped = true;
+				} else if ( token.Icmp( "texture" ) == 0 ) {
+					const char *texture	  = value.c_str( );
+					const char *separator = strrchr( texture, '/' );
+					const char *leaf	  = separator != NULL ? separator + 1 : texture;
+					bakeOnly |= idStr::Icmp( leaf, "jkx_bake_point" ) == 0;
+					grouped |= idStr::Icmp( leaf, "jkx_sublight_fit" ) == 0;
 				}
 			}
 		}
@@ -154,6 +167,10 @@ static bool ReadRetainedSpans( const char *text, int size, bool completeMap, con
 		}
 		if ( classname.Icmp( "light" ) != 0 || hasPrimitives || !hasSourceId || name.Cmpn( "q3_light_", 9 ) != 0 ||
 			 strcmp( name.c_str( ) + 9, sourceId.c_str( ) ) != 0 ) {
+			return false;
+		}
+		if ( ( bakeOnly && !settings.bakeOnlyPoints ) || ( grouped && !settings.groupPoints ) ) {
+			report.error = MAP_LIGHT_ROLE_CONFLICT;
 			return false;
 		}
 		const int light = FindRetainedLight( lights, sourceId.c_str( ) );
