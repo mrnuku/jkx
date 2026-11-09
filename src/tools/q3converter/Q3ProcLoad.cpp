@@ -13,7 +13,7 @@ public:
 		  limits( limits ), diagnostic( diagnostic ), remainingWork( limits.maximumReferences - uint64_t( length ) ) {
 	}
 
-	bool ReadTree( uint32_t expectedMapCRC, procAreaView_t &out );
+	bool ReadTree( uint32_t expectedMapCRC, procAreaView_t &out, idList<procAreaBounds_t> *bounds );
 
 private:
 	bool Read( idToken &token );
@@ -21,6 +21,7 @@ private:
 	bool Unsigned( uint32_t &value );
 	bool Signed( int &value );
 	bool SkipBlock( );
+	bool ReadModelBounds( procAreaBounds_t &bounds );
 	bool Fail( procAreaError_t error );
 
 	idLexer				  lexer;
@@ -102,7 +103,49 @@ bool procAreaReader_t::SkipBlock( ) {
 	return false;
 }
 
-bool procAreaReader_t::ReadTree( uint32_t expectedMapCRC, procAreaView_t &out ) {
+bool procAreaReader_t::ReadModelBounds( procAreaBounds_t &bounds ) {
+	uint32_t surfaces;
+	if ( !Unsigned( surfaces ) || surfaces > 65536 ) {
+		return false;
+	}
+	if ( !lexer.PeekTokenString( "{" ) && !lexer.PeekTokenString( "}" ) ) {
+		int sky;
+		if ( !Signed( sky ) ) {
+			return false;
+		}
+	}
+	for ( uint32_t surface = 0; surface < surfaces; ++surface ) {
+		idToken	 material;
+		uint32_t vertices;
+		uint32_t indices;
+		if ( !Expect( "{" ) || !Read( material ) || material.type != TT_STRING || !Unsigned( vertices ) ||
+			 vertices > ( 1u << 20 ) || !Unsigned( indices ) || indices > ( 1u << 24 ) || indices % 3 != 0 ) {
+			return false;
+		}
+		for ( uint32_t vertex = 0; vertex < vertices; ++vertex ) {
+			if ( ( vertex & 255 ) == 0 && limits.cancelled != NULL && limits.cancelled( limits.context ) ) {
+				return Fail( PROC_AREA_CANCELLED );
+			}
+			float	  values[ 12 ];
+			const int count = lexer.Parse1DMatrixOpenEnded( 12, values );
+			if ( ( count != 8 && count != 12 ) || lexer.HadError( ) || !bounds.AddVertex( values ) ) {
+				return false;
+			}
+		}
+		for ( uint32_t index = 0; index < indices; ++index ) {
+			uint32_t vertex;
+			if ( !Unsigned( vertex ) || vertex >= vertices ) {
+				return false;
+			}
+		}
+		if ( !Expect( "}" ) ) {
+			return false;
+		}
+	}
+	return Expect( "}" );
+}
+
+bool procAreaReader_t::ReadTree( uint32_t expectedMapCRC, procAreaView_t &out, idList<procAreaBounds_t> *bounds ) {
 	uint32_t storedCRC;
 	if ( !Expect( PROC_FILE_ID ) || !Expect( PROC_FILEVERSION ) || !Unsigned( storedCRC ) ) {
 		return Fail( PROC_AREA_BAD_HEADER );
@@ -114,6 +157,12 @@ bool procAreaReader_t::ReadTree( uint32_t expectedMapCRC, procAreaView_t &out ) 
 	bool				   hasAreaZeroModel	 = false;
 	bool				   hasOtherAreaModel = false;
 	idList<procAreaNode_t> nodes;
+	idList<procAreaBounds_t> modelBounds;
+	bool					 modelsSeen[ procAreaView_t::MAX_AREAS ] = { };
+	int						 modelsCount							 = 0;
+	if ( bounds != NULL ) {
+		modelBounds.Resize( procAreaView_t::MAX_AREAS );
+	}
 	idToken				   token;
 	while ( Read( token ) ) {
 		const bool isAreaSection = token == "interAreaPortals";
@@ -133,6 +182,34 @@ bool procAreaReader_t::ReadTree( uint32_t expectedMapCRC, procAreaView_t &out ) 
 			idToken name;
 			if ( !Read( name ) || name.type != TT_STRING ) {
 				return Fail( PROC_AREA_BAD_FILE );
+			}
+			if ( bounds != NULL && name.Length( ) > 5 && name.Cmpn( "_area", 5 ) == 0 && name[ 5 ] >= '0' &&
+				 name[ 5 ] <= '9' ) {
+				int area = 0;
+				for ( int i = 5; i < name.Length( ); ++i ) {
+					if ( name[ i ] < '0' || name[ i ] > '9' ) {
+						return Fail( PROC_AREA_BAD_FILE );
+					}
+					area = area * 10 + name[ i ] - '0';
+					if ( area >= procAreaView_t::MAX_AREAS ) {
+						return Fail( PROC_AREA_BAD_FILE );
+					}
+				}
+				if ( ( name[ 5 ] == '0' && name.Length( ) != 6 ) || modelsSeen[ area ] ) {
+					return Fail( PROC_AREA_BAD_FILE );
+				}
+				if ( modelBounds.Num( ) <= area ) {
+					modelBounds.SetNum( area + 1, false );
+				}
+				modelBounds[ area ] = procAreaBounds_t( );
+				if ( !ReadModelBounds( modelBounds[ area ] ) ) {
+					return Fail( PROC_AREA_BAD_FILE );
+				}
+				modelsSeen[ area ] = true;
+				++modelsCount;
+				hasAreaZeroModel |= area == 0;
+				hasOtherAreaModel |= area != 0;
+				continue;
 			}
 			if ( name == "_area0" ) {
 				hasAreaZeroModel = true;
@@ -186,12 +263,24 @@ bool procAreaReader_t::ReadTree( uint32_t expectedMapCRC, procAreaView_t &out ) 
 		nodes.Append( leaf );
 		areaCount = 1;
 	}
-	return out.Adopt( nodes, areaCount, limits, remainingWork, diagnostic );
+	if ( bounds != NULL && ( modelBounds.Num( ) != areaCount || modelsCount != areaCount ) ) {
+		return Fail( PROC_AREA_BAD_FILE );
+	}
+	if ( !out.Adopt( nodes, areaCount, limits, remainingWork, diagnostic ) ) {
+		return false;
+	}
+	if ( bounds != NULL ) {
+		bounds->Swap( modelBounds );
+	}
+	return true;
 }
 
 bool ReadProcAreas( idFile &file, uint32_t expectedMapCRC, const bspSettings_t &limits, procAreaView_t &out,
-					procAreaDiagnostic_t &diagnostic ) {
+					procAreaDiagnostic_t &diagnostic, idList<procAreaBounds_t> *bounds ) {
 	out.Clear( );
+	if ( bounds != NULL ) {
+		bounds->Clear( );
+	}
 	diagnostic		 = procAreaDiagnostic_t( );
 	const int length = file.Length( );
 	if ( length <= 0 || length > 128 * 1024 * 1024 ) {
@@ -199,7 +288,10 @@ bool ReadProcAreas( idFile &file, uint32_t expectedMapCRC, const bspSettings_t &
 		return false;
 	}
 	// Reserve the source and the lexer's largest possible transient token.
-	const uint64_t readerBytes = ( uint64_t( length ) + 64 ) * 2;
+	const uint64_t readerBytes =
+		( uint64_t( length ) + 64 ) * 2 +
+		( bounds != NULL ? uint64_t( procAreaView_t::MAX_AREAS ) * ( sizeof( procAreaBounds_t ) + sizeof( bool ) )
+						 : 0 );
 	if ( readerBytes >= limits.memoryLimit ) {
 		diagnostic.error = PROC_AREA_MEMORY_LIMIT;
 		return false;
@@ -222,7 +314,7 @@ bool ReadProcAreas( idFile &file, uint32_t expectedMapCRC, const bspSettings_t &
 	bspSettings_t treeLimits = limits;
 	treeLimits.memoryLimit -= size_t( readerBytes );
 	procAreaReader_t reader( text.Ptr( ), length, treeLimits, diagnostic );
-	return reader.ReadTree( expectedMapCRC, out );
+	return reader.ReadTree( expectedMapCRC, out, bounds );
 }
 
 } // namespace q3converter

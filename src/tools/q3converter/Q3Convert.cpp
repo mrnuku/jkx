@@ -3780,7 +3780,10 @@ static void ProcAreaInfo( const idCmdArgs &args ) {
 	}
 	procAreaView_t		 view;
 	procAreaDiagnostic_t diagnostic;
-	if ( !ReadProcAreas( *static_cast<idFile *>( file ), uint32_t( crc ), bspSettings_t( ), view, diagnostic ) ) {
+	idList<procAreaBounds_t> bounds;
+	const bool				 includeBounds = args.Argc( ) == 8;
+	if ( !ReadProcAreas( *static_cast<idFile *>( file ), uint32_t( crc ), bspSettings_t( ), view, diagnostic,
+						 includeBounds ? &bounds : NULL ) ) {
 		common->Warning( "q3Convert: native PROC ownership rejected (error %d, node %d)", int( diagnostic.error ),
 						 diagnostic.sourceNode );
 		return;
@@ -3792,6 +3795,16 @@ static void ProcAreaInfo( const idCmdArgs &args ) {
 	}
 	common->Printf( "q3Convert: native PROC ownership: %d areas, %d nodes, depth %d, point area %d (-1 = solid)\n",
 					view.AreaCount( ), view.NodeCount( ), diagnostic.depth, area );
+	for ( int index = 0; index < bounds.Num( ); ++index ) {
+		const procAreaBounds_t &box = bounds[ index ];
+		if ( !box.hasVertices ) {
+			common->Printf( "q3Convert: native PROC area %d has no vertices\n", index );
+			continue;
+		}
+		common->Printf( "q3Convert: native PROC area %d raw bounds (%g %g %g) (%g %g %g)\n", index,
+						double( box.minimum[ 0 ] ), double( box.minimum[ 1 ] ), double( box.minimum[ 2 ] ),
+						double( box.maximum[ 0 ] ), double( box.maximum[ 1 ] ), double( box.maximum[ 2 ] ) );
+	}
 }
 
 void Convert_f( const idCmdArgs &args ) {
@@ -3815,7 +3828,8 @@ void Convert_f( const idCmdArgs &args ) {
 		ExportRoq( args.Argv( 2 ), args.Argv( 3 ), args.Argv( 4 ) );
 		return;
 	}
-	if ( args.Argc( ) == 7 && idStr::Icmp( args.Argv( 1 ), "proc-area" ) == 0 ) {
+	if ( idStr::Icmp( args.Argv( 1 ), "proc-area" ) == 0 &&
+		 ( args.Argc( ) == 7 || ( args.Argc( ) == 8 && idStr::Icmp( args.Argv( 7 ), "bounds" ) == 0 ) ) ) {
 		ProcAreaInfo( args );
 		return;
 	}
@@ -3946,7 +3960,7 @@ void Convert_f( const idCmdArgs &args ) {
 		common->Printf( "q3Convert icarus-translate <retail base directory> <logical IBI member> <output stem>\n" );
 		common->Printf( "q3Convert lights-info <OS BSP path>\n" );
 		common->Printf( "q3Convert grid-info <OS BSP path> <x> <y> <z>\n" );
-		common->Printf( "q3Convert proc-area <OS PROC path> <native map geometry CRC> <x> <y> <z>\n" );
+		common->Printf( "q3Convert proc-area <OS PROC path> <native map geometry CRC> <x> <y> <z> [bounds]\n" );
 		common->Printf( "q3Convert fog-info <OS BSP path> <fog index>\n" );
 		common->Printf(
 			"q3Convert material <retail base directory> <shader member or -> <shader name> <output stem>\n" );

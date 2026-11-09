@@ -8,6 +8,14 @@ class idFile;
 
 namespace q3converter {
 
+struct procAreaBounds_t {
+	float minimum[ 3 ] = { };
+	float maximum[ 3 ] = { };
+	bool  hasVertices  = false;
+
+	bool AddVertex( const float point[ 3 ] );
+};
+
 struct procAreaNode_t {
 	float plane[ 4 ];	 // Native idPlane coefficients: normal dot point + d.
 	int	  children[ 2 ]; // Zero is solid; negative is -1 - area.
@@ -90,8 +98,10 @@ private:
 
 // Input must be a native dmap text PROC. Compare its stored CRC with the
 // independently parsed matching native map's GetGeometryCRC().
+// Optional bounds are indexed by area. Empty models have hasVertices == false.
+// These are raw vertex bounds, before material-dependent runtime deformation.
 bool ReadProcAreas( idFile &file, uint32_t expectedMapCRC, const bspSettings_t &limits, procAreaView_t &out,
-					procAreaDiagnostic_t &diagnostic );
+					procAreaDiagnostic_t &diagnostic, idList<procAreaBounds_t> *bounds = NULL );
 
 } // namespace q3converter
 #endif
