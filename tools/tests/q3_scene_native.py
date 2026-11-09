@@ -56,6 +56,10 @@ def fixture(second: str = "textures/fixture/cutout", third: str = "TEXTURES/FIXT
                     b'"usescript" "fixture/level_start"}\n'
                     b'{"classname" "target_scriptrunner" "targetname" "fixture_armor" '
                     b'"usescript" "fixture/armor" "count" "-1"}\n'
+                    b'{"classname" "target_scriptrunner" "targetname" "fixture_force_boost" '
+                    b'"usescript" "fixture/force_boost"}\n'
+                    b'{"classname" "target_scriptrunner" "targetname" "fixture_force_reset" '
+                    b'"usescript" "fixture/force_reset"}\n'
                     b'{"classname" "target_scriptrunner" "usescript" "fixture/a"}\n'
                     b'{"classname" "target_scriptrunner" "usescript" "fixture/task_without_wait"}\n'
                     b'{"classname" "target_relay" "targetname" "fixture_entry" "target" "fixture_runner" '
@@ -345,6 +349,10 @@ def main() -> int:
                                     float_branch("SET_SKILL", 1, armor_set(50)))
         archive.writestr("scripts/fixture/armor.ibi", b"IBI\0" + struct.pack("<f", 1.57) + armor_affect +
                          armor_script + struct.pack("<IIB", 25, 0, 0))
+        for phase, level in (("boost", "2"), ("reset", "0")):
+            archive.writestr(f"scripts/fixture/force_{phase}.ibi", b"IBI\0" + struct.pack("<f", 1.57)
+                             + armor_affect + string_block(26, "SET_FORCE_JUMP_LEVEL", level)
+                             + struct.pack("<IIB", 25, 0, 0))
         message = b"counter fixture\0"
         archive.writestr("scripts/fixture/counter.ibi", b"IBI\0" + struct.pack("<f", 1.57) +
                          struct.pack("<IIBIIf", 43, 2, 0, 6, 4, 6)
@@ -609,14 +617,14 @@ def main() -> int:
     runner_script = runner_map.with_suffix(".script").read_text()
     if 'sys.strToFloat( sys.getcvar( "g_skill" ) ) == 0' not in runner_script:
         raise AssertionError("Authored SET_SKILL must read the native difficulty")
-    if (runner_text.count('"classname" "jkx_script_runner"') != 9
+    if (runner_text.count('"classname" "jkx_script_runner"') != 11
             or runner_text.count('"classname" "jkx_relay"') != 6
             or 'prepared 6 native JK2 point relays, 0 deferred' not in text
             or '"jkx_set_active" "1"' not in runner_text or '"jkx_set_active" "0"' not in runner_text
             or '"jkx_counter_remaining" "7"' not in runner_text or '"jkx_counter_target2" "progress"' not in runner_text
             or '"jkx_source_targetname" "callback_counter"' not in runner_text
             or 'sys.println( "counter fixture" );' not in runner_script
-            or 'prepared 9 native JK2 script runners, 2 deferred' not in text
+            or 'prepared 11 native JK2 script runners, 2 deferred' not in text
             or any(key not in runner_text for key in ('"jkx_title" "jk2"', '"delay" "0.125"', '"count" "2"',
                                                       '"jkx_inactive" "1"', '"jkx_run_on_activator" "1"',
                                                       '"jkx_source_targetname" "fixture_runner"',
@@ -1057,6 +1065,41 @@ void main() {{
             }}
         }}
     }}
+    $player1.setOrigin('0 -88 2');
+    $player1.setLinearVelocity('0 0 0');
+    while (sys.getcvar("jkx_fixture_force_phase") == "wait") {{
+        sys.waitFrame();
+    }}
+    $player1.jkxUse("fixture_force_boost", "fixture:force");
+    float boostVelocity = 0;
+    float lowestEnergy = 100;
+    while (sys.getcvar("jkx_fixture_force_phase") == "boost") {{
+        vector velocity = $player1.getLinearVelocity();
+        if (velocity_z > boostVelocity) {{
+            boostVelocity = velocity_z;
+        }}
+        float energy = $player1.getFloatKey("jkx_force_jump_energy");
+        if (energy < lowestEnergy) {{
+            lowestEnergy = energy;
+        }}
+        sys.waitFrame();
+    }}
+    if ($player1.getFloatKey("jkx_force_jump_level") == 2 && lowestEnergy == 90) {{
+        sys.println("JKX_FORCE_JUMP_BOOST_COST");
+    }}
+    $player1.jkxUse("fixture_force_reset", "fixture:force");
+    float resetVelocity = 0;
+    while (sys.getcvar("jkx_fixture_force_phase") == "reset") {{
+        vector resetSample = $player1.getLinearVelocity();
+        if (resetSample_z > resetVelocity) {{
+            resetVelocity = resetSample_z;
+        }}
+        sys.waitFrame();
+    }}
+    if ($player1.getFloatKey("jkx_force_jump_level") == 0 && resetVelocity > 0 &&
+        boostVelocity > resetVelocity * 2) {{
+        sys.println("JKX_FORCE_JUMP_NATIVE_RESET");
+    }}
 }}
 ''')
     fixture_def = game / "def/q3convert/fixture_breakable.def"
@@ -1064,6 +1107,7 @@ void main() {{
     fixture_def.write_text('entityDef damage_fixture_heavy { "damage" "30" "filter_jkx_heavy" "1" }\n',
                            encoding="ascii")
     trigger_log = run(base+["+set", "com_skipLoadingContinue", "1", "+set", "s_showStartSound", "1",
+                            "+set", "jkx_fixture_force_phase", "wait",
                             "+map", "q3convert/q3_bound_runners",
                             "+setviewpos", "0", "0", "105", "90", "+trigger", trigger[1], "+wait", "10",
                             "+echo", "JKX_TRIGGER_CORRECT_FACING",
@@ -1071,13 +1115,19 @@ void main() {{
                             "+damage", breakable[1], "100", "damage_moverCrush", "+wait", "10",
                             "+echo", "JKX_HEAVY_BREAKABLE_HIT", "+damage", breakable[1], "1", "damage_fixture_heavy",
                             "+wait", "10", "+damage", breakable[1], "1", "damage_fixture_heavy",
-                            "+wait", "520", "+quit"],
+                            "+wait", "520", "+set", "jkx_fixture_force_phase", "boost", "+wait", "15",
+                            "+openq4_testInput", "100", "jump", "+wait", "65",
+                            "+set", "jkx_fixture_force_phase", "reset", "+wait", "15",
+                            "+openq4_testInput", "100", "jump", "+wait", "65",
+                            "+set", "jkx_fixture_force_phase", "done", "+wait", "15", "+quit"],
                       runtime, log, scratch / "trigger-process.log")
     fixture_def.unlink()
     lines = [line.strip() for line in trigger_log.splitlines()]
     start_events = ("JKX_AUTHORED_LEVEL_START", "JKX_AUTHORED_LEVEL_START_RETRY")
     if [line for line in lines if line in start_events] != list(start_events):
         raise AssertionError("The authored player-start output must fire once")
+    if not {"JKX_FORCE_JUMP_BOOST_COST", "JKX_FORCE_JUMP_NATIVE_RESET"}.issubset(lines):
+        raise AssertionError("The authored Force Jump rank did not change native takeoff and charge exactly once")
     armor_events = {"JKX_INITIAL_ARMOR_ZERO", "JKX_HARD_ARMOR_UNCHANGED",
                     "JKX_MEDIUM_ARMOR_50", "JKX_EASY_ARMOR_100"}
     if not armor_events.issubset(lines):

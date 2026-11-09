@@ -403,7 +403,21 @@ static bool FormatActorSet( const icarusView_t &script, const icarusInstruction_
 	const bool health = AsciiEqual( field, "set_health" );
 	const bool aim	  = AsciiEqual( field, "set_aim" );
 	const bool armor  = AsciiEqual( field, "set_armor" );
-	if ( health || aim || armor || AsciiEqual( field, "set_visrange" ) || AsciiEqual( field, "set_earshot" ) ) {
+	if ( AsciiEqual( field, "set_force_jump_level" ) ) {
+		if ( operand.type == 6 ) {
+			const uint32_t bits = ReadU32( operand.data );
+			memcpy( &value, &bits, sizeof( value ) );
+		} else {
+			const char *text = operand.Text( );
+			if ( text == NULL || text[ 0 ] < '0' || text[ 0 ] > '3' || text[ 1 ] != '\0' ) {
+				return false;
+			}
+			value = float( text[ 0 ] - '0' );
+		}
+		if ( !( value >= 0.0f && value <= 3.0f ) || value != float( int( value ) ) ) {
+			return false;
+		}
+	} else if ( health || aim || armor || AsciiEqual( field, "set_visrange" ) || AsciiEqual( field, "set_earshot" ) ) {
 		if ( operand.type != 6 ) {
 			return false;
 		}

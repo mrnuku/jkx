@@ -21,6 +21,19 @@
 // The image an objective's screenshot names (Game_local.cpp).
 idStr Game_RetainedObjectiveShot( const char *shot );
 
+static bool IsJK2ForceJumpWorld( ) {
+	return gameLocal.world != NULL && !gameLocal.isMultiplayer &&
+		   idStr::Icmp( gameLocal.world->spawnArgs.GetString( "jkx_title" ), "jk2" ) == 0;
+}
+
+// Height targets from Raven's Jedi Outcast wp_saber.cpp. SDK ballistic takeoff
+// uses a fixed charge per boost; Raven can extend the ascent by holding jump.
+static const float JK2_JUMP_HEIGHTS[]	   = { 32.0f, 96.0f, 192.0f, 384.0f };
+static const int   JK2_JUMP_MAX_ENERGY	   = 100;
+static const int   JK2_JUMP_ENERGY_COST	   = 10;
+static const int   JK2_JUMP_RECOVERY_DELAY = 1000;
+static const int   JK2_JUMP_RECOVERY_STEP  = 250;
+
 // RAVEN BEGIN
 // nrausch: support for turning the weapon change ui on and off
 #ifdef _XENON
@@ -3420,6 +3433,10 @@ void idPlayer::SavePersistantInfo( void ) {
 		playerInfo.SetInt( "openq4_playSeconds", played );
 	}
 	playerInfo.SetInt( "openq4_skill", g_skill.GetInteger() );
+	if ( IsJK2ForceJumpWorld( ) ) {
+		playerInfo.SetInt( "jkx_force_jump_level", spawnArgs.GetInt( "jkx_force_jump_level" ) );
+		playerInfo.SetInt( "jkx_force_jump_energy", spawnArgs.GetInt( "jkx_force_jump_energy", "100" ) );
+	}
 }
 
 /*
@@ -3452,7 +3469,16 @@ void idPlayer::RestorePersistantInfo( void ) {
 		spawnArgs.SetInt( "armor", 0 );
 	}
 	inventory.RestoreInventory( this, spawnArgs );
- 	health = spawnArgs.GetInt( "health", "100" );
+	if ( IsJK2ForceJumpWorld( ) ) {
+		const int rank = idMath::ClampInt( 0, 3, spawnArgs.GetInt( "jkx_force_jump_level" ) );
+		const int energy =
+			idMath::ClampInt( 0, JK2_JUMP_MAX_ENERGY, spawnArgs.GetInt( "jkx_force_jump_energy", "100" ) );
+		spawnArgs.SetInt( "jkx_force_jump_level", rank );
+		spawnArgs.SetInt( "jkx_force_jump_energy", energy );
+		// Persistence crosses map clocks, while savegames restore the original dictionary.
+		spawnArgs.SetInt( "jkx_force_jump_regen_at", gameLocal.time + JK2_JUMP_RECOVERY_DELAY );
+	}
+	health = spawnArgs.GetInt( "health", "100" );
  	if ( !gameLocal.isClient ) {
  		idealWeapon = spawnArgs.GetInt( "current_weapon", "0" );
  	}
@@ -10332,7 +10358,24 @@ void idPlayer::Move( void ) {
 
 	// set physics variables
 	physicsObj.SetMaxStepHeight( pm_stepsize.GetFloat() );
-	physicsObj.SetMaxJumpHeight( pm_jumpheight.GetFloat() );
+	float jumpHeight	  = pm_jumpheight.GetFloat( );
+	int	  forceJumpRank	  = 0;
+	int	  forceJumpEnergy = 0;
+	if ( IsJK2ForceJumpWorld( ) ) {
+		forceJumpEnergy =
+			idMath::ClampInt( 0, JK2_JUMP_MAX_ENERGY, spawnArgs.GetInt( "jkx_force_jump_energy", "100" ) );
+		if ( gameLocal.isNewFrame && health > 0 && forceJumpEnergy < JK2_JUMP_MAX_ENERGY &&
+			 gameLocal.time >= spawnArgs.GetInt( "jkx_force_jump_regen_at" ) ) {
+			++forceJumpEnergy;
+			spawnArgs.SetInt( "jkx_force_jump_energy", forceJumpEnergy );
+			spawnArgs.SetInt( "jkx_force_jump_regen_at", gameLocal.time + JK2_JUMP_RECOVERY_STEP );
+		}
+		if ( forceJumpEnergy >= JK2_JUMP_ENERGY_COST && usercmd.upmove >= 10 && health > 0 && !IsInVehicle( ) ) {
+			forceJumpRank = idMath::ClampInt( 0, 3, spawnArgs.GetInt( "jkx_force_jump_level" ) );
+		}
+		jumpHeight = JK2_JUMP_HEIGHTS[ forceJumpRank ];
+	}
+	physicsObj.SetMaxJumpHeight( jumpHeight );
 
 	if ( noclip ) {
 		physicsObj.SetContents( 0 );
@@ -10376,7 +10419,13 @@ void idPlayer::Move( void ) {
 		RunPhysics();
 	}
 
- 	// update our last valid AAS location for the AI
+	// Only charge after native physics confirms a takeoff. Inputs that fail the native jump check stay free.
+	if ( gameLocal.isNewFrame && forceJumpRank > 0 && physicsObj.HasJumped( ) ) {
+		spawnArgs.SetInt( "jkx_force_jump_energy", forceJumpEnergy - JK2_JUMP_ENERGY_COST );
+		spawnArgs.SetInt( "jkx_force_jump_regen_at", gameLocal.time + JK2_JUMP_RECOVERY_DELAY );
+	}
+
+	// update our last valid AAS location for the AI
 	if( !gameLocal.isMultiplayer ) {
 		SetAASLocation(); 
 	}
@@ -13706,13 +13755,19 @@ void idPlayer::Event_SetArmor( float newArmor ) {
 }
 
 void idPlayer::Event_JKXSetActor( const char *field, float value ) {
-	if ( gameLocal.world == NULL || gameLocal.isMultiplayer ||
-		 idStr::Icmp( gameLocal.world->spawnArgs.GetString( "jkx_title" ), "jk2" ) != 0 ||
-		 idStr::Icmp( field, "SET_ARMOR" ) != 0 || !( value >= 0.0f && value <= 65535.0f ) ) {
+	if ( !IsJK2ForceJumpWorld( ) ) {
 		Event_JKXSetActorUnsupported( field, value );
 		return;
 	}
-	Event_SetArmor( value );
+	if ( idStr::Icmp( field, "SET_FORCE_JUMP_LEVEL" ) == 0 && value >= 0.0f && value <= 3.0f &&
+		 value == float( int( value ) ) ) {
+		spawnArgs.SetInt( "jkx_force_jump_level", int( value ) );
+	} else if ( idStr::Icmp( field, "SET_ARMOR" ) == 0 && value >= 0.0f && value <= 65535.0f ) {
+		Event_SetArmor( value );
+	} else {
+		Event_JKXSetActorUnsupported( field, value );
+		return;
+	}
 	idThread::ReturnInt( 1 );
 }
 
