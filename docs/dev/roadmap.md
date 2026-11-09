@@ -1881,7 +1881,13 @@ profiles where appropriate; no wholesale merge or unmeasured lighting reset.
   source aliases, timing, facing, held Use and translated use callbacks.
   Activation gates can toggle those volumes. NPC, fire-button, team,
   secondary-target and nonzero-origin variants remain deferred. The
-  authored Kejim switch routes still need gameplay qualification.
+  Windows Release exported 71 retail Post brush triggers and sealed the
+  scene with `dmap shadowOpt 1`. All eight `switch_sound` volumes retained
+  their compiled collision models and callbacks. At the fourth tripmine
+  switch (`q3_trigger_304`), developer activation at yaw 90 was rejected
+  and yaw 270 started the retail button cue once. The destination
+  `tripmines_door4` is still missing from native dispatch. Physical
+  held-Use activation and door movement remain open.
   Reproduce it with `tools/tests/jkx_icarus_use.py` after the native scene
   fixture. The hidden client may need to be stopped after the activation
   and map-load markers. The native script-runner target also schedules that
