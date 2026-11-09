@@ -2188,6 +2188,14 @@ area meshes are outside the current import path.
   The authored callback removed the patrol runner, both guards targeted
   Kyle, and Jan acquired him as leader with the expected 266-unit outer
   follow range. Natural player-triggered combat remains unqualified.
+  An extended normal opening replay returned to first person and Jan reached
+  cover. The source cleanup alias `run_cinematic_skip1` logged an empty match
+  before the handoff continued.
+  For Base, the native converter exported the first security officer, panel,
+  key, and their retail cues. The panel and key use native static meshes. The
+  officer drops a persistent pickup as an SDK approximation of corpse
+  looting. The native fixture covers the source binding. In-game pickup,
+  save/load, unlock, and the remaining Base encounter stay open.
   Full-map panel motion, audio playback and campaign handoff remain open.
   The native converter now validates and exports the opening RoQs. The
   Release fixture verified byte-identical 512×512 exports with 341 crawl
