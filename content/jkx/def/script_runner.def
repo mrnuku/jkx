@@ -9,3 +9,8 @@ entityDef jkx_relay {
 entityDef jkx_breakable {
 	"spawnclass" "idDamagable"
 }
+
+entityDef jkx_damage_force_grip {
+	"damage" "1"
+	"noArmor" "1"
+}

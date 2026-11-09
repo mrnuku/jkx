@@ -1265,6 +1265,8 @@ private:
 	void					Event_SetArmor					( float newArmor );
 	void UseJK2ForceSelf( bool heal );
 	void UpdateJK2ForceHeal( );
+	void UpdateJK2ForceGrip( );
+	void StopJK2ForceGrip( );
 	void Event_JKXSetActor( const char *field, float value );
 	void Event_JKXGetArmor( );
 

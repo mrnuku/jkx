@@ -64,6 +64,7 @@ const int BUTTON_VRCROUCH = BIT(10);
 // weapon wheel it freezes the view and the weapon on both ends of the wire.
 const int BUTTON_QUICKCHAT = BIT(11);
 const int BUTTON_USE	   = BIT( 12 );
+const int BUTTON_FORCE_GRIP = BIT( 14 );
 // RAVEN END
 
 // usercmd_t->impulse commands

@@ -1449,7 +1449,17 @@ void idAI::Think( void ) {
 		aiManager.timerThink.Start ( );
 	}
 
-	if ( ( thinkFlags & TH_THINK ) && !IsFrozenSolid() ) {
+	if ( !aifl.dead && GetPhysics( ) == &physicsObj && gameLocal.time < spawnArgs.GetInt( "jkx_force_grip_until" ) ) {
+		// Suspend AI actions while holding. Sweep the native collision model before moving it.
+		const idVec3 origin = physicsObj.GetOrigin( );
+		idVec3		 delta	= spawnArgs.GetVector( "jkx_force_grip_goal" ) - origin;
+		delta.Truncate( 200.0f * MS2SEC( gameLocal.msec ) );
+		trace_t trace;
+		gameLocal.Translation( this, trace, origin, origin + delta, physicsObj.GetClipModel( ), physicsObj.GetAxis( ),
+							   physicsObj.GetClipMask( ), this );
+		SetOrigin( trace.endpos );
+		physicsObj.SetLinearVelocity( vec3_zero );
+	} else if ( ( thinkFlags & TH_THINK ) && !IsFrozenSolid( ) ) {
 		// clear out the enemy when he dies or is hidden
 		idEntity* enemyEnt = enemy.ent;
 		idActor*  enemyAct = dynamic_cast<idActor*>( enemyEnt );

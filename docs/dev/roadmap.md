@@ -1974,8 +1974,13 @@ profiles where appropriate; no wholesale merge or unmeasured lighting reset.
   56 and 57. The Release probe measured a higher peak player speed, a
   50-point activation cost, and healing ticks that stopped after the
   authored reset. Speed affects player movement while world clocks remain
-  on SDK time. Save and map-transition checks remain open. Retail startup
-  now reaches SET_FORCE_GRIP_LEVEL (byte 283) in entity 124.
+  on SDK time. Force Grip now acquires eligible hostile native AI through
+  held input and applies bounded, collision-checked lift and damage. The
+  Release fixture confirmed rank-two lift, damage, shared energy use and
+  release on the authored rank-zero reset while input remained held.
+  Retail actor eligibility and save/transition behavior still need live
+  checks. Retail startup now reaches SET_FORCE_MINDTRICK_LEVEL (byte 331)
+  in entity 124.
   Frame-enabled usable brushes now run
   translated activation callbacks and dispatch their linked output. The
   Release fixture activated a panel twice and verified callback counts,
