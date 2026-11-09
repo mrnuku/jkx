@@ -1,11 +1,14 @@
 """Execute a translated retail Kejim script against native SDK fixture entities."""
 
 import argparse
+import io
 import re
+import struct
 import subprocess
 import time
 import wave
 from pathlib import Path
+from zipfile import ZipFile
 
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -175,12 +178,34 @@ def main() -> int:
         commands.extend([
             "+q3Convert", "icarus-map-info", str(args.jk2_base.resolve()), f"maps/{map_name}.bsp",
         ])
-    for name in ("scenario2", "mousie1", "crystals_down"):
+    translated_sound = GAME / "sound/q3convert/q3_icarus_code_sound_8.wav"
+    if not translated_sound.resolve().is_relative_to(GAME.resolve()):
+        parser.error("Translated sound must stay inside the isolated game profile")
+    translated_sound.unlink(missing_ok=True)
+    for name in ("scenario2", "mousie1", "crystals_down", "code_sound"):
         (scripts / f"q3_icarus_{name}.script").unlink(missing_ok=True)
+        map_name = "kejim_post" if name == "code_sound" else "kejim_base"
         commands.extend([
             "+q3Convert", "icarus-translate", str(args.jk2_base.resolve()),
-            f"scripts/kejim_base/{name}.ibi", f"q3_icarus_{name}",
+            f"scripts/{map_name}/{name}.ibi", f"q3_icarus_{name}",
         ])
+    voice_base = PROFILE / "voice-source"
+    voice_base.mkdir(exist_ok=True)
+    voice_pcm = io.BytesIO()
+    with wave.open(voice_pcm, "wb") as sample:
+        sample.setparams((1, 2, 44100, 0, "NONE", "not compressed"))
+        sample.writeframes(struct.pack("<hh", 3000, -3000) * 4410)
+    voice_instruction = struct.pack("<IIB", 20, 2, 0)
+    for value in (b"CHAN_VOICE\0", b"sound/voice.wav\0"):
+        voice_instruction += struct.pack("<II", 4, len(value)) + value
+    with ZipFile(voice_base / "assets0.pk3", "w") as archive:
+        archive.writestr("sound/voice.wav", voice_pcm.getvalue())
+        archive.writestr("scripts/voice.ibi", b"IBI\0" + struct.pack("<f", 1.57) + voice_instruction)
+    (scripts / "q3_icarus_voice.script").unlink(missing_ok=True)
+    (GAME / "sound/q3convert/q3_icarus_voice_8.wav").unlink(missing_ok=True)
+    commands.extend([
+        "+q3Convert", "icarus-translate", str(voice_base), "scripts/voice.ibi", "q3_icarus_voice",
+    ])
     translation_log = run(args.q4_base, "q3-icarus-translate", commands)
     for map_name, expected in (("kejim_post", 120), ("kejim_base", 79)):
         summary = re.search(
@@ -227,6 +252,10 @@ def main() -> int:
     if "sys.wait( 6.000000000 );" not in wait_source:
         raise AssertionError("Retail WAIT milliseconds were not converted to seconds")
     source = (scripts / "q3_icarus_scenario2.script").read_text(encoding="utf-8")
+    sound_source = (scripts / "q3_icarus_code_sound.script").read_text(encoding="utf-8")
+    voice_source = (scripts / "q3_icarus_voice.script").read_text(encoding="utf-8")
+    if not translated_sound.is_file():
+        raise AssertionError("Standalone translation did not export its retail sample")
     if source.count("owner.jkxUse(") != 2:
         raise AssertionError("Retail scenario2 translation lost a USE instruction")
 
@@ -255,7 +284,7 @@ def main() -> int:
                   f'"jkx_source_targetname" "{alias}"\n"keyval" "jkx_checked;yes"\n}}\n'
                   f'{{\n"classname" "target_setkeyval"\n"name" "marker_{suffix}"\n}}\n')
     (maps / f"{STEM}.map").write_text(world, encoding="utf-8")
-    (maps / f"{STEM}.script").write_text(source + """
+    (maps / f"{STEM}.script").write_text("\n".join((source, sound_source, voice_source)) + """
 void fixture_scenario(entity owner) {
     sys.println("JKX_ICARUS_RUNNER_FIRED");
     jkx_icarus_q3_icarus_scenario2(owner);
@@ -279,6 +308,13 @@ void main() {
     owner.jkxUse("scenario_entry", "fixture:first");
     owner.jkxUse("scenario_entry", "fixture:pending");
     thread check_receivers();
+    sys.wait(0.5);
+    jkx_icarus_q3_icarus_code_sound(owner);
+    float started = sys.getTime();
+    jkx_icarus_q3_icarus_voice(owner);
+    if (sys.getTime() - started >= 0.18) {
+        sys.println("JKX_ICARUS_VOICE_WAIT_VERIFIED");
+    }
 }
 """, encoding="utf-8")
 
@@ -287,8 +323,10 @@ void main() {
     compiler_log = run(args.q4_base, "q3-icarus-dmap", ["+dmap", "shadowOpt", "1", f"maps/q3convert/{STEM}"])
     if "leaked" in compiler_log.lower() or not proc.is_file():
         raise AssertionError("Native script fixture failed structural compilation")
-    completion = ("JKX_ICARUS_USE_VERIFIED", f"msec to load q3convert/{STEM}")
-    play_log = run(args.q4_base, "q3-icarus-play", ["+map", f"q3convert/{STEM}"], completion)
+    completion = ("JKX_ICARUS_USE_VERIFIED", "JKX_ICARUS_VOICE_WAIT_VERIFIED", f"msec to load q3convert/{STEM}")
+    play_log = run(args.q4_base, "q3-icarus-play", [
+        "+set", "com_skipLoadingContinue", "1", "+map", f"q3convert/{STEM}",
+    ], completion, quit_after_commands=False)
     if (not all(marker in play_log for marker in completion) or
             play_log.splitlines().count("JKX_ICARUS_RUNNER_FIRED") != 1 or
             "baseline/jkx/game-sp_x64.dll" not in play_log.replace("\\", "/")):

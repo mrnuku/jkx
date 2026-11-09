@@ -61,6 +61,8 @@ struct icarusTranslation_t {
 };
 
 // A null file checks the same translation rules without emitting output.
-bool WriteIcarusScript( const icarusView_t &script, const char *stem, idFile *file, icarusTranslation_t &result );
+typedef bool ( *icarusSound_t )( const char *sample, int offset, char ( &path )[ 128 ], void *context );
+bool WriteIcarusScript( const icarusView_t &script, const char *stem, idFile *file, icarusTranslation_t &result,
+						icarusSound_t sound = NULL, void *context = NULL );
 } // namespace q3converter
 #endif

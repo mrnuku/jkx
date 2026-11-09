@@ -1828,8 +1828,11 @@ profiles where appropriate; no wholesale merge or unmeasured lighting reset.
   isolated native WAV, using the same archive lookup as the closure audit.
   The offline MP3 decoder is [minimp3](https://github.com/lieff/minimp3)
   under CC0-1.0, pinned at `ea99364f61c14656440e8d77e9c233ccf3124633`.
-  Automatic scene dependency export, script playback and voice-task
-  completion remain open.
+  Standalone `icarus-translate` exports the samples referenced by supported
+  literal `CHAN_AUTO` and `CHAN_VOICE` commands. It emits SDK sound calls,
+  with a native script wait based on the returned sample duration for
+  `CHAN_VOICE`. Map-bound runner audio export, broadcast and attenuated
+  channels, subtitles, and interruption-driven task completion remain open.
   `q3Convert icarus-translate` now emits native functions for straight-line
   literal USE and PRINT, and numeric or literal randomized WAIT. It rejects
   unsupported instructions before promoting output. Windows Release translated
