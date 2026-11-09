@@ -2393,14 +2393,25 @@ area meshes are outside the current import path.
   reports the missing receiver and continues the authored sequence. The
   separate `deac_locked_trigger` relay serves the coolant-door sequence.
   The diagnostic does not qualify the full route.
+  At the separate machine-door switch, Release accepted normal Use after
+  diagnostic placement. It swapped both indicators, moved the coolant bridge
+  to `cb1` and unlocked door 273 while it stayed shut. After placement on the
+  lower deck, walking east stopped at X −843 and a forward jump stopped at
+  X −836, short of the door. The deck-to-landing transition remains open for
+  collision investigation.
   In the same compiled Release map, diagnostic placement just outside exit
   trigger 41 followed by forward movement entered its brush and ran the
   cinematic chain. The quiet mechanics profile used the authored skip path
   and reached the `artus_mine` completion boundary. The full unskipped finale
   and uninterrupted mission route remain unqualified. The run reported
-  missing generator aliases (`gen1`–`gen11`, `real_gen1`–`real_gen3`) and
-  cinematic references including `cinematic_officer6` and
-  `between_kyle_jan_focus`.
+  missing generator aliases (`gen1`–`gen11`, `real_gen1`–`real_gen3`). All
+  14 resolve to retail `misc_model_breakable` props using the same single-frame
+  generator MD3 and a shader with animated stages. The startup script sets
+  their frame range to 0–1. The native export still needs these model entities
+  and their script-controlled material frames. Two other reported references,
+  `cinematic_officer6` and `between_kyle_jan_focus`, have no retail receivers.
+  Only officers 1–5 are placed, and the missing focus marker's camera group is
+  never followed by the retail finale script.
   The generator's three player-only hazard volumes retain their authored damage
   and intervals. In a Release retail diagnostic, brush 238 removed 20 health.
   Attack left the switch alone, normal Use ran its authored shutdown, and the
