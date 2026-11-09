@@ -68,7 +68,7 @@ static bool OpenSources( const char *base, assetSet_t &assets, const bspSettings
 	return true;
 }
 
-static void SkyHash( const idList<unsigned char> &bytes, char hash[ 65 ] ) {
+static void HashSourceBytes( const idList<unsigned char> &bytes, char hash[ 65 ] ) {
 	unsigned char digest[ 32 ];
 	idCrypto::SHA256( bytes.Ptr( ), size_t( bytes.Num( ) ), digest );
 	const char *hex = "0123456789abcdef";
@@ -211,7 +211,7 @@ static bool ExportSkyMaterial( assetSet_t &assets, const shaderView_t &source, c
 							imageWork, settings ) ) {
 			return false;
 		}
-		SkyHash( encoded, hashes[ face ] );
+		HashSourceBytes( encoded, hashes[ face ] );
 		if ( sizes[ face ] > edge ) {
 			edge = sizes[ face ];
 		}
@@ -242,7 +242,7 @@ static bool ExportSkyMaterial( assetSet_t &assets, const shaderView_t &source, c
 			break;
 		}
 		char hash[ 65 ];
-		SkyHash( encoded, hash );
+		HashSourceBytes( encoded, hash );
 		if ( strcmp( hash, hashes[ face ] ) != 0 || currentEdge != sizes[ face ] ) {
 			common->Warning( "q3Convert: source sky image changed during export" );
 			success = false;
@@ -6513,6 +6513,101 @@ static void ExportFixedBeamAsset( const char *base ) {
 	common->Printf( "q3Convert: exported native fixed beam using retail redline texture\n" );
 }
 
+static void RefreshRetainedLighting( const idCmdArgs &args, const bspView_t &bsp,
+									 const idList<unsigned char> &source ) {
+	const char *inputStem  = args.Argv( 3 );
+	const char *outputStem = args.Argv( 4 );
+	if ( !idGameDirPolicy::IsPortableSegment( inputStem ) || !idGameDirPolicy::IsPortableSegment( outputStem ) ||
+		 strchr( inputStem, '.' ) != NULL || strchr( outputStem, '.' ) != NULL || strlen( inputStem ) > 100 ||
+		 strlen( outputStem ) > 100 || idStr::Icmp( inputStem, outputStem ) == 0 ) {
+		common->Warning( "q3Convert: light-refresh requires distinct portable map stems" );
+		return;
+	}
+	mapSettings_t	   settings;
+	lightRaySettings_t trim;
+	if ( args.Argc( ) == 8 ) {
+		char *spacingEnd;
+		char *depthEnd;
+		trim.spacing		= strtod( args.Argv( 6 ), &spacingEnd );
+		trim.referenceDepth = strtod( args.Argv( 7 ), &depthEnd );
+		if ( *spacingEnd != '\0' || *depthEnd != '\0' || PointTrimSegments( trim ) == 0 ) {
+			common->Warning( "q3Convert: light-refresh requires a positive trim grid of at most 51 segments" );
+			return;
+		}
+		settings.pointTrim = &trim;
+		settings.spotTrim  = &trim;
+	}
+	const idStr inputBase = idStr( "maps/q3convert/" ) + inputStem;
+	const idStr output	  = idStr( "maps/q3convert/" ) + outputStem + ".map";
+	const idStr pending	  = output + ".pending";
+	if ( GridPathExists( output ) || GridPathExists( pending ) ) {
+		common->Warning( "q3Convert: light-refresh output already exists: %s", output.c_str( ) );
+		return;
+	}
+	char hash[ 65 ];
+	HashSourceBytes( source, hash );
+	const idStr header = va( "{\n\"version\":1,\n\"stringEncoding\":\"source-bytes-as-U+0000-U+00FF\",\n"
+							 "\"sourceBspSha256\":\"%s\",",
+							 hash );
+	{
+		idFileLocal provenance( fileSystem->OpenFileRead( inputBase + ".entities.json", false ) );
+		char		prefix[ 256 ];
+		if ( static_cast<idFile *>( provenance ) == NULL ||
+			 provenance->Read( prefix, header.Length( ) ) != header.Length( ) ||
+			 memcmp( prefix, header.c_str( ), header.Length( ) ) != 0 ) {
+			common->Warning( "q3Convert: light-refresh BSP does not match map provenance" );
+			return;
+		}
+	}
+	entityView_t	   entities;
+	retainedLightSet_t lights;
+	if ( !entities.Open( bsp ) || !lights.Open( entities, source.Num( ) ) || lights.Count( ) == 0 ) {
+		common->Warning( "q3Convert: light-refresh requires a valid retained BSP light set" );
+		return;
+	}
+	settings.retainedLights = &lights;
+	settings.geometry.limits.memoryLimit -= source.Num( );
+	const idStr prefix			= idStr( "lights/jkx/" ) + inputStem;
+	settings.surfaceLightPrefix = prefix.c_str( );
+	idFile_Memory replacement;
+	mapReport_t	  report;
+	if ( !WriteRetainedMapLights( bsp, replacement, settings, report ) ) {
+		common->Warning( "q3Convert: light-refresh could not regenerate retained lights (%d)", int( report.error ) );
+		return;
+	}
+	idList<char> original;
+	{
+		idFileLocal input( fileSystem->OpenFileRead( inputBase + ".map", false ) );
+		const int	length = static_cast<idFile *>( input ) != NULL ? input->Length( ) : 0;
+		if ( length <= 0 || length > 64 * 1024 * 1024 ||
+			 uint64_t( length ) > settings.geometry.limits.memoryLimit / 3 ) {
+			common->Warning( "q3Convert: light-refresh input map is missing or exceeds its memory budget" );
+			return;
+		}
+		original.SetNum( length );
+		if ( input->Read( original.Ptr( ), length ) != length ) {
+			common->Warning( "q3Convert: light-refresh input map read failed" );
+			return;
+		}
+	}
+	bool success;
+	{
+		idFileLocal candidate( fileSystem->OpenFileWrite( pending ) );
+		success = static_cast<idFile *>( candidate ) != NULL &&
+				  SpliceRetainedMapLights( original.Ptr( ), original.Num( ), replacement.GetDataPtr( ),
+										   replacement.Length( ), *candidate, settings, report ) &&
+				  candidate->Sync( );
+	}
+	if ( !success || !fileSystem->PromoteFile( pending, output ) ) {
+		fileSystem->RemoveFileChecked( pending );
+		common->Warning( "q3Convert: light-refresh rejected the map or could not publish output (%d)",
+						 int( report.error ) );
+		return;
+	}
+	common->Printf( "q3Convert: refreshed %d retained lights in %s; candidate MAP only\n", report.retainedLights,
+					output.c_str( ) );
+}
+
 void Convert_f( const idCmdArgs &args ) {
 	if ( args.Argc( ) == 3 && idStr::Icmp( args.Argv( 1 ), "jk2-base-mouse" ) == 0 ) {
 		ExportJK2BaseMouse( args.Argv( 2 ) );
@@ -6687,6 +6782,7 @@ void Convert_f( const idCmdArgs &args ) {
 	const bool lightsInfo = idStr::Icmp( args.Argv( 1 ), "lights-info" ) == 0;
 	const bool gridInfo	   = idStr::Icmp( args.Argv( 1 ), "grid-info" ) == 0;
 	const bool gridWrite   = idStr::Icmp( args.Argv( 1 ), "grid-write" ) == 0;
+	const bool lightRefresh = idStr::Icmp( args.Argv( 1 ), "light-refresh" ) == 0;
 	const int  argc		  = args.Argc( );
 	const bool trimWorldTriangles =
 		scene && argc >= 7 && idStr::Icmp( args.Argv( argc - 1 ), "trim-world-triangles" ) == 0;
@@ -6716,7 +6812,8 @@ void Convert_f( const idCmdArgs &args ) {
 		( !baseExit || emitRunners ) && ( !trimWorldTriangles || trimPoints || trimSpots || areaTrim ) &&
 		( trimPoints || trimSpots || ( ( modelOnly || collision || scene || extract ) && argc == 5 ) ||
 		  ( scene && ( sceneArgc == 6 || ( sceneArgc == 7 && emitSurfaces ) ) ) || ( lightsInfo && argc == 3 ) ||
-		  ( fogInfo && argc == 4 ) || ( gridInfo && argc == 6 ) || ( gridWrite && argc == 5 ) );
+		  ( fogInfo && argc == 4 ) || ( gridInfo && argc == 6 ) || ( gridWrite && argc == 5 ) ||
+		  ( lightRefresh && ( argc == 5 || ( argc == 8 && idStr::Icmp( args.Argv( 5 ), "trim-lights" ) == 0 ) ) ) );
 	if ( !validArgs ) {
 		common->Printf( "q3Convert model|collision|scene <OS BSP path> <model index> <output stem>\n" );
 		common->Printf( "q3Convert scene <OS BSP path> <model index> <output stem> <retail base directory> "
@@ -6756,6 +6853,8 @@ void Convert_f( const idCmdArgs &args ) {
 		common->Printf( "q3Convert icarus-info <retail base directory> <logical IBI member>\n" );
 		common->Printf( "q3Convert icarus-translate <retail base directory> <logical IBI member> <output stem>\n" );
 		common->Printf( "q3Convert lights-info <OS BSP path>\n" );
+		common->Printf( "q3Convert light-refresh <OS BSP path> <input stem> <output stem> "
+						"[trim-lights <spacing> <reference depth>]\n" );
 		common->Printf( "q3Convert grid-info <OS BSP path> <x> <y> <z>\n" );
 		common->Printf( "q3Convert grid-write <OS BSP path> <maps/q3convert/... without extension> <probe budget>\n" );
 		common->Printf( "q3Convert proc-area <OS PROC path> <native map geometry CRC> <x> <y> <z> [bounds]\n" );
@@ -6804,6 +6903,10 @@ void Convert_f( const idCmdArgs &args ) {
 	if ( !bsp.Open( bytes.Ptr( ), bytes.Num( ), settings.geometry.limits ) ) {
 		common->Warning( "q3Convert: %s (lump %d, record %d)", bspView_t::ErrorText( bsp.Diagnostic( ).error ),
 						 bsp.Diagnostic( ).lump, bsp.Diagnostic( ).record );
+		return;
+	}
+	if ( lightRefresh ) {
+		RefreshRetainedLighting( args, bsp, bytes );
 		return;
 	}
 	if ( gridWrite ) {

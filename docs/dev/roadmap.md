@@ -2673,8 +2673,14 @@ area meshes are outside the current import path.
   and Vulkan runtime checks remain open.
   The native retained-light writer can emit light entities independently of
   world geometry. Release fixtures verify byte-identical light output with and
-  without bake-only points. Updating an existing map through this writer
-  remains open.
+  without bake-only points. `q3Convert light-refresh` checks the source BSP
+  hash and replaces retained lights by source entity ID in a separate
+  candidate MAP. A Release fixture verified byte preservation around
+  retained entities and rejected duplicate, missing and foreign IDs,
+  malformed entity boundaries and a mismatched source hash. The command
+  regenerates retained lights with default authored settings or optional
+  ray trimming. Surface-light regeneration, layout overrides, companion
+  assets and rebake integration remain open.
   See [retained-light evidence](q3-converter-retained-lights.md).
   Stage-less authored sky cubes now export through bounded JPEG/TGA decoding to
   native Q4 camera cubemaps, with face provenance and explicit fallback/failure
