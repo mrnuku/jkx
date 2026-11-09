@@ -2687,9 +2687,13 @@ area meshes are outside the current import path.
   ray trimming. `group-points` recomputes subgroup overlap and
   `bake-only-points` reapplies source eligibility using the original map's
   light materials. A Release fixture verified byte-identical output with
-  both flags and rejection when the flags were omitted. Surface-light
-  regeneration, layout overrides, companion
-  assets and rebake integration remain open.
+  both flags and rejection when the flags were omitted. On the existing
+  retail Kejim Base export, a default refresh reproduced the entire MAP
+  byte for byte. A 32-unit ray grid at a 64-unit reference depth changed
+  306 point lights and 11 projected lights, kept all 385 source IDs, and
+  preserved every byte outside the retained-light entities. The candidates
+  were compared offline. Rendered lighting, surface-light regeneration,
+  layout overrides, companion assets and rebake integration remain open.
   See [retained-light evidence](q3-converter-retained-lights.md).
   Stage-less authored sky cubes now export through bounded JPEG/TGA decoding to
   native Q4 camera cubemaps, with face provenance and explicit fallback/failure
