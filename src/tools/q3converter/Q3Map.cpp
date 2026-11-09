@@ -529,7 +529,8 @@ bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, cons
 	report = mapReport_t( );
 	bspModel_t model;
 	if ( ( settings.surfaceSource != NULL && settings.surfaceSource != &bsp ) || !bsp.ReadModel( modelIndex, model ) ||
-		 !ValidFogs( settings ) || !SafePath( settings.materialPrefix ) ||
+		 !ValidFogs( settings ) || !SafePath( settings.materialPrefix ) || settings.sunCount < 0 ||
+		 ( settings.sunCount > 0 && ( settings.suns == NULL || modelIndex != 0 ) ) ||
 		 ( settings.retainedLights != NULL && ( modelIndex != 0 || !settings.retainedLights->IsValid( ) ) ) ||
 		 ( settings.renderModel != NULL && !SafePath( settings.renderModel ) ) || settings.startCount < 0 ||
 		 ( settings.startCount != 0 && ( settings.starts == NULL || settings.entities == NULL ) ) ||
@@ -684,6 +685,22 @@ bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, cons
 			}
 			++report.retainedLights;
 		}
+	}
+	for ( int i = 0; i < settings.sunCount; ++i ) {
+		if ( !Poll( settings, report ) ) {
+			return false;
+		}
+		const sunLight_t &sun = settings.suns[ i ];
+		out.Text( "{\n\"classname\" \"light\"\n\"name\" \"q3_sun_" );
+		out.Integer( i );
+		out.Text( "\"\n\"parallel\" \"1\"\n\"texture\" \"" );
+		out.Text( settings.materialPrefix );
+		out.Text( "/sun\"\n" );
+		out.VectorKey( "origin", sun.origin );
+		out.VectorKey( "light_radius", sun.radius );
+		out.VectorKey( "light_center", sun.direction );
+		out.VectorKey( "_color", sun.color );
+		out.Text( "}\n" );
 	}
 	if ( settings.ambient != NULL && settings.ambient->present ) {
 		if ( !Poll( settings, report ) ) {
@@ -841,6 +858,10 @@ bool WriteCollisionMaterials( idFile &file, const mapSettings_t &settings, mapRe
 		}
 	}
 	mapWriter_t out( file, settings, report );
+	if ( settings.sunCount > 0 ) {
+		out.Text( settings.materialPrefix );
+		out.Text( "/sun\n{\nlightFalloffImage _white\n{\nmap _white\ncolored\n}\n}\n" );
+	}
 	if ( settings.ambient != NULL && settings.ambient->present ) {
 		out.Text( settings.materialPrefix );
 		out.Text( "/ambient\n{\nambientLight\nnoShadows\nlightFalloffImage _white\n{\nmap _white\ncolored\n}\n}\n" );
