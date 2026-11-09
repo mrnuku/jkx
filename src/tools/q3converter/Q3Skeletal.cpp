@@ -819,6 +819,83 @@ bool WriteMd5Pose( md5Writer_t &out, const md5Transform_t &pose, bool base ) {
 
 } // namespace
 
+bool ReadRavenClip( const unsigned char *data, int length, const char *name, int totalFrames, ravenClip_t &out ) {
+	if ( data == NULL || name == NULL || name[ 0 ] == '\0' || length <= 0 || length > 1024 * 1024 || totalFrames <= 0 ||
+		 memchr( data, 0, length ) != NULL ) {
+		return false;
+	}
+	bool				 found = false;
+	ravenClip_t			 clip;
+	const unsigned char *end = data + length;
+	while ( data < end ) {
+		const unsigned char *line = data;
+		while ( data < end && *data != '\n' ) {
+			++data;
+		}
+		const unsigned char *last = data;
+		if ( data < end ) {
+			++data;
+		}
+		while ( line < last && *line <= ' ' ) {
+			++line;
+		}
+		const unsigned char *token = line;
+		while ( line < last && *line > ' ' ) {
+			++line;
+		}
+		char		 label[ 128 ];
+		const size_t size = size_t( line - token );
+		if ( size == 0 || size >= sizeof( label ) ) {
+			continue;
+		}
+		memcpy( label, token, size );
+		label[ size ] = '\0';
+		if ( !SameBoneName( label, name ) ) {
+			continue;
+		}
+		if ( found ) {
+			return false;
+		}
+		int values[ 4 ];
+		for ( int i = 0; i < 4; ++i ) {
+			while ( line < last && *line <= ' ' ) {
+				++line;
+			}
+			const unsigned char *start = line;
+			while ( line < last && *line > ' ' && *line != '/' ) {
+				++line;
+			}
+			char		 number[ 16 ];
+			const size_t digits = size_t( line - start );
+			if ( digits == 0 || digits >= sizeof( number ) ) {
+				return false;
+			}
+			memcpy( number, start, digits );
+			number[ digits ] = '\0';
+			char	  *after;
+			const long value = strtol( number, &after, 10 );
+			if ( after == number || *after != '\0' || value < -100000 || value > 100000 ) {
+				return false;
+			}
+			values[ i ] = int( value );
+		}
+		while ( line < last && *line <= ' ' ) {
+			++line;
+		}
+		if ( ( line < last && ( last - line < 2 || line[ 0 ] != '/' || line[ 1 ] != '/' ) ) || values[ 0 ] < 0 ||
+			 values[ 1 ] <= 0 || values[ 1 ] > totalFrames - values[ 0 ] || values[ 2 ] < -1 ||
+			 values[ 2 ] > values[ 1 ] || values[ 3 ] == 0 || values[ 3 ] < -1000 || values[ 3 ] > 1000 ) {
+			return false;
+		}
+		clip  = { values[ 0 ], values[ 1 ], values[ 2 ], values[ 3 ] };
+		found = true;
+	}
+	if ( found ) {
+		out = clip;
+	}
+	return found;
+}
+
 bool WriteMd5Anim( idFile &file, const glmView_t &mesh, const glaView_t &skeleton, int first, int count, int frameRate,
 				   const bspSettings_t &limits ) {
 	md5Joint_t	   joints[ glaView_t::MAX_BONES ];
@@ -829,7 +906,7 @@ bool WriteMd5Anim( idFile &file, const glmView_t &mesh, const glaView_t &skeleto
 	int			   order[ glaView_t::MAX_BONES ];
 	const int	   bones = skeleton.BoneCount( );
 	if ( bones == 0 || bones != mesh.BoneCount( ) || count < 1 || first < 0 || count > skeleton.FrameCount( ) - first ||
-		 frameRate < 1 || frameRate > 1000 ||
+		 frameRate == 0 || frameRate < -1000 || frameRate > 1000 ||
 		 sizeof( joints ) + sizeof( skin ) + sizeof( pose ) + sizeof( radius ) + sizeof( native ) + sizeof( order ) >
 			 limits.memoryLimit ||
 		 uint64_t( count ) * bones * 2 > limits.maximumReferences ||
@@ -871,7 +948,7 @@ bool WriteMd5Anim( idFile &file, const glmView_t &mesh, const glaView_t &skeleto
 	if ( !out.Print( false,
 					 "MD5Version 10\ncommandline \"Raven GLA conversion\"\nnumFrames %d\nnumJoints %d\n"
 					 "frameRate %d\nnumAnimatedComponents %d\nhierarchy {\n\"jkx_origin\" -1 0 0\n",
-					 count, bones + 1, frameRate, bones * 6 ) ) {
+					 count, bones + 1, frameRate < 0 ? -frameRate : frameRate, bones * 6 ) ) {
 		return false;
 	}
 	for ( int i = 0; i < bones; ++i ) {
@@ -885,7 +962,8 @@ bool WriteMd5Anim( idFile &file, const glmView_t &mesh, const glaView_t &skeleto
 	}
 	for ( int frame = 0; frame < count; ++frame ) {
 		if ( ( limits.cancelled != NULL && limits.cancelled( limits.context ) ) ||
-			 !BuildMd5Pose( skeleton, first + frame, joints, order, skin, pose ) ) {
+			 !BuildMd5Pose( skeleton, first + ( frameRate < 0 ? count - 1 - frame : frame ), joints, order, skin,
+							pose ) ) {
 			return false;
 		}
 		double low[ 3 ]	 = { };
@@ -908,7 +986,7 @@ bool WriteMd5Anim( idFile &file, const glmView_t &mesh, const glaView_t &skeleto
 		}
 	}
 	if ( !out.Print( false, "}\nbaseframe {\n( 0 0 0 ) ( 0 0 0 )\n" ) ||
-		 !BuildMd5Pose( skeleton, first, joints, order, skin, pose ) ) {
+		 !BuildMd5Pose( skeleton, frameRate < 0 ? first + count - 1 : first, joints, order, skin, pose ) ) {
 		return false;
 	}
 	for ( int i = 0; i < bones; ++i ) {
@@ -923,7 +1001,8 @@ bool WriteMd5Anim( idFile &file, const glmView_t &mesh, const glaView_t &skeleto
 	}
 	for ( int frame = 0; frame < count; ++frame ) {
 		if ( ( limits.cancelled != NULL && limits.cancelled( limits.context ) ) ||
-			 !BuildMd5Pose( skeleton, first + frame, joints, order, skin, pose ) ||
+			 !BuildMd5Pose( skeleton, first + ( frameRate < 0 ? count - 1 - frame : frame ), joints, order, skin,
+							pose ) ||
 			 !out.Print( false, "frame %d {\n", frame ) ) {
 			return false;
 		}

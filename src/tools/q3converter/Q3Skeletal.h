@@ -83,6 +83,15 @@ private:
 bool WriteMd5Mesh( idFile &file, const glmView_t &mesh, const glaView_t &skeleton,
 				   const bspSettings_t &limits = bspSettings_t( ) );
 
+struct ravenClip_t {
+	int first;
+	int count;
+	int loopFrames;
+	int frameRate; // Negative source rates play the range in reverse.
+};
+
+bool ReadRavenClip( const unsigned char *data, int length, const char *name, int totalFrames, ravenClip_t &out );
+
 bool WriteMd5Anim( idFile &file, const glmView_t &mesh, const glaView_t &skeleton, int first, int count, int frameRate,
 				   const bspSettings_t &limits = bspSettings_t( ) );
 
