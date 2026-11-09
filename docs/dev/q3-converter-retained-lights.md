@@ -203,7 +203,22 @@ v8 metadata using `size64 samples64 blends1 bounce1 limit32 grid 128 128 192`.
 It captured one valid probe in one of 15 areas. The other 14 probe slots
 were invalid, consistent with the native area models lacking usable bounds.
 This confirms the pack write path and leaves lighting coverage,
-precomputed shadows and visual qualification open.
+precomputed shadows and visual qualification open for the external-model
+scene.
+
+Use the opt-in `inline-world` scene option before `trim-area-sides` to send
+the visible world mesh through dmap. The compiler places its triangles in
+native render areas and preserves RGBA for materials that use vertex color.
+The generated static entity uses `noclipmodel`; collision continues to come
+from the converter's world brushes. In an isolated Kejim Post Release
+compile with `shadowOpt 1`, the inlined world populated all 15 native
+area models and produced 584 precomputed shadow models with 545,110
+shadow triangles. This run used the authored lights and source-depth
+trim, with native-area side fitting left out of this compile. Using the
+same coarse bake settings as above, the inlined scene captured 212 valid
+probes across all 15 areas and wrote 45 chunks. A fresh Release OpenGL
+map launch loaded all 45 chunks and preloaded all 15 areas. Collision parity, dense
+bake coverage and matched visual comparisons remain open.
 
 The shared fitter keeps the emitter fixed and first tries the existing
 depth caps. If even a narrow central beam crosses an area boundary, it
