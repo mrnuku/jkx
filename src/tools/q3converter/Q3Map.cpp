@@ -921,8 +921,13 @@ bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, cons
 				report.error = MAP_BAD_INPUT;
 				return false;
 			}
-			out.Text( runner.slidingDoor ? "{\n\"classname\" \"func_door\"\n\"name\" \"q3_door_"
-										 : "{\n\"classname\" \"func_static\"\n\"name\" \"q3_usable_" );
+			const char *spawn = "{\n\"classname\" \"func_static\"\n\"name\" \"q3_usable_";
+			if ( runner.slidingDoor ) {
+				spawn = "{\n\"classname\" \"func_door\"\n\"name\" \"q3_door_";
+			} else if ( runner.breakable ) {
+				spawn = "{\n\"classname\" \"jkx_breakable\"\n\"name\" \"q3_breakable_";
+			}
+			out.Text( spawn );
 			out.Integer( runner.sourceEntity );
 			out.Text( "\"\n\"clipmodel\" \"q3_usable_clip_" );
 			out.Integer( runner.sourceEntity );
@@ -968,6 +973,14 @@ bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, cons
 						out.Text( "\" \"" );
 						out.Text( runner.doorSounds[ cues[ cue ] ] );
 					}
+				}
+			} else if ( runner.breakable ) {
+				out.Text( "\"\n\"jkx_breakable\" \"1\"\n\"health\" \"" );
+				out.Integer( runner.breakableHealth );
+				out.Text( "\"\n\"jkx_source_target\" \"" );
+				out.Text( runner.relayTarget );
+				if ( runner.breakableHeavy ) {
+					out.Text( "\"\n\"damage_filter\" \"jkx_heavy" );
 				}
 			} else {
 				out.Text( "\"\n\"hide\" \"" );

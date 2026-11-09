@@ -1927,7 +1927,11 @@ profiles where appropriate; no wholesale merge or unmeasured lighting reset.
   lift via her authored NPC-only trigger. The authored autosave_1 target
   converts through the SDK checkpoint command. The boarding probe used
   an older compiled scene without that target and reported the absent
-  block_platform alias. Normal approach activation and riding remain open.
+  block_platform alias. The JK2 converter now preserves the heavy-weapon
+  filter and target on the breakable that invokes run_enter_lift. A Release
+  fixture rejected ordinary damage and dispatched the callback once after
+  repeated qualifying hits. Normal
+  turret damage, retail approach activation and riding remain open.
   A fresh Post export with jk2-runners compiled with shadowOpt 1 and
   bound both retail lift trigger scripts. In an isolated Release smoke,
   Kyle was positioned at (728, -480, 4) on the platform and the test

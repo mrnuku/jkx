@@ -629,6 +629,22 @@ idDamagable::BecomeBroken
 ================
 */
 void idDamagable::BecomeBroken( idEntity *activator ) {
+	if ( spawnArgs.GetBool( "jkx_breakable" ) && gameLocal.world != NULL && !gameLocal.isMultiplayer &&
+		 idStr::Icmp( gameLocal.world->spawnArgs.GetString( "jkx_title" ), "jk2" ) == 0 ) {
+		if ( spawnArgs.GetBool( "jkx_broken" ) ) {
+			return;
+		}
+		spawnArgs.SetBool( "jkx_broken", true );
+		fl.takedamage = false;
+		GetPhysics( )->SetContents( 0 );
+		GetPhysics( )->DisableClip( );
+		Hide( );
+		const char *target = spawnArgs.GetString( "jkx_source_target" );
+		if ( target[ 0 ] != '\0' ) {
+			ActivateJKXNamedTargets( target, GetName( ), activator );
+		}
+		return;
+	}
 	float	forceState;
 	int		numStates;
 	int		cycle;
