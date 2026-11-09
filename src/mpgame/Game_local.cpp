@@ -2,6 +2,7 @@
 #pragma hdrstop
 
 #include "Game_local.h"
+#include "../framework/BuildVersion.h"
 
 #include "../idlib/NumericString.h"
 #include "../sys/AutoVersion.h"
