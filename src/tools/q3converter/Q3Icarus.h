@@ -67,5 +67,12 @@ typedef bool ( *icarusSound_t )( const char *sample, int offset, bool attenuated
 								 void *context );
 bool WriteIcarusScript( const icarusView_t &script, const char *stem, idFile *file, icarusTranslation_t &result,
 						icarusSound_t sound = NULL, void *context = NULL );
+// The loader receives a canonical archive member and must honor maximumBytes.
+// Output is committed only once the entire literal RUN closure translates.
+typedef bool ( *icarusRunLoad_t )( const char *path, idList<unsigned char> &bytes, int maximumBytes, void *context );
+bool WriteIcarusScriptWithRuns( const icarusView_t &script, const char *sourcePath, const char *stem, idFile *file,
+								icarusTranslation_t &result, char ( &failurePath )[ 512 ], uint64_t &remainingWork,
+								icarusRunLoad_t load, void *loadContext, icarusSound_t sound = NULL,
+								void *soundContext = NULL );
 } // namespace q3converter
 #endif

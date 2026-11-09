@@ -349,12 +349,17 @@ def main() -> int:
                                1, 1, 44100, 88200, 2, 16, b"data", len(door_pcm)) + door_pcm
         for cue_name in ("start", "loop", "end"):
             archive.writestr(f"sound/movers/doors/{cue_name}.wav", door_wav)
-        archive.writestr("scripts/fixture/runner_ok.ibi", b"IBI\0" + struct.pack("<f", 1.57) +
-                         struct.pack("<IIBII", 30, 1, 0, 4, len(value)) + value + cue + cue)
         def string_block(opcode, *values):
             fields = [value.encode() + b"\0" for value in values]
             return struct.pack("<IIB", opcode, len(fields), 0) + b"".join(
                 struct.pack("<II", 4, len(field)) + field for field in fields)
+
+        script_header = b"IBI\0" + struct.pack("<f", 1.57)
+        archive.writestr("scripts/fixture/runner_ok.ibi", script_header +
+                         struct.pack("<IIBII", 30, 1, 0, 4, len(value)) + value + cue + cue +
+                         string_block(32, "fixture/run_child") + string_block(29, "JKX_RUN_PARENT_CONTINUED"))
+        archive.writestr("scripts/fixture/run_child.ibi", script_header +
+                         struct.pack("<IIBIIf", 23, 1, 0, 6, 4, 100) + string_block(29, "JKX_RUN_CHILD_FINISHED"))
 
         def float_branch(variable, literal, then, otherwise=None):
             get = struct.pack("<IIBIIfIIf", 38, 5, 0, 36, 4, 36, 6, 4, 6)
@@ -657,6 +662,11 @@ def main() -> int:
     runner_script = runner_map.with_suffix(".script").read_text()
     if 'sys.strToFloat( sys.getcvar( "g_skill" ) ) == 0' not in runner_script:
         raise AssertionError("Authored SET_SKILL must read the native difficulty")
+    child = re.search(r'void (jkx_icarus_runner_\d+_run_1)\( entity owner \) \{\s*'
+                      r'sys\.wait\( 0\.100000000 \);\s*sys\.println\( "JKX_RUN_CHILD_FINISHED" \);', runner_script)
+    if child is None or not re.search(re.escape(child[1]) + r'\( owner \);\s*'
+                                     r'sys\.println\( "JKX_RUN_PARENT_CONTINUED" \);', runner_script):
+        raise AssertionError("Campaign RUN lost the child's wait or the parent's continuation")
     if (runner_text.count('"classname" "jkx_script_runner"') != 19
             or runner_text.count('"classname" "jkx_relay"') != 6
             or 'prepared 6 native JK2 point relays, 0 deferred' not in text
