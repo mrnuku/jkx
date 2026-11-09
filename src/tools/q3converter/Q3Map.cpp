@@ -1212,6 +1212,10 @@ bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, cons
 				out.Text( runner.actorUseFunction );
 				out.Text( "\"\n\"jkx_source_parm1\" \"" );
 				out.Text( runner.actorNavParameter );
+				if ( runner.actorUseOnPain ) {
+					out.Text( "\"\n\"jkx_actor_pain_function\" \"" );
+					out.Text( runner.actorUseFunction );
+				}
 			}
 			out.Text( "\"\n\"angle\" \"" );
 			out.Scalar( runner.actorYaw );
