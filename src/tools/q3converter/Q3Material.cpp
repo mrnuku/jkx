@@ -930,12 +930,19 @@ bool WriteMaterial( const shaderView_t &source, const materialPlan_t &plan, cons
 		}
 	}
 	int imageOffset = 0;
+	int entityModeStageCount = 0;
 	for ( int i = 0; i < plan.stages.Num( ); ++i ) {
 		const materialStage_t &stage = plan.stages[ i ];
 		if ( !bspView_t::FloatIsFinite( stage.frameRate ) || stage.frameRate < 0 || stage.frameRate > 1000000 ||
 			 ( !stage.animated && ( stage.frameCount != 1 || stage.frameRate != 0 || stage.oneShot ) ) ||
 			 ( stage.video && !VideoStageSupported( stage, plan.stages.Num( ) ) ) ) {
 			return Fail( source, diagnostic, MATERIAL_BAD_SOURCE, -1 );
+		}
+		if ( settings.entityModeFrames && stage.frameCount > 1 ) {
+			if ( stage.frameCount != 2 || stage.oneShot || stage.blend != MATERIAL_ADD ) {
+				return Fail( source, diagnostic, MATERIAL_BAD_SOURCE, -1 );
+			}
+			++entityModeStageCount;
 		}
 		if ( stage.modifierCount < 0 || stage.modifierCount > 4 ) {
 			return Fail( source, diagnostic, MATERIAL_BAD_SOURCE, -1 );
@@ -992,6 +999,9 @@ bool WriteMaterial( const shaderView_t &source, const materialPlan_t &plan, cons
 				return Fail( source, diagnostic, MATERIAL_BAD_SOURCE, -1 );
 			}
 		}
+	}
+	if ( settings.entityModeFrames && entityModeStageCount != 1 ) {
+		return Fail( source, diagnostic, MATERIAL_BAD_SOURCE, -1 );
 	}
 	for ( int channel = 0; channel < 3; ++channel ) {
 		if ( !bspView_t::FloatIsFinite( plan.specularColor[ channel ] ) || plan.specularColor[ channel ] < 0 ||
@@ -1073,7 +1083,7 @@ bool WriteMaterial( const shaderView_t &source, const materialPlan_t &plan, cons
 	}
 	for ( int i = 0; i < plan.stages.Num( ); ++i ) {
 		const materialStage_t &stage = plan.stages[ i ];
-		if ( stage.frameCount < 2 || stage.oneShot ) {
+		if ( stage.frameCount < 2 || stage.oneShot || settings.entityModeFrames ) {
 			continue;
 		}
 		out.Text( "table " );
@@ -1177,7 +1187,11 @@ bool WriteMaterial( const shaderView_t &source, const materialPlan_t &plan, cons
 				return false;
 			}
 			out.Text( "{\n" );
-			if ( stage.frameCount > 1 ) {
+			if ( settings.entityModeFrames && stage.frameCount > 1 ) {
+				out.Text( "if ( parm7 == " );
+				out.Scalar( float( frame ) );
+				out.Text( " )\n" );
+			} else if ( stage.frameCount > 1 ) {
 				out.Text( "if ( ( parm8 == 0 && ( " );
 				if ( stage.oneShot ) {
 					if ( frame != 0 ) {
