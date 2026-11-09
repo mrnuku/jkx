@@ -427,6 +427,10 @@ int glmView_t::SurfaceCount( ) const {
 	return bytes != NULL ? surfaces : 0;
 }
 
+int glmView_t::BoneCount( ) const {
+	return bytes != NULL ? int( ReadSkeletalU32( bytes + 140 ) ) : 0;
+}
+
 int glmView_t::LodCount( ) const {
 	return bytes != NULL ? lods : 0;
 }
@@ -465,6 +469,263 @@ bool glmView_t::ReadTriangle( int surface, int triangle, uint32_t ( &out )[ 3 ] 
 	const unsigned char *indices = record + ReadSkeletalU32( record + 24 ) + triangle * 12;
 	for ( int i = 0; i < 3; ++i ) {
 		out[ i ] = ReadSkeletalU32( indices + i * 4 );
+	}
+	return true;
+}
+
+namespace {
+
+struct md5Joint_t {
+	glaBone_t source;
+	double	  axis[ 3 ][ 3 ]; // Orthonormal source bind basis, in rows.
+};
+
+double Dot3( const double ( &a )[ 3 ], const double ( &b )[ 3 ] ) {
+	return a[ 0 ] * b[ 0 ] + a[ 1 ] * b[ 1 ] + a[ 2 ] * b[ 2 ];
+}
+
+bool RigidBind( md5Joint_t &joint ) {
+	double columns[ 3 ][ 3 ];
+	for ( int row = 0; row < 3; ++row ) {
+		for ( int col = 0; col < 3; ++col ) {
+			columns[ col ][ row ] = joint.source.bind[ row ][ col ];
+		}
+	}
+	const double scale = std::sqrt( Dot3( columns[ 0 ], columns[ 0 ] ) );
+	if ( scale < 1e-9 ) {
+		return false;
+	}
+	for ( int i = 0; i < 3; ++i ) {
+		if ( std::fabs( std::sqrt( Dot3( columns[ i ], columns[ i ] ) ) - scale ) >= scale * 0.005 ) {
+			return false;
+		}
+		for ( int j = 0; j < i; ++j ) {
+			if ( std::fabs( Dot3( columns[ i ], columns[ j ] ) ) >= scale * scale * 0.005 ) {
+				return false;
+			}
+		}
+	}
+	for ( int row = 0; row < 3; ++row ) {
+		columns[ 0 ][ row ] /= scale;
+	}
+	const double projection = Dot3( columns[ 0 ], columns[ 1 ] );
+	for ( int row = 0; row < 3; ++row ) {
+		columns[ 1 ][ row ] -= columns[ 0 ][ row ] * projection;
+	}
+	const double length = std::sqrt( Dot3( columns[ 1 ], columns[ 1 ] ) );
+	for ( int row = 0; row < 3; ++row ) {
+		columns[ 1 ][ row ] /= length;
+	}
+	const double cross[ 3 ] = { columns[ 0 ][ 1 ] * columns[ 1 ][ 2 ] - columns[ 0 ][ 2 ] * columns[ 1 ][ 1 ],
+								columns[ 0 ][ 2 ] * columns[ 1 ][ 0 ] - columns[ 0 ][ 0 ] * columns[ 1 ][ 2 ],
+								columns[ 0 ][ 0 ] * columns[ 1 ][ 1 ] - columns[ 0 ][ 1 ] * columns[ 1 ][ 0 ] };
+	if ( Dot3( cross, columns[ 2 ] ) <= 0.0 ) {
+		return false;
+	}
+	for ( int row = 0; row < 3; ++row ) {
+		joint.axis[ row ][ 0 ] = columns[ 0 ][ row ];
+		joint.axis[ row ][ 1 ] = columns[ 1 ][ row ];
+		joint.axis[ row ][ 2 ] = cross[ row ];
+	}
+	return true;
+}
+
+void Md5Quaternion( const double ( &matrix )[ 3 ][ 3 ], double ( &xyz )[ 3 ] ) {
+	double		 q[ 4 ];
+	const double trace = matrix[ 0 ][ 0 ] + matrix[ 1 ][ 1 ] + matrix[ 2 ][ 2 ];
+	// idTech's text quaternion reconstructs positive W and uses column-major axes.
+	if ( trace > 0.0 ) {
+		const double scale = std::sqrt( trace + 1.0 ) * 2.0;
+		q[ 3 ]			   = scale * 0.25;
+		q[ 0 ]			   = ( matrix[ 1 ][ 2 ] - matrix[ 2 ][ 1 ] ) / scale;
+		q[ 1 ]			   = ( matrix[ 2 ][ 0 ] - matrix[ 0 ][ 2 ] ) / scale;
+		q[ 2 ]			   = ( matrix[ 0 ][ 1 ] - matrix[ 1 ][ 0 ] ) / scale;
+	} else {
+		int i = 0;
+		for ( int candidate = 1; candidate < 3; ++candidate ) {
+			if ( matrix[ candidate ][ candidate ] > matrix[ i ][ i ] ) {
+				i = candidate;
+			}
+		}
+		const int	 j	   = ( i + 1 ) % 3;
+		const int	 k	   = ( i + 2 ) % 3;
+		const double scale = std::sqrt( 1.0 + matrix[ i ][ i ] - matrix[ j ][ j ] - matrix[ k ][ k ] ) * 2.0;
+		q[ i ]			   = scale * 0.25;
+		q[ j ]			   = ( matrix[ i ][ j ] + matrix[ j ][ i ] ) / scale;
+		q[ k ]			   = ( matrix[ i ][ k ] + matrix[ k ][ i ] ) / scale;
+		q[ 3 ]			   = ( matrix[ j ][ k ] - matrix[ k ][ j ] ) / scale;
+	}
+	const double length	 = std::sqrt( q[ 0 ] * q[ 0 ] + q[ 1 ] * q[ 1 ] + q[ 2 ] * q[ 2 ] + q[ 3 ] * q[ 3 ] );
+	const double divisor = q[ 3 ] < 0.0 ? -length : length;
+	for ( int i = 0; i < 3; ++i ) {
+		xyz[ i ] = q[ i ] / divisor;
+	}
+}
+
+class md5Writer_t {
+public:
+	explicit md5Writer_t( idFile &target ) : file( target ) {
+	}
+
+	template<class... Args> bool Print( bool numeric, const char *format, Args... args ) {
+		char	  line[ 384 ];
+		const int length = idStr::snPrintf( line, sizeof( line ), format, args... );
+		if ( length < 0 || length >= int( sizeof( line ) ) ) {
+			return false;
+		}
+		if ( numeric ) {
+			for ( int i = 0; i < length; ++i ) {
+				if ( line[ i ] == ',' ) {
+					line[ i ] = '.';
+				}
+			}
+		}
+		return file.Write( line, length ) == length;
+	}
+
+private:
+	idFile &file;
+};
+
+bool DrawGLMSurface( const glmSurface_t &surface ) {
+	return ( surface.flags & 3u ) == 0 && surface.triangles > 0 && surface.shader[ 0 ] != '\0' &&
+		   strcmp( surface.shader, "[nomaterial]" ) != 0;
+}
+
+bool WriteMd5Surface( md5Writer_t &out, const glmView_t &mesh, int index, const glmSurface_t &surface,
+					  const md5Joint_t *joints, const int *native ) {
+	if ( !out.Print( false, "mesh {\nshader \"%s\"\nnumverts %d\n", surface.shader, surface.vertices ) ) {
+		return false;
+	}
+	int weights = 0;
+	for ( int i = 0; i < surface.vertices; ++i ) {
+		glmVertex_t vertex;
+		if ( !mesh.ReadVertex( index, i, vertex ) ||
+			 !out.Print( true, "vert %d ( %.9g %.9g ) %d %d\n", i, double( vertex.uv[ 0 ] ), double( vertex.uv[ 1 ] ),
+						 weights, vertex.weightCount ) ) {
+			return false;
+		}
+		weights += vertex.weightCount;
+	}
+	if ( !out.Print( false, "numtris %d\n", surface.triangles ) ) {
+		return false;
+	}
+	for ( int i = 0; i < surface.triangles; ++i ) {
+		uint32_t triangle[ 3 ];
+		if ( !mesh.ReadTriangle( index, i, triangle ) ||
+			 !out.Print( false, "tri %d %u %u %u\n", i, triangle[ 0 ], triangle[ 1 ], triangle[ 2 ] ) ) {
+			return false;
+		}
+	}
+	if ( !out.Print( false, "numweights %d\n", weights ) ) {
+		return false;
+	}
+	int number = 0;
+	for ( int i = 0; i < surface.vertices; ++i ) {
+		glmVertex_t vertex;
+		if ( !mesh.ReadVertex( index, i, vertex ) ) {
+			return false;
+		}
+		for ( int j = 0; j < vertex.weightCount; ++j ) {
+			const int		  bone		  = vertex.bones[ j ];
+			const md5Joint_t &joint		  = joints[ bone ];
+			double			  offset[ 3 ] = { };
+			for ( int row = 0; row < 3; ++row ) {
+				const double relative = double( vertex.position[ row ] ) - joint.source.bind[ row ][ 3 ];
+				for ( int col = 0; col < 3; ++col ) {
+					offset[ col ] += joint.axis[ row ][ col ] * relative;
+				}
+			}
+			if ( !out.Print( true, "weight %d %d %.9g ( %.9g %.9g %.9g )\n", number++, native[ bone ],
+							 double( vertex.weights[ j ] ), offset[ 0 ], offset[ 1 ], offset[ 2 ] ) ) {
+				return false;
+			}
+		}
+	}
+	return out.Print( false, "}\n" );
+}
+
+} // namespace
+
+bool WriteMd5Mesh( idFile &file, const glmView_t &mesh, const glaView_t &skeleton, const bspSettings_t &limits ) {
+	md5Joint_t joints[ glaView_t::MAX_BONES ];
+	int		   native[ glaView_t::MAX_BONES ] = { };
+	int		   order[ glaView_t::MAX_BONES ];
+	const int  bones = skeleton.BoneCount( );
+	if ( bones == 0 || bones != mesh.BoneCount( ) || mesh.SurfaceCount( ) == 0 ||
+		 sizeof( joints ) + sizeof( native ) + sizeof( order ) > limits.memoryLimit ) {
+		return false;
+	}
+	for ( int i = 0; i < bones; ++i ) {
+		if ( !skeleton.ReadBone( i, joints[ i ].source ) || !RigidBind( joints[ i ] ) ||
+			 SameBoneName( joints[ i ].source.name, "jkx_origin" ) ) {
+			return false;
+		}
+	}
+	int ordered = 0;
+	while ( ordered < bones ) {
+		const int previous = ordered;
+		for ( int i = 0; i < bones; ++i ) {
+			const int parent = joints[ i ].source.parent;
+			if ( native[ i ] == 0 && ( parent < 0 || native[ parent ] != 0 ) ) {
+				order[ ordered++ ] = i;
+				native[ i ]		   = ordered;
+			}
+		}
+		if ( previous == ordered ) {
+			return false;
+		}
+	}
+	int		 surfaces = 0;
+	uint64_t work	  = 0;
+	for ( int i = 0; i < mesh.SurfaceCount( ); ++i ) {
+		glmSurface_t surface;
+		if ( !mesh.ReadSurface( i, surface ) ) {
+			return false;
+		}
+		if ( DrawGLMSurface( surface ) ) {
+			++surfaces;
+			work += uint64_t( surface.vertices ) * 6 + surface.triangles;
+		}
+	}
+	md5Writer_t out( file );
+	if ( surfaces == 0 || work > limits.maximumReferences ||
+		 !out.Print( false,
+					 "MD5Version 10\ncommandline \"Raven GLM conversion\"\nnumJoints %d\nnumMeshes %d\n"
+					 "joints {\n\"jkx_origin\" -1 ( 0 0 0 ) ( 0 0 0 )\n",
+					 bones + 1, surfaces ) ) {
+		return false;
+	}
+	for ( int i = 0; i < bones; ++i ) {
+		const md5Joint_t &joint = joints[ order[ i ] ];
+		double			  matrix[ 3 ][ 3 ];
+		for ( int col = 0; col < 3; ++col ) {
+			matrix[ 0 ][ col ] = -joint.axis[ 1 ][ col ];
+			matrix[ 1 ][ col ] = joint.axis[ 0 ][ col ];
+			matrix[ 2 ][ col ] = joint.axis[ 2 ][ col ];
+		}
+		double rotation[ 3 ];
+		Md5Quaternion( matrix, rotation );
+		const int parent = joint.source.parent;
+		if ( !out.Print( false, "\"%s\" %d ", joint.source.name, parent < 0 ? 0 : native[ parent ] ) ||
+			 !out.Print( true, "( %.9g %.9g %.9g ) ( %.9g %.9g %.9g )\n", -double( joint.source.bind[ 1 ][ 3 ] ),
+						 double( joint.source.bind[ 0 ][ 3 ] ), double( joint.source.bind[ 2 ][ 3 ] ), rotation[ 0 ],
+						 rotation[ 1 ], rotation[ 2 ] ) ) {
+			return false;
+		}
+	}
+	if ( !out.Print( false, "}\n" ) ) {
+		return false;
+	}
+	for ( int i = 0; i < mesh.SurfaceCount( ); ++i ) {
+		if ( limits.cancelled != NULL && limits.cancelled( limits.context ) ) {
+			return false;
+		}
+		glmSurface_t surface;
+		if ( !mesh.ReadSurface( i, surface ) ||
+			 ( DrawGLMSurface( surface ) && !WriteMd5Surface( out, mesh, i, surface, joints, native ) ) ) {
+			return false;
+		}
 	}
 	return true;
 }

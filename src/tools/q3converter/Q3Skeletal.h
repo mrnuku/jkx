@@ -3,6 +3,8 @@
 
 #include "Q3Bsp.h"
 
+class idFile;
+
 namespace q3converter {
 
 // GLM/GLA layout and compressed pose references are recorded in the JKX
@@ -64,6 +66,7 @@ public:
 			   const bspSettings_t &limits = bspSettings_t( ) );
 	const char *AnimationPath( ) const;
 	int SurfaceCount( ) const;
+	int BoneCount( ) const;
 	int LodCount( ) const;
 	bool ReadSurface( int surface, glmSurface_t &out ) const;
 	bool ReadVertex( int surface, int vertex, glmVertex_t &out ) const;
@@ -76,6 +79,9 @@ private:
 	uint32_t			 hierarchyOffsets[ MAX_SURFACES ];
 	uint32_t			 surfaceOffsets[ MAX_SURFACES ]; // Highest-detail LOD.
 };
+
+bool WriteMd5Mesh( idFile &file, const glmView_t &mesh, const glaView_t &skeleton,
+				   const bspSettings_t &limits = bspSettings_t( ) );
 
 } // namespace q3converter
 

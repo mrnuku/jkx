@@ -1667,6 +1667,13 @@ static void TestGlmView( const glaView_t &skeleton ) {
 			   vertex.weights[ 0 ] == 1.0f && view.ReadTriangle( 0, 0, triangle ) && triangle[ 1 ] == 1 &&
 			   triangle[ 2 ] == 2,
 		   "valid GLM geometry or bone weights were rejected" );
+	testFile_t md5;
+	Check( WriteMd5Mesh( md5, view, skeleton ), "validated GLM failed MD5 mesh export" );
+	md5.bytes.Append( 0 );
+	const char *text = reinterpret_cast<const char *>( md5.bytes.Ptr( ) );
+	Check( strstr( text, "numJoints 2\nnumMeshes 1" ) != NULL && strstr( text, "\"root\" 0" ) != NULL &&
+			   strstr( text, "tri 0 0 1 2" ) != NULL && strstr( text, "weight 0 1 1 ( 3 0 0 )" ) != NULL,
+		   "MD5 mesh lost the native joint order, weight offset or winding" );
 	PutInt( surface + 172, 1 );
 	Check( !view.Open( data, sizeof( data ), skeleton ) && view.SurfaceCount( ) == 0,
 		   "GLM invalid bone reference exposed geometry" );

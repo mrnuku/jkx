@@ -4,6 +4,7 @@
 #include "Q3Map.h"
 #include "Q3Lights.h"
 #include "Q3Icarus.h"
+#include "Q3Skeletal.h"
 #include "Q3Archive.h"
 #include "Q3Shader.h"
 #include "Q3Material.h"
@@ -2105,7 +2106,62 @@ static void IcarusTranslate( const char *base, const char *member, const char *s
 					output.c_str( ) );
 }
 
+static void ExportSkeletalMesh( const char *base, const char *meshMember, const char *skeletonMember,
+								const char *stem ) {
+	if ( !idGameDirPolicy::IsPortableSegment( stem ) ) {
+		common->Warning( "q3Convert: invalid skeletal output stem" );
+		return;
+	}
+	assetSet_t			  assets;
+	assetReference_t	  meshReference;
+	assetReference_t	  skeletonReference;
+	idList<unsigned char> meshBytes;
+	idList<unsigned char> skeletonBytes;
+	const int			  maximumInput = 64 * 1024 * 1024;
+	if ( !OpenSources( base, assets ) || !assets.Find( meshMember, meshReference ) ||
+		 !assets.Find( skeletonMember, skeletonReference ) || !assets.Read( meshReference, meshBytes, maximumInput ) ||
+		 !assets.Read( skeletonReference, skeletonBytes, maximumInput ) ) {
+		common->Warning( "q3Convert: could not read the GLM and GLA inputs" );
+		return;
+	}
+	glaView_t skeleton;
+	glmView_t mesh;
+	if ( !skeleton.Open( skeletonBytes.Ptr( ), skeletonBytes.Num( ) ) ||
+		 !mesh.Open( meshBytes.Ptr( ), meshBytes.Num( ), skeleton ) ) {
+		common->Warning( "q3Convert: invalid GLM mesh or GLA animation bank" );
+		return;
+	}
+	char		expected[ 512 ];
+	const idStr animation = idStr( mesh.AnimationPath( ) ) + ".gla";
+	if ( !archiveView_t::Normalize( animation, expected ) || idStr::Icmp( expected, skeletonReference.name ) != 0 ) {
+		common->Warning( "q3Convert: GLM references '%s', supplied GLA is '%s'", animation.c_str( ),
+						 skeletonReference.name );
+		return;
+	}
+	const idStr output	= idStr( "models/q3convert/" ) + stem + ".md5mesh";
+	const idStr pending = output + ".pending";
+	if ( fileSystem->ReadFile( output, NULL ) >= 0 || fileSystem->ReadFile( pending, NULL ) >= 0 ) {
+		common->Warning( "q3Convert: skeletal output already exists: %s", output.c_str( ) );
+		return;
+	}
+	bool written;
+	{
+		idFileLocal file( fileSystem->OpenFileWrite( pending ) );
+		written = static_cast<idFile *>( file ) != NULL && WriteMd5Mesh( *file, mesh, skeleton ) && file->Sync( );
+	}
+	if ( !written || !fileSystem->PromoteFile( pending, output ) ) {
+		fileSystem->RemoveFileChecked( pending );
+		common->Warning( "q3Convert: MD5 mesh export failed" );
+		return;
+	}
+	common->Printf( "q3Convert: wrote native MD5 mesh %s; source material names retained\n", output.c_str( ) );
+}
+
 void Convert_f( const idCmdArgs &args ) {
+	if ( args.Argc( ) == 6 && idStr::Icmp( args.Argv( 1 ), "skeletal-mesh" ) == 0 ) {
+		ExportSkeletalMesh( args.Argv( 2 ), args.Argv( 3 ), args.Argv( 4 ), args.Argv( 5 ) );
+		return;
+	}
 	if ( args.Argc( ) == 5 && idStr::Icmp( args.Argv( 1 ), "icarus-translate" ) == 0 ) {
 		IcarusTranslate( args.Argv( 2 ), args.Argv( 3 ), args.Argv( 4 ) );
 		return;
@@ -2154,6 +2210,7 @@ void Convert_f( const idCmdArgs &args ) {
 						"[group-points] [jk2-runners]\n" );
 		common->Printf( "q3Convert extract <OS PK3 path> <logical member> <output stem>\n" );
 		common->Printf( "q3Convert shader-info <OS shader source path>\n" );
+		common->Printf( "q3Convert skeletal-mesh <retail base directory> <GLM member> <GLA member> <output stem>\n" );
 		common->Printf( "q3Convert icarus-map-info <retail base directory> <logical BSP member>\n" );
 		common->Printf( "q3Convert icarus-info <retail base directory> <logical IBI member>\n" );
 		common->Printf( "q3Convert icarus-translate <retail base directory> <logical IBI member> <output stem>\n" );
