@@ -2126,8 +2126,11 @@ profiles where appropriate; no wholesale merge or unmeasured lighting reset.
   cleanup. That export preceded the speaker bindings. The skip runner reached
   its `run_start_level` use, but the converter had deferred that runner at
   `SET_LOCKYAW "off"`. The startup script also reported unresolved `st_guard1`
-  and `st_guard2` actors. Hologram receivers, the startup handoff and full-map
-  playback remain open.
+  and `st_guard2` actors. The converter now exports the six hologram panels as
+  non-solid scripted movers and binds their three additive looping materials.
+  A Release converter probe verified byte-identical retail RoQ dependencies
+  and successful native material loading. Full-map panel motion, the startup
+  handoff and full playback remain open.
   The native converter now validates and exports the opening RoQs. The
   Release fixture verified byte-identical 512×512 exports with 341 crawl
   frames and 436 bridge frames at 30 fps. Truncated and invalid headers

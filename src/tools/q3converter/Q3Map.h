@@ -86,6 +86,7 @@ struct mapScriptRunner_t {
 	bool  usableCallback;
 	bool  slidingDoor;
 	bool  scriptedMover;
+	bool			 hologram;
 	bool  referenceTag;
 	bool			 lookPoint;
 	char			 cockpitSound[ 128 ];

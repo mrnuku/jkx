@@ -1378,11 +1378,20 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 		}
 		runner.inactive = !counter && ( int( flags ) & 128 ) != 0;
 		if ( usable || door || breakable || scriptedMover ) {
+			const char *scriptTarget = runner.scriptTargetName;
+			const bool	hologramIdle = idStr::Icmp( scriptTarget, "mon_mothma_idle" ) == 0;
+			const bool	hologramBack = idStr::Icmp( scriptTarget, "mon_mothma_back" ) == 0;
+			const bool	hologram =
+				usable && !frameStatic &&
+				( hologramIdle || hologramBack || idStr::Icmp( scriptTarget, "mon_mothma_talking" ) == 0 ||
+				  idStr::Icmp( scriptTarget, "mon_mothma_talking2" ) == 0 ||
+				  idStr::Icmp( scriptTarget, "mon_mothma_fadein" ) == 0 ||
+				  idStr::Icmp( scriptTarget, "mon_mothma_fadeout" ) == 0 );
 			char modelName[ 32 ];
 			if ( ( int( flags ) & ~( door ? doorCrusher | doorLocked : ( breakable ? 32 : 1 ) ) ) != 0 ||
 				 ( frameStatic && flags != 0 ) || ( !usable && callback[ 0 ] != '\0' ) ||
 				 ( usable && runner.targetName[ 0 ] == '\0' && runner.scriptTargetName[ 0 ] == '\0' ) ||
-				 ( !scriptedMover &&
+				 ( !scriptedMover && !hologram &&
 				   ( runner.origin[ 0 ] != 0 || runner.origin[ 1 ] != 0 || runner.origin[ 2 ] != 0 ) ) ||
 				 ( !breakable && entities.Find( index, "health" ) != NULL ) ||
 				 !RunnerText( entities, index, "model", modelName, sizeof( modelName ) ) || modelName[ 0 ] != '*' ) {
@@ -1399,6 +1408,31 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 				continue;
 			}
 			runner.usableModel = int( modelIndex );
+			if ( hologram ) {
+				const char *expectedShader = "textures/video/mon_mothma";
+				if ( hologramIdle ) {
+					expectedShader = "textures/video/mon_mothma_idle";
+				} else if ( hologramBack ) {
+					expectedShader = "textures/video/mon_mothma_back";
+				}
+				bspSurface_t surface;
+				bspShader_t	 shader;
+				if ( flags != 0 || runner.wait != 0 || runner.delay != 0 || callback[ 0 ] != '\0' ||
+					 runner.targetName[ 0 ] != '\0' || entities.Find( index, "origin" ) == NULL ||
+					 entities.Find( index, "target" ) != NULL || entities.Find( index, "target2" ) != NULL ||
+					 entities.Find( index, "model2" ) != NULL || entities.Find( index, "endframe" ) != NULL ||
+					 entities.Find( index, "spawnscript" ) != NULL || entities.Find( index, "deathscript" ) != NULL ||
+					 model.surfaceCount != 1 || !bsp.ReadSurface( model.firstSurface, surface ) ||
+					 !bsp.ReadShader( surface.shader, shader ) || idStr::Icmp( shader.name, expectedShader ) != 0 ) {
+					common->Warning( "q3Convert: deferred hologram panel %d (unsupported fields or material)", index );
+					continue;
+				}
+				runner.scriptedMover = true;
+				runner.hologram		 = true;
+				runners.entries.Append( runner );
+				++usableCount;
+				continue;
+			}
 			runner.scriptedMover = scriptedMover;
 			runner.inactive	   = ( int( flags ) & 1 ) != 0;
 			if ( usable ) {
