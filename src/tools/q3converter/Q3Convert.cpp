@@ -2115,8 +2115,15 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 				  idStr::Icmp( scriptTarget, "mon_mothma_talking2" ) == 0 ||
 				  idStr::Icmp( scriptTarget, "mon_mothma_fadein" ) == 0 ||
 				  idStr::Icmp( scriptTarget, "mon_mothma_fadeout" ) == 0 );
+			const bool laserBreakable = breakable && flags == 1 &&
+										( ( index == 145 && strcmp( runner.targetName, "laser_window" ) == 0 ) ||
+										  ( index == 158 && strcmp( runner.targetName, "door_corner" ) == 0 ) ||
+										  ( index == 163 && strcmp( runner.targetName, "laser_border3" ) == 0 ) ||
+										  ( index == 164 && strcmp( runner.targetName, "laser_border2" ) == 0 ) ||
+										  ( index == 165 && strcmp( runner.targetName, "laser_border1" ) == 0 ) );
+			const int  breakableFlags = laserBreakable ? 1 : 32; // Raven INVINCIBLE or HEAVY_WEAP.
 			char modelName[ 32 ];
-			if ( ( int( flags ) & ~( door ? doorCrusher | doorLocked : ( breakable ? 32 : 1 ) ) ) != 0 ||
+			if ( ( int( flags ) & ~( door ? doorCrusher | doorLocked : ( breakable ? breakableFlags : 1 ) ) ) != 0 ||
 				 ( frameStatic && flags != 0 ) || ( !usable && callback[ 0 ] != '\0' ) ||
 				 ( usable && runner.targetName[ 0 ] == '\0' && runner.scriptTargetName[ 0 ] == '\0' ) ||
 				 ( !scriptedMover && !hologram &&
@@ -2183,12 +2190,24 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 				runner.shaderEndFrame = int( endFrame );
 			}
 			if ( breakable ) {
-				float health = 10.0f;
+				if ( laserBreakable ) {
+					const int expectedModel = index == 145	 ? 60
+											  : index == 158 ? 61
+											  : index == 163 ? 63
+											  : index == 164 ? 64
+															 : 65;
+					if ( modelIndex != expectedModel || model.brushCount != 1 ||
+						 entities.Find( index, "health" ) != NULL || entities.Find( index, "target" ) != NULL ) {
+						common->Warning( "q3Convert: deferred laser breakable %d (unsupported source fields)", index );
+						continue;
+					}
+				}
+				float health = laserBreakable ? 0.0f : 10.0f;
 				if ( runner.delay != 0 || runner.wait != 0 || entities.Find( index, "paintarget" ) != NULL ||
 					 entities.Find( index, "model2" ) != NULL || entities.Find( index, "splashDamage" ) != NULL ||
 					 entities.Find( index, "splashRadius" ) != NULL || entities.Find( index, "team" ) != NULL ||
-					 !entities.Scalar( index, "health", health, found ) || health < 1.0f || health > 100000.0f ||
-					 health != float( int( health ) ) ||
+					 !entities.Scalar( index, "health", health, found ) || health < ( laserBreakable ? 0.0f : 1.0f ) ||
+					 health > 100000.0f || health != float( int( health ) ) ||
 					 !RunnerText( entities, index, "target", runner.relayTarget, sizeof( runner.relayTarget ) ) ) {
 					common->Warning( "q3Convert: deferred breakable entity %d (unsupported damage or target fields)",
 									 index );
