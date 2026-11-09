@@ -1833,9 +1833,15 @@ profiles where appropriate; no wholesale merge or unmeasured lighting reset.
   with a native script wait based on the returned sample duration for
   `CHAN_VOICE`. Scene export with `jk2-runners` also packages these
   samples, sharing each resolved archive member across the scene and
-  removing newly written samples if scene export fails. Broadcast and
-  attenuated channels, subtitles, and interruption-driven task completion
-  remain open.
+  removing newly written samples if scene export fails. A fresh Windows
+  Release conversion of retail Post exported four runners and deferred 56.
+  Native `dmap shadowOpt 1` sealed the map. In the loaded scene,
+  `trigger q3_runner_1451` activated the converted `run_code_sound`
+  entity and `s_showStartSound` recorded one start of its exported
+  switch sample. This developer-triggered check covers dispatch through
+  the sound engine. Authored puzzle activation, audible mix, broadcast
+  and attenuated channels, subtitles, and interruption-driven task
+  completion remain open.
   `q3Convert icarus-translate` now emits native functions for straight-line
   literal USE and PRINT, and numeric or literal randomized WAIT. It rejects
   unsupported instructions before promoting output. Windows Release translated
