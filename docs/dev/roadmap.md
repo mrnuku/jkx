@@ -1930,8 +1930,15 @@ profiles where appropriate; no wholesale merge or unmeasured lighting reset.
   block_platform alias. The JK2 converter now preserves the heavy-weapon
   filter and target on the breakable that invokes run_enter_lift. A Release
   fixture rejected ordinary damage and dispatched the callback once after
-  repeated qualifying hits. Normal
-  turret damage, retail approach activation and riding remain open.
+  repeated qualifying hits. A fresh retail Post export preserved the collision
+  model, 1,000 health and callback on source entity 381. Native compilation
+  with shadowOpt 1 produced the render and navigation files. An isolated
+  Release run applied heavy damage through the diagnostic damage command.
+  Jan reached (723.8, -393.89, -7.75), enabled the upper lift trigger and
+  wrote Checkpoint0. The probe seeded base_alerted because startup entity
+  124 still defers at SET_SHADER_ANIM (byte 3560). The block_platform alias
+  is absent from the retail entity lump. Normal turret damage, startup
+  activation and companion riding remain open.
   A fresh Post export with jk2-runners compiled with shadowOpt 1 and
   bound both retail lift trigger scripts. In an isolated Release smoke,
   Kyle was positioned at (728, -480, 4) on the platform and the test
