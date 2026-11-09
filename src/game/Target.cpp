@@ -24,6 +24,7 @@ CLASS_DECLARATION( idEntity, idTarget )
 END_CLASS
 
 const idEventDef EV_JKXRunnerExecute( "<jkxRunnerExecute>", "E" );
+const idEventDef EV_JKXSetUseScript( "jkxSetUseScript", "f", 'f' );
 const idEventDef EV_JKXRelayExecute( "<jkxRelayExecute>", "E" );
 
 const function_t *FindJKXTargetScript( const char *name, const idEntity &target ) {
@@ -208,6 +209,7 @@ void idTarget_JKXRelay::Event_Relay( idEntity *activator ) {
 CLASS_DECLARATION( idTarget, idTarget_JKXScriptRunner )
 EVENT( EV_Activate, idTarget_JKXScriptRunner::Event_Activate )
 EVENT( EV_JKXRunnerExecute, idTarget_JKXScriptRunner::Event_Run )
+EVENT( EV_JKXSetUseScript, idTarget_JKXScriptRunner::Event_SetUseScript )
 END_CLASS
 
 void idTarget_JKXScriptRunner::Spawn( ) {
@@ -217,18 +219,38 @@ void idTarget_JKXScriptRunner::Spawn( ) {
 	}
 	nextUse = 0;
 	pending = false;
+	useScriptSelection = -1;
 }
 
 void idTarget_JKXScriptRunner::Save( idSaveGame *savefile ) const {
 	savefile->WriteInt( remaining );
 	savefile->WriteInt( nextUse );
 	savefile->WriteBool( pending );
+	savefile->WriteInt( useScriptSelection );
 }
 
 void idTarget_JKXScriptRunner::Restore( idRestoreGame *savefile ) {
 	savefile->ReadInt( remaining );
 	savefile->ReadInt( nextUse );
 	savefile->ReadBool( pending );
+	savefile->ReadInt( useScriptSelection );
+}
+
+void idTarget_JKXScriptRunner::Event_SetUseScript( float selection ) {
+	if ( gameLocal.world == NULL || gameLocal.isMultiplayer ||
+		 idStr::Icmp( gameLocal.world->spawnArgs.GetString( "jkx_title" ), "jk2" ) != 0 ||
+		 !spawnArgs.GetBool( "jkx_allow_use_script_switch" ) || !( selection == 0.0f || selection == 1.0f ) ) {
+		gameLocal.Warning( "JKX runner '%s' rejected use script selection %g", GetName( ), selection );
+		idThread::ReturnInt( 0 );
+		return;
+	}
+	if ( selection == 1.0f &&
+		 FindJKXTargetScript( spawnArgs.GetString( "jkx_alternate_use_script" ), *this ) == NULL ) {
+		idThread::ReturnInt( 0 );
+		return;
+	}
+	useScriptSelection = int( selection );
+	idThread::ReturnInt( 1 );
 }
 
 void idTarget_JKXScriptRunner::Event_Activate( idEntity *activator ) {
@@ -236,7 +258,8 @@ void idTarget_JKXScriptRunner::Event_Activate( idEntity *activator ) {
 		 idStr::Icmp( gameLocal.world->spawnArgs.GetString( "jkx_title" ), "jk2" ) != 0 ) {
 		return;
 	}
-	if ( pending || gameLocal.time < nextUse || remaining == 0 || spawnArgs.GetBool( "jkx_inactive" ) ) {
+	if ( pending || useScriptSelection == 0 || gameLocal.time < nextUse || remaining == 0 ||
+		 spawnArgs.GetBool( "jkx_inactive" ) ) {
 		return;
 	}
 	const float delay = spawnArgs.GetFloat( "delay" );
@@ -253,8 +276,11 @@ void idTarget_JKXScriptRunner::Event_Activate( idEntity *activator ) {
 }
 
 void idTarget_JKXScriptRunner::Event_Run( idEntity *activator ) {
-	pending					   = false;
-	const char		 *name	   = spawnArgs.GetString( "jkx_function" );
+	pending = false;
+	if ( useScriptSelection == 0 ) {
+		return;
+	}
+	const char *name = spawnArgs.GetString( useScriptSelection == 1 ? "jkx_alternate_use_script" : "jkx_function" );
 	const function_t *function = FindJKXTargetScript( name, *this );
 	if ( function == NULL ) {
 		return;

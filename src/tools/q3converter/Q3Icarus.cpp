@@ -471,6 +471,25 @@ static bool FormatSourceParmSet( const icarusView_t &script, const icarusInstruc
 	return true;
 }
 
+static bool FormatUseScriptSwitch( const icarusView_t &script, const icarusInstruction_t &instruction,
+								   const char *field, char ( &line )[ 384 ], bool taskBody ) {
+	icarusMember_t member;
+	if ( taskBody || field == NULL || !AsciiEqual( field, "set_usescript" ) || instruction.memberCount != 2 ||
+		 !script.ReadMember( instruction, 1, member ) || member.Text( ) == NULL ) {
+		return false;
+	}
+	int mode;
+	if ( AsciiEqual( member.Text( ), "null" ) ) {
+		mode = 0;
+	} else if ( AsciiEqual( member.Text( ), "kejim_base/crystals_up" ) ) {
+		mode = 1;
+	} else {
+		return false;
+	}
+	idStr::snPrintf( line, sizeof( line ), "\tif ( !owner.jkxSetUseScript( %d ) ) { return; }\n", mode );
+	return true;
+}
+
 static bool FormatFloatVariable( const icarusView_t &script, const icarusInstruction_t &instruction,
 								 char ( &line )[ 384 ], bool							taskBody ) {
 	icarusMember_t name;
@@ -1763,7 +1782,8 @@ static bool WriteIcarusBody( const icarusView_t &script, const char *stem, idFil
 				idStr::snPrintf( line, sizeof( line ),
 								 "\tif ( !jkxIcarusWaitForNavGoal( owner, \"%s\" ) ) { return%s; }\n", goal,
 								 taskBody ? " 0" : "" );
-			} else if ( !FormatActorSet( script, instruction, fieldName, line, taskBody ) &&
+			} else if ( !FormatUseScriptSwitch( script, instruction, fieldName, line, taskBody ) &&
+						!FormatActorSet( script, instruction, fieldName, line, taskBody ) &&
 						!FormatBrushSet( script, instruction, fieldName, line, taskBody ) &&
 						!FormatCrystalProperty( script, instruction, fieldName, blocks, count, line, taskBody ) &&
 						!FormatCinematicHandProp( script, instruction, fieldName, blocks, count, line, taskBody ) &&
@@ -1934,6 +1954,8 @@ static bool WriteIcarusLinkedScript( const icarusView_t &script, const char *ste
 					   "scriptEvent float jkxCrystalProperty( float property, float value );\n#endif\n"
 					   "#ifndef JKX_NATIVE_CINEMATIC_HAND_PROP_EVENT\n#define JKX_NATIVE_CINEMATIC_HAND_PROP_EVENT\n"
 					   "scriptEvent float jkxCinematicHandProp( float hand, string prop );\n#endif\n"
+					   "#ifndef JKX_NATIVE_USE_SCRIPT_EVENT\n#define JKX_NATIVE_USE_SCRIPT_EVENT\n"
+					   "scriptEvent float jkxSetUseScript( float selection );\n#endif\n"
 					   "#ifndef JKX_NATIVE_REMOVE_EVENT\n#define JKX_NATIVE_REMOVE_EVENT\n"
 					   "scriptEvent void jkxRemove( string target, string source );\n#endif\n"
 					   "#ifndef JKX_NATIVE_FLOAT_VAR_EVENT\n#define JKX_NATIVE_FLOAT_VAR_EVENT\n"
