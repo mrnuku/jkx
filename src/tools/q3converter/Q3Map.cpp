@@ -1190,6 +1190,33 @@ bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, cons
 			out.Text( "}\n" );
 			continue;
 		}
+		if ( runner.scriptedMover && runner.scriptedModel[ 0 ] != '\0' ) {
+			out.Text( "{\n\"classname\" \"func_mover\"\n\"name\" \"q3_mover_" );
+			out.Integer( runner.sourceEntity );
+			out.Text( "\"\n\"q3_source_entity\" \"" );
+			out.Integer( runner.sourceEntity );
+			out.Text( "\"\n\"jkx_scripted_mover\" \"1\"\n\"solid\" \"1\"\n\"model\" \"" );
+			out.Text( runner.scriptedModel );
+			out.Text( "\"\n\"jkx_source_script_targetname\" \"" );
+			out.Text( runner.scriptTargetName );
+			out.Text( "\"\n" );
+			for ( int slot = 0; slot < 2; ++slot ) {
+				if ( runner.scriptedModelParms[ slot ][ 0 ] != '\0' ) {
+					out.Text( "\"jkx_source_parm" );
+					out.Integer( slot + 1 );
+					out.Text( "\" \"" );
+					out.Text( runner.scriptedModelParms[ slot ] );
+					out.Text( "\"\n" );
+				}
+			}
+			out.VectorKey( "origin", runner.origin );
+			out.VectorKey( "mins", runner.scriptedModelBounds[ 0 ] );
+			out.VectorKey( "maxs", runner.scriptedModelBounds[ 1 ] );
+			if ( !out.Text( "}\n" ) ) {
+				return false;
+			}
+			continue;
+		}
 		if ( runner.usableModel > 0 ) {
 			bspModel_t model;
 			if ( settings.campaignModelStem == NULL || !bsp.ReadModel( runner.usableModel, model ) ||

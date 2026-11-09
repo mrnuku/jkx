@@ -1250,6 +1250,8 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 			classname != NULL && entities.Equal( *classname, "info_notnull" ) && pointName != NULL &&
 			( entities.Equal( *pointName, "jan_focus1" ) || entities.Equal( *pointName, "jan_focus2" ) ||
 			  entities.Equal( *pointName, "kyle_focus1" ) || entities.Equal( *pointName, "kyle_focus2" ) );
+		const bool crystalMover =
+			index == 149 && classname != NULL && entities.Equal( *classname, "misc_model_breakable" );
 		const bool scriptedMover =
 			classname != NULL && entities.Equal( *classname, "func_static" ) &&
 			entities.Find( index, "script_targetname" ) != NULL && entities.Find( index, "origin" ) != NULL &&
@@ -1298,7 +1300,7 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 		if ( !relay && !trigger && !usable && !door && !breakable && !jan && !cockpitKyle && !shuttleGuard &&
 			 additionalKey == 0 && !ambushGlass && !baseTripMine && !baseAmbushGuard && !coolantHurt &&
 			 !baseSecurityPanel && !baseSecurityOfficer && !emplaced && !refTag && !lookPoint && !cockpitSpeaker &&
-			 !scriptedMover && navGoalSize == 0 &&
+			 !scriptedMover && !crystalMover && navGoalSize == 0 &&
 			 ( classname == NULL || !entities.Equal( *classname, "target_scriptrunner" ) ) ) {
 			continue;
 		}
@@ -1599,6 +1601,46 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 			}
 			runner.lookPoint = true;
 			runners.entries.Append( runner );
+			continue;
+		}
+		if ( crystalMover ) {
+			const entityString_t *model		  = entities.Find( index, "model" );
+			const entityString_t *origin	  = entities.Find( index, "origin" );
+			const entityString_t *minimum	  = entities.Find( index, "mins" );
+			const entityString_t *maximum	  = entities.Find( index, "maxs" );
+			const entityString_t *inTag		  = entities.Find( 151, "targetname" );
+			const entityString_t *outTag	  = entities.Find( 150, "targetname" );
+			const entityString_t *inClass	  = entities.Find( 151, "classname" );
+			const entityString_t *outClass	  = entities.Find( 150, "classname" );
+			const char			 *nativeModel = "models/q3convert/jkx_base_cutter_crystal.lwo";
+			if ( model == NULL || !entities.Equal( *model, "models/map_objects/kejim/inc_mod.md3" ) || origin == NULL ||
+				 !entities.Equal( *origin, "-3968 -2016 -28" ) || minimum == NULL ||
+				 !entities.Equal( *minimum, "-12 -13 1" ) || maximum == NULL ||
+				 !entities.Equal( *maximum, "12 12 258" ) || inTag == NULL || !entities.Equal( *inTag, "crystal_in" ) ||
+				 outTag == NULL || !entities.Equal( *outTag, "crystal_out" ) || inClass == NULL ||
+				 !entities.Equal( *inClass, "ref_tag" ) || outClass == NULL ||
+				 !entities.Equal( *outClass, "ref_tag" ) ||
+				 idStr::Icmp( runner.scriptTargetName, "cutter_crystal" ) != 0 || runner.targetName[ 0 ] != '\0' ||
+				 flags != 1 || runner.wait != 0 || runner.delay != 0 || callback[ 0 ] != '\0' ||
+				 entities.Find( index, "target" ) != NULL || entities.Find( index, "health" ) != NULL ||
+				 entities.Find( index, "angle" ) != NULL || entities.Find( index, "angles" ) != NULL ||
+				 !RunnerText( entities, index, "parm1", runner.scriptedModelParms[ 0 ],
+							  sizeof( runner.scriptedModelParms[ 0 ] ) ) ||
+				 !RunnerText( entities, index, "parm2", runner.scriptedModelParms[ 1 ],
+							  sizeof( runner.scriptedModelParms[ 1 ] ) ) ||
+				 idStr::Icmp( runner.scriptedModelParms[ 0 ], "crystal_in" ) != 0 ||
+				 idStr::Icmp( runner.scriptedModelParms[ 1 ], "crystal_out" ) != 0 ||
+				 !entities.Vector( index, "mins", runner.scriptedModelBounds[ 0 ], found ) || !found ||
+				 !entities.Vector( index, "maxs", runner.scriptedModelBounds[ 1 ], found ) || !found ||
+				 fileSystem->ReadFile( nativeModel, NULL ) <= 0 ) {
+				common->Warning(
+					"q3Convert: deferred Base cutter crystal %d (missing asset or unverified authored fields)", index );
+				continue;
+			}
+			runner.scriptedMover = true;
+			idStr::Copynz( runner.scriptedModel, nativeModel, sizeof( runner.scriptedModel ) );
+			runners.entries.Append( runner );
+			++usableCount;
 			continue;
 		}
 		if ( refTag ) {
@@ -4966,6 +5008,10 @@ void Convert_f( const idCmdArgs &args ) {
 		ExportJK2BaseTripMine( args.Argv( 2 ) );
 		return;
 	}
+	if ( args.Argc( ) == 3 && idStr::Icmp( args.Argv( 1 ), "jk2-base-crystal" ) == 0 ) {
+		ExportStaticMd3( args.Argv( 2 ), "models/map_objects/kejim/inc_mod.md3", "jkx_base_cutter_crystal" );
+		return;
+	}
 	if ( args.Argc( ) == 3 && idStr::Icmp( args.Argv( 1 ), "jk2-base-security" ) == 0 ) {
 		ExportJK2BaseSecurity( args.Argv( 2 ) );
 		return;
@@ -5120,6 +5166,7 @@ void Convert_f( const idCmdArgs &args ) {
 		common->Printf( "q3Convert jk2-bridge-actors <retail base directory>\n" );
 		common->Printf( "q3Convert jk2-shuttle-guards <retail base directory>\n" );
 		common->Printf( "q3Convert jk2-base-security <retail base directory>\n" );
+		common->Printf( "q3Convert jk2-base-crystal <retail base directory>\n" );
 		common->Printf( "q3Convert jk2-base-tripmine <retail base directory>\n" );
 		common->Printf( "q3Convert jk2-jan-crouch <retail base directory>\n" );
 		common->Printf( "q3Convert skeletal-clip <retail base directory> <GLM member> <GLA member> <output stem> <clip "

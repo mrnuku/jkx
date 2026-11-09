@@ -2205,6 +2205,10 @@ area meshes are outside the current import path.
   at map start and released through the authored aliases. It activated those
   aliases directly. Normal-route acquisition and consumption, exact officer
   scripts, corpse presentation and the upstream machine sequence remain open.
+  The crystal mover preserves its retail collision bounds and both authored
+  movement tags in the native map fixture. The Release translator decoded
+  `machine2` and emitted both parameter-selected moves. The retail model
+  export still requires support for its blended containment material.
   A Release fixture for the ambush's held-fire command verified native
   projectile damage without enemy acquisition and confirmed that firing stops
   on release. Movement-facing translation is covered offline. The authored
