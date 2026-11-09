@@ -1,0 +1,53 @@
+#ifndef __Q3_CONVERTER_ICARUS_H__
+#define __Q3_CONVERTER_ICARUS_H__
+
+#include "Q3Bsp.h"
+
+namespace q3converter {
+
+enum icarusError_t {
+	ICARUS_OK,
+	ICARUS_BAD_HEADER,
+	ICARUS_BAD_BLOCK,
+	ICARUS_BAD_MEMBER,
+	ICARUS_LIMIT,
+	ICARUS_CANCELLED
+};
+
+struct icarusMember_t {
+	uint32_t			 type;
+	const unsigned char *data;
+	int					 length;
+	const char *Text( ) const;
+};
+
+struct icarusInstruction_t {
+	uint32_t	  opcode;
+	int			  offset;
+	int			  nextOffset;
+	int			  memberCount;
+	unsigned char flags;
+};
+
+class icarusView_t {
+public:
+	static const int MAX_BYTES		   = 16 * 1024 * 1024;
+	static const int FIRST_INSTRUCTION = 8;
+	bool Open( const unsigned char *data, int length, const bspSettings_t &limits = bspSettings_t( ) );
+	icarusError_t Error( ) const;
+	int ErrorOffset( ) const;
+	int Count( ) const;
+	bool ReadInstruction( int offset, icarusInstruction_t &out ) const;
+	const char *LiteralDependency( const icarusInstruction_t &instruction ) const;
+
+private:
+	bool DecodeInstruction( int offset, icarusInstruction_t &out, int &badOffset, icarusError_t &error ) const;
+	bool DecodeMember( int &cursor, icarusMember_t &out ) const;
+	const unsigned char *bytes		 = NULL;
+	int					 size		 = 0;
+	int					 count		 = 0;
+	icarusError_t		 error		 = ICARUS_BAD_HEADER;
+	int					 errorOffset = 0;
+};
+} // namespace q3converter
+#endif
