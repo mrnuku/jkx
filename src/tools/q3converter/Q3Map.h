@@ -53,6 +53,7 @@ struct mapSettings_t {
 	const lightRaySettings_t *spotTrim		  = NULL;
 	const mapSurfaceLight_t	 *surfaceLights		= NULL;
 	int						  surfaceLightCount = 0;
+	const char				 *surfaceLightPrefix = NULL;
 };
 
 struct mapStart_t {

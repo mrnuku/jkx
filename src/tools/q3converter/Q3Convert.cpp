@@ -898,6 +898,8 @@ static bool ExportMap( const bspView_t &bsp, const unsigned char *sourceBytes, i
 	}
 	const idStr	  prefix	= idStr( "textures/" ) + base + "/collision";
 	settings.materialPrefix = prefix.c_str( );
+	const idStr surfaceLightPrefix = idStr( "lights/jkx/" ) + stem;
+	settings.surfaceLightPrefix	   = surfaceLightPrefix.c_str( );
 	settings.renderModel	= withModel ? outputs[ 3 ].c_str( ) : NULL;
 	mapReport_t materialReport;
 	mapReport_t mapReport;
@@ -1292,6 +1294,8 @@ static bool BuildSurfaceLight( const surfaceMesh_t &mesh, const surfaceEmission_
 		return false;
 	}
 	light.sourceSurface			= mesh.sourceSurface;
+	light.emittingArea			= area;
+	light.apexOffset			= range;
 	light.projector.nearDepth	= range + start;
 	light.projector.targetDepth = range + start;
 	light.projector.farDepth	= range * 2;
@@ -1310,6 +1314,91 @@ static bool BuildSurfaceLight( const surfaceMesh_t &mesh, const surfaceEmission_
 			 !bspView_t::FloatIsFinite( light.projector.up[ axis ] ) ) {
 			return false;
 		}
+	}
+	return true;
+}
+
+static bool WriteSurfaceRamp( idFile &file, const mapSurfaceLight_t &light, bool depth, const bspSettings_t &limits ) {
+	const int size		   = 256;
+	const int rows		   = depth ? 1 : size;
+	byte	  header[ 18 ] = { };
+	header[ 2 ]			   = 2;
+	header[ 13 ]		   = 1;
+	header[ 14 ]		   = depth ? 1 : 0;
+	header[ 15 ]		   = depth ? 0 : 1;
+	header[ 16 ]		   = 24;
+	header[ 17 ]		   = 32;
+	if ( file.Write( header, sizeof( header ) ) != sizeof( header ) ) {
+		return false;
+	}
+	const lightProjector_t &spot = light.projector;
+	const idVec3			end( spot.end[ 0 ], spot.end[ 1 ], spot.end[ 2 ] );
+	const idVec3			forward( spot.direction[ 0 ], spot.direction[ 1 ], spot.direction[ 2 ] );
+	const idVec3			right( spot.right[ 0 ], spot.right[ 1 ], spot.right[ 2 ] );
+	const idVec3			up( spot.up[ 0 ], spot.up[ 1 ], spot.up[ 2 ] );
+	const double			nearest	 = spot.nearDepth - light.apexOffset;
+	double					furthest = spot.farDepth - light.apexOffset;
+	const float				minimum	 = end * forward - ( fabsf( end * right ) + fabsf( end * up ) ) / spot.targetDepth;
+	if ( minimum > 0 ) {
+		furthest = fmin( furthest, double( end.LengthSqr( ) ) / minimum - light.apexOffset );
+	}
+	const double areaRadiusSquared = double( light.emittingArea ) / 3.141592653589793;
+	const double halfWidth		   = right.Length( );
+	const double halfHeight		   = up.Length( );
+	byte		 row[ size * 3 ];
+	for ( int y = 0; y < rows; ++y ) {
+		if ( limits.cancelled != NULL && limits.cancelled( limits.context ) ) {
+			return false;
+		}
+		for ( int x = 0; x < size; ++x ) {
+			byte value = 0;
+			if ( x != 0 && x != size - 1 && ( depth || ( y != 0 && y != size - 1 ) ) ) {
+				const double u		  = ( x + 0.5 ) / size;
+				const double v		  = ( y + 0.5 ) / size;
+				const double dz		  = nearest + u * ( furthest - nearest );
+				const double dx		  = ( 2 * u - 1 ) * halfWidth;
+				const double dy		  = ( 2 * v - 1 ) * halfHeight;
+				const double response = depth
+											? areaRadiusSquared / ( areaRadiusSquared + dz * dz )
+											: pow( areaRadiusSquared / ( areaRadiusSquared + dx * dx + dy * dy ), 1.5 );
+				value				  = byte( response * 255 + 0.5 );
+			}
+			row[ x * 3 ]	 = value;
+			row[ x * 3 + 1 ] = value;
+			row[ x * 3 + 2 ] = value;
+		}
+		if ( file.Write( row, sizeof( row ) ) != sizeof( row ) ) {
+			return false;
+		}
+	}
+	return true;
+}
+
+static bool ExportSurfaceRamps( const char *stem, const mapSurfaceLight_t &light, const bspSettings_t &limits,
+								idList<idStr> &owned, uint64_t &output, uint64_t &imageWork ) {
+	const idStr prefix = idStr( "lights/jkx/" ) + stem + va( "/jkx_surface_light_%d", light.sourceSurface );
+	for ( int i = 0; i < 2; ++i ) {
+		const uint64_t pixels = i == 0 ? 256 * 256 : 256;
+		const uint64_t bytes  = pixels * 3 + 18;
+		const idStr	   path	  = prefix + ( i == 0 ? "_xy.tga" : "_z.tga" );
+		const idStr	   staged = path + ".pending";
+		if ( output < bytes || imageWork < pixels || fileSystem->ReadFile( path, NULL ) >= 0 ||
+			 fileSystem->ReadFile( staged, NULL ) >= 0 ) {
+			return false;
+		}
+		bool written;
+		{
+			idFileLocal file( fileSystem->OpenFileWrite( staged ) );
+			written = static_cast<idFile *>( file ) != NULL && WriteSurfaceRamp( *file, light, i != 0, limits ) &&
+					  file->Sync( );
+		}
+		if ( !written || !fileSystem->PromoteFile( staged, path ) ) {
+			fileSystem->RemoveFileChecked( staged );
+			return false;
+		}
+		output -= bytes;
+		imageWork -= pixels;
+		owned.Append( path );
 	}
 	return true;
 }
@@ -1579,6 +1668,11 @@ static void ExportLitScene( const bspView_t &bsp, const unsigned char *bytes, in
 					success = false;
 					break;
 				}
+			}
+			if ( !ExportSurfaceRamps( stem, light, geometry.limits, owned, remainingOutput, remainingImageWork ) ) {
+				common->Warning( "q3Convert: surface attenuation output failed for surface %d", mesh.sourceSurface );
+				success = false;
+				break;
 			}
 			surfaceLights.Append( light );
 		}
