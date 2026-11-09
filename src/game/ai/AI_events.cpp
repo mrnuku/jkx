@@ -1019,6 +1019,56 @@ bool idAI::ReachedJKXNavGoal( const idEntity &goal ) const {
 	return physicsObj.GetAbsBounds( ).IntersectsBounds( bounds );
 }
 
+static bool IsAlignedJKXLift( const idEntity *entity ) {
+	if ( entity == NULL || !entity->IsType( idDoor::Type ) || !entity->spawnArgs.GetBool( "jkx_unpadded_travel" ) ||
+		 entity->spawnArgs.GetFloat( "movedir" ) != -2.0f ) {
+		return false;
+	}
+	const idDoor *door = static_cast<const idDoor *>( entity );
+	return door->GetMoverState( ) == MOVER_POS1 || door->GetMoverState( ) == MOVER_POS2;
+}
+
+bool idAI::JKXLiftStepDestination( const idEntity &goal, idVec3 &destination ) const {
+	const idVec3 &start	   = physicsObj.GetOrigin( );
+	const idVec3 &marker   = goal.GetPhysics( )->GetOrigin( );
+	const float	  step	   = physicsObj.GetMaxStepHeight( );
+	const float	  distance = ( marker.ToVec2( ) - start.ToVec2( ) ).Length( );
+	if ( distance > 384.0f || step <= 0.0f || idMath::Fabs( marker.z - start.z ) > 64.0f ||
+		 physicsObj.GetGravityNormal( ) != idVec3( 0.0f, 0.0f, -1.0f ) ) {
+		return false;
+	}
+	trace_t		 fromFloor;
+	trace_t		 toFloor;
+	const idVec3 rise( 0.0f, 0.0f, step );
+	gameLocal.TracePoint( this, fromFloor, start + rise, start - rise, MASK_MONSTERSOLID, this );
+	gameLocal.TracePoint( this, toFloor, marker + rise, marker - idVec3( 0.0f, 0.0f, 64.0f ), MASK_MONSTERSOLID, this );
+	if ( fromFloor.fraction == 1.0f || toFloor.fraction == 1.0f ||
+		 ( !IsAlignedJKXLift( gameLocal.GetTraceEntity( fromFloor ) ) &&
+		   !IsAlignedJKXLift( gameLocal.GetTraceEntity( toFloor ) ) ) ||
+		 idMath::Fabs( toFloor.endpos.z - fromFloor.endpos.z ) > step ) {
+		return false;
+	}
+	destination = toFloor.endpos;
+	destination.z += 0.25f;
+	trace_t sweep;
+	gameLocal.Translation( this, sweep, start + rise, destination + rise, physicsObj.GetClipModel( ),
+						   physicsObj.GetAxis( ), MASK_MONSTERSOLID, this );
+	if ( sweep.fraction < 1.0f ) {
+		return false;
+	}
+	// Reject a gap or step beyond the actor's capability anywhere along the crossing.
+	const int samples = 1 + int( distance / 8.0f );
+	for ( int i = 1; i < samples; ++i ) {
+		const idVec3 point = start + ( destination - start ) * ( float( i ) / samples );
+		trace_t		 support;
+		gameLocal.TracePoint( this, support, point + rise, point - rise, MASK_MONSTERSOLID, this );
+		if ( support.fraction == 1.0f || support.c.normal.z < 0.7f ) {
+			return false;
+		}
+	}
+	return true;
+}
+
 void idAI::Event_JKXStartNavGoal( const char *goalName ) {
 	idEntity *goal = FindJKXNavGoal( goalName );
 	if ( goal == NULL || aifl.dead ) {
@@ -1036,7 +1086,7 @@ void idAI::Event_JKXStartNavGoal( const char *goalName ) {
 		return;
 	}
 	// Use native movement and let the authored volume determine arrival.
-	ScriptedMove( goal, 1.0f, true );
+	ScriptedMove( goal, 1.0f, true, true );
 	Event_JKXNavGoalStatus( goalName );
 }
 
@@ -1051,8 +1101,12 @@ void idAI::Event_JKXNavGoalStatus( const char *goalName ) {
 			return;
 		}
 		if ( aifl.scripted && !move.fl.done && move.goalEntity.GetEntity( ) == goal ) {
-			idThread::ReturnInt( 0 );
-			return;
+			idVec3 destination;
+			if ( move.moveCommand != MOVE_TO_POSITION_DIRECT || JKXLiftStepDestination( *goal, destination ) ) {
+				idThread::ReturnInt( 0 );
+				return;
+			}
+			StopMove( MOVE_STATUS_DEST_UNREACHABLE );
 		}
 	}
 	gameLocal.Warning( "JKX_NAVGOAL_UNREACHED %s: '%s'", GetName( ), goalName );
