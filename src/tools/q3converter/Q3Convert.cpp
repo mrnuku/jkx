@@ -5961,6 +5961,87 @@ static void ExportJK2BaseCeilingTurret( const char *base ) {
 	common->Warning( "q3Convert: JK2 Base ceiling turret export failed; incomplete owned outputs removed" );
 }
 
+static void ExportJK2CrystalBreak( const char *base ) {
+	const idStr effectPath = "effects/q3convert/jkx_base_crystal_break.fx";
+	if ( fileSystem->ReadFile( effectPath, NULL ) >= 0 ) {
+		common->Warning( "q3Convert: JK2 crystal break bundle already exists" );
+		return;
+	}
+	assetSet_t assets;
+	if ( !OpenSources( base, assets ) ) {
+		return;
+	}
+	idList<idStr>	  owned;
+	const char *const soundInputs[]	 = { "sound/weapons/explosions/glassbreak1.wav",
+										 "sound/weapons/explosions/cargoexplode.wav" };
+	const char *const soundOutputs[] = { "sound/q3convert/jkx_crystal_glassbreak.wav",
+										 "sound/q3convert/jkx_crystal_cargoexplode.wav" };
+	uint64_t		  outputBudget	 = 512u * 1024u;
+	uint64_t		  workBudget	 = bspSettings_t( ).maximumReferences;
+	bool			  success		 = true;
+	for ( int i = 0; i < 2 && success; ++i ) {
+		assetReference_t reference;
+		success = assets.Find( soundInputs[ i ], reference ) &&
+				  ExportResolvedSound( assets, reference, soundOutputs[ i ], 128u * 1024u, &outputBudget, &workBudget );
+		if ( success ) {
+			owned.Append( soundOutputs[ i ] );
+		}
+	}
+	const char *const imageInputs[]	 = { "gfx/misc/small_glass1.jpg", "gfx/misc/small_glass2.jpg" };
+	const char *const imageOutputs[] = { "textures/q3convert/jkx_crystal_glass1.jpg",
+										 "textures/q3convert/jkx_crystal_glass2.jpg" };
+	for ( int i = 0; i < 2 && success; ++i ) {
+		const idStr			  output = imageOutputs[ i ];
+		assetReference_t	  reference;
+		idList<byte>		  bytes;
+		idList<byte>		  pixels;
+		int					  width;
+		int					  height;
+		imageDecodeSettings_t limits;
+		limits.memoryLimit		= 256u * 1024u;
+		limits.maximumDimension = 128;
+		limits.maximumPixels	= 128u * 128u;
+		imageDecodeDiagnostic_t diagnostic;
+		success = fileSystem->ReadFile( output, NULL ) < 0 && fileSystem->ReadFile( output + ".pending", NULL ) < 0 &&
+				  assets.Find( imageInputs[ i ], reference ) && assets.Read( reference, bytes, 16u * 1024u ) &&
+				  R_DecodeJpegMemory( bytes.Ptr( ), bytes.Num( ), pixels, width, height, limits, diagnostic ) &&
+				  PublishGeneratedFile( output, bytes.Ptr( ), bytes.Num( ) );
+		if ( success ) {
+			owned.Append( output );
+		}
+	}
+	const idStr materialPath = "materials/q3convert/jkx_base_crystal_break.mtr";
+	const char	materials[]	 = "jkx/crystal/glass1\n{\ntranslucent\nnoShadows\ntwoSided\n{\nblend add\n"
+							   "map textures/q3convert/jkx_crystal_glass1.jpg\nclamp\nvertexColor\n}\n}\n"
+							   "jkx/crystal/glass2\n{\ntranslucent\nnoShadows\ntwoSided\n{\nblend add\n"
+							   "map textures/q3convert/jkx_crystal_glass2.jpg\nclamp\nvertexColor\n}\n}\n";
+	const char	effect[]	 = "effect effects/q3convert/jkx_base_crystal_break\n{\n"
+							   "sound \"glass\"\n{\nsoundShader \"sound/q3convert/jkx_crystal_glassbreak\"\n}\n"
+							   "sound \"cargo\"\n{\nsoundShader \"sound/q3convert/jkx_crystal_cargoexplode\"\n}\n"
+							   "spawner \"glass1\"\n{\ncount 1,1\nsprite\n{\nduration 0.25,0.40\nblend add\n"
+							   "material \"jkx/crystal/glass1\"\nstart { size { point 12,12 } fade { point 0.5 } }\n"
+							   "motion { size { envelope linear } fade { envelope linear } }\n"
+							   "end { size { point 27,27 } fade { point 0 } }\n}\n}\n"
+							   "spawner \"glass2\"\n{\ncount 1,1\nsprite\n{\nduration 0.35,0.55\nblend add\n"
+							   "material \"jkx/crystal/glass2\"\nstart { size { point 6,6 } fade { point 0.5 } }\n"
+							   "motion { size { envelope linear } fade { envelope linear } }\n"
+							   "end { size { point 20,20 } fade { point 0 } }\n}\n}\n}\n";
+	if ( success && fileSystem->ReadFile( materialPath, NULL ) < 0 &&
+		 fileSystem->ReadFile( materialPath + ".pending", NULL ) < 0 &&
+		 fileSystem->ReadFile( effectPath + ".pending", NULL ) < 0 &&
+		 PublishGeneratedFile( materialPath, materials, sizeof( materials ) - 1 ) ) {
+		owned.Append( materialPath );
+		if ( PublishGeneratedFile( effectPath, effect, sizeof( effect ) - 1 ) ) {
+			common->Printf( "q3Convert: exported authored JK2 crystal break audio and native glass sprites\n" );
+			return;
+		}
+	}
+	for ( int i = 0; i < owned.Num( ); ++i ) {
+		fileSystem->RemoveFileChecked( owned[ i ] );
+	}
+	common->Warning( "q3Convert: JK2 crystal break effect export failed" );
+}
+
 static void ExportJK2BaseTripMine( const char *base ) {
 	const idStr descriptor = "def/jkx_base_tripmine.def";
 	if ( fileSystem->ReadFile( descriptor, NULL ) >= 0 || fileSystem->ReadFile( descriptor + ".pending", NULL ) >= 0 ) {
@@ -6653,6 +6734,10 @@ void Convert_f( const idCmdArgs &args ) {
 		}
 		return;
 	}
+	if ( args.Argc( ) == 3 && idStr::Icmp( args.Argv( 1 ), "jk2-base-crystal-break" ) == 0 ) {
+		ExportJK2CrystalBreak( args.Argv( 2 ) );
+		return;
+	}
 	if ( args.Argc( ) == 3 && idStr::Icmp( args.Argv( 1 ), "jk2-base-crystal" ) == 0 ) {
 		ExportStaticMd3( args.Argv( 2 ), "models/map_objects/kejim/inc_mod.md3", "jkx_base_cutter_crystal" );
 		return;
@@ -6834,6 +6919,7 @@ void Convert_f( const idCmdArgs &args ) {
 		common->Printf( "q3Convert jk2-base-security <retail base directory>\n" );
 		common->Printf( "q3Convert jk2-base-mouse <retail base directory>\n" );
 		common->Printf( "q3Convert jk2-base-crystal <retail base directory>\n" );
+		common->Printf( "q3Convert jk2-base-crystal-break <retail base directory>\n" );
 		common->Printf( "q3Convert jk2-base-cutter-machine <retail base directory>\n" );
 		common->Printf( "q3Convert jk2-base-cinematic-crystal <retail base directory>\n" );
 		common->Printf( "q3Convert fixed-beam-assets <retail base directory>\n" );
