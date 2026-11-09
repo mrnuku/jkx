@@ -1924,8 +1924,11 @@ profiles where appropriate; no wholesale merge or unmeasured lighting reset.
   Named waypoint_navgoal variants now export as hidden, non-solid native
   markers with source IDs, origins, touch widths, explicit radii and
   SOLID_OK metadata. Retail Post entity 803 names leave_lift at
-  (944, -444, -608). Scripted pathing and movement completion still
-  need to consume these markers.
+  (944, -444, -608). The native AI script events resolve named markers,
+  request SDK movement and distinguish pending, arrived and failed.
+  Touch goals check actor bounds, and explicit-radius goals check
+  distance from the actor origin. ICARUS SET_NAVGOAL translation and
+  a routed Kejim actor run remain open.
   The updated retail Post scene compiled 182 bound materials and all
   three tripmine-switch destination collision models. In the loaded
   scene, developer activation of `q3_trigger_304` switched both panels

@@ -807,6 +807,8 @@ def main() -> int:
                        for value in ("0", "1"))
     with runner_map.with_suffix(".script").open("a", encoding="utf-8") as output:
         output.write(f'''
+scriptEvent float jkxStartNavGoal( string goal );
+scriptEvent float jkxNavGoalStatus( string goal );
 void main() {{
     entity visible = sys.getEntity("{visible}");
     entity hidden = sys.getEntity("{hidden}");
@@ -842,6 +844,13 @@ void main() {{
     npc.setKey("jkx_source_script_targetname", "FIXTURE_JAN");
     npc.setOrigin('-80 88 24');
     sys.wait(0.5);
+    if (npc.jkxStartNavGoal("missing") < 0 && npc.jkxStartNavGoal("leave_lift") < 0) {{
+        sys.println("JKX_NAVGOAL_REJECTS_UNREACHABLE");
+    }}
+    npc.setOrigin('-88 24 3');
+    if (npc.jkxStartNavGoal("LEAVE_LIFT") == 1 && npc.jkxNavGoalStatus("leave_lift") == 1) {{
+        sys.println("JKX_NAVGOAL_ARRIVAL");
+    }}
 }}
 ''')
     trigger_log = run(base+["+set", "com_skipLoadingContinue", "1", "+set", "s_showStartSound", "1",
@@ -868,6 +877,8 @@ void main() {{
     if [line for line in lines if line in ("JKX_NPC_MATCH_NEXT", "JKX_NAMED_NPC_TRIGGER")] != [
             "JKX_NPC_MATCH_NEXT", "JKX_NAMED_NPC_TRIGGER"]:
         raise AssertionError("NPC-only trigger admitted the player or wrong actor, or missed the matching actor")
+    if not {"JKX_NAVGOAL_REJECTS_UNREACHABLE", "JKX_NAVGOAL_ARRIVAL"}.issubset(lines):
+        raise AssertionError("Native navgoal API confused a missing route with arrival")
     for cue_key in ("snd_open", "snd_jkx_move", "snd_opened"):
         if not re.search(r"Playing " + re.escape(door_cues[cue_key]) + r"(?:\.wav)? @", trigger_log):
             raise AssertionError(f"The native mover did not play {cue_key}")

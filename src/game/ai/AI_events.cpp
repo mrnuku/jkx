@@ -57,6 +57,8 @@ const idEventDef AI_EnableAutoBlink					( "enableAutoBlink" );
 const idEventDef AI_DisableAutoBlink				( "disableAutoBlink" );
 
 // Scripted Sequences
+const idEventDef AI_JKXStartNavGoal( "jkxStartNavGoal", "s", 'd' );
+const idEventDef AI_JKXNavGoalStatus( "jkxNavGoalStatus", "s", 'd' );
 const idEventDef AI_ScriptedMove					( "scriptedMove", "efd" );
 const idEventDef AI_ScriptedFace					( "scriptedFace", "ed" );
 const idEventDef AI_ScriptedAnim					( "scriptedAnim", "sddd" );
@@ -152,6 +154,8 @@ CLASS_DECLARATION( idActor, idAI )
 	EVENT( AI_DisableAutoBlink,					idAI::Event_DisableAutoBlink )
 
 	// Scripted sequences
+	EVENT( AI_JKXStartNavGoal, idAI::Event_JKXStartNavGoal )
+	EVENT( AI_JKXNavGoalStatus, idAI::Event_JKXNavGoalStatus )
 	EVENT( AI_ScriptedMove,						idAI::Event_ScriptedMove )
 	EVENT( AI_ScriptedFace,						idAI::Event_ScriptedFace )
 	EVENT( AI_ScriptedAnim,						idAI::Event_ScriptedAnim )
@@ -935,6 +939,71 @@ void idAI::Event_GetReachableEntityPosition( idEntity *ent ) {
 	}
 
 	idThread::ReturnVector( pos );
+}
+
+idEntity *idAI::FindJKXNavGoal( const char *goalName ) const {
+	if ( goalName[ 0 ] == '\0' || gameLocal.world == NULL || gameLocal.isMultiplayer ||
+		 idStr::Icmp( gameLocal.world->spawnArgs.GetString( "jkx_title" ), "jk2" ) != 0 ) {
+		return NULL;
+	}
+	for ( int i = 0; i < gameLocal.num_entities; ++i ) {
+		idEntity *entity = gameLocal.entities[ i ];
+		if ( entity != NULL && idStr::Icmp( entity->spawnArgs.GetString( "jkx_navgoal_name" ), goalName ) == 0 ) {
+			return entity;
+		}
+	}
+	return NULL;
+}
+
+bool idAI::ReachedJKXNavGoal( const idEntity &goal ) const {
+	const idVec3 &point	 = goal.GetPhysics( )->GetOrigin( );
+	const float	  radius = goal.spawnArgs.GetFloat( "jkx_navgoal_radius" );
+	if ( radius > 0.0f ) {
+		return ( point - physicsObj.GetOrigin( ) ).LengthSqr( ) <= Square( radius );
+	}
+	const float	   width  = goal.spawnArgs.GetFloat( "jkx_navgoal_half_width" );
+	const idBounds bounds = idBounds( point ).Expand( width == 16.0f ? 12.0f : width );
+	return physicsObj.GetAbsBounds( ).IntersectsBounds( bounds );
+}
+
+void idAI::Event_JKXStartNavGoal( const char *goalName ) {
+	idEntity *goal = FindJKXNavGoal( goalName );
+	if ( goal == NULL || aifl.dead ) {
+		gameLocal.Warning( "JKX_NAVGOAL_INVALID %s: '%s'", GetName( ), goalName );
+		idThread::ReturnInt( -1 );
+		return;
+	}
+	if ( ReachedJKXNavGoal( *goal ) ) {
+		idThread::ReturnInt( 1 );
+		return;
+	}
+	if ( aas == NULL ) {
+		gameLocal.Warning( "JKX_NAVGOAL_NO_AAS %s: '%s'", GetName( ), goalName );
+		idThread::ReturnInt( -1 );
+		return;
+	}
+	// Use native movement and let the authored volume determine arrival.
+	ScriptedMove( goal, 1.0f, true );
+	Event_JKXNavGoalStatus( goalName );
+}
+
+void idAI::Event_JKXNavGoalStatus( const char *goalName ) {
+	idEntity *goal = FindJKXNavGoal( goalName );
+	if ( goal != NULL && !aifl.dead ) {
+		if ( ReachedJKXNavGoal( *goal ) ) {
+			if ( aifl.scripted && move.goalEntity.GetEntity( ) == goal ) {
+				StopMove( MOVE_STATUS_DONE );
+			}
+			idThread::ReturnInt( 1 );
+			return;
+		}
+		if ( aifl.scripted && !move.fl.done && move.goalEntity.GetEntity( ) == goal ) {
+			idThread::ReturnInt( 0 );
+			return;
+		}
+	}
+	gameLocal.Warning( "JKX_NAVGOAL_UNREACHED %s: '%s'", GetName( ), goalName );
+	idThread::ReturnInt( -1 );
 }
 
 /*
