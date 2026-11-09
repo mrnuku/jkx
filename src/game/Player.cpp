@@ -40,6 +40,14 @@ static const int JK2_FORCE_PULL_IMPULSE	  = 55;
 static const int JK2_FORCE_THROW_COST	  = 15;
 static const int JK2_FORCE_THROW_COOLDOWN = 500;
 
+static const int JK2_FORCE_SPEED_IMPULSE   = 56;
+static const int JK2_FORCE_HEAL_IMPULSE	   = 57;
+static const int JK2_FORCE_SPEED_COST	   = 50;
+static const int JK2_FORCE_SPEED_DURATION  = 10000;
+static const int JK2_FORCE_HEAL_MIN_ENERGY = 20;
+static const int JK2_FORCE_HEAL_PER_POINT  = 4;
+static const int JK2_FORCE_HEAL_MAX_POINTS = 25;
+
 static int JK2ForceEnergy( const idDict &args ) {
 	const int previous = args.GetInt( "jkx_force_jump_energy", "100" );
 	return idMath::ClampInt( 0, JK2_FORCE_MAX_ENERGY, args.GetInt( "jkx_force_energy", va( "%d", previous ) ) );
@@ -73,10 +81,14 @@ static bool ApplyJK2ForceThrow( idPlayer *player, idEntity *entity, bool pull, i
 	return previous != physics->GetLinearVelocity( );
 }
 
+static bool CanUseJK2Force( idPlayer *player ) {
+	return player->health > 0 && !player->noclip && !player->spectating && !player->IsHidden( ) &&
+		   !gameLocal.inCinematic && gameLocal.GetCamera( ) == NULL && player->GetPrivateCameraView( ) == NULL &&
+		   !player->GuiActive( ) && !player->IsInVehicle( );
+}
+
 static void UseJK2ForceThrow( idPlayer *player, bool pull ) {
-	if ( player->health <= 0 || player->noclip || player->spectating || player->IsHidden( ) || gameLocal.inCinematic ||
-		 gameLocal.GetCamera( ) != NULL || player->GetPrivateCameraView( ) != NULL || player->GuiActive( ) ||
-		 player->IsInVehicle( ) || gameLocal.time < player->spawnArgs.GetInt( "jkx_force_throw_ready" ) ) {
+	if ( !CanUseJK2Force( player ) || gameLocal.time < player->spawnArgs.GetInt( "jkx_force_throw_ready" ) ) {
 		return;
 	}
 	const char *rankKey = pull ? "jkx_force_pull_level" : "jkx_force_push_level";
@@ -3537,6 +3549,8 @@ void idPlayer::SavePersistantInfo( void ) {
 		playerInfo.SetInt( "jkx_force_jump_level", spawnArgs.GetInt( "jkx_force_jump_level" ) );
 		playerInfo.SetInt( "jkx_force_push_level", spawnArgs.GetInt( "jkx_force_push_level" ) );
 		playerInfo.SetInt( "jkx_force_pull_level", spawnArgs.GetInt( "jkx_force_pull_level" ) );
+		playerInfo.SetInt( "jkx_force_speed_level", spawnArgs.GetInt( "jkx_force_speed_level" ) );
+		playerInfo.SetInt( "jkx_force_heal_level", spawnArgs.GetInt( "jkx_force_heal_level" ) );
 		playerInfo.SetInt( "jkx_force_energy", JK2ForceEnergy( spawnArgs ) );
 	}
 }
@@ -9844,9 +9858,15 @@ idPlayer::PerformImpulse
 ==============
 */
 void idPlayer::PerformImpulse( int impulse ) {
-	if ( ( impulse == JK2_FORCE_PUSH_IMPULSE || impulse == JK2_FORCE_PULL_IMPULSE ) && IsJK2ForceWorld( ) ) {
-		UseJK2ForceThrow( this, impulse == JK2_FORCE_PULL_IMPULSE );
-		return;
+	if ( IsJK2ForceWorld( ) ) {
+		if ( impulse == JK2_FORCE_PUSH_IMPULSE || impulse == JK2_FORCE_PULL_IMPULSE ) {
+			UseJK2ForceThrow( this, impulse == JK2_FORCE_PULL_IMPULSE );
+			return;
+		}
+		if ( impulse == JK2_FORCE_SPEED_IMPULSE || impulse == JK2_FORCE_HEAL_IMPULSE ) {
+			UseJK2ForceSelf( impulse == JK2_FORCE_HEAL_IMPULSE );
+			return;
+		}
 	}
 
 //RAVEN BEGIN
@@ -10177,6 +10197,9 @@ void idPlayer::EvaluateControls( void ) {
 	UpdateWeaponWheel();
 	oldFlags = usercmd.flags;
 
+	if ( IsJK2ForceWorld( ) && gameLocal.isNewFrame ) {
+		UpdateJK2ForceHeal( );
+	}
 	AdjustSpeed();
 
 	// update the viewangles
@@ -10247,6 +10270,14 @@ void idPlayer::AdjustSpeed( void ) {
 	}
 
 	float crouchSpeed = pm_crouchspeed.GetFloat();
+	if ( IsJK2ForceWorld( ) && CanUseJK2Force( this ) &&
+		 gameLocal.time < spawnArgs.GetInt( "jkx_force_speed_until" ) ) {
+		// Native player-only acceleration leaves enemy, weapon and script clocks on the SDK timeline.
+		static const float scales[] = { 1.0f, 1.5f, 1.75f, 2.0f };
+		const int		   rank		= idMath::ClampInt( 0, 3, spawnArgs.GetInt( "jkx_force_speed_level" ) );
+		speed *= scales[ rank ];
+		crouchSpeed *= scales[ rank ];
+	}
 	if ( OpenQ4_TurboModeActive() ) {
 		speed *= OPENQ4_TURBO_MOVE_SCALE;
 		crouchSpeed *= OPENQ4_TURBO_MOVE_SCALE;
@@ -13858,6 +13889,52 @@ void idPlayer::Event_SetArmor( float newArmor ) {
 	inventory.armor = idMath::ClampInt( 0 , inventory.maxarmor, newArmor );
 }
 
+void idPlayer::UseJK2ForceSelf( bool heal ) {
+	if ( !CanUseJK2Force( this ) ) {
+		return;
+	}
+	const int energy = JK2ForceEnergy( spawnArgs );
+	if ( heal ) {
+		if ( spawnArgs.GetInt( "jkx_force_heal_level" ) > 0 && spawnArgs.GetInt( "jkx_force_heal_remaining" ) == 0 &&
+			 health < inventory.maxHealth && energy >= JK2_FORCE_HEAL_MIN_ENERGY &&
+			 ( usercmd.buttons & BUTTON_ATTACK ) == 0 && ( lastDmgTime == 0 || gameLocal.time - lastDmgTime >= 500 ) ) {
+			spawnArgs.SetInt( "jkx_force_heal_remaining", JK2_FORCE_HEAL_MAX_POINTS );
+			spawnArgs.SetInt( "jkx_force_heal_next", gameLocal.time );
+		}
+		return;
+	}
+	if ( spawnArgs.GetInt( "jkx_force_speed_level" ) > 0 &&
+		 gameLocal.time >= spawnArgs.GetInt( "jkx_force_speed_until" ) && energy >= JK2_FORCE_SPEED_COST ) {
+		spawnArgs.SetInt( "jkx_force_energy", energy - JK2_FORCE_SPEED_COST );
+		spawnArgs.SetInt( "jkx_force_regen_at", gameLocal.time + JK2_FORCE_RECOVERY_DELAY );
+		spawnArgs.SetInt( "jkx_force_speed_until", gameLocal.time + JK2_FORCE_SPEED_DURATION );
+	}
+}
+
+void idPlayer::UpdateJK2ForceHeal( ) {
+	const int remaining = spawnArgs.GetInt( "jkx_force_heal_remaining" );
+	if ( remaining <= 0 ) {
+		return;
+	}
+	const int  rank	  = spawnArgs.GetInt( "jkx_force_heal_level" );
+	const int  energy = JK2ForceEnergy( spawnArgs );
+	const bool interruptedByCombat =
+		( usercmd.buttons & BUTTON_ATTACK ) != 0 || ( lastDmgTime > 0 && gameLocal.time - lastDmgTime < 500 );
+	const bool moving = usercmd.forwardmove != 0 || usercmd.rightmove != 0 || usercmd.upmove > 0;
+	if ( !CanUseJK2Force( this ) || rank == 0 || health >= inventory.maxHealth || energy < JK2_FORCE_HEAL_PER_POINT ||
+		 ( rank < 3 && interruptedByCombat ) || ( rank < 2 && moving ) ) {
+		spawnArgs.SetInt( "jkx_force_heal_remaining", 0 );
+		return;
+	}
+	if ( gameLocal.time >= spawnArgs.GetInt( "jkx_force_heal_next" ) ) {
+		++health;
+		spawnArgs.SetInt( "jkx_force_heal_remaining", remaining - 1 );
+		spawnArgs.SetInt( "jkx_force_heal_next", gameLocal.time + ( rank == 3 ? 50 : 200 ) );
+		spawnArgs.SetInt( "jkx_force_energy", energy - JK2_FORCE_HEAL_PER_POINT );
+		spawnArgs.SetInt( "jkx_force_regen_at", gameLocal.time + JK2_FORCE_RECOVERY_DELAY );
+	}
+}
+
 void idPlayer::Event_JKXSetActor( const char *field, float value ) {
 	if ( !IsJK2ForceWorld( ) ) {
 		Event_JKXSetActorUnsupported( field, value );
@@ -13870,9 +13947,20 @@ void idPlayer::Event_JKXSetActor( const char *field, float value ) {
 		rankKey = "jkx_force_push_level";
 	} else if ( idStr::Icmp( field, "SET_FORCE_PULL_LEVEL" ) == 0 ) {
 		rankKey = "jkx_force_pull_level";
+	} else if ( idStr::Icmp( field, "SET_FORCE_SPEED_LEVEL" ) == 0 ) {
+		rankKey = "jkx_force_speed_level";
+	} else if ( idStr::Icmp( field, "SET_FORCE_HEAL_LEVEL" ) == 0 ) {
+		rankKey = "jkx_force_heal_level";
 	}
 	if ( rankKey != NULL && value >= 0.0f && value <= 3.0f && value == float( int( value ) ) ) {
 		spawnArgs.SetInt( rankKey, int( value ) );
+		if ( value == 0.0f ) {
+			if ( idStr::Cmp( rankKey, "jkx_force_speed_level" ) == 0 ) {
+				spawnArgs.SetInt( "jkx_force_speed_until", 0 );
+			} else if ( idStr::Cmp( rankKey, "jkx_force_heal_level" ) == 0 ) {
+				spawnArgs.SetInt( "jkx_force_heal_remaining", 0 );
+			}
+		}
 	} else if ( idStr::Icmp( field, "SET_ARMOR" ) == 0 && value >= 0.0f && value <= 65535.0f ) {
 		Event_SetArmor( value );
 	} else {

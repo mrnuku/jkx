@@ -1263,6 +1263,8 @@ private:
 	// mekberg:	added sethealth
 	void					Event_SetHealth					( float newHealth );
 	void					Event_SetArmor					( float newArmor );
+	void UseJK2ForceSelf( bool heal );
+	void UpdateJK2ForceHeal( );
 	void Event_JKXSetActor( const char *field, float value );
 	void Event_JKXGetArmor( );
 

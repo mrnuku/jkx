@@ -404,7 +404,8 @@ static bool FormatActorSet( const icarusView_t &script, const icarusInstruction_
 	const bool aim	  = AsciiEqual( field, "set_aim" );
 	const bool armor  = AsciiEqual( field, "set_armor" );
 	if ( AsciiEqual( field, "set_force_jump_level" ) || AsciiEqual( field, "set_force_push_level" ) ||
-		 AsciiEqual( field, "set_force_pull_level" ) ) {
+		 AsciiEqual( field, "set_force_pull_level" ) || AsciiEqual( field, "set_force_speed_level" ) ||
+		 AsciiEqual( field, "set_force_heal_level" ) ) {
 		if ( operand.type == 6 ) {
 			const uint32_t bits = ReadU32( operand.data );
 			memcpy( &value, &bits, sizeof( value ) );
