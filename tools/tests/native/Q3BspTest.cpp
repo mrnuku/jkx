@@ -1034,6 +1034,23 @@ static void TestRetainedLights( ) {
 	if ( lights.Count( ) != 9 ) {
 		return;
 	}
+	fixture_t					fixture;
+	const idList<unsigned char> bytes = fixture.Build( );
+	bspView_t					bsp;
+	mapSettings_t				mapSettings;
+	mapSettings.retainedLights = &lights;
+	mapReport_t report;
+	testFile_t	output;
+	Check( bsp.Open( bytes.Ptr( ), bytes.Num( ) ) && WriteCollisionMap( bsp, 0, output, mapSettings, report ) &&
+			   report.retainedLights == lights.Count( ),
+		   "native map lost retained light entities" );
+	output.bytes.Append( 0 );
+	const char *map = reinterpret_cast<const char *>( output.bytes.Ptr( ) );
+	Check( strstr( map, "\"name\" \"q3_light_4\"" ) != NULL && strstr( map, "\"_color\" \"0 0 0\"" ) != NULL &&
+			   strstr( map, "\"light_target\" \"0 0 -100\"" ) != NULL &&
+			   strstr( map, "\"q3_source_light_target\" \"8\"" ) != NULL &&
+			   strstr( map, "\"start_off\" \"1\"" ) != NULL,
+		   "native map lost light state, source target or projector orientation" );
 	const retainedLight_t *first = lights.Light( 0 );
 	Check( first->sourceEntity == 1 && first->origin[ 0 ] == 1 && first->origin[ 1 ] == 2 && first->origin[ 2 ] == 3 &&
 			   first->nativeRadius > 554 && first->nativeRadius < 555,
