@@ -1050,8 +1050,14 @@ bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, cons
 			}
 			if ( runner.actorSpawnCallback ) {
 				out.Text( "\"\n\"script_init\" \"" );
-				out.Text( runner.actorInitialCrouch ? "jkx_icarus_base_ambush_crouch2"
-													: "jkx_icarus_base_ambush_stand" );
+				const char *callback =
+					runner.actorInitialCrouch ? "jkx_icarus_base_ambush_crouch2" : "jkx_icarus_base_ambush_stand";
+				if ( runner.securityKey == 2 ) {
+					callback = "jkx_icarus_base_key2_spawn";
+				} else if ( runner.securityKey == 3 ) {
+					callback = "jkx_icarus_base_key3_spawn";
+				}
+				out.Text( callback );
 			}
 			if ( runner.actorKind == MAP_ACTOR_JAN_CROUCH_READY ) {
 				out.Text( "\"\n\"model\" \"jkx_jan_crouch_model" );
