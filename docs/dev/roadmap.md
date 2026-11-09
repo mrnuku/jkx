@@ -1995,9 +1995,12 @@ profiles where appropriate; no wholesale merge or unmeasured lighting reset.
   frame request clamps to the new limit. The converter now emits scripted
   brush movers and reference tags for position-only ICARUS MOVE commands.
   A Release fixture verified intermediate movement, arrival and missing-tag
-  rejection. Retail Base translation passes both 1-second bridge commands
-  and reaches SET_OBJECTIVE_HIDE (byte 1189). Retail bridge execution,
-  movement sound and mid-move saves still need qualification.
+  rejection. Retail Base startup now translates all 83 instructions.
+  The converter maps objective show, hide and success to the localized
+  native objective list. The Release fixture verified duplicate suppression
+  and removal of hidden completed entries from saved objective metadata.
+  Both retail startup scripts still need in-map execution checks. Bridge
+  movement audio and mid-move saves remain unqualified.
   The saber offense code now accepts a native hilt pose,
   limits damage to the attack window, traces the moving blade and tracks
   contacts for one hit per target per swing. The Release sweep fixture

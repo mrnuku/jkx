@@ -470,6 +470,26 @@ static bool FormatActorSet( const icarusView_t &script, const icarusInstruction_
 	return true;
 }
 
+static bool FormatObjective( const icarusView_t &script, const icarusInstruction_t &instruction, const char *field,
+							 char ( &line )[ 384 ], bool taskBody ) {
+	if ( field == NULL || instruction.memberCount != 2 ) {
+		return false;
+	}
+	const bool hide = AsciiEqual( field, "set_objective_hide" );
+	const bool show = AsciiEqual( field, "set_objective_show" );
+	if ( !hide && !show && !AsciiEqual( field, "set_objective_succeeded" ) ) {
+		return false;
+	}
+	icarusMember_t objective;
+	if ( !script.ReadMember( instruction, 1, objective ) || !ScriptText( objective.Text( ) ) ||
+		 objective.Text( )[ 0 ] == '\0' ) {
+		return false;
+	}
+	idStr::snPrintf( line, sizeof( line ), "\tif ( !owner.jkxObjective( \"%s\", %d ) ) { return%s; }\n",
+					 objective.Text( ), hide ? 0 : ( show ? 1 : 2 ), taskBody ? " 0" : "" );
+	return true;
+}
+
 static bool FormatBrushSet( const icarusView_t &script, const icarusInstruction_t &instruction, const char *field,
 							char ( &line )[ 384 ], bool taskBody ) {
 	if ( field == NULL || instruction.memberCount != 2 ) {
@@ -703,6 +723,7 @@ static bool WriteIcarusBody( const icarusView_t &script, const char *stem, idFil
 								 taskBody ? " 0" : "" );
 			} else if ( !FormatActorSet( script, instruction, fieldName, line, taskBody ) &&
 						!FormatBrushSet( script, instruction, fieldName, line, taskBody ) &&
+						!FormatObjective( script, instruction, fieldName, line, taskBody ) &&
 						!FormatFloatVariable( script, instruction, line, taskBody ) ) {
 				return false;
 			}
@@ -791,6 +812,8 @@ bool WriteIcarusScript( const icarusView_t &script, const char *stem, idFile *fi
 					   "#ifndef JKX_NATIVE_ACTOR_SET_EVENT\n#define JKX_NATIVE_ACTOR_SET_EVENT\n"
 					   "scriptEvent float jkxSetActor( string field, float value );\n"
 					   "scriptEvent float jkxGetArmor();\n#endif\n"
+					   "#ifndef JKX_NATIVE_OBJECTIVE_EVENT\n#define JKX_NATIVE_OBJECTIVE_EVENT\n"
+					   "scriptEvent float jkxObjective( string id, float action );\n#endif\n"
 					   "#ifndef JKX_NATIVE_BRUSH_FRAME_EVENT\n#define JKX_NATIVE_BRUSH_FRAME_EVENT\n"
 					   "scriptEvent float jkxSetBrushFrame( float setMode, float value );\n"
 					   "scriptEvent float jkxSetBrushVisible( float value );\n#endif\n",
