@@ -34,6 +34,7 @@ struct mapScriptRunner_t {
 	float origin[ 3 ];
 	char  targetName[ 128 ];
 	char  scriptTargetName[ 128 ];
+	char  relayTarget[ 128 ];
 	int	  count;
 	float delay;
 	float wait;
