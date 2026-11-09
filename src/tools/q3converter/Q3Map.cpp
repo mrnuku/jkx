@@ -1033,9 +1033,6 @@ bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, cons
 				if ( runner.actorInitialCrouch ) {
 					out.Text( "\"\n\"jkx_initial_crouch\" \"1" );
 				}
-				if ( runner.actorSpawnCallback ) {
-					out.Text( "\"\n\"script_init\" \"jkx_icarus_base_ambush_crouch2" );
-				}
 			}
 			if ( runner.actorKind == MAP_ACTOR_BASE_SECURITY_OFFICER ) {
 				out.Text( "\"\n\"def_jkx_security_key\" \"jkx_base_security_key" );
@@ -1046,7 +1043,15 @@ bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, cons
 					if ( runner.actorInitialCrouch ) {
 						out.Text( "\"\n\"jkx_initial_crouch\" \"1" );
 					}
+				} else if ( runner.sourceScript[ 0 ] != '\0' ) {
+					out.Text( "\"\n\"jkx_source_spawn_script\" \"" );
+					out.Text( runner.sourceScript );
 				}
+			}
+			if ( runner.actorSpawnCallback ) {
+				out.Text( "\"\n\"script_init\" \"" );
+				out.Text( runner.actorInitialCrouch ? "jkx_icarus_base_ambush_crouch2"
+													: "jkx_icarus_base_ambush_stand" );
 			}
 			if ( runner.actorKind == MAP_ACTOR_JAN_CROUCH_READY ) {
 				out.Text( "\"\n\"model\" \"jkx_jan_crouch_model" );

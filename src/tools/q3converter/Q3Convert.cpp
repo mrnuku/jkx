@@ -1207,6 +1207,7 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 	int					  shuttleGuardCount		 = 0;
 	int					  baseAmbushGuardCount	 = 0;
 	int					  baseSecurityCount		 = 0;
+	bool				  haveBaseTripMine		 = false;
 	bool				  checkedGuardAssets	 = false;
 	bool				  haveGuardAssets		 = false;
 	int					  cockpitSpeakerCount	 = 0;
@@ -1408,6 +1409,7 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 				continue;
 			}
 			runner.baseTripMine = true;
+			haveBaseTripMine	= true;
 			runners.entries.Append( runner );
 			continue;
 		}
@@ -1439,8 +1441,8 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 					continue;
 				}
 				runner.actorKind = MAP_ACTOR_BASE_SECURITY_OFFICER;
-				common->Warning( "q3Convert: Base officer %d key binding exported; ambush_stand callback deferred",
-								 index );
+				idStr::Copynz( runner.sourceScript, "scripts/kejim_base/ambush_stand.ibi",
+							   sizeof( runner.sourceScript ) );
 			}
 			runners.entries.Append( runner );
 			++baseSecurityCount;
@@ -1478,10 +1480,6 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 				idStr::snPrintf( runner.sourceScript, sizeof( runner.sourceScript ), "scripts/%s.ibi", spawnScript );
 				runners.entries.Append( runner );
 				++baseAmbushGuardCount;
-				if ( !baseAmbushCrouched ) {
-					common->Warning( "q3Convert: Base ambush guard %d spawn callback '%s' requires watch target trip1",
-									 index, runner.sourceScript );
-				}
 				continue;
 			}
 			const entityString_t *angerScript = entities.Find( index, "angerscript" );
@@ -2043,24 +2041,39 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 		++relayCount;
 		common->Printf( "q3Convert: bound authored Post exit 278/279 to %s\n", nextMap.c_str( ) );
 	}
-	bool boundBaseCrouch2 = false;
+	bool boundBaseAmbushSpawn[ 2 ] = { };
 	for ( int i = 0; i < runners.entries.Num( ); ++i ) {
 		mapScriptRunner_t &entry = runners.entries[ i ];
-		if ( entry.actorKind != MAP_ACTOR_BASE_AMBUSH_GUARD || !entry.actorInitialCrouch ) {
+		if ( entry.actorKind != MAP_ACTOR_BASE_AMBUSH_GUARD && entry.actorKind != MAP_ACTOR_BASE_SECURITY_OFFICER ) {
 			continue;
 		}
-		if ( boundBaseCrouch2 ) {
+		const bool crouched = idStr::Icmp( entry.sourceScript, "scripts/kejim_base/ambush_crouch2.ibi" ) == 0;
+		const bool standing = idStr::Icmp( entry.sourceScript, "scripts/kejim_base/ambush_stand.ibi" ) == 0;
+		if ( !crouched && !standing ) {
+			continue;
+		}
+		if ( standing && !haveBaseTripMine ) {
+			common->Warning( "q3Convert: deferred Base actor %d spawn callback '%s' (trip1 mine not exported)",
+							 entry.sourceEntity, entry.sourceScript );
+			continue;
+		}
+		const int	callbackIndex = standing ? 1 : 0;
+		const char *role = entry.actorKind == MAP_ACTOR_BASE_SECURITY_OFFICER ? "security officer" : "ambush guard";
+		if ( boundBaseAmbushSpawn[ callbackIndex ] ) {
 			entry.actorSpawnCallback = true;
+			common->Printf( "q3Convert: bound Base %s %d spawn callback '%s'\n", role, entry.sourceEntity,
+							entry.sourceScript );
 			continue;
 		}
 		assetReference_t	reference;
 		icarusView_t		view;
 		icarusTranslation_t result = { };
+		const char		   *stem   = standing ? "base_ambush_stand" : "base_ambush_crouch2";
 		translated.Clear( false );
 		if ( !assets.Find( entry.sourceScript, reference ) || !assets.Read( reference, bytes, 1024u ) ||
 			 !view.Open( bytes.Ptr( ), bytes.Num( ) ) || view.Count( ) != 5 ||
-			 !WriteIcarusScript( view, "base_ambush_crouch2", &translated, result ) ) {
-			common->Warning( "q3Convert: deferred Base ambush guard %d spawn callback '%s' (opcode %u at byte %d)",
+			 !WriteIcarusScript( view, stem, &translated, result ) ) {
+			common->Warning( "q3Convert: deferred Base actor %d spawn callback '%s' (opcode %u at byte %d)",
 							 entry.sourceEntity, entry.sourceScript, result.opcode, result.offset );
 			continue;
 		}
@@ -2072,8 +2085,8 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 		}
 		work -= scriptWork;
 		entry.actorSpawnCallback = true;
-		boundBaseCrouch2		 = true;
-		common->Printf( "q3Convert: bound Base ambush guard %d spawn callback '%s'\n", entry.sourceEntity,
+		boundBaseAmbushSpawn[ callbackIndex ] = true;
+		common->Printf( "q3Convert: bound Base %s %d spawn callback '%s'\n", role, entry.sourceEntity,
 						entry.sourceScript );
 	}
 	if ( shuttleGuardCount != 0 ) {
