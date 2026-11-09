@@ -296,6 +296,109 @@ static bool ProjectorCorners( const lightProjector_t &spot, const double bounds[
 	return true;
 }
 
+struct projectorSideWall_t {
+	double normal[ 3 ];
+	double offset;
+};
+
+static double ProjectorSideDot( const double a[ 3 ], const double b[ 3 ] ) {
+	return a[ 0 ] * b[ 0 ] + a[ 1 ] * b[ 1 ] + a[ 2 ] * b[ 2 ];
+}
+
+static bool ProjectorInsideSideWalls( const double corners[ 8 ][ 3 ], const projectorSideWall_t walls[ 4 ],
+									  int wallCount ) {
+	for ( int wall = 0; wall < wallCount; ++wall ) {
+		for ( int corner = 0; corner < 8; ++corner ) {
+			if ( ProjectorSideDot( walls[ wall ].normal, corners[ corner ] ) > walls[ wall ].offset ) {
+				return false;
+			}
+		}
+	}
+	return true;
+}
+
+static bool SampleProjectorSideWalls( const procAreaView_t &areas, const bspSettings_t &limits, uint64_t &remainingWork,
+									  const lightProjector_t &spot, const double anchor[ 3 ], int owner,
+									  const double corners[ 8 ][ 3 ], projectorSideWall_t walls[ 4 ], int &wallCount ) {
+	const float *vectors[ 3 ] = { spot.right, spot.up, spot.direction };
+	double		 basis[ 3 ][ 3 ];
+	for ( int axis = 0; axis < 3; ++axis ) {
+		const double length = sqrt( ProjectorDot( vectors[ axis ], vectors[ axis ] ) );
+		if ( !( length > 0 ) ) {
+			return true;
+		}
+		for ( int component = 0; component < 3; ++component ) {
+			basis[ axis ][ component ] = vectors[ axis ][ component ] / length;
+		}
+	}
+	const int segments = 4;
+	for ( int side = 0; side < 4; ++side ) {
+		const int	 axis = side / 2;
+		const int	 base = ( side & 1 ) << axis;
+		const int	 step = 1 << ( 1 - axis );
+		const double sign = side & 1 ? 1 : -1;
+		double		 firstNormal[ 3 ];
+		double		 firstOffset = 0;
+		double		 flatOffset	 = DBL_MAX;
+		double		 nearest	 = DBL_MAX;
+		bool		 flat		 = true;
+		int			 hits		 = 0;
+		for ( int row = 0; row <= segments; ++row ) {
+			const double v = double( row ) / segments;
+			for ( int col = 0; col <= segments; ++col ) {
+				const double u = double( col ) / segments;
+				double		 target[ 3 ];
+				for ( int component = 0; component < 3; ++component ) {
+					const double nearEdge =
+						corners[ base ][ component ] * ( 1 - u ) + corners[ base + step ][ component ] * u;
+					const double farEdge =
+						corners[ base + 4 ][ component ] * ( 1 - u ) + corners[ base + step + 4 ][ component ] * u;
+					target[ component ] = nearEdge * ( 1 - v ) + farEdge * v;
+				}
+				procAreaExit_t		 exit;
+				procAreaDiagnostic_t diagnostic;
+				if ( !areas.FirstExit( anchor, target, owner, limits, remainingWork, exit, diagnostic ) ) {
+					if ( diagnostic.error != PROC_AREA_BAD_QUERY ) {
+						return false;
+					}
+					continue;
+				}
+				if ( !exit.hit ) {
+					continue;
+				}
+				const double facing = sign * ProjectorSideDot( exit.normal, basis[ axis ] );
+				// End caps and adjacent walls do not support this side.
+				if ( facing < 0.5 || facing + 1e-5 < fabs( ProjectorSideDot( exit.normal, basis[ 1 - axis ] ) ) ||
+					 facing + 1e-5 < fabs( ProjectorSideDot( exit.normal, basis[ 2 ] ) ) ) {
+					continue;
+				}
+				const double offset = ProjectorSideDot( exit.normal, exit.point );
+				if ( hits == 0 ) {
+					memcpy( firstNormal, exit.normal, sizeof( firstNormal ) );
+					firstOffset = offset;
+				}
+				flat &= ProjectorSideDot( exit.normal, firstNormal ) >= 0.9999 &&
+						fabs( ProjectorSideDot( firstNormal, exit.point ) - firstOffset ) <= 0.01;
+				flatOffset = fmin( flatOffset, ProjectorSideDot( firstNormal, exit.point ) );
+				nearest	   = fmin( nearest, sign * ProjectorSideDot( basis[ axis ], exit.point ) );
+				++hits;
+			}
+		}
+		if ( hits == 0 ) {
+			continue;
+		}
+		projectorSideWall_t &wall = walls[ wallCount ];
+		for ( int component = 0; component < 3; ++component ) {
+			wall.normal[ component ] = flat ? firstNormal[ component ] : sign * basis[ axis ][ component ];
+		}
+		wall.offset = ( flat ? flatOffset : nearest ) - 0.02;
+		if ( ProjectorSideDot( wall.normal, anchor ) < wall.offset ) {
+			++wallCount;
+		}
+	}
+	return true;
+}
+
 bool FitProjectorAreaSides( const procAreaView_t &areas, const bspSettings_t &limits, uint64_t &remainingWork,
 							lightProjector_t &spot, bool &trimmed ) {
 	trimmed = false;
@@ -394,6 +497,21 @@ bool FitProjectorAreaSides( const procAreaView_t &areas, const bspSettings_t &li
 			return true;
 		}
 	}
+	projectorSideWall_t walls[ 4 ];
+	int					wallCount = 0;
+	if ( !ProjectorCorners( fitted, full, corners ) ) {
+		return true;
+	}
+	if ( !SampleProjectorSideWalls( areas, limits, remainingWork, fitted, anchor, owner, corners, walls, wallCount ) ) {
+		return false;
+	}
+	if ( !ProjectorCorners( fitted, bounds, corners ) ) {
+		return true;
+	}
+	if ( !ProjectorInsideSideWalls( corners, walls, wallCount ) ) {
+		// A transverse support that leaves no central beam cannot seed this fit.
+		wallCount = 0;
+	}
 	for ( int side = 0; side < 4; ++side ) {
 		double outside = full[ side ];
 		for ( int iteration = 0; iteration < 8; ++iteration ) {
@@ -402,7 +520,9 @@ bool FitProjectorAreaSides( const procAreaView_t &areas, const bspSettings_t &li
 			if ( !ProjectorCorners( fitted, bounds, corners ) ) {
 				return true;
 			}
-			if ( !areas.ContainsFrustum( corners, owner, limits, remainingWork, volume, diagnostic ) ) {
+			if ( !ProjectorInsideSideWalls( corners, walls, wallCount ) ) {
+				volume.contained = false;
+			} else if ( !areas.ContainsFrustum( corners, owner, limits, remainingWork, volume, diagnostic ) ) {
 				if ( diagnostic.error != PROC_AREA_BAD_QUERY ) {
 					return false;
 				}
@@ -429,7 +549,7 @@ bool FitProjectorAreaSides( const procAreaView_t &areas, const bspSettings_t &li
 	}
 	// Check the actual float values written to the map after encoding the
 	// asymmetric cone as a shifted target and scaled right/up vectors.
-	if ( !ProjectorCorners( candidate, full, corners ) ) {
+	if ( !ProjectorCorners( candidate, full, corners ) || !ProjectorInsideSideWalls( corners, walls, wallCount ) ) {
 		return true;
 	}
 	if ( !areas.ContainsFrustum( corners, owner, limits, remainingWork, volume, diagnostic ) ) {

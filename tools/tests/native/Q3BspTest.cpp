@@ -881,10 +881,10 @@ static void TestProjectorAreaSides( ) {
 	const lightProjector_t original = spot;
 	bool				   trimmed;
 	Check( FitProjectorAreaSides( areas, limits, work, spot, trimmed ) && trimmed && spot.target[ 1 ] < 0 &&
-			   spot.target[ 1 ] + spot.right[ 1 ] <= 3 && spot.target[ 1 ] + spot.right[ 1 ] > 2.9f &&
+			   spot.target[ 1 ] + spot.right[ 1 ] <= 2.98f && spot.target[ 1 ] + spot.right[ 1 ] > 2.9f &&
 			   spot.target[ 1 ] - spot.right[ 1 ] == -4 && spot.up[ 2 ] == original.up[ 2 ] &&
 			   spot.end[ 0 ] == original.end[ 0 ] && spot.origin[ 0 ] == original.origin[ 0 ],
-		   "side fit did not independently trim the portal-facing edge" );
+		   "transverse side fan did not inset the portal-facing edge" );
 	Check( FitProjectorAreaSides( areas, limits, work, spot, trimmed ) && !trimmed,
 		   "already contained projector changed on a second pass" );
 
