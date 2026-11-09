@@ -58,6 +58,7 @@ const idEventDef EV_Thread_SetCamera( "setCamera", "e" );
 static const idEventDef EV_Thread_JKXCameraCut( "jkxCameraCut", "s", 'd' );
 static const idEventDef EV_Thread_JKXCameraBegin( "jkxCameraBegin", "sf", 'd' );
 static const idEventDef EV_Thread_JKXCameraMove( "jkxCameraMove", "sf", 'd' );
+static const idEventDef EV_Thread_JKXCameraPan( "jkxCameraPan", "sf", 'd' );
 static const idEventDef EV_Thread_JKXCameraZoom( "jkxCameraZoom", "ff", 'd' );
 static const idEventDef EV_Thread_JKXCameraShake( "jkxCameraShake", "ff", 'd' );
 static const idEventDef EV_Thread_JKXCameraGroup( "jkxCameraGroup", "Es", 'd' );
@@ -186,6 +187,7 @@ CLASS_DECLARATION( idClass, idThread )
 	EVENT( EV_Thread_JKXCameraZoom, idThread::Event_JKXCameraZoom )
 	EVENT( EV_Thread_JKXCameraShake, idThread::Event_JKXCameraShake )
 	EVENT( EV_Thread_JKXCameraMove, idThread::Event_JKXCameraMove )
+	EVENT( EV_Thread_JKXCameraPan, idThread::Event_JKXCameraPan )
 	EVENT( EV_Thread_JKXCameraGroup, idThread::Event_JKXCameraGroup )
 	EVENT( EV_Thread_JKXCameraFollow, idThread::Event_JKXCameraFollow )
 	EVENT( EV_Thread_JKXCameraFollowOffset, idThread::Event_JKXCameraFollowOffset )
@@ -1857,6 +1859,18 @@ void idThread::Event_JKXCameraBegin( const char *tag, float angle ) {
 	ReturnInt( SetJKXTaggedCamera( tag, angle ) );
 }
 
+void idThread::Event_JKXCameraPan( const char *tag, float seconds ) {
+	idCameraView	   *camera		= JKXTagCamera( gameLocal.GetCamera( ) );
+	const idCameraView *destination = JKXTagCamera( gameLocal.FindEntity( va( "q3_ref_tag_%s", tag ) ) );
+	if ( camera == NULL || destination == NULL || !( seconds == 0.0f || ( seconds >= 0.001f && seconds <= 600.0f ) ) ) {
+		gameLocal.Warning( "JKX_CAMERA_PAN_INVALID (tag '%s', duration %g)", tag, seconds );
+		ReturnInt( 0 );
+		return;
+	}
+	camera->StartJKXPan( destination->GetPhysics( )->GetAxis( ), SEC2MS( seconds ) );
+	ReturnInt( 1 );
+}
+
 void idThread::Event_JKXCameraMove( const char *tag, float seconds ) {
 	idCameraView   *camera		= JKXTagCamera( gameLocal.GetCamera( ) );
 	const idEntity *destination = gameLocal.FindEntity( va( "q3_ref_tag_%s", tag ) );
@@ -1954,6 +1968,7 @@ void idThread::Event_FirstPerson( void ) {
 	if ( camera != NULL ) {
 		camera->ClearJKXFollow( );
 		camera->ClearJKXTrack( );
+		camera->ClearJKXPan( );
 	}
 	gameLocal.SetCamera( NULL );
 }

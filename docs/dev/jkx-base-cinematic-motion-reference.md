@@ -55,6 +55,12 @@ save restored during the spin outside a cinematic. The reflection pass uses
 scaled mesh UVs in place of Raven's view-dependent 2D reflection coordinates.
 The full cinematic remains unqualified.
 
+The converter accepts the authored opener order with its instant zoom after
+MOVE and PAN. A separate Release fixture used cinematic3's retail two-second
+MOVE, PAN and ZOOM commands in a sealed room. It measured simultaneous position,
+yaw and FOV interpolation, shortest yaw wrap across 180 degrees, and clearing of
+the pan when cutting, reopening the camera or returning to first person.
+
 | Script byte | ICARUS command | Archive member | v2 records | Sample interval | Notetracks |
 | ---: | --- | --- | ---: | ---: | ---: |
 | 1744 | PLAY_ROFF `roff/cinematic3_crystal_rotate` | `scripts/roff/cinematic3_crystal_rotate.rof` | 60 | 50 ms | 0 |

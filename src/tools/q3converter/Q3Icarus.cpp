@@ -601,7 +601,7 @@ static const char *CameraTag( const icarusView_t &script, const icarusInstructio
 		return NULL;
 	}
 
-	// Literal camera opcode, TAG token, lookup kind, and zero delta/duration.
+	// Literal camera opcode, TAG token, lookup kind, and shortest-path PAN direction.
 	const uint32_t	panFields[]	 = { 0x42640000u, 0x42440000u, 0, 0x42540000u, 0x41600000u, 0, 0, 0, 0 };
 	const uint32_t	moveFields[] = { 0x426c0000u, 0x42440000u, 0, 0x42580000u, 0 };
 	const uint32_t *fields		 = pan ? panFields : moveFields;
@@ -652,15 +652,17 @@ static bool FormatCamera( const icarusView_t &script, const icarusInstruction_t 
 		idStr::snPrintf( line, sizeof( line ), "\tsys.firstPerson();\n" );
 		return true;
 	}
-	if ( kind == 0x426c0000u ) { // Raven camera move (59).
+	if ( kind == 0x426c0000u || kind == 0x42640000u ) { // Raven MOVE (59) or PAN (57).
+		const bool	pan = kind == 0x42640000u;
 		double		seconds;
-		const char *tag = CameraTag( script, instruction, false, seconds );
+		const char *tag = CameraTag( script, instruction, pan, seconds );
 		if ( tag == NULL || ( seconds > 0.0 && seconds < 0.001 ) ) {
 			return false;
 		}
 		const int milliseconds = int( seconds * 1000.0 + 0.5 );
-		idStr::snPrintf( line, sizeof( line ), "\tif ( !sys.jkxCameraMove( \"%s\", %d.%03d ) ) { return%s; }\n", tag,
-						 milliseconds / 1000, milliseconds % 1000, taskBody ? " 0" : "" );
+		idStr::snPrintf( line, sizeof( line ), "\tif ( !sys.%s( \"%s\", %d.%03d ) ) { return%s; }\n",
+						 pan ? "jkxCameraPan" : "jkxCameraMove", tag, milliseconds / 1000, milliseconds % 1000,
+						 taskBody ? " 0" : "" );
 		return true;
 	}
 	if ( kind == 0x42880000u || kind == 0x42840000u ) { // Raven FOLLOW (68) or TRACK (66).
@@ -763,19 +765,24 @@ static bool FormatCamera( const icarusView_t &script, const icarusInstruction_t 
 	return true;
 }
 
-// The authored opener enables the camera and sets its fade and lens
-// before both components of the first tagged cut, all in one game tic.
+// The authored opener configures its fade, lens and tagged cut in one game tic.
 static const char *ReadCameraBegin( const icarusView_t &script, int offset, int end, icarusInstruction_t &fade,
 									float &angle, int &after ) {
-	icarusInstruction_t zoom;
-	icarusInstruction_t first;
-	icarusInstruction_t second;
-	double				seconds;
+	icarusInstruction_t setup[ 3 ];
 	if ( !script.ReadInstruction( offset, fade ) || CameraCommand( script, fade ) != 0x42700000u ||
-		 !script.ReadInstruction( fade.nextOffset, zoom ) || CameraCommand( script, zoom ) != 0x42680000u ||
-		 !ReadCameraZoom( script, zoom, angle, seconds ) || seconds != 0.0 ||
-		 !script.ReadInstruction( zoom.nextOffset, first ) || !script.ReadInstruction( first.nextOffset, second ) ||
-		 second.nextOffset > end ) {
+		 !script.ReadInstruction( fade.nextOffset, setup[ 0 ] ) ||
+		 !script.ReadInstruction( setup[ 0 ].nextOffset, setup[ 1 ] ) ||
+		 !script.ReadInstruction( setup[ 1 ].nextOffset, setup[ 2 ] ) || setup[ 2 ].nextOffset > end ) {
+		return NULL;
+	}
+	// Cinematic2 applies instant ZOOM after MOVE/PAN. Cinematic1/3 do so before.
+	const bool				   zoomFirst = CameraCommand( script, setup[ 0 ] ) == 0x42680000u;
+	const icarusInstruction_t &zoom		 = setup[ zoomFirst ? 0 : 2 ];
+	const icarusInstruction_t &first	 = setup[ zoomFirst ? 1 : 0 ];
+	const icarusInstruction_t &second	 = setup[ zoomFirst ? 2 : 1 ];
+	double					   seconds;
+	if ( CameraCommand( script, zoom ) != 0x42680000u || !ReadCameraZoom( script, zoom, angle, seconds ) ||
+		 seconds != 0.0 ) {
 		return NULL;
 	}
 	const char *tag		  = InstantCameraTag( script, first, false );
@@ -787,7 +794,7 @@ static const char *ReadCameraBegin( const icarusView_t &script, int offset, int 
 	if ( tag == NULL || other == NULL || strcmp( tag, other ) != 0 ) {
 		return NULL;
 	}
-	after = second.nextOffset;
+	after = setup[ 2 ].nextOffset;
 	return tag;
 }
 
@@ -1744,6 +1751,7 @@ static bool WriteIcarusLinkedScript( const icarusView_t &script, const char *ste
 					   "scriptEvent float jkxCameraCut( string tag );\n"
 					   "scriptEvent float jkxCameraBegin( string tag, float angle );\n"
 					   "scriptEvent float jkxCameraMove( string tag, float seconds );\n"
+					   "scriptEvent float jkxCameraPan( string tag, float seconds );\n"
 					   "scriptEvent float jkxCameraZoom( float angle, float seconds );\n"
 					   "scriptEvent float jkxCameraShake( float amplitude, float milliseconds );\n"
 					   "scriptEvent float jkxCameraGroup( entity owner, string group );\n"

@@ -73,6 +73,8 @@ public:
 	void PrepareJKXCut( const idCameraView *previous );
 	void SetJKXZoom( float angle, float seconds );
 	void StartJKXMove( const idVec3 &destination, int duration );
+	void StartJKXPan( const idMat3 &destination, int duration );
+	void ClearJKXPan( );
 	bool StartJKXFollow( const char *group, float speed, bool initialLerp );
 	void ClearJKXFollow( );
 	void SetJKXFollowOffset( float offset );
@@ -84,6 +86,7 @@ protected:
 	void					Event_SetAttachments();
 	void					SetAttachment( idEntity **e, const char *p );
 	void ApplyJKXFollow( renderView_t &view );
+	void ApplyJKXPan( idMat3 &axis ) const;
 	void ApplyJKXTrack( idVec3 &origin ) const;
 	// RAVEN BEGIN
 	// bdube: changed fov to interpolated value
