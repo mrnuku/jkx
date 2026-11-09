@@ -8429,22 +8429,10 @@ bool idSessionLocal::IsGUIActive() const {
 	return guiActive != NULL || guiTest != NULL || RetainedUI_IsOpen();
 }
 
-static bool IsJKXMovieName( const char *name ) {
-	if ( name[ 0 ] == '\0' || strlen( name ) > 64 ) {
-		return false;
-	}
-	for ( const char *at = name; *at != '\0'; ++at ) {
-		if ( !( ( *at >= 'a' && *at <= 'z' ) || ( *at >= '0' && *at <= '9' ) || *at == '_' ) ) {
-			return false;
-		}
-	}
-	return true;
-}
-
 void idSessionLocal::StartJKXMovies( const idCmdArgs &args ) {
 	const bool sequence = idStr::Cmp( args.Argv( 0 ), "jkxVideoSequence" ) == 0;
 	const int  count	= ( args.Argc( ) - 1 ) / 3;
-	if ( ( args.Argc( ) - 1 ) % 3 != 0 || count < 1 || count > MAX_JKX_MOVIES || ( !sequence && count != 1 ) ||
+	if ( ( args.Argc( ) - 1 ) % 3 != 0 || count < 1 || count > jkx::MAX_MOVIE_REQUESTS || ( !sequence && count != 1 ) ||
 		 !mapSpawned || IsMultiplayer( ) || idStr::Icmp( cvarSystem->GetCVarString( "fs_game" ), "jkx" ) != 0 ||
 		 guiActive != NULL || guiTest != NULL || RetainedUI_IsOpen( ) || readDemo || writeDemo || aviCaptureMode ||
 		 jkxMovieCount != 0 ) {
@@ -8456,7 +8444,7 @@ void idSessionLocal::StartJKXMovies( const idCmdArgs &args ) {
 		const char *name	= args.Argv( 1 + i * 3 );
 		const char *fadeIn	= args.Argv( 2 + i * 3 );
 		const char *fadeOut = args.Argv( 3 + i * 3 );
-		if ( !IsJKXMovieName( name ) || ( strcmp( fadeIn, "0" ) != 0 && strcmp( fadeIn, "1" ) != 0 ) ||
+		if ( !jkx::IsMovieName( name ) || ( strcmp( fadeIn, "0" ) != 0 && strcmp( fadeIn, "1" ) != 0 ) ||
 			 ( strcmp( fadeOut, "0" ) != 0 && strcmp( fadeOut, "1" ) != 0 ) ) {
 			common->Warning( "Invalid JKX mission movie identity or fade flags" );
 			return;
@@ -8535,8 +8523,9 @@ void idSessionLocal::StartJKXMovie( ) {
 	movie.video->ResetCinematicTime( now );
 	console->Close( );
 	usercmdGen->Clear( );
-	common->Printf( "JKX_VIDEO_START name=%s duration_ms=%d game_time=%d\n", movie.name.c_str( ), movie.duration,
-					gameEdit != NULL ? gameEdit->GetGameTime( ) : -1 );
+	common->Printf( "JKX_VIDEO_START name=%s duration_ms=%d game_time=%d fade_in=%d fade_out=%d\n", movie.name.c_str( ),
+					movie.duration, gameEdit != NULL ? gameEdit->GetGameTime( ) : -1, movie.fadeIn ? 1 : 0,
+					movie.fadeOut ? 1 : 0 );
 }
 
 void idSessionLocal::StopJKXMovie( const char *reason, bool advance ) {
@@ -9796,6 +9785,7 @@ void idSessionLocal::RunGameTic() {
 		args.TokenizeString( ret.sessionCommand, false );
 
 		if ( !idStr::Cmp( args.Argv( 0 ), "jkxVideo" ) || !idStr::Cmp( args.Argv( 0 ), "jkxVideoSequence" ) ) {
+			args.TokenizeString( ret.sessionCommand, true );
 			StartJKXMovies( args );
 		} else if ( !idStr::Icmp( args.Argv( 0 ), "map" ) ) {
 			idStr commandMap;

@@ -2102,7 +2102,7 @@ profiles where appropriate; no wholesale merge or unmeasured lighting reset.
   Release fixture restored an armed callback and then restored its pending
   cleanup without replaying it. An unrelated thread continued normally.
   The full retail cleanup script translates. The opening script now stops
-  at SET_VIDEO_FADE_IN (opcode 26 at byte 85).
+  at CAMERA ENABLE (opcode 35 at byte 880).
   The native converter now validates and exports the opening RoQs. The
   Release fixture verified byte-identical 512×512 exports with 341 crawl
   frames and 436 bridge frames at 30 fps. Truncated and invalid headers
@@ -2117,8 +2117,12 @@ profiles where appropriate; no wholesale merge or unmeasured lighting reset.
   bounded full-screen movie sequence with a separate sound world. The
   Release fixture used shortened clips to verify that game time stayed at
   480 ms across both movies, saving was blocked during playback, and play
-  resumed after completion or the quiet-test bypass. Authored video commands,
-  full-length presentation and interactive dismissal remain open.
+  resumed after completion or the quiet-test bypass. Authored play and fade
+  commands now feed the native session. An isolated Release fixture used the
+  retail instruction sequence with shortened playback and verified both fade
+  pairs, the authored inter-clip wait and bridge continuation after playback.
+  Generated playback declarations, full-length presentation and interactive
+  dismissal remain open.
   Cinematic actor binding, timed holds, general task joins,
   mid-move restoration and skip behavior remain open, as do
   full Post startup, bridge audio and mid-move saves.

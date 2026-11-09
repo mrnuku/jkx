@@ -1,6 +1,7 @@
 // Original offline reader for Raven ICARUS 1.57 compiled blocks. See JKX-R05.
 #include "Q3Icarus.h"
 #include "../../framework/GameDirPolicy.h"
+#include "../../framework/JKXMovieTransport.h"
 #include <cmath>
 
 namespace q3converter {
@@ -679,6 +680,48 @@ static bool FormatLoopSound( const icarusView_t &script, const icarusInstruction
 	return true;
 }
 
+static bool FormatVideo( const icarusView_t &script, const icarusInstruction_t &instruction, const char *field,
+						 char ( &line )[ 384 ], bool taskBody ) {
+	if ( field == NULL ) {
+		return false;
+	}
+	const bool play	  = AsciiEqual( field, "set_video_play" );
+	const bool fadeIn = AsciiEqual( field, "set_video_fade_in" );
+	if ( !play && !fadeIn && !AsciiEqual( field, "set_video_fade_out" ) ) {
+		return false;
+	}
+	icarusMember_t member;
+	if ( instruction.memberCount != 2 || !script.ReadMember( instruction, 1, member ) ||
+		 !ScriptText( member.Text( ) ) ) {
+		return false;
+	}
+	if ( play ) {
+		char		path[ 128 ];
+		const char *input  = member.Text( );
+		const int	length = int( strlen( input ) );
+		for ( int i = 0; i <= length; ++i ) {
+			path[ i ] = char( idGameDirPolicy::LowerASCII( static_cast<unsigned char>( input[ i ] ) ) );
+		}
+		if ( length >= 4 && strcmp( path + length - 4, ".roq" ) == 0 ) {
+			path[ length - 4 ] = '\0';
+		}
+		const char *name = strlen( path ) >= 6 && memcmp( path, "video/", 6 ) == 0 ? path + 6 : path;
+		if ( !jkx::IsMovieName( name ) ) {
+			return false;
+		}
+		idStr::snPrintf( line, sizeof( line ), "\tif ( !sys.jkxVideoPlay( \"%s\" ) ) { return%s; }\n", name,
+						 taskBody ? " 0" : "" );
+	} else {
+		const bool enabled = AsciiEqual( member.Text( ), "true" );
+		if ( !enabled && !AsciiEqual( member.Text( ), "false" ) ) {
+			return false;
+		}
+		idStr::snPrintf( line, sizeof( line ), "\tif ( !sys.jkxVideoFade( \"%s\", %d ) ) { return%s; }\n",
+						 fadeIn ? "in" : "out", enabled ? 1 : 0, taskBody ? " 0" : "" );
+	}
+	return true;
+}
+
 static bool FormatCinematicSkip( const icarusView_t &script, const icarusInstruction_t &instruction, const char *field,
 								 char ( &line )[ 384 ], bool taskBody ) {
 	icarusMember_t member;
@@ -862,6 +905,7 @@ static bool WriteIcarusBody( const icarusView_t &script, const char *stem, idFil
 							 int end, bool root, bool taskBody, bool branch = false ) {
 	int					offset = begin;
 	char				line[ 384 ];
+	bool				pendingMovie = false;
 	icarusInstruction_t instruction;
 	while ( offset < end && script.ReadInstruction( offset, instruction ) ) {
 		result.offset = offset;
@@ -872,6 +916,19 @@ static bool WriteIcarusBody( const icarusView_t &script, const char *stem, idFil
 		}
 		if ( instruction.opcode == 50 && instruction.memberCount == 0 && root && instruction.nextOffset == end ) {
 			break;
+		}
+		if ( pendingMovie ) {
+			icarusMember_t field;
+			const char	  *name =
+				instruction.opcode == ICARUS_SET && script.ReadMember( instruction, 0, field ) ? field.Text( ) : NULL;
+			if ( name == NULL || ( !AsciiEqual( name, "set_video_play" ) && !AsciiEqual( name, "set_video_fade_in" ) &&
+								   !AsciiEqual( name, "set_video_fade_out" ) ) ) {
+				// Let the session consume the movie and its trailing fade flags before bridge actions.
+				if ( instruction.opcode != ICARUS_WAIT && !ScriptWrite( file, "\tsys.waitFrame();\n", result ) ) {
+					return false;
+				}
+				pendingMovie = false;
+			}
 		}
 		if ( instruction.opcode == ICARUS_IF || instruction.opcode == ICARUS_ELSE ) {
 			int index = 0;
@@ -1084,10 +1141,12 @@ static bool WriteIcarusBody( const icarusView_t &script, const char *stem, idFil
 						!FormatLookTarget( script, instruction, fieldName, line, taskBody ) &&
 						!FormatLoopSound( script, instruction, fieldName, line, taskBody, sound, context ) &&
 						!FormatCinematicSkip( script, instruction, fieldName, line, taskBody ) &&
+						!FormatVideo( script, instruction, fieldName, line, taskBody ) &&
 						!FormatAnimation( script, instruction, line, taskBody ) &&
 						!FormatFloatVariable( script, instruction, line, taskBody ) ) {
 				return false;
 			}
+			pendingMovie |= fieldName != NULL && AsciiEqual( fieldName, "set_video_play" );
 		} else if ( instruction.opcode == 20 && sound != NULL ) {
 			icarusMember_t channel;
 			icarusMember_t sample;
@@ -1202,6 +1261,8 @@ bool WriteIcarusScript( const icarusView_t &script, const char *stem, idFile *fi
 	if ( !ScriptWrite( file,
 					   "#ifndef JKX_NATIVE_CAMERA_EVENTS\n#define JKX_NATIVE_CAMERA_EVENTS\n"
 					   "scriptEvent float jkxRegisterCinematicSkip( string sourceScript );\n"
+					   "scriptEvent float jkxVideoPlay( string name );\n"
+					   "scriptEvent float jkxVideoFade( string direction, float enabled );\n"
 					   "scriptEvent float jkxCameraCut( string tag );\n"
 					   "scriptEvent float jkxCameraMove( string tag, float seconds );\n"
 					   "scriptEvent float jkxCameraZoom( float angle, float seconds );\n#endif\n"
