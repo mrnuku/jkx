@@ -2339,6 +2339,10 @@ area meshes are outside the current import path.
   triggers and used the generator normally. All 14 pods reached both endpoints
   and blocked solid-only traces there. The one-shot trigger stayed spent.
   Normal-route traversal and crystal-specific explosion effects remain open.
+  The post-crystal trigger now has native one-shot Stormtrooper spawners that
+  retain their source positions, facing and difficulty exclusions. The Release
+  converter fixture covers the emitted spawn fields. Retail trigger dispatch
+  and guard combat remain open.
   The generator's three player-only hazard volumes retain their authored damage
   and intervals. In a Release retail diagnostic, brush 238 removed 20 health.
   Attack left the switch alone, normal Use ran its authored shutdown, and the

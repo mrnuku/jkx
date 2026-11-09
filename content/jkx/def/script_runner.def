@@ -7,6 +7,11 @@ entityDef jkx_cinematic_actor_spawner {
 	"noclipmodel" "1"
 }
 
+entityDef jkx_combat_actor_spawner {
+	"inherit" "jkx_cinematic_actor_spawner"
+	"jkx_combat_spawn" "1"
+}
+
 entityDef jkx_cinematic_hand_prop {
 	"spawnclass" "idAnimatedEntity"
 	"noclipmodel" "1"

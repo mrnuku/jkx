@@ -1086,14 +1086,22 @@ bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, cons
 			continue;
 		}
 		if ( runner.actorSpawnDef[ 0 ] != '\0' ) {
-			out.Text( "{\n\"classname\" \"jkx_cinematic_actor_spawner\"\n\"name\" \"q3_cinematic_actor_spawner_" );
+			out.Text(
+				runner.actorSpawnCombat
+					? "{\n\"classname\" \"jkx_combat_actor_spawner\"\n\"name\" \"q3_combat_actor_spawner_"
+					: "{\n\"classname\" \"jkx_cinematic_actor_spawner\"\n\"name\" \"q3_cinematic_actor_spawner_" );
 			out.Integer( runner.sourceEntity );
 			out.Text( "\"\n\"q3_source_entity\" \"" );
 			out.Integer( runner.sourceEntity );
 			out.Text( "\"\n\"jkx_source_targetname\" \"" );
 			out.Text( runner.targetName );
-			out.Text( "\"\n\"jkx_spawn_actor_alias\" \"" );
-			out.Text( runner.scriptTargetName );
+			if ( runner.actorSpawnCombat ) {
+				out.Text( "\"\n\"jkx_spawn_excluded_skills\" \"" );
+				out.Integer( runner.actorSpawnExcludedSkills );
+			} else {
+				out.Text( "\"\n\"jkx_spawn_actor_alias\" \"" );
+				out.Text( runner.scriptTargetName );
+			}
 			out.Text( "\"\n\"def_jkx_spawn_actor\" \"" );
 			out.Text( runner.actorSpawnDef );
 			if ( runner.sourceScript[ 0 ] != '\0' ) {

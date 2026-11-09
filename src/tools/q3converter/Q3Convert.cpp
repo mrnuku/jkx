@@ -1433,6 +1433,7 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 	int					  cinematicActorCount	 = 0;
 	int					  shuttleGuardCount		 = 0;
 	int					  baseAmbushGuardCount	 = 0;
+	int					  crystalGuardCount		 = 0;
 	int					  baseSecurityCount		 = 0;
 	bool				  haveBaseTripMine		 = false;
 	bool				  checkedGuardAssets	 = false;
@@ -1518,6 +1519,7 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 		const entityString_t *npcTarget	  = ( jan || kyle ) ? entities.Find( index, "NPC_targetname" ) : NULL;
 		const bool			  cockpitJan  = jan && npcTarget != NULL && entities.Equal( *npcTarget, "cinematic1_jan" );
 		const bool			  stormtrooper = classname != NULL && entities.Equal( *classname, "NPC_Stormtrooper" );
+		const bool crystalGuard = stormtrooper && pointName != NULL && entities.Equal( *pointName, "crystal_enemies" );
 		const entityString_t *guardTarget  = stormtrooper ? entities.Find( index, "NPC_targetname" ) : NULL;
 		const bool			  shuttleGuard = guardTarget != NULL && ( entities.Equal( *guardTarget, "st_guard1" ) ||
 																	  entities.Equal( *guardTarget, "st_guard2" ) );
@@ -1567,10 +1569,10 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 													: NULL;
 		if ( !relay && !trigger && !usable && !door && !breakable && !jan && !cockpitKyle && !cinematic2Actor &&
 			 !cinematic3Actor && !shuttleGuard && additionalKey == 0 && !ambushGlass && !baseTripMine &&
-			 !baseAmbushGuard && !coolantHurt && !generatorHurt && !baseSecurityPanel && !baseSecurityOfficer &&
-			 !emplaced && !ceilingTurret && !refTag && !cameraTrackCorner && !lookPoint && !cockpitSpeaker &&
-			 cinematicAudio == NULL && !sourceBeam && beamTrain == NULL && !mouseSpawner && !scriptedMover &&
-			 !dangerBlock && !crystalMover && !crystalPod && navGoalSize == 0 &&
+			 !baseAmbushGuard && !crystalGuard && !coolantHurt && !generatorHurt && !baseSecurityPanel &&
+			 !baseSecurityOfficer && !emplaced && !ceilingTurret && !refTag && !cameraTrackCorner && !lookPoint &&
+			 !cockpitSpeaker && cinematicAudio == NULL && !sourceBeam && beamTrain == NULL && !mouseSpawner &&
+			 !scriptedMover && !dangerBlock && !crystalMover && !crystalPod && navGoalSize == 0 &&
 			 ( classname == NULL || !entities.Equal( *classname, "target_scriptrunner" ) ) ) {
 			continue;
 		}
@@ -1789,11 +1791,31 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 			++mouseSpawnerCount;
 			continue;
 		}
-		if ( shuttleGuard || baseAmbushGuard ) {
+		if ( shuttleGuard || baseAmbushGuard || crystalGuard ) {
 			if ( !checkedGuardAssets ) {
 				haveGuardAssets	   = fileSystem->ReadFile( "def/jkx_shuttle_guards.def", NULL ) > 0 &&
 									 fileSystem->ReadFile( "models/q3convert/jkx_stormtrooper.md5mesh", NULL ) > 0;
 				checkedGuardAssets = true;
+			}
+			if ( crystalGuard ) {
+				// Raven reserves bits 8 through 10 for the three difficulty exclusions.
+				const int difficultyShift = 8;
+				const int difficultyMask  = 7 << difficultyShift;
+				const int sourceFlags	  = static_cast<int>( flags );
+				if ( !haveGuardAssets || ( sourceFlags & ~difficultyMask ) != 0 ||
+					 entities.Entity( index )->pairCount != ( entities.Find( index, "spawnflags" ) != NULL ? 5 : 4 ) ||
+					 !entities.Scalar( index, "angle", runner.actorYaw, found ) || !found ) {
+					common->Warning(
+						"q3Convert: cannot export Base crystal guard %d (missing assets or unsupported fields)",
+						index );
+					return false;
+				}
+				idStr::Copynz( runner.actorSpawnDef, "jkx_stormtrooper", sizeof( runner.actorSpawnDef ) );
+				runner.actorSpawnCombat			= true;
+				runner.actorSpawnExcludedSkills = sourceFlags >> difficultyShift;
+				runners.entries.Append( runner );
+				++crystalGuardCount;
+				continue;
 			}
 			if ( baseAmbushGuard ) {
 				const char *spawnScript = baseAmbushCrouched ? "kejim_base/ambush_crouch2" : "kejim_base/ambush_stand";
@@ -2990,6 +3012,13 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 	if ( coolantDoorCount == 2 ) {
 		common->Printf( "q3Convert: prepared native JK2 Base coolant door pair\n" );
 	}
+	if ( crystalGuardCount != 0 && crystalGuardCount != 8 ) {
+		common->Warning( "q3Convert: Base crystal encounter exported %d of 8 source guards", crystalGuardCount );
+		return false;
+	}
+	if ( crystalGuardCount == 8 ) {
+		common->Printf( "q3Convert: prepared 8 native JK2 Base crystal combat spawners\n" );
+	}
 	if ( dangerBlockCount != 0 && dangerBlockCount != 90 ) {
 		common->Warning( "q3Convert: Base danger room exported %d of 90 source movers", dangerBlockCount );
 		return false;
@@ -3130,8 +3159,8 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 	common->Printf( "q3Convert: prepared %d native JK2 script runners, %d deferred\n",
 					runners.entries.Num( ) - relayCount - triggerCount - usableCount - navGoalCount - janCount -
 						cinematicActorCount - cockpitSpeakerCount - cinematicAudioCount - shuttleGuardCount -
-						baseAmbushGuardCount - baseSecurityCount - fixedBeamCount - mouseSpawnerCount - beamTrainCount -
-						movingBeamCount,
+						baseAmbushGuardCount - crystalGuardCount - baseSecurityCount - fixedBeamCount -
+						mouseSpawnerCount - beamTrainCount - movingBeamCount,
 					deferred );
 	common->Printf( "q3Convert: prepared %d native JK2 point relays, %d deferred\n", relayCount, deferredRelays );
 	common->Printf( "q3Convert: prepared %d native JK2 brush triggers\n", triggerCount );
