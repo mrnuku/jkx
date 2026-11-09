@@ -1943,8 +1943,12 @@ profiles where appropriate; no wholesale merge or unmeasured lighting reset.
   surfaces as MD5, retaining source shader names. The Release renderer
   loaded 73 joints, 2,672 vertices, 3,371 triangles and 5,613 weights.
   Reconstructed bind vertices matched the rotated GLM positions within
-  0.000003 units. Skin and material binding, native animation export
-  and actor integration remain open.
+  0.000003 units. The skeletal-anim command exported Jan's BOTH_RUN1
+  range at 40 fps. The Release animator played all 26 frames on the
+  converted mesh. The maximum global transform component difference
+  against independently decoded, normalized GLA poses was below
+  0.00004. Skin and material binding, automatic clip selection and
+  gameplay actor integration remain open.
   The updated retail Post scene compiled 182 bound materials and all
   three tripmine-switch destination collision models. In the loaded
   scene, developer activation of `q3_trigger_304` switched both panels
