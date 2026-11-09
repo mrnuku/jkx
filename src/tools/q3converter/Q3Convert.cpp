@@ -1,6 +1,7 @@
 // Native engine tool command, independent of campaign state.
 #include "Q3Convert.h"
 #include "Q3Lwo.h"
+#include "Q3Md3.h"
 #include "Q3Map.h"
 #include "Q3Proc.h"
 #include "Q3Lights.h"
@@ -3495,6 +3496,159 @@ static void IcarusTranslate( const char *base, const char *member, const char *s
 					output.c_str( ) );
 }
 
+static bool BindStaticMd3Materials( assetSet_t &assets, const idList<surfaceMesh_t> &meshes, const char *stem,
+									uint64_t meshBytes, idList<idStr> &names, idList<const char *> &materials,
+									idList<idStr> &owned, uint64_t &work, uint64_t &outputBudget ) {
+	librarySettings_t options;
+	const uint64_t bindingBytes = uint64_t( meshes.Num( ) ) * ( 2 * sizeof( idStr ) + sizeof( const char * ) + 1024 );
+	if ( meshBytes + bindingBytes >= options.shaders.limits.memoryLimit ) {
+		return false;
+	}
+	options.shaders.limits.memoryLimit -= size_t( meshBytes + bindingBytes );
+	options.shaders.limits.maximumReferences = work;
+	shaderLibrary_t library;
+	if ( !library.Open( assets, options ) || library.Diagnostic( ).references > work ) {
+		common->Warning( "q3Convert: cannot index native MD3 material sources" );
+		return false;
+	}
+	work -= library.Diagnostic( ).references;
+	const shaderView_t			implicitSource;
+	const idList<unsigned char> implicitBytes;
+	uint64_t					imageWork = outputBudget;
+	names.SetNum( meshes.Num( ) );
+	materials.SetNum( meshes.Num( ) );
+	idList<idStr> sourceNames;
+	sourceNames.SetNum( meshes.Num( ) );
+	for ( int surface = 0; surface < meshes.Num( ); ++surface ) {
+		char normalized[ 512 ];
+		if ( !archiveView_t::Normalize( meshes[ surface ].shader.name, normalized ) ) {
+			return false;
+		}
+		int	  definitionIndex = library.Find( normalized );
+		idStr lookup		  = normalized;
+		if ( definitionIndex < 0 &&
+			 ( idStr::CheckExtension( normalized, ".tga" ) || idStr::CheckExtension( normalized, ".jpg" ) ||
+			   idStr::CheckExtension( normalized, ".png" ) ) ) {
+			lookup.StripFileExtension( );
+			definitionIndex = library.Find( lookup );
+		}
+		const libraryDefinition_t *definition = library.Definition( definitionIndex );
+		const libraryFile_t		  *source	  = definition != NULL ? library.File( definition->file ) : NULL;
+		if ( definition != NULL && source == NULL ) {
+			return false;
+		}
+		sourceNames[ surface ] = definition != NULL ? definition->name : normalized;
+		int shared			   = 0;
+		while ( shared < surface && sourceNames[ shared ] != sourceNames[ surface ] ) {
+			++shared;
+		}
+		if ( shared < surface ) {
+			materials[ surface ] = materials[ shared ];
+			continue;
+		}
+		const idStr materialStem = idStr( stem ) + va( "_md3_%d", surface );
+		uint64_t	otherHeld	 = meshBytes + bindingBytes + library.MemoryBytes( );
+		if ( source != NULL ) {
+			otherHeld -= source->view.MemoryBytes( ) + uint64_t( source->bytes.NumAllocated( ) );
+		}
+		if ( !ExportMaterial( assets, source != NULL ? source->view : implicitSource,
+							  source != NULL ? source->bytes : implicitBytes,
+							  definition != NULL ? definition->shader : -1, otherHeld, materialStem, names[ surface ],
+							  owned, work, outputBudget, imageWork, definition == NULL ? normalized : NULL ) ||
+			 names[ surface ].IsEmpty( ) ) {
+			common->Warning( "q3Convert: failed MD3 shader '%s' on surface %d", normalized, surface );
+			return false;
+		}
+		materials[ surface ] = names[ surface ].c_str( );
+	}
+	return true;
+}
+
+static bool ExportStaticMd3( const char *base, const char *member, const char *stem, idList<idStr> *published = NULL ) {
+	char logical[ 512 ];
+	if ( !idGameDirPolicy::IsPortableSegment( stem ) || strlen( stem ) > 180 ||
+		 !archiveView_t::Normalize( member, logical ) || idStr::Cmpn( logical, "models/", 7 ) != 0 ||
+		 !idStr::CheckExtension( logical, ".md3" ) ) {
+		common->Warning( "q3Convert: expected a models/ MD3 member and a portable output stem" );
+		return false;
+	}
+	const idStr output	= idStr( "models/q3convert/" ) + stem + ".lwo";
+	const idStr pending = output + ".pending";
+	if ( fileSystem->ReadFile( output, NULL ) >= 0 || fileSystem->ReadFile( pending, NULL ) >= 0 ) {
+		common->Warning( "q3Convert: MD3 output already exists: %s", output.c_str( ) );
+		return false;
+	}
+	assetSet_t			  assets;
+	assetReference_t	  reference;
+	idList<unsigned char> bytes;
+	bspSettings_t		  limits;
+	if ( !OpenSources( base, assets, limits ) || !assets.Find( logical, reference ) ||
+		 !assets.Read( reference, bytes, 64u * 1024u * 1024u ) || assets.MemoryBytes( ) >= limits.memoryLimit ||
+		 assets.Diagnostic( ).references > limits.maximumReferences ) {
+		common->Warning( "q3Convert: cannot read retail MD3 %s", logical );
+		return false;
+	}
+	limits.memoryLimit -= size_t( assets.MemoryBytes( ) );
+	limits.maximumReferences -= assets.Diagnostic( ).references;
+	idList<surfaceMesh_t> meshes;
+	if ( !ReadStaticMd3( bytes.Ptr( ), bytes.Num( ), limits, meshes ) ) {
+		common->Warning( "q3Convert: malformed or unsupported static MD3 %s", logical );
+		return false;
+	}
+	bytes.Clear( );
+
+	uint64_t meshBytes = uint64_t( meshes.NumAllocated( ) ) * sizeof( surfaceMesh_t );
+	uint64_t work	   = limits.maximumReferences;
+	for ( int i = 0; i < meshes.Num( ); ++i ) {
+		const surfaceMesh_t &mesh = meshes[ i ];
+		meshBytes += uint64_t( mesh.vertices.NumAllocated( ) ) * sizeof( meshVertex_t ) +
+					 uint64_t( mesh.indices.NumAllocated( ) ) * sizeof( int );
+		work -= 1 + uint64_t( mesh.vertices.Num( ) ) + uint64_t( mesh.indices.Num( ) );
+	}
+	uint64_t			 outputBudget = 512u * 1024u * 1024u;
+	idList<idStr>		 owned;
+	idList<idStr>		 names;
+	idList<const char *> materials;
+	lwoReport_t			 report;
+	bool				 staged = false;
+	bool				 success =
+		BindStaticMd3Materials( assets, meshes, stem, meshBytes, names, materials, owned, work, outputBudget );
+	if ( success ) {
+		lwoSettings_t settings;
+		settings.geometry.limits				   = limits;
+		settings.geometry.limits.maximumReferences = work;
+		settings.outputLimit					   = outputBudget;
+		settings.materialNames					   = materials.Ptr( );
+		settings.materialNameCount				   = materials.Num( );
+		idFileLocal destination( fileSystem->OpenFileWrite( pending.c_str( ) ) );
+		staged	= static_cast<idFile *>( destination ) != NULL;
+		success = staged && WriteLwoStaticMeshes( meshes, *destination, settings, report ) && destination->Sync( );
+	}
+	if ( !success || fileSystem->ReadFile( output, NULL ) >= 0 ||
+		 !fileSystem->PromoteFile( pending.c_str( ), output.c_str( ) ) ) {
+		bool cleaned = true;
+		if ( staged ) {
+			cleaned = fileSystem->RemoveFileChecked( pending.c_str( ) );
+		}
+		for ( int i = owned.Num( ) - 1; i >= 0; --i ) {
+			cleaned &= fileSystem->RemoveFileChecked( owned[ i ].c_str( ) );
+		}
+		common->Warning( "q3Convert: MD3 export failed for %s (LWO error %d, cleanup %s)", logical, int( report.error ),
+						 cleaned ? "complete" : "incomplete" );
+		return false;
+	}
+	if ( published != NULL ) {
+		for ( int i = 0; i < owned.Num( ); ++i ) {
+			published->Append( owned[ i ] );
+		}
+		published->Append( output );
+	}
+	common->Printf( "q3Convert: exported static MD3 %s -> %s (%u vertices, %u triangles, %d native materials)\n",
+					logical, output.c_str( ), unsigned( report.vertices ), unsigned( report.triangles ),
+					report.materials );
+	return true;
+}
+
 static bool BindSkeletalMaterials( assetSet_t &assets, const glmView_t &mesh, const char *skinMember, const char *stem,
 								   uint64_t held, idList<idStr> &native, idList<const char *> &materials,
 								   idList<idStr> &owned, bool actorFill ) {
@@ -4276,6 +4430,10 @@ static void WriteSourceAmbientGrid( const idCmdArgs &args, const bspView_t &bsp,
 }
 
 void Convert_f( const idCmdArgs &args ) {
+	if ( args.Argc( ) == 5 && idStr::Icmp( args.Argv( 1 ), "md3-model" ) == 0 ) {
+		ExportStaticMd3( args.Argv( 2 ), args.Argv( 3 ), args.Argv( 4 ) );
+		return;
+	}
 	if ( args.Argc( ) == 3 && idStr::Icmp( args.Argv( 1 ), "jk2-jan-crouch" ) == 0 ) {
 		ExportJK2JanCrouch( args.Argv( 2 ) );
 		return;
@@ -4410,6 +4568,7 @@ void Convert_f( const idCmdArgs &args ) {
 						"[group-points] [bake-only-points] [jk2-runners] [inline-world] [trim-area-sides <OS PROC "
 						"path> <map geometry CRC>]\n" );
 		common->Printf( "q3Convert extract <OS PK3 path> <logical member> <output stem>\n" );
+		common->Printf( "q3Convert md3-model <retail base directory> <logical MD3 member> <output stem>\n" );
 		common->Printf( "q3Convert shader-info <OS shader source path>\n" );
 		common->Printf( "q3Convert sound <retail base directory> <logical sample> <output stem>\n" );
 		common->Printf( "q3Convert roq <retail base directory> <video member> <output stem>\n" );
