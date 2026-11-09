@@ -1984,7 +1984,12 @@ profiles where appropriate; no wholesale merge or unmeasured lighting reset.
   damage, consumed shared energy and broke the trick. Both authored rank-zero
   resets applied. Retail eligibility, audiovisual effects and save/transition
   checks remain open. Retail startup now reaches SET_SABER_THROW (byte 437)
-  in entity 124.
+  in entity 124. The saber offense code now accepts a native hilt pose,
+  limits damage to the attack window, traces the moving blade and tracks
+  contacts for one hit per target per swing. The Release sweep fixture
+  passed, and the offense header compiled against the SDK. Weapon state
+  and hilt socket binding, live damage and save tests, defense and throw
+  remain open.
   Frame-enabled usable brushes now run
   translated activation callbacks and dispatch their linked output. The
   Release fixture activated a panel twice and verified callback counts,

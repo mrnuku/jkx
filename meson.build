@@ -319,6 +319,14 @@ if get_option('build_native_tests')
   )
   test('openq4-q3-bsp', q3_bsp_test, suite: 'q3-converter', timeout: 30)
 
+  jkx_saber_sweep_test = executable(
+    'openq4-jkx-saber-sweep-test',
+    files('tools/tests/native/JKXSaberSweepTest.cpp'),
+    include_directories: root_include_dir,
+    install: false,
+  )
+  test('openq4-jkx-saber-sweep', jkx_saber_sweep_test, suite: 'jkx', timeout: 30)
+
   q3_archive_support = meson.project_source_root() / 'tools/tests/native/Q3ArchiveSupport.h'
   q3_archive_args = meson.get_compiler('cpp').get_argument_syntax() == 'msvc' ? ['/FI' + q3_archive_support] : ['-include', q3_archive_support]
   q3_archive_test = executable(
