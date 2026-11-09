@@ -2174,7 +2174,8 @@ static bool BindSkeletalMaterials( assetSet_t &assets, const glmView_t &mesh, co
 }
 
 static void ExportSkeletal( const char *base, const char *meshMember, const char *skeletonMember, const char *stem,
-							const int *clip = NULL, const char *clipName = NULL, const char *skinMember = NULL ) {
+							const int *clip = NULL, const char *clipName = NULL, const char *skinMember = NULL,
+							float rootSpeed = 0.0f ) {
 	if ( !idGameDirPolicy::IsPortableSegment( stem ) ) {
 		common->Warning( "q3Convert: invalid skeletal output stem" );
 		return;
@@ -2241,7 +2242,8 @@ static void ExportSkeletal( const char *base, const char *meshMember, const char
 	if ( bound ) {
 		idFileLocal file( fileSystem->OpenFileWrite( pending ) );
 		written = static_cast<idFile *>( file ) != NULL &&
-				  ( clip != NULL ? WriteMd5Anim( *file, mesh, skeleton, clip[ 0 ], clip[ 1 ], clip[ 2 ] )
+				  ( clip != NULL ? WriteMd5Anim( *file, mesh, skeleton, clip[ 0 ], clip[ 1 ], clip[ 2 ],
+												 bspSettings_t( ), rootSpeed )
 								 : WriteMd5Mesh( *file, mesh, skeleton, bspSettings_t( ), materials.Ptr( ) ) ) &&
 				  file->Sync( );
 	}
@@ -2270,8 +2272,19 @@ void Convert_f( const idCmdArgs &args ) {
 		ExportSkeletal( args.Argv( 2 ), args.Argv( 3 ), args.Argv( 4 ), args.Argv( 6 ), NULL, NULL, args.Argv( 5 ) );
 		return;
 	}
-	if ( args.Argc( ) == 7 && idStr::Icmp( args.Argv( 1 ), "skeletal-clip" ) == 0 ) {
-		ExportSkeletal( args.Argv( 2 ), args.Argv( 3 ), args.Argv( 4 ), args.Argv( 5 ), NULL, args.Argv( 6 ) );
+	if ( ( args.Argc( ) == 7 || args.Argc( ) == 8 ) && idStr::Icmp( args.Argv( 1 ), "skeletal-clip" ) == 0 ) {
+		long speed = 0;
+		if ( args.Argc( ) == 8 ) {
+			const char *arg = args.Argv( 7 );
+			char	   *end;
+			speed = strtol( arg, &end, 10 );
+			if ( end == arg || *end != '\0' || speed < 0 || speed > 2000 ) {
+				common->Warning( "q3Convert: invalid skeletal root speed" );
+				return;
+			}
+		}
+		ExportSkeletal( args.Argv( 2 ), args.Argv( 3 ), args.Argv( 4 ), args.Argv( 5 ), NULL, args.Argv( 6 ), NULL,
+						float( speed ) );
 		return;
 	}
 	if ( args.Argc( ) == 9 && idStr::Icmp( args.Argv( 1 ), "skeletal-anim" ) == 0 ) {
@@ -2341,8 +2354,8 @@ void Convert_f( const idCmdArgs &args ) {
 						"[group-points] [jk2-runners]\n" );
 		common->Printf( "q3Convert extract <OS PK3 path> <logical member> <output stem>\n" );
 		common->Printf( "q3Convert shader-info <OS shader source path>\n" );
-		common->Printf(
-			"q3Convert skeletal-clip <retail base directory> <GLM member> <GLA member> <output stem> <clip name>\n" );
+		common->Printf( "q3Convert skeletal-clip <retail base directory> <GLM member> <GLA member> <output stem> <clip "
+						"name> [root units/sec]\n" );
 		common->Printf( "q3Convert skeletal-anim <retail base directory> <GLM member> <GLA member> <output stem> "
 						"<first frame> <count> <fps>\n" );
 		common->Printf(
