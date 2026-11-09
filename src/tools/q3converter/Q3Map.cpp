@@ -1183,7 +1183,13 @@ bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, cons
 			continue;
 		}
 		if ( runner.cockpitSound[ 0 ] != '\0' ) {
-			out.Text( "{\n\"classname\" \"speaker\"\n\"name\" \"q3_cockpit_speaker_" );
+			if ( runner.cinematicMusic ) {
+				out.Text( "{\n\"classname\" \"jkx_cinematic_music\"\n\"name\" \"q3_cinematic_music_" );
+			} else if ( runner.cinematicAudio ) {
+				out.Text( "{\n\"classname\" \"speaker\"\n\"name\" \"q3_cinematic_speaker_" );
+			} else {
+				out.Text( "{\n\"classname\" \"speaker\"\n\"name\" \"q3_cockpit_speaker_" );
+			}
 			out.Integer( runner.sourceEntity );
 			out.Text( "\"\n\"q3_source_entity\" \"" );
 			out.Integer( runner.sourceEntity );
@@ -1191,7 +1197,23 @@ bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, cons
 			out.Text( runner.targetName );
 			out.Text( "\"\n\"s_shader\" \"" );
 			out.Text( runner.cockpitSound );
-			out.Text( "\"\n\"s_looping\" \"1\"\n\"s_waitfortrigger\" \"0\"\n\"s_global\" \"0\"\n" );
+			out.Text( "\"\n" );
+			if ( runner.cinematicMusic ) {
+				out.Text( "\"s_waitfortrigger\" \"1\"\n" );
+			} else {
+				out.Text( runner.cinematicAudio
+							  ? "\"s_looping\" \"1\"\n\"s_waitfortrigger\" \"1\"\n\"s_global\" \"0\"\n"
+							  : "\"s_looping\" \"1\"\n\"s_waitfortrigger\" \"0\"\n\"s_global\" \"0\"\n" );
+			}
+			if ( runner.cinematicAudio ) {
+				out.Text( "\"cinematic\" \"1\"\n" );
+			}
+			if ( runner.cinematicAudio && !runner.cinematicMusic ) {
+				out.Text( "\"jkx_cinematic_speaker_loop\" \"1\"\n" );
+			}
+			if ( runner.speakerOnActivator ) {
+				out.Text( "\"jkx_speaker_on_activator\" \"1\"\n" );
+			}
 			out.VectorKey( "origin", runner.origin );
 			out.Text( "}\n" );
 			continue;

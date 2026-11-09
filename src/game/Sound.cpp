@@ -12,6 +12,24 @@
 ===============================================================================
 */
 
+CLASS_DECLARATION( idEntity, idJKXCinematicMusic )
+EVENT( EV_Activate, idJKXCinematicMusic::Event_Activate )
+END_CLASS
+
+void idJKXCinematicMusic::Event_Activate( idEntity * ) {
+	if ( gameLocal.isMultiplayer || gameLocal.world == NULL ||
+		 idStr::Icmp( gameLocal.world->spawnArgs.GetString( "jkx_title" ), "jk2" ) != 0 ) {
+		return;
+	}
+	const char *shaderName = spawnArgs.GetString( "s_shader" );
+	if ( shaderName[ 0 ] == '\0' || declManager->FindSound( shaderName, false ) == NULL ) {
+		gameLocal.Warning( "JKX cinematic music target '%s' has no sound shader '%s'", name.c_str( ), shaderName );
+		return;
+	}
+	// Use the same exclusive sound-world channel as sys.music so the restart replaces the cinematic loop.
+	soundSystem->PlayShaderDirectly( SOUNDWORLD_GAME, shaderName );
+}
+
 const idEventDef EV_Speaker_On( "On", NULL );
 const idEventDef EV_Speaker_Off( "Off", NULL );
 const idEventDef EV_Speaker_Timer( "<timer>", NULL );
@@ -38,6 +56,13 @@ idSound::idSound( void ) {
 	wait = 0.0f;
 	timerOn = false;
 	playingUntilTime = 0;
+}
+
+idSound::~idSound( ) {
+	if ( spawnArgs.GetBool( "jkx_cinematic_speaker_loop" ) && refSound.referenceSoundHandle >= 0 ) {
+		// A non-immediate emitter release waits for playback to finish. These loops never finish.
+		FreeSoundEmitter( true );
+	}
 }
 
 /*
@@ -112,6 +137,24 @@ this will toggle the idle idSound on and off
 ================
 */
 void idSound::Event_Trigger( idEntity *activator ) {
+	if ( spawnArgs.GetBool( "jkx_speaker_on_activator" ) && !gameLocal.isMultiplayer && gameLocal.world != NULL &&
+		 idStr::Icmp( gameLocal.world->spawnArgs.GetString( "jkx_title" ), "jk2" ) == 0 ) {
+		idSoundEmitter *emitter = soundSystem->EmitterForIndex( SOUNDWORLD_GAME, refSound.referenceSoundHandle );
+		if ( emitter != NULL && emitter->CurrentlyPlaying( ) ) {
+			DoSound( false );
+			Unbind( );
+			return;
+		}
+		if ( activator == NULL || activator == this || activator == gameLocal.world ) {
+			gameLocal.Warning( "JKX cinematic speaker '%s' requires an entity activator", name.c_str( ) );
+			return;
+		}
+		Unbind( );
+		SetOrigin( activator->GetPhysics( )->GetOrigin( ) );
+		Bind( activator, false );
+		DoSound( true );
+		return;
+	}
 	if ( wait > 0.0f ) {
 		if ( timerOn ) {
 			timerOn = false;
