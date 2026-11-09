@@ -1970,6 +1970,14 @@ profiles where appropriate; no wholesale merge or unmeasured lighting reset.
   and its authored fog, but dmap finds a leak from player start
   (416, 792, 24) to the outside. Structural repair and rendered fog
   qualification remain open, along with global and non-axial fog support.
+  Source BSP solid-cell reconstruction closes the Base leak. Material-bound
+  world export clips each solid leaf path to bounded convex planes and emits
+  opaque, shadow-free compiler brushes alongside the authored collision hulls.
+  The former leak path crosses source leaf 5014, and the exported brush for
+  that leaf contains the sampled crossing. Kejim Base and Post compile with
+  ordinary flood validation and `shadowOpt 1`, using 3,060 and 4,699
+  reconstructed brushes respectively. Native portals, gameplay and rendered
+  lighting still need separate qualification.
 
 ## Plan archive and traceability
 

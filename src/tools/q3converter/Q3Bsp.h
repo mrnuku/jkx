@@ -110,6 +110,16 @@ struct bspModel_t {
 	int	  brushCount;
 };
 
+struct bspNode_t {
+	int plane;
+	int children[ 2 ];
+};
+
+struct bspLeaf_t {
+	int cluster;
+	int bounds[ 2 ][ 3 ];
+};
+
 struct bspFog_t {
 	char shader[ 65 ];
 	int	 brush;
@@ -144,6 +154,8 @@ public:
 	bool ReadShader( int index, bspShader_t &out ) const;
 	bool ReadPlane( int index, bspPlane_t &out ) const;
 	bool ReadModel( int index, bspModel_t &out ) const;
+	bool ReadNode( int index, bspNode_t &out ) const;
+	bool ReadLeaf( int index, bspLeaf_t &out ) const;
 	bool ReadFog( int index, bspFog_t &out ) const;
 	bool ReadBrush( int index, bspBrush_t &out ) const;
 	bool ReadBrushSide( int index, bspBrushSide_t &out ) const;

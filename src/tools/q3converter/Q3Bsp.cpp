@@ -523,6 +523,31 @@ bool bspView_t::ReadModel( int index, bspModel_t &out ) const {
 	return true;
 }
 
+bool bspView_t::ReadNode( int index, bspNode_t &out ) const {
+	if ( !valid || !Range( index, 1, RecordCount( LUMP_NODES ) ) ) {
+		return false;
+	}
+	const unsigned char *p = Record( LUMP_NODES, index );
+	out.plane			   = Integer( p );
+	out.children[ 0 ]	   = Integer( p + 4 );
+	out.children[ 1 ]	   = Integer( p + 8 );
+	return true;
+}
+
+bool bspView_t::ReadLeaf( int index, bspLeaf_t &out ) const {
+	if ( !valid || !Range( index, 1, RecordCount( LUMP_LEAVES ) ) ) {
+		return false;
+	}
+	const unsigned char *p = Record( LUMP_LEAVES, index );
+	out.cluster			   = Integer( p );
+	for ( int bound = 0; bound < 2; ++bound ) {
+		for ( int axis = 0; axis < 3; ++axis ) {
+			out.bounds[ bound ][ axis ] = Integer( p + 8 + ( bound * 3 + axis ) * 4 );
+		}
+	}
+	return true;
+}
+
 bool bspView_t::ReadFog( int index, bspFog_t &out ) const {
 	if ( !valid || !Range( index, 1, RecordCount( LUMP_FOGS ) ) ) {
 		return false;
