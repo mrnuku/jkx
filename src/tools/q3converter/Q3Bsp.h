@@ -118,6 +118,8 @@ struct bspNode_t {
 struct bspLeaf_t {
 	int cluster;
 	int bounds[ 2 ][ 3 ];
+	int firstBrush;
+	int brushCount;
 };
 
 struct bspFog_t {
@@ -156,6 +158,7 @@ public:
 	bool ReadModel( int index, bspModel_t &out ) const;
 	bool ReadNode( int index, bspNode_t &out ) const;
 	bool ReadLeaf( int index, bspLeaf_t &out ) const;
+	bool ReadLeafBrush( int index, int &out ) const;
 	bool ReadFog( int index, bspFog_t &out ) const;
 	bool ReadBrush( int index, bspBrush_t &out ) const;
 	bool ReadBrushSide( int index, bspBrushSide_t &out ) const;
