@@ -1900,6 +1900,12 @@ profiles where appropriate; no wholesale merge or unmeasured lighting reset.
   fully closed phases dispatch their corresponding Raven target names with
   the native mover activator. Complex flags, portal repair and retail route
   qualification remain open.
+  Post lift entity 384 keeps its negative lip and native crusher behavior.
+  The retail scene compiled with shadowOpt 1 and explicit activation in
+  the Release build moved the lift down 636 units to its authored stop.
+  Its authored trigger scripts still require ICARUS task definition,
+  dispatch and completion waits. Jan leaving the lift also requires
+  authored AI state and navigation operations.
   The updated retail Post scene compiled 182 bound materials and all
   three tripmine-switch destination collision models. In the loaded
   scene, developer activation of `q3_trigger_304` switched both panels

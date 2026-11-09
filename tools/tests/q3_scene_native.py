@@ -69,7 +69,7 @@ def fixture(second: str = "textures/fixture/cutout", third: str = "TEXTURES/FIXT
                     b'{"classname" "target_scriptrunner" "targetname" "door_closed" "usescript" "fixture/door_closed"}\n'
                     b'{"classname" "func_door" "model" "*2" "targetname" "panel" '
                     b'"target" "door_opening" "opentarget" "door_opened" "closetarget" "door_closed" '
-                    b'"spawnflags" "16" "angle" "-1" "lip" "8" "soundset" "fixture_door"}\0')
+                    b'"spawnflags" "20" "angle" "-1" "lip" "-8" "soundset" "fixture_door"}\0')
     shaders = ["textures/fixture/metal", second, third, "textures/absent/nodraw"]
     lumps[1] = b"".join(name.encode().ljust(64, b"\0") + struct.pack("<II", RAVEN_SURF_NODRAW if i == 3 else
                             second_flags if i == 1 and second_flags is not None else
@@ -514,7 +514,8 @@ def main() -> int:
         raise AssertionError("The usable brush render asset is missing")
     door = re.search(r'"classname" "func_door"\n"name" "(q3_door_\d+)"(.*?)\n}', runner_text, re.S)
     if door is None or any(key not in door[2] for key in
-                           ('"jkx_unpadded_travel" "1"', '"movedir" "-1"', '"lip" "8"', '"locked" "2"', '"wait" "2"')):
+                           ('"jkx_unpadded_travel" "1"', '"movedir" "-1"', '"lip" "-8"', '"locked" "2"',
+                            '"crusher" "1"', '"wait" "2"')):
         raise AssertionError("The sliding door lost its travel or unlock-only initial state")
     door_cues = dict(re.findall(r'"(snd_\w+)" "(sound/q3convert/[^"]+)"', door[2]))
     if (set(door_cues) != {"snd_open", "snd_close", "snd_jkx_move", "snd_opened", "snd_closed"}
@@ -786,7 +787,7 @@ void main() {{
     door.activate(door);
     sys.wait(0.5);
     vector opened = door.getOrigin();
-    if (opened_z - closed_z >= 15 && opened_z - closed_z <= 17) {{
+    if (opened_z - closed_z >= 31 && opened_z - closed_z <= 33) {{
         sys.println("JKX_DOOR_AUTHORED_TRAVEL");
     }}
 }}

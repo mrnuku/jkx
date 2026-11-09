@@ -969,6 +969,8 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 		const bool trigger = triggerOnce || ( classname != NULL && entities.Equal( *classname, "trigger_multiple" ) );
 		const bool			  usable  = classname != NULL && entities.Equal( *classname, "func_usable" );
 		const bool			  door	  = classname != NULL && entities.Equal( *classname, "func_door" );
+		const int			  doorCrusher = 4;
+		const int			  doorLocked  = 16;
 		const bool			  relay =
 			activate || deactivate || counter || ( classname != NULL && entities.Equal( *classname, "target_relay" ) );
 		if ( !relay && !trigger && !usable && !door &&
@@ -1007,7 +1009,7 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 		runner.inactive = !counter && ( int( flags ) & 128 ) != 0;
 		if ( usable || door ) {
 			char modelName[ 32 ];
-			if ( ( int( flags ) & ~( door ? 16 : 1 ) ) != 0 || callback[ 0 ] != '\0' ||
+			if ( ( int( flags ) & ~( door ? doorCrusher | doorLocked : 1 ) ) != 0 || callback[ 0 ] != '\0' ||
 				 ( usable && runner.targetName[ 0 ] == '\0' ) || runner.origin[ 0 ] != 0 || runner.origin[ 1 ] != 0 ||
 				 runner.origin[ 2 ] != 0 || ( usable && entities.Find( index, "target" ) != NULL ) ||
 				 entities.Find( index, "health" ) != NULL ||
@@ -1041,13 +1043,14 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 					 ( runner.doorDirection != -1 && runner.doorDirection != -2 &&
 					   ( runner.doorDirection < 0 || runner.doorDirection > 360 ) ) ||
 					 !entities.Scalar( index, "speed", runner.doorSpeed, found ) || runner.doorSpeed < 0 ||
-					 !entities.Scalar( index, "lip", runner.doorLip, found ) || runner.doorLip < 0 ||
+					 !entities.Scalar( index, "lip", runner.doorLip, found ) ||
 					 !entities.Scalar( index, "dmg", runner.doorDamage, found ) ) {
 					common->Warning( "q3Convert: deferred door entity %d (unsupported mover fields)", index );
 					continue;
 				}
 				runner.slidingDoor = true;
-				runner.doorLocked  = ( int( flags ) & 16 ) != 0;
+				runner.doorLocked  = ( int( flags ) & doorLocked ) != 0;
+				runner.doorCrusher = ( int( flags ) & doorCrusher ) != 0;
 				if ( runner.wait == 0 ) {
 					runner.wait = 2;
 				}
