@@ -4,6 +4,7 @@
 #include "src/tools/q3converter/Q3Map.h"
 #include "src/tools/q3converter/Q3Entities.h"
 #include "src/tools/q3converter/Q3Lights.h"
+#include "src/tools/q3converter/Q3Icarus.h"
 #include "src/tools/q3converter/Q3Shader.h"
 #include "src/tools/q3converter/Q3Surface.h"
 #include "src/tools/q3converter/RavenFlags.h"
@@ -1548,7 +1549,69 @@ static void TestShaderRecords( ) {
 		   "unclosed shader diagnostic did not identify EOF" );
 }
 
+static void TestIcarusView( ) {
+	const unsigned char bytes[] = {
+		73, 66, 73, 0,	 195, 245, 200, 63, 32,	 0,	  0,   0,  1,	0,	 0,	  0,   0, 4, 0, 0, 0, 9,
+		0,	0,	0,	112, 97,  116, 104, 47, 111, 110, 101, 0,  26,	0,	 0,	  0,   2, 0, 0, 0, 0, 4,
+		0,	0,	0,	10,	 0,	  0,   0,	85, 115, 101, 115, 99, 114, 105, 112, 116, 0, 7, 0, 0, 0, 9,
+		0,	0,	0,	112, 97,  116, 104, 47, 116, 119, 111, 0,  50,	0,	 0,	  0,   0, 0, 0, 0, 0 };
+	icarusView_t view;
+	Check( view.Open( bytes, sizeof( bytes ) ) && view.Count( ) == 3, "valid ICARUS did not open" );
+	icarusInstruction_t block;
+	if ( !view.ReadInstruction( icarusView_t::FIRST_INSTRUCTION, block ) ) {
+		Check( false, "missing first ICARUS instruction" );
+		return;
+	}
+	const char *reference = view.LiteralDependency( block );
+	Check( block.opcode == 32 && reference != NULL && strcmp( reference, "path/one" ) == 0,
+		   "ICARUS literal run dependency lost" );
+	Check( view.ReadInstruction( block.nextOffset, block ) && block.opcode == 26, "ICARUS SET not retained" );
+	reference = view.LiteralDependency( block );
+	Check( reference != NULL && strcmp( reference, "path/two" ) == 0, "ICARUS callback dependency lost" );
+	Check( !view.Open( bytes, sizeof( bytes ) - 1 ) && view.Error( ) == ICARUS_BAD_BLOCK && view.Count( ) == 0 &&
+			   !view.ReadInstruction( icarusView_t::FIRST_INSTRUCTION, block ),
+		   "truncated ICARUS exposed validated data" );
+	unsigned char malformed[ sizeof( bytes ) ];
+	memcpy( malformed, bytes, sizeof( bytes ) );
+	malformed[ 25 ] = 0;
+	Check( !view.Open( malformed, sizeof( malformed ) ) && view.Error( ) == ICARUS_BAD_MEMBER &&
+			   view.ErrorOffset( ) == 17,
+		   "ICARUS embedded string terminator or offset was missed" );
+	bspSettings_t limits;
+	limits.maximumReferences = 8;
+	Check( !view.Open( bytes, sizeof( bytes ), limits ) && view.Error( ) == ICARUS_LIMIT,
+		   "ICARUS work budget ignored" );
+	limits			 = bspSettings_t( );
+	int remaining	 = 1;
+	limits.cancelled = Cancel;
+	limits.context	 = &remaining;
+	Check( !view.Open( bytes, sizeof( bytes ), limits ) && view.Error( ) == ICARUS_CANCELLED,
+		   "ICARUS cancellation ignored" );
+}
+
+static int InspectIcarus( const char *name ) {
+	FILE *file = fopen( name, "rb" );
+	if ( file == NULL ) {
+		return 2;
+	}
+	idList<unsigned char> bytes;
+	bytes.SetNum( icarusView_t::MAX_BYTES + 1 );
+	const int  length	 = int( fread( bytes.Ptr( ), 1, size_t( bytes.Num( ) ), file ) );
+	const bool readError = ferror( file ) != 0;
+	fclose( file );
+	icarusView_t view;
+	if ( readError || !view.Open( bytes.Ptr( ), length ) ) {
+		fprintf( stderr, "ICARUS error %d at byte %d\n", int( view.Error( ) ), view.ErrorOffset( ) );
+		return 1;
+	}
+	printf( "%d\n", view.Count( ) );
+	return 0;
+}
+
 int main( int argc, char **argv ) {
+	if ( argc == 3 && strcmp( argv[ 1 ], "--icarus" ) == 0 ) {
+		return InspectIcarus( argv[ 2 ] );
+	}
 	if ( argc == 2 ) {
 		return InspectFile( argv[ 1 ], false );
 	}
@@ -1561,6 +1624,7 @@ int main( int argc, char **argv ) {
 	if ( argc == 3 && strcmp( argv[ 1 ], "--lights" ) == 0 ) {
 		return InspectFile( argv[ 2 ], false, false, true );
 	}
+	TestIcarusView( );
 	TestValidAndRetainedLighting( );
 	TestMalformedDirectory( );
 	TestReferencesAndLighting( );
