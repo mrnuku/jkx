@@ -1465,6 +1465,7 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 	bool				  boundDangerBlockScript = false;
 	int					  mouseSpawnerCount		 = 0;
 	int					  fixedBeamCount		 = 0;
+	int					  coolantSteamCount				  = 0;
 	int					  beamTrainCount		 = 0;
 	int					  movingBeamCount		 = 0;
 	int					  janCount		 = 0;
@@ -1525,6 +1526,8 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 		const bool			  sourceBeam = classname != NULL && entities.Equal( *classname, "fx_target_beam" );
 		const bool refTag = classname != NULL && entities.Equal( *classname, "ref_tag" );
 		const entityString_t *pointName = entities.Find( index, "targetname" );
+		const bool coolantSteam = classname != NULL && entities.Equal( *classname, "fx_runner" ) && pointName != NULL &&
+								  entities.Equal( *pointName, "coolant" );
 		const bool cameraTrackCorner	 = classname != NULL && pointName != NULL &&
 										   entities.Equal( *classname, "path_corner" ) &&
 										   ( ( index == 1655 && entities.Equal( *pointName, "fyyar_pan_track1" ) ) ||
@@ -1648,8 +1651,8 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 			 !turretRunner && !podGuard && !coolantGuard && !catwalkGuard && !labMiner && !coolantHurt &&
 			 !generatorHurt && !baseSecurityPanel && !baseSecurityOfficer && !emplaced && !ceilingTurret && !refTag &&
 			 !cameraTrackCorner && !lookPoint && !cockpitSpeaker && cinematicAudio == NULL && !sourceBeam &&
-			 beamTrain == NULL && !mouseSpawner && !scriptedMover && !dangerBlock && !crystalMover && !crystalCutter &&
-			 !crystalPod && navGoalSize == 0 &&
+			 !coolantSteam && beamTrain == NULL && !mouseSpawner && !scriptedMover && !dangerBlock && !crystalMover &&
+			 !crystalCutter && !crystalPod && navGoalSize == 0 &&
 			 ( classname == NULL || !entities.Equal( *classname, "target_scriptrunner" ) ) ) {
 			continue;
 		}
@@ -2574,6 +2577,55 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 			}
 			runners.entries.Append( runner );
 			++beamTrainCount;
+			continue;
+		}
+		if ( coolantSteam ) {
+			const entityString_t *effect = entities.Find( index, "fxFile" );
+			const bool			  jet	 = effect != NULL && entities.Equal( *effect, "pressurized_steam" );
+			char				  target[ 64 ];
+			if ( effect == NULL || ( !jet && !entities.Equal( *effect, "env/coolant" ) ) || flags != ( jet ? 0 : 1 ) ||
+				 entities.Entity( index )->pairCount != ( jet ? 5 : 6 ) ||
+				 !RunnerText( entities, index, "target", target, sizeof( target ) ) || target[ 0 ] == '\0' ||
+				 fileSystem->ReadFile( "effects/q3convert/jkx_base_coolant_steam.fx", NULL ) <= 0 ) {
+				common->Warning( "q3Convert: deferred coolant steam %d (unsupported settings or missing steam bundle)",
+								 index );
+				continue;
+			}
+			int targetIndex = -1;
+			for ( int i = 0; i < entities.Count( ); ++i ) {
+				const uint64_t charge = uint64_t( entities.Entity( i )->pairCount ) + 1;
+				if ( charge > work ) {
+					return false;
+				}
+				work -= charge;
+				const entityString_t *name = entities.Find( i, "targetname" );
+				if ( name != NULL && entities.Equal( *name, target ) ) {
+					if ( targetIndex >= 0 ) {
+						targetIndex = -1;
+						break;
+					}
+					targetIndex = i;
+				}
+			}
+			float				  aim[ 3 ];
+			const entityString_t *targetClass = entities.Find( targetIndex, "classname" );
+			if ( targetClass == NULL || !entities.Equal( *targetClass, "info_notnull" ) ||
+				 !entities.Vector( targetIndex, "origin", aim, found ) || !found ) {
+				common->Warning( "q3Convert: invalid coolant steam %d aim target '%s'", index, target );
+				return false;
+			}
+			idVec3 direction( aim[ 0 ] - runner.origin[ 0 ], aim[ 1 ] - runner.origin[ 1 ],
+							  aim[ 2 ] - runner.origin[ 2 ] );
+			if ( direction.Normalize( ) == 0.0f ) {
+				common->Warning( "q3Convert: coolant steam %d has a zero aim vector", index );
+				return false;
+			}
+			const idMat3 axis = direction.ToAngles( ).ToMat3( );
+			memcpy( runner.coolantSteamAxis, axis.ToFloatPtr( ), sizeof( runner.coolantSteamAxis ) );
+			runner.coolantSteam		   = jet ? 2 : 1;
+			runner.coolantSteamStartOn = flags == 0;
+			runners.entries.Append( runner );
+			++coolantSteamCount;
 			continue;
 		}
 		if ( sourceBeam ) {
@@ -3587,7 +3639,7 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 						cinematicActorCount - cockpitSpeakerCount - cinematicAudioCount - shuttleGuardCount -
 						baseAmbushGuardCount - sentryCount - crystalGuardCount - fieldRunnerCount - turretRunnerCount -
 						podGuardCount - coolantGuardCount - baseSecurityCount - fixedBeamCount - mouseSpawnerCount -
-						beamTrainCount - movingBeamCount,
+						beamTrainCount - movingBeamCount - coolantSteamCount,
 					deferred );
 	common->Printf( "q3Convert: prepared %d native JK2 point relays, %d deferred\n", relayCount, deferredRelays );
 	common->Printf( "q3Convert: prepared %d native JK2 brush triggers\n", triggerCount );
@@ -3603,6 +3655,7 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 	common->Printf( "q3Convert: prepared %d native JK2 moving beam trains\n", beamTrainCount );
 	common->Printf( "q3Convert: prepared %d native JK2 moving beams\n", movingBeamCount );
 	common->Printf( "q3Convert: prepared %d native JK2 fixed beams\n", fixedBeamCount );
+	common->Printf( "q3Convert: prepared %d native JK2 coolant steam emitters\n", coolantSteamCount );
 	common->Printf( "q3Convert: prepared %d native JK2 toggled brush entities\n", usableCount );
 	return true;
 }
@@ -6678,6 +6731,71 @@ static void ExportJK2CrystalBreak( const char *base ) {
 	common->Warning( "q3Convert: JK2 crystal break effect export failed" );
 }
 
+static void ExportJK2BaseCoolantSteam( const char *base ) {
+	const idStr image	  = "textures/q3convert/jkx_base_coolant_steam.jpg";
+	const idStr material  = "materials/q3convert/jkx_base_coolant_steam.mtr";
+	const idStr effect	  = "effects/q3convert/jkx_base_coolant_steam.fx";
+	const idStr outputs[] = { image, material, effect };
+	for ( int i = 0; i < 3; ++i ) {
+		if ( fileSystem->ReadFile( outputs[ i ], NULL ) >= 0 ||
+			 fileSystem->ReadFile( outputs[ i ] + ".pending", NULL ) >= 0 ) {
+			common->Warning( "q3Convert: coolant steam bundle output already exists" );
+			return;
+		}
+	}
+	assetSet_t			  assets;
+	assetReference_t	  source;
+	idList<unsigned char> bytes;
+	if ( !OpenSources( base, assets ) || !assets.Find( "gfx/misc/steam.jpg", source ) ||
+		 !assets.Read( source, bytes, 1024u * 1024u ) ) {
+		common->Warning( "q3Convert: missing retail coolant steam image" );
+		return;
+	}
+	static const char materialText[] =
+		"jkx/coolant/steam\n{\ntranslucent\nnoShadows\ntwoSided\n"
+		"{\nblend add\nmap textures/q3convert/jkx_base_coolant_steam.jpg\nclamp\nvertexColor\n}\n}\n";
+	// Raven's particle settings map to native BSE sprite envelopes. BSE
+	// distributes particles over the emitter period instead of using Raven jitter.
+	static const char effectText[] =
+		"effect effects/q3convert/jkx_base_coolant\n{\nsize 160\n"
+		"emitter \"steam\" { duration 1,1 count 6,8\n"
+		"sprite { duration 0.4,0.6 blend add material \"jkx/coolant/steam\" gravity 0.19,0.38\n"
+		"start { velocity { box 80,-40,0,100,40,0 } size { box 6,6,12,12 } fade { box 0.4,0.6 } }\n"
+		"motion { size { envelope linear } fade { envelope linear } }\n"
+		"end { size { box 24,24,36,36 } fade { point 0 } }\n}\n}\n}\n"
+		"effect effects/q3convert/jkx_base_pressurized_steam\n{\nsize 224\n"
+		"emitter \"steam\" { duration 0.15,0.15 count 12,12\n"
+		"sprite { duration 0.6,0.9 blend add material \"jkx/coolant/steam\" gravity -0.023,-0.011\n"
+		"start { velocity { box 100,-24,-24,200,24,24 } size { box 10,10,16,16 } fade { box 0.4,0.6 } }\n"
+		"motion { size { envelope linear } fade { envelope linear } }\n"
+		"end { size { box 24,24,32,32 } fade { point 0 } }\n}\n}\n}\n";
+	const void *data[]	  = { bytes.Ptr( ), materialText, effectText };
+	const int	lengths[] = { bytes.Num( ), sizeof( materialText ) - 1, sizeof( effectText ) - 1 };
+	for ( int i = 0; i < 3; ++i ) {
+		if ( !PublishGeneratedFile( outputs[ i ], data[ i ], lengths[ i ] ) ) {
+			for ( int written = 0; written < i; ++written ) {
+				fileSystem->RemoveFileChecked( outputs[ written ] );
+			}
+			common->Warning( "q3Convert: cannot publish coolant steam bundle" );
+			return;
+		}
+	}
+	const bool registered =
+		DeclManager_RegisterFile( material, DECL_MATERIAL ) && DeclManager_RegisterFile( effect, DECL_EFFECT );
+	const idDecl *fog =
+		registered ? declManager->FindType( DECL_EFFECT, "effects/q3convert/jkx_base_coolant", false ) : NULL;
+	const idDecl *jet =
+		registered ? declManager->FindType( DECL_EFFECT, "effects/q3convert/jkx_base_pressurized_steam", false ) : NULL;
+	if ( fog == NULL || jet == NULL || fog->GetState( ) == DS_DEFAULTED || jet->GetState( ) == DS_DEFAULTED ) {
+		for ( int i = 0; i < 3; ++i ) {
+			fileSystem->RemoveFileChecked( outputs[ i ] );
+		}
+		common->Warning( "q3Convert: native coolant steam effects did not parse" );
+		return;
+	}
+	common->Printf( "q3Convert: exported retail coolant steam image and two native effects\n" );
+}
+
 static void ExportJK2BaseTripMine( const char *base ) {
 	const idStr descriptor = "def/jkx_base_tripmine.def";
 	if ( fileSystem->ReadFile( descriptor, NULL ) >= 0 || fileSystem->ReadFile( descriptor + ".pending", NULL ) >= 0 ) {
@@ -7848,6 +7966,10 @@ void Convert_f( const idCmdArgs &args ) {
 		ExportJK2BaseCeilingTurret( args.Argv( 2 ) );
 		return;
 	}
+	if ( args.Argc( ) == 3 && idStr::Icmp( args.Argv( 1 ), "jk2-base-coolant-steam" ) == 0 ) {
+		ExportJK2BaseCoolantSteam( args.Argv( 2 ) );
+		return;
+	}
 	if ( args.Argc( ) == 3 && idStr::Icmp( args.Argv( 1 ), "jk2-base-tripmine" ) == 0 ) {
 		ExportJK2BaseTripMine( args.Argv( 2 ) );
 		return;
@@ -8116,6 +8238,7 @@ void Convert_f( const idCmdArgs &args ) {
 		common->Printf( "q3Convert jk2-sentry-model <retail base directory>\n" );
 		common->Printf( "q3Convert jk2-sentry-sounds <retail base directory>\n" );
 		common->Printf( "q3Convert jk2-base-tripmine <retail base directory>\n" );
+		common->Printf( "q3Convert jk2-base-coolant-steam <retail base directory>\n" );
 		common->Printf( "q3Convert jk2-jan-crouch <retail base directory>\n" );
 		common->Printf( "q3Convert skeletal-clip <retail base directory> <GLM member> <GLA member> <output stem> <clip "
 						"name> [root units/sec]\n" );

@@ -140,6 +140,9 @@ struct mapScriptRunner_t {
 	int				 fixedBeamDamage;
 	int				 fixedBeamWait;
 	int				 fixedBeamRandom;
+	int					 coolantSteam;
+	bool				 coolantSteamStartOn;
+	float				 coolantSteamAxis[ 9 ];
 	bool  scriptedMover;
 	bool				 moverUseCallback;
 	int					 numericParmCount;

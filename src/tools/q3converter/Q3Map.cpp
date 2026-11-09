@@ -1831,6 +1831,28 @@ bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, cons
 			}
 			continue;
 		}
+		if ( runner.coolantSteam != 0 ) {
+			out.Text( "{\n\"classname\" \"func_fx\"\n\"name\" \"q3_coolant_steam_" );
+			out.Integer( runner.sourceEntity );
+			out.Text( "\"\n\"q3_source_entity\" \"" );
+			out.Integer( runner.sourceEntity );
+			out.Text( "\"\n\"jkx_source_targetname\" \"coolant\"\n\"loop\" \"1\"\n\"noclipmodel\" \"1\"\n\"fx\" \"" );
+			out.Text( runner.coolantSteam == 1 ? "effects/q3convert/jkx_base_coolant"
+											   : "effects/q3convert/jkx_base_pressurized_steam" );
+			out.Text( runner.coolantSteamStartOn ? "\"\n\"start_on\" \"1\"\n" : "\"\n\"start_on\" \"0\"\n" );
+			out.VectorKey( "origin", runner.origin );
+			out.Text( "\"rotation\" \"" );
+			for ( int i = 0; i < 9; ++i ) {
+				if ( i != 0 ) {
+					out.Text( " " );
+				}
+				out.Scalar( runner.coolantSteamAxis[ i ] );
+			}
+			if ( !out.Text( "\"\n}\n" ) ) {
+				return false;
+			}
+			continue;
+		}
 		if ( runner.fixedBeam ) {
 			out.Text( "{\n\"classname\" \"jkx_fixed_beam\"\n\"name\" \"q3_fixed_beam_" );
 			out.Integer( runner.sourceEntity );
