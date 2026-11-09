@@ -83,6 +83,9 @@ private:
 bool WriteMd5Mesh( idFile &file, const glmView_t &mesh, const glaView_t &skeleton,
 				   const bspSettings_t &limits = bspSettings_t( ) );
 
+bool WriteMd5Anim( idFile &file, const glmView_t &mesh, const glaView_t &skeleton, int first, int count, int frameRate,
+				   const bspSettings_t &limits = bspSettings_t( ) );
+
 } // namespace q3converter
 
 #endif

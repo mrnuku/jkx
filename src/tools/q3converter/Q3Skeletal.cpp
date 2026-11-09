@@ -645,17 +645,8 @@ bool WriteMd5Surface( md5Writer_t &out, const glmView_t &mesh, int index, const 
 	return out.Print( false, "}\n" );
 }
 
-} // namespace
-
-bool WriteMd5Mesh( idFile &file, const glmView_t &mesh, const glaView_t &skeleton, const bspSettings_t &limits ) {
-	md5Joint_t joints[ glaView_t::MAX_BONES ];
-	int		   native[ glaView_t::MAX_BONES ] = { };
-	int		   order[ glaView_t::MAX_BONES ];
-	const int  bones = skeleton.BoneCount( );
-	if ( bones == 0 || bones != mesh.BoneCount( ) || mesh.SurfaceCount( ) == 0 ||
-		 sizeof( joints ) + sizeof( native ) + sizeof( order ) > limits.memoryLimit ) {
-		return false;
-	}
+bool PrepareMd5Joints( const glaView_t &skeleton, md5Joint_t *joints, int *native, int *order ) {
+	const int bones = skeleton.BoneCount( );
 	for ( int i = 0; i < bones; ++i ) {
 		if ( !skeleton.ReadBone( i, joints[ i ].source ) || !RigidBind( joints[ i ] ) ||
 			 SameBoneName( joints[ i ].source.name, "jkx_origin" ) ) {
@@ -675,6 +666,23 @@ bool WriteMd5Mesh( idFile &file, const glmView_t &mesh, const glaView_t &skeleto
 		if ( previous == ordered ) {
 			return false;
 		}
+	}
+	return true;
+}
+
+} // namespace
+
+bool WriteMd5Mesh( idFile &file, const glmView_t &mesh, const glaView_t &skeleton, const bspSettings_t &limits ) {
+	md5Joint_t joints[ glaView_t::MAX_BONES ];
+	int		   native[ glaView_t::MAX_BONES ] = { };
+	int		   order[ glaView_t::MAX_BONES ];
+	const int  bones = skeleton.BoneCount( );
+	if ( bones == 0 || bones != mesh.BoneCount( ) || mesh.SurfaceCount( ) == 0 ||
+		 sizeof( joints ) + sizeof( native ) + sizeof( order ) > limits.memoryLimit ) {
+		return false;
+	}
+	if ( !PrepareMd5Joints( skeleton, joints, native, order ) ) {
+		return false;
 	}
 	int		 surfaces = 0;
 	uint64_t work	  = 0;
@@ -724,6 +732,209 @@ bool WriteMd5Mesh( idFile &file, const glmView_t &mesh, const glaView_t &skeleto
 		glmSurface_t surface;
 		if ( !mesh.ReadSurface( i, surface ) ||
 			 ( DrawGLMSurface( surface ) && !WriteMd5Surface( out, mesh, i, surface, joints, native ) ) ) {
+			return false;
+		}
+	}
+	return true;
+}
+
+namespace {
+
+struct md5Transform_t {
+	double axis[ 3 ][ 3 ];
+	double origin[ 3 ];
+};
+
+md5Transform_t Compose( const md5Transform_t &parent, const md5Transform_t &local ) {
+	md5Transform_t out = { };
+	for ( int row = 0; row < 3; ++row ) {
+		out.origin[ row ] = parent.origin[ row ];
+		for ( int i = 0; i < 3; ++i ) {
+			out.origin[ row ] += parent.axis[ row ][ i ] * local.origin[ i ];
+			for ( int col = 0; col < 3; ++col ) {
+				out.axis[ row ][ col ] += parent.axis[ row ][ i ] * local.axis[ i ][ col ];
+			}
+		}
+	}
+	return out;
+}
+
+md5Transform_t RelativeTo( const md5Transform_t &parent, const md5Transform_t &world ) {
+	md5Transform_t out = { };
+	for ( int row = 0; row < 3; ++row ) {
+		for ( int i = 0; i < 3; ++i ) {
+			out.origin[ row ] += parent.axis[ i ][ row ] * ( world.origin[ i ] - parent.origin[ i ] );
+			for ( int col = 0; col < 3; ++col ) {
+				out.axis[ row ][ col ] += parent.axis[ i ][ row ] * world.axis[ i ][ col ];
+			}
+		}
+	}
+	return out;
+}
+
+md5Transform_t SkinTransform( const glaPose_t &pose ) {
+	double norm = 0.0;
+	for ( int i = 0; i < 4; ++i ) {
+		norm += double( pose.rotation[ i ] ) * pose.rotation[ i ];
+	}
+	const double inv = 1.0 / std::sqrt( norm );
+	const double w	 = pose.rotation[ 0 ] * inv;
+	const double x	 = pose.rotation[ 1 ] * inv;
+	const double y	 = pose.rotation[ 2 ] * inv;
+	const double z	 = pose.rotation[ 3 ] * inv;
+	return { { { 1 - 2 * ( y * y + z * z ), 2 * ( x * y - z * w ), 2 * ( x * z + y * w ) },
+			   { 2 * ( x * y + z * w ), 1 - 2 * ( x * x + z * z ), 2 * ( y * z - x * w ) },
+			   { 2 * ( x * z - y * w ), 2 * ( y * z + x * w ), 1 - 2 * ( x * x + y * y ) } },
+			 { pose.translation[ 0 ], pose.translation[ 1 ], pose.translation[ 2 ] } };
+}
+
+bool BuildMd5Pose( const glaView_t &skeleton, int frame, const md5Joint_t *joints, const int *order,
+				   md5Transform_t *skin, md5Transform_t *pose ) {
+	const md5Transform_t root = { { { 0, -1, 0 }, { 1, 0, 0 }, { 0, 0, 1 } }, { 0, 0, 0 } };
+	for ( int i = 0; i < skeleton.BoneCount( ); ++i ) {
+		const int bone	 = order[ i ];
+		const int parent = joints[ bone ].source.parent;
+		glaPose_t sample;
+		if ( !skeleton.ReadLocalPose( frame, bone, sample ) ) {
+			return false;
+		}
+		skin[ bone ] = Compose( parent < 0 ? root : skin[ parent ], SkinTransform( sample ) );
+		md5Transform_t bind;
+		memcpy( bind.axis, joints[ bone ].axis, sizeof( bind.axis ) );
+		for ( int row = 0; row < 3; ++row ) {
+			bind.origin[ row ] = joints[ bone ].source.bind[ row ][ 3 ];
+		}
+		pose[ bone ] = Compose( skin[ bone ], bind );
+	}
+	return true;
+}
+
+bool WriteMd5Pose( md5Writer_t &out, const md5Transform_t &pose, bool base ) {
+	double rotation[ 3 ];
+	Md5Quaternion( pose.axis, rotation );
+	return out.Print( true, base ? "( %.9g %.9g %.9g ) ( %.9g %.9g %.9g )\n" : "%.9g %.9g %.9g %.9g %.9g %.9g\n",
+					  pose.origin[ 0 ], pose.origin[ 1 ], pose.origin[ 2 ], rotation[ 0 ], rotation[ 1 ],
+					  rotation[ 2 ] );
+}
+
+} // namespace
+
+bool WriteMd5Anim( idFile &file, const glmView_t &mesh, const glaView_t &skeleton, int first, int count, int frameRate,
+				   const bspSettings_t &limits ) {
+	md5Joint_t	   joints[ glaView_t::MAX_BONES ];
+	md5Transform_t skin[ glaView_t::MAX_BONES ];
+	md5Transform_t pose[ glaView_t::MAX_BONES ];
+	double		   radius[ glaView_t::MAX_BONES ] = { };
+	int			   native[ glaView_t::MAX_BONES ] = { };
+	int			   order[ glaView_t::MAX_BONES ];
+	const int	   bones = skeleton.BoneCount( );
+	if ( bones == 0 || bones != mesh.BoneCount( ) || count < 1 || first < 0 || count > skeleton.FrameCount( ) - first ||
+		 frameRate < 1 || frameRate > 1000 ||
+		 sizeof( joints ) + sizeof( skin ) + sizeof( pose ) + sizeof( radius ) + sizeof( native ) + sizeof( order ) >
+			 limits.memoryLimit ||
+		 uint64_t( count ) * bones * 2 > limits.maximumReferences ||
+		 !PrepareMd5Joints( skeleton, joints, native, order ) ) {
+		return false;
+	}
+	uint64_t work = limits.maximumReferences - uint64_t( count ) * bones * 2;
+	for ( int i = 0; i < mesh.SurfaceCount( ); ++i ) {
+		glmSurface_t surface;
+		if ( !mesh.ReadSurface( i, surface ) || ( limits.cancelled != NULL && limits.cancelled( limits.context ) ) ) {
+			return false;
+		}
+		if ( !DrawGLMSurface( surface ) ) {
+			continue;
+		}
+		if ( uint64_t( surface.vertices ) * 4 > work ) {
+			return false;
+		}
+		work -= uint64_t( surface.vertices ) * 4;
+		for ( int v = 0; v < surface.vertices; ++v ) {
+			glmVertex_t vertex;
+			if ( !mesh.ReadVertex( i, v, vertex ) ) {
+				return false;
+			}
+			for ( int w = 0; w < vertex.weightCount; ++w ) {
+				const int bone = vertex.bones[ w ];
+				double	  delta[ 3 ];
+				for ( int axis = 0; axis < 3; ++axis ) {
+					delta[ axis ] = double( vertex.position[ axis ] ) - joints[ bone ].source.bind[ axis ][ 3 ];
+				}
+				const double distance = std::sqrt( Dot3( delta, delta ) );
+				if ( distance > radius[ bone ] ) {
+					radius[ bone ] = distance;
+				}
+			}
+		}
+	}
+	md5Writer_t out( file );
+	if ( !out.Print( false,
+					 "MD5Version 10\ncommandline \"Raven GLA conversion\"\nnumFrames %d\nnumJoints %d\n"
+					 "frameRate %d\nnumAnimatedComponents %d\nhierarchy {\n\"jkx_origin\" -1 0 0\n",
+					 count, bones + 1, frameRate, bones * 6 ) ) {
+		return false;
+	}
+	for ( int i = 0; i < bones; ++i ) {
+		const glaBone_t &bone = joints[ order[ i ] ].source;
+		if ( !out.Print( false, "\"%s\" %d 63 %d\n", bone.name, bone.parent < 0 ? 0 : native[ bone.parent ], i * 6 ) ) {
+			return false;
+		}
+	}
+	if ( !out.Print( false, "}\nbounds {\n" ) ) {
+		return false;
+	}
+	for ( int frame = 0; frame < count; ++frame ) {
+		if ( ( limits.cancelled != NULL && limits.cancelled( limits.context ) ) ||
+			 !BuildMd5Pose( skeleton, first + frame, joints, order, skin, pose ) ) {
+			return false;
+		}
+		double low[ 3 ]	 = { };
+		double high[ 3 ] = { };
+		for ( int bone = 0; bone < bones; ++bone ) {
+			for ( int axis = 0; axis < 3; ++axis ) {
+				const double minimum = pose[ bone ].origin[ axis ] - radius[ bone ] - 0.01;
+				const double maximum = pose[ bone ].origin[ axis ] + radius[ bone ] + 0.01;
+				if ( bone == 0 || minimum < low[ axis ] ) {
+					low[ axis ] = minimum;
+				}
+				if ( bone == 0 || maximum > high[ axis ] ) {
+					high[ axis ] = maximum;
+				}
+			}
+		}
+		if ( !out.Print( true, "( %.9g %.9g %.9g ) ( %.9g %.9g %.9g )\n", low[ 0 ], low[ 1 ], low[ 2 ], high[ 0 ],
+						 high[ 1 ], high[ 2 ] ) ) {
+			return false;
+		}
+	}
+	if ( !out.Print( false, "}\nbaseframe {\n( 0 0 0 ) ( 0 0 0 )\n" ) ||
+		 !BuildMd5Pose( skeleton, first, joints, order, skin, pose ) ) {
+		return false;
+	}
+	for ( int i = 0; i < bones; ++i ) {
+		const int bone	 = order[ i ];
+		const int parent = joints[ bone ].source.parent;
+		if ( !WriteMd5Pose( out, parent < 0 ? pose[ bone ] : RelativeTo( pose[ parent ], pose[ bone ] ), true ) ) {
+			return false;
+		}
+	}
+	if ( !out.Print( false, "}\n" ) ) {
+		return false;
+	}
+	for ( int frame = 0; frame < count; ++frame ) {
+		if ( ( limits.cancelled != NULL && limits.cancelled( limits.context ) ) ||
+			 !BuildMd5Pose( skeleton, first + frame, joints, order, skin, pose ) ||
+			 !out.Print( false, "frame %d {\n", frame ) ) {
+			return false;
+		}
+		for ( int i = 0; i < bones; ++i ) {
+			const int bone	 = order[ i ];
+			const int parent = joints[ bone ].source.parent;
+			if ( !WriteMd5Pose( out, parent < 0 ? pose[ bone ] : RelativeTo( pose[ parent ], pose[ bone ] ), false ) ) {
+				return false;
+			}
+		}
+		if ( !out.Print( false, "}\n" ) ) {
 			return false;
 		}
 	}
