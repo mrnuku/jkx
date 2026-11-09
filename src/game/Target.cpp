@@ -8,6 +8,7 @@ Invisible entities that affect other entities or the world when activated.
 
 
 #include "Game_local.h"
+#include "../framework/GameDirPolicy.h"
 #include "Projectile.h"
 #include "vehicle/VehicleStatic.h"
 
@@ -372,6 +373,19 @@ void idTarget_EndLevel::Event_Activate( idEntity *activator ) {
 	if ( !spawnArgs.GetString( "nextMap", "", nextMap ) ) {
 		gameLocal.Printf( "idTarget_SessionCommand::Event_Activate: no nextMap key\n" );
 		return;
+	}
+
+	if ( spawnArgs.GetBool( "jkx_require_compiled_nextmap" ) ) {
+		const char	prefix[] = "q3convert/";
+		const idStr path	 = idStr( "maps/" ) + nextMap;
+		if ( gameLocal.world == NULL || gameLocal.isMultiplayer ||
+			 idStr::Icmp( gameLocal.world->spawnArgs.GetString( "jkx_title" ), "jk2" ) != 0 || !activator ||
+			 !activator->IsType( idPlayer::Type ) || idStr::Cmpn( nextMap, prefix, sizeof( prefix ) - 1 ) != 0 ||
+			 !idGameDirPolicy::IsPortableSegment( nextMap.c_str( ) + sizeof( prefix ) - 1 ) ||
+			 fileSystem->ReadFile( path + ".map", NULL ) <= 0 || fileSystem->ReadFile( path + ".proc", NULL ) <= 0 ) {
+			gameLocal.Warning( "JKX exit cannot enter the configured compiled map '%s'", nextMap.c_str( ) );
+			return;
+		}
 	}
 
 	if ( spawnArgs.GetInt( "devmap", "0" ) ) {

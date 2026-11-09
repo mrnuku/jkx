@@ -2201,6 +2201,13 @@ area meshes are outside the current import path.
   projectile damage without enemy acquisition and confirmed that firing stops
   on release. Movement-facing translation is covered offline. The authored
   Base ambush still needs its actors, glass break and a retail replay.
+  The five Base coolant volumes share the authored `c_hurt` alias. A Release
+  fixture verified three health damage per tick, the one-second cooldown,
+  relay deactivation and reactivation, and removal on shutdown.
+  Post's authored exit can opt into a named, compiled Base conversion via
+  `jk2-next-base`. The converter checks Base's retail provenance and map/PROC
+  identity before binding the native session transition. Retail trigger and
+  cross-map persistence qualification remain open.
   Full-map panel motion, audio playback and campaign handoff remain open.
   The native converter now validates and exports the opening RoQs. The
   Release fixture verified byte-identical 512×512 exports with 341 crawl

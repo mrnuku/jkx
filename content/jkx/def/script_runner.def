@@ -25,3 +25,9 @@ entityDef jkx_damage_coolant {
 	"noDifficultyScale" "1"
 	"noDynamicProtection" "1"
 }
+
+
+entityDef jkx_post_exit {
+	"spawnclass" "idTarget_EndLevel"
+	"jkx_require_compiled_nextmap" "1"
+}
