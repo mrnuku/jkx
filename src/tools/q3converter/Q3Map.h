@@ -96,6 +96,11 @@ struct mapScriptRunner_t {
 	int	  shaderEndFrame;
 	bool  usableCallback;
 	bool  slidingDoor;
+	bool			 fixedBeam;
+	float			 fixedBeamEndpoint[ 3 ];
+	int				 fixedBeamDamage;
+	int				 fixedBeamWait;
+	int				 fixedBeamRandom;
 	bool  scriptedMover;
 	char			 scriptedModel[ 128 ];
 	char			 scriptedModelParms[ 2 ][ 64 ];

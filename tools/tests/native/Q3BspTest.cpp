@@ -838,6 +838,37 @@ static void TestScriptedCrystalModel( ) {
 		   "cutter crystal export lost mover bounds, source alias or parameter tags" );
 }
 
+static void TestFixedTargetBeam( ) {
+	fixture_t					fixture;
+	const idList<unsigned char> bytes = fixture.Build( );
+	bspView_t					bsp;
+	Check( bsp.Open( bytes.Ptr( ), bytes.Num( ) ), "fixed beam fixture BSP rejected" );
+	mapScriptRunner_t beam = { };
+	beam.sourceEntity	   = 1207;
+	beam.fixedBeam		   = true;
+	beam.fixedBeamDamage   = 20;
+	beam.fixedBeamWait	   = 600;
+	beam.fixedBeamRandom   = 300;
+	memcpy( beam.targetName, "lasers_bad", sizeof( "lasers_bad" ) );
+	const float endpoint[ 3 ] = { -3880, -1788, 40 };
+	memcpy( beam.fixedBeamEndpoint, endpoint, sizeof( endpoint ) );
+	mapSettings_t settings;
+	settings.jk2Campaign	   = true;
+	settings.scriptRunners	   = &beam;
+	settings.scriptRunnerCount = 1;
+	testFile_t	output;
+	mapReport_t report;
+	Check( WriteCollisionMap( bsp, 0, output, settings, report ), "fixed beam map export failed" );
+	output.bytes.Append( 0 );
+	const char *map = reinterpret_cast<const char *>( output.bytes.Ptr( ) );
+	Check( strstr( map, "\"classname\" \"jkx_fixed_beam\"\n\"name\" \"q3_fixed_beam_1207\"" ) != NULL &&
+			   strstr( map, "\"jkx_source_targetname\" \"lasers_bad\"" ) != NULL &&
+			   strstr( map, "\"jkx_beam_damage\" \"20\"\n\"jkx_beam_wait_ms\" \"600\"" ) != NULL &&
+			   strstr( map, "\"jkx_beam_random_ms\" \"300\"" ) != NULL &&
+			   strstr( map, "\"jkx_beam_endpoint\" \"-3880 -1788 40\"" ) != NULL,
+		   "fixed beam export lost its activation group, endpoint or authored timing" );
+}
+
 static void TestKejimPostExit( ) {
 	fixture_t	   fixture;
 	const char	   stub[]	 = "{\"classname\" \"fixture\"}";
@@ -3484,6 +3515,7 @@ int main( int argc, char **argv ) {
 	TestBaseSecurityBinding( );
 	TestAdditionalBaseKeys( );
 	TestScriptedCrystalModel( );
+	TestFixedTargetBeam( );
 	TestKejimPostExit( );
 	TestCockpitSpeaker( );
 	TestCinematicLookPoint( );

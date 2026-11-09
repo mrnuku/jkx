@@ -2218,6 +2218,11 @@ area meshes are outside the current import path.
   A Release retail-map diagnostic activated `machine2` directly and verified
   both authored endpoint positions. Normal interaction, beam effects and
   machine-break progression remain open.
+  Fixed-endpoint Raven beam groups now export as native pulsed beams with
+  the retail core texture. A Release fixture verified damage, deactivation
+  and resumed pulses after loading an enabled save. The retail group count
+  and machine interaction are pending. Moving endpoints, glow and impact
+  effects remain outside this fixed-beam slice.
   A Release fixture for the ambush's held-fire command verified native
   projectile damage without enemy acquisition and confirmed that firing stops
   on release. Movement-facing translation is covered offline. The authored

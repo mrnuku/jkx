@@ -1366,6 +1366,27 @@ bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, cons
 			}
 			continue;
 		}
+		if ( runner.fixedBeam ) {
+			out.Text( "{\n\"classname\" \"jkx_fixed_beam\"\n\"name\" \"q3_fixed_beam_" );
+			out.Integer( runner.sourceEntity );
+			out.Text( "\"\n\"q3_source_entity\" \"" );
+			out.Integer( runner.sourceEntity );
+			out.Text( "\"\n\"jkx_source_targetname\" \"" );
+			out.Text( runner.targetName );
+			out.Text( "\"\n\"jkx_beam_damage\" \"" );
+			out.Integer( runner.fixedBeamDamage );
+			out.Text( "\"\n\"jkx_beam_wait_ms\" \"" );
+			out.Integer( runner.fixedBeamWait );
+			out.Text( "\"\n\"jkx_beam_random_ms\" \"" );
+			out.Integer( runner.fixedBeamRandom );
+			out.Text( "\"\n" );
+			out.VectorKey( "origin", runner.origin );
+			out.VectorKey( "jkx_beam_endpoint", runner.fixedBeamEndpoint );
+			if ( !out.Text( "}\n" ) ) {
+				return false;
+			}
+			continue;
+		}
 		if ( runner.triggerModel > 0 ) {
 			if ( !WriteCampaignTrigger( bsp, runner, out, settings, report ) ) {
 				return false;

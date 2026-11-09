@@ -3561,6 +3561,78 @@ void idBeam::Event_Activate( idEntity *activator ) {
 	}
 }
 
+CLASS_DECLARATION( idBeam, idJKXFixedBeam )
+EVENT( EV_Activate, idJKXFixedBeam::Event_Toggle )
+END_CLASS
+
+void idJKXFixedBeam::Spawn( ) {
+	enabled		 = false;
+	nextFire	 = 0;
+	visibleUntil = 0;
+	damageOwner	 = NULL;
+}
+
+void idJKXFixedBeam::Save( idSaveGame *savefile ) const {
+	savefile->WriteBool( enabled );
+	savefile->WriteInt( nextFire );
+	savefile->WriteInt( visibleUntil );
+	damageOwner.Save( savefile );
+}
+
+void idJKXFixedBeam::Restore( idRestoreGame *savefile ) {
+	savefile->ReadBool( enabled );
+	savefile->ReadInt( nextFire );
+	savefile->ReadInt( visibleUntil );
+	damageOwner.Restore( savefile );
+}
+
+void idJKXFixedBeam::Event_Toggle( idEntity *activator ) {
+	if ( gameLocal.isMultiplayer || gameLocal.world == NULL ||
+		 idStr::Icmp( gameLocal.world->spawnArgs.GetString( "jkx_title" ), "jk2" ) != 0 ) {
+		return;
+	}
+	enabled = !enabled;
+	if ( enabled ) {
+		damageOwner = activator;
+		nextFire	= gameLocal.time + 50;
+		BecomeActive( TH_THINK );
+	} else {
+		Hide( );
+		BecomeInactive( TH_THINK );
+	}
+}
+
+void idJKXFixedBeam::Think( ) {
+	if ( enabled && gameLocal.time >= nextFire ) {
+		const idVec3 start = GetPhysics( )->GetOrigin( );
+		const idVec3 end   = spawnArgs.GetVector( "jkx_beam_endpoint" );
+		trace_t		 trace;
+		gameLocal.TracePoint( this, trace, start, end, MASK_SHOT_BOUNDINGBOX | CONTENTS_PROJECTILECLIP, this );
+		SetBeamTarget( trace.endpos );
+		Show( );
+		visibleUntil	 = gameLocal.time + 70;
+		const int damage = spawnArgs.GetInt( "jkx_beam_damage" );
+		if ( damage > 0 && trace.fraction < 1.0f && trace.c.entityNum >= 0 && trace.c.entityNum < MAX_GENTITIES ) {
+			idEntity *victim = gameLocal.entities[ trace.c.entityNum ];
+			if ( victim != NULL ) {
+				idVec3 direction = end - start;
+				direction.Normalize( );
+				idEntity *attacker = damageOwner.GetEntity( );
+				victim->Damage( this, attacker != NULL ? attacker : this, direction, "jkx_damage_fixed_beam",
+								float( damage ) / 20.0f, INVALID_JOINT );
+			}
+		}
+		const int wait	 = spawnArgs.GetInt( "jkx_beam_wait_ms" );
+		const int random = spawnArgs.GetInt( "jkx_beam_random_ms" );
+		const int delay	 = idMath::ClampInt( 100, 60000, wait ) +
+						   ( random > 0 ? idMath::Ftoi( random * gameLocal.random.CRandomFloat( ) ) : 0 );
+		nextFire		 = gameLocal.time + idMath::ClampInt( 1, 60000, delay );
+	} else if ( !IsHidden( ) && gameLocal.time >= visibleUntil ) {
+		Hide( );
+	}
+	idBeam::Think( );
+}
+
 /*
 ================
 idBeam::WriteToSnapshot
