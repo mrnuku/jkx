@@ -662,6 +662,29 @@ static bool FormatCamera( const icarusView_t &script, const icarusInstruction_t 
 						 milliseconds / 1000, milliseconds % 1000, taskBody ? " 0" : "" );
 		return true;
 	}
+	if ( kind == 0x42880000u ) { // Raven camera follow (68).
+		icarusMember_t group;
+		icarusMember_t authoredSpeed;
+		icarusMember_t authoredLerp;
+		if ( instruction.memberCount != 4 || !script.ReadMember( instruction, 1, group ) ||
+			 !ScriptText( group.Text( ) ) || group.Text( )[ 0 ] == '\0' ||
+			 !script.ReadMember( instruction, 2, authoredSpeed ) || authoredSpeed.type != 6 ||
+			 !script.ReadMember( instruction, 3, authoredLerp ) || authoredLerp.type != 6 ) {
+			return false;
+		}
+		const uint32_t speedBits = ReadU32( authoredSpeed.data );
+		const uint32_t lerpBits	 = ReadU32( authoredLerp.data );
+		float		   speed;
+		memcpy( &speed, &speedBits, sizeof( speed ) );
+		if ( !( speed >= 0.0f && speed <= 1000.0f ) || ( lerpBits != 0 && lerpBits != 0x3f800000u ) ) {
+			return false;
+		}
+		const int milliSpeed = int( speed * 1000.0f + 0.5f );
+		idStr::snPrintf( line, sizeof( line ), "\tif ( !sys.jkxCameraFollow( \"%s\", %d.%03d, %d ) ) { return%s; }\n",
+						 group.Text( ), milliSpeed / 1000, milliSpeed % 1000, lerpBits == 0 ? 0 : 1,
+						 taskBody ? " 0" : "" );
+		return true;
+	}
 	if ( kind == 0x42680000u ) { // Raven camera zoom (58).
 		float  angle;
 		double seconds;
@@ -863,6 +886,36 @@ static bool FormatCinematicSkip( const icarusView_t &script, const icarusInstruc
 	}
 	idStr::snPrintf( line, sizeof( line ), "\tif ( !sys.jkxRegisterCinematicSkip( \"%s\" ) ) { return%s; }\n", path,
 					 taskBody ? " 0" : "" );
+	return true;
+}
+
+static bool FormatCameraGroupSet( const icarusView_t &script, const icarusInstruction_t &instruction, const char *field,
+								  char ( &line )[ 384 ], bool taskBody ) {
+	if ( field == NULL || instruction.memberCount != 2 ) {
+		return false;
+	}
+	icarusMember_t operand;
+	if ( !script.ReadMember( instruction, 1, operand ) ) {
+		return false;
+	}
+	const char *text = operand.Text( );
+	if ( AsciiEqual( field, "set_camera_group" ) && ScriptText( text ) && text[ 0 ] != '\0' ) {
+		idStr::snPrintf( line, sizeof( line ), "\tif ( !sys.jkxCameraGroup( owner, \"%s\" ) ) { return%s; }\n", text,
+						 taskBody ? " 0" : "" );
+		return true;
+	}
+	if ( !AsciiEqual( field, "set_camera_group_z_ofs" ) || text == NULL ) {
+		return false;
+	}
+	char	   *end	   = NULL;
+	const float offset = strtof( text, &end );
+	if ( end == text || *end != '\0' || !( offset >= -4096.0f && offset <= 4096.0f ) ) {
+		return false;
+	}
+	const float magnitude = offset < 0.0f ? -offset : offset;
+	const int milliOffset = int( magnitude * 1000.0f + 0.5f );
+	idStr::snPrintf( line, sizeof( line ), "\tif ( !sys.jkxCameraFollowOffset( %s%d.%03d ) ) { return%s; }\n",
+					 offset < 0.0f ? "-" : "", milliOffset / 1000, milliOffset % 1000, taskBody ? " 0" : "" );
 	return true;
 }
 
@@ -1442,6 +1495,7 @@ static bool WriteIcarusBody( const icarusView_t &script, const char *stem, idFil
 						!FormatBrushSet( script, instruction, fieldName, line, taskBody ) &&
 						!FormatObjective( script, instruction, fieldName, line, taskBody ) &&
 						!FormatLookTarget( script, instruction, fieldName, line, taskBody ) &&
+						!FormatCameraGroupSet( script, instruction, fieldName, line, taskBody ) &&
 						!FormatLoopSound( script, instruction, fieldName, line, taskBody, sound, context ) &&
 						!FormatCinematicSkip( script, instruction, fieldName, line, taskBody ) &&
 						!FormatVideo( script, instruction, fieldName, line, taskBody ) &&
@@ -1583,7 +1637,10 @@ static bool WriteIcarusLinkedScript( const icarusView_t &script, const char *ste
 					   "scriptEvent float jkxCameraCut( string tag );\n"
 					   "scriptEvent float jkxCameraBegin( string tag, float angle );\n"
 					   "scriptEvent float jkxCameraMove( string tag, float seconds );\n"
-					   "scriptEvent float jkxCameraZoom( float angle, float seconds );\n#endif\n"
+					   "scriptEvent float jkxCameraZoom( float angle, float seconds );\n"
+					   "scriptEvent float jkxCameraGroup( entity owner, string group );\n"
+					   "scriptEvent float jkxCameraFollow( string group, float speed, float initialLerp );\n"
+					   "scriptEvent float jkxCameraFollowOffset( float offset );\n#endif\n"
 					   "#ifndef JKX_NATIVE_LOOP_SOUND_EVENT\n#define JKX_NATIVE_LOOP_SOUND_EVENT\n"
 					   "scriptEvent float jkxLoopSound( string sample );\n#endif\n"
 					   "#ifndef JKX_NATIVE_USE_EVENT\n#define JKX_NATIVE_USE_EVENT\n"

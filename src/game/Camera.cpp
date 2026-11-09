@@ -154,6 +154,9 @@ idCameraView::Stop
 =====================
 */
 void idCameraView::Stop( void ) {
+	if ( spawnArgs.GetBool( "jkx_ref_tag" ) ) {
+		ClearJKXFollow( );
+	}
 	if ( g_debugCinematic.GetBool() ) {
 		gameLocal.Printf( "%d: '%s' stop\n", gameLocal.framenum, GetName() );
 	}
@@ -188,7 +191,100 @@ void idCameraView::Event_BlendFOV ( float beginFOV, float endFOV, float blendTim
 idCameraView::Event_GetFOV
 =====================
 */
+static bool FindJKXCameraGroupCenter( const char *group, idVec3 &center ) {
+	center.Zero( );
+	int subjects = 0;
+	for ( idEntity *entity = gameLocal.spawnedEntities.Next( ); entity != NULL; entity = entity->spawnNode.Next( ) ) {
+		if ( idStr::Icmp( entity->spawnArgs.GetString( "jkx_camera_group" ), group ) != 0 ) {
+			continue;
+		}
+		if ( ++subjects > 16 ) {
+			return false;
+		}
+		if ( entity->IsType( idActor::Type ) ) {
+			center += static_cast<idActor *>( entity )->GetEyePosition( );
+		} else {
+			center += entity->GetPhysics( )->GetOrigin( );
+		}
+	}
+	if ( subjects == 0 ) {
+		return false;
+	}
+	center /= float( subjects );
+	return true;
+}
+
+void idCameraView::ClearJKXFollow( ) {
+	spawnArgs.Delete( "jkx_camera_follow_group" );
+	spawnArgs.Delete( "jkx_camera_follow_speed" );
+	spawnArgs.Delete( "jkx_camera_follow_angles" );
+	spawnArgs.Delete( "jkx_camera_follow_time" );
+	spawnArgs.Delete( "jkx_camera_follow_snap" );
+	spawnArgs.Delete( "jkx_camera_follow_z" );
+}
+
+bool idCameraView::StartJKXFollow( const char *group, float speed, bool initialLerp ) {
+	if ( idStr::Icmp( group, "null" ) == 0 || idStr::Icmp( group, "none" ) == 0 ) {
+		ClearJKXFollow( );
+		return true;
+	}
+	idVec3 center;
+	if ( !FindJKXCameraGroupCenter( group, center ) ) {
+		return false;
+	}
+	renderView_t current;
+	GetViewParms( &current );
+	const idAngles angles = current.viewaxis.ToAngles( );
+	ClearJKXFollow( );
+	spawnArgs.Set( "jkx_camera_follow_group", group );
+	spawnArgs.SetFloat( "jkx_camera_follow_speed", speed == 0.0f ? 100.0f : speed );
+	spawnArgs.SetVector( "jkx_camera_follow_angles", idVec3( angles.pitch, angles.yaw, angles.roll ) );
+	spawnArgs.SetInt( "jkx_camera_follow_time", gameLocal.time );
+	spawnArgs.SetBool( "jkx_camera_follow_snap", !initialLerp );
+	return true;
+}
+
+void idCameraView::SetJKXFollowOffset( float offset ) {
+	spawnArgs.SetFloat( "jkx_camera_follow_z", offset );
+}
+
+void idCameraView::ApplyJKXFollow( renderView_t &view ) {
+	const char *group = spawnArgs.GetString( "jkx_camera_follow_group" );
+	if ( group[ 0 ] == '\0' ) {
+		return;
+	}
+	idVec3	   angles  = spawnArgs.GetVector( "jkx_camera_follow_angles" );
+	const int  elapsed = gameLocal.time - spawnArgs.GetInt( "jkx_camera_follow_time" );
+	const bool snap	   = spawnArgs.GetBool( "jkx_camera_follow_snap" );
+	if ( elapsed > 0 || snap ) {
+		idVec3 center;
+		if ( FindJKXCameraGroupCenter( group, center ) ) {
+			center.z += spawnArgs.GetFloat( "jkx_camera_follow_z" );
+			const idVec3 direction = center - view.vieworg;
+			if ( direction.LengthSqr( ) > 0.0f ) {
+				const idAngles desired = direction.ToAngles( );
+				const float	   fraction =
+					snap ? 1.0f
+						 : idMath::ClampFloat( 0.0f, 1.0f,
+											   float( elapsed ) * spawnArgs.GetFloat( "jkx_camera_follow_speed" ) /
+												   10000.0f );
+				for ( int axis = 0; axis < 3; ++axis ) {
+					angles[ axis ] = idMath::AngleNormalize180(
+						angles[ axis ] + fraction * idMath::AngleDelta( desired[ axis ], angles[ axis ] ) );
+				}
+				spawnArgs.SetVector( "jkx_camera_follow_angles", angles );
+				if ( snap ) {
+					spawnArgs.SetBool( "jkx_camera_follow_snap", false );
+				}
+			}
+		}
+		spawnArgs.SetInt( "jkx_camera_follow_time", gameLocal.time );
+	}
+	view.viewaxis = idAngles( angles.x, angles.y, angles.z ).ToMat3( );
+}
+
 void idCameraView::PrepareJKXCut( const idCameraView *previous ) {
+	ClearJKXFollow( );
 	spawnArgs.Delete( "jkx_camera_move_duration" );
 	spawnArgs.Delete( "jkx_camera_move_start" );
 	spawnArgs.Delete( "jkx_camera_move_from" );
@@ -295,9 +391,10 @@ void idCameraView::GetViewParms( renderView_t *view ) {
 	} else {
 		view->viewaxis = ent->GetPhysics()->GetAxis();
 	}
-	
-// RAVEN BEGIN
-// bdube: interpolate fov
+	ApplyJKXFollow( *view );
+
+	// RAVEN BEGIN
+	// bdube: interpolate fov
 	gameLocal.CalcFov( fov.GetCurrentValue( gameLocal.time ), view->fov_x, view->fov_y );
 // RAVEN END
 }
