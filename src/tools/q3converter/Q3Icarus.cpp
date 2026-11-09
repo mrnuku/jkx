@@ -446,7 +446,12 @@ static bool FormatActorSet( const icarusView_t &script, const icarusInstruction_
 		if ( text == NULL ) {
 			return false;
 		}
-		if ( AsciiEqual( field, "set_behavior_state" ) ) {
+		if ( AsciiEqual( field, "set_weapon" ) ) {
+			if ( !AsciiEqual( text, "wp_none" ) ) {
+				return false;
+			}
+			value = 0;
+		} else if ( AsciiEqual( field, "set_behavior_state" ) ) {
 			if ( !AsciiEqual( text, "bs_default" ) ) {
 				return false;
 			}
