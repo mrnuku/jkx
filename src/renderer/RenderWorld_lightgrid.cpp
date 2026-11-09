@@ -2029,6 +2029,10 @@ static void LightGrid_PrintBakeProbeProgress( lightGridBakeProgress_t &progress,
 	}
 
 	progress.lastPrintTime = now;
+	// Baking bypasses the normal frame loop. Service OS messages between
+	// completed probes so the native console can repaint without running game
+	// frames or recursively executing console commands during a capture.
+	Sys_GenerateEvents( );
 
 	const float totalFraction = ( progress.totalValidProbes > 0 )
 		? ( static_cast<float>( progress.globalProcessedProbes ) / static_cast<float>( progress.totalValidProbes ) )

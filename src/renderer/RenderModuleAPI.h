@@ -83,7 +83,8 @@
 //      generated-cache payload the level-load coordinator would discard.
 // 24 - Append-only idRenderSystem BeginGuiRoot preserves compatible HUD
 //      batches without weakening explicit render-target flush barriers.
-#define RENDER_API_VERSION			24
+// 25 - Engine event-pump service for long synchronous offline renderer jobs.
+#define RENDER_API_VERSION			25
 #define RENDER_API_ENTRY_POINT		"GetRenderAPI"
 
 class idSys;
@@ -150,6 +151,8 @@ typedef struct renderModuleServices_s {
 	// the engine opens its XR session on the live context and closes it before
 	// the context goes away (vid_restart, recoverable restarts, shutdown) ---
 	void			( *RendererDeviceEvent )( int event );	// renderDeviceEvent_t
+	// --- version 25: main-thread only; queues input without executing commands ---
+	void ( *GenerateEvents )( void );
 } renderModuleServices_t;
 
 typedef enum {
