@@ -51,7 +51,9 @@ def fixture(second: str = "textures/fixture/cutout", third: str = "TEXTURES/FIXT
         lumps[0] = (lumps[0][:-1] +
                     b'\n{"classname" "target_scriptrunner" "targetname" "fixture_runner" '
                     b'"usescript" "Fixture/runner_ok" "delay" "0.125" "count" "2" "spawnflags" "129"}\n'
-                    b'{"classname" "target_scriptrunner" "usescript" "fixture/a"}\0')
+                    b'{"classname" "target_scriptrunner" "usescript" "fixture/a"}\n'
+                    b'{"classname" "target_relay" "targetname" "fixture_entry" "target" "fixture_runner" '
+                    b'"delay" "0.25" "wait" "-1"}\0')
     shaders = ["textures/fixture/metal", second, third, "textures/absent/nodraw"]
     lumps[1] = b"".join(name.encode().ljust(64, b"\0") + struct.pack("<II", RAVEN_SURF_NODRAW if i == 3 else
                             second_flags if i == 1 and second_flags is not None else
@@ -441,10 +443,13 @@ def main() -> int:
     runner_map = game / "maps/q3convert/q3_bound_runners.map"
     runner_text = runner_map.read_text()
     if (runner_text.count('"classname" "jkx_script_runner"') != 1
+            or runner_text.count('"classname" "jkx_relay"') != 1
+            or 'prepared 1 native JK2 point relays, 0 deferred' not in text
             or 'prepared 1 native JK2 script runners, 1 deferred' not in text
             or any(key not in runner_text for key in ('"jkx_title" "jk2"', '"delay" "0.125"', '"count" "2"',
                                                       '"jkx_inactive" "1"', '"jkx_run_on_activator" "1"',
-                                                      '"jkx_source_targetname" "fixture_runner"'))
+                                                      '"jkx_source_targetname" "fixture_runner"',
+                                                      '"jkx_source_target" "fixture_runner"', '"wait" "-1"'))
             or 'owner.jkxUse( "fixture_target"' not in runner_map.with_suffix(".script").read_text()):
         raise AssertionError("Native runner export lost source identity, policy or callback")
     (scratch / "export.log").write_text(text, encoding="utf-8")
