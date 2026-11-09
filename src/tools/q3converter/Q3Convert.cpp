@@ -2749,6 +2749,89 @@ static bool ExportResolvedSound( assetSet_t &assets, const assetReference_t &ref
 	return true;
 }
 
+static unsigned int RoqU16( const unsigned char *bytes ) {
+	return unsigned( bytes[ 0 ] ) | unsigned( bytes[ 1 ] ) << 8;
+}
+
+static void ExportRoq( const char *base, const char *member, const char *stem ) {
+	assetSet_t		 assets;
+	assetReference_t reference;
+	char			 logical[ 512 ];
+	if ( !idGameDirPolicy::IsPortableSegment( stem ) || !archiveView_t::Normalize( member, logical ) ||
+		 idStr::Cmpn( logical, "video/", 6 ) != 0 || !idStr::CheckExtension( logical, ".roq" ) ||
+		 !OpenSources( base, assets ) || !assets.Find( logical, reference ) ) {
+		common->Warning( "q3Convert: invalid or missing RoQ '%s'", member );
+		return;
+	}
+	idList<unsigned char> bytes;
+	if ( !assets.Read( reference, bytes, 32u * 1024u * 1024u ) || bytes.Num( ) < 8 ) {
+		common->Warning( "q3Convert: could not read bounded RoQ '%s'", logical );
+		return;
+	}
+	const unsigned char *data = bytes.Ptr( );
+	const unsigned int	 rate = RoqU16( data + 6 );
+	if ( RoqU16( data ) != 0x1084 || RoqU16( data + 2 ) != 0xffff || RoqU16( data + 4 ) != 0xffff || rate == 0 ||
+		 rate > 120 ) {
+		common->Warning( "q3Convert: invalid RoQ header '%s'", logical );
+		return;
+	}
+	unsigned int width		 = 0;
+	unsigned int height		 = 0;
+	int			 frames		 = 0;
+	int			 audioChunks = 0;
+	int			 offset		 = 8;
+	while ( offset < bytes.Num( ) ) {
+		if ( bytes.Num( ) - offset < 8 ) {
+			break;
+		}
+		const unsigned char *chunk = data + offset;
+		const unsigned int	 kind  = RoqU16( chunk );
+		const unsigned int	 size  = RoqU16( chunk + 2 ) | RoqU16( chunk + 4 ) << 16;
+		if ( size > unsigned( bytes.Num( ) - offset - 8 ) || size > 65536 ) {
+			break;
+		}
+		if ( kind == 0x1001 && size == 8 && width == 0 ) {
+			width  = RoqU16( chunk + 8 );
+			height = RoqU16( chunk + 10 );
+			if ( width == 0 || height == 0 || width > 2048 || height > 2048 || width % 16 != 0 || height % 16 != 0 ||
+				 RoqU16( chunk + 12 ) != 8 || RoqU16( chunk + 14 ) != 4 ||
+				 uint64_t( width / 16 ) * ( height / 16 ) * 20 + 64 > 32768 ) {
+				break;
+			}
+		} else if ( kind == 0x1011 && width != 0 && size >= 2 ) {
+			++frames;
+		} else if ( ( kind == 0x1020 || kind == 0x1021 ) && size > 0 && ( kind == 0x1020 || size % 2 == 0 ) ) {
+			++audioChunks;
+		} else if ( kind != 0x1002 || width == 0 || size == 0 || size > 2560 ) {
+			break;
+		}
+		offset += 8 + int( size );
+	}
+	if ( offset != bytes.Num( ) || frames == 0 ) {
+		common->Warning( "q3Convert: invalid RoQ chunk stream '%s' at byte %d", logical, offset );
+		return;
+	}
+	const idStr output	= idStr( "video/q3convert/" ) + stem + ".roq";
+	const idStr pending = output + ".pending";
+	if ( fileSystem->ReadFile( output, NULL ) >= 0 || fileSystem->ReadFile( pending, NULL ) >= 0 ) {
+		common->Warning( "q3Convert: RoQ output already exists: %s", output.c_str( ) );
+		return;
+	}
+	bool written;
+	{
+		idFileLocal file( fileSystem->OpenFileWrite( pending ) );
+		written =
+			static_cast<idFile *>( file ) != NULL && file->Write( data, bytes.Num( ) ) == bytes.Num( ) && file->Sync( );
+	}
+	if ( !written || !fileSystem->PromoteFile( pending, output ) ) {
+		fileSystem->RemoveFileChecked( pending );
+		common->Warning( "q3Convert: failed to publish RoQ '%s'", output.c_str( ) );
+		return;
+	}
+	common->Printf( "q3Convert: exported RoQ '%s' -> %s (%ux%u, %d frames, rate %u, %d audio chunks)\n", logical,
+					output.c_str( ), width, height, frames, rate, audioChunks );
+}
+
 static void ExportIcarusSound( const char *base, const char *member, const char *stem ) {
 	if ( !idGameDirPolicy::IsPortableSegment( stem ) ) {
 		common->Warning( "q3Convert: invalid sound output stem" );
@@ -3251,6 +3334,10 @@ static void ProcAreaInfo( const idCmdArgs &args ) {
 }
 
 void Convert_f( const idCmdArgs &args ) {
+	if ( args.Argc( ) == 5 && idStr::Icmp( args.Argv( 1 ), "roq" ) == 0 ) {
+		ExportRoq( args.Argv( 2 ), args.Argv( 3 ), args.Argv( 4 ) );
+		return;
+	}
 	if ( args.Argc( ) == 7 && idStr::Icmp( args.Argv( 1 ), "proc-area" ) == 0 ) {
 		ProcAreaInfo( args );
 		return;
@@ -3363,6 +3450,7 @@ void Convert_f( const idCmdArgs &args ) {
 		common->Printf( "q3Convert extract <OS PK3 path> <logical member> <output stem>\n" );
 		common->Printf( "q3Convert shader-info <OS shader source path>\n" );
 		common->Printf( "q3Convert sound <retail base directory> <logical sample> <output stem>\n" );
+		common->Printf( "q3Convert roq <retail base directory> <video member> <output stem>\n" );
 		common->Printf( "q3Convert skeletal-clip <retail base directory> <GLM member> <GLA member> <output stem> <clip "
 						"name> [root units/sec]\n" );
 		common->Printf( "q3Convert skeletal-anim <retail base directory> <GLM member> <GLA member> <output stem> "
