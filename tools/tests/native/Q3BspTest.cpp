@@ -3,6 +3,7 @@
 #include "src/tools/q3converter/Q3Proc.h"
 #include "src/tools/q3converter/Q3Geometry.h"
 #include "src/tools/q3converter/Q3BespinReceivers.h"
+#include "src/tools/q3converter/Q3BespinGroups.h"
 #include "src/tools/q3converter/Q3TriangleTrace.h"
 #include "src/tools/q3converter/Q3Lwo.h"
 #include "src/tools/q3converter/Q3Md3.h"
@@ -2764,6 +2765,49 @@ static void TestAuthoredLightOverlapVolumes( ) {
 		   "convex overlap exceeded work budget or published a partial result" );
 }
 
+static void TestBespinLightGroups( ) {
+	const char		   text[] = "{\"classname\" \"worldspawn\"}\n"
+								"{\"classname\" \"light\" \"origin\" \"0 0 0\" \"light\" \"16\"}\n"
+								"{\"classname\" \"light\" \"origin\" \"48 0 0\" \"light\" \"16\"}\n"
+								"{\"classname\" \"light\" \"origin\" \"96 0 0\" \"light\" \"16\"}\n";
+	retainedLightSet_t retained;
+	Check( DecodeLightText( text, retained ) && retained.Count( ) == 3,
+		   "grouping fixture did not decode three lights" );
+	bspSettings_t			 limits;
+	bespinLightLayout_t		 layout;
+	bespinLayoutDiagnostic_t diagnostic;
+	uint64_t				 work = limits.maximumReferences;
+	Check( BuildBespinLightGroups( retained, 64, NULL, 0, limits, work, layout, diagnostic ) &&
+			   layout.lights.Num( ) == 2 && layout.sources.Num( ) == 3,
+		   "complete-link grouping changed cluster count" );
+	if ( layout.lights.Num( ) == 2 && layout.sources.Num( ) == 3 ) {
+		const bespinLayoutLight_t &group	 = layout.lights[ 0 ];
+		const bespinLayoutLight_t &singleton = layout.lights[ 1 ];
+		const double			   radius	 = retained.Light( 0 )->nativeRadius;
+		const double			   power	 = 2 * retained.Light( 0 )->timeZeroColor[ 0 ] * radius * radius * radius;
+		Check( group.firstSource == 0 && group.sourceCount == 2 && layout.sources[ 0 ] == 1 &&
+				   layout.sources[ 1 ] == 2 && layout.sources[ 2 ] == 3 && group.emitter[ 0 ] == 24 &&
+				   group.origin[ 0 ] == 24 && group.radius[ 0 ] == radius + 24 &&
+				   fabs( double( group.color[ 0 ] ) * group.radius[ 0 ] * group.radius[ 0 ] * group.radius[ 0 ] -
+						 power ) < power * 1e-6 &&
+				   singleton.firstSource == 2 && singleton.sourceCount == 1 && singleton.origin[ 0 ] == 96 &&
+				   singleton.radius[ 0 ] == radius && singleton.color[ 0 ] == retained.Light( 2 )->timeZeroColor[ 0 ],
+			   "group geometry, source order or integrated energy changed" );
+	}
+	const bool visibility[] = { true, false, true, true, true, true, true, true, true };
+	Check( BuildBespinLightGroups( retained, 64, visibility, 9, limits, work, layout, diagnostic ) &&
+			   layout.lights.Num( ) == 2 && layout.lights[ 0 ].sourceCount == 1 &&
+			   layout.lights[ 1 ].sourceCount == 2 && layout.lights[ 1 ].emitter[ 0 ] == 72,
+		   "grouping admitted a non-mutually visible pair" );
+	Check( BuildBespinLightGroups( retained, 0, NULL, 0, limits, work, layout, diagnostic ) &&
+			   layout.lights.Num( ) == 3,
+		   "zero distance did not preserve the three sources" );
+	work = 1;
+	Check( !BuildBespinLightGroups( retained, 64, NULL, 0, limits, work, layout, diagnostic ) &&
+			   diagnostic.error == BESPIN_LAYOUT_LIMIT && layout.lights.Num( ) == 0,
+		   "failed grouping exposed a partial layout" );
+}
+
 static void TestRetainedLights( ) {
 	const char *text =
 		"{\"classname\" \"worldspawn\" \"ls_2r\" \"a\" \"ls_2g\" \"gm\" \"ls_2b\" \"ma\"}\n"
@@ -4757,6 +4801,7 @@ int main( int argc, char **argv ) {
 	TestTreeAndBudgets( );
 	TestSurfaceGeometry( );
 	TestBespinReceivers( );
+	TestBespinLightGroups( );
 	TestPatchGeometry( );
 	TestSpriteExport( );
 	TestCollisionGeometry( );

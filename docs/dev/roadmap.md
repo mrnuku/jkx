@@ -2812,7 +2812,14 @@ area meshes are outside the current import path.
   interpolated authored normals and source surface IDs. The native fixture
   verifies repeatable positions, eligibility and resource limits. Two Release
   passes over retail Bespin each produced 4,096 samples and consumed 186,713
-  geometry references. These checks do not rank or reshape lights yet.
+  geometry references. The recipe diagnostic also groups nearby lights only
+  when every pair is color-compatible and clear in both directions through
+  opaque BSP brushes. It retains stable source IDs, encloses the contributing
+  volumes and preserves radius-cubed weighted RGB. The native fixture covers
+  blocked pairs, transitive chains, energy and work-limit failure. Release
+  produced 370 candidates without grouping, 368 at 64 units, and 326 at 128
+  units on two runs. Triangle-only occlusion, ranking and radius shaping
+  remain open for this recipe path.
   `q3Convert light-layout-refresh` requires a matching baseline built with
   `bake-only-points`. It validates the original light roles, preserves the
   source MAP bytes, and appends replacements using a separate direct-only
