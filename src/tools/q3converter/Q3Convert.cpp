@@ -1895,7 +1895,53 @@ static void IcarusMapInfo( const char *base, const char *member ) {
 					member, roots, decoded, static_cast<unsigned long long>( blocks ), missing, invalid, dynamicRuns );
 }
 
+static void IcarusTranslate( const char *base, const char *member, const char *stem ) {
+	if ( !idGameDirPolicy::IsPortableSegment( stem ) ) {
+		common->Warning( "q3Convert: invalid ICARUS output stem" );
+		return;
+	}
+	assetSet_t			  assets;
+	assetReference_t	  reference;
+	idList<unsigned char> bytes;
+	if ( !OpenSources( base, assets ) || !assets.Find( member, reference ) ||
+		 !assets.Read( reference, bytes, icarusView_t::MAX_BYTES ) ) {
+		common->Warning( "q3Convert: cannot read ICARUS archive member '%s'", member );
+		return;
+	}
+	icarusView_t view;
+	if ( !view.Open( bytes.Ptr( ), bytes.Num( ) ) ) {
+		common->Warning( "q3Convert: invalid ICARUS '%s' (error %d at byte %d)", reference.name, int( view.Error( ) ),
+						 view.ErrorOffset( ) );
+		return;
+	}
+	const idStr output	= idStr( "script/q3convert/" ) + stem + ".script";
+	const idStr pending = output + ".pending";
+	if ( fileSystem->ReadFile( output, NULL ) >= 0 || fileSystem->ReadFile( pending, NULL ) >= 0 ) {
+		common->Warning( "q3Convert: ICARUS output already exists: %s", output.c_str( ) );
+		return;
+	}
+	bool				success;
+	icarusTranslation_t result;
+	{
+		idFileLocal file( fileSystem->OpenFileWrite( pending ) );
+		success =
+			static_cast<idFile *>( file ) != NULL && WriteIcarusScript( view, stem, *file, result ) && file->Sync( );
+	}
+	if ( !success || !fileSystem->PromoteFile( pending, output ) ) {
+		fileSystem->RemoveFileChecked( pending );
+		common->Warning( "q3Convert: ICARUS translation failed for '%s' (opcode %u at byte %d)", reference.name,
+						 result.opcode, result.offset );
+		return;
+	}
+	common->Printf( "q3Convert: translated ICARUS '%s': %d instructions -> %s\n", reference.name, result.instructions,
+					output.c_str( ) );
+}
+
 void Convert_f( const idCmdArgs &args ) {
+	if ( args.Argc( ) == 5 && idStr::Icmp( args.Argv( 1 ), "icarus-translate" ) == 0 ) {
+		IcarusTranslate( args.Argv( 2 ), args.Argv( 3 ), args.Argv( 4 ) );
+		return;
+	}
 	if ( args.Argc( ) == 4 && idStr::Icmp( args.Argv( 1 ), "icarus-map-info" ) == 0 ) {
 		IcarusMapInfo( args.Argv( 2 ), args.Argv( 3 ) );
 		return;
@@ -1939,6 +1985,7 @@ void Convert_f( const idCmdArgs &args ) {
 		common->Printf( "q3Convert shader-info <OS shader source path>\n" );
 		common->Printf( "q3Convert icarus-map-info <retail base directory> <logical BSP member>\n" );
 		common->Printf( "q3Convert icarus-info <retail base directory> <logical IBI member>\n" );
+		common->Printf( "q3Convert icarus-translate <retail base directory> <logical IBI member> <output stem>\n" );
 		common->Printf( "q3Convert lights-info <OS BSP path>\n" );
 		common->Printf( "q3Convert fog-info <OS BSP path> <fog index>\n" );
 		common->Printf(

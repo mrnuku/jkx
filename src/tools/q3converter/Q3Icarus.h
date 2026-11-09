@@ -3,6 +3,8 @@
 
 #include "Q3Bsp.h"
 
+class idFile;
+
 namespace q3converter {
 
 enum icarusError_t {
@@ -38,6 +40,7 @@ public:
 	int ErrorOffset( ) const;
 	int Count( ) const;
 	bool ReadInstruction( int offset, icarusInstruction_t &out ) const;
+	bool ReadMember( const icarusInstruction_t &instruction, int index, icarusMember_t &out ) const;
 	const char *LiteralDependency( const icarusInstruction_t &instruction ) const;
 
 private:
@@ -49,5 +52,15 @@ private:
 	icarusError_t		 error		 = ICARUS_BAD_HEADER;
 	int					 errorOffset = 0;
 };
+
+struct icarusTranslation_t {
+	int		 offset		  = -1;
+	uint32_t opcode		  = 0;
+	int		 instructions = 0;
+	bool	 writeFailed  = false;
+};
+
+// Emits one native SDK function for a supported straight-line script.
+bool WriteIcarusScript( const icarusView_t &script, const char *stem, idFile &file, icarusTranslation_t &result );
 } // namespace q3converter
 #endif
