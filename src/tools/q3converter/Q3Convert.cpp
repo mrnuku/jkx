@@ -1270,8 +1270,6 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 			runner.actorKind = MAP_ACTOR_STORMTROOPER;
 			runners.entries.Append( runner );
 			++shuttleGuardCount;
-			common->Warning( "q3Convert: shuttle guard %d anger/death callbacks deferred (kejim_post/attack_kyle2)",
-							 index );
 			continue;
 		}
 		if ( jan || cockpitKyle ) {
@@ -1719,6 +1717,52 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 		runner.runOnActivator = ( int( flags ) & 1 ) != 0;
 		idStr::Copynz( runner.sourceScript, path.c_str( ), sizeof( runner.sourceScript ) );
 		runners.entries.Append( runner );
+	}
+	if ( shuttleGuardCount != 0 ) {
+		const char *guardScript		= "scripts/kejim_post/attack_kyle2.ibi";
+		bool		haveAngerRunner = false;
+		for ( int i = 0; i < runners.entries.Num( ); ++i ) {
+			const mapScriptRunner_t &entry = runners.entries[ i ];
+			if ( idStr::Icmp( entry.targetName, "run_anger_shuttle" ) == 0 &&
+				 idStr::Icmp( entry.sourceScript, "scripts/kejim_post/anger_shuttle.ibi" ) == 0 && entry.count == 1 ) {
+				haveAngerRunner = true;
+				break;
+			}
+		}
+		assetReference_t	reference;
+		icarusView_t		view;
+		icarusInstruction_t remove;
+		icarusInstruction_t use;
+		icarusMember_t		removedTarget;
+		icarusMember_t		usedTarget;
+		icarusTranslation_t result;
+		translated.Clear( false );
+		if ( haveAngerRunner && assets.Find( guardScript, reference ) && assets.Read( reference, bytes, 1024u ) &&
+			 view.Open( bytes.Ptr( ), bytes.Num( ) ) && view.Count( ) == 2 &&
+			 view.ReadInstruction( icarusView_t::FIRST_INSTRUCTION, remove ) && remove.opcode == 34 &&
+			 view.ReadMember( remove, 0, removedTarget ) && removedTarget.Text( ) != NULL &&
+			 idStr::Icmp( removedTarget.Text( ), "run_start_level" ) == 0 &&
+			 view.ReadInstruction( remove.nextOffset, use ) && use.opcode == 30 &&
+			 view.ReadMember( use, 0, usedTarget ) && usedTarget.Text( ) != NULL &&
+			 idStr::Icmp( usedTarget.Text( ), "run_anger_shuttle" ) == 0 &&
+			 WriteIcarusScript( view, "shuttle_guard_callback", &translated, result ) ) {
+			const uint64_t scriptWork = uint64_t( bytes.Num( ) ) * 3;
+			const int	   length	  = translated.Length( );
+			if ( scriptWork > work || length > RUNNER_SCRIPT_LIMIT - runners.script.Length( ) ||
+				 runners.script.Write( translated.GetDataPtr( ), length ) != length ) {
+				return false;
+			}
+			work -= scriptWork;
+			for ( int i = 0; i < runners.entries.Num( ); ++i ) {
+				mapScriptRunner_t &entry = runners.entries[ i ];
+				if ( entry.actorKind == MAP_ACTOR_STORMTROOPER ) {
+					idStr::Copynz( entry.sourceScript, guardScript, sizeof( entry.sourceScript ) );
+				}
+			}
+		} else {
+			common->Warning(
+				"q3Convert: shuttle guard anger/death callbacks deferred (incomplete anger_shuttle closure)" );
+		}
 	}
 	common->Printf( "q3Convert: prepared %d native JK2 script runners, %d deferred\n",
 					runners.entries.Num( ) - relayCount - triggerCount - usableCount - navGoalCount - janCount -
