@@ -61,6 +61,8 @@ struct mapScriptRunner_t {
 	float navGoalRadius;
 	bool  navGoalSolidOK;
 	int	  usableModel;
+	bool  shaderFrames;
+	int	  shaderEndFrame;
 	bool  slidingDoor;
 	bool  breakable;
 	bool  breakableHeavy;

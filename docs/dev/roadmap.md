@@ -1936,15 +1936,21 @@ profiles where appropriate; no wholesale merge or unmeasured lighting reset.
   Release run applied heavy damage through the diagnostic damage command.
   Jan reached (723.8, -393.89, -7.75), enabled the upper lift trigger and
   wrote Checkpoint0. The probe seeded base_alerted because startup entity
-  124 still defers at SET_SHADER_ANIM (byte 3560). The block_platform alias
+  124 was deferred. The block_platform alias
   is absent from the retail entity lump. Normal turret damage, startup
   activation and companion riding remain open.
   Converted animation stages now support per-entity frame selection alongside
   their automatic clock. The Release renderer fixture verified 75 manual
   stage evaluations across looping, frozen, one-shot and diffuse materials.
   The retail startup commands address gen_pipe (source usable 116), whose
-  coolant stage uses a two-frame animMap. Binding its script-only alias,
-  initial frame range and native ICARUS events remains open.
+  coolant stage uses a two-frame animMap. Converted usable brushes now retain
+  script-only aliases and the authored end frame. The Release scene fixture
+  reached a script-only usable through AFFECT, switched its shader to automatic
+  mode and clamped the requested frame to its authored limit. Both retail
+  generator callbacks translated. The retail campaign preparation now reports
+  14 prepared runners and 70 deferred. Startup entity 124 still defers at
+  SET_IGNOREALERTS (byte 2133). The player start's level_start output also
+  needs to be wired before retail startup can run through normal gameplay.
   A fresh Post export with jk2-runners compiled with shadowOpt 1 and
   bound both retail lift trigger scripts. In an isolated Release smoke,
   Kyle was positioned at (728, -480, 4) on the platform and the test

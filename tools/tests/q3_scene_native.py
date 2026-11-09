@@ -65,6 +65,7 @@ def fixture(second: str = "textures/fixture/cutout", third: str = "TEXTURES/FIXT
                     b'"spawnflags" "7" "angle" "270" "usescript" "fixture/counter" "target" "panel"}\n'
                     b'{"classname" "func_usable" "model" "*1" "targetname" "panel"}\n'
                     b'{"classname" "func_usable" "model" "*1" "targetname" "panel" "spawnflags" "1"}\n'
+                    b'{"classname" "func_usable" "model" "*1" "script_targetname" "fixture_pipe" "endframe" "2"}\n'
                     b'{"classname" "target_scriptrunner" "targetname" "door_opening" "usescript" "fixture/door_opening"}\n'
                     b'{"classname" "target_scriptrunner" "targetname" "door_opened" "usescript" "fixture/door_opened"}\n'
                     b'{"classname" "target_scriptrunner" "targetname" "door_closed" "usescript" "fixture/door_closed"}\n'
@@ -311,8 +312,14 @@ def main() -> int:
             end = struct.pack("<IIB", 25, 0, 0)
             return get + test + then + end + struct.pack("<IIB", 39, 0, 0) + otherwise + end
 
+        pipe_affect = (struct.pack("<IIB", 19, 2, 0) + string_block(19, "fixture_pipe")[9:]
+                       + struct.pack("<IIf", 6, 4, 56))
+        pipe_frame = (struct.pack("<IIB", 26, 2, 0) + string_block(26, "SET_ANIMFRAME")[9:]
+                      + struct.pack("<IIf", 6, 4, 3))
         archive.writestr("scripts/fixture/breakable_done.ibi", b"IBI\0" + struct.pack("<f", 1.57) +
-                         string_block(29, "JKX_HEAVY_BREAKABLE_TARGET"))
+                         string_block(29, "JKX_HEAVY_BREAKABLE_TARGET") + pipe_affect +
+                         string_block(26, "SET_SHADER_ANIM", "false") + pipe_frame +
+                         struct.pack("<IIB", 25, 0, 0))
         message = b"counter fixture\0"
         archive.writestr("scripts/fixture/counter.ibi", b"IBI\0" + struct.pack("<f", 1.57) +
                          struct.pack("<IIBIIf", 43, 2, 0, 6, 4, 6)
@@ -588,7 +595,10 @@ def main() -> int:
         raise AssertionError("Native trigger lost its inline model, callback or authored touch conditions")
     usable = re.findall(r'"name" "q3_usable_(\d+)"\n"clipmodel" "q3_usable_clip_\1"\n"model" "[^"]+_b1\.lwo"'
                         r'\n"solid" "1"\n"hide" "([01])"', runner_text)
-    if len(usable) != 2 or {state for _, state in usable} != {"0", "1"}:
+    pipe = re.search(r'"name" "(q3_usable_\d+)"([^}]*"jkx_source_script_targetname" "fixture_pipe"[^}]*)}', runner_text)
+    if pipe is None or '"jkx_anim_end" "2"' not in pipe[2] or '"shaderParm8" "1"' not in pipe[2]:
+        raise AssertionError("The script-only usable lost its shader frame state")
+    if len(usable) != 3 or {state for _, state in usable} != {"0", "1"}:
         raise AssertionError("The paired usable brush states did not share a native render model")
     if not (game / "models/q3convert/q3_bound_runners_b1.lwo").is_file():
         raise AssertionError("The usable brush render asset is missing")
@@ -885,7 +895,14 @@ void main() {{
     if (!visible.isHidden() && hidden.isHidden() && door.getKey("locked") == "2") {{
         sys.println("JKX_USABLE_INITIAL");
     }}
+    entity pipe = sys.getEntity("{pipe[1]}");
+    if (pipe.getShaderParm(8) == 1 && pipe.getShaderParm(9) == 0) {{
+        sys.println("JKX_PIPE_INITIAL_FRAME");
+    }}
     sys.wait(1);
+    if (pipe.getShaderParm(8) == 0 && pipe.getShaderParm(9) == 2) {{
+        sys.println("JKX_PIPE_AUTHORED_FRAME");
+    }}
     if (visible.isHidden() && !hidden.isHidden() && door.getKey("locked") == "0" && door.getOrigin() == closed) {{
         sys.println("JKX_SWITCH_TOGGLED_AND_UNLOCKED");
     }}
@@ -970,6 +987,8 @@ void main() {{
     break_events = ("JKX_HEAVY_BREAKABLE_HIT", "JKX_HEAVY_BREAKABLE_TARGET")
     if [line for line in lines if line in break_events] != list(break_events):
         raise AssertionError("Heavy breakable accepted ordinary damage or fired its target more than once")
+    if not {"JKX_PIPE_INITIAL_FRAME", "JKX_PIPE_AUTHORED_FRAME"}.issubset(lines):
+        raise AssertionError("The authored callback did not update and clamp the pipe's shader frame")
     if (lines.count("counter fixture") != 1 or "JKX_TRIGGER_CORRECT_FACING" not in lines
             or lines.index("counter fixture") < lines.index("JKX_TRIGGER_CORRECT_FACING")):
         raise AssertionError("The compiled trigger did not reject wrong facing or dispatch its callback once")

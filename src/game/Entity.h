@@ -629,6 +629,7 @@ protected:
 	void Event_JKXUse( const char *target, const char *source );
 	void Event_JKXRemove( const char *target, const char *source );
 	void Event_JKXSetActorUnsupported( const char *field, float value );
+	void Event_JKXSetBrushFrame( int setMode, float value );
 	void Event_JKXNavGoalUnsupported( const char *goalName );
 	void Event_JKXFloatVar( const char *name, int operation, float value );
 	void Event_JKXGetFloatVar( const char *name );

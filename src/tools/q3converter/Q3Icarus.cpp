@@ -438,6 +438,43 @@ static bool FormatActorSet( const icarusView_t &script, const icarusInstruction_
 	return true;
 }
 
+static bool FormatBrushFrameSet( const icarusView_t &script, const icarusInstruction_t &instruction, const char *field,
+								 char ( &line )[ 384 ], bool taskBody ) {
+	if ( field == NULL || instruction.memberCount != 2 ) {
+		return false;
+	}
+	const bool setMode = AsciiEqual( field, "set_shader_anim" );
+	if ( !setMode && !AsciiEqual( field, "set_animframe" ) ) {
+		return false;
+	}
+	icarusMember_t operand;
+	if ( !script.ReadMember( instruction, 1, operand ) ) {
+		return false;
+	}
+	int value;
+	if ( setMode ) {
+		const char *text = operand.Text( );
+		if ( text == NULL || ( !AsciiEqual( text, "true" ) && !AsciiEqual( text, "false" ) ) ) {
+			return false;
+		}
+		value = AsciiEqual( text, "true" ) ? 1 : 0;
+	} else {
+		if ( operand.type != 6 ) {
+			return false;
+		}
+		const uint32_t bits = ReadU32( operand.data );
+		float		   authored;
+		memcpy( &authored, &bits, sizeof( authored ) );
+		if ( !( authored >= 0 && authored <= 65535 ) ) {
+			return false;
+		}
+		value = int( authored );
+	}
+	idStr::snPrintf( line, sizeof( line ), "\tif ( !owner.jkxSetBrushFrame( %d, %d ) ) { return%s; }\n",
+					 setMode ? 1 : 0, value, taskBody ? " 0" : "" );
+	return true;
+}
+
 static bool FormatFloatCondition( const icarusView_t &script, const icarusInstruction_t &instruction,
 								  char ( &line )[ 384 ], bool							 taskBody ) {
 	icarusMember_t args[ 5 ];
@@ -604,6 +641,7 @@ static bool WriteIcarusBody( const icarusView_t &script, const char *stem, idFil
 								 "\tif ( !jkxIcarusWaitForNavGoal( owner, \"%s\" ) ) { return%s; }\n", goal.Text( ),
 								 taskBody ? " 0" : "" );
 			} else if ( !FormatActorSet( script, instruction, fieldName, line, taskBody ) &&
+						!FormatBrushFrameSet( script, instruction, fieldName, line, taskBody ) &&
 						!FormatFloatVariable( script, instruction, line, taskBody ) ) {
 				return false;
 			}
@@ -688,7 +726,9 @@ bool WriteIcarusScript( const icarusView_t &script, const char *stem, idFile *fi
 					   "scriptEvent float jkxGetFloatVar( string name );\n"
 					   "scriptEvent float jkxTestFloatVar( string name, float comparison, float value );\n#endif\n"
 					   "#ifndef JKX_NATIVE_ACTOR_SET_EVENT\n#define JKX_NATIVE_ACTOR_SET_EVENT\n"
-					   "scriptEvent float jkxSetActor( string field, float value );\n#endif\n",
+					   "scriptEvent float jkxSetActor( string field, float value );\n#endif\n"
+					   "#ifndef JKX_NATIVE_BRUSH_FRAME_EVENT\n#define JKX_NATIVE_BRUSH_FRAME_EVENT\n"
+					   "scriptEvent float jkxSetBrushFrame( float setMode, float value );\n#endif\n",
 					   result ) ) {
 		return false;
 	}
