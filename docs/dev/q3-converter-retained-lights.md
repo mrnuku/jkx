@@ -173,5 +173,24 @@ the visual result with the subgroup disabled.
 The Windows Release OpenGL build and native classification fixture pass,
 and an isolated renderer launch confirmed all three registered defaults.
 In-scene toggle comparisons and grid output comparisons remain unverified.
-Historical side-plane containment, attenuation calibration and in-game
-validation remain open.
+For native area side fitting, export a baseline scene and compile it with
+dmap. Repeat conversion with the same output stem and geometry settings in
+a separate writable profile, appending
+`trim-area-sides <OS PROC path> <map geometry CRC>`. Use the decimal checksum
+from the PROC header. The converter checks the staged native map against that
+checksum before publishing the output. Authored world areaportals use the
+thinnest opposing cap pair and the stock visportal and nodraw materials.
+In the isolated Kejim Post Release compile with `shadowOpt 1`, 24 authored
+portal brushes produced 15 render areas and 23 inter-area portals. The same
+scene before portal export compiled to two disconnected areas and zero
+inter-area portals. The second export accepted PROC checksum `2196903237`
+and preserved all 301 retained lights and 403 surface projectors. Existing
+depth fitting shortened 17 spotlights, including two tilted caps. The
+side-only pass changed zero lights, so this run establishes the two-pass
+export path without qualifying retail side trimming or lighting quality.
+
+The shared side fitter keeps the emitter and existing depth caps fixed. It
+tries an asymmetric aperture inside the owning render area and retains the
+original aperture when the central beam cannot fit. The historical transverse
+ray fitting method, attenuation calibration and in-game validation remain
+open.

@@ -2232,8 +2232,12 @@ profiles where appropriate; no wholesale merge or unmeasured lighting reset.
   grid probe captures.
   World scene export can opt into largest-first overlap grouping for static
   point lights. Projected-volume overlap remains open.
-  Switch behavior, additional emitters, projector side trimming and grids remain open. See
-  [retained-light evidence](q3-converter-retained-lights.md).
+  Native scene export emits authored world areaportal brushes for dmap.
+  Opt-in side fitting uses the matching native PROC to constrain both
+  spotlight and surface projector apertures. The Release fixture verifies
+  asymmetric fitting and rejection of stale geometry. Switch behavior,
+  additional emitters, retail visual qualification and grids remain open.
+  See [retained-light evidence](q3-converter-retained-lights.md).
   Stage-less authored sky cubes now export through bounded JPEG/TGA decoding to
   native Q4 camera cubemaps, with face provenance and explicit fallback/failure
   handling. Original pixel/export/compiler fixtures and the real Kejim sky upload
