@@ -613,13 +613,43 @@ bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, cons
 		out.Text( "// source brush " );
 		out.Integer( hull.sourceBrush );
 		out.Text( "\n" );
+		int portalCap = -1;
 		if ( hull.areaPortal ) {
 			++report.sourceAreaPortals;
-			out.Text( "// source area portal: native portal reconstruction pending\n" );
-			continue;
+			if ( modelIndex != 0 ) {
+				continue;
+			}
+			float thickness = 1e30f;
+			for ( int a = 0; a < hull.sides.Num( ); ++a ) {
+				if ( !Poll( settings, report ) ) {
+					return false;
+				}
+				const bspPlane_t &first = hull.sides[ a ].plane;
+				for ( int b = a + 1; b < hull.sides.Num( ); ++b ) {
+					if ( report.references >= settings.geometry.limits.maximumReferences ) {
+						report.error		  = MAP_GEOMETRY_ERROR;
+						report.geometry.error = GEOMETRY_WORK_LIMIT;
+						return false;
+					}
+					++report.references;
+					const bspPlane_t &second = hull.sides[ b ].plane;
+					const float dot = first.normal[ 0 ] * second.normal[ 0 ] + first.normal[ 1 ] * second.normal[ 1 ] +
+									  first.normal[ 2 ] * second.normal[ 2 ];
+					const float width = first.distance + second.distance;
+					if ( dot < -0.99999f && width > 0.01f && width < thickness ) {
+						portalCap = a;
+						thickness = width;
+					}
+				}
+			}
+			if ( portalCap < 0 ) {
+				report.error				= MAP_STRUCTURAL_ERROR;
+				report.geometry.sourceIndex = hull.sourceBrush;
+				return false;
+			}
 		}
 		const int mask = FilterMask( hull.policy );
-		if ( mask == 0 ) {
+		if ( portalCap < 0 && mask == 0 ) {
 			++report.nonCollisionBrushes;
 			out.Text( "// non-collision source brush: no blocking proxy\n" );
 			continue;
@@ -647,13 +677,20 @@ bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, cons
 				settings.surfaceSource != NULL
 					? NativeSurfaceKey( NativeRavenSurface( hull.sides[ sideIndex ].shader.surfaceFlags ) )
 					: 0;
-			Material( out, settings, kind, profile );
+			if ( portalCap >= 0 ) {
+				out.Text( sideIndex == portalCap ? "textures/editor/visportal" : "textures/common/nodraw" );
+			} else {
+				Material( out, settings, kind, profile );
+			}
 			out.Text( "\"\n" );
 			if ( report.error != MAP_OK ) {
 				return false;
 			}
 		}
 		out.Text( "}\n}\n" );
+		if ( portalCap >= 0 ) {
+			continue;
+		}
 		++report.brushes;
 		if ( kind == -2 ) {
 			++report.opaqueBrushes;
