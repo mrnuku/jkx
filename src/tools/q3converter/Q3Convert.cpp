@@ -1465,6 +1465,7 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 		const bool			  door	  = classname != NULL && entities.Equal( *classname, "func_door" );
 		const bool			  breakable = classname != NULL && entities.Equal( *classname, "func_breakable" );
 		const int			  doorCrusher = 4;
+		const int			  doorToggle  = 8;
 		const int			  doorLocked  = 16;
 		const bool			  relay		  = activate || deactivate || counter || checkpoint ||
 											( classname != NULL && entities.Equal( *classname, "target_relay" ) );
@@ -2405,8 +2406,8 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 				usable && index == 234 && flags == 64 && entities.Find( index, "target" ) != NULL;
 			const int usableFlags = generatorSwitch ? 64 : 1; // Raven PLAYER_USE or STARTOFF.
 			char modelName[ 32 ];
-			if ( ( int( flags ) &
-				   ~( door ? doorCrusher | doorLocked : ( breakable ? breakableFlags : usableFlags ) ) ) != 0 ||
+			if ( ( int( flags ) & ~( door ? doorCrusher | doorLocked | doorToggle
+										  : ( breakable ? breakableFlags : usableFlags ) ) ) != 0 ||
 				 ( frameStatic && flags != 0 ) || ( !usable && callback[ 0 ] != '\0' ) ||
 				 ( usable && !generatorSwitch && runner.targetName[ 0 ] == '\0' &&
 				   runner.scriptTargetName[ 0 ] == '\0' ) ||
@@ -2558,6 +2559,7 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 				runner.slidingDoor = true;
 				runner.doorLocked  = ( int( flags ) & doorLocked ) != 0;
 				runner.doorCrusher = ( int( flags ) & doorCrusher ) != 0;
+				runner.doorToggle  = ( int( flags ) & doorToggle ) != 0;
 				if ( runner.wait == 0 ) {
 					runner.wait = 2;
 				}

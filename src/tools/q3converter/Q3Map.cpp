@@ -1459,7 +1459,11 @@ bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, cons
 				out.Text( "\"\n\"damage\" \"" );
 				out.Scalar( runner.doorDamage );
 				out.Text( "\"\n\"wait\" \"" );
-				out.Scalar( runner.wait );
+				// The native toggle holds at its endpoint. A wait of -1 would also block manual closing.
+				out.Scalar( runner.doorToggle ? 0 : runner.wait );
+				if ( runner.doorToggle ) {
+					out.Text( "\"\n\"toggle\" \"1" );
+				}
 				out.Text( "\"\n\"locked\" \"" );
 				out.Text( runner.doorLocked ? "2" : "0" );
 				if ( runner.doorCrusher ) {

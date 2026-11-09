@@ -155,6 +155,7 @@ struct mapScriptRunner_t {
 	char			 breakableSound[ 128 ];
 	bool  doorLocked;
 	bool  doorCrusher;
+	bool				 doorToggle;
 	char				 doorTeam[ 32 ];
 	bool				 doorTeamMember;
 	float doorDirection;
