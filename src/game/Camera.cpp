@@ -189,12 +189,25 @@ idCameraView::Event_GetFOV
 =====================
 */
 void idCameraView::PrepareJKXCut( const idCameraView *previous ) {
+	spawnArgs.Delete( "jkx_camera_move_duration" );
+	spawnArgs.Delete( "jkx_camera_move_start" );
+	spawnArgs.Delete( "jkx_camera_move_from" );
+	spawnArgs.Delete( "jkx_camera_move_to" );
 	if ( previous != NULL ) {
 		fov = previous->fov;
 	} else {
 		const float angle = spawnArgs.GetFloat( "fov", "90" );
 		fov.Init( gameLocal.time, 0, angle, angle );
 	}
+}
+
+void idCameraView::StartJKXMove( const idVec3 &destination, int duration ) {
+	renderView_t view;
+	GetViewParms( &view );
+	spawnArgs.SetVector( "jkx_camera_move_from", view.vieworg );
+	spawnArgs.SetVector( "jkx_camera_move_to", destination );
+	spawnArgs.SetInt( "jkx_camera_move_start", gameLocal.time );
+	spawnArgs.SetInt( "jkx_camera_move_duration", duration );
 }
 
 void idCameraView::SetJKXZoom( float angle, float seconds ) {
@@ -264,6 +277,15 @@ void idCameraView::GetViewParms( renderView_t *view ) {
 	}
 
 	view->vieworg = ent->GetPhysics()->GetOrigin();
+	if ( spawnArgs.GetBool( "jkx_ref_tag" ) ) {
+		const int duration = spawnArgs.GetInt( "jkx_camera_move_duration" );
+		if ( duration > 0 ) {
+			const idVec3 from	 = spawnArgs.GetVector( "jkx_camera_move_from" );
+			const idVec3 to		 = spawnArgs.GetVector( "jkx_camera_move_to" );
+			const int	 elapsed = gameLocal.time - spawnArgs.GetInt( "jkx_camera_move_start" );
+			view->vieworg.Lerp( from, to, idMath::ClampFloat( 0, 1, float( elapsed ) / duration ) );
+		}
+	}
 	if ( attachedView ) {
 		dir = attachedView->GetPhysics()->GetOrigin() - view->vieworg;
 		dir.Normalize();
