@@ -64,6 +64,7 @@ bool ReadGLABone( const unsigned char *record, glaBone_t &out ) {
 
 bool glaView_t::Open( const unsigned char *data, int length, const bspSettings_t &limits ) {
 	bytes = NULL;
+	defaultSkeleton = false;
 	if ( data == NULL || length < int( GLA_HEADER ) || ReadSkeletalU32( data ) != 0x41474c32 ||
 		 ReadSkeletalU32( data + 4 ) != 6 || ReadSkeletalU32( data + 96 ) != uint32_t( length ) ||
 		 !std::isfinite( ReadSkeletalFloat( data + 72 ) ) ) {
@@ -162,20 +163,52 @@ bool glaView_t::Open( const unsigned char *data, int length, const bspSettings_t
 	return true;
 }
 
+bool glaView_t::OpenDefault( const bspSettings_t &limits ) {
+	bytes			= NULL;
+	defaultSkeleton = limits.memoryLimit >= sizeof( *this ) && limits.maximumReferences >= 1 &&
+					  ( limits.cancelled == NULL || !limits.cancelled( limits.context ) );
+	return defaultSkeleton;
+}
+
+bool glaView_t::IsDefault( ) const {
+	return defaultSkeleton;
+}
+
 int glaView_t::BoneCount( ) const {
-	return bytes != NULL ? bones : 0;
+	return defaultSkeleton ? 1 : ( bytes != NULL ? bones : 0 );
 }
 
 int glaView_t::FrameCount( ) const {
-	return bytes != NULL ? frames : 0;
+	return defaultSkeleton ? 1 : ( bytes != NULL ? frames : 0 );
 }
 
 bool glaView_t::ReadBone( int bone, glaBone_t &out ) const {
-	return bone >= 0 && bone < BoneCount( ) && ReadGLABone( bytes + boneOffsets[ bone ], out );
+	if ( bone < 0 || bone >= BoneCount( ) ) {
+		return false;
+	}
+	if ( !defaultSkeleton ) {
+		return ReadGLABone( bytes + boneOffsets[ bone ], out );
+	}
+	out = glaBone_t( );
+	memcpy( out.name, "ModView internal default", sizeof( "ModView internal default" ) );
+	out.parent = -1;
+	for ( int axis = 0; axis < 3; ++axis ) {
+		out.bind[ axis ][ axis ]		= 1.0f;
+		out.inverseBind[ axis ][ axis ] = 1.0f;
+	}
+	return true;
 }
 
 bool glaView_t::ReadLocalPose( int frame, int bone, glaPose_t &out ) const {
-	return frame >= 0 && frame < FrameCount( ) && bone >= 0 && bone < BoneCount( ) && ReadPose( frame, bone, out );
+	if ( frame < 0 || frame >= FrameCount( ) || bone < 0 || bone >= BoneCount( ) ) {
+		return false;
+	}
+	if ( !defaultSkeleton ) {
+		return ReadPose( frame, bone, out );
+	}
+	out				  = glaPose_t( );
+	out.rotation[ 0 ] = 1.0f;
+	return true;
 }
 
 bool glaView_t::ReadPose( int frame, int bone, glaPose_t &out ) const {
@@ -298,6 +331,7 @@ bool glmView_t::Open( const unsigned char *data, int length, const glaView_t &sk
 	if ( data == NULL || length < int( GLM_HEADER ) || ReadSkeletalU32( data ) != 0x4d474c32 ||
 		 ReadSkeletalU32( data + 4 ) != 6 || ReadSkeletalU32( data + 160 ) != uint32_t( length ) ||
 		 !GLMString( data + 72, false ) || skeleton.BoneCount( ) == 0 ||
+		 ( strcmp( reinterpret_cast<const char *>( data + 72 ), "*default" ) == 0 ) != skeleton.IsDefault( ) ||
 		 uint64_t( length ) + sizeof( *this ) + MAX_SURFACES * sizeof( uint32_t ) * 3 > limits.memoryLimit ) {
 		return false;
 	}

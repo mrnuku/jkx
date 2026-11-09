@@ -1715,6 +1715,33 @@ static void TestGlmView( const glaView_t &skeleton ) {
 	PutInt( surface + 172, 0 );
 	PutInt( surface + 40 + 24, 1 );
 	Check( !view.Open( data, sizeof( data ), skeleton ), "GLM packed weight accepted an absent reference" );
+	PutInt( surface + 40 + 24, 0 );
+	glaView_t rigidSkeleton;
+	glaBone_t root;
+	glaPose_t pose;
+	Check( rigidSkeleton.OpenDefault( ) && rigidSkeleton.BoneCount( ) == 1 && rigidSkeleton.FrameCount( ) == 1 &&
+			   rigidSkeleton.ReadBone( 0, root ) && root.parent == -1 && root.bind[ 0 ][ 0 ] == 1.0f &&
+			   root.inverseBind[ 2 ][ 2 ] == 1.0f && rigidSkeleton.ReadLocalPose( 0, 0, pose ) &&
+			   pose.rotation[ 0 ] == 1.0f && pose.translation[ 2 ] == 0.0f &&
+			   !rigidSkeleton.ReadLocalPose( 1, 0, pose ),
+		   "built-in GLA did not expose one identity root and frame" );
+	Check( !view.Open( data, sizeof( data ), rigidSkeleton ), "built-in GLA paired with an external-bank GLM" );
+	memset( data + 72, 0, 64 );
+	memcpy( data + 72, "*default", sizeof( "*default" ) );
+	Check( !view.Open( data, sizeof( data ), skeleton ), "external GLA paired with a built-in-bank GLM" );
+	testFile_t rigid;
+	Check( view.Open( data, sizeof( data ), rigidSkeleton ) && WriteMd5Mesh( rigid, view, rigidSkeleton ),
+		   "built-in-bank GLM failed MD5 mesh export" );
+	rigid.bytes.Append( 0 );
+	const char *rigidMesh = reinterpret_cast<const char *>( rigid.bytes.Ptr( ) );
+	Check( strstr( rigidMesh, "numJoints 2" ) != NULL &&
+			   strstr( rigidMesh, "\"ModView internal default\" 0" ) != NULL &&
+			   strstr( rigidMesh, "numtris 1" ) != NULL,
+		   "built-in-bank GLM mesh lost the root or visible triangle" );
+	bspSettings_t noWork;
+	noWork.maximumReferences = 0;
+	Check( !rigidSkeleton.OpenDefault( noWork ) && rigidSkeleton.BoneCount( ) == 0,
+		   "rejected built-in GLA exposed stale skeleton state" );
 }
 
 static void TestRavenClip( ) {
@@ -1785,26 +1812,32 @@ static void TestGlaView( ) {
 }
 
 static int InspectGla( const char *name, const char *meshName = NULL ) {
-	FILE *file = fopen( name, "rb" );
-	if ( file == NULL ) {
-		return 2;
-	}
 	const int			  limit = 64 * 1024 * 1024;
-	idList<unsigned char> bytes;
-	bytes.SetNum( limit + 1 );
-	const int  length	 = int( fread( bytes.Ptr( ), 1, size_t( bytes.Num( ) ), file ) );
-	const bool readError = ferror( file ) != 0;
-	fclose( file );
 	glaView_t view;
-	if ( readError || length > limit || !view.Open( bytes.Ptr( ), length ) ) {
-		fprintf( stderr, "Invalid GLA skeleton or frame pool\n" );
-		return 1;
+	idList<unsigned char> bytes;
+	if ( strcmp( name, "*default" ) == 0 ) {
+		if ( !view.OpenDefault( ) ) {
+			return 1;
+		}
+	} else {
+		FILE *file = fopen( name, "rb" );
+		if ( file == NULL ) {
+			return 2;
+		}
+		bytes.SetNum( limit + 1 );
+		const int  length	 = int( fread( bytes.Ptr( ), 1, size_t( bytes.Num( ) ), file ) );
+		const bool readError = ferror( file ) != 0;
+		fclose( file );
+		if ( readError || length > limit || !view.Open( bytes.Ptr( ), length ) ) {
+			fprintf( stderr, "Invalid GLA skeleton or frame pool\n" );
+			return 1;
+		}
 	}
 	printf( "GLA: %d bones, %d frames\n", view.BoneCount( ), view.FrameCount( ) );
 	if ( meshName == NULL ) {
 		return 0;
 	}
-	file = fopen( meshName, "rb" );
+	FILE *file = fopen( meshName, "rb" );
 	if ( file == NULL ) {
 		return 2;
 	}
