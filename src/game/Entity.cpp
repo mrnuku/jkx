@@ -27,6 +27,7 @@ const idEventDef EV_GetName( "getName", NULL, 's' );
 const idEventDef EV_SetName( "setName", "s" );
 const idEventDef EV_Activate( "activate", "e" );
 const idEventDef EV_ActivateTargets( "activateTargets", "e" );
+const idEventDef EV_JKXUse( "jkxUse", "ss" );
 const idEventDef EV_NumTargets( "numTargets", NULL, 'f' );
 const idEventDef EV_GetTarget( "getTarget", "f", 'e' );
 const idEventDef EV_RandomTarget( "randomTarget", "s", 'e' );
@@ -129,6 +130,7 @@ ABSTRACT_DECLARATION( idClass, idEntity )
 	EVENT( EV_SetName,				idEntity::Event_SetName )
 	EVENT( EV_FindTargets,			idEntity::Event_FindTargets )
 	EVENT( EV_ActivateTargets,		idEntity::Event_ActivateTargets )
+	EVENT( EV_JKXUse, idEntity::Event_JKXUse )
 	EVENT( EV_NumTargets,			idEntity::Event_NumTargets )
 	EVENT( EV_GetTarget,			idEntity::Event_GetTarget )
 	EVENT( EV_RandomTarget,			idEntity::Event_RandomTarget )
@@ -5478,6 +5480,42 @@ event to delay activating targets.
 */
 void idEntity::Event_ActivateTargets( idEntity *activator ) {
 	ActivateTargets( activator );
+}
+
+void idEntity::Event_JKXUse( const char *target, const char *source ) {
+	if ( gameLocal.world == NULL || gameLocal.isMultiplayer ||
+		 idStr::Icmp( gameLocal.world->spawnArgs.GetString( "jkx_title" ), "jk2" ) != 0 ) {
+		gameLocal.Error( "JKX authored USE requires JK2 single-player" );
+		return;
+	}
+	const idStr			  name( target );
+	const idStr			  location( source );
+	idEntityPtr<idEntity> owner( this );
+	int					  matched = 0;
+	for ( int i = 0; i < gameLocal.num_entities && !name.IsEmpty( ); ++i ) {
+		idEntity *entity = gameLocal.entities[ i ];
+		if ( entity == NULL || ( name.Icmp( entity->spawnArgs.GetString( "jkx_source_targetname" ) ) != 0 &&
+								 name.Icmp( entity->spawnArgs.GetString( "jkx_source_script_targetname" ) ) != 0 ) ) {
+			continue;
+		}
+		++matched;
+		idEntityPtr<idEntity> receiver( entity );
+		entity->Signal( SIG_TRIGGER );
+		idEntity *activator = owner.GetEntity( );
+		if ( activator == NULL ) {
+			return;
+		}
+		entity = receiver.GetEntity( );
+		if ( entity != NULL ) {
+			entity->ProcessEvent( &EV_Activate, activator );
+		}
+		if ( owner.GetEntity( ) == NULL ) {
+			return;
+		}
+	}
+	if ( matched == 0 ) {
+		gameLocal.Warning( "JKX_SOURCE_USE_EMPTY %s: '%s' on '%s'", location.c_str( ), name.c_str( ), GetName( ) );
+	}
 }
 
 // RAVEN BEGIN
