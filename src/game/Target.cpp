@@ -52,16 +52,17 @@ CLASS_DECLARATION( idTarget, idTarget_JKXCinematicSpawner )
 EVENT( EV_Activate, idTarget_JKXCinematicSpawner::Event_Activate )
 END_CLASS
 
+static bool JKXTargetExcludedOnSkill( const idDict &args ) {
+	// Raven's three difficulty categories map the native harder settings to Hard.
+	const int skill = idMath::ClampInt( 0, 2, g_skill.GetInteger( ) );
+	return ( args.GetInt( "jkx_spawn_excluded_skills" ) & ( 1 << skill ) ) != 0;
+}
+
 void idTarget_JKXCinematicSpawner::Spawn( ) {
 	spawned = false;
-	if ( spawnArgs.GetBool( "jkx_combat_spawn" ) ) {
-		// Raven's three difficulty categories map the native harder settings to Hard.
-		const int skill	   = idMath::ClampInt( 0, 2, g_skill.GetInteger( ) );
-		const int excluded = spawnArgs.GetInt( "jkx_spawn_excluded_skills" );
-		if ( ( excluded & ( 1 << skill ) ) != 0 ) {
-			spawnArgs.Delete( "jkx_source_targetname" );
-			PostEventMS( &EV_Remove, 0 );
-		}
+	if ( spawnArgs.GetBool( "jkx_combat_spawn" ) && JKXTargetExcludedOnSkill( spawnArgs ) ) {
+		spawnArgs.Delete( "jkx_source_targetname" );
+		PostEventMS( &EV_Remove, 0 );
 	}
 }
 
@@ -235,6 +236,10 @@ void idTarget_JKXScriptRunner::Spawn( ) {
 	nextUse = 0;
 	pending = false;
 	useScriptSelection = -1;
+	if ( JKXTargetExcludedOnSkill( spawnArgs ) ) {
+		spawnArgs.Delete( "jkx_source_targetname" );
+		PostEventMS( &EV_Remove, 0 );
+	}
 }
 
 void idTarget_JKXScriptRunner::Save( idSaveGame *savefile ) const {

@@ -1136,7 +1136,7 @@ bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, cons
 			out.Text( runner.targetName );
 			if ( runner.actorSpawnCombat ) {
 				out.Text( "\"\n\"jkx_spawn_excluded_skills\" \"" );
-				out.Integer( runner.actorSpawnExcludedSkills );
+				out.Integer( runner.excludedSkills );
 			} else {
 				out.Text( "\"\n\"jkx_spawn_actor_alias\" \"" );
 				out.Text( runner.scriptTargetName );
@@ -1793,6 +1793,11 @@ bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, cons
 					  "\"jkx_alternate_use_script\" \"jkx_icarus_base_crystals_up\"\n" );
 		}
 		out.Text( runner.runOnActivator ? "\"jkx_run_on_activator\" \"1\"\n" : "" );
+		if ( runner.excludedSkills != 0 ) {
+			out.Text( "\"jkx_spawn_excluded_skills\" \"" );
+			out.Integer( runner.excludedSkills );
+			out.Text( "\"\n" );
+		}
 		if ( !WriteCampaignNumericParms( out, runner ) ) {
 			return false;
 		}
