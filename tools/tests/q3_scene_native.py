@@ -68,6 +68,10 @@ def fixture(second: str = "textures/fixture/cutout", third: str = "TEXTURES/FIXT
                     b'"usescript" "fixture/self_grant"}\n'
                     b'{"classname" "target_scriptrunner" "targetname" "fixture_self_clear" '
                     b'"usescript" "fixture/self_clear"}\n'
+                    b'{"classname" "target_scriptrunner" "targetname" "fixture_grip_grant" '
+                    b'"usescript" "fixture/grip_grant"}\n'
+                    b'{"classname" "target_scriptrunner" "targetname" "fixture_grip_clear" '
+                    b'"usescript" "fixture/grip_clear"}\n'
                     b'{"classname" "target_scriptrunner" "usescript" "fixture/a"}\n'
                     b'{"classname" "target_scriptrunner" "usescript" "fixture/task_without_wait"}\n'
                     b'{"classname" "target_relay" "targetname" "fixture_entry" "target" "fixture_runner" '
@@ -387,6 +391,10 @@ def main() -> int:
             archive.writestr(f"scripts/fixture/self_{phase}.ibi", b"IBI\0" + struct.pack("<f", 1.57)
                              + armor_affect + string_block(26, "SET_FORCE_SPEED_LEVEL", level)
                              + string_block(26, "SET_FORCE_HEAL_LEVEL", level) + struct.pack("<IIB", 25, 0, 0))
+        for phase, level in (("grant", "2"), ("clear", "0")):
+            archive.writestr(f"scripts/fixture/grip_{phase}.ibi", b"IBI\0" + struct.pack("<f", 1.57)
+                             + armor_affect + string_block(26, "SET_FORCE_GRIP_LEVEL", level)
+                             + struct.pack("<IIB", 25, 0, 0))
         message = b"counter fixture\0"
         archive.writestr("scripts/fixture/counter.ibi", b"IBI\0" + struct.pack("<f", 1.57) +
                          struct.pack("<IIBIIf", 43, 2, 0, 6, 4, 6)
@@ -637,14 +645,14 @@ def main() -> int:
     runner_script = runner_map.with_suffix(".script").read_text()
     if 'sys.strToFloat( sys.getcvar( "g_skill" ) ) == 0' not in runner_script:
         raise AssertionError("Authored SET_SKILL must read the native difficulty")
-    if (runner_text.count('"classname" "jkx_script_runner"') != 15
+    if (runner_text.count('"classname" "jkx_script_runner"') != 17
             or runner_text.count('"classname" "jkx_relay"') != 6
             or 'prepared 6 native JK2 point relays, 0 deferred' not in text
             or '"jkx_set_active" "1"' not in runner_text or '"jkx_set_active" "0"' not in runner_text
             or '"jkx_counter_remaining" "7"' not in runner_text or '"jkx_counter_target2" "progress"' not in runner_text
             or '"jkx_source_targetname" "callback_counter"' not in runner_text
             or 'sys.println( "counter fixture" );' not in runner_script
-            or 'prepared 15 native JK2 script runners, 2 deferred' not in text
+            or 'prepared 17 native JK2 script runners, 2 deferred' not in text
             or any(key not in runner_text for key in ('"jkx_title" "jk2"', '"delay" "0.125"', '"count" "2"',
                                                       '"jkx_inactive" "1"', '"jkx_run_on_activator" "1"',
                                                       '"jkx_source_targetname" "fixture_runner"',
@@ -1218,6 +1226,40 @@ void main() {{
         $player1.getHealth() == stoppedHealth) {{
         sys.println("JKX_FORCE_SELF_RANKS_RESET");
     }}
+    while (sys.getcvar("jkx_fixture_force_phase") == "stop_heal") {{
+        sys.waitFrame();
+    }}
+    $player1.setOrigin('-96 -96 2');
+    $player1.setLinearVelocity('0 0 0');
+    sys.setSpawnArg("name", "jkx_fixture_grip_target");
+    sys.setSpawnArg("origin", "-96 -36 2");
+    sys.setSpawnArg("health", "100");
+    sys.setSpawnArg("team", "1");
+    sys.setSpawnArg("ignoreEnemies", "1");
+    sys.setSpawnArg("jkx_force_grippable", "1");
+    entity gripTarget = sys.spawn("char_marine");
+    $player1.jkxUse("fixture_grip_grant", "fixture:force");
+    float gripHeight = 0;
+    float gripHealth = gripTarget.getHealth();
+    float energyBeforeGrip = $player1.getFloatKey("jkx_force_energy");
+    while (sys.getcvar("jkx_fixture_force_phase") == "grip") {{
+        vector gripOrigin = gripTarget.getWorldOrigin();
+        if (gripOrigin_z > gripHeight) {{
+            gripHeight = gripOrigin_z;
+        }}
+        sys.waitFrame();
+    }}
+    if (gripHeight > 24 && gripTarget.getHealth() < gripHealth &&
+        $player1.getFloatKey("jkx_force_energy") <= energyBeforeGrip - 20) {{
+        sys.println("JKX_FORCE_GRIP_LIFT_AND_DAMAGE");
+    }}
+    $player1.jkxUse("fixture_grip_clear", "fixture:force");
+    sys.wait(0.1);
+    if ($player1.getFloatKey("jkx_force_grip_level") == 0 &&
+        $player1.getFloatKey("jkx_force_grip_target") == 0 &&
+        gripTarget.getFloatKey("jkx_force_grip_until") == 0) {{
+        sys.println("JKX_FORCE_GRIP_RESET_RELEASE");
+    }}
 }}
 ''')
     fixture_def = game / "def/q3convert/fixture_breakable.def"
@@ -1255,7 +1297,11 @@ void main() {{
                             "+openq4_testInput", "350", "forward", "127", "+wait", "30",
                             "+set", "jkx_fixture_force_phase", "heal", "+wait", "12",
                             "+openq4_testInput", "100", "impulse", "57", "+wait", "31",
-                            "+set", "jkx_fixture_force_phase", "stop_heal", "+wait", "40", "+quit"]
+                            "+set", "jkx_fixture_force_phase", "stop_heal", "+wait", "320",
+                            "+set", "jkx_fixture_force_phase", "grip", "+wait", "15",
+                            "+openq4_testInput", "250", "aim", "jkx_fixture_grip_target", "+wait", "8",
+                            "+openq4_testInput", "1200", "forcegrip", "aim", "jkx_fixture_grip_target",
+                            "+wait", "53", "+set", "jkx_fixture_force_phase", "clear_grip", "+wait", "25", "+quit"]
     trigger_cfg = game / "q3_scene_trigger.cfg"
     try:
         write_commands(trigger_cfg, trigger_commands)
@@ -1275,6 +1321,8 @@ void main() {{
         raise AssertionError("The authored Force Throw ranks failed bounded prop interaction or reset")
     if not {"JKX_FORCE_SPEED_NATIVE", "JKX_FORCE_HEAL_NATIVE", "JKX_FORCE_SELF_RANKS_RESET"}.issubset(lines):
         raise AssertionError("The authored Force Speed and Heal ranks failed native movement, health or reset")
+    if not {"JKX_FORCE_GRIP_LIFT_AND_DAMAGE", "JKX_FORCE_GRIP_RESET_RELEASE"}.issubset(lines):
+        raise AssertionError("Authored Force Grip failed native lift, damage, energy or rank reset")
     armor_events = {"JKX_INITIAL_ARMOR_ZERO", "JKX_HARD_ARMOR_UNCHANGED",
                     "JKX_MEDIUM_ARMOR_50", "JKX_EASY_ARMOR_100"}
     if not armor_events.issubset(lines):
