@@ -2832,7 +2832,7 @@ static void ExportRoq( const char *base, const char *member, const char *stem ) 
 					output.c_str( ), width, height, frames, rate, audioChunks );
 }
 
-static bool PublishCrawlFile( const idStr &output, const void *data, int length ) {
+static bool PublishGeneratedFile( const idStr &output, const void *data, int length ) {
 	const idStr pending = output + ".pending";
 	bool		written;
 	{
@@ -2886,7 +2886,7 @@ static void ExportJK2Crawl( const char *base ) {
 				  assets.Read( image, bytes, 16u * 1024u * 1024u ) &&
 				  R_DecodeTgaMemory( bytes.Ptr( ), bytes.Num( ), decoded, width, height, imageDecodeSettings_t( ),
 									 diagnostic ) &&
-				  PublishCrawlFile( output, bytes.Ptr( ), bytes.Num( ) );
+				  PublishGeneratedFile( output, bytes.Ptr( ), bytes.Num( ) );
 		if ( success ) {
 			owned.Append( output );
 			char declaration[ 256 ];
@@ -2907,7 +2907,7 @@ static void ExportJK2Crawl( const char *base ) {
 	for ( int i = 0; i < 3 && success; ++i ) {
 		const idStr output = declarations[ i ];
 		success = fileSystem->ReadFile( output, NULL ) < 0 && fileSystem->ReadFile( output + ".pending", NULL ) < 0 &&
-				  PublishCrawlFile( output, declarationsText[ i ], int( strlen( declarationsText[ i ] ) ) );
+				  PublishGeneratedFile( output, declarationsText[ i ], int( strlen( declarationsText[ i ] ) ) );
 		if ( success ) {
 			owned.Append( output );
 		}
@@ -3277,7 +3277,7 @@ static void InspectSkeletalTags( const glmView_t &mesh, const glaView_t &skeleto
 // A NULL stem requests read-only tag inspection using the same input checks.
 static void ExportSkeletal( const char *base, const char *meshMember, const char *skeletonMember, const char *stem,
 							const int *clip = NULL, const char *clipName = NULL, const char *skinMember = NULL,
-							float rootSpeed = 0.0f, bool actorFill = false ) {
+							float rootSpeed = 0.0f, bool actorFill = false, idList<idStr> *bundle = NULL ) {
 	if ( stem != NULL && !idGameDirPolicy::IsPortableSegment( stem ) ) {
 		common->Warning( "q3Convert: invalid skeletal output stem" );
 		return;
@@ -3373,6 +3373,12 @@ static void ExportSkeletal( const char *base, const char *meshMember, const char
 		common->Warning( "q3Convert: MD5 export failed" );
 		return;
 	}
+	if ( bundle != NULL ) {
+		for ( int i = 0; i < owned.Num( ); ++i ) {
+			bundle->Append( owned[ i ] );
+		}
+		bundle->Append( output );
+	}
 	if ( clip != NULL ) {
 		common->Printf( "q3Convert: wrote native MD5 animation %s (%d frames at %d fps)\n", output.c_str( ), clip[ 1 ],
 						( clip[ 2 ] < 0 ? -clip[ 2 ] : clip[ 2 ] ) );
@@ -3383,6 +3389,73 @@ static void ExportSkeletal( const char *base, const char *meshMember, const char
 	} else {
 		common->Printf( "q3Convert: wrote native MD5 mesh %s; source material names retained\n", output.c_str( ) );
 	}
+}
+
+static void ExportJK2BridgeActors( const char *base ) {
+	static const char *const janClips[]	  = { "CONSOLE1",		  "CONSOLE2_PARTIAL",
+											  "HEADNOD",		  "HEADTILTLSTART",
+											  "HEADTILTLSTOP",	  "SIT",
+											  "TALKL1",			  "TALKL1MIDTOSTART",
+											  "TALKL1MIDTOSTOP",  "TALKL1START",
+											  "TALKL1STARTTOMID", "TALKL1STOP",
+											  "TALKL1STOPTOMID",  NULL };
+	static const char *const kyleClips[]  = { "CONSOLE1",	 "HEADSHAKE",		 "HEADTILTRSTART",	 "HEADTILTRSTOP",
+											  "SIT",		 "TALKR1",			 "TALKR1MIDTOSTART", "TALKR1MIDTOSTOP",
+											  "TALKR1START", "TALKR1STARTTOMID", "TALKR1STOP",		 "TALKR1STOPTOMID",
+											  NULL };
+	static const char *const actorNames[] = { "jan", "kyle" };
+	static const char *const *const actorClips[] = { janClips, kyleClips };
+	const char					   *skeleton	 = "models/players/_humanoid/_humanoid.gla";
+	const idStr						output		 = "def/jkx_cinematic_actors.def";
+	if ( fileSystem->ReadFile( output, NULL ) >= 0 || fileSystem->ReadFile( output + ".pending", NULL ) >= 0 ) {
+		common->Warning( "q3Convert: JK2 bridge actor bundle already exists" );
+		return;
+	}
+
+	idList<idStr> owned;
+	idStr		  definitions;
+	bool		  success = true;
+	for ( int actor = 0; actor < 2 && success; ++actor ) {
+		const idStr stem	   = idStr( "jkx_cinematic_" ) + actorNames[ actor ];
+		const idStr modelPath  = idStr( "models/players/" ) + actorNames[ actor ];
+		const idStr mesh	   = modelPath + "/model.glm";
+		const idStr skin	   = modelPath + "/model_default.skin";
+		const int	beforeMesh = owned.Num( );
+		ExportSkeletal( base, mesh, skeleton, stem, NULL, NULL, skin, 0.0f, true, &owned );
+		success = owned.Num( ) > beforeMesh;
+		char declaration[ 512 ];
+		idStr::snPrintf( declaration, sizeof( declaration ),
+						 "model %s_model\n{\nmesh models/q3convert/%s.md5mesh\n"
+						 "channel torso ( *lower_lumbar )\nchannel legs ( *jkx_origin -*lower_lumbar )\n"
+						 "anim idle models/q3convert/%s_both_cockpit_sit.md5anim\n",
+						 stem.c_str( ), stem.c_str( ), stem.c_str( ) );
+		definitions += declaration;
+		for ( int i = 0; actorClips[ actor ][ i ] != NULL && success; ++i ) {
+			const idStr clip	 = idStr( "BOTH_COCKPIT_" ) + actorClips[ actor ][ i ];
+			idStr		clipStem = stem + "_" + clip;
+			clipStem.ToLower( );
+			const int beforeClip = owned.Num( );
+			ExportSkeletal( base, mesh, skeleton, clipStem, NULL, clip, NULL, 0.0f, false, &owned );
+			success = owned.Num( ) > beforeClip;
+			idStr::snPrintf( declaration, sizeof( declaration ), "anim %s models/q3convert/%s.md5anim\n", clip.c_str( ),
+							 clipStem.c_str( ) );
+			definitions += declaration;
+		}
+		idStr::snPrintf( declaration, sizeof( declaration ),
+						 "}\nentityDef %s\n{\n\"inherit\" \"jkx_jan\"\n\"model\" \"%s_model\"\n"
+						 "\"cinematic\" \"1\"\n\"static\" \"1\"\n\"passive\" \"1\"\n\"big_monster\" \"1\"\n"
+						 "\"jkx_actor_fill_material\" \"1\"\n}\n",
+						 stem.c_str( ), stem.c_str( ) );
+		definitions += declaration;
+	}
+	if ( success && PublishGeneratedFile( output, definitions.c_str( ), definitions.Length( ) ) ) {
+		common->Printf( "q3Convert: exported JK2 bridge actors and cockpit clips\n" );
+		return;
+	}
+	for ( int i = 0; i < owned.Num( ); ++i ) {
+		fileSystem->RemoveFileChecked( owned[ i ] );
+	}
+	common->Warning( "q3Convert: JK2 bridge actor export failed; incomplete owned outputs removed" );
 }
 
 static void ProcAreaInfo( const idCmdArgs &args ) {
@@ -3424,6 +3497,10 @@ static void ProcAreaInfo( const idCmdArgs &args ) {
 }
 
 void Convert_f( const idCmdArgs &args ) {
+	if ( args.Argc( ) == 3 && idStr::Icmp( args.Argv( 1 ), "jk2-bridge-actors" ) == 0 ) {
+		ExportJK2BridgeActors( args.Argv( 2 ) );
+		return;
+	}
 	if ( args.Argc( ) == 3 && idStr::Icmp( args.Argv( 1 ), "jk2-crawl" ) == 0 ) {
 		ExportJK2Crawl( args.Argv( 2 ) );
 		return;
@@ -3546,6 +3623,7 @@ void Convert_f( const idCmdArgs &args ) {
 		common->Printf( "q3Convert sound <retail base directory> <logical sample> <output stem>\n" );
 		common->Printf( "q3Convert roq <retail base directory> <video member> <output stem>\n" );
 		common->Printf( "q3Convert jk2-crawl <retail base directory>\n" );
+		common->Printf( "q3Convert jk2-bridge-actors <retail base directory>\n" );
 		common->Printf( "q3Convert skeletal-clip <retail base directory> <GLM member> <GLA member> <output stem> <clip "
 						"name> [root units/sec]\n" );
 		common->Printf( "q3Convert skeletal-anim <retail base directory> <GLM member> <GLA member> <output stem> "
