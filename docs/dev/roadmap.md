@@ -1765,7 +1765,13 @@ read-only and independent of native rebakes. Release probes at the retail
 Kejim spawn points matched independent BSP decoding. Post ambient RGB was
 `(0.035418, 0.035418, 0.039114)` and Base was
 `(0.202390, 0.202788, 0.206970)`, both at full valid interpolation weight.
-The optional ambient writer remains open.
+The opt-in `q3Convert grid-write` command publishes loose native v8 ambient
+atlases for matching converted maps with populated renderer area bounds.
+It uses neutral visibility and relocation data and keeps the original direct
+lighting separate. A Release fixture verified the two-area output bytes and
+that a repeated import leaves them intact. Retail residency, visual quality,
+and a packed writer remain open. The Kejim campaign export's empty world
+area meshes are outside the current import path.
 
 - [x] **JKX-R01 - P1, formatting foundation.** Derive a clang-format profile
   from legacy id/Raven code, record explicit-type and expanded-statement rules
