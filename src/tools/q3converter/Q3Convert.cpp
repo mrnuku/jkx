@@ -2186,25 +2186,35 @@ static void ExportSkeletal( const char *base, const char *meshMember, const char
 	idList<unsigned char> meshBytes;
 	idList<unsigned char> skeletonBytes;
 	const int			  maximumInput = 64 * 1024 * 1024;
+	const bool			  useDefault   = idStr::Cmp( skeletonMember, "*default" ) == 0;
+	if ( useDefault && clipName != NULL ) {
+		common->Warning( "q3Convert: the built-in GLM skeleton has no named animation clips" );
+		return;
+	}
 	if ( !OpenSources( base, assets ) || !assets.Find( meshMember, meshReference ) ||
-		 !assets.Find( skeletonMember, skeletonReference ) || !assets.Read( meshReference, meshBytes, maximumInput ) ||
-		 !assets.Read( skeletonReference, skeletonBytes, maximumInput ) ) {
+		 !assets.Read( meshReference, meshBytes, maximumInput ) ||
+		 ( !useDefault && ( !assets.Find( skeletonMember, skeletonReference ) ||
+							!assets.Read( skeletonReference, skeletonBytes, maximumInput ) ) ) ) {
 		common->Warning( "q3Convert: could not read the GLM and GLA inputs" );
 		return;
 	}
 	glaView_t skeleton;
 	glmView_t mesh;
-	if ( !skeleton.Open( skeletonBytes.Ptr( ), skeletonBytes.Num( ) ) ||
-		 !mesh.Open( meshBytes.Ptr( ), meshBytes.Num( ), skeleton ) ) {
-		common->Warning( "q3Convert: invalid GLM mesh or GLA animation bank" );
+	const bool validSkeleton =
+		useDefault ? skeleton.OpenDefault( ) : skeleton.Open( skeletonBytes.Ptr( ), skeletonBytes.Num( ) );
+	if ( !validSkeleton || !mesh.Open( meshBytes.Ptr( ), meshBytes.Num( ), skeleton ) ) {
+		common->Warning( "q3Convert: invalid GLM mesh or mismatched GLM/GLA skeleton" );
 		return;
 	}
-	char		expected[ 512 ];
-	const idStr animation = idStr( mesh.AnimationPath( ) ) + ".gla";
-	if ( !archiveView_t::Normalize( animation, expected ) || idStr::Icmp( expected, skeletonReference.name ) != 0 ) {
-		common->Warning( "q3Convert: GLM references '%s', supplied GLA is '%s'", animation.c_str( ),
-						 skeletonReference.name );
-		return;
+	if ( !useDefault ) {
+		char		expected[ 512 ];
+		const idStr animation = idStr( mesh.AnimationPath( ) ) + ".gla";
+		if ( !archiveView_t::Normalize( animation, expected ) ||
+			 idStr::Icmp( expected, skeletonReference.name ) != 0 ) {
+			common->Warning( "q3Convert: GLM references '%s', supplied GLA is '%s'", animation.c_str( ),
+							 skeletonReference.name );
+			return;
+		}
 	}
 	int namedRange[ 3 ];
 	if ( clipName != NULL ) {
@@ -2360,7 +2370,8 @@ void Convert_f( const idCmdArgs &args ) {
 						"<first frame> <count> <fps>\n" );
 		common->Printf(
 			"q3Convert skeletal-skin <retail base directory> <GLM member> <GLA member> <skin member> <output stem>\n" );
-		common->Printf( "q3Convert skeletal-mesh <retail base directory> <GLM member> <GLA member> <output stem>\n" );
+		common->Printf(
+			"q3Convert skeletal-mesh <retail base directory> <GLM member> <GLA member|*default> <output stem>\n" );
 		common->Printf( "q3Convert icarus-map-info <retail base directory> <logical BSP member>\n" );
 		common->Printf( "q3Convert icarus-info <retail base directory> <logical IBI member>\n" );
 		common->Printf( "q3Convert icarus-translate <retail base directory> <logical IBI member> <output stem>\n" );
