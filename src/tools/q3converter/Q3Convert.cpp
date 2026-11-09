@@ -1068,8 +1068,9 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 		if ( usable || door || breakable ) {
 			char modelName[ 32 ];
 			if ( ( int( flags ) & ~( door ? doorCrusher | doorLocked : ( breakable ? 32 : 1 ) ) ) != 0 ||
-				 callback[ 0 ] != '\0' || ( usable && runner.targetName[ 0 ] == '\0' ) || runner.origin[ 0 ] != 0 ||
-				 runner.origin[ 1 ] != 0 || runner.origin[ 2 ] != 0 ||
+				 callback[ 0 ] != '\0' ||
+				 ( usable && runner.targetName[ 0 ] == '\0' && runner.scriptTargetName[ 0 ] == '\0' ) ||
+				 runner.origin[ 0 ] != 0 || runner.origin[ 1 ] != 0 || runner.origin[ 2 ] != 0 ||
 				 ( usable && entities.Find( index, "target" ) != NULL ) ||
 				 ( !breakable && entities.Find( index, "health" ) != NULL ) ||
 				 !RunnerText( entities, index, "model", modelName, sizeof( modelName ) ) || modelName[ 0 ] != '*' ) {
@@ -1086,6 +1087,16 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 			}
 			runner.usableModel = int( modelIndex );
 			runner.inactive	   = ( int( flags ) & 1 ) != 0;
+			if ( usable ) {
+				float endFrame = 0;
+				if ( !entities.Scalar( index, "endframe", endFrame, found ) ||
+					 !( endFrame >= 0 && endFrame <= 65535 ) || endFrame != float( int( endFrame ) ) ) {
+					common->Warning( "q3Convert: deferred usable entity %d (invalid shader end frame)", index );
+					continue;
+				}
+				runner.shaderFrames	  = true;
+				runner.shaderEndFrame = int( endFrame );
+			}
 			if ( breakable ) {
 				float health = 10.0f;
 				if ( runner.delay != 0 || runner.wait != 0 || entities.Find( index, "paintarget" ) != NULL ||

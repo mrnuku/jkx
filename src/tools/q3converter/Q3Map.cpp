@@ -985,9 +985,18 @@ bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, cons
 			} else {
 				out.Text( "\"\n\"hide\" \"" );
 				out.Text( runner.inactive ? "1" : "0" );
+				if ( runner.shaderFrames ) {
+					out.Text( "\"\n\"jkx_shader_frames\" \"1\"\n\"jkx_anim_end\" \"" );
+					out.Integer( runner.shaderEndFrame );
+					if ( runner.shaderEndFrame > 0 ) {
+						out.Text( "\"\n\"shaderParm8\" \"1" );
+					}
+				}
 			}
 			out.Text( "\"\n\"jkx_source_targetname\" \"" );
 			out.Text( runner.targetName );
+			out.Text( "\"\n\"jkx_source_script_targetname\" \"" );
+			out.Text( runner.scriptTargetName );
 			out.Text( "\"\n\"q3_source_entity\" \"" );
 			out.Integer( runner.sourceEntity );
 			out.Text( "\"\n}\n{\n\"classname\" \"func_static\"\n\"name\" \"q3_usable_clip_" );
