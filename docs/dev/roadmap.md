@@ -2721,8 +2721,13 @@ area meshes are outside the current import path.
   global lit surfaces. Matched surface-on/off captures showed a visible
   response on the held rifle, while most of the view stayed dark. This
   verifies runtime interaction, with map-wide lighting quality still open.
-  Layout
-  overrides, companion assets and rebake integration remain open.
+  Both refresh commands now copy the source map's optional script verbatim
+  under the candidate name before publishing the MAP. The script can still
+  reference the original scene's assets. A Release fixture verified rollback
+  and destination protection, then loaded both renamed maps and observed the
+  copied script running. Compiled geometry, grid data and
+  provenance are separate from this script copy. Layout overrides and rebake
+  integration remain open.
   See [retained-light evidence](q3-converter-retained-lights.md).
   Stage-less authored sky cubes now export through bounded JPEG/TGA decoding to
   native Q4 camera cubemaps, with face provenance and explicit fallback/failure
