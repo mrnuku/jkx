@@ -2378,6 +2378,7 @@ idStaticEntity::idStaticEntity
 ===============
 */
 idStaticEntity::idStaticEntity( void ) {
+	jkxUsableFiring = false;
 	spawnTime = 0;
 	active = false;
 	fadeFrom.Set( 1, 1, 1, 1 );
@@ -2598,6 +2599,42 @@ idStaticEntity::Event_Activate
 ================
 */
 void idStaticEntity::Event_Activate( idEntity *activator ) {
+	const int endFrame = spawnArgs.GetInt( "jkx_anim_end" );
+	if ( endFrame > 0 && spawnArgs.GetBool( "jkx_shader_frames" ) && gameLocal.world != NULL &&
+		 !gameLocal.isMultiplayer && idStr::Icmp( gameLocal.world->spawnArgs.GetString( "jkx_title" ), "jk2" ) == 0 ) {
+		if ( jkxUsableFiring ) {
+			return;
+		}
+		const char *callback = spawnArgs.GetString( "jkx_function" );
+		if ( callback[ 0 ] != '\0' ) {
+			const function_t *function = FindJKXTargetScript( callback, *this );
+			if ( function == NULL ) {
+				return;
+			}
+			StartJKXTargetScript( function, this, callback, *this );
+		}
+		const bool manual = renderEntity.shaderParms[ 8 ] != 0.0f;
+		const bool solid  = ( GetPhysics( )->GetContents( ) & CONTENTS_SOLID ) != 0;
+		if ( manual ) {
+			const float frame = renderEntity.shaderParms[ 9 ];
+			SetShaderParm( 9, frame >= endFrame ? 0.0f : frame + 1.0f );
+		} else if ( solid ) {
+			Hide( );
+		} else {
+			Show( );
+		}
+		const char *target = spawnArgs.GetString( "jkx_source_target" );
+		if ( ( manual || solid ) && target[ 0 ] != '\0' ) {
+			idEntityPtr<idStaticEntity> self( this );
+			jkxUsableFiring = true;
+			ActivateJKXNamedTargets( target, GetName( ), activator );
+			idStaticEntity *remaining = self.GetEntity( );
+			if ( remaining != NULL ) {
+				remaining->jkxUsableFiring = false;
+			}
+		}
+		return;
+	}
 	idStr activateGui;
 
 	spawnTime = gameLocal.time;

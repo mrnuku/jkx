@@ -991,6 +991,14 @@ bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, cons
 					if ( runner.shaderEndFrame > 0 ) {
 						out.Text( "\"\n\"shaderParm8\" \"1" );
 					}
+					if ( runner.usableCallback ) {
+						out.Text( "\"\n\"jkx_function\" \"jkx_icarus_runner_" );
+						out.Integer( runner.sourceEntity );
+					}
+					if ( runner.relayTarget[ 0 ] != '\0' ) {
+						out.Text( "\"\n\"jkx_source_target\" \"" );
+						out.Text( runner.relayTarget );
+					}
 				}
 			}
 			out.Text( "\"\n\"jkx_source_targetname\" \"" );

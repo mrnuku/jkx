@@ -63,6 +63,7 @@ struct mapScriptRunner_t {
 	int	  usableModel;
 	bool  shaderFrames;
 	int	  shaderEndFrame;
+	bool  usableCallback;
 	bool  slidingDoor;
 	bool  breakable;
 	bool  breakableHeavy;

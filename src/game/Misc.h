@@ -451,6 +451,7 @@ private:
 
 	int					spawnTime;
 	bool				active;
+	bool				jkxUsableFiring;
 	idVec4				fadeFrom;
 	idVec4				fadeTo;
 	int					fadeStart;

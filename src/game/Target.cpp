@@ -24,7 +24,7 @@ END_CLASS
 const idEventDef EV_JKXRunnerExecute( "<jkxRunnerExecute>", "E" );
 const idEventDef EV_JKXRelayExecute( "<jkxRelayExecute>", "E" );
 
-static const function_t *FindJKXTargetScript( const char *name, const idEntity &target ) {
+const function_t *FindJKXTargetScript( const char *name, const idEntity &target ) {
 	const function_t *function = gameLocal.program.FindFunction( name );
 	if ( function == NULL || function->eventdef != NULL || function->type->ReturnType( ) != &type_void ||
 		 function->type->NumParameters( ) != 1 || function->type->GetParmType( 0 ) != &type_entity ) {
@@ -34,8 +34,7 @@ static const function_t *FindJKXTargetScript( const char *name, const idEntity &
 	return function;
 }
 
-static void StartJKXTargetScript( const function_t *function, idEntity *owner, const char *name,
-								  const idEntity &target ) {
+void StartJKXTargetScript( const function_t *function, idEntity *owner, const char *name, const idEntity &target ) {
 	idThread *thread = new idThread;
 	thread->ClearStack( );
 	thread->PushEntity( owner );
