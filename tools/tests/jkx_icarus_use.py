@@ -11,9 +11,11 @@ RUNTIME = ROOT / ".tmp/runtime/baseline"
 PROFILE = ROOT / ".tmp/jkx/test-profiles/converter-export"
 GAME = PROFILE / "jkx"
 STEM = "q3_icarus_use_fixture"
+SAVE_STEM = "q3_icarus_pending_fixture"
 
 
-def run(q4_base: Path, label: str, commands: list[str], completion: tuple[str, ...] = ()) -> str:
+def run(q4_base: Path, label: str, commands: list[str], completion: tuple[str, ...] = (),
+        *, quit_after_commands: bool = True) -> str:
     log = GAME / "logs" / f"{label}.log"
     launch = [
         str(RUNTIME / "openQ4-client_x64.exe"),
@@ -31,8 +33,10 @@ def run(q4_base: Path, label: str, commands: list[str], completion: tuple[str, .
     ]
     log.unlink(missing_ok=True)
     with (ROOT / ".tmp/jkx-rebuild" / f"{label}-process.log").open("wb") as output:
+        if quit_after_commands:
+            commands = commands + ["+quit"]
         process = subprocess.Popen(
-            launch + commands + ["+quit"], cwd=RUNTIME, stdout=output, stderr=subprocess.STDOUT,
+            launch + commands, cwd=RUNTIME, stdout=output, stderr=subprocess.STDOUT,
             creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
         )
         deadline = time.monotonic() + 60
@@ -56,10 +60,72 @@ def run(q4_base: Path, label: str, commands: list[str], completion: tuple[str, .
     return log.read_text(encoding="utf-8", errors="replace")
 
 
+def verify_pending_save(q4_base: Path, maps: Path, world: str, source: str) -> None:
+    world = world.replace('"delay" "0.01"\n"count" "1"', '"delay" "2"\n"count" "1"', 1)
+    (maps / f"{SAVE_STEM}.map").write_text(world, encoding="utf-8")
+    (maps / f"{SAVE_STEM}.script").write_text(source + """
+void fixture_scenario(entity owner) {
+    sys.println("JKX_PENDING_CALLBACK_FIRED");
+    jkx_icarus_q3_icarus_scenario2(owner);
+}
+
+void verify_saved_thread() {
+    sys.wait(2.2);
+    entity owner = sys.getEntity("worldMap");
+    owner.jkxUse("scenario2", "fixture:spent_after_restore");
+    sys.wait(0.1);
+    entity a = sys.getEntity("marker_a");
+    entity b = sys.getEntity("marker_b");
+    entity c = sys.getEntity("marker_c");
+    if (a.getKey("jkx_checked") == "yes" && b.getKey("jkx_checked") == "yes" && c.getKey("jkx_checked") == "yes") {
+        sys.println("JKX_PENDING_STATE_VERIFIED");
+    }
+}
+
+void main() {
+    entity owner = sys.getEntity("worldMap");
+    owner.jkxUse("scenario2", "fixture:arm_before_save");
+    sys.println("JKX_PENDING_CALLBACK_ARMED");
+    thread verify_saved_thread();
+}
+""", encoding="utf-8")
+
+    proc = RUNTIME / "jkx/maps/q3convert" / f"{SAVE_STEM}.proc"
+    proc.unlink(missing_ok=True)
+    compiler_log = run(q4_base, "q3-icarus-save-dmap", ["+dmap", "shadowOpt", "1", f"maps/q3convert/{SAVE_STEM}"])
+    if "leaked" in compiler_log.lower() or not proc.is_file():
+        raise AssertionError("Pending-event fixture failed structural compilation")
+
+    slot = f"Autosave_q3convert_{SAVE_STEM}"
+    payload = GAME / "savegames" / f"{slot}.save"
+    if not payload.resolve().is_relative_to(GAME.resolve()):
+        raise ValueError("Pending-event save must stay in the isolated fixture profile")
+    payload.unlink(missing_ok=True)
+    saved = f"Saved 'Autosave q3convert/{SAVE_STEM}'"
+    save_log = run(q4_base, "q3-icarus-save", [
+        "+set", "com_skipLoadingContinue", "1",
+        "+map", f"q3convert/{SAVE_STEM}",
+    ], (saved,))
+    if (not payload.is_file() or saved not in save_log or "JKX_PENDING_CALLBACK_ARMED" not in save_log
+            or "JKX_PENDING_CALLBACK_FIRED" in save_log.split(saved, 1)[0]):
+        raise AssertionError("Save did not capture a still-pending native callback")
+
+    restored = ("JKX_PENDING_STATE_VERIFIED",)
+    load_log = run(q4_base, "q3-icarus-load", [
+        "+set", "com_skipLoadingContinue", "1", "+loadGame", slot,
+    ], restored, quit_after_commands=False)
+    if ("JKX_PENDING_STATE_VERIFIED" not in load_log or "JKX_PENDING_CALLBACK_ARMED" in load_log
+            or load_log.splitlines().count("JKX_PENDING_CALLBACK_FIRED") != 1
+            or "baseline/jkx/game-sp_x64.dll" not in load_log.replace("\\", "/")):
+        raise AssertionError("Native save did not resume the pending event and script thread exactly once")
+    print("Restored the pending native runner and its waiting script thread")
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--jk2-base", required=True, type=Path)
     parser.add_argument("--q4-base", required=True, type=Path)
+    parser.add_argument("--persistence", action="store_true", help="also round-trip a pending native runner")
     args = parser.parse_args()
     maps = GAME / "maps/q3convert"
     scripts = GAME / "script/q3convert"
@@ -152,6 +218,8 @@ void main() {
             "baseline/jkx/game-sp_x64.dll" not in play_log.replace("\\", "/")):
         raise AssertionError("Translated script did not activate all receivers in the JKX module")
     print("Translated retail script activated all three native receivers")
+    if args.persistence:
+        verify_pending_save(args.q4_base, maps, world, source)
     return 0
 
 
