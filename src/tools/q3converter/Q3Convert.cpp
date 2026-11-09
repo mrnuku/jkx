@@ -824,7 +824,7 @@ struct icarusSoundEntry_t {
 	idStr			 path;
 };
 
-static const int ICARUS_SCENE_SOUND_LIMIT = 256;
+static const int ICARUS_SOUND_LIMIT = 256;
 
 struct campaignSoundContext_t {
 	const assetSet_t		   &assets;
@@ -858,7 +858,7 @@ static bool CollectCampaignSound( const char *sample, int, char ( &path )[ 128 ]
 	}
 	idStr::snPrintf( path, sizeof( path ), "sound/q3convert/%s_cue_%d", campaign.stem, index );
 	if ( index == campaign.entries.Num( ) ) {
-		if ( index >= ICARUS_SCENE_SOUND_LIMIT ) {
+		if ( index >= ICARUS_SOUND_LIMIT ) {
 			return false;
 		}
 		icarusSoundEntry_t entry = { reference, idStr( path ) + ".wav" };
@@ -2731,7 +2731,7 @@ static void ExportIcarusSound( const char *base, const char *member, const char 
 static void IcarusMapInfo( const char *base, const char *member ) {
 	bspSettings_t  limits;
 	const uint64_t scratch = uint64_t( 4096 + 16 ) * sizeof( icarusPath_t ) + icarusView_t::MAX_BYTES + 65536 +
-							 uint64_t( ICARUS_SCENE_SOUND_LIMIT + 16 ) * ( sizeof( icarusSoundEntry_t ) + 192 );
+							 uint64_t( ICARUS_SOUND_LIMIT + 16 ) * ( sizeof( icarusSoundEntry_t ) + 192 );
 	limits.memoryLimit -= size_t( scratch );
 	assetSet_t			 assets;
 	assetReference_t	 reference;
@@ -2882,7 +2882,12 @@ struct icarusSoundExport_t {
 static bool CollectIcarusSound( const char *sample, int offset, char ( &path )[ 128 ], void *context ) {
 	icarusSoundExport_t &exporter = *static_cast<icarusSoundExport_t *>( context );
 	assetReference_t	 reference;
-	if ( exporter.entries.Num( ) >= 16 || !ResolveIcarusSound( exporter.assets, sample, reference ) ) {
+	if ( exporter.entries.Num( ) >= ICARUS_SOUND_LIMIT ) {
+		common->Warning( "q3Convert: ICARUS sound limit (%d) exceeded at byte %d", ICARUS_SOUND_LIMIT, offset );
+		return false;
+	}
+	if ( !ResolveIcarusSound( exporter.assets, sample, reference ) ) {
+		common->Warning( "q3Convert: cannot resolve ICARUS sample '%s' at byte %d", sample, offset );
 		return false;
 	}
 	idStr::snPrintf( path, sizeof( path ), "sound/q3convert/%s_%d", exporter.stem, offset );
@@ -2924,10 +2929,13 @@ static void IcarusTranslate( const char *base, const char *member, const char *s
 		success = static_cast<idFile *>( file ) != NULL &&
 				  WriteIcarusScript( view, stem, file, result, CollectIcarusSound, &sounds ) && file->Sync( );
 	}
+	uint64_t outputBudget = 128u * 1024u * 1024u;
+	uint64_t workBudget	  = bspSettings_t( ).maximumReferences;
 	int published = 0;
 	while ( success && published < sounds.entries.Num( ) ) {
 		const icarusSoundExport_t::entry_t &sound = sounds.entries[ published ];
-		success									  = ExportResolvedSound( assets, sound.reference, sound.path );
+		success =
+			ExportResolvedSound( assets, sound.reference, sound.path, 16u * 1024u * 1024u, &outputBudget, &workBudget );
 		if ( success ) {
 			++published;
 		}
