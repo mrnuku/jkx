@@ -1955,7 +1955,13 @@ profiles where appropriate; no wholesale merge or unmeasured lighting reset.
   authored skin overrides and publishes native materials and images
   with the weighted mesh. Jan's retail default skin produced eight
   unique native material bindings, all resolved by the Release model
-  loader. In-game appearance and gameplay actor integration remain open.
+  loader. Named clip export can also add forward native root motion
+  at a supplied speed, leaving the source joint poses in place.
+  A Release fixture routed a native AI using Jan's retail mesh, skin,
+  idle, walk and run. The model bound the synthetic root to the legs
+  channel and used the authored Jan walk/run speeds of 55/200 units per
+  second. The actor reached the fixture navgoal. Kejim map placement,
+  Jan's mission behavior and visual qualification remain open.
   The updated retail Post scene compiled 182 bound materials and all
   three tripmine-switch destination collision models. In the loaded
   scene, developer activation of `q3_trigger_304` switched both panels
