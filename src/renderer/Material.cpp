@@ -3731,7 +3731,8 @@ void idMaterial::ParseMaterial( idLexer &src ) {
 			idStr	copy;
 
 			copy = str;	// so other things don't step on it
-			lightFalloffImage = R_LoadMaterialImage( copy, TF_DEFAULT, TR_CLAMP, TD_LIGHT );
+			const textureRepeat_t falloffRepeat = trpDefault == TR_CLAMP_TO_ZERO ? TR_CLAMP_TO_ZERO : TR_CLAMP;
+			lightFalloffImage					= R_LoadMaterialImage( copy, TF_DEFAULT, falloffRepeat, TD_LIGHT );
 			continue;
 		}
 		// guisurf <guifile> | guisurf entity
