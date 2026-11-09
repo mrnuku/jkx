@@ -513,6 +513,7 @@ void materialPlan_t::Clear( ) {
 	sourceWater			  = false;
 	sourceNoVertexShadows = false;
 	sourceSeeThroughSort  = false;
+	sourcePolygonOffset	  = false;
 	sourceSprite		  = false;
 	sourceWaveDeform	  = false;
 	sourceWaveSpread	  = 0;
@@ -605,6 +606,8 @@ bool PlanMaterial( const shaderView_t &source, int shader, const materialSetting
 			plan.sourceNoVertexShadows = true;
 			++plan.retainedLightingLines;
 			++plan.approximations;
+		} else if ( source.Equal( key, "polygonoffset" ) && directive->tokenCount == 1 ) {
+			plan.sourcePolygonOffset = true;
 		} else if ( source.Equal( key, "sort" ) && directive->tokenCount == 2 &&
 					source.Equal( key + 1, "seethrough" ) ) {
 			plan.sourceSeeThroughSort = true;
@@ -1024,6 +1027,9 @@ bool WriteMaterial( const shaderView_t &source, const materialPlan_t &plan, cons
 	}
 	if ( plan.sourceSeeThroughSort ) {
 		out.Text( "sort medium\n" );
+	}
+	if ( plan.sourcePolygonOffset ) {
+		out.Text( "polygonOffset 1\n" );
 	}
 	if ( plan.sourceSprite ) {
 		out.Text( "discrete\ndeform sprite\n" );
