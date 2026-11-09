@@ -40,6 +40,54 @@ static bool SameValue( const entityView_t &source, const entityString_t &left, c
 }
 } // namespace
 
+static bool WorldLightBounds( const bspModel_t &world, float origin[ 3 ], float radius[ 3 ] ) {
+	for ( int axis = 0; axis < 3; ++axis ) {
+		const double lo		= world.minimum[ axis ];
+		const double hi		= world.maximum[ axis ];
+		const double extent = ( hi - lo ) * 0.5 + 64;
+		if ( !( lo <= hi && lo >= -FLT_MAX && hi <= FLT_MAX && extent <= FLT_MAX ) ) {
+			return false;
+		}
+		origin[ axis ] = float( ( lo + hi ) * 0.5 );
+		radius[ axis ] = float( extent );
+	}
+	return true;
+}
+
+bool DecodeSunLight( const shaderView_t &source, int directive, const bspModel_t &world, sunLight_t &out ) {
+	const shaderDirective_t *line = source.Directive( directive );
+	if ( line == NULL || line->stage != -1 || line->tokenCount != 7 ||
+		 source.LightingKind( directive ) != SHADER_LIGHT_SUN ) {
+		return false;
+	}
+	float values[ 6 ];
+	for ( int i = 0; i < 6; ++i ) {
+		if ( !source.Number( line->firstToken + 1 + i, values[ i ] ) || ( i < 4 && values[ i ] < 0 ) ) {
+			return false;
+		}
+	}
+	double magnitudeSquared = 0;
+	for ( int i = 0; i < 3; ++i ) {
+		magnitudeSquared += double( values[ i ] ) * values[ i ];
+	}
+	sunLight_t light;
+	if ( magnitudeSquared == 0 || !WorldLightBounds( world, light.origin, light.radius ) ) {
+		return false;
+	}
+	const double gain = values[ 3 ] / ( 300.0 * sqrt( magnitudeSquared ) );
+	for ( int i = 0; i < 3; ++i ) {
+		light.color[ i ] = float( values[ i ] * gain );
+	}
+	const double radians   = 0.017453292519943295;
+	const double azimuth   = fmod( values[ 4 ], 360.0 ) * radians;
+	const double elevation = fmod( values[ 5 ], 360.0 ) * radians;
+	light.direction[ 0 ]   = float( cos( azimuth ) * cos( elevation ) );
+	light.direction[ 1 ]   = float( sin( azimuth ) * cos( elevation ) );
+	light.direction[ 2 ]   = float( sin( elevation ) );
+	out					   = light;
+	return true;
+}
+
 bool DecodeAmbientLight( const entityView_t &source, const bspModel_t &world, ambientLight_t &out ) {
 	out = ambientLight_t( );
 	if ( !source.IsValid( ) || source.Count( ) == 0 ) {
@@ -59,18 +107,15 @@ bool DecodeAmbientLight( const entityView_t &source, const bspModel_t &world, am
 		return false;
 	}
 	ambientLight_t light;
+	if ( !WorldLightBounds( world, light.origin, light.radius ) ) {
+		return false;
+	}
 	for ( int axis = 0; axis < 3; ++axis ) {
-		const double lo		= world.minimum[ axis ];
-		const double hi		= world.maximum[ axis ];
-		const double rgb	= double( color[ axis ] ) * double( intensity ) / 255.0;
-		const double radius = ( hi - lo ) * 0.5 + 64;
-		if ( !( lo <= hi && lo >= -FLT_MAX && hi <= FLT_MAX && radius <= FLT_MAX && color[ axis ] >= 0 && rgb >= 0 &&
-				rgb <= FLT_MAX ) ) {
+		const double rgb = double( color[ axis ] ) * double( intensity ) / 255.0;
+		if ( !( color[ axis ] >= 0 && rgb >= 0 && rgb <= FLT_MAX ) ) {
 			return false;
 		}
-		light.origin[ axis ] = float( ( lo + hi ) * 0.5 );
-		light.radius[ axis ] = float( radius );
-		light.color[ axis ]	 = float( rgb );
+		light.color[ axis ] = float( rgb );
 	}
 	light.present = true;
 	out			  = light;

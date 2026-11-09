@@ -2,6 +2,7 @@
 #ifndef __Q3_CONVERTER_LIGHTS_H__
 #define __Q3_CONVERTER_LIGHTS_H__
 #include "Q3Entities.h"
+#include "Q3Shader.h"
 
 namespace q3converter {
 struct ambientLight_t {
@@ -12,6 +13,15 @@ struct ambientLight_t {
 };
 
 bool DecodeAmbientLight( const entityView_t &source, const bspModel_t &world, ambientLight_t &out );
+
+struct sunLight_t {
+	float origin[ 3 ];
+	float radius[ 3 ];
+	float color[ 3 ];
+	float direction[ 3 ];
+};
+
+bool DecodeSunLight( const shaderView_t &source, int directive, const bspModel_t &world, sunLight_t &out );
 
 enum lightError_t {
 	LIGHT_OK,

@@ -1918,8 +1918,8 @@ profiles where appropriate; no wholesale merge or unmeasured lighting reset.
   lights and resolve 22 spotlights each. The 102-map audit identifies two JK2
   target cases requiring an explicit policy. Asset-bound world scenes now emit
   native point lights and projectors with stable source IDs and time-zero
-  states and honor explicit worldspawn ambient. Switch behavior, surface/sun
-  generation, ray trimming and grids remain open. See
+  states and honor explicit worldspawn ambient and used sky shader sunlight.
+  Switch behavior, surface emission, ray trimming and grids remain open. See
   [retained-light evidence](q3-converter-retained-lights.md).
   Stage-less authored sky cubes now export through bounded JPEG/TGA decoding to
   native Q4 camera cubemaps, with face provenance and explicit fallback/failure

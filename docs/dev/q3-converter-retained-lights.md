@@ -110,5 +110,12 @@ contain 301 retained lights in Post and 385 in Base, with 22 projectors each.
 The compiler result establishes native scene compatibility. In-game lighting
 quality and performance remain unmeasured for these exports.
 
-Surface emission, sun and offline ray trimming remain separate
-converter stages.
+The converter exports `q3map_sun` from used world sky shaders as a native
+shadow-casting parallel light. It normalizes authored RGB, scales by
+`intensity / 300`, and passes the direction toward the sun in
+`light_center`. Identical native color and direction share one volume.
+The volume covers the source world with the same padding as ambient. Invalid
+definitions fail conversion, and unsupported `q3map_sunExt` is reported.
+The Windows Release scene fixture verifies a zenith sun direction, native
+material binding, and deduplication of identical authored directives.
+Surface emission, offline ray trimming and visual calibration remain open.

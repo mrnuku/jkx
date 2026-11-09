@@ -8,6 +8,7 @@ class idFile;
 namespace q3converter {
 class retainedLightSet_t;
 struct ambientLight_t;
+struct sunLight_t;
 enum mapError_t {
 	MAP_OK,
 	MAP_BAD_INPUT,
@@ -44,6 +45,8 @@ struct mapSettings_t {
 	bool					 structuralCells = false;
 	const retainedLightSet_t *retainedLights  = NULL;
 	const ambientLight_t	 *ambient		  = NULL;
+	const sunLight_t		 *suns			  = NULL;
+	int						  sunCount		  = 0;
 };
 
 struct mapStart_t {

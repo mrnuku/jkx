@@ -791,8 +791,8 @@ static bool PrepareStarts( const bspView_t &bsp, int modelIndex, const entityVie
 static bool ExportMap( const bspView_t &bsp, const unsigned char *sourceBytes, int modelIndex, const char *stem,
 					   bool withModel, const char *const *materials = NULL, int materialCount = 0,
 					   uint64_t extraHeld = 0, uint64_t remainingWork = 64u * 1024u * 1024u,
-					   uint64_t remainingOutput = 512u * 1024u * 1024u, const mapFog_t *fogs = NULL,
-					   int fogCount = 0 ) {
+					   uint64_t remainingOutput = 512u * 1024u * 1024u, const mapFog_t *fogs = NULL, int fogCount = 0,
+					   const sunLight_t *suns = NULL, int sunCount = 0 ) {
 	entitySettings_t entitySettings;
 	entitySettings.limits.maximumReferences = remainingWork;
 	if ( extraHeld >= entitySettings.limits.memoryLimit ) {
@@ -848,6 +848,8 @@ static bool ExportMap( const bspView_t &bsp, const unsigned char *sourceBytes, i
 	settings.startCount = starts.Num( );
 	settings.fogs		   = fogs;
 	settings.fogCount	   = fogCount;
+	settings.suns			 = suns;
+	settings.sunCount		 = sunCount;
 	settings.structuralCells = materials != NULL;
 	unsigned char digest[ 32 ];
 	idCrypto::SHA256( sourceBytes, size_t( bsp.FileBytes( ) ), digest );
@@ -1052,6 +1054,56 @@ static bool PrepareFogs( const bspView_t &bsp, const bspModel_t &model, const sh
 	return true;
 }
 
+static const int MAX_SCENE_SUNS = 64;
+
+static bool CollectSunLights( const shaderView_t &source, int shader, const bspModel_t &world, const char *name,
+							  uint64_t &remainingWork, idList<sunLight_t> &suns ) {
+	const shaderRecord_t *record = source.Shader( shader );
+	for ( int i = 0; i < record->directiveCount; ++i ) {
+		if ( remainingWork == 0 ) {
+			common->Warning( "q3Convert: sun directive work budget exhausted" );
+			return false;
+		}
+		--remainingWork;
+		const int				   index = record->firstDirective + i;
+		const shaderLightingKind_t kind	 = source.LightingKind( index );
+		if ( kind == SHADER_LIGHT_SUN_EXT ) {
+			common->Warning( "q3Convert: unsupported q3map_sunExt in '%s'", name );
+		}
+		if ( kind != SHADER_LIGHT_SUN ) {
+			continue;
+		}
+		sunLight_t sun;
+		if ( !DecodeSunLight( source, index, world, sun ) ) {
+			common->Warning( "q3Convert: invalid q3map_sun in '%s', line %d", name,
+							 source.Token( source.Directive( index )->firstToken )->line );
+			return false;
+		}
+		if ( uint64_t( suns.Num( ) ) > remainingWork ) {
+			common->Warning( "q3Convert: sun deduplication work budget exhausted" );
+			return false;
+		}
+		remainingWork -= uint64_t( suns.Num( ) );
+		bool duplicate = false;
+		for ( int candidate = 0; candidate < suns.Num( ); ++candidate ) {
+			const sunLight_t &existing = suns[ candidate ];
+			if ( memcmp( sun.color, existing.color, sizeof( sun.color ) ) == 0 &&
+				 memcmp( sun.direction, existing.direction, sizeof( sun.direction ) ) == 0 ) {
+				duplicate = true;
+				break;
+			}
+		}
+		if ( !duplicate ) {
+			if ( suns.Num( ) >= MAX_SCENE_SUNS ) {
+				common->Warning( "q3Convert: unique sun count exceeds %d", MAX_SCENE_SUNS );
+				return false;
+			}
+			suns.Append( sun );
+		}
+	}
+	return true;
+}
+
 static void ExportLitScene( const bspView_t &bsp, const unsigned char *bytes, int modelIndex, const char *stem,
 							const char *retailBase ) {
 	bspModel_t model;
@@ -1062,7 +1114,8 @@ static void ExportLitScene( const bspView_t &bsp, const unsigned char *bytes, in
 	const uint64_t tableBudget =
 		uint64_t( shaderCount + 16 ) * ( sizeof( idStr ) * 2 + sizeof( const char * ) + sizeof( int ) * 2 );
 	const uint64_t fogBudget = uint64_t( 1024 + 16 ) * sizeof( mapFog_t );
-	const uint64_t baseHeld	 = uint64_t( bsp.FileBytes( ) ) + tableBudget + fogBudget + 262144;
+	const uint64_t baseHeld	 = uint64_t( bsp.FileBytes( ) ) + tableBudget + fogBudget +
+							   uint64_t( MAX_SCENE_SUNS + 16 ) * sizeof( sunLight_t ) + 262144;
 	bspSettings_t  limits;
 	if ( baseHeld >= limits.memoryLimit || strlen( stem ) > 200 ) {
 		common->Warning( "q3Convert: scene input/table budget or material namespace limit exceeded" );
@@ -1084,6 +1137,7 @@ static void ExportLitScene( const bspView_t &bsp, const unsigned char *bytes, in
 	idList<int>			 used;
 	idList<int>			 surfaceKeys;
 	idList<mapFog_t>	 fogs;
+	idList<sunLight_t>	 suns;
 	names.SetNum( shaderCount );
 	implicitKeys.SetNum( shaderCount );
 	bindings.SetNum( shaderCount );
@@ -1186,6 +1240,12 @@ static void ExportLitScene( const bspView_t &bsp, const unsigned char *bytes, in
 			}
 			const int				   selected	  = library.Find( shader.name );
 			const libraryDefinition_t *definition = library.Definition( selected );
+			const libraryFile_t		  *file		  = definition != NULL ? library.File( definition->file ) : NULL;
+			if ( modelIndex == 0 && file != NULL && ( shader.surfaceFlags & raven::SURF_SKY ) != 0 &&
+				 !CollectSunLights( file->view, definition->shader, model, shader.name, remainingWork, suns ) ) {
+				success = false;
+				break;
+			}
 			if ( definition == NULL ) {
 				char key[ 512 ];
 				if ( ( shader.surfaceFlags & raven::SURF_SKY ) != 0 || !archiveView_t::Normalize( shader.name, key ) ) {
@@ -1221,7 +1281,6 @@ static void ExportLitScene( const bspView_t &bsp, const unsigned char *bytes, in
 				nameStorage += uint64_t( names[ i ].Allocated( ) );
 				continue;
 			}
-			const libraryFile_t *file = definition != NULL ? library.File( definition->file ) : NULL;
 			const uint64_t		 selectedMemory =
 				file != NULL ? file->view.MemoryBytes( ) + uint64_t( file->bytes.NumAllocated( ) ) : 0;
 			const uint64_t		 other = baseHeld + exportTableBudget + PathMemory( owned ) + nameStorage + keyStorage +
@@ -1246,13 +1305,14 @@ static void ExportLitScene( const bspView_t &bsp, const unsigned char *bytes, in
 			bindings[ i ] = names[ i ].IsEmpty( ) ? NULL : names[ i ].c_str( );
 		}
 		const uint64_t held = tableBudget + PathMemory( owned ) + nameStorage + keyStorage +
-							  uint64_t( fogs.NumAllocated( ) ) * sizeof( mapFog_t ) + 262144;
+							  uint64_t( fogs.NumAllocated( ) ) * sizeof( mapFog_t ) +
+							  uint64_t( suns.NumAllocated( ) ) * sizeof( sunLight_t ) + 262144;
 		if ( uint64_t( owned.Num( ) ) > remainingWork ) {
 			success = false;
 		} else {
 			remainingWork -= uint64_t( owned.Num( ) );
 			success = ExportMap( bsp, bytes, modelIndex, stem, true, bindings.Ptr( ), bindings.Num( ), held,
-								 remainingWork, remainingOutput, fogs.Ptr( ), fogs.Num( ) );
+								 remainingWork, remainingOutput, fogs.Ptr( ), fogs.Num( ), suns.Ptr( ), suns.Num( ) );
 		}
 	}
 	if ( !success ) {
