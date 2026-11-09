@@ -3407,6 +3407,66 @@ static int AddCameraFixtureText( unsigned char *bytes, int offset, const char *t
 	return offset + 8 + length;
 }
 
+static void TestIcarusElevatorMoves( ) {
+	unsigned char bytes[ 768 ]	 = { 73, 66, 73, 0, 195, 245, 200, 63 };
+	int			  offset		 = AddIcarusLoopFixtureBlock( bytes, 8, 19, 2 );
+	offset						 = AddCameraFixtureText( bytes, offset, "coolant_elevator" );
+	offset						 = AddIcarusLoopFixtureNumber( bytes, offset, 56.0f );
+	offset						 = AddIcarusLoopFixtureBlock( bytes, offset, 41, 1 );
+	offset						 = AddCameraFixtureText( bytes, offset, "move" );
+	const int		  firstMove	 = offset;
+	int				  firstAngle = 0;
+	const char *const tags[]	 = { "coolant_el_dn", "coolant_el_up" };
+	for ( int i = 0; i < 2; ++i ) {
+		offset = AddIcarusLoopFixtureBlock( bytes, offset, 21, 8 );
+		PutInt( bytes + offset, 49 );
+		PutInt( bytes + offset + 4, 4 );
+		PutFloat( bytes + offset + 8, 49.0f );
+		offset += 12;
+		offset = AddCameraFixtureText( bytes, offset, tags[ i ] );
+		offset = AddIcarusLoopFixtureNumber( bytes, offset, 54.0f );
+		PutInt( bytes + offset, 14 );
+		PutInt( bytes + offset + 4, 4 );
+		PutFloat( bytes + offset + 8, 14.0f );
+		offset += 12;
+		if ( i == 0 ) {
+			firstAngle = offset + 8;
+		}
+		for ( int axis = 0; axis < 3; ++axis ) {
+			offset = AddIcarusLoopFixtureNumber( bytes, offset, 0.0f );
+		}
+		offset = AddIcarusLoopFixtureNumber( bytes, offset, 2000.0f );
+		if ( i == 0 ) {
+			offset = AddIcarusLoopFixtureBlock( bytes, offset, 23, 1 );
+			offset = AddIcarusLoopFixtureNumber( bytes, offset, 4000.0f );
+		}
+	}
+	offset = AddIcarusLoopFixtureBlock( bytes, offset, 25, 0 );
+	offset = AddIcarusLoopFixtureBlock( bytes, offset, 42, 1 );
+	offset = AddCameraFixtureText( bytes, offset, "move" );
+	offset = AddIcarusLoopFixtureBlock( bytes, offset, 23, 1 );
+	offset = AddCameraFixtureText( bytes, offset, "move" );
+	offset = AddIcarusLoopFixtureBlock( bytes, offset, 25, 0 );
+	icarusView_t		view;
+	icarusTranslation_t result = { };
+	testFile_t			file;
+	Check( view.Open( bytes, offset ) && WriteIcarusScript( view, "elevator", &file, result ),
+		   "retail elevator MOVE task did not translate" );
+	file.bytes.Append( 0 );
+	const char *text   = reinterpret_cast<const char *>( file.bytes.Ptr( ) );
+	const char *down   = strstr( text, "jkxMoveToTagZeroAngles( \"coolant_el_dn\", 2.000 )" );
+	const char *up	   = strstr( text, "jkxMoveToTagZeroAngles( \"coolant_el_up\", 2.000 )" );
+	const char *pause  = down != NULL ? strstr( down, "sys.wait( 4.000000000 )" ) : NULL;
+	const char *joined = down != NULL ? strstr( down, "sys.waitFor( owner )" ) : NULL;
+	Check( down != NULL && up != NULL && pause != NULL && joined != NULL && joined < pause && pause < up,
+		   "elevator MOVE lost arrival wait or the authored dwell before returning" );
+	PutFloat( bytes + firstAngle, 1.0f );
+	testFile_t rejected;
+	Check( view.Open( bytes, offset ) && !WriteIcarusScript( view, "elevator", &rejected, result ) &&
+			   result.offset == firstMove && result.opcode == 21,
+		   "unsupported elevator rotation did not report its source instruction" );
+}
+
 static void TestIcarusCameraShake( ) {
 	unsigned char bytes[ 192 ] = { 73, 66, 73, 0, 195, 245, 200, 63 };
 	int			  offset	   = AddIcarusLoopFixtureBlock( bytes, 8, 35, 3 );
@@ -4201,6 +4261,7 @@ int main( int argc, char **argv ) {
 	TestIcarusCameraTrack( );
 	TestIcarusUpperHold( );
 	TestIcarusRunClosure( );
+	TestIcarusElevatorMoves( );
 	TestIcarusLiteralLoop( );
 	TestIcarusEnemy( );
 	TestIcarusMoveTagParameter( );

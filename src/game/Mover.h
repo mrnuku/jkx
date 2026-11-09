@@ -194,6 +194,7 @@ private:
 	void					Event_MoveTo( idEntity *ent );
 	void					Event_MoveToPos( idVec3 &pos );
 	void Event_JKXMoveToTag( const char *tag, float seconds );
+	void Event_JKXMoveToTagZeroAngles( const char *tag, float seconds );
 	void UpdateJKXRoff( );
 	void Event_JKXStartRoff( int clip );
 	void Event_JKXRoffStatus( int token );
