@@ -299,7 +299,7 @@ static bool ProjectorCorners( const lightProjector_t &spot, const double bounds[
 bool FitProjectorAreaSides( const procAreaView_t &areas, const bspSettings_t &limits, uint64_t &remainingWork,
 							lightProjector_t &spot, bool &trimmed ) {
 	trimmed = false;
-	if ( areas.AreaCount( ) <= 1 ) {
+	if ( areas.AreaCount( ) == 0 ) {
 		return true;
 	}
 	const double full[ 4 ]	 = { -1, 1, -1, 1 };

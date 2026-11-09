@@ -909,6 +909,23 @@ static void TestProjectorAreaSides( ) {
 			   spot.end[ 0 ] < 3 && spot.end[ 0 ] > 2.9f && spot.end[ 0 ] == spot.farDepth &&
 			   spot.right[ 1 ] == original.right[ 1 ] && spot.origin[ 0 ] == original.origin[ 0 ],
 		   "area fit did not cap the central beam at its first portal" );
+
+	const procAreaNode_t depthSolid = { { 1, 0, 0, -3 }, { 0, -1 } };
+	nodes.Append( depthSolid );
+	work = 100000;
+	Check( areas.Adopt( nodes, 1, limits, work, diagnostic ), "single-area solid cap fixture did not load" );
+	spot = original;
+	Check( FitProjectorAreaSides( areas, limits, work, spot, trimmed ) && trimmed && spot.start[ 0 ] == 0 &&
+			   spot.end[ 0 ] < 3 && spot.end[ 0 ] > 2.9f && spot.end[ 0 ] == spot.farDepth &&
+			   spot.right[ 1 ] == original.right[ 1 ] && spot.origin[ 0 ] == original.origin[ 0 ],
+		   "single-area fit did not cap the central beam at its first solid leaf" );
+
+	areas.Clear( );
+	spot = original;
+	work = 0;
+	Check( FitProjectorAreaSides( areas, limits, work, spot, trimmed ) && !trimmed && work == 0 &&
+			   spot.end[ 0 ] == original.end[ 0 ] && spot.right[ 1 ] == original.right[ 1 ],
+		   "no-PROC projector fallback changed the authored beam" );
 }
 
 static void TestWorldRay( ) {
