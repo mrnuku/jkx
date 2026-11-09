@@ -934,6 +934,26 @@ static bool ExportResolvedSound( assetSet_t &assets, const assetReference_t &ref
 
 static bool ExportIcarusVoiceShader( const idStr &sample, idStr &output, uint64_t &outputBudget );
 
+struct campaignRunContext_t {
+	assetSet_t &assets;
+	uint64_t   &work;
+};
+
+static bool LoadCampaignIcarusRun( const char *path, idList<unsigned char> &bytes, int maximumBytes, void *context ) {
+	campaignRunContext_t &campaign = *static_cast<campaignRunContext_t *>( context );
+	assetReference_t	  reference;
+	if ( !campaign.assets.Find( path, reference ) ||
+		 !campaign.assets.Read( reference, bytes, uint64_t( maximumBytes ) ) ) {
+		return false;
+	}
+	const uint64_t archiveWork = campaign.assets.Diagnostic( ).references;
+	if ( archiveWork > campaign.work ) {
+		return false;
+	}
+	campaign.work -= archiveWork;
+	return true;
+}
+
 static bool CollectCampaignSound( const char *sample, int, bool attenuated, char ( &path )[ 128 ], void *context ) {
 	campaignSoundContext_t &campaign = *static_cast<campaignSoundContext_t *>( context );
 	assetReference_t		reference;
@@ -2046,10 +2066,21 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 		icarusTranslation_t result;
 		const int			   firstSound	= runners.sounds.Num( );
 		campaignSoundContext_t soundContext = { assets, sceneStem, runners.sounds };
-		if ( !WriteIcarusScript( script, stem, &translated, result, CollectCampaignSound, &soundContext ) ) {
+		bool				   translatedCallback =
+			WriteIcarusScript( script, stem, &translated, result, CollectCampaignSound, &soundContext );
+		char failurePath[ 512 ] = { };
+		if ( !translatedCallback && result.opcode == 32 ) { // ICARUS RUN requires archive dependency resolution.
+			runners.sounds.SetNum( firstSound );
+			translated.Clear( false );
+			campaignRunContext_t runContext = { assets, work };
+			translatedCallback =
+				WriteIcarusScriptWithRuns( script, path.c_str( ), stem, &translated, result, failurePath, work,
+										   LoadCampaignIcarusRun, &runContext, CollectCampaignSound, &soundContext );
+		}
+		if ( !translatedCallback ) {
 			runners.sounds.SetNum( firstSound );
 			common->Warning( "q3Convert: deferred runner entity %d callback '%s' (opcode %u at byte %d)", index,
-							 path.c_str( ), result.opcode, result.offset );
+							 failurePath[ 0 ] != '\0' ? failurePath : path.c_str( ), result.opcode, result.offset );
 			++deferredCallback;
 			continue;
 		}

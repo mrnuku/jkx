@@ -2844,6 +2844,90 @@ static void TestIcarusEnemy( ) {
 		   "ICARUS enemy assignment lost the authored target or clear operation" );
 }
 
+static int AddIcarusRunFixtureText( unsigned char *bytes, int offset, int opcode, const char *text ) {
+	const int length = int( strlen( text ) ) + 1;
+	PutInt( bytes + offset, opcode );
+	PutInt( bytes + offset + 4, 1 );
+	bytes[ offset + 8 ] = 0;
+	PutInt( bytes + offset + 9, 4 );
+	PutInt( bytes + offset + 13, length );
+	memcpy( bytes + offset + 17, text, length );
+	return offset + 17 + length;
+}
+
+struct icarusRunFixture_t {
+	const unsigned char *bytes;
+	int					 length;
+	int					 loads;
+};
+
+static bool LoadIcarusRunFixture( const char *path, idList<unsigned char> &bytes, int maximumBytes, void *context ) {
+	icarusRunFixture_t &fixture = *static_cast<icarusRunFixture_t *>( context );
+	++fixture.loads;
+	if ( strcmp( path, "scripts/scenes/end.ibi" ) != 0 || fixture.bytes == NULL || fixture.length > maximumBytes ) {
+		return false;
+	}
+	bytes.SetNum( fixture.length );
+	memcpy( bytes.Ptr( ), fixture.bytes, fixture.length );
+	return true;
+}
+
+static void TestIcarusRunClosure( ) {
+	unsigned char root[ 256 ]  = { 73, 66, 73, 0, 195, 245, 200, 63 };
+	int			  rootEnd	   = AddIcarusRunFixtureText( root, 8, 29, "before" );
+	const int	  firstRun	   = rootEnd;
+	rootEnd					   = AddIcarusRunFixtureText( root, rootEnd, 32, "Scenes/END" );
+	rootEnd					   = AddIcarusRunFixtureText( root, rootEnd, 32, "scripts/scenes/end.ibi" );
+	rootEnd					   = AddIcarusRunFixtureText( root, rootEnd, 29, "after" );
+	unsigned char child[ 128 ] = { 73, 66, 73, 0, 195, 245, 200, 63 };
+	int			  childEnd	   = AddIcarusRunFixtureText( child, 8, 30, "cleanup" );
+	PutInt( child + childEnd, 23 );
+	PutInt( child + childEnd + 4, 1 );
+	PutInt( child + childEnd + 9, 6 );
+	PutInt( child + childEnd + 13, 4 );
+	PutFloat( child + childEnd + 17, 2000.0f );
+	childEnd += 21;
+	icarusRunFixture_t	fixture = { child, childEnd, 0 };
+	icarusView_t		view;
+	icarusTranslation_t result;
+	char				failure[ 512 ];
+	uint64_t			work = 2048;
+	testFile_t			output;
+	Check( view.Open( root, rootEnd ) &&
+			   WriteIcarusScriptWithRuns( view, "scenes/start", "start", &output, result, failure, work,
+										  LoadIcarusRunFixture, &fixture ) &&
+			   fixture.loads == 1 && result.instructions == 6,
+		   "literal RUN closure did not link and deduplicate the canonical dependency" );
+	output.bytes.Append( 0 );
+	const char *script		  = reinterpret_cast<const char *>( output.bytes.Ptr( ) );
+	const char *childFunction = strstr( script, "void jkx_icarus_start_run_1( entity owner )" );
+	const char *wait		  = strstr( script, "sys.wait( 2.000000000 );" );
+	const char *before		  = strstr( script, "sys.println( \"before\" )" );
+	const char *call		  = strstr( script, "jkx_icarus_start_run_1( owner );" );
+	const char *after		  = strstr( script, "sys.println( \"after\" )" );
+	Check( childFunction != NULL && wait != NULL && before != NULL && call != NULL && after != NULL &&
+			   childFunction < wait && wait < before && before < call && call < after &&
+			   strstr( script, "thread" ) == NULL,
+		   "RUN did not preserve same-owner, synchronous continuation" );
+	testFile_t missing;
+	fixture.bytes = NULL;
+	work		  = 2048;
+	Check( !WriteIcarusScriptWithRuns( view, "scenes/start", "start", &missing, result, failure, work,
+									   LoadIcarusRunFixture, &fixture ) &&
+			   missing.bytes.Num( ) == 0 && result.offset == firstRun && result.opcode == 32 &&
+			   strcmp( failure, "scripts/scenes/start.ibi" ) == 0,
+		   "missing RUN dependency was published or lost its source instruction" );
+	fixture.bytes  = child;
+	fixture.length = AddIcarusRunFixtureText( child, 8, 32, "scripts/scenes/start.ibi" );
+	testFile_t cycle;
+	work = 2048;
+	Check( !WriteIcarusScriptWithRuns( view, "scenes/start", "start", &cycle, result, failure, work,
+									   LoadIcarusRunFixture, &fixture ) &&
+			   cycle.bytes.Num( ) == 0 && result.offset == 8 && result.opcode == 32 &&
+			   strcmp( failure, "scripts/scenes/end.ibi" ) == 0,
+		   "cyclic RUN dependency was published or lost its child source instruction" );
+}
+
 static void TestIcarusView( ) {
 	const unsigned char bytes[] = {
 		73, 66, 73, 0,	 195, 245, 200, 63, 32,	 0,	  0,   0,  1,	0,	 0,	  0,   0, 4, 0, 0, 0, 9,
@@ -3207,6 +3291,7 @@ int main( int argc, char **argv ) {
 	TestRavenClip( );
 	TestGlaView( );
 	TestIcarusView( );
+	TestIcarusRunClosure( );
 	TestIcarusEnemy( );
 	TestIcarusMoveTagParameter( );
 	TestIcarusViewTarget( );

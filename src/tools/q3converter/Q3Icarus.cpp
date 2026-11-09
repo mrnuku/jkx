@@ -222,6 +222,7 @@ enum {
 	ICARUS_WAIT		 = 23,
 	ICARUS_BLOCK_END = 25,
 	ICARUS_SET		 = 26,
+	ICARUS_RUN		 = 32,
 	ICARUS_CAMERA	 = 35,
 	ICARUS_IF		 = 38,
 	ICARUS_ELSE		 = 39,
@@ -1052,9 +1053,33 @@ static const scriptBlock_t *FindLocalTask( const scriptBlock_t *blocks, int coun
 	return NULL;
 }
 
+struct runBinding_t {
+	char path[ 512 ];
+	char stem[ 81 ];
+	bool complete;
+	int	 depthBelow;
+};
+
+static bool CanonicalRunPath( const icarusView_t &script, const icarusInstruction_t &instruction,
+							  char ( &path )[ 512 ] ) {
+	const char *dependency = script.LiteralDependency( instruction );
+	return instruction.opcode == ICARUS_RUN && instruction.flags == 0 && instruction.memberCount == 1 &&
+		   dependency != NULL && CanonicalIcarusPath( dependency, path );
+}
+
+static int FindRunBinding( const idList<runBinding_t> &bindings, const char *path ) {
+	for ( int i = 0; i < bindings.Num( ); ++i ) {
+		if ( strcmp( bindings[ i ].path, path ) == 0 ) {
+			return i;
+		}
+	}
+	return -1;
+}
+
 static bool WriteIcarusBody( const icarusView_t &script, const char *stem, idFile *file, icarusTranslation_t &result,
 							 icarusSound_t sound, void *context, const scriptBlock_t *blocks, int count, int begin,
-							 int end, bool root, bool taskBody, bool branch = false ) {
+							 int end, bool root, bool taskBody, const idList<runBinding_t> *runs,
+							 bool branch = false ) {
 	int					offset = begin;
 	char				line[ 384 ];
 	bool				pendingMovie = false;
@@ -1100,7 +1125,7 @@ static bool WriteIcarusBody( const icarusView_t &script, const char *stem, idFil
 			}
 			const scriptBlock_t &body = blocks[ index ];
 			if ( !WriteIcarusBody( script, stem, file, result, sound, context, blocks, count, body.begin, body.end,
-								   false, taskBody, true ) ) {
+								   false, taskBody, runs, true ) ) {
 				return false;
 			}
 			++result.instructions;
@@ -1373,6 +1398,17 @@ static bool WriteIcarusBody( const icarusView_t &script, const char *stem, idFil
 			} else {
 				idStr::snPrintf( line, sizeof( line ), "\towner.startSoundShader( \"%s\", 0 );\n", path );
 			}
+		} else if ( instruction.opcode == ICARUS_RUN ) {
+			char path[ 512 ];
+			if ( taskBody || runs == NULL || !CanonicalRunPath( script, instruction, path ) ) {
+				return false;
+			}
+			const int target = FindRunBinding( *runs, path );
+			if ( target < 0 || !( *runs )[ target ].complete ) {
+				return false;
+			}
+			idStr::snPrintf( line, sizeof( line ), "\tif ( !owner ) { return; }\n\tjkx_icarus_%s( owner );\n",
+							 ( *runs )[ target ].stem );
 		} else if ( instruction.opcode == 29 || instruction.opcode == 30 || instruction.opcode == 34 ) {
 			icarusMember_t member;
 			if ( instruction.memberCount != 1 || !script.ReadMember( instruction, 0, member ) ||
@@ -1441,8 +1477,9 @@ bool CanonicalIcarusPath( const char *value, char ( &out )[ 512 ] ) {
 	return true;
 }
 
-bool WriteIcarusScript( const icarusView_t &script, const char *stem, idFile *file, icarusTranslation_t &result,
-						icarusSound_t sound, void *context ) {
+static bool WriteIcarusLinkedScript( const icarusView_t &script, const char *stem, idFile *file,
+									 icarusTranslation_t &result, icarusSound_t sound, void *context,
+									 const idList<runBinding_t> *runs ) {
 	result = icarusTranslation_t( );
 	if ( script.Error( ) != ICARUS_OK || stem == NULL || stem[ 0 ] == '\0' || strlen( stem ) > 80 ) {
 		return false;
@@ -1557,15 +1594,161 @@ bool WriteIcarusScript( const icarusView_t &script, const char *stem, idFile *fi
 		const bool			 task  = block.opcode == ICARUS_TASK;
 		idStr::snPrintf( line, sizeof( line ), "%s jkx_icarus_%s_%s_%d( entity owner%s ) {\n", task ? "float" : "void",
 						 stem, task ? "task" : "affect", block.offset, task ? ", float jkxWaitVoice" : "" );
-		if ( !ScriptWrite( file, line, result ) || !WriteIcarusBody( script, stem, file, result, sound, context, blocks,
-																	 count, block.begin, block.end, false, task ) ) {
+		if ( !ScriptWrite( file, line, result ) ||
+			 !WriteIcarusBody( script, stem, file, result, sound, context, blocks, count, block.begin, block.end, false,
+							   task, runs ) ) {
 			return false;
 		}
 	}
 	idStr::snPrintf( line, sizeof( line ), "void jkx_icarus_%s( entity owner ) {\n", stem );
 	return ScriptWrite( file, line, result ) &&
 		   WriteIcarusBody( script, stem, file, result, sound, context, blocks, count, icarusView_t::FIRST_INSTRUCTION,
-							end, true, false );
+							end, true, false, runs );
+}
+
+bool WriteIcarusScript( const icarusView_t &script, const char *stem, idFile *file, icarusTranslation_t &result,
+						icarusSound_t sound, void *context ) {
+	return WriteIcarusLinkedScript( script, stem, file, result, sound, context, NULL );
+}
+
+namespace {
+static const int MAX_RUN_DEPENDENCIES = 16;
+static const int MAX_RUN_DEPTH		  = 8;
+static const int MAX_RUN_INPUT		  = 1024 * 1024;
+static const int MAX_RUN_OUTPUT		  = 2 * 1024 * 1024;
+
+class icarusRunOutput_t : public idFile {
+public:
+	idList<unsigned char> bytes;
+
+	int Write( const void *buffer, int length ) override {
+		const int offset = bytes.Num( );
+		if ( length <= 0 || length > MAX_RUN_OUTPUT - offset ) {
+			return 0;
+		}
+		if ( offset + length > bytes.NumAllocated( ) ) {
+			int capacity = bytes.NumAllocated( ) * 2 + 4096;
+			if ( capacity < offset + length ) {
+				capacity = offset + length;
+			}
+			bytes.Resize( capacity < MAX_RUN_OUTPUT ? capacity : MAX_RUN_OUTPUT );
+		}
+		bytes.SetNum( offset + length, false );
+		memcpy( bytes.Ptr( ) + offset, buffer, length );
+		return length;
+	}
+};
+
+struct runLink_t {
+	idList<runBinding_t> bindings;
+	icarusRunOutput_t	 output;
+	icarusTranslation_t &result;
+	char ( &failurePath )[ 512 ];
+	uint64_t	   &remainingWork;
+	const char	   *rootStem;
+	icarusRunLoad_t load;
+	void		   *loadContext;
+	icarusSound_t	sound;
+	void		   *soundContext;
+	int				instructions = 0;
+};
+
+static bool LinkIcarusRun( runLink_t &link, const icarusView_t &script, int index, int depth ) {
+	if ( script.Error( ) != ICARUS_OK || script.Count( ) > 2048 ) {
+		link.result.offset = script.ErrorOffset( );
+		return false;
+	}
+	icarusInstruction_t instruction;
+	int					offset = icarusView_t::FIRST_INSTRUCTION;
+	while ( script.ReadInstruction( offset, instruction ) ) {
+		offset = instruction.nextOffset;
+		if ( instruction.opcode != ICARUS_RUN ) {
+			continue;
+		}
+		char path[ 512 ];
+		link.result.offset = instruction.offset;
+		link.result.opcode = instruction.opcode;
+		idStr::snPrintf( link.failurePath, sizeof( link.failurePath ), "%s", link.bindings[ index ].path );
+		const uint64_t lookupWork = uint64_t( link.bindings.Num( ) ) + 1;
+		if ( lookupWork > link.remainingWork || !CanonicalRunPath( script, instruction, path ) ) {
+			return false;
+		}
+		link.remainingWork -= lookupWork;
+		const int existing = FindRunBinding( link.bindings, path );
+		if ( existing >= 0 ) {
+			const runBinding_t &child = link.bindings[ existing ];
+			if ( !child.complete || depth + 1 + child.depthBelow > MAX_RUN_DEPTH ) {
+				return false;
+			}
+			if ( child.depthBelow >= link.bindings[ index ].depthBelow ) {
+				link.bindings[ index ].depthBelow = 1 + child.depthBelow;
+			}
+			continue;
+		}
+		if ( depth == MAX_RUN_DEPTH || link.bindings.Num( ) > MAX_RUN_DEPENDENCIES ) {
+			return false;
+		}
+		idList<unsigned char> bytes;
+		if ( !link.load( path, bytes, MAX_RUN_INPUT, link.loadContext ) || bytes.Num( ) > MAX_RUN_INPUT ||
+			 uint64_t( bytes.Num( ) ) * 3 > link.remainingWork ) {
+			return false;
+		}
+		link.remainingWork -= uint64_t( bytes.Num( ) ) * 3;
+		icarusView_t child;
+		if ( !child.Open( bytes.Ptr( ), bytes.Num( ) ) ) {
+			idStr::snPrintf( link.failurePath, sizeof( link.failurePath ), "%s", path );
+			link.result.offset = child.ErrorOffset( );
+			link.result.opcode = 0;
+			return false;
+		}
+		runBinding_t binding = { };
+		idStr::snPrintf( binding.path, sizeof( binding.path ), "%s", path );
+		idStr::snPrintf( binding.stem, sizeof( binding.stem ), "%s_run_%d", link.rootStem, link.bindings.Num( ) );
+		const int childIndex = link.bindings.Append( binding );
+		if ( !LinkIcarusRun( link, child, childIndex, depth + 1 ) ) {
+			return false;
+		}
+		const int childDepth = link.bindings[ childIndex ].depthBelow;
+		if ( childDepth >= link.bindings[ index ].depthBelow ) {
+			link.bindings[ index ].depthBelow = 1 + childDepth;
+		}
+	}
+	idStr::snPrintf( link.failurePath, sizeof( link.failurePath ), "%s", link.bindings[ index ].path );
+	if ( !WriteIcarusLinkedScript( script, link.bindings[ index ].stem, &link.output, link.result, link.sound,
+								   link.soundContext, &link.bindings ) ) {
+		return false;
+	}
+	link.instructions += link.result.instructions;
+	link.bindings[ index ].complete = true;
+	return true;
+}
+} // namespace
+
+bool WriteIcarusScriptWithRuns( const icarusView_t &script, const char *sourcePath, const char *stem, idFile *file,
+								icarusTranslation_t &result, char ( &failurePath )[ 512 ], uint64_t &remainingWork,
+								icarusRunLoad_t load, void *loadContext, icarusSound_t sound, void *soundContext ) {
+	result			  = icarusTranslation_t( );
+	failurePath[ 0 ]  = '\0';
+	runBinding_t root = { };
+	if ( load == NULL || stem == NULL || stem[ 0 ] == '\0' || strlen( stem ) > 64 ||
+		 !CanonicalIcarusPath( sourcePath, root.path ) ) {
+		return false;
+	}
+	idStr::snPrintf( root.stem, sizeof( root.stem ), "%s", stem );
+	runLink_t link = { { }, { }, result, failurePath, remainingWork, stem, load, loadContext, sound, soundContext };
+	link.bindings.Append( root );
+	idStr::snPrintf( failurePath, sizeof( failurePath ), "%s", root.path );
+	if ( !LinkIcarusRun( link, script, 0, 0 ) ) {
+		return false;
+	}
+	if ( file != NULL &&
+		 file->Write( link.output.bytes.Ptr( ), link.output.bytes.Num( ) ) != link.output.bytes.Num( ) ) {
+		result.writeFailed = true;
+		return false;
+	}
+	result.instructions = link.instructions;
+	failurePath[ 0 ]	= '\0';
+	return true;
 }
 
 } // namespace q3converter
