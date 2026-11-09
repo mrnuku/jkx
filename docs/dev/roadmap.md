@@ -2400,8 +2400,14 @@ area meshes are outside the current import path.
   at Z −91.75 and the two world steps at Z −79.75 and −63.75, matching the
   retail brush elevations within the collision margin. After diagnostic
   placement on the lower deck, sustained forward input climbed both steps
-  and walked through door 273 to X −700.6. The approach from the upper
-  switch to the lower deck remains outside this check.
+  and walked through door 273 to X −700.6. A later Release diagnostic used
+  the switch, placed Kyle once on the upper coolant elevator, then rode it
+  down and continued by ordinary movement. From the lower corridor, walking
+  west along Y −928 to X −1000 and turning south to Y −1280 kept Kyle on the
+  walkway. Turning east from there crossed the deployed bridge and door 273
+  to X −683. Earlier turns too close to the inner edge dropped into coolant.
+  This connects the elevator ride to the machine door. The walk from the
+  upper switch to the elevator still needs a continuous run.
   In the same compiled Release map, diagnostic placement just outside exit
   trigger 41 followed by forward movement entered its brush and ran the
   cinematic chain. The quiet mechanics profile used the authored skip path
