@@ -1231,6 +1231,7 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 	int					  triggerCount	 = 0;
 	int					  deferredRelays = 0;
 	int					  usableCount	 = 0;
+	int					  fixedBeamCount		 = 0;
 	int					  janCount		 = 0;
 	int					  cinematicActorCount	 = 0;
 	int					  shuttleGuardCount		 = 0;
@@ -1270,6 +1271,7 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 		const int			  doorLocked  = 16;
 		const bool			  relay		  = activate || deactivate || counter || checkpoint ||
 											( classname != NULL && entities.Equal( *classname, "target_relay" ) );
+		const bool			  sourceBeam = classname != NULL && entities.Equal( *classname, "fx_target_beam" );
 		const bool refTag = classname != NULL && entities.Equal( *classname, "ref_tag" );
 		const entityString_t *pointName = entities.Find( index, "targetname" );
 		const bool			  cockpitSpeaker =
@@ -1329,7 +1331,7 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 		if ( !relay && !trigger && !usable && !door && !breakable && !jan && !cockpitKyle && !shuttleGuard &&
 			 additionalKey == 0 && !ambushGlass && !baseTripMine && !baseAmbushGuard && !coolantHurt &&
 			 !baseSecurityPanel && !baseSecurityOfficer && !emplaced && !refTag && !lookPoint && !cockpitSpeaker &&
-			 !scriptedMover && !crystalMover && navGoalSize == 0 &&
+			 !sourceBeam && !scriptedMover && !crystalMover && navGoalSize == 0 &&
 			 ( classname == NULL || !entities.Equal( *classname, "target_scriptrunner" ) ) ) {
 			continue;
 		}
@@ -1676,6 +1678,54 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 			idStr::Copynz( runner.scriptedModel, nativeModel, sizeof( runner.scriptedModel ) );
 			runners.entries.Append( runner );
 			++usableCount;
+			continue;
+		}
+		if ( sourceBeam ) {
+			char  endpoint[ 128 ];
+			float damage   = 0;
+			float random   = 0;
+			float duration = 0;
+			if ( flags != 1 || runner.targetName[ 0 ] == '\0' || runner.delay != 0 || runner.wait < 0 ||
+				 entities.Find( index, "origin" ) == NULL || entities.Find( index, "fxFile" ) != NULL ||
+				 entities.Find( index, "fxFile2" ) != NULL || !entities.Scalar( index, "damage", damage, found ) ||
+				 damage < 0 || damage > 10000 || damage != float( int( damage ) ) ||
+				 !entities.Scalar( index, "random", random, found ) || random < 0 || random > runner.wait ||
+				 !entities.Scalar( index, "duration", duration, found ) || duration < -1 || duration > 600 ||
+				 !RunnerText( entities, index, "target", endpoint, sizeof( endpoint ) ) || endpoint[ 0 ] == '\0' ||
+				 fileSystem->ReadFile( "materials/q3convert/jkx_target_beam.mtr", NULL ) <= 0 ) {
+				common->Warning( "q3Convert: deferred source beam %d (unsupported settings or missing beam asset)",
+								 index );
+				continue;
+			}
+			int targetIndex = -1;
+			for ( int i = 0; i < entities.Count( ); ++i ) {
+				const uint64_t charge = uint64_t( entities.Entity( i )->pairCount ) + 1;
+				if ( charge > work ) {
+					return false;
+				}
+				work -= charge;
+				const entityString_t *name = entities.Find( i, "targetname" );
+				if ( name != NULL && entities.Equal( *name, endpoint ) ) {
+					if ( targetIndex >= 0 ) {
+						targetIndex = -1;
+						break;
+					}
+					targetIndex = i;
+				}
+			}
+			const entityString_t *targetClass = entities.Find( targetIndex, "classname" );
+			if ( targetClass == NULL || !entities.Equal( *targetClass, "info_null" ) ||
+				 !entities.Vector( targetIndex, "origin", runner.fixedBeamEndpoint, found ) || !found ) {
+				common->Warning( "q3Convert: deferred source beam %d endpoint '%s' (requires a fixed info_null target)",
+								 index, endpoint );
+				continue;
+			}
+			runner.fixedBeam	   = true;
+			runner.fixedBeamDamage = int( damage );
+			runner.fixedBeamWait   = int( runner.wait * 1000.0f + 0.5f );
+			runner.fixedBeamRandom = int( random * 1000.0f + 0.5f );
+			runners.entries.Append( runner );
+			++fixedBeamCount;
 			continue;
 		}
 		if ( refTag ) {
@@ -2235,7 +2285,7 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 	common->Printf( "q3Convert: prepared %d native JK2 script runners, %d deferred\n",
 					runners.entries.Num( ) - relayCount - triggerCount - usableCount - navGoalCount - janCount -
 						cinematicActorCount - cockpitSpeakerCount - shuttleGuardCount - baseAmbushGuardCount -
-						baseSecurityCount,
+						baseSecurityCount - fixedBeamCount,
 					deferred );
 	common->Printf( "q3Convert: prepared %d native JK2 point relays, %d deferred\n", relayCount, deferredRelays );
 	common->Printf( "q3Convert: prepared %d native JK2 brush triggers\n", triggerCount );
@@ -2246,6 +2296,7 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 	common->Printf( "q3Convert: prepared %d native JK2 Base ambush guards\n", baseAmbushGuardCount );
 	common->Printf( "q3Convert: prepared %d native JK2 Base security entities\n", baseSecurityCount );
 	common->Printf( "q3Convert: prepared %d native JK2 cockpit speakers\n", cockpitSpeakerCount );
+	common->Printf( "q3Convert: prepared %d native JK2 fixed beams\n", fixedBeamCount );
 	common->Printf( "q3Convert: prepared %d native JK2 toggled brush entities\n", usableCount );
 	return true;
 }
@@ -5117,7 +5168,46 @@ static void WriteSourceAmbientGrid( const idCmdArgs &args, const bspView_t &bsp,
 	PublishSourceAmbientGrid( map, grid, ownership, plans, writerLimits, work, crc, sourceHash );
 }
 
+static void ExportFixedBeamAsset( const char *base ) {
+	const idStr image	 = "textures/q3convert/jkx_target_beam.jpg";
+	const idStr material = "materials/q3convert/jkx_target_beam.mtr";
+	if ( fileSystem->ReadFile( image, NULL ) >= 0 || fileSystem->ReadFile( image + ".pending", NULL ) >= 0 ||
+		 fileSystem->ReadFile( material, NULL ) >= 0 || fileSystem->ReadFile( material + ".pending", NULL ) >= 0 ) {
+		common->Warning( "q3Convert: fixed beam asset output already exists" );
+		return;
+	}
+	assetSet_t			  assets;
+	assetReference_t	  source;
+	idList<unsigned char> bytes;
+	if ( !OpenSources( base, assets ) || !assets.Find( "gfx/effects/redline.jpg", source ) ||
+		 !assets.Read( source, bytes, 1024u * 1024u ) || !PublishGeneratedFile( image, bytes.Ptr( ), bytes.Num( ) ) ) {
+		common->Warning( "q3Convert: cannot export retail fixed beam texture" );
+		return;
+	}
+	const char declaration[] = "jkx/target_beam/red\n{\ntranslucent\nnoShadows\ntwoSided\n"
+							   "{\nblend add\nmap textures/q3convert/jkx_target_beam.jpg\nclamp\n}\n}\n";
+	if ( !PublishGeneratedFile( material, declaration, sizeof( declaration ) - 1 ) ) {
+		fileSystem->RemoveFileChecked( image );
+		common->Warning( "q3Convert: cannot export native fixed beam material" );
+		return;
+	}
+	declManager->RegisterDeclFolder( "materials/q3convert", ".mtr", DECL_MATERIAL );
+	const idMaterial *verified = declManager->FindMaterial( "jkx/target_beam/red", false );
+	if ( verified == NULL || verified->TestMaterialFlag( MF_DEFAULTED ) ||
+		 idStr::Icmp( verified->GetFileName( ), material ) != 0 ) {
+		fileSystem->RemoveFileChecked( material );
+		fileSystem->RemoveFileChecked( image );
+		common->Warning( "q3Convert: native fixed beam material did not parse" );
+		return;
+	}
+	common->Printf( "q3Convert: exported native fixed beam using retail redline texture\n" );
+}
+
 void Convert_f( const idCmdArgs &args ) {
+	if ( args.Argc( ) == 3 && idStr::Icmp( args.Argv( 1 ), "fixed-beam-assets" ) == 0 ) {
+		ExportFixedBeamAsset( args.Argv( 2 ) );
+		return;
+	}
 	if ( args.Argc( ) == 3 && idStr::Icmp( args.Argv( 1 ), "jk2-base-tripmine" ) == 0 ) {
 		ExportJK2BaseTripMine( args.Argv( 2 ) );
 		return;
@@ -5285,6 +5375,7 @@ void Convert_f( const idCmdArgs &args ) {
 		common->Printf( "q3Convert jk2-shuttle-guards <retail base directory>\n" );
 		common->Printf( "q3Convert jk2-base-security <retail base directory>\n" );
 		common->Printf( "q3Convert jk2-base-crystal <retail base directory>\n" );
+		common->Printf( "q3Convert fixed-beam-assets <retail base directory>\n" );
 		common->Printf( "q3Convert jk2-base-tripmine <retail base directory>\n" );
 		common->Printf( "q3Convert jk2-jan-crouch <retail base directory>\n" );
 		common->Printf( "q3Convert skeletal-clip <retail base directory> <GLM member> <GLA member> <output stem> <clip "
