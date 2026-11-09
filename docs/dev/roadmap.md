@@ -2252,7 +2252,10 @@ area meshes are outside the current import path.
   depth, count and work limits. Missing or cyclic dependencies publish no
   callback. A Release fixture loaded a child from a PK3 and verified that
   its wait completes before the parent resumes on the same owner. The
-  retail final cinematics still need their loop and presentation operations.
+  retail final cinematics now pass loop structure validation. Bounded literal
+  loops yield between iterations, and persistent loops require an affected
+  entity owner. The Release translator emitted both retail skip scripts.
+  The full cinematics and their runtime presentation remain open.
   The five Base coolant volumes share the authored `c_hurt` alias. A Release
   fixture verified three health damage per tick, the one-second cooldown,
   relay deactivation and reactivation, and removal on shutdown.

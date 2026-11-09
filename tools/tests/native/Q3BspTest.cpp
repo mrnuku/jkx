@@ -2928,6 +2928,77 @@ static void TestIcarusRunClosure( ) {
 		   "cyclic RUN dependency was published or lost its child source instruction" );
 }
 
+static int AddIcarusLoopFixtureNumber( unsigned char *bytes, int offset, float value ) {
+	PutInt( bytes + offset, 6 );
+	PutInt( bytes + offset + 4, 4 );
+	PutFloat( bytes + offset + 8, value );
+	return offset + 12;
+}
+
+static int AddIcarusLoopFixtureBlock( unsigned char *bytes, int offset, int opcode, int members ) {
+	PutInt( bytes + offset, opcode );
+	PutInt( bytes + offset + 4, members );
+	bytes[ offset + 8 ] = 0;
+	return offset + 9;
+}
+
+static void TestIcarusLiteralLoop( ) {
+	unsigned char bytes[ 384 ] = { 73, 66, 73, 0, 195, 245, 200, 63 };
+	int			  offset	   = AddIcarusRunFixtureText( bytes, 8, 19, "officer" );
+	PutInt( bytes + 12, 2 );
+	offset		   = AddIcarusLoopFixtureNumber( bytes, offset, 56.0f );
+	const int task = offset;
+	offset		   = AddIcarusRunFixtureText( bytes, offset, 41, "gesture" );
+	const int set  = offset;
+	offset		   = AddIcarusRunFixtureText( bytes, offset, 26, "SET_ANIM_BOTH" );
+	PutInt( bytes + set + 4, 2 );
+	const char clip[] = "BOTH_CONSOLE1";
+	PutInt( bytes + offset, 4 );
+	PutInt( bytes + offset + 4, sizeof( clip ) );
+	memcpy( bytes + offset + 8, clip, sizeof( clip ) );
+	offset += 8 + sizeof( clip );
+	offset = AddIcarusLoopFixtureBlock( bytes, offset, 25, 0 );
+	offset = AddIcarusLoopFixtureBlock( bytes, offset, 27, 1 );
+	offset = AddIcarusLoopFixtureNumber( bytes, offset, -1.0f );
+	offset = AddIcarusRunFixtureText( bytes, offset, 42, "gesture" );
+	offset = AddIcarusRunFixtureText( bytes, offset, 23, "gesture" );
+	offset = AddIcarusLoopFixtureBlock( bytes, offset, 25, 0 );
+	offset = AddIcarusLoopFixtureBlock( bytes, offset, 25, 0 );
+	offset = AddIcarusRunFixtureText( bytes, offset, 29, "main continues" );
+
+	icarusView_t		view;
+	icarusTranslation_t result;
+	testFile_t			output;
+	Check( view.Open( bytes, offset ) && WriteIcarusScript( view, "loop", &output, result ),
+		   "ICARUS loop could not join an animation task declared in its enclosing AFFECT" );
+	output.bytes.Append( 0 );
+	const char *script = reinterpret_cast<const char *>( output.bytes.Ptr( ) );
+	char		call[ 96 ];
+	idStr::snPrintf( call, sizeof( call ), "jkx_icarus_loop_task_%d( owner, 1 )", task );
+	const char *loop  = strstr( script, "while ( !!owner ) {" );
+	const char *yield = loop != NULL ? strstr( loop, "sys.waitFrame();" ) : NULL;
+	const char *join  = strstr( script, call );
+	Check( yield != NULL && join != NULL && yield < join &&
+			   strstr( script, "sys.println( \"main continues\" )" ) != NULL,
+		   "ICARUS infinite loop lost cooperative scheduling, join or independent parent continuation" );
+
+	int finite = AddIcarusLoopFixtureBlock( bytes, 8, 27, 1 );
+	finite	   = AddIcarusLoopFixtureNumber( bytes, finite, 2.0f );
+	finite	   = AddIcarusRunFixtureText( bytes, finite, 29, "repeat" );
+	finite	   = AddIcarusLoopFixtureBlock( bytes, finite, 25, 0 );
+	testFile_t bounded;
+	Check( view.Open( bytes, finite ) && WriteIcarusScript( view, "bounded", &bounded, result ),
+		   "ICARUS finite literal loop did not translate" );
+	bounded.bytes.Append( 0 );
+	const char *finiteScript = reinterpret_cast<const char *>( bounded.bytes.Ptr( ) );
+	Check( strstr( finiteScript, "jkxLoop8 < 2" ) != NULL, "ICARUS literal loop count changed" );
+	PutFloat( bytes + 25, -1.0f );
+	testFile_t invalid;
+	Check( view.Open( bytes, finite ) && !WriteIcarusScript( view, "invalid", &invalid, result ) &&
+			   result.offset == 8 && result.opcode == 27,
+		   "ICARUS accepted an unbounded foreground loop" );
+}
+
 static void TestIcarusView( ) {
 	const unsigned char bytes[] = {
 		73, 66, 73, 0,	 195, 245, 200, 63, 32,	 0,	  0,   0,  1,	0,	 0,	  0,   0, 4, 0, 0, 0, 9,
@@ -3292,6 +3363,7 @@ int main( int argc, char **argv ) {
 	TestGlaView( );
 	TestIcarusView( );
 	TestIcarusRunClosure( );
+	TestIcarusLiteralLoop( );
 	TestIcarusEnemy( );
 	TestIcarusMoveTagParameter( );
 	TestIcarusViewTarget( );
