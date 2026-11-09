@@ -2699,8 +2699,12 @@ area meshes are outside the current import path.
   textures by BSP surface ID in a separate candidate namespace. A Release
   fixture verified unchanged geometry and source assets, matching no-trim
   attenuation bytes, and rollback on an unknown surface ID. The command
-  can trim depth against source brushes. Retail mover preservation, rendered
-  lighting, triangle and area side trimming in refresh, layout
+  can trim depth against source brushes. On the retail Kejim Post ramp
+  export, a 32-unit ray grid at a 64-unit reference depth regenerated 403
+  world projectors and changed 63 beyond the material namespace. Both
+  mover-bound projectors and their four attenuation textures matched the
+  source byte for byte, as did the rest of the MAP outside world projector
+  entities. Rendered lighting, triangle and area side trimming in refresh, layout
   overrides, companion assets and rebake integration remain open.
   See [retained-light evidence](q3-converter-retained-lights.md).
   Stage-less authored sky cubes now export through bounded JPEG/TGA decoding to
