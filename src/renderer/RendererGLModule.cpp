@@ -127,6 +127,12 @@ int Sys_Milliseconds( void ) {
 	return rgm_services->Milliseconds();
 }
 
+void Sys_GenerateEvents( void ) {
+	if ( rgm_services->GenerateEvents ) {
+		rgm_services->GenerateEvents( );
+	}
+}
+
 void Sys_Sleep( int msec ) {
 	rgm_services->Sleep( msec );
 }
