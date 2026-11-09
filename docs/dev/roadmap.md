@@ -2034,9 +2034,13 @@ profiles where appropriate; no wholesale merge or unmeasured lighting reset.
   translator maps explicit RGBA fade endpoints to native fades and rejects
   invalid channels. A Release fixture used commands from the retail skip
   script and verified the camera-to-player view transition. The retail
-  translator now stops at DO JAN_TILTHEAD1 (byte 14139). Cinematic actor
-  binding, timed holds, unjoined animation tasks, the remaining camera
-  commands and skip behavior remain open, as do
+  translator now runs the single-clip DO and immediate indefinite hold
+  pattern on a separate native script thread. A Release fixture verified
+  that the caller continued during playback and the final pose held.
+  The retail translator passes JAN_TILTHEAD1 and stops at the camera
+  move to holo_closeup (byte 14899). Cinematic actor binding, timed
+  holds, other unjoined task patterns, remaining camera commands and
+  skip behavior remain open, as do
   full Post startup, bridge audio and mid-move saves.
   The saber offense code now accepts a native hilt pose,
   limits damage to the attack window, traces the moving blade and tracks

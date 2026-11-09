@@ -526,27 +526,42 @@ static bool FormatCamera( const icarusView_t &script, const icarusInstruction_t 
 	return true;
 }
 
-static bool FormatAnimation( const icarusView_t &script, const icarusInstruction_t &instruction, const char *field,
-							 char ( &line )[ 384 ], bool taskBody ) {
-	if ( field != NULL && AsciiEqual( field, "set_anim_holdtime_both" ) ) {
-		icarusMember_t duration;
-		if ( instruction.memberCount != 2 || !script.ReadMember( instruction, 1, duration ) ||
-			 !( ( duration.Text( ) != NULL && strcmp( duration.Text( ), "-1" ) == 0 ) ||
-				( duration.type == 6 && ReadU32( duration.data ) == 0xbf800000u ) ) ) {
-			return false;
-		}
+static bool IsIndefiniteAnimationHold( const icarusView_t &script, const icarusInstruction_t &instruction ) {
+	icarusMember_t field;
+	icarusMember_t duration;
+	return instruction.opcode == ICARUS_SET && instruction.flags == 0 && instruction.memberCount == 2 &&
+		   script.ReadMember( instruction, 0, field ) && field.Text( ) != NULL &&
+		   AsciiEqual( field.Text( ), "set_anim_holdtime_both" ) && script.ReadMember( instruction, 1, duration ) &&
+		   ( ( duration.Text( ) != NULL && strcmp( duration.Text( ), "-1" ) == 0 ) ||
+			 ( duration.type == 6 && ReadU32( duration.data ) == 0xbf800000u ) );
+}
+
+static const char *FullBodyClip( const icarusView_t &script, const icarusInstruction_t &instruction ) {
+	icarusMember_t field;
+	icarusMember_t clip;
+	if ( instruction.opcode != ICARUS_SET || instruction.flags != 0 || instruction.memberCount != 2 ||
+		 !script.ReadMember( instruction, 0, field ) || field.Text( ) == NULL ||
+		 !AsciiEqual( field.Text( ), "set_anim_both" ) || !script.ReadMember( instruction, 1, clip ) ||
+		 !ScriptText( clip.Text( ) ) || clip.Text( )[ 0 ] == '\0' ) {
+		return NULL;
+	}
+	return clip.Text( );
+}
+
+static bool FormatAnimation( const icarusView_t &script, const icarusInstruction_t &instruction, char ( &line )[ 384 ],
+							 bool taskBody ) {
+	if ( IsIndefiniteAnimationHold( script, instruction ) ) {
 		idStr::snPrintf( line, sizeof( line ), "\tif ( !owner.jkxHoldAnim() ) { return%s; }\n", taskBody ? " 0" : "" );
 		return true;
 	}
-	icarusMember_t clip;
-	if ( field == NULL || !AsciiEqual( field, "set_anim_both" ) || instruction.memberCount != 2 ||
-		 !script.ReadMember( instruction, 1, clip ) || !ScriptText( clip.Text( ) ) || clip.Text( )[ 0 ] == '\0' ) {
+	const char *clip = FullBodyClip( script, instruction );
+	if ( clip == NULL ) {
 		return false;
 	}
 	idStr::snPrintf( line, sizeof( line ),
 					 "\tif ( !owner.jkxPlayAnim( \"%s\" ) ) { return%s; }\n"
-					 "\twhile ( owner && !owner.scriptedDone() ) { sys.waitFrame(); }\n",
-					 clip.Text( ), taskBody ? " 0" : "" );
+					 "\twhile ( !!owner && !owner.scriptedDone() ) { sys.waitFrame(); }\n",
+					 clip, taskBody ? " 0" : "" );
 	return true;
 }
 
@@ -753,15 +768,30 @@ static bool WriteIcarusBody( const icarusView_t &script, const char *stem, idFil
 									   strcmp( blocks[ task ].name, name.Text( ) ) == 0 ) ) {
 				++task;
 			}
-			if ( task == count || ( !joined && !IsVoiceOnlyTask( script, blocks[ task ] ) ) ) {
+			if ( task == count ) {
 				return false;
 			}
-			// Joined tasks use the saved script stack. An unjoined voice-only task
-			// starts its sample on the actor without blocking the caller.
-			idStr::snPrintf( line, sizeof( line ), "\tif ( !jkx_icarus_%s_task_%d( owner, %d ) ) { return; }\n", stem,
-							 blocks[ task ].offset, joined ? 1 : 0 );
-			if ( joined ) {
-				offset = wait.nextOffset;
+			const scriptBlock_t &taskBlock = blocks[ task ];
+			if ( joined || IsVoiceOnlyTask( script, taskBlock ) ) {
+				idStr::snPrintf( line, sizeof( line ), "\tif ( !jkx_icarus_%s_task_%d( owner, %d ) ) { return; }\n",
+								 stem, taskBlock.offset, joined ? 1 : 0 );
+				if ( joined ) {
+					offset = wait.nextOffset;
+				}
+			} else {
+				icarusInstruction_t animation;
+				icarusInstruction_t hold;
+				if ( !script.ReadInstruction( taskBlock.begin, animation ) || animation.nextOffset != taskBlock.end ||
+					 offset >= end || !script.ReadInstruction( offset, hold ) ||
+					 !IsIndefiniteAnimationHold( script, hold ) ) {
+					return false;
+				}
+				const char *clip = FullBodyClip( script, animation );
+				if ( clip == NULL ) {
+					return false;
+				}
+				idStr::snPrintf( line, sizeof( line ), "\tthread jkxIcarusPlayAndHold( owner, \"%s\" );\n", clip );
+				offset = hold.nextOffset;
 			}
 		} else if ( instruction.opcode == ICARUS_CAMERA ) {
 			if ( !FormatCamera( script, instruction, line ) ) {
@@ -822,7 +852,7 @@ static bool WriteIcarusBody( const icarusView_t &script, const char *stem, idFil
 						!FormatBrushSet( script, instruction, fieldName, line, taskBody ) &&
 						!FormatObjective( script, instruction, fieldName, line, taskBody ) &&
 						!FormatLookTarget( script, instruction, fieldName, line, taskBody ) &&
-						!FormatAnimation( script, instruction, fieldName, line, taskBody ) &&
+						!FormatAnimation( script, instruction, line, taskBody ) &&
 						!FormatFloatVariable( script, instruction, line, taskBody ) ) {
 				return false;
 			}
@@ -914,7 +944,12 @@ bool WriteIcarusScript( const icarusView_t &script, const char *stem, idFile *fi
 					   "#ifndef JKX_NATIVE_ANIM_EVENT\n#define JKX_NATIVE_ANIM_EVENT\n"
 					   "scriptEvent float jkxPlayAnim( string clip );\n"
 					   "scriptEvent float jkxHoldAnim();\n"
-					   "scriptEvent float scriptedDone();\n#endif\n"
+					   "scriptEvent float scriptedDone();\n"
+					   "void jkxIcarusPlayAndHold( entity actor, string clip ) {\n"
+					   "\tif ( !actor || !actor.jkxPlayAnim( clip ) ) { return; }\n"
+					   "\twhile ( !!actor && !actor.scriptedDone() ) { sys.waitFrame(); }\n"
+					   "\tif ( !!actor ) { actor.jkxHoldAnim(); }\n"
+					   "}\n#endif\n"
 					   "#ifndef JKX_NATIVE_LOOK_TARGET_EVENT\n#define JKX_NATIVE_LOOK_TARGET_EVENT\n"
 					   "scriptEvent float jkxLookTarget( string target );\n#endif\n"
 					   "#ifndef JKX_NATIVE_OBJECTIVE_EVENT\n#define JKX_NATIVE_OBJECTIVE_EVENT\n"
