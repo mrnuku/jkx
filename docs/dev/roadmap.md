@@ -2419,9 +2419,13 @@ area meshes are outside the current import path.
   Release fixture, a two-point diagnostic hit stopped firing after four
   shots. The sentry later completed a fresh seven-shot burst. Lethal damage
   hid the body, cleared its shield and removed it. Destruction uses a native
-  explosion effect as a proxy for the Raven effect. Retail flight routes,
-  a playable DEMP2 weapon, visual effect qualification and save/load remain
-  open.
+  explosion effect as a proxy for the Raven effect. A Release save during
+  shot five restored the burst in progress. Both the uninterrupted and
+  restored runs finished at seven shots and 79 player health. A second save
+  preserved a DEMP-interrupted sentry at 185 health with its shield closed
+  and five shots fired. It fired its next seven-shot burst after the restored
+  cooldown. These checks used the isolated sentry fixture. Retail flight
+  routes, a playable DEMP2 weapon and visual effect qualification remain open.
   The scripted guards' retail `nav_turret_death` callback now translates.
   The Release output clears the actor's use and pain callbacks before the
   authored wait and parameterized movement. The native actor supports
