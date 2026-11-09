@@ -3107,6 +3107,9 @@ idProjectile* idAI::AttackRanged (
 	
 	// Generic attack properties
 	attack_accuracy		= spawnArgs.GetFloat ( va("attack_%s_accuracy", attackName ), "7" );
+	if ( spawnArgs.FindKey( "jkx_attack_accuracy" ) != NULL ) {
+		attack_accuracy = spawnArgs.GetFloat( "jkx_attack_accuracy" );
+	}
 	attack_cone			= spawnArgs.GetFloat ( va("attack_%s_cone", attackName ), "75" );
 	attack_spread		= DEG2RAD ( spawnArgs.GetFloat ( va("attack_%s_spread", attackName ), "0" ) );
 	attack_count		= spawnArgs.GetInt ( va("attack_%s_count", attackName ), "1" );
