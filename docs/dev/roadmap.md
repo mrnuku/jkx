@@ -2319,9 +2319,11 @@ area meshes are outside the current import path.
   each preset, and a native trace hit a moved block in each configuration.
   A separate isolated Release save captured preset 1 in motion. After reload,
   the sampled block continued moving, the switch stayed consumed, and all 90
-  blocks reached their intended positions. Presets 2 and 3 still report
-  unresolved turret targets. Encounter combat and normal-route progression
-  remain open.
+  blocks reached their intended positions. A second retail Release check used
+  all three switches and observed 0, 4, and 6 open shutters respectively. Each
+  open shutter traveled 56 units in its authored direction. The ceiling turret
+  runtime and converter bindings are in place. Encounter combat and normal-route
+  progression remain open.
   The generator's three player-only hazard volumes retain their authored damage
   and intervals. In a Release retail diagnostic, brush 238 removed 20 health.
   Attack left the switch alone, normal Use ran its authored shutdown, and the
