@@ -1837,9 +1837,14 @@ and a packed source-grid writer remain open.
   `ec7d74f6a`. The Windows Clang Release client compiled and linked. The
   build wrapper's subsequent runtime staging step could not resolve an OpenAL
   package, so the new option has no runtime qualification yet.
-  The controlled overlap generator and benchmark options from `c18ea1ef3`,
-  `8c5c3930e` and `0c08fff9f` have no equivalent converter command in `jkx`.
-  Track these as one missing tool rather than three separate implementations.
+  The native `q3Convert light-overlap` command reimplements the map generator
+  from `c18ea1ef3`, `8c5c3930e` and `0c08fff9f`. It writes one variant per call
+  with 0–25 identical lights and the historical shadow and radius choices.
+  The fixture map supplies spawn origin and yaw, emitter origin and material.
+  A Windows Release run verified zero and 25 lights, one-third radii,
+  shadowless output, mover freezing, repeatability and rejection of invalid
+  counts and existing output paths. The source fixture remained byte-identical.
+  The historical timed benchmark runner and real Artus Mine runs remain open.
   The prefab extraction, catalogue and assembly code in `e7ff4e941`, `7f485feac`
   and `da68f9640` is absent from the native converter. Review its scope against
   the later switch to in-map area isolation before counting it as remaining work.
