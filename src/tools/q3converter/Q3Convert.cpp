@@ -2046,6 +2046,133 @@ static bool CheckFirstWalkwayClosure( const entityView_t &entities, const campai
 	return complete;
 }
 
+static bool FindCameraSourceTarget( const entityView_t &entities, const char *alias, uint64_t &work, int &match ) {
+	match = -1;
+	for ( int index = 0; index < entities.Count( ); ++index ) {
+		const uint64_t cost = uint64_t( entities.Entity( index )->pairCount ) + 1;
+		if ( cost > work ) {
+			return false;
+		}
+		work -= cost;
+		const entityString_t *name = entities.Find( index, "targetname" );
+		if ( name != NULL && entities.Equal( *name, alias ) ) {
+			if ( match >= 0 ) {
+				return false;
+			}
+			match = index;
+		}
+	}
+	return match >= 0;
+}
+
+static bool ReadSecurityAimPath( const entityView_t &entities, int source, uint64_t &work, mapScriptRunner_t &train ) {
+	float flags	 = 0;
+	float linear = 0;
+	float speed	 = 100; // Raven SP_func_train default.
+	bool  found;
+	char  next[ 128 ];
+	if ( !entities.Vector( source, "origin", train.origin, found ) || !found ||
+		 !entities.Scalar( source, "spawnflags", flags, found ) || flags != 1 ||
+		 !entities.Scalar( source, "linear", linear, found ) || linear != 1 ||
+		 !entities.Scalar( source, "speed", speed, found ) || speed < 1 || speed > 4096 ||
+		 !RunnerText( entities, source, "target", next, sizeof( next ) ) ) {
+		return false;
+	}
+	train.sourceEntity	   = source;
+	train.beamTrainStartOn = true;
+	train.linearAimTrain   = true;
+	int visited[ MAX_KEJIM_BEAM_TRAIN_CORNERS ];
+	for ( int i = 0; i < MAX_KEJIM_BEAM_TRAIN_CORNERS; ++i ) {
+		int	 corner;
+		bool hasOutput;
+		if ( next[ 0 ] == '\0' || !FindBeamTrainCorner( entities, next, work, corner, hasOutput ) || corner < 0 ||
+			 hasOutput ) {
+			return false;
+		}
+		for ( int j = 0; j < i; ++j ) {
+			if ( corner == visited[ j ] ) {
+				train.beamTrainLoop = j == 0 && i >= 2;
+				return train.beamTrainLoop;
+			}
+		}
+		visited[ i ]				= corner;
+		mapBeamTrainCorner_t &point = train.beamTrainCorners[ i ];
+		point.speed					= speed;
+		if ( !entities.Vector( corner, "origin", point.origin, found ) || !found ||
+			 !entities.Scalar( corner, "speed", point.speed, found ) || point.speed < 1 || point.speed > 4096 ||
+			 entities.Find( corner, "wait" ) != NULL || entities.Find( corner, "spawnflags" ) != NULL ||
+			 !RunnerText( entities, corner, "target", next, sizeof( next ) ) ) {
+			return false;
+		}
+		++train.beamTrainCount;
+	}
+	return false;
+}
+
+static bool ReadSecurityCamera( const entityView_t &entities, int source, int flags, uint64_t &work,
+								mapScriptRunner_t &camera, campaignRunners_t &runners ) {
+	float wait = 0.5f;
+	bool  found;
+	char  aimAlias[ 128 ];
+	char  cycleAlias[ 128 ];
+	int	  aim;
+	if ( ( flags & ~1 ) != 0 || entities.Find( source, "origin" ) == NULL ||
+		 !entities.Scalar( source, "angle", camera.securityBaseYaw, found ) ||
+		 !entities.Scalar( source, "wait", wait, found ) || wait < 0 || wait > 60 ||
+		 !RunnerText( entities, source, "target", aimAlias, sizeof( aimAlias ) ) || aimAlias[ 0 ] == '\0' ||
+		 !FindCameraSourceTarget( entities, aimAlias, work, aim ) ||
+		 !RunnerText( entities, source, "target2", cycleAlias, sizeof( cycleAlias ) ) ) {
+		return false;
+	}
+	camera.securityNextEntity = -1;
+	if ( cycleAlias[ 0 ] != '\0' ) {
+		if ( idStr::Icmpn( cycleAlias, "sec_cam", 7 ) != 0 ||
+			 !FindCameraSourceTarget( entities, cycleAlias, work, camera.securityNextEntity ) ) {
+			return false;
+		}
+		const entityString_t *type = entities.Find( camera.securityNextEntity, "classname" );
+		if ( type == NULL || !entities.Equal( *type, "misc_camera" ) ) {
+			return false;
+		}
+	}
+	const char *const outputs[] = { "target3", "target4", "closetarget" };
+	for ( int i = 0; i < 3; ++i ) {
+		if ( !RunnerText( entities, source, outputs[ i ], camera.securityOutput[ i ],
+						  sizeof( camera.securityOutput[ i ] ) ) ) {
+			return false;
+		}
+	}
+	const entityString_t *aimClass = entities.Find( aim, "classname" );
+	float				  look[ 3 ];
+	if ( aimClass == NULL || !entities.Vector( aim, "origin", look, found ) || !found ) {
+		return false;
+	}
+	if ( entities.Equal( *aimClass, "func_train" ) ) {
+		mapScriptRunner_t train = { };
+		if ( !ReadSecurityAimPath( entities, aim, work, train ) ) {
+			return false;
+		}
+		idStr::Copynz( train.targetName, aimAlias, sizeof( train.targetName ) );
+		idStr::Copynz( camera.securityAim, aimAlias, sizeof( camera.securityAim ) );
+		runners.entries.Append( train );
+	} else if ( !entities.Equal( *aimClass, "info_null" ) ) {
+		return false;
+	}
+	const idVec3 direction( look[ 0 ] - camera.origin[ 0 ], look[ 1 ] - camera.origin[ 1 ],
+							look[ 2 ] - camera.origin[ 2 ] );
+	if ( direction.LengthSqr( ) < 0.000001f ) {
+		return false;
+	}
+	const idMat3 axis = direction.ToAngles( ).ToMat3( );
+	for ( int i = 0; i < 9; ++i ) {
+		camera.securityAxis[ i ] = axis[ i / 3 ][ i % 3 ];
+	}
+	camera.securityFlags  = flags;
+	camera.securityWaitMs = int( wait * 1000.0f + 0.5f );
+	camera.securityCamera = true;
+	return true;
+}
+
 static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, uint64_t available, uint64_t &work,
 									const char *sceneStem, const char *baseExitStem, campaignRunners_t &runners ) {
 	entitySettings_t settings;
@@ -2095,6 +2222,11 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 	int					  baseSecurityCount		 = 0;
 	int					  shieldPickupCount				  = 0;
 	int					  bactaPickupCount				  = 0;
+	int					  securityCount					  = 0;
+	const bool haveSecurityBundle = fileSystem->ReadFile( "def/jkx_security_cameras.def", NULL ) > 0 &&
+									fileSystem->ReadFile( "sound/q3convert_jkx_security_cameras.sndshd", NULL ) > 0 &&
+									fileSystem->ReadFile( "models/q3convert/jkx_security_camera_head.lwo", NULL ) > 0 &&
+									fileSystem->ReadFile( "models/q3convert/jkx_security_camera_base.lwo", NULL ) > 0;
 	int					  floorStationCount				  = 0;
 	const bool haveFloorStations = fileSystem->ReadFile( "def/jkx_floor_stations.def", NULL ) > 0 &&
 								   fileSystem->ReadFile( "sound/q3convert_jkx_floor_stations.sndshd", NULL ) > 0 &&
@@ -2181,6 +2313,11 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 		const bool shieldStation		 = classname != NULL && entities.Equal( *classname, "misc_shield_floor_unit" );
 		const bool ammoStation			 = classname != NULL && entities.Equal( *classname, "misc_ammo_floor_unit" );
 		const bool floorStation			 = shieldStation || ammoStation;
+		char				  securityAlias[ 128 ];
+		const bool			  securityCamera =
+			classname != NULL && entities.Equal( *classname, "misc_camera" ) &&
+			RunnerText( entities, index, "targetname", securityAlias, sizeof( securityAlias ) ) &&
+			idStr::Icmpn( securityAlias, "sec_cam", 7 ) == 0;
 		const entityString_t *pointName = entities.Find( index, "targetname" );
 		const bool			  sourceBeam = classname != NULL && entities.Equal( *classname, "fx_target_beam" );
 		const bool			  walkwayTrail = index == 1770 && classname != NULL && pointName != NULL &&
@@ -2396,10 +2533,10 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 			 !coolantHurt && !generatorHurt && !walkwayHurt && !baseSecurityPanel && !baseSecurityOfficer &&
 			 !emplaced && !ceilingTurret && !refTag && !cameraTrackCorner && !lookPoint && !cockpitSpeaker &&
 			 cinematicAudio == NULL && !sourceBeam && !coreBeam && !walkwayTrail && !forceField && !smallShield &&
-			 !largeShield && !bacta && !floorStation && !coolantSteam && hallSteam == NULL && fuelPulse == NULL &&
-			 fuelSmoke == NULL && !tubeBurst && walkwayExplosion == NULL && tubeStage == 0 && beamTrain == NULL &&
-			 !mouseSpawner && !gonk && !scriptedMover && !dangerBlock && !crystalMover && !crystalCutter &&
-			 !crystalPod && navGoalSize == 0 &&
+			 !largeShield && !bacta && !floorStation && !securityCamera && !coolantSteam && hallSteam == NULL &&
+			 fuelPulse == NULL && fuelSmoke == NULL && !tubeBurst && walkwayExplosion == NULL && tubeStage == 0 &&
+			 beamTrain == NULL && !mouseSpawner && !gonk && !scriptedMover && !dangerBlock && !crystalMover &&
+			 !crystalCutter && !crystalPod && navGoalSize == 0 &&
 			 ( classname == NULL || !entities.Equal( *classname, "target_scriptrunner" ) ) ) {
 			continue;
 		}
@@ -2472,6 +2609,23 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 			} else {
 				common->Warning( "q3Convert: deferred nonrectangular location %d", index );
 			}
+			continue;
+		}
+		if ( securityCamera ) {
+			if ( !haveSecurityBundle ) {
+				common->Warning( "q3Convert: deferred security camera %d (missing assets)", index );
+				++deferred;
+				continue;
+			}
+			const int before = runners.entries.Num( );
+			if ( callback[ 0 ] != '\0' ||
+				 !ReadSecurityCamera( entities, index, int( flags ), work, runner, runners ) ) {
+				common->Warning( "q3Convert: invalid security camera %d or source aim/cycle links", index );
+				return false;
+			}
+			beamTrainCount += runners.entries.Num( ) - before;
+			runners.entries.Append( runner );
+			++securityCount;
 			continue;
 		}
 		if ( floorStation ) {
@@ -4624,6 +4778,11 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 				walkwayFloor ? walkway->flags : ( activationOnlyBreakable ? 1 : 32 ); // Raven INVINCIBLE or HEAVY_WEAP.
 			const bool generatorSwitch =
 				usable && index == 234 && flags == 64 && entities.Find( index, "target" ) != NULL;
+			char	   monitorTarget[ 128 ];
+			const bool securityMonitor =
+				usable && index == 52 && flags == ( 8 | 64 ) && haveSecurityBundle &&
+				RunnerText( entities, index, "target", monitorTarget, sizeof( monitorTarget ) ) &&
+				idStr::Icmp( monitorTarget, "sec_cam1" ) == 0;
 			const bool mouseSwitch = usable && index == 81 && flags == 64 && strcmp( runner.targetName, "poot1" ) == 0;
 			const char *comboColor	= !usable		 ? NULL
 									  : index == 266 ? "red"
@@ -4634,14 +4793,16 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 			const int  supplyIndex = index == 1605 ? 1 : index == 1611 ? 2 : index == 1617 ? 3 : index == 1623 ? 4 : 0;
 			const int  supplyFlags = 32 | 64; // Raven GOODIE and PLAYER_USE.
 			const bool supplyDoor  = door && supplyIndex != 0 && flags == supplyFlags;
-			const int	usableFlags = comboSwitch ? ( 8 | 64 ) : generatorSwitch || mouseSwitch ? 64 : 1;
+			const int	usableFlags = comboSwitch || securityMonitor   ? ( 8 | 64 )
+									  : generatorSwitch || mouseSwitch ? 64
+																	   : 1;
 			char modelName[ 32 ];
 			if ( ( int( flags ) & ~( door ? doorCrusher | doorLocked | doorToggle | ( supplyDoor ? supplyFlags : 0 )
 										  : ( breakable	   ? breakableFlags
 											  : towerMover ? sourceCrusherFlag
 														   : usableFlags ) ) ) != 0 ||
 				 ( frameStatic && flags != 0 ) || ( !usable && callback[ 0 ] != '\0' ) ||
-				 ( usable && !generatorSwitch && runner.targetName[ 0 ] == '\0' &&
+				 ( usable && !generatorSwitch && !securityMonitor && runner.targetName[ 0 ] == '\0' &&
 				   runner.scriptTargetName[ 0 ] == '\0' ) ||
 				 ( !scriptedMover && !hologram && !walkwayHall2b &&
 				   ( runner.origin[ 0 ] != 0 || runner.origin[ 1 ] != 0 || runner.origin[ 2 ] != 0 ) ) ||
@@ -4857,6 +5018,19 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 					return false;
 				}
 				runner.toggleBrushOutput = true;
+				runners.entries.Append( runner );
+				++usableCount;
+				continue;
+			}
+			if ( securityMonitor ) {
+				if ( modelIndex != 22 || runner.wait != 3 || runner.delay != 0 || callback[ 0 ] != '\0' ||
+					 runner.targetName[ 0 ] != '\0' || runner.scriptTargetName[ 0 ] != '\0' ||
+					 entities.Entity( index )->pairCount != 5 ) {
+					common->Warning( "q3Convert: invalid Base security monitor %d", index );
+					return false;
+				}
+				idStr::Copynz( runner.relayTarget, monitorTarget, sizeof( runner.relayTarget ) );
+				runner.playerUseBrush = true;
 				runners.entries.Append( runner );
 				++usableCount;
 				continue;
@@ -5759,7 +5933,8 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 						baseAmbushGuardCount - sentryCount - crystalGuardCount - fieldRunnerCount - turretRunnerCount -
 						podGuardCount - coolantGuardCount - cutterGuardCount - baseSecurityCount - fixedBeamCount -
 						mouseSpawnerCount - beamTrainCount - movingBeamCount - coolantSteamCount - hallSteamCount -
-						tubeEffectCount - elevatorGuardCount - shieldPickupCount - bactaPickupCount - floorStationCount,
+						tubeEffectCount - elevatorGuardCount - shieldPickupCount - bactaPickupCount -
+						floorStationCount - securityCount,
 					deferred );
 	common->Printf( "q3Convert: prepared %d native JK2 point relays, %d deferred\n", relayCount, deferredRelays );
 	common->Printf( "q3Convert: prepared %d native JK2 brush triggers\n", triggerCount );
@@ -5777,6 +5952,7 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 	common->Printf( "q3Convert: prepared %d native JK2 fixed beams\n", fixedBeamCount );
 	common->Printf( "q3Convert: prepared %d native JK2 bacta pickups\n", bactaPickupCount );
 	common->Printf( "q3Convert: prepared %d native JK2 floor stations\n", floorStationCount );
+	common->Printf( "q3Convert: prepared %d native JK2 security cameras\n", securityCount );
 	common->Printf( "q3Convert: prepared %d native JK2 shield pickups\n", shieldPickupCount );
 	common->Printf( "q3Convert: prepared %d native JK2 Base elevator guards\n", elevatorGuardCount );
 	common->Printf( "q3Convert: prepared %d native JK2 Base tube effects\n", tubeEffectCount );
@@ -10915,6 +11091,60 @@ static void ExportJK2Score( const char *base ) {
 	common->Warning( "q3Convert: JK2 score export failed; incomplete owned outputs removed" );
 }
 
+static void ExportJK2SecurityCameras( const char *base ) {
+	const idStr definition = "def/jkx_security_cameras.def";
+	const idStr sounds	   = "sound/q3convert_jkx_security_cameras.sndshd";
+	if ( fileSystem->ReadFile( definition, NULL ) >= 0 || fileSystem->ReadFile( definition + ".pending", NULL ) >= 0 ||
+		 fileSystem->ReadFile( sounds, NULL ) >= 0 || fileSystem->ReadFile( sounds + ".pending", NULL ) >= 0 ) {
+		common->Warning( "q3Convert: JK2 security camera bundle already exists" );
+		return;
+	}
+	idList<idStr> owned;
+	bool		  success =
+		ExportStaticMd3( base, "models/map_objects/kejim/impcam.md3", "jkx_security_camera_head", &owned ) &&
+		ExportStaticMd3( base, "models/map_objects/kejim/impcam_base.md3", "jkx_security_camera_base", &owned );
+	assetSet_t assets;
+	success						   = success && OpenSources( base, assets );
+	const char *const source[]	   = { "sound/movers/camera_on.mp3", "sound/movers/camera_off.mp3",
+									   "sound/movers/objects/cameramove_lp2.wav" };
+	const char *const slots[]	   = { "on", "off", "move" };
+	uint64_t		  outputBudget = 4u * 1024u * 1024u;
+	uint64_t		  workBudget   = bspSettings_t( ).maximumReferences;
+	idStr			  soundDecl;
+	idStr			  def = "entityDef jkx_security_camera_retail\n{\n\"inherit\" \"jkx_security_camera\"\n"
+							"\"model\" \"models/q3convert/jkx_security_camera_head.lwo\"\n";
+	for ( int i = 0; success && i < 3; ++i ) {
+		assetReference_t reference;
+		if ( !assets.Find( source[ i ], reference ) ) {
+			common->Warning( "q3Convert: retail security camera cue unavailable: %s", source[ i ] );
+			success =
+				i < 2; // Retail source refers to optional enter/exit sounds missing from the installed archive set.
+			continue;
+		}
+		const idStr name = idStr( "jkx_security_camera_" ) + slots[ i ];
+		const idStr wave = idStr( "sound/q3convert/" ) + name + ".wav";
+		success			 = ExportResolvedSound( assets, reference, wave, 1024u * 1024u, &outputBudget, &workBudget );
+		if ( success ) {
+			owned.Append( wave );
+			soundDecl +=
+				va( "%s\n{\n%s%s\n}\n", name.c_str( ), i == 2 ? "looping\nnoRandomStart\n" : "", wave.c_str( ) );
+			def += va( "\"snd_security_%s\" \"%s\"\n", slots[ i ], name.c_str( ) );
+		}
+	}
+	def += "}\n";
+	if ( success && PublishGeneratedFile( sounds, soundDecl.c_str( ), soundDecl.Length( ) ) ) {
+		owned.Append( sounds );
+		if ( PublishGeneratedFile( definition, def.c_str( ), def.Length( ) ) ) {
+			common->Printf( "q3Convert: exported JK2 security camera head, base and available authored cues\n" );
+			return;
+		}
+	}
+	for ( int i = owned.Num( ) - 1; i >= 0; --i ) {
+		fileSystem->RemoveFileChecked( owned[ i ] );
+	}
+	common->Warning( "q3Convert: JK2 security camera bundle failed; incomplete owned outputs removed" );
+}
+
 static void ExportJK2Gonk( const char *base ) {
 	const char *const mesh			   = "models/players/gonk/model.glm";
 	const char *const skeleton		   = "models/players/gonk/gonk.gla";
@@ -12969,6 +13199,10 @@ void Convert_f( const idCmdArgs &args ) {
 		ExportJK2Score( args.Argv( 2 ) );
 		return;
 	}
+	if ( args.Argc( ) == 3 && idStr::Icmp( args.Argv( 1 ), "jk2-security-cameras" ) == 0 ) {
+		ExportJK2SecurityCameras( args.Argv( 2 ) );
+		return;
+	}
 	if ( args.Argc( ) == 3 && idStr::Icmp( args.Argv( 1 ), "jk2-gonk" ) == 0 ) {
 		ExportJK2Gonk( args.Argv( 2 ) );
 		return;
@@ -13379,6 +13613,7 @@ void Convert_f( const idCmdArgs &args ) {
 		common->Printf( "q3Convert jk2-base-ceiling-turret <retail base directory>\n" );
 		common->Printf( "q3Convert jk2-sentry-model <retail base directory>\n" );
 		common->Printf( "q3Convert jk2-gonk <retail base directory>\n" );
+		common->Printf( "q3Convert jk2-security-cameras <retail base directory>\n" );
 		common->Printf( "q3Convert jk2-score <retail base directory>\n" );
 		common->Printf( "q3Convert jk2-sentry-sounds <retail base directory>\n" );
 		common->Printf( "q3Convert jk2-bacta <retail base directory>\n" );

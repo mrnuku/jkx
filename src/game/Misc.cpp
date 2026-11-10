@@ -3716,7 +3716,8 @@ idVec3 idJKXMovingBeamTarget::BeamOrigin( ) const {
 	}
 	const float fraction = idMath::ClampFloat( 0.0f, 1.0f, float( gameLocal.time - legStart ) / legDuration );
 	// Raven's default nonlinear train trajectory starts fast and eases to the corner.
-	const float progress = idMath::Sin( fraction * idMath::HALF_PI );
+	const float progress =
+		spawnArgs.GetBool( "jkx_train_linear" ) ? fraction : idMath::Sin( fraction * idMath::HALF_PI );
 	return legFrom + ( legTo - legFrom ) * progress;
 }
 

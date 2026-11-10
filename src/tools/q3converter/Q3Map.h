@@ -55,7 +55,7 @@ enum mapActorKind_t {
 	MAP_ACTOR_CINEMATIC3_MOTHMA
 };
 
-static const int MAX_KEJIM_BEAM_TRAIN_CORNERS = 12;
+static const int MAX_KEJIM_BEAM_TRAIN_CORNERS = 16;
 
 struct mapBeamTrainCorner_t {
 	float origin[ 3 ];
@@ -77,6 +77,15 @@ enum mapFloorStationKind_t {
 };
 
 struct mapScriptRunner_t {
+	bool				  securityCamera;
+	bool				  linearAimTrain;
+	int					  securityFlags;
+	int					  securityWaitMs;
+	int					  securityNextEntity;
+	float				  securityAxis[ 9 ];
+	float				  securityBaseYaw;
+	char				  securityAim[ 128 ];
+	char				  securityOutput[ 3 ][ 128 ];
 	mapFloorStationKind_t floorStation;
 	int					  floorStationCharge;
 	int					  floorStationFlags;
