@@ -11664,6 +11664,7 @@ void idPlayer::Think( void ) {
 	}
 
 	ApplyJKXRemoteMouseInput( );
+	ApplyJKXSecurityCameraInput( );
 	EvaluateControls();
 
 
@@ -12112,6 +12113,7 @@ idPlayer::Killed
 */
 void idPlayer::Killed( idEntity *inflictor, idEntity *attacker, int damage, const idVec3 &dir, int location ) {
 	ClearJKXRemoteMouse( );
+	ClearJKXSecurityCamera( );
 	float delay;
 
 	assert( !gameLocal.isClient );
@@ -12855,6 +12857,7 @@ idPlayer::SetPrivateCameraView
 void idPlayer::SetPrivateCameraView( idCamera *camView ) {
 	if ( camView != privateCameraView ) {
 		ClearJKXRemoteMouse( );
+		ClearJKXSecurityCamera( );
 	}
 	privateCameraView = camView;
 	if ( camView ) {
@@ -14976,6 +14979,74 @@ void idPlayer::Event_JKXSetActor( const char *field, float value ) {
 		return;
 	}
 	idThread::ReturnInt( 1 );
+}
+
+bool idPlayer::BeginJKXSecurityCamera( idJKXSecurityCamera *camera ) {
+	if ( camera == NULL || !camera->IsAvailable( ) || !IsJK2ForceWorld( ) || health <= 0 || spectating || noclip ||
+		 gameLocal.inCinematic || gameLocal.GetCamera( ) != NULL || IsInVehicle( ) ||
+		 ( privateCameraView != NULL && !privateCameraView->IsType( idJKXSecurityCamera::Type ) ) ) {
+		return false;
+	}
+	if ( camera == privateCameraView ) {
+		return true;
+	}
+	if ( privateCameraView == NULL ) {
+		spawnArgs.SetVector( "jkx_security_return_angles",
+							 idVec3( viewAngles.pitch, viewAngles.yaw, viewAngles.roll ) );
+	}
+	spawnArgs.SetBool( "jkx_security_use_held", ( usercmd.buttons & BUTTON_USE ) != 0 );
+	spawnArgs.SetInt( "jkx_security_next_use", gameLocal.time + camera->UseDelay( ) );
+	// Avoid SetPrivateCameraView: its generic path hides the player body.
+	privateCameraView = camera;
+	StopFiring( );
+	physicsObj.SetLinearVelocity( vec3_origin );
+	camera->NotifyView( this, true );
+	return true;
+}
+
+void idPlayer::ClearJKXSecurityCamera( bool notify ) {
+	if ( privateCameraView == NULL || !privateCameraView->IsType( idJKXSecurityCamera::Type ) ) {
+		return;
+	}
+	idJKXSecurityCamera *camera = static_cast<idJKXSecurityCamera *>( privateCameraView );
+	privateCameraView			= NULL;
+	const idVec3 restore		= spawnArgs.GetVector( "jkx_security_return_angles" );
+	SetViewAngles( idAngles( restore.x, restore.y, restore.z ) );
+	spawnArgs.SetInt( "jkx_security_exit_until", gameLocal.time + 500 );
+	if ( notify ) {
+		camera->NotifyView( this, false );
+	}
+}
+
+void idPlayer::ApplyJKXSecurityCameraInput( ) {
+	if ( privateCameraView != NULL ) {
+		if ( !privateCameraView->IsType( idJKXSecurityCamera::Type ) ) {
+			return;
+		}
+		idJKXSecurityCamera *camera		= static_cast<idJKXSecurityCamera *>( privateCameraView );
+		const bool			 useHeld	= ( usercmd.buttons & BUTTON_USE ) != 0;
+		const bool			 usePressed = useHeld && !spawnArgs.GetBool( "jkx_security_use_held" );
+		spawnArgs.SetBool( "jkx_security_use_held", useHeld );
+		if ( !camera->IsAvailable( ) || health <= 0 || spectating || noclip || gameLocal.inCinematic ||
+			 gameLocal.GetCamera( ) != NULL || usercmd.forwardmove != 0 || usercmd.rightmove != 0 ||
+			 usercmd.upmove != 0 || ( usercmd.buttons & BUTTON_ZOOM ) != 0 ) {
+			ClearJKXSecurityCamera( );
+		} else if ( usePressed && gameLocal.time >= spawnArgs.GetInt( "jkx_security_next_use" ) ) {
+			idJKXSecurityCamera *next = camera->NextCamera( );
+			if ( next == camera ) {
+				spawnArgs.SetInt( "jkx_security_next_use", gameLocal.time + camera->UseDelay( ) );
+			} else if ( next == NULL || !BeginJKXSecurityCamera( next ) ) {
+				ClearJKXSecurityCamera( );
+			}
+		}
+	} else if ( gameLocal.time >= spawnArgs.GetInt( "jkx_security_exit_until" ) ) {
+		return;
+	}
+	usercmd.forwardmove = 0;
+	usercmd.rightmove	= 0;
+	usercmd.upmove		= 0;
+	usercmd.buttons &= BUTTON_MLOOK;
+	oldFlags = usercmd.flags;
 }
 
 void idPlayer::ClearJKXRemoteMouse( ) {
