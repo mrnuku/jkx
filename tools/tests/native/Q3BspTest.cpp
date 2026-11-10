@@ -5610,6 +5610,55 @@ static void TestFirstWalkwayIcarusRoff( ) {
 		   "ICARUS accepted a mismatched first walkway owner" );
 }
 
+static void TestFirstWalkwayJoinedRoff( ) {
+	unsigned char bytes[ 512 ] = { 'I', 'B', 'I', 0, 0xc3, 0xf5, 0xc8, 0x3f };
+	int			  offset	   = AddIcarusLoopFixtureBlock( bytes, 8, 19, 2 );
+	offset					   = AddCameraFixtureText( bytes, offset, "hall2b" );
+	offset					   = AddIcarusLoopFixtureNumber( bytes, offset, 56.0f );
+	const int task			   = offset;
+	offset					   = AddIcarusLoopFixtureBlock( bytes, offset, 41, 1 );
+	offset					   = AddCameraFixtureText( bytes, offset, "hall2b" );
+	const int play			   = offset;
+	offset					   = AddIcarusLoopFixtureBlock( bytes, offset, 48, 2 );
+	offset					   = AddCameraFixtureText( bytes, offset, "PLAY_ROFF" );
+	offset					   = AddCameraFixtureText( bytes, offset, "kejim_post/roff/tom_hall2b" );
+	offset					   = AddIcarusLoopFixtureBlock( bytes, offset, 25, 0 );
+	offset					   = AddIcarusLoopFixtureBlock( bytes, offset, 42, 1 );
+	offset					   = AddCameraFixtureText( bytes, offset, "hall2b" );
+	offset					   = AddIcarusLoopFixtureBlock( bytes, offset, 23, 1 );
+	const int waitTarget	   = offset;
+	offset					   = AddCameraFixtureText( bytes, offset, "hall2b" );
+	const char *const uses[]   = { "hall2b", "hall2_exp1", "hall2_chunk1", "sound1" };
+	for ( const char *name : uses ) {
+		offset = AddIcarusLoopFixtureBlock( bytes, offset, 30, 1 );
+		offset = AddCameraFixtureText( bytes, offset, name );
+	}
+	offset = AddIcarusLoopFixtureBlock( bytes, offset, 25, 0 );
+	icarusView_t		view;
+	icarusTranslation_t result;
+	testFile_t			file;
+	Check( view.Open( bytes, offset ) && WriteIcarusScript( view, "walkway_join", &file, result ),
+		   "ICARUS rejected the authored hall2b named ROFF join" );
+	file.bytes.Append( 0 );
+	const char *script = reinterpret_cast<const char *>( file.bytes.Ptr( ) );
+	char		expected[ 96 ];
+	snprintf( expected, sizeof( expected ), "jkx_icarus_walkway_join_task_%d( owner, 1 )", task );
+	const char *join   = strstr( script, expected );
+	const char *action = strstr( script, "owner.jkxUse( \"hall2b\"" );
+	Check( join != NULL && action != NULL && join < action && strstr( script, "owner.jkxStartRoff( 0 )" ) != NULL &&
+			   strstr( script, "owner.jkxRoffStatus(" ) != NULL,
+		   "hall2b activation was emitted before the guarded ROFF completion" );
+	for ( int i = 1; i < 4 && action != NULL; ++i ) {
+		snprintf( expected, sizeof( expected ), "owner.jkxUse( \"%s\"", uses[ i ] );
+		action = strstr( action + 1, expected );
+		Check( action != NULL, "hall2b lost authored post-join effects order" );
+	}
+	bytes[ waitTarget + 13 ] = 'c';
+	Check( view.Open( bytes, offset ) && !WriteIcarusScript( view, "walkway_join", NULL, result ) &&
+			   result.offset == play && result.opcode == 48,
+		   "ICARUS accepted hall2b breakage without joining its own motion" );
+}
+
 static void TestIcarusRoff( ) {
 	unsigned char bytes[ 512 ] = { 73, 66, 73, 0, 195, 245, 200, 63 };
 	int			  offset	   = AddIcarusLoopFixtureBlock( bytes, 8, 41, 1 );
@@ -6258,6 +6307,7 @@ int main( int argc, char **argv ) {
 	TestFirstWalkwayRoffLength( );
 	TestIcarusCinematicHandProps( );
 	TestIcarusRoff( );
+	TestFirstWalkwayJoinedRoff( );
 	TestIcarusHallRoff( );
 	TestFirstWalkwayIcarusRoff( );
 	TestIcarusArmMoverDispatchTasks( );

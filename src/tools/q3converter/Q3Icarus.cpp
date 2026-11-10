@@ -1821,10 +1821,51 @@ static bool IsHallRoffAffect( const icarusView_t &script, const icarusInstructio
 	return false;
 }
 
-static bool IsSingleRoffTask( const icarusView_t &script, const scriptBlock_t &task ) {
+static int BoundRoffClipIndex( const icarusView_t &script, const icarusInstruction_t &play, const scriptBlock_t *blocks,
+							   int count ) {
+	const int crystalClip = RoffClipIndex( script, play );
+	if ( crystalClip >= 0 ) {
+		return crystalClip;
+	}
+	icarusMember_t operation;
+	icarusMember_t path;
+	if ( play.opcode != 48 || play.flags != 0 || play.memberCount != 2 || !script.ReadMember( play, 0, operation ) ||
+		 operation.Text( ) == NULL || !AsciiEqual( operation.Text( ), "play_roff" ) ||
+		 !script.ReadMember( play, 1, path ) || path.Text( ) == NULL ||
+		 !AsciiEqual( path.Text( ), "kejim_post/roff/tom_hall2b" ) ) {
+		return -1;
+	}
+	for ( int i = 0; i < count; ++i ) {
+		const scriptBlock_t &task = blocks[ i ];
+		if ( task.opcode != ICARUS_TASK || task.begin != play.offset || task.end != play.nextOffset ||
+			 !AsciiEqual( task.name, "hall2b" ) ) {
+			continue;
+		}
+		for ( int j = 0; j < i; ++j ) {
+			const scriptBlock_t &affect = blocks[ j ];
+			if ( affect.opcode != ICARUS_AFFECT || affect.begin != task.parentBegin || affect.begin != task.offset ||
+				 affect.insertLoopClear || affect.insertPresentation || !AsciiEqual( affect.name, "hall2b" ) ) {
+				continue;
+			}
+			int offset = task.after;
+			if ( MatchDoorContinuationTarget( script, offset, ICARUS_DO, "hall2b" ) &&
+				 MatchDoorContinuationTarget( script, offset, ICARUS_WAIT, "hall2b" ) &&
+				 MatchDoorContinuationTarget( script, offset, ICARUS_USE, "hall2b" ) &&
+				 MatchDoorContinuationTarget( script, offset, ICARUS_USE, "hall2_exp1" ) &&
+				 MatchDoorContinuationTarget( script, offset, ICARUS_USE, "hall2_chunk1" ) &&
+				 MatchDoorContinuationTarget( script, offset, ICARUS_USE, "sound1" ) && offset == affect.end ) {
+				return 0;
+			}
+		}
+	}
+	return -1;
+}
+
+static bool IsSingleRoffTask( const icarusView_t &script, const scriptBlock_t &task, const scriptBlock_t *blocks,
+							  int count ) {
 	icarusInstruction_t play;
 	return script.ReadInstruction( task.begin, play ) && play.nextOffset == task.end &&
-		   RoffClipIndex( script, play ) >= 0;
+		   BoundRoffClipIndex( script, play, blocks, count ) >= 0;
 }
 
 static bool IsVoiceOnlyTask( const icarusView_t &script, const scriptBlock_t &task ) {
@@ -2149,7 +2190,7 @@ static bool WriteIcarusBody( const icarusView_t &script, const char *stem, idFil
 									 stem, taskBlock.offset );
 				}
 				offset = wait.nextOffset;
-			} else if ( IsSingleRoffTask( script, taskBlock ) ) {
+			} else if ( IsSingleRoffTask( script, taskBlock, blocks, count ) ) {
 				idStr::snPrintf( line, sizeof( line ), "\tif ( !jkx_icarus_%s_task_%d( owner, 0 ) ) { return; }\n",
 								 stem, taskBlock.offset );
 			} else if ( IsVoiceThenLoopTask( script, taskBlock ) ) {
@@ -2180,7 +2221,7 @@ static bool WriteIcarusBody( const icarusView_t &script, const char *stem, idFil
 				++result.instructions;
 				continue;
 			}
-			const int clipIndex = RoffClipIndex( script, instruction );
+			const int clipIndex = BoundRoffClipIndex( script, instruction, blocks, count );
 			if ( !taskBody || clipIndex < 0 ) {
 				return false;
 			}

@@ -1483,7 +1483,9 @@ void idMover::Event_JKXStartRoff( int clip ) {
 	if ( gameLocal.world == NULL || gameLocal.isMultiplayer || caller == NULL ||
 		 idStr::Icmp( gameLocal.world->spawnArgs.GetString( "jkx_title" ), "jk2" ) != 0 ||
 		 !spawnArgs.GetBool( "jkx_roff_mover" ) || clip < 0 || clip > ( hall ? 0 : 1 ) ||
-		 spawnArgs.GetInt( va( "jkx_roff_%d_frames", clip ) ) != expectedFrames ||
+		 ( spawnArgs.GetBool( "jkx_roff_hall_break" ) && ( !hall || IsHidden( ) ) ) ||
+		 spawnArgs.GetInt( va( "jkx_roff_%d_frames", clip ) ) !=
+			 ( spawnArgs.GetBool( "jkx_roff_hall_break" ) ? 60 : expectedFrames ) ||
 		 spawnArgs.GetInt( va( "jkx_roff_%d_interval", clip ) ) != 50 ) {
 		gameLocal.Warning( "JKX_ROFF_INVALID on '%s' (clip %d)", GetName( ), clip );
 		idThread::ReturnInt( 0 );
@@ -1995,6 +1997,13 @@ idMover::Event_Activate
 ================
 */
 void idMover::Event_Activate( idEntity *activator ) {
+	if ( spawnArgs.GetBool( "jkx_roff_hall_break" ) && gameLocal.world != NULL && !gameLocal.isMultiplayer &&
+		 idStr::Icmp( gameLocal.world->spawnArgs.GetString( "jkx_title" ), "jk2" ) == 0 ) {
+		if ( spawnArgs.GetBool( "jkx_roff_complete" ) ) {
+			Hide( );
+		}
+		return;
+	}
 	const char *callback = spawnArgs.GetString( "jkx_mover_use_function" );
 	if ( callback[ 0 ] != '\0' && spawnArgs.GetBool( "jkx_scripted_mover" ) && gameLocal.world != NULL &&
 		 !gameLocal.isMultiplayer && idStr::Icmp( gameLocal.world->spawnArgs.GetString( "jkx_title" ), "jk2" ) == 0 ) {

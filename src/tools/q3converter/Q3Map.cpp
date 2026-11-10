@@ -1857,6 +1857,9 @@ bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, cons
 					WriteMoverRoffs( out, runner );
 				}
 				out.Text( "\"jkx_scripted_mover\" \"1" );
+				if ( runner.walkwayRoffBreak ) {
+					out.Text( "\"\n\"jkx_roff_hall_break\" \"1" );
+				}
 				if ( runner.doorDamage > 0.0f ) {
 					out.Text( "\"\n\"damage\" \"" );
 					out.Scalar( runner.doorDamage );
