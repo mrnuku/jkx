@@ -1887,6 +1887,15 @@ and a packed source-grid writer remain open.
   and crouched shots launched from the animated muzzle and damaged Kyle.
   The crouched shot used firing torso and crouch-idle leg clips together.
   Standing up removed the spine correction.
+  The voice fixture for `0801420f7` and `6a25733bb` exported 120 retail
+  samples across five profiles. A native guard played its battle cue on
+  acquiring Kyle and its pain and death cues on taking damage. Footsteps
+  and campaign chatter coverage remain open.
+  The `976eb771c` rack fixtures passed native BSP tests for stationary
+  supplies, no-fill flags and difficulty-specific quantities. Cargo and
+  hidden supply drops landed in `40fc5c74e`. Both still need retail-map
+  qualification. The rack slot positions use the centers of the source
+  jitter ranges. Ammo racks use a native solid hull that can block Use traces.
 
   The cross-map receiver overlap audit from `85d98d4fe` landed in `c0e88a29a`.
   Four offline tests passed. The loose Artus controls and a loose Kejim Post
