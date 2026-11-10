@@ -10759,6 +10759,42 @@ void idPlayer::UpdateAnimState( ) {
 
 void idPlayer::AdjustBodyAngles( void ) {
 	if ( IsJK2ForceWorld( ) && spawnArgs.GetBool( "jkx_player_body" ) ) {
+		// The Raven Motion joint supplies the clip's reference orientation.
+		// Compensate the torso visually without turning the collision hull.
+		const char *const	spine[]		  = { "lower_lumbar", "upper_lumbar", "thoracic" };
+		const float			pitchWeight[] = { 0.4f, 0.4f, 0.2f };
+		const float			turnWeight[]  = { 0.45f, 0.35f, 0.2f };
+		const jointHandle_t motion		  = animator.GetJointHandle( "Motion" );
+		idVec3				motionOrigin;
+		idMat3				motionAxis;
+		const bool aim		  = health > 0 && weaponEnabled && !hiddenWeapon && weapon && !IsInVehicle( ) &&
+								!gameLocal.inCinematic && gameLocal.GetCamera( ) == NULL && privateCameraView == NULL &&
+								!spawnArgs.GetBool( "jkx_script_unarmed" ) && !torsoAnim.Disabled( ) &&
+								motion != INVALID_JOINT &&
+								animator.GetJointTransform( motion, gameLocal.time, motionOrigin, motionAxis );
+		idAngles   correction = ang_zero;
+		if ( aim ) {
+			const idAngles forward = ( -motionAxis[ 1 ] ).ToAngles( );
+			const float	   roll	   = -( -motionAxis[ 0 ] ).ToAngles( ).pitch;
+			correction.pitch =
+				idMath::ClampFloat( -75.0f, 75.0f, viewAngles.pitch ) - idMath::AngleNormalize180( forward.pitch );
+			correction.yaw	= -idMath::AngleNormalize180( forward.yaw );
+			correction.roll = -idMath::AngleNormalize180( roll );
+		}
+		for ( int index = 0; index < 3; ++index ) {
+			const jointHandle_t joint = animator.GetJointHandle( spine[ index ] );
+			if ( joint == INVALID_JOINT ) {
+				continue;
+			}
+			if ( aim ) {
+				const idAngles adjustment( correction.pitch * pitchWeight[ index ],
+										   correction.yaw * turnWeight[ index ],
+										   correction.roll * turnWeight[ index ] );
+				animator.SetJointAxis( joint, JOINTMOD_WORLD, adjustment.ToMat3( ) );
+			} else {
+				animator.ClearJoint( joint );
+			}
+		}
 		return;
 	}
 	idMat3		lookAxis;
