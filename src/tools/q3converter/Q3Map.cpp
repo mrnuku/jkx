@@ -796,6 +796,7 @@ static bool PreparePointBounds( const bspView_t &bsp, const bspModel_t &model, c
 	uint64_t work = settings.geometry.limits.maximumReferences - report.references;
 	if ( !TrimPointLight( bsp, model, light, *settings.pointTrim, settings.geometry.limits, work, bounds,
 						  settings.worldTriangles ) ) {
+		report.references		 = settings.geometry.limits.maximumReferences - work;
 		report.error			 = MAP_GEOMETRY_ERROR;
 		report.failedLightEntity = light.sourceEntity;
 		return false;
@@ -822,6 +823,7 @@ static bool PrepareRetainedProjector( const bspView_t &bsp, const bspModel_t &mo
 				 ( settings.projectorAreas != NULL &&
 				   !FitProjectorAreaSides( *settings.projectorAreas, settings.geometry.limits, work, projector,
 										   sideTrimmed, &bsp, &model, settings.worldTriangles ) ) ) {
+				report.references		 = settings.geometry.limits.maximumReferences - work;
 				report.error			 = MAP_GEOMETRY_ERROR;
 				report.failedLightEntity = light.sourceEntity;
 				return false;
