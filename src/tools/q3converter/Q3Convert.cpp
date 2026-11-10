@@ -1025,6 +1025,7 @@ struct campaignRunners_t {
 	idList<mapScriptRunner_t> entries;
 	idFile_Memory			  script;
 	idList<icarusSoundEntry_t> sounds;
+	bool					   playerBryar = false;
 };
 
 static bool ResolveIcarusSound( const assetSet_t &assets, const char *sample, assetReference_t &reference );
@@ -1277,7 +1278,7 @@ static bool HasCompiledAreaGeometry( const idList<procAreaBounds_t> &bounds ) {
 }
 
 static bool ResolveKejimBaseDestination( assetSet_t &assets, const char *stem, const bspSettings_t &limits,
-										 uint64_t &work, idStr &nextMap ) {
+										 uint64_t &work, idStr &nextMap, bool playerBryar ) {
 	if ( !idGameDirPolicy::IsPortableSegment( stem ) || strchr( stem, '.' ) != NULL || strlen( stem ) > 100 ) {
 		return false;
 	}
@@ -1328,7 +1329,9 @@ static bool ResolveKejimBaseDestination( assetSet_t &assets, const char *stem, c
 		idMapFile map;
 		if ( length <= 0 || length > 128 * 1024 * 1024 || uint64_t( length ) > limits.memoryLimit / 4 ||
 			 !map.Parse( path.c_str( ), true, false, false ) || map.GetNumEntities( ) <= 0 ||
-			 idStr::Icmp( map.GetEntity( 0 )->epairs.GetString( "jkx_title" ), "jk2" ) != 0 ) {
+			 idStr::Icmp( map.GetEntity( 0 )->epairs.GetString( "jkx_title" ), "jk2" ) != 0 ||
+			 ( playerBryar &&
+			   idStr::Icmp( map.GetEntity( 0 )->epairs.GetString( "player" ), "jkx_player_bryar" ) != 0 ) ) {
 			return false;
 		}
 		crc = map.GetGeometryCRC( );
@@ -4694,7 +4697,8 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 		}
 		idStr nextMap;
 		if ( !IsKejimPostExit( entities ) || !haveExitTrigger || runners.entries.Num( ) >= RUNNER_LIMIT ||
-			 !ResolveKejimBaseDestination( assets, baseExitStem, settings.limits, work, nextMap ) ) {
+			 !ResolveKejimBaseDestination( assets, baseExitStem, settings.limits, work, nextMap,
+										   runners.playerBryar ) ) {
 			common->Warning( "q3Convert: rejected the authored Post exit or unverified converted Base destination" );
 			return false;
 		}
@@ -4957,6 +4961,13 @@ static bool ExportMap( const bspView_t &bsp, const unsigned char *sourceBytes, i
 	outputs[ 3 ] = idStr( "models/" ) + base + ".lwo";
 	outputs[ 4 ] = idStr( "maps/" ) + base + ".script";
 	if ( campaign != NULL ) {
+		if ( campaign->playerBryar &&
+			 strcmp( sourceHash, "fc08f6e381a374b6df84a6613392b93b5c944dafb75accce9b0d09fd5a023ee6" ) != 0 &&
+			 strcmp( sourceHash, "7758dd300182c96fc99bba3aa65ef2fba48daacf77d10a66af3c98429725fa48" ) != 0 ) {
+			common->Warning( "q3Convert: player Bryar opt-in requires a pinned retail Kejim BSP" );
+			return false;
+		}
+		settings.jk2PlayerBryar	   = campaign->playerBryar;
 		settings.jk2Campaign	   = true;
 		settings.campaignModelStem = stem;
 		settings.scriptRunners	   = campaign->entries.Ptr( );
@@ -5749,6 +5760,8 @@ static bool CollectNativeStaticOccluders( const idMapFile &map, const bspSetting
 	return true;
 }
 
+static bool HasPlayerBryarSceneBundle( );
+
 static void ExportLitScene( const bspView_t &bsp, const unsigned char *bytes, int modelIndex, const char *stem,
 							const char *retailBase, const lightRaySettings_t *pointTrim,
 							const lightRaySettings_t *spotTrim, bool emitSurfaces, bool groupPoints, bool emitRunners,
@@ -5756,7 +5769,10 @@ static void ExportLitScene( const bspView_t &bsp, const unsigned char *bytes, in
 							const char *baseExitStem, bool trimWorldTriangles, const idList<char> *refreshMap = NULL,
 							bool allowKejimRamp = false, const char *refreshInputBase = NULL,
 							const idMapFile *staticOccluderMap = NULL, uint64_t staticMapBytes = 0,
-							const mapScriptRunner_t *refreshRamp = NULL ) {
+							const mapScriptRunner_t *refreshRamp = NULL, bool playerBryar = false ) {
+	if ( playerBryar && !HasPlayerBryarSceneBundle( ) ) {
+		return;
+	}
 	bspModel_t model;
 	if ( !bsp.ReadModel( modelIndex, model ) ) {
 		return;
@@ -5888,6 +5904,7 @@ static void ExportLitScene( const bspView_t &bsp, const unsigned char *bytes, in
 			return;
 		}
 		if ( emitRunners ) {
+			campaign.playerBryar = playerBryar;
 			if ( assets.MemoryBytes( ) >= limits.memoryLimit ||
 				 !PrepareCampaignRunners( bsp, assets,
 										  limits.memoryLimit - assets.MemoryBytes( ) + uint64_t( bsp.FileBytes( ) ),
@@ -10138,7 +10155,185 @@ static void RefreshSurfaceLighting( const idCmdArgs &args, const bspView_t &bsp,
 					kejimPost, inputBase.c_str( ), trimStaticModels ? &native : NULL, nativeBytes, refreshRamp );
 }
 
+static const char *const playerBryarRequired[] = {
+	"def/jkx_default_imperial.def",
+	"models/q3convert/jkx_bryar_world.md5mesh",
+	"sound/q3convert/jkx_bryar_primary.wav",
+	"def/jkx_bryar_view.def",
+	"models/q3convert/jkx_bryar_view.md5mesh",
+	"models/q3convert/jkx_bryar_view_idle.md5anim",
+	"models/q3convert/jkx_bryar_view_fire.md5anim",
+	"models/q3convert/jkx_bryar_view_putaway.md5anim",
+	"models/q3convert/jkx_bryar_view_raise.md5anim",
+};
+
+static const char *const playerBryarOutputs[] = {
+	"sound/q3convert/jkx_bryar_player_alt_fire.wav",
+	"sound/q3convert/jkx_bryar_player_charge.wav",
+	"textures/q3convert/jkx_bryar_front.jpg",
+	"textures/q3convert/jkx_bryar_side.jpg",
+	"textures/q3convert/jkx_bryar_blob.tga",
+	"textures/q3convert/jkx_bryar_icon.tga",
+	"sound/jkx_player_bryar.sndshd",
+	"materials/q3convert/jkx_player_bryar.mtr",
+	"effects/q3convert/jkx_bryar_flash.fx",
+	"effects/q3convert/jkx_bryar_altflash.fx",
+	"effects/q3convert/jkx_bryar_shot.fx",
+	"effects/q3convert/jkx_bryar_altshot.fx",
+	"effects/q3convert/jkx_bryar_impact.fx",
+	"def/jkx_player_bryar.def",
+};
+
+static bool HasPlayerBryarBundle( ) {
+	for ( const char *path : playerBryarRequired ) {
+		if ( fileSystem->ReadFile( path, NULL ) <= 0 ) {
+			common->Warning( "q3Convert: player Bryar requires '%s'", path );
+			return false;
+		}
+	}
+	return true;
+}
+
+static bool HasPlayerBryarSceneBundle( ) {
+	if ( !HasPlayerBryarBundle( ) ) {
+		return false;
+	}
+	for ( const char *path : playerBryarOutputs ) {
+		if ( fileSystem->ReadFile( path, NULL ) <= 0 ) {
+			common->Warning( "q3Convert: run jk2-player-bryar before scene export; missing '%s'", path );
+			return false;
+		}
+	}
+	return true;
+}
+
+static void ExportJK2PlayerBryar( const char *base ) {
+	if ( !HasPlayerBryarBundle( ) ) {
+		return;
+	}
+	for ( const char *path : playerBryarOutputs ) {
+		if ( fileSystem->ReadFile( path, NULL ) >= 0 ||
+			 fileSystem->ReadFile( idStr( path ) + ".pending", NULL ) >= 0 ) {
+			common->Warning( "q3Convert: player Bryar output already exists: '%s'", path );
+			return;
+		}
+	}
+	assetSet_t assets;
+	if ( !OpenSources( base, assets ) ) {
+		return;
+	}
+	const char *const sourceSounds[] = { "sound/weapons/bryar/alt_fire.mp3", "sound/weapons/bryar/altcharge.mp3" };
+	const char *const sourceImages[] = { "gfx/effects/bryarfrontflash.jpg", "gfx/effects/bryarsideflash.jpg",
+										 "gfx/effects/bryar_blob.tga", "gfx/hud/w_icon_briar.tga" };
+	uint64_t		  outputBudget	 = 2u * 1024u * 1024u;
+	uint64_t		  workBudget	 = bspSettings_t( ).maximumReferences;
+	int				  written		 = 0;
+	for ( const char *source : sourceSounds ) {
+		assetReference_t reference;
+		if ( !ResolveIcarusSound( assets, source, reference ) ||
+			 !ExportResolvedSound( assets, reference, playerBryarOutputs[ written ], 256u * 1024u, &outputBudget,
+								   &workBudget ) ) {
+			break;
+		}
+		++written;
+	}
+	if ( written == 2 ) {
+		for ( const char *source : sourceImages ) {
+			assetReference_t reference;
+			idList<byte>	 bytes;
+			if ( !assets.Find( source, reference ) || !assets.Read( reference, bytes, 128u * 1024u ) ||
+				 !PublishGeneratedFile( playerBryarOutputs[ written ], bytes.Ptr( ), bytes.Num( ) ) ) {
+				break;
+			}
+			++written;
+		}
+	}
+	static const char sound[] = "jkx_bryar_player_alt_fire\n{\nsound/q3convert/jkx_bryar_player_alt_fire.wav\n}\n"
+								"jkx_bryar_player_charge\n{\nsound/q3convert/jkx_bryar_player_charge.wav\n}\n";
+	static const char materials[] =
+		"jkx/bryar/front\n{\ntranslucent\nnoShadows\ntwoSided\n"
+		"{\nblend add\nmap textures/q3convert/jkx_bryar_front.jpg\nclamp\nvertexColor\n}\n}\n"
+		"jkx/bryar/side\n{\ntranslucent\nnoShadows\ntwoSided\n"
+		"{\nblend add\nmap textures/q3convert/jkx_bryar_side.jpg\nclamp\nvertexColor\n}\n}\n"
+		"jkx/bryar/blob\n{\ntranslucent\nnoShadows\ntwoSided\n"
+		"{\nblend add\nmap textures/q3convert/jkx_bryar_blob.tga\nclamp\nvertexColor\n}\n}\n";
+	static const char definition[] =
+		"entityDef jkx_player_bryar\n{\n\"inherit\" \"player_marine\"\n"
+		"\"def_weapon0\" \"weapon_jkx_bryar\"\n\"weapon\" \"weapon_jkx_bryar\"\n"
+		"\"ammo_blaster\" \"300\"\n\"max_ammo_blaster\" \"300\"\n}\n"
+		"entityDef jkx_bryar_view_style\n{\n\"viewoffset\" \"0 0 0\"\n}\n"
+		"entityDef weapon_jkx_bryar\n{\n\"inherit\" \"weapon_blaster\"\n"
+		"\"weaponclass\" \"rvWeaponJKXBryar\"\n\"model_view\" \"jkx_bryar_view_model\"\n"
+		"\"model_world\" \"jkx_bryar_world_model\"\n\"joint_attach\" \"PST_ATTACHER\"\n"
+		"\"joint_view_barrel\" \"tag_flash\"\n\"joint_view_flash\" \"tag_flash\"\n"
+		"\"def_viewStyle\" \"jkx_bryar_view_style\"\n\"def_viewStyle1\" \"jkx_bryar_view_style\"\n"
+		"\"flashColor\" \"1 0.7 0.2\"\n\"flashViewOffset\" \"0 0 0\"\n"
+		"\"launchFromBarrel\" \"1\"\n\"zoomFov\" \"-1\"\n\"clipSize\" \"0\"\n"
+		"\"ammoType\" \"ammo_blaster\"\n\"ammoRequired\" \"1\"\n\"fireRate\" \"0.4\"\n\"altFireRate\" \"0.4\"\n"
+		"\"def_projectile\" \"jkx_bryar_player_projectile\"\n"
+		"\"def_altprojectile\" \"jkx_bryar_player_projectile_alt\"\n"
+		"\"snd_fire\" \"jkx_bryar_primary\"\n\"snd_alt_fire\" \"jkx_bryar_player_alt_fire\"\n"
+		"\"snd_charge\" \"jkx_bryar_player_charge\"\n\"inv_icon\" \"textures/q3convert/jkx_bryar_icon\"\n"
+		"\"fx_muzzleflash\" \"effects/q3convert/jkx_bryar_flash.fx\"\n"
+		"\"fx_altmuzzleflash\" \"effects/q3convert/jkx_bryar_altflash.fx\"\n"
+		"\"fx_muzzleflash_world\" \"\"\n\"fx_altmuzzleflash_world\" \"\"\n}\n"
+		"entityDef jkx_bryar_player_projectile\n{\n\"inherit\" \"projectile_blaster\"\n"
+		"\"def_damage\" \"jkx_damage_bryar_player\"\n\"def_splash_damage\" \"\"\n"
+		"\"velocity\" \"1800 0 0\"\n\"fuse\" \"10\"\n\"snd_fly\" \"\"\n"
+		"\"fx_fly\" \"effects/q3convert/jkx_bryar_shot.fx\"\n"
+		"\"fx_impact\" \"effects/q3convert/jkx_bryar_impact.fx\"\n}\n"
+		"entityDef jkx_bryar_player_projectile_alt\n{\n\"inherit\" \"jkx_bryar_player_projectile\"\n"
+		"\"fx_fly\" \"effects/q3convert/jkx_bryar_altshot.fx\"\n}\n"
+		"entityDef jkx_damage_bryar_player\n{\n\"inherit\" \"damage_blaster\"\n\"damage\" "
+		"\"14\"\n\"scaleEntityDamage\" \"1\"\n}\n";
+	const char *const effectNames[]	 = { "flash", "altflash", "shot", "altshot", "impact" };
+	const char *const effectImages[] = { "front", "side", "blob", "blob", "blob" };
+	const char *const effectSizes[]	 = { "6,6", "10,10", "5,5", "8,8", "8,8" };
+	const char *const effectTimes[]	 = { "0.08,0.08", "0.13,0.13", "0.08,0.08", "0.08,0.08", "0.16,0.16" };
+	const char *const texts[]		 = { sound, materials };
+	if ( written == 6 ) {
+		for ( const char *text : texts ) {
+			if ( !PublishGeneratedFile( playerBryarOutputs[ written ], text, strlen( text ) ) ) {
+				break;
+			}
+			++written;
+		}
+	}
+	if ( written == 8 ) {
+		// Use the original sprite images. Native BSE sprites approximate Raven's EFX envelopes.
+		for ( int i = 0; i < 5; ++i ) {
+			idStr effect = va( "effect effects/q3convert/jkx_bryar_%s\n{\nsize 128\n"
+							   "spawner \"sprite\"\n{\ncount 1,1\nsprite\n{\n"
+							   "duration %s\nblend add\nmaterial \"jkx/bryar/%s\"\n"
+							   "start { size { point %s } fade { point 1 } }\n"
+							   "motion { fade { envelope linear } }\nend { fade { point 0 } }\n}\n}\n}\n",
+							   effectNames[ i ], effectTimes[ i ], effectImages[ i ], effectSizes[ i ] );
+			if ( !PublishGeneratedFile( playerBryarOutputs[ written ], effect.c_str( ), effect.Length( ) ) ) {
+				break;
+			}
+			++written;
+		}
+	}
+	if ( written == 13 &&
+		 PublishGeneratedFile( playerBryarOutputs[ written ], definition, sizeof( definition ) - 1 ) ) {
+		common->Printf(
+			"q3Convert: exported native player Bryar definitions, retail sounds and sprite approximations\n" );
+		return;
+	}
+	while ( written > 0 ) {
+		--written;
+		if ( !fileSystem->RemoveFileChecked( playerBryarOutputs[ written ] ) ) {
+			common->Warning( "q3Convert: cannot remove failed Bryar output '%s'", playerBryarOutputs[ written ] );
+		}
+	}
+	common->Warning( "q3Convert: player Bryar asset bundle export failed" );
+}
+
 void Convert_f( const idCmdArgs &args ) {
+	if ( args.Argc( ) == 3 && idStr::Icmp( args.Argv( 1 ), "jk2-player-bryar" ) == 0 ) {
+		ExportJK2PlayerBryar( args.Argv( 2 ) );
+		return;
+	}
 	if ( args.Argc( ) == 3 && idStr::Icmp( args.Argv( 1 ), "jk2-sentry-sounds" ) == 0 ) {
 		ExportJK2SentrySounds( args.Argv( 2 ) );
 		return;
@@ -10424,7 +10619,10 @@ void Convert_f( const idCmdArgs &args ) {
 	const int  triangleArgc = trimWorldTriangles ? staticArgc - 1 : staticArgc;
 	const bool baseExit =
 		scene && triangleArgc >= 8 && idStr::Icmp( args.Argv( triangleArgc - 2 ), "jk2-next-base" ) == 0;
-	const int  optionArgc = baseExit ? triangleArgc - 2 : triangleArgc;
+	const int  playerArgc = baseExit ? triangleArgc - 2 : triangleArgc;
+	const bool playerBryar =
+		scene && playerArgc >= 8 && idStr::Icmp( args.Argv( playerArgc - 1 ), "jk2-player-bryar" ) == 0;
+	const int  optionArgc = playerArgc - int( playerBryar );
 	const bool areaTrim =
 		scene && optionArgc >= 9 && idStr::Icmp( args.Argv( optionArgc - 3 ), "trim-area-sides" ) == 0;
 	const int  areaArgc	   = areaTrim ? optionArgc - 3 : optionArgc;
@@ -10446,7 +10644,7 @@ void Convert_f( const idCmdArgs &args ) {
 	const bool trimPoints = trimBoth || ( trimOption && idStr::Icmp( args.Argv( 6 ), "trim-points" ) == 0 );
 	const bool trimSpots	= trimBoth || ( trimOption && idStr::Icmp( args.Argv( 6 ), "trim-spots" ) == 0 );
 	const bool validArgs =
-		( !baseExit || emitRunners ) && ( !sceneStaticModels || trimWorldTriangles ) &&
+		( ( !baseExit && !playerBryar ) || emitRunners ) && ( !sceneStaticModels || trimWorldTriangles ) &&
 		( !trimWorldTriangles || trimPoints || trimSpots || areaTrim ) &&
 		( trimPoints || trimSpots || ( ( modelOnly || collision || scene || extract ) && argc == 5 ) ||
 		  ( scene && ( sceneArgc == 6 || ( sceneArgc == 7 && emitSurfaces ) ) ) || ( lightsInfo && argc == 3 ) ||
@@ -10464,7 +10662,7 @@ void Convert_f( const idCmdArgs &args ) {
 			"q3Convert scene <OS BSP path> <model index> <output stem> <retail base directory> "
 			"[trim-points|trim-spots|trim-lights <spacing> <reference depth>] [surface-lights] "
 			"[group-points] [bake-only-points] [jk2-runners] [inline-world|static-world] [trim-area-sides <OS PROC "
-			"path> <map geometry CRC>] [jk2-next-base <converted Base stem>] [trim-world-triangles "
+			"path> <map geometry CRC>] [jk2-player-bryar] [jk2-next-base <converted Base stem>] [trim-world-triangles "
 			"[trim-static-models <reference map stem>]]\n" );
 		common->Printf(
 			"JK2 campaign scenes default to inline-world; static-world preserves the separate world model.\n" );
@@ -10482,6 +10680,7 @@ void Convert_f( const idCmdArgs &args ) {
 		common->Printf( "q3Convert jk2-base-lab-miners <retail base directory>\n" );
 		common->Printf( "q3Convert jk2-base-security <retail base directory>\n" );
 		common->Printf( "q3Convert jk2-bryar-view <retail base directory>\n" );
+		common->Printf( "q3Convert jk2-player-bryar <retail base directory>\n" );
 		common->Printf( "q3Convert jk2-default-imperial <retail base directory>\n" );
 		common->Printf( "q3Convert jk2-post-booth\n" );
 		common->Printf( "q3Convert jk2-base-mouse <retail base directory>\n" );
@@ -10744,7 +10943,7 @@ void Convert_f( const idCmdArgs &args ) {
 							trimSpots ? &trim : NULL, emitSurfaces, groupPoints, emitRunners,
 							areaTrim ? args.Argv( optionArgc - 2 ) : NULL, projectorMapCRC, inlineWorld, bakeOnlyPoints,
 							baseExit ? args.Argv( triangleArgc - 1 ) : NULL, trimWorldTriangles, NULL, false, NULL,
-							sceneStaticModels ? &staticMap : NULL, staticMapBytes );
+							sceneStaticModels ? &staticMap : NULL, staticMapBytes, NULL, playerBryar );
 			return;
 		}
 		ExportMap( bsp, bytes.Ptr( ), model, args.Argv( 4 ), scene );

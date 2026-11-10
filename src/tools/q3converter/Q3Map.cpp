@@ -979,6 +979,9 @@ bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, cons
 	out.Text( "\"\n" );
 	if ( settings.jk2Campaign ) {
 		out.Text( "\"jkx_title\" \"jk2\"\n" );
+		if ( settings.jk2PlayerBryar ) {
+			out.Text( "\"player\" \"jkx_player_bryar\"\n" );
+		}
 	}
 	collisionHull_t hull;
 	for ( int i = 0; i < model.brushCount; ++i ) {
