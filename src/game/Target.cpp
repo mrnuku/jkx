@@ -44,7 +44,11 @@ idThread *StartJKXTargetScript( const function_t *function, idEntity *owner, con
 	thread->PushEntity( owner );
 	thread->CallFunction( function, false );
 	if ( owner != NULL && owner->IsType( idAI::Type ) ) {
-		thread->SetThreadName( va( "jkx-actor:%d:%s:%s", gameLocal.GetSpawnId( owner ), target.GetName( ), name ) );
+		const bool	patrol	 = target.IsType( idTarget_JKXCinematicSpawner::Type ) &&
+							   target.spawnArgs.GetBool( "jkx_combat_spawn" ) &&
+							   target.spawnArgs.GetBool( "jkx_spawn_patrol" );
+		const char *category = patrol ? "jkx-patrol" : "jkx-actor";
+		thread->SetThreadName( va( "%s:%d:%s:%s", category, gameLocal.GetSpawnId( owner ), target.GetName( ), name ) );
 	} else {
 		thread->SetThreadName( va( "jkx:%s:%s", target.GetName( ), name ) );
 	}
@@ -67,6 +71,10 @@ void idTarget_JKXCinematicSpawner::Spawn( ) {
 	if ( spawnArgs.GetBool( "jkx_combat_spawn" ) && JKXTargetExcludedOnSkill( spawnArgs ) ) {
 		spawnArgs.Delete( "jkx_source_targetname" );
 		PostEventMS( &EV_Remove, 0 );
+		return;
+	}
+	if ( spawnArgs.GetBool( "jkx_combat_spawn" ) && spawnArgs.GetBool( "jkx_spawn_on_start" ) ) {
+		PostEventMS( &EV_Activate, 50, this );
 	}
 }
 
@@ -89,6 +97,10 @@ void idTarget_JKXCinematicSpawner::Event_Activate( idEntity *activator ) {
 	const bool	combatSpawn = spawnArgs.GetBool( "jkx_combat_spawn" );
 	if ( actorDef[ 0 ] == '\0' || ( !combatSpawn && alias[ 0 ] == '\0' ) ) {
 		gameLocal.Warning( "JKX actor spawner '%s' lacks an actor definition or required alias", GetName( ) );
+		return;
+	}
+	if ( spawnArgs.GetBool( "jkx_spawn_patrol" ) && ( !combatSpawn || callback[ 0 ] == '\0' ) ) {
+		gameLocal.Warning( "JKX patrol spawner '%s' requires a combat actor callback", GetName( ) );
 		return;
 	}
 	const function_t *function = NULL;

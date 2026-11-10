@@ -1065,10 +1065,13 @@ static void TestBaseCoolantHurt( ) {
 	mapScriptRunner_t parameterGuard = { };
 	parameterGuard.sourceEntity		 = 337;
 	parameterGuard.actorSpawnCombat	 = true;
-	parameterGuard.numericParmCount	 = 2;
-	parameterGuard.numericParms[ 1 ] = 0;
+	parameterGuard.actorSpawnOnStart = true;
+	parameterGuard.actorSpawnPatrol	 = true;
+	parameterGuard.numericParmCount	 = 3;
+	parameterGuard.numericParms[ 2 ] = 0;
 	memcpy( parameterGuard.actorSpawnDef, "jkx_stormtrooper", sizeof( "jkx_stormtrooper" ) );
 	memcpy( parameterGuard.actorNavParameter, "investigate_upper", sizeof( "investigate_upper" ) );
+	memcpy( parameterGuard.actorSecondNavParameter, "investigate_upper1", sizeof( "investigate_upper1" ) );
 	memcpy( parameterGuard.relayTarget, "test_death_counter", sizeof( "test_death_counter" ) );
 	settings.scriptRunners = &parameterGuard;
 	testFile_t parameterOutput;
@@ -1076,7 +1079,9 @@ static void TestBaseCoolantHurt( ) {
 	parameterOutput.bytes.Append( 0 );
 	const char *parameterMap = reinterpret_cast<const char *>( parameterOutput.bytes.Ptr( ) );
 	Check( strstr( parameterMap, "\"jkx_source_parm1\" \"investigate_upper\"" ) != NULL &&
-			   strstr( parameterMap, "\"jkx_source_parm2\" \"0\"" ) != NULL &&
+			   strstr( parameterMap, "\"jkx_source_parm2\" \"investigate_upper1\"" ) != NULL &&
+			   strstr( parameterMap, "\"jkx_source_parm3\" \"0\"" ) != NULL &&
+			   strstr( parameterMap, "\"jkx_spawn_on_start\" \"1\"\n\"jkx_spawn_patrol\" \"1\"\n" ) != NULL &&
 			   strstr( parameterMap, "\"jkx_source_death_target\" \"test_death_counter\"" ) != NULL &&
 			   strstr( parameterMap, "\"jkx_actor_use_function\"" ) == NULL,
 		   "actor spawn without use callback lost its nav, explicit zero wait, or death target" );
@@ -4774,6 +4779,49 @@ static int AddCameraFixtureTypedFloat( unsigned char *bytes, int offset, int typ
 	return offset + 12;
 }
 
+static void TestIcarusActorPatrol( ) {
+	unsigned char bytes[ 512 ]	   = { 'I', 'B', 'I', 0, 0xc3, 0xf5, 0xc8, 0x3f };
+	int			  offset		   = AddIcarusLoopFixtureBlock( bytes, 8, 27, 1 );
+	offset						   = AddIcarusLoopFixtureNumber( bytes, offset, -1.0f );
+	const char *const tasks[]	   = { "nav_patrol1", "nav_patrol2" };
+	const char *const parameters[] = { "SET_PARM1", "SET_PARM2" };
+	for ( int leg = 0; leg < 2; ++leg ) {
+		offset = AddIcarusRunFixtureText( bytes, offset, 41, tasks[ leg ] );
+		offset = AddIcarusLoopFixtureBlock( bytes, offset, 26, 4 );
+		offset = AddCameraFixtureText( bytes, offset, "SET_NAVGOAL" );
+		offset = AddCameraFixtureTypedFloat( bytes, offset, 36, 36.0f );
+		offset = AddIcarusLoopFixtureNumber( bytes, offset, 4.0f );
+		offset = AddCameraFixtureText( bytes, offset, parameters[ leg ] );
+		offset = AddIcarusLoopFixtureBlock( bytes, offset, 25, 0 );
+		offset = AddIcarusRunFixtureText( bytes, offset, 42, tasks[ leg ] );
+		offset = AddIcarusRunFixtureText( bytes, offset, 23, tasks[ leg ] );
+		offset = AddIcarusLoopFixtureBlock( bytes, offset, 23, 3 );
+		offset = AddCameraFixtureTypedFloat( bytes, offset, 36, 36.0f );
+		offset = AddIcarusLoopFixtureNumber( bytes, offset, 6.0f );
+		offset = AddCameraFixtureText( bytes, offset, "SET_PARM3" );
+	}
+	offset = AddIcarusLoopFixtureBlock( bytes, offset, 25, 0 );
+	icarusView_t		view;
+	icarusTranslation_t result;
+	testFile_t			output;
+	Check( view.Open( bytes, offset ) && !WriteIcarusScript( view, "patrol", NULL, result ) && result.offset == 8 &&
+			   result.opcode == 27,
+		   "generic ICARUS translation accepted a root infinite patrol" );
+	Check( WriteIcarusActorPatrolScript( view, "patrol", &output, result ),
+		   "actor patrol entry rejected two authored movement tasks" );
+	output.bytes.Append( 0 );
+	const char *native = reinterpret_cast<const char *>( output.bytes.Ptr( ) );
+	const char *loop   = strstr( native, "while ( !!owner && owner.getHealth() > 0 )" );
+	const char *yield  = loop != NULL ? strstr( loop, "sys.waitFrame();" ) : NULL;
+	const char *guard  = yield != NULL ? strstr( yield, "if ( !owner || owner.getHealth() <= 0 )" ) : NULL;
+	Check( guard != NULL && strstr( guard, "jkxStartNavGoal(" ) != NULL &&
+			   strstr( guard, "jkxGetWaitParm( 3 )" ) != NULL,
+		   "actor patrol lost cooperative yield, owner lifetime, navigation, or authored delay" );
+	const int extra = AddIcarusLoopFixtureBlock( bytes, offset, 31, 0 );
+	Check( view.Open( bytes, extra ) && !WriteIcarusActorPatrolScript( view, "patrol", NULL, result ),
+		   "actor patrol accepted trailing root instructions" );
+}
+
 static int AddCameraFixtureZoom( unsigned char *bytes, int offset ) {
 	offset = AddIcarusLoopFixtureBlock( bytes, offset, 35, 3 );
 	offset = AddIcarusLoopFixtureNumber( bytes, offset, 58.0f );
@@ -5649,6 +5697,7 @@ int main( int argc, char **argv ) {
 	TestIcarusRunClosure( );
 	TestIcarusElevatorMoves( );
 	TestIcarusLiteralLoop( );
+	TestIcarusActorPatrol( );
 	TestIcarusTimedUseCycle( );
 	TestIcarusEnemy( );
 	TestIcarusMoveTagParameter( );

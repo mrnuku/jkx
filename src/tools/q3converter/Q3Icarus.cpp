@@ -312,7 +312,7 @@ static bool ReadLiteralLoopCount( const icarusView_t &script, const icarusInstru
 }
 
 static bool CollectScriptBlocks( const icarusView_t &script, scriptBlock_t ( &blocks )[ MAX_SCRIPT_BLOCKS ], int &count,
-								 int &end, bool &hasNavGoal, icarusTranslation_t &result ) {
+								 int &end, bool &hasNavGoal, icarusTranslation_t &result, bool actorPatrol ) {
 	int					stack[ MAX_SCRIPT_DEPTH ];
 	int					depth  = 0;
 	int					lastClosed = -1;
@@ -363,7 +363,8 @@ static bool CollectScriptBlocks( const icarusView_t &script, scriptBlock_t ( &bl
 					}
 					affectOwner |= opcode == ICARUS_AFFECT;
 				}
-				if ( iterations < 0 && !affectOwner ) {
+				if ( iterations < 0 && !affectOwner &&
+					 !( actorPatrol && depth == 0 && instruction.offset == icarusView_t::FIRST_INSTRUCTION ) ) {
 					return false;
 				}
 			} else if ( instruction.opcode != ICARUS_IF ) {
@@ -1728,8 +1729,8 @@ static int FindRunBinding( const idList<runBinding_t> &bindings, const char *pat
 
 static bool WriteIcarusBody( const icarusView_t &script, const char *stem, idFile *file, icarusTranslation_t &result,
 							 icarusSound_t sound, void *context, const scriptBlock_t *blocks, int count, int begin,
-							 int end, bool root, bool taskBody, const idList<runBinding_t> *runs,
-							 bool branch = false ) {
+							 int end, bool root, bool taskBody, const idList<runBinding_t> *runs, bool branch = false,
+							 bool actorPatrol = false ) {
 	int					offset = begin;
 	char				line[ 384 ];
 	bool				pendingMovie = false;
@@ -1757,6 +1758,11 @@ static bool WriteIcarusBody( const icarusView_t &script, const char *stem, idFil
 				pendingMovie = false;
 			}
 		}
+		// Recheck the actor whenever a preceding timed or navigation wait returns.
+		if ( actorPatrol && !root &&
+			 !ScriptWrite( file, "\tif ( !owner || owner.getHealth() <= 0 ) { return; }\n", result ) ) {
+			return false;
+		}
 		if ( instruction.opcode == ICARUS_LOOP ) {
 			int index = 0;
 			while ( index < count && blocks[ index ].offset != instruction.offset ) {
@@ -1766,7 +1772,10 @@ static bool WriteIcarusBody( const icarusView_t &script, const char *stem, idFil
 			if ( index == count || !ReadLiteralLoopCount( script, instruction, iterations ) ) {
 				return false;
 			}
-			if ( iterations < 0 ) {
+			const bool rootPatrol = actorPatrol && root;
+			if ( rootPatrol ) {
+				idStr::snPrintf( line, sizeof( line ), "\twhile ( !!owner && owner.getHealth() > 0 ) {\n" );
+			} else if ( iterations < 0 ) {
 				idStr::snPrintf( line, sizeof( line ), "\twhile ( !!owner ) {\n" );
 			} else {
 				idStr::snPrintf( line, sizeof( line ),
@@ -1781,7 +1790,7 @@ static bool WriteIcarusBody( const icarusView_t &script, const char *stem, idFil
 			}
 			const scriptBlock_t &body = blocks[ index ];
 			if ( !WriteIcarusBody( script, stem, file, result, sound, context, blocks, count, body.begin, body.end,
-								   false, taskBody, runs, true ) ) {
+								   false, taskBody, runs, true, rootPatrol ) ) {
 				return false;
 			}
 			++result.instructions;
@@ -2249,7 +2258,7 @@ bool CanonicalIcarusPath( const char *value, char ( &out )[ 512 ] ) {
 
 static bool WriteIcarusLinkedScript( const icarusView_t &script, const char *stem, idFile *file,
 									 icarusTranslation_t &result, icarusSound_t sound, void *context,
-									 const idList<runBinding_t> *runs ) {
+									 const idList<runBinding_t> *runs, bool actorPatrol = false ) {
 	result = icarusTranslation_t( );
 	if ( script.Error( ) != ICARUS_OK || stem == NULL || stem[ 0 ] == '\0' || strlen( stem ) > 80 ) {
 		return false;
@@ -2264,7 +2273,7 @@ static bool WriteIcarusLinkedScript( const icarusView_t &script, const char *ste
 	int			  count = 0;
 	int			  end	= 0;
 	bool		  hasNavGoal = false;
-	if ( !CollectScriptBlocks( script, blocks, count, end, hasNavGoal, result ) ) {
+	if ( !CollectScriptBlocks( script, blocks, count, end, hasNavGoal, result, actorPatrol ) ) {
 		return false;
 	}
 	char line[ 384 ];
@@ -2415,12 +2424,52 @@ static bool WriteIcarusLinkedScript( const icarusView_t &script, const char *ste
 	idStr::snPrintf( line, sizeof( line ), "void jkx_icarus_%s( entity owner ) {\n", stem );
 	return ScriptWrite( file, line, result ) &&
 		   WriteIcarusBody( script, stem, file, result, sound, context, blocks, count, icarusView_t::FIRST_INSTRUCTION,
-							end, true, false, runs );
+							end, true, false, runs, false, actorPatrol );
 }
 
 bool WriteIcarusScript( const icarusView_t &script, const char *stem, idFile *file, icarusTranslation_t &result,
 						icarusSound_t sound, void *context ) {
 	return WriteIcarusLinkedScript( script, stem, file, result, sound, context, NULL );
+}
+
+bool WriteIcarusActorPatrolScript( const icarusView_t &script, const char *stem, idFile *file,
+								   icarusTranslation_t &result ) {
+	result = icarusTranslation_t( );
+	// Restrict this entry to a single root loop with two joined movement tasks and delays.
+	const uint32_t opcodes[] = { ICARUS_LOOP, ICARUS_TASK, ICARUS_SET,	ICARUS_BLOCK_END, ICARUS_DO,
+								 ICARUS_WAIT, ICARUS_WAIT, ICARUS_TASK, ICARUS_SET,		  ICARUS_BLOCK_END,
+								 ICARUS_DO,	  ICARUS_WAIT, ICARUS_WAIT, ICARUS_BLOCK_END };
+	const int	   members[] = { 1, 1, 4, 0, 1, 1, 3, 1, 4, 0, 1, 1, 3, 0 };
+	if ( script.Count( ) != int( sizeof( opcodes ) / sizeof( opcodes[ 0 ] ) ) ) {
+		return false;
+	}
+	int offset = icarusView_t::FIRST_INSTRUCTION;
+	for ( int index = 0; index < script.Count( ); ++index ) {
+		icarusInstruction_t instruction;
+		if ( !script.ReadInstruction( offset, instruction ) ) {
+			return false;
+		}
+		result.offset = offset;
+		result.opcode = instruction.opcode;
+		if ( instruction.flags != 0 || instruction.opcode != opcodes[ index ] ||
+			 instruction.memberCount != members[ index ] ) {
+			return false;
+		}
+		if ( index == 0 ) {
+			int iterations;
+			if ( !ReadLiteralLoopCount( script, instruction, iterations ) || iterations != -1 ) {
+				return false;
+			}
+		} else if ( instruction.opcode == ICARUS_SET ) {
+			icarusMember_t field;
+			if ( !script.ReadMember( instruction, 0, field ) || field.Text( ) == NULL ||
+				 !AsciiEqual( field.Text( ), "set_navgoal" ) ) {
+				return false;
+			}
+		}
+		offset = instruction.nextOffset;
+	}
+	return WriteIcarusLinkedScript( script, stem, file, result, NULL, NULL, NULL, true );
 }
 
 bool WriteIcarusTimedUseCycle( const icarusView_t &script, int runner, idFile *file, icarusTranslation_t &result ) {

@@ -1215,6 +1215,12 @@ bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, cons
 			if ( runner.actorSpawnCombat ) {
 				out.Text( "\"\n\"jkx_spawn_excluded_skills\" \"" );
 				out.Integer( runner.excludedSkills );
+				if ( runner.actorSpawnOnStart ) {
+					out.Text( "\"\n\"jkx_spawn_on_start\" \"1" );
+				}
+				if ( runner.actorSpawnPatrol ) {
+					out.Text( "\"\n\"jkx_spawn_patrol\" \"1" );
+				}
 				if ( runner.relayTarget[ 0 ] != '\0' ) {
 					out.Text( "\"\n\"jkx_source_death_target\" \"" );
 					out.Text( runner.relayTarget );
@@ -1238,6 +1244,14 @@ bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, cons
 				out.Text( "\"\n\"jkx_source_parm1\" \"" );
 				out.Text( runner.actorNavParameter );
 			}
+			const bool hasSecondNavParameter = runner.actorSecondNavParameter[ 0 ] != '\0';
+			if ( hasSecondNavParameter ) {
+				if ( !hasNavParameter ) {
+					return false;
+				}
+				out.Text( "\"\n\"jkx_source_parm2\" \"" );
+				out.Text( runner.actorSecondNavParameter );
+			}
 			if ( runner.actorUseFunction[ 0 ] != '\0' ) {
 				out.Text( "\"\n\"jkx_actor_use_function\" \"" );
 				out.Text( runner.actorUseFunction );
@@ -1256,7 +1270,8 @@ bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, cons
 			out.VectorKey( "jkx_source_origin", runner.origin );
 			const float origin[ 3 ] = { runner.origin[ 0 ], runner.origin[ 1 ], runner.origin[ 2 ] - 24.0f };
 			out.VectorKey( "origin", origin );
-			if ( !WriteCampaignNumericParms( out, runner, hasNavParameter ? 1 : 0 ) || !out.Text( "}\n" ) ) {
+			if ( !WriteCampaignNumericParms( out, runner, hasSecondNavParameter ? 2 : ( hasNavParameter ? 1 : 0 ) ) ||
+				 !out.Text( "}\n" ) ) {
 				return false;
 			}
 			continue;
