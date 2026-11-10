@@ -5,6 +5,8 @@
 #include "Q3Shader.h"
 
 namespace q3converter {
+
+class worldTriangleTrace_t;
 struct ambientLight_t {
 	bool  present	  = false;
 	float origin[ 3 ] = { };
@@ -106,14 +108,16 @@ struct projectorTrim_t {
 lightProjector_t SpotlightProjector( const retainedLight_t &light );
 bool TrimProjectorDepth( const bspView_t &bsp, const bspModel_t &world, const lightRaySettings_t &settings,
 						 const bspSettings_t &limits, uint64_t &remainingWork, lightProjector_t &projector,
-						 projectorTrim_t &out );
+						 projectorTrim_t &out, const worldTriangleTrace_t *triangles = NULL, int ignoredSurface = -1 );
 
 class procAreaView_t;
 
 // Keep the apex fixed. Fit side planes within the owning render area,
 // clipping the center ray's depth caps if the original span crosses it.
 bool FitProjectorAreaSides( const procAreaView_t &areas, const bspSettings_t &limits, uint64_t &remainingWork,
-							lightProjector_t &projector, bool &trimmed );
+							lightProjector_t &projector, bool &trimmed, const bspView_t *sourceBsp = NULL,
+							const bspModel_t *sourceWorld = NULL, const worldTriangleTrace_t *triangles = NULL,
+							int ignoredSurface = -1 );
 
 struct lightSettings_t {
 	bspSettings_t limits;
@@ -123,7 +127,7 @@ struct lightSettings_t {
 int PointTrimSegments( const lightRaySettings_t &settings );
 bool TrimPointLight( const bspView_t &bsp, const bspModel_t &world, const retainedLight_t &light,
 					 const lightRaySettings_t &settings, const bspSettings_t &limits, uint64_t &remainingWork,
-					 pointLightBounds_t &out );
+					 pointLightBounds_t &out, const worldTriangleTrace_t *triangles = NULL );
 
 struct lightDiagnostic_t {
 	lightError_t error		   = LIGHT_OK;
