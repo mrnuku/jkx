@@ -1864,6 +1864,10 @@ and a packed source-grid writer remain open.
   shadows were off. Whole-frame capture with shadows reported 24,370,488
   fragment invocations per sample. These are driver counters from separate
   diagnostic frames. They do not measure elapsed GPU time.
+  A later single 25-light PresentMon transport probe also failed: display-only
+  tracking lost 50,397 ETW events and produced no usable timing result. The
+  installed present-event ring option does not configure ETW transport buffers.
+  No further matrix was run and external timing remains unqualified.
   The prefab extraction, catalogue and assembly code in `e7ff4e941`, `7f485feac`
   and `da68f9640` is absent from the native converter. Review its scope against
   the later switch to in-map area isolation before counting it as remaining work.
@@ -1896,6 +1900,12 @@ and a packed source-grid writer remain open.
   detonation and retail asset export are now ported. The historical ten-item
   reserves remain an explicit approximation of retail's five-item cap. These
   slices still require rebuilt runtime and combined-arsenal verification.
+  The arsenal audit also found that the qualified saber fixture had no
+  production weapon declaration or blade presentation. The native converter
+  now exports the source hilt/tags and a standalone optional saber loadout;
+  the native weapon restores the historical dual-beam blade, ignition, solid
+  clipping and source sound cues. This is part of the same open arsenal stage,
+  pending actual production-loadout and beam-lifetime checks.
 
   The DEMP2 fixture passes primary damage and short/full alternate release,
   canonical reserve debits and silence while charging. The Thermal fixture

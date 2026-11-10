@@ -22,6 +22,8 @@ private:
 	bool ReadBladeSocket( idVec3 &origin, idMat3 &axis );
 	bool UpdateHandMount( );
 	void StopSwing( );
+	void PresentBlade( );
+	void ClearBlade( bool playOff );
 	stateResult_t State_Raise( const stateParms_t &parms );
 	stateResult_t State_Lower( const stateParms_t &parms );
 	stateResult_t State_Idle( const stateParms_t &parms );
@@ -32,6 +34,9 @@ private:
 	int					actorAttack	   = 0;
 	int					nextAttackTime = 0;
 	bool				handMountReady = false;
+	int					bladeIgniteTime	  = -1;
+	bool				bladeAudible	  = false;
+	qhandle_t			bladeHandles[ 2 ] = { -1, -1 };
 };
 
 CLASS_DECLARATION( rvWeapon, rvWeaponJKXSaber )
@@ -45,6 +50,7 @@ STATE( "Fire", rvWeaponJKXSaber::State_Fire )
 END_CLASS_STATES
 
 rvWeaponJKXSaber::~rvWeaponJKXSaber( ) {
+	ClearBlade( false );
 	StopSwing( );
 }
 
@@ -53,12 +59,14 @@ void rvWeaponJKXSaber::Spawn( ) {
 }
 
 void rvWeaponJKXSaber::CleanupWeapon( ) {
+	ClearBlade( true );
 	StopSwing( );
 }
 
 void rvWeaponJKXSaber::Think( ) {
 	handMountReady = UpdateHandMount( );
 	rvWeapon::Think( );
+	PresentBlade( );
 }
 
 bool rvWeaponJKXSaber::GuardJKXBolt( ) {
@@ -78,6 +86,8 @@ void rvWeaponJKXSaber::StopSwing( ) {
 }
 
 void rvWeaponJKXSaber::Save( idSaveGame *savefile ) const {
+	savefile->WriteInt( bladeIgniteTime );
+	savefile->WriteBool( bladeAudible );
 	swing.Save( *savefile );
 	savefile->WriteInt( nextAttackTime );
 	if ( spawnArgs.FindKey( "saber_player_attack" ) != NULL ) {
@@ -86,10 +96,118 @@ void rvWeaponJKXSaber::Save( idSaveGame *savefile ) const {
 }
 
 void rvWeaponJKXSaber::Restore( idRestoreGame *savefile ) {
+	savefile->ReadInt( bladeIgniteTime );
+	savefile->ReadBool( bladeAudible );
 	swing.Restore( *savefile );
 	savefile->ReadInt( nextAttackTime );
 	if ( spawnArgs.FindKey( "saber_player_attack" ) != NULL ) {
 		savefile->ReadInt( actorAttack );
+	}
+}
+
+void rvWeaponJKXSaber::ClearBlade( bool playOff ) {
+	for ( int i = 0; i < 2; ++i ) {
+		if ( bladeHandles[ i ] != -1 ) {
+			gameRenderWorld->FreeEntityDef( bladeHandles[ i ] );
+			bladeHandles[ i ] = -1;
+		}
+	}
+	if ( bladeAudible ) {
+		StopSound( SND_CHANNEL_BODY3, false );
+		if ( playOff ) {
+			StartSound( "snd_off", SND_CHANNEL_WEAPON, 0, false, NULL );
+		}
+	}
+	if ( bladeIgniteTime >= 0 && cvarSystem->GetCVarBool( "developer" ) ) {
+		gameLocal.Printf( "JKX_SABER_PRESENTATION active=0\n" );
+	}
+	bladeAudible	= false;
+	bladeIgniteTime = -1;
+	if ( owner != NULL ) {
+		owner->spawnArgs.SetBool( "jkx_saber_rendered", false );
+	}
+}
+
+void rvWeaponJKXSaber::PresentBlade( ) {
+	idVec3 base;
+	idMat3 socket;
+	if ( !spawnArgs.GetBool( "saber_native_presentation" ) || owner == NULL || owner->health <= 0 ||
+		 gameLocal.isMultiplayer || gameLocal.world == NULL ||
+		 idStr::Icmp( gameLocal.world->spawnArgs.GetString( "jkx_title" ), "jk2" ) != 0 || status == WP_HOLSTERED ||
+		 wsfl.lowerWeapon || IsHidden( ) || !ReadBladeSocket( base, socket ) ) {
+		ClearBlade( true );
+		return;
+	}
+	const char *color = owner->spawnArgs.GetString( "jkx_saber_color", "blue" );
+	if ( idStr::Icmp( color, "blue" ) != 0 && idStr::Icmp( color, "green" ) != 0 && idStr::Icmp( color, "red" ) != 0 ) {
+		color = "blue";
+	}
+	const char *const layers[] = { "glow", "core" };
+	const idMaterial *materials[ 2 ];
+	for ( int i = 0; i < 2; ++i ) {
+		materials[ i ] = declManager->FindMaterial( va( "jkx/saber/%s_%s", color, layers[ i ] ), false );
+		if ( materials[ i ] == NULL || materials[ i ]->TestMaterialFlag( MF_DEFAULTED ) ) {
+			ClearBlade( true );
+			return;
+		}
+	}
+	const bool firstSubmission = bladeHandles[ 0 ] == -1;
+	const bool ignition		   = bladeIgniteTime < 0;
+	if ( ignition ) {
+		bladeIgniteTime = gameLocal.time;
+		StartSound( "snd_on", SND_CHANNEL_WEAPON, 0, false, NULL );
+		StartSound( "snd_hum", SND_CHANNEL_BODY3, 0, false, NULL );
+		bladeAudible = true;
+	}
+	const float	 fraction = idMath::ClampFloat( 0.0f, 1.0f, float( gameLocal.time - bladeIgniteTime ) / 200.0f );
+	const idVec3 tip	  = base - socket[ 0 ] * ( jkx::SABER_BLADE_LENGTH * fraction );
+	trace_t		 solid;
+	gameLocal.TracePoint( owner, solid, base, tip, MASK_SOLID, owner );
+	if ( ( solid.endpos - base ).LengthSqr( ) < 0.0001f ) {
+		// The ignition's first frame is zero length. Keep its sound/timing,
+		// and submit only after a nondegenerate segment exists.
+		owner->spawnArgs.SetBool( "jkx_saber_rendered", false );
+		for ( int i = 0; i < 2; ++i ) {
+			if ( bladeHandles[ i ] != -1 ) {
+				gameRenderWorld->FreeEntityDef( bladeHandles[ i ] );
+				bladeHandles[ i ] = -1;
+			}
+		}
+		return;
+	}
+	for ( int i = 0; i < 2; ++i ) {
+		renderEntity_t beam;
+		memset( &beam, 0, sizeof( beam ) );
+		beam.entityNum	  = owner->entityNumber;
+		beam.origin		  = base;
+		beam.axis		  = mat3_identity;
+		beam.hModel		  = renderModelManager->FindModel( "_beam" );
+		beam.customShader = materials[ i ];
+		beam.noShadow	  = true;
+		beam.noSelfShadow = true;
+		beam.bounds		  = idBounds( vec3_origin );
+		beam.bounds.AddPoint( solid.endpos - base );
+		beam.bounds.ExpandSelf( 4.0f );
+		for ( int component = 0; component < 4; ++component ) {
+			beam.shaderParms[ component ] = 1.0f;
+		}
+		for ( int component = 0; component < 3; ++component ) {
+			beam.shaderParms[ SHADERPARM_BEAM_END_X + component ] = solid.endpos[ component ];
+		}
+		beam.shaderParms[ SHADERPARM_BEAM_WIDTH ] = i == 0 ? 5.0f : 1.5f;
+		if ( bladeHandles[ i ] == -1 ) {
+			bladeHandles[ i ] = gameRenderWorld->AddEntityDef( &beam );
+		} else {
+			gameRenderWorld->UpdateEntityDef( bladeHandles[ i ], &beam );
+		}
+	}
+	owner->spawnArgs.SetVector( "jkx_saber_base", base );
+	owner->spawnArgs.SetVector( "jkx_saber_tip", solid.endpos );
+	owner->spawnArgs.SetFloat( "jkx_saber_length", jkx::SABER_BLADE_LENGTH * fraction );
+	owner->spawnArgs.SetBool( "jkx_saber_rendered", true );
+	if ( cvarSystem->GetCVarBool( "developer" ) && firstSubmission ) {
+		gameLocal.Printf( "JKX_SABER_PRESENTATION active=1 glow=%d core=%d length=%.4f\n", bladeHandles[ 0 ],
+						  bladeHandles[ 1 ], double( ( solid.endpos - base ).Length( ) ) );
 	}
 }
 
