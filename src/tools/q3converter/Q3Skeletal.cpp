@@ -1100,7 +1100,7 @@ bool RavenHumanoidParents( const glaView_t &skeleton, int ( &parents )[ glaView_
 				if ( !SetHumanoidParent( bones, parents, child, parent ) ) {
 					return false;
 				}
-				idStr::Copynz( parent, child, sizeof( parent ) );
+				idStr::snPrintf( parent, sizeof( parent ), "%s", child );
 			}
 		}
 	}
