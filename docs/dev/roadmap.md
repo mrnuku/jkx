@@ -2453,6 +2453,14 @@ area meshes are outside the current import path.
   health and reached the panel at (88.25, 84.4, 0.25). The door remained
   locked after Use. The probe did not establish that Kyle collected the
   dropped key, so the panel and door traversal remain unqualified.
+  The next fresh run killed the same officer and saved the isolated test
+  checkpoint before pickup. The key was visible at (132, 148, 0.25) after
+  restore. Running over it hid the pickup at the expected contact point.
+  Kyle then approached (88.25, 92.52, 0.25), aimed before pressing Use, and
+  unlocked mover 315, changing its native lock state from 2 to 0. This
+  verifies pickup and panel use across the checkpoint without granting a
+  key or activating the panel directly. Walking through the door and an
+  uninterrupted spawn-to-door route remain open.
   The converter also maps the pod encounter's `target_delay` (Base source
   38) to a native relay from `podenemies` to `trig_field2`. A Release fixture
   using the retail entity record confirmed a four-second activation delay
