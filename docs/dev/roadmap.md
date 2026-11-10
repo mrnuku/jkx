@@ -2498,6 +2498,13 @@ area meshes are outside the current import path.
   A fresh Release run entered that corridor from the keyed door with 1 health
   and died from a single turret shot near (126.83, −398.86, 9.21). The route
   to the switch and survival through the main corridor remain open.
+  JK2 single-player now uses Outcast's 32-unit-wide rectangular player
+  hull, 64 units tall when standing and 40 while crouched. The matching
+  eye heights are 60 and 36 units from the feet. A Release fixture used
+  normal movement to cross a 70-unit lintel standing, stop at a 52-unit
+  ceiling, and pass underneath while crouched. Releasing crouch kept the
+  40-unit hull until Kyle cleared the ceiling, then restored the 64-unit
+  hull. The retail route has yet to be rerun with these bounds.
   Firing while advancing from the keyed door left the turret at full health
   and Kyle died near Y −530. From a verified clear lane at (64, −614, 0.36),
   ordinary blaster fire reduced turret health from 100 to 60. A body-mask
