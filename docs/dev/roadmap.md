@@ -3129,8 +3129,12 @@ and a packed source-grid writer remain open.
   placing Jan by `outside_elevator`. Native navigation could not start
   a route from area 4273 to `control_booth1`, so the booth interaction
   never armed. This profile lacked the booth officer assets, and the
-  probe did not establish the route's prior door state. The retail
-  `need_jan` callback still needs tagged actor placement. The later
+  probe did not establish the route's prior door state. The converter
+  now translates `need_jan`'s tagged actor placement through the exported
+  `jan_in_trouble` marker, with the same feet-origin adjustment as NPC
+  placement. The native fixture passes. A Release translation of the
+  retail callback reaches the zero animation-hold reset at byte 982.
+  The full callback and in-game relocation still need qualification. The later
   follow sequence also needs the seven `block_jan` bot-clip brushes and
   Jan's self-targeted stop goal.
   The probe invoked the clip directly without running the lift dialogue.

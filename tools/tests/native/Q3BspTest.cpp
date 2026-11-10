@@ -4300,6 +4300,34 @@ static void TestIcarusPresentationInsert( ) {
 		   "ICARUS INSERT accepted an unsupported body" );
 }
 
+static void TestIcarusTaggedOrigin( ) {
+	unsigned char bytes[ 192 ] = { 73, 66, 73, 0, 195, 245, 200, 63 };
+	int			  offset	   = AddIcarusLoopFixtureBlock( bytes, 8, 26, 4 );
+	offset					   = AddCameraFixtureText( bytes, offset, "SET_ORIGIN" );
+	PutInt( bytes + offset, 49 );
+	PutInt( bytes + offset + 4, 4 );
+	PutFloat( bytes + offset + 8, 49.0f );
+	offset			   = AddCameraFixtureText( bytes, offset + 12, "jan_in_trouble" );
+	const int selector = offset;
+	offset			   = AddIcarusLoopFixtureNumber( bytes, offset, 54.0f );
+	icarusView_t		view;
+	icarusTranslation_t result;
+	testFile_t			output;
+	Check( view.Open( bytes, offset ) && WriteIcarusScript( view, "tagged_origin", &output, result ),
+		   "ICARUS tagged actor placement failed to translate" );
+	output.bytes.Append( 0 );
+	const char *script = reinterpret_cast<const char *>( output.bytes.Ptr( ) );
+	Check( strstr( script, "jkxIcarusSetTaggedOrigin( owner, \"jan_in_trouble\" )" ) != NULL &&
+			   strstr( script, "marker.getFloatKey( \"jkx_ref_tag\" )" ) != NULL &&
+			   strstr( script, "owner.setOrigin( marker.getOrigin() - '0 0 24' )" ) != NULL,
+		   "tagged actor placement lost the marker guard or feet-relative origin" );
+	PutFloat( bytes + selector + 8, 55.0f );
+	testFile_t rejected;
+	Check( view.Open( bytes, offset ) && !WriteIcarusScript( view, "tagged_origin", &rejected, result ) &&
+			   result.offset == 8 && result.opcode == 26,
+		   "tagged actor placement accepted a non-position selector" );
+}
+
 static void TestIcarusLocationCondition( ) {
 	unsigned char bytes[ 192 ] = { 73, 66, 73, 0, 195, 245, 200, 63 };
 	int			  offset	   = AddIcarusLoopFixtureBlock( bytes, 8, 38, 5 );
@@ -5335,6 +5363,7 @@ int main( int argc, char **argv ) {
 	TestIcarusUseScriptSwitch( );
 	TestIcarusPresentationInsert( );
 	TestIcarusLocationCondition( );
+	TestIcarusTaggedOrigin( );
 	TestIcarusSourceParmSets( );
 	TestIcarusCameraShake( );
 	TestIcarusCameraFollow( );
