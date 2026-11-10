@@ -61,6 +61,13 @@ struct mapBeamTrainCorner_t {
 	char  fire[ 64 ];
 };
 
+enum mapPickupKind_t {
+	MAP_PICKUP_NONE,
+	MAP_PICKUP_SHIELD_SMALL,
+	MAP_PICKUP_SHIELD_LARGE,
+	MAP_PICKUP_BACTA
+};
+
 struct mapScriptRunner_t {
 	int	  sourceEntity;
 	float origin[ 3 ];
@@ -160,7 +167,7 @@ struct mapScriptRunner_t {
 	float			 scriptedModelBounds[ 2 ][ 3 ];
 	bool			 baseSecurityPanel;
 	bool			 baseTripMine;
-	int					 shieldPickup;
+	mapPickupKind_t		 pickupKind;
 	int				 securityKey;
 	bool			 securityKeyRelease;
 	bool			 hologram;

@@ -1391,10 +1391,13 @@ bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, cons
 			}
 			continue;
 		}
-		if ( runner.shieldPickup != 0 ) {
+		if ( runner.pickupKind != MAP_PICKUP_NONE ) {
+			const bool bacta = runner.pickupKind == MAP_PICKUP_BACTA;
 			out.Text( "{\n\"classname\" \"" );
-			out.Text( runner.shieldPickup == 25 ? "jkx_shield_small" : "jkx_shield_large" );
-			out.Text( "\"\n\"name\" \"q3_shield_pickup_" );
+			out.Text(
+				bacta ? "jkx_bacta"
+					  : ( runner.pickupKind == MAP_PICKUP_SHIELD_SMALL ? "jkx_shield_small" : "jkx_shield_large" ) );
+			out.Text( bacta ? "\"\n\"name\" \"q3_bacta_pickup_" : "\"\n\"name\" \"q3_shield_pickup_" );
 			out.Integer( runner.sourceEntity );
 			out.Text( "\"\n\"q3_source_entity\" \"" );
 			out.Integer( runner.sourceEntity );
@@ -1406,6 +1409,12 @@ bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, cons
 						  "\"jkx_source_targetname\" \"" );
 				out.Text( runner.targetName );
 				out.Text( "\"\n" );
+			}
+			if ( ( runner.excludedSkills & 2 ) != 0 ) {
+				out.Text( "\"not_medium\" \"1\"\n" );
+			}
+			if ( ( runner.excludedSkills & 4 ) != 0 ) {
+				out.Text( "\"not_hard\" \"1\"\n" );
 			}
 			out.VectorKey( "origin", runner.origin );
 			if ( !out.Text( "}\n" ) ) {
