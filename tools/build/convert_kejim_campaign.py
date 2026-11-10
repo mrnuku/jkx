@@ -200,7 +200,30 @@ def native_run(client: Path, runtime: Path, q4: Path, profile: Path, cache: Path
     return text
 
 
+def export_jan_movement(run, game: Path, retail: Path) -> None:
+    jan = "models/players/jan/model.glm"
+    humanoid = "models/players/_humanoid/_humanoid.gla"
+    clips = (
+        ("idle", "BOTH_STAND1", ()),
+        ("walk", "BOTH_WALK1", ("55",)),
+        ("run", "BOTH_RUN1", ("200",)),
+    )
+    arguments = [
+        "+q3Convert", "skeletal-skin", str(retail), jan, humanoid, "models/players/jan/model_default.skin", "jkx_jan",
+    ]
+    for alias, animation, speed in clips:
+        arguments.extend((
+            "+q3Convert", "skeletal-clip", str(retail), jan, humanoid, f"jkx_jan_{alias}", animation, *speed,
+        ))
+    run("jan-movement", arguments)
+    models = game / "models/q3convert"
+    require_file(models / "jkx_jan.md5mesh")
+    for alias, _, _ in clips:
+        require_file(models / f"jkx_jan_{alias}.md5anim")
+
+
 def export_assets(run, game: Path, retail: Path) -> None:
+    export_jan_movement(run, game, retail)
     for phase, commands in PHASES.items():
         arguments = []
         for name, _ in commands:
@@ -238,8 +261,12 @@ def export_scene(run, profile: Path, retail: Path, kind: str, source: Path) -> N
     mapped = base.with_suffix(".map").read_text(encoding="utf-8")
     if '"jkx_title" "jk2"' not in mapped or '"player" "jkx_player_bryar"' not in mapped:
         raise ValueError(f"Native scene did not select the JK2 Bryar player: {kind}")
-    if kind == "post" and f'"nextMap" "q3convert/{STEMS["base"]}"' not in mapped:
-        raise ValueError("Post scene is missing its verified transition to Base")
+    if kind == "post":
+        if f'"nextMap" "q3convert/{STEMS["base"]}"' not in mapped:
+            raise ValueError("Post scene is missing its verified transition to Base")
+        jan = '"classname" "jkx_jan"\n"name" "q3_jan_347"\n"q3_source_entity" "347"\n"jkx_source_targetname" "jan"'
+        if jan not in mapped:
+            raise ValueError("Post scene is missing its gameplay Jan actor")
     if kind == "base" and ('"nextMap" "artus_mine"' not in mapped or '"jkx_campaign_boundary" "1"' not in mapped):
         raise ValueError("Base scene is missing the Artus campaign boundary")
 
