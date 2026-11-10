@@ -1904,6 +1904,9 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 			entities.Find( index, "model2" ) == NULL && entities.Find( index, "usescript" ) == NULL &&
 			entities.Find( index, "endframe" ) == NULL;
 		const int navGoalSize = classname != NULL ? NavGoalSize( entities, *classname ) : 0;
+		const bool walkwayKyle = index == 1832 && classname != NULL && pointName != NULL &&
+								 entities.Equal( *classname, "NPC_Kyle" ) &&
+								 entities.Equal( *pointName, "ww_fake_kyle" );
 		const bool cinematic2Actor =
 			classname != NULL &&
 			( ( index == 1283 && entities.Equal( *classname, "NPC_Kyle" ) ) ||
@@ -2020,9 +2023,9 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 													? trainIdentity
 													: NULL;
 		if ( !relay && !trigger && !usable && !door && !breakable && !bridgeCrate && !generatorModel && !jan &&
-			 !cockpitKyle && !cinematic2Actor && !cinematic3Actor && !shuttleGuard && additionalKey == 0 &&
-			 !sourceGlass && !location && !baseTripMine && !baseAmbushGuard && !crystalGuard && !cutterGuard &&
-			 !sentry && !fieldRunner && !turretRunner && !podGuard && !coolantGuard && !catwalkGuard &&
+			 !cockpitKyle && !walkwayKyle && !cinematic2Actor && !cinematic3Actor && !shuttleGuard &&
+			 additionalKey == 0 && !sourceGlass && !location && !baseTripMine && !baseAmbushGuard && !crystalGuard &&
+			 !cutterGuard && !sentry && !fieldRunner && !turretRunner && !podGuard && !coolantGuard && !catwalkGuard &&
 			 !elevatorGuard && deathDonor == NULL && !towerWave && !upperGuard && !warehouseGuard && !monitorGuard &&
 			 coreTroop == NULL && !rescueGuard && !boothPatrol && !boothOfficer && !labMiner && !coolantHurt &&
 			 !generatorHurt && !baseSecurityPanel && !baseSecurityOfficer && !emplaced && !ceilingTurret && !refTag &&
@@ -3029,6 +3032,58 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 			runner.actorKind = MAP_ACTOR_STORMTROOPER;
 			runners.entries.Append( runner );
 			++shuttleGuardCount;
+			continue;
+		}
+		if ( walkwayKyle ) {
+			const char *alias = "ww_fake_kyle";
+			const char *path  = "scripts/kejim_post/invincible.ibi";
+			if ( flags != 96 || count != 1 || runner.delay != 0 || runner.wait != 0 || callback[ 0 ] != '\0' ||
+				 runner.scriptTargetName[ 0 ] != '\0' || entities.Entity( index )->pairCount != 7 ||
+				 runner.origin[ 0 ] != 253 || runner.origin[ 1 ] != 3010 || runner.origin[ 2 ] != -582 ||
+				 !MatchPostDeathDonorField( entities, index, "spawnscript", "invincible", true ) ||
+				 !RunnerText( entities, index, "NPC_targetname", runner.scriptTargetName,
+							  sizeof( runner.scriptTargetName ) ) ||
+				 strcmp( runner.scriptTargetName, alias ) != 0 ||
+				 !entities.Scalar( index, "angle", runner.actorYaw, found ) || !found || runner.actorYaw != 360 ) {
+				common->Warning( "q3Convert: invalid Post walkway cinematic Kyle %d", index );
+				return false;
+			}
+			if ( fileSystem->ReadFile( "def/jkx_cinematic2_actors.def", NULL ) <= 0 ||
+				 fileSystem->ReadFile( "models/q3convert/jkx_cinematic2_kyle.md5mesh", NULL ) <= 0 ) {
+				common->Warning( "q3Convert: deferred Post walkway Kyle (export jk2-cinematic2-actors first)" );
+				continue;
+			}
+			assetReference_t	reference;
+			icarusView_t		view;
+			icarusInstruction_t instruction;
+			icarusMember_t		field;
+			icarusMember_t		value;
+			icarusTranslation_t result = { };
+			translated.Clear( false );
+			if ( !assets.Find( path, reference ) || !assets.Read( reference, bytes, 128u ) ||
+				 !view.Open( bytes.Ptr( ), bytes.Num( ) ) || view.Count( ) != 1 ||
+				 !view.ReadInstruction( icarusView_t::FIRST_INSTRUCTION, instruction ) || instruction.opcode != 26 ||
+				 instruction.flags != 0 || instruction.memberCount != 2 || !view.ReadMember( instruction, 0, field ) ||
+				 field.Text( ) == NULL || strcmp( field.Text( ), "SET_INVINCIBLE" ) != 0 ||
+				 !view.ReadMember( instruction, 1, value ) || value.Text( ) == NULL ||
+				 strcmp( value.Text( ), "true" ) != 0 ||
+				 !WriteIcarusScript( view, "post_walkway_fake_kyle", &translated, result ) ) {
+				common->Warning( "q3Convert: invalid Post walkway Kyle callback '%s'", path );
+				return false;
+			}
+			const uint64_t scriptWork = uint64_t( bytes.Num( ) ) * 3;
+			const int	   length	  = translated.Length( );
+			if ( scriptWork > work || length > RUNNER_SCRIPT_LIMIT - runners.script.Length( ) ||
+				 runners.script.Write( translated.GetDataPtr( ), length ) != length ) {
+				return false;
+			}
+			work -= scriptWork;
+			idStr::Copynz( runner.sourceScript, path, sizeof( runner.sourceScript ) );
+			idStr::Copynz( runner.actorSpawnDef, "jkx_cinematic2_kyle", sizeof( runner.actorSpawnDef ) );
+			idStr::Copynz( runner.actorSpawnFunction, "jkx_icarus_post_walkway_fake_kyle",
+						   sizeof( runner.actorSpawnFunction ) );
+			runners.entries.Append( runner );
+			++cinematicActorCount;
 			continue;
 		}
 		if ( cinematic2Actor ) {
