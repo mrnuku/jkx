@@ -2212,9 +2212,10 @@ bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, cons
 			}
 			continue;
 		}
-		if ( runner.coolantSteam != 0 || runner.tubeBurst ) {
+		if ( runner.coolantSteam != 0 || runner.tubeBurst || runner.hallSteam ) {
 			out.Text( "{\n\"classname\" \"func_fx\"\n\"name\" \"" );
-			out.Text( runner.tubeBurst ? "q3_tube_burst_" : "q3_coolant_steam_" );
+			out.Text( runner.tubeBurst ? "q3_tube_burst_"
+									   : ( runner.hallSteam ? "q3_hall_steam_" : "q3_coolant_steam_" ) );
 			out.Integer( runner.sourceEntity );
 			out.Text( "\"\n\"q3_source_entity\" \"" );
 			out.Integer( runner.sourceEntity );
@@ -2224,6 +2225,8 @@ bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, cons
 			out.Text( "\"\n\"noclipmodel\" \"1\"\n\"fx\" \"" );
 			if ( runner.tubeBurst ) {
 				out.Text( "effects/q3convert/jkx_base_tube_burst" );
+			} else if ( runner.hallSteam ) {
+				out.Text( "effects/q3convert/jkx_post_hall_steam" );
 			} else {
 				out.Text( runner.coolantSteam == 1 ? "effects/q3convert/jkx_base_coolant"
 												   : "effects/q3convert/jkx_base_pressurized_steam" );
