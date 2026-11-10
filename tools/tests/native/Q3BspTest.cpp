@@ -1212,6 +1212,28 @@ static void TestBaseCoolantHurt( ) {
 		   "Post exit force field and its autostart speaker must share the authored toggle alias" );
 	settings.scriptRunnerCount = 1;
 
+	mapScriptRunner_t alarm = { };
+	alarm.sourceEntity		= 326;
+	alarm.cinematicAudio	= true;
+	alarm.stageLoopSpeaker	= true;
+	alarm.origin[ 0 ]		= 56;
+	alarm.origin[ 1 ]		= 160;
+	alarm.origin[ 2 ]		= 472;
+	memcpy( alarm.targetName, "defense_alarm_sound", sizeof( "defense_alarm_sound" ) );
+	memcpy( alarm.cockpitSound, "sound/q3convert/perimeter_alarm", sizeof( "sound/q3convert/perimeter_alarm" ) );
+	settings.scriptRunners = &alarm;
+	testFile_t alarmOutput;
+	Check( WriteCollisionMap( bsp, 0, alarmOutput, settings, report ), "Post perimeter alarm export failed" );
+	alarmOutput.bytes.Append( 0 );
+	const char *alarmMap = reinterpret_cast<const char *>( alarmOutput.bytes.Ptr( ) );
+	Check(
+		strstr( alarmMap,
+				"\"classname\" \"speaker\"\n\"name\" \"q3_stage_speaker_326\"\n\"q3_source_entity\" \"326\"\n"
+				"\"jkx_source_targetname\" \"defense_alarm_sound\"\n\"s_shader\" \"sound/q3convert/perimeter_alarm\"\n"
+				"\"s_looping\" \"1\"\n\"s_waitfortrigger\" \"1\"\n\"s_global\" \"0\"\n"
+				"\"jkx_cinematic_speaker_loop\" \"1\"\n\"origin\" \"56 160 472\"" ) != NULL,
+		"Post perimeter alarm must be positional, loop on activation and start silent" );
+
 	mapScriptRunner_t hint = { };
 	hint.sourceEntity	   = 13;
 	hint.triggerModel	   = 1;

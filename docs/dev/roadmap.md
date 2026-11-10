@@ -3165,7 +3165,10 @@ and a packed source-grid writer remain open.
   and has a walking route around the east corridor. JK2 scripted
   movement now searches for a nearby reachable overlap when it cannot
   route to a marker's center. Arrival still checks the original bounds.
-  The booth route and console animation need a live check.
+  A Release probe started the route and Jan reached the east corridor.
+  She stopped at the closed door tied to switch 860. That probe invoked
+  the booth runner directly, bypassing the switch that also opens the
+  door. Arrival and the console animation still need a switch-driven check.
   The monitor-room spawn target now exports seven Stormtroopers and one
   E-11 Imperial officer as one-shot native spawners. It preserves the
   retail masks for three Easy, five Medium and eight Hard spawns. The
@@ -3188,8 +3191,13 @@ and a packed source-grid writer remain open.
   blackout and tagged cut at Raven's default field of view. Release
   translated all 43 instructions of `perimeter_defense_on.ibi`, including
   the turret activation and camera release. The turret chair mesh and
-  animation were exported in the isolated opening profile. The
-  regenerated scene and player Use path remain to be checked.
+  animation were exported in the isolated opening profile. The refreshed
+  retail scene compiled with the turret and power runner. A Release probe
+  confirmed that separate Use inputs powered and mounted the turret from
+  diagnostic positions. Spawn-to-switch traversal remains open. The
+  converter now also exports the authored perimeter alarm as a positional
+  loop that starts silent. The existing camera callback toggles it on
+  and off. Playback still needs a check with the cinematic enabled.
   The probe invoked the clip directly without running the lift dialogue.
   The warehouse spawn target now exports source guards 325, 814 and 815
   as one-shot native spawners. Guards 814 and 815 retain their authored

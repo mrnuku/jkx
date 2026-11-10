@@ -930,6 +930,8 @@ static const cinematicAudioSource_t *KejimAudioSource( int index ) {
 		  "music/in_game_cutscenes/cin_02.mp3", 0, true },
 		{ 56, "target_speaker", "sound_level1", "-1768 -1472 -16", "noise",
 		  "sound/movers/objects/crystalpods_level1.wav", "sound/movers/objects/crystalpods_level1.wav", 2, false },
+		{ 326, "target_speaker", "defense_alarm_sound", "56 160 472", "noise", "sound/ambience/prototype/alarm1.mp3",
+		  "sound/ambience/prototype/alarm1.mp3", 2, false },
 		{ 1618, "target_speaker", "sound_level2", "-1752 -1472 -16", "noise",
 		  "sound/movers/objects/crystalpods_level2.wav", "sound/movers/objects/crystalpods_level2.wav", 2, false },
 		{ 1716, "target_speaker", "cin2_bridgenoise2", "-2704 -568 -16", "noise",
