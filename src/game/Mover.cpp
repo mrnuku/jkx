@@ -1450,7 +1450,7 @@ void idMover::UpdateJKXRoff( ) {
 	const int clip	   = spawnArgs.GetInt( "jkx_roff_clip" );
 	const int frames   = spawnArgs.GetInt( va( "jkx_roff_%d_frames", clip ) );
 	const int interval = spawnArgs.GetInt( va( "jkx_roff_%d_interval", clip ) );
-	if ( frames < 2 || frames > 100 || interval < 50 || interval > 1000 ) {
+	if ( frames < 2 || frames > 160 || interval < 50 || interval > 1000 ) {
 		spawnArgs.SetInt( "jkx_roff_active", 0 );
 		return;
 	}
@@ -1478,7 +1478,8 @@ void idMover::UpdateJKXRoff( ) {
 void idMover::Event_JKXStartRoff( int clip ) {
 	const idThread *caller = idThread::CurrentThread( );
 	const bool		hall		   = spawnArgs.GetBool( "jkx_roff_hall" );
-	const int		expectedFrames = hall ? 100 : ( clip == 0 ? 60 : 40 );
+	const bool		hall160		   = hall && spawnArgs.GetBool( "jkx_roff_hall160" );
+	const int		expectedFrames = hall ? ( hall160 ? 160 : 100 ) : ( clip == 0 ? 60 : 40 );
 	if ( gameLocal.world == NULL || gameLocal.isMultiplayer || caller == NULL ||
 		 idStr::Icmp( gameLocal.world->spawnArgs.GetString( "jkx_title" ), "jk2" ) != 0 ||
 		 !spawnArgs.GetBool( "jkx_roff_mover" ) || clip < 0 || clip > ( hall ? 0 : 1 ) ||

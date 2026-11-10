@@ -197,6 +197,9 @@ static void WriteMoverRoffs( mapWriter_t &out, const mapScriptRunner_t &runner )
 	}
 	if ( runner.scriptedRoffs.Num( ) == 1 ) {
 		out.Text( "\"jkx_roff_hall\" \"1\"\n" );
+		if ( runner.scriptedRoffs[ 0 ].frameCount == 160 ) {
+			out.Text( "\"jkx_roff_hall160\" \"1\"\n" );
+		}
 	}
 	out.Text( "\"jkx_roff_mover\" \"1\"\n" );
 	for ( int clipIndex = 0; clipIndex < runner.scriptedRoffs.Num( ); ++clipIndex ) {
