@@ -717,10 +717,13 @@ static bool FormatActorSet( const icarusView_t &script, const icarusInstruction_
 			return true;
 		}
 		if ( AsciiEqual( field, "set_weapon" ) ) {
-			if ( !AsciiEqual( text, "wp_none" ) ) {
+			if ( AsciiEqual( text, "wp_blaster" ) ) {
+				value = 1;
+			} else if ( AsciiEqual( text, "wp_none" ) ) {
+				value = 0;
+			} else {
 				return false;
 			}
-			value = 0;
 		} else if ( AsciiEqual( field, "set_leader" ) ) {
 			if ( !AsciiEqual( text, "null" ) && !AsciiEqual( text, "none" ) ) {
 				if ( !ScriptText( text ) || text[ 0 ] == '\0' ) {

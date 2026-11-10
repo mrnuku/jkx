@@ -1294,6 +1294,40 @@ void idAI::Event_JKXSetActor( const char *field, float value ) {
 				}
 			}
 		}
+	} else if ( idStr::Icmp( field, "SET_WEAPON" ) == 0 && value == 1.0f ) {
+		const char	 *attachmentDef = spawnArgs.GetString( "jkx_blaster_attachment", "jkx_e11_held" );
+		const idDict *weaponDef		= gameLocal.FindEntityDefDict( attachmentDef, false );
+		if ( weaponDef == NULL || !weaponDef->GetBool( "jkx_weapon_attachment" ) ||
+			 animator.GetJointHandle( weaponDef->GetString( "joint" ) ) == INVALID_JOINT ||
+			 gameLocal.FindEntityDefDict( spawnArgs.GetString( "def_attack_e11" ), false ) == NULL ||
+			 actionRangedAttack.fl.disabled || actionRangedAttack.anims.Num( ) == 0 ) {
+			gameLocal.Warning( "JKX_BLASTER_UNAVAILABLE on '%s'", GetName( ) );
+			idThread::ReturnInt( 0 );
+			return;
+		}
+		bool held = false;
+		for ( int i = 0; i < attachments.Num( ); ++i ) {
+			const idEntity *attachment = attachments[ i ].ent.GetEntity( );
+			if ( attachment != NULL && attachment->GetBindMaster( ) == this && !attachment->IsHidden( ) &&
+				 idStr::Icmp( attachment->GetEntityDefName( ), attachmentDef ) == 0 ) {
+				held = true;
+				break;
+			}
+		}
+		if ( !held ) {
+			idDict args;
+			args.Set( "classname", attachmentDef );
+			args.SetBool( "no_touch", true );
+			args.SetBool( "dropToFloor", false );
+			idEntity *attachment = NULL;
+			if ( !gameLocal.SpawnEntityDef( args, &attachment ) || attachment == NULL ) {
+				idThread::ReturnInt( 0 );
+				return;
+			}
+			Attach( attachment );
+		}
+		spawnArgs.SetBool( "jkx_weapon_none", false );
+		ForceTacticalUpdate( );
 	} else if ( idStr::Icmp( field, "SET_VISRANGE" ) == 0 || idStr::Icmp( field, "SET_EARSHOT" ) == 0 ) {
 		if ( !( value >= 0.0f && value <= 65536.0f ) ) {
 			idThread::ReturnInt( 0 );
