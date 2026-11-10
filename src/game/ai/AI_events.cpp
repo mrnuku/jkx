@@ -1465,14 +1465,68 @@ idEntity *idAI::FindJKXNavGoal( const char *goalName ) {
 }
 
 bool idAI::ReachedJKXNavGoal( const idEntity &goal ) const {
+	return JKXNavGoalOverlapsAt( goal, physicsObj.GetOrigin( ) );
+}
+
+bool idAI::JKXNavGoalOverlapsAt( const idEntity &goal, const idVec3 &origin ) const {
 	const idVec3 &point	 = goal.GetPhysics( )->GetOrigin( );
 	const float	  radius = goal.spawnArgs.GetFloat( "jkx_navgoal_radius" );
 	if ( radius > 0.0f ) {
-		return ( point - physicsObj.GetOrigin( ) ).LengthSqr( ) <= Square( radius );
+		return ( point - origin ).LengthSqr( ) <= Square( radius );
 	}
 	const float	   width  = goal.spawnArgs.GetFloat( "jkx_navgoal_half_width" );
 	const idBounds bounds = idBounds( point ).Expand( width == 16.0f ? 12.0f : width );
-	return physicsObj.GetAbsBounds( ).IntersectsBounds( bounds );
+	const idBounds actorBounds = physicsObj.GetAbsBounds( ).Translate( origin - physicsObj.GetOrigin( ) );
+	return actorBounds.IntersectsBounds( bounds );
+}
+
+bool idAI::JKXNavGoalOverlapDestination( const idEntity &goal, idVec3 &destination, int &destinationArea ) const {
+	const idClipModel *clip = physicsObj.GetClipModel( );
+	if ( aas == NULL || clip == NULL || move.moveType == MOVETYPE_FLY ||
+		 physicsObj.GetGravityNormal( ) != idVec3( 0.0f, 0.0f, -1.0f ) ) {
+		return false;
+	}
+	const idVec3 &start		= physicsObj.GetOrigin( );
+	const int	  startArea = PointReachableAreaNum( start );
+	if ( startArea == 0 ) {
+		return false;
+	}
+
+	// Only try nearby floors, preserving the original marker as the task's completion volume.
+	const idVec3 &marker = goal.GetPhysics( )->GetOrigin( );
+	for ( int ring = 0; ring <= 32; ring += 4 ) {
+		for ( int x = -ring; x <= ring; x += 4 ) {
+			for ( int y = -ring; y <= ring; y += 4 ) {
+				if ( idMath::Abs( x ) != ring && idMath::Abs( y ) != ring ) {
+					continue;
+				}
+				const idVec3 probe = marker + idVec3( x, y, 1.0f );
+				trace_t		 floor;
+				gameLocal.TracePoint( this, floor, probe, probe - idVec3( 0.0f, 0.0f, 64.0f ),
+									  MASK_MONSTERSOLID & ~CONTENTS_BODY, this );
+				if ( floor.fraction >= 1.0f || floor.c.normal.z < 0.7f ) {
+					continue;
+				}
+				const idVec3 candidate = floor.endpos + idVec3( 0.0f, 0.0f, 0.25f );
+				if ( !JKXNavGoalOverlapsAt( goal, candidate ) ) {
+					continue;
+				}
+				const int area = aas->PointAreaNum( candidate );
+				if ( area == 0 || area != PointReachableAreaNum( candidate ) ||
+					 gameLocal.Contents( this, candidate, clip, physicsObj.GetAxis( ), MASK_MONSTERSOLID, this ) !=
+						 0 ) {
+					continue;
+				}
+				aasPath_t path;
+				if ( PathToGoal( path, startArea, start, area, candidate ) ) {
+					destination		= candidate;
+					destinationArea = area;
+					return true;
+				}
+			}
+		}
+	}
+	return false;
 }
 
 static bool IsAlignedJKXLift( const idEntity *entity ) {

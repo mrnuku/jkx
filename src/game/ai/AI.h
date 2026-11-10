@@ -969,7 +969,7 @@ public:
 	*/
 
 public:
-	void ScriptedMove( idEntity *destEnt, float minDist, bool endWithIdle, bool allowJKXLift = false );
+	void ScriptedMove( idEntity *destEnt, float minDist, bool endWithIdle, bool allowJKXFallback = false );
 	void					ScriptedFace					( idEntity* faceEnt, bool endWithIdle );
 	void ScriptedAnim( const char *animname, int blendFrames, bool loop, bool endWithIdle,
 					   bool preserveLegPose = false );
@@ -1209,6 +1209,8 @@ private:
 
 	idEntity *FindJKXNavGoal( const char *goalName );
 	bool ReachedJKXNavGoal( const idEntity &goal ) const;
+	bool JKXNavGoalOverlapsAt( const idEntity &goal, const idVec3 &origin ) const;
+	bool JKXNavGoalOverlapDestination( const idEntity &goal, idVec3 &destination, int &destinationArea ) const;
 	bool JKXLiftStepDestination( const idEntity &goal, idVec3 &destination ) const;
 	void Event_JKXSetActor( const char *field, float value );
 	void Event_JKXLookTarget( const char *target );
