@@ -1859,15 +1859,21 @@ and a packed source-grid writer remain open.
   The prefab extraction, catalogue and assembly code in `e7ff4e941`, `7f485feac`
   and `da68f9640` is absent from the native converter. Review its scope against
   the later switch to in-map area isolation before counting it as remaining work.
-  The source audit identified at least 23 independently reviewable port and
-  test stages. Count each row once even where it spans several source commits.
+  The source audit identified 23 independently reviewable port and test stages,
+  of which at least 22 remain. Count each stage once even where it spans several
+  source commits.
   This minimum excludes campaign route verification and the prefab scope review.
 
   | Area | Remaining stages and historical anchors |
   | --- | --- |
   | Converter and assets (11) | Generic placed models and solid hulls (`bc09aac19`), racks and cargo (`4cdfed6cb`, `763781fd9`), mounted glow (`3bf8b7787`), remaining arsenal (`1b7f5a605`, `77e84fe99`), dynamic score (`4d884ee7e`), combat voices and footsteps (`410e267ad`, `763781fd9`), facial animation (`ce676b060`), floor stations (`b882659d3`), Gonk (`c0e5bbbfc`), interrogator (`78d04b5e1`), probe droid (`216c1871e`). |
   | SDK gameplay (9) | Security monitors (`0461ddce8`), fall damage (`a9caf7ebb`), crouch jump (`4773a4c8c`), give categories (`00808a711`), ragdoll handoff and impulses (`7df8ad23e`, `494f4804c`), saber combat beyond the current basic port (`58a776c8e`), Force presentation (`f692f1704`), mounted depth reticle and damage routing (`04b89bda6`), mixed crouch pose and animated muzzle (`7a2cd74e4`, `801026a69`). |
-  | Lighting tools and tests (3) | Cross-map receiver overlap audit (`85d98d4fe`), external overlap timing and GPU measurements (`c18ea1ef3`, `9be9fd497`), transient bake atlas identity fixture (`778efd435`). |
+  | Lighting tools and tests (2) | External overlap timing and GPU measurements (`c18ea1ef3`, `9be9fd497`), transient bake atlas identity fixture (`778efd435`). |
+
+  The cross-map receiver overlap audit from `85d98d4fe` landed in `c0e88a29a`.
+  Four offline tests passed. The loose Artus controls and a loose Kejim Post
+  versus retail Air Defense PK4 comparison reported no unresolved light
+  volumes. The tool measures static geometric overlap on world receivers.
   The opt-in `dmap savePath` compiles full maps into the writable profile.
   A Windows Release fixture verified scoped PROC, CM, AAS and leak output,
   including stale PROC and region files in the runtime directory. Ordinary
