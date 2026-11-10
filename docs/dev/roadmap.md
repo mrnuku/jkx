@@ -1882,8 +1882,11 @@ and a packed source-grid writer remain open.
   The muzzle and flight lights use the same red hue. A sealed Release
   fixture submitted two beams, one sprite and both light handles during
   a shot and released them after impact. This check covers renderer
-  submissions. Matched visual captures and the other weapon and turret
-  bolt profiles remain open.
+  submissions. Guard and player E-11 projectiles now share the retail
+  flight profile. A fresh guard bundle export and Release fixture
+  showed the two beams, sprite and flight light during native guard
+  fire that damaged Kyle. Matched visual captures and the other weapon
+  and turret bolt profiles remain open.
   The native offline ICARUS reader validates the retail 1.57 block format
   and reports literal script dependencies. Windows Release decoded all 177
   scripts under the two retail Kejim directories, totaling 3,044 blocks.
