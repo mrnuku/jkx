@@ -1486,6 +1486,31 @@ static void TestMovingTargetBeam( ) {
 		   "moving beam lost path order, departure outputs or live endpoint alias" );
 }
 
+static void TestKejimJanBoothModel( ) {
+	fixture_t			  fixture;
+	idList<unsigned char> bytes = fixture.Build( );
+	bspView_t			  bsp;
+	Check( bsp.Open( bytes.Ptr( ), bytes.Num( ) ), "Post Jan fixture source rejected" );
+	mapScriptRunner_t actor	 = { };
+	actor.sourceEntity		 = 347;
+	actor.actorKind			 = MAP_ACTOR_JAN_ARMED_READY;
+	actor.actorJanBoothReady = true;
+	memcpy( actor.scriptTargetName, "jan", sizeof( "jan" ) );
+	mapSettings_t settings;
+	settings.jk2Campaign	   = true;
+	settings.scriptRunners	   = &actor;
+	settings.scriptRunnerCount = 1;
+	testFile_t	output;
+	mapReport_t report;
+	Check( WriteCollisionMap( bsp, 0, output, settings, report ), "Post booth Jan export failed" );
+	output.bytes.Append( 0 );
+	const char *map = reinterpret_cast<const char *>( output.bytes.Ptr( ) );
+	Check( strstr( map, "\"name\" \"q3_jan_347\"" ) != NULL &&
+			   strstr( map, "\"model\" \"jkx_jan_booth_model\"" ) != NULL &&
+			   strstr( map, "\"action_rangedAttack_anim\" \"ranged_attack\"" ) != NULL,
+		   "Post booth animations must extend Jan's armed actor model" );
+}
+
 static void TestKejimPostExit( ) {
 	fixture_t	   fixture;
 	const char	   stub[]	 = "{\"classname\" \"fixture\"}";
@@ -5367,6 +5392,7 @@ int main( int argc, char **argv ) {
 	TestShotSwitch( );
 	TestMovingTargetBeam( );
 	TestKejimPostExit( );
+	TestKejimJanBoothModel( );
 	TestCockpitSpeaker( );
 	TestCinematic2Audio( );
 	TestCinematicLookPoint( );

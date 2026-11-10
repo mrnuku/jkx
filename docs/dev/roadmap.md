@@ -3117,6 +3117,12 @@ and a packed source-grid writer remain open.
   the room camera, unlocked both retail monitor-room doors (505 and 506)
   and returned to player view. The complete Jan sequence still needs
   route validation.
+  `q3Convert jk2-jan-booth <retail base directory>` extends the existing
+  armed Jan bundle with `BOTH_CONSOLE1`, `BOTH_TALKGESTURE1` and
+  `BOTH_TALKGESTURE4`. The scene exporter selects the extension for Jan
+  only when the declaration and all three clips exist. Release exported
+  the clips at their authored 20 FPS and ran each to completion on Jan
+  in a compiled Post scene with a diagnostic model override.
   The probe invoked the clip directly without running the lift dialogue.
   The warehouse spawn target now exports source guards 325, 814 and 815
   as one-shot native spawners. Guards 814 and 815 retain their authored
