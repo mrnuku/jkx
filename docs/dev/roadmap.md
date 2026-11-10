@@ -3226,8 +3226,18 @@ and a packed source-grid writer remain open.
   installed. Three start with the map and four wait for the authored
   `outside_troops` trigger. A sealed Release fixture verified that
   FLUSH cancels a queued or waiting patrol without cancelling another
-  actor's patrol or a queued ordinary callback. Retail scene export
-  and runtime qualification of the door and outside trigger remain open.
+  actor's patrol or a queued ordinary callback. A fresh retail export
+  confirmed all seven spawn records and their three patrol bindings.
+  Runtime qualification of the door and outside trigger remains open.
+  Separate Release fixtures verified that `SET_INACTIVE` blocks player
+  touches until the brush trigger is reactivated, that the hidden door
+  aim alias can be removed, and that NPC fire can be suppressed and
+  restored while Jan remains the selected enemy.
+  Release translated all 46 instructions of the retail door check and
+  all 22 instructions of its fallback. The check preserves Kyle's two
+  voice waits before removing the fallback, opening the door, spawning
+  the wave, restoring Jan and reactivating the trigger. The full
+  encounter still needs a playthrough.
   Patrol movement can now read any of the 16 authored string parameter
   slots, including the second goal used by the two-point patrol. The
   translator preserves the selected slot for direct navigation and

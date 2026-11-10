@@ -225,8 +225,10 @@ enum {
 	ICARUS_BLOCK_END = 25,
 	ICARUS_SET		 = 26,
 	ICARUS_LOOP		 = 27,
+	ICARUS_USE		 = 30,
 	ICARUS_FLUSH	 = 31,
 	ICARUS_RUN		 = 32,
+	ICARUS_REMOVE	 = 34,
 	ICARUS_CAMERA	 = 35,
 	ICARUS_IF		 = 38,
 	ICARUS_ELSE		 = 39,
@@ -261,6 +263,31 @@ static bool IsInsertedLoopClear( const icarusView_t &script, const scriptBlock_t
 		   script.ReadMember( clear, 1, sample ) && sample.Text( ) != NULL && AsciiEqual( sample.Text( ), "null" );
 }
 
+static bool IsInsertedActorRestore( const icarusView_t &script, const scriptBlock_t &block ) {
+	if ( block.begin == block.end ) {
+		return false;
+	}
+	for ( int offset = block.begin; offset < block.end; ) {
+		icarusInstruction_t instruction;
+		icarusMember_t		field;
+		if ( !script.ReadInstruction( offset, instruction ) || instruction.opcode != ICARUS_SET ||
+			 instruction.flags != 0 || instruction.memberCount != 2 || !script.ReadMember( instruction, 0, field ) ||
+			 field.Text( ) == NULL ) {
+			return false;
+		}
+		const char *name = field.Text( );
+		if ( !AsciiEqual( name, "set_behavior_state" ) && !AsciiEqual( name, "set_chase_enemies" ) &&
+			 !AsciiEqual( name, "set_look_for_enemies" ) && !AsciiEqual( name, "set_ignorealerts" ) &&
+			 !AsciiEqual( name, "set_walking" ) && !AsciiEqual( name, "set_running" ) &&
+			 !AsciiEqual( name, "set_ignoreenemies" ) && !AsciiEqual( name, "set_dyaw" ) &&
+			 !AsciiEqual( name, "set_dontshoot" ) ) {
+			return false;
+		}
+		offset = instruction.nextOffset;
+	}
+	return true;
+}
+
 static bool IsInsertedPresentation( const icarusView_t &script, const scriptBlock_t &block ) {
 	bool presentation = false;
 	for ( int offset = block.begin; offset < block.end; ) {
@@ -293,6 +320,64 @@ static bool IsInsertedPresentation( const icarusView_t &script, const scriptBloc
 		}
 	}
 	return presentation;
+}
+
+static bool MatchDoorContinuationTarget( const icarusView_t &script, int &offset, uint32_t opcode, const char *name ) {
+	icarusInstruction_t instruction;
+	icarusMember_t		target;
+	if ( !script.ReadInstruction( offset, instruction ) || instruction.flags != 0 || instruction.opcode != opcode ||
+		 instruction.memberCount != 1 || !script.ReadMember( instruction, 0, target ) || target.Text( ) == NULL ||
+		 !AsciiEqual( target.Text( ), name ) ) {
+		return false;
+	}
+	offset = instruction.nextOffset;
+	return true;
+}
+
+static const scriptBlock_t *DoorContinuationChild( const scriptBlock_t *blocks, int count, int offset,
+												   const char *name ) {
+	for ( int i = 0; i < count; ++i ) {
+		if ( blocks[ i ].offset == offset && blocks[ i ].opcode == ICARUS_AFFECT &&
+			 AsciiEqual( blocks[ i ].name, name ) ) {
+			return &blocks[ i ];
+		}
+	}
+	return NULL;
+}
+
+static bool IsInsertedDoorContinuation( const icarusView_t &script, const scriptBlock_t &block,
+										const scriptBlock_t *blocks, int count ) {
+	scriptBlock_t		presentation = block;
+	icarusInstruction_t instruction;
+	int					offset = block.begin;
+	while ( offset < block.end && script.ReadInstruction( offset, instruction ) &&
+			instruction.opcode != ICARUS_REMOVE ) {
+		offset = instruction.nextOffset;
+	}
+	presentation.end = offset;
+	if ( !IsInsertedPresentation( script, presentation ) ||
+		 !MatchDoorContinuationTarget( script, offset, ICARUS_REMOVE, "finish_check" ) ||
+		 !MatchDoorContinuationTarget( script, offset, ICARUS_USE, "tower_door" ) ||
+		 !MatchDoorContinuationTarget( script, offset, ICARUS_USE, "spawn_tower_troops1" ) ) {
+		return false;
+	}
+	const scriptBlock_t *jan = DoorContinuationChild( blocks, count, offset, "jan" );
+	icarusMember_t		 delay;
+	if ( jan == NULL || !jan->insertPresentation || !IsInsertedActorRestore( script, *jan ) ||
+		 !script.ReadInstruction( jan->after, instruction ) || instruction.flags != 0 ||
+		 instruction.opcode != ICARUS_WAIT || instruction.memberCount != 1 ||
+		 !script.ReadMember( instruction, 0, delay ) || delay.type != 6 || ReadU32( delay.data ) != 0x447a0000u ) {
+		return false;
+	}
+	const scriptBlock_t *trigger = DoorContinuationChild( blocks, count, instruction.nextOffset, "inactive_trig" );
+	icarusMember_t		 field;
+	icarusMember_t		 value;
+	return trigger != NULL && !trigger->insertLoopClear && !trigger->insertPresentation &&
+		   trigger->after == block.end && script.ReadInstruction( trigger->begin, instruction ) &&
+		   instruction.nextOffset == trigger->end && instruction.flags == 0 && instruction.opcode == ICARUS_SET &&
+		   instruction.memberCount == 2 && script.ReadMember( instruction, 0, field ) && field.Text( ) != NULL &&
+		   AsciiEqual( field.Text( ), "set_inactive" ) && script.ReadMember( instruction, 1, value ) &&
+		   value.Text( ) != NULL && AsciiEqual( value.Text( ), "false" );
 }
 
 static bool ReadLiteralLoopCount( const icarusView_t &script, const icarusInstruction_t &instruction, int &count ) {
@@ -414,13 +499,33 @@ static bool CollectScriptBlocks( const icarusView_t &script, scriptBlock_t ( &bl
 			block.end			 = instruction.offset;
 			block.after			 = offset;
 			if ( block.insertLoopClear && !IsInsertedLoopClear( script, block ) ) {
-				if ( !IsInsertedPresentation( script, block ) ) {
+				const scriptBlock_t *owner		= NULL;
+				const scriptBlock_t *outerOwner = NULL;
+				for ( int ancestor = depth - 1; ancestor >= 0; --ancestor ) {
+					const scriptBlock_t &parent = blocks[ stack[ ancestor ] ];
+					if ( parent.opcode == ICARUS_AFFECT ) {
+						if ( owner != NULL ) {
+							outerOwner = &parent;
+							break;
+						}
+						owner = &parent;
+					}
+				}
+				const bool janRestore = owner != NULL && owner->insertLoopClear && AsciiEqual( owner->name, "kyle" ) &&
+										outerOwner != NULL && !outerOwner->insertLoopClear &&
+										AsciiEqual( outerOwner->name, "jan" ) && AsciiEqual( block.name, "jan" ) &&
+										IsInsertedActorRestore( script, block );
+				const bool doorContinuation = owner != NULL && !owner->insertLoopClear &&
+											  AsciiEqual( owner->name, "jan" ) && AsciiEqual( block.name, "kyle" ) &&
+											  IsInsertedDoorContinuation( script, block, blocks, count );
+				block.insertLoopClear		= false;
+				if ( janRestore || doorContinuation || IsInsertedPresentation( script, block ) ) {
+					block.insertPresentation = true;
+				} else {
 					result.offset = block.offset;
 					result.opcode = block.opcode;
 					return false;
 				}
-				block.insertLoopClear	 = false;
-				block.insertPresentation = true;
 			}
 		}
 	}
@@ -631,6 +736,30 @@ static bool FormatFloatVariable( const icarusView_t &script, const icarusInstruc
 	return true;
 }
 
+static bool FormatTriggerInactive( const icarusView_t &script, const icarusInstruction_t &instruction,
+								   const char *field, const scriptBlock_t *blocks, int count, char ( &line )[ 384 ] ) {
+	if ( field == NULL || !AsciiEqual( field, "set_inactive" ) || instruction.memberCount != 2 ) {
+		return false;
+	}
+	for ( int i = count - 1; i >= 0; --i ) {
+		const scriptBlock_t &block = blocks[ i ];
+		if ( block.opcode != ICARUS_AFFECT || instruction.offset < block.begin || instruction.offset >= block.end ) {
+			continue;
+		}
+		icarusMember_t value;
+		if ( !AsciiEqual( block.name, "inactive_trig" ) || block.insertPresentation || block.insertLoopClear ||
+			 block.begin != instruction.offset || block.end != instruction.nextOffset ||
+			 !script.ReadMember( instruction, 1, value ) || value.Text( ) == NULL ||
+			 ( !AsciiEqual( value.Text( ), "true" ) && !AsciiEqual( value.Text( ), "false" ) ) ) {
+			return false;
+		}
+		idStr::snPrintf( line, sizeof( line ), "\tif ( !owner.jkxSetTriggerInactive( %d ) ) { return; }\n",
+						 AsciiEqual( value.Text( ), "true" ) ? 1 : 0 );
+		return true;
+	}
+	return false;
+}
+
 static bool FormatActorSet( const icarusView_t &script, const icarusInstruction_t &instruction, const char *field,
 							char ( &line )[ 384 ], bool taskBody ) {
 	if ( field == NULL || instruction.memberCount != 2 ) {
@@ -781,14 +910,14 @@ static bool FormatActorSet( const icarusView_t &script, const icarusInstruction_
 		} else {
 			if ( !AsciiEqual( field, "set_running" ) && !AsciiEqual( field, "set_walking" ) &&
 				 !AsciiEqual( field, "set_look_for_enemies" ) && !AsciiEqual( field, "set_chase_enemies" ) &&
-				 !AsciiEqual( field, "set_dontfire" ) && !AsciiEqual( field, "set_ignoreenemies" ) &&
-				 !AsciiEqual( field, "set_ignorealerts" ) && !AsciiEqual( field, "set_no_combat_talk" ) &&
-				 !AsciiEqual( field, "set_morelight" ) && !AsciiEqual( field, "set_crouched" ) &&
-				 !AsciiEqual( field, "set_fire_weapon" ) && !AsciiEqual( field, "set_face_movedir" ) &&
-				 !AsciiEqual( field, "set_dont_flee" ) && !AsciiEqual( field, "set_ignorepain" ) &&
-				 !AsciiEqual( field, "set_invincible" ) && !AsciiEqual( field, "set_player_usable" ) &&
-				 !AsciiEqual( field, "set_locked_enemy" ) && !AsciiEqual( field, "set_notarget" ) &&
-				 !AsciiEqual( field, "set_use_cp_nearest" ) ) {
+				 !AsciiEqual( field, "set_dontfire" ) && !AsciiEqual( field, "set_dontshoot" ) &&
+				 !AsciiEqual( field, "set_ignoreenemies" ) && !AsciiEqual( field, "set_ignorealerts" ) &&
+				 !AsciiEqual( field, "set_no_combat_talk" ) && !AsciiEqual( field, "set_morelight" ) &&
+				 !AsciiEqual( field, "set_crouched" ) && !AsciiEqual( field, "set_fire_weapon" ) &&
+				 !AsciiEqual( field, "set_face_movedir" ) && !AsciiEqual( field, "set_dont_flee" ) &&
+				 !AsciiEqual( field, "set_ignorepain" ) && !AsciiEqual( field, "set_invincible" ) &&
+				 !AsciiEqual( field, "set_player_usable" ) && !AsciiEqual( field, "set_locked_enemy" ) &&
+				 !AsciiEqual( field, "set_notarget" ) && !AsciiEqual( field, "set_use_cp_nearest" ) ) {
 				return false;
 			}
 			const bool fleeDefault = AsciiEqual( field, "set_dont_flee" ) && AsciiEqual( text, "default" );
@@ -2117,6 +2246,7 @@ static bool WriteIcarusBody( const icarusView_t &script, const char *stem, idFil
 			} else if ( !FormatUseScriptSwitch( script, instruction, fieldName, line, taskBody ) &&
 						!FormatActorCallbackClear( script, instruction, fieldName, line ) &&
 						!FormatActorSet( script, instruction, fieldName, line, taskBody ) &&
+						!FormatTriggerInactive( script, instruction, fieldName, blocks, count, line ) &&
 						!FormatBrushSet( script, instruction, fieldName, line, taskBody ) &&
 						!FormatCrystalProperty( script, instruction, fieldName, blocks, count, line, taskBody ) &&
 						!FormatCinematicHandProp( script, instruction, fieldName, blocks, count, line, taskBody ) &&
@@ -2184,14 +2314,14 @@ static bool WriteIcarusBody( const icarusView_t &script, const char *stem, idFil
 			idStr::snPrintf( line, sizeof( line ), "\tif ( !owner ) { return; }\n\tjkx_icarus_%s( owner );\n",
 							 ( *runs )[ target ].stem );
 		} else if ( instruction.opcode == 29 || instruction.opcode == 30 || instruction.opcode == 33 ||
-					instruction.opcode == 34 ) {
+					instruction.opcode == ICARUS_REMOVE ) {
 			icarusMember_t member;
 			if ( instruction.memberCount != 1 || !script.ReadMember( instruction, 0, member ) ||
 				 !ScriptText( member.Text( ) ) ) {
 				return false;
 			}
 			if ( instruction.opcode != 29 ) {
-				if ( instruction.opcode == 34 && AsciiEqual( member.Text( ), "enemy" ) ) {
+				if ( instruction.opcode == ICARUS_REMOVE && AsciiEqual( member.Text( ), "enemy" ) ) {
 					return false;
 				}
 				if ( instruction.opcode == 33 && member.Text( )[ 0 ] == '\0' ) {
@@ -2321,6 +2451,8 @@ static bool WriteIcarusLinkedScript( const icarusView_t &script, const char *ste
 					   "scriptEvent float jkxTestFloatVar( string name, float comparison, float value );\n#endif\n"
 					   "#ifndef JKX_NATIVE_LOCATION_EVENT\n#define JKX_NATIVE_LOCATION_EVENT\n"
 					   "scriptEvent string jkxGetLocation();\n#endif\n"
+					   "#ifndef JKX_NATIVE_TRIGGER_INACTIVE\n#define JKX_NATIVE_TRIGGER_INACTIVE\n"
+					   "scriptEvent float jkxSetTriggerInactive( float inactive );\n#endif\n"
 					   "#ifndef JKX_NATIVE_ACTOR_SET_EVENT\n#define JKX_NATIVE_ACTOR_SET_EVENT\n"
 					   "scriptEvent float jkxSetEnemy( string target );\n"
 					   "scriptEvent float jkxSetActor( string field, float value );\n"

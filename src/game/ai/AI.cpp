@@ -3227,7 +3227,9 @@ idProjectile* idAI::AttackRanged (
 	const idVec3&	pushVelocity 
 	)	 
 {
-	if ( spawnArgs.GetBool( "jkx_no_ranged_fire" ) || spawnArgs.GetBool( "jkx_weapon_none" ) ) {
+	// A target can become protected after an attack animation was selected.
+	if ( ( target != NULL && target->spawnArgs.GetBool( "jkx_no_npc_shots" ) ) ||
+		 spawnArgs.GetBool( "jkx_no_ranged_fire" ) || spawnArgs.GetBool( "jkx_weapon_none" ) ) {
 		return NULL;
 	}
 	float				attack_accuracy;
