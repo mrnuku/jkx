@@ -2608,7 +2608,12 @@ area meshes are outside the current import path.
   exports the original rigid GLM bind pose as static LWO. A fresh asset
   export and the retail encounter confirmed mounting without the prior
   missing-joints render failure. Older generated tripmine bundles need
-  regeneration.
+  regeneration. A follow-up moved the approach farther west to X -3075
+  before turning north. Kyle killed the officer, walked over the drop,
+  and survived with 15 health. The dropped item became hidden on pickup.
+  After diagnostic placement at panel 195, normal Use changed door 456's
+  lock from 2 to 0 using the collected key. The continuous return walk
+  from the officer to the panel remains unverified.
   The converter also maps the pod encounter's `target_delay` (Base source
   38) to a native relay from `podenemies` to `trig_field2`. A Release fixture
   using the retail entity record confirmed a four-second activation delay
