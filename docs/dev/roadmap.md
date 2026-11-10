@@ -1855,7 +1855,14 @@ and a packed source-grid writer remain open.
   Release session at actual 1920×1080, 8× MSAA and SMAA medium submitted 0,
   12 and 25 lights at the expected pose. Across 128 samples per case, mean
   CPU frame time was 1.137, 1.800 and 3.391 ms, with P95 of 1.481, 2.367 and
-  4.396 ms. External PresentMon timing and GPU measurements remain open.
+  4.396 ms. External PresentMon timing remains open.
+  The native OpenGL capture in `c74baa0bd` passed at the same 25-light pose and
+  framebuffer settings. Each of three samples per mode reported 25 receiver
+  batches and 3,003,800 fragment invocations with or without shadows. Stencil
+  work went from 25 batches and 5,820,800 fragment invocations to zero when
+  shadows were off. Whole-frame capture with shadows reported 24,370,488
+  fragment invocations per sample. These are driver counters from separate
+  diagnostic frames. They do not measure elapsed GPU time.
   The prefab extraction, catalogue and assembly code in `e7ff4e941`, `7f485feac`
   and `da68f9640` is absent from the native converter. Review its scope against
   the later switch to in-map area isolation before counting it as remaining work.
@@ -1868,7 +1875,7 @@ and a packed source-grid writer remain open.
   | --- | --- |
   | Converter and assets (7) | Generic placed-model retail qualification (`bc09aac19`), racks and cargo (`4cdfed6cb`, `763781fd9`), remaining arsenal (`1b7f5a605`, `77e84fe99`), combat voices and footsteps (`410e267ad`, `763781fd9`), facial animation (`ce676b060`), interrogator (`78d04b5e1`), probe droid (`216c1871e`). |
   | SDK gameplay (4) | Give categories (`00808a711`), ragdoll handoff and impulses (`7df8ad23e`, `494f4804c`), saber combat beyond the current basic port (`58a776c8e`), Force presentation (`f692f1704`). |
-  | Lighting tools and tests (1) | External overlap timing and GPU measurements (`c18ea1ef3`, `9be9fd497`). |
+  | Lighting tools and tests (1) | External overlap timing (`c18ea1ef3`). Native OpenGL counters (`9be9fd497`) passed the matched Artus fixture. |
 
   The dynamic-score port from `4d884ee7e` passed a muted runtime fixture.
   It verified exploration, hostile action, the authored transition and a
