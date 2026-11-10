@@ -1844,7 +1844,14 @@ and a packed source-grid writer remain open.
   A Windows Release run verified zero and 25 lights, one-third radii,
   shadowless output, mover freezing, repeatability and rejection of invalid
   counts and existing output paths. The source fixture remained byte-identical.
-  The historical timed benchmark runner and real Artus Mine runs remain open.
+  The existing Artus Mine area 10 prefab also generated the 0-, 12- and
+  25-light controls in an isolated profile. In a console CFG the command is
+  `q3Convert "light-overlap" <fixture> <output> <count> <on|off> "<fraction>"`.
+  Native `dmap savePath shadowOpt 1 noAAS` compiled all three controls.
+  Their PROC hashes match (`f4ad60f2c4801a3e3766d8eb5d9be63731b01adcbb99c9ba4b339fc14cc0f7db`),
+  and their collision hashes match (`d5062009ca546476758dafb98c94ba73cf14e03b533721ce199e6cf975764bcb`).
+  The source prefab was preserved. The historical timed benchmark runner and
+  measurements remain open.
   The prefab extraction, catalogue and assembly code in `e7ff4e941`, `7f485feac`
   and `da68f9640` is absent from the native converter. Review its scope against
   the later switch to in-map area isolation before counting it as remaining work.
