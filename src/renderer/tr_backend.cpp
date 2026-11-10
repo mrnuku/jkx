@@ -52,6 +52,250 @@ If you have questions concerning this license or the applicable additional terms
 frameData_t		*frameData;
 backEndState_t	backEnd;
 
+namespace {
+#if !defined( OPENQ4_RENDERER_GLES_MODULE ) && !defined( OPENQ4_RENDERER_VK_MODULE )
+static idCVar
+	r_glPipelineStats( "r_glPipelineStats", "0", CVAR_RENDERER | CVAR_INTEGER,
+					   "Capture driver counters (0 disarmed, 1 backend frame, 2 classic receiver and stencil passes)",
+					   0, 2, idCmdSystem::ArgCompletion_Integer<0, 2> );
+static idCVar r_glPipelineStatsFrames( "r_glPipelineStatsFrames", "1", CVAR_RENDERER | CVAR_INTEGER,
+									   "Number of completed pipeline counter samples per arm", 1, 256,
+									   idCmdSystem::ArgCompletion_Integer<1, 256> );
+
+// GL_ARB_pipeline_statistics_query targets and the core occlusion counter.
+const GLenum PIPELINE_FRAGMENT_SHADER_INVOCATIONS = 0x82F4;
+const GLenum PIPELINE_VERTEX_SHADER_INVOCATIONS	  = 0x82F0;
+const GLenum PIPELINE_PRIMITIVES_SUBMITTED		  = 0x82EF;
+const GLenum pipelineTargets[]	  = { PIPELINE_FRAGMENT_SHADER_INVOCATIONS, PIPELINE_VERTEX_SHADER_INVOCATIONS,
+									  PIPELINE_PRIMITIVES_SUBMITTED, GL_SAMPLES_PASSED };
+const int	 PIPELINE_TARGETS	  = 4;
+const int	 PIPELINE_SCOPE_LIMIT = 512;
+const int	 PIPELINE_POLL_LIMIT  = 120;
+
+struct pipelineQuery_t {
+	GLuint			  ids[ PIPELINE_TARGETS ];
+	rbPipelineScope_t scope;
+};
+
+struct pipelineCapture_t {
+	pipelineQuery_t queries[ PIPELINE_SCOPE_LIMIT ];
+	int				allocated;
+	int				used;
+	int				remaining;
+	int				completed;
+	int				framesPending;
+	int				mode;
+	bool			recording;
+	bool			pending;
+	bool			scopeOpen;
+	bool			overflow;
+};
+
+pipelineCapture_t pipelineCapture;
+int				  pipelineContext = -1;
+
+bool PipelineSupported( ) {
+	if ( !( glConfig.glVersion >= 4.6f || GLCapabilityProbe_HasExtension( "GL_ARB_pipeline_statistics_query" ) ) ||
+		 glGenQueries == NULL || glDeleteQueries == NULL || glBeginQuery == NULL || glEndQuery == NULL ||
+		 glGetQueryiv == NULL || glGetQueryObjectiv == NULL || glGetQueryObjectui64v == NULL ) {
+		return false;
+	}
+	for ( int i = 0; i < PIPELINE_TARGETS; ++i ) {
+		GLint bits	 = 0;
+		GLint active = 0;
+		glGetQueryiv( pipelineTargets[ i ], GL_QUERY_COUNTER_BITS, &bits );
+		glGetQueryiv( pipelineTargets[ i ], GL_CURRENT_QUERY, &active );
+		if ( bits <= 0 || active != 0 ) {
+			return false;
+		}
+	}
+	return true;
+}
+
+bool BeginPipelineScope( rbPipelineScope_t scope ) {
+	pipelineCapture_t &capture = pipelineCapture;
+	if ( !capture.recording || capture.overflow ) {
+		return false;
+	}
+	if ( capture.scopeOpen || capture.used == PIPELINE_SCOPE_LIMIT ) {
+		capture.overflow = true;
+		return false;
+	}
+	pipelineQuery_t &query = capture.queries[ capture.used ];
+	if ( capture.used == capture.allocated ) {
+		glGenQueries( PIPELINE_TARGETS, query.ids );
+		for ( int i = 0; i < PIPELINE_TARGETS; ++i ) {
+			if ( query.ids[ i ] == 0 ) {
+				glDeleteQueries( PIPELINE_TARGETS, query.ids );
+				capture.overflow = true;
+				return false;
+			}
+		}
+		++capture.allocated;
+	}
+	++capture.used;
+	query.scope = scope;
+	for ( int i = 0; i < PIPELINE_TARGETS; ++i ) {
+		glBeginQuery( pipelineTargets[ i ], query.ids[ i ] );
+	}
+	capture.scopeOpen = true;
+	return true;
+}
+
+void EndPipelineScope( ) {
+	for ( int i = PIPELINE_TARGETS - 1; i >= 0; --i ) {
+		glEndQuery( pipelineTargets[ i ] );
+	}
+	pipelineCapture.scopeOpen = false;
+}
+
+bool ReadPipelineSample( ) {
+	pipelineCapture_t &capture = pipelineCapture;
+	for ( int i = 0; i < capture.used; ++i ) {
+		for ( int counter = 0; counter < PIPELINE_TARGETS; ++counter ) {
+			GLint available = 0;
+			glGetQueryObjectiv( capture.queries[ i ].ids[ counter ], GL_QUERY_RESULT_AVAILABLE, &available );
+			if ( available == 0 ) {
+				return false;
+			}
+		}
+	}
+
+	GLuint64 totals[ RB_PIPELINE_SCOPE_COUNT ][ PIPELINE_TARGETS ] = { };
+	int		 scopeCounts[ RB_PIPELINE_SCOPE_COUNT ]				   = { };
+	for ( int i = 0; i < capture.used; ++i ) {
+		const pipelineQuery_t &query = capture.queries[ i ];
+		++scopeCounts[ query.scope ];
+		for ( int counter = 0; counter < PIPELINE_TARGETS; ++counter ) {
+			GLuint64 value = 0;
+			glGetQueryObjectui64v( query.ids[ counter ], GL_QUERY_RESULT, &value );
+			totals[ query.scope ][ counter ] += value;
+		}
+	}
+	const char *const labels[]	 = { "frame", "receiver", "stencil" };
+	const int		  firstScope = capture.mode == 1 ? RB_PIPELINE_FRAME : RB_PIPELINE_RECEIVER;
+	const int		  lastScope	 = capture.mode == 1 ? RB_PIPELINE_FRAME : RB_PIPELINE_STENCIL;
+	++capture.completed;
+	for ( int scope = firstScope; scope <= lastScope; ++scope ) {
+		common->Printf( "GL_PIPELINE_STATS sample=%d scope=%s batches=%d fragment=%llu vertex=%llu "
+						"primitives=%llu samples_passed=%llu\n",
+						capture.completed, labels[ scope ], scopeCounts[ scope ],
+						static_cast<unsigned long long>( totals[ scope ][ 0 ] ),
+						static_cast<unsigned long long>( totals[ scope ][ 1 ] ),
+						static_cast<unsigned long long>( totals[ scope ][ 2 ] ),
+						static_cast<unsigned long long>( totals[ scope ][ 3 ] ) );
+	}
+	return true;
+}
+
+void BeginPipelineFrame( ) {
+	pipelineCapture_t &capture = pipelineCapture;
+	if ( pipelineContext != tr.glContextGeneration ) {
+		// Query names belong to their GL context. Old names must never be reused.
+		capture			= pipelineCapture_t( );
+		pipelineContext = tr.glContextGeneration;
+	}
+	const int mode = r_glPipelineStats.GetInteger( );
+	if ( mode != capture.mode ) {
+		if ( capture.pending || capture.remaining > 0 ) {
+			common->Printf( "GL_PIPELINE_STATS cancelled completed=%d\n", capture.completed );
+		}
+		capture.mode	  = mode;
+		capture.pending	  = false;
+		capture.completed = 0;
+		capture.remaining = 0;
+		if ( mode != 0 ) {
+			if ( !PipelineSupported( ) ) {
+				common->Warning( "GL_PIPELINE_STATS unsupported or query targets are busy" );
+				return;
+			}
+			capture.remaining = r_glPipelineStatsFrames.GetInteger( );
+			common->Printf( "GL_PIPELINE_STATS begin mode=%d samples=%d\n", mode, capture.remaining );
+		}
+	}
+	if ( capture.pending ) {
+		if ( !ReadPipelineSample( ) ) {
+			if ( ++capture.framesPending == PIPELINE_POLL_LIMIT ) {
+				common->Warning( "GL_PIPELINE_STATS timed out waiting for query results" );
+				capture.pending	  = false;
+				capture.remaining = 0;
+			}
+			return;
+		}
+		capture.pending = false;
+		if ( --capture.remaining == 0 ) {
+			common->Printf( "GL_PIPELINE_STATS done samples=%d\n", capture.completed );
+		}
+	}
+	if ( capture.remaining > 0 ) {
+		capture.used	  = 0;
+		capture.overflow  = false;
+		capture.recording = true;
+		if ( mode == 1 ) {
+			BeginPipelineScope( RB_PIPELINE_FRAME );
+		}
+	}
+}
+
+void EndPipelineFrame( ) {
+	pipelineCapture_t &capture = pipelineCapture;
+	if ( !capture.recording ) {
+		return;
+	}
+	if ( capture.scopeOpen ) {
+		EndPipelineScope( );
+	}
+	capture.recording = false;
+	if ( capture.overflow ) {
+		common->Warning( "GL_PIPELINE_STATS rejected frame: query allocation, nesting or scope limit" );
+		capture.remaining = 0;
+		return;
+	}
+	capture.framesPending = 0;
+	capture.pending		  = true;
+}
+#else
+void BeginPipelineFrame( ) {
+}
+
+void EndPipelineFrame( ) {
+}
+#endif
+} // namespace
+
+rbPipelineScopeGuard_t::rbPipelineScopeGuard_t( rbPipelineScope_t scope ) {
+	active = false;
+#if !defined( OPENQ4_RENDERER_GLES_MODULE ) && !defined( OPENQ4_RENDERER_VK_MODULE )
+	if ( pipelineCapture.recording && pipelineCapture.mode == 2 && backEnd.viewDef != NULL &&
+		 !backEnd.viewDef->isSubview ) {
+		active = BeginPipelineScope( scope );
+	}
+#else
+	( void )scope;
+#endif
+}
+
+rbPipelineScopeGuard_t::~rbPipelineScopeGuard_t( ) {
+#if !defined( OPENQ4_RENDERER_GLES_MODULE ) && !defined( OPENQ4_RENDERER_VK_MODULE )
+	if ( active ) {
+		EndPipelineScope( );
+	}
+#endif
+}
+
+void RB_ShutdownPipelineStats( ) {
+#if !defined( OPENQ4_RENDERER_GLES_MODULE ) && !defined( OPENQ4_RENDERER_VK_MODULE )
+	if ( pipelineContext == tr.glContextGeneration && glDeleteQueries != NULL ) {
+		for ( int i = 0; i < pipelineCapture.allocated; ++i ) {
+			glDeleteQueries( PIPELINE_TARGETS, pipelineCapture.queries[ i ].ids );
+		}
+	}
+	pipelineCapture = pipelineCapture_t( );
+	pipelineContext = -1;
+#endif
+}
+
+
 // true while the dormant-pipeline metric mirrors hold freshly zeroed values;
 // re-armed whenever the modern side pipeline records real stats
 static bool rg_modernStatMirrorsZeroed = false;
@@ -1186,6 +1430,7 @@ void RB_ExecuteBackEndCommands( const emptyCommand_t *cmds ) {
 	}
 	backEndStartTime = Sys_Milliseconds();
 	R_RendererMetrics_BeginGpuBackendFrame();
+	BeginPipelineFrame( );
 	R_GLStateCache_LegacyHandoffReset( "legacy ARB2 backend" );
 
 	// needed for editor rendering
@@ -1433,6 +1678,7 @@ void RB_ExecuteBackEndCommands( const emptyCommand_t *cmds ) {
 	R_BindTextureForDirectAccess( GL_TEXTURE_2D, 0 );
 
 	// stop rendering on this thread
+	EndPipelineFrame( );
 	R_RendererMetrics_EndGpuBackendFrame();
 	backEndFinishTime = Sys_Milliseconds();
 	backEnd.pc.msec = backEndFinishTime - backEndStartTime;
