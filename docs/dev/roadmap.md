@@ -2485,6 +2485,13 @@ area meshes are outside the current import path.
   authored switch disabled the turret, and its shot count stayed at eight.
   This verifies native firing, damage, and switch behavior. The relay and
   lane were reached by diagnostic commands, so normal traversal stays open.
+  A navigation-only Release pass generated all five AAS variants for the
+  rebuilt scene. Two fresh-spawn runs then cleared the keyed door and showed
+  that its opening also opened the authored `td1` doors. The direct route
+  stopped on the east face of the switch wall at (−7.75, −265.26, 0.25).
+  A north-side attempt drifted back to the same side and reached
+  (1.38, −265.87, 0.25). Neither reached the Use trigger on the west face.
+  The direct run also confirmed that the live turret fires on this approach.
   The converter also maps the pod encounter's `target_delay` (Base source
   38) to a native relay from `podenemies` to `trig_field2`. A Release fixture
   using the retail entity record confirmed a four-second activation delay
