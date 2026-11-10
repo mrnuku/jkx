@@ -194,6 +194,7 @@ struct mapScriptRunner_t {
 	float cameraAxis[ 9 ];
 	bool  breakable;
 	bool  breakableHeavy;
+	int					 aimPropModel;
 	int	  breakableHealth;
 	char			 breakableSound[ 128 ];
 	char				 breakableModel[ 128 ];

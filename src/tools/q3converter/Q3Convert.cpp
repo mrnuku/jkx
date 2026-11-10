@@ -3602,6 +3602,50 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 			runners.entries.Append( runner );
 			continue;
 		}
+		if ( breakable && index == 138 && strcmp( runner.targetName, "aim_at_door" ) == 0 ) {
+			char		modelName[ 32 ];
+			float		health;
+			bspModel_t	model;
+			bspBrush_t	brush;
+			bspShader_t shader;
+			if ( flags != 1 || entities.Entity( index )->pairCount != 6 || runner.scriptTargetName[ 0 ] != '\0' ||
+				 callback[ 0 ] != '\0' || runner.origin[ 0 ] != 344 || runner.origin[ 1 ] != -480 ||
+				 runner.origin[ 2 ] != 92 || !entities.Scalar( index, "health", health, found ) || !found ||
+				 health != 75 || !RunnerText( entities, index, "model", modelName, sizeof( modelName ) ) ||
+				 strcmp( modelName, "*52" ) != 0 || !bsp.ReadModel( 52, model ) || model.surfaceCount != 0 ||
+				 model.brushCount != 1 || !bsp.ReadBrush( model.firstBrush, brush ) || brush.sideCount != 6 ||
+				 !bsp.ReadShader( brush.shader, shader ) || idStr::Icmp( shader.name, "textures/system/nodraw" ) != 0 ||
+				 shader.contents != raven::CONTENTS_TRANSLUCENT ||
+				 shader.surfaceFlags != ( raven::SURF_NODRAW | raven::SURF_NOMARKS ) ) {
+				common->Warning( "q3Convert: invalid Post door aim prop %d (source contract)", index );
+				return false;
+			}
+			const float bounds[ 2 ][ 3 ] = { { -8, -8, -4 }, { 8, 8, 12 } };
+			for ( int i = 0; i < 6; ++i ) {
+				const int	   axis		= i / 2;
+				const bool	   positive = ( i & 1 ) != 0;
+				bspBrushSide_t side;
+				bspPlane_t	   plane;
+				if ( model.minimum[ axis ] != bounds[ 0 ][ axis ] || model.maximum[ axis ] != bounds[ 1 ][ axis ] ||
+					 !bsp.ReadBrushSide( brush.firstSide + i, side ) || side.shader != brush.shader ||
+					 side.surface != -1 || !bsp.ReadPlane( side.plane, plane ) ||
+					 plane.distance != ( positive ? bounds[ 1 ][ axis ] : -bounds[ 0 ][ axis ] ) ) {
+					common->Warning( "q3Convert: invalid Post door aim prop %d brush side %d", index, i );
+					return false;
+				}
+				for ( int component = 0; component < 3; ++component ) {
+					if ( plane.normal[ component ] != ( component == axis ? ( positive ? 1 : -1 ) : 0 ) ) {
+						common->Warning( "q3Convert: invalid Post door aim prop %d brush normal %d", index, i );
+						return false;
+					}
+				}
+			}
+			// The authored nodraw volume supplies an aim origin but is absent from Raven movement and shot masks.
+			runner.aimPropModel = 52;
+			runners.entries.Append( runner );
+			++usableCount;
+			continue;
+		}
 		if ( usable || door || breakable || scriptedMover || exitField ) {
 			const char *scriptTarget = runner.scriptTargetName;
 			const bool	towerPedestal	  = scriptedMover && index == 86 && strcmp( scriptTarget, "tower" ) == 0;
@@ -4127,6 +4171,20 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 		}
 		if ( difficultyRunner ) {
 			runner.excludedSkills = ( int( flags ) & difficultyMask ) >> difficultyShift;
+		}
+		const bool checkBigDoor	 = path.Icmp( "scripts/kejim_post/check_bigdoor.ibi" ) == 0;
+		const bool finishBigDoor = path.Icmp( "scripts/kejim_post/finish_checking_door.ibi" ) == 0;
+		if ( checkBigDoor || finishBigDoor ) {
+			const char *alias	  = checkBigDoor ? "run_check_door" : "finish_check";
+			const float expectedX = checkBigDoor ? 292.0f : 268.0f;
+			const float expectedY = checkBigDoor ? -412.0f : -468.0f;
+			if ( !difficultyRunner || index != ( checkBigDoor ? 338 : 11 ) ||
+				 entities.Entity( index )->pairCount != 4 || flags != 0 || count != 1 || runner.wait != 0 ||
+				 runner.delay != 0 || strcmp( runner.targetName, alias ) != 0 || runner.scriptTargetName[ 0 ] != '\0' ||
+				 runner.origin[ 0 ] != expectedX || runner.origin[ 1 ] != expectedY || runner.origin[ 2 ] != 28 ) {
+				common->Warning( "q3Convert: invalid Post door check runner %d (source contract)", index );
+				return false;
+			}
 		}
 		if ( path.Icmp( "scripts/kejim_base/dangerset.ibi" ) == 0 ) {
 			const int preset = index == 1361 ? 1 : ( index == 1452 ? 2 : ( index == 1454 ? 3 : 0 ) );

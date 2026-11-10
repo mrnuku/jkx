@@ -1414,6 +1414,8 @@ void idAI::Event_JKXSetActor( const char *field, float value ) {
 			spawnArgs.SetBool( "jkx_force_fire", enabled );
 		} else if ( idStr::Icmp( field, "SET_FACE_MOVEDIR" ) == 0 ) {
 			spawnArgs.SetBool( "jkx_face_move_direction", enabled );
+		} else if ( idStr::Icmp( field, "SET_DONTSHOOT" ) == 0 ) {
+			spawnArgs.SetBool( "jkx_no_npc_shots", enabled );
 		} else if ( idStr::Icmp( field, "SET_DONTFIRE" ) == 0 ) {
 			spawnArgs.SetBool( "jkx_no_ranged_fire", enabled );
 		} else if ( idStr::Icmp( field, "SET_LOCKED_ENEMY" ) == 0 ) {

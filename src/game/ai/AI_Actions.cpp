@@ -305,7 +305,7 @@ bool idAI::CheckAction_RangedAttack ( rvAIAction* action, int animNum ) {
 	if ( action == &actionRangedAttack && spawnArgs.GetBool( "jkx_weapon_none" ) ) {
 		return false;
 	}
-	if ( !enemy.ent || !enemy.fl.inFov ) {
+	if ( !enemy.ent || !enemy.fl.inFov || enemy.ent->spawnArgs.GetBool( "jkx_no_npc_shots" ) ) {
 		return false;
 	}
 	if ( !IsEnemyRecentlyVisible ( ) || enemy.ent->DistanceTo ( enemy.lastKnownPosition ) > 128.0f ) {
@@ -401,7 +401,8 @@ bool idAI::CheckActions ( void ) {
 	}
 
 	if ( spawnArgs.GetBool( "jkx_force_fire" ) ) {
-		return PerformAction( &actionRangedAttack, NULL, &actionTimerRangedAttack );
+		return ( !enemy.ent || !enemy.ent->spawnArgs.GetBool( "jkx_no_npc_shots" ) ) &&
+			   PerformAction( &actionRangedAttack, NULL, &actionTimerRangedAttack );
 	}
 
 	// Actions are limited at a cover position to shooting and leaning

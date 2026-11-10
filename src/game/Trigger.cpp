@@ -4,6 +4,7 @@
 
 #include "Game_local.h"
 #include "ai/AI_Manager.h"
+#include "script/Script_Thread.h"
 
 /*
 ===============================================================================
@@ -239,10 +240,13 @@ void idTrigger::Spawn( void ) {
 const idEventDef EV_TriggerAction( "<triggerAction>", "E" );
 // RAVEN END
 
+static const idEventDef EV_JKXSetTriggerInactive( "jkxSetTriggerInactive", "f", 'f' );
+
 CLASS_DECLARATION( idTrigger, idTrigger_Multi )
-	EVENT( EV_Touch,			idTrigger_Multi::Event_Touch )
-	EVENT( EV_Activate,			idTrigger_Multi::Event_Trigger )
-	EVENT( EV_TriggerAction,	idTrigger_Multi::Event_TriggerAction )
+EVENT( EV_JKXSetTriggerInactive, idTrigger_Multi::Event_JKXSetTriggerInactive )
+EVENT( EV_Touch, idTrigger_Multi::Event_Touch )
+EVENT( EV_Activate, idTrigger_Multi::Event_Trigger )
+EVENT( EV_TriggerAction, idTrigger_Multi::Event_TriggerAction )
 
 // RAVEN BEGIN
 // kfuller: respond to earthquakes
@@ -256,6 +260,17 @@ END_CLASS
 idTrigger_Multi::idTrigger_Multi
 ================
 */
+void idTrigger_Multi::Event_JKXSetTriggerInactive( float inactive ) {
+	if ( gameLocal.world == NULL || gameLocal.isMultiplayer ||
+		 idStr::Icmp( gameLocal.world->spawnArgs.GetString( "jkx_title" ), "jk2" ) != 0 ||
+		 !spawnArgs.GetBool( "jkx_brush_trigger" ) || ( inactive != 0 && inactive != 1 ) ) {
+		idThread::ReturnFloat( 0 );
+		return;
+	}
+	spawnArgs.SetBool( "jkx_inactive", inactive != 0 );
+	idThread::ReturnFloat( 1 );
+}
+
 idTrigger_Multi::idTrigger_Multi( void ) {
 	wait = 0.0f;
 	random = 0.0f;

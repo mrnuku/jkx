@@ -759,6 +759,23 @@ static void TestNavigationObstacle( ) {
 			   strstr( obstacle, "\"start_on\" \"0\"\n\"jkx_source_targetname\" \"block_jan\"" ) != NULL &&
 			   strstr( obstacle, "\"textures/editor/aasobstacle\"" ) != NULL,
 		   "navigation obstacle lost its source alias, inactive state or routing material" );
+
+	mapScriptRunner_t aimProp = { };
+	aimProp.sourceEntity	  = 138;
+	aimProp.aimPropModel	  = 1;
+	aimProp.origin[ 0 ]		  = 344.0f;
+	aimProp.origin[ 1 ]		  = -480.0f;
+	aimProp.origin[ 2 ]		  = 92.0f;
+	memcpy( aimProp.targetName, "aim_at_door", sizeof( "aim_at_door" ) );
+	settings.scriptRunners = &aimProp;
+	testFile_t aimOutput;
+	Check( WriteCollisionMap( bsp, 0, aimOutput, settings, report ), "door aim marker export failed" );
+	aimOutput.bytes.Append( 0 );
+	const char *aimMap = reinterpret_cast<const char *>( aimOutput.bytes.Ptr( ) );
+	Check( strstr( aimMap, "\"classname\" \"func_static\"\n\"name\" \"q3_aim_prop_138\"" ) != NULL &&
+			   strstr( aimMap, "\"jkx_source_targetname\" \"aim_at_door\"\n\"hide\" \"1\"\n\"solid\" \"0\"" ) != NULL &&
+			   strstr( aimMap, "\"origin\" \"344 -480 92\"" ) != NULL,
+		   "door aim marker lost its invisible non-solid alias or authored origin" );
 }
 
 static void TestBaseCoolantHurt( ) {
@@ -4779,6 +4796,80 @@ static int AddCameraFixtureTypedFloat( unsigned char *bytes, int offset, int typ
 	return offset + 12;
 }
 
+static void TestIcarusNestedDoorInsert( ) {
+	unsigned char bytes[ 768 ] = { 'I', 'B', 'I', 0, 0xc3, 0xf5, 0xc8, 0x3f };
+	int			  offset	   = AddIcarusLoopFixtureBlock( bytes, 8, 19, 2 );
+	offset					   = AddCameraFixtureText( bytes, offset, "jan" );
+	offset					   = AddIcarusLoopFixtureNumber( bytes, offset, 56.0f );
+	offset					   = AddIcarusLoopFixtureBlock( bytes, offset, 19, 2 );
+	offset					   = AddCameraFixtureText( bytes, offset, "kyle" );
+	offset					   = AddIcarusLoopFixtureNumber( bytes, offset, 55.0f );
+	const char *const tasks[]  = { "find_another", "wait_here" };
+	for ( int i = 0; i < 2; ++i ) {
+		offset = AddIcarusRunFixtureText( bytes, offset, 41, tasks[ i ] );
+		offset = AddIcarusLoopFixtureBlock( bytes, offset, 20, 2 );
+		offset = AddCameraFixtureText( bytes, offset, "CHAN_VOICE" );
+		offset = AddCameraFixtureText( bytes, offset, "sound/jan.wav" );
+		offset = AddIcarusLoopFixtureBlock( bytes, offset, 25, 0 );
+	}
+	for ( int i = 0; i < 2; ++i ) {
+		offset = AddIcarusRunFixtureText( bytes, offset, 42, tasks[ i ] );
+		offset = AddIcarusRunFixtureText( bytes, offset, 23, tasks[ i ] );
+	}
+	offset			   = AddIcarusRunFixtureText( bytes, offset, 34, "finish_check" );
+	offset			   = AddIcarusRunFixtureText( bytes, offset, 30, "tower_door" );
+	const int wave	   = offset;
+	offset			   = AddIcarusRunFixtureText( bytes, offset, 30, "spawn_tower_troops1" );
+	offset			   = AddIcarusLoopFixtureBlock( bytes, offset, 19, 2 );
+	offset			   = AddCameraFixtureText( bytes, offset, "jan" );
+	offset			   = AddIcarusLoopFixtureNumber( bytes, offset, 55.0f );
+	offset			   = AddIcarusLoopFixtureBlock( bytes, offset, 26, 2 );
+	offset			   = AddCameraFixtureText( bytes, offset, "SET_DONTSHOOT" );
+	offset			   = AddCameraFixtureText( bytes, offset, "false" );
+	offset			   = AddIcarusLoopFixtureBlock( bytes, offset, 25, 0 );
+	offset			   = AddIcarusLoopFixtureBlock( bytes, offset, 23, 1 );
+	offset			   = AddIcarusLoopFixtureNumber( bytes, offset, 1000.0f );
+	offset			   = AddIcarusLoopFixtureBlock( bytes, offset, 19, 2 );
+	const int receiver = offset;
+	offset			   = AddCameraFixtureText( bytes, offset, "inactive_trig" );
+	offset			   = AddIcarusLoopFixtureNumber( bytes, offset, 56.0f );
+	offset			   = AddIcarusLoopFixtureBlock( bytes, offset, 26, 2 );
+	offset			   = AddCameraFixtureText( bytes, offset, "SET_INACTIVE" );
+	offset			   = AddCameraFixtureText( bytes, offset, "false" );
+	offset			   = AddIcarusLoopFixtureBlock( bytes, offset, 25, 0 );
+	offset			   = AddIcarusLoopFixtureBlock( bytes, offset, 25, 0 );
+	offset			   = AddIcarusLoopFixtureBlock( bytes, offset, 25, 0 );
+	icarusView_t		 view;
+	icarusTranslation_t	 result;
+	testFile_t			 file;
+	icarusVoiceFixture_t voice = { ICARUS_SOUND_DEFAULT, 0, false };
+	Check( view.Open( bytes, offset ) &&
+			   WriteIcarusScript( view, "door_insert", &file, result, TestIcarusVoiceSample, &voice ),
+		   "nested door INSERT and trigger inactive failed to translate" );
+	file.bytes.Append( 0 );
+	const char *output	= reinterpret_cast<const char *>( file.bytes.Ptr( ) );
+	const char *remove	= strstr( output, "owner.jkxRemove( \"finish_check\"" );
+	const char *door	= strstr( output, "owner.jkxUse( \"tower_door\"" );
+	const char *spawn	= strstr( output, "owner.jkxUse( \"spawn_tower_troops1\"" );
+	const char *jan		= strstr( output, "owner.jkxInsertAffect( \"jan\"" );
+	const char *trigger = strstr( output, "owner.jkxAffect( \"inactive_trig\"" );
+	Check( remove != NULL && door != NULL && spawn != NULL && jan != NULL && trigger != NULL && remove < door &&
+			   door < spawn && spawn < jan && jan < trigger &&
+			   strstr( output, "owner.jkxInsertAffect( \"kyle\"" ) != NULL &&
+			   strstr( output, "owner.jkxSetTriggerInactive( 0 )" ) != NULL &&
+			   strstr( output, "owner.jkxSetActor( \"SET_DONTSHOOT\", 0 )" ) != NULL && voice.calls == 2,
+		   "nested door INSERT lost Kyle continuation order, Jan INSERT, or trigger state" );
+	bytes[ receiver + 8 ] = 'x';
+	Check( view.Open( bytes, offset ) &&
+			   !WriteIcarusScript( view, "door_insert", NULL, result, TestIcarusVoiceSample, &voice ),
+		   "trigger inactive escaped its authored receiver restriction" );
+	bytes[ receiver + 8 ] = 'i';
+	bytes[ wave + 17 ]	  = 'x';
+	Check( view.Open( bytes, offset ) &&
+			   !WriteIcarusScript( view, "door_insert", NULL, result, TestIcarusVoiceSample, &voice ),
+		   "nested door INSERT accepted an unauthored wave target" );
+}
+
 static void TestIcarusActorPatrol( ) {
 	unsigned char bytes[ 512 ]	   = { 'I', 'B', 'I', 0, 0xc3, 0xf5, 0xc8, 0x3f };
 	int			  offset		   = AddIcarusLoopFixtureBlock( bytes, 8, 27, 1 );
@@ -5697,6 +5788,7 @@ int main( int argc, char **argv ) {
 	TestIcarusRunClosure( );
 	TestIcarusElevatorMoves( );
 	TestIcarusLiteralLoop( );
+	TestIcarusNestedDoorInsert( );
 	TestIcarusActorPatrol( );
 	TestIcarusTimedUseCycle( );
 	TestIcarusEnemy( );

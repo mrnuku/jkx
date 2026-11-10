@@ -1114,6 +1114,25 @@ bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, cons
 			return false;
 		}
 		const mapScriptRunner_t &runner = settings.scriptRunners[ i ];
+		if ( runner.aimPropModel > 0 ) {
+			bspModel_t model;
+			if ( !bsp.ReadModel( runner.aimPropModel, model ) || model.surfaceCount != 0 || model.brushCount != 1 ) {
+				report.error = MAP_BAD_INPUT;
+				return false;
+			}
+			out.Text( "{\n\"classname\" \"func_static\"\n\"name\" \"q3_aim_prop_" );
+			out.Integer( runner.sourceEntity );
+			out.Text( "\"\n\"q3_source_entity\" \"" );
+			out.Integer( runner.sourceEntity );
+			out.Text( "\"\n\"jkx_source_targetname\" \"" );
+			out.Text( runner.targetName );
+			out.Text( "\"\n\"hide\" \"1\"\n\"solid\" \"0\"\n" );
+			out.VectorKey( "origin", runner.origin );
+			out.VectorKey( "mins", model.minimum );
+			out.VectorKey( "maxs", model.maximum );
+			out.Text( "}\n" );
+			continue;
+		}
 		if ( runner.ceilingTurret ) {
 			out.Text( "{\n\"classname\" \"jkx_ceiling_turret\"\n\"name\" \"q3_ceiling_turret_" );
 			out.Integer( runner.sourceEntity );
