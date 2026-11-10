@@ -973,8 +973,9 @@ static bool FormatActorSet( const icarusView_t &script, const icarusInstruction_
 				 !AsciiEqual( field, "set_crouched" ) && !AsciiEqual( field, "set_fire_weapon" ) &&
 				 !AsciiEqual( field, "set_face_movedir" ) && !AsciiEqual( field, "set_dont_flee" ) &&
 				 !AsciiEqual( field, "set_ignorepain" ) && !AsciiEqual( field, "set_invincible" ) &&
-				 !AsciiEqual( field, "set_player_usable" ) && !AsciiEqual( field, "set_locked_enemy" ) &&
-				 !AsciiEqual( field, "set_notarget" ) && !AsciiEqual( field, "set_use_cp_nearest" ) ) {
+				 !AsciiEqual( field, "set_player_locked" ) && !AsciiEqual( field, "set_player_usable" ) &&
+				 !AsciiEqual( field, "set_locked_enemy" ) && !AsciiEqual( field, "set_notarget" ) &&
+				 !AsciiEqual( field, "set_use_cp_nearest" ) ) {
 				return false;
 			}
 			const bool fleeDefault = AsciiEqual( field, "set_dont_flee" ) && AsciiEqual( text, "default" );
