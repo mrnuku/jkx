@@ -3236,12 +3236,16 @@ and a packed source-grid writer remain open.
   Release translated all 46 instructions of the retail door check and
   all 22 instructions of its fallback. The check preserves Kyle's two
   voice waits before removing the fallback, opening the door, spawning
-  the wave, restoring Jan and reactivating the trigger. The full
-  encounter still needs a playthrough.
+  the wave, restoring Jan and reactivating the trigger. A sealed Release
+  fixture ran the original callback and observed all three voice cues,
+  both dispatches, Jan's restore and reactivation 1.024 seconds after
+  door dispatch. The full encounter still needs a playthrough.
   The tower wave now preserves all four retail spawn identities and
   their scripted destinations and delays. The E-11 officer drops the
-  authored supply key on death. Release translated both wave scripts;
-  the refreshed retail scene still needs runtime qualification.
+  authored supply key on death. Release translated both wave scripts,
+  and a fresh retail export verified all four spawners alongside both
+  door callbacks and the removable aim marker. Runtime qualification
+  of the refreshed scene remains open.
   Patrol movement can now read any of the 16 authored string parameter
   slots, including the second goal used by the two-point patrol. The
   translator preserves the selected slot for direct navigation and
@@ -3691,6 +3695,11 @@ and a packed source-grid writer remain open.
   global lit surfaces. Matched surface-on/off captures showed a visible
   response on the held rifle, while most of the view stayed dark. This
   verifies runtime interaction, with map-wide lighting quality still open.
+  The opt-in `refresh-movers` pass regenerated both verified retail Kejim
+  Post ramp projectors alongside 403 world projectors. Release confirmed
+  unchanged non-light map bytes, mover identity, projector placement,
+  binding and attenuation. The default pass still preserves the two
+  complete bound-light records byte-for-byte.
   Surface and retained-light refresh can include opaque native static LWO
   placements in the shared light trace via `trim-static-models` on verified
   MAP/PROC inputs. The Release retained-light fixture kept all 301 Kejim

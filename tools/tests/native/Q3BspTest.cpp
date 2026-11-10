@@ -882,6 +882,29 @@ static void TestBaseCoolantHurt( ) {
 			   surfaceEnd + 2 - surfaceBegin == surfaceOnly.bytes.Num( ) &&
 			   memcmp( surfaceBegin, surfaceOnly.bytes.Ptr( ), surfaceOnly.bytes.Num( ) ) == 0,
 		   "standalone bound projector bytes differ from full map" );
+	mapSurfaceLight_t rampPair[ 2 ]		 = { light, light };
+	rampPair[ 1 ].sourceSurface			 = 13420;
+	mapSettings_t refreshedSettings		 = settings;
+	refreshedSettings.surfaceLightPrefix = "lights/jkx/refresh_fixture";
+	refreshedSettings.surfaceLights		 = rampPair;
+	refreshedSettings.surfaceLightCount	 = 2;
+	testFile_t refreshedLights;
+	Check( WriteSurfaceMapLights( refreshedLights, refreshedSettings, report ),
+		   "surface refresh could not write both mover-bound emitters" );
+	refreshedLights.bytes.Append( 0 );
+	const char *refreshedMap = reinterpret_cast<const char *>( refreshedLights.bytes.Ptr( ) );
+	const char *secondLight	 = strstr( refreshedMap, "\"name\" \"q3_surface_light_13420\"" );
+	const char *binding		 = "\"bind\" \"q3_mover_296\"\n\"noPrelight\" \"1\"";
+	const char *firstBinding = strstr( refreshedMap, binding );
+	Check( secondLight != NULL && firstBinding != NULL && firstBinding < secondLight &&
+			   strstr( secondLight, binding ) != NULL &&
+			   strstr( refreshedMap, "lights/jkx/refresh_fixture/jkx_surface_light_13414" ) != NULL &&
+			   strstr( secondLight, "lights/jkx/refresh_fixture/jkx_surface_light_13420" ) != NULL,
+		   "surface refresh lost the ordered pair, binding or namespaced materials" );
+	refreshedSettings.scriptRunnerCount = 0;
+	testFile_t orphanedLights;
+	Check( !WriteSurfaceMapLights( orphanedLights, refreshedSettings, report ),
+		   "surface refresh accepted mover-bound projectors without a mover" );
 	testFile_t	 fullMaterials;
 	testFile_t	 surfaceMaterials;
 	const char	*expectedMaterial = "lights/jkx/fixture/jkx_surface_light_13414\n{\nzeroclamp\nlightFalloffImage "

@@ -5400,14 +5400,16 @@ static bool ValidateRampMaterial( const char *name ) {
 }
 
 static bool PublishSurfaceRefresh( const char *stem, const idStr &inputBase, const idList<char> &original,
-								   const idList<mapSurfaceLight_t> &lights, bool allowKejimRamp, idList<idStr> &owned,
-								   size_t memoryLimit ) {
+								   const idList<mapSurfaceLight_t> &lights, const mapScriptRunner_t *exitRamp,
+								   bool allowKejimRamp, idList<idStr> &owned, size_t memoryLimit ) {
 	const idStr	  prefix = idStr( "lights/jkx/" ) + stem;
 	mapSettings_t settings;
 	settings.geometry.limits.memoryLimit = memoryLimit;
 	settings.surfaceLights				 = lights.Ptr( );
 	settings.surfaceLightCount			 = lights.Num( );
 	settings.surfaceLightPrefix			 = prefix.c_str( );
+	settings.scriptRunners				 = exitRamp;
+	settings.scriptRunnerCount			 = exitRamp != NULL ? 1 : 0;
 	mapReport_t	  report;
 	idFile_Memory entities;
 	if ( !WriteSurfaceMapLights( entities, settings, report ) ) {
@@ -5435,8 +5437,13 @@ static bool PublishSurfaceRefresh( const char *stem, const idStr &inputBase, con
 	if ( success && fileSystem->PromoteFile( pendingMaterial, material ) ) {
 		owned.Append( material );
 		if ( CopyRefreshCompanions( inputBase, outputBase, owned ) && fileSystem->PromoteFile( pendingMap, map ) ) {
-			common->Printf( "q3Convert: refreshed %d world surface lights and attenuation ramps in %s\n", refreshed,
-							map.c_str( ) );
+			if ( exitRamp != NULL ) {
+				common->Printf( "q3Convert: refreshed %d surface lights and attenuation ramps (2 mover-bound) in %s\n",
+								refreshed, map.c_str( ) );
+			} else {
+				common->Printf( "q3Convert: refreshed %d world surface lights and attenuation ramps in %s\n", refreshed,
+								map.c_str( ) );
+			}
 			return true;
 		}
 	}
@@ -5572,7 +5579,8 @@ static void ExportLitScene( const bspView_t &bsp, const unsigned char *bytes, in
 							const char *projectorProc, uint32_t projectorMapCRC, bool inlineWorld, bool bakeOnlyPoints,
 							const char *baseExitStem, bool trimWorldTriangles, const idList<char> *refreshMap = NULL,
 							bool allowKejimRamp = false, const char *refreshInputBase = NULL,
-							const idMapFile *staticOccluderMap = NULL, uint64_t staticMapBytes = 0 ) {
+							const idMapFile *staticOccluderMap = NULL, uint64_t staticMapBytes = 0,
+							const mapScriptRunner_t *refreshRamp = NULL ) {
 	bspModel_t model;
 	if ( !bsp.ReadModel( modelIndex, model ) ) {
 		return;
@@ -5678,6 +5686,20 @@ static void ExportLitScene( const bspView_t &bsp, const unsigned char *bytes, in
 		if ( surface.type != 4 && ( shader.surfaceFlags & raven::SURF_NODRAW ) == 0 &&
 			 ( surface.type == 2 || surface.indexCount > 0 ) ) {
 			used[ surface.shader ] = ( shader.contents & raven::CONTENTS_FOG ) != 0 ? 2 : 1;
+		}
+	}
+	if ( refreshRamp != NULL ) {
+		const int rampSurfaces[] = { 13414, 13420 };
+		for ( int i = 0; i < 2; ++i ) {
+			bspSurface_t surface;
+			bspShader_t	 shader;
+			if ( !bsp.ReadSurface( rampSurfaces[ i ], surface ) || !bsp.ReadShader( surface.shader, shader ) ||
+				 strcmp( shader.name, "textures/impdetention/light_white" ) != 0 ||
+				 ( shader.surfaceFlags & raven::SURF_NODRAW ) != 0 || ( shader.contents & raven::CONTENTS_FOG ) != 0 ) {
+				common->Warning( "q3Convert: unverified Kejim exit ramp surface material" );
+				return;
+			}
+			used[ surface.shader ] = 1;
 		}
 	}
 	bool	 success	 = true;
@@ -5931,8 +5953,8 @@ static void ExportLitScene( const bspView_t &bsp, const unsigned char *bytes, in
 		}
 	}
 	int						 boundSurfaceCount = 0;
-	const mapScriptRunner_t *exitRamp		   = NULL;
-	if ( success && emitSurfaces ) {
+	const mapScriptRunner_t *exitRamp		   = refreshRamp;
+	if ( success && emitSurfaces && exitRamp == NULL ) {
 		for ( int i = 0; i < campaign.entries.Num( ); ++i ) {
 			const mapScriptRunner_t &entry = campaign.entries[ i ];
 			if ( entry.sourceEntity == 296 && entry.usableModel == 125 && entry.scriptedMover &&
@@ -6037,12 +6059,12 @@ static void ExportLitScene( const bspView_t &bsp, const unsigned char *bytes, in
 	}
 	emissions.Clear( );
 	if ( refreshMap != NULL ) {
-		const uint64_t held		   = uint64_t( bsp.FileBytes( ) ) + PathMemory( owned ) +
+		const uint64_t held		   = uint64_t( bsp.FileBytes( ) ) + PathMemory( owned ) + staticMapBytes +
 									 uint64_t( surfaceLights.NumAllocated( ) ) * sizeof( mapSurfaceLight_t );
 		const size_t   memoryLimit = bspSettings_t( ).memoryLimit;
 		if ( !success || held >= memoryLimit ||
-			 !PublishSurfaceRefresh( stem, refreshInputBase, *refreshMap, surfaceLights, allowKejimRamp, owned,
-									 memoryLimit - size_t( held ) ) ) {
+			 !PublishSurfaceRefresh( stem, refreshInputBase, *refreshMap, surfaceLights, exitRamp, allowKejimRamp,
+									 owned, memoryLimit - size_t( held ) ) ) {
 			for ( int i = 0; i < owned.Num( ); ++i ) {
 				fileSystem->RemoveFileChecked( owned[ i ] );
 			}
@@ -9707,7 +9729,8 @@ static void RefreshRetainedLighting( const idCmdArgs &args, const bspView_t &bsp
 }
 
 static void RefreshSurfaceLighting( const idCmdArgs &args, const bspView_t &bsp, const idList<unsigned char> &source,
-									bool trimDepth, bool trimAreas, bool trimTriangles, bool trimStaticModels ) {
+									bool trimDepth, bool trimAreas, bool trimTriangles, bool trimStaticModels,
+									bool refreshMovers ) {
 	const char *inputStem  = args.Argv( 3 );
 	const char *outputStem = args.Argv( 4 );
 	if ( !idGameDirPolicy::IsPortableSegment( inputStem ) || !idGameDirPolicy::IsPortableSegment( outputStem ) ||
@@ -9767,18 +9790,56 @@ static void RefreshSurfaceLighting( const idCmdArgs &args, const bspView_t &bsp,
 			return;
 		}
 	}
-	const bool allowKejimRamp = strcmp( hash, "7758dd300182c96fc99bba3aa65ef2fba48daacf77d10a66af3c98429725fa48" ) == 0;
+	const bool kejimPost = strcmp( hash, "7758dd300182c96fc99bba3aa65ef2fba48daacf77d10a66af3c98429725fa48" ) == 0;
 	idStr	 proc;
 	uint32_t crc = 0;
 	bool	 inlineWorld = false;
 	idMapFile  native;
+	if ( refreshMovers && !kejimPost ) {
+		common->Warning( "q3Convert: refresh-movers has no verified adapter for this BSP" );
+		return;
+	}
+	const uint64_t nativeBytes = trimAreas || refreshMovers ? uint64_t( original.Num( ) ) * 3 : 0;
+	if ( uint64_t( source.Num( ) ) + uint64_t( original.NumAllocated( ) ) + nativeBytes >=
+		 bspSettings_t( ).memoryLimit ) {
+		common->Warning( "q3Convert: surface-refresh native map exceeds its memory budget" );
+		return;
+	}
+	if ( ( trimAreas || refreshMovers ) && ( GridPathExists( inputBase + ".map" + Lexer::sCompiledFileSuffix ) ||
+											 !native.Parse( inputBase.c_str( ), true, false, false ) ) ) {
+		common->Warning( "q3Convert: surface-refresh requires the original text MAP" );
+		return;
+	}
+	mapScriptRunner_t		 ramp		 = { };
+	const mapScriptRunner_t *refreshRamp = NULL;
+	if ( refreshMovers ) {
+		if ( native.FindEntity( "q3_mover_296" ) == NULL ) {
+			common->Warning( "q3Convert: refresh-movers requires the existing native exit ramp" );
+			return;
+		}
+		entityView_t entities;
+		char		 modelName[ 16 ];
+		bool		 hasOrigin;
+		if ( !entities.Open( bsp ) || !RunnerText( entities, 296, "model", modelName, sizeof( modelName ) ) ||
+			 strcmp( modelName, "*125" ) != 0 ||
+			 !RunnerText( entities, 296, "script_targetname", ramp.scriptTargetName,
+						  sizeof( ramp.scriptTargetName ) ) ||
+			 strcmp( ramp.scriptTargetName, "exit_ramp" ) != 0 ||
+			 !entities.Vector( 296, "origin", ramp.origin, hasOrigin ) || !hasOrigin ) {
+			common->Warning( "q3Convert: surface-refresh cannot verify the source exit ramp" );
+			return;
+		}
+		ramp.sourceEntity  = 296;
+		ramp.usableModel   = 125;
+		ramp.scriptedMover = true;
+		refreshRamp		   = &ramp;
+	}
 	if ( trimAreas ) {
 		proc			= inputBase + ".proc";
 		idStr alternate = inputBase;
 		alternate.SetFileExtension( MD5R_PROC_FILE_EXT );
 		if ( GridPathExists( alternate ) || GridPathExists( alternate + Lexer::sCompiledFileSuffix ) ||
-			 GridPathExists( proc + Lexer::sCompiledFileSuffix ) ||
-			 GridPathExists( inputBase + ".map" + Lexer::sCompiledFileSuffix ) ) {
+			 GridPathExists( proc + Lexer::sCompiledFileSuffix ) ) {
 			common->Warning( "q3Convert: surface-refresh requires the original text MAP and classic PROC" );
 			return;
 		}
@@ -9786,16 +9847,12 @@ static void RefreshSurfaceLighting( const idCmdArgs &args, const bspView_t &bsp,
 			common->Warning( "q3Convert: static model trimming requires a MAP without entity overrides" );
 			return;
 		}
-		if ( !native.Parse( inputBase.c_str( ), true, false, false ) ) {
-			common->Warning( "q3Convert: cannot read surface-refresh input geometry CRC" );
-			return;
-		}
 		crc = native.GetGeometryCRC( );
 		inlineWorld = MapInlinesSourceWorld( native );
 	}
 	ExportLitScene( bsp, source.Ptr( ), 0, outputStem, args.Argv( 5 ), NULL, trimDepth ? &trim : NULL, true, false,
 					false, trimAreas ? proc.c_str( ) : NULL, crc, inlineWorld, false, NULL, trimTriangles, &original,
-					allowKejimRamp, inputBase.c_str( ), trimStaticModels ? &native : NULL );
+					kejimPost, inputBase.c_str( ), trimStaticModels ? &native : NULL, nativeBytes, refreshRamp );
 }
 
 void Convert_f( const idCmdArgs &args ) {
@@ -10039,9 +10096,13 @@ void Convert_f( const idCmdArgs &args ) {
 	const bool layoutRefresh   = idStr::Icmp( args.Argv( 1 ), "light-layout-refresh" ) == 0;
 	const bool surfaceRefresh  = idStr::Icmp( args.Argv( 1 ), "surface-refresh" ) == 0;
 	const int  argc		  = args.Argc( );
+	const bool surfaceRefreshMovers =
+		surfaceRefresh && argc > 6 && idStr::Icmp( args.Argv( argc - 1 ), "refresh-movers" ) == 0;
+	const int  surfaceRefreshStaticEnd = argc - int( surfaceRefreshMovers );
 	const bool surfaceRefreshStaticModels =
-		surfaceRefresh && argc > 6 && idStr::Icmp( args.Argv( argc - 1 ), "trim-static-models" ) == 0;
-	const int  surfaceRefreshTriangleEnd = argc - int( surfaceRefreshStaticModels );
+		surfaceRefresh && surfaceRefreshStaticEnd > 6 &&
+		idStr::Icmp( args.Argv( surfaceRefreshStaticEnd - 1 ), "trim-static-models" ) == 0;
+	const int  surfaceRefreshTriangleEnd = surfaceRefreshStaticEnd - int( surfaceRefreshStaticModels );
 	const bool surfaceRefreshTriangles =
 		surfaceRefresh && surfaceRefreshTriangleEnd > 6 &&
 		idStr::Icmp( args.Argv( surfaceRefreshTriangleEnd - 1 ), "trim-world-triangles" ) == 0;
@@ -10173,7 +10234,7 @@ void Convert_f( const idCmdArgs &args ) {
 						"<input stem> <output stem>\n" );
 		common->Printf( "q3Convert surface-refresh <OS BSP path> <input stem> <output stem> <retail base directory> "
 						"[trim-depth <spacing> <reference depth>] [trim-area-sides] [trim-world-triangles] "
-						"[trim-static-models]\n" );
+						"[trim-static-models] [refresh-movers]\n" );
 		common->Printf( "q3Convert light-refresh <OS BSP path> <input stem> <output stem> "
 						"[trim-lights <spacing> <reference depth>] [group-points] [bake-only-points] "
 						"[trim-world-triangles <retail base directory>] [trim-static-models]\n" );
@@ -10230,7 +10291,7 @@ void Convert_f( const idCmdArgs &args ) {
 	}
 	if ( surfaceRefresh ) {
 		RefreshSurfaceLighting( args, bsp, bytes, surfaceRefreshDepth, surfaceRefreshAreas, surfaceRefreshTriangles,
-								surfaceRefreshStaticModels );
+								surfaceRefreshStaticModels, surfaceRefreshMovers );
 		return;
 	}
 	if ( layoutCheck || recipeCheck || layoutRefresh || recipeRefresh ) {
