@@ -202,12 +202,14 @@ def engine_command(client, runtime, q4, profile, relative, label):
     return command, roots
 
 
-def capture_once(presentmon, engine, csv_path, log_path, seconds, session):
+def capture_once(presentmon, engine, csv_path, log_path, seconds, session, present_only):
     command = [
         str(presentmon), "--process_id", str(engine.pid), "--output_file", str(csv_path),
         "--no_console_stats", "--v1_metrics", "--set_circular_buffer_size", "16384",
         "--timed", str(seconds + 5), "--terminate_after_timed", "--session_name", session,
     ]
+    if present_only:
+        command.extend(("--no_track_gpu", "--no_track_input", "--no_track_display"))
     with log_path.open("xb") as report:
         process = subprocess.Popen(command, stdout=report, stderr=subprocess.STDOUT,
                                    creationflags=subprocess.CREATE_NO_WINDOW)
@@ -273,7 +275,7 @@ def run_capture(args):
                 await_ready(engine_log, engine, count, args.startup_timeout)
                 csv_path, capture_log = captures[count]
                 result = capture_once(presentmon, engine, csv_path, capture_log, args.seconds,
-                                      f"JKXOverlap-{engine.pid}-{index}")
+                                      f"JKXOverlap-{engine.pid}-{index}", args.present_only)
                 result.update(lights=count, map=case["map"], csv_sha256=digest(csv_path))
                 results.append(result)
                 release_gate(configs, relative, index, count, index + 1 < len(cases))
@@ -307,6 +309,7 @@ def run_capture(args):
         "schema": 1, "metric": "PresentMon presentation submission intervals", "seconds_requested": args.seconds,
         "fixture_sha256": digest(args.fixture), "compiled_scenes_sha256": identities, "client_sha256": client_hash,
         "game_module_sha256": digest(module), "presentmon_sha256": digest(presentmon),
+        "present_only": args.present_only,
         "notes": "Only positive GPU-active values are summarized. Display drops differ from ETW event loss. Internal profiling disabled.",
         "cases": results,
     }
@@ -329,6 +332,7 @@ def main():
     run.add_argument("--profile", type=Path, required=True)
     run.add_argument("--run-id", required=True)
     run.add_argument("--presentmon", type=Path, default=PRESENTMON)
+    run.add_argument("--present-only", action="store_true", help="disable GPU, input and display tracking for an ETW control")
     run.add_argument("--runtime", type=Path, default=ROOT / "builddir")
     run.add_argument("--q4", type=Path, default=Path("D:/games/steam/steamapps/common/Quake 4"))
     run.add_argument("--startup-timeout", type=int, default=120)
