@@ -6,6 +6,7 @@ namespace jkx {
 constexpr int	SABER_SWEEP_STEPS	 = 12;
 constexpr float SABER_MAX_POSE_STEP	 = 64.0f;
 constexpr int	SABER_MAX_SWING_MSEC = 2000;
+constexpr int	SABER_RECOVERY_MSEC	 = 80;
 constexpr float SABER_BLADE_LENGTH	 = 40.0f;
 
 inline bool SaberOffenseSupported( int rank ) {
@@ -14,7 +15,7 @@ inline bool SaberOffenseSupported( int rank ) {
 
 inline bool SaberDamageWindow( int elapsed, int duration ) {
 	return duration > 0 && duration <= SABER_MAX_SWING_MSEC && elapsed >= 0 && elapsed <= duration &&
-		   elapsed * 4 >= duration && elapsed * 4 <= duration * 3;
+		   elapsed * 20 >= duration * 3 && elapsed * 20 <= duration * 17;
 }
 
 // Sample the blade at intermediate poses. Each ray starts at its interpolated
