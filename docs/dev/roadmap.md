@@ -1860,15 +1860,24 @@ and a packed source-grid writer remain open.
   and `da68f9640` is absent from the native converter. Review its scope against
   the later switch to in-map area isolation before counting it as remaining work.
   The source audit identified 23 independently reviewable port and test stages,
-  of which at least 14 remain. Count each stage once even where it spans several
+  of which at least 13 remain. Count each stage once even where it spans several
   source commits.
   This minimum excludes campaign route verification and the prefab scope review.
 
   | Area | Remaining stages and historical anchors |
   | --- | --- |
-  | Converter and assets (8) | Generic placed models and solid hulls (`bc09aac19`), racks and cargo (`4cdfed6cb`, `763781fd9`), remaining arsenal (`1b7f5a605`, `77e84fe99`), dynamic score (`4d884ee7e`), combat voices and footsteps (`410e267ad`, `763781fd9`), facial animation (`ce676b060`), interrogator (`78d04b5e1`), probe droid (`216c1871e`). |
+  | Converter and assets (7) | Generic placed-model retail qualification (`bc09aac19`), racks and cargo (`4cdfed6cb`, `763781fd9`), remaining arsenal (`1b7f5a605`, `77e84fe99`), combat voices and footsteps (`410e267ad`, `763781fd9`), facial animation (`ce676b060`), interrogator (`78d04b5e1`), probe droid (`216c1871e`). |
   | SDK gameplay (5) | Give categories (`00808a711`), ragdoll handoff and impulses (`7df8ad23e`, `494f4804c`), saber combat beyond the current basic port (`58a776c8e`), Force presentation (`f692f1704`), mixed crouch pose and animated muzzle (`7a2cd74e4`, `801026a69`). |
   | Lighting tools and tests (1) | External overlap timing and GPU measurements (`c18ea1ef3`, `9be9fd497`). |
+
+  The dynamic-score port from `4d884ee7e` passed a muted runtime fixture.
+  It verified exploration, hostile action, the authored transition and a
+  350 ms mixer entry offset, cinematic override and restart, and death cue
+  retirement. Uninterrupted campaign cue timing and save/load remain open.
+  `aa5b0b81a` ports inert placed MD3s and authored solid bounds. Native RBSP
+  fixtures passed. Retail map compilation and NPC routing around the props
+  remain open. The E-11 muzzle fixture passed standing fire. Crouched fire
+  still played the standing clip on both channels in the `d1719eadf` test.
 
   The cross-map receiver overlap audit from `85d98d4fe` landed in `c0e88a29a`.
   Four offline tests passed. The loose Artus controls and a loose Kejim Post
