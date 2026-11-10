@@ -171,8 +171,29 @@ def extract_bsps(retail: Path, destination: Path) -> tuple[dict[str, Path], dict
     return found, identities
 
 
+def test_config_arguments(profile: Path, cinematics: bool) -> list[str]:
+    names = [("test.cfg", "jkx_automation.cfg")]
+    if cinematics:
+        names.append(("test_cinematics.cfg", "jkx_automation_cinematics.cfg"))
+    config_directory = profile / "jkx/configs"
+    if not config_directory.resolve().is_relative_to(resolved_root(ROOT / ".tmp")):
+        raise ValueError(f"Test configuration must stay in an isolated workspace profile: {profile}")
+    config_directory.mkdir(parents=True, exist_ok=True)
+    arguments = []
+    for source, name in names:
+        target = config_directory / name
+        data = (ROOT / "tools/jkx" / source).read_bytes()
+        if target.is_symlink() or (target.exists() and target.read_bytes() != data):
+            raise ValueError(f"Conflicting automation configuration: {target}")
+        if not target.exists():
+            with target.open("xb") as stream:
+                stream.write(data)
+        arguments.extend(("+exec", "configs/" + name))
+    return arguments
+
+
 def native_run(client: Path, runtime: Path, q4: Path, profile: Path, cache: Path, label: str,
-               command: list[str], timeout: int) -> str:
+               command: list[str], timeout: int, *, cinematics: bool = False) -> str:
     engine_log = profile / "jkx/logs" / f"{label}.log"
     process_log = profile / f"{label}-process.log"
     variables = {
@@ -180,7 +201,8 @@ def native_run(client: Path, runtime: Path, q4: Path, profile: Path, cache: Path
         "fs_cachepath": str(cache), "fs_devpath": str(profile), "fs_game": "jkx",
         "fs_copyfiles": "0", "com_BinaryRead": "0", "com_BinaryWrite": "0", "r_hiddenWindow": "1",
         "r_fullscreen": "0", "r_renderApi": "gl", "win_noActivate": "1", "win_viewlog": "0",
-        "com_skipLogoVideos": "1", "com_skipJKXVideos": "1", "g_autoSkipCinematics": "1", "s_volume": "0.05",
+        "com_skipLogoVideos": "1", "com_skipJKXVideos": "1", "g_autoSkipCinematics": "0" if cinematics else "1",
+        "s_volume": "0.05",
         "s_musicVolume": "0", "ui_autoJoin": "0", "logFile": "2",
         "logFileName": f"logs/{engine_log.name}",
     }
@@ -190,9 +212,10 @@ def native_run(client: Path, runtime: Path, q4: Path, profile: Path, cache: Path
     expected = {"fs_basepath": q4, "fs_homepath": profile, "fs_savepath": profile,
                 "fs_cachepath": cache, "fs_cdpath": runtime, "fs_devpath": profile}
     path_commands = [f"+{name}" for name in (*expected, "fs_game")]
+    config_arguments = test_config_arguments(profile, cinematics)
     options = {"creationflags": subprocess.CREATE_NO_WINDOW} if os.name == "nt" else {}
     with process_log.open("xb") as stream:
-        subprocess.run(arguments + path_commands + command + ["+quit"], cwd=runtime, stdout=stream,
+        subprocess.run(arguments + path_commands + config_arguments + command + ["+quit"], cwd=runtime, stdout=stream,
                        stderr=subprocess.STDOUT, timeout=timeout, check=True, **options)
     process_text = process_log.read_text(encoding="utf-8", errors="replace")
     engine_text = engine_log.read_text(encoding="utf-8", errors="replace") if engine_log.is_file() else ""
