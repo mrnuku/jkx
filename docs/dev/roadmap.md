@@ -3276,6 +3276,11 @@ and a packed source-grid writer remain open.
   authored shared toggle alias. The native fixture verified its
   separate collision hull and initial visibility. Runtime toggling
   and normal switch input still need qualification.
+  The Post chamber core now exports its positional retail loop and
+  both primary beam layers. Native fixtures verified the start-off
+  shared toggle and non-damaging trace export. The native layers use
+  fixed widths and omit the retail secondary particles and lights.
+  Live beam and sound behavior remain open.
   Release translated all 16 instructions in Base's arm rotation callback
   and all 8 in its extension callback. Native fixtures verified mover
   dispatch order, Kyle's delayed switch activation, and triggered spatial

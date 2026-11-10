@@ -2077,6 +2077,29 @@ bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, cons
 			}
 			continue;
 		}
+		if ( runner.coreBeam ) {
+			const float haloOrigin[ 3 ] = { runner.origin[ 0 ], runner.origin[ 1 ], runner.origin[ 2 ] - 20 };
+			const float haloEnd[ 3 ]	= { runner.fixedBeamEndpoint[ 0 ], runner.fixedBeamEndpoint[ 1 ],
+											runner.fixedBeamEndpoint[ 2 ] - 20 };
+			for ( int layer = 0; layer < 2; ++layer ) {
+				out.Text( "{\n\"classname\" \"jkx_fixed_beam\"\n\"name\" \"q3_core_beam_" );
+				out.Integer( runner.sourceEntity );
+				out.Text( layer == 0 ? "\"\n\"q3_source_entity\" \"" : "_halo\"\n\"q3_source_parent_entity\" \"" );
+				out.Integer( runner.sourceEntity );
+				out.Text( "\"\n\"jkx_source_targetname\" \"" );
+				out.Text( runner.targetName );
+				out.Text( "\"\n\"jkx_beam_visual_trace\" \"1\"\n\"jkx_beam_damage\" \"0\"\n"
+						  "\"jkx_beam_wait_ms\" \"200\"\n\"shader\" \"jkx/target_beam/core\"\n" );
+				out.Text( layer == 0 ? "\"width\" \"7\"\n\"_color\" \"0.65 1 0.95\"\n"
+									 : "\"width\" \"38\"\n\"_color\" \"0 0.5 0.3\"\n" );
+				out.VectorKey( "origin", layer == 0 ? runner.origin : haloOrigin );
+				out.VectorKey( "jkx_beam_endpoint", layer == 0 ? runner.fixedBeamEndpoint : haloEnd );
+				if ( !out.Text( "}\n" ) ) {
+					return false;
+				}
+			}
+			continue;
+		}
 		if ( runner.fixedBeam ) {
 			out.Text( "{\n\"classname\" \"jkx_fixed_beam\"\n\"name\" \"q3_fixed_beam_" );
 			out.Integer( runner.sourceEntity );

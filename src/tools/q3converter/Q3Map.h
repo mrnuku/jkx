@@ -154,6 +154,7 @@ struct mapScriptRunner_t {
 	mapBeamTrainCorner_t beamTrainCorners[ MAX_KEJIM_BEAM_TRAIN_CORNERS ];
 	char				 movingBeamTarget[ 64 ];
 	bool			 fixedBeam;
+	bool				 coreBeam;
 	float			 fixedBeamEndpoint[ 3 ];
 	int				 fixedBeamDamage;
 	int				 fixedBeamWait;

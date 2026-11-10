@@ -1657,6 +1657,31 @@ static void TestFixedTargetBeam( ) {
 			   strstr( map, "\"jkx_beam_random_ms\" \"300\"" ) != NULL &&
 			   strstr( map, "\"jkx_beam_endpoint\" \"-3880 -1788 40\"" ) != NULL,
 		   "fixed beam export lost its activation group, endpoint or authored timing" );
+
+	beam.sourceEntity			= 76;
+	beam.coreBeam				= true;
+	beam.fixedBeamDamage		= 500; // Visual mode must never copy damage to either layer.
+	beam.origin[ 0 ]			= 4413;
+	beam.origin[ 1 ]			= 578;
+	beam.origin[ 2 ]			= -608;
+	beam.fixedBeamEndpoint[ 0 ] = 4413;
+	beam.fixedBeamEndpoint[ 1 ] = 578;
+	beam.fixedBeamEndpoint[ 2 ] = 130464;
+	memcpy( beam.targetName, "info_beam_one", sizeof( "info_beam_one" ) );
+	testFile_t core;
+	Check( WriteCollisionMap( bsp, 0, core, settings, report ), "core beam map export failed" );
+	core.bytes.Append( 0 );
+	const char *coreMap = reinterpret_cast<const char *>( core.bytes.Ptr( ) );
+	const char *inner	= strstr( coreMap, "\"name\" \"q3_core_beam_76\"\n\"q3_source_entity\" \"76\"" );
+	const char *outer	= strstr( coreMap, "\"name\" \"q3_core_beam_76_halo\"\n\"q3_source_parent_entity\" \"76\"" );
+	const char *policy	= "\"jkx_source_targetname\" \"info_beam_one\"\n\"jkx_beam_visual_trace\" \"1\"\n"
+						  "\"jkx_beam_damage\" \"0\"\n\"jkx_beam_wait_ms\" \"200\"";
+	const char *innerPolicy = inner != NULL ? strstr( inner, policy ) : NULL;
+	Check( inner != NULL && outer != NULL && innerPolicy != NULL && innerPolicy < outer &&
+			   strstr( outer, policy ) != NULL &&
+			   strstr( inner, "\"origin\" \"4413 578 -608\"\n\"jkx_beam_endpoint\" \"4413 578 130464\"" ) != NULL &&
+			   strstr( outer, "\"origin\" \"4413 578 -628\"\n\"jkx_beam_endpoint\" \"4413 578 130444\"" ) != NULL,
+		   "core beam lost its shared toggle, visual trace, 20-unit halo offset, or zero-damage policy" );
 }
 
 static void TestMovingTargetBeam( ) {
