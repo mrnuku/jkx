@@ -6,6 +6,19 @@ Later implementation and validation entries below are unreleased development
 work. Historical CI/publication success does not restore the withdrawn release.
 See [player release status](../user/release-status.md).
 
+## JKX Kejim rebuild, unreleased
+
+Standing and crouched E-11 fire now starts at the guard's animated weapon
+muzzle. An isolated gameplay fixture verified both poses and player damage.
+Kejim's dynamic score can follow enemy threats, transition back to exploration,
+and resume after a cinematic override. Those behaviors passed an isolated
+muted fixture. Full campaign timing and continuity remain open.
+
+The developer overlap diagnostics can capture desktop OpenGL receiver and
+stencil work separately. A matched 25-light fixture verified that disabling
+stencil shadows eliminated the measured stencil work while receiver counts
+held steady. Capture mode is off by default.
+
 ## Native material expression diagnostics, developer-only
 
 The read-only material UV diagnostic also reports evaluated RGBA multipliers.
