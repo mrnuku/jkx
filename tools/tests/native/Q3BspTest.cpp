@@ -1052,6 +1052,23 @@ static void TestBaseCoolantHurt( ) {
 			   strstr( crystalGuardMap, "\"jkx_spawn_actor_alias\"" ) == NULL,
 		   "Base crystal guard lost source identity, difficulty gating, or native feet offset" );
 
+	mapScriptRunner_t parameterGuard = { };
+	parameterGuard.sourceEntity		 = 337;
+	parameterGuard.actorSpawnCombat	 = true;
+	parameterGuard.numericParmCount	 = 2;
+	parameterGuard.numericParms[ 1 ] = 0;
+	memcpy( parameterGuard.actorSpawnDef, "jkx_stormtrooper", sizeof( "jkx_stormtrooper" ) );
+	memcpy( parameterGuard.actorNavParameter, "investigate_upper", sizeof( "investigate_upper" ) );
+	settings.scriptRunners = &parameterGuard;
+	testFile_t parameterOutput;
+	Check( WriteCollisionMap( bsp, 0, parameterOutput, settings, report ), "parameter guard export failed" );
+	parameterOutput.bytes.Append( 0 );
+	const char *parameterMap = reinterpret_cast<const char *>( parameterOutput.bytes.Ptr( ) );
+	Check( strstr( parameterMap, "\"jkx_source_parm1\" \"investigate_upper\"" ) != NULL &&
+			   strstr( parameterMap, "\"jkx_source_parm2\" \"0\"" ) != NULL &&
+			   strstr( parameterMap, "\"jkx_actor_use_function\"" ) == NULL,
+		   "actor spawn without use callback lost its nav or explicit zero wait parameter" );
+
 	mapScriptRunner_t labMiner = { };
 	labMiner.sourceEntity	   = 210;
 	labMiner.actorSpawnCombat  = true;
@@ -4525,6 +4542,37 @@ static void TestIcarusSourceParmSets( ) {
 		   "unbound scalar parameter slot was silently accepted" );
 }
 
+static void TestIcarusSourceParmWait( ) {
+	unsigned char bytes[ 192 ] = { 73, 66, 73, 0, 195, 245, 200, 63 };
+	int			  offset	   = AddIcarusLoopFixtureBlock( bytes, 8, 23, 3 );
+	PutInt( bytes + offset, 36 );
+	PutInt( bytes + offset + 4, 4 );
+	PutFloat( bytes + offset + 8, 36.0f );
+	offset += 12;
+	const int type = offset + 8;
+	offset		   = AddIcarusLoopFixtureNumber( bytes, offset, 6.0f );
+	const int name = offset + 8;
+	offset		   = AddCameraFixtureText( bytes, offset, "SET_PARM16" );
+	icarusView_t		view;
+	icarusTranslation_t result = { };
+	testFile_t			output;
+	Check( view.Open( bytes, offset ) && WriteIcarusScript( view, "wait_parm", &output, result ),
+		   "literal FLOAT parameter WAIT failed to translate" );
+	output.bytes.Append( 0 );
+	const char *script = reinterpret_cast<const char *>( output.bytes.Ptr( ) );
+	Check( strstr( script, "owner.jkxGetWaitParm( 16 )" ) != NULL &&
+			   strstr( script, "if ( jkxWait8 < 0 ) { return; }" ) != NULL &&
+			   strstr( script, "sys.wait( jkxWait8 );" ) != NULL,
+		   "parameter WAIT lost slot bounds, failure handling or native delay" );
+	bytes[ name + 9 ] = '7';
+	Check( view.Open( bytes, offset ) && !WriteIcarusScript( view, "wait_parm", NULL, result ) && result.offset == 8,
+		   "out-of-range WAIT parameter slot was accepted" );
+	bytes[ name + 9 ] = '6';
+	PutFloat( bytes + type, 4.0f );
+	Check( view.Open( bytes, offset ) && !WriteIcarusScript( view, "wait_parm", NULL, result ) && result.offset == 8,
+		   "non-FLOAT WAIT parameter was accepted" );
+}
+
 static void TestIcarusCameraShake( ) {
 	unsigned char bytes[ 192 ] = { 73, 66, 73, 0, 195, 245, 200, 63 };
 	int			  offset	   = AddIcarusLoopFixtureBlock( bytes, 8, 35, 3 );
@@ -5509,6 +5557,7 @@ int main( int argc, char **argv ) {
 	TestIcarusKill( );
 	TestIcarusMissionFailure( );
 	TestIcarusSourceParmSets( );
+	TestIcarusSourceParmWait( );
 	TestIcarusCameraShake( );
 	TestIcarusCameraFollow( );
 	TestIcarusCameraBeginOrdering( );

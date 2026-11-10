@@ -33,6 +33,7 @@ const idEventDef EV_JKXRemove( "jkxRemove", "ss" );
 const idEventDef		EV_JKXKill( "jkxKill", "ss" );
 const idEventDef EV_JKXFloatVar( "jkxFloatVar", "sdf", 'd' );
 const idEventDef EV_JKXGetFloatVar( "jkxGetFloatVar", "s", 'f' );
+const idEventDef		EV_JKXGetWaitParm( "jkxGetWaitParm", "d", 'f' );
 const idEventDef EV_JKXTestFloatVar( "jkxTestFloatVar", "sdf", 'd' );
 const idEventDef AI_JKXSetActor( "jkxSetActor", "sf", 'd' );
 static const idEventDef EV_JKXLoopSound( "jkxLoopSound", "s", 'd' );
@@ -154,6 +155,7 @@ ABSTRACT_DECLARATION( idClass, idEntity )
 	EVENT( EV_JKXKill, idEntity::Event_JKXKill )
 	EVENT( EV_JKXFloatVar, idEntity::Event_JKXFloatVar )
 	EVENT( EV_JKXGetFloatVar, idEntity::Event_JKXGetFloatVar )
+	EVENT( EV_JKXGetWaitParm, idEntity::Event_JKXGetWaitParm )
 	EVENT( EV_JKXTestFloatVar, idEntity::Event_JKXTestFloatVar )
 	EVENT( EV_JKXAffect, idEntity::Event_JKXAffect )
 	EVENT( EV_JKXInsertAffect, idEntity::Event_JKXInsertAffect )
@@ -5672,6 +5674,25 @@ void idEntity::Event_JKXFloatVar( const char *name, int operation, float value )
 		variables.Set( key, va( "%.9g", double( value ) ) );
 	}
 	idThread::ReturnInt( 1 );
+}
+
+void idEntity::Event_JKXGetWaitParm( int slot ) {
+	if ( slot < 1 || slot > 16 || gameLocal.world == NULL || gameLocal.isMultiplayer ||
+		 idStr::Icmp( gameLocal.world->spawnArgs.GetString( "jkx_title" ), "jk2" ) != 0 ) {
+		idThread::ReturnFloat( -1.0f );
+		return;
+	}
+	char key[ 24 ];
+	idStr::snPrintf( key, sizeof( key ), "jkx_source_parm%d", slot );
+	const char	*text = spawnArgs.GetString( key );
+	char		*end;
+	const double milliseconds = strtod( text, &end );
+	if ( end == text || *end != '\0' || !( milliseconds >= 0.0 && milliseconds <= 600000.0 ) ) {
+		gameLocal.Warning( "JKX_WAIT_PARM_INVALID on '%s' (slot %d)", GetName( ), slot );
+		idThread::ReturnFloat( -1.0f );
+		return;
+	}
+	idThread::ReturnFloat( float( milliseconds * 0.001 ) );
 }
 
 void idEntity::Event_JKXGetFloatVar( const char *name ) {

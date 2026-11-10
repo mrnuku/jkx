@@ -464,6 +464,32 @@ static bool FormatLiteralMoverZOffset( const icarusView_t &script, const icarusI
 	return true;
 }
 
+static int SourceParameterSlot( const char *name ) {
+	if ( name != NULL ) {
+		for ( int slot = 1; slot <= 16; ++slot ) {
+			char field[ 16 ];
+			idStr::snPrintf( field, sizeof( field ), "set_parm%d", slot );
+			if ( AsciiEqual( name, field ) ) {
+				return slot;
+			}
+		}
+	}
+	return 0;
+}
+
+static int ReadSourceWaitParm( const icarusView_t &script, const icarusInstruction_t &instruction ) {
+	icarusMember_t getToken;
+	icarusMember_t type;
+	icarusMember_t parameter;
+	if ( instruction.flags != 0 || instruction.memberCount != 3 || !script.ReadMember( instruction, 0, getToken ) ||
+		 getToken.type != 36 || getToken.length != 4 || ReadU32( getToken.data ) != 0x42100000u ||
+		 !script.ReadMember( instruction, 1, type ) || type.type != 6 || type.length != 4 ||
+		 ReadU32( type.data ) != 0x40c00000u || !script.ReadMember( instruction, 2, parameter ) ) {
+		return 0;
+	}
+	return SourceParameterSlot( parameter.Text( ) );
+}
+
 static bool FormatSourceParmSet( const icarusView_t &script, const icarusInstruction_t &instruction, const char *field,
 								 char ( &line )[ 384 ], bool taskBody ) {
 	if ( field == NULL || instruction.memberCount != 4 ) {
@@ -1441,18 +1467,7 @@ static int ReadMoveTagParameter( const icarusView_t &script, const icarusInstruc
 		 ReadU32( stringToken.data ) != 0x40800000u || !script.ReadMember( instruction, 3, parameter ) ) {
 		return 0;
 	}
-	const char *name = parameter.Text( );
-	if ( name == NULL ) {
-		return 0;
-	}
-	for ( int slot = 1; slot <= 16; ++slot ) {
-		char field[ 16 ];
-		idStr::snPrintf( field, sizeof( field ), "set_parm%d", slot );
-		if ( AsciiEqual( name, field ) ) {
-			return slot;
-		}
-	}
-	return 0;
+	return SourceParameterSlot( parameter.Text( ) );
 }
 
 static bool FormatCondition( const icarusView_t &script, const icarusInstruction_t &instruction, char ( &line )[ 384 ],
@@ -2005,9 +2020,17 @@ static bool WriteIcarusBody( const icarusView_t &script, const char *stem, idFil
 				++result.instructions;
 				continue;
 			}
+			const int waitSlot = ReadSourceWaitParm( script, instruction );
 			double minimum;
 			double maximum;
-			if ( instruction.memberCount == 1 && WaitSeconds( script, instruction, 0, minimum ) ) {
+			if ( waitSlot != 0 ) {
+				idStr::snPrintf( line, sizeof( line ),
+								 "\tif ( !owner ) { return%s; }\n"
+								 "\tfloat jkxWait%d = owner.jkxGetWaitParm( %d );\n"
+								 "\tif ( jkxWait%d < 0 ) { return%s; }\n\tsys.wait( jkxWait%d );\n",
+								 taskBody ? " 0" : "", instruction.offset, waitSlot, instruction.offset,
+								 taskBody ? " 0" : "", instruction.offset );
+			} else if ( instruction.memberCount == 1 && WaitSeconds( script, instruction, 0, minimum ) ) {
 				idStr::snPrintf( line, sizeof( line ), "\tsys.wait( %.9f );\n", minimum );
 			} else {
 				icarusMember_t first;
@@ -2244,6 +2267,7 @@ static bool WriteIcarusLinkedScript( const icarusView_t &script, const char *ste
 					   "#ifndef JKX_NATIVE_FLOAT_VAR_EVENT\n#define JKX_NATIVE_FLOAT_VAR_EVENT\n"
 					   "scriptEvent float jkxFloatVar( string name, float operation, float value );\n"
 					   "scriptEvent float jkxGetFloatVar( string name );\n"
+					   "scriptEvent float jkxGetWaitParm( float slot );\n"
 					   "scriptEvent float jkxTestFloatVar( string name, float comparison, float value );\n#endif\n"
 					   "#ifndef JKX_NATIVE_LOCATION_EVENT\n#define JKX_NATIVE_LOCATION_EVENT\n"
 					   "scriptEvent string jkxGetLocation();\n#endif\n"

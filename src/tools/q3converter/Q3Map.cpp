@@ -178,11 +178,11 @@ static bool Poll( const mapSettings_t &settings, mapReport_t &report ) {
 	return true;
 }
 
-static bool WriteCampaignNumericParms( mapWriter_t &out, const mapScriptRunner_t &runner ) {
+static bool WriteCampaignNumericParms( mapWriter_t &out, const mapScriptRunner_t &runner, int firstSlot = 0 ) {
 	if ( runner.numericParmCount < 0 || runner.numericParmCount > 3 ) {
 		return false;
 	}
-	for ( int slot = 0; slot < runner.numericParmCount; ++slot ) {
+	for ( int slot = firstSlot; slot < runner.numericParmCount; ++slot ) {
 		if ( !out.Text( "\"jkx_source_parm" ) || !out.Integer( slot + 1 ) || !out.Text( "\" \"" ) ||
 			 !out.Integer( runner.numericParms[ slot ] ) || !out.Text( "\"\n" ) ) {
 			return false;
@@ -1229,11 +1229,14 @@ bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, cons
 				out.Text( runner.actorSpawnFunction[ 0 ] != '\0' ? runner.actorSpawnFunction
 																 : "jkx_icarus_base_cinematic2_start" );
 			}
+			const bool hasNavParameter = runner.actorNavParameter[ 0 ] != '\0';
+			if ( hasNavParameter ) {
+				out.Text( "\"\n\"jkx_source_parm1\" \"" );
+				out.Text( runner.actorNavParameter );
+			}
 			if ( runner.actorUseFunction[ 0 ] != '\0' ) {
 				out.Text( "\"\n\"jkx_actor_use_function\" \"" );
 				out.Text( runner.actorUseFunction );
-				out.Text( "\"\n\"jkx_source_parm1\" \"" );
-				out.Text( runner.actorNavParameter );
 				if ( runner.actorUseOnPain ) {
 					out.Text( "\"\n\"jkx_actor_pain_function\" \"" );
 					out.Text( runner.actorUseFunction );
@@ -1249,7 +1252,7 @@ bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, cons
 			out.VectorKey( "jkx_source_origin", runner.origin );
 			const float origin[ 3 ] = { runner.origin[ 0 ], runner.origin[ 1 ], runner.origin[ 2 ] - 24.0f };
 			out.VectorKey( "origin", origin );
-			if ( !out.Text( "}\n" ) ) {
+			if ( !WriteCampaignNumericParms( out, runner, hasNavParameter ? 1 : 0 ) || !out.Text( "}\n" ) ) {
 				return false;
 			}
 			continue;
