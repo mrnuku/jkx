@@ -3445,6 +3445,15 @@ and a packed source-grid writer remain open.
   A separate Release startup confirmed 45/45 packed chunks and 15/15 resident
   areas. The sweep's optional `--require-grid` check requires the corresponding
   receipt in the timing process before accepting its results.
+  The single-view per-light diagnostic can use `jkxPrepareLightSweep`
+  before `sweepRenderLights "logs/kejim-lights.csv" 4096`. Preparation
+  removes NPCs, their bound attachments, projectiles and legacy or
+  rebuilt JKX spawners, then freezes game time. Use it in a disposable
+  session and reload afterward. A Release Kejim Base smoke removed
+  nine NPCs, six attachments and 35 spawners, reported zero remaining
+  NPCs, and wrote one zero-light baseline row and one per-light row.
+  The smoke used a fixed diagnostic pose. Full sweeps and rotation
+  with game time frozen remain separate checks.
   See [retained-light evidence](q3-converter-retained-lights.md).
   Stage-less authored sky cubes now export through bounded JPEG/TGA decoding to
   native Q4 camera cubemaps, with face provenance and explicit fallback/failure

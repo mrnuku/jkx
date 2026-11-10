@@ -3,6 +3,7 @@
 
 
 #include "../Game_local.h"
+#include "../Target.h"
 // RAVEN BEGIN
 #include "../ai/AI.h"
 #if !defined(__GAME_PROJECTILE_H__)
@@ -719,6 +720,62 @@ void Cmd_KillMonsters_f( const idCmdArgs &args ) {
 	// kill any projectiles as well since they have pointers to the monster that created them
 	KillEntities( args, idProjectile::GetClassType() );
 // RAVEN END
+}
+
+static bool IsLightSweepNpc( const idEntity *entity ) {
+	return entity->IsType( idActor::GetClassType( ) ) && !entity->IsType( idPlayer::GetClassType( ) );
+}
+
+static void Cmd_JKXPrepareLightSweep_f( const idCmdArgs &args ) {
+	if ( gameLocal.GetLocalPlayer( ) == NULL || gameLocal.isMultiplayer || !gameLocal.CheatsOk( false ) ||
+		 gameLocal.world == NULL || gameLocal.world->spawnArgs.GetString( "jkx_title" )[ 0 ] == '\0' ) {
+		return;
+	}
+
+	idList<idEntityPtr<idEntity>> removals;
+	int							  actors	  = 0;
+	int							  attachments = 0;
+	int							  projectiles = 0;
+	int							  spawners	  = 0;
+	for ( idEntity *entity = gameLocal.spawnedEntities.Next( ); entity != NULL; entity = entity->spawnNode.Next( ) ) {
+		if ( entity->IsType( idPlayer::GetClassType( ) ) ) {
+			continue;
+		}
+		const bool npc		  = IsLightSweepNpc( entity );
+		const bool projectile = entity->IsType( idProjectile::GetClassType( ) );
+		const bool spawner	  = entity->IsType( rvSpawner::GetClassType( ) ) ||
+								entity->IsType( idTarget_JKXCinematicSpawner::GetClassType( ) );
+		bool	   attachment = false;
+		for ( const idEntity *parent = entity->GetBindMaster( ); parent != NULL; parent = parent->GetBindMaster( ) ) {
+			if ( IsLightSweepNpc( parent ) ) {
+				attachment = true;
+				break;
+			}
+		}
+		if ( npc || projectile || spawner || attachment ) {
+			idEntityPtr<idEntity> handle;
+			handle = entity;
+			removals.Append( handle );
+			actors += npc;
+			attachments += attachment && !npc;
+			projectiles += projectile;
+			spawners += spawner;
+		}
+	}
+	// Delete directly so death callbacks cannot spawn drops or effects.
+	// Handles remain safe if deleting one entity also removes another.
+	for ( int i = removals.Num( ) - 1; i >= 0; --i ) {
+		delete removals[ i ].GetEntity( );
+	}
+	g_stopTime.SetBool( true );
+	int remaining = 0;
+	for ( const idEntity *entity = gameLocal.spawnedEntities.Next( ); entity != NULL;
+		  entity				 = entity->spawnNode.Next( ) ) {
+		remaining += IsLightSweepNpc( entity );
+	}
+	gameLocal.Printf(
+		"JKX_LIGHT_SWEEP_PREPARED npcs=%d attachments=%d projectiles=%d spawners=%d remaining_npcs=%d frozen=1\n",
+		actors, attachments, projectiles, spawners, remaining );
 }
 
 /*
@@ -4392,6 +4449,9 @@ void idGameLocal::InitConsoleCommands( void ) {
 	cmdSystem->AddCommand( "openq4_testInput",	Cmd_OpenQ4TestInput_f,		CMD_FL_GAME|CMD_FL_CHEAT,	"holds buttons and movement on the local player for headless tests" );
 	cmdSystem->AddCommand( "openq4_viewReport",	Cmd_OpenQ4ViewReport_f,		CMD_FL_GAME|CMD_FL_CHEAT,	"prints the local player's view, field of view and god mode for headless tests" );
 	cmdSystem->AddCommand( "remove",				Cmd_Remove_f,				CMD_FL_GAME|CMD_FL_CHEAT,	"removes an entity", idGameLocal::ArgCompletion_EntityName );
+	cmdSystem->AddCommand(
+		"jkxPrepareLightSweep", Cmd_JKXPrepareLightSweep_f, CMD_FL_GAME | CMD_FL_CHEAT,
+		"remove NPCs, attachments, spawners and projectiles, then freeze this JKX diagnostic session" );
 	cmdSystem->AddCommand( "killMonsters",			Cmd_KillMonsters_f,			CMD_FL_GAME|CMD_FL_CHEAT,	"removes all monsters" );
 	cmdSystem->AddCommand( "killMoveables",			Cmd_KillMovables_f,			CMD_FL_GAME|CMD_FL_CHEAT,	"removes all moveables" );
 	cmdSystem->AddCommand( "killRagdolls",			Cmd_KillRagdolls_f,			CMD_FL_GAME|CMD_FL_CHEAT,	"removes all ragdolls" );
