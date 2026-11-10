@@ -8721,7 +8721,8 @@ enum jk2WeaponView_t {
 	JK2_VIEW_E11,
 	JK2_VIEW_BATON,
 	JK2_VIEW_REPEATER,
-	JK2_VIEW_FLECHETTE
+	JK2_VIEW_FLECHETTE,
+	JK2_VIEW_ROCKET
 };
 
 static bool ExportJK2TaggedWeaponView( const char *base, jk2WeaponView_t profile, idList<idStr> *bundle = NULL ) {
@@ -8740,7 +8741,9 @@ static bool ExportJK2TaggedWeaponView( const char *base, jk2WeaponView_t profile
 		{ "jkx_repeater_view", "models/weapons2/heavy_repeater/heavy_repeater.md3",
 		  "models/weapons2/heavy_repeater/heavy_repeater_hand.md3", 1 },
 		{ "jkx_flechette_view", "models/weapons2/golan_arms/golan_arms.md3",
-		  "models/weapons2/golan_arms/golan_arms_hand.md3", 3 } };
+		  "models/weapons2/golan_arms/golan_arms_hand.md3", 3 },
+		{ "jkx_rocket_view", "models/weapons2/merr_sonn/merr_sonn.md3", "models/weapons2/merr_sonn/merr_sonn_hand.md3",
+		  2 } };
 	const weaponViewSource_t &source   = sources[ profile ];
 	const char				 *stem	   = source.stem;
 	const idStr meshPath = va( "models/q3convert/%s.md5mesh", stem );
@@ -14601,6 +14604,148 @@ static void ExportJK2PlayerRepeater( const char *base ) {
 	common->Warning( "q3Convert: player Heavy Repeater export failed" );
 }
 
+static void ExportJK2PlayerRocket( const char *base ) {
+	const idStr defPath		 = "def/jkx_player_rocket.def";
+	const idStr soundPath	 = "sound/jkx_player_rocket.sndshd";
+	const idStr materialPath = "materials/q3convert/jkx_rocket.mtr";
+	const idStr effectPath	 = "effects/q3convert/jkx_rocket_explosion.fx";
+	if ( fileSystem->ReadFile( "def/jkx_player_flechette.def", NULL ) <= 0 ) {
+		common->Warning( "q3Convert: export jk2-player-flechette before the rocket bundle" );
+		return;
+	}
+	const idStr outputPaths[] = { defPath, soundPath, materialPath, effectPath };
+	for ( const idStr &path : outputPaths ) {
+		if ( fileSystem->ReadFile( path, NULL ) >= 0 || fileSystem->ReadFile( path + ".pending", NULL ) >= 0 ) {
+			common->Warning( "q3Convert: player rocket bundle already exists: %s", path.c_str( ) );
+			return;
+		}
+	}
+	assetSet_t assets;
+	if ( !OpenSources( base, assets ) ) {
+		return;
+	}
+	idList<idStr> owned;
+	bool		  success = ExportJK2TaggedWeaponView( base, JK2_VIEW_ROCKET, &owned );
+	if ( success ) {
+		const int before = owned.Num( );
+		ExportSkeletal( base, "models/weapons2/merr_sonn/merr_sonn_w.glm", "*default", "jkx_rocket_world", NULL, NULL,
+						"-", 0.0f, false, &owned );
+		success = owned.Num( ) > before &&
+				  ExportStaticMd3( base, "models/weapons2/merr_sonn/projectile.md3", "jkx_rocket_projectile", &owned );
+	}
+
+	struct image_t {
+		const char *source;
+		const char *output;
+	};
+
+	const image_t images[] = { { "gfx/effects/whiteglow.jpg", "textures/q3convert/jkx_rocket_glow.jpg" },
+							   { "gfx/hud/w_icon_merrsonn.tga", "textures/q3convert/jkx_rocket_icon.tga" } };
+	for ( const image_t &image : images ) {
+		if ( !success ) {
+			break;
+		}
+		assetReference_t	  source;
+		idList<unsigned char> bytes;
+		success = assets.Find( image.source, source ) && assets.Read( source, bytes, 512u * 1024u ) &&
+				  PublishGeneratedFile( image.output, bytes.Ptr( ), bytes.Num( ) );
+		if ( success ) {
+			owned.Append( image.output );
+		}
+	}
+
+	struct cue_t {
+		const char *source;
+		const char *name;
+		bool		loop;
+	};
+
+	const cue_t cues[] = { { "fire.mp3", "fire", false },		 { "alt_fire.mp3", "alt_fire", false },
+						   { "hit_wall.mp3", "impact", false },	 { "lock.mp3", "lock", false },
+						   { "missleloop.wav", "flight", true }, { "select.mp3", "select", false } };
+	idStr		sounds;
+	uint64_t	outputBudget = 4u * 1024u * 1024u;
+	uint64_t	workBudget	 = bspSettings_t( ).maximumReferences;
+	for ( const cue_t &cue : cues ) {
+		if ( !success ) {
+			break;
+		}
+		const idStr		 name	= "sound/weapons/rocket/" + idStr( cue.source );
+		const idStr		 sample = va( "sound/q3convert/jkx_rocket_%s.wav", cue.name );
+		assetReference_t source;
+		success = ResolveIcarusSound( assets, name, source ) &&
+				  ExportResolvedSound( assets, source, sample, 512u * 1024u, &outputBudget, &workBudget );
+		if ( success ) {
+			owned.Append( sample );
+			sounds += va( "jkx_rocket_%s\n{\n%s%s\n}\n", cue.name, cue.loop ? "looping\n" : "", sample.c_str( ) );
+		}
+	}
+	const char		  materials[] = "jkx/rocket/glow\n{\ntranslucent\nnoShadows\ntwoSided\n"
+									"{\nblend add\nmap textures/q3convert/jkx_rocket_glow.jpg\nclamp\ncolored\n}\n}\n";
+	const char		  effect[]	  = "effect effects/q3convert/jkx_rocket_explosion\n{\nsize 160\n"
+									"spawner \"blast\"\n{\ncount 1,1\nsprite\n{\nduration 0.4,0.4\nblend add\n"
+									"material \"jkx/rocket/glow\"\nstart { size { point 36,36 } fade { point 1 } }\n"
+									"end { size { point 96,96 } fade { point 0 } }\n}\n}\n}\n";
+	const idStr		  textPaths[] = { soundPath, materialPath, effectPath };
+	const char *const texts[]	  = { sounds.c_str( ), materials, effect };
+	for ( int i = 0; success && i < 3; ++i ) {
+		success = PublishGeneratedFile( textPaths[ i ], texts[ i ], strlen( texts[ i ] ) );
+		if ( success ) {
+			owned.Append( textPaths[ i ] );
+		}
+	}
+	// Retail SP g_weapon.cpp specifies 100 direct and 100 splash damage
+	// in a 160-unit radius, with alternate flight starting at half speed.
+	const char definition[] =
+		"model jkx_rocket_world_model\n{\nmesh models/q3convert/jkx_rocket_world.md5mesh\n}\n"
+		"entityDef jkx_rocket_view_style\n{\n\"viewoffset\" \"0 0 0\"\n}\n"
+		"entityDef jkx_player_kyle_rocket\n{\n\"inherit\" \"jkx_player_kyle_flechette\"\n"
+		"\"def_weapon8\" \"weapon_jkx_rocket\"\n\"ammo_rocketlauncher\" \"0\"\n"
+		"\"max_ammo_rocketlauncher\" \"25\"\n}\n"
+		"entityDef weapon_jkx_rocket\n{\n\"inherit\" \"weapon_blaster\"\n"
+		"\"weaponclass\" \"rvWeaponJKXRocket\"\n"
+		"\"model_view\" \"jkx_rocket_view_model\"\n\"model_view_strogg\" \"jkx_rocket_view_model\"\n"
+		"\"model_world\" \"jkx_rocket_world_model\"\n\"joint_attach\" \"PST_ATTACHER\"\n"
+		"\"joint_view_barrel\" \"tag_flash\"\n\"joint_view_flash\" \"tag_flash\"\n\"launchFromBarrel\" \"1\"\n"
+		"\"def_viewStyle\" \"jkx_rocket_view_style\"\n\"def_viewStyle1\" \"jkx_rocket_view_style\"\n"
+		"\"clipSize\" \"0\"\n\"ammoType\" \"ammo_rocketlauncher\"\n\"ammoRequired\" \"1\"\n"
+		"\"zoomFov\" \"-1\"\n\"fireRate\" \"0.6\"\n\"altFireRate\" \"1\"\n"
+		"\"def_projectile\" \"jkx_rocket_projectile\"\n\"def_altprojectile\" \"jkx_rocket_guided\"\n"
+		"\"def_hitscan\" \"\"\n\"def_althitscan\" \"\"\n"
+		"\"snd_fire\" \"jkx_rocket_fire\"\n\"snd_alt_fire\" \"jkx_rocket_alt_fire\"\n"
+		"\"snd_lock\" \"jkx_rocket_lock\"\n\"snd_raise\" \"jkx_rocket_select\"\n"
+		"\"inv_icon\" \"textures/q3convert/jkx_rocket_icon\"\n\"inv_name\" \"#str_981120\"\n"
+		"\"flashColor\" \"1 1 0.5 1\"\n\"flashRadius\" \"125\"\n\"flashTime\" \"0.045\"\n"
+		"\"fx_muzzleflash\" \"\"\n\"fx_altmuzzleflash\" \"\"\n"
+		"\"fx_muzzleflash_world\" \"\"\n\"fx_altmuzzleflash_world\" \"\"\n}\n"
+		"entityDef jkx_rocket_projectile\n{\n\"inherit\" \"projectile_blaster\"\n"
+		"\"spawnclass\" \"idProjectile\"\n\"model\" \"models/q3convert/jkx_rocket_projectile.lwo\"\n"
+		"\"model_tracer\" \"\"\n\"fx_fly\" \"\"\n\"snd_tracer\" \"\"\n"
+		"\"def_damage\" \"jkx_rocket_damage\"\n\"def_splash_damage\" \"jkx_rocket_damage\"\n"
+		"\"speed\" \"900\"\n\"gravity\" \"0\"\n\"mass\" \"10\"\n"
+		"\"mins\" \"-3 -3 -3\"\n\"maxs\" \"3 3 3\"\n"
+		"\"fuse\" \"10\"\n\"detonate_on_fuse\" \"0\"\n"
+		"\"detonate_on_world\" \"1\"\n\"detonate_on_actor\" \"1\"\n\"bounce_count\" \"0\"\n"
+		"\"snd_fly\" \"jkx_rocket_flight\"\n\"snd_explode\" \"jkx_rocket_impact\"\n"
+		"\"fx_impact\" \"effects/q3convert/jkx_rocket_explosion.fx\"\n"
+		"\"fx_detonate\" \"effects/q3convert/jkx_rocket_explosion.fx\"\n"
+		"\"mtr_light_shader\" \"lights/defaultPointLight\"\n\"light_radius\" \"125\"\n"
+		"\"light_color\" \"1 1 0.5\"\n}\n"
+		"entityDef jkx_rocket_guided\n{\n\"inherit\" \"jkx_rocket_projectile\"\n"
+		"\"spawnclass\" \"idGuidedProjectile\"\n\"speed\" \"450\"\n"
+		"\"turn_max\" \"160\"\n\"min_dist\" \"128\"\n}\n"
+		"entityDef jkx_rocket_damage\n{\n\"damage\" \"100\"\n\"radius\" \"160\"\n"
+		"\"noDifficultyScale\" \"1\"\n}\n";
+	if ( success && PublishGeneratedFile( defPath, definition, sizeof( definition ) - 1 ) ) {
+		common->Printf( "q3Convert: exported native JK2 player rocket launcher bundle\n" );
+		return;
+	}
+	for ( int i = owned.Num( ) - 1; i >= 0; --i ) {
+		fileSystem->RemoveFileChecked( owned[ i ] );
+	}
+	common->Warning( "q3Convert: player rocket launcher export failed" );
+}
+
 static void ExportJK2PlayerFlechette( const char *base ) {
 	const idStr defPath		 = "def/jkx_player_flechette.def";
 	const idStr soundPath	 = "sound/jkx_player_flechette.sndshd";
@@ -14757,6 +14902,10 @@ void Convert_f( const idCmdArgs &args ) {
 	}
 	if ( args.Argc( ) == 3 && idStr::Icmp( args.Argv( 1 ), "jk2-post-fuel-smoke" ) == 0 ) {
 		ExportJK2PostFuelSmoke( args.Argv( 2 ) );
+		return;
+	}
+	if ( args.Argc( ) == 3 && idStr::Icmp( args.Argv( 1 ), "jk2-player-rocket" ) == 0 ) {
+		ExportJK2PlayerRocket( args.Argv( 2 ) );
 		return;
 	}
 	if ( args.Argc( ) == 3 && idStr::Icmp( args.Argv( 1 ), "jk2-player-flechette" ) == 0 ) {
@@ -15244,6 +15393,7 @@ void Convert_f( const idCmdArgs &args ) {
 		common->Printf( "q3Convert jk2-player-baton <retail base directory>\n" );
 		common->Printf( "q3Convert jk2-player-repeater <retail base directory>\n" );
 		common->Printf( "q3Convert jk2-player-flechette <retail base directory>\n" );
+		common->Printf( "q3Convert jk2-player-rocket <retail base directory>\n" );
 		common->Printf( "q3Convert jk2-e11-effects <retail base directory>\n" );
 		common->Printf( "q3Convert jk2-turret-effects <retail base directory>\n" );
 		common->Printf( "q3Convert jk2-kyle-presentation <retail base directory>\n" );
