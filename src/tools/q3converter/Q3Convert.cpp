@@ -1439,6 +1439,50 @@ static bool ReadKejimBeamTrain( const bspView_t &bsp, const entityView_t &entiti
 	return runner.beamTrainCount >= 2;
 }
 
+static bool ReadShotSwitch( const bspView_t &bsp, int modelIndex, mapScriptRunner_t &runner ) {
+	bspModel_t	model;
+	bspBrush_t	brush;
+	bspShader_t shader;
+	if ( !bsp.ReadModel( modelIndex, model ) || model.surfaceCount != 0 || model.brushCount != 1 ||
+		 !bsp.ReadBrush( model.firstBrush, brush ) || brush.sideCount != 6 || !bsp.ReadShader( brush.shader, shader ) ||
+		 strcmp( shader.name, "textures/system/shotonlyclip" ) != 0 ||
+		 shader.contents != ( raven::CONTENTS_SHOTCLIP | raven::CONTENTS_TRANSLUCENT ) ) {
+		return false;
+	}
+	int faces = 0;
+	for ( int i = 0; i < brush.sideCount; ++i ) {
+		bspBrushSide_t side;
+		bspPlane_t	   plane;
+		if ( !bsp.ReadBrushSide( brush.firstSide + i, side ) || side.shader != brush.shader ||
+			 !bsp.ReadPlane( side.plane, plane ) ) {
+			return false;
+		}
+		for ( int axis = 0; axis < 3; ++axis ) {
+			const float normal = plane.normal[ axis ];
+			if ( plane.normal[ ( axis + 1 ) % 3 ] != 0 || plane.normal[ ( axis + 2 ) % 3 ] != 0 ) {
+				continue;
+			}
+			if ( normal == 1 && plane.distance == model.maximum[ axis ] ) {
+				faces |= 1 << ( axis * 2 );
+			} else if ( normal == -1 && -plane.distance == model.minimum[ axis ] ) {
+				faces |= 1 << ( axis * 2 + 1 );
+			}
+		}
+	}
+	if ( faces != 63 ) {
+		return false;
+	}
+	for ( int axis = 0; axis < 3; ++axis ) {
+		if ( model.minimum[ axis ] >= model.maximum[ axis ] ) {
+			return false;
+		}
+		runner.origin[ axis ]				 = 0.5f * model.minimum[ axis ] + 0.5f * model.maximum[ axis ];
+		runner.shotSwitchBounds[ 0 ][ axis ] = model.minimum[ axis ] - runner.origin[ axis ];
+		runner.shotSwitchBounds[ 1 ][ axis ] = model.maximum[ axis ] - runner.origin[ axis ];
+	}
+	return true;
+}
+
 static bool BindEncounterActorScript( assetSet_t &assets, const char *path, const char *stem, bool &bound,
 									  idList<unsigned char> &bytes, idFile_Memory &translated, uint64_t &work,
 									  campaignRunners_t &runners ) {
@@ -2882,6 +2926,21 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 			runners.entries.Append( runner );
 			++usableCount;
 			++dangerBlockCount;
+			continue;
+		}
+		if ( usable && index == 189 && sourceModel != NULL && entities.Equal( *sourceModel, "*73" ) ) {
+			const entityString_t *target = entities.Find( index, "target" );
+			float				  health;
+			if ( target == NULL || !entities.Equal( *target, "trig_field2" ) ||
+				 entities.Entity( index )->pairCount != 4 || !entities.Scalar( index, "health", health, found ) ||
+				 !found || health != 1 || !ReadShotSwitch( bsp, 73, runner ) ) {
+				common->Warning( "q3Convert: invalid Base shot-only field switch" );
+				return false;
+			}
+			runner.shotSwitch = true;
+			idStr::Copynz( runner.relayTarget, "trig_field2", sizeof( runner.relayTarget ) );
+			runners.entries.Append( runner );
+			++usableCount;
 			continue;
 		}
 		if ( usable || door || breakable || scriptedMover ) {

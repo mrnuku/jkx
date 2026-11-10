@@ -2525,6 +2525,16 @@ area meshes are outside the current import path.
   isolated Release room on Medium, dispatch spawned guards 1047 through
   1051 and each selected Kyle. The two Hard-only guards stayed absent.
   The normal route through the cutter room remains unqualified.
+  The second force field also has a retail shot-only switch at entity
+  189. The converter validates its six axial planes and invisible
+  `shotonlyclip` material, then emits the same bounds as a one-health
+  native breakable with shot collision. Its first damaging hit dispatches
+  `trig_field2`, and the existing pod-door relay still provides the other
+  route to that field. Release export verified the bounds using the
+  original retail planes. In an isolated test room, Kyle walked through
+  the brush without activating it. Pressing Use had no effect, and a
+  blaster burst dispatched the test relay exactly once. The test used a
+  relocated switch and a stand-in relay receiver.
   The post-crystal trigger now has native one-shot Stormtrooper spawners that
   retain their source positions, facing and difficulty exclusions. The Release
   converter fixture covers the emitted spawn fields. A fresh retail export

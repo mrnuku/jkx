@@ -632,7 +632,9 @@ void idDamagable::Spawn( void ) {
 
 	keepContents = spawnArgs.GetBool( "KeepContents" );
 
-	if ( keepContents ) {
+	if ( spawnArgs.GetBool( "jkx_shot_switch" ) ) {
+		GetPhysics( )->SetContents( CONTENTS_PROJECTILECLIP | CONTENTS_RENDERMODEL );
+	} else if ( keepContents ) {
 		// do nothing, keep the contents from the model
 	} else {
 		GetPhysics()->SetContents( CONTENTS_SOLID );
@@ -995,6 +997,9 @@ idDamagable::Event_BecomeBroken
 ================
 */
 void idDamagable::Event_BecomeBroken( idEntity *activator ) {
+	if ( spawnArgs.GetBool( "jkx_shot_switch" ) ) {
+		return;
+	}
 	BecomeBroken( activator );
 
 // RAVEN BEGIN

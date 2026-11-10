@@ -140,6 +140,8 @@ struct mapScriptRunner_t {
 	int				 fixedBeamDamage;
 	int				 fixedBeamWait;
 	int				 fixedBeamRandom;
+	bool				 shotSwitch;
+	float				 shotSwitchBounds[ 2 ][ 3 ];
 	int					 coolantSteam;
 	bool				 coolantSteamStartOn;
 	float				 coolantSteamAxis[ 9 ];

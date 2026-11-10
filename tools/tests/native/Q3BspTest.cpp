@@ -1309,6 +1309,35 @@ static void TestScriptedCrystalModel( ) {
 		   "crystal pod or alternate callback lost its native binding" );
 }
 
+static void TestShotSwitch( ) {
+	fixture_t					fixture;
+	const idList<unsigned char> bytes = fixture.Build( );
+	bspView_t					bsp;
+	Check( bsp.Open( bytes.Ptr( ), bytes.Num( ) ), "shot switch fixture BSP rejected" );
+	mapScriptRunner_t runner	 = { };
+	runner.sourceEntity			 = 189;
+	runner.shotSwitch			 = true;
+	const float origin[ 3 ]		 = { -640, -828, -28 };
+	const float bounds[ 2 ][ 3 ] = { { -64, -4, -68 }, { 64, 4, 68 } };
+	memcpy( runner.origin, origin, sizeof( origin ) );
+	memcpy( runner.shotSwitchBounds, bounds, sizeof( bounds ) );
+	memcpy( runner.relayTarget, "trig_field2", sizeof( "trig_field2" ) );
+	mapSettings_t settings;
+	settings.jk2Campaign	   = true;
+	settings.scriptRunners	   = &runner;
+	settings.scriptRunnerCount = 1;
+	testFile_t	output;
+	mapReport_t report;
+	Check( WriteCollisionMap( bsp, 0, output, settings, report ), "shot switch map export failed" );
+	output.bytes.Append( 0 );
+	const char *map = reinterpret_cast<const char *>( output.bytes.Ptr( ) );
+	Check( strstr( map, "\"classname\" \"jkx_breakable\"\n\"name\" \"q3_shot_switch_189\"" ) != NULL &&
+			   strstr( map, "\"jkx_shot_switch\" \"1\"\n\"health\" \"1\"\n\"jkx_source_target\" \"trig_field2\"" ) !=
+				   NULL &&
+			   strstr( map, "\"origin\" \"-640 -828 -28\"\n\"mins\" \"-64 -4 -68\"\n\"maxs\" \"64 4 68\"" ) != NULL,
+		   "shot switch lost its exact clip bounds, one-hit health or target" );
+}
+
 static void TestCoolantSteam( ) {
 	fixture_t					fixture;
 	const idList<unsigned char> bytes = fixture.Build( );
@@ -5055,6 +5084,7 @@ int main( int argc, char **argv ) {
 	TestScriptedCrystalModel( );
 	TestFixedTargetBeam( );
 	TestCoolantSteam( );
+	TestShotSwitch( );
 	TestMovingTargetBeam( );
 	TestKejimPostExit( );
 	TestCockpitSpeaker( );
