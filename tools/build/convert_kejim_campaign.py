@@ -65,6 +65,7 @@ PHASES = {
         ("jk2-base-generator", "models/q3convert/jkx_base_generator.lwo"),
         ("jk2-base-bridge-crate", "models/q3convert/jkx_base_bridge_crate.lwo"),
         ("jk2-base-crystal-break", "materials/q3convert/jkx_base_crystal_break.mtr"),
+        ("jk2-post-hall-explosions", "effects/q3convert/jkx_post_hall_ion.fx"),
         ("jk2-base-cutter-machine", "models/q3convert/jkx_base_cutter_machine_used.lwo"),
         ("jk2-base-cinematic-crystal", "models/q3convert/jkx_base_desk_crystal.lwo"),
     ),

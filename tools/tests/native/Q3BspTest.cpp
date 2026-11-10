@@ -1686,6 +1686,22 @@ static void TestBaseCoolantHurt( ) {
 			   strstr( hallTrailMap, "\"fx_trail_pulse\" \"effects/q3convert/jkx_post_hall_trail\"" ) != NULL,
 		   "Post hall trail lost source alias, origin or independent aim point" );
 
+	mapScriptRunner_t hallExplosion = { };
+	hallExplosion.sourceEntity		= 1810;
+	memcpy( hallExplosion.targetName, "hall_floor2", sizeof( "hall_floor2" ) );
+	memcpy( hallExplosion.walkwayExplosion, "effects/q3convert/jkx_post_hall_huge",
+			sizeof( "effects/q3convert/jkx_post_hall_huge" ) );
+	settings.scriptRunners = &hallExplosion;
+	testFile_t explosionOutput;
+	Check( WriteCollisionMap( bsp, 0, explosionOutput, settings, report ), "Post hall explosion export failed" );
+	explosionOutput.bytes.Append( 0 );
+	const char *explosionMap = reinterpret_cast<const char *>( explosionOutput.bytes.Ptr( ) );
+	Check( strstr( explosionMap, "\"name\" \"q3_hall_explosion_1810\"" ) != NULL &&
+			   strstr( explosionMap, "\"jkx_source_targetname\" \"hall_floor2\"\n\"loop\" \"0\"\n"
+									 "\"retriggerOneShot\" \"1\"" ) != NULL &&
+			   strstr( explosionMap, "\"start_on\" \"0\"" ) != NULL && strstr( explosionMap, "def_damage" ) == NULL,
+		   "Post hall explosion lost authored immediate repeat-use or introduced damage" );
+
 	mapScriptRunner_t hint = { };
 	hint.sourceEntity	   = 13;
 	hint.triggerModel	   = 1;
