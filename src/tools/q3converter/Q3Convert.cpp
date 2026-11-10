@@ -2598,7 +2598,12 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 					fileSystem->ReadFile( "models/q3convert/jkx_jan_both_headnod.md5anim", NULL ) > 0;
 				runner.actorKind = crouchReady ? MAP_ACTOR_JAN_CROUCH_READY : MAP_ACTOR_JAN;
 				if ( liftReady ) {
-					runner.actorKind = MAP_ACTOR_JAN_LIFT_READY;
+					runner.actorKind = fileSystem->ReadFile( "def/jkx_jan_armed.def", NULL ) > 0 &&
+											   fileSystem->ReadFile( "def/jkx_shuttle_guards.def", NULL ) > 0 &&
+											   fileSystem->ReadFile(
+												   "models/q3convert/jkx_stormtrooper_ranged_attack.md5anim", NULL ) > 0
+										   ? MAP_ACTOR_JAN_ARMED_READY
+										   : MAP_ACTOR_JAN_LIFT_READY;
 				}
 				++janCount;
 			}
@@ -6989,6 +6994,33 @@ static void ExportJK2JanLift( const char *base ) {
 	common->Warning( "q3Convert: JK2 Jan lift export failed; incomplete owned outputs removed" );
 }
 
+static void ExportJK2JanArmed( ) {
+	const idStr output = "def/jkx_jan_armed.def";
+	if ( fileSystem->ReadFile( "def/jkx_jan_lift.def", NULL ) <= 0 ||
+		 fileSystem->ReadFile( "def/jkx_shuttle_guards.def", NULL ) <= 0 ||
+		 fileSystem->ReadFile( "models/q3convert/jkx_stormtrooper_ranged_attack.md5anim", NULL ) <= 0 ) {
+		common->Warning( "q3Convert: export the Jan lift and shuttle guard bundles before arming Jan" );
+		return;
+	}
+	if ( fileSystem->ReadFile( output, NULL ) >= 0 || fileSystem->ReadFile( output + ".pending", NULL ) >= 0 ) {
+		common->Warning( "q3Convert: JK2 armed Jan declaration already exists" );
+		return;
+	}
+	const char definition[] = "model jkx_jan_armed_model\n{\ninherit jkx_jan_lift_model\n"
+							  "anim ranged_attack models/q3convert/jkx_stormtrooper_ranged_attack.md5anim\n"
+							  "{\nframe 2 ai_attack e11 rhand\n}\n}\n";
+	if ( !PublishGeneratedFile( output, definition, sizeof( definition ) - 1 ) ) {
+		common->Warning( "q3Convert: cannot publish the JK2 armed Jan declaration" );
+		return;
+	}
+	if ( !DeclManager_RegisterFile( output, DECL_ENTITYDEF ) ) {
+		fileSystem->RemoveFileChecked( output );
+		common->Warning( "q3Convert: cannot register the JK2 armed Jan declaration" );
+		return;
+	}
+	common->Printf( "q3Convert: exported the JK2 armed Jan model declaration\n" );
+}
+
 static bool ExportJK2ShuttleGuardVoices( const char *base, idList<idStr> &owned ) {
 	static const char *const clips[]	= { "pain25", "pain50", "pain75", "pain100", "death1", "death2", "death3" };
 	const idStr				 descriptor = "sound/jkx_shuttle_guard.sndshd";
@@ -8957,6 +8989,10 @@ void Convert_f( const idCmdArgs &args ) {
 		ExportJK2JanLift( args.Argv( 2 ) );
 		return;
 	}
+	if ( args.Argc( ) == 2 && idStr::Icmp( args.Argv( 1 ), "jk2-jan-armed" ) == 0 ) {
+		ExportJK2JanArmed( );
+		return;
+	}
 	if ( args.Argc( ) == 3 && idStr::Icmp( args.Argv( 1 ), "jk2-base-lab-miners" ) == 0 ) {
 		ExportJK2LabMiners( args.Argv( 2 ) );
 		return;
@@ -9184,6 +9220,7 @@ void Convert_f( const idCmdArgs &args ) {
 		common->Printf( "q3Convert jk2-base-coolant-steam <retail base directory>\n" );
 		common->Printf( "q3Convert jk2-jan-crouch <retail base directory>\n" );
 		common->Printf( "q3Convert jk2-jan-lift <retail base directory>\n" );
+		common->Printf( "q3Convert jk2-jan-armed\n" );
 		common->Printf( "q3Convert skeletal-clip <retail base directory> <GLM member> <GLA member> <output stem> <clip "
 						"name> [root units/sec]\n" );
 		common->Printf( "q3Convert skeletal-anim <retail base directory> <GLM member> <GLA member> <output stem> "

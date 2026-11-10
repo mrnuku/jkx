@@ -1322,6 +1322,11 @@ bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, cons
 				out.Text( "\"\n\"model\" \"jkx_jan_crouch_model" );
 			} else if ( runner.actorKind == MAP_ACTOR_JAN_LIFT_READY ) {
 				out.Text( "\"\n\"model\" \"jkx_jan_lift_model" );
+			} else if ( runner.actorKind == MAP_ACTOR_JAN_ARMED_READY ) {
+				out.Text( "\"\n\"model\" \"jkx_jan_armed_model\"\n"
+						  "\"jkx_weapon_none\" \"1\"\n\"action_rangedAttack\" \"1\"\n"
+						  "\"action_rangedAttack_anim\" \"ranged_attack\"\n\"action_rangedAttack_rate\" \"0.8\"\n"
+						  "\"action_rangedAttack_overrideLegs\" \"0\"\n\"def_attack_e11\" \"jkx_projectile_e11_guard" );
 			}
 			out.Text( "\"\n\"cinematic\" \"" );
 			out.Text( runner.actorCinematic ? "1\"\n\"passive\" \"1" : "0" );

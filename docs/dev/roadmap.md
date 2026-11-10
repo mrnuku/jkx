@@ -3080,8 +3080,14 @@ and a packed source-grid writer remain open.
   The probe invoked the clip directly without running the lift dialogue.
   The warehouse spawn target now exports source guards 325, 814 and 815
   as one-shot native spawners. Guards 814 and 815 retain their authored
-  anger callbacks. The receiver's `anger_warehouse.ibi` still stops at
-  its `SET_WEAPON` command. The separate `patroling1` booth group also
+  anger callbacks. The receiver's `anger_warehouse.ibi` now translates all
+  49 emitted instructions, including Jan's `SET_WEAPON WP_BLASTER`.
+  `q3Convert jk2-jan-armed` combines the Jan lift and shuttle guard
+  bundles. The generated actor starts unarmed, and the script command
+  attaches the E-11 and enables its native ranged attack. Jan uses the
+  shared humanoid firing clip. A Release probe issued equip twice, then
+  disarm and re-equip in a compiled Post map. The actual alarm sequence
+  and projectile hits remain unqualified. The separate `patroling1` booth group
   remains open. Its `all_clear.ibi` references a voice sample absent from
   the installed PK3s. Combat and uninterrupted traversal remain open.
   The converter now admits the authored NPC-only touch volumes. Post

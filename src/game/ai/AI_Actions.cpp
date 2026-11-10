@@ -302,6 +302,9 @@ idAI::CheckAction_RangedAttack
 ================
 */
 bool idAI::CheckAction_RangedAttack ( rvAIAction* action, int animNum ) {
+	if ( action == &actionRangedAttack && spawnArgs.GetBool( "jkx_weapon_none" ) ) {
+		return false;
+	}
 	if ( !enemy.ent || !enemy.fl.inFov ) {
 		return false;
 	}
