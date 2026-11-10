@@ -1828,6 +1828,162 @@ static const walkwayExplosionSource_t *PostWalkwayExplosion( int index ) {
 	return NULL;
 }
 
+struct firstWalkwayCallback_t {
+	int			sourceEntity;
+	const char *alias;
+	const char *path;
+	int			length;
+	const char *sha256;
+	float		origin[ 3 ];
+};
+
+static const firstWalkwayCallback_t FIRST_WALKWAY_CALLBACKS[] = {
+	{ 12,
+	  "run_kyle_safe",
+	  "scripts/kejim_post/kyle_safe.ibi",
+	  510,
+	  "408778219071c07dca4f582262d4608af7bb9b820f3e434e3707c0aa5b85d2cc",
+	  { 175, 3012, -602 } },
+	{ 315,
+	  "run_explosion_timer",
+	  "scripts/kejim_post/walkway_explosion.ibi",
+	  1006,
+	  "3525cd6ecd1a33ab2f121aeda59b62697662cf18b57f26351e016796ef931680",
+	  { 1380, 2484, -556 } },
+	{ 1789,
+	  "run_hall_fall",
+	  "scripts/kejim_post/hall_fall.ibi",
+	  3606,
+	  "85cfdd45e0ce8479b0388ad34aa78819d346c485e71b8118229eb24df8757cb8",
+	  { 300, 3124, -460 } },
+};
+
+static const firstWalkwayCallback_t *FirstWalkwayCallback( int index ) {
+	for ( const firstWalkwayCallback_t &callback : FIRST_WALKWAY_CALLBACKS ) {
+		if ( index == callback.sourceEntity ) {
+			return &callback;
+		}
+	}
+	return NULL;
+}
+
+static bool FirstWalkwayCallbackIdentity( const firstWalkwayCallback_t &callback, const idList<unsigned char> &bytes ) {
+	if ( bytes.Num( ) != callback.length ) {
+		return false;
+	}
+	unsigned char digest[ idCrypto::SHA256_DIGEST_BYTES ];
+	idCrypto::SHA256( bytes.Ptr( ), size_t( bytes.Num( ) ), digest );
+	const char *hex = "0123456789abcdef";
+	for ( int i = 0; i < int( sizeof( digest ) ); ++i ) {
+		if ( hex[ digest[ i ] >> 4 ] != callback.sha256[ i * 2 ] ||
+			 hex[ digest[ i ] & 15 ] != callback.sha256[ i * 2 + 1 ] ) {
+			return false;
+		}
+	}
+	return true;
+}
+
+static const mapScriptRunner_t *FirstWalkwayReceiver( const campaignRunners_t &runners, int sourceEntity,
+													  const char *alias ) {
+	for ( int i = 0; i < runners.entries.Num( ); ++i ) {
+		const mapScriptRunner_t &entry = runners.entries[ i ];
+		if ( entry.sourceEntity == sourceEntity &&
+			 ( strcmp( entry.targetName, alias ) == 0 || strcmp( entry.scriptTargetName, alias ) == 0 ||
+			   ( entry.triggerModel > 0 && strcmp( entry.relayTarget, alias ) == 0 ) ) ) {
+			return &entry;
+		}
+	}
+	return NULL;
+}
+
+static bool CheckFirstWalkwayClosure( const entityView_t &entities, const campaignRunners_t &runners ) {
+	bool complete = true;
+	// Retail #315's byte 524 uses the singular alias. The real jets were activated by the plural alias at byte 91.
+	// Keep that unmatched source USE explicit and never synthesize a receiver for it.
+	for ( int i = 0; i < entities.Count( ); ++i ) {
+		const char *const aliasKeys[] = { "targetname", "script_targetname", "NPC_targetname" };
+		for ( const char *key : aliasKeys ) {
+			const entityString_t *alias = entities.Find( i, key );
+			if ( alias != NULL && entities.Equal( *alias, "broken_pipe_fx" ) ) {
+				common->Warning( "q3Convert: expected #315 USE at byte 524 to have no retail receiver (found %d)", i );
+				return false;
+			}
+		}
+	}
+	for ( const firstWalkwayCallback_t &callback : FIRST_WALKWAY_CALLBACKS ) {
+		const mapScriptRunner_t *entry = FirstWalkwayReceiver( runners, callback.sourceEntity, callback.alias );
+		if ( entry == NULL || strcmp( entry->sourceScript, callback.path ) != 0 ) {
+			common->Warning( "q3Convert: first walkway missing runner %d '%s'", callback.sourceEntity, callback.alias );
+			complete = false;
+		}
+	}
+
+	struct requiredWalkwayReceiver_t {
+		int			sourceEntity;
+		const char *alias;
+	};
+
+	static const requiredWalkwayReceiver_t required[] = {
+		{ 13, "broken_pipes" },		  { 14, "broken_pipes" },
+		{ 15, "broken_pipes" },		  { 18, "run_hall_fall" },
+		{ 19, "ww_death" },			  { 33, "ww_death" },
+		{ 306, "spawn_squad14" },	  { 316, "run_explosion_timer" },
+		{ 855, "ww1_troop1" },		  { 1552, "fuel_smoke2" },
+		{ 1696, "fuel_pipe_fx" },	  { 1698, "fuel_pipe_fx" },
+		{ 1770, "hall_trail" },		  { 1779, "sound1" },
+		{ 1780, "hall2_chunk1" },	  { 1781, "hall2b" },
+		{ 1782, "broken_hall1" },	  { 1783, "broken_hall1" },
+		{ 1784, "broken_hall1" },	  { 1785, "hall_floor1" },
+		{ 1786, "hall_floor1" },	  { 1788, "hall_fall_cam1" },
+		{ 1805, "hall_floor2" },	  { 1806, "hall_floor3" },
+		{ 1807, "hall_floor4" },	  { 1809, "broken_hall1" },
+		{ 1810, "hall_floor2" },	  { 1811, "hall2_exp1" },
+		{ 1812, "hall2_exp1" },		  { 1813, "hall2_exp1" },
+		{ 1816, "hall_smoke" },		  { 1818, "hall_smoke" },
+		{ 1827, "pipes_explode1" },	  { 1829, "broken_pipes_fx" },
+		{ 1831, "broken_pipes_fx" },  { 1832, "ww_fake_kyle" },
+		{ 1836, "bridge_death_fx1" }, { 1837, "bridge_death_fx2" },
+	};
+	for ( const requiredWalkwayReceiver_t &expected : required ) {
+		if ( FirstWalkwayReceiver( runners, expected.sourceEntity, expected.alias ) == NULL ) {
+			common->Warning( "q3Convert: first walkway missing receiver %d '%s'", expected.sourceEntity,
+							 expected.alias );
+			complete = false;
+		}
+	}
+	for ( const hallRoffBinding_t &binding : HALL_ROFF_BINDINGS ) {
+		if ( binding.frameCount != 160 ) {
+			continue;
+		}
+		const mapScriptRunner_t *mover = FirstWalkwayReceiver( runners, binding.sourceEntity, binding.alias );
+		if ( mover == NULL || !mover->scriptedMover || mover->usableModel != binding.model ||
+			 mover->scriptedRoffs.Num( ) != 1 || mover->scriptedRoffs[ 0 ].frameCount != binding.frameCount ) {
+			common->Warning( "q3Convert: first walkway missing exact motion %d '%s'", binding.sourceEntity,
+							 binding.alias );
+			complete = false;
+		}
+	}
+	const mapScriptRunner_t *trigger  = FirstWalkwayReceiver( runners, 18, "run_hall_fall" );
+	const mapScriptRunner_t *timer	  = FirstWalkwayReceiver( runners, 316, "run_explosion_timer" );
+	const mapScriptRunner_t *camera	  = FirstWalkwayReceiver( runners, 1788, "hall_fall_cam1" );
+	const mapScriptRunner_t *hall2b	  = FirstWalkwayReceiver( runners, 1781, "hall2b" );
+	const mapScriptRunner_t *pipeClip = FirstWalkwayReceiver( runners, 13, "broken_pipes" );
+	const mapScriptRunner_t *pipeJet  = FirstWalkwayReceiver( runners, 1552, "fuel_smoke2" );
+	const mapScriptRunner_t *trail	  = FirstWalkwayReceiver( runners, 1770, "hall_trail" );
+	if ( trigger == NULL || trigger->triggerModel != 8 || trigger->inactive || trigger->wait != -1 ||
+		 trigger->triggerUse || trigger->triggerFacing || trigger->triggerNPCOnly || trigger->triggerAnyActor ||
+		 timer == NULL || timer->triggerModel != 135 || timer->inactive || timer->wait != -1 || timer->triggerUse ||
+		 timer->triggerFacing || timer->triggerNPCOnly || timer->triggerAnyActor || camera == NULL ||
+		 !camera->referenceTag || !camera->cameraTag || hall2b == NULL || !hall2b->walkwayRoffBreak ||
+		 hall2b->scriptedRoffs.Num( ) != 1 || hall2b->scriptedRoffs[ 0 ].frameCount != 60 || pipeClip == NULL ||
+		 pipeClip->toggleActorClipModel != 5 || pipeJet == NULL || pipeJet->fuelPulseDelay != 200 ||
+		 pipeJet->fuelSmoke || trail == NULL || !trail->walkwayTrail || !trail->walkwayTrailVisual ) {
+		common->Warning( "q3Convert: first walkway is missing a touch, camera, joined breakage or timer contract" );
+		return false;
+	}
+	return complete;
+}
+
 static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, uint64_t available, uint64_t &work,
 									const char *sceneStem, const char *baseExitStem, campaignRunners_t &runners ) {
 	entitySettings_t settings;
@@ -1838,6 +1994,7 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 		return false;
 	}
 	work -= entities.Diagnostic( ).references;
+	const bool			  firstWalkwayPost = IsKejimPostExit( entities );
 	idList<unsigned char> bytes;
 	idList<unsigned char> doorSounds;
 	bool				  checkedDoorSounds = false;
@@ -2192,7 +2349,8 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 			 !entities.Scalar( index, "delay", runner.delay, found ) ||
 			 !entities.Scalar( index, "wait", runner.wait, found ) || count < ( emplaced ? 0 : -1 ) ||
 			 count > ( emplaced ? 1000000 : 65536 ) || flags < 0 || flags > 65535 || count != float( int( count ) ) ||
-			 flags != float( int( flags ) ) || runner.delay < 0 || runner.delay > 600 ||
+			 flags != float( int( flags ) ) || runner.delay < 0 ||
+			 runner.delay > ( fuelPulse != NULL ? fuelPulse->delay : 600 ) ||
 			 runner.wait < ( relay || trigger || door ? -600 : 0 ) || runner.wait > 600 ) {
 			common->Warning( "q3Convert: deferred %s entity %d with invalid source fields", relay ? "relay" : "runner",
 							 index );
@@ -5009,6 +5167,17 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 		if ( difficultyRunner ) {
 			runner.excludedSkills = ( int( flags ) & difficultyMask ) >> difficultyShift;
 		}
+		const firstWalkwayCallback_t *walkway = firstWalkwayPost ? FirstWalkwayCallback( index ) : NULL;
+		if ( walkway != NULL &&
+			 ( !difficultyRunner || entities.Entity( index )->pairCount != 4 || flags != 0 || count != 1 ||
+			   runner.wait != 0 || runner.delay != 0 || runner.scriptTargetName[ 0 ] != '\0' ||
+			   strcmp( runner.targetName, walkway->alias ) != 0 || path.Icmp( walkway->path ) != 0 ||
+			   runner.origin[ 0 ] != walkway->origin[ 0 ] || runner.origin[ 1 ] != walkway->origin[ 1 ] ||
+			   runner.origin[ 2 ] != walkway->origin[ 2 ] || !FirstWalkwayCallbackIdentity( *walkway, bytes ) ) ) {
+			common->Warning( "q3Convert: first walkway invalid source runner or callback hash %d '%s'", index,
+							 path.c_str( ) );
+			return false;
+		}
 		const bool checkBigDoor	 = path.Icmp( "scripts/kejim_post/check_bigdoor.ibi" ) == 0;
 		const bool finishBigDoor = path.Icmp( "scripts/kejim_post/finish_checking_door.ibi" ) == 0;
 		if ( checkBigDoor || finishBigDoor ) {
@@ -5220,6 +5389,28 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 			idStr::Copynz( boundary.nextMap, "artus_mine", sizeof( boundary.nextMap ) );
 			runners.entries.Append( boundary );
 			++relayCount;
+		}
+	}
+	if ( firstWalkwayPost ) {
+		if ( CheckFirstWalkwayClosure( entities, runners ) ) {
+			common->Printf( "q3Convert: verified first walkway callbacks and native receivers\n" );
+			common->Printf( "q3Convert: preserved #315 byte 524 broken_pipe_fx as the authored unmatched USE\n" );
+		} else if ( baseExitStem != NULL ) {
+			common->Warning( "q3Convert: incomplete first walkway; refusing to publish linked Kejim Post" );
+			return false;
+		} else {
+			// Standalone diagnostic exports must never present a dead progression trigger.
+			for ( int i = runners.entries.Num( ) - 1; i >= 0; --i ) {
+				const int sourceEntity = runners.entries[ i ].sourceEntity;
+				if ( sourceEntity == 18 || sourceEntity == 316 ) {
+					runners.entries.RemoveIndex( i );
+					--triggerCount;
+				} else if ( FirstWalkwayCallback( sourceEntity ) != NULL ) {
+					runners.entries.RemoveIndex( i );
+					++deferred;
+				}
+			}
+			common->Warning( "q3Convert: standalone Post omits incomplete first walkway activation" );
 		}
 	}
 	int	 crystalPods	 = 0;
