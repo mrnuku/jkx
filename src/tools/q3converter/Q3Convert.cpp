@@ -944,6 +944,8 @@ static const cinematicAudioSource_t *KejimAudioSource( int index ) {
 		  "sound/ambience/doomgiver/doom_interior.wav", "sound/ambience/doomgiver/doom_interior.wav", 10, false },
 		{ 1717, "target_speaker", "cin2_bridgenoise", "-2704 -584 -16", "noise",
 		  "sound/ambience/doomgiver/doom_bridge.wav", "sound/ambience/doomgiver/doom_bridge.wav", 6, false },
+		{ 1779, "target_speaker", "sound1", "672 1616 -504", "noise", "sound/effects/explode10.wav",
+		  "sound/effects/explode10.wav", 4, false },
 		{ 1845, "target_speaker", "exit_force_field", "5024 576 -584", "noise", "sound/movers/doors/forcefield_lp.wav",
 		  "sound/movers/doors/forcefield_lp.wav", 1, false },
 	};
@@ -3313,15 +3315,18 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 				continue;
 			}
 			campaignSoundContext_t soundContext = { assets, sceneStem, runners.sounds };
-			if ( !CollectCampaignAudio( soundContext, cinematicAudio->sample, ICARUS_SOUND_DEFAULT,
-										cinematicAudio->music, runner.cockpitSound ) ) {
+			const bool				globalOneShot = !cinematicAudio->music && cinematicAudio->flags == 4;
+			const icarusSoundMode_t mode		  = globalOneShot ? ICARUS_SOUND_GLOBAL : ICARUS_SOUND_DEFAULT;
+			if ( !CollectCampaignAudio( soundContext, cinematicAudio->sample, mode, cinematicAudio->music,
+										runner.cockpitSound ) ) {
 				common->Warning( "q3Convert: deferred Kejim audio '%s' (missing '%s' or sound budget exhausted)",
 								 cinematicAudio->alias, cinematicAudio->sample );
 				++deferred;
 				continue;
 			}
 			const bool startsLooping  = cinematicAudio->flags == 1;
-			runner.sourceOneShotSpeaker = !cinematicAudio->music && cinematicAudio->flags == 0;
+			runner.sourceOneShotSpeaker = !cinematicAudio->music && ( cinematicAudio->flags == 0 || globalOneShot );
+			runner.sourceSpeakerGlobal	= globalOneShot;
 			runner.cinematicAudio		= !startsLooping && !runner.sourceOneShotSpeaker;
 			runner.cinematicMusic	  = cinematicAudio->music;
 			runner.stageLoopSpeaker	  = startsLooping || cinematicAudio->flags == 2;
@@ -3997,8 +4002,10 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 				usable && index >= 13 && index <= 15 && strcmp( runner.targetName, "broken_pipes" ) == 0;
 			const bool walkwayFloor			   = walkway != NULL && !walkway->replacement;
 			const bool walkwayHall2b		   = breakable && index == 1781 && IsKejimPostExit( entities );
+			const bool walkwayChunk			   = breakable && index == 1780 && IsKejimPostExit( entities ) &&
+												 strcmp( runner.targetName, "hall2_chunk1" ) == 0;
 			const bool activationOnlyBreakable =
-				laserBreakable || walkwaySupport || hallwaySkin || walkwayFloor || walkwayHall2b;
+				laserBreakable || walkwaySupport || hallwaySkin || walkwayFloor || walkwayHall2b || walkwayChunk;
 			const int  breakableFlags =
 				walkwayFloor ? walkway->flags : ( activationOnlyBreakable ? 1 : 32 ); // Raven INVINCIBLE or HEAVY_WEAP.
 			const bool generatorSwitch =
@@ -4360,6 +4367,24 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 					   model.brushCount != ( walkwaySupport ? 2 : 0 ) || entities.Entity( index )->pairCount != 4 ) ) {
 					common->Warning( "q3Convert: invalid Post hall collapse brush %d", index );
 					return false;
+				}
+				if ( walkwayChunk ) {
+					if ( flags != 1 || modelIndex != 411 || model.firstSurface != 14954 || model.surfaceCount != 10 ||
+						 model.firstBrush != 6693 || model.brushCount != 4 ||
+						 entities.Entity( index )->pairCount != 4 ) {
+						common->Warning( "q3Convert: invalid Post hall2_chunk1 source model" );
+						return false;
+					}
+					for ( int brushIndex = 0; brushIndex < model.brushCount; ++brushIndex ) {
+						bspBrush_t	brush;
+						bspShader_t shader;
+						if ( !bsp.ReadBrush( model.firstBrush + brushIndex, brush ) ||
+							 !bsp.ReadShader( brush.shader, shader ) ||
+							 ( shader.contents & raven::CONTENTS_SOLID ) == 0 ) {
+							common->Warning( "q3Convert: invalid Post hall2_chunk1 solid hull %d", brushIndex );
+							return false;
+						}
+					}
 				}
 				float health = activationOnlyBreakable ? 0.0f : 10.0f;
 				if ( runner.delay != 0 || runner.wait != 0 || entities.Find( index, "paintarget" ) != NULL ||
