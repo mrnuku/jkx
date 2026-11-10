@@ -1719,8 +1719,7 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 		const bool coolantHurt = sourceHurt && entities.Equal( *pointName, "c_hurt" );
 		const bool generatorHurt =
 			sourceHurt && entities.Equal( *pointName, "gen_hurt" ) && ( index == 238 || index == 648 || index == 1054 );
-		const bool baseGlass =
-			( index == 296 || index == 302 ) && classname != NULL && entities.Equal( *classname, "func_glass" );
+		const bool sourceGlass	= classname != NULL && entities.Equal( *classname, "func_glass" );
 		const bool baseTripMine = index == 211 && classname != NULL && entities.Equal( *classname, "misc_trip_mine" ) &&
 								  pointName != NULL && entities.Equal( *pointName, "trip1" );
 		const bool mouseSpawner = index == 644 && classname != NULL && entities.Equal( *classname, "NPC_Droid_Mouse" );
@@ -1732,7 +1731,7 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 													: NULL;
 		if ( !relay && !trigger && !usable && !door && !breakable && !bridgeCrate && !generatorModel && !jan &&
 			 !cockpitKyle && !cinematic2Actor && !cinematic3Actor && !shuttleGuard && additionalKey == 0 &&
-			 !baseGlass && !baseTripMine && !baseAmbushGuard && !crystalGuard && !cutterGuard && !sentry &&
+			 !sourceGlass && !baseTripMine && !baseAmbushGuard && !crystalGuard && !cutterGuard && !sentry &&
 			 !fieldRunner && !turretRunner && !podGuard && !coolantGuard && !catwalkGuard && !labMiner &&
 			 !coolantHurt && !generatorHurt && !baseSecurityPanel && !baseSecurityOfficer && !emplaced &&
 			 !ceilingTurret && !refTag && !cameraTrackCorner && !lookPoint && !cockpitSpeaker &&
@@ -2836,20 +2835,18 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 			continue;
 		}
 		runner.inactive = !counter && ( int( flags ) & 128 ) != 0;
-		if ( baseGlass ) {
-			const entityString_t *sourceModel = entities.Find( index, "model" );
-			bspModel_t			  model;
-			const bool			  coolantGlass = index == 296;
-			const int			  glassModel   = coolantGlass ? 115 : 119;
-			const idVec3		  minimum	   = coolantGlass ? idVec3( 704, -660, 16 ) : idVec3( 184, 714, 8 );
-			const idVec3		  maximum	   = coolantGlass ? idVec3( 832, -652, 96 ) : idVec3( 248, 718, 120 );
-			if ( sourceModel == NULL || !entities.Equal( *sourceModel, coolantGlass ? "*115" : "*119" ) ||
-				 !bsp.ReadModel( glassModel, model ) || model.brushCount != 1 ||
-				 model.surfaceCount != ( coolantGlass ? 2 : 6 ) ||
-				 idVec3( model.minimum[ 0 ], model.minimum[ 1 ], model.minimum[ 2 ] ) != minimum ||
-				 idVec3( model.maximum[ 0 ], model.maximum[ 1 ], model.maximum[ 2 ] ) != maximum ||
-				 entities.Entity( index )->pairCount != 2 ) {
-				common->Warning( "q3Convert: deferred Base glass %d (unexpected source model or fields)", index );
+		if ( sourceGlass ) {
+			char	   sourceModel[ 32 ];
+			int		   glassModel;
+			bspModel_t model;
+			if ( entities.Entity( index )->pairCount != 2 ||
+				 !RunnerText( entities, index, "model", sourceModel, sizeof( sourceModel ) ) ||
+				 sourceModel[ 0 ] != '*' ||
+				 !ModelIndex( sourceModel + 1, bsp.RecordCount( LUMP_MODELS ), glassModel ) || glassModel == 0 ||
+				 !bsp.ReadModel( glassModel, model ) || model.brushCount != 1 || model.surfaceCount <= 0 ||
+				 model.surfaceCount > 64 || model.firstSurface < 0 ||
+				 model.firstSurface > bsp.RecordCount( LUMP_SURFACES ) - model.surfaceCount ) {
+				common->Warning( "q3Convert: deferred glass %d (unsupported model or entity fields)", index );
 				continue;
 			}
 			bool authoredMaterial = true;
@@ -2867,7 +2864,7 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 			if ( !authoredMaterial ||
 				 !CollectCampaignSound( "sound/effects/glassbreak1.wav", 0, ICARUS_SOUND_ATTENUATED,
 										runner.breakableSound, &soundContext ) ) {
-				common->Warning( "q3Convert: deferred Base glass %d (missing authored material or sound)", index );
+				common->Warning( "q3Convert: deferred glass %d (unsupported material or missing break sound)", index );
 				continue;
 			}
 			runner.usableModel	   = glassModel;
