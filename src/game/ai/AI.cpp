@@ -759,13 +759,91 @@ void idAI::InitNonPersistentSpawnArgs ( void ) {
 	ignorePlayer = spawnArgs.GetBool( "ignoreplayer" );
 }
 
+// Raven JK2 cg_players.cpp and AI_Stormtrooper.cpp use different retail
+// voice channels. The converter supplies only named, bounded NPC profiles.
+void idAI::BindJKXVoiceProfile( ) {
+	const char *profile = spawnArgs.GetString( "jkx_voice_profile" );
+	if ( profile[ 0 ] == '\0' || gameLocal.world == NULL || gameLocal.isMultiplayer ||
+		 idStr::Icmp( gameLocal.world->spawnArgs.GetString( "jkx_title" ), "jk2" ) != 0 ) {
+		return;
+	}
+	const char *const profiles[] = { "stormtrooper", "stofficer", "stcommander", "imperial", "jan" };
+	bool			  valid		 = false;
+	for ( const char *name : profiles ) {
+		if ( idStr::Cmp( profile, name ) == 0 ) {
+			valid = true;
+			break;
+		}
+	}
+	if ( !valid ) {
+		gameLocal.Warning( "JKX: unknown NPC voice profile '%s' on '%s'", profile, GetName( ) );
+		return;
+	}
+	const idDict *voice = gameLocal.FindEntityDefDict( va( "jkx_voice_%s", profile ), false );
+	if ( voice == NULL ) {
+		return;
+	}
+
+	struct binding_t {
+		const char *cue;
+		const char *key;
+	};
+
+	static const binding_t bindings[] = {
+		{ "pain100", "snd_pain_small" },	   { "pain75", "snd_pain_medium" },		 { "pain50", "snd_pain_large" },
+		{ "pain25", "snd_pain_huge" },		   { "death", "snd_jkx_profile_death" }, { "battle", "snd_jkx_battle" },
+		{ "chase", "snd_jkx_chase" },		   { "cover", "snd_jkx_cover" },		 { "lost", "snd_jkx_lost" },
+		{ "suspicious", "snd_jkx_suspicious" } };
+	for ( const binding_t &binding : bindings ) {
+		const char *sound = voice->GetString( binding.cue );
+		if ( sound[ 0 ] != '\0' ) {
+			spawnArgs.Set( binding.key, sound );
+		}
+	}
+	spawnArgs.SetBool( "jkx_voice_ready", true );
+}
+
+void idAI::PlayJKXCombatVoice( const char *cue ) {
+	if ( !spawnArgs.GetBool( "jkx_voice_ready" ) || aifl.dead || health <= 0 || IsHidden( ) || combat.fl.noChatter ||
+		 spawnArgs.GetBool( "jkx_no_combat_talk" ) || cinematic || gameLocal.inCinematic ||
+		 gameLocal.GetCamera( ) != NULL || gameLocal.world == NULL || team < 0 || team > 31 || IsSpeaking( ) ||
+		 gameLocal.time < spawnArgs.GetInt( "jkx_voice_next" ) ) {
+		return;
+	}
+	const idStr key = idStr( "snd_jkx_" ) + cue;
+	if ( spawnArgs.GetString( key.c_str( ) )[ 0 ] == '\0' ) {
+		return;
+	}
+	const idStr teamKey = va( "jkx_voice_team%d_next", team );
+	if ( gameLocal.time < gameLocal.world->spawnArgs.GetInt( teamKey.c_str( ) ) ) {
+		return;
+	}
+	const int			  emitterIndex = GetSoundEmitter( );
+	const idSoundEmitter *emitter =
+		emitterIndex > 0 ? soundSystem->EmitterForIndex( SOUNDWORLD_GAME, emitterIndex ) : NULL;
+	if ( emitter != NULL && emitter->CurrentlyPlaying( SND_CHANNEL_VOICE ) ) {
+		return;
+	}
+	int length = 0;
+	if ( StartSound( key.c_str( ), SND_CHANNEL_VOICE, SSF_IS_VO, false, &length ) && length > 0 ) {
+		spawnArgs.SetInt( "jkx_voice_next", gameLocal.time + 10000 + gameLocal.random.RandomInt( 5001 ) );
+		gameLocal.world->spawnArgs.SetInt( teamKey.c_str( ), gameLocal.time + Max( 4000, length ) );
+		spawnArgs.SetInt( "jkx_voice_count", spawnArgs.GetInt( "jkx_voice_count" ) + 1 );
+		if ( cvarSystem->GetCVarBool( "developer" ) ) {
+			gameLocal.Printf( "JKX_COMBAT_VOICE %s %s %s %d\n", GetName( ), cue, spawnArgs.GetString( key.c_str( ) ),
+							  length );
+		}
+	}
+}
+
 /*
 =====================
 idAI::Spawn
 =====================
 */
 void idAI::Spawn( void ) {
-// openQ4 BEGIN
+	BindJKXVoiceProfile( );
+	// openQ4 BEGIN
 	liquidCanBreathe	= spawnArgs.GetBool( "canBreatheLiquid", "0" );
 	liquidImmune		= spawnArgs.GetBool( "liquidImmune", "0" );
 	liquidAirTics		= pm_waterAirTics.GetInteger();
@@ -2378,15 +2456,20 @@ void idAI::Killed( idEntity *inflictor, idEntity *attacker, int damage, const id
 			gameLocal.Warning( "JKX_DEATH_ANIMATION_UNAVAILABLE on '%s' (clip '%s')", GetName( ), authoredDeath );
 		}
 	}
+	const bool profileDeath = spawnArgs.GetBool( "jkx_voice_ready" ) && !IsHidden( ) && !cinematic &&
+							  !spawnArgs.MatchPrefix( "lipsync_death" ) &&
+							  StartSound( "snd_jkx_profile_death", SND_CHANNEL_VOICE, SSF_IS_VO, false, NULL );
 	if ( deathAnim != 0 ) {
 		spawnArgs.SetInt( "jkx_death_anim_index", deathAnim );
-		StartSound( "snd_death", SND_CHANNEL_VOICE, 0, false, NULL );
+		if ( !profileDeath ) {
+			StartSound( "snd_death", SND_CHANNEL_VOICE, 0, false, NULL );
+		}
 		physicsObj.SetLinearVelocity( vec3_zero );
 		physicsObj.DisableImpact( );
 	} else if ( g_perfTest_aiNoRagdoll.GetBool( ) ) {
 		if ( spawnArgs.MatchPrefix( "lipsync_death" ) ) {
 			Speak( "lipsync_death", true );
-		} else {
+		} else if ( !profileDeath ) {
 			StartSound( "snd_death", SND_CHANNEL_VOICE, 0, false, NULL );
 		}
 		physicsObj.SetLinearVelocity( vec3_zero );
@@ -2396,7 +2479,7 @@ void idAI::Killed( idEntity *inflictor, idEntity *attacker, int damage, const id
 	} else if ( fl.quickBurn ) {
 		if ( spawnArgs.MatchPrefix( "lipsync_death" ) ) {
 			Speak( "lipsync_death", true );
-		} else {
+		} else if ( !profileDeath ) {
 			StartSound( "snd_death", SND_CHANNEL_VOICE, 0, false, NULL );
 		}
 
@@ -2408,7 +2491,7 @@ void idAI::Killed( idEntity *inflictor, idEntity *attacker, int damage, const id
 		if ( StartRagdoll() ) {
 			if ( spawnArgs.MatchPrefix( "lipsync_death" ) ) {
 				Speak( "lipsync_death", true );
-			} else {
+			} else if ( !profileDeath ) {
 				StartSound( "snd_death", SND_CHANNEL_VOICE, 0, false, NULL );
 			}
 		}
@@ -2417,7 +2500,7 @@ void idAI::Killed( idEntity *inflictor, idEntity *attacker, int damage, const id
 			// lost soul is only case that does not use a ragdoll and has a model_death so get the death sound in here
 			if ( spawnArgs.MatchPrefix( "lipsync_death" ) ) {
 				Speak( "lipsync_death", true );
-			} else {
+			} else if ( !profileDeath ) {
 				StartSound( "snd_death", SND_CHANNEL_VOICE, 0, false, NULL );
 			}
 			renderEntity.shaderParms[ SHADERPARM_TIMEOFFSET ] = -MS2SEC( gameLocal.time );
@@ -2675,7 +2758,10 @@ void idAI::ClearEnemy( bool dead ) {
 	enemy.ent			= NULL;
 	enemy.fl.dead		= dead;	
 	combat.fl.seenEnemyDirectly = false;
-	
+	if ( !dead ) {
+		PlayJKXCombatVoice( "lost" );
+	}
+
 	UpdateHelper ( );
 }
 
@@ -2939,6 +3025,11 @@ bool idAI::SetEnemy( idEntity *newEnemy, bool authored ) {
 	// Allow custom handling of enemy change
 	if ( enemy.ent != oldEnemy ) {
 		OnEnemyChange ( oldEnemy );
+		if ( enemy.ent != NULL ) {
+			PlayJKXCombatVoice( "battle" );
+		} else if ( oldEnemy != NULL ) {
+			PlayJKXCombatVoice( "lost" );
+		}
 		if ( oldEnemy == NULL && enemy.ent != NULL ) {
 			StartJKXActorCallback( *this, "jkx_anger_function" );
 		}
@@ -3824,7 +3915,15 @@ bool idAI::CanPlayChatterSounds( void ) const {
 idAI::UpdateChatter
 =====================
 */
-void idAI::UpdateChatter ( void ) {	
+void idAI::UpdateChatter ( void ) {
+	if ( spawnArgs.GetBool( "jkx_voice_ready" ) && aifl.awake ) {
+		if ( enemy.ent != NULL ) {
+			PlayJKXCombatVoice( move.fl.crouching || IsBehindCover( ) ? "cover" : "chase" );
+		} else if ( combat.fl.aware && !spawnArgs.GetBool( "no_idle_chatter" ) ) {
+			PlayJKXCombatVoice( "suspicious" );
+		}
+	}
+
 	int			chatterRate;
 	const char* chatter;
 
