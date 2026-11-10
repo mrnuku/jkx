@@ -3452,8 +3452,19 @@ and a packed source-grid writer remain open.
   session and reload afterward. A Release Kejim Base smoke removed
   nine NPCs, six attachments and 35 spawners, reported zero remaining
   NPCs, and wrote one zero-light baseline row and one per-light row.
-  The smoke used a fixed diagnostic pose. Full sweeps and rotation
-  with game time frozen remain separate checks.
+  The smoke used a fixed diagnostic pose. The portable
+  `tools/tests/jkx_light_sweep.py` prepares the fixed-camera CFG and checks
+  the run log and CSV together. Use `write-cfg` with the map, output CFG,
+  and `--pose X Y Z PITCH YAW ROLL`. After a quiet, isolated Release launch,
+  use `verify <log> --expect-lights <count>`. The validator requires a
+  preparation receipt, a zero-light baseline and one consecutive frame
+  per unique handle. A Release OpenGL run on the actor-free inline Post
+  scene sampled 704 handles and one baseline. From the fixed exterior
+  view at (-3277, -488.2, 771.2), 529 handles submitted a light. Peak
+  single-light work was 64 interactions and 4,817 shadow triangles.
+  These are per-frame diagnostic counts. Source-light attribution,
+  rotation with frozen game time and grid residency in that same sweep
+  remain separate checks.
   See [retained-light evidence](q3-converter-retained-lights.md).
   Stage-less authored sky cubes now export through bounded JPEG/TGA decoding to
   native Q4 camera cubemaps, with face provenance and explicit fallback/failure
