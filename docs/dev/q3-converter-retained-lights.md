@@ -290,10 +290,19 @@ The native fixture verifies nearest-hit ordering in both directions and
 keeps native props distinct from source-surface self-exclusion. A Release
 refresh temporarily placed a rotated shield LWO and a hidden copy into
 the existing Kejim Post test scene. It indexed the visible model's 113
-triangles once and refreshed all 403 world projectors. Full conversion and
-point-light refresh still trace source geometry. The retail prop coverage,
-adaptive ray spacing, attenuation calibration and matched visual results
-remain open.
+triangles once and refreshed all 403 world projectors.
+
+For retained point lights and spots, append `trim-static-models` after
+the `light-refresh` trimming options, for example `trim-lights 32 64
+trim-static-models`. This adds eligible native LWO placements to the source
+BSP brush trace and requires the same verified MAP/PROC pair. A native fixture
+checks that a nearer prop trims a point-light face while preserving the
+emitter and the extent of escaped faces. A Release refresh with the same
+temporary shield placements indexed 113 triangles, kept all 301 retained
+lights and preserved all other MAP bytes. Full conversion still traces
+source geometry. Native world-triangle parity for retained refresh, retail
+prop coverage, adaptive ray spacing, attenuation calibration and matched
+visual results remain open.
 
 A matched Release conversion of retail Kejim Post used the same source BSP,
 native area reference and projector settings for both exports. Each retained

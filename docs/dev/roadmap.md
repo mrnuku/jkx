@@ -3393,10 +3393,11 @@ and a packed source-grid writer remain open.
   global lit surfaces. Matched surface-on/off captures showed a visible
   response on the held rifle, while most of the view stayed dark. This
   verifies runtime interaction, with map-wide lighting quality still open.
-  Surface refresh can optionally include opaque native static LWO
-  placements in the shared light trace via `trim-static-models`.
-  The first pass is limited to verified MAP/PROC inputs and surface
-  projectors. Full conversion and point-light parity remain open.
+  Surface and retained-light refresh can include opaque native static LWO
+  placements in the shared light trace via `trim-static-models` on verified
+  MAP/PROC inputs. The Release retained-light fixture kept all 301 Kejim
+  lights and preserved the rest of the MAP byte for byte. Full conversion
+  and native world-triangle tracing for retained refresh remain open.
   Both refresh commands now copy the source map's optional script verbatim
   under the candidate name before publishing the MAP. The script can still
   reference the original scene's assets. A Release fixture verified rollback

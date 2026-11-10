@@ -2213,6 +2213,21 @@ static void TestWorldRay( ) {
 				   bounds.trimmed && bounds.radius[ 0 ] == expectedRadii[ i ] &&
 				   bounds.origin[ 0 ] + bounds.center[ 0 ] == light.origin[ 0 ],
 			   "point trim did not preserve the nearer of brush and triangle hits" );
+		idList<staticOccluderTriangle_t> native;
+		staticOccluderTriangle_t		 prop;
+		for ( int vertex = 0; vertex < 3; ++vertex ) {
+			prop.points[ vertex ][ 0 ] = triangleDepths[ i ];
+			prop.points[ vertex ][ 1 ] = face[ vertex ][ 0 ];
+			prop.points[ vertex ][ 2 ] = face[ vertex ][ 1 ];
+		}
+		native.Append( prop );
+		const bool noWorldMaterials[] = { false, false, false };
+		Check( geometryTrace.Build( geometryBsp, noWorldMaterials, 3, geometrySettings, geometryWork, &native ) &&
+				   TrimPointLight( geometryBsp, geometryWorld, light, settings, limits, geometryWork, bounds,
+								   &geometryTrace ) &&
+				   bounds.trimmed && bounds.radius[ 0 ] == expectedRadii[ i ] &&
+				   bounds.origin[ 0 ] + bounds.center[ 0 ] == light.origin[ 0 ] && ( bounds.escapedFaces & 1 ) != 0,
+			   "retained static prop trace did not preserve the nearer blocker, emitter or escaped face" );
 	}
 	light.protectedSource		= true;
 	const uint64_t previousWork = work;
