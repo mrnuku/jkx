@@ -76,7 +76,21 @@ enum mapFloorStationKind_t {
 	MAP_FLOOR_STATION_AMMO
 };
 
+enum mapRackKind_t {
+	MAP_RACK_NONE,
+	MAP_RACK_AMMO,
+	MAP_RACK_GUN
+};
+
+struct mapRackSlot_t {
+	float origin[ 3 ];
+	float axis[ 9 ];
+};
+
 struct mapScriptRunner_t {
+	mapRackKind_t		  rackKind;
+	int					  rackFlags;
+	mapRackSlot_t		  rackSlots[ 4 ];
 	char				  placedSource[ 256 ];
 	char				  placedModel[ 256 ];
 	float				  placedScale[ 3 ];

@@ -119,6 +119,12 @@ public:
 		Text( "\"\n" );
 	}
 
+	bool SkillExclusions( int flags ) {
+		return ( ( flags & 1 ) == 0 || Text( "\"not_easy\" \"1\"\n" ) ) &&
+			   ( ( flags & 2 ) == 0 || Text( "\"not_medium\" \"1\"\n" ) ) &&
+			   ( ( flags & 4 ) == 0 || Text( "\"not_hard\" \"1\"\n" ) );
+	}
+
 	bool JsonString( const entityView_t &entities, const entityString_t &value ) {
 		const char *source = entities.StringData( value );
 		if ( source == NULL ) {
@@ -1636,7 +1642,11 @@ bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, cons
 			out.Text( "\"\n\"q3_source_entity\" \"" );
 			out.Integer( runner.sourceEntity );
 			out.Text( "\"\n\"jkx_source_class\" \"" );
-			out.Text( runner.placedScenery ? "misc_model_static" : "misc_model_breakable" );
+			const bool gun	= runner.rackKind == MAP_RACK_GUN;
+			const bool ammo = runner.rackKind == MAP_RACK_AMMO;
+			out.Text( gun ? "misc_model_gun_rack"
+						  : ( ammo ? "misc_model_ammo_rack"
+								   : ( runner.placedScenery ? "misc_model_static" : "misc_model_breakable" ) ) );
 			out.Text( "\"\n\"jkx_source_model\" \"" );
 			out.Text( runner.placedSource );
 			out.Text( "\"\n\"model\" \"" );
@@ -1647,8 +1657,51 @@ bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, cons
 				out.VectorKey( "mins", runner.placedBounds[ 0 ] );
 				out.VectorKey( "maxs", runner.placedBounds[ 1 ] );
 			}
-			if ( !out.Text( "}\n" ) ) {
+			if ( !out.SkillExclusions( runner.excludedSkills ) || !out.Text( "}\n" ) ) {
 				return false;
+			}
+			if ( gun || ammo ) {
+				const int filled	= ammo && ( runner.rackFlags & 64 ) != 0 ? 1 : 3;
+				const int slotCount = ammo && ( runner.rackFlags & 16 ) != 0 ? 4 : filled;
+				for ( int slot = 0; slot < slotCount; ++slot ) {
+					const bool health = slot == 3;
+					if ( !health && slot >= filled ) {
+						continue;
+					}
+					const bool energy = ammo && !health;
+					for ( int variant = 0; variant < ( energy ? 2 : 1 ); ++variant ) {
+						const int exclusions = runner.excludedSkills | ( energy ? ( variant != 0 ? 3 : 4 ) : 0 );
+						if ( exclusions == 7 ) {
+							continue;
+						}
+						out.Text( "{\n\"classname\" \"" );
+						out.Text( gun ? "jkx_rack_e11"
+									  : ( health ? "jkx_rack_medpac"
+												 : ( variant == 0 ? "jkx_rack_energy" : "jkx_rack_energy_hard" ) ) );
+						out.Text( "\"\n\"name\" \"q3_rack_item_" );
+						out.Integer( runner.sourceEntity );
+						out.Text( "_" );
+						out.Integer( slot );
+						if ( variant != 0 ) {
+							out.Text( "_hard" );
+						}
+						out.Text( "\"\n\"jkx_rack_parent\" \"" );
+						out.Integer( runner.sourceEntity );
+						out.Text( "\"\n\"nodrop\" \"1\"\n\"spin\" \"0\"\n\"respawn\" \"0\"\n\"no_respawn\" \"1\"\n" );
+						const mapRackSlot_t &pose = runner.rackSlots[ slot ];
+						out.VectorKey( "origin", pose.origin );
+						out.Text( "\"rotation\" \"" );
+						for ( int value = 0; value < 9; ++value ) {
+							if ( value != 0 ) {
+								out.Text( " " );
+							}
+							out.Scalar( pose.axis[ value ] );
+						}
+						if ( !out.Text( "\"\n" ) || !out.SkillExclusions( exclusions ) || !out.Text( "}\n" ) ) {
+							return false;
+						}
+					}
+				}
 			}
 			continue;
 		}

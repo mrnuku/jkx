@@ -2385,6 +2385,47 @@ static void TestPlacedModelMap( ) {
 		   "placed model emitted a dangling native asset reference" );
 }
 
+static void TestRackMap( ) {
+	fixture_t			  fixture;
+	idList<unsigned char> bytes = fixture.Build( );
+	bspView_t			  bsp;
+	Check( bsp.Open( bytes.Ptr( ), bytes.Num( ) ), "rack fixture source rejected" );
+	mapScriptRunner_t rack = { };
+	rack.sourceEntity	   = 63;
+	rack.rackKind		   = MAP_RACK_AMMO;
+	rack.rackFlags		   = 16 | 64;
+	rack.excludedSkills	   = 1;
+	memcpy( rack.placedSource, "models/map_objects/kejim/weaponsrung.md3",
+			sizeof( "models/map_objects/kejim/weaponsrung.md3" ) );
+	memcpy( rack.placedModel, "models/q3convert/rack.lwo", sizeof( "models/q3convert/rack.lwo" ) );
+	rack.rackSlots[ 0 ].origin[ 1 ] = -8;
+	rack.rackSlots[ 0 ].origin[ 2 ] = 7;
+	rack.rackSlots[ 3 ].origin[ 2 ] = 24;
+	rack.rackSlots[ 0 ].axis[ 0 ]	= 1;
+	rack.rackSlots[ 0 ].axis[ 4 ]	= 1;
+	rack.rackSlots[ 0 ].axis[ 8 ]	= 1;
+	mapSettings_t settings;
+	settings.jk2Campaign	   = true;
+	settings.scriptRunners	   = &rack;
+	settings.scriptRunnerCount = 1;
+	testFile_t	output;
+	mapReport_t report;
+	Check( WriteCollisionMap( bsp, 0, output, settings, report ), "ammo rack export failed" );
+	output.bytes.Append( 0 );
+	const char *text = reinterpret_cast<const char *>( output.bytes.Ptr( ) );
+	Check( strstr( text, "\"jkx_source_class\" \"misc_model_ammo_rack\"" ) != NULL &&
+			   strstr( text, "\"classname\" \"jkx_rack_energy\"\n\"name\" \"q3_rack_item_63_0\"" ) != NULL &&
+			   strstr( text, "\"classname\" \"jkx_rack_energy_hard\"\n\"name\" \"q3_rack_item_63_0_hard\"" ) != NULL &&
+			   strstr( text, "\"classname\" \"jkx_rack_medpac\"\n\"name\" \"q3_rack_item_63_3\"" ) != NULL &&
+			   strstr( text, "q3_rack_item_63_1" ) == NULL && strstr( text, "q3_rack_item_63_2" ) == NULL,
+		   "no-fill rack must export only the first energy slot and its top-shelf medpac" );
+	Check( strstr( text, "\"origin\" \"0 -8 7\"\n\"rotation\" \"1 0 0 0 1 0 0 0 1\"\n"
+						 "\"not_easy\" \"1\"\n\"not_hard\" \"1\"" ) != NULL &&
+			   strstr( text, "\"origin\" \"0 -8 7\"\n\"rotation\" \"1 0 0 0 1 0 0 0 1\"\n"
+							 "\"not_easy\" \"1\"\n\"not_medium\" \"1\"" ) != NULL,
+		   "rack energy variants must share their native pose and have disjoint skill filters" );
+}
+
 static void TestStructuralMap( ) {
 	fixture_t	   fixture;
 	unsigned char *leaves = fixture.Allocate( LUMP_LEAVES, 2 * 48 );
@@ -6889,6 +6930,7 @@ int main( int argc, char **argv ) {
 	TestCinematic2Audio( );
 	TestCinematicLookPoint( );
 	TestPlacedModelMap( );
+	TestRackMap( );
 	TestStructuralMap( );
 	TestEntities( );
 	TestSourceGrid( );

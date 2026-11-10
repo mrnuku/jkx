@@ -69,6 +69,7 @@ PHASES = {
         ("jk2-post-hall-trail", "effects/q3convert/jkx_post_hall_trail.fx"),
         ("jk2-bacta", "def/jkx_bacta.def"),
         ("jk2-shield-pickups", "def/jkx_shield_pickups.def"),
+        ("jk2-rack-items", "def/jkx_rack_items.def"),
         ("jk2-floor-stations", "def/jkx_floor_stations.def"),
         ("jk2-security-cameras", "def/jkx_security_cameras.def"),
         ("jk2-base-tripmine", "def/jkx_base_tripmine.def"),
