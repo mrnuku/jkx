@@ -118,8 +118,10 @@ and shared work budget constrain the query, and cancelled or exhausted queries
 discard partial results. Native fixtures cover split traversal, nearest-hit
 ordering, sky and clip filtering, tangents, solid starts and cancellation.
 
-This is the world-brush query for offline light-volume trimming. Render
-surfaces, patches and static models still need their own occluder handling.
+The world-brush query supports offline light-volume trimming. The optional
+world-triangle pass also traces opaque source surfaces and tessellated
+patches. With a matching native PROC, refresh can include eligible static
+LWO placements.
 World scene export can opt into point-light trimming by appending
 `trim-points <spacing> <reference depth>` after the retail base directory.
 Both distances are in source units. The converter samples six faces and
@@ -131,7 +133,8 @@ attenuation follows the new radii.
 
 Targeted, protected and zero-contribution lights skip this pass. The log
 records how many point lights changed and how many rays were cast. A failed
-trace aborts scene export. This pass currently considers opaque world brushes.
+trace aborts export. Retained refresh reports the source light and work
+consumed on failure.
 
 In the isolated Windows Release runtime, `trim-points 32 64` on retail
 Kejim Post cast 118,757 rays and trimmed 238 of the 301 retained light
@@ -146,8 +149,8 @@ apex. Any escape or invalid start preserves the original cap. The capped
 volume encloses all sampled hits plus a margin. When all rays meet the
 same BSP plane, the converter can use its normal to fit an oblique cap,
 provided the entire aperture stays within the original depth. Aim, aperture,
-origin and RGB are preserved. World surface projectors can share this cap
-fit. Side-plane trimming and additional occluder types remain open.
+origin and RGB are preserved. World surface projectors share the cap fit.
+The optional native-area pass also trims side planes using the matching PROC.
 
 In the isolated Windows Release runtime, retail Kejim Post with
 `trim-spots 32 64` cast 1,878 rays and trimmed 17 of 22 spotlights,
@@ -155,6 +158,24 @@ including two oblique caps. A comparison of all 301 retained light entities
 found changes only in the cap keys of those 17 spotlights.
 `dmap shadowOpt 1` completed without leaks. Rendered cap appearance and
 frame time remain unmeasured.
+
+### Kejim refresh at the historical ray settings
+
+First export a surface-lit scene with `surface-lights` and compile it with
+`dmap savePath shadowOpt 1`. Use distinct output stems under the isolated
+profile. The retained refresh preserves source light identities and the
+surface refresh requires the matching projector IDs already in the map.
+
+```text
+q3Convert light-refresh <retail BSP> <compiled seed> <retained candidate> trim-lights 8 64 trim-world-triangles <retail base> trim-static-models
+q3Convert surface-refresh <retail BSP> <compiled seed> <surface candidate> <retail base> trim-depth 8 64 trim-area-sides trim-world-triangles trim-static-models refresh-movers
+```
+
+Quote paths containing spaces. `refresh-movers` uses the verified Kejim Post
+exit-ramp binding. When combining passes, provide a matching PROC for the
+input to any pass that traces native geometry. Compile the final candidate
+again to regenerate its shadow data. A native light grid baked for an older
+light layout is unsuitable for the refreshed scene.
 
 ## Jan's Kejim Post actor
 
