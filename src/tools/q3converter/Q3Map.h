@@ -77,6 +77,13 @@ enum mapFloorStationKind_t {
 };
 
 struct mapScriptRunner_t {
+	char				  placedSource[ 256 ];
+	char				  placedModel[ 256 ];
+	float				  placedScale[ 3 ];
+	float				  placedAngles[ 3 ];
+	float				  placedBounds[ 2 ][ 3 ];
+	bool				  placedSolid;
+	bool				  placedScenery;
 	bool				  securityCamera;
 	bool				  linearAimTrain;
 	int					  securityFlags;
