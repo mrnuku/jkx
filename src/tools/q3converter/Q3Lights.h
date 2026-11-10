@@ -91,6 +91,7 @@ struct lightProjector_t {
 struct mapSurfaceLight_t {
 	int				 sourceSurface;
 	int				 boundMoverEntity = -1;
+	bool			 scopedToOwner	  = false;
 	float			 origin[ 3 ];
 	lightProjector_t projector;
 	float			 color[ 3 ];

@@ -916,6 +916,44 @@ static void TestBaseCoolantHurt( ) {
 			   surfaceEnd + 2 - surfaceBegin == surfaceOnly.bytes.Num( ) &&
 			   memcmp( surfaceBegin, surfaceOnly.bytes.Ptr( ), surfaceOnly.bytes.Num( ) ) == 0,
 		   "standalone bound projector bytes differ from full map" );
+	// Two instances of one inline source model need distinct names and ramps.
+	mapScriptRunner_t emitters[ 2 ]	 = { mover, mover };
+	emitters[ 0 ].sourceEntity		 = 12;
+	emitters[ 1 ].sourceEntity		 = 13;
+	emitters[ 0 ].origin[ 0 ]		 = 20;
+	emitters[ 1 ].origin[ 0 ]		 = 40;
+	mapSurfaceLight_t instances[ 2 ] = { };
+	for ( int i = 0; i < 2; ++i ) {
+		instances[ i ].sourceSurface		 = 14;
+		instances[ i ].scopedToOwner		 = true;
+		instances[ i ].origin[ 0 ]			 = 2;
+		instances[ i ].projector.origin[ 0 ] = -4;
+		Check( PlaceBoundSurfaceLight( instances[ i ], emitters[ i ].sourceEntity, emitters[ i ].origin ),
+			   "place repeated inline emitter" );
+	}
+	mapSettings_t instanceSettings	   = settings;
+	instanceSettings.scriptRunners	   = emitters;
+	instanceSettings.scriptRunnerCount = 2;
+	instanceSettings.surfaceLights	   = instances;
+	instanceSettings.surfaceLightCount = 2;
+	testFile_t instanceEntities;
+	testFile_t instanceMaterials;
+	Check( WriteSurfaceMapLights( instanceEntities, instanceSettings, report ) &&
+			   WriteSurfaceLightMaterials( instanceMaterials, instanceSettings, report ),
+		   "serialize repeated inline emitter entities and material declarations" );
+	instanceEntities.bytes.Append( 0 );
+	instanceMaterials.bytes.Append( 0 );
+	const char *instanceMap	 = reinterpret_cast<const char *>( instanceEntities.bytes.Ptr( ) );
+	const char *instanceDecl = reinterpret_cast<const char *>( instanceMaterials.bytes.Ptr( ) );
+	Check( strstr( instanceMap, "\"name\" \"q3_surface_light_14_owner_12\"" ) != NULL &&
+			   strstr( instanceMap, "\"name\" \"q3_surface_light_14_owner_13\"" ) != NULL &&
+			   strstr( instanceMap, "\"bind\" \"q3_mover_12\"\n\"noPrelight\" \"1\"\n\"origin\" \"22 576 -648\"" ) !=
+				   NULL &&
+			   strstr( instanceMap, "\"bind\" \"q3_mover_13\"\n\"noPrelight\" \"1\"\n\"origin\" \"42 576 -648\"" ) !=
+				   NULL &&
+			   strstr( instanceDecl, "jkx_surface_light_14_owner_12_xy.tga" ) != NULL &&
+			   strstr( instanceDecl, "jkx_surface_light_14_owner_13_z.tga" ) != NULL,
+		   "repeated emitter instance lost identity, bind, position or attenuation" );
 	mapSurfaceLight_t rampPair[ 2 ]		 = { light, light };
 	rampPair[ 1 ].sourceSurface			 = 13420;
 	mapSettings_t refreshedSettings		 = settings;

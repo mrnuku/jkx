@@ -5499,7 +5499,10 @@ static bool WriteSurfaceRamp( idFile &file, const mapSurfaceLight_t &light, bool
 
 static bool ExportSurfaceRamps( const char *stem, const mapSurfaceLight_t &light, const bspSettings_t &limits,
 								idList<idStr> &owned, uint64_t &output, uint64_t &imageWork ) {
-	const idStr prefix = idStr( "lights/jkx/" ) + stem + va( "/jkx_surface_light_%d", light.sourceSurface );
+	idStr prefix = idStr( "lights/jkx/" ) + stem + va( "/jkx_surface_light_%d", light.sourceSurface );
+	if ( light.scopedToOwner ) {
+		prefix += va( "_owner_%d", light.boundMoverEntity );
+	}
 	for ( int i = 0; i < 2; ++i ) {
 		const uint64_t pixels = i == 0 ? 256 * 256 : 256;
 		const uint64_t bytes  = pixels * 3 + 18;
@@ -5758,6 +5761,13 @@ static bool CollectNativeStaticOccluders( const idMapFile &map, const bspSetting
 		}
 	}
 	return true;
+}
+
+static bool IsInlineSurfaceEmitter( const mapScriptRunner_t &runner ) {
+	// Only the campaign branch which exports q3_mover_<source> from an
+	// inline BSP model provides the native bind and source-local geometry.
+	return runner.sourceEntity > 0 && runner.usableModel > 0 && runner.scriptedMover && !runner.slidingDoor &&
+		   runner.scriptedModel[ 0 ] == '\0' && runner.alternateModel[ 0 ] == '\0';
 }
 
 static bool HasPlayerBryarSceneBundle( );
@@ -6157,13 +6167,21 @@ static void ExportLitScene( const bspView_t &bsp, const unsigned char *bytes, in
 			}
 		}
 	}
-	for ( int pass = 0; success && emitSurfaces && pass < ( exitRamp != NULL ? 2 : 1 ); ++pass ) {
-		const bool bound		= pass == 1;
+	const int ownerCount = refreshMap != NULL ? int( exitRamp != NULL ) : campaign.entries.Num( );
+	for ( int pass = 0; success && emitSurfaces && pass <= ownerCount; ++pass ) {
+		const bool				 bound = pass != 0;
+		const mapScriptRunner_t *owner =
+			!bound ? NULL : ( refreshMap != NULL ? exitRamp : &campaign.entries[ pass - 1 ] );
+		if ( bound && ( owner == NULL || !IsInlineSurfaceEmitter( *owner ) ) ) {
+			continue;
+		}
+		const bool legacyRamp	= bound && owner == exitRamp;
 		bspModel_t emitterModel = model;
-		if ( bound && ( !bsp.ReadModel( exitRamp->usableModel, emitterModel ) || emitterModel.firstSurface != 13409 ||
-						emitterModel.surfaceCount != 18 || exitRamp->origin[ 0 ] != 5288 ||
-						exitRamp->origin[ 1 ] != 576 || exitRamp->origin[ 2 ] != -648 ) ) {
-			common->Warning( "q3Convert: unverified Kejim exit ramp emitter geometry" );
+		if ( bound && ( !bsp.ReadModel( owner->usableModel, emitterModel ) ||
+						( legacyRamp && ( emitterModel.firstSurface != 13409 || emitterModel.surfaceCount != 18 ||
+										  owner->origin[ 0 ] != 5288 || owner->origin[ 1 ] != 576 ||
+										  owner->origin[ 2 ] != -648 ) ) ) ) {
+			common->Warning( "q3Convert: unverified inline emitter owner %d", owner->sourceEntity );
 			success = false;
 			break;
 		}
@@ -6175,6 +6193,15 @@ static void ExportLitScene( const bspView_t &bsp, const unsigned char *bytes, in
 			}
 			--remainingWork;
 			if ( surface.type == 4 || used[ surface.shader ] != 1 || emissions[ surface.shader ].intensity == 0 ) {
+				continue;
+			}
+			bspShader_t emitterShader;
+			if ( !bsp.ReadShader( surface.shader, emitterShader ) ) {
+				success = false;
+				break;
+			}
+			if ( ( emitterShader.surfaceFlags & raven::SURF_NODRAW ) != 0 ||
+				 ( surface.type != 2 && surface.indexCount == 0 ) ) {
 				continue;
 			}
 			const uint64_t	   held = baseHeld + PathMemory( owned ) + nameStorage + keyStorage +
@@ -6208,16 +6235,18 @@ static void ExportLitScene( const bspView_t &bsp, const unsigned char *bytes, in
 				break;
 			}
 			if ( bound ) {
-				bspShader_t shader;
-				if ( ( mesh.sourceSurface != 13414 && mesh.sourceSurface != 13420 ) ||
-					 !bsp.ReadShader( mesh.source.shader, shader ) ||
-					 strcmp( shader.name, "textures/impdetention/light_white" ) != 0 ||
-					 !PlaceBoundSurfaceLight( light, exitRamp->sourceEntity, exitRamp->origin ) ) {
-					common->Warning( "q3Convert: unverified bound surface emitter %d", mesh.sourceSurface );
+				if ( ( legacyRamp && ( ( mesh.sourceSurface != 13414 && mesh.sourceSurface != 13420 ) ||
+									   strcmp( emitterShader.name, "textures/impdetention/light_white" ) != 0 ) ) ||
+					 !PlaceBoundSurfaceLight( light, owner->sourceEntity, owner->origin ) ) {
+					common->Warning( "q3Convert: unverified bound surface emitter %d on owner %d", mesh.sourceSurface,
+									 owner->sourceEntity );
 					success = false;
 					break;
 				}
-				++boundSurfaceCount;
+				light.scopedToOwner = !legacyRamp;
+				if ( legacyRamp ) {
+					++boundSurfaceCount;
+				}
 			}
 			if ( !bound && spotTrim != NULL ) {
 				projectorTrim_t trim;
