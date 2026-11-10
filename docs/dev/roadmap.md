@@ -3123,6 +3123,16 @@ and a packed source-grid writer remain open.
   only when the declaration and all three clips exist. Release exported
   the clips at their authored 20 FPS and ran each to completion on Jan
   in a compiled Post scene with a diagnostic model override.
+  A fresh retail Post export selected the booth model directly, linked
+  `jan_busy` and both booth callbacks, and compiled a classic PROC and
+  `aas32`. In the integrated Release probe, runner 319 started after
+  placing Jan by `outside_elevator`. Native navigation could not start
+  a route from area 4273 to `control_booth1`, so the booth interaction
+  never armed. This profile lacked the booth officer assets, and the
+  probe did not establish the route's prior door state. The retail
+  `need_jan` callback still needs tagged actor placement. The later
+  follow sequence also needs the seven `block_jan` bot-clip brushes and
+  Jan's self-targeted stop goal.
   The probe invoked the clip directly without running the lift dialogue.
   The warehouse spawn target now exports source guards 325, 814 and 815
   as one-shot native spawners. Guards 814 and 815 retain their authored
