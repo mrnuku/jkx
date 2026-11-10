@@ -195,7 +195,7 @@ struct mapScriptRunner_t {
 	bool				 canonicalCoreShield;
 	bool				 moverUseCallback;
 	int					 numericParmCount;
-	int					 numericParms[ 3 ];
+	int					  numericParms[ 4 ];
 	idList<roffClip_t> scriptedRoffs;
 	bool			   cinematicCrystal;
 	float			   cinematicCrystalYaw;

@@ -1421,6 +1421,17 @@ static void TestBaseCoolantHurt( ) {
 			   strstr( twoGoalMap, "\"jkx_source_parm3\" \"2000\"" ) != NULL,
 		   "two-goal reinforcement lost its second goal or authored delay" );
 
+	memcpy( parameterGuard.actorThirdNavParameter, "investigate_upper2", sizeof( "investigate_upper2" ) );
+	parameterGuard.numericParmCount	 = 4;
+	parameterGuard.numericParms[ 3 ] = 4000;
+	testFile_t threeGoalOutput;
+	Check( WriteCollisionMap( bsp, 0, threeGoalOutput, settings, report ), "three-goal patrol export failed" );
+	threeGoalOutput.bytes.Append( 0 );
+	const char *threeGoalMap = reinterpret_cast<const char *>( threeGoalOutput.bytes.Ptr( ) );
+	Check( strstr( threeGoalMap, "\"jkx_source_parm3\" \"investigate_upper2\"" ) != NULL &&
+			   strstr( threeGoalMap, "\"jkx_source_parm4\" \"4000\"" ) != NULL,
+		   "three-goal patrol lost its final goal or fourth parameter" );
+	parameterGuard.actorThirdNavParameter[ 0 ]	= '\0';
 	parameterGuard.actorSecondNavParameter[ 0 ] = '\0';
 	parameterGuard.excludedSkills				= 3;
 	parameterGuard.numericParmCount				= 2;
