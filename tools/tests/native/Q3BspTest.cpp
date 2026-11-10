@@ -821,6 +821,7 @@ static void TestBaseCoolantHurt( ) {
 	mover.origin[ 1 ]			= 576;
 	mover.origin[ 2 ]			= -648;
 	mover.doorSoundSet			= true;
+	mover.doorDamage			= 25;
 	memcpy( mover.doorSounds[ 0 ], "sound/fixture/start", sizeof( "sound/fixture/start" ) );
 	memcpy( mover.doorSounds[ 1 ], "sound/fixture/loop", sizeof( "sound/fixture/loop" ) );
 	memcpy( mover.doorSounds[ 2 ], "sound/fixture/stop", sizeof( "sound/fixture/stop" ) );
@@ -847,6 +848,8 @@ static void TestBaseCoolantHurt( ) {
 	Check( WriteCollisionMap( bsp, 0, boundOutput, settings, report ), "bound surface projector export failed" );
 	boundOutput.bytes.Append( 0 );
 	const char *boundMap = reinterpret_cast<const char *>( boundOutput.bytes.Ptr( ) );
+	Check( strstr( boundMap, "\"damage\" \"25\"\n\"def_jkx_crush\" \"jkx_damage_tower_crush\"" ) != NULL,
+		   "scripted tower mover lost its authored crush damage" );
 	Check( strstr( boundMap, "\"snd_jkx_move_start\" \"sound/fixture/start\"\n"
 							 "\"snd_move\" \"sound/fixture/loop\"\n\"snd_stopped\" \"sound/fixture/stop\"" ) != NULL,
 		   "scripted mover lost its start, loop or stop sound" );

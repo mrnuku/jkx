@@ -1766,6 +1766,11 @@ bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, cons
 					out.Text( "\"\n" );
 				}
 				out.Text( "\"jkx_scripted_mover\" \"1" );
+				if ( runner.doorDamage > 0.0f ) {
+					out.Text( "\"\n\"damage\" \"" );
+					out.Scalar( runner.doorDamage );
+					out.Text( "\"\n\"def_jkx_crush\" \"jkx_damage_tower_crush" );
+				}
 				if ( runner.doorSoundSet ) {
 					const char *const keys[] = { "snd_jkx_move_start", "snd_move", "snd_stopped" };
 					for ( int cue = 0; cue < 3; ++cue ) {
