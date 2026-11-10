@@ -21,6 +21,10 @@ protected:
 	virtual fireProfile_t FireProfile( bool alternate ) const;
 	virtual void ProcessTrigger( bool alternate );
 
+	virtual void ReleaseTrigger( ) {
+		CancelTrigger( );
+	}
+
 	virtual void CancelTrigger( ) {
 	}
 
