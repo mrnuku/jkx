@@ -1069,6 +1069,7 @@ static void TestBaseCoolantHurt( ) {
 	parameterGuard.numericParms[ 1 ] = 0;
 	memcpy( parameterGuard.actorSpawnDef, "jkx_stormtrooper", sizeof( "jkx_stormtrooper" ) );
 	memcpy( parameterGuard.actorNavParameter, "investigate_upper", sizeof( "investigate_upper" ) );
+	memcpy( parameterGuard.relayTarget, "test_death_counter", sizeof( "test_death_counter" ) );
 	settings.scriptRunners = &parameterGuard;
 	testFile_t parameterOutput;
 	Check( WriteCollisionMap( bsp, 0, parameterOutput, settings, report ), "parameter guard export failed" );
@@ -1076,8 +1077,9 @@ static void TestBaseCoolantHurt( ) {
 	const char *parameterMap = reinterpret_cast<const char *>( parameterOutput.bytes.Ptr( ) );
 	Check( strstr( parameterMap, "\"jkx_source_parm1\" \"investigate_upper\"" ) != NULL &&
 			   strstr( parameterMap, "\"jkx_source_parm2\" \"0\"" ) != NULL &&
+			   strstr( parameterMap, "\"jkx_source_death_target\" \"test_death_counter\"" ) != NULL &&
 			   strstr( parameterMap, "\"jkx_actor_use_function\"" ) == NULL,
-		   "actor spawn without use callback lost its nav or explicit zero wait parameter" );
+		   "actor spawn without use callback lost its nav, explicit zero wait, or death target" );
 
 	mapScriptRunner_t labMiner = { };
 	labMiner.sourceEntity	   = 210;

@@ -3213,6 +3213,13 @@ and a packed source-grid writer remain open.
   nearest-combat-point preference to valid native cover candidates.
   The retail Post navigation bake has no tactical cover features, so
   encounter movement and cover behavior still need runtime qualification.
+  The seven-kill tower encounter has two retail counters on `st_death`,
+  for Jan's reaction at two kills and the door sequence at seven. Native
+  combat spawners now forward the death target to their actors, so a
+  single native death can reach both counters. A sealed Release fixture
+  verified `2/7` to `1/6` on death and no second decrement after a
+  duplicate kill. The seven retail donor actors and the door sequence
+  still require their authored callbacks.
   The spawn-to-switch route depends on the tower elevator (source 378)
   and the upper pedestal (86). The converter now validates both retail
   models and exports them as solid native scripted movers, linked to the
