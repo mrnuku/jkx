@@ -1588,6 +1588,23 @@ bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, cons
 			}
 			continue;
 		}
+		if ( runner.shotSwitch ) {
+			out.Text( "{\n\"classname\" \"jkx_breakable\"\n\"name\" \"q3_shot_switch_" );
+			out.Integer( runner.sourceEntity );
+			out.Text( "\"\n\"q3_source_entity\" \"" );
+			out.Integer( runner.sourceEntity );
+			out.Text( "\"\n\"jkx_breakable\" \"1\"\n\"jkx_shot_switch\" \"1\"\n\"health\" \"1\"\n"
+					  "\"jkx_source_target\" \"" );
+			out.Text( runner.relayTarget );
+			out.Text( "\"\n" );
+			out.VectorKey( "origin", runner.origin );
+			out.VectorKey( "mins", runner.shotSwitchBounds[ 0 ] );
+			out.VectorKey( "maxs", runner.shotSwitchBounds[ 1 ] );
+			if ( !out.Text( "}\n" ) ) {
+				return false;
+			}
+			continue;
+		}
 		if ( runner.breakableModel[ 0 ] != '\0' ) {
 			out.Text( "{\n\"classname\" \"jkx_breakable\"\n\"name\" \"q3_breakable_" );
 			out.Integer( runner.sourceEntity );
