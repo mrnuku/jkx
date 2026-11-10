@@ -396,11 +396,40 @@ Grid preload was requested, but the logs do not establish that the pack loaded.
 The first process aborted during area 10 warm-up with the Windows
 `OPENQ4_ABORT` status. The same pose completed in the second process, which
 covered areas 10–14. No matching crash dump identified the abort site.
-The engine timings span those two processes. A complete single-session
-baseline and external presentation timings remain unqualified.
+The engine timings in that table span those two processes.
 
 A separate Release startup probe confirmed packed grid loading for
 `maps/q3convert/q3_kejim_inline_world` with settings hash `0x83a8f076`,
 45/45 chunks and 15/15 resident areas. That probe did not measure frame times.
 Use `--require-grid` when generating the sweep CFG and reading its log to
 require the same map-specific preload evidence in the timing process.
+
+A later windowed Release OpenGL run completed all 15 poses in one process
+with the same AA and shadow settings. The timing log verified packed grid
+loading and 15/15 resident areas. Each pose again has 128 consecutive
+engine CPU samples after a 120-frame warm-up.
+
+| Area | Mean CPU ms | P95 ms | P99 ms | Visible lights |
+| ---: | ---: | ---: | ---: | ---: |
+| 0 | 1.87 | 2.07 | 2.21 | 87 |
+| 1 | 2.62 | 2.73 | 2.75 | 2 |
+| 2 | 1.29 | 1.34 | 1.36 | 0 |
+| 3 | 5.73 | 7.01 | 7.11 | 47 |
+| 4 | 13.28 | 15.42 | 15.51 | 70 |
+| 5 | 3.28 | 3.50 | 3.62 | 16 |
+| 6 | 3.10 | 3.16 | 3.20 | 24 |
+| 7 | 6.78 | 7.09 | 7.27 | 29 |
+| 8 | 11.33 | 12.94 | 13.76 | 11 |
+| 9 | 4.70 | 4.82 | 4.85 | 13 |
+| 10 | 20.15 | 21.88 | 22.02 | 52 |
+| 11 | 13.93 | 14.91 | 15.11 | 67 |
+| 12 | 1.34 | 1.43 | 1.44 | 0 |
+| 13 | 11.04 | 11.64 | 11.80 | 21 |
+| 14 | 2.04 | 2.16 | 2.18 | 1 |
+
+The mean CPU frame time exceeded the 8.33 ms budget in areas 4, 8, 10,
+11 and 13. Area 10 was slowest at 49.6 CPU-derived FPS. PresentMon 2.5.1
+issued a privilege warning and produced no CSV for the isolated process,
+so displayed frame rate and GPU-active time remain unqualified. The local
+timing log SHA-256 is
+`6a21c2466cc2948b6f119bc500666b89f20980bfd544461a602bdffdb7b7d050`.
