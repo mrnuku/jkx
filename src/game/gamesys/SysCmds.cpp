@@ -897,7 +897,7 @@ static bool GiveJK2Category( idPlayer &player, const char *name ) {
 				continue;
 			}
 			if ( weapons ) {
-				player.inventory.weapons |= BIT( slot );
+				player.inventory.weapons |= 1u << slot;
 			}
 			const char *ammoClass = weapon->dict.GetString( "ammoType" );
 			if ( ammo && ammoClass[ 0 ] != '\0' && idStr::Icmp( ammoClass, "ammo_none" ) != 0 ) {
