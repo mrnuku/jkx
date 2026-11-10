@@ -2543,6 +2543,15 @@ area meshes are outside the current import path.
   absent, and the field stayed in its new state after firing stopped.
   The run used diagnostic positioning and weapon provisioning. The
   uninterrupted approach from mission start remains open.
+  The mouse-station switch at source entity 81 now exports with its
+  original `poot1` alias and player Use behavior. It dispatches
+  `mousie1` when hidden so the authored runner can show the alternate
+  switch, open the mouse door, and reset all three after six seconds.
+  The full retail Release map compiled with `shadowOpt 1`. Diagnostic
+  activation swapped the switches, raised door 242 by 24 units, and
+  restored both switches and the door. From the attempted player pose,
+  the Use trace hit world geometry before the narrow switch collision.
+  Normal player Use at this station remains unqualified.
   The post-crystal trigger now has native one-shot Stormtrooper spawners that
   retain their source positions, facing and difficulty exclusions. The Release
   converter fixture covers the emitted spawn fields. A fresh retail export
