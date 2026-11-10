@@ -11340,6 +11340,107 @@ static bool BuildRetainedLightTrace( const idStr &inputBase, const bspView_t &bs
 	return true;
 }
 
+static void MakeLightOverlapVariant( const idCmdArgs &args ) {
+	const char *inputStem  = args.Argv( 2 );
+	const char *outputStem = args.Argv( 3 );
+	const char *countText  = args.Argv( 4 );
+	char	   *end		   = NULL;
+	const long	count	   = strtol( countText, &end, 10 );
+	const char *shadowMode = args.Argv( 5 );
+	const char *fraction   = args.Argv( 6 );
+	const char *radius	   = NULL;
+	if ( idStr::Cmp( fraction, "1" ) == 0 ) {
+		radius = "1024";
+	} else if ( idStr::Cmp( fraction, "1/3" ) == 0 ) {
+		radius = "341.333333";
+	} else if ( idStr::Cmp( fraction, "1/2" ) == 0 ) {
+		radius = "512";
+	} else if ( idStr::Cmp( fraction, "2/3" ) == 0 ) {
+		radius = "682.666667";
+	}
+	if ( !idGameDirPolicy::IsPortableSegment( inputStem ) || !idGameDirPolicy::IsPortableSegment( outputStem ) ||
+		 strchr( inputStem, '.' ) != NULL || strchr( outputStem, '.' ) != NULL || strlen( inputStem ) > 100 ||
+		 strlen( outputStem ) > 100 || idStr::Icmp( inputStem, outputStem ) == 0 || countText == end || *end != '\0' ||
+		 count < 0 || count > 25 || radius == NULL ||
+		 ( idStr::Cmp( shadowMode, "on" ) != 0 && idStr::Cmp( shadowMode, "off" ) != 0 ) ) {
+		common->Warning( "q3Convert: invalid light-overlap variant settings" );
+		return;
+	}
+	const idStr input	   = idStr( "maps/q3convert/" ) + inputStem + ".map";
+	const idStr output	   = idStr( "maps/q3convert/" ) + outputStem + ".map";
+	const int	inputBytes = fileSystem->ReadFile( input, NULL );
+	if ( inputBytes <= 0 || inputBytes > 32 * 1024 * 1024 || GridPathExists( output ) ||
+		 GridPathExists( output + ".pending" ) ) {
+		common->Warning( "q3Convert: light-overlap input missing or too large, or output already exists" );
+		return;
+	}
+	idMapFile map;
+	if ( GridPathExists( input + Lexer::sCompiledFileSuffix ) || !map.Parse( input, true, false, false ) ||
+		 map.GetNumEntities( ) == 0 ||
+		 idStr::Icmp( map.GetEntity( 0 )->epairs.GetString( "classname" ), "worldspawn" ) != 0 ) {
+		common->Warning( "q3Convert: light-overlap requires a native text MAP with worldspawn" );
+		return;
+	}
+	map.RemoveEntities( "light" );
+	map.RemoveEntities( "info_player_start" );
+	idDict	   &world			= map.GetEntity( 0 )->epairs;
+	const idStr spawnOrigin		= world.GetString( "q3_overlap_spawn_origin" );
+	const idStr spawnYaw		= world.GetString( "q3_overlap_spawn_yaw" );
+	const idStr emitterOrigin	= world.GetString( "q3_overlap_light_origin" );
+	const idStr emitterMaterial = world.GetString( "q3_overlap_light_material" );
+	if ( spawnOrigin.IsEmpty( ) || spawnYaw.IsEmpty( ) || emitterOrigin.IsEmpty( ) || emitterMaterial.IsEmpty( ) ) {
+		common->Warning(
+			"q3Convert: light-overlap requires spawn origin, yaw, light origin and material in worldspawn" );
+		return;
+	}
+	world.Delete( "q3_overlap_spawn_origin" );
+	world.Delete( "q3_overlap_spawn_yaw" );
+	world.Delete( "q3_overlap_light_origin" );
+	world.Delete( "q3_overlap_light_material" );
+	for ( int i = 1; i < map.GetNumEntities( ); ++i ) {
+		idDict	   &epairs	  = map.GetEntity( i )->epairs;
+		const char *classname = epairs.GetString( "classname" );
+		if ( idStr::Icmp( classname, "func_door" ) == 0 || idStr::Icmp( classname, "func_mover" ) == 0 ) {
+			epairs.Set( "classname", "func_static" );
+		}
+		if ( idStr::Icmpn( epairs.GetString( "name" ), "jkx_overlap_", 12 ) == 0 ) {
+			common->Warning( "q3Convert: light-overlap input already uses reserved entity names" );
+			return;
+		}
+	}
+	idMapEntity *spawn = new idMapEntity;
+	spawn->epairs.Set( "classname", "info_player_start" );
+	spawn->epairs.Set( "origin", spawnOrigin );
+	spawn->epairs.Set( "angle", spawnYaw );
+	map.AddEntity( spawn );
+	for ( int i = 0; i < count; ++i ) {
+		idMapEntity *light = new idMapEntity;
+		light->epairs.Set( "classname", "light" );
+		light->epairs.Set( "name", va( "jkx_overlap_%d", i ) );
+		light->epairs.Set( "origin", emitterOrigin );
+		light->epairs.Set( "light_radius", va( "%s %s %s", radius, radius, radius ) );
+		light->epairs.Set( "_color", "0.04 0.04 0.04" );
+		light->epairs.Set( "texture", emitterMaterial );
+		light->epairs.SetBool( "noshadows", idStr::Cmp( shadowMode, "off" ) == 0 );
+		light->epairs.Set( "jkx_overlap_test", "1" );
+		map.AddEntity( light );
+	}
+	idFile_Memory contents;
+	contents.Printf( "Version %d\n", CURRENT_MAP_VERSION );
+	for ( int i = 0; i < map.GetNumEntities( ); ++i ) {
+		if ( !map.GetEntity( i )->Write( &contents, i ) ) {
+			common->Warning( "q3Convert: light-overlap could not serialize entity %d", i );
+			return;
+		}
+	}
+	if ( !PublishGeneratedFile( output, contents.GetDataPtr( ), contents.Length( ) ) ) {
+		common->Warning( "q3Convert: light-overlap could not write %s", output.c_str( ) );
+		return;
+	}
+	common->Printf( "q3Convert: light-overlap wrote %s (%ld lights, shadows %s, radius %s)\n", output.c_str( ), count,
+					shadowMode, radius );
+}
+
 static void RefreshRetainedLighting( const idCmdArgs &args, const bspView_t &bsp, const idList<unsigned char> &source,
 									 bool grouped, bool bakeOnly, bool trimLights, bool trimStaticModels,
 									 const char *triangleBase ) {
@@ -12535,6 +12636,10 @@ void Convert_f( const idCmdArgs &args ) {
 		ShaderInfo( args );
 		return;
 	}
+	if ( args.Argc( ) == 7 && idStr::Icmp( args.Argv( 1 ), "light-overlap" ) == 0 ) {
+		MakeLightOverlapVariant( args );
+		return;
+	}
 	const bool modelOnly = idStr::Icmp( args.Argv( 1 ), "model" ) == 0;
 	const bool collision = idStr::Icmp( args.Argv( 1 ), "collision" ) == 0;
 	const bool scene	 = idStr::Icmp( args.Argv( 1 ), "scene" ) == 0;
@@ -12708,6 +12813,7 @@ void Convert_f( const idCmdArgs &args ) {
 		common->Printf( "q3Convert icarus-translate <retail base directory> <logical IBI member> <output stem>\n" );
 		common->Printf( "q3Convert lights-info <OS BSP path>\n" );
 		common->Printf( "q3Convert light-layout-check <retail JK2 ffa_bespin BSP path> <JSON profile path>\n" );
+		common->Printf( "q3Convert light-overlap <fixture map stem> <output stem> <0-25> <on|off> <1|1/3|1/2|2/3>\n" );
 		common->Printf( "q3Convert light-layout-recipe-check <retail JK2 ffa_bespin BSP path> <JSON recipe path> "
 						"[receiver count]\n" );
 		common->Printf( "q3Convert light-layout-refresh <retail JK2 ffa_bespin BSP path> <JSON profile path> <input "
