@@ -3063,7 +3063,14 @@ and a packed source-grid writer remain open.
   inserted callback ran before the existing callback finished, without
   cancelling it. The native implementation runs these presentation
   callbacks concurrently. It does not suspend and resume general Raven
-  sequences. The actual Jan ride and dialogue sequence remain open.
+  sequences. A fresh Release Post export bound runner 330 to lift 384's
+  opened event, wrote the `bottom_ele` marker, and exported all three
+  dialogue cues. The map compiled with `shadowOpt 1 noAAS` without leaking.
+  After diagnostic positioning and trigger enablement, Kyle rode to the
+  lower stop. The endpoint dispatched runner 330, the location condition
+  passed, and OpenAL started Kyle's first authored cue. The test profile
+  lacked Jan's skeletal bundle, and `patroling1` was unresolved. Jan's ride,
+  the remaining dialogue and the uninterrupted route remain open.
   The converter now admits the authored NPC-only touch volumes. Post
   entities 55 and 177 filter on Jan's script name, while Post 117 and
   Base 645 accept any native AI actor. Jan's actor and scripted movement
