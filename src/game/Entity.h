@@ -482,6 +482,7 @@ public:
 	void					RemoveNullTargets( void );
 	virtual
 	void					ActivateTargets( idEntity *activator ) const;
+	void JKXApplyInterrogatorInjection( idEntity *attacker );
 	void ActivateJKXNamedTargets( const char *target, const char *source, idEntity *activator );
 	// jshepard: unbind targets
 	void					UnbindTargets( idEntity *activator ) const;
@@ -626,6 +627,7 @@ protected:
 	void					Event_SetName( const char *name );
 	void					Event_FindTargets( void );
 	void					Event_ActivateTargets( idEntity *activator );
+	void Event_JKXInterrogatorPoison( );
 	void Event_JKXUse( const char *target, const char *source );
 	void Event_JKXRemove( const char *target, const char *source );
 	void Event_JKXKill( const char *target, const char *source );
