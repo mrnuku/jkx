@@ -815,6 +815,29 @@ static void TestNavigationObstacle( ) {
 	Check( !WriteCollisionMap( bsp, 0, invalidNondraw, settings, report ) && report.error == MAP_BAD_INPUT,
 		   "nondraw activation receiver accepted nonzero health" );
 
+	mapScriptRunner_t pipeClip	  = { };
+	pipeClip.sourceEntity		  = 13;
+	pipeClip.toggleActorClipModel = 1;
+	pipeClip.inactive			  = true;
+	memcpy( pipeClip.targetName, "broken_pipes", sizeof( "broken_pipes" ) );
+	settings.scriptRunners	   = &pipeClip;
+	settings.scriptRunnerCount = 1;
+	testFile_t pipeOutput;
+	Check( WriteCollisionMap( bsp, 0, pipeOutput, settings, report ), "pipe actor-clip export failed" );
+	pipeOutput.bytes.Append( 0 );
+	const char *pipeMap = reinterpret_cast<const char *>( pipeOutput.bytes.Ptr( ) );
+	const char *pipe	= strstr( pipeMap, "\"classname\" \"func_static\"\n\"name\" \"q3_usable_13\"\n"
+										   "\"model\" \"q3_usable_13\"\n\"q3_source_entity\" \"13\"\n" );
+	Check( pipe != NULL &&
+			   strstr( pipe, "\"jkx_source_targetname\" \"broken_pipes\"\n\"solid\" \"0\"\n"
+							 "\"jkx_toggle_actor_clip\" \"1\"\n\"hide\" \"1\"" ) != NULL &&
+			   strstr( pipe, "/filtered_3\"" ) != NULL && strstr( pipe, "/opaque\"" ) == NULL,
+		   "broken pipes support lost source alias, start-off state or actor-only contents" );
+	pipeClip.toggleActorClipModel = 2;
+	testFile_t invalidPipe;
+	Check( !WriteCollisionMap( bsp, 0, invalidPipe, settings, report ) && report.error == MAP_BAD_INPUT,
+		   "actor clip writer accepted a draw surface without a clip brush" );
+
 	mapScriptRunner_t aimProp = { };
 	aimProp.sourceEntity	  = 138;
 	aimProp.aimPropModel	  = 1;

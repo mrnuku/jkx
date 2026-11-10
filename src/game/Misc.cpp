@@ -2497,7 +2497,9 @@ void idStaticEntity::Spawn( void ) {
 	hidden = spawnArgs.GetBool( "hide" );
 	keepContents = spawnArgs.GetBool( "KeepContents" );
 
-	if ( keepContents ) {
+	if ( spawnArgs.GetBool( "jkx_toggle_actor_clip" ) ) {
+		GetPhysics( )->SetContents( hidden ? 0 : CONTENTS_PLAYERCLIP | CONTENTS_MONSTERCLIP );
+	} else if ( keepContents ) {
 		// do nothing, keep the contents from the model
 	} else if ( solid && !hidden ) {
 		GetPhysics()->SetContents( CONTENTS_SOLID );
@@ -2603,7 +2605,9 @@ idStaticEntity::Show
 void idStaticEntity::Show( void ) {
 	MccLandingSyncBorkedLiftToElevator( this );
 	idEntity::Show();
-	if ( spawnArgs.GetBool( "solid" ) ) {
+	if ( spawnArgs.GetBool( "jkx_toggle_actor_clip" ) ) {
+		GetPhysics( )->SetContents( CONTENTS_PLAYERCLIP | CONTENTS_MONSTERCLIP );
+	} else if ( spawnArgs.GetBool( "solid" ) ) {
 		GetPhysics()->SetContents( CONTENTS_SOLID );
 	}
 }
