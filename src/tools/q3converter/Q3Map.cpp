@@ -1335,6 +1335,8 @@ bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, cons
 		if ( runner.cockpitSound[ 0 ] != '\0' ) {
 			if ( runner.cinematicMusic ) {
 				out.Text( "{\n\"classname\" \"jkx_cinematic_music\"\n\"name\" \"q3_cinematic_music_" );
+			} else if ( runner.stageLoopSpeaker ) {
+				out.Text( "{\n\"classname\" \"speaker\"\n\"name\" \"q3_stage_speaker_" );
 			} else if ( runner.cinematicAudio ) {
 				out.Text( "{\n\"classname\" \"speaker\"\n\"name\" \"q3_cinematic_speaker_" );
 			} else {
@@ -1355,7 +1357,7 @@ bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, cons
 							  ? "\"s_looping\" \"1\"\n\"s_waitfortrigger\" \"1\"\n\"s_global\" \"0\"\n"
 							  : "\"s_looping\" \"1\"\n\"s_waitfortrigger\" \"0\"\n\"s_global\" \"0\"\n" );
 			}
-			if ( runner.cinematicAudio ) {
+			if ( runner.cinematicAudio && !runner.stageLoopSpeaker ) {
 				out.Text( "\"cinematic\" \"1\"\n" );
 			}
 			if ( runner.cinematicAudio && !runner.cinematicMusic ) {

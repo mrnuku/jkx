@@ -899,12 +899,16 @@ struct cinematicAudioSource_t {
 	bool		music;
 };
 
-static const cinematicAudioSource_t *Cinematic2AudioSource( int index ) {
+static const cinematicAudioSource_t *KejimAudioSource( int index ) {
 	static const cinematicAudioSource_t sources[] = {
 		{ 1, "target_play_music", "restart_music02", "-2676 -412 20", "music", "kejim_base",
 		  "music/kejim_base/kejimbase_explore.mp3", 0, true },
 		{ 37, "target_play_music", "music02", "364 836 68", "music", "music/in_game_cutscenes/cin_02",
 		  "music/in_game_cutscenes/cin_02.mp3", 0, true },
+		{ 56, "target_speaker", "sound_level1", "-1768 -1472 -16", "noise",
+		  "sound/movers/objects/crystalpods_level1.wav", "sound/movers/objects/crystalpods_level1.wav", 2, false },
+		{ 1618, "target_speaker", "sound_level2", "-1752 -1472 -16", "noise",
+		  "sound/movers/objects/crystalpods_level2.wav", "sound/movers/objects/crystalpods_level2.wav", 2, false },
 		{ 1716, "target_speaker", "cin2_bridgenoise2", "-2704 -568 -16", "noise",
 		  "sound/ambience/doomgiver/doom_interior.wav", "sound/ambience/doomgiver/doom_interior.wav", 10, false },
 		{ 1717, "target_speaker", "cin2_bridgenoise", "-2704 -584 -16", "noise",
@@ -1616,7 +1620,7 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 		const bool			  cockpitSpeaker =
 			classname != NULL && entities.Equal( *classname, "target_speaker" ) && pointName != NULL &&
 			( entities.Equal( *pointName, "cin1_sound1" ) || entities.Equal( *pointName, "cin1_sound2" ) );
-		const cinematicAudioSource_t *cinematicAudio = Cinematic2AudioSource( index );
+		const cinematicAudioSource_t *cinematicAudio = KejimAudioSource( index );
 		if ( cinematicAudio != NULL &&
 			 ( classname == NULL || pointName == NULL || !entities.Equal( *classname, cinematicAudio->classname ) ||
 			   !entities.Equal( *pointName, cinematicAudio->alias ) ) ) {
@@ -2432,7 +2436,7 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 				 flags != cinematicAudio->flags || origin == NULL ||
 				 !entities.Equal( *origin, cinematicAudio->origin ) || sample == NULL ||
 				 !entities.Equal( *sample, cinematicAudio->sourceValue ) ) {
-				common->Warning( "q3Convert: deferred cinematic2 audio '%s' (unsupported source fields)",
+				common->Warning( "q3Convert: deferred Kejim audio '%s' (unsupported source fields)",
 								 cinematicAudio->alias );
 				++deferred;
 				continue;
@@ -2440,13 +2444,14 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 			campaignSoundContext_t soundContext = { assets, sceneStem, runners.sounds };
 			if ( !CollectCampaignAudio( soundContext, cinematicAudio->sample, ICARUS_SOUND_DEFAULT,
 										cinematicAudio->music, runner.cockpitSound ) ) {
-				common->Warning( "q3Convert: deferred cinematic2 audio '%s' (missing '%s' or sound budget exhausted)",
+				common->Warning( "q3Convert: deferred Kejim audio '%s' (missing '%s' or sound budget exhausted)",
 								 cinematicAudio->alias, cinematicAudio->sample );
 				++deferred;
 				continue;
 			}
 			runner.cinematicAudio	  = true;
 			runner.cinematicMusic	  = cinematicAudio->music;
+			runner.stageLoopSpeaker	  = cinematicAudio->flags == 2;
 			runner.speakerOnActivator = ( cinematicAudio->flags & 8 ) != 0;
 			runners.entries.Append( runner );
 			++cinematicAudioCount;
@@ -3778,7 +3783,7 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 	common->Printf( "q3Convert: prepared %d native JK2 Base ambush guards\n", baseAmbushGuardCount );
 	common->Printf( "q3Convert: prepared %d native JK2 Base security entities\n", baseSecurityCount );
 	common->Printf( "q3Convert: prepared %d native JK2 cockpit speakers\n", cockpitSpeakerCount );
-	common->Printf( "q3Convert: prepared %d native JK2 cinematic2 audio targets\n", cinematicAudioCount );
+	common->Printf( "q3Convert: prepared %d native JK2 Kejim audio targets\n", cinematicAudioCount );
 	common->Printf( "q3Convert: prepared %d native JK2 Base mouse spawners\n", mouseSpawnerCount );
 	common->Printf( "q3Convert: prepared %d native JK2 moving beam trains\n", beamTrainCount );
 	common->Printf( "q3Convert: prepared %d native JK2 moving beams\n", movingBeamCount );

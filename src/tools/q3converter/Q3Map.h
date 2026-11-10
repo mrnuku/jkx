@@ -167,6 +167,7 @@ struct mapScriptRunner_t {
 	char			 cockpitSound[ 128 ];
 	bool				 cinematicAudio;
 	bool				 cinematicMusic;
+	bool				 stageLoopSpeaker;
 	bool				 speakerOnActivator;
 	bool  cameraTag;
 	float cameraAxis[ 9 ];
