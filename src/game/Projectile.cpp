@@ -59,7 +59,8 @@ void idJKXBoltProjectile::FreeLayers( ) {
 
 void idJKXBoltProjectile::ReadLayers( ) {
 	layerCount			  = 0;
-	const idDict *profile = gameLocal.FindEntityDefDict( spawnArgs.GetString( "def_jkx_bolt" ), false );
+	const char	 *profileKey = spawnArgs.GetBool( "jkx_bolt_charged" ) ? "def_jkx_bolt_charged" : "def_jkx_bolt";
+	const idDict *profile	 = gameLocal.FindEntityDefDict( spawnArgs.GetString( profileKey ), false );
 	const int	  count	  = profile == NULL ? 0 : profile->GetInt( "layers" );
 	if ( count < 1 || count > MAX_BOLT_LAYERS ) {
 		gameLocal.Warning( "Invalid JKX bolt profile for '%s'", GetName( ) );
@@ -89,6 +90,8 @@ void idJKXBoltProjectile::Hide( ) {
 void idJKXBoltProjectile::Launch( const idVec3 &start, const idVec3 &direction, const idVec3 &pushVelocity,
 								  float timeSinceFire, float damagePower ) {
 	spawnArgs.SetInt( "jkx_bolt_birth", gameLocal.time - SEC2MS( timeSinceFire ) );
+	spawnArgs.SetBool( "jkx_bolt_charged",
+					   damagePower > 1.0f && spawnArgs.GetString( "def_jkx_bolt_charged" )[ 0 ] != '\0' );
 	idProjectile::Launch( start, direction, pushVelocity, timeSinceFire, damagePower );
 }
 

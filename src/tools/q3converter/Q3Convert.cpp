@@ -11616,12 +11616,11 @@ static const char *const playerBryarOutputs[] = {
 	"textures/q3convert/jkx_bryar_side.jpg",
 	"textures/q3convert/jkx_bryar_blob.tga",
 	"textures/q3convert/jkx_bryar_icon.tga",
+	"textures/q3convert/jkx_bryar_glow.jpg",
 	"sound/jkx_player_bryar.sndshd",
 	"materials/q3convert/jkx_player_bryar.mtr",
 	"effects/q3convert/jkx_bryar_flash.fx",
 	"effects/q3convert/jkx_bryar_altflash.fx",
-	"effects/q3convert/jkx_bryar_shot.fx",
-	"effects/q3convert/jkx_bryar_altshot.fx",
 	"effects/q3convert/jkx_bryar_impact.fx",
 	"def/jkx_player_bryar.def",
 };
@@ -11666,7 +11665,8 @@ static void ExportJK2PlayerBryar( const char *base ) {
 	}
 	const char *const sourceSounds[] = { "sound/weapons/bryar/alt_fire.mp3", "sound/weapons/bryar/altcharge.mp3" };
 	const char *const sourceImages[] = { "gfx/effects/bryarfrontflash.jpg", "gfx/effects/bryarsideflash.jpg",
-										 "gfx/effects/bryar_blob.tga", "gfx/hud/w_icon_briar.tga" };
+										 "gfx/effects/bryar_blob.tga", "gfx/hud/w_icon_briar.tga",
+										 "gfx/effects/whiteglow.jpg" };
 	uint64_t		  outputBudget	 = 2u * 1024u * 1024u;
 	uint64_t		  workBudget	 = bspSettings_t( ).maximumReferences;
 	int				  written		 = 0;
@@ -11698,7 +11698,12 @@ static void ExportJK2PlayerBryar( const char *base ) {
 		"jkx/bryar/side\n{\ntranslucent\nnoShadows\ntwoSided\n"
 		"{\nblend add\nmap textures/q3convert/jkx_bryar_side.jpg\nclamp\nvertexColor\n}\n}\n"
 		"jkx/bryar/blob\n{\ntranslucent\nnoShadows\ntwoSided\n"
-		"{\nblend add\nmap textures/q3convert/jkx_bryar_blob.tga\nclamp\nvertexColor\n}\n}\n";
+		"{\nblend add\nmap textures/q3convert/jkx_bryar_blob.tga\nclamp\nvertexColor\n}\n}\n"
+		"jkx/bryar/bolt_core\n{\ntranslucent\nnoShadows\ntwoSided\n"
+		"{\nblend blend\nmap textures/q3convert/jkx_bryar_blob.tga\nclamp\ncolored\n}\n}\n"
+		"jkx/bryar/bolt_glow\n{\ntranslucent\nnoShadows\ntwoSided\n"
+		"{\nblend add\nmap textures/q3convert/jkx_bryar_glow.jpg\nclamp\ncolored\n}\n}\n";
+	// Range midpoints from effects/bryar/shot.efx and crackleshot.efx.
 	static const char definition[] =
 		"entityDef jkx_player_bryar\n{\n\"inherit\" \"player_marine\"\n"
 		"\"def_weapon0\" \"weapon_jkx_bryar\"\n\"weapon\" \"weapon_jkx_bryar\"\n"
@@ -11709,7 +11714,7 @@ static void ExportJK2PlayerBryar( const char *base ) {
 		"\"model_world\" \"jkx_bryar_world_model\"\n\"joint_attach\" \"PST_ATTACHER\"\n"
 		"\"joint_view_barrel\" \"tag_flash\"\n\"joint_view_flash\" \"tag_flash\"\n"
 		"\"def_viewStyle\" \"jkx_bryar_view_style\"\n\"def_viewStyle1\" \"jkx_bryar_view_style\"\n"
-		"\"flashColor\" \"1 0.7 0.2\"\n\"flashViewOffset\" \"0 0 0\"\n"
+		"\"flashColor\" \"0.85 0.65 0.1\"\n\"flashViewOffset\" \"0 0 0\"\n"
 		"\"launchFromBarrel\" \"1\"\n\"zoomFov\" \"-1\"\n\"clipSize\" \"0\"\n"
 		"\"ammoType\" \"ammo_blaster\"\n\"ammoRequired\" \"1\"\n\"fireRate\" \"0.4\"\n\"altFireRate\" \"0.4\"\n"
 		"\"def_projectile\" \"jkx_bryar_player_projectile\"\n"
@@ -11720,20 +11725,34 @@ static void ExportJK2PlayerBryar( const char *base ) {
 		"\"fx_altmuzzleflash\" \"effects/q3convert/jkx_bryar_altflash.fx\"\n"
 		"\"fx_muzzleflash_world\" \"\"\n\"fx_altmuzzleflash_world\" \"\"\n}\n"
 		"entityDef jkx_bryar_player_projectile\n{\n\"inherit\" \"projectile_blaster\"\n"
+		"\"spawnclass\" \"idJKXBoltProjectile\"\n\"def_jkx_bolt\" \"jkx_bolt_bryar\"\n"
 		"\"def_damage\" \"jkx_damage_bryar_player\"\n\"def_splash_damage\" \"\"\n"
 		"\"velocity\" \"1800 0 0\"\n\"fuse\" \"10\"\n\"snd_fly\" \"\"\n"
-		"\"fx_fly\" \"effects/q3convert/jkx_bryar_shot.fx\"\n"
+		"\"fx_fly\" \"\"\n\"model\" \"\"\n\"mtr_light_shader\" \"lights/defaultPointLight\"\n"
+		"\"light_radius\" \"96\"\n\"light_color\" \"0.85 0.65 0.1\"\n"
 		"\"fx_impact\" \"effects/q3convert/jkx_bryar_impact.fx\"\n}\n"
 		"entityDef jkx_bryar_player_projectile_alt\n{\n\"inherit\" \"jkx_bryar_player_projectile\"\n"
-		"\"fx_fly\" \"effects/q3convert/jkx_bryar_altshot.fx\"\n}\n"
+		"\"def_jkx_bolt_charged\" \"jkx_bolt_bryar_charge\"\n}\n"
+		"entityDef jkx_bolt_bryar\n{\n\"layers\" \"3\"\n"
+		"\"layer0_extent\" \"8 -80 1\"\n\"layer0_color\" \"1 1 1 0.65\"\n"
+		"\"layer0_material\" \"jkx/bryar/bolt_core\"\n"
+		"\"layer1_extent\" \"16 -90 2.25\"\n\"layer1_color\" \"0.85 0.65 0.1 0.9\"\n"
+		"\"layer1_material\" \"jkx/bryar/bolt_glow\"\n"
+		"\"layer2_sprite\" \"1\"\n\"layer2_extent\" \"-8 0 3.4\"\n"
+		"\"layer2_color\" \"0.85 0.65 0.1 1\"\n\"layer2_material\" \"jkx/bryar/bolt_glow\"\n}\n"
+		"entityDef jkx_bolt_bryar_charge\n{\n\"inherit\" \"jkx_bolt_bryar\"\n\"layers\" \"5\"\n"
+		"\"layer3_extent\" \"20 -100 7.75\"\n\"layer3_color\" \"0.9 0.75 0.3 0.4\"\n"
+		"\"layer3_material\" \"jkx/bryar/bolt_glow\"\n"
+		"\"layer4_sprite\" \"1\"\n\"layer4_extent\" \"-8 0 13.4\"\n"
+		"\"layer4_color\" \"0.45 0.35 0.05 1\"\n\"layer4_material\" \"jkx/bryar/bolt_glow\"\n}\n"
 		"entityDef jkx_damage_bryar_player\n{\n\"inherit\" \"damage_blaster\"\n\"damage\" "
 		"\"14\"\n\"scaleEntityDamage\" \"1\"\n}\n";
-	const char *const effectNames[]	 = { "flash", "altflash", "shot", "altshot", "impact" };
-	const char *const effectImages[] = { "front", "side", "blob", "blob", "blob" };
-	const char *const effectSizes[]	 = { "6,6", "10,10", "5,5", "8,8", "8,8" };
-	const char *const effectTimes[]	 = { "0.08,0.08", "0.13,0.13", "0.08,0.08", "0.08,0.08", "0.16,0.16" };
+	const char *const effectNames[]	 = { "flash", "altflash", "impact" };
+	const char *const effectImages[] = { "front", "side", "blob" };
+	const char *const effectSizes[]	 = { "6,6", "10,10", "8,8" };
+	const char *const effectTimes[]	 = { "0.08,0.08", "0.13,0.13", "0.16,0.16" };
 	const char *const texts[]		 = { sound, materials };
-	if ( written == 6 ) {
+	if ( written == 7 ) {
 		for ( const char *text : texts ) {
 			if ( !PublishGeneratedFile( playerBryarOutputs[ written ], text, strlen( text ) ) ) {
 				break;
@@ -11741,9 +11760,9 @@ static void ExportJK2PlayerBryar( const char *base ) {
 			++written;
 		}
 	}
-	if ( written == 8 ) {
+	if ( written == 9 ) {
 		// Use the original sprite images. Native BSE sprites approximate Raven's EFX envelopes.
-		for ( int i = 0; i < 5; ++i ) {
+		for ( int i = 0; i < 3; ++i ) {
 			idStr effect = va( "effect effects/q3convert/jkx_bryar_%s\n{\nsize 128\n"
 							   "spawner \"sprite\"\n{\ncount 1,1\nsprite\n{\n"
 							   "duration %s\nblend add\nmaterial \"jkx/bryar/%s\"\n"
@@ -11756,10 +11775,9 @@ static void ExportJK2PlayerBryar( const char *base ) {
 			++written;
 		}
 	}
-	if ( written == 13 &&
+	if ( written == 12 &&
 		 PublishGeneratedFile( playerBryarOutputs[ written ], definition, sizeof( definition ) - 1 ) ) {
-		common->Printf(
-			"q3Convert: exported native player Bryar definitions, retail sounds and sprite approximations\n" );
+		common->Printf( "q3Convert: exported native player Bryar definitions, retail sounds and bolt profiles\n" );
 		return;
 	}
 	while ( written > 0 ) {

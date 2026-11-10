@@ -1890,8 +1890,14 @@ and a packed source-grid writer remain open.
   In Release fixtures the mounted shot submitted two beams and a sprite
   and dealt 150 gate damage. The ceiling turret submitted two beams and
   damaged Kyle. Mounted guns use the original native projectile if the
-  converted profile is absent. Matched visual captures and the remaining
-  weapon bolt profiles remain open.
+  converted profile is absent. The Bryar now uses the retail core and
+  glow images with a normal two-beam, one-sprite profile and an
+  additional beam and sprite when the alternate shot charges beyond
+  one energy. A fresh Release conversion submitted both profiles with
+  flight lights and removed their handles after impact. The fixture
+  preserved primary damage of 14 and charged damage of 42 while
+  consuming one and three energy respectively. Matched visual captures
+  and the remaining weapon bolt profiles remain open.
   The native offline ICARUS reader validates the retail 1.57 block format
   and reports literal script dependencies. Windows Release decoded all 177
   scripts under the two retail Kejim directories, totaling 3,044 blocks.
