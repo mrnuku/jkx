@@ -3238,6 +3238,10 @@ and a packed source-grid writer remain open.
   voice waits before removing the fallback, opening the door, spawning
   the wave, restoring Jan and reactivating the trigger. The full
   encounter still needs a playthrough.
+  The tower wave now preserves all four retail spawn identities and
+  their scripted destinations and delays. The E-11 officer drops the
+  authored supply key on death. Release translated both wave scripts;
+  the refreshed retail scene still needs runtime qualification.
   Patrol movement can now read any of the 16 authored string parameter
   slots, including the second goal used by the two-point patrol. The
   translator preserves the selected slot for direct navigation and
