@@ -1450,9 +1450,24 @@ stateResult_t idAI::State_Torso_Action ( const stateParms_t& parms ) {
 		return SRESULT_DONE_WAIT;
 	}
 
-	// Play the action animation
-	PlayAnim ( ANIMCHANNEL_TORSO, animator.GetAnim ( actionAnimNum )->FullName ( ), parms.blendFrames );
-		
+	const int  legs = animator.CurrentAnim( ANIMCHANNEL_LEGS )->AnimNum( );
+	const bool keepCrouchLegs =
+		spawnArgs.GetBool( "jkx_crouch_weapon_spine" ) && move.fl.crouching && !legsAnim.Disabled( ) &&
+		actionAnimNum == animator.GetAnim( "ranged_attack" ) && legs > 0 &&
+		( legs == animator.GetAnim( "crouch_idle" ) || legs == animator.GetAnim( "crouch_walk" ) ||
+		  legs == animator.GetAnim( "crouch_walk_backwards" ) );
+	if ( keepCrouchLegs ) {
+		// PlayAnim would sync this torso action onto legs marked idle, including
+		// the active crouch idle. Keep the independent Raven lower-body pose.
+		if ( parms.blendFrames != -1 ) {
+			torsoAnim.animBlendFrames = parms.blendFrames;
+		}
+		torsoAnim.idleAnim = false;
+		torsoAnim.PlayAnim( actionAnimNum );
+	} else {
+		PlayAnim( ANIMCHANNEL_TORSO, animator.GetAnim( actionAnimNum )->FullName( ), parms.blendFrames );
+	}
+
 	// Wait till animation is finished
 	PostAnimState ( ANIMCHANNEL_TORSO, "Wait_TorsoAnim", parms.blendFrames );
 	
