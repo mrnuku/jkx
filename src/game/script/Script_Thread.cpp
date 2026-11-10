@@ -781,14 +781,20 @@ void idThread::CancelJKXAffectThread( const char *name, int scope ) {
 void idThread::FlushJKXActorCallbacks( int spawnId ) {
 	char	  actorPrefix[ 48 ];
 	char	  affectName[ 48 ];
+	char	  patrolPrefix[ 48 ];
 	const int prefixLength = idStr::snPrintf( actorPrefix, sizeof( actorPrefix ), "jkx-actor:%d:", spawnId );
 	idStr::snPrintf( affectName, sizeof( affectName ), "jkx-affect:%d:", spawnId );
+	const int patrolLength = idStr::snPrintf( patrolPrefix, sizeof( patrolPrefix ), "jkx-patrol:%d:", spawnId );
 	for ( int i = 0; i < threadList.Num( ); ++i ) {
 		idThread   *thread = threadList[ i ];
 		const char *name   = thread->GetThreadName( );
-		if ( thread != currentThread && thread->lastExecuteTime > 0 &&
-			 thread->jkxCinematicScope == currentThread->jkxCinematicScope &&
-			 ( idStr::Cmpn( name, actorPrefix, prefixLength ) == 0 || idStr::Cmp( name, affectName ) == 0 ) ) {
+		const bool	patrol = idStr::Cmpn( name, patrolPrefix, patrolLength ) == 0;
+		const bool	startedCallback =
+			thread->lastExecuteTime > 0 &&
+			( idStr::Cmpn( name, actorPrefix, prefixLength ) == 0 || idStr::Cmp( name, affectName ) == 0 );
+		// A queued startup patrol belongs to the actor before it first executes.
+		if ( thread != currentThread && thread->jkxCinematicScope == currentThread->jkxCinematicScope &&
+			 ( patrol || startedCallback ) ) {
 			thread->End( );
 			thread->CancelEvents( &EV_Thread_Execute );
 			thread->PostEventMS( &EV_Remove, 0 );

@@ -3221,8 +3221,13 @@ and a packed source-grid writer remain open.
   combat spawners now forward the death target to their actors, so a
   single native death can reach both counters. A sealed Release fixture
   verified `2/7` to `1/6` on death and no second decrement after a
-  duplicate kill. The seven retail donor actors and the door sequence
-  still require their authored callbacks.
+  duplicate kill. The converter now binds the seven retail donor
+  records and their actor callbacks when the required assets are
+  installed. Three start with the map and four wait for the authored
+  `outside_troops` trigger. A sealed Release fixture verified that
+  FLUSH cancels a queued or waiting patrol without cancelling another
+  actor's patrol or a queued ordinary callback. Retail scene export
+  and runtime qualification of the door and outside trigger remain open.
   Patrol movement can now read any of the 16 authored string parameter
   slots, including the second goal used by the two-point patrol. The
   translator preserves the selected slot for direct navigation and
@@ -3230,8 +3235,9 @@ and a packed source-grid writer remain open.
   Release exported the default Imperial's Bryar bundle from retail
   assets. The attack, idle and shared walk animations match all 73
   joints of the default-skin mesh. The native projectile uses the
-  authored speed and damage with SDK muzzle and impact effects.
-  The held weapon and live firing still need runtime verification.
+  authored speed and damage with SDK muzzle and impact effects. A
+  sealed Release fixture verified 20 health, the held weapon, one
+  firing cue and 14 points of live projectile damage.
   The spawn-to-switch route depends on the tower elevator (source 378)
   and the upper pedestal (86). The converter now validates both retail
   models and exports them as solid native scripted movers, linked to the

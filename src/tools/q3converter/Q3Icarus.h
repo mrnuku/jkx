@@ -74,6 +74,9 @@ typedef bool ( *icarusSound_t )( const char *sample, int offset, icarusSoundMode
 								 void *context );
 bool WriteIcarusScript( const icarusView_t &script, const char *stem, idFile *file, icarusTranslation_t &result,
 						icarusSound_t sound = NULL, void *context = NULL );
+// Actor-owned spawn callback only.
+bool WriteIcarusActorPatrolScript( const icarusView_t &script, const char *stem, idFile *file,
+								   icarusTranslation_t &result );
 bool WriteIcarusTimedUseCycle( const icarusView_t &script, int runner, idFile *file, icarusTranslation_t &result );
 // The loader receives a canonical archive member and must honor maximumBytes.
 // Output is committed only once the entire literal RUN closure translates.

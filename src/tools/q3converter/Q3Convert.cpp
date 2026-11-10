@@ -1529,7 +1529,8 @@ static bool ReadShotSwitch( const bspView_t &bsp, int modelIndex, mapScriptRunne
 
 static bool BindEncounterActorScript( assetSet_t &assets, const char *path, const char *stem, bool &bound,
 									  idList<unsigned char> &bytes, idFile_Memory &translated, uint64_t &work,
-									  campaignRunners_t &runners, campaignSoundContext_t *sounds = NULL ) {
+									  campaignRunners_t &runners, campaignSoundContext_t *sounds = NULL,
+									  bool actorPatrol = false ) {
 	if ( bound ) {
 		return true;
 	}
@@ -1539,7 +1540,9 @@ static bool BindEncounterActorScript( assetSet_t &assets, const char *path, cons
 	translated.Clear( false );
 	if ( !assets.Find( path, reference ) || !assets.Read( reference, bytes, 4096u ) ||
 		 !view.Open( bytes.Ptr( ), bytes.Num( ) ) ||
-		 !WriteIcarusScript( view, stem, &translated, result, sounds != NULL ? CollectCampaignSound : NULL, sounds ) ) {
+		 !( actorPatrol ? WriteIcarusActorPatrolScript( view, stem, &translated, result )
+						: WriteIcarusScript( view, stem, &translated, result,
+											 sounds != NULL ? CollectCampaignSound : NULL, sounds ) ) ) {
 		common->Warning( "q3Convert: cannot translate encounter actor script '%s' (opcode %u at byte %d)", path,
 						 result.opcode, result.offset );
 		return false;
@@ -1565,6 +1568,76 @@ static const janBoothClip_t janBoothClips[] = {
 	{ "BOTH_TALKGESTURE1", "jkx_jan_booth_talk1" },
 	{ "BOTH_TALKGESTURE4", "jkx_jan_booth_talk4" },
 };
+
+struct postDeathDonor_t {
+	int			entity;
+	float		origin[ 3 ];
+	float		yaw;
+	const char *target;
+	const char *alias;
+	const char *spawn;
+	const char *anger;
+	const char *firstGoal;
+	const char *secondGoal;
+	int			delayMilliseconds;
+};
+
+static const postDeathDonor_t *PostDeathDonor( int index ) {
+	static const postDeathDonor_t donors[] = {
+		{ 348,
+		  { -268, -516, 32 },
+		  360,
+		  "",
+		  "st_alert1",
+		  "2_point_patrol",
+		  "",
+		  "emplaced_gun2",
+		  "investigate_bigdoor",
+		  2000 },
+		{ 350, { -196, -1556, -32 }, 270, "outside_troops", "imp_alert", "", "anger_inspect", "", "", 0 },
+		{ 783, { -204, -684, 32 }, 90, "", "st_alert2", "", "", "", "", 0 },
+		{ 784,
+		  { 4, -596, 32 },
+		  135,
+		  "",
+		  "st_alert3",
+		  "2_point_patrol",
+		  "attack_kyle",
+		  "st_patrol5",
+		  "shoot_bigdoor",
+		  2000 },
+		{ 790,
+		  { -276, -188, 32 },
+		  45,
+		  "outside_troops",
+		  "outside",
+		  "2_point_patrol",
+		  "attack_jan",
+		  "st_patrol6",
+		  "investigate_bigdoor2",
+		  0 },
+		{ 801, { 188, -252, 360 }, 180, "outside_troops", "outside", "nearest", "", "", "", 0 },
+		{ 857, { -532, -236, 32 }, 45, "outside_troops", "outside", "", "attack_jan", "", "", 0 } };
+	for ( int i = 0; i < int( sizeof( donors ) / sizeof( donors[ 0 ] ) ); ++i ) {
+		if ( donors[ i ].entity == index ) {
+			return &donors[ i ];
+		}
+	}
+	return NULL;
+}
+
+static bool MatchPostDeathDonorField( const entityView_t &entities, int index, const char *key, const char *expected,
+									  bool script = false ) {
+	const entityString_t *field = entities.Find( index, key );
+	if ( expected[ 0 ] == '\0' ) {
+		return field == NULL;
+	}
+	if ( field == NULL ) {
+		return false;
+	}
+	const idStr value = script ? idStr( "kejim_post/" ) + expected : idStr( expected );
+	return entities.Equal( *field, value.c_str( ) );
+}
 
 static bool HaveJanBoothClips( ) {
 	if ( fileSystem->ReadFile( "def/jkx_jan_booth.def", NULL ) <= 0 ) {
@@ -1655,6 +1728,11 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 	bool	  rescueIgnoreBound	  = false;
 	bool	  boothOfficerBound	  = false;
 	bool	  boothAngerBound	  = false;
+	bool	  donorPatrolBound	   = false;
+	bool	  donorNearestBound	   = false;
+	bool	  donorInspectBound	   = false;
+	bool	  donorAttackKyleBound = false;
+	bool	  donorAttackJanBound  = false;
 	for ( int index = 0; index < entities.Count( ); ++index ) {
 		const uint64_t lookup = uint64_t( entities.Entity( index )->pairCount ) * 10 + 1;
 		if ( lookup > work ) {
@@ -1788,6 +1866,9 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 									entities.Equal( *pointName, "patroling1" );
 		const bool upperGuard = stormtrooper && pointName != NULL && ( index == 337 || index == 793 || index == 794 ) &&
 								entities.Equal( *pointName, "spawn_upper_troops" );
+		const entityString_t   *npcDeathTarget = entities.Find( index, "NPC_target" );
+		const postDeathDonor_t *deathDonor =
+			npcDeathTarget != NULL && entities.Equal( *npcDeathTarget, "st_death" ) ? PostDeathDonor( index ) : NULL;
 		const bool warehouseGuard = stormtrooper && pointName != NULL &&
 									( index == 325 || index == 814 || index == 815 ) &&
 									entities.Equal( *pointName, "spawn_warehouse_troop" );
@@ -1862,8 +1943,8 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 			 !cockpitKyle && !cinematic2Actor && !cinematic3Actor && !shuttleGuard && additionalKey == 0 &&
 			 !sourceGlass && !location && !baseTripMine && !baseAmbushGuard && !crystalGuard && !cutterGuard &&
 			 !sentry && !fieldRunner && !turretRunner && !podGuard && !coolantGuard && !catwalkGuard &&
-			 !elevatorGuard && !upperGuard && !warehouseGuard && !monitorGuard && !rescueGuard && !boothPatrol &&
-			 !boothOfficer && !labMiner && !coolantHurt && !generatorHurt && !baseSecurityPanel &&
+			 !elevatorGuard && deathDonor == NULL && !upperGuard && !warehouseGuard && !monitorGuard && !rescueGuard &&
+			 !boothPatrol && !boothOfficer && !labMiner && !coolantHurt && !generatorHurt && !baseSecurityPanel &&
 			 !baseSecurityOfficer && !emplaced && !ceilingTurret && !refTag && !cameraTrackCorner && !lookPoint &&
 			 !cockpitSpeaker && cinematicAudio == NULL && !sourceBeam && !exitField && !smallShield && !largeShield &&
 			 !bacta && !coolantSteam && !tubeBurst && tubeStage == 0 && beamTrain == NULL && !mouseSpawner &&
@@ -2249,8 +2330,8 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 			continue;
 		}
 		if ( shuttleGuard || baseAmbushGuard || crystalGuard || cutterGuard || fieldRunner || turretRunner ||
-			 podGuard || coolantGuard || catwalkGuard || elevatorGuard || upperGuard || warehouseGuard ||
-			 monitorGuard || rescueGuard || boothPatrol || boothOfficer || labMiner ) {
+			 podGuard || coolantGuard || catwalkGuard || elevatorGuard || deathDonor != NULL || upperGuard ||
+			 warehouseGuard || monitorGuard || rescueGuard || boothPatrol || boothOfficer || labMiner ) {
 			if ( !checkedGuardAssets ) {
 				haveGuardAssets	   = fileSystem->ReadFile( "def/jkx_shuttle_guards.def", NULL ) > 0 &&
 									 fileSystem->ReadFile( "models/q3convert/jkx_stormtrooper.md5mesh", NULL ) > 0;
@@ -2386,6 +2467,80 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 							   sizeof( runner.actorSpawnDef ) );
 				runner.actorSpawnCombat = true;
 				runner.excludedSkills	= expectedExclusions;
+				runners.entries.Append( runner );
+				continue;
+			}
+			if ( deathDonor != NULL ) {
+				if ( !haveGuardAssets || fileSystem->ReadFile( "def/jkx_default_imperial.def", NULL ) <= 0 ||
+					 fileSystem->ReadFile( "models/q3convert/jkx_cinematic2_imperial.md5mesh", NULL ) <= 0 ) {
+					common->Warning(
+						"q3Convert: deferred Post st_death donor %d (missing guard or default Imperial assets)",
+						index );
+					continue;
+				}
+				const postDeathDonor_t &source	 = *deathDonor;
+				const bool				imperial = index == 350;
+				const bool				patrol	 = source.firstGoal[ 0 ] != '\0';
+				const int expectedPairCount		 = 5 + ( source.target[ 0 ] != '\0' ) + ( source.spawn[ 0 ] != '\0' ) +
+												   ( source.anger[ 0 ] != '\0' ) + ( patrol ? 3 : 0 );
+				float	  patrolDelay			 = 0.0f;
+				if ( classname == NULL ||
+					 !entities.Equal( *classname, imperial ? "NPC_Imperial" : "NPC_Stormtrooper" ) || flags != 0 ||
+					 count != 1 || runner.wait != 0 || runner.delay != 0 || callback[ 0 ] != '\0' ||
+					 runner.scriptTargetName[ 0 ] != '\0' || entities.Entity( index )->pairCount != expectedPairCount ||
+					 strcmp( runner.targetName, source.target ) != 0 || runner.origin[ 0 ] != source.origin[ 0 ] ||
+					 runner.origin[ 1 ] != source.origin[ 1 ] || runner.origin[ 2 ] != source.origin[ 2 ] ||
+					 !entities.Scalar( index, "angle", runner.actorYaw, found ) || !found ||
+					 runner.actorYaw != source.yaw ||
+					 !MatchPostDeathDonorField( entities, index, "NPC_targetname", source.alias ) ||
+					 !MatchPostDeathDonorField( entities, index, "spawnscript", source.spawn, true ) ||
+					 !MatchPostDeathDonorField( entities, index, "angerscript", source.anger, true ) ||
+					 !MatchPostDeathDonorField( entities, index, "parm1", source.firstGoal ) ||
+					 !MatchPostDeathDonorField( entities, index, "parm2", source.secondGoal ) ||
+					 !entities.Scalar( index, "parm3", patrolDelay, found ) || found != patrol ||
+					 ( patrol && patrolDelay != float( source.delayMilliseconds ) ) ) {
+					common->Warning( "q3Convert: cannot export Post st_death donor %d (source contract)", index );
+					return false;
+				}
+				if ( source.spawn[ 0 ] != '\0' ) {
+					const char *stem  = patrol ? "post_death_patrol" : "post_death_nearest";
+					bool	   &bound = patrol ? donorPatrolBound : donorNearestBound;
+					idStr::snPrintf( runner.sourceScript, sizeof( runner.sourceScript ), "scripts/kejim_post/%s.ibi",
+									 source.spawn );
+					if ( !BindEncounterActorScript( assets, runner.sourceScript, stem, bound, bytes, translated, work,
+													runners, NULL, patrol ) ) {
+						return false;
+					}
+					idStr::snPrintf( runner.actorSpawnFunction, sizeof( runner.actorSpawnFunction ), "jkx_icarus_%s",
+									 stem );
+				}
+				if ( source.anger[ 0 ] != '\0' ) {
+					const char *stem = imperial ? "post_death_inspect"
+												: ( index == 784 ? "post_death_attack_kyle" : "post_death_attack_jan" );
+					bool	   &bound =
+						imperial ? donorInspectBound : ( index == 784 ? donorAttackKyleBound : donorAttackJanBound );
+					const idStr path = idStr( "scripts/kejim_post/" ) + source.anger + ".ibi";
+					if ( !BindEncounterActorScript( assets, path.c_str( ), stem, bound, bytes, translated, work,
+													runners ) ) {
+						return false;
+					}
+					idStr::snPrintf( runner.actorAngerFunction, sizeof( runner.actorAngerFunction ), "jkx_icarus_%s",
+									 stem );
+				}
+				if ( patrol ) {
+					runner.actorSpawnPatrol = true;
+					idStr::Copynz( runner.actorNavParameter, source.firstGoal, sizeof( runner.actorNavParameter ) );
+					idStr::Copynz( runner.actorSecondNavParameter, source.secondGoal,
+								   sizeof( runner.actorSecondNavParameter ) );
+					runner.numericParmCount	 = 3;
+					runner.numericParms[ 2 ] = source.delayMilliseconds;
+				}
+				idStr::Copynz( runner.scriptTargetName, source.alias, sizeof( runner.scriptTargetName ) );
+				idStr::Copynz( runner.relayTarget, "st_death", sizeof( runner.relayTarget ) );
+				idStr::Copynz( runner.actorSpawnDef, imperial ? "jkx_default_imperial" : "jkx_stormtrooper",
+							   sizeof( runner.actorSpawnDef ) );
+				runner.actorSpawnOnStart = source.target[ 0 ] == '\0';
+				runner.actorSpawnCombat	 = true;
 				runners.entries.Append( runner );
 				continue;
 			}
