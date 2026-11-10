@@ -14236,6 +14236,187 @@ static void ExportJK2DirectionalSaber( const char *base ) {
 	common->Warning( "q3Convert: directional saber export failed; incomplete owned outputs removed" );
 }
 
+// Read the same native joint-relative transforms used by the qualified authored
+// saber handoff. Tags remain source data and never become synthetic hilt clips.
+static bool ReadJK2SaberTag( assetSet_t &assets, const char *modelPath, const char *tagName, idStr &jointName,
+							 ravenRigidTag_t &tag, bool useDefault = false ) {
+	assetReference_t	  reference;
+	idList<unsigned char> modelBytes;
+	idList<unsigned char> skeletonBytes;
+	glmView_t			  model;
+	glaView_t			  skeleton;
+	if ( !assets.Find( modelPath, reference ) || !assets.Read( reference, modelBytes, 16u * 1024u * 1024u ) ) {
+		return false;
+	}
+	if ( useDefault ) {
+		if ( !skeleton.OpenDefault( ) ) {
+			return false;
+		}
+	} else if ( !assets.Find( "models/players/_humanoid/_humanoid.gla", reference ) ||
+				!assets.Read( reference, skeletonBytes, 16u * 1024u * 1024u ) ||
+				!skeleton.Open( skeletonBytes.Ptr( ), skeletonBytes.Num( ) ) ) {
+		return false;
+	}
+	if ( !model.Open( modelBytes.Ptr( ), modelBytes.Num( ), skeleton ) ) {
+		return false;
+	}
+	bool found = false;
+	for ( int i = 0; i < model.SurfaceCount( ); ++i ) {
+		glmSurface_t surface;
+		if ( !model.ReadSurface( i, surface ) ) {
+			return false;
+		}
+		if ( idStr::Icmp( surface.name, tagName ) != 0 ) {
+			continue;
+		}
+		glaBone_t bone;
+		if ( found || !ReadRavenRigidTag( model, skeleton, i, tag ) || !skeleton.ReadBone( tag.bone, bone ) ||
+			 strchr( bone.name, '"' ) != NULL || strchr( bone.name, '\\' ) != NULL ) {
+			return false;
+		}
+		jointName = bone.name;
+		found	  = true;
+	}
+	return found;
+}
+
+static void AppendJK2SaberTag( idStr &declaration, const char *prefix, const idStr &joint,
+							   const ravenRigidTag_t &tag ) {
+	declaration +=
+		va( "\"%s_joint\" \"%s\"\n\"%s_origin\" \"%.9g %.9g %.9g\"\n"
+			"\"%s_axis\" \"%.9g %.9g %.9g %.9g %.9g %.9g %.9g %.9g %.9g\"\n",
+			prefix, joint.c_str( ), prefix, tag.origin[ 0 ], tag.origin[ 1 ], tag.origin[ 2 ], prefix,
+			tag.axis[ 0 ][ 0 ], tag.axis[ 0 ][ 1 ], tag.axis[ 0 ][ 2 ], tag.axis[ 1 ][ 0 ], tag.axis[ 1 ][ 1 ],
+			tag.axis[ 1 ][ 2 ], tag.axis[ 2 ][ 0 ], tag.axis[ 2 ][ 1 ], tag.axis[ 2 ][ 2 ] );
+}
+
+static void ExportJK2PlayerSaber( const char *base ) {
+	const idStr output		 = "def/jkx_player_saber.def";
+	const idStr soundsPath	 = "sound/jkx_player_saber.sndshd";
+	const idStr materialPath = "materials/q3convert/jkx_saber_blade.mtr";
+	const char *hilt		 = "models/weapons2/saber/saber_w.glm";
+	const char *mesh		 = "models/q3convert/jkx_saber_hilt.md5mesh";
+	const idStr paths[]		 = { output, soundsPath, materialPath, idStr( mesh ) };
+	for ( const idStr &path : paths ) {
+		if ( fileSystem->ReadFile( path, NULL ) >= 0 || fileSystem->ReadFile( path + ".pending", NULL ) >= 0 ) {
+			common->Warning( "q3Convert: player saber output already exists: %s", path.c_str( ) );
+			return;
+		}
+	}
+	if ( fileSystem->ReadFile( "def/jkx_saber_styles.def", NULL ) <= 0 ||
+		 fileSystem->ReadFile( "def/jkx_kyle_presentation.def", NULL ) <= 0 ) {
+		common->Warning( "q3Convert: player saber requires the Kyle presentation, directional and style bundles" );
+		return;
+	}
+	const idStr presentationOutputs[] = { "sound/q3convert/jkx_saber_swing.wav",
+										  "sound/q3convert/jkx_saber_block.wav",
+										  "sound/q3convert/jkx_saber_on.wav",
+										  "sound/q3convert/jkx_saber_off.wav",
+										  "sound/q3convert/jkx_saber_hum.wav",
+										  "textures/q3convert/jkx_saber_blue_core.jpg",
+										  "textures/q3convert/jkx_saber_blue_glow.jpg",
+										  "textures/q3convert/jkx_saber_green_core.jpg",
+										  "textures/q3convert/jkx_saber_green_glow.jpg",
+										  "textures/q3convert/jkx_saber_red_core.jpg",
+										  "textures/q3convert/jkx_saber_red_glow.jpg" };
+	for ( const idStr &path : presentationOutputs ) {
+		if ( !RefreshFileSlotAvailable( path ) ) {
+			common->Warning( "q3Convert: player saber presentation output already exists: %s", path.c_str( ) );
+			return;
+		}
+	}
+	assetSet_t assets;
+	if ( !OpenSources( base, assets ) ) {
+		return;
+	}
+	idStr			handJoint;
+	idStr			flashJoint;
+	ravenRigidTag_t hand;
+	ravenRigidTag_t flash;
+	if ( !ReadJK2SaberTag( assets, "models/players/kyle/model.glm", "*r_hand", handJoint, hand ) ||
+		 !ReadJK2SaberTag( assets, hilt, "*flash", flashJoint, flash, true ) ) {
+		common->Warning( "q3Convert: missing or invalid retail saber attachment tags" );
+		return;
+	}
+	idList<idStr> owned;
+	ExportSkeletal( base, hilt, "*default", "jkx_saber_hilt", NULL, NULL, "-", 0.0f, false, &owned );
+	bool			  success = owned.Num( ) > 0;
+	idStr			  sounds;
+	const char *const names[]	   = { "swing", "block", "on", "off", "hum" };
+	const char *const cues[]	   = { "saberhup1", "saberblock1", "saberon", "saberoff", "saberhum1" };
+	uint64_t		  outputBudget = 2u * 1024u * 1024u;
+	uint64_t		  workBudget   = bspSettings_t( ).maximumReferences;
+	for ( int i = 0; success && i < 5; ++i ) {
+		const idStr		 source = va( "sound/weapons/saber/%s.wav", cues[ i ] );
+		const idStr		 sample = va( "sound/q3convert/jkx_saber_%s.wav", names[ i ] );
+		assetReference_t reference;
+		success = ResolveIcarusSound( assets, source.c_str( ), reference ) &&
+				  ExportResolvedSound( assets, reference, sample, 512u * 1024u, &outputBudget, &workBudget );
+		if ( success ) {
+			owned.Append( sample );
+			sounds += va( "jkx_saber_%s\n{\n%s%s\n}\n", names[ i ], i == 4 ? "looping\n" : "", sample.c_str( ) );
+		}
+	}
+	if ( success ) {
+		success = PublishGeneratedFile( soundsPath, sounds.c_str( ), sounds.Length( ) );
+		if ( success ) {
+			owned.Append( soundsPath );
+		}
+	}
+	idStr			  bladeMaterials;
+	const char *const colors[] = { "blue", "green", "red" };
+	const char *const layers[] = { "core", "glow" };
+	for ( int color = 0; success && color < 3; ++color ) {
+		for ( int layer = 0; success && layer < 2; ++layer ) {
+			const idStr sourceName =
+				va( "gfx/effects/sabers/%s_%s.jpg", colors[ color ], layer == 0 ? "line" : "glow2" );
+			const idStr		 target = va( "textures/q3convert/jkx_saber_%s_%s.jpg", colors[ color ], layers[ layer ] );
+			assetReference_t reference;
+			idList<unsigned char> bytes;
+			success = assets.Find( sourceName, reference ) && assets.Read( reference, bytes, 512u * 1024u ) &&
+					  PublishGeneratedFile( target, bytes.Ptr( ), bytes.Num( ) );
+			if ( success ) {
+				owned.Append( target );
+				bladeMaterials += va( "jkx/saber/%s_%s\n{\ntranslucent\nnoShadows\ntwoSided\n"
+									  "{\nblend add\nclamp\nmap %s\ncolored\n}\n}\n",
+									  colors[ color ], layers[ layer ], target.c_str( ) );
+			}
+		}
+	}
+	if ( success ) {
+		success = PublishGeneratedFile( materialPath, bladeMaterials.c_str( ), bladeMaterials.Length( ) );
+		if ( success ) {
+			owned.Append( materialPath );
+		}
+	}
+	idStr definition =
+		"model jkx_saber_hilt_model\n{\nmesh models/q3convert/jkx_saber_hilt.md5mesh\n}\n"
+		"entityDef jkx_saber_view_style\n{\n\"viewoffset\" \"0 0 0\"\n}\n"
+		"entityDef weapon_jkx_saber\n{\n\"weaponclass\" \"rvWeaponJKXSaber\"\n"
+		"\"model_view\" \"jkx_saber_hilt_model\"\n\"model_world\" \"jkx_saber_hilt_model\"\n"
+		"\"def_viewStyle\" \"jkx_saber_view_style\"\n\"def_viewStyle1\" \"jkx_saber_view_style\"\n"
+		"\"ammoRequired\" \"0\"\n\"clipSize\" \"0\"\n\"zoomFov\" \"-1\"\n"
+		"\"saber_native_presentation\" \"1\"\n"
+		"\"saber_player_attack\" \"BOTH_A1_T__B_\"\n\"saber_player_directional\" \"1\"\n\"saber_player_styles\" \"1\"\n"
+		"\"def_damage\" \"jkx_damage_saber_1\"\n"
+		"\"snd_swing\" \"jkx_saber_swing\"\n\"snd_block\" \"jkx_saber_block\"\n"
+		"\"snd_on\" \"jkx_saber_on\"\n\"snd_off\" \"jkx_saber_off\"\n\"snd_hum\" \"jkx_saber_hum\"\n"
+		"\"inv_name\" \"#str_981127\"\n";
+	definition += va( "\"joint_attach\" \"%s\"\n", handJoint.c_str( ) );
+	AppendJK2SaberTag( definition, "saber_hand", handJoint, hand );
+	AppendJK2SaberTag( definition, "saber_flash", flashJoint, flash );
+	definition += "}\nentityDef jkx_player_kyle_saber\n{\n\"inherit\" \"jkx_player_kyle\"\n"
+				  "\"model\" \"jkx_kyle_saber_style_model\"\n\"def_weapon2\" \"weapon_jkx_saber\"\n}\n";
+	if ( success && PublishGeneratedFile( output, definition.c_str( ), definition.Length( ) ) ) {
+		common->Printf( "q3Convert: exported retail hilt and production JK2 player saber declaration\n" );
+		return;
+	}
+	for ( int i = owned.Num( ) - 1; i >= 0; --i ) {
+		fileSystem->RemoveFileChecked( owned[ i ] );
+	}
+	common->Warning( "q3Convert: player saber export failed; incomplete owned outputs removed" );
+}
+
 static void ExportJK2SaberStyles( const char *base ) {
 	const idStr descriptor = "def/jkx_saber_styles.def";
 	if ( fileSystem->ReadFile( "def/jkx_saber_directions.def", NULL ) <= 0 ) {
@@ -15925,6 +16106,10 @@ void Convert_f( const idCmdArgs &args ) {
 		ExportJK2TurretEffects( args.Argv( 2 ) );
 		return;
 	}
+	if ( args.Argc( ) == 3 && idStr::Icmp( args.Argv( 1 ), "jk2-player-saber" ) == 0 ) {
+		ExportJK2PlayerSaber( args.Argv( 2 ) );
+		return;
+	}
 	if ( args.Argc( ) == 3 && idStr::Icmp( args.Argv( 1 ), "jk2-saber-directions" ) == 0 ) {
 		ExportJK2DirectionalSaber( args.Argv( 2 ) );
 		return;
@@ -16400,6 +16585,7 @@ void Convert_f( const idCmdArgs &args ) {
 		common->Printf( "q3Convert jk2-e11-effects <retail base directory>\n" );
 		common->Printf( "q3Convert jk2-turret-effects <retail base directory>\n" );
 		common->Printf( "q3Convert jk2-kyle-presentation <retail base directory>\n" );
+		common->Printf( "q3Convert jk2-player-saber <retail base directory>\n" );
 		common->Printf( "q3Convert jk2-saber-directions <retail base directory>\n" );
 		common->Printf( "q3Convert jk2-saber-styles <retail base directory>\n" );
 		common->Printf( "q3Convert jk2-default-imperial <retail base directory>\n" );

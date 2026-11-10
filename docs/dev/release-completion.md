@@ -39,6 +39,9 @@ Optional Trip Mine and DetPack loadouts now have native deployment and retail
 asset conversion. Gameplay verification remains pending. Their historical
 ten-item reserve is an approximation of the retail five-item limit.
 
+The optional production saber loadout now converts its retail hilt and restores
+native blade presentation and ignition sounds. Its runtime checks remain open.
+
 ## Native material expression diagnostics, developer-only
 
 The read-only material UV diagnostic also reports evaluated RGBA multipliers.
