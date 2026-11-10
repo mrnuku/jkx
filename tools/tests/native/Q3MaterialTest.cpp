@@ -36,7 +36,60 @@ static bool Cancel( void * ) {
 	return true;
 }
 
+static void MountedGlowFixture( ) {
+	const char authored[] =
+		"models/map_objects/imp_mine/turret_chair_on {\n"
+		"qer_editorimage gfx/effects/redline\nq3map_nolightmap\nq3map_onlyvertexlighting\n"
+		"{\nmap gfx/effects/redline\nblendFunc GL_ONE GL_ZERO\ntcMod scroll 2 0\n}\n"
+		"{\nmap models/map_objects/imp_mine/turret_chair\nblendFunc GL_SRC_ALPHA GL_ONE_MINUS_SRC_ALPHA\n"
+		"rgbGen lightingDiffuse\n}\n}\n";
+	shaderView_t	   source;
+	materialPlan_t	   plan;
+	materialSettings_t settings;
+	settings.actorFill = true;
+	materialDiagnostic_t diagnostic;
+	materialFile_t		 output;
+	const char			*images[] = { "textures/test/chair.tga", "textures/test/mask.tga" };
+	const bool planned = source.Open( reinterpret_cast<const unsigned char *>( authored ), sizeof( authored ) ) &&
+						 PlanMaterial( source, 0, settings, plan, diagnostic );
+	Check( planned && !plan.translucent && !plan.noShadows && plan.stages.Num( ) == 2 && plan.stages[ 0 ].diffuse &&
+			   plan.stages[ 1 ].inverseAlphaEmission && strcmp( plan.mountedGlowImage, "gfx/effects/redline" ) == 0 &&
+			   strcmp( plan.stages[ 0 ].image, plan.stages[ 1 ].image ) == 0,
+		   "mounted chair did not retain opaque diffuse coverage and separate inverse-alpha input" );
+	Check( planned &&
+			   WriteMaterial( source, plan, "textures/test/mounted_chair", images, 2, output, settings, diagnostic ),
+		   "could not write mounted chair material" );
+	output.bytes.Append( 0 );
+	const char *decl = reinterpret_cast<const char *>( output.bytes.Ptr( ) );
+	Check( strstr( decl, "blend diffusemap\nmap \"textures/test/chair.tga\"" ) != NULL &&
+			   strstr( decl, "if ( parm10 == 0 )\nblend add\n" ) != NULL &&
+			   strstr( decl, "map \"textures/test/mask.tga\"" ) != NULL && strstr( decl, "alphaTest" ) == NULL &&
+			   strstr( decl, "parm10 > 0" ) == NULL,
+		   "mounted chair glow is not independently switched on opaque metal" );
+
+	const unsigned char pixels[]   = { 1, 2, 3, 0, 40, 41, 42, 127, 10, 11, 12, 255 };
+	const unsigned char expected[] = { 255, 255, 255, 255, 128, 128, 128, 255, 0, 0, 0, 255 };
+	materialFile_t		mask;
+	Check( WriteInverseAlphaEmission( mask, pixels, sizeof( pixels ), 3, 1, settings, diagnostic ) &&
+			   mask.bytes.Num( ) == 30 && mask.bytes[ 17 ] == 0x28 &&
+			   memcmp( mask.bytes.Ptr( ) + 18, expected, sizeof( expected ) ) == 0,
+		   "inverse-alpha mask used source RGB or failed to preserve full and partial coverage" );
+	Check( !WriteInverseAlphaEmission( mask, pixels, sizeof( pixels ) - 1, 3, 1, settings, diagnostic ) &&
+			   diagnostic.error == MATERIAL_BAD_SOURCE,
+		   "inverse-alpha mask accepted truncated pixels" );
+	settings.outputLimit = 29;
+	Check( !WriteInverseAlphaEmission( mask, pixels, sizeof( pixels ), 3, 1, settings, diagnostic ) &&
+			   diagnostic.error == MATERIAL_OUTPUT_LIMIT,
+		   "inverse-alpha mask ignored its output budget" );
+	settings.outputLimit	  = 30;
+	settings.limits.cancelled = Cancel;
+	Check( !WriteInverseAlphaEmission( mask, pixels, sizeof( pixels ), 3, 1, settings, diagnostic ) &&
+			   diagnostic.error == MATERIAL_CANCELLED && mask.bytes.Num( ) == 30,
+		   "cancelled inverse-alpha mask wrote output" );
+}
+
 int MaterialFixtures( ) {
+	MountedGlowFixture( );
 	const char generatorText[] =
 		"models/map_objects/kejim/generator {\nq3map_nolightmap\nq3map_onlyvertexlighting\n"
 		"{\nanimMap 2 gfx/misc/lightning3 gfx/colors/black\nblendFunc GL_ONE GL_ZERO\n"

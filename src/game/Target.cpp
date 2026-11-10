@@ -240,7 +240,12 @@ void idTarget_JKXRelay::Event_Relay( idEntity *activator ) {
 					  entity->spawnArgs.GetBool( "jkx_brush_trigger" ) ) ) ) {
 				continue;
 			}
-			entity->spawnArgs.SetBool( "jkx_inactive", !spawnArgs.GetBool( "jkx_set_active" ) );
+			const bool powered = spawnArgs.GetBool( "jkx_set_active" );
+			if ( entity->IsType( rvJKXEmplaced::Type ) ) {
+				static_cast<rvJKXEmplaced *>( entity )->SetJKXPowered( powered );
+			} else {
+				entity->spawnArgs.SetBool( "jkx_inactive", !powered );
+			}
 			matched = true;
 		}
 		if ( !matched ) {

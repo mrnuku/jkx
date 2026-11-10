@@ -428,15 +428,18 @@ public:
 	}
 
 	bool Text( const char *text ) {
+		return Bytes( text, strlen( text ) );
+	}
+
+	bool Bytes( const void *data, size_t length ) {
 		if ( diagnostic.error != MATERIAL_OK ) {
 			return false;
 		}
-		const size_t length = strlen( text );
 		if ( length > settings.outputLimit - diagnostic.bytesWritten ) {
 			diagnostic.error = MATERIAL_OUTPUT_LIMIT;
 			return false;
 		}
-		const int written = file.Write( text, int( length ) );
+		const int written = file.Write( data, int( length ) );
 		if ( written > 0 && size_t( written ) <= length ) {
 			diagnostic.bytesWritten += uint64_t( written );
 		}
@@ -532,6 +535,61 @@ int MaterialImageCount( const materialPlan_t &plan ) {
 	return count;
 }
 
+bool WriteInverseAlphaEmission( idFile &file, const unsigned char *rgba, size_t length, int width, int height,
+								const materialSettings_t &settings, materialDiagnostic_t &diagnostic ) {
+	diagnostic = materialDiagnostic_t( );
+	if ( rgba == NULL || width < 1 || width > 65535 || height < 1 || height > 65535 ) {
+		diagnostic.error = MATERIAL_BAD_SOURCE;
+		return false;
+	}
+	const uint64_t pixels = uint64_t( width ) * uint64_t( height );
+	if ( pixels * 4 != length ) {
+		diagnostic.error = MATERIAL_BAD_SOURCE;
+		return false;
+	}
+	if ( pixels > settings.limits.maximumReferences ) {
+		diagnostic.error = MATERIAL_WORK_LIMIT;
+		return false;
+	}
+	if ( pixels * 4 + 18 > settings.outputLimit ) {
+		diagnostic.error = MATERIAL_OUTPUT_LIMIT;
+		return false;
+	}
+	if ( settings.limits.cancelled != NULL && settings.limits.cancelled( settings.limits.context ) ) {
+		diagnostic.error = MATERIAL_CANCELLED;
+		return false;
+	}
+	unsigned char header[ 18 ] = { 0 };
+	header[ 2 ]				   = 2;
+	header[ 12 ]			   = static_cast<unsigned char>( width & 255 );
+	header[ 13 ]			   = static_cast<unsigned char>( width >> 8 );
+	header[ 14 ]			   = static_cast<unsigned char>( height & 255 );
+	header[ 15 ]			   = static_cast<unsigned char>( height >> 8 );
+	header[ 16 ]			   = 32;
+	header[ 17 ]			   = 0x28;
+	materialWriter_t out( file, settings, diagnostic );
+	out.Bytes( header, sizeof( header ) );
+	unsigned char row[ 4096 ];
+	for ( uint64_t first = 0; first < pixels && diagnostic.error == MATERIAL_OK; ) {
+		if ( settings.limits.cancelled != NULL && settings.limits.cancelled( settings.limits.context ) ) {
+			diagnostic.error = MATERIAL_CANCELLED;
+			break;
+		}
+		const int count = int( Min( pixels - first, uint64_t( sizeof( row ) / 4 ) ) );
+		for ( int i = 0; i < count; ++i ) {
+			const unsigned char inverse = 255 - rgba[ ( first + i ) * 4 + 3 ];
+			row[ i * 4 ]				= inverse;
+			row[ i * 4 + 1 ]			= inverse;
+			row[ i * 4 + 2 ]			= inverse;
+			row[ i * 4 + 3 ]			= 255;
+		}
+		out.Bytes( row, count * 4 );
+		first += count;
+		diagnostic.references += count;
+	}
+	return diagnostic.error == MATERIAL_OK;
+}
+
 void materialPlan_t::Clear( ) {
 	sourceFog = false;
 	fogDepth  = 0;
@@ -551,6 +609,7 @@ void materialPlan_t::Clear( ) {
 	sourceSprite		  = false;
 	sourceWaveDeform	  = false;
 	sourceCrystalReflectionUv = false;
+	mountedGlowImage[ 0 ]	  = '\0';
 	sourceWaveSpread	  = 0;
 	for ( int i = 0; i < 4; ++i ) {
 		sourceWave[ i ] = 0;
@@ -746,6 +805,43 @@ bool PlanMaterial( const shaderView_t &source, int shader, const materialSetting
 		return true;
 	}
 	plan.stages.SetNum( record->stageCount );
+	if ( source.Equal( record->nameToken, "models/map_objects/imp_mine/turret_chair_on" ) ) {
+		if ( record->stageCount != 2 || !plan.sourceNoLightmap || !plan.sourceOnlyVertexLighting ) {
+			return Fail( source, diagnostic, MATERIAL_UNSUPPORTED, record->nameToken );
+		}
+		materialStage_t	 glow;
+		materialStage_t &skin = plan.stages[ 0 ];
+		if ( !Stage( source, record->firstStage, settings, glow, diagnostic, plan.approximations ) ||
+			 !Stage( source, record->firstStage + 1, settings, skin, diagnostic, plan.approximations ) ) {
+			return false;
+		}
+		if ( strcmp( glow.image, "gfx/effects/redline" ) != 0 || glow.blend != MATERIAL_OPAQUE ||
+			 glow.modifierCount != 1 || glow.modifiers[ 0 ].kind != materialStage_t::UV_SCROLL ||
+			 glow.modifiers[ 0 ].values[ 0 ] != 2 || glow.modifiers[ 0 ].values[ 1 ] != 0 ||
+			 strcmp( skin.image, "models/map_objects/imp_mine/turret_chair" ) != 0 || skin.blend != MATERIAL_ALPHA ||
+			 !skin.sourceLightingDiffuse || skin.modifierCount != 0 || skin.animated || glow.animated || skin.video ||
+			 glow.video || skin.environment || glow.environment || skin.alphaTest != MATERIAL_ALPHA_NONE ||
+			 glow.alphaTest != MATERIAL_ALPHA_NONE || skin.constantAlpha || glow.constantAlpha || skin.constantRgb ||
+			 glow.constantRgb || skin.alphaWave.kind != materialWave_t::NONE ||
+			 glow.alphaWave.kind != materialWave_t::NONE || skin.rgbWave.kind != materialWave_t::NONE ||
+			 glow.rgbWave.kind != materialWave_t::NONE ) {
+			return Fail( source, diagnostic, MATERIAL_UNSUPPORTED, record->nameToken );
+		}
+		// Keep opaque native metal coverage. The additive stage uses the skin's
+		// inverse alpha and the average color of the original scrolling image.
+		skin.diffuse			  = true;
+		skin.blend				  = MATERIAL_OPAQUE;
+		materialStage_t &emission = plan.stages[ 1 ];
+		memcpy( emission.image, skin.image, strlen( skin.image ) + 1 );
+		emission.blend				  = MATERIAL_ADD;
+		emission.inverseAlphaEmission = true;
+		emission.constantRgb		  = true;
+		memcpy( plan.mountedGlowImage, glow.image, strlen( glow.image ) + 1 );
+		++plan.approximations;
+		plan.sourceShader = shader;
+		plan.valid		  = true;
+		return true;
+	}
 	const bool generator	  = record->stageCount == 4 && plan.sourceNoLightmap && plan.sourceOnlyVertexLighting &&
 								source.Equal( record->nameToken, "models/map_objects/kejim/generator" );
 	int	 kept			= 0;
@@ -1222,7 +1318,9 @@ bool WriteMaterial( const shaderView_t &source, const materialPlan_t &plan, cons
 				return false;
 			}
 			out.Text( "{\n" );
-			if ( settings.entityModeFrames && stage.frameCount > 1 ) {
+			if ( stage.inverseAlphaEmission ) {
+				out.Text( "if ( parm10 == 0 )\n" );
+			} else if ( settings.entityModeFrames && stage.frameCount > 1 ) {
 				out.Text( "if ( parm7 == " );
 				out.Scalar( float( frame ) );
 				out.Text( " )\n" );
@@ -1391,7 +1489,8 @@ bool WriteMaterial( const shaderView_t &source, const materialPlan_t &plan, cons
 			out.Text( "\"\n}\n" );
 		}
 	}
-	if ( settings.actorFill && !plan.translucent && !plan.sourceSprite && !plan.sourceWaveDeform ) {
+	if ( settings.actorFill && plan.mountedGlowImage[ 0 ] == '\0' && !plan.translucent && !plan.sourceSprite &&
+		 !plan.sourceWaveDeform ) {
 		int image = 0;
 		for ( int i = 0; i < plan.stages.Num( ); ++i ) {
 			const materialStage_t &stage = plan.stages[ i ];
