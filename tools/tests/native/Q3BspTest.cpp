@@ -1664,6 +1664,26 @@ static void TestBaseCoolantHurt( ) {
 			   strstr( walkwayCueMap, "\"s_looping\" \"0\"\n\"s_waitfortrigger\" \"1\"\n\"s_global\" \"1\"" ) != NULL,
 		   "Post walkway cue must be a triggered global one-shot" );
 
+	mapScriptRunner_t hallTrail	   = { };
+	hallTrail.sourceEntity		   = 1770;
+	hallTrail.walkwayTrail		   = true;
+	hallTrail.origin[ 0 ]		   = 1596;
+	hallTrail.origin[ 1 ]		   = 2372;
+	hallTrail.origin[ 2 ]		   = -544;
+	hallTrail.walkwayTrailAim[ 0 ] = 356;
+	hallTrail.walkwayTrailAim[ 1 ] = 2992;
+	hallTrail.walkwayTrailAim[ 2 ] = -548;
+	memcpy( hallTrail.targetName, "hall_trail", sizeof( "hall_trail" ) );
+	settings.scriptRunners = &hallTrail;
+	testFile_t hallTrailOutput;
+	Check( WriteCollisionMap( bsp, 0, hallTrailOutput, settings, report ), "Post hall trail export failed" );
+	hallTrailOutput.bytes.Append( 0 );
+	const char *hallTrailMap = reinterpret_cast<const char *>( hallTrailOutput.bytes.Ptr( ) );
+	Check( strstr( hallTrailMap, "\"classname\" \"jkx_post_hall_trail\"\n\"name\" \"q3_hall_trail_1770\"" ) != NULL &&
+			   strstr( hallTrailMap, "\"jkx_source_targetname\" \"hall_trail\"\n\"origin\" \"1596 2372 -544\"\n"
+									 "\"jkx_trail_aim\" \"356 2992 -548\"" ) != NULL,
+		   "Post hall trail lost source alias, origin or independent aim point" );
+
 	mapScriptRunner_t hint = { };
 	hint.sourceEntity	   = 13;
 	hint.triggerModel	   = 1;

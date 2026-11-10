@@ -2245,6 +2245,21 @@ bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, cons
 			}
 			continue;
 		}
+		if ( runner.walkwayTrail ) {
+			out.Text( "{\n\"classname\" \"jkx_post_hall_trail\"\n\"name\" \"q3_hall_trail_" );
+			out.Integer( runner.sourceEntity );
+			out.Text( "\"\n\"q3_source_entity\" \"" );
+			out.Integer( runner.sourceEntity );
+			out.Text( "\"\n\"jkx_source_targetname\" \"" );
+			out.Text( runner.targetName );
+			out.Text( "\"\n" );
+			out.VectorKey( "origin", runner.origin );
+			out.VectorKey( "jkx_trail_aim", runner.walkwayTrailAim );
+			if ( !out.Text( "}\n" ) ) {
+				return false;
+			}
+			continue;
+		}
 		if ( runner.coreBeam ) {
 			const float haloOrigin[ 3 ] = { runner.origin[ 0 ], runner.origin[ 1 ], runner.origin[ 2 ] - 20 };
 			const float haloEnd[ 3 ]	= { runner.fixedBeamEndpoint[ 0 ], runner.fixedBeamEndpoint[ 1 ],

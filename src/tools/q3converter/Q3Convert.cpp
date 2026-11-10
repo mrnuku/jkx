@@ -1924,6 +1924,9 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 		const bool			  bacta		 = classname != NULL && entities.Equal( *classname, "item_bacta" );
 		const entityString_t *pointName = entities.Find( index, "targetname" );
 		const bool			  sourceBeam = classname != NULL && entities.Equal( *classname, "fx_target_beam" );
+		const bool			  walkwayTrail = index == 1770 && classname != NULL && pointName != NULL &&
+											 entities.Equal( *classname, "fx_explosion_trail" ) &&
+											 entities.Equal( *pointName, "hall_trail" ) && IsKejimPostExit( entities );
 		const bool			  coreBeam	 = index == 76 && classname != NULL && pointName != NULL &&
 										   entities.Equal( *classname, "fx_runner" ) &&
 										   entities.Equal( *pointName, "info_beam_one" );
@@ -2127,10 +2130,10 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 			 !monitorGuard && coreTroop == NULL && !rescueGuard && !boothPatrol && !boothOfficer && !labMiner &&
 			 !coolantHurt && !generatorHurt && !walkwayHurt && !baseSecurityPanel && !baseSecurityOfficer &&
 			 !emplaced && !ceilingTurret && !refTag && !cameraTrackCorner && !lookPoint && !cockpitSpeaker &&
-			 cinematicAudio == NULL && !sourceBeam && !coreBeam && !forceField && !smallShield && !largeShield &&
-			 !bacta && !coolantSteam && hallSteam == NULL && fuelPulse == NULL && fuelSmoke == NULL && !tubeBurst &&
-			 tubeStage == 0 && beamTrain == NULL && !mouseSpawner && !scriptedMover && !dangerBlock && !crystalMover &&
-			 !crystalCutter && !crystalPod && navGoalSize == 0 &&
+			 cinematicAudio == NULL && !sourceBeam && !coreBeam && !walkwayTrail && !forceField && !smallShield &&
+			 !largeShield && !bacta && !coolantSteam && hallSteam == NULL && fuelPulse == NULL && fuelSmoke == NULL &&
+			 !tubeBurst && tubeStage == 0 && beamTrain == NULL && !mouseSpawner && !scriptedMover && !dangerBlock &&
+			 !crystalMover && !crystalCutter && !crystalPod && navGoalSize == 0 &&
 			 ( classname == NULL || !entities.Equal( *classname, "target_scriptrunner" ) ) ) {
 			continue;
 		}
@@ -3847,6 +3850,26 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 				++coolantSteamCount;
 			}
 			runners.entries.Append( runner );
+			continue;
+		}
+		if ( walkwayTrail ) {
+			if ( flags != 0 || entities.Entity( index )->pairCount != 4 || count != 1 || runner.wait != 0 ||
+				 runner.delay != 0 || callback[ 0 ] != '\0' || runner.scriptTargetName[ 0 ] != '\0' ||
+				 runner.origin[ 0 ] != 1596 || runner.origin[ 1 ] != 2372 || runner.origin[ 2 ] != -544 ||
+				 !MatchPostDeathDonorField( entities, index, "target", "t369" ) ||
+				 entities.Entity( 1769 )->pairCount != 3 ||
+				 !MatchPostDeathDonorField( entities, 1769, "classname", "info_notnull" ) ||
+				 !MatchPostDeathDonorField( entities, 1769, "targetname", "t369" ) ||
+				 !entities.Vector( 1769, "origin", runner.walkwayTrailAim, found ) || !found ||
+				 runner.walkwayTrailAim[ 0 ] != 356 || runner.walkwayTrailAim[ 1 ] != 2992 ||
+				 runner.walkwayTrailAim[ 2 ] != -548 ) {
+				common->Warning( "q3Convert: invalid Post hall trail source or aim point" );
+				return false;
+			}
+			runner.walkwayTrail = true;
+			runners.entries.Append( runner );
+			++usableCount;
+			common->Printf( "q3Convert: bound Post hall trail damage; retail trail visuals are pending\n" );
 			continue;
 		}
 		if ( coreBeam ) {
