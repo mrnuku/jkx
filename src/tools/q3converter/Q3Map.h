@@ -105,6 +105,7 @@ struct mapScriptRunner_t {
 	bool			 triggerAnyActor;
 	int					 triggerHurtDamage;
 	bool				 triggerHurtPlayerOnly;
+	bool				 walkwayHurt;
 	char  triggerNPCName[ 128 ];
 	char				 triggerSound[ 128 ];
 	bool  triggerCallback;

@@ -835,18 +835,24 @@ static void TestNavigationObstacle( ) {
 
 static void TestBaseCoolantHurt( ) {
 	fixture_t	   fixture;
-	unsigned char *planes = fixture.Allocate( LUMP_PLANES, 6 * 16 );
-	unsigned char *sides  = fixture.Allocate( LUMP_BRUSH_SIDES, 6 * 12 );
-	for ( int i = 0; i < 6; ++i ) {
-		PutFloat( planes + i * 16 + ( i / 2 ) * 4, ( i & 1 ) != 0 ? -1.0f : 1.0f );
-		PutFloat( planes + i * 16 + 12, 16.0f );
+	unsigned char *planes = fixture.Allocate( LUMP_PLANES, 12 * 16 );
+	unsigned char *sides  = fixture.Allocate( LUMP_BRUSH_SIDES, 12 * 12 );
+	for ( int i = 0; i < 12; ++i ) {
+		const int axis = ( i % 6 ) / 2;
+		PutFloat( planes + i * 16 + axis * 4, ( i & 1 ) != 0 ? -1.0f : 1.0f );
+		PutFloat( planes + i * 16 + 12, i < 6 ? 16.0f : 48.0f );
 		PutInt( sides + i * 12, i );
 		PutInt( sides + i * 12 + 8, -1 );
 	}
-	PutInt( fixture.Allocate( LUMP_BRUSHES, 12 ) + 4, 6 );
-	unsigned char *models = fixture.Allocate( LUMP_MODELS, 2 * 40 );
+	unsigned char *brushes = fixture.Allocate( LUMP_BRUSHES, 2 * 12 );
+	PutInt( brushes + 4, 6 );
+	PutInt( brushes + 12, 6 );
+	PutInt( brushes + 16, 6 );
+	unsigned char *models = fixture.Allocate( LUMP_MODELS, 3 * 40 );
 	PutInt( models + 28, 1 );
 	PutInt( models + 40 + 36, 1 );
+	PutInt( models + 80 + 32, 1 );
+	PutInt( models + 80 + 36, 1 );
 	idList<unsigned char> bytes = fixture.Build( );
 	bspView_t			  bsp;
 	Check( bsp.Open( bytes.Ptr( ), bytes.Num( ) ), "Base coolant fixture source rejected" );
@@ -884,6 +890,47 @@ static void TestBaseCoolantHurt( ) {
 			   strstr( generatorMap,
 					   "\"delay\" \"0.5\"\n\"playerOnly\" \"1\"\n\"def_damage\" \"jkx_damage_generator_25\"" ) != NULL,
 		   "Base generator hazard must retain its damage, cooldown and player-only filtering" );
+
+	Check( strstr( map, "jkx_walkway_hurt" ) == NULL && strstr( generatorMap, "jkx_walkway_hurt" ) == NULL &&
+			   strstr( generatorMap, "\"on\" \"1\"" ) != NULL,
+		   "ordinary coolant or generator acquired the walkway-specific mode" );
+
+	mapScriptRunner_t walkway[ 2 ] = { };
+	for ( int i = 0; i < 2; ++i ) {
+		walkway[ i ].sourceEntity	   = i == 0 ? 19 : 33;
+		walkway[ i ].triggerModel	   = i + 1;
+		walkway[ i ].triggerHurtDamage = 10000;
+		walkway[ i ].walkwayHurt	   = true;
+		memcpy( walkway[ i ].targetName, "ww_death", sizeof( "ww_death" ) );
+	}
+	settings.scriptRunners	   = walkway;
+	settings.scriptRunnerCount = 2;
+	testFile_t walkwayOutput;
+	Check( WriteCollisionMap( bsp, 0, walkwayOutput, settings, report ), "Post walkway hazard map export failed" );
+	walkwayOutput.bytes.Append( 0 );
+	const char *walkwayMap	= reinterpret_cast<const char *>( walkwayOutput.bytes.Ptr( ) );
+	const char *first		= strstr( walkwayMap, "\"classname\" \"trigger_hurt\"\n\"name\" \"q3_trigger_19\"\n"
+												  "\"model\" \"q3_trigger_19\"\n\"jkx_brush_trigger\" \"1\"\n"
+												  "\"q3_source_entity\" \"19\"\n" );
+	const char *second		= strstr( walkwayMap, "\"classname\" \"trigger_hurt\"\n\"name\" \"q3_trigger_33\"\n"
+												  "\"model\" \"q3_trigger_33\"\n\"jkx_brush_trigger\" \"1\"\n"
+												  "\"q3_source_entity\" \"33\"\n" );
+	const char *policy		= "\"jkx_source_targetname\" \"ww_death\"\n\"jkx_source_script_targetname\" \"\"\n"
+							  "\"jkx_coolant_hurt\" \"1\"\n\"jkx_walkway_hurt\" \"1\"\n\"on\" \"0\"\n"
+							  "\"delay\" \"0\"\n\"def_damage\" \"jkx_damage_walkway\"\n";
+	const char *firstPolicy = first != NULL ? strstr( first, policy ) : NULL;
+	const char *firstPlane	= first != NULL ? strstr( first, "( 1 0 0 -16 )" ) : NULL;
+	Check( first != NULL && second != NULL && first < second && firstPolicy != NULL && firstPolicy < second &&
+			   firstPlane != NULL && firstPlane < second && strstr( second, policy ) != NULL &&
+			   strstr( second, "( 1 0 0 -48 )" ) != NULL && strstr( second, "textures/common/trigmulti" ) != NULL &&
+			   strstr( first, "\"playerOnly\"" ) == NULL,
+		   "walkway hazards lost their distinct source brushes, start-off state or protection-bypass damage" );
+	walkway[ 1 ].triggerHurtPlayerOnly = true;
+	testFile_t invalidWalkway;
+	Check( !WriteCollisionMap( bsp, 0, invalidWalkway, settings, report ) && report.error == MAP_BAD_INPUT,
+		   "walkway hazard accepted a player-only restriction absent from the source" );
+	settings.scriptRunners	   = &hazard;
+	settings.scriptRunnerCount = 1;
 
 	bspModel_t skyWorld;
 	Check( bsp.ReadModel( 0, skyWorld ), "read sky world bounds" );

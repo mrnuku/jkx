@@ -12094,7 +12094,9 @@ void idPlayer::Damage( idEntity *inflictor, idEntity *attacker, const idVec3 &di
 		return;
 	}
 
-	if ( IsJK2ForceWorld( ) && spawnArgs.GetBool( "jkx_script_invincible" ) ) {
+	if ( IsJK2ForceWorld( ) && spawnArgs.GetBool( "jkx_script_invincible" ) &&
+		 !( inflictor != NULL && inflictor->spawnArgs.GetBool( "jkx_walkway_hurt" ) &&
+			idStr::Icmp( damageDefName, "jkx_damage_walkway" ) == 0 ) ) {
 		return;
 	}
 

@@ -2593,7 +2593,9 @@ calls Damage()
 */
 void idActor::Damage( idEntity *inflictor, idEntity *attacker, const idVec3 &dir, 
 					  const char *damageDefName, const float damageScale, const int location ) {
-	if ( !fl.takedamage || spawnArgs.GetBool( "jkx_actor_invincible" ) ) {
+	if ( !fl.takedamage || ( spawnArgs.GetBool( "jkx_actor_invincible" ) &&
+							 !( inflictor != NULL && inflictor->spawnArgs.GetBool( "jkx_walkway_hurt" ) &&
+								idStr::Icmp( damageDefName, "jkx_damage_walkway" ) == 0 ) ) ) {
 		return;
 	}
 
