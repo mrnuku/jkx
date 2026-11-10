@@ -342,7 +342,10 @@ rvEffect::Event_Activate
 =================
 */
 void rvEffect::Event_Activate( idEntity *activator ) {
-	if( !clientEntities.IsListEmpty ( ) ) {
+	if ( !loop && spawnArgs.GetBool( "retriggerOneShot" ) ) {
+		// Each trigger owns an independent transient burst.
+		gameLocal.PlayEffect( effect, renderEntity.origin, renderEntity.axis, false, endOrigin );
+	} else if ( !clientEntities.IsListEmpty( ) ) {
 		Event_Stop ( );
 	} else {
 		Event_Start ( );
