@@ -8079,29 +8079,31 @@ static bool ExportStaticMd3( const char *base, const char *member, const char *s
 	return true;
 }
 
-static bool ExportJK2BryarView( const char *base ) {
-	static const char *stem		= "jkx_bryar_view";
-	static const char *pistol	= "models/weapons2/briar_pistol/briar_pistol.md3";
-	static const char *hand		= "models/weapons2/briar_pistol/briar_pistol_hand.md3";
-	static const char *meshPath = "models/q3convert/jkx_bryar_view.md5mesh";
-	static const char *defPath	= "def/jkx_bryar_view.def";
+static bool ExportJK2TaggedWeaponView( const char *base, bool rifle ) {
+	const char *stem = rifle ? "jkx_e11_view" : "jkx_bryar_view";
+	const char *weaponMember =
+		rifle ? "models/weapons2/blaster_r/blaster.md3" : "models/weapons2/briar_pistol/briar_pistol.md3";
+	const char *hand =
+		rifle ? "models/weapons2/blaster_r/blaster_hand.md3" : "models/weapons2/briar_pistol/briar_pistol_hand.md3";
+	const idStr meshPath = va( "models/q3convert/%s.md5mesh", stem );
+	const idStr defPath	 = va( "def/%s.def", stem );
 
 	struct clip_t {
-		const char *path;
+		idStr		path;
 		int			first;
 		int			count;
 	};
 
 	// The Raven torso-to-weapon mapping uses frame 0 for ready, frames 1–6
 	// for firing, 6–10 for dropping and 11–14 for raising.
-	static const clip_t clips[] = { { "models/q3convert/jkx_bryar_view_idle.md5anim", 0, 1 },
-									{ "models/q3convert/jkx_bryar_view_fire.md5anim", 1, 6 },
-									{ "models/q3convert/jkx_bryar_view_putaway.md5anim", 6, 5 },
-									{ "models/q3convert/jkx_bryar_view_raise.md5anim", 11, 4 } };
+	const clip_t clips[]   = { { va( "models/q3convert/%s_idle.md5anim", stem ), 0, 1 },
+							   { va( "models/q3convert/%s_fire.md5anim", stem ), 1, 6 },
+							   { va( "models/q3convert/%s_putaway.md5anim", stem ), 6, 5 },
+							   { va( "models/q3convert/%s_raise.md5anim", stem ), 11, 4 } };
 	const idStr outputs[] = { meshPath, clips[ 0 ].path, clips[ 1 ].path, clips[ 2 ].path, clips[ 3 ].path, defPath };
 	for ( const idStr &output : outputs ) {
 		if ( fileSystem->ReadFile( output, NULL ) >= 0 || fileSystem->ReadFile( output + ".pending", NULL ) >= 0 ) {
-			common->Warning( "q3Convert: Bryar view asset already exists: %s", output.c_str( ) );
+			common->Warning( "q3Convert: tagged weapon view asset already exists: %s", output.c_str( ) );
 			return false;
 		}
 	}
@@ -8109,7 +8111,7 @@ static bool ExportJK2BryarView( const char *base ) {
 	bspSettings_t limits;
 	if ( !OpenSources( base, assets, limits ) || assets.MemoryBytes( ) >= limits.memoryLimit ||
 		 assets.Diagnostic( ).references > limits.maximumReferences ) {
-		common->Warning( "q3Convert: cannot open bounded Bryar view source assets" );
+		common->Warning( "q3Convert: cannot open bounded tagged weapon view source assets" );
 		return false;
 	}
 	limits.memoryLimit -= size_t( assets.MemoryBytes( ) );
@@ -8119,20 +8121,21 @@ static bool ExportJK2BryarView( const char *base ) {
 	idList<surfaceMesh_t> meshes;
 	idList<md3TagPose_t>  flash;
 	idList<md3TagPose_t>  weapon;
-	if ( !assets.Find( pistol, reference ) || !assets.Read( reference, bytes, 128u * 1024u ) ||
-		 !ReadStaticMd3( bytes.Ptr( ), bytes.Num( ), limits, meshes ) || meshes.Num( ) != 1 ||
+	if ( !assets.Find( weaponMember, reference ) || !assets.Read( reference, bytes, 128u * 1024u ) ||
+		 !ReadStaticMd3( bytes.Ptr( ), bytes.Num( ), limits, meshes ) || meshes.Num( ) != ( rifle ? 5 : 1 ) ||
 		 !ReadMd3TagTrack( bytes.Ptr( ), bytes.Num( ), "tag_flash", false, limits, flash ) || flash.Num( ) != 1 ||
 		 !assets.Find( hand, reference ) || !assets.Read( reference, bytes, 128u * 1024u ) ||
 		 !ReadMd3TagTrack( bytes.Ptr( ), bytes.Num( ), "tag_weapon", true, limits, weapon ) || weapon.Num( ) != 15 ) {
-		common->Warning( "q3Convert: invalid Bryar pistol mesh, muzzle tag or 15-frame hand track" );
+		common->Warning( "q3Convert: invalid tagged weapon mesh, muzzle tag or 15-frame hand track" );
 		return false;
 	}
-	const surfaceMesh_t &mesh	   = meshes[ 0 ];
-	const uint64_t		 meshBytes = uint64_t( meshes.NumAllocated( ) ) * sizeof( surfaceMesh_t ) +
-									 uint64_t( mesh.vertices.NumAllocated( ) ) * sizeof( meshVertex_t ) +
-									 uint64_t( mesh.indices.NumAllocated( ) ) * sizeof( int );
-	uint64_t			 held = meshBytes + uint64_t( bytes.NumAllocated( ) ) +
-								uint64_t( flash.NumAllocated( ) + weapon.NumAllocated( ) ) * sizeof( md3TagPose_t );
+	uint64_t held = uint64_t( meshes.NumAllocated( ) ) * sizeof( surfaceMesh_t ) + uint64_t( bytes.NumAllocated( ) ) +
+					uint64_t( flash.NumAllocated( ) + weapon.NumAllocated( ) ) * sizeof( md3TagPose_t );
+	for ( int i = 0; i < meshes.Num( ); ++i ) {
+		const surfaceMesh_t &mesh = meshes[ i ];
+		held += uint64_t( mesh.vertices.NumAllocated( ) ) * sizeof( meshVertex_t ) +
+				uint64_t( mesh.indices.NumAllocated( ) ) * sizeof( int );
+	}
 	uint64_t			 work = limits.maximumReferences;
 	uint64_t			 outputBudget = 1024u * 1024u;
 	idList<idStr>		 native;
@@ -8142,8 +8145,9 @@ static bool ExportJK2BryarView( const char *base ) {
 	bool				 success =
 		held + outputBudget <= limits.memoryLimit &&
 		BindStaticMd3Materials( assets, meshes, stem, held, native, materials, owned, work, outputBudget, NULL ) &&
-		materials.Num( ) == 1 && materials[ 0 ] != NULL &&
-		WriteMd5TaggedWeaponMesh( generated, mesh, materials[ 0 ], weapon[ 0 ], flash[ 0 ], limits ) &&
+		materials.Num( ) == meshes.Num( ) &&
+		WriteMd5TaggedWeaponMesh( generated, meshes.Ptr( ), meshes.Num( ), materials.Ptr( ), weapon[ 0 ], flash[ 0 ],
+								  limits ) &&
 		PublishGeneratedFile( meshPath, generated.GetDataPtr( ), generated.Length( ) );
 	if ( success ) {
 		owned.Append( meshPath );
@@ -8153,29 +8157,27 @@ static bool ExportJK2BryarView( const char *base ) {
 			break;
 		}
 		generated.Clear( false );
-		success = WriteMd5TaggedWeaponAnim( generated, mesh, weapon.Ptr( ) + clip.first, clip.count, flash[ 0 ], 20,
-											limits ) &&
+		success = WriteMd5TaggedWeaponAnim( generated, meshes.Ptr( ), meshes.Num( ), weapon.Ptr( ) + clip.first,
+											clip.count, flash[ 0 ], 20, limits ) &&
 				  PublishGeneratedFile( clip.path, generated.GetDataPtr( ), generated.Length( ) );
 		if ( success ) {
 			owned.Append( clip.path );
 		}
 	}
-	const char definition[] = "model jkx_bryar_view_model\n{\nmesh models/q3convert/jkx_bryar_view.md5mesh\n"
-							  "anim idle models/q3convert/jkx_bryar_view_idle.md5anim\n"
-							  "anim fire models/q3convert/jkx_bryar_view_fire.md5anim\n"
-							  "anim altfire models/q3convert/jkx_bryar_view_fire.md5anim\n"
-							  "anim putaway models/q3convert/jkx_bryar_view_putaway.md5anim\n"
-							  "anim raise models/q3convert/jkx_bryar_view_raise.md5anim\n}\n";
-	if ( success && PublishGeneratedFile( defPath, definition, sizeof( definition ) - 1 ) ) {
-		common->Printf( "q3Convert: exported Bryar view mesh, 15 retail hand poses and tag_flash\n" );
+	idStr definition = va( "model %s_model\n{\nmesh %s\n", stem, meshPath.c_str( ) );
+	definition += va( "anim idle %s\nanim fire %s\nanim altfire %s\nanim putaway %s\nanim raise %s\n}\n",
+					  clips[ 0 ].path.c_str( ), clips[ 1 ].path.c_str( ), clips[ 1 ].path.c_str( ),
+					  clips[ 2 ].path.c_str( ), clips[ 3 ].path.c_str( ) );
+	if ( success && PublishGeneratedFile( defPath, definition.c_str( ), definition.Length( ) ) ) {
+		common->Printf( "q3Convert: exported %s mesh, 15 retail hand poses and tag_flash\n", stem );
 		return true;
 	}
 	for ( int index = owned.Num( ) - 1; index >= 0; --index ) {
 		if ( !fileSystem->RemoveFileChecked( owned[ index ].c_str( ) ) ) {
-			common->Warning( "q3Convert: cannot remove failed Bryar view asset '%s'", owned[ index ].c_str( ) );
+			common->Warning( "q3Convert: cannot remove failed tagged weapon view asset '%s'", owned[ index ].c_str( ) );
 		}
 	}
-	common->Warning( "q3Convert: Bryar view export failed" );
+	common->Warning( "q3Convert: tagged weapon view export failed" );
 	return false;
 }
 
@@ -11870,6 +11872,82 @@ static void ExportJK2PostHallExplosions( const char *base ) {
 	common->Warning( "q3Convert: Post hall explosion bundle export failed" );
 }
 
+static void ExportJK2PlayerE11( const char *base ) {
+	static const char *const inputs[]  = { "sound/weapons/blaster/fire.mp3", "sound/weapons/blaster/alt_fire.mp3",
+										   "sound/weapons/blaster/select.mp3" };
+	static const char *const outputs[] = {
+		"sound/q3convert/jkx_e11_player_fire.wav", "sound/q3convert/jkx_e11_player_alt_fire.wav",
+		"sound/q3convert/jkx_e11_player_select.wav", "sound/jkx_e11_player.sndshd", "def/jkx_e11_player.def" };
+	if ( fileSystem->ReadFile( "def/jkx_e11_view.def", NULL ) <= 0 ||
+		 fileSystem->ReadFile( "models/q3convert/jkx_e11_world.md5mesh", NULL ) <= 0 ) {
+		common->Warning( "q3Convert: export jk2-e11-view and jk2-shuttle-guards before jk2-player-e11" );
+		return;
+	}
+	for ( const char *output : outputs ) {
+		if ( fileSystem->ReadFile( output, NULL ) >= 0 ||
+			 fileSystem->ReadFile( idStr( output ) + ".pending", NULL ) >= 0 ) {
+			common->Warning( "q3Convert: player E-11 asset already exists: %s", output );
+			return;
+		}
+	}
+	assetSet_t assets;
+	if ( !OpenSources( base, assets, bspSettings_t( ) ) ) {
+		common->Warning( "q3Convert: cannot open retail E-11 sounds" );
+		return;
+	}
+	uint64_t outputBudget = 1024u * 1024u;
+	uint64_t workBudget	  = bspSettings_t( ).maximumReferences;
+	int		 written	  = 0;
+	for ( const char *input : inputs ) {
+		assetReference_t reference;
+		if ( !ResolveIcarusSound( assets, input, reference ) ||
+			 !ExportResolvedSound( assets, reference, outputs[ written ], 256u * 1024u, &outputBudget, &workBudget ) ) {
+			break;
+		}
+		++written;
+	}
+	static const char sound[] = "jkx_e11_player_fire\n{\nsound/q3convert/jkx_e11_player_fire.wav\n}\n"
+								"jkx_e11_player_alt_fire\n{\nsound/q3convert/jkx_e11_player_alt_fire.wav\n}\n"
+								"jkx_e11_player_select\n{\nsound/q3convert/jkx_e11_player_select.wav\n}\n";
+	static const char definition[] =
+		"entityDef jkx_e11_view_style\n{\n\"viewoffset\" \"-1 0 1\"\n}\n"
+		"entityDef weapon_jkx_e11\n{\n\"inherit\" \"weapon_blaster\"\n"
+		"\"weaponclass\" \"rvWeaponJKXE11\"\n\"model_view\" \"jkx_e11_view_model\"\n"
+		"\"model_world\" \"jkx_e11_world_model\"\n\"joint_attach\" \"PST_ATTACHER\"\n"
+		"\"joint_view_barrel\" \"tag_flash\"\n\"joint_view_flash\" \"tag_flash\"\n"
+		"\"def_viewStyle\" \"jkx_e11_view_style\"\n\"def_viewStyle1\" \"jkx_e11_view_style\"\n"
+		"\"launchFromBarrel\" \"1\"\n\"flashViewOffset\" \"0 0 0\"\n\"flashColor\" \"1 0.1 0.1\"\n"
+		"\"zoomFov\" \"-1\"\n\"clipSize\" \"0\"\n\"ammoType\" \"ammo_blaster\"\n\"ammoRequired\" \"1\"\n"
+		"\"fireRate\" \"0.35\"\n\"altFireRate\" \"0.15\"\n\"spread\" \"0.5\"\n\"altSpread\" \"1.5\"\n"
+		"\"def_hitscan\" \"\"\n\"def_projectile\" \"jkx_e11_player_projectile\"\n"
+		"\"def_altprojectile\" \"jkx_e11_player_projectile\"\n"
+		"\"snd_fire\" \"jkx_e11_player_fire\"\n\"snd_alt_fire\" \"jkx_e11_player_alt_fire\"\n"
+		"\"snd_raise\" \"jkx_e11_player_select\"\n"
+		"\"fx_muzzleflash\" \"\"\n\"fx_altmuzzleflash\" \"\"\n"
+		"\"fx_muzzleflash_world\" \"\"\n\"fx_altmuzzleflash_world\" \"\"\n}\n"
+		"entityDef jkx_e11_player_projectile\n{\n\"inherit\" \"projectile_blaster\"\n"
+		"\"def_damage\" \"jkx_damage_e11_player\"\n\"def_splash_damage\" \"\"\n"
+		"\"velocity\" \"2300 0 0\"\n\"fuse\" \"10\"\n\"snd_fly\" \"\"\n"
+		"\"mins\" \"-1 -1 -1\"\n\"maxs\" \"1 1 1\"\n\"jkx_shield_reflectable\" \"1\"\n}\n"
+		"entityDef jkx_damage_e11_player\n{\n\"inherit\" \"damage_blaster\"\n"
+		"\"damage\" \"20\"\n\"scaleEntityDamage\" \"1\"\n}\n";
+	if ( written == 3 && PublishGeneratedFile( outputs[ written ], sound, sizeof( sound ) - 1 ) ) {
+		++written;
+	}
+	if ( written == 4 && PublishGeneratedFile( outputs[ written ], definition, sizeof( definition ) - 1 ) ) {
+		common->Printf( "q3Convert: exported native player E-11 definition and three retail cues\n" );
+		return;
+	}
+	while ( written > 0 ) {
+		--written;
+		if ( !fileSystem->RemoveFileChecked( outputs[ written ] ) ) {
+			common->Warning( "q3Convert: cannot remove failed E-11 player output '%s'", outputs[ written ] );
+		}
+	}
+	common->Warning( "q3Convert: player E-11 export failed" );
+}
+
+
 void Convert_f( const idCmdArgs &args ) {
 	if ( args.Argc( ) == 3 && idStr::Icmp( args.Argv( 1 ), "jk2-post-hall-explosions" ) == 0 ) {
 		ExportJK2PostHallExplosions( args.Argv( 2 ) );
@@ -11890,6 +11968,10 @@ void Convert_f( const idCmdArgs &args ) {
 	}
 	if ( args.Argc( ) == 3 && idStr::Icmp( args.Argv( 1 ), "jk2-post-fuel-smoke" ) == 0 ) {
 		ExportJK2PostFuelSmoke( args.Argv( 2 ) );
+		return;
+	}
+	if ( args.Argc( ) == 3 && idStr::Icmp( args.Argv( 1 ), "jk2-player-e11" ) == 0 ) {
+		ExportJK2PlayerE11( args.Argv( 2 ) );
 		return;
 	}
 	if ( args.Argc( ) == 3 && idStr::Icmp( args.Argv( 1 ), "jk2-player-bryar" ) == 0 ) {
@@ -12004,8 +12086,12 @@ void Convert_f( const idCmdArgs &args ) {
 		ExportJK2BaseSecurity( args.Argv( 2 ) );
 		return;
 	}
+	if ( args.Argc( ) == 3 && idStr::Icmp( args.Argv( 1 ), "jk2-e11-view" ) == 0 ) {
+		ExportJK2TaggedWeaponView( args.Argv( 2 ), true );
+		return;
+	}
 	if ( args.Argc( ) == 3 && idStr::Icmp( args.Argv( 1 ), "jk2-bryar-view" ) == 0 ) {
-		ExportJK2BryarView( args.Argv( 2 ) );
+		ExportJK2TaggedWeaponView( args.Argv( 2 ), false );
 		return;
 	}
 	if ( args.Argc( ) == 3 && idStr::Icmp( args.Argv( 1 ), "jk2-default-imperial" ) == 0 ) {
@@ -12257,8 +12343,10 @@ void Convert_f( const idCmdArgs &args ) {
 		common->Printf( "q3Convert jk2-shuttle-guards <retail base directory>\n" );
 		common->Printf( "q3Convert jk2-base-lab-miners <retail base directory>\n" );
 		common->Printf( "q3Convert jk2-base-security <retail base directory>\n" );
+		common->Printf( "q3Convert jk2-e11-view <retail base directory>\n" );
 		common->Printf( "q3Convert jk2-bryar-view <retail base directory>\n" );
 		common->Printf( "q3Convert jk2-player-bryar <retail base directory>\n" );
+		common->Printf( "q3Convert jk2-player-e11 <retail base directory>\n" );
 		common->Printf( "q3Convert jk2-default-imperial <retail base directory>\n" );
 		common->Printf( "q3Convert jk2-post-booth\n" );
 		common->Printf( "q3Convert jk2-base-mouse <retail base directory>\n" );
