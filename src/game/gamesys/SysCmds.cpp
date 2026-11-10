@@ -874,6 +874,52 @@ void Cmd_KillRagdolls_f( const idCmdArgs &args ) {
 
 // RITUAL BEGIN
 // squirrel: added DeadZone multiplayer mode
+// Use the installed JK2 weapon definitions to find their native ammo pools.
+static bool GiveJK2Category( idPlayer &player, const char *name ) {
+	if ( !idPlayer::UsesJK2MovementBounds( ) ) {
+		return false;
+	}
+	const bool all	   = idStr::Icmp( name, "all" ) == 0;
+	const bool weapons = all || idStr::Icmp( name, "weapons" ) == 0;
+	const bool ammo	   = all || idStr::Icmp( name, "ammo" ) == 0;
+	const bool force   = all || idStr::Icmp( name, "force" ) == 0;
+	if ( !weapons && !ammo && !force ) {
+		return false;
+	}
+	if ( weapons || ammo ) {
+		for ( int slot = 0; slot < MAX_WEAPONS; ++slot ) {
+			const char *weaponName = player.spawnArgs.GetString( va( "def_weapon%d", slot ) );
+			if ( idStr::Icmpn( weaponName, "weapon_jkx_", 11 ) != 0 ) {
+				continue;
+			}
+			const idDeclEntityDef *weapon = gameLocal.FindEntityDef( weaponName, false );
+			if ( weapon == NULL ) {
+				continue;
+			}
+			if ( weapons ) {
+				player.inventory.weapons |= BIT( slot );
+			}
+			const char *ammoClass = weapon->dict.GetString( "ammoType" );
+			if ( ammo && ammoClass[ 0 ] != '\0' && idStr::Icmp( ammoClass, "ammo_none" ) != 0 ) {
+				const int index				   = rvWeapon::GetAmmoIndexForName( ammoClass );
+				player.inventory.ammo[ index ] = player.inventory.MaxAmmoForAmmoClass( &player, ammoClass );
+			}
+		}
+	}
+	if ( weapons ) {
+		gameLocal.world->spawnArgs.SetBool( "no_Weapons", false );
+		player.CacheWeapons( );
+	}
+	if ( all ) {
+		player.health		   = player.inventory.maxHealth;
+		player.inventory.armor = player.inventory.maxHealth;
+	}
+	if ( force ) {
+		player.spawnArgs.SetInt( "jkx_force_energy", 100 );
+	}
+	return true;
+}
+
 /*
 ==================
 GiveStuffToPlayer
@@ -888,6 +934,10 @@ void GiveStuffToPlayer( idPlayer* player, const char* name, const char* value )
 //	idPlayer* player = gameLocal.GetLocalPlayer();
 
 	if( !player || !name )	{
+		return;
+	}
+
+	if ( GiveJK2Category( *player, name ) ) {
 		return;
 	}
 
