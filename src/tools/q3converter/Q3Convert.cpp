@@ -5016,7 +5016,7 @@ static void ExportLitScene( const bspView_t &bsp, const unsigned char *bytes, in
 							const char *projectorProc, uint32_t projectorMapCRC, bool inlineWorld, bool bakeOnlyPoints,
 							const char *baseExitStem, bool trimWorldTriangles, const idList<char> *refreshMap = NULL,
 							bool allowKejimRamp = false, const char *refreshInputBase = NULL,
-							const idMapFile *staticOccluderMap = NULL ) {
+							const idMapFile *staticOccluderMap = NULL, uint64_t staticMapBytes = 0 ) {
 	bspModel_t model;
 	if ( !bsp.ReadModel( modelIndex, model ) ) {
 		return;
@@ -5026,7 +5026,7 @@ static void ExportLitScene( const bspView_t &bsp, const unsigned char *bytes, in
 		uint64_t( shaderCount + 16 ) * ( sizeof( idStr ) * 2 + sizeof( const char * ) + sizeof( int ) * 2 +
 										 ( trimWorldTriangles ? sizeof( bool ) : 0 ) );
 	const uint64_t fogBudget = uint64_t( 1024 + 16 ) * sizeof( mapFog_t );
-	const uint64_t baseHeld	 = uint64_t( bsp.FileBytes( ) ) + tableBudget + fogBudget +
+	const uint64_t baseHeld	 = uint64_t( bsp.FileBytes( ) ) + tableBudget + fogBudget + staticMapBytes +
 							   uint64_t( MAX_SCENE_SUNS + 16 ) * sizeof( sunLight_t ) + 262144 +
 							   ( emitSurfaces ? uint64_t( shaderCount + 16 ) * sizeof( surfaceEmission_t ) +
 													uint64_t( MAX_SURFACE_LIGHTS + 16 ) * sizeof( mapSurfaceLight_t )
@@ -5337,6 +5337,7 @@ static void ExportLitScene( const bspView_t &bsp, const unsigned char *bytes, in
 		}
 	}
 	const worldTriangleTrace_t *triangleTrace = NULL;
+	uint64_t					staticModelBytes = 0;
 	if ( success && trimWorldTriangles ) {
 		geometrySettings_t geometry;
 		const uint64_t	   held =
@@ -5347,12 +5348,11 @@ static void ExportLitScene( const bspView_t &bsp, const unsigned char *bytes, in
 			geometry.limits.memoryLimit -= size_t( held - uint64_t( bsp.FileBytes( ) ) );
 			geometry.limits.maximumReferences = remainingWork;
 			idList<staticOccluderTriangle_t> native;
-			uint64_t						 modelBytes = 0;
 			if ( staticOccluderMap != NULL ) {
 				success = CollectNativeStaticOccluders( *staticOccluderMap, geometry.limits, remainingWork, native,
-														modelBytes );
+														staticModelBytes );
 				const uint64_t nativeBytes =
-					modelBytes + uint64_t( native.NumAllocated( ) ) * sizeof( staticOccluderTriangle_t );
+					staticModelBytes + uint64_t( native.NumAllocated( ) ) * sizeof( staticOccluderTriangle_t );
 				success = success && nativeBytes < geometry.limits.memoryLimit;
 				if ( success ) {
 					geometry.limits.memoryLimit -= size_t( nativeBytes );
@@ -5407,7 +5407,7 @@ static void ExportLitScene( const bspView_t &bsp, const unsigned char *bytes, in
 				continue;
 			}
 			const uint64_t	   held = baseHeld + PathMemory( owned ) + nameStorage + keyStorage +
-									  projectorAreas.StorageBytes( ) + worldTriangles.MemoryBytes( );
+									  projectorAreas.StorageBytes( ) + worldTriangles.MemoryBytes( ) + staticModelBytes;
 			geometrySettings_t geometry;
 			if ( held >= geometry.limits.memoryLimit || surfaceLights.Num( ) >= MAX_SURFACE_LIGHTS ) {
 				common->Warning( "q3Convert: surface emitter memory or count limit exceeded" );
@@ -5514,8 +5514,9 @@ static void ExportLitScene( const bspView_t &bsp, const unsigned char *bytes, in
 				break;
 			}
 			lwoSettings_t  modelSettings;
-			const uint64_t modelHeld =
-				tableBudget + PathMemory( owned ) + nameStorage + keyStorage + RUNNER_SCRATCH_BYTES;
+			const uint64_t modelHeld = tableBudget + PathMemory( owned ) + nameStorage + keyStorage +
+									   RUNNER_SCRATCH_BYTES + staticMapBytes + staticModelBytes +
+									   worldTriangles.MemoryBytes( );
 			if ( modelHeld >= modelSettings.geometry.limits.memoryLimit ) {
 				success = false;
 				break;
@@ -5551,7 +5552,7 @@ static void ExportLitScene( const bspView_t &bsp, const unsigned char *bytes, in
 							  uint64_t( suns.NumAllocated( ) ) * sizeof( sunLight_t ) +
 							  uint64_t( surfaceLights.NumAllocated( ) ) * sizeof( mapSurfaceLight_t ) + 262144 +
 							  ( emitRunners ? RUNNER_SCRATCH_BYTES : 0 ) + projectorAreas.StorageBytes( ) +
-							  worldTriangles.MemoryBytes( );
+							  worldTriangles.MemoryBytes( ) + staticMapBytes + staticModelBytes;
 		if ( uint64_t( owned.Num( ) ) > remainingWork ) {
 			success = false;
 		} else {
@@ -8695,8 +8696,7 @@ static void CheckBespinLightLayout( const char *profilePath, const bspView_t &bs
 	}
 }
 
-static bool CollectRetainedStaticTrace( const idStr &inputBase, const bspSettings_t &limits, uint64_t &work,
-										idList<staticOccluderTriangle_t> &native, uint64_t &modelBytes ) {
+static bool ReadVerifiedStaticOccluderMap( const idStr &inputBase, const bspSettings_t &limits, idMapFile &nativeMap ) {
 	idStr alternate = inputBase;
 	alternate.SetFileExtension( MD5R_PROC_FILE_EXT );
 	const idStr classic = inputBase + ".proc";
@@ -8704,11 +8704,9 @@ static bool CollectRetainedStaticTrace( const idStr &inputBase, const bspSetting
 		 GridPathExists( classic + Lexer::sCompiledFileSuffix ) ||
 		 GridPathExists( inputBase + ".map" + Lexer::sCompiledFileSuffix ) || GridPathExists( inputBase + ".ent" ) ||
 		 GridPathExists( inputBase + ".entx" ) ) {
-		common->Warning(
-			"q3Convert: retained static model trimming requires a text MAP and classic PROC without overrides" );
+		common->Warning( "q3Convert: static model trimming requires a text MAP and classic PROC without overrides" );
 		return false;
 	}
-	idMapFile nativeMap;
 	if ( !nativeMap.Parse( inputBase, true, false, false ) ) {
 		return false;
 	}
@@ -8718,12 +8716,57 @@ static bool CollectRetainedStaticTrace( const idStr &inputBase, const bspSetting
 		procAreaDiagnostic_t diagnostic;
 		if ( static_cast<idFile *>( file ) == NULL ||
 			 !ReadProcAreas( *file, nativeMap.GetGeometryCRC( ), limits, ownership, diagnostic ) ) {
-			common->Warning( "q3Convert: retained static model trimming requires a matching compiled PROC (error %d)",
+			common->Warning( "q3Convert: static model trimming requires a matching compiled PROC (error %d)",
 							 int( diagnostic.error ) );
 			return false;
 		}
 	}
-	return CollectNativeStaticOccluders( nativeMap, limits, work, native, modelBytes );
+	return true;
+}
+
+static bool CollectRetainedStaticTrace( const idStr &inputBase, const bspSettings_t &limits, uint64_t &work,
+										idList<staticOccluderTriangle_t> &native, uint64_t &modelBytes ) {
+	idMapFile nativeMap;
+	return ReadVerifiedStaticOccluderMap( inputBase, limits, nativeMap ) &&
+		   CollectNativeStaticOccluders( nativeMap, limits, work, native, modelBytes );
+}
+
+static bool ReadSceneStaticOccluders( const char *reference, const idList<unsigned char> &source, idMapFile &nativeMap,
+									  uint64_t &mapBytes ) {
+	if ( !idGameDirPolicy::IsPortableSegment( reference ) || strchr( reference, '.' ) != NULL ||
+		 strlen( reference ) > 100 ) {
+		common->Warning( "q3Convert: static occluder reference must be a portable map stem" );
+		return false;
+	}
+	const idStr inputBase = idStr( "maps/q3convert/" ) + reference;
+	char		hash[ 65 ];
+	HashSourceBytes( source, hash );
+	const idStr header = va( "{\n\"version\":1,\n\"stringEncoding\":\"source-bytes-as-U+0000-U+00FF\",\n"
+							 "\"sourceBspSha256\":\"%s\",",
+							 hash );
+	{
+		idFileLocal provenance( fileSystem->OpenFileRead( inputBase + ".entities.json", false ) );
+		char		prefix[ 256 ];
+		if ( static_cast<idFile *>( provenance ) == NULL ||
+			 provenance->Read( prefix, header.Length( ) ) != header.Length( ) ||
+			 memcmp( prefix, header.c_str( ), header.Length( ) ) != 0 ) {
+			common->Warning( "q3Convert: static occluder reference BSP does not match map provenance" );
+			return false;
+		}
+	}
+	bspSettings_t limits;
+	const int	  length = fileSystem->ReadFile( inputBase + ".map", NULL );
+	if ( length <= 0 || length > 64 * 1024 * 1024 ) {
+		common->Warning( "q3Convert: static occluder reference map is missing or exceeds its size limit" );
+		return false;
+	}
+	mapBytes			= uint64_t( length ) * 3;
+	const uint64_t held = uint64_t( source.Num( ) ) + mapBytes;
+	if ( held >= limits.memoryLimit ) {
+		return false;
+	}
+	limits.memoryLimit -= size_t( held );
+	return ReadVerifiedStaticOccluderMap( inputBase, limits, nativeMap );
 }
 
 static bool ClassifyRetainedWorld( const char *base, const bspView_t &bsp, const bspSettings_t &budget, uint64_t &work,
@@ -9302,9 +9345,12 @@ void Convert_f( const idCmdArgs &args ) {
 		lightRefresh && refreshGroupEnd > 5 && idStr::Icmp( args.Argv( refreshGroupEnd - 1 ), "group-points" ) == 0;
 	const int  refreshTrimEnd = refreshGroupEnd - int( refreshGroup );
 	const bool refreshTrim = lightRefresh && refreshTrimEnd == 8 && idStr::Icmp( args.Argv( 5 ), "trim-lights" ) == 0;
+	const bool sceneStaticModels =
+		scene && argc >= 9 && idStr::Icmp( args.Argv( argc - 2 ), "trim-static-models" ) == 0;
+	const int  staticArgc = argc - ( sceneStaticModels ? 2 : 0 );
 	const bool trimWorldTriangles =
-		scene && argc >= 7 && idStr::Icmp( args.Argv( argc - 1 ), "trim-world-triangles" ) == 0;
-	const int  triangleArgc = trimWorldTriangles ? argc - 1 : argc;
+		scene && staticArgc >= 7 && idStr::Icmp( args.Argv( staticArgc - 1 ), "trim-world-triangles" ) == 0;
+	const int  triangleArgc = trimWorldTriangles ? staticArgc - 1 : staticArgc;
 	const bool baseExit =
 		scene && triangleArgc >= 8 && idStr::Icmp( args.Argv( triangleArgc - 2 ), "jk2-next-base" ) == 0;
 	const int  optionArgc = baseExit ? triangleArgc - 2 : triangleArgc;
@@ -9329,7 +9375,8 @@ void Convert_f( const idCmdArgs &args ) {
 	const bool trimPoints = trimBoth || ( trimOption && idStr::Icmp( args.Argv( 6 ), "trim-points" ) == 0 );
 	const bool trimSpots	= trimBoth || ( trimOption && idStr::Icmp( args.Argv( 6 ), "trim-spots" ) == 0 );
 	const bool validArgs =
-		( !baseExit || emitRunners ) && ( !trimWorldTriangles || trimPoints || trimSpots || areaTrim ) &&
+		( !baseExit || emitRunners ) && ( !sceneStaticModels || trimWorldTriangles ) &&
+		( !trimWorldTriangles || trimPoints || trimSpots || areaTrim ) &&
 		( trimPoints || trimSpots || ( ( modelOnly || collision || scene || extract ) && argc == 5 ) ||
 		  ( scene && ( sceneArgc == 6 || ( sceneArgc == 7 && emitSurfaces ) ) ) || ( lightsInfo && argc == 3 ) ||
 		  ( fogInfo && argc == 4 ) || ( gridInfo && argc == 6 ) || ( gridWrite && argc == 5 ) ||
@@ -9346,7 +9393,8 @@ void Convert_f( const idCmdArgs &args ) {
 			"q3Convert scene <OS BSP path> <model index> <output stem> <retail base directory> "
 			"[trim-points|trim-spots|trim-lights <spacing> <reference depth>] [surface-lights] "
 			"[group-points] [bake-only-points] [jk2-runners] [inline-world|static-world] [trim-area-sides <OS PROC "
-			"path> <map geometry CRC>] [jk2-next-base <converted Base stem>] [trim-world-triangles]\n" );
+			"path> <map geometry CRC>] [jk2-next-base <converted Base stem>] [trim-world-triangles "
+			"[trim-static-models <reference map stem>]]\n" );
 		common->Printf(
 			"JK2 campaign scenes default to inline-world; static-world preserves the separate world model.\n" );
 		common->Printf( "q3Convert extract <OS PK3 path> <logical member> <output stem>\n" );
@@ -9611,10 +9659,17 @@ void Convert_f( const idCmdArgs &args ) {
 				common->Warning( "q3Convert: world triangle trimming requires model 0" );
 				return;
 			}
+			idMapFile staticMap;
+			uint64_t  staticMapBytes = 0;
+			if ( sceneStaticModels &&
+				 !ReadSceneStaticOccluders( args.Argv( argc - 1 ), bytes, staticMap, staticMapBytes ) ) {
+				return;
+			}
 			ExportLitScene( bsp, bytes.Ptr( ), model, args.Argv( 4 ), args.Argv( 5 ), trimPoints ? &trim : NULL,
 							trimSpots ? &trim : NULL, emitSurfaces, groupPoints, emitRunners,
 							areaTrim ? args.Argv( optionArgc - 2 ) : NULL, projectorMapCRC, inlineWorld, bakeOnlyPoints,
-							baseExit ? args.Argv( triangleArgc - 1 ) : NULL, trimWorldTriangles );
+							baseExit ? args.Argv( triangleArgc - 1 ) : NULL, trimWorldTriangles, NULL, false, NULL,
+							sceneStaticModels ? &staticMap : NULL, staticMapBytes );
 			return;
 		}
 		ExportMap( bsp, bytes.Ptr( ), model, args.Argv( 4 ), scene );
