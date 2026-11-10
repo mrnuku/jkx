@@ -252,7 +252,7 @@ jkx_direct_controls_cfg = custom_target(
   build_by_default: true,
 )
 
-alias_target('jkx-mod', jkx_direct_controls_cfg, jkx_direct_force_cfg, jkx_direct_lighting_cfg, jkx_direct_strings, jkx_runtime_module, jkx_direct_run, jkx_direct_manifest, jkx_direct_runner_def, jkx_direct_jan_def, jkx_direct_emplaced_def, jkx_direct_sentry_def, jkx_direct_gonk_def)
+alias_target('jkx-mod', jkx_direct_controls_cfg, jkx_direct_force_cfg, jkx_direct_lighting_cfg, jkx_direct_strings, jkx_runtime_module, jkx_direct_run, jkx_direct_manifest, jkx_direct_runner_def, jkx_direct_jan_def, jkx_direct_emplaced_def, jkx_direct_sentry_def, jkx_direct_interrogator_def, jkx_direct_gonk_def)
 
 if not meson.is_cross_build()
   test(
