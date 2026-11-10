@@ -1349,7 +1349,8 @@ static void TestCoolantSteam( ) {
 		jets[ i ].sourceEntity		  = i == 0 ? 545 : 554;
 		jets[ i ].coolantSteam		  = i + 1;
 		jets[ i ].coolantSteamStartOn = i == 1;
-		memcpy( jets[ i ].coolantSteamAxis, axis, sizeof( axis ) );
+		memcpy( jets[ i ].targetName, "coolant", sizeof( "coolant" ) );
+		memcpy( jets[ i ].aimedEffectAxis, axis, sizeof( axis ) );
 	}
 	mapSettings_t settings;
 	settings.jk2Campaign	   = true;
@@ -1990,6 +1991,16 @@ static void TestWorldTriangleOcclusion( ) {
 		   "opaque triangle trace was not two-sided" );
 	Check( trace.Trace( start, end, 0, settings.limits, work, hit ) && hit.surface < 0,
 		   "source emitter occluded itself" );
+	idList<staticOccluderTriangle_t> native;
+	const staticOccluderTriangle_t	 prop = { { { 0, 0, 10 }, { 64, 0, 10 }, { 0, 64, 10 } } };
+	native.Append( prop );
+	worldTriangleTrace_t combined;
+	Check( combined.Build( bsp, opaque, 1, settings, work, &native ) && combined.TriangleCount( ) == 2 &&
+			   combined.Trace( start, end, 0, settings.limits, work, hit ) &&
+			   hit.surface == bsp.RecordCount( LUMP_SURFACES ) && hit.fraction == 0.25,
+		   "static native triangle did not take precedence or was filtered by BSP self-ignore" );
+	Check( combined.Trace( end, start, -1, settings.limits, work, hit ) && hit.surface == 0 && hit.fraction == 0.5,
+		   "world triangle did not take precedence from the opposite direction" );
 	retainedLightSet_t pair;
 	entityView_t	   pairEntities;
 	Check( pairEntities.Open( bsp ) && pair.Open( pairEntities, bytes.Num( ) ),

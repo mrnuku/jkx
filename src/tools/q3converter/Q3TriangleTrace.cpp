@@ -34,7 +34,8 @@ uint64_t worldTriangleTrace_t::MemoryBytes( ) const {
 }
 
 bool worldTriangleTrace_t::Build( const bspView_t &bsp, const bool *opaqueMaterials, int materialCount,
-								  const geometrySettings_t &settings, uint64_t &remainingWork ) {
+								  const geometrySettings_t &settings, uint64_t &remainingWork,
+								  const idList<staticOccluderTriangle_t> *native ) {
 	triangles.Clear( );
 	nodes.Clear( );
 	worldTriangleTrace_t staged;
@@ -42,6 +43,48 @@ bool worldTriangleTrace_t::Build( const bspView_t &bsp, const bool *opaqueMateri
 		 !TriangleWork( settings.limits, remainingWork, 0 ) ||
 		 !staged.Collect( bsp, opaqueMaterials, settings, remainingWork ) ) {
 		return false;
+	}
+	const uint64_t sourceBytes = uint64_t( bsp.FileBytes( ) ) + 4096;
+	if ( native != NULL && native->Num( ) != 0 ) {
+		const int worldCount = staged.triangles.Num( );
+		if ( native->Num( ) > MAX_WORLD_TRIANGLES - worldCount ||
+			 sourceBytes + staged.MemoryBytes( ) + uint64_t( worldCount + native->Num( ) ) * sizeof( triangle_t ) >
+				 settings.limits.memoryLimit ) {
+			return false;
+		}
+		if ( staged.triangles.NumAllocated( ) < worldCount + native->Num( ) ) {
+			staged.triangles.Resize( worldCount + native->Num( ) );
+		}
+		for ( int i = 0; i < native->Num( ); ++i ) {
+			if ( !TriangleWork( settings.limits, remainingWork ) ) {
+				return false;
+			}
+			triangle_t triangle;
+			memcpy( triangle.points, ( *native )[ i ].points, sizeof( triangle.points ) );
+			// Stay outside BSP surface identity so surface projectors never self-ignore a prop.
+			triangle.surface  = bsp.RecordCount( LUMP_SURFACES );
+			triangle.triangle = i;
+			for ( int corner = 0; corner < 3; ++corner ) {
+				for ( int axis = 0; axis < 3; ++axis ) {
+					const float value = triangle.points[ corner ][ axis ];
+					if ( !( value >= -FLT_MAX && value <= FLT_MAX ) ) {
+						return false;
+					}
+				}
+			}
+			staged.triangles.Append( triangle );
+		}
+	}
+	if ( staged.triangles.Num( ) != 0 ) {
+		const int nodeCapacity = staged.triangles.Num( ) * 2;
+		if ( sourceBytes + staged.MemoryBytes( ) + uint64_t( nodeCapacity ) * sizeof( node_t ) >
+			 settings.limits.memoryLimit ) {
+			return false;
+		}
+		staged.nodes.Resize( nodeCapacity );
+		if ( staged.BuildNode( 0, staged.triangles.Num( ), settings.limits, remainingWork ) != 0 ) {
+			return false;
+		}
 	}
 	triangles.Swap( staged.triangles );
 	nodes.Swap( staged.nodes );
@@ -134,16 +177,7 @@ bool worldTriangleTrace_t::Collect( const bspView_t &bsp, const bool *opaqueMate
 			triangles[ triangles.Num( ) - 1 ] = triangle;
 		}
 	}
-	if ( triangles.Num( ) == 0 ) {
-		return true;
-	}
-	// A full binary tree has fewer than twice as many nodes as triangles.
-	const int nodeCapacity = triangles.Num( ) * 2;
-	if ( sourceBytes + MemoryBytes( ) + uint64_t( nodeCapacity ) * sizeof( node_t ) > settings.limits.memoryLimit ) {
-		return false;
-	}
-	nodes.Resize( nodeCapacity );
-	return BuildNode( 0, triangles.Num( ), settings.limits, remainingWork ) == 0;
+	return true;
 }
 
 int worldTriangleTrace_t::BuildNode( int first, int count, const bspSettings_t &limits, uint64_t &remainingWork ) {

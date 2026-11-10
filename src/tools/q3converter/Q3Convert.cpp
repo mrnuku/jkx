@@ -4663,12 +4663,98 @@ static bool PublishSurfaceRefresh( const char *stem, const idStr &inputBase, con
 	return false;
 }
 
+static bool CollectNativeStaticOccluders( const idMapFile &map, const bspSettings_t &limits, uint64_t &work,
+										  idList<staticOccluderTriangle_t> &triangles, uint64_t &modelBytes ) {
+	if ( gameEdit == NULL || renderModelManager == NULL || sessLocal.IsMapSpawned( ) ) {
+		return false;
+	}
+	for ( int i = 1; i < map.GetNumEntities( ); ++i ) {
+		if ( work == 0 || ( limits.cancelled != NULL && limits.cancelled( limits.context ) ) ) {
+			return false;
+		}
+		--work;
+		const idMapEntity *entity = map.GetEntity( i );
+		const idDict	  &args	  = entity->epairs;
+		const char		  *name	  = args.GetString( "name" );
+		const char		  *path	  = args.GetString( "model" );
+		if ( entity->GetNumPrimitives( ) != 0 || idStr::Icmp( args.GetString( "classname" ), "func_static" ) != 0 ||
+			 idStr::Icmp( name, "q3_source_world" ) == 0 || idStr::Icmp( name, path ) == 0 ||
+			 !idStr::CheckExtension( path, ".lwo" ) || idStr::Cmpn( path, "models/q3convert/", 17 ) != 0 ||
+			 args.GetBool( "inline" ) || args.GetBool( "hide" ) || args.GetBool( "start_off" ) ||
+			 args.GetBool( "noshadows" ) || args.GetBool( "solid", "1" ) == false || args.FindKey( "bind" ) != NULL ||
+			 args.FindKey( "skin" ) != NULL || args.FindKey( "shader" ) != NULL ||
+			 args.FindKey( "script_init" ) != NULL || args.MatchPrefix( "target" ) != NULL ||
+			 args.GetString( "jkx_source_targetname" )[ 0 ] != '\0' ||
+			 args.GetString( "jkx_source_script_targetname" )[ 0 ] != '\0' ) {
+			continue;
+		}
+		const int size = fileSystem->ReadFile( path, NULL );
+		if ( size <= 0 || size > 16 * 1024 * 1024 || uint64_t( size ) + modelBytes > limits.memoryLimit ) {
+			return false;
+		}
+		idRenderModel *model = renderModelManager->CheckModel( path );
+		if ( model == NULL || model->IsDefaultModel( ) || model->IsDynamicModel( ) != DM_STATIC ) {
+			return false;
+		}
+		modelBytes += uint64_t( model->Memory( ) );
+		if ( modelBytes > limits.memoryLimit ) {
+			return false;
+		}
+		renderEntity_t placement = { };
+		gameEdit->ParseSpawnArgsToRenderEntity( &args, &placement );
+		for ( int j = 0; j < model->NumSurfaces( ); ++j ) {
+			const modelSurface_t *surface = model->Surface( j );
+			if ( surface == NULL || surface->shader == NULL || surface->geometry == NULL ||
+				 surface->shader->TestMaterialFlag( MF_DEFAULTED ) || !surface->shader->IsDrawn( ) ||
+				 surface->shader->Coverage( ) != MC_OPAQUE || surface->shader->Deform( ) != DFRM_NONE ||
+				 !surface->shader->SurfaceCastsShadow( ) ) {
+				continue;
+			}
+			const srfTriangles_t &mesh = *surface->geometry;
+			if ( mesh.numIndexes < 0 || mesh.numIndexes % 3 != 0 || mesh.indexes == NULL || mesh.verts == NULL ||
+				 uint64_t( mesh.numIndexes ) > work ) {
+				return false;
+			}
+			work -= mesh.numIndexes;
+			for ( int base = 0; base < mesh.numIndexes; base += 3 ) {
+				if ( limits.cancelled != NULL && limits.cancelled( limits.context ) ) {
+					return false;
+				}
+				if ( triangles.Num( ) >= 1000000 ) {
+					return false;
+				}
+				if ( triangles.Num( ) == triangles.NumAllocated( ) ) {
+					const int capacity = Min( 1000000, Max( 256, triangles.Num( ) * 2 ) );
+					if ( modelBytes +
+							 uint64_t( capacity + triangles.NumAllocated( ) ) * sizeof( staticOccluderTriangle_t ) >
+						 limits.memoryLimit ) {
+						return false;
+					}
+					triangles.Resize( capacity );
+				}
+				staticOccluderTriangle_t triangle;
+				for ( int corner = 0; corner < 3; ++corner ) {
+					const int vertex = mesh.indexes[ base + corner ];
+					if ( vertex < 0 || vertex >= mesh.numVerts ) {
+						return false;
+					}
+					const idVec3 world = mesh.verts[ vertex ].xyz * placement.axis + placement.origin;
+					memcpy( triangle.points[ corner ], world.ToFloatPtr( ), sizeof( triangle.points[ corner ] ) );
+				}
+				triangles.Append( triangle );
+			}
+		}
+	}
+	return true;
+}
+
 static void ExportLitScene( const bspView_t &bsp, const unsigned char *bytes, int modelIndex, const char *stem,
 							const char *retailBase, const lightRaySettings_t *pointTrim,
 							const lightRaySettings_t *spotTrim, bool emitSurfaces, bool groupPoints, bool emitRunners,
 							const char *projectorProc, uint32_t projectorMapCRC, bool inlineWorld, bool bakeOnlyPoints,
 							const char *baseExitStem, bool trimWorldTriangles, const idList<char> *refreshMap = NULL,
-							bool allowKejimRamp = false, const char *refreshInputBase = NULL ) {
+							bool allowKejimRamp = false, const char *refreshInputBase = NULL,
+							const idMapFile *staticOccluderMap = NULL ) {
 	bspModel_t model;
 	if ( !bsp.ReadModel( modelIndex, model ) ) {
 		return;
@@ -5009,8 +5095,21 @@ static void ExportLitScene( const bspView_t &bsp, const unsigned char *bytes, in
 		} else {
 			geometry.limits.memoryLimit -= size_t( held - uint64_t( bsp.FileBytes( ) ) );
 			geometry.limits.maximumReferences = remainingWork;
-			success =
-				worldTriangles.Build( bsp, opaqueOccluders.Ptr( ), opaqueOccluders.Num( ), geometry, remainingWork );
+			idList<staticOccluderTriangle_t> native;
+			uint64_t						 modelBytes = 0;
+			if ( staticOccluderMap != NULL ) {
+				success = CollectNativeStaticOccluders( *staticOccluderMap, geometry.limits, remainingWork, native,
+														modelBytes );
+				const uint64_t nativeBytes =
+					modelBytes + uint64_t( native.NumAllocated( ) ) * sizeof( staticOccluderTriangle_t );
+				success = success && nativeBytes < geometry.limits.memoryLimit;
+				if ( success ) {
+					geometry.limits.memoryLimit -= size_t( nativeBytes );
+					common->Printf( "q3Convert: collected %d opaque native static triangles\n", native.Num( ) );
+				}
+			}
+			success = success && worldTriangles.Build( bsp, opaqueOccluders.Ptr( ), opaqueOccluders.Num( ), geometry,
+													   remainingWork, staticOccluderMap != NULL ? &native : NULL );
 		}
 		if ( success ) {
 			triangleTrace = &worldTriangles;
@@ -8364,7 +8463,7 @@ static void RefreshRetainedLighting( const idCmdArgs &args, const bspView_t &bsp
 }
 
 static void RefreshSurfaceLighting( const idCmdArgs &args, const bspView_t &bsp, const idList<unsigned char> &source,
-									bool trimDepth, bool trimAreas, bool trimTriangles ) {
+									bool trimDepth, bool trimAreas, bool trimTriangles, bool trimStaticModels ) {
 	const char *inputStem  = args.Argv( 3 );
 	const char *outputStem = args.Argv( 4 );
 	if ( !idGameDirPolicy::IsPortableSegment( inputStem ) || !idGameDirPolicy::IsPortableSegment( outputStem ) ||
@@ -8428,6 +8527,7 @@ static void RefreshSurfaceLighting( const idCmdArgs &args, const bspView_t &bsp,
 	idStr	 proc;
 	uint32_t crc = 0;
 	bool	 inlineWorld = false;
+	idMapFile  native;
 	if ( trimAreas ) {
 		proc			= inputBase + ".proc";
 		idStr alternate = inputBase;
@@ -8438,7 +8538,10 @@ static void RefreshSurfaceLighting( const idCmdArgs &args, const bspView_t &bsp,
 			common->Warning( "q3Convert: surface-refresh requires the original text MAP and classic PROC" );
 			return;
 		}
-		idMapFile native;
+		if ( trimStaticModels && ( GridPathExists( inputBase + ".ent" ) || GridPathExists( inputBase + ".entx" ) ) ) {
+			common->Warning( "q3Convert: static model trimming requires a MAP without entity overrides" );
+			return;
+		}
 		if ( !native.Parse( inputBase.c_str( ), true, false, false ) ) {
 			common->Warning( "q3Convert: cannot read surface-refresh input geometry CRC" );
 			return;
@@ -8448,7 +8551,7 @@ static void RefreshSurfaceLighting( const idCmdArgs &args, const bspView_t &bsp,
 	}
 	ExportLitScene( bsp, source.Ptr( ), 0, outputStem, args.Argv( 5 ), NULL, trimDepth ? &trim : NULL, true, false,
 					false, trimAreas ? proc.c_str( ) : NULL, crc, inlineWorld, false, NULL, trimTriangles, &original,
-					allowKejimRamp, inputBase.c_str( ) );
+					allowKejimRamp, inputBase.c_str( ), trimStaticModels ? &native : NULL );
 }
 
 void Convert_f( const idCmdArgs &args ) {
@@ -8672,9 +8775,13 @@ void Convert_f( const idCmdArgs &args ) {
 	const bool layoutRefresh   = idStr::Icmp( args.Argv( 1 ), "light-layout-refresh" ) == 0;
 	const bool surfaceRefresh  = idStr::Icmp( args.Argv( 1 ), "surface-refresh" ) == 0;
 	const int  argc		  = args.Argc( );
+	const bool surfaceRefreshStaticModels =
+		surfaceRefresh && argc > 6 && idStr::Icmp( args.Argv( argc - 1 ), "trim-static-models" ) == 0;
+	const int  surfaceRefreshTriangleEnd = argc - int( surfaceRefreshStaticModels );
 	const bool surfaceRefreshTriangles =
-		surfaceRefresh && argc > 6 && idStr::Icmp( args.Argv( argc - 1 ), "trim-world-triangles" ) == 0;
-	const int  surfaceRefreshAreaEnd  = argc - int( surfaceRefreshTriangles );
+		surfaceRefresh && surfaceRefreshTriangleEnd > 6 &&
+		idStr::Icmp( args.Argv( surfaceRefreshTriangleEnd - 1 ), "trim-world-triangles" ) == 0;
+	const int  surfaceRefreshAreaEnd  = surfaceRefreshTriangleEnd - int( surfaceRefreshTriangles );
 	const bool surfaceRefreshAreas	  = surfaceRefresh && surfaceRefreshAreaEnd > 6 &&
 										idStr::Icmp( args.Argv( surfaceRefreshAreaEnd - 1 ), "trim-area-sides" ) == 0;
 	const int  surfaceRefreshDepthEnd = surfaceRefreshAreaEnd - int( surfaceRefreshAreas );
@@ -8721,7 +8828,8 @@ void Convert_f( const idCmdArgs &args ) {
 		  ( ( layoutRefresh || recipeRefresh ) && argc == 6 ) ||
 		  ( lightRefresh && ( refreshTrimEnd == 5 || refreshTrim ) ) ||
 		  ( surfaceRefresh && ( surfaceRefreshDepthEnd == 6 || surfaceRefreshDepth ) &&
-			( !surfaceRefreshTriangles || surfaceRefreshDepth || surfaceRefreshAreas ) ) );
+			( !surfaceRefreshTriangles || surfaceRefreshDepth || surfaceRefreshAreas ) &&
+			( !surfaceRefreshStaticModels || ( surfaceRefreshTriangles && surfaceRefreshAreas ) ) ) );
 	if ( !validArgs ) {
 		common->Printf( "q3Convert model|collision|scene <OS BSP path> <model index> <output stem>\n" );
 		common->Printf(
@@ -8782,7 +8890,8 @@ void Convert_f( const idCmdArgs &args ) {
 		common->Printf( "q3Convert light-layout-recipe-refresh <retail JK2 ffa_bespin BSP path> <JSON recipe path> "
 						"<input stem> <output stem>\n" );
 		common->Printf( "q3Convert surface-refresh <OS BSP path> <input stem> <output stem> <retail base directory> "
-						"[trim-depth <spacing> <reference depth>] [trim-area-sides] [trim-world-triangles]\n" );
+						"[trim-depth <spacing> <reference depth>] [trim-area-sides] [trim-world-triangles] "
+						"[trim-static-models]\n" );
 		common->Printf( "q3Convert light-refresh <OS BSP path> <input stem> <output stem> "
 						"[trim-lights <spacing> <reference depth>] [group-points] [bake-only-points]\n" );
 		common->Printf( "q3Convert grid-info <OS BSP path> <x> <y> <z>\n" );
@@ -8837,7 +8946,8 @@ void Convert_f( const idCmdArgs &args ) {
 		return;
 	}
 	if ( surfaceRefresh ) {
-		RefreshSurfaceLighting( args, bsp, bytes, surfaceRefreshDepth, surfaceRefreshAreas, surfaceRefreshTriangles );
+		RefreshSurfaceLighting( args, bsp, bytes, surfaceRefreshDepth, surfaceRefreshAreas, surfaceRefreshTriangles,
+								surfaceRefreshStaticModels );
 		return;
 	}
 	if ( layoutCheck || recipeCheck || layoutRefresh || recipeRefresh ) {

@@ -277,8 +277,23 @@ establish an authored plane. The native fixtures exercise two-sided hits, sky
 exclusion, cancellation and nearest-hit ordering among triangles, source
 brushes and native area boundaries.
 
-The option remains opt-in. Transformed static models, adaptive ray spacing,
-attenuation calibration and matched in-game validation remain open.
+The option remains opt-in. On `surface-refresh`, append
+`trim-area-sides trim-world-triangles trim-static-models` to also consider
+opaque external LWO props in the input native MAP. This requires the
+matching classic PROC and refuses entity override files. It considers
+primitive-free `func_static` placements with solid, opaque, shadow-casting
+geometry. Hidden, bound, inline and authored target-linked props are
+excluded. The fitter uses the native placement transform and combines
+the model and world triangles before building the trace tree.
+
+The native fixture verifies nearest-hit ordering in both directions and
+keeps native props distinct from source-surface self-exclusion. A Release
+refresh temporarily placed a rotated shield LWO and a hidden copy into
+the existing Kejim Post test scene. It indexed the visible model's 113
+triangles once and refreshed all 403 world projectors. Full conversion and
+point-light refresh still trace source geometry. The retail prop coverage,
+adaptive ray spacing, attenuation calibration and matched visual results
+remain open.
 
 A matched Release conversion of retail Kejim Post used the same source BSP,
 native area reference and projector settings for both exports. Each retained
