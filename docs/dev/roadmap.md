@@ -1896,6 +1896,12 @@ and a packed source-grid writer remain open.
   hidden supply drops landed in `40fc5c74e`. Both still need retail-map
   qualification. The rack slot positions use the centers of the source
   jitter ranges. Ammo racks use a native solid hull that can block Use traces.
+  The `ffd90df7a` `give` fixture passed in Kejim Post. It verified explicit
+  health, armor and battery values, health clamping and invalid battery
+  input, and selection of the E-11 after `give weaponnum 3`. Ammo reserves and
+  five usable bacta canisters also passed. The historical seven-pool test
+  still requires the rest of the arsenal. The timing fixture for `66ae84cf6`
+  passed the restored saber damage-window boundaries.
 
   The cross-map receiver overlap audit from `85d98d4fe` landed in `c0e88a29a`.
   Four offline tests passed. The loose Artus controls and a loose Kejim Post
