@@ -1882,7 +1882,15 @@ and a packed source-grid writer remain open.
   joint during armed play. In a separate Release fixture, 36 degrees
   of pitch moved the right hand roughly six units with the player origin
   fixed. A neutral-pose save restored the same player and hand positions
-  after walking away. Visual shadow comparison and full routes remain open.
+  after walking away. A fixed-camera stencil-shadow fixture showed
+  74,456 changed pixels with the player shadow enabled and no measured
+  drift between the two disabled captures. The same probe on the
+  retained-light Post spawn was nearly black. The campaign driver now
+  accepts `--lighting raycast-all-live` for an 8-unit ray grid, 64-unit
+  reference depth and authored surface lights in both maps. The option
+  records its selection in the manifest and leaves the retained default
+  available. The combined campaign export and retail shadow comparison
+  still need qualification, along with full mission traversal.
   The JK2 reticle projects the nominal weapon ray through the rendered
   camera view. An isolated Release run verified distinct hit depths and
   screen positions, then hid the reticle through its off setting. The

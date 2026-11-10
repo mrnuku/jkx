@@ -273,11 +273,20 @@ def export_assets(run, game: Path, retail: Path) -> None:
         require_file(game / "models/q3convert" / name)
 
 
-def export_scene(run, profile: Path, retail: Path, kind: str, source: Path) -> None:
+def scene_arguments(retail: Path, kind: str, source: Path, lighting: str) -> list[str]:
     stem = STEMS[kind]
-    command = ["+q3Convert", "scene", str(source), "0", stem, str(retail), "jk2-runners", "jk2-player-kyle"]
+    command = ["+q3Convert", "scene", str(source), "0", stem, str(retail)]
+    if lighting == "raycast-all-live":
+        command.extend(("trim-lights", "8", "64", "surface-lights"))
+    command.extend(("jk2-runners", "jk2-player-kyle"))
     if kind == "post":
         command.extend(("jk2-next-base", STEMS["base"]))
+    return command
+
+
+def export_scene(run, profile: Path, retail: Path, kind: str, source: Path, lighting: str) -> None:
+    stem = STEMS[kind]
+    command = scene_arguments(retail, kind, source, lighting)
     log = run(f"{kind}-scene", command)
     base = profile / MAP_DIR / stem
     for suffix in (".map", ".script", ".entities.json"):
@@ -323,6 +332,8 @@ def main() -> None:
     parser.add_argument("--title", required=True, choices=("jk2",))
     parser.add_argument("--retail-base", type=Path, required=True)
     parser.add_argument("--q4-basepath", type=Path, required=True)
+    parser.add_argument("--lighting", choices=("retained", "raycast-all-live"), default="retained",
+                        help="use retained lights or also export ray-trimmed authored surface lights")
     parser.add_argument("--output", type=Path, required=True, help="fresh profile path inside this workspace's .tmp")
     parser.add_argument("--timeout", type=int, default=900, help="seconds per native phase")
     args = parser.parse_args()
@@ -376,7 +387,7 @@ def main() -> None:
         bsps, identity = extract_bsps(retail, sources)
         export_assets(run, pending / "jkx", retail)
         for kind in ("base", "post"):
-            export_scene(run, pending, retail, kind, bsps[kind])
+            export_scene(run, pending, retail, kind, bsps[kind], args.lighting)
             compile_scene(run, runtime, pending, kind)
             bsps[kind].unlink()
         sources.rmdir()
@@ -391,6 +402,7 @@ def main() -> None:
             "schemaVersion": 1, "title": "jk2", "campaign": "kejim", "sourceBsp": identity,
             "maps": {kind: f"q3convert/{stem}" for kind, stem in STEMS.items()},
             "compiler": ["dmap", "savePath", "shadowOpt", "1"], "assetPhases": PHASES,
+            "lighting": args.lighting,
             "engineSha256": engine_hash, "gameModuleSha256": module_hash, "outputSha256": output_hashes,
             "qualification": "Conversion and compilation checks only; full gameplay and dependencies unqualified.",
         }
