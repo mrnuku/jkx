@@ -120,6 +120,22 @@ static int JK2ForceRegenTime( const idDict &args ) {
 	return args.GetInt( "jkx_force_regen_at", va( "%d", previous ) );
 }
 
+static const char *const JK2_FORCE_ASSETS = "jkx_force_assets";
+
+static void PlayJK2ForceCue( idPlayer *player, const char *key ) {
+	if ( !gameLocal.isNewFrame ) {
+		return;
+	}
+	const idDict *assets = gameLocal.FindEntityDefDict( JK2_FORCE_ASSETS, false );
+	const char	 *name	 = assets != NULL ? assets->GetString( key ) : "";
+	if ( name[ 0 ] != '\0' ) {
+		const idSoundShader *shader = declManager->FindSound( name, false );
+		if ( shader != NULL ) {
+			player->StartSoundShader( shader, SND_CHANNEL_BODY3, 0, false, NULL );
+		}
+	}
+}
+
 static bool IsJK2ForceMoveable( const idEntity *entity ) {
 	return entity != NULL && entity->IsType( idMoveable::Type ) && !entity->IsHidden( ) &&
 		   entity->GetBindMaster( ) == NULL && !entity->spawnArgs.GetBool( "jkx_force_immune" );
@@ -204,6 +220,7 @@ static void UseJK2ForceThrow( idPlayer *player, bool pull ) {
 		player->spawnArgs.SetInt( "jkx_force_energy", energy - JK2_FORCE_THROW_COST );
 		player->spawnArgs.SetInt( "jkx_force_regen_at", gameLocal.time + JK2_FORCE_RECOVERY_DELAY );
 		player->spawnArgs.SetInt( "jkx_force_throw_ready", gameLocal.time + JK2_FORCE_THROW_COOLDOWN );
+		PlayJK2ForceCue( player, pull ? "snd_pull" : "snd_push" );
 	}
 }
 
@@ -2288,6 +2305,10 @@ void idPlayer::Spawn( void ) {
 
 	// allow thinking during cinematics
 	cinematic = true;
+
+	if ( IsJK2ForceWorld( ) ) {
+		gameLocal.CacheDictionaryMedia( gameLocal.FindEntityDefDict( JK2_FORCE_ASSETS, false ) );
+	}
 
 	if ( gameLocal.isMultiplayer ) {
 		// always start in spectating state waiting to be spawned in
@@ -11131,6 +11152,7 @@ void idPlayer::Move( void ) {
 	if ( gameLocal.isNewFrame && forceJumpRank > 0 && physicsObj.HasJumped( ) ) {
 		spawnArgs.SetInt( "jkx_force_energy", forceJumpEnergy - JK2_JUMP_ENERGY_COST );
 		spawnArgs.SetInt( "jkx_force_regen_at", gameLocal.time + JK2_FORCE_RECOVERY_DELAY );
+		PlayJK2ForceCue( this, "snd_jump" );
 	}
 
 	// update our last valid AAS location for the AI
@@ -14619,6 +14641,7 @@ void idPlayer::UseJK2ForceSelf( bool heal ) {
 		spawnArgs.SetInt( "jkx_force_energy", energy - JK2_FORCE_SPEED_COST );
 		spawnArgs.SetInt( "jkx_force_regen_at", gameLocal.time + JK2_FORCE_RECOVERY_DELAY );
 		spawnArgs.SetInt( "jkx_force_speed_until", gameLocal.time + JK2_FORCE_SPEED_DURATION );
+		PlayJK2ForceCue( this, "snd_speed" );
 	}
 }
 
@@ -14638,6 +14661,9 @@ void idPlayer::UpdateJK2ForceHeal( ) {
 		return;
 	}
 	if ( gameLocal.time >= spawnArgs.GetInt( "jkx_force_heal_next" ) ) {
+		if ( remaining == JK2_FORCE_HEAL_MAX_POINTS ) {
+			PlayJK2ForceCue( this, "snd_heal" );
+		}
 		++health;
 		spawnArgs.SetInt( "jkx_force_heal_remaining", remaining - 1 );
 		spawnArgs.SetInt( "jkx_force_heal_next", gameLocal.time + ( rank == 3 ? 50 : 200 ) );
@@ -14731,6 +14757,7 @@ void idPlayer::UpdateJK2ForceGrip( ) {
 		target->spawnArgs.SetInt( "jkx_force_grip_owner", ownerId );
 		energy -= JK2_FORCE_GRIP_START_COST;
 		spawnArgs.SetInt( "jkx_force_energy", energy );
+		PlayJK2ForceCue( this, "snd_grip" );
 	}
 	if ( rank > 1 && gameLocal.time >= spawnArgs.GetInt( "jkx_force_grip_tick" ) ) {
 		if ( energy < JK2_FORCE_GRIP_TICK_COST ) {
@@ -14804,6 +14831,7 @@ void idPlayer::UseJK2MindTrick( ) {
 	spawnArgs.SetInt( "jkx_mind_trick_target", gameLocal.GetSpawnId( target ) );
 	spawnArgs.SetInt( "jkx_force_energy", energy - JK2_MIND_TRICK_COST );
 	spawnArgs.SetInt( "jkx_force_regen_at", gameLocal.time + JK2_FORCE_RECOVERY_DELAY );
+	PlayJK2ForceCue( this, "snd_mindtrick" );
 	idAI *actor = static_cast<idAI *>( target );
 	if ( actor->GetEnemy( ) == this ) {
 		actor->ClearEnemy( );
@@ -14826,6 +14854,7 @@ void idPlayer::UpdateJK2ForceLightning( ) {
 		until = gameLocal.time + ( rank == 1 ? 300 : 3000 );
 		spawnArgs.SetInt( "jkx_force_lightning_until", until );
 		spawnArgs.SetInt( "jkx_force_lightning_tick", gameLocal.time );
+		PlayJK2ForceCue( this, "snd_lightning" );
 	}
 	if ( gameLocal.time >= until ) {
 		return;

@@ -59,6 +59,9 @@ PHASES = {
     "score": (
         ("jk2-score", "def/jkx_kejim_score.def"),
     ),
+    "force-audio": (
+        ("jk2-force-audio", "def/jkx_force_assets.def"),
+    ),
     "objects": (
         ("jk2-turret-effects", "def/jkx_turret_effects.def"),
         ("jk2-base-ceiling-turret", "def/jkx_base_ceiling_turret.def"),

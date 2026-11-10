@@ -11583,6 +11583,66 @@ static bool ExportScoreMap( assetSet_t &assets, const idList<unsigned char> &met
 	return true;
 }
 
+// Original presentation assets resolved from the player's local Jedi Outcast installation.
+static void ExportJK2ForceAudio( const char *base ) {
+	struct forceAudio_t {
+		const char *power;
+		const char *source;
+	};
+
+	const forceAudio_t cues[] = {
+		{ "jump", "jump.mp3" },			 { "push", "push.mp3" },		   { "pull", "pull.mp3" },
+		{ "heal", "heal.wav" },			 { "speed", "speed.mp3" },		   { "grip", "grip.mp3" },
+		{ "mindtrick", "distract.wav" }, { "lightning", "lightning.mp3" },
+	};
+	const idStr definition = "def/jkx_force_assets.def";
+	const idStr sounds	   = "sound/q3convert_jkx_force.sndshd";
+	if ( fileSystem->ReadFile( definition, NULL ) >= 0 || fileSystem->ReadFile( definition + ".pending", NULL ) >= 0 ||
+		 fileSystem->ReadFile( sounds, NULL ) >= 0 || fileSystem->ReadFile( sounds + ".pending", NULL ) >= 0 ) {
+		common->Warning( "q3Convert: JK2 Force audio bundle already exists" );
+		return;
+	}
+
+	assetSet_t assets;
+	if ( !OpenSources( base, assets ) ) {
+		return;
+	}
+	idList<idStr> owned;
+	idStr		  declarations;
+	idStr		  defs		   = "entityDef jkx_force_assets\n{\n";
+	uint64_t	  outputBudget = 8u * 1024u * 1024u;
+	uint64_t	  workBudget   = bspSettings_t( ).maximumReferences;
+	bool		  complete	   = true;
+	for ( const forceAudio_t &cue : cues ) {
+		const idStr		 source = idStr( "sound/weapons/force/" ) + cue.source;
+		const idStr		 shader = idStr( "jkx/jk2/force/" ) + cue.power;
+		const idStr		 output = "sound/" + shader + ".wav";
+		assetReference_t reference;
+		if ( !assets.Find( source, reference ) ||
+			 !ExportResolvedSound( assets, reference, output, 512u * 1024u, &outputBudget, &workBudget ) ) {
+			common->Warning( "q3Convert: unavailable JK2 Force sample '%s'", source.c_str( ) );
+			complete = false;
+			break;
+		}
+		owned.Append( output );
+		declarations +=
+			va( "%s\n{\nminDistance 2\nmaxDistance 24\nvolumeDb 0\n%s\n}\n", shader.c_str( ), output.c_str( ) );
+		defs += va( "\"snd_%s\" \"%s\"\n", cue.power, shader.c_str( ) );
+	}
+	defs += "}\n";
+	if ( complete && PublishGeneratedFile( sounds, declarations.c_str( ), declarations.Length( ) ) ) {
+		owned.Append( sounds );
+		if ( PublishGeneratedFile( definition, defs.c_str( ), defs.Length( ) ) ) {
+			common->Printf( "q3Convert: exported %d JK2 Force cues\n", owned.Num( ) - 1 );
+			return;
+		}
+	}
+	for ( int i = owned.Num( ) - 1; i >= 0; --i ) {
+		fileSystem->RemoveFileChecked( owned[ i ] );
+	}
+	common->Warning( "q3Convert: JK2 Force audio export failed; incomplete owned outputs removed" );
+}
+
 static void ExportJK2Score( const char *base ) {
 	const idStr definition = "def/jkx_kejim_score.def";
 	const idStr sounds	   = "sound/q3convert_jkx_kejim_score.sndshd";
@@ -13981,6 +14041,10 @@ void Convert_f( const idCmdArgs &args ) {
 		ExportJK2PlayerBryar( args.Argv( 2 ) );
 		return;
 	}
+	if ( args.Argc( ) == 3 && idStr::Icmp( args.Argv( 1 ), "jk2-force-audio" ) == 0 ) {
+		ExportJK2ForceAudio( args.Argv( 2 ) );
+		return;
+	}
 	if ( args.Argc( ) == 3 && idStr::Icmp( args.Argv( 1 ), "jk2-score" ) == 0 ) {
 		ExportJK2Score( args.Argv( 2 ) );
 		return;
@@ -14418,6 +14482,7 @@ void Convert_f( const idCmdArgs &args ) {
 		common->Printf( "q3Convert jk2-gonk <retail base directory>\n" );
 		common->Printf( "q3Convert jk2-security-cameras <retail base directory>\n" );
 		common->Printf( "q3Convert jk2-score <retail base directory>\n" );
+		common->Printf( "q3Convert jk2-force-audio <retail base directory>\n" );
 		common->Printf( "q3Convert jk2-sentry-sounds <retail base directory>\n" );
 		common->Printf( "q3Convert jk2-npc-voices <retail base directory>\n" );
 		common->Printf( "q3Convert jk2-npc-footsteps <retail base directory>\n" );
