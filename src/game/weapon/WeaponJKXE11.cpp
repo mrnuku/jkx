@@ -126,8 +126,13 @@ stateResult_t rvWeaponJKXE11::State_Idle( const stateParms_t &parms ) {
 		shotAnimating = false;
 	}
 	bool alternate = false;
-	if ( owner == NULL || wfl.disabled || IsHidden( ) || !owner->GetJKXHeldWeaponInput( alternate ) ) {
+	if ( owner == NULL || wfl.disabled || IsHidden( ) || owner->health <= 0 || !owner->CanFire( ) ||
+		 owner->GuiActive( ) ) {
 		CancelTrigger( );
+		return SRESULT_WAIT;
+	}
+	if ( !owner->GetJKXHeldWeaponInput( alternate ) ) {
+		ReleaseTrigger( );
 		return SRESULT_WAIT;
 	}
 	ProcessTrigger( alternate );
@@ -342,6 +347,7 @@ public:
 protected:
 	fireProfile_t FireProfile( bool alternate ) const override;
 	void ProcessTrigger( bool alternate ) override;
+	void ReleaseTrigger( ) override;
 	void CancelTrigger( ) override;
 	void OnLaunchProjectile( idProjectile *projectile ) override;
 
@@ -390,6 +396,12 @@ void rvWeaponJKXDEMP2::ProcessTrigger( bool alternate ) {
 		return;
 	}
 	rvWeaponJKXE11::ProcessTrigger( false );
+}
+
+void rvWeaponJKXDEMP2::ReleaseTrigger( ) {
+	if ( chargeStart >= 0 ) {
+		ProcessTrigger( false );
+	}
 }
 
 void rvWeaponJKXDEMP2::CancelTrigger( ) {

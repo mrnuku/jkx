@@ -5276,6 +5276,23 @@ bool idPlayer::Give( const char *statname, const char *value, bool dropped, bool
 		return false;
 	}
 
+	// These reserves are shared with JK2 weapon spending, stations and saves.
+	// idItem strips inv_ before calling Give, preserving ordinary partial pickups.
+	if ( UsesJK2MovementBounds( ) && ( idStr::Icmp( statname, "ammo_jkx_powercell" ) == 0 ||
+									   idStr::Icmp( statname, "ammo_jkx_metal_bolts" ) == 0 ) ) {
+		const bool	powercell = idStr::Icmp( statname, "ammo_jkx_powercell" ) == 0;
+		const char *key		  = powercell ? "jkx_ammo_powercell" : "jkx_ammo_metal_bolts";
+		const int	maximum	  = powercell ? 300 : 400;
+		const int	current	  = idMath::ClampInt( 0, maximum, spawnArgs.GetInt( key ) );
+		const int	requested = atoi( value );
+		if ( requested <= 0 || current == maximum ) {
+			return false;
+		}
+		const int added = Min( requested, maximum - current );
+		spawnArgs.SetInt( key, current + added );
+		return true;
+	}
+
 	if ( IsInVehicle ( ) ) {
 		vehicleController.Give ( statname, value );
 	}

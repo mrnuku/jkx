@@ -14877,6 +14877,7 @@ static void ExportJK2PlayerDEMP2( const char *base ) {
 		"\"fx_muzzleflash_world\" \"\"\n\"fx_altmuzzleflash_world\" \"\"\n}\n"
 		"entityDef jkx_item_demp2\n{\n\"spawnclass\" \"idMoveableItem\"\n"
 		"\"model\" \"models/q3convert/jkx_demp2_world.md5mesh\"\n\"inv_weapon\" \"weapon_jkx_demp2\"\n"
+		"\"inv_ammo_jkx_powercell\" \"50\"\n"
 		"\"inv_icon\" \"textures/q3convert/jkx_demp2_icon\"\n\"inv_name\" \"#str_981121\"\n"
 		"\"mins\" \"-10 -10 -2\"\n\"maxs\" \"10 10 12\"\n\"triggerbounds\" \"32 32 24\"\n"
 		"\"snd_acquire\" \"jkx_demp2_pickup\"\n\"spin\" \"0\"\n\"respawn\" \"0\"\n\"no_respawn\" \"1\"\n}\n"
