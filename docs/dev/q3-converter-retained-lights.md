@@ -285,6 +285,9 @@ primitive-free `func_static` placements with solid, opaque, shadow-casting
 geometry. Hidden, bound, inline and authored target-linked props are
 excluded. The fitter uses the native placement transform and combines
 the model and world triangles before building the trace tree.
+Repeated placements of an identical model path share the loaded model and
+its memory charge. Each visible placement contributes its own transformed
+triangles to the trace.
 
 The native fixture verifies nearest-hit ordering in both directions and
 keeps native props distinct from source-surface self-exclusion. A Release
