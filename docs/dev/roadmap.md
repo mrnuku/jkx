@@ -2584,8 +2584,17 @@ area meshes are outside the current import path.
   to 0. Kyle walked through to Y -1104.46 with 87 health. The segment from
   door 417 to the firing line and the five additional authored corridor
   enemies remain open. Officer 1018's optional supply key is separate
-  from the progression key. The next unqualified gate is the key 3
-  danger elevator.
+  from the progression key.
+  A separate Release diagnostic placed Kyle at panel 195 and provisioned
+  key 3 through a normal pickup. Use unlocked door 456, and movement
+  through it enabled both danger elevator triggers via relay 44. Facing
+  east and walking onto the upper trigger started the descent. Kyle rode
+  from Z -64 to -248 and stepped off east at X -1671.44. Live fire killed
+  him after disembarking in the first run. With damage disabled in the
+  follow-up, westward contact recalled the lift from the lower side.
+  He boarded again and rode back to the upper stop without repositioning.
+  Normal acquisition from officer 208 and survival through the lower
+  encounter remain open.
   The converter also maps the pod encounter's `target_delay` (Base source
   38) to a native relay from `podenemies` to `trig_field2`. A Release fixture
   using the retail entity record confirmed a four-second activation delay
