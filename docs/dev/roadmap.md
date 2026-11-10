@@ -3234,7 +3234,11 @@ and a packed source-grid writer remain open.
   The bounded world and native-prop triangle index now has a shared
   foundation on `feature/q3-converter`. Its standalone native fixtures
   passed there, and integration retains JKX's existing scene consumers and
-  broader tests. Scene command integration on the reusable branch is open.
+  broader tests. The reusable branch now also exposes
+  `trim-world-triangles` for point and projector trimming in full scene
+  export. Its native fixture verified a triangle depth cap and emitter
+  exclusion. The Release compiler accepted the scene-command translation
+  unit. A retail runtime launch from that branch remains unverified.
   The first native RBSP component is implemented with actual idList scratch
   storage and no STL/inferred types. Native malformed-input/lighting-preservation
   fixtures pass, and all 45 JK2/57 JK3 installed BSPs validate against their
