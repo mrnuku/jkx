@@ -2445,6 +2445,14 @@ area meshes are outside the current import path.
   He reached Y 642.63 with 37 health and the process quit normally. This
   verifies live-hit behavior in the retail scene. Lethal and corpse impulse
   behavior and the remaining guard and keyed gate still need runtime checks.
+  A follow-up continued south from the pane to Y 552.25, then strafed west
+  from X 216 to X 151.73. From that turn, ordinary blaster input killed guard
+  1002. All three guards were defeated and Kyle had 38 health. A second
+  uninterrupted run repeated that route, advanced to Y 287.92, and killed
+  security officer 229 with ordinary blaster input. Kyle survived at 1
+  health and reached the panel at (88.25, 84.4, 0.25). The door remained
+  locked after Use. The probe did not establish that Kyle collected the
+  dropped key, so the panel and door traversal remain unqualified.
   The converter also maps the pod encounter's `target_delay` (Base source
   38) to a native relay from `podenemies` to `trig_field2`. A Release fixture
   using the retail entity record confirmed a four-second activation delay
