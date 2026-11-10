@@ -2704,8 +2704,9 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 			char				  target[ 64 ];
 			const bool	validEffect = effect != NULL && ( tubeBurst ? entities.Equal( *effect, "blueSparks" )
 																	: jet || entities.Equal( *effect, "env/coolant" ) );
-			const char *bundle =
-				tubeBurst ? "effects/q3convert/jkx_base_tube_burst.fx" : "effects/q3convert/jkx_base_coolant_steam.fx";
+			const char			 *bundle	  = tubeBurst ? "effects/q3convert/jkx_base_tube_burst.fx"
+														  : ( jet ? "effects/q3convert/jkx_base_pressurized_steam.fx"
+																  : "effects/q3convert/jkx_base_coolant.fx" );
 			if ( !validEffect || flags != ( tubeBurst ? 2 : ( jet ? 0 : 1 ) ) ||
 				 entities.Entity( index )->pairCount != ( jet ? 5 : 6 ) ||
 				 !RunnerText( entities, index, "target", target, sizeof( target ) ) || target[ 0 ] == '\0' ||
@@ -7011,9 +7012,11 @@ static void ExportJK2BaseTubeEffects( const char *base ) {
 static void ExportJK2BaseCoolantSteam( const char *base ) {
 	const idStr image	  = "textures/q3convert/jkx_base_coolant_steam.jpg";
 	const idStr material  = "materials/q3convert/jkx_base_coolant_steam.mtr";
-	const idStr effect	  = "effects/q3convert/jkx_base_coolant_steam.fx";
-	const idStr outputs[] = { image, material, effect };
-	for ( int i = 0; i < 3; ++i ) {
+	const idStr fogFile		= "effects/q3convert/jkx_base_coolant.fx";
+	const idStr jetFile		= "effects/q3convert/jkx_base_pressurized_steam.fx";
+	const idStr outputs[]	= { image, material, fogFile, jetFile };
+	const int	outputCount = sizeof( outputs ) / sizeof( outputs[ 0 ] );
+	for ( int i = 0; i < outputCount; ++i ) {
 		if ( fileSystem->ReadFile( outputs[ i ], NULL ) >= 0 ||
 			 fileSystem->ReadFile( outputs[ i ] + ".pending", NULL ) >= 0 ) {
 			common->Warning( "q3Convert: coolant steam bundle output already exists" );
@@ -7033,22 +7036,23 @@ static void ExportJK2BaseCoolantSteam( const char *base ) {
 		"{\nblend add\nmap textures/q3convert/jkx_base_coolant_steam.jpg\nclamp\nvertexColor\n}\n}\n";
 	// Raven's particle settings map to native BSE sprite envelopes. BSE
 	// distributes particles over the emitter period instead of using Raven jitter.
-	static const char effectText[] =
+	static const char fogText[] =
 		"effect effects/q3convert/jkx_base_coolant\n{\nsize 160\n"
 		"emitter \"steam\" { duration 1,1 count 6,8\n"
 		"sprite { duration 0.4,0.6 blend add material \"jkx/coolant/steam\" gravity 0.19,0.38\n"
 		"start { velocity { box 80,-40,0,100,40,0 } size { box 6,6,12,12 } fade { box 0.4,0.6 } }\n"
 		"motion { size { envelope linear } fade { envelope linear } }\n"
-		"end { size { box 24,24,36,36 } fade { point 0 } }\n}\n}\n}\n"
+		"end { size { box 24,24,36,36 } fade { point 0 } }\n}\n}\n}\n";
+	static const char jetText[] =
 		"effect effects/q3convert/jkx_base_pressurized_steam\n{\nsize 224\n"
 		"emitter \"steam\" { duration 0.15,0.15 count 12,12\n"
 		"sprite { duration 0.6,0.9 blend add material \"jkx/coolant/steam\" gravity -0.023,-0.011\n"
 		"start { velocity { box 100,-24,-24,200,24,24 } size { box 10,10,16,16 } fade { box 0.4,0.6 } }\n"
 		"motion { size { envelope linear } fade { envelope linear } }\n"
 		"end { size { box 24,24,32,32 } fade { point 0 } }\n}\n}\n}\n";
-	const void *data[]	  = { bytes.Ptr( ), materialText, effectText };
-	const int	lengths[] = { bytes.Num( ), sizeof( materialText ) - 1, sizeof( effectText ) - 1 };
-	for ( int i = 0; i < 3; ++i ) {
+	const void *data[]	  = { bytes.Ptr( ), materialText, fogText, jetText };
+	const int	lengths[] = { bytes.Num( ), sizeof( materialText ) - 1, sizeof( fogText ) - 1, sizeof( jetText ) - 1 };
+	for ( int i = 0; i < outputCount; ++i ) {
 		if ( !PublishGeneratedFile( outputs[ i ], data[ i ], lengths[ i ] ) ) {
 			for ( int written = 0; written < i; ++written ) {
 				fileSystem->RemoveFileChecked( outputs[ written ] );
@@ -7057,14 +7061,15 @@ static void ExportJK2BaseCoolantSteam( const char *base ) {
 			return;
 		}
 	}
-	const bool registered =
-		DeclManager_RegisterFile( material, DECL_MATERIAL ) && DeclManager_RegisterFile( effect, DECL_EFFECT );
+	const bool	  registered = DeclManager_RegisterFile( material, DECL_MATERIAL ) &&
+							   DeclManager_RegisterFile( fogFile, DECL_EFFECT ) &&
+							   DeclManager_RegisterFile( jetFile, DECL_EFFECT );
 	const idDecl *fog =
 		registered ? declManager->FindType( DECL_EFFECT, "effects/q3convert/jkx_base_coolant", false ) : NULL;
 	const idDecl *jet =
 		registered ? declManager->FindType( DECL_EFFECT, "effects/q3convert/jkx_base_pressurized_steam", false ) : NULL;
 	if ( fog == NULL || jet == NULL || fog->GetState( ) == DS_DEFAULTED || jet->GetState( ) == DS_DEFAULTED ) {
-		for ( int i = 0; i < 3; ++i ) {
+		for ( int i = 0; i < outputCount; ++i ) {
 			fileSystem->RemoveFileChecked( outputs[ i ] );
 		}
 		common->Warning( "q3Convert: native coolant steam effects did not parse" );

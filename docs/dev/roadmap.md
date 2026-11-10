@@ -2707,7 +2707,11 @@ area meshes are outside the current import path.
   jet. The pending script resumed into the same next phase as the
   uninterrupted run, with the hazard active and all four coolant emitters
   running. This used the isolated fixture and its stand-in hazard. The
-  retail crossing and appearance comparison remain open.
+  retail crossing and appearance comparison remain open. Fog and jet now
+  export to separate effect files because startup loads one declaration
+  per file. A fresh Release launch of the compiled retail map resolved
+  both effects and started the pressurized jet on the first game frame.
+  Regenerate older combined steam bundles in a clean conversion output.
   The scripted guards' retail `nav_turret_death` callback now translates.
   The Release output clears the actor's use and pain callbacks before the
   authored wait and parameterized movement. The native actor supports
