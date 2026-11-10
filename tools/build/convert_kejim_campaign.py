@@ -47,6 +47,7 @@ PHASES = {
     "bryar": (
         ("jk2-bryar-view", "def/jkx_bryar_view.def"),
         ("jk2-player-bryar", "def/jkx_player_bryar.def"),
+        ("jk2-reticles", "def/jkx_crosshairs.def"),
     ),
     "objects": (
         ("jk2-base-ceiling-turret", "def/jkx_base_ceiling_turret.def"),
