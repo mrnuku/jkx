@@ -1439,6 +1439,33 @@ static bool ReadKejimBeamTrain( const bspView_t &bsp, const entityView_t &entiti
 	return runner.beamTrainCount >= 2;
 }
 
+static bool BindEncounterActorScript( assetSet_t &assets, const char *path, const char *stem, bool &bound,
+									  idList<unsigned char> &bytes, idFile_Memory &translated, uint64_t &work,
+									  campaignRunners_t &runners ) {
+	if ( bound ) {
+		return true;
+	}
+	assetReference_t	reference;
+	icarusView_t		view;
+	icarusTranslation_t result = { };
+	translated.Clear( false );
+	if ( !assets.Find( path, reference ) || !assets.Read( reference, bytes, 1024u ) ||
+		 !view.Open( bytes.Ptr( ), bytes.Num( ) ) || !WriteIcarusScript( view, stem, &translated, result ) ) {
+		common->Warning( "q3Convert: cannot translate Base encounter actor script '%s' (opcode %u at byte %d)", path,
+						 result.opcode, result.offset );
+		return false;
+	}
+	const uint64_t scriptWork = uint64_t( bytes.Num( ) ) * 3;
+	const int	   length	  = translated.Length( );
+	if ( scriptWork > work || length > RUNNER_SCRIPT_LIMIT - runners.script.Length( ) ||
+		 runners.script.Write( translated.GetDataPtr( ), length ) != length ) {
+		return false;
+	}
+	work -= scriptWork;
+	bound = true;
+	return true;
+}
+
 static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, uint64_t available, uint64_t &work,
 									const char *sceneStem, const char *baseExitStem, campaignRunners_t &runners ) {
 	entitySettings_t settings;
@@ -1479,6 +1506,7 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 	int					  fieldRunnerCount		  = 0;
 	int					  podGuardCount			  = 0;
 	int					  coolantGuardCount				  = 0;
+	int					  cutterGuardCount				  = 0;
 	int					  baseSecurityCount		 = 0;
 	bool				  haveBaseTripMine		 = false;
 	bool				  checkedGuardAssets	 = false;
@@ -1491,6 +1519,15 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 	bool				  checkedEmplacedTags = false;
 	bool				  haveEmplacedTags	  = false;
 	mapEmplacedTag_t	  emplacedTags[ 3 ];
+	const char *const	  encounterActorPaths[] = {
+		"scripts/kejim_base/stand_shoot.ibi",  "scripts/common/standnoshoot.ibi",
+		"scripts/common/runnoshoot_guard.ibi", "scripts/kejim_base/nav_turret_death.ibi",
+		"scripts/common/crouchshoot.ibi",	   "scripts/common/standshootnoflee.ibi",
+		"scripts/common/madatkyle.ibi" };
+	const char *const encounterActorStems[] = {
+		"base_field_stand_shoot", "base_field_stand_no_shoot", "base_field_run",	 "base_pod_turret_run",
+		"base_catwalk_crouch",	  "base_catwalk_stand",		   "base_catwalk_attack" };
+	const int attackKyleScript = 6;
 	for ( int index = 0; index < entities.Count( ); ++index ) {
 		const uint64_t lookup = uint64_t( entities.Entity( index )->pairCount ) * 10 + 1;
 		if ( lookup > work ) {
@@ -1577,6 +1614,7 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 		const bool			  cockpitJan  = jan && npcTarget != NULL && entities.Equal( *npcTarget, "cinematic1_jan" );
 		const bool			  stormtrooper = classname != NULL && entities.Equal( *classname, "NPC_Stormtrooper" );
 		const bool crystalGuard = stormtrooper && pointName != NULL && entities.Equal( *pointName, "crystal_enemies" );
+		const bool cutterGuard = stormtrooper && pointName != NULL && entities.Equal( *pointName, "cutter_enemies" );
 		const bool fieldRunner = stormtrooper && pointName != NULL && entities.Equal( *pointName, "podenemies" ) &&
 								 ( index == 218 || index == 1016 );
 		const bool turretRunner = stormtrooper && pointName != NULL && entities.Equal( *pointName, "podenemies" ) &&
@@ -1647,12 +1685,12 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 													: NULL;
 		if ( !relay && !trigger && !usable && !door && !breakable && !bridgeCrate && !generatorModel && !jan &&
 			 !cockpitKyle && !cinematic2Actor && !cinematic3Actor && !shuttleGuard && additionalKey == 0 &&
-			 !ambushGlass && !baseTripMine && !baseAmbushGuard && !crystalGuard && !sentry && !fieldRunner &&
-			 !turretRunner && !podGuard && !coolantGuard && !catwalkGuard && !labMiner && !coolantHurt &&
-			 !generatorHurt && !baseSecurityPanel && !baseSecurityOfficer && !emplaced && !ceilingTurret && !refTag &&
-			 !cameraTrackCorner && !lookPoint && !cockpitSpeaker && cinematicAudio == NULL && !sourceBeam &&
-			 !coolantSteam && beamTrain == NULL && !mouseSpawner && !scriptedMover && !dangerBlock && !crystalMover &&
-			 !crystalCutter && !crystalPod && navGoalSize == 0 &&
+			 !ambushGlass && !baseTripMine && !baseAmbushGuard && !crystalGuard && !cutterGuard && !sentry &&
+			 !fieldRunner && !turretRunner && !podGuard && !coolantGuard && !catwalkGuard && !labMiner &&
+			 !coolantHurt && !generatorHurt && !baseSecurityPanel && !baseSecurityOfficer && !emplaced &&
+			 !ceilingTurret && !refTag && !cameraTrackCorner && !lookPoint && !cockpitSpeaker &&
+			 cinematicAudio == NULL && !sourceBeam && !coolantSteam && beamTrain == NULL && !mouseSpawner &&
+			 !scriptedMover && !dangerBlock && !crystalMover && !crystalCutter && !crystalPod && navGoalSize == 0 &&
 			 ( classname == NULL || !entities.Equal( *classname, "target_scriptrunner" ) ) ) {
 			continue;
 		}
@@ -1966,22 +2004,14 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 			++sentryCount;
 			continue;
 		}
-		if ( shuttleGuard || baseAmbushGuard || crystalGuard || fieldRunner || turretRunner || podGuard ||
-			 coolantGuard || catwalkGuard || labMiner ) {
+		if ( shuttleGuard || baseAmbushGuard || crystalGuard || cutterGuard || fieldRunner || turretRunner ||
+			 podGuard || coolantGuard || catwalkGuard || labMiner ) {
 			if ( !checkedGuardAssets ) {
 				haveGuardAssets	   = fileSystem->ReadFile( "def/jkx_shuttle_guards.def", NULL ) > 0 &&
 									 fileSystem->ReadFile( "models/q3convert/jkx_stormtrooper.md5mesh", NULL ) > 0;
 				checkedGuardAssets = true;
 			}
 			if ( fieldRunner || turretRunner || catwalkGuard ) {
-				const char *const paths[] = {
-					"scripts/kejim_base/stand_shoot.ibi",  "scripts/common/standnoshoot.ibi",
-					"scripts/common/runnoshoot_guard.ibi", "scripts/kejim_base/nav_turret_death.ibi",
-					"scripts/common/crouchshoot.ibi",	   "scripts/common/standshootnoflee.ibi",
-					"scripts/common/madatkyle.ibi" };
-				const char *const stems[] = {
-					"base_field_stand_shoot", "base_field_stand_no_shoot", "base_field_run",	 "base_pod_turret_run",
-					"base_catwalk_crouch",	  "base_catwalk_stand",		   "base_catwalk_attack" };
 				int				  spawnIndex = index == 218 ? 0 : 1;
 				int				  useIndex	 = turretRunner ? 3 : 2;
 				const char		 *spawnPath	 = spawnIndex == 0 ? "kejim_base/stand_shoot" : "common/standnoshoot";
@@ -1995,7 +2025,7 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 				if ( catwalkGuard ) {
 					const bool crouched = index == 1010;
 					spawnIndex			= crouched ? 4 : 5;
-					useIndex			= 6;
+					useIndex			= attackKyleScript;
 					spawnPath			= crouched ? "common/crouchshoot" : "common/standshootnoflee";
 					usePath				= "common/madatkyle";
 					goal				= "";
@@ -2020,39 +2050,20 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 						index );
 					return false;
 				}
-				const int requiredScripts[] = { spawnIndex, useIndex };
-				for ( int slot = 0; slot < 2; ++slot ) {
-					const int scriptIndex = requiredScripts[ slot ];
-					if ( encounterActorScriptsBound[ scriptIndex ] ) {
-						continue;
-					}
-					assetReference_t	reference;
-					icarusView_t		view;
-					icarusTranslation_t result = { };
-					translated.Clear( false );
-					if ( !assets.Find( paths[ scriptIndex ], reference ) || !assets.Read( reference, bytes, 1024u ) ||
-						 !view.Open( bytes.Ptr( ), bytes.Num( ) ) ||
-						 !WriteIcarusScript( view, stems[ scriptIndex ], &translated, result ) ) {
-						common->Warning(
-							"q3Convert: cannot translate Base encounter actor script '%s' (opcode %u at byte %d)",
-							paths[ scriptIndex ], result.opcode, result.offset );
-						return false;
-					}
-					const uint64_t scriptWork = uint64_t( bytes.Num( ) ) * 3;
-					const int	   length	  = translated.Length( );
-					if ( scriptWork > work || length > RUNNER_SCRIPT_LIMIT - runners.script.Length( ) ||
-						 runners.script.Write( translated.GetDataPtr( ), length ) != length ) {
-						return false;
-					}
-					work -= scriptWork;
-					encounterActorScriptsBound[ scriptIndex ] = true;
+				if ( !BindEncounterActorScript(
+						 assets, encounterActorPaths[ spawnIndex ], encounterActorStems[ spawnIndex ],
+						 encounterActorScriptsBound[ spawnIndex ], bytes, translated, work, runners ) ||
+					 !BindEncounterActorScript( assets, encounterActorPaths[ useIndex ],
+												encounterActorStems[ useIndex ], encounterActorScriptsBound[ useIndex ],
+												bytes, translated, work, runners ) ) {
+					return false;
 				}
 				idStr::Copynz( runner.actorSpawnDef, "jkx_stormtrooper", sizeof( runner.actorSpawnDef ) );
 				idStr::snPrintf( runner.sourceScript, sizeof( runner.sourceScript ), "scripts/%s.ibi", spawnPath );
 				idStr::snPrintf( runner.actorSpawnFunction, sizeof( runner.actorSpawnFunction ), "jkx_icarus_%s",
-								 stems[ spawnIndex ] );
+								 encounterActorStems[ spawnIndex ] );
 				idStr::snPrintf( runner.actorUseFunction, sizeof( runner.actorUseFunction ), "jkx_icarus_%s",
-								 stems[ useIndex ] );
+								 encounterActorStems[ useIndex ] );
 				runner.actorUseOnPain = turretRunner;
 				idStr::Copynz( runner.actorNavParameter, goal, sizeof( runner.actorNavParameter ) );
 				runner.actorSpawnCombat = true;
@@ -2064,6 +2075,32 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 				} else {
 					++fieldRunnerCount;
 				}
+				continue;
+			}
+			if ( cutterGuard ) {
+				const int			  sourceFlags = index == 197 || index == 1052 ? 768 : ( index == 1047 ? 256 : 0 );
+				const entityString_t *spawn		  = entities.Find( index, "spawnscript" );
+				if ( !haveGuardAssets || ( index != 197 && ( index < 1047 || index > 1052 ) ) || flags != sourceFlags ||
+					 count != 1 || runner.wait != 0 || runner.delay != 0 ||
+					 entities.Entity( index )->pairCount != ( sourceFlags == 0 ? 4 : 5 ) || spawn == NULL ||
+					 !entities.Equal( *spawn, "common/madatkyle" ) || entities.Find( index, "origin" ) == NULL ) {
+					common->Warning( "q3Convert: cannot export Base cutter guard %d", index );
+					return false;
+				}
+				if ( !BindEncounterActorScript(
+						 assets, encounterActorPaths[ attackKyleScript ], encounterActorStems[ attackKyleScript ],
+						 encounterActorScriptsBound[ attackKyleScript ], bytes, translated, work, runners ) ) {
+					return false;
+				}
+				idStr::Copynz( runner.actorSpawnDef, "jkx_stormtrooper", sizeof( runner.actorSpawnDef ) );
+				idStr::Copynz( runner.sourceScript, encounterActorPaths[ attackKyleScript ],
+							   sizeof( runner.sourceScript ) );
+				idStr::snPrintf( runner.actorSpawnFunction, sizeof( runner.actorSpawnFunction ), "jkx_icarus_%s",
+								 encounterActorStems[ attackKyleScript ] );
+				runner.actorSpawnCombat = true;
+				runner.excludedSkills	= sourceFlags >> 8;
+				runners.entries.Append( runner );
+				++cutterGuardCount;
 				continue;
 			}
 			if ( crystalGuard || podGuard || coolantGuard ) {
@@ -3460,6 +3497,10 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 		common->Warning( "q3Convert: Base coolant encounter exported %d of 4 source guards", coolantGuardCount );
 		return false;
 	}
+	if ( cutterGuardCount != 0 && cutterGuardCount != 7 ) {
+		common->Warning( "q3Convert: Base cutter encounter exported %d of 7 source guards", cutterGuardCount );
+		return false;
+	}
 	if ( podGuardCount != 0 && podGuardCount != 4 ) {
 		common->Warning( "q3Convert: Base pod encounter exported %d of 4 unscripted guards", podGuardCount );
 		return false;
@@ -3638,8 +3679,8 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 					runners.entries.Num( ) - relayCount - triggerCount - usableCount - navGoalCount - janCount -
 						cinematicActorCount - cockpitSpeakerCount - cinematicAudioCount - shuttleGuardCount -
 						baseAmbushGuardCount - sentryCount - crystalGuardCount - fieldRunnerCount - turretRunnerCount -
-						podGuardCount - coolantGuardCount - baseSecurityCount - fixedBeamCount - mouseSpawnerCount -
-						beamTrainCount - movingBeamCount - coolantSteamCount,
+						podGuardCount - coolantGuardCount - cutterGuardCount - baseSecurityCount - fixedBeamCount -
+						mouseSpawnerCount - beamTrainCount - movingBeamCount - coolantSteamCount,
 					deferred );
 	common->Printf( "q3Convert: prepared %d native JK2 point relays, %d deferred\n", relayCount, deferredRelays );
 	common->Printf( "q3Convert: prepared %d native JK2 brush triggers\n", triggerCount );
