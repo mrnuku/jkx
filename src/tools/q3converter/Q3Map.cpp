@@ -1792,6 +1792,10 @@ bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, cons
 			out.Integer( runner.sourceEntity );
 			out.Text( "\"\n\"model\" \"" );
 			out.Text( runner.breakableModel );
+			if ( runner.targetName[ 0 ] != '\0' ) {
+				out.Text( "\"\n\"jkx_source_targetname\" \"" );
+				out.Text( runner.targetName );
+			}
 			out.Text( "\"\n\"solid\" \"1\"\n\"jkx_breakable\" \"1\"\n\"health\" \"" );
 			out.Integer( runner.breakableHealth );
 			out.Text( "\"\n\"jkx_breakable_splash\" \"jkx_damage_bridge_crate\"\n\"jkx_source_target\" \"" );
