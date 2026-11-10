@@ -2438,7 +2438,13 @@ area meshes are outside the current import path.
   X 215.76 under fire, and jumped to Y 651.18 with 37 health. The third guard
   remained active. The converter now opts guard bolts into a native policy
   that defers player impact impulse until a lethal hit and preserves ordinary
-  impacts on corpses and props. The compiled policy still needs a retail check.
+  impacts on corpses and props. A rebuilt Release converter emitted the new
+  policy and the same 12 damage from the retail guard bundle. With the matching
+  native game module, Kyle defeated the two nearest guards, stayed at X 215.76
+  as health fell from 85 to 49, and jumped to (216, 651.18, 0.25) with 49 health.
+  He reached Y 642.63 with 37 health and the process quit normally. This
+  verifies live-hit behavior in the retail scene. Lethal and corpse impulse
+  behavior and the remaining guard and keyed gate still need runtime checks.
   The converter also maps the pod encounter's `target_delay` (Base source
   38) to a native relay from `podenemies` to `trig_field2`. A Release fixture
   using the retail entity record confirmed a four-second activation delay
