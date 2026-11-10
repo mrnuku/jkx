@@ -3274,6 +3274,10 @@ idProjectile* idAI::AttackRanged (
 	attack_predict		= spawnArgs.GetFloat ( va("attack_%s_predict", attackName ), "0" );
 	attack_pullback		= spawnArgs.GetFloat ( va("attack_%s_pullback", attackName ), "0" );
 
+	if ( idStr::Cmp( attackName, "e11" ) == 0 ) {
+		UpdateJKXCrouchRifleSpine( );
+	}
+
 	// Get the muzzle origin and axis from the given launch joint
 	if ( !GetJKXAttachedMuzzle( attackName, muzzleOrigin, muzzleAxis ) ) {
 		GetMuzzle( joint, muzzleOrigin, muzzleAxis );
@@ -3934,7 +3938,60 @@ void idAI::SetLeader ( idEntity *newLeader ) {
 idAI::UpdateAnimationControllers
 ================
 */
+void idAI::UpdateJKXCrouchRifleSpine( ) {
+	const bool applied	= spawnArgs.GetBool( "jkx_weapon_spine_applied" );
+	const bool eligible = spawnArgs.GetBool( "jkx_crouch_weapon_spine" );
+	if ( !applied && !eligible ) {
+		return;
+	}
+	const int  torso  = animator.CurrentAnim( ANIMCHANNEL_TORSO )->AnimNum( );
+	const int  legs	  = animator.CurrentAnim( ANIMCHANNEL_LEGS )->AnimNum( );
+	const bool active = eligible && health > 0 && !aifl.dead && move.fl.crouching && !cinematic &&
+						!spawnArgs.GetBool( "jkx_weapon_none" ) && torso > 0 &&
+						torso == animator.GetAnim( "ranged_attack" ) && legs > 0 &&
+						( legs == animator.GetAnim( "crouch_idle" ) || legs == animator.GetAnim( "crouch_walk" ) ||
+						  legs == animator.GetAnim( "crouch_walk_backwards" ) );
+
+	const char *const names[] = { "lower_lumbar", "upper_lumbar", "thoracic" };
+	jointHandle_t	  joints[ 3 ];
+	for ( int i = 0; i < 3; ++i ) {
+		joints[ i ] = animator.GetJointHandle( names[ i ] );
+	}
+	idVec3				motionOrigin;
+	idMat3				motionAxis;
+	const jointHandle_t motion = animator.GetJointHandle( "Motion" );
+	if ( !active || motion == INVALID_JOINT || joints[ 0 ] == INVALID_JOINT || joints[ 1 ] == INVALID_JOINT ||
+		 joints[ 2 ] == INVALID_JOINT ||
+		 !animator.GetJointTransform( motion, gameLocal.time, motionOrigin, motionAxis ) ) {
+		if ( applied ) {
+			for ( int i = 0; i < 3; ++i ) {
+				if ( joints[ i ] != INVALID_JOINT ) {
+					animator.SetJointAxis( joints[ i ], JOINTMOD_NONE, mat3_identity );
+				}
+			}
+			spawnArgs.SetBool( "jkx_weapon_spine_applied", false );
+		}
+		return;
+	}
+
+	// Raven CG_G2ClientSpineAngles compensates the lower-body Motion
+	// reference when clips are mixed, with separate pitch and yaw/roll weights.
+	const idAngles forward = ( -motionAxis[ 1 ] ).ToAngles( );
+	const float	   roll	   = -( -motionAxis[ 0 ] ).ToAngles( ).pitch;
+	const idAngles correction( -idMath::AngleNormalize180( forward.pitch ), -idMath::AngleNormalize180( forward.yaw ),
+							   -idMath::AngleNormalize180( roll ) );
+	const float	   pitch[]	 = { 0.4f, 0.4f, 0.2f };
+	const float	   yawRoll[] = { 0.45f, 0.35f, 0.2f };
+	for ( int i = 0; i < 3; ++i ) {
+		const idAngles angle( correction.pitch * pitch[ i ], correction.yaw * yawRoll[ i ],
+							  correction.roll * yawRoll[ i ] );
+		animator.SetJointAxis( joints[ i ], JOINTMOD_WORLD, angle.ToMat3( ) );
+	}
+	spawnArgs.SetBool( "jkx_weapon_spine_applied", true );
+}
+
 bool idAI::UpdateAnimationControllers( void ) {
+	UpdateJKXCrouchRifleSpine( );
 	idVec3		left;
 	idVec3 		dir;
 	idVec3 		orientationJointPos;

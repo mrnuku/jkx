@@ -801,6 +801,7 @@ public:
 	bool GetJKXAttachedMuzzle( const char *attackName, idVec3 &muzzle, idMat3 &axis );
 	void					GetMuzzle						( jointHandle_t joint, idVec3 &muzzle, idMat3 &axis );
 	void					LerpLookAngles					( idAngles &curAngles, idAngles newAngles, float orientationJointYaw, float focusRate );
+	void UpdateJKXCrouchRifleSpine( );
 	virtual bool			UpdateAnimationControllers		( void );
 
 	// AI script state management
