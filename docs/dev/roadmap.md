@@ -3046,6 +3046,18 @@ and a packed source-grid writer remain open.
   rode the platform to its 636-unit lower stop. The endpoint reported
   run_leave_lift unresolved. The approach and relay activation were
   diagnostic setup, so Jan and the normal mission route remain open.
+  The retail `leave_lift` callback checks `SET_LOCATION == bottom_ele`
+  before the dialogue. The converter now preserves rectangular
+  `trigger_location` brushes as non-solid markers and translates literal
+  location comparisons to a native actor-bounds query. The lower lift
+  marker comes from Post entity 49, brush model 21, with bounds
+  (616, -752, -696) to (1024, -208, -512). The native fixture checks
+  equality translation and rejects ordering comparisons. An isolated
+  Release probe injected the retail bounds into a compiled Post scene.
+  The query returned no match at spawn and matched at the lower lift
+  after diagnostic placement. Location labels currently use native
+  case-sensitive comparison. The complete callback still requires the
+  non-flushing Jan `AFFECT INSERT` at byte 984.
   The converter now admits the authored NPC-only touch volumes. Post
   entities 55 and 177 filter on Jan's script name, while Post 117 and
   Base 645 accept any native AI actor. Jan's actor and scripted movement

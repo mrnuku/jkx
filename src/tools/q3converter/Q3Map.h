@@ -92,6 +92,8 @@ struct mapScriptRunner_t {
 	bool				 crystalPod;
 	bool				 campaignBoundary;
 	int	  triggerModel;
+	char				 locationName[ 128 ];
+	float				 locationBounds[ 2 ][ 3 ];
 	float triggerYaw;
 	float triggerRandom;
 	bool  triggerFacing;

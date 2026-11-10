@@ -1524,6 +1524,19 @@ bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, cons
 			out.Text( "}\n" );
 			continue;
 		}
+		if ( runner.locationName[ 0 ] != '\0' ) {
+			out.Text( "{\n\"classname\" \"func_static\"\n\"name\" \"q3_location_" );
+			out.Integer( runner.sourceEntity );
+			out.Text( "\"\n\"solid\" \"0\"\n\"noclipmodel\" \"1\"\n\"jkx_location\" \"" );
+			out.Text( runner.locationName );
+			out.Text( "\"\n" );
+			out.VectorKey( "jkx_location_min", runner.locationBounds[ 0 ] );
+			out.VectorKey( "jkx_location_max", runner.locationBounds[ 1 ] );
+			if ( !out.Text( "}\n" ) ) {
+				return false;
+			}
+			continue;
+		}
 		if ( runner.staticFrameModel ) {
 			out.Text( "{\n\"classname\" \"func_static\"\n\"name\" \"q3_frame_model_" );
 			out.Integer( runner.sourceEntity );

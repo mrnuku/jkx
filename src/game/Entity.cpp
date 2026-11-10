@@ -42,6 +42,7 @@ static const idEventDef EV_JKXCrystalProperty( "jkxCrystalProperty", "df", 'd' )
 const idEventDef AI_JKXStartNavGoal( "jkxStartNavGoal", "s", 'd' );
 const idEventDef AI_JKXNavGoalStatus( "jkxNavGoalStatus", "s", 'd' );
 const idEventDef EV_JKXAffect( "jkxAffect", "sss" );
+static const idEventDef EV_JKXGetLocation( "jkxGetLocation", NULL, 's' );
 const idEventDef		EV_JKXFlushActor( "jkxFlushActor", NULL );
 static const idEventDef EV_JKXInsertLoopClear( "jkxInsertLoopClear", "ss", 'd' );
 const idEventDef EV_NumTargets( "numTargets", NULL, 'f' );
@@ -152,6 +153,7 @@ ABSTRACT_DECLARATION( idClass, idEntity )
 	EVENT( EV_JKXGetFloatVar, idEntity::Event_JKXGetFloatVar )
 	EVENT( EV_JKXTestFloatVar, idEntity::Event_JKXTestFloatVar )
 	EVENT( EV_JKXAffect, idEntity::Event_JKXAffect )
+	EVENT( EV_JKXGetLocation, idEntity::Event_JKXGetLocation )
 	EVENT( EV_JKXFlushActor, idEntity::Event_JKXFlushActor )
 	EVENT( EV_JKXInsertLoopClear, idEntity::Event_JKXInsertLoopClear )
 	EVENT( AI_JKXStartNavGoal, idEntity::Event_JKXNavGoalUnsupported )
@@ -5788,6 +5790,29 @@ void idEntity::Event_JKXInsertLoopClear( const char *target, const char *source 
 	// native callback already running on the receiver intact.
 	receiver->StopSound( SND_CHANNEL_AMBIENT, false );
 	idThread::ReturnInt( 1 );
+}
+
+void idEntity::Event_JKXGetLocation( ) {
+	if ( gameLocal.world != NULL && !gameLocal.isMultiplayer &&
+		 idStr::Icmp( gameLocal.world->spawnArgs.GetString( "jkx_title" ), "jk2" ) == 0 ) {
+		const idBounds bounds = GetPhysics( )->GetAbsBounds( );
+		for ( int i = 0; i < gameLocal.num_entities; ++i ) {
+			const idEntity *marker = gameLocal.entities[ i ];
+			if ( marker == NULL ) {
+				continue;
+			}
+			const char *location = marker->spawnArgs.GetString( "jkx_location" );
+			idVec3		minimum;
+			idVec3		maximum;
+			if ( location[ 0 ] != '\0' && marker->spawnArgs.GetVector( "jkx_location_min", NULL, minimum ) &&
+				 marker->spawnArgs.GetVector( "jkx_location_max", NULL, maximum ) &&
+				 bounds.IntersectsBounds( idBounds( minimum, maximum ) ) ) {
+				idThread::ReturnString( location );
+				return;
+			}
+		}
+	}
+	idThread::ReturnString( "" );
 }
 
 void idEntity::Event_JKXAffect( const char *target, const char *callback, const char *source ) {

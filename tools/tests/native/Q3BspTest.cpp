@@ -4191,6 +4191,35 @@ static void TestIcarusElevatorMoves( ) {
 		   "unsupported elevator rotation did not report its source instruction" );
 }
 
+static void TestIcarusLocationCondition( ) {
+	unsigned char bytes[ 192 ] = { 73, 66, 73, 0, 195, 245, 200, 63 };
+	int			  offset	   = AddIcarusLoopFixtureBlock( bytes, 8, 38, 5 );
+	PutInt( bytes + offset, 36 );
+	PutInt( bytes + offset + 4, 4 );
+	PutFloat( bytes + offset + 8, 36.0f );
+	offset				 = AddIcarusLoopFixtureNumber( bytes, offset + 12, 4.0f );
+	offset				 = AddCameraFixtureText( bytes, offset, "SET_LOCATION" );
+	const int comparison = offset;
+	PutInt( bytes + offset, 17 );
+	PutInt( bytes + offset + 4, 4 );
+	offset = AddCameraFixtureText( bytes, offset + 12, "bottom_ele" );
+	offset = AddIcarusLoopFixtureBlock( bytes, offset, 25, 0 );
+	icarusView_t		view;
+	icarusTranslation_t result;
+	testFile_t			output;
+	Check( view.Open( bytes, offset ) && WriteIcarusScript( view, "location", &output, result ),
+		   "ICARUS location equality failed to translate" );
+	output.bytes.Append( 0 );
+	Check( strstr( reinterpret_cast<const char *>( output.bytes.Ptr( ) ),
+				   "owner.jkxGetLocation( ) == \"bottom_ele\"" ) != NULL,
+		   "ICARUS location equality lost the source label" );
+	PutInt( bytes + comparison, 15 );
+	testFile_t invalid;
+	Check( view.Open( bytes, offset ) && !WriteIcarusScript( view, "location", &invalid, result ) &&
+			   result.opcode == 38,
+		   "ICARUS location ordering was accepted" );
+}
+
 static void TestIcarusSourceParmSets( ) {
 	unsigned char	  bytes[ 384 ] = { 73, 66, 73, 0, 195, 245, 200, 63 };
 	int				  offset	   = 8;
@@ -5062,6 +5091,7 @@ int main( int argc, char **argv ) {
 	TestIcarusLiteralMoverZOffset( );
 	TestIcarusView( );
 	TestIcarusUseScriptSwitch( );
+	TestIcarusLocationCondition( );
 	TestIcarusSourceParmSets( );
 	TestIcarusCameraShake( );
 	TestIcarusCameraFollow( );
