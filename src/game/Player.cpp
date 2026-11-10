@@ -8874,6 +8874,40 @@ void idPlayer::CrashLand( const idVec3 &oldOrigin, const idVec3 &oldVelocity ) {
 		return;
 	}
 
+	if ( IsJK2ForceWorld( ) ) {
+		const bool	tracked	  = spawnArgs.GetBool( "jkx_fall_tracking" );
+		const float drop	  = spawnArgs.GetFloat( "jkx_fall_departure" ) - physicsObj.GetOrigin( ) * -gravityNormal;
+		const int	rank	  = idMath::ClampInt( 0, 3, spawnArgs.GetInt( "jkx_force_jump_level" ) );
+		const float allowance = Max( 128.0f, JK2_JUMP_HEIGHTS[ rank ] );
+
+		// Raven JK2 PM_CrashLand/PM_DamageForDelta. Measure from departure
+		// when known and use the impact speed only for an untracked fall.
+		float severity = tracked ? Max( 1.0f, ( drop - allowance ) * 0.5f ) : oldVelocity * gravityNormal * 0.1f;
+		if ( waterLevel == WATERLEVEL_WAIST ) {
+			severity *= 0.25f;
+		} else if ( waterLevel == WATERLEVEL_FEET ) {
+			severity *= 0.5f;
+		}
+		severity		= idMath::ClampFloat( 0.0f, 4000.0f, severity );
+		pfl.hardLanding = severity >= 50.0f;
+		pfl.softLanding = severity >= 10.0f && !pfl.hardLanding;
+		if ( pfl.hardLanding || pfl.softLanding ) {
+			landChange = pfl.hardLanding ? -16 : -8;
+			landTime   = gameLocal.time;
+			StartSound( pfl.hardLanding ? "snd_land_hard" : "snd_land_soft", SND_CHANNEL_ANY, 0, false, NULL );
+		}
+		const int damage = !noDamage && pfl.hardLanding ? static_cast<int>( severity ) / 4 : 0;
+		if ( damage > 0 ) {
+			pain_debounce_time = gameLocal.time + pain_delay + 1;
+			Damage( NULL, NULL, gravityNormal, "damage_jkx_fall", float( damage ), INVALID_JOINT );
+		}
+		if ( cvarSystem->GetCVarBool( "developer" ) ) {
+			gameLocal.Printf( "JKX_LANDING tracked=%d drop=%.2f severity=%.2f damage=%d health=%d\n", tracked, drop,
+							  severity, damage, health );
+		}
+		return;
+	}
+
 	origin = GetPhysics()->GetOrigin();
 	gravityVector = physicsObj.GetGravity();
 
@@ -11008,6 +11042,16 @@ void idPlayer::Move( void ) {
 	oldOrigin = physicsObj.GetOrigin();
 	oldVelocity = physicsObj.GetLinearVelocity();
 	pushVelocity = physicsObj.GetPushedLinearVelocity();
+	const bool jk2		   = IsJK2ForceWorld( );
+	const bool wasGrounded = physicsObj.HasGroundContacts( );
+	if ( jk2 ) {
+		if ( noclip || spectating || health <= 0 || IsInVehicle( ) ) {
+			spawnArgs.SetBool( "jkx_fall_tracking", false );
+		} else if ( wasGrounded || physicsObj.OnLadder( ) || physicsObj.GetWaterLevel( ) == WATERLEVEL_HEAD ) {
+			spawnArgs.SetFloat( "jkx_fall_departure", oldOrigin * -physicsObj.GetGravityNormal( ) );
+			spawnArgs.SetBool( "jkx_fall_tracking", true );
+		}
+	}
 
 	// set physics variables
 	physicsObj.SetMaxStepHeight( pm_stepsize.GetFloat() );
@@ -11156,8 +11200,14 @@ void idPlayer::Move( void ) {
 
 // RAVEN BEGIN
 // abahr: don't crashland while no clipping.
-	if( !noclip ) {
+	if ( !noclip && ( !jk2 || ( !wasGrounded && !spectating && health > 0 && !IsInVehicle( ) ) ) ) {
 		CrashLand( oldOrigin, oldVelocity );
+	} else if ( jk2 ) {
+		pfl.softLanding = false;
+		pfl.hardLanding = false;
+	}
+	if ( jk2 && ( noclip || physicsObj.HasGroundContacts( ) || physicsObj.GetWaterLevel( ) == WATERLEVEL_HEAD ) ) {
+		spawnArgs.SetBool( "jkx_fall_tracking", false );
 	}
 // RAVEN END
 }
@@ -12740,7 +12790,10 @@ idPlayer::Teleport
 ============
 */
 void idPlayer::Teleport( const idVec3 &origin, const idAngles &angles, idEntity *destination ) {
- 	idVec3 org;
+	if ( IsJK2ForceWorld( ) ) {
+		spawnArgs.SetBool( "jkx_fall_tracking", false );
+	}
+	idVec3 org;
  
  	if ( weapon ) {
  		weapon->LowerWeapon();
