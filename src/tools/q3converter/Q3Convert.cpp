@@ -11592,8 +11592,8 @@ static bool ReadNpcVoiceDirectories( const idList<unsigned char> &bytes, const c
 				continue;
 			}
 			idToken value;
-			if ( !directories[ field ].IsEmpty( ) || !lexer.ReadTokenOnLine( &value ) ||
-				 !ScoreIdentifier( value, directories[ field ] ) ) {
+			// Retail NPC definitions can repeat sound fields. The final value wins.
+			if ( !lexer.ReadTokenOnLine( &value ) || !ScoreIdentifier( value, directories[ field ] ) ) {
 				return false;
 			}
 			break;
