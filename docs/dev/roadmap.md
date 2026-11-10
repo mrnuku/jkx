@@ -2620,7 +2620,19 @@ area meshes are outside the current import path.
   The isolated room verified +25 and +50 armor, the 100-point cap,
   availability at full armor, and the release of Post shield 22 through
   `spawn_radar_probes`. It used relocated items and diagnostic placement.
-  The shields beyond the Base elevator and held bacta remain unqualified.
+  The shields beyond the Base elevator still need retail-route testing.
+  Export `q3Convert jk2-bacta <retail base directory>` before converting
+  either Kejim map. The converter retains all 19 canisters, including
+  Post's radar-probe release and its two Easy-only placements. The
+  authored scrolling coolant and alpha shell keep their stage order.
+  The shell uses ambient shading to preserve the blend.
+  `use_bacta` restores up to 25 health and consumes one carried canister
+  only when healing succeeds. A Release fixture verified pickup, the
+  medium-skill exclusions, the release trigger, no consumption at full
+  health, the health cap and the original use cues. Saving with one
+  canister and reloading restored both health and the unused canister.
+  The fixture used relocated items and diagnostic health. Retail-route
+  pickups and cross-map carryover still need gameplay checks.
   The converter also maps the pod encounter's `target_delay` (Base source
   38) to a native relay from `podenemies` to `trig_field2`. A Release fixture
   using the retail entity record confirmed a four-second activation delay

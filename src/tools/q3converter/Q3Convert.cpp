@@ -1559,6 +1559,8 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 	int					  cutterGuardCount				  = 0;
 	int					  baseSecurityCount		 = 0;
 	int					  shieldPickupCount				  = 0;
+	int					  bactaPickupCount				  = 0;
+	const bool			  haveBactaBundle				  = fileSystem->ReadFile( "def/jkx_bacta.def", NULL ) > 0;
 	const bool			  haveShieldBundle		 = fileSystem->ReadFile( "def/jkx_shield_pickups.def", NULL ) > 0;
 	bool				  haveBaseTripMine		 = false;
 	bool				  checkedGuardAssets	 = false;
@@ -1615,6 +1617,7 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 											  ( classname != NULL && entities.Equal( *classname, "target_relay" ) );
 		const bool smallShield			 = classname != NULL && entities.Equal( *classname, "item_shield_sm_instant" );
 		const bool largeShield			 = classname != NULL && entities.Equal( *classname, "item_shield_lrg_instant" );
+		const bool			  bacta		 = classname != NULL && entities.Equal( *classname, "item_bacta" );
 		const bool			  sourceBeam = classname != NULL && entities.Equal( *classname, "fx_target_beam" );
 		const bool refTag = classname != NULL && entities.Equal( *classname, "ref_tag" );
 		const entityString_t *pointName = entities.Find( index, "targetname" );
@@ -1759,9 +1762,9 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 			 !fieldRunner && !turretRunner && !podGuard && !coolantGuard && !catwalkGuard && !elevatorGuard &&
 			 !labMiner && !coolantHurt && !generatorHurt && !baseSecurityPanel && !baseSecurityOfficer && !emplaced &&
 			 !ceilingTurret && !refTag && !cameraTrackCorner && !lookPoint && !cockpitSpeaker &&
-			 cinematicAudio == NULL && !sourceBeam && !smallShield && !largeShield && !coolantSteam && !tubeBurst &&
-			 tubeStage == 0 && beamTrain == NULL && !mouseSpawner && !scriptedMover && !dangerBlock && !crystalMover &&
-			 !crystalCutter && !crystalPod && navGoalSize == 0 &&
+			 cinematicAudio == NULL && !sourceBeam && !smallShield && !largeShield && !bacta && !coolantSteam &&
+			 !tubeBurst && tubeStage == 0 && beamTrain == NULL && !mouseSpawner && !scriptedMover && !dangerBlock &&
+			 !crystalMover && !crystalCutter && !crystalPod && navGoalSize == 0 &&
 			 ( classname == NULL || !entities.Equal( *classname, "target_scriptrunner" ) ) ) {
 			continue;
 		}
@@ -1795,19 +1798,27 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 			}
 			continue;
 		}
-		if ( smallShield || largeShield ) {
-			const int expectedFields =
-				2 + ( pointName != NULL ? 1 : 0 ) + ( entities.Find( index, "angle" ) != NULL ? 1 : 0 );
-			if ( !haveShieldBundle || entities.Find( index, "origin" ) == NULL ||
+		if ( smallShield || largeShield || bacta ) {
+			const bool authoredFlags  = entities.Find( index, "spawnflags" ) != NULL;
+			const int  expectedFields = 2 + ( pointName != NULL ? 1 : 0 ) +
+										( entities.Find( index, "angle" ) != NULL ? 1 : 0 ) + ( authoredFlags ? 1 : 0 );
+			if ( !( bacta ? haveBactaBundle : haveShieldBundle ) || entities.Find( index, "origin" ) == NULL ||
 				 entities.Entity( index )->pairCount != expectedFields ||
+				 ( authoredFlags && ( !bacta || flags != 1536 ) ) ||
 				 !entities.Scalar( index, "angle", runner.actorYaw, found ) ) {
-				common->Warning( "q3Convert: deferred shield pickup %d (source fields or missing shield bundle)",
-								 index );
+				common->Warning( "q3Convert: deferred %s pickup %d (source fields or missing bundle)",
+								 bacta ? "bacta" : "shield", index );
 				continue;
 			}
-			runner.shieldPickup = smallShield ? 25 : 50;
+			runner.pickupKind =
+				bacta ? MAP_PICKUP_BACTA : ( smallShield ? MAP_PICKUP_SHIELD_SMALL : MAP_PICKUP_SHIELD_LARGE );
+			runner.excludedSkills = int( flags ) >> 8;
 			runners.entries.Append( runner );
-			++shieldPickupCount;
+			if ( bacta ) {
+				++bactaPickupCount;
+			} else {
+				++shieldPickupCount;
+			}
 			continue;
 		}
 		if ( generatorModel ) {
@@ -3866,7 +3877,7 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 						baseAmbushGuardCount - sentryCount - crystalGuardCount - fieldRunnerCount - turretRunnerCount -
 						podGuardCount - coolantGuardCount - cutterGuardCount - baseSecurityCount - fixedBeamCount -
 						mouseSpawnerCount - beamTrainCount - movingBeamCount - coolantSteamCount - tubeEffectCount -
-						elevatorGuardCount - shieldPickupCount,
+						elevatorGuardCount - shieldPickupCount - bactaPickupCount,
 					deferred );
 	common->Printf( "q3Convert: prepared %d native JK2 point relays, %d deferred\n", relayCount, deferredRelays );
 	common->Printf( "q3Convert: prepared %d native JK2 brush triggers\n", triggerCount );
@@ -3882,6 +3893,7 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 	common->Printf( "q3Convert: prepared %d native JK2 moving beam trains\n", beamTrainCount );
 	common->Printf( "q3Convert: prepared %d native JK2 moving beams\n", movingBeamCount );
 	common->Printf( "q3Convert: prepared %d native JK2 fixed beams\n", fixedBeamCount );
+	common->Printf( "q3Convert: prepared %d native JK2 bacta pickups\n", bactaPickupCount );
 	common->Printf( "q3Convert: prepared %d native JK2 shield pickups\n", shieldPickupCount );
 	common->Printf( "q3Convert: prepared %d native JK2 Base elevator guards\n", elevatorGuardCount );
 	common->Printf( "q3Convert: prepared %d native JK2 Base tube effects\n", tubeEffectCount );
@@ -7410,6 +7422,44 @@ static void ExportJK2BaseSecurity( const char *base ) {
 	common->Warning( "q3Convert: JK2 Base security bundle failed; incomplete owned outputs removed" );
 }
 
+static void ExportJK2Bacta( const char *base ) {
+	const idStr output = "def/jkx_bacta.def";
+	if ( fileSystem->ReadFile( output, NULL ) >= 0 || fileSystem->ReadFile( output + ".pending", NULL ) >= 0 ) {
+		common->Warning( "q3Convert: JK2 bacta bundle already exists" );
+		return;
+	}
+	idList<idStr> owned;
+	assetSet_t	  assets;
+	bool		  success =
+		ExportStaticMd3( base, "models/items/bacta.md3", "jkx_bacta", &owned ) && OpenSources( base, assets );
+	uint64_t outputBudget = 8u * 1024u * 1024u;
+	uint64_t workBudget	  = bspSettings_t( ).maximumReferences;
+	for ( int i = 0; success && i <= 4; ++i ) {
+		const idStr member = i == 0 ? "sound/weapons/w_pkup.wav" : va( "sound/weapons/force/heal%d.mp3", i );
+		const idStr path =
+			i == 0 ? "sound/q3convert/jkx_bacta_pickup.wav" : va( "sound/q3convert/jkx_bacta_heal%d.wav", i );
+		assetReference_t source;
+		success = ResolveIcarusSound( assets, member, source ) &&
+				  ExportResolvedSound( assets, source, path, 1024u * 1024u, &outputBudget, &workBudget );
+		if ( success ) {
+			owned.Append( path );
+		}
+	}
+	static const char text[] =
+		"entityDef jkx_bacta\n{\n\"spawnclass\" \"idItem\"\n\"model\" \"models/q3convert/jkx_bacta.lwo\"\n"
+		"\"inv_carry\" \"1\"\n\"inv_name\" \"#str_981113\"\n\"inv_jkx_bacta\" \"1\"\n"
+		"\"mins\" \"-8 -8 0\"\n\"maxs\" \"8 8 16\"\n\"respawn\" \"0\"\n\"triggerbounds\" \"16 16 16\"\n"
+		"\"snd_acquire\" \"sound/q3convert/jkx_bacta_pickup\"\n}\n";
+	if ( success && PublishGeneratedFile( output, text, sizeof( text ) - 1 ) ) {
+		common->Printf( "q3Convert: exported JK2 bacta model and cues\n" );
+		return;
+	}
+	for ( int i = owned.Num( ) - 1; i >= 0; --i ) {
+		fileSystem->RemoveFileChecked( owned[ i ] );
+	}
+	common->Warning( "q3Convert: JK2 bacta bundle failed" );
+}
+
 static void ExportJK2ShieldPickups( const char *base ) {
 	const idStr definition = "def/jkx_shield_pickups.def";
 	const idStr sound	   = "sound/q3convert/jkx_shield_pickup.wav";
@@ -8430,6 +8480,10 @@ void Convert_f( const idCmdArgs &args ) {
 		ExportJK2BaseCoolantSteam( args.Argv( 2 ) );
 		return;
 	}
+	if ( args.Argc( ) == 3 && idStr::Icmp( args.Argv( 1 ), "jk2-bacta" ) == 0 ) {
+		ExportJK2Bacta( args.Argv( 2 ) );
+		return;
+	}
 	if ( args.Argc( ) == 3 && idStr::Icmp( args.Argv( 1 ), "jk2-shield-pickups" ) == 0 ) {
 		ExportJK2ShieldPickups( args.Argv( 2 ) );
 		return;
@@ -8701,6 +8755,7 @@ void Convert_f( const idCmdArgs &args ) {
 		common->Printf( "q3Convert jk2-base-ceiling-turret <retail base directory>\n" );
 		common->Printf( "q3Convert jk2-sentry-model <retail base directory>\n" );
 		common->Printf( "q3Convert jk2-sentry-sounds <retail base directory>\n" );
+		common->Printf( "q3Convert jk2-bacta <retail base directory>\n" );
 		common->Printf( "q3Convert jk2-shield-pickups <retail base directory>\n" );
 		common->Printf( "q3Convert jk2-base-tripmine <retail base directory>\n" );
 		common->Printf( "q3Convert jk2-base-tube-effects <retail base directory>\n" );

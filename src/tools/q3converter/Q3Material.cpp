@@ -853,8 +853,17 @@ bool PlanMaterial( const shaderView_t &source, int shader, const materialSetting
 		const bool ambientVertexLitBase = kept == 0 && plan.sourceNoLightmap && plan.sourceOnlyVertexLighting &&
 										  !plan.sourceSprite && stage.sourceFactor == FACTOR_ONE &&
 										  stage.destinationFactor == FACTOR_ONE_MINUS_SRC_ALPHA;
+		const bool bactaShell =
+			kept == 1 && record->stageCount == 2 && plan.sourceNoLightmap && plan.sourceOnlyVertexLighting &&
+			plan.sourceSeeThroughSort && source.Equal( record->nameToken, "models/items/bacta" ) &&
+			plan.stages[ 0 ].blend == MATERIAL_ADD && strcmp( plan.stages[ 0 ].image, "textures/kejim/coolant" ) == 0 &&
+			stage.blend == MATERIAL_ALPHA && strcmp( stage.image, "models/items/bacta" ) == 0;
+		if ( bactaShell && stage.sourceLightingDiffuse ) {
+			// Native diffuse cannot retain the source alpha blend after the moving coolant.
+			++plan.approximations;
+		}
 		if ( ( kept != 0 && stage.blend == MATERIAL_OPAQUE ) || ( stage.depthWrite && !stage.diffuse ) ||
-			 ( stage.sourceLightingDiffuse && !stage.diffuse && !ambientVertexLitBase ) ) {
+			 ( stage.sourceLightingDiffuse && !stage.diffuse && !ambientVertexLitBase && !bactaShell ) ) {
 			plan.stages.Clear( );
 			return Fail( source, diagnostic, MATERIAL_UNSUPPORTED,
 						 source.Directive( source.Stage( i )->firstDirective )->firstToken );
