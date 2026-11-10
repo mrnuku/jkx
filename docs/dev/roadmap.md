@@ -3093,6 +3093,13 @@ and a packed source-grid writer remain open.
   keeps the existing locomotion clips. A Release probe temporarily assigned
   the generated model to Jan in compiled Post. With Kyle positioned near
   Jan, the native upper-body command started and completed the nod.
+  The booth callbacks now translate `SET_IGNOREPAIN` and
+  `SET_INVINCIBLE` separately. An isolated Release NPC probe verified
+  that invincibility blocked health loss and that clearing it restored
+  damage and the authored pain callback while pain reactions remained
+  suppressed. Retail `jan_control_booth2` translated all 22 emitted
+  instructions. `jan_control_booth1` advances to its six-second full-body
+  animation hold at byte 1784, which remains unsupported.
   The probe invoked the clip directly without running the lift dialogue.
   The warehouse spawn target now exports source guards 325, 814 and 815
   as one-shot native spawners. Guards 814 and 815 retain their authored
