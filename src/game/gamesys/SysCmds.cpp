@@ -4582,6 +4582,72 @@ static void Cmd_JKXForceBinding_f( const idCmdArgs &args ) {
 	}
 }
 
+static void Cmd_OpenQ4AFBodyProbe_f( const idCmdArgs &args ) {
+	if ( !gameLocal.CheatsOk( false ) || gameLocal.isMultiplayer ||
+		 ( args.Argc( ) != 2 && args.Argc( ) != 5 && args.Argc( ) != 6 ) ) {
+		gameLocal.Printf( "usage: openq4_afBodyProbe <isolated actor> [body x y z | body bend magnitude]\n" );
+		return;
+	}
+	idEntity *entity = gameLocal.FindEntity( args.Argv( 1 ) );
+	if ( entity == NULL || !entity->IsType( idActor::Type ) || entity->health > 0 ||
+		 !entity->spawnArgs.GetBool( "jkx_af_probe" ) ) {
+		gameLocal.Warning( "AF body probe requires a dead isolated actor with jkx_af_probe enabled" );
+		return;
+	}
+	idActor		 *actor	  = static_cast<idActor *>( entity );
+	idPhysics_AF *physics = actor->GetAFPhysics( );
+	if ( entity->GetPhysics( ) != physics ) {
+		gameLocal.Warning( "AF body probe requires active native AF physics" );
+		return;
+	}
+	if ( args.Argc( ) > 2 ) {
+		const int body = physics->GetBodyId( args.Argv( 2 ) );
+		if ( body < 0 || body >= physics->GetNumBodies( ) ) {
+			gameLocal.Warning( "AF body probe cannot resolve '%s'", args.Argv( 2 ) );
+			return;
+		}
+		idVec3 impulse;
+		if ( args.Argc( ) == 5 ) {
+			idAFConstraint *constraint = physics->GetConstraint( va( "%s_joint", args.Argv( 2 ) ) );
+			const float		magnitude  = atof( args.Argv( 4 ) );
+			if ( idStr::Icmp( args.Argv( 3 ), "bend" ) != 0 || constraint == NULL ||
+				 constraint->GetType( ) != CONSTRAINT_HINGE || !( magnitude > 0.0f && magnitude <= 10000.0f ) ) {
+				return;
+			}
+			idAFConstraint_Hinge *hinge = static_cast<idAFConstraint_Hinge *>( constraint );
+			const idVec3		  lever = physics->GetBody( body )->GetWorldOrigin( ) - hinge->GetAnchor( );
+			impulse						= hinge->GetAxis( ).Cross( lever );
+			if ( impulse.Normalize( ) <= 0.0001f ) {
+				return;
+			}
+			if ( impulse * physics->GetGravityNormal( ) > 0.0f ) {
+				impulse = -impulse;
+			}
+			impulse *= magnitude;
+		} else {
+			for ( int component = 0; component < 3; ++component ) {
+				impulse[ component ] = atof( args.Argv( component + 3 ) );
+				if ( !( idMath::Fabs( impulse[ component ] ) <= 10000.0f ) ) {
+					return;
+				}
+			}
+		}
+		physics->ApplyImpulse( body, physics->GetBody( body )->GetWorldOrigin( ), impulse );
+		gameLocal.Printf( "JKX_AF_BODY_IMPULSE body=%s id=%d vector=%.6f %.6f %.6f\n", args.Argv( 2 ), body,
+						  double( impulse.x ), double( impulse.y ), double( impulse.z ) );
+	}
+	gameLocal.Printf( "JKX_AF_PROBE time=%d bodies=%d constraints=%d rest=%d\n", gameLocal.time,
+					  physics->GetNumBodies( ), physics->GetNumConstraints( ), physics->IsAtRest( ) ? 1 : 0 );
+	for ( int i = 0; i < physics->GetNumConstraints( ); ++i ) {
+		idAFConstraint *constraint = physics->GetConstraint( i );
+		if ( constraint->GetType( ) == CONSTRAINT_HINGE ) {
+			idAFConstraint_Hinge *hinge = static_cast<idAFConstraint_Hinge *>( constraint );
+			gameLocal.Printf( "JKX_AF_HINGE name=%s degrees=%.6f\n", hinge->GetName( ).c_str( ),
+							  double( hinge->GetAngle( ) ) );
+		}
+	}
+}
+
 void idGameLocal::InitConsoleCommands( void ) {
 	cmdSystem->AddCommand( "jkx_force", Cmd_JKXForceBinding_f, CMD_FL_GAME, "use a JK2 Force power" );
 	cmdSystem->AddCommand( "jkx_forceStop", Cmd_JKXForceBinding_f, CMD_FL_GAME, "release a held JK2 Force power" );
@@ -4669,6 +4735,8 @@ void idGameLocal::InitConsoleCommands( void ) {
 	cmdSystem->AddCommand( "testHitMarker",		Cmd_TestHitMarker_f,		CMD_FL_GAME|CMD_FL_CHEAT,	"tests the crosshair hit marker" );
 	cmdSystem->AddCommand( "testHitMaterials", Cmd_TestHitMaterials_f, CMD_FL_GAME|CMD_FL_CHEAT, "sample a posed entity's material types and hitscan effects", idGameLocal::ArgCompletion_EntityName );
 	cmdSystem->AddCommand( "testWeaponScope", Cmd_TestWeaponScope_f, CMD_FL_GAME|CMD_FL_CHEAT, "report the current scope and optionally set its zoom state", idCmdSystem::ArgCompletion_Boolean );
+	cmdSystem->AddCommand( "openq4_afBodyProbe", Cmd_OpenQ4AFBodyProbe_f, CMD_FL_GAME | CMD_FL_CHEAT,
+						   "probe an isolated active AF and optionally impulse a named body" );
 	cmdSystem->AddCommand( "testSave",				Cmd_TestSave_f,				CMD_FL_GAME|CMD_FL_CHEAT,	"writes out a test savegame" );
 	cmdSystem->AddCommand( "testModel",				idTestModel::TestModel_f,			CMD_FL_GAME|CMD_FL_CHEAT,	"tests a model", idTestModel::ArgCompletion_TestModel );
 	cmdSystem->AddCommand( "testSkin",				idTestModel::TestSkin_f,			CMD_FL_GAME|CMD_FL_CHEAT,	"tests a skin on an existing testModel", idCmdSystem::ArgCompletion_Decl<DECL_SKIN> );
