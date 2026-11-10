@@ -312,7 +312,12 @@ void rvJKXEmplaced::Damage( idEntity *inflictor, idEntity *attacker, const idVec
 void rvJKXEmplaced::Killed( idEntity *inflictor, idEntity *attacker, int damage, const idVec3 &dir, int location ) {
 	fl.takedamage = false;
 	SetShaderParm( 10, 1.0f );
-	EjectAllDrivers( true );
+	idActor *driver = GetPosition( 0 )->GetDriver( );
+	if ( driver != NULL && driver->IsType( idPlayer::Type ) ) {
+		// The scripted exit queues an event for living riders. The stock
+		// destruction path would kill a rider still seated when it runs.
+		static_cast<idPlayer *>( driver )->ExitVehicle( true );
+	}
 	rvVehicleStatic::Killed( inflictor, attacker, damage, dir, location );
 }
 
