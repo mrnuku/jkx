@@ -1157,6 +1157,11 @@ bool idProjectile::Collide( const trace_t &collision, const idVec3 &velocity, bo
 				bounceCount--;
 			}
 
+			if ( spawnArgs.GetBool( "jkx_bowcaster_alt" ) && cvarSystem->GetCVarBool( "developer" ) ) {
+				gameLocal.Printf( "JKX_BOWCASTER_BOUNCE entity=%d remaining=%d speed=%.3f position=%.3f %.3f %.3f\n",
+								  entityNumber, bounceCount, double( velocity.Length( ) ), double( collision.endpos.x ),
+								  double( collision.endpos.y ), double( collision.endpos.z ) );
+			}
 			const bool flechettePellet	= spawnArgs.GetBool( "jkx_flechette_pellet" );
 			const bool flechetteGrenade = spawnArgs.GetBool( "jkx_flechette_grenade" );
 			if ( flechettePellet || flechetteGrenade ) {

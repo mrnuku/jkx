@@ -1868,15 +1868,24 @@ and a packed source-grid writer remain open.
   and `da68f9640` is absent from the native converter. Review its scope against
   the later switch to in-map area isolation before counting it as remaining work.
   The source audit identified 23 independently reviewable port and test stages,
-  of which at least 8 remain. Count each stage once even where it spans several
+  of which at least 7 remain. Count each stage once even where it spans several
   source commits.
   This minimum excludes campaign route verification and the prefab scope review.
 
   | Area | Remaining stages and historical anchors |
   | --- | --- |
   | Converter and assets (4) | Remaining arsenal (`1b7f5a605`, `77e84fe99`), facial animation (`ce676b060`), interrogator (`78d04b5e1`), probe droid (`216c1871e`). |
-  | SDK gameplay (3) | Give categories (`00808a711`), ragdoll handoff and impulses (`7df8ad23e`, `494f4804c`), saber combat beyond the current basic port (`58a776c8e`). |
+  | SDK gameplay (2) | Give categories (`00808a711`), ragdoll handoff and impulses (`7df8ad23e`, `494f4804c`). |
   | Lighting tools and tests (1) | External overlap timing (`c18ea1ef3`). Native OpenGL counters (`9be9fd497`) passed the matched Artus fixture. |
+
+  The native saber combat fixture now passes the three authored stance clips,
+  40/60/100 sweep damage, strong-stance locking during a swing, guarded incoming
+  damage and the 250 ms stagger window. This closes the bounded historical saber
+  rebuild stage; it does not establish full campaign combat qualification.
+  Bowcaster charge/release and native ricochets are ported from `1b7f5a605`,
+  with opt-in retail view/world assets and the shared powercell reserve. Build
+  and actual projectile qualification remain pending. Disruptor, Trip Mine and
+  DetPack remain in the same open arsenal stage.
 
   The dynamic-score port from `4d884ee7e` passed a muted runtime fixture.
   It verified exploration, hostile action, the authored transition and a

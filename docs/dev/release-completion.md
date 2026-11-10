@@ -28,6 +28,11 @@ stencil work separately. A matched 25-light fixture verified that disabling
 stencil shadows eliminated the measured stencil work while receiver counts
 held steady. Capture mode is off by default.
 
+The optional JKX saber supports all three authored stances, with native sweep
+hits, guarding and stagger. A gameplay fixture verified stance damage and
+stance locking during a swing. Bowcaster charge/release and ricochets have
+also been rebuilt; their runtime checks remain pending.
+
 ## Native material expression diagnostics, developer-only
 
 The read-only material UV diagnostic also reports evaluated RGBA multipliers.
