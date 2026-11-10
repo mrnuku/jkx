@@ -2430,6 +2430,15 @@ void idAI::Killed( idEntity *inflictor, idEntity *attacker, int damage, const id
 
 	SetState ( "State_Killed" );
 
+	if ( spawnArgs.GetBool( "jkx_e11_drop" ) && !gameLocal.isMultiplayer && gameLocal.world != NULL &&
+		 idStr::Icmp( gameLocal.world->spawnArgs.GetString( "jkx_title" ), "jk2" ) == 0 ) {
+		idPlayer *player = gameLocal.GetLocalPlayer( );
+		if ( player != NULL && player->SlotForWeapon( "weapon_jkx_e11" ) >= 0 &&
+			 gameLocal.FindEntityDefDict( "jkx_item_e11", false ) != NULL ) {
+			spawnArgs.Set( "def_dropsItemE11", "jkx_item_e11" );
+		}
+	}
+
 	kv = spawnArgs.MatchPrefix( "def_drops", NULL );
 	while( kv ) {
 		idDict args;

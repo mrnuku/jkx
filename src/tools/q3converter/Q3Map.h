@@ -237,6 +237,7 @@ struct mapScriptRunner_t {
 struct mapSettings_t {
 	bool inlineWorld = false;
 	bool jk2PlayerBryar = false;
+	bool jk2PlayerE11	= false;
 	// Optional source metadata for typed collision-helper declarations. When set,
 	// WriteCollisionMap requires the same BSP instance used by this declaration set.
 	const bspView_t	   *surfaceSource	= NULL;
