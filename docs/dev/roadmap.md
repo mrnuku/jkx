@@ -3284,8 +3284,19 @@ and a packed source-grid writer remain open.
   export of both supports. Sealed Release tests observed all six clips
   completing at their retail displacement and the walkway losing
   collision only after Use. The visual support stayed non-solid, and
-  repeat Use left both cleared. Retail trigger reachability, rider
-  collision and authored effects remain open.
+  repeat Use left both cleared. An isolated Release build compiled both
+  retail Kejim maps with navigation. Grounded local movement into Post
+  trigger #18 started the authored camera and player safety lock. The
+  `hall2b` motion completed before breakage, four solid floor traces
+  cleared in order, and the translucent-only #1785 receiver retired
+  with the first floor group. The camera and controls returned. Local
+  movement into timer trigger #316 toggled the pipe collision and
+  started both jets. The delayed jets retired 9.52 seconds later.
+  These diagnostics used starting poses near the triggers. Rider
+  collision, transient effects, cinematic skip and the normal campaign
+  route remain open. This build also exposed the missing gameplay Jan
+  export. The driver now requires her retail mesh, three movement clips
+  and native Post actor before publishing the campaign.
   The core-lowering wave now binds its five retail actors with their
   authored routes, delays, difficulty exclusions and the officer's
   supply-key drop. Native fixtures verified the one- and two-goal
@@ -3646,6 +3657,10 @@ and a packed source-grid writer remain open.
   effects cannot contribute. The isolated JKX Release fixture verified
   entity and light exclusion and a successful six-probe bake. Full retail bake coverage
   and Vulkan runtime checks remain open.
+  The CPU grid diagnostic samples the active packed or loose atlas in the
+  owning area. The OpenGL bake-role fixture returned the same RGB
+  (0.0176471, 0.0333333, 0.0176471) and 0.9375 valid weight for both paths.
+  Cross-portal diagnostic blending remains open.
   The native retained-light writer can emit light entities independently of
   world geometry. Release fixtures verify byte-identical light output with and
   without bake-only points. `q3Convert light-refresh` checks the source BSP
@@ -3662,7 +3677,14 @@ and a packed source-grid writer remain open.
   byte for byte. A 32-unit ray grid at a 64-unit reference depth changed
   306 point lights and 11 projected lights, kept all 385 source IDs, and
   preserved every byte outside the retained-light entities. The candidates
-  were compared offline. The converter now shares surface-light entity
+  were compared offline. On retail Kejim Post, the historical 8-unit ray
+  spacing at a 64-unit reference depth changed 251 point-light radii and
+  all 22 spotlight caps. The comparison preserved 301 retained IDs,
+  emitter positions, RGB values and the map text outside those lights.
+  No point-light axis grew. Among the 251 changed point volumes, the
+  median retained fraction of the authored volume was 40%.
+  Dense ray tracing has a separate reference-work cap and keeps the
+  existing memory limit. The converter now shares surface-light entity
   and material emission between full-map and standalone output, including
   mover bindings and the paths to both attenuation textures. The renderer
   recognizes the experimental `jkx_live_direct` material role. These lights
