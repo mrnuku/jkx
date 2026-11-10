@@ -3146,6 +3146,15 @@ and a packed source-grid writer remain open.
   encounter and Restart path still need qualification. The later follow
   sequence also needs the seven `block_jan` bot-clip brushes and
   Jan's self-targeted stop goal.
+  The monitor-room spawn target now exports seven Stormtroopers and one
+  E-11 Imperial officer as one-shot native spawners. It preserves the
+  retail masks for three Easy, five Medium and eight Hard spawns. The
+  officer carries no security key. This encounter uses the shared guard
+  and Base security asset bundles. A fresh Release retail export verified
+  all eight source IDs, actor definitions, placements and masks. The
+  generated scene also contains the monitor spawn call and Jan's
+  `need_jan`, `jan_in_trouble` and `jan_death` runners. Live encounter
+  qualification remains open.
   The probe invoked the clip directly without running the lift dialogue.
   The warehouse spawn target now exports source guards 325, 814 and 815
   as one-shot native spawners. Guards 814 and 815 retain their authored
