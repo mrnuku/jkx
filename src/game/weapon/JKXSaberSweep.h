@@ -9,6 +9,10 @@ constexpr int	SABER_MAX_SWING_MSEC = 2000;
 constexpr int	SABER_RECOVERY_MSEC	 = 80;
 constexpr float SABER_BLADE_LENGTH	 = 40.0f;
 
+constexpr int  SABER_PARRY_MSEC	  = 300;
+constexpr int  SABER_STAGGER_MSEC = 250;
+constexpr char SABER_PARRY_ANIM[] = "BOTH_P1_S1_T_";
+
 inline bool SaberOffenseSupported( int rank ) {
 	return rank == 1;
 }

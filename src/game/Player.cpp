@@ -7,6 +7,7 @@
 
 
 #include "Game_local.h"
+#include "weapon/JKXSaberSweep.h"
 
 #include "ai/AI.h"
 #include "ai/AI_Manager.h"
@@ -10798,6 +10799,11 @@ const char *idPlayer::JKXBodyLegClip( ) const {
 }
 
 void idPlayer::UpdateAnimState( ) {
+	const int parryUntil = spawnArgs.GetInt( "jkx_saber_parry_until" );
+	if ( parryUntil > 0 && gameLocal.time >= parryUntil ) {
+		spawnArgs.Delete( "jkx_saber_parry_until" );
+		StopJKXSaberAttackPose( animator.GetAnim( jkx::SABER_PARRY_ANIM ) );
+	}
 	if ( !IsJK2ForceWorld( ) || !spawnArgs.GetBool( "jkx_player_body" ) ) {
 		idActor::UpdateAnimState( );
 		return;
@@ -12576,6 +12582,12 @@ void idPlayer::Damage( idEntity *inflictor, idEntity *attacker, const idVec3 &di
 	if ( damageDef->dict.GetBool( "ignore_player" ) ) {
 		return;
 	}
+	if ( IsJK2ForceWorld( ) && attacker != this && inflictor == attacker &&
+		 attacker->IsType( idActor::GetClassType( ) ) && damageDef->dict.GetBool( "jkx_saber_melee" ) &&
+		 TryJKXSaberMeleeParry( *static_cast<idActor *>( attacker ) ) ) {
+		return;
+	}
+
 	// Killed() runs synchronously below, so publish the current cause before lethal damage can
 	// enter it. Previously environmental deaths inherited the prior hit and became generic dm0.
 	lastDamageDef = damageDef->Index();
@@ -15005,6 +15017,31 @@ bool idPlayer::TryJKXSaberGuard( const idVec3 &incoming, idVec3 &outgoing ) {
 		return false;
 	}
 	outgoing = forward;
+	return true;
+}
+
+bool idPlayer::TryJKXSaberMeleeParry( idActor &attacker ) {
+	const int			  animation = animator.GetAnim( jkx::SABER_PARRY_ANIM );
+	const idDeclModelDef *model		= animator.ModelDef( );
+	if ( animation == 0 || torsoAnim.Disabled( ) || model == NULL ||
+		 model->NumJointsOnChannel( ANIMCHANNEL_TORSO ) == 0 ) {
+		return false;
+	}
+	const idVec3 incoming = GetPhysics( )->GetOrigin( ) - attacker.GetPhysics( )->GetOrigin( );
+	idVec3		 outgoing;
+	if ( !TryJKXSaberGuard( incoming, outgoing ) ) {
+		return false;
+	}
+	torsoAnim.Disable( );
+	const frameBlend_t topBlock = { 0, 1, 1, 1.0f, 0.0f };
+	animator.SetFrame( ANIMCHANNEL_TORSO, animation, topBlock );
+	spawnArgs.SetInt( "jkx_saber_parry_until", gameLocal.time + jkx::SABER_PARRY_MSEC );
+	attacker.spawnArgs.SetInt( "jkx_saber_stagger_until", gameLocal.time + jkx::SABER_STAGGER_MSEC );
+	if ( cvarSystem->GetCVarBool( "developer" ) ) {
+		gameLocal.Printf( "JKX_SABER_PARRY %s %s %d %d\n", GetName( ), attacker.GetName( ),
+						  spawnArgs.GetInt( "jkx_saber_parry_until" ),
+						  attacker.spawnArgs.GetInt( "jkx_saber_stagger_until" ) );
+	}
 	return true;
 }
 
