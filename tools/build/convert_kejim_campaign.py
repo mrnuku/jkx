@@ -1,0 +1,343 @@
+"""Export and compile the two Kejim maps in a new isolated profile."""
+
+from __future__ import annotations
+
+import argparse
+import hashlib
+import json
+import os
+from pathlib import Path
+import re
+import subprocess
+import sys
+from zipfile import ZipFile
+
+
+ROOT = Path(__file__).resolve().parents[2]
+STEMS = {"base": "jkx_campaign_kejim_base", "post": "jkx_campaign_kejim_post"}
+MAP_HASHES = {
+    "base": "fc08f6e381a374b6df84a6613392b93b5c944dafb75accce9b0d09fd5a023ee6",
+    "post": "7758dd300182c96fc99bba3aa65ef2fba48daacf77d10a66af3c98429725fa48",
+}
+MAP_DIR = Path("jkx/maps/q3convert")
+MAX_BSP = 32 * 1024 * 1024
+CHAIR = "models/map_objects/imp_mine/turret_chair"
+PHASES = {
+    "foundation": (
+        ("jk2-shuttle-guards", "def/jkx_shuttle_guards.def"),
+        ("jk2-bridge-actors", "def/jkx_cinematic_actors.def"),
+        ("jk2-cinematic2-actors", "def/jkx_cinematic2_actors.def"),
+        ("jk2-cinematic3-actors", "def/jkx_cinematic3_actors.def"),
+        ("jk2-cinematic-hand-props", "def/jkx_cinematic_hand_props.def"),
+        ("jk2-jan-crouch", "def/jkx_jan_crouch.def"),
+        ("jk2-crawl", "def/jk2_opening_movies.def"),
+    ),
+    "actors": (
+        ("jk2-jan-lift", "def/jkx_jan_lift.def"),
+        ("jk2-jan-armed", "def/jkx_jan_armed.def"),
+        ("jk2-jan-booth", "def/jkx_jan_booth.def"),
+        ("jk2-base-security", "def/jkx_base_security.def"),
+        ("jk2-default-imperial", "def/jkx_default_imperial.def"),
+        ("jk2-post-booth", "def/jkx_post_booth.def"),
+        ("jk2-base-lab-miners", "def/jkx_base_lab_miners.def"),
+        ("jk2-base-mouse", "def/jkx_base_mouse.def"),
+        ("jk2-sentry-model", "def/jkx_sentry_model.def"),
+        ("jk2-sentry-sounds", "sound/q3convert_jkx_sentry.sndshd"),
+    ),
+    "objects": (
+        ("jk2-base-ceiling-turret", "def/jkx_base_ceiling_turret.def"),
+        ("fixed-beam-assets", "materials/q3convert/jkx_target_beam.mtr"),
+        ("jk2-bacta", "def/jkx_bacta.def"),
+        ("jk2-shield-pickups", "def/jkx_shield_pickups.def"),
+        ("jk2-base-tripmine", "def/jkx_base_tripmine.def"),
+        ("jk2-base-tube-effects", "materials/q3convert/jkx_base_tubes.mtr"),
+        ("jk2-base-coolant-steam", "materials/q3convert/jkx_base_coolant_steam.mtr"),
+        ("jk2-base-crystal", "models/q3convert/jkx_base_cutter_crystal.lwo"),
+        ("jk2-base-generator", "models/q3convert/jkx_base_generator.lwo"),
+        ("jk2-base-bridge-crate", "models/q3convert/jkx_base_bridge_crate.lwo"),
+        ("jk2-base-crystal-break", "materials/q3convert/jkx_base_crystal_break.mtr"),
+        ("jk2-base-cutter-machine", "models/q3convert/jkx_base_cutter_machine_used.lwo"),
+        ("jk2-base-cinematic-crystal", "models/q3convert/jkx_base_desk_crystal.lwo"),
+    ),
+}
+NO_RETAIL_ARGUMENT = {"jk2-jan-armed", "jk2-post-booth"}
+ADDITIONAL_OUTPUTS = {
+    "jk2-base-cutter-machine": "models/q3convert/jkx_base_cutter_machine.lwo",
+    "jk2-base-cinematic-crystal": "models/q3convert/jkx_base_cinematic_crystal.lwo",
+}
+SCENE_RECEIPT = "q3Convert: lit scene bound "
+FS_PATH = re.compile(r'"(fs_\w+)" is:"([^"]*)"')
+SP_MODULE = re.compile(r"(?m)^Selected game module: logical='game_sp' .* path='(.+)'$")
+
+
+def require_file(path: Path) -> None:
+    if path.is_symlink() or not path.is_file() or path.stat().st_size == 0:
+        raise ValueError(f"Required non-empty file is missing or redirected: {path}")
+
+
+def sha256_file(path: Path) -> str:
+    with path.open("rb") as stream:
+        return hashlib.file_digest(stream, "sha256").hexdigest()
+
+
+def selected_game_module(log: str, runtime: Path) -> Path:
+    paths = {Path(value).resolve(strict=True) for value in SP_MODULE.findall(log)}
+    if len(paths) != 1:
+        raise RuntimeError("The staged client did not identify one JKX single-player module")
+    module = paths.pop()
+    if module.parent != runtime / "jkx":
+        raise RuntimeError(f"The selected game module is outside the staged JKX directory: {module}")
+    require_file(module)
+    return module
+
+
+def resolved_root(path: Path) -> Path:
+    resolved = path.resolve(strict=True)
+    if resolved != Path(os.path.abspath(path)) or not resolved.is_dir():
+        raise ValueError(f"Unexpected or redirected directory: {path}")
+    return resolved
+
+
+def map_slots(root: Path, stem: str) -> list[Path]:
+    slots = []
+    for game in ("jkx", "baseoq4", "q4base", "q4xbase"):
+        directory = root / game / "maps/q3convert"
+        if directory.is_dir():
+            resolved_root(directory)
+            slots.extend(path for path in directory.iterdir() if path.name.casefold().startswith(stem + "."))
+    return slots
+
+
+def verify_empty_slots(root: Path, stem: str) -> None:
+    slots = map_slots(root, stem)
+    if slots:
+        raise FileExistsError(f"Reserved campaign stem {stem} already exists: {slots[0]}")
+
+
+def extract_bsps(retail: Path, destination: Path) -> tuple[dict[str, Path], dict[str, dict]]:
+    archives = sorted((path for path in retail.iterdir() if path.suffix.casefold() == ".pk3"),
+                      key=lambda path: path.name.casefold(), reverse=True)
+    if not 1 <= len(archives) <= 32 or len({path.name.casefold() for path in archives}) != len(archives):
+        raise ValueError("Expected 1–32 case-distinct retail PK3 archive names")
+    for path in archives:
+        require_file(path)
+    found, identities = {}, {}
+    for path in archives:
+        with ZipFile(path) as archive:
+            for kind, expected in MAP_HASHES.items():
+                if kind in found:
+                    continue
+                member = f"maps/kejim_{kind}.bsp"
+                matches = [info for info in archive.infolist() if info.filename.casefold() == member]
+                if not matches:
+                    continue
+                if len(matches) != 1 or not 0 < matches[0].file_size <= MAX_BSP:
+                    raise ValueError(f"Ambiguous or oversized BSP member in {path}: {member}")
+                output = destination / f"kejim_{kind}.bsp"
+                digest = hashlib.sha256()
+                count = 0
+                with archive.open(matches[0]) as source, output.open("xb") as target:
+                    for block in iter(lambda: source.read(256 * 1024), b""):
+                        count += len(block)
+                        if count > MAX_BSP:
+                            raise ValueError(f"Expanded BSP exceeds size limit: {member}")
+                        digest.update(block)
+                        target.write(block)
+                if count != matches[0].file_size or digest.hexdigest() != expected:
+                    raise ValueError(f"Retail BSP identity mismatch: {path.name}/{member}")
+                found[kind] = output
+                identities[kind] = {"archive": path.name, "member": member, "bytes": count, "sha256": expected}
+        if len(found) == len(MAP_HASHES):
+            break
+    if set(found) != set(MAP_HASHES):
+        raise FileNotFoundError("Both retail Kejim BSP members are required")
+    return found, identities
+
+
+def native_run(client: Path, runtime: Path, q4: Path, profile: Path, cache: Path, label: str,
+               command: list[str], timeout: int) -> str:
+    engine_log = profile / "jkx/logs" / f"{label}.log"
+    process_log = profile / f"{label}-process.log"
+    variables = {
+        "fs_basepath": str(q4), "fs_homepath": str(profile), "fs_savepath": str(profile),
+        "fs_cachepath": str(cache), "fs_devpath": str(profile), "fs_game": "jkx",
+        "fs_copyfiles": "0", "com_BinaryRead": "0", "com_BinaryWrite": "0", "r_hiddenWindow": "1",
+        "r_fullscreen": "0", "r_renderApi": "gl", "win_noActivate": "1", "win_viewlog": "0",
+        "com_skipLogoVideos": "1", "com_skipJKXVideos": "1", "g_autoSkipCinematics": "1", "s_volume": "0.05",
+        "s_musicVolume": "0", "ui_autoJoin": "0", "logFile": "2",
+        "logFileName": f"logs/{engine_log.name}",
+    }
+    arguments = [str(client)]
+    for key, value in variables.items():
+        arguments.extend(("+set", key, value))
+    expected = {"fs_basepath": q4, "fs_homepath": profile, "fs_savepath": profile,
+                "fs_cachepath": cache, "fs_cdpath": runtime, "fs_devpath": profile}
+    path_commands = [f"+{name}" for name in (*expected, "fs_game")]
+    options = {"creationflags": subprocess.CREATE_NO_WINDOW} if os.name == "nt" else {}
+    with process_log.open("xb") as stream:
+        subprocess.run(arguments + path_commands + command + ["+quit"], cwd=runtime, stdout=stream,
+                       stderr=subprocess.STDOUT, timeout=timeout, check=True, **options)
+    process_text = process_log.read_text(encoding="utf-8", errors="replace")
+    engine_text = engine_log.read_text(encoding="utf-8", errors="replace") if engine_log.is_file() else ""
+    text = process_text + "\n" + engine_text
+    receipts = dict(FS_PATH.findall(text))
+    if (receipts.get("fs_game") != "jkx" or "Ignoring fs_game" in text or
+            any(not receipts.get(key) or Path(receipts[key]).resolve() != value for key, value in expected.items())):
+        raise RuntimeError(f"Engine filesystem roots were not verified for {label}: {process_log}")
+    selected_game_module(text, runtime)
+    return text
+
+
+def export_assets(run, game: Path, retail: Path) -> None:
+    for phase, commands in PHASES.items():
+        arguments = []
+        for name, _ in commands:
+            arguments.extend(("+q3Convert", name))
+            if name not in NO_RETAIL_ARGUMENT:
+                arguments.append(str(retail))
+        run(phase, arguments)
+        for name, relative in commands:
+            require_file(game / relative)
+            if name in ADDITIONAL_OUTPUTS:
+                require_file(game / ADDITIONAL_OUTPUTS[name])
+    run("turret-chair", [
+        "+q3Convert", "skeletal-skin", str(retail), CHAIR + ".glm", CHAIR + ".gla", "-", "jkx_turret_chair",
+        "+q3Convert", "skeletal-anim", str(retail), CHAIR + ".glm", CHAIR + ".gla", "jkx_turret_chair_idle",
+        "0", "1", "1",
+    ])
+    for name in ("jkx_turret_chair.md5mesh", "jkx_turret_chair_idle.md5anim"):
+        require_file(game / "models/q3convert" / name)
+
+
+def export_scene(run, profile: Path, retail: Path, kind: str, source: Path) -> None:
+    stem = STEMS[kind]
+    command = ["+q3Convert", "scene", str(source), "0", stem, str(retail), "jk2-runners"]
+    if kind == "post":
+        command.extend(("jk2-next-base", STEMS["base"]))
+    log = run(f"{kind}-scene", command)
+    base = profile / MAP_DIR / stem
+    for suffix in (".map", ".script", ".entities.json"):
+        require_file(base.with_suffix(suffix))
+    if SCENE_RECEIPT not in log:
+        raise ValueError(f"Converter did not confirm native scene export: {kind}")
+    identity = json.loads(base.with_suffix(".entities.json").read_text(encoding="utf-8"))
+    if identity.get("sourceBspSha256") != MAP_HASHES[kind]:
+        raise ValueError(f"Native scene source identity mismatch: {kind}")
+    mapped = base.with_suffix(".map").read_text(encoding="utf-8")
+    if '"jkx_title" "jk2"' not in mapped:
+        raise ValueError(f"Native scene is not identified as JK2: {kind}")
+    if kind == "post" and f'"nextMap" "q3convert/{STEMS["base"]}"' not in mapped:
+        raise ValueError("Post scene is missing its verified transition to Base")
+    if kind == "base" and ('"nextMap" "artus_mine"' not in mapped or '"jkx_campaign_boundary" "1"' not in mapped):
+        raise ValueError("Base scene is missing the Artus campaign boundary")
+
+
+def compile_scene(run, runtime: Path, profile: Path, kind: str) -> None:
+    stem = STEMS[kind]
+    verify_empty_slots(runtime, stem)
+    log = run(f"{kind}-compile", ["+dmap", "savePath", "shadowOpt", "1", f"maps/q3convert/{stem}"])
+    verify_empty_slots(runtime, stem)
+    if ("dmap output root: fs_savepath" not in log or "shadowOpt = 1" not in log
+            or "seconds to create AAS" not in log
+            or re.search(r"\*{3,}\s+leaked|AAS navigation for .* was not fully rebuilt", log, re.I)):
+        raise RuntimeError(f"Native map did not compile cleanly in the isolated profile: {kind}")
+    for suffix in (".proc", ".cm", ".aas32"):
+        require_file(profile / MAP_DIR / (stem + suffix))
+    if (profile / MAP_DIR / (stem + ".lin")).exists():
+        raise ValueError(f"Compiler produced a leak trace: {kind}")
+    if (profile / MAP_DIR / (stem + ".procc")).exists():
+        raise ValueError(f"Compiler produced an unsupported binary PROC: {kind}")
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--campaign", required=True, choices=("kejim",))
+    parser.add_argument("--title", required=True, choices=("jk2",))
+    parser.add_argument("--retail-base", type=Path, required=True)
+    parser.add_argument("--q4-basepath", type=Path, required=True)
+    parser.add_argument("--output", type=Path, required=True, help="fresh profile path inside this workspace's .tmp")
+    parser.add_argument("--timeout", type=int, default=900, help="seconds per native phase")
+    args = parser.parse_args()
+    if sys.platform not in ("win32", "linux") or args.timeout < 1:
+        parser.error("Requires the Windows/Linux staged client and a positive timeout")
+
+    scratch = resolved_root(ROOT / ".tmp")
+    cache = scratch / "jkx/runtime-cache"
+    if cache.resolve() != cache:
+        raise ValueError(f"Unexpected or redirected shared cache: {cache}")
+    cache.mkdir(parents=True, exist_ok=True)
+    cache = resolved_root(cache)
+    runtime = resolved_root(ROOT / "builddir")
+    retail = resolved_root(args.retail_base)
+    q4 = resolved_root(args.q4_basepath)
+    require_file(q4 / "q4base/pak001.pk4")
+    client = runtime / ("openQ4-client_x64.exe" if os.name == "nt" else "openQ4-client_x64")
+    require_file(client)
+    if args.output.name in ("", ".", ".."):
+        parser.error("Campaign output requires a fresh profile name")
+    parent = resolved_root(args.output.parent)
+    output = parent / args.output.name
+    if not output.is_relative_to(scratch) or any(
+            output.is_relative_to(root) or root.is_relative_to(output) for root in (runtime, retail, q4)):
+        raise ValueError(f"Campaign output must stay in its own ignored workspace profile: {output}")
+    pending = output.with_name(output.name + ".pending")
+    lock = scratch / "jkx-kejim-campaign.lock"
+    lock.mkdir()
+    try:
+        for path in (output, pending):
+            if path.exists() or path.is_symlink():
+                raise FileExistsError(f"Campaign profile or prior partial conversion exists: {path}")
+        for stem in STEMS.values():
+            for root in (runtime, q4):
+                verify_empty_slots(root, stem)
+        pending.mkdir()
+        (pending / "jkx/logs").mkdir(parents=True)
+        sources = pending / "input"
+        sources.mkdir()
+
+        def run(label: str, command: list[str]) -> str:
+            print(f"Kejim conversion phase {label}", flush=True)
+            return native_run(client, runtime, q4, pending, cache, label, command, args.timeout)
+
+        preflight = run("filesystem-preflight", ["+dmap"])
+        if "savePath" not in preflight or "write text compiler output only under fs_savepath" not in preflight:
+            raise RuntimeError("This staged runtime lacks isolated dmap savePath support")
+        module = selected_game_module(preflight, runtime)
+        engine_hash = sha256_file(client)
+        module_hash = sha256_file(module)
+        bsps, identity = extract_bsps(retail, sources)
+        export_assets(run, pending / "jkx", retail)
+        for kind in ("base", "post"):
+            export_scene(run, pending, retail, kind, bsps[kind])
+            compile_scene(run, runtime, pending, kind)
+            bsps[kind].unlink()
+        sources.rmdir()
+        output_hashes = {}
+        for stem in STEMS.values():
+            for suffix in (".map", ".script", ".entities.json", ".proc", ".cm", ".aas32"):
+                relative = MAP_DIR / (stem + suffix)
+                output_hashes[relative.as_posix()] = sha256_file(pending / relative)
+        if sha256_file(client) != engine_hash or sha256_file(module) != module_hash:
+            raise RuntimeError("The staged engine or game module changed during campaign conversion")
+        manifest = {
+            "schemaVersion": 1, "title": "jk2", "campaign": "kejim", "sourceBsp": identity,
+            "maps": {kind: f"q3convert/{stem}" for kind, stem in STEMS.items()},
+            "compiler": ["dmap", "savePath", "shadowOpt", "1"], "assetPhases": PHASES,
+            "engineSha256": engine_hash, "gameModuleSha256": module_hash, "outputSha256": output_hashes,
+            "qualification": "Conversion and compilation checks only; full gameplay and dependencies unqualified.",
+        }
+        (pending / "campaign.json").write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
+        if output.exists() or output.is_symlink():
+            raise FileExistsError(output)
+        pending.rename(output)
+        print(f"Exported and compiled the two Kejim maps in {output}", flush=True)
+    except BaseException:
+        if pending.is_dir():
+            print(f"Incomplete campaign retained for diagnosis at {pending}", file=sys.stderr)
+        raise
+    finally:
+        lock.rmdir()
+
+
+if __name__ == "__main__":
+    main()

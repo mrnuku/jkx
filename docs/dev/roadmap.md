@@ -1832,6 +1832,13 @@ and a packed source-grid writer remain open.
   A Windows Release fixture verified scoped PROC, CM, AAS and leak output,
   including stale PROC and region files in the runtime directory. Ordinary
   dmap still writes its outputs to the established runtime and development roots.
+  `tools/build/convert_kejim_campaign.py --campaign kejim --title jk2`
+  takes explicit Outcast and Quake 4 installation paths and a fresh
+  output directory under `.tmp`. A Windows Release run exported and
+  compiled both maps, bound the Post exit to the verified Base geometry,
+  and published an isolated profile with binary and map hashes. This
+  qualifies the conversion pipeline. Normal play and dependency closure
+  remain open.
   The native offline ICARUS reader validates the retail 1.57 block format
   and reports literal script dependencies. Windows Release decoded all 177
   scripts under the two retail Kejim directories, totaling 3,044 blocks.
