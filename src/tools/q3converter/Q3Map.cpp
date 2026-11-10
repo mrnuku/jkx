@@ -1215,6 +1215,10 @@ bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, cons
 			if ( runner.actorSpawnCombat ) {
 				out.Text( "\"\n\"jkx_spawn_excluded_skills\" \"" );
 				out.Integer( runner.excludedSkills );
+				if ( runner.relayTarget[ 0 ] != '\0' ) {
+					out.Text( "\"\n\"jkx_source_death_target\" \"" );
+					out.Text( runner.relayTarget );
+				}
 			}
 			if ( runner.scriptTargetName[ 0 ] != '\0' ) {
 				out.Text( "\"\n\"jkx_spawn_actor_alias\" \"" );

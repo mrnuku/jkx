@@ -103,6 +103,10 @@ void idTarget_JKXCinematicSpawner::Event_Activate( idEntity *activator ) {
 	if ( combatSpawn ) {
 		args.Set( "name", va( "%s_actor", GetName( ) ) );
 		args.Set( "q3_source_entity", spawnArgs.GetString( "q3_source_entity" ) );
+		const idKeyValue *deathTarget = spawnArgs.FindKey( "jkx_source_death_target" );
+		if ( deathTarget != NULL ) {
+			args.Set( "jkx_source_death_target", deathTarget->GetValue( ) );
+		}
 	}
 	if ( alias[ 0 ] != '\0' ) {
 		args.Set( "jkx_source_script_targetname", alias );
