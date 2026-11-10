@@ -52,6 +52,7 @@ PHASES = {
         ("jk2-base-ceiling-turret", "def/jkx_base_ceiling_turret.def"),
         ("fixed-beam-assets", "materials/q3convert/jkx_target_beam.mtr"),
         ("jk2-post-core-beam", "materials/q3convert/jkx_core_beam.mtr"),
+        ("jk2-post-fuel-jets", "effects/q3convert/jkx_post_fuel_jet.fx"),
         ("jk2-bacta", "def/jkx_bacta.def"),
         ("jk2-shield-pickups", "def/jkx_shield_pickups.def"),
         ("jk2-base-tripmine", "def/jkx_base_tripmine.def"),
@@ -68,6 +69,7 @@ PHASES = {
 NO_RETAIL_ARGUMENT = {"jk2-jan-armed", "jk2-post-booth"}
 ADDITIONAL_OUTPUTS = {
     "jk2-post-core-beam": "textures/q3convert/jkx_core_beam.jpg",
+    "jk2-post-fuel-jets": "effects/q3convert/jkx_post_fuel_jet_large.fx",
     "jk2-base-cutter-machine": "models/q3convert/jkx_base_cutter_machine.lwo",
     "jk2-base-cinematic-crystal": "models/q3convert/jkx_base_cinematic_crystal.lwo",
 }

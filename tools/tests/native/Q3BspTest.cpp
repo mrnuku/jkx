@@ -1906,6 +1906,84 @@ static void TestCoolantSteam( ) {
 		   "coolant steam export lost native class, activation alias, start states or axis" );
 }
 
+static void TestPostFuelPulseWriter( ) {
+	fixture_t					fixture;
+	const idList<unsigned char> bytes = fixture.Build( );
+	bspView_t					bsp;
+	Check( bsp.Open( bytes.Ptr( ), bytes.Num( ) ), "Post fuel writer fixture rejected" );
+
+	struct source_t {
+		int			entity;
+		const char *alias;
+		int			delay;
+		int			jitter;
+		bool		large;
+	};
+
+	const source_t sources[] = {
+		{ 1552, "fuel_smoke2", 200, 0, false },		{ 1554, "fuel_smoke", 200, 0, false },
+		{ 1696, "fuel_pipe_fx", 2500, 750, false }, { 1698, "fuel_pipe_fx", 3100, 500, false },
+		{ 1829, "broken_pipes_fx", 200, 0, true },	{ 1831, "broken_pipes_fx", 200, 0, true },
+	};
+	mapScriptRunner_t fuel = { };
+	mapSettings_t	  settings;
+	settings.jk2Campaign	   = true;
+	settings.scriptRunners	   = &fuel;
+	settings.scriptRunnerCount = 1;
+	mapReport_t report;
+	for ( int i = 0; i < static_cast<int>( sizeof( sources ) / sizeof( sources[ 0 ] ) ); ++i ) {
+		const source_t &source	= sources[ i ];
+		fuel.sourceEntity		= source.entity;
+		fuel.fuelPulseDelay		= source.delay;
+		fuel.fuelPulseJitter	= source.jitter;
+		fuel.fuelPulseLarge		= source.large;
+		fuel.fuelPulseLoop[ 0 ] = '\0';
+		if ( source.jitter == 0 ) {
+			memcpy( fuel.fuelPulseLoop, "sound/q3convert/flame_loop", sizeof( "sound/q3convert/flame_loop" ) );
+		}
+		memcpy( fuel.targetName, source.alias, strlen( source.alias ) + 1 );
+		fuel.aimedEffectAxis[ 0 ] = 1;
+		fuel.aimedEffectAxis[ 4 ] = 1;
+		fuel.aimedEffectAxis[ 8 ] = 1;
+		testFile_t output;
+		Check( WriteCollisionMap( bsp, 0, output, settings, report ), "Post fuel pulse output failed" );
+		output.bytes.Append( 0 );
+		const char *text = reinterpret_cast<const char *>( output.bytes.Ptr( ) );
+		char		identity[ 192 ];
+		idStr::snPrintf( identity, sizeof( identity ),
+						 "\"classname\" \"func_fx\"\n\"name\" \"q3_fuel_pulse_%d\"\n\"q3_source_entity\" \"%d\"\n"
+						 "\"jkx_source_targetname\" \"%s\"\n",
+						 source.entity, source.entity, source.alias );
+		char cadence[ 128 ];
+		idStr::snPrintf( cadence, sizeof( cadence ),
+						 "\"jkx_fuel_pulse\" \"1\"\n\"jkx_fuel_delay\" \"%d\"\n\"jkx_fuel_jitter\" \"%d\"\n",
+						 source.delay, source.jitter );
+		const char *effect		   = source.large ? "\"fx\" \"effects/q3convert/jkx_post_fuel_jet_large\""
+												  : "\"fx\" \"effects/q3convert/jkx_post_fuel_jet\"";
+		const bool	positionalLoop = strstr( text, "\"snd_jkx_fuel_loop\" \"sound/q3convert/flame_loop\"" ) != NULL;
+		Check( strstr( text, identity ) != NULL && strstr( text, cadence ) != NULL && strstr( text, effect ) != NULL &&
+				   positionalLoop == ( source.jitter == 0 ) &&
+				   strstr( text, "\"start_on\" \"0\"\n\"loop\" \"0\"\n\"noclipmodel\" \"1\"" ) != NULL &&
+				   strstr( text, "\"rotation\" \"1 0 0 0 1 0 0 0 1\"" ) != NULL,
+			   "Post fuel pulse lost source identity, cadence, profile, start state or positional loop" );
+	}
+
+	fuel.fuelPulseDelay = 201;
+	testFile_t invalidCadence;
+	Check( !WriteCollisionMap( bsp, 0, invalidCadence, settings, report ) && report.error == MAP_BAD_INPUT,
+		   "fuel writer accepted an unsupported cadence" );
+	fuel.fuelPulseDelay		= 200;
+	fuel.fuelPulseLoop[ 0 ] = '\0';
+	testFile_t missingLoop;
+	Check( !WriteCollisionMap( bsp, 0, missingLoop, settings, report ) && report.error == MAP_BAD_INPUT,
+		   "default cadence fuel writer accepted a missing retail loop" );
+	fuel.fuelPulseDelay	 = 2500;
+	fuel.fuelPulseJitter = 750;
+	testFile_t invalidProfile;
+	Check( !WriteCollisionMap( bsp, 0, invalidProfile, settings, report ) && report.error == MAP_BAD_INPUT,
+		   "fuel writer accepted a large effect on the jittered cadence" );
+}
+
 static void TestFixedTargetBeam( ) {
 	fixture_t					fixture;
 	const idList<unsigned char> bytes = fixture.Build( );
@@ -6557,6 +6635,7 @@ int main( int argc, char **argv ) {
 	TestBaseSecurityBinding( );
 	TestAdditionalBaseKeys( );
 	TestScriptedCrystalModel( );
+	TestPostFuelPulseWriter( );
 	TestFixedTargetBeam( );
 	TestCoolantSteam( );
 	TestShotSwitch( );

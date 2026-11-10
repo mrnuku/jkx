@@ -2162,6 +2162,47 @@ bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, cons
 			}
 			continue;
 		}
+		const bool fuelLoop = runner.fuelPulseLoop[ 0 ] != '\0';
+		if ( runner.fuelPulseDelay != 0 || runner.fuelPulseJitter != 0 || runner.fuelPulseLarge || fuelLoop ) {
+			const bool defaultCadence = runner.fuelPulseDelay == 200 && runner.fuelPulseJitter == 0;
+			const bool authoredJitter = ( runner.fuelPulseDelay == 2500 && runner.fuelPulseJitter == 750 ) ||
+										( runner.fuelPulseDelay == 3100 && runner.fuelPulseJitter == 500 );
+			if ( runner.targetName[ 0 ] == '\0' || ( !defaultCadence && !authoredJitter ) ||
+				 fuelLoop != defaultCadence || ( runner.fuelPulseLarge && !defaultCadence ) ) {
+				report.error = MAP_BAD_INPUT;
+				return false;
+			}
+			out.Text( "{\n\"classname\" \"func_fx\"\n\"name\" \"q3_fuel_pulse_" );
+			out.Integer( runner.sourceEntity );
+			out.Text( "\"\n\"q3_source_entity\" \"" );
+			out.Integer( runner.sourceEntity );
+			out.Text( "\"\n\"jkx_source_targetname\" \"" );
+			out.Text( runner.targetName );
+			out.Text( "\"\n\"start_on\" \"0\"\n\"loop\" \"0\"\n\"noclipmodel\" \"1\"\n\"fx\" \"" );
+			out.Text( runner.fuelPulseLarge ? "effects/q3convert/jkx_post_fuel_jet_large"
+											: "effects/q3convert/jkx_post_fuel_jet" );
+			if ( fuelLoop ) {
+				out.Text( "\"\n\"snd_jkx_fuel_loop\" \"" );
+				out.Text( runner.fuelPulseLoop );
+			}
+			out.Text( "\"\n\"jkx_fuel_pulse\" \"1\"\n\"jkx_fuel_delay\" \"" );
+			out.Integer( runner.fuelPulseDelay );
+			out.Text( "\"\n\"jkx_fuel_jitter\" \"" );
+			out.Integer( runner.fuelPulseJitter );
+			out.Text( "\"\n" );
+			out.VectorKey( "origin", runner.origin );
+			out.Text( "\"rotation\" \"" );
+			for ( int i = 0; i < 9; ++i ) {
+				if ( i != 0 ) {
+					out.Text( " " );
+				}
+				out.Scalar( runner.aimedEffectAxis[ i ] );
+			}
+			if ( !out.Text( "\"\n}\n" ) ) {
+				return false;
+			}
+			continue;
+		}
 		if ( runner.coolantSteam != 0 || runner.tubeBurst ) {
 			out.Text( "{\n\"classname\" \"func_fx\"\n\"name\" \"" );
 			out.Text( runner.tubeBurst ? "q3_tube_burst_" : "q3_coolant_steam_" );

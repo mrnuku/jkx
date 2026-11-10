@@ -168,6 +168,10 @@ struct mapScriptRunner_t {
 	int					 coolantSteam;
 	bool				 coolantSteamStartOn;
 	bool				 tubeBurst;
+	int					 fuelPulseDelay;
+	int					 fuelPulseJitter;
+	bool				 fuelPulseLarge;
+	char				 fuelPulseLoop[ 128 ];
 	float				 aimedEffectAxis[ 9 ];
 	bool  scriptedMover;
 	bool				 walkwayRoffBreak;
