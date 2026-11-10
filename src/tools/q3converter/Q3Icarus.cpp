@@ -1171,6 +1171,23 @@ static bool FormatCameraGroupSet( const icarusView_t &script, const icarusInstru
 	return true;
 }
 
+static bool FormatTaggedOrigin( const icarusView_t &script, const icarusInstruction_t &instruction, const char *field,
+								char ( &line )[ 384 ], bool taskBody ) {
+	icarusMember_t tag;
+	icarusMember_t name;
+	icarusMember_t position;
+	if ( field == NULL || !AsciiEqual( field, "set_origin" ) || instruction.memberCount != 4 ||
+		 !script.ReadMember( instruction, 1, tag ) || tag.type != 49 || tag.length != 4 ||
+		 ReadU32( tag.data ) != 0x42440000u || !script.ReadMember( instruction, 2, name ) ||
+		 !ScriptText( name.Text( ) ) || name.Text( )[ 0 ] == '\0' || !script.ReadMember( instruction, 3, position ) ||
+		 position.type != 6 || position.length != 4 || ReadU32( position.data ) != 0x42580000u ) {
+		return false;
+	}
+	idStr::snPrintf( line, sizeof( line ), "\tif ( !jkxIcarusSetTaggedOrigin( owner, \"%s\" ) ) { return%s; }\n",
+					 name.Text( ), taskBody ? " 0" : "" );
+	return true;
+}
+
 static bool FormatLookTarget( const icarusView_t &script, const icarusInstruction_t &instruction, const char *field,
 							  char ( &line )[ 384 ], bool taskBody ) {
 	if ( field == NULL ) {
@@ -2011,6 +2028,7 @@ static bool WriteIcarusBody( const icarusView_t &script, const char *stem, idFil
 						!FormatCrystalProperty( script, instruction, fieldName, blocks, count, line, taskBody ) &&
 						!FormatCinematicHandProp( script, instruction, fieldName, blocks, count, line, taskBody ) &&
 						!FormatObjective( script, instruction, fieldName, line, taskBody ) &&
+						!FormatTaggedOrigin( script, instruction, fieldName, line, taskBody ) &&
 						!FormatLookTarget( script, instruction, fieldName, line, taskBody ) &&
 						!FormatCameraGroupSet( script, instruction, fieldName, line, taskBody ) &&
 						!FormatLoopSound( script, instruction, fieldName, line, taskBody, sound, context ) &&
@@ -2207,6 +2225,14 @@ static bool WriteIcarusLinkedScript( const icarusView_t &script, const char *ste
 					   "scriptEvent float jkxSetActor( string field, float value );\n"
 					   "scriptEvent float jkxSetLeader( string target );\n"
 					   "scriptEvent float jkxGetArmor();\n#endif\n"
+					   "#ifndef JKX_NATIVE_TAGGED_ORIGIN\n#define JKX_NATIVE_TAGGED_ORIGIN\n"
+					   "float jkxIcarusSetTaggedOrigin( entity owner, string tag ) {\n"
+					   "\tentity marker = sys.getEntity( \"q3_ref_tag_\" + tag );\n"
+					   "\tif ( !owner || !marker || !marker.getFloatKey( \"jkx_ref_tag\" ) ) {\n"
+					   "\t\tsys.println( \"JKX_TAGGED_ORIGIN_INVALID: \" + tag );\n"
+					   "\t\treturn 0;\n\t}\n"
+					   "\towner.setOrigin( marker.getOrigin() - '0 0 24' );\n"
+					   "\treturn 1;\n}\n#endif\n"
 					   "#ifndef JKX_NATIVE_ANIM_EVENT\n#define JKX_NATIVE_ANIM_EVENT\n"
 					   "scriptEvent float jkxPlayAnim( string clip );\n"
 					   "scriptEvent float jkxPlayUpperAnim( string clip );\n"
