@@ -3111,11 +3111,16 @@ and a packed source-grid writer remain open.
   all four doors. An isolated probe used diagnostic activation on a
   repurposed mover. It stayed closed without the key, opened after pickup,
   and stayed at its endpoint on repeat activation. The crate lid and shelf
-  callbacks remain open. The translator now handles the literal rotation at
-  byte 140 in `goodie_crate1.ibi` through a native scripted mover. The focused
-  fixture checks the signed roll, half-second duration and malformed operand
-  reporting. Retail runner and mover wiring and live crate traversal still
-  need qualification. Live patrol traversal remains open.
+  callbacks now export from the four retail scripts. The isolated Release
+  conversion verified four runner and door pairs, eight native scripted
+  movers with source pivots and collision models, and four shelf destination
+  tags. With native shadows compiled at `shadowOpt 1`, diagnostic activation
+  of crate runner 1604 rolled its lid from 0° to −90° and moved its shelf
+  from Y −692 to −664 without a crate callback error. The map still reports
+  missing unrelated actor aliases in this diagnostic profile. The focused
+  translator fixture checks the signed roll, half-second duration and
+  malformed operand reporting. The normal player-use route and live patrol
+  traversal remain open.
   The converter now admits the authored NPC-only touch volumes. Post
   entities 55 and 177 filter on Jan's script name, while Post 117 and
   Base 645 accept any native AI actor. Jan's actor and scripted movement

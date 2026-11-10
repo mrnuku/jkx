@@ -1707,8 +1707,11 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 		const bool			  dangerBlock = classname != NULL && entities.Equal( *classname, "func_static" ) &&
 											pointName != NULL && entities.Equal( *pointName, "dangerblocks" ) &&
 											sourceUse != NULL && entities.Equal( *sourceUse, "kejim_base/block_move" );
+		const int  crateOffset = index - 1604;
+		const bool cratePart =
+			usable && crateOffset >= 0 && crateOffset < 24 && ( crateOffset % 6 == 2 || crateOffset % 6 == 4 );
 		const bool scriptedMover =
-			classname != NULL && entities.Equal( *classname, "func_static" ) &&
+			( cratePart || ( classname != NULL && entities.Equal( *classname, "func_static" ) ) ) &&
 			entities.Find( index, "script_targetname" ) != NULL && entities.Find( index, "origin" ) != NULL &&
 			entities.Find( index, "model2" ) == NULL && entities.Find( index, "usescript" ) == NULL &&
 			entities.Find( index, "endframe" ) == NULL;
@@ -3305,6 +3308,18 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 				continue;
 			}
 			runner.usableModel = int( modelIndex );
+			if ( cratePart ) {
+				const int	crate = crateOffset / 6 + 1;
+				const bool	lid	  = crateOffset % 6 == 2;
+				const char *alias = va( "%s%d", lid ? "gdoor" : "gshelf", crate );
+				if ( !scriptedMover || flags != 0 || runner.targetName[ 0 ] != '\0' ||
+					 strcmp( runner.scriptTargetName, alias ) != 0 || entities.Entity( index )->pairCount != 4 ||
+					 modelIndex != 335 + crate * 3 + ( lid ? 0 : 1 ) || model.brushCount != 1 ||
+					 model.surfaceCount != ( lid ? 6 : 2 ) ) {
+					common->Warning( "q3Convert: deferred Post supply crate part %d (source contract)", index );
+					continue;
+				}
+			}
 			if ( usable && index == 279 && idStr::Icmp( runner.targetName, "t360" ) == 0 ) {
 				if ( modelIndex != 101 || model.brushCount != 1 || model.surfaceCount != 6 || flags != 0 ||
 					 runner.delay != 0 || runner.wait != 0 || callback[ 0 ] != '\0' ||
