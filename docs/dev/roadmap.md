@@ -2371,6 +2371,11 @@ area meshes are outside the current import path.
   forward run input took him to Y 637.74 with the same health and no
   repositioning. This verifies the crossing across a save/load boundary.
   The uninterrupted combat route and first keyed gate remain open.
+  In that compiled scene's map source, officer 229 at (132, 148, 0) drops
+  the key used by panel 228 at (64, 80, 40). The panel targets `keydoor1`,
+  bound to locked mover 315. The retail gate check needs to cover defeating
+  the officer, picking up the key, using the panel and walking through the
+  unlocked mover from the south side of the pane.
   The converter also maps the pod encounter's `target_delay` (Base source
   38) to a native relay from `podenemies` to `trig_field2`. A Release fixture
   using the retail entity record confirmed a four-second activation delay
@@ -3165,6 +3170,9 @@ area meshes are outside the current import path.
   completed areas 0–9 and aborted during area 10 warm-up. A fresh process
   completed areas 10–14 with the same settings. The uninterrupted baseline,
   external PresentMon timing and GPU-active measurements remain open.
+  A separate Release startup confirmed 45/45 packed chunks and 15/15 resident
+  areas. The sweep's optional `--require-grid` check requires the corresponding
+  receipt in the timing process before accepting its results.
   See [retained-light evidence](q3-converter-retained-lights.md).
   Stage-less authored sky cubes now export through bounded JPEG/TGA decoding to
   native Q4 camera cubemaps, with face provenance and explicit fallback/failure
