@@ -3408,9 +3408,9 @@ and a packed source-grid writer remain open.
   MAP/PROC inputs. The Release retained-light fixture kept all 301 Kejim
   lights and preserved the rest of the MAP byte for byte. Retained refresh
   also accepts `trim-world-triangles <retail base directory>` to classify
-  world occluders using the same shader policy as surface refresh. Combining
-  both triangle sources for retained refresh and tracing native props during
-  full conversion remain open.
+  world occluders using the same shader policy as surface refresh. Append
+  `trim-static-models` to include both triangle sources in one trace.
+  Native prop tracing during full conversion remains open.
   Both refresh commands now copy the source map's optional script verbatim
   under the candidate name before publishing the MAP. The script can still
   reference the original scene's assets. A Release fixture verified rollback

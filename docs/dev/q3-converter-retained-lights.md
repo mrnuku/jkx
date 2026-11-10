@@ -305,10 +305,12 @@ refresh, use `trim-lights 32 64 trim-world-triangles <retail base directory>`.
 The explicit PK3 directory supplies the shader definitions for opacity
 classification. A Release Kejim Post refresh indexed 70,252 opaque world
 triangles, kept all 301 retained lights and preserved the other MAP bytes.
-Retained refresh currently selects either world triangles
-or native static props, alongside the original BSP brush trace. Retail prop
-coverage, adaptive ray spacing, attenuation calibration and matched visual
-results remain open.
+Append `trim-static-models` after the retail directory to include both
+triangle sources in one trace, alongside the original BSP brush trace.
+With the temporary shield fixture, Release indexed 70,365 triangles,
+refreshed 301 lights and preserved all other MAP bytes.
+Retail prop coverage, adaptive ray spacing, attenuation calibration and
+matched visual results remain open.
 
 A matched Release conversion of retail Kejim Post used the same source BSP,
 native area reference and projector settings for both exports. Each retained
