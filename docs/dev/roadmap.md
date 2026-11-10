@@ -3243,10 +3243,11 @@ and a packed source-grid writer remain open.
   emitters and played the start and stop cues. The first blocked elevator
   hit dealt 8 health and 17 armor damage and stopped the platform. The
   pedestal's blocked damage path still needs a live check.
-  A Release probe completed five consecutive route segments from the
+  A Release probe completed seven consecutive route segments from the
   authored spawn. Kyle killed both tower guards with ordinary blaster
-  inputs and reached the fifth waypoint with 54 health. The remaining
-  route to the tower switch still needs qualification.
+  inputs and reached the final ramp approach at approximately
+  (-156, -1708, -64) with 18 health. Walking the ramp and operating
+  the tower switch in the same run still need qualification.
   The probe invoked the clip directly without running the lift dialogue.
   The warehouse spawn target now exports source guards 325, 814 and 815
   as one-shot native spawners. Guards 814 and 815 retain their authored
