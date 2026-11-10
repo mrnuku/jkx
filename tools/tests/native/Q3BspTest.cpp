@@ -5494,6 +5494,23 @@ static void TestRoffClip( ) {
 	Check( !ReadRoffClip( data, sizeof( data ), clip ), "ROFF accepted an infinite final delta" );
 }
 
+static void TestFirstWalkwayRoffLength( ) {
+	unsigned char data[ 20 + 161 * 32 ] = { 'R', 'O', 'F', 'F' };
+	PutInt( data + 4, 2 );
+	PutInt( data + 8, 160 );
+	PutInt( data + 12, 50 );
+	for ( int i = 0; i < 161; ++i ) {
+		PutFloat( data + 20 + i * 32, 1.0f );
+		PutInt( data + 44 + i * 32, -1 );
+	}
+	roffClip_t clip;
+	Check( ReadRoffClip( data, 20 + 160 * 32, clip ) && clip.frameCount == 160 && clip.milliseconds == 50 &&
+			   clip.samples[ 159 ][ 0 ] == 159.0f,
+		   "ROFF rejected the first walkway duration or lost its final sample" );
+	PutInt( data + 8, 161 );
+	Check( !ReadRoffClip( data, sizeof( data ), clip ), "ROFF accepted a clip beyond the hallway frame bound" );
+}
+
 static void TestIcarusCinematicHandProps( ) {
 	unsigned char	  bytes[ 1024 ] = { 73, 66, 73, 0, 195, 245, 200, 63 };
 	const char *const actors[]		= { "cinematic2_kyle", "cinematic3_kyle", "cinematic3_mon_mothma",
@@ -5564,6 +5581,33 @@ static void TestIcarusHallRoff( ) {
 	Check( view.Open( bytes, offset ) && !WriteIcarusScript( view, "hall", NULL, result ) && result.offset == play &&
 			   result.opcode == 48,
 		   "ICARUS accepted a mismatched hallway ROFF owner" );
+}
+
+static void TestFirstWalkwayIcarusRoff( ) {
+	unsigned char bytes[ 256 ] = { 'I', 'B', 'I', 0, 0xc3, 0xf5, 0xc8, 0x3f };
+	int			  offset	   = AddIcarusLoopFixtureBlock( bytes, 8, 19, 2 );
+	const int	  receiver	   = offset;
+	offset					   = AddCameraFixtureText( bytes, offset, "hall1a" );
+	offset					   = AddIcarusLoopFixtureNumber( bytes, offset, 56.0f );
+	const int play			   = offset;
+	offset					   = AddIcarusLoopFixtureBlock( bytes, offset, 48, 2 );
+	offset					   = AddCameraFixtureText( bytes, offset, "PLAY_ROFF" );
+	offset					   = AddCameraFixtureText( bytes, offset, "kejim_post/roff/tom_hall1a" );
+	offset					   = AddIcarusLoopFixtureBlock( bytes, offset, 25, 0 );
+	icarusView_t		view;
+	icarusTranslation_t result;
+	testFile_t			file;
+	Check( view.Open( bytes, offset ) && WriteIcarusScript( view, "first_walkway", &file, result ),
+		   "ICARUS rejected the first walkway static clip" );
+	file.bytes.Append( 0 );
+	const char *script = reinterpret_cast<const char *>( file.bytes.Ptr( ) );
+	Check( strstr( script, "owner.jkxStartRoff( 0 )" ) != NULL &&
+			   strstr( script, "owner.jkxAffect( \"hall1a\"" ) != NULL,
+		   "first walkway clip lost receiver ownership or clip index" );
+	bytes[ receiver + 13 ] = 'b';
+	Check( view.Open( bytes, offset ) && !WriteIcarusScript( view, "first_walkway", NULL, result ) &&
+			   result.offset == play && result.opcode == 48,
+		   "ICARUS accepted a mismatched first walkway owner" );
 }
 
 static void TestIcarusRoff( ) {
@@ -6211,9 +6255,11 @@ int main( int argc, char **argv ) {
 	TestIcarusTimedCameraPan( );
 	TestIcarusCrystalProperties( );
 	TestRoffClip( );
+	TestFirstWalkwayRoffLength( );
 	TestIcarusCinematicHandProps( );
 	TestIcarusRoff( );
 	TestIcarusHallRoff( );
+	TestFirstWalkwayIcarusRoff( );
 	TestIcarusArmMoverDispatchTasks( );
 	TestIcarusLiteralMoverZOffset( );
 	TestIcarusLiteralRotation( );

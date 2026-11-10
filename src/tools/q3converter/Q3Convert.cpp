@@ -4149,11 +4149,12 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 					roffClip_t			 clip;
 					if ( classname == NULL || !entities.Equal( *classname, "func_static" ) || flags != 0 ||
 						 entities.Entity( index )->pairCount != 4 || runner.targetName[ 0 ] != '\0' ||
-						 modelIndex != binding.model || model.brushCount != 3 ||
+						 modelIndex != binding.model || model.brushCount != binding.brushCount ||
+						 ( binding.frameCount == 160 && !IsKejimPostExit( entities ) ) ||
 						 model.surfaceCount != binding.surfaceCount || runner.origin[ 0 ] != binding.origin[ 0 ] ||
 						 runner.origin[ 1 ] != binding.origin[ 1 ] || runner.origin[ 2 ] != binding.origin[ 2 ] ||
 						 !LoadCampaignIcarusRun( binding.archiveMember, bytes, 20 + ROFF_FRAME_LIMIT * 32, &context ) ||
-						 !ReadRoffClip( bytes.Ptr( ), bytes.Num( ), clip ) || clip.frameCount != 100 ||
+						 !ReadRoffClip( bytes.Ptr( ), bytes.Num( ), clip ) || clip.frameCount != binding.frameCount ||
 						 clip.milliseconds != 50 ) {
 						common->Warning( "q3Convert: invalid Post hallway mover %d or ROFF '%s'", index,
 										 binding.archiveMember );
