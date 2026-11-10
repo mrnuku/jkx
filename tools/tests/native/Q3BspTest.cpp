@@ -1149,6 +1149,31 @@ static void TestBaseCoolantHurt( ) {
 			   strstr( confirmMap, "/solid_translucent\"" ) != NULL,
 		   "Post confirmation brush must retain its aliases, cooldown and invisible solid hull" );
 
+	mapScriptRunner_t exitField[ 2 ] = { };
+	exitField[ 0 ].sourceEntity		 = 281;
+	exitField[ 0 ].usableModel		 = 1;
+	exitField[ 1 ].sourceEntity		 = 1845;
+	exitField[ 1 ].stageLoopSpeaker	 = true;
+	for ( int i = 0; i < 2; ++i ) {
+		memcpy( exitField[ i ].targetName, "exit_force_field", sizeof( "exit_force_field" ) );
+	}
+	memcpy( exitField[ 1 ].cockpitSound, "sound/q3convert/field_loop", sizeof( "sound/q3convert/field_loop" ) );
+	settings.campaignModelStem = "fixture";
+	settings.scriptRunners	   = exitField;
+	settings.scriptRunnerCount = 2;
+	testFile_t exitFieldOutput;
+	Check( WriteCollisionMap( bsp, 0, exitFieldOutput, settings, report ), "Post exit force field export failed" );
+	exitFieldOutput.bytes.Append( 0 );
+	const char *fieldMap = reinterpret_cast<const char *>( exitFieldOutput.bytes.Ptr( ) );
+	Check( strstr( fieldMap, "\"name\" \"q3_usable_281\"\n\"clipmodel\" \"q3_usable_clip_281\"" ) != NULL &&
+			   strstr( fieldMap, "\"hide\" \"0\"\n\"jkx_source_targetname\" \"exit_force_field\"" ) != NULL &&
+			   strstr( fieldMap, "\"name\" \"q3_stage_speaker_1845\"" ) != NULL &&
+			   strstr( fieldMap,
+					   "\"jkx_source_targetname\" \"exit_force_field\"\n\"s_shader\" "
+					   "\"sound/q3convert/field_loop\"\n\"s_looping\" \"1\"\n\"s_waitfortrigger\" \"0\"" ) != NULL,
+		   "Post exit force field and its autostart speaker must share the authored toggle alias" );
+	settings.scriptRunnerCount = 1;
+
 	mapScriptRunner_t hint = { };
 	hint.sourceEntity	   = 13;
 	hint.triggerModel	   = 1;

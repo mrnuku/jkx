@@ -936,6 +936,8 @@ static const cinematicAudioSource_t *KejimAudioSource( int index ) {
 		  "sound/ambience/doomgiver/doom_interior.wav", "sound/ambience/doomgiver/doom_interior.wav", 10, false },
 		{ 1717, "target_speaker", "cin2_bridgenoise", "-2704 -584 -16", "noise",
 		  "sound/ambience/doomgiver/doom_bridge.wav", "sound/ambience/doomgiver/doom_bridge.wav", 6, false },
+		{ 1845, "target_speaker", "exit_force_field", "5024 576 -584", "noise", "sound/movers/doors/forcefield_lp.wav",
+		  "sound/movers/doors/forcefield_lp.wav", 1, false },
 	};
 	for ( int i = 0; i < int( sizeof( sources ) / sizeof( sources[ 0 ] ) ); ++i ) {
 		if ( sources[ i ].entity == index ) {
@@ -1646,6 +1648,7 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 											sourceModel != NULL &&
 											entities.Equal( *sourceModel, "models/map_objects/kejim/generator.md3" );
 		const bool usable = ( classname != NULL && entities.Equal( *classname, "func_usable" ) ) || frameStatic;
+		const bool exitField		  = index == 281 && classname != NULL && entities.Equal( *classname, "func_wall" );
 		const bool			  door	  = classname != NULL && entities.Equal( *classname, "func_door" );
 		const bool			  breakable = classname != NULL && entities.Equal( *classname, "func_breakable" );
 		const int			  doorCrusher = 4;
@@ -1814,7 +1817,7 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 			 !elevatorGuard && !warehouseGuard && !boothPatrol && !boothOfficer && !labMiner && !coolantHurt &&
 			 !generatorHurt && !baseSecurityPanel && !baseSecurityOfficer && !emplaced && !ceilingTurret && !refTag &&
 			 !cameraTrackCorner && !lookPoint && !cockpitSpeaker && cinematicAudio == NULL && !sourceBeam &&
-			 !smallShield && !largeShield && !bacta && !coolantSteam && !tubeBurst && tubeStage == 0 &&
+			 !exitField && !smallShield && !largeShield && !bacta && !coolantSteam && !tubeBurst && tubeStage == 0 &&
 			 beamTrain == NULL && !mouseSpawner && !scriptedMover && !dangerBlock && !crystalMover && !crystalCutter &&
 			 !crystalPod && navGoalSize == 0 &&
 			 ( classname == NULL || !entities.Equal( *classname, "target_scriptrunner" ) ) ) {
@@ -2720,9 +2723,10 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 				++deferred;
 				continue;
 			}
-			runner.cinematicAudio	  = true;
+			const bool startsLooping  = cinematicAudio->flags == 1;
+			runner.cinematicAudio	  = !startsLooping;
 			runner.cinematicMusic	  = cinematicAudio->music;
-			runner.stageLoopSpeaker	  = cinematicAudio->flags == 2;
+			runner.stageLoopSpeaker	  = startsLooping || cinematicAudio->flags == 2;
 			runner.speakerOnActivator = ( cinematicAudio->flags & 8 ) != 0;
 			runners.entries.Append( runner );
 			++cinematicAudioCount;
@@ -3261,7 +3265,7 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 			++usableCount;
 			continue;
 		}
-		if ( usable || door || breakable || scriptedMover ) {
+		if ( usable || door || breakable || scriptedMover || exitField ) {
 			const char *scriptTarget = runner.scriptTargetName;
 			const bool	hologramIdle = idStr::Icmp( scriptTarget, "mon_mothma_idle" ) == 0;
 			const bool	hologramBack = idStr::Icmp( scriptTarget, "mon_mothma_back" ) == 0;
@@ -3332,6 +3336,20 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 				continue;
 			}
 			runner.usableModel = int( modelIndex );
+			if ( exitField ) {
+				bspSurface_t surface;
+				bspShader_t	 shader;
+				if ( modelIndex != 119 || model.brushCount != 1 || model.surfaceCount != 6 || flags != 0 ||
+					 entities.Entity( index )->pairCount != 3 || strcmp( runner.targetName, "exit_force_field" ) != 0 ||
+					 !bsp.ReadSurface( model.firstSurface, surface ) || !bsp.ReadShader( surface.shader, shader ) ||
+					 idStr::Icmp( shader.name, "textures/kejim/redfield1" ) != 0 ) {
+					common->Warning( "q3Convert: invalid Post exit force field" );
+					return false;
+				}
+				runners.entries.Append( runner );
+				++usableCount;
+				continue;
+			}
 			if ( cratePart ) {
 				const int	crate = crateOffset / 6 + 1;
 				const bool	lid	  = crateOffset % 6 == 2;
