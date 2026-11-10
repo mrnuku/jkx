@@ -4691,6 +4691,13 @@ static bool CollectNativeStaticOccluders( const idMapFile &map, const bspSetting
 	if ( gameEdit == NULL || renderModelManager == NULL || sessLocal.IsMapSpawned( ) ) {
 		return false;
 	}
+
+	struct loadedOccluder_t {
+		const char	  *path;
+		idRenderModel *model;
+	};
+
+	idList<loadedOccluder_t> loaded;
 	for ( int i = 1; i < map.GetNumEntities( ); ++i ) {
 		if ( work == 0 || ( limits.cancelled != NULL && limits.cancelled( limits.context ) ) ) {
 			return false;
@@ -4711,17 +4718,44 @@ static bool CollectNativeStaticOccluders( const idMapFile &map, const bspSetting
 			 args.GetString( "jkx_source_script_targetname" )[ 0 ] != '\0' ) {
 			continue;
 		}
-		const int size = fileSystem->ReadFile( path, NULL );
-		if ( size <= 0 || size > 16 * 1024 * 1024 || uint64_t( size ) + modelBytes > limits.memoryLimit ) {
-			return false;
+		idRenderModel *model = NULL;
+		for ( int j = 0; j < loaded.Num( ); ++j ) {
+			if ( work == 0 ) {
+				return false;
+			}
+			--work;
+			if ( idStr::Cmp( path, loaded[ j ].path ) == 0 ) {
+				model = loaded[ j ].model;
+				break;
+			}
 		}
-		idRenderModel *model = renderModelManager->CheckModel( path );
-		if ( model == NULL || model->IsDefaultModel( ) || model->IsDynamicModel( ) != DM_STATIC ) {
-			return false;
-		}
-		modelBytes += uint64_t( model->Memory( ) );
-		if ( modelBytes > limits.memoryLimit ) {
-			return false;
+		if ( model == NULL ) {
+			const uint64_t triangleBytes = uint64_t( triangles.NumAllocated( ) ) * sizeof( staticOccluderTriangle_t );
+			const int	   size			 = fileSystem->ReadFile( path, NULL );
+			if ( size <= 0 || size > 16 * 1024 * 1024 ||
+				 uint64_t( size ) + modelBytes + triangleBytes > limits.memoryLimit ) {
+				return false;
+			}
+			model = renderModelManager->CheckModel( path );
+			if ( model == NULL || model->IsDefaultModel( ) || model->IsDynamicModel( ) != DM_STATIC ) {
+				return false;
+			}
+			const int previousCapacity = loaded.NumAllocated( );
+			if ( loaded.Num( ) == previousCapacity ) {
+				const int capacity = Max( 16, previousCapacity * 2 );
+				if ( modelBytes + triangleBytes + uint64_t( model->Memory( ) ) +
+						 uint64_t( capacity ) * sizeof( loadedOccluder_t ) >
+					 limits.memoryLimit ) {
+					return false;
+				}
+				loaded.Resize( capacity );
+				modelBytes += uint64_t( capacity - previousCapacity ) * sizeof( loadedOccluder_t );
+			}
+			modelBytes += uint64_t( model->Memory( ) );
+			if ( modelBytes + triangleBytes > limits.memoryLimit ) {
+				return false;
+			}
+			loaded.Append( { path, model } );
 		}
 		renderEntity_t placement = { };
 		gameEdit->ParseSpawnArgsToRenderEntity( &args, &placement );
