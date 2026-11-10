@@ -50,6 +50,13 @@ entityDef jkx_damage_force_lightning {
 	"noArmor" "1"
 }
 
+entityDef jkx_damage_tower_crush {
+	"damage" "1"
+	"knockback" "0"
+	"noDifficultyScale" "1"
+	"noDynamicProtection" "1"
+}
+
 entityDef jkx_damage_coolant {
 	"damage" "3"
 	"noDifficultyScale" "1"

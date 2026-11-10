@@ -3216,7 +3216,13 @@ and a packed source-grid writer remain open.
   overhang and completed the ride from a clear position within the
   same Use trigger. The full walk from spawn remains open. The converter
   now maps both platforms' retail start, loop and stop cues to native
-  mover audio. Playback and crusher damage still need verification.
+  mover audio. The tower movers use their authored crush damage of 8
+  and 25 with zero knockback. Audio playback and the blocked damage
+  path still need a live check.
+  A Release probe walked from the authored spawn across the first
+  navigation boundary toward the tower using ordinary movement input.
+  Kyle reached (1513.85, -2424.58, -63.75) at full health. The remaining
+  walk to the floor 2 switch still needs qualification.
   The probe invoked the clip directly without running the lift dialogue.
   The warehouse spawn target now exports source guards 325, 814 and 815
   as one-shot native spawners. Guards 814 and 815 retain their authored

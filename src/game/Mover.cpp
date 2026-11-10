@@ -1325,7 +1325,8 @@ idMover::Event_PartBlocked
 */
 void idMover::Event_PartBlocked( idEntity *blockingEntity ) {
 	if ( damage > 0.0f ) {
-		blockingEntity->Damage( this, this, vec3_origin, "damage_moverCrush", damage, INVALID_JOINT );
+		const char *damageDef = spawnArgs.GetString( "def_jkx_crush", "damage_moverCrush" );
+		blockingEntity->Damage( this, this, vec3_origin, damageDef, damage, INVALID_JOINT );
 	}
 	if ( g_debugMover.GetBool() ) {
 		gameLocal.Printf( "%d: '%s' blocked by '%s'\n", gameLocal.time, name.c_str(), blockingEntity->name.c_str() );

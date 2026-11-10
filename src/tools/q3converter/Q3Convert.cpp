@@ -3510,6 +3510,7 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 					}
 				}
 				runner.doorSoundSet	 = true;
+				runner.doorDamage	 = damage;
 				runner.scriptedMover = true;
 				runners.entries.Append( runner );
 				++usableCount;
