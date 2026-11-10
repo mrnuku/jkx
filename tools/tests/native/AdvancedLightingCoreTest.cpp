@@ -42,6 +42,12 @@ int main() {
 			   !JKXLightVisible( JKX_LIGHT_UNTAGGED, true, false, true, false ) &&
 			   JKXLightVisible( subgroup, false, false, false, true ),
 		   "live light groups or probe-capture bypass changed" );
+	const jkxLightGroup_t sky = JKXClassifyLight( "lights/jkx/sky_fixture/jkx_surface_light_sky" );
+	Check( sky == JKX_LIGHT_SURFACE && JKXLightVisible( sky, true, false, false, false ) &&
+			   !JKXLightVisible( sky, false, true, false, false ) &&
+			   JKXLightVisible( sky, false, false, false, true ) &&
+			   JKXClassifyLight( "textures/q3convert/sky_fixture/sun" ) == JKX_LIGHT_UNTAGGED,
+		   "parallel sky fill must use the surface light toggle independently of authored sun" );
 	const jkxLightGroup_t direct = JKXClassifyLight( "lights/jkx/test/jkx_live_direct" );
 	Check( direct == JKX_LIGHT_LIVE_DIRECT &&
 			   JKXClassifyLight( "lights/jkx/test/jkx_live_direct_extra" ) == JKX_LIGHT_UNTAGGED &&

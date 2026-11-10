@@ -894,6 +894,7 @@ static void TestBaseCoolantHurt( ) {
 	Check( !SameSkySurfaceFill( parallel[ 0 ], parallel[ 1 ] ), "authored sun must remain separate from sky fill" );
 	mapSettings_t skySettings  = settings;
 	skySettings.materialPrefix = "textures/q3convert/sky_fixture";
+	skySettings.surfaceLightPrefix = "lights/jkx/sky_fixture";
 	skySettings.suns		   = parallel;
 	skySettings.sunCount	   = 2;
 	testFile_t skyMap;
@@ -909,9 +910,8 @@ static void TestBaseCoolantHurt( ) {
 				   "\"name\" \"q3_sun_0\"\n\"parallel\" \"1\"\n\"texture\" \"textures/q3convert/sky_fixture/sun\"" ) !=
 				   NULL &&
 			   strstr( skyEntities, "\"name\" \"q3_sky_fill_17\"\n\"parallel\" \"1\"\n"
-									"\"texture\" \"textures/q3convert/sky_fixture/jkx_surface_light_sky\"" ) != NULL &&
-			   strstr( skyDecl, "textures/q3convert/sky_fixture/jkx_surface_light_sky\n{\nlightFalloffImage _white" ) !=
-				   NULL,
+									"\"texture\" \"lights/jkx/sky_fixture/jkx_surface_light_sky\"" ) != NULL &&
+			   strstr( skyDecl, "lights/jkx/sky_fixture/jkx_surface_light_sky\n{\nlightFalloffImage _white" ) != NULL,
 		   "parallel sky fill changed the sun contract or lost its surface-light filter identity" );
 	skyWork = 2;
 	Check( !BuildSkySurfaceFill( sky, skyWorld, 510, skyRgb, settings.geometry.limits, skyWork, duplicate ),
