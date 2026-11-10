@@ -24,6 +24,7 @@ MAX_BSP = 32 * 1024 * 1024
 CHAIR = "models/map_objects/imp_mine/turret_chair"
 PHASES = {
     "foundation": (
+        ("jk2-e11-effects", "def/jkx_e11_effects.def"),
         ("jk2-shuttle-guards", "def/jkx_shuttle_guards.def"),
         ("jk2-bridge-actors", "def/jkx_cinematic_actors.def"),
         ("jk2-cinematic2-actors", "def/jkx_cinematic2_actors.def"),
@@ -48,7 +49,6 @@ PHASES = {
         ("jk2-bryar-view", "def/jkx_bryar_view.def"),
         ("jk2-player-bryar", "def/jkx_player_bryar.def"),
         ("jk2-e11-view", "def/jkx_e11_view.def"),
-        ("jk2-e11-effects", "def/jkx_e11_effects.def"),
         ("jk2-player-e11", "def/jkx_e11_player.def"),
         ("jk2-reticles", "def/jkx_crosshairs.def"),
     ),

@@ -9052,6 +9052,8 @@ static void ExportJK2LabMiners( const char *base ) {
 	common->Warning( "q3Convert: lab miner overlay export failed" );
 }
 
+static void ExportJK2E11Effects( const char *base );
+
 static void ExportJK2ShuttleGuards( const char *base ) {
 	const char *mesh	 = "models/players/stormtrooper/model.glm";
 	const char *skin	 = "models/players/stormtrooper/model_default.skin";
@@ -9063,6 +9065,12 @@ static void ExportJK2ShuttleGuards( const char *base ) {
 		return;
 	}
 
+	if ( fileSystem->ReadFile( "def/jkx_e11_effects.def", NULL ) <= 0 ) {
+		ExportJK2E11Effects( base );
+		if ( fileSystem->ReadFile( "def/jkx_e11_effects.def", NULL ) <= 0 ) {
+			return;
+		}
+	}
 	idList<idStr> owned;
 	skeletalAttachment_t rifle = { "*r_hand", idStr( ), vec3_origin, ang_zero };
 	ExportSkeletal( base, mesh, skeleton, stem, NULL, NULL, skin, 0.0f, true, &owned, &rifle );
@@ -9117,10 +9125,10 @@ static void ExportJK2ShuttleGuards( const char *base ) {
 		"\"snd_pain_large\" \"jkx_shuttle_guard_pain75\"\n"
 		"\"snd_pain_huge\" \"jkx_shuttle_guard_pain100\"\n"
 		"\"snd_death\" \"jkx_shuttle_guard_death\"\n}\n"
-		"entityDef jkx_projectile_e11_guard\n{\n\"inherit\" \"projectile_blaster\"\n\"jkx_shield_reflectable\" \"1\"\n"
+		"entityDef jkx_projectile_e11_guard\n{\n\"inherit\" \"jkx_e11_bolt_projectile\"\n"
 		"\"jkx_death_only_player_impulse\" \"1\"\n"
 		"\"def_damage\" \"jkx_damage_e11_guard\"\n\"velocity\" \"1150 0 0\"\n"
-		"\"mins\" \"-1 -1 -1\"\n\"maxs\" \"1 1 1\"\n\"impact_gib\" \"0\"\n"
+		"\"impact_gib\" \"0\"\n"
 		"\"push\" \"300\"\n}\n"
 		"entityDef jkx_damage_e11_guard\n{\n\"inherit\" \"damage_blaster\"\n"
 		"\"damage\" \"12\"\n\"knockback\" \"0\"\n\"noDifficultyScale\" \"1\"\n\"noDynamicProtection\" \"1\"\n}\n";
@@ -11928,7 +11936,13 @@ static void ExportJK2E11Effects( const char *base ) {
 							  "\"layer1_extent\" \"16 -90 4.5\"\n\"layer1_color\" \"0.75 0.1 0.1 0.9\"\n"
 							  "\"layer1_material\" \"jkx/e11/glow\"\n"
 							  "\"layer2_sprite\" \"1\"\n\"layer2_extent\" \"-5 0 3.4\"\n"
-							  "\"layer2_color\" \"0.8 0.075 0.075 1\"\n\"layer2_material\" \"jkx/e11/glow\"\n}\n";
+							  "\"layer2_color\" \"0.8 0.075 0.075 1\"\n\"layer2_material\" \"jkx/e11/glow\"\n}\n"
+							  "entityDef jkx_e11_bolt_projectile\n{\n\"inherit\" \"projectile_blaster\"\n"
+							  "\"spawnclass\" \"idJKXBoltProjectile\"\n\"def_jkx_bolt\" \"jkx_bolt_e11\"\n"
+							  "\"fx_fly\" \"\"\n\"model\" \"\"\n"
+							  "\"mtr_light_shader\" \"lights/defaultPointLight\"\n\"light_radius\" \"96\"\n"
+							  "\"light_color\" \"0.75 0.1 0.1\"\n"
+							  "\"mins\" \"-1 -1 -1\"\n\"maxs\" \"1 1 1\"\n\"jkx_shield_reflectable\" \"1\"\n}\n";
 	int		   written		= 0;
 	for ( const char *image : images ) {
 		assetReference_t reference;
@@ -12030,14 +12044,9 @@ static void ExportJK2PlayerE11( const char *base ) {
 		"\"fx_muzzleflash\" \"effects/q3convert/jkx_e11_flash.fx\"\n"
 		"\"fx_altmuzzleflash\" \"effects/q3convert/jkx_e11_flash.fx\"\n"
 		"\"fx_muzzleflash_world\" \"\"\n\"fx_altmuzzleflash_world\" \"\"\n}\n"
-		"entityDef jkx_e11_player_projectile\n{\n\"inherit\" \"projectile_blaster\"\n"
-		"\"spawnclass\" \"idJKXBoltProjectile\"\n\"def_jkx_bolt\" \"jkx_bolt_e11\"\n"
-		"\"fx_fly\" \"\"\n\"model\" \"\"\n"
-		"\"mtr_light_shader\" \"lights/defaultPointLight\"\n\"light_radius\" \"96\"\n"
-		"\"light_color\" \"0.75 0.1 0.1\"\n"
+		"entityDef jkx_e11_player_projectile\n{\n\"inherit\" \"jkx_e11_bolt_projectile\"\n"
 		"\"def_damage\" \"jkx_damage_e11_player\"\n\"def_splash_damage\" \"\"\n"
-		"\"velocity\" \"2300 0 0\"\n\"fuse\" \"10\"\n\"snd_fly\" \"\"\n"
-		"\"mins\" \"-1 -1 -1\"\n\"maxs\" \"1 1 1\"\n\"jkx_shield_reflectable\" \"1\"\n}\n"
+		"\"velocity\" \"2300 0 0\"\n\"fuse\" \"10\"\n\"snd_fly\" \"\"\n}\n"
 		"entityDef jkx_damage_e11_player\n{\n\"inherit\" \"damage_blaster\"\n"
 		"\"damage\" \"20\"\n\"scaleEntityDamage\" \"1\"\n}\n";
 	if ( written == 4 && PublishGeneratedFile( outputs[ written ], sound, sizeof( sound ) - 1 ) ) {
