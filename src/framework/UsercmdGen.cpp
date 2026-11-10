@@ -195,7 +195,8 @@ typedef enum {
 
 	UB_FORCE_GRIP,
 	UB_FORCE_LIGHTNING,
-	UB_MAX_BUTTONS = UB_FORCE_LIGHTNING + 1
+	UB_FORCE,
+	UB_MAX_BUTTONS = UB_FORCE + 1
 } usercmdButton_t;
 
 typedef struct {
@@ -224,6 +225,7 @@ userCmdString_t userCmdStrings[] = {
 	{ "_weaponWheel", UB_WEAPONWHEEL },
 	{ "_quickChat", UB_QUICKCHAT },
 	{ "_use", UB_USE },
+	{ "_force", UB_FORCE },
 	{ "_forceGrip", UB_FORCE_GRIP },
 	{ "_forceLightning", UB_FORCE_LIGHTNING },
 	{ "_altattack", UB_ZOOM }, // the Awakening's name for zoom / alternate fire
@@ -1272,6 +1274,9 @@ void idUsercmdGenLocal::CmdButtons( void ) {
 	}
 	if ( ButtonState( UB_USE ) ) {
 		cmd.buttons |= BUTTON_USE;
+	}
+	if ( ButtonState( UB_FORCE ) ) {
+		cmd.buttons |= BUTTON_FORCE;
 	}
 	if ( ButtonState( UB_FORCE_GRIP ) ) {
 		cmd.buttons |= BUTTON_FORCE_GRIP;
