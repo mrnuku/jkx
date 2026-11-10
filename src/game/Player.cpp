@@ -2096,7 +2096,11 @@ void idPlayer::Init( void ) {
 	}
 
 	if ( !gameLocal.isMultiplayer ) {
-		if ( g_testDeath.GetBool() && skin ) {
+		if ( IsJK2ForceWorld( ) && spawnArgs.GetBool( "jkx_player_body" ) ) {
+			skin = NULL;
+			SetSkin( NULL );
+			renderEntity.shaderParms[ 6 ] = 0.0f;
+		} else if ( g_testDeath.GetBool( ) && skin ) {
 			SetSkin( skin );
 			renderEntity.shaderParms[6] = 0.0f;
 		} else if ( spawnArgs.GetString( "spawn_skin", NULL, &value ) ) {
@@ -5090,6 +5094,9 @@ void idPlayer::WeaponFireFeedback( const idDict *weaponDef ) {
 
 	// play the fire animation
 	pfl.weaponFired = true;
+	if ( IsJK2ForceWorld( ) && spawnArgs.GetBool( "jkx_player_body" ) ) {
+		spawnArgs.SetInt( "jkx_body_shot_time", gameLocal.time );
+	}
 
 	// Bias the intent direction more heavily due to firing
 	BiasIntentDir( viewAxis[0]*100.0f, 1.0f );
@@ -10675,7 +10682,85 @@ void idPlayer::AdjustSpeed( void ) {
 idPlayer::AdjustBodyAngles
 ==============
 */
+// Raven JK2 bg_panimate.cpp and cg_players.cpp, OpenJK 260c59c2907187af555a676fe0cc798893bf7757.
+const char *idPlayer::JKXBodyLegClip( ) const {
+	const bool moving  = physicsObj.GetLinearVelocity( ).ToVec2( ).LengthSqr( ) > 25.0f;
+	const bool running = ( usercmd.buttons & BUTTON_RUN ) != 0;
+	if ( !physicsObj.HasGroundContacts( ) ) {
+		return usercmd.forwardmove < 0 ? "BOTH_INAIRBACK1" : "BOTH_INAIR1";
+	}
+	if ( physicsObj.IsCrouching( ) ) {
+		if ( !moving ) {
+			return "BOTH_CROUCH1IDLE";
+		}
+		return usercmd.forwardmove < 0 ? "BOTH_CROUCH1WALKBACK" : "BOTH_CROUCH1WALK";
+	}
+	if ( !moving ) {
+		return "BOTH_STAND1";
+	}
+	if ( usercmd.forwardmove < 0 ) {
+		return running ? "BOTH_RUNBACK1" : "BOTH_WALKBACK1";
+	}
+	if ( usercmd.forwardmove == 0 && usercmd.rightmove != 0 ) {
+		if ( usercmd.rightmove < 0 ) {
+			return running ? "BOTH_RUNSTRAFE_LEFT1" : "BOTH_STRAFE_LEFT1";
+		}
+		return running ? "BOTH_RUNSTRAFE_RIGHT1" : "BOTH_STRAFE_RIGHT1";
+	}
+	return running ? "BOTH_RUN1" : "BOTH_WALK1";
+}
+
+void idPlayer::UpdateAnimState( ) {
+	if ( !IsJK2ForceWorld( ) || !spawnArgs.GetBool( "jkx_player_body" ) ) {
+		idActor::UpdateAnimState( );
+		return;
+	}
+	if ( health <= 0 ) {
+		if ( !spawnArgs.GetBool( "jkx_body_dead" ) ) {
+			animator.ClearAllAnims( gameLocal.time, 0 );
+			animator.PlayAnim( ANIMCHANNEL_ALL, animator.GetAnim( "BOTH_DEATH1" ), gameLocal.time, 100 );
+			spawnArgs.SetBool( "jkx_body_dead", true );
+		}
+		return;
+	}
+	spawnArgs.SetBool( "jkx_body_dead", false );
+	const int	shotTime = spawnArgs.GetInt( "jkx_body_shot_time", "-1000" );
+	const bool	armed	 = weaponEnabled && !hiddenWeapon && weapon && !spawnArgs.GetBool( "jkx_script_unarmed" );
+	const bool	firing	 = armed && gameLocal.time - shotTime < 300;
+	const bool	pistol	 = currentWeapon >= 0 && currentWeapon == SlotForWeapon( "weapon_jkx_bryar" );
+	const char *legs	 = JKXBodyLegClip( );
+	const char *torso	 = legs;
+	if ( armed ) {
+		torso = firing ? ( pistol ? "BOTH_ATTACK2" : "BOTH_ATTACK3" )
+					   : ( pistol ? "TORSO_WEAPONREADY2" : "TORSO_WEAPONREADY3" );
+	}
+	const int		  channels[] = { ANIMCHANNEL_LEGS, ANIMCHANNEL_TORSO };
+	const char *const clips[]	 = { legs, torso };
+	for ( int index = 0; index < 2; ++index ) {
+		const int  channel		= channels[ index ];
+		const bool torsoChannel = channel == ANIMCHANNEL_TORSO;
+		if ( torsoChannel && torsoAnim.Disabled( ) ) {
+			continue;
+		}
+		const int  animation = animator.GetAnim( clips[ index ] );
+		const bool newShot	 = torsoChannel && firing && shotTime != spawnArgs.GetInt( "jkx_body_pose_shot", "-1000" );
+		if ( animation != 0 && ( newShot || animator.CurrentAnim( channel )->AnimNum( ) != animation ) ) {
+			if ( torsoChannel && firing ) {
+				animator.PlayAnim( channel, animation, gameLocal.time, 0 );
+			} else {
+				animator.CycleAnim( channel, animation, gameLocal.time, 100 );
+			}
+		}
+	}
+	spawnArgs.SetInt( "jkx_body_pose_shot", shotTime );
+	spawnArgs.Set( "jkx_body_legs", legs );
+	spawnArgs.Set( "jkx_body_torso", torso );
+}
+
 void idPlayer::AdjustBodyAngles( void ) {
+	if ( IsJK2ForceWorld( ) && spawnArgs.GetBool( "jkx_player_body" ) ) {
+		return;
+	}
 	idMat3		lookAxis;
 	idMat3		legsAxis;
 	bool		blend;

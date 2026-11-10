@@ -12121,6 +12121,14 @@ static void ExportJK2KylePresentation( const char *base ) {
 					 hand.joint.c_str( ), double( hand.offset.x ), double( hand.offset.y ), double( hand.offset.z ),
 					 double( hand.angles.pitch ), double( hand.angles.yaw ), double( hand.angles.roll ) );
 	definition += handBinding;
+	definition +=
+		"entityDef jkx_player_kyle\n{\n\"inherit_presentation\" \"jkx_kyle_presentation\"\n"
+		"\"inherit\" \"jkx_player_bryar_e11\"\n\"jkx_player_body\" \"1\"\n"
+		"\"def_head\" \"\"\n\"override_head\" \"\"\n\"skin\" \"\"\n\"spawn_skin\" \"\"\n"
+		"\"ragdoll\" \"\"\n\"ik_numLegs\" \"0\"\n\"offsetModel\" \"0 0 24\"\n"
+		"\"joint_hips\" \"pelvis\"\n\"joint_chest\" \"thoracic\"\n\"joint_head\" \"cranium\"\n"
+		"\"joint_chestOffset\" \"thoracic\"\n\"joint_look_neck\" \"cervical\"\n\"joint_look_head\" \"cranium\"\n"
+		"\"joint_leftEye\" \"leye\"\n\"joint_rightEye\" \"reye\"\n\"sound_bone\" \"cranium\"\n}\n";
 	if ( success && PublishGeneratedFile( output, definition.c_str( ), definition.Length( ) ) ) {
 		common->Printf( "q3Convert: exported Kyle gameplay animation channels and retail right-hand tag\n" );
 		return;
