@@ -1876,7 +1876,14 @@ and a packed source-grid writer remain open.
   frames after restoration spent no energy, and a fresh press spent one.
   The save check selected the already collected rifle through the native
   script event to avoid the automated impulse sequence crossing the
-  load boundary. The held projectile presentation remains open.
+  load boundary. The E-11 now uses the retail core, glow and front-flash
+  images. The native flight representation uses the authored range
+  midpoints for two beam layers and a sprite, with a 75 ms length ramp.
+  The muzzle and flight lights use the same red hue. A sealed Release
+  fixture submitted two beams, one sprite and both light handles during
+  a shot and released them after impact. This check covers renderer
+  submissions. Matched visual captures and the other weapon and turret
+  bolt profiles remain open.
   The native offline ICARUS reader validates the retail 1.57 block format
   and reports literal script dependencies. Windows Release decoded all 177
   scripts under the two retail Kejim directories, totaling 3,044 blocks.
