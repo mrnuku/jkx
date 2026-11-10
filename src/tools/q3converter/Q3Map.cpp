@@ -1391,6 +1391,28 @@ bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, cons
 			}
 			continue;
 		}
+		if ( runner.shieldPickup != 0 ) {
+			out.Text( "{\n\"classname\" \"" );
+			out.Text( runner.shieldPickup == 25 ? "jkx_shield_small" : "jkx_shield_large" );
+			out.Text( "\"\n\"name\" \"q3_shield_pickup_" );
+			out.Integer( runner.sourceEntity );
+			out.Text( "\"\n\"q3_source_entity\" \"" );
+			out.Integer( runner.sourceEntity );
+			out.Text( "\"\n\"angle\" \"" );
+			out.Scalar( runner.actorYaw );
+			out.Text( "\"\n" );
+			if ( runner.targetName[ 0 ] != '\0' ) {
+				out.Text( "\"start_off\" \"1\"\n\"triggerFirst\" \"1\"\n\"jkx_show_on_release\" \"1\"\n"
+						  "\"jkx_source_targetname\" \"" );
+				out.Text( runner.targetName );
+				out.Text( "\"\n" );
+			}
+			out.VectorKey( "origin", runner.origin );
+			if ( !out.Text( "}\n" ) ) {
+				return false;
+			}
+			continue;
+		}
 		if ( runner.baseTripMine ) {
 			out.Text( "{\n\"classname\" \"jkx_base_tripmine\"\n\"name\" \"q3_tripmine_" );
 			out.Integer( runner.sourceEntity );

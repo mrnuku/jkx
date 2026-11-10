@@ -160,6 +160,7 @@ struct mapScriptRunner_t {
 	float			 scriptedModelBounds[ 2 ][ 3 ];
 	bool			 baseSecurityPanel;
 	bool			 baseTripMine;
+	int					 shieldPickup;
 	int				 securityKey;
 	bool			 securityKeyRelease;
 	bool			 hologram;

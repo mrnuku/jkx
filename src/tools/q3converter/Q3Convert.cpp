@@ -1558,6 +1558,8 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 	int					  coolantGuardCount				  = 0;
 	int					  cutterGuardCount				  = 0;
 	int					  baseSecurityCount		 = 0;
+	int					  shieldPickupCount				  = 0;
+	const bool			  haveShieldBundle		 = fileSystem->ReadFile( "def/jkx_shield_pickups.def", NULL ) > 0;
 	bool				  haveBaseTripMine		 = false;
 	bool				  checkedGuardAssets	 = false;
 	bool				  haveGuardAssets		 = false;
@@ -1611,6 +1613,8 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 		const bool			  delayedTarget = classname != NULL && entities.Equal( *classname, "target_delay" );
 		const bool			  relay			= activate || deactivate || counter || checkpoint || delayedTarget ||
 											  ( classname != NULL && entities.Equal( *classname, "target_relay" ) );
+		const bool smallShield			 = classname != NULL && entities.Equal( *classname, "item_shield_sm_instant" );
+		const bool largeShield			 = classname != NULL && entities.Equal( *classname, "item_shield_lrg_instant" );
 		const bool			  sourceBeam = classname != NULL && entities.Equal( *classname, "fx_target_beam" );
 		const bool refTag = classname != NULL && entities.Equal( *classname, "ref_tag" );
 		const entityString_t *pointName = entities.Find( index, "targetname" );
@@ -1755,9 +1759,9 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 			 !fieldRunner && !turretRunner && !podGuard && !coolantGuard && !catwalkGuard && !elevatorGuard &&
 			 !labMiner && !coolantHurt && !generatorHurt && !baseSecurityPanel && !baseSecurityOfficer && !emplaced &&
 			 !ceilingTurret && !refTag && !cameraTrackCorner && !lookPoint && !cockpitSpeaker &&
-			 cinematicAudio == NULL && !sourceBeam && !coolantSteam && !tubeBurst && tubeStage == 0 &&
-			 beamTrain == NULL && !mouseSpawner && !scriptedMover && !dangerBlock && !crystalMover && !crystalCutter &&
-			 !crystalPod && navGoalSize == 0 &&
+			 cinematicAudio == NULL && !sourceBeam && !smallShield && !largeShield && !coolantSteam && !tubeBurst &&
+			 tubeStage == 0 && beamTrain == NULL && !mouseSpawner && !scriptedMover && !dangerBlock && !crystalMover &&
+			 !crystalCutter && !crystalPod && navGoalSize == 0 &&
 			 ( classname == NULL || !entities.Equal( *classname, "target_scriptrunner" ) ) ) {
 			continue;
 		}
@@ -1789,6 +1793,21 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 			} else {
 				++deferred;
 			}
+			continue;
+		}
+		if ( smallShield || largeShield ) {
+			const int expectedFields =
+				2 + ( pointName != NULL ? 1 : 0 ) + ( entities.Find( index, "angle" ) != NULL ? 1 : 0 );
+			if ( !haveShieldBundle || entities.Find( index, "origin" ) == NULL ||
+				 entities.Entity( index )->pairCount != expectedFields ||
+				 !entities.Scalar( index, "angle", runner.actorYaw, found ) ) {
+				common->Warning( "q3Convert: deferred shield pickup %d (source fields or missing shield bundle)",
+								 index );
+				continue;
+			}
+			runner.shieldPickup = smallShield ? 25 : 50;
+			runners.entries.Append( runner );
+			++shieldPickupCount;
 			continue;
 		}
 		if ( generatorModel ) {
@@ -3847,7 +3866,7 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 						baseAmbushGuardCount - sentryCount - crystalGuardCount - fieldRunnerCount - turretRunnerCount -
 						podGuardCount - coolantGuardCount - cutterGuardCount - baseSecurityCount - fixedBeamCount -
 						mouseSpawnerCount - beamTrainCount - movingBeamCount - coolantSteamCount - tubeEffectCount -
-						elevatorGuardCount,
+						elevatorGuardCount - shieldPickupCount,
 					deferred );
 	common->Printf( "q3Convert: prepared %d native JK2 point relays, %d deferred\n", relayCount, deferredRelays );
 	common->Printf( "q3Convert: prepared %d native JK2 brush triggers\n", triggerCount );
@@ -3863,6 +3882,7 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 	common->Printf( "q3Convert: prepared %d native JK2 moving beam trains\n", beamTrainCount );
 	common->Printf( "q3Convert: prepared %d native JK2 moving beams\n", movingBeamCount );
 	common->Printf( "q3Convert: prepared %d native JK2 fixed beams\n", fixedBeamCount );
+	common->Printf( "q3Convert: prepared %d native JK2 shield pickups\n", shieldPickupCount );
 	common->Printf( "q3Convert: prepared %d native JK2 Base elevator guards\n", elevatorGuardCount );
 	common->Printf( "q3Convert: prepared %d native JK2 Base tube effects\n", tubeEffectCount );
 	common->Printf( "q3Convert: prepared %d native JK2 coolant steam emitters\n", coolantSteamCount );
@@ -7390,6 +7410,45 @@ static void ExportJK2BaseSecurity( const char *base ) {
 	common->Warning( "q3Convert: JK2 Base security bundle failed; incomplete owned outputs removed" );
 }
 
+static void ExportJK2ShieldPickups( const char *base ) {
+	const idStr definition = "def/jkx_shield_pickups.def";
+	const idStr sound	   = "sound/q3convert/jkx_shield_pickup.wav";
+	if ( fileSystem->ReadFile( definition, NULL ) >= 0 || fileSystem->ReadFile( definition + ".pending", NULL ) >= 0 ) {
+		common->Warning( "q3Convert: JK2 shield pickup bundle already exists" );
+		return;
+	}
+	idList<idStr>	 owned;
+	bool			 success = ExportStaticMd3( base, "models/items/psd_sm.md3", "jkx_shield_small", &owned ) &&
+							   ExportStaticMd3( base, "models/items/psd.md3", "jkx_shield_large", &owned );
+	assetSet_t		 assets;
+	assetReference_t source;
+	uint64_t		 outputBudget = 1024u * 1024u;
+	uint64_t		 workBudget	  = bspSettings_t( ).maximumReferences;
+	if ( success && OpenSources( base, assets ) &&
+		 ResolveIcarusSound( assets, "sound/player/pickupshield.mp3", source ) &&
+		 ExportResolvedSound( assets, source, sound, 1024u * 1024u, &outputBudget, &workBudget ) ) {
+		owned.Append( sound );
+	} else {
+		success = false;
+	}
+	static const char text[] =
+		"entityDef jkx_shield_small\n{\n\"spawnclass\" \"idItem\"\n\"model\" "
+		"\"models/q3convert/jkx_shield_small.lwo\"\n"
+		"\"inv_armor\" \"25\"\n\"inv_name\" \"#str_981112\"\n\"respawn\" \"0\"\n\"triggerbounds\" \"16 16 16\"\n"
+		"\"mins\" \"-8 -8 -4\"\n\"maxs\" \"8 8 16\"\n"
+		"\"snd_acquire\" \"sound/q3convert/jkx_shield_pickup\"\n}\n"
+		"entityDef jkx_shield_large\n{\n\"inherit\" \"jkx_shield_small\"\n"
+		"\"model\" \"models/q3convert/jkx_shield_large.lwo\"\n\"inv_armor\" \"50\"\n}\n";
+	if ( success && PublishGeneratedFile( definition, text, sizeof( text ) - 1 ) ) {
+		common->Printf( "q3Convert: exported JK2 shield pickups and acquisition cue\n" );
+		return;
+	}
+	for ( int i = owned.Num( ) - 1; i >= 0; --i ) {
+		fileSystem->RemoveFileChecked( owned[ i ] );
+	}
+	common->Warning( "q3Convert: JK2 shield pickup bundle failed" );
+}
+
 static void ExportJK2SentryModel( const char *base ) {
 	const char *const mesh	   = "models/players/sentry/model.glm";
 	const char *const skeleton = "models/players/sentry/sentry.gla";
@@ -8371,6 +8430,10 @@ void Convert_f( const idCmdArgs &args ) {
 		ExportJK2BaseCoolantSteam( args.Argv( 2 ) );
 		return;
 	}
+	if ( args.Argc( ) == 3 && idStr::Icmp( args.Argv( 1 ), "jk2-shield-pickups" ) == 0 ) {
+		ExportJK2ShieldPickups( args.Argv( 2 ) );
+		return;
+	}
 	if ( args.Argc( ) == 3 && idStr::Icmp( args.Argv( 1 ), "jk2-base-tripmine" ) == 0 ) {
 		ExportJK2BaseTripMine( args.Argv( 2 ) );
 		return;
@@ -8638,6 +8701,7 @@ void Convert_f( const idCmdArgs &args ) {
 		common->Printf( "q3Convert jk2-base-ceiling-turret <retail base directory>\n" );
 		common->Printf( "q3Convert jk2-sentry-model <retail base directory>\n" );
 		common->Printf( "q3Convert jk2-sentry-sounds <retail base directory>\n" );
+		common->Printf( "q3Convert jk2-shield-pickups <retail base directory>\n" );
 		common->Printf( "q3Convert jk2-base-tripmine <retail base directory>\n" );
 		common->Printf( "q3Convert jk2-base-tube-effects <retail base directory>\n" );
 		common->Printf( "q3Convert jk2-base-coolant-steam <retail base directory>\n" );

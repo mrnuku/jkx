@@ -2614,6 +2614,13 @@ area meshes are outside the current import path.
   After diagnostic placement at panel 195, normal Use changed door 456's
   lock from 2 to 0 using the collected key. The continuous return walk
   from the officer to the panel remains unverified.
+  Export `q3Convert jk2-shield-pickups <retail base directory>` before
+  converting either Kejim map. A Release fixture exported all nine
+  authored shield records with their original models and acquisition cue.
+  The isolated room verified +25 and +50 armor, the 100-point cap,
+  availability at full armor, and the release of Post shield 22 through
+  `spawn_radar_probes`. It used relocated items and diagnostic placement.
+  The shields beyond the Base elevator and held bacta remain unqualified.
   The converter also maps the pod encounter's `target_delay` (Base source
   38) to a native relay from `podenemies` to `trig_field2`. A Release fixture
   using the retail entity record confirmed a four-second activation delay
