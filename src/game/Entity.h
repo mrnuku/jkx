@@ -628,6 +628,7 @@ protected:
 	void					Event_ActivateTargets( idEntity *activator );
 	void Event_JKXUse( const char *target, const char *source );
 	void Event_JKXRemove( const char *target, const char *source );
+	void Event_JKXKill( const char *target, const char *source );
 	void Event_JKXSetActorUnsupported( const char *field, float value );
 	void Event_JKXObjective( const char *id, int action );
 	void Event_JKXLoopSound( const char *sample );
