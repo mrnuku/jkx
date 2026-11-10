@@ -1723,6 +1723,8 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 	const int attackKyleScript = 6;
 	bool	  warehouseAngerBound = false;
 	bool	  upperGuardBound	  = false;
+	bool	  towerOfficerBound	   = false;
+	bool	  towerTrooperBound	   = false;
 	bool	  boothPatrolBound	  = false;
 	bool	  rescueAttackBound	  = false;
 	bool	  rescueIgnoreBound	  = false;
@@ -1864,6 +1866,8 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 		const bool boothOfficer	  = index == 335 && classname != NULL && pointName != NULL &&
 									entities.Equal( *classname, "NPC_Imperial" ) &&
 									entities.Equal( *pointName, "patroling1" );
+		const bool towerWave  = pointName != NULL && entities.Equal( *pointName, "spawn_tower_troops1" ) &&
+								( index == 137 || index == 341 || index == 787 || index == 788 );
 		const bool upperGuard = stormtrooper && pointName != NULL && ( index == 337 || index == 793 || index == 794 ) &&
 								entities.Equal( *pointName, "spawn_upper_troops" );
 		const entityString_t   *npcDeathTarget = entities.Find( index, "NPC_target" );
@@ -1943,12 +1947,13 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 			 !cockpitKyle && !cinematic2Actor && !cinematic3Actor && !shuttleGuard && additionalKey == 0 &&
 			 !sourceGlass && !location && !baseTripMine && !baseAmbushGuard && !crystalGuard && !cutterGuard &&
 			 !sentry && !fieldRunner && !turretRunner && !podGuard && !coolantGuard && !catwalkGuard &&
-			 !elevatorGuard && deathDonor == NULL && !upperGuard && !warehouseGuard && !monitorGuard && !rescueGuard &&
-			 !boothPatrol && !boothOfficer && !labMiner && !coolantHurt && !generatorHurt && !baseSecurityPanel &&
-			 !baseSecurityOfficer && !emplaced && !ceilingTurret && !refTag && !cameraTrackCorner && !lookPoint &&
-			 !cockpitSpeaker && cinematicAudio == NULL && !sourceBeam && !exitField && !smallShield && !largeShield &&
-			 !bacta && !coolantSteam && !tubeBurst && tubeStage == 0 && beamTrain == NULL && !mouseSpawner &&
-			 !scriptedMover && !dangerBlock && !crystalMover && !crystalCutter && !crystalPod && navGoalSize == 0 &&
+			 !elevatorGuard && deathDonor == NULL && !towerWave && !upperGuard && !warehouseGuard && !monitorGuard &&
+			 !rescueGuard && !boothPatrol && !boothOfficer && !labMiner && !coolantHurt && !generatorHurt &&
+			 !baseSecurityPanel && !baseSecurityOfficer && !emplaced && !ceilingTurret && !refTag &&
+			 !cameraTrackCorner && !lookPoint && !cockpitSpeaker && cinematicAudio == NULL && !sourceBeam &&
+			 !exitField && !smallShield && !largeShield && !bacta && !coolantSteam && !tubeBurst && tubeStage == 0 &&
+			 beamTrain == NULL && !mouseSpawner && !scriptedMover && !dangerBlock && !crystalMover && !crystalCutter &&
+			 !crystalPod && navGoalSize == 0 &&
 			 ( classname == NULL || !entities.Equal( *classname, "target_scriptrunner" ) ) ) {
 			continue;
 		}
@@ -2330,8 +2335,8 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 			continue;
 		}
 		if ( shuttleGuard || baseAmbushGuard || crystalGuard || cutterGuard || fieldRunner || turretRunner ||
-			 podGuard || coolantGuard || catwalkGuard || elevatorGuard || deathDonor != NULL || upperGuard ||
-			 warehouseGuard || monitorGuard || rescueGuard || boothPatrol || boothOfficer || labMiner ) {
+			 podGuard || coolantGuard || catwalkGuard || elevatorGuard || deathDonor != NULL || towerWave ||
+			 upperGuard || warehouseGuard || monitorGuard || rescueGuard || boothPatrol || boothOfficer || labMiner ) {
 			if ( !checkedGuardAssets ) {
 				haveGuardAssets	   = fileSystem->ReadFile( "def/jkx_shuttle_guards.def", NULL ) > 0 &&
 									 fileSystem->ReadFile( "models/q3convert/jkx_stormtrooper.md5mesh", NULL ) > 0;
@@ -2541,6 +2546,67 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 							   sizeof( runner.actorSpawnDef ) );
 				runner.actorSpawnOnStart = source.target[ 0 ] == '\0';
 				runner.actorSpawnCombat	 = true;
+				runners.entries.Append( runner );
+				continue;
+			}
+			if ( towerWave ) {
+				const bool	officer	  = index == 137;
+				const float expectedX = officer ? 528.0f : 223.0f;
+				const float expectedY =
+					officer ? 196.0f : ( index == 341 ? 268.0f : ( index == 787 ? 148.0f : 212.0f ) );
+				const float expectedYaw		 = officer ? 200.0f : 90.0f;
+				const char *spawnScript		 = officer ? "stand_shoot_silent" : "generic_go2_silent";
+				const char *secondGoal		 = index == 788 ? "investigate_bigdoor2" : "investigate_bigdoor";
+				const int	waitMilliseconds = index == 787 ? 2000 : ( index == 788 ? 1000 : 0 );
+				float		wait			 = 0.0f;
+				if ( !haveGuardAssets || classname == NULL ||
+					 !entities.Equal( *classname, officer ? "NPC_Imperial" : "NPC_Stormtrooper" ) ||
+					 flags != ( officer ? 1 : 0 ) || count != 1 || runner.wait != 0 || runner.delay != 0 ||
+					 callback[ 0 ] != '\0' || runner.scriptTargetName[ 0 ] != '\0' ||
+					 entities.Entity( index )->pairCount != ( officer ? 7 : 8 ) || runner.origin[ 0 ] != expectedX ||
+					 runner.origin[ 1 ] != expectedY || runner.origin[ 2 ] != 24.0f ||
+					 !entities.Scalar( index, "angle", runner.actorYaw, found ) || !found ||
+					 runner.actorYaw != expectedYaw ||
+					 !MatchPostDeathDonorField( entities, index, "spawnscript", spawnScript, true ) ||
+					 !MatchPostDeathDonorField( entities, index, "message", officer ? "goodie" : "" ) ||
+					 !MatchPostDeathDonorField( entities, index, "parm1", officer ? "" : "st_patrol12" ) ||
+					 !MatchPostDeathDonorField( entities, index, "parm2", officer ? "" : secondGoal ) ||
+					 !entities.Scalar( index, "parm3", wait, found ) || found == officer ||
+					 ( !officer && wait != float( waitMilliseconds ) ) ) {
+					common->Warning(
+						"q3Convert: cannot export Post tower reinforcement %d (source contract or guard assets)",
+						index );
+					return false;
+				}
+				if ( officer &&
+					 ( fileSystem->ReadFile( "def/jkx_post_booth.def", NULL ) <= 0 ||
+					   fileSystem->ReadFile( "def/jkx_base_security.def", NULL ) <= 0 ||
+					   fileSystem->ReadFile( "models/q3convert/jkx_base_security_officer.md5mesh", NULL ) <= 0 ) ) {
+					common->Warning(
+						"q3Convert: Post tower reinforcement 137 needs the E-11 officer and supply key bundle" );
+					return false;
+				}
+				const char *stem  = officer ? "post_tower_wave_officer" : "post_tower_wave_trooper";
+				bool	   &bound = officer ? towerOfficerBound : towerTrooperBound;
+				idStr::snPrintf( runner.sourceScript, sizeof( runner.sourceScript ), "scripts/kejim_post/%s.ibi",
+								 spawnScript );
+				if ( !BindEncounterActorScript( assets, runner.sourceScript, stem, bound, bytes, translated, work,
+												runners ) ) {
+					return false;
+				}
+				idStr::snPrintf( runner.actorSpawnFunction, sizeof( runner.actorSpawnFunction ), "jkx_icarus_%s",
+								 stem );
+				// The same retail officer archetype already drops the supply key in the booth encounter.
+				idStr::Copynz( runner.actorSpawnDef, officer ? "jkx_post_booth_officer" : "jkx_stormtrooper",
+							   sizeof( runner.actorSpawnDef ) );
+				if ( !officer ) {
+					idStr::Copynz( runner.actorNavParameter, "st_patrol12", sizeof( runner.actorNavParameter ) );
+					idStr::Copynz( runner.actorSecondNavParameter, secondGoal,
+								   sizeof( runner.actorSecondNavParameter ) );
+					runner.numericParmCount	 = 3;
+					runner.numericParms[ 2 ] = waitMilliseconds;
+				}
+				runner.actorSpawnCombat = true;
 				runners.entries.Append( runner );
 				continue;
 			}
