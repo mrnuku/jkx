@@ -3085,7 +3085,7 @@ area meshes are outside the current import path.
   light at the same origin and intensity changed the atlas. The retail
   gameplay toggle also passed with that same rebuilt renderer DLL. Earlier
   client-only builds had loaded a stale DLL, which admitted the direct light
-  into the capture. A retail full-map bake, recipe generation, visual
+  into the capture. A retail full-map bake, matched visual
   comparison and the Bespin performance target remain open.
   `q3Convert surface-refresh` regenerates world projectors and attenuation
   textures by BSP surface ID in a separate candidate namespace. A Release
@@ -3151,6 +3151,17 @@ area meshes are outside the current import path.
   Both full export and surface refresh rejected the empty-area Kejim Post
   PROC before writing outputs. A matching populated inline PROC passed
   surface refresh and trimmed 103 of 403 projectors.
+  `tools/tests/jkx_area_sweep.py` prepares a single-load rotating camera
+  CFG and summarizes the engine timing traces. The manifest records
+  `map`, `area_count`, `proc_sha256`, and one `{area, eye, angles}` view
+  for each native area. Use `--proc` with `--write-cfg` to prepare the CFG
+  in the isolated profile, then use `--read-log` with the same manifest and
+  PROC to read the results. The driver checks the observed area, camera
+  position, rotation, and consecutive timing samples. An area 11 Release
+  smoke collected 40 consecutive frames and reported 34 visible lights
+  before rotation. This uses internal CPU timing with renderer metrics
+  enabled. The rebuilt 15-area pose manifest, complete windowed baseline,
+  external PresentMon timing and GPU-active measurements remain open.
   See [retained-light evidence](q3-converter-retained-lights.md).
   Stage-less authored sky cubes now export through bounded JPEG/TGA decoding to
   native Q4 camera cubemaps, with face provenance and explicit fallback/failure
