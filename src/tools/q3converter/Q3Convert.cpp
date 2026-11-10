@@ -13562,7 +13562,7 @@ static void ExportJK2PlayerBryar( const char *base ) {
 		"\"fx_muzzleflash\" \"effects/q3convert/jkx_bryar_flash.fx\"\n"
 		"\"fx_altmuzzleflash\" \"effects/q3convert/jkx_bryar_altflash.fx\"\n"
 		"\"fx_muzzleflash_world\" \"\"\n\"fx_altmuzzleflash_world\" \"\"\n}\n"
-		"entityDef jkx_bryar_player_projectile\n{\n\"inherit\" \"projectile_blaster\"\n"
+		"entityDef jkx_bryar_player_projectile\n{\n\"jkx_corpse_impacts\" \"1\"\n\"inherit\" \"projectile_blaster\"\n"
 		"\"spawnclass\" \"idJKXBoltProjectile\"\n\"def_jkx_bolt\" \"jkx_bolt_bryar\"\n"
 		"\"def_damage\" \"jkx_damage_bryar_player\"\n\"def_splash_damage\" \"\"\n"
 		"\"velocity\" \"1800 0 0\"\n\"fuse\" \"10\"\n\"snd_fly\" \"\"\n"
@@ -13583,7 +13583,7 @@ static void ExportJK2PlayerBryar( const char *base ) {
 		"\"layer3_material\" \"jkx/bryar/bolt_glow\"\n"
 		"\"layer4_sprite\" \"1\"\n\"layer4_extent\" \"-8 0 13.4\"\n"
 		"\"layer4_color\" \"0.45 0.35 0.05 1\"\n\"layer4_material\" \"jkx/bryar/bolt_glow\"\n}\n"
-		"entityDef jkx_damage_bryar_player\n{\n\"inherit\" \"damage_blaster\"\n\"damage\" "
+		"entityDef jkx_damage_bryar_player\n{\n\"jkx_impact_push\" \"300\"\n\"inherit\" \"damage_blaster\"\n\"damage\" "
 		"\"14\"\n\"scaleEntityDamage\" \"1\"\n}\n";
 	const char *const effectNames[]	 = { "flash", "altflash", "impact" };
 	const char *const effectImages[] = { "front", "side", "blob" };
@@ -14024,7 +14024,7 @@ static void ExportJK2PlayerE11( const char *base ) {
 	static const char definition[] =
 		"entityDef jkx_player_bryar_e11\n{\n\"inherit\" \"jkx_player_bryar\"\n"
 		"\"def_weapon1\" \"weapon_jkx_e11\"\n}\n"
-		"entityDef jkx_item_e11\n{\n\"spawnclass\" \"idMoveableItem\"\n"
+		"entityDef jkx_item_e11\n{\n\"jkx_weapon_physics\" \"1\"\n\"spawnclass\" \"idMoveableItem\"\n"
 		"\"model\" \"models/q3convert/jkx_e11_pickup.lwo\"\n"
 		"\"inv_weapon\" \"weapon_jkx_e11\"\n\"inv_ammo_blaster\" \"15\"\n"
 		"\"inv_name\" \"#str_107400\"\n\"snd_acquire\" \"jkx_e11_player_pickup\"\n"
@@ -14047,10 +14047,11 @@ static void ExportJK2PlayerE11( const char *base ) {
 		"\"fx_muzzleflash\" \"effects/q3convert/jkx_e11_flash.fx\"\n"
 		"\"fx_altmuzzleflash\" \"effects/q3convert/jkx_e11_flash.fx\"\n"
 		"\"fx_muzzleflash_world\" \"\"\n\"fx_altmuzzleflash_world\" \"\"\n}\n"
-		"entityDef jkx_e11_player_projectile\n{\n\"inherit\" \"jkx_e11_bolt_projectile\"\n"
+		"entityDef jkx_e11_player_projectile\n{\n\"jkx_corpse_impacts\" \"1\"\n\"inherit\" "
+		"\"jkx_e11_bolt_projectile\"\n"
 		"\"def_damage\" \"jkx_damage_e11_player\"\n\"def_splash_damage\" \"\"\n"
 		"\"velocity\" \"2300 0 0\"\n\"fuse\" \"10\"\n\"snd_fly\" \"\"\n}\n"
-		"entityDef jkx_damage_e11_player\n{\n\"inherit\" \"damage_blaster\"\n"
+		"entityDef jkx_damage_e11_player\n{\n\"jkx_impact_push\" \"300\"\n\"inherit\" \"damage_blaster\"\n"
 		"\"damage\" \"20\"\n\"scaleEntityDamage\" \"1\"\n}\n";
 	if ( written == 4 && PublishGeneratedFile( outputs[ written ], sound, sizeof( sound ) - 1 ) ) {
 		++written;

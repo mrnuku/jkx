@@ -836,7 +836,12 @@ public:	// common physics interface
 	float					GetMass( int id = -1 ) const;
 
 	//MCG: added SetImpulseThreshold
-	void					SetImpulseThreshold( float newIT ) { impulseThreshold = newIT; };
+	void					SetImpulseThreshold( float newIT ) { impulseThreshold = newIT;
+	};
+
+	float GetImpulseThreshold( ) const {
+		return impulseThreshold;
+	}
 
 	void					SetContents( int contents, int id = -1 );
 	int						GetContents( int id = -1 ) const;

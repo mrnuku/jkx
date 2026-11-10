@@ -4446,7 +4446,30 @@ idEntity::ApplyImpulse
 ============
 */
 void idEntity::ApplyImpulse( idEntity* ent, int id, const idVec3& point, const idVec3& dir, const idDict* damageDef ) {
-	ApplyImpulse( ent, id, point, dir * damageDef->GetFloat("push", "5000") );
+	if ( damageDef->FindKey( "jkx_impact_push" ) != NULL && gameLocal.world != NULL && !gameLocal.isMultiplayer &&
+		 idStr::Icmp( gameLocal.world->spawnArgs.GetString( "jkx_title" ), "jk2" ) == 0 ) {
+		idPhysics *physics		 = GetPhysics( );
+		const bool corpse		 = health <= 0 && physics->IsType( idPhysics_AF::GetClassType( ) );
+		const bool droppedWeapon = spawnArgs.GetBool( "dropped" ) && spawnArgs.GetBool( "jkx_weapon_physics" ) &&
+								   physics->IsType( idPhysics_RigidBody::GetClassType( ) );
+		if ( corpse || droppedWeapon ) {
+			const float push = damageDef->GetFloat( "jkx_impact_push" );
+			if ( !( push > 0.0f && push <= 1000000.0f ) ) {
+				return;
+			}
+			if ( corpse ) {
+				idPhysics_AF *articulated = static_cast<idPhysics_AF *>( physics );
+				const float	  threshold	  = articulated->GetImpulseThreshold( );
+				articulated->SetImpulseThreshold( 0.0f );
+				ApplyImpulse( ent, id, point, dir * push );
+				articulated->SetImpulseThreshold( threshold );
+			} else {
+				ApplyImpulse( ent, id, point, dir * push );
+			}
+			return;
+		}
+	}
+	ApplyImpulse( ent, id, point, dir * damageDef->GetFloat( "push", "5000" ) );
 }
 // RAVEN END
 
