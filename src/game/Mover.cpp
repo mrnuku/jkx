@@ -66,6 +66,7 @@ const idEventDef EV_DecelTime( "decelTime", "f" );
 const idEventDef EV_MoveTo( "moveTo", "e" );
 const idEventDef EV_MoveToPos( "moveToPos", "v" );
 const idEventDef EV_JKXMoveToTag( "jkxMoveToTag", "sf", 'd' );
+const idEventDef		EV_JKXRotateMover( "jkxRotateMover", "vf", 'd' );
 const idEventDef		EV_JKXSetMoverZOffset( "jkxSetMoverZOffset", "f", 'd' );
 const idEventDef		EV_JKXMoveToTagZeroAngles( "jkxMoveToTagZeroAngles", "sf", 'd' );
 static const idEventDef EV_JKXStartRoff( "jkxStartRoff", "d", 'd' );
@@ -128,6 +129,7 @@ CLASS_DECLARATION( idEntity, idMover )
 	EVENT( EV_JKXStartRoff, idMover::Event_JKXStartRoff )
 	EVENT( EV_JKXRoffStatus, idMover::Event_JKXRoffStatus )
 	EVENT( EV_JKXMoveToTagParameter, idMover::Event_JKXMoveToTagParameter )
+	EVENT( EV_JKXRotateMover, idMover::Event_JKXRotateMover )
 	EVENT( EV_Move,					idMover::Event_MoveDir )
 	EVENT( EV_MoveAccelerateTo,		idMover::Event_MoveAccelerateTo )
 	EVENT( EV_MoveDecelerateTo,		idMover::Event_MoveDecelerateTo )
@@ -1541,6 +1543,25 @@ void idMover::Event_JKXSetMoverZOffset( float offset ) {
 	}
 	Event_SetMoveTime( Max( seconds, 0.001f ) );
 	MoveToPos( destination );
+	idThread::ReturnInt( 1 );
+}
+
+void idMover::Event_JKXRotateMover( const idVec3 &milliDegrees, float seconds ) {
+	if ( gameLocal.world == NULL || gameLocal.isMultiplayer ||
+		 idStr::Icmp( gameLocal.world->spawnArgs.GetString( "jkx_title" ), "jk2" ) != 0 ||
+		 !spawnArgs.GetBool( "jkx_scripted_mover" ) || !( seconds >= 0.0f && seconds <= 600.0f ) ) {
+		gameLocal.Warning( "JKX rotation is invalid on '%s'", GetName( ) );
+		idThread::ReturnInt( 0 );
+		return;
+	}
+	idAngles current;
+	physicsObj.GetLocalAngles( current );
+	const idAngles target( milliDegrees.x / 1000.0f, milliDegrees.y / 1000.0f, milliDegrees.z / 1000.0f );
+	idAngles	   delta = target - current;
+	delta.Normalize180( );
+	dest_angles = current + delta;
+	Event_SetMoveTime( Max( seconds, 0.001f ) );
+	BeginRotation( idThread::CurrentThread( ), true );
 	idThread::ReturnInt( 1 );
 }
 

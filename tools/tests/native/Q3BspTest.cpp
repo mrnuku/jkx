@@ -4707,6 +4707,31 @@ static void TestIcarusRoff( ) {
 		   "ICARUS accepted an unsupported ROFF dependency" );
 }
 
+static void TestIcarusLiteralRotation( ) {
+	unsigned char bytes[ 128 ] = { 'I', 'B', 'I', 0, 0xc3, 0xf5, 0xc8, 0x3f };
+	const int	  marker	   = AddIcarusLoopFixtureBlock( bytes, 8, 22, 5 );
+	int			  offset	   = AddIcarusLoopFixtureNumber( bytes, marker, 14.0f );
+	PutInt( bytes + marker, 14 );
+	offset		   = AddIcarusLoopFixtureNumber( bytes, offset, 0.0f );
+	offset		   = AddIcarusLoopFixtureNumber( bytes, offset, 0.0f );
+	const int roll = offset;
+	offset		   = AddIcarusLoopFixtureNumber( bytes, offset, -90.0f );
+	offset		   = AddIcarusLoopFixtureNumber( bytes, offset, 500.0f );
+	icarusView_t		view;
+	icarusTranslation_t result;
+	testFile_t			file;
+	Check( view.Open( bytes, offset ) && WriteIcarusScript( view, "literal_rotation", &file, result ),
+		   "literal rotation translates" );
+	file.bytes.Append( 0 );
+	Check( strstr( reinterpret_cast<const char *>( file.bytes.Ptr( ) ),
+				   "owner.jkxRotateMover( '0 0 -90000', 0.500 )" ) != NULL,
+		   "literal rotation preserves source axis, sign and duration" );
+	AddIcarusLoopFixtureNumber( bytes, roll, -3601.0f );
+	Check( view.Open( bytes, offset ) && !WriteIcarusScript( view, "literal_rotation", NULL, result ) &&
+			   result.offset == 8 && result.opcode == 22,
+		   "out-of-bounds rotation is rejected with its source offset" );
+}
+
 static void TestIcarusLiteralMoverZOffset( ) {
 	unsigned char bytes[ 128 ] = { 'I', 'B', 'I', 0, 0xc3, 0xf5, 0xc8, 0x3f };
 	int			  offset	   = AddIcarusLoopFixtureBlock( bytes, 8, 26, 2 );
@@ -5121,6 +5146,7 @@ int main( int argc, char **argv ) {
 	TestIcarusCinematicHandProps( );
 	TestIcarusRoff( );
 	TestIcarusLiteralMoverZOffset( );
+	TestIcarusLiteralRotation( );
 	TestIcarusView( );
 	TestIcarusUseScriptSwitch( );
 	TestIcarusPresentationInsert( );
