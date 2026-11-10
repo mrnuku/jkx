@@ -2641,6 +2641,7 @@ idAI::ClearEnemy
 =====================
 */
 void idAI::ClearEnemy( bool dead ) {
+	spawnArgs.Delete( "jkx_locked_enemy" );
 	// Dont bother if we dont have an enemy
 	if ( !enemy.ent ) {
 		return;
@@ -2877,7 +2878,7 @@ rvSpawner* idAI::GetSpawner ( void ) {
 idAI::SetEnemy
 =====================
 */
-bool idAI::SetEnemy( idEntity *newEnemy ) {
+bool idAI::SetEnemy( idEntity *newEnemy, bool authored ) {
 	idEntity*	oldEnemy;
 
 	// Look for obvious early out
@@ -2888,6 +2889,13 @@ bool idAI::SetEnemy( idEntity *newEnemy ) {
 	// Cant set enemy if dead
 	if ( aifl.dead ) {
 		ClearEnemy ( false );
+		return false;
+	}
+
+	// Keep an authored target against autonomous replacement while it remains valid.
+	const idEntity *currentEnemy = enemy.ent.GetEntity( );
+	if ( !authored && newEnemy != NULL && currentEnemy != NULL && currentEnemy->health > 0 &&
+		 !currentEnemy->fl.notarget && spawnArgs.GetBool( "jkx_locked_enemy" ) ) {
 		return false;
 	}
 
@@ -5082,8 +5090,7 @@ bool idAI::CheckForCloserEnemy ( void ) {
 		// Are they closer than the enemy we are fighting?
 		if ( newDist < enemy.range ) {
 			//new enemy is closer than current one, take them!
-			SetEnemy( newEnemy );
-			return true;
+			return SetEnemy( newEnemy );
 		}
 	}
 
@@ -5099,8 +5106,7 @@ bool idAI::CheckForCloserEnemy ( void ) {
 		return false;
 	}
 
-	SetEnemy( newEnemy );
-	return true;
+	return SetEnemy( newEnemy );
 }
 
 /*
@@ -5162,11 +5168,7 @@ bool idAI::CheckForReplaceEnemy ( idEntity* replacement ) {
 	}
 	
 	// Replace enemy?
-	if ( replace ) {
-		SetEnemy ( replacement );
-	}
-	
-	return replace;
+	return replace && SetEnemy( replacement );
 }
 
 /*

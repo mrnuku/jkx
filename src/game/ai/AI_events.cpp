@@ -1169,7 +1169,7 @@ void idAI::Event_JKXSetEnemy( const char *target ) {
 	}
 	idEntity *destination = FindJKXActorTarget( target );
 	if ( destination == NULL || destination == this || !destination->IsType( idActor::Type ) ||
-		 destination->health <= 0 || destination->fl.notarget || !SetEnemy( destination ) ) {
+		 destination->health <= 0 || destination->fl.notarget || !SetEnemy( destination, true ) ) {
 		gameLocal.Warning( "JKX_ENEMY_INVALID on '%s' (target '%s')", GetName( ), target );
 		idThread::ReturnInt( 0 );
 		return;
@@ -1416,6 +1416,10 @@ void idAI::Event_JKXSetActor( const char *field, float value ) {
 			spawnArgs.SetBool( "jkx_face_move_direction", enabled );
 		} else if ( idStr::Icmp( field, "SET_DONTFIRE" ) == 0 ) {
 			spawnArgs.SetBool( "jkx_no_ranged_fire", enabled );
+		} else if ( idStr::Icmp( field, "SET_LOCKED_ENEMY" ) == 0 ) {
+			spawnArgs.SetBool( "jkx_locked_enemy", enabled );
+		} else if ( idStr::Icmp( field, "SET_NOTARGET" ) == 0 ) {
+			fl.notarget = enabled;
 		} else if ( idStr::Icmp( field, "SET_DONT_FLEE" ) == 0 ) {
 			spawnArgs.SetBool( "jkx_no_flee", enabled );
 			ForceTacticalUpdate( );

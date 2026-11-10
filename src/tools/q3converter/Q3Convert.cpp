@@ -1646,6 +1646,8 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 	const int attackKyleScript = 6;
 	bool	  warehouseAngerBound = false;
 	bool	  boothPatrolBound	  = false;
+	bool	  rescueAttackBound	  = false;
+	bool	  rescueIgnoreBound	  = false;
 	bool	  boothOfficerBound	  = false;
 	bool	  boothAngerBound	  = false;
 	for ( int index = 0; index < entities.Count( ); ++index ) {
@@ -1775,6 +1777,9 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 		const bool warehouseGuard = stormtrooper && pointName != NULL &&
 									( index == 325 || index == 814 || index == 815 ) &&
 									entities.Equal( *pointName, "spawn_warehouse_troop" );
+		const bool rescueGuard	  = stormtrooper && pointName != NULL &&
+									( index == 299 || index == 864 || index == 949 ) &&
+									entities.Equal( *pointName, "spawn_jan_troops" );
 		const bool monitorOfficer = index == 1739 && classname != NULL && entities.Equal( *classname, "NPC_Imperial" );
 		const bool monitorGuard =
 			pointName != NULL && entities.Equal( *pointName, "spawn_monitor_troops" ) &&
@@ -1843,8 +1848,8 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 			 !cockpitKyle && !cinematic2Actor && !cinematic3Actor && !shuttleGuard && additionalKey == 0 &&
 			 !sourceGlass && !location && !baseTripMine && !baseAmbushGuard && !crystalGuard && !cutterGuard &&
 			 !sentry && !fieldRunner && !turretRunner && !podGuard && !coolantGuard && !catwalkGuard &&
-			 !elevatorGuard && !warehouseGuard && !monitorGuard && !boothPatrol && !boothOfficer && !labMiner &&
-			 !coolantHurt && !generatorHurt && !baseSecurityPanel && !baseSecurityOfficer && !emplaced &&
+			 !elevatorGuard && !warehouseGuard && !monitorGuard && !rescueGuard && !boothPatrol && !boothOfficer &&
+			 !labMiner && !coolantHurt && !generatorHurt && !baseSecurityPanel && !baseSecurityOfficer && !emplaced &&
 			 !ceilingTurret && !refTag && !cameraTrackCorner && !lookPoint && !cockpitSpeaker &&
 			 cinematicAudio == NULL && !sourceBeam && !exitField && !smallShield && !largeShield && !bacta &&
 			 !coolantSteam && !tubeBurst && tubeStage == 0 && beamTrain == NULL && !mouseSpawner && !scriptedMover &&
@@ -2231,7 +2236,7 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 		}
 		if ( shuttleGuard || baseAmbushGuard || crystalGuard || cutterGuard || fieldRunner || turretRunner ||
 			 podGuard || coolantGuard || catwalkGuard || elevatorGuard || warehouseGuard || monitorGuard ||
-			 boothPatrol || boothOfficer || labMiner ) {
+			 rescueGuard || boothPatrol || boothOfficer || labMiner ) {
 			if ( !checkedGuardAssets ) {
 				haveGuardAssets	   = fileSystem->ReadFile( "def/jkx_shuttle_guards.def", NULL ) > 0 &&
 									 fileSystem->ReadFile( "models/q3convert/jkx_stormtrooper.md5mesh", NULL ) > 0;
@@ -2298,6 +2303,48 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 				idStr::Copynz( runner.actorAngerFunction, "jkx_icarus_post_booth_anger",
 							   sizeof( runner.actorAngerFunction ) );
 				idStr::Copynz( runner.actorSpawnDef, "jkx_stormtrooper", sizeof( runner.actorSpawnDef ) );
+				runner.actorSpawnCombat = true;
+				runners.entries.Append( runner );
+				continue;
+			}
+			if ( rescueGuard ) {
+				if ( !haveGuardAssets ) {
+					common->Warning( "q3Convert: deferred Post rescue guard %d (missing guard assets)", index );
+					continue;
+				}
+				const bool			  ignored	  = index == 949;
+				const char			 *script	  = ignored ? "kejim_post/spawn_ignore_me" : "kejim_post/spawn_st_jan";
+				const entityString_t *spawn		  = entities.Find( index, "spawnscript" );
+				const entityString_t *deathTarget = entities.Find( index, "NPC_target" );
+				const float			  expectedX	  = ignored ? 2836.0f : ( index == 299 ? 2996.0f : 3004.0f );
+				const float			  expectedY	  = ignored ? -364.0f : ( index == 299 ? -348.0f : -580.0f );
+				if ( flags != 0 || runner.wait != 0 || runner.delay != 0 || count != 1 || callback[ 0 ] != '\0' ||
+					 entities.Entity( index )->pairCount != 6 || spawn == NULL || !entities.Equal( *spawn, script ) ||
+					 runner.origin[ 0 ] != expectedX || runner.origin[ 1 ] != expectedY ||
+					 runner.origin[ 2 ] != -608.0f || !entities.Scalar( index, "angle", runner.actorYaw, found ) ||
+					 !found || runner.actorYaw != 225.0f ||
+					 ( ignored ? guardTarget == NULL || !entities.Equal( *guardTarget, "troop_death1" ) ||
+									 deathTarget != NULL
+							   : guardTarget != NULL || deathTarget == NULL ||
+									 !entities.Equal( *deathTarget, "jan_st_counter" ) ) ) {
+					common->Warning( "q3Convert: cannot export Post rescue guard %d (source contract)", index );
+					return false;
+				}
+				const char *path =
+					ignored ? "scripts/kejim_post/spawn_ignore_me.ibi" : "scripts/kejim_post/spawn_st_jan.ibi";
+				const char *stem  = ignored ? "post_rescue_ignore" : "post_rescue_attack";
+				bool	   &bound = ignored ? rescueIgnoreBound : rescueAttackBound;
+				if ( !BindEncounterActorScript( assets, path, stem, bound, bytes, translated, work, runners ) ) {
+					return false;
+				}
+				if ( ignored ) {
+					idStr::Copynz( runner.scriptTargetName, "troop_death1", sizeof( runner.scriptTargetName ) );
+				}
+				// jan_st_counter is absent in the installed retail Post entity lump.
+				idStr::Copynz( runner.actorSpawnDef, "jkx_stormtrooper", sizeof( runner.actorSpawnDef ) );
+				idStr::Copynz( runner.sourceScript, path, sizeof( runner.sourceScript ) );
+				idStr::snPrintf( runner.actorSpawnFunction, sizeof( runner.actorSpawnFunction ), "jkx_icarus_%s",
+								 stem );
 				runner.actorSpawnCombat = true;
 				runners.entries.Append( runner );
 				continue;

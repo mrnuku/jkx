@@ -766,7 +766,7 @@ protected:
 public:
 
 	// enemy managment
-	bool					SetEnemy						( idEntity *newEnemy );
+	bool SetEnemy( idEntity *newEnemy, bool authored = false );
 	void					ClearEnemy						( bool dead = false );
 
 	void					UpdateEnemy						( void );

@@ -3149,11 +3149,12 @@ and a packed source-grid writer remain open.
   and clear their routing state before scripted removal. This covers
   routing and keeps the brushes non-solid to the player. Raven's direct
   NPC bot-clip traces remain a separate parity gap. A sealed Release
-  fixture verified the initial route and its closure on toggle, then
-  timed out before confirming reopening. Jan's self-targeted
+  fixture verified that the route starts open, closes on toggle and
+  reopens on removal. Jan's self-targeted
   goal now stops the current movement and completes immediately. A
   regular waypoint keeps precedence, and checking the self goal later
-  leaves any newer move intact.
+  leaves any newer move intact. A Release movement fixture verified
+  the stop and the subsequent move through arrival.
   The monitor-room spawn target now exports seven Stormtroopers and one
   E-11 Imperial officer as one-shot native spawners. It preserves the
   retail masks for three Easy, five Medium and eight Hard spawns. The
@@ -3163,6 +3164,13 @@ and a packed source-grid writer remain open.
   generated scene also contains the monitor spawn call and Jan's
   `need_jan`, `jan_in_trouble` and `jan_death` runners. Live encounter
   qualification remains open.
+  Jan's rescue trigger now binds all three source Stormtrooper spawns.
+  Two retain Jan as their assigned enemy while she remains valid. The
+  third is excluded from enemy acquisition and keeps its authored
+  `troop_death1` alias for scripted death. The retail entity lump has
+  no receiver for the two pursuers' `jan_st_counter` death target.
+  Release translated all six instructions in each of the two retail
+  spawn callbacks. Gameplay qualification for the rescue remains open.
   The probe invoked the clip directly without running the lift dialogue.
   The warehouse spawn target now exports source guards 325, 814 and 815
   as one-shot native spawners. Guards 814 and 815 retain their authored
