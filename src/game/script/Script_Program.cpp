@@ -2419,6 +2419,7 @@ bool idProgram::Restore( idRestoreGame *savefile ) {
 	checksum = CalculateChecksum();
 
 	if ( saved_checksum != checksum ) {
+		gameLocal.Warning( "Savegame script checksum mismatch. Restarting the map with persistent player data." );
 		result = false;
 	}
 
