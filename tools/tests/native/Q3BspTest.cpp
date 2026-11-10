@@ -864,6 +864,59 @@ static void TestBaseCoolantHurt( ) {
 					   "\"delay\" \"0.5\"\n\"playerOnly\" \"1\"\n\"def_damage\" \"jkx_damage_generator_25\"" ) != NULL,
 		   "Base generator hazard must retain its damage, cooldown and player-only filtering" );
 
+	bspModel_t skyWorld;
+	Check( bsp.ReadModel( 0, skyWorld ), "read sky world bounds" );
+	surfaceMesh_t sky;
+	sky.valid		  = true;
+	sky.sourceSurface = 17;
+	sky.vertices.SetNum( 3 );
+	for ( int vertex = 0; vertex < 3; ++vertex ) {
+		sky.vertices[ vertex ]			   = meshVertex_t( );
+		sky.vertices[ vertex ].normal[ 2 ] = -1;
+		sky.indices.Append( vertex );
+	}
+	sky.vertices[ 1 ].xyz[ 0 ] = 64;
+	sky.vertices[ 2 ].xyz[ 1 ] = 64;
+	const float skyRgb[ 3 ]	   = { 1, 0.5f, 0.25f };
+	sunLight_t	parallel[ 2 ]  = { };
+	uint64_t	skyWork		   = 64;
+	Check( BuildSkySurfaceFill( sky, skyWorld, 510, skyRgb, settings.geometry.limits, skyWork, parallel[ 1 ] ) &&
+			   parallel[ 1 ].direction[ 2 ] == 1 && parallel[ 1 ].color[ 0 ] == 1 && parallel[ 1 ].color[ 1 ] == 0.5f &&
+			   skyWork == 61,
+		   "sky fill lost facing, color or work budget" );
+	sunLight_t duplicate	   = parallel[ 1 ];
+	duplicate.sourceSkySurface = 18;
+	Check( SameSkySurfaceFill( parallel[ 1 ], duplicate ), "coplanar duplicate sky fill was retained" );
+	duplicate.color[ 1 ] = 1;
+	Check( !SameSkySurfaceFill( parallel[ 1 ], duplicate ), "distinct sky fill color was merged" );
+	parallel[ 0 ]				   = parallel[ 1 ];
+	parallel[ 0 ].sourceSkySurface = -1;
+	Check( !SameSkySurfaceFill( parallel[ 0 ], parallel[ 1 ] ), "authored sun must remain separate from sky fill" );
+	mapSettings_t skySettings  = settings;
+	skySettings.materialPrefix = "textures/q3convert/sky_fixture";
+	skySettings.suns		   = parallel;
+	skySettings.sunCount	   = 2;
+	testFile_t skyMap;
+	testFile_t skyMaterial;
+	Check( WriteCollisionMap( bsp, 0, skyMap, skySettings, report ) &&
+			   WriteCollisionMaterials( skyMaterial, skySettings, report ),
+		   "write separate sky fill and sun entities and materials" );
+	skyMap.bytes.Append( 0 );
+	skyMaterial.bytes.Append( 0 );
+	const char *skyEntities = reinterpret_cast<const char *>( skyMap.bytes.Ptr( ) );
+	const char *skyDecl		= reinterpret_cast<const char *>( skyMaterial.bytes.Ptr( ) );
+	Check( strstr( skyEntities,
+				   "\"name\" \"q3_sun_0\"\n\"parallel\" \"1\"\n\"texture\" \"textures/q3convert/sky_fixture/sun\"" ) !=
+				   NULL &&
+			   strstr( skyEntities, "\"name\" \"q3_sky_fill_17\"\n\"parallel\" \"1\"\n"
+									"\"texture\" \"textures/q3convert/sky_fixture/jkx_surface_light_sky\"" ) != NULL &&
+			   strstr( skyDecl, "textures/q3convert/sky_fixture/jkx_surface_light_sky\n{\nlightFalloffImage _white" ) !=
+				   NULL,
+		   "parallel sky fill changed the sun contract or lost its surface-light filter identity" );
+	skyWork = 2;
+	Check( !BuildSkySurfaceFill( sky, skyWorld, 510, skyRgb, settings.geometry.limits, skyWork, duplicate ),
+		   "sky fill accepted insufficient work budget" );
+
 	mapScriptRunner_t mover		= { };
 	mover.sourceEntity			= 296;
 	mover.scriptedMover			= true;

@@ -5211,6 +5211,7 @@ static bool PrepareFogs( const bspView_t &bsp, const bspModel_t &model, const sh
 }
 
 static const int MAX_SCENE_SUNS = 64;
+static const int MAX_SCENE_SKY_FILLS = 64;
 
 static bool CollectSunLights( const shaderView_t &source, int shader, const bspModel_t &world, const char *name,
 							  uint64_t &remainingWork, idList<sunLight_t> &suns ) {
@@ -5792,13 +5793,14 @@ static void ExportLitScene( const bspView_t &bsp, const unsigned char *bytes, in
 		uint64_t( shaderCount + 16 ) * ( sizeof( idStr ) * 2 + sizeof( const char * ) + sizeof( int ) * 2 +
 										 ( trimWorldTriangles ? sizeof( bool ) : 0 ) );
 	const uint64_t fogBudget = uint64_t( 1024 + 16 ) * sizeof( mapFog_t );
-	const uint64_t baseHeld	 = uint64_t( bsp.FileBytes( ) ) + tableBudget + fogBudget + staticMapBytes +
-							   uint64_t( MAX_SCENE_SUNS + 16 ) * sizeof( sunLight_t ) + 262144 +
-							   ( emitSurfaces ? uint64_t( shaderCount + 16 ) * sizeof( surfaceEmission_t ) +
-													uint64_t( MAX_SURFACE_LIGHTS + 16 ) * sizeof( mapSurfaceLight_t )
-											  : 0 ) +
-							   ( emitRunners ? RUNNER_SCRATCH_BYTES : 0 ) +
-							   ( refreshMap != NULL ? uint64_t( refreshMap->NumAllocated( ) ) : 0 );
+	const uint64_t baseHeld =
+		uint64_t( bsp.FileBytes( ) ) + tableBudget + fogBudget + staticMapBytes +
+		uint64_t( MAX_SCENE_SUNS + MAX_SCENE_SKY_FILLS + 16 ) * sizeof( sunLight_t ) + 262144 +
+		( emitSurfaces ? uint64_t( shaderCount + 16 ) * sizeof( surfaceEmission_t ) * ( refreshMap == NULL ? 2 : 1 ) +
+							 uint64_t( MAX_SURFACE_LIGHTS + 16 ) * sizeof( mapSurfaceLight_t )
+					   : 0 ) +
+		( emitRunners ? RUNNER_SCRATCH_BYTES : 0 ) +
+		( refreshMap != NULL ? uint64_t( refreshMap->NumAllocated( ) ) : 0 );
 	bspSettings_t  limits;
 	if ( baseHeld >= limits.memoryLimit || strlen( stem ) > 200 ) {
 		common->Warning( "q3Convert: scene input/table budget or material namespace limit exceeded" );
@@ -5846,10 +5848,14 @@ static void ExportLitScene( const bspView_t &bsp, const unsigned char *bytes, in
 	idList<mapFog_t>	 fogs;
 	idList<sunLight_t>	 suns;
 	idList<surfaceEmission_t> emissions;
+	idList<surfaceEmission_t> skyEmissions;
 	idList<mapSurfaceLight_t> surfaceLights;
 	campaignRunners_t		  campaign;
 	if ( emitSurfaces ) {
 		emissions.SetNum( shaderCount );
+		if ( refreshMap == NULL ) {
+			skyEmissions.SetNum( shaderCount );
+		}
 	}
 	names.SetNum( shaderCount );
 	if ( trimWorldTriangles ) {
@@ -6019,8 +6025,13 @@ static void ExportLitScene( const bspView_t &bsp, const unsigned char *bytes, in
 			}
 			if ( emitSurfaces && file != NULL ) {
 				if ( ( shader.surfaceFlags & raven::SURF_SKY ) != 0 ) {
-					if ( file->view.FindDirective( definition->shader, -1, "q3map_surfacelight" ) >= 0 ) {
-						common->Warning( "q3Convert: sky surface emission is unsupported for '%s'", shader.name );
+					if ( skyEmissions.Num( ) != 0 &&
+						 !ReadSurfaceEmission( assets, file->view, definition->shader, shader.name, fogSettings,
+											   remainingWork, remainingImageWork, skyEmissions[ i ] ) ) {
+						common->Warning( "q3Convert: invalid or unavailable sky surface emission for '%s'",
+										 shader.name );
+						success = false;
+						break;
 					}
 				} else if ( !ReadSurfaceEmission( assets, file->view, definition->shader, shader.name, fogSettings,
 												  remainingWork, remainingImageWork, emissions[ i ] ) ) {
@@ -6116,6 +6127,79 @@ static void ExportLitScene( const bspView_t &bsp, const unsigned char *bytes, in
 				}
 			}
 		}
+	}
+	const int explicitSunCount = suns.Num( );
+	for ( int index = 0; success && skyEmissions.Num( ) != 0 && index < model.surfaceCount; ++index ) {
+		bspSurface_t surface;
+		const int	 source = model.firstSurface + index;
+		if ( remainingWork == 0 || !bsp.ReadSurface( source, surface ) ) {
+			success = false;
+			break;
+		}
+		--remainingWork;
+		const surfaceEmission_t &emission = skyEmissions[ surface.shader ];
+		if ( emission.intensity == 0 || surface.type == 4 || ( surface.type != 2 && surface.indexCount == 0 ) ) {
+			continue;
+		}
+		bspShader_t shader;
+		if ( !bsp.ReadShader( surface.shader, shader ) ) {
+			success = false;
+			break;
+		}
+		if ( ( shader.surfaceFlags & ( raven::SURF_SKY | raven::SURF_NODRAW ) ) != raven::SURF_SKY ) {
+			continue;
+		}
+		geometrySettings_t geometry;
+		const uint64_t	   held =
+			baseHeld + PathMemory( owned ) + nameStorage + keyStorage + projectorAreas.StorageBytes( );
+		if ( held >= geometry.limits.memoryLimit ) {
+			success = false;
+			break;
+		}
+		geometry.limits.memoryLimit -= size_t( held - uint64_t( bsp.FileBytes( ) ) );
+		geometry.limits.maximumReferences = remainingWork;
+		surfaceMesh_t		 mesh;
+		geometryDiagnostic_t diagnostic;
+		sunLight_t			 fill;
+		if ( !DecodeSurface( bsp, source, geometry, mesh, diagnostic ) ) {
+			common->Warning( "q3Convert: cannot decode emitting sky surface %d", source );
+			success = false;
+			break;
+		}
+		remainingWork -= diagnostic.referencesProcessed;
+		if ( !BuildSkySurfaceFill( mesh, model, emission.intensity, emission.color.ToFloatPtr( ), geometry.limits,
+								   remainingWork, fill ) ) {
+			common->Warning( "q3Convert: cannot build sky fill from surface %d", source );
+			success = false;
+			break;
+		}
+		const int skyFillCount = suns.Num( ) - explicitSunCount;
+		if ( uint64_t( skyFillCount ) > remainingWork ) {
+			success = false;
+			break;
+		}
+		remainingWork -= uint64_t( skyFillCount );
+		bool duplicate = false;
+		for ( int previous = explicitSunCount; previous < suns.Num( ); ++previous ) {
+			if ( SameSkySurfaceFill( suns[ previous ], fill ) ) {
+				duplicate = true;
+				break;
+			}
+		}
+		if ( duplicate ) {
+			continue;
+		}
+		if ( skyFillCount >= MAX_SCENE_SKY_FILLS ) {
+			common->Warning( "q3Convert: unique authored sky fill count exceeds %d", MAX_SCENE_SKY_FILLS );
+			success = false;
+			break;
+		}
+		suns.Append( fill );
+	}
+	skyEmissions.Clear( );
+	if ( success && suns.Num( ) > explicitSunCount ) {
+		common->Printf( "q3Convert: generated %d authored sky fills (in addition to %d suns)\n",
+						suns.Num( ) - explicitSunCount, explicitSunCount );
 	}
 	const worldTriangleTrace_t *triangleTrace = NULL;
 	uint64_t					staticModelBytes = 0;
