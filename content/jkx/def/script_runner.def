@@ -36,6 +36,7 @@ entityDef jkx_damage_post_hall_trail {
 	"damage" "1"
 	"noDifficultyScale" "1"
 	"noDynamicProtection" "1"
+	"scaleEntityDamage" "1"
 }
 
 entityDef jkx_breakable {
