@@ -1854,6 +1854,12 @@ and a packed source-grid writer remain open.
   damage for one round, 42 charged damage for three rounds, unchanged
   FOV, and save restoration without an extra shot. The full campaign
   route and authored transition remain unqualified.
+  The JK2 reticle projects the nominal weapon ray through the rendered
+  camera view. An isolated Release run verified distinct hit depths and
+  screen positions, then hid the reticle through its off setting. The
+  native `jk2-reticles` export reproduced the historical opacity of all
+  nine retail variants across 9,216 interior pixel samples. Fresh
+  campaign exports now generate those assets from retail input.
   The native offline ICARUS reader validates the retail 1.57 block format
   and reports literal script dependencies. Windows Release decoded all 177
   scripts under the two retail Kejim directories, totaling 3,044 blocks.
@@ -3686,7 +3692,19 @@ and a packed source-grid writer remain open.
   Dense ray tracing has a separate reference-work cap and keeps the
   existing memory limit. The converter now shares surface-light entity
   and material emission between full-map and standalone output, including
-  mover bindings and the paths to both attenuation textures. The renderer
+  mover bindings and the paths to both attenuation textures. A separate
+  Kejim Post surface-lit map compiled before the 8/64 refresh. The refresh
+  preserved all 405 projector IDs, including two mover-bound lights, and
+  kept the remaining map text byte-identical. The two ray passes changed
+  139 volumes, including 107 trimmed by the native-area pass. After the
+  combined scene compiled, OpenGL portal flow assigned no area references
+  to projector 6988 because its prelit apex was in solid space. Falling
+  back to BSP volume insertion restored two global receiver interactions.
+  At the matched area 11 view, the renderer submitted 28 lights with both
+  groups enabled, 11 with surfaces alone, 17 with untagged lights alone,
+  and zero with both disabled. The 1080p test used direct lighting with
+  no grid. A final grid bake and map-wide lighting qualification remain open.
+  The renderer
   recognizes the experimental `jkx_live_direct` material role. These lights
   obey the untagged-light control during play, appear in diagnostic sweeps,
   and are excluded from grid capture even during a sweep. The native policy
