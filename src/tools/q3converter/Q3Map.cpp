@@ -1750,6 +1750,24 @@ bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, cons
 			}
 			continue;
 		}
+		if ( runner.noDrawBreakable ) {
+			if ( !runner.breakable || runner.breakableHealth != 0 || runner.breakableHeavy ||
+				 runner.targetName[ 0 ] == '\0' ) {
+				report.error = MAP_BAD_INPUT;
+				return false;
+			}
+			out.Text( "{\n\"classname\" \"jkx_breakable\"\n\"name\" \"q3_breakable_" );
+			out.Integer( runner.sourceEntity );
+			out.Text( "\"\n\"q3_source_entity\" \"" );
+			out.Integer( runner.sourceEntity );
+			out.Text( "\"\n\"jkx_source_targetname\" \"" );
+			out.Text( runner.targetName );
+			if ( !out.Text( "\"\n\"solid\" \"0\"\n\"noclipmodel\" \"1\"\n\"KeepContents\" \"1\"\n"
+							"\"jkx_breakable\" \"1\"\n\"health\" \"0\"\n}\n" ) ) {
+				return false;
+			}
+			continue;
+		}
 		if ( runner.breakableModel[ 0 ] != '\0' ) {
 			out.Text( "{\n\"classname\" \"jkx_breakable\"\n\"name\" \"q3_breakable_" );
 			out.Integer( runner.sourceEntity );

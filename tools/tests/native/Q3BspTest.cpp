@@ -794,6 +794,27 @@ static void TestNavigationObstacle( ) {
 		   "generic damageable brush without collision was accepted" );
 	settings.scriptRunnerCount = 1;
 
+	mapScriptRunner_t nondrawFloor = { };
+	nondrawFloor.sourceEntity	   = 1785;
+	nondrawFloor.breakable		   = true;
+	nondrawFloor.noDrawBreakable   = true;
+	memcpy( nondrawFloor.targetName, "hall_floor1", sizeof( "hall_floor1" ) );
+	settings.scriptRunners = &nondrawFloor;
+	testFile_t nondrawOutput;
+	Check( WriteCollisionMap( bsp, 0, nondrawOutput, settings, report ), "nondraw floor receiver export failed" );
+	nondrawOutput.bytes.Append( 0 );
+	const char *nondraw	 = reinterpret_cast<const char *>( nondrawOutput.bytes.Ptr( ) );
+	const char *receiver = strstr( nondraw, "\"classname\" \"jkx_breakable\"\n\"name\" \"q3_breakable_1785\"" );
+	Check( receiver != NULL && strstr( receiver, "\"jkx_source_targetname\" \"hall_floor1\"" ) != NULL &&
+			   strstr( receiver, "\"solid\" \"0\"\n\"noclipmodel\" \"1\"\n\"KeepContents\" \"1\"" ) != NULL &&
+			   strstr( receiver, "\"health\" \"0\"" ) != NULL && strstr( receiver, "\"model\"" ) == NULL &&
+			   strstr( receiver, "\"clipmodel\"" ) == NULL,
+		   "nondraw floor acquired native solid or visible geometry" );
+	nondrawFloor.breakableHealth = 1;
+	testFile_t invalidNondraw;
+	Check( !WriteCollisionMap( bsp, 0, invalidNondraw, settings, report ) && report.error == MAP_BAD_INPUT,
+		   "nondraw activation receiver accepted nonzero health" );
+
 	mapScriptRunner_t aimProp = { };
 	aimProp.sourceEntity	  = 138;
 	aimProp.aimPropModel	  = 1;

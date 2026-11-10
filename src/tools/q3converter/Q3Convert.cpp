@@ -1685,6 +1685,39 @@ static const postCoreTroop_t *FindPostCoreTroop( int sourceEntity ) {
 	return NULL;
 }
 
+struct postWalkwayBrush_t {
+	int			sourceEntity;
+	int			model;
+	int			flags;
+	int			firstSurface;
+	int			surfaceCount;
+	int			firstBrush;
+	int			brushCount;
+	const char *alias;
+	bool		replacement;
+};
+
+static const postWalkwayBrush_t *PostWalkwayBrush( int sourceEntity, const char *alias, bool usable ) {
+	static const postWalkwayBrush_t brushes[] = {
+		{ 1782, 413, 0, 14968, 35, 6698, 6, "broken_hall1", true },
+		{ 1783, 414, 1, 15003, 14, 6704, 3, "broken_hall1", true },
+		{ 1784, 415, 1, 15017, 30, 6707, 4, "broken_hall1", true },
+		{ 1785, 416, 1, 15047, 0, 6711, 1, "hall_floor1", false },
+		{ 1786, 417, 1, 15047, 18, 6712, 3, "hall_floor1", false },
+		{ 1805, 433, 2049, 15191, 18, 6750, 3, "hall_floor2", false },
+		{ 1806, 434, 2049, 15209, 18, 6753, 3, "hall_floor3", false },
+		{ 1807, 435, 1, 15227, 18, 6756, 3, "hall_floor4", false },
+		{ 1809, 436, 1, 15245, 35, 6759, 6, "broken_hall1", true },
+	};
+	for ( int i = 0; i < static_cast<int>( sizeof( brushes ) / sizeof( brushes[ 0 ] ) ); ++i ) {
+		const postWalkwayBrush_t &brush = brushes[ i ];
+		if ( brush.sourceEntity == sourceEntity && brush.replacement == usable && strcmp( brush.alias, alias ) == 0 ) {
+			return &brush;
+		}
+	}
+	return NULL;
+}
+
 static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, uint64_t available, uint64_t &work,
 									const char *sceneStem, const char *baseExitStem, campaignRunners_t &runners ) {
 	entitySettings_t settings;
@@ -3867,8 +3900,12 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 				breakable && flags == 1 && index == 1 && strcmp( runner.targetName, "walkway2" ) == 0;
 			const bool hallwaySkin =
 				breakable && flags == 1 && index == 1772 && strcmp( runner.targetName, "bhall_brake" ) == 0;
-			const bool activationOnlyBreakable = laserBreakable || walkwaySupport || hallwaySkin;
-			const int  breakableFlags		   = activationOnlyBreakable ? 1 : 32; // Raven INVINCIBLE or HEAVY_WEAP.
+			const postWalkwayBrush_t *walkway =
+				breakable || usable ? PostWalkwayBrush( index, runner.targetName, usable ) : NULL;
+			const bool walkwayFloor			   = walkway != NULL && !walkway->replacement;
+			const bool activationOnlyBreakable = laserBreakable || walkwaySupport || hallwaySkin || walkwayFloor;
+			const int  breakableFlags =
+				walkwayFloor ? walkway->flags : ( activationOnlyBreakable ? 1 : 32 ); // Raven INVINCIBLE or HEAVY_WEAP.
 			const bool generatorSwitch =
 				usable && index == 234 && flags == 64 && entities.Find( index, "target" ) != NULL;
 			const bool mouseSwitch = usable && index == 81 && flags == 64 && strcmp( runner.targetName, "poot1" ) == 0;
@@ -3901,10 +3938,42 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 			const long modelIndex = strtol( modelName + 1, &end, 10 );
 			bspModel_t model;
 			if ( modelIndex <= 0 || modelIndex >= bsp.RecordCount( LUMP_MODELS ) || *end != '\0' ||
-				 !bsp.ReadModel( int( modelIndex ), model ) || ( !comboSwitch && model.surfaceCount <= 0 ) ||
+				 !bsp.ReadModel( int( modelIndex ), model ) ||
+				 ( !comboSwitch && model.surfaceCount <= 0 && !( walkwayFloor && walkway->surfaceCount == 0 ) ) ||
 				 ( model.brushCount == 0 && !usable && !hallwaySkin ) ) {
 				common->Warning( "q3Convert: deferred usable entity %d (invalid brush model)", index );
 				continue;
+			}
+			if ( walkway != NULL ) {
+				if ( flags != walkway->flags || modelIndex != walkway->model ||
+					 model.firstSurface != walkway->firstSurface || model.surfaceCount != walkway->surfaceCount ||
+					 model.firstBrush != walkway->firstBrush || model.brushCount != walkway->brushCount ||
+					 entities.Entity( index )->pairCount != 4 || uint64_t( model.brushCount ) > work ) {
+					common->Warning( "q3Convert: invalid Post first walkway source brush %d", index );
+					return false;
+				}
+				work -= uint64_t( model.brushCount );
+				const bool collisionFree = model.surfaceCount == 0;
+				for ( int brushIndex = 0; brushIndex < model.brushCount; ++brushIndex ) {
+					bspBrush_t	brush;
+					bspShader_t shader;
+					if ( !bsp.ReadBrush( model.firstBrush + brushIndex, brush ) ||
+						 !bsp.ReadShader( brush.shader, shader ) ||
+						 ( collisionFree ? shader.contents != raven::CONTENTS_TRANSLUCENT || brush.sideCount != 12 ||
+											   strcmp( shader.name, "textures/system/nodraw" ) != 0
+										 : shader.contents != ( raven::CONTENTS_SOLID | raven::CONTENTS_OPAQUE ) ) ) {
+						common->Warning( "q3Convert: unverified Post first walkway collision %d", index );
+						return false;
+					}
+				}
+				if ( collisionFree ) {
+					// Keep the authored USE receiver without turning a translucent-only brush into solid clip.
+					runner.noDrawBreakable = true;
+					runner.breakable	   = true;
+					runners.entries.Append( runner );
+					++usableCount;
+					continue;
+				}
 			}
 			if ( comboSwitch ) {
 				if ( modelIndex != ( index == 266	? 109
