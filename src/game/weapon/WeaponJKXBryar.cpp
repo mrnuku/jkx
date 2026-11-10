@@ -121,7 +121,7 @@ stateResult_t rvWeaponJKXBryar::State_Idle( const stateParms_t &parms ) {
 		return SRESULT_DONE;
 	}
 	bool alternate = false;
-	if ( owner == NULL || !owner->GetJKXBryarInput( alternate ) ) {
+	if ( owner == NULL || !owner->GetJKXHeldWeaponInput( alternate ) ) {
 		CancelCharge( );
 		resumeCharge	  = false;
 		requireAltRelease = alternate;

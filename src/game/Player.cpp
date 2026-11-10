@@ -11839,7 +11839,7 @@ void idPlayer::ApplyTestInput( void ) {
 #include "gamesys/WeaponWheel.inl"
 #include "gamesys/RetainedStatusBar.inl"
 
-bool idPlayer::GetJKXBryarInput( bool &alternate ) {
+bool idPlayer::GetJKXHeldWeaponInput( bool &alternate ) {
 	alternate = ( usercmd.buttons & BUTTON_ZOOM ) != 0;
 	return IsJK2ForceWorld( ) && health > 0 && !gameLocal.inCinematic && !hiddenWeapon && !influenceActive &&
 		   !weaponGone && !GuiActive( ) && CanFire( ) && !spawnArgs.GetBool( "jkx_script_player_locked" ) &&

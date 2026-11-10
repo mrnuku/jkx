@@ -926,7 +926,7 @@ public:
 	idUserInterface*		GetCursorGUI( void );
 
 	bool					CanFire( void ) const;
-	bool GetJKXBryarInput( bool &alternate );
+	bool GetJKXHeldWeaponInput( bool &alternate );
 
 	bool					AllowedVoiceDest( int from );
 

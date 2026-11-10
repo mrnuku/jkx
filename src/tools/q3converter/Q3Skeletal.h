@@ -120,10 +120,10 @@ struct md3TagPose_t;
 struct surfaceMesh_t;
 
 // Rigid weapon with fixed origin, animated tag_weapon and a local tag_flash.
-bool WriteMd5TaggedWeaponMesh( idFile &file, const surfaceMesh_t &mesh, const char *material,
+bool WriteMd5TaggedWeaponMesh( idFile &file, const surfaceMesh_t *meshes, int meshCount, const char *const *materials,
 							   const md3TagPose_t &weapon, const md3TagPose_t &flash, const bspSettings_t &limits );
-bool WriteMd5TaggedWeaponAnim( idFile &file, const surfaceMesh_t &mesh, const md3TagPose_t *weapon, int count,
-							   const md3TagPose_t &flash, int frameRate, const bspSettings_t &limits );
+bool WriteMd5TaggedWeaponAnim( idFile &file, const surfaceMesh_t *meshes, int meshCount, const md3TagPose_t *weapon,
+							   int count, const md3TagPose_t &flash, int frameRate, const bspSettings_t &limits );
 
 } // namespace q3converter
 

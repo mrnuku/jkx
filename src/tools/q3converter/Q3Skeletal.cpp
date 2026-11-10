@@ -1238,18 +1238,25 @@ static bool CheckTaggedWeaponMesh( const surfaceMesh_t &mesh ) {
 		   mesh.indices.Num( ) > 0 && mesh.indices.Num( ) <= 16384 && mesh.indices.Num( ) % 3 == 0;
 }
 
-bool WriteMd5TaggedWeaponMesh( idFile &file, const surfaceMesh_t &mesh, const char *material,
-							   const md3TagPose_t &weapon, const md3TagPose_t &flash, const bspSettings_t &limits ) {
-	if ( !CheckTaggedWeaponMesh( mesh ) || material == NULL || material[ 0 ] == '\0' ||
-		 uint64_t( mesh.vertices.Num( ) ) + mesh.indices.Num( ) > limits.maximumReferences ) {
-		return false;
+static uint64_t CheckTaggedWeaponMeshes( const surfaceMesh_t *meshes, int count, uint64_t &vertices ) {
+	vertices = 0;
+	if ( meshes == NULL || count < 1 || count > 16 ) {
+		return 0;
 	}
-	md5Writer_t out( file );
-	if ( !out.Print( false, "MD5Version 10\ncommandline \"\"\nnumJoints 3\nnumMeshes 1\njoints {\n"
-							"\"origin\" -1 ( 0 0 0 ) ( 0 0 0 )\n\"tag_weapon\" 0 " ) ||
-		 !WriteMd5Pose( out, Md5FromMd3Tag( weapon ), true ) || !out.Print( false, "\"tag_flash\" 1 " ) ||
-		 !WriteMd5Pose( out, Compose( Md5FromMd3Tag( weapon ), Md5FromMd3Tag( flash ) ), true ) ||
-		 !out.Print( false, "}\nmesh {\nshader \"%s\"\nnumverts %d\n", material, mesh.vertices.Num( ) ) ) {
+	uint64_t indices = 0;
+	for ( int i = 0; i < count; ++i ) {
+		if ( !CheckTaggedWeaponMesh( meshes[ i ] ) ) {
+			return 0;
+		}
+		vertices += meshes[ i ].vertices.Num( );
+		indices += meshes[ i ].indices.Num( );
+	}
+	return vertices + indices;
+}
+
+static bool WriteMd5TaggedWeaponSurface( md5Writer_t &out, const surfaceMesh_t &mesh, const char *material,
+										 const bspSettings_t &limits ) {
+	if ( !out.Print( false, "mesh {\nshader \"%s\"\nnumverts %d\n", material, mesh.vertices.Num( ) ) ) {
 		return false;
 	}
 	for ( int index = 0; index < mesh.vertices.Num( ); ++index ) {
@@ -1282,32 +1289,68 @@ bool WriteMd5TaggedWeaponMesh( idFile &file, const surfaceMesh_t &mesh, const ch
 	return out.Print( false, "}\n" );
 }
 
-static bool WriteMd5WeaponFrameBounds( md5Writer_t &out, const surfaceMesh_t &mesh, const md5Transform_t &transform ) {
+bool WriteMd5TaggedWeaponMesh( idFile &file, const surfaceMesh_t *meshes, int meshCount, const char *const *materials,
+							   const md3TagPose_t &weapon, const md3TagPose_t &flash, const bspSettings_t &limits ) {
+	uint64_t	   vertices;
+	const uint64_t references = CheckTaggedWeaponMeshes( meshes, meshCount, vertices );
+	if ( references == 0 || references > limits.maximumReferences || materials == NULL ) {
+		return false;
+	}
+	for ( int i = 0; i < meshCount; ++i ) {
+		if ( materials[ i ] == NULL || materials[ i ][ 0 ] == '\0' ) {
+			return false;
+		}
+	}
+	md5Writer_t out( file );
+	if ( !out.Print( false,
+					 "MD5Version 10\ncommandline \"\"\nnumJoints 3\nnumMeshes %d\njoints {\n"
+					 "\"origin\" -1 ( 0 0 0 ) ( 0 0 0 )\n\"tag_weapon\" 0 ",
+					 meshCount ) ||
+		 !WriteMd5Pose( out, Md5FromMd3Tag( weapon ), true ) || !out.Print( false, "\"tag_flash\" 1 " ) ||
+		 !WriteMd5Pose( out, Compose( Md5FromMd3Tag( weapon ), Md5FromMd3Tag( flash ) ), true ) ||
+		 !out.Print( false, "}\n" ) ) {
+		return false;
+	}
+	for ( int i = 0; i < meshCount; ++i ) {
+		if ( !WriteMd5TaggedWeaponSurface( out, meshes[ i ], materials[ i ], limits ) ) {
+			return false;
+		}
+	}
+	return true;
+}
+
+static bool WriteMd5WeaponFrameBounds( md5Writer_t &out, const surfaceMesh_t *meshes, int meshCount,
+									   const md5Transform_t &transform ) {
 	double low[ 3 ]	 = { };
 	double high[ 3 ] = { };
-	for ( int index = 0; index < mesh.vertices.Num( ); ++index ) {
-		const meshVertex_t &vertex = mesh.vertices[ index ];
-		for ( int row = 0; row < 3; ++row ) {
-			double value = transform.origin[ row ];
-			for ( int col = 0; col < 3; ++col ) {
-				value += transform.axis[ row ][ col ] * vertex.xyz[ col ];
-			}
-			if ( index == 0 || value < low[ row ] ) {
-				low[ row ] = value;
-			}
-			if ( index == 0 || value > high[ row ] ) {
-				high[ row ] = value;
+	for ( int meshIndex = 0; meshIndex < meshCount; ++meshIndex ) {
+		const surfaceMesh_t &mesh = meshes[ meshIndex ];
+		for ( int index = 0; index < mesh.vertices.Num( ); ++index ) {
+			const meshVertex_t &vertex = mesh.vertices[ index ];
+			for ( int row = 0; row < 3; ++row ) {
+				double value = transform.origin[ row ];
+				for ( int col = 0; col < 3; ++col ) {
+					value += transform.axis[ row ][ col ] * vertex.xyz[ col ];
+				}
+				if ( ( meshIndex == 0 && index == 0 ) || value < low[ row ] ) {
+					low[ row ] = value;
+				}
+				if ( ( meshIndex == 0 && index == 0 ) || value > high[ row ] ) {
+					high[ row ] = value;
+				}
 			}
 		}
 	}
+
 	return out.Print( true, "( %.9g %.9g %.9g ) ( %.9g %.9g %.9g )\n", low[ 0 ] - 0.01, low[ 1 ] - 0.01,
 					  low[ 2 ] - 0.01, high[ 0 ] + 0.01, high[ 1 ] + 0.01, high[ 2 ] + 0.01 );
 }
 
-bool WriteMd5TaggedWeaponAnim( idFile &file, const surfaceMesh_t &mesh, const md3TagPose_t *weapon, int count,
-							   const md3TagPose_t &flash, int frameRate, const bspSettings_t &limits ) {
-	if ( !CheckTaggedWeaponMesh( mesh ) || weapon == NULL || count < 1 || count > 64 || frameRate < 1 ||
-		 frameRate > 120 || uint64_t( count ) * mesh.vertices.Num( ) > limits.maximumReferences ) {
+bool WriteMd5TaggedWeaponAnim( idFile &file, const surfaceMesh_t *meshes, int meshCount, const md3TagPose_t *weapon,
+							   int count, const md3TagPose_t &flash, int frameRate, const bspSettings_t &limits ) {
+	uint64_t vertices;
+	if ( CheckTaggedWeaponMeshes( meshes, meshCount, vertices ) == 0 || weapon == NULL || count < 1 || count > 64 ||
+		 frameRate < 1 || frameRate > 120 || uint64_t( count ) * vertices > limits.maximumReferences ) {
 		return false;
 	}
 	md5Writer_t out( file );
@@ -1320,7 +1363,7 @@ bool WriteMd5TaggedWeaponAnim( idFile &file, const surfaceMesh_t &mesh, const md
 	}
 	for ( int frame = 0; frame < count; ++frame ) {
 		if ( ( limits.cancelled != NULL && limits.cancelled( limits.context ) ) ||
-			 !WriteMd5WeaponFrameBounds( out, mesh, Md5FromMd3Tag( weapon[ frame ] ) ) ) {
+			 !WriteMd5WeaponFrameBounds( out, meshes, meshCount, Md5FromMd3Tag( weapon[ frame ] ) ) ) {
 			return false;
 		}
 	}

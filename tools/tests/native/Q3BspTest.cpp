@@ -3175,7 +3175,8 @@ static void TestMd3WeaponTagTrack( ) {
 	}
 	Check( track[ 1 ].origin[ 0 ] == 2.0f && track[ 1 ].axis[ 0 ][ 1 ] == 1.0f,
 		   "MD3 tag positions and axes were lost" );
-	surfaceMesh_t mesh;
+	surfaceMesh_t  meshes[ 2 ];
+	surfaceMesh_t &mesh = meshes[ 0 ];
 	mesh.valid		= true;
 	mesh.renderable = true;
 	mesh.vertices.SetNum( 3 );
@@ -3185,16 +3186,24 @@ static void TestMd3WeaponTagTrack( ) {
 	}
 	mesh.vertices[ 1 ].xyz[ 0 ] = 1;
 	mesh.vertices[ 2 ].xyz[ 1 ] = 1;
+	meshes[ 1 ]					= mesh;
+	for ( int vertex = 0; vertex < meshes[ 1 ].vertices.Num( ); ++vertex ) {
+		meshes[ 1 ].vertices[ vertex ].xyz[ 0 ] += 10;
+	}
+	const char *const  materials[] = { "test/body", "test/scope" };
 	const md3TagPose_t flash	= { { 2, 0, 0 }, { { 1, 0, 0 }, { 0, 1, 0 }, { 0, 0, 1 } } };
 	testFile_t		   nativeMesh;
 	testFile_t		   anim;
-	Check( WriteMd5TaggedWeaponMesh( nativeMesh, mesh, "test", track[ 0 ], flash, limits ) &&
-			   WriteMd5TaggedWeaponAnim( anim, mesh, track.Ptr( ), track.Num( ), flash, 20, limits ),
+	Check( WriteMd5TaggedWeaponMesh( nativeMesh, meshes, 2, materials, track[ 0 ], flash, limits ) &&
+			   WriteMd5TaggedWeaponAnim( anim, meshes, 2, track.Ptr( ), track.Num( ), flash, 20, limits ),
 		   "rigid native weapon export failed" );
 	nativeMesh.bytes.Append( 0 );
 	anim.bytes.Append( 0 );
 	const char *meshText = reinterpret_cast<const char *>( nativeMesh.bytes.Ptr( ) );
 	const char *animText = reinterpret_cast<const char *>( anim.bytes.Ptr( ) );
+	Check( strstr( meshText, "numMeshes 2" ) != NULL && strstr( meshText, "\"test/body\"" ) != NULL &&
+			   strstr( meshText, "\"test/scope\"" ) != NULL && strstr( animText, "( 12.01 1.01 0.01 )" ) != NULL,
+		   "native weapon loses the separate scope material or animation bounds" );
 	Check( strstr( meshText, "\"tag_flash\" 1 ( 3 0 0 )" ) != NULL &&
 			   strstr( meshText, "weight 1 1 1 ( 1 0 0 )" ) != NULL &&
 			   strstr( animText, "\"origin\" -1 0 0\n\"tag_weapon\" 0 63 0\n\"tag_flash\" 1 0 6" ) != NULL &&
