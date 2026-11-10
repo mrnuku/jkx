@@ -133,4 +133,10 @@ by JKX's light trimming. It accepts BSP world surfaces selected by the caller's
 opacity policy and optional opaque native triangles. A native-only trace skips
 the BSP surface scan. The fixture checks nearest hits in both directions,
 source-emitter exclusion, sky filtering, and work, memory and cancellation
-limits. Scene command integration on the converter branch is a separate step.
+limits. Append `trim-world-triangles` to an asset-bound scene command that
+already selects point, projector or area trimming. The converter classifies
+the used BSP materials, shares the resulting index across light types and
+ignores a surface projector's own emitting geometry. Non-opaque, sky,
+polygon-offset, deformed and non-shadowing materials do not enter the index.
+A native fixture verifies the projector cap with and without its source
+triangle.

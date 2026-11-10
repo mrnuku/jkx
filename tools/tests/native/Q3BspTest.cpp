@@ -298,6 +298,26 @@ static void TestWorldTriangleOcclusion( ) {
 		   "opaque triangle trace was not two-sided" );
 	Check( trace.Trace( start, end, 0, settings.limits, work, hit ) && hit.surface < 0,
 		   "source emitter occluded itself" );
+	bspModel_t world;
+	Check( bsp.ReadModel( 0, world ), "triangle trace world model rejected" );
+	retainedLight_t light;
+	light.origin[ 0 ]		= 8;
+	light.origin[ 1 ]		= 8;
+	light.direction[ 2 ]	= 1;
+	light.targetDistance	= 40;
+	light.targetVector[ 2 ] = 40;
+	light.targetRadius		= 4;
+	light.nativeRadius		= 40;
+	lightProjector_t   spot = SpotlightProjector( light );
+	lightRaySettings_t rays;
+	projectorTrim_t	   trim;
+	Check( TrimProjectorDepth( bsp, world, rays, settings.limits, work, spot, trim, &trace ) && trim.trimmed &&
+			   !trim.tilted && spot.end[ 2 ] == 28,
+		   "opaque triangle supplied no conservative projector cap" );
+	spot = SpotlightProjector( light );
+	Check( TrimProjectorDepth( bsp, world, rays, settings.limits, work, spot, trim, &trace, 0 ) && !trim.trimmed &&
+			   spot.end[ 2 ] == 40,
+		   "emitter triangle incorrectly capped its projector" );
 	idList<staticOccluderTriangle_t> native;
 	const staticOccluderTriangle_t	 prop = { { { 0, 0, 10 }, { 64, 0, 10 }, { 0, 64, 10 } } };
 	native.Append( prop );
