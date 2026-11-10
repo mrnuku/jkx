@@ -159,6 +159,7 @@ struct mapScriptRunner_t {
 	bool			 fixedBeam;
 	bool				 coreBeam;
 	bool				 walkwayTrail;
+	bool				 walkwayTrailVisual;
 	float				 walkwayTrailAim[ 3 ];
 	float			 fixedBeamEndpoint[ 3 ];
 	int				 fixedBeamDamage;

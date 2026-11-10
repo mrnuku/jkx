@@ -1673,6 +1673,7 @@ static void TestBaseCoolantHurt( ) {
 	hallTrail.walkwayTrailAim[ 0 ] = 356;
 	hallTrail.walkwayTrailAim[ 1 ] = 2992;
 	hallTrail.walkwayTrailAim[ 2 ] = -548;
+	hallTrail.walkwayTrailVisual   = true;
 	memcpy( hallTrail.targetName, "hall_trail", sizeof( "hall_trail" ) );
 	settings.scriptRunners = &hallTrail;
 	testFile_t hallTrailOutput;
@@ -1681,7 +1682,8 @@ static void TestBaseCoolantHurt( ) {
 	const char *hallTrailMap = reinterpret_cast<const char *>( hallTrailOutput.bytes.Ptr( ) );
 	Check( strstr( hallTrailMap, "\"classname\" \"jkx_post_hall_trail\"\n\"name\" \"q3_hall_trail_1770\"" ) != NULL &&
 			   strstr( hallTrailMap, "\"jkx_source_targetname\" \"hall_trail\"\n\"origin\" \"1596 2372 -544\"\n"
-									 "\"jkx_trail_aim\" \"356 2992 -548\"" ) != NULL,
+									 "\"jkx_trail_aim\" \"356 2992 -548\"" ) != NULL &&
+			   strstr( hallTrailMap, "\"fx_trail_pulse\" \"effects/q3convert/jkx_post_hall_trail\"" ) != NULL,
 		   "Post hall trail lost source alias, origin or independent aim point" );
 
 	mapScriptRunner_t hint = { };

@@ -3866,10 +3866,21 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 				common->Warning( "q3Convert: invalid Post hall trail source or aim point" );
 				return false;
 			}
+			const char	 *trailEffect = "effects/q3convert/jkx_post_hall_trail";
+			const idDecl *trailDecl	  = declManager->FindType( DECL_EFFECT, trailEffect, false );
+			if ( fileSystem->ReadFile( va( "%s.fx", trailEffect ), NULL ) > 0 && trailDecl != NULL &&
+				 trailDecl->GetState( ) != DS_DEFAULTED ) {
+				runner.walkwayTrailVisual = true;
+			} else {
+				common->Warning( "q3Convert: Post hall trail visuals require jk2-post-hall-trail" );
+				if ( baseExitStem != NULL ) {
+					return false;
+				}
+			}
 			runner.walkwayTrail = true;
 			runners.entries.Append( runner );
 			++usableCount;
-			common->Printf( "q3Convert: bound Post hall trail damage; retail trail visuals are pending\n" );
+			common->Printf( "q3Convert: bound Post hall trail with visual=%d\n", int( runner.walkwayTrailVisual ) );
 			continue;
 		}
 		if ( coreBeam ) {
@@ -9266,6 +9277,91 @@ static void ExportJK2PostFuelSmoke( const char *base ) {
 	common->Warning( "q3Convert: cannot publish Post fuel smoke bundle" );
 }
 
+static void ExportJK2PostHallTrail( const char *base ) {
+	static const char *const sourceImages[] = { "gfx/misc/exp02_2.jpg", "gfx/misc/exp02_3.jpg", "gfx/misc/steam.jpg" };
+	const idStr				 material		= "materials/q3convert/jkx_post_hall_trail.mtr";
+	const idStr				 effect			= "effects/q3convert/jkx_post_hall_trail.fx";
+	const idStr				 outputs[]		= { "textures/q3convert/jkx_post_hall_trail_glow_1.jpg",
+												"textures/q3convert/jkx_post_hall_trail_glow_2.jpg",
+												"textures/q3convert/jkx_post_hall_trail_steam.jpg", material, effect };
+	constexpr int			 imageCount		= 3;
+	constexpr int			 outputCount	= imageCount + 2;
+	for ( int i = 0; i < outputCount; ++i ) {
+		if ( fileSystem->ReadFile( outputs[ i ], NULL ) >= 0 ||
+			 fileSystem->ReadFile( outputs[ i ] + ".pending", NULL ) >= 0 ) {
+			common->Warning( "q3Convert: Post hall trail bundle output already exists" );
+			return;
+		}
+	}
+	assetSet_t			  assets;
+	idList<unsigned char> images[ imageCount ];
+	if ( !OpenSources( base, assets ) ) {
+		common->Warning( "q3Convert: cannot open retail Post hall trail sources" );
+		return;
+	}
+	// Raven's default env/exp_trail_comp has two glow shaders, steam, light and camera shake.
+	// The effect and #1770 have no sound component or sound set.
+	for ( int i = 0; i < imageCount; ++i ) {
+		assetReference_t source;
+		if ( !assets.Find( sourceImages[ i ], source ) || !assets.Read( source, images[ i ], 1024u * 1024u ) ) {
+			common->Warning( "q3Convert: missing retail Post hall trail image '%s'", sourceImages[ i ] );
+			return;
+		}
+	}
+	idStr materialText;
+	idStr effectText = "effect effects/q3convert/jkx_post_hall_trail\n{\nsize 512\n";
+	for ( int i = 0; i < imageCount; ++i ) {
+		const idStr name = va( "jkx/post/hall_trail_%d", i + 1 );
+		materialText += va( "%s\n{\ntranslucent\nnoShadows\ntwoSided\n"
+							"{\nblend add\nmap %s\nclamp\nvertexColor\n}\n}\n",
+							name.c_str( ), outputs[ i ].c_str( ) );
+		if ( i == 2 ) {
+			effectText += va( "spawner \"lingering_smoke\" { start 0.5,0.5 count 1,2\n"
+							  "sprite { duration 0.5,1.5 blend add material \"%s\" gravity -0.014,-0.001\n"
+							  "start { position { box -20,-25,-25,0,25,25 } velocity { box 0,-10,-10,0,10,10 } "
+							  "acceleration { box -4,-8,-8,4,8,8 } rotate { box 0,1 } "
+							  "size { line 25,25,30,30 } fade { point 0.4 } "
+							  "tint { box 0.9882,0.9098,0.7882,1,1,0.8078 } }\n"
+							  "motion { size { envelope linear } fade { envelope fast_in_slow_out } }\n"
+							  "end { size { line 45,45,65,65 } fade { point 0 } }\n}\n}\n",
+							  name.c_str( ) );
+			continue;
+		}
+		effectText += va( "emitter \"orange_glow_%d\" { duration 0.15,0.15 count %s\n"
+						  "sprite { duration 0.4,0.6 blend add material \"%s\"\n"
+						  "start { position { box -20,-20,-20,0,20,20 } rotate { box 0,1 } "
+						  "size { line 5,5,10,10 } fade { point 1 } }\n"
+						  "motion { size { envelope fast_in_slow_out } fade { envelope linear } }\n"
+						  "end { size { line 40,40,60,60 } fade { point 0 } }\n}\n}\n",
+						  i + 1, i == 0 ? "2,2" : "1,2", name.c_str( ) );
+	}
+	effectText += "light \"flash\" { light { duration 0.001,0.02 material \"lights/defaultPointLight\"\n"
+				  "start { size { line 60,60,60,140,140,140 } tint { point 1,1,1 } }\n}\n}\n"
+				  "shake \"local_shake\" { duration 0.05,0.05 scale 2 attenuateEmitter attenuation 0,200 }\n}\n";
+	const void *data[]	  = { images[ 0 ].Ptr( ), images[ 1 ].Ptr( ), images[ 2 ].Ptr( ), materialText.c_str( ),
+							  effectText.c_str( ) };
+	const int	lengths[] = { images[ 0 ].Num( ), images[ 1 ].Num( ), images[ 2 ].Num( ), materialText.Length( ),
+							  effectText.Length( ) };
+	int			written	  = 0;
+	for ( ; written < outputCount; ++written ) {
+		if ( !PublishGeneratedFile( outputs[ written ], data[ written ], lengths[ written ] ) ) {
+			break;
+		}
+	}
+	if ( written == outputCount && DeclManager_RegisterFile( material, DECL_MATERIAL ) &&
+		 DeclManager_RegisterFile( effect, DECL_EFFECT ) ) {
+		const idDecl *decl = declManager->FindType( DECL_EFFECT, "effects/q3convert/jkx_post_hall_trail", false );
+		if ( decl != NULL && decl->GetState( ) != DS_DEFAULTED ) {
+			common->Printf( "q3Convert: exported native Post hall trail effect\n" );
+			return;
+		}
+	}
+	for ( int i = 0; i < written; ++i ) {
+		fileSystem->RemoveFileChecked( outputs[ i ] );
+	}
+	common->Warning( "q3Convert: cannot publish Post hall trail bundle" );
+}
+
 static void ExportJK2PostHallSteam( const char *base ) {
 	const idStr image	  = "textures/q3convert/jkx_post_hall_steam.jpg";
 	const idStr material  = "materials/q3convert/jkx_post_hall_steam.mtr";
@@ -11220,6 +11316,10 @@ void Convert_f( const idCmdArgs &args ) {
 		ExportJK2PostFuelJets( args.Argv( 2 ) );
 		return;
 	}
+	if ( args.Argc( ) == 3 && idStr::Icmp( args.Argv( 1 ), "jk2-post-hall-trail" ) == 0 ) {
+		ExportJK2PostHallTrail( args.Argv( 2 ) );
+		return;
+	}
 	if ( args.Argc( ) == 3 && idStr::Icmp( args.Argv( 1 ), "jk2-post-hall-steam" ) == 0 ) {
 		ExportJK2PostHallSteam( args.Argv( 2 ) );
 		return;
@@ -11563,6 +11663,7 @@ void Convert_f( const idCmdArgs &args ) {
 		common->Printf( "q3Convert jk2-base-tube-effects <retail base directory>\n" );
 		common->Printf( "q3Convert jk2-base-coolant-steam <retail base directory>\n" );
 		common->Printf( "q3Convert jk2-post-hall-steam <retail base directory>\n" );
+		common->Printf( "q3Convert jk2-post-hall-trail <retail base directory>\n" );
 		common->Printf( "q3Convert jk2-post-fuel-smoke <retail base directory>\n" );
 		common->Printf( "q3Convert jk2-post-fuel-jets <retail base directory>\n" );
 		common->Printf( "q3Convert jk2-jan-crouch <retail base directory>\n" );
