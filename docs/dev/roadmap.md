@@ -3254,7 +3254,12 @@ and a packed source-grid writer remain open.
   FLUSH cancels a queued or waiting patrol without cancelling another
   actor's patrol or a queued ordinary callback. A fresh retail export
   confirmed all seven spawn records and their three patrol bindings.
-  Runtime qualification of the door and outside trigger remains open.
+  In the isolated retail Post scene, fresh AAS32 loaded and Kyle walked
+  south across trigger #1768. The one-shot brush was consumed near
+  (700, -2377.30, 32.25), and actors #350, #790, #801 and #857 spawned.
+  The parallel relay stayed untouched. The fixture placed Kyle on the
+  upper deck before the walk. Normal-route and door qualification
+  remain open.
   Separate Release fixtures verified that `SET_INACTIVE` blocks player
   touches until the brush trigger is reactivated, that the hidden door
   aim alias can be removed, and that NPC fire can be suppressed and
