@@ -30,6 +30,7 @@ If you have questions concerning this license or the applicable additional terms
 
 
 #include "tr_local.h"
+#include "../idlib/math/ProjectedLightRay.h"
 #if !defined( OPENQ4_RENDERER_VK_MODULE ) && !defined( OPENQ4_RENDERER_GLES_MODULE )
 #include "draw_pbr.h"
 #endif
@@ -2558,6 +2559,70 @@ R_TestVideo_f
 Plays the cinematic file in a testImage
 =============
 */
+static void R_RetainedLightProjectionTest_f( const idCmdArgs & ) {
+	const idVec3 origins[]	  = { vec3_origin, idVec3( 90, -55, 37 ) };
+	const idVec3 directions[] = { idVec3( 1, 0, 0 ), idVec3( 0, 1, 0 ), idVec3( 0, 0, 1 ),
+								  idVec3( 0.3f, -0.4f, 0.8660254f ) };
+	const double sample[]	  = { -1, -0.4, 0, 0.7, 1 };
+	const double depths[]	  = { 0, 0.22, 0.58, 1 };
+	float		 worst		  = 0;
+	int			 tested		  = 0;
+	bool		 valid		  = true;
+	for ( const idVec3 &origin : origins ) {
+		for ( const idVec3 &direction : directions ) {
+			const idVec3 hint  = idMath::Fabs( direction.z ) > 0.95f ? idVec3( 0, 1, 0 ) : idVec3( 0, 0, 1 );
+			idVec3		 right = hint.Cross( direction );
+			right.Normalize( );
+			const idVec3 up		   = right.Cross( direction );
+			const idVec3 halfRight = right * 101.0f;
+			const idVec3 halfUp	   = up * 63.0f;
+			const idVec3 target	   = direction * 400.0f + right * 36.0f - up * 11.0f;
+			const idVec3 cap	   = direction + right * 0.15f - up * 0.12f;
+			const idVec3 start	   = cap * 70.0f;
+			const idVec3 end	   = cap * 610.0f;
+			const idVec3 capDelta  = end - start;
+			idPlane		 native[ 4 ];
+			R_SetLightProject( native, origin, target, halfRight, halfUp, start, end );
+			for ( const double horizontal : sample ) {
+				for ( const double vertical : sample ) {
+					double ray[ 3 ];
+					ProjectedLightRay( target.ToFloatPtr( ), halfRight.ToFloatPtr( ), halfUp.ToFloatPtr( ),
+									   target * direction, horizontal, vertical, ray );
+					const double slope = ray[ 0 ] * capDelta.x + ray[ 1 ] * capDelta.y + ray[ 2 ] * capDelta.z;
+					if ( !( slope > 0 ) ) {
+						valid = false;
+						continue;
+					}
+					for ( const double depth : depths ) {
+						const double distance = ( start * capDelta + depth * capDelta.LengthSqr( ) ) / slope;
+						const idVec4 point( origin.x + float( distance * ray[ 0 ] ),
+											origin.y + float( distance * ray[ 1 ] ),
+											origin.z + float( distance * ray[ 2 ] ), 1.0f );
+						const float denominator = native[ 2 ].ToVec4( ) * point;
+						if ( !( denominator > 0 ) ) {
+							valid = false;
+							continue;
+						}
+						const float actual[ 3 ]	  = { ( native[ 0 ].ToVec4( ) * point ) / denominator,
+													  ( native[ 1 ].ToVec4( ) * point ) / denominator,
+													  native[ 3 ].ToVec4( ) * point };
+						const float expected[ 3 ] = { float( 0.5 + horizontal * 0.5 ), float( 0.5 - vertical * 0.5 ),
+													  float( depth ) };
+						for ( int axis = 0; axis < 3; ++axis ) {
+							const float error = idMath::Fabs( actual[ axis ] - expected[ axis ] );
+							valid &= error <= 0.00001f;
+							worst = Max( worst, error );
+						}
+						++tested;
+					}
+				}
+			}
+		}
+	}
+	common->Printf( "Retained light projection: %s, %i projected samples, max coordinate error %.9f\n",
+					valid && tested == 800 ? "PASS" : "FAIL", tested, worst );
+}
+
 static void R_RoQHoldSelfTest_f( const idCmdArgs &args ) {
 	if ( args.Argc( ) != 5 ) {
 		common->Printf( "rendererRoQHoldSelfTest <material> <video> <end-ms> <frames>\n" );
@@ -6357,6 +6422,8 @@ void R_InitCommands( void ) {
 	cmdSystem->AddCommand( "modulateLights", R_ModulateLights_f, CMD_FL_RENDERER | CMD_FL_CHEAT, "modifies shader parms on all lights" );
 	cmdSystem->AddCommand( "testImage", R_TestImage_f, CMD_FL_RENDERER | CMD_FL_CHEAT, "displays the given image centered on screen", idCmdSystem::ArgCompletion_ImageName );
 	cmdSystem->AddCommand( "testVideo", R_TestVideo_f, CMD_FL_RENDERER | CMD_FL_CHEAT, "displays the given cinematic", idCmdSystem::ArgCompletion_VideoName );
+	cmdSystem->AddCommand( "retainedLightProjectionTest", R_RetainedLightProjectionTest_f, CMD_FL_RENDERER,
+						   "compare converter projector rays against native light coordinates" );
 	cmdSystem->AddCommand( "rendererRoQHoldSelfTest", R_RoQHoldSelfTest_f, CMD_FL_RENDERER,
 						   "verify native RoQ frame hold and restart" );
 	cmdSystem->AddCommand( "reportSurfaceAreas", R_ReportSurfaceAreas_f, CMD_FL_RENDERER, "lists all used materials sorted by surface area" );

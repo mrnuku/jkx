@@ -2,6 +2,7 @@
 #include "Q3TriangleTrace.h"
 #include "Q3Geometry.h"
 #include "Q3Proc.h"
+#include "../../idlib/math/ProjectedLightRay.h"
 #include <float.h>
 #include <math.h>
 
@@ -397,12 +398,11 @@ static bool ProjectorCorners( const lightProjector_t &spot, const double bounds[
 		return false;
 	}
 	for ( int i = 0; i < 8; ++i ) {
-		const double u = bounds[ i & 1 ] / depth;
-		const double v = bounds[ 2 + ( ( i >> 1 ) & 1 ) ] / depth;
-		double		 ray[ 3 ];
-		double		 slope = 0;
+		double ray[ 3 ];
+		ProjectedLightRay( spot.target, spot.right, spot.up, depth, bounds[ i & 1 ], bounds[ 2 + ( ( i >> 1 ) & 1 ) ],
+						   ray );
+		double slope = 0;
 		for ( int axis = 0; axis < 3; ++axis ) {
-			ray[ axis ] = spot.target[ axis ] / depth + u * spot.right[ axis ] + v * spot.up[ axis ];
 			slope += ray[ axis ] * capNormal[ axis ];
 		}
 		if ( !( slope > 0 ) ) {
