@@ -3250,6 +3250,12 @@ and a packed source-grid writer remain open.
   and a fresh retail export verified all four spawners alongside both
   door callbacks and the removable aim marker. Runtime qualification
   of the refreshed scene remains open.
+  The Post hallway collapse maps the six authored ROFF clips to their
+  native movers. It also keeps the walkway's collision until scripted
+  removal and exports the visual breakaway without collision. Native
+  fixtures verified alias selection, malformed binding rejection and
+  export of both supports. Live motion, support removal, trigger
+  reachability and the authored effects remain separate gates.
   Patrol movement can now read any of the 16 authored string parameter
   slots, including the second goal used by the two-point patrol. The
   translator preserves the selected slot for direct navigation and

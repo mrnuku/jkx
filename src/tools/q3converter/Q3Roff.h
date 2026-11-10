@@ -3,7 +3,62 @@
 #define __Q3_CONVERTER_ROFF_H__
 
 namespace q3converter {
-static const int ROFF_FRAME_LIMIT = 64;
+static const int ROFF_FRAME_LIMIT = 100;
+
+struct hallRoffBinding_t {
+	const char *alias;
+	const char *literal;
+	const char *archiveMember;
+	int			sourceEntity;
+	int			model;
+	int			surfaceCount;
+	float		origin[ 3 ];
+};
+
+static const hallRoffBinding_t HALL_ROFF_BINDINGS[] = {
+	{ "bhall1",
+	  "kejim_post/roff/tom_bhall1",
+	  "scripts/kejim_post/roff/tom_bhall1.rof",
+	  1774,
+	  406,
+	  9,
+	  { 480, 1576, -616 } },
+	{ "bhall2",
+	  "kejim_post/roff/tom_bhall2",
+	  "scripts/kejim_post/roff/tom_bhall2.rof",
+	  1775,
+	  407,
+	  20,
+	  { 480, 1552, -632 } },
+	{ "bhall3",
+	  "kejim_post/roff/tom_bhall3",
+	  "scripts/kejim_post/roff/tom_bhall3.rof",
+	  1773,
+	  405,
+	  9,
+	  { 480, 1480, -616 } },
+	{ "bhall4",
+	  "kejim_post/roff/tom_bhall4",
+	  "scripts/kejim_post/roff/tom_bhall4.rof",
+	  1778,
+	  410,
+	  10,
+	  { 272, 1688, -616 } },
+	{ "bhall5",
+	  "kejim_post/roff/tom_bhall5",
+	  "scripts/kejim_post/roff/tom_bhall5.rof",
+	  1777,
+	  409,
+	  19,
+	  { 272, 1656, -632 } },
+	{ "bhall6",
+	  "kejim_post/roff/tom_bhall6",
+	  "scripts/kejim_post/roff/tom_bhall6.rof",
+	  1776,
+	  408,
+	  9,
+	  { 272, 1600, -616 } },
+};
 
 struct roffClip_t {
 	int	  milliseconds;

@@ -3732,7 +3732,12 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 										  ( index == 163 && strcmp( runner.targetName, "laser_border3" ) == 0 ) ||
 										  ( index == 164 && strcmp( runner.targetName, "laser_border2" ) == 0 ) ||
 										  ( index == 165 && strcmp( runner.targetName, "laser_border1" ) == 0 ) );
-			const int  breakableFlags = laserBreakable ? 1 : 32; // Raven INVINCIBLE or HEAVY_WEAP.
+			const bool walkwaySupport =
+				breakable && flags == 1 && index == 1 && strcmp( runner.targetName, "walkway2" ) == 0;
+			const bool hallwaySkin =
+				breakable && flags == 1 && index == 1772 && strcmp( runner.targetName, "bhall_brake" ) == 0;
+			const bool activationOnlyBreakable = laserBreakable || walkwaySupport || hallwaySkin;
+			const int  breakableFlags		   = activationOnlyBreakable ? 1 : 32; // Raven INVINCIBLE or HEAVY_WEAP.
 			const bool generatorSwitch =
 				usable && index == 234 && flags == 64 && entities.Find( index, "target" ) != NULL;
 			const bool mouseSwitch = usable && index == 81 && flags == 64 && strcmp( runner.targetName, "poot1" ) == 0;
@@ -3766,7 +3771,7 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 			bspModel_t model;
 			if ( modelIndex <= 0 || modelIndex >= bsp.RecordCount( LUMP_MODELS ) || *end != '\0' ||
 				 !bsp.ReadModel( int( modelIndex ), model ) || ( !comboSwitch && model.surfaceCount <= 0 ) ||
-				 ( model.brushCount == 0 && !usable ) ) {
+				 ( model.brushCount == 0 && !usable && !hallwaySkin ) ) {
 				common->Warning( "q3Convert: deferred usable entity %d (invalid brush model)", index );
 				continue;
 			}
@@ -3924,6 +3929,29 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 				++usableCount;
 				continue;
 			}
+			if ( scriptedMover ) {
+				for ( const hallRoffBinding_t &binding : HALL_ROFF_BINDINGS ) {
+					if ( index != binding.sourceEntity || strcmp( runner.scriptTargetName, binding.alias ) != 0 ) {
+						continue;
+					}
+					campaignRunContext_t context = { assets, work };
+					roffClip_t			 clip;
+					if ( classname == NULL || !entities.Equal( *classname, "func_static" ) || flags != 0 ||
+						 entities.Entity( index )->pairCount != 4 || runner.targetName[ 0 ] != '\0' ||
+						 modelIndex != binding.model || model.brushCount != 3 ||
+						 model.surfaceCount != binding.surfaceCount || runner.origin[ 0 ] != binding.origin[ 0 ] ||
+						 runner.origin[ 1 ] != binding.origin[ 1 ] || runner.origin[ 2 ] != binding.origin[ 2 ] ||
+						 !LoadCampaignIcarusRun( binding.archiveMember, bytes, 20 + ROFF_FRAME_LIMIT * 32, &context ) ||
+						 !ReadRoffClip( bytes.Ptr( ), bytes.Num( ), clip ) || clip.frameCount != 100 ||
+						 clip.milliseconds != 50 ) {
+						common->Warning( "q3Convert: invalid Post hallway mover %d or ROFF '%s'", index,
+										 binding.archiveMember );
+						return false;
+					}
+					runner.scriptedRoffs.Append( clip );
+					break;
+				}
+			}
 			runner.scriptedMover = scriptedMover;
 			runner.inactive	   = ( int( flags ) & 1 ) != 0;
 			if ( usable ) {
@@ -3958,12 +3986,21 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 						continue;
 					}
 				}
-				float health = laserBreakable ? 0.0f : 10.0f;
+				if ( ( walkwaySupport || hallwaySkin ) &&
+					 ( modelIndex != ( walkwaySupport ? 1 : 404 ) ||
+					   model.firstSurface != ( walkwaySupport ? 13141 : 14875 ) ||
+					   model.surfaceCount != ( walkwaySupport ? 6 : 3 ) ||
+					   model.brushCount != ( walkwaySupport ? 2 : 0 ) || entities.Entity( index )->pairCount != 4 ) ) {
+					common->Warning( "q3Convert: invalid Post hall collapse brush %d", index );
+					return false;
+				}
+				float health = activationOnlyBreakable ? 0.0f : 10.0f;
 				if ( runner.delay != 0 || runner.wait != 0 || entities.Find( index, "paintarget" ) != NULL ||
 					 entities.Find( index, "model2" ) != NULL || entities.Find( index, "splashDamage" ) != NULL ||
 					 entities.Find( index, "splashRadius" ) != NULL || entities.Find( index, "team" ) != NULL ||
-					 !entities.Scalar( index, "health", health, found ) || health < ( laserBreakable ? 0.0f : 1.0f ) ||
-					 health > 100000.0f || health != float( int( health ) ) ||
+					 !entities.Scalar( index, "health", health, found ) ||
+					 health < ( activationOnlyBreakable ? 0.0f : 1.0f ) || health > 100000.0f ||
+					 health != float( int( health ) ) ||
 					 !RunnerText( entities, index, "target", runner.relayTarget, sizeof( runner.relayTarget ) ) ) {
 					common->Warning( "q3Convert: deferred breakable entity %d (unsupported damage or target fields)",
 									 index );

@@ -735,9 +735,10 @@ static void TestNavigationObstacle( ) {
 		PutInt( sides + i * 12 + 8, -1 );
 	}
 	PutInt( fixture.Allocate( LUMP_BRUSHES, 12 ) + 4, 6 );
-	unsigned char *models = fixture.Allocate( LUMP_MODELS, 2 * 40 );
+	unsigned char *models = fixture.Allocate( LUMP_MODELS, 3 * 40 );
 	PutInt( models + 28, 1 );
 	PutInt( models + 40 + 36, 1 );
+	PutInt( models + 80 + 28, 1 );
 	const idList<unsigned char> bytes = fixture.Build( );
 	bspView_t					bsp;
 	Check( bsp.Open( bytes.Ptr( ), bytes.Num( ) ), "navigation obstacle fixture source rejected" );
@@ -759,6 +760,39 @@ static void TestNavigationObstacle( ) {
 			   strstr( obstacle, "\"start_on\" \"0\"\n\"jkx_source_targetname\" \"block_jan\"" ) != NULL &&
 			   strstr( obstacle, "\"textures/editor/aasobstacle\"" ) != NULL,
 		   "navigation obstacle lost its source alias, inactive state or routing material" );
+
+	mapScriptRunner_t hallSupports[ 2 ] = { };
+	hallSupports[ 0 ].sourceEntity		= 1;
+	hallSupports[ 0 ].usableModel		= 1;
+	hallSupports[ 0 ].breakable			= true;
+	memcpy( hallSupports[ 0 ].targetName, "walkway2", sizeof( "walkway2" ) );
+	hallSupports[ 1 ].sourceEntity = 1772;
+	hallSupports[ 1 ].usableModel  = 2;
+	hallSupports[ 1 ].breakable	   = true;
+	memcpy( hallSupports[ 1 ].targetName, "bhall_brake", sizeof( "bhall_brake" ) );
+	settings.campaignModelStem = "fixture";
+	settings.scriptRunners	   = hallSupports;
+	settings.scriptRunnerCount = 2;
+	testFile_t hallOutput;
+	Check( WriteCollisionMap( bsp, 0, hallOutput, settings, report ), "hall collapse support export failed" );
+	hallOutput.bytes.Append( 0 );
+	const char *hallMap = reinterpret_cast<const char *>( hallOutput.bytes.Ptr( ) );
+	const char *walkway = strstr( hallMap, "\"name\" \"q3_breakable_1\"\n" );
+	const char *skin	= strstr( hallMap, "\"name\" \"q3_breakable_1772\"\n" );
+	Check( walkway != NULL && skin != NULL && walkway < skin &&
+			   strstr( walkway, "\"clipmodel\" \"q3_usable_clip_1\"" ) != NULL &&
+			   strstr( walkway, "\"solid\" \"1\"\n\"jkx_breakable\" \"1\"\n\"health\" \"0\"" ) != NULL &&
+			   strstr( walkway, "\"jkx_source_targetname\" \"walkway2\"" ) != NULL &&
+			   strstr( skin, "\"solid\" \"0\"\n\"noclipmodel\" \"1\"\n\"KeepContents\" \"1\"\n"
+							 "\"jkx_breakable\" \"1\"\n\"health\" \"0\"" ) != NULL &&
+			   strstr( skin, "\"jkx_source_targetname\" \"bhall_brake\"" ) != NULL &&
+			   strstr( skin, "q3_usable_clip_1772" ) == NULL && strstr( walkway, "jkx_breakable_splash" ) == NULL,
+		   "hall collapse support aliases, activation-only health or independent collision changed" );
+	hallSupports[ 1 ].breakableHealth = 1;
+	testFile_t invalidHallOutput;
+	Check( !WriteCollisionMap( bsp, 0, invalidHallOutput, settings, report ) && report.error == MAP_BAD_INPUT,
+		   "generic damageable brush without collision was accepted" );
+	settings.scriptRunnerCount = 1;
 
 	mapScriptRunner_t aimProp = { };
 	aimProp.sourceEntity	  = 138;
@@ -5222,6 +5256,33 @@ static void TestIcarusCinematicHandProps( ) {
 		   "ICARUS accepted a hand prop on an unauthored actor" );
 }
 
+static void TestIcarusHallRoff( ) {
+	unsigned char bytes[ 256 ] = { 'I', 'B', 'I', 0, 0xc3, 0xf5, 0xc8, 0x3f };
+	int			  offset	   = AddIcarusLoopFixtureBlock( bytes, 8, 19, 2 );
+	const int	  receiver	   = offset;
+	offset					   = AddCameraFixtureText( bytes, offset, "bhall6" );
+	offset					   = AddIcarusLoopFixtureNumber( bytes, offset, 56.0f );
+	const int play			   = offset;
+	offset					   = AddIcarusLoopFixtureBlock( bytes, offset, 48, 2 );
+	offset					   = AddCameraFixtureText( bytes, offset, "PLAY_ROFF" );
+	offset					   = AddCameraFixtureText( bytes, offset, "kejim_post/roff/tom_bhall6" );
+	offset					   = AddIcarusLoopFixtureBlock( bytes, offset, 25, 0 );
+	icarusView_t		view;
+	icarusTranslation_t result;
+	testFile_t			file;
+	Check( view.Open( bytes, offset ) && WriteIcarusScript( view, "hall", &file, result ),
+		   "ICARUS rejected the authored hallway ROFF" );
+	file.bytes.Append( 0 );
+	const char *script = reinterpret_cast<const char *>( file.bytes.Ptr( ) );
+	Check( strstr( script, "owner.jkxStartRoff( 0 )" ) != NULL &&
+			   strstr( script, "owner.jkxAffect( \"bhall6\"" ) != NULL,
+		   "hallway ROFF lost receiver ownership or clip index" );
+	bytes[ receiver + 13 ] = '5';
+	Check( view.Open( bytes, offset ) && !WriteIcarusScript( view, "hall", NULL, result ) && result.offset == play &&
+			   result.opcode == 48,
+		   "ICARUS accepted a mismatched hallway ROFF owner" );
+}
+
 static void TestIcarusRoff( ) {
 	unsigned char bytes[ 512 ] = { 73, 66, 73, 0, 195, 245, 200, 63 };
 	int			  offset	   = AddIcarusLoopFixtureBlock( bytes, 8, 41, 1 );
@@ -5785,6 +5846,7 @@ int main( int argc, char **argv ) {
 	TestRoffClip( );
 	TestIcarusCinematicHandProps( );
 	TestIcarusRoff( );
+	TestIcarusHallRoff( );
 	TestIcarusLiteralMoverZOffset( );
 	TestIcarusLiteralRotation( );
 	TestIcarusTimedBodyHold( );
