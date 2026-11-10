@@ -3719,7 +3719,17 @@ and a packed source-grid writer remain open.
   160 × 144 × 208 in area 11 under the per-area limit. Two area 11 samples
   returned nonzero irradiance, and toggling the grid changed the frozen
   1080p view. The bake stays in the isolated test profile. Map-wide lighting
-  quality remains open. The renderer
+  quality remains open. The point diagnostic `q3Convert "grid-sample"`
+  accepts an optional `neighbors` argument after the coordinates and
+  normal. It reports the owner sample and the nearest eligible open
+  portal blend. Kejim startup queries at the tested portal positions
+  retained the packed owner samples because no portal was eligible.
+  A sealed two-area Release fixture with a packed bake reported a
+  neighbor weight of 0.5 at the open portal and 0.421875 16 units away
+  on either side with a 64-unit blend range. Setting the range to zero
+  preserved the owner sample. This camera-independent diagnostic does
+  not qualify view-dependent GPU blending.
+  The renderer
   recognizes the experimental `jkx_live_direct` material role. These lights
   obey the untagged-light control during play, appear in diagnostic sweeps,
   and are excluded from grid capture even during a sweep. The native policy

@@ -11989,8 +11989,8 @@ void Convert_f( const idCmdArgs &args ) {
 		return;
 	}
 	if ( args.Argc( ) >= 2 && idStr::Icmp( args.Argv( 1 ), "grid-sample" ) == 0 ) {
-		if ( args.Argc( ) != 8 ) {
-			common->Printf( "q3Convert grid-sample <x> <y> <z> <nx> <ny> <nz>\n" );
+		if ( args.Argc( ) != 8 && ( args.Argc( ) != 9 || idStr::Icmp( args.Argv( 8 ), "neighbors" ) != 0 ) ) {
+			common->Printf( "q3Convert grid-sample <x> <y> <z> <nx> <ny> <nz> [neighbors]\n" );
 			return;
 		}
 		idCmdArgs command;
@@ -12441,7 +12441,7 @@ void Convert_f( const idCmdArgs &args ) {
 						"[trim-lights <spacing> <reference depth>] [group-points] [bake-only-points] "
 						"[trim-world-triangles <retail base directory>] [trim-static-models]\n" );
 		common->Printf( "q3Convert grid-info <OS BSP path> <x> <y> <z>\n" );
-		common->Printf( "q3Convert grid-sample <x> <y> <z> <nx> <ny> <nz>\n" );
+		common->Printf( "q3Convert grid-sample <x> <y> <z> <nx> <ny> <nz> [neighbors]\n" );
 		common->Printf( "q3Convert grid-write <OS BSP path> <maps/q3convert/... without extension> <probe budget>\n" );
 		common->Printf( "q3Convert proc-area <OS PROC path> <native map geometry CRC> <x> <y> <z> [bounds]\n" );
 		common->Printf( "q3Convert fog-info <OS BSP path> <fog index>\n" );
