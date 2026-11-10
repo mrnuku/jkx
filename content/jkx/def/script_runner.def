@@ -171,3 +171,13 @@ entityDef jkx_mouse_spawner {
 	"spawnclass" "idJKXMouseSpawner"
 	"noclipmodel" "1"
 }
+
+// Outcast landing damage scales a single point by the measured fall severity.
+entityDef damage_jkx_fall {
+	"damage" "1"
+	"noArmor" "1"
+	"noDifficultyScale" "1"
+	"noDynamicProtection" "1"
+	"knockback" "0"
+	"push" "0"
+}
