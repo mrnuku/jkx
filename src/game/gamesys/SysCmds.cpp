@@ -987,6 +987,7 @@ static bool GiveJK2Category( idPlayer &player, const char *name, const char *val
 	if ( ammo ) {
 		player.spawnArgs.SetInt( "jkx_ammo_powercell", 300 );
 		player.spawnArgs.SetInt( "jkx_ammo_metal_bolts", 400 );
+		player.spawnArgs.SetInt( "jkx_ammo_thermal", 10 );
 	}
 	if ( batteries ) {
 		player.spawnArgs.SetInt( "jkx_battery_charge", explicitAmount ? amount : 2500 );

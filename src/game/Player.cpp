@@ -3659,6 +3659,7 @@ void idPlayer::SavePersistantInfo( void ) {
 		playerInfo.SetInt( "jkx_force_energy", JK2ForceEnergy( spawnArgs ) );
 		playerInfo.SetInt( "jkx_ammo_powercell", spawnArgs.GetInt( "jkx_ammo_powercell" ) );
 		playerInfo.SetInt( "jkx_ammo_metal_bolts", spawnArgs.GetInt( "jkx_ammo_metal_bolts" ) );
+		playerInfo.SetInt( "jkx_ammo_thermal", spawnArgs.GetInt( "jkx_ammo_thermal" ) );
 		playerInfo.SetInt( "jkx_battery_charge", spawnArgs.GetInt( "jkx_battery_charge", "2500" ) );
 	}
 }
@@ -5290,6 +5291,16 @@ bool idPlayer::Give( const char *statname, const char *value, bool dropped, bool
 		}
 		const int added = Min( requested, maximum - current );
 		spawnArgs.SetInt( key, current + added );
+		return true;
+	}
+
+	if ( UsesJK2MovementBounds( ) && idStr::Icmp( statname, "ammo_jkx_thermal" ) == 0 ) {
+		const int current	= idMath::ClampInt( 0, 10, spawnArgs.GetInt( "jkx_ammo_thermal" ) );
+		const int requested = atoi( value );
+		if ( requested <= 0 || current == 10 ) {
+			return false;
+		}
+		spawnArgs.SetInt( "jkx_ammo_thermal", current + Min( requested, 10 - current ) );
 		return true;
 	}
 

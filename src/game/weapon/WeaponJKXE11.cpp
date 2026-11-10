@@ -21,10 +21,6 @@ protected:
 	virtual fireProfile_t FireProfile( bool alternate ) const;
 	virtual void ProcessTrigger( bool alternate );
 
-	virtual void ReleaseTrigger( ) {
-		CancelTrigger( );
-	}
-
 	virtual void CancelTrigger( ) {
 	}
 
@@ -136,7 +132,7 @@ stateResult_t rvWeaponJKXE11::State_Idle( const stateParms_t &parms ) {
 		return SRESULT_WAIT;
 	}
 	if ( !owner->GetJKXHeldWeaponInput( alternate ) ) {
-		ReleaseTrigger( );
+		CancelTrigger( );
 		return SRESULT_WAIT;
 	}
 	ProcessTrigger( alternate );
@@ -351,7 +347,6 @@ public:
 protected:
 	fireProfile_t FireProfile( bool alternate ) const override;
 	void ProcessTrigger( bool alternate ) override;
-	void ReleaseTrigger( ) override;
 	void CancelTrigger( ) override;
 	void OnLaunchProjectile( idProjectile *projectile ) override;
 
@@ -402,12 +397,6 @@ void rvWeaponJKXDEMP2::ProcessTrigger( bool alternate ) {
 	rvWeaponJKXE11::ProcessTrigger( false );
 }
 
-void rvWeaponJKXDEMP2::ReleaseTrigger( ) {
-	if ( chargeStart >= 0 ) {
-		ProcessTrigger( false );
-	}
-}
-
 void rvWeaponJKXDEMP2::CancelTrigger( ) {
 	if ( chargeStart >= 0 ) {
 		chargeStart = -1;
@@ -420,5 +409,91 @@ void rvWeaponJKXDEMP2::OnLaunchProjectile( idProjectile *projectile ) {
 	if ( projectile != NULL && cvarSystem->GetCVarBool( "developer" ) ) {
 		gameLocal.Printf( "JKX_DEMP2_SHOT %d %d %d %.2f\n", gameLocal.time, firingCharge, TotalAmmoCount( ),
 						  projectile->GetPhysics( )->GetLinearVelocity( ).Length( ) );
+	}
+}
+
+// Historical Arsenal.h/Arsenal.cpp charge policy for both Thermal modes.
+class rvWeaponJKXThermal : public rvWeaponJKXE11 {
+public:
+	CLASS_PROTOTYPE( rvWeaponJKXThermal );
+
+	void Save( idSaveGame *savefile ) const;
+	void Restore( idRestoreGame *savefile );
+
+protected:
+	fireProfile_t FireProfile( bool alternate ) const override;
+	void ProcessTrigger( bool alternate ) override;
+	void CancelTrigger( ) override;
+	void OnLaunchProjectile( idProjectile *projectile ) override;
+
+private:
+	void Throw( );
+	int	 chargeStart	 = -1;
+	bool chargeAlternate = false;
+	int	 firingUnits	 = 0;
+};
+
+CLASS_DECLARATION( rvWeaponJKXE11, rvWeaponJKXThermal )
+END_CLASS
+
+void rvWeaponJKXThermal::Save( idSaveGame *savefile ) const {
+	savefile->WriteInt( chargeStart );
+	savefile->WriteBool( chargeAlternate );
+}
+
+void rvWeaponJKXThermal::Restore( idRestoreGame *savefile ) {
+	savefile->ReadInt( chargeStart );
+	savefile->ReadBool( chargeAlternate );
+	chargeStart = idMath::ClampInt( -1, gameLocal.time, chargeStart );
+}
+
+rvWeaponJKXE11::fireProfile_t rvWeaponJKXThermal::FireProfile( bool alternate ) const {
+	return alternate ? fireProfile_t{ 0.0f, 400, 1 } : fireProfile_t{ 0.0f, 800, 1 };
+}
+
+void rvWeaponJKXThermal::ProcessTrigger( bool alternate ) {
+	if ( chargeStart >= 0 ) {
+		const bool held = chargeAlternate ? alternate : wsfl.attack;
+		if ( !held ) {
+			Throw( );
+		}
+		return;
+	}
+	if ( ( alternate || wsfl.attack ) && gameLocal.time >= nextAttackTime && AmmoAvailable( ) >= 1 ) {
+		chargeStart		= gameLocal.time;
+		chargeAlternate = alternate;
+		StartSound( "snd_charge", SND_CHANNEL_WEAPON, 0, false, NULL );
+	}
+}
+
+void rvWeaponJKXThermal::Throw( ) {
+	const int  units	 = idMath::ClampInt( 1, 3, 1 + ( gameLocal.time - chargeStart ) / 150 );
+	const bool alternate = chargeAlternate;
+	CancelTrigger( );
+	firingUnits = units;
+	FireShot( alternate, FireProfile( alternate ) );
+	firingUnits = 0;
+}
+
+void rvWeaponJKXThermal::CancelTrigger( ) {
+	if ( chargeStart >= 0 ) {
+		chargeStart = -1;
+		StopSound( SND_CHANNEL_WEAPON, false );
+	}
+}
+
+void rvWeaponJKXThermal::OnLaunchProjectile( idProjectile *projectile ) {
+	rvWeaponJKXE11::OnLaunchProjectile( projectile );
+	if ( projectile == NULL ) {
+		return;
+	}
+	idVec3 velocity = projectile->GetPhysics( )->GetLinearVelocity( );
+	velocity *= float( firingUnits ) / 3.0f;
+	velocity.z += 100.0f;
+	projectile->GetPhysics( )->SetLinearVelocity( velocity );
+	if ( cvarSystem->GetCVarBool( "developer" ) ) {
+		gameLocal.Printf( "JKX_THERMAL_SHOT %d %d %d %d %.2f %.2f\n", gameLocal.time,
+						  int( projectile->spawnArgs.GetBool( "jkx_thermal_alt" ) ), firingUnits, TotalAmmoCount( ),
+						  velocity.Length( ), velocity.z );
 	}
 }
