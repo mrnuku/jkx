@@ -2479,6 +2479,12 @@ area meshes are outside the current import path.
   trigger and turned the turret off. At (64, −760, −51.5) the turret recorded
   zero shots both before and after the switch. This verifies the switch
   binding. Active fire and normal traversal still need qualification.
+  A follow-up opened the authored `td1` relay diagnostically and placed Kyle
+  in the north lane at (64, −614, 0.36). The turret fired eight shots and
+  Kyle's health fell from 100 to 60 with god mode off. Ordinary Use on the
+  authored switch disabled the turret, and its shot count stayed at eight.
+  This verifies native firing, damage, and switch behavior. The relay and
+  lane were reached by diagnostic commands, so normal traversal stays open.
   The converter also maps the pod encounter's `target_delay` (Base source
   38) to a native relay from `podenemies` to `trig_field2`. A Release fixture
   using the retail entity record confirmed a four-second activation delay
