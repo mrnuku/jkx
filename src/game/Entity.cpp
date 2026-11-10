@@ -5583,7 +5583,9 @@ void idEntity::Event_JKXKill( const char *target, const char *source ) {
 		for ( int i = 0; i < gameLocal.num_entities; ++i ) {
 			idEntity *entity = gameLocal.entities[ i ];
 			if ( entity != NULL &&
-				 idStr::Icmp( target, entity->spawnArgs.GetString( "jkx_source_targetname" ) ) == 0 ) {
+				 ( idStr::Icmp( target, entity->spawnArgs.GetString( "jkx_source_targetname" ) ) == 0 ||
+				   ( entity->IsType( idActor::Type ) &&
+					 idStr::Icmp( target, entity->spawnArgs.GetString( "jkx_source_script_targetname" ) ) == 0 ) ) ) {
 				victim = entity;
 				break;
 			}
