@@ -653,6 +653,27 @@ void idProjectile::Create( idEntity* _owner, const idVec3 &start, const idVec3 &
 		}
 	}
 
+	// Match the native NPC muzzle flash to its converted bolt flight light.
+	// Players already submit their weapon flash; never create a second one here.
+	if ( _owner != NULL && !_owner->IsType( idPlayer::GetClassType( ) ) &&
+		 IsType( idJKXBoltProjectile::GetClassType( ) ) && gameLocal.world != NULL && !gameLocal.isMultiplayer &&
+		 idStr::Icmp( gameLocal.world->spawnArgs.GetString( "jkx_title" ), "jk2" ) == 0 &&
+		 spawnArgs.GetString( "def_jkx_bolt" )[ 0 ] != '\0' && renderLight.shader != NULL && g_muzzleFlash.GetBool( ) &&
+		 !g_perfTest_weaponNoFX.GetBool( ) ) {
+		const float	 radius = spawnArgs.GetFloat( "light_radius" );
+		const idVec3 color	= spawnArgs.GetVector( "light_color" );
+		if ( radius > 0.0f && radius <= 256.0f && color.x >= 0.0f && color.x <= 1.0f && color.y >= 0.0f &&
+			 color.y <= 1.0f && color.z >= 0.0f && color.z <= 1.0f ) {
+			idDict flashArgs;
+			flashArgs.SetVec4( "flashColor", idVec4( color.x, color.y, color.z, 1.0f ) );
+			flashArgs.SetFloat( "flashRadius", radius );
+			G_ClassicMuzzleFlash( flashArgs, start );
+			_owner->spawnArgs.SetVector( "jkx_muzzle_color", color );
+			_owner->spawnArgs.SetVector( "jkx_muzzle_origin", start );
+			_owner->spawnArgs.SetInt( "jkx_muzzle_time", gameLocal.time );
+		}
+	}
+
 	spawnArgs.GetVector( "light_offset", "0 0 0", lightOffset );
 
 	lightStartTime = 0;

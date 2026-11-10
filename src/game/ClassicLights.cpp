@@ -541,6 +541,11 @@ void G_UpdateClassicLights( void ) {
 
 		if ( !enabled || now >= flash.endTime || flash.endTime <= flash.startTime ) {
 			if ( flash.handle != -1 ) {
+				if ( developer.GetBool( ) && gameLocal.world != NULL &&
+					 idStr::Icmp( gameLocal.world->spawnArgs.GetString( "jkx_title" ), "jk2" ) == 0 ) {
+					gameLocal.Printf( "JKX_CLASSIC_FLASH_RETIRE handle=%d time=%d end=%d\n", flash.handle, now,
+									  flash.endTime );
+				}
 				gameRenderWorld->FreeLightDef( flash.handle );
 				flash.handle = -1;
 			}
@@ -562,6 +567,13 @@ void G_UpdateClassicLights( void ) {
 
 		if ( flash.handle == -1 ) {
 			flash.handle = gameRenderWorld->AddLightDef( &flash.light );
+			if ( developer.GetBool( ) && gameLocal.world != NULL &&
+				 idStr::Icmp( gameLocal.world->spawnArgs.GetString( "jkx_title" ), "jk2" ) == 0 ) {
+				gameLocal.Printf(
+					"JKX_CLASSIC_FLASH_SUBMIT handle=%d time=%d start=%d end=%d origin=%s color=%s radius=%.6f\n",
+					flash.handle, now, flash.startTime, flash.endTime, flash.light.origin.ToString( 6 ),
+					flash.color.ToString( 6 ), radius );
+			}
 		} else {
 			gameRenderWorld->UpdateLightDef( flash.handle, &flash.light );
 		}

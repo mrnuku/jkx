@@ -42,6 +42,11 @@ ten-item reserve is an approximation of the retail five-item limit.
 The optional production saber loadout now converts its retail hilt and restores
 native blade presentation and ignition sounds. Its runtime checks remain open.
 
+The arsenal rebuild also restores mine/pack ammunition pickups, Saber toggling,
+independent world-model animation lookup and NPC bolt muzzle illumination.
+Grenade exports now override inherited SDK speeds explicitly. Qualification of
+these follow-ups remains open.
+
 ## Native material expression diagnostics, developer-only
 
 The read-only material UV diagnostic also reports evaluated RGBA multipliers.

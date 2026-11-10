@@ -1906,6 +1906,14 @@ and a packed source-grid writer remain open.
   the native weapon restores the historical dual-beam blade, ignition, solid
   clipping and source sound cues. This is part of the same open arsenal stage,
   pending actual production-loadout and beam-lifetime checks.
+  The first combined export exposed a tagged-view budget failure: the retail
+  Trip Mine image exceeds 1 MiB by 44 bytes. Its aggregate output budget is now
+  4 MiB with the existing memory/work limits retained. Thermal runtime verified
+  charging, reserve debits and fuse/contact damage, but inherited SDK speed 700
+  overrode velocity 900. The generated Thermal and mine/pack definitions now
+  set native speed explicitly. Source-backed follow-ups restore mine/pack ammo
+  pickups, world-model animation lookup, Saber toggling and non-player bolt
+  muzzle illumination. Fresh diagnostics pass; their rebuilt checks remain open.
 
   The DEMP2 fixture passes primary damage and short/full alternate release,
   canonical reserve debits and silence while charging. The Thermal fixture
@@ -1971,6 +1979,12 @@ and a packed source-grid writer remain open.
   Ordinary AF pose behavior is unchanged. A supported native fixture checks
   final-frame continuity, floor support and articulation. Its rebuilt runtime
   result remains open; no visual twisting claim is made.
+  The subsequent Release supported-rig fixture passed 201 samples: original
+  floor Z was 0.25, minimum joint Z was 1.335235 and final minimum was 2.061585.
+  All 73 joints transferred with 0.000095-unit maximum position error, segment
+  lengths stayed within 0.000032 units and native physics reached rest with no
+  final drift. This qualifies the offset/manual-calibration fixture, not the
+  still-open production guard binding and automatic per-death calibration.
   The Stun Baton runtime fixture for `3f5cc1fa9` passed. Both fire inputs dealt
   20 damage up close. Out-of-range and wall-blocked targets took no damage,
   and the blaster ammo reserve stayed fixed. Campaign acquisition remains open.

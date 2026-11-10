@@ -5296,6 +5296,18 @@ bool idPlayer::Give( const char *statname, const char *value, bool dropped, bool
 		return true;
 	}
 
+	if ( UsesJK2MovementBounds( ) &&
+		 ( idStr::Icmp( statname, "ammo_jkx_tripmine" ) == 0 || idStr::Icmp( statname, "ammo_jkx_detpack" ) == 0 ) ) {
+		const char *key = idStr::Icmp( statname, "ammo_jkx_tripmine" ) == 0 ? "jkx_ammo_tripmine" : "jkx_ammo_detpack";
+		const int	current	  = idMath::ClampInt( 0, 10, spawnArgs.GetInt( key ) );
+		const int	requested = atoi( value );
+		if ( requested <= 0 || current == 10 ) {
+			return false;
+		}
+		spawnArgs.SetInt( key, current + Min( requested, 10 - current ) );
+		return true;
+	}
+
 	if ( UsesJK2MovementBounds( ) && idStr::Icmp( statname, "ammo_jkx_thermal" ) == 0 ) {
 		const int current	= idMath::ClampInt( 0, 10, spawnArgs.GetInt( "jkx_ammo_thermal" ) );
 		const int requested = atoi( value );
@@ -6782,6 +6794,11 @@ void idPlayer::Reload( void ) {
  	if ( gameLocal.isClient || spectating || gameLocal.inCinematic || influenceActive || !weapon ) {
  		return;
  	}
+
+
+	if ( IsJK2ForceWorld( ) && weapon->ToggleJKXSaber( ) ) {
+		return;
+	}
 
 	weapon->Reload();
 }
@@ -10345,6 +10362,13 @@ idPlayer::PerformImpulse
 */
 void idPlayer::PerformImpulse( int impulse ) {
 	if ( IsJK2ForceWorld( ) ) {
+		// Retail weapon 1 selects native slot 2. Pressing it again toggles
+		// the currently equipped saber, using the same behavior as Reload.
+		if ( impulse == IMPULSE_2 && currentWeapon == IMPULSE_2 && idealWeapon == currentWeapon && weapon != NULL &&
+			 weapon->ToggleJKXSaber( ) ) {
+			return;
+		}
+
 		if ( impulse == JK2_FORCE_PUSH_IMPULSE || impulse == JK2_FORCE_PULL_IMPULSE ) {
 			UseJK2ForceThrow( this, impulse == JK2_FORCE_PULL_IMPULSE );
 			return;
