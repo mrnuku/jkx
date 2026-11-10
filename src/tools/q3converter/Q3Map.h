@@ -132,6 +132,7 @@ struct mapScriptRunner_t {
 	char				 actorSecondNavParameter[ 64 ];
 	bool				 actorUseOnPain;
 	bool				 actorSpawnCombat;
+	bool				 actorSpawnRemovalAlias;
 	bool				 actorSpawnOnStart;
 	bool				 actorSpawnPatrol;
 	int					 excludedSkills;

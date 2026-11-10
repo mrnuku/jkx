@@ -1289,6 +1289,9 @@ bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, cons
 				if ( runner.actorSpawnOnStart ) {
 					out.Text( "\"\n\"jkx_spawn_on_start\" \"1" );
 				}
+				if ( runner.actorSpawnRemovalAlias ) {
+					out.Text( "\"\n\"jkx_spawn_actor_removal_alias\" \"1" );
+				}
 				if ( runner.actorSpawnPatrol ) {
 					out.Text( "\"\n\"jkx_spawn_patrol\" \"1" );
 				}
