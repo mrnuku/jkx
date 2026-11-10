@@ -1769,9 +1769,14 @@ The opt-in `q3Convert grid-write` command publishes loose native v8 ambient
 atlases for matching converted maps with populated renderer area bounds.
 It uses neutral visibility and relocation data and keeps the original direct
 lighting separate. A Release fixture verified the two-area output bytes and
-that a repeated import leaves them intact. Retail residency, visual quality,
-and a packed writer remain open. The Kejim campaign export's empty world
-area meshes are outside the current import path.
+that a repeated import leaves them intact. A separate Release diagnostic
+imported retail Kejim Post into an existing inline scene. Within an
+8,192-probe budget, the import wrote 1,720 valid probes out of 7,547 slots
+across 15 native areas, including 111 black-floor probes. A fresh OpenGL
+launch preloaded all 15 areas from loose metadata and images. The original
+native bake was restored after the diagnostic. Static-world exports with
+empty area meshes remain outside this path. Visual quality, other backends
+and a packed source-grid writer remain open.
 
 - [x] **JKX-R01 - P1, formatting foundation.** Derive a clang-format profile
   from legacy id/Raven code, record explicit-type and expanded-statement rules
