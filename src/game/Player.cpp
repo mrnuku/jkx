@@ -12518,8 +12518,8 @@ void idPlayer::Damage( idEntity *inflictor, idEntity *attacker, const idVec3 &di
 	inventory.armor -= armorSave;
 
 	if ( g_debugDamage.GetInteger() ) {
-		gameLocal.Printf( "client:%i health:%i damage:%i armor:%i\n", 
-			entityNumber, health, damage, armorSave );
+		gameLocal.Printf( "client:%i health:%i damage:%i armor:%i attacker:%s inflictor:%s def:%s\n", entityNumber,
+						  health, damage, armorSave, attacker->GetName( ), inflictor->GetName( ), damageDefName );
 	}
 
 	// move the world direction vector to local coordinates
