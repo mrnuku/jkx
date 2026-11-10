@@ -14,6 +14,10 @@ Kejim's dynamic score can follow enemy threats, transition back to exploration,
 and resume after a cinematic override. Those behaviors passed an isolated
 muted fixture. Full campaign timing and continuity remain open.
 
+Converted guards can play their retail battle, pain, and death cues. An
+isolated guard encounter verified all three, using sound converted from the
+installed game.
+
 The developer overlap diagnostics can capture desktop OpenGL receiver and
 stencil work separately. A matched 25-light fixture verified that disabling
 stencil shadows eliminated the measured stencil work while receiver counts
