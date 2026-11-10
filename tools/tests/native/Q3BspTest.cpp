@@ -4583,6 +4583,54 @@ static void TestIcarusSourceParmWait( ) {
 		   "non-FLOAT WAIT parameter was accepted" );
 }
 
+static void TestIcarusNamedParameterNavGoal( ) {
+	unsigned char bytes[ 320 ] = { 73, 66, 73, 0, 195, 245, 200, 63 };
+	int			  offset	   = AddIcarusLoopFixtureBlock( bytes, 8, 41, 1 );
+	offset					   = AddCameraFixtureText( bytes, offset, "go1" );
+	const int movementOffset   = offset;
+	offset					   = AddIcarusLoopFixtureBlock( bytes, offset, 26, 4 );
+	offset					   = AddCameraFixtureText( bytes, offset, "SET_NAVGOAL" );
+	PutInt( bytes + offset, 36 );
+	PutInt( bytes + offset + 4, 4 );
+	PutFloat( bytes + offset + 8, 36.0f );
+	offset += 12;
+	const int typeOffset = offset + 8;
+	offset				 = AddIcarusLoopFixtureNumber( bytes, offset, 4.0f );
+	offset				 = AddCameraFixtureText( bytes, offset, "SET_PARM1" );
+	offset				 = AddIcarusLoopFixtureBlock( bytes, offset, 25, 0 );
+	offset				 = AddIcarusLoopFixtureBlock( bytes, offset, 42, 1 );
+	offset				 = AddCameraFixtureText( bytes, offset, "go1" );
+	offset				 = AddIcarusLoopFixtureBlock( bytes, offset, 23, 1 );
+	offset				 = AddIcarusLoopFixtureNumber( bytes, offset, 750.0f );
+	offset				 = AddIcarusLoopFixtureBlock( bytes, offset, 23, 1 );
+	offset				 = AddCameraFixtureText( bytes, offset, "go1" );
+
+	icarusView_t		view;
+	icarusTranslation_t translation;
+	testFile_t			output;
+	Check( view.Open( bytes, offset ) && WriteIcarusScript( view, "named_parm_nav", &output, translation ),
+		   "named GET(STRING, SET_PARM1) movement did not translate" );
+	output.bytes.Append( 0 );
+	const char *script	= reinterpret_cast<const char *>( output.bytes.Ptr( ) );
+	const char *capture = strstr( script, "jkxNavGoal8 = owner.getKey( \"jkx_source_parm1\" )" );
+	const char *start	= strstr( script, "jkxNavStatus8 = owner.jkxStartNavGoal( jkxNavGoal8 )" );
+	const char *delay	= strstr( script, "sys.wait( 0.750000000 );" );
+	const char *join	= strstr( script, "jkxIcarusJoinNavGoal( owner, jkxNavGoal8, jkxNavStatus8 )" );
+	Check( capture != NULL && start != NULL && delay != NULL && join != NULL && capture < start && start < delay &&
+			   delay < join &&
+			   strstr( capture + sizeof( "jkxNavGoal8 = owner.getKey(" ) - 1,
+					   "owner.getKey( \"jkx_source_parm1\" )" ) == NULL &&
+			   strstr( start + sizeof( "jkxNavStatus8 = owner.jkxStartNavGoal(" ) - 1, "owner.jkxStartNavGoal(" ) ==
+				   NULL &&
+			   strstr( script, "jkx_icarus_named_parm_nav_task_8" ) == NULL,
+		   "named movement must resolve once at DO, preserve the intervening delay and join the same movement" );
+
+	PutFloat( bytes + typeOffset, 6.0f );
+	Check( view.Open( bytes, offset ) && !WriteIcarusScript( view, "named_parm_nav", NULL, translation ) &&
+			   translation.offset == movementOffset && translation.opcode == 26,
+		   "named NAVGOAL with an unsupported parameter type did not report its source instruction" );
+}
+
 static void TestIcarusCameraShake( ) {
 	unsigned char bytes[ 192 ] = { 73, 66, 73, 0, 195, 245, 200, 63 };
 	int			  offset	   = AddIcarusLoopFixtureBlock( bytes, 8, 35, 3 );
@@ -5568,6 +5616,7 @@ int main( int argc, char **argv ) {
 	TestIcarusMissionFailure( );
 	TestIcarusSourceParmSets( );
 	TestIcarusSourceParmWait( );
+	TestIcarusNamedParameterNavGoal( );
 	TestIcarusCameraShake( );
 	TestIcarusCameraFollow( );
 	TestIcarusCameraBeginOrdering( );

@@ -1649,6 +1649,7 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 	const int standNoFleeScript = 5;
 	const int attackKyleScript = 6;
 	bool	  warehouseAngerBound = false;
+	bool	  upperGuardBound	  = false;
 	bool	  boothPatrolBound	  = false;
 	bool	  rescueAttackBound	  = false;
 	bool	  rescueIgnoreBound	  = false;
@@ -1785,6 +1786,8 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 		const bool boothOfficer	  = index == 335 && classname != NULL && pointName != NULL &&
 									entities.Equal( *classname, "NPC_Imperial" ) &&
 									entities.Equal( *pointName, "patroling1" );
+		const bool upperGuard = stormtrooper && pointName != NULL && ( index == 337 || index == 793 || index == 794 ) &&
+								entities.Equal( *pointName, "spawn_upper_troops" );
 		const bool warehouseGuard = stormtrooper && pointName != NULL &&
 									( index == 325 || index == 814 || index == 815 ) &&
 									entities.Equal( *pointName, "spawn_warehouse_troop" );
@@ -1859,12 +1862,12 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 			 !cockpitKyle && !cinematic2Actor && !cinematic3Actor && !shuttleGuard && additionalKey == 0 &&
 			 !sourceGlass && !location && !baseTripMine && !baseAmbushGuard && !crystalGuard && !cutterGuard &&
 			 !sentry && !fieldRunner && !turretRunner && !podGuard && !coolantGuard && !catwalkGuard &&
-			 !elevatorGuard && !warehouseGuard && !monitorGuard && !rescueGuard && !boothPatrol && !boothOfficer &&
-			 !labMiner && !coolantHurt && !generatorHurt && !baseSecurityPanel && !baseSecurityOfficer && !emplaced &&
-			 !ceilingTurret && !refTag && !cameraTrackCorner && !lookPoint && !cockpitSpeaker &&
-			 cinematicAudio == NULL && !sourceBeam && !exitField && !smallShield && !largeShield && !bacta &&
-			 !coolantSteam && !tubeBurst && tubeStage == 0 && beamTrain == NULL && !mouseSpawner && !scriptedMover &&
-			 !dangerBlock && !crystalMover && !crystalCutter && !crystalPod && navGoalSize == 0 &&
+			 !elevatorGuard && !upperGuard && !warehouseGuard && !monitorGuard && !rescueGuard && !boothPatrol &&
+			 !boothOfficer && !labMiner && !coolantHurt && !generatorHurt && !baseSecurityPanel &&
+			 !baseSecurityOfficer && !emplaced && !ceilingTurret && !refTag && !cameraTrackCorner && !lookPoint &&
+			 !cockpitSpeaker && cinematicAudio == NULL && !sourceBeam && !exitField && !smallShield && !largeShield &&
+			 !bacta && !coolantSteam && !tubeBurst && tubeStage == 0 && beamTrain == NULL && !mouseSpawner &&
+			 !scriptedMover && !dangerBlock && !crystalMover && !crystalCutter && !crystalPod && navGoalSize == 0 &&
 			 ( classname == NULL || !entities.Equal( *classname, "target_scriptrunner" ) ) ) {
 			continue;
 		}
@@ -2246,8 +2249,8 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 			continue;
 		}
 		if ( shuttleGuard || baseAmbushGuard || crystalGuard || cutterGuard || fieldRunner || turretRunner ||
-			 podGuard || coolantGuard || catwalkGuard || elevatorGuard || warehouseGuard || monitorGuard ||
-			 rescueGuard || boothPatrol || boothOfficer || labMiner ) {
+			 podGuard || coolantGuard || catwalkGuard || elevatorGuard || upperGuard || warehouseGuard ||
+			 monitorGuard || rescueGuard || boothPatrol || boothOfficer || labMiner ) {
 			if ( !checkedGuardAssets ) {
 				haveGuardAssets	   = fileSystem->ReadFile( "def/jkx_shuttle_guards.def", NULL ) > 0 &&
 									 fileSystem->ReadFile( "models/q3convert/jkx_stormtrooper.md5mesh", NULL ) > 0;
@@ -2383,6 +2386,49 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 							   sizeof( runner.actorSpawnDef ) );
 				runner.actorSpawnCombat = true;
 				runner.excludedSkills	= expectedExclusions;
+				runners.entries.Append( runner );
+				continue;
+			}
+			if ( upperGuard ) {
+				if ( !haveGuardAssets ) {
+					common->Warning( "q3Convert: deferred Post upper guard %d (missing guard assets)", index );
+					continue;
+				}
+				const int			  expectedFlags	   = index == 337 ? 256 : 0;
+				const float			  expectedX		   = index == 337 ? 472.0f : ( index == 793 ? 439.0f : 380.0f );
+				const float			  expectedY		   = index == 337 ? -780.0f : ( index == 793 ? -829.0f : -821.0f );
+				const char			 *goal			   = index == 793 ? "investigate_upper1" : "investigate_upper";
+				const int			  waitMilliseconds = index == 337 ? 1500 : ( index == 793 ? 750 : 0 );
+				const entityString_t *spawn			   = entities.Find( index, "spawnscript" );
+				const entityString_t *parm1			   = entities.Find( index, "parm1" );
+				float				  wait			   = 0.0f;
+				if ( flags != expectedFlags || runner.wait != 0 || runner.delay != 0 || count != 1 ||
+					 callback[ 0 ] != '\0' || runner.scriptTargetName[ 0 ] != '\0' || guardTarget != NULL ||
+					 entities.Entity( index )->pairCount != ( expectedFlags != 0 ? 7 : 6 ) ||
+					 runner.origin[ 0 ] != expectedX || runner.origin[ 1 ] != expectedY ||
+					 runner.origin[ 2 ] != 352.0f || entities.Find( index, "angle" ) != NULL ||
+					 entities.Find( index, "angles" ) != NULL || spawn == NULL ||
+					 !entities.Equal( *spawn, "kejim_post/generic_go_silent_nearest" ) || parm1 == NULL ||
+					 !entities.Equal( *parm1, goal ) || !entities.Scalar( index, "parm2", wait, found ) || !found ||
+					 wait != float( waitMilliseconds ) ) {
+					common->Warning( "q3Convert: cannot export Post upper guard %d (source contract)", index );
+					return false;
+				}
+				const char *path = "scripts/kejim_post/generic_go_silent_nearest.ibi";
+				if ( !BindEncounterActorScript( assets, path, "post_upper_guard", upperGuardBound, bytes, translated,
+												work, runners ) ) {
+					return false;
+				}
+				idStr::Copynz( runner.actorSpawnDef, "jkx_stormtrooper", sizeof( runner.actorSpawnDef ) );
+				idStr::Copynz( runner.sourceScript, path, sizeof( runner.sourceScript ) );
+				idStr::Copynz( runner.actorSpawnFunction, "jkx_icarus_post_upper_guard",
+							   sizeof( runner.actorSpawnFunction ) );
+				idStr::Copynz( runner.actorNavParameter, goal, sizeof( runner.actorNavParameter ) );
+				runner.numericParmCount	 = 2;
+				runner.numericParms[ 1 ] = waitMilliseconds;
+				runner.excludedSkills	 = expectedFlags >> 8;
+				runner.actorYaw			 = 0.0f;
+				runner.actorSpawnCombat	 = true;
 				runners.entries.Append( runner );
 				continue;
 			}

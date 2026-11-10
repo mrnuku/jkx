@@ -519,7 +519,7 @@ struct rvAASTacticalSensorLocal : rvAASTacticalSensor
 
 	// Search
 	///////////////////////////////////////////////////////////////////////////////
-	void			Search();
+	void Search( bool coverSearch = false );
 	void			SearchReset(idEntity* enemyOverride=0, float ownerRangeMin=0.0f, float ownerRangeMax=1.0f);
 	void			SearchRadius(const idVec3& origin=vec3_origin, float rangeMin=0.0f, float rangeMax=1.0f);
 	void			SearchCover(float rangeMin=0.0f, float rangeMax=1.0f);
@@ -1205,7 +1205,7 @@ void rvAASTacticalSensorLocal::SearchCover(float rangeMin, float rangeMax)
 {
 	SearchReset(0, rangeMin, rangeMax);
 	mSearchName							= "Cover";
-	Search();
+	Search( true );
 }
 
 ///////////////////////////////////////////////////////////////////////////////
@@ -1220,7 +1220,7 @@ void rvAASTacticalSensorLocal::SearchHide(idEntity* from)
 	mFromOwner.mDistance.mMax			=  2.0f;	// Go as far as you need to - ignore tethering for hide
 	mFromOwner.mDistance.mMin			=  0.4f;	// Get A Good Distance Away
 	mFromOwner.mDirectionDot.Reset();				// Ignore any direction dot with the leader
-	Search();
+	Search( true );
 }
 
 ///////////////////////////////////////////////////////////////////////////////
@@ -1258,7 +1258,7 @@ void rvAASTacticalSensorLocal::SearchRetreat()
 	mSearchName							= "Retreat";
 	mFromOwner.mDistance.mMin			=  0.1f;	// Make Sure To Move Some
 	mAdvance.mMax						= -0.3f;	// Backward!
-	Search();
+	Search( true );
 }
 
 ///////////////////////////////////////////////////////////////////////////////
@@ -1272,7 +1272,7 @@ void rvAASTacticalSensorLocal::SearchAmbush()
 	mFromEnemy.mFacingDot.mMax			=  0.2f;	// Must Be In Front Of Enemy
 	mAdvance.mMin						= -0.5f;	// In Front Of Owner
 	mAdvance.mMax						=  0.8f;	// But Not Directly Along Path
-	Search();
+	Search( true );
 }
 
 
@@ -1343,8 +1343,7 @@ ID_INLINE int rvSortFeature( const TFeaturePtr *a, const TFeaturePtr *b )
 ///////////////////////////////////////////////////////////////////////////////
 // rvAASTacticalSensorLocal::Search
 ///////////////////////////////////////////////////////////////////////////////
-void rvAASTacticalSensorLocal::Search()
-{
+void rvAASTacticalSensorLocal::Search( bool coverSearch ) {
 	mFeatures.SetNum( 0, false );
 	idAAS* aas = (mOwnerAI)?(mOwnerAI->aas):(gameLocal.GetAAS(0));
 	if (!mOwner || !aas || !aas->GetFile() || !aas->GetFile()->GetNumFeatures())
@@ -1352,6 +1351,10 @@ void rvAASTacticalSensorLocal::Search()
 		return;
 	}
 
+
+	const bool	  nearestCover = coverSearch && mOwnerAI != NULL && mOwnerAI->spawnArgs.GetBool( "jkx_cover_nearest" );
+	aasFeature_t *nearestFeature  = NULL;
+	float		  nearestDistance = 0.0f;
 
 	static idAASFile*			file;
 	static int					areaNumOwner;
@@ -1474,6 +1477,16 @@ void rvAASTacticalSensorLocal::Search()
 					continue;
 				}
 
+				if ( nearestCover ) {
+					// Use owner walk distance only after the native cover validity tests.
+					const float distance =
+						walkDistanceToFeature > 0.0f ? walkDistanceToFeature : mFromOwner.mOrigin.Dist( featureOrigin );
+					if ( nearestFeature == NULL || distance < nearestDistance ) {
+						nearestFeature	= featurePtr;
+						nearestDistance = distance;
+					}
+				}
+
 				// Compute The Weight 
 				//--------------------
 				if (weightRangeTotal>0.0f)
@@ -1525,6 +1538,13 @@ void rvAASTacticalSensorLocal::Search()
 // PHASE III - SORT AND CLIP THE FEATURE LIST
 //-----------------------------------------------------------------------------
 	mFeatures.Sort(rvSortFeature);
+	if ( nearestFeature != NULL ) {
+		const int index = mFeatures.FindIndex( nearestFeature );
+		if ( index > 0 ) {
+			mFeatures.RemoveIndex( index );
+			mFeatures.Insert( nearestFeature, 0 );
+		}
+	}
 
 	// Now, Clip The Sorted List To The Max Size
 	//-------------------------------------------
@@ -1545,11 +1565,6 @@ void rvAASTacticalSensorLocal::Search()
 		common->Printf( "[%10d] Search%s Found %d Features For %s\n", gameLocal.GetTime(), mSearchName.c_str(), mFeatures.Num(), mOwner->GetName() );
 	}
 }
-
-
-
-
-
 
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////

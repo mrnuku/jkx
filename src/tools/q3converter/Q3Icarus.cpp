@@ -786,7 +786,8 @@ static bool FormatActorSet( const icarusView_t &script, const icarusInstruction_
 				 !AsciiEqual( field, "set_fire_weapon" ) && !AsciiEqual( field, "set_face_movedir" ) &&
 				 !AsciiEqual( field, "set_dont_flee" ) && !AsciiEqual( field, "set_ignorepain" ) &&
 				 !AsciiEqual( field, "set_invincible" ) && !AsciiEqual( field, "set_player_usable" ) &&
-				 !AsciiEqual( field, "set_locked_enemy" ) && !AsciiEqual( field, "set_notarget" ) ) {
+				 !AsciiEqual( field, "set_locked_enemy" ) && !AsciiEqual( field, "set_notarget" ) &&
+				 !AsciiEqual( field, "set_use_cp_nearest" ) ) {
 				return false;
 			}
 			const bool fleeDefault = AsciiEqual( field, "set_dont_flee" ) && AsciiEqual( text, "default" );
@@ -1618,24 +1619,40 @@ static const char *ReadNavGoal( const icarusView_t &script, const icarusInstruct
 	return goal.Text( );
 }
 
-static const char *SingleNavGoalTask( const icarusView_t &script, const scriptBlock_t &task ) {
+static bool IsParameterNavGoal( const icarusView_t &script, const icarusInstruction_t &instruction ) {
+	icarusMember_t field;
+	icarusMember_t getToken;
+	icarusMember_t type;
+	icarusMember_t parameter;
+	return instruction.opcode == ICARUS_SET && instruction.flags == 0 && instruction.memberCount == 4 &&
+		   script.ReadMember( instruction, 0, field ) && field.Text( ) != NULL &&
+		   AsciiEqual( field.Text( ), "set_navgoal" ) && script.ReadMember( instruction, 1, getToken ) &&
+		   getToken.type == 36 && getToken.length == 4 && ReadU32( getToken.data ) == 0x42100000u &&
+		   script.ReadMember( instruction, 2, type ) && type.type == 6 && type.length == 4 &&
+		   ReadU32( type.data ) == 0x40800000u && script.ReadMember( instruction, 3, parameter ) &&
+		   parameter.Text( ) != NULL && AsciiEqual( parameter.Text( ), "set_parm1" );
+}
+
+struct navGoalTask_t {
+	const char *literal;
+	bool		parameter;
+
+	bool IsValid( ) const {
+		return literal != NULL || parameter;
+	}
+};
+
+static navGoalTask_t SingleNavGoalTask( const icarusView_t &script, const scriptBlock_t &task ) {
 	icarusInstruction_t movement;
 	if ( !script.ReadInstruction( task.begin, movement ) || movement.nextOffset != task.end ) {
-		return NULL;
+		return { };
 	}
-	return ReadNavGoal( script, movement );
+	return { ReadNavGoal( script, movement ), IsParameterNavGoal( script, movement ) };
 }
 
 static bool FormatParameterNavGoal( const icarusView_t &script, const icarusInstruction_t &instruction,
 									char ( &line )[ 384 ], bool							   taskBody ) {
-	icarusMember_t getToken;
-	icarusMember_t type;
-	icarusMember_t parameter;
-	if ( instruction.flags != 0 || instruction.memberCount != 4 || !script.ReadMember( instruction, 1, getToken ) ||
-		 getToken.type != 36 || getToken.length != 4 || ReadU32( getToken.data ) != 0x42100000u ||
-		 !script.ReadMember( instruction, 2, type ) || type.type != 6 || type.length != 4 ||
-		 ReadU32( type.data ) != 0x40800000u || !script.ReadMember( instruction, 3, parameter ) ||
-		 parameter.Text( ) == NULL || !AsciiEqual( parameter.Text( ), "set_parm1" ) ) {
+	if ( !IsParameterNavGoal( script, instruction ) ) {
 		return false;
 	}
 	const int offset  = instruction.offset;
@@ -1804,7 +1821,12 @@ static bool WriteIcarusBody( const icarusView_t &script, const char *stem, idFil
 			offset					   = block.after;
 			if ( block.opcode == ICARUS_TASK ) {
 				line[ 0 ] = '\0';
-				if ( SingleNavGoalTask( script, block ) != NULL ) {
+				const navGoalTask_t nav = SingleNavGoalTask( script, block );
+				if ( nav.parameter ) {
+					idStr::snPrintf( line, sizeof( line ),
+									 "\tfloat jkxNavStatus%d = -1;\n\tstring jkxNavGoal%d = \"\";\n", block.offset,
+									 block.offset );
+				} else if ( nav.literal != NULL ) {
 					idStr::snPrintf( line, sizeof( line ), "\tfloat jkxNavStatus%d = -1;\n", block.offset );
 				} else if ( IsVoiceOnlyTask( script, block ) ) {
 					idStr::snPrintf( line, sizeof( line ), "\tfloat jkxVoiceEnd%d = -1;\n", block.offset );
@@ -1846,13 +1868,22 @@ static bool WriteIcarusBody( const icarusView_t &script, const char *stem, idFil
 			const scriptBlock_t &taskBlock = *task;
 			const bool			 voiceOnly = IsVoiceOnlyTask( script, taskBlock );
 			const char			*clip	   = SingleBodyAnimationTask( script, taskBlock );
-			const char			*navGoal   = SingleNavGoalTask( script, taskBlock );
-			if ( navGoal != NULL ) {
+			const navGoalTask_t	 nav	   = SingleNavGoalTask( script, taskBlock );
+			if ( nav.parameter ) {
+				idStr::snPrintf( line, sizeof( line ),
+								 "\tif ( !owner ) { return; }\n"
+								 "\tjkxNavGoal%d = owner.getKey( \"jkx_source_parm1\" );\n"
+								 "\tif ( jkxNavGoal%d == \"\" ) { return; }\n"
+								 "\tjkxNavStatus%d = owner.jkxStartNavGoal( jkxNavGoal%d );\n"
+								 "\tif ( jkxNavStatus%d < 0 ) { return; }\n",
+								 taskBlock.offset, taskBlock.offset, taskBlock.offset, taskBlock.offset,
+								 taskBlock.offset );
+			} else if ( nav.literal != NULL ) {
 				idStr::snPrintf( line, sizeof( line ),
 								 "\tif ( !owner ) { return; }\n"
 								 "\tjkxNavStatus%d = owner.jkxStartNavGoal( \"%s\" );\n"
 								 "\tif ( jkxNavStatus%d < 0 ) { return; }\n",
-								 taskBlock.offset, navGoal, taskBlock.offset );
+								 taskBlock.offset, nav.literal, taskBlock.offset );
 				// A named WAIT joins the native movement without starting it again.
 			} else if ( voiceOnly ) {
 				idStr::snPrintf( line, sizeof( line ),
@@ -1994,12 +2025,18 @@ static bool WriteIcarusBody( const icarusView_t &script, const char *stem, idFil
 				if ( task == NULL ) {
 					return false;
 				}
-				const char *goal = SingleNavGoalTask( script, *task );
-				if ( goal != NULL ) {
+				const navGoalTask_t nav = SingleNavGoalTask( script, *task );
+				if ( nav.parameter ) {
+					idStr::snPrintf(
+						line, sizeof( line ),
+						"\tif ( !jkxIcarusJoinNavGoal( owner, jkxNavGoal%d, jkxNavStatus%d ) ) { return%s; }\n"
+						"\tjkxNavStatus%d = 1;\n",
+						task->offset, task->offset, taskBody ? " 0" : "", task->offset );
+				} else if ( nav.literal != NULL ) {
 					idStr::snPrintf( line, sizeof( line ),
 									 "\tif ( !jkxIcarusJoinNavGoal( owner, \"%s\", jkxNavStatus%d ) ) { return%s; }\n"
 									 "\tjkxNavStatus%d = 1;\n",
-									 goal, task->offset, taskBody ? " 0" : "", task->offset );
+									 nav.literal, task->offset, taskBody ? " 0" : "", task->offset );
 				} else if ( SingleBodyAnimationTask( script, *task ) != NULL ) {
 					idStr::snPrintf( line, sizeof( line ),
 									 "\tif ( jkxAnimThread%d < 0 ) { return%s; }\n"
@@ -2358,7 +2395,8 @@ static bool WriteIcarusLinkedScript( const icarusView_t &script, const char *ste
 	for ( int i = count - 1; i >= 0; --i ) {
 		const scriptBlock_t &block = blocks[ i ];
 		if ( block.opcode == ICARUS_IF || block.opcode == ICARUS_ELSE || block.opcode == ICARUS_LOOP ||
-			 block.insertLoopClear || ( block.opcode == ICARUS_TASK && SingleNavGoalTask( script, block ) != NULL ) ) {
+			 block.insertLoopClear ||
+			 ( block.opcode == ICARUS_TASK && SingleNavGoalTask( script, block ).IsValid( ) ) ) {
 			continue;
 		}
 		const bool			 task  = block.opcode == ICARUS_TASK;
