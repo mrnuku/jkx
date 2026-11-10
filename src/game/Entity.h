@@ -639,6 +639,7 @@ protected:
 	void Event_JKXGetFloatVar( const char *name );
 	void Event_JKXTestFloatVar( const char *name, int comparison, float value );
 	void Event_JKXAffect( const char *target, const char *callback, const char *source );
+	void Event_JKXInsertAffect( const char *target, const char *callback, const char *source );
 	void Event_JKXGetLocation( );
 	void Event_JKXFlushActor( );
 	void Event_JKXInsertLoopClear( const char *target, const char *source );

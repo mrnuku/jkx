@@ -4191,6 +4191,32 @@ static void TestIcarusElevatorMoves( ) {
 		   "unsupported elevator rotation did not report its source instruction" );
 }
 
+static void TestIcarusPresentationInsert( ) {
+	unsigned char bytes[ 256 ] = { 73, 66, 73, 0, 195, 245, 200, 63 };
+	int			  offset	   = AddIcarusLoopFixtureBlock( bytes, 8, 19, 2 );
+	offset					   = AddCameraFixtureText( bytes, offset, "jan" );
+	offset					   = AddIcarusLoopFixtureNumber( bytes, offset, 55.0f );
+	offset					   = AddIcarusLoopFixtureBlock( bytes, offset, 26, 2 );
+	const int field			   = offset;
+	offset					   = AddCameraFixtureText( bytes, offset, "SET_VIEWTARGET" );
+	offset					   = AddCameraFixtureText( bytes, offset, "kyle" );
+	offset					   = AddIcarusLoopFixtureBlock( bytes, offset, 25, 0 );
+	icarusView_t		view;
+	icarusTranslation_t result;
+	testFile_t			output;
+	Check( view.Open( bytes, offset ) && WriteIcarusScript( view, "insert", &output, result ),
+		   "ICARUS presentation INSERT failed to translate" );
+	output.bytes.Append( 0 );
+	const char *script = reinterpret_cast<const char *>( output.bytes.Ptr( ) );
+	Check( strstr( script, "owner.jkxInsertAffect( \"jan\", \"jkx_icarus_insert_affect_8\"" ) != NULL &&
+			   strstr( script, "owner.jkxViewTarget( \"kyle\" )" ) != NULL,
+		   "ICARUS presentation INSERT lost the actor or action" );
+	bytes[ field + 8 ] = 'X';
+	testFile_t invalid;
+	Check( view.Open( bytes, offset ) && !WriteIcarusScript( view, "insert", &invalid, result ) && result.opcode == 19,
+		   "ICARUS INSERT accepted an unsupported body" );
+}
+
 static void TestIcarusLocationCondition( ) {
 	unsigned char bytes[ 192 ] = { 73, 66, 73, 0, 195, 245, 200, 63 };
 	int			  offset	   = AddIcarusLoopFixtureBlock( bytes, 8, 38, 5 );
@@ -5091,6 +5117,7 @@ int main( int argc, char **argv ) {
 	TestIcarusLiteralMoverZOffset( );
 	TestIcarusView( );
 	TestIcarusUseScriptSwitch( );
+	TestIcarusPresentationInsert( );
 	TestIcarusLocationCondition( );
 	TestIcarusSourceParmSets( );
 	TestIcarusCameraShake( );

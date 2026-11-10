@@ -42,6 +42,7 @@ static const idEventDef EV_JKXCrystalProperty( "jkxCrystalProperty", "df", 'd' )
 const idEventDef AI_JKXStartNavGoal( "jkxStartNavGoal", "s", 'd' );
 const idEventDef AI_JKXNavGoalStatus( "jkxNavGoalStatus", "s", 'd' );
 const idEventDef EV_JKXAffect( "jkxAffect", "sss" );
+static const idEventDef EV_JKXInsertAffect( "jkxInsertAffect", "sss" );
 static const idEventDef EV_JKXGetLocation( "jkxGetLocation", NULL, 's' );
 const idEventDef		EV_JKXFlushActor( "jkxFlushActor", NULL );
 static const idEventDef EV_JKXInsertLoopClear( "jkxInsertLoopClear", "ss", 'd' );
@@ -153,6 +154,7 @@ ABSTRACT_DECLARATION( idClass, idEntity )
 	EVENT( EV_JKXGetFloatVar, idEntity::Event_JKXGetFloatVar )
 	EVENT( EV_JKXTestFloatVar, idEntity::Event_JKXTestFloatVar )
 	EVENT( EV_JKXAffect, idEntity::Event_JKXAffect )
+	EVENT( EV_JKXInsertAffect, idEntity::Event_JKXInsertAffect )
 	EVENT( EV_JKXGetLocation, idEntity::Event_JKXGetLocation )
 	EVENT( EV_JKXFlushActor, idEntity::Event_JKXFlushActor )
 	EVENT( EV_JKXInsertLoopClear, idEntity::Event_JKXInsertLoopClear )
@@ -5815,7 +5817,8 @@ void idEntity::Event_JKXGetLocation( ) {
 	idThread::ReturnString( "" );
 }
 
-void idEntity::Event_JKXAffect( const char *target, const char *callback, const char *source ) {
+static void StartJKXAffect( idEntity &owner, const char *target, const char *callback, const char *source,
+							bool insert ) {
 	if ( gameLocal.world == NULL || gameLocal.isMultiplayer ||
 		 idStr::Icmp( gameLocal.world->spawnArgs.GetString( "jkx_title" ), "jk2" ) != 0 ) {
 		gameLocal.Error( "JKX authored AFFECT requires JK2 single-player" );
@@ -5829,16 +5832,18 @@ void idEntity::Event_JKXAffect( const char *target, const char *callback, const 
 	}
 	idEntity *receiver = FindJKXAffectReceiver( target );
 	if ( receiver == NULL ) {
-		gameLocal.Warning( "JKX_SOURCE_AFFECT_EMPTY %s: '%s' on '%s'", source, target, GetName( ) );
+		gameLocal.Warning( "JKX_SOURCE_AFFECT_EMPTY %s: '%s' on '%s'", source, target, owner.GetName( ) );
 		return;
 	}
 	char threadName[ 48 ];
 	idStr::snPrintf( threadName, sizeof( threadName ), "jkx-affect:%d:", gameLocal.GetSpawnId( receiver ) );
 	const idThread *caller = idThread::CurrentThread( );
 	const int		scope  = caller != NULL ? caller->GetJKXCinematicScope( ) : 0;
-	idThread::CancelJKXAffectThread( threadName, scope );
-	if ( receiver->IsType( idMover::GetClassType( ) ) ) {
-		static_cast<idMover *>( receiver )->CancelJKXRoff( scope );
+	if ( !insert ) {
+		idThread::CancelJKXAffectThread( threadName, scope );
+		if ( receiver->IsType( idMover::GetClassType( ) ) ) {
+			static_cast<idMover *>( receiver )->CancelJKXRoff( scope );
+		}
 	}
 	idThread *thread = new idThread;
 	thread->SetJKXCinematicScope( scope );
@@ -5847,6 +5852,14 @@ void idEntity::Event_JKXAffect( const char *target, const char *callback, const 
 	thread->CallFunction( function, false );
 	thread->SetThreadName( threadName );
 	thread->DelayedStart( 0 );
+}
+
+void idEntity::Event_JKXAffect( const char *target, const char *callback, const char *source ) {
+	StartJKXAffect( *this, target, callback, source, false );
+}
+
+void idEntity::Event_JKXInsertAffect( const char *target, const char *callback, const char *source ) {
+	StartJKXAffect( *this, target, callback, source, true );
 }
 
 void idEntity::Event_JKXFlushActor( ) {
