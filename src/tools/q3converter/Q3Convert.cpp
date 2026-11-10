@@ -3121,7 +3121,7 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 				continue;
 			}
 			if ( patrol ) {
-				if ( !MatchPostDeathDonorField( entities, index, "spawnscript", "kejim_post/probe_go2", true ) ||
+				if ( !MatchPostDeathDonorField( entities, index, "spawnscript", "probe_go2", true ) ||
 					 !MatchPostDeathDonorField( entities, index, "parm1", "probe_patrol1" ) ||
 					 !MatchPostDeathDonorField( entities, index, "parm2", "probe_patrol2" ) ||
 					 !MatchPostDeathDonorField( entities, index, "parm3", "0" ) ) {
