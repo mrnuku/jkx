@@ -2575,6 +2575,17 @@ area meshes are outside the current import path.
   208 ms apart. The only unmatched power-script target was the absent
   retail `sound_level3`. Visual comparison and the uninterrupted route
   into and out of the chamber remain unqualified.
+  In the key 2 corridor, a Release run with the Outcast hull walked through
+  door 417 from a diagnostic start south of it. Proximity raised the door
+  144 units and spawned officer 216 through `corridor_enemies`. After one
+  further placement at the firing line, normal blaster fire killed the
+  officer, walking over the drop collected key 2, and Kyle walked south
+  to panel 215. Normal aim and Use changed door 418's lock state from 2
+  to 0. Kyle walked through to Y -1104.46 with 87 health. The segment from
+  door 417 to the firing line and the five additional authored corridor
+  enemies remain open. Officer 1018's optional supply key is separate
+  from the progression key. The next unqualified gate is the key 3
+  danger elevator.
   The converter also maps the pod encounter's `target_delay` (Base source
   38) to a native relay from `podenemies` to `trig_field2`. A Release fixture
   using the retail entity record confirmed a four-second activation delay
