@@ -54,6 +54,9 @@ PHASES = {
         ("jk2-player-e11", "def/jkx_e11_player.def"),
         ("jk2-reticles", "def/jkx_crosshairs.def"),
     ),
+    "score": (
+        ("jk2-score", "def/jkx_kejim_score.def"),
+    ),
     "objects": (
         ("jk2-turret-effects", "def/jkx_turret_effects.def"),
         ("jk2-base-ceiling-turret", "def/jkx_base_ceiling_turret.def"),
