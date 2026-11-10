@@ -7262,6 +7262,40 @@ idEntity *idGameLocal::GetTraceEntity( const trace_t &trace ) const {
 	return entities[ trace.c.entityNum ];
 }
 
+int idGameLocal::JKXRadiusDamagePoints( const idVec3 &origin, const idEntity *traceOwner, idEntity &victim,
+										float radius, int maximum, idVec3 &push ) {
+	const idPhysics *physics = victim.GetPhysics( );
+	const idBounds	&bounds	 = physics->GetAbsBounds( );
+	idVec3			 distance;
+	for ( int axis = 0; axis < 3; ++axis ) {
+		distance[ axis ] =
+			origin[ axis ] - idMath::ClampFloat( bounds[ 0 ][ axis ], bounds[ 1 ][ axis ], origin[ axis ] );
+	}
+	const float edgeDistance = distance.Length( );
+	if ( edgeDistance >= radius ) {
+		return 0;
+	}
+	const int damage = int( float( maximum ) * ( 1.0f - edgeDistance / radius ) );
+	if ( damage <= 0 ) {
+		return 0;
+	}
+	static const float offsets[ 5 ][ 2 ] = { { 0, 0 }, { 15, 15 }, { 15, -15 }, { -15, 15 }, { -15, -15 } };
+	const idVec3	   midpoint			 = bounds.GetCenter( );
+	const bool		   solid			 = ( physics->GetContents( ) & MASK_SOLID ) != 0;
+	for ( int i = 0; i < 5; ++i ) {
+		trace_t		 trace;
+		const idVec3 target = midpoint + idVec3( offsets[ i ][ 0 ], offsets[ i ][ 1 ], 0 );
+		TracePoint( traceOwner, trace, origin, target, MASK_SOLID, traceOwner );
+		if ( ( trace.fraction == 1.0f && !solid ) || GetTraceEntity( trace ) == &victim ) {
+			push = ( solid ? midpoint : physics->GetOrigin( ) ) - origin;
+			push.z += 24;
+			push.Normalize( );
+			return damage;
+		}
+	}
+	return 0;
+}
+
 /*
 =============
 idGameLocal::ArgCompletion_EntityName

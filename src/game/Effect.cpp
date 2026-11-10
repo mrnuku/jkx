@@ -343,21 +343,6 @@ void rvEffect::Event_Stop ( void ) {
 rvEffect::Event_Activate
 =================
 */
-static bool JKXFuelCanDamage( const rvEffect *emitter, idEntity *victim, const idVec3 &origin ) {
-	static const float offsets[ 5 ][ 2 ] = { { 0, 0 }, { 15, 15 }, { 15, -15 }, { -15, 15 }, { -15, -15 } };
-	const idVec3	   midpoint			 = victim->GetPhysics( )->GetAbsBounds( ).GetCenter( );
-	const bool		   solid			 = ( victim->GetPhysics( )->GetContents( ) & MASK_SOLID ) != 0;
-	for ( int i = 0; i < 5; ++i ) {
-		trace_t		 trace;
-		const idVec3 target = midpoint + idVec3( offsets[ i ][ 0 ], offsets[ i ][ 1 ], 0 );
-		gameLocal.TracePoint( emitter, trace, origin, target, MASK_SOLID, emitter );
-		if ( ( trace.fraction == 1.0f && !solid ) || gameLocal.GetTraceEntity( trace ) == victim ) {
-			return true;
-		}
-	}
-	return false;
-}
-
 void rvEffect::RetireJKXFuelPulses( ) {
 	spawnArgs.SetBool( "jkx_fuel_active", false );
 	spawnArgs.SetBool( "jkx_fuel_retired", true );
@@ -406,20 +391,11 @@ void rvEffect::Event_JKXFuelPulse( ) {
 		if ( victim == NULL ) {
 			continue;
 		}
-		const idBounds &bounds = victim->GetPhysics( )->GetAbsBounds( );
-		idVec3			distance;
-		for ( int axis = 0; axis < 3; ++axis ) {
-			distance[ axis ] =
-				origin[ axis ] - idMath::ClampFloat( bounds[ 0 ][ axis ], bounds[ 1 ][ axis ], origin[ axis ] );
-		}
-		const int damage = int( 5.0f * ( 1.0f - distance.Length( ) / radius ) );
-		if ( damage <= 0 || !JKXFuelCanDamage( this, victim, origin ) ) {
+		idVec3	  direction;
+		const int damage = gameLocal.JKXRadiusDamagePoints( origin, this, *victim, radius, 5, direction );
+		if ( damage <= 0 ) {
 			continue;
 		}
-		const bool brush	 = ( victim->GetPhysics( )->GetContents( ) & MASK_SOLID ) != 0;
-		idVec3	   direction = ( brush ? bounds.GetCenter( ) : victim->GetPhysics( )->GetOrigin( ) ) - origin;
-		direction.z += 24;
-		direction.Normalize( );
 		victim->Damage( this, this, direction, "jkx_damage_fuel_pulse", float( damage ), INVALID_JOINT );
 		if ( self.GetEntity( ) == NULL || !spawnArgs.GetBool( "jkx_fuel_active" ) ) {
 			return;

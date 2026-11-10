@@ -22,6 +22,22 @@ entityDef jkx_relay {
 	"spawnclass" "idTarget_JKXRelay"
 }
 
+entityDef jkx_post_hall_trail {
+	"spawnclass" "idTarget_JKXHallTrail"
+	"noclipmodel" "1"
+}
+
+entityDef jkx_post_hall_trail_pulse {
+	"spawnclass" "idJKXHallTrailPulse"
+	"noclipmodel" "1"
+}
+
+entityDef jkx_damage_post_hall_trail {
+	"damage" "1"
+	"noDifficultyScale" "1"
+	"noDynamicProtection" "1"
+}
+
 entityDef jkx_breakable {
 	"spawnclass" "idDamagable"
 }
