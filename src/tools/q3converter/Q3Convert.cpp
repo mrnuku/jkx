@@ -2355,6 +2355,7 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 		"base_catwalk_crouch",	  "base_catwalk_stand",		   "base_catwalk_attack" };
 	const int standNoFleeScript = 5;
 	const int attackKyleScript = 6;
+	bool	  probePatrolBound	   = false;
 	bool	  warehouseAngerBound = false;
 	bool	  upperGuardBound	  = false;
 	bool	  postCoreOfficerBound = false;
@@ -2520,6 +2521,7 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 			classname != NULL && ( ( index == 1472 && entities.Equal( *classname, "NPC_Kyle" ) ) ||
 								   ( index == 1473 && entities.Equal( *classname, "NPC_Jan" ) ) ||
 								   ( index == 1702 && entities.Equal( *classname, "NPC_MonMothma" ) ) );
+		const bool			  probeDroid   = classname != NULL && entities.Equal( *classname, "NPC_Droid_Probe" );
 		const bool jan		   = classname != NULL && entities.Equal( *classname, "NPC_Jan" );
 		const bool			  kyle		  = classname != NULL && entities.Equal( *classname, "NPC_Kyle" );
 		const entityString_t *npcTarget	  = ( jan || kyle ) ? entities.Find( index, "NPC_targetname" ) : NULL;
@@ -2644,8 +2646,8 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 			 !smallShield && !largeShield && !bacta && !floorStation && !placedModel && !cargo && !ammoRack &&
 			 !gunRack && !securityCamera && !coolantSteam && hallSteam == NULL && fuelPulse == NULL &&
 			 fuelSmoke == NULL && !tubeBurst && walkwayExplosion == NULL && tubeStage == 0 && beamTrain == NULL &&
-			 !mouseSpawner && !gonk && !scriptedMover && !dangerBlock && !crystalMover && !crystalCutter &&
-			 !crystalPod && navGoalSize == 0 &&
+			 !mouseSpawner && !gonk && !probeDroid && !scriptedMover && !dangerBlock && !crystalMover &&
+			 !crystalCutter && !crystalPod && navGoalSize == 0 &&
 			 ( classname == NULL || !entities.Equal( *classname, "target_scriptrunner" ) ) ) {
 			continue;
 		}
@@ -3096,6 +3098,53 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 			runner.mouseSpawner = true;
 			runners.entries.Append( runner );
 			++mouseSpawnerCount;
+			continue;
+		}
+		if ( probeDroid ) {
+			const bool	patrol = index == 1534;
+			const bool	squad  = index == 213 || index == 998;
+			const bool	radar  = index == 399 || index == 600 || index == 601;
+			const char *alias  = patrol ? "alert_security1" : ( squad ? "spawn_squad12" : "spawn_radar_probes" );
+			if ( !( patrol || squad || radar ) || !IsKejimPostExit( entities ) || flags != 0 ||
+				 idStr::Icmp( runner.targetName, alias ) != 0 || entities.Find( index, "origin" ) == NULL ||
+				 !entities.Scalar( index, "angle", runner.actorYaw, found ) || found != ( patrol || squad ) ||
+				 entities.Entity( index )->pairCount != ( patrol ? 8 : ( squad ? 4 : 3 ) ) ) {
+				common->Warning( "q3Convert: deferred unsupported JK2 probe %d", index );
+				++deferred;
+				continue;
+			}
+			if ( fileSystem->ReadFile( "def/jkx_probe_runtime.def", NULL ) <= 0 ||
+				 fileSystem->ReadFile( "def/jkx_probe_model.def", NULL ) <= 0 ||
+				 fileSystem->ReadFile( "def/jkx_e11_effects.def", NULL ) <= 0 ) {
+				common->Warning( "q3Convert: deferred Post probe %d (missing runtime or media)", index );
+				++deferred;
+				continue;
+			}
+			if ( patrol ) {
+				if ( !MatchPostDeathDonorField( entities, index, "spawnscript", "kejim_post/probe_go2", true ) ||
+					 !MatchPostDeathDonorField( entities, index, "parm1", "probe_patrol1" ) ||
+					 !MatchPostDeathDonorField( entities, index, "parm2", "probe_patrol2" ) ||
+					 !MatchPostDeathDonorField( entities, index, "parm3", "0" ) ) {
+					common->Warning( "q3Convert: cannot export Post probe %d (patrol contract)", index );
+					return false;
+				}
+				const char *path = "scripts/kejim_post/probe_go2.ibi";
+				const char *stem = "post_probe_patrol";
+				if ( !BindEncounterActorScript( assets, path, stem, probePatrolBound, bytes, translated, work,
+												runners ) ) {
+					return false;
+				}
+				idStr::Copynz( runner.sourceScript, path, sizeof( runner.sourceScript ) );
+				idStr::Copynz( runner.actorSpawnFunction, "jkx_icarus_post_probe_patrol",
+							   sizeof( runner.actorSpawnFunction ) );
+				idStr::Copynz( runner.actorNavParameter, "probe_patrol1", sizeof( runner.actorNavParameter ) );
+				idStr::Copynz( runner.actorSecondNavParameter, "probe_patrol2",
+							   sizeof( runner.actorSecondNavParameter ) );
+				idStr::Copynz( runner.actorThirdNavParameter, "0", sizeof( runner.actorThirdNavParameter ) );
+			}
+			idStr::Copynz( runner.actorSpawnDef, "jkx_probe", sizeof( runner.actorSpawnDef ) );
+			runner.actorSpawnCombat = true;
+			runners.entries.Append( runner );
 			continue;
 		}
 		if ( gonk ) {
@@ -12062,6 +12111,91 @@ static void ExportJK2InterrogatorMedia( const char *base ) {
 	common->Warning( "q3Convert: JK2 interrogator bundle failed; incomplete owned outputs removed" );
 }
 
+static void ExportJK2ProbeMedia( const char *base ) {
+	const char *const mesh			   = "models/players/probe/model.glm";
+	const char *const skeleton		   = "models/players/probe/probe.gla";
+	const char *const skin			   = "models/players/probe/model_default.skin";
+	const idStr		  definition	   = "def/jkx_probe_model.def";
+	const idStr		  soundDeclaration = "sound/q3convert_jkx_probe.sndshd";
+	if ( fileSystem->ReadFile( definition, NULL ) >= 0 || fileSystem->ReadFile( definition + ".pending", NULL ) >= 0 ||
+		 fileSystem->ReadFile( soundDeclaration, NULL ) >= 0 ||
+		 fileSystem->ReadFile( soundDeclaration + ".pending", NULL ) >= 0 ) {
+		common->Warning( "q3Convert: JK2 probe bundle already exists" );
+		return;
+	}
+	assetSet_t assets;
+	if ( !OpenSources( base, assets ) ) {
+		return;
+	}
+
+	struct probeCue_t {
+		const char *source;
+		const char *name;
+		bool		loop;
+	};
+
+	static const probeCue_t cues[] = { { "probedroidloop.wav", "hover", true }, { "anger1.wav", "anger", false },
+									   { "fire.mp3", "fire", false },			{ "death1.mp3", "death", false },
+									   { "probetalk1.mp3", "talk1", false },	{ "probetalk2.mp3", "talk2", false },
+									   { "probetalk3.mp3", "talk3", false } };
+	idList<idStr>			owned;
+	idStr					sounds;
+	idStr					media;
+	uint64_t				outputBudget = 8u * 1024u * 1024u;
+	uint64_t				workBudget	 = bspSettings_t( ).maximumReferences;
+	bool					success		 = true;
+	for ( const probeCue_t &cue : cues ) {
+		const idStr		 sourceName = idStr( "sound/chars/probe/misc/" ) + cue.source;
+		const idStr		 sample		= idStr( "sound/q3convert/jkx_probe_" ) + cue.name + ".wav";
+		assetReference_t source;
+		if ( !ResolveIcarusSound( assets, sourceName, source ) ||
+			 !ExportResolvedSound( assets, source, sample, 1024u * 1024u, &outputBudget, &workBudget ) ) {
+			common->Warning( "q3Convert: missing or invalid probe cue '%s'", sourceName.c_str( ) );
+			success = false;
+			break;
+		}
+		owned.Append( sample );
+		sounds += va( "jkx_probe_%s\n{\n%sminDistance 2\nmaxDistance 30.48\n%s\n}\n", cue.name,
+					  cue.loop ? "looping\n" : "", sample.c_str( ) );
+		media += va( "\"snd_probe_%s\" \"jkx_probe_%s\"\n", cue.name, cue.name );
+	}
+	assets.Close( );
+	skeletalAttachment_t muzzle = { "*flash", idStr( ), vec3_origin, ang_zero };
+	if ( success ) {
+		const int before = owned.Num( );
+		ExportSkeletal( base, mesh, skeleton, "jkx_probe", NULL, NULL, skin, 0.0f, false, &owned, &muzzle );
+		success = owned.Num( ) > before && !muzzle.joint.IsEmpty( );
+	}
+	idStr			  model		= "model jkx_probe_model\n{\nmesh models/q3convert/jkx_probe.md5mesh\n";
+	const char *const clips[]	= { "BOTH_STAND1",	 "BOTH_STAND2",	 "BOTH_PAIN1", "BOTH_RUN1START",
+									"BOTH_RUN1STOP", "BOTH_ATTACK1", "BOTH_RUN1" };
+	const char *const aliases[] = { "idle", "stand2", "pain", "flight_start", "flight_stop", "attack", "flight" };
+	for ( int i = 0; success && i < int( sizeof( clips ) / sizeof( clips[ 0 ] ) ); ++i ) {
+		const idStr stem   = idStr( "jkx_probe_" ) + aliases[ i ];
+		const int	before = owned.Num( );
+		ExportSkeletal( base, mesh, skeleton, stem, NULL, clips[ i ], NULL, 0.0f, false, &owned );
+		success = owned.Num( ) > before;
+		model += va( "anim %s models/q3convert/%s.md5anim\n", aliases[ i ], stem.c_str( ) );
+	}
+	model += "}\nentityDef jkx_probe_media\n{\n\"model\" \"jkx_probe_model\"\n";
+	model += va( "\"jkx_probe_muzzle_joint\" \"%s\"\n", muzzle.joint.c_str( ) );
+	model += va( "\"jkx_probe_muzzle_offset\" \"%.9g %.9g %.9g\"\n", double( muzzle.offset.x ),
+				 double( muzzle.offset.y ), double( muzzle.offset.z ) );
+	model += media;
+	model += "}\n";
+	if ( success && PublishGeneratedFile( soundDeclaration, sounds.c_str( ), sounds.Length( ) ) ) {
+		owned.Append( soundDeclaration );
+		if ( PublishGeneratedFile( definition, model.c_str( ), model.Length( ) ) ) {
+			common->Printf( "q3Convert: exported JK2 probe mesh, muzzle, seven clips and seven cues\n" );
+			return;
+		}
+	}
+	for ( int i = owned.Num( ) - 1; i >= 0; --i ) {
+		fileSystem->RemoveFileChecked( owned[ i ] );
+	}
+	common->Warning( "q3Convert: JK2 probe bundle failed; incomplete owned outputs removed" );
+}
+
 static void ExportJK2SentryModel( const char *base ) {
 	const char *const mesh	   = "models/players/sentry/model.glm";
 	const char *const skeleton = "models/players/sentry/sentry.gla";
@@ -14681,6 +14815,10 @@ void Convert_f( const idCmdArgs &args ) {
 		ExportJK2InterrogatorMedia( args.Argv( 2 ) );
 		return;
 	}
+	if ( args.Argc( ) == 3 && idStr::Icmp( args.Argv( 1 ), "jk2-probe-media" ) == 0 ) {
+		ExportJK2ProbeMedia( args.Argv( 2 ) );
+		return;
+	}
 	if ( args.Argc( ) == 3 && idStr::Icmp( args.Argv( 1 ), "jk2-gonk" ) == 0 ) {
 		ExportJK2Gonk( args.Argv( 2 ) );
 		return;
@@ -15126,6 +15264,7 @@ void Convert_f( const idCmdArgs &args ) {
 		common->Printf( "q3Convert jk2-base-ceiling-turret <retail base directory>\n" );
 		common->Printf( "q3Convert jk2-sentry-model <retail base directory>\n" );
 		common->Printf( "q3Convert jk2-interrogator-media <retail base directory>\n" );
+		common->Printf( "q3Convert jk2-probe-media <retail base directory>\n" );
 		common->Printf( "q3Convert jk2-gonk <retail base directory>\n" );
 		common->Printf( "q3Convert jk2-security-cameras <retail base directory>\n" );
 		common->Printf( "q3Convert jk2-score <retail base directory>\n" );
