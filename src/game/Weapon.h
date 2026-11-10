@@ -185,6 +185,10 @@ public:
 	void				EndAttack					( void );
 	bool IsReady( void ) const;
 
+	virtual bool ToggleJKXSaber( ) {
+		return false;
+	}
+
 	virtual bool GuardJKXBolt( ) {
 		return false;
 	}

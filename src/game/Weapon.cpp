@@ -3944,7 +3944,7 @@ void rvWeapon::PlayAnim( int channel, const char *animname, int blendFrames ) {
 		
 		// Play the animation on the world model as well
 		if ( worldAnimator ) {
-			worldAnimator->GetAnim( animname );
+			anim = worldAnimator->GetAnim( animname );
 			if ( anim ) {
 				worldAnimator->PlayAnim( channel, anim, gameLocal.time, FRAME2MS( blendFrames ) );
 			}

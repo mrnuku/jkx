@@ -14,6 +14,7 @@ public:
 	void Think( ) override;
 	void CleanupWeapon( ) override;
 	bool GuardJKXBolt( ) override;
+	bool ToggleJKXSaber( ) override;
 	void Save( idSaveGame *savefile ) const;
 	void Restore( idRestoreGame *savefile );
 
@@ -69,8 +70,26 @@ void rvWeaponJKXSaber::Think( ) {
 	PresentBlade( );
 }
 
+bool rvWeaponJKXSaber::ToggleJKXSaber( ) {
+	if ( owner == NULL || owner->health <= 0 || gameLocal.isMultiplayer || gameLocal.world == NULL ||
+		 idStr::Icmp( gameLocal.world->spawnArgs.GetString( "jkx_title" ), "jk2" ) != 0 ) {
+		return false;
+	}
+	const bool active = !owner->spawnArgs.GetBool( "jkx_saber_active", "1" );
+	owner->spawnArgs.SetBool( "jkx_saber_active", active );
+	StopSwing( );
+	if ( !active ) {
+		ClearBlade( true );
+	}
+	if ( cvarSystem->GetCVarBool( "developer" ) ) {
+		gameLocal.Printf( "JKX_SABER_TOGGLE active=%d\n", int( active ) );
+	}
+	return true;
+}
+
 bool rvWeaponJKXSaber::GuardJKXBolt( ) {
-	if ( !handMountReady || !IsReady( ) || IsHidden( ) || wfl.disabled || wsfl.lowerWeapon || swing.IsActive( ) ) {
+	if ( owner == NULL || !owner->spawnArgs.GetBool( "jkx_saber_active", "1" ) || !handMountReady || !IsReady( ) ||
+		 IsHidden( ) || wfl.disabled || wsfl.lowerWeapon || swing.IsActive( ) ) {
 		return false;
 	}
 	StartSound( "snd_block", SND_CHANNEL_WEAPON, 0, false, NULL );
@@ -132,7 +151,7 @@ void rvWeaponJKXSaber::PresentBlade( ) {
 	idVec3 base;
 	idMat3 socket;
 	if ( !spawnArgs.GetBool( "saber_native_presentation" ) || owner == NULL || owner->health <= 0 ||
-		 gameLocal.isMultiplayer || gameLocal.world == NULL ||
+		 !owner->spawnArgs.GetBool( "jkx_saber_active", "1" ) || gameLocal.isMultiplayer || gameLocal.world == NULL ||
 		 idStr::Icmp( gameLocal.world->spawnArgs.GetString( "jkx_title" ), "jk2" ) != 0 || status == WP_HOLSTERED ||
 		 wsfl.lowerWeapon || IsHidden( ) || !ReadBladeSocket( base, socket ) ) {
 		ClearBlade( true );
@@ -216,7 +235,7 @@ int rvWeaponJKXSaber::OffenseRank( ) const {
 		 idStr::Icmp( gameLocal.world->spawnArgs.GetString( "jkx_title" ), "jk2" ) != 0 ) {
 		return 0;
 	}
-	return owner->spawnArgs.GetInt( "jkx_saber_offense" );
+	return owner->spawnArgs.GetBool( "jkx_saber_active", "1" ) ? owner->spawnArgs.GetInt( "jkx_saber_offense" ) : 0;
 }
 
 bool rvWeaponJKXSaber::UpdateHandMount( ) {

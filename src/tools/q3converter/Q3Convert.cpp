@@ -8825,7 +8825,9 @@ static bool ExportJK2TaggedWeaponView( const char *base, jk2WeaponView_t profile
 				uint64_t( mesh.indices.NumAllocated( ) ) * sizeof( int );
 	}
 	uint64_t			 work = limits.maximumReferences;
-	uint64_t			 outputBudget = 1024u * 1024u;
+	// Retail view images can exceed 1 MiB individually (for example laser_trap.tga).
+	// Keep aggregate image/declaration output bounded and charge it to the memory limit below.
+	uint64_t			 outputBudget = 4u * 1024u * 1024u;
 	idList<idStr>		 native;
 	idList<const char *> materials;
 	idList<idStr>		 owned;
@@ -15541,7 +15543,7 @@ static void ExportJK2PlayerThermal( const char *base ) {
 		"\"model\" \"models/q3convert/jkx_thermal_world.md5mesh\"\n\"inv_ammo_jkx_thermal\" \"50\"\n}\n"
 		"entityDef jkx_thermal_projectile\n{\n\"inherit\" \"projectile_grenade\"\n"
 		"\"spawnclass\" \"idProjectile\"\n\"model\" \"models/q3convert/jkx_thermal_projectile.lwo\"\n"
-		"\"velocity\" \"900 0 0\"\n\"gravity\" \"1\"\n\"fuse\" \"3\"\n"
+		"\"speed\" \"900\"\n\"velocity\" \"900 0 0\"\n\"gravity\" \"1\"\n\"fuse\" \"3\"\n"
 		"\"detonate_on_fuse\" \"1\"\n\"detonate_on_world\" \"0\"\n\"detonate_on_actor\" \"1\"\n"
 		"\"bounce\" \"0.65\"\n\"bounce_count\" \"5\"\n\"mins\" \"-3 -3 -3\"\n\"maxs\" \"3 3 3\"\n"
 		"\"def_damage\" \"jkx_thermal_damage\"\n\"def_splash_damage\" \"jkx_thermal_damage\"\n"
@@ -15868,18 +15870,19 @@ static void ExportJK2PlayerDeployable( const char *base, bool pack ) {
 	declarations += va( "entityDef jkx_weapon_%s_pickup\n{\n\"inherit\" \"jkx_ammo_%s\"\n"
 						"\"model\" \"models/q3convert/jkx_%s_world.md5mesh\"\n\"inv_ammo_jkx_%s\" \"50\"\n}\n",
 						name, name, name, name );
-	declarations += va( "entityDef jkx_%s_projectile\n{\n\"inherit\" \"projectile_grenade\"\n"
-						"\"spawnclass\" \"idJKXDeployedCharge\"\n\"jkx_deploy\" \"%d\"\n"
-						"\"model\" \"models/q3convert/jkx_%s_%s.md5mesh\"\n\"velocity\" \"500 0 0\"\n"
-						"\"gravity\" \"%d\"\n\"fuse\" \"300\"\n\"detonate_on_fuse\" \"0\"\n"
-						"\"detonate_on_world\" \"0\"\n\"detonate_on_actor\" \"1\"\n\"detonate_on_death\" \"1\"\n"
-						"\"health\" \"5\"\n\"mins\" \"-3 -3 -3\"\n\"maxs\" \"3 3 3\"\n"
-						"\"def_damage\" \"jkx_%s_damage\"\n\"def_splash_damage\" \"jkx_%s_damage\"\n"
-						"\"snd_explode\" \"jkx_%s_explode\"\n\"snd_bounce\" \"jkx_%s_stick\"\n\"snd_fly\" \"\"\n"
-						"\"fx_fly\" \"\"\n\"fx_impact\" \"effects/q3convert/jkx_thermal_explosion.fx\"\n"
-						"\"fx_detonate\" \"effects/q3convert/jkx_thermal_explosion.fx\"\n"
-						"\"mtr_jkx_trip_beam\" \"jkx/tripmine/beam\"\n}\n",
-						name, pack ? 2 : 1, name, pack ? "deployed" : "world", pack ? 1 : 0, name, name, name, name );
+	declarations +=
+		va( "entityDef jkx_%s_projectile\n{\n\"inherit\" \"projectile_grenade\"\n"
+			"\"spawnclass\" \"idJKXDeployedCharge\"\n\"jkx_deploy\" \"%d\"\n"
+			"\"model\" \"models/q3convert/jkx_%s_%s.md5mesh\"\n\"speed\" \"500\"\n\"velocity\" \"500 0 0\"\n"
+			"\"gravity\" \"%d\"\n\"fuse\" \"300\"\n\"detonate_on_fuse\" \"0\"\n"
+			"\"detonate_on_world\" \"0\"\n\"detonate_on_actor\" \"1\"\n\"detonate_on_death\" \"1\"\n"
+			"\"health\" \"5\"\n\"mins\" \"-3 -3 -3\"\n\"maxs\" \"3 3 3\"\n"
+			"\"def_damage\" \"jkx_%s_damage\"\n\"def_splash_damage\" \"jkx_%s_damage\"\n"
+			"\"snd_explode\" \"jkx_%s_explode\"\n\"snd_bounce\" \"jkx_%s_stick\"\n\"snd_fly\" \"\"\n"
+			"\"fx_fly\" \"\"\n\"fx_impact\" \"effects/q3convert/jkx_thermal_explosion.fx\"\n"
+			"\"fx_detonate\" \"effects/q3convert/jkx_thermal_explosion.fx\"\n"
+			"\"mtr_jkx_trip_beam\" \"jkx/tripmine/beam\"\n}\n",
+			name, pack ? 2 : 1, name, pack ? "deployed" : "world", pack ? 1 : 0, name, name, name, name );
 	if ( !pack ) {
 		declarations += "entityDef jkx_tripmine_proximity_projectile\n{\n\"inherit\" "
 						"\"jkx_tripmine_projectile\"\n\"jkx_proximity\" \"1\"\n}\n";
