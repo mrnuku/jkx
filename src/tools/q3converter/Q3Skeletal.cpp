@@ -1,4 +1,5 @@
 #include "Q3Skeletal.h"
+#include "Q3Md3.h"
 #include <cmath>
 
 namespace q3converter {
@@ -1215,6 +1216,122 @@ bool WriteMd5Anim( idFile &file, const glmView_t &mesh, const glaView_t &skeleto
 			}
 		}
 		if ( !out.Print( false, "}\n" ) ) {
+			return false;
+		}
+	}
+	return true;
+}
+
+static md5Transform_t Md5FromMd3Tag( const md3TagPose_t &tag ) {
+	md5Transform_t result;
+	for ( int row = 0; row < 3; ++row ) {
+		result.origin[ row ] = tag.origin[ row ];
+		for ( int col = 0; col < 3; ++col ) {
+			result.axis[ row ][ col ] = tag.axis[ col ][ row ];
+		}
+	}
+	return result;
+}
+
+static bool CheckTaggedWeaponMesh( const surfaceMesh_t &mesh ) {
+	return mesh.valid && mesh.renderable && mesh.vertices.Num( ) > 0 && mesh.vertices.Num( ) <= 4096 &&
+		   mesh.indices.Num( ) > 0 && mesh.indices.Num( ) <= 16384 && mesh.indices.Num( ) % 3 == 0;
+}
+
+bool WriteMd5TaggedWeaponMesh( idFile &file, const surfaceMesh_t &mesh, const char *material,
+							   const md3TagPose_t &weapon, const md3TagPose_t &flash, const bspSettings_t &limits ) {
+	if ( !CheckTaggedWeaponMesh( mesh ) || material == NULL || material[ 0 ] == '\0' ||
+		 uint64_t( mesh.vertices.Num( ) ) + mesh.indices.Num( ) > limits.maximumReferences ) {
+		return false;
+	}
+	md5Writer_t out( file );
+	if ( !out.Print( false, "MD5Version 10\ncommandline \"\"\nnumJoints 3\nnumMeshes 1\njoints {\n"
+							"\"origin\" -1 ( 0 0 0 ) ( 0 0 0 )\n\"tag_weapon\" 0 " ) ||
+		 !WriteMd5Pose( out, Md5FromMd3Tag( weapon ), true ) || !out.Print( false, "\"tag_flash\" 1 " ) ||
+		 !WriteMd5Pose( out, Compose( Md5FromMd3Tag( weapon ), Md5FromMd3Tag( flash ) ), true ) ||
+		 !out.Print( false, "}\nmesh {\nshader \"%s\"\nnumverts %d\n", material, mesh.vertices.Num( ) ) ) {
+		return false;
+	}
+	for ( int index = 0; index < mesh.vertices.Num( ); ++index ) {
+		const meshVertex_t &vertex = mesh.vertices[ index ];
+		if ( ( limits.cancelled != NULL && limits.cancelled( limits.context ) ) ||
+			 !out.Print( true, "vert %d ( %.9g %.9g ) %d 1\n", index, double( vertex.st[ 0 ] ),
+						 double( vertex.st[ 1 ] ), index ) ) {
+			return false;
+		}
+	}
+	if ( !out.Print( false, "numtris %d\n", mesh.indices.Num( ) / 3 ) ) {
+		return false;
+	}
+	for ( int index = 0; index < mesh.indices.Num( ); index += 3 ) {
+		if ( !out.Print( false, "tri %d %d %d %d\n", index / 3, mesh.indices[ index ], mesh.indices[ index + 1 ],
+						 mesh.indices[ index + 2 ] ) ) {
+			return false;
+		}
+	}
+	if ( !out.Print( false, "numweights %d\n", mesh.vertices.Num( ) ) ) {
+		return false;
+	}
+	for ( int index = 0; index < mesh.vertices.Num( ); ++index ) {
+		const meshVertex_t &vertex = mesh.vertices[ index ];
+		if ( !out.Print( true, "weight %d 1 1 ( %.9g %.9g %.9g )\n", index, double( vertex.xyz[ 0 ] ),
+						 double( vertex.xyz[ 1 ] ), double( vertex.xyz[ 2 ] ) ) ) {
+			return false;
+		}
+	}
+	return out.Print( false, "}\n" );
+}
+
+static bool WriteMd5WeaponFrameBounds( md5Writer_t &out, const surfaceMesh_t &mesh, const md5Transform_t &transform ) {
+	double low[ 3 ]	 = { };
+	double high[ 3 ] = { };
+	for ( int index = 0; index < mesh.vertices.Num( ); ++index ) {
+		const meshVertex_t &vertex = mesh.vertices[ index ];
+		for ( int row = 0; row < 3; ++row ) {
+			double value = transform.origin[ row ];
+			for ( int col = 0; col < 3; ++col ) {
+				value += transform.axis[ row ][ col ] * vertex.xyz[ col ];
+			}
+			if ( index == 0 || value < low[ row ] ) {
+				low[ row ] = value;
+			}
+			if ( index == 0 || value > high[ row ] ) {
+				high[ row ] = value;
+			}
+		}
+	}
+	return out.Print( true, "( %.9g %.9g %.9g ) ( %.9g %.9g %.9g )\n", low[ 0 ] - 0.01, low[ 1 ] - 0.01,
+					  low[ 2 ] - 0.01, high[ 0 ] + 0.01, high[ 1 ] + 0.01, high[ 2 ] + 0.01 );
+}
+
+bool WriteMd5TaggedWeaponAnim( idFile &file, const surfaceMesh_t &mesh, const md3TagPose_t *weapon, int count,
+							   const md3TagPose_t &flash, int frameRate, const bspSettings_t &limits ) {
+	if ( !CheckTaggedWeaponMesh( mesh ) || weapon == NULL || count < 1 || count > 64 || frameRate < 1 ||
+		 frameRate > 120 || uint64_t( count ) * mesh.vertices.Num( ) > limits.maximumReferences ) {
+		return false;
+	}
+	md5Writer_t out( file );
+	if ( !out.Print( false,
+					 "MD5Version 10\ncommandline \"\"\nnumFrames %d\nnumJoints 3\nframeRate %d\n"
+					 "numAnimatedComponents 6\nhierarchy {\n\"origin\" -1 0 0\n\"tag_weapon\" 0 63 0\n"
+					 "\"tag_flash\" 1 0 6\n}\nbounds {\n",
+					 count, frameRate ) ) {
+		return false;
+	}
+	for ( int frame = 0; frame < count; ++frame ) {
+		if ( ( limits.cancelled != NULL && limits.cancelled( limits.context ) ) ||
+			 !WriteMd5WeaponFrameBounds( out, mesh, Md5FromMd3Tag( weapon[ frame ] ) ) ) {
+			return false;
+		}
+	}
+	if ( !out.Print( false, "}\nbaseframe {\n( 0 0 0 ) ( 0 0 0 )\n" ) ||
+		 !WriteMd5Pose( out, Md5FromMd3Tag( weapon[ 0 ] ), true ) ||
+		 !WriteMd5Pose( out, Md5FromMd3Tag( flash ), true ) || !out.Print( false, "}\n" ) ) {
+		return false;
+	}
+	for ( int frame = 0; frame < count; ++frame ) {
+		if ( !out.Print( false, "frame %d {\n", frame ) ||
+			 !WriteMd5Pose( out, Md5FromMd3Tag( weapon[ frame ] ), false ) || !out.Print( false, "}\n" ) ) {
 			return false;
 		}
 	}

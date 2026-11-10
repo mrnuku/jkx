@@ -159,4 +159,90 @@ bool ReadStaticMd3( const unsigned char *bytes, int length, const bspSettings_t 
 	return true;
 }
 
+static float Md3TagDot( const float left[ 3 ], const float right[ 3 ] ) {
+	return left[ 0 ] * right[ 0 ] + left[ 1 ] * right[ 1 ] + left[ 2 ] * right[ 2 ];
+}
+
+static bool ReadMd3TagPose( const unsigned char *bytes, md3TagPose_t &pose ) {
+	for ( int axis = 0; axis < 3; ++axis ) {
+		pose.origin[ axis ] = Md3Float( bytes + axis * 4 );
+		if ( !( pose.origin[ axis ] >= -65536.0f && pose.origin[ axis ] <= 65536.0f ) ) {
+			return false;
+		}
+		for ( int component = 0; component < 3; ++component ) {
+			const float value = Md3Float( bytes + 12 + ( axis * 3 + component ) * 4 );
+			if ( !( value >= -1.001f && value <= 1.001f ) ) {
+				return false;
+			}
+			pose.axis[ axis ][ component ] = value;
+		}
+	}
+	for ( int axis = 0; axis < 3; ++axis ) {
+		for ( int prior = 0; prior <= axis; ++prior ) {
+			const float expected = prior == axis ? 1.0f : 0.0f;
+			if ( fabsf( Md3TagDot( pose.axis[ axis ], pose.axis[ prior ] ) - expected ) > 0.005f ) {
+				return false;
+			}
+		}
+	}
+	const float cross[ 3 ] = { pose.axis[ 0 ][ 1 ] * pose.axis[ 1 ][ 2 ] - pose.axis[ 0 ][ 2 ] * pose.axis[ 1 ][ 1 ],
+							   pose.axis[ 0 ][ 2 ] * pose.axis[ 1 ][ 0 ] - pose.axis[ 0 ][ 0 ] * pose.axis[ 1 ][ 2 ],
+							   pose.axis[ 0 ][ 0 ] * pose.axis[ 1 ][ 1 ] - pose.axis[ 0 ][ 1 ] * pose.axis[ 1 ][ 0 ] };
+	return Md3TagDot( cross, pose.axis[ 2 ] ) >= 0.995f;
+}
+
+bool ReadMd3TagTrack( const unsigned char *bytes, int length, const char *name, bool tagOnly,
+					  const bspSettings_t &limits, idList<md3TagPose_t> &poses ) {
+	poses.Clear( );
+	if ( bytes == NULL || name == NULL || name[ 0 ] == '\0' || strlen( name ) >= 64 ||
+		 length < int( MD3_HEADER_BYTES ) || length > 64 * 1024 * 1024 || Md3Unsigned( bytes ) != MD3_MAGIC ||
+		 Md3Unsigned( bytes + 4 ) != 15 ) {
+		return false;
+	}
+	const uint32_t	frames		 = Md3Unsigned( bytes + 76 );
+	const uint32_t	tags		 = Md3Unsigned( bytes + 80 );
+	const uint32_t	surfaces	 = Md3Unsigned( bytes + 84 );
+	const uint32_t	end			 = Md3Unsigned( bytes + 104 );
+	const uint32_t	surfaceStart = Md3Unsigned( bytes + 100 );
+	const uint32_t	tagStart	 = Md3Unsigned( bytes + 96 );
+	const uint64_t	records		 = uint64_t( frames ) * tags;
+	const md3Span_t spans[ 3 ]	 = { { Md3Unsigned( bytes + 92 ), uint64_t( frames ) * 56 },
+									 { tagStart, records * 112 },
+									 { surfaceStart, end >= surfaceStart ? end - surfaceStart : 0 } };
+	if ( frames == 0 || frames > 1024 || tags == 0 || tags > 128 || end != uint32_t( length ) ||
+		 ( tagOnly && ( surfaces != 0 || surfaceStart != end ) ) || !Md3Spans( spans, 3, end ) ||
+		 uint64_t( length ) + uint64_t( frames ) * sizeof( md3TagPose_t ) > limits.memoryLimit ||
+		 records > limits.maximumReferences || Md3Cancelled( limits ) ) {
+		return false;
+	}
+	idList<md3TagPose_t> staged;
+	staged.SetNum( int( frames ) );
+	int selected = -1;
+	for ( uint32_t frame = 0; frame < frames; ++frame ) {
+		if ( Md3Cancelled( limits ) ) {
+			return false;
+		}
+		int found = -1;
+		for ( uint32_t tag = 0; tag < tags; ++tag ) {
+			const char *record = reinterpret_cast<const char *>( bytes + tagStart + ( frame * tags + tag ) * 112 );
+			if ( memchr( record, 0, 64 ) == NULL ) {
+				return false;
+			}
+			if ( strcmp( record, name ) == 0 ) {
+				if ( found >= 0 || !ReadMd3TagPose( reinterpret_cast<const unsigned char *>( record + 64 ),
+													staged[ int( frame ) ] ) ) {
+					return false;
+				}
+				found = int( tag );
+			}
+		}
+		if ( found < 0 || ( frame != 0 && found != selected ) ) {
+			return false;
+		}
+		selected = found;
+	}
+	poses.Swap( staged );
+	return true;
+}
+
 } // namespace q3converter
