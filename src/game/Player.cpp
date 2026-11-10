@@ -8235,7 +8235,19 @@ void idPlayer::UpdateFocus( void ) {
 				if ( allTrace.fraction == -1.f ) {
 					gameLocal.TracePoint( this, allTrace, start, end, MASK_ALL, this );
 				}
-				if ( ( allTrace.fraction < 1.0f ) && ( allTrace.c.entityNum == ent->entityNumber ) ) {
+				bool hitUsable = allTrace.fraction < 1.0f && allTrace.c.entityNum == ent->entityNumber;
+				if ( !hitUsable && allTrace.fraction < 1.0f && allTrace.c.entityNum == ENTITYNUM_WORLD &&
+					 IsJK2ForceWorld( ) && ent->spawnArgs.GetBool( "jkx_player_use_brush" ) &&
+					 ent->GetModelDefHandle( ) >= 0 ) {
+					// A coplanar world clip can win the trace against a flush brush switch.
+					// Limit the visible face check to the first world hit plus collision slop.
+					const float reach =
+						idMath::ClampFloat( 0.0f, 64.0f, allTrace.fraction * 768.0f + 2.0f * CM_CLIP_EPSILON );
+					modelTrace_t visible;
+					hitUsable = gameRenderWorld->ModelTrace( visible, ent->GetModelDefHandle( ), start,
+															 start + viewAngles.ToForward( ) * reach, 0.0f );
+				}
+				if ( hitUsable ) {
 					if( ent->spawnArgs.GetBool("crosshair_vehicle"))	{
 						SetFocus ( FOCUS_USABLE_VEHICLE, FOCUS_TIME, ent, NULL );
 					}	else	{

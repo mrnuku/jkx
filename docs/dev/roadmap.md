@@ -2549,9 +2549,13 @@ area meshes are outside the current import path.
   switch, open the mouse door, and reset all three after six seconds.
   The full retail Release map compiled with `shadowOpt 1`. Diagnostic
   activation swapped the switches, raised door 242 by 24 units, and
-  restored both switches and the door. From the attempted player pose,
-  the Use trace hit world geometry before the narrow switch collision.
-  Normal player Use at this station remains unqualified.
+  restored both switches and the door. The native JK2 focus path now
+  checks the visible face of a player-use brush when a world trace
+  lands at the same boundary. It caps the check at 64 units and allows
+  at most half a unit past the world hit. In a Release run, normal Use
+  stayed blocked from the west. From the east, normal Use swapped the
+  switches and raised door 242 by 24 units before the six-second reset.
+  The two test positions were placed diagnostically.
   The post-crystal trigger now has native one-shot Stormtrooper spawners that
   retain their source positions, facing and difficulty exclusions. The Release
   converter fixture covers the emitted spawn fields. A fresh retail export
