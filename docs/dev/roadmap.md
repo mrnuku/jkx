@@ -3119,7 +3119,12 @@ and a packed source-grid writer remain open.
   from Y −692 to −664 without a crate callback error. The map still reports
   missing unrelated actor aliases in this diagnostic profile. The focused
   translator fixture checks the signed roll, half-second duration and
-  malformed operand reporting. The normal player-use route and live patrol
+  malformed operand reporting. A separate Release check drove the regular
+  player Use input at crate 1617. The door rejected the first attempt, then
+  accepted a picked-up Supply Key. The lid rolled −90° and the shelf extended
+  28 units. A second door, 1605, rejected Use after the first crate consumed
+  the key. The check used diagnostic positioning and a spawned retail-key
+  equivalent. The route from the booth officer to the crates and live patrol
   traversal remain open.
   The converter now admits the authored NPC-only touch volumes. Post
   entities 55 and 177 filter on Jan's script name, while Post 117 and
