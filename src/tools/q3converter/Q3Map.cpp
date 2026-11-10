@@ -1825,6 +1825,30 @@ bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, cons
 			}
 			continue;
 		}
+		if ( runner.toggleActorClipModel > 0 ) {
+			bspModel_t model;
+			if ( runner.targetName[ 0 ] == '\0' || !bsp.ReadModel( runner.toggleActorClipModel, model ) ||
+				 model.surfaceCount != 0 || model.brushCount <= 0 ) {
+				report.error = MAP_BAD_INPUT;
+				return false;
+			}
+			out.Text( "{\n\"classname\" \"func_static\"\n\"name\" \"q3_usable_" );
+			out.Integer( runner.sourceEntity );
+			out.Text( "\"\n\"model\" \"q3_usable_" );
+			out.Integer( runner.sourceEntity );
+			out.Text( "\"\n\"q3_source_entity\" \"" );
+			out.Integer( runner.sourceEntity );
+			out.Text( "\"\n\"jkx_source_targetname\" \"" );
+			out.Text( runner.targetName );
+			out.Text( "\"\n\"solid\" \"0\"\n\"jkx_toggle_actor_clip\" \"1\"\n\"hide\" \"" );
+			out.Text( runner.inactive ? "1\"\n" : "0\"\n" );
+			char material[ 512 ];
+			idStr::snPrintf( material, sizeof( material ), "%s/filtered_3", settings.materialPrefix );
+			if ( !WriteCampaignBrushes( bsp, model, material, out, settings, report ) || !out.Text( "}\n" ) ) {
+				return false;
+			}
+			continue;
+		}
 		if ( runner.usableModel > 0 ) {
 			bspModel_t model;
 			const bool activationOnlyBreakable =

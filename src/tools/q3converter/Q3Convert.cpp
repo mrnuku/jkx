@@ -3993,6 +3993,8 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 				breakable && flags == 1 && index == 1772 && strcmp( runner.targetName, "bhall_brake" ) == 0;
 			const postWalkwayBrush_t *walkway =
 				breakable || usable ? PostWalkwayBrush( index, runner.targetName, usable ) : NULL;
+			const bool brokenPipes =
+				usable && index >= 13 && index <= 15 && strcmp( runner.targetName, "broken_pipes" ) == 0;
 			const bool walkwayFloor			   = walkway != NULL && !walkway->replacement;
 			const bool walkwayHall2b		   = breakable && index == 1781 && IsKejimPostExit( entities );
 			const bool activationOnlyBreakable =
@@ -4032,10 +4034,43 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 			bspModel_t model;
 			if ( modelIndex <= 0 || modelIndex >= bsp.RecordCount( LUMP_MODELS ) || *end != '\0' ||
 				 !bsp.ReadModel( int( modelIndex ), model ) ||
-				 ( !comboSwitch && model.surfaceCount <= 0 && !( walkwayFloor && walkway->surfaceCount == 0 ) ) ||
+				 ( !comboSwitch && model.surfaceCount <= 0 && !( walkwayFloor && walkway->surfaceCount == 0 ) &&
+				   !( brokenPipes && index == 13 ) ) ||
 				 ( model.brushCount == 0 && !usable && !hallwaySkin ) ) {
 				common->Warning( "q3Convert: deferred usable entity %d (invalid brush model)", index );
 				continue;
+			}
+			if ( brokenPipes ) {
+				const bool clipOnly	 = index == 13;
+				const bool startsOff = index != 14;
+				if ( modelIndex != index - 8 || flags != int( startsOff ) ||
+					 entities.Entity( index )->pairCount != ( startsOff ? 4 : 3 ) ||
+					 model.firstSurface != ( index == 15 ? 13151 : 13147 ) ||
+					 model.surfaceCount != ( clipOnly	   ? 0
+											 : index == 14 ? 4
+														   : 2 ) ||
+					 model.firstBrush != ( clipOnly ? 6142 : 6143 ) || model.brushCount != int( clipOnly ) ) {
+					common->Warning( "q3Convert: invalid Post broken pipes model %d", index );
+					return false;
+				}
+				if ( clipOnly ) {
+					bspBrush_t	brush;
+					bspShader_t shader;
+					if ( work == 0 || !bsp.ReadBrush( model.firstBrush, brush ) || brush.sideCount != 6 ||
+						 !bsp.ReadShader( brush.shader, shader ) ||
+						 strcmp( shader.name, "textures/system/clip" ) != 0 ||
+						 shader.contents != ( raven::CONTENTS_TRANSLUCENT | raven::CONTENTS_PLAYERCLIP |
+											  raven::CONTENTS_MONSTERCLIP ) ) {
+						common->Warning( "q3Convert: invalid Post broken pipes actor clip" );
+						return false;
+					}
+					--work;
+					runner.toggleActorClipModel = int( modelIndex );
+					runner.inactive				= startsOff;
+					runners.entries.Append( runner );
+					++usableCount;
+					continue;
+				}
 			}
 			if ( walkway != NULL ) {
 				if ( flags != walkway->flags || modelIndex != walkway->model ||
