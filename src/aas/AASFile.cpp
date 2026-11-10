@@ -660,7 +660,7 @@ void idAASFileLocal::Clear( void ) {
 idAASFileLocal::Write
 ================
 */
-bool idAASFileLocal::Write( const idStr &fileName, unsigned int mapFileCRC ) {
+bool idAASFileLocal::Write( const idStr &fileName, unsigned int mapFileCRC, const char *basePath ) {
 	int i, num;
 	idFile *aasFile;
 	idReachability *reach;
@@ -670,7 +670,7 @@ bool idAASFileLocal::Write( const idStr &fileName, unsigned int mapFileCRC ) {
 	name = fileName;
 	crc = mapFileCRC;
 
-	aasFile = fileSystem->OpenFileWrite( fileName, "fs_cdpath" );
+	aasFile = fileSystem->OpenFileWrite( fileName, basePath );
 	if ( !aasFile ) {
 		common->Error( "Error opening %s", fileName.c_str() );
 		return false;

@@ -725,7 +725,7 @@ void WriteOutputFile( void ) {
 	sprintf( qpath, "%s." PROC_FILE_EXT, dmapGlobals.mapFileBase );
 
 	// _D3XP used fs_cdpath
-	procFile = fileSystem->OpenFileWrite( qpath, "fs_cdpath" );
+	procFile = fileSystem->OpenFileWrite( qpath, DmapCompilerWriteRoot( "fs_cdpath" ) );
 	if ( !procFile ) {
 		common->Error( "Error opening %s", qpath.c_str() );
 	}
