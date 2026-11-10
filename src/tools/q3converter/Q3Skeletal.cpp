@@ -725,6 +725,170 @@ bool PrepareMd5Joints( const glaView_t &skeleton, md5Joint_t *joints, int *nativ
 
 } // namespace
 
+namespace {
+
+struct humanoidAFPart_t {
+	const char *name;
+	const char *joint;
+	const char *start;
+	const char *end;
+	int			parent;
+	int			width;
+	int			limit;
+	bool		hinge;
+};
+
+const humanoidAFPart_t humanoidAFParts[] = {
+	{ "pelvis", "pelvis", "lfemurYZ", "rfemurYZ", -1, 8, 0, false },
+	{ "torso", "lower_lumbar", "lower_lumbar", "cervical", 0, 14, 30, false },
+	{ "head", "cervical", "cervical", "cranium", 1, 9, 35, false },
+	{ "left_upper_arm", "lhumerus", "lhumerus", "lradius", 1, 5, 90, false },
+	{ "left_forearm", "lradius", "lradius", "lhand", 3, 4, 150, true },
+	{ "left_thigh", "lfemurYZ", "lfemurYZ", "ltibia", 0, 7, 75, false },
+	{ "left_calf", "ltibia", "ltibia", "ltalus", 5, 6, 135, true },
+	{ "left_foot", "ltalus", "ltalus", "ltarsal", 6, 5, 35, false },
+	{ "right_upper_arm", "rhumerus", "rhumerus", "rradius", 1, 5, 90, false },
+	{ "right_forearm", "rradius", "rradius", "rhand", 8, 4, 150, true },
+	{ "right_thigh", "rfemurYZ", "rfemurYZ", "rtibia", 0, 7, 75, false },
+	{ "right_calf", "rtibia", "rtibia", "rtalus", 10, 6, 135, true },
+	{ "right_foot", "rtalus", "rtalus", "rtarsal", 11, 5, 35, false },
+};
+
+bool IsAFJointName( const char *name ) {
+	if ( name == NULL || name[ 0 ] == '\0' ) {
+		return false;
+	}
+	for ( const char *at = name; *at != '\0'; ++at ) {
+		if ( !( *at >= 'a' && *at <= 'z' ) && !( *at >= 'A' && *at <= 'Z' ) && !( *at >= '0' && *at <= '9' ) &&
+			 *at != '_' ) {
+			return false;
+		}
+	}
+	return true;
+}
+
+int FindAFJoint( const idList<glaBone_t> &bones, const char *name ) {
+	for ( int i = 0; i < bones.Num( ); ++i ) {
+		if ( strcmp( bones[ i ].name, name ) == 0 ) {
+			return i;
+		}
+	}
+	return -1;
+}
+
+bool IsAFSegment( const glaBone_t &start, const glaBone_t &end ) {
+	double squaredLength = 0.0;
+	for ( int axis = 0; axis < 3; ++axis ) {
+		const double difference = double( start.bind[ axis ][ 3 ] ) - end.bind[ axis ][ 3 ];
+		squaredLength += difference * difference;
+	}
+	return squaredLength > 0.01 && squaredLength <= 1024.0 * 1024.0;
+}
+
+bool WriteAFConstraint( md5Writer_t &out, const humanoidAFPart_t &part ) {
+	if ( !out.Print( false, "%s \"%s_joint\" {\nbody1 \"%s\"\nbody2 \"%s\"\nanchor joint(\"%s\")\n",
+					 part.hinge ? "hinge" : "universalJoint", part.name, part.name, humanoidAFParts[ part.parent ].name,
+					 part.joint ) ) {
+		return false;
+	}
+	if ( part.hinge ) {
+		// Placeholder matching the reference declaration. Calibrate the bend
+		// axis from the final death pose before enabling gameplay use.
+		if ( !out.Print( false, "axis ( 0, 1, 0 )\nlimit 0, %d, 0\n", part.limit ) ) {
+			return false;
+		}
+	} else if ( !out.Print( false,
+							"shafts bonedir(\"%s\",\"%s\"), bonedir(\"%s\",\"%s\")\n"
+							"conelimit bonedir(\"%s\",\"%s\"), %d\n",
+							part.start, part.end, part.end, part.start, part.start, part.end, part.limit ) ) {
+		return false;
+	}
+	return out.Print( false, "friction 0.5\n}\n" );
+}
+
+} // namespace
+
+bool WriteRavenHumanoidAF( idFile &file, const glaView_t &skeleton, const char *name ) {
+	const int partCount = int( sizeof( humanoidAFParts ) / sizeof( humanoidAFParts[ 0 ] ) );
+	if ( !IsAFJointName( name ) || strlen( name ) > 63 || skeleton.BoneCount( ) != 72 || skeleton.IsDefault( ) ) {
+		return false;
+	}
+	idList<glaBone_t> bones;
+	bones.SetNum( skeleton.BoneCount( ) );
+	for ( int i = 0; i < bones.Num( ); ++i ) {
+		if ( !skeleton.ReadBone( i, bones[ i ] ) || !IsAFJointName( bones[ i ].name ) ||
+			 SameBoneName( bones[ i ].name, "jkx_origin" ) ) {
+			return false;
+		}
+	}
+
+	int parents[ glaView_t::MAX_BONES ];
+	int bodyOwners[ glaView_t::MAX_BONES ];
+	int membership[ glaView_t::MAX_BONES ];
+	for ( int i = 0; i < bones.Num( ); ++i ) {
+		bodyOwners[ i ] = -1;
+	}
+	if ( !RavenHumanoidParents( skeleton, parents ) ) {
+		return false;
+	}
+	for ( int i = 0; i < partCount; ++i ) {
+		const humanoidAFPart_t &part  = humanoidAFParts[ i ];
+		const int				joint = FindAFJoint( bones, part.joint );
+		const int				start = FindAFJoint( bones, part.start );
+		const int				end	  = FindAFJoint( bones, part.end );
+		if ( joint < 0 || start < 0 || end < 0 || bodyOwners[ joint ] >= 0 ||
+			 !IsAFSegment( bones[ start ], bones[ end ] ) ) {
+			return false;
+		}
+		bodyOwners[ joint ] = i;
+	}
+	for ( int i = 0; i < bones.Num( ); ++i ) {
+		int bone  = i;
+		int depth = 0;
+		while ( bone >= 0 && bodyOwners[ bone ] < 0 ) {
+			if ( ++depth > bones.Num( ) ) {
+				return false;
+			}
+			bone = parents[ bone ];
+		}
+		membership[ i ] = bone < 0 ? 0 : bodyOwners[ bone ];
+	}
+
+	md5Writer_t out( file );
+	if ( !out.Print( false,
+					 "// Experimental JK2 humanoid AF. Requires repaired MD5 hierarchy and calibrated hinges.\n"
+					 "articulatedFigure %s {\nsettings {\nfriction 0.01, 0.01, 0.8, 0.5\n"
+					 "totalMass 70\ncontents corpse\nclipMask solid, body, corpse\nselfCollision 1\n}\n",
+					 name ) ) {
+		return false;
+	}
+	for ( int i = 0; i < partCount; ++i ) {
+		const humanoidAFPart_t &part = humanoidAFParts[ i ];
+		if ( !out.Print( false,
+						 "body \"%s\" {\njoint \"%s\"\nmod %s\n"
+						 "model bone( joint(\"%s\"), joint(\"%s\"), %d )\norigin bonecenter(\"%s\",\"%s\")\n"
+						 "density 1\ncontainedjoints \"%s",
+						 part.name, i == 0 ? "origin" : part.joint, i == 0 ? "both" : "orientation", part.start,
+						 part.end, part.width, part.start, part.end, i == 0 ? "jkx_origin " : "" ) ) {
+			return false;
+		}
+		for ( int joint = 0; joint < bones.Num( ); ++joint ) {
+			if ( membership[ joint ] == i && !out.Print( false, "%s ", bones[ joint ].name ) ) {
+				return false;
+			}
+		}
+		if ( !out.Print( false, "\"\n}\n" ) ) {
+			return false;
+		}
+	}
+	for ( int i = 1; i < partCount; ++i ) {
+		if ( !WriteAFConstraint( out, humanoidAFParts[ i ] ) ) {
+			return false;
+		}
+	}
+	return out.Print( false, "}\n" );
+}
+
 bool ReadRavenRigidTag( const glmView_t &mesh, const glaView_t &skeleton, int surfaceIndex, ravenRigidTag_t &out ) {
 	out = ravenRigidTag_t( );
 	glmSurface_t surface;

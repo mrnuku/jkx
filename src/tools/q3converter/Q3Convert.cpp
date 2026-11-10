@@ -11728,6 +11728,37 @@ static void ExportJK2ForceAudio( const char *base ) {
 	common->Warning( "q3Convert: JK2 Force audio export failed; incomplete owned outputs removed" );
 }
 
+static void ExportJK2HumanoidAF( const char *base ) {
+	const char *const source = "models/players/_humanoid/_humanoid.gla";
+	const char *const name	 = "jkx_jk2_humanoid";
+	const idStr		  output = idStr( "af/" ) + name + ".af";
+	if ( fileSystem->ReadFile( output, NULL ) >= 0 || fileSystem->ReadFile( output + ".pending", NULL ) >= 0 ) {
+		common->Warning( "q3Convert: experimental JK2 humanoid AF output already exists" );
+		return;
+	}
+
+	assetSet_t			  assets;
+	assetReference_t	  reference;
+	idList<unsigned char> bytes;
+	glaView_t			  skeleton;
+	if ( !OpenSources( base, assets ) || !assets.Find( source, reference ) ||
+		 !assets.Read( reference, bytes, 16u * 1024u * 1024u ) || !skeleton.Open( bytes.Ptr( ), bytes.Num( ) ) ) {
+		common->Warning( "q3Convert: cannot open bounded retail JK2 humanoid GLA" );
+		return;
+	}
+	char hash[ 65 ];
+	HashSourceBytes( bytes, hash );
+	idFile_Memory generated( "JK2 humanoid AF" );
+	generated.Printf( "// Retail GLA SHA-256 %s\n", hash );
+	if ( !WriteRavenHumanoidAF( generated, skeleton, name ) ||
+		 !PublishGeneratedFile( output, generated.GetDataPtr( ), generated.Length( ) ) ) {
+		common->Warning( "q3Convert: unsupported JK2 humanoid joints or AF output failed" );
+		return;
+	}
+	common->Printf( "q3Convert: exported experimental unbound JK2 humanoid AF %s (retail GLA SHA-256 %s)\n",
+					output.c_str( ), hash );
+}
+
 static void ExportJK2Score( const char *base ) {
 	const idStr definition = "def/jkx_kejim_score.def";
 	const idStr sounds	   = "sound/q3convert_jkx_kejim_score.sndshd";
@@ -14167,6 +14198,10 @@ void Convert_f( const idCmdArgs &args ) {
 		ExportJK2ForceAudio( args.Argv( 2 ) );
 		return;
 	}
+	if ( args.Argc( ) == 3 && idStr::Icmp( args.Argv( 1 ), "jk2-humanoid-af" ) == 0 ) {
+		ExportJK2HumanoidAF( args.Argv( 2 ) );
+		return;
+	}
 	if ( args.Argc( ) == 3 && idStr::Icmp( args.Argv( 1 ), "jk2-score" ) == 0 ) {
 		ExportJK2Score( args.Argv( 2 ) );
 		return;
@@ -14619,6 +14654,7 @@ void Convert_f( const idCmdArgs &args ) {
 		common->Printf( "q3Convert jk2-gonk <retail base directory>\n" );
 		common->Printf( "q3Convert jk2-security-cameras <retail base directory>\n" );
 		common->Printf( "q3Convert jk2-score <retail base directory>\n" );
+		common->Printf( "q3Convert jk2-humanoid-af <retail base directory>\n" );
 		common->Printf( "q3Convert jk2-force-audio <retail base directory>\n" );
 		common->Printf( "q3Convert jk2-sentry-sounds <retail base directory>\n" );
 		common->Printf( "q3Convert jk2-npc-voices <retail base directory>\n" );

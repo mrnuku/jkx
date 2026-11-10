@@ -6763,6 +6763,9 @@ static void TestGlaView( ) {
 			   view.ReadBone( 0, bone ) && strcmp( bone.name, "root" ) == 0 && bone.parent == -1 &&
 			   view.ReadLocalPose( 0, 0, pose ) && pose.rotation[ 0 ] == 1.0f && pose.translation[ 0 ] == 1.0f,
 		   "valid GLA skeleton or compressed pose was rejected" );
+	testFile_t unsupportedAF;
+	Check( !WriteRavenHumanoidAF( unsupportedAF, view, "fixture" ) && unsupportedAF.bytes.Num( ) == 0,
+		   "Single-bone GLA published an unsupported humanoid AF" );
 	unsigned char rotatedData[ sizeof( data ) ];
 	memcpy( rotatedData, data, sizeof( data ) );
 	const float bind[ 12 ]		  = { 0, -1, 0, 2, 1, 0, 0, 0, 0, 0, 1, 0 };

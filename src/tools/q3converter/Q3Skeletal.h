@@ -101,6 +101,9 @@ struct ravenSkinEntry_t {
 bool ReadRavenSkin( const unsigned char *data, int length, idList<ravenSkinEntry_t> &out );
 const char *RavenSurfaceShader( const glmSurface_t &surface, const idList<ravenSkinEntry_t> &skin );
 
+// Writes an unbound experimental AF for the retail JK2 humanoid.
+bool WriteRavenHumanoidAF( idFile &file, const glaView_t &skeleton, const char *name );
+
 // Source-bone indices with anatomical parents, before inserting the native synthetic root.
 bool RavenHumanoidParents( const glaView_t &skeleton, int ( &parents )[ glaView_t::MAX_BONES ] );
 
