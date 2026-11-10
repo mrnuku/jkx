@@ -4328,6 +4328,28 @@ static void TestIcarusTaggedOrigin( ) {
 		   "tagged actor placement accepted a non-position selector" );
 }
 
+static void TestIcarusClearAnimationHold( ) {
+	unsigned char bytes[ 128 ] = { 73, 66, 73, 0, 195, 245, 200, 63 };
+	int			  offset	   = AddIcarusLoopFixtureBlock( bytes, 8, 26, 2 );
+	offset					   = AddCameraFixtureText( bytes, offset, "SET_ANIM_HOLDTIME_BOTH" );
+	const int operand		   = offset;
+	offset					   = AddIcarusLoopFixtureNumber( bytes, offset, 0.0f );
+	icarusView_t		view;
+	icarusTranslation_t result;
+	testFile_t			output;
+	Check( view.Open( bytes, offset ) && WriteIcarusScript( view, "clear_hold", &output, result ),
+		   "ICARUS animation hold reset failed to translate" );
+	output.bytes.Append( 0 );
+	Check( strstr( reinterpret_cast<const char *>( output.bytes.Ptr( ) ),
+				   "owner.jkxSetActor( \"SET_ANIM_HOLDTIME_BOTH\", 0 )" ) != NULL,
+		   "ICARUS animation hold reset did not dispatch the actor event" );
+	PutFloat( bytes + operand + 8, -2.0f );
+	testFile_t rejected;
+	Check( view.Open( bytes, offset ) && !WriteIcarusScript( view, "clear_hold", &rejected, result ) &&
+			   result.offset == 8 && result.opcode == 26,
+		   "ICARUS animation hold reset accepted a negative duration" );
+}
+
 static void TestIcarusLocationCondition( ) {
 	unsigned char bytes[ 192 ] = { 73, 66, 73, 0, 195, 245, 200, 63 };
 	int			  offset	   = AddIcarusLoopFixtureBlock( bytes, 8, 38, 5 );
@@ -5364,6 +5386,7 @@ int main( int argc, char **argv ) {
 	TestIcarusPresentationInsert( );
 	TestIcarusLocationCondition( );
 	TestIcarusTaggedOrigin( );
+	TestIcarusClearAnimationHold( );
 	TestIcarusSourceParmSets( );
 	TestIcarusCameraShake( );
 	TestIcarusCameraFollow( );

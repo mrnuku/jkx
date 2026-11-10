@@ -1350,11 +1350,17 @@ void idAI::Event_JKXSetActor( const char *field, float value ) {
 			spawnArgs.SetFloat( "earRange", value );
 		}
 	} else if ( idStr::Icmp( field, "SET_ANIM_HOLDTIME_BOTH" ) == 0 ) {
-		if ( !aifl.scripted || !( value >= 1.0f && value <= 600000.0f ) ) {
+		if ( value == 0.0f ) {
+			if ( spawnArgs.GetInt( "jkx_anim_hold_until" ) != 0 ) {
+				// An expired hold lets the scripted torso state exit even after freezing its final pose.
+				spawnArgs.SetInt( "jkx_anim_hold_until", -1 );
+			}
+		} else if ( !aifl.scripted || !( value >= 1.0f && value <= 600000.0f ) ) {
 			idThread::ReturnInt( 0 );
 			return;
+		} else {
+			spawnArgs.SetInt( "jkx_anim_hold_until", gameLocal.time + int( value ) );
 		}
-		spawnArgs.SetInt( "jkx_anim_hold_until", gameLocal.time + int( value ) );
 	} else {
 		if ( value != 0.0f && value != 1.0f ) {
 			idThread::ReturnInt( 0 );

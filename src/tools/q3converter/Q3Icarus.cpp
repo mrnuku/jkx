@@ -621,7 +621,13 @@ static bool FormatActorSet( const icarusView_t &script, const icarusInstruction_
 	const bool width		= AsciiEqual( field, "set_width" );
 	const bool saberOffense = AsciiEqual( field, "set_saber_offense" );
 	const bool saberReset	= AsciiEqual( field, "set_saber_throw" ) || AsciiEqual( field, "set_saber_defense" );
-	if ( AsciiEqual( field, "set_lockyaw" ) ) {
+	if ( AsciiEqual( field, "set_anim_holdtime_both" ) ) {
+		double seconds;
+		if ( !WaitSeconds( script, instruction, 1, seconds ) || seconds != 0.0 ) {
+			return false;
+		}
+		value = 0.0f;
+	} else if ( AsciiEqual( field, "set_lockyaw" ) ) {
 		const char *yaw = operand.Text( );
 		if ( yaw == NULL ) {
 			return false;
