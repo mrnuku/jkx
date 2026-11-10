@@ -1342,7 +1342,9 @@ bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, cons
 			} else if ( runner.actorKind == MAP_ACTOR_JAN_LIFT_READY ) {
 				out.Text( "\"\n\"model\" \"jkx_jan_lift_model" );
 			} else if ( runner.actorKind == MAP_ACTOR_JAN_ARMED_READY ) {
-				out.Text( "\"\n\"model\" \"jkx_jan_armed_model\"\n"
+				out.Text( "\"\n\"model\" \"" );
+				out.Text( runner.actorJanBoothReady ? "jkx_jan_booth_model" : "jkx_jan_armed_model" );
+				out.Text( "\"\n"
 						  "\"jkx_weapon_none\" \"1\"\n\"action_rangedAttack\" \"1\"\n"
 						  "\"action_rangedAttack_anim\" \"ranged_attack\"\n\"action_rangedAttack_rate\" \"0.8\"\n"
 						  "\"action_rangedAttack_overrideLegs\" \"0\"\n\"def_attack_e11\" \"jkx_projectile_e11_guard" );

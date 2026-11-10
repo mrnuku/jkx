@@ -117,6 +117,7 @@ struct mapScriptRunner_t {
 	mapEmplacedTag_t emplacedMuzzles[ 2 ];
 	mapActorKind_t	 actorKind;
 	bool			 actorCinematic;
+	bool				 actorJanBoothReady;
 	bool				 actorHandProps;
 	float			 actorYaw;
 	bool			 actorInitialCrouch;

@@ -1551,6 +1551,29 @@ static bool BindEncounterActorScript( assetSet_t &assets, const char *path, cons
 	return true;
 }
 
+struct janBoothClip_t {
+	const char *clip;
+	const char *stem;
+};
+
+static const janBoothClip_t janBoothClips[] = {
+	{ "BOTH_CONSOLE1", "jkx_jan_booth_console" },
+	{ "BOTH_TALKGESTURE1", "jkx_jan_booth_talk1" },
+	{ "BOTH_TALKGESTURE4", "jkx_jan_booth_talk4" },
+};
+
+static bool HaveJanBoothClips( ) {
+	if ( fileSystem->ReadFile( "def/jkx_jan_booth.def", NULL ) <= 0 ) {
+		return false;
+	}
+	for ( const janBoothClip_t &clip : janBoothClips ) {
+		if ( fileSystem->ReadFile( va( "models/q3convert/%s.md5anim", clip.stem ), NULL ) <= 0 ) {
+			return false;
+		}
+	}
+	return true;
+}
+
 static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, uint64_t available, uint64_t &work,
 									const char *sceneStem, const char *baseExitStem, campaignRunners_t &runners ) {
 	entitySettings_t settings;
@@ -2699,6 +2722,8 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 										   ? MAP_ACTOR_JAN_ARMED_READY
 										   : MAP_ACTOR_JAN_LIFT_READY;
 				}
+				runner.actorJanBoothReady = runner.actorKind == MAP_ACTOR_JAN_ARMED_READY &&
+											idStr::Icmp( runner.scriptTargetName, "jan" ) == 0 && HaveJanBoothClips( );
 				++janCount;
 			}
 			runners.entries.Append( runner );
@@ -7200,6 +7225,42 @@ static void ExportJK2JanArmed( ) {
 	common->Printf( "q3Convert: exported the JK2 armed Jan model declaration\n" );
 }
 
+static void ExportJK2JanBooth( const char *base ) {
+	const idStr output = "def/jkx_jan_booth.def";
+	if ( fileSystem->ReadFile( "def/jkx_jan_armed.def", NULL ) <= 0 ) {
+		common->Warning( "q3Convert: export the armed Jan bundle before the booth animations" );
+		return;
+	}
+	if ( fileSystem->ReadFile( output, NULL ) >= 0 || fileSystem->ReadFile( output + ".pending", NULL ) >= 0 ) {
+		common->Warning( "q3Convert: JK2 Jan booth declaration already exists" );
+		return;
+	}
+	idList<idStr> owned;
+	idStr		  definition = "model jkx_jan_booth_model\n{\ninherit jkx_jan_armed_model\n";
+	for ( const janBoothClip_t &clip : janBoothClips ) {
+		const int before = owned.Num( );
+		ExportSkeletal( base, "models/players/jan/model.glm", "models/players/_humanoid/_humanoid.gla", clip.stem, NULL,
+						clip.clip, NULL, 0.0f, false, &owned );
+		if ( owned.Num( ) == before ) {
+			break;
+		}
+		definition += va( "anim %s models/q3convert/%s.md5anim\n", clip.clip, clip.stem );
+	}
+	definition += "}\n";
+	if ( owned.Num( ) == int( sizeof( janBoothClips ) / sizeof( janBoothClips[ 0 ] ) ) &&
+		 PublishGeneratedFile( output, definition.c_str( ), definition.Length( ) ) ) {
+		if ( DeclManager_RegisterFile( output, DECL_ENTITYDEF ) ) {
+			common->Printf( "q3Convert: exported three JK2 Jan booth animations\n" );
+			return;
+		}
+		fileSystem->RemoveFileChecked( output );
+	}
+	for ( int i = 0; i < owned.Num( ); ++i ) {
+		fileSystem->RemoveFileChecked( owned[ i ] );
+	}
+	common->Warning( "q3Convert: JK2 Jan booth export failed; incomplete owned outputs removed" );
+}
+
 static bool ExportJK2ShuttleGuardVoices( const char *base, idList<idStr> &owned ) {
 	static const char *const clips[]	= { "pain25", "pain50", "pain75", "pain100", "death1", "death2", "death3" };
 	const idStr				 descriptor = "sound/jkx_shuttle_guard.sndshd";
@@ -9248,6 +9309,10 @@ void Convert_f( const idCmdArgs &args ) {
 		ExportJK2JanArmed( );
 		return;
 	}
+	if ( args.Argc( ) == 3 && idStr::Icmp( args.Argv( 1 ), "jk2-jan-booth" ) == 0 ) {
+		ExportJK2JanBooth( args.Argv( 2 ) );
+		return;
+	}
 	if ( args.Argc( ) == 3 && idStr::Icmp( args.Argv( 1 ), "jk2-base-lab-miners" ) == 0 ) {
 		ExportJK2LabMiners( args.Argv( 2 ) );
 		return;
@@ -9482,6 +9547,7 @@ void Convert_f( const idCmdArgs &args ) {
 		common->Printf( "q3Convert jk2-jan-crouch <retail base directory>\n" );
 		common->Printf( "q3Convert jk2-jan-lift <retail base directory>\n" );
 		common->Printf( "q3Convert jk2-jan-armed\n" );
+		common->Printf( "q3Convert jk2-jan-booth <retail base directory>\n" );
 		common->Printf( "q3Convert skeletal-clip <retail base directory> <GLM member> <GLA member> <output stem> <clip "
 						"name> [root units/sec]\n" );
 		common->Printf( "q3Convert skeletal-anim <retail base directory> <GLM member> <GLA member> <output stem> "
