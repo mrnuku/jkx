@@ -2384,6 +2384,11 @@ area meshes are outside the current import path.
   panel. The process then exited with `OPENQ4_ABORT` (`0xE0000003`); the log
   did not identify the cause. An earlier attempt with a different observer
   restarted at spawn after the script checksum changed and is excluded.
+  A follow-up cleared synthetic input at −10 health, waited 120 frames, and
+  recorded the dead player at (224.56, 624.16, 11.02) before quitting. The
+  Release process exited normally. This verifies that the dead-player update
+  and delayed shutdown can complete in the restored scene. The immediate
+  quit abort remains unexplained and the key gate remains unqualified.
   The converter also maps the pod encounter's `target_delay` (Base source
   38) to a native relay from `podenemies` to `trig_field2`. A Release fixture
   using the retail entity record confirmed a four-second activation delay
