@@ -3958,7 +3958,9 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 			const postWalkwayBrush_t *walkway =
 				breakable || usable ? PostWalkwayBrush( index, runner.targetName, usable ) : NULL;
 			const bool walkwayFloor			   = walkway != NULL && !walkway->replacement;
-			const bool activationOnlyBreakable = laserBreakable || walkwaySupport || hallwaySkin || walkwayFloor;
+			const bool walkwayHall2b		   = breakable && index == 1781 && IsKejimPostExit( entities );
+			const bool activationOnlyBreakable =
+				laserBreakable || walkwaySupport || hallwaySkin || walkwayFloor || walkwayHall2b;
 			const int  breakableFlags =
 				walkwayFloor ? walkway->flags : ( activationOnlyBreakable ? 1 : 32 ); // Raven INVINCIBLE or HEAVY_WEAP.
 			const bool generatorSwitch =
@@ -3982,7 +3984,7 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 				 ( frameStatic && flags != 0 ) || ( !usable && callback[ 0 ] != '\0' ) ||
 				 ( usable && !generatorSwitch && runner.targetName[ 0 ] == '\0' &&
 				   runner.scriptTargetName[ 0 ] == '\0' ) ||
-				 ( !scriptedMover && !hologram &&
+				 ( !scriptedMover && !hologram && !walkwayHall2b &&
 				   ( runner.origin[ 0 ] != 0 || runner.origin[ 1 ] != 0 || runner.origin[ 2 ] != 0 ) ) ||
 				 ( !breakable && entities.Find( index, "health" ) != NULL ) ||
 				 !RunnerText( entities, index, "model", modelName, sizeof( modelName ) ) || modelName[ 0 ] != '*' ) {
@@ -4049,6 +4051,33 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 				continue;
 			}
 			runner.usableModel = int( modelIndex );
+			if ( walkwayHall2b ) {
+				bspBrush_t			 brush;
+				bspShader_t			 shader;
+				campaignRunContext_t context = { assets, work };
+				roffClip_t			 clip;
+				if ( flags != 1 || entities.Entity( index )->pairCount != 6 ||
+					 strcmp( runner.targetName, "hall2b" ) != 0 || strcmp( runner.scriptTargetName, "hall2b" ) != 0 ||
+					 runner.origin[ 0 ] != 960 || runner.origin[ 1 ] != 2728 || runner.origin[ 2 ] != -480 ||
+					 modelIndex != 412 || model.firstSurface != 14964 || model.surfaceCount != 4 ||
+					 model.firstBrush != 6697 || model.brushCount != 1 || !bsp.ReadBrush( model.firstBrush, brush ) ||
+					 brush.sideCount != 12 || !bsp.ReadShader( brush.shader, shader ) ||
+					 strcmp( shader.name, "textures/impdetention/black_panel" ) != 0 ||
+					 shader.contents != ( raven::CONTENTS_SOLID | raven::CONTENTS_OPAQUE ) ||
+					 !LoadCampaignIcarusRun( "scripts/kejim_post/roff/tom_hall2b.rof", bytes, 20 + 60 * 32,
+											 &context ) ||
+					 !ReadRoffClip( bytes.Ptr( ), bytes.Num( ), clip ) || clip.frameCount != 60 ||
+					 clip.milliseconds != 50 ) {
+					common->Warning( "q3Convert: invalid Post hall2b mover, collision or ROFF" );
+					return false;
+				}
+				runner.scriptedMover	= true;
+				runner.walkwayRoffBreak = true;
+				runner.scriptedRoffs.Append( clip );
+				runners.entries.Append( runner );
+				++usableCount;
+				continue;
+			}
 			if ( towerMover ) {
 				const float expectedOrigin[ 3 ] = { towerPedestal ? 264.0f : 448.0f, towerPedestal ? 160.0f : -128.0f,
 													towerPedestal ? 336.0f : -8.0f };
