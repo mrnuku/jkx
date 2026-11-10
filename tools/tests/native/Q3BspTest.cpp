@@ -5211,6 +5211,59 @@ static void TestIcarusLocationCondition( ) {
 		   "ICARUS location ordering was accepted" );
 }
 
+static void TestIcarusMusicState( ) {
+	unsigned char	  bytes[ 1024 ] = { 73, 66, 73, 0, 195, 245, 200, 63 };
+	const char *const policies[]	= { "DM_AUTO", "DM_EXPLORE", "DM_ACTION", "DM_SILENCE", "DM_BOSS", "DM_DEATH" };
+	int				  offset		= 8;
+	int				  lastPolicy	= 0;
+	for ( int i = 0; i < int( sizeof( policies ) / sizeof( policies[ 0 ] ) ); ++i ) {
+		offset	   = AddIcarusLoopFixtureBlock( bytes, offset, 26, 2 );
+		offset	   = AddCameraFixtureText( bytes, offset, "SET_MUSIC_STATE" );
+		lastPolicy = offset;
+		offset	   = AddCameraFixtureText( bytes, offset, policies[ i ] );
+	}
+	const int beginCondition = offset;
+	offset					 = AddIcarusLoopFixtureBlock( bytes, offset, 38, 5 );
+	PutInt( bytes + offset, 36 );
+	PutInt( bytes + offset + 4, 4 );
+	PutFloat( bytes + offset + 8, 36.0f );
+	offset				 = AddIcarusLoopFixtureNumber( bytes, offset + 12, 4.0f );
+	offset				 = AddCameraFixtureText( bytes, offset, "SET_MUSIC_STATE" );
+	const int comparison = offset;
+	PutInt( bytes + offset, 18 );
+	PutInt( bytes + offset + 4, 4 );
+	offset = AddCameraFixtureText( bytes, offset + 12, "dm_action" );
+	offset = AddIcarusLoopFixtureBlock( bytes, offset, 25, 0 );
+
+	icarusView_t		view;
+	icarusTranslation_t result;
+	testFile_t			output;
+	Check( view.Open( bytes, offset ) && WriteIcarusScript( view, "music_state", &output, result ),
+		   "ICARUS score policies and typed string GET failed" );
+	output.bytes.Append( 0 );
+	const char *translated = reinterpret_cast<const char *>( output.bytes.Ptr( ) );
+	for ( int i = 0; i < int( sizeof( policies ) / sizeof( policies[ 0 ] ) ); ++i ) {
+		char field[ 96 ];
+		snprintf( field, sizeof( field ), ".setKey( \"jkx_music_request\", \"%s\" )", policies[ i ] );
+		Check( strstr( translated, field ) != NULL, "ICARUS score lost a native policy" );
+	}
+	Check( strstr( translated, "string jkxIcarusMusicState( entity score )" ) != NULL &&
+			   strstr( translated, "!= \"DM_ACTION\"" ) != NULL &&
+			   strstr( translated, "JKX_MUSIC_CONTROLLER_MISSING" ) != NULL,
+		   "ICARUS score GET lost canonical comparison or controller check" );
+	PutInt( bytes + comparison, 15 );
+	testFile_t ordered;
+	Check( view.Open( bytes, offset ) && !WriteIcarusScript( view, "music_state", &ordered, result ) &&
+			   result.opcode == 38 && result.offset == beginCondition,
+		   "ICARUS score GET accepted numeric ordering" );
+	PutInt( bytes + comparison, 18 );
+	memcpy( bytes + lastPolicy + 8, "DM_FAIL!", 8 );
+	testFile_t invalid;
+	Check( view.Open( bytes, offset ) && !WriteIcarusScript( view, "music_state", &invalid, result ) &&
+			   result.opcode == 26,
+		   "ICARUS score SET accepted an unknown policy" );
+}
+
 static void TestIcarusSourceParmSets( ) {
 	unsigned char	  bytes[ 384 ] = { 73, 66, 73, 0, 195, 245, 200, 63 };
 	int				  offset	   = 8;
@@ -6695,6 +6748,7 @@ int main( int argc, char **argv ) {
 	TestIcarusUseScriptSwitch( );
 	TestIcarusPresentationInsert( );
 	TestIcarusWalkwaySafetyInsert( );
+	TestIcarusMusicState( );
 	TestIcarusLocationCondition( );
 	TestIcarusTaggedOrigin( );
 	TestIcarusClearAnimationHold( );
