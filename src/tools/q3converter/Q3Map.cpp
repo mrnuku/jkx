@@ -179,7 +179,8 @@ static bool Poll( const mapSettings_t &settings, mapReport_t &report ) {
 }
 
 static bool WriteCampaignNumericParms( mapWriter_t &out, const mapScriptRunner_t &runner, int firstSlot = 0 ) {
-	if ( runner.numericParmCount < 0 || runner.numericParmCount > 3 ) {
+	if ( runner.numericParmCount < 0 ||
+		 runner.numericParmCount > int( sizeof( runner.numericParms ) / sizeof( runner.numericParms[ 0 ] ) ) ) {
 		return false;
 	}
 	for ( int slot = firstSlot; slot < runner.numericParmCount; ++slot ) {
