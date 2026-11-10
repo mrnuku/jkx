@@ -3281,10 +3281,16 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 			const bool generatorSwitch =
 				usable && index == 234 && flags == 64 && entities.Find( index, "target" ) != NULL;
 			const bool mouseSwitch = usable && index == 81 && flags == 64 && strcmp( runner.targetName, "poot1" ) == 0;
+			const char *comboColor	= !usable		 ? NULL
+									  : index == 266 ? "red"
+									  : index == 935 ? "blue"
+									  : index == 937 ? "green"
+													 : NULL;
+			const bool	comboSwitch = comboColor != NULL && flags == ( 8 | 64 ); // ALWAYS_ON | PLAYER_USE.
 			const int  supplyIndex = index == 1605 ? 1 : index == 1611 ? 2 : index == 1617 ? 3 : index == 1623 ? 4 : 0;
 			const int  supplyFlags = 32 | 64; // Raven GOODIE and PLAYER_USE.
 			const bool supplyDoor  = door && supplyIndex != 0 && flags == supplyFlags;
-			const int  usableFlags = generatorSwitch || mouseSwitch ? 64 : 1; // Raven PLAYER_USE or STARTOFF.
+			const int	usableFlags = comboSwitch ? ( 8 | 64 ) : generatorSwitch || mouseSwitch ? 64 : 1;
 			char modelName[ 32 ];
 			if ( ( int( flags ) & ~( door ? doorCrusher | doorLocked | doorToggle | ( supplyDoor ? supplyFlags : 0 )
 										  : ( breakable ? breakableFlags : usableFlags ) ) ) != 0 ||
@@ -3302,9 +3308,27 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 			const long modelIndex = strtol( modelName + 1, &end, 10 );
 			bspModel_t model;
 			if ( modelIndex <= 0 || modelIndex >= bsp.RecordCount( LUMP_MODELS ) || *end != '\0' ||
-				 !bsp.ReadModel( int( modelIndex ), model ) || model.surfaceCount <= 0 ||
+				 !bsp.ReadModel( int( modelIndex ), model ) || ( !comboSwitch && model.surfaceCount <= 0 ) ||
 				 ( model.brushCount == 0 && !usable ) ) {
 				common->Warning( "q3Convert: deferred usable entity %d (invalid brush model)", index );
+				continue;
+			}
+			if ( comboSwitch ) {
+				if ( modelIndex != ( index == 266	? 109
+									 : index == 935 ? 226
+													: 227 ) ||
+					 model.brushCount != 1 || model.surfaceCount != 0 || runner.wait != 0.3f ||
+					 entities.Entity( index )->pairCount != 6 ||
+					 strcmp( runner.targetName, va( "%s_code_panel", comboColor ) ) != 0 ||
+					 !RunnerText( entities, index, "target", runner.relayTarget, sizeof( runner.relayTarget ) ) ||
+					 strcmp( runner.relayTarget, va( "run_%s_combo", comboColor ) ) != 0 ) {
+					common->Warning( "q3Convert: invalid Post confirmation panel %d", index );
+					return false;
+				}
+				runner.triggerModel		= int( modelIndex );
+				runner.alwaysOnUseBrush = true;
+				runners.entries.Append( runner );
+				++usableCount;
 				continue;
 			}
 			runner.usableModel = int( modelIndex );

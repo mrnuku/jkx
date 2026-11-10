@@ -135,6 +135,7 @@ struct mapScriptRunner_t {
 	bool  navGoalSolidOK;
 	int	  usableModel;
 	bool				 playerUseBrush;
+	bool				 alwaysOnUseBrush;
 	bool  shaderFrames;
 	int	  shaderEndFrame;
 	bool				 staticFrameModel;

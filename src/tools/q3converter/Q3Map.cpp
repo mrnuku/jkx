@@ -235,6 +235,25 @@ static bool WriteCampaignTrigger( const bspView_t &bsp, const mapScriptRunner_t 
 		report.error = MAP_BAD_INPUT;
 		return false;
 	}
+	if ( trigger.alwaysOnUseBrush ) {
+		out.Text( "{\n\"classname\" \"func_static\"\n\"name\" \"q3_confirm_panel_" );
+		out.Integer( trigger.sourceEntity );
+		out.Text( "\"\n\"model\" \"q3_confirm_panel_" );
+		out.Integer( trigger.sourceEntity );
+		out.Text( "\"\n\"solid\" \"1\"\n\"usable\" \"1\"\n\"jkx_player_use_brush\" \"1\"\n"
+				  "\"jkx_use_cooldown_ms\" \"" );
+		out.Integer( int( trigger.wait * 1000.0f + 0.5f ) );
+		out.Text( "\"\n\"jkx_source_targetname\" \"" );
+		out.Text( trigger.targetName );
+		out.Text( "\"\n\"jkx_source_target\" \"" );
+		out.Text( trigger.relayTarget );
+		out.Text( "\"\n\"q3_source_entity\" \"" );
+		out.Integer( trigger.sourceEntity );
+		out.Text( "\"\n" );
+		char material[ 512 ];
+		idStr::snPrintf( material, sizeof( material ), "%s/solid_translucent", settings.materialPrefix );
+		return WriteCampaignBrushes( bsp, model, material, out, settings, report ) && out.Text( "}\n" );
+	}
 	out.Text( "{\n\"classname\" \"" );
 	out.Text( trigger.triggerHurtDamage > 0 ? "trigger_hurt" : "trigger_multiple" );
 	out.Text( "\"\n\"name\" \"q3_trigger_" );

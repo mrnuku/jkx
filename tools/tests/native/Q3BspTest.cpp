@@ -1130,6 +1130,25 @@ static void TestBaseCoolantHurt( ) {
 			   strstr( actorMap, "\"noClient\"" ) == NULL,
 		   "Flagless Base trigger must accept players and NPCs and retain one-shot dispatch" );
 
+	mapScriptRunner_t confirm = { };
+	confirm.sourceEntity	  = 266;
+	confirm.triggerModel	  = 1;
+	confirm.alwaysOnUseBrush  = true;
+	confirm.wait			  = 0.3f;
+	memcpy( confirm.targetName, "red_code_panel", sizeof( "red_code_panel" ) );
+	memcpy( confirm.relayTarget, "run_red_combo", sizeof( "run_red_combo" ) );
+	settings.scriptRunners = &confirm;
+	testFile_t confirmOutput;
+	Check( WriteCollisionMap( bsp, 0, confirmOutput, settings, report ), "Post confirmation brush export failed" );
+	confirmOutput.bytes.Append( 0 );
+	const char *confirmMap = reinterpret_cast<const char *>( confirmOutput.bytes.Ptr( ) );
+	Check( strstr( confirmMap, "\"classname\" \"func_static\"\n\"name\" \"q3_confirm_panel_266\"" ) != NULL &&
+			   strstr( confirmMap, "\"jkx_use_cooldown_ms\" \"300\"" ) != NULL &&
+			   strstr( confirmMap, "\"jkx_source_targetname\" \"red_code_panel\"" ) != NULL &&
+			   strstr( confirmMap, "\"jkx_source_target\" \"run_red_combo\"" ) != NULL &&
+			   strstr( confirmMap, "/solid_translucent\"" ) != NULL,
+		   "Post confirmation brush must retain its aliases, cooldown and invisible solid hull" );
+
 	mapScriptRunner_t hint = { };
 	hint.sourceEntity	   = 13;
 	hint.triggerModel	   = 1;
