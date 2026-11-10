@@ -3490,7 +3490,14 @@ and a packed source-grid writer remain open.
   also accepts `trim-world-triangles <retail base directory>` to classify
   world occluders using the same shader policy as surface refresh. Append
   `trim-static-models` to include both triangle sources in one trace.
-  Native prop tracing during full conversion remains open.
+  Full scene conversion can also take `trim-static-models <reference map stem>`
+  after `trim-world-triangles`. The reference must be a converted MAP with
+  matching source BSP provenance and a matching classic PROC. Hidden and
+  scripted entities remain excluded. The reference placements inform ray
+  occlusion only. The converter still emits the scene from the source BSP.
+  The Release Kejim Post export admitted 113 opaque triangles from a
+  rotated native prop and excluded its hidden copy. The same run rejected an
+  absent provenance sidecar before publishing any scene for that request.
   Both refresh commands now copy the source map's optional script verbatim
   under the candidate name before publishing the MAP. The script can still
   reference the original scene's assets. A Release fixture verified rollback
