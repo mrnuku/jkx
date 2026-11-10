@@ -30,8 +30,10 @@ held steady. Capture mode is off by default.
 
 The optional JKX saber supports all three authored stances, with native sweep
 hits, guarding and stagger. A gameplay fixture verified stance damage and
-stance locking during a swing. Bowcaster charge/release and ricochets have
-also been rebuilt; their runtime checks remain pending.
+stance locking during a swing. The Bowcaster fixture verified one through
+five charged bolts, reserve spending and alternate-fire ricochets. Disruptor
+fire, toggle zoom and charged release have been rebuilt; their runtime checks
+remain pending.
 
 ## Native material expression diagnostics, developer-only
 

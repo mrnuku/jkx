@@ -1883,9 +1883,15 @@ and a packed source-grid writer remain open.
   damage and the 250 ms stagger window. This closes the bounded historical saber
   rebuild stage; it does not establish full campaign combat qualification.
   Bowcaster charge/release and native ricochets are ported from `1b7f5a605`,
-  with opt-in retail view/world assets and the shared powercell reserve. Build
-  and actual projectile qualification remain pending. Disruptor, Trip Mine and
-  DetPack remain in the same open arsenal stage.
+  with opt-in retail view/world assets and the shared powercell reserve. Its
+  Release fixture passed one through five charged bolts, correct reserve debit,
+  insufficient-ammo refusal and five travelling ricochets. Fresh controller and
+  converter diagnostics reported no errors; native BSP and saber tests passed.
+  The overlay now inherits the previously converted Thermal roster, and image
+  output slots are checked before transaction writes. Disruptor primary fire,
+  toggle zoom, charged release and bounded full-charge penetration are ported
+  with native hitscan and retail asset conversion. Its runtime qualification,
+  Trip Mine and DetPack remain in the same open arsenal stage.
 
   The dynamic-score port from `4d884ee7e` passed a muted runtime fixture.
   It verified exploration, hostile action, the authored transition and a

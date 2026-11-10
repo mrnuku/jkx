@@ -10618,6 +10618,10 @@ idEntity* idGameLocal::HitScan(
 
 	ignore    = owner;
 	penetrate = hitscanDict.GetFloat( "penetrate" );
+	const int  maximumHits		   = idMath::ClampInt( 0, 64, hitscanDict.GetInt( "penetrate_max_hits" ) );
+	const bool penetrateDamageable = hitscanDict.GetBool( "penetrate_damageable" );
+	const bool hideKilled		   = hitscanDict.GetBool( "hide_killed" );
+	int		   damagedEntities	   = 0;
 
 	if ( isServer && isMultiplayer && owner && owner->IsType( idPlayer::GetClassType() ) ) {
 		lagCompApplied = BeginMPLagCompensation( static_cast<idPlayer *>( owner ), lagCompRestore, lagCompRestoreCount );
@@ -10680,7 +10684,8 @@ idEntity* idGameLocal::HitScan(
 		}
 		
 		// Loop the traces to handle cases where something can be shot through
-		while ( 1 ) {				
+		while ( 1 ) {
+			bool inflictedDamage = false;
 			// Trace to see if we hit any entities
 // RAVEN BEGIN
 // ddynerman: multiple clip worlds
@@ -10843,6 +10848,12 @@ idEntity* idGameLocal::HitScan(
 						}
 						// RAVEN END
 						ent->Damage( owner, owner, dir, damage, damageScale, hitJoint );
+						inflictedDamage = true;
+						++damagedEntities;
+						if ( hideKilled && ent->health <= 0 ) {
+							ent->spawnArgs.SetBool( "jkx_disintegrated", true );
+							ent->Hide( );
+						}
 					}
 
 					// Let the entity add its own damage effect
@@ -10875,15 +10886,16 @@ idEntity* idGameLocal::HitScan(
 
 
 			// Pass through actors
-			if ( ent->IsType ( idActor::GetClassType() ) && penetrate > 0.0f ) {			
-				start = collisionPoint;
+			if ( ( ent->IsType( idActor::GetClassType( ) ) || ( penetrateDamageable && inflictedDamage ) ) &&
+				 penetrate > 0.0f && ( maximumHits == 0 || damagedEntities < maximumHits ) ) {
+				start			 = penetrateDamageable ? collisionPoint + dir * 4.0f : collisionPoint;
 				additionalIgnore = ent;
 				damageScale *= penetrate;
 				continue;
 			}
 			break;
 		}
-			
+
 		// Path effect 
 		fxDir = collisionPoint - fxOrigin;
 		fxDir.Normalize( );

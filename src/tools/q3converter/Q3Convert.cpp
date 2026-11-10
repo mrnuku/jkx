@@ -8725,7 +8725,8 @@ enum jk2WeaponView_t {
 	JK2_VIEW_ROCKET,
 	JK2_VIEW_DEMP2,
 	JK2_VIEW_THERMAL,
-	JK2_VIEW_BOWCASTER
+	JK2_VIEW_BOWCASTER,
+	JK2_VIEW_DISRUPTOR
 };
 
 static bool ExportJK2TaggedWeaponView( const char *base, jk2WeaponView_t profile, idList<idStr> *bundle = NULL ) {
@@ -8750,7 +8751,9 @@ static bool ExportJK2TaggedWeaponView( const char *base, jk2WeaponView_t profile
 		{ "jkx_demp2_view", "models/weapons2/demp2/demp2.md3", "models/weapons2/demp2/demp2_hand.md3", 7 },
 		{ "jkx_thermal_view", "models/weapons2/thermal/thermal.md3", "models/weapons2/thermal/thermal_hand.md3", 2 },
 		{ "jkx_bowcaster_view", "models/weapons2/bowcaster/bowcaster.md3",
-		  "models/weapons2/bowcaster/bowcaster_hand.md3", 2 } };
+		  "models/weapons2/bowcaster/bowcaster_hand.md3", 2 },
+		{ "jkx_disruptor_view", "models/weapons2/disruptor/disruptor.md3",
+		  "models/weapons2/disruptor/disruptor_hand.md3", 3 } };
 	const weaponViewSource_t &source   = sources[ profile ];
 	const char				 *stem	   = source.stem;
 	const idStr meshPath = va( "models/q3convert/%s.md5mesh", stem );
@@ -8796,6 +8799,17 @@ static bool ExportJK2TaggedWeaponView( const char *base, jk2WeaponView_t profile
 		 !ReadMd3TagTrack( bytes.Ptr( ), bytes.Num( ), "tag_weapon", true, limits, weapon ) || weapon.Num( ) != 15 ) {
 		common->Warning( "q3Convert: invalid tagged weapon mesh, muzzle tag or 15-frame hand track" );
 		return false;
+	}
+	if ( profile == JK2_VIEW_DISRUPTOR ) {
+		idList<surfaceMesh_t> barrel;
+		if ( !assets.Find( "models/weapons2/disruptor/disruptor_barrel.md3", reference ) ||
+			 !assets.Read( reference, bytes, 128u * 1024u ) ||
+			 !ReadStaticMd3( bytes.Ptr( ), bytes.Num( ), limits, barrel ) || barrel.Num( ) != 1 ) {
+			common->Warning( "q3Convert: invalid disruptor weapon-space barrel mesh" );
+			return false;
+		}
+		// Historical Arsenal appends this Raven barrel in shared weapon space before hand attachment.
+		meshes.Append( barrel[ 0 ] );
 	}
 	uint64_t held = uint64_t( meshes.NumAllocated( ) ) * sizeof( surfaceMesh_t ) + uint64_t( bytes.NumAllocated( ) ) +
 					uint64_t( flash.NumAllocated( ) + weapon.NumAllocated( ) ) * sizeof( md3TagPose_t );
@@ -14502,12 +14516,23 @@ static void ExportJK2PlayerBaton( const char *base ) {
 }
 
 static void ExportJK2PlayerBowcaster( const char *base ) {
+	if ( fileSystem->ReadFile( "def/jkx_player_thermal.def", NULL ) <= 0 ) {
+		common->Warning( "q3Convert: export jk2-player-thermal before the Bowcaster bundle" );
+		return;
+	}
 	const idStr definitionPath = "def/jkx_player_bowcaster.def";
 	const idStr soundPath	   = "sound/jkx_player_bowcaster.sndshd";
 	const idStr materialPath   = "materials/q3convert/jkx_bowcaster.mtr";
 	const idStr effectPath	   = "effects/q3convert/jkx_bowcaster_impact.fx";
 	const idStr worldPath	   = "models/q3convert/jkx_bowcaster_world.md5mesh";
-	const idStr outputs[]	   = { definitionPath, soundPath, materialPath, effectPath, worldPath };
+	const idStr outputs[]	   = { definitionPath,
+								   soundPath,
+								   materialPath,
+								   effectPath,
+								   worldPath,
+								   "textures/q3convert/jkx_bowcaster_line.jpg",
+								   "textures/q3convert/jkx_bowcaster_flare.jpg",
+								   "textures/q3convert/jkx_bowcaster_icon.tga" };
 	for ( const idStr &path : outputs ) {
 		if ( fileSystem->ReadFile( path, NULL ) >= 0 || fileSystem->ReadFile( path + ".pending", NULL ) >= 0 ) {
 			common->Warning( "q3Convert: player Bowcaster bundle already exists: %s", path.c_str( ) );
@@ -14618,7 +14643,7 @@ static void ExportJK2PlayerBowcaster( const char *base ) {
 							   "}\n"
 							   "entityDef jkx_player_kyle_bowcaster\n"
 							   "{\n"
-							   "\"inherit\" \"jkx_player_kyle\"\n"
+							   "\"inherit\" \"jkx_player_kyle_thermal\"\n"
 							   "\"def_weapon4\" \"weapon_jkx_bowcaster\"\n"
 							   "}\n"
 							   "entityDef weapon_jkx_bowcaster\n"
@@ -15349,6 +15374,172 @@ static void ExportJK2PlayerThermal( const char *base ) {
 	common->Warning( "q3Convert: player thermal export failed" );
 }
 
+static void ExportJK2PlayerDisruptor( const char *base ) {
+	if ( fileSystem->ReadFile( "def/jkx_player_bowcaster.def", NULL ) <= 0 ) {
+		common->Warning( "q3Convert: export jk2-player-bowcaster before the disruptor bundle" );
+		return;
+	}
+	const idStr definition	 = "def/jkx_player_disruptor.def";
+	const idStr soundPath	 = "sound/jkx_player_disruptor.sndshd";
+	const idStr materialPath = "materials/q3convert/jkx_disruptor.mtr";
+	const idStr tracerPath	 = "effects/q3convert/jkx_disruptor_tracer.fx";
+	const idStr impactPath	 = "effects/q3convert/jkx_disruptor_impact.fx";
+	const idStr worldPath	 = "models/q3convert/jkx_disruptor_world.md5mesh";
+	const idStr outputs[]	 = { definition,
+								 soundPath,
+								 materialPath,
+								 tracerPath,
+								 impactPath,
+								 worldPath,
+								 "textures/q3convert/jkx_disruptor_beam.jpg",
+								 "textures/q3convert/jkx_disruptor_impact.jpg",
+								 "textures/q3convert/jkx_disruptor_flash.jpg",
+								 "textures/q3convert/jkx_disruptor_icon.tga" };
+	for ( const idStr &path : outputs ) {
+		if ( !RefreshFileSlotAvailable( path ) ) {
+			common->Warning( "q3Convert: disruptor bundle output already exists: %s", path.c_str( ) );
+			return;
+		}
+	}
+	assetSet_t assets;
+	if ( !OpenSources( base, assets ) ) {
+		return;
+	}
+	idList<idStr> owned;
+	bool		  success = ExportJK2TaggedWeaponView( base, JK2_VIEW_DISRUPTOR, &owned );
+	if ( success ) {
+		const int before = owned.Num( );
+		ExportSkeletal( base, "models/weapons2/disruptor/disruptor_w.glm", "*default", "jkx_disruptor_world", NULL,
+						NULL, "-", 0.0f, false, &owned );
+		success = owned.Num( ) > before;
+	}
+
+	struct disruptorImage_t {
+		const char *source;
+		const char *name;
+		const char *extension;
+	};
+
+	const disruptorImage_t images[] = { { "gfx/effects/sabers/orange_line.jpg", "beam", "jpg" },
+										{ "gfx/effects/whiteflare.jpg", "impact", "jpg" },
+										{ "gfx/effects/bryarfrontflash.jpg", "flash", "jpg" },
+										{ "gfx/hud/w_icon_disruptor.tga", "icon", "tga" } };
+	idStr				   materials;
+	for ( const disruptorImage_t &image : images ) {
+		if ( !success ) {
+			break;
+		}
+		const idStr			  path = va( "textures/q3convert/jkx_disruptor_%s.%s", image.name, image.extension );
+		assetReference_t	  source;
+		idList<unsigned char> bytes;
+		success = assets.Find( image.source, source ) && assets.Read( source, bytes, 512u * 1024u ) &&
+				  PublishGeneratedFile( path, bytes.Ptr( ), bytes.Num( ) );
+		if ( success ) {
+			owned.Append( path );
+			if ( idStr::Cmp( image.name, "icon" ) != 0 ) {
+				materials += va( "jkx/disruptor/%s\n{\ntranslucent\nnoShadows\ntwoSided\n"
+								 "{\nblend add\nmap %s\nclamp\ncolored\n}\n}\n",
+								 image.name, path.c_str( ) );
+			}
+		}
+	}
+
+	struct disruptorCue_t {
+		const char *source;
+		const char *name;
+		bool		loop;
+	};
+
+	const disruptorCue_t cues[] = { { "fire.mp3", "fire", false },		   { "alt_fire.mp3", "alt_fire", false },
+									{ "altcharge.mp3", "charge", false },  { "select.mp3", "select", false },
+									{ "hit_wall.mp3", "hit", false },	   { "zoomstart.mp3", "zoom_start", false },
+									{ "zoomloop.wav", "zoom_loop", true }, { "zoomend.mp3", "zoom_end", false } };
+	idStr				 sounds;
+	uint64_t			 outputBudget = 8u * 1024u * 1024u;
+	uint64_t			 workBudget	  = bspSettings_t( ).maximumReferences;
+	for ( const disruptorCue_t &cue : cues ) {
+		if ( !success ) {
+			break;
+		}
+		const idStr		 sourceName = idStr( "sound/weapons/disruptor/" ) + cue.source;
+		const idStr		 sample		= va( "sound/q3convert/jkx_disruptor_%s.wav", cue.name );
+		assetReference_t source;
+		success = ResolveIcarusSound( assets, sourceName, source ) &&
+				  ExportResolvedSound( assets, source, sample, 512u * 1024u, &outputBudget, &workBudget );
+		if ( success ) {
+			owned.Append( sample );
+			sounds += va( "jkx_disruptor_%s\n{\n%s%s\n}\n", cue.name, cue.loop ? "looping\n" : "", sample.c_str( ) );
+		}
+	}
+	// Historical Arsenal uses an orange line. Native BSE binds its length to the hitscan endpoint.
+	const char tracer[] = "effect effects/q3convert/jkx_disruptor_tracer\n{\nsize 3\n"
+						  "spawner \"beam\"\n{\ncount 1,1\nlocked\nline\n{\nduration 0.12,0.12\nblend add\n"
+						  "material \"jkx/disruptor/beam\"\nstart { size { point 2 } tint { point 1,1,1 } "
+						  "length { line 0,0,0,0,0,0 useEndOrigin } }\n"
+						  "motion { fade { envelope linear } length { envelope linear } }\n}\n}\n}\n";
+	const char impact[] =
+		"effect effects/q3convert/jkx_disruptor_impact\n{\nsize 32\n"
+		"sound \"impact_audio\" { soundShader \"jkx_disruptor_hit\" }\n"
+		"spawner \"impact\"\n{\ncount 1,1\nsprite\n{\nduration 0.3,0.3\nblend add\n"
+		"material \"jkx/disruptor/impact\"\nstart { size { point 12,12 } tint { point 1,0.3,0.1 } fade { point 1 } }\n"
+		"motion { size { envelope linear } fade { envelope linear } }\n"
+		"end { size { point 3,3 } fade { point 0 } }\n}\n}\n}\n";
+	const idStr		  textPaths[] = { soundPath, materialPath, tracerPath, impactPath };
+	const char *const texts[]	  = { sounds.c_str( ), materials.c_str( ), tracer, impact };
+	for ( int i = 0; success && i < 4; ++i ) {
+		success = PublishGeneratedFile( textPaths[ i ], texts[ i ], strlen( texts[ i ] ) );
+		if ( success ) {
+			owned.Append( textPaths[ i ] );
+		}
+	}
+	const char decls[] =
+		"model jkx_disruptor_world_model\n{\nmesh models/q3convert/jkx_disruptor_world.md5mesh\n}\n"
+		"entityDef jkx_player_kyle_disruptor\n{\n\"inherit\" \"jkx_player_kyle_bowcaster\"\n"
+		"\"def_weapon3\" \"weapon_jkx_disruptor\"\n}\n"
+		"entityDef jkx_disruptor_view_style\n{\n\"viewoffset\" \"0 0 0\"\n}\n"
+		"entityDef weapon_jkx_disruptor\n{\n\"inherit\" \"weapon_blaster\"\n\"weaponclass\" \"rvWeaponJKXDisruptor\"\n"
+		"\"jkx_disruptor\" \"1\"\n\"jkx_power_cell_ammo\" \"1\"\n"
+		"\"model_view\" \"jkx_disruptor_view_model\"\n\"model_view_strogg\" \"jkx_disruptor_view_model\"\n"
+		"\"model_world\" \"jkx_disruptor_world_model\"\n\"joint_attach\" \"PST_ATTACHER\"\n"
+		"\"joint_view_barrel\" \"tag_flash\"\n\"joint_view_flash\" \"tag_flash\"\n\"launchFromBarrel\" \"0\"\n"
+		"\"def_viewStyle\" \"jkx_disruptor_view_style\"\n\"def_viewStyle1\" \"jkx_disruptor_view_style\"\n"
+		"\"clipSize\" \"0\"\n\"ammoType\" \"\"\n\"ammoRequired\" \"0\"\n\"zoomFov\" \"30\"\n"
+		"\"fireRate\" \"0.6\"\n\"altFireRate\" \"1.3\"\n"
+		"\"def_hitscan\" \"jkx_disruptor_hitscan\"\n\"def_althitscan\" \"jkx_disruptor_alt_hitscan\"\n"
+		"\"def_projectile\" \"\"\n\"def_altprojectile\" \"\"\n"
+		"\"snd_fire\" \"jkx_disruptor_fire\"\n\"snd_alt_fire\" \"jkx_disruptor_alt_fire\"\n"
+		"\"snd_charge\" \"jkx_disruptor_charge\"\n\"snd_raise\" \"jkx_disruptor_select\"\n"
+		"\"snd_zoomin\" \"jkx_disruptor_zoom_start\"\n\"snd_zoomout\" \"jkx_disruptor_zoom_end\"\n"
+		"\"inv_icon\" \"textures/q3convert/jkx_disruptor_icon\"\n\"inv_name\" \"#str_981124\"\n"
+		"\"flashRadius\" \"64\"\n\"flashColor\" \"1 0.7 0.2\"\n"
+		"\"jkx_primary_flash_color\" \"1 0.7 0.2\"\n\"jkx_alt_flash_color\" \"1 0.7 0.2\"\n"
+		"\"mtr_flashShader\" \"jkx/disruptor/flash\"\n"
+		"\"fx_muzzleflash\" \"\"\n\"fx_altmuzzleflash\" \"\"\n"
+		"\"fx_muzzleflash_world\" \"\"\n\"fx_altmuzzleflash_world\" \"\"\n}\n"
+		"entityDef jkx_weapon_disruptor_pickup\n{\n\"spawnclass\" \"idItem\"\n"
+		"\"model\" \"models/q3convert/jkx_disruptor_world.md5mesh\"\n\"inv_weapon\" \"weapon_jkx_disruptor\"\n"
+		"\"inv_ammo_jkx_powercell\" \"50\"\n\"inv_name\" \"#str_981124\"\n"
+		"\"inv_icon\" \"textures/q3convert/jkx_disruptor_icon\"\n"
+		"\"mins\" \"-10 -10 -2\"\n\"maxs\" \"10 10 12\"\n\"triggerbounds\" \"32 32 24\"\n"
+		"\"spin\" \"0\"\n\"respawn\" \"0\"\n\"no_respawn\" \"1\"\n}\n"
+		"entityDef jkx_disruptor_hitscan\n{\n\"def_damage\" \"jkx_disruptor_damage\"\n"
+		"\"range\" \"8192\"\n\"penetrate\" \"0\"\n\"trace_size\" \"0\"\n"
+		"\"tracerchance\" \"1\"\n\"fx_tracer\" \"effects/q3convert/jkx_disruptor_tracer.fx\"\n"
+		"\"fx_impact\" \"effects/q3convert/jkx_disruptor_impact.fx\"\n}\n"
+		"entityDef jkx_disruptor_alt_hitscan\n{\n\"inherit\" \"jkx_disruptor_hitscan\"\n"
+		"\"def_damage\" \"jkx_disruptor_alt_damage\"\n}\n"
+		"entityDef jkx_disruptor_damage\n{\n\"damage\" \"14\"\n\"noDifficultyScale\" \"1\"\n}\n"
+		"entityDef jkx_disruptor_alt_damage\n{\n\"damage\" \"12\"\n\"noDifficultyScale\" \"1\"\n}\n";
+	if ( success && PublishGeneratedFile( definition, decls, sizeof( decls ) - 1 ) ) {
+		common->Printf( "q3Convert: exported native JK2 player disruptor bundle\n" );
+		return;
+	}
+	for ( int i = owned.Num( ) - 1; i >= 0; --i ) {
+		fileSystem->RemoveFileChecked( owned[ i ] );
+	}
+	common->Warning( "q3Convert: player disruptor export failed" );
+}
+
 static void ExportJK2PlayerFlechette( const char *base ) {
 	const idStr defPath		 = "def/jkx_player_flechette.def";
 	const idStr soundPath	 = "sound/jkx_player_flechette.sndshd";
@@ -15521,6 +15712,10 @@ void Convert_f( const idCmdArgs &args ) {
 	}
 	if ( args.Argc( ) == 3 && idStr::Icmp( args.Argv( 1 ), "jk2-player-flechette" ) == 0 ) {
 		ExportJK2PlayerFlechette( args.Argv( 2 ) );
+		return;
+	}
+	if ( args.Argc( ) == 3 && idStr::Icmp( args.Argv( 1 ), "jk2-player-disruptor" ) == 0 ) {
+		ExportJK2PlayerDisruptor( args.Argv( 2 ) );
 		return;
 	}
 	if ( args.Argc( ) == 3 && idStr::Icmp( args.Argv( 1 ), "jk2-player-bowcaster" ) == 0 ) {
@@ -16011,6 +16206,7 @@ void Convert_f( const idCmdArgs &args ) {
 		common->Printf( "q3Convert jk2-player-e11 <retail base directory>\n" );
 		common->Printf( "q3Convert jk2-player-baton <retail base directory>\n" );
 		common->Printf( "q3Convert jk2-player-bowcaster <retail base directory>\n" );
+		common->Printf( "q3Convert jk2-player-disruptor <retail base directory>\n" );
 		common->Printf( "q3Convert jk2-player-repeater <retail base directory>\n" );
 		common->Printf( "q3Convert jk2-player-flechette <retail base directory>\n" );
 		common->Printf( "q3Convert jk2-player-rocket <retail base directory>\n" );
