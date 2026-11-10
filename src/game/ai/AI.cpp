@@ -3275,7 +3275,9 @@ idProjectile* idAI::AttackRanged (
 	attack_pullback		= spawnArgs.GetFloat ( va("attack_%s_pullback", attackName ), "0" );
 
 	// Get the muzzle origin and axis from the given launch joint
-	GetMuzzle( joint, muzzleOrigin, muzzleAxis );
+	if ( !GetJKXAttachedMuzzle( attackName, muzzleOrigin, muzzleAxis ) ) {
+		GetMuzzle( joint, muzzleOrigin, muzzleAxis );
+	}
 	if ( attack_pullback )
 	{
 		muzzleOrigin -= muzzleAxis[0]*attack_pullback;
@@ -3687,6 +3689,38 @@ void idAI::PushWithAF( void ) {
 idAI::GetMuzzle
 ================
 */
+bool idAI::GetJKXAttachedMuzzle( const char *attackName, idVec3 &muzzle, idMat3 &axis ) {
+	if ( gameLocal.world == NULL || gameLocal.isMultiplayer ||
+		 idStr::Icmp( gameLocal.world->spawnArgs.GetString( "jkx_title" ), "jk2" ) != 0 ) {
+		return false;
+	}
+	for ( int i = 0; i < attachments.Num( ); ++i ) {
+		idEntity *weapon = attachments[ i ].ent.GetEntity( );
+		if ( weapon == NULL || weapon->IsHidden( ) || weapon->GetBindMaster( ) != this ||
+			 weapon->GetBindJoint( ) == INVALID_JOINT ||
+			 idStr::Cmp( weapon->spawnArgs.GetString( "jkx_muzzle_attack" ), attackName ) != 0 ) {
+			continue;
+		}
+		idVec3 muzzleOffset;
+		idVec3 jointOffset;
+		idVec3 jointOrigin;
+		idMat3 jointAxis;
+		if ( !weapon->spawnArgs.GetVector( "jkx_muzzle_offset", NULL, muzzleOffset ) ||
+			 !weapon->spawnArgs.GetVector( "joint_local_offset", NULL, jointOffset ) ||
+			 !weapon->GetMasterPosition( jointOrigin, jointAxis ) ) {
+			return false;
+		}
+		// Recompose from the current hand rather than using the attached
+		// entity's cached physics transform from an earlier animation tick.
+		const idMat3 weaponAxis = weapon->spawnArgs.GetAngles( "angles" ).ToMat3( ) * jointAxis;
+		muzzle = jointOrigin + jointOffset * jointAxis + weapon->spawnArgs.GetVector( "origin" ) * renderEntity.axis +
+				 muzzleOffset * weaponAxis;
+		axis   = viewAxis * physicsObj.GetGravityAxis( );
+		return true;
+	}
+	return false;
+}
+
 void idAI::GetMuzzle( jointHandle_t joint, idVec3 &muzzle, idMat3 &axis ) {
 	if ( joint == INVALID_JOINT ) {
 		muzzle = physicsObj.GetOrigin() + viewAxis[ 0 ] * physicsObj.GetGravityAxis() * 14;

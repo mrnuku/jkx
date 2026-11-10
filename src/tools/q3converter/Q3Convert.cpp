@@ -8756,7 +8756,8 @@ static void ExportSkeletal( const char *base, const char *meshMember, const char
 							const int *clip = NULL, const char *clipName = NULL, const char *skinMember = NULL,
 							float rootSpeed = 0.0f, bool actorFill = false, idList<idStr> *bundle = NULL,
 							skeletalAttachment_t *attachment = NULL, const char *hiddenSurface = NULL,
-							const char *entityModeShader = NULL, int attachmentCount = 1, bool rigidModel = false ) {
+							const char *entityModeShader = NULL, int attachmentCount = 1, bool rigidModel = false,
+							idVec3 *weaponMuzzle = NULL ) {
 	if ( stem != NULL && !idGameDirPolicy::IsPortableSegment( stem ) ) {
 		common->Warning( "q3Convert: invalid skeletal output stem" );
 		return;
@@ -8807,6 +8808,30 @@ static void ExportSkeletal( const char *base, const char *meshMember, const char
 				common->Warning( "q3Convert: invalid attachment '%s' in '%s'", attachment[ i ].tagName, meshMember );
 				return;
 			}
+		}
+	}
+	if ( weaponMuzzle != NULL ) {
+		bool found = false;
+		for ( int i = 0; useDefault && i < mesh.SurfaceCount( ); ++i ) {
+			glmSurface_t surface;
+			if ( !mesh.ReadSurface( i, surface ) ) {
+				return;
+			}
+			if ( idStr::Icmp( surface.name, "*flash" ) != 0 ) {
+				continue;
+			}
+			ravenRigidTag_t tag;
+			if ( found || !ReadRavenRigidTag( mesh, skeleton, i, tag ) ) {
+				common->Warning( "q3Convert: invalid or duplicate held weapon muzzle in '%s'", meshMember );
+				return;
+			}
+			// The SDK MD5 mesh applies +90 degrees around source Z.
+			weaponMuzzle->Set( -float( tag.origin[ 1 ] ), float( tag.origin[ 0 ] ), float( tag.origin[ 2 ] ) );
+			found = true;
+		}
+		if ( !found ) {
+			common->Warning( "q3Convert: held weapon has no rigid muzzle in '%s'", meshMember );
+			return;
 		}
 	}
 	if ( stem == NULL ) {
@@ -9397,13 +9422,14 @@ static void ExportJK2ShuttleGuards( const char *base ) {
 		}
 	}
 	idList<idStr> owned;
+	idVec3				 muzzle = vec3_origin;
 	skeletalAttachment_t rifle = { "*r_hand", idStr( ), vec3_origin, ang_zero };
 	ExportSkeletal( base, mesh, skeleton, stem, NULL, NULL, skin, 0.0f, true, &owned, &rifle );
 	bool success = owned.Num( ) > 0;
 	if ( success ) {
 		const int beforeRifle = owned.Num( );
 		ExportSkeletal( base, "models/weapons2/blaster_r/blaster_w.glm", "*default", "jkx_e11_world", NULL, NULL, "-",
-						0.0f, false, &owned );
+						0.0f, false, &owned, NULL, NULL, NULL, 1, false, &muzzle );
 		success = owned.Num( ) > beforeRifle;
 	}
 	idStr			  definitions = "model jkx_stormtrooper_model\n{\nmesh models/q3convert/jkx_stormtrooper.md5mesh\n"
@@ -9461,11 +9487,12 @@ static void ExportJK2ShuttleGuards( const char *base ) {
 				   "entityDef jkx_e11_held\n{\n\"spawnclass\" \"idAnimatedEntity\"\n"
 				   "\"model\" \"jkx_e11_world_model\"\n"
 				   "\"noclipmodel\" \"1\"\n\"remove\" \"1\"\n\"jkx_weapon_attachment\" \"1\"\n";
-	definitions +=
-		va( "\"joint\" \"%s\"\n\"joint_local_offset\" \"%.9g %.9g %.9g\"\n"
-			"\"angles\" \"%.9g %.9g %.9g\"\n}\n",
-			rifle.joint.c_str( ), double( rifle.offset.x ), double( rifle.offset.y ), double( rifle.offset.z ),
-			double( rifle.angles.pitch ), double( rifle.angles.yaw ), double( rifle.angles.roll ) );
+	definitions += va( "\"joint\" \"%s\"\n\"joint_local_offset\" \"%.9g %.9g %.9g\"\n"
+					   "\"angles\" \"%.9g %.9g %.9g\"\n"
+					   "\"jkx_muzzle_attack\" \"e11\"\n\"jkx_muzzle_offset\" \"%.9g %.9g %.9g\"\n}\n",
+					   rifle.joint.c_str( ), double( rifle.offset.x ), double( rifle.offset.y ),
+					   double( rifle.offset.z ), double( rifle.angles.pitch ), double( rifle.angles.yaw ),
+					   double( rifle.angles.roll ), double( muzzle.x ), double( muzzle.y ), double( muzzle.z ) );
 	if ( success && ExportJK2ShuttleGuardVoices( base, owned ) &&
 		 PublishGeneratedFile( output, definitions.c_str( ), definitions.Length( ) ) ) {
 		common->Printf( "q3Convert: exported JK2 shuttle guard skeletal assets and voice cues\n" );
@@ -10338,6 +10365,7 @@ static void ExportJK2DefaultImperial( const char *base ) {
 	skeletalAttachment_t hand = { "*r_hand", idStr( ), vec3_origin, ang_zero };
 	ExportSkeletal( base, mesh, skeleton, "jkx_default_imperial_attack", NULL, "BOTH_ATTACK2", NULL, 0.0f, false,
 					&owned, &hand );
+	idVec3 muzzle  = vec3_origin;
 	bool success = owned.Num( ) != 0 && hand.joint.Length( ) != 0;
 	if ( success ) {
 		const int count = owned.Num( );
@@ -10348,7 +10376,7 @@ static void ExportJK2DefaultImperial( const char *base ) {
 	if ( success ) {
 		const int count = owned.Num( );
 		ExportSkeletal( base, "models/weapons2/briar_pistol/briar_pistol_w.glm", "*default", "jkx_bryar_world", NULL,
-						NULL, "-", 0.0f, false, &owned );
+						NULL, "-", 0.0f, false, &owned, NULL, NULL, NULL, 1, false, &muzzle );
 		success = owned.Num( ) > count;
 	}
 	if ( success ) {
@@ -10394,10 +10422,11 @@ static void ExportJK2DefaultImperial( const char *base ) {
 			"model jkx_bryar_world_model\n{\nmesh models/q3convert/jkx_bryar_world.md5mesh\n}\n"
 			"entityDef jkx_bryar_held\n{\n\"spawnclass\" \"idAnimatedEntity\"\n\"model\" \"jkx_bryar_world_model\"\n"
 			"\"noclipmodel\" \"1\"\n\"remove\" \"1\"\n\"jkx_weapon_attachment\" \"1\"\n";
-		definition +=
-			va( "\"joint\" \"%s\"\n\"joint_local_offset\" \"%.9g %.9g %.9g\"\n\"angles\" \"%.9g %.9g %.9g\"\n}\n",
-				hand.joint.c_str( ), double( hand.offset.x ), double( hand.offset.y ), double( hand.offset.z ),
-				double( hand.angles.pitch ), double( hand.angles.yaw ), double( hand.angles.roll ) );
+		definition += va( "\"joint\" \"%s\"\n\"joint_local_offset\" \"%.9g %.9g %.9g\"\n\"angles\" \"%.9g %.9g %.9g\"\n"
+						  "\"jkx_muzzle_attack\" \"bryar\"\n\"jkx_muzzle_offset\" \"%.9g %.9g %.9g\"\n}\n",
+						  hand.joint.c_str( ), double( hand.offset.x ), double( hand.offset.y ),
+						  double( hand.offset.z ), double( hand.angles.pitch ), double( hand.angles.yaw ),
+						  double( hand.angles.roll ), double( muzzle.x ), double( muzzle.y ), double( muzzle.z ) );
 		definition +=
 			"entityDef jkx_bryar_imperial_projectile\n{\n\"inherit\" \"projectile_blaster\"\n"
 			"\"def_damage\" \"jkx_damage_bryar_imperial\"\n\"velocity\" \"1800 0 0\"\n\"fuse\" \"10\"\n\"snd_fly\" "
