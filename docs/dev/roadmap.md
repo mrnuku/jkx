@@ -3206,8 +3206,11 @@ and a packed source-grid writer remain open.
   parameter. The translator now reads bounded numeric wait parameters,
   and native actor spawners forward them even without a Use callback.
   Guard admission still needs the authored nearest-combat-point behavior.
-  The spawn-to-switch route also depends on two missing tower platforms,
-  source entities 378 and 86.
+  The spawn-to-switch route depends on the tower elevator (source 378)
+  and the upper pedestal (86). The converter now validates both retail
+  models and exports them as solid native scripted movers, linked to the
+  existing runner aliases and floor tags. Rider traversal, crusher damage
+  and mover sounds remain open.
   The probe invoked the clip directly without running the lift dialogue.
   The warehouse spawn target now exports source guards 325, 814 and 815
   as one-shot native spawners. Guards 814 and 815 retain their authored
