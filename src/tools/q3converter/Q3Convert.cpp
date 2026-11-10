@@ -9469,6 +9469,7 @@ static void ExportJK2ShuttleGuards( const char *base ) {
 		"\"action_rangedAttack_rate\" \"0.8\"\n\"action_rangedAttack_overrideLegs\" \"0\"\n"
 		"\"def_attack_e11\" \"jkx_projectile_e11_guard\"\n\"attack_e11_accuracy\" \"1\"\n"
 		"\"painThreshold\" \"1\"\n\"def_attach_e11\" \"jkx_e11_held\"\n"
+		"\"jkx_crouch_weapon_spine\" \"1\"\n"
 		"\"jkx_e11_drop\" \"1\"\n"
 		"\"jkx_death_anim\" \"death\"\n\"removeDelay\" \"-1\"\n"
 		"\"snd_pain_small\" \"jkx_shuttle_guard_pain25\"\n"
@@ -10298,6 +10299,7 @@ static void ExportJK2BaseSecurity( const char *base ) {
 				   "\"action_rangedAttack_rate\" \"0.8\"\n\"action_rangedAttack_overrideLegs\" \"0\"\n"
 				   "\"def_attack_e11\" \"jkx_projectile_e11_guard\"\n\"attack_e11_accuracy\" \"6\"\n"
 				   "\"painThreshold\" \"1\"\n\"def_attach_e11\" \"jkx_base_security_officer_e11\"\n"
+				   "\"jkx_crouch_weapon_spine\" \"1\"\n"
 				   "\"jkx_death_anim\" \"death\"\n\"removeDelay\" \"-1\"\n}\n"
 				   "entityDef jkx_base_security_officer_e11\n{\n\"inherit\" \"jkx_e11_held\"\n";
 	definitions +=
