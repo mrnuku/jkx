@@ -4454,6 +4454,170 @@ static void Player_RefreshCrosshairGUI( idUserInterface *cursor, const rvWeapon 
 idPlayer::DrawHUD
 ===============
 */
+static idCVar jkx_crosshair( "jkx_crosshair", "1", CVAR_GAME | CVAR_INTEGER | CVAR_ARCHIVE,
+							 "JK2 projected reticle, 0 off or 1 through 10", 0, 10 );
+static idCVar jkx_crosshairSize( "jkx_crosshairSize", "24", CVAR_GAME | CVAR_FLOAT | CVAR_ARCHIVE,
+								 "JK2 reticle size in 480-high screen units", 8, 96 );
+static idCVar jkx_crosshairDebug( "jkx_crosshairDebug", "0", CVAR_GAME | CVAR_BOOL,
+								  "record JK2 reticle ray and projection on the player" );
+
+static const idDict *JKXReticleDef( ) {
+	if ( !IsJK2ForceWorld( ) ) {
+		return NULL;
+	}
+	return gameLocal.FindEntityDefDict( "jkx_jk2_crosshairs", false );
+}
+
+// Match the projected reticle of Raven's JK2 CG_DrawCrosshair / CG_ScanForCrosshairEntity.
+// Source reference 85f58467344d3ccbc6e2501a9af573ff4488a898, code/cgame/cg_draw.cpp.
+static bool ProjectJKXReticle( const renderView_t &view, const idVec3 &hit, idVec2 &screen ) {
+	const idVec3 relative = hit - view.vieworg;
+	const float	 forward  = relative * view.viewaxis[ 0 ];
+	if ( !( forward > 0.01f && forward <= 65536.0f && view.fov_x > 0.0f && view.fov_x < 179.0f && view.fov_y > 0.0f &&
+			view.fov_y < 179.0f ) ) {
+		return false;
+	}
+	const float x = -( relative * view.viewaxis[ 1 ] ) / ( forward * idMath::Tan( DEG2RAD( view.fov_x ) * 0.5f ) );
+	const float y = -( relative * view.viewaxis[ 2 ] ) / ( forward * idMath::Tan( DEG2RAD( view.fov_y ) * 0.5f ) );
+	if ( !( x >= -1.0f && x <= 1.0f && y >= -1.0f && y <= 1.0f ) ) {
+		return false;
+	}
+	screen.Set( ( 1.0f + x ) * ( SCREEN_WIDTH * 0.5f ), ( 1.0f + y ) * ( SCREEN_HEIGHT * 0.5f ) );
+	return true;
+}
+
+static bool ReadJKXReticle( const char *path, idList<idVec3> &vertices ) {
+	constexpr int maxTriangles = 8192;
+	const int	  length	   = *path ? fileSystem->ReadFile( path, NULL ) : 0;
+	idLexer		  parser( LEXFL_NOERRORS | LEXFL_NOFATALERRORS );
+	if ( length <= 0 || length > 2 * 1024 * 1024 || !parser.LoadFile( path ) ||
+		 !parser.ExpectTokenString( "JKX_RETICLE" ) || parser.ParseInt( ) != 2 ) {
+		return false;
+	}
+	const int triangles = parser.ParseInt( );
+	if ( triangles <= 0 || triangles > maxTriangles ) {
+		return false;
+	}
+	vertices.SetNum( triangles * 3 );
+	for ( int i = 0; i < vertices.Num( ); i += 3 ) {
+		const float alpha = parser.ParseFloat( );
+		if ( !( alpha > 0.0f && alpha <= 1.0f ) ) {
+			return false;
+		}
+		for ( int j = 0; j < 3; ++j ) {
+			const float x = parser.ParseFloat( );
+			const float y = parser.ParseFloat( );
+			if ( !( x >= 0.0f && x <= 1.0f && y >= 0.0f && y <= 1.0f ) ) {
+				return false;
+			}
+			vertices[ i + j ].Set( x, y, alpha );
+		}
+	}
+	idToken trailing;
+	return !parser.ReadToken( &trailing ) && !parser.HadError( );
+}
+
+bool idPlayer::PrepareJKXReticle( ) {
+	const idDict *definitions = JKXReticleDef( );
+	if ( definitions == NULL ) {
+		return false;
+	}
+	if ( jkx_crosshair.GetInteger( ) == 0 ) {
+		return true;
+	}
+	const int	variant = jkx_crosshair.GetInteger( ) % 10;
+	const char *path	= definitions->GetString( va( "crosshair_%d", variant ) );
+	if ( variant != jkxReticleVariant || jkxReticlePath.Icmp( path ) != 0 ) {
+		jkxReticleVariant = variant;
+		jkxReticlePath	  = path;
+		jkxReticleVertices.Clear( );
+		if ( !ReadJKXReticle( path, jkxReticleVertices ) ) {
+			jkxReticleVertices.Clear( );
+			gameLocal.Warning( "JKX: missing or invalid reticle %d '%s'", variant, path );
+		}
+	}
+	return jkxReticleVertices.Num( ) != 0;
+}
+
+void idPlayer::DrawJKXReticle( const renderView_t &view ) {
+	if ( !IsJK2ForceWorld( ) ) {
+		return;
+	}
+	const bool debug = jkx_crosshairDebug.GetBool( );
+	if ( debug ) {
+		spawnArgs.SetBool( "jkx_crosshair_visible", false );
+	}
+	if ( jkx_crosshair.GetInteger( ) == 0 || health <= 0 || disableHud || !g_showHud.GetBool( ) || spectating ||
+		 influenceActive != INFLUENCE_NONE || objectiveSystemOpen || gameDebug.IsHudActive( DBGHUD_ANY ) ||
+		 GuiActive( ) || privateCameraView || gameLocal.GetCamera( ) || gameLocal.inCinematic ||
+		 vehicleController.IsDriving( ) || IsVRHandAiming( ) || weaponWheelBlend > 0.01f || zoomed || !weapon ||
+		 !weaponEnabled || hiddenWeapon || !PrepareJKXReticle( ) ) {
+		return;
+	}
+	idVec3 start;
+	idVec3 direction;
+	if ( !weapon->GetNominalShotRay( start, direction ) ) {
+		return;
+	}
+	trace_t hit;
+	gameLocal.TracePoint( this, hit, start, start + direction * 4096.0f, MASK_SHOT_RENDERMODEL, this );
+	idVec2 screen;
+	if ( !ProjectJKXReticle( view, hit.endpos, screen ) ) {
+		return;
+	}
+	idVec4 color = colorWhite;
+	if ( hit.fraction < 1.0f && hit.c.entityNum >= 0 && hit.c.entityNum < gameLocal.num_entities ) {
+		const idEntity *target = gameLocal.entities[ hit.c.entityNum ];
+		if ( target != NULL && target->IsType( idAI::Type ) && target->health > 0 ) {
+			const idActor *actor = static_cast<const idActor *>( target );
+			if ( actor->team == team ) {
+				color.Set( 0.0f, 1.0f, 0.0f, 1.0f );
+			} else {
+				color.Set( 1.0f, 0.1f, 0.1f, 1.0f );
+			}
+		}
+	}
+	const int screenWidth  = renderSystem->GetScreenWidth( );
+	const int screenHeight = renderSystem->GetScreenHeight( );
+	if ( screenWidth <= 0 || screenHeight <= 0 ) {
+		return;
+	}
+	const float height = jkx_crosshairSize.GetFloat( );
+	const float width =
+		height * ( float( SCREEN_WIDTH ) * float( screenHeight ) ) / ( float( SCREEN_HEIGHT ) * float( screenWidth ) );
+	const bool viewport = renderSystem->GetUseUIViewportFor2D( );
+	renderSystem->SetUseUIViewportFor2D( false );
+	const idMaterial *material = declManager->FindMaterial( "_white" );
+	for ( int i = 0; i < jkxReticleVertices.Num( ); i += 3 ) {
+		idVec2 point[ 3 ];
+		for ( int j = 0; j < 3; ++j ) {
+			const idVec3 &vertex = jkxReticleVertices[ i + j ];
+			point[ j ].Set( screen.x + ( vertex.x - 0.5f ) * width, screen.y + ( vertex.y - 0.5f ) * height );
+		}
+		if ( ( point[ 1 ].x - point[ 0 ].x ) * ( point[ 2 ].y - point[ 0 ].y ) -
+				 ( point[ 1 ].y - point[ 0 ].y ) * ( point[ 2 ].x - point[ 0 ].x ) >
+			 0.0f ) {
+			const idVec2 swap = point[ 1 ];
+			point[ 1 ]		  = point[ 2 ];
+			point[ 2 ]		  = swap;
+		}
+		color.w = jkxReticleVertices[ i ].z;
+		renderSystem->SetColor( color );
+		renderSystem->DrawStretchTri( point[ 0 ], point[ 1 ], point[ 2 ], vec2_origin, vec2_origin, vec2_origin,
+									  material );
+	}
+	renderSystem->SetColor( colorWhite );
+	renderSystem->SetUseUIViewportFor2D( viewport );
+	if ( debug ) {
+		spawnArgs.SetBool( "jkx_crosshair_visible", true );
+		spawnArgs.SetVector( "jkx_crosshair_hit", hit.endpos );
+		spawnArgs.SetVector( "jkx_crosshair_screen", idVec3( screen.x, screen.y, 0.0f ) );
+		spawnArgs.SetVector( "jkx_crosshair_ray", start );
+		spawnArgs.SetVector( "jkx_crosshair_direction", direction );
+		spawnArgs.SetVector( "jkx_crosshair_color", color.ToVec3( ) );
+	}
+}
+
 void idPlayer::DrawHUD( idUserInterface *_hud ) {
 #ifdef __ANDROID__
 	if ( this == gameLocal.GetLocalPlayer() ) {
@@ -4673,7 +4837,7 @@ void idPlayer::DrawHUD( idUserInterface *_hud ) {
 // mekberg: removed check for weapon->ShowCrosshair.
 //			we want to show the crosshair regardless for NPC tags
 			// openQ4 VR: the weapon hand aims, so a screen-centre crosshair would lie
-			if ( cursor && health > 0 && !IsVRHandAiming() ) {
+			if ( cursor && health > 0 && !IsVRHandAiming( ) && !PrepareJKXReticle( ) ) {
 				// Pass the current weapon to the cursor gui for custom crosshairs
 // mekberg: adjustable crosshair size.
 				int crossSize = cvarSystem->GetCVarInteger( "g_crosshairSize" );

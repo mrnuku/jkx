@@ -594,6 +594,7 @@ public:
 	void					UpdateMultiplayerVisibilityEffects( renderEntity_t *headRenderEnt );
 	void					UpdateZoomGuiViewState( void );
 	void					DrawHUD( idUserInterface *hud );
+	void DrawJKXReticle( const renderView_t &view );
 	void					StartRadioChatter ( void );
 	void					StopRadioChatter ( void );
 
@@ -1056,6 +1057,10 @@ private:
  	const idDeclSkin *		influenceSkin;
 
 	idCamera *				privateCameraView;
+	bool PrepareJKXReticle( );
+	int			   jkxReticleVariant = -1;
+	idStr		   jkxReticlePath;
+	idList<idVec3> jkxReticleVertices;
 
 	static const int		NUM_LOGGED_VIEW_ANGLES = 64;		// for weapon turning angle offsets
 	idAngles				loggedViewAngles[NUM_LOGGED_VIEW_ANGLES];	// [gameLocal.framenum&(LOGGED_VIEW_ANGLES-1)]
