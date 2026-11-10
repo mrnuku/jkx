@@ -12,11 +12,16 @@ struct worldTriangleHit_t {
 	int	   triangle	   = -1;
 };
 
+struct staticOccluderTriangle_t {
+	float points[ 3 ][ 3 ];
+};
+
 class worldTriangleTrace_t {
 public:
-	// World model 0 only. The material table explicitly permits opaque occlusion.
+	// World model 0 and optional opaque native triangles already in world space.
 	bool Build( const bspView_t &bsp, const bool *opaqueMaterials, int materialCount,
-				const geometrySettings_t &settings, uint64_t &remainingWork );
+				const geometrySettings_t &settings, uint64_t &remainingWork,
+				const idList<staticOccluderTriangle_t> *native = NULL );
 	bool Trace( const double start[ 3 ], const double end[ 3 ], int ignoredSurface, const bspSettings_t &limits,
 				uint64_t &remainingWork, worldTriangleHit_t &out ) const;
 	uint64_t MemoryBytes( ) const;
