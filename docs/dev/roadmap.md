@@ -3231,6 +3231,10 @@ and a packed source-grid writer remain open.
   progress/cancellation supported and diagnostics actionable. Integrate through
   jkx after converter operations and native output are qualified; no standalone
   executable, placeholder console command or UI shell alone closes this gate.
+  The bounded world and native-prop triangle index now has a shared
+  foundation on `feature/q3-converter`. Its standalone native fixtures
+  passed there, and integration retains JKX's existing scene consumers and
+  broader tests. Scene command integration on the reusable branch is open.
   The first native RBSP component is implemented with actual idList scratch
   storage and no STL/inferred types. Native malformed-input/lighting-preservation
   fixtures pass, and all 45 JK2/57 JK3 installed BSPs validate against their
