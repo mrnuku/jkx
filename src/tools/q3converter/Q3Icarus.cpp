@@ -1030,7 +1030,7 @@ static bool FormatLoopSound( const icarusView_t &script, const icarusInstruction
 	char path[ 128 ] = { };
 	if ( !AsciiEqual( sample.Text( ), "null" ) &&
 		 ( sound == NULL || !sound( sample.Text( ), instruction.offset, ICARUS_SOUND_DEFAULT, path, context ) ||
-		   !ScriptText( path ) ) ) {
+		   !ScriptText( path ) || path[ 0 ] == '\0' ) ) {
 		return false;
 	}
 	idStr::snPrintf( line, sizeof( line ), "\tif ( !owner.jkxLoopSound( \"%s\" ) ) { return%s; }\n", path,
@@ -1913,13 +1913,19 @@ static bool WriteIcarusBody( const icarusView_t &script, const char *stem, idFil
 				return false;
 			}
 			const bool voice = IsVoiceChannel( channel.Text( ) );
-			char	   path[ 128 ];
+			char	   path[ 128 ] = { };
 			if ( ( !voice && !AsciiEqual( channel.Text( ), "chan_auto" ) ) ||
 				 !sound( sample.Text( ), instruction.offset, VoiceSoundMode( channel.Text( ) ), path, context ) ||
 				 !ScriptText( path ) ) {
 				return false;
 			}
-			if ( voice && taskBody ) {
+			if ( path[ 0 ] == '\0' ) {
+				if ( !voice ) {
+					return false;
+				}
+				idStr::snPrintf( line, sizeof( line ), "\t// Missing retail voice cue at source byte %d.\n%s",
+								 instruction.offset, taskBody ? "\tif ( !jkxWaitVoice ) { return 0; }\n" : "" );
+			} else if ( voice && taskBody ) {
 				idStr::snPrintf( line, sizeof( line ),
 								 "\tif ( jkxWaitVoice ) { sys.wait( owner.startSoundShader( \"%s\", 1 ) ); } "
 								 "else { return owner.startSoundShader( \"%s\", 1 ); }\n",
