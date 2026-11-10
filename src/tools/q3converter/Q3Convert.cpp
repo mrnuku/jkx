@@ -6560,7 +6560,7 @@ static bool IsInlineSurfaceEmitter( const mapScriptRunner_t &runner ) {
 static bool HasPlayerBryarSceneBundle( );
 
 static bool HasPlayerE11SceneBundle( ) {
-	static const char *const required[] = { "def/jkx_e11_player.def", "def/jkx_e11_view.def",
+	static const char *const required[] = { "def/jkx_e11_player.def", "def/jkx_e11_view.def", "def/jkx_e11_effects.def",
 											"models/q3convert/jkx_e11_pickup.lwo" };
 	for ( const char *path : required ) {
 		if ( fileSystem->ReadFile( path, NULL ) <= 0 ) {
@@ -11889,6 +11889,77 @@ static void ExportJK2PostHallExplosions( const char *base ) {
 	common->Warning( "q3Convert: Post hall explosion bundle export failed" );
 }
 
+static const char *const e11EffectOutputs[] = {
+	"textures/q3convert/jkx_e11_blob.tga",	"textures/q3convert/jkx_e11_glow.jpg",
+	"textures/q3convert/jkx_e11_flash.jpg", "materials/q3convert/jkx_e11_effects.mtr",
+	"effects/q3convert/jkx_e11_flash.fx",	"def/jkx_e11_effects.def",
+};
+
+static void ExportJK2E11Effects( const char *base ) {
+	for ( const char *path : e11EffectOutputs ) {
+		if ( fileSystem->ReadFile( path, NULL ) >= 0 ||
+			 fileSystem->ReadFile( idStr( path ) + ".pending", NULL ) >= 0 ) {
+			common->Warning( "q3Convert: E-11 effect output already exists: %s", path );
+			return;
+		}
+	}
+	assetSet_t assets;
+	if ( !OpenSources( base, assets ) ) {
+		return;
+	}
+	// Raven effects/blaster/shot.efx and muzzle_flash.efx use these retail
+	// images. Native beam widths and colors use the authored range midpoints.
+	const char *const images[] = { "gfx/effects/blaster_blob.tga", "gfx/effects/whiteglow.jpg",
+								   "gfx/effects/blasterfrontflash.jpg" };
+	const char materials[]	   = "jkx/e11/core\n{\ntranslucent\nnoShadows\ntwoSided\n"
+								 "{\nblend blend\nmap textures/q3convert/jkx_e11_blob.tga\nclamp\ncolored\n}\n}\n"
+								 "jkx/e11/glow\n{\ntranslucent\nnoShadows\ntwoSided\n"
+								 "{\nblend add\nmap textures/q3convert/jkx_e11_glow.jpg\nclamp\ncolored\n}\n}\n"
+								 "jkx/e11/flash\n{\ntranslucent\nnoShadows\ntwoSided\n"
+								 "{\nblend add\nmap textures/q3convert/jkx_e11_flash.jpg\nclamp\nvertexColor\n}\n}\n";
+	const char flash[] =
+		"effect effects/q3convert/jkx_e11_flash\n{\nsize 128\nspawner \"flash\"\n{\ncount 1,1\nsprite\n{\n"
+		"duration 0.03,0.03\nblend add\nmaterial \"jkx/e11/flash\"\n"
+		"start { size { point 18.5,18.5 } fade { point 0.9 } }\n"
+		"motion { fade { envelope linear } }\nend { fade { point 0.5 } }\n}\n}\n}\n";
+	const char definition[] = "entityDef jkx_bolt_e11\n{\n\"layers\" \"3\"\n"
+							  "\"layer0_extent\" \"8 -80 1.5\"\n\"layer0_color\" \"1 1 1 0.65\"\n"
+							  "\"layer0_material\" \"jkx/e11/core\"\n"
+							  "\"layer1_extent\" \"16 -90 4.5\"\n\"layer1_color\" \"0.75 0.1 0.1 0.9\"\n"
+							  "\"layer1_material\" \"jkx/e11/glow\"\n"
+							  "\"layer2_sprite\" \"1\"\n\"layer2_extent\" \"-5 0 3.4\"\n"
+							  "\"layer2_color\" \"0.8 0.075 0.075 1\"\n\"layer2_material\" \"jkx/e11/glow\"\n}\n";
+	int		   written		= 0;
+	for ( const char *image : images ) {
+		assetReference_t reference;
+		idList<byte>	 bytes;
+		if ( !assets.Find( image, reference ) || !assets.Read( reference, bytes, 128u * 1024u ) ||
+			 !PublishGeneratedFile( e11EffectOutputs[ written ], bytes.Ptr( ), bytes.Num( ) ) ) {
+			break;
+		}
+		++written;
+	}
+	if ( written == 3 ) {
+		const char *const texts[] = { materials, flash, definition };
+		for ( const char *data : texts ) {
+			if ( !PublishGeneratedFile( e11EffectOutputs[ written ], data, strlen( data ) ) ) {
+				break;
+			}
+			++written;
+		}
+	}
+	if ( written == 6 ) {
+		common->Printf( "q3Convert: exported native E-11 bolt layers and muzzle flash\n" );
+		return;
+	}
+	while ( written > 0 ) {
+		if ( !fileSystem->RemoveFileChecked( e11EffectOutputs[ --written ] ) ) {
+			common->Warning( "q3Convert: cannot remove failed E-11 effect output '%s'", e11EffectOutputs[ written ] );
+		}
+	}
+	common->Warning( "q3Convert: E-11 effect export failed" );
+}
+
 static void ExportJK2PlayerE11( const char *base ) {
 	static const char *const inputs[]  = { "sound/weapons/blaster/fire.mp3", "sound/weapons/blaster/alt_fire.mp3",
 										   "sound/weapons/blaster/select.mp3", "sound/weapons/w_pkup.wav" };
@@ -11900,8 +11971,10 @@ static void ExportJK2PlayerE11( const char *base ) {
 										   "def/jkx_e11_player.def",
 										   "models/q3convert/jkx_e11_pickup.lwo" };
 	if ( fileSystem->ReadFile( "def/jkx_e11_view.def", NULL ) <= 0 ||
-		 fileSystem->ReadFile( "models/q3convert/jkx_e11_world.md5mesh", NULL ) <= 0 ) {
-		common->Warning( "q3Convert: export jk2-e11-view and jk2-shuttle-guards before jk2-player-e11" );
+		 fileSystem->ReadFile( "models/q3convert/jkx_e11_world.md5mesh", NULL ) <= 0 ||
+		 fileSystem->ReadFile( "def/jkx_e11_effects.def", NULL ) <= 0 ) {
+		common->Warning(
+			"q3Convert: export jk2-e11-view, jk2-e11-effects and jk2-shuttle-guards before jk2-player-e11" );
 		return;
 	}
 	for ( const char *output : outputs ) {
@@ -11946,16 +12019,22 @@ static void ExportJK2PlayerE11( const char *base ) {
 		"\"model_world\" \"jkx_e11_world_model\"\n\"joint_attach\" \"PST_ATTACHER\"\n"
 		"\"joint_view_barrel\" \"tag_flash\"\n\"joint_view_flash\" \"tag_flash\"\n"
 		"\"def_viewStyle\" \"jkx_e11_view_style\"\n\"def_viewStyle1\" \"jkx_e11_view_style\"\n"
-		"\"launchFromBarrel\" \"1\"\n\"flashViewOffset\" \"0 0 0\"\n\"flashColor\" \"1 0.1 0.1\"\n"
+		"\"launchFromBarrel\" \"1\"\n\"flashViewOffset\" \"0 0 0\"\n\"flashColor\" \"0.75 0.1 0.1\"\n"
+		"\"flashRadius\" \"75\"\n\"flashTime\" \"0.03\"\n"
 		"\"zoomFov\" \"-1\"\n\"clipSize\" \"0\"\n\"ammoType\" \"ammo_blaster\"\n\"ammoRequired\" \"1\"\n"
 		"\"fireRate\" \"0.35\"\n\"altFireRate\" \"0.15\"\n\"spread\" \"0.5\"\n\"altSpread\" \"1.5\"\n"
 		"\"def_hitscan\" \"\"\n\"def_projectile\" \"jkx_e11_player_projectile\"\n"
 		"\"def_altprojectile\" \"jkx_e11_player_projectile\"\n"
 		"\"snd_fire\" \"jkx_e11_player_fire\"\n\"snd_alt_fire\" \"jkx_e11_player_alt_fire\"\n"
 		"\"snd_raise\" \"jkx_e11_player_select\"\n"
-		"\"fx_muzzleflash\" \"\"\n\"fx_altmuzzleflash\" \"\"\n"
+		"\"fx_muzzleflash\" \"effects/q3convert/jkx_e11_flash.fx\"\n"
+		"\"fx_altmuzzleflash\" \"effects/q3convert/jkx_e11_flash.fx\"\n"
 		"\"fx_muzzleflash_world\" \"\"\n\"fx_altmuzzleflash_world\" \"\"\n}\n"
 		"entityDef jkx_e11_player_projectile\n{\n\"inherit\" \"projectile_blaster\"\n"
+		"\"spawnclass\" \"idJKXBoltProjectile\"\n\"def_jkx_bolt\" \"jkx_bolt_e11\"\n"
+		"\"fx_fly\" \"\"\n\"model\" \"\"\n"
+		"\"mtr_light_shader\" \"lights/defaultPointLight\"\n\"light_radius\" \"96\"\n"
+		"\"light_color\" \"0.75 0.1 0.1\"\n"
 		"\"def_damage\" \"jkx_damage_e11_player\"\n\"def_splash_damage\" \"\"\n"
 		"\"velocity\" \"2300 0 0\"\n\"fuse\" \"10\"\n\"snd_fly\" \"\"\n"
 		"\"mins\" \"-1 -1 -1\"\n\"maxs\" \"1 1 1\"\n\"jkx_shield_reflectable\" \"1\"\n}\n"
@@ -12007,6 +12086,10 @@ void Convert_f( const idCmdArgs &args ) {
 	}
 	if ( args.Argc( ) == 3 && idStr::Icmp( args.Argv( 1 ), "jk2-player-e11" ) == 0 ) {
 		ExportJK2PlayerE11( args.Argv( 2 ) );
+		return;
+	}
+	if ( args.Argc( ) == 3 && idStr::Icmp( args.Argv( 1 ), "jk2-e11-effects" ) == 0 ) {
+		ExportJK2E11Effects( args.Argv( 2 ) );
 		return;
 	}
 	if ( args.Argc( ) == 3 && idStr::Icmp( args.Argv( 1 ), "jk2-player-bryar" ) == 0 ) {
@@ -12385,6 +12468,7 @@ void Convert_f( const idCmdArgs &args ) {
 		common->Printf( "q3Convert jk2-bryar-view <retail base directory>\n" );
 		common->Printf( "q3Convert jk2-player-bryar <retail base directory>\n" );
 		common->Printf( "q3Convert jk2-player-e11 <retail base directory>\n" );
+		common->Printf( "q3Convert jk2-e11-effects <retail base directory>\n" );
 		common->Printf( "q3Convert jk2-default-imperial <retail base directory>\n" );
 		common->Printf( "q3Convert jk2-post-booth\n" );
 		common->Printf( "q3Convert jk2-base-mouse <retail base directory>\n" );
