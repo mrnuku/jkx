@@ -2,6 +2,9 @@
 #include "../Weapon.h"
 #include "JKXSaberOffense.h"
 
+static idCVar jkx_saberStyle( "jkx_saberStyle", "2", CVAR_GAME | CVAR_INTEGER | CVAR_ARCHIVE,
+							  "JK2 saber stance: 1 fast, 2 medium, 3 strong", 1, 3 );
+
 class rvWeaponJKXSaber : public rvWeapon {
 public:
 	CLASS_PROTOTYPE( rvWeaponJKXSaber );
@@ -202,16 +205,22 @@ stateResult_t rvWeaponJKXSaber::State_Fire( const stateParms_t &parms ) {
 		SetState( "Idle", 0 );
 		return SRESULT_DONE;
 	}
-	const char *damage = spawnArgs.GetString( "def_damage" );
-	const bool	authored	   = spawnArgs.FindKey( "saber_player_attack" ) != NULL;
+	const bool authored		= spawnArgs.FindKey( "saber_player_attack" ) != NULL;
+	const bool directional	= authored && spawnArgs.GetBool( "saber_player_directional" );
+	const bool styleEnabled = directional && spawnArgs.GetBool( "saber_player_styles" );
+	int		   style		= 1;
+	if ( styleEnabled ) {
+		style =
+			parms.stage == 0 ? jkx_saberStyle.GetInteger( ) : owner->spawnArgs.GetInt( "jkx_saber_swing_style", "1" );
+	}
+	const char *damage		   = styleEnabled ? jkx::SaberStyleDamageDef( style ) : spawnArgs.GetString( "def_damage" );
 	idAnimator *attackAnimator = authored ? owner->GetAnimator( ) : worldAnimator;
 	const int	attackChannel  = authored ? ANIMCHANNEL_TORSO : ANIMCHANNEL_ALL;
 	if ( parms.stage == 0 ) {
-		const bool	directional = authored && spawnArgs.GetBool( "saber_player_directional" );
 		const bool	parity		= directional && owner->spawnArgs.GetBool( "jkx_saber_direction_parity" );
 		const char *clip		= authored ? spawnArgs.GetString( "saber_player_attack" ) : "attack";
 		if ( directional ) {
-			clip = jkx::SaberDirectionalClip( owner->usercmd.forwardmove, owner->usercmd.rightmove, parity );
+			clip = jkx::SaberDirectionalClip( owner->usercmd.forwardmove, owner->usercmd.rightmove, parity, style );
 		}
 		const int	attack	 = attackAnimator != NULL ? attackAnimator->GetAnim( clip ) : 0;
 		const int	duration = attack != 0 ? attackAnimator->AnimLength( attack ) : 0;
@@ -228,9 +237,15 @@ stateResult_t rvWeaponJKXSaber::State_Fire( const stateParms_t &parms ) {
 			actorAttack = attack;
 			if ( directional ) {
 				owner->spawnArgs.SetBool( "jkx_saber_direction_parity", !parity );
+				if ( styleEnabled ) {
+					owner->spawnArgs.SetInt( "jkx_saber_swing_style", style );
+				}
 				if ( cvarSystem->GetCVarBool( "developer" ) ) {
 					gameLocal.Printf( "JKX_SABER_DIRECTION %s %d %d %d\n", clip, int( owner->usercmd.forwardmove ),
 									  int( owner->usercmd.rightmove ), duration );
+					if ( styleEnabled ) {
+						gameLocal.Printf( "JKX_SABER_STYLE %d %s\n", style, damage );
+					}
 				}
 			}
 		} else {

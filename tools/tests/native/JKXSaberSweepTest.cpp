@@ -57,6 +57,23 @@ int main( ) {
 			return 6;
 		}
 	}
+	for ( int style = 2; style <= 3; ++style ) {
+		for ( const directionCase_t &entry : cases ) {
+			char expected[ 16 ];
+			std::strcpy( expected, entry.clip );
+			expected[ 6 ] = char( '0' + style );
+			if ( std::strcmp( jkx::SaberDirectionalClip( entry.forward, entry.right, entry.parity, style ),
+							  expected ) != 0 ) {
+				return 7;
+			}
+		}
+	}
+	if ( std::strcmp( jkx::SaberStyleDamageDef( 1 ), "jkx_damage_saber_1" ) != 0 ||
+		 std::strcmp( jkx::SaberStyleDamageDef( 2 ), "jkx_damage_saber_2" ) != 0 ||
+		 std::strcmp( jkx::SaberStyleDamageDef( 3 ), "jkx_damage_saber_3" ) != 0 ||
+		 std::strcmp( jkx::SaberStyleDamageDef( 4 ), "jkx_damage_saber_1" ) != 0 ) {
+		return 8;
+	}
 	if ( jkx::SaberOffenseSupported( 0 ) || !jkx::SaberOffenseSupported( 1 ) || jkx::SaberOffenseSupported( 2 ) ||
 		 jkx::SaberDamageWindow( 14, 100 ) || !jkx::SaberDamageWindow( 15, 100 ) ||
 		 !jkx::SaberDamageWindow( 85, 100 ) || jkx::SaberDamageWindow( 86, 100 ) || jkx::SaberDamageWindow( 0, 0 ) ||

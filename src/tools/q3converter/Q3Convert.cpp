@@ -14210,6 +14210,50 @@ static void ExportJK2DirectionalSaber( const char *base ) {
 	common->Warning( "q3Convert: directional saber export failed; incomplete owned outputs removed" );
 }
 
+static void ExportJK2SaberStyles( const char *base ) {
+	const idStr descriptor = "def/jkx_saber_styles.def";
+	if ( fileSystem->ReadFile( "def/jkx_saber_directions.def", NULL ) <= 0 ) {
+		common->Warning( "q3Convert: export jk2-saber-directions before the medium and strong saber clips" );
+		return;
+	}
+	if ( fileSystem->ReadFile( descriptor, NULL ) >= 0 || fileSystem->ReadFile( descriptor + ".pending", NULL ) >= 0 ) {
+		common->Warning( "q3Convert: saber stance bundle already exists" );
+		return;
+	}
+	const char *const clips[]  = { "BOTH_A2_BL_TR", "BOTH_A2_BR_TL", "BOTH_A2_TL_BR", "BOTH_A2_TR_BL", "BOTH_A2_T__B_",
+								   "BOTH_A2__L__R", "BOTH_A2__R__L", "BOTH_A3_BL_TR", "BOTH_A3_BR_TL", "BOTH_A3_TL_BR",
+								   "BOTH_A3_TR_BL", "BOTH_A3_T__B_", "BOTH_A3__L__R", "BOTH_A3__R__L" };
+	const char *const mesh	   = "models/players/kyle/model.glm";
+	const char *const skeleton = "models/players/_humanoid/_humanoid.gla";
+	idStr			  definition = "model jkx_kyle_saber_style_model\n{\ninherit jkx_kyle_saber_directional_model\n";
+	idList<idStr>	  owned;
+	bool			  success = true;
+	for ( const char *clip : clips ) {
+		idStr stem = idStr( "jkx_saber_" ) + clip;
+		stem.ToLower( );
+		const int before = owned.Num( );
+		ExportSkeletal( base, mesh, skeleton, stem, NULL, clip, NULL, 0.0f, false, &owned );
+		if ( owned.Num( ) != before + 1 ) {
+			success = false;
+			break;
+		}
+		definition += va( "anim %s models/q3convert/%s.md5anim\n", clip, stem.c_str( ) );
+	}
+	definition += "}\n"
+				  "entityDef jkx_damage_saber_1\n{\n"
+				  "\"damage\" \"40\"\n\"noArmor\" \"1\"\n\"push\" \"0\"\n\"noDifficultyScale\" \"1\"\n}\n"
+				  "entityDef jkx_damage_saber_2\n{\n\"inherit\" \"jkx_damage_saber_1\"\n\"damage\" \"60\"\n}\n"
+				  "entityDef jkx_damage_saber_3\n{\n\"inherit\" \"jkx_damage_saber_1\"\n\"damage\" \"100\"\n}\n";
+	if ( success && PublishGeneratedFile( descriptor, definition.c_str( ), definition.Length( ) ) ) {
+		common->Printf( "q3Convert: exported fourteen authored JK2 medium and strong directional saber clips\n" );
+		return;
+	}
+	for ( int i = owned.Num( ) - 1; i >= 0; --i ) {
+		fileSystem->RemoveFileChecked( owned[ i ] );
+	}
+	common->Warning( "q3Convert: saber stance export failed; incomplete owned outputs removed" );
+}
+
 static void ExportJK2KylePresentation( const char *base ) {
 	const char *const output	 = "def/jkx_kyle_presentation.def";
 	const char *const mesh		 = "models/players/kyle/model.glm";
@@ -15109,6 +15153,10 @@ void Convert_f( const idCmdArgs &args ) {
 		ExportJK2DirectionalSaber( args.Argv( 2 ) );
 		return;
 	}
+	if ( args.Argc( ) == 3 && idStr::Icmp( args.Argv( 1 ), "jk2-saber-styles" ) == 0 ) {
+		ExportJK2SaberStyles( args.Argv( 2 ) );
+		return;
+	}
 	if ( args.Argc( ) == 3 && idStr::Icmp( args.Argv( 1 ), "jk2-kyle-presentation" ) == 0 ) {
 		ExportJK2KylePresentation( args.Argv( 2 ) );
 		return;
@@ -15572,6 +15620,7 @@ void Convert_f( const idCmdArgs &args ) {
 		common->Printf( "q3Convert jk2-turret-effects <retail base directory>\n" );
 		common->Printf( "q3Convert jk2-kyle-presentation <retail base directory>\n" );
 		common->Printf( "q3Convert jk2-saber-directions <retail base directory>\n" );
+		common->Printf( "q3Convert jk2-saber-styles <retail base directory>\n" );
 		common->Printf( "q3Convert jk2-default-imperial <retail base directory>\n" );
 		common->Printf( "q3Convert jk2-post-booth\n" );
 		common->Printf( "q3Convert jk2-base-mouse <retail base directory>\n" );
