@@ -6557,6 +6557,14 @@ static bool IsInlineSurfaceEmitter( const mapScriptRunner_t &runner ) {
 
 static bool HasPlayerBryarSceneBundle( );
 
+// Dense ray grids can cast over a million rays on a retail map. Charge BSP and
+// triangle traversal to a separate bounded work limit, with the same memory cap.
+static const uint64_t DENSE_LIGHT_TRACE_REFERENCE_LIMIT = 1024ull * 1024ull * 1024ull;
+
+static bool UsesDenseLightRays( const lightRaySettings_t *settings ) {
+	return settings != NULL && PointTrimSegments( *settings ) > 4;
+}
+
 static void ExportLitScene( const bspView_t &bsp, const unsigned char *bytes, int modelIndex, const char *stem,
 							const char *retailBase, const lightRaySettings_t *pointTrim,
 							const lightRaySettings_t *spotTrim, bool emitSurfaces, bool groupPoints, bool emitRunners,
@@ -6586,6 +6594,9 @@ static void ExportLitScene( const bspView_t &bsp, const unsigned char *bytes, in
 		( emitRunners ? RUNNER_SCRATCH_BYTES : 0 ) +
 		( refreshMap != NULL ? uint64_t( refreshMap->NumAllocated( ) ) : 0 );
 	bspSettings_t  limits;
+	if ( UsesDenseLightRays( pointTrim ) || UsesDenseLightRays( spotTrim ) ) {
+		limits.maximumReferences = DENSE_LIGHT_TRACE_REFERENCE_LIMIT;
+	}
 	if ( baseHeld >= limits.memoryLimit || strlen( stem ) > 200 ) {
 		common->Warning( "q3Convert: scene input/table budget or material namespace limit exceeded" );
 		return;
@@ -11115,6 +11126,9 @@ static void RefreshRetainedLighting( const idCmdArgs &args, const bspView_t &bsp
 		}
 		settings.pointTrim = &trim;
 		settings.spotTrim  = &trim;
+		if ( UsesDenseLightRays( &trim ) ) {
+			settings.geometry.limits.maximumReferences = DENSE_LIGHT_TRACE_REFERENCE_LIMIT;
+		}
 	}
 	const idStr inputBase = idStr( "maps/q3convert/" ) + inputStem;
 	const idStr outputBase = idStr( "maps/q3convert/" ) + outputStem;
