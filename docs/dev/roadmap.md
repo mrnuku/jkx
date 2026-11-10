@@ -1908,7 +1908,14 @@ and a packed source-grid writer remain open.
   input, and selection of the E-11 after `give weaponnum 3`. Ammo reserves and
   five usable bacta canisters also passed. The historical seven-pool test
   still requires the rest of the arsenal. The timing fixture for `66ae84cf6`
-  passed the restored saber damage-window boundaries.
+  passed the restored saber damage-window boundaries. The isolated guard test
+  for `f5fb2abac` verified one front deflection at the original 1,150 units
+  per second. Kyle stayed at 100 health and the returned bolt damaged the
+  shooter. Rank-zero and rear shots damaged Kyle. Directional attacks remain open.
+  The opt-in anatomical model and native rig exports passed a retail asset
+  comparison. Across 73 joints and 250 frames from 11 clips, maximum world
+  translation drift was 0.00000432 units and maximum basis drift was 0.0000115.
+  Live handoff and hinge behavior remain open.
   The Stun Baton runtime fixture for `3f5cc1fa9` passed. Both fire inputs dealt
   20 damage up close. Out-of-range and wall-blocked targets took no damage,
   and the blaster ammo reserve stayed fixed. Campaign acquisition remains open.
