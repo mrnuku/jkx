@@ -2519,7 +2519,29 @@ void idAI::Killed( idEntity *inflictor, idEntity *attacker, int damage, const id
 	if ( authoredDeath[ 0 ] != '\0' && !fl.quickBurn && !IsHidden( ) && !g_perfTest_aiNoRagdoll.GetBool( ) &&
 		 gameLocal.world != NULL && !gameLocal.isMultiplayer &&
 		 idStr::Icmp( gameLocal.world->spawnArgs.GetString( "jkx_title" ), "jk2" ) == 0 ) {
-		deathAnim = animator.GetAnim( authoredDeath );
+		if ( spawnArgs.GetBool( "jkx_death_full_set" ) && idStr::Icmp( authoredDeath, "death" ) == 0 ) {
+			const idDeclModelDef *model	   = animator.ModelDef( );
+			const char			 *expected = spawnArgs.GetString( "jkx_death_af_model" );
+			if ( model != NULL && idStr::Icmp( model->GetName( ), expected ) == 0 ) {
+				if ( move.fl.crouching ) {
+					deathAnim = animator.GetAnim( "death_crouched" );
+				} else {
+					idStaticList<int, 25> deaths;
+					for ( int number = 1; number <= 25; ++number ) {
+						const int candidate = animator.GetAnim( va( "death%d", number ) );
+						if ( candidate != 0 && animator.AnimLength( candidate ) > 0 ) {
+							deaths.Append( candidate );
+						}
+					}
+					if ( deaths.Num( ) > 0 ) {
+						deathAnim = deaths[ gameLocal.random.RandomInt( deaths.Num( ) ) ];
+					}
+				}
+			}
+		}
+		if ( deathAnim == 0 ) {
+			deathAnim = animator.GetAnim( authoredDeath );
+		}
 		if ( deathAnim == 0 ) {
 			gameLocal.Warning( "JKX_DEATH_ANIMATION_UNAVAILABLE on '%s' (clip '%s')", GetName( ), authoredDeath );
 		}

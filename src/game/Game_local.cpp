@@ -7758,8 +7758,37 @@ void idGameLocal::RadiusDamage( const idVec3 &origin, idEntity *inflictor, idEnt
 		if( gameRenderWorld->FastWorldTrace(result, origin, absBounds.GetCenter()) ) {
 			continue;
 		}
-		
-		RadiusPushClipModel ( inflictor, origin, push, clipModel );
+
+		float		  objectPush	   = float( push );
+		idPhysics_AF *combatAF		   = NULL;
+		float		  impulseThreshold = 0.0f;
+		const bool	  nativeCorpse	   = ent->GetPhysics( )->IsType( idPhysics_AF::GetClassType( ) );
+		const bool	  weaponBody	   = ent->spawnArgs.GetBool( "jkx_weapon_physics" ) &&
+										 ent->GetPhysics( )->IsType( idPhysics_RigidBody::GetClassType( ) );
+		const bool	  combatPush = world != NULL && !isMultiplayer &&
+								   idStr::Icmp( world->spawnArgs.GetString( "jkx_title" ), "jk2" ) == 0 &&
+								   damageDef->FindKey( "jkx_blast_push" ) != NULL && ( nativeCorpse || weaponBody );
+		if ( combatPush ) {
+			const float authoredPush = damageDef->GetFloat( "jkx_blast_push" );
+			objectPush				 = authoredPush > 0.0f && authoredPush <= 1000000.0f
+										   ? authoredPush * dmgPower * Max( 0.0f, 1.0f - dist / radius )
+										   : 0.0f;
+			if ( nativeCorpse ) {
+				combatAF = static_cast<idPhysics_AF *>( ent->GetPhysics( ) );
+				objectPush /= Max( 1, combatAF->GetNumBodies( ) );
+				impulseThreshold = combatAF->GetImpulseThreshold( );
+				combatAF->SetImpulseThreshold( 0.0f );
+			}
+		}
+		const bool physicalCombatClip =
+			combatAF != NULL ? ( !clipModel->IsRenderModel( ) && ( clipModel->GetContents( ) & CONTENTS_TRIGGER ) == 0 )
+							 : clipModel == ent->GetPhysics( )->GetClipModel( );
+		if ( !combatPush || ( physicalCombatClip && objectPush > 0.0f ) ) {
+			RadiusPushClipModel( inflictor, origin, objectPush, clipModel );
+		}
+		if ( combatAF != NULL ) {
+			combatAF->SetImpulseThreshold( impulseThreshold );
+		}
 
 		// Only damage unique entities.  This works because we have a sorted list
 		if( lastEnt == ent ) {

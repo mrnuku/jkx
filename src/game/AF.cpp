@@ -693,24 +693,54 @@ bool idAF::LoadConstraint( const idDeclAF_Constraint *fc, const idJointMat *refe
 			break;
 		}
 		case DECLAF_CONSTRAINT_HINGE: {
-			idVec3		hingeAxis = fc->axis.ToVec3( );
+			idVec3		hingeAxis			= fc->axis.ToVec3( );
+			idVec3		anatomicalDirection = vec3_origin;
+			bool		anatomical			= false;
 			const char *jointName = self->spawnArgs.GetString( va( "jkx_af_hinge_joint_%s", fc->name.c_str( ) ) );
 			if ( jointName[ 0 ] != '\0' ) {
 				const jointHandle_t joint = animator->GetJointHandle( jointName );
-				idVec3				localAxis;
 				if ( !HasExactReferencePose( ) || referenceJoints == NULL || joint <= 0 ||
-					 joint >= animator->NumJoints( ) ||
-					 !self->spawnArgs.GetVector( va( "jkx_af_hinge_local_axis_%s", fc->name.c_str( ) ), "0 0 0",
-												 localAxis ) ||
-					 !( localAxis.LengthSqr( ) > 0.000001f && localAxis.LengthSqr( ) <= 4.0f ) ) {
-					gameLocal.Warning( "idAF: invalid exact-pose hinge axis '%s' on '%s'", fc->name.c_str( ),
+					 joint >= animator->NumJoints( ) ) {
+					gameLocal.Warning( "idAF: invalid exact-pose hinge joint '%s' on '%s'", fc->name.c_str( ),
 									   self->GetName( ) );
 					return false;
 				}
-				// Native AF axes are model-space vectors during declaration setup.
-				// The supplied anatomical axis is relative to the saved reference joint.
-				hingeAxis = localAxis * referenceJoints[ joint ].ToMat3( );
-				hingeAxis.Normalize( );
+				const char *upperName = self->spawnArgs.GetString( va( "jkx_af_hinge_upper_%s", fc->name.c_str( ) ) );
+				const char *endName	  = self->spawnArgs.GetString( va( "jkx_af_hinge_end_%s", fc->name.c_str( ) ) );
+				if ( upperName[ 0 ] != '\0' || endName[ 0 ] != '\0' ) {
+					const jointHandle_t upper = animator->GetJointHandle( upperName );
+					const jointHandle_t end	  = animator->GetJointHandle( endName );
+					if ( upper <= 0 || end <= 0 || upper >= animator->NumJoints( ) || end >= animator->NumJoints( ) ||
+						 upper == joint || end == joint || upper == end ) {
+						gameLocal.Warning( "idAF: incomplete anatomical hinge '%s' on '%s'", fc->name.c_str( ),
+										   self->GetName( ) );
+						return false;
+					}
+					idVec3 proximal		= referenceJoints[ joint ].ToVec3( ) - referenceJoints[ upper ].ToVec3( );
+					anatomicalDirection = referenceJoints[ end ].ToVec3( ) - referenceJoints[ joint ].ToVec3( );
+					if ( proximal.Normalize( ) <= 0.0001f || anatomicalDirection.Normalize( ) <= 0.0001f ) {
+						gameLocal.Warning( "idAF: degenerate anatomical hinge '%s' on '%s'", fc->name.c_str( ),
+										   self->GetName( ) );
+						return false;
+					}
+					hingeAxis = proximal.Cross( anatomicalDirection );
+					if ( hingeAxis.Normalize( ) < 0.001f ) {
+						idVec3 up;
+						anatomicalDirection.OrthogonalBasis( hingeAxis, up );
+					}
+					anatomical = true;
+				} else {
+					idVec3 localAxis;
+					if ( !self->spawnArgs.GetVector( va( "jkx_af_hinge_local_axis_%s", fc->name.c_str( ) ), "0 0 0",
+													 localAxis ) ||
+						 !( localAxis.LengthSqr( ) > 0.000001f && localAxis.LengthSqr( ) <= 4.0f ) ) {
+						gameLocal.Warning( "idAF: invalid exact-pose hinge axis '%s' on '%s'", fc->name.c_str( ),
+										   self->GetName( ) );
+						return false;
+					}
+					hingeAxis = localAxis * referenceJoints[ joint ].ToMat3( );
+					hingeAxis.Normalize( );
+				}
 				gameLocal.DPrintf( "JKX_AF_HINGE_AXIS name=%s joint=%s axis=%.9g %.9g %.9g\n", fc->name.c_str( ),
 								   jointName, double( hingeAxis.x ), double( hingeAxis.y ), double( hingeAxis.z ) );
 			}
@@ -733,7 +763,11 @@ bool idAF::LoadConstraint( const idDeclAF_Constraint *fc, const idJointMat *refe
 					hingeAxis.OrthogonalBasis( left, up );
 					axis  = left * idRotation( vec3_origin, hingeAxis, fc->limitAngles[ 0 ] );
 					shaft = left * idRotation( vec3_origin, hingeAxis, fc->limitAngles[ 2 ] );
-					c->SetLimit( axis, fc->limitAngles[1], shaft );
+					if ( anatomical ) {
+						c->SetLimit( anatomicalDirection, fc->limitAngles[ 1 ], anatomicalDirection );
+					} else {
+						c->SetLimit( axis, fc->limitAngles[ 1 ], shaft );
+					}
 					break;
 				}
 				default: {
