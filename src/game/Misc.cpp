@@ -2650,6 +2650,14 @@ void idStaticEntity::Event_Activate( idEntity *activator ) {
 	}
 	if ( spawnArgs.GetBool( "jkx_player_use_brush" ) && gameLocal.world != NULL && !gameLocal.isMultiplayer &&
 		 idStr::Icmp( gameLocal.world->spawnArgs.GetString( "jkx_title" ), "jk2" ) == 0 ) {
+		const int cooldown = spawnArgs.GetInt( "jkx_use_cooldown_ms" );
+		if ( cooldown > 0 ) {
+			if ( !IsHidden( ) && gameLocal.time >= spawnArgs.GetInt( "jkx_use_ready_at" ) ) {
+				spawnArgs.SetInt( "jkx_use_ready_at", gameLocal.time + cooldown );
+				ActivateJKXNamedTargets( spawnArgs.GetString( "jkx_source_target" ), GetName( ), activator );
+			}
+			return;
+		}
 		if ( IsHidden( ) ) {
 			Show( );
 			return;

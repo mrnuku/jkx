@@ -3033,9 +3033,14 @@ and a packed source-grid writer remain open.
   136 converted toggled brushes. Release translation now exports all three
   retail code-combination callbacks, 16 instructions each. Their
   `CHAN_ANNOUNCER` cue uses a global sound shader without blocking the
-  callback. The native fixture verifies both properties. The three
-  confirmation brushes still need their authored use cooldown, and the
-  retail puzzle and exit sequence need gameplay qualification.
+  callback. The native fixture verifies both properties. The three retail
+  confirmation panels now export as invisible solid Use hulls with their
+  authored 300 ms cooldown. In a compiled Release scene, player Use at
+  the red panel rejected a wrong code, ignored a second press during the
+  cooldown, and removed the panel and incremented the puzzle counter when
+  given the correct code. The check used diagnostic positioning and set
+  the digits directly. Full puzzle traversal and the exit sequence remain
+  open.
   The exporter carries the authored
   player-start target in JK2 campaign scenes. Post source start 413 targets
   level_start and Base start 313 targets introscript. The native player
