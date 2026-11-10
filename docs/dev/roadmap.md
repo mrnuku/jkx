@@ -3292,8 +3292,11 @@ and a packed source-grid writer remain open.
   parameter layouts. Retail export and gameplay remain open.
   The Post core-control shield starts visible and solid and uses the
   authored shared toggle alias. The native fixture verified its
-  separate collision hull and initial visibility. Runtime toggling
-  and normal switch input still need qualification.
+  separate collision hull and initial visibility. After removing two
+  redundant bevel planes, a Release fixture on refreshed retail Post
+  with fresh AAS32 verified that the central trace hit at 0.243452,
+  cleared on the first source-alias activation and returned to the same
+  fraction on the second. Normal switch input remains open.
   The Post chamber core now exports its positional retail loop and
   both primary beam layers. Native fixtures verified the start-off
   shared toggle and non-damaging trace export. The native layers use
