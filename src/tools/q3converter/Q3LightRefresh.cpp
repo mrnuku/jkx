@@ -96,11 +96,21 @@ static bool ReadLightSpans( const char *text, int size, bool completeMap, bool s
 	int entityCount = 0;
 	int			rampLights	 = 0;
 	bool		hasRampOwner = false;
+	const mapScriptRunner_t *mover		  = surfaces && settings.scriptRunnerCount == 1 ? settings.scriptRunners : NULL;
+	const idStr				 moverName	  = mover != NULL ? va( "q3_mover_%d", mover->sourceEntity ) : "q3_mover_296";
+	const idStr				 moverSource  = mover != NULL ? va( "%d", mover->sourceEntity ) : "296";
+	const idStr				 moverModelSuffix = mover != NULL ? va( "_b%d.lwo", mover->usableModel ) : "_b125.lwo";
+	const idStr				 moverAlias		  = mover != NULL ? mover->scriptTargetName : "exit_ramp";
+	const idStr moverOrigin = mover != NULL
+								  ? va( "%.9g %.9g %.9g", mover->origin[ 0 ], mover->origin[ 1 ], mover->origin[ 2 ] )
+								  : "5288 576 -648";
 	while ( ReadRefreshToken( lexer, token, settings, report ) ) {
 		const int begin = lexer.GetLastWhiteSpaceEnd( );
 		if ( begin >= size ) {
 			return begin == size + 1 && token == "q3RefreshInputEnd" && spans.Num( ) == count &&
-				   ( !completeMap || entityCount > 0 ) && ( rampLights == 0 || ( rampLights == 3 && hasRampOwner ) );
+				   ( !completeMap || entityCount > 0 ) &&
+				   ( !completeMap ||
+					 ( mover != NULL ? hasRampOwner : ( rampLights == 0 || ( rampLights == 3 && hasRampOwner ) ) ) );
 		}
 		if ( !Punctuation( token, "{" ) ) {
 			return false;
@@ -226,11 +236,11 @@ static bool ReadLightSpans( const char *text, int size, bool completeMap, bool s
 			return false;
 		}
 		const bool reserved = name.Icmpn( prefix, prefixLength ) == 0;
-		if ( surfaces && completeMap && validateRampMaterial && name.Icmp( "q3_mover_296" ) == 0 ) {
-			if ( hasRampOwner || name != "q3_mover_296" || classname != "func_mover" || !scriptedMover ||
-				 sourceId != "296" || origin != "5288 576 -648" || scriptAlias != "exit_ramp" ||
-				 model.Cmpn( "models/q3convert/", 17 ) != 0 || model.Length( ) <= 9 ||
-				 model.Right( 9 ) != "_b125.lwo" ) {
+		if ( surfaces && completeMap && validateRampMaterial && name.Icmp( moverName ) == 0 ) {
+			if ( hasRampOwner || name != moverName || classname != "func_mover" || !scriptedMover ||
+				 sourceId != moverSource || origin != moverOrigin || scriptAlias != moverAlias ||
+				 model.Cmpn( "models/q3convert/", 17 ) != 0 || model.Length( ) <= moverModelSuffix.Length( ) ||
+				 model.Right( moverModelSuffix.Length( ) ) != moverModelSuffix ) {
 				return false;
 			}
 			hasRampOwner = true;
@@ -249,6 +259,23 @@ static bool ReadLightSpans( const char *text, int size, bool completeMap, bool s
 		if ( id < 0 ) {
 			return false;
 		}
+		if ( surfaces && completeMap && mover == NULL && ( hasBind || hasNoPrelight ) ) {
+			const char *leaf	 = strrchr( texture.c_str( ), '/' );
+			const idStr expected = va( "/jkx_surface_light_%d", id );
+			const int	rampBit	 = id == 13414 ? 1 : ( id == 13420 ? 2 : 0 );
+			if ( !surfaceTag || hasSourceId || texture.Cmpn( "lights/jkx/", 11 ) != 0 || leaf == NULL ||
+				 strcmp( leaf, expected.c_str( ) ) != 0 || !validateRampMaterial || rampBit == 0 ||
+				 ( rampLights & rampBit ) != 0 || bind != moverName || !noPrelight ||
+				 !validateRampMaterial( texture.c_str( ) ) ) {
+				return false;
+			}
+			rampLights |= rampBit;
+			continue;
+		}
+		const int light = FindLight( settings, surfaces, count, id );
+		if ( light < 0 || lookup[ light ] != -1 ) {
+			return false;
+		}
 		if ( surfaces ) {
 			const char *leaf	 = strrchr( texture.c_str( ), '/' );
 			const idStr expected = va( "/jkx_surface_light_%d", id );
@@ -257,14 +284,15 @@ static bool ReadLightSpans( const char *text, int size, bool completeMap, bool s
 				 ( !completeMap && texture != idStr( settings.surfaceLightPrefix ) + expected ) ) {
 				return false;
 			}
-			if ( hasBind || hasNoPrelight ) {
-				const int rampBit = id == 13414 ? 1 : ( id == 13420 ? 2 : 0 );
-				if ( !completeMap || !validateRampMaterial || rampBit == 0 || ( rampLights & rampBit ) != 0 ||
-					 bind != "q3_mover_296" || !noPrelight || !validateRampMaterial( texture.c_str( ) ) ) {
+			const int owner = settings.surfaceLights[ light ].boundMoverEntity;
+			if ( owner >= 0 ) {
+				if ( mover == NULL || owner != mover->sourceEntity || !hasBind || bind != moverName || !hasNoPrelight ||
+					 !noPrelight ||
+					 ( completeMap && ( !validateRampMaterial || !validateRampMaterial( texture.c_str( ) ) ) ) ) {
 					return false;
 				}
-				rampLights |= rampBit;
-				continue;
+			} else if ( hasBind || hasNoPrelight ) {
+				return false;
 			}
 		} else {
 			if ( !hasSourceId || strcmp( name.c_str( ) + prefixLength, sourceId.c_str( ) ) != 0 ) {
@@ -277,10 +305,6 @@ static bool ReadLightSpans( const char *text, int size, bool completeMap, bool s
 				report.error = MAP_LIGHT_ROLE_CONFLICT;
 				return false;
 			}
-		}
-		const int light = FindLight( settings, surfaces, count, id );
-		if ( light < 0 || lookup[ light ] != -1 ) {
-			return false;
 		}
 		lookup[ light ]			  = spans.Num( );
 		const retainedSpan_t span = { begin, lexer.GetFileOffset( ), light };
@@ -401,14 +425,21 @@ bool SpliceSurfaceMapLights( const char *original, int originalSize, const char 
 							 bool ( *validateRampMaterial )( const char * ), mapReport_t &report ) {
 	report = mapReport_t( );
 	if ( settings.surfaceLights == NULL || settings.surfaceLightCount <= 0 || settings.surfaceLightCount > 8192 ||
-		 settings.surfaceLightPrefix == NULL ) {
+		 settings.surfaceLightPrefix == NULL || settings.scriptRunnerCount < 0 || settings.scriptRunnerCount > 1 ||
+		 ( settings.scriptRunnerCount == 1 &&
+		   ( settings.scriptRunners == NULL || !settings.scriptRunners[ 0 ].scriptedMover ||
+			 settings.scriptRunners[ 0 ].sourceEntity < 0 || settings.scriptRunners[ 0 ].usableModel <= 0 ||
+			 validateRampMaterial == NULL ) ) ) {
 		report.error = MAP_BAD_INPUT;
 		return false;
 	}
 	int previous = -1;
 	for ( int i = 0; i < settings.surfaceLightCount; ++i ) {
 		const mapSurfaceLight_t &light = settings.surfaceLights[ i ];
-		if ( light.sourceSurface <= previous || light.boundMoverEntity >= 0 ) {
+		if ( light.sourceSurface <= previous ||
+			 ( light.boundMoverEntity >= 0 &&
+			   ( settings.scriptRunnerCount == 0 ||
+				 light.boundMoverEntity != settings.scriptRunners[ 0 ].sourceEntity ) ) ) {
 			report.error = MAP_BAD_INPUT;
 			return false;
 		}
