@@ -2540,6 +2540,11 @@ area meshes are outside the current import path.
   the panes intact and the third broke all four through runner 263. Its
   `tube_level*`, `sound_level*` and `tubes_explode` targets still reported
   empty matches. The presentation and normal approach remain unqualified.
+  Retail speakers 56 and 1618 now export as local, initially silent loops
+  under `sound_level1` and `sound_level2`. The BSP has no speaker bound to
+  `sound_level3`, although the retail archive contains a similarly named
+  sample. Loop playback and switching still need a Release check. The
+  `tube_level*` and `tubes_explode` effects remain open.
   The converter also maps the pod encounter's `target_delay` (Base source
   38) to a native relay from `podenemies` to `trig_field2`. A Release fixture
   using the retail entity record confirmed a four-second activation delay
