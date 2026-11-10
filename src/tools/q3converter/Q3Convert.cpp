@@ -8722,7 +8722,8 @@ enum jk2WeaponView_t {
 	JK2_VIEW_BATON,
 	JK2_VIEW_REPEATER,
 	JK2_VIEW_FLECHETTE,
-	JK2_VIEW_ROCKET
+	JK2_VIEW_ROCKET,
+	JK2_VIEW_DEMP2
 };
 
 static bool ExportJK2TaggedWeaponView( const char *base, jk2WeaponView_t profile, idList<idStr> *bundle = NULL ) {
@@ -8743,7 +8744,8 @@ static bool ExportJK2TaggedWeaponView( const char *base, jk2WeaponView_t profile
 		{ "jkx_flechette_view", "models/weapons2/golan_arms/golan_arms.md3",
 		  "models/weapons2/golan_arms/golan_arms_hand.md3", 3 },
 		{ "jkx_rocket_view", "models/weapons2/merr_sonn/merr_sonn.md3", "models/weapons2/merr_sonn/merr_sonn_hand.md3",
-		  2 } };
+		  2 },
+		{ "jkx_demp2_view", "models/weapons2/demp2/demp2.md3", "models/weapons2/demp2/demp2_hand.md3", 7 } };
 	const weaponViewSource_t &source   = sources[ profile ];
 	const char				 *stem	   = source.stem;
 	const idStr meshPath = va( "models/q3convert/%s.md5mesh", stem );
@@ -14746,6 +14748,172 @@ static void ExportJK2PlayerRocket( const char *base ) {
 	common->Warning( "q3Convert: player rocket launcher export failed" );
 }
 
+static void ExportJK2PlayerDEMP2( const char *base ) {
+	if ( fileSystem->ReadFile( "def/jkx_player_rocket.def", NULL ) <= 0 ) {
+		common->Warning( "q3Convert: export jk2-player-rocket before the DEMP2 bundle" );
+		return;
+	}
+	const idStr definition	 = "def/jkx_player_demp2.def";
+	const idStr soundPath	 = "sound/jkx_player_demp2.sndshd";
+	const idStr materialPath = "materials/q3convert/jkx_demp2.mtr";
+	const idStr impactPath	 = "effects/q3convert/jkx_demp2_impact.fx";
+	const idStr pulsePath	 = "effects/q3convert/jkx_demp2_pulse.fx";
+	const idStr worldPath	 = "models/q3convert/jkx_demp2_world.md5mesh";
+	const idStr outputs[]	 = { definition, soundPath, materialPath, impactPath, pulsePath, worldPath };
+	for ( const idStr &path : outputs ) {
+		if ( !RefreshFileSlotAvailable( path ) ) {
+			common->Warning( "q3Convert: player DEMP2 bundle already exists: %s", path.c_str( ) );
+			return;
+		}
+	}
+	assetSet_t assets;
+	if ( !OpenSources( base, assets ) ) {
+		return;
+	}
+	idList<idStr> owned;
+	bool		  success = ExportJK2TaggedWeaponView( base, JK2_VIEW_DEMP2, &owned );
+	if ( success ) {
+		const int before = owned.Num( );
+		ExportSkeletal( base, "models/weapons2/demp2/demp2_w.glm", "*default", "jkx_demp2_world", NULL, NULL, "-", 0.0f,
+						false, &owned );
+		success = owned.Num( ) > before;
+	}
+
+	struct dempImage_t {
+		const char *source;
+		const char *target;
+		const char *layer;
+	};
+
+	const dempImage_t images[] = { { "gfx/misc/lightningflash.jpg", "textures/q3convert/jkx_demp2_flash.jpg", "flash" },
+								   { "gfx/effects/whiteflare.jpg", "textures/q3convert/jkx_demp2_flare.jpg", "flare" },
+								   { "gfx/misc/blueline.jpg", "textures/q3convert/jkx_demp2_arc.jpg", "arc" },
+								   { "gfx/exp/xelecimpact1.jpg", "textures/q3convert/jkx_demp2_impact.jpg", "impact" },
+								   { "gfx/hud/w_icon_demp2.tga", "textures/q3convert/jkx_demp2_icon.tga", NULL } };
+	idStr			  materials;
+	for ( const dempImage_t &image : images ) {
+		if ( !success ) {
+			break;
+		}
+		assetReference_t	  source;
+		idList<unsigned char> bytes;
+		success = assets.Find( image.source, source ) && assets.Read( source, bytes, 512u * 1024u ) &&
+				  PublishGeneratedFile( image.target, bytes.Ptr( ), bytes.Num( ) );
+		if ( success ) {
+			owned.Append( image.target );
+			if ( image.layer != NULL ) {
+				materials += va( "jkx/demp2/%s\n{\ntranslucent\nnoShadows\ntwoSided\n"
+								 "{\nblend add\nmap %s\nclamp\ncolored\n}\n}\n",
+								 image.layer, image.target );
+			}
+		}
+	}
+
+	struct dempCue_t {
+		const char *source;
+		const char *name;
+	};
+
+	const dempCue_t cues[] = {
+		{ "sound/weapons/demp2/fire.mp3", "fire" },		   { "sound/weapons/demp2/altfire.mp3", "alt_fire" },
+		{ "sound/weapons/demp2/altcharge.mp3", "charge" }, { "sound/weapons/demp2/hitwall.mp3", "hit" },
+		{ "sound/weapons/demp2/select.mp3", "select" },	   { "sound/weapons/w_pkup.wav", "pickup" } };
+	idStr	 sounds;
+	uint64_t outputBudget = 4u * 1024u * 1024u;
+	uint64_t workBudget	  = bspSettings_t( ).maximumReferences;
+	for ( const dempCue_t &cue : cues ) {
+		if ( !success ) {
+			break;
+		}
+		const idStr		 sample = va( "sound/q3convert/jkx_demp2_%s.wav", cue.name );
+		assetReference_t source;
+		success = ResolveIcarusSound( assets, cue.source, source ) &&
+				  ExportResolvedSound( assets, source, sample, 512u * 1024u, &outputBudget, &workBudget );
+		if ( success ) {
+			owned.Append( sample );
+			sounds += va( "jkx_demp2_%s\n{\n%s\n}\n", cue.name, sample.c_str( ) );
+		}
+	}
+	// The retail projectile EFX uses two sprites and no mesh. Native additive
+	// sprites retain those images; impact uses the first source animation frame.
+	const char impact[] =
+		"effect effects/q3convert/jkx_demp2_impact\n{\nsize 64\nspawner \"impact\"\n{\ncount 1,1\nsprite\n{\n"
+		"duration 0.35,0.35\nblend add\nmaterial \"jkx/demp2/impact\"\n"
+		"start { size { point 20,20 } fade { point 1 } }\nend { size { point 42,42 } fade { point 0 } }\n}\n}\n}\n";
+	const char pulse[] =
+		"effect effects/q3convert/jkx_demp2_pulse\n{\nsize 256\nspawner \"pulse\"\n{\ncount 1,1\nsprite\n{\n"
+		"duration 0.30,0.30\nblend add\nmaterial \"jkx/demp2/flare\"\n"
+		"start { size { point 32,32 } fade { point 1 } }\nend { size { point 160,160 } fade { point 0 } }\n}\n}\n}\n";
+	const idStr		  textPaths[] = { soundPath, materialPath, impactPath, pulsePath };
+	const char *const texts[]	  = { sounds.c_str( ), materials.c_str( ), impact, pulse };
+	for ( int i = 0; success && i < 4; ++i ) {
+		success = PublishGeneratedFile( textPaths[ i ], texts[ i ], strlen( texts[ i ] ) );
+		if ( success ) {
+			owned.Append( textPaths[ i ] );
+		}
+	}
+	// weapons.dat: 8/10 base energy, 450/1200 ms. The native weapon owns
+	// charge/cost policy. Projectile damage follows the historical JKX port.
+	static const char decls[] =
+		"model jkx_demp2_world_model\n{\nmesh models/q3convert/jkx_demp2_world.md5mesh\n}\n"
+		"entityDef jkx_player_kyle_demp2\n{\n\"inherit\" \"jkx_player_kyle_rocket\"\n"
+		"\"def_weapon6\" \"weapon_jkx_demp2\"\n}\n"
+		"entityDef jkx_demp2_view_style\n{\n\"viewoffset\" \"0 0 0\"\n}\n"
+		"entityDef weapon_jkx_demp2\n{\n\"inherit\" \"weapon_blaster\"\n\"weaponclass\" \"rvWeaponJKXDEMP2\"\n"
+		"\"model_view\" \"jkx_demp2_view_model\"\n\"model_view_strogg\" \"jkx_demp2_view_model\"\n"
+		"\"model_world\" \"jkx_demp2_world_model\"\n\"joint_attach\" \"PST_ATTACHER\"\n"
+		"\"joint_view_barrel\" \"tag_flash\"\n\"joint_view_flash\" \"tag_flash\"\n\"launchFromBarrel\" \"1\"\n"
+		"\"def_viewStyle\" \"jkx_demp2_view_style\"\n\"def_viewStyle1\" \"jkx_demp2_view_style\"\n"
+		"\"clipSize\" \"0\"\n\"ammoType\" \"\"\n\"ammoRequired\" \"0\"\n\"jkx_power_cell_ammo\" \"1\"\n"
+		"\"zoomFov\" \"-1\"\n\"fireRate\" \"0.45\"\n\"altFireRate\" \"1.2\"\n"
+		"\"def_projectile\" \"jkx_demp2_projectile\"\n\"def_altprojectile\" \"jkx_demp2_alt_projectile\"\n"
+		"\"def_hitscan\" \"\"\n\"def_althitscan\" \"\"\n"
+		"\"snd_fire\" \"jkx_demp2_fire\"\n\"snd_alt_fire\" \"jkx_demp2_alt_fire\"\n"
+		"\"snd_charge\" \"jkx_demp2_charge\"\n\"snd_raise\" \"jkx_demp2_select\"\n"
+		"\"inv_icon\" \"textures/q3convert/jkx_demp2_icon\"\n\"inv_name\" \"#str_981121\"\n"
+		"\"flashColor\" \"0.6 0.6 1 1\"\n\"flashRadius\" \"125\"\n\"flashTime\" \"0.05\"\n"
+		"\"jkx_primary_flash_color\" \"0.6 0.6 1\"\n\"jkx_alt_flash_color\" \"0.55 0.8 1\"\n"
+		"\"fx_muzzleflash\" \"\"\n\"fx_altmuzzleflash\" \"\"\n"
+		"\"fx_muzzleflash_world\" \"\"\n\"fx_altmuzzleflash_world\" \"\"\n}\n"
+		"entityDef jkx_item_demp2\n{\n\"spawnclass\" \"idMoveableItem\"\n"
+		"\"model\" \"models/q3convert/jkx_demp2_world.md5mesh\"\n\"inv_weapon\" \"weapon_jkx_demp2\"\n"
+		"\"inv_icon\" \"textures/q3convert/jkx_demp2_icon\"\n\"inv_name\" \"#str_981121\"\n"
+		"\"mins\" \"-10 -10 -2\"\n\"maxs\" \"10 10 12\"\n\"triggerbounds\" \"32 32 24\"\n"
+		"\"snd_acquire\" \"jkx_demp2_pickup\"\n\"spin\" \"0\"\n\"respawn\" \"0\"\n\"no_respawn\" \"1\"\n}\n"
+		"entityDef jkx_demp2_projectile\n{\n\"inherit\" \"projectile_blaster\"\n"
+		"\"spawnclass\" \"idJKXBoltProjectile\"\n\"def_jkx_bolt\" \"jkx_demp2_bolt\"\n"
+		"\"def_damage\" \"jkx_demp2_damage\"\n\"def_splash_damage\" \"\"\n"
+		"\"velocity\" \"1800 0 0\"\n\"gravity\" \"0\"\n\"fuse\" \"10\"\n\"detonate_on_fuse\" \"0\"\n"
+		"\"detonate_on_world\" \"1\"\n\"detonate_on_actor\" \"1\"\n\"jkx_shield_reflectable\" \"0\"\n"
+		"\"model\" \"\"\n\"model_tracer\" \"\"\n\"fx_fly\" \"\"\n\"snd_fly\" \"\"\n\"snd_tracer\" \"\"\n"
+		"\"fx_impact\" \"effects/q3convert/jkx_demp2_impact.fx\"\n\"snd_explode\" \"jkx_demp2_hit\"\n"
+		"\"mtr_light_shader\" \"lights/defaultPointLight\"\n\"light_radius\" \"48\"\n\"light_color\" \"0.6 0.6 1\"\n"
+		"\"mins\" \"-2 -2 -2\"\n\"maxs\" \"2 2 2\"\n}\n"
+		"entityDef jkx_demp2_alt_projectile\n{\n\"inherit\" \"jkx_demp2_projectile\"\n\"jkx_demp2_alt\" \"1\"\n"
+		"\"def_jkx_bolt\" \"jkx_demp2_alt_bolt\"\n\"def_damage\" \"jkx_demp2_pulse_damage\"\n"
+		"\"def_splash_damage\" \"jkx_demp2_pulse_damage\"\n\"light_radius\" \"96\"\n\"light_color\" \"0.55 0.8 1\"\n"
+		"\"fx_impact\" \"effects/q3convert/jkx_demp2_pulse.fx\"\n\"fx_detonate\" "
+		"\"effects/q3convert/jkx_demp2_pulse.fx\"\n}\n"
+		"entityDef jkx_demp2_damage\n{\n\"damage\" \"15\"\n\"noDifficultyScale\" \"1\"\n\"jkx_demp\" \"1\"\n}\n"
+		"entityDef jkx_demp2_pulse_damage\n{\n\"inherit\" \"jkx_demp2_damage\"\n\"radius\" \"256\"\n}\n"
+		"entityDef jkx_demp2_bolt\n{\n\"layers\" \"2\"\n"
+		"\"layer0_sprite\" \"1\"\n\"layer0_extent\" \"0 0 8.5\"\n\"layer0_color\" \"0.85 0.85 1 1\"\n"
+		"\"layer0_material\" \"jkx/demp2/flash\"\n"
+		"\"layer1_sprite\" \"1\"\n\"layer1_extent\" \"0 0 22.5\"\n\"layer1_color\" \"0.15 0 0.4 1\"\n"
+		"\"layer1_material\" \"jkx/demp2/flare\"\n}\n"
+		"entityDef jkx_demp2_alt_bolt\n{\n\"inherit\" \"jkx_demp2_bolt\"\n\"layers\" \"3\"\n"
+		"\"layer2_sprite\" \"1\"\n\"layer2_extent\" \"0 0 13\"\n\"layer2_color\" \"0.55 0.8 1 0.7\"\n"
+		"\"layer2_material\" \"jkx/demp2/arc\"\n}\n";
+	if ( success && PublishGeneratedFile( definition, decls, sizeof( decls ) - 1 ) ) {
+		common->Printf( "q3Convert: exported native JK2 player DEMP2 bundle\n" );
+		return;
+	}
+	for ( int i = owned.Num( ) - 1; i >= 0; --i ) {
+		fileSystem->RemoveFileChecked( owned[ i ] );
+	}
+	common->Warning( "q3Convert: player DEMP2 export failed" );
+}
+
 static void ExportJK2PlayerFlechette( const char *base ) {
 	const idStr defPath		 = "def/jkx_player_flechette.def";
 	const idStr soundPath	 = "sound/jkx_player_flechette.sndshd";
@@ -14902,6 +15070,10 @@ void Convert_f( const idCmdArgs &args ) {
 	}
 	if ( args.Argc( ) == 3 && idStr::Icmp( args.Argv( 1 ), "jk2-post-fuel-smoke" ) == 0 ) {
 		ExportJK2PostFuelSmoke( args.Argv( 2 ) );
+		return;
+	}
+	if ( args.Argc( ) == 3 && idStr::Icmp( args.Argv( 1 ), "jk2-player-demp2" ) == 0 ) {
+		ExportJK2PlayerDEMP2( args.Argv( 2 ) );
 		return;
 	}
 	if ( args.Argc( ) == 3 && idStr::Icmp( args.Argv( 1 ), "jk2-player-rocket" ) == 0 ) {
@@ -15394,6 +15566,7 @@ void Convert_f( const idCmdArgs &args ) {
 		common->Printf( "q3Convert jk2-player-repeater <retail base directory>\n" );
 		common->Printf( "q3Convert jk2-player-flechette <retail base directory>\n" );
 		common->Printf( "q3Convert jk2-player-rocket <retail base directory>\n" );
+		common->Printf( "q3Convert jk2-player-demp2 <retail base directory>\n" );
 		common->Printf( "q3Convert jk2-e11-effects <retail base directory>\n" );
 		common->Printf( "q3Convert jk2-turret-effects <retail base directory>\n" );
 		common->Printf( "q3Convert jk2-kyle-presentation <retail base directory>\n" );
