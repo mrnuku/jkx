@@ -3039,8 +3039,14 @@ and a packed source-grid writer remain open.
   the red panel rejected a wrong code, ignored a second press during the
   cooldown, and removed the panel and incremented the puzzle counter when
   given the correct code. The check used diagnostic positioning and set
-  the digits directly. Full puzzle traversal and the exit sequence remain
-  open.
+  the digits directly. The retail exit field brush 281 and its looping
+  speaker 1845 now share the authored `exit_force_field` alias. In a
+  compiled Release scene, the field initially blocked a solid trace and
+  its positional loop started. Player Use at the red panel with one
+  prior success advanced the counter to two, hid the field, cleared the
+  trace and stopped the same audio loop. The prior success and digit
+  values were set directly. Full puzzle traversal and the linked
+  Post-to-Base route remain open.
   The exporter carries the authored
   player-start target in JK2 campaign scenes. Post source start 413 targets
   level_start and Base start 313 targets introscript. The native player
