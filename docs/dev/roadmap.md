@@ -2402,6 +2402,13 @@ area meshes are outside the current import path.
   `sync=no`, restored the same checkpoint, and exited cleanly after combat.
   Kyle still died before the key gate. This is one successful workaround
   trial and leaves the other aborts unattributed.
+  The Windows Arc B580 driver rule from `3f5b6853f` automatically selected
+  `map-range` with `sync=no` while persistent uploads were requested. The
+  first Release run hit host memory pressure during image loading. With the
+  workspace clangd instance stopped, the retry restored the original pose
+  and 14 health, passed the renderer compatibility self-test (five fallback
+  cases and 19 driver cases), and quit normally. The preserved install was
+  kept separate from the Release renderer tested in `builddir`.
   The converter also maps the pod encounter's `target_delay` (Base source
   38) to a native relay from `podenemies` to `trig_field2`. A Release fixture
   using the retail entity record confirmed a four-second activation delay
