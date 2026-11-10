@@ -363,3 +363,9 @@ The first process aborted during area 10 warm-up with the Windows
 covered areas 10–14. No matching crash dump identified the abort site.
 The engine timings span those two processes. A complete single-session
 baseline and external presentation timings remain unqualified.
+
+A separate Release startup probe confirmed packed grid loading for
+`maps/q3convert/q3_kejim_inline_world` with settings hash `0x83a8f076`,
+45/45 chunks and 15/15 resident areas. That probe did not measure frame times.
+Use `--require-grid` when generating the sweep CFG and reading its log to
+require the same map-specific preload evidence in the timing process.
