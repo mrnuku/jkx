@@ -2962,7 +2962,8 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 			const int  breakableFlags = laserBreakable ? 1 : 32; // Raven INVINCIBLE or HEAVY_WEAP.
 			const bool generatorSwitch =
 				usable && index == 234 && flags == 64 && entities.Find( index, "target" ) != NULL;
-			const int usableFlags = generatorSwitch ? 64 : 1; // Raven PLAYER_USE or STARTOFF.
+			const bool mouseSwitch = usable && index == 81 && flags == 64 && strcmp( runner.targetName, "poot1" ) == 0;
+			const int  usableFlags = generatorSwitch || mouseSwitch ? 64 : 1; // Raven PLAYER_USE or STARTOFF.
 			char modelName[ 32 ];
 			if ( ( int( flags ) & ~( door ? doorCrusher | doorLocked | doorToggle
 										  : ( breakable ? breakableFlags : usableFlags ) ) ) != 0 ||
@@ -2996,6 +2997,19 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 					return false;
 				}
 				runner.toggleBrushOutput = true;
+				runners.entries.Append( runner );
+				++usableCount;
+				continue;
+			}
+			if ( mouseSwitch ) {
+				if ( modelIndex != 26 || model.brushCount != 2 || model.surfaceCount != 7 ||
+					 entities.Entity( index )->pairCount != 5 ||
+					 !RunnerText( entities, index, "target", runner.relayTarget, sizeof( runner.relayTarget ) ) ||
+					 strcmp( runner.relayTarget, "mousie1" ) != 0 ) {
+					common->Warning( "q3Convert: invalid Base mouse-station switch %d", index );
+					return false;
+				}
+				runner.playerUseBrush = true;
 				runners.entries.Append( runner );
 				++usableCount;
 				continue;
