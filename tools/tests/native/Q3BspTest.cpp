@@ -856,6 +856,77 @@ static void TestNavigationObstacle( ) {
 		   "door aim marker lost its invisible non-solid alias or authored origin" );
 }
 
+static void TestCoreShieldBevels( ) {
+	fixture_t	   fixture;
+	unsigned char *shaders = fixture.Allocate( LUMP_SHADERS, 2 * 72 );
+	memcpy( shaders, "textures/test/shield", sizeof( "textures/test/shield" ) );
+	memcpy( shaders + 72, "noshader", sizeof( "noshader" ) );
+	PutInt( shaders + 68, raven::CONTENTS_SOLID );
+	PutInt( shaders + 72 + 68, raven::CONTENTS_SOLID );
+	const float constraints[ 11 ][ 4 ] = {
+		{ -1, 0, 0, 16 },			{ 1, 0, 0, 16 },
+		{ 0, -1, 0, 16 },			{ 0, 1, 0, 16 },
+		{ 0, 0, -1, 16 },			{ 0, 0, 1, 16 },
+		{ 0, 0.8f, 0.6f, 12 },		{ -0.8f, 0, 0.6f, 12 },
+		{ 0.8f, 0, 0.6f, 12 },		{ -0.8f, 0, 0.6f, 12.001f },
+		{ 0, 0.8f, 0.6f, 12.001f },
+	};
+	unsigned char *planes = fixture.Allocate( LUMP_PLANES, 11 * 16 );
+	unsigned char *sides  = fixture.Allocate( LUMP_BRUSH_SIDES, 11 * 12 );
+	for ( int i = 0; i < 11; ++i ) {
+		for ( int component = 0; component < 4; ++component ) {
+			PutFloat( planes + i * 16 + component * 4, constraints[ i ][ component ] );
+		}
+		PutInt( sides + i * 12, i );
+		PutInt( sides + i * 12 + 4, i >= 9 ? 1 : 0 );
+		PutInt( sides + i * 12 + 8, i >= 6 && i < 9 ? 0 : -1 );
+	}
+	PutInt( fixture.Allocate( LUMP_BRUSHES, 12 ) + 4, 11 );
+	unsigned char *models = fixture.Allocate( LUMP_MODELS, 2 * 40 );
+	PutInt( models + 28, 1 );
+	for ( int axis = 0; axis < 3; ++axis ) {
+		PutFloat( models + 40 + axis * 4, -16 );
+		PutFloat( models + 40 + ( axis + 3 ) * 4, 16 );
+	}
+	PutInt( models + 40 + 28, 1 );
+	PutInt( models + 40 + 36, 1 );
+	idList<unsigned char> bytes = fixture.Build( );
+	bspView_t			  bsp;
+	Check( bsp.Open( bytes.Ptr( ), bytes.Num( ) ), "core shield fixture rejected" );
+	mapScriptRunner_t shield = { };
+	shield.sourceEntity		 = 310;
+	shield.usableModel		 = 1;
+	memcpy( shield.targetName, "core_control_shield", sizeof( "core_control_shield" ) );
+	mapSettings_t settings;
+	settings.jk2Campaign	   = true;
+	settings.campaignModelStem = "fixture";
+	settings.scriptRunners	   = &shield;
+	settings.scriptRunnerCount = 1;
+	mapReport_t report;
+	testFile_t	ordinary;
+	Check( WriteCollisionMap( bsp, 0, ordinary, settings, report ), "ordinary brush export failed" );
+	ordinary.bytes.Append( 0 );
+	const char *ordinaryMap = reinterpret_cast<const char *>( ordinary.bytes.Ptr( ) );
+	Check( strstr( ordinaryMap, "-12.001" ) != NULL, "ordinary brush lost its authored compiler bevels" );
+	shield.canonicalCoreShield = true;
+	testFile_t corrected;
+	Check( WriteCollisionMap( bsp, 0, corrected, settings, report ), "core shield dedup export failed" );
+	corrected.bytes.Append( 0 );
+	const char *correctedMap = reinterpret_cast<const char *>( corrected.bytes.Ptr( ) );
+	Check( strstr( correctedMap, "-12.001" ) == NULL &&
+			   strstr( correctedMap, "( 0 0.800000012 0.600000024 -12 )" ) != NULL &&
+			   strstr( correctedMap, "( -0.800000012 0 0.600000024 -12 )" ) != NULL,
+		   "canonical shield failed to keep its visible face representatives" );
+	PutFloat( planes + 10 * 16 + 4, -0.8f );
+	PutFloat( planes + 10 * 16 + 8, -0.6f );
+	PutFloat( planes + 10 * 16 + 12, -12.001f );
+	bytes = fixture.Build( );
+	Check( bsp.Open( bytes.Ptr( ), bytes.Num( ) ), "reversed bevel fixture rejected before writing" );
+	testFile_t reversed;
+	Check( !WriteCollisionMap( bsp, 0, reversed, settings, report ) && report.error == MAP_BAD_INPUT,
+		   "canonical shield accepted an oppositely oriented constraint" );
+}
+
 static void TestBaseCoolantHurt( ) {
 	fixture_t	   fixture;
 	unsigned char *planes = fixture.Allocate( LUMP_PLANES, 12 * 16 );
@@ -6480,6 +6551,7 @@ int main( int argc, char **argv ) {
 	TestWorldTriangleOcclusion( );
 	TestPointTriangleOcclusion( );
 	TestWorldRay( );
+	TestCoreShieldBevels( );
 	TestBaseCoolantHurt( );
 	TestNavigationObstacle( );
 	TestBaseSecurityBinding( );

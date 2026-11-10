@@ -4223,12 +4223,14 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 				}
 				if ( coreField ) {
 					bspBrush_t brush;
-					if ( !bsp.ReadBrush( model.firstBrush, brush ) || brush.sideCount != 11 ||
+					if ( model.firstBrush != 6268 || model.firstSurface != 13433 ||
+						 !bsp.ReadBrush( model.firstBrush, brush ) || brush.sideCount != 11 ||
 						 brush.shader != surface.shader ||
 						 shader.contents != ( raven::CONTENTS_SOLID | raven::CONTENTS_OPAQUE ) ) {
 						common->Warning( "q3Convert: invalid Post core force-field collision hull" );
 						return false;
 					}
+					runner.canonicalCoreShield = true;
 				}
 				runners.entries.Append( runner );
 				++usableCount;

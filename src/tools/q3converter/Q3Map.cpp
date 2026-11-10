@@ -218,8 +218,35 @@ static void WriteMoverRoffs( mapWriter_t &out, const mapScriptRunner_t &runner )
 	}
 }
 
+static bool SameShieldHalfSpace( const collisionSide_t &face, const collisionSide_t &bevel, const bspModel_t &model ) {
+	if ( face.compilerBevel || face.source.surface < 0 || !bevel.compilerBevel || bevel.source.surface != -1 ) {
+		return false;
+	}
+	double orientation = 0;
+	for ( int axis = 0; axis < 3; ++axis ) {
+		orientation += double( face.plane.normal[ axis ] ) * bevel.plane.normal[ axis ];
+	}
+	if ( orientation < 0.999999 || orientation > 1.000001 ) {
+		return false;
+	}
+	// The signed separation is affine. Bounding it at all corners bounds it over the whole model.
+	constexpr double tolerance = 0.01;
+	for ( int corner = 0; corner < 8; ++corner ) {
+		double difference = double( face.plane.distance ) - bevel.plane.distance;
+		for ( int axis = 0; axis < 3; ++axis ) {
+			const double coordinate = ( corner & ( 1 << axis ) ) != 0 ? model.maximum[ axis ] : model.minimum[ axis ];
+			difference -= coordinate * ( double( face.plane.normal[ axis ] ) - bevel.plane.normal[ axis ] );
+		}
+		if ( difference < -tolerance || difference > tolerance ) {
+			return false;
+		}
+	}
+	return true;
+}
+
 static bool WriteCampaignBrushes( const bspView_t &bsp, const bspModel_t &model, const char *material, mapWriter_t &out,
-								  const mapSettings_t &settings, mapReport_t &report ) {
+								  const mapSettings_t &settings, mapReport_t &report,
+								  bool canonicalCoreShield = false ) {
 	collisionHull_t hull;
 	for ( int i = 0; i < model.brushCount; ++i ) {
 		geometrySettings_t geometry = settings.geometry;
@@ -230,7 +257,10 @@ static bool WriteCampaignBrushes( const bspView_t &bsp, const bspModel_t &model,
 			return false;
 		}
 		report.references += report.geometry.referencesProcessed;
-		if ( hull.sides.Num( ) < 4 ) {
+		if ( hull.sides.Num( ) < 4 ||
+			 ( canonicalCoreShield && ( model.brushCount != 1 || hull.sides.Num( ) != 11 ||
+										!SameShieldHalfSpace( hull.sides[ 7 ], hull.sides[ 9 ], model ) ||
+										!SameShieldHalfSpace( hull.sides[ 6 ], hull.sides[ 10 ], model ) ) ) ) {
 			report.error = MAP_BAD_INPUT;
 			return false;
 		}
@@ -238,6 +268,9 @@ static bool WriteCampaignBrushes( const bspView_t &bsp, const bspModel_t &model,
 		for ( int side = 0; side < hull.sides.Num( ); ++side ) {
 			if ( !Poll( settings, report ) ) {
 				return false;
+			}
+			if ( canonicalCoreShield && side >= 9 ) {
+				continue;
 			}
 			const bspPlane_t &plane = hull.sides[ side ].plane;
 			out.Text( "( " );
@@ -2037,7 +2070,8 @@ bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, cons
 			out.Text( "\"\n" );
 			char material[ 512 ];
 			idStr::snPrintf( material, sizeof( material ), "%s/opaque", settings.materialPrefix );
-			if ( !WriteCampaignBrushes( bsp, model, material, out, settings, report ) || !out.Text( "}\n" ) ) {
+			if ( !WriteCampaignBrushes( bsp, model, material, out, settings, report, runner.canonicalCoreShield ) ||
+				 !out.Text( "}\n" ) ) {
 				return false;
 			}
 			continue;
