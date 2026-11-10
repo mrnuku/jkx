@@ -2520,7 +2520,11 @@ area meshes are outside the current import path.
   placement. The source audit also found that the glass behind the coolant
   shutter, entity 296 and BSP model 115, was missing. The converter now
   exports it through the native breakable-glass path after checking its
-  authored bounds, brush count and material. Its retail runtime test is open.
+  authored bounds, brush count and material. A Release retail export
+  compiled without leaks and retained both this window and the opening pane.
+  From diagnostic placement, ordinary Use opened shutter 300. A collision
+  trace then hit pane 296. Blaster fire broke the pane, and the same trace
+  passed through. Normal traversal into the chamber remains unverified.
   The converter also maps the pod encounter's `target_delay` (Base source
   38) to a native relay from `podenemies` to `trig_field2`. A Release fixture
   using the retail entity record confirmed a four-second activation delay
