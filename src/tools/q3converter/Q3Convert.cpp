@@ -6656,11 +6656,12 @@ static void ExportJK2ShuttleGuards( const char *base ) {
 		"\"snd_pain_huge\" \"jkx_shuttle_guard_pain100\"\n"
 		"\"snd_death\" \"jkx_shuttle_guard_death\"\n}\n"
 		"entityDef jkx_projectile_e11_guard\n{\n\"inherit\" \"projectile_blaster\"\n\"jkx_shield_reflectable\" \"1\"\n"
+		"\"jkx_death_only_player_impulse\" \"1\"\n"
 		"\"def_damage\" \"jkx_damage_e11_guard\"\n\"velocity\" \"1150 0 0\"\n"
 		"\"mins\" \"-1 -1 -1\"\n\"maxs\" \"1 1 1\"\n\"impact_gib\" \"0\"\n"
 		"\"push\" \"300\"\n}\n"
 		"entityDef jkx_damage_e11_guard\n{\n\"inherit\" \"damage_blaster\"\n"
-		"\"damage\" \"12\"\n\"noDifficultyScale\" \"1\"\n\"noDynamicProtection\" \"1\"\n}\n";
+		"\"damage\" \"12\"\n\"knockback\" \"0\"\n\"noDifficultyScale\" \"1\"\n\"noDynamicProtection\" \"1\"\n}\n";
 	definitions += "model jkx_e11_world_model\n{\nmesh models/q3convert/jkx_e11_world.md5mesh\n}\n"
 				   "entityDef jkx_e11_held\n{\n\"spawnclass\" \"idAnimatedEntity\"\n"
 				   "\"model\" \"jkx_e11_world_model\"\n"

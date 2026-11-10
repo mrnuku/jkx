@@ -2432,6 +2432,13 @@ area meshes are outside the current import path.
   left Kyle at 62 health, but the short recentering input moved him only
   from X 220.53 to 219.99. He hit the sill again at Y 736.25. Neither attempt
   used relocation, a health grant or a difficulty override.
+  Outcast's guard blaster defers knockback until death. An isolated diagnostic
+  suppressed the SDK guard bolt's live-hit knockback and impulse without
+  changing damage. Kyle killed the two nearest guards, stayed centered at
+  X 215.76 under fire, and jumped to Y 651.18 with 37 health. The third guard
+  remained active. The converter now opts guard bolts into a native policy
+  that defers player impact impulse until a lethal hit and preserves ordinary
+  impacts on corpses and props. The compiled policy still needs a retail check.
   The converter also maps the pod encounter's `target_delay` (Base source
   38) to a native relay from `podenemies` to `trig_field2`. A Release fixture
   using the retail entity record confirmed a four-second activation delay

@@ -917,11 +917,12 @@ bool idProjectile::Collide( const trace_t &collision, const idVec3 &velocity, bo
 		return false;
 	}
 
-	if( damageDefName && damageDefName[0] ) {
-		const idDict* dict = gameLocal.FindEntityDefDict( damageDefName, false );
-		if ( dict ) {
- 			ent->ApplyImpulse( this, collision.c.id, collision.endpos, dir, dict );
- 		}
+	const idDict *impactDamageDef =
+		damageDefName && damageDefName[ 0 ] ? gameLocal.FindEntityDefDict( damageDefName, false ) : NULL;
+	const bool deferPlayerImpulse = canDamage && ent->health > 0 && ent->IsType( idPlayer::GetClassType( ) ) &&
+									spawnArgs.GetBool( "jkx_death_only_player_impulse" );
+	if ( impactDamageDef && !deferPlayerImpulse ) {
+		ent->ApplyImpulse( this, collision.c.id, collision.endpos, dir, impactDamageDef );
 	}
 // RAVEN END
  
@@ -1080,8 +1081,11 @@ bool idProjectile::Collide( const trace_t &collision, const idVec3 &velocity, bo
 				}
 			}	
 // RAVEN END
- 			ent->Damage( this, owner, dir, damageDefName, damagePower, hitJoint );
-			
+			ent->Damage( this, owner, dir, damageDefName, damagePower, hitJoint );
+			if ( deferPlayerImpulse && ent->health <= 0 && impactDamageDef ) {
+				ent->ApplyImpulse( this, collision.c.id, collision.endpos, dir, impactDamageDef );
+			}
+
 			if( owner && owner->IsType( idPlayer::GetClassType() ) && ent->IsType( idActor::GetClassType() ) ) {
 				statManager->WeaponHit( (const idActor*)(owner.GetEntity()), ent, methodOfDeath, hitCount == 0 );			
 				hitCount++;
