@@ -599,6 +599,11 @@ void idProjectile::Launch( const idVec3 &start, const idVec3 &dir, const idVec3 
 	// all projectiles are projectileclip
 	clipMask |= CONTENTS_PROJECTILECLIP;
 
+	if ( spawnArgs.GetBool( "jkx_corpse_impacts" ) && gameLocal.world != NULL && !gameLocal.isMultiplayer &&
+		 idStr::Icmp( gameLocal.world->spawnArgs.GetString( "jkx_title" ), "jk2" ) == 0 ) {
+		clipMask |= CONTENTS_CORPSE;
+	}
+
 	if ( spawnArgs.GetBool( "clipmask_largeshot", "1" ) ) {
 		clipMask |= CONTENTS_LARGESHOTCLIP;
 	}
