@@ -5382,6 +5382,26 @@ idDoor::Event_Activate
 */
 void idDoor::Event_Activate( idEntity *activator ) {
 	int old_lock;
+	const char *supplyKey = spawnArgs.GetString( "jkx_supply_inventory_name" );
+	if ( supplyKey[ 0 ] != '\0' && gameLocal.world != NULL && !gameLocal.isMultiplayer &&
+		 idStr::Icmp( gameLocal.world->spawnArgs.GetString( "jkx_title" ), "jk2" ) == 0 ) {
+		if ( activator == NULL || !activator->IsType( idPlayer::Type ) || spawnArgs.GetBool( "jkx_supply_opened" ) ||
+			 GetMoverState( ) != MOVER_POS1 || gameLocal.time < spawnArgs.GetInt( "jkx_supply_retry_at" ) ) {
+			return;
+		}
+		idPlayer *player = static_cast<idPlayer *>( activator );
+		idDict	 *key	 = player->FindInventoryItem( supplyKey );
+		if ( key == NULL ) {
+			StartSound( "snd_jkx_supply_fail", SND_CHANNEL_ANY, 0, false, NULL );
+			spawnArgs.SetInt( "jkx_supply_retry_at", gameLocal.time + 5000 );
+			player->ShowTip( "#str_981114", "#str_981115", true );
+			return;
+		}
+		player->RemoveInventoryItem( key );
+		spawnArgs.SetBool( "jkx_supply_opened", true );
+		fl.usable = false;
+		StartSound( "snd_jkx_supply_pass", SND_CHANNEL_ANY, 0, false, NULL );
+	}
 
 	if ( ( name == "func_door_63" ) || ( name == "func_door_64" ) ) {
 		gameLocal.Printf(

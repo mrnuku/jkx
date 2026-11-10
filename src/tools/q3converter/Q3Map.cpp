@@ -1746,7 +1746,15 @@ bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, cons
 					out.Text( "\"\n\"crusher\" \"1" );
 				}
 				out.Text( "\"\n\"no_touch\" \"" );
-				out.Text( !runner.doorLocked && runner.targetName[ 0 ] != '\0' ? "1" : "0" );
+				out.Text( runner.doorSupplyKey || ( !runner.doorLocked && runner.targetName[ 0 ] != '\0' ) ? "1"
+																										   : "0" );
+				if ( runner.doorSupplyKey ) {
+					out.Text( "\"\n\"usable\" \"1\"\n\"jkx_player_use_brush\" \"1\"\n"
+							  "\"jkx_supply_inventory_name\" \"#str_981114\"\n\"snd_jkx_supply_fail\" \"" );
+					out.Text( runner.doorSupplySounds[ 0 ] );
+					out.Text( "\"\n\"snd_jkx_supply_pass\" \"" );
+					out.Text( runner.doorSupplySounds[ 1 ] );
+				}
 				if ( runner.doorTeam[ 0 ] != '\0' ) {
 					out.Text( "\"\n\"team\" \"" );
 					out.Text( runner.doorTeam );

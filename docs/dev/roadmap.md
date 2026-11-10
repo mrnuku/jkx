@@ -3103,8 +3103,16 @@ and a packed source-grid writer remain open.
   verified both actors on `patroling1` and the officer's spawn and anger
   callbacks. In an isolated Release fixture,
   the native spawner created the officer and his death spawned one key.
-  The fixture used a relocated spawner and diagnostic damage. The supply
-  crate locks and live patrol traversal remain open.
+  The fixture used a relocated spawner and diagnostic damage. Post supply
+  doors 1605, 1611, 1617 and 1623 retain their authored travel and opening
+  targets. The native Use path requires one Supply Key, consumes it on
+  success, and plays the retail fail or pass cue. It stores the one-time
+  opening and failed-use delay with the mover. The Release export checked
+  all four doors. An isolated probe used diagnostic activation on a
+  repurposed mover. It stayed closed without the key, opened after pickup,
+  and stayed at its endpoint on repeat activation. The crate lid and shelf
+  callbacks remain open. `goodie_crate1.ibi` reaches an unsupported
+  rotation operation at byte 140. Live patrol traversal remains open.
   The converter now admits the authored NPC-only touch volumes. Post
   entities 55 and 177 filter on Jan's script name, while Post 117 and
   Base 645 accept any native AI actor. Jan's actor and scripted movement
