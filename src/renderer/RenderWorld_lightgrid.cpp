@@ -22,6 +22,8 @@ GNU General Public License for more details.
 #include "tr_local.h"
 #include "RendererModule.h"
 #include "RendererUpload.h"
+#include "LightGridCpuSample.h"
+#include "../imagetools/DXT/DXTCodec.h"
 #if !defined( _WIN32 )
 #include <unistd.h>
 #endif
@@ -2820,6 +2822,175 @@ static lightGridPackedImageLoadResult_t LightGrid_LoadPackedImageRef( idRenderWo
 		image->SubImageUpload( img.level, 0, 0, img.destZ, img.width, img.height, packedImage.GetImageData( i ) );
 	}
 	return ( image->IsLoaded() && !image->IsDefaulted() ) ? LIGHTGRID_PACKED_IMAGE_LOAD_MATERIALIZED : LIGHTGRID_PACKED_IMAGE_LOAD_FAILED;
+}
+
+namespace {
+class LightGridCpuPackedAtlas {
+public:
+	LightGridCpuPackedAtlas( ) : image( "light-grid diagnostic" ), format( FMT_NONE ), width( 0 ), height( 0 ) {
+	}
+
+	bool Open( idFile &file, const lightGridPackedImageRef_t &ref, bool irradiance ) {
+		const int chunkCap = 2048 * 2048 * 4 + 4096;
+		if ( !LightGrid_PackedImageRefIsValid( ref ) || ref.dataBytes > chunkCap || ref.dataOffset > file.Length( ) ||
+			 ref.dataBytes > file.Length( ) - ref.dataOffset || file.Seek( ref.dataOffset, FS_SEEK_SET ) != 0 ||
+			 !image.LoadFromFile( &file, ref.dataBytes ) || file.Tell( ) - ref.dataOffset != ref.dataBytes ) {
+			return false;
+		}
+		const bimageFile_t &header = image.GetFileHeader( );
+		if ( header.width != ref.width || header.height != ref.height || header.width <= 0 ||
+			 header.width > oq4grid::ATLAS_SIZE || header.height <= 0 || header.height > oq4grid::ATLAS_SIZE ||
+			 header.textureType != TT_2D || header.numLevels != 1 || header.colorFormat != CFM_DEFAULT ||
+			 image.NumImages( ) != 1 ) {
+			return false;
+		}
+		const bimageImage_t &layer = image.GetImageHeader( 0 );
+		if ( layer.width != header.width || layer.height != header.height || layer.level != 0 || layer.destZ != 0 ) {
+			return false;
+		}
+		width  = header.width;
+		height = header.height;
+		if ( irradiance && header.format == FMT_DXT1 && width % 4 == 0 && height % 4 == 0 &&
+			 layer.dataSize == width * height / 2 ) {
+			format = FMT_DXT1;
+			return true;
+		}
+		if ( irradiance && header.format == FMT_RGB565 && layer.dataSize == width * height * 2 ) {
+			format = FMT_RGB565;
+			return true;
+		}
+		if ( header.format == FMT_RGBA8 && layer.dataSize == width * height * 4 ) {
+			format = FMT_RGBA8;
+			return true;
+		}
+		return false;
+	}
+
+	oq4grid::cpuAtlas_t View( ) const {
+		return { width, height, this, ReadTexel };
+	}
+
+private:
+	static void ReadTexel( const void *context, int x, int y, float *rgb ) {
+		const LightGridCpuPackedAtlas &self = *static_cast<const LightGridCpuPackedAtlas *>( context );
+		const byte					  *data = self.image.GetImageData( 0 );
+		if ( self.format == FMT_DXT1 ) {
+			const int	 block = ( y / 4 ) * ( self.width / 4 ) + x / 4;
+			byte		 pixels[ 64 ];
+			idDxtDecoder decoder;
+			decoder.DecompressImageDXT1( data + block * 8, pixels, 4, 4 );
+			const int texel = ( ( y & 3 ) * 4 + ( x & 3 ) ) * 4;
+			for ( int channel = 0; channel < 3; ++channel ) {
+				rgb[ channel ] = pixels[ texel + channel ] / 255.0f;
+			}
+		} else if ( self.format == FMT_RGB565 ) {
+			const int	   offset = ( y * self.width + x ) * 2;
+			const unsigned value  = ( unsigned( data[ offset ] ) << 8 ) | data[ offset + 1 ];
+			rgb[ 0 ]			  = ( ( value >> 11 ) & 31 ) / 31.0f;
+			rgb[ 1 ]			  = ( ( value >> 5 ) & 63 ) / 63.0f;
+			rgb[ 2 ]			  = ( value & 31 ) / 31.0f;
+		} else {
+			const int offset = ( y * self.width + x ) * 4;
+			for ( int channel = 0; channel < 3; ++channel ) {
+				rgb[ channel ] = data[ offset + channel ] / 255.0f;
+			}
+		}
+	}
+
+	idBinaryImage	image;
+	textureFormat_t format;
+	int				width;
+	int				height;
+};
+} // namespace
+
+void R_LightGridSample_f( const idCmdArgs &args ) {
+	if ( args.Argc( ) != 7 ) {
+		common->Printf( "rendererLightGridSample <x> <y> <z> <nx> <ny> <nz>\n" );
+		return;
+	}
+	idVec3 point;
+	idVec3 normal;
+	for ( int index = 0; index < 6; ++index ) {
+		const char	*input = args.Argv( index + 1 );
+		char		*end   = NULL;
+		const double value = strtod( input, &end );
+		if ( end == input || *end != '\0' || !( value >= -100000000 && value <= 100000000 ) ) {
+			common->Warning( "Light-grid sample requires six bounded finite coordinates" );
+			return;
+		}
+		if ( index < 3 ) {
+			point[ index ] = float( value );
+		} else {
+			normal[ index - 3 ] = float( value );
+		}
+	}
+	if ( normal.LengthSqr( ) < 0.000000000001f ) {
+		common->Warning( "Light-grid sample requires a nonzero normal" );
+		return;
+	}
+	normal.Normalize( );
+	const idRenderWorldLocal *world = tr.primaryWorld;
+	if ( world == NULL || world->portalAreas == NULL ) {
+		common->Warning( "Light-grid sample requires a loaded map" );
+		return;
+	}
+	const int area = world->PointInArea( point + normal * 0.25f );
+	if ( area < 0 || area >= world->numPortalAreas ) {
+		common->Warning( "Light-grid sample point is outside a rendered area" );
+		return;
+	}
+	const LightGrid &grid = world->portalAreas[ area ].lightGrid;
+	if ( grid.GridPointCount( ) == 0 || grid.CountValidGridPoints( ) == 0 ) {
+		common->Warning( "Light-grid sample found no valid grid for area %d", area );
+		return;
+	}
+	const lightGridPackedImageRef_t &packed = grid.packedIrradianceImage;
+	if ( !LightGrid_PackedImageRefIsValid( packed ) ) {
+		common->Warning(
+			"Light-grid sample supports active packed atlases only; area %d uses loose or unavailable data", area );
+		return;
+	}
+	if ( grid.packedVisibilityImage.packFileName != packed.packFileName ||
+		 grid.packedProbeImage.packFileName != packed.packFileName ) {
+		common->Warning( "Light-grid sample found incomplete packed atlas references for area %d", area );
+		return;
+	}
+	idFileLocal				file( fileSystem->OpenFileRead( packed.packFileName.c_str( ), false ) );
+	LightGridCpuPackedAtlas irradiance;
+	LightGridCpuPackedAtlas visibility;
+	LightGridCpuPackedAtlas relocation;
+	if ( static_cast<idFile *>( file ) == NULL || !irradiance.Open( *file, packed, true ) ||
+		 !visibility.Open( *file, grid.packedVisibilityImage, false ) ||
+		 !relocation.Open( *file, grid.packedProbeImage, false ) ) {
+		common->Warning( "Light-grid sample could not read supported packed atlas payloads for area %d", area );
+		return;
+	}
+	oq4grid::cpuGrid_t source;
+	source.layout			  = grid.atlasLayout;
+	source.tileSize			  = grid.imageSingleProbeSize;
+	source.border			  = grid.imageBorderSize;
+	source.relocationDistance = grid.relocationMaxDistance > 0 ? grid.relocationMaxDistance : 48.0f;
+	source.visibilityDistance = grid.visibilityMaxDistance > 0 ? grid.visibilityMaxDistance : 4096.0f;
+	source.visibilityFloor	  = idMath::ClampFloat( 0, 1, r_lightGridVisibilityFloor.GetFloat( ) );
+	source.gamma			  = idMath::ClampFloat( 0.25f, 4, r_lightGridIrradianceGamma.GetFloat( ) );
+	source.irradiance		  = irradiance.View( );
+	source.visibility		  = visibility.View( );
+	source.relocation		  = relocation.View( );
+	for ( int axis = 0; axis < 3; ++axis ) {
+		source.bounds[ axis ]  = grid.lightGridBounds[ axis ];
+		source.origin[ axis ]  = grid.lightGridOrigin[ axis ];
+		source.spacing[ axis ] = grid.lightGridSize[ axis ];
+	}
+	oq4grid::cpuSample_t sample;
+	if ( !oq4grid::SampleOwningGrid( source, point.ToFloatPtr( ), normal.ToFloatPtr( ), sample ) ) {
+		common->Warning( "Light-grid sample found inconsistent atlas layout for area %d", area );
+		return;
+	}
+	common->Printf( "Light-grid sample: area %d packed %s owner-only irradiance (%.7f %.7f %.7f) "
+					"valid weight %.7f gamma %.4f visibility floor %.4f\n",
+					area, packed.packFileName.c_str( ), sample.rgb[ 0 ], sample.rgb[ 1 ], sample.rgb[ 2 ],
+					sample.validWeight, source.gamma, source.visibilityFloor );
 }
 
 bool idRenderWorldLocal::EnsureLightGridAreaImages( int areaIndex ) {
