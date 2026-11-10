@@ -1300,8 +1300,8 @@ static int ReadMoveTagParameter( const icarusView_t &script, const icarusInstruc
 	return 0;
 }
 
-static bool FormatFloatCondition( const icarusView_t &script, const icarusInstruction_t &instruction,
-								  char ( &line )[ 384 ], bool							 taskBody ) {
+static bool FormatCondition( const icarusView_t &script, const icarusInstruction_t &instruction, char ( &line )[ 384 ],
+							 bool taskBody ) {
 	icarusMember_t args[ 5 ];
 	if ( instruction.memberCount != 5 ) {
 		return false;
@@ -1310,6 +1310,15 @@ static bool FormatFloatCondition( const icarusView_t &script, const icarusInstru
 		if ( !script.ReadMember( instruction, i, args[ i ] ) ) {
 			return false;
 		}
+	}
+	if ( args[ 0 ].type == 36 && args[ 0 ].length == 4 && ReadU32( args[ 0 ].data ) == 0x42100000u &&
+		 args[ 1 ].type == 6 && ReadU32( args[ 1 ].data ) == 0x40800000u && args[ 2 ].Text( ) != NULL &&
+		 AsciiEqual( args[ 2 ].Text( ), "set_location" ) && ( args[ 3 ].type == 17 || args[ 3 ].type == 18 ) &&
+		 args[ 3 ].length == 4 && ReadU32( args[ 3 ].data ) == 0 && ScriptText( args[ 4 ].Text( ) ) &&
+		 args[ 4 ].Text( )[ 0 ] != '\0' ) {
+		idStr::snPrintf( line, sizeof( line ), "\tif ( owner.jkxGetLocation( ) %s \"%s\" ) {\n",
+						 args[ 3 ].type == 17 ? "==" : "!=", args[ 4 ].Text( ) );
+		return true;
 	}
 	if ( args[ 0 ].type != 36 || args[ 0 ].length != 4 || ReadU32( args[ 0 ].data ) != 0x42100000u ||
 		 args[ 1 ].type != 6 || ReadU32( args[ 1 ].data ) != 0x40c00000u || !FloatVariableName( args[ 2 ].Text( ) ) ||
@@ -1569,8 +1578,7 @@ static bool WriteIcarusBody( const icarusView_t &script, const char *stem, idFil
 				return false;
 			}
 			if ( instruction.opcode == ICARUS_IF ) {
-				if ( !FormatFloatCondition( script, instruction, line, taskBody ) ||
-					 !ScriptWrite( file, line, result ) ) {
+				if ( !FormatCondition( script, instruction, line, taskBody ) || !ScriptWrite( file, line, result ) ) {
 					return false;
 				}
 			} else if ( !ScriptWrite( file, "\telse {\n", result ) ) {
@@ -2021,6 +2029,8 @@ static bool WriteIcarusLinkedScript( const icarusView_t &script, const char *ste
 					   "scriptEvent float jkxFloatVar( string name, float operation, float value );\n"
 					   "scriptEvent float jkxGetFloatVar( string name );\n"
 					   "scriptEvent float jkxTestFloatVar( string name, float comparison, float value );\n#endif\n"
+					   "#ifndef JKX_NATIVE_LOCATION_EVENT\n#define JKX_NATIVE_LOCATION_EVENT\n"
+					   "scriptEvent string jkxGetLocation();\n#endif\n"
 					   "#ifndef JKX_NATIVE_ACTOR_SET_EVENT\n#define JKX_NATIVE_ACTOR_SET_EVENT\n"
 					   "scriptEvent float jkxSetEnemy( string target );\n"
 					   "scriptEvent float jkxSetActor( string field, float value );\n"

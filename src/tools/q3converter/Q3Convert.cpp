@@ -1770,6 +1770,7 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 		const bool generatorHurt =
 			sourceHurt && entities.Equal( *pointName, "gen_hurt" ) && ( index == 238 || index == 648 || index == 1054 );
 		const bool sourceGlass	= classname != NULL && entities.Equal( *classname, "func_glass" );
+		const bool location		= classname != NULL && entities.Equal( *classname, "trigger_location" );
 		const bool baseTripMine = index == 211 && classname != NULL && entities.Equal( *classname, "misc_trip_mine" ) &&
 								  pointName != NULL && entities.Equal( *pointName, "trip1" );
 		const bool mouseSpawner = index == 644 && classname != NULL && entities.Equal( *classname, "NPC_Droid_Mouse" );
@@ -1781,13 +1782,13 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 													: NULL;
 		if ( !relay && !trigger && !usable && !door && !breakable && !bridgeCrate && !generatorModel && !jan &&
 			 !cockpitKyle && !cinematic2Actor && !cinematic3Actor && !shuttleGuard && additionalKey == 0 &&
-			 !sourceGlass && !baseTripMine && !baseAmbushGuard && !crystalGuard && !cutterGuard && !sentry &&
-			 !fieldRunner && !turretRunner && !podGuard && !coolantGuard && !catwalkGuard && !elevatorGuard &&
-			 !labMiner && !coolantHurt && !generatorHurt && !baseSecurityPanel && !baseSecurityOfficer && !emplaced &&
-			 !ceilingTurret && !refTag && !cameraTrackCorner && !lookPoint && !cockpitSpeaker &&
-			 cinematicAudio == NULL && !sourceBeam && !smallShield && !largeShield && !bacta && !coolantSteam &&
-			 !tubeBurst && tubeStage == 0 && beamTrain == NULL && !mouseSpawner && !scriptedMover && !dangerBlock &&
-			 !crystalMover && !crystalCutter && !crystalPod && navGoalSize == 0 &&
+			 !sourceGlass && !location && !baseTripMine && !baseAmbushGuard && !crystalGuard && !cutterGuard &&
+			 !sentry && !fieldRunner && !turretRunner && !podGuard && !coolantGuard && !catwalkGuard &&
+			 !elevatorGuard && !labMiner && !coolantHurt && !generatorHurt && !baseSecurityPanel &&
+			 !baseSecurityOfficer && !emplaced && !ceilingTurret && !refTag && !cameraTrackCorner && !lookPoint &&
+			 !cockpitSpeaker && cinematicAudio == NULL && !sourceBeam && !smallShield && !largeShield && !bacta &&
+			 !coolantSteam && !tubeBurst && tubeStage == 0 && beamTrain == NULL && !mouseSpawner && !scriptedMover &&
+			 !dangerBlock && !crystalMover && !crystalCutter && !crystalPod && navGoalSize == 0 &&
 			 ( classname == NULL || !entities.Equal( *classname, "target_scriptrunner" ) ) ) {
 			continue;
 		}
@@ -1818,6 +1819,46 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 				++deferredRelays;
 			} else {
 				++deferred;
+			}
+			continue;
+		}
+		if ( location ) {
+			char	   modelName[ 32 ];
+			int		   modelIndex;
+			bspModel_t model;
+			bspBrush_t brush;
+			if ( !RunnerText( entities, index, "message", runner.locationName, sizeof( runner.locationName ) ) ||
+				 runner.locationName[ 0 ] == '\0' ||
+				 !RunnerText( entities, index, "model", modelName, sizeof( modelName ) ) || modelName[ 0 ] != '*' ||
+				 !ModelIndex( modelName + 1, bsp.RecordCount( LUMP_MODELS ), modelIndex ) || modelIndex == 0 ||
+				 !bsp.ReadModel( modelIndex, model ) || model.brushCount != 1 ||
+				 !bsp.ReadBrush( model.firstBrush, brush ) || brush.sideCount != 6 ) {
+				common->Warning( "q3Convert: deferred location %d (requires one rectangular brush and a name)", index );
+				continue;
+			}
+			bool rectangular = true;
+			for ( int sideIndex = 0; sideIndex < 6 && rectangular; ++sideIndex ) {
+				bspBrushSide_t side;
+				bspPlane_t	   plane;
+				const int	   axis	 = sideIndex / 2;
+				const int	   bound = sideIndex % 2;
+				const float	   sign	 = bound == 0 ? -1.0f : 1.0f;
+				if ( !bsp.ReadBrushSide( brush.firstSide + sideIndex, side ) || !bsp.ReadPlane( side.plane, plane ) ) {
+					rectangular = false;
+					break;
+				}
+				for ( int component = 0; component < 3; ++component ) {
+					rectangular &= plane.normal[ component ] == ( component == axis ? sign : 0.0f );
+				}
+				runner.locationBounds[ bound ][ axis ] = sign * plane.distance + runner.origin[ axis ];
+				if ( bound == 1 && runner.locationBounds[ 0 ][ axis ] >= runner.locationBounds[ 1 ][ axis ] ) {
+					rectangular = false;
+				}
+			}
+			if ( rectangular ) {
+				runners.entries.Append( runner );
+			} else {
+				common->Warning( "q3Convert: deferred nonrectangular location %d", index );
 			}
 			continue;
 		}
