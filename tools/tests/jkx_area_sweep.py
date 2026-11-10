@@ -51,14 +51,19 @@ def load_views(path, proc):
     return map_name, views
 
 
-def build_cfg(map_name, views, samples):
+def build_cfg(map_name, views, samples, require_grid=False):
     # Keep metrics on for the native timing ring. Light diagnostics only run
     # before warm-up, because per-frame logging changes the workload.
     commands = [
         "set r_rendererMetrics 1", "set r_rendererGpuTimers 0", "set r_swapInterval 0",
-        "set com_maxfps 0", "set r_showViewLightsInterval 1", f"map {map_name}",
-        "wait 120", "noclip", "notarget",
+        "set com_maxfps 0", "set r_showViewLightsInterval 1",
     ]
+    if require_grid:
+        commands.extend(("set developer 1", "set r_useLightGrid 1", "set r_lightGridPreload 1"))
+    commands.extend((f"map {map_name}", "wait 120"))
+    if require_grid:
+        commands.append("set developer 0")
+    commands.extend(("noclip", "notarget"))
     for view in views:
         area = view["area"]
         pose = " ".join(f"{value:g}" for value in view["eye"] + view["angles"])
@@ -88,7 +93,17 @@ def timing_stats(path, samples):
     }
 
 
-def summarize(log, views, samples):
+def verify_packed_grid(startup, map_name, area_count):
+    map_path = re.escape(f"maps/{map_name}")
+    setup = re.findall(rf"LightGrid setup for {map_path} ([^\r\n]+)", startup)
+    policy = re.findall(rf"LightGrid load policy for {map_path}: ([^\r\n]+)", startup)
+    if (len(setup) != 1 or not setup[0].startswith("used packed data in ")
+            or len(policy) != 1 or not re.fullmatch(
+                rf"preload 1, token \d+, preloaded, {area_count}/{area_count} areas resident", policy[0])):
+        raise ValueError(f"{map_name}: expected one packed light-grid load with all {area_count} areas resident")
+
+
+def summarize(log, views, samples, grid_map=None):
     text = log.read_text(encoding="utf-8", errors="replace")
     if re.search(r"(?mi)^(?:ERROR:|FATAL:)", text):
         raise ValueError("engine reported a failure")
@@ -96,6 +111,8 @@ def summarize(log, views, samples):
     expected = [(kind, str(view["area"])) for view in views for kind in ("begin", "end")]
     if [marker.groups() for marker in markers] != expected:
         raise ValueError("missing, repeated, or out-of-order area markers")
+    if grid_map is not None:
+        verify_packed_grid(text[:markers[0].start()], grid_map, len(views))
     results = []
     for index, view in enumerate(views):
         area = view["area"]
@@ -127,6 +144,8 @@ def main():
     parser.add_argument("manifest", type=Path)
     parser.add_argument("--proc", type=Path, required=True)
     parser.add_argument("--samples", type=int, default=128)
+    parser.add_argument("--require-grid", action="store_true",
+                        help="preload the packed light grid and require a full residency receipt")
     action = parser.add_mutually_exclusive_group(required=True)
     action.add_argument("--write-cfg", type=Path)
     action.add_argument("--read-log", type=Path)
@@ -136,9 +155,10 @@ def main():
     try:
         map_name, views = load_views(args.manifest, args.proc)
         if args.write_cfg:
-            args.write_cfg.write_text(build_cfg(map_name, views, args.samples), encoding="ascii")
+            args.write_cfg.write_text(build_cfg(map_name, views, args.samples, args.require_grid), encoding="ascii")
         else:
-            print(json.dumps(summarize(args.read_log, views, args.samples), indent=2))
+            grid_map = map_name if args.require_grid else None
+            print(json.dumps(summarize(args.read_log, views, args.samples, grid_map), indent=2))
     except (KeyError, OSError, ValueError) as error:
         parser.error(str(error))
 
