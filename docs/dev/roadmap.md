@@ -1868,8 +1868,15 @@ and a packed source-grid writer remain open.
   retail world mesh and pickup sound. In a sealed Release fixture, Kyle
   started with the Bryar, walked over a scripted guard-death drop,
   selected the E-11, and spent three energy on one primary and one
-  alternate shot. Sustained cadence, save restoration and the held
-  projectile presentation remain open.
+  alternate shot. A second Release fixture spent three energy over
+  900 ms of primary input and eight over 550 ms of alternate input.
+  Simultaneous input spent two energy, matching alternate priority.
+  A save taken during primary cooldown restored the equipped E-11
+  and its 286 energy after a later shot had reduced it to 285. Idle
+  frames after restoration spent no energy, and a fresh press spent one.
+  The save check selected the already collected rifle through the native
+  script event to avoid the automated impulse sequence crossing the
+  load boundary. The held projectile presentation remains open.
   The native offline ICARUS reader validates the retail 1.57 block format
   and reports literal script dependencies. Windows Release decoded all 177
   scripts under the two retail Kejim directories, totaling 3,044 blocks.
