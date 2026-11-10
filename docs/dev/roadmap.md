@@ -2418,6 +2418,14 @@ area meshes are outside the current import path.
   with 14 health. Combat varied between runs, so the trials establish only
   that the step-height override alone did not clear the sill. Both runs
   exited normally. The route and the keyed gate remain unqualified.
+  After diagnostically breaking the pane, 60 swept-hull traces tested 40-,
+  64- and 77-unit heights at 20 shared X/Z poses. Every pose had identical
+  first contact at all three heights. A separate fresh-spawn run fired at
+  the pane from (215.76, 739.57, 0.25) and immediately used normal run-jump
+  input. Kyle crossed to (216, 692.25, 0.25) with 100 health, with no
+  teleport or inventory grant. A subsequent exchange left him alive at
+  40 health with all three guards still active. This qualifies the pane
+  crossing from spawn; the remaining combat and keyed gate stay open.
   The converter also maps the pod encounter's `target_delay` (Base source
   38) to a native relay from `podenemies` to `trig_field2`. A Release fixture
   using the retail entity record confirmed a four-second activation delay
