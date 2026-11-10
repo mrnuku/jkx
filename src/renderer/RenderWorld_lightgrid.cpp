@@ -401,6 +401,16 @@ static void LightGrid_CopyBottomUpRGB( int width, int height, const byte *srcBot
 	}
 }
 
+static void LightGrid_ServiceBakeEvents( ) {
+	static unsigned int lastPumpTime = 0;
+	const unsigned int	now			 = static_cast<unsigned int>( Sys_Milliseconds( ) );
+	if ( now - lastPumpTime < 100u ) {
+		return;
+	}
+	lastPumpTime = now;
+	Sys_GenerateEvents( );
+}
+
 /*
 ===================
 LightGrid_FinishCapture
@@ -417,6 +427,7 @@ static void LightGrid_FinishCapture() {
 	R_ToggleSmpFrame();
 	vertexCache.EndFrame();
 	R_RendererUpload_EndFrame();
+	LightGrid_ServiceBakeEvents( );
 }
 
 static void LightGrid_RenderCaptureScene( int width, int height, renderView_t *ref ) {
@@ -1104,6 +1115,7 @@ static bool LightGrid_WriteRGBRowsAsTGA( idFile *file, const byte *rgbPixels, in
 		if ( file->Write( dst, width * LIGHTGRID_BAKE_RGB_BYTES_PER_PIXEL ) != width * LIGHTGRID_BAKE_RGB_BYTES_PER_PIXEL ) {
 			return false;
 		}
+		LightGrid_ServiceBakeEvents( );
 	}
 
 	return true;
@@ -2032,7 +2044,7 @@ static void LightGrid_PrintBakeProbeProgress( lightGridBakeProgress_t &progress,
 	// Baking bypasses the normal frame loop. Service OS messages between
 	// completed probes so the native console can repaint without running game
 	// frames or recursively executing console commands during a capture.
-	Sys_GenerateEvents( );
+	LightGrid_ServiceBakeEvents( );
 
 	const float totalFraction = ( progress.totalValidProbes > 0 )
 		? ( static_cast<float>( progress.globalProcessedProbes ) / static_cast<float>( progress.totalValidProbes ) )
