@@ -2461,6 +2461,14 @@ area meshes are outside the current import path.
   verifies pickup and panel use across the checkpoint without granting a
   key or activating the panel directly. Walking through the door and an
   uninterrupted spawn-to-door route remain open.
+  The next Release run completed that route from a fresh spawn without a
+  reload. Kyle defeated all three corridor guards and officer 229, collected
+  the dropped key, and used panel 228 with 26 health. Mover 315 changed from
+  locked and closed to unlocked and open. Normal run input crossed its
+  Y 24–40 doorway from (103.87, 92.52, 0.25) to (106.42, −64.67, 0.25),
+  with health unchanged. This verifies the first keyed gate from the authored
+  spawn. The remainder of Kejim Base and the continuous two-map route
+  remain unqualified.
   The converter also maps the pod encounter's `target_delay` (Base source
   38) to a native relay from `podenemies` to `trig_field2`. A Release fixture
   using the retail entity record confirmed a four-second activation delay
