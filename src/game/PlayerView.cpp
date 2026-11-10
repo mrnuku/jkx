@@ -623,8 +623,14 @@ void idPlayerView::SingleView( idUserInterface *hud, const renderView_t *view, i
 		return;
 	}
 
+	const bool firstPersonEffects = !pm_thirdPerson.GetBool( ) && !g_skipViewEffects.GetBool( );
+	const bool jkxThirdPersonHud =
+		pm_thirdPerson.GetBool( ) && !g_skipViewEffects.GetBool( ) && hud != NULL && !gameLocal.isMultiplayer &&
+		!gameLocal.inCinematic && gameLocal.GetCamera( ) == NULL && player->GetPrivateCameraView( ) == NULL &&
+		gameLocal.world != NULL && idStr::Icmp( gameLocal.world->spawnArgs.GetString( "jkx_title" ), "jk2" ) == 0;
+
 	// draw screen blobs
-	if ( !pm_thirdPerson.GetBool() && !g_skipViewEffects.GetBool() ) {
+	if ( firstPersonEffects ) {
 		// Soften the scene before damage indicators, HUD and wheel artwork.
 		DrawRetainedViewEffects( true );
 		renderSystem->SetUseUIViewportFor2D( false );
@@ -653,10 +659,7 @@ void idPlayerView::SingleView( idUserInterface *hud, const renderView_t *view, i
 			renderSystem->DrawStretchPic( 0.0f, 0.0f, 640.0f, 480.0f, 0.0f, 0.0f, 1.0f, 1.0f, tunnelMaterial );
 		}
 
-		renderSystem->SetUseUIViewportFor2D( true );
-		player->DrawHUD( hud );
 
-			
 /*
 		// tunnel vision
 		float	health = 0.0f;
@@ -677,9 +680,12 @@ void idPlayerView::SingleView( idUserInterface *hud, const renderView_t *view, i
 			renderSystem->SetColor4( ( player->health <= 0.0f ) ? MS2SEC( gameLocal.time ) : lastDamageTime, 1.0f, 1.0f, ( player->health <= 0.0f ) ? 0.0f : alpha );
 			renderSystem->DrawStretchPic( 0.0f, 0.0f, 640.0f, 480.0f, 0.0f, 0.0f, 1.0f, 1.0f, tunnelMaterial );
 		}
-*/		
+*/
+	}
 
-		
+	if ( firstPersonEffects || jkxThirdPersonHud ) {
+		renderSystem->SetUseUIViewportFor2D( true );
+		player->DrawHUD( hud );
 
 		// Render the object system
 		// RAVEN BEGIN

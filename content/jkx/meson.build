@@ -204,7 +204,23 @@ jkx_direct_force_cfg = custom_target(
   build_by_default: true,
 )
 
-alias_target('jkx-mod', jkx_direct_force_cfg, jkx_direct_lighting_cfg, jkx_direct_strings, jkx_runtime_module, jkx_direct_run, jkx_direct_manifest, jkx_direct_runner_def, jkx_direct_jan_def, jkx_direct_emplaced_def, jkx_direct_sentry_def)
+jkx_controls_cfg = files('jkx_controls.cfg')
+install_data(jkx_controls_cfg, install_dir: jkx_install_dir)
+jkx_direct_controls_cfg = custom_target(
+  'jkx-stage-controls-config',
+  input: jkx_controls_cfg,
+  output: 'stage-jkx-controls-config.stamp',
+  command: [
+    py, files('../../tools/build/stage_direct_run_game_module.py'),
+    '--source', '@INPUT@',
+    '--destination', meson.project_build_root() / 'jkx' / 'jkx_controls.cfg',
+    '--stamp', '@OUTPUT@',
+  ],
+  build_always_stale: true,
+  build_by_default: true,
+)
+
+alias_target('jkx-mod', jkx_direct_controls_cfg, jkx_direct_force_cfg, jkx_direct_lighting_cfg, jkx_direct_strings, jkx_runtime_module, jkx_direct_run, jkx_direct_manifest, jkx_direct_runner_def, jkx_direct_jan_def, jkx_direct_emplaced_def, jkx_direct_sentry_def)
 
 if not meson.is_cross_build()
   test(

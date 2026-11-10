@@ -1858,6 +1858,12 @@ and a packed source-grid writer remain open.
   damage for one round, 42 charged damage for three rounds, unchanged
   FOV, and save restoration without an extra shot. The full campaign
   route and authored transition remain unqualified.
+  The optional `exec jkx_controls.cfg` preset binds P to the native
+  third-person toggle. JK2 gameplay retains its HUD and objectives in
+  third person. Cinematics and private cameras still own their views.
+  A Release fixture verified the loaded binding, an 80-unit change in
+  camera origin, and visible HUD output against the same third-person
+  pose with the HUD disabled. Kyle body and held-model parity remain open.
   The JK2 reticle projects the nominal weapon ray through the rendered
   camera view. An isolated Release run verified distinct hit depths and
   screen positions, then hid the reticle through its off setting. The
