@@ -3702,9 +3702,14 @@ and a packed source-grid writer remain open.
   back to BSP volume insertion restored two global receiver interactions.
   At the matched area 11 view, the renderer submitted 28 lights with both
   groups enabled, 11 with surfaces alone, 17 with untagged lights alone,
-  and zero with both disabled. The 1080p test used direct lighting with
-  no grid. A final grid bake and map-wide lighting qualification remain open.
-  The renderer
+  and zero with both disabled. The initial 1080p test used direct lighting.
+  A subsequent bake of the same combined scene produced 2,064 valid probes
+  from 4,105 positions in 15 areas. The Release runtime loaded all 45 packed
+  chunks and preloaded all 15 areas. The requested 64 × 64 × 128 grid became
+  160 × 144 × 208 in area 11 under the per-area limit. Two area 11 samples
+  returned nonzero irradiance, and toggling the grid changed the frozen
+  1080p view. The bake stays in the isolated test profile. Map-wide lighting
+  quality remains open. The renderer
   recognizes the experimental `jkx_live_direct` material role. These lights
   obey the untagged-light control during play, appear in diagnostic sweeps,
   and are excluded from grid capture even during a sweep. The native policy
