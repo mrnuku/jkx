@@ -39,8 +39,9 @@ struct tracer_t {
 
 int main( ) {
 	if ( jkx::SaberOffenseSupported( 0 ) || !jkx::SaberOffenseSupported( 1 ) || jkx::SaberOffenseSupported( 2 ) ||
-		 jkx::SaberDamageWindow( 24, 100 ) || !jkx::SaberDamageWindow( 25, 100 ) ||
-		 !jkx::SaberDamageWindow( 75, 100 ) || jkx::SaberDamageWindow( 76, 100 ) || jkx::SaberDamageWindow( 0, 0 ) ) {
+		 jkx::SaberDamageWindow( 14, 100 ) || !jkx::SaberDamageWindow( 15, 100 ) ||
+		 !jkx::SaberDamageWindow( 85, 100 ) || jkx::SaberDamageWindow( 86, 100 ) || jkx::SaberDamageWindow( 0, 0 ) ||
+		 jkx::SaberDamageWindow( 300, 2001 ) || !jkx::SaberDamageWindow( 301, 2000 ) ) {
 		return 1;
 	}
 	const vector_t oldBase = { 0.0f, 0.0f };

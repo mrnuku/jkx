@@ -26,6 +26,7 @@ private:
 
 	jkx::saberOffense_t swing;
 	int					actorAttack	   = 0;
+	int					nextAttackTime = 0;
 	bool				handMountReady = false;
 };
 
@@ -66,6 +67,7 @@ void rvWeaponJKXSaber::StopSwing( ) {
 
 void rvWeaponJKXSaber::Save( idSaveGame *savefile ) const {
 	swing.Save( *savefile );
+	savefile->WriteInt( nextAttackTime );
 	if ( spawnArgs.FindKey( "saber_player_attack" ) != NULL ) {
 		savefile->WriteInt( actorAttack );
 	}
@@ -73,6 +75,7 @@ void rvWeaponJKXSaber::Save( idSaveGame *savefile ) const {
 
 void rvWeaponJKXSaber::Restore( idRestoreGame *savefile ) {
 	swing.Restore( *savefile );
+	savefile->ReadInt( nextAttackTime );
 	if ( spawnArgs.FindKey( "saber_player_attack" ) != NULL ) {
 		savefile->ReadInt( actorAttack );
 	}
@@ -163,7 +166,7 @@ stateResult_t rvWeaponJKXSaber::State_Idle( const stateParms_t &parms ) {
 		SetState( "Lower", 0 );
 		return SRESULT_DONE;
 	}
-	if ( wsfl.attack && jkx::SaberOffenseSupported( OffenseRank( ) ) ) {
+	if ( wsfl.attack && gameLocal.time >= nextAttackTime && jkx::SaberOffenseSupported( OffenseRank( ) ) ) {
 		SetState( "Fire", 0 );
 		return SRESULT_DONE;
 	}
@@ -214,6 +217,7 @@ stateResult_t rvWeaponJKXSaber::State_Fire( const stateParms_t &parms ) {
 				viewAnimator->PlayAnim( ANIMCHANNEL_ALL, viewAttack, gameLocal.time, 0 );
 			}
 		}
+		nextAttackTime = gameLocal.time + duration + jkx::SABER_RECOVERY_MSEC;
 		StartSound( "snd_swing", SND_CHANNEL_WEAPON, 0, false, NULL );
 		return SRESULT_STAGE( 1 );
 	}
