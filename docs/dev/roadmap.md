@@ -2426,6 +2426,12 @@ area meshes are outside the current import path.
   teleport or inventory grant. A subsequent exchange left him alive at
   40 health with all three guards still active. This qualifies the pane
   crossing from spawn; the remaining combat and keyed gate stay open.
+  In a follow-up from spawn, shooting guards 230 and 1003 after the jump
+  killed both, but Kyle fell from 100 to 3 health before advancing and died
+  with guard 1002 still active. Defeating the first two from the north side
+  left Kyle at 62 health, but the short recentering input moved him only
+  from X 220.53 to 219.99. He hit the sill again at Y 736.25. Neither attempt
+  used relocation, a health grant or a difficulty override.
   The converter also maps the pod encounter's `target_delay` (Base source
   38) to a native relay from `podenemies` to `trig_field2`. A Release fixture
   using the retail entity record confirmed a four-second activation delay
