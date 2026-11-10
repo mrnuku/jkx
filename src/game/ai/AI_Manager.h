@@ -4,6 +4,7 @@
 typedef enum {
 	AITEAM_MARINE,
 	AITEAM_STROGG,
+	AITEAM_NEUTRAL,
 	AITEAM_NUM
 } aiTeam_t;
 
