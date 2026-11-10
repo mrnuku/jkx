@@ -3806,7 +3806,7 @@ void idJKXFixedBeam::Event_Toggle( idEntity *activator ) {
 	enabled = !enabled;
 	if ( enabled ) {
 		damageOwner = activator;
-		nextFire	= gameLocal.time + 50;
+		nextFire	= gameLocal.time + ( spawnArgs.GetBool( "jkx_beam_visual_trace" ) ? 0 : 50 );
 		BecomeActive( TH_THINK );
 	} else {
 		Hide( );
@@ -3815,6 +3815,7 @@ void idJKXFixedBeam::Event_Toggle( idEntity *activator ) {
 }
 
 void idJKXFixedBeam::Think( ) {
+	const bool visualTrace = spawnArgs.GetBool( "jkx_beam_visual_trace" );
 	if ( enabled && gameLocal.time >= nextFire ) {
 		const idVec3 start = GetPhysics( )->GetOrigin( );
 		idVec3		 end   = spawnArgs.GetVector( "jkx_beam_endpoint" );
@@ -3833,11 +3834,13 @@ void idJKXFixedBeam::Think( ) {
 			end = static_cast<const idJKXMovingBeamTarget *>( endpoint )->BeamOrigin( );
 		}
 		trace_t trace;
-		gameLocal.TracePoint( this, trace, start, end, MASK_SHOT_BOUNDINGBOX | CONTENTS_PROJECTILECLIP, this );
+		const int mask =
+			visualTrace ? CONTENTS_SOLID | CONTENTS_PROJECTILECLIP : MASK_SHOT_BOUNDINGBOX | CONTENTS_PROJECTILECLIP;
+		gameLocal.TracePoint( this, trace, start, end, mask, this );
 		SetBeamTarget( trace.endpos );
 		Show( );
 		visibleUntil	 = gameLocal.time + 70;
-		const int damage = spawnArgs.GetInt( "jkx_beam_damage" );
+		const int damage = visualTrace ? 0 : spawnArgs.GetInt( "jkx_beam_damage" );
 		if ( damage > 0 && trace.fraction < 1.0f && trace.c.entityNum >= 0 && trace.c.entityNum < MAX_GENTITIES ) {
 			idEntity *victim = gameLocal.entities[ trace.c.entityNum ];
 			if ( victim != NULL ) {
@@ -3853,7 +3856,7 @@ void idJKXFixedBeam::Think( ) {
 		const int delay	 = idMath::ClampInt( 100, 60000, wait ) +
 						   ( random > 0 ? idMath::Ftoi( random * gameLocal.random.CRandomFloat( ) ) : 0 );
 		nextFire		 = gameLocal.time + idMath::ClampInt( 1, 60000, delay );
-	} else if ( !IsHidden( ) && gameLocal.time >= visibleUntil ) {
+	} else if ( !visualTrace && !IsHidden( ) && gameLocal.time >= visibleUntil ) {
 		Hide( );
 	}
 	idBeam::Think( );

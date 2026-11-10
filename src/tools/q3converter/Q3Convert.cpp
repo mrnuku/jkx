@@ -934,6 +934,8 @@ static const cinematicAudioSource_t *KejimAudioSource( int index ) {
 		  "sound/movers/objects/crystalpods_level1.wav", "sound/movers/objects/crystalpods_level1.wav", 2, false },
 		{ 326, "target_speaker", "defense_alarm_sound", "56 160 472", "noise", "sound/ambience/prototype/alarm1.mp3",
 		  "sound/ambience/prototype/alarm1.mp3", 2, false },
+		{ 866, "target_speaker", "core_energy_sound", "4416 576 -560", "noise", "sound/effects/electric_beam_lp.wav",
+		  "sound/effects/electric_beam_lp.wav", 2, false },
 		{ 1618, "target_speaker", "sound_level2", "-1752 -1472 -16", "noise",
 		  "sound/movers/objects/crystalpods_level2.wav", "sound/movers/objects/crystalpods_level2.wav", 2, false },
 		{ 1651, "target_speaker", "extend_sound", "976 -1232 -16", "noise", "sound/movers/doors/door_medium_01.mp3",
@@ -1805,6 +1807,9 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 		const bool largeShield			 = classname != NULL && entities.Equal( *classname, "item_shield_lrg_instant" );
 		const bool			  bacta		 = classname != NULL && entities.Equal( *classname, "item_bacta" );
 		const bool			  sourceBeam = classname != NULL && entities.Equal( *classname, "fx_target_beam" );
+		const bool			  coreBeam	 = index == 76 && classname != NULL && pointName != NULL &&
+										   entities.Equal( *classname, "fx_runner" ) &&
+										   entities.Equal( *pointName, "info_beam_one" );
 		const bool refTag = classname != NULL && entities.Equal( *classname, "ref_tag" );
 		const entityString_t *pointName = entities.Find( index, "targetname" );
 		int					  tubeStage	 = 0;
@@ -1986,9 +1991,9 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 			 coreTroop == NULL && !rescueGuard && !boothPatrol && !boothOfficer && !labMiner && !coolantHurt &&
 			 !generatorHurt && !baseSecurityPanel && !baseSecurityOfficer && !emplaced && !ceilingTurret && !refTag &&
 			 !cameraTrackCorner && !lookPoint && !cockpitSpeaker && cinematicAudio == NULL && !sourceBeam &&
-			 !forceField && !smallShield && !largeShield && !bacta && !coolantSteam && !tubeBurst && tubeStage == 0 &&
-			 beamTrain == NULL && !mouseSpawner && !scriptedMover && !dangerBlock && !crystalMover && !crystalCutter &&
-			 !crystalPod && navGoalSize == 0 &&
+			 !coreBeam && !forceField && !smallShield && !largeShield && !bacta && !coolantSteam && !tubeBurst &&
+			 tubeStage == 0 && beamTrain == NULL && !mouseSpawner && !scriptedMover && !dangerBlock && !crystalMover &&
+			 !crystalCutter && !crystalPod && navGoalSize == 0 &&
 			 ( classname == NULL || !entities.Equal( *classname, "target_scriptrunner" ) ) ) {
 			continue;
 		}
@@ -3487,6 +3492,37 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 				++coolantSteamCount;
 			}
 			runners.entries.Append( runner );
+			continue;
+		}
+		if ( coreBeam ) {
+			const entityString_t *effect = entities.Find( index, "fxFile" );
+			float				  aim[ 3 ];
+			if ( flags != 1 || entities.Entity( index )->pairCount != 6 || runner.origin[ 0 ] != 4413 ||
+				 runner.origin[ 1 ] != 578 || runner.origin[ 2 ] != -608 || effect == NULL ||
+				 !entities.Equal( *effect, "env/beam" ) ||
+				 !MatchPostDeathDonorField( entities, index, "target", "info_beam" ) ||
+				 !MatchPostDeathDonorField( entities, 75, "classname", "info_notnull" ) ||
+				 !MatchPostDeathDonorField( entities, 75, "targetname", "info_beam" ) ||
+				 !entities.Vector( 75, "origin", aim, found ) || !found || aim[ 0 ] != 4413 || aim[ 1 ] != 578 ||
+				 aim[ 2 ] != -534 ) {
+				common->Warning( "q3Convert: invalid Post chamber core effect %d", index );
+				return false;
+			}
+			if ( fileSystem->ReadFile( "materials/q3convert/jkx_core_beam.mtr", NULL ) <= 0 ||
+				 fileSystem->ReadFile( "textures/q3convert/jkx_core_beam.jpg", NULL ) <= 0 ) {
+				common->Warning( "q3Convert: deferred Post chamber core effect (run jk2-post-core-beam)" );
+				continue;
+			}
+			// Retail FX_ORG2_FROM_TRACE extends the +Z aim to WORLD_SIZE, not the aim marker.
+			constexpr float ravenTraceRange = 131072.0f;
+			runner.coreBeam					= true;
+			runner.fixedBeam				= true;
+			runner.fixedBeamWait			= 200;
+			runner.fixedBeamEndpoint[ 0 ]	= runner.origin[ 0 ];
+			runner.fixedBeamEndpoint[ 1 ]	= runner.origin[ 1 ];
+			runner.fixedBeamEndpoint[ 2 ]	= runner.origin[ 2 ] + ravenTraceRange;
+			runners.entries.Append( runner );
+			++fixedBeamCount;
 			continue;
 		}
 		if ( sourceBeam ) {
@@ -9244,9 +9280,12 @@ static void WriteSourceAmbientGrid( const idCmdArgs &args, const bspView_t &bsp,
 	PublishSourceAmbientGrid( map, grid, ownership, plans, writerLimits, work, crc, sourceHash );
 }
 
-static void ExportFixedBeamAsset( const char *base ) {
-	const idStr image	 = "textures/q3convert/jkx_target_beam.jpg";
-	const idStr material = "materials/q3convert/jkx_target_beam.mtr";
+static void ExportFixedBeamAsset( const char *base, bool coreBeam = false ) {
+	const idStr image = coreBeam ? "textures/q3convert/jkx_core_beam.jpg" : "textures/q3convert/jkx_target_beam.jpg";
+	const idStr material =
+		coreBeam ? "materials/q3convert/jkx_core_beam.mtr" : "materials/q3convert/jkx_target_beam.mtr";
+	const char *shader		= coreBeam ? "jkx/target_beam/core" : "jkx/target_beam/red";
+	const char *retailImage = coreBeam ? "gfx/misc/whiteline2.jpg" : "gfx/effects/redline.jpg";
 	if ( fileSystem->ReadFile( image, NULL ) >= 0 || fileSystem->ReadFile( image + ".pending", NULL ) >= 0 ||
 		 fileSystem->ReadFile( material, NULL ) >= 0 || fileSystem->ReadFile( material + ".pending", NULL ) >= 0 ) {
 		common->Warning( "q3Convert: fixed beam asset output already exists" );
@@ -9255,21 +9294,21 @@ static void ExportFixedBeamAsset( const char *base ) {
 	assetSet_t			  assets;
 	assetReference_t	  source;
 	idList<unsigned char> bytes;
-	if ( !OpenSources( base, assets ) || !assets.Find( "gfx/effects/redline.jpg", source ) ||
+	if ( !OpenSources( base, assets ) || !assets.Find( retailImage, source ) ||
 		 !assets.Read( source, bytes, 1024u * 1024u ) || !PublishGeneratedFile( image, bytes.Ptr( ), bytes.Num( ) ) ) {
 		common->Warning( "q3Convert: cannot export retail fixed beam texture" );
 		return;
 	}
-	const char declaration[] = "jkx/target_beam/red\n{\ntranslucent\nnoShadows\ntwoSided\n"
-							   "{\nblend add\nmap textures/q3convert/jkx_target_beam.jpg\nclamp\n}\n}\n";
-	if ( !PublishGeneratedFile( material, declaration, sizeof( declaration ) - 1 ) ) {
+	const idStr declaration = va( "%s\n{\ntranslucent\nnoShadows\ntwoSided\n"
+								  "{\nblend add\nmap %s\nclamp\n%s}\n}\n",
+								  shader, image.c_str( ), coreBeam ? "colored\n" : "" );
+	if ( !PublishGeneratedFile( material, declaration.c_str( ), declaration.Length( ) ) ) {
 		fileSystem->RemoveFileChecked( image );
 		common->Warning( "q3Convert: cannot export native fixed beam material" );
 		return;
 	}
-	const idMaterial *verified = DeclManager_RegisterFile( material, DECL_MATERIAL )
-									 ? declManager->FindMaterial( "jkx/target_beam/red", false )
-									 : NULL;
+	const idMaterial *verified =
+		DeclManager_RegisterFile( material, DECL_MATERIAL ) ? declManager->FindMaterial( shader, false ) : NULL;
 	if ( verified == NULL || verified->TestMaterialFlag( MF_DEFAULTED ) ||
 		 idStr::Icmp( verified->GetFileName( ), material ) != 0 ) {
 		fileSystem->RemoveFileChecked( material );
@@ -9277,7 +9316,11 @@ static void ExportFixedBeamAsset( const char *base ) {
 		common->Warning( "q3Convert: native fixed beam material did not parse" );
 		return;
 	}
-	common->Printf( "q3Convert: exported native fixed beam using retail redline texture\n" );
+	if ( coreBeam ) {
+		common->Printf( "q3Convert: exported core beam using retail whiteLine2 texture\n" );
+	} else {
+		common->Printf( "q3Convert: exported native fixed beam using retail redline texture\n" );
+	}
 }
 
 static bool PublishBespinLightLayout( const char *inputStem, const char *outputStem, const char *hash,
@@ -10008,6 +10051,10 @@ void Convert_f( const idCmdArgs &args ) {
 		ExportJK2BaseMouse( args.Argv( 2 ) );
 		return;
 	}
+	if ( args.Argc( ) == 3 && idStr::Icmp( args.Argv( 1 ), "jk2-post-core-beam" ) == 0 ) {
+		ExportFixedBeamAsset( args.Argv( 2 ), true );
+		return;
+	}
 	if ( args.Argc( ) == 3 && idStr::Icmp( args.Argv( 1 ), "fixed-beam-assets" ) == 0 ) {
 		ExportFixedBeamAsset( args.Argv( 2 ) );
 		return;
@@ -10340,6 +10387,7 @@ void Convert_f( const idCmdArgs &args ) {
 		common->Printf( "q3Convert jk2-base-cutter-machine <retail base directory>\n" );
 		common->Printf( "q3Convert jk2-base-cinematic-crystal <retail base directory>\n" );
 		common->Printf( "q3Convert fixed-beam-assets <retail base directory>\n" );
+		common->Printf( "q3Convert jk2-post-core-beam <retail base directory>\n" );
 		common->Printf( "q3Convert jk2-base-ceiling-turret <retail base directory>\n" );
 		common->Printf( "q3Convert jk2-sentry-model <retail base directory>\n" );
 		common->Printf( "q3Convert jk2-sentry-sounds <retail base directory>\n" );
