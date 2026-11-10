@@ -434,8 +434,10 @@ friend class idAASFindAttackPosition;
 public:
 	CLASS_PROTOTYPE( idAI );
 
-							idAI();
-							~idAI();
+	bool TryJKXSaberMeleeParry( idActor &attacker );
+
+	idAI( );
+	~idAI( );
 
 	void					Save							( idSaveGame *savefile ) const;
 	void					Restore							( idRestoreGame *savefile );

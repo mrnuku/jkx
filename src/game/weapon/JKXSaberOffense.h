@@ -53,6 +53,9 @@ public:
 			if ( clearance.fraction == 1.0f ) {
 				strike_t strike = { owner, *this, damage };
 				TraceSaberSweep( base, tip, oldBase, oldTip, previous, strike );
+				if ( !IsActive( ) ) {
+					return;
+				}
 				oldBase	 = base;
 				oldTip	 = tip;
 				previous = true;
@@ -120,6 +123,11 @@ private:
 			idEntityPtr<idEntity> hit;
 			hit = target;
 			swing.hits.Append( hit );
+			if ( target->IsType( idAI::GetClassType( ) ) &&
+				 static_cast<idAI *>( target )->TryJKXSaberMeleeParry( owner ) ) {
+				swing.Cancel( );
+				return false;
+			}
 			target->Damage( &owner, &owner, ( tip - base ).ToNormal( ), damage, 1.0f, INVALID_JOINT );
 			return true;
 		}

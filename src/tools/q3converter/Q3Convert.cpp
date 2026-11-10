@@ -14180,7 +14180,7 @@ static void ExportJK2DirectionalSaber( const char *base ) {
 	}
 	// These are the retail fast-stance sequences in _humanoid/animation.cfg.
 	const char *const clips[]	 = { "BOTH_A1_BL_TR", "BOTH_A1_BR_TL", "BOTH_A1_TL_BR", "BOTH_A1_TR_BL",
-									 "BOTH_A1_T__B_", "BOTH_A1__L__R", "BOTH_A1__R__L" };
+									 "BOTH_A1_T__B_", "BOTH_A1__L__R", "BOTH_A1__R__L", "BOTH_P1_S1_T_" };
 	const char *const mesh		 = "models/players/kyle/model.glm";
 	const char *const skeleton	 = "models/players/_humanoid/_humanoid.gla";
 	idStr			  definition = "model jkx_kyle_saber_directional_model\n{\ninherit jkx_kyle_gameplay_model\n";
@@ -14199,7 +14199,7 @@ static void ExportJK2DirectionalSaber( const char *base ) {
 	}
 	definition += "}\n";
 	if ( success && PublishGeneratedFile( descriptor, definition.c_str( ), definition.Length( ) ) ) {
-		common->Printf( "q3Convert: exported seven authored JK2 fast directional saber clips\n" );
+		common->Printf( "q3Convert: exported seven authored JK2 fast directional saber clips and the top parry\n" );
 		return;
 	}
 	for ( int i = owned.Num( ) - 1; i >= 0; --i ) {

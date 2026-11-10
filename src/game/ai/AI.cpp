@@ -10,6 +10,7 @@ AI.cpp
 
 
 #include "../Game_local.h"
+#include "../weapon/JKXSaberSweep.h"
 
 #include "AI.h"
 #include "AI_Manager.h"
@@ -3601,6 +3602,30 @@ kickDir is specified in the monster's coordinate system, and gives the direction
 that the view kick and knockback should go
 =====================
 */
+bool idAI::TryJKXSaberMeleeParry( idActor &attacker ) {
+	if ( gameLocal.world == NULL || gameLocal.isMultiplayer || gameLocal.inCinematic || cinematic ||
+		 idStr::Icmp( gameLocal.world->spawnArgs.GetString( "jkx_title" ), "jk2" ) != 0 || health <= 0 || IsHidden( ) ||
+		 aifl.action || aifl.scripted || team == attacker.team || !spawnArgs.GetBool( "jkx_saber_equipped" ) ||
+		 !spawnArgs.GetBool( "jkx_saber_active" ) || gameLocal.time < spawnArgs.GetInt( "jkx_saber_stagger_until" ) ||
+		 animator.GetAnim( jkx::SABER_PARRY_ANIM ) == 0 ) {
+		return false;
+	}
+	idVec3 source = attacker.GetPhysics( )->GetOrigin( ) - GetPhysics( )->GetOrigin( );
+	source.z	  = 0.0f;
+	if ( source.Normalize( ) == 0.0f || !( viewAxis[ 0 ] * source > 0.2f ) ||
+		 !PlayJKXAnimation( jkx::SABER_PARRY_ANIM, true ) ) {
+		return false;
+	}
+	StartSound( "snd_saber_block", SND_CHANNEL_WEAPON, 0, false, NULL );
+	attacker.spawnArgs.SetInt( "jkx_saber_stagger_until", gameLocal.time + jkx::SABER_STAGGER_MSEC );
+	if ( cvarSystem->GetCVarBool( "developer" ) ) {
+		gameLocal.Printf( "JKX_SABER_PARRY %s %s %d %d\n", GetName( ), attacker.GetName( ),
+						  gameLocal.time + animator.AnimLength( animator.GetAnim( jkx::SABER_PARRY_ANIM ) ),
+						  attacker.spawnArgs.GetInt( "jkx_saber_stagger_until" ) );
+	}
+	return true;
+}
+
 void idAI::DirectDamage( const char *meleeDefName, idEntity *ent ) {
 	const idDict *meleeDef;
 	const char *p;
@@ -3609,6 +3634,10 @@ void idAI::DirectDamage( const char *meleeDefName, idEntity *ent ) {
 	meleeDef = gameLocal.FindEntityDefDict( meleeDefName, false );
 	if ( !meleeDef ) {
 		gameLocal.Error( "Unknown damage def '%s' on '%s'", meleeDefName, name.c_str() );
+	}
+
+	if ( meleeDef->GetBool( "jkx_saber_melee" ) && gameLocal.time < spawnArgs.GetInt( "jkx_saber_stagger_until" ) ) {
+		return;
 	}
 
 	if ( !ent->fl.takedamage ) {
@@ -3703,6 +3732,10 @@ bool idAI::AttackMelee ( const char *attackName, const idDict* meleeDict ) {
 	idEntity*				enemyEnt = enemy.ent;
 	const char*				p;
 	const idSoundShader*	shader;
+
+	if ( meleeDict->GetBool( "jkx_saber_melee" ) && gameLocal.time < spawnArgs.GetInt( "jkx_saber_stagger_until" ) ) {
+		return false;
+	}
 
 	if ( !enemyEnt ) {
 		p = meleeDict->GetString( "snd_miss" );

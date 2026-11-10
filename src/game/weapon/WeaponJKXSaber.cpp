@@ -175,7 +175,9 @@ stateResult_t rvWeaponJKXSaber::State_Idle( const stateParms_t &parms ) {
 		SetState( "Lower", 0 );
 		return SRESULT_DONE;
 	}
-	if ( wsfl.attack && gameLocal.time >= nextAttackTime && jkx::SaberOffenseSupported( OffenseRank( ) ) ) {
+	if ( wsfl.attack && gameLocal.time >= nextAttackTime && jkx::SaberOffenseSupported( OffenseRank( ) ) &&
+		 gameLocal.time >= owner->spawnArgs.GetInt( "jkx_saber_stagger_until" ) &&
+		 gameLocal.time >= owner->spawnArgs.GetInt( "jkx_saber_parry_until" ) ) {
 		SetState( "Fire", 0 );
 		return SRESULT_DONE;
 	}
@@ -250,5 +252,10 @@ stateResult_t rvWeaponJKXSaber::State_Fire( const stateParms_t &parms ) {
 		return SRESULT_DONE;
 	}
 	swing.Sample( *owner, rank, origin, axis, damage );
+	if ( !swing.IsActive( ) ) {
+		StopSwing( );
+		SetState( "Idle", 0 );
+		return SRESULT_DONE;
+	}
 	return SRESULT_WAIT;
 }
