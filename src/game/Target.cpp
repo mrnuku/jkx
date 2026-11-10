@@ -624,7 +624,8 @@ void idJKXHallTrailPulse::Event_Tick( ) {
 			return;
 		}
 		if ( spawnArgs.GetString( "fx_trail_pulse" )[ 0 ] != '\0' ) {
-			PlayEffect( "fx_trail_pulse", position, direction.ToMat3( ), false );
+			// Keep particles at this sample after the moving emitter reaches its next tick or hits a wall.
+			gameLocal.PlayEffect( spawnArgs, "fx_trail_pulse", position, direction.ToMat3( ) );
 		}
 		nextSample += interval;
 	}

@@ -55,6 +55,7 @@ PHASES = {
         ("jk2-post-fuel-smoke", "effects/q3convert/jkx_post_fuel_smoke.fx"),
         ("jk2-post-fuel-jets", "effects/q3convert/jkx_post_fuel_jet.fx"),
         ("jk2-post-hall-steam", "effects/q3convert/jkx_post_hall_steam.fx"),
+        ("jk2-post-hall-trail", "effects/q3convert/jkx_post_hall_trail.fx"),
         ("jk2-bacta", "def/jkx_bacta.def"),
         ("jk2-shield-pickups", "def/jkx_shield_pickups.def"),
         ("jk2-base-tripmine", "def/jkx_base_tripmine.def"),

@@ -2255,6 +2255,9 @@ bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, cons
 			out.Text( "\"\n" );
 			out.VectorKey( "origin", runner.origin );
 			out.VectorKey( "jkx_trail_aim", runner.walkwayTrailAim );
+			if ( runner.walkwayTrailVisual ) {
+				out.Text( "\"fx_trail_pulse\" \"effects/q3convert/jkx_post_hall_trail\"\n" );
+			}
 			if ( !out.Text( "}\n" ) ) {
 				return false;
 			}
