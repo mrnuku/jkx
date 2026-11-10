@@ -91,6 +91,93 @@ bool DecodeSunLight( const shaderView_t &source, int directive, const bspModel_t
 	return true;
 }
 
+bool BuildSkySurfaceFill( const surfaceMesh_t &mesh, const bspModel_t &world, float intensity, const float color[ 3 ],
+						  const bspSettings_t &limits, uint64_t &remainingWork, sunLight_t &out ) {
+	if ( !mesh.valid || mesh.sourceSurface < 0 || mesh.indices.Num( ) == 0 || mesh.indices.Num( ) % 3 != 0 ||
+		 uint64_t( mesh.indices.Num( ) ) > remainingWork || !( intensity > 0 && intensity <= FLT_MAX ) ) {
+		return false;
+	}
+	remainingWork -= uint64_t( mesh.indices.Num( ) );
+	double weighted[ 3 ] = { };
+	double largest[ 3 ]	 = { };
+	double totalArea	 = 0;
+	double largestArea	 = 0;
+	for ( int first = 0; first < mesh.indices.Num( ); first += 3 ) {
+		if ( limits.cancelled != NULL && limits.cancelled( limits.context ) ) {
+			return false;
+		}
+		for ( int corner = 0; corner < 3; ++corner ) {
+			const int index = mesh.indices[ first + corner ];
+			if ( index < 0 || index >= mesh.vertices.Num( ) ) {
+				return false;
+			}
+		}
+		const meshVertex_t &a = mesh.vertices[ mesh.indices[ first ] ];
+		const meshVertex_t &b = mesh.vertices[ mesh.indices[ first + 1 ] ];
+		const meshVertex_t &c = mesh.vertices[ mesh.indices[ first + 2 ] ];
+		double				ab[ 3 ];
+		double				ac[ 3 ];
+		for ( int axis = 0; axis < 3; ++axis ) {
+			ab[ axis ] = double( b.xyz[ axis ] ) - a.xyz[ axis ];
+			ac[ axis ] = double( c.xyz[ axis ] ) - a.xyz[ axis ];
+		}
+		const double normal[ 3 ] = { ac[ 1 ] * ab[ 2 ] - ac[ 2 ] * ab[ 1 ], ac[ 2 ] * ab[ 0 ] - ac[ 0 ] * ab[ 2 ],
+									 ac[ 0 ] * ab[ 1 ] - ac[ 1 ] * ab[ 0 ] };
+		const double area = sqrt( normal[ 0 ] * normal[ 0 ] + normal[ 1 ] * normal[ 1 ] + normal[ 2 ] * normal[ 2 ] );
+		if ( area <= 0.000002 ) {
+			continue;
+		}
+		double facing = 0;
+		for ( int axis = 0; axis < 3; ++axis ) {
+			facing += normal[ axis ] * ( double( a.normal[ axis ] ) + b.normal[ axis ] + c.normal[ axis ] );
+		}
+		const double sign = facing < 0 ? -1 : 1;
+		for ( int axis = 0; axis < 3; ++axis ) {
+			weighted[ axis ] += sign * normal[ axis ];
+			if ( area > largestArea ) {
+				largest[ axis ] = sign * normal[ axis ];
+			}
+		}
+		if ( area > largestArea ) {
+			largestArea = area;
+		}
+		totalArea += area;
+	}
+	sunLight_t light;
+	if ( !( totalArea > 0 && totalArea <= FLT_MAX ) || !WorldLightBounds( world, light.origin, light.radius ) ) {
+		return false;
+	}
+	const double weightedLength =
+		sqrt( weighted[ 0 ] * weighted[ 0 ] + weighted[ 1 ] * weighted[ 1 ] + weighted[ 2 ] * weighted[ 2 ] );
+	const bool	  balanced = weightedLength < totalArea * 0.01;
+	const double *normal   = balanced ? largest : weighted;
+	const double  length   = balanced ? largestArea : weightedLength;
+	light.sourceSkySurface = mesh.sourceSurface;
+	for ( int axis = 0; axis < 3; ++axis ) {
+		if ( !( color[ axis ] >= 0 && color[ axis ] <= 1 ) ) {
+			return false;
+		}
+		// The parallel Q4 light center points toward the sky, opposite to the receiver-facing normal.
+		light.direction[ axis ] = normal[ axis ] == 0 ? 0 : float( -normal[ axis ] / length );
+		light.color[ axis ]		= float( double( intensity ) * color[ axis ] / 510.0 );
+	}
+	out = light;
+	return true;
+}
+
+bool SameSkySurfaceFill( const sunLight_t &first, const sunLight_t &second ) {
+	if ( first.sourceSkySurface < 0 || second.sourceSkySurface < 0 ) {
+		return false;
+	}
+	for ( int axis = 0; axis < 3; ++axis ) {
+		if ( first.color[ axis ] != second.color[ axis ] ||
+			 fabsf( first.direction[ axis ] - second.direction[ axis ] ) > 0.00001f ) {
+			return false;
+		}
+	}
+	return true;
+}
+
 bool DecodeAmbientLight( const entityView_t &source, const bspModel_t &world, ambientLight_t &out ) {
 	out = ambientLight_t( );
 	if ( !source.IsValid( ) || source.Count( ) == 0 ) {

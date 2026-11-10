@@ -14,7 +14,10 @@ struct ambientLight_t {
 
 bool DecodeAmbientLight( const entityView_t &source, const bspModel_t &world, ambientLight_t &out );
 
+struct surfaceMesh_t;
+
 struct sunLight_t {
+	int	  sourceSkySurface = -1;
 	float origin[ 3 ];
 	float radius[ 3 ];
 	float color[ 3 ];
@@ -22,6 +25,10 @@ struct sunLight_t {
 };
 
 bool DecodeSunLight( const shaderView_t &source, int directive, const bspModel_t &world, sunLight_t &out );
+bool BuildSkySurfaceFill( const surfaceMesh_t &mesh, const bspModel_t &world, float intensity, const float color[ 3 ],
+						  const bspSettings_t &limits, uint64_t &remainingWork, sunLight_t &out );
+bool SameSkySurfaceFill( const sunLight_t &first, const sunLight_t &second );
+
 
 struct lightRaySettings_t {
 	double spacing		  = 8;

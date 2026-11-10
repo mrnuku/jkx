@@ -2211,11 +2211,13 @@ bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, cons
 			return false;
 		}
 		const sunLight_t &sun = settings.suns[ i ];
-		out.Text( "{\n\"classname\" \"light\"\n\"name\" \"q3_sun_" );
-		out.Integer( i );
+		const bool		  skyFill = sun.sourceSkySurface >= 0;
+		out.Text( "{\n\"classname\" \"light\"\n\"name\" \"" );
+		out.Text( skyFill ? "q3_sky_fill_" : "q3_sun_" );
+		out.Integer( skyFill ? sun.sourceSkySurface : i );
 		out.Text( "\"\n\"parallel\" \"1\"\n\"texture\" \"" );
 		out.Text( settings.materialPrefix );
-		out.Text( "/sun\"\n" );
+		out.Text( skyFill ? "/jkx_surface_light_sky\"\n" : "/sun\"\n" );
 		out.VectorKey( "origin", sun.origin );
 		out.VectorKey( "light_radius", sun.radius );
 		out.VectorKey( "light_center", sun.direction );
@@ -2442,9 +2444,25 @@ bool WriteCollisionMaterials( idFile &file, const mapSettings_t &settings, mapRe
 		out.Text( "/spot/jkx_sublight_fit\n{\nlightFalloffImage _noFalloff\n"
 				  "{\nmap gfx/lights/squarelight1.tga\ncolored\nzeroClamp\n}\n}\n" );
 	}
-	if ( settings.sunCount > 0 ) {
+	bool explicitSun = false;
+	bool skyFill	 = false;
+	for ( int i = 0; i < settings.sunCount; ++i ) {
+		if ( !Poll( settings, report ) ) {
+			return false;
+		}
+		explicitSun |= settings.suns[ i ].sourceSkySurface < 0;
+		skyFill |= settings.suns[ i ].sourceSkySurface >= 0;
+	}
+	const char constantLight[] = "\n{\nlightFalloffImage _white\n{\nmap _white\ncolored\n}\n}\n";
+	if ( explicitSun ) {
 		out.Text( settings.materialPrefix );
-		out.Text( "/sun\n{\nlightFalloffImage _white\n{\nmap _white\ncolored\n}\n}\n" );
+		out.Text( "/sun" );
+		out.Text( constantLight );
+	}
+	if ( skyFill ) {
+		out.Text( settings.materialPrefix );
+		out.Text( "/jkx_surface_light_sky" );
+		out.Text( constantLight );
 	}
 	if ( settings.ambient != NULL && settings.ambient->present ) {
 		out.Text( settings.materialPrefix );
