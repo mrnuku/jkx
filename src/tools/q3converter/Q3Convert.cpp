@@ -1960,7 +1960,7 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 		}
 		if ( baseTripMine ) {
 			if ( fileSystem->ReadFile( "def/jkx_base_tripmine.def", NULL ) <= 0 ||
-				 fileSystem->ReadFile( "models/q3convert/jkx_base_tripmine.md5mesh", NULL ) <= 0 || flags != 0 ||
+				 fileSystem->ReadFile( "models/q3convert/jkx_base_tripmine.lwo", NULL ) <= 0 || flags != 0 ||
 				 runner.delay != 2.0f || runner.wait != 0 || entities.Entity( index )->pairCount != 6 ||
 				 runner.origin[ 0 ] != -2884 || runner.origin[ 1 ] != -2284 || runner.origin[ 2 ] != -36 ||
 				 !entities.Scalar( index, "angle", runner.actorYaw, found ) || !found || runner.actorYaw != 360.0f ) {
@@ -6137,12 +6137,79 @@ static bool ReadSkeletalAttachment( const glmView_t &mesh, const glaView_t &skel
 	return false;
 }
 
+// A rigid GLM uses Raven's identity skeleton. Export its original bind pose
+// for native entities which do not own an animator.
+static bool WriteRigidGlm( idFile &file, const glmView_t &mesh, const char *const *materials ) {
+	if ( mesh.BoneCount( ) != 1 || materials == NULL ) {
+		return false;
+	}
+	idList<surfaceMesh_t> meshes;
+	idList<const char *>  names;
+	bspSettings_t		  limits;
+	uint64_t			  memory = 0;
+	for ( int i = 0; i < mesh.SurfaceCount( ); ++i ) {
+		if ( materials[ i ] == NULL ) {
+			continue;
+		}
+		glmSurface_t surface;
+		if ( !mesh.ReadSurface( i, surface ) ) {
+			return false;
+		}
+		const uint64_t indices = uint64_t( surface.triangles ) * 3;
+		memory +=
+			sizeof( surfaceMesh_t ) + uint64_t( surface.vertices ) * sizeof( meshVertex_t ) + indices * sizeof( int );
+		if ( memory > limits.memoryLimit || indices > idMath::INT_MAX ) {
+			return false;
+		}
+		surfaceMesh_t &output = meshes.Alloc( );
+		output.vertices.SetNum( surface.vertices );
+		output.indices.SetNum( static_cast<int>( indices ) );
+		for ( int j = 0; j < surface.vertices; ++j ) {
+			glmVertex_t source;
+			if ( !mesh.ReadVertex( i, j, source ) ) {
+				return false;
+			}
+			meshVertex_t &vertex = output.vertices[ j ];
+			vertex				 = meshVertex_t( );
+			vertex.xyz[ 0 ]		 = -source.position[ 1 ];
+			vertex.xyz[ 1 ]		 = source.position[ 0 ];
+			vertex.xyz[ 2 ]		 = source.position[ 2 ];
+			vertex.normal[ 0 ]	 = -source.normal[ 1 ];
+			vertex.normal[ 1 ]	 = source.normal[ 0 ];
+			vertex.normal[ 2 ]	 = source.normal[ 2 ];
+			vertex.st[ 0 ]		 = source.uv[ 0 ];
+			vertex.st[ 1 ]		 = source.uv[ 1 ];
+			for ( int channel = 0; channel < 4; ++channel ) {
+				vertex.color[ 0 ][ channel ] = 1.0f;
+			}
+		}
+		for ( int j = 0; j < surface.triangles; ++j ) {
+			uint32_t triangle[ 3 ];
+			if ( !mesh.ReadTriangle( i, j, triangle ) ) {
+				return false;
+			}
+			for ( int k = 0; k < 3; ++k ) {
+				output.indices[ j * 3 + k ] = static_cast<int>( triangle[ k ] );
+			}
+		}
+		output.renderable = true;
+		output.valid	  = true;
+		names.Append( materials[ i ] );
+	}
+	lwoSettings_t settings;
+	settings.geometry.limits   = limits;
+	settings.materialNames	   = names.Ptr( );
+	settings.materialNameCount = names.Num( );
+	lwoReport_t report;
+	return WriteLwoStaticMeshes( meshes, file, settings, report );
+}
+
 // A NULL stem requests read-only tag inspection using the same input checks.
 static void ExportSkeletal( const char *base, const char *meshMember, const char *skeletonMember, const char *stem,
 							const int *clip = NULL, const char *clipName = NULL, const char *skinMember = NULL,
 							float rootSpeed = 0.0f, bool actorFill = false, idList<idStr> *bundle = NULL,
 							skeletalAttachment_t *attachment = NULL, const char *hiddenSurface = NULL,
-							const char *entityModeShader = NULL, int attachmentCount = 1 ) {
+							const char *entityModeShader = NULL, int attachmentCount = 1, bool rigidModel = false ) {
 	if ( stem != NULL && !idGameDirPolicy::IsPortableSegment( stem ) ) {
 		common->Warning( "q3Convert: invalid skeletal output stem" );
 		return;
@@ -6154,6 +6221,10 @@ static void ExportSkeletal( const char *base, const char *meshMember, const char
 	idList<unsigned char> skeletonBytes;
 	const int			  maximumInput = 64 * 1024 * 1024;
 	const bool			  useDefault   = idStr::Cmp( skeletonMember, "*default" ) == 0;
+	if ( rigidModel && ( !useDefault || clip != NULL || clipName != NULL ) ) {
+		common->Warning( "q3Convert: a rigid GLM requires the default skeleton and no clip" );
+		return;
+	}
 	if ( useDefault && clipName != NULL ) {
 		common->Warning( "q3Convert: the built-in GLM skeleton has no named animation clips" );
 		return;
@@ -6217,7 +6288,8 @@ static void ExportSkeletal( const char *base, const char *meshMember, const char
 		common->Printf( "q3Convert: Raven clip %s: first %d, count %d, loop %d, source rate %d\n", clipName,
 						authored.first, authored.count, authored.loopFrames, authored.frameRate );
 	}
-	const idStr output	= idStr( "models/q3convert/" ) + stem + ( clip != NULL ? ".md5anim" : ".md5mesh" );
+	const idStr output =
+		idStr( "models/q3convert/" ) + stem + ( rigidModel ? ".lwo" : ( clip != NULL ? ".md5anim" : ".md5mesh" ) );
 	const idStr pending = output + ".pending";
 	if ( fileSystem->ReadFile( output, NULL ) >= 0 || fileSystem->ReadFile( pending, NULL ) >= 0 ) {
 		common->Warning( "q3Convert: skeletal output already exists: %s", output.c_str( ) );
@@ -6233,11 +6305,17 @@ static void ExportSkeletal( const char *base, const char *meshMember, const char
 	bool	   written = false;
 	if ( bound ) {
 		idFileLocal file( fileSystem->OpenFileWrite( pending ) );
-		written = static_cast<idFile *>( file ) != NULL &&
-				  ( clip != NULL ? WriteMd5Anim( *file, mesh, skeleton, clip[ 0 ], clip[ 1 ], clip[ 2 ],
-												 bspSettings_t( ), rootSpeed )
-								 : WriteMd5Mesh( *file, mesh, skeleton, bspSettings_t( ), materials.Ptr( ) ) ) &&
-				  file->Sync( );
+		if ( static_cast<idFile *>( file ) != NULL ) {
+			if ( rigidModel ) {
+				written = WriteRigidGlm( *file, mesh, materials.Ptr( ) );
+			} else if ( clip != NULL ) {
+				written =
+					WriteMd5Anim( *file, mesh, skeleton, clip[ 0 ], clip[ 1 ], clip[ 2 ], bspSettings_t( ), rootSpeed );
+			} else {
+				written = WriteMd5Mesh( *file, mesh, skeleton, bspSettings_t( ), materials.Ptr( ) );
+			}
+			written = written && file->Sync( );
+		}
 	}
 	if ( !written || !fileSystem->PromoteFile( pending, output ) ) {
 		if ( bound ) {
@@ -6246,7 +6324,7 @@ static void ExportSkeletal( const char *base, const char *meshMember, const char
 		for ( int i = 0; i < owned.Num( ); ++i ) {
 			fileSystem->RemoveFileChecked( owned[ i ] );
 		}
-		common->Warning( "q3Convert: MD5 export failed" );
+		common->Warning( "q3Convert: skeletal model export failed" );
 		return;
 	}
 	if ( bundle != NULL ) {
@@ -6255,7 +6333,9 @@ static void ExportSkeletal( const char *base, const char *meshMember, const char
 		}
 		bundle->Append( output );
 	}
-	if ( clip != NULL ) {
+	if ( rigidModel ) {
+		common->Printf( "q3Convert: wrote rigid GLM as native LWO %s\n", output.c_str( ) );
+	} else if ( clip != NULL ) {
 		common->Printf( "q3Convert: wrote native MD5 animation %s (%d frames at %d fps)\n", output.c_str( ), clip[ 1 ],
 						( clip[ 2 ] < 0 ? -clip[ 2 ] : clip[ 2 ] ) );
 	} else if ( skinMember != NULL && strcmp( skinMember, "-" ) == 0 ) {
@@ -7090,7 +7170,7 @@ static void ExportJK2BaseTripMine( const char *base ) {
 	}
 	idList<idStr> owned;
 	ExportSkeletal( base, "models/weapons2/laser_trap/laser_trap_w.glm", "*default", "jkx_base_tripmine", NULL, NULL,
-					"-", 0.0f, false, &owned );
+					"-", 0.0f, false, &owned, NULL, NULL, NULL, 1, true );
 	bool			  success		 = owned.Num( ) != 0;
 	const char *const sourceSounds[] = { "sound/weapons/laser_trap/warning.mp3",
 										 "sound/weapons/laser_trap/hum_loop.wav", "sound/weapons/thermal/explode.mp3" };
@@ -7144,7 +7224,7 @@ static void ExportJK2BaseTripMine( const char *base ) {
 						  "sound \"explosion\"\n{\nsoundShader \"sound/q3convert/jkx_base_tripmine_explode\"\n}\n}\n";
 	const char definitions[] =
 		"entityDef jkx_base_tripmine\n{\n\"inherit\" \"jkx_tripmine\"\n"
-		"\"model\" \"models/q3convert/jkx_base_tripmine.md5mesh\"\n"
+		"\"model\" \"models/q3convert/jkx_base_tripmine.lwo\"\n"
 		"\"beamShader\" \"jkx/tripmine/beam\"\n\"fx_explode\" \"effects/q3convert/jkx_base_tripmine\"\n"
 		"\"snd_arm\" \"sound/q3convert/jkx_base_tripmine_arm\"\n"
 		"\"snd_hum\" \"sound/q3convert/jkx_base_tripmine_hum\"\n}\n";
