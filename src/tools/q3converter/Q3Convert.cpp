@@ -1745,9 +1745,16 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 			entities.Find( index, "model2" ) == NULL && entities.Find( index, "usescript" ) == NULL &&
 			entities.Find( index, "endframe" ) == NULL;
 		const int navGoalSize = classname != NULL ? NavGoalSize( entities, *classname ) : 0;
-		const bool			  cinematic2Actor	 = index == 1283 || index == 1291 || index == 1296 || index == 1298 ||
-												   index == 1347 || index == 1348 || index == 1683;
-		const bool			  cinematic3Actor	 = index == 1472 || index == 1473 || index == 1702;
+		const bool cinematic2Actor =
+			classname != NULL &&
+			( ( index == 1283 && entities.Equal( *classname, "NPC_Kyle" ) ) ||
+			  ( index == 1298 && entities.Equal( *classname, "NPC_Galak" ) ) ||
+			  ( ( index == 1291 || index == 1296 || index == 1347 || index == 1348 || index == 1683 ) &&
+				entities.Equal( *classname, "NPC_Imperial" ) ) );
+		const bool cinematic3Actor =
+			classname != NULL && ( ( index == 1472 && entities.Equal( *classname, "NPC_Kyle" ) ) ||
+								   ( index == 1473 && entities.Equal( *classname, "NPC_Jan" ) ) ||
+								   ( index == 1702 && entities.Equal( *classname, "NPC_MonMothma" ) ) );
 		const bool jan		   = classname != NULL && entities.Equal( *classname, "NPC_Jan" );
 		const bool			  kyle		  = classname != NULL && entities.Equal( *classname, "NPC_Kyle" );
 		const entityString_t *npcTarget	  = ( jan || kyle ) ? entities.Find( index, "NPC_targetname" ) : NULL;
@@ -2623,11 +2630,7 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 		}
 		if ( cinematic2Actor ) {
 			const bool	kyleActor	  = index == 1283;
-			const bool	galakActor	  = index == 1298;
-			const char *expectedClass = kyleActor ? "NPC_Kyle" : ( galakActor ? "NPC_Galak" : "NPC_Imperial" );
-			if ( classname == NULL || !entities.Equal( *classname, expectedClass ) ) {
-				continue;
-			}
+			const bool			  galakActor	= index == 1298;
 			const char			 *alias		 = kyleActor	   ? "cinematic2_kyle"
 											   : galakActor	   ? "cinematic_galak"
 											   : index == 1347 ? "cinematic_officer1"
@@ -2711,10 +2714,6 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 		if ( cinematic3Actor ) {
 			const bool	kyleActor	= index == 1472;
 			const bool	janActor	= index == 1473;
-			const char *sourceClass = kyleActor ? "NPC_Kyle" : ( janActor ? "NPC_Jan" : "NPC_MonMothma" );
-			if ( classname == NULL || !entities.Equal( *classname, sourceClass ) ) {
-				continue;
-			}
 			const char *alias =
 				kyleActor ? "cinematic3_kyle" : ( janActor ? "cinematic3_jan" : "cinematic3_mon_mothma" );
 			const int sourceFlags = 32 | 64 | 128; // CINEMATIC, NOTSOLID, STARTINSOLID.

@@ -3150,7 +3150,11 @@ and a packed source-grid writer remain open.
   routing and keeps the brushes non-solid to the player. Raven's direct
   NPC bot-clip traces remain a separate parity gap. A sealed Release
   fixture verified that the route starts open, closes on toggle and
-  reopens on removal. Jan's self-targeted
+  reopens on removal. A retail export exposed a cinematic actor
+  classification that consumed Post brush 1702 by entity number.
+  Both cinematic actor groups now require their source class before
+  claiming an entity. The corrected seven-brush export still needs
+  validation. Jan's self-targeted
   goal now stops the current movement and completes immediately. A
   regular waypoint keeps precedence, and checking the self goal later
   leaves any newer move intact. A Release movement fixture verified
@@ -3170,7 +3174,9 @@ and a packed source-grid writer remain open.
   `troop_death1` alias for scripted death. The retail entity lump has
   no receiver for the two pursuers' `jan_st_counter` death target.
   Release translated all six instructions in each of the two retail
-  spawn callbacks. Gameplay qualification for the rescue remains open.
+  spawn callbacks. A sealed gameplay fixture verified enemy locking,
+  unlock, `NOTARGET`, retargeting and one death callback when a spawned
+  actor was killed twice by its alias. The retail rescue remains open.
   The probe invoked the clip directly without running the lift dialogue.
   The warehouse spawn target now exports source guards 325, 814 and 815
   as one-shot native spawners. Guards 814 and 815 retain their authored
