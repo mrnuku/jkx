@@ -18,6 +18,11 @@ Converted guards can play their retail battle, pain, and death cues. An
 isolated guard encounter verified all three, using sound converted from the
 installed game.
 
+An optional Stun Baton loadout supports both fire inputs, with the retail
+strike damage and reach. Its fixture verified that walls block the strike and
+that it uses no ammo. The Force presentation fixture verified the Lightning
+cue and beam lifetime and the Heal cue.
+
 The developer overlap diagnostics can capture desktop OpenGL receiver and
 stencil work separately. A matched 25-light fixture verified that disabling
 stencil shadows eliminated the measured stencil work while receiver counts

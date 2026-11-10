@@ -1867,14 +1867,14 @@ and a packed source-grid writer remain open.
   and `da68f9640` is absent from the native converter. Review its scope against
   the later switch to in-map area isolation before counting it as remaining work.
   The source audit identified 23 independently reviewable port and test stages,
-  of which at least 12 remain. Count each stage once even where it spans several
+  of which at least 11 remain. Count each stage once even where it spans several
   source commits.
   This minimum excludes campaign route verification and the prefab scope review.
 
   | Area | Remaining stages and historical anchors |
   | --- | --- |
   | Converter and assets (7) | Generic placed-model retail qualification (`bc09aac19`), racks and cargo (`4cdfed6cb`, `763781fd9`), remaining arsenal (`1b7f5a605`, `77e84fe99`), combat voices and footsteps (`410e267ad`, `763781fd9`), facial animation (`ce676b060`), interrogator (`78d04b5e1`), probe droid (`216c1871e`). |
-  | SDK gameplay (4) | Give categories (`00808a711`), ragdoll handoff and impulses (`7df8ad23e`, `494f4804c`), saber combat beyond the current basic port (`58a776c8e`), Force presentation (`f692f1704`). |
+  | SDK gameplay (3) | Give categories (`00808a711`), ragdoll handoff and impulses (`7df8ad23e`, `494f4804c`), saber combat beyond the current basic port (`58a776c8e`). |
   | Lighting tools and tests (1) | External overlap timing (`c18ea1ef3`). Native OpenGL counters (`9be9fd497`) passed the matched Artus fixture. |
 
   The dynamic-score port from `4d884ee7e` passed a muted runtime fixture.
@@ -1908,6 +1908,16 @@ and a packed source-grid writer remain open.
   five usable bacta canisters also passed. The historical seven-pool test
   still requires the rest of the arsenal. The timing fixture for `66ae84cf6`
   passed the restored saber damage-window boundaries.
+  The Stun Baton runtime fixture for `3f5cc1fa9` passed. Both fire inputs dealt
+  20 damage up close. Out-of-range and wall-blocked targets took no damage,
+  and the blaster ammo reserve stayed fixed. Campaign acquisition remains open.
+  The Force presentation port from `f692f1704` exported eight retail cues
+  and the original Lightning texture. An isolated runtime fixture verified
+  denied Lightning spent no energy and created no cue or beam. Accepted
+  Lightning played one cue and registered one native beam, release freed it,
+  and Heal played its cue and restored health. The receipts cover engine
+  sound playback and renderer registration. Final pixels and audibility were
+  outside this check.
 
   The cross-map receiver overlap audit from `85d98d4fe` landed in `c0e88a29a`.
   Four offline tests passed. The loose Artus controls and a loose Kejim Post
