@@ -2474,6 +2474,25 @@ void RB_InvalidateTemporalDepthStamp( idRenderTexture *target );
 void RB_StampTemporalDepthResolved( idRenderTexture *target,
 	int frameNumber, unsigned int historyGeneration );
 
+enum rbPipelineScope_t {
+	RB_PIPELINE_FRAME,
+	RB_PIPELINE_RECEIVER,
+	RB_PIPELINE_STENCIL,
+	RB_PIPELINE_SCOPE_COUNT
+};
+
+class rbPipelineScopeGuard_t {
+public:
+	explicit rbPipelineScopeGuard_t( rbPipelineScope_t scope );
+	~rbPipelineScopeGuard_t( );
+	rbPipelineScopeGuard_t( const rbPipelineScopeGuard_t & )			= delete;
+	rbPipelineScopeGuard_t &operator=( const rbPipelineScopeGuard_t & ) = delete;
+
+private:
+	bool active;
+};
+
+void RB_ShutdownPipelineStats( );
 void RB_ExecuteBackEndCommands( const emptyCommand_t *cmds );
 
 
