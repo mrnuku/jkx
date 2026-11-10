@@ -1570,6 +1570,29 @@ bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, cons
 			}
 			continue;
 		}
+		if ( runner.floorStation != MAP_FLOOR_STATION_NONE ) {
+			const bool shield = runner.floorStation == MAP_FLOOR_STATION_SHIELD;
+			out.Text( "{\n\"classname\" \"" );
+			out.Text( shield ? "jkx_floor_station_shield" : "jkx_floor_station_ammo" );
+			out.Text( "\"\n\"name\" \"q3_floor_station_" );
+			out.Integer( runner.sourceEntity );
+			out.Text( "\"\n\"q3_source_entity\" \"" );
+			out.Integer( runner.sourceEntity );
+			out.Text( "\"\n\"jkx_source_class\" \"" );
+			out.Text( shield ? "misc_shield_floor_unit" : "misc_ammo_floor_unit" );
+			out.Text( "\"\n\"jkx_station_count\" \"" );
+			out.Integer( runner.floorStationCharge );
+			out.Text( "\"\n\"jkx_spawnflags\" \"" );
+			out.Integer( runner.floorStationFlags );
+			out.Text( "\"\n\"angle\" \"" );
+			out.Scalar( runner.actorYaw );
+			out.Text( "\"\n" );
+			out.VectorKey( "origin", runner.origin );
+			if ( !out.Text( "}\n" ) ) {
+				return false;
+			}
+			continue;
+		}
 		if ( runner.pickupKind != MAP_PICKUP_NONE ) {
 			const bool bacta = runner.pickupKind == MAP_PICKUP_BACTA;
 			out.Text( "{\n\"classname\" \"" );

@@ -181,3 +181,7 @@ entityDef damage_jkx_fall {
 	"knockback" "0"
 	"push" "0"
 }
+
+entityDef jkx_floor_station {
+	"spawnclass" "idJKXFloorStation"
+}

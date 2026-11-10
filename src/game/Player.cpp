@@ -3631,6 +3631,8 @@ void idPlayer::SavePersistantInfo( void ) {
 		playerInfo.SetInt( "jkx_force_lightning_level", spawnArgs.GetInt( "jkx_force_lightning_level" ) );
 		playerInfo.SetInt( "jkx_saber_offense", spawnArgs.GetInt( "jkx_saber_offense" ) );
 		playerInfo.SetInt( "jkx_force_energy", JK2ForceEnergy( spawnArgs ) );
+		playerInfo.SetInt( "jkx_ammo_powercell", spawnArgs.GetInt( "jkx_ammo_powercell" ) );
+		playerInfo.SetInt( "jkx_ammo_metal_bolts", spawnArgs.GetInt( "jkx_ammo_metal_bolts" ) );
 	}
 }
 
@@ -7637,15 +7639,22 @@ void idPlayer::UpdateWeapon( void ) {
 	}
 
 	idEntity *focused = focusEnt.GetEntity( );
-	if ( ( usercmd.buttons & BUTTON_USE ) && !( oldButtons & BUTTON_USE ) && !g_dragEntity.GetInteger( ) &&
-		 IsJK2ForceWorld( ) ) {
+	const bool usePressed = ( oldButtons & BUTTON_USE ) == 0;
+	if ( ( usercmd.buttons & BUTTON_USE ) && !g_dragEntity.GetInteger( ) && IsJK2ForceWorld( ) ) {
 		if ( !gameLocal.inCinematic ) {
 			trace_t		 trace;
 			const idVec3 start = GetEyePosition( );
 			gameLocal.TracePoint( this, trace, start, start + viewAngles.ToForward( ) * 64.0f, MASK_SHOT_BOUNDINGBOX,
 								  this );
 			idEntity *hit = trace.fraction < 1.0f ? gameLocal.entities[ trace.c.entityNum ] : NULL;
-			if ( hit != NULL && hit->IsType( idAI::Type ) && hit->health > 0 && !hit->IsHidden( ) &&
+			if ( hit != NULL && hit->spawnArgs.GetBool( "jkx_floor_station" ) && !GuiActive( ) &&
+				 privateCameraView == NULL && gameLocal.GetCamera( ) == NULL ) {
+				hit->ProcessEvent( &EV_Activate, this );
+				if ( usePressed ) {
+					return;
+				}
+			}
+			if ( usePressed && hit != NULL && hit->IsType( idAI::Type ) && hit->health > 0 && !hit->IsHidden( ) &&
 				 hit->spawnArgs.GetBool( "jkx_actor_player_usable" ) &&
 				 ( hit->spawnArgs.GetBool( "jkx_actor_native_use" ) ||
 				   hit->spawnArgs.GetString( "jkx_actor_use_function" )[ 0 ] != '\0' ) ) {
@@ -7653,7 +7662,8 @@ void idPlayer::UpdateWeapon( void ) {
 				return;
 			}
 		}
-		if ( ( focusType == FOCUS_VEHICLE || focusType == FOCUS_USABLE_VEHICLE || focusType == FOCUS_USABLE ) &&
+		if ( usePressed &&
+			 ( focusType == FOCUS_VEHICLE || focusType == FOCUS_USABLE_VEHICLE || focusType == FOCUS_USABLE ) &&
 			 focused != NULL &&
 			 ( focused->IsType( rvJKXEmplaced::Type ) ||
 			   focused->spawnArgs.GetString( "jkx_security_key" )[ 0 ] != '\0' ||

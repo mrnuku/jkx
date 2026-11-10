@@ -70,7 +70,16 @@ enum mapPickupKind_t {
 	MAP_PICKUP_BACTA
 };
 
+enum mapFloorStationKind_t {
+	MAP_FLOOR_STATION_NONE,
+	MAP_FLOOR_STATION_SHIELD,
+	MAP_FLOOR_STATION_AMMO
+};
+
 struct mapScriptRunner_t {
+	mapFloorStationKind_t floorStation;
+	int					  floorStationCharge;
+	int					  floorStationFlags;
 	int	  sourceEntity;
 	float origin[ 3 ];
 	char  targetName[ 128 ];

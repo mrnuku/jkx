@@ -2095,6 +2095,11 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 	int					  baseSecurityCount		 = 0;
 	int					  shieldPickupCount				  = 0;
 	int					  bactaPickupCount				  = 0;
+	int					  floorStationCount				  = 0;
+	const bool haveFloorStations = fileSystem->ReadFile( "def/jkx_floor_stations.def", NULL ) > 0 &&
+								   fileSystem->ReadFile( "sound/q3convert_jkx_floor_stations.sndshd", NULL ) > 0 &&
+								   fileSystem->ReadFile( "models/q3convert/jkx_floor_station_shield.lwo", NULL ) > 0 &&
+								   fileSystem->ReadFile( "models/q3convert/jkx_floor_station_ammo.lwo", NULL ) > 0;
 	const bool			  haveBactaBundle				  = fileSystem->ReadFile( "def/jkx_bacta.def", NULL ) > 0;
 	const bool			  haveShieldBundle		 = fileSystem->ReadFile( "def/jkx_shield_pickups.def", NULL ) > 0;
 	bool				  haveBaseTripMine		 = false;
@@ -2173,6 +2178,9 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 		const bool smallShield			 = classname != NULL && entities.Equal( *classname, "item_shield_sm_instant" );
 		const bool largeShield			 = classname != NULL && entities.Equal( *classname, "item_shield_lrg_instant" );
 		const bool			  bacta		 = classname != NULL && entities.Equal( *classname, "item_bacta" );
+		const bool shieldStation		 = classname != NULL && entities.Equal( *classname, "misc_shield_floor_unit" );
+		const bool ammoStation			 = classname != NULL && entities.Equal( *classname, "misc_ammo_floor_unit" );
+		const bool floorStation			 = shieldStation || ammoStation;
 		const entityString_t *pointName = entities.Find( index, "targetname" );
 		const bool			  sourceBeam = classname != NULL && entities.Equal( *classname, "fx_target_beam" );
 		const bool			  walkwayTrail = index == 1770 && classname != NULL && pointName != NULL &&
@@ -2388,9 +2396,10 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 			 !coolantHurt && !generatorHurt && !walkwayHurt && !baseSecurityPanel && !baseSecurityOfficer &&
 			 !emplaced && !ceilingTurret && !refTag && !cameraTrackCorner && !lookPoint && !cockpitSpeaker &&
 			 cinematicAudio == NULL && !sourceBeam && !coreBeam && !walkwayTrail && !forceField && !smallShield &&
-			 !largeShield && !bacta && !coolantSteam && hallSteam == NULL && fuelPulse == NULL && fuelSmoke == NULL &&
-			 !tubeBurst && walkwayExplosion == NULL && tubeStage == 0 && beamTrain == NULL && !mouseSpawner && !gonk &&
-			 !scriptedMover && !dangerBlock && !crystalMover && !crystalCutter && !crystalPod && navGoalSize == 0 &&
+			 !largeShield && !bacta && !floorStation && !coolantSteam && hallSteam == NULL && fuelPulse == NULL &&
+			 fuelSmoke == NULL && !tubeBurst && walkwayExplosion == NULL && tubeStage == 0 && beamTrain == NULL &&
+			 !mouseSpawner && !gonk && !scriptedMover && !dangerBlock && !crystalMover && !crystalCutter &&
+			 !crystalPod && navGoalSize == 0 &&
 			 ( classname == NULL || !entities.Equal( *classname, "target_scriptrunner" ) ) ) {
 			continue;
 		}
@@ -2399,7 +2408,7 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 		}
 		mapScriptRunner_t runner = { };
 		runner.sourceEntity		 = index;
-		float count				 = emplaced ? 999 : ( counter ? 2 : 1 );
+		float count				 = emplaced ? 999 : ( floorStation ? 0 : ( counter ? 2 : 1 ) );
 		float flags				 = 0;
 		bool  found;
 		char  callback[ 512 ];
@@ -2411,9 +2420,9 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 			 !entities.Scalar( index, "count", count, found ) ||
 			 !entities.Scalar( index, "spawnflags", flags, found ) ||
 			 !entities.Scalar( index, "delay", runner.delay, found ) ||
-			 !entities.Scalar( index, "wait", runner.wait, found ) || count < ( emplaced ? 0 : -1 ) ||
-			 count > ( emplaced ? 1000000 : 65536 ) || flags < 0 || flags > 65535 || count != float( int( count ) ) ||
-			 flags != float( int( flags ) ) || runner.delay < 0 ||
+			 !entities.Scalar( index, "wait", runner.wait, found ) || count < ( emplaced || floorStation ? 0 : -1 ) ||
+			 count > ( emplaced || floorStation ? 1000000 : 65536 ) || flags < 0 || flags > 65535 ||
+			 count != float( int( count ) ) || flags != float( int( flags ) ) || runner.delay < 0 ||
 			 runner.delay > ( fuelPulse != NULL ? fuelPulse->delay : 600 ) ||
 			 runner.wait < ( relay || trigger || door ? -600 : 0 ) || runner.wait > 600 ) {
 			common->Warning( "q3Convert: deferred %s entity %d with invalid source fields", relay ? "relay" : "runner",
@@ -2463,6 +2472,29 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 			} else {
 				common->Warning( "q3Convert: deferred nonrectangular location %d", index );
 			}
+			continue;
+		}
+		if ( floorStation ) {
+			if ( !haveFloorStations ) {
+				common->Warning( "q3Convert: deferred JK2 floor station %d (missing asset bundle)", index );
+				++deferred;
+				continue;
+			}
+			const int expectedFields = 2 + int( entities.Find( index, "spawnflags" ) != NULL ) +
+									   int( entities.Find( index, "count" ) != NULL ) +
+									   int( entities.Find( index, "angle" ) != NULL );
+			const int sourceFlags	 = int( flags );
+			if ( ( sourceFlags & ~( 8 | 256 | 512 | 1024 ) ) != 0 || entities.Find( index, "origin" ) == NULL ||
+				 entities.Entity( index )->pairCount != expectedFields ||
+				 !entities.Scalar( index, "angle", runner.actorYaw, found ) ) {
+				common->Warning( "q3Convert: unsupported JK2 floor station fields on source entity %d", index );
+				return false;
+			}
+			runner.floorStation		  = shieldStation ? MAP_FLOOR_STATION_SHIELD : MAP_FLOOR_STATION_AMMO;
+			runner.floorStationCharge = int( count );
+			runner.floorStationFlags  = sourceFlags;
+			runners.entries.Append( runner );
+			++floorStationCount;
 			continue;
 		}
 		if ( smallShield || largeShield || bacta ) {
@@ -5727,7 +5759,7 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 						baseAmbushGuardCount - sentryCount - crystalGuardCount - fieldRunnerCount - turretRunnerCount -
 						podGuardCount - coolantGuardCount - cutterGuardCount - baseSecurityCount - fixedBeamCount -
 						mouseSpawnerCount - beamTrainCount - movingBeamCount - coolantSteamCount - hallSteamCount -
-						tubeEffectCount - elevatorGuardCount - shieldPickupCount - bactaPickupCount,
+						tubeEffectCount - elevatorGuardCount - shieldPickupCount - bactaPickupCount - floorStationCount,
 					deferred );
 	common->Printf( "q3Convert: prepared %d native JK2 point relays, %d deferred\n", relayCount, deferredRelays );
 	common->Printf( "q3Convert: prepared %d native JK2 brush triggers\n", triggerCount );
@@ -5744,6 +5776,7 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 	common->Printf( "q3Convert: prepared %d native JK2 moving beams\n", movingBeamCount );
 	common->Printf( "q3Convert: prepared %d native JK2 fixed beams\n", fixedBeamCount );
 	common->Printf( "q3Convert: prepared %d native JK2 bacta pickups\n", bactaPickupCount );
+	common->Printf( "q3Convert: prepared %d native JK2 floor stations\n", floorStationCount );
 	common->Printf( "q3Convert: prepared %d native JK2 shield pickups\n", shieldPickupCount );
 	common->Printf( "q3Convert: prepared %d native JK2 Base elevator guards\n", elevatorGuardCount );
 	common->Printf( "q3Convert: prepared %d native JK2 Base tube effects\n", tubeEffectCount );
@@ -10483,6 +10516,73 @@ static void ExportJK2Bacta( const char *base ) {
 	common->Warning( "q3Convert: JK2 bacta bundle failed" );
 }
 
+static void ExportJK2FloorStations( const char *base ) {
+	const idStr definition		 = "def/jkx_floor_stations.def";
+	const idStr soundDeclaration = "sound/q3convert_jkx_floor_stations.sndshd";
+	if ( fileSystem->ReadFile( definition, NULL ) >= 0 || fileSystem->ReadFile( definition + ".pending", NULL ) >= 0 ||
+		 fileSystem->ReadFile( soundDeclaration, NULL ) >= 0 ||
+		 fileSystem->ReadFile( soundDeclaration + ".pending", NULL ) >= 0 ) {
+		common->Warning( "q3Convert: JK2 floor-station bundle already exists" );
+		return;
+	}
+	assetSet_t assets;
+	if ( !OpenSources( base, assets ) ) {
+		return;
+	}
+	const char *const models[] = { "models/items/a_shield_converter.md3", "models/items/a_pwr_converter.md3" };
+	const char *const names[]  = { "jkx_floor_station_shield", "jkx_floor_station_ammo" };
+	const char *const cues[]   = { "run", "done", "empty" };
+	const char *const sourceSounds[ 2 ][ 3 ] = {
+		{ "sound/interface/shieldcon_run.wav", "sound/interface/shieldcon_done.mp3",
+		  "sound/interface/shieldcon_empty.mp3" },
+		{ "sound/interface/ammocon_run.wav", "sound/interface/ammocon_done.mp3",
+		  "sound/interface/ammocon_empty.mp3" } };
+	idList<idStr> owned;
+	idStr		  defs;
+	idStr		  sounds;
+	uint64_t	  outputBudget = 8u * 1024u * 1024u;
+	uint64_t	  workBudget   = bspSettings_t( ).maximumReferences;
+	bool		  success	   = true;
+	for ( int station = 0; success && station < 2; ++station ) {
+		defs += va( "entityDef %s\n{\n\"inherit\" \"jkx_floor_station\"\n\"noclipmodel\" \"1\"\n"
+					"\"model\" \"models/q3convert/%s.lwo\"\n",
+					names[ station ], names[ station ] );
+		for ( int cue = 0; success && cue < 3; ++cue ) {
+			const idStr		 cueName = idStr( names[ station ] ) + "_" + cues[ cue ];
+			const idStr		 sample	 = idStr( "sound/q3convert/" ) + cueName + ".wav";
+			assetReference_t reference;
+			success = assets.Find( sourceSounds[ station ][ cue ], reference ) &&
+					  ExportResolvedSound( assets, reference, sample, 1024u * 1024u, &outputBudget, &workBudget );
+			if ( !success ) {
+				common->Warning( "q3Convert: missing or invalid floor-station cue '%s'",
+								 sourceSounds[ station ][ cue ] );
+				break;
+			}
+			owned.Append( sample );
+			sounds +=
+				va( "%s\n{\n%s%s\n}\n", cueName.c_str( ), cue == 0 ? "looping\nnoRandomStart\n" : "", sample.c_str( ) );
+			defs += va( "\"snd_station_%s\" \"%s\"\n", cues[ cue ], cueName.c_str( ) );
+		}
+		defs += "}\n";
+	}
+	assets.Close( );
+	// Use the ordinary native animation writer so parm8/parm9 select the empty frame.
+	for ( int station = 0; success && station < 2; ++station ) {
+		success = ExportStaticMd3( base, models[ station ], names[ station ], &owned );
+	}
+	if ( success && PublishGeneratedFile( soundDeclaration, sounds.c_str( ), sounds.Length( ) ) ) {
+		owned.Append( soundDeclaration );
+		if ( PublishGeneratedFile( definition, defs.c_str( ), defs.Length( ) ) ) {
+			common->Printf( "q3Convert: exported both native JK2 floor-station models and six authored cues\n" );
+			return;
+		}
+	}
+	for ( int i = owned.Num( ) - 1; i >= 0; --i ) {
+		fileSystem->RemoveFileChecked( owned[ i ] );
+	}
+	common->Warning( "q3Convert: JK2 floor-station bundle failed; incomplete owned outputs removed" );
+}
+
 static void ExportJK2ShieldPickups( const char *base ) {
 	const idStr definition = "def/jkx_shield_pickups.def";
 	const idStr sound	   = "sound/q3convert/jkx_shield_pickup.wav";
@@ -12628,6 +12728,10 @@ void Convert_f( const idCmdArgs &args ) {
 		ExportJK2Bacta( args.Argv( 2 ) );
 		return;
 	}
+	if ( args.Argc( ) == 3 && idStr::Icmp( args.Argv( 1 ), "jk2-floor-stations" ) == 0 ) {
+		ExportJK2FloorStations( args.Argv( 2 ) );
+		return;
+	}
 	if ( args.Argc( ) == 3 && idStr::Icmp( args.Argv( 1 ), "jk2-shield-pickups" ) == 0 ) {
 		ExportJK2ShieldPickups( args.Argv( 2 ) );
 		return;
@@ -12982,6 +13086,7 @@ void Convert_f( const idCmdArgs &args ) {
 		common->Printf( "q3Convert jk2-bacta <retail base directory>\n" );
 		common->Printf( "q3Convert jk2-reticles <retail base directory>\n" );
 		common->Printf( "q3Convert jk2-shield-pickups <retail base directory>\n" );
+		common->Printf( "q3Convert jk2-floor-stations <retail base directory>\n" );
 		common->Printf( "q3Convert jk2-base-tripmine <retail base directory>\n" );
 		common->Printf( "q3Convert jk2-base-tube-effects <retail base directory>\n" );
 		common->Printf( "q3Convert jk2-base-coolant-steam <retail base directory>\n" );

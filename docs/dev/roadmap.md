@@ -1860,13 +1860,13 @@ and a packed source-grid writer remain open.
   and `da68f9640` is absent from the native converter. Review its scope against
   the later switch to in-map area isolation before counting it as remaining work.
   The source audit identified 23 independently reviewable port and test stages,
-  of which at least 16 remain. Count each stage once even where it spans several
+  of which at least 15 remain. Count each stage once even where it spans several
   source commits.
   This minimum excludes campaign route verification and the prefab scope review.
 
   | Area | Remaining stages and historical anchors |
   | --- | --- |
-  | Converter and assets (9) | Generic placed models and solid hulls (`bc09aac19`), racks and cargo (`4cdfed6cb`, `763781fd9`), remaining arsenal (`1b7f5a605`, `77e84fe99`), dynamic score (`4d884ee7e`), combat voices and footsteps (`410e267ad`, `763781fd9`), facial animation (`ce676b060`), floor stations (`b882659d3`), interrogator (`78d04b5e1`), probe droid (`216c1871e`). |
+  | Converter and assets (8) | Generic placed models and solid hulls (`bc09aac19`), racks and cargo (`4cdfed6cb`, `763781fd9`), remaining arsenal (`1b7f5a605`, `77e84fe99`), dynamic score (`4d884ee7e`), combat voices and footsteps (`410e267ad`, `763781fd9`), facial animation (`ce676b060`), interrogator (`78d04b5e1`), probe droid (`216c1871e`). |
   | SDK gameplay (6) | Security monitors (`0461ddce8`), give categories (`00808a711`), ragdoll handoff and impulses (`7df8ad23e`, `494f4804c`), saber combat beyond the current basic port (`58a776c8e`), Force presentation (`f692f1704`), mixed crouch pose and animated muzzle (`7a2cd74e4`, `801026a69`). |
   | Lighting tools and tests (1) | External overlap timing and GPU measurements (`c18ea1ef3`, `9be9fd497`). |
 
@@ -1904,6 +1904,11 @@ and a packed source-grid writer remain open.
   ordinary Use transfers of 100 and 1,775 charge, no transfer at full charge
   or empty reserve, and an 80.14-unit native AAS movement leg. The complete
   retail patrol and equipment consumption remain outside this fixture.
+  The floor-station port from `b882659d3` passed a Windows Release held-Use
+  fixture with retail assets. It verified shield refill and empty state,
+  loop stop after release, and a four-unit ammo packet delivering 4/2/1
+  to the three pools. Using a station with full pools spent no charge.
+  The retail placements and cross-map persistence remain outside the fixture.
   The opt-in `dmap savePath` compiles full maps into the writable profile.
   A Windows Release fixture verified scoped PROC, CM, AAS and leak output,
   including stale PROC and region files in the runtime directory. Ordinary
