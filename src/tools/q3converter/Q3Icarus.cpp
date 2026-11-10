@@ -946,6 +946,23 @@ static bool FormatCamera( const icarusView_t &script, const icarusInstruction_t 
 	return true;
 }
 
+static const char *ReadInstantCameraBegin( const icarusView_t &script, int offset, int end, int &after ) {
+	icarusInstruction_t first;
+	icarusInstruction_t second;
+	if ( offset >= end || !script.ReadInstruction( offset, first ) || first.nextOffset >= end ||
+		 !script.ReadInstruction( first.nextOffset, second ) || second.nextOffset > end ) {
+		return NULL;
+	}
+	const char *moveTag	  = InstantCameraTag( script, first, false );
+	const char *firstTag  = moveTag != NULL ? moveTag : InstantCameraTag( script, first, true );
+	const char *secondTag = InstantCameraTag( script, second, moveTag != NULL );
+	if ( firstTag == NULL || secondTag == NULL || strcmp( firstTag, secondTag ) != 0 ) {
+		return NULL;
+	}
+	after = second.nextOffset;
+	return firstTag;
+}
+
 // The authored opener configures its fade, lens and tagged cut in one game tic.
 static const char *ReadCameraBegin( const icarusView_t &script, int offset, int end, icarusInstruction_t &fade,
 									float &angle, int &after ) {
@@ -1845,16 +1862,25 @@ static bool WriteIcarusBody( const icarusView_t &script, const char *stem, idFil
 				int					after;
 				const char		   *tag =
 					instruction.memberCount == 1 ? ReadCameraBegin( script, offset, end, fade, angle, after ) : NULL;
-				if ( tag == NULL || !FormatCamera( script, fade, line, taskBody ) ||
-					 !ScriptWrite( file, line, result ) ) {
-					return false;
+				if ( tag != NULL ) {
+					if ( !FormatCamera( script, fade, line, taskBody ) || !ScriptWrite( file, line, result ) ) {
+						return false;
+					}
+					++result.instructions;
+				} else {
+					tag = instruction.memberCount == 1 ? ReadInstantCameraBegin( script, offset, end, after ) : NULL;
+					if ( tag == NULL ) {
+						return false;
+					}
+					// Raven resets the cinematic FOV on CAMERA ENABLE.
+					angle = 90.0f;
+					result.instructions += 2;
 				}
 				const int milliDegrees = int( angle * 1000.0f + 0.5f );
 				idStr::snPrintf( line, sizeof( line ),
 								 "\tif ( !sys.jkxCameraBegin( \"%s\", %d.%03d ) ) { return%s; }\n", tag,
 								 milliDegrees / 1000, milliDegrees % 1000, taskBody ? " 0" : "" );
 				offset = after;
-				++result.instructions;
 			} else {
 				const char		   *moveTag = InstantCameraTag( script, instruction, false );
 				const char		   *panTag	= moveTag == NULL ? InstantCameraTag( script, instruction, true ) : NULL;

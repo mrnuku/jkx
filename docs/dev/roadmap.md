@@ -3110,8 +3110,13 @@ and a packed source-grid writer remain open.
   its binding after the voice task and authored delay. A separate Release
   player-input fixture dispatched one NPC callback through the 64-unit
   Use trace when enabled and none before enablement or after disablement.
-  Full retail booth traversal remains unverified. `jan_open_doors`
-  still reaches an unsupported camera command at byte 1777.
+  Full retail booth traversal remains unverified. `jan_open_doors` now
+  translates all 55 emitted instructions. Its camera enable and immediate
+  move and pan to `room_camera` use the Raven default 90° opening FOV.
+  A Release diagnostic with automatic cinematic skipping enabled started
+  the room camera, unlocked both retail monitor-room doors (505 and 506)
+  and returned to player view. The complete Jan sequence still needs
+  route validation.
   The probe invoked the clip directly without running the lift dialogue.
   The warehouse spawn target now exports source guards 325, 814 and 815
   as one-shot native spawners. Guards 814 and 815 retain their authored
