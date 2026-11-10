@@ -438,6 +438,9 @@ static LRESULT CALLBACK SplashWndProc(HWND hWnd, UINT uMsg, WPARAM wParam, LPARA
 }
 
 void Sys_ShowSplash(void) {
+	if ( cvarSystem->GetCVarBool( "win_noActivate" ) ) {
+		return;
+	}
 	if (s_wcd.hWndSplash) {
 		return;
 	}
