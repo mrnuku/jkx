@@ -1619,26 +1619,28 @@ static const char *ReadNavGoal( const icarusView_t &script, const icarusInstruct
 	return goal.Text( );
 }
 
-static bool IsParameterNavGoal( const icarusView_t &script, const icarusInstruction_t &instruction ) {
+static int ReadNavGoalParameter( const icarusView_t &script, const icarusInstruction_t &instruction ) {
 	icarusMember_t field;
 	icarusMember_t getToken;
 	icarusMember_t type;
 	icarusMember_t parameter;
-	return instruction.opcode == ICARUS_SET && instruction.flags == 0 && instruction.memberCount == 4 &&
-		   script.ReadMember( instruction, 0, field ) && field.Text( ) != NULL &&
-		   AsciiEqual( field.Text( ), "set_navgoal" ) && script.ReadMember( instruction, 1, getToken ) &&
-		   getToken.type == 36 && getToken.length == 4 && ReadU32( getToken.data ) == 0x42100000u &&
-		   script.ReadMember( instruction, 2, type ) && type.type == 6 && type.length == 4 &&
-		   ReadU32( type.data ) == 0x40800000u && script.ReadMember( instruction, 3, parameter ) &&
-		   parameter.Text( ) != NULL && AsciiEqual( parameter.Text( ), "set_parm1" );
+	if ( instruction.opcode != ICARUS_SET || instruction.flags != 0 || instruction.memberCount != 4 ||
+		 !script.ReadMember( instruction, 0, field ) || field.Text( ) == NULL ||
+		 !AsciiEqual( field.Text( ), "set_navgoal" ) || !script.ReadMember( instruction, 1, getToken ) ||
+		 getToken.type != 36 || getToken.length != 4 || ReadU32( getToken.data ) != 0x42100000u ||
+		 !script.ReadMember( instruction, 2, type ) || type.type != 6 || type.length != 4 ||
+		 ReadU32( type.data ) != 0x40800000u || !script.ReadMember( instruction, 3, parameter ) ) {
+		return 0;
+	}
+	return SourceParameterSlot( parameter.Text( ) );
 }
 
 struct navGoalTask_t {
 	const char *literal;
-	bool		parameter;
+	int			parameter;
 
 	bool IsValid( ) const {
-		return literal != NULL || parameter;
+		return literal != NULL || parameter != 0;
 	}
 };
 
@@ -1647,21 +1649,22 @@ static navGoalTask_t SingleNavGoalTask( const icarusView_t &script, const script
 	if ( !script.ReadInstruction( task.begin, movement ) || movement.nextOffset != task.end ) {
 		return { };
 	}
-	return { ReadNavGoal( script, movement ), IsParameterNavGoal( script, movement ) };
+	return { ReadNavGoal( script, movement ), ReadNavGoalParameter( script, movement ) };
 }
 
 static bool FormatParameterNavGoal( const icarusView_t &script, const icarusInstruction_t &instruction,
 									char ( &line )[ 384 ], bool							   taskBody ) {
-	if ( !IsParameterNavGoal( script, instruction ) ) {
+	const int parameter = ReadNavGoalParameter( script, instruction );
+	if ( parameter == 0 ) {
 		return false;
 	}
 	const int offset  = instruction.offset;
 	const int written = idStr::snPrintf(
 		line, sizeof( line ),
 		"\tif ( !owner ) { return%s; }\n"
-		"\tstring jkxNavGoal%d = owner.getKey( \"jkx_source_parm1\" );\n"
+		"\tstring jkxNavGoal%d = owner.getKey( \"jkx_source_parm%d\" );\n"
 		"\tif ( jkxNavGoal%d == \"\" || !jkxIcarusWaitForNavGoal( owner, jkxNavGoal%d ) ) { return%s; }\n",
-		taskBody ? " 0" : "", offset, offset, offset, taskBody ? " 0" : "" );
+		taskBody ? " 0" : "", offset, parameter, offset, offset, taskBody ? " 0" : "" );
 	return written > 0 && written < int( sizeof( line ) );
 }
 
@@ -1870,14 +1873,15 @@ static bool WriteIcarusBody( const icarusView_t &script, const char *stem, idFil
 			const char			*clip	   = SingleBodyAnimationTask( script, taskBlock );
 			const navGoalTask_t	 nav	   = SingleNavGoalTask( script, taskBlock );
 			if ( nav.parameter ) {
+				const char *failureValue = taskBody ? " 0" : "";
 				idStr::snPrintf( line, sizeof( line ),
-								 "\tif ( !owner ) { return; }\n"
-								 "\tjkxNavGoal%d = owner.getKey( \"jkx_source_parm1\" );\n"
-								 "\tif ( jkxNavGoal%d == \"\" ) { return; }\n"
+								 "\tif ( !owner ) { return%s; }\n"
+								 "\tjkxNavGoal%d = owner.getKey( \"jkx_source_parm%d\" );\n"
+								 "\tif ( jkxNavGoal%d == \"\" ) { return%s; }\n"
 								 "\tjkxNavStatus%d = owner.jkxStartNavGoal( jkxNavGoal%d );\n"
-								 "\tif ( jkxNavStatus%d < 0 ) { return; }\n",
-								 taskBlock.offset, taskBlock.offset, taskBlock.offset, taskBlock.offset,
-								 taskBlock.offset );
+								 "\tif ( jkxNavStatus%d < 0 ) { return%s; }\n",
+								 failureValue, taskBlock.offset, nav.parameter, taskBlock.offset, failureValue,
+								 taskBlock.offset, taskBlock.offset, taskBlock.offset, failureValue );
 			} else if ( nav.literal != NULL ) {
 				idStr::snPrintf( line, sizeof( line ),
 								 "\tif ( !owner ) { return; }\n"

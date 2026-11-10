@@ -4585,7 +4585,7 @@ static void TestIcarusSourceParmWait( ) {
 		   "non-FLOAT WAIT parameter was accepted" );
 }
 
-static void TestIcarusNamedParameterNavGoal( ) {
+static void TestIcarusNamedParameterNavGoal( char slot ) {
 	unsigned char bytes[ 320 ] = { 73, 66, 73, 0, 195, 245, 200, 63 };
 	int			  offset	   = AddIcarusLoopFixtureBlock( bytes, 8, 41, 1 );
 	offset					   = AddCameraFixtureText( bytes, offset, "go1" );
@@ -4598,8 +4598,11 @@ static void TestIcarusNamedParameterNavGoal( ) {
 	offset += 12;
 	const int typeOffset = offset + 8;
 	offset				 = AddIcarusLoopFixtureNumber( bytes, offset, 4.0f );
-	offset				 = AddCameraFixtureText( bytes, offset, "SET_PARM1" );
-	offset				 = AddIcarusLoopFixtureBlock( bytes, offset, 25, 0 );
+	char parameter[]	  = "SET_PARM1";
+	parameter[ 8 ]		  = slot;
+	offset				  = AddCameraFixtureText( bytes, offset, parameter );
+	const int movementEnd = offset;
+	offset				  = AddIcarusLoopFixtureBlock( bytes, offset, 25, 0 );
 	offset				 = AddIcarusLoopFixtureBlock( bytes, offset, 42, 1 );
 	offset				 = AddCameraFixtureText( bytes, offset, "go1" );
 	offset				 = AddIcarusLoopFixtureBlock( bytes, offset, 23, 1 );
@@ -4614,19 +4617,37 @@ static void TestIcarusNamedParameterNavGoal( ) {
 		   "named GET(STRING, SET_PARM1) movement did not translate" );
 	output.bytes.Append( 0 );
 	const char *script	= reinterpret_cast<const char *>( output.bytes.Ptr( ) );
-	const char *capture = strstr( script, "jkxNavGoal8 = owner.getKey( \"jkx_source_parm1\" )" );
+	char		keyRead[ 48 ];
+	idStr::snPrintf( keyRead, sizeof( keyRead ), "owner.getKey( \"jkx_source_parm%c\" )", slot );
+	const char *capture = strstr( script, keyRead );
 	const char *start	= strstr( script, "jkxNavStatus8 = owner.jkxStartNavGoal( jkxNavGoal8 )" );
 	const char *delay	= strstr( script, "sys.wait( 0.750000000 );" );
 	const char *join	= strstr( script, "jkxIcarusJoinNavGoal( owner, jkxNavGoal8, jkxNavStatus8 )" );
 	Check( capture != NULL && start != NULL && delay != NULL && join != NULL && capture < start && start < delay &&
-			   delay < join &&
-			   strstr( capture + sizeof( "jkxNavGoal8 = owner.getKey(" ) - 1,
-					   "owner.getKey( \"jkx_source_parm1\" )" ) == NULL &&
+			   delay < join && strstr( capture + 1, "owner.getKey(" ) == NULL &&
 			   strstr( start + sizeof( "jkxNavStatus8 = owner.jkxStartNavGoal(" ) - 1, "owner.jkxStartNavGoal(" ) ==
 				   NULL &&
 			   strstr( script, "jkx_icarus_named_parm_nav_task_8" ) == NULL,
 		   "named movement must resolve once at DO, preserve the intervening delay and join the same movement" );
 
+	unsigned char direct[ 128 ];
+	memcpy( direct, bytes, 8 );
+	memcpy( direct + 8, bytes + movementOffset, movementEnd - movementOffset );
+	testFile_t directOutput;
+	Check( view.Open( direct, 8 + movementEnd - movementOffset ) &&
+			   WriteIcarusScript( view, "direct_parm_nav", &directOutput, translation ),
+		   "synchronous string NAVGOAL did not translate" );
+	directOutput.bytes.Append( 0 );
+	const char *directScript = reinterpret_cast<const char *>( directOutput.bytes.Ptr( ) );
+	Check( strstr( directScript, keyRead ) != NULL &&
+			   strstr( directScript, "jkxIcarusWaitForNavGoal( owner, jkxNavGoal8 )" ) != NULL,
+		   "synchronous NAVGOAL did not use the selected slot and wait for arrival" );
+
+	bytes[ movementEnd - 2 ] = '0';
+	Check( view.Open( bytes, offset ) && !WriteIcarusScript( view, "named_parm_nav", NULL, translation ) &&
+			   translation.offset == movementOffset && translation.opcode == 26,
+		   "named NAVGOAL accepted an out-of-range parameter slot" );
+	bytes[ movementEnd - 2 ] = slot;
 	PutFloat( bytes + typeOffset, 6.0f );
 	Check( view.Open( bytes, offset ) && !WriteIcarusScript( view, "named_parm_nav", NULL, translation ) &&
 			   translation.offset == movementOffset && translation.opcode == 26,
@@ -5618,7 +5639,8 @@ int main( int argc, char **argv ) {
 	TestIcarusMissionFailure( );
 	TestIcarusSourceParmSets( );
 	TestIcarusSourceParmWait( );
-	TestIcarusNamedParameterNavGoal( );
+	TestIcarusNamedParameterNavGoal( '1' );
+	TestIcarusNamedParameterNavGoal( '2' );
 	TestIcarusCameraShake( );
 	TestIcarusCameraFollow( );
 	TestIcarusCameraBeginOrdering( );
