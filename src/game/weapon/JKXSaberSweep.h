@@ -13,6 +13,24 @@ inline bool SaberOffenseSupported( int rank ) {
 	return rank == 1;
 }
 
+// Fast stance directional selection as ported in historical 58a776c8e.
+// Signs come from the sampled user command when the swing begins.
+inline const char *SaberDirectionalClip( int forward, int right, bool alternateHorizontal ) {
+	if ( forward < 0 ) {
+		return right < 0 ? "BOTH_A1_BL_TR" : "BOTH_A1_BR_TL";
+	}
+	if ( forward > 0 ) {
+		if ( right < 0 ) {
+			return "BOTH_A1_TL_BR";
+		}
+		return right > 0 ? "BOTH_A1_TR_BL" : "BOTH_A1_T__B_";
+	}
+	if ( right < 0 || ( right == 0 && alternateHorizontal ) ) {
+		return "BOTH_A1__L__R";
+	}
+	return "BOTH_A1__R__L";
+}
+
 inline bool SaberDamageWindow( int elapsed, int duration ) {
 	return duration > 0 && duration <= SABER_MAX_SWING_MSEC && elapsed >= 0 && elapsed <= duration &&
 		   elapsed * 20 >= duration * 3 && elapsed * 20 <= duration * 17;

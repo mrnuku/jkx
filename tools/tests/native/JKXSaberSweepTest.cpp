@@ -1,5 +1,7 @@
 #include "src/game/weapon/JKXSaberSweep.h"
 
+#include <cstring>
+
 struct vector_t {
 	float x;
 	float y;
@@ -38,6 +40,23 @@ struct tracer_t {
 };
 
 int main( ) {
+	struct directionCase_t {
+		int			forward;
+		int			right;
+		bool		parity;
+		const char *clip;
+	};
+
+	const directionCase_t cases[] = { { -127, -127, false, "BOTH_A1_BL_TR" }, { -127, 127, false, "BOTH_A1_BR_TL" },
+									  { -127, 0, false, "BOTH_A1_BR_TL" },	  { 127, -127, false, "BOTH_A1_TL_BR" },
+									  { 127, 127, false, "BOTH_A1_TR_BL" },	  { 127, 0, false, "BOTH_A1_T__B_" },
+									  { 0, -127, false, "BOTH_A1__L__R" },	  { 0, 127, false, "BOTH_A1__R__L" },
+									  { 0, 0, false, "BOTH_A1__R__L" },		  { 0, 0, true, "BOTH_A1__L__R" } };
+	for ( const directionCase_t &entry : cases ) {
+		if ( std::strcmp( jkx::SaberDirectionalClip( entry.forward, entry.right, entry.parity ), entry.clip ) != 0 ) {
+			return 6;
+		}
+	}
 	if ( jkx::SaberOffenseSupported( 0 ) || !jkx::SaberOffenseSupported( 1 ) || jkx::SaberOffenseSupported( 2 ) ||
 		 jkx::SaberDamageWindow( 14, 100 ) || !jkx::SaberDamageWindow( 15, 100 ) ||
 		 !jkx::SaberDamageWindow( 85, 100 ) || jkx::SaberDamageWindow( 86, 100 ) || jkx::SaberDamageWindow( 0, 0 ) ||
