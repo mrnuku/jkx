@@ -3260,6 +3260,10 @@ and a packed source-grid writer remain open.
   authored routes, delays, difficulty exclusions and the officer's
   supply-key drop. Native fixtures verified the one- and two-goal
   parameter layouts. Retail export and gameplay remain open.
+  The Post core-control shield starts visible and solid and uses the
+  authored shared toggle alias. The native fixture verified its
+  separate collision hull and initial visibility. Runtime toggling
+  and normal switch input still need qualification.
   Patrol movement can now read any of the 16 authored string parameter
   slots, including the second goal used by the two-point patrol. The
   translator preserves the selected slot for direct navigation and

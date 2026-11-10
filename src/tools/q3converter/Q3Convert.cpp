@@ -1786,7 +1786,9 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 											sourceModel != NULL &&
 											entities.Equal( *sourceModel, "models/map_objects/kejim/generator.md3" );
 		const bool usable = ( classname != NULL && entities.Equal( *classname, "func_usable" ) ) || frameStatic;
-		const bool exitField		  = index == 281 && classname != NULL && entities.Equal( *classname, "func_wall" );
+		const bool coreField = index == 310 && IsKejimPostExit( entities );
+		const bool forceField =
+			( index == 281 || coreField ) && classname != NULL && entities.Equal( *classname, "func_wall" );
 		const bool			  door	  = classname != NULL && entities.Equal( *classname, "func_door" );
 		const bool			  breakable = classname != NULL && entities.Equal( *classname, "func_breakable" );
 		const int			  doorCrusher = 4;
@@ -1980,7 +1982,7 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 			 coreTroop == NULL && !rescueGuard && !boothPatrol && !boothOfficer && !labMiner && !coolantHurt &&
 			 !generatorHurt && !baseSecurityPanel && !baseSecurityOfficer && !emplaced && !ceilingTurret && !refTag &&
 			 !cameraTrackCorner && !lookPoint && !cockpitSpeaker && cinematicAudio == NULL && !sourceBeam &&
-			 !exitField && !smallShield && !largeShield && !bacta && !coolantSteam && !tubeBurst && tubeStage == 0 &&
+			 !forceField && !smallShield && !largeShield && !bacta && !coolantSteam && !tubeBurst && tubeStage == 0 &&
 			 beamTrain == NULL && !mouseSpawner && !scriptedMover && !dangerBlock && !crystalMover && !crystalCutter &&
 			 !crystalPod && navGoalSize == 0 &&
 			 ( classname == NULL || !entities.Equal( *classname, "target_scriptrunner" ) ) ) {
@@ -3797,7 +3799,7 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 			++usableCount;
 			continue;
 		}
-		if ( usable || door || breakable || scriptedMover || exitField ) {
+		if ( usable || door || breakable || scriptedMover || forceField ) {
 			const char *scriptTarget = runner.scriptTargetName;
 			const bool	towerPedestal	  = scriptedMover && index == 86 && strcmp( scriptTarget, "tower" ) == 0;
 			const bool	towerElevator	  = scriptedMover && index == 378 && strcmp( scriptTarget, "elevator" ) == 0;
@@ -3917,15 +3919,26 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 				++usableCount;
 				continue;
 			}
-			if ( exitField ) {
+			if ( forceField ) {
 				bspSurface_t surface;
 				bspShader_t	 shader;
-				if ( modelIndex != 119 || model.brushCount != 1 || model.surfaceCount != 6 || flags != 0 ||
-					 entities.Entity( index )->pairCount != 3 || strcmp( runner.targetName, "exit_force_field" ) != 0 ||
+				const int	 expectedModel	= coreField ? 132 : 119;
+				const char	*expectedTarget = coreField ? "core_control_shield" : "exit_force_field";
+				if ( modelIndex != expectedModel || model.brushCount != 1 || model.surfaceCount != 6 || flags != 0 ||
+					 entities.Entity( index )->pairCount != 3 || strcmp( runner.targetName, expectedTarget ) != 0 ||
 					 !bsp.ReadSurface( model.firstSurface, surface ) || !bsp.ReadShader( surface.shader, shader ) ||
 					 idStr::Icmp( shader.name, "textures/kejim/redfield1" ) != 0 ) {
-					common->Warning( "q3Convert: invalid Post exit force field" );
+					common->Warning( "q3Convert: invalid Post force field %d", index );
 					return false;
+				}
+				if ( coreField ) {
+					bspBrush_t brush;
+					if ( !bsp.ReadBrush( model.firstBrush, brush ) || brush.sideCount != 11 ||
+						 brush.shader != surface.shader ||
+						 shader.contents != ( raven::CONTENTS_SOLID | raven::CONTENTS_OPAQUE ) ) {
+						common->Warning( "q3Convert: invalid Post core force-field collision hull" );
+						return false;
+					}
 				}
 				runners.entries.Append( runner );
 				++usableCount;
