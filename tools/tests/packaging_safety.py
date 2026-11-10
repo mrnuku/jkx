@@ -1346,6 +1346,13 @@ def validate_windows_runtime_staging_guards() -> None:
 
     mixed_root = WORK / "windows-runtime" / "mixed"
     write_file(mixed_root / "openQ4-client_x64.exe", b"MZ\n")
+    write_file(mixed_root / "renderer-gl_x64.dll", b"MZ\n")
+    backup = mixed_root / "renderer-gl_x64.previous.dll"
+    write_file(backup, b"saved renderer\n")
+    if WINDOWS_RUNTIME.detect_binary_arch(mixed_root) != "x64":
+        raise AssertionError("renderer backup changed Windows runtime architecture detection")
+    if backup in WINDOWS_RUNTIME.collect_runtime_binaries(mixed_root) or backup.read_bytes() != b"saved renderer\n":
+        raise AssertionError("renderer backup was selected for staging or modified")
     write_file(mixed_root / "baseoq4" / "game-sp_arm64.dll", b"MZ\n")
     expect_runtime_error(
         lambda: WINDOWS_RUNTIME.detect_binary_arch(mixed_root),
