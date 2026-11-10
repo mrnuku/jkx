@@ -2839,7 +2839,8 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 			char	   sourceModel[ 32 ];
 			int		   glassModel;
 			bspModel_t model;
-			if ( entities.Entity( index )->pairCount != 2 ||
+			const bool tubeGlass = flags == 1 && idStr::Icmp( runner.targetName, "tube_glass" ) == 0;
+			if ( entities.Entity( index )->pairCount != ( tubeGlass ? 4 : 2 ) ||
 				 !RunnerText( entities, index, "model", sourceModel, sizeof( sourceModel ) ) ||
 				 sourceModel[ 0 ] != '*' ||
 				 !ModelIndex( sourceModel + 1, bsp.RecordCount( LUMP_MODELS ), glassModel ) || glassModel == 0 ||
@@ -2854,8 +2855,15 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 				bspSurface_t surface;
 				bspShader_t	 shader;
 				if ( !bsp.ReadSurface( model.firstSurface + i, surface ) || !bsp.ReadShader( surface.shader, shader ) ||
-					 idStr::Icmp( shader.name, "textures/tests/glass1" ) != 0 ||
 					 ( shader.contents & raven::CONTENTS_SOLID ) == 0 ) {
+					authoredMaterial = false;
+					break;
+				}
+				const bool supportedMaterial =
+					tubeGlass ? idStr::Icmp( shader.name, "textures/tests/glass_security" ) == 0 ||
+									idStr::Icmp( shader.name, "textures/tests/glass_security_border" ) == 0
+							  : idStr::Icmp( shader.name, "textures/tests/glass1" ) == 0;
+				if ( !supportedMaterial ) {
 					authoredMaterial = false;
 					break;
 				}
@@ -2869,7 +2877,7 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 			}
 			runner.usableModel	   = glassModel;
 			runner.breakable	   = true;
-			runner.breakableHealth = 1;
+			runner.breakableHealth = tubeGlass ? 0 : 1;
 			runners.entries.Append( runner );
 			++usableCount;
 			continue;
