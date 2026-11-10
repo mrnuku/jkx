@@ -3056,8 +3056,14 @@ and a packed source-grid writer remain open.
   Release probe injected the retail bounds into a compiled Post scene.
   The query returned no match at spawn and matched at the lower lift
   after diagnostic placement. Location labels currently use native
-  case-sensitive comparison. The complete callback still requires the
-  non-flushing Jan `AFFECT INSERT` at byte 984.
+  case-sensitive comparison. The translator now accepts the callback's
+  presentation-only `AFFECT INSERT` at byte 984 and resolves voice tasks
+  declared outside its location conditional. Release translated all 25
+  emitted instructions. A native runtime fixture confirmed that the
+  inserted callback ran before the existing callback finished, without
+  cancelling it. The native implementation runs these presentation
+  callbacks concurrently. It does not suspend and resume general Raven
+  sequences. The actual Jan ride and dialogue sequence remain open.
   The converter now admits the authored NPC-only touch volumes. Post
   entities 55 and 177 filter on Jan's script name, while Post 117 and
   Base 645 accept any native AI actor. Jan's actor and scripted movement

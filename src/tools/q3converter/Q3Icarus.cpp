@@ -218,6 +218,7 @@ static bool ScriptWrite( idFile *file, const char *line, icarusTranslation_t &re
 namespace {
 enum {
 	ICARUS_AFFECT	 = 19,
+	ICARUS_SOUND	 = 20,
 	ICARUS_MOVE		 = 21,
 	ICARUS_WAIT		 = 23,
 	ICARUS_BLOCK_END = 25,
@@ -243,6 +244,7 @@ struct scriptBlock_t {
 	int			end;
 	int			after;
 	bool		insertLoopClear;
+	bool		insertPresentation;
 };
 
 static const int MAX_SCRIPT_BLOCKS = 128;
@@ -256,6 +258,40 @@ static bool IsInsertedLoopClear( const icarusView_t &script, const scriptBlock_t
 		   clear.memberCount == 2 && clear.nextOffset == block.end && script.ReadMember( clear, 0, field ) &&
 		   field.Text( ) != NULL && AsciiEqual( field.Text( ), "set_loopsound" ) &&
 		   script.ReadMember( clear, 1, sample ) && sample.Text( ) != NULL && AsciiEqual( sample.Text( ), "null" );
+}
+
+static bool IsInsertedPresentation( const icarusView_t &script, const scriptBlock_t &block ) {
+	bool presentation = false;
+	for ( int offset = block.begin; offset < block.end; ) {
+		icarusInstruction_t instruction;
+		if ( !script.ReadInstruction( offset, instruction ) || instruction.flags != 0 ) {
+			return false;
+		}
+		offset = instruction.nextOffset;
+		switch ( instruction.opcode ) {
+			case ICARUS_TASK:
+			case ICARUS_BLOCK_END:
+			case ICARUS_DO:
+			case ICARUS_WAIT:
+				break;
+			case ICARUS_SOUND:
+				presentation = true;
+				break;
+			case ICARUS_SET: {
+				icarusMember_t field;
+				if ( !script.ReadMember( instruction, 0, field ) || field.Text( ) == NULL ||
+					 !( AsciiEqual( field.Text( ), "set_viewtarget" ) ||
+						AsciiEqual( field.Text( ), "set_anim_upper" ) ) ) {
+					return false;
+				}
+				presentation = true;
+				break;
+			}
+			default:
+				return false;
+		}
+	}
+	return presentation;
 }
 
 static bool ReadLiteralLoopCount( const icarusView_t &script, const icarusInstruction_t &instruction, int &count ) {
@@ -365,7 +401,7 @@ static bool CollectScriptBlocks( const icarusView_t &script, scriptBlock_t ( &bl
 				}
 			}
 			blocks[ count ]	 = { label, instruction.opcode, parentBegin, instruction.offset, offset, 0,
-								 0,		insertLoopClear };
+								 0,		insertLoopClear,	false };
 			stack[ depth++ ] = count++;
 		} else {
 			if ( depth == 0 || instruction.memberCount != 0 ) {
@@ -376,9 +412,13 @@ static bool CollectScriptBlocks( const icarusView_t &script, scriptBlock_t ( &bl
 			block.end			 = instruction.offset;
 			block.after			 = offset;
 			if ( block.insertLoopClear && !IsInsertedLoopClear( script, block ) ) {
-				result.offset = block.offset;
-				result.opcode = block.opcode;
-				return false;
+				if ( !IsInsertedPresentation( script, block ) ) {
+					result.offset = block.offset;
+					result.opcode = block.opcode;
+					return false;
+				}
+				block.insertLoopClear	 = false;
+				block.insertPresentation = true;
 			}
 		}
 	}
@@ -1473,7 +1513,8 @@ static const scriptBlock_t *FindLocalTask( const scriptBlock_t *blocks, int coun
 				 strcmp( block.name, name ) == 0 ) {
 				return &block;
 			}
-			if ( block.opcode == ICARUS_LOOP && block.begin == scope ) {
+			if ( ( block.opcode == ICARUS_LOOP || block.opcode == ICARUS_IF || block.opcode == ICARUS_ELSE ) &&
+				 block.begin == scope ) {
 				enclosingScope = block.parentBegin;
 			}
 		}
@@ -1625,8 +1666,9 @@ static bool WriteIcarusBody( const icarusView_t &script, const char *stem, idFil
 								 stem, block.offset, taskBody ? " 0" : "" );
 			} else {
 				idStr::snPrintf( line, sizeof( line ),
-								 "\towner.jkxAffect( \"%s\", \"jkx_icarus_%s_affect_%d\", \"%s:%d\" );\n", block.name,
-								 stem, block.offset, stem, block.offset );
+								 "\towner.%s( \"%s\", \"jkx_icarus_%s_affect_%d\", \"%s:%d\" );\n",
+								 block.insertPresentation ? "jkxInsertAffect" : "jkxAffect", block.name, stem,
+								 block.offset, stem, block.offset );
 			}
 		} else if ( instruction.opcode == ICARUS_DO ) {
 			icarusMember_t		name;
@@ -2062,14 +2104,23 @@ static bool WriteIcarusLinkedScript( const icarusView_t &script, const char *ste
 	}
 	bool hasAffect = false;
 	bool hasInsert = false;
+	bool hasPresentationInsert = false;
 	for ( int i = 0; i < count; ++i ) {
 		hasAffect |= blocks[ i ].opcode == ICARUS_AFFECT && !blocks[ i ].insertLoopClear;
 		hasInsert |= blocks[ i ].insertLoopClear;
+		hasPresentationInsert |= blocks[ i ].insertPresentation;
 	}
 	if ( hasAffect &&
 		 !ScriptWrite( file,
 					   "#ifndef JKX_NATIVE_AFFECT_EVENT\n#define JKX_NATIVE_AFFECT_EVENT\n"
 					   "scriptEvent void jkxAffect( string target, string callback, string source );\n#endif\n",
+					   result ) ) {
+		return false;
+	}
+	if ( hasPresentationInsert &&
+		 !ScriptWrite( file,
+					   "#ifndef JKX_NATIVE_INSERT_AFFECT_EVENT\n#define JKX_NATIVE_INSERT_AFFECT_EVENT\n"
+					   "scriptEvent void jkxInsertAffect( string target, string callback, string source );\n#endif\n",
 					   result ) ) {
 		return false;
 	}
