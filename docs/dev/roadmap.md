@@ -1855,7 +1855,8 @@ and a packed source-grid writer remain open.
   Release session at actual 1920×1080, 8× MSAA and SMAA medium submitted 0,
   12 and 25 lights at the expected pose. Across 128 samples per case, mean
   CPU frame time was 1.137, 1.800 and 3.391 ms, with P95 of 1.481, 2.367 and
-  4.396 ms. External PresentMon timing remains open.
+  4.396 ms. External PresentMon timing remains open. A five-second zero-light
+  display-only retry lost 204,010 ETW events, so it yielded no valid timing.
   The native OpenGL capture in `c74baa0bd` passed at the same 25-light pose and
   framebuffer settings. Each of three samples per mode reported 25 receiver
   batches and 3,003,800 fragment invocations with or without shadows. Stencil
