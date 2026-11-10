@@ -4779,6 +4779,53 @@ static void TestIcarusAnnouncer( ) {
 		   "ICARUS announcer cue blocked script execution or used the voice channel" );
 }
 
+static void TestIcarusRandomUseScript( ) {
+	unsigned char bytes[ 192 ] = { 'I', 'B', 'I', 0, 0xc3, 0xf5, 0xc8, 0x3f };
+	int			  offset	   = AddIcarusLoopFixtureBlock( bytes, 8, 38, 5 );
+	offset					   = AddCameraFixtureTypedFloat( bytes, offset, 37, 16777216.0f );
+	const int minimum		   = offset;
+	offset					   = AddIcarusLoopFixtureNumber( bytes, offset, 0.0f );
+	offset					   = AddIcarusLoopFixtureNumber( bytes, offset, 1.0f );
+	offset					   = AddCameraFixtureTypedFloat( bytes, offset, 15, 0.0f );
+	offset					   = AddIcarusLoopFixtureNumber( bytes, offset, 0.5f );
+	offset					   = AddIcarusLoopFixtureBlock( bytes, offset, 26, 2 );
+	offset					   = AddCameraFixtureText( bytes, offset, "SET_USESCRIPT" );
+	offset					   = AddCameraFixtureText( bytes, offset, "kejim_post/jan_busy" );
+	offset					   = AddIcarusLoopFixtureBlock( bytes, offset, 25, 0 );
+	icarusView_t		view;
+	icarusTranslation_t result;
+	testFile_t			output;
+	Check( view.Open( bytes, offset ) && WriteIcarusScript( view, "random_use", &output, result ),
+		   "ICARUS random condition and Jan use assignment did not translate" );
+	output.bytes.Append( 0 );
+	const char *script = reinterpret_cast<const char *>( output.bytes.Ptr( ) );
+	Check( strstr( script, "if ( ( 0 + sys.random( 1 ) ) > 0.5 )" ) != NULL &&
+			   strstr( script, "owner.jkxSetUseScript( 2 )" ) != NULL,
+		   "ICARUS random use did not preserve the comparison or callback selection" );
+	PutFloat( bytes + minimum + 8, 2.0f );
+	Check( view.Open( bytes, offset ) && !WriteIcarusScript( view, "random_use", NULL, result ) && result.offset == 8,
+		   "ICARUS accepted inverted random bounds" );
+}
+
+static void TestIcarusAffectEntryFlush( ) {
+	unsigned char bytes[ 128 ] = { 'I', 'B', 'I', 0, 0xc3, 0xf5, 0xc8, 0x3f };
+	int			  offset	   = AddIcarusLoopFixtureBlock( bytes, 8, 19, 2 );
+	offset					   = AddCameraFixtureText( bytes, offset, "booth_officer" );
+	offset					   = AddIcarusLoopFixtureNumber( bytes, offset, 56.0f );
+	offset					   = AddIcarusLoopFixtureBlock( bytes, offset, 31, 0 );
+	offset					   = AddIcarusLoopFixtureBlock( bytes, offset, 25, 0 );
+	icarusView_t		view;
+	icarusTranslation_t result;
+	testFile_t			output;
+	Check( view.Open( bytes, offset ) && WriteIcarusScript( view, "affect_entry", &output, result ),
+		   "ICARUS affected actor could not flush its previous callbacks on entry" );
+	output.bytes.Append( 0 );
+	const char *script = reinterpret_cast<const char *>( output.bytes.Ptr( ) );
+	const char *affect = strstr( script, "void jkx_icarus_affect_entry_affect_8" );
+	Check( affect != NULL && strstr( affect, "owner.jkxFlushActor();" ) != NULL,
+		   "ICARUS affect did not emit the flush in the affected actor function" );
+}
+
 static void TestIcarusTimedBodyHold( ) {
 	unsigned char bytes[ 192 ] = { 'I', 'B', 'I', 0, 0xc3, 0xf5, 0xc8, 0x3f };
 	int			  offset	   = AddIcarusLoopFixtureBlock( bytes, 8, 26, 2 );
@@ -5247,6 +5294,8 @@ int main( int argc, char **argv ) {
 	TestIcarusLiteralMoverZOffset( );
 	TestIcarusLiteralRotation( );
 	TestIcarusTimedBodyHold( );
+	TestIcarusRandomUseScript( );
+	TestIcarusAffectEntryFlush( );
 	TestIcarusAnnouncer( );
 	TestIcarusView( );
 	TestIcarusUseScriptSwitch( );

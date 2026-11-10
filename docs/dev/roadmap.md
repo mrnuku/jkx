@@ -3102,12 +3102,16 @@ and a packed source-grid writer remain open.
   now start the native animation and set its deadline without stalling
   the source script. A Release actor fixture held a short retail clip's
   last pose and released at 1.504 seconds for a 1.500-second hold.
-  Retail `jan_control_booth1` now translates `SET_PLAYER_USABLE` and
-  reaches the `jan_busy` use-script assignment at byte 3034. A Release
+  Retail `jan_control_booth1` now translates all 66 emitted instructions,
+  including the affected officer's entry flush and Jan's dynamic use
+  callback. The converter links the authored `jan_busy` dependency into
+  the scene. In a Release actor fixture, the translated callback selected
+  one retail reply, ignored a second Use while disarmed, and restored
+  its binding after the voice task and authored delay. A separate Release
   player-input fixture dispatched one NPC callback through the 64-unit
   Use trace when enabled and none before enablement or after disablement.
-  The fixture assigned the callback directly. `jan_open_doors` still
-  reaches an unsupported camera command at byte 1777.
+  Full retail booth traversal remains unverified. `jan_open_doors`
+  still reaches an unsupported camera command at byte 1777.
   The probe invoked the clip directly without running the lift dialogue.
   The warehouse spawn target now exports source guards 325, 814 and 815
   as one-shot native spawners. Guards 814 and 815 retain their authored

@@ -3,6 +3,7 @@
 
 
 #include "../Game_local.h"
+#include "../Target.h"
 
 #include "AI.h"
 
@@ -1138,12 +1139,20 @@ void idAI::Event_JKXSetLeader( const char *target ) {
 }
 
 void idAI::Event_JKXSetUseScript( float selection ) {
-	if ( selection != 0.0f || gameLocal.world == NULL || gameLocal.isMultiplayer ||
+	if ( gameLocal.world == NULL || gameLocal.isMultiplayer ||
 		 idStr::Icmp( gameLocal.world->spawnArgs.GetString( "jkx_title" ), "jk2" ) != 0 ) {
 		idThread::ReturnFloat( 0.0f );
 		return;
 	}
-	spawnArgs.Delete( "jkx_actor_use_function" );
+	if ( selection == 0.0f ) {
+		spawnArgs.Delete( "jkx_actor_use_function" );
+	} else if ( selection == 2.0f && idStr::Icmp( spawnArgs.GetString( "jkx_source_script_targetname" ), "jan" ) == 0 &&
+				FindJKXTargetScript( "jkx_icarus_post_jan_busy", *this ) != NULL ) {
+		spawnArgs.Set( "jkx_actor_use_function", "jkx_icarus_post_jan_busy" );
+	} else {
+		idThread::ReturnFloat( 0.0f );
+		return;
+	}
 	idThread::ReturnFloat( 1.0f );
 }
 
