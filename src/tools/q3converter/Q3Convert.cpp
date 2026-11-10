@@ -2009,6 +2009,8 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 		}
 		const bool sourceHurt  = classname != NULL && entities.Equal( *classname, "trigger_hurt" ) && pointName != NULL;
 		const bool coolantHurt = sourceHurt && entities.Equal( *pointName, "c_hurt" );
+		const bool walkwayHurt =
+			sourceHurt && ( index == 19 || index == 33 ) && entities.Equal( *pointName, "ww_death" );
 		const bool generatorHurt =
 			sourceHurt && entities.Equal( *pointName, "gen_hurt" ) && ( index == 238 || index == 648 || index == 1054 );
 		const bool sourceGlass	= classname != NULL && entities.Equal( *classname, "func_glass" );
@@ -2028,11 +2030,11 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 			 !cutterGuard && !sentry && !fieldRunner && !turretRunner && !podGuard && !coolantGuard && !catwalkGuard &&
 			 !elevatorGuard && deathDonor == NULL && !towerWave && !upperGuard && !warehouseGuard && !monitorGuard &&
 			 coreTroop == NULL && !rescueGuard && !boothPatrol && !boothOfficer && !labMiner && !coolantHurt &&
-			 !generatorHurt && !baseSecurityPanel && !baseSecurityOfficer && !emplaced && !ceilingTurret && !refTag &&
-			 !cameraTrackCorner && !lookPoint && !cockpitSpeaker && cinematicAudio == NULL && !sourceBeam &&
-			 !coreBeam && !forceField && !smallShield && !largeShield && !bacta && !coolantSteam && !tubeBurst &&
-			 tubeStage == 0 && beamTrain == NULL && !mouseSpawner && !scriptedMover && !dangerBlock && !crystalMover &&
-			 !crystalCutter && !crystalPod && navGoalSize == 0 &&
+			 !generatorHurt && !walkwayHurt && !baseSecurityPanel && !baseSecurityOfficer && !emplaced &&
+			 !ceilingTurret && !refTag && !cameraTrackCorner && !lookPoint && !cockpitSpeaker &&
+			 cinematicAudio == NULL && !sourceBeam && !coreBeam && !forceField && !smallShield && !largeShield &&
+			 !bacta && !coolantSteam && !tubeBurst && tubeStage == 0 && beamTrain == NULL && !mouseSpawner &&
+			 !scriptedMover && !dangerBlock && !crystalMover && !crystalCutter && !crystalPod && navGoalSize == 0 &&
 			 ( classname == NULL || !entities.Equal( *classname, "target_scriptrunner" ) ) ) {
 			continue;
 		}
@@ -4421,6 +4423,25 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 				continue;
 			}
 			runner.usableCallback = true;
+		}
+		if ( walkwayHurt ) {
+			const int  modelIndex = index == 19 ? 9 : 11;
+			bspModel_t model;
+			float	   damage;
+			if ( flags != 9 || entities.Entity( index )->pairCount != 5 || runner.wait != 0 || runner.delay != 0 ||
+				 !MatchPostDeathDonorField( entities, index, "model", index == 19 ? "*9" : "*11" ) ||
+				 !entities.Scalar( index, "dmg", damage, found ) || !found || damage != 10000 ||
+				 !bsp.ReadModel( modelIndex, model ) || model.surfaceCount != 0 || model.brushCount != 1 ||
+				 model.firstBrush != ( index == 19 ? 6144 : 6146 ) ) {
+				common->Warning( "q3Convert: invalid Post first walkway hurt volume %d", index );
+				return false;
+			}
+			runner.triggerModel		 = modelIndex;
+			runner.triggerHurtDamage = 10000;
+			runner.walkwayHurt		 = true;
+			runners.entries.Append( runner );
+			++triggerCount;
+			continue;
 		}
 		if ( coolantHurt || generatorHurt ) {
 			char  modelName[ 32 ];

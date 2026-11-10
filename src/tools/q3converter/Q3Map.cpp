@@ -294,6 +294,16 @@ static bool WriteCampaignTrigger( const bspView_t &bsp, const mapScriptRunner_t 
 	out.Text( "\"\n\"jkx_source_script_targetname\" \"" );
 	out.Text( trigger.scriptTargetName );
 	if ( trigger.triggerHurtDamage > 0 ) {
+		if ( trigger.walkwayHurt ) {
+			if ( trigger.triggerHurtDamage != 10000 || trigger.triggerHurtPlayerOnly || trigger.wait != 0 ) {
+				report.error = MAP_BAD_INPUT;
+				return false;
+			}
+			out.Text( "\"\n\"jkx_coolant_hurt\" \"1\"\n\"jkx_walkway_hurt\" \"1\"\n\"on\" \"0\"\n"
+					  "\"delay\" \"0\"\n\"def_damage\" \"jkx_damage_walkway\"\n" );
+			return WriteCampaignBrushes( bsp, model, "textures/common/trigmulti", out, settings, report ) &&
+				   out.Text( "}\n" );
+		}
 		out.Text( "\"\n\"jkx_coolant_hurt\" \"1\"\n\"on\" \"1\"\n\"delay\" \"" );
 		out.Scalar( trigger.wait );
 		out.Text( "\"\n" );

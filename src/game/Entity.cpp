@@ -5558,6 +5558,10 @@ void idEntity::Event_JKXRemove( const char *target, const char *source ) {
 		if ( obstacle != NULL ) {
 			obstacle->SetState( false );
 		}
+		idTrigger_Hurt *hazard = entity->Cast<idTrigger_Hurt>( );
+		if ( hazard != NULL && hazard->spawnArgs.GetBool( "jkx_walkway_hurt" ) ) {
+			hazard->Disable( );
+		}
 		const bool actor = entity->IsType( idActor::Type );
 		if ( actor ) {
 			entity->Hide( );

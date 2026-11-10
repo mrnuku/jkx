@@ -1373,7 +1373,11 @@ void idTrigger_Hurt::Spawn( void ) {
 // RAVEN END
 
 	nextTime = gameLocal.time;
-	Enable();
+	if ( !on && spawnArgs.GetBool( "jkx_walkway_hurt" ) ) {
+		Disable( );
+	} else {
+		Enable( );
+	}
 }
 
 /*
@@ -1423,6 +1427,13 @@ idTrigger_Hurt::Event_Toggle
 */
 void idTrigger_Hurt::Event_Toggle( idEntity *activator ) {
 	on = !on;
+	if ( spawnArgs.GetBool( "jkx_walkway_hurt" ) ) {
+		if ( on ) {
+			Enable( );
+		} else {
+			Disable( );
+		}
+	}
 }
 
 

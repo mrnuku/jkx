@@ -80,6 +80,14 @@ entityDef jkx_damage_generator_25 {
 }
 
 
+entityDef jkx_damage_walkway {
+	"inherit" "jkx_damage_coolant"
+	"damage" "10000"
+	"noGod" "1"
+	"noArmor" "1"
+	"knockback" "0"
+}
+
 entityDef jkx_post_exit {
 	"spawnclass" "idTarget_EndLevel"
 	"jkx_require_compiled_nextmap" "1"
