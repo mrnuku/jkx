@@ -7647,7 +7647,8 @@ void idPlayer::UpdateWeapon( void ) {
 			idEntity *hit = trace.fraction < 1.0f ? gameLocal.entities[ trace.c.entityNum ] : NULL;
 			if ( hit != NULL && hit->IsType( idAI::Type ) && hit->health > 0 && !hit->IsHidden( ) &&
 				 hit->spawnArgs.GetBool( "jkx_actor_player_usable" ) &&
-				 hit->spawnArgs.GetString( "jkx_actor_use_function" )[ 0 ] != '\0' ) {
+				 ( hit->spawnArgs.GetBool( "jkx_actor_native_use" ) ||
+				   hit->spawnArgs.GetString( "jkx_actor_use_function" )[ 0 ] != '\0' ) ) {
 				hit->ProcessEvent( &EV_Activate, this );
 				return;
 			}
