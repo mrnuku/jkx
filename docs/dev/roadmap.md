@@ -3030,7 +3030,12 @@ and a packed source-grid writer remain open.
   Release fixture activated a panel twice and verified callback counts,
   frame advance and wrap on the panel and display, and unchanged visibility.
   The Post preparation pass admitted all nine retail code panels and counted
-  136 converted toggled brushes. The retail puzzle still needs a playthrough.
+  136 converted toggled brushes. Release translation now exports all three
+  retail code-combination callbacks, 16 instructions each. Their
+  `CHAN_ANNOUNCER` cue uses a global sound shader without blocking the
+  callback. The native fixture verifies both properties. The three
+  confirmation brushes still need their authored use cooldown, and the
+  retail puzzle and exit sequence need gameplay qualification.
   The exporter carries the authored
   player-start target in JK2 campaign scenes. Post source start 413 targets
   level_start and Base start 313 targets introscript. The native player

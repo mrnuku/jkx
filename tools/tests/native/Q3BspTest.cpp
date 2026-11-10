@@ -4707,6 +4707,26 @@ static void TestIcarusRoff( ) {
 		   "ICARUS accepted an unsupported ROFF dependency" );
 }
 
+static void TestIcarusAnnouncer( ) {
+	unsigned char bytes[ 128 ] = { 'I', 'B', 'I', 0, 0xc3, 0xf5, 0xc8, 0x3f };
+	int			  offset	   = AddIcarusLoopFixtureBlock( bytes, 8, 20, 2 );
+	offset					   = AddCameraFixtureText( bytes, offset, "CHAN_ANNOUNCER" );
+	offset					   = AddCameraFixtureText( bytes, offset, "sound/jan.wav" );
+	icarusView_t		 view;
+	icarusTranslation_t	 result;
+	testFile_t			 output;
+	icarusVoiceFixture_t fixture = { ICARUS_SOUND_GLOBAL, 0, false };
+	Check( view.Open( bytes, offset ) &&
+			   WriteIcarusScript( view, "announcer", &output, result, TestIcarusVoiceSample, &fixture ) &&
+			   fixture.calls == 1,
+		   "ICARUS announcer cue did not use the global sound mode" );
+	output.bytes.Append( 0 );
+	const char *script = reinterpret_cast<const char *>( output.bytes.Ptr( ) );
+	Check( strstr( script, "owner.startSoundShader( \"sound/q3convert/jan_cue\", 0 );" ) != NULL &&
+			   strstr( script, "sys.wait(" ) == NULL,
+		   "ICARUS announcer cue blocked script execution or used the voice channel" );
+}
+
 static void TestIcarusLiteralRotation( ) {
 	unsigned char bytes[ 128 ] = { 'I', 'B', 'I', 0, 0xc3, 0xf5, 0xc8, 0x3f };
 	const int	  marker	   = AddIcarusLoopFixtureBlock( bytes, 8, 22, 5 );
@@ -5147,6 +5167,7 @@ int main( int argc, char **argv ) {
 	TestIcarusRoff( );
 	TestIcarusLiteralMoverZOffset( );
 	TestIcarusLiteralRotation( );
+	TestIcarusAnnouncer( );
 	TestIcarusView( );
 	TestIcarusUseScriptSwitch( );
 	TestIcarusPresentationInsert( );

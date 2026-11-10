@@ -1948,10 +1948,11 @@ static bool WriteIcarusBody( const icarusView_t &script, const char *stem, idFil
 				return false;
 			}
 			const bool voice = IsVoiceChannel( channel.Text( ) );
+			const bool				announcer	= AsciiEqual( channel.Text( ), "chan_announcer" );
 			char	   path[ 128 ] = { };
-			if ( ( !voice && !AsciiEqual( channel.Text( ), "chan_auto" ) ) ||
-				 !sound( sample.Text( ), instruction.offset, VoiceSoundMode( channel.Text( ) ), path, context ) ||
-				 !ScriptText( path ) ) {
+			const icarusSoundMode_t mode		= announcer ? ICARUS_SOUND_GLOBAL : VoiceSoundMode( channel.Text( ) );
+			if ( ( !voice && !announcer && !AsciiEqual( channel.Text( ), "chan_auto" ) ) ||
+				 !sound( sample.Text( ), instruction.offset, mode, path, context ) || !ScriptText( path ) ) {
 				return false;
 			}
 			if ( path[ 0 ] == '\0' ) {
