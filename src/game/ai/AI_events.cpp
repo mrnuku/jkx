@@ -1420,6 +1420,9 @@ void idAI::Event_JKXSetActor( const char *field, float value ) {
 			spawnArgs.SetBool( "jkx_locked_enemy", enabled );
 		} else if ( idStr::Icmp( field, "SET_NOTARGET" ) == 0 ) {
 			fl.notarget = enabled;
+		} else if ( idStr::Icmp( field, "SET_USE_CP_NEAREST" ) == 0 ) {
+			spawnArgs.SetBool( "jkx_cover_nearest", enabled );
+			ForceTacticalUpdate( );
 		} else if ( idStr::Icmp( field, "SET_DONT_FLEE" ) == 0 ) {
 			spawnArgs.SetBool( "jkx_no_flee", enabled );
 			ForceTacticalUpdate( );

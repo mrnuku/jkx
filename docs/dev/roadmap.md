@@ -3205,7 +3205,14 @@ and a packed source-grid writer remain open.
   The upper guard callback uses a wait duration from its source
   parameter. The translator now reads bounded numeric wait parameters,
   and native actor spawners forward them even without a Use callback.
-  Guard admission still needs the authored nearest-combat-point behavior.
+  The converter now admits all three authored upper guard spawners with
+  their original difficulty exclusions, destinations and delays. Release
+  translated all 17 instructions in the retail callback. A native fixture
+  verified that a named movement captures its destination at `DO` and
+  joins that same movement at `WAIT`. The game applies the authored
+  nearest-combat-point preference to valid native cover candidates.
+  The retail Post navigation bake has no tactical cover features, so
+  encounter movement and cover behavior still need runtime qualification.
   The spawn-to-switch route depends on the tower elevator (source 378)
   and the upper pedestal (86). The converter now validates both retail
   models and exports them as solid native scripted movers, linked to the
@@ -3217,12 +3224,16 @@ and a packed source-grid writer remain open.
   same Use trigger. The full walk from spawn remains open. The converter
   now maps both platforms' retail start, loop and stop cues to native
   mover audio. The tower movers use their authored crush damage of 8
-  and 25 with zero knockback. Audio playback and the blocked damage
-  path still need a live check.
-  A Release probe walked from the authored spawn across the first
-  navigation boundary toward the tower using ordinary movement input.
-  Kyle reached (1513.85, -2424.58, -63.75) at full health. The remaining
-  walk to the floor 2 switch still needs qualification.
+  and 25 with zero knockback. Release playback logs confirmed both
+  platforms started and stopped their travel loops on their own sound
+  emitters and played the start and stop cues. The first blocked elevator
+  hit dealt 8 health and 17 armor damage and stopped the platform. The
+  pedestal's blocked damage path still needs a live check.
+  A Release probe walked four consecutive route segments from the
+  authored spawn with ordinary movement input, reaching the turn near
+  the first tower guard. Kyle died in combat on segment five. The probe
+  did not fire at the guards, and the remaining route needs qualification
+  with normal combat input.
   The probe invoked the clip directly without running the lift dialogue.
   The warehouse spawn target now exports source guards 325, 814 and 815
   as one-shot native spawners. Guards 814 and 815 retain their authored

@@ -2069,6 +2069,9 @@ Filters out tactical types from the given available list.
 ================
 */
 int idAI::FilterTactical ( int availableTactical ) {
+	if ( spawnArgs.GetBool( "jkx_cover_nearest" ) ) {
+		availableTactical &= ~( AITACTICAL_COVER_FLANK_BIT | AITACTICAL_COVER_ADVANCE_BIT );
+	}
 	if ( spawnArgs.GetBool( "jkx_no_flee" ) ) {
 		availableTactical &= ~( AITACTICAL_COVER_RETREAT_BIT | AITACTICAL_HIDE_BIT );
 	}
