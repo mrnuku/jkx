@@ -1571,6 +1571,61 @@ bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, cons
 			}
 			continue;
 		}
+		if ( runner.securityCamera ) {
+			out.Text( "{\n\"classname\" \"jkx_security_camera_retail\"\n\"name\" \"q3_security_camera_" );
+			out.Integer( runner.sourceEntity );
+			out.Text( "\"\n\"q3_source_entity\" \"" );
+			out.Integer( runner.sourceEntity );
+			out.Text( "\"\n\"jkx_source_targetname\" \"" );
+			out.Text( runner.targetName );
+			out.Text( "\"\n\"jkx_source_script_targetname\" \"" );
+			out.Text( runner.scriptTargetName );
+			out.Text( "\"\n\"jkx_spawnflags\" \"" );
+			out.Integer( runner.securityFlags );
+			out.Text( "\"\n\"jkx_security_wait_ms\" \"" );
+			out.Integer( runner.securityWaitMs );
+			out.Text( "\"\n\"rotation\" \"" );
+			for ( int i = 0; i < 9; ++i ) {
+				if ( i > 0 ) {
+					out.Text( " " );
+				}
+				out.Scalar( runner.securityAxis[ i ] );
+			}
+			out.Text( "\"\n" );
+			out.VectorKey( "origin", runner.origin );
+			if ( runner.securityAim[ 0 ] != '\0' ) {
+				out.Text( "\"jkx_security_aim_entity\" \"q3_beam_target_" );
+				out.Text( runner.securityAim );
+				out.Text( "\"\n" );
+			}
+			if ( runner.securityNextEntity >= 0 ) {
+				out.Text( "\"jkx_security_next_entity\" \"q3_security_camera_" );
+				out.Integer( runner.securityNextEntity );
+				out.Text( "\"\n" );
+			}
+			const char *const keys[] = { "jkx_source_target3", "jkx_source_target4", "jkx_security_close_target" };
+			for ( int i = 0; i < 3; ++i ) {
+				if ( runner.securityOutput[ i ][ 0 ] != '\0' ) {
+					out.Text( "\"" );
+					out.Text( keys[ i ] );
+					out.Text( "\" \"" );
+					out.Text( runner.securityOutput[ i ] );
+					out.Text( "\"\n" );
+				}
+			}
+			out.Text( "}\n{\n\"classname\" \"func_static\"\n\"name\" \"q3_security_camera_base_" );
+			out.Integer( runner.sourceEntity );
+			out.Text( "\"\n\"model\" \"models/q3convert/jkx_security_camera_base.lwo\"\n"
+					  "\"noclipmodel\" \"1\"\n\"solid\" \"0\"\n\"angle\" \"" );
+			out.Scalar( runner.securityBaseYaw );
+			out.Text( "\"\n" );
+			const float baseOrigin[] = { runner.origin[ 0 ], runner.origin[ 1 ], runner.origin[ 2 ] + 16.0f };
+			out.VectorKey( "origin", baseOrigin );
+			if ( !out.Text( "}\n" ) ) {
+				return false;
+			}
+			continue;
+		}
 		if ( runner.floorStation != MAP_FLOOR_STATION_NONE ) {
 			const bool shield = runner.floorStation == MAP_FLOOR_STATION_SHIELD;
 			out.Text( "{\n\"classname\" \"" );
@@ -2064,6 +2119,10 @@ bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, cons
 				if ( runner.playerUseBrush ) {
 					out.Text( "\"\n\"usable\" \"1\"\n\"jkx_player_use_brush\" \"1\"\n\"jkx_source_target\" \"" );
 					out.Text( runner.relayTarget );
+					if ( runner.wait > 0 ) {
+						out.Text( "\"\n\"jkx_use_cooldown_ms\" \"" );
+						out.Integer( int( runner.wait * 1000.0f + 0.5f ) );
+					}
 				}
 				if ( runner.toggleBrushOutput ) {
 					out.Text( "\"\n\"jkx_toggle_brush_output\" \"1\"\n\"jkx_source_target\" \"" );
@@ -2160,6 +2219,9 @@ bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, cons
 			out.Integer( runner.beamTrainCount );
 			out.Text( runner.beamTrainLoop ? "\"\n\"jkx_train_loop\" \"1\"\n" : "\"\n\"jkx_train_loop\" \"0\"\n" );
 			out.Text( runner.beamTrainStartOn ? "\"jkx_train_start_on\" \"1\"\n" : "\"jkx_train_start_on\" \"0\"\n" );
+			if ( runner.linearAimTrain ) {
+				out.Text( "\"jkx_train_linear\" \"1\"\n" );
+			}
 			out.VectorKey( "origin", runner.origin );
 			for ( int j = 0; j < runner.beamTrainCount; ++j ) {
 				const mapBeamTrainCorner_t &corner = runner.beamTrainCorners[ j ];

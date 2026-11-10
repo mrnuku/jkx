@@ -66,6 +66,7 @@ PHASES = {
         ("jk2-bacta", "def/jkx_bacta.def"),
         ("jk2-shield-pickups", "def/jkx_shield_pickups.def"),
         ("jk2-floor-stations", "def/jkx_floor_stations.def"),
+        ("jk2-security-cameras", "def/jkx_security_cameras.def"),
         ("jk2-base-tripmine", "def/jkx_base_tripmine.def"),
         ("jk2-base-tube-effects", "materials/q3convert/jkx_base_tubes.mtr"),
         ("jk2-base-coolant-steam", "materials/q3convert/jkx_base_coolant_steam.mtr"),
