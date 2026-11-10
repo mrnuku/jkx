@@ -305,6 +305,7 @@ public:
 	void GetAttackMuzzle( idVec3 &origin, idMat3 &axis );
 	const idMat3 &GetAttackAimAxis( const idMat3 &muzzleAxis ) const;
 	bool JKXUsesMetalBoltAmmo( ) const;
+	const char *JKXReserveKey( int &maximum ) const;
 	bool AttackWithAmmoCost( bool altAttack, int numAttacks, float spread, float fuseOffset, float power, int ammoCost,
 							 bool explicitAltFlash );
 

@@ -3053,9 +3053,26 @@ bool rvWeapon::JKXUsesMetalBoltAmmo( ) const {
 	return owner != NULL && idPlayer::UsesJK2MovementBounds( ) && spawnArgs.GetBool( "jkx_metal_bolt_ammo" );
 }
 
-int rvWeapon::TotalAmmoCount ( void ) const {
+// The authored stations and campaign persistence already own these
+// reserves. Weapon spending and HUD queries use the same live dictionary.
+const char *rvWeapon::JKXReserveKey( int &maximum ) const {
+	maximum = 0;
 	if ( JKXUsesMetalBoltAmmo( ) ) {
-		return idMath::ClampInt( 0, 400, owner->spawnArgs.GetInt( "jkx_ammo_metal_bolts" ) );
+		maximum = 400;
+		return "jkx_ammo_metal_bolts";
+	}
+	if ( owner != NULL && idPlayer::UsesJK2MovementBounds( ) && spawnArgs.GetBool( "jkx_power_cell_ammo" ) ) {
+		maximum = 300;
+		return "jkx_ammo_powercell";
+	}
+	return NULL;
+}
+
+int rvWeapon::TotalAmmoCount( void ) const {
+	int			maximum;
+	const char *key = JKXReserveKey( maximum );
+	if ( key != NULL ) {
+		return idMath::ClampInt( 0, maximum, owner->spawnArgs.GetInt( key ) );
 	}
 	return owner->inventory.HasAmmo( ammoType, 1 );
 }
@@ -3066,7 +3083,8 @@ rvWeapon::AmmoAvailable
 ================
 */
 int rvWeapon::AmmoAvailable( void ) const {
-	if ( JKXUsesMetalBoltAmmo( ) ) {
+	int maximum;
+	if ( JKXReserveKey( maximum ) != NULL ) {
 		return TotalAmmoCount( );
 	}
 	if ( owner ) {
@@ -3283,16 +3301,18 @@ bool rvWeapon::AttackWithAmmoCost( bool altAttack, int num_attacks, float spread
 	if ( !gameLocal.isClient ) {
 		// check if we're out of ammo or the clip is empty
 		const bool noReload = OpenQ4_TurboWeaponReloadsDisabled();
-		const bool metalBoltAmmo = JKXUsesMetalBoltAmmo( );
-		const int  required		 = metalBoltAmmo ? ammoCost : ammoRequired * ammoCost;
-		const int  metalBolts	 = metalBoltAmmo ? TotalAmmoCount( ) : 0;
+		int			maximum;
+		const char *reserveKey = JKXReserveKey( maximum );
+		const int	required   = reserveKey != NULL ? ammoCost : ammoRequired * ammoCost;
+		const int	reserve =
+			reserveKey != NULL ? idMath::ClampInt( 0, maximum, owner->spawnArgs.GetInt( reserveKey ) ) : 0;
 		const bool enoughAmmo =
-			metalBoltAmmo ? metalBolts >= required : owner->inventory.HasAmmo( ammoType, required ) != 0;
+			reserveKey != NULL ? reserve >= required : owner->inventory.HasAmmo( ammoType, required ) != 0;
 		if ( !enoughAmmo || ( !noReload && clipSize != 0 && ammoClip < ammoCost ) ) {
 			return false;
 		}
-		if ( metalBoltAmmo ) {
-			owner->spawnArgs.SetInt( "jkx_ammo_metal_bolts", metalBolts - required );
+		if ( reserveKey != NULL ) {
+			owner->spawnArgs.SetInt( reserveKey, reserve - required );
 		} else {
 			owner->inventory.UseAmmo( ammoType, required );
 		}
@@ -3330,7 +3350,8 @@ bool rvWeapon::AttackWithAmmoCost( bool altAttack, int num_attacks, float spread
 
 	// add the muzzleflash
 	idVec3 flashColor;
-	if ( JKXUsesMetalBoltAmmo( ) &&
+	int	   maximum;
+	if ( JKXReserveKey( maximum ) != NULL &&
 		 spawnArgs.GetVector( altAttack ? "jkx_alt_flash_color" : "jkx_primary_flash_color", NULL, flashColor ) ) {
 		for ( int channel = 0; channel < 3; ++channel ) {
 			lights[ WPLIGHT_MUZZLEFLASH ].shaderParms[ SHADERPARM_RED + channel ]		= flashColor[ channel ];

@@ -19,9 +19,14 @@ protected:
 	};
 
 	virtual fireProfile_t FireProfile( bool alternate ) const;
+	virtual void ProcessTrigger( bool alternate );
+
+	virtual void CancelTrigger( ) {
+	}
+
+	void FireShot( bool alternate, const fireProfile_t &profile, float power = 1.0f );
 
 private:
-	void FireShot( bool alternate, const fireProfile_t &profile );
 	stateResult_t State_Raise( const stateParms_t &parms );
 	stateResult_t State_Lower( const stateParms_t &parms );
 	stateResult_t State_Idle( const stateParms_t &parms );
@@ -57,8 +62,8 @@ rvWeaponJKXE11::fireProfile_t rvWeaponJKXE11::FireProfile( bool alternate ) cons
 	return alternate ? fireProfile_t{ 1.5f, 150, 2 } : fireProfile_t{ 0.5f, 350, 1 };
 }
 
-void rvWeaponJKXE11::FireShot( bool alternate, const fireProfile_t &profile ) {
-	if ( !AttackWithAmmoCost( alternate, profile.projectiles, profile.spread, 0.0f, 1.0f, profile.cost, true ) ) {
+void rvWeaponJKXE11::FireShot( bool alternate, const fireProfile_t &profile, float power ) {
+	if ( !AttackWithAmmoCost( alternate, profile.projectiles, profile.spread, 0.0f, power, profile.cost, true ) ) {
 		return;
 	}
 	nextAttackTime = gameLocal.time + profile.cadence;
@@ -112,6 +117,7 @@ stateResult_t rvWeaponJKXE11::State_Idle( const stateParms_t &parms ) {
 		return SRESULT_STAGE( 1 );
 	}
 	if ( wsfl.lowerWeapon ) {
+		CancelTrigger( );
 		SetState( "Lower", 0 );
 		return SRESULT_DONE;
 	}
@@ -120,9 +126,17 @@ stateResult_t rvWeaponJKXE11::State_Idle( const stateParms_t &parms ) {
 		shotAnimating = false;
 	}
 	bool alternate = false;
-	if ( owner == NULL || wfl.disabled || IsHidden( ) || !owner->GetJKXHeldWeaponInput( alternate ) ||
-		 gameLocal.time < nextAttackTime || ( !alternate && !wsfl.attack ) ) {
+	if ( owner == NULL || wfl.disabled || IsHidden( ) || !owner->GetJKXHeldWeaponInput( alternate ) ) {
+		CancelTrigger( );
 		return SRESULT_WAIT;
+	}
+	ProcessTrigger( alternate );
+	return SRESULT_WAIT;
+}
+
+void rvWeaponJKXE11::ProcessTrigger( bool alternate ) {
+	if ( gameLocal.time < nextAttackTime || ( !alternate && !wsfl.attack ) ) {
+		return;
 	}
 	// Alternate fire owns the frame even when it is unaffordable.
 	const fireProfile_t profile = FireProfile( alternate );
@@ -130,7 +144,6 @@ stateResult_t rvWeaponJKXE11::State_Idle( const stateParms_t &parms ) {
 	if ( ammo < 0 || ammo >= profile.cost ) {
 		FireShot( alternate, profile );
 	}
-	return SRESULT_WAIT;
 }
 
 class rvWeaponJKXRepeater : public rvWeaponJKXE11 {
@@ -316,5 +329,80 @@ void rvWeaponJKXRocket::OnLaunchProjectile( idProjectile *projectile ) {
 		gameLocal.Printf( "JKX_ROCKET_SHOT %d %d %d %.2f %d %s\n", gameLocal.time, int( alternate ), TotalAmmoCount( ),
 						  projectile->GetPhysics( )->GetLinearVelocity( ).Length( ), lockMsec,
 						  guided ? target->GetName( ) : "-" );
+	}
+}
+
+class rvWeaponJKXDEMP2 : public rvWeaponJKXE11 {
+public:
+	CLASS_PROTOTYPE( rvWeaponJKXDEMP2 );
+
+	void Save( idSaveGame *savefile ) const;
+	void Restore( idRestoreGame *savefile );
+
+protected:
+	fireProfile_t FireProfile( bool alternate ) const override;
+	void ProcessTrigger( bool alternate ) override;
+	void CancelTrigger( ) override;
+	void OnLaunchProjectile( idProjectile *projectile ) override;
+
+private:
+	int chargeStart	 = -1;
+	int firingCharge = 0;
+};
+
+CLASS_DECLARATION( rvWeaponJKXE11, rvWeaponJKXDEMP2 )
+END_CLASS
+
+void rvWeaponJKXDEMP2::Save( idSaveGame *savefile ) const {
+	savefile->WriteInt( chargeStart );
+}
+
+void rvWeaponJKXDEMP2::Restore( idRestoreGame *savefile ) {
+	savefile->ReadInt( chargeStart );
+	chargeStart = idMath::ClampInt( -1, gameLocal.time, chargeStart );
+}
+
+rvWeaponJKXE11::fireProfile_t rvWeaponJKXDEMP2::FireProfile( bool alternate ) const {
+	// Retail ext_data/weapons.dat; the historical alternate spent one
+	// ten-cell packet per admitted charge stage.
+	return alternate ? fireProfile_t{ 0.0f, 1200, 10 } : fireProfile_t{ 0.0f, 450, 8 };
+}
+
+void rvWeaponJKXDEMP2::ProcessTrigger( bool alternate ) {
+	if ( chargeStart >= 0 ) {
+		if ( alternate ) {
+			return;
+		}
+		const int charge = idMath::ClampInt( 1, 3, 1 + ( gameLocal.time - chargeStart ) / 500 );
+		CancelTrigger( );
+		fireProfile_t profile = FireProfile( true );
+		profile.cost *= charge;
+		firingCharge = charge;
+		FireShot( true, profile, float( charge ) );
+		firingCharge = 0;
+		return;
+	}
+	if ( alternate ) {
+		if ( gameLocal.time >= nextAttackTime && AmmoAvailable( ) >= FireProfile( true ).cost ) {
+			chargeStart = gameLocal.time;
+			StartSound( "snd_charge", SND_CHANNEL_WEAPON, 0, false, NULL );
+		}
+		return;
+	}
+	rvWeaponJKXE11::ProcessTrigger( false );
+}
+
+void rvWeaponJKXDEMP2::CancelTrigger( ) {
+	if ( chargeStart >= 0 ) {
+		chargeStart = -1;
+		StopSound( SND_CHANNEL_WEAPON, false );
+	}
+}
+
+void rvWeaponJKXDEMP2::OnLaunchProjectile( idProjectile *projectile ) {
+	rvWeaponJKXE11::OnLaunchProjectile( projectile );
+	if ( projectile != NULL && cvarSystem->GetCVarBool( "developer" ) ) {
+		gameLocal.Printf( "JKX_DEMP2_SHOT %d %d %d %.2f\n", gameLocal.time, firingCharge, TotalAmmoCount( ),
+						  projectile->GetPhysics( )->GetLinearVelocity( ).Length( ) );
 	}
 }
