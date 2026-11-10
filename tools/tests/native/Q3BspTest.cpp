@@ -723,6 +723,44 @@ static void TestEntities( ) {
 		   "malformed/nonfinite entity numbers accepted" );
 }
 
+static void TestNavigationObstacle( ) {
+	fixture_t fixture;
+	PutInt( fixture.lumps[ LUMP_SHADERS ].Ptr( ) + 68, raven::CONTENTS_BOTCLIP );
+	unsigned char *planes = fixture.Allocate( LUMP_PLANES, 6 * 16 );
+	unsigned char *sides  = fixture.Allocate( LUMP_BRUSH_SIDES, 6 * 12 );
+	for ( int i = 0; i < 6; ++i ) {
+		PutFloat( planes + i * 16 + ( i / 2 ) * 4, ( i & 1 ) != 0 ? -1.0f : 1.0f );
+		PutFloat( planes + i * 16 + 12, 16.0f );
+		PutInt( sides + i * 12, i );
+		PutInt( sides + i * 12 + 8, -1 );
+	}
+	PutInt( fixture.Allocate( LUMP_BRUSHES, 12 ) + 4, 6 );
+	unsigned char *models = fixture.Allocate( LUMP_MODELS, 2 * 40 );
+	PutInt( models + 28, 1 );
+	PutInt( models + 40 + 36, 1 );
+	const idList<unsigned char> bytes = fixture.Build( );
+	bspView_t					bsp;
+	Check( bsp.Open( bytes.Ptr( ), bytes.Num( ) ), "navigation obstacle fixture source rejected" );
+	mapScriptRunner_t runner	   = { };
+	runner.sourceEntity			   = 48;
+	runner.navigationObstacleModel = 1;
+	memcpy( runner.targetName, "block_jan", sizeof( "block_jan" ) );
+	mapSettings_t settings;
+	settings.jk2Campaign	   = true;
+	settings.scriptRunners	   = &runner;
+	settings.scriptRunnerCount = 1;
+	testFile_t	output;
+	mapReport_t report;
+	Check( WriteCollisionMap( bsp, 0, output, settings, report ), "navigation obstacle export failed" );
+	output.bytes.Append( 0 );
+	const char *map		 = reinterpret_cast<const char *>( output.bytes.Ptr( ) );
+	const char *obstacle = strstr( map, "\"classname\" \"func_aas_obstacle\"\n\"name\" \"q3_navigation_obstacle_48\"" );
+	Check( obstacle != NULL &&
+			   strstr( obstacle, "\"start_on\" \"0\"\n\"jkx_source_targetname\" \"block_jan\"" ) != NULL &&
+			   strstr( obstacle, "\"textures/editor/aasobstacle\"" ) != NULL,
+		   "navigation obstacle lost its source alias, inactive state or routing material" );
+}
+
 static void TestBaseCoolantHurt( ) {
 	fixture_t	   fixture;
 	unsigned char *planes = fixture.Allocate( LUMP_PLANES, 6 * 16 );
@@ -5484,6 +5522,7 @@ int main( int argc, char **argv ) {
 	TestPointTriangleOcclusion( );
 	TestWorldRay( );
 	TestBaseCoolantHurt( );
+	TestNavigationObstacle( );
 	TestBaseSecurityBinding( );
 	TestAdditionalBaseKeys( );
 	TestScriptedCrystalModel( );

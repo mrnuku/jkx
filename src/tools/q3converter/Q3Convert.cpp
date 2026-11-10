@@ -3322,6 +3322,35 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 			++usableCount;
 			continue;
 		}
+		if ( usable && strcmp( runner.targetName, "block_jan" ) == 0 ) {
+			char		modelName[ 32 ];
+			int			modelIndex;
+			bspModel_t	model;
+			bspBrush_t	brush;
+			bspShader_t shader;
+			if ( flags != 1 || entities.Entity( index )->pairCount != 4 ||
+				 !RunnerText( entities, index, "model", modelName, sizeof( modelName ) ) || modelName[ 0 ] != '*' ||
+				 !ModelIndex( modelName + 1, bsp.RecordCount( LUMP_MODELS ), modelIndex ) || modelIndex == 0 ||
+				 !bsp.ReadModel( modelIndex, model ) || model.surfaceCount != 0 || model.brushCount != 1 ||
+				 !bsp.ReadBrush( model.firstBrush, brush ) || brush.sideCount != 6 ||
+				 !bsp.ReadShader( brush.shader, shader ) ||
+				 strcmp( shader.name, "textures/system/do_not_enter" ) != 0 ||
+				 shader.contents !=
+					 ( raven::CONTENTS_BOTCLIP | raven::CONTENTS_DETAIL | raven::CONTENTS_TRANSLUCENT ) ) {
+				common->Warning( "q3Convert: cannot export Jan navigation obstacle %d (source contract)", index );
+				return false;
+			}
+			for ( int i = 0; i < brush.sideCount; ++i ) {
+				bspBrushSide_t side;
+				if ( !bsp.ReadBrushSide( brush.firstSide + i, side ) || side.shader != brush.shader ) {
+					common->Warning( "q3Convert: Jan navigation obstacle %d has unexpected brush sides", index );
+					return false;
+				}
+			}
+			runner.navigationObstacleModel = modelIndex;
+			runners.entries.Append( runner );
+			continue;
+		}
 		if ( usable || door || breakable || scriptedMover || exitField ) {
 			const char *scriptTarget = runner.scriptTargetName;
 			const bool	hologramIdle = idStr::Icmp( scriptTarget, "mon_mothma_idle" ) == 0;

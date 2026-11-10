@@ -5549,6 +5549,10 @@ void idEntity::Event_JKXRemove( const char *target, const char *source ) {
 			continue;
 		}
 		matched			 = true;
+		idFuncAASObstacle *obstacle = entity->Cast<idFuncAASObstacle>( );
+		if ( obstacle != NULL ) {
+			obstacle->SetState( false );
+		}
 		const bool actor = entity->IsType( idActor::Type );
 		if ( actor ) {
 			entity->Hide( );

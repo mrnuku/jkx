@@ -1703,6 +1703,27 @@ bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, cons
 			}
 			continue;
 		}
+		if ( runner.navigationObstacleModel > 0 ) {
+			bspModel_t model;
+			if ( !bsp.ReadModel( runner.navigationObstacleModel, model ) || model.brushCount == 0 ) {
+				report.error = MAP_BAD_INPUT;
+				return false;
+			}
+			out.Text( "{\n\"classname\" \"func_aas_obstacle\"\n\"name\" \"q3_navigation_obstacle_" );
+			out.Integer( runner.sourceEntity );
+			out.Text( "\"\n\"model\" \"q3_navigation_obstacle_" );
+			out.Integer( runner.sourceEntity );
+			out.Text( "\"\n\"start_on\" \"0\"\n\"jkx_source_targetname\" \"" );
+			out.Text( runner.targetName );
+			out.Text( "\"\n\"q3_source_entity\" \"" );
+			out.Integer( runner.sourceEntity );
+			out.Text( "\"\n" );
+			if ( !WriteCampaignBrushes( bsp, model, "textures/editor/aasobstacle", out, settings, report ) ||
+				 !out.Text( "}\n" ) ) {
+				return false;
+			}
+			continue;
+		}
 		if ( runner.usableModel > 0 ) {
 			bspModel_t model;
 			if ( settings.campaignModelStem == NULL || !bsp.ReadModel( runner.usableModel, model ) ||
