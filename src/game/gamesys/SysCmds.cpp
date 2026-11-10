@@ -4422,15 +4422,40 @@ Let the system know about all of our commands
 so it can perform tab completion
 =================
 */
-void idGameLocal::InitConsoleCommands( void ) {
-// RAVEN BEGIN
-// jscott: typeinfo gone - didn't work, it was unfinished
-//	cmdSystem->AddCommand( "listTypeInfo",			ListTypeInfo_f,				CMD_FL_GAME,				"list type info" );
-//	cmdSystem->AddCommand( "writeGameState",		WriteGameState_f,			CMD_FL_GAME,				"write game state" );
-//	cmdSystem->AddCommand( "testSaveGame",			TestSaveGame_f,				CMD_FL_GAME|CMD_FL_CHEAT,	"test a save game for a level" );
-// RAVEN END
+static void Cmd_JKXForceBinding_f( const idCmdArgs &args ) {
+	idPlayer *player = gameLocal.GetLocalPlayer( );
+	if ( player == NULL ) {
+		return;
+	}
+	const char *command = args.Argv( 0 );
+	if ( idStr::Icmp( command, "jkx_force" ) == 0 ) {
+		if ( args.Argc( ) > 2 ) {
+			gameLocal.Printf( "usage: jkx_force [power]\n" );
+			return;
+		}
+		player->UseJK2ForceBinding( args.Argv( 1 ) );
+	} else if ( idStr::Icmp( command, "jkx_forceStop" ) == 0 ) {
+		player->ReleaseJK2ForceBinding( );
+	} else {
+		player->CycleJK2ForceSelection( idStr::Icmp( command, "jkx_forcePrev" ) == 0 );
+	}
+}
 
-// jmarshall
+void idGameLocal::InitConsoleCommands( void ) {
+	cmdSystem->AddCommand( "jkx_force", Cmd_JKXForceBinding_f, CMD_FL_GAME, "use a JK2 Force power" );
+	cmdSystem->AddCommand( "jkx_forceStop", Cmd_JKXForceBinding_f, CMD_FL_GAME, "release a held JK2 Force power" );
+	cmdSystem->AddCommand( "jkx_forceNext", Cmd_JKXForceBinding_f, CMD_FL_GAME,
+						   "select the next unlocked JK2 Force power" );
+	cmdSystem->AddCommand( "jkx_forcePrev", Cmd_JKXForceBinding_f, CMD_FL_GAME,
+						   "select the previous unlocked JK2 Force power" );
+	// RAVEN BEGIN
+	// jscott: typeinfo gone - didn't work, it was unfinished
+	//	cmdSystem->AddCommand( "listTypeInfo",			ListTypeInfo_f,				CMD_FL_GAME,				"list type info" );
+	//	cmdSystem->AddCommand( "writeGameState",		WriteGameState_f,			CMD_FL_GAME,				"write game state" );
+	//	cmdSystem->AddCommand( "testSaveGame",			TestSaveGame_f,				CMD_FL_GAME|CMD_FL_CHEAT,	"test a save game for a level" );
+	// RAVEN END
+
+	// jmarshall
 	cmdSystem->AddCommand("addbot", Cmd_AddBot_f, CMD_FL_GAME, "adds a multiplayer bot");
 	cmdSystem->AddCommand("fillbots", Cmd_FillBots_f, CMD_FL_GAME, "fill bots");
 // jmarshall end

@@ -753,6 +753,9 @@ public:
 	int						GetItemCost(const char* itemName);
 // RITUAL END
 	void					PerformImpulse( int impulse );
+	void CycleJK2ForceSelection( bool reverse );
+	void UseJK2ForceBinding( const char *name );
+	void ReleaseJK2ForceBinding( );
 	void					Spectate( bool spectate, bool force = false );
  	void					ToggleObjectives ( void );
  	void					ToggleScoreboard( void );
@@ -1280,6 +1283,11 @@ private:
 	void					Event_SetHealth					( float newHealth );
 	void					Event_SetArmor					( float newArmor );
 	void UseJK2ForceSelf( bool heal );
+	void TriggerJK2ForceBinding( int selected );
+	void UpdateJK2ForceBinding( );
+	int	 jkxForceHeldBinding	= -1;
+	int	 jkxForceConsoleBinding = -1;
+	bool jkxForceJumpRequested	= false;
 	void UpdateJK2ForceHeal( );
 	void UpdateJK2ForceGrip( );
 	void UseJK2MindTrick( );

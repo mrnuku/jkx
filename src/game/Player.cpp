@@ -80,6 +80,36 @@ static const int JK2_LIGHTNING_START_ENERGY = 25;
 static const int JK2_LIGHTNING_TICK_COST	= 2;
 static const int JK2_LIGHTNING_TICK_MSEC	= 100;
 
+static idCVar jkx_forcePower( "jkx_forcePower", "push", CVAR_GAME | CVAR_ARCHIVE, "selected JK2 Force power" );
+
+struct jk2ForceBinding_t {
+	const char *name;
+	const char *rank;
+	int			impulse;
+	int			heldButton;
+};
+
+static const jk2ForceBinding_t JK2_FORCE_BINDINGS[] = {
+	{ "heal", "jkx_force_heal_level", JK2_FORCE_HEAL_IMPULSE, 0 },
+	{ "speed", "jkx_force_speed_level", JK2_FORCE_SPEED_IMPULSE, 0 },
+	{ "push", "jkx_force_push_level", JK2_FORCE_PUSH_IMPULSE, 0 },
+	{ "pull", "jkx_force_pull_level", JK2_FORCE_PULL_IMPULSE, 0 },
+	{ "mindtrick", "jkx_force_mindtrick_level", JK2_MIND_TRICK_IMPULSE, 0 },
+	{ "grip", "jkx_force_grip_level", -1, BUTTON_FORCE_GRIP },
+	{ "lightning", "jkx_force_lightning_level", -1, BUTTON_FORCE_LIGHTNING },
+	{ "jump", "jkx_force_jump_level", -1, 0 },
+};
+static constexpr int JK2_SELECTABLE_FORCE_COUNT = 7;
+
+static int FindJK2ForceBinding( const char *name ) {
+	for ( int i = 0; i < int( sizeof( JK2_FORCE_BINDINGS ) / sizeof( JK2_FORCE_BINDINGS[ 0 ] ) ); ++i ) {
+		if ( idStr::Icmp( name, JK2_FORCE_BINDINGS[ i ].name ) == 0 ) {
+			return i;
+		}
+	}
+	return -1;
+}
+
 static int JK2ForceEnergy( const idDict &args ) {
 	const int previous = args.GetInt( "jkx_force_jump_energy", "100" );
 	return idMath::ClampInt( 0, JK2_FORCE_MAX_ENERGY, args.GetInt( "jkx_force_energy", va( "%d", previous ) ) );
@@ -10543,6 +10573,7 @@ void idPlayer::EvaluateControls( void ) {
 	oldFlags = usercmd.flags;
 
 	if ( IsJK2ForceWorld( ) && gameLocal.isNewFrame ) {
+		UpdateJK2ForceBinding( );
 		UpdateJK2ForceHeal( );
 	}
 	AdjustSpeed();
@@ -11684,6 +11715,8 @@ void Cmd_OpenQ4TestInput_f( const idCmdArgs &args ) {
 			openq4TestInput.buttons |= BUTTON_ATTACK;
 		} else if ( !idStr::Icmp( arg, "use" ) ) {
 			openq4TestInput.buttons |= BUTTON_USE;
+		} else if ( !idStr::Icmp( arg, "force" ) ) {
+			openq4TestInput.buttons |= BUTTON_FORCE;
 		} else if ( !idStr::Icmp( arg, "forcegrip" ) ) {
 			openq4TestInput.buttons |= BUTTON_FORCE_GRIP;
 		} else if ( !idStr::Icmp( arg, "forcelightning" ) ) {
@@ -14265,6 +14298,93 @@ idPlayer::Event_SetArmor
 */
 void idPlayer::Event_SetArmor( float newArmor ) {
 	inventory.armor = idMath::ClampInt( 0 , inventory.maxarmor, newArmor );
+}
+
+void idPlayer::CycleJK2ForceSelection( bool reverse ) {
+	if ( !IsJK2ForceWorld( ) ) {
+		return;
+	}
+	const int current	= FindJK2ForceBinding( jkx_forcePower.GetString( ) );
+	int		  candidate = current;
+	if ( candidate < 0 || candidate >= JK2_SELECTABLE_FORCE_COUNT ) {
+		candidate = reverse ? 0 : JK2_SELECTABLE_FORCE_COUNT - 1;
+	}
+	const int step = reverse ? JK2_SELECTABLE_FORCE_COUNT - 1 : 1;
+	for ( int i = 0; i < JK2_SELECTABLE_FORCE_COUNT; ++i ) {
+		candidate						 = ( candidate + step ) % JK2_SELECTABLE_FORCE_COUNT;
+		const jk2ForceBinding_t &binding = JK2_FORCE_BINDINGS[ candidate ];
+		if ( spawnArgs.GetInt( binding.rank ) > 0 ) {
+			jkx_forcePower.SetString( binding.name );
+			return;
+		}
+	}
+}
+
+void idPlayer::TriggerJK2ForceBinding( int selected ) {
+	const jk2ForceBinding_t &binding = JK2_FORCE_BINDINGS[ selected ];
+	if ( !CanUseJK2Force( this ) || spawnArgs.GetInt( binding.rank ) <= 0 ) {
+		return;
+	}
+	if ( binding.impulse >= 0 ) {
+		PerformImpulse( binding.impulse );
+	} else if ( binding.heldButton == 0 ) {
+		jkxForceJumpRequested = true;
+	}
+}
+
+void idPlayer::UseJK2ForceBinding( const char *name ) {
+	if ( !IsJK2ForceWorld( ) ) {
+		return;
+	}
+	const int selected = FindJK2ForceBinding( *name ? name : jkx_forcePower.GetString( ) );
+	if ( selected < 0 ) {
+		gameLocal.Warning( "JKX: unknown Force power '%s'", *name ? name : jkx_forcePower.GetString( ) );
+		return;
+	}
+	const jk2ForceBinding_t &binding = JK2_FORCE_BINDINGS[ selected ];
+	if ( binding.heldButton != 0 ) {
+		if ( CanUseJK2Force( this ) && spawnArgs.GetInt( binding.rank ) > 0 ) {
+			jkxForceConsoleBinding = selected;
+		}
+		return;
+	}
+	TriggerJK2ForceBinding( selected );
+}
+
+void idPlayer::ReleaseJK2ForceBinding( ) {
+	jkxForceConsoleBinding = -1;
+	jkxForceHeldBinding	   = -1;
+	jkxForceJumpRequested  = false;
+}
+
+void idPlayer::UpdateJK2ForceBinding( ) {
+	if ( !CanUseJK2Force( this ) ) {
+		ReleaseJK2ForceBinding( );
+		return;
+	}
+	const bool down	  = ( usercmd.buttons & BUTTON_FORCE ) != 0;
+	const bool direct = ( usercmd.buttons & ( BUTTON_FORCE_GRIP | BUTTON_FORCE_LIGHTNING ) ) != 0;
+	if ( !down ) {
+		jkxForceHeldBinding = -1;
+	} else if ( ( oldButtons & BUTTON_FORCE ) == 0 ) {
+		jkxForceConsoleBinding = -1;
+		jkxForceHeldBinding	   = FindJK2ForceBinding( jkx_forcePower.GetString( ) );
+		if ( !direct && jkxForceHeldBinding >= 0 ) {
+			TriggerJK2ForceBinding( jkxForceHeldBinding );
+		}
+	}
+	if ( direct ) {
+		jkxForceConsoleBinding = -1;
+	} else {
+		const int selected = down ? jkxForceHeldBinding : jkxForceConsoleBinding;
+		if ( selected >= 0 && spawnArgs.GetInt( JK2_FORCE_BINDINGS[ selected ].rank ) > 0 ) {
+			usercmd.buttons |= JK2_FORCE_BINDINGS[ selected ].heldButton;
+		}
+	}
+	if ( jkxForceJumpRequested ) {
+		jkxForceJumpRequested = false;
+		usercmd.upmove		  = 127;
+	}
 }
 
 void idPlayer::UseJK2ForceSelf( bool heal ) {
