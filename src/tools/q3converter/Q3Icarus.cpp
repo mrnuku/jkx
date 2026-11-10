@@ -975,14 +975,24 @@ static const char *ReadInstantCameraBegin( const icarusView_t &script, int offse
 static const char *ReadCameraBegin( const icarusView_t &script, int offset, int end, icarusInstruction_t &fade,
 									float &angle, int &after ) {
 	icarusInstruction_t setup[ 3 ];
-	if ( !script.ReadInstruction( offset, fade ) || CameraCommand( script, fade ) != 0x42700000u ||
-		 !script.ReadInstruction( fade.nextOffset, setup[ 0 ] ) ||
-		 !script.ReadInstruction( setup[ 0 ].nextOffset, setup[ 1 ] ) ||
-		 !script.ReadInstruction( setup[ 1 ].nextOffset, setup[ 2 ] ) || setup[ 2 ].nextOffset > end ) {
+	if ( offset >= end || !script.ReadInstruction( offset, fade ) || CameraCommand( script, fade ) != 0x42700000u ||
+		 fade.nextOffset >= end || !script.ReadInstruction( fade.nextOffset, setup[ 0 ] ) ||
+		 setup[ 0 ].nextOffset >= end || !script.ReadInstruction( setup[ 0 ].nextOffset, setup[ 1 ] ) ||
+		 setup[ 1 ].nextOffset > end ) {
 		return NULL;
 	}
 	// Cinematic2 applies instant ZOOM after MOVE/PAN. Cinematic1/3 do so before.
-	const bool				   zoomFirst = CameraCommand( script, setup[ 0 ] ) == 0x42680000u;
+	const bool zoomFirst = CameraCommand( script, setup[ 0 ] ) == 0x42680000u;
+	const bool haveThird = setup[ 1 ].nextOffset < end && script.ReadInstruction( setup[ 1 ].nextOffset, setup[ 2 ] ) &&
+						   setup[ 2 ].nextOffset <= end;
+	if ( !zoomFirst && ( !haveThird || CameraCommand( script, setup[ 2 ] ) != 0x42680000u ) ) {
+		// The perimeter gun cut retains Raven's default lens after the initial fade.
+		angle = 90.0f;
+		return ReadInstantCameraBegin( script, fade.nextOffset, end, after );
+	}
+	if ( !haveThird ) {
+		return NULL;
+	}
 	const icarusInstruction_t &zoom		 = setup[ zoomFirst ? 0 : 2 ];
 	const icarusInstruction_t &first	 = setup[ zoomFirst ? 1 : 0 ];
 	const icarusInstruction_t &second	 = setup[ zoomFirst ? 2 : 1 ];
