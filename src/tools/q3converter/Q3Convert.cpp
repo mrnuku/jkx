@@ -8736,8 +8736,8 @@ static bool ExportJK2TaggedWeaponView( const char *base, jk2WeaponView_t profile
 					  clips[ 2 ].path.c_str( ), clips[ 3 ].path.c_str( ) );
 	if ( success && PublishGeneratedFile( defPath, definition.c_str( ), definition.Length( ) ) ) {
 		if ( bundle != NULL ) {
-			for ( const idStr &path : owned ) {
-				bundle->Append( path );
+			for ( int index = 0; index < owned.Num( ); ++index ) {
+				bundle->Append( owned[ index ] );
 			}
 			bundle->Append( defPath );
 		}
@@ -9561,8 +9561,8 @@ static bool AppendJK2WalkRunFootsteps( const char *base, const char *actor, cons
 	}
 	for ( int i = 0; i < 2; ++i ) {
 		definition += va( "anim %s models/q3convert/%s.md5anim\n{\n", aliases[ i ], nativeClips[ i ] );
-		for ( const int frame : frames[ i ] ) {
-			definition += va( "frame %d footstep\n", frame );
+		for ( int eventIndex = 0; eventIndex < frames[ i ].Num( ); ++eventIndex ) {
+			definition += va( "frame %d footstep\n", frames[ i ][ eventIndex ] );
 		}
 		definition += "}\n";
 	}
@@ -9611,8 +9611,8 @@ static void ExportJK2NpcFootsteps( const char *base ) {
 		}
 		fileSystem->RemoveFileChecked( output );
 	}
-	for ( const idStr &path : owned ) {
-		fileSystem->RemoveFileChecked( path );
+	for ( int index = owned.Num( ) - 1; index >= 0; --index ) {
+		fileSystem->RemoveFileChecked( owned[ index ] );
 	}
 	common->Warning( "q3Convert: JK2 NPC footstep export failed; incomplete owned outputs removed" );
 }
