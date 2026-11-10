@@ -1406,6 +1406,19 @@ static void TestBaseCoolantHurt( ) {
 			   strstr( crateMap, "\"mins\" \"-24 -24 0\"\n\"maxs\" \"24 24 64\"" ) != NULL,
 		   "Base bridge crate lost target, authored collision or damage settings" );
 
+	bridgeCrate.sourceEntity	 = 171;
+	bridgeCrate.breakableHealth	 = 0;
+	bridgeCrate.relayTarget[ 0 ] = '\0';
+	memcpy( bridgeCrate.targetName, "fuel_tank1", sizeof( "fuel_tank1" ) );
+	testFile_t fuelOutput;
+	Check( WriteCollisionMap( bsp, 0, fuelOutput, settings, report ), "Post fuel crate export failed" );
+	fuelOutput.bytes.Append( 0 );
+	const char *fuelMap = reinterpret_cast<const char *>( fuelOutput.bytes.Ptr( ) );
+	Check( strstr( fuelMap, "\"name\" \"q3_breakable_171\"" ) != NULL &&
+			   strstr( fuelMap, "\"jkx_source_targetname\" \"fuel_tank1\"\n\"solid\" \"1\"" ) != NULL &&
+			   strstr( fuelMap, "\"health\" \"0\"\n\"jkx_breakable_splash\" \"jkx_damage_bridge_crate\"" ) != NULL,
+		   "Post fuel crate lost activation-only health, solidity, source alias or splash" );
+
 	mapScriptRunner_t bridgeRelay = { };
 	bridgeRelay.sourceEntity	  = 279;
 	bridgeRelay.usableModel		  = mover.usableModel;

@@ -1823,8 +1823,9 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 											entities.Find( index, "script_targetname" ) != NULL &&
 											entities.Find( index, "endframe" ) != NULL &&
 											entities.Find( index, "usescript" ) == NULL;
-		const bool bridgeCrate =
-			index == 83 && classname != NULL && entities.Equal( *classname, "misc_exploding_crate" );
+		const bool sourceExplodingCrate = classname != NULL && entities.Equal( *classname, "misc_exploding_crate" );
+		const bool bridgeCrate			= index == 83 && sourceExplodingCrate;
+		const bool fuelCrate = ( index == 171 || index == 1389 ) && sourceExplodingCrate && IsKejimPostExit( entities );
 		const entityString_t *sourceModel = entities.Find( index, "model" );
 		const bool generatorModel		  = classname != NULL && entities.Equal( *classname, "misc_model_breakable" ) &&
 											sourceModel != NULL &&
@@ -2028,8 +2029,8 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 														entities.Equal( *pointName, trainIdentity->alias )
 													? trainIdentity
 													: NULL;
-		if ( !relay && !trigger && !usable && !door && !breakable && !bridgeCrate && !generatorModel && !jan &&
-			 !cockpitKyle && !walkwayKyle && !cinematic2Actor && !cinematic3Actor && !shuttleGuard &&
+		if ( !relay && !trigger && !usable && !door && !breakable && !bridgeCrate && !fuelCrate && !generatorModel &&
+			 !jan && !cockpitKyle && !walkwayKyle && !cinematic2Actor && !cinematic3Actor && !shuttleGuard &&
 			 additionalKey == 0 && !sourceGlass && !location && !baseTripMine && !baseAmbushGuard && !crystalGuard &&
 			 !cutterGuard && !sentry && !fieldRunner && !turretRunner && !podGuard && !coolantGuard && !catwalkGuard &&
 			 !elevatorGuard && deathDonor == NULL && !walkwayTrooper && !towerWave && !upperGuard && !warehouseGuard &&
@@ -2174,27 +2175,41 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 			++usableCount;
 			continue;
 		}
-		if ( bridgeCrate ) {
+		if ( bridgeCrate || fuelCrate ) {
 			const char			 *model	 = "models/q3convert/jkx_base_bridge_crate.lwo";
 			const entityString_t *origin = entities.Find( index, "origin" );
-			if ( origin == NULL || !entities.Equal( *origin, "-620 -1876 136" ) || flags != 0 || runner.delay != 0 ||
-				 runner.wait != 0 || callback[ 0 ] != '\0' || runner.targetName[ 0 ] != '\0' ||
+			const char			 *expectedOrigin =
+				bridgeCrate ? "-620 -1876 136" : ( index == 171 ? "1792 2440 -608" : "1776 2488 -608" );
+			const char *expectedAlias = bridgeCrate ? "" : ( index == 171 ? "fuel_tank1" : "fuel_tank2" );
+			float		health		  = 0.0f;
+			if ( origin == NULL || !entities.Equal( *origin, expectedOrigin ) || flags != 0 || runner.delay != 0 ||
+				 runner.wait != 0 || callback[ 0 ] != '\0' || strcmp( runner.targetName, expectedAlias ) != 0 ||
 				 runner.scriptTargetName[ 0 ] != '\0' ||
 				 !RunnerText( entities, index, "target", runner.relayTarget, sizeof( runner.relayTarget ) ) ||
-				 idStr::Icmp( runner.relayTarget, "t360" ) != 0 || entities.Find( index, "health" ) != NULL ||
-				 entities.Find( index, "model" ) != NULL || entities.Find( index, "splashDamage" ) != NULL ||
-				 entities.Find( index, "splashRadius" ) != NULL || fileSystem->ReadFile( model, NULL ) <= 0 ) {
-				common->Warning( "q3Convert: deferred Base bridge crate (missing asset or unsupported source fields)" );
+				 idStr::Icmp( runner.relayTarget, bridgeCrate ? "t360" : "" ) != 0 ||
+				 !entities.Scalar( index, "health", health, found ) || found != fuelCrate || health != 0.0f ||
+				 ( fuelCrate && entities.Entity( index )->pairCount != 4 ) || entities.Find( index, "model" ) != NULL ||
+				 entities.Find( index, "splashDamage" ) != NULL || entities.Find( index, "splashRadius" ) != NULL ||
+				 fileSystem->ReadFile( model, NULL ) <= 0 ) {
+				common->Warning(
+					"q3Convert: deferred Kejim exploding crate %d (missing asset or unsupported source fields)",
+					index );
+				if ( fuelCrate && baseExitStem != NULL ) {
+					return false;
+				}
 				continue;
 			}
 			campaignSoundContext_t sounds = { assets, sceneStem, runners.sounds };
 			if ( !CollectCampaignSound( "sound/weapons/explosions/cargoexplode.wav", 0, ICARUS_SOUND_DEFAULT,
 										runner.breakableSound, &sounds ) ) {
-				common->Warning( "q3Convert: deferred Base bridge crate explosion sound" );
+				common->Warning( "q3Convert: deferred Kejim exploding crate %d sound", index );
+				if ( fuelCrate && baseExitStem != NULL ) {
+					return false;
+				}
 				continue;
 			}
 			runner.breakable	   = true;
-			runner.breakableHealth = 40;
+			runner.breakableHealth = fuelCrate ? 0 : 40;
 			idStr::Copynz( runner.breakableModel, model, sizeof( runner.breakableModel ) );
 			runners.entries.Append( runner );
 			++usableCount;
