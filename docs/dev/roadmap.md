@@ -2518,6 +2518,12 @@ area meshes are outside the current import path.
   to the existing compiled retail scene. Placing Kyle inside the authored
   touch brush switched to the used model. After saving, a diagnostic use
   switched back to the original model, and loading restored the used model.
+  The cutter's `gunfield` relay now dispatches all seven authored
+  stormtrooper spawners with their source difficulty masks. The Release
+  export verified all seven source rows and their shared `madatkyle`
+  spawn callback, which is also used by the coolant catwalk guards. In an
+  isolated Release room on Medium, dispatch spawned guards 1047 through
+  1051 and each selected Kyle. The two Hard-only guards stayed absent.
   The normal route through the cutter room remains unqualified.
   The post-crystal trigger now has native one-shot Stormtrooper spawners that
   retain their source positions, facing and difficulty exclusions. The Release
