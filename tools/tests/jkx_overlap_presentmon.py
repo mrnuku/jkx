@@ -34,6 +34,16 @@ QUALITY = re.compile(r"effective=SMAA1xMedium[^\n]*source=_postProcessAlbedo2\(1
 READY = "JKX_OVERLAP_EXTERNAL_READY"
 END = "JKX_OVERLAP_EXTERNAL_END"
 FRAME_CAP = 250_000
+SDL_SWAP_READBACK = re.compile(r"(?m)^SDL3: swap interval set to (-?\d+)[ \t]*\r?$")
+
+
+def sdl_vsync_off(engine_log):
+    if engine_log is None:
+        return False
+    require(engine_log.is_file() and engine_log.stat().st_size <= 32 * 1024 * 1024,
+            "Missing or oversized engine log")
+    readbacks = SDL_SWAP_READBACK.findall(engine_log.read_text(encoding="utf-8", errors="replace"))
+    return bool(readbacks) and all(value == "0" for value in readbacks)
 
 
 def require(condition, message):
@@ -55,13 +65,13 @@ def check_capture_log(log_path):
             "PresentMon reported lost events or buffer overflow")
 
 
-def summarize_capture(csv_path, log_path, pid, seconds):
+def summarize_capture(csv_path, log_path, pid, seconds, engine_log=None):
     check_capture_log(log_path)
     require(csv_path.is_file() and csv_path.stat().st_size <= 64 * 1024 * 1024, "Missing or oversized PresentMon CSV")
     chains = defaultdict(list)
     with csv_path.open(encoding="utf-8-sig", newline="") as stream:
         rows = csv.DictReader(stream)
-        columns = {"ProcessID", "SwapChainAddress", "TimeInSeconds", "msBetweenPresents", "SyncInterval"}
+        columns = {"ProcessID", "SwapChainAddress", "Runtime", "TimeInSeconds", "msBetweenPresents", "SyncInterval"}
         require(rows.fieldnames is not None and columns <= set(rows.fieldnames), "Expected PresentMon v1 metrics")
         for row_index, row in enumerate(rows):
             require(row_index < FRAME_CAP, "PresentMon frame budget exceeded")
@@ -69,12 +79,13 @@ def summarize_capture(csv_path, log_path, pid, seconds):
             timestamp = finite(row["TimeInSeconds"], "timestamp")
             interval = finite(row["msBetweenPresents"], "interval")
             sync = int(row["SyncInterval"])
+            present_runtime = row["Runtime"].strip()
             gpu_raw = row.get("msGPUActive", "").strip()
             gpu = finite(gpu_raw, "GPU-active time") if gpu_raw.casefold() not in ("", "na", "n/a") else None
             chain = row["SwapChainAddress"].strip()
-            require(chain and interval >= 0 and sync >= 0 and (gpu is None or gpu >= 0),
-                    "Invalid PresentMon interval, swapchain, sync or GPU-active value")
-            chains[chain].append((timestamp, interval, sync, gpu, row.get("Dropped") == "1"))
+            require(chain and present_runtime and interval >= 0 and sync >= -1 and (gpu is None or gpu >= 0),
+                    "Invalid PresentMon interval, runtime, swapchain, sync or GPU-active value")
+            chains[chain].append((timestamp, interval, sync, gpu, row.get("Dropped") == "1", present_runtime))
 
     require(chains, "PresentMon captured no frames")
     address, frames = max(chains.items(), key=lambda item: (len(item[1]), item[0]))
@@ -87,8 +98,13 @@ def summarize_capture(csv_path, log_path, pid, seconds):
     window = frames[start + 1:]
     duration = timestamps[-1] - timestamps[start]
     require(duration >= seconds - 0.15 and len(window) >= 100, "Truncated or undersampled PresentMon window")
-    require(all(interval > 0 and sync == 0 for _, interval, sync, _, _ in window),
-            "Zero frame interval or synchronized PresentMon capture")
+    require(all(frame[1] > 0 for frame in window), "Zero PresentMon frame interval")
+    sync_observations = {(frame[5], frame[2]) for frame in window}
+    unknown_sync = any(sync == -1 for _, sync in sync_observations)
+    require(all(sync == 0 or (runtime == "Other" and sync == -1) for runtime, sync in sync_observations),
+            "Synchronized capture or unsupported PresentMon sync observation")
+    require(not unknown_sync or sdl_vsync_off(engine_log),
+            "PresentMon cannot observe OpenGL sync; matching SDL3 swap-interval-zero readback is required")
     for previous, frame in zip(frames[start:], window):
         measured = (frame[0] - previous[0]) * 1000
         require(abs(measured - frame[1]) <= max(0.15, measured * 0.03),
@@ -102,6 +118,8 @@ def summarize_capture(csv_path, log_path, pid, seconds):
         "p95_ms": intervals[math.ceil(0.95 * len(intervals)) - 1],
         "p99_ms": intervals[math.ceil(0.99 * len(intervals)) - 1],
         "gpu_active_mean_ms": statistics.fmean(gpu) if gpu else None, "gpu_active_rows": len(gpu),
+        "sync_interval_observations": [list(item) for item in sorted(sync_observations)],
+        "sync_interval_evidence": "SDL3 readback plus PresentMon" if unknown_sync else "PresentMon",
         "presented_but_not_displayed": sum(frame[4] for frame in window), "swapchain": address,
     }
 
@@ -202,14 +220,16 @@ def engine_command(client, runtime, q4, profile, relative, label):
     return command, roots
 
 
-def capture_once(presentmon, engine, csv_path, log_path, seconds, session, present_only):
+def capture_once(presentmon, engine, csv_path, log_path, seconds, session, present_only, display_only, engine_log):
     command = [
         str(presentmon), "--process_id", str(engine.pid), "--output_file", str(csv_path),
         "--no_console_stats", "--v1_metrics", "--set_circular_buffer_size", "16384",
         "--timed", str(seconds + 5), "--terminate_after_timed", "--session_name", session,
     ]
+    if present_only or display_only:
+        command.extend(("--no_track_gpu", "--no_track_input"))
     if present_only:
-        command.extend(("--no_track_gpu", "--no_track_input", "--no_track_display"))
+        command.append("--no_track_display")
     with log_path.open("xb") as report:
         process = subprocess.Popen(command, stdout=report, stderr=subprocess.STDOUT,
                                    creationflags=subprocess.CREATE_NO_WINDOW)
@@ -225,7 +245,7 @@ def capture_once(presentmon, engine, csv_path, log_path, seconds, session, prese
             require(process.returncode == 0, f"PresentMon exited with code {process.returncode}: {log_path}")
         finally:
             stop(process)
-    return summarize_capture(csv_path, log_path, engine.pid, seconds)
+    return summarize_capture(csv_path, log_path, engine.pid, seconds, engine_log)
 
 
 def run_capture(args):
@@ -275,7 +295,7 @@ def run_capture(args):
                 await_ready(engine_log, engine, count, args.startup_timeout)
                 csv_path, capture_log = captures[count]
                 result = capture_once(presentmon, engine, csv_path, capture_log, args.seconds,
-                                      f"JKXOverlap-{engine.pid}-{index}", args.present_only)
+                                      f"JKXOverlap-{engine.pid}-{index}", args.present_only, args.display_only, engine_log)
                 result.update(lights=count, map=case["map"], csv_sha256=digest(csv_path))
                 results.append(result)
                 release_gate(configs, relative, index, count, index + 1 < len(cases))
@@ -309,7 +329,7 @@ def run_capture(args):
         "schema": 1, "metric": "PresentMon presentation submission intervals", "seconds_requested": args.seconds,
         "fixture_sha256": digest(args.fixture), "compiled_scenes_sha256": identities, "client_sha256": client_hash,
         "game_module_sha256": digest(module), "presentmon_sha256": digest(presentmon),
-        "present_only": args.present_only,
+        "present_only": args.present_only, "display_only": args.display_only,
         "notes": "Only positive GPU-active values are summarized. Display drops differ from ETW event loss. Internal profiling disabled.",
         "cases": results,
     }
@@ -327,12 +347,15 @@ def main():
     parse.add_argument("csv", type=Path)
     parse.add_argument("log", type=Path)
     parse.add_argument("--pid", type=int, required=True)
+    parse.add_argument("--engine-log", type=Path, help="matching engine log for OpenGL sync readback")
     run = modes.add_parser("run", help="capture all maps in an existing compiled fixture")
     run.add_argument("fixture", type=Path)
     run.add_argument("--profile", type=Path, required=True)
     run.add_argument("--run-id", required=True)
     run.add_argument("--presentmon", type=Path, default=PRESENTMON)
-    run.add_argument("--present-only", action="store_true", help="disable GPU, input and display tracking for an ETW control")
+    tracking = run.add_mutually_exclusive_group()
+    tracking.add_argument("--present-only", action="store_true", help="disable GPU, input and display tracking")
+    tracking.add_argument("--display-only", action="store_true", help="keep display tracking; disable GPU and input")
     run.add_argument("--runtime", type=Path, default=ROOT / "builddir")
     run.add_argument("--q4", type=Path, default=Path("D:/games/steam/steamapps/common/Quake 4"))
     run.add_argument("--startup-timeout", type=int, default=120)
@@ -341,7 +364,7 @@ def main():
         require(5 <= args.seconds <= 60, "Capture duration must be 5–60 seconds")
         if args.mode == "read-capture":
             require(args.pid > 0, "Expected a positive client PID")
-            print(json.dumps(summarize_capture(args.csv, args.log, args.pid, args.seconds), indent=2))
+            print(json.dumps(summarize_capture(args.csv, args.log, args.pid, args.seconds, args.engine_log), indent=2))
         else:
             require(re.fullmatch(r"[a-z0-9_]{1,32}", args.run_id) and 10 <= args.startup_timeout <= 600,
                     "Invalid run ID or startup timeout")
