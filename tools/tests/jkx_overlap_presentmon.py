@@ -27,6 +27,7 @@ PRESENTMON = Path("C:/Program Files/Intel/PresentMon/PresentMonConsoleApplicatio
 LOST = re.compile(r"(?i)(?:\boverflow(?:ed|ing)?\b.*\b(?:events?|buffers?)\b|"
                   r"\b(?:lost\s*(?:events?|buffers?)|(?:events?|buffers?)\s*lost)\s*[:=]\s*[1-9]\d*|"
                   r"\b(?:lost|missed)\s+[1-9]\d*\s+(?:present\s+)?(?:events?|buffers?)\b|"
+                  r"\b[1-9]\d*\s+ETW events?\s+(?:were|was) lost\b|"
                   r"\b(?:events?|buffers?)\b.*\b(?:lost|missed)\s*[:=]\s*[1-9]\d*)")
 FATAL = re.compile(r"(?mi)^(?:\^[0-9])*\s*(?:ERROR:|FATAL:)")
 QUALITY = re.compile(r"effective=SMAA1xMedium[^\n]*source=_postProcessAlbedo2\(1920x1080\)")
@@ -46,11 +47,17 @@ def finite(value, label):
     return result
 
 
-def summarize_capture(csv_path, log_path, pid, seconds):
-    require(csv_path.is_file() and csv_path.stat().st_size <= 64 * 1024 * 1024, "Missing or oversized PresentMon CSV")
+def check_capture_log(log_path):
     require(log_path.is_file() and log_path.stat().st_size <= 1024 * 1024, "Missing or oversized PresentMon log")
-    require(not LOST.search(log_path.read_text(encoding="utf-8", errors="replace")),
+    data = log_path.read_bytes()
+    encoding = "utf-16" if data.startswith((b"\xff\xfe", b"\xfe\xff")) else "utf-8-sig"
+    require(not LOST.search(data.decode(encoding, errors="replace")),
             "PresentMon reported lost events or buffer overflow")
+
+
+def summarize_capture(csv_path, log_path, pid, seconds):
+    check_capture_log(log_path)
+    require(csv_path.is_file() and csv_path.stat().st_size <= 64 * 1024 * 1024, "Missing or oversized PresentMon CSV")
     chains = defaultdict(list)
     with csv_path.open(encoding="utf-8-sig", newline="") as stream:
         rows = csv.DictReader(stream)
@@ -209,8 +216,10 @@ def capture_once(presentmon, engine, csv_path, log_path, seconds, session):
             while process.poll() is None:
                 require(engine.poll() is None, "Client exited during PresentMon capture")
                 if time.monotonic() >= deadline:
+                    check_capture_log(log_path)
                     raise TimeoutError("PresentMon capture timed out")
                 time.sleep(0.15)
+            check_capture_log(log_path)
             require(process.returncode == 0, f"PresentMon exited with code {process.returncode}: {log_path}")
         finally:
             stop(process)
