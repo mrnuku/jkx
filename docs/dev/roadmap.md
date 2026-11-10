@@ -1893,6 +1893,12 @@ and a packed source-grid writer remain open.
   with native hitscan and retail asset conversion. Its runtime qualification,
   Trip Mine and DetPack remain in the same open arsenal stage.
 
+  The DEMP2 fixture passes primary damage and short/full alternate release,
+  canonical reserve debits and silence while charging. The Thermal fixture
+  exposed a missing retail weapon-number 10 grant: it remained on Bryar. The
+  native Give mapping now resolves 10 to Thermal; rebuilt runtime verification
+  remains open. No firing or damage checks were relaxed to conceal that failure.
+
   The dynamic-score port from `4d884ee7e` passed a muted runtime fixture.
   It verified exploration, hostile action, the authored transition and a
   350 ms mixer entry offset, cinematic override and restart, and death cue

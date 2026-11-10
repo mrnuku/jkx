@@ -895,6 +895,8 @@ static const char *JK2GiveWeaponName( int number ) {
 			return "weapon_jkx_flechette";
 		case 9:
 			return "weapon_jkx_rocket";
+		case 10:
+			return "weapon_jkx_thermal";
 		case 13:
 			return "weapon_jkx_baton";
 		default:
