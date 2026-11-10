@@ -4632,7 +4632,7 @@ static int AddCameraFixtureZoom( unsigned char *bytes, int offset ) {
 
 static void TestIcarusCameraBeginOrdering( ) {
 	const float fadeFields[] = { 14.0f, 0.0f, 0.0f, 0.0f, 1.0f, 14.0f, 0.0f, 0.0f, 0.0f, 0.0f, 99999.0f };
-	for ( int variant = 0; variant < 3; ++variant ) {
+	for ( int variant = 0; variant < 4; ++variant ) {
 		unsigned char bytes[ 768 ] = { 73, 66, 73, 0, 195, 245, 200, 63 };
 		int			  offset	   = AddIcarusLoopFixtureBlock( bytes, 8, 35, 1 );
 		offset					   = AddIcarusLoopFixtureNumber( bytes, offset, 62.0f );
@@ -4684,6 +4684,14 @@ static void TestIcarusCameraBeginOrdering( ) {
 			Check( fade == NULL && begin != NULL && strstr( begin, "sys.println( \"camera_after_setup\" )" ) != NULL &&
 					   strstr( begin, "sys.waitFrame(" ) == NULL,
 				   "ICARUS instant camera opener did not preserve the default FOV or same-tic setup" );
+			continue;
+		}
+		if ( variant == 3 ) {
+			const char *begin = strstr( script, "sys.jkxCameraBegin( \"kyle_floor_cam\", 90.000 )" );
+			const char *after = strstr( script, "sys.println( \"camera_after_setup\" )" );
+			Check( fade != NULL && begin != NULL && after != NULL && fade < begin && begin < after &&
+					   strstr( fade, "sys.waitFrame(" ) == NULL,
+				   "ICARUS faded camera opener lost its default FOV or same-tic setup" );
 			continue;
 		}
 		const char *begin  = strstr( script, "sys.jkxCameraBegin( \"kyle_floor_cam\", 60.000 )" );
