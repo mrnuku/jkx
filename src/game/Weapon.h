@@ -297,6 +297,9 @@ public:
 	// direction and the point the right hand grips, in model space.
 	void				GetVRHold					( idVec3 &barrel, idVec3 &grip ) const;
 
+	void AttackWithAmmoCost( bool altAttack, int numAttacks, float spread, float fuseOffset, float power, int ammoCost,
+							 bool explicitAltFlash );
+
 	// Script state management
 	struct weaponStateFlags_s {
 		bool		attack				:1;

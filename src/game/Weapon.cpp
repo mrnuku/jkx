@@ -3201,6 +3201,11 @@ rvWeapon::Attack
 ================
 */
 void rvWeapon::Attack( bool altAttack, int num_attacks, float spread, float fuseOffset, float power ) {
+	AttackWithAmmoCost( altAttack, num_attacks, spread, fuseOffset, power, 1, false );
+}
+
+void rvWeapon::AttackWithAmmoCost( bool altAttack, int num_attacks, float spread, float fuseOffset, float power,
+								   int ammoCost, bool explicitAltFlash ) {
 	idVec3 muzzleOrigin;
 	idMat3 muzzleAxis;
 	
@@ -3217,15 +3222,16 @@ void rvWeapon::Attack( bool altAttack, int num_attacks, float spread, float fuse
 	if ( !gameLocal.isClient ) {
 		// check if we're out of ammo or the clip is empty
 		const bool noReload = OpenQ4_TurboWeaponReloadsDisabled();
-		int ammoAvail = owner->inventory.HasAmmo( ammoType, ammoRequired );
-		if ( !ammoAvail || ( !noReload && ( clipSize != 0 ) && ( ammoClip <= 0 ) ) ) {
+		const int  required	 = ammoRequired * ammoCost;
+		const int  ammoAvail = owner->inventory.HasAmmo( ammoType, required );
+		if ( !ammoAvail || ( !noReload && clipSize != 0 && ammoClip < ammoCost ) ) {
 			return;
 		}
 
-		owner->inventory.UseAmmo( ammoType, ammoRequired );
+		owner->inventory.UseAmmo( ammoType, required );
 		if ( clipSize && ammoRequired && !noReload ) {
  			clipPredictTime = gameLocal.time;	// mp client: we predict this. mark time so we're not confused by snapshots
-			ammoClip -= 1;
+			ammoClip -= ammoCost;
 		}
 
 		// wake up nearby monsters
@@ -3279,8 +3285,13 @@ void rvWeapon::Attack( bool altAttack, int num_attacks, float spread, float fuse
 	// openQ4: a zoomed (alternate) attack uses "fx_altmuzzleflash" when the weapon
 	// has one, as The Awakening's game code did: its goob gun's flamethrower mod
 	// fires unseen projectiles and the flame is this effect
-	const char *flashKey = ( wsfl.zoom && weaponDef->dict.GetString( "fx_altmuzzleflash" )[0] ) ? "fx_altmuzzleflash" : "fx_muzzleflash";
-	const char *worldFlashKey = ( wsfl.zoom && weaponDef->dict.GetString( "fx_altmuzzleflash_world" )[0] ) ? "fx_altmuzzleflash_world" : "fx_muzzleflash_world";
+	const bool	alternateFlash = explicitAltFlash ? altAttack : wsfl.zoom;
+	const char *flashKey	   = ( alternateFlash && weaponDef->dict.GetString( "fx_altmuzzleflash" )[ 0 ] )
+									 ? "fx_altmuzzleflash"
+									 : "fx_muzzleflash";
+	const char *worldFlashKey  = ( alternateFlash && weaponDef->dict.GetString( "fx_altmuzzleflash_world" )[ 0 ] )
+									 ? "fx_altmuzzleflash_world"
+									 : "fx_muzzleflash_world";
 	bool muzzleTint = spawnArgs.GetBool( "muzzleTint" );
 	rvClientEffect* muzzleFlashEffect = viewModel->PlayEffect( flashKey, flashJointView, false, vec3_origin, false, EC_IGNORE, muzzleTint ? owner->GetHitscanTint() : vec4_one );
 	DisableViewEffectWeaponDepthHack( muzzleFlashEffect );
