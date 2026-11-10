@@ -26,6 +26,7 @@ PHASES = {
     "foundation": (
         ("jk2-e11-effects", "def/jkx_e11_effects.def"),
         ("jk2-npc-voices", "def/jkx_npc_voices.def"),
+        ("jk2-npc-footsteps", "sound/q3convert_jkx_footsteps.sndshd"),
         ("jk2-shuttle-guards", "def/jkx_shuttle_guards.def"),
         ("jk2-bridge-actors", "def/jkx_cinematic_actors.def"),
         ("jk2-cinematic2-actors", "def/jkx_cinematic2_actors.def"),

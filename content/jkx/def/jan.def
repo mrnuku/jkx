@@ -9,6 +9,7 @@ model jkx_jan_model {
 entityDef jkx_jan {
 	"spawnclass" "idAI"
 	"jkx_voice_profile" "jan"
+	"snd_footstep" "jkx_footstep_boot"
 	"model" "jkx_jan_model"
 	"use_aas" "aas32"
 	"health" "100"
