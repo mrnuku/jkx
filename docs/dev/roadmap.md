@@ -2533,7 +2533,13 @@ area meshes are outside the current import path.
   materials or behavior. The four invincible Base panes named `tube_glass`
   now use zero damageable health and retain their native script target.
   Runner 263 already dispatches the authored break through that alias.
-  Runtime checks for bullet immunity and the scripted break remain open.
+  A Release export verified all four pane bindings and compiled without a
+  leak. From diagnostic positions, the first pane remained visible and solid
+  after blaster fire. The power switch alone left the panes intact. After
+  ordinary Use on the raise switch, the first two power settings still left
+  the panes intact and the third broke all four through runner 263. Its
+  `tube_level*`, `sound_level*` and `tubes_explode` targets still reported
+  empty matches. The presentation and normal approach remain unqualified.
   The converter also maps the pod encounter's `target_delay` (Base source
   38) to a native relay from `podenemies` to `trig_field2`. A Release fixture
   using the retail entity record confirmed a four-second activation delay
