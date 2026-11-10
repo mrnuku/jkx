@@ -1889,8 +1889,14 @@ and a packed source-grid writer remain open.
   accepts `--lighting raycast-all-live` for an 8-unit ray grid, 64-unit
   reference depth and authored surface lights in both maps. The option
   records its selection in the manifest and leaves the retained default
-  available. The combined campaign export and retail shadow comparison
-  still need qualification, along with full mission traversal.
+  available. Both retail maps compiled in this mode and all 12
+  manifest hashes matched. Post exported 301 retained and 405 surface
+  lights. Base exported 385 retained and 707 surface lights. Neither
+  contained bake-only entities. The sampled Post shuttle and interior
+  were too dark to verify Kyle's shadow. The interior camera also
+  settled 1.3 units after the first capture. The last two frames had
+  matching poses and no pixels above the shadow comparison threshold.
+  Retail visual shadow quality and full mission traversal remain open.
   The JK2 reticle projects the nominal weapon ray through the rendered
   camera view. An isolated Release run verified distinct hit depths and
   screen positions, then hid the reticle through its off setting. The
