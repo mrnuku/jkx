@@ -2359,6 +2359,14 @@ area meshes are outside the current import path.
   same boundary, which aligns with the retail sill at Y 720. The pane
   was hidden and the trace did not hit its entity. The traversal and
   first keyed gate remain unqualified.
+  After diagnostic pane removal, a centered standing hull at X 216
+  cleared the sill with its feet at Z 8.5. The same sweep still hit the
+  side wedges at X 210 and X 220, requiring test heights of Z 24 and Z 18,
+  respectively. Crouching produced the same first contacts. One jump
+  under fire reached Z 30.75 and got Kyle to Y 714.13, but follow-up fire
+  pushed him back to Y 719.25. The run-input attempt also failed to clear
+  the sill. These checks establish usable clearance through the center,
+  with a live crossing still open.
   The converter also maps the pod encounter's `target_delay` (Base source
   38) to a native relay from `podenemies` to `trig_field2`. A Release fixture
   using the retail entity record confirmed a four-second activation delay
