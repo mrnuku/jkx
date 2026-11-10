@@ -5849,6 +5849,7 @@ static void ExportLitScene( const bspView_t &bsp, const unsigned char *bytes, in
 	idList<sunLight_t>	 suns;
 	idList<surfaceEmission_t> emissions;
 	idList<surfaceEmission_t> skyEmissions;
+	bool					  hasSkyEmission = false;
 	idList<mapSurfaceLight_t> surfaceLights;
 	campaignRunners_t		  campaign;
 	if ( emitSurfaces ) {
@@ -6025,13 +6026,15 @@ static void ExportLitScene( const bspView_t &bsp, const unsigned char *bytes, in
 			}
 			if ( emitSurfaces && file != NULL ) {
 				if ( ( shader.surfaceFlags & raven::SURF_SKY ) != 0 ) {
-					if ( skyEmissions.Num( ) != 0 &&
-						 !ReadSurfaceEmission( assets, file->view, definition->shader, shader.name, fogSettings,
-											   remainingWork, remainingImageWork, skyEmissions[ i ] ) ) {
-						common->Warning( "q3Convert: invalid or unavailable sky surface emission for '%s'",
-										 shader.name );
-						success = false;
-						break;
+					if ( skyEmissions.Num( ) != 0 ) {
+						if ( !ReadSurfaceEmission( assets, file->view, definition->shader, shader.name, fogSettings,
+												   remainingWork, remainingImageWork, skyEmissions[ i ] ) ) {
+							common->Warning( "q3Convert: invalid or unavailable sky surface emission for '%s'",
+											 shader.name );
+							success = false;
+							break;
+						}
+						hasSkyEmission |= skyEmissions[ i ].intensity > 0;
 					}
 				} else if ( !ReadSurfaceEmission( assets, file->view, definition->shader, shader.name, fogSettings,
 												  remainingWork, remainingImageWork, emissions[ i ] ) ) {
@@ -6129,7 +6132,7 @@ static void ExportLitScene( const bspView_t &bsp, const unsigned char *bytes, in
 		}
 	}
 	const int explicitSunCount = suns.Num( );
-	for ( int index = 0; success && skyEmissions.Num( ) != 0 && index < model.surfaceCount; ++index ) {
+	for ( int index = 0; success && hasSkyEmission && index < model.surfaceCount; ++index ) {
 		bspSurface_t surface;
 		const int	 source = model.firstSurface + index;
 		if ( remainingWork == 0 || !bsp.ReadSurface( source, surface ) ) {

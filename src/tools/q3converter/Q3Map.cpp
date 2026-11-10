@@ -2212,11 +2212,15 @@ bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, cons
 		}
 		const sunLight_t &sun = settings.suns[ i ];
 		const bool		  skyFill = sun.sourceSkySurface >= 0;
+		if ( skyFill && !SafePath( settings.surfaceLightPrefix ) ) {
+			report.error = MAP_BAD_INPUT;
+			return false;
+		}
 		out.Text( "{\n\"classname\" \"light\"\n\"name\" \"" );
 		out.Text( skyFill ? "q3_sky_fill_" : "q3_sun_" );
 		out.Integer( skyFill ? sun.sourceSkySurface : i );
 		out.Text( "\"\n\"parallel\" \"1\"\n\"texture\" \"" );
-		out.Text( settings.materialPrefix );
+		out.Text( skyFill ? settings.surfaceLightPrefix : settings.materialPrefix );
 		out.Text( skyFill ? "/jkx_surface_light_sky\"\n" : "/sun\"\n" );
 		out.VectorKey( "origin", sun.origin );
 		out.VectorKey( "light_radius", sun.radius );
@@ -2460,7 +2464,11 @@ bool WriteCollisionMaterials( idFile &file, const mapSettings_t &settings, mapRe
 		out.Text( constantLight );
 	}
 	if ( skyFill ) {
-		out.Text( settings.materialPrefix );
+		if ( !SafePath( settings.surfaceLightPrefix ) ) {
+			report.error = MAP_BAD_INPUT;
+			return false;
+		}
+		out.Text( settings.surfaceLightPrefix );
 		out.Text( "/jkx_surface_light_sky" );
 		out.Text( constantLight );
 	}
