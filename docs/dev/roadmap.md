@@ -2631,8 +2631,14 @@ area meshes are outside the current import path.
   medium-skill exclusions, the release trigger, no consumption at full
   health, the health cap and the original use cues. Saving with one
   canister and reloading restored both health and the unused canister.
-  The fixture used relocated items and diagnostic health. Retail-route
-  pickups and cross-map carryover still need gameplay checks.
+  The fixture used relocated items and diagnostic health. A separate
+  Release diagnostic temporarily added converted Post canister 1757 at
+  its authored origin to the compiled transition scene. Pickup left health
+  at 71. Entering Post's authored exit loaded Base and wrote its arrival
+  autosave. Kyle arrived with 71 health and 37 armor. One use raised health
+  to 96, and a second use after resetting health left it at 71. The test
+  used diagnostic placement at the canister and exit. Multiple-canister
+  carryover and uninterrupted retail traversal remain open.
   The converter also maps the pod encounter's `target_delay` (Base source
   38) to a native relay from `podenemies` to `trig_field2`. A Release fixture
   using the retail entity record confirmed a four-second activation delay
