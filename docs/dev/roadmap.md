@@ -3313,8 +3313,12 @@ and a packed source-grid writer remain open.
   unattended approach. With earlier return fire on the next run, Kyle
   cleared all eight checked walking segments, killed officer #350 with
   the collected E-11 and reached the next ramp waypoint with 42 health.
-  The tower counter advanced from 7 to 6. The remaining six kills,
-  tower door crossing, and continuous floor-two route stay open.
+  The tower counter advanced from 7 to 6. The next normal-input
+  run returned fire from the first exposed ramp position, killing
+  donors #783 and #784 with the collected E-11. The counter reached
+  4 and Kyle had 42 health before dying on the next approach near
+  (-242, -833, 3). Four kills, the tower door crossing, and the
+  continuous floor-two route stay open.
   Separate Release fixtures verified that `SET_INACTIVE` blocks player
   touches until the brush trigger is reactivated, that the hidden door
   aim alias can be removed, and that NPC fire can be suppressed and
