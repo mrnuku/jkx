@@ -220,6 +220,7 @@ enum {
 	ICARUS_AFFECT	 = 19,
 	ICARUS_SOUND	 = 20,
 	ICARUS_MOVE		 = 21,
+	ICARUS_ROTATE	 = 22,
 	ICARUS_WAIT		 = 23,
 	ICARUS_BLOCK_END = 25,
 	ICARUS_SET		 = 26,
@@ -1303,6 +1304,36 @@ static bool FormatBrushSet( const icarusView_t &script, const icarusInstruction_
 	return true;
 }
 
+static bool FormatLiteralRotation( const icarusView_t &script, const icarusInstruction_t &instruction,
+								   char ( &line )[ 384 ], bool							  taskBody ) {
+	icarusMember_t marker;
+	double		   seconds;
+	if ( instruction.memberCount != 5 || !script.ReadMember( instruction, 0, marker ) || marker.type != 14 ||
+		 marker.length != 4 || ReadU32( marker.data ) != 0x41600000u ||
+		 !WaitSeconds( script, instruction, 4, seconds ) ) {
+		return false;
+	}
+	int milliDegrees[ 3 ];
+	for ( int axis = 0; axis < 3; ++axis ) {
+		icarusMember_t angle;
+		if ( !script.ReadMember( instruction, axis + 1, angle ) || angle.type != 6 || angle.length != 4 ) {
+			return false;
+		}
+		const uint32_t bits = ReadU32( angle.data );
+		float		   degrees;
+		memcpy( &degrees, &bits, sizeof( degrees ) );
+		if ( !( degrees >= -3600.0f && degrees <= 3600.0f ) ) {
+			return false;
+		}
+		milliDegrees[ axis ] = int( std::round( double( degrees ) * 1000.0 ) );
+	}
+	const int milliseconds = int( seconds * 1000.0 + 0.5 );
+	idStr::snPrintf( line, sizeof( line ), "\tif ( !owner.jkxRotateMover( '%d %d %d', %d.%03d ) ) { return%s; }\n%s",
+					 milliDegrees[ 0 ], milliDegrees[ 1 ], milliDegrees[ 2 ], milliseconds / 1000, milliseconds % 1000,
+					 taskBody ? " 0" : "", taskBody ? "\tsys.waitFor( owner );\n" : "" );
+	return true;
+}
+
 static bool ReadZeroMoveAngles( const icarusView_t &script, const icarusInstruction_t &instruction ) {
 	icarusMember_t marker;
 	if ( instruction.memberCount != 8 || !script.ReadMember( instruction, 3, marker ) || marker.type != 14 ||
@@ -1785,6 +1816,10 @@ static bool WriteIcarusBody( const icarusView_t &script, const char *stem, idFil
 					return false;
 				}
 			}
+		} else if ( instruction.opcode == ICARUS_ROTATE ) {
+			if ( !FormatLiteralRotation( script, instruction, line, taskBody ) ) {
+				return false;
+			}
 		} else if ( instruction.opcode == ICARUS_MOVE ) {
 			icarusMember_t tagToken;
 			icarusMember_t lookup;
@@ -2064,6 +2099,7 @@ static bool WriteIcarusLinkedScript( const icarusView_t &script, const char *ste
 					   "scriptEvent void jkxUse( string target, string source );\n#endif\n"
 					   "#ifndef JKX_NATIVE_MOVER_EVENT\n#define JKX_NATIVE_MOVER_EVENT\n"
 					   "scriptEvent float jkxMoveToTag( string tag, float seconds );\n"
+					   "scriptEvent float jkxRotateMover( vector milliDegrees, float seconds );\n"
 					   "scriptEvent float jkxSetMoverZOffset( float offset );\n"
 					   "scriptEvent float jkxMoveToTagZeroAngles( string tag, float seconds );\n"
 					   "scriptEvent float jkxMoveToTagParameter( float parameter, float seconds );\n"

@@ -3111,8 +3111,11 @@ and a packed source-grid writer remain open.
   all four doors. An isolated probe used diagnostic activation on a
   repurposed mover. It stayed closed without the key, opened after pickup,
   and stayed at its endpoint on repeat activation. The crate lid and shelf
-  callbacks remain open. `goodie_crate1.ibi` reaches an unsupported
-  rotation operation at byte 140. Live patrol traversal remains open.
+  callbacks remain open. The translator now handles the literal rotation at
+  byte 140 in `goodie_crate1.ibi` through a native scripted mover. The focused
+  fixture checks the signed roll, half-second duration and malformed operand
+  reporting. Retail runner and mover wiring and live crate traversal still
+  need qualification. Live patrol traversal remains open.
   The converter now admits the authored NPC-only touch volumes. Post
   entities 55 and 177 filter on Jan's script name, while Post 117 and
   Base 645 accept any native AI actor. Jan's actor and scripted movement
