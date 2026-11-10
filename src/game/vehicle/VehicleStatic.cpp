@@ -132,6 +132,14 @@ END_CLASS
 
 void rvWeaponJKXEmplaced::Spawn( ) {
 	currentAmmo = idMath::ClampInt( 0, 1000000, parent->spawnArgs.GetInt( "jkx_emplaced_ammo", "999" ) );
+	const char *convertedName = spawnArgs.GetString( "def_jkx_projectile" );
+	if ( convertedName[ 0 ] != '\0' ) {
+		const idDict *converted = gameLocal.FindEntityDefDict( convertedName, false );
+		if ( converted != NULL ) {
+			projectileDef = converted;
+			spawnArgs.Set( "def_projectile", convertedName );
+		}
+	}
 }
 
 void rvWeaponJKXEmplaced::RunPostPhysics( ) {

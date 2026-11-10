@@ -1885,8 +1885,13 @@ and a packed source-grid writer remain open.
   submissions. Guard and player E-11 projectiles now share the retail
   flight profile. A fresh guard bundle export and Release fixture
   showed the two beams, sprite and flight light during native guard
-  fire that damaged Kyle. Matched visual captures and the other weapon
-  and turret bolt profiles remain open.
+  fire that damaged Kyle. Mounted and ceiling turrets now use separate
+  retail bolt profiles with shared source textures and warm flight lights.
+  In Release fixtures the mounted shot submitted two beams and a sprite
+  and dealt 150 gate damage. The ceiling turret submitted two beams and
+  damaged Kyle. Mounted guns use the original native projectile if the
+  converted profile is absent. Matched visual captures and the remaining
+  weapon bolt profiles remain open.
   The native offline ICARUS reader validates the retail 1.57 block format
   and reports literal script dependencies. Windows Release decoded all 177
   scripts under the two retail Kejim directories, totaling 3,044 blocks.
