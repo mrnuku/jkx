@@ -1860,14 +1860,14 @@ and a packed source-grid writer remain open.
   and `da68f9640` is absent from the native converter. Review its scope against
   the later switch to in-map area isolation before counting it as remaining work.
   The source audit identified 23 independently reviewable port and test stages,
-  of which at least 15 remain. Count each stage once even where it spans several
+  of which at least 14 remain. Count each stage once even where it spans several
   source commits.
   This minimum excludes campaign route verification and the prefab scope review.
 
   | Area | Remaining stages and historical anchors |
   | --- | --- |
   | Converter and assets (8) | Generic placed models and solid hulls (`bc09aac19`), racks and cargo (`4cdfed6cb`, `763781fd9`), remaining arsenal (`1b7f5a605`, `77e84fe99`), dynamic score (`4d884ee7e`), combat voices and footsteps (`410e267ad`, `763781fd9`), facial animation (`ce676b060`), interrogator (`78d04b5e1`), probe droid (`216c1871e`). |
-  | SDK gameplay (6) | Security monitors (`0461ddce8`), give categories (`00808a711`), ragdoll handoff and impulses (`7df8ad23e`, `494f4804c`), saber combat beyond the current basic port (`58a776c8e`), Force presentation (`f692f1704`), mixed crouch pose and animated muzzle (`7a2cd74e4`, `801026a69`). |
+  | SDK gameplay (5) | Give categories (`00808a711`), ragdoll handoff and impulses (`7df8ad23e`, `494f4804c`), saber combat beyond the current basic port (`58a776c8e`), Force presentation (`f692f1704`), mixed crouch pose and animated muzzle (`7a2cd74e4`, `801026a69`). |
   | Lighting tools and tests (1) | External overlap timing and GPU measurements (`c18ea1ef3`, `9be9fd497`). |
 
   The cross-map receiver overlap audit from `85d98d4fe` landed in `c0e88a29a`.
@@ -1913,8 +1913,11 @@ and a packed source-grid writer remain open.
   Release fixture. Held Use opened and kept the first camera, its named aim
   target updated the view, and a fresh Use selected the second camera.
   Movement exited, restored the original rendered view and controls, and left
-  Kyle visible at the console. Retail bindings and camera destruction remain
-  open.
+  Kyle visible at the console. Both retail maps compiled with the camera
+  converter `c69742036`. A read-only comparison against BSP entity records
+  verified six camera bindings, five authored aim paths and all three monitor
+  links. The installed archives lack the two referenced entry and exit cues.
+  Camera destruction and retail monitor traversal remain unverified.
   The opt-in `dmap savePath` compiles full maps into the writable profile.
   A Windows Release fixture verified scoped PROC, CM, AAS and leak output,
   including stale PROC and region files in the runtime directory. Ordinary
