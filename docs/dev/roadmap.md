@@ -2547,8 +2547,13 @@ area meshes are outside the current import path.
   their authored origins and aliases. The synthetic room relocated the
   speakers for playback. Neither loop started on load. Activating level 1
   started only its loop, the level 2 sequence stopped level 1 and started
-  level 2, and the next activation restarted level 1. The full retail scene
-  and the `tube_level*` and `tubes_explode` effects remain open.
+  level 2, and the next activation restarted level 1.
+  Export `q3Convert jk2-base-tube-effects <retail base directory>` before
+  converting Base to bind all twelve `tube_level*` runners. A Release
+  conversion fixture checked the three native declarations and preserved
+  each source ID, origin, alias and initially off looping state. Native
+  lines and flares approximate Raven's wave animation. In-map appearance,
+  the full power sequence and the two `tubes_explode` bursts remain open.
   The converter also maps the pod encounter's `target_delay` (Base source
   38) to a native relay from `podenemies` to `trig_field2`. A Release fixture
   using the retail entity record confirmed a four-second activation delay

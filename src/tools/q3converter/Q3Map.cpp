@@ -1850,6 +1850,23 @@ bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, cons
 			}
 			continue;
 		}
+		if ( runner.tubeEffectStage != 0 ) {
+			out.Text( "{\n\"classname\" \"func_fx\"\n\"name\" \"q3_tube_effect_" );
+			out.Integer( runner.sourceEntity );
+			out.Text( "\"\n\"q3_source_entity\" \"" );
+			out.Integer( runner.sourceEntity );
+			out.Text( "\"\n\"jkx_source_targetname\" \"" );
+			out.Text( runner.targetName );
+			out.Text( "\"\n\"loop\" \"1\"\n\"start_on\" \"0\"\n\"noclipmodel\" \"1\"\n\"fx\" "
+					  "\"effects/q3convert/jkx_base_tube" );
+			out.Integer( runner.tubeEffectStage );
+			out.Text( "\"\n" );
+			out.VectorKey( "origin", runner.origin );
+			if ( !out.Text( "}\n" ) ) {
+				return false;
+			}
+			continue;
+		}
 		if ( runner.coolantSteam != 0 ) {
 			out.Text( "{\n\"classname\" \"func_fx\"\n\"name\" \"q3_coolant_steam_" );
 			out.Integer( runner.sourceEntity );
