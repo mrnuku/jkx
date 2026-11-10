@@ -2498,6 +2498,14 @@ area meshes are outside the current import path.
   A fresh Release run entered that corridor from the keyed door with 1 health
   and died from a single turret shot near (126.83, −398.86, 9.21). The route
   to the switch and survival through the main corridor remain open.
+  Firing while advancing from the keyed door left the turret at full health
+  and Kyle died near Y −530. From a verified clear lane at (64, −614, 0.36),
+  ordinary blaster fire reduced turret health from 100 to 60. A body-mask
+  trace hit the turret while the render-model mask did not, but the player
+  weapon already hit it, so the collision flags were left alone. Continuing
+  south stopped at Y −623.75 by the raised `td1` shutters. Their source
+  panels occupy Z 64–128 and differ from the full-height `sec1` passage
+  door farther west. The open shutters alone do not verify a player route.
   The converter also maps the pod encounter's `target_delay` (Base source
   38) to a native relay from `podenemies` to `trig_field2`. A Release fixture
   using the retail entity record confirmed a four-second activation delay
