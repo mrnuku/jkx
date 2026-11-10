@@ -3057,6 +3057,16 @@ bool rvWeapon::JKXUsesMetalBoltAmmo( ) const {
 // reserves. Weapon spending and HUD queries use the same live dictionary.
 const char *rvWeapon::JKXReserveKey( int &maximum ) const {
 	maximum = 0;
+	if ( owner != NULL && idPlayer::UsesJK2MovementBounds( ) ) {
+		if ( spawnArgs.GetBool( "jkx_tripmine_ammo" ) ) {
+			maximum = 10;
+			return "jkx_ammo_tripmine";
+		}
+		if ( spawnArgs.GetBool( "jkx_detpack_ammo" ) ) {
+			maximum = 10;
+			return "jkx_ammo_detpack";
+		}
+	}
 	if ( owner != NULL && idPlayer::UsesJK2MovementBounds( ) && spawnArgs.GetBool( "jkx_thermal_ammo" ) ) {
 		maximum = 10;
 		return "jkx_ammo_thermal";

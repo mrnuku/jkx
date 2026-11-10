@@ -8726,7 +8726,9 @@ enum jk2WeaponView_t {
 	JK2_VIEW_DEMP2,
 	JK2_VIEW_THERMAL,
 	JK2_VIEW_BOWCASTER,
-	JK2_VIEW_DISRUPTOR
+	JK2_VIEW_DISRUPTOR,
+	JK2_VIEW_TRIPMINE,
+	JK2_VIEW_DETPACK
 };
 
 static bool ExportJK2TaggedWeaponView( const char *base, jk2WeaponView_t profile, idList<idStr> *bundle = NULL ) {
@@ -8753,7 +8755,11 @@ static bool ExportJK2TaggedWeaponView( const char *base, jk2WeaponView_t profile
 		{ "jkx_bowcaster_view", "models/weapons2/bowcaster/bowcaster.md3",
 		  "models/weapons2/bowcaster/bowcaster_hand.md3", 2 },
 		{ "jkx_disruptor_view", "models/weapons2/disruptor/disruptor.md3",
-		  "models/weapons2/disruptor/disruptor_hand.md3", 3 } };
+		  "models/weapons2/disruptor/disruptor_hand.md3", 3 },
+		{ "jkx_tripmine_view", "models/weapons2/laser_trap/laser_trap.md3",
+		  "models/weapons2/laser_trap/laser_trap_hand.md3", 5 },
+		{ "jkx_detpack_view", "models/weapons2/detpack/det_pack.md3", "models/weapons2/detpack/det_pack_hand.md3",
+		  3 } };
 	const weaponViewSource_t &source   = sources[ profile ];
 	const char				 *stem	   = source.stem;
 	const idStr meshPath = va( "models/q3convert/%s.md5mesh", stem );
@@ -15541,6 +15547,174 @@ static void ExportJK2PlayerDisruptor( const char *base ) {
 	common->Warning( "q3Convert: player disruptor export failed" );
 }
 
+static void ExportJK2PlayerDeployable( const char *base, bool pack ) {
+	const char *name	 = pack ? "detpack" : "tripmine";
+	const char *previous = pack ? "tripmine" : "disruptor";
+	if ( fileSystem->ReadFile( va( "def/jkx_player_%s.def", previous ), NULL ) <= 0 ||
+		 fileSystem->ReadFile( "effects/q3convert/jkx_thermal_explosion.fx", NULL ) <= 0 ) {
+		common->Warning( "q3Convert: export jk2-player-%s before the %s bundle", previous, name );
+		return;
+	}
+	const idStr definition	 = va( "def/jkx_player_%s.def", name );
+	const idStr soundPath	 = va( "sound/jkx_player_%s.sndshd", name );
+	const idStr materialPath = va( "materials/q3convert/jkx_%s.mtr", name );
+	const idStr iconPath	 = va( "textures/q3convert/jkx_%s_icon.tga", name );
+	const idStr worldPath	 = va( "models/q3convert/jkx_%s_world.md5mesh", name );
+	const idStr outputs[]	 = { definition, soundPath, materialPath, iconPath, worldPath };
+	for ( const idStr &path : outputs ) {
+		if ( !RefreshFileSlotAvailable( path ) ) {
+			common->Warning( "q3Convert: %s bundle output already exists: %s", name, path.c_str( ) );
+			return;
+		}
+	}
+	if ( !pack && !RefreshFileSlotAvailable( "textures/q3convert/jkx_tripmine_beam.jpg" ) ) {
+		common->Warning( "q3Convert: tripmine beam output already exists" );
+		return;
+	}
+	assetSet_t assets;
+	if ( !OpenSources( base, assets ) ) {
+		return;
+	}
+	idList<idStr> owned;
+	bool		  success = ExportJK2TaggedWeaponView( base, pack ? JK2_VIEW_DETPACK : JK2_VIEW_TRIPMINE, &owned );
+	const char	 *worldSource =
+		pack ? "models/weapons2/detpack/det_pack_w.glm" : "models/weapons2/laser_trap/laser_trap_w.glm";
+	if ( success ) {
+		const int before = owned.Num( );
+		ExportSkeletal( base, worldSource, "*default", va( "jkx_%s_world", name ), NULL, NULL, "-", 0.0f, false,
+						&owned );
+		success = owned.Num( ) > before;
+	}
+	if ( success && pack ) {
+		const int before = owned.Num( );
+		ExportSkeletal( base, "models/weapons2/detpack/det_pack_proj.glm", "*default", "jkx_detpack_deployed", NULL,
+						NULL, "-", 0.0f, false, &owned );
+		success = owned.Num( ) > before;
+	}
+	if ( success ) {
+		success = ExportStaticMd3(
+			base, pack ? "models/weapons2/detpack/det_pack_pu.md3" : "models/weapons2/laser_trap/laser_trap_pu.md3",
+			va( "jkx_%s_ammo", name ), &owned );
+	}
+	assetReference_t	  source;
+	idList<unsigned char> bytes;
+	if ( success ) {
+		success = assets.Find( va( "gfx/hud/w_icon_%s.tga", name ), source ) &&
+				  assets.Read( source, bytes, 512u * 1024u ) &&
+				  PublishGeneratedFile( iconPath, bytes.Ptr( ), bytes.Num( ) );
+		if ( success ) {
+			owned.Append( iconPath );
+		}
+	}
+	idStr materials;
+	if ( success && !pack ) {
+		const idStr beamPath = "textures/q3convert/jkx_tripmine_beam.jpg";
+		success				 = assets.Find( "gfx/effects/sabers/red_line.jpg", source ) &&
+							   assets.Read( source, bytes, 512u * 1024u ) &&
+							   PublishGeneratedFile( beamPath, bytes.Ptr( ), bytes.Num( ) );
+		if ( success ) {
+			owned.Append( beamPath );
+			materials = "jkx/tripmine/beam\n{\ntranslucent\nnoShadows\ntwoSided\n"
+						"{\nblend add\nmap textures/q3convert/jkx_tripmine_beam.jpg\ncolored\n}\n}\n";
+		}
+	}
+	// Both icons receive native GUI materials; no game-world emission is added.
+	materials +=
+		va( "textures/q3convert/jkx_%s_icon\n{\nnoShadows\n{\nblend blend\nmap %s\n}\n}\n", name, iconPath.c_str( ) );
+
+	struct deployCue_t {
+		const char *source;
+		const char *alias;
+		bool		loop;
+	};
+
+	const deployCue_t cues[] = { { "fire.mp3", "fire", false },		  { "stick.mp3", "stick", false },
+								 { "warning.mp3", "warning", false }, { "select.mp3", "select", false },
+								 { "explode.mp3", "explode", false }, { "hum_loop.wav", "hum", true } };
+	idStr			  sounds;
+	uint64_t		  outputBudget = 8u * 1024u * 1024u;
+	uint64_t		  workBudget   = bspSettings_t( ).maximumReferences;
+	for ( int i = 0; success && i < ( pack ? 5 : 6 ); ++i ) {
+		const deployCue_t &cue		  = cues[ i ];
+		const char		  *directory  = pack || i == 3 || i == 4 ? "detpack" : "laser_trap";
+		const idStr		   sourceName = va( "sound/weapons/%s/%s", directory, cue.source );
+		const idStr		   sample	  = va( "sound/q3convert/jkx_%s_%s.wav", name, cue.alias );
+		success = ResolveIcarusSound( assets, sourceName, source ) &&
+				  ExportResolvedSound( assets, source, sample, 512u * 1024u, &outputBudget, &workBudget );
+		if ( success ) {
+			owned.Append( sample );
+			sounds += va( "jkx_%s_%s\n{\n%s%s\n}\n", name, cue.alias, cue.loop ? "looping\n" : "", sample.c_str( ) );
+		}
+	}
+	const idStr		  textPaths[] = { soundPath, materialPath };
+	const char *const texts[]	  = { sounds.c_str( ), materials.c_str( ) };
+	for ( int i = 0; success && i < 2; ++i ) {
+		success = PublishGeneratedFile( textPaths[ i ], texts[ i ], strlen( texts[ i ] ) );
+		if ( success ) {
+			owned.Append( textPaths[ i ] );
+		}
+	}
+	const int slot	= pack ? 11 : 10;
+	const int label = pack ? 981126 : 981125;
+	idStr	  declarations =
+		va( "model jkx_%s_world_model\n{\nmesh models/q3convert/jkx_%s_world.md5mesh\n}\n", name, name );
+	declarations += va( "entityDef jkx_player_kyle_%s\n{\n\"inherit\" \"jkx_player_kyle_%s\"\n"
+						"\"def_weapon%d\" \"weapon_jkx_%s\"\n}\n",
+						name, previous, slot, name );
+	declarations += va( "entityDef jkx_%s_view_style\n{\n\"viewoffset\" \"0 0 0\"\n}\n", name );
+	declarations +=
+		va( "entityDef weapon_jkx_%s\n{\n\"inherit\" \"weapon_blaster\"\n"
+			"\"weaponclass\" \"%s\"\n\"jkx_%s_ammo\" \"1\"\n"
+			"\"model_view\" \"jkx_%s_view_model\"\n\"model_view_strogg\" \"jkx_%s_view_model\"\n"
+			"\"model_world\" \"jkx_%s_world_model\"\n\"joint_attach\" \"PST_ATTACHER\"\n"
+			"\"joint_view_barrel\" \"tag_flash\"\n\"joint_view_flash\" \"tag_flash\"\n"
+			"\"def_viewStyle\" \"jkx_%s_view_style\"\n\"def_viewStyle1\" \"jkx_%s_view_style\"\n"
+			"\"clipSize\" \"0\"\n\"ammoType\" \"\"\n\"ammoRequired\" \"0\"\n\"zoomFov\" \"-1\"\n"
+			"\"fireRate\" \"0.8\"\n\"altFireRate\" \"0.4\"\n\"def_hitscan\" \"\"\n\"def_althitscan\" \"\"\n"
+			"\"def_projectile\" \"jkx_%s_projectile\"\n\"def_altprojectile\" \"jkx_%s_%s\"\n"
+			"\"snd_fire\" \"jkx_%s_fire\"\n\"snd_alt_fire\" \"jkx_%s_fire\"\n\"snd_raise\" \"jkx_%s_select\"\n"
+			"\"inv_icon\" \"textures/q3convert/jkx_%s_icon\"\n\"inv_name\" \"#str_%d\"\n"
+			"\"flashRadius\" \"0\"\n\"fx_muzzleflash\" \"\"\n\"fx_altmuzzleflash\" \"\"\n"
+			"\"fx_muzzleflash_world\" \"\"\n\"fx_altmuzzleflash_world\" \"\"\n}\n",
+			name, pack ? "rvWeaponJKXDetPack" : "rvWeaponJKXTripMine", name, name, name, name, name, name, name, name,
+			pack ? "projectile" : "proximity_projectile", name, name, name, name, label );
+	declarations += va( "entityDef jkx_ammo_%s\n{\n\"spawnclass\" \"idItem\"\n"
+						"\"model\" \"models/q3convert/jkx_%s_ammo.lwo\"\n\"inv_ammo_jkx_%s\" \"3\"\n"
+						"\"inv_weapon\" \"weapon_jkx_%s\"\n\"inv_name\" \"#str_%d\"\n"
+						"\"mins\" \"-8 -8 0\"\n\"maxs\" \"8 8 16\"\n\"triggerbounds\" \"32 32 24\"\n"
+						"\"spin\" \"0\"\n\"respawn\" \"0\"\n\"no_respawn\" \"1\"\n}\n",
+						name, name, name, name, label );
+	declarations += va( "entityDef jkx_weapon_%s_pickup\n{\n\"inherit\" \"jkx_ammo_%s\"\n"
+						"\"model\" \"models/q3convert/jkx_%s_world.md5mesh\"\n\"inv_ammo_jkx_%s\" \"50\"\n}\n",
+						name, name, name, name );
+	declarations += va( "entityDef jkx_%s_projectile\n{\n\"inherit\" \"projectile_grenade\"\n"
+						"\"spawnclass\" \"idJKXDeployedCharge\"\n\"jkx_deploy\" \"%d\"\n"
+						"\"model\" \"models/q3convert/jkx_%s_%s.md5mesh\"\n\"velocity\" \"500 0 0\"\n"
+						"\"gravity\" \"%d\"\n\"fuse\" \"300\"\n\"detonate_on_fuse\" \"0\"\n"
+						"\"detonate_on_world\" \"0\"\n\"detonate_on_actor\" \"1\"\n\"detonate_on_death\" \"1\"\n"
+						"\"health\" \"5\"\n\"mins\" \"-3 -3 -3\"\n\"maxs\" \"3 3 3\"\n"
+						"\"def_damage\" \"jkx_%s_damage\"\n\"def_splash_damage\" \"jkx_%s_damage\"\n"
+						"\"snd_explode\" \"jkx_%s_explode\"\n\"snd_bounce\" \"jkx_%s_stick\"\n\"snd_fly\" \"\"\n"
+						"\"fx_fly\" \"\"\n\"fx_impact\" \"effects/q3convert/jkx_thermal_explosion.fx\"\n"
+						"\"fx_detonate\" \"effects/q3convert/jkx_thermal_explosion.fx\"\n"
+						"\"mtr_jkx_trip_beam\" \"jkx/tripmine/beam\"\n}\n",
+						name, pack ? 2 : 1, name, pack ? "deployed" : "world", pack ? 1 : 0, name, name, name, name );
+	if ( !pack ) {
+		declarations += "entityDef jkx_tripmine_proximity_projectile\n{\n\"inherit\" "
+						"\"jkx_tripmine_projectile\"\n\"jkx_proximity\" \"1\"\n}\n";
+	}
+	declarations += va(
+		"entityDef jkx_%s_damage\n{\n\"damage\" \"100\"\n\"radius\" \"200\"\n\"noDifficultyScale\" \"1\"\n}\n", name );
+	if ( success && PublishGeneratedFile( definition, declarations.c_str( ), declarations.Length( ) ) ) {
+		common->Printf( "q3Convert: exported native JK2 player %s bundle\n", name );
+		return;
+	}
+	for ( int i = owned.Num( ) - 1; i >= 0; --i ) {
+		fileSystem->RemoveFileChecked( owned[ i ] );
+	}
+	common->Warning( "q3Convert: player %s export failed", name );
+}
+
 static void ExportJK2PlayerFlechette( const char *base ) {
 	const idStr defPath		 = "def/jkx_player_flechette.def";
 	const idStr soundPath	 = "sound/jkx_player_flechette.sndshd";
@@ -15713,6 +15887,14 @@ void Convert_f( const idCmdArgs &args ) {
 	}
 	if ( args.Argc( ) == 3 && idStr::Icmp( args.Argv( 1 ), "jk2-player-flechette" ) == 0 ) {
 		ExportJK2PlayerFlechette( args.Argv( 2 ) );
+		return;
+	}
+	if ( args.Argc( ) == 3 && idStr::Icmp( args.Argv( 1 ), "jk2-player-tripmine" ) == 0 ) {
+		ExportJK2PlayerDeployable( args.Argv( 2 ), false );
+		return;
+	}
+	if ( args.Argc( ) == 3 && idStr::Icmp( args.Argv( 1 ), "jk2-player-detpack" ) == 0 ) {
+		ExportJK2PlayerDeployable( args.Argv( 2 ), true );
 		return;
 	}
 	if ( args.Argc( ) == 3 && idStr::Icmp( args.Argv( 1 ), "jk2-player-disruptor" ) == 0 ) {
@@ -16208,6 +16390,8 @@ void Convert_f( const idCmdArgs &args ) {
 		common->Printf( "q3Convert jk2-player-baton <retail base directory>\n" );
 		common->Printf( "q3Convert jk2-player-bowcaster <retail base directory>\n" );
 		common->Printf( "q3Convert jk2-player-disruptor <retail base directory>\n" );
+		common->Printf( "q3Convert jk2-player-tripmine <retail base directory>\n" );
+		common->Printf( "q3Convert jk2-player-detpack <retail base directory>\n" );
 		common->Printf( "q3Convert jk2-player-repeater <retail base directory>\n" );
 		common->Printf( "q3Convert jk2-player-flechette <retail base directory>\n" );
 		common->Printf( "q3Convert jk2-player-rocket <retail base directory>\n" );

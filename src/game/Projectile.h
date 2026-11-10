@@ -180,6 +180,30 @@ extern const idEventDef EV_UpdateGuideTarget;
 extern const idEventDef EV_GuideToEntity;
 extern const idEventDef EV_GuideToPos;
 
+// Historical JKX player-deployed mines and remote charges, using native physics.
+class idJKXDeployedCharge : public idProjectile {
+public:
+	CLASS_PROTOTYPE( idJKXDeployedCharge );
+	~idJKXDeployedCharge( ) override;
+	void Save( idSaveGame *savefile ) const;
+	void Restore( idRestoreGame *savefile );
+	bool Collide( const trace_t &collision, const idVec3 &velocity, bool &hitTeleporter ) override;
+	void Think( ) override;
+	void Present( ) override;
+	void Hide( ) override;
+
+	static int CountOwned( const idEntity *owner );
+	static int DetonateOwned( idEntity *owner );
+
+private:
+	bool ActiveDeployment( ) const;
+	void ClearBeam( );
+	int		  armedAt	 = 0;
+	idVec3	  beamEnd	 = vec3_origin;
+	bool	  beamValid	 = false;
+	qhandle_t beamHandle = -1;
+};
+
 class idGuidedProjectile : public idProjectile {
 public :
 	CLASS_PROTOTYPE( idGuidedProjectile );

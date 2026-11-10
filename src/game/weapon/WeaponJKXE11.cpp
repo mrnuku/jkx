@@ -671,3 +671,81 @@ void rvWeaponJKXDisruptor::CancelTrigger( ) {
 		StopSound( SND_CHANNEL_WEAPON, false );
 	}
 }
+
+class rvWeaponJKXTripMine : public rvWeaponJKXE11 {
+public:
+	CLASS_PROTOTYPE( rvWeaponJKXTripMine );
+
+protected:
+	fireProfile_t FireProfile( bool alternate ) const override;
+	void ProcessTrigger( bool alternate ) override;
+	void OnLaunchProjectile( idProjectile *projectile ) override;
+};
+
+CLASS_DECLARATION( rvWeaponJKXE11, rvWeaponJKXTripMine )
+END_CLASS
+
+rvWeaponJKXE11::fireProfile_t rvWeaponJKXTripMine::FireProfile( bool alternate ) const {
+	return alternate ? fireProfile_t{ 0.0f, 400, 1 } : fireProfile_t{ 0.0f, 800, 1 };
+}
+
+void rvWeaponJKXTripMine::ProcessTrigger( bool alternate ) {
+	if ( idJKXDeployedCharge::CountOwned( owner ) < 16 ) {
+		rvWeaponJKXE11::ProcessTrigger( alternate );
+	}
+}
+
+void rvWeaponJKXTripMine::OnLaunchProjectile( idProjectile *projectile ) {
+	rvWeaponJKXE11::OnLaunchProjectile( projectile );
+	if ( projectile != NULL && cvarSystem->GetCVarBool( "developer" ) ) {
+		gameLocal.Printf( "JKX_DEPLOY_SHOT name=%s role=%d proximity=%d ammo=%d\n", projectile->GetName( ),
+						  projectile->spawnArgs.GetInt( "jkx_deploy" ),
+						  int( projectile->spawnArgs.GetBool( "jkx_proximity" ) ), TotalAmmoCount( ) );
+	}
+}
+
+class rvWeaponJKXDetPack : public rvWeaponJKXTripMine {
+public:
+	CLASS_PROTOTYPE( rvWeaponJKXDetPack );
+
+	void Save( idSaveGame *savefile ) const;
+	void Restore( idRestoreGame *savefile );
+
+protected:
+	void ProcessTrigger( bool alternate ) override;
+
+private:
+	bool remoteAnimating = false;
+};
+
+CLASS_DECLARATION( rvWeaponJKXTripMine, rvWeaponJKXDetPack )
+END_CLASS
+
+void rvWeaponJKXDetPack::Save( idSaveGame *savefile ) const {
+	savefile->WriteBool( remoteAnimating );
+}
+
+void rvWeaponJKXDetPack::Restore( idRestoreGame *savefile ) {
+	savefile->ReadBool( remoteAnimating );
+}
+
+void rvWeaponJKXDetPack::ProcessTrigger( bool alternate ) {
+	if ( remoteAnimating && AnimDone( ANIMCHANNEL_ALL, 0 ) ) {
+		PlayCycle( ANIMCHANNEL_ALL, "idle", 0 );
+		remoteAnimating = false;
+	}
+	if ( alternate ) {
+		if ( gameLocal.time >= nextAttackTime ) {
+			const int count = idJKXDeployedCharge::DetonateOwned( owner );
+			nextAttackTime	= gameLocal.time + 400;
+			StartSound( "snd_alt_fire", SND_CHANNEL_WEAPON, 0, false, NULL );
+			PlayAnim( ANIMCHANNEL_ALL, "altfire", 0 );
+			remoteAnimating = true;
+			if ( cvarSystem->GetCVarBool( "developer" ) ) {
+				gameLocal.Printf( "JKX_DETPACK_REMOTE count=%d ammo=%d\n", count, TotalAmmoCount( ) );
+			}
+		}
+		return;
+	}
+	rvWeaponJKXTripMine::ProcessTrigger( false );
+}
