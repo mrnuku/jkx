@@ -6814,6 +6814,12 @@ static bool SDL3_WindowServices_CreateWindowForFramebuffer(const renderFramebuff
 	} else {
 		SDL_WindowFlags flags = (requestedSurfaceKind == RENDER_SURFACE_VULKAN ? SDL_WINDOW_VULKAN : SDL_WINDOW_OPENGL)
 				| SDL_WINDOW_RESIZABLE | SDL_WINDOW_HIGH_PIXEL_DENSITY | SDL_WINDOW_HIDDEN;
+#if defined( _WIN32 )
+		if ( cvarSystem->GetCVarBool( "win_noActivate" ) ) {
+			flags |= SDL_WINDOW_NOT_FOCUSABLE;
+			common->Printf( "SDL3: game window will not activate (win_noActivate)\n" );
+		}
+#endif
 		if (!parms->fullScreen && parms->borderless) {
 			flags |= SDL_WINDOW_BORDERLESS;
 		}
