@@ -2236,6 +2236,37 @@ static bool ReadPlacedModel( const entityView_t &entities, int index, bool scene
 	return true;
 }
 
+static bool PrepareRack( const entityView_t &entities, int index, bool gun, int flags, mapScriptRunner_t &runner ) {
+	const int	skillMask = 256 | 512 | 1024;
+	const int	supported = skillMask | ( gun ? 1 : ( 1 | 16 | 64 ) );
+	const char *model = gun ? "models/map_objects/kejim/weaponsrack.md3" : "models/map_objects/kejim/weaponsrung.md3";
+	if ( ( flags & ~supported ) != 0 || !SimplePlacedModel( entities, index ) ||
+		 !ReadPlacedModel( entities, index, false, 1, runner ) || idStr::Icmp( runner.placedSource, model ) != 0 ) {
+		return false;
+	}
+	runner.rackKind		  = gun ? MAP_RACK_GUN : MAP_RACK_AMMO;
+	runner.rackFlags	  = flags;
+	runner.excludedSkills = ( flags & skillMask ) >> 8;
+	const idAngles angles( runner.placedAngles[ 0 ], runner.placedAngles[ 1 ], runner.placedAngles[ 2 ] );
+	const idVec3   right = -angles.ToMat3( )[ 1 ];
+	const idVec3   origin( runner.origin[ 0 ], runner.origin[ 1 ], runner.origin[ 2 ] );
+	for ( int slot = 0; slot < 4; ++slot ) {
+		const bool	 health		= slot == 3;
+		const float	 side		= health ? 6.0f : float( slot - 1 ) * ( gun ? 9.0f : 8.0f );
+		const float	 height		= health ? 24.0f : ( gun ? 23.0f : 7.0f );
+		const idVec3 itemOrigin = origin + right * side + idVec3( 0, 0, height );
+		idAngles	 itemAngles = angles;
+		itemAngles.yaw += gun ? 180.0f : 90.0f;
+		if ( gun ) {
+			itemAngles.pitch -= 75.0f;
+		}
+		const idMat3 axis = itemAngles.ToMat3( );
+		memcpy( runner.rackSlots[ slot ].origin, itemOrigin.ToFloatPtr( ), sizeof( runner.rackSlots[ slot ].origin ) );
+		memcpy( runner.rackSlots[ slot ].axis, axis.ToFloatPtr( ), sizeof( runner.rackSlots[ slot ].axis ) );
+	}
+	return true;
+}
+
 static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, uint64_t available, uint64_t &work,
 									const char *sceneStem, const char *baseExitStem, campaignRunners_t &runners ) {
 	entitySettings_t settings;
@@ -2291,6 +2322,8 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 									fileSystem->ReadFile( "models/q3convert/jkx_security_camera_head.lwo", NULL ) > 0 &&
 									fileSystem->ReadFile( "models/q3convert/jkx_security_camera_base.lwo", NULL ) > 0;
 	int					  floorStationCount				  = 0;
+	const bool			  haveRackBundle	= fileSystem->ReadFile( "def/jkx_rack_items.def", NULL ) > 0 &&
+											  fileSystem->ReadFile( "def/jkx_e11_player.def", NULL ) > 0;
 	const bool haveFloorStations = fileSystem->ReadFile( "def/jkx_floor_stations.def", NULL ) > 0 &&
 								   fileSystem->ReadFile( "sound/q3convert_jkx_floor_stations.sndshd", NULL ) > 0 &&
 								   fileSystem->ReadFile( "models/q3convert/jkx_floor_station_shield.lwo", NULL ) > 0 &&
@@ -2380,6 +2413,8 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 		const bool			  placedModel = classname != NULL &&
 											( placedScenery || entities.Equal( *classname, "misc_model_breakable" ) ) &&
 											SimplePlacedModel( entities, index );
+		const bool			  ammoRack = classname != NULL && entities.Equal( *classname, "misc_model_ammo_rack" );
+		const bool			  gunRack  = classname != NULL && entities.Equal( *classname, "misc_model_gun_rack" );
 		char				  securityAlias[ 128 ];
 		const bool			  securityCamera =
 			classname != NULL && entities.Equal( *classname, "misc_camera" ) &&
@@ -2600,10 +2635,10 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 			 !coolantHurt && !generatorHurt && !walkwayHurt && !baseSecurityPanel && !baseSecurityOfficer &&
 			 !emplaced && !ceilingTurret && !refTag && !cameraTrackCorner && !lookPoint && !cockpitSpeaker &&
 			 cinematicAudio == NULL && !sourceBeam && !coreBeam && !walkwayTrail && !forceField && !smallShield &&
-			 !largeShield && !bacta && !floorStation && !placedModel && !securityCamera && !coolantSteam &&
-			 hallSteam == NULL && fuelPulse == NULL && fuelSmoke == NULL && !tubeBurst && walkwayExplosion == NULL &&
-			 tubeStage == 0 && beamTrain == NULL && !mouseSpawner && !gonk && !scriptedMover && !dangerBlock &&
-			 !crystalMover && !crystalCutter && !crystalPod && navGoalSize == 0 &&
+			 !largeShield && !bacta && !floorStation && !placedModel && !ammoRack && !gunRack && !securityCamera &&
+			 !coolantSteam && hallSteam == NULL && fuelPulse == NULL && fuelSmoke == NULL && !tubeBurst &&
+			 walkwayExplosion == NULL && tubeStage == 0 && beamTrain == NULL && !mouseSpawner && !gonk &&
+			 !scriptedMover && !dangerBlock && !crystalMover && !crystalCutter && !crystalPod && navGoalSize == 0 &&
 			 ( classname == NULL || !entities.Equal( *classname, "target_scriptrunner" ) ) ) {
 			continue;
 		}
@@ -2693,6 +2728,20 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 			beamTrainCount += runners.entries.Num( ) - before;
 			runners.entries.Append( runner );
 			++securityCount;
+			continue;
+		}
+		if ( ammoRack || gunRack ) {
+			if ( !haveRackBundle ) {
+				common->Warning( "q3Convert: deferred JK2 rack %d (missing rack or E-11 asset bundle)", index );
+				++deferred;
+				continue;
+			}
+			if ( !PrepareRack( entities, index, gunRack, int( flags ), runner ) ) {
+				common->Warning( "q3Convert: deferred JK2 rack %d with unsupported model, fields or flags", index );
+				++deferred;
+				continue;
+			}
+			runners.entries.Append( runner );
 			continue;
 		}
 		if ( placedModel && flags <= ( placedScenery ? 0 : 1 ) ) {
@@ -10983,6 +11032,46 @@ static void ExportJK2ShieldPickups( const char *base ) {
 	common->Warning( "q3Convert: JK2 shield pickup bundle failed" );
 }
 
+static void ExportJK2RackItems( const char *base ) {
+	const idStr definition = "def/jkx_rack_items.def";
+	const idStr sound	   = "sound/q3convert/jkx_rack_pickup.wav";
+	if ( fileSystem->ReadFile( definition, NULL ) >= 0 || fileSystem->ReadFile( definition + ".pending", NULL ) >= 0 ) {
+		common->Warning( "q3Convert: JK2 rack item bundle already exists" );
+		return;
+	}
+	idList<idStr>	 owned;
+	assetSet_t		 assets;
+	assetReference_t source;
+	uint64_t		 outputBudget = 1024u * 1024u;
+	uint64_t		 workBudget	  = bspSettings_t( ).maximumReferences;
+	bool			 success = ExportStaticMd3( base, "models/items/energy_cell.md3", "jkx_rack_energy", &owned ) &&
+							   ExportStaticMd3( base, "models/items/medpac.md3", "jkx_rack_medpac", &owned );
+	if ( success && OpenSources( base, assets ) && ResolveIcarusSound( assets, "sound/weapons/w_pkup.wav", source ) &&
+		 ExportResolvedSound( assets, source, sound, 1024u * 1024u, &outputBudget, &workBudget ) ) {
+		owned.Append( sound );
+	} else {
+		success = false;
+	}
+	// The stock items.dat rows specify 25 energy and 20 health. GunRackAddItem adds 10 energy on hard.
+	static const char text[] =
+		"entityDef jkx_rack_energy\n{\n\"spawnclass\" \"idItem\"\n\"model\" \"models/q3convert/jkx_rack_energy.lwo\"\n"
+		"\"inv_ammo_blaster\" \"25\"\n\"inv_name\" \"#str_981150\"\n\"triggerbounds\" \"16 16 16\"\n"
+		"\"snd_acquire\" \"sound/q3convert/jkx_rack_pickup\"\n}\n"
+		"entityDef jkx_rack_energy_hard\n{\n\"inherit\" \"jkx_rack_energy\"\n\"inv_ammo_blaster\" \"35\"\n}\n"
+		"entityDef jkx_rack_medpac\n{\n\"spawnclass\" \"idItem\"\n\"model\" \"models/q3convert/jkx_rack_medpac.lwo\"\n"
+		"\"inv_health\" \"20\"\n\"inv_name\" \"#str_981151\"\n\"triggerbounds\" \"16 16 16\"\n"
+		"\"snd_acquire\" \"sound/q3convert/jkx_rack_pickup\"\n}\n"
+		"entityDef jkx_rack_e11\n{\n\"inherit\" \"jkx_item_e11\"\n\"spawnclass\" \"idItem\"\n}\n";
+	if ( success && PublishGeneratedFile( definition, text, sizeof( text ) - 1 ) ) {
+		common->Printf( "q3Convert: exported JK2 rack item bundle\n" );
+		return;
+	}
+	for ( int i = owned.Num( ) - 1; i >= 0; --i ) {
+		fileSystem->RemoveFileChecked( owned[ i ] );
+	}
+	common->Warning( "q3Convert: JK2 rack item bundle failed" );
+}
+
 struct scoreExit_t {
 	idStr		cue;
 	idStr		marker;
@@ -13616,6 +13705,10 @@ void Convert_f( const idCmdArgs &args ) {
 		ExportJK2Bacta( args.Argv( 2 ) );
 		return;
 	}
+	if ( args.Argc( ) == 3 && idStr::Icmp( args.Argv( 1 ), "jk2-rack-items" ) == 0 ) {
+		ExportJK2RackItems( args.Argv( 2 ) );
+		return;
+	}
 	if ( args.Argc( ) == 3 && idStr::Icmp( args.Argv( 1 ), "jk2-floor-stations" ) == 0 ) {
 		ExportJK2FloorStations( args.Argv( 2 ) );
 		return;
@@ -13977,6 +14070,7 @@ void Convert_f( const idCmdArgs &args ) {
 		common->Printf( "q3Convert jk2-bacta <retail base directory>\n" );
 		common->Printf( "q3Convert jk2-reticles <retail base directory>\n" );
 		common->Printf( "q3Convert jk2-shield-pickups <retail base directory>\n" );
+		common->Printf( "q3Convert jk2-rack-items <retail base directory>\n" );
 		common->Printf( "q3Convert jk2-floor-stations <retail base directory>\n" );
 		common->Printf( "q3Convert jk2-base-tripmine <retail base directory>\n" );
 		common->Printf( "q3Convert jk2-base-tube-effects <retail base directory>\n" );
