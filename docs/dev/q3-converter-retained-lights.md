@@ -127,3 +127,10 @@ emission and does not yet convert transformed or moving emitters. The
 emission tag records provenance in the map. Renderer filtering, historical
 side-plane containment, attenuation calibration and in-game validation
 remain open.
+
+The reusable converter includes the bounded world-space triangle index used
+by JKX's light trimming. It accepts BSP world surfaces selected by the caller's
+opacity policy and optional opaque native triangles. A native-only trace skips
+the BSP surface scan. The fixture checks nearest hits in both directions,
+source-emitter exclusion, sky filtering, and work, memory and cancellation
+limits. Scene command integration on the converter branch is a separate step.
