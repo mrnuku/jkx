@@ -1863,7 +1863,12 @@ and a packed source-grid writer remain open.
   third person. Cinematics and private cameras still own their views.
   A Release fixture verified the loaded binding, an 80-unit change in
   camera origin, and visible HUD output against the same third-person
-  pose with the HUD disabled. Kyle body and held-model parity remain open.
+  pose with the HUD disabled. The native Kyle presentation exporter
+  now reuses the converted retail Kyle mesh and walk clip, adds the
+  gameplay locomotion and weapon clips, and resolves the retail
+  right-hand attachment. A Release model fixture resolved 19 clips
+  with the same 73-joint hierarchy. Player model selection, pose
+  control, and held-weapon binding remain open.
   The JK2 reticle projects the nominal weapon ray through the rendered
   camera view. An isolated Release run verified distinct hit depths and
   screen positions, then hid the reticle through its off setting. The
