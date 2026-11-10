@@ -47,6 +47,8 @@ PHASES = {
     "bryar": (
         ("jk2-bryar-view", "def/jkx_bryar_view.def"),
         ("jk2-player-bryar", "def/jkx_player_bryar.def"),
+        ("jk2-e11-view", "def/jkx_e11_view.def"),
+        ("jk2-player-e11", "def/jkx_e11_player.def"),
         ("jk2-reticles", "def/jkx_crosshairs.def"),
     ),
     "objects": (
@@ -247,7 +249,7 @@ def export_assets(run, game: Path, retail: Path) -> None:
 
 def export_scene(run, profile: Path, retail: Path, kind: str, source: Path) -> None:
     stem = STEMS[kind]
-    command = ["+q3Convert", "scene", str(source), "0", stem, str(retail), "jk2-runners", "jk2-player-bryar"]
+    command = ["+q3Convert", "scene", str(source), "0", stem, str(retail), "jk2-runners", "jk2-player-e11"]
     if kind == "post":
         command.extend(("jk2-next-base", STEMS["base"]))
     log = run(f"{kind}-scene", command)
@@ -260,8 +262,8 @@ def export_scene(run, profile: Path, retail: Path, kind: str, source: Path) -> N
     if identity.get("sourceBspSha256") != MAP_HASHES[kind]:
         raise ValueError(f"Native scene source identity mismatch: {kind}")
     mapped = base.with_suffix(".map").read_text(encoding="utf-8")
-    if '"jkx_title" "jk2"' not in mapped or '"player" "jkx_player_bryar"' not in mapped:
-        raise ValueError(f"Native scene did not select the JK2 Bryar player: {kind}")
+    if '"jkx_title" "jk2"' not in mapped or '"player" "jkx_player_bryar_e11"' not in mapped:
+        raise ValueError(f"Native scene did not select the JK2 Bryar/E-11 player: {kind}")
     if kind == "post":
         if f'"nextMap" "q3convert/{STEMS["base"]}"' not in mapped:
             raise ValueError("Post scene is missing its verified transition to Base")

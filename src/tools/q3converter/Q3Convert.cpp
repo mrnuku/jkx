@@ -1028,6 +1028,7 @@ struct campaignRunners_t {
 	idFile_Memory			  script;
 	idList<icarusSoundEntry_t> sounds;
 	bool					   playerBryar = false;
+	bool					   playerE11   = false;
 };
 
 static bool ResolveIcarusSound( const assetSet_t &assets, const char *sample, assetReference_t &reference );
@@ -1280,7 +1281,7 @@ static bool HasCompiledAreaGeometry( const idList<procAreaBounds_t> &bounds ) {
 }
 
 static bool ResolveKejimBaseDestination( assetSet_t &assets, const char *stem, const bspSettings_t &limits,
-										 uint64_t &work, idStr &nextMap, bool playerBryar ) {
+										 uint64_t &work, idStr &nextMap, bool playerBryar, bool playerE11 ) {
 	if ( !idGameDirPolicy::IsPortableSegment( stem ) || strchr( stem, '.' ) != NULL || strlen( stem ) > 100 ) {
 		return false;
 	}
@@ -1332,8 +1333,8 @@ static bool ResolveKejimBaseDestination( assetSet_t &assets, const char *stem, c
 		if ( length <= 0 || length > 128 * 1024 * 1024 || uint64_t( length ) > limits.memoryLimit / 4 ||
 			 !map.Parse( path.c_str( ), true, false, false ) || map.GetNumEntities( ) <= 0 ||
 			 idStr::Icmp( map.GetEntity( 0 )->epairs.GetString( "jkx_title" ), "jk2" ) != 0 ||
-			 ( playerBryar &&
-			   idStr::Icmp( map.GetEntity( 0 )->epairs.GetString( "player" ), "jkx_player_bryar" ) != 0 ) ) {
+			 ( playerBryar && idStr::Icmp( map.GetEntity( 0 )->epairs.GetString( "player" ),
+										   playerE11 ? "jkx_player_bryar_e11" : "jkx_player_bryar" ) != 0 ) ) {
 			return false;
 		}
 		crc = map.GetGeometryCRC( );
@@ -5480,8 +5481,8 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 		}
 		idStr nextMap;
 		if ( !IsKejimPostExit( entities ) || !haveExitTrigger || runners.entries.Num( ) >= RUNNER_LIMIT ||
-			 !ResolveKejimBaseDestination( assets, baseExitStem, settings.limits, work, nextMap,
-										   runners.playerBryar ) ) {
+			 !ResolveKejimBaseDestination( assets, baseExitStem, settings.limits, work, nextMap, runners.playerBryar,
+										   runners.playerE11 ) ) {
 			common->Warning( "q3Convert: rejected the authored Post exit or unverified converted Base destination" );
 			return false;
 		}
@@ -5752,6 +5753,7 @@ static bool ExportMap( const bspView_t &bsp, const unsigned char *sourceBytes, i
 			return false;
 		}
 		settings.jk2PlayerBryar	   = campaign->playerBryar;
+		settings.jk2PlayerE11	   = campaign->playerE11;
 		settings.jk2Campaign	   = true;
 		settings.campaignModelStem = stem;
 		settings.scriptRunners	   = campaign->entries.Ptr( );
@@ -6557,6 +6559,18 @@ static bool IsInlineSurfaceEmitter( const mapScriptRunner_t &runner ) {
 
 static bool HasPlayerBryarSceneBundle( );
 
+static bool HasPlayerE11SceneBundle( ) {
+	static const char *const required[] = { "def/jkx_e11_player.def", "def/jkx_e11_view.def",
+											"models/q3convert/jkx_e11_pickup.lwo" };
+	for ( const char *path : required ) {
+		if ( fileSystem->ReadFile( path, NULL ) <= 0 ) {
+			common->Warning( "q3Convert: run jk2-player-e11 before enabling E-11 acquisition; missing '%s'", path );
+			return false;
+		}
+	}
+	return true;
+}
+
 // Dense ray grids can cast over a million rays on a retail map. Charge BSP and
 // triangle traversal to a separate bounded work limit, with the same memory cap.
 static const uint64_t DENSE_LIGHT_TRACE_REFERENCE_LIMIT = 1024ull * 1024ull * 1024ull;
@@ -6572,8 +6586,9 @@ static void ExportLitScene( const bspView_t &bsp, const unsigned char *bytes, in
 							const char *baseExitStem, bool trimWorldTriangles, const idList<char> *refreshMap = NULL,
 							bool allowKejimRamp = false, const char *refreshInputBase = NULL,
 							const idMapFile *staticOccluderMap = NULL, uint64_t staticMapBytes = 0,
-							const mapScriptRunner_t *refreshRamp = NULL, bool playerBryar = false ) {
-	if ( playerBryar && !HasPlayerBryarSceneBundle( ) ) {
+							const mapScriptRunner_t *refreshRamp = NULL, bool playerBryar = false,
+							bool playerE11 = false ) {
+	if ( ( playerBryar && !HasPlayerBryarSceneBundle( ) ) || ( playerE11 && !HasPlayerE11SceneBundle( ) ) ) {
 		return;
 	}
 	bspModel_t model;
@@ -6717,6 +6732,7 @@ static void ExportLitScene( const bspView_t &bsp, const unsigned char *bytes, in
 		}
 		if ( emitRunners ) {
 			campaign.playerBryar = playerBryar;
+			campaign.playerE11	 = playerE11;
 			if ( assets.MemoryBytes( ) >= limits.memoryLimit ||
 				 !PrepareCampaignRunners( bsp, assets,
 										  limits.memoryLimit - assets.MemoryBytes( ) + uint64_t( bsp.FileBytes( ) ),
@@ -9094,6 +9110,7 @@ static void ExportJK2ShuttleGuards( const char *base ) {
 		"\"action_rangedAttack_rate\" \"0.8\"\n\"action_rangedAttack_overrideLegs\" \"0\"\n"
 		"\"def_attack_e11\" \"jkx_projectile_e11_guard\"\n\"attack_e11_accuracy\" \"1\"\n"
 		"\"painThreshold\" \"1\"\n\"def_attach_e11\" \"jkx_e11_held\"\n"
+		"\"jkx_e11_drop\" \"1\"\n"
 		"\"jkx_death_anim\" \"death\"\n\"removeDelay\" \"-1\"\n"
 		"\"snd_pain_small\" \"jkx_shuttle_guard_pain25\"\n"
 		"\"snd_pain_medium\" \"jkx_shuttle_guard_pain50\"\n"
@@ -11874,10 +11891,14 @@ static void ExportJK2PostHallExplosions( const char *base ) {
 
 static void ExportJK2PlayerE11( const char *base ) {
 	static const char *const inputs[]  = { "sound/weapons/blaster/fire.mp3", "sound/weapons/blaster/alt_fire.mp3",
-										   "sound/weapons/blaster/select.mp3" };
-	static const char *const outputs[] = {
-		"sound/q3convert/jkx_e11_player_fire.wav", "sound/q3convert/jkx_e11_player_alt_fire.wav",
-		"sound/q3convert/jkx_e11_player_select.wav", "sound/jkx_e11_player.sndshd", "def/jkx_e11_player.def" };
+										   "sound/weapons/blaster/select.mp3", "sound/weapons/w_pkup.wav" };
+	static const char *const outputs[] = { "sound/q3convert/jkx_e11_player_fire.wav",
+										   "sound/q3convert/jkx_e11_player_alt_fire.wav",
+										   "sound/q3convert/jkx_e11_player_select.wav",
+										   "sound/q3convert/jkx_e11_player_pickup.wav",
+										   "sound/jkx_e11_player.sndshd",
+										   "def/jkx_e11_player.def",
+										   "models/q3convert/jkx_e11_pickup.lwo" };
 	if ( fileSystem->ReadFile( "def/jkx_e11_view.def", NULL ) <= 0 ||
 		 fileSystem->ReadFile( "models/q3convert/jkx_e11_world.md5mesh", NULL ) <= 0 ) {
 		common->Warning( "q3Convert: export jk2-e11-view and jk2-shuttle-guards before jk2-player-e11" );
@@ -11908,8 +11929,17 @@ static void ExportJK2PlayerE11( const char *base ) {
 	}
 	static const char sound[] = "jkx_e11_player_fire\n{\nsound/q3convert/jkx_e11_player_fire.wav\n}\n"
 								"jkx_e11_player_alt_fire\n{\nsound/q3convert/jkx_e11_player_alt_fire.wav\n}\n"
-								"jkx_e11_player_select\n{\nsound/q3convert/jkx_e11_player_select.wav\n}\n";
+								"jkx_e11_player_select\n{\nsound/q3convert/jkx_e11_player_select.wav\n}\n"
+								"jkx_e11_player_pickup\n{\nsound/q3convert/jkx_e11_player_pickup.wav\n}\n";
 	static const char definition[] =
+		"entityDef jkx_player_bryar_e11\n{\n\"inherit\" \"jkx_player_bryar\"\n"
+		"\"def_weapon1\" \"weapon_jkx_e11\"\n}\n"
+		"entityDef jkx_item_e11\n{\n\"spawnclass\" \"idMoveableItem\"\n"
+		"\"model\" \"models/q3convert/jkx_e11_pickup.lwo\"\n"
+		"\"inv_weapon\" \"weapon_jkx_e11\"\n\"inv_ammo_blaster\" \"15\"\n"
+		"\"inv_name\" \"#str_107400\"\n\"snd_acquire\" \"jkx_e11_player_pickup\"\n"
+		"\"triggerbounds\" \"32 32 24\"\n\"mins\" \"-7 -2 -4\"\n\"maxs\" \"16 3 8\"\n"
+		"\"spin\" \"0\"\n\"respawn\" \"0\"\n\"no_respawn\" \"1\"\n}\n"
 		"entityDef jkx_e11_view_style\n{\n\"viewoffset\" \"-1 0 1\"\n}\n"
 		"entityDef weapon_jkx_e11\n{\n\"inherit\" \"weapon_blaster\"\n"
 		"\"weaponclass\" \"rvWeaponJKXE11\"\n\"model_view\" \"jkx_e11_view_model\"\n"
@@ -11931,11 +11961,16 @@ static void ExportJK2PlayerE11( const char *base ) {
 		"\"mins\" \"-1 -1 -1\"\n\"maxs\" \"1 1 1\"\n\"jkx_shield_reflectable\" \"1\"\n}\n"
 		"entityDef jkx_damage_e11_player\n{\n\"inherit\" \"damage_blaster\"\n"
 		"\"damage\" \"20\"\n\"scaleEntityDamage\" \"1\"\n}\n";
-	if ( written == 3 && PublishGeneratedFile( outputs[ written ], sound, sizeof( sound ) - 1 ) ) {
+	if ( written == 4 && PublishGeneratedFile( outputs[ written ], sound, sizeof( sound ) - 1 ) ) {
 		++written;
 	}
-	if ( written == 4 && PublishGeneratedFile( outputs[ written ], definition, sizeof( definition ) - 1 ) ) {
-		common->Printf( "q3Convert: exported native player E-11 definition and three retail cues\n" );
+	if ( written == 5 && PublishGeneratedFile( outputs[ written ], definition, sizeof( definition ) - 1 ) ) {
+		++written;
+		ExportSkeletal( base, "models/weapons2/blaster_r/blaster_w.glm", "*default", "jkx_e11_pickup", NULL, NULL, "-",
+						0.0f, false, NULL, NULL, NULL, NULL, 1, true );
+	}
+	if ( written == 6 && fileSystem->ReadFile( outputs[ written ], NULL ) > 0 ) {
+		common->Printf( "q3Convert: exported native player E-11 definition and four retail cues\n" );
 		return;
 	}
 	while ( written > 0 ) {
@@ -12284,8 +12319,10 @@ void Convert_f( const idCmdArgs &args ) {
 	const bool baseExit =
 		scene && triangleArgc >= 8 && idStr::Icmp( args.Argv( triangleArgc - 2 ), "jk2-next-base" ) == 0;
 	const int  playerArgc = baseExit ? triangleArgc - 2 : triangleArgc;
-	const bool playerBryar =
-		scene && playerArgc >= 8 && idStr::Icmp( args.Argv( playerArgc - 1 ), "jk2-player-bryar" ) == 0;
+	const bool playerE11 =
+		scene && playerArgc >= 8 && idStr::Icmp( args.Argv( playerArgc - 1 ), "jk2-player-e11" ) == 0;
+	const bool playerBryar = playerE11 || ( scene && playerArgc >= 8 &&
+											idStr::Icmp( args.Argv( playerArgc - 1 ), "jk2-player-bryar" ) == 0 );
 	const int  optionArgc = playerArgc - int( playerBryar );
 	const bool areaTrim =
 		scene && optionArgc >= 9 && idStr::Icmp( args.Argv( optionArgc - 3 ), "trim-area-sides" ) == 0;
@@ -12326,7 +12363,8 @@ void Convert_f( const idCmdArgs &args ) {
 			"q3Convert scene <OS BSP path> <model index> <output stem> <retail base directory> "
 			"[trim-points|trim-spots|trim-lights <spacing> <reference depth>] [surface-lights] "
 			"[group-points] [bake-only-points] [jk2-runners] [inline-world|static-world] [trim-area-sides <OS PROC "
-			"path> <map geometry CRC>] [jk2-player-bryar] [jk2-next-base <converted Base stem>] [trim-world-triangles "
+			"path> <map geometry CRC>] [jk2-player-bryar|jk2-player-e11] [jk2-next-base <converted Base stem>] "
+			"[trim-world-triangles "
 			"[trim-static-models <reference map stem>]]\n" );
 		common->Printf(
 			"JK2 campaign scenes default to inline-world; static-world preserves the separate world model.\n" );
@@ -12616,7 +12654,7 @@ void Convert_f( const idCmdArgs &args ) {
 							trimSpots ? &trim : NULL, emitSurfaces, groupPoints, emitRunners,
 							areaTrim ? args.Argv( optionArgc - 2 ) : NULL, projectorMapCRC, inlineWorld, bakeOnlyPoints,
 							baseExit ? args.Argv( triangleArgc - 1 ) : NULL, trimWorldTriangles, NULL, false, NULL,
-							sceneStaticModels ? &staticMap : NULL, staticMapBytes, NULL, playerBryar );
+							sceneStaticModels ? &staticMap : NULL, staticMapBytes, NULL, playerBryar, playerE11 );
 			return;
 		}
 		ExportMap( bsp, bytes.Ptr( ), model, args.Argv( 4 ), scene );

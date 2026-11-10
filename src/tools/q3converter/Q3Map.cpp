@@ -1040,7 +1040,8 @@ bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, cons
 	if ( settings.jk2Campaign ) {
 		out.Text( "\"jkx_title\" \"jk2\"\n" );
 		if ( settings.jk2PlayerBryar ) {
-			out.Text( "\"player\" \"jkx_player_bryar\"\n" );
+			out.Text( settings.jk2PlayerE11 ? "\"player\" \"jkx_player_bryar_e11\"\n"
+											: "\"player\" \"jkx_player_bryar\"\n" );
 		}
 	}
 	collisionHull_t hull;

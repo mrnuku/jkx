@@ -1860,6 +1860,16 @@ and a packed source-grid writer remain open.
   native `jk2-reticles` export reproduced the historical opacity of all
   nine retail variants across 9,216 interior pixel samples. Fresh
   campaign exports now generate those assets from retail input.
+  The player E-11 export verified five retail view surfaces, the muzzle
+  joint, all 15 authored hand poses and three firing and selection cues.
+  A native fixture also verified separate materials and bounds spanning
+  multiple meshes. The Release module builds the rifle controller.
+  The campaign converter now opts into a native E-11 drop with the
+  retail world mesh and pickup sound. In a sealed Release fixture, Kyle
+  started with the Bryar, walked over a scripted guard-death drop,
+  selected the E-11, and spent three energy on one primary and one
+  alternate shot. Sustained cadence, save restoration and the held
+  projectile presentation remain open.
   The native offline ICARUS reader validates the retail 1.57 block format
   and reports literal script dependencies. Windows Release decoded all 177
   scripts under the two retail Kejim directories, totaling 3,044 blocks.
