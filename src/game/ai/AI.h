@@ -1207,7 +1207,7 @@ private:
 	void					Event_Speak							( const char *speechDecl );
 	void					Event_SpeakRandom					( const char *speechDecl );
 
-	idEntity *FindJKXNavGoal( const char *goalName ) const;
+	idEntity *FindJKXNavGoal( const char *goalName );
 	bool ReachedJKXNavGoal( const idEntity &goal ) const;
 	bool JKXLiftStepDestination( const idEntity &goal, idVec3 &destination ) const;
 	void Event_JKXSetActor( const char *field, float value );

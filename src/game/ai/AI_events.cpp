@@ -1443,7 +1443,7 @@ void idAI::Event_JKXSetActor( const char *field, float value ) {
 	idThread::ReturnInt( 1 );
 }
 
-idEntity *idAI::FindJKXNavGoal( const char *goalName ) const {
+idEntity *idAI::FindJKXNavGoal( const char *goalName ) {
 	if ( goalName[ 0 ] == '\0' || gameLocal.world == NULL || gameLocal.isMultiplayer ||
 		 idStr::Icmp( gameLocal.world->spawnArgs.GetString( "jkx_title" ), "jk2" ) != 0 ) {
 		return NULL;
@@ -1453,6 +1453,9 @@ idEntity *idAI::FindJKXNavGoal( const char *goalName ) const {
 		if ( entity != NULL && idStr::Icmp( entity->spawnArgs.GetString( "jkx_navgoal_name" ), goalName ) == 0 ) {
 			return entity;
 		}
+	}
+	if ( idStr::Icmp( spawnArgs.GetString( "jkx_source_targetname" ), goalName ) == 0 ) {
+		return this;
 	}
 	return NULL;
 }
@@ -1525,6 +1528,12 @@ void idAI::Event_JKXStartNavGoal( const char *goalName ) {
 		idThread::ReturnInt( -1 );
 		return;
 	}
+	// An authored self-goal is already reached and replaces the current move.
+	if ( goal == this ) {
+		StopMove( MOVE_STATUS_DONE );
+		idThread::ReturnInt( 1 );
+		return;
+	}
 	if ( ReachedJKXNavGoal( *goal ) ) {
 		idThread::ReturnInt( 1 );
 		return;
@@ -1542,6 +1551,10 @@ void idAI::Event_JKXStartNavGoal( const char *goalName ) {
 void idAI::Event_JKXNavGoalStatus( const char *goalName ) {
 	idEntity *goal = FindJKXNavGoal( goalName );
 	if ( goal != NULL && !aifl.dead ) {
+		if ( goal == this ) {
+			idThread::ReturnInt( 1 );
+			return;
+		}
 		if ( ReachedJKXNavGoal( *goal ) ) {
 			if ( aifl.scripted && move.goalEntity.GetEntity( ) == goal ) {
 				StopMove( MOVE_STATUS_DONE );
