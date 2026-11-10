@@ -2563,7 +2563,13 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 					fileSystem->ReadFile( "models/q3convert/jkx_jan_crouch_idle.md5anim", NULL ) > 0 &&
 					fileSystem->ReadFile( "models/q3convert/jkx_jan_crouch_walk.md5anim", NULL ) > 0 &&
 					fileSystem->ReadFile( "models/q3convert/jkx_jan_crouch_walk_backwards.md5anim", NULL ) > 0;
+				const bool liftReady =
+					crouchReady && fileSystem->ReadFile( "def/jkx_jan_lift.def", NULL ) > 0 &&
+					fileSystem->ReadFile( "models/q3convert/jkx_jan_both_headnod.md5anim", NULL ) > 0;
 				runner.actorKind = crouchReady ? MAP_ACTOR_JAN_CROUCH_READY : MAP_ACTOR_JAN;
+				if ( liftReady ) {
+					runner.actorKind = MAP_ACTOR_JAN_LIFT_READY;
+				}
 				++janCount;
 			}
 			runners.entries.Append( runner );
@@ -6918,6 +6924,41 @@ static void ExportJK2JanCrouch( const char *base ) {
 	common->Warning( "q3Convert: JK2 Jan crouch export failed; incomplete owned outputs removed" );
 }
 
+static void ExportJK2JanLift( const char *base ) {
+	const idStr output = "def/jkx_jan_lift.def";
+	if ( fileSystem->ReadFile( "def/jkx_jan_crouch.def", NULL ) <= 0 ) {
+		common->Warning( "q3Convert: export the JK2 Jan crouch bundle before the lift clip" );
+		return;
+	}
+	if ( fileSystem->ReadFile( output, NULL ) >= 0 || fileSystem->ReadFile( output + ".pending", NULL ) >= 0 ) {
+		common->Warning( "q3Convert: JK2 Jan lift declaration already exists" );
+		return;
+	}
+	idList<idStr> owned;
+	ExportSkeletal( base, "models/players/jan/model.glm", "models/players/_humanoid/_humanoid.gla",
+					"jkx_jan_both_headnod", NULL, "BOTH_HEADNOD", NULL, 0.0f, false, &owned );
+	const char definition[] = "model jkx_jan_lift_model\n{\nmesh models/q3convert/jkx_jan.md5mesh\n"
+							  "channel torso ( *lower_lumbar )\nchannel legs ( *jkx_origin -*lower_lumbar )\n"
+							  "anim idle models/q3convert/jkx_jan_idle.md5anim\n"
+							  "anim walk models/q3convert/jkx_jan_walk.md5anim\n"
+							  "anim run models/q3convert/jkx_jan_run.md5anim\n"
+							  "anim crouch_idle models/q3convert/jkx_jan_crouch_idle.md5anim\n"
+							  "anim crouch_walk models/q3convert/jkx_jan_crouch_walk.md5anim\n"
+							  "anim crouch_walk_backwards models/q3convert/jkx_jan_crouch_walk_backwards.md5anim\n"
+							  "anim BOTH_HEADNOD models/q3convert/jkx_jan_both_headnod.md5anim\n}\n";
+	if ( owned.Num( ) == 1 && PublishGeneratedFile( output, definition, sizeof( definition ) - 1 ) ) {
+		if ( DeclManager_RegisterFile( output, DECL_ENTITYDEF ) ) {
+			common->Printf( "q3Convert: exported the JK2 Jan lift head nod\n" );
+			return;
+		}
+		fileSystem->RemoveFileChecked( output );
+	}
+	for ( int i = 0; i < owned.Num( ); ++i ) {
+		fileSystem->RemoveFileChecked( owned[ i ] );
+	}
+	common->Warning( "q3Convert: JK2 Jan lift export failed; incomplete owned outputs removed" );
+}
+
 static bool ExportJK2ShuttleGuardVoices( const char *base, idList<idStr> &owned ) {
 	static const char *const clips[]	= { "pain25", "pain50", "pain75", "pain100", "death1", "death2", "death3" };
 	const idStr				 descriptor = "sound/jkx_shuttle_guard.sndshd";
@@ -8882,6 +8923,10 @@ void Convert_f( const idCmdArgs &args ) {
 		ExportJK2JanCrouch( args.Argv( 2 ) );
 		return;
 	}
+	if ( args.Argc( ) == 3 && idStr::Icmp( args.Argv( 1 ), "jk2-jan-lift" ) == 0 ) {
+		ExportJK2JanLift( args.Argv( 2 ) );
+		return;
+	}
 	if ( args.Argc( ) == 3 && idStr::Icmp( args.Argv( 1 ), "jk2-base-lab-miners" ) == 0 ) {
 		ExportJK2LabMiners( args.Argv( 2 ) );
 		return;
@@ -9108,6 +9153,7 @@ void Convert_f( const idCmdArgs &args ) {
 		common->Printf( "q3Convert jk2-base-tube-effects <retail base directory>\n" );
 		common->Printf( "q3Convert jk2-base-coolant-steam <retail base directory>\n" );
 		common->Printf( "q3Convert jk2-jan-crouch <retail base directory>\n" );
+		common->Printf( "q3Convert jk2-jan-lift <retail base directory>\n" );
 		common->Printf( "q3Convert skeletal-clip <retail base directory> <GLM member> <GLA member> <output stem> <clip "
 						"name> [root units/sec]\n" );
 		common->Printf( "q3Convert skeletal-anim <retail base directory> <GLM member> <GLA member> <output stem> "
