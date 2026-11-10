@@ -2349,6 +2349,16 @@ area meshes are outside the current import path.
   Kyle took five points per hit, dropping from 100 to 75 and then 50 health.
   The diagnostic used position commands between lanes. The full approach
   from mission spawn and a continuous fight through the passage remain open.
+  A later Release run started at the authored Base spawn with 100 health
+  and the native starting blaster. Ordinary forward input crossed the
+  ambush trigger and reached X 215.8 without repositioning or inventory
+  grants. The scripted encounter broke the pane in a no-fire run. In a
+  separate run, automated aim and blaster input killed guards 230 and 1003
+  while Kyle retained 99 health. The straight walk through the broken
+  pane stopped at Y 736.25. A standing-hull trace hit the world at that
+  same boundary, which aligns with the retail sill at Y 720. The pane
+  was hidden and the trace did not hit its entity. The traversal and
+  first keyed gate remain unqualified.
   The converter also maps the pod encounter's `target_delay` (Base source
   38) to a native relay from `podenemies` to `trig_field2`. A Release fixture
   using the retail entity record confirmed a four-second activation delay
