@@ -88,6 +88,12 @@ entityDef jkx_damage_walkway {
 	"knockback" "0"
 }
 
+entityDef jkx_damage_fuel_pulse {
+	"inherit" "jkx_damage_coolant"
+	"damage" "1"
+	"scaleEntityDamage" "1"
+}
+
 entityDef jkx_post_exit {
 	"spawnclass" "idTarget_EndLevel"
 	"jkx_require_compiled_nextmap" "1"

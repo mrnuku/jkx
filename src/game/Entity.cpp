@@ -9,6 +9,7 @@
 #include "client/ClientEffect.h"
 //mcg: need to know team for AddDamageEffects
 #include "ai/AI_Manager.h"
+#include "Effect.h"
 #include "Trigger.h"
 // RAVEN END
 
@@ -5557,6 +5558,10 @@ void idEntity::Event_JKXRemove( const char *target, const char *source ) {
 		idFuncAASObstacle *obstacle = entity->Cast<idFuncAASObstacle>( );
 		if ( obstacle != NULL ) {
 			obstacle->SetState( false );
+		}
+		rvEffect *fuel = entity->Cast<rvEffect>( );
+		if ( fuel != NULL && fuel->spawnArgs.GetBool( "jkx_fuel_pulse" ) ) {
+			fuel->RetireJKXFuelPulses( );
 		}
 		idTrigger_Hurt *hazard = entity->Cast<idTrigger_Hurt>( );
 		if ( hazard != NULL && hazard->spawnArgs.GetBool( "jkx_walkway_hurt" ) ) {
