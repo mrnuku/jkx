@@ -2371,6 +2371,8 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 		const bool baseTripMine = index == 211 && classname != NULL && entities.Equal( *classname, "misc_trip_mine" ) &&
 								  pointName != NULL && entities.Equal( *pointName, "trip1" );
 		const bool mouseSpawner = index == 644 && classname != NULL && entities.Equal( *classname, "NPC_Droid_Mouse" );
+		const bool gonk =
+			classname != NULL && entities.Equal( *classname, "NPC_Droid_Gonk" ) && IsKejimPostExit( entities );
 		const kejimBeamTrain_t *trainIdentity = KejimBeamTrain( index );
 		const kejimBeamTrain_t *beamTrain	  = trainIdentity != NULL && classname != NULL && pointName != NULL &&
 														entities.Equal( *classname, "func_train" ) &&
@@ -2387,7 +2389,7 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 			 !emplaced && !ceilingTurret && !refTag && !cameraTrackCorner && !lookPoint && !cockpitSpeaker &&
 			 cinematicAudio == NULL && !sourceBeam && !coreBeam && !walkwayTrail && !forceField && !smallShield &&
 			 !largeShield && !bacta && !coolantSteam && hallSteam == NULL && fuelPulse == NULL && fuelSmoke == NULL &&
-			 !tubeBurst && walkwayExplosion == NULL && tubeStage == 0 && beamTrain == NULL && !mouseSpawner &&
+			 !tubeBurst && walkwayExplosion == NULL && tubeStage == 0 && beamTrain == NULL && !mouseSpawner && !gonk &&
 			 !scriptedMover && !dangerBlock && !crystalMover && !crystalCutter && !crystalPod && navGoalSize == 0 &&
 			 ( classname == NULL || !entities.Equal( *classname, "target_scriptrunner" ) ) ) {
 			continue;
@@ -2760,6 +2762,45 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 			runner.mouseSpawner = true;
 			runners.entries.Append( runner );
 			++mouseSpawnerCount;
+			continue;
+		}
+		if ( gonk ) {
+			if ( fileSystem->ReadFile( "def/jkx_gonk_model.def", NULL ) <= 0 ||
+				 fileSystem->ReadFile( "sound/q3convert_jkx_gonk.sndshd", NULL ) <= 0 ) {
+				common->Warning( "q3Convert: deferred Post Gonk %d (missing asset bundle)", index );
+				continue;
+			}
+			float delayMilliseconds;
+			if ( count != 1 || flags != 0 || runner.wait != 0 || runner.delay != 0 || callback[ 0 ] != '\0' ||
+				 entities.Find( index, "origin" ) == NULL || entities.Entity( index )->pairCount != 8 ||
+				 strcmp( runner.targetName, "spawn_squad8" ) != 0 ||
+				 !MatchPostDeathDonorField( entities, index, "spawnscript", "3_point_patrol_loop", true ) ||
+				 !MatchPostDeathDonorField( entities, index, "parm1", "gonk_patrol1" ) ||
+				 !MatchPostDeathDonorField( entities, index, "parm2", "gonk_patrol2" ) ||
+				 !MatchPostDeathDonorField( entities, index, "parm3", "gonk_patrol3" ) ||
+				 !entities.Scalar( index, "parm4", delayMilliseconds, found ) || !found || delayMilliseconds <= 0 ||
+				 delayMilliseconds > 60000 ) {
+				common->Warning( "q3Convert: cannot export Post Gonk %d (source contract)", index );
+				return false;
+			}
+			bool bound = false;
+			idStr::Copynz( runner.sourceScript, "scripts/kejim_post/3_point_patrol_loop.ibi",
+						   sizeof( runner.sourceScript ) );
+			if ( !BindEncounterActorScript( assets, runner.sourceScript, "post_gonk_patrol", bound, bytes, translated,
+											work, runners, NULL, true ) ) {
+				return false;
+			}
+			idStr::Copynz( runner.actorSpawnFunction, "jkx_icarus_post_gonk_patrol",
+						   sizeof( runner.actorSpawnFunction ) );
+			idStr::Copynz( runner.actorSpawnDef, "jkx_gonk", sizeof( runner.actorSpawnDef ) );
+			idStr::Copynz( runner.actorNavParameter, "gonk_patrol1", sizeof( runner.actorNavParameter ) );
+			idStr::Copynz( runner.actorSecondNavParameter, "gonk_patrol2", sizeof( runner.actorSecondNavParameter ) );
+			idStr::Copynz( runner.actorThirdNavParameter, "gonk_patrol3", sizeof( runner.actorThirdNavParameter ) );
+			runner.actorSpawnCombat	 = true;
+			runner.actorSpawnPatrol	 = true;
+			runner.numericParmCount	 = 4;
+			runner.numericParms[ 3 ] = delayMilliseconds;
+			runners.entries.Append( runner );
 			continue;
 		}
 		if ( sentry ) {
@@ -10481,6 +10522,83 @@ static void ExportJK2ShieldPickups( const char *base ) {
 	common->Warning( "q3Convert: JK2 shield pickup bundle failed" );
 }
 
+static void ExportJK2Gonk( const char *base ) {
+	const char *const mesh			   = "models/players/gonk/model.glm";
+	const char *const skeleton		   = "models/players/gonk/gonk.gla";
+	const idStr		  definition	   = "def/jkx_gonk_model.def";
+	const idStr		  soundDeclaration = "sound/q3convert_jkx_gonk.sndshd";
+	if ( fileSystem->ReadFile( definition, NULL ) >= 0 || fileSystem->ReadFile( definition + ".pending", NULL ) >= 0 ||
+		 fileSystem->ReadFile( soundDeclaration, NULL ) >= 0 ||
+		 fileSystem->ReadFile( soundDeclaration + ".pending", NULL ) >= 0 ) {
+		common->Warning( "q3Convert: JK2 Gonk bundle already exists" );
+		return;
+	}
+	assetSet_t assets;
+	if ( !OpenSources( base, assets ) ) {
+		return;
+	}
+	idList<idStr>	  owned;
+	idStr			  sounds;
+	const char *const sourceSounds[] = { "sound/chars/gonk/misc/gonktalk1.mp3", "sound/chars/gonk/misc/gonktalk2.mp3",
+										 "sound/chars/gonk/misc/death1.mp3",	"sound/chars/gonk/misc/death2.mp3",
+										 "sound/chars/gonk/misc/death3.mp3",	"sound/interface/pickup_battery.mp3" };
+	uint64_t		  outputBudget	 = 8u * 1024u * 1024u;
+	uint64_t		  workBudget	 = bspSettings_t( ).maximumReferences;
+	bool			  success		 = true;
+	for ( int i = 0; success && i < int( sizeof( sourceSounds ) / sizeof( sourceSounds[ 0 ] ) ); ++i ) {
+		const idStr		 sample = idStr( "sound/q3convert/jkx_gonk_" ) + va( "%d.wav", i );
+		assetReference_t source;
+		success = ResolveIcarusSound( assets, sourceSounds[ i ], source ) &&
+				  ExportResolvedSound( assets, source, sample, 1024u * 1024u, &outputBudget, &workBudget );
+		if ( !success ) {
+			common->Warning( "q3Convert: missing or invalid Gonk cue '%s'", sourceSounds[ i ] );
+			break;
+		}
+		owned.Append( sample );
+		if ( i == 0 ) {
+			sounds += "jkx_gonk_chatter\n{\n";
+		} else if ( i == 2 ) {
+			sounds += "}\njkx_gonk_death\n{\n";
+		} else if ( i == 5 ) {
+			sounds += "}\njkx_gonk_charge\n{\n";
+		}
+		sounds += sample + "\n";
+	}
+	assets.Close( );
+	if ( success ) {
+		const int before = owned.Num( );
+		ExportSkeletal( base, mesh, skeleton, "jkx_gonk", NULL, NULL, "models/players/gonk/model_default.skin", 0.0f,
+						false, &owned );
+		success = owned.Num( ) > before;
+	}
+	const char *const clips[]  = { "BOTH_STAND1", "BOTH_WALK1", "BOTH_RUN1" };
+	const char *const stems[]  = { "jkx_gonk_idle", "jkx_gonk_walk", "jkx_gonk_run" };
+	const float		  speeds[] = { 0.0f, 30.0f, 40.0f };
+	for ( int i = 0; success && i < int( sizeof( clips ) / sizeof( clips[ 0 ] ) ); ++i ) {
+		const int before = owned.Num( );
+		ExportSkeletal( base, mesh, skeleton, stems[ i ], NULL, clips[ i ], NULL, speeds[ i ], false, &owned );
+		success = owned.Num( ) > before;
+	}
+	static const char model[] = "model jkx_gonk_model\n{\nmesh models/q3convert/jkx_gonk.md5mesh\n"
+								"channel legs ( *jkx_origin )\n"
+								"anim idle models/q3convert/jkx_gonk_idle.md5anim\n"
+								"anim walk models/q3convert/jkx_gonk_walk.md5anim\n"
+								"anim run models/q3convert/jkx_gonk_run.md5anim\n}\n";
+	sounds += "}\n";
+	if ( success && PublishGeneratedFile( soundDeclaration, sounds.c_str( ), sounds.Length( ) ) ) {
+		owned.Append( soundDeclaration );
+		if ( PublishGeneratedFile( definition, model, sizeof( model ) - 1 ) ) {
+			common->Printf(
+				"q3Convert: exported native JK2 Gonk mesh, idle/walk/run clips and six authored sound samples\n" );
+			return;
+		}
+	}
+	for ( int i = owned.Num( ) - 1; i >= 0; --i ) {
+		fileSystem->RemoveFileChecked( owned[ i ] );
+	}
+	common->Warning( "q3Convert: JK2 Gonk bundle failed; incomplete owned outputs removed" );
+}
+
 static void ExportJK2SentryModel( const char *base ) {
 	const char *const mesh	   = "models/players/sentry/model.glm";
 	const char *const skeleton = "models/players/sentry/sentry.gla";
@@ -12454,6 +12572,10 @@ void Convert_f( const idCmdArgs &args ) {
 		ExportJK2PlayerBryar( args.Argv( 2 ) );
 		return;
 	}
+	if ( args.Argc( ) == 3 && idStr::Icmp( args.Argv( 1 ), "jk2-gonk" ) == 0 ) {
+		ExportJK2Gonk( args.Argv( 2 ) );
+		return;
+	}
 	if ( args.Argc( ) == 3 && idStr::Icmp( args.Argv( 1 ), "jk2-sentry-sounds" ) == 0 ) {
 		ExportJK2SentrySounds( args.Argv( 2 ) );
 		return;
@@ -12855,6 +12977,7 @@ void Convert_f( const idCmdArgs &args ) {
 		common->Printf( "q3Convert jk2-post-core-beam <retail base directory>\n" );
 		common->Printf( "q3Convert jk2-base-ceiling-turret <retail base directory>\n" );
 		common->Printf( "q3Convert jk2-sentry-model <retail base directory>\n" );
+		common->Printf( "q3Convert jk2-gonk <retail base directory>\n" );
 		common->Printf( "q3Convert jk2-sentry-sounds <retail base directory>\n" );
 		common->Printf( "q3Convert jk2-bacta <retail base directory>\n" );
 		common->Printf( "q3Convert jk2-reticles <retail base directory>\n" );

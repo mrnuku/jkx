@@ -5577,6 +5577,45 @@ static void TestIcarusActorPatrol( ) {
 		   "actor patrol accepted trailing root instructions" );
 }
 
+static void TestIcarusThreePointPatrol( ) {
+	unsigned char	  bytes[ 800 ] = { 'I', 'B', 'I', 0, 0xc3, 0xf5, 0xc8, 0x3f };
+	const char *const tasks[]	   = { "nav_patrol1", "nav_patrol2", "nav_patrol3" };
+	const char *const parameters[] = { "SET_PARM1", "SET_PARM2", "SET_PARM3" };
+	int				  offset	   = 8;
+	for ( int leg = 0; leg < 3; ++leg ) {
+		offset = AddIcarusRunFixtureText( bytes, offset, 41, tasks[ leg ] );
+		offset = AddIcarusLoopFixtureBlock( bytes, offset, 26, 4 );
+		offset = AddCameraFixtureText( bytes, offset, "SET_NAVGOAL" );
+		offset = AddCameraFixtureTypedFloat( bytes, offset, 36, 36.0f );
+		offset = AddIcarusLoopFixtureNumber( bytes, offset, 4.0f );
+		offset = AddCameraFixtureText( bytes, offset, parameters[ leg ] );
+		offset = AddIcarusLoopFixtureBlock( bytes, offset, 25, 0 );
+	}
+	offset = AddIcarusLoopFixtureBlock( bytes, offset, 27, 1 );
+	offset = AddIcarusLoopFixtureNumber( bytes, offset, -1.0f );
+	for ( int leg = 0; leg < 3; ++leg ) {
+		offset = AddIcarusRunFixtureText( bytes, offset, 42, tasks[ leg ] );
+		offset = AddIcarusRunFixtureText( bytes, offset, 23, tasks[ leg ] );
+		offset = AddIcarusLoopFixtureBlock( bytes, offset, 23, 3 );
+		offset = AddCameraFixtureTypedFloat( bytes, offset, 36, 36.0f );
+		offset = AddIcarusLoopFixtureNumber( bytes, offset, 6.0f );
+		offset = AddCameraFixtureText( bytes, offset, "SET_PARM4" );
+	}
+	offset = AddIcarusLoopFixtureBlock( bytes, offset, 25, 0 );
+	icarusView_t		view;
+	icarusTranslation_t result;
+	testFile_t			output;
+	Check( view.Open( bytes, offset ) && !WriteIcarusScript( view, "gonk", NULL, result ),
+		   "general ICARUS translation accepted the Gonk root loop" );
+	Check( WriteIcarusActorPatrolScript( view, "gonk", &output, result ),
+		   "actor patrol entry rejected three authored movement tasks" );
+	output.bytes.Append( 0 );
+	const char *native = reinterpret_cast<const char *>( output.bytes.Ptr( ) );
+	const char *loop   = strstr( native, "while ( !!owner && owner.getHealth() > 0 )" );
+	Check( loop != NULL && strstr( loop, "jkx_source_parm3" ) != NULL && strstr( loop, "jkxGetWaitParm( 4 )" ) != NULL,
+		   "Gonk patrol lost its third authored leg or delay" );
+}
+
 static int AddCameraFixtureZoom( unsigned char *bytes, int offset ) {
 	offset = AddIcarusLoopFixtureBlock( bytes, offset, 35, 3 );
 	offset = AddIcarusLoopFixtureNumber( bytes, offset, 58.0f );
@@ -6664,6 +6703,7 @@ int main( int argc, char **argv ) {
 	TestIcarusLiteralLoop( );
 	TestIcarusNestedDoorInsert( );
 	TestIcarusActorPatrol( );
+	TestIcarusThreePointPatrol( );
 	TestIcarusTimedUseCycle( );
 	TestIcarusEnemy( );
 	TestIcarusMoveTagParameter( );

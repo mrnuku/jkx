@@ -514,8 +514,7 @@ static bool CollectScriptBlocks( const icarusView_t &script, scriptBlock_t ( &bl
 					}
 					affectOwner |= opcode == ICARUS_AFFECT;
 				}
-				if ( iterations < 0 && !affectOwner &&
-					 !( actorPatrol && depth == 0 && instruction.offset == icarusView_t::FIRST_INSTRUCTION ) ) {
+				if ( iterations < 0 && !affectOwner && !( actorPatrol && depth == 0 ) ) {
 					return false;
 				}
 			} else if ( instruction.opcode != ICARUS_IF ) {
@@ -2726,14 +2725,22 @@ bool WriteIcarusScript( const icarusView_t &script, const char *stem, idFile *fi
 bool WriteIcarusActorPatrolScript( const icarusView_t &script, const char *stem, idFile *file,
 								   icarusTranslation_t &result ) {
 	result = icarusTranslation_t( );
-	// Restrict this entry to a single root loop with two joined movement tasks and delays.
-	const uint32_t opcodes[] = { ICARUS_LOOP, ICARUS_TASK, ICARUS_SET,	ICARUS_BLOCK_END, ICARUS_DO,
-								 ICARUS_WAIT, ICARUS_WAIT, ICARUS_TASK, ICARUS_SET,		  ICARUS_BLOCK_END,
-								 ICARUS_DO,	  ICARUS_WAIT, ICARUS_WAIT, ICARUS_BLOCK_END };
-	const int	   members[] = { 1, 1, 4, 0, 1, 1, 3, 1, 4, 0, 1, 1, 3, 0 };
-	if ( script.Count( ) != int( sizeof( opcodes ) / sizeof( opcodes[ 0 ] ) ) ) {
+	// Admit only the two authored root patrol shapes with joined movement and delays.
+	const uint32_t twoPoint[]	= { ICARUS_LOOP, ICARUS_TASK, ICARUS_SET,  ICARUS_BLOCK_END, ICARUS_DO,
+									ICARUS_WAIT, ICARUS_WAIT, ICARUS_TASK, ICARUS_SET,		 ICARUS_BLOCK_END,
+									ICARUS_DO,	 ICARUS_WAIT, ICARUS_WAIT, ICARUS_BLOCK_END };
+	const int	   twoMembers[] = { 1, 1, 4, 0, 1, 1, 3, 1, 4, 0, 1, 1, 3, 0 };
+	const uint32_t threePoint[] = {
+		ICARUS_TASK, ICARUS_SET,	   ICARUS_BLOCK_END, ICARUS_TASK, ICARUS_SET,  ICARUS_BLOCK_END, ICARUS_TASK,
+		ICARUS_SET,	 ICARUS_BLOCK_END, ICARUS_LOOP,		 ICARUS_DO,	  ICARUS_WAIT, ICARUS_WAIT,		 ICARUS_DO,
+		ICARUS_WAIT, ICARUS_WAIT,	   ICARUS_DO,		 ICARUS_WAIT, ICARUS_WAIT, ICARUS_BLOCK_END };
+	const int  threeMembers[] = { 1, 4, 0, 1, 4, 0, 1, 4, 0, 1, 1, 1, 3, 1, 1, 3, 1, 1, 3, 0 };
+	const bool three		  = script.Count( ) == int( sizeof( threePoint ) / sizeof( threePoint[ 0 ] ) );
+	if ( !three && script.Count( ) != int( sizeof( twoPoint ) / sizeof( twoPoint[ 0 ] ) ) ) {
 		return false;
 	}
+	const uint32_t *opcodes = three ? threePoint : twoPoint;
+	const int	   *members = three ? threeMembers : twoMembers;
 	int offset = icarusView_t::FIRST_INSTRUCTION;
 	for ( int index = 0; index < script.Count( ); ++index ) {
 		icarusInstruction_t instruction;
@@ -2746,7 +2753,7 @@ bool WriteIcarusActorPatrolScript( const icarusView_t &script, const char *stem,
 			 instruction.memberCount != members[ index ] ) {
 			return false;
 		}
-		if ( index == 0 ) {
+		if ( instruction.opcode == ICARUS_LOOP ) {
 			int iterations;
 			if ( !ReadLiteralLoopCount( script, instruction, iterations ) || iterations != -1 ) {
 				return false;
@@ -2754,9 +2761,13 @@ bool WriteIcarusActorPatrolScript( const icarusView_t &script, const char *stem,
 		} else if ( instruction.opcode == ICARUS_SET ) {
 			icarusMember_t field;
 			if ( !script.ReadMember( instruction, 0, field ) || field.Text( ) == NULL ||
-				 !AsciiEqual( field.Text( ), "set_navgoal" ) ) {
+				 !AsciiEqual( field.Text( ), "set_navgoal" ) ||
+				 ( three && ReadNavGoalParameter( script, instruction ) != index / 3 + 1 ) ) {
 				return false;
 			}
+		} else if ( three && instruction.opcode == ICARUS_WAIT && instruction.memberCount == 3 &&
+					ReadSourceWaitParm( script, instruction ) != 4 ) {
+			return false;
 		}
 		offset = instruction.nextOffset;
 	}

@@ -131,6 +131,7 @@ struct mapScriptRunner_t {
 	char				 actorUseFunction[ 64 ];
 	char				 actorNavParameter[ 64 ];
 	char				 actorSecondNavParameter[ 64 ];
+	char				 actorThirdNavParameter[ 64 ];
 	bool				 actorUseOnPain;
 	bool				 actorSpawnCombat;
 	bool				 actorSpawnRemovalAlias;
