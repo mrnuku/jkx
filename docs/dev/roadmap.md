@@ -2506,6 +2506,12 @@ area meshes are outside the current import path.
   south stopped at Y −623.75 by the raised `td1` shutters. Their source
   panels occupy Z 64–128 and differ from the full-height `sec1` passage
   door farther west. The open shutters alone do not verify a player route.
+  The retail walkthrough points to a left turn into the coolant section
+  after the turret room. Retail BSP door 316 at (416, −576, 68) binds
+  `coolant_enemies`. An offline standing-hull scan found a candidate route
+  south to Y −576 and then east to this door. The first fresh-spawn attempt
+  died in the officer fight, so it did not exercise the coolant entrance.
+  See the [retail Kejim walkthrough](https://www.tweaktown.com/gaming/1803/jedi_outcast_walkthrough_kejim/index.html).
   The converter also maps the pod encounter's `target_delay` (Base source
   38) to a native relay from `podenemies` to `trig_field2`. A Release fixture
   using the retail entity record confirmed a four-second activation delay
