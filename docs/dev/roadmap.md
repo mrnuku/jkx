@@ -1828,6 +1828,21 @@ and a packed source-grid writer remain open.
   carried-forward sources and preserve ownership, ordering, allocation and bounds
   behavior. Keep generic library extensions independently reviewable; the old
   standalone converter remains a reference until replaced.
+  Audit the historical deltas from `ef29a3c2b` to `036c5cb2a` and from
+  `036c5cb2a` to `2eb601cf8`. The first range contains 231 commits (190
+  touching files outside documentation). The second contains 47 (40 touching
+  files outside documentation, six documentation-only and one merge). Track
+  replacement behavior and superseded changes before counting outstanding ports.
+  The non-activating Windows launch option from `53c672a3e` is rebuilt in
+  `ec7d74f6a`. The Windows Clang Release client compiled and linked. The
+  build wrapper's subsequent runtime staging step could not resolve an OpenAL
+  package, so the new option has no runtime qualification yet.
+  The controlled overlap generator and benchmark options from `c18ea1ef3`,
+  `8c5c3930e` and `0c08fff9f` have no equivalent converter command in `jkx`.
+  Track these as one missing tool rather than three separate implementations.
+  The prefab extraction, catalogue and assembly code in `e7ff4e941`, `7f485feac`
+  and `da68f9640` is absent from the native converter. Review its scope against
+  the later switch to in-map area isolation before counting it as remaining work.
   The opt-in `dmap savePath` compiles full maps into the writable profile.
   A Windows Release fixture verified scoped PROC, CM, AAS and leak output,
   including stale PROC and region files in the runtime directory. Ordinary
