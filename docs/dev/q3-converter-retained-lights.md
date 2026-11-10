@@ -300,9 +300,15 @@ checks that a nearer prop trims a point-light face while preserving the
 emitter and the extent of escaped faces. A Release refresh with the same
 temporary shield placements indexed 113 triangles, kept all 301 retained
 lights and preserved all other MAP bytes. Full conversion still traces
-source geometry. Native world-triangle parity for retained refresh, retail
-prop coverage, adaptive ray spacing, attenuation calibration and matched
-visual results remain open.
+source geometry. To include opaque source world triangles in retained-light
+refresh, use `trim-lights 32 64 trim-world-triangles <retail base directory>`.
+The explicit PK3 directory supplies the shader definitions for opacity
+classification. A Release Kejim Post refresh indexed 70,252 opaque world
+triangles, kept all 301 retained lights and preserved the other MAP bytes.
+Retained refresh currently selects either world triangles
+or native static props, alongside the original BSP brush trace. Retail prop
+coverage, adaptive ray spacing, attenuation calibration and matched visual
+results remain open.
 
 A matched Release conversion of retail Kejim Post used the same source BSP,
 native area reference and projector settings for both exports. Each retained

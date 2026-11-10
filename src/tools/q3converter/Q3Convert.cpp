@@ -437,6 +437,29 @@ static bool IsOpaqueOccluder( const materialPlan_t &plan, materialCoverage_t cov
 		   !plan.sourceFog;
 }
 
+static bool ClassifyTriangleOccluder( const bspShader_t &shader, const shaderLibrary_t &library,
+									  materialSettings_t settings, uint64_t &work, bool &opaque ) {
+	opaque = false;
+	if ( ( shader.surfaceFlags & ( raven::SURF_SKY | raven::SURF_NODRAW ) ) != 0 ||
+		 ( shader.contents & ( raven::CONTENTS_FOG | raven::CONTENTS_SLIME | raven::CONTENTS_TRANSLUCENT ) ) != 0 ) {
+		return true;
+	}
+	const libraryDefinition_t *definition = library.Definition( library.Find( shader.name ) );
+	const libraryFile_t		  *file		  = definition != NULL ? library.File( definition->file ) : NULL;
+	settings.limits.maximumReferences	  = work;
+	materialPlan_t		 plan;
+	materialDiagnostic_t diagnostic;
+	const bool planned = file != NULL ? PlanMaterial( file->view, definition->shader, settings, plan, diagnostic )
+									  : PlanImplicitMaterial( shader.name, settings, plan, diagnostic );
+	if ( !planned || diagnostic.references > work ) {
+		common->Warning( "q3Convert: cannot classify triangle occluder '%s'", shader.name );
+		return false;
+	}
+	work -= diagnostic.references;
+	opaque = IsOpaqueOccluder( plan, PlannedCoverage( plan ) );
+	return true;
+}
+
 static bool ExportMaterial( assetSet_t &assets, const shaderView_t &source, const idList<unsigned char> &shaderBytes,
 							int shader, uint64_t otherHeld, const char *stem, idStr &nativeName, idList<idStr> &owned,
 							uint64_t &remainingWork, uint64_t &remainingOutput, uint64_t &remainingImageWork,
@@ -4987,21 +5010,10 @@ static void ExportLitScene( const bspView_t &bsp, const unsigned char *bytes, in
 				}
 			}
 			if ( refreshMap != NULL ) {
-				if ( trimWorldTriangles && ( shader.surfaceFlags & raven::SURF_SKY ) == 0 ) {
-					materialSettings_t settings		  = fogSettings;
-					settings.limits.maximumReferences = remainingWork;
-					materialPlan_t		 plan;
-					materialDiagnostic_t diagnostic;
-					const bool			 planned =
-						file != NULL ? PlanMaterial( file->view, definition->shader, settings, plan, diagnostic )
-									 : PlanImplicitMaterial( shader.name, settings, plan, diagnostic );
-					if ( !planned || diagnostic.references > remainingWork ) {
-						common->Warning( "q3Convert: cannot classify triangle occluder '%s'", shader.name );
-						success = false;
-						break;
-					}
-					remainingWork -= diagnostic.references;
-					opaqueOccluders[ i ] = IsOpaqueOccluder( plan, PlannedCoverage( plan ) );
+				if ( trimWorldTriangles &&
+					 !ClassifyTriangleOccluder( shader, library, fogSettings, remainingWork, opaqueOccluders[ i ] ) ) {
+					success = false;
+					break;
 				}
 				continue;
 			}
@@ -8403,8 +8415,84 @@ static bool BuildRetainedStaticTrace( const idStr &inputBase, const bspView_t &b
 	return true;
 }
 
+static bool BuildRetainedWorldTrace( const char *base, const bspView_t &bsp, mapSettings_t &settings,
+									 worldTriangleTrace_t &trace ) {
+	geometrySettings_t geometry = settings.geometry;
+	uint64_t		   work		= geometry.limits.maximumReferences;
+	bspModel_t		   model;
+	const int		   count = bsp.RecordCount( LUMP_SHADERS );
+	const uint64_t	   held	 = uint64_t( bsp.FileBytes( ) ) + uint64_t( count ) * 2 * sizeof( bool ) + 4096;
+	if ( !bsp.ReadModel( 0, model ) || held >= geometry.limits.memoryLimit ||
+		 uint64_t( model.surfaceCount ) + uint64_t( count ) > work ) {
+		return false;
+	}
+	work -= uint64_t( model.surfaceCount ) + uint64_t( count );
+	idList<bool> opaque;
+	opaque.SetNum( count );
+	for ( int i = 0; i < count; ++i ) {
+		opaque[ i ] = false;
+	}
+	{
+		bspSettings_t limits = geometry.limits;
+		limits.memoryLimit -= size_t( held );
+		limits.maximumReferences = work;
+		assetSet_t assets;
+		if ( !OpenSources( base, assets, limits ) ) {
+			return false;
+		}
+		librarySettings_t librarySettings;
+		librarySettings.shaders.limits = limits;
+		shaderLibrary_t library;
+		if ( !library.Open( assets, librarySettings ) || library.Diagnostic( ).references > work ) {
+			return false;
+		}
+		work -= library.Diagnostic( ).references;
+		const uint64_t libraryBytes = assets.MemoryBytes( ) + library.MemoryBytes( );
+		if ( libraryBytes >= limits.memoryLimit ) {
+			return false;
+		}
+		materialSettings_t material;
+		material.limits = limits;
+		material.limits.memoryLimit -= size_t( libraryBytes );
+		idList<bool> classified;
+		classified.SetNum( count );
+		for ( int i = 0; i < count; ++i ) {
+			classified[ i ] = false;
+		}
+		for ( int i = 0; i < model.surfaceCount; ++i ) {
+			bspSurface_t surface;
+			if ( ( limits.cancelled != NULL && limits.cancelled( limits.context ) ) ||
+				 !bsp.ReadSurface( model.firstSurface + i, surface ) || surface.shader < 0 ||
+				 surface.shader >= count ) {
+				return false;
+			}
+			if ( surface.type == 4 || ( surface.type != 2 && surface.indexCount == 0 ) ||
+				 classified[ surface.shader ] ) {
+				continue;
+			}
+			bspShader_t shader;
+			if ( !bsp.ReadShader( surface.shader, shader ) ||
+				 !ClassifyTriangleOccluder( shader, library, material, work, opaque[ surface.shader ] ) ) {
+				return false;
+			}
+			classified[ surface.shader ] = true;
+		}
+	}
+	geometry.limits.memoryLimit -= size_t( opaque.NumAllocated( ) ) * sizeof( bool );
+	if ( !trace.Build( bsp, opaque.Ptr( ), opaque.Num( ), geometry, work ) ||
+		 trace.MemoryBytes( ) >= settings.geometry.limits.memoryLimit ) {
+		return false;
+	}
+	settings.geometry.limits.memoryLimit -= size_t( trace.MemoryBytes( ) );
+	settings.geometry.limits.maximumReferences = work;
+	settings.worldTriangles					   = &trace;
+	common->Printf( "q3Convert: retained light occlusion indexed %d opaque world triangles\n", trace.TriangleCount( ) );
+	return true;
+}
+
 static void RefreshRetainedLighting( const idCmdArgs &args, const bspView_t &bsp, const idList<unsigned char> &source,
-									 bool grouped, bool bakeOnly, bool trimLights, bool trimStaticModels ) {
+									 bool grouped, bool bakeOnly, bool trimLights, bool trimStaticModels,
+									 const char *triangleBase ) {
 	const char *inputStem  = args.Argv( 3 );
 	const char *outputStem = args.Argv( 4 );
 	if ( !idGameDirPolicy::IsPortableSegment( inputStem ) || !idGameDirPolicy::IsPortableSegment( outputStem ) ||
@@ -8484,15 +8572,17 @@ static void RefreshRetainedLighting( const idCmdArgs &args, const bspView_t &bsp
 		}
 	}
 	worldTriangleTrace_t staticTrace;
-	if ( trimStaticModels ) {
+	if ( trimStaticModels || triangleBase != NULL ) {
 		// Charge the input bytes retained during the splice as well.
 		const uint64_t retained = uint64_t( original.NumAllocated( ) ) + entities.MemoryBytes( );
 		if ( retained >= settings.geometry.limits.memoryLimit ) {
 			return;
 		}
 		settings.geometry.limits.memoryLimit -= size_t( retained );
-		if ( !BuildRetainedStaticTrace( inputBase, bsp, settings, staticTrace ) ) {
-			common->Warning( "q3Convert: light-refresh could not build native static occlusion" );
+		const bool built = trimStaticModels ? BuildRetainedStaticTrace( inputBase, bsp, settings, staticTrace )
+											: BuildRetainedWorldTrace( triangleBase, bsp, settings, staticTrace );
+		if ( !built ) {
+			common->Warning( "q3Convert: light-refresh could not build the requested triangle occlusion" );
 			return;
 		}
 	}
@@ -8856,7 +8946,10 @@ void Convert_f( const idCmdArgs &args ) {
 		surfaceRefresh && surfaceRefreshDepthEnd == 9 && idStr::Icmp( args.Argv( 6 ), "trim-depth" ) == 0;
 	const bool refreshStaticModels =
 		lightRefresh && argc > 5 && idStr::Icmp( args.Argv( argc - 1 ), "trim-static-models" ) == 0;
-	const int  refreshBakeEnd = argc - int( refreshStaticModels );
+	const int  refreshTriangleEnd = argc - int( refreshStaticModels );
+	const bool refreshTriangles	  = lightRefresh && refreshTriangleEnd > 6 &&
+									idStr::Icmp( args.Argv( refreshTriangleEnd - 2 ), "trim-world-triangles" ) == 0;
+	const int  refreshBakeEnd	  = refreshTriangleEnd - ( refreshTriangles ? 2 : 0 );
 	const bool refreshBake =
 		lightRefresh && refreshBakeEnd > 5 && idStr::Icmp( args.Argv( refreshBakeEnd - 1 ), "bake-only-points" ) == 0;
 	const int  refreshGroupEnd = refreshBakeEnd - int( refreshBake );
@@ -8897,7 +8990,9 @@ void Convert_f( const idCmdArgs &args ) {
 		  ( fogInfo && argc == 4 ) || ( gridInfo && argc == 6 ) || ( gridWrite && argc == 5 ) ||
 		  ( layoutCheck && argc == 4 ) || ( recipeCheck && ( argc == 4 || argc == 5 ) ) ||
 		  ( ( layoutRefresh || recipeRefresh ) && argc == 6 ) ||
-		  ( lightRefresh && ( refreshTrimEnd == 5 || refreshTrim ) && ( !refreshStaticModels || refreshTrim ) ) ||
+		  ( lightRefresh && ( refreshTrimEnd == 5 || refreshTrim ) &&
+			( !( refreshStaticModels || refreshTriangles ) || refreshTrim ) &&
+			!( refreshStaticModels && refreshTriangles ) ) ||
 		  ( surfaceRefresh && ( surfaceRefreshDepthEnd == 6 || surfaceRefreshDepth ) &&
 			( !surfaceRefreshTriangles || surfaceRefreshDepth || surfaceRefreshAreas ) &&
 			( !surfaceRefreshStaticModels || ( surfaceRefreshTriangles && surfaceRefreshAreas ) ) ) );
@@ -8963,9 +9058,9 @@ void Convert_f( const idCmdArgs &args ) {
 		common->Printf( "q3Convert surface-refresh <OS BSP path> <input stem> <output stem> <retail base directory> "
 						"[trim-depth <spacing> <reference depth>] [trim-area-sides] [trim-world-triangles] "
 						"[trim-static-models]\n" );
-		common->Printf(
-			"q3Convert light-refresh <OS BSP path> <input stem> <output stem> "
-			"[trim-lights <spacing> <reference depth>] [group-points] [bake-only-points] [trim-static-models]\n" );
+		common->Printf( "q3Convert light-refresh <OS BSP path> <input stem> <output stem> "
+						"[trim-lights <spacing> <reference depth>] [group-points] [bake-only-points] "
+						"[trim-world-triangles <retail base directory> | trim-static-models]\n" );
 		common->Printf( "q3Convert grid-info <OS BSP path> <x> <y> <z>\n" );
 		common->Printf( "q3Convert grid-write <OS BSP path> <maps/q3convert/... without extension> <probe budget>\n" );
 		common->Printf( "q3Convert proc-area <OS PROC path> <native map geometry CRC> <x> <y> <z> [bounds]\n" );
@@ -9035,7 +9130,8 @@ void Convert_f( const idCmdArgs &args ) {
 		return;
 	}
 	if ( lightRefresh ) {
-		RefreshRetainedLighting( args, bsp, bytes, refreshGroup, refreshBake, refreshTrim, refreshStaticModels );
+		RefreshRetainedLighting( args, bsp, bytes, refreshGroup, refreshBake, refreshTrim, refreshStaticModels,
+								 refreshTriangles ? args.Argv( refreshTriangleEnd - 1 ) : NULL );
 		return;
 	}
 	if ( gridWrite ) {
