@@ -44,6 +44,7 @@ public:
 				 float damageScale, int location ) override;
 	void Killed( idEntity *inflictor, idEntity *attacker, int damage, const idVec3 &dir, int location ) override;
 	bool GetNominalShotRay( idVec3 &origin, idVec3 &forward );
+	void SetJKXPowered( bool powered );
 
 private:
 	void Event_Mount( idEntity *activator );

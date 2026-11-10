@@ -244,6 +244,12 @@ void rvJKXEmplaced::Spawn( ) {
 	GetPhysics( )->SetContents( CONTENTS_BODY | CONTENTS_RENDERMODEL );
 	fl.usable	  = true;
 	fl.takedamage = health > 0 && spawnArgs.GetBool( "jkx_emplaced_vulnerable" );
+	SetJKXPowered( !spawnArgs.GetBool( "jkx_inactive" ) );
+}
+
+void rvJKXEmplaced::SetJKXPowered( bool powered ) {
+	spawnArgs.SetBool( "jkx_inactive", !powered );
+	SetShaderParm( 10, powered && health > 0 ? 0.0f : 1.0f );
 }
 
 int rvJKXEmplaced::AddDriver( int position, idActor *driver ) {
@@ -305,6 +311,7 @@ void rvJKXEmplaced::Damage( idEntity *inflictor, idEntity *attacker, const idVec
 
 void rvJKXEmplaced::Killed( idEntity *inflictor, idEntity *attacker, int damage, const idVec3 &dir, int location ) {
 	fl.takedamage = false;
+	SetShaderParm( 10, 1.0f );
 	EjectAllDrivers( true );
 	rvVehicleStatic::Killed( inflictor, attacker, damage, dir, location );
 }

@@ -115,6 +115,7 @@ struct materialStage_t {
 	bool			depthWrite			  = false;
 	bool			ignoreAlphaTest		  = false;
 	bool			diffuse				  = false;
+	bool			inverseAlphaEmission  = false;
 };
 
 struct materialPlan_t {
@@ -131,6 +132,7 @@ struct materialPlan_t {
 	bool					sourceSeeThroughSort	  = false;
 	bool					sourceCrystalReflectionUv = false;
 	bool					sourcePolygonOffset		  = false;
+	char					mountedGlowImage[ 512 ]	  = { 0 };
 	bool					sourceSprite			  = false;
 	bool					sourceWaveDeform		  = false;
 	float					sourceWaveSpread		  = 0;
@@ -193,6 +195,8 @@ bool PlanImplicitMaterial( const char *image, const materialSettings_t &settings
 // Flattened native image names follow stage order, then each stage frame. Built-ins
 // use native _white; source lightmaps are never reused as runtime illumination.
 int MaterialImageCount( const materialPlan_t &plan );
+bool WriteInverseAlphaEmission( idFile &file, const unsigned char *rgba, size_t length, int width, int height,
+								const materialSettings_t &settings, materialDiagnostic_t &diagnostic );
 bool WriteMaterial( const shaderView_t &source, const materialPlan_t &plan, const char *nativeName,
 					const char *const *resolvedImages, int resolvedCount, idFile &file,
 					const materialSettings_t &settings, materialDiagnostic_t &diagnostic );

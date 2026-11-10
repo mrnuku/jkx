@@ -523,6 +523,7 @@ static bool ExportMaterial( assetSet_t &assets, const shaderView_t &source, cons
 	nativeName		   = prefix + "material";
 	idList<assetReference_t> images;
 	idList<idStr>			 paths;
+	idList<bool>			 inverseAlphaImages;
 	idList<int>				 imageForSlot;
 	const int				 imageCount = MaterialImageCount( plan );
 	imageForSlot.SetNum( imageCount );
@@ -530,6 +531,7 @@ static bool ExportMaterial( assetSet_t &assets, const shaderView_t &source, cons
 	for ( int i = 0; i < plan.stages.Num( ); ++i ) {
 		for ( int frame = 0; frame < plan.stages[ i ].frameCount; ++frame ) {
 			assetReference_t image;
+			const bool		 inverseAlpha = plan.stages[ i ].inverseAlphaEmission;
 			const char		*dependency = plan.stages[ i ].FrameImage( frame );
 			const bool found = materialVideo ? assets.Find( dependency, image ) : assets.Image( dependency, image );
 			if ( !found ) {
@@ -538,17 +540,20 @@ static bool ExportMaterial( assetSet_t &assets, const shaderView_t &source, cons
 			}
 			int selected = -1;
 			for ( int j = 0; j < images.Num( ); ++j ) {
-				if ( strcmp( images[ j ].name, image.name ) == 0 ) {
+				if ( inverseAlphaImages[ j ] == inverseAlpha && strcmp( images[ j ].name, image.name ) == 0 ) {
 					selected = j;
 					break;
 				}
 			}
 			if ( selected < 0 ) {
 				selected = images.Append( image );
+				inverseAlphaImages.Append( inverseAlpha );
 				if ( image.builtin ) {
 					paths.Append( "_white" );
 				} else if ( materialVideo ) {
 					paths.Append( idStr( "video/q3convert/material/" ) + stem + ".roq" );
+				} else if ( inverseAlpha ) {
+					paths.Append( prefix + "emission_mask.tga" );
 				} else {
 					idStr output = prefix;
 					output += va( "image_%d", selected );
@@ -586,12 +591,69 @@ static bool ExportMaterial( assetSet_t &assets, const shaderView_t &source, cons
 		return false;
 	}
 	const uint64_t imageLimit = globalBudget - held < 64u * 1024u * 1024u ? globalBudget - held : 64u * 1024u * 1024u;
+	if ( plan.mountedGlowImage[ 0 ] != '\0' ) {
+		assetReference_t	  glow;
+		idList<unsigned char> encoded;
+		idList<byte>		  pixels;
+		uint64_t			  peak	 = 0;
+		int					  width	 = 0;
+		int					  height = 0;
+		if ( !assets.Image( plan.mountedGlowImage, glow ) ||
+			 !ReadSourcePixels( assets, glow, imageLimit, encoded, pixels, width, height, remainingWork, peak,
+								remainingImageWork, settings ) ) {
+			common->Warning( "q3Convert: missing or invalid mounted glow image %s", plan.mountedGlowImage );
+			return false;
+		}
+		const int count = pixels.Num( ) / 4;
+		if ( count == 0 || uint64_t( count ) > remainingImageWork ) {
+			return false;
+		}
+		remainingImageWork -= uint64_t( count );
+		uint64_t total[ 3 ] = { 0 };
+		for ( int pixel = 0; pixel < count; ++pixel ) {
+			for ( int channel = 0; channel < 3; ++channel ) {
+				total[ channel ] += pixels[ pixel * 4 + channel ];
+			}
+		}
+		for ( int channel = 0; channel < 3; ++channel ) {
+			plan.stages[ 1 ].color[ channel ] = float( double( total[ channel ] ) / ( 255.0 * count ) );
+		}
+	}
 	bool		   success	  = true;
 	int			   created	  = 0;
 	int			   promoted	  = 0;
 	idList<unsigned char> bytes;
 	for ( int i = 0; i < images.Num( ) && success; ++i ) {
 		if ( images[ i ].builtin ) {
+			continue;
+		}
+		if ( inverseAlphaImages[ i ] ) {
+			idList<byte> pixels;
+			uint64_t	 peak	= 0;
+			int			 width	= 0;
+			int			 height = 0;
+			if ( !idStr::CheckExtension( images[ i ].name, ".tga" ) ||
+				 !ReadSourcePixels( assets, images[ i ], imageLimit, bytes, pixels, width, height, remainingWork, peak,
+									remainingImageWork, settings ) ||
+				 bytes.Num( ) < 18 || bytes[ 16 ] != 32 || ( bytes[ 17 ] & 15 ) != 8 ) {
+				common->Warning( "q3Convert: mounted glow requires an authored 8-bit skin alpha" );
+				success = false;
+				break;
+			}
+			idFileLocal file( fileSystem->OpenFileWrite( paths[ i ] + ".pending" ) );
+			if ( static_cast<idFile *>( file ) == NULL ) {
+				success = false;
+				break;
+			}
+			++created;
+			materialSettings_t maskSettings		  = settings;
+			maskSettings.outputLimit			  = remainingOutput;
+			maskSettings.limits.maximumReferences = remainingImageWork;
+			success = WriteInverseAlphaEmission( *static_cast<idFile *>( file ), pixels.Ptr( ), pixels.Num( ), width,
+												 height, maskSettings, diagnostic ) &&
+					  file->Sync( );
+			remainingOutput -= diagnostic.bytesWritten;
+			remainingImageWork -= diagnostic.references;
 			continue;
 		}
 		const uint64_t dependencyLimit = materialVideo && MAX_ROQ_BYTES < imageLimit ? MAX_ROQ_BYTES : imageLimit;
@@ -8252,6 +8314,15 @@ static bool BindSkeletalMaterials( assetSet_t &assets, const glmView_t &mesh, co
 		}
 		idStr authoredName	  = normalized;
 		int	  definitionIndex = library.Find( normalized );
+		if ( authoredName.Icmp( "models/map_objects/imp_mine/turret_chair" ) == 0 ||
+			 authoredName.Icmp( "models/map_objects/imp_mine/turret_chair.tga" ) == 0 ) {
+			authoredName	= "models/map_objects/imp_mine/turret_chair_on";
+			definitionIndex = library.Find( authoredName );
+			if ( definitionIndex < 0 ) {
+				common->Warning( "q3Convert: missing active mounted chair shader '%s'", authoredName.c_str( ) );
+				return false;
+			}
+		}
 		if ( entityModeShader != NULL && definitionIndex < 0 && idStr::CheckExtension( normalized, ".tga" ) ) {
 			idStr withoutExtension = normalized;
 			withoutExtension.StripFileExtension( );
