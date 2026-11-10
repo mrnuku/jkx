@@ -1770,6 +1770,32 @@ static const postFuelSmoke_t *PostFuelSmoke( int entity ) {
 	return NULL;
 }
 
+struct postHallSteam_t {
+	int			sourceEntity;
+	const char *alias;
+	const char *origin;
+	const char *target;
+	int			targetEntity;
+	const char *targetOrigin;
+};
+
+static const postHallSteam_t *PostHallSteam( int index ) {
+	static const postHallSteam_t sources[] = {
+		{ 1816, "hall_smoke", "352 3004 -656", "t4", 1771, "360 3004 -692" },
+		{ 1818, "hall_smoke", "344 2984 -656", "t5", 1817, "348 2984 -704" },
+		{ 1820, "bhall_smoke", "272 1668 -620", "t371", 1819, "320 1652 -620" },
+		{ 1822, "bhall_smoke", "272 1644 -620", "t372", 1821, "320 1628 -620" },
+		{ 1824, "bhall_smoke", "688 1460 -620", "t373", 1823, "632 1492 -620" },
+		{ 1826, "bhall_smoke", "688 1436 -620", "t9", 604, "1616 -200 -616" },
+	};
+	for ( int i = 0; i < static_cast<int>( sizeof( sources ) / sizeof( sources[ 0 ] ) ); ++i ) {
+		if ( index == sources[ i ].sourceEntity ) {
+			return &sources[ i ];
+		}
+	}
+	return NULL;
+}
+
 static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, uint64_t available, uint64_t &work,
 									const char *sceneStem, const char *baseExitStem, campaignRunners_t &runners ) {
 	entitySettings_t settings;
@@ -1798,6 +1824,7 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 	int					  fixedBeamCount		 = 0;
 	int					  tubeEffectCount				  = 0;
 	int					  coolantSteamCount				  = 0;
+	int					  hallSteamCount				  = 0;
 	int					  beamTrainCount		 = 0;
 	int					  movingBeamCount		 = 0;
 	int					  janCount		 = 0;
@@ -1918,6 +1945,12 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 																								: NULL;
 		if ( fuelPulse != NULL && !entities.Equal( *pointName, fuelPulse->alias ) ) {
 			fuelPulse = NULL;
+		}
+		const postHallSteam_t *hallSteam =
+			classname != NULL && pointName != NULL && entities.Equal( *classname, "fx_runner" ) ? PostHallSteam( index )
+																								: NULL;
+		if ( hallSteam != NULL && !entities.Equal( *pointName, hallSteam->alias ) ) {
+			hallSteam = NULL;
 		}
 		const bool coolantSteam = classname != NULL && entities.Equal( *classname, "fx_runner" ) && pointName != NULL &&
 								  entities.Equal( *pointName, "coolant" );
@@ -2095,9 +2128,9 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 			 !coolantHurt && !generatorHurt && !walkwayHurt && !baseSecurityPanel && !baseSecurityOfficer &&
 			 !emplaced && !ceilingTurret && !refTag && !cameraTrackCorner && !lookPoint && !cockpitSpeaker &&
 			 cinematicAudio == NULL && !sourceBeam && !coreBeam && !forceField && !smallShield && !largeShield &&
-			 !bacta && !coolantSteam && fuelPulse == NULL && fuelSmoke == NULL && !tubeBurst && tubeStage == 0 &&
-			 beamTrain == NULL && !mouseSpawner && !scriptedMover && !dangerBlock && !crystalMover && !crystalCutter &&
-			 !crystalPod && navGoalSize == 0 &&
+			 !bacta && !coolantSteam && hallSteam == NULL && fuelPulse == NULL && fuelSmoke == NULL && !tubeBurst &&
+			 tubeStage == 0 && beamTrain == NULL && !mouseSpawner && !scriptedMover && !dangerBlock && !crystalMover &&
+			 !crystalCutter && !crystalPod && navGoalSize == 0 &&
 			 ( classname == NULL || !entities.Equal( *classname, "target_scriptrunner" ) ) ) {
 			continue;
 		}
@@ -3724,6 +3757,35 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 			++tubeEffectCount;
 			continue;
 		}
+		if ( hallSteam != NULL ) {
+			const int targetIndex = hallSteam->targetEntity;
+			float	  aim[ 3 ];
+			if ( flags != 1 || entities.Entity( index )->pairCount != 6 ||
+				 !MatchPostDeathDonorField( entities, index, "fxFile", "large_steam" ) ||
+				 !MatchPostDeathDonorField( entities, index, "origin", hallSteam->origin ) ||
+				 !MatchPostDeathDonorField( entities, index, "target", hallSteam->target ) ||
+				 !MatchPostDeathDonorField( entities, targetIndex, "targetname", hallSteam->target ) ||
+				 !MatchPostDeathDonorField( entities, targetIndex, "classname",
+											targetIndex == 604 ? "waypoint" : "info_notnull" ) ||
+				 !MatchPostDeathDonorField( entities, targetIndex, "origin", hallSteam->targetOrigin ) ||
+				 !entities.Vector( targetIndex, "origin", aim, found ) || !found ) {
+				common->Warning( "q3Convert: invalid Post hall steam source %d", index );
+				return false;
+			}
+			if ( fileSystem->ReadFile( "effects/q3convert/jkx_post_hall_steam.fx", NULL ) <= 0 ||
+				 declManager->FindType( DECL_EFFECT, "effects/q3convert/jkx_post_hall_steam", false ) == NULL ) {
+				common->Warning( "q3Convert: deferred Post hall steam %d (run jk2-post-hall-steam)", index );
+				continue;
+			}
+			const idVec3 direction( aim[ 0 ] - runner.origin[ 0 ], aim[ 1 ] - runner.origin[ 1 ],
+									aim[ 2 ] - runner.origin[ 2 ] );
+			const idMat3 axis = direction.ToAngles( ).ToMat3( );
+			memcpy( runner.aimedEffectAxis, axis.ToFloatPtr( ), sizeof( runner.aimedEffectAxis ) );
+			runner.hallSteam = true;
+			runners.entries.Append( runner );
+			++hallSteamCount;
+			continue;
+		}
 		if ( coolantSteam || tubeBurst ) {
 			const entityString_t *effect = entities.Find( index, "fxFile" );
 			const bool			  jet	 = effect != NULL && entities.Equal( *effect, "pressurized_steam" );
@@ -5272,8 +5334,8 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 						cinematicActorCount - cockpitSpeakerCount - cinematicAudioCount - shuttleGuardCount -
 						baseAmbushGuardCount - sentryCount - crystalGuardCount - fieldRunnerCount - turretRunnerCount -
 						podGuardCount - coolantGuardCount - cutterGuardCount - baseSecurityCount - fixedBeamCount -
-						mouseSpawnerCount - beamTrainCount - movingBeamCount - coolantSteamCount - tubeEffectCount -
-						elevatorGuardCount - shieldPickupCount - bactaPickupCount,
+						mouseSpawnerCount - beamTrainCount - movingBeamCount - coolantSteamCount - hallSteamCount -
+						tubeEffectCount - elevatorGuardCount - shieldPickupCount - bactaPickupCount,
 					deferred );
 	common->Printf( "q3Convert: prepared %d native JK2 point relays, %d deferred\n", relayCount, deferredRelays );
 	common->Printf( "q3Convert: prepared %d native JK2 brush triggers\n", triggerCount );
@@ -5294,6 +5356,7 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 	common->Printf( "q3Convert: prepared %d native JK2 Base elevator guards\n", elevatorGuardCount );
 	common->Printf( "q3Convert: prepared %d native JK2 Base tube effects\n", tubeEffectCount );
 	common->Printf( "q3Convert: prepared %d native JK2 coolant steam emitters\n", coolantSteamCount );
+	common->Printf( "q3Convert: prepared %d native JK2 hall steam emitters\n", hallSteamCount );
 	common->Printf( "q3Convert: prepared %d native JK2 toggled brush entities\n", usableCount );
 	return true;
 }
@@ -9180,6 +9243,57 @@ static void ExportJK2PostFuelSmoke( const char *base ) {
 	common->Warning( "q3Convert: cannot publish Post fuel smoke bundle" );
 }
 
+static void ExportJK2PostHallSteam( const char *base ) {
+	const idStr image	  = "textures/q3convert/jkx_post_hall_steam.jpg";
+	const idStr material  = "materials/q3convert/jkx_post_hall_steam.mtr";
+	const idStr effect	  = "effects/q3convert/jkx_post_hall_steam.fx";
+	const idStr outputs[] = { image, material, effect };
+	for ( int i = 0; i < 3; ++i ) {
+		if ( fileSystem->ReadFile( outputs[ i ], NULL ) >= 0 ||
+			 fileSystem->ReadFile( outputs[ i ] + ".pending", NULL ) >= 0 ) {
+			common->Warning( "q3Convert: Post hall steam bundle output already exists" );
+			return;
+		}
+	}
+	assetSet_t			  assets;
+	assetReference_t	  source;
+	idList<unsigned char> bytes;
+	if ( !OpenSources( base, assets ) || !assets.Find( "gfx/misc/steam.jpg", source ) ||
+		 !assets.Read( source, bytes, 1024u * 1024u ) ) {
+		common->Warning( "q3Convert: missing retail hall steam image" );
+		return;
+	}
+	static const char materialText[] =
+		"jkx/hall/steam\n{\ntranslucent\nnoShadows\ntwoSided\n"
+		"{\nblend add\nmap textures/q3convert/jkx_post_hall_steam.jpg\nclamp\nvertexColor\n}\n}\n";
+	// The native emitter distributes five sprites over 200 ms. Raven jitters their starts within 100 ms.
+	static const char effectText[] =
+		"effect effects/q3convert/jkx_post_hall_steam\n{\nsize 128\n"
+		"emitter \"steam\" { duration 0.2,0.2 count 5,5\n"
+		"sprite { duration 0.6,0.9 blend add material \"jkx/hall/steam\" gravity 0.011,0.023\n"
+		"start { velocity { box 75,-12,-12,100,12,12 } size { box 8,8,12,12 } fade { box 0.3,0.4 } }\n"
+		"motion { size { envelope linear } fade { envelope linear } }\n"
+		"end { size { box 12,12,24,24 } fade { point 0 } }\n}\n}\n}\n";
+	const void *data[]	  = { bytes.Ptr( ), materialText, effectText };
+	const int	lengths[] = { bytes.Num( ), sizeof( materialText ) - 1, sizeof( effectText ) - 1 };
+	int			written	  = 0;
+	for ( ; written < 3; ++written ) {
+		if ( !PublishGeneratedFile( outputs[ written ], data[ written ], lengths[ written ] ) ) {
+			break;
+		}
+	}
+	if ( written == 3 && DeclManager_RegisterFile( material, DECL_MATERIAL ) &&
+		 DeclManager_RegisterFile( effect, DECL_EFFECT ) &&
+		 declManager->FindType( DECL_EFFECT, "effects/q3convert/jkx_post_hall_steam", false ) != NULL ) {
+		common->Printf( "q3Convert: exported native Post hall steam effect\n" );
+		return;
+	}
+	for ( int i = 0; i < written; ++i ) {
+		fileSystem->RemoveFileChecked( outputs[ i ] );
+	}
+	common->Warning( "q3Convert: cannot publish Post hall steam bundle" );
+}
+
 static void ExportJK2BaseCoolantSteam( const char *base ) {
 	const idStr image	  = "textures/q3convert/jkx_base_coolant_steam.jpg";
 	const idStr material  = "materials/q3convert/jkx_base_coolant_steam.mtr";
@@ -11070,6 +11184,10 @@ void Convert_f( const idCmdArgs &args ) {
 		ExportJK2PostFuelJets( args.Argv( 2 ) );
 		return;
 	}
+	if ( args.Argc( ) == 3 && idStr::Icmp( args.Argv( 1 ), "jk2-post-hall-steam" ) == 0 ) {
+		ExportJK2PostHallSteam( args.Argv( 2 ) );
+		return;
+	}
 	if ( args.Argc( ) == 3 && idStr::Icmp( args.Argv( 1 ), "jk2-base-coolant-steam" ) == 0 ) {
 		ExportJK2BaseCoolantSteam( args.Argv( 2 ) );
 		return;
@@ -11408,6 +11526,7 @@ void Convert_f( const idCmdArgs &args ) {
 		common->Printf( "q3Convert jk2-base-tripmine <retail base directory>\n" );
 		common->Printf( "q3Convert jk2-base-tube-effects <retail base directory>\n" );
 		common->Printf( "q3Convert jk2-base-coolant-steam <retail base directory>\n" );
+		common->Printf( "q3Convert jk2-post-hall-steam <retail base directory>\n" );
 		common->Printf( "q3Convert jk2-post-fuel-smoke <retail base directory>\n" );
 		common->Printf( "q3Convert jk2-post-fuel-jets <retail base directory>\n" );
 		common->Printf( "q3Convert jk2-jan-crouch <retail base directory>\n" );

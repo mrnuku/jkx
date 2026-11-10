@@ -167,6 +167,7 @@ struct mapScriptRunner_t {
 	int					 tubeEffectStage;
 	int					 coolantSteam;
 	bool				 coolantSteamStartOn;
+	bool				 hallSteam;
 	bool				 tubeBurst;
 	int					 fuelPulseDelay;
 	int					 fuelPulseJitter;
