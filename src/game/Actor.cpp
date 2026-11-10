@@ -2593,7 +2593,7 @@ calls Damage()
 */
 void idActor::Damage( idEntity *inflictor, idEntity *attacker, const idVec3 &dir, 
 					  const char *damageDefName, const float damageScale, const int location ) {
-	if ( !fl.takedamage ) {
+	if ( !fl.takedamage || spawnArgs.GetBool( "jkx_actor_invincible" ) ) {
 		return;
 	}
 
@@ -2796,7 +2796,7 @@ and picks its pain animation from whatever SetPainType last chose.
 ============
 */
 void idActor::ApplyDamage( idEntity *inflictor, idEntity *attacker, const idVec3 &dir, int damage, int location ) {
-	if ( !fl.takedamage || damage <= 0 ) {
+	if ( !fl.takedamage || damage <= 0 || spawnArgs.GetBool( "jkx_actor_invincible" ) ) {
 		return;
 	}
 

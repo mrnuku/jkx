@@ -3562,14 +3562,15 @@ static void TestIcarusActorFlush( ) {
 }
 
 static void TestIcarusActorFlags( ) {
-	unsigned char bytes[ 512 ]		= { 73, 66, 73, 0, 195, 245, 200, 63 };
-	const char	 *fields[]			= { "SET_LEADER",		"SET_LEADER",	"SET_IGNOREENEMIES", "SET_IGNOREENEMIES",
-										"SET_CROUCHED",		"SET_CROUCHED", "SET_FIRE_WEAPON",	 "SET_FIRE_WEAPON",
-										"SET_FACE_MOVEDIR", "SET_DONT_FLEE" };
-	const char	 *values[] = { "NULL", "none", "true", "false", "true", "false", "true", "false", "true", "true" };
+	unsigned char bytes[ 768 ]		= { 73, 66, 73, 0, 195, 245, 200, 63 };
+	const char	 *fields[]			= { "SET_LEADER",		"SET_LEADER",	 "SET_IGNOREENEMIES", "SET_IGNOREENEMIES",
+										"SET_CROUCHED",		"SET_CROUCHED",	 "SET_FIRE_WEAPON",	  "SET_FIRE_WEAPON",
+										"SET_FACE_MOVEDIR", "SET_DONT_FLEE", "SET_IGNOREPAIN",	  "SET_INVINCIBLE" };
+	const char	 *values[]			= { "NULL", "none",	 "true", "false", "true", "false",
+										"true", "false", "true", "true",  "true", "false" };
 	int			  offset			= 8;
 	int			  leaderValueOffset = 0;
-	for ( int i = 0; i < 10; ++i ) {
+	for ( int i = 0; i < 12; ++i ) {
 		PutInt( bytes + offset, 26 );
 		PutInt( bytes + offset + 4, 2 );
 		offset += 9;
@@ -3589,10 +3590,13 @@ static void TestIcarusActorFlags( ) {
 	icarusTranslation_t translation;
 	testFile_t			output;
 	Check( view.Open( bytes, offset ) && WriteIcarusScript( view, "actor_flags", &output, translation ) &&
-			   translation.instructions == 10,
+			   translation.instructions == 12,
 		   "ICARUS leader clearing and enemy-ignore flags did not translate" );
 	output.bytes.Append( 0 );
 	const char *script = reinterpret_cast<const char *>( output.bytes.Ptr( ) );
+	Check( strstr( script, "owner.jkxSetActor( \"SET_IGNOREPAIN\", 1 )" ) != NULL &&
+			   strstr( script, "owner.jkxSetActor( \"SET_INVINCIBLE\", 0 )" ) != NULL,
+		   "ICARUS actor protection flags did not retain their distinct values" );
 	const char *leader = strstr( script, "owner.jkxSetActor( \"SET_LEADER\", 0 )" );
 	Check( leader != NULL && strstr( leader + 1, "owner.jkxSetActor( \"SET_LEADER\", 0 )" ) != NULL &&
 			   strstr( script, "owner.jkxSetActor( \"SET_IGNOREENEMIES\", 1 )" ) != NULL &&

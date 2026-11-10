@@ -2191,7 +2191,8 @@ idAI::Pain
 =====================
 */
 bool idAI::Pain( idEntity *inflictor, idEntity *attacker, int damage, const idVec3 &dir, int location ) {
-	aifl.pain   = idActor::Pain( inflictor, attacker, damage, dir, location );
+	const bool ignorePain = spawnArgs.GetBool( "jkx_ignore_pain" );
+	aifl.pain			  = !ignorePain && idActor::Pain( inflictor, attacker, damage, dir, location );
 	aifl.damage = true;
 	if ( damage > 0 && health > 0 && !aifl.dead ) {
 		StartJKXActorCallback( *this, "jkx_actor_pain_function" );
@@ -2216,6 +2217,9 @@ bool idAI::Pain( idEntity *inflictor, idEntity *attacker, int damage, const idVe
 	if ( attacker != NULL && gameLocal.time < spawnArgs.GetInt( "jkx_mind_trick_until" ) &&
 		 spawnArgs.GetInt( "jkx_mind_trick_owner" ) == gameLocal.GetSpawnId( attacker ) ) {
 		spawnArgs.SetInt( "jkx_mind_trick_until", 0 );
+	}
+	if ( ignorePain ) {
+		return false;
 	}
 	// ignore damage from self
 	if ( attacker != this ) {
