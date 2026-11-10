@@ -11186,7 +11186,11 @@ static void RefreshRetainedLighting( const idCmdArgs &args, const bspView_t &bsp
 	idFile_Memory replacement;
 	mapReport_t	  report;
 	if ( !WriteRetainedMapLights( bsp, replacement, settings, report ) ) {
-		common->Warning( "q3Convert: light-refresh could not regenerate retained lights (%d)", int( report.error ) );
+		common->Warning( "q3Convert: light-refresh could not regenerate retained lights (%d, source light %d, "
+						 "work %llu/%llu)",
+						 int( report.error ), report.failedLightEntity,
+						 static_cast<unsigned long long>( report.references ),
+						 static_cast<unsigned long long>( settings.geometry.limits.maximumReferences ) );
 		return;
 	}
 	bool success;
