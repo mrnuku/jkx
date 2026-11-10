@@ -12416,6 +12416,43 @@ static void WriteSourceAmbientGrid( const idCmdArgs &args, const bspView_t &bsp,
 	PublishSourceAmbientGrid( map, grid, ownership, plans, writerLimits, work, crc, sourceHash );
 }
 
+static void ExportForceLightningAsset( const char *base ) {
+	const char *image	 = "textures/q3convert/jkx_force_lightning.jpg";
+	const char *material = "materials/q3convert/jkx_force_lightning.mtr";
+	const char *shader	 = "jkx/force/lightning";
+	if ( !RefreshFileSlotAvailable( image ) || !RefreshFileSlotAvailable( material ) ||
+		 declManager->FindMaterial( shader, false ) != NULL ) {
+		common->Warning( "q3Convert: Force lightning asset output or material name already exists" );
+		return;
+	}
+	assetSet_t			  assets;
+	assetReference_t	  source;
+	idList<unsigned char> bytes;
+	if ( !OpenSources( base, assets ) || !assets.Find( "gfx/misc/lightning3.jpg", source ) ||
+		 !assets.Read( source, bytes, 1024u * 1024u ) || !PublishGeneratedFile( image, bytes.Ptr( ), bytes.Num( ) ) ) {
+		common->Warning( "q3Convert: cannot export retail Force lightning texture" );
+		return;
+	}
+	const idStr declaration = va( "%s\n{\ntranslucent\nnoShadows\ntwoSided\n"
+								  "{\nblend add\nmap %s\nscroll time * 3, 0\ncolored\n}\n}\n",
+								  shader, image );
+	if ( !PublishGeneratedFile( material, declaration.c_str( ), declaration.Length( ) ) ) {
+		fileSystem->RemoveFileChecked( image );
+		common->Warning( "q3Convert: cannot export native Force lightning material" );
+		return;
+	}
+	const idMaterial *verified =
+		DeclManager_RegisterFile( material, DECL_MATERIAL ) ? declManager->FindMaterial( shader, false ) : NULL;
+	if ( verified == NULL || verified->TestMaterialFlag( MF_DEFAULTED ) ||
+		 idStr::Icmp( verified->GetFileName( ), material ) != 0 ) {
+		fileSystem->RemoveFileChecked( material );
+		fileSystem->RemoveFileChecked( image );
+		common->Warning( "q3Convert: native Force lightning material did not parse" );
+		return;
+	}
+	common->Printf( "q3Convert: exported native Force lightning using retail lightning3 texture\n" );
+}
+
 static void ExportFixedBeamAsset( const char *base, bool coreBeam = false ) {
 	const idStr image = coreBeam ? "textures/q3convert/jkx_core_beam.jpg" : "textures/q3convert/jkx_target_beam.jpg";
 	const idStr material =
@@ -14081,6 +14118,10 @@ void Convert_f( const idCmdArgs &args ) {
 		ExportFixedBeamAsset( args.Argv( 2 ), true );
 		return;
 	}
+	if ( args.Argc( ) == 3 && idStr::Icmp( args.Argv( 1 ), "jk2-force-lightning" ) == 0 ) {
+		ExportForceLightningAsset( args.Argv( 2 ) );
+		return;
+	}
 	if ( args.Argc( ) == 3 && idStr::Icmp( args.Argv( 1 ), "fixed-beam-assets" ) == 0 ) {
 		ExportFixedBeamAsset( args.Argv( 2 ) );
 		return;
@@ -14476,6 +14517,7 @@ void Convert_f( const idCmdArgs &args ) {
 		common->Printf( "q3Convert jk2-base-cutter-machine <retail base directory>\n" );
 		common->Printf( "q3Convert jk2-base-cinematic-crystal <retail base directory>\n" );
 		common->Printf( "q3Convert fixed-beam-assets <retail base directory>\n" );
+		common->Printf( "q3Convert jk2-force-lightning <retail base directory>\n" );
 		common->Printf( "q3Convert jk2-post-core-beam <retail base directory>\n" );
 		common->Printf( "q3Convert jk2-base-ceiling-turret <retail base directory>\n" );
 		common->Printf( "q3Convert jk2-sentry-model <retail base directory>\n" );
