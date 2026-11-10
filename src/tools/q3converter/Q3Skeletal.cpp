@@ -683,13 +683,15 @@ bool WriteMd5Surface( md5Writer_t &out, const glmView_t &mesh, int index, const 
 	return out.Print( false, "}\n" );
 }
 
-bool PrepareMd5Joints( const glaView_t &skeleton, md5Joint_t *joints, int *native, int *order ) {
+bool PrepareMd5Joints( const glaView_t &skeleton, md5Joint_t *joints, int *native, int *order,
+					   int ( &parents )[ glaView_t::MAX_BONES ], bool anatomicalHumanoid ) {
 	const int bones = skeleton.BoneCount( );
 	for ( int i = 0; i < bones; ++i ) {
 		if ( !skeleton.ReadBone( i, joints[ i ].source ) || !RigidBind( joints[ i ] ) ||
 			 SameBoneName( joints[ i ].source.name, "jkx_origin" ) ) {
 			return false;
 		}
+		parents[ i ] = joints[ i ].source.parent;
 	}
 	int ordered = 0;
 	while ( ordered < bones ) {
@@ -703,6 +705,19 @@ bool PrepareMd5Joints( const glaView_t &skeleton, md5Joint_t *joints, int *nativ
 		}
 		if ( previous == ordered ) {
 			return false;
+		}
+	}
+	if ( anatomicalHumanoid ) {
+		if ( !RavenHumanoidParents( skeleton, parents ) ) {
+			return false;
+		}
+		// Source order still decodes original world poses and preserves mesh weights.
+		// Every repaired parent must precede its child in that same order.
+		for ( int bone = 0; bone < bones; ++bone ) {
+			const int parent = parents[ bone ];
+			if ( parent >= 0 && native[ parent ] >= native[ bone ] ) {
+				return false;
+			}
 		}
 	}
 	return true;
@@ -859,17 +874,90 @@ const char *RavenSurfaceShader( const glmSurface_t &surface, const idList<ravenS
 			   : NULL;
 }
 
+static int FindHumanoidJoint( const idList<glaBone_t> &bones, const char *name ) {
+	for ( int i = 0; i < bones.Num( ); ++i ) {
+		if ( strcmp( bones[ i ].name, name ) == 0 ) {
+			return i;
+		}
+	}
+	return -1;
+}
+
+static bool SetHumanoidParent( const idList<glaBone_t> &bones, int *parents, const char *child, const char *parent ) {
+	const int childIndex  = FindHumanoidJoint( bones, child );
+	const int parentIndex = FindHumanoidJoint( bones, parent );
+	if ( childIndex < 0 || parentIndex < 0 || childIndex == parentIndex ) {
+		return false;
+	}
+	parents[ childIndex ] = parentIndex;
+	return true;
+}
+
+bool RavenHumanoidParents( const glaView_t &skeleton, int ( &parents )[ glaView_t::MAX_BONES ] ) {
+	// The experimental rig is restricted to the verified retail Outcast GLA family.
+	if ( skeleton.BoneCount( ) != 72 || skeleton.IsDefault( ) ) {
+		return false;
+	}
+	idList<glaBone_t> bones;
+	bones.SetNum( skeleton.BoneCount( ) );
+	for ( int i = 0; i < bones.Num( ); ++i ) {
+		if ( !skeleton.ReadBone( i, bones[ i ] ) ) {
+			return false;
+		}
+		parents[ i ] = bones[ i ].parent;
+	}
+	if ( FindHumanoidJoint( bones, "pelvis" ) < 0 || FindHumanoidJoint( bones, "lower_lumbar" ) < 0 ||
+		 FindHumanoidJoint( bones, "thoracic" ) < 0 ) {
+		return false;
+	}
+
+	const char		  sides[]	   = { 'l', 'r' };
+	const char *const links[][ 2 ] = {
+		{ "femurX", "femurYZ" },  { "tibia", "femurX" },	 { "talus", "tibia" },
+		{ "tarsal", "talus" },	  { "humerus", "clavical" }, { "humerusX", "humerus" },
+		{ "radius", "humerusX" }, { "radiusX", "radius" },	 { "hand", "radiusX" },
+	};
+	for ( char side : sides ) {
+		for ( const char *const( &link )[ 2 ] : links ) {
+			char child[ 32 ];
+			char parent[ 32 ];
+			idStr::snPrintf( child, sizeof( child ), "%c%s", side, link[ 0 ] );
+			idStr::snPrintf( parent, sizeof( parent ), "%c%s", side, link[ 1 ] );
+			if ( !SetHumanoidParent( bones, parents, child, parent ) ) {
+				return false;
+			}
+		}
+		for ( int digit = 1; digit <= 5; ++digit ) {
+			char parent[ 32 ];
+			idStr::snPrintf( parent, sizeof( parent ), "%chand", side );
+			for ( int joint = 1; joint <= 3; ++joint ) {
+				char child[ 32 ];
+				idStr::snPrintf( child, sizeof( child ), "%c_d%d_j%d", side, digit, joint );
+				if ( !SetHumanoidParent( bones, parents, child, parent ) ) {
+					return false;
+				}
+				idStr::Copynz( parent, child, sizeof( parent ) );
+			}
+		}
+	}
+	return SetHumanoidParent( bones, parents, "rhang_tag_bone", "rhand" ) &&
+		   SetHumanoidParent( bones, parents, "mc5", "lhand" ) && SetHumanoidParent( bones, parents, "mc7", "rhand" );
+}
+
 bool WriteMd5Mesh( idFile &file, const glmView_t &mesh, const glaView_t &skeleton, const bspSettings_t &limits,
-				   const char *const *materials ) {
+				   const char *const *materials, bool anatomicalHumanoid ) {
 	md5Joint_t joints[ glaView_t::MAX_BONES ];
 	int		   native[ glaView_t::MAX_BONES ] = { };
 	int		   order[ glaView_t::MAX_BONES ];
+	int		   parents[ glaView_t::MAX_BONES ];
 	const int  bones = skeleton.BoneCount( );
 	if ( bones == 0 || bones != mesh.BoneCount( ) || mesh.SurfaceCount( ) == 0 ||
-		 sizeof( joints ) + sizeof( native ) + sizeof( order ) > limits.memoryLimit ) {
+		 sizeof( joints ) + sizeof( native ) + sizeof( order ) + sizeof( parents ) +
+				 ( anatomicalHumanoid ? size_t( bones ) * sizeof( glaBone_t ) : 0 ) >
+			 limits.memoryLimit ) {
 		return false;
 	}
-	if ( !PrepareMd5Joints( skeleton, joints, native, order ) ) {
+	if ( !PrepareMd5Joints( skeleton, joints, native, order, parents, anatomicalHumanoid ) ) {
 		return false;
 	}
 	int		 surfaces = 0;
@@ -902,7 +990,7 @@ bool WriteMd5Mesh( idFile &file, const glmView_t &mesh, const glaView_t &skeleto
 		}
 		double rotation[ 3 ];
 		Md5Quaternion( matrix, rotation );
-		const int parent = joint.source.parent;
+		const int parent = parents[ order[ i ] ];
 		if ( !out.Print( false, "\"%s\" %d ", joint.source.name, parent < 0 ? 0 : native[ parent ] ) ||
 			 !out.Print( true, "( %.9g %.9g %.9g ) ( %.9g %.9g %.9g )\n", -double( joint.source.bind[ 1 ][ 3 ] ),
 						 double( joint.source.bind[ 0 ][ 3 ] ), double( joint.source.bind[ 2 ][ 3 ] ), rotation[ 0 ],
@@ -1089,21 +1177,23 @@ bool ReadRavenClip( const unsigned char *data, int length, const char *name, int
 }
 
 bool WriteMd5Anim( idFile &file, const glmView_t &mesh, const glaView_t &skeleton, int first, int count, int frameRate,
-				   const bspSettings_t &limits, float rootSpeed ) {
+				   const bspSettings_t &limits, float rootSpeed, bool anatomicalHumanoid ) {
 	md5Joint_t	   joints[ glaView_t::MAX_BONES ];
 	md5Transform_t skin[ glaView_t::MAX_BONES ];
 	md5Transform_t pose[ glaView_t::MAX_BONES ];
 	double		   radius[ glaView_t::MAX_BONES ] = { };
 	int			   native[ glaView_t::MAX_BONES ] = { };
 	int			   order[ glaView_t::MAX_BONES ];
+	int			   parents[ glaView_t::MAX_BONES ];
 	const int	   bones = skeleton.BoneCount( );
 	if ( bones == 0 || bones != mesh.BoneCount( ) || count < 1 || first < 0 || count > skeleton.FrameCount( ) - first ||
 		 !std::isfinite( rootSpeed ) || rootSpeed < 0.0f || rootSpeed > 2000.0f || frameRate == 0 ||
 		 frameRate < -1000 || frameRate > 1000 ||
-		 sizeof( joints ) + sizeof( skin ) + sizeof( pose ) + sizeof( radius ) + sizeof( native ) + sizeof( order ) >
+		 sizeof( joints ) + sizeof( skin ) + sizeof( pose ) + sizeof( radius ) + sizeof( native ) + sizeof( order ) +
+				 sizeof( parents ) + ( anatomicalHumanoid ? size_t( bones ) * sizeof( glaBone_t ) : 0 ) >
 			 limits.memoryLimit ||
 		 uint64_t( count ) * bones * 2 > limits.maximumReferences ||
-		 !PrepareMd5Joints( skeleton, joints, native, order ) ) {
+		 !PrepareMd5Joints( skeleton, joints, native, order, parents, anatomicalHumanoid ) ) {
 		return false;
 	}
 	uint64_t work = limits.maximumReferences - uint64_t( count ) * bones * 2;
@@ -1149,7 +1239,8 @@ bool WriteMd5Anim( idFile &file, const glmView_t &mesh, const glaView_t &skeleto
 	}
 	for ( int i = 0; i < bones; ++i ) {
 		const glaBone_t &bone = joints[ order[ i ] ].source;
-		if ( !out.Print( false, "\"%s\" %d 63 %d\n", bone.name, bone.parent < 0 ? 0 : native[ bone.parent ],
+		const int		 parent = parents[ order[ i ] ];
+		if ( !out.Print( false, "\"%s\" %d 63 %d\n", bone.name, parent < 0 ? 0 : native[ parent ],
 						 i * 6 + rootComponents ) ) {
 			return false;
 		}
@@ -1190,7 +1281,7 @@ bool WriteMd5Anim( idFile &file, const glmView_t &mesh, const glaView_t &skeleto
 	}
 	for ( int i = 0; i < bones; ++i ) {
 		const int bone	 = order[ i ];
-		const int parent = joints[ bone ].source.parent;
+		const int parent = parents[ bone ];
 		if ( !WriteMd5Pose( out, parent < 0 ? pose[ bone ] : RelativeTo( pose[ parent ], pose[ bone ] ), true ) ) {
 			return false;
 		}
@@ -1210,7 +1301,7 @@ bool WriteMd5Anim( idFile &file, const glmView_t &mesh, const glaView_t &skeleto
 		}
 		for ( int i = 0; i < bones; ++i ) {
 			const int bone	 = order[ i ];
-			const int parent = joints[ bone ].source.parent;
+			const int parent = parents[ bone ];
 			if ( !WriteMd5Pose( out, parent < 0 ? pose[ bone ] : RelativeTo( pose[ parent ], pose[ bone ] ), false ) ) {
 				return false;
 			}

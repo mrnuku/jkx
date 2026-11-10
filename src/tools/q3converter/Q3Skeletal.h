@@ -101,8 +101,12 @@ struct ravenSkinEntry_t {
 bool ReadRavenSkin( const unsigned char *data, int length, idList<ravenSkinEntry_t> &out );
 const char *RavenSurfaceShader( const glmSurface_t &surface, const idList<ravenSkinEntry_t> &skin );
 
+// Source-bone indices with anatomical parents, before inserting the native synthetic root.
+bool RavenHumanoidParents( const glaView_t &skeleton, int ( &parents )[ glaView_t::MAX_BONES ] );
+
 bool WriteMd5Mesh( idFile &file, const glmView_t &mesh, const glaView_t &skeleton,
-				   const bspSettings_t &limits = bspSettings_t( ), const char *const *materials = NULL );
+				   const bspSettings_t &limits = bspSettings_t( ), const char *const *materials = NULL,
+				   bool anatomicalHumanoid = false );
 
 struct ravenClip_t {
 	int first;
@@ -114,7 +118,8 @@ struct ravenClip_t {
 bool ReadRavenClip( const unsigned char *data, int length, const char *name, int totalFrames, ravenClip_t &out );
 
 bool WriteMd5Anim( idFile &file, const glmView_t &mesh, const glaView_t &skeleton, int first, int count, int frameRate,
-				   const bspSettings_t &limits = bspSettings_t( ), float rootSpeed = 0.0f );
+				   const bspSettings_t &limits = bspSettings_t( ), float rootSpeed = 0.0f,
+				   bool anatomicalHumanoid = false );
 
 struct md3TagPose_t;
 struct surfaceMesh_t;
