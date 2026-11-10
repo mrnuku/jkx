@@ -2394,6 +2394,14 @@ area meshes are outside the current import path.
   collision models loaded during restore. A debugger replay exceeded its
   120-second timeout during startup and restore and yielded no stack.
   Keep save loading and delayed shutdown as separate reproduction cases.
+  With the debugger's debug heap disabled, the save restore completed and a
+  first-chance C++ exception was captured during level finalization. The
+  stack enters Intel's OpenGL driver (`igxe2hpgicd64`, Arc B580 driver
+  `32.0.101.9150`) from the renderer upload-fence retirement path. A separate
+  Release run with `r_rendererUploadPersistent 0` confirmed `map-range` with
+  `sync=no`, restored the same checkpoint, and exited cleanly after combat.
+  Kyle still died before the key gate. This is one successful workaround
+  trial and leaves the other aborts unattributed.
   The converter also maps the pod encounter's `target_delay` (Base source
   38) to a native relay from `podenemies` to `trig_field2`. A Release fixture
   using the retail entity record confirmed a four-second activation delay
