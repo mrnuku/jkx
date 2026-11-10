@@ -772,6 +772,8 @@ public:
 	}
 
 	void ClearJKXRemoteMouse( );
+	bool BeginJKXSecurityCamera( class idJKXSecurityCamera *camera );
+	void ClearJKXSecurityCamera( bool notify = true );
 	void					StartFxFov( float duration  );
  	void					UpdateHudWeapon( int displayWeapon=-1 );
 #ifdef _XENON
@@ -1201,6 +1203,7 @@ private:
 	void					BobCycle( const idVec3 &pushVelocity );
 	void					EvaluateControls( void );
 	void ApplyJKXRemoteMouseInput( );
+	void ApplyJKXSecurityCameraInput( );
 	void					AdjustSpeed( void );
 	float					OpenQ4_SwimSpeed( void );		// openQ4: swimming is its own gait
 	void UpdateAnimState( void );
