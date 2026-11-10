@@ -52,6 +52,7 @@ PHASES = {
         ("jk2-base-ceiling-turret", "def/jkx_base_ceiling_turret.def"),
         ("fixed-beam-assets", "materials/q3convert/jkx_target_beam.mtr"),
         ("jk2-post-core-beam", "materials/q3convert/jkx_core_beam.mtr"),
+        ("jk2-post-fuel-smoke", "effects/q3convert/jkx_post_fuel_smoke.fx"),
         ("jk2-post-fuel-jets", "effects/q3convert/jkx_post_fuel_jet.fx"),
         ("jk2-bacta", "def/jkx_bacta.def"),
         ("jk2-shield-pickups", "def/jkx_shield_pickups.def"),

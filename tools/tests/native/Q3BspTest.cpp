@@ -1982,6 +1982,34 @@ static void TestPostFuelPulseWriter( ) {
 	testFile_t invalidProfile;
 	Check( !WriteCollisionMap( bsp, 0, invalidProfile, settings, report ) && report.error == MAP_BAD_INPUT,
 		   "fuel writer accepted a large effect on the jittered cadence" );
+
+	fuel.fuelPulseDelay	 = 200;
+	fuel.fuelPulseJitter = 0;
+	fuel.fuelPulseLarge	 = false;
+	fuel.fuelSmoke		 = true;
+	memcpy( fuel.targetName, "fuel_smoke", sizeof( "fuel_smoke" ) );
+	const int smokeSources[] = { 948, 1556 };
+	for ( int source : smokeSources ) {
+		fuel.sourceEntity = source;
+		testFile_t smoke;
+		Check( WriteCollisionMap( bsp, 0, smoke, settings, report ), "Post fuel smoke output failed" );
+		smoke.bytes.Append( 0 );
+		const char *text = reinterpret_cast<const char *>( smoke.bytes.Ptr( ) );
+		char		identity[ 96 ];
+		snprintf( identity, sizeof( identity ), "\"q3_source_entity\" \"%d\"\n\"jkx_source_targetname\" \"fuel_smoke\"",
+				  source );
+		Check( strstr( text, identity ) != NULL &&
+				   strstr( text, "\"start_on\" \"0\"\n\"loop\" \"0\"\n\"noclipmodel\" \"1\"" ) != NULL &&
+				   strstr( text, "\"fx\" \"effects/q3convert/jkx_post_fuel_smoke\"\n\"jkx_fuel_visual_only\" \"1\"" ) !=
+					   NULL &&
+				   strstr( text, "\"jkx_fuel_delay\" \"200\"\n\"jkx_fuel_jitter\" \"0\"" ) != NULL &&
+				   strstr( text, "\"snd_jkx_fuel_loop\"" ) == NULL,
+			   "Post fuel smoke lost silent visual-only cadence or receiver identity" );
+	}
+	fuel.sourceEntity = 1554;
+	testFile_t invalidSmoke;
+	Check( !WriteCollisionMap( bsp, 0, invalidSmoke, settings, report ) && report.error == MAP_BAD_INPUT,
+		   "fuel writer accepted a damaging jet identity as visual-only smoke" );
 }
 
 static void TestFixedTargetBeam( ) {

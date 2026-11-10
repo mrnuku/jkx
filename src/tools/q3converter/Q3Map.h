@@ -171,6 +171,7 @@ struct mapScriptRunner_t {
 	int					 fuelPulseDelay;
 	int					 fuelPulseJitter;
 	bool				 fuelPulseLarge;
+	bool				 fuelSmoke;
 	char				 fuelPulseLoop[ 128 ];
 	float				 aimedEffectAxis[ 9 ];
 	bool  scriptedMover;

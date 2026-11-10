@@ -381,6 +381,9 @@ void rvEffect::Event_JKXFuelPulse( ) {
 	gameLocal.PlayEffect( effect, origin, GetPhysics( )->GetAxis( ), false, endOrigin );
 	// Queue before damage dispatch. An authored REMOVE or toggle during damage cancels this event.
 	PostEventMS( &EV_JKXFuelPulse, delay + ( jitter > 0 ? gameLocal.random.RandomInt( jitter ) : 0 ) );
+	if ( spawnArgs.GetBool( "jkx_fuel_visual_only" ) ) {
+		return;
+	}
 	constexpr float radius = 16.0f;
 	idClipModel	   *clips[ MAX_GENTITIES ];
 	const int		count =
