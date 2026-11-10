@@ -3462,9 +3462,15 @@ and a packed source-grid writer remain open.
   scene sampled 704 handles and one baseline. From the fixed exterior
   view at (-3277, -488.2, 771.2), 529 handles submitted a light. Peak
   single-light work was 64 interactions and 4,817 shadow triangles.
-  These are per-frame diagnostic counts. Source-light attribution,
-  rotation with frozen game time and grid residency in that same sweep
-  remain separate checks.
+  These are per-frame diagnostic counts. Use `verify` with
+  `--map-file <map> --write-attribution <new.json>` to join captured renderer
+  handles to their native light entities and record the inspected MAP hash.
+  Unowned handles and ambiguous names stay unresolved. A fresh Release
+  run preloaded all 15 grid areas before collecting the same 705 rows.
+  It attributed all 704 handles, including 403 surface lights. Retained
+  light `q3_light_466` submitted 64 interactions and `q3_light_582`
+  submitted 4,817 shadow triangles, the respective peaks at that view.
+  Rotation with frozen game time remains a separate check.
   See [retained-light evidence](q3-converter-retained-lights.md).
   Stage-less authored sky cubes now export through bounded JPEG/TGA decoding to
   native Q4 camera cubemaps, with face provenance and explicit fallback/failure

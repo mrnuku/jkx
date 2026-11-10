@@ -778,6 +778,28 @@ static void Cmd_JKXPrepareLightSweep_f( const idCmdArgs &args ) {
 	gameLocal.Printf(
 		"JKX_LIGHT_SWEEP_PREPARED npcs=%d attachments=%d projectiles=%d spawners=%d remaining_npcs=%d frozen=1\n",
 		actors, attachments, projectiles, spawners, remaining );
+
+	// The renderer handle is stable while the diagnostic is frozen. Entity
+	// names can contain delimiters, so log their bytes rather than quoting them.
+	static const char hex[] = "0123456789abcdef";
+	for ( const idEntity *entity = gameLocal.spawnedEntities.Next( ); entity != NULL;
+		  entity				 = entity->spawnNode.Next( ) ) {
+		if ( !entity->IsType( idLight::GetClassType( ) ) ) {
+			continue;
+		}
+		const idLight *light  = static_cast<const idLight *>( entity );
+		const int	   handle = light->GetLightDefHandle( );
+		if ( handle < 0 ) {
+			continue;
+		}
+		idStr encodedName;
+		for ( const unsigned char *name = reinterpret_cast<const unsigned char *>( light->GetName( ) ); *name != '\0';
+			  ++name ) {
+			encodedName += hex[ *name >> 4 ];
+			encodedName += hex[ *name & 15 ];
+		}
+		gameLocal.Printf( "JKX_LIGHT_SWEEP_SOURCE handle=%d name_hex=%s\n", handle, encodedName.c_str( ) );
+	}
 }
 
 /*

@@ -3,6 +3,7 @@
 
 import argparse
 import csv
+import hashlib
 import json
 import math
 from pathlib import Path
@@ -17,6 +18,50 @@ PREPARED = re.compile(
 )
 START = re.compile(r"(?m)^LIGHT_SWEEP_START lights=(\d+) frames=(\d+)$")
 DONE = re.compile(rf"(?m)^LIGHT_SWEEP_DONE rows=(\d+) file={re.escape(REPORT)}$")
+
+SOURCE = re.compile(r"(?m)^JKX_LIGHT_SWEEP_SOURCE handle=(\d+) name_hex=([0-9a-f]*)$")
+MAP_ENTITY = re.compile(r'(?m)^\{\n((?:"[^"\n]*" "[^"\n]*"\n)+)\}')
+MAP_FIELD = re.compile(r'(?m)^"([^"\n]*)" "([^"\n]*)"$')
+
+
+def attribute_rows(map_path, text, source_log, rows):
+    maps = re.findall(r"(?m)^Map: ([A-Za-z0-9_/-]+)$", text)
+    if len(maps) != 1 or map_path.name != Path(maps[0]).name + ".map":
+        raise ValueError("MAP filename does not match the logged map")
+    data = map_path.read_bytes()
+    map_lights = {}
+    for block in MAP_ENTITY.findall(data.decode("utf-8").replace("\r\n", "\n")):
+        fields = dict(MAP_FIELD.findall(block))
+        if fields.get("classname") == "light" and fields.get("name"):
+            map_lights.setdefault(fields["name"].casefold(), []).append(fields)
+    if not map_lights:
+        raise ValueError("MAP contains no named converted light entities")
+    source_names = {}
+    for handle, hex_name in SOURCE.findall(source_log):
+        name = bytes.fromhex(hex_name).decode("utf-8", errors="replace")
+        source_names.setdefault(int(handle), []).append(name)
+    if not source_names:
+        raise ValueError("sweep has no game-side light ownership receipts")
+    results = []
+    for row in rows[1:]:
+        handle = int(row["handle"])
+        names = source_names.get(handle, [])
+        entry = {"handle": handle, "visible_lights": int(row["visible_lights"]),
+                 "interactions": int(row["interactions"]), "shadow_triangles": int(row["shadow_triangles"])}
+        if len(names) != 1:
+            entry["status"] = "ambiguous_handle" if names else "unowned"
+        else:
+            entry["entity_name"] = names[0]
+            candidates = map_lights.get(names[0].casefold(), [])
+            if len(candidates) != 1 or candidates[0]["name"] != names[0]:
+                entry["status"] = "ambiguous_map_name" if candidates else "runtime_only"
+            else:
+                fields = candidates[0]
+                entry.update(status="matched", source_entity=fields.get("q3_source_entity"),
+                             surface=fields.get("jkx_surface_light") == "1",
+                             group=fields.get("jkx_light_group"), parent_light=fields.get("jkx_parent_light"))
+        results.append(entry)
+    return {"map": maps[0], "map_sha256": hashlib.sha256(data).hexdigest(), "lights": results}
 
 
 def build_cfg(map_name, pose, maximum):
@@ -39,7 +84,7 @@ def build_cfg(map_name, pose, maximum):
     ))
 
 
-def verify(log_path, expected_lights):
+def verify(log_path, expected_lights, map_path=None, attribution_path=None):
     text = log_path.read_text(encoding="utf-8", errors="replace")
     if re.search(r"(?mi)^(?:ERROR:|FATAL:|LIGHT_SWEEP_CANCELLED)", text):
         raise ValueError("engine reported a failed sweep")
@@ -64,7 +109,7 @@ def verify(log_path, expected_lights):
             or any(int(row["case"]) != index for index, row in enumerate(rows))
             or any(right != left + 1 for left, right in zip(frames, frames[1:]))):
         raise ValueError("CSV lacks a zero-light baseline or has repeated handles or discontinuous frames")
-    return {
+    summary = {
         "lights": lights,
         "visible_from_camera": sum(visible),
         "maximum_interactions": max(int(row["interactions"]) for row in rows[1:]),
@@ -74,6 +119,14 @@ def verify(log_path, expected_lights):
         "removed_projectiles": int(prepared[0][3]),
         "removed_spawners": int(prepared[0][4]),
     }
+
+    if map_path is not None:
+        attribution = attribute_rows(map_path, text, text[prepared[0].end():starts[0].start()], rows)
+        with attribution_path.open("x", encoding="utf-8") as stream:
+            json.dump(attribution, stream, indent=2)
+            stream.write("\n")
+        summary["attributed_lights"] = sum(row["status"] == "matched" for row in attribution["lights"])
+    return summary
 
 
 def main():
@@ -87,6 +140,8 @@ def main():
     validate = commands.add_parser("verify")
     validate.add_argument("log", type=Path)
     validate.add_argument("--expect-lights", type=int, required=True)
+    validate.add_argument("--map-file", type=Path)
+    validate.add_argument("--write-attribution", type=Path)
     args = parser.parse_args()
     try:
         if args.command == "write-cfg":
@@ -94,7 +149,9 @@ def main():
         else:
             if not 1 <= args.expect_lights <= 4096:
                 raise ValueError("expected light count must be 1..4096")
-            print(json.dumps(verify(args.log, args.expect_lights), indent=2))
+            if (args.map_file is None) != (args.write_attribution is None):
+                raise ValueError("--map-file and --write-attribution must be supplied together")
+            print(json.dumps(verify(args.log, args.expect_lights, args.map_file, args.write_attribution), indent=2))
     except (KeyError, OSError, ValueError) as error:
         parser.error(str(error))
 
