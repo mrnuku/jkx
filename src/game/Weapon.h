@@ -144,6 +144,7 @@ public:
 	virtual void		ClientStale					( void );
 	virtual void		ClientUnstale				( void ) { }
 	virtual void		Attack						( bool altFire, int num_attacks, float spread, float fuseOffset, float power );
+	bool GetNominalShotRay( idVec3 &origin, idVec3 &direction );
 	virtual void		GetDebugInfo				( debugInfoProc_t proc, void* userData );
 	virtual void		SpectatorCycle				( void ) { }
 	// openQ4: true for every weapon now, matching src/mpgame/Weapon.h.  Only consulted
@@ -297,6 +298,8 @@ public:
 	// direction and the point the right hand grips, in model space.
 	void				GetVRHold					( idVec3 &barrel, idVec3 &grip ) const;
 
+	void GetAttackMuzzle( idVec3 &origin, idMat3 &axis );
+	const idMat3 &GetAttackAimAxis( const idMat3 &muzzleAxis ) const;
 	void AttackWithAmmoCost( bool altAttack, int numAttacks, float spread, float fuseOffset, float power, int ammoCost,
 							 bool explicitAltFlash );
 

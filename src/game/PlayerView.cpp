@@ -690,6 +690,10 @@ void idPlayerView::SingleView( idUserInterface *hud, const renderView_t *view, i
 		// RAVEN END
 	}
 
+	if ( hud != NULL ) {
+		player->DrawJKXReticle( *view );
+	}
+
 	// Dialogue subtitles sit above the HUD and below debug post-process tests.
 	DrawSubtitles();
 

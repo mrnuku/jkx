@@ -3200,6 +3200,44 @@ void rvWeapon::AddToClip ( int amount ) {
 rvWeapon::Attack
 ================
 */
+void rvWeapon::GetAttackMuzzle( idVec3 &origin, idMat3 &axis ) {
+	if ( barrelJointView != INVALID_JOINT && spawnArgs.GetBool( "launchFromBarrel" ) ) {
+		GetGlobalJointTransform( true, barrelJointView, origin, axis );
+	} else {
+		origin = playerViewOrigin + playerViewAxis[ 0 ] * muzzleOffset;
+		axis   = playerViewAxis;
+	}
+}
+
+const idMat3 &rvWeapon::GetAttackAimAxis( const idMat3 &muzzleAxis ) const {
+#ifdef _XBOX
+	// Raven's Xbox aim assistance uses the muzzle axes.
+	return muzzleAxis;
+#else
+	( void )muzzleAxis;
+	return playerViewAxis;
+#endif
+}
+
+bool rvWeapon::GetNominalShotRay( idVec3 &origin, idVec3 &direction ) {
+	if ( IsHidden( ) ) {
+		return false;
+	}
+	idMat3 muzzleAxis;
+	GetAttackMuzzle( origin, muzzleAxis );
+	const idMat3 &aim = GetAttackAimAxis( muzzleAxis );
+	direction		  = aim[ 0 ];
+	if ( !( wsfl.zoom ? wfl.attackAltHitscan : wfl.attackHitscan ) ) {
+		idVec3 startOffset;
+		idVec3 dirOffset;
+		spawnArgs.GetVector( "startOffset", "0 0 0", startOffset );
+		spawnArgs.GetVector( "dirOffset", "0 0 0", dirOffset );
+		origin += aim[ 0 ] * 2.0f + startOffset;
+		direction += dirOffset;
+	}
+	return direction.Normalize( ) > 0.001f;
+}
+
 void rvWeapon::Attack( bool altAttack, int num_attacks, float spread, float fuseOffset, float power ) {
 	AttackWithAmmoCost( altAttack, num_attacks, spread, fuseOffset, power, 1, false );
 }
@@ -3250,16 +3288,7 @@ void rvWeapon::AttackWithAmmoCost( bool altAttack, int num_attacks, float spread
 		worldModel->SetShaderParm( SHADERPARM_TIMEOFFSET, viewModel->GetRenderEntity()->shaderParms[ SHADERPARM_TIMEOFFSET ] );
 	}
 
-	// calculate the muzzle position
-	if ( barrelJointView != INVALID_JOINT && spawnArgs.GetBool( "launchFromBarrel" ) ) {
-		// there is an explicit joint for the muzzle
-		GetGlobalJointTransform( true, barrelJointView, muzzleOrigin, muzzleAxis );
-	} else {
-		// go straight out of the view
-		muzzleOrigin = playerViewOrigin;
-		muzzleAxis = playerViewAxis;		
-		muzzleOrigin += playerViewAxis[0] * muzzleOffset;
-	}
+	GetAttackMuzzle( muzzleOrigin, muzzleAxis );
 
 	// add some to the kick time, incrementally moving repeat firing weapons back
 	if ( kick_endtime < gameLocal.realClientTime ) {
@@ -3364,16 +3393,9 @@ void rvWeapon::LaunchProjectiles ( idDict& dict, const idVec3& muzzleOrigin, con
 		// Calculate a random launch direction based on the spread
 		ang = idMath::Sin( spreadRad * gameLocal.random.RandomFloat() );
 		spin = (float)DEG2RAD( 360.0f ) * gameLocal.random.RandomFloat();
-//RAVEN BEGIN
-//asalmon: xbox must use muzzle Axis for aim assistance
-#ifdef _XBOX
-		dir = muzzleAxis[ 0 ] + muzzleAxis[ 2 ] * ( ang * idMath::Sin( spin ) ) - muzzleAxis[ 1 ] * ( ang * idMath::Cos( spin ) );
+		const idMat3 &aim = GetAttackAimAxis( muzzleAxis );
+		dir = aim[ 0 ] + aim[ 2 ] * ( ang * idMath::Sin( spin ) ) - aim[ 1 ] * ( ang * idMath::Cos( spin ) );
 		dir += dirOffset;
-#else
-		dir = playerViewAxis[ 0 ] + playerViewAxis[ 2 ] * ( ang * idMath::Sin( spin ) ) - playerViewAxis[ 1 ] * ( ang * idMath::Cos( spin ) );
-		dir += dirOffset;
-#endif
-//RAVEN END
 		dir.Normalize();
 	
 		// If a projectile entity has already been created then use that one, otherwise
