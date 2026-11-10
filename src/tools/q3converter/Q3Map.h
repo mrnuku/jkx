@@ -167,6 +167,7 @@ struct mapScriptRunner_t {
 	bool				 tubeBurst;
 	float				 aimedEffectAxis[ 9 ];
 	bool  scriptedMover;
+	bool				 noDrawBreakable;
 	bool				 moverUseCallback;
 	int					 numericParmCount;
 	int					 numericParms[ 3 ];
