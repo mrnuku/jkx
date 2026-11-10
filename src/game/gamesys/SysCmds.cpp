@@ -874,24 +874,76 @@ void Cmd_KillRagdolls_f( const idCmdArgs &args ) {
 
 // RITUAL BEGIN
 // squirrel: added DeadZone multiplayer mode
+// Retail JK2 SP weapons.h numbers are independent of the native inventory slots.
+static const char *JK2GiveWeaponName( int number ) {
+	switch ( number ) {
+		case 1:
+			return "weapon_jkx_saber";
+		case 2:
+			return "weapon_jkx_bryar";
+		case 3:
+			return "weapon_jkx_e11";
+		case 13:
+			return "weapon_jkx_baton";
+		default:
+			return NULL;
+	}
+}
+
+static bool JK2GiveAmount( const char *value, int &amount ) {
+	if ( value[ 0 ] == '+' ) {
+		++value;
+	}
+	if ( value[ 0 ] == '\0' ) {
+		return false;
+	}
+	amount = 0;
+	for ( ; value[ 0 ] != '\0'; ++value ) {
+		const int digit = value[ 0 ] - '0';
+		if ( digit < 0 || digit > 9 || amount > ( idMath::INT_MAX - digit ) / 10 ) {
+			return false;
+		}
+		amount = amount * 10 + digit;
+	}
+	return true;
+}
+
 // Use the installed JK2 weapon definitions to find their native ammo pools.
-static bool GiveJK2Category( idPlayer &player, const char *name ) {
+static bool GiveJK2Category( idPlayer &player, const char *name, const char *value ) {
 	if ( !idPlayer::UsesJK2MovementBounds( ) ) {
 		return false;
 	}
 	const bool all	   = idStr::Icmp( name, "all" ) == 0;
-	const bool weapons = all || idStr::Icmp( name, "weapons" ) == 0;
+	const bool weaponNum = idStr::Icmp( name, "weaponnum" ) == 0;
+	const bool weapons = all || weaponNum || idStr::Icmp( name, "weapons" ) == 0 || idStr::Icmp( name, "eweaps" ) == 0;
 	const bool ammo	   = all || idStr::Icmp( name, "ammo" ) == 0;
 	const bool force   = all || idStr::Icmp( name, "force" ) == 0;
 	const bool batteries = all || idStr::Icmp( name, "batteries" ) == 0;
 	const bool items	 = all || idStr::Icmp( name, "inventory" ) == 0;
-	if ( !weapons && !ammo && !force && !batteries && !items ) {
+	const bool health	 = all || idStr::Icmp( name, "health" ) == 0;
+	const bool armor	 = all || idStr::Icmp( name, "armor" ) == 0;
+	if ( !weapons && !ammo && !force && !batteries && !items && !health && !armor ) {
 		return false;
 	}
+	const bool explicitAmount = value != NULL && value[ 0 ] != '\0';
+	int		   amount		  = 0;
+	if ( ( explicitAmount &&
+		   ( all || !( health || armor || batteries || weaponNum ) || !JK2GiveAmount( value, amount ) ) ) ||
+		 ( weaponNum && !explicitAmount ) ) {
+		gameLocal.Warning( "JKX: invalid value for give %s", name );
+		return true;
+	}
+	const char *selectedWeapon = weaponNum ? JK2GiveWeaponName( amount ) : NULL;
+	if ( weaponNum && selectedWeapon == NULL ) {
+		gameLocal.Warning( "JKX: retail weapon number %d is unsupported", amount );
+		return true;
+	}
+	bool grantedWeapon = false;
 	if ( weapons || ammo ) {
 		for ( int slot = 0; slot < MAX_WEAPONS; ++slot ) {
 			const char *weaponName = player.spawnArgs.GetString( va( "def_weapon%d", slot ) );
-			if ( idStr::Icmpn( weaponName, "weapon_jkx_", 11 ) != 0 ) {
+			if ( idStr::Icmpn( weaponName, "weapon_jkx_", 11 ) != 0 ||
+				 ( selectedWeapon != NULL && idStr::Icmp( weaponName, selectedWeapon ) != 0 ) ) {
 				continue;
 			}
 			const idDeclEntityDef *weapon = gameLocal.FindEntityDef( weaponName, false );
@@ -900,6 +952,7 @@ static bool GiveJK2Category( idPlayer &player, const char *name ) {
 			}
 			if ( weapons ) {
 				player.inventory.weapons |= 1u << slot;
+				grantedWeapon = true;
 			}
 			const char *ammoClass = weapon->dict.GetString( "ammoType" );
 			if ( ammo && ammoClass[ 0 ] != '\0' && idStr::Icmp( ammoClass, "ammo_none" ) != 0 ) {
@@ -908,13 +961,17 @@ static bool GiveJK2Category( idPlayer &player, const char *name ) {
 			}
 		}
 	}
-	if ( weapons ) {
+	if ( grantedWeapon ) {
 		gameLocal.world->spawnArgs.SetBool( "no_Weapons", false );
 		player.CacheWeapons( );
+	} else if ( weaponNum ) {
+		gameLocal.Warning( "JKX: retail weapon number %d is unavailable in this loadout", amount );
 	}
-	if ( all ) {
-		player.health		   = player.inventory.maxHealth;
-		player.inventory.armor = player.inventory.maxHealth;
+	if ( health ) {
+		player.health = explicitAmount ? Min( amount, player.inventory.maxHealth ) : player.inventory.maxHealth;
+	}
+	if ( armor ) {
+		player.inventory.armor = explicitAmount ? amount : player.inventory.maxHealth;
 	}
 	if ( force ) {
 		player.spawnArgs.SetInt( "jkx_force_energy", 100 );
@@ -924,7 +981,7 @@ static bool GiveJK2Category( idPlayer &player, const char *name ) {
 		player.spawnArgs.SetInt( "jkx_ammo_metal_bolts", 400 );
 	}
 	if ( batteries ) {
-		player.spawnArgs.SetInt( "jkx_battery_charge", 2500 );
+		player.spawnArgs.SetInt( "jkx_battery_charge", explicitAmount ? amount : 2500 );
 	}
 	if ( items ) {
 		const idDict *bacta = gameLocal.FindEntityDefDict( "jkx_bacta", false );
@@ -963,7 +1020,7 @@ void GiveStuffToPlayer( idPlayer* player, const char* name, const char* value )
 		return;
 	}
 
-	if ( GiveJK2Category( *player, name ) ) {
+	if ( GiveJK2Category( *player, name, value ) ) {
 		return;
 	}
 
