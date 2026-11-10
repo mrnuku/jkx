@@ -728,7 +728,9 @@ static bool IsLightSweepNpc( const idEntity *entity ) {
 
 static void Cmd_JKXPrepareLightSweep_f( const idCmdArgs &args ) {
 	if ( gameLocal.GetLocalPlayer( ) == NULL || gameLocal.isMultiplayer || !gameLocal.CheatsOk( false ) ||
-		 gameLocal.world == NULL || gameLocal.world->spawnArgs.GetString( "jkx_title" )[ 0 ] == '\0' ) {
+		 gameLocal.world == NULL ||
+		 ( gameLocal.world->spawnArgs.GetString( "jkx_title" )[ 0 ] == '\0' &&
+		   idStr::Icmp( cvarSystem->GetCVarString( "fs_game" ), "jkx" ) != 0 ) ) {
 		return;
 	}
 
