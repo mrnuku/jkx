@@ -820,6 +820,10 @@ static void TestBaseCoolantHurt( ) {
 	mover.origin[ 0 ]			= 5288;
 	mover.origin[ 1 ]			= 576;
 	mover.origin[ 2 ]			= -648;
+	mover.doorSoundSet			= true;
+	memcpy( mover.doorSounds[ 0 ], "sound/fixture/start", sizeof( "sound/fixture/start" ) );
+	memcpy( mover.doorSounds[ 1 ], "sound/fixture/loop", sizeof( "sound/fixture/loop" ) );
+	memcpy( mover.doorSounds[ 2 ], "sound/fixture/stop", sizeof( "sound/fixture/stop" ) );
 	mapSurfaceLight_t light		= { };
 	light.sourceSurface			= 13414;
 	light.origin[ 0 ]			= -12;
@@ -843,6 +847,9 @@ static void TestBaseCoolantHurt( ) {
 	Check( WriteCollisionMap( bsp, 0, boundOutput, settings, report ), "bound surface projector export failed" );
 	boundOutput.bytes.Append( 0 );
 	const char *boundMap = reinterpret_cast<const char *>( boundOutput.bytes.Ptr( ) );
+	Check( strstr( boundMap, "\"snd_jkx_move_start\" \"sound/fixture/start\"\n"
+							 "\"snd_move\" \"sound/fixture/loop\"\n\"snd_stopped\" \"sound/fixture/stop\"" ) != NULL,
+		   "scripted mover lost its start, loop or stop sound" );
 	Check( strstr( boundMap, "\"name\" \"q3_surface_light_13414\"" ) != NULL &&
 			   strstr( boundMap, "\"bind\" \"q3_mover_296\"\n\"noPrelight\" \"1\"" ) != NULL &&
 			   strstr( boundMap, "\"origin\" \"5276 520 -648\"\n\"light_origin\" \"5276 520 -748\"" ) != NULL &&

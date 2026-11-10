@@ -1055,6 +1055,9 @@ void idMover::BeginMove( idThread *thread ) {
 	move.deceleration	= dt;
 	move.dir			= move_delta;
 
+	if ( spawnArgs.GetBool( "jkx_scripted_mover" ) && spawnArgs.FindKey( "snd_jkx_move_start" ) != NULL ) {
+		StartSound( "snd_jkx_move_start", SND_CHANNEL_BODY2, 0, false, NULL );
+	}
 	ProcessEvent( &EV_ReachedPos );
 }
 
