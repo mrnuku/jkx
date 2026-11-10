@@ -1430,6 +1430,50 @@ def validate_windows_runtime_staging_guards() -> None:
             "symlinked generated runtime tree payload",
         )
 
+    incremental_build = WORK / "windows-runtime" / "incremental-build"
+    incremental_content = incremental_build / "content" / "baseoq4"
+    incremental_stage = incremental_build / "baseoq4"
+    write_file(incremental_content / "mod.json", b"{}\n")
+    write_file(incremental_content / "pak1.pk4", b"shadowed generated pack")
+    write_file(incremental_content / "nested" / "pak1.pk4", b"nested generated pack")
+    write_file(incremental_build / "pak0.pk4", b"pak0")
+    write_file(incremental_build / "pak1.pk4", b"pak1")
+    WINDOWS_RUNTIME.stage_build_game_directory(runtime_source, incremental_build)
+
+    if ((incremental_stage / "pak1.pk4").read_bytes() != b"pak1"
+            or (incremental_stage / "nested" / "pak1.pk4").read_bytes() != b"nested generated pack"):
+        raise AssertionError("Windows staging applied pack precedence outside the runtime root")
+    retained_pack = incremental_build / "retained-pack"
+    os.link(incremental_stage / "pak1.pk4", retained_pack)
+    write_file(incremental_stage / "stale" / "obsolete.txt")
+    write_file(incremental_stage / "stale.cfg")
+    (incremental_build / "pak0.pk4").unlink()
+    WINDOWS_RUNTIME.stage_build_game_directory(runtime_source, incremental_build)
+    if not (incremental_stage / "pak1.pk4").samefile(retained_pack):
+        raise AssertionError("Windows staging replaced an unchanged pack")
+    for stale in ("pak0.pk4", "stale", "stale.cfg"):
+        if (incremental_stage / stale).exists():
+            raise AssertionError(f"Windows staging retained stale content: {stale}")
+
+    write_file(incremental_build / "pak1.pk4", b"updated pak1")
+    WINDOWS_RUNTIME.stage_build_game_directory(runtime_source, incremental_build)
+    if ((incremental_stage / "pak1.pk4").read_bytes() != b"updated pak1"
+            or (incremental_stage / "pak1.pk4").samefile(retained_pack)
+            or retained_pack.read_bytes() != b"pak1"):
+        raise AssertionError("Windows staging did not atomically replace a changed pack")
+
+    guarded_root = incremental_build / "guarded-target"
+    write_file(guarded_root / "sentinel")
+    linked_child = incremental_stage / "guarded"
+    if make_symlink(guarded_root, linked_child, target_is_directory=True):
+        expect_runtime_error(
+            lambda: WINDOWS_RUNTIME.stage_build_game_directory(runtime_source, incremental_build),
+            "symlink from build runtime game tree",
+            "symlinked Windows stale stage subtree",
+        )
+        if not (guarded_root / "sentinel").is_file():
+            raise AssertionError("Windows staging touched the stale symlink target")
+
     original_openal_root = os.environ.get("OPENQ4_OPENAL_ROOT")
     try:
         override_root = WORK / "windows-runtime" / "openal-override"
