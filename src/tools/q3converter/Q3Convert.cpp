@@ -10622,6 +10622,299 @@ static void ExportJK2ShieldPickups( const char *base ) {
 	common->Warning( "q3Convert: JK2 shield pickup bundle failed" );
 }
 
+struct scoreExit_t {
+	idStr		cue;
+	idStr		marker;
+	idList<int> times;
+};
+
+struct scoreTrack_t {
+	idDict				entries;
+	idList<scoreExit_t> exits;
+};
+
+static bool ScoreIdentifier( const idToken &token, idStr &name ) {
+	name = token;
+	name.ToLower( );
+	if ( name.IsEmpty( ) || name.Length( ) > 63 ) {
+		return false;
+	}
+	for ( int i = 0; i < name.Length( ); ++i ) {
+		const char ch = name[ i ];
+		if ( !( ch >= 'a' && ch <= 'z' ) && !( ch >= '0' && ch <= '9' ) && ch != '_' ) {
+			return false;
+		}
+	}
+	return true;
+}
+
+static bool ReadScoreGroup( idLexer &lexer, const char *name ) {
+	idToken key;
+	idToken value;
+	while ( lexer.ReadToken( &key ) && key != "}" && lexer.ReadToken( &value ) && value != "}" ) {
+		if ( value != "{" ) {
+			continue;
+		}
+		if ( key.Icmp( name ) == 0 ) {
+			return true;
+		}
+		if ( !lexer.SkipBracedSection( false ) ) {
+			return false;
+		}
+	}
+	return false;
+}
+
+static bool OpenScoreMetadata( idLexer &lexer, const idList<unsigned char> &bytes ) {
+	lexer.SetFlags( LEXFL_NOERRORS | LEXFL_NOWARNINGS | LEXFL_NOSTRINGCONCAT | LEXFL_NOSTRINGESCAPECHARS );
+	return lexer.LoadMemory( reinterpret_cast<const char *>( bytes.Ptr( ) ), bytes.Num( ) - 1, "ext_data/dms.dat" ) !=
+		   0;
+}
+
+static bool ScoreMilliseconds( idToken &value, int &time ) {
+	if ( value.type != TT_NUMBER ) {
+		return false;
+	}
+	const double seconds = value.GetDoubleValue( );
+	if ( !( seconds >= 0 && seconds <= 600 ) ) {
+		return false;
+	}
+	time = int( seconds * 1000.0 + 0.5 );
+	return true;
+}
+
+static bool ReadScoreTimes( idLexer &lexer, idDict &times, scoreExit_t *exit ) {
+	idToken key;
+	idToken value;
+	while ( lexer.ReadToken( &key ) ) {
+		if ( key == "}" ) {
+			return !lexer.HadError( );
+		}
+		if ( !lexer.ReadToken( &value ) ) {
+			return false;
+		}
+		if ( exit != NULL && key.Icmp( "nextfile" ) == 0 ) {
+			if ( !exit->cue.IsEmpty( ) || !ScoreIdentifier( value, exit->cue ) ) {
+				return false;
+			}
+		} else if ( exit != NULL && key.Icmp( "nextmark" ) == 0 ) {
+			if ( !exit->marker.IsEmpty( ) || !ScoreIdentifier( value, exit->marker ) ) {
+				return false;
+			}
+		} else {
+			const char *prefix		 = exit != NULL ? "time" : "marker";
+			const int	prefixLength = int( strlen( prefix ) );
+			idStr		name;
+			int			milliseconds;
+			if ( !ScoreIdentifier( key, name ) || name.Icmpn( prefix, prefixLength ) != 0 ||
+				 name.Length( ) <= prefixLength || !ScoreMilliseconds( value, milliseconds ) ||
+				 times.FindKey( name ) != NULL || times.GetNumKeyVals( ) >= ( exit != NULL ? 128 : 16 ) ) {
+				return false;
+			}
+			for ( int i = prefixLength; i < name.Length( ); ++i ) {
+				if ( name[ i ] < '0' || name[ i ] > '9' ) {
+					return false;
+				}
+			}
+			times.SetInt( name, milliseconds );
+		}
+	}
+	return false;
+}
+
+static bool ReadScoreTrack( const idList<unsigned char> &bytes, const char *name, scoreTrack_t &track ) {
+	idLexer lexer;
+	if ( !OpenScoreMetadata( lexer, bytes ) || !ReadScoreGroup( lexer, "musicfiles" ) ||
+		 !ReadScoreGroup( lexer, name ) ) {
+		return false;
+	}
+	bool	haveEntries = false;
+	idToken key;
+	while ( lexer.ReadToken( &key ) ) {
+		if ( key == "}" ) {
+			return !lexer.HadError( ) && track.exits.Num( ) > 0;
+		}
+		if ( !lexer.ExpectTokenString( "{" ) ) {
+			return false;
+		}
+		if ( key.Icmp( "entry" ) == 0 ) {
+			if ( haveEntries || !ReadScoreTimes( lexer, track.entries, NULL ) ) {
+				return false;
+			}
+			haveEntries = true;
+		} else if ( key.Icmp( "exit" ) == 0 && track.exits.Num( ) < 4 ) {
+			scoreExit_t exit;
+			idDict		times;
+			if ( !ReadScoreTimes( lexer, times, &exit ) || exit.cue.IsEmpty( ) || times.GetNumKeyVals( ) == 0 ) {
+				return false;
+			}
+			for ( int i = 0; i < times.GetNumKeyVals( ); ++i ) {
+				exit.times.Append( times.GetInt( times.GetKeyVal( i )->GetKey( ) ) );
+			}
+			track.exits.Append( exit );
+		} else {
+			return false;
+		}
+	}
+	return false;
+}
+
+static bool ReadScoreMap( const idList<unsigned char> &bytes, const char *map, idStr ( &tracks )[ 2 ] ) {
+	idLexer lexer;
+	if ( !OpenScoreMetadata( lexer, bytes ) || !ReadScoreGroup( lexer, "levelmusic" ) ||
+		 !ReadScoreGroup( lexer, map ) ) {
+		return false;
+	}
+	idToken key;
+	idToken value;
+	while ( lexer.ReadToken( &key ) && key != "}" ) {
+		const int state = key.Icmp( "explore" ) == 0 ? 0 : key.Icmp( "action" ) == 0 ? 1 : -1;
+		if ( state < 0 || !tracks[ state ].IsEmpty( ) || !lexer.ReadToken( &value ) ||
+			 !ScoreIdentifier( value, tracks[ state ] ) ) {
+			return false;
+		}
+	}
+	return key == "}" && !lexer.HadError( ) && !tracks[ 0 ].IsEmpty( ) && !tracks[ 1 ].IsEmpty( );
+}
+
+static bool ExportScoreCue( assetSet_t &assets, const idStr &member, const idStr &cue, bool loop, idDict &durations,
+							idStr &declarations, idList<idStr> &owned, uint64_t &outputBudget, uint64_t &workBudget ) {
+	if ( durations.FindKey( cue ) != NULL ) {
+		return true;
+	}
+	assetReference_t reference;
+	const idStr		 wave = "sound/" + cue + ".wav";
+	if ( !assets.Find( member + ".mp3", reference ) ||
+		 !ExportResolvedSound( assets, reference, wave, 16u * 1024u * 1024u, &outputBudget, &workBudget ) ) {
+		return false;
+	}
+	owned.Append( wave );
+	unsigned char header[ 44 ];
+	idFileLocal	  file( fileSystem->OpenFileRead( wave, false ) );
+	if ( static_cast<idFile *>( file ) == NULL || file->Read( header, sizeof( header ) ) != int( sizeof( header ) ) ||
+		 memcmp( header + 36, "data", 4 ) != 0 || ReadWaveU32( header + 28 ) == 0 ) {
+		return false;
+	}
+	const uint64_t milliseconds = uint64_t( ReadWaveU32( header + 40 ) ) * 1000 / ReadWaveU32( header + 28 );
+	if ( milliseconds == 0 || milliseconds > 600000 ) {
+		return false;
+	}
+	durations.SetInt( cue, int( milliseconds ) );
+	declarations += va( "%s\n{\nglobal\nno_occlusion\nsoundClass 3\nvolumeDb 0\n%s%s\n}\n", cue.c_str( ),
+						loop ? "looping\n" : "", wave.c_str( ) );
+	return true;
+}
+
+static bool ExportScoreMap( assetSet_t &assets, const idList<unsigned char> &metadata, const char *map,
+							const char *death, idDict &durations, idStr &declarations, idStr &defs,
+							idList<idStr> &owned, uint64_t &outputBudget, uint64_t &workBudget ) {
+	idStr		 tracks[ 2 ];
+	scoreTrack_t score[ 2 ];
+	if ( !ReadScoreMap( metadata, map, tracks ) || !ReadScoreTrack( metadata, tracks[ 0 ], score[ 0 ] ) ||
+		 !ReadScoreTrack( metadata, tracks[ 1 ], score[ 1 ] ) ) {
+		common->Warning( "q3Convert: malformed or unsupported retail score metadata for %s", map );
+		return false;
+	}
+	const idStr		  prefix   = idStr( "jkx/jk2/music/" ) + map + "/";
+	const idStr		  source   = idStr( "music/" ) + map + "/";
+	const char *const states[] = { "explore", "action" };
+	defs += va( "entityDef jkx_music_%s\n{\n\"death\" \"%s\"\n\"death_ms\" \"%d\"\n", map, death,
+				durations.GetInt( death ) );
+	for ( int state = 0; state < 2; ++state ) {
+		const char *label = states[ state ];
+		const idStr cue	  = prefix + tracks[ state ];
+		if ( !ExportScoreCue( assets, source + tracks[ state ], cue, true, durations, declarations, owned, outputBudget,
+							  workBudget ) ) {
+			return false;
+		}
+		const int duration = durations.GetInt( cue );
+		defs += va( "\"%s\" \"%s\"\n\"%s_ms\" \"%d\"\n", label, cue.c_str( ), label, duration );
+		for ( int i = 0; i < score[ state ].entries.GetNumKeyVals( ); ++i ) {
+			const idKeyValue &entry = *score[ state ].entries.GetKeyVal( i );
+			const int		  time	= score[ state ].entries.GetInt( entry.GetKey( ) );
+			if ( time >= duration ) {
+				return false;
+			}
+			defs += va( "\"%s_entry_%s\" \"%d\"\n", label, entry.GetKey( ).c_str( ), time );
+		}
+		int count = 0;
+		for ( int i = 0; i < score[ state ].exits.Num( ); ++i ) {
+			const scoreExit_t &exit		  = score[ state ].exits[ i ];
+			const idStr		   transition = prefix + exit.cue;
+			if ( ( state == 0 && !exit.marker.IsEmpty( ) ) ||
+				 ( !exit.marker.IsEmpty( ) && score[ 0 ].entries.FindKey( exit.marker ) == NULL ) ||
+				 !ExportScoreCue( assets, source + exit.cue, transition, false, durations, declarations, owned,
+								  outputBudget, workBudget ) ) {
+				return false;
+			}
+			const idStr destination = state == 0 ? idStr( ) : prefix + tracks[ 0 ];
+			const int	offset		= exit.marker.IsEmpty( ) ? 0 : score[ 0 ].entries.GetInt( exit.marker );
+			for ( int j = 0; j < exit.times.Num( ); ++j ) {
+				const int time = exit.times[ j ];
+				if ( time >= duration || count >= 512 ) {
+					return false;
+				}
+				defs += va( "\"%s_exit%d\" \"%d\"\n\"%s_cue%d\" \"%s\"\n\"%s_cue_ms%d\" \"%d\"\n"
+							"\"%s_entry%d\" \"%s\"\n\"%s_offset%d\" \"%d\"\n",
+							label, count, time, label, count, transition.c_str( ), label, count,
+							durations.GetInt( transition ), label, count, destination.c_str( ), label, count, offset );
+				++count;
+			}
+		}
+		defs += va( "\"%s_exits\" \"%d\"\n", label, count );
+	}
+	defs += "}\n";
+	return true;
+}
+
+static void ExportJK2Score( const char *base ) {
+	const idStr definition = "def/jkx_kejim_score.def";
+	const idStr sounds	   = "sound/q3convert_jkx_kejim_score.sndshd";
+	if ( fileSystem->ReadFile( definition, NULL ) >= 0 || fileSystem->ReadFile( definition + ".pending", NULL ) >= 0 ||
+		 fileSystem->ReadFile( sounds, NULL ) >= 0 || fileSystem->ReadFile( sounds + ".pending", NULL ) >= 0 ) {
+		common->Warning( "q3Convert: JK2 score bundle already exists" );
+		return;
+	}
+	assetSet_t			  assets;
+	assetReference_t	  reference;
+	idList<unsigned char> metadata;
+	if ( !OpenSources( base, assets ) || !assets.Find( "ext_data/dms.dat", reference ) ||
+		 !assets.Read( reference, metadata, 64u * 1024u ) || metadata.Num( ) == 0 ||
+		 memchr( metadata.Ptr( ), 0, metadata.Num( ) ) != NULL ) {
+		common->Warning( "q3Convert: cannot read retail ext_data/dms.dat" );
+		return;
+	}
+	char digest[ 65 ];
+	HashSourceBytes( metadata, digest );
+	metadata.Append( 0 );
+	idDict			  durations;
+	idStr			  declarations;
+	idStr			  defs = va( "// Retail ext_data/dms.dat SHA-256 %s\n", digest );
+	idList<idStr>	  owned;
+	uint64_t		  outputBudget = 192u * 1024u * 1024u;
+	uint64_t		  workBudget   = bspSettings_t( ).maximumReferences;
+	const char *const death		   = "jkx/jk2/music/shared/death";
+	bool success = ExportScoreCue( assets, "music/death_music", death, false, durations, declarations, owned,
+								   outputBudget, workBudget );
+	const char *const maps[] = { "kejim_post", "kejim_base" };
+	for ( int map = 0; success && map < 2; ++map ) {
+		success = ExportScoreMap( assets, metadata, maps[ map ], death, durations, declarations, defs, owned,
+								  outputBudget, workBudget );
+	}
+	if ( success && PublishGeneratedFile( sounds, declarations.c_str( ), declarations.Length( ) ) ) {
+		owned.Append( sounds );
+		if ( PublishGeneratedFile( definition, defs.c_str( ), defs.Length( ) ) ) {
+			common->Printf( "q3Convert: exported %d JK2 score cues, authored markers and transition times\n",
+							durations.GetNumKeyVals( ) );
+			return;
+		}
+	}
+	for ( int i = owned.Num( ) - 1; i >= 0; --i ) {
+		fileSystem->RemoveFileChecked( owned[ i ] );
+	}
+	common->Warning( "q3Convert: JK2 score export failed; incomplete owned outputs removed" );
+}
+
 static void ExportJK2Gonk( const char *base ) {
 	const char *const mesh			   = "models/players/gonk/model.glm";
 	const char *const skeleton		   = "models/players/gonk/gonk.gla";
@@ -12672,6 +12965,10 @@ void Convert_f( const idCmdArgs &args ) {
 		ExportJK2PlayerBryar( args.Argv( 2 ) );
 		return;
 	}
+	if ( args.Argc( ) == 3 && idStr::Icmp( args.Argv( 1 ), "jk2-score" ) == 0 ) {
+		ExportJK2Score( args.Argv( 2 ) );
+		return;
+	}
 	if ( args.Argc( ) == 3 && idStr::Icmp( args.Argv( 1 ), "jk2-gonk" ) == 0 ) {
 		ExportJK2Gonk( args.Argv( 2 ) );
 		return;
@@ -13082,6 +13379,7 @@ void Convert_f( const idCmdArgs &args ) {
 		common->Printf( "q3Convert jk2-base-ceiling-turret <retail base directory>\n" );
 		common->Printf( "q3Convert jk2-sentry-model <retail base directory>\n" );
 		common->Printf( "q3Convert jk2-gonk <retail base directory>\n" );
+		common->Printf( "q3Convert jk2-score <retail base directory>\n" );
 		common->Printf( "q3Convert jk2-sentry-sounds <retail base directory>\n" );
 		common->Printf( "q3Convert jk2-bacta <retail base directory>\n" );
 		common->Printf( "q3Convert jk2-reticles <retail base directory>\n" );
