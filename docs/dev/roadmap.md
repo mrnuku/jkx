@@ -2512,6 +2512,15 @@ area meshes are outside the current import path.
   south to Y −576 and then east to this door. The first fresh-spawn attempt
   died in the officer fight, so it did not exercise the coolant entrance.
   See the [retail Kejim walkthrough](https://www.tweaktown.com/gaming/1803/jedi_outcast_walkthrough_kejim/index.html).
+  In a focused Release check at medium difficulty, Kyle started at
+  (264, −576, 0.36) with door 316 closed and the sampled enemies absent.
+  Normal run input opened the door, spawned all four guards and sentry 224,
+  and crossed to (536.01, −576, 0.25). Health fell to 88 after settling.
+  This qualifies the local entrance and encounter activation after diagnostic
+  placement. The source audit also found that the glass behind the coolant
+  shutter, entity 296 and BSP model 115, was missing. The converter now
+  exports it through the native breakable-glass path after checking its
+  authored bounds, brush count and material. Its retail runtime test is open.
   The converter also maps the pod encounter's `target_delay` (Base source
   38) to a native relay from `podenemies` to `trig_field2`. A Release fixture
   using the retail entity record confirmed a four-second activation delay
