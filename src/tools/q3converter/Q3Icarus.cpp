@@ -525,6 +525,8 @@ static bool FormatUseScriptSwitch( const icarusView_t &script, const icarusInstr
 		mode = 0;
 	} else if ( AsciiEqual( member.Text( ), "kejim_base/crystals_up" ) ) {
 		mode = 1;
+	} else if ( AsciiEqual( member.Text( ), "kejim_post/jan_busy" ) ) {
+		mode = 2;
 	} else {
 		return false;
 	}
@@ -1410,6 +1412,34 @@ static bool FormatCondition( const icarusView_t &script, const icarusInstruction
 			return false;
 		}
 	}
+	if ( args[ 0 ].type == 37 ) {
+		if ( args[ 0 ].length != 4 || args[ 1 ].type != 6 || args[ 2 ].type != 6 || args[ 4 ].type != 6 ||
+			 args[ 3 ].type < 15 || args[ 3 ].type > 18 || args[ 3 ].length != 4 || ReadU32( args[ 3 ].data ) != 0 ) {
+			return false;
+		}
+		float	  values[ 3 ];
+		const int indices[] = { 1, 2, 4 };
+		for ( int i = 0; i < 3; ++i ) {
+			const uint32_t bits = ReadU32( args[ indices[ i ] ].data );
+			memcpy( &values[ i ], &bits, sizeof( float ) );
+			if ( !( values[ i ] >= -1000000.0f && values[ i ] <= 1000000.0f ) ) {
+				return false;
+			}
+		}
+		if ( values[ 0 ] > values[ 1 ] ) {
+			return false;
+		}
+		const char *const comparisons[] = { ">", "<", "==", "!=" };
+		idStr::snPrintf( line, sizeof( line ), "\tif ( ( %.9g + sys.random( %.9g ) ) %s %.9g ) {\n",
+						 double( values[ 0 ] ), double( values[ 1 ] ) - values[ 0 ], comparisons[ args[ 3 ].type - 15 ],
+						 double( values[ 2 ] ) );
+		for ( char *at = line; *at != '\0'; ++at ) {
+			if ( *at == ',' ) {
+				*at = '.';
+			}
+		}
+		return true;
+	}
 	if ( args[ 0 ].type == 36 && args[ 0 ].length == 4 && ReadU32( args[ 0 ].data ) == 0x42100000u &&
 		 args[ 1 ].type == 6 && ReadU32( args[ 1 ].data ) == 0x40800000u && args[ 2 ].Text( ) != NULL &&
 		 AsciiEqual( args[ 2 ].Text( ), "set_location" ) && ( args[ 3 ].type == 17 || args[ 3 ].type == 18 ) &&
@@ -1999,9 +2029,9 @@ static bool WriteIcarusBody( const icarusView_t &script, const char *stem, idFil
 				idStr::snPrintf( line, sizeof( line ), "\towner.startSoundShader( \"%s\", 0 );\n", path );
 			}
 		} else if ( instruction.opcode == ICARUS_FLUSH ) {
-			// The Kejim combat callback starts by replacing the actor's previous sequence.
-			if ( taskBody || branch || runs != NULL || instruction.offset != icarusView_t::FIRST_INSTRUCTION ||
-				 instruction.flags != 0 || instruction.memberCount != 0 ) {
+			// A combat callback or affected actor can replace its previous sequence at entry.
+			if ( taskBody || branch || runs != NULL || instruction.offset != begin || instruction.flags != 0 ||
+				 instruction.memberCount != 0 ) {
 				return false;
 			}
 			idStr::snPrintf( line, sizeof( line ), "\tif ( !owner ) { return; }\n\towner.jkxFlushActor();\n" );

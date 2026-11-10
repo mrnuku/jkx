@@ -1533,7 +1533,7 @@ static bool BindEncounterActorScript( assetSet_t &assets, const char *path, cons
 	icarusView_t		view;
 	icarusTranslation_t result = { };
 	translated.Clear( false );
-	if ( !assets.Find( path, reference ) || !assets.Read( reference, bytes, 1024u ) ||
+	if ( !assets.Find( path, reference ) || !assets.Read( reference, bytes, 4096u ) ||
 		 !view.Open( bytes.Ptr( ), bytes.Num( ) ) ||
 		 !WriteIcarusScript( view, stem, &translated, result, sounds != NULL ? CollectCampaignSound : NULL, sounds ) ) {
 		common->Warning( "q3Convert: cannot translate encounter actor script '%s' (opcode %u at byte %d)", path,
@@ -1582,6 +1582,7 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 	int					  beamTrainCount		 = 0;
 	int					  movingBeamCount		 = 0;
 	int					  janCount		 = 0;
+	bool				  boundJanBusy					  = false;
 	int					  cinematicActorCount	 = 0;
 	int					  shuttleGuardCount		 = 0;
 	int					  baseAmbushGuardCount	 = 0;
@@ -3815,6 +3816,15 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 							 failurePath[ 0 ] != '\0' ? failurePath : path.c_str( ), result.opcode, result.offset );
 			++deferredCallback;
 			continue;
+		}
+		if ( path.Icmp( "scripts/kejim_post/jan_control_booth1.ibi" ) == 0 ||
+			 path.Icmp( "scripts/kejim_post/jan_open_doors.ibi" ) == 0 ) {
+			idList<unsigned char> busyBytes;
+			idFile_Memory		  busyScript;
+			if ( !BindEncounterActorScript( assets, "scripts/kejim_post/jan_busy.ibi", "post_jan_busy", boundJanBusy,
+											busyBytes, busyScript, work, runners, &soundContext ) ) {
+				return false;
+			}
 		}
 		if ( coolantShutdown ) {
 			static const char shutdownWrapper[] =
