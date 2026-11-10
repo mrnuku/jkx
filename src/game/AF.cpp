@@ -152,7 +152,8 @@ bool idAF::UpdateAnimation( void ) {
 		origin = ( bodyOrigin - jointMods[i].jointBodyOrigin * axis - renderOrigin ) * renderAxis.Transpose();
 		animator->SetAFPoseJointMod( jointMods[i].jointHandle, jointMods[i].jointMod, axis, origin );
 	}
-	animator->FinishAFPose( modifiedAnim, GetBounds().Expand( POSE_BOUNDS_EXPANSION ), gameLocal.time );
+	animator->FinishAFPose( modifiedAnim, GetBounds( ).Expand( POSE_BOUNDS_EXPANSION ), gameLocal.time,
+							HasExactReferencePose( ) ? referenceFrame : 0, HasExactReferencePose( ) );
 	animator->SetAFPoseBlendWeight( 1.0f );
 
 	return true;
@@ -456,7 +457,11 @@ void idAF::SetBase( idAFBody *body, const idJointMat *joints ) {
 	physicsObj.ForceBodyId( body, 0 );
 	baseOrigin = body->GetWorldOrigin();
 	baseAxis = body->GetWorldAxis();
-	AddBody( body, joints, animator->GetJointName( animator->GetFirstChild( "origin" ) ), AF_JOINTMOD_AXIS );
+	if ( HasExactReferencePose( ) ) {
+		AddBody( body, joints, self->spawnArgs.GetString( "jkx_death_af_base_joint" ), AF_JOINTMOD_BOTH );
+	} else {
+		AddBody( body, joints, animator->GetJointName( animator->GetFirstChild( "origin" ) ), AF_JOINTMOD_AXIS );
+	}
 }
 
 /*
@@ -824,18 +829,42 @@ bool idAF::Load( idEntity *ent, const char *fileName, bool purgeAF /* = false */
 		return false;
 	}
 
-	// get the modified animation
-	modifiedAnim = animator->GetAnim( ARTICULATED_FIGURE_ANIM );
-	if ( !modifiedAnim ) {
-		gameLocal.Warning( "idAF::Load: articulated figure '%s' for entity '%s' at (%s) has no modified animation '%s'",
-							name.c_str(), ent->name.c_str(), ent->GetPhysics()->GetOrigin().ToString(0), ARTICULATED_FIGURE_ANIM );
+	const char *reference = self->spawnArgs.GetString( "jkx_af_reference_anim" );
+	const bool	exact	  = reference[ 0 ] != '\0' && name.Icmp( self->spawnArgs.GetString( "jkx_death_af" ) ) == 0;
+	referenceFrame		  = exact ? self->spawnArgs.GetInt( "jkx_af_reference_frame", "-1" ) : -1;
+	modifiedAnim		  = animator->GetAnim( exact ? reference : ARTICULATED_FIGURE_ANIM );
+	const idAnim	*animation = animator->GetAnim( modifiedAnim );
+	const idMD5Anim *clip	   = animation != NULL ? animation->MD5Anim( 0 ) : NULL;
+	numJoints				   = animator->NumJoints( );
+	if ( clip == NULL || numJoints <= 0 ||
+		 ( exact && ( referenceFrame < 0 || referenceFrame >= clip->NumFrames( ) || numJoints != clip->NumJoints( ) ||
+					  animator->GetJointHandle( self->spawnArgs.GetString( "jkx_death_af_base_joint" ) ) <= 0 ) ) ) {
+		gameLocal.Warning( "idAF::Load: invalid reference pose for articulated figure '%s' on '%s'", name.c_str( ),
+						   ent->GetName( ) );
 		return false;
 	}
 
-	// create the animation frame used to setup the articulated figure
-	numJoints = animator->NumJoints();
-	joints = ( idJointMat * )_alloca16( numJoints * sizeof( joints[0] ) );
-	gameEdit->ANIM_CreateAnimFrame( model, animator->GetAnim( modifiedAnim )->MD5Anim( 0 ), numJoints, joints, 1, animator->ModelDef()->GetVisualOffset(), animator->RemoveOrigin() );
+	joints = ( idJointMat * )_alloca16( numJoints * sizeof( joints[ 0 ] ) );
+	if ( exact ) {
+		// Joint-to-body offsets and declaration constraints must use the same exact
+		// authored frame as FinishAFPose, including the root translation policy.
+		idJointQuat *frame = ( idJointQuat * )_alloca16( numJoints * sizeof( frame[ 0 ] ) );
+		clip->GetSingleFrame( referenceFrame, frame, modelDef->GetChannelJoints( ANIMCHANNEL_ALL ),
+							  modelDef->NumJointsOnChannel( ANIMCHANNEL_ALL ) );
+		if ( animator->RemoveOrigin( ) ) {
+#ifdef VELOCITY_MOVE
+			frame[ 0 ].t.x = 0.0f;
+#else
+			frame[ 0 ].t.Zero( );
+#endif
+		}
+		frame[ 0 ].t += modelDef->GetVisualOffset( );
+		SIMDProcessor->ConvertJointQuatsToJointMats( joints, frame, numJoints );
+		SIMDProcessor->TransformJoints( joints, modelDef->JointParents( ), 1, numJoints - 1 );
+	} else {
+		gameEdit->ANIM_CreateAnimFrame( model, clip, numJoints, joints, 1, modelDef->GetVisualOffset( ),
+										animator->RemoveOrigin( ) );
+	}
 
 	// set all vector positions from model joints
 	file->Finish( GetJointTransform, joints, animator );
@@ -1031,7 +1060,11 @@ void idAF::StartFromCurrentPose( int inheritVelocityTime ) {
 
 	physicsObj.UpdateClipModels();
 
-	TestSolid();
+	// The completed authored animation already supplies the first visible pose.
+	// Let ordinary contacts resolve it during the next simulation step.
+	if ( !HasExactReferencePose( ) ) {
+		TestSolid( );
+	}
 
 	Start();
 

@@ -4729,7 +4729,7 @@ void idAnimator::SetAFPoseJointMod( const jointHandle_t jointNum, const AFJointM
 idAnimator::FinishAFPose
 =====================
 */
-void idAnimator::FinishAFPose( int animNum, const idBounds &bounds, const int time ) {
+void idAnimator::FinishAFPose( int animNum, const idBounds &bounds, const int time, int frame, bool preserveAll ) {
 	int					i, j;
 	int					numJoints;
 	int					parentNum;
@@ -4763,7 +4763,11 @@ void idAnimator::FinishAFPose( int animNum, const idBounds &bounds, const int ti
 	}
 
 	idJointQuat *jointFrame = ( idJointQuat * )_alloca16( numJoints * sizeof( *jointFrame ) );
-	md5anim->GetSingleFrame( 0, jointFrame, modelDef->GetChannelJoints( ANIMCHANNEL_ALL ), modelDef->NumJointsOnChannel( ANIMCHANNEL_ALL ) );
+	if ( frame < 0 || frame >= md5anim->NumFrames( ) ) {
+		return;
+	}
+	md5anim->GetSingleFrame( frame, jointFrame, modelDef->GetChannelJoints( ANIMCHANNEL_ALL ),
+							 modelDef->NumJointsOnChannel( ANIMCHANNEL_ALL ) );
 
 	if ( removeOriginOffset ) {
 #ifdef VELOCITY_MOVE
@@ -4855,7 +4859,7 @@ void idAnimator::FinishAFPose( int animNum, const idBounds &bounds, const int ti
 	// lock all parents of modified joints
 	AFPoseJoints.SetNum( 0, false );
 	for ( i = 0; i < numJoints; i++ ) {
-		if ( blendJoints[i] ) {
+		if ( preserveAll || blendJoints[ i ] ) {
 			AFPoseJoints.Append( i );
 		}
 	}

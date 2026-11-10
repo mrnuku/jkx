@@ -1855,14 +1855,17 @@ bool idActor::StartRagdoll( void ) {
 		return true;
 	}
 
-	// Raise the origin up 5 units to help ensure the ragdoll doesnt start in the ground
-	GetPhysics()->SetOrigin( GetPhysics()->GetOrigin() + GetPhysics()->GetGravityNormal() * -5.0f );
-	UpdateModelTransform();
+	const bool exact = af.HasExactReferencePose( );
+	if ( !exact ) {
+		// Preserve the standard clearance for immediate ragdolls.
+		GetPhysics( )->SetOrigin( GetPhysics( )->GetOrigin( ) - GetPhysics( )->GetGravityNormal( ) * 5.0f );
+	}
+	UpdateModelTransform( );
 
 	// disable the monster bounding box
 	GetPhysics()->DisableClip();
 
-	af.StartFromCurrentPose( spawnArgs.GetInt( "velocityTime", "0" ) );
+	af.StartFromCurrentPose( exact ? 0 : spawnArgs.GetInt( "velocityTime", "0" ) );
 
 	slomoStart = MS2SEC( gameLocal.time ) + spawnArgs.GetFloat( "ragdoll_slomoStart", "-1.6" );
 	slomoEnd = MS2SEC( gameLocal.time ) + spawnArgs.GetFloat( "ragdoll_slomoEnd", "0.8" );
@@ -1914,9 +1917,75 @@ bool idActor::StartRagdoll( void ) {
 
 // RAVEN BEGIN
 // bdube: evaluate one ragdoll frame
-	RunPhysics();
+	if ( !exact ) {
+		RunPhysics( );
+	}
 // RAVEN END
 
+	return true;
+}
+
+bool idActor::StartAuthoredDeathRagdoll( int animation, int frame ) {
+	const char	 *figure = spawnArgs.GetString( "jkx_death_af" );
+	const idAnim *clip	 = animator.GetAnim( animation );
+	if ( figure[ 0 ] == '\0' || health > 0 || af.IsActive( ) || clip == NULL || frame < 0 ||
+		 frame >= clip->NumFrames( ) ) {
+		return false;
+	}
+
+	// These keys are serialized with the entity, so native AF restore can reconstruct
+	// its declaration from the same reference without another save format field.
+	spawnArgs.Set( "jkx_af_reference_anim", clip->FullName( ) );
+	spawnArgs.SetInt( "jkx_af_reference_frame", frame );
+	af.SetAnimator( &animator );
+	if ( !af.Load( this, figure, true ) ) {
+		spawnArgs.Delete( "jkx_af_reference_anim" );
+		spawnArgs.Delete( "jkx_af_reference_frame" );
+		return false;
+	}
+
+	animator.ClearAllJoints( );
+	animator.ForceUpdate( );
+	UpdateModelTransform( );
+	idList<idJointMat> previous;
+	if ( cvarSystem->GetCVarBool( "developer" ) ) {
+		previous.SetNum( animator.NumJoints( ) );
+		for ( int i = 0; i < previous.Num( ); ++i ) {
+			idVec3 origin;
+			idMat3 axis;
+			if ( !GetJointWorldTransform( jointHandle_t( i ), gameLocal.time, origin, axis ) ) {
+				previous.Clear( );
+				break;
+			}
+			previous[ i ].SetTranslation( origin );
+			previous[ i ].SetRotation( axis );
+		}
+	}
+	if ( !StartRagdoll( ) ) {
+		return false;
+	}
+	spawnArgs.SetInt( "jkx_death_af_start", gameLocal.time );
+	UpdateModelTransform( );
+	if ( previous.Num( ) > 0 ) {
+		float positionError = 0.0f;
+		float axisError		= 0.0f;
+		for ( int i = 0; i < previous.Num( ); ++i ) {
+			idVec3 origin;
+			idMat3 axis;
+			if ( !GetJointWorldTransform( jointHandle_t( i ), gameLocal.time, origin, axis ) ) {
+				gameLocal.Warning( "JKX ragdoll pose receipt missing joint %d on '%s'", i, GetName( ) );
+				return true;
+			}
+			positionError		 = Max( positionError, ( origin - previous[ i ].ToVec3( ) ).Length( ) );
+			const idMat3 oldAxis = previous[ i ].ToMat3( );
+			for ( int row = 0; row < 3; ++row ) {
+				axisError = Max( axisError, ( axis[ row ] - oldAxis[ row ] ).Length( ) );
+			}
+		}
+		gameLocal.Printf(
+			"JKX_RAGDOLL_FINAL_FRAME name=%s clip=%s frame=%d joints=%d position_error=%.6f axis_error=%.6f\n",
+			GetName( ), clip->FullName( ), frame, previous.Num( ), positionError, axisError );
+	}
 	return true;
 }
 
