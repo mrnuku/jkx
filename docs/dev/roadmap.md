@@ -1889,8 +1889,10 @@ and a packed source-grid writer remain open.
   Standing up removed the spine correction.
   The voice fixture for `0801420f7` and `6a25733bb` exported 120 retail
   samples across five profiles. A native guard played its battle cue on
-  acquiring Kyle and its pain and death cues on taking damage. Footsteps
-  and campaign chatter coverage remain open.
+  acquiring Kyle and its pain and death cues on taking damage. The native
+  exporter for `e55252e87` verified all eight retail footstep samples and
+  emitted the authored walk frames 7/21 and run frames 9/21 for guards
+  and officers. Live footsteps and campaign chatter coverage remain open.
   The `976eb771c` rack fixtures passed native BSP tests for stationary
   supplies, no-fill flags and difficulty-specific quantities. Cargo and
   hidden supply drops landed in `40fc5c74e`. A fresh retail conversion
