@@ -4581,20 +4581,34 @@ void idPlayer::DrawJKXReticle( const renderView_t &view ) {
 	if ( debug ) {
 		spawnArgs.SetBool( "jkx_crosshair_visible", false );
 	}
+	rvVehicle	  *vehicle = vehicleController.GetVehicle( );
+	rvJKXEmplaced *mounted =
+		vehicle != NULL && vehicle->IsType( rvJKXEmplaced::Type ) ? static_cast<rvJKXEmplaced *>( vehicle ) : NULL;
 	if ( jkx_crosshair.GetInteger( ) == 0 || health <= 0 || disableHud || !g_showHud.GetBool( ) || spectating ||
 		 influenceActive != INFLUENCE_NONE || objectiveSystemOpen || gameDebug.IsHudActive( DBGHUD_ANY ) ||
-		 GuiActive( ) || privateCameraView || gameLocal.GetCamera( ) || gameLocal.inCinematic ||
-		 vehicleController.IsDriving( ) || IsVRHandAiming( ) || weaponWheelBlend > 0.01f || zoomed || !weapon ||
-		 !weaponEnabled || hiddenWeapon || !PrepareJKXReticle( ) ) {
+		 GuiActive( ) || privateCameraView || gameLocal.GetCamera( ) || gameLocal.inCinematic || IsVRHandAiming( ) ||
+		 weaponWheelBlend > 0.01f ||
+		 ( mounted == NULL &&
+		   ( vehicleController.IsDriving( ) || zoomed || !weapon || !weaponEnabled || hiddenWeapon ) ) ||
+		 !PrepareJKXReticle( ) ) {
 		return;
 	}
 	idVec3 start;
-	idVec3 direction;
-	if ( !weapon->GetNominalShotRay( start, direction ) ) {
-		return;
-	}
+	idVec3	direction;
 	trace_t hit;
-	gameLocal.TracePoint( this, hit, start, start + direction * 4096.0f, MASK_SHOT_RENDERMODEL, this );
+	if ( mounted != NULL ) {
+		idClip *clip = gameLocal.GetEntityClipWorld( this );
+		if ( clip == NULL || !mounted->GetNominalShotRay( start, direction ) ) {
+			return;
+		}
+		clip->Translation( hit, start, start + direction * 4096.0f, NULL, mat3_identity, MASK_SHOT_BOUNDINGBOX, mounted,
+						   this );
+	} else {
+		if ( !weapon->GetNominalShotRay( start, direction ) ) {
+			return;
+		}
+		gameLocal.TracePoint( this, hit, start, start + direction * 4096.0f, MASK_SHOT_RENDERMODEL, this );
+	}
 	idVec2 screen;
 	if ( !ProjectJKXReticle( view, hit.endpos, screen ) ) {
 		return;
@@ -4819,7 +4833,9 @@ void idPlayer::DrawHUD( idUserInterface *_hud ) {
 	if ( vehicleController.IsDriving( ) ) {
 		if ( !gameDebug.IsHudActive( DBGHUD_ANY ) ) {
 			vehicleController.DrawHUD( );
-			if ( cursor && health > 0 && weaponWheelBlend <= 0.01f ) {		
+			const rvVehicle *mounted = vehicleController.GetVehicle( );
+			const bool jk2Emplaced	 = IsJK2ForceWorld( ) && mounted != NULL && mounted->IsType( rvJKXEmplaced::Type );
+			if ( !jk2Emplaced && cursor && health > 0 && weaponWheelBlend <= 0.01f ) {
 				// mekberg: adjustable crosshair size.
 				int crossSize = cvarSystem->GetCVarInteger( "g_crosshairSize" );
 				crossSize = crossSize - crossSize % 8;
@@ -12416,6 +12432,14 @@ void idPlayer::Damage( idEntity *inflictor, idEntity *attacker, const idVec3 &di
 		 !( inflictor != NULL && inflictor->spawnArgs.GetBool( "jkx_walkway_hurt" ) &&
 			idStr::Icmp( damageDefName, "jkx_damage_walkway" ) == 0 ) ) {
 		return;
+	}
+
+	if ( IsJK2ForceWorld( ) && !noclip && !spectating && !gameLocal.inCinematic ) {
+		rvVehicle *mounted = vehicleController.GetVehicle( );
+		if ( mounted != NULL && mounted->IsType( rvJKXEmplaced::Type ) ) {
+			mounted->Damage( inflictor, attacker, dir, damageDefName, damageScale, INVALID_JOINT );
+			return;
+		}
 	}
 
 	if ( !fl.takedamage || noclip || spectating || gameLocal.inCinematic ) {

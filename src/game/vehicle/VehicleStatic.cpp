@@ -125,6 +125,7 @@ public:
 	void Spawn( );
 	void RunPostPhysics( ) override;
 	bool Fire( ) override;
+	bool GetNominalShotRay( idVec3 &muzzle, idVec3 &forward ) const;
 };
 
 CLASS_DECLARATION( rvVehicleWeapon, rvWeaponJKXEmplaced )
@@ -159,26 +160,11 @@ bool rvWeaponJKXEmplaced::Fire( ) {
 		 gun->spawnArgs.GetBool( "jkx_inactive" ) || projectileDef == NULL ) {
 		return false;
 	}
-	const char *const	boneKeys[]	 = { "jkx_muzzle1_bone", "jkx_muzzle2_bone" };
-	const char *const	offsetKeys[] = { "jkx_muzzle1_offset", "jkx_muzzle2_offset" };
-	const char *const	axisKeys[]	 = { "jkx_muzzle1_axis", "jkx_muzzle2_axis" };
-	const int			barrel		 = jointIndex & 1;
-	const jointHandle_t joint = gun->GetAnimator( )->GetJointHandle( gun->spawnArgs.GetString( boneKeys[ barrel ] ) );
-	idVec3				offset;
-	idMat3				tagAxis;
-	idVec3				muzzle;
-	idMat3				jointAxis;
-	if ( joint == INVALID_JOINT || !gun->spawnArgs.GetVector( offsetKeys[ barrel ], NULL, offset ) ||
-		 !gun->spawnArgs.GetMatrix( axisKeys[ barrel ], NULL, tagAxis ) ||
-		 !gun->GetJointWorldTransform( joint, gameLocal.time, muzzle, jointAxis ) ) {
-		gameLocal.Warning( "JKX: mounted gun '%s' has no converted muzzle %d", gun->GetName( ), barrel + 1 );
-		currentAmmo = 0;
-		return false;
-	}
-	muzzle += offset * jointAxis;
-	idVec3 forward = tagAxis[ 1 ] * jointAxis;
-	if ( !( forward.Normalize( ) > 0.001f ) ) {
-		gameLocal.Warning( "JKX: mounted gun '%s' has an invalid muzzle axis", gun->GetName( ) );
+	const int barrel = jointIndex & 1;
+	idVec3	  muzzle;
+	idVec3	  forward;
+	if ( !GetNominalShotRay( muzzle, forward ) ) {
+		gameLocal.Warning( "JKX: mounted gun '%s' has no valid converted muzzle %d", gun->GetName( ), barrel + 1 );
 		currentAmmo = 0;
 		return false;
 	}
@@ -203,6 +189,29 @@ bool rvWeaponJKXEmplaced::Fire( ) {
 	gun->spawnArgs.SetInt( "jkx_emplaced_last_barrel", barrel + 1 );
 	gun->spawnArgs.SetVector( "jkx_emplaced_last_muzzle", muzzle );
 	return true;
+}
+
+bool rvWeaponJKXEmplaced::GetNominalShotRay( idVec3 &muzzle, idVec3 &forward ) const {
+	rvVehicle *gun = parent.GetEntity( );
+	if ( gun == NULL ) {
+		return false;
+	}
+	const char *const	boneKeys[]	 = { "jkx_muzzle1_bone", "jkx_muzzle2_bone" };
+	const char *const	offsetKeys[] = { "jkx_muzzle1_offset", "jkx_muzzle2_offset" };
+	const char *const	axisKeys[]	 = { "jkx_muzzle1_axis", "jkx_muzzle2_axis" };
+	const int			barrel		 = jointIndex & 1;
+	const jointHandle_t joint = gun->GetAnimator( )->GetJointHandle( gun->spawnArgs.GetString( boneKeys[ barrel ] ) );
+	idVec3				offset;
+	idMat3				tagAxis;
+	idMat3				jointAxis;
+	if ( joint == INVALID_JOINT || !gun->spawnArgs.GetVector( offsetKeys[ barrel ], NULL, offset ) ||
+		 !gun->spawnArgs.GetMatrix( axisKeys[ barrel ], NULL, tagAxis ) ||
+		 !gun->GetJointWorldTransform( joint, gameLocal.time, muzzle, jointAxis ) ) {
+		return false;
+	}
+	muzzle += offset * jointAxis;
+	forward = tagAxis[ 1 ] * jointAxis;
+	return forward.Normalize( ) > 0.001f;
 }
 
 CLASS_DECLARATION( rvVehicleStatic, rvJKXEmplaced )
@@ -234,12 +243,12 @@ void rvJKXEmplaced::Spawn( ) {
 	GetPhysics( )->SetClipBox( idBounds( idVec3( -30, -30, -5 ), idVec3( 30, 30, 60 ) ), 1 );
 	GetPhysics( )->SetContents( CONTENTS_BODY | CONTENTS_RENDERMODEL );
 	fl.usable	  = true;
-	fl.takedamage = false;
+	fl.takedamage = health > 0 && spawnArgs.GetBool( "jkx_emplaced_vulnerable" );
 }
 
 int rvJKXEmplaced::AddDriver( int position, idActor *driver ) {
 	if ( position != 0 || driver == NULL || driver != gameLocal.GetLocalPlayer( ) || driver->health <= 0 ||
-		 spawnArgs.GetBool( "jkx_inactive" ) ) {
+		 health <= 0 || spawnArgs.GetBool( "jkx_inactive" ) ) {
 		return -1;
 	}
 	const int added = rvVehicleStatic::AddDriver( position, driver );
@@ -273,6 +282,31 @@ void rvJKXEmplaced::GetEyePosition( int position, idVec3 &origin, idMat3 &axis )
 	}
 	origin += seat->mDriverOffset * axis + idVec3( 0, 0, 38 );
 	axis = seat->fl.inputValid ? seat->mInputAngles.ToMat3( ) : GetPhysics( )->GetAxis( );
+}
+
+bool rvJKXEmplaced::GetNominalShotRay( idVec3 &origin, idVec3 &forward ) {
+	rvVehicleWeapon *active = GetPosition( 0 )->GetActiveWeapon( );
+	return active != NULL && active->IsType( rvWeaponJKXEmplaced::Type ) &&
+		   static_cast<rvWeaponJKXEmplaced *>( active )->GetNominalShotRay( origin, forward );
+}
+
+void rvJKXEmplaced::Damage( idEntity *inflictor, idEntity *attacker, const idVec3 &dir, const char *damageDefName,
+							float damageScale, int location ) {
+	if ( !fl.takedamage ) {
+		return;
+	}
+	const idActor *driver = GetPosition( 0 )->GetDriver( );
+	if ( driver != NULL && attacker != NULL && attacker->IsType( idActor::Type ) &&
+		 static_cast<const idActor *>( attacker )->team == driver->team ) {
+		return;
+	}
+	idEntity::Damage( inflictor, attacker, dir, damageDefName, damageScale, location );
+}
+
+void rvJKXEmplaced::Killed( idEntity *inflictor, idEntity *attacker, int damage, const idVec3 &dir, int location ) {
+	fl.takedamage = false;
+	EjectAllDrivers( true );
+	rvVehicleStatic::Killed( inflictor, attacker, damage, dir, location );
 }
 
 void rvJKXEmplaced::Event_Mount( idEntity *activator ) {
