@@ -3401,6 +3401,10 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 		}
 		if ( usable || door || breakable || scriptedMover || exitField ) {
 			const char *scriptTarget = runner.scriptTargetName;
+			const bool	towerPedestal	  = scriptedMover && index == 86 && strcmp( scriptTarget, "tower" ) == 0;
+			const bool	towerElevator	  = scriptedMover && index == 378 && strcmp( scriptTarget, "elevator" ) == 0;
+			const bool	towerMover		  = towerPedestal || towerElevator;
+			const int	sourceCrusherFlag = 8;
 			const bool	hologramIdle = idStr::Icmp( scriptTarget, "mon_mothma_idle" ) == 0;
 			const bool	hologramBack = idStr::Icmp( scriptTarget, "mon_mothma_back" ) == 0;
 			const bool	hologram =
@@ -3431,7 +3435,9 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 			const int	usableFlags = comboSwitch ? ( 8 | 64 ) : generatorSwitch || mouseSwitch ? 64 : 1;
 			char modelName[ 32 ];
 			if ( ( int( flags ) & ~( door ? doorCrusher | doorLocked | doorToggle | ( supplyDoor ? supplyFlags : 0 )
-										  : ( breakable ? breakableFlags : usableFlags ) ) ) != 0 ||
+										  : ( breakable	   ? breakableFlags
+											  : towerMover ? sourceCrusherFlag
+														   : usableFlags ) ) ) != 0 ||
 				 ( frameStatic && flags != 0 ) || ( !usable && callback[ 0 ] != '\0' ) ||
 				 ( usable && !generatorSwitch && runner.targetName[ 0 ] == '\0' &&
 				   runner.scriptTargetName[ 0 ] == '\0' ) ||
@@ -3470,6 +3476,31 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 				continue;
 			}
 			runner.usableModel = int( modelIndex );
+			if ( towerMover ) {
+				const float expectedOrigin[ 3 ] = { towerPedestal ? 264.0f : 448.0f, towerPedestal ? 160.0f : -128.0f,
+													towerPedestal ? 336.0f : -8.0f };
+				char		soundSet[ 32 ];
+				float		damage;
+				bool		haveDamage;
+				if ( classname == NULL || !entities.Equal( *classname, "func_static" ) || flags != sourceCrusherFlag ||
+					 entities.Entity( index )->pairCount != 7 || runner.targetName[ 0 ] != '\0' || runner.wait != 0 ||
+					 runner.delay != 0 || runner.origin[ 0 ] != expectedOrigin[ 0 ] ||
+					 runner.origin[ 1 ] != expectedOrigin[ 1 ] || runner.origin[ 2 ] != expectedOrigin[ 2 ] ||
+					 modelIndex != ( towerPedestal ? 35 : 149 ) || model.brushCount != ( towerPedestal ? 1 : 4 ) ||
+					 model.surfaceCount != ( towerPedestal ? 6 : 32 ) ||
+					 !RunnerText( entities, index, "soundset", soundSet, sizeof( soundSet ) ) ||
+					 strcmp( soundSet, towerPedestal ? "pedestal" : "platform" ) != 0 ||
+					 !entities.Scalar( index, "dmg", damage, haveDamage ) || !haveDamage ||
+					 damage != ( towerPedestal ? 8.0f : 25.0f ) ) {
+					common->Warning( "q3Convert: invalid Post tower mover %d (source contract)", index );
+					return false;
+				}
+				// Native pushers carry riders. Raven's crusher damage and sound set need separate policies.
+				runner.scriptedMover = true;
+				runners.entries.Append( runner );
+				++usableCount;
+				continue;
+			}
 			if ( exitField ) {
 				bspSurface_t surface;
 				bspShader_t	 shader;
