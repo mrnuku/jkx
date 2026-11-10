@@ -3125,7 +3125,11 @@ and a packed source-grid writer remain open.
   28 units. A second door, 1605, rejected Use after the first crate consumed
   the key. The check used diagnostic positioning and a spawned retail-key
   equivalent. The route from the booth officer to the crates and live patrol
-  traversal remain open.
+  traversal remain open. A separate Release run saved during crate 1617's
+  lid rotation at −16.88°, before the shelf moved. A fresh process loaded
+  that save and reached the authored endpoints of −90° and Y 144. A second
+  crate rejected Use after restore, confirming that the consumed Supply Key
+  stayed consumed. The check reused the diagnostic player position and key.
   The converter now admits the authored NPC-only touch volumes. Post
   entities 55 and 177 filter on Jan's script name, while Post 117 and
   Base 645 accept any native AI actor. Jan's actor and scripted movement
