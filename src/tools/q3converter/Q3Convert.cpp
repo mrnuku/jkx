@@ -12069,6 +12069,68 @@ static void ExportJK2TurretEffects( const char *base ) {
 	common->Warning( "q3Convert: turret effect export failed" );
 }
 
+static void ExportJK2KylePresentation( const char *base ) {
+	const char *const output	 = "def/jkx_kyle_presentation.def";
+	const char *const mesh		 = "models/players/kyle/model.glm";
+	const char *const skeleton	 = "models/players/_humanoid/_humanoid.gla";
+	const char *const nativeMesh = "models/q3convert/jkx_cinematic2_kyle.md5mesh";
+	const char *const walk		 = "models/q3convert/jkx_cinematic2_kyle_both_walk1.md5anim";
+	if ( fileSystem->ReadFile( output, NULL ) >= 0 ||
+		 fileSystem->ReadFile( idStr( output ) + ".pending", NULL ) >= 0 ) {
+		common->Warning( "q3Convert: Kyle presentation output already exists" );
+		return;
+	}
+	if ( fileSystem->ReadFile( nativeMesh, NULL ) <= 0 || fileSystem->ReadFile( walk, NULL ) <= 0 ) {
+		common->Warning( "q3Convert: export jk2-cinematic2-actors before jk2-kyle-presentation" );
+		return;
+	}
+	skeletalAttachment_t hand = { "*r_hand", idStr( ), vec3_origin, ang_zero };
+	ExportSkeletal( base, mesh, skeleton, NULL, NULL, NULL, NULL, 0.0f, false, NULL, &hand );
+	if ( hand.joint.Icmp( "rhang_tag_bone" ) != 0 ) {
+		common->Warning( "q3Convert: Kyle's retail right-hand weapon tag is missing" );
+		return;
+	}
+	const char *const clips[] = {
+		"BOTH_STAND1",		 "BOTH_RUN1",		   "BOTH_WALKBACK1",	   "BOTH_RUNBACK1",
+		"BOTH_STRAFE_LEFT1", "BOTH_STRAFE_RIGHT1", "BOTH_RUNSTRAFE_LEFT1", "BOTH_RUNSTRAFE_RIGHT1",
+		"BOTH_CROUCH1IDLE",	 "BOTH_CROUCH1WALK",   "BOTH_CROUCH1WALKBACK", "BOTH_INAIR1",
+		"BOTH_INAIRBACK1",	 "TORSO_WEAPONREADY2", "TORSO_WEAPONREADY3",   "BOTH_ATTACK2",
+		"BOTH_ATTACK3",		 "BOTH_DEATH1" };
+	idStr		  definition = va( "model jkx_kyle_gameplay_model\n{\nmesh %s\n"
+								   "channel torso ( *lower_lumbar )\nchannel legs ( *jkx_origin -*lower_lumbar )\n"
+								   "anim idle models/q3convert/jkx_kyle_both_stand1.md5anim\nanim BOTH_WALK1 %s\n",
+								   nativeMesh, walk );
+	idList<idStr> owned;
+	bool		  success = true;
+	for ( const char *clip : clips ) {
+		idStr stem = idStr( "jkx_kyle_" ) + clip;
+		stem.ToLower( );
+		const int previous = owned.Num( );
+		ExportSkeletal( base, mesh, skeleton, stem, NULL, clip, NULL, 0.0f, false, &owned );
+		if ( owned.Num( ) == previous ) {
+			success = false;
+			break;
+		}
+		definition += va( "anim %s models/q3convert/%s.md5anim\n", clip, stem.c_str( ) );
+	}
+	char handBinding[ 512 ];
+	idStr::snPrintf( handBinding, sizeof( handBinding ),
+					 "}\nentityDef jkx_kyle_presentation\n{\n\"model\" \"jkx_kyle_gameplay_model\"\n"
+					 "\"jkx_weapon_joint\" \"%s\"\n\"jkx_weapon_offset\" \"%.9g %.9g %.9g\"\n"
+					 "\"jkx_weapon_angles\" \"%.9g %.9g %.9g\"\n}\n",
+					 hand.joint.c_str( ), double( hand.offset.x ), double( hand.offset.y ), double( hand.offset.z ),
+					 double( hand.angles.pitch ), double( hand.angles.yaw ), double( hand.angles.roll ) );
+	definition += handBinding;
+	if ( success && PublishGeneratedFile( output, definition.c_str( ), definition.Length( ) ) ) {
+		common->Printf( "q3Convert: exported Kyle gameplay animation channels and retail right-hand tag\n" );
+		return;
+	}
+	for ( int index = 0; index < owned.Num( ); ++index ) {
+		fileSystem->RemoveFileChecked( owned[ index ] );
+	}
+	common->Warning( "q3Convert: Kyle presentation export failed; incomplete owned outputs removed" );
+}
+
 static void ExportJK2PlayerE11( const char *base ) {
 	static const char *const inputs[]  = { "sound/weapons/blaster/fire.mp3", "sound/weapons/blaster/alt_fire.mp3",
 										   "sound/weapons/blaster/select.mp3", "sound/weapons/w_pkup.wav" };
@@ -12198,6 +12260,10 @@ void Convert_f( const idCmdArgs &args ) {
 	}
 	if ( args.Argc( ) == 3 && idStr::Icmp( args.Argv( 1 ), "jk2-turret-effects" ) == 0 ) {
 		ExportJK2TurretEffects( args.Argv( 2 ) );
+		return;
+	}
+	if ( args.Argc( ) == 3 && idStr::Icmp( args.Argv( 1 ), "jk2-kyle-presentation" ) == 0 ) {
+		ExportJK2KylePresentation( args.Argv( 2 ) );
 		return;
 	}
 	if ( args.Argc( ) == 3 && idStr::Icmp( args.Argv( 1 ), "jk2-player-bryar" ) == 0 ) {
@@ -12578,6 +12644,7 @@ void Convert_f( const idCmdArgs &args ) {
 		common->Printf( "q3Convert jk2-player-e11 <retail base directory>\n" );
 		common->Printf( "q3Convert jk2-e11-effects <retail base directory>\n" );
 		common->Printf( "q3Convert jk2-turret-effects <retail base directory>\n" );
+		common->Printf( "q3Convert jk2-kyle-presentation <retail base directory>\n" );
 		common->Printf( "q3Convert jk2-default-imperial <retail base directory>\n" );
 		common->Printf( "q3Convert jk2-post-booth\n" );
 		common->Printf( "q3Convert jk2-base-mouse <retail base directory>\n" );

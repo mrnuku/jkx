@@ -46,6 +46,7 @@ PHASES = {
         ("jk2-sentry-sounds", "sound/q3convert_jkx_sentry.sndshd"),
     ),
     "bryar": (
+        ("jk2-kyle-presentation", "def/jkx_kyle_presentation.def"),
         ("jk2-bryar-view", "def/jkx_bryar_view.def"),
         ("jk2-player-bryar", "def/jkx_player_bryar.def"),
         ("jk2-e11-view", "def/jkx_e11_view.def"),
