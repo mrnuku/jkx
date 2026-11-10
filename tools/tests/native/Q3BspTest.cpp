@@ -2,6 +2,7 @@
 #include "src/tools/q3converter/Q3SourceGrid.h"
 #include "src/tools/q3converter/Q3Proc.h"
 #include "src/tools/q3converter/Q3Geometry.h"
+#include "src/tools/q3converter/Q3TriangleTrace.h"
 #include "src/tools/q3converter/Q3Lwo.h"
 #include "src/tools/q3converter/Q3Map.h"
 #include "src/tools/q3converter/Q3Entities.h"
@@ -265,6 +266,75 @@ static void TestTreeAndBudgets( ) {
 	ExpectError( fixture.Build( ), BSP_BAD_TREE, "disconnected node" );
 	PutInt( nodes + 4, int32_t( 0x80000000u ) );
 	ExpectError( fixture.Build( ), BSP_BAD_REFERENCE, "minimum-int child" );
+}
+
+static void TestWorldTriangleOcclusion( ) {
+	fixture_t fixture;
+	PutInt( fixture.lumps[ LUMP_SHADERS ].Ptr( ) + 64, 0 );
+	unsigned char *verts = fixture.lumps[ LUMP_VERTICES ].Ptr( );
+	PutFloat( verts + 8, 20 );
+	PutFloat( verts + 80, 64 );
+	PutFloat( verts + 80 + 8, 20 );
+	PutFloat( verts + 160, 0 );
+	PutFloat( verts + 160 + 4, 64 );
+	PutFloat( verts + 160 + 8, 20 );
+	idList<unsigned char> bytes = fixture.Build( );
+	bspView_t			  bsp;
+	Check( bsp.Open( bytes.Ptr( ), bytes.Num( ) ), "triangle trace source rejected" );
+	geometrySettings_t	 settings;
+	uint64_t			 work		 = settings.limits.maximumReferences;
+	bool				 opaque[ 1 ] = { true };
+	worldTriangleTrace_t trace;
+	Check( trace.Build( bsp, opaque, 1, settings, work ) && trace.TriangleCount( ) == 1 && trace.MemoryBytes( ) > 0,
+		   "opaque model 0 triangle was not indexed" );
+	const double	   start[ 3 ] = { 8, 8, 0 };
+	const double	   end[ 3 ]	  = { 8, 8, 40 };
+	worldTriangleHit_t hit;
+	Check( trace.Trace( start, end, -1, settings.limits, work, hit ) && hit.surface == 0 && hit.fraction == 0.5 &&
+			   hit.normal[ 2 ] == 1,
+		   "opaque triangle did not intercept the ray at its source plane" );
+	Check( trace.Trace( end, start, -1, settings.limits, work, hit ) && hit.surface == 0 && hit.fraction == 0.5 &&
+			   hit.normal[ 2 ] == -1,
+		   "opaque triangle trace was not two-sided" );
+	Check( trace.Trace( start, end, 0, settings.limits, work, hit ) && hit.surface < 0,
+		   "source emitter occluded itself" );
+	idList<staticOccluderTriangle_t> native;
+	const staticOccluderTriangle_t	 prop = { { { 0, 0, 10 }, { 64, 0, 10 }, { 0, 64, 10 } } };
+	native.Append( prop );
+	worldTriangleTrace_t combined;
+	Check( combined.Build( bsp, opaque, 1, settings, work, &native ) && combined.TriangleCount( ) == 2 &&
+			   combined.Trace( start, end, 0, settings.limits, work, hit ) &&
+			   hit.surface == bsp.RecordCount( LUMP_SURFACES ) && hit.fraction == 0.25,
+		   "static native triangle did not take precedence or was filtered by BSP self-ignore" );
+	Check( combined.Trace( end, start, -1, settings.limits, work, hit ) && hit.surface == 0 && hit.fraction == 0.5,
+		   "world triangle did not take precedence from the opposite direction" );
+	worldTriangleTrace_t nativeOnly;
+	Check( nativeOnly.Build( bsp, NULL, 0, settings, work, &native ) && nativeOnly.TriangleCount( ) == 1 &&
+			   nativeOnly.Trace( end, start, -1, settings.limits, work, hit ) &&
+			   hit.surface == bsp.RecordCount( LUMP_SURFACES ) && hit.fraction == 0.75,
+		   "native-only trace did not exclude the closer BSP triangle" );
+	uint64_t tinyWork = 1;
+	Check( !trace.Trace( start, end, -1, settings.limits, tinyWork, hit ) && hit.surface < 0,
+		   "triangle traversal work limit published a partial hit" );
+	opaque[ 0 ] = false;
+	Check( trace.Build( bsp, opaque, 1, settings, work ) && trace.TriangleCount( ) == 0,
+		   "ineligible material was indexed" );
+	opaque[ 0 ]					= true;
+	settings.limits.memoryLimit = size_t( bytes.Num( ) ) + 4096;
+	Check( !trace.Build( bsp, opaque, 1, settings, work ) && trace.TriangleCount( ) == 0,
+		   "triangle index exceeded memory limit or published partial data" );
+	PutInt( fixture.lumps[ LUMP_SHADERS ].Ptr( ) + 64, raven::SURF_SKY );
+	const idList<unsigned char> skyBytes = fixture.Build( );
+	bspView_t					skyBsp;
+	Check( skyBsp.Open( skyBytes.Ptr( ), skyBytes.Num( ) ) &&
+			   trace.Build( skyBsp, opaque, 1, geometrySettings_t( ), work ) && trace.TriangleCount( ) == 0,
+		   "source sky blocked a projector ray" );
+	settings				  = geometrySettings_t( );
+	int cancelAfter			  = 1;
+	settings.limits.cancelled = Cancel;
+	settings.limits.context	  = &cancelAfter;
+	Check( !trace.Build( bsp, opaque, 1, settings, work ) && trace.TriangleCount( ) == 0,
+		   "triangle index ignored cancellation" );
 }
 
 static void TestSurfaceGeometry( ) {
@@ -2267,6 +2337,7 @@ int main( int argc, char **argv ) {
 	TestMalformedDirectory( );
 	TestReferencesAndLighting( );
 	TestTreeAndBudgets( );
+	TestWorldTriangleOcclusion( );
 	TestSurfaceGeometry( );
 	TestPatchGeometry( );
 	TestSpriteExport( );
