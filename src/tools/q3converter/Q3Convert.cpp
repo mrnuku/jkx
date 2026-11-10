@@ -3278,9 +3278,12 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 			const bool generatorSwitch =
 				usable && index == 234 && flags == 64 && entities.Find( index, "target" ) != NULL;
 			const bool mouseSwitch = usable && index == 81 && flags == 64 && strcmp( runner.targetName, "poot1" ) == 0;
+			const int  supplyIndex = index == 1605 ? 1 : index == 1611 ? 2 : index == 1617 ? 3 : index == 1623 ? 4 : 0;
+			const int  supplyFlags = 32 | 64; // Raven GOODIE and PLAYER_USE.
+			const bool supplyDoor  = door && supplyIndex != 0 && flags == supplyFlags;
 			const int  usableFlags = generatorSwitch || mouseSwitch ? 64 : 1; // Raven PLAYER_USE or STARTOFF.
 			char modelName[ 32 ];
-			if ( ( int( flags ) & ~( door ? doorCrusher | doorLocked | doorToggle
+			if ( ( int( flags ) & ~( door ? doorCrusher | doorLocked | doorToggle | ( supplyDoor ? supplyFlags : 0 )
 										  : ( breakable ? breakableFlags : usableFlags ) ) ) != 0 ||
 				 ( frameStatic && flags != 0 ) || ( !usable && callback[ 0 ] != '\0' ) ||
 				 ( usable && !generatorSwitch && runner.targetName[ 0 ] == '\0' &&
@@ -3451,6 +3454,24 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 					 !entities.Scalar( index, "dmg", runner.doorDamage, found ) ) {
 					common->Warning( "q3Convert: deferred door entity %d (unsupported mover fields)", index );
 					continue;
+				}
+				if ( supplyDoor ) {
+					const char *target = supplyIndex == 1 ? "goodie_use" : va( "goodie_use%d", supplyIndex );
+					if ( modelIndex != 334 + supplyIndex * 3 || runner.doorDirection != -2 || runner.doorLip != 42 ||
+						 runner.wait != -1 || runner.targetName[ 0 ] != '\0' ||
+						 strcmp( runner.doorTargets[ 0 ], target ) != 0 || entities.Entity( index )->pairCount != 7 ) {
+						common->Warning( "q3Convert: deferred Post supply door %d (source contract)", index );
+						continue;
+					}
+					campaignSoundContext_t sounds = { assets, sceneStem, runners.sounds };
+					if ( !CollectCampaignAudio( sounds, "sound/movers/goodie_fail.wav", ICARUS_SOUND_DEFAULT, false,
+												runner.doorSupplySounds[ 0 ] ) ||
+						 !CollectCampaignAudio( sounds, "sound/movers/goodie_pass.wav", ICARUS_SOUND_DEFAULT, false,
+												runner.doorSupplySounds[ 1 ] ) ) {
+						common->Warning( "q3Convert: missing Post supply door cues" );
+						return false;
+					}
+					runner.doorSupplyKey = true;
 				}
 				if ( coolantDoor ) {
 					if ( runner.doorDirection != ( index == 286 ? 360 : 180 ) ) {
