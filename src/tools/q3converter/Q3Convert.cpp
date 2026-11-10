@@ -2173,6 +2173,69 @@ static bool ReadSecurityCamera( const entityView_t &entities, int source, int fl
 	return true;
 }
 
+// Raven JK2 misc_model_breakable_init: only inert SOLID-bit placements
+// use this path. Animated, targeted and damageable props remain separate.
+static bool SimplePlacedModel( const entityView_t &entities, int index ) {
+	const char *const keys[] = { "classname",  "model",			 "origin",	   "angle", "angles",
+								 "modelscale", "modelscale_vec", "spawnflags", "mins",	"maxs" };
+	int				  fields = 0;
+	for ( const char *key : keys ) {
+		fields += entities.Find( index, key ) != NULL;
+	}
+	return fields == entities.Entity( index )->pairCount;
+}
+
+static bool ReadPlacedModel( const entityView_t &entities, int index, bool scenery, int flags,
+							 mapScriptRunner_t &runner ) {
+	char model[ 512 ];
+	char normalized[ 512 ];
+	bool found;
+	if ( !RunnerText( entities, index, "model", model, sizeof( model ) ) ||
+		 !archiveView_t::Normalize( model, normalized ) || idStr::Cmpn( normalized, "models/", 7 ) != 0 ||
+		 !idStr::CheckExtension( normalized, ".md3" ) || strlen( normalized ) >= sizeof( runner.placedSource ) ||
+		 idStr::Icmp( normalized, "models/map_objects/ships/tie_fighter.md3" ) == 0 ||
+		 entities.Find( index, "origin" ) == NULL || !entities.Vector( index, "angles", runner.placedAngles, found ) ||
+		 ( !found && !entities.Scalar( index, "angle", runner.placedAngles[ 1 ], found ) ) ) {
+		return false;
+	}
+	float uniform			= 0;
+	runner.placedScale[ 0 ] = 1;
+	runner.placedScale[ 1 ] = 1;
+	runner.placedScale[ 2 ] = 1;
+	if ( !entities.Vector( index, "modelscale_vec", runner.placedScale, found ) ||
+		 !entities.Scalar( index, "modelscale", uniform, found ) ) {
+		return false;
+	}
+	runner.placedSolid = !scenery && ( flags & 1 ) != 0;
+	for ( int end = 0; runner.placedSolid && end < 2; ++end ) {
+		float *bounds = runner.placedBounds[ end ];
+		if ( !entities.Vector( index, end == 0 ? "mins" : "maxs", bounds, found ) ) {
+			return false;
+		}
+		if ( !found || ( bounds[ 0 ] == 0 && bounds[ 1 ] == 0 && bounds[ 2 ] == 0 ) ) {
+			const float fallback = end == 0 ? -16.0f : 16.0f;
+			bounds[ 0 ]			 = fallback;
+			bounds[ 1 ]			 = fallback;
+			bounds[ 2 ]			 = fallback;
+		}
+	}
+	for ( int axis = 0; axis < 3; ++axis ) {
+		if ( uniform != 0 ) {
+			runner.placedScale[ axis ] = uniform;
+		}
+		if ( !( runner.placedScale[ axis ] > 0 && runner.placedScale[ axis ] <= 1024 ) ||
+			 idMath::Fabs( runner.placedAngles[ axis ] ) > 36000 ||
+			 ( runner.placedSolid &&
+			   ( runner.placedBounds[ 0 ][ axis ] >= runner.placedBounds[ 1 ][ axis ] ||
+				 runner.placedBounds[ 0 ][ axis ] < -8192 || runner.placedBounds[ 1 ][ axis ] > 8192 ) ) ) {
+			return false;
+		}
+	}
+	idStr::Copynz( runner.placedSource, normalized, sizeof( runner.placedSource ) );
+	runner.placedScenery = scenery;
+	return true;
+}
+
 static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, uint64_t available, uint64_t &work,
 									const char *sceneStem, const char *baseExitStem, campaignRunners_t &runners ) {
 	entitySettings_t settings;
@@ -2313,6 +2376,10 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 		const bool shieldStation		 = classname != NULL && entities.Equal( *classname, "misc_shield_floor_unit" );
 		const bool ammoStation			 = classname != NULL && entities.Equal( *classname, "misc_ammo_floor_unit" );
 		const bool floorStation			 = shieldStation || ammoStation;
+		const bool			  placedScenery = classname != NULL && entities.Equal( *classname, "misc_model_static" );
+		const bool			  placedModel = classname != NULL &&
+											( placedScenery || entities.Equal( *classname, "misc_model_breakable" ) ) &&
+											SimplePlacedModel( entities, index );
 		char				  securityAlias[ 128 ];
 		const bool			  securityCamera =
 			classname != NULL && entities.Equal( *classname, "misc_camera" ) &&
@@ -2533,10 +2600,10 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 			 !coolantHurt && !generatorHurt && !walkwayHurt && !baseSecurityPanel && !baseSecurityOfficer &&
 			 !emplaced && !ceilingTurret && !refTag && !cameraTrackCorner && !lookPoint && !cockpitSpeaker &&
 			 cinematicAudio == NULL && !sourceBeam && !coreBeam && !walkwayTrail && !forceField && !smallShield &&
-			 !largeShield && !bacta && !floorStation && !securityCamera && !coolantSteam && hallSteam == NULL &&
-			 fuelPulse == NULL && fuelSmoke == NULL && !tubeBurst && walkwayExplosion == NULL && tubeStage == 0 &&
-			 beamTrain == NULL && !mouseSpawner && !gonk && !scriptedMover && !dangerBlock && !crystalMover &&
-			 !crystalCutter && !crystalPod && navGoalSize == 0 &&
+			 !largeShield && !bacta && !floorStation && !placedModel && !securityCamera && !coolantSteam &&
+			 hallSteam == NULL && fuelPulse == NULL && fuelSmoke == NULL && !tubeBurst && walkwayExplosion == NULL &&
+			 tubeStage == 0 && beamTrain == NULL && !mouseSpawner && !gonk && !scriptedMover && !dangerBlock &&
+			 !crystalMover && !crystalCutter && !crystalPod && navGoalSize == 0 &&
 			 ( classname == NULL || !entities.Equal( *classname, "target_scriptrunner" ) ) ) {
 			continue;
 		}
@@ -2626,6 +2693,15 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 			beamTrainCount += runners.entries.Num( ) - before;
 			runners.entries.Append( runner );
 			++securityCount;
+			continue;
+		}
+		if ( placedModel && flags <= ( placedScenery ? 0 : 1 ) ) {
+			if ( !ReadPlacedModel( entities, index, placedScenery, int( flags ), runner ) ) {
+				common->Warning( "q3Convert: deferred unsupported placed model %d", index );
+				++deferred;
+				continue;
+			}
+			runners.entries.Append( runner );
 			continue;
 		}
 		if ( floorStation ) {
@@ -6889,6 +6965,53 @@ static bool UsesDenseLightRays( const lightRaySettings_t *settings ) {
 	return settings != NULL && PointTrimSegments( *settings ) > 4;
 }
 
+struct placedMd3Export_t {
+	const mapScriptRunner_t &runner;
+	assetSet_t				&assets;
+	uint64_t				 held;
+	uint64_t				&work;
+	uint64_t				&output;
+};
+
+static bool ExportStaticMd3( const char *base, const char *member, const char *stem, idList<idStr> *published = NULL,
+							 const char *entityModeShader = NULL, const placedMd3Export_t *placed = NULL );
+
+static bool ExportPlacedModels( const char *base, const char *scene, assetSet_t &assets, campaignRunners_t &campaign,
+								uint64_t externalMemory, uint64_t &work, uint64_t &output, idList<idStr> &owned ) {
+	for ( int i = 0; i < campaign.entries.Num( ); ++i ) {
+		mapScriptRunner_t &runner = campaign.entries[ i ];
+		if ( runner.placedSource[ 0 ] == '\0' ) {
+			continue;
+		}
+		for ( int j = 0; j < i; ++j ) {
+			if ( work == 0 ) {
+				return false;
+			}
+			--work;
+			const mapScriptRunner_t &previous = campaign.entries[ j ];
+			if ( previous.placedModel[ 0 ] != '\0' && strcmp( runner.placedSource, previous.placedSource ) == 0 &&
+				 memcmp( runner.placedScale, previous.placedScale, sizeof( runner.placedScale ) ) == 0 &&
+				 memcmp( runner.placedAngles, previous.placedAngles, sizeof( runner.placedAngles ) ) == 0 ) {
+				idStr::Copynz( runner.placedModel, previous.placedModel, sizeof( runner.placedModel ) );
+				break;
+			}
+		}
+		if ( runner.placedModel[ 0 ] != '\0' ) {
+			continue;
+		}
+		const idStr				stem   = idStr( scene ) + va( "_prop_%d", runner.sourceEntity );
+		const idStr				native = idStr( "models/q3convert/" ) + stem + ".lwo";
+		const placedMd3Export_t placed = { runner, assets, externalMemory + PathMemory( owned ), work, output };
+		if ( size_t( native.Length( ) ) >= sizeof( runner.placedModel ) ||
+			 !ExportStaticMd3( base, runner.placedSource, stem, &owned, NULL, &placed ) ) {
+			common->Warning( "q3Convert: cannot export placed model source entity %d", runner.sourceEntity );
+			return false;
+		}
+		idStr::Copynz( runner.placedModel, native, sizeof( runner.placedModel ) );
+	}
+	return true;
+}
+
 static void ExportLitScene( const bspView_t &bsp, const unsigned char *bytes, int modelIndex, const char *stem,
 							const char *retailBase, const lightRaySettings_t *pointTrim,
 							const lightRaySettings_t *spotTrim, bool emitSurfaces, bool groupPoints, bool emitRunners,
@@ -7256,6 +7379,12 @@ static void ExportLitScene( const bspView_t &bsp, const unsigned char *bytes, in
 					}
 				}
 			}
+		}
+		if ( success && emitRunners ) {
+			success =
+				ExportPlacedModels( retailBase, stem, assets, campaign,
+									baseHeld + exportTableBudget + nameStorage + keyStorage + library.MemoryBytes( ),
+									remainingWork, remainingOutput, owned );
 		}
 	}
 	const int explicitSunCount = suns.Num( );
@@ -8325,8 +8454,8 @@ static bool BindStaticMd3Materials( assetSet_t &assets, const idList<surfaceMesh
 	return true;
 }
 
-static bool ExportStaticMd3( const char *base, const char *member, const char *stem, idList<idStr> *published = NULL,
-							 const char *entityModeShader = NULL ) {
+static bool ExportStaticMd3( const char *base, const char *member, const char *stem, idList<idStr> *published,
+							 const char *entityModeShader, const placedMd3Export_t *placed ) {
 	char logical[ 512 ];
 	if ( !idGameDirPolicy::IsPortableSegment( stem ) || strlen( stem ) > 180 ||
 		 !archiveView_t::Normalize( member, logical ) || idStr::Cmpn( logical, "models/", 7 ) != 0 ||
@@ -8340,11 +8469,20 @@ static bool ExportStaticMd3( const char *base, const char *member, const char *s
 		common->Warning( "q3Convert: MD3 output already exists: %s", output.c_str( ) );
 		return false;
 	}
-	assetSet_t			  assets;
+	assetSet_t			  localAssets;
+	assetSet_t			 &assets = placed != NULL ? placed->assets : localAssets;
 	assetReference_t	  reference;
 	idList<unsigned char> bytes;
 	bspSettings_t		  limits;
-	if ( !OpenSources( base, assets, limits ) || !assets.Find( logical, reference ) ||
+	const uint64_t		  held = placed != NULL ? placed->held : 0;
+	if ( held >= limits.memoryLimit ) {
+		return false;
+	}
+	limits.memoryLimit -= size_t( held );
+	if ( placed != NULL ) {
+		limits.maximumReferences = placed->work;
+	}
+	if ( ( placed == NULL && !OpenSources( base, assets, limits ) ) || !assets.Find( logical, reference ) ||
 		 !assets.Read( reference, bytes, 64u * 1024u * 1024u ) || assets.MemoryBytes( ) >= limits.memoryLimit ||
 		 assets.Diagnostic( ).references > limits.maximumReferences ) {
 		common->Warning( "q3Convert: cannot read retail MD3 %s", logical );
@@ -8367,14 +8505,25 @@ static bool ExportStaticMd3( const char *base, const char *member, const char *s
 					 uint64_t( mesh.indices.NumAllocated( ) ) * sizeof( int );
 		work -= 1 + uint64_t( mesh.vertices.Num( ) ) + uint64_t( mesh.indices.Num( ) );
 	}
-	uint64_t			 outputBudget = 512u * 1024u * 1024u;
+	if ( placed != NULL ) {
+		const mapScriptRunner_t &pose = placed->runner;
+		const idMat3			 axis =
+			idAngles( pose.placedAngles[ 0 ], pose.placedAngles[ 1 ], pose.placedAngles[ 2 ] ).ToMat3( );
+		const float rows[ 3 ][ 3 ] = { { axis[ 0 ].x, axis[ 0 ].y, axis[ 0 ].z },
+									   { axis[ 1 ].x, axis[ 1 ].y, axis[ 1 ].z },
+									   { axis[ 2 ].x, axis[ 2 ].y, axis[ 2 ].z } };
+		if ( !TransformStaticMd3( meshes, pose.placedScale, rows, limits, work ) ) {
+			return false;
+		}
+	}
+	uint64_t			 outputBudget = placed != NULL ? placed->output : 512u * 1024u * 1024u;
 	idList<idStr>		 owned;
 	idList<idStr>		 names;
 	idList<const char *> materials;
 	lwoReport_t			 report;
 	bool				 staged = false;
-	bool success = BindStaticMd3Materials( assets, meshes, stem, meshBytes, names, materials, owned, work, outputBudget,
-										   entityModeShader );
+	bool success = BindStaticMd3Materials( assets, meshes, stem, meshBytes + held, names, materials, owned, work,
+										   outputBudget, entityModeShader );
 	if ( success ) {
 		lwoSettings_t settings;
 		settings.geometry.limits				   = limits;
@@ -8398,6 +8547,10 @@ static bool ExportStaticMd3( const char *base, const char *member, const char *s
 		common->Warning( "q3Convert: MD3 export failed for %s (LWO error %d, cleanup %s)", logical, int( report.error ),
 						 cleaned ? "complete" : "incomplete" );
 		return false;
+	}
+	if ( placed != NULL ) {
+		placed->work   = work - report.references;
+		placed->output = outputBudget - report.bytesWritten;
 	}
 	if ( published != NULL ) {
 		for ( int i = 0; i < owned.Num( ); ++i ) {

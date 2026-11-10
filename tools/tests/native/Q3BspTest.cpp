@@ -2340,6 +2340,51 @@ static void TestCinematicLookPoint( ) {
 		   "look point must preserve its alias and position as a hidden non-solid receiver" );
 }
 
+static void TestPlacedModelMap( ) {
+	fixture_t			  fixture;
+	idList<unsigned char> bytes = fixture.Build( );
+	bspView_t			  bsp;
+	Check( bsp.Open( bytes.Ptr( ), bytes.Num( ) ), "placed model fixture source rejected" );
+	mapScriptRunner_t props[ 2 ] = { };
+	props[ 0 ].sourceEntity		 = 42;
+	props[ 0 ].origin[ 0 ]		 = 96;
+	props[ 0 ].origin[ 1 ]		 = -20;
+	props[ 0 ].origin[ 2 ]		 = 7;
+	props[ 0 ].placedAngles[ 1 ] = 90;
+	props[ 0 ].placedSolid		 = true;
+	const float bounds[ 2 ][ 3 ] = { { -8, -17, 0 }, { 10, 18, 32 } };
+	memcpy( props[ 0 ].placedBounds, bounds, sizeof( bounds ) );
+	memcpy( props[ 0 ].placedSource, "models/test/crate.md3", sizeof( "models/test/crate.md3" ) );
+	memcpy( props[ 0 ].placedModel, "models/q3convert/placed_crate.lwo",
+			sizeof( "models/q3convert/placed_crate.lwo" ) );
+	props[ 1 ]				= props[ 0 ];
+	props[ 1 ].sourceEntity = 43;
+	props[ 1 ].placedSolid	= false;
+	mapSettings_t settings;
+	settings.jk2Campaign	   = true;
+	settings.scriptRunners	   = props;
+	settings.scriptRunnerCount = 2;
+	testFile_t	output;
+	mapReport_t report;
+	Check( WriteCollisionMap( bsp, 0, output, settings, report ), "placed model export failed" );
+	output.bytes.Append( 0 );
+	const char *text	= reinterpret_cast<const char *>( output.bytes.Ptr( ) );
+	const char *solid	= strstr( text, "\"name\" \"q3_placed_model_42\"" );
+	const char *scenery = strstr( text, "\"name\" \"q3_placed_model_43\"" );
+	const char *mins	= solid != NULL ? strstr( solid, "\"mins\" \"-8 -17 0\"" ) : NULL;
+	const char *maxs	= solid != NULL ? strstr( solid, "\"maxs\" \"10 18 32\"" ) : NULL;
+	Check( solid != NULL && scenery != NULL && mins != NULL && maxs != NULL && mins < scenery && maxs < scenery &&
+			   strstr( solid, "\"solid\" \"1\"\n\"origin\" \"96 -20 7\"" ) != NULL &&
+			   strstr( scenery, "\"solid\" \"0\"\n\"noclipmodel\" \"1\"" ) != NULL &&
+			   strstr( scenery, "\"mins\"" ) == NULL && strstr( solid, "\"angle\"" ) == NULL &&
+			   strstr( solid, "\"inline\"" ) == NULL,
+		   "placed model changed authored bounds or turned its render pose into a structural/rotated clip" );
+	props[ 0 ].placedModel[ 0 ] = '\0';
+	testFile_t missing;
+	Check( !WriteCollisionMap( bsp, 0, missing, settings, report ) && report.error == MAP_BAD_INPUT,
+		   "placed model emitted a dangling native asset reference" );
+}
+
 static void TestStructuralMap( ) {
 	fixture_t	   fixture;
 	unsigned char *leaves = fixture.Allocate( LUMP_LEAVES, 2 * 48 );
@@ -3292,6 +3337,24 @@ static void TestStaticMd3( ) {
 	Check( WriteLwoStaticMeshes( meshes, repeated, settings, report ) && repeated.bytes.Num( ) == output.bytes.Num( ) &&
 			   memcmp( output.bytes.Ptr( ), repeated.bytes.Ptr( ), output.bytes.Num( ) ) == 0,
 		   "MD3 native LWO export is nondeterministic" );
+	const float	  scale[]			  = { 2, 1, 1 };
+	const float	  axis[ 3 ][ 3 ]	  = { { 0, 1, 0 }, { -1, 0, 0 }, { 0, 0, 1 } };
+	const float	  reflected[ 3 ][ 3 ] = { { 1, 0, 0 }, { 0, 1, 0 }, { 0, 0, -1 } };
+	meshVertex_t &first				  = meshes[ 0 ].vertices[ 0 ];
+	first.normal[ 0 ]				  = 0.70710678f;
+	first.normal[ 1 ]				  = 0.70710678f;
+	first.normal[ 2 ]				  = 0;
+	uint64_t work					  = 2;
+	Check( !TransformStaticMd3( meshes, scale, axis, limits, work ) && first.xyz[ 0 ] == -1,
+		   "under-budget MD3 transform modified source geometry" );
+	work = 3;
+	Check( !TransformStaticMd3( meshes, scale, reflected, limits, work ) && work == 3 && first.xyz[ 0 ] == -1,
+		   "reflected MD3 transform did not preserve winding on rejection" );
+	Check( TransformStaticMd3( meshes, scale, axis, limits, work ) && work == 0 && first.xyz[ 0 ] == 0 &&
+			   first.xyz[ 1 ] == -2 && fabs( first.normal[ 0 ] + 0.89442719f ) < 0.00001f &&
+			   fabs( first.normal[ 1 ] - 0.4472136f ) < 0.00001f && first.st[ 0 ] == 1.25f && first.st[ 1 ] == -0.75f &&
+			   meshes[ 0 ].indices[ 2 ] == 2,
+		   "placed MD3 pose lost rotation, inverse-scale smooth normals, UVs or winding" );
 	Check( !ReadStaticMd3( bytes, sizeof( bytes ) - 1, limits, meshes ) && meshes.Num( ) == 0,
 		   "MD3 parser exposed truncated geometry" );
 	PutInt( surface + 116, 3 );
@@ -6825,6 +6888,7 @@ int main( int argc, char **argv ) {
 	TestCockpitSpeaker( );
 	TestCinematic2Audio( );
 	TestCinematicLookPoint( );
+	TestPlacedModelMap( );
 	TestStructuralMap( );
 	TestEntities( );
 	TestSourceGrid( );

@@ -191,6 +191,66 @@ static bool ReadMd3TagPose( const unsigned char *bytes, md3TagPose_t &pose ) {
 	return Md3TagDot( cross, pose.axis[ 2 ] ) >= 0.995f;
 }
 
+bool TransformStaticMd3( idList<surfaceMesh_t> &meshes, const float ( &scale )[ 3 ], const float ( &axis )[ 3 ][ 3 ],
+						 const bspSettings_t &limits, uint64_t &work ) {
+	for ( int row = 0; row < 3; ++row ) {
+		if ( !( scale[ row ] > 0 && scale[ row ] <= 1024 ) ) {
+			return false;
+		}
+		for ( int previous = 0; previous <= row; ++previous ) {
+			const float dot = axis[ row ][ 0 ] * axis[ previous ][ 0 ] + axis[ row ][ 1 ] * axis[ previous ][ 1 ] +
+							  axis[ row ][ 2 ] * axis[ previous ][ 2 ];
+			if ( !( fabsf( dot - ( row == previous ? 1.0f : 0.0f ) ) < 0.0001f ) ) {
+				return false;
+			}
+		}
+	}
+	const float determinant = axis[ 0 ][ 0 ] * ( axis[ 1 ][ 1 ] * axis[ 2 ][ 2 ] - axis[ 1 ][ 2 ] * axis[ 2 ][ 1 ] ) +
+							  axis[ 0 ][ 1 ] * ( axis[ 1 ][ 2 ] * axis[ 2 ][ 0 ] - axis[ 1 ][ 0 ] * axis[ 2 ][ 2 ] ) +
+							  axis[ 0 ][ 2 ] * ( axis[ 1 ][ 0 ] * axis[ 2 ][ 1 ] - axis[ 1 ][ 1 ] * axis[ 2 ][ 0 ] );
+	if ( !( determinant > 0 ) ) {
+		return false;
+	}
+	uint64_t count = 0;
+	for ( int i = 0; i < meshes.Num( ); ++i ) {
+		count += uint64_t( meshes[ i ].vertices.Num( ) );
+	}
+	if ( count == 0 || count > work ) {
+		return false;
+	}
+	for ( int i = 0; i < meshes.Num( ); ++i ) {
+		surfaceMesh_t &mesh = meshes[ i ];
+		for ( int j = 0; j < mesh.vertices.Num( ); ++j ) {
+			if ( ( j & 1023 ) == 0 && Md3Cancelled( limits ) ) {
+				meshes.Clear( );
+				return false;
+			}
+			meshVertex_t &vertex		= mesh.vertices[ j ];
+			double		  normal[ 3 ]	= { 0, 0, 0 };
+			float		  position[ 3 ] = { 0, 0, 0 };
+			for ( int column = 0; column < 3; ++column ) {
+				for ( int row = 0; row < 3; ++row ) {
+					position[ column ] += vertex.xyz[ row ] * scale[ row ] * axis[ row ][ column ];
+					normal[ column ] += double( vertex.normal[ row ] ) / scale[ row ] * axis[ row ][ column ];
+				}
+			}
+			const double length =
+				sqrt( normal[ 0 ] * normal[ 0 ] + normal[ 1 ] * normal[ 1 ] + normal[ 2 ] * normal[ 2 ] );
+			if ( !( length > 0 ) || !bspView_t::FloatIsFinite( position[ 0 ] ) ||
+				 !bspView_t::FloatIsFinite( position[ 1 ] ) || !bspView_t::FloatIsFinite( position[ 2 ] ) ) {
+				meshes.Clear( );
+				return false;
+			}
+			for ( int component = 0; component < 3; ++component ) {
+				vertex.xyz[ component ]	   = position[ component ];
+				vertex.normal[ component ] = float( normal[ component ] / length );
+			}
+		}
+	}
+	work -= count;
+	return true;
+}
+
 bool ReadMd3TagTrack( const unsigned char *bytes, int length, const char *name, bool tagOnly,
 					  const bspSettings_t &limits, idList<md3TagPose_t> &poses ) {
 	poses.Clear( );

@@ -1626,6 +1626,32 @@ bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, cons
 			}
 			continue;
 		}
+		if ( runner.placedSource[ 0 ] != '\0' ) {
+			if ( runner.placedModel[ 0 ] == '\0' ) {
+				report.error = MAP_BAD_INPUT;
+				return false;
+			}
+			out.Text( "{\n\"classname\" \"func_static\"\n\"name\" \"q3_placed_model_" );
+			out.Integer( runner.sourceEntity );
+			out.Text( "\"\n\"q3_source_entity\" \"" );
+			out.Integer( runner.sourceEntity );
+			out.Text( "\"\n\"jkx_source_class\" \"" );
+			out.Text( runner.placedScenery ? "misc_model_static" : "misc_model_breakable" );
+			out.Text( "\"\n\"jkx_source_model\" \"" );
+			out.Text( runner.placedSource );
+			out.Text( "\"\n\"model\" \"" );
+			out.Text( runner.placedModel );
+			out.Text( runner.placedSolid ? "\"\n\"solid\" \"1\"\n" : "\"\n\"solid\" \"0\"\n\"noclipmodel\" \"1\"\n" );
+			out.VectorKey( "origin", runner.origin );
+			if ( runner.placedSolid ) {
+				out.VectorKey( "mins", runner.placedBounds[ 0 ] );
+				out.VectorKey( "maxs", runner.placedBounds[ 1 ] );
+			}
+			if ( !out.Text( "}\n" ) ) {
+				return false;
+			}
+			continue;
+		}
 		if ( runner.floorStation != MAP_FLOOR_STATION_NONE ) {
 			const bool shield = runner.floorStation == MAP_FLOOR_STATION_SHIELD;
 			out.Text( "{\n\"classname\" \"" );
