@@ -2212,6 +2212,22 @@ bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, cons
 			}
 			continue;
 		}
+		if ( runner.walkwayExplosion[ 0 ] != '\0' ) {
+			out.Text( "{\n\"classname\" \"func_fx\"\n\"name\" \"q3_hall_explosion_" );
+			out.Integer( runner.sourceEntity );
+			out.Text( "\"\n\"q3_source_entity\" \"" );
+			out.Integer( runner.sourceEntity );
+			out.Text( "\"\n\"jkx_source_targetname\" \"" );
+			out.Text( runner.targetName );
+			out.Text( "\"\n\"loop\" \"0\"\n\"retriggerOneShot\" \"1\"\n\"noclipmodel\" \"1\"\n\"fx\" \"" );
+			out.Text( runner.walkwayExplosion );
+			out.Text( "\"\n\"start_on\" \"0\"\n\"rotation\" \"0 0 1 0 1 0 -1 0 0\"\n" );
+			out.VectorKey( "origin", runner.origin );
+			if ( !out.Text( "}\n" ) ) {
+				return false;
+			}
+			continue;
+		}
 		if ( runner.coolantSteam != 0 || runner.tubeBurst || runner.hallSteam ) {
 			out.Text( "{\n\"classname\" \"func_fx\"\n\"name\" \"" );
 			out.Text( runner.tubeBurst ? "q3_tube_burst_"

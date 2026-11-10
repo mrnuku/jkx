@@ -1796,6 +1796,38 @@ static const postHallSteam_t *PostHallSteam( int index ) {
 	return NULL;
 }
 
+static const char *const POST_HALL_EXPLOSIONS[] = {
+	"effects/q3convert/jkx_post_hall_huge.fx",
+	"effects/q3convert/jkx_post_hall_small.fx",
+	"effects/q3convert/jkx_post_hall_ion.fx",
+};
+
+struct walkwayExplosionSource_t {
+	int			entity;
+	const char *alias;
+	const char *sourceEffect;
+	float		origin[ 3 ];
+	int			nativeEffect;
+};
+
+static const walkwayExplosionSource_t *PostWalkwayExplosion( int index ) {
+	static const walkwayExplosionSource_t sources[] = {
+		{ 1810, "hall_floor2", "env/huge_explosion", { 1136, 2608, -544 }, 0 },
+		{ 1811, "hall2_exp1", "explosion1", { 592, 1576, -544 }, 1 },
+		{ 1812, "hall2_exp1", "explosion1", { 624, 1560, -544 }, 1 },
+		{ 1813, "hall2_exp1", "explosion1", { 608, 1568, -504 }, 1 },
+		{ 1827, "pipes_explode1", "env/ion_cannon_explosion", { 1624, 2364, -544 }, 2 },
+		{ 1836, "bridge_death_fx1", "env/huge_explosion", { 720, 2800, -544 }, 0 },
+		{ 1837, "bridge_death_fx2", "env/huge_explosion", { 1160, 2584, -544 }, 0 },
+	};
+	for ( const walkwayExplosionSource_t &source : sources ) {
+		if ( source.entity == index ) {
+			return &source;
+		}
+	}
+	return NULL;
+}
+
 static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, uint64_t available, uint64_t &work,
 									const char *sceneStem, const char *baseExitStem, campaignRunners_t &runners ) {
 	entitySettings_t settings;
@@ -1939,6 +1971,10 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 					break;
 				}
 			}
+		}
+		const walkwayExplosionSource_t *walkwayExplosion = PostWalkwayExplosion( index );
+		if ( walkwayExplosion != NULL && !IsKejimPostExit( entities ) ) {
+			walkwayExplosion = NULL;
 		}
 		const bool tubeBurst	= classname != NULL && entities.Equal( *classname, "fx_runner" ) && pointName != NULL &&
 								  entities.Equal( *pointName, "tubes_explode" );
@@ -2132,8 +2168,8 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 			 !emplaced && !ceilingTurret && !refTag && !cameraTrackCorner && !lookPoint && !cockpitSpeaker &&
 			 cinematicAudio == NULL && !sourceBeam && !coreBeam && !walkwayTrail && !forceField && !smallShield &&
 			 !largeShield && !bacta && !coolantSteam && hallSteam == NULL && fuelPulse == NULL && fuelSmoke == NULL &&
-			 !tubeBurst && tubeStage == 0 && beamTrain == NULL && !mouseSpawner && !scriptedMover && !dangerBlock &&
-			 !crystalMover && !crystalCutter && !crystalPod && navGoalSize == 0 &&
+			 !tubeBurst && walkwayExplosion == NULL && tubeStage == 0 && beamTrain == NULL && !mouseSpawner &&
+			 !scriptedMover && !dangerBlock && !crystalMover && !crystalCutter && !crystalPod && navGoalSize == 0 &&
 			 ( classname == NULL || !entities.Equal( *classname, "target_scriptrunner" ) ) ) {
 			continue;
 		}
@@ -3787,6 +3823,34 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 			runner.hallSteam = true;
 			runners.entries.Append( runner );
 			++hallSteamCount;
+			continue;
+		}
+		if ( walkwayExplosion != NULL ) {
+			const char *effectFile = POST_HALL_EXPLOSIONS[ walkwayExplosion->nativeEffect ];
+			idStr		effectDecl = effectFile;
+			effectDecl.StripFileExtension( );
+			if ( classname == NULL || !entities.Equal( *classname, "fx_runner" ) || flags != 2 || count != 1 ||
+				 runner.wait != 0 || runner.delay != 0 || callback[ 0 ] != '\0' ||
+				 runner.scriptTargetName[ 0 ] != '\0' || entities.Entity( index )->pairCount != 5 ||
+				 strcmp( runner.targetName, walkwayExplosion->alias ) != 0 ||
+				 !MatchPostDeathDonorField( entities, index, "fxFile", walkwayExplosion->sourceEffect ) ||
+				 runner.origin[ 0 ] != walkwayExplosion->origin[ 0 ] ||
+				 runner.origin[ 1 ] != walkwayExplosion->origin[ 1 ] ||
+				 runner.origin[ 2 ] != walkwayExplosion->origin[ 2 ] ) {
+				common->Warning( "q3Convert: invalid Post hall explosion %d", index );
+				return false;
+			}
+			if ( fileSystem->ReadFile( effectFile, NULL ) <= 0 ||
+				 declManager->FindType( DECL_EFFECT, effectDecl.c_str( ), false ) == NULL ) {
+				common->Warning( "q3Convert: missing Post hall explosion %d (run jk2-post-hall-explosions)", index );
+				if ( baseExitStem != NULL ) {
+					return false;
+				}
+				continue;
+			}
+			idStr::Copynz( runner.walkwayExplosion, effectDecl.c_str( ), sizeof( runner.walkwayExplosion ) );
+			runners.entries.Append( runner );
+			++usableCount;
 			continue;
 		}
 		if ( coolantSteam || tubeBurst ) {
@@ -11262,7 +11326,145 @@ static void ExportJK2PlayerBryar( const char *base ) {
 	common->Warning( "q3Convert: player Bryar asset bundle export failed" );
 }
 
+static void ExportJK2PostHallExplosions( const char *base ) {
+	static const char *const sounds[]  = { "sound/weapons/rocket/hit_wall.wav",
+										   "sound/weapons/explosions/explosion_huge3.mp3" };
+	static const char *const images[]  = { "gfx/exp/rocket_3.jpg", "gfx/misc/exp01_2.jpg", "gfx/misc/steam2.jpg" };
+	static const char *const outputs[] = {
+		"sound/q3convert/jkx_post_hall_rocket.wav",
+		"sound/q3convert/jkx_post_hall_huge3.wav",
+		"textures/q3convert/jkx_post_hall_rocket.jpg",
+		"textures/q3convert/jkx_post_hall_glow.jpg",
+		"textures/q3convert/jkx_post_hall_dust.jpg",
+		"sound/jkx_post_hall_explosions.sndshd",
+		"materials/q3convert/jkx_post_hall_explosions.mtr",
+		POST_HALL_EXPLOSIONS[ 0 ],
+		POST_HALL_EXPLOSIONS[ 1 ],
+		POST_HALL_EXPLOSIONS[ 2 ],
+	};
+	for ( const char *path : outputs ) {
+		if ( fileSystem->ReadFile( path, NULL ) >= 0 ||
+			 fileSystem->ReadFile( idStr( path ) + ".pending", NULL ) >= 0 ) {
+			common->Warning( "q3Convert: Post hall explosion output already exists: '%s'", path );
+			return;
+		}
+	}
+	assetSet_t assets;
+	if ( !OpenSources( base, assets ) ) {
+		return;
+	}
+	uint64_t outputBudget = 2u * 1024u * 1024u;
+	uint64_t workBudget	  = bspSettings_t( ).maximumReferences;
+	int		 written	  = 0;
+	for ( const char *source : sounds ) {
+		assetReference_t reference;
+		if ( !ResolveIcarusSound( assets, source, reference ) ||
+			 !ExportResolvedSound( assets, reference, outputs[ written ], 256u * 1024u, &outputBudget, &workBudget ) ) {
+			break;
+		}
+		++written;
+	}
+	if ( written == 2 ) {
+		for ( const char *source : images ) {
+			assetReference_t reference;
+			idList<byte>	 bytes;
+			if ( !assets.Find( source, reference ) || !assets.Read( reference, bytes, 128u * 1024u ) ||
+				 !PublishGeneratedFile( outputs[ written ], bytes.Ptr( ), bytes.Num( ) ) ) {
+				break;
+			}
+			++written;
+		}
+	}
+	static const char soundDecls[] =
+		"jkx_post_hall_rocket\n{\nminDistance 345.6\nmaxDistance 595.6\nsound/q3convert/jkx_post_hall_rocket.wav\n}\n"
+		"jkx_post_hall_ion_rocket\n{\nminDistance 691.2\nmaxDistance "
+		"1191.2\nsound/q3convert/jkx_post_hall_rocket.wav\n}\n"
+		"jkx_post_hall_huge3\n{\nminDistance 345.6\nmaxDistance 595.6\nsound/q3convert/jkx_post_hall_huge3.wav\n}\n";
+	static const char materialDecls[] =
+		"jkx/hall_explosion/rocket\n{\ntranslucent\nnoShadows\ntwoSided\n"
+		"{\nblend add\nmap textures/q3convert/jkx_post_hall_rocket.jpg\nclamp\nvertexColor\n}\n}\n"
+		"jkx/hall_explosion/glow\n{\ntranslucent\nnoShadows\ntwoSided\n"
+		"{\nblend add\nmap textures/q3convert/jkx_post_hall_glow.jpg\nclamp\nvertexColor\n}\n}\n"
+		"jkx/hall_explosion/dust\n{\ntranslucent\nnoShadows\ntwoSided\n"
+		"{\nblend add\nmap textures/q3convert/jkx_post_hall_dust.jpg\nclamp\nvertexColor\n}\n}\n";
+	const char *const decls[] = { soundDecls, materialDecls };
+	if ( written == 5 ) {
+		for ( const char *decl : decls ) {
+			if ( !PublishGeneratedFile( outputs[ written ], decl, int( strlen( decl ) ) ) ) {
+				break;
+			}
+			++written;
+		}
+	}
+	if ( written == 7 ) {
+		// Raven's per-particle distribution, animated rocket material, decals and light are not reproduced by these sprites.
+		static const struct {
+			const char *name;
+			const char *blastMaterial;
+			const char *blastCount;
+			const char *blastStart;
+			const char *blastLife;
+			const char *blastSize;
+			const char *blastBounds;
+			const char *smokeCount;
+			const char *smokeStart;
+			const char *smokeLife;
+			const char *smokeSize;
+			const char *smokeBounds;
+			const char *cues;
+		} recipes[] = {
+			{ "huge", "rocket", "60,60", "0,1", "1.15,1.15", "128,128", "-60,-120,-120,180,120,120", "10,10", "0.3,0.3",
+			  "1.5,2.5", "100,100", "0,-100,-100,120,100,100",
+			  "sound \"rocket1\" { soundShader \"jkx_post_hall_rocket\" }\n"
+			  "sound \"rocket2\" { soundShader \"jkx_post_hall_rocket\" }\n" },
+			{ "small", "glow", "5,5", "0,0.15", "0.7,2", "36,36", "0,-20,-20,5,20,20", "6,6", "0.05,0.3", "1.5,3",
+			  "44,44", "0,-25,-25,20,25,25", "" },
+			{ "ion", "rocket", "35,35", "0,1.5", "1.15,1.15", "128,128", "-60,-120,-120,180,120,120", "8,8", "1.3,1.5",
+			  "1.8,2.5", "100,100", "0,-100,-100,120,100,100",
+			  "sound \"rocket\" { soundShader \"jkx_post_hall_ion_rocket\" }\n"
+			  "sound \"boom2\" { soundShader \"jkx_post_hall_huge3\" }\n" },
+		};
+
+		for ( int i = 0; i < 3; ++i ) {
+			idStr effect =
+				va( "effect effects/q3convert/jkx_post_hall_%s\n{\nsize 256\n"
+					"spawner \"blast\"\n{\nstart %s\ncount %s\nsprite\n{\nduration %s\nblend add\n"
+					"material \"jkx/hall_explosion/%s\"\n"
+					"start { position { box %s } size { point %s } fade { point 0.8 } }\n"
+					"motion { fade { envelope linear } }\nend { fade { point 0 } }\n}\n}\n"
+					"spawner \"smoke\"\n{\nstart %s\ncount %s\nsprite\n{\nduration %s\nblend add\n"
+					"material \"jkx/hall_explosion/dust\"\n"
+					"start { position { box %s } velocity { box 5,-12,-12,24,12,12 } size { point %s } fade { point "
+					"0.28 } }\n"
+					"motion { fade { envelope linear } }\nend { fade { point 0 } }\n}\n}\n%s}\n",
+					recipes[ i ].name, recipes[ i ].blastStart, recipes[ i ].blastCount, recipes[ i ].blastLife,
+					recipes[ i ].blastMaterial, recipes[ i ].blastBounds, recipes[ i ].blastSize,
+					recipes[ i ].smokeStart, recipes[ i ].smokeCount, recipes[ i ].smokeLife, recipes[ i ].smokeBounds,
+					recipes[ i ].smokeSize, recipes[ i ].cues );
+			if ( !PublishGeneratedFile( outputs[ written ], effect.c_str( ), effect.Length( ) ) ) {
+				break;
+			}
+			++written;
+		}
+	}
+	if ( written == int( sizeof( outputs ) / sizeof( outputs[ 0 ] ) ) ) {
+		common->Printf( "q3Convert: exported Post hall explosion cues and native sprite approximations\n" );
+		return;
+	}
+	while ( written > 0 ) {
+		--written;
+		if ( !fileSystem->RemoveFileChecked( outputs[ written ] ) ) {
+			common->Warning( "q3Convert: cannot remove failed Post hall explosion output '%s'", outputs[ written ] );
+		}
+	}
+	common->Warning( "q3Convert: Post hall explosion bundle export failed" );
+}
+
 void Convert_f( const idCmdArgs &args ) {
+	if ( args.Argc( ) == 3 && idStr::Icmp( args.Argv( 1 ), "jk2-post-hall-explosions" ) == 0 ) {
+		ExportJK2PostHallExplosions( args.Argv( 2 ) );
+		return;
+	}
 	if ( args.Argc( ) >= 2 && idStr::Icmp( args.Argv( 1 ), "grid-sample" ) == 0 ) {
 		if ( args.Argc( ) != 8 ) {
 			common->Printf( "q3Convert grid-sample <x> <y> <z> <nx> <ny> <nz>\n" );
@@ -11650,6 +11852,7 @@ void Convert_f( const idCmdArgs &args ) {
 		common->Printf( "q3Convert jk2-base-generator <retail base directory>\n" );
 		common->Printf( "q3Convert jk2-base-bridge-crate <retail base directory>\n" );
 		common->Printf( "q3Convert jk2-base-crystal-break <retail base directory>\n" );
+		common->Printf( "q3Convert jk2-post-hall-explosions <retail base directory>\n" );
 		common->Printf( "q3Convert jk2-base-cutter-machine <retail base directory>\n" );
 		common->Printf( "q3Convert jk2-base-cinematic-crystal <retail base directory>\n" );
 		common->Printf( "q3Convert fixed-beam-assets <retail base directory>\n" );
