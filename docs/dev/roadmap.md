@@ -3553,8 +3553,12 @@ and a packed source-grid writer remain open.
   enabled. The [rebuilt 15-area pose manifest](jkx-kejim-inline-area-sweep-views.json)
   now has runtime evidence for every area. The first windowed sweep
   completed areas 0–9 and aborted during area 10 warm-up. A fresh process
-  completed areas 10–14 with the same settings. The uninterrupted baseline,
-  external PresentMon timing and GPU-active measurements remain open.
+  completed areas 10–14 with the same settings. A later windowed Release
+  run completed all 15 poses uninterrupted, with the packed grid resident
+  and 128 consecutive CPU samples per pose. Area 10 was slowest at
+  20.15 ms mean and 21.88 ms P95. Five areas exceeded the 8.33 ms mean
+  CPU budget. PresentMon produced no usable CSV, so external presentation
+  timing and GPU-active measurements remain open.
   A separate Release startup confirmed 45/45 packed chunks and 15/15 resident
   areas. The sweep's optional `--require-grid` check requires the corresponding
   receipt in the timing process before accepting its results.
