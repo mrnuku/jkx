@@ -3421,13 +3421,15 @@ void rvWeapon::LaunchProjectiles ( idDict& dict, const idVec3& muzzleOrigin, con
 	spawnArgs.GetVector( "dirOffset", "0 0 0", dirOffset );
 	spawnArgs.GetVector( "startOffset", "0 0 0", startOffset );
 
+	const bool flechette		= spawnArgs.GetBool( "jkx_flechette" ) && JKXUsesMetalBoltAmmo( );
+	const bool flechetteGrenade = flechette && dict.GetBool( "jkx_flechette_grenade" );
+	idVec3	   muzzle_pos;
 	for( i = 0; i < num_projectiles; i++ ) {
 		float	 ang;
 		float	 spin;
 		idVec3	 dir;
 		idBounds projBounds;
-		idVec3	 muzzle_pos;
-		
+
 		// Calculate a random launch direction based on the spread
 		ang = idMath::Sin( spreadRad * gameLocal.random.RandomFloat() );
 		spin = (float)DEG2RAD( 360.0f ) * gameLocal.random.RandomFloat();
@@ -3435,7 +3437,20 @@ void rvWeapon::LaunchProjectiles ( idDict& dict, const idVec3& muzzleOrigin, con
 		dir = aim[ 0 ] + aim[ 2 ] * ( ang * idMath::Sin( spin ) ) - aim[ 1 ] * ( ang * idMath::Cos( spin ) );
 		dir += dirOffset;
 		dir.Normalize();
-	
+		// Raven: the first pellet follows the crosshair, the other five
+		// scatter by independent yaw/pitch. Both grenades launch upwards.
+		if ( flechette ) {
+			idAngles angles = aim[ 0 ].ToAngles( );
+			if ( flechetteGrenade ) {
+				angles.pitch -= 8.0f + gameLocal.random.RandomFloat( ) * 4.0f;
+				angles.yaw += gameLocal.random.CRandomFloat( ) * 2.0f;
+			} else if ( i != 0 ) {
+				angles.pitch += gameLocal.random.CRandomFloat( ) * 4.0f;
+				angles.yaw += gameLocal.random.CRandomFloat( ) * 4.0f;
+			}
+			dir = angles.ToForward( );
+		}
+
 		// If a projectile entity has already been created then use that one, otherwise
 		// spawn a new one based on the given dictionary
 		if ( projectileEnt ) {
@@ -3489,7 +3504,12 @@ void rvWeapon::LaunchProjectiles ( idDict& dict, const idVec3& muzzleOrigin, con
 // RAVEN END
 			muzzle_pos = tr.endpos;
 		}
-		
+
+		if ( flechetteGrenade ) {
+			proj->spawnArgs.SetFloat( "speed", 950.0f + gameLocal.random.RandomFloat( ) * 700.0f );
+		} else if ( flechette ) {
+			proj->spawnArgs.SetInt( "bounce_count", 1 + gameLocal.random.RandomInt( 2 ) );
+		}
 		// Launch the actual projectile
 		proj->Launch( muzzle_pos + startOffset, dir, pushVelocity, fuseOffset, power );
 		
