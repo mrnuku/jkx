@@ -1220,6 +1220,10 @@ bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, cons
 					out.Text( runner.actorUseFunction );
 				}
 			}
+			if ( runner.actorAngerFunction[ 0 ] != '\0' ) {
+				out.Text( "\"\n\"jkx_anger_function\" \"" );
+				out.Text( runner.actorAngerFunction );
+			}
 			out.Text( "\"\n\"angle\" \"" );
 			out.Scalar( runner.actorYaw );
 			out.Text( "\"\n" );

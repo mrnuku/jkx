@@ -3078,6 +3078,12 @@ and a packed source-grid writer remain open.
   the generated model to Jan in compiled Post. With Kyle positioned near
   Jan, the native upper-body command started and completed the nod.
   The probe invoked the clip directly without running the lift dialogue.
+  The warehouse spawn target now exports source guards 325, 814 and 815
+  as one-shot native spawners. Guards 814 and 815 retain their authored
+  anger callbacks. The receiver's `anger_warehouse.ibi` still stops at
+  its `SET_WEAPON` command. The separate `patroling1` booth group also
+  remains open. Its `all_clear.ibi` references a voice sample absent from
+  the installed PK3s. Combat and uninterrupted traversal remain open.
   The converter now admits the authored NPC-only touch volumes. Post
   entities 55 and 177 filter on Jan's script name, while Post 117 and
   Base 645 accept any native AI actor. Jan's actor and scripted movement
