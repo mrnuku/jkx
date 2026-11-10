@@ -11054,7 +11054,7 @@ void idPlayer::Move( void ) {
 	}
 
 	// set physics variables
-	physicsObj.SetMaxStepHeight( pm_stepsize.GetFloat() );
+	physicsObj.SetMaxStepHeight( jk2 ? 18.0f : pm_stepsize.GetFloat( ) );
 	float jumpHeight	  = pm_jumpheight.GetFloat( );
 	int	  forceJumpRank	  = 0;
 	int	  forceJumpEnergy = 0;

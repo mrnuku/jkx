@@ -230,6 +230,9 @@ bool idPhysics_Player::SlideMove( bool gravity, bool stepUp, bool stepDown, bool
 		// if we are allowed to step up
 		if ( stepUp && ( trace.c.normal * -gravityNormal ) < MIN_WALK_NORMAL ) {
 			nearGround = groundPlane | ladder;
+			if ( idPlayer::UsesJK2MovementBounds( ) && current.velocity * -gravityNormal <= 0.0f ) {
+				nearGround = true;
+			}
 
 			if ( !nearGround ) {
 				// trace down to see if the player is near the ground
@@ -691,7 +694,7 @@ void idPhysics_Player::AirMove( void ) {
 	}
 
 	// NOTE: enable stair checking while moving through the air in multiplayer to allow bunny hopping onto stairs
-	idPhysics_Player::SlideMove( true, gameLocal.isMultiplayer, false, false );
+	idPhysics_Player::SlideMove( true, gameLocal.isMultiplayer || idPlayer::UsesJK2MovementBounds( ), false, false );
 }
 
 /*
@@ -1161,6 +1164,9 @@ void idPhysics_Player::CheckDuck( void ) {
 	idVec3 end;
 	idBounds bounds;
 	float maxZ;
+	const bool	tuckFeet = idPlayer::UsesJK2MovementBounds( ) && current.movementType == PM_NORMAL && !groundPlane &&
+						   !ladder && waterLevel <= WATERLEVEL_FEET;
+	const float heightChange = idPlayer::MovementHullHeight( false ) - idPlayer::MovementHullHeight( true );
 
 	if ( current.movementType == PM_DEAD ) {
 		maxZ = pm_deadheight.GetFloat();
@@ -1169,19 +1175,30 @@ void idPhysics_Player::CheckDuck( void ) {
 		// openQ4 VR: a head crouched in the room crouches the body too
 		if ( ( command.upmove < 0 || ( command.buttons & BUTTON_VRCROUCH ) != 0 ) && !ladder ) {
 			// duck
+			if ( tuckFeet && !( current.movementFlags & PMF_DUCKED ) ) {
+				// Keep the top of Outcast's hull fixed when crouching in midair.
+				current.origin -= heightChange * gravityNormal;
+			}
 			current.movementFlags |= PMF_DUCKED;
 		} else {
 			// stand up if possible
 			if ( current.movementFlags & PMF_DUCKED ) {
-				// try to stand up
-				end = current.origin -
-					  ( idPlayer::MovementHullHeight( false ) - idPlayer::MovementHullHeight( true ) ) * gravityNormal;
-				// RAVEN BEGIN
-				// ddynerman: multiple clip worlds
-				gameLocal.Translation( self, trace, current.origin, end, clipModel, clipModel->GetAxis(), clipMask, self );
-// RAVEN END
-				if ( trace.fraction >= 1.0f ) {
-					current.movementFlags &= ~PMF_DUCKED;
+				if ( tuckFeet ) {
+					bounds			 = clipModel->GetBounds( );
+					bounds[ 1 ][ 2 ] = idPlayer::MovementHullHeight( false );
+					idClipModel standingModel{ idTraceModel( bounds ) };
+					end = current.origin + heightChange * gravityNormal;
+					if ( gameLocal.Contents( self, end, &standingModel, clipModel->GetAxis( ), clipMask, self ) == 0 ) {
+						current.origin = end;
+						current.movementFlags &= ~PMF_DUCKED;
+					}
+				} else {
+					end = current.origin - heightChange * gravityNormal;
+					gameLocal.Translation( self, trace, current.origin, end, clipModel, clipModel->GetAxis( ), clipMask,
+										   self );
+					if ( trace.fraction >= 1.0f ) {
+						current.movementFlags &= ~PMF_DUCKED;
+					}
 				}
 			}
 		}
