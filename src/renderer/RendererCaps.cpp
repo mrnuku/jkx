@@ -32,6 +32,13 @@ static const rendererDriverQuirkRule_t rg_driverQuirkRules[] = {
 	},
 #if defined( _WIN32 )
 	{
+		"Intel",
+		"Arc(TM) B580",
+		"Build 32.0.101.9150",
+		RENDERER_DRIVER_QUIRK_DISABLE_PERSISTENT_UPLOADS,
+		"Intel Arc B580 driver 32.0.101.9150 uses orphaned uploads to avoid a GL fence retirement crash"
+	},
+	{
 		"ATI Technologies",
 		"",
 		"Compatibility Profile Context",
@@ -1848,6 +1855,8 @@ bool RendererCompatibilityGates_RunSelfTest( void ) {
 		{ "openQ4Test", "Missing Buffer Storage", "1.0", 4, 6, RENDERER_CONTEXT_PROFILE_COMPATIBILITY, true, RENDERER_DRIVER_QUIRK_DISABLE_BUFFER_STORAGE, RENDERER_TIER_GPU_DRIVEN_GL43, true, true, true },
 		{ "openQ4Test", "Rejected Debug Context", "1.0", 4, 6, RENDERER_CONTEXT_PROFILE_COMPATIBILITY, true, RENDERER_DRIVER_QUIRK_REJECT_DEBUG_CONTEXT, RENDERER_TIER_TOP_GL46, true, false, true },
 #if defined( _WIN32 )
+		{ "Intel", "Intel(R) Arc(TM) B580 Graphics", "4.6.0 - Build 32.0.101.9150", 4, 6, RENDERER_CONTEXT_PROFILE_COMPATIBILITY, true, RENDERER_DRIVER_QUIRK_DISABLE_PERSISTENT_UPLOADS, RENDERER_TIER_TOP_GL46, true, true, true },
+		{ "Intel", "Intel(R) Arc(TM) B580 Graphics", "4.6.0 - Build 32.0.101.9151", 4, 6, RENDERER_CONTEXT_PROFILE_COMPATIBILITY, true, 0, RENDERER_TIER_TOP_GL46, true, true, true },
 		{ "ATI Technologies Inc.", "AMD Radeon RX 7900 XTX", "4.6.0 Compatibility Profile Context 26.8.1", 4, 6, RENDERER_CONTEXT_PROFILE_COMPATIBILITY, true, RENDERER_DRIVER_QUIRK_DISABLE_PERSISTENT_UPLOADS, RENDERER_TIER_TOP_GL46, true, true, true },
 		{ "Advanced Micro Devices, Inc.", "AMD Radeon RX 9070 XT", "4.6.0 Compatibility Profile Context", 4, 6, RENDERER_CONTEXT_PROFILE_COMPATIBILITY, true, RENDERER_DRIVER_QUIRK_DISABLE_PERSISTENT_UPLOADS, RENDERER_TIER_TOP_GL46, true, true, true },
 #endif
