@@ -1554,6 +1554,7 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 	int					  sentryCount				= 0;
 	int					  fieldRunnerCount		  = 0;
 	int					  podGuardCount			  = 0;
+	int					  elevatorGuardCount			  = 0;
 	int					  coolantGuardCount				  = 0;
 	int					  cutterGuardCount				  = 0;
 	int					  baseSecurityCount		 = 0;
@@ -1576,6 +1577,7 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 	const char *const encounterActorStems[] = {
 		"base_field_stand_shoot", "base_field_stand_no_shoot", "base_field_run",	 "base_pod_turret_run",
 		"base_catwalk_crouch",	  "base_catwalk_stand",		   "base_catwalk_attack" };
+	const int standNoFleeScript = 5;
 	const int attackKyleScript = 6;
 	for ( int index = 0; index < entities.Count( ); ++index ) {
 		const uint64_t lookup = uint64_t( entities.Entity( index )->pairCount ) * 10 + 1;
@@ -1687,6 +1689,8 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 								   entities.Equal( *pointName, podSentry ? "podenemies" : "coolant_enemies" );
 		const bool podGuard	  = pointName != NULL && entities.Equal( *pointName, "podenemies" ) &&
 								( podOfficer || ( stormtrooper && ( index == 219 || index == 223 || index == 1015 ) ) );
+		const bool elevatorGuard = stormtrooper && pointName != NULL && ( index == 1037 || index == 1038 ) &&
+								   entities.Equal( *pointName, "evelator_enemies" );
 		const bool coolantTrooper =
 			stormtrooper && pointName != NULL && entities.Equal( *pointName, "coolant_enemies" );
 		const bool			  coolantGuard = coolantTrooper && ( index == 1008 || index == 1009 );
@@ -1748,8 +1752,8 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 		if ( !relay && !trigger && !usable && !door && !breakable && !bridgeCrate && !generatorModel && !jan &&
 			 !cockpitKyle && !cinematic2Actor && !cinematic3Actor && !shuttleGuard && additionalKey == 0 &&
 			 !sourceGlass && !baseTripMine && !baseAmbushGuard && !crystalGuard && !cutterGuard && !sentry &&
-			 !fieldRunner && !turretRunner && !podGuard && !coolantGuard && !catwalkGuard && !labMiner &&
-			 !coolantHurt && !generatorHurt && !baseSecurityPanel && !baseSecurityOfficer && !emplaced &&
+			 !fieldRunner && !turretRunner && !podGuard && !coolantGuard && !catwalkGuard && !elevatorGuard &&
+			 !labMiner && !coolantHurt && !generatorHurt && !baseSecurityPanel && !baseSecurityOfficer && !emplaced &&
 			 !ceilingTurret && !refTag && !cameraTrackCorner && !lookPoint && !cockpitSpeaker &&
 			 cinematicAudio == NULL && !sourceBeam && !coolantSteam && !tubeBurst && tubeStage == 0 &&
 			 beamTrain == NULL && !mouseSpawner && !scriptedMover && !dangerBlock && !crystalMover && !crystalCutter &&
@@ -2072,7 +2076,7 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 			continue;
 		}
 		if ( shuttleGuard || baseAmbushGuard || crystalGuard || cutterGuard || fieldRunner || turretRunner ||
-			 podGuard || coolantGuard || catwalkGuard || labMiner ) {
+			 podGuard || coolantGuard || catwalkGuard || elevatorGuard || labMiner ) {
 			if ( !checkedGuardAssets ) {
 				haveGuardAssets	   = fileSystem->ReadFile( "def/jkx_shuttle_guards.def", NULL ) > 0 &&
 									 fileSystem->ReadFile( "models/q3convert/jkx_stormtrooper.md5mesh", NULL ) > 0;
@@ -2091,7 +2095,7 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 				}
 				if ( catwalkGuard ) {
 					const bool crouched = index == 1010;
-					spawnIndex			= crouched ? 4 : 5;
+					spawnIndex			= crouched ? 4 : standNoFleeScript;
 					useIndex			= attackKyleScript;
 					spawnPath			= crouched ? "common/crouchshoot" : "common/standshootnoflee";
 					usePath				= "common/madatkyle";
@@ -2142,6 +2146,35 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 				} else {
 					++fieldRunnerCount;
 				}
+				continue;
+			}
+			if ( elevatorGuard ) {
+				const int			  expectedFlags = index == 1037 ? 768 : 0;
+				const entityString_t *sourceSpawn	= entities.Find( index, "spawnscript" );
+				if ( !haveGuardAssets || flags != expectedFlags || count != 1 || runner.wait != 0 ||
+					 runner.delay != 0 || callback[ 0 ] != '\0' || entities.Find( index, "origin" ) == NULL ||
+					 entities.Entity( index )->pairCount != ( expectedFlags != 0 ? 6 : 5 ) || sourceSpawn == NULL ||
+					 !entities.Equal( *sourceSpawn, "common/standshootnoflee" ) ||
+					 !entities.Scalar( index, "angle", runner.actorYaw, found ) || !found ) {
+					common->Warning( "q3Convert: cannot export Base elevator guard %d (source contract or assets)",
+									 index );
+					return false;
+				}
+				const char *spawnPath = encounterActorPaths[ standNoFleeScript ];
+				const char *spawnStem = encounterActorStems[ standNoFleeScript ];
+				if ( !BindEncounterActorScript( assets, spawnPath, spawnStem,
+												encounterActorScriptsBound[ standNoFleeScript ], bytes, translated,
+												work, runners ) ) {
+					return false;
+				}
+				idStr::Copynz( runner.actorSpawnDef, "jkx_stormtrooper", sizeof( runner.actorSpawnDef ) );
+				idStr::Copynz( runner.sourceScript, spawnPath, sizeof( runner.sourceScript ) );
+				idStr::snPrintf( runner.actorSpawnFunction, sizeof( runner.actorSpawnFunction ), "jkx_icarus_%s",
+								 spawnStem );
+				runner.actorSpawnCombat = true;
+				runner.excludedSkills	= expectedFlags >> 8;
+				runners.entries.Append( runner );
+				++elevatorGuardCount;
 				continue;
 			}
 			if ( cutterGuard ) {
@@ -3813,7 +3846,8 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 						cinematicActorCount - cockpitSpeakerCount - cinematicAudioCount - shuttleGuardCount -
 						baseAmbushGuardCount - sentryCount - crystalGuardCount - fieldRunnerCount - turretRunnerCount -
 						podGuardCount - coolantGuardCount - cutterGuardCount - baseSecurityCount - fixedBeamCount -
-						mouseSpawnerCount - beamTrainCount - movingBeamCount - coolantSteamCount - tubeEffectCount,
+						mouseSpawnerCount - beamTrainCount - movingBeamCount - coolantSteamCount - tubeEffectCount -
+						elevatorGuardCount,
 					deferred );
 	common->Printf( "q3Convert: prepared %d native JK2 point relays, %d deferred\n", relayCount, deferredRelays );
 	common->Printf( "q3Convert: prepared %d native JK2 brush triggers\n", triggerCount );
@@ -3829,6 +3863,7 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 	common->Printf( "q3Convert: prepared %d native JK2 moving beam trains\n", beamTrainCount );
 	common->Printf( "q3Convert: prepared %d native JK2 moving beams\n", movingBeamCount );
 	common->Printf( "q3Convert: prepared %d native JK2 fixed beams\n", fixedBeamCount );
+	common->Printf( "q3Convert: prepared %d native JK2 Base elevator guards\n", elevatorGuardCount );
 	common->Printf( "q3Convert: prepared %d native JK2 Base tube effects\n", tubeEffectCount );
 	common->Printf( "q3Convert: prepared %d native JK2 coolant steam emitters\n", coolantSteamCount );
 	common->Printf( "q3Convert: prepared %d native JK2 toggled brush entities\n", usableCount );
