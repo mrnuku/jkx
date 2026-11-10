@@ -3090,9 +3090,14 @@ and a packed source-grid writer remain open.
   verified that the existing scripted fire lock prevented damage. After
   clearing it and invoking the native upper-body firing animation, Jan's
   E-11 shot reduced the relocated guard's health from 200 to 188. The
-  authored alarm sequence and autonomous combat remain unqualified. The separate `patroling1` booth group
-  remains open. Its `all_clear.ibi` references a voice sample absent from
-  the installed PK3s. Combat and uninterrupted traversal remain open.
+  authored alarm sequence and autonomous combat remain unqualified.
+  The `patroling1` target now exports the retail Stormtrooper (source 97)
+  with alias `hall_patrol1`, spawn callback `all_clear`, and anger callback
+  `anger_booth`. The installed PK3s omit the single `30st3047` recording
+  referenced at byte 107. Conversion warns and gives that voice task a
+  zero-duration completion. The patrol's navigation and actor commands
+  still translate. The other `patroling1` member, the booth officer with
+  a goodie key, and live patrol traversal remain open.
   The converter now admits the authored NPC-only touch volumes. Post
   entities 55 and 177 filter on Jan's script name, while Post 117 and
   Base 645 accept any native AI actor. Jan's actor and scripted movement

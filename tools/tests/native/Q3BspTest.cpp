@@ -3624,6 +3624,7 @@ static void TestIcarusFollowLeader( ) {
 struct icarusVoiceFixture_t {
 	icarusSoundMode_t mode;
 	int				  calls;
+	bool			  silent;
 };
 
 static bool TestIcarusVoiceSample( const char *sample, int, icarusSoundMode_t mode, char ( &path )[ 128 ],
@@ -3633,11 +3634,11 @@ static bool TestIcarusVoiceSample( const char *sample, int, icarusSoundMode_t mo
 	if ( mode != fixture.mode || strcmp( sample, "sound/jan.wav" ) != 0 ) {
 		return false;
 	}
-	idStr::snPrintf( path, sizeof( path ), "sound/q3convert/jan_cue" );
+	idStr::snPrintf( path, sizeof( path ), "%s", fixture.silent ? "" : "sound/q3convert/jan_cue" );
 	return true;
 }
 
-static void TestIcarusVoiceMode( const char *channel, icarusSoundMode_t mode ) {
+static void TestIcarusVoiceMode( const char *channel, icarusSoundMode_t mode, bool silent = false ) {
 	unsigned char bytes[ 256 ] = { 73, 66, 73, 0, 195, 245, 200, 63 };
 	const int	  opcodes[]	   = { 41, 20, 25, 42, 23 };
 	const int	  members[]	   = { 1, 2, 0, 1, 1 };
@@ -3660,14 +3661,16 @@ static void TestIcarusVoiceMode( const char *channel, icarusSoundMode_t mode ) {
 	icarusView_t		view;
 	icarusTranslation_t translation;
 	testFile_t			output;
-	icarusVoiceFixture_t fixture = { mode, 0 };
+	icarusVoiceFixture_t fixture = { mode, 0, silent };
 	Check( view.Open( bytes, offset ) &&
 			   WriteIcarusScript( view, "voice_mode", &output, translation, TestIcarusVoiceSample, &fixture ) &&
 			   fixture.calls == 1,
 		   "ICARUS voice did not preserve the source sample and channel mode" );
 	output.bytes.Append( 0 );
 	const char *script = reinterpret_cast<const char *>( output.bytes.Ptr( ) );
-	Check( strstr( script, "return owner.startSoundShader( \"sound/q3convert/jan_cue\", 1 )" ) != NULL &&
+	const char *completion = silent ? "if ( !jkxWaitVoice ) { return 0; }"
+									: "return owner.startSoundShader( \"sound/q3convert/jan_cue\", 1 )";
+	Check( strstr( script, completion ) != NULL &&
 			   strstr( script, "jkxVoiceEnd8 = sys.getTime() + jkx_icarus_voice_mode_task_8( owner, 0 )" ) != NULL &&
 			   strstr( script, "sys.wait( jkxVoiceEnd8 - sys.getTime() )" ) != NULL,
 		   "ICARUS voice changed task startup or duration-based join" );
@@ -5144,6 +5147,7 @@ int main( int argc, char **argv ) {
 	TestIcarusFollowLeader( );
 	TestIcarusVoiceMode( "CHAN_VOICE_ATTEN", ICARUS_SOUND_ATTENUATED );
 	TestIcarusVoiceMode( "CHAN_VOICE_GLOBAL", ICARUS_SOUND_GLOBAL );
+	TestIcarusVoiceMode( "CHAN_VOICE", ICARUS_SOUND_DEFAULT, true );
 	TestValidAndRetainedLighting( );
 	TestMalformedDirectory( );
 	TestReferencesAndLighting( );

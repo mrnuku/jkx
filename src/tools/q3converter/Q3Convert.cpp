@@ -1070,9 +1070,20 @@ static bool CollectCampaignAudio( campaignSoundContext_t &campaign, const char *
 	return true;
 }
 
-static bool CollectCampaignSound( const char *sample, int, icarusSoundMode_t mode, char ( &path )[ 128 ],
+static bool AdmitMissingKejimPatrolVoice( const char *sample, int offset, char ( &path )[ 128 ] ) {
+	if ( offset != 107 || idStr::Icmp( sample, "sound/chars/st3/misc/30st3047.mp3" ) != 0 ) {
+		return false;
+	}
+	path[ 0 ] = '\0';
+	common->Warning( "q3Convert: missing retail patrol voice '%s' at byte %d; completing the voice task silently",
+					 sample, offset );
+	return true;
+}
+
+static bool CollectCampaignSound( const char *sample, int offset, icarusSoundMode_t mode, char ( &path )[ 128 ],
 								  void *context ) {
-	return CollectCampaignAudio( *static_cast<campaignSoundContext_t *>( context ), sample, mode, false, path );
+	return CollectCampaignAudio( *static_cast<campaignSoundContext_t *>( context ), sample, mode, false, path ) ||
+		   AdmitMissingKejimPatrolVoice( sample, offset, path );
 }
 
 static bool RunnerText( const entityView_t &entities, int index, const char *key, char *out, int capacity ) {
@@ -1512,7 +1523,7 @@ static bool ReadShotSwitch( const bspView_t &bsp, int modelIndex, mapScriptRunne
 
 static bool BindEncounterActorScript( assetSet_t &assets, const char *path, const char *stem, bool &bound,
 									  idList<unsigned char> &bytes, idFile_Memory &translated, uint64_t &work,
-									  campaignRunners_t &runners ) {
+									  campaignRunners_t &runners, campaignSoundContext_t *sounds = NULL ) {
 	if ( bound ) {
 		return true;
 	}
@@ -1521,7 +1532,8 @@ static bool BindEncounterActorScript( assetSet_t &assets, const char *path, cons
 	icarusTranslation_t result = { };
 	translated.Clear( false );
 	if ( !assets.Find( path, reference ) || !assets.Read( reference, bytes, 1024u ) ||
-		 !view.Open( bytes.Ptr( ), bytes.Num( ) ) || !WriteIcarusScript( view, stem, &translated, result ) ) {
+		 !view.Open( bytes.Ptr( ), bytes.Num( ) ) ||
+		 !WriteIcarusScript( view, stem, &translated, result, sounds != NULL ? CollectCampaignSound : NULL, sounds ) ) {
 		common->Warning( "q3Convert: cannot translate encounter actor script '%s' (opcode %u at byte %d)", path,
 						 result.opcode, result.offset );
 		return false;
@@ -1607,6 +1619,8 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 	const int standNoFleeScript = 5;
 	const int attackKyleScript = 6;
 	bool	  warehouseAngerBound = false;
+	bool	  boothPatrolBound	  = false;
+	bool	  boothAngerBound	  = false;
 	for ( int index = 0; index < entities.Count( ); ++index ) {
 		const uint64_t lookup = uint64_t( entities.Entity( index )->pairCount ) * 10 + 1;
 		if ( lookup > work ) {
@@ -1722,6 +1736,8 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 								( podOfficer || ( stormtrooper && ( index == 219 || index == 223 || index == 1015 ) ) );
 		const bool elevatorGuard = stormtrooper && pointName != NULL && ( index == 1037 || index == 1038 ) &&
 								   entities.Equal( *pointName, "evelator_enemies" );
+		const bool boothPatrol =
+			stormtrooper && index == 97 && pointName != NULL && entities.Equal( *pointName, "patroling1" );
 		const bool warehouseGuard = stormtrooper && pointName != NULL &&
 									( index == 325 || index == 814 || index == 815 ) &&
 									entities.Equal( *pointName, "spawn_warehouse_troop" );
@@ -1788,11 +1804,12 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 			 !cockpitKyle && !cinematic2Actor && !cinematic3Actor && !shuttleGuard && additionalKey == 0 &&
 			 !sourceGlass && !location && !baseTripMine && !baseAmbushGuard && !crystalGuard && !cutterGuard &&
 			 !sentry && !fieldRunner && !turretRunner && !podGuard && !coolantGuard && !catwalkGuard &&
-			 !elevatorGuard && !warehouseGuard && !labMiner && !coolantHurt && !generatorHurt && !baseSecurityPanel &&
-			 !baseSecurityOfficer && !emplaced && !ceilingTurret && !refTag && !cameraTrackCorner && !lookPoint &&
-			 !cockpitSpeaker && cinematicAudio == NULL && !sourceBeam && !smallShield && !largeShield && !bacta &&
-			 !coolantSteam && !tubeBurst && tubeStage == 0 && beamTrain == NULL && !mouseSpawner && !scriptedMover &&
-			 !dangerBlock && !crystalMover && !crystalCutter && !crystalPod && navGoalSize == 0 &&
+			 !elevatorGuard && !warehouseGuard && !boothPatrol && !labMiner && !coolantHurt && !generatorHurt &&
+			 !baseSecurityPanel && !baseSecurityOfficer && !emplaced && !ceilingTurret && !refTag &&
+			 !cameraTrackCorner && !lookPoint && !cockpitSpeaker && cinematicAudio == NULL && !sourceBeam &&
+			 !smallShield && !largeShield && !bacta && !coolantSteam && !tubeBurst && tubeStage == 0 &&
+			 beamTrain == NULL && !mouseSpawner && !scriptedMover && !dangerBlock && !crystalMover && !crystalCutter &&
+			 !crystalPod && navGoalSize == 0 &&
 			 ( classname == NULL || !entities.Equal( *classname, "target_scriptrunner" ) ) ) {
 			continue;
 		}
@@ -2174,11 +2191,42 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 			continue;
 		}
 		if ( shuttleGuard || baseAmbushGuard || crystalGuard || cutterGuard || fieldRunner || turretRunner ||
-			 podGuard || coolantGuard || catwalkGuard || elevatorGuard || warehouseGuard || labMiner ) {
+			 podGuard || coolantGuard || catwalkGuard || elevatorGuard || warehouseGuard || boothPatrol || labMiner ) {
 			if ( !checkedGuardAssets ) {
 				haveGuardAssets	   = fileSystem->ReadFile( "def/jkx_shuttle_guards.def", NULL ) > 0 &&
 									 fileSystem->ReadFile( "models/q3convert/jkx_stormtrooper.md5mesh", NULL ) > 0;
 				checkedGuardAssets = true;
+			}
+			if ( boothPatrol ) {
+				const entityString_t *spawn = entities.Find( index, "spawnscript" );
+				const entityString_t *anger = entities.Find( index, "angerscript" );
+				if ( !haveGuardAssets || flags != 0 || count != 1 || runner.wait != 0 || runner.delay != 0 ||
+					 callback[ 0 ] != '\0' || entities.Find( index, "origin" ) == NULL ||
+					 entities.Entity( index )->pairCount != 7 || spawn == NULL || anger == NULL ||
+					 !entities.Equal( *spawn, "kejim_post/all_clear" ) ||
+					 !entities.Equal( *anger, "kejim_post/anger_booth" ) || guardTarget == NULL ||
+					 !entities.Equal( *guardTarget, "hall_patrol1" ) ||
+					 !entities.Scalar( index, "angle", runner.actorYaw, found ) || !found ) {
+					common->Warning( "q3Convert: deferred Post booth patrol %d (source contract or assets)", index );
+					continue;
+				}
+				campaignSoundContext_t sounds = { assets, sceneStem, runners.sounds };
+				if ( !BindEncounterActorScript( assets, "scripts/kejim_post/all_clear.ibi", "post_booth_patrol",
+												boothPatrolBound, bytes, translated, work, runners, &sounds ) ||
+					 !BindEncounterActorScript( assets, "scripts/kejim_post/anger_booth.ibi", "post_booth_anger",
+												boothAngerBound, bytes, translated, work, runners ) ) {
+					return false;
+				}
+				idStr::Copynz( runner.scriptTargetName, "hall_patrol1", sizeof( runner.scriptTargetName ) );
+				idStr::Copynz( runner.sourceScript, "scripts/kejim_post/all_clear.ibi", sizeof( runner.sourceScript ) );
+				idStr::Copynz( runner.actorSpawnFunction, "jkx_icarus_post_booth_patrol",
+							   sizeof( runner.actorSpawnFunction ) );
+				idStr::Copynz( runner.actorAngerFunction, "jkx_icarus_post_booth_anger",
+							   sizeof( runner.actorAngerFunction ) );
+				idStr::Copynz( runner.actorSpawnDef, "jkx_stormtrooper", sizeof( runner.actorSpawnDef ) );
+				runner.actorSpawnCombat = true;
+				runners.entries.Append( runner );
+				continue;
 			}
 			if ( warehouseGuard ) {
 				const entityString_t *anger	   = entities.Find( index, "angerscript" );
@@ -6023,6 +6071,9 @@ static bool CollectIcarusSound( const char *sample, int offset, icarusSoundMode_
 		return false;
 	}
 	if ( !ResolveIcarusSound( exporter.assets, sample, reference ) ) {
+		if ( AdmitMissingKejimPatrolVoice( sample, offset, path ) ) {
+			return true;
+		}
 		common->Warning( "q3Convert: cannot resolve ICARUS sample '%s' at byte %d", sample, offset );
 		return false;
 	}
