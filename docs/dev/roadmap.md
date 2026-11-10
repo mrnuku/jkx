@@ -3796,7 +3796,13 @@ and a packed source-grid writer remain open.
   neighbor weight of 0.5 at the open portal and 0.421875 16 units away
   on either side with a 64-unit blend range. Setting the range to zero
   preserved the owner sample. This camera-independent diagnostic does
-  not qualify view-dependent GPU blending.
+  not qualify view-dependent GPU blending. The Python runner
+  `tools/tests/jkx_all_live_bake.py` now qualifies an existing compiled
+  scene under a fresh alias in an isolated profile. It verifies source,
+  runtime and grid hashes and rejects existing output grids. The
+  8/64 Kejim scene passed with all 706 authored lights on before, after
+  and across a fresh packed reload. The bake produced 2,064 valid of
+  4,105 probes across 15 areas and reloaded all 45 atlas chunks.
   The renderer
   recognizes the experimental `jkx_live_direct` material role. These lights
   obey the untagged-light control during play, appear in diagnostic sweeps,
