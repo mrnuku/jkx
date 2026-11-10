@@ -2552,8 +2552,14 @@ area meshes are outside the current import path.
   converting Base to bind all twelve `tube_level*` runners. A Release
   conversion fixture checked the three native declarations and preserved
   each source ID, origin, alias and initially off looping state. Native
-  lines and flares approximate Raven's wave animation. In-map appearance,
-  the full power sequence and the two `tubes_explode` bursts remain open.
+  lines and flares approximate Raven's wave animation. Each effect now has
+  its own declaration file so all four effects resolve after a fresh launch.
+  The converter also binds the two `tubes_explode` emitters (1627 and 1628)
+  to the original `t362` and `t363` aim points. A Release gameplay fixture
+  verified both axes and four starts in two pairs 208 ms apart, with no
+  early stop or free. The native sparks share the stage flare image and
+  omit Raven's particle bounce. In-map appearance and the full power
+  sequence remain unqualified.
   The converter also maps the pod encounter's `target_delay` (Base source
   38) to a native relay from `podenemies` to `trig_field2`. A Release fixture
   using the retail entity record confirmed a four-second activation delay

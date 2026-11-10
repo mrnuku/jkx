@@ -1621,6 +1621,8 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 				}
 			}
 		}
+		const bool tubeBurst	= classname != NULL && entities.Equal( *classname, "fx_runner" ) && pointName != NULL &&
+								  entities.Equal( *pointName, "tubes_explode" );
 		const bool coolantSteam = classname != NULL && entities.Equal( *classname, "fx_runner" ) && pointName != NULL &&
 								  entities.Equal( *pointName, "coolant" );
 		const bool cameraTrackCorner	 = classname != NULL && pointName != NULL &&
@@ -1749,9 +1751,10 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 			 !fieldRunner && !turretRunner && !podGuard && !coolantGuard && !catwalkGuard && !labMiner &&
 			 !coolantHurt && !generatorHurt && !baseSecurityPanel && !baseSecurityOfficer && !emplaced &&
 			 !ceilingTurret && !refTag && !cameraTrackCorner && !lookPoint && !cockpitSpeaker &&
-			 cinematicAudio == NULL && !sourceBeam && !coolantSteam && tubeStage == 0 && beamTrain == NULL &&
-			 !mouseSpawner && !scriptedMover && !dangerBlock && !crystalMover && !crystalCutter && !crystalPod &&
-			 navGoalSize == 0 && ( classname == NULL || !entities.Equal( *classname, "target_scriptrunner" ) ) ) {
+			 cinematicAudio == NULL && !sourceBeam && !coolantSteam && !tubeBurst && tubeStage == 0 &&
+			 beamTrain == NULL && !mouseSpawner && !scriptedMover && !dangerBlock && !crystalMover && !crystalCutter &&
+			 !crystalPod && navGoalSize == 0 &&
+			 ( classname == NULL || !entities.Equal( *classname, "target_scriptrunner" ) ) ) {
 			continue;
 		}
 		if ( ++candidates > RUNNER_LIMIT ) {
@@ -2685,7 +2688,7 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 			const entityString_t *effect = entities.Find( index, "fxFile" );
 			if ( effect == NULL || !entities.Equal( *effect, va( "kejim/tube%d", tubeStage ) ) || flags != 1 ||
 				 entities.Entity( index )->pairCount != 5 || entities.Find( index, "origin" ) == NULL ||
-				 fileSystem->ReadFile( "effects/q3convert/jkx_base_tubes.fx", NULL ) <= 0 ) {
+				 fileSystem->ReadFile( va( "effects/q3convert/jkx_base_tube%d.fx", tubeStage ), NULL ) <= 0 ) {
 				common->Warning( "q3Convert: deferred tube effect %d (unsupported settings or missing tube bundle)",
 								 index );
 				continue;
@@ -2695,15 +2698,22 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 			++tubeEffectCount;
 			continue;
 		}
-		if ( coolantSteam ) {
+		if ( coolantSteam || tubeBurst ) {
 			const entityString_t *effect = entities.Find( index, "fxFile" );
 			const bool			  jet	 = effect != NULL && entities.Equal( *effect, "pressurized_steam" );
 			char				  target[ 64 ];
-			if ( effect == NULL || ( !jet && !entities.Equal( *effect, "env/coolant" ) ) || flags != ( jet ? 0 : 1 ) ||
+			const bool	validEffect = effect != NULL && ( tubeBurst ? entities.Equal( *effect, "blueSparks" )
+																	: jet || entities.Equal( *effect, "env/coolant" ) );
+			const char *bundle =
+				tubeBurst ? "effects/q3convert/jkx_base_tube_burst.fx" : "effects/q3convert/jkx_base_coolant_steam.fx";
+			if ( !validEffect || flags != ( tubeBurst ? 2 : ( jet ? 0 : 1 ) ) ||
 				 entities.Entity( index )->pairCount != ( jet ? 5 : 6 ) ||
 				 !RunnerText( entities, index, "target", target, sizeof( target ) ) || target[ 0 ] == '\0' ||
-				 fileSystem->ReadFile( "effects/q3convert/jkx_base_coolant_steam.fx", NULL ) <= 0 ) {
-				common->Warning( "q3Convert: deferred coolant steam %d (unsupported settings or missing steam bundle)",
+				 ( tubeBurst && entities.Find( index, "origin" ) == NULL ) ||
+				 fileSystem->ReadFile( bundle, NULL ) <= 0 ||
+				 ( tubeBurst &&
+				   declManager->FindType( DECL_EFFECT, "effects/q3convert/jkx_base_tube_burst", false ) == NULL ) ) {
+				common->Warning( "q3Convert: deferred aimed effect %d (unsupported settings or missing bundle)",
 								 index );
 				continue;
 			}
@@ -2725,23 +2735,29 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 			}
 			float				  aim[ 3 ];
 			const entityString_t *targetClass = entities.Find( targetIndex, "classname" );
-			if ( targetClass == NULL || !entities.Equal( *targetClass, "info_notnull" ) ||
+			if ( targetClass == NULL ||
+				 !entities.Equal( *targetClass, tubeBurst ? "target_position" : "info_notnull" ) ||
 				 !entities.Vector( targetIndex, "origin", aim, found ) || !found ) {
-				common->Warning( "q3Convert: invalid coolant steam %d aim target '%s'", index, target );
+				common->Warning( "q3Convert: invalid aimed effect %d target '%s'", index, target );
 				return false;
 			}
 			idVec3 direction( aim[ 0 ] - runner.origin[ 0 ], aim[ 1 ] - runner.origin[ 1 ],
 							  aim[ 2 ] - runner.origin[ 2 ] );
 			if ( direction.Normalize( ) == 0.0f ) {
-				common->Warning( "q3Convert: coolant steam %d has a zero aim vector", index );
+				common->Warning( "q3Convert: aimed effect %d has a zero aim vector", index );
 				return false;
 			}
 			const idMat3 axis = direction.ToAngles( ).ToMat3( );
-			memcpy( runner.coolantSteamAxis, axis.ToFloatPtr( ), sizeof( runner.coolantSteamAxis ) );
-			runner.coolantSteam		   = jet ? 2 : 1;
-			runner.coolantSteamStartOn = flags == 0;
+			memcpy( runner.aimedEffectAxis, axis.ToFloatPtr( ), sizeof( runner.aimedEffectAxis ) );
+			runner.tubeBurst = tubeBurst;
+			if ( tubeBurst ) {
+				++tubeEffectCount;
+			} else {
+				runner.coolantSteam		   = jet ? 2 : 1;
+				runner.coolantSteamStartOn = flags == 0;
+				++coolantSteamCount;
+			}
 			runners.entries.Append( runner );
-			++coolantSteamCount;
 			continue;
 		}
 		if ( sourceBeam ) {
@@ -6893,9 +6909,14 @@ static void ExportJK2CrystalBreak( const char *base ) {
 static void ExportJK2BaseTubeEffects( const char *base ) {
 	const idStr image	  = "textures/q3convert/jkx_base_tube_flare.jpg";
 	const idStr material  = "materials/q3convert/jkx_base_tubes.mtr";
-	const idStr effect	  = "effects/q3convert/jkx_base_tubes.fx";
-	const idStr outputs[] = { image, material, effect };
-	for ( int i = 0; i < 3; ++i ) {
+	const idStr outputs[]	= { image,
+								material,
+								"effects/q3convert/jkx_base_tube1.fx",
+								"effects/q3convert/jkx_base_tube2.fx",
+								"effects/q3convert/jkx_base_tube3.fx",
+								"effects/q3convert/jkx_base_tube_burst.fx" };
+	const int	outputCount = sizeof( outputs ) / sizeof( outputs[ 0 ] );
+	for ( int i = 0; i < outputCount; ++i ) {
 		if ( fileSystem->ReadFile( outputs[ i ], NULL ) >= 0 ||
 			 fileSystem->ReadFile( outputs[ i ] + ".pending", NULL ) >= 0 ) {
 			common->Warning( "q3Convert: tube effect bundle output already exists" );
@@ -6918,8 +6939,9 @@ static void ExportJK2BaseTubeEffects( const char *base ) {
 	const int starts[]			= { 0, -8, -18 };
 	const int lengths[]			= { 50, 66, 86 };
 	const int offsets[ 4 ][ 2 ] = { { 8, 0 }, { -8, 0 }, { 0, -8 }, { 0, 8 } };
-	idStr	  effectText;
+	idStr	  effectTexts[ 3 ];
 	for ( int i = 0; i < 3; ++i ) {
+		idStr	   &effectText = effectTexts[ i ];
 		const char *tint = i == 0 ? "1,1,1" : "0.35,0.8,1";
 		effectText += va( "effect effects/q3convert/jkx_base_tube%d\n{\nsize 128\n", i + 1 );
 		for ( int j = 0; j < 4; ++j ) {
@@ -6941,17 +6963,39 @@ static void ExportJK2BaseTubeEffects( const char *base ) {
 		}
 		effectText += "}\n";
 	}
-	const void *data[]	= { bytes.Ptr( ), materialText, effectText.c_str( ) };
-	const int	sizes[] = { bytes.Num( ), sizeof( materialText ) - 1, effectText.Length( ) };
-	int			written = 0;
-	while ( written < 3 && PublishGeneratedFile( outputs[ written ], data[ written ], sizes[ written ] ) ) {
+	static const char burstText[] =
+		"effect effects/q3convert/jkx_base_tube_burst\n{\nsize 448\n"
+		"spawner \"trails\" { count 30,30\n"
+		"line { duration 1,1.5 blend add material \"jkx/tubes/flare\" gravity 0.19,0.57\n"
+		"start { velocity { box 180,-80,-80,350,80,80 } length { box 9,0,0,14,0,0 }"
+		" size { box 0.5,1 } tint { point 0.5,0.65,1 } fade { point 0.8 } }\n"
+		"motion { size { envelope linear } length { envelope linear } fade { envelope linear } }\n"
+		"end { length { point 1,0,0 } size { point 0.2 } fade { point 0 } }\n}\n}\n"
+		"spawner \"flare\" { count 6,6\n"
+		"sprite { duration 0.15,0.3 blend add material \"jkx/tubes/flare\"\n"
+		"start { velocity { box 40,-35,-35,100,35,35 } size { box 4,4,8,8 }"
+		" tint { point 0.35,0.8,1 } fade { point 0.8 } }\n"
+		"motion { fade { envelope linear } } end { fade { point 0 } }\n}\n}\n}\n";
+	const void *data[] = {
+		bytes.Ptr( ), materialText, effectTexts[ 0 ].c_str( ), effectTexts[ 1 ].c_str( ), effectTexts[ 2 ].c_str( ),
+		burstText };
+	const int sizes[] = { bytes.Num( ),
+						  sizeof( materialText ) - 1,
+						  effectTexts[ 0 ].Length( ),
+						  effectTexts[ 1 ].Length( ),
+						  effectTexts[ 2 ].Length( ),
+						  sizeof( burstText ) - 1 };
+	int		  written = 0;
+	while ( written < outputCount && PublishGeneratedFile( outputs[ written ], data[ written ], sizes[ written ] ) ) {
 		++written;
 	}
-	bool valid = written == 3 && DeclManager_RegisterFile( material, DECL_MATERIAL ) &&
-				 DeclManager_RegisterFile( effect, DECL_EFFECT );
-	for ( int stage = 1; valid && stage <= 3; ++stage ) {
-		const idDecl *decl =
-			declManager->FindType( DECL_EFFECT, va( "effects/q3convert/jkx_base_tube%d", stage ), false );
+	bool valid = written == outputCount && DeclManager_RegisterFile( material, DECL_MATERIAL );
+	for ( int i = 2; valid && i < outputCount; ++i ) {
+		idStr name = outputs[ i ];
+		name.StripFileExtension( );
+		const idDecl *decl = DeclManager_RegisterFile( outputs[ i ], DECL_EFFECT )
+								 ? declManager->FindType( DECL_EFFECT, name, false )
+								 : NULL;
 		valid = decl != NULL && decl->GetState( ) != DS_DEFAULTED;
 	}
 	if ( !valid ) {
@@ -6961,7 +7005,7 @@ static void ExportJK2BaseTubeEffects( const char *base ) {
 		common->Warning( "q3Convert: cannot publish native tube effect bundle" );
 		return;
 	}
-	common->Printf( "q3Convert: exported three native JK2 Base tube effects\n" );
+	common->Printf( "q3Convert: exported three native JK2 Base tube stages and spark burst\n" );
 }
 
 static void ExportJK2BaseCoolantSteam( const char *base ) {

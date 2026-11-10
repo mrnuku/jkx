@@ -145,7 +145,8 @@ struct mapScriptRunner_t {
 	int					 tubeEffectStage;
 	int					 coolantSteam;
 	bool				 coolantSteamStartOn;
-	float				 coolantSteamAxis[ 9 ];
+	bool				 tubeBurst;
+	float				 aimedEffectAxis[ 9 ];
 	bool  scriptedMover;
 	bool				 moverUseCallback;
 	int					 numericParmCount;
