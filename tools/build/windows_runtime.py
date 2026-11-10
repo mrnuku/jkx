@@ -61,6 +61,7 @@ RUNTIME_BINARY_PATTERNS = (
     # game-library layers (q4xbase) ship their own game modules beside baseoq4
     *(f"{layer}/game-{kind}_*.dll" for layer in PACKAGED_LAYER_GAME_DIRS for kind in ("sp", "mp")),
 )
+WINDOWS_RUNTIME_ARCHES = frozenset(("x86", "x64", "arm64"))
 BUILD_GAME_GENERATED_IGNORE_PATTERNS = (
     "*.dll.p",
 )
@@ -200,6 +201,8 @@ def collect_runtime_binaries(root_dir: Path) -> list[Path]:
     binaries: list[Path] = []
     for pattern in RUNTIME_BINARY_PATTERNS:
         for path in root_dir.glob(pattern):
+            if _binary_arch_from_name(path) not in WINDOWS_RUNTIME_ARCHES:
+                continue
             if path.is_symlink():
                 raise RuntimeError(f"refusing to validate symlinked runtime binary: {path}")
             if path.is_file():
