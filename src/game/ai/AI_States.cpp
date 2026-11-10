@@ -982,7 +982,23 @@ idAI::State_Torso_ScriptedAnim
 ================
 */
 stateResult_t idAI::State_Torso_ScriptedAnim ( const stateParms_t& parms ) {
-	if ( AnimDone ( ANIMCHANNEL_TORSO, parms.blendFrames ) ) {
+	const int holdUntil = spawnArgs.GetInt( "jkx_anim_hold_until" );
+	if ( holdUntil > gameLocal.time ) {
+		const idAnimBlend *animation = animator.CurrentAnim( ANIMCHANNEL_TORSO );
+		if ( animation != NULL && animation->AnimNum( ) > 0 && animation->NumFrames( ) > 0 &&
+			 animation->IsDone( gameLocal.time ) ) {
+			const int		   animNum = animation->AnimNum( );
+			const int		   last	   = animation->NumFrames( ) - 1;
+			const frameBlend_t frame   = { 0, last, last, 1.0f, 0.0f };
+			animator.SetFrame( ANIMCHANNEL_TORSO, animNum, frame );
+			if ( animator.ModelDef( )->NumJointsOnChannel( ANIMCHANNEL_LEGS ) > 0 ) {
+				animator.SetFrame( ANIMCHANNEL_LEGS, animNum, frame );
+			}
+		}
+		return SRESULT_WAIT;
+	}
+	if ( holdUntil != 0 || AnimDone( ANIMCHANNEL_TORSO, parms.blendFrames ) ) {
+		spawnArgs.Delete( "jkx_anim_hold_until" );
 		aifl.scripted = false;
 		return SRESULT_DONE;
 	}

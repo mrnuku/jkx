@@ -1340,6 +1340,12 @@ void idAI::Event_JKXSetActor( const char *field, float value ) {
 			combat.earRange = value;
 			spawnArgs.SetFloat( "earRange", value );
 		}
+	} else if ( idStr::Icmp( field, "SET_ANIM_HOLDTIME_BOTH" ) == 0 ) {
+		if ( !aifl.scripted || !( value >= 1.0f && value <= 600000.0f ) ) {
+			idThread::ReturnInt( 0 );
+			return;
+		}
+		spawnArgs.SetInt( "jkx_anim_hold_until", gameLocal.time + int( value ) );
 	} else {
 		if ( value != 0.0f && value != 1.0f ) {
 			idThread::ReturnInt( 0 );

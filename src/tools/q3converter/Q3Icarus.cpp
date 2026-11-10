@@ -1001,6 +1001,30 @@ static const char *BodyClip( const icarusView_t &script, const icarusInstruction
 	return clip.Text( );
 }
 
+static bool FormatTimedBodyAnimation( const icarusView_t &script, const icarusInstruction_t &instruction, int end,
+									  int &offset, char ( &line )[ 384 ], bool taskBody ) {
+	const char		   *clip = BodyClip( script, instruction, false );
+	icarusInstruction_t hold;
+	icarusMember_t		field;
+	double				seconds;
+	if ( clip == NULL || offset >= end || !script.ReadInstruction( offset, hold ) || hold.nextOffset > end ||
+		 hold.opcode != ICARUS_SET || hold.flags != 0 || hold.memberCount != 2 ||
+		 !script.ReadMember( hold, 0, field ) || field.Text( ) == NULL ||
+		 !AsciiEqual( field.Text( ), "set_anim_holdtime_both" ) || !WaitSeconds( script, hold, 1, seconds ) ) {
+		return false;
+	}
+	const int milliseconds = int( seconds * 1000.0 + 0.5 );
+	if ( milliseconds <= 0 ) {
+		return false;
+	}
+	idStr::snPrintf( line, sizeof( line ),
+					 "\tif ( !owner.jkxPlayAnim( \"%s\" ) || !owner.jkxSetActor( \"SET_ANIM_HOLDTIME_BOTH\", %d ) ) "
+					 "{ return%s; }\n",
+					 clip, milliseconds, taskBody ? " 0" : "" );
+	offset = hold.nextOffset;
+	return true;
+}
+
 static bool FormatAnimation( const icarusView_t &script, const icarusInstruction_t &instruction, char ( &line )[ 384 ],
 							 bool taskBody ) {
 	const bool upperHold = IsIndefiniteAnimationHold( script, instruction, true );
@@ -1922,6 +1946,8 @@ static bool WriteIcarusBody( const icarusView_t &script, const char *stem, idFil
 				} else if ( !FormatParameterNavGoal( script, instruction, line, taskBody ) ) {
 					return false;
 				}
+			} else if ( FormatTimedBodyAnimation( script, instruction, end, offset, line, taskBody ) ) {
+				++result.instructions;
 			} else if ( !FormatUseScriptSwitch( script, instruction, fieldName, line, taskBody ) &&
 						!FormatActorCallbackClear( script, instruction, fieldName, line ) &&
 						!FormatActorSet( script, instruction, fieldName, line, taskBody ) &&
