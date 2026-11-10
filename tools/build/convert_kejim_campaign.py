@@ -20,6 +20,8 @@ MAP_HASHES = {
     "post": "7758dd300182c96fc99bba3aa65ef2fba48daacf77d10a66af3c98429725fa48",
 }
 MAP_DIR = Path("jkx/maps/q3convert")
+COMPILED_SUFFIXES = {"base": (".proc", ".cm", ".aas32"),
+                     "post": (".proc", ".cm", ".aas32", ".aas_probe")}
 MAX_BSP = 32 * 1024 * 1024
 CHAIR = "models/map_objects/imp_mine/turret_chair"
 PHASES = {
@@ -48,6 +50,7 @@ PHASES = {
         ("jk2-sentry-model", "def/jkx_sentry_model.def"),
         ("jk2-sentry-sounds", "sound/q3convert_jkx_sentry.sndshd"),
         ("jk2-gonk", "def/jkx_gonk_model.def"),
+        ("jk2-probe-media", "def/jkx_probe_model.def"),
         ("jk2-interrogator-media", "def/jkx_interrogator_model.def"),
     ),
     "bryar": (
@@ -334,7 +337,7 @@ def compile_scene(run, runtime: Path, profile: Path, kind: str) -> None:
             or "seconds to create AAS" not in log
             or re.search(r"\*{3,}\s+leaked|AAS navigation for .* was not fully rebuilt", log, re.I)):
         raise RuntimeError(f"Native map did not compile cleanly in the isolated profile: {kind}")
-    for suffix in (".proc", ".cm", ".aas32"):
+    for suffix in COMPILED_SUFFIXES[kind]:
         require_file(profile / MAP_DIR / (stem + suffix))
     if (profile / MAP_DIR / (stem + ".lin")).exists():
         raise ValueError(f"Compiler produced a leak trace: {kind}")
@@ -408,8 +411,8 @@ def main() -> None:
             bsps[kind].unlink()
         sources.rmdir()
         output_hashes = {}
-        for stem in STEMS.values():
-            for suffix in (".map", ".script", ".entities.json", ".proc", ".cm", ".aas32"):
+        for kind, stem in STEMS.items():
+            for suffix in (".map", ".script", ".entities.json", *COMPILED_SUFFIXES[kind]):
                 relative = MAP_DIR / (stem + suffix)
                 output_hashes[relative.as_posix()] = sha256_file(pending / relative)
         if sha256_file(client) != engine_hash or sha256_file(module) != module_hash:

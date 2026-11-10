@@ -1,0 +1,54 @@
+entityDef aas_types_extra {
+	"type1" "aas_probe"
+}
+
+entityDef aas_probe {
+	"inherit" "aas48"
+	"mins" "-24 -24 -24"
+	"maxs" "24 24 86"
+	"fileExtension" "aas_probe"
+	"allowFlyReachabilities" "1"
+	"playerFlood" "0"
+}
+
+entityDef jkx_probe {
+	"inherit" "jkx_probe_media"
+	"spawnclass" "idJKXProbe"
+	"flying" "1"
+	"use_aas" "aas_probe"
+	"health" "200"
+	"team" "1"
+	"mins" "-24 -24 -24"
+	"maxs" "24 24 86"
+	"eye_height" "80"
+	"chest_height" "64"
+	"use_combat_bbox" "1"
+	"fly_speed" "150"
+	"fly_offset" "0"
+	"turn_rate" "60"
+	"fov" "120"
+	"fx_probe_death" "effects/weapons/grenadelauncher/detonate.fx"
+}
+
+entityDef jkx_probe_bolt {
+	"inherit" "jkx_e11_bolt_projectile"
+	"velocity" "1600 0 0"
+	"def_damage" "jkx_probe_damage"
+}
+
+entityDef jkx_probe_bolt_hard {
+	"inherit" "jkx_probe_bolt"
+	"def_damage" "jkx_probe_damage_hard"
+}
+
+entityDef jkx_probe_damage {
+	"inherit" "damage_blaster"
+	"damage" "5"
+	"noDifficultyScale" "1"
+	"noDynamicProtection" "1"
+}
+
+entityDef jkx_probe_damage_hard {
+	"inherit" "jkx_probe_damage"
+	"damage" "10"
+}

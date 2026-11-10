@@ -963,17 +963,28 @@ void idGameLocal::Init( void ) {
 		Printf( "aas_types decl not found; continuing without AAS because g_allowAssetlessStartup is enabled.\n" );
 	}
 
-	// allocate space for the aas
-	const idKeyValue *kv = dict ? dict->MatchPrefix( "type" ) : NULL;
-	while( kv != NULL ) {
-// RAVEN BEGIN
-// jnewquist: Tag scope and callees to track allocations using "new".
-		MEM_SCOPED_TAG(tag,MA_AAS);
-// RAVEN END
-		aas = idAAS::Alloc();
-		aasList.Append( aas );
-		aasNames.Append( kv->GetValue() );
-		kv = dict->MatchPrefix( "type", kv );
+	// Optional mod-specific types append to the original registration order.
+	const idDict *const aasTypes[] = { dict, FindEntityDefDict( "aas_types_extra", false ) };
+	for ( const idDict *types : aasTypes ) {
+		if ( types == NULL ) {
+			continue;
+		}
+		for ( const idKeyValue *kv = types->MatchPrefix( "type" ); kv != NULL; kv = types->MatchPrefix( "type", kv ) ) {
+			const idStr &type	= kv->GetValue( );
+			bool		 exists = false;
+			for ( int i = 0; i < aasNames.Num( ); ++i ) {
+				if ( aasNames[ i ].Icmp( type ) == 0 ) {
+					exists = true;
+					break;
+				}
+			}
+			if ( !exists ) {
+				MEM_SCOPED_TAG( tag, MA_AAS );
+				aas = idAAS::Alloc( );
+				aasList.Append( aas );
+				aasNames.Append( type );
+			}
+		}
 	}
 
 	gamestate = GAMESTATE_NOMAP;
