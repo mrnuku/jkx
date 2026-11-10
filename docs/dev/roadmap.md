@@ -3209,8 +3209,14 @@ and a packed source-grid writer remain open.
   The spawn-to-switch route depends on the tower elevator (source 378)
   and the upper pedestal (86). The converter now validates both retail
   models and exports them as solid native scripted movers, linked to the
-  existing runner aliases and floor tags. Rider traversal, crusher damage
-  and mover sounds remain open.
+  existing runner aliases and floor tags. The compiled Release scene
+  carried Kyle through the full 320-unit elevator ascent and 136-unit
+  pedestal ascent after Use from diagnostic placements. The elevator
+  stopped when the rider was positioned beneath the authored upper
+  overhang and completed the ride from a clear position within the
+  same Use trigger. The full walk from spawn remains open. The converter
+  now maps both platforms' retail start, loop and stop cues to native
+  mover audio. Playback and crusher damage still need verification.
   The probe invoked the clip directly without running the lift dialogue.
   The warehouse spawn target now exports source guards 325, 814 and 815
   as one-shot native spawners. Guards 814 and 815 retain their authored
