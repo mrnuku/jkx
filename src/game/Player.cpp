@@ -10334,6 +10334,13 @@ idPlayer::EvaluateControls
 ==============
 */
 void idPlayer::EvaluateControls( void ) {
+	if ( health > 0 && IsJK2ForceWorld( ) && spawnArgs.GetBool( "jkx_script_player_locked" ) ) {
+		usercmd.forwardmove = 0;
+		usercmd.rightmove	= 0;
+		usercmd.upmove		= 0;
+		usercmd.buttons		= 0;
+		oldFlags			= usercmd.flags;
+	}
 	// check for respawning
 	if ( pfl.dead || pfl.objectiveFailed ) {
 // RITUAL BEGIN
@@ -11638,8 +11645,8 @@ void idPlayer::ApplyTestInput( void ) {
 bool idPlayer::GetJKXBryarInput( bool &alternate ) {
 	alternate = ( usercmd.buttons & BUTTON_ZOOM ) != 0;
 	return IsJK2ForceWorld( ) && health > 0 && !gameLocal.inCinematic && !hiddenWeapon && !influenceActive &&
-		   !weaponGone && !GuiActive( ) && CanFire( ) && GetPrivateCameraView( ) == NULL && GetBindMaster( ) == NULL &&
-		   currentWeapon == idealWeapon;
+		   !weaponGone && !GuiActive( ) && CanFire( ) && !spawnArgs.GetBool( "jkx_script_player_locked" ) &&
+		   GetPrivateCameraView( ) == NULL && GetBindMaster( ) == NULL && currentWeapon == idealWeapon;
 }
 
 bool idPlayer::CanZoom( void  )
@@ -12086,8 +12093,12 @@ void idPlayer::Damage( idEntity *inflictor, idEntity *attacker, const idVec3 &di
 	if ( gameLocal.isClient ) {
 		return;
 	}
-	
- 	if ( !fl.takedamage || noclip || spectating || gameLocal.inCinematic ) {
+
+	if ( IsJK2ForceWorld( ) && spawnArgs.GetBool( "jkx_script_invincible" ) ) {
+		return;
+	}
+
+	if ( !fl.takedamage || noclip || spectating || gameLocal.inCinematic ) {
 		// If in vehicle let it know that something is trying to hurt the invisible player
 		if ( IsInVehicle ( ) ) {
 			const idDict *damageDict = gameLocal.FindEntityDefDict( damageDefName, false );
@@ -14396,6 +14407,22 @@ void idPlayer::Event_JKXSetActor( const char *field, float value ) {
 	if ( !IsJK2ForceWorld( ) ) {
 		Event_JKXSetActorUnsupported( field, value );
 		return;
+	}
+	if ( value == 0.0f || value == 1.0f ) {
+		if ( idStr::Icmp( field, "SET_INVINCIBLE" ) == 0 ) {
+			spawnArgs.SetBool( "jkx_script_invincible", value != 0.0f );
+			idThread::ReturnInt( 1 );
+			return;
+		}
+		if ( idStr::Icmp( field, "SET_PLAYER_LOCKED" ) == 0 ) {
+			spawnArgs.SetBool( "jkx_script_player_locked", value != 0.0f );
+			physicsObj.SetLinearVelocity( vec3_zero );
+			if ( value != 0.0f ) {
+				StopFiring( );
+			}
+			idThread::ReturnInt( 1 );
+			return;
+		}
 	}
 	// Kejim explicitly clears these ranks. Higher ranks require their own gameplay.
 	const char *saberResetKey = NULL;
