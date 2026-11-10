@@ -1909,6 +1909,12 @@ and a packed source-grid writer remain open.
   loop stop after release, and a four-unit ammo packet delivering 4/2/1
   to the three pools. Using a station with full pools spent no charge.
   The retail placements and cross-map persistence remain outside the fixture.
+  The security monitor runtime `261eaad84` passed a sealed two-camera Windows
+  Release fixture. Held Use opened and kept the first camera, its named aim
+  target updated the view, and a fresh Use selected the second camera.
+  Movement exited, restored the original rendered view and controls, and left
+  Kyle visible at the console. Retail bindings and camera destruction remain
+  open.
   The opt-in `dmap savePath` compiles full maps into the writable profile.
   A Windows Release fixture verified scoped PROC, CM, AAS and leak output,
   including stale PROC and region files in the runtime directory. Ordinary
