@@ -1687,6 +1687,55 @@ static int ReadMoveTagParameter( const icarusView_t &script, const icarusInstruc
 	return SourceParameterSlot( parameter.Text( ) );
 }
 
+static const char *MusicStatePolicy( const char *value ) {
+	if ( value == NULL ) {
+		return NULL;
+	}
+	const char *const policies[][ 2 ] = { { "dm_auto", "DM_AUTO" },		{ "dm_explore", "DM_EXPLORE" },
+										  { "dm_action", "DM_ACTION" }, { "dm_silence", "DM_SILENCE" },
+										  { "dm_boss", "DM_BOSS" },		{ "dm_death", "DM_DEATH" } };
+	for ( const char *const( &policy )[ 2 ] : policies ) {
+		if ( AsciiEqual( value, policy[ 0 ] ) ) {
+			return policy[ 1 ];
+		}
+	}
+	return NULL;
+}
+
+static bool FormatMusicStateSet( const icarusView_t &script, const icarusInstruction_t &instruction,
+								 char ( &line )[ 384 ], bool							taskBody ) {
+	icarusMember_t value;
+	if ( instruction.memberCount != 2 || !script.ReadMember( instruction, 1, value ) ) {
+		return false;
+	}
+	const char *policy = MusicStatePolicy( value.Text( ) );
+	if ( policy == NULL ) {
+		return false;
+	}
+	idStr::snPrintf( line, sizeof( line ),
+					 "\tentity jkxMusic%d = sys.getEntity( \"jkx_music_controller\" );\n"
+					 "\tif ( !jkxMusic%d ) { sys.println( \"JKX_MUSIC_CONTROLLER_MISSING at %d\" ); return%s; }\n"
+					 "\tjkxMusic%d.setKey( \"jkx_music_request\", \"%s\" );\n",
+					 instruction.offset, instruction.offset, instruction.offset, taskBody ? " 0" : "",
+					 instruction.offset, policy );
+	return true;
+}
+
+static bool HasMusicStateCondition( const icarusView_t &script ) {
+	int					offset = icarusView_t::FIRST_INSTRUCTION;
+	icarusInstruction_t instruction;
+	while ( script.ReadInstruction( offset, instruction ) ) {
+		icarusMember_t field;
+		if ( instruction.opcode == ICARUS_IF && instruction.memberCount == 5 &&
+			 script.ReadMember( instruction, 2, field ) && field.Text( ) != NULL &&
+			 AsciiEqual( field.Text( ), "set_music_state" ) ) {
+			return true;
+		}
+		offset = instruction.nextOffset;
+	}
+	return false;
+}
+
 static bool FormatCondition( const icarusView_t &script, const icarusInstruction_t &instruction, char ( &line )[ 384 ],
 							 bool taskBody ) {
 	icarusMember_t args[ 5 ];
@@ -1724,6 +1773,22 @@ static bool FormatCondition( const icarusView_t &script, const icarusInstruction
 				*at = '.';
 			}
 		}
+		return true;
+	}
+	if ( args[ 2 ].Text( ) != NULL && AsciiEqual( args[ 2 ].Text( ), "set_music_state" ) ) {
+		const char *policy = MusicStatePolicy( args[ 4 ].Text( ) );
+		if ( args[ 0 ].type != 36 || args[ 0 ].length != 4 || ReadU32( args[ 0 ].data ) != 0x42100000u ||
+			 args[ 1 ].type != 6 || args[ 1 ].length != 4 || ReadU32( args[ 1 ].data ) != 0x40800000u ||
+			 ( args[ 3 ].type != 17 && args[ 3 ].type != 18 ) || args[ 3 ].length != 4 ||
+			 ReadU32( args[ 3 ].data ) != 0 || policy == NULL ) {
+			return false;
+		}
+		idStr::snPrintf( line, sizeof( line ),
+						 "\tentity jkxMusic%d = sys.getEntity( \"jkx_music_controller\" );\n"
+						 "\tif ( !jkxMusic%d ) { sys.println( \"JKX_MUSIC_CONTROLLER_MISSING at %d\" ); return%s; }\n"
+						 "\tif ( jkxIcarusMusicState( jkxMusic%d ) %s \"%s\" ) {\n",
+						 instruction.offset, instruction.offset, instruction.offset, taskBody ? " 0" : "",
+						 instruction.offset, args[ 3 ].type == 17 ? "==" : "!=", policy );
 		return true;
 	}
 	if ( args[ 0 ].type == 36 && args[ 0 ].length == 4 && ReadU32( args[ 0 ].data ) == 0x42100000u &&
@@ -2399,6 +2464,10 @@ static bool WriteIcarusBody( const icarusView_t &script, const char *stem, idFil
 				} else if ( !FormatParameterNavGoal( script, instruction, line, taskBody ) ) {
 					return false;
 				}
+			} else if ( fieldName != NULL && AsciiEqual( fieldName, "set_music_state" ) ) {
+				if ( !FormatMusicStateSet( script, instruction, line, taskBody ) ) {
+					return false;
+				}
 			} else if ( FormatTimedBodyAnimation( script, instruction, end, offset, line, taskBody ) ) {
 				++result.instructions;
 			} else if ( !FormatUseScriptSwitch( script, instruction, fieldName, line, taskBody ) &&
@@ -2646,6 +2715,25 @@ static bool WriteIcarusLinkedScript( const icarusView_t &script, const char *ste
 					   "scriptEvent float jkxSetBrushFrame( float setMode, float value );\n"
 					   "scriptEvent float jkxSetBrushVisible( float value );\n#endif\n",
 					   result ) ) {
+		return false;
+	}
+	if ( HasMusicStateCondition( script ) &&
+		 !ScriptWrite(
+			 file,
+			 "#ifndef JKX_NATIVE_MUSIC_STATE\n#define JKX_NATIVE_MUSIC_STATE\n"
+			 "string jkxIcarusMusicState( entity score ) {\n"
+			 "\tstring requested = score.getKey( \"jkx_music_request\" );\n"
+			 "\tif ( requested == \"DM_EXPLORE\" || requested == \"dm_explore\" ) { return \"DM_EXPLORE\"; }\n"
+			 "\tif ( requested == \"DM_ACTION\" || requested == \"dm_action\" ) { return \"DM_ACTION\"; }\n"
+			 "\tif ( requested == \"DM_SILENCE\" || requested == \"dm_silence\" ) { return \"DM_SILENCE\"; }\n"
+			 "\tif ( requested == \"DM_BOSS\" || requested == \"dm_boss\" ) { return \"DM_BOSS\"; }\n"
+			 "\tif ( requested == \"DM_DEATH\" || requested == \"dm_death\" ) { return \"DM_DEATH\"; }\n"
+			 "\tstring state = score.getKey( \"jkx_music_state\" );\n"
+			 "\tif ( state == \"action\" ) { return \"DM_ACTION\"; }\n"
+			 "\tif ( state == \"silence\" ) { return \"DM_SILENCE\"; }\n"
+			 "\tif ( state == \"death\" || state == \"dead_silence\" ) { return \"DM_DEATH\"; }\n"
+			 "\treturn \"DM_EXPLORE\";\n}\n#endif\n",
+			 result ) ) {
 		return false;
 	}
 	bool hasAffect = false;
