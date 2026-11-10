@@ -6774,6 +6774,8 @@ static void TestGlaView( ) {
 	glaView_t rotated;
 	Check( rotated.Open( rotatedData, sizeof( rotatedData ) ), "Rotated GLA tag fixture was rejected" );
 	TestGlmView( view, rotated );
+	int unsupportedParents[ glaView_t::MAX_BONES ];
+	Check( !RavenHumanoidParents( view, unsupportedParents ), "Anatomical export accepted a non-humanoid skeleton" );
 	bspSettings_t limits;
 	limits.maximumReferences = 0;
 	Check( !view.Open( data, sizeof( data ), limits ) && view.BoneCount( ) == 0 && !view.ReadLocalPose( 0, 0, pose ),

@@ -8997,7 +8997,7 @@ static void ExportSkeletal( const char *base, const char *meshMember, const char
 							float rootSpeed = 0.0f, bool actorFill = false, idList<idStr> *bundle = NULL,
 							skeletalAttachment_t *attachment = NULL, const char *hiddenSurface = NULL,
 							const char *entityModeShader = NULL, int attachmentCount = 1, bool rigidModel = false,
-							idVec3 *weaponMuzzle = NULL ) {
+							idVec3 *weaponMuzzle = NULL, bool anatomicalHumanoid = false ) {
 	if ( stem != NULL && !idGameDirPolicy::IsPortableSegment( stem ) ) {
 		common->Warning( "q3Convert: invalid skeletal output stem" );
 		return;
@@ -9121,10 +9121,10 @@ static void ExportSkeletal( const char *base, const char *meshMember, const char
 			if ( rigidModel ) {
 				written = WriteRigidGlm( *file, mesh, materials.Ptr( ) );
 			} else if ( clip != NULL ) {
-				written =
-					WriteMd5Anim( *file, mesh, skeleton, clip[ 0 ], clip[ 1 ], clip[ 2 ], bspSettings_t( ), rootSpeed );
+				written = WriteMd5Anim( *file, mesh, skeleton, clip[ 0 ], clip[ 1 ], clip[ 2 ], bspSettings_t( ),
+										rootSpeed, anatomicalHumanoid );
 			} else {
-				written = WriteMd5Mesh( *file, mesh, skeleton, bspSettings_t( ), materials.Ptr( ) );
+				written = WriteMd5Mesh( *file, mesh, skeleton, bspSettings_t( ), materials.Ptr( ), anatomicalHumanoid );
 			}
 			written = written && file->Sync( );
 		}
@@ -9865,6 +9865,73 @@ static void ExportJK2LabMiners( const char *base ) {
 
 static void ExportJK2E11Effects( const char *base );
 
+static bool ExportJK2StormtrooperClips( const char *base, const char *mesh, const char *skeleton, const char *stem,
+										bool anatomicalHumanoid, idList<idStr> &owned, idStr &definitions ) {
+	const char *const clips[] = { "BOTH_STAND3",	  "BOTH_WALK1",		  "BOTH_RUN1",			 "BOTH_PAIN1",
+								  "BOTH_DEATH1",	  "BOTH_DEATH2",	  "BOTH_DEATH3",		 "BOTH_ATTACK3",
+								  "BOTH_CROUCH1IDLE", "BOTH_CROUCH1WALK", "BOTH_CROUCH1WALKBACK" };
+	// The retail StormTrooper definition's final walkSpeed and runSpeed entries.
+	const float		  rootSpeeds[] = { 0.0f, 55.0f, 200.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 35.0f, 35.0f };
+	const char *const aliases[]	   = { "idle",
+									   "walk",
+									   "run",
+									   "pain",
+									   "death1",
+									   "death2",
+									   "death3",
+									   "ranged_attack",
+									   "crouch_idle",
+									   "crouch_walk",
+									   "crouch_walk_backwards" };
+	const int		  clipCount	   = int( sizeof( clips ) / sizeof( clips[ 0 ] ) );
+	for ( int i = 0; i < clipCount; ++i ) {
+		const idStr clipStem   = idStr( stem ) + "_" + aliases[ i ];
+		const int	beforeClip = owned.Num( );
+		ExportSkeletal( base, mesh, skeleton, clipStem, NULL, clips[ i ], NULL, rootSpeeds[ i ], false, &owned, NULL,
+						NULL, NULL, 1, false, NULL, anatomicalHumanoid );
+		if ( owned.Num( ) == beforeClip ) {
+			return false;
+		}
+		if ( i != 1 && i != 2 ) {
+			definitions += va( "anim %s models/q3convert/%s.md5anim\n", aliases[ i ], clipStem.c_str( ) );
+		}
+		if ( idStr::Icmp( aliases[ i ], "ranged_attack" ) == 0 ) {
+			definitions += "{\nframe 2 ai_attack e11 rhand\n}\n";
+		}
+	}
+	const idStr walk = idStr( stem ) + "_walk";
+	const idStr run	 = idStr( stem ) + "_run";
+	return AppendJK2WalkRunFootsteps( base, "stormtrooper", "clank", walk.c_str( ), run.c_str( ), definitions );
+}
+
+static void ExportJK2AnatomicalStormtrooper( const char *base ) {
+	const char *const stem	 = "jkx_stormtrooper_af";
+	const idStr		  output = "def/jkx_stormtrooper_af_model.def";
+	if ( fileSystem->ReadFile( output, NULL ) >= 0 || fileSystem->ReadFile( output + ".pending", NULL ) >= 0 ) {
+		common->Warning( "q3Convert: experimental anatomical stormtrooper already exists" );
+		return;
+	}
+	idList<idStr> owned;
+	const char	 *mesh	   = "models/players/stormtrooper/model.glm";
+	const char	 *skeleton = "models/players/_humanoid/_humanoid.gla";
+	const char	 *skin	   = "models/players/stormtrooper/model_default.skin";
+	idStr definitions	   = "model jkx_stormtrooper_af_model\n{\nmesh models/q3convert/jkx_stormtrooper_af.md5mesh\n"
+							 "channel torso ( *lower_lumbar )\nchannel legs ( *jkx_origin -*lower_lumbar )\n";
+	ExportSkeletal( base, mesh, skeleton, stem, NULL, NULL, skin, 0.0f, true, &owned, NULL, NULL, NULL, 1, false, NULL,
+					true );
+	if ( owned.Num( ) > 0 && ExportJK2StormtrooperClips( base, mesh, skeleton, stem, true, owned, definitions ) ) {
+		definitions += "}\n";
+		if ( PublishGeneratedFile( output, definitions.c_str( ), definitions.Length( ) ) ) {
+			common->Printf( "q3Convert: exported unbound anatomical stormtrooper model and all guard clips\n" );
+			return;
+		}
+	}
+	for ( int i = owned.Num( ) - 1; i >= 0; --i ) {
+		fileSystem->RemoveFileChecked( owned[ i ] );
+	}
+	common->Warning( "q3Convert: anatomical stormtrooper failed; incomplete owned outputs removed" );
+}
+
 static void ExportJK2ShuttleGuards( const char *base ) {
 	const char *mesh	 = "models/players/stormtrooper/model.glm";
 	const char *skin	 = "models/players/stormtrooper/model_default.skin";
@@ -9895,37 +9962,7 @@ static void ExportJK2ShuttleGuards( const char *base ) {
 	}
 	idStr			  definitions = "model jkx_stormtrooper_model\n{\nmesh models/q3convert/jkx_stormtrooper.md5mesh\n"
 									"channel torso ( *lower_lumbar )\nchannel legs ( *jkx_origin -*lower_lumbar )\n";
-	const char *const clips[] = { "BOTH_STAND3",	  "BOTH_WALK1",		  "BOTH_RUN1",			 "BOTH_PAIN1",
-								  "BOTH_DEATH1",	  "BOTH_DEATH2",	  "BOTH_DEATH3",		 "BOTH_ATTACK3",
-								  "BOTH_CROUCH1IDLE", "BOTH_CROUCH1WALK", "BOTH_CROUCH1WALKBACK" };
-	// The retail StormTrooper definition's final walkSpeed and runSpeed entries.
-	const float		  rootSpeeds[] = { 0.0f, 55.0f, 200.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 35.0f, 35.0f };
-	const char *const aliases[]	   = { "idle",
-									   "walk",
-									   "run",
-									   "pain",
-									   "death1",
-									   "death2",
-									   "death3",
-									   "ranged_attack",
-									   "crouch_idle",
-									   "crouch_walk",
-									   "crouch_walk_backwards" };
-	const int		  clipCount	   = int( sizeof( clips ) / sizeof( clips[ 0 ] ) );
-	for ( int i = 0; i < clipCount && success; ++i ) {
-		const idStr clipStem   = idStr( stem ) + "_" + aliases[ i ];
-		const int	beforeClip = owned.Num( );
-		ExportSkeletal( base, mesh, skeleton, clipStem, NULL, clips[ i ], NULL, rootSpeeds[ i ], false, &owned );
-		success = owned.Num( ) > beforeClip;
-		if ( i != 1 && i != 2 ) {
-			definitions += va( "anim %s models/q3convert/%s.md5anim\n", aliases[ i ], clipStem.c_str( ) );
-		}
-		if ( idStr::Icmp( aliases[ i ], "ranged_attack" ) == 0 ) {
-			definitions += "{\nframe 2 ai_attack e11 rhand\n}\n";
-		}
-	}
-	success = success && AppendJK2WalkRunFootsteps( base, "stormtrooper", "clank", "jkx_stormtrooper_walk",
-													"jkx_stormtrooper_run", definitions );
+	success = success && ExportJK2StormtrooperClips( base, mesh, skeleton, stem, false, owned, definitions );
 	definitions +=
 		"}\nentityDef jkx_stormtrooper\n{\n\"spawnclass\" \"idAI\"\n\"jkx_voice_profile\" \"stormtrooper\"\n"
 		"\"snd_footstep\" \"jkx_footstep_clank\"\n"
@@ -14314,6 +14351,10 @@ void Convert_f( const idCmdArgs &args ) {
 		ExportJK2LabMiners( args.Argv( 2 ) );
 		return;
 	}
+	if ( args.Argc( ) == 3 && idStr::Icmp( args.Argv( 1 ), "jk2-anatomical-stormtrooper" ) == 0 ) {
+		ExportJK2AnatomicalStormtrooper( args.Argv( 2 ) );
+		return;
+	}
 	if ( args.Argc( ) == 3 && idStr::Icmp( args.Argv( 1 ), "jk2-shuttle-guards" ) == 0 ) {
 		ExportJK2ShuttleGuards( args.Argv( 2 ) );
 		return;
@@ -14549,6 +14590,7 @@ void Convert_f( const idCmdArgs &args ) {
 		common->Printf( "q3Convert jk2-bridge-actors <retail base directory>\n" );
 		common->Printf( "q3Convert jk2-facial-poses <retail base directory>\n" );
 		common->Printf( "q3Convert jk2-shuttle-guards <retail base directory>\n" );
+		common->Printf( "q3Convert jk2-anatomical-stormtrooper <retail base directory>\n" );
 		common->Printf( "q3Convert jk2-base-lab-miners <retail base directory>\n" );
 		common->Printf( "q3Convert jk2-base-security <retail base directory>\n" );
 		common->Printf( "q3Convert jk2-e11-view <retail base directory>\n" );
