@@ -2649,7 +2649,11 @@ and a packed source-grid writer remain open.
   probe set health to 69. Both restores returned him to 71 health and 37
   armor. The carried canister healed him to 96 once. After the probe reset
   health to 71, a second use left it there. This checks the item count across
-  repeated restores. The probe did not measure level-trigger dispatch.
+  repeated restores. A separate Release probe registered one native level
+  trigger in Post and attached an unlimited script runner to its receiver
+  in Base. It recorded one receiver call on arrival, before the autosave,
+  and none during either `playerModel` reinitialization. This verifies
+  dispatch for the injected fixture through the authored transition.
   The converter also maps the pod encounter's `target_delay` (Base source
   38) to a native relay from `podenemies` to `trig_field2`. A Release fixture
   using the retail entity record confirmed a four-second activation delay
