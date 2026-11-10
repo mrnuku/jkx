@@ -1868,13 +1868,13 @@ and a packed source-grid writer remain open.
   and `da68f9640` is absent from the native converter. Review its scope against
   the later switch to in-map area isolation before counting it as remaining work.
   The source audit identified 23 independently reviewable port and test stages,
-  of which at least 9 remain. Count each stage once even where it spans several
+  of which at least 8 remain. Count each stage once even where it spans several
   source commits.
   This minimum excludes campaign route verification and the prefab scope review.
 
   | Area | Remaining stages and historical anchors |
   | --- | --- |
-  | Converter and assets (5) | Remaining arsenal (`1b7f5a605`, `77e84fe99`), combat voices and footsteps (`410e267ad`, `763781fd9`), facial animation (`ce676b060`), interrogator (`78d04b5e1`), probe droid (`216c1871e`). |
+  | Converter and assets (4) | Remaining arsenal (`1b7f5a605`, `77e84fe99`), facial animation (`ce676b060`), interrogator (`78d04b5e1`), probe droid (`216c1871e`). |
   | SDK gameplay (3) | Give categories (`00808a711`), ragdoll handoff and impulses (`7df8ad23e`, `494f4804c`), saber combat beyond the current basic port (`58a776c8e`). |
   | Lighting tools and tests (1) | External overlap timing (`c18ea1ef3`). Native OpenGL counters (`9be9fd497`) passed the matched Artus fixture. |
 
@@ -1894,7 +1894,9 @@ and a packed source-grid writer remain open.
   acquiring Kyle and its pain and death cues on taking damage. The native
   exporter for `e55252e87` verified all eight retail footstep samples and
   emitted the authored walk frames 7/21 and run frames 9/21 for guards
-  and officers. Live footsteps and campaign chatter coverage remain open.
+  and officers. The live fixture played both clips on each grounded actor.
+  Each clip started exactly two sounds from its assigned clank or boot family,
+  and idle played none. Campaign chatter coverage remains part of the route test.
   The `976eb771c` rack fixtures passed native BSP tests for stationary
   supplies, no-fill flags and difficulty-specific quantities. Cargo and
   hidden supply drops landed in `40fc5c74e`. A fresh retail conversion
@@ -1914,7 +1916,10 @@ and a packed source-grid writer remain open.
   passed the restored saber damage-window boundaries. The isolated guard test
   for `f5fb2abac` verified one front deflection at the original 1,150 units
   per second. Kyle stayed at 100 health and the returned bolt damaged the
-  shooter. Rank-zero and rear shots damaged Kyle. Directional attacks remain open.
+  shooter. Rank-zero and rear shots damaged Kyle. The directional fixture for
+  `f8c60624a` selected all seven retail fast-stance attacks through normal
+  input and alternated consecutive neutral swings. Melee parry and additional
+  stances remain open.
   The opt-in anatomical model and native rig exports passed a retail asset
   comparison. Across 73 joints and 250 frames from 11 clips, maximum world
   translation drift was 0.00000432 units and maximum basis drift was 0.0000115.
@@ -1924,6 +1929,10 @@ and a packed source-grid writer remain open.
   The Stun Baton runtime fixture for `3f5cc1fa9` passed. Both fire inputs dealt
   20 damage up close. Out-of-range and wall-blocked targets took no damage,
   and the blaster ammo reserve stayed fixed. Campaign acquisition remains open.
+  The Repeater (`6b7e988b7`) and Flechette (`f5356d451`) passed both fire modes,
+  direct and splash damage, shared metal-bolt reserve and insufficient-ammo
+  checks in one sealed map. Campaign acquisition and the remaining arsenal
+  are open.
   The Force presentation port from `f692f1704` exported eight retail cues
   and the original Lightning texture. An isolated runtime fixture verified
   denied Lightning spent no energy and created no cue or beam. Accepted
