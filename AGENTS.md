@@ -32,6 +32,7 @@ This file describes project goals, rules, and upstream credits for anyone workin
 - Keep `baseoq4/` as the single unified game directory; do not split SP/MP into separate mod folders.
 - Keep repo-authored runtime overrides under `content/baseoq4/`; treat `.install/baseoq4/` as staged output rather than an editing target.
 - Prefer changes that match Quake 4 SDK expectations and shipped content behavior.
+- Do not hardcode map-specific positions, camera poses, or waypoints in converter or gameplay logic. Read authored positions from source map data or explicit map-scoped definitions. Keep benchmark and test coordinates in fixture data or launch configuration.
 - Document significant changes in the documentation and keep `README.md` accurate.
 - Use `docs/dev/roadmap.md` as the single active development plan. Extend its stable work items and acceptance gates instead of creating parallel plans or TODO backlogs. Archived plans preserve historical scope/evidence; technical contracts and acceptance registers remain supporting references, not independent scheduling authority.
 - `README.md` is the players' front door. Add to it only a short, benefit-first feature bullet or player-guide link once players can use the feature. Keep implementation progress, developer contracts, validation evidence, investigation notes and per-release detail in `docs/dev/`, `docs/user/` and the release notes, never as README prose.
