@@ -7421,13 +7421,29 @@ void idPlayer::UpdateWeapon( void ) {
 
 	idEntity *focused = focusEnt.GetEntity( );
 	if ( ( usercmd.buttons & BUTTON_USE ) && !( oldButtons & BUTTON_USE ) && !g_dragEntity.GetInteger( ) &&
-		 ( focusType == FOCUS_VEHICLE || focusType == FOCUS_USABLE_VEHICLE || focusType == FOCUS_USABLE ) &&
-		 focused != NULL && IsJK2ForceWorld( ) &&
-		 ( focused->IsType( rvJKXEmplaced::Type ) || focused->spawnArgs.GetString( "jkx_security_key" )[ 0 ] != '\0' ||
-		   focused->spawnArgs.GetBool( "jkx_player_use_brush" ) ) ) {
-		focused->ProcessEvent( &EV_Activate, this );
-		ClearFocus( );
-		return;
+		 IsJK2ForceWorld( ) ) {
+		if ( !gameLocal.inCinematic ) {
+			trace_t		 trace;
+			const idVec3 start = GetEyePosition( );
+			gameLocal.TracePoint( this, trace, start, start + viewAngles.ToForward( ) * 64.0f, MASK_SHOT_BOUNDINGBOX,
+								  this );
+			idEntity *hit = trace.fraction < 1.0f ? gameLocal.entities[ trace.c.entityNum ] : NULL;
+			if ( hit != NULL && hit->IsType( idAI::Type ) && hit->health > 0 && !hit->IsHidden( ) &&
+				 hit->spawnArgs.GetBool( "jkx_actor_player_usable" ) &&
+				 hit->spawnArgs.GetString( "jkx_actor_use_function" )[ 0 ] != '\0' ) {
+				hit->ProcessEvent( &EV_Activate, this );
+				return;
+			}
+		}
+		if ( ( focusType == FOCUS_VEHICLE || focusType == FOCUS_USABLE_VEHICLE || focusType == FOCUS_USABLE ) &&
+			 focused != NULL &&
+			 ( focused->IsType( rvJKXEmplaced::Type ) ||
+			   focused->spawnArgs.GetString( "jkx_security_key" )[ 0 ] != '\0' ||
+			   focused->spawnArgs.GetBool( "jkx_player_use_brush" ) ) ) {
+			focused->ProcessEvent( &EV_Activate, this );
+			ClearFocus( );
+			return;
+		}
 	}
 
 	// always make sure the weapon is correctly setup before accessing it

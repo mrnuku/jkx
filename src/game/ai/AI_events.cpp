@@ -1410,6 +1410,8 @@ void idAI::Event_JKXSetActor( const char *field, float value ) {
 			spawnArgs.SetBool( "jkx_ignore_pain", enabled );
 		} else if ( idStr::Icmp( field, "SET_INVINCIBLE" ) == 0 ) {
 			spawnArgs.SetBool( "jkx_actor_invincible", enabled );
+		} else if ( idStr::Icmp( field, "SET_PLAYER_USABLE" ) == 0 ) {
+			spawnArgs.SetBool( "jkx_actor_player_usable", enabled );
 		} else if ( idStr::Icmp( field, "SET_MORELIGHT" ) == 0 && spawnArgs.GetBool( "jkx_actor_fill_material" ) ) {
 			// Raven adds 96 ambient units instead of 32. The opt-in MD5
 			// material uses the normalized difference as a diffuse fill.
