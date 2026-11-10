@@ -11144,6 +11144,19 @@ static void ExportJK2PlayerBryar( const char *base ) {
 }
 
 void Convert_f( const idCmdArgs &args ) {
+	if ( args.Argc( ) >= 2 && idStr::Icmp( args.Argv( 1 ), "grid-sample" ) == 0 ) {
+		if ( args.Argc( ) != 8 ) {
+			common->Printf( "q3Convert grid-sample <x> <y> <z> <nx> <ny> <nz>\n" );
+			return;
+		}
+		idCmdArgs command;
+		command.AppendArg( "rendererLightGridSample" );
+		for ( int index = 2; index < args.Argc( ); ++index ) {
+			command.AppendArg( args.Argv( index ) );
+		}
+		cmdSystem->BufferCommandArgs( CMD_EXEC_NOW, command );
+		return;
+	}
 	if ( args.Argc( ) == 3 && idStr::Icmp( args.Argv( 1 ), "jk2-post-fuel-smoke" ) == 0 ) {
 		ExportJK2PostFuelSmoke( args.Argv( 2 ) );
 		return;
@@ -11560,6 +11573,7 @@ void Convert_f( const idCmdArgs &args ) {
 						"[trim-lights <spacing> <reference depth>] [group-points] [bake-only-points] "
 						"[trim-world-triangles <retail base directory>] [trim-static-models]\n" );
 		common->Printf( "q3Convert grid-info <OS BSP path> <x> <y> <z>\n" );
+		common->Printf( "q3Convert grid-sample <x> <y> <z> <nx> <ny> <nz>\n" );
 		common->Printf( "q3Convert grid-write <OS BSP path> <maps/q3convert/... without extension> <probe budget>\n" );
 		common->Printf( "q3Convert proc-area <OS PROC path> <native map geometry CRC> <x> <y> <z> [bounds]\n" );
 		common->Printf( "q3Convert fog-info <OS BSP path> <fog index>\n" );
