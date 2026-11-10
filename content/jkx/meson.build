@@ -156,6 +156,22 @@ jkx_direct_sentry_def = custom_target(
   build_by_default: true,
 )
 
+jkx_interrogator_def = files('def/jkx_interrogator_runtime.def')
+install_data(jkx_interrogator_def, install_dir: jkx_install_dir / 'def')
+jkx_direct_interrogator_def = custom_target(
+  'jkx-stage-interrogator-def',
+  input: jkx_interrogator_def,
+  output: 'stage-jkx-interrogator-def.stamp',
+  command: [
+    py, files('../../tools/build/stage_direct_run_game_module.py'),
+    '--source', '@INPUT@',
+    '--destination', meson.project_build_root() / 'jkx' / 'def' / 'jkx_interrogator_runtime.def',
+    '--stamp', '@OUTPUT@',
+  ],
+  build_always_stale: true,
+  build_by_default: true,
+)
+
 jkx_gonk_def = files('def/gonk.def')
 install_data(jkx_gonk_def, install_dir: jkx_install_dir / 'def')
 jkx_direct_gonk_def = custom_target(

@@ -48,6 +48,7 @@ PHASES = {
         ("jk2-sentry-model", "def/jkx_sentry_model.def"),
         ("jk2-sentry-sounds", "sound/q3convert_jkx_sentry.sndshd"),
         ("jk2-gonk", "def/jkx_gonk_model.def"),
+        ("jk2-interrogator-media", "def/jkx_interrogator_model.def"),
     ),
     "bryar": (
         ("jk2-kyle-presentation", "def/jkx_kyle_presentation.def"),

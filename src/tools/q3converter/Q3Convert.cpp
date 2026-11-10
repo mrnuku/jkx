@@ -2526,6 +2526,7 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 		const bool			  cockpitJan  = jan && npcTarget != NULL && entities.Equal( *npcTarget, "cinematic1_jan" );
 		const bool			  stormtrooper = classname != NULL && entities.Equal( *classname, "NPC_Stormtrooper" );
 		const bool crystalGuard = stormtrooper && pointName != NULL && entities.Equal( *pointName, "crystal_enemies" );
+		const bool interrogator = classname != NULL && entities.Equal( *classname, "NPC_Droid_Interrogator" );
 		const bool cutterGuard = stormtrooper && pointName != NULL && entities.Equal( *pointName, "cutter_enemies" );
 		const bool fieldRunner = stormtrooper && pointName != NULL && entities.Equal( *pointName, "podenemies" ) &&
 								 ( index == 218 || index == 1016 );
@@ -2634,16 +2635,17 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 		if ( !relay && !trigger && !usable && !door && !breakable && !bridgeCrate && !fuelCrate && !generatorModel &&
 			 !jan && !cockpitKyle && !walkwayKyle && !cinematic2Actor && !cinematic3Actor && !shuttleGuard &&
 			 additionalKey == 0 && !sourceGlass && !location && !baseTripMine && !baseAmbushGuard && !crystalGuard &&
-			 !cutterGuard && !sentry && !fieldRunner && !turretRunner && !podGuard && !coolantGuard && !catwalkGuard &&
-			 !elevatorGuard && deathDonor == NULL && !walkwayTrooper && !towerWave && !upperGuard && !warehouseGuard &&
-			 !monitorGuard && coreTroop == NULL && !rescueGuard && !boothPatrol && !boothOfficer && !labMiner &&
-			 !coolantHurt && !generatorHurt && !walkwayHurt && !baseSecurityPanel && !baseSecurityOfficer &&
-			 !emplaced && !ceilingTurret && !refTag && !cameraTrackCorner && !lookPoint && !cockpitSpeaker &&
-			 cinematicAudio == NULL && !sourceBeam && !coreBeam && !walkwayTrail && !forceField && !smallShield &&
-			 !largeShield && !bacta && !floorStation && !placedModel && !cargo && !ammoRack && !gunRack &&
-			 !securityCamera && !coolantSteam && hallSteam == NULL && fuelPulse == NULL && fuelSmoke == NULL &&
-			 !tubeBurst && walkwayExplosion == NULL && tubeStage == 0 && beamTrain == NULL && !mouseSpawner && !gonk &&
-			 !scriptedMover && !dangerBlock && !crystalMover && !crystalCutter && !crystalPod && navGoalSize == 0 &&
+			 !cutterGuard && !sentry && !interrogator && !fieldRunner && !turretRunner && !podGuard && !coolantGuard &&
+			 !catwalkGuard && !elevatorGuard && deathDonor == NULL && !walkwayTrooper && !towerWave && !upperGuard &&
+			 !warehouseGuard && !monitorGuard && coreTroop == NULL && !rescueGuard && !boothPatrol && !boothOfficer &&
+			 !labMiner && !coolantHurt && !generatorHurt && !walkwayHurt && !baseSecurityPanel &&
+			 !baseSecurityOfficer && !emplaced && !ceilingTurret && !refTag && !cameraTrackCorner && !lookPoint &&
+			 !cockpitSpeaker && cinematicAudio == NULL && !sourceBeam && !coreBeam && !walkwayTrail && !forceField &&
+			 !smallShield && !largeShield && !bacta && !floorStation && !placedModel && !cargo && !ammoRack &&
+			 !gunRack && !securityCamera && !coolantSteam && hallSteam == NULL && fuelPulse == NULL &&
+			 fuelSmoke == NULL && !tubeBurst && walkwayExplosion == NULL && tubeStage == 0 && beamTrain == NULL &&
+			 !mouseSpawner && !gonk && !scriptedMover && !dangerBlock && !crystalMover && !crystalCutter &&
+			 !crystalPod && navGoalSize == 0 &&
 			 ( classname == NULL || !entities.Equal( *classname, "target_scriptrunner" ) ) ) {
 			continue;
 		}
@@ -3132,6 +3134,37 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 			runner.actorSpawnPatrol	 = true;
 			runner.numericParmCount	 = 4;
 			runner.numericParms[ 3 ] = delayMilliseconds;
+			runners.entries.Append( runner );
+			continue;
+		}
+		if ( interrogator ) {
+			const entityString_t *spawn = entities.Find( index, "spawnscript" );
+			if ( ( index != 217 && index != 1017 ) || pointName == NULL ||
+				 !entities.Equal( *pointName, "interrogators" ) || spawn == NULL ||
+				 !entities.Equal( *spawn, "common/madatkyle" ) || entities.Entity( index )->pairCount != 5 ||
+				 flags != 0 || entities.Find( index, "origin" ) == NULL ||
+				 !entities.Scalar( index, "angle", runner.actorYaw, found ) || !found ) {
+				common->Warning( "q3Convert: deferred unsupported JK2 interrogator %d", index );
+				++deferred;
+				continue;
+			}
+			if ( fileSystem->ReadFile( "def/jkx_interrogator_runtime.def", NULL ) <= 0 ||
+				 fileSystem->ReadFile( "def/jkx_interrogator_model.def", NULL ) <= 0 ) {
+				common->Warning( "q3Convert: deferred Base interrogator %d (missing runtime or media)", index );
+				++deferred;
+				continue;
+			}
+			if ( !BindEncounterActorScript(
+					 assets, encounterActorPaths[ attackKyleScript ], encounterActorStems[ attackKyleScript ],
+					 encounterActorScriptsBound[ attackKyleScript ], bytes, translated, work, runners ) ) {
+				return false;
+			}
+			idStr::Copynz( runner.actorSpawnDef, "jkx_interrogator", sizeof( runner.actorSpawnDef ) );
+			idStr::Copynz( runner.sourceScript, encounterActorPaths[ attackKyleScript ],
+						   sizeof( runner.sourceScript ) );
+			idStr::snPrintf( runner.actorSpawnFunction, sizeof( runner.actorSpawnFunction ), "jkx_icarus_%s",
+							 encounterActorStems[ attackKyleScript ] );
+			runner.actorSpawnCombat = true;
 			runners.entries.Append( runner );
 			continue;
 		}
@@ -11940,6 +11973,87 @@ static void ExportJK2Gonk( const char *base ) {
 	common->Warning( "q3Convert: JK2 Gonk bundle failed; incomplete owned outputs removed" );
 }
 
+static void ExportJK2InterrogatorMedia( const char *base ) {
+	const char *const mesh			   = "models/players/interrogator/model.glm";
+	const char *const skeleton		   = "models/players/interrogator/interrogator.gla";
+	const char *const skin			   = "models/players/interrogator/model_default.skin";
+	const idStr		  definition	   = "def/jkx_interrogator_model.def";
+	const idStr		  soundDeclaration = "sound/q3convert_jkx_interrogator.sndshd";
+	if ( fileSystem->ReadFile( definition, NULL ) >= 0 || fileSystem->ReadFile( definition + ".pending", NULL ) >= 0 ||
+		 fileSystem->ReadFile( soundDeclaration, NULL ) >= 0 ||
+		 fileSystem->ReadFile( soundDeclaration + ".pending", NULL ) >= 0 ) {
+		common->Warning( "q3Convert: JK2 interrogator bundle already exists" );
+		return;
+	}
+	assetSet_t assets;
+	if ( !OpenSources( base, assets ) ) {
+		return;
+	}
+
+	struct interrogatorCue_t {
+		const char *source;
+		const char *name;
+		bool		loop;
+	};
+
+	// Raven asks for absent probe/misc/talk.wav. Preserve the historical retail probe-chatter approximation.
+	static const interrogatorCue_t cues[] = {
+		{ "sound/chars/interrogator/misc/torture_droid_lp.wav", "hover", true },
+		{ "sound/chars/interrogator/misc/torture_droid_inject.mp3", "inject", false },
+		{ "sound/chars/interrogator/misc/int_droid_explo.mp3", "death", false },
+		{ "sound/chars/mark1/misc/anger.wav", "anger", false },
+		{ "sound/chars/probe/misc/probetalk1.mp3", "talk1", false },
+		{ "sound/chars/probe/misc/probetalk2.mp3", "talk2", false },
+		{ "sound/chars/probe/misc/probetalk3.mp3", "talk3", false } };
+	idList<idStr> owned;
+	idStr		  sounds;
+	idStr		  media;
+	uint64_t	  outputBudget = 8u * 1024u * 1024u;
+	uint64_t	  workBudget   = bspSettings_t( ).maximumReferences;
+	bool		  success	   = true;
+	for ( const interrogatorCue_t &cue : cues ) {
+		const idStr		 sample = idStr( "sound/q3convert/jkx_interrogator_" ) + cue.name + ".wav";
+		assetReference_t source;
+		if ( !ResolveIcarusSound( assets, cue.source, source ) ||
+			 !ExportResolvedSound( assets, source, sample, 1024u * 1024u, &outputBudget, &workBudget ) ) {
+			common->Warning( "q3Convert: missing or invalid interrogator cue '%s'", cue.source );
+			success = false;
+			break;
+		}
+		owned.Append( sample );
+		sounds += va( "jkx_interrogator_%s\n{\n%sminDistance 2\nmaxDistance 30.48\n%s\n}\n", cue.name,
+					  cue.loop ? "looping\n" : "", sample.c_str( ) );
+		media += va( "\"snd_interrogator_%s\" \"jkx_interrogator_%s\"\n", cue.name, cue.name );
+	}
+	assets.Close( );
+	if ( success ) {
+		const int before = owned.Num( );
+		ExportSkeletal( base, mesh, skeleton, "jkx_interrogator", NULL, NULL, skin, 0.0f, false, &owned );
+		success = owned.Num( ) > before;
+	}
+	if ( success ) {
+		const int before = owned.Num( );
+		ExportSkeletal( base, mesh, skeleton, "jkx_interrogator_idle", NULL, "BOTH_STAND1", NULL, 0.0f, false, &owned );
+		success = owned.Num( ) > before;
+	}
+	idStr model = "model jkx_interrogator_model\n{\nmesh models/q3convert/jkx_interrogator.md5mesh\n"
+				  "anim idle models/q3convert/jkx_interrogator_idle.md5anim\n}\n"
+				  "entityDef jkx_interrogator_media\n{\n\"model\" \"jkx_interrogator_model\"\n";
+	model += media;
+	model += "}\n";
+	if ( success && PublishGeneratedFile( soundDeclaration, sounds.c_str( ), sounds.Length( ) ) ) {
+		owned.Append( soundDeclaration );
+		if ( PublishGeneratedFile( definition, model.c_str( ), model.Length( ) ) ) {
+			common->Printf( "q3Convert: exported JK2 interrogator mesh, idle and seven cues\n" );
+			return;
+		}
+	}
+	for ( int i = owned.Num( ) - 1; i >= 0; --i ) {
+		fileSystem->RemoveFileChecked( owned[ i ] );
+	}
+	common->Warning( "q3Convert: JK2 interrogator bundle failed; incomplete owned outputs removed" );
+}
+
 static void ExportJK2SentryModel( const char *base ) {
 	const char *const mesh	   = "models/players/sentry/model.glm";
 	const char *const skeleton = "models/players/sentry/sentry.gla";
@@ -14371,6 +14485,10 @@ void Convert_f( const idCmdArgs &args ) {
 		ExportJK2SecurityCameras( args.Argv( 2 ) );
 		return;
 	}
+	if ( args.Argc( ) == 3 && idStr::Icmp( args.Argv( 1 ), "jk2-interrogator-media" ) == 0 ) {
+		ExportJK2InterrogatorMedia( args.Argv( 2 ) );
+		return;
+	}
 	if ( args.Argc( ) == 3 && idStr::Icmp( args.Argv( 1 ), "jk2-gonk" ) == 0 ) {
 		ExportJK2Gonk( args.Argv( 2 ) );
 		return;
@@ -14813,6 +14931,7 @@ void Convert_f( const idCmdArgs &args ) {
 		common->Printf( "q3Convert jk2-post-core-beam <retail base directory>\n" );
 		common->Printf( "q3Convert jk2-base-ceiling-turret <retail base directory>\n" );
 		common->Printf( "q3Convert jk2-sentry-model <retail base directory>\n" );
+		common->Printf( "q3Convert jk2-interrogator-media <retail base directory>\n" );
 		common->Printf( "q3Convert jk2-gonk <retail base directory>\n" );
 		common->Printf( "q3Convert jk2-security-cameras <retail base directory>\n" );
 		common->Printf( "q3Convert jk2-score <retail base directory>\n" );

@@ -29,6 +29,7 @@ const idEventDef EV_GetName( "getName", NULL, 's' );
 const idEventDef EV_SetName( "setName", "s" );
 const idEventDef EV_Activate( "activate", "e" );
 const idEventDef EV_ActivateTargets( "activateTargets", "e" );
+static const idEventDef EV_JKXInterrogatorPoison( "<jkxInterrogatorPoison>", NULL );
 const idEventDef EV_JKXUse( "jkxUse", "ss" );
 const idEventDef EV_JKXRemove( "jkxRemove", "ss" );
 const idEventDef		EV_JKXKill( "jkxKill", "ss" );
@@ -151,6 +152,7 @@ ABSTRACT_DECLARATION( idClass, idEntity )
 	EVENT( EV_SetName,				idEntity::Event_SetName )
 	EVENT( EV_FindTargets,			idEntity::Event_FindTargets )
 	EVENT( EV_ActivateTargets,		idEntity::Event_ActivateTargets )
+	EVENT( EV_JKXInterrogatorPoison, idEntity::Event_JKXInterrogatorPoison )
 	EVENT( EV_JKXUse, idEntity::Event_JKXUse )
 	EVENT( EV_JKXRemove, idEntity::Event_JKXRemove )
 	EVENT( EV_JKXKill, idEntity::Event_JKXKill )
@@ -5546,6 +5548,45 @@ event to delay activating targets.
 */
 void idEntity::Event_ActivateTargets( idEntity *activator ) {
 	ActivateTargets( activator );
+}
+
+// Raven/OpenJK AI_Interrogator.cpp and g_active.cpp at 260c59c2907187af555a676fe0cc798893bf7757.
+// Source behavior attribution: Raven Software, Activision and OpenJK contributors.
+static const int JKX_INTERROGATOR_POISON_TICKS	  = 9;
+static const int JKX_INTERROGATOR_POISON_INTERVAL = 1000;
+
+void idEntity::JKXApplyInterrogatorInjection( idEntity *attacker ) {
+	if ( gameLocal.world == NULL || gameLocal.isMultiplayer || !IsType( idActor::Type ) || health <= 0 ||
+		 idStr::Icmp( gameLocal.world->spawnArgs.GetString( "jkx_title" ), "jk2" ) != 0 ) {
+		return;
+	}
+	idEntityPtr<idEntity> victim( this );
+	Damage( attacker, attacker, vec3_origin, "jkx_damage_interrogator_inject", 1.0f, INVALID_JOINT );
+	if ( victim.GetEntity( ) == NULL || health <= 0 ) {
+		return;
+	}
+	CancelEvents( &EV_JKXInterrogatorPoison );
+	spawnArgs.SetInt( "jkx_interrogator_poison_ticks", JKX_INTERROGATOR_POISON_TICKS );
+	PostEventMS( &EV_JKXInterrogatorPoison, JKX_INTERROGATOR_POISON_INTERVAL );
+}
+
+void idEntity::Event_JKXInterrogatorPoison( ) {
+	const int remaining = spawnArgs.GetInt( "jkx_interrogator_poison_ticks" );
+	if ( health <= 0 || remaining <= 0 || remaining > JKX_INTERROGATOR_POISON_TICKS ) {
+		spawnArgs.Delete( "jkx_interrogator_poison_ticks" );
+		return;
+	}
+	idEntityPtr<idEntity> victim( this );
+	Damage( NULL, NULL, vec3_origin, "jkx_damage_interrogator_poison", 1.0f, INVALID_JOINT );
+	if ( victim.GetEntity( ) == NULL ) {
+		return;
+	}
+	if ( health > 0 && remaining > 1 ) {
+		spawnArgs.SetInt( "jkx_interrogator_poison_ticks", remaining - 1 );
+		PostEventMS( &EV_JKXInterrogatorPoison, JKX_INTERROGATOR_POISON_INTERVAL );
+	} else {
+		spawnArgs.Delete( "jkx_interrogator_poison_ticks" );
+	}
 }
 
 void idEntity::Event_JKXUse( const char *target, const char *source ) {
