@@ -30,6 +30,7 @@ const idEventDef EV_Activate( "activate", "e" );
 const idEventDef EV_ActivateTargets( "activateTargets", "e" );
 const idEventDef EV_JKXUse( "jkxUse", "ss" );
 const idEventDef EV_JKXRemove( "jkxRemove", "ss" );
+const idEventDef		EV_JKXKill( "jkxKill", "ss" );
 const idEventDef EV_JKXFloatVar( "jkxFloatVar", "sdf", 'd' );
 const idEventDef EV_JKXGetFloatVar( "jkxGetFloatVar", "s", 'f' );
 const idEventDef EV_JKXTestFloatVar( "jkxTestFloatVar", "sdf", 'd' );
@@ -150,6 +151,7 @@ ABSTRACT_DECLARATION( idClass, idEntity )
 	EVENT( EV_ActivateTargets,		idEntity::Event_ActivateTargets )
 	EVENT( EV_JKXUse, idEntity::Event_JKXUse )
 	EVENT( EV_JKXRemove, idEntity::Event_JKXRemove )
+	EVENT( EV_JKXKill, idEntity::Event_JKXKill )
 	EVENT( EV_JKXFloatVar, idEntity::Event_JKXFloatVar )
 	EVENT( EV_JKXGetFloatVar, idEntity::Event_JKXGetFloatVar )
 	EVENT( EV_JKXTestFloatVar, idEntity::Event_JKXTestFloatVar )
@@ -5557,6 +5559,45 @@ void idEntity::Event_JKXRemove( const char *target, const char *source ) {
 	if ( !matched ) {
 		gameLocal.Warning( "JKX_SOURCE_REMOVE_EMPTY %s: '%s' on '%s'", source, target, GetName( ) );
 	}
+}
+
+void idEntity::Event_JKXKill( const char *target, const char *source ) {
+	if ( gameLocal.world == NULL || gameLocal.isMultiplayer ||
+		 idStr::Icmp( gameLocal.world->spawnArgs.GetString( "jkx_title" ), "jk2" ) != 0 ) {
+		gameLocal.Error( "JKX authored KILL requires JK2 single-player" );
+		return;
+	}
+	idEntity *victim = NULL;
+	if ( idStr::Icmp( target, "self" ) == 0 ) {
+		victim = this;
+	} else if ( idStr::Icmp( target, "enemy" ) == 0 ) {
+		const idAI *actor = Cast<idAI>( );
+		if ( actor != NULL ) {
+			victim = actor->GetEnemy( );
+		}
+	} else if ( target[ 0 ] != '\0' ) {
+		for ( int i = 0; i < gameLocal.num_entities; ++i ) {
+			idEntity *entity = gameLocal.entities[ i ];
+			if ( entity != NULL &&
+				 idStr::Icmp( target, entity->spawnArgs.GetString( "jkx_source_targetname" ) ) == 0 ) {
+				victim = entity;
+				break;
+			}
+		}
+	}
+	if ( victim == NULL || victim == gameLocal.world ) {
+		gameLocal.Warning( "JKX_SOURCE_KILL_EMPTY %s: '%s' on '%s'", source, target, GetName( ) );
+		return;
+	}
+	const int previousHealth = victim->health;
+	if ( previousHealth <= 0 ) {
+		return;
+	}
+	victim->health = 0;
+	if ( victim->IsType( idActor::Type ) ) {
+		victim->fl.noknockback = true;
+	}
+	victim->Killed( NULL, NULL, previousHealth, vec3_zero, INVALID_JOINT );
 }
 
 static bool JKXFloatVarKey( const char *name, char ( &key )[ 145 ] ) {

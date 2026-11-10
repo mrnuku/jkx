@@ -3135,8 +3135,10 @@ and a packed source-grid writer remain open.
   placement. The zero-duration animation hold now releases an active
   scripted pose and allows an already idle actor to continue. The native
   fixtures pass, and Release translates all 25 instructions of retail
-  `need_jan.ibi`. Its downstream `jan_in_trouble` runner still requires
-  ICARUS `KILL` on the three difficulty paths. The later follow sequence
+  `need_jan.ibi`. Its downstream `jan_in_trouble` runner uses native
+  death dispatch for ICARUS `KILL` on all three difficulty paths.
+  Jan's authored death target still needs runtime dispatch and the
+  localized mission-failure handler. The later follow sequence
   also needs the seven `block_jan` bot-clip brushes and
   Jan's self-targeted stop goal.
   The probe invoked the clip directly without running the lift dialogue.

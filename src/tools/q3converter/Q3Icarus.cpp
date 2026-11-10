@@ -2096,17 +2096,22 @@ static bool WriteIcarusBody( const icarusView_t &script, const char *stem, idFil
 			}
 			idStr::snPrintf( line, sizeof( line ), "\tif ( !owner ) { return; }\n\tjkx_icarus_%s( owner );\n",
 							 ( *runs )[ target ].stem );
-		} else if ( instruction.opcode == 29 || instruction.opcode == 30 || instruction.opcode == 34 ) {
+		} else if ( instruction.opcode == 29 || instruction.opcode == 30 || instruction.opcode == 33 ||
+					instruction.opcode == 34 ) {
 			icarusMember_t member;
 			if ( instruction.memberCount != 1 || !script.ReadMember( instruction, 0, member ) ||
 				 !ScriptText( member.Text( ) ) ) {
 				return false;
 			}
-			if ( instruction.opcode == 30 || instruction.opcode == 34 ) {
+			if ( instruction.opcode != 29 ) {
 				if ( instruction.opcode == 34 && AsciiEqual( member.Text( ), "enemy" ) ) {
 					return false;
 				}
-				const char *event = instruction.opcode == 30 ? "jkxUse" : "jkxRemove";
+				if ( instruction.opcode == 33 && member.Text( )[ 0 ] == '\0' ) {
+					return false;
+				}
+				const char *event =
+					instruction.opcode == 30 ? "jkxUse" : ( instruction.opcode == 33 ? "jkxKill" : "jkxRemove" );
 				idStr::snPrintf( line, sizeof( line ), "\towner.%s( \"%s\", \"%s:%d\" );\n", event, member.Text( ),
 								 stem, instruction.offset );
 			} else {
@@ -2220,6 +2225,8 @@ static bool WriteIcarusLinkedScript( const icarusView_t &script, const char *ste
 					   "scriptEvent float jkxSetUseScript( float selection );\n#endif\n"
 					   "#ifndef JKX_NATIVE_REMOVE_EVENT\n#define JKX_NATIVE_REMOVE_EVENT\n"
 					   "scriptEvent void jkxRemove( string target, string source );\n#endif\n"
+					   "#ifndef JKX_NATIVE_KILL_EVENT\n#define JKX_NATIVE_KILL_EVENT\n"
+					   "scriptEvent void jkxKill( string target, string source );\n#endif\n"
 					   "#ifndef JKX_NATIVE_FLOAT_VAR_EVENT\n#define JKX_NATIVE_FLOAT_VAR_EVENT\n"
 					   "scriptEvent float jkxFloatVar( string name, float operation, float value );\n"
 					   "scriptEvent float jkxGetFloatVar( string name );\n"

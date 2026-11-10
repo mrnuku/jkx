@@ -4328,6 +4328,26 @@ static void TestIcarusTaggedOrigin( ) {
 		   "tagged actor placement accepted a non-position selector" );
 }
 
+static void TestIcarusKill( ) {
+	unsigned char bytes[ 128 ] = { 73, 66, 73, 0, 195, 245, 200, 63 };
+	int			  offset	   = AddIcarusLoopFixtureBlock( bytes, 8, 33, 1 );
+	offset					   = AddCameraFixtureText( bytes, offset, "jan" );
+	const int enemyOffset	   = offset;
+	offset					   = AddIcarusLoopFixtureBlock( bytes, offset, 33, 1 );
+	offset					   = AddCameraFixtureText( bytes, offset, "enemy" );
+	icarusView_t		view;
+	icarusTranslation_t result;
+	testFile_t			output;
+	Check( view.Open( bytes, offset ) && WriteIcarusScript( view, "kill", &output, result ),
+		   "ICARUS KILL failed to translate" );
+	output.bytes.Append( 0 );
+	const char *script = reinterpret_cast<const char *>( output.bytes.Ptr( ) );
+	char		enemyCall[ 96 ];
+	idStr::snPrintf( enemyCall, sizeof( enemyCall ), "owner.jkxKill( \"enemy\", \"kill:%d\" )", enemyOffset );
+	Check( strstr( script, "owner.jkxKill( \"jan\", \"kill:8\" )" ) != NULL && strstr( script, enemyCall ) != NULL,
+		   "ICARUS KILL lost the source target or instruction location" );
+}
+
 static void TestIcarusClearAnimationHold( ) {
 	unsigned char bytes[ 128 ] = { 73, 66, 73, 0, 195, 245, 200, 63 };
 	int			  offset	   = AddIcarusLoopFixtureBlock( bytes, 8, 26, 2 );
@@ -5387,6 +5407,7 @@ int main( int argc, char **argv ) {
 	TestIcarusLocationCondition( );
 	TestIcarusTaggedOrigin( );
 	TestIcarusClearAnimationHold( );
+	TestIcarusKill( );
 	TestIcarusSourceParmSets( );
 	TestIcarusCameraShake( );
 	TestIcarusCameraFollow( );
