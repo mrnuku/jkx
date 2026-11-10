@@ -4781,6 +4781,11 @@ void idAnimator::FinishAFPose( int animNum, const idBounds &bounds, const int ti
 
 	// convert the joint quaternions to joint matrices
 	SIMDProcessor->ConvertJointQuatsToJointMats( joints, jointFrame, numJoints );
+	// Exact AF joint origins include the model offset, while cached local
+	// quaternions are offset-free and CreateFrame applies it at the root.
+	const idVec3 visualOffset = preserveAll ? modelDef->GetVisualOffset( ) : vec3_origin;
+	joints[ 0 ].SetTranslation( joints[ 0 ].ToVec3( ) + visualOffset );
+
 
 	// first joint is always root of entire hierarchy
 	if ( AFPoseJoints.Num() && AFPoseJoints[0] == 0 ) {
@@ -4841,6 +4846,7 @@ void idAnimator::FinishAFPose( int animNum, const idBounds &bounds, const int ti
 
 	// untransform hierarchy
 	SIMDProcessor->UntransformJoints( joints, jointParent, 1, numJoints - 1 );
+	joints[ 0 ].SetTranslation( joints[ 0 ].ToVec3( ) - visualOffset );
 
 	// convert joint matrices back to joint quaternions
 	SIMDProcessor->ConvertJointMatsToJointQuats( AFPoseJointFrame, joints, numJoints );
@@ -4865,6 +4871,7 @@ void idAnimator::FinishAFPose( int animNum, const idBounds &bounds, const int ti
 	}
 
 	AFPoseBounds = bounds;
+	AFPoseBounds.TranslateSelf( -visualOffset );
 	AFPoseTime = time;
 
 	ForceUpdate();
