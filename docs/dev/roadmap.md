@@ -3356,8 +3356,15 @@ and a packed source-grid writer remain open.
   run returned fire from the first exposed ramp position, killing
   donors #783 and #784 with the collected E-11. The counter reached
   4 and Kyle had 42 health before dying on the next approach near
-  (-242, -833, 3). Four kills, the tower door crossing, and the
-  continuous floor-two route stay open.
+  (-242, -833, 3). A later raycast all-live run killed #349, #783 and
+  #784 and saved at the ramp with 78 health, an equipped E-11 and four
+  kills remaining. The native save restored that state. In isolated
+  checkpoint runs, movement and E-11 fire killed #348, #790 and #857,
+  leaving 66 health and one kill remaining. The next approach stopped
+  near (-274, -459, 0). Fire from there left the upper guard #801 at
+  (188, -252, 320) at full health. These segmented checks establish six
+  counted kills. The upper guard, tower door crossing and continuous
+  floor-two route stay open.
   Separate Release fixtures verified that `SET_INACTIVE` blocks player
   touches until the brush trigger is reactivated, that the hidden door
   aim alias can be removed, and that NPC fire can be suppressed and
