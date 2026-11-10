@@ -8361,8 +8361,8 @@ static void CheckBespinLightLayout( const char *profilePath, const bspView_t &bs
 	}
 }
 
-static bool BuildRetainedStaticTrace( const idStr &inputBase, const bspView_t &bsp, mapSettings_t &settings,
-									  worldTriangleTrace_t &trace ) {
+static bool CollectRetainedStaticTrace( const idStr &inputBase, const bspSettings_t &limits, uint64_t &work,
+										idList<staticOccluderTriangle_t> &native, uint64_t &modelBytes ) {
 	idStr alternate = inputBase;
 	alternate.SetFileExtension( MD5R_PROC_FILE_EXT );
 	const idStr classic = inputBase + ".proc";
@@ -8378,62 +8378,36 @@ static bool BuildRetainedStaticTrace( const idStr &inputBase, const bspView_t &b
 	if ( !nativeMap.Parse( inputBase, true, false, false ) ) {
 		return false;
 	}
-	geometrySettings_t geometry = settings.geometry;
 	{
 		idFileLocal			 file( fileSystem->OpenFileRead( classic, false ) );
 		procAreaView_t		 ownership;
 		procAreaDiagnostic_t diagnostic;
 		if ( static_cast<idFile *>( file ) == NULL ||
-			 !ReadProcAreas( *file, nativeMap.GetGeometryCRC( ), geometry.limits, ownership, diagnostic ) ) {
+			 !ReadProcAreas( *file, nativeMap.GetGeometryCRC( ), limits, ownership, diagnostic ) ) {
 			common->Warning( "q3Convert: retained static model trimming requires a matching compiled PROC (error %d)",
 							 int( diagnostic.error ) );
 			return false;
 		}
 	}
-	uint64_t						 work		= geometry.limits.maximumReferences;
-	uint64_t						 modelBytes = 0;
-	idList<staticOccluderTriangle_t> native;
-	if ( !CollectNativeStaticOccluders( nativeMap, geometry.limits, work, native, modelBytes ) ) {
-		return false;
-	}
-	// Retained refresh already tests BSP collision. Only add eligible native
-	// props here, since this command has no retail shader-library argument.
-	const uint64_t bytes = modelBytes + uint64_t( native.NumAllocated( ) ) * sizeof( staticOccluderTriangle_t );
-	if ( bytes >= geometry.limits.memoryLimit ) {
-		return false;
-	}
-	geometry.limits.memoryLimit -= size_t( bytes );
-	if ( !trace.Build( bsp, NULL, 0, geometry, work, &native ) ||
-		 modelBytes + trace.MemoryBytes( ) >= settings.geometry.limits.memoryLimit ) {
-		return false;
-	}
-	settings.geometry.limits.memoryLimit -= size_t( modelBytes + trace.MemoryBytes( ) );
-	settings.geometry.limits.maximumReferences = work;
-	settings.worldTriangles					   = &trace;
-	common->Printf( "q3Convert: retained light occlusion indexed %d opaque native static triangles\n",
-					trace.TriangleCount( ) );
-	return true;
+	return CollectNativeStaticOccluders( nativeMap, limits, work, native, modelBytes );
 }
 
-static bool BuildRetainedWorldTrace( const char *base, const bspView_t &bsp, mapSettings_t &settings,
-									 worldTriangleTrace_t &trace ) {
-	geometrySettings_t geometry = settings.geometry;
-	uint64_t		   work		= geometry.limits.maximumReferences;
+static bool ClassifyRetainedWorld( const char *base, const bspView_t &bsp, const bspSettings_t &budget, uint64_t &work,
+								   idList<bool> &opaque ) {
 	bspModel_t		   model;
 	const int		   count = bsp.RecordCount( LUMP_SHADERS );
 	const uint64_t	   held	 = uint64_t( bsp.FileBytes( ) ) + uint64_t( count ) * 2 * sizeof( bool ) + 4096;
-	if ( !bsp.ReadModel( 0, model ) || held >= geometry.limits.memoryLimit ||
+	if ( !bsp.ReadModel( 0, model ) || held >= budget.memoryLimit ||
 		 uint64_t( model.surfaceCount ) + uint64_t( count ) > work ) {
 		return false;
 	}
 	work -= uint64_t( model.surfaceCount ) + uint64_t( count );
-	idList<bool> opaque;
 	opaque.SetNum( count );
 	for ( int i = 0; i < count; ++i ) {
 		opaque[ i ] = false;
 	}
 	{
-		bspSettings_t limits = geometry.limits;
+		bspSettings_t limits = budget;
 		limits.memoryLimit -= size_t( held );
 		limits.maximumReferences = work;
 		assetSet_t assets;
@@ -8478,15 +8452,42 @@ static bool BuildRetainedWorldTrace( const char *base, const bspView_t &bsp, map
 			classified[ surface.shader ] = true;
 		}
 	}
-	geometry.limits.memoryLimit -= size_t( opaque.NumAllocated( ) ) * sizeof( bool );
-	if ( !trace.Build( bsp, opaque.Ptr( ), opaque.Num( ), geometry, work ) ||
-		 trace.MemoryBytes( ) >= settings.geometry.limits.memoryLimit ) {
+	return true;
+}
+
+static bool BuildRetainedLightTrace( const idStr &inputBase, const bspView_t &bsp, mapSettings_t &settings,
+									 bool includeStatic, const char *retailBase, worldTriangleTrace_t &trace ) {
+	geometrySettings_t geometry = settings.geometry;
+	uint64_t		   work		= geometry.limits.maximumReferences;
+	idList<bool>	   opaque;
+	if ( retailBase != NULL && !ClassifyRetainedWorld( retailBase, bsp, geometry.limits, work, opaque ) ) {
 		return false;
 	}
-	settings.geometry.limits.memoryLimit -= size_t( trace.MemoryBytes( ) );
+	const uint64_t opacityBytes = uint64_t( opaque.NumAllocated( ) ) * sizeof( bool );
+	if ( opacityBytes >= geometry.limits.memoryLimit ) {
+		return false;
+	}
+	geometry.limits.memoryLimit -= size_t( opacityBytes );
+	uint64_t						 modelBytes = 0;
+	idList<staticOccluderTriangle_t> native;
+	if ( includeStatic && !CollectRetainedStaticTrace( inputBase, geometry.limits, work, native, modelBytes ) ) {
+		return false;
+	}
+	const uint64_t nativeBytes = modelBytes + uint64_t( native.NumAllocated( ) ) * sizeof( staticOccluderTriangle_t );
+	if ( nativeBytes >= geometry.limits.memoryLimit ) {
+		return false;
+	}
+	geometry.limits.memoryLimit -= size_t( nativeBytes );
+	if ( !trace.Build( bsp, opaque.Ptr( ), opaque.Num( ), geometry, work, includeStatic ? &native : NULL ) ||
+		 modelBytes + trace.MemoryBytes( ) >= settings.geometry.limits.memoryLimit ) {
+		return false;
+	}
+	settings.geometry.limits.memoryLimit -= size_t( modelBytes + trace.MemoryBytes( ) );
 	settings.geometry.limits.maximumReferences = work;
 	settings.worldTriangles					   = &trace;
-	common->Printf( "q3Convert: retained light occlusion indexed %d opaque world triangles\n", trace.TriangleCount( ) );
+	const char *scope = retailBase == NULL ? "native static" : ( includeStatic ? "world and native static" : "world" );
+	common->Printf( "q3Convert: retained light occlusion indexed %d opaque %s triangles\n", trace.TriangleCount( ),
+					scope );
 	return true;
 }
 
@@ -8579,9 +8580,7 @@ static void RefreshRetainedLighting( const idCmdArgs &args, const bspView_t &bsp
 			return;
 		}
 		settings.geometry.limits.memoryLimit -= size_t( retained );
-		const bool built = trimStaticModels ? BuildRetainedStaticTrace( inputBase, bsp, settings, staticTrace )
-											: BuildRetainedWorldTrace( triangleBase, bsp, settings, staticTrace );
-		if ( !built ) {
+		if ( !BuildRetainedLightTrace( inputBase, bsp, settings, trimStaticModels, triangleBase, staticTrace ) ) {
 			common->Warning( "q3Convert: light-refresh could not build the requested triangle occlusion" );
 			return;
 		}
@@ -8991,8 +8990,7 @@ void Convert_f( const idCmdArgs &args ) {
 		  ( layoutCheck && argc == 4 ) || ( recipeCheck && ( argc == 4 || argc == 5 ) ) ||
 		  ( ( layoutRefresh || recipeRefresh ) && argc == 6 ) ||
 		  ( lightRefresh && ( refreshTrimEnd == 5 || refreshTrim ) &&
-			( !( refreshStaticModels || refreshTriangles ) || refreshTrim ) &&
-			!( refreshStaticModels && refreshTriangles ) ) ||
+			( !( refreshStaticModels || refreshTriangles ) || refreshTrim ) ) ||
 		  ( surfaceRefresh && ( surfaceRefreshDepthEnd == 6 || surfaceRefreshDepth ) &&
 			( !surfaceRefreshTriangles || surfaceRefreshDepth || surfaceRefreshAreas ) &&
 			( !surfaceRefreshStaticModels || ( surfaceRefreshTriangles && surfaceRefreshAreas ) ) ) );
@@ -9060,7 +9058,7 @@ void Convert_f( const idCmdArgs &args ) {
 						"[trim-static-models]\n" );
 		common->Printf( "q3Convert light-refresh <OS BSP path> <input stem> <output stem> "
 						"[trim-lights <spacing> <reference depth>] [group-points] [bake-only-points] "
-						"[trim-world-triangles <retail base directory> | trim-static-models]\n" );
+						"[trim-world-triangles <retail base directory>] [trim-static-models]\n" );
 		common->Printf( "q3Convert grid-info <OS BSP path> <x> <y> <z>\n" );
 		common->Printf( "q3Convert grid-write <OS BSP path> <maps/q3convert/... without extension> <probe budget>\n" );
 		common->Printf( "q3Convert proc-area <OS PROC path> <native map geometry CRC> <x> <y> <z> [bounds]\n" );
