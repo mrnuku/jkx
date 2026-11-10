@@ -607,7 +607,7 @@ bool idAF::LoadBody( const idDeclAF_Body *fb, const idJointMat *joints ) {
 idAF::LoadConstraint
 ================
 */
-bool idAF::LoadConstraint( const idDeclAF_Constraint *fc ) {
+bool idAF::LoadConstraint( const idDeclAF_Constraint *fc, const idJointMat *referenceJoints ) {
 	idAFBody *body1, *body2;
 
 	body1 = physicsObj.GetBody( fc->body1 );
@@ -693,6 +693,27 @@ bool idAF::LoadConstraint( const idDeclAF_Constraint *fc ) {
 			break;
 		}
 		case DECLAF_CONSTRAINT_HINGE: {
+			idVec3		hingeAxis = fc->axis.ToVec3( );
+			const char *jointName = self->spawnArgs.GetString( va( "jkx_af_hinge_joint_%s", fc->name.c_str( ) ) );
+			if ( jointName[ 0 ] != '\0' ) {
+				const jointHandle_t joint = animator->GetJointHandle( jointName );
+				idVec3				localAxis;
+				if ( !HasExactReferencePose( ) || referenceJoints == NULL || joint <= 0 ||
+					 joint >= animator->NumJoints( ) ||
+					 !self->spawnArgs.GetVector( va( "jkx_af_hinge_local_axis_%s", fc->name.c_str( ) ), "0 0 0",
+												 localAxis ) ||
+					 !( localAxis.LengthSqr( ) > 0.000001f && localAxis.LengthSqr( ) <= 4.0f ) ) {
+					gameLocal.Warning( "idAF: invalid exact-pose hinge axis '%s' on '%s'", fc->name.c_str( ),
+									   self->GetName( ) );
+					return false;
+				}
+				// Native AF axes are model-space vectors during declaration setup.
+				// The supplied anatomical axis is relative to the saved reference joint.
+				hingeAxis = localAxis * referenceJoints[ joint ].ToMat3( );
+				hingeAxis.Normalize( );
+				gameLocal.DPrintf( "JKX_AF_HINGE_AXIS name=%s joint=%s axis=%.9g %.9g %.9g\n", fc->name.c_str( ),
+								   jointName, double( hingeAxis.x ), double( hingeAxis.y ), double( hingeAxis.z ) );
+			}
 			idAFConstraint_Hinge *c;
 			c = static_cast<idAFConstraint_Hinge *>(physicsObj.GetConstraint( fc->name ));
 			if ( c ) {
@@ -704,14 +725,14 @@ bool idAF::LoadConstraint( const idDeclAF_Constraint *fc ) {
 				physicsObj.AddConstraint( c );
 			}
 			c->SetAnchor( fc->anchor.ToVec3() );
-			c->SetAxis( fc->axis.ToVec3() );
+			c->SetAxis( hingeAxis );
 			c->SetFriction( fc->friction );
 			switch( fc->limit ) {
 				case idDeclAF_Constraint::LIMIT_CONE: {
 					idVec3 left, up, axis, shaft;
-					fc->axis.ToVec3().OrthogonalBasis( left, up );
-					axis = left * idRotation( vec3_origin, fc->axis.ToVec3(), fc->limitAngles[0] );
-					shaft = left * idRotation( vec3_origin, fc->axis.ToVec3(), fc->limitAngles[2] );
+					hingeAxis.OrthogonalBasis( left, up );
+					axis  = left * idRotation( vec3_origin, hingeAxis, fc->limitAngles[ 0 ] );
+					shaft = left * idRotation( vec3_origin, hingeAxis, fc->limitAngles[ 2 ] );
 					c->SetLimit( axis, fc->limitAngles[1], shaft );
 					break;
 				}
@@ -943,7 +964,9 @@ bool idAF::Load( idEntity *ent, const char *fileName, bool purgeAF /* = false */
 
 	// load constraints from the file
 	for ( i = 0; i < file->constraints.Num(); i++ ) {
-		LoadConstraint( file->constraints[i] );
+		if ( !LoadConstraint( file->constraints[ i ], HasExactReferencePose( ) ? joints : NULL ) ) {
+			return false;
+		}
 	}
 
 	physicsObj.UpdateClipModels();

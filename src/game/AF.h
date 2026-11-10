@@ -96,8 +96,7 @@ protected:
 	void					AddBody( idAFBody *body, const idJointMat *joints, const char *jointName, const AFJointModType_t mod );
 
 	bool					LoadBody( const idDeclAF_Body *fb, const idJointMat *joints );
-	bool					LoadConstraint( const idDeclAF_Constraint *fc );
-
+	bool LoadConstraint( const idDeclAF_Constraint *fc, const idJointMat *referenceJoints = NULL );
 };
 
 #endif /* !__GAME_AF_H__ */
