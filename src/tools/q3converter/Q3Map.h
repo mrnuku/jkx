@@ -88,6 +88,8 @@ struct mapRackSlot_t {
 };
 
 struct mapScriptRunner_t {
+	bool				  cargo;
+	int					  cargoDrops;
 	mapRackKind_t		  rackKind;
 	int					  rackFlags;
 	mapRackSlot_t		  rackSlots[ 4 ];

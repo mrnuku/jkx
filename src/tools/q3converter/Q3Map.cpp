@@ -1632,6 +1632,55 @@ bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, cons
 			}
 			continue;
 		}
+		if ( runner.cargo ) {
+			if ( runner.placedModel[ 0 ] == '\0' ) {
+				report.error = MAP_BAD_INPUT;
+				return false;
+			}
+			out.Text( "{\n\"classname\" \"jkx_cargo\"\n\"name\" \"q3_cargo_" );
+			out.Integer( runner.sourceEntity );
+			out.Text( "\"\n\"q3_source_entity\" \"" );
+			out.Integer( runner.sourceEntity );
+			out.Text( "\"\n\"jkx_source_class\" \"misc_model_cargo_small\"\n\"model\" \"" );
+			out.Text( runner.placedModel );
+			out.Text( "\"\n\"solid\" \"1\"\n" );
+			if ( runner.cargoDrops != 0 ) {
+				out.Text( "\"jkx_source_target\" \"q3_cargo_release_" );
+				out.Integer( runner.sourceEntity );
+				out.Text( "\"\n" );
+			}
+			out.VectorKey( "origin", runner.origin );
+			out.VectorKey( "mins", runner.placedBounds[ 0 ] );
+			out.VectorKey( "maxs", runner.placedBounds[ 1 ] );
+			if ( !out.SkillExclusions( runner.excludedSkills ) || !out.Text( "}\n" ) ) {
+				return false;
+			}
+			const char *const drops[] = { "jkx_rack_medpac", "jkx_shield_small", "jkx_bacta", "jkx_cargo_battery" };
+			const float		  offsets[ 4 ][ 2 ] = { { 16, 16 }, { -16, 16 }, { -16, -16 }, { 16, -16 } };
+			for ( int drop = 0; drop < 4; ++drop ) {
+				if ( ( runner.cargoDrops & ( 1 << drop ) ) == 0 ) {
+					continue;
+				}
+				out.Text( "{\n\"classname\" \"" );
+				out.Text( drops[ drop ] );
+				out.Text( "\"\n\"name\" \"q3_cargo_drop_" );
+				out.Integer( runner.sourceEntity );
+				out.Text( "_" );
+				out.Integer( drop );
+				out.Text( "\"\n\"jkx_source_targetname\" \"q3_cargo_release_" );
+				out.Integer( runner.sourceEntity );
+				out.Text( "\"\n\"start_off\" \"1\"\n\"triggerFirst\" \"1\"\n\"jkx_show_on_release\" \"1\"\n"
+						  "\"jkx_drop_on_release\" \"1\"\n\"nodrop\" \"1\"\n\"spin\" \"0\"\n\"respawn\" \"0\"\n"
+						  "\"no_respawn\" \"1\"\n" );
+				const float origin[ 3 ] = { runner.origin[ 0 ] + offsets[ drop ][ 0 ],
+											runner.origin[ 1 ] + offsets[ drop ][ 1 ], runner.origin[ 2 ] + 16 };
+				out.VectorKey( "origin", origin );
+				if ( !out.SkillExclusions( runner.excludedSkills ) || !out.Text( "}\n" ) ) {
+					return false;
+				}
+			}
+			continue;
+		}
 		if ( runner.placedSource[ 0 ] != '\0' ) {
 			if ( runner.placedModel[ 0 ] == '\0' ) {
 				report.error = MAP_BAD_INPUT;
