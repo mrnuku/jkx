@@ -514,6 +514,9 @@ public:
 	bool					SelectSpawnPoint( idVec3 &origin, idAngles &angles );
 	void					SpawnFromSpawnSpot( void );
 	virtual void			SpawnToPoint( const idVec3	&spawn_origin, const idAngles &spawn_angles );
+	static bool UsesJK2MovementBounds( );
+	static float MovementHullHeight( bool crouched );
+	static float MovementViewHeight( bool crouched );
 	void					SetClipModel( bool forceSpectatorBBox = false );	// spectator mode uses a different bbox size
 
 	void					SavePersistantInfo( void );

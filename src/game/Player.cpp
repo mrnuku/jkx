@@ -23,9 +23,28 @@
 // The image an objective's screenshot names (Game_local.cpp).
 idStr Game_RetainedObjectiveShot( const char *shot );
 
-static bool IsJK2ForceWorld( ) {
+bool idPlayer::UsesJK2MovementBounds( ) {
 	return gameLocal.world != NULL && !gameLocal.isMultiplayer &&
 		   idStr::Icmp( gameLocal.world->spawnArgs.GetString( "jkx_title" ), "jk2" ) == 0;
+}
+
+// Raven measures its hull and view from a point 24 units above the feet.
+float idPlayer::MovementHullHeight( bool crouched ) {
+	if ( UsesJK2MovementBounds( ) ) {
+		return crouched ? 40.0f : 64.0f;
+	}
+	return crouched ? pm_crouchheight.GetFloat( ) : pm_normalheight.GetFloat( );
+}
+
+float idPlayer::MovementViewHeight( bool crouched ) {
+	if ( UsesJK2MovementBounds( ) ) {
+		return crouched ? 36.0f : 60.0f;
+	}
+	return crouched ? pm_crouchviewheight.GetFloat( ) : pm_normalviewheight.GetFloat( );
+}
+
+static bool IsJK2ForceWorld( ) {
+	return idPlayer::UsesJK2MovementBounds( );
 }
 
 // Height targets from Raven's Jedi Outcast wp_saber.cpp. SDK ballistic takeoff
@@ -2008,7 +2027,7 @@ void idPlayer::Init( void ) {
 // RAVEN END
 
 	// start out standing
-	SetEyeHeight( pm_normalviewheight.GetFloat() );
+	SetEyeHeight( MovementViewHeight( false ) );
 
 	stepUpTime = 0;
 	stepUpDelta = 0.0f;
@@ -9582,8 +9601,9 @@ void idPlayer::SetClipModel( bool forceSpectatorBBox ) {
 	if ( spectating || forceSpectatorBBox ) {
  		bounds = idBounds( vec3_origin ).Expand( pm_spectatebbox.GetFloat() * 0.5f );
 	} else {
-		bounds[0].Set( -pm_bboxwidth.GetFloat() * 0.5f, -pm_bboxwidth.GetFloat() * 0.5f, 0 );
-		bounds[1].Set( pm_bboxwidth.GetFloat() * 0.5f, pm_bboxwidth.GetFloat() * 0.5f, pm_normalheight.GetFloat() );
+		const float halfWidth = UsesJK2MovementBounds( ) ? 16.0f : pm_bboxwidth.GetFloat( ) * 0.5f;
+		bounds[ 0 ].Set( -halfWidth, -halfWidth, 0 );
+		bounds[ 1 ].Set( halfWidth, halfWidth, MovementHullHeight( false ) );
 	}
 	// the origin of the clip model needs to be set before calling SetClipModel
 	// otherwise our physics object's current origin value gets reset to 0
@@ -9593,7 +9613,7 @@ void idPlayer::SetClipModel( bool forceSpectatorBBox ) {
 	RV_PUSH_HEAP_MEM_AUTO(p0,this);
 // RAVEN END
 
-	if ( pm_usecylinder.GetBool() ) {
+	if ( pm_usecylinder.GetBool( ) && !UsesJK2MovementBounds( ) ) {
 		newClip = new idClipModel( idTraceModel( bounds, 8 ), declManager->FindMaterial( "textures/flesh_boundingbox" ) );
 		newClip->Translate( physicsObj.PlayerGetOrigin() );
 		physicsObj.SetClipModel( newClip, 1.0f );
@@ -10705,11 +10725,11 @@ void idPlayer::Move( void ) {
 	} else if ( health <= 0 ) {
 		newEyeOffset = pm_deadviewheight.GetFloat();
 	} else if ( physicsObj.IsCrouching() ) {
-		newEyeOffset = pm_crouchviewheight.GetFloat();
+		newEyeOffset = MovementViewHeight( true );
 	} else if ( IsInVehicle ( ) ) {
 		newEyeOffset = 0.0f;
 	} else {
-		newEyeOffset = pm_normalviewheight.GetFloat();
+		newEyeOffset = MovementViewHeight( false );
 	}
 
 	if ( EyeHeight() != newEyeOffset ) {
@@ -13222,13 +13242,13 @@ made lowers the view as on a flat screen, until the body stands again.
 float idPlayer::VRCrouchLift( const vrFrameState_t &frame ) const {
 	if ( usercmd.upmove < 0 ) {
 		vrButtonCrouch = true;
-	} else if ( EyeHeight() >= pm_normalviewheight.GetFloat() - 0.5f ) {
+	} else if ( EyeHeight( ) >= MovementViewHeight( false ) - 0.5f ) {
 		vrButtonCrouch = false;
 	}
 	if ( vrButtonCrouch || health <= 0 || spectating || IsInVehicle() ) {
 		return 0.0f;
 	}
-	const float drop = pm_normalviewheight.GetFloat() - EyeHeight();
+	const float drop = MovementViewHeight( false ) - EyeHeight( );
 	if ( drop <= 0.0f ) {
 		return 0.0f;
 	}
@@ -17645,13 +17665,13 @@ float idPlayer::GetViewHeight(void) {
 		newEyeOffset = pm_deadviewheight.GetFloat();
 	}
 	else if (physicsObj.IsCrouching()) {
-		newEyeOffset = pm_crouchviewheight.GetFloat();
+		newEyeOffset = MovementViewHeight( true );
 	}
 	else if (IsInVehicle()) {
 		newEyeOffset = 0.0f;
 	}
 	else {
-		newEyeOffset = pm_normalviewheight.GetFloat();
+		newEyeOffset = MovementViewHeight( false );
 	}
 	return newEyeOffset;
 }

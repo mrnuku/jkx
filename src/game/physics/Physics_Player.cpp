@@ -1174,9 +1174,10 @@ void idPhysics_Player::CheckDuck( void ) {
 			// stand up if possible
 			if ( current.movementFlags & PMF_DUCKED ) {
 				// try to stand up
-				end = current.origin - ( pm_normalheight.GetFloat() - pm_crouchheight.GetFloat() ) * gravityNormal;
-// RAVEN BEGIN
-// ddynerman: multiple clip worlds
+				end = current.origin -
+					  ( idPlayer::MovementHullHeight( false ) - idPlayer::MovementHullHeight( true ) ) * gravityNormal;
+				// RAVEN BEGIN
+				// ddynerman: multiple clip worlds
 				gameLocal.Translation( self, trace, current.origin, end, clipModel, clipModel->GetAxis(), clipMask, self );
 // RAVEN END
 				if ( trace.fraction >= 1.0f ) {
@@ -1192,11 +1193,11 @@ void idPhysics_Player::CheckDuck( void ) {
 				playerSpeed = crouchSpeed;
 			}
 // RAVEN END
-			maxZ = pm_crouchheight.GetFloat();			
+			maxZ = idPlayer::MovementHullHeight( true );
 		} else {
-			maxZ = pm_normalheight.GetFloat();
-// RAVEN BEGIN
-// bdube: crouch slide
+			maxZ = idPlayer::MovementHullHeight( false );
+			// RAVEN BEGIN
+			// bdube: crouch slide
 			if ( groundPlane && current.crouchSlideTime ) {
 				current.crouchSlideTime = 0;
 			}
@@ -1208,7 +1209,7 @@ void idPhysics_Player::CheckDuck( void ) {
 		
 		bounds = clipModel->GetBounds();
 		bounds[1][2] = maxZ;
-		if ( pm_usecylinder.GetBool() ) {
+		if ( pm_usecylinder.GetBool( ) && !idPlayer::UsesJK2MovementBounds( ) ) {
 			clipModel->LoadModel( idTraceModel( bounds, 8 ), NULL );
 		} else {
 			clipModel->LoadModel( idTraceModel( bounds ), NULL );
