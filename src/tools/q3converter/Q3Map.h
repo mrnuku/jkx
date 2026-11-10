@@ -142,6 +142,7 @@ struct mapScriptRunner_t {
 	int				 fixedBeamRandom;
 	bool				 shotSwitch;
 	float				 shotSwitchBounds[ 2 ][ 3 ];
+	int					 tubeEffectStage;
 	int					 coolantSteam;
 	bool				 coolantSteamStartOn;
 	float				 coolantSteamAxis[ 9 ];
