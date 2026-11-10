@@ -1568,6 +1568,18 @@ static void TestBaseCoolantHurt( ) {
 			   strstr( armSoundMap, "\"jkx_cinematic_speaker_loop\"" ) == NULL,
 		   "Base arm speaker must be a triggered positional one-shot" );
 
+	alarm.sourceEntity		  = 1779;
+	alarm.sourceSpeakerGlobal = true;
+	memcpy( alarm.targetName, "sound1", sizeof( "sound1" ) );
+	testFile_t walkwayCue;
+	Check( WriteCollisionMap( bsp, 0, walkwayCue, settings, report ), "Post walkway cue export failed" );
+	walkwayCue.bytes.Append( 0 );
+	const char *walkwayCueMap = reinterpret_cast<const char *>( walkwayCue.bytes.Ptr( ) );
+	Check( strstr( walkwayCueMap, "\"name\" \"q3_source_speaker_1779\"" ) != NULL &&
+			   strstr( walkwayCueMap, "\"jkx_source_targetname\" \"sound1\"" ) != NULL &&
+			   strstr( walkwayCueMap, "\"s_looping\" \"0\"\n\"s_waitfortrigger\" \"1\"\n\"s_global\" \"1\"" ) != NULL,
+		   "Post walkway cue must be a triggered global one-shot" );
+
 	mapScriptRunner_t hint = { };
 	hint.sourceEntity	   = 13;
 	hint.triggerModel	   = 1;

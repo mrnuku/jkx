@@ -1483,7 +1483,8 @@ bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, cons
 			if ( runner.cinematicMusic ) {
 				out.Text( "\"s_waitfortrigger\" \"1\"\n" );
 			} else if ( runner.sourceOneShotSpeaker ) {
-				out.Text( "\"s_looping\" \"0\"\n\"s_waitfortrigger\" \"1\"\n\"s_global\" \"0\"\n" );
+				out.Text( "\"s_looping\" \"0\"\n\"s_waitfortrigger\" \"1\"\n" );
+				out.Text( runner.sourceSpeakerGlobal ? "\"s_global\" \"1\"\n" : "\"s_global\" \"0\"\n" );
 			} else {
 				out.Text( runner.cinematicAudio
 							  ? "\"s_looping\" \"1\"\n\"s_waitfortrigger\" \"1\"\n\"s_global\" \"0\"\n"
