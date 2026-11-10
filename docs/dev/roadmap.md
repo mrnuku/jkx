@@ -1939,8 +1939,8 @@ and a packed source-grid writer remain open.
   per second. Kyle stayed at 100 health and the returned bolt damaged the
   shooter. Rank-zero and rear shots damaged Kyle. The directional fixture for
   `f8c60624a` selected all seven retail fast-stance attacks through normal
-  input and alternated consecutive neutral swings. Melee parry and additional
-  stances remain open.
+  input and alternated consecutive neutral swings. Melee parry and the other
+  two stances subsequently passed the bounded combat fixture described above.
   The opt-in anatomical model and native rig exports passed a retail asset
   comparison. Across 73 joints and 250 frames from 11 clips, maximum world
   translation drift was 0.00000432 units and maximum basis drift was 0.0000115.
@@ -1950,6 +1950,13 @@ and a packed source-grid writer remain open.
   The full retail rig fixture completed 101 samples over ten seconds after
   one impulse. Its limb-length and settling checks passed, but elbow/knee
   articulation failed. This result leaves the full-rig gate open.
+  A later calibrated trace articulated and settled, with segment error below
+  0.000033 units, but its joints were below the fixture floor. It cannot qualify
+  support. The opt-in model now uses Raven's 24-unit feet-origin adapter; exact
+  AF pose caching normalizes that visual offset once for joints and bounds.
+  Ordinary AF pose behavior is unchanged. A supported native fixture checks
+  final-frame continuity, floor support and articulation. Its rebuilt runtime
+  result remains open; no visual twisting claim is made.
   The Stun Baton runtime fixture for `3f5cc1fa9` passed. Both fire inputs dealt
   20 damage up close. Out-of-range and wall-blocked targets took no damage,
   and the blaster ammo reserve stayed fixed. Campaign acquisition remains open.

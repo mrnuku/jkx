@@ -10031,8 +10031,9 @@ static void ExportJK2AnatomicalStormtrooper( const char *base ) {
 	const char	 *mesh	   = "models/players/stormtrooper/model.glm";
 	const char	 *skeleton = "models/players/_humanoid/_humanoid.gla";
 	const char	 *skin	   = "models/players/stormtrooper/model_default.skin";
-	idStr definitions	   = "model jkx_stormtrooper_af_model\n{\nmesh models/q3convert/jkx_stormtrooper_af.md5mesh\n"
-							 "channel torso ( *lower_lumbar )\nchannel legs ( *jkx_origin -*lower_lumbar )\n";
+	idStr		  definitions =
+		"model jkx_stormtrooper_af_model\n{\nmesh models/q3convert/jkx_stormtrooper_af.md5mesh\noffset ( 0 0 24 )\n"
+		"channel torso ( *lower_lumbar )\nchannel legs ( *jkx_origin -*lower_lumbar )\n";
 	ExportSkeletal( base, mesh, skeleton, stem, NULL, NULL, skin, 0.0f, true, &owned, NULL, NULL, NULL, 1, false, NULL,
 					true );
 	if ( owned.Num( ) > 0 && ExportJK2StormtrooperClips( base, mesh, skeleton, stem, true, owned, definitions ) ) {
