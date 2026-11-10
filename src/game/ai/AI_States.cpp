@@ -738,7 +738,14 @@ stateResult_t idAI::State_Killed ( const stateParms_t& parms ) {
 			const int		   last	 = clip->NumFrames( ) - 1;
 			const frameBlend_t frame = { 0, last, last, 1.0f, 0.0f };
 			animator.SetFrame( ANIMCHANNEL_ALL, deathAnim, frame );
-			if ( !spawnArgs.GetBool( "remove_on_death" ) && spawnArgs.GetString( "jkx_death_af" )[ 0 ] != '\0' &&
+
+			const char			 *ragdollModel = spawnArgs.GetString( "jkx_death_af_model" );
+			const idDeclModelDef *deathModel   = animator.ModelDef( );
+			const bool			  supportedModel =
+				ragdollModel[ 0 ] == '\0' ||
+				( deathModel != NULL && idStr::Icmp( deathModel->GetName( ), ragdollModel ) == 0 );
+			if ( !spawnArgs.GetBool( "jkx_authored_kill" ) && supportedModel &&
+				 !spawnArgs.GetBool( "remove_on_death" ) && spawnArgs.GetString( "jkx_death_af" )[ 0 ] != '\0' &&
 				 !StartAuthoredDeathRagdoll( deathAnim, last ) ) {
 				gameLocal.Warning( "JKX could not start authored death ragdoll on '%s'", GetName( ) );
 			}

@@ -1868,6 +1868,11 @@ and a packed source-grid writer remain open.
   tracking lost 50,397 ETW events and produced no usable timing result. The
   installed present-event ring option does not configure ETW transport buffers.
   No further matrix was run and external timing remains unqualified.
+  A pinned local PresentMon 2.5.1 build with larger ETW transport capacity also
+  remains unqualified. One-second profiler-only diagnostics lost 1,152 events
+  with 64 KiB buffers and 4,563 with 128 KiB buffers at the same 64–256 MiB pool
+  capacity. These are failure diagnostics, not performance comparisons. No
+  subsequent game probe or loss-tolerant acceptance was used.
   The prefab extraction, catalogue and assembly code in `e7ff4e941`, `7f485feac`
   and `da68f9640` is absent from the native converter. Review its scope against
   the later switch to in-map area isolation before counting it as remaining work.
@@ -1985,6 +1990,15 @@ and a packed source-grid writer remain open.
   lengths stayed within 0.000032 units and native physics reached rest with no
   final drift. This qualifies the offset/manual-calibration fixture, not the
   still-open production guard binding and automatic per-death calibration.
+  Production source now binds base Stormtroopers to the separate anatomical
+  model/rig, with automatic captured-frame hinge axes. The original normal
+  model hierarchy and three legacy death clips remain intact for derived
+  callers. Versioned anatomical bundles require all 25 standing deaths and the
+  crouched death; generated definitions are checked with idLexer. Selection is
+  scoped to the matching model, and authored script kills retain their bypass.
+  The historical blast falloff/body-count impulse handling and advanced-weapon
+  corpse/item impulse metadata are also restored. Fresh export, real combat
+  death and impulse checks remain open; the earlier fixture does not close them.
   The Stun Baton runtime fixture for `3f5cc1fa9` passed. Both fire inputs dealt
   20 damage up close. Out-of-range and wall-blocked targets took no damage,
   and the blaster ammo reserve stayed fixed. Campaign acquisition remains open.

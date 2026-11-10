@@ -47,6 +47,10 @@ independent world-model animation lookup and NPC bolt muzzle illumination.
 Grenade exports now override inherited SDK speeds explicitly. Qualification of
 these follow-ups remains open.
 
+Production Stormtrooper ragdoll bindings, captured-pose hinge calibration and
+the full retail death-animation set are rebuilt, alongside weapon impulses on
+bodies and dropped weapons. Fresh production-content checks remain pending.
+
 ## Native material expression diagnostics, developer-only
 
 The read-only material UV diagnostic also reports evaluated RGBA multipliers.

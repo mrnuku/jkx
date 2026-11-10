@@ -9988,25 +9988,15 @@ static void ExportJK2LabMiners( const char *base ) {
 }
 
 static void ExportJK2E11Effects( const char *base );
+static void ExportJK2HumanoidAF( const char *base );
 
 static bool ExportJK2StormtrooperClips( const char *base, const char *mesh, const char *skeleton, const char *stem,
 										bool anatomicalHumanoid, idList<idStr> &owned, idStr &definitions ) {
-	const char *const clips[] = { "BOTH_STAND3",	  "BOTH_WALK1",		  "BOTH_RUN1",			 "BOTH_PAIN1",
-								  "BOTH_DEATH1",	  "BOTH_DEATH2",	  "BOTH_DEATH3",		 "BOTH_ATTACK3",
-								  "BOTH_CROUCH1IDLE", "BOTH_CROUCH1WALK", "BOTH_CROUCH1WALKBACK" };
-	// The retail StormTrooper definition's final walkSpeed and runSpeed entries.
-	const float		  rootSpeeds[] = { 0.0f, 55.0f, 200.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 35.0f, 35.0f };
-	const char *const aliases[]	   = { "idle",
-									   "walk",
-									   "run",
-									   "pain",
-									   "death1",
-									   "death2",
-									   "death3",
-									   "ranged_attack",
-									   "crouch_idle",
-									   "crouch_walk",
-									   "crouch_walk_backwards" };
+	const char *const clips[]	   = { "BOTH_STAND3",  "BOTH_WALK1",	   "BOTH_RUN1",		   "BOTH_PAIN1",
+									   "BOTH_ATTACK3", "BOTH_CROUCH1IDLE", "BOTH_CROUCH1WALK", "BOTH_CROUCH1WALKBACK" };
+	const float		  rootSpeeds[] = { 0.0f, 55.0f, 200.0f, 0.0f, 0.0f, 0.0f, 35.0f, 35.0f };
+	const char *const aliases[]	   = { "idle",			"walk",		   "run",		  "pain",
+									   "ranged_attack", "crouch_idle", "crouch_walk", "crouch_walk_backwards" };
 	const int		  clipCount	   = int( sizeof( clips ) / sizeof( clips[ 0 ] ) );
 	for ( int i = 0; i < clipCount; ++i ) {
 		const idStr clipStem   = idStr( stem ) + "_" + aliases[ i ];
@@ -10022,6 +10012,20 @@ static bool ExportJK2StormtrooperClips( const char *base, const char *mesh, cons
 		if ( idStr::Icmp( aliases[ i ], "ranged_attack" ) == 0 ) {
 			definitions += "{\nframe 2 ai_attack e11 rhand\n}\n";
 		}
+	}
+	// Raven's standing deaths and its dedicated crouched death share the same skeleton.
+	const int deathCount = anatomicalHumanoid ? 26 : 3;
+	for ( int death = 1; death <= deathCount; ++death ) {
+		const idStr clipName = death <= 25 ? va( "BOTH_DEATH%d", death ) : "BOTH_DEATH_CROUCHED";
+		const idStr alias	 = death <= 25 ? va( "death%d", death ) : "death_crouched";
+		const idStr clipStem = idStr( stem ) + "_" + alias;
+		const int	before	 = owned.Num( );
+		ExportSkeletal( base, mesh, skeleton, clipStem, NULL, clipName, NULL, 0.0f, false, &owned, NULL, NULL, NULL, 1,
+						false, NULL, anatomicalHumanoid );
+		if ( owned.Num( ) != before + 1 ) {
+			return false;
+		}
+		definitions += va( "anim %s models/q3convert/%s.md5anim\n", alias.c_str( ), clipStem.c_str( ) );
 	}
 	const idStr walk = idStr( stem ) + "_walk";
 	const idStr run	 = idStr( stem ) + "_run";
@@ -10039,9 +10043,9 @@ static void ExportJK2AnatomicalStormtrooper( const char *base ) {
 	const char	 *mesh	   = "models/players/stormtrooper/model.glm";
 	const char	 *skeleton = "models/players/_humanoid/_humanoid.gla";
 	const char	 *skin	   = "models/players/stormtrooper/model_default.skin";
-	idStr		  definitions =
-		"model jkx_stormtrooper_af_model\n{\nmesh models/q3convert/jkx_stormtrooper_af.md5mesh\noffset ( 0 0 24 )\n"
-		"channel torso ( *lower_lumbar )\nchannel legs ( *jkx_origin -*lower_lumbar )\n";
+	idStr		  definitions = "// JKX anatomical guard profile 2\nmodel jkx_stormtrooper_af_model\n{\nmesh "
+						"models/q3convert/jkx_stormtrooper_af.md5mesh\noffset ( 0 0 24 )\n"
+						"channel torso ( *lower_lumbar )\nchannel legs ( *jkx_origin -*lower_lumbar )\n";
 	ExportSkeletal( base, mesh, skeleton, stem, NULL, NULL, skin, 0.0f, true, &owned, NULL, NULL, NULL, 1, false, NULL,
 					true );
 	if ( owned.Num( ) > 0 && ExportJK2StormtrooperClips( base, mesh, skeleton, stem, true, owned, definitions ) ) {
@@ -10055,6 +10059,83 @@ static void ExportJK2AnatomicalStormtrooper( const char *base ) {
 		fileSystem->RemoveFileChecked( owned[ i ] );
 	}
 	common->Warning( "q3Convert: anatomical stormtrooper failed; incomplete owned outputs removed" );
+}
+
+static bool JK2AnatomicalGuardReady( ) {
+	const char *path = "def/jkx_stormtrooper_af_model.def";
+	idFileLocal file( fileSystem->OpenFileRead( path ) );
+	if ( static_cast<idFile *>( file ) == NULL || file->Length( ) <= 0 || file->Length( ) > 16384 ) {
+		return false;
+	}
+	idList<char> bytes;
+	bytes.SetNum( file->Length( ) + 1 );
+	if ( file->Read( bytes.Ptr( ), bytes.Num( ) - 1 ) != bytes.Num( ) - 1 ) {
+		return false;
+	}
+	bytes[ bytes.Num( ) - 1 ] = '\0';
+	const idStr definition( bytes.Ptr( ) );
+	if ( definition.Find( "// JKX anatomical guard profile 2" ) < 0 ) {
+		return false;
+	}
+	idLexer lexer( bytes.Ptr( ), bytes.Num( ) - 1, path,
+				   LEXFL_ALLOWPATHNAMES | LEXFL_NOSTRINGCONCAT | LEXFL_NOFATALERRORS );
+	idToken token;
+	if ( !lexer.ExpectTokenString( "model" ) || !lexer.ReadToken( &token ) || token != "jkx_stormtrooper_af_model" ||
+		 !lexer.ExpectTokenString( "{" ) ) {
+		return false;
+	}
+	bool hasOffset	  = false;
+	bool hasMesh	  = false;
+	bool deaths[ 26 ] = { };
+	int	 depth		  = 1;
+	while ( depth > 0 && lexer.ReadToken( &token ) ) {
+		if ( token == "{" ) {
+			++depth;
+		} else if ( token == "}" ) {
+			--depth;
+		} else if ( depth == 1 && token == "offset" ) {
+			idVec3 offset;
+			if ( hasOffset || !lexer.Parse1DMatrix( 3, offset.ToFloatPtr( ) ) ||
+				 !offset.Compare( idVec3( 0.0f, 0.0f, 24.0f ), 0.0001f ) ) {
+				return false;
+			}
+			hasOffset = true;
+		} else if ( depth == 1 && token == "mesh" ) {
+			if ( hasMesh || !lexer.ReadToken( &token ) || token != "models/q3convert/jkx_stormtrooper_af.md5mesh" ) {
+				return false;
+			}
+			hasMesh = true;
+		} else if ( depth == 1 && token == "anim" ) {
+			idToken alias;
+			idToken animationPath;
+			if ( !lexer.ReadToken( &alias ) || !lexer.ReadToken( &animationPath ) ) {
+				return false;
+			}
+			for ( int number = 1; number <= 26; ++number ) {
+				const idStr expected = number <= 25 ? va( "death%d", number ) : "death_crouched";
+				if ( alias != expected ) {
+					continue;
+				}
+				const idStr output = idStr( "models/q3convert/jkx_stormtrooper_af_" ) + expected + ".md5anim";
+				if ( deaths[ number - 1 ] || animationPath != output ) {
+					return false;
+				}
+				deaths[ number - 1 ] = true;
+				break;
+			}
+		}
+	}
+	if ( depth != 0 || !hasOffset || !hasMesh || lexer.HadError( ) || lexer.ReadToken( &token ) ) {
+		return false;
+	}
+	for ( int number = 1; number <= 26; ++number ) {
+		const idStr alias  = number <= 25 ? va( "death%d", number ) : "death_crouched";
+		const idStr output = idStr( "models/q3convert/jkx_stormtrooper_af_" ) + alias + ".md5anim";
+		if ( !deaths[ number - 1 ] || fileSystem->ReadFile( output, NULL ) <= 0 ) {
+			return false;
+		}
+	}
+	return fileSystem->ReadFile( "models/q3convert/jkx_stormtrooper_af.md5mesh", NULL ) > 0;
 }
 
 static void ExportJK2ShuttleGuards( const char *base ) {
@@ -10074,6 +10155,19 @@ static void ExportJK2ShuttleGuards( const char *base ) {
 			return;
 		}
 	}
+	if ( fileSystem->ReadFile( "af/jkx_jk2_humanoid.af", NULL ) <= 0 ) {
+		ExportJK2HumanoidAF( base );
+		if ( fileSystem->ReadFile( "af/jkx_jk2_humanoid.af", NULL ) <= 0 ) {
+			return;
+		}
+	}
+	if ( fileSystem->ReadFile( "def/jkx_stormtrooper_af_model.def", NULL ) <= 0 ) {
+		ExportJK2AnatomicalStormtrooper( base );
+	}
+	if ( !JK2AnatomicalGuardReady( ) ) {
+		common->Warning( "q3Convert: anatomical guard bundle is stale or incomplete; refresh its owned outputs first" );
+		return;
+	}
 	idList<idStr> owned;
 	idVec3				 muzzle = vec3_origin;
 	skeletalAttachment_t rifle = { "*r_hand", idStr( ), vec3_origin, ang_zero };
@@ -10091,7 +10185,7 @@ static void ExportJK2ShuttleGuards( const char *base ) {
 	definitions +=
 		"}\nentityDef jkx_stormtrooper\n{\n\"spawnclass\" \"idAI\"\n\"jkx_voice_profile\" \"stormtrooper\"\n"
 		"\"snd_footstep\" \"jkx_footstep_clank\"\n"
-		"\"model\" \"jkx_stormtrooper_model\"\n\"health\" \"30\"\n\"team\" \"1\"\n"
+		"\"model\" \"jkx_stormtrooper_af_model\"\n\"health\" \"30\"\n\"team\" \"1\"\n"
 		"\"use_aas\" \"aas32\"\n\"mins\" \"-16 -16 0\"\n\"maxs\" \"16 16 64\"\n"
 		"\"action_rangedAttack\" \"1\"\n\"action_rangedAttack_anim\" \"ranged_attack\"\n"
 		"\"action_rangedAttack_rate\" \"0.8\"\n\"action_rangedAttack_overrideLegs\" \"0\"\n"
@@ -10100,6 +10194,22 @@ static void ExportJK2ShuttleGuards( const char *base ) {
 		"\"jkx_crouch_weapon_spine\" \"1\"\n"
 		"\"jkx_e11_drop\" \"1\"\n"
 		"\"jkx_death_anim\" \"death\"\n\"removeDelay\" \"-1\"\n"
+		"\"jkx_death_af\" \"jkx_jk2_humanoid\"\n"
+		"\"jkx_death_af_base_joint\" \"pelvis\"\n"
+		"\"jkx_death_af_model\" \"jkx_stormtrooper_af_model\"\n"
+		"\"jkx_death_full_set\" \"1\"\n"
+		"\"jkx_af_hinge_joint_left_forearm_joint\" \"lradius\"\n"
+		"\"jkx_af_hinge_upper_left_forearm_joint\" \"lhumerus\"\n"
+		"\"jkx_af_hinge_end_left_forearm_joint\" \"lhand\"\n"
+		"\"jkx_af_hinge_joint_left_calf_joint\" \"ltibia\"\n"
+		"\"jkx_af_hinge_upper_left_calf_joint\" \"lfemurYZ\"\n"
+		"\"jkx_af_hinge_end_left_calf_joint\" \"ltalus\"\n"
+		"\"jkx_af_hinge_joint_right_forearm_joint\" \"rradius\"\n"
+		"\"jkx_af_hinge_upper_right_forearm_joint\" \"rhumerus\"\n"
+		"\"jkx_af_hinge_end_right_forearm_joint\" \"rhand\"\n"
+		"\"jkx_af_hinge_joint_right_calf_joint\" \"rtibia\"\n"
+		"\"jkx_af_hinge_upper_right_calf_joint\" \"rfemurYZ\"\n"
+		"\"jkx_af_hinge_end_right_calf_joint\" \"rtalus\"\n"
 		"\"snd_pain_small\" \"jkx_shuttle_guard_pain25\"\n"
 		"\"snd_pain_medium\" \"jkx_shuttle_guard_pain50\"\n"
 		"\"snd_pain_large\" \"jkx_shuttle_guard_pain75\"\n"
@@ -14877,12 +14987,12 @@ static void ExportJK2PlayerBowcaster( const char *base ) {
 							   "\"fx_altmuzzleflash_world\" \"\"\n"
 							   "}\n"
 							   "entityDef jkx_bowcaster_damage\n"
-							   "{\n"
+							   "{\n\"jkx_impact_push\" \"300\"\n\"jkx_blast_push\" \"1800\"\n"
 							   "\"damage\" \"45\"\n"
 							   "\"noDifficultyScale\" \"1\"\n"
 							   "}\n"
 							   "entityDef jkx_bowcaster_projectile\n"
-							   "{\n"
+							   "{\n\"jkx_corpse_impacts\" \"1\"\n"
 							   "\"inherit\" \"projectile_blaster\"\n"
 							   "\"spawnclass\" \"idJKXBoltProjectile\"\n"
 							   "\"def_jkx_bolt\" \"jkx_bowcaster_bolt\"\n"
@@ -15038,7 +15148,8 @@ static void ExportJK2PlayerRepeater( const char *base ) {
 		"\"jkx_primary_flash_color\" \"1 0.7 0.2\"\n\"jkx_alt_flash_color\" \"0.3 0.3 1\"\n"
 		"\"fx_muzzleflash\" \"\"\n\"fx_altmuzzleflash\" \"\"\n"
 		"\"fx_muzzleflash_world\" \"\"\n\"fx_altmuzzleflash_world\" \"\"\n}\n"
-		"entityDef jkx_repeater_primary_projectile\n{\n\"inherit\" \"projectile_blaster\"\n"
+		"entityDef jkx_repeater_primary_projectile\n{\n\"jkx_corpse_impacts\" \"1\"\n\"inherit\" "
+		"\"projectile_blaster\"\n"
 		"\"spawnclass\" \"idJKXBoltProjectile\"\n\"def_jkx_bolt\" \"jkx_repeater_primary_bolt\"\n"
 		"\"def_damage\" \"jkx_repeater_primary_damage\"\n\"def_splash_damage\" \"\"\n"
 		"\"velocity\" \"1600 0 0\"\n\"gravity\" \"0\"\n\"fuse\" \"10\"\n\"detonate_on_fuse\" \"0\"\n"
@@ -15054,8 +15165,10 @@ static void ExportJK2PlayerRepeater( const char *base ) {
 		"\"mins\" \"-3 -3 -3\"\n\"maxs\" \"3 3 3\"\n"
 		"\"light_radius\" \"96\"\n\"light_color\" \"0.3 0.3 1\"\n\"snd_explode\" \"jkx_repeater_alt_explode\"\n"
 		"\"fx_impact\" \"effects/q3convert/jkx_repeater_concussion.fx\"\n}\n"
-		"entityDef jkx_repeater_primary_damage\n{\n\"damage\" \"8\"\n\"noDifficultyScale\" \"1\"\n}\n"
-		"entityDef jkx_repeater_alt_damage\n{\n\"damage\" \"60\"\n\"radius\" \"128\"\n\"noDifficultyScale\" \"1\"\n}\n"
+		"entityDef jkx_repeater_primary_damage\n{\n\"jkx_impact_push\" \"300\"\n\"jkx_blast_push\" "
+		"\"1800\"\n\"damage\" \"8\"\n\"noDifficultyScale\" \"1\"\n}\n"
+		"entityDef jkx_repeater_alt_damage\n{\n\"jkx_impact_push\" \"300\"\n\"jkx_blast_push\" \"1800\"\n\"damage\" "
+		"\"60\"\n\"radius\" \"128\"\n\"noDifficultyScale\" \"1\"\n}\n"
 		"entityDef jkx_repeater_primary_bolt\n{\n\"layers\" \"3\"\n"
 		"\"layer0_sprite\" \"1\"\n\"layer0_extent\" \"0 0 1.6\"\n\"layer0_color\" \"1 1 1 0.9\"\n"
 		"\"layer0_material\" \"jkx/repeater/spark\"\n"
@@ -15205,7 +15318,7 @@ static void ExportJK2PlayerRocket( const char *base ) {
 		"\"flashColor\" \"1 1 0.5 1\"\n\"flashRadius\" \"125\"\n\"flashTime\" \"0.045\"\n"
 		"\"fx_muzzleflash\" \"\"\n\"fx_altmuzzleflash\" \"\"\n"
 		"\"fx_muzzleflash_world\" \"\"\n\"fx_altmuzzleflash_world\" \"\"\n}\n"
-		"entityDef jkx_rocket_projectile\n{\n\"inherit\" \"projectile_blaster\"\n"
+		"entityDef jkx_rocket_projectile\n{\n\"jkx_corpse_impacts\" \"1\"\n\"inherit\" \"projectile_blaster\"\n"
 		"\"spawnclass\" \"idProjectile\"\n\"model\" \"models/q3convert/jkx_rocket_projectile.lwo\"\n"
 		"\"model_tracer\" \"\"\n\"fx_fly\" \"\"\n\"snd_tracer\" \"\"\n"
 		"\"def_damage\" \"jkx_rocket_damage\"\n\"def_splash_damage\" \"jkx_rocket_damage\"\n"
@@ -15221,7 +15334,8 @@ static void ExportJK2PlayerRocket( const char *base ) {
 		"entityDef jkx_rocket_guided\n{\n\"inherit\" \"jkx_rocket_projectile\"\n"
 		"\"spawnclass\" \"idGuidedProjectile\"\n\"speed\" \"450\"\n"
 		"\"turn_max\" \"160\"\n\"min_dist\" \"128\"\n}\n"
-		"entityDef jkx_rocket_damage\n{\n\"damage\" \"100\"\n\"radius\" \"160\"\n"
+		"entityDef jkx_rocket_damage\n{\n\"jkx_impact_push\" \"300\"\n\"jkx_blast_push\" \"1800\"\n\"damage\" "
+		"\"100\"\n\"radius\" \"160\"\n"
 		"\"noDifficultyScale\" \"1\"\n}\n";
 	if ( success && PublishGeneratedFile( defPath, definition, sizeof( definition ) - 1 ) ) {
 		common->Printf( "q3Convert: exported native JK2 player rocket launcher bundle\n" );
@@ -15360,13 +15474,13 @@ static void ExportJK2PlayerDEMP2( const char *base ) {
 		"\"jkx_primary_flash_color\" \"0.6 0.6 1\"\n\"jkx_alt_flash_color\" \"0.55 0.8 1\"\n"
 		"\"fx_muzzleflash\" \"\"\n\"fx_altmuzzleflash\" \"\"\n"
 		"\"fx_muzzleflash_world\" \"\"\n\"fx_altmuzzleflash_world\" \"\"\n}\n"
-		"entityDef jkx_item_demp2\n{\n\"spawnclass\" \"idMoveableItem\"\n"
+		"entityDef jkx_item_demp2\n{\n\"jkx_weapon_physics\" \"1\"\n\"spawnclass\" \"idMoveableItem\"\n"
 		"\"model\" \"models/q3convert/jkx_demp2_world.md5mesh\"\n\"inv_weapon\" \"weapon_jkx_demp2\"\n"
 		"\"inv_ammo_jkx_powercell\" \"50\"\n"
 		"\"inv_icon\" \"textures/q3convert/jkx_demp2_icon\"\n\"inv_name\" \"#str_981121\"\n"
 		"\"mins\" \"-10 -10 -2\"\n\"maxs\" \"10 10 12\"\n\"triggerbounds\" \"32 32 24\"\n"
 		"\"snd_acquire\" \"jkx_demp2_pickup\"\n\"spin\" \"0\"\n\"respawn\" \"0\"\n\"no_respawn\" \"1\"\n}\n"
-		"entityDef jkx_demp2_projectile\n{\n\"inherit\" \"projectile_blaster\"\n"
+		"entityDef jkx_demp2_projectile\n{\n\"jkx_corpse_impacts\" \"1\"\n\"inherit\" \"projectile_blaster\"\n"
 		"\"spawnclass\" \"idJKXBoltProjectile\"\n\"def_jkx_bolt\" \"jkx_demp2_bolt\"\n"
 		"\"def_damage\" \"jkx_demp2_damage\"\n\"def_splash_damage\" \"\"\n"
 		"\"velocity\" \"1800 0 0\"\n\"gravity\" \"0\"\n\"fuse\" \"10\"\n\"detonate_on_fuse\" \"0\"\n"
@@ -15380,7 +15494,8 @@ static void ExportJK2PlayerDEMP2( const char *base ) {
 		"\"def_splash_damage\" \"jkx_demp2_pulse_damage\"\n\"light_radius\" \"96\"\n\"light_color\" \"0.55 0.8 1\"\n"
 		"\"fx_impact\" \"effects/q3convert/jkx_demp2_pulse.fx\"\n\"fx_detonate\" "
 		"\"effects/q3convert/jkx_demp2_pulse.fx\"\n}\n"
-		"entityDef jkx_demp2_damage\n{\n\"damage\" \"15\"\n\"noDifficultyScale\" \"1\"\n\"jkx_demp\" \"1\"\n}\n"
+		"entityDef jkx_demp2_damage\n{\n\"jkx_impact_push\" \"300\"\n\"jkx_blast_push\" \"1800\"\n\"damage\" "
+		"\"15\"\n\"noDifficultyScale\" \"1\"\n\"jkx_demp\" \"1\"\n}\n"
 		"entityDef jkx_demp2_pulse_damage\n{\n\"inherit\" \"jkx_demp2_damage\"\n\"radius\" \"256\"\n}\n"
 		"entityDef jkx_demp2_bolt\n{\n\"layers\" \"2\"\n"
 		"\"layer0_sprite\" \"1\"\n\"layer0_extent\" \"0 0 8.5\"\n\"layer0_color\" \"0.85 0.85 1 1\"\n"
@@ -15541,7 +15656,7 @@ static void ExportJK2PlayerThermal( const char *base ) {
 		"\"spin\" \"0\"\n\"respawn\" \"0\"\n\"no_respawn\" \"1\"\n}\n"
 		"entityDef jkx_weapon_thermal_pickup\n{\n\"inherit\" \"jkx_ammo_thermal\"\n"
 		"\"model\" \"models/q3convert/jkx_thermal_world.md5mesh\"\n\"inv_ammo_jkx_thermal\" \"50\"\n}\n"
-		"entityDef jkx_thermal_projectile\n{\n\"inherit\" \"projectile_grenade\"\n"
+		"entityDef jkx_thermal_projectile\n{\n\"jkx_corpse_impacts\" \"1\"\n\"inherit\" \"projectile_grenade\"\n"
 		"\"spawnclass\" \"idProjectile\"\n\"model\" \"models/q3convert/jkx_thermal_projectile.lwo\"\n"
 		"\"speed\" \"900\"\n\"velocity\" \"900 0 0\"\n\"gravity\" \"1\"\n\"fuse\" \"3\"\n"
 		"\"detonate_on_fuse\" \"1\"\n\"detonate_on_world\" \"0\"\n\"detonate_on_actor\" \"1\"\n"
@@ -15553,7 +15668,8 @@ static void ExportJK2PlayerThermal( const char *base ) {
 		"\"fx_detonate\" \"effects/q3convert/jkx_thermal_explosion.fx\"\n}\n"
 		"entityDef jkx_thermal_impact_projectile\n{\n\"inherit\" \"jkx_thermal_projectile\"\n"
 		"\"jkx_thermal_alt\" \"1\"\n\"detonate_on_world\" \"1\"\n}\n"
-		"entityDef jkx_thermal_damage\n{\n\"damage\" \"90\"\n\"radius\" \"200\"\n\"noDifficultyScale\" \"1\"\n}\n";
+		"entityDef jkx_thermal_damage\n{\n\"jkx_impact_push\" \"300\"\n\"jkx_blast_push\" \"1800\"\n\"damage\" "
+		"\"90\"\n\"radius\" \"200\"\n\"noDifficultyScale\" \"1\"\n}\n";
 	if ( success && PublishGeneratedFile( definition, decls, sizeof( decls ) - 1 ) ) {
 		common->Printf( "q3Convert: exported native JK2 player thermal detonator bundle\n" );
 		return;
@@ -15712,14 +15828,16 @@ static void ExportJK2PlayerDisruptor( const char *base ) {
 		"\"inv_icon\" \"textures/q3convert/jkx_disruptor_icon\"\n"
 		"\"mins\" \"-10 -10 -2\"\n\"maxs\" \"10 10 12\"\n\"triggerbounds\" \"32 32 24\"\n"
 		"\"spin\" \"0\"\n\"respawn\" \"0\"\n\"no_respawn\" \"1\"\n}\n"
-		"entityDef jkx_disruptor_hitscan\n{\n\"def_damage\" \"jkx_disruptor_damage\"\n"
+		"entityDef jkx_disruptor_hitscan\n{\n\"jkx_impact_push\" \"300\"\n\"def_damage\" \"jkx_disruptor_damage\"\n"
 		"\"range\" \"8192\"\n\"penetrate\" \"0\"\n\"trace_size\" \"0\"\n"
 		"\"tracerchance\" \"1\"\n\"fx_tracer\" \"effects/q3convert/jkx_disruptor_tracer.fx\"\n"
 		"\"fx_impact\" \"effects/q3convert/jkx_disruptor_impact.fx\"\n}\n"
 		"entityDef jkx_disruptor_alt_hitscan\n{\n\"inherit\" \"jkx_disruptor_hitscan\"\n"
 		"\"def_damage\" \"jkx_disruptor_alt_damage\"\n}\n"
-		"entityDef jkx_disruptor_damage\n{\n\"damage\" \"14\"\n\"noDifficultyScale\" \"1\"\n}\n"
-		"entityDef jkx_disruptor_alt_damage\n{\n\"damage\" \"12\"\n\"noDifficultyScale\" \"1\"\n}\n";
+		"entityDef jkx_disruptor_damage\n{\n\"jkx_impact_push\" \"300\"\n\"jkx_blast_push\" \"1800\"\n\"damage\" "
+		"\"14\"\n\"noDifficultyScale\" \"1\"\n}\n"
+		"entityDef jkx_disruptor_alt_damage\n{\n\"jkx_impact_push\" \"300\"\n\"jkx_blast_push\" \"1800\"\n\"damage\" "
+		"\"12\"\n\"noDifficultyScale\" \"1\"\n}\n";
 	if ( success && PublishGeneratedFile( definition, decls, sizeof( decls ) - 1 ) ) {
 		common->Printf( "q3Convert: exported native JK2 player disruptor bundle\n" );
 		return;
@@ -15871,7 +15989,7 @@ static void ExportJK2PlayerDeployable( const char *base, bool pack ) {
 						"\"model\" \"models/q3convert/jkx_%s_world.md5mesh\"\n\"inv_ammo_jkx_%s\" \"50\"\n}\n",
 						name, name, name, name );
 	declarations +=
-		va( "entityDef jkx_%s_projectile\n{\n\"inherit\" \"projectile_grenade\"\n"
+		va( "entityDef jkx_%s_projectile\n{\n\"jkx_corpse_impacts\" \"1\"\n\"inherit\" \"projectile_grenade\"\n"
 			"\"spawnclass\" \"idJKXDeployedCharge\"\n\"jkx_deploy\" \"%d\"\n"
 			"\"model\" \"models/q3convert/jkx_%s_%s.md5mesh\"\n\"speed\" \"500\"\n\"velocity\" \"500 0 0\"\n"
 			"\"gravity\" \"%d\"\n\"fuse\" \"300\"\n\"detonate_on_fuse\" \"0\"\n"
@@ -15887,8 +16005,9 @@ static void ExportJK2PlayerDeployable( const char *base, bool pack ) {
 		declarations += "entityDef jkx_tripmine_proximity_projectile\n{\n\"inherit\" "
 						"\"jkx_tripmine_projectile\"\n\"jkx_proximity\" \"1\"\n}\n";
 	}
-	declarations += va(
-		"entityDef jkx_%s_damage\n{\n\"damage\" \"100\"\n\"radius\" \"200\"\n\"noDifficultyScale\" \"1\"\n}\n", name );
+	declarations += va( "entityDef jkx_%s_damage\n{\n\"jkx_impact_push\" \"300\"\n\"jkx_blast_push\" "
+						"\"1800\"\n\"damage\" \"100\"\n\"radius\" \"200\"\n\"noDifficultyScale\" \"1\"\n}\n",
+						name );
 	if ( success && PublishGeneratedFile( definition, declarations.c_str( ), declarations.Length( ) ) ) {
 		common->Printf( "q3Convert: exported native JK2 player %s bundle\n", name );
 		return;
@@ -16006,7 +16125,7 @@ static void ExportJK2PlayerFlechette( const char *base ) {
 		"\"detonate_on_world\" \"0\"\n\"detonate_on_actor\" \"1\"\n"
 		"\"snd_ricochet\" \"jkx_flechette_ricochet\"\n\"snd_explode\" \"\"\n"
 		"\"light_radius\" \"24\"\n\"light_color\" \"1 0.55 0.2\"\n}\n"
-		"entityDef jkx_flechette_grenade\n{\n\"inherit\" \"projectile_blaster\"\n"
+		"entityDef jkx_flechette_grenade\n{\n\"jkx_corpse_impacts\" \"1\"\n\"inherit\" \"projectile_blaster\"\n"
 		"\"spawnclass\" \"idProjectile\"\n\"jkx_flechette_grenade\" \"1\"\n"
 		"\"model\" \"models/q3convert/jkx_flechette_grenade.lwo\"\n"
 		"\"model_tracer\" \"\"\n\"fx_fly\" \"\"\n\"snd_fly\" \"\"\n"
@@ -16019,8 +16138,10 @@ static void ExportJK2PlayerFlechette( const char *base ) {
 		"\"snd_ricochet\" \"jkx_flechette_ricochet\"\n\"snd_explode\" \"jkx_flechette_explode\"\n"
 		"\"fx_impact\" \"effects/q3convert/jkx_flechette_blast.fx\"\n"
 		"\"fx_detonate\" \"effects/q3convert/jkx_flechette_blast.fx\"\n}\n"
-		"entityDef jkx_flechette_pellet_damage\n{\n\"damage\" \"15\"\n\"noDifficultyScale\" \"1\"\n}\n"
-		"entityDef jkx_flechette_grenade_damage\n{\n\"damage\" \"20\"\n\"radius\" \"128\"\n"
+		"entityDef jkx_flechette_pellet_damage\n{\n\"jkx_impact_push\" \"300\"\n\"jkx_blast_push\" "
+		"\"1800\"\n\"damage\" \"15\"\n\"noDifficultyScale\" \"1\"\n}\n"
+		"entityDef jkx_flechette_grenade_damage\n{\n\"jkx_impact_push\" \"300\"\n\"jkx_blast_push\" "
+		"\"1800\"\n\"damage\" \"20\"\n\"radius\" \"128\"\n"
 		"\"noDifficultyScale\" \"1\"\n}\n"
 		"entityDef jkx_flechette_bolt\n{\n\"layers\" \"1\"\n"
 		"\"layer0_sprite\" \"1\"\n\"layer0_extent\" \"0 0 4\"\n\"layer0_color\" \"1 0.55 0.2 0.55\"\n"

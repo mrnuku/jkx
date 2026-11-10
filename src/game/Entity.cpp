@@ -5677,6 +5677,7 @@ void idEntity::Event_JKXKill( const char *target, const char *source ) {
 	if ( previousHealth <= 0 ) {
 		return;
 	}
+	victim->spawnArgs.SetBool( "jkx_authored_kill", true );
 	victim->health = 0;
 	if ( victim->IsType( idActor::Type ) ) {
 		victim->fl.noknockback = true;
