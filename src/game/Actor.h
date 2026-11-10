@@ -211,6 +211,7 @@ public:
 	virtual void			LinkCombat( void );
 	virtual void			UnlinkCombat( void );
 	bool					StartRagdoll( void );
+	bool StartAuthoredDeathRagdoll( int animation, int frame );
 	void					StopRagdoll( void );
 	virtual bool			UpdateAnimationControllers( void );
 

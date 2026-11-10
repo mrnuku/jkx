@@ -698,7 +698,7 @@ class idAnimator{
 
 	void						InitAFPose( void );
 	void						SetAFPoseJointMod( const jointHandle_t jointNum, const AFJointModType_t mod, const idMat3 &axis, const idVec3 &origin );
-	void						FinishAFPose( int animnum, const idBounds &bounds, const int time );
+	void FinishAFPose( int animnum, const idBounds &bounds, const int time, int frame = 0, bool preserveAll = false );
 	void						SetAFPoseBlendWeight( float blendWeight );
 	bool						BlendAFPose( idJointQuat *blendFrame ) const;
 	void						ClearAFPose( void );

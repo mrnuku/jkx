@@ -2325,6 +2325,11 @@ idAI::DeadMove
 =====================
 */
 void idAI::DeadMove( void ) {
+	// UpdateStates can transfer the death pose before movement in this same tick.
+	if ( af.IsActive( ) && spawnArgs.GetInt( "jkx_death_af_start", "-1" ) == gameLocal.time ) {
+		return;
+	}
+
 	idVec3				delta;
 	monsterMoveResult_t	moveResult;
 
