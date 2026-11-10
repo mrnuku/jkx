@@ -2594,7 +2594,17 @@ area meshes are outside the current import path.
   follow-up, westward contact recalled the lift from the lower side.
   He boarded again and rode back to the upper stop without repositioning.
   Normal acquisition from officer 208 and survival through the lower
-  encounter remain open.
+  encounter remain open. In a subsequent Release run, Kyle entered the
+  mine-placement trigger by diagnostic placement, then walked through
+  door 436, releasing officer 208. Mine damage left 39 health. The route
+  south to Y -2839, west to X -3061, then north climbed onto the officer's
+  platform. Blaster fire killed him and spawned the key. Kyle passed the
+  drop with 1 health. The run did not sample inventory or return to the
+  security panel, so acquisition remains unverified. The tripmine now
+  exports the original rigid GLM bind pose as static LWO. A fresh asset
+  export and the retail encounter confirmed mounting without the prior
+  missing-joints render failure. Older generated tripmine bundles need
+  regeneration.
   The converter also maps the pod encounter's `target_delay` (Base source
   38) to a native relay from `podenemies` to `trig_field2`. A Release fixture
   using the retail entity record confirmed a four-second activation delay
