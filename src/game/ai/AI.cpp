@@ -5414,7 +5414,7 @@ void idAI::ScriptedStop ( void ) {
 idAI::ScriptedMove
 ================
 */
-void idAI::ScriptedMove( idEntity *destEnt, float minDist, bool endWithIdle, bool allowJKXLift ) {
+void idAI::ScriptedMove( idEntity *destEnt, float minDist, bool endWithIdle, bool allowJKXFallback ) {
 	if ( !ScriptedBegin ( endWithIdle ) ) {
 		return;
 	}
@@ -5426,9 +5426,12 @@ void idAI::ScriptedMove( idEntity *destEnt, float minDist, bool endWithIdle, boo
 	//re-enable all temporary blocked reachabilities due to teammate obstacle avoidance
 	aiManager.ReMarkAllReachBlocked();
 
-	if ( !moveStarted && allowJKXLift && destEnt != NULL ) {
+	if ( !moveStarted && allowJKXFallback && destEnt != NULL ) {
 		idVec3 destination;
-		if ( JKXLiftStepDestination( *destEnt, destination ) ) {
+		int	   destinationArea;
+		if ( JKXNavGoalOverlapDestination( *destEnt, destination, destinationArea ) ) {
+			moveStarted = StartMove( MOVE_TO_POSITION, destination, destinationArea, destEnt, NULL, minDist );
+		} else if ( JKXLiftStepDestination( *destEnt, destination ) ) {
 			moveStarted = StartMove( MOVE_TO_POSITION_DIRECT, destination, 0, destEnt, NULL, minDist );
 		}
 	}

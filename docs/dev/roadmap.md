@@ -3160,6 +3160,12 @@ and a packed source-grid writer remain open.
   regular waypoint keeps precedence, and checking the self goal later
   leaves any newer move intact. A Release movement fixture verified
   the stop and the subsequent move through arrival.
+  The Post booth marker `control_booth1` sits outside walkable AAS
+  space. A nearby standing position overlaps the authored goal bounds
+  and has a walking route around the east corridor. JK2 scripted
+  movement now searches for a nearby reachable overlap when it cannot
+  route to a marker's center. Arrival still checks the original bounds.
+  The booth route and console animation need a live check.
   The monitor-room spawn target now exports seven Stormtroopers and one
   E-11 Imperial officer as one-shot native spawners. It preserves the
   retail masks for three Easy, five Medium and eight Hard spawns. The
