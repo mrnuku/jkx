@@ -2469,6 +2469,11 @@ area meshes are outside the current import path.
   with health unchanged. This verifies the first keyed gate from the authored
   spawn. The remainder of Kejim Base and the continuous two-map route
   remain unqualified.
+  Beyond the gate, retail runner 561 (`turret1_off`) targets the ceiling
+  turret at (64, −688, 128). The retail entity is source 301, starts enabled,
+  and uses an 825-unit radius. The converter now binds it to the existing
+  native ceiling-turret class with alias `turret1`. The retail switch,
+  firing lane and subsequent traversal still need runtime qualification.
   The converter also maps the pod encounter's `target_delay` (Base source
   38) to a native relay from `podenemies` to `trig_field2`. A Release fixture
   using the retail entity record confirmed a four-second activation delay
