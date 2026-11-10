@@ -10,6 +10,7 @@ public:
 	void Spawn( );
 	void Think( ) override;
 	void CleanupWeapon( ) override;
+	bool GuardJKXBolt( ) override;
 	void Save( idSaveGame *savefile ) const;
 	void Restore( idRestoreGame *savefile );
 
@@ -55,6 +56,14 @@ void rvWeaponJKXSaber::CleanupWeapon( ) {
 void rvWeaponJKXSaber::Think( ) {
 	handMountReady = UpdateHandMount( );
 	rvWeapon::Think( );
+}
+
+bool rvWeaponJKXSaber::GuardJKXBolt( ) {
+	if ( !handMountReady || !IsReady( ) || IsHidden( ) || wfl.disabled || wsfl.lowerWeapon || swing.IsActive( ) ) {
+		return false;
+	}
+	StartSound( "snd_block", SND_CHANNEL_WEAPON, 0, false, NULL );
+	return true;
 }
 
 void rvWeaponJKXSaber::StopSwing( ) {

@@ -183,7 +183,11 @@ public:
 	void				OwnerDied					( void );
 	void				BeginAttack					( void );
 	void				EndAttack					( void );
-	bool				IsReady						( void ) const;
+	bool IsReady( void ) const;
+
+	virtual bool GuardJKXBolt( ) {
+		return false;
+	}
 	bool				IsReloading					( void ) const;
 	bool				IsHolstered					( void ) const;
 	bool				ShowCrosshair				( void ) const;

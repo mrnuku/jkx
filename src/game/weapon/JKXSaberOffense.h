@@ -24,6 +24,10 @@ public:
 		return true;
 	}
 
+	bool IsActive( ) const {
+		return duration > 0;
+	}
+
 	void Cancel( ) {
 		duration = 0;
 		previous = false;

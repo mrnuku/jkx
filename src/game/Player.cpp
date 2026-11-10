@@ -3654,6 +3654,7 @@ void idPlayer::SavePersistantInfo( void ) {
 		playerInfo.SetInt( "jkx_force_mindtrick_level", spawnArgs.GetInt( "jkx_force_mindtrick_level" ) );
 		playerInfo.SetInt( "jkx_force_lightning_level", spawnArgs.GetInt( "jkx_force_lightning_level" ) );
 		playerInfo.SetInt( "jkx_saber_offense", spawnArgs.GetInt( "jkx_saber_offense" ) );
+		playerInfo.SetInt( "jkx_saber_defense", spawnArgs.GetInt( "jkx_saber_defense" ) );
 		playerInfo.SetInt( "jkx_force_energy", JK2ForceEnergy( spawnArgs ) );
 		playerInfo.SetInt( "jkx_ammo_powercell", spawnArgs.GetInt( "jkx_ammo_powercell" ) );
 		playerInfo.SetInt( "jkx_ammo_metal_bolts", spawnArgs.GetInt( "jkx_ammo_metal_bolts" ) );
@@ -14990,6 +14991,23 @@ void idPlayer::PresentJK2ForceLightning( ) {
 	}
 }
 
+bool idPlayer::TryJKXSaberGuard( const idVec3 &incoming, idVec3 &outgoing ) {
+	if ( !IsJK2ForceWorld( ) || health <= 0 || noclip || IsInVehicle( ) || privateCameraView ||
+		 gameLocal.GetCamera( ) != NULL || gameLocal.inCinematic || GuiActive( ) || !CanFire( ) || !weaponEnabled ||
+		 hiddenWeapon || weapon == NULL || spawnArgs.GetInt( "jkx_saber_defense" ) != 1 ||
+		 spawnArgs.GetBool( "jkx_script_unarmed" ) || spawnArgs.GetBool( "jkx_script_player_locked" ) ) {
+		return false;
+	}
+	const idVec3 forward = viewAngles.ToForward( );
+	idVec3		 source	 = -incoming;
+	source.z			 = 0.0f;
+	if ( source.Normalize( ) == 0.0f || !( forward * source > 0.2f ) || !weapon->GuardJKXBolt( ) ) {
+		return false;
+	}
+	outgoing = forward;
+	return true;
+}
+
 bool idPlayer::StartJKXSaberAttackPose( int animation ) {
 	const idDeclModelDef *model = animator.ModelDef( );
 	if ( !IsJK2ForceWorld( ) || health <= 0 || animation == 0 || torsoAnim.Disabled( ) || model == NULL ||
@@ -15032,15 +15050,18 @@ void idPlayer::Event_JKXSetActor( const char *field, float value ) {
 			return;
 		}
 	}
-	// Kejim explicitly clears these ranks. Higher ranks require their own gameplay.
+	// Kejim clears these ranks. Only grounded offense and basic bolt defense are implemented.
 	const char *saberResetKey = NULL;
 	if ( idStr::Icmp( field, "SET_SABER_THROW" ) == 0 ) {
 		saberResetKey = "jkx_saber_throw";
-	} else if ( idStr::Icmp( field, "SET_SABER_DEFENSE" ) == 0 ) {
-		saberResetKey = "jkx_saber_defense";
 	}
 	if ( saberResetKey != NULL && value == 0.0f ) {
 		spawnArgs.SetInt( saberResetKey, 0 );
+		idThread::ReturnInt( 1 );
+		return;
+	}
+	if ( idStr::Icmp( field, "SET_SABER_DEFENSE" ) == 0 && ( value == 0.0f || value == 1.0f ) ) {
+		spawnArgs.SetInt( "jkx_saber_defense", int( value ) );
 		idThread::ReturnInt( 1 );
 		return;
 	}

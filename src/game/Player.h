@@ -865,6 +865,7 @@ public:
 
 	rvViewWeapon*			GetWeaponViewModel	( void ) const;
 	idAnimatedEntity*		GetWeaponWorldModel ( void ) const;
+	bool TryJKXSaberGuard( const idVec3 &incoming, idVec3 &outgoing );
 	bool StartJKXSaberAttackPose( int animation );
 	void StopJKXSaberAttackPose( int animation );
 	int						GetCurrentWeapon	( void ) const;
