@@ -39,9 +39,15 @@ bool worldTriangleTrace_t::Build( const bspView_t &bsp, const bool *opaqueMateri
 	triangles.Clear( );
 	nodes.Clear( );
 	worldTriangleTrace_t staged;
-	if ( !bsp.IsValid( ) || opaqueMaterials == NULL || materialCount != bsp.RecordCount( LUMP_SHADERS ) ||
-		 !TriangleWork( settings.limits, remainingWork, 0 ) ||
-		 !staged.Collect( bsp, opaqueMaterials, settings, remainingWork ) ) {
+	if ( !bsp.IsValid( ) || !TriangleWork( settings.limits, remainingWork, 0 ) ) {
+		return false;
+	}
+	if ( opaqueMaterials != NULL ) {
+		if ( materialCount != bsp.RecordCount( LUMP_SHADERS ) ||
+			 !staged.Collect( bsp, opaqueMaterials, settings, remainingWork ) ) {
+			return false;
+		}
+	} else if ( materialCount != 0 || native == NULL ) {
 		return false;
 	}
 	const uint64_t sourceBytes = uint64_t( bsp.FileBytes( ) ) + 4096;
