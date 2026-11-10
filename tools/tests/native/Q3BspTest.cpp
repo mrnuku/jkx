@@ -1159,6 +1159,27 @@ static void TestBaseCoolantHurt( ) {
 			   strstr( parameterMap, "\"jkx_source_death_target\" \"test_death_counter\"" ) != NULL &&
 			   strstr( parameterMap, "\"jkx_actor_use_function\"" ) == NULL,
 		   "actor spawn without use callback lost its nav, explicit zero wait, or death target" );
+	parameterGuard.numericParms[ 2 ] = 2000;
+	testFile_t twoGoalOutput;
+	Check( WriteCollisionMap( bsp, 0, twoGoalOutput, settings, report ), "two-goal reinforcement export failed" );
+	twoGoalOutput.bytes.Append( 0 );
+	const char *twoGoalMap = reinterpret_cast<const char *>( twoGoalOutput.bytes.Ptr( ) );
+	Check( strstr( twoGoalMap, "\"jkx_source_parm2\" \"investigate_upper1\"" ) != NULL &&
+			   strstr( twoGoalMap, "\"jkx_source_parm3\" \"2000\"" ) != NULL,
+		   "two-goal reinforcement lost its second goal or authored delay" );
+
+	parameterGuard.actorSecondNavParameter[ 0 ] = '\0';
+	parameterGuard.excludedSkills				= 3;
+	parameterGuard.numericParmCount				= 2;
+	parameterGuard.numericParms[ 1 ]			= 3250;
+	testFile_t oneGoalOutput;
+	Check( WriteCollisionMap( bsp, 0, oneGoalOutput, settings, report ), "one-goal reinforcement export failed" );
+	oneGoalOutput.bytes.Append( 0 );
+	const char *oneGoalMap = reinterpret_cast<const char *>( oneGoalOutput.bytes.Ptr( ) );
+	Check( strstr( oneGoalMap, "\"jkx_spawn_excluded_skills\" \"3\"" ) != NULL &&
+			   strstr( oneGoalMap, "\"jkx_source_parm2\" \"3250\"" ) != NULL &&
+			   strstr( oneGoalMap, "\"jkx_source_parm3\"" ) == NULL,
+		   "one-goal reinforcement lost its skill mask or moved its delay to the wrong slot" );
 
 	mapScriptRunner_t labMiner = { };
 	labMiner.sourceEntity	   = 210;
