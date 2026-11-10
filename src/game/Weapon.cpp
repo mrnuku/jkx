@@ -1659,6 +1659,16 @@ void rvWeapon::InitWorldModel( void ) {
 
 	const char *model = spawnArgs.GetString( "model_world" );
 	const char *attach = spawnArgs.GetString( "joint_attach" );
+	const bool	jkxBody		 = !gameLocal.isMultiplayer && gameLocal.world != NULL &&
+							   idStr::Icmp( gameLocal.world->spawnArgs.GetString( "jkx_title" ), "jk2" ) == 0 &&
+							   owner->spawnArgs.GetBool( "jkx_player_body" );
+	idVec3		attachOffset = vec3_origin;
+	idVec3		attachAngles = vec3_origin;
+	if ( jkxBody ) {
+		attach = owner->spawnArgs.GetString( "jkx_weapon_joint" );
+		owner->spawnArgs.GetVector( "jkx_weapon_offset", "0 0 0", attachOffset );
+		owner->spawnArgs.GetVector( "jkx_weapon_angles", "0 0 0", attachAngles );
+	}
 
 	renderEntity_t *worldModelRenderEntity = ent->GetRenderEntity();
 	if ( worldModelRenderEntity ) {
@@ -1672,14 +1682,17 @@ void rvWeapon::InitWorldModel( void ) {
 		ent->GetPhysics()->SetContents( 0 );
 		ent->GetPhysics()->SetClipModel( NULL, 1.0f );
 		ent->BindToJoint( owner, attach, true );
-		ent->GetPhysics()->SetOrigin( vec3_origin );
-		ent->GetPhysics()->SetAxis( mat3_identity );
+		ent->GetPhysics( )->SetOrigin( attachOffset );
+		ent->GetPhysics( )->SetAxis( idAngles( attachAngles.x, attachAngles.y, attachAngles.z ).ToMat3( ) );
 
 		// supress model in player views, but allow it in mirrors and remote views
 		worldModelRenderEntity = ent->GetRenderEntity();
 		if ( worldModelRenderEntity ) {
 			worldModelRenderEntity->suppressSurfaceInViewID = owner->entityNumber+1;
-			worldModelRenderEntity->suppressShadowInViewID = owner->entityNumber+1;
+			worldModelRenderEntity->suppressShadowInViewID	= jkxBody ? 0 : owner->entityNumber + 1;
+			if ( jkxBody ) {
+				worldModelRenderEntity->noSelfShadow = true;
+			}
 			worldModelRenderEntity->suppressShadowInLightID = GetFirstPersonShadowSuppressLightId();
 			if ( gameLocal.isMultiplayer ) {
 				idItem::ResolveFlatDiffuseColor( spawnArgs, worldModelRenderEntity->flatDiffuseColor );

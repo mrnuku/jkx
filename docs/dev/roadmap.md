@@ -1867,8 +1867,13 @@ and a packed source-grid writer remain open.
   now reuses the converted retail Kyle mesh and walk clip, adds the
   gameplay locomotion and weapon clips, and resolves the retail
   right-hand attachment. A Release model fixture resolved 19 clips
-  with the same 73-joint hierarchy. Player model selection, pose
-  control, and held-weapon binding remain open.
+  with the same 73-joint hierarchy. The opt-in `jkx_player_kyle`
+  definition now uses the SDK player and its Bryar/E-11 inventory.
+  A Release fixture reported idle, crouch, run and both firing poses
+  and submitted the Kyle body and E-11 world models. The fixture
+  expected walk but its run setting selected the retail run clip.
+  Campaign selection, pitch compensation, visual shadow comparison,
+  and same-build save restoration remain open.
   The JK2 reticle projects the nominal weapon ray through the rendered
   camera view. An isolated Release run verified distinct hit depths and
   screen positions, then hid the reticle through its off setting. The

@@ -1203,6 +1203,8 @@ private:
 	void ApplyJKXRemoteMouseInput( );
 	void					AdjustSpeed( void );
 	float					OpenQ4_SwimSpeed( void );		// openQ4: swimming is its own gait
+	void UpdateAnimState( void );
+	const char *JKXBodyLegClip( void ) const;
 	void					AdjustBodyAngles( void );
 	void					Move( void );
 	void					SetSpectateOrigin( void );
