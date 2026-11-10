@@ -1316,6 +1316,8 @@ bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, cons
 			}
 			if ( runner.actorKind == MAP_ACTOR_JAN_CROUCH_READY ) {
 				out.Text( "\"\n\"model\" \"jkx_jan_crouch_model" );
+			} else if ( runner.actorKind == MAP_ACTOR_JAN_LIFT_READY ) {
+				out.Text( "\"\n\"model\" \"jkx_jan_lift_model" );
 			}
 			out.Text( "\"\n\"cinematic\" \"" );
 			out.Text( runner.actorCinematic ? "1\"\n\"passive\" \"1" : "0" );

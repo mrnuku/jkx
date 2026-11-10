@@ -3071,6 +3071,13 @@ and a packed source-grid writer remain open.
   passed, and OpenAL started Kyle's first authored cue. The test profile
   lacked Jan's skeletal bundle, and `patroling1` was unresolved. Jan's ride,
   the remaining dialogue and the uninterrupted route remain open.
+  `q3Convert jk2-jan-lift <retail base directory>` extends an existing
+  Jan locomotion and crouch bundle with `BOTH_HEADNOD` (31 frames at
+  20 fps). The lift model explicitly separates torso and leg joints and
+  keeps the existing locomotion clips. A Release probe temporarily assigned
+  the generated model to Jan in compiled Post. With Kyle positioned near
+  Jan, the native upper-body command started and completed the nod.
+  The probe invoked the clip directly without running the lift dialogue.
   The converter now admits the authored NPC-only touch volumes. Post
   entities 55 and 177 filter on Jan's script name, while Post 117 and
   Base 645 accept any native AI actor. Jan's actor and scripted movement
