@@ -751,7 +751,7 @@ static bool FormatActorSet( const icarusView_t &script, const icarusInstruction_
 				 !AsciiEqual( field, "set_morelight" ) && !AsciiEqual( field, "set_crouched" ) &&
 				 !AsciiEqual( field, "set_fire_weapon" ) && !AsciiEqual( field, "set_face_movedir" ) &&
 				 !AsciiEqual( field, "set_dont_flee" ) && !AsciiEqual( field, "set_ignorepain" ) &&
-				 !AsciiEqual( field, "set_invincible" ) ) {
+				 !AsciiEqual( field, "set_invincible" ) && !AsciiEqual( field, "set_player_usable" ) ) {
 				return false;
 			}
 			if ( !AsciiEqual( text, "true" ) && !AsciiEqual( text, "false" ) ) {
