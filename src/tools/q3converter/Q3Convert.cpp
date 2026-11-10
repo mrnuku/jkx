@@ -8723,7 +8723,8 @@ enum jk2WeaponView_t {
 	JK2_VIEW_REPEATER,
 	JK2_VIEW_FLECHETTE,
 	JK2_VIEW_ROCKET,
-	JK2_VIEW_DEMP2
+	JK2_VIEW_DEMP2,
+	JK2_VIEW_THERMAL
 };
 
 static bool ExportJK2TaggedWeaponView( const char *base, jk2WeaponView_t profile, idList<idStr> *bundle = NULL ) {
@@ -8745,7 +8746,8 @@ static bool ExportJK2TaggedWeaponView( const char *base, jk2WeaponView_t profile
 		  "models/weapons2/golan_arms/golan_arms_hand.md3", 3 },
 		{ "jkx_rocket_view", "models/weapons2/merr_sonn/merr_sonn.md3", "models/weapons2/merr_sonn/merr_sonn_hand.md3",
 		  2 },
-		{ "jkx_demp2_view", "models/weapons2/demp2/demp2.md3", "models/weapons2/demp2/demp2_hand.md3", 7 } };
+		{ "jkx_demp2_view", "models/weapons2/demp2/demp2.md3", "models/weapons2/demp2/demp2_hand.md3", 7 },
+		{ "jkx_thermal_view", "models/weapons2/thermal/thermal.md3", "models/weapons2/thermal/thermal_hand.md3", 2 } };
 	const weaponViewSource_t &source   = sources[ profile ];
 	const char				 *stem	   = source.stem;
 	const idStr meshPath = va( "models/q3convert/%s.md5mesh", stem );
@@ -14959,6 +14961,170 @@ static void ExportJK2PlayerDEMP2( const char *base ) {
 	common->Warning( "q3Convert: player DEMP2 export failed" );
 }
 
+static void ExportJK2PlayerThermal( const char *base ) {
+	if ( fileSystem->ReadFile( "def/jkx_player_demp2.def", NULL ) <= 0 ) {
+		common->Warning( "q3Convert: export jk2-player-demp2 before the thermal bundle" );
+		return;
+	}
+	const idStr definition	  = "def/jkx_player_thermal.def";
+	const idStr soundsPath	  = "sound/jkx_player_thermal.sndshd";
+	const idStr materialsPath = "materials/q3convert/jkx_thermal.mtr";
+	const idStr effectPath	  = "effects/q3convert/jkx_thermal_explosion.fx";
+	const idStr worldPath	  = "models/q3convert/jkx_thermal_world.md5mesh";
+	const idStr slots[]		  = { definition, soundsPath, materialsPath, effectPath, worldPath };
+	for ( const idStr &slot : slots ) {
+		if ( !RefreshFileSlotAvailable( slot ) ) {
+			common->Warning( "q3Convert: thermal bundle output already exists: %s", slot.c_str( ) );
+			return;
+		}
+	}
+	assetSet_t assets;
+	if ( !OpenSources( base, assets ) ) {
+		return;
+	}
+	idList<idStr> owned;
+	bool		  success = ExportJK2TaggedWeaponView( base, JK2_VIEW_THERMAL, &owned );
+	if ( success ) {
+		const int before = owned.Num( );
+		ExportSkeletal( base, "models/weapons2/thermal/thermal_w.glm", "*default", "jkx_thermal_world", NULL, NULL, "-",
+						0.0f, false, &owned );
+		success = owned.Num( ) > before;
+	}
+	if ( success ) {
+		success =
+			ExportStaticMd3( base, "models/weapons2/thermal/thermal_proj.md3", "jkx_thermal_projectile", &owned ) &&
+			ExportStaticMd3( base, "models/weapons2/thermal/thermal_pu.md3", "jkx_thermal_ammo", &owned );
+	}
+
+	struct thermalImage_t {
+		const char *source;
+		const char *name;
+		const char *extension;
+	};
+
+	const thermalImage_t images[] = { { "gfx/misc/exp02_2.jpg", "fire", "jpg" },
+									  { "gfx/misc/exp02_3.jpg", "fire2", "jpg" },
+									  { "gfx/misc/steam.jpg", "smoke", "jpg" },
+									  { "gfx/misc/shockwave.jpg", "shockwave", "jpg" },
+									  { "gfx/hud/w_icon_thermal.tga", "icon", "tga" } };
+	idStr				 materials;
+	for ( const thermalImage_t &image : images ) {
+		if ( !success ) {
+			break;
+		}
+		const idStr			  output = va( "textures/q3convert/jkx_thermal_%s.%s", image.name, image.extension );
+		assetReference_t	  source;
+		idList<unsigned char> bytes;
+		success = assets.Find( image.source, source ) && assets.Read( source, bytes, 512u * 1024u ) &&
+				  PublishGeneratedFile( output, bytes.Ptr( ), bytes.Num( ) );
+		if ( success ) {
+			owned.Append( output );
+			if ( idStr::Cmp( image.name, "icon" ) != 0 ) {
+				materials += va( "jkx/thermal/%s\n{\ntranslucent\nnoShadows\ntwoSided\n"
+								 "{\nblend add\nmap %s\nclamp\ncolored\n}\n}\n",
+								 image.name, output.c_str( ) );
+			}
+		}
+	}
+
+	struct thermalCue_t {
+		const char *source;
+		const char *name;
+		bool		loop;
+	};
+
+	const thermalCue_t cues[] = { { "fire.mp3", "fire", false },	   { "charge.mp3", "charge", false },
+								  { "select.mp3", "select", false },   { "explode.mp3", "explode", false },
+								  { "bounce1.mp3", "bounce1", false }, { "bounce2.mp3", "bounce2", false },
+								  { "thermloop.wav", "flight", true }, { "warning.mp3", "warning", false } };
+	idStr			   sounds;
+	uint64_t		   outputBudget = 8u * 1024u * 1024u;
+	uint64_t		   workBudget	= bspSettings_t( ).maximumReferences;
+	for ( const thermalCue_t &cue : cues ) {
+		if ( !success ) {
+			break;
+		}
+		const idStr		 sourceName = idStr( "sound/weapons/thermal/" ) + cue.source;
+		const idStr		 sample		= va( "sound/q3convert/jkx_thermal_%s.wav", cue.name );
+		assetReference_t source;
+		success = ResolveIcarusSound( assets, sourceName, source ) &&
+				  ExportResolvedSound( assets, source, sample, 512u * 1024u, &outputBudget, &workBudget );
+		if ( success ) {
+			owned.Append( sample );
+			sounds += va( "jkx_thermal_%s\n{\n%s%s\n}\n", cue.name, cue.loop ? "looping\n" : "", sample.c_str( ) );
+		}
+	}
+	sounds += "jkx_thermal_bounce\n{\nsound/q3convert/jkx_thermal_bounce1.wav\n"
+			  "sound/q3convert/jkx_thermal_bounce2.wav\n}\n";
+	const char		  effect[]	  = "effect effects/q3convert/jkx_thermal_explosion\n{\nsize 256\n"
+									"spawner \"fire\"\n{\ncount 3,3\nsprite\n{\nduration 0.7,0.7\nblend add\n"
+									"material \"jkx/thermal/fire\"\nstart { size { point 22,22 } fade { point 1 } }\n"
+									"end { size { point 58,58 } fade { point 0 } }\n}\n}\n"
+									"spawner \"smoke\"\n{\ncount 3,3\nsprite\n{\nduration 2,2\nblend add\n"
+									"material \"jkx/thermal/smoke\"\nstart { size { point 8,8 } fade { point 0.5 } }\n"
+									"end { size { point 64,64 } fade { point 0 } }\n}\n}\n"
+									"spawner \"shockwave\"\n{\ncount 1,1\nsprite\n{\nduration 0.4,0.4\nblend add\n"
+									"material \"jkx/thermal/shockwave\"\nstart { size { point 1,1 } fade { point 1 } }\n"
+									"end { size { point 125,125 } fade { point 0 } }\n}\n}\n}\n";
+	const idStr		  textPaths[] = { soundsPath, materialsPath, effectPath };
+	const char *const texts[]	  = { sounds.c_str( ), materials.c_str( ), effect };
+	for ( int i = 0; success && i < 3; ++i ) {
+		success = PublishGeneratedFile( textPaths[ i ], texts[ i ], strlen( texts[ i ] ) );
+		if ( success ) {
+			owned.Append( textPaths[ i ] );
+		}
+	}
+	// The native projectile is the historical bounded timed/contact approximation.
+	// Raven's proximity arming and cylinder shockwave remain outside this asset stage.
+	const char decls[] =
+		"model jkx_thermal_world_model\n{\nmesh models/q3convert/jkx_thermal_world.md5mesh\n}\n"
+		"entityDef jkx_player_kyle_thermal\n{\n\"inherit\" \"jkx_player_kyle_demp2\"\n"
+		"\"def_weapon9\" \"weapon_jkx_thermal\"\n}\n"
+		"entityDef jkx_thermal_view_style\n{\n\"viewoffset\" \"0 0 0\"\n}\n"
+		"entityDef weapon_jkx_thermal\n{\n\"inherit\" \"weapon_blaster\"\n\"weaponclass\" \"rvWeaponJKXThermal\"\n"
+		"\"model_view\" \"jkx_thermal_view_model\"\n\"model_view_strogg\" \"jkx_thermal_view_model\"\n"
+		"\"model_world\" \"jkx_thermal_world_model\"\n\"joint_attach\" \"PST_ATTACHER\"\n"
+		"\"joint_view_barrel\" \"tag_flash\"\n\"joint_view_flash\" \"tag_flash\"\n\"launchFromBarrel\" \"1\"\n"
+		"\"def_viewStyle\" \"jkx_thermal_view_style\"\n\"def_viewStyle1\" \"jkx_thermal_view_style\"\n"
+		"\"clipSize\" \"0\"\n\"ammoType\" \"\"\n\"ammoRequired\" \"0\"\n\"jkx_thermal_ammo\" \"1\"\n\"zoomFov\" "
+		"\"-1\"\n"
+		"\"fireRate\" \"0.8\"\n\"altFireRate\" \"0.4\"\n\"def_hitscan\" \"\"\n\"def_althitscan\" \"\"\n"
+		"\"def_projectile\" \"jkx_thermal_projectile\"\n\"def_altprojectile\" \"jkx_thermal_impact_projectile\"\n"
+		"\"snd_fire\" \"jkx_thermal_fire\"\n\"snd_alt_fire\" \"jkx_thermal_fire\"\n"
+		"\"snd_charge\" \"jkx_thermal_charge\"\n\"snd_raise\" \"jkx_thermal_select\"\n"
+		"\"inv_icon\" \"textures/q3convert/jkx_thermal_icon\"\n\"inv_name\" \"#str_981122\"\n"
+		"\"flashRadius\" \"0\"\n\"fx_muzzleflash\" \"\"\n\"fx_altmuzzleflash\" \"\"\n"
+		"\"fx_muzzleflash_world\" \"\"\n\"fx_altmuzzleflash_world\" \"\"\n}\n"
+		"entityDef jkx_ammo_thermal\n{\n\"spawnclass\" \"idItem\"\n"
+		"\"model\" \"models/q3convert/jkx_thermal_ammo.lwo\"\n\"inv_ammo_jkx_thermal\" \"4\"\n"
+		"\"inv_weapon\" \"weapon_jkx_thermal\"\n\"inv_name\" \"#str_981122\"\n"
+		"\"mins\" \"-16 -16 0\"\n\"maxs\" \"16 16 16\"\n\"triggerbounds\" \"32 32 24\"\n"
+		"\"spin\" \"0\"\n\"respawn\" \"0\"\n\"no_respawn\" \"1\"\n}\n"
+		"entityDef jkx_weapon_thermal_pickup\n{\n\"inherit\" \"jkx_ammo_thermal\"\n"
+		"\"model\" \"models/q3convert/jkx_thermal_world.md5mesh\"\n\"inv_ammo_jkx_thermal\" \"50\"\n}\n"
+		"entityDef jkx_thermal_projectile\n{\n\"inherit\" \"projectile_grenade\"\n"
+		"\"spawnclass\" \"idProjectile\"\n\"model\" \"models/q3convert/jkx_thermal_projectile.lwo\"\n"
+		"\"velocity\" \"900 0 0\"\n\"gravity\" \"1\"\n\"fuse\" \"3\"\n"
+		"\"detonate_on_fuse\" \"1\"\n\"detonate_on_world\" \"0\"\n\"detonate_on_actor\" \"1\"\n"
+		"\"bounce\" \"0.65\"\n\"bounce_count\" \"5\"\n\"mins\" \"-3 -3 -3\"\n\"maxs\" \"3 3 3\"\n"
+		"\"def_damage\" \"jkx_thermal_damage\"\n\"def_splash_damage\" \"jkx_thermal_damage\"\n"
+		"\"snd_fly\" \"jkx_thermal_flight\"\n\"snd_bounce\" \"jkx_thermal_bounce\"\n\"snd_explode\" "
+		"\"jkx_thermal_explode\"\n"
+		"\"fx_fly\" \"\"\n\"fx_impact\" \"effects/q3convert/jkx_thermal_explosion.fx\"\n"
+		"\"fx_detonate\" \"effects/q3convert/jkx_thermal_explosion.fx\"\n}\n"
+		"entityDef jkx_thermal_impact_projectile\n{\n\"inherit\" \"jkx_thermal_projectile\"\n"
+		"\"jkx_thermal_alt\" \"1\"\n\"detonate_on_world\" \"1\"\n}\n"
+		"entityDef jkx_thermal_damage\n{\n\"damage\" \"90\"\n\"radius\" \"200\"\n\"noDifficultyScale\" \"1\"\n}\n";
+	if ( success && PublishGeneratedFile( definition, decls, sizeof( decls ) - 1 ) ) {
+		common->Printf( "q3Convert: exported native JK2 player thermal detonator bundle\n" );
+		return;
+	}
+	for ( int i = owned.Num( ) - 1; i >= 0; --i ) {
+		fileSystem->RemoveFileChecked( owned[ i ] );
+	}
+	common->Warning( "q3Convert: player thermal export failed" );
+}
+
 static void ExportJK2PlayerFlechette( const char *base ) {
 	const idStr defPath		 = "def/jkx_player_flechette.def";
 	const idStr soundPath	 = "sound/jkx_player_flechette.sndshd";
@@ -15115,6 +15281,10 @@ void Convert_f( const idCmdArgs &args ) {
 	}
 	if ( args.Argc( ) == 3 && idStr::Icmp( args.Argv( 1 ), "jk2-post-fuel-smoke" ) == 0 ) {
 		ExportJK2PostFuelSmoke( args.Argv( 2 ) );
+		return;
+	}
+	if ( args.Argc( ) == 3 && idStr::Icmp( args.Argv( 1 ), "jk2-player-thermal" ) == 0 ) {
+		ExportJK2PlayerThermal( args.Argv( 2 ) );
 		return;
 	}
 	if ( args.Argc( ) == 3 && idStr::Icmp( args.Argv( 1 ), "jk2-player-demp2" ) == 0 ) {
@@ -15616,6 +15786,7 @@ void Convert_f( const idCmdArgs &args ) {
 		common->Printf( "q3Convert jk2-player-flechette <retail base directory>\n" );
 		common->Printf( "q3Convert jk2-player-rocket <retail base directory>\n" );
 		common->Printf( "q3Convert jk2-player-demp2 <retail base directory>\n" );
+		common->Printf( "q3Convert jk2-player-thermal <retail base directory>\n" );
 		common->Printf( "q3Convert jk2-e11-effects <retail base directory>\n" );
 		common->Printf( "q3Convert jk2-turret-effects <retail base directory>\n" );
 		common->Printf( "q3Convert jk2-kyle-presentation <retail base directory>\n" );
