@@ -2365,8 +2365,12 @@ area meshes are outside the current import path.
   respectively. Crouching produced the same first contacts. One jump
   under fire reached Z 30.75 and got Kyle to Y 714.13, but follow-up fire
   pushed him back to Y 719.25. The run-input attempt also failed to clear
-  the sill. These checks establish usable clearance through the center,
-  with a live crossing still open.
+  the sill. A later run killed both nearby guards and saved at the
+  opening. Restoring that isolated save put Kyle at X 216, Y 727.75
+  with 2 health, both guards dead, and the pane still broken. Normal
+  forward run input took him to Y 637.74 with the same health and no
+  repositioning. This verifies the crossing across a save/load boundary.
+  The uninterrupted combat route and first keyed gate remain open.
   The converter also maps the pod encounter's `target_delay` (Base source
   38) to a native relay from `podenemies` to `trig_field2`. A Release fixture
   using the retail entity record confirmed a four-second activation delay
