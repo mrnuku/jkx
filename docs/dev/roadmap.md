@@ -2376,6 +2376,14 @@ area meshes are outside the current import path.
   bound to locked mover 315. The retail gate check needs to cover defeating
   the officer, picking up the key, using the panel and walking through the
   unlocked mover from the south side of the pane.
+  A follow-up Release probe reused the existing compiled scene and restored
+  the isolated checkpoint with its original diagnostic script. Normal run
+  input crossed the pane from (216, 727.75, 0.25) to (216, 635.8, 0.25),
+  with health dropping from 14 to 2. Continuing south ended at
+  (233.21, 588.51, 26.45) with −10 health, before reaching the officer or
+  panel. The process then exited with `OPENQ4_ABORT` (`0xE0000003`); the log
+  did not identify the cause. An earlier attempt with a different observer
+  restarted at spawn after the script checksum changed and is excluded.
   The converter also maps the pod encounter's `target_delay` (Base source
   38) to a native relay from `podenemies` to `trig_field2`. A Release fixture
   using the retail entity record confirmed a four-second activation delay
