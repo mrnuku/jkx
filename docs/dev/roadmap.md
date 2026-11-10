@@ -1847,8 +1847,13 @@ and a packed source-grid writer remain open.
   The player Bryar view exporter converts the retail pistol mesh and
   the hand model's 15 tag poses into a native rigid model and clips.
   Native fixtures verified the fixed root, animated pistol joint,
-  composed flash joint and malformed-tag rejection. Retail runtime
-  loading and the player weapon definition remain open.
+  composed flash joint and malformed-tag rejection. The retail export
+  matched 359 vertices, 332 triangles and all 15 weapon and muzzle
+  poses. The two-map driver opts both maps into the native Bryar in
+  slot zero. A sealed Windows Release fixture verified 14 primary
+  damage for one round, 42 charged damage for three rounds, unchanged
+  FOV, and save restoration without an extra shot. The full campaign
+  route and authored transition remain unqualified.
   The native offline ICARUS reader validates the retail 1.57 block format
   and reports literal script dependencies. Windows Release decoded all 177
   scripts under the two retail Kejim directories, totaling 3,044 blocks.
