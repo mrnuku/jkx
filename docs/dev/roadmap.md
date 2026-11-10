@@ -2543,8 +2543,12 @@ area meshes are outside the current import path.
   Retail speakers 56 and 1618 now export as local, initially silent loops
   under `sound_level1` and `sound_level2`. The BSP has no speaker bound to
   `sound_level3`, although the retail archive contains a similarly named
-  sample. Loop playback and switching still need a Release check. The
-  `tube_level*` and `tubes_explode` effects remain open.
+  sample. A Release fixture exported both retail records and samples with
+  their authored origins and aliases. The synthetic room relocated the
+  speakers for playback. Neither loop started on load. Activating level 1
+  started only its loop, the level 2 sequence stopped level 1 and started
+  level 2, and the next activation restarted level 1. The full retail scene
+  and the `tube_level*` and `tubes_explode` effects remain open.
   The converter also maps the pod encounter's `target_delay` (Base source
   38) to a native relay from `podenemies` to `trig_field2`. A Release fixture
   using the retail entity record confirmed a four-second activation delay
