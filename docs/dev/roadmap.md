@@ -1849,8 +1849,12 @@ and a packed source-grid writer remain open.
   Native fixtures verified the fixed root, animated pistol joint,
   composed flash joint and malformed-tag rejection. The retail export
   matched 359 vertices, 332 triangles and all 15 weapon and muzzle
-  poses. The two-map driver opts both maps into the native Bryar in
-  slot zero. A sealed Windows Release fixture verified 14 primary
+  poses. The two-map driver selects the native Bryar in slot zero
+  and unlocks the E-11 through guard drops. Both retail maps exported
+  and compiled with AAS32 and `shadowOpt 1` in the same isolated
+  Release profile. All 12 published artifact hashes matched after
+  the route probes restored their temporary map and script edits.
+  A sealed Windows Release fixture verified 14 primary
   damage for one round, 42 charged damage for three rounds, unchanged
   FOV, and save restoration without an extra shot. The full campaign
   route and authored transition remain unqualified.
@@ -3302,8 +3306,15 @@ and a packed source-grid writer remain open.
   south across trigger #1768. The one-shot brush was consumed near
   (700, -2377.30, 32.25), and actors #350, #790, #801 and #857 spawned.
   The parallel relay stayed untouched. The fixture placed Kyle on the
-  upper deck before the walk. Normal-route and door qualification
-  remain open.
+  upper deck before the walk. In the fresh linked campaign a separate
+  normal-input run cleared the two opening guards, picked up the E-11,
+  and reached the ramp. Ground trigger #112 released all four
+  reinforcements, then officer #350 killed Kyle during the initial
+  unattended approach. With earlier return fire on the next run, Kyle
+  cleared all eight checked walking segments, killed officer #350 with
+  the collected E-11 and reached the next ramp waypoint with 42 health.
+  The tower counter advanced from 7 to 6. The remaining six kills,
+  tower door crossing, and continuous floor-two route stay open.
   Separate Release fixtures verified that `SET_INACTIVE` blocks player
   touches until the brush trigger is reactivated, that the hidden door
   aim alias can be removed, and that NPC fire can be suppressed and
