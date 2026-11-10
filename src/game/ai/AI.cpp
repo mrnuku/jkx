@@ -1509,6 +1509,72 @@ void idAI::UpdateLiquid( void ) {
 }
 // openQ4 END
 
+// Raven JK2 CG_G2PlayerHeadAnims uses the talker's voice level to
+// choose FACE_TALK1 through FACE_TALK4 on its separate face bone.
+void idAI::UpdateJKXFace( ) {
+	const idDeclModelDef *model = animator.ModelDef( );
+	if ( gameLocal.isMultiplayer || gameLocal.world == NULL || IsHidden( ) || head.GetEntity( ) != NULL ||
+		 model == NULL || model->NumJointsOnChannel( ANIMCHANNEL_HEAD ) == 0 ||
+		 idStr::Icmp( gameLocal.world->spawnArgs.GetString( "jkx_title" ), "jk2" ) != 0 ) {
+		return;
+	}
+	const jointHandle_t face = animator.GetJointHandle( "face" );
+	if ( face == INVALID_JOINT || animator.GetChannelForJoint( face ) != ANIMCHANNEL_HEAD ||
+		 animator.GetAnim( "FACE_TALK1" ) == 0 || gameLocal.time < spawnArgs.GetInt( "jkx_face_next" ) ) {
+		return;
+	}
+	spawnArgs.SetInt( "jkx_face_next", gameLocal.time + 50 );
+	float peak	= 0.0f;
+	int	  level = 0;
+	if ( aifl.dead || health <= 0 ) {
+		level = -1;
+	} else {
+		const int		emitterIndex = GetSoundEmitter( );
+		idSoundEmitter *emitter =
+			emitterIndex > 0 ? soundSystem->EmitterForIndex( SOUNDWORLD_GAME, emitterIndex ) : NULL;
+		if ( emitter != NULL && emitter->CurrentlyPlaying( SND_CHANNEL_VOICE ) ) {
+			emitter->AmplitudeHistory( SND_CHANNEL_VOICE, &peak, 1 );
+			if ( peak >= 0.02f ) {
+				level = peak >= 0.75f ? 4 : 1 + int( peak * 4.0f );
+			}
+		}
+	}
+	const int		   previousLevel = spawnArgs.GetInt( "jkx_face_level" );
+	const int		   previousClip	 = spawnArgs.GetInt( "jkx_face_clip" );
+	const idAnimBlend *headPose		 = animator.CurrentAnim( ANIMCHANNEL_HEAD );
+	const int		   activeClip	 = headPose != NULL ? headPose->AnimNum( ) : 0;
+	if ( level == 0 ) {
+		if ( previousClip == 0 ) {
+			return;
+		}
+		if ( previousClip == activeClip ) {
+			animator.Clear( ANIMCHANNEL_HEAD, gameLocal.time, 50 );
+		}
+		spawnArgs.SetInt( "jkx_face_clip", 0 );
+	} else {
+		const char *pose = level < 0 ? "FACE_DEAD" : va( "FACE_TALK%d", level );
+		const int	clip = animator.GetAnim( pose );
+		if ( clip == 0 || ( clip == previousClip && clip == activeClip ) ) {
+			return;
+		}
+		const frameBlend_t first = { 0, 0, 0, 1.0f, 0.0f };
+		animator.SetFrame( ANIMCHANNEL_HEAD, clip, first );
+		spawnArgs.SetInt( "jkx_face_clip", clip );
+	}
+	spawnArgs.SetInt( "jkx_face_level", level );
+	if ( previousLevel != level && cvarSystem->GetCVarBool( "developer" ) ) {
+		const idAnimBlend *torsoPose = animator.CurrentAnim( ANIMCHANNEL_TORSO );
+		const idAnimBlend *legsPose	 = animator.CurrentAnim( ANIMCHANNEL_LEGS );
+		idVec3			   faceOrigin;
+		idMat3			   faceAxis;
+		const bool		   posed = animator.GetJointLocalTransform( face, gameLocal.time, faceOrigin, faceAxis );
+		gameLocal.Printf( "JKX_FACE %s %d %.4f %s %s | %s | %s\n", GetName( ), level, peak,
+						  torsoPose != NULL ? torsoPose->AnimFullName( ) : "-",
+						  legsPose != NULL ? legsPose->AnimFullName( ) : "-", posed ? faceOrigin.ToString( 4 ) : "-",
+						  posed ? faceAxis.ToAngles( ).ToString( 4 ) : "-" );
+	}
+}
+
 void idAI::Think( void ) {
 
 	// Status lifetimes continue outside the player's PVS.
@@ -1649,6 +1715,7 @@ void idAI::Think( void ) {
 	UpdateLiquid();
 // openQ4 END
 
+	UpdateJKXFace( );
 	UpdateAnimation();
 	Present();
 	LinkCombat();
