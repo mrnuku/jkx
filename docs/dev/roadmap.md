@@ -2492,6 +2492,12 @@ area meshes are outside the current import path.
   A north-side attempt drifted back to the same side and reached
   (1.38, −265.87, 0.25). Neither reached the Use trigger on the west face.
   The direct run also confirmed that the live turret fires on this approach.
+  An offline brush scan found the raised switch-side floor at Z 32. The
+  earlier switch diagnostic put Kyle below that floor and proves the callback
+  only. The same scan found a candidate main corridor near X 104 to Y −616.
+  A fresh Release run entered that corridor from the keyed door with 1 health
+  and died from a single turret shot near (126.83, −398.86, 9.21). The route
+  to the switch and survival through the main corridor remain open.
   The converter also maps the pod encounter's `target_delay` (Base source
   38) to a native relay from `podenemies` to `trig_field2`. A Release fixture
   using the retail entity record confirmed a four-second activation delay
