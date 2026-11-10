@@ -2535,6 +2535,14 @@ area meshes are outside the current import path.
   the brush without activating it. Pressing Use had no effect, and a
   blaster burst dispatched the test relay exactly once. The test used a
   relocated switch and a stand-in relay receiver.
+  A fresh full retail export compiled with `shadowOpt 1` without a leak
+  and produced populated `aas32` and `aas48` files. In that map, Kyle was
+  placed north of the shot-only brush, outside the touch trigger, and
+  fired the blaster. The switch broke, original field piece 103 hid, and
+  alternate pieces 588 and 1496 appeared. Both pod runner actors stayed
+  absent, and the field stayed in its new state after firing stopped.
+  The run used diagnostic positioning and weapon provisioning. The
+  uninterrupted approach from mission start remains open.
   The post-crystal trigger now has native one-shot Stormtrooper spawners that
   retain their source positions, facing and difficulty exclusions. The Release
   converter fixture covers the emitted spawn fields. A fresh retail export
