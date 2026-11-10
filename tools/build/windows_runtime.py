@@ -58,6 +58,8 @@ RUNTIME_BINARY_PATTERNS = (
     "renderer-vk_*.dll",
     f"{GAME_DIR_NAME}/game-sp_*.dll",
     f"{GAME_DIR_NAME}/game-mp_*.dll",
+    # Meson stages the optional JKX module under its loader-facing name.
+    "jkx/game-sp_*.dll",
     # game-library layers (q4xbase) ship their own game modules beside baseoq4
     *(f"{layer}/game-{kind}_*.dll" for layer in PACKAGED_LAYER_GAME_DIRS for kind in ("sp", "mp")),
 )
