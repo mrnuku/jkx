@@ -2593,6 +2593,10 @@ area meshes are outside the current import path.
   him after disembarking in the first run. With damage disabled in the
   follow-up, westward contact recalled the lift from the lower side.
   He boarded again and rode back to the upper stop without repositioning.
+  The converter now includes elevator guards 1037 and 1038 on the authored
+  `evelator_enemies` alias. A Release fixture verified their positions,
+  facing and `standshootnoflee` callback, with guard 1037 excluded on Easy
+  and Medium. The earlier lift traversal predates these combat bindings.
   Normal acquisition from officer 208 and survival through the lower
   encounter remain open. In a subsequent Release run, Kyle entered the
   mine-placement trigger by diagnostic placement, then walked through
