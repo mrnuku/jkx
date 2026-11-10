@@ -11623,9 +11623,19 @@ void idPlayer::Think( void ) {
 		usercmd.rightmove = 0;
 		usercmd.upmove = 0;
 	}
-	
-	// zooming
-	bool zoom = (usercmd.buttons & BUTTON_ZOOM) && CanZoom();
+
+
+	// Disruptor zoom is toggled independently of its primary charge button.
+	const bool disruptorZoom = IsJK2ForceWorld( ) && weapon != NULL && weapon->spawnArgs.GetBool( "jkx_disruptor" );
+	if ( disruptorZoom && ( usercmd.buttons & BUTTON_ZOOM ) != 0 && ( oldButtons & BUTTON_ZOOM ) == 0 ) {
+		spawnArgs.SetBool( "jkx_disruptor_zoom", !spawnArgs.GetBool( "jkx_disruptor_zoom" ) );
+	}
+	if ( !disruptorZoom || health <= 0 || gameLocal.inCinematic || GuiActive( ) ) {
+		spawnArgs.SetBool( "jkx_disruptor_zoom", false );
+	}
+	const bool requestedZoom =
+		disruptorZoom ? spawnArgs.GetBool( "jkx_disruptor_zoom" ) : ( usercmd.buttons & BUTTON_ZOOM ) != 0;
+	bool zoom = requestedZoom && CanZoom( );
 	if ( zoom != zoomed ) {
 		if ( zoom ) {
 			ProcessEvent ( &EV_Player_ZoomIn );
