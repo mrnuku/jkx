@@ -1872,8 +1872,12 @@ and a packed source-grid writer remain open.
   A Release fixture reported idle, crouch, run and both firing poses
   and submitted the Kyle body and E-11 world models. The fixture
   expected walk but its run setting selected the retail run clip.
-  Campaign selection, pitch compensation, visual shadow comparison,
-  and same-build save restoration remain open.
+  The campaign driver requests `jk2-player-kyle` for both maps, and
+  the converter verifies that the compiled Base destination uses the
+  same player definition as Post. The older explicit Bryar and Bryar/E-11
+  conversion options remain available. The full retail Kyle refresh,
+  pitch compensation, shadow comparison and same-build save
+  restoration remain open.
   The JK2 reticle projects the nominal weapon ray through the rendered
   camera view. An isolated Release run verified distinct hit depths and
   screen positions, then hid the reticle through its off setting. The

@@ -1027,8 +1027,7 @@ struct campaignRunners_t {
 	idList<mapScriptRunner_t> entries;
 	idFile_Memory			  script;
 	idList<icarusSoundEntry_t> sounds;
-	bool					   playerBryar = false;
-	bool					   playerE11   = false;
+	const char				  *playerDefinition = NULL;
 };
 
 static bool ResolveIcarusSound( const assetSet_t &assets, const char *sample, assetReference_t &reference );
@@ -1281,7 +1280,7 @@ static bool HasCompiledAreaGeometry( const idList<procAreaBounds_t> &bounds ) {
 }
 
 static bool ResolveKejimBaseDestination( assetSet_t &assets, const char *stem, const bspSettings_t &limits,
-										 uint64_t &work, idStr &nextMap, bool playerBryar, bool playerE11 ) {
+										 uint64_t &work, idStr &nextMap, const char *playerDefinition ) {
 	if ( !idGameDirPolicy::IsPortableSegment( stem ) || strchr( stem, '.' ) != NULL || strlen( stem ) > 100 ) {
 		return false;
 	}
@@ -1333,8 +1332,8 @@ static bool ResolveKejimBaseDestination( assetSet_t &assets, const char *stem, c
 		if ( length <= 0 || length > 128 * 1024 * 1024 || uint64_t( length ) > limits.memoryLimit / 4 ||
 			 !map.Parse( path.c_str( ), true, false, false ) || map.GetNumEntities( ) <= 0 ||
 			 idStr::Icmp( map.GetEntity( 0 )->epairs.GetString( "jkx_title" ), "jk2" ) != 0 ||
-			 ( playerBryar && idStr::Icmp( map.GetEntity( 0 )->epairs.GetString( "player" ),
-										   playerE11 ? "jkx_player_bryar_e11" : "jkx_player_bryar" ) != 0 ) ) {
+			 ( playerDefinition != NULL &&
+			   idStr::Icmp( map.GetEntity( 0 )->epairs.GetString( "player" ), playerDefinition ) != 0 ) ) {
 			return false;
 		}
 		crc = map.GetGeometryCRC( );
@@ -5481,8 +5480,8 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 		}
 		idStr nextMap;
 		if ( !IsKejimPostExit( entities ) || !haveExitTrigger || runners.entries.Num( ) >= RUNNER_LIMIT ||
-			 !ResolveKejimBaseDestination( assets, baseExitStem, settings.limits, work, nextMap, runners.playerBryar,
-										   runners.playerE11 ) ) {
+			 !ResolveKejimBaseDestination( assets, baseExitStem, settings.limits, work, nextMap,
+										   runners.playerDefinition ) ) {
 			common->Warning( "q3Convert: rejected the authored Post exit or unverified converted Base destination" );
 			return false;
 		}
@@ -5746,14 +5745,13 @@ static bool ExportMap( const bspView_t &bsp, const unsigned char *sourceBytes, i
 	outputs[ 3 ] = idStr( "models/" ) + base + ".lwo";
 	outputs[ 4 ] = idStr( "maps/" ) + base + ".script";
 	if ( campaign != NULL ) {
-		if ( campaign->playerBryar &&
+		if ( campaign->playerDefinition != NULL &&
 			 strcmp( sourceHash, "fc08f6e381a374b6df84a6613392b93b5c944dafb75accce9b0d09fd5a023ee6" ) != 0 &&
 			 strcmp( sourceHash, "7758dd300182c96fc99bba3aa65ef2fba48daacf77d10a66af3c98429725fa48" ) != 0 ) {
-			common->Warning( "q3Convert: player Bryar opt-in requires a pinned retail Kejim BSP" );
+			common->Warning( "q3Convert: JK2 player selection requires a pinned retail Kejim BSP" );
 			return false;
 		}
-		settings.jk2PlayerBryar	   = campaign->playerBryar;
-		settings.jk2PlayerE11	   = campaign->playerE11;
+		settings.jk2PlayerDefinition = campaign->playerDefinition;
 		settings.jk2Campaign	   = true;
 		settings.campaignModelStem = stem;
 		settings.scriptRunners	   = campaign->entries.Ptr( );
@@ -6586,10 +6584,17 @@ static void ExportLitScene( const bspView_t &bsp, const unsigned char *bytes, in
 							const char *baseExitStem, bool trimWorldTriangles, const idList<char> *refreshMap = NULL,
 							bool allowKejimRamp = false, const char *refreshInputBase = NULL,
 							const idMapFile *staticOccluderMap = NULL, uint64_t staticMapBytes = 0,
-							const mapScriptRunner_t *refreshRamp = NULL, bool playerBryar = false,
-							bool playerE11 = false ) {
-	if ( ( playerBryar && !HasPlayerBryarSceneBundle( ) ) || ( playerE11 && !HasPlayerE11SceneBundle( ) ) ) {
-		return;
+							const mapScriptRunner_t *refreshRamp = NULL, const char *playerDefinition = NULL ) {
+	if ( playerDefinition != NULL ) {
+		const bool bryarOnly = idStr::Cmp( playerDefinition, "jkx_player_bryar" ) == 0;
+		if ( !HasPlayerBryarSceneBundle( ) || ( !bryarOnly && !HasPlayerE11SceneBundle( ) ) ) {
+			return;
+		}
+		if ( idStr::Cmp( playerDefinition, "jkx_player_kyle" ) == 0 &&
+			 fileSystem->ReadFile( "def/jkx_kyle_presentation.def", NULL ) <= 0 ) {
+			common->Warning( "q3Convert: run jk2-kyle-presentation before selecting Kyle" );
+			return;
+		}
 	}
 	bspModel_t model;
 	if ( !bsp.ReadModel( modelIndex, model ) ) {
@@ -6731,8 +6736,7 @@ static void ExportLitScene( const bspView_t &bsp, const unsigned char *bytes, in
 			return;
 		}
 		if ( emitRunners ) {
-			campaign.playerBryar = playerBryar;
-			campaign.playerE11	 = playerE11;
+			campaign.playerDefinition = playerDefinition;
 			if ( assets.MemoryBytes( ) >= limits.memoryLimit ||
 				 !PrepareCampaignRunners( bsp, assets,
 										  limits.memoryLimit - assets.MemoryBytes( ) + uint64_t( bsp.FileBytes( ) ),
@@ -12584,11 +12588,18 @@ void Convert_f( const idCmdArgs &args ) {
 	const bool baseExit =
 		scene && triangleArgc >= 8 && idStr::Icmp( args.Argv( triangleArgc - 2 ), "jk2-next-base" ) == 0;
 	const int  playerArgc = baseExit ? triangleArgc - 2 : triangleArgc;
-	const bool playerE11 =
-		scene && playerArgc >= 8 && idStr::Icmp( args.Argv( playerArgc - 1 ), "jk2-player-e11" ) == 0;
-	const bool playerBryar = playerE11 || ( scene && playerArgc >= 8 &&
-											idStr::Icmp( args.Argv( playerArgc - 1 ), "jk2-player-bryar" ) == 0 );
-	const int  optionArgc = playerArgc - int( playerBryar );
+	const char *playerDefinition = NULL;
+	if ( scene && playerArgc >= 8 ) {
+		const char *option = args.Argv( playerArgc - 1 );
+		if ( idStr::Icmp( option, "jk2-player-kyle" ) == 0 ) {
+			playerDefinition = "jkx_player_kyle";
+		} else if ( idStr::Icmp( option, "jk2-player-e11" ) == 0 ) {
+			playerDefinition = "jkx_player_bryar_e11";
+		} else if ( idStr::Icmp( option, "jk2-player-bryar" ) == 0 ) {
+			playerDefinition = "jkx_player_bryar";
+		}
+	}
+	const int  optionArgc = playerArgc - int( playerDefinition != NULL );
 	const bool areaTrim =
 		scene && optionArgc >= 9 && idStr::Icmp( args.Argv( optionArgc - 3 ), "trim-area-sides" ) == 0;
 	const int  areaArgc	   = areaTrim ? optionArgc - 3 : optionArgc;
@@ -12610,7 +12621,7 @@ void Convert_f( const idCmdArgs &args ) {
 	const bool trimPoints = trimBoth || ( trimOption && idStr::Icmp( args.Argv( 6 ), "trim-points" ) == 0 );
 	const bool trimSpots	= trimBoth || ( trimOption && idStr::Icmp( args.Argv( 6 ), "trim-spots" ) == 0 );
 	const bool validArgs =
-		( ( !baseExit && !playerBryar ) || emitRunners ) && ( !sceneStaticModels || trimWorldTriangles ) &&
+		( ( !baseExit && playerDefinition == NULL ) || emitRunners ) && ( !sceneStaticModels || trimWorldTriangles ) &&
 		( !trimWorldTriangles || trimPoints || trimSpots || areaTrim ) &&
 		( trimPoints || trimSpots || ( ( modelOnly || collision || scene || extract ) && argc == 5 ) ||
 		  ( scene && ( sceneArgc == 6 || ( sceneArgc == 7 && emitSurfaces ) ) ) || ( lightsInfo && argc == 3 ) ||
@@ -12628,7 +12639,8 @@ void Convert_f( const idCmdArgs &args ) {
 			"q3Convert scene <OS BSP path> <model index> <output stem> <retail base directory> "
 			"[trim-points|trim-spots|trim-lights <spacing> <reference depth>] [surface-lights] "
 			"[group-points] [bake-only-points] [jk2-runners] [inline-world|static-world] [trim-area-sides <OS PROC "
-			"path> <map geometry CRC>] [jk2-player-bryar|jk2-player-e11] [jk2-next-base <converted Base stem>] "
+			"path> <map geometry CRC>] [jk2-player-bryar|jk2-player-e11|jk2-player-kyle] [jk2-next-base <converted "
+			"Base stem>] "
 			"[trim-world-triangles "
 			"[trim-static-models <reference map stem>]]\n" );
 		common->Printf(
@@ -12922,7 +12934,7 @@ void Convert_f( const idCmdArgs &args ) {
 							trimSpots ? &trim : NULL, emitSurfaces, groupPoints, emitRunners,
 							areaTrim ? args.Argv( optionArgc - 2 ) : NULL, projectorMapCRC, inlineWorld, bakeOnlyPoints,
 							baseExit ? args.Argv( triangleArgc - 1 ) : NULL, trimWorldTriangles, NULL, false, NULL,
-							sceneStaticModels ? &staticMap : NULL, staticMapBytes, NULL, playerBryar, playerE11 );
+							sceneStaticModels ? &staticMap : NULL, staticMapBytes, NULL, playerDefinition );
 			return;
 		}
 		ExportMap( bsp, bytes.Ptr( ), model, args.Argv( 4 ), scene );
