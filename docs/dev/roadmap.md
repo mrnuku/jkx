@@ -3471,6 +3471,14 @@ and a packed source-grid writer remain open.
   light `q3_light_466` submitted 64 interactions and `q3_light_582`
   submitted 4,817 shadow triangles, the respective peaks at that view.
   Rotation with frozen game time remains a separate check.
+  In an interactive JKX profile, `exec jkx_lighting.cfg` installs the
+  reference lighting keys. F1, F2 and F5 toggle the three light groups.
+  F3 and F4 cycle light counts and volumes. F7 cycles the documented
+  debug HUD pages, F8 records the view and screenshot, and F10 toggles
+  portals. This is an opt-in binding change for the active profile. The
+  Release direct-run config loaded in JKX gameplay, and the console
+  reported all eight expected bindings. The install plan places it in
+  the JKX mod directory.
   See [retained-light evidence](q3-converter-retained-lights.md).
   Stage-less authored sky cubes now export through bounded JPEG/TGA decoding to
   native Q4 camera cubemaps, with face provenance and explicit fallback/failure
