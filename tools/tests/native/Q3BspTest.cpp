@@ -996,6 +996,7 @@ static void TestBaseCoolantHurt( ) {
 	crystalGuard.origin[ 2 ]			  = -168;
 	memcpy( crystalGuard.targetName, "crystal_enemies", sizeof( "crystal_enemies" ) );
 	memcpy( crystalGuard.actorSpawnDef, "jkx_stormtrooper", sizeof( "jkx_stormtrooper" ) );
+	memcpy( crystalGuard.actorAngerFunction, "jkx_icarus_test_anger", sizeof( "jkx_icarus_test_anger" ) );
 	settings.scriptRunners = &crystalGuard;
 	testFile_t crystalGuardOutput;
 	Check( WriteCollisionMap( bsp, 0, crystalGuardOutput, settings, report ), "Base crystal guard export failed" );
@@ -1005,7 +1006,9 @@ static void TestBaseCoolantHurt( ) {
 				   "\"classname\" \"jkx_combat_actor_spawner\"\n\"name\" \"q3_combat_actor_spawner_190\"" ) != NULL &&
 			   strstr( crystalGuardMap,
 					   "\"jkx_source_targetname\" \"crystal_enemies\"\n\"jkx_spawn_excluded_skills\" \"2\"" ) != NULL &&
-			   strstr( crystalGuardMap, "\"def_jkx_spawn_actor\" \"jkx_stormtrooper\"\n\"angle\" \"360\"" ) != NULL &&
+			   strstr( crystalGuardMap,
+					   "\"def_jkx_spawn_actor\" \"jkx_stormtrooper\"\n"
+					   "\"jkx_anger_function\" \"jkx_icarus_test_anger\"\n\"angle\" \"360\"" ) != NULL &&
 			   strstr( crystalGuardMap,
 					   "\"jkx_source_origin\" \"-4284 -1076 -168\"\n\"origin\" \"-4284 -1076 -192\"" ) != NULL &&
 			   strstr( crystalGuardMap, "\"jkx_spawn_actor_alias\"" ) == NULL,

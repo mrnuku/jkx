@@ -1522,7 +1522,7 @@ static bool BindEncounterActorScript( assetSet_t &assets, const char *path, cons
 	translated.Clear( false );
 	if ( !assets.Find( path, reference ) || !assets.Read( reference, bytes, 1024u ) ||
 		 !view.Open( bytes.Ptr( ), bytes.Num( ) ) || !WriteIcarusScript( view, stem, &translated, result ) ) {
-		common->Warning( "q3Convert: cannot translate Base encounter actor script '%s' (opcode %u at byte %d)", path,
+		common->Warning( "q3Convert: cannot translate encounter actor script '%s' (opcode %u at byte %d)", path,
 						 result.opcode, result.offset );
 		return false;
 	}
@@ -1606,6 +1606,7 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 		"base_catwalk_crouch",	  "base_catwalk_stand",		   "base_catwalk_attack" };
 	const int standNoFleeScript = 5;
 	const int attackKyleScript = 6;
+	bool	  warehouseAngerBound = false;
 	for ( int index = 0; index < entities.Count( ); ++index ) {
 		const uint64_t lookup = uint64_t( entities.Entity( index )->pairCount ) * 10 + 1;
 		if ( lookup > work ) {
@@ -1721,6 +1722,9 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 								( podOfficer || ( stormtrooper && ( index == 219 || index == 223 || index == 1015 ) ) );
 		const bool elevatorGuard = stormtrooper && pointName != NULL && ( index == 1037 || index == 1038 ) &&
 								   entities.Equal( *pointName, "evelator_enemies" );
+		const bool warehouseGuard = stormtrooper && pointName != NULL &&
+									( index == 325 || index == 814 || index == 815 ) &&
+									entities.Equal( *pointName, "spawn_warehouse_troop" );
 		const bool coolantTrooper =
 			stormtrooper && pointName != NULL && entities.Equal( *pointName, "coolant_enemies" );
 		const bool			  coolantGuard = coolantTrooper && ( index == 1008 || index == 1009 );
@@ -1784,7 +1788,7 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 			 !cockpitKyle && !cinematic2Actor && !cinematic3Actor && !shuttleGuard && additionalKey == 0 &&
 			 !sourceGlass && !location && !baseTripMine && !baseAmbushGuard && !crystalGuard && !cutterGuard &&
 			 !sentry && !fieldRunner && !turretRunner && !podGuard && !coolantGuard && !catwalkGuard &&
-			 !elevatorGuard && !labMiner && !coolantHurt && !generatorHurt && !baseSecurityPanel &&
+			 !elevatorGuard && !warehouseGuard && !labMiner && !coolantHurt && !generatorHurt && !baseSecurityPanel &&
 			 !baseSecurityOfficer && !emplaced && !ceilingTurret && !refTag && !cameraTrackCorner && !lookPoint &&
 			 !cockpitSpeaker && cinematicAudio == NULL && !sourceBeam && !smallShield && !largeShield && !bacta &&
 			 !coolantSteam && !tubeBurst && tubeStage == 0 && beamTrain == NULL && !mouseSpawner && !scriptedMover &&
@@ -2170,11 +2174,37 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 			continue;
 		}
 		if ( shuttleGuard || baseAmbushGuard || crystalGuard || cutterGuard || fieldRunner || turretRunner ||
-			 podGuard || coolantGuard || catwalkGuard || elevatorGuard || labMiner ) {
+			 podGuard || coolantGuard || catwalkGuard || elevatorGuard || warehouseGuard || labMiner ) {
 			if ( !checkedGuardAssets ) {
 				haveGuardAssets	   = fileSystem->ReadFile( "def/jkx_shuttle_guards.def", NULL ) > 0 &&
 									 fileSystem->ReadFile( "models/q3convert/jkx_stormtrooper.md5mesh", NULL ) > 0;
 				checkedGuardAssets = true;
+			}
+			if ( warehouseGuard ) {
+				const entityString_t *anger	   = entities.Find( index, "angerscript" );
+				const bool			  scripted = index != 325;
+				if ( !haveGuardAssets || flags != 0 || runner.wait != 0 || runner.delay != 0 || count != 1 ||
+					 callback[ 0 ] != '\0' || entities.Find( index, "origin" ) == NULL ||
+					 entities.Entity( index )->pairCount != 5 ||
+					 ( scripted ? anger == NULL || !entities.Equal( *anger, "kejim_post/run_anger_warehouse" )
+								: anger != NULL ) ||
+					 !entities.Scalar( index, "angle", runner.actorYaw, found ) || !found ) {
+					common->Warning( "q3Convert: deferred Post warehouse guard %d (source contract or assets)", index );
+					continue;
+				}
+				if ( scripted ) {
+					if ( !BindEncounterActorScript( assets, "scripts/kejim_post/run_anger_warehouse.ibi",
+													"post_warehouse_anger", warehouseAngerBound, bytes, translated,
+													work, runners ) ) {
+						return false;
+					}
+					idStr::Copynz( runner.actorAngerFunction, "jkx_icarus_post_warehouse_anger",
+								   sizeof( runner.actorAngerFunction ) );
+				}
+				idStr::Copynz( runner.actorSpawnDef, "jkx_stormtrooper", sizeof( runner.actorSpawnDef ) );
+				runner.actorSpawnCombat = true;
+				runners.entries.Append( runner );
+				continue;
 			}
 			if ( fieldRunner || turretRunner || catwalkGuard ) {
 				int				  spawnIndex = index == 218 ? 0 : 1;
