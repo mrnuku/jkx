@@ -55,6 +55,7 @@ PHASES = {
         ("jk2-e11-view", "def/jkx_e11_view.def"),
         ("jk2-player-e11", "def/jkx_e11_player.def"),
         ("jk2-reticles", "def/jkx_crosshairs.def"),
+        ("jk2-force-lightning", "materials/q3convert/jkx_force_lightning.mtr"),
     ),
     "score": (
         ("jk2-score", "def/jkx_kejim_score.def"),

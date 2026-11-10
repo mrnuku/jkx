@@ -1460,6 +1460,7 @@ idPlayer::idPlayer
 ==============
 */
 idPlayer::idPlayer() {
+	jk2ForceLightningHandle = -1;
 	vrButtonCrouch = false;
 	vrVehicleDeltaYaw = 0.0f;
 	vrVehicleYaw = 0.0f;
@@ -1963,6 +1964,7 @@ idPlayer::Init
 ==============
 */
 void idPlayer::Init( void ) {
+	FreeJK2ForceLightning( );
 	const char			*value;
 	
 	noclip					= false;
@@ -2603,6 +2605,7 @@ Release any resources used by the player.
 ==============
 */
 idPlayer::~idPlayer() {
+	FreeJK2ForceLightning( );
 	FreeWeaponWheelGui();
 	FreeStatusBar();
 	if( gameLocal.mpGame.GetGameState() ) {
@@ -11492,6 +11495,7 @@ void idPlayer::Think( void ) {
 
  	// Dont do any thinking if we are in modview
 	if ( gameEdit->PlayPlayback() ) {
+		FreeJK2ForceLightning( );
 		// calculate the exact bobbed view position, which is used to
 		// position the view weapon, among other things
 		CalculateFirstPersonView();
@@ -11544,6 +11548,7 @@ void idPlayer::Think( void ) {
 	aasSensor->Update();
 
 	if ( gameLocal.inCinematic && gameLocal.skipCinematic ) {
+		FreeJK2ForceLightning( );
 		// Keep the cinematic camera timeline advancing during skip without building
 		// a full player render view every fast-forwarded frame.
 		renderView_t skipView;
@@ -11608,6 +11613,7 @@ void idPlayer::Think( void ) {
 		if ( mounted != NULL && mounted->IsType( rvJKXEmplaced::Type ) && IsJK2ForceWorld( ) ) {
 			UpdateViewAngles( );
 		}
+		FreeJK2ForceLightning( );
 		UpdateVRVehicleFrame();
 		vehicleController.SetInput ( usercmd, viewAngles );
 				
@@ -11820,6 +11826,7 @@ void idPlayer::Think( void ) {
  	if ( !g_stopTime.GetBool() ) {
 		UpdateAnimation();
 		UpdateMultiplayerVisibilityEffects( headRenderEnt );
+		PresentJK2ForceLightning( );
 
 		Present();
 
@@ -14907,6 +14914,79 @@ void idPlayer::UpdateJK2ForceLightning( ) {
 										  : 0 );
 		target->Damage( this, this, direction, "jkx_damage_force_lightning", float( damage ), INVALID_JOINT );
 		++hit;
+	}
+}
+
+void idPlayer::FreeJK2ForceLightning( ) {
+	if ( jk2ForceLightningHandle != -1 ) {
+		gameRenderWorld->FreeEntityDef( jk2ForceLightningHandle );
+		jk2ForceLightningHandle = -1;
+	}
+}
+
+void idPlayer::PresentJK2ForceLightning( ) {
+	if ( !IsJK2ForceWorld( ) || !CanUseJK2Force( this ) ||
+		 gameLocal.time >= spawnArgs.GetInt( "jkx_force_lightning_until" ) ) {
+		FreeJK2ForceLightning( );
+		return;
+	}
+	const idMaterial *material = declManager->FindMaterial( "jkx/force/lightning", false );
+	if ( material == NULL || material->TestMaterialFlag( MF_DEFAULTED ) ) {
+		FreeJK2ForceLightning( );
+		return;
+	}
+
+	const idVec3 eye	 = GetEyePosition( );
+	const idMat3 aimAxis = viewAngles.ToMat3( );
+	const float	 range	 = spawnArgs.GetInt( "jkx_force_lightning_level" ) >= 3 ? 512.0f : 2048.0f;
+	trace_t		 aim;
+	gameLocal.TracePoint( this, aim, eye, eye + aimAxis[ 0 ] * range, MASK_SHOT_BOUNDINGBOX, this );
+
+	idVec3 start = eye + aimAxis[ 0 ] * 8.0f - aimAxis[ 1 ] * 12.0f - aimAxis[ 2 ] * 12.0f;
+	if ( pm_thirdPerson.GetBool( ) || pm_modelView.GetInteger( ) == 1 ) {
+		const jointHandle_t wrist = animator.GetJointHandle( "lhand" );
+		if ( wrist != INVALID_JOINT ) {
+			idVec3 wristOrigin;
+			idMat3 wristAxis;
+			if ( GetJointWorldTransform( wrist, gameLocal.time, wristOrigin, wristAxis ) ) {
+				start = wristOrigin;
+			}
+		}
+	}
+	// The visual offset must not put the emitter or its arc through a wall.
+	trace_t offset;
+	gameLocal.TracePoint( this, offset, eye, start, MASK_SHOT_BOUNDINGBOX, this );
+	start = offset.endpos;
+	trace_t arc;
+	gameLocal.TracePoint( this, arc, start, aim.endpos, MASK_SHOT_BOUNDINGBOX, this );
+	if ( ( arc.endpos - start ).LengthSqr( ) < 1.0f ) {
+		FreeJK2ForceLightning( );
+		return;
+	}
+
+	renderEntity_t beam;
+	memset( &beam, 0, sizeof( beam ) );
+	beam.entityNum	  = entityNumber;
+	beam.origin		  = start;
+	beam.axis		  = mat3_identity;
+	beam.hModel		  = renderModelManager->FindModel( "_beam" );
+	beam.customShader = material;
+	beam.noShadow	  = true;
+	beam.noSelfShadow = true;
+	beam.bounds		  = idBounds( vec3_origin );
+	beam.bounds.AddPoint( arc.endpos - start );
+	beam.bounds.ExpandSelf( 8.0f );
+	for ( int component = 0; component < 4; ++component ) {
+		beam.shaderParms[ component ] = 1.0f;
+	}
+	for ( int axis = 0; axis < 3; ++axis ) {
+		beam.shaderParms[ SHADERPARM_BEAM_END_X + axis ] = arc.endpos[ axis ];
+	}
+	beam.shaderParms[ SHADERPARM_BEAM_WIDTH ] = 6.0f;
+	if ( jk2ForceLightningHandle == -1 ) {
+		jk2ForceLightningHandle = gameRenderWorld->AddEntityDef( &beam );
+	} else {
+		gameRenderWorld->UpdateEntityDef( jk2ForceLightningHandle, &beam );
 	}
 }
 

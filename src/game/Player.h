@@ -1298,6 +1298,9 @@ private:
 	void UseJK2MindTrick( );
 	void ClearJK2MindTrick( );
 	void UpdateJK2ForceLightning( );
+	void PresentJK2ForceLightning( );
+	void FreeJK2ForceLightning( );
+	qhandle_t jk2ForceLightningHandle;
 	void StopJK2ForceGrip( );
 	void Event_JKXSetActor( const char *field, float value );
 	void Event_JKXGetArmor( );
