@@ -1226,16 +1226,18 @@ static bool FormatObjective( const icarusView_t &script, const icarusInstruction
 	}
 	const bool hide = AsciiEqual( field, "set_objective_hide" );
 	const bool show = AsciiEqual( field, "set_objective_show" );
-	if ( !hide && !show && !AsciiEqual( field, "set_objective_succeeded" ) ) {
+	const bool fail = AsciiEqual( field, "set_missionfailed" );
+	if ( !hide && !show && !fail && !AsciiEqual( field, "set_objective_succeeded" ) ) {
 		return false;
 	}
 	icarusMember_t objective;
 	if ( !script.ReadMember( instruction, 1, objective ) || !ScriptText( objective.Text( ) ) ||
-		 objective.Text( )[ 0 ] == '\0' ) {
+		 objective.Text( )[ 0 ] == '\0' || ( fail && !AsciiEqual( objective.Text( ), "missionfailed_jan" ) ) ) {
 		return false;
 	}
+	const int action = fail ? 3 : ( hide ? 0 : ( show ? 1 : 2 ) );
 	idStr::snPrintf( line, sizeof( line ), "\tif ( !owner.jkxObjective( \"%s\", %d ) ) { return%s; }\n",
-					 objective.Text( ), hide ? 0 : ( show ? 1 : 2 ), taskBody ? " 0" : "" );
+					 objective.Text( ), action, taskBody ? " 0" : "" );
 	return true;
 }
 
