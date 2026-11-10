@@ -8152,6 +8152,124 @@ static void ExportJK2BaseSecurity( const char *base ) {
 	common->Warning( "q3Convert: JK2 Base security bundle failed; incomplete owned outputs removed" );
 }
 
+static void ExportJK2DefaultImperial( const char *base ) {
+	const idStr		  descriptor  = "def/jkx_default_imperial.def";
+	const idStr		  soundDecl	  = "sound/jkx_default_imperial.sndshd";
+	const idStr		  soundOutput = "sound/q3convert/jkx_bryar_primary.wav";
+	const char *const required[]  = { "models/q3convert/jkx_cinematic2_imperial.md5mesh",
+									  "models/q3convert/jkx_base_security_officer_walk.md5anim",
+									  "models/q3convert/jkx_base_security_officer_run.md5anim",
+									  "models/q3convert/jkx_base_security_officer_pain.md5anim",
+									  "models/q3convert/jkx_base_security_officer_death1.md5anim",
+									  "models/q3convert/jkx_base_security_officer_death2.md5anim",
+									  "models/q3convert/jkx_base_security_officer_death3.md5anim" };
+	for ( const char *path : required ) {
+		if ( fileSystem->ReadFile( path, NULL ) <= 0 ) {
+			common->Warning(
+				"q3Convert: default Imperial requires '%s'; export cinematic2 actors and Base security first", path );
+			return;
+		}
+	}
+	if ( fileSystem->ReadFile( descriptor, NULL ) >= 0 || fileSystem->ReadFile( descriptor + ".pending", NULL ) >= 0 ||
+		 fileSystem->ReadFile( soundDecl, NULL ) >= 0 || fileSystem->ReadFile( soundDecl + ".pending", NULL ) >= 0 ||
+		 fileSystem->ReadFile( soundOutput, NULL ) >= 0 ||
+		 fileSystem->ReadFile( soundOutput + ".pending", NULL ) >= 0 ) {
+		common->Warning( "q3Convert: default Imperial bundle outputs already exist" );
+		return;
+	}
+
+	// The cinematic2 Imperial mesh uses retail model_default.skin and omits l_arm_key.
+	const char			*mesh	  = "models/players/imperial/model.glm";
+	const char			*skeleton = "models/players/_humanoid/_humanoid.gla";
+	idList<idStr>		 owned;
+	skeletalAttachment_t hand = { "*r_hand", idStr( ), vec3_origin, ang_zero };
+	ExportSkeletal( base, mesh, skeleton, "jkx_default_imperial_attack", NULL, "BOTH_ATTACK2", NULL, 0.0f, false,
+					&owned, &hand );
+	bool success = owned.Num( ) != 0 && hand.joint.Length( ) != 0;
+	if ( success ) {
+		const int count = owned.Num( );
+		ExportSkeletal( base, mesh, skeleton, "jkx_default_imperial_idle", NULL, "TORSO_WEAPONIDLE2", NULL, 0.0f, false,
+						&owned );
+		success = owned.Num( ) > count;
+	}
+	if ( success ) {
+		const int count = owned.Num( );
+		ExportSkeletal( base, "models/weapons2/briar_pistol/briar_pistol_w.glm", "*default", "jkx_bryar_world", NULL,
+						NULL, "-", 0.0f, false, &owned );
+		success = owned.Num( ) > count;
+	}
+	if ( success ) {
+		assetSet_t		 assets;
+		assetReference_t reference;
+		uint64_t		 outputBudget = 1024u * 1024u;
+		uint64_t		 workBudget	  = bspSettings_t( ).maximumReferences;
+		success = OpenSources( base, assets ) &&
+				  ResolveIcarusSound( assets, "sound/weapons/bryar/fire.mp3", reference ) &&
+				  ExportResolvedSound( assets, reference, soundOutput, 1024u * 1024u, &outputBudget, &workBudget );
+		if ( success ) {
+			owned.Append( soundOutput );
+		}
+	}
+	if ( success ) {
+		const char sound[] = "jkx_bryar_primary\n{\nsound/q3convert/jkx_bryar_primary.wav\n}\n";
+		success			   = PublishGeneratedFile( soundDecl, sound, sizeof( sound ) - 1 );
+		if ( success ) {
+			owned.Append( soundDecl );
+		}
+	}
+	if ( success ) {
+		idStr definition =
+			"model jkx_default_imperial_model\n{\nmesh models/q3convert/jkx_cinematic2_imperial.md5mesh\n"
+			"channel torso ( *lower_lumbar )\nchannel legs ( *jkx_origin -*lower_lumbar )\n"
+			"anim idle models/q3convert/jkx_default_imperial_idle.md5anim\n"
+			"anim walk models/q3convert/jkx_base_security_officer_walk.md5anim\n"
+			"anim run models/q3convert/jkx_base_security_officer_run.md5anim\n"
+			"anim pain models/q3convert/jkx_base_security_officer_pain.md5anim\n"
+			"anim death1 models/q3convert/jkx_base_security_officer_death1.md5anim\n"
+			"anim death2 models/q3convert/jkx_base_security_officer_death2.md5anim\n"
+			"anim death3 models/q3convert/jkx_base_security_officer_death3.md5anim\n"
+			"anim ranged_attack models/q3convert/jkx_default_imperial_attack.md5anim\n"
+			"{\nframe 2 sound_weapon jkx_bryar_primary\nframe 2 ai_attack bryar rhand\n}\n}\n"
+			"entityDef jkx_default_imperial\n{\n\"spawnclass\" \"idAI\"\n"
+			"\"model\" \"jkx_default_imperial_model\"\n\"health\" \"20\"\n\"team\" \"1\"\n"
+			"\"use_aas\" \"aas32\"\n\"mins\" \"-16 -16 0\"\n\"maxs\" \"16 16 64\"\n"
+			"\"action_rangedAttack\" \"1\"\n\"action_rangedAttack_anim\" \"ranged_attack\"\n"
+			"\"action_rangedAttack_rate\" \"0.4\"\n\"action_rangedAttack_overrideLegs\" \"0\"\n"
+			"\"def_attack_bryar\" \"jkx_bryar_imperial_projectile\"\n\"attack_bryar_accuracy\" \"0.75\"\n"
+			"\"painThreshold\" \"1\"\n\"def_attach_bryar\" \"jkx_bryar_held\"\n"
+			"\"jkx_death_anim\" \"death\"\n\"removeDelay\" \"-1\"\n}\n"
+			"model jkx_bryar_world_model\n{\nmesh models/q3convert/jkx_bryar_world.md5mesh\n}\n"
+			"entityDef jkx_bryar_held\n{\n\"spawnclass\" \"idAnimatedEntity\"\n\"model\" \"jkx_bryar_world_model\"\n"
+			"\"noclipmodel\" \"1\"\n\"remove\" \"1\"\n\"jkx_weapon_attachment\" \"1\"\n";
+		definition +=
+			va( "\"joint\" \"%s\"\n\"joint_local_offset\" \"%.9g %.9g %.9g\"\n\"angles\" \"%.9g %.9g %.9g\"\n}\n",
+				hand.joint.c_str( ), double( hand.offset.x ), double( hand.offset.y ), double( hand.offset.z ),
+				double( hand.angles.pitch ), double( hand.angles.yaw ), double( hand.angles.roll ) );
+		definition +=
+			"entityDef jkx_bryar_imperial_projectile\n{\n\"inherit\" \"projectile_blaster\"\n"
+			"\"def_damage\" \"jkx_damage_bryar_imperial\"\n\"velocity\" \"1800 0 0\"\n\"fuse\" \"10\"\n\"snd_fly\" "
+			"\"\"\n\"snd_tracer\" \"\"\n"
+			"\"jkx_shield_reflectable\" \"1\"\n\"jkx_death_only_player_impulse\" \"1\"\n"
+			"\"mins\" \"-1 -1 -1\"\n\"maxs\" \"1 1 1\"\n\"impact_gib\" \"0\"\n\"push\" \"300\"\n}\n"
+			"entityDef jkx_damage_bryar_imperial\n{\n\"inherit\" \"damage_blaster\"\n"
+			"\"damage\" \"14\"\n\"knockback\" \"0\"\n\"noDifficultyScale\" \"1\"\n\"noDynamicProtection\" \"1\"\n}\n";
+		success = PublishGeneratedFile( descriptor, definition.c_str( ), definition.Length( ) );
+		if ( success ) {
+			owned.Append( descriptor );
+			success = DeclManager_RegisterFile( soundDecl, DECL_SOUND ) &&
+					  DeclManager_RegisterFile( descriptor, DECL_ENTITYDEF );
+		}
+	}
+	if ( success ) {
+		common->Printf( "q3Convert: exported default JK2 Imperial and Bryar pistol assets\n" );
+		return;
+	}
+	for ( int i = 0; i < owned.Num( ); ++i ) {
+		fileSystem->RemoveFileChecked( owned[ i ] );
+	}
+	common->Warning( "q3Convert: default JK2 Imperial export failed; incomplete owned outputs removed" );
+}
+
 static void ExportJK2PostBooth( ) {
 	const idStr output = "def/jkx_post_booth.def";
 	if ( fileSystem->ReadFile( "def/jkx_base_security.def", NULL ) <= 0 ||
@@ -9490,6 +9608,10 @@ void Convert_f( const idCmdArgs &args ) {
 		ExportJK2BaseSecurity( args.Argv( 2 ) );
 		return;
 	}
+	if ( args.Argc( ) == 3 && idStr::Icmp( args.Argv( 1 ), "jk2-default-imperial" ) == 0 ) {
+		ExportJK2DefaultImperial( args.Argv( 2 ) );
+		return;
+	}
 	if ( args.Argc( ) == 2 && idStr::Icmp( args.Argv( 1 ), "jk2-post-booth" ) == 0 ) {
 		ExportJK2PostBooth( );
 		return;
@@ -9728,6 +9850,7 @@ void Convert_f( const idCmdArgs &args ) {
 		common->Printf( "q3Convert jk2-shuttle-guards <retail base directory>\n" );
 		common->Printf( "q3Convert jk2-base-lab-miners <retail base directory>\n" );
 		common->Printf( "q3Convert jk2-base-security <retail base directory>\n" );
+		common->Printf( "q3Convert jk2-default-imperial <retail base directory>\n" );
 		common->Printf( "q3Convert jk2-post-booth\n" );
 		common->Printf( "q3Convert jk2-base-mouse <retail base directory>\n" );
 		common->Printf( "q3Convert jk2-base-crystal <retail base directory>\n" );

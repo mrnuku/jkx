@@ -3227,6 +3227,11 @@ and a packed source-grid writer remain open.
   slots, including the second goal used by the two-point patrol. The
   translator preserves the selected slot for direct navigation and
   captures its value at `DO` for named tasks joined by `WAIT`.
+  Release exported the default Imperial's Bryar bundle from retail
+  assets. The attack, idle and shared walk animations match all 73
+  joints of the default-skin mesh. The native projectile uses the
+  authored speed and damage with SDK muzzle and impact effects.
+  The held weapon and live firing still need runtime verification.
   The spawn-to-switch route depends on the tower elevator (source 378)
   and the upper pedestal (86). The converter now validates both retail
   models and exports them as solid native scripted movers, linked to the
