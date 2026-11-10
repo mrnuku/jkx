@@ -2472,8 +2472,13 @@ area meshes are outside the current import path.
   Beyond the gate, retail runner 561 (`turret1_off`) targets the ceiling
   turret at (64, −688, 128). The retail entity is source 301, starts enabled,
   and uses an 825-unit radius. The converter now binds it to the existing
-  native ceiling-turret class with alias `turret1`. The retail switch,
-  firing lane and subsequent traversal still need runtime qualification.
+  native ceiling-turret class with alias `turret1`. A Release retail export
+  verified the source identity, position, yaw, radius and enabled state and
+  compiled with `shadowOpt 1` and `noAAS` without a leak. Diagnostic placement
+  at (−72, −256, 0.25) followed by ordinary Use fired the authored switch
+  trigger and turned the turret off. At (64, −760, −51.5) the turret recorded
+  zero shots both before and after the switch. This verifies the switch
+  binding. Active fire and normal traversal still need qualification.
   The converter also maps the pod encounter's `target_delay` (Base source
   38) to a native relay from `podenemies` to `trig_field2`. A Release fixture
   using the retail entity record confirmed a four-second activation delay
