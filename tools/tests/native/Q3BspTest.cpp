@@ -2001,6 +2001,11 @@ static void TestWorldTriangleOcclusion( ) {
 		   "static native triangle did not take precedence or was filtered by BSP self-ignore" );
 	Check( combined.Trace( end, start, -1, settings.limits, work, hit ) && hit.surface == 0 && hit.fraction == 0.5,
 		   "world triangle did not take precedence from the opposite direction" );
+	worldTriangleTrace_t nativeOnly;
+	Check( nativeOnly.Build( bsp, NULL, 0, settings, work, &native ) && nativeOnly.TriangleCount( ) == 1 &&
+			   nativeOnly.Trace( end, start, -1, settings.limits, work, hit ) &&
+			   hit.surface == bsp.RecordCount( LUMP_SURFACES ) && hit.fraction == 0.75,
+		   "native-only trace did not exclude the closer BSP triangle" );
 	retainedLightSet_t pair;
 	entityView_t	   pairEntities;
 	Check( pairEntities.Open( bsp ) && pair.Open( pairEntities, bytes.Num( ) ),

@@ -8386,18 +8386,12 @@ static bool BuildRetainedStaticTrace( const idStr &inputBase, const bspView_t &b
 	}
 	// Retained refresh already tests BSP collision. Only add eligible native
 	// props here, since this command has no retail shader-library argument.
-	idList<bool> opaque;
-	opaque.SetNum( bsp.RecordCount( LUMP_SHADERS ) );
-	for ( int i = 0; i < opaque.Num( ); ++i ) {
-		opaque[ i ] = false;
-	}
-	const uint64_t bytes = modelBytes + uint64_t( native.NumAllocated( ) ) * sizeof( staticOccluderTriangle_t ) +
-						   uint64_t( opaque.NumAllocated( ) ) * sizeof( bool );
+	const uint64_t bytes = modelBytes + uint64_t( native.NumAllocated( ) ) * sizeof( staticOccluderTriangle_t );
 	if ( bytes >= geometry.limits.memoryLimit ) {
 		return false;
 	}
 	geometry.limits.memoryLimit -= size_t( bytes );
-	if ( !trace.Build( bsp, opaque.Ptr( ), opaque.Num( ), geometry, work, &native ) ||
+	if ( !trace.Build( bsp, NULL, 0, geometry, work, &native ) ||
 		 modelBytes + trace.MemoryBytes( ) >= settings.geometry.limits.memoryLimit ) {
 		return false;
 	}

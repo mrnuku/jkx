@@ -19,6 +19,7 @@ struct staticOccluderTriangle_t {
 class worldTriangleTrace_t {
 public:
 	// World model 0 and optional opaque native triangles already in world space.
+	// NULL materials and count zero select a native-only trace when native is supplied.
 	bool Build( const bspView_t &bsp, const bool *opaqueMaterials, int materialCount,
 				const geometrySettings_t &settings, uint64_t &remainingWork,
 				const idList<staticOccluderTriangle_t> *native = NULL );
