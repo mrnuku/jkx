@@ -3144,8 +3144,12 @@ and a packed source-grid writer remain open.
   translated retail script. Two kill calls produced one failure at
   2.032 seconds, and the HUD displayed "Jan Ors has died." The normal
   encounter and Restart path still need qualification. The later follow
-  sequence also needs the seven `block_jan` bot-clip brushes and
-  Jan's self-targeted stop goal.
+  sequence now exports the seven `block_jan` brushes as native AAS
+  obstacles. They start disabled, toggle by their shared source alias,
+  and clear their routing state before scripted removal. This covers
+  routing and keeps the brushes non-solid to the player. Raven's direct
+  NPC bot-clip traces remain a separate parity gap. Jan's self-targeted
+  stop goal still needs implementation.
   The monitor-room spawn target now exports seven Stormtroopers and one
   E-11 Imperial officer as one-shot native spawners. It preserves the
   retail masks for three Easy, five Medium and eight Hard spawns. The
