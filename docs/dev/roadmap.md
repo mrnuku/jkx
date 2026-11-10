@@ -2409,6 +2409,15 @@ area meshes are outside the current import path.
   and 14 health, passed the renderer compatibility self-test (five fallback
   cases and 19 driver cases), and quit normally. The preserved install was
   kept separate from the Release renderer tested in `builddir`.
+  With that renderer, a fresh full-health spawn reached the pane at
+  (215.76, 739.57, 0.25) and killed the two nearest guards using ordinary
+  blaster input. The remaining crouched guard was still alive. Under fire,
+  Kyle drifted east of the clear center line and ended at Y 736.25 with 26
+  health. A separate diagnostic used the Outcast step height (18 units
+  instead of the SDK default 16) and again stopped at Y 736.25, this time
+  with 14 health. Combat varied between runs, so the trials establish only
+  that the step-height override alone did not clear the sill. Both runs
+  exited normally. The route and the keyed gate remain unqualified.
   The converter also maps the pod encounter's `target_delay` (Base source
   38) to a native relay from `podenemies` to `trig_field2`. A Release fixture
   using the retail entity record confirmed a four-second activation delay
