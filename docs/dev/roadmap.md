@@ -2525,6 +2525,15 @@ area meshes are outside the current import path.
   From diagnostic placement, ordinary Use opened shutter 300. A collision
   trace then hit pane 296. Blaster fire broke the pane, and the same trace
   passed through. Normal traversal into the chamber remains unverified.
+  The generalized plain-glass rule passed a Release fixture that exported a
+  valid pane and deferred an invincible pane and a world-model reference.
+  Independent retail BSP inspection matched the Release scene output for
+  all eight plain Kejim Base panes and all thirteen plain Kejim Post panes.
+  That pass deferred five Base and thirteen Post glass entities with other
+  materials or behavior. The four invincible Base panes named `tube_glass`
+  now use zero damageable health and retain their native script target.
+  Runner 263 already dispatches the authored break through that alias.
+  Runtime checks for bullet immunity and the scripted break remain open.
   The converter also maps the pod encounter's `target_delay` (Base source
   38) to a native relay from `podenemies` to `trig_field2`. A Release fixture
   using the retail entity record confirmed a four-second activation delay
