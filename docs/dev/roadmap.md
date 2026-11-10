@@ -3137,9 +3137,14 @@ and a packed source-grid writer remain open.
   fixtures pass, and Release translates all 25 instructions of retail
   `need_jan.ibi`. Its downstream `jan_in_trouble` runner uses native
   death dispatch for ICARUS `KILL` on all three difficulty paths.
-  Jan's authored death target still needs runtime dispatch and the
-  localized mission-failure handler. The later follow sequence
-  also needs the seven `block_jan` bot-clip brushes and
+  Jan's authored death target dispatches from the native actor death
+  path, and the translated failure uses the localized native objective
+  failure screen after the retail script's two-second delay. A Release
+  probe on the compiled Post scene used a temporary runner for the
+  translated retail script. Two kill calls produced one failure at
+  2.032 seconds, and the HUD displayed "Jan Ors has died." The normal
+  encounter and Restart path still need qualification. The later follow
+  sequence also needs the seven `block_jan` bot-clip brushes and
   Jan's self-targeted stop goal.
   The probe invoked the clip directly without running the lift dialogue.
   The warehouse spawn target now exports source guards 325, 814 and 815

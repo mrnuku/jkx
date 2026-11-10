@@ -2450,6 +2450,11 @@ void idAI::Killed( idEntity *inflictor, idEntity *attacker, int damage, const id
 		}
 		kv = spawnArgs.MatchPrefix( "def_drops", kv );
 	}
+	const char *deathTarget = spawnArgs.GetString( "jkx_source_death_target" );
+	if ( deathTarget[ 0 ] != '\0' && gameLocal.world != NULL && !gameLocal.isMultiplayer &&
+		 idStr::Icmp( gameLocal.world->spawnArgs.GetString( "jkx_title" ), "jk2" ) == 0 ) {
+		ActivateJKXNamedTargets( deathTarget, GetName( ), this );
+	}
 }
 
 /***********************************************************************

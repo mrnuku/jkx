@@ -5731,7 +5731,15 @@ void idEntity::Event_JKXLoopSound( const char *sample ) {
 
 void idEntity::Event_JKXObjective( const char *id, int action ) {
 	idPlayer *player = gameLocal.GetLocalPlayer( );
-	if ( player != NULL && player->SetJKXObjective( id, action ) ) {
+	if ( action == 3 ) {
+		if ( player != NULL && gameLocal.world != NULL && !gameLocal.isMultiplayer &&
+			 idStr::Icmp( gameLocal.world->spawnArgs.GetString( "jkx_title" ), "jk2" ) == 0 &&
+			 idStr::Icmp( id, "MISSIONFAILED_JAN" ) == 0 ) {
+			player->FailObjective( "#str_981116" );
+			idThread::ReturnInt( 1 );
+			return;
+		}
+	} else if ( player != NULL && player->SetJKXObjective( id, action ) ) {
 		idThread::ReturnInt( 1 );
 		return;
 	}

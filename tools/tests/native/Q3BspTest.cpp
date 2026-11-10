@@ -4328,6 +4328,32 @@ static void TestIcarusTaggedOrigin( ) {
 		   "tagged actor placement accepted a non-position selector" );
 }
 
+static void TestIcarusMissionFailure( ) {
+	unsigned char bytes[ 192 ] = { 73, 66, 73, 0, 195, 245, 200, 63 };
+	int			  offset	   = AddIcarusLoopFixtureBlock( bytes, 8, 23, 1 );
+	offset					   = AddIcarusLoopFixtureNumber( bytes, offset, 2000.0f );
+	const int failureOffset	   = offset;
+	offset					   = AddIcarusLoopFixtureBlock( bytes, offset, 26, 2 );
+	offset					   = AddCameraFixtureText( bytes, offset, "SET_MISSIONFAILED" );
+	const int reason		   = offset;
+	offset					   = AddCameraFixtureText( bytes, offset, "MISSIONFAILED_JAN" );
+	icarusView_t		view;
+	icarusTranslation_t result;
+	testFile_t			output;
+	Check( view.Open( bytes, offset ) && WriteIcarusScript( view, "jan_death", &output, result ),
+		   "ICARUS Jan mission failure failed to translate" );
+	output.bytes.Append( 0 );
+	const char *script = reinterpret_cast<const char *>( output.bytes.Ptr( ) );
+	const char *wait   = strstr( script, "sys.wait( 2.000000000 )" );
+	Check( wait != NULL && strstr( wait, "owner.jkxObjective( \"MISSIONFAILED_JAN\", 3 )" ) != NULL,
+		   "ICARUS Jan mission failure lost its authored delay or reason" );
+	bytes[ reason + 8 ] = 'X';
+	testFile_t rejected;
+	Check( view.Open( bytes, offset ) && !WriteIcarusScript( view, "jan_death", &rejected, result ) &&
+			   result.offset == failureOffset && result.opcode == 26,
+		   "ICARUS mission failure accepted an unknown reason" );
+}
+
 static void TestIcarusKill( ) {
 	unsigned char bytes[ 128 ] = { 73, 66, 73, 0, 195, 245, 200, 63 };
 	int			  offset	   = AddIcarusLoopFixtureBlock( bytes, 8, 33, 1 );
@@ -5408,6 +5434,7 @@ int main( int argc, char **argv ) {
 	TestIcarusTaggedOrigin( );
 	TestIcarusClearAnimationHold( );
 	TestIcarusKill( );
+	TestIcarusMissionFailure( );
 	TestIcarusSourceParmSets( );
 	TestIcarusCameraShake( );
 	TestIcarusCameraFollow( );
