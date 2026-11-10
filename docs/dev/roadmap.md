@@ -2558,8 +2558,16 @@ area meshes are outside the current import path.
   to the original `t362` and `t363` aim points. A Release gameplay fixture
   verified both axes and four starts in two pairs 208 ms apart, with no
   early stop or free. The native sparks share the stage flare image and
-  omit Raven's particle bounce. In-map appearance and the full power
-  sequence remain unqualified.
+  omit Raven's particle bounce. A Release diagnostic reused the compiled
+  retail chamber and temporarily added the sixteen generated point entities
+  at their authored positions. Normal Use after diagnostic placement raised
+  the assembly and advanced the three power stages. Each stage started
+  and stopped its four loops in order, and the two authored sound loops
+  followed their respective stages. All four panes remained visible through
+  the second press and broke after the third. Both spark pairs started,
+  208 ms apart. The only unmatched power-script target was the absent
+  retail `sound_level3`. Visual comparison and the uninterrupted route
+  into and out of the chamber remain unqualified.
   The converter also maps the pod encounter's `target_delay` (Base source
   38) to a native relay from `podenemies` to `trig_field2`. A Release fixture
   using the retail entity record confirmed a four-second activation delay
