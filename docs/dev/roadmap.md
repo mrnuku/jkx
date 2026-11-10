@@ -3086,8 +3086,11 @@ and a packed source-grid writer remain open.
   bundles. The generated actor starts unarmed, and the script command
   attaches the E-11 and enables its native ranged attack. Jan uses the
   shared humanoid firing clip. A Release probe issued equip twice, then
-  disarm and re-equip in a compiled Post map. The actual alarm sequence
-  and projectile hits remain unqualified. The separate `patroling1` booth group
+  disarm and re-equip in a compiled Post map. A follow-up isolated probe
+  verified that the existing scripted fire lock prevented damage. After
+  clearing it and invoking the native upper-body firing animation, Jan's
+  E-11 shot reduced the relocated guard's health from 200 to 188. The
+  authored alarm sequence and autonomous combat remain unqualified. The separate `patroling1` booth group
   remains open. Its `all_clear.ibi` references a voice sample absent from
   the installed PK3s. Combat and uninterrupted traversal remain open.
   The converter now admits the authored NPC-only touch volumes. Post
