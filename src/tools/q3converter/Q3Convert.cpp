@@ -1806,12 +1806,12 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 		const bool smallShield			 = classname != NULL && entities.Equal( *classname, "item_shield_sm_instant" );
 		const bool largeShield			 = classname != NULL && entities.Equal( *classname, "item_shield_lrg_instant" );
 		const bool			  bacta		 = classname != NULL && entities.Equal( *classname, "item_bacta" );
+		const entityString_t *pointName = entities.Find( index, "targetname" );
 		const bool			  sourceBeam = classname != NULL && entities.Equal( *classname, "fx_target_beam" );
 		const bool			  coreBeam	 = index == 76 && classname != NULL && pointName != NULL &&
 										   entities.Equal( *classname, "fx_runner" ) &&
 										   entities.Equal( *pointName, "info_beam_one" );
 		const bool refTag = classname != NULL && entities.Equal( *classname, "ref_tag" );
-		const entityString_t *pointName = entities.Find( index, "targetname" );
 		int					  tubeStage	 = 0;
 		if ( classname != NULL && entities.Equal( *classname, "fx_runner" ) && pointName != NULL ) {
 			for ( int stage = 1; stage <= 3; ++stage ) {
