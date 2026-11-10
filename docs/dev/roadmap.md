@@ -1926,6 +1926,9 @@ and a packed source-grid writer remain open.
   The two-body runtime fixture transferred death frame 40 across all 73 joints
   with 0.000063 units maximum position error and 0.000004 maximum basis error.
   Settling and hinge behavior on the full retail rig remain open.
+  The full retail rig fixture completed 101 samples over ten seconds after
+  one impulse. Its limb-length and settling checks passed, but elbow/knee
+  articulation failed. This result leaves the full-rig gate open.
   The Stun Baton runtime fixture for `3f5cc1fa9` passed. Both fire inputs dealt
   20 damage up close. Out-of-range and wall-blocked targets took no damage,
   and the blaster ammo reserve stayed fixed. Campaign acquisition remains open.
@@ -1933,6 +1936,17 @@ and a packed source-grid writer remain open.
   direct and splash damage, shared metal-bolt reserve and insufficient-ammo
   checks in one sealed map. Campaign acquisition and the remaining arsenal
   are open.
+  The rocket launcher fixture for `257fb5203` verified 900-unit primary and
+  450-unit alternate speeds, one-round debits from 25 to 22, direct damage,
+  separate native splash, and a locked alternate turning toward a hostile
+  actor while an unlocked shot hit its straight-line receiver. The native
+  damage definition applies uniform splash damage to these breakable controls.
+  In isolated fixtures, the Interrogator maintained hover behind a blocking
+  wall, then delivered one contact hit and nine one-second poison ticks after
+  that wall was temporarily opened. The Probe navigated with a populated
+  centered flight AAS, reached its authored marker volume and delivered a
+  1,600-unit bolt for five damage on Medium. Retail-map droid qualification
+  remains open.
   The Force presentation port from `f692f1704` exported eight retail cues
   and the original Lightning texture. An isolated runtime fixture verified
   denied Lightning spent no energy and created no cue or beam. Accepted
