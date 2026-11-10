@@ -798,6 +798,7 @@ public:
 	bool					IsMeleeNeeded					( void );
 
 	// special effects
+	bool GetJKXAttachedMuzzle( const char *attackName, idVec3 &muzzle, idMat3 &axis );
 	void					GetMuzzle						( jointHandle_t joint, idVec3 &muzzle, idMat3 &axis );
 	void					LerpLookAngles					( idAngles &curAngles, idAngles newAngles, float orientationJointYaw, float focusRate );
 	virtual bool			UpdateAnimationControllers		( void );
