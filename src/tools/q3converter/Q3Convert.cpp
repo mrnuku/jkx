@@ -8637,16 +8637,18 @@ static bool ExportStaticMd3( const char *base, const char *member, const char *s
 enum jk2WeaponView_t {
 	JK2_VIEW_BRYAR,
 	JK2_VIEW_E11,
-	JK2_VIEW_BATON
+	JK2_VIEW_BATON,
+	JK2_VIEW_REPEATER
 };
 
 static bool ExportJK2TaggedWeaponView( const char *base, jk2WeaponView_t profile, idList<idStr> *bundle = NULL ) {
-	const char *const stems[]  = { "jkx_bryar_view", "jkx_e11_view", "jkx_baton_view" };
+	const char *const stems[]  = { "jkx_bryar_view", "jkx_e11_view", "jkx_baton_view", "jkx_repeater_view" };
 	const char *const models[] = { "models/weapons2/briar_pistol/briar_pistol.md3",
-								   "models/weapons2/blaster_r/blaster.md3", "models/weapons2/stun_baton/baton.md3" };
-	const char *const hands[]  = { "models/weapons2/briar_pistol/briar_pistol_hand.md3",
-								   "models/weapons2/blaster_r/blaster_hand.md3",
-								   "models/weapons2/stun_baton/baton_hand.md3" };
+								   "models/weapons2/blaster_r/blaster.md3", "models/weapons2/stun_baton/baton.md3",
+								   "models/weapons2/heavy_repeater/heavy_repeater.md3" };
+	const char *const hands[]  = {
+		"models/weapons2/briar_pistol/briar_pistol_hand.md3", "models/weapons2/blaster_r/blaster_hand.md3",
+		"models/weapons2/stun_baton/baton_hand.md3", "models/weapons2/heavy_repeater/heavy_repeater_hand.md3" };
 	const char		 *stem	   = stems[ profile ];
 	const char		 *weaponMember = models[ profile ];
 	const char		 *hand		   = hands[ profile ];
@@ -14149,6 +14151,160 @@ static void ExportJK2PlayerBaton( const char *base ) {
 	common->Warning( "q3Convert: player stun baton export failed" );
 }
 
+static void ExportJK2PlayerRepeater( const char *base ) {
+	const idStr defPath		  = "def/jkx_player_repeater.def";
+	const idStr soundPath	  = "sound/jkx_player_repeater.sndshd";
+	const idStr materialPath  = "materials/q3convert/jkx_repeater.mtr";
+	const idStr worldPath	  = "models/q3convert/jkx_repeater_world.md5mesh";
+	const idStr outputPaths[] = { defPath, soundPath, materialPath, worldPath };
+	for ( const idStr &path : outputPaths ) {
+		if ( fileSystem->ReadFile( path, NULL ) >= 0 || fileSystem->ReadFile( path + ".pending", NULL ) >= 0 ) {
+			common->Warning( "q3Convert: player repeater bundle already exists: %s", path.c_str( ) );
+			return;
+		}
+	}
+	assetSet_t assets;
+	if ( !OpenSources( base, assets ) ) {
+		return;
+	}
+	idList<idStr> owned;
+	bool		  success = ExportJK2TaggedWeaponView( base, JK2_VIEW_REPEATER, &owned );
+	if ( success ) {
+		const int before = owned.Num( );
+		ExportSkeletal( base, "models/weapons2/heavy_repeater/heavy_repeater_w.glm", "*default", "jkx_repeater_world",
+						NULL, NULL, "-", 0.0f, false, &owned );
+		success = owned.Num( ) > before;
+	}
+
+	const char *const imageSources[] = { "gfx/misc/spark.jpg", "gfx/effects/flare1.jpg", "gfx/effects/whiteflare.jpg",
+										 "gfx/effects/shock_ball.jpg", "gfx/hud/w_icon_repeater.tga" };
+	const char *const imageOutputs[] = {
+		"textures/q3convert/jkx_repeater_spark.jpg", "textures/q3convert/jkx_repeater_flare.jpg",
+		"textures/q3convert/jkx_repeater_whiteflare.jpg", "textures/q3convert/jkx_repeater_shock.jpg",
+		"textures/q3convert/jkx_repeater_icon.tga" };
+	for ( int i = 0; success && i < 5; ++i ) {
+		assetReference_t	  source;
+		idList<unsigned char> bytes;
+		success = assets.Find( imageSources[ i ], source ) && assets.Read( source, bytes, 512u * 1024u ) &&
+				  PublishGeneratedFile( imageOutputs[ i ], bytes.Ptr( ), bytes.Num( ) );
+		if ( success ) {
+			owned.Append( imageOutputs[ i ] );
+		}
+	}
+	const char *const cueNames[]   = { "fire", "alt_fire", "hit_wall", "alt_explode", "select" };
+	const char *const cueSources[] = { "fire.wav", "alt_fire.mp3", "hit_wall.mp3", "alt_explode.mp3", "select.mp3" };
+	idStr			  sounds;
+	uint64_t		  outputBudget = 4u * 1024u * 1024u;
+	uint64_t		  workBudget   = bspSettings_t( ).maximumReferences;
+	for ( int i = 0; success && i < 5; ++i ) {
+		const idStr		 sourceName = "sound/weapons/repeater/" + idStr( cueSources[ i ] );
+		const idStr		 sample		= va( "sound/q3convert/jkx_repeater_%s.wav", cueNames[ i ] );
+		assetReference_t source;
+		success = ResolveIcarusSound( assets, sourceName, source ) &&
+				  ExportResolvedSound( assets, source, sample, 512u * 1024u, &outputBudget, &workBudget );
+		if ( success ) {
+			owned.Append( sample );
+			sounds += va( "jkx_repeater_%s\n{\n%s\n}\n", cueNames[ i ], sample.c_str( ) );
+		}
+	}
+	if ( success ) {
+		success = PublishGeneratedFile( soundPath, sounds.c_str( ), sounds.Length( ) );
+		if ( success ) {
+			owned.Append( soundPath );
+		}
+	}
+
+	const char *const layerNames[] = { "spark", "flare", "whiteflare", "shock" };
+	idStr			  materials;
+	for ( const char *layer : layerNames ) {
+		materials += va( "jkx/repeater/%s\n{\ntranslucent\nnoShadows\ntwoSided\n"
+						 "{\nblend add\nmap textures/q3convert/jkx_repeater_%s.jpg\nclamp\ncolored\n}\n}\n",
+						 layer, layer );
+	}
+	if ( success ) {
+		success = PublishGeneratedFile( materialPath, materials.c_str( ), materials.Length( ) );
+		if ( success ) {
+			owned.Append( materialPath );
+		}
+	}
+
+	// Retail weapons.dat specifies the two costs and fire periods. Native
+	// bounds/colors below use the authored repeater EFX and g_weapon.cpp.
+	const char definition[] =
+		"model jkx_repeater_world_model\n{\nmesh models/q3convert/jkx_repeater_world.md5mesh\n}\n"
+		"entityDef jkx_repeater_view_style\n{\n\"viewoffset\" \"0 0 0\"\n}\n"
+		"entityDef jkx_player_kyle_repeater\n{\n\"inherit\" \"jkx_player_kyle\"\n"
+		"\"def_weapon5\" \"weapon_jkx_repeater\"\n}\n"
+		"entityDef weapon_jkx_repeater\n{\n\"inherit\" \"weapon_blaster\"\n\"weaponclass\" \"rvWeaponJKXRepeater\"\n"
+		"\"model_view\" \"jkx_repeater_view_model\"\n\"model_view_strogg\" \"jkx_repeater_view_model\"\n"
+		"\"model_world\" \"jkx_repeater_world_model\"\n\"joint_attach\" \"PST_ATTACHER\"\n"
+		"\"joint_view_barrel\" \"tag_flash\"\n\"joint_view_flash\" \"tag_flash\"\n\"launchFromBarrel\" \"1\"\n"
+		"\"def_viewStyle\" \"jkx_repeater_view_style\"\n\"def_viewStyle1\" \"jkx_repeater_view_style\"\n"
+		"\"clipSize\" \"0\"\n\"ammoType\" \"\"\n\"ammoRequired\" \"0\"\n\"jkx_metal_bolt_ammo\" \"1\"\n"
+		"\"zoomFov\" \"-1\"\n\"fireRate\" \"0.05\"\n\"altFireRate\" \"0.8\"\n"
+		"\"def_projectile\" \"jkx_repeater_primary_projectile\"\n\"def_altprojectile\" "
+		"\"jkx_repeater_alt_projectile\"\n"
+		"\"def_hitscan\" \"\"\n\"def_althitscan\" \"\"\n"
+		"\"snd_fire\" \"jkx_repeater_fire\"\n\"snd_alt_fire\" \"jkx_repeater_alt_fire\"\n"
+		"\"snd_raise\" \"jkx_repeater_select\"\n\"inv_icon\" \"textures/q3convert/jkx_repeater_icon\"\n"
+		"\"inv_name\" \"#str_981118\"\n"
+		"\"flashColor\" \"1 0.7 0.2 1\"\n\"flashRadius\" \"125\"\n\"flashTime\" \"0.035\"\n"
+		"\"jkx_primary_flash_color\" \"1 0.7 0.2\"\n\"jkx_alt_flash_color\" \"0.3 0.3 1\"\n"
+		"\"fx_muzzleflash\" \"\"\n\"fx_altmuzzleflash\" \"\"\n"
+		"\"fx_muzzleflash_world\" \"\"\n\"fx_altmuzzleflash_world\" \"\"\n}\n"
+		"entityDef jkx_repeater_primary_projectile\n{\n\"inherit\" \"projectile_blaster\"\n"
+		"\"spawnclass\" \"idJKXBoltProjectile\"\n\"def_jkx_bolt\" \"jkx_repeater_primary_bolt\"\n"
+		"\"def_damage\" \"jkx_repeater_primary_damage\"\n\"def_splash_damage\" \"\"\n"
+		"\"velocity\" \"1600 0 0\"\n\"gravity\" \"0\"\n\"fuse\" \"10\"\n\"detonate_on_fuse\" \"0\"\n"
+		"\"detonate_on_world\" \"1\"\n\"detonate_on_actor\" \"1\"\n\"jkx_shield_reflectable\" \"1\"\n"
+		"\"model\" \"\"\n\"model_tracer\" \"\"\n\"fx_fly\" \"\"\n\"snd_fly\" \"\"\n\"snd_tracer\" \"\"\n"
+		"\"fx_impact\" \"\"\n\"snd_explode\" \"jkx_repeater_hit_wall\"\n"
+		"\"mtr_light_shader\" \"lights/defaultPointLight\"\n\"light_radius\" \"48\"\n\"light_color\" \"1 0.7 0.2\"\n"
+		"\"mins\" \"-1 -1 -1\"\n\"maxs\" \"1 1 1\"\n}\n"
+		"entityDef jkx_repeater_alt_projectile\n{\n\"inherit\" \"jkx_repeater_primary_projectile\"\n"
+		"\"def_jkx_bolt\" \"jkx_repeater_alt_bolt\"\n\"jkx_repeater_alt\" \"1\"\n\"jkx_shield_reflectable\" \"0\"\n"
+		"\"def_damage\" \"jkx_repeater_alt_damage\"\n\"def_splash_damage\" \"jkx_repeater_alt_damage\"\n"
+		"\"velocity\" \"1100 0 0\"\n\"gravity\" \"0.750469043\"\n"
+		"\"mins\" \"-3 -3 -3\"\n\"maxs\" \"3 3 3\"\n"
+		"\"light_radius\" \"96\"\n\"light_color\" \"0.3 0.3 1\"\n\"snd_explode\" \"jkx_repeater_alt_explode\"\n"
+		"\"fx_impact\" \"effects/q3convert/jkx_repeater_concussion.fx\"\n}\n"
+		"entityDef jkx_repeater_primary_damage\n{\n\"damage\" \"8\"\n\"noDifficultyScale\" \"1\"\n}\n"
+		"entityDef jkx_repeater_alt_damage\n{\n\"damage\" \"60\"\n\"radius\" \"128\"\n\"noDifficultyScale\" \"1\"\n}\n"
+		"entityDef jkx_repeater_primary_bolt\n{\n\"layers\" \"3\"\n"
+		"\"layer0_sprite\" \"1\"\n\"layer0_extent\" \"0 0 1.6\"\n\"layer0_color\" \"1 1 1 0.9\"\n"
+		"\"layer0_material\" \"jkx/repeater/spark\"\n"
+		"\"layer1_sprite\" \"1\"\n\"layer1_extent\" \"0 0 6\"\n\"layer1_color\" \"1 0.7 0.2 0.15\"\n"
+		"\"layer1_material\" \"jkx/repeater/spark\"\n"
+		"\"layer2_sprite\" \"1\"\n\"layer2_extent\" \"0 0 9.5\"\n\"layer2_color\" \"1 0.7 0.2 0.15\"\n"
+		"\"layer2_material\" \"jkx/repeater/flare\"\n}\n"
+		"entityDef jkx_repeater_alt_bolt\n{\n\"layers\" \"3\"\n"
+		"\"layer0_sprite\" \"1\"\n\"layer0_extent\" \"0 0 28\"\n\"layer0_color\" \"0.3 0.3 1 1\"\n"
+		"\"layer0_material\" \"jkx/repeater/whiteflare\"\n"
+		"\"layer1_sprite\" \"1\"\n\"layer1_extent\" \"0 0 34\"\n\"layer1_color\" \"0.15 0.15 0.5 1\"\n"
+		"\"layer1_material\" \"jkx/repeater/flare\"\n"
+		"\"layer2_sprite\" \"1\"\n\"layer2_extent\" \"0 0 13\"\n\"layer2_color\" \"1 1 1 1\"\n"
+		"\"layer2_material\" \"jkx/repeater/shock\"\n}\n";
+	const idStr effectPath = "effects/q3convert/jkx_repeater_concussion.fx";
+	const char	effect[]   = "effect effects/q3convert/jkx_repeater_concussion\n{\nsize 128\n"
+							 "spawner \"blast\"\n{\ncount 1,1\nsprite\n{\nduration 0.35,0.35\nblend add\n"
+							 "material \"jkx/repeater/shock\"\nstart { size { point 28,28 } fade { point 1 } }\n"
+							 "end { size { point 84,84 } fade { point 0 } }\n}\n}\n}\n";
+	if ( success ) {
+		success = PublishGeneratedFile( effectPath, effect, sizeof( effect ) - 1 );
+		if ( success ) {
+			owned.Append( effectPath );
+		}
+	}
+	if ( success && PublishGeneratedFile( defPath, definition, sizeof( definition ) - 1 ) ) {
+		common->Printf( "q3Convert: exported native JK2 player Heavy Repeater bundle\n" );
+		return;
+	}
+	for ( int i = owned.Num( ) - 1; i >= 0; --i ) {
+		fileSystem->RemoveFileChecked( owned[ i ] );
+	}
+	common->Warning( "q3Convert: player Heavy Repeater export failed" );
+}
+
 void Convert_f( const idCmdArgs &args ) {
 	if ( args.Argc( ) == 3 && idStr::Icmp( args.Argv( 1 ), "jk2-post-hall-explosions" ) == 0 ) {
 		ExportJK2PostHallExplosions( args.Argv( 2 ) );
@@ -14169,6 +14325,10 @@ void Convert_f( const idCmdArgs &args ) {
 	}
 	if ( args.Argc( ) == 3 && idStr::Icmp( args.Argv( 1 ), "jk2-post-fuel-smoke" ) == 0 ) {
 		ExportJK2PostFuelSmoke( args.Argv( 2 ) );
+		return;
+	}
+	if ( args.Argc( ) == 3 && idStr::Icmp( args.Argv( 1 ), "jk2-player-repeater" ) == 0 ) {
+		ExportJK2PlayerRepeater( args.Argv( 2 ) );
 		return;
 	}
 	if ( args.Argc( ) == 3 && idStr::Icmp( args.Argv( 1 ), "jk2-player-baton" ) == 0 ) {
@@ -14634,6 +14794,7 @@ void Convert_f( const idCmdArgs &args ) {
 		common->Printf( "q3Convert jk2-player-bryar <retail base directory>\n" );
 		common->Printf( "q3Convert jk2-player-e11 <retail base directory>\n" );
 		common->Printf( "q3Convert jk2-player-baton <retail base directory>\n" );
+		common->Printf( "q3Convert jk2-player-repeater <retail base directory>\n" );
 		common->Printf( "q3Convert jk2-e11-effects <retail base directory>\n" );
 		common->Printf( "q3Convert jk2-turret-effects <retail base directory>\n" );
 		common->Printf( "q3Convert jk2-kyle-presentation <retail base directory>\n" );

@@ -304,7 +304,8 @@ public:
 
 	void GetAttackMuzzle( idVec3 &origin, idMat3 &axis );
 	const idMat3 &GetAttackAimAxis( const idMat3 &muzzleAxis ) const;
-	void AttackWithAmmoCost( bool altAttack, int numAttacks, float spread, float fuseOffset, float power, int ammoCost,
+	bool JKXUsesMetalBoltAmmo( ) const;
+	bool AttackWithAmmoCost( bool altAttack, int numAttacks, float spread, float fuseOffset, float power, int ammoCost,
 							 bool explicitAltFlash );
 
 	// Script state management

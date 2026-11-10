@@ -3049,7 +3049,14 @@ const char* rvWeapon::GetAmmoNameForIndex( int index ) {
 rvWeapon::TotalAmmoCount
 ================
 */
+bool rvWeapon::JKXUsesMetalBoltAmmo( ) const {
+	return owner != NULL && idPlayer::UsesJK2MovementBounds( ) && spawnArgs.GetBool( "jkx_metal_bolt_ammo" );
+}
+
 int rvWeapon::TotalAmmoCount ( void ) const {
+	if ( JKXUsesMetalBoltAmmo( ) ) {
+		return idMath::ClampInt( 0, 400, owner->spawnArgs.GetInt( "jkx_ammo_metal_bolts" ) );
+	}
 	return owner->inventory.HasAmmo( ammoType, 1 );
 }
 
@@ -3059,6 +3066,9 @@ rvWeapon::AmmoAvailable
 ================
 */
 int rvWeapon::AmmoAvailable( void ) const {
+	if ( JKXUsesMetalBoltAmmo( ) ) {
+		return TotalAmmoCount( );
+	}
 	if ( owner ) {
 		return owner->inventory.HasAmmo( ammoType, ammoRequired );
 	} else {
@@ -3255,31 +3265,37 @@ void rvWeapon::Attack( bool altAttack, int num_attacks, float spread, float fuse
 	AttackWithAmmoCost( altAttack, num_attacks, spread, fuseOffset, power, 1, false );
 }
 
-void rvWeapon::AttackWithAmmoCost( bool altAttack, int num_attacks, float spread, float fuseOffset, float power,
+bool rvWeapon::AttackWithAmmoCost( bool altAttack, int num_attacks, float spread, float fuseOffset, float power,
 								   int ammoCost, bool explicitAltFlash ) {
 	idVec3 muzzleOrigin;
 	idMat3 muzzleAxis;
 	
 	if ( !viewModel ) {
 		common->Warning( "NULL viewmodel %s\n", __FUNCTION__ );
-		return;
+		return false;
 	}
 	
 	if ( viewModel->IsHidden() ) {
-		return;
+		return false;
 	}
 
 	// avoid all ammo considerations on an MP client
 	if ( !gameLocal.isClient ) {
 		// check if we're out of ammo or the clip is empty
 		const bool noReload = OpenQ4_TurboWeaponReloadsDisabled();
-		const int  required	 = ammoRequired * ammoCost;
-		const int  ammoAvail = owner->inventory.HasAmmo( ammoType, required );
-		if ( !ammoAvail || ( !noReload && clipSize != 0 && ammoClip < ammoCost ) ) {
-			return;
+		const bool metalBoltAmmo = JKXUsesMetalBoltAmmo( );
+		const int  required		 = metalBoltAmmo ? ammoCost : ammoRequired * ammoCost;
+		const int  metalBolts	 = metalBoltAmmo ? TotalAmmoCount( ) : 0;
+		const bool enoughAmmo =
+			metalBoltAmmo ? metalBolts >= required : owner->inventory.HasAmmo( ammoType, required ) != 0;
+		if ( !enoughAmmo || ( !noReload && clipSize != 0 && ammoClip < ammoCost ) ) {
+			return false;
 		}
-
-		owner->inventory.UseAmmo( ammoType, required );
+		if ( metalBoltAmmo ) {
+			owner->spawnArgs.SetInt( "jkx_ammo_metal_bolts", metalBolts - required );
+		} else {
+			owner->inventory.UseAmmo( ammoType, required );
+		}
 		if ( clipSize && ammoRequired && !noReload ) {
  			clipPredictTime = gameLocal.time;	// mp client: we predict this. mark time so we're not confused by snapshots
 			ammoClip -= ammoCost;
@@ -3313,6 +3329,14 @@ void rvWeapon::AttackWithAmmoCost( bool altAttack, int num_attacks, float spread
 	}
 
 	// add the muzzleflash
+	idVec3 flashColor;
+	if ( JKXUsesMetalBoltAmmo( ) &&
+		 spawnArgs.GetVector( altAttack ? "jkx_alt_flash_color" : "jkx_primary_flash_color", NULL, flashColor ) ) {
+		for ( int channel = 0; channel < 3; ++channel ) {
+			lights[ WPLIGHT_MUZZLEFLASH ].shaderParms[ SHADERPARM_RED + channel ]		= flashColor[ channel ];
+			lights[ WPLIGHT_MUZZLEFLASH_WORLD ].shaderParms[ SHADERPARM_RED + channel ] = flashColor[ channel ];
+		}
+	}
 	MuzzleFlash();
 
 	// openQ4 VR: each shot kicks the weapon hand, a spread of pellets harder
@@ -3363,6 +3387,7 @@ void rvWeapon::AttackWithAmmoCost( bool altAttack, int num_attacks, float spread
 		statManager->WeaponFired( owner, weaponIndex, num_attacks );
 		
 	}
+	return true;
 }
 
 /*
