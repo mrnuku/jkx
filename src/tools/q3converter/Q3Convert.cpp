@@ -8634,12 +8634,22 @@ static bool ExportStaticMd3( const char *base, const char *member, const char *s
 	return true;
 }
 
-static bool ExportJK2TaggedWeaponView( const char *base, bool rifle ) {
-	const char *stem = rifle ? "jkx_e11_view" : "jkx_bryar_view";
-	const char *weaponMember =
-		rifle ? "models/weapons2/blaster_r/blaster.md3" : "models/weapons2/briar_pistol/briar_pistol.md3";
-	const char *hand =
-		rifle ? "models/weapons2/blaster_r/blaster_hand.md3" : "models/weapons2/briar_pistol/briar_pistol_hand.md3";
+enum jk2WeaponView_t {
+	JK2_VIEW_BRYAR,
+	JK2_VIEW_E11,
+	JK2_VIEW_BATON
+};
+
+static bool ExportJK2TaggedWeaponView( const char *base, jk2WeaponView_t profile, idList<idStr> *bundle = NULL ) {
+	const char *const stems[]  = { "jkx_bryar_view", "jkx_e11_view", "jkx_baton_view" };
+	const char *const models[] = { "models/weapons2/briar_pistol/briar_pistol.md3",
+								   "models/weapons2/blaster_r/blaster.md3", "models/weapons2/stun_baton/baton.md3" };
+	const char *const hands[]  = { "models/weapons2/briar_pistol/briar_pistol_hand.md3",
+								   "models/weapons2/blaster_r/blaster_hand.md3",
+								   "models/weapons2/stun_baton/baton_hand.md3" };
+	const char		 *stem	   = stems[ profile ];
+	const char		 *weaponMember = models[ profile ];
+	const char		 *hand		   = hands[ profile ];
 	const idStr meshPath = va( "models/q3convert/%s.md5mesh", stem );
 	const idStr defPath	 = va( "def/%s.def", stem );
 
@@ -8677,7 +8687,8 @@ static bool ExportJK2TaggedWeaponView( const char *base, bool rifle ) {
 	idList<md3TagPose_t>  flash;
 	idList<md3TagPose_t>  weapon;
 	if ( !assets.Find( weaponMember, reference ) || !assets.Read( reference, bytes, 128u * 1024u ) ||
-		 !ReadStaticMd3( bytes.Ptr( ), bytes.Num( ), limits, meshes ) || meshes.Num( ) != ( rifle ? 5 : 1 ) ||
+		 !ReadStaticMd3( bytes.Ptr( ), bytes.Num( ), limits, meshes ) ||
+		 meshes.Num( ) != ( profile == JK2_VIEW_E11 ? 5 : 1 ) ||
 		 !ReadMd3TagTrack( bytes.Ptr( ), bytes.Num( ), "tag_flash", false, limits, flash ) || flash.Num( ) != 1 ||
 		 !assets.Find( hand, reference ) || !assets.Read( reference, bytes, 128u * 1024u ) ||
 		 !ReadMd3TagTrack( bytes.Ptr( ), bytes.Num( ), "tag_weapon", true, limits, weapon ) || weapon.Num( ) != 15 ) {
@@ -8724,6 +8735,12 @@ static bool ExportJK2TaggedWeaponView( const char *base, bool rifle ) {
 					  clips[ 0 ].path.c_str( ), clips[ 1 ].path.c_str( ), clips[ 1 ].path.c_str( ),
 					  clips[ 2 ].path.c_str( ), clips[ 3 ].path.c_str( ) );
 	if ( success && PublishGeneratedFile( defPath, definition.c_str( ), definition.Length( ) ) ) {
+		if ( bundle != NULL ) {
+			for ( const idStr &path : owned ) {
+				bundle->Append( path );
+			}
+			bundle->Append( defPath );
+		}
 		common->Printf( "q3Convert: exported %s mesh, 15 retail hand poses and tag_flash\n", stem );
 		return true;
 	}
@@ -13657,6 +13674,80 @@ static void ExportJK2PlayerE11( const char *base ) {
 	common->Warning( "q3Convert: player E-11 export failed" );
 }
 
+static void ExportJK2PlayerBaton( const char *base ) {
+	static const char *const cues[]	   = { "fire", "hit" };
+	static const char *const sources[] = { "sound/weapons/baton/fire.mp3", "sound/weapons/baton/flesh_impact.wav" };
+	const char				*definitionPath = "def/jkx_player_baton.def";
+	const char				*soundPath		= "sound/jkx_player_baton.sndshd";
+	const char				*weapon			= "models/weapons2/stun_baton/baton_w.glm";
+	if ( fileSystem->ReadFile( definitionPath, NULL ) >= 0 || fileSystem->ReadFile( soundPath, NULL ) >= 0 ||
+		 fileSystem->ReadFile( "models/q3convert/jkx_baton_world.md5mesh", NULL ) >= 0 ||
+		 fileSystem->ReadFile( "models/q3convert/jkx_baton_pickup.lwo", NULL ) >= 0 ) {
+		common->Warning( "q3Convert: player baton bundle already exists" );
+		return;
+	}
+	idList<idStr> owned;
+	bool		  success = ExportJK2TaggedWeaponView( base, JK2_VIEW_BATON, &owned );
+	if ( success ) {
+		const int before = owned.Num( );
+		ExportSkeletal( base, weapon, "*default", "jkx_baton_world", NULL, NULL, "-", 0.0f, false, &owned );
+		success = owned.Num( ) > before;
+	}
+	if ( success ) {
+		const int before = owned.Num( );
+		ExportSkeletal( base, weapon, "*default", "jkx_baton_pickup", NULL, NULL, "-", 0.0f, false, &owned, NULL, NULL,
+						NULL, 1, true );
+		success = owned.Num( ) > before;
+	}
+	assetSet_t assets;
+	success = success && OpenSources( base, assets );
+	idStr	 sounds;
+	uint64_t outputBudget = 1024u * 1024u;
+	uint64_t workBudget	  = bspSettings_t( ).maximumReferences;
+	for ( int i = 0; success && i < 2; ++i ) {
+		const idStr		 cue	= idStr( "jkx_baton_" ) + cues[ i ];
+		const idStr		 output = "sound/q3convert/" + cue + ".wav";
+		assetReference_t reference;
+		success = fileSystem->ReadFile( output, NULL ) < 0 && ResolveIcarusSound( assets, sources[ i ], reference ) &&
+				  ExportResolvedSound( assets, reference, output, 256u * 1024u, &outputBudget, &workBudget );
+		if ( success ) {
+			owned.Append( output );
+			sounds += va( "%s\n{\n%s\n}\n", cue.c_str( ), output.c_str( ) );
+		}
+	}
+	if ( success ) {
+		success = PublishGeneratedFile( soundPath, sounds.c_str( ), sounds.Length( ) );
+		if ( success ) {
+			owned.Append( soundPath );
+		}
+	}
+	const char definition[] =
+		"model jkx_baton_world_model\n{\nmesh models/q3convert/jkx_baton_world.md5mesh\n}\n"
+		"entityDef jkx_baton_view_style\n{\n\"viewoffset\" \"0 0 0\"\n}\n"
+		"entityDef weapon_jkx_baton\n{\n\"inherit\" \"weapon_blaster\"\n\"weaponclass\" \"rvWeaponJKXBaton\"\n"
+		"\"model_view\" \"jkx_baton_view_model\"\n\"model_world\" \"jkx_baton_world_model\"\n"
+		"\"joint_attach\" \"PST_ATTACHER\"\n\"def_viewStyle\" \"jkx_baton_view_style\"\n"
+		"\"def_viewStyle1\" \"jkx_baton_view_style\"\n\"clipSize\" \"0\"\n\"ammoType\" \"\"\n"
+		"\"ammoRequired\" \"0\"\n\"zoomFov\" \"-1\"\n\"fireRate\" \"0.4\"\n\"altFireRate\" \"0.4\"\n"
+		"\"def_projectile\" \"\"\n\"def_altprojectile\" \"\"\n\"def_hitscan\" \"\"\n"
+		"\"snd_fire\" \"jkx_baton_fire\"\n\"snd_hit\" \"jkx_baton_hit\"\n}\n"
+		"entityDef jkx_damage_baton\n{\n\"damage\" \"20\"\n\"noDifficultyScale\" \"1\"\n"
+		"\"noDynamicProtection\" \"1\"\n}\n"
+		"entityDef jkx_item_baton\n{\n\"spawnclass\" \"idItem\"\n"
+		"\"model\" \"models/q3convert/jkx_baton_pickup.lwo\"\n\"inv_weapon\" \"weapon_jkx_baton\"\n"
+		"\"inv_name\" \"#str_981117\"\n\"mins\" \"-8 -8 0\"\n\"maxs\" \"8 8 12\"\n"
+		"\"spin\" \"0\"\n\"no_respawn\" \"1\"\n}\n"
+		"entityDef jkx_player_kyle_baton\n{\n\"inherit\" \"jkx_player_kyle\"\n"
+		"\"def_weapon12\" \"weapon_jkx_baton\"\n}\n";
+	if ( success && PublishGeneratedFile( definitionPath, definition, sizeof( definition ) - 1 ) ) {
+		common->Printf( "q3Convert: exported optional JK2 player stun baton bundle\n" );
+		return;
+	}
+	for ( int i = owned.Num( ) - 1; i >= 0; --i ) {
+		fileSystem->RemoveFileChecked( owned[ i ] );
+	}
+	common->Warning( "q3Convert: player stun baton export failed" );
+}
 
 void Convert_f( const idCmdArgs &args ) {
 	if ( args.Argc( ) == 3 && idStr::Icmp( args.Argv( 1 ), "jk2-post-hall-explosions" ) == 0 ) {
@@ -13678,6 +13769,10 @@ void Convert_f( const idCmdArgs &args ) {
 	}
 	if ( args.Argc( ) == 3 && idStr::Icmp( args.Argv( 1 ), "jk2-post-fuel-smoke" ) == 0 ) {
 		ExportJK2PostFuelSmoke( args.Argv( 2 ) );
+		return;
+	}
+	if ( args.Argc( ) == 3 && idStr::Icmp( args.Argv( 1 ), "jk2-player-baton" ) == 0 ) {
+		ExportJK2PlayerBaton( args.Argv( 2 ) );
 		return;
 	}
 	if ( args.Argc( ) == 3 && idStr::Icmp( args.Argv( 1 ), "jk2-player-e11" ) == 0 ) {
@@ -13837,11 +13932,11 @@ void Convert_f( const idCmdArgs &args ) {
 		return;
 	}
 	if ( args.Argc( ) == 3 && idStr::Icmp( args.Argv( 1 ), "jk2-e11-view" ) == 0 ) {
-		ExportJK2TaggedWeaponView( args.Argv( 2 ), true );
+		ExportJK2TaggedWeaponView( args.Argv( 2 ), JK2_VIEW_E11 );
 		return;
 	}
 	if ( args.Argc( ) == 3 && idStr::Icmp( args.Argv( 1 ), "jk2-bryar-view" ) == 0 ) {
-		ExportJK2TaggedWeaponView( args.Argv( 2 ), false );
+		ExportJK2TaggedWeaponView( args.Argv( 2 ), JK2_VIEW_BRYAR );
 		return;
 	}
 	if ( args.Argc( ) == 3 && idStr::Icmp( args.Argv( 1 ), "jk2-default-imperial" ) == 0 ) {
@@ -14112,6 +14207,7 @@ void Convert_f( const idCmdArgs &args ) {
 		common->Printf( "q3Convert jk2-bryar-view <retail base directory>\n" );
 		common->Printf( "q3Convert jk2-player-bryar <retail base directory>\n" );
 		common->Printf( "q3Convert jk2-player-e11 <retail base directory>\n" );
+		common->Printf( "q3Convert jk2-player-baton <retail base directory>\n" );
 		common->Printf( "q3Convert jk2-e11-effects <retail base directory>\n" );
 		common->Printf( "q3Convert jk2-turret-effects <retail base directory>\n" );
 		common->Printf( "q3Convert jk2-kyle-presentation <retail base directory>\n" );
