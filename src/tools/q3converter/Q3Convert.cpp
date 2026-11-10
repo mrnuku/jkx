@@ -8349,8 +8349,68 @@ static void CheckBespinLightLayout( const char *profilePath, const bspView_t &bs
 	}
 }
 
+static bool BuildRetainedStaticTrace( const idStr &inputBase, const bspView_t &bsp, mapSettings_t &settings,
+									  worldTriangleTrace_t &trace ) {
+	idStr alternate = inputBase;
+	alternate.SetFileExtension( MD5R_PROC_FILE_EXT );
+	const idStr classic = inputBase + ".proc";
+	if ( GridPathExists( alternate ) || GridPathExists( alternate + Lexer::sCompiledFileSuffix ) ||
+		 GridPathExists( classic + Lexer::sCompiledFileSuffix ) ||
+		 GridPathExists( inputBase + ".map" + Lexer::sCompiledFileSuffix ) || GridPathExists( inputBase + ".ent" ) ||
+		 GridPathExists( inputBase + ".entx" ) ) {
+		common->Warning(
+			"q3Convert: retained static model trimming requires a text MAP and classic PROC without overrides" );
+		return false;
+	}
+	idMapFile nativeMap;
+	if ( !nativeMap.Parse( inputBase, true, false, false ) ) {
+		return false;
+	}
+	geometrySettings_t geometry = settings.geometry;
+	{
+		idFileLocal			 file( fileSystem->OpenFileRead( classic, false ) );
+		procAreaView_t		 ownership;
+		procAreaDiagnostic_t diagnostic;
+		if ( static_cast<idFile *>( file ) == NULL ||
+			 !ReadProcAreas( *file, nativeMap.GetGeometryCRC( ), geometry.limits, ownership, diagnostic ) ) {
+			common->Warning( "q3Convert: retained static model trimming requires a matching compiled PROC (error %d)",
+							 int( diagnostic.error ) );
+			return false;
+		}
+	}
+	uint64_t						 work		= geometry.limits.maximumReferences;
+	uint64_t						 modelBytes = 0;
+	idList<staticOccluderTriangle_t> native;
+	if ( !CollectNativeStaticOccluders( nativeMap, geometry.limits, work, native, modelBytes ) ) {
+		return false;
+	}
+	// Retained refresh already tests BSP collision. Only add eligible native
+	// props here, since this command has no retail shader-library argument.
+	idList<bool> opaque;
+	opaque.SetNum( bsp.RecordCount( LUMP_SHADERS ) );
+	for ( int i = 0; i < opaque.Num( ); ++i ) {
+		opaque[ i ] = false;
+	}
+	const uint64_t bytes = modelBytes + uint64_t( native.NumAllocated( ) ) * sizeof( staticOccluderTriangle_t ) +
+						   uint64_t( opaque.NumAllocated( ) ) * sizeof( bool );
+	if ( bytes >= geometry.limits.memoryLimit ) {
+		return false;
+	}
+	geometry.limits.memoryLimit -= size_t( bytes );
+	if ( !trace.Build( bsp, opaque.Ptr( ), opaque.Num( ), geometry, work, &native ) ||
+		 modelBytes + trace.MemoryBytes( ) >= settings.geometry.limits.memoryLimit ) {
+		return false;
+	}
+	settings.geometry.limits.memoryLimit -= size_t( modelBytes + trace.MemoryBytes( ) );
+	settings.geometry.limits.maximumReferences = work;
+	settings.worldTriangles					   = &trace;
+	common->Printf( "q3Convert: retained light occlusion indexed %d opaque native static triangles\n",
+					trace.TriangleCount( ) );
+	return true;
+}
+
 static void RefreshRetainedLighting( const idCmdArgs &args, const bspView_t &bsp, const idList<unsigned char> &source,
-									 bool grouped, bool bakeOnly, bool trimLights ) {
+									 bool grouped, bool bakeOnly, bool trimLights, bool trimStaticModels ) {
 	const char *inputStem  = args.Argv( 3 );
 	const char *outputStem = args.Argv( 4 );
 	if ( !idGameDirPolicy::IsPortableSegment( inputStem ) || !idGameDirPolicy::IsPortableSegment( outputStem ) ||
@@ -8414,12 +8474,6 @@ static void RefreshRetainedLighting( const idCmdArgs &args, const bspView_t &bsp
 		common->Warning( "q3Convert: light-refresh requires the source scene's generated light-role materials" );
 		return;
 	}
-	idFile_Memory replacement;
-	mapReport_t	  report;
-	if ( !WriteRetainedMapLights( bsp, replacement, settings, report ) ) {
-		common->Warning( "q3Convert: light-refresh could not regenerate retained lights (%d)", int( report.error ) );
-		return;
-	}
 	idList<char> original;
 	{
 		idFileLocal input( fileSystem->OpenFileRead( inputBase + ".map", false ) );
@@ -8434,6 +8488,25 @@ static void RefreshRetainedLighting( const idCmdArgs &args, const bspView_t &bsp
 			common->Warning( "q3Convert: light-refresh input map read failed" );
 			return;
 		}
+	}
+	worldTriangleTrace_t staticTrace;
+	if ( trimStaticModels ) {
+		// Charge the input bytes retained during the splice as well.
+		const uint64_t retained = uint64_t( original.NumAllocated( ) ) + entities.MemoryBytes( );
+		if ( retained >= settings.geometry.limits.memoryLimit ) {
+			return;
+		}
+		settings.geometry.limits.memoryLimit -= size_t( retained );
+		if ( !BuildRetainedStaticTrace( inputBase, bsp, settings, staticTrace ) ) {
+			common->Warning( "q3Convert: light-refresh could not build native static occlusion" );
+			return;
+		}
+	}
+	idFile_Memory replacement;
+	mapReport_t	  report;
+	if ( !WriteRetainedMapLights( bsp, replacement, settings, report ) ) {
+		common->Warning( "q3Convert: light-refresh could not regenerate retained lights (%d)", int( report.error ) );
+		return;
 	}
 	bool success;
 	{
@@ -8787,8 +8860,12 @@ void Convert_f( const idCmdArgs &args ) {
 	const int  surfaceRefreshDepthEnd = surfaceRefreshAreaEnd - int( surfaceRefreshAreas );
 	const bool surfaceRefreshDepth =
 		surfaceRefresh && surfaceRefreshDepthEnd == 9 && idStr::Icmp( args.Argv( 6 ), "trim-depth" ) == 0;
-	const bool refreshBake	= lightRefresh && argc > 5 && idStr::Icmp( args.Argv( argc - 1 ), "bake-only-points" ) == 0;
-	const int  refreshGroupEnd = argc - int( refreshBake );
+	const bool refreshStaticModels =
+		lightRefresh && argc > 5 && idStr::Icmp( args.Argv( argc - 1 ), "trim-static-models" ) == 0;
+	const int  refreshBakeEnd = argc - int( refreshStaticModels );
+	const bool refreshBake =
+		lightRefresh && refreshBakeEnd > 5 && idStr::Icmp( args.Argv( refreshBakeEnd - 1 ), "bake-only-points" ) == 0;
+	const int  refreshGroupEnd = refreshBakeEnd - int( refreshBake );
 	const bool refreshGroup =
 		lightRefresh && refreshGroupEnd > 5 && idStr::Icmp( args.Argv( refreshGroupEnd - 1 ), "group-points" ) == 0;
 	const int  refreshTrimEnd = refreshGroupEnd - int( refreshGroup );
@@ -8826,7 +8903,7 @@ void Convert_f( const idCmdArgs &args ) {
 		  ( fogInfo && argc == 4 ) || ( gridInfo && argc == 6 ) || ( gridWrite && argc == 5 ) ||
 		  ( layoutCheck && argc == 4 ) || ( recipeCheck && ( argc == 4 || argc == 5 ) ) ||
 		  ( ( layoutRefresh || recipeRefresh ) && argc == 6 ) ||
-		  ( lightRefresh && ( refreshTrimEnd == 5 || refreshTrim ) ) ||
+		  ( lightRefresh && ( refreshTrimEnd == 5 || refreshTrim ) && ( !refreshStaticModels || refreshTrim ) ) ||
 		  ( surfaceRefresh && ( surfaceRefreshDepthEnd == 6 || surfaceRefreshDepth ) &&
 			( !surfaceRefreshTriangles || surfaceRefreshDepth || surfaceRefreshAreas ) &&
 			( !surfaceRefreshStaticModels || ( surfaceRefreshTriangles && surfaceRefreshAreas ) ) ) );
@@ -8892,8 +8969,9 @@ void Convert_f( const idCmdArgs &args ) {
 		common->Printf( "q3Convert surface-refresh <OS BSP path> <input stem> <output stem> <retail base directory> "
 						"[trim-depth <spacing> <reference depth>] [trim-area-sides] [trim-world-triangles] "
 						"[trim-static-models]\n" );
-		common->Printf( "q3Convert light-refresh <OS BSP path> <input stem> <output stem> "
-						"[trim-lights <spacing> <reference depth>] [group-points] [bake-only-points]\n" );
+		common->Printf(
+			"q3Convert light-refresh <OS BSP path> <input stem> <output stem> "
+			"[trim-lights <spacing> <reference depth>] [group-points] [bake-only-points] [trim-static-models]\n" );
 		common->Printf( "q3Convert grid-info <OS BSP path> <x> <y> <z>\n" );
 		common->Printf( "q3Convert grid-write <OS BSP path> <maps/q3convert/... without extension> <probe budget>\n" );
 		common->Printf( "q3Convert proc-area <OS PROC path> <native map geometry CRC> <x> <y> <z> [bounds]\n" );
@@ -8963,7 +9041,7 @@ void Convert_f( const idCmdArgs &args ) {
 		return;
 	}
 	if ( lightRefresh ) {
-		RefreshRetainedLighting( args, bsp, bytes, refreshGroup, refreshBake, refreshTrim );
+		RefreshRetainedLighting( args, bsp, bytes, refreshGroup, refreshBake, refreshTrim, refreshStaticModels );
 		return;
 	}
 	if ( gridWrite ) {
