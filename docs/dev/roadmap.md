@@ -2389,6 +2389,11 @@ area meshes are outside the current import path.
   Release process exited normally. This verifies that the dead-player update
   and delayed shutdown can complete in the restored scene. The immediate
   quit abort remains unexplained and the key gate remains unqualified.
+  A subsequent cover-fire probe returned the same abort code during save
+  loading, before the first input or pose sample. The last log messages were
+  collision models loaded during restore. A debugger replay exceeded its
+  120-second timeout during startup and restore and yielded no stack.
+  Keep save loading and delayed shutdown as separate reproduction cases.
   The converter also maps the pod encounter's `target_delay` (Base source
   38) to a native relay from `podenemies` to `trig_field2`. A Release fixture
   using the retail entity record confirmed a four-second activation delay
