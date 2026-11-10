@@ -1156,7 +1156,25 @@ bool idProjectile::Collide( const trace_t &collision, const idVec3 &velocity, bo
 			if ( bounceCount != -1 ) {
 				bounceCount--;
 			}
-			
+
+			const bool flechettePellet	= spawnArgs.GetBool( "jkx_flechette_pellet" );
+			const bool flechetteGrenade = spawnArgs.GetBool( "jkx_flechette_grenade" );
+			if ( flechettePellet || flechetteGrenade ) {
+				const idVec3 normal	   = collision.c.normal;
+				const float	 damping   = flechettePellet ? 0.25f : 0.5f;
+				const idVec3 reflected = ( velocity - normal * ( 2.0f * ( velocity * normal ) ) ) * damping;
+				physicsObj.SetLinearVelocity( reflected );
+				if ( flechettePellet ) {
+					// Retail shrapnel starts falling only after its first ricochet.
+					physicsObj.SetGravity( gameLocal.GetCurrentGravity( this ) * ( 800.0f / 1066.0f ) );
+				}
+				if ( normal.z > 0.7f && reflected.z < 40.0f ) {
+					physicsObj.PutToRest( );
+					if ( flechettePellet ) {
+						PostEventMS( &EV_Fizzle, 100 );
+					}
+				}
+			}
 			StartSound( "snd_ricochet", SND_CHANNEL_ITEM, 0, true, NULL );
 
 			float len = velocity.Length();

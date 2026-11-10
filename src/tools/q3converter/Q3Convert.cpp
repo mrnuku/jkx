@@ -8671,20 +8671,29 @@ enum jk2WeaponView_t {
 	JK2_VIEW_BRYAR,
 	JK2_VIEW_E11,
 	JK2_VIEW_BATON,
-	JK2_VIEW_REPEATER
+	JK2_VIEW_REPEATER,
+	JK2_VIEW_FLECHETTE
 };
 
 static bool ExportJK2TaggedWeaponView( const char *base, jk2WeaponView_t profile, idList<idStr> *bundle = NULL ) {
-	const char *const stems[]  = { "jkx_bryar_view", "jkx_e11_view", "jkx_baton_view", "jkx_repeater_view" };
-	const char *const models[] = { "models/weapons2/briar_pistol/briar_pistol.md3",
-								   "models/weapons2/blaster_r/blaster.md3", "models/weapons2/stun_baton/baton.md3",
-								   "models/weapons2/heavy_repeater/heavy_repeater.md3" };
-	const char *const hands[]  = {
-		"models/weapons2/briar_pistol/briar_pistol_hand.md3", "models/weapons2/blaster_r/blaster_hand.md3",
-		"models/weapons2/stun_baton/baton_hand.md3", "models/weapons2/heavy_repeater/heavy_repeater_hand.md3" };
-	const char		 *stem	   = stems[ profile ];
-	const char		 *weaponMember = models[ profile ];
-	const char		 *hand		   = hands[ profile ];
+	struct weaponViewSource_t {
+		const char *stem;
+		const char *model;
+		const char *hand;
+		int			surfaceCount;
+	};
+
+	const weaponViewSource_t sources[] = {
+		{ "jkx_bryar_view", "models/weapons2/briar_pistol/briar_pistol.md3",
+		  "models/weapons2/briar_pistol/briar_pistol_hand.md3", 1 },
+		{ "jkx_e11_view", "models/weapons2/blaster_r/blaster.md3", "models/weapons2/blaster_r/blaster_hand.md3", 5 },
+		{ "jkx_baton_view", "models/weapons2/stun_baton/baton.md3", "models/weapons2/stun_baton/baton_hand.md3", 1 },
+		{ "jkx_repeater_view", "models/weapons2/heavy_repeater/heavy_repeater.md3",
+		  "models/weapons2/heavy_repeater/heavy_repeater_hand.md3", 1 },
+		{ "jkx_flechette_view", "models/weapons2/golan_arms/golan_arms.md3",
+		  "models/weapons2/golan_arms/golan_arms_hand.md3", 3 } };
+	const weaponViewSource_t &source   = sources[ profile ];
+	const char				 *stem	   = source.stem;
 	const idStr meshPath = va( "models/q3convert/%s.md5mesh", stem );
 	const idStr defPath	 = va( "def/%s.def", stem );
 
@@ -8721,11 +8730,10 @@ static bool ExportJK2TaggedWeaponView( const char *base, jk2WeaponView_t profile
 	idList<surfaceMesh_t> meshes;
 	idList<md3TagPose_t>  flash;
 	idList<md3TagPose_t>  weapon;
-	if ( !assets.Find( weaponMember, reference ) || !assets.Read( reference, bytes, 128u * 1024u ) ||
-		 !ReadStaticMd3( bytes.Ptr( ), bytes.Num( ), limits, meshes ) ||
-		 meshes.Num( ) != ( profile == JK2_VIEW_E11 ? 5 : 1 ) ||
+	if ( !assets.Find( source.model, reference ) || !assets.Read( reference, bytes, 128u * 1024u ) ||
+		 !ReadStaticMd3( bytes.Ptr( ), bytes.Num( ), limits, meshes ) || meshes.Num( ) != source.surfaceCount ||
 		 !ReadMd3TagTrack( bytes.Ptr( ), bytes.Num( ), "tag_flash", false, limits, flash ) || flash.Num( ) != 1 ||
-		 !assets.Find( hand, reference ) || !assets.Read( reference, bytes, 128u * 1024u ) ||
+		 !assets.Find( source.hand, reference ) || !assets.Read( reference, bytes, 128u * 1024u ) ||
 		 !ReadMd3TagTrack( bytes.Ptr( ), bytes.Num( ), "tag_weapon", true, limits, weapon ) || weapon.Num( ) != 15 ) {
 		common->Warning( "q3Convert: invalid tagged weapon mesh, muzzle tag or 15-frame hand track" );
 		return false;
@@ -14419,6 +14427,142 @@ static void ExportJK2PlayerRepeater( const char *base ) {
 	common->Warning( "q3Convert: player Heavy Repeater export failed" );
 }
 
+static void ExportJK2PlayerFlechette( const char *base ) {
+	const idStr defPath		 = "def/jkx_player_flechette.def";
+	const idStr soundPath	 = "sound/jkx_player_flechette.sndshd";
+	const idStr materialPath = "materials/q3convert/jkx_flechette.mtr";
+	const idStr effectPath	 = "effects/q3convert/jkx_flechette_blast.fx";
+	if ( fileSystem->ReadFile( "def/jkx_player_repeater.def", NULL ) <= 0 ) {
+		common->Warning( "q3Convert: export jk2-player-repeater before the flechette bundle" );
+		return;
+	}
+	const idStr outputPaths[] = { defPath, soundPath, materialPath, effectPath };
+	for ( const idStr &path : outputPaths ) {
+		if ( fileSystem->ReadFile( path, NULL ) >= 0 || fileSystem->ReadFile( path + ".pending", NULL ) >= 0 ) {
+			common->Warning( "q3Convert: player flechette bundle already exists: %s", path.c_str( ) );
+			return;
+		}
+	}
+	assetSet_t assets;
+	if ( !OpenSources( base, assets ) ) {
+		return;
+	}
+	idList<idStr> owned;
+	bool		  success = ExportJK2TaggedWeaponView( base, JK2_VIEW_FLECHETTE, &owned );
+	if ( success ) {
+		const int before = owned.Num( );
+		ExportSkeletal( base, "models/weapons2/golan_arms/golan_arms_w.glm", "*default", "jkx_flechette_world", NULL,
+						NULL, "-", 0.0f, false, &owned );
+		success =
+			owned.Num( ) > before &&
+			ExportStaticMd3( base, "models/weapons2/golan_arms/projectilemain.md3", "jkx_flechette_pellet", &owned ) &&
+			ExportStaticMd3( base, "models/weapons2/golan_arms/projectile.md3", "jkx_flechette_grenade", &owned );
+	}
+	const char *const imageSources[] = { "gfx/effects/whiteglow.jpg", "gfx/hud/w_icon_flechette.tga" };
+	const char *const imageOutputs[] = { "textures/q3convert/jkx_flechette_glow.jpg",
+										 "textures/q3convert/jkx_flechette_icon.tga" };
+	for ( int i = 0; success && i < 2; ++i ) {
+		assetReference_t	  source;
+		idList<unsigned char> bytes;
+		success = assets.Find( imageSources[ i ], source ) && assets.Read( source, bytes, 512u * 1024u ) &&
+				  PublishGeneratedFile( imageOutputs[ i ], bytes.Ptr( ), bytes.Num( ) );
+		if ( success ) {
+			owned.Append( imageOutputs[ i ] );
+		}
+	}
+	const char *const sources[] = { "fire.mp3",		 "alt_fire.mp3",   "ricochet1.wav",
+									"ricochet2.wav", "shot_death.mp3", "select.mp3" };
+	const char *const cues[]	= { "fire", "alt_fire", "ricochet1", "ricochet2", "explode", "select" };
+	idStr			  sounds;
+	uint64_t		  outputBudget = 4u * 1024u * 1024u;
+	uint64_t		  workBudget   = bspSettings_t( ).maximumReferences;
+	for ( int i = 0; success && i < 6; ++i ) {
+		const idStr		 name	= "sound/weapons/flechette/" + idStr( sources[ i ] );
+		const idStr		 sample = va( "sound/q3convert/jkx_flechette_%s.wav", cues[ i ] );
+		assetReference_t source;
+		success = ResolveIcarusSound( assets, name, source ) &&
+				  ExportResolvedSound( assets, source, sample, 512u * 1024u, &outputBudget, &workBudget );
+		if ( success ) {
+			owned.Append( sample );
+			if ( i < 2 || i > 3 ) {
+				sounds += va( "jkx_flechette_%s\n{\n%s\n}\n", cues[ i ], sample.c_str( ) );
+			}
+		}
+	}
+	sounds += "jkx_flechette_ricochet\n{\nsound/q3convert/jkx_flechette_ricochet1.wav\n"
+			  "sound/q3convert/jkx_flechette_ricochet2.wav\n}\n";
+	const char	materials[]	  = "jkx/flechette/glow\n{\ntranslucent\nnoShadows\ntwoSided\n"
+								"{\nblend add\nmap textures/q3convert/jkx_flechette_glow.jpg\nclamp\ncolored\n}\n}\n";
+	const char	effect[]	  = "effect effects/q3convert/jkx_flechette_blast\n{\nsize 128\n"
+								"spawner \"flash\"\n{\ncount 1,1\nsprite\n{\nduration 0.25,0.25\nblend add\n"
+								"material \"jkx/flechette/glow\"\nstart { size { point 28,28 } fade { point 1 } }\n"
+								"end { size { point 80,80 } fade { point 0 } }\n}\n}\n}\n";
+	const idStr textPaths[]	  = { soundPath, materialPath, effectPath };
+	const char *const texts[] = { sounds.c_str( ), materials, effect };
+	for ( int i = 0; success && i < 3; ++i ) {
+		success = PublishGeneratedFile( textPaths[ i ], texts[ i ], strlen( texts[ i ] ) );
+		if ( success ) {
+			owned.Append( textPaths[ i ] );
+		}
+	}
+
+	// The retail SP weapons.dat and g_weapon.cpp define one shared reserve,
+	// six primary pellets and a pair of timed secondary grenades.
+	const char definition[] =
+		"model jkx_flechette_world_model\n{\nmesh models/q3convert/jkx_flechette_world.md5mesh\n}\n"
+		"entityDef jkx_flechette_view_style\n{\n\"viewoffset\" \"0 0 0\"\n}\n"
+		"entityDef jkx_player_kyle_flechette\n{\n\"inherit\" \"jkx_player_kyle_repeater\"\n"
+		"\"def_weapon7\" \"weapon_jkx_flechette\"\n}\n"
+		"entityDef weapon_jkx_flechette\n{\n\"inherit\" \"weapon_jkx_repeater\"\n"
+		"\"weaponclass\" \"rvWeaponJKXFlechette\"\n\"jkx_flechette\" \"1\"\n"
+		"\"model_view\" \"jkx_flechette_view_model\"\n\"model_view_strogg\" \"jkx_flechette_view_model\"\n"
+		"\"model_world\" \"jkx_flechette_world_model\"\n"
+		"\"def_viewStyle\" \"jkx_flechette_view_style\"\n\"def_viewStyle1\" \"jkx_flechette_view_style\"\n"
+		"\"fireRate\" \"0.55\"\n\"altFireRate\" \"0.4\"\n"
+		"\"def_projectile\" \"jkx_flechette_pellet\"\n\"def_altprojectile\" \"jkx_flechette_grenade\"\n"
+		"\"snd_fire\" \"jkx_flechette_fire\"\n\"snd_alt_fire\" \"jkx_flechette_alt_fire\"\n"
+		"\"snd_raise\" \"jkx_flechette_select\"\n\"inv_icon\" \"textures/q3convert/jkx_flechette_icon\"\n"
+		"\"inv_name\" \"#str_981119\"\n"
+		"\"flashColor\" \"1 0.55 0.2 1\"\n\"jkx_primary_flash_color\" \"1 0.55 0.2\"\n"
+		"\"jkx_alt_flash_color\" \"1 0.55 0.2\"\n}\n"
+		"entityDef jkx_flechette_pellet\n{\n\"inherit\" \"jkx_repeater_primary_projectile\"\n"
+		"\"def_jkx_bolt\" \"jkx_flechette_bolt\"\n\"jkx_flechette_pellet\" \"1\"\n"
+		"\"model\" \"models/q3convert/jkx_flechette_pellet.lwo\"\n"
+		"\"def_damage\" \"jkx_flechette_pellet_damage\"\n"
+		"\"velocity\" \"3500 0 0\"\n\"gravity\" \"0\"\n"
+		"\"bounce\" \"0.25\"\n\"bounce_count\" \"2\"\n"
+		"\"detonate_on_world\" \"0\"\n\"detonate_on_actor\" \"1\"\n"
+		"\"snd_ricochet\" \"jkx_flechette_ricochet\"\n\"snd_explode\" \"\"\n"
+		"\"light_radius\" \"24\"\n\"light_color\" \"1 0.55 0.2\"\n}\n"
+		"entityDef jkx_flechette_grenade\n{\n\"inherit\" \"projectile_blaster\"\n"
+		"\"spawnclass\" \"idProjectile\"\n\"jkx_flechette_grenade\" \"1\"\n"
+		"\"model\" \"models/q3convert/jkx_flechette_grenade.lwo\"\n"
+		"\"model_tracer\" \"\"\n\"fx_fly\" \"\"\n\"snd_fly\" \"\"\n"
+		"\"def_damage\" \"jkx_flechette_grenade_damage\"\n\"def_splash_damage\" \"jkx_flechette_grenade_damage\"\n"
+		"\"velocity\" \"950 0 0\"\n\"gravity\" \"0.750469043\"\n\"mass\" \"4\"\n"
+		"\"mins\" \"-3 -3 -3\"\n\"maxs\" \"3 3 3\"\n"
+		"\"bounce\" \"0.5\"\n\"bounce_count\" \"-1\"\n"
+		"\"detonate_on_world\" \"0\"\n\"detonate_on_actor\" \"1\"\n\"detonate_on_fuse\" \"1\"\n"
+		"\"fuse\" \"1.5\"\n\"fuse_random\" \"2\"\n"
+		"\"snd_ricochet\" \"jkx_flechette_ricochet\"\n\"snd_explode\" \"jkx_flechette_explode\"\n"
+		"\"fx_impact\" \"effects/q3convert/jkx_flechette_blast.fx\"\n"
+		"\"fx_detonate\" \"effects/q3convert/jkx_flechette_blast.fx\"\n}\n"
+		"entityDef jkx_flechette_pellet_damage\n{\n\"damage\" \"15\"\n\"noDifficultyScale\" \"1\"\n}\n"
+		"entityDef jkx_flechette_grenade_damage\n{\n\"damage\" \"20\"\n\"radius\" \"128\"\n"
+		"\"noDifficultyScale\" \"1\"\n}\n"
+		"entityDef jkx_flechette_bolt\n{\n\"layers\" \"1\"\n"
+		"\"layer0_sprite\" \"1\"\n\"layer0_extent\" \"0 0 4\"\n\"layer0_color\" \"1 0.55 0.2 0.55\"\n"
+		"\"layer0_material\" \"jkx/flechette/glow\"\n}\n";
+	if ( success && PublishGeneratedFile( defPath, definition, sizeof( definition ) - 1 ) ) {
+		common->Printf( "q3Convert: exported native JK2 player Golan Arms flechette bundle\n" );
+		return;
+	}
+	for ( int i = owned.Num( ) - 1; i >= 0; --i ) {
+		fileSystem->RemoveFileChecked( owned[ i ] );
+	}
+	common->Warning( "q3Convert: player flechette export failed" );
+}
+
 void Convert_f( const idCmdArgs &args ) {
 	if ( args.Argc( ) == 3 && idStr::Icmp( args.Argv( 1 ), "jk2-post-hall-explosions" ) == 0 ) {
 		ExportJK2PostHallExplosions( args.Argv( 2 ) );
@@ -14439,6 +14583,10 @@ void Convert_f( const idCmdArgs &args ) {
 	}
 	if ( args.Argc( ) == 3 && idStr::Icmp( args.Argv( 1 ), "jk2-post-fuel-smoke" ) == 0 ) {
 		ExportJK2PostFuelSmoke( args.Argv( 2 ) );
+		return;
+	}
+	if ( args.Argc( ) == 3 && idStr::Icmp( args.Argv( 1 ), "jk2-player-flechette" ) == 0 ) {
+		ExportJK2PlayerFlechette( args.Argv( 2 ) );
 		return;
 	}
 	if ( args.Argc( ) == 3 && idStr::Icmp( args.Argv( 1 ), "jk2-player-repeater" ) == 0 ) {
@@ -14913,6 +15061,7 @@ void Convert_f( const idCmdArgs &args ) {
 		common->Printf( "q3Convert jk2-player-e11 <retail base directory>\n" );
 		common->Printf( "q3Convert jk2-player-baton <retail base directory>\n" );
 		common->Printf( "q3Convert jk2-player-repeater <retail base directory>\n" );
+		common->Printf( "q3Convert jk2-player-flechette <retail base directory>\n" );
 		common->Printf( "q3Convert jk2-e11-effects <retail base directory>\n" );
 		common->Printf( "q3Convert jk2-turret-effects <retail base directory>\n" );
 		common->Printf( "q3Convert jk2-kyle-presentation <retail base directory>\n" );

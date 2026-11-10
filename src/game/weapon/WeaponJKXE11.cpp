@@ -15,6 +15,7 @@ protected:
 		float spread;
 		int	  cadence;
 		int	  cost;
+		int	  projectiles = 1;
 	};
 
 	virtual fireProfile_t FireProfile( bool alternate ) const;
@@ -57,7 +58,7 @@ rvWeaponJKXE11::fireProfile_t rvWeaponJKXE11::FireProfile( bool alternate ) cons
 }
 
 void rvWeaponJKXE11::FireShot( bool alternate, const fireProfile_t &profile ) {
-	if ( !AttackWithAmmoCost( alternate, 1, profile.spread, 0.0f, 1.0f, profile.cost, true ) ) {
+	if ( !AttackWithAmmoCost( alternate, profile.projectiles, profile.spread, 0.0f, 1.0f, profile.cost, true ) ) {
 		return;
 	}
 	nextAttackTime = gameLocal.time + profile.cadence;
@@ -164,5 +165,31 @@ void rvWeaponJKXRepeater::OnLaunchProjectile( idProjectile *projectile ) {
 	if ( cvarSystem->GetCVarBool( "developer" ) ) {
 		gameLocal.Printf( "JKX_REPEATER_SHOT %d %d %d %.2f %.2f\n", gameLocal.time, int( alternate ), TotalAmmoCount( ),
 						  velocity.Length( ), velocity.z );
+	}
+}
+
+class rvWeaponJKXFlechette : public rvWeaponJKXE11 {
+public:
+	CLASS_PROTOTYPE( rvWeaponJKXFlechette );
+
+protected:
+	fireProfile_t FireProfile( bool alternate ) const override;
+	void OnLaunchProjectile( idProjectile *projectile ) override;
+};
+
+CLASS_DECLARATION( rvWeaponJKXE11, rvWeaponJKXFlechette )
+END_CLASS
+
+rvWeaponJKXE11::fireProfile_t rvWeaponJKXFlechette::FireProfile( bool alternate ) const {
+	return alternate ? fireProfile_t{ 0.0f, 400, 8, 2 } : fireProfile_t{ 0.0f, 550, 8, 6 };
+}
+
+void rvWeaponJKXFlechette::OnLaunchProjectile( idProjectile *projectile ) {
+	rvWeaponJKXE11::OnLaunchProjectile( projectile );
+	if ( projectile != NULL && cvarSystem->GetCVarBool( "developer" ) ) {
+		const bool	 alternate = projectile->spawnArgs.GetBool( "jkx_flechette_grenade" );
+		const idVec3 velocity  = projectile->GetPhysics( )->GetLinearVelocity( );
+		gameLocal.Printf( "JKX_FLECHETTE_PROJECTILE %d %d %d %.2f %.2f\n", gameLocal.time, int( alternate ),
+						  TotalAmmoCount( ), velocity.Length( ), velocity.z );
 	}
 }
