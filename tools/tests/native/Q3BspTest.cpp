@@ -2426,6 +2426,37 @@ static void TestRackMap( ) {
 		   "rack energy variants must share their native pose and have disjoint skill filters" );
 }
 
+static void TestCargoMap( ) {
+	fixture_t			  fixture;
+	idList<unsigned char> bytes = fixture.Build( );
+	bspView_t			  bsp;
+	Check( bsp.Open( bytes.Ptr( ), bytes.Num( ) ), "cargo fixture source rejected" );
+	mapScriptRunner_t cargo		 = { };
+	cargo.sourceEntity			 = 1640;
+	cargo.cargo					 = true;
+	cargo.cargoDrops			 = 8;
+	cargo.excludedSkills		 = 6;
+	cargo.placedBounds[ 1 ][ 2 ] = 73;
+	memcpy( cargo.placedModel, "models/q3convert/cargo.lwo", sizeof( "models/q3convert/cargo.lwo" ) );
+	mapSettings_t settings;
+	settings.jk2Campaign	   = true;
+	settings.scriptRunners	   = &cargo;
+	settings.scriptRunnerCount = 1;
+	testFile_t	output;
+	mapReport_t report;
+	Check( WriteCollisionMap( bsp, 0, output, settings, report ), "cargo export failed" );
+	output.bytes.Append( 0 );
+	const char *text = reinterpret_cast<const char *>( output.bytes.Ptr( ) );
+	Check( strstr( text, "\"classname\" \"jkx_cargo\"\n\"name\" \"q3_cargo_1640\"" ) != NULL &&
+			   strstr( text, "\"jkx_source_target\" \"q3_cargo_release_1640\"" ) != NULL &&
+			   strstr( text, "\"maxs\" \"0 0 73\"\n\"not_medium\" \"1\"\n\"not_hard\" \"1\"" ) != NULL &&
+			   strstr( text, "\"classname\" \"jkx_cargo_battery\"\n\"name\" \"q3_cargo_drop_1640_3\"" ) != NULL &&
+			   strstr( text, "\"jkx_source_targetname\" \"q3_cargo_release_1640\"\n\"start_off\" \"1\"" ) != NULL &&
+			   strstr( text, "\"origin\" \"16 -16 16\"\n\"not_medium\" \"1\"\n\"not_hard\" \"1\"" ) != NULL &&
+			   strstr( text, "q3_cargo_drop_1640_0" ) == NULL,
+		   "cargo hull, release alias, skill exclusions or battery position changed" );
+}
+
 static void TestStructuralMap( ) {
 	fixture_t	   fixture;
 	unsigned char *leaves = fixture.Allocate( LUMP_LEAVES, 2 * 48 );
@@ -6931,6 +6962,7 @@ int main( int argc, char **argv ) {
 	TestCinematicLookPoint( );
 	TestPlacedModelMap( );
 	TestRackMap( );
+	TestCargoMap( );
 	TestStructuralMap( );
 	TestEntities( );
 	TestSourceGrid( );

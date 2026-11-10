@@ -3633,6 +3633,7 @@ void idPlayer::SavePersistantInfo( void ) {
 		playerInfo.SetInt( "jkx_force_energy", JK2ForceEnergy( spawnArgs ) );
 		playerInfo.SetInt( "jkx_ammo_powercell", spawnArgs.GetInt( "jkx_ammo_powercell" ) );
 		playerInfo.SetInt( "jkx_ammo_metal_bolts", spawnArgs.GetInt( "jkx_ammo_metal_bolts" ) );
+		playerInfo.SetInt( "jkx_battery_charge", spawnArgs.GetInt( "jkx_battery_charge", "2500" ) );
 	}
 }
 

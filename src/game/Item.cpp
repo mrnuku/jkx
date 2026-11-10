@@ -831,6 +831,19 @@ bool idItem::GiveToPlayer( idPlayer *player, bool updateHud ) {
 		return false;
 	}
 
+	const int battery = spawnArgs.GetInt( "jkx_battery_pickup" );
+	if ( battery > 0 && !gameLocal.isMultiplayer && gameLocal.world != NULL &&
+		 idStr::Icmp( gameLocal.world->spawnArgs.GetString( "jkx_title" ), "jk2" ) == 0 ) {
+		const int maximum = 2500;
+		const int charge  = idMath::ClampInt( 0, maximum, player->spawnArgs.GetInt( "jkx_battery_charge", "2500" ) );
+		if ( charge == maximum ) {
+			return false;
+		}
+		player->spawnArgs.SetInt( "jkx_battery_charge", charge + Min( battery, maximum - charge ) );
+		player->spawnArgs.SetInt( "jkx_battery_charge_until", gameLocal.time + 3000 );
+		return true;
+	}
+
 	if ( spawnArgs.GetBool( "inv_carry" ) ) {
 		return player->GiveInventoryItem( &spawnArgs, updateHud );
 	} 
@@ -1226,6 +1239,9 @@ void idItem::Event_Trigger( idEntity *activator ) {
 		if ( !canPickUp ) {
 			canPickUp = true;
 			Show( );
+			if ( spawnArgs.GetBool( "jkx_drop_on_release" ) ) {
+				PostEventMS( &EV_DropToFloor, 0 );
+			}
 		}
 		return;
 	}
