@@ -172,6 +172,7 @@ struct mapScriptRunner_t {
 	bool  scriptedMover;
 	bool				 walkwayRoffBreak;
 	bool				 noDrawBreakable;
+	bool				 canonicalCoreShield;
 	bool				 moverUseCallback;
 	int					 numericParmCount;
 	int					 numericParms[ 3 ];
