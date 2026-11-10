@@ -424,6 +424,28 @@ static bool IsInsertedArmContinuation( const icarusView_t &script, const scriptB
 		   MatchDoorContinuationTarget( script, offset, ICARUS_USE, "trigger_extend" ) && offset == block.end;
 }
 
+static bool IsInsertedWalkwayPlayerSafety( const icarusView_t &script, const scriptBlock_t &block ) {
+	if ( !AsciiEqual( block.name, "kyle" ) ) {
+		return false;
+	}
+	static const char *const fields[] = { "set_invincible", "set_player_locked" };
+	int						 offset	  = block.begin;
+	for ( const char *expected : fields ) {
+		icarusInstruction_t instruction;
+		icarusMember_t		field;
+		icarusMember_t		value;
+		if ( offset >= block.end || !script.ReadInstruction( offset, instruction ) || instruction.flags != 0 ||
+			 instruction.opcode != ICARUS_SET || instruction.memberCount != 2 ||
+			 !script.ReadMember( instruction, 0, field ) || field.Text( ) == NULL ||
+			 !AsciiEqual( field.Text( ), expected ) || !script.ReadMember( instruction, 1, value ) ||
+			 value.Text( ) == NULL || !AsciiEqual( value.Text( ), "true" ) ) {
+			return false;
+		}
+		offset = instruction.nextOffset;
+	}
+	return offset == block.end;
+}
+
 static bool ReadLiteralLoopCount( const icarusView_t &script, const icarusInstruction_t &instruction, int &count ) {
 	icarusMember_t member;
 	if ( instruction.memberCount != 1 || !script.ReadMember( instruction, 0, member ) || member.type != 6 ) {
@@ -576,7 +598,9 @@ static bool CollectScriptBlocks( const icarusView_t &script, scriptBlock_t ( &bl
 											  IsInsertedDoorContinuation( script, block, blocks, count );
 				block.insertLoopClear		= false;
 				const bool armContinuation	= depth == 0 && IsInsertedArmContinuation( script, block );
-				if ( janRestore || doorContinuation || armContinuation || IsInsertedPresentation( script, block ) ) {
+				const bool walkwaySafety	= depth == 0 && IsInsertedWalkwayPlayerSafety( script, block );
+				if ( janRestore || doorContinuation || armContinuation || walkwaySafety ||
+					 IsInsertedPresentation( script, block ) ) {
 					block.insertPresentation = true;
 				} else {
 					result.offset = block.offset;

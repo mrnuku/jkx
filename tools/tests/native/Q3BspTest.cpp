@@ -4696,6 +4696,45 @@ static void TestIcarusPresentationInsert( ) {
 		   "ICARUS INSERT accepted an unsupported body" );
 }
 
+static void TestIcarusWalkwaySafetyInsert( ) {
+	unsigned char bytes[ 256 ] = { 73, 66, 73, 0, 195, 245, 200, 63 };
+	int			  offset	   = AddIcarusLoopFixtureBlock( bytes, 8, 19, 2 );
+	const int	  receiver	   = offset;
+	offset					   = AddCameraFixtureText( bytes, offset, "kyle" );
+	offset					   = AddIcarusLoopFixtureNumber( bytes, offset, 55.0f );
+	offset					   = AddIcarusLoopFixtureBlock( bytes, offset, 26, 2 );
+	offset					   = AddCameraFixtureText( bytes, offset, "SET_INVINCIBLE" );
+	offset					   = AddCameraFixtureText( bytes, offset, "true" );
+	offset					   = AddIcarusLoopFixtureBlock( bytes, offset, 26, 2 );
+	offset					   = AddCameraFixtureText( bytes, offset, "SET_PLAYER_LOCKED" );
+	const int value			   = offset;
+	offset					   = AddCameraFixtureText( bytes, offset, "true" );
+	offset					   = AddIcarusLoopFixtureBlock( bytes, offset, 25, 0 );
+	icarusView_t		view;
+	icarusTranslation_t result;
+	testFile_t			output;
+	Check( view.Open( bytes, offset ) && WriteIcarusScript( view, "walkway", &output, result ),
+		   "ICARUS walkway Kyle safety INSERT did not translate" );
+	output.bytes.Append( 0 );
+	const char *script	   = reinterpret_cast<const char *>( output.bytes.Ptr( ) );
+	const char *protection = strstr( script, "owner.jkxSetActor( \"SET_INVINCIBLE\", 1 )" );
+	const char *lock	   = strstr( script, "owner.jkxSetActor( \"SET_PLAYER_LOCKED\", 1 )" );
+	Check( strstr( script, "owner.jkxInsertAffect( \"kyle\", \"jkx_icarus_walkway_affect_8\"" ) != NULL &&
+			   protection != NULL && lock != NULL && protection < lock,
+		   "ICARUS walkway safety lost insertion or changed safety-command order" );
+	memcpy( bytes + receiver + 8, "test", 4 );
+	testFile_t wrongReceiver;
+	Check( view.Open( bytes, offset ) && !WriteIcarusScript( view, "walkway", &wrongReceiver, result ) &&
+			   result.offset == 8 && result.opcode == 19,
+		   "ICARUS walkway safety INSERT accepted the wrong receiver" );
+	memcpy( bytes + receiver + 8, "kyle", 4 );
+	memcpy( bytes + value + 8, "nope", 4 );
+	testFile_t wrongValue;
+	Check( view.Open( bytes, offset ) && !WriteIcarusScript( view, "walkway", &wrongValue, result ) &&
+			   result.offset == 8 && result.opcode == 19,
+		   "ICARUS walkway safety INSERT accepted the wrong operand" );
+}
+
 static void TestIcarusTaggedOrigin( ) {
 	unsigned char bytes[ 192 ] = { 73, 66, 73, 0, 195, 245, 200, 63 };
 	int			  offset	   = AddIcarusLoopFixtureBlock( bytes, 8, 26, 4 );
@@ -6164,6 +6203,7 @@ int main( int argc, char **argv ) {
 	TestIcarusView( );
 	TestIcarusUseScriptSwitch( );
 	TestIcarusPresentationInsert( );
+	TestIcarusWalkwaySafetyInsert( );
 	TestIcarusLocationCondition( );
 	TestIcarusTaggedOrigin( );
 	TestIcarusClearAnimationHold( );
