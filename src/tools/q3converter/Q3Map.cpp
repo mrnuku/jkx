@@ -2163,12 +2163,16 @@ bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, cons
 			continue;
 		}
 		const bool fuelLoop = runner.fuelPulseLoop[ 0 ] != '\0';
-		if ( runner.fuelPulseDelay != 0 || runner.fuelPulseJitter != 0 || runner.fuelPulseLarge || fuelLoop ) {
+		if ( runner.fuelPulseDelay != 0 || runner.fuelPulseJitter != 0 || runner.fuelPulseLarge || fuelLoop ||
+			 runner.fuelSmoke ) {
 			const bool defaultCadence = runner.fuelPulseDelay == 200 && runner.fuelPulseJitter == 0;
 			const bool authoredJitter = ( runner.fuelPulseDelay == 2500 && runner.fuelPulseJitter == 750 ) ||
 										( runner.fuelPulseDelay == 3100 && runner.fuelPulseJitter == 500 );
 			if ( runner.targetName[ 0 ] == '\0' || ( !defaultCadence && !authoredJitter ) ||
-				 fuelLoop != defaultCadence || ( runner.fuelPulseLarge && !defaultCadence ) ) {
+				 fuelLoop != ( defaultCadence && !runner.fuelSmoke ) ||
+				 ( runner.fuelPulseLarge && ( !defaultCadence || runner.fuelSmoke ) ) ||
+				 ( runner.fuelSmoke && ( !defaultCadence || strcmp( runner.targetName, "fuel_smoke" ) != 0 ||
+										 ( runner.sourceEntity != 948 && runner.sourceEntity != 1556 ) ) ) ) {
 				report.error = MAP_BAD_INPUT;
 				return false;
 			}
@@ -2179,8 +2183,13 @@ bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, cons
 			out.Text( "\"\n\"jkx_source_targetname\" \"" );
 			out.Text( runner.targetName );
 			out.Text( "\"\n\"start_on\" \"0\"\n\"loop\" \"0\"\n\"noclipmodel\" \"1\"\n\"fx\" \"" );
-			out.Text( runner.fuelPulseLarge ? "effects/q3convert/jkx_post_fuel_jet_large"
-											: "effects/q3convert/jkx_post_fuel_jet" );
+			if ( runner.fuelSmoke ) {
+				out.Text( "effects/q3convert/jkx_post_fuel_smoke" );
+				out.Text( "\"\n\"jkx_fuel_visual_only\" \"1" );
+			} else {
+				out.Text( runner.fuelPulseLarge ? "effects/q3convert/jkx_post_fuel_jet_large"
+												: "effects/q3convert/jkx_post_fuel_jet" );
+			}
 			if ( fuelLoop ) {
 				out.Text( "\"\n\"snd_jkx_fuel_loop\" \"" );
 				out.Text( runner.fuelPulseLoop );

@@ -1749,6 +1749,27 @@ static const postFuelPulse_t *PostFuelPulse( int entity ) {
 	return NULL;
 }
 
+struct postFuelSmoke_t {
+	int			entity;
+	const char *origin;
+	int			aimEntity;
+	const char *aimAlias;
+	const char *aimOrigin;
+};
+
+static const postFuelSmoke_t *PostFuelSmoke( int entity ) {
+	static const postFuelSmoke_t sources[] = {
+		{ 948, "1632 2416 -544", 249, "steam_aim", "1636 2388 -548" },
+		{ 1556, "1744 2592 -544", 1557, "t338", "1748 2564 -548" },
+	};
+	for ( const postFuelSmoke_t &source : sources ) {
+		if ( entity == source.entity ) {
+			return &source;
+		}
+	}
+	return NULL;
+}
+
 static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, uint64_t available, uint64_t &work,
 									const char *sceneStem, const char *baseExitStem, campaignRunners_t &runners ) {
 	entitySettings_t settings;
@@ -1891,6 +1912,7 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 		}
 		const bool tubeBurst	= classname != NULL && entities.Equal( *classname, "fx_runner" ) && pointName != NULL &&
 								  entities.Equal( *pointName, "tubes_explode" );
+		const postFuelSmoke_t *fuelSmoke = IsKejimPostExit( entities ) ? PostFuelSmoke( index ) : NULL;
 		const postFuelPulse_t *fuelPulse =
 			classname != NULL && pointName != NULL && entities.Equal( *classname, "fx_runner" ) ? PostFuelPulse( index )
 																								: NULL;
@@ -2073,9 +2095,10 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 			 !coolantHurt && !generatorHurt && !walkwayHurt && !baseSecurityPanel && !baseSecurityOfficer &&
 			 !emplaced && !ceilingTurret && !refTag && !cameraTrackCorner && !lookPoint && !cockpitSpeaker &&
 			 cinematicAudio == NULL && !sourceBeam && !coreBeam && !forceField && !smallShield && !largeShield &&
-			 !bacta && !coolantSteam && fuelPulse == NULL && !tubeBurst && tubeStage == 0 && beamTrain == NULL &&
-			 !mouseSpawner && !scriptedMover && !dangerBlock && !crystalMover && !crystalCutter && !crystalPod &&
-			 navGoalSize == 0 && ( classname == NULL || !entities.Equal( *classname, "target_scriptrunner" ) ) ) {
+			 !bacta && !coolantSteam && fuelPulse == NULL && fuelSmoke == NULL && !tubeBurst && tubeStage == 0 &&
+			 beamTrain == NULL && !mouseSpawner && !scriptedMover && !dangerBlock && !crystalMover && !crystalCutter &&
+			 !crystalPod && navGoalSize == 0 &&
+			 ( classname == NULL || !entities.Equal( *classname, "target_scriptrunner" ) ) ) {
 			continue;
 		}
 		if ( ++candidates > RUNNER_LIMIT ) {
@@ -3617,6 +3640,41 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 				continue;
 			}
 			runner.tubeEffectStage = tubeStage;
+			runners.entries.Append( runner );
+			++tubeEffectCount;
+			continue;
+		}
+		if ( fuelSmoke != NULL ) {
+			const postFuelSmoke_t &source = *fuelSmoke;
+			float				   aim[ 3 ];
+			if ( flags != 1 || entities.Entity( index )->pairCount != 6 ||
+				 !MatchPostDeathDonorField( entities, index, "classname", "fx_runner" ) ||
+				 !MatchPostDeathDonorField( entities, index, "targetname", "fuel_smoke" ) ||
+				 !MatchPostDeathDonorField( entities, index, "fxFile", "black_smoke2" ) ||
+				 !MatchPostDeathDonorField( entities, index, "origin", source.origin ) ||
+				 !MatchPostDeathDonorField( entities, index, "target", source.aimAlias ) ||
+				 !MatchPostDeathDonorField( entities, source.aimEntity, "targetname", source.aimAlias ) ||
+				 !MatchPostDeathDonorField( entities, source.aimEntity, "classname", "target_position" ) ||
+				 !MatchPostDeathDonorField( entities, source.aimEntity, "origin", source.aimOrigin ) ||
+				 !entities.Vector( source.aimEntity, "origin", aim, found ) || !found ) {
+				common->Warning( "q3Convert: invalid Post fuel smoke %d", index );
+				return false;
+			}
+			const char *effect = "effects/q3convert/jkx_post_fuel_smoke";
+			if ( fileSystem->ReadFile( va( "%s.fx", effect ), NULL ) <= 0 ||
+				 declManager->FindType( DECL_EFFECT, effect, false ) == NULL ) {
+				common->Warning( "q3Convert: deferred Post fuel smoke %d (run jk2-post-fuel-smoke)", index );
+				if ( baseExitStem != NULL ) {
+					return false;
+				}
+				continue;
+			}
+			const idVec3 direction( aim[ 0 ] - runner.origin[ 0 ], aim[ 1 ] - runner.origin[ 1 ],
+									aim[ 2 ] - runner.origin[ 2 ] );
+			const idMat3 axis = direction.ToAngles( ).ToMat3( );
+			memcpy( runner.aimedEffectAxis, axis.ToFloatPtr( ), sizeof( runner.aimedEffectAxis ) );
+			runner.fuelPulseDelay = 200;
+			runner.fuelSmoke	  = true;
 			runners.entries.Append( runner );
 			++tubeEffectCount;
 			continue;
@@ -9049,6 +9107,79 @@ static void ExportJK2PostFuelJets( const char *base ) {
 	common->Warning( "q3Convert: cannot publish Post fuel jet bundle" );
 }
 
+static void ExportJK2PostFuelSmoke( const char *base ) {
+	const idStr				 material		= "materials/q3convert/jkx_post_fuel_smoke.mtr";
+	const idStr				 effect			= "effects/q3convert/jkx_post_fuel_smoke.fx";
+	const idStr				 outputs[]		= { "textures/q3convert/jkx_post_fuel_smoke_1.tga",
+												"textures/q3convert/jkx_post_fuel_smoke_2.tga",
+												"textures/q3convert/jkx_post_fuel_smoke_3.tga", material, effect };
+	static const char *const sourceImages[] = { "gfx/effects/alpha_smoke.tga", "gfx/effects/alpha_smoke2.tga",
+												"gfx/effects/black_smoke2.tga" };
+	constexpr int			 imageCount		= 3;
+	constexpr int			 outputCount	= imageCount + 2;
+	for ( int i = 0; i < outputCount; ++i ) {
+		if ( fileSystem->ReadFile( outputs[ i ], NULL ) >= 0 ||
+			 fileSystem->ReadFile( outputs[ i ] + ".pending", NULL ) >= 0 ) {
+			common->Warning( "q3Convert: Post fuel smoke bundle output already exists" );
+			return;
+		}
+	}
+	assetSet_t			  assets;
+	idList<unsigned char> images[ imageCount ];
+	if ( !OpenSources( base, assets ) ) {
+		common->Warning( "q3Convert: cannot open retail Post fuel smoke sources" );
+		return;
+	}
+	for ( int i = 0; i < imageCount; ++i ) {
+		assetReference_t source;
+		if ( !assets.Find( sourceImages[ i ], source ) || !assets.Read( source, images[ i ], 1024u * 1024u ) ) {
+			common->Warning( "q3Convert: missing retail Post fuel smoke image '%s'", sourceImages[ i ] );
+			return;
+		}
+	}
+	idStr materialText;
+	idStr effectText = "effect effects/q3convert/jkx_post_fuel_smoke\n{\nsize 512\n";
+	for ( int i = 0; i < imageCount; ++i ) {
+		const idStr name = va( "jkx/post/fuel_smoke_%d", i + 1 );
+		materialText += va( "%s\n{\ntranslucent\nnoShadows\ntwoSided\n"
+							"{\nblend blend\nmap %s\nclamp\nvertexColor\n}\n}\n",
+							name.c_str( ), outputs[ i ].c_str( ) );
+		// Both source aim vectors are (4,-28,-4). Approximate world-up drift in that local basis.
+		// Separate emitters use each source texture. Lower alpha offsets three fixed sprites per pulse.
+		effectText += va( "emitter \"smoke_%d\" { duration 0.2,0.2 count 1,1\n"
+						  "sprite { duration 5,6.5 material \"%s\"\n"
+						  "start { position { box 0,-32,-32,8,32,32 } velocity { box -19,-12,40,5,12,64 } "
+						  "acceleration { box -4,-2,10,0,2,18 } rotate { box 0,1 } "
+						  "size { box 2,2,3,3 } fade { point 0.67 } "
+						  "tint { box 0.1529,0.1529,0.1529,0.4667,0.4706,0.3804 } }\n"
+						  "motion { size { envelope linear } fade { envelope linear } tint { envelope linear } }\n"
+						  "end { size { box 80,80,90,90 } fade { point 0 } "
+						  "tint { box 0.8549,0.8902,0.9137,1,1,1 } }\n}\n}\n",
+						  i + 1, name.c_str( ) );
+	}
+	effectText += "}\n";
+	const void *data[]	  = { images[ 0 ].Ptr( ), images[ 1 ].Ptr( ), images[ 2 ].Ptr( ), materialText.c_str( ),
+							  effectText.c_str( ) };
+	const int	lengths[] = { images[ 0 ].Num( ), images[ 1 ].Num( ), images[ 2 ].Num( ), materialText.Length( ),
+							  effectText.Length( ) };
+	int			written	  = 0;
+	for ( ; written < outputCount; ++written ) {
+		if ( !PublishGeneratedFile( outputs[ written ], data[ written ], lengths[ written ] ) ) {
+			break;
+		}
+	}
+	if ( written == outputCount && DeclManager_RegisterFile( material, DECL_MATERIAL ) &&
+		 DeclManager_RegisterFile( effect, DECL_EFFECT ) &&
+		 declManager->FindType( DECL_EFFECT, "effects/q3convert/jkx_post_fuel_smoke", false ) != NULL ) {
+		common->Printf( "q3Convert: exported native Post fuel smoke effect\n" );
+		return;
+	}
+	for ( int i = 0; i < written; ++i ) {
+		fileSystem->RemoveFileChecked( outputs[ i ] );
+	}
+	common->Warning( "q3Convert: cannot publish Post fuel smoke bundle" );
+}
+
 static void ExportJK2BaseCoolantSteam( const char *base ) {
 	const idStr image	  = "textures/q3convert/jkx_base_coolant_steam.jpg";
 	const idStr material  = "materials/q3convert/jkx_base_coolant_steam.mtr";
@@ -10899,6 +11030,10 @@ static void ExportJK2PlayerBryar( const char *base ) {
 }
 
 void Convert_f( const idCmdArgs &args ) {
+	if ( args.Argc( ) == 3 && idStr::Icmp( args.Argv( 1 ), "jk2-post-fuel-smoke" ) == 0 ) {
+		ExportJK2PostFuelSmoke( args.Argv( 2 ) );
+		return;
+	}
 	if ( args.Argc( ) == 3 && idStr::Icmp( args.Argv( 1 ), "jk2-player-bryar" ) == 0 ) {
 		ExportJK2PlayerBryar( args.Argv( 2 ) );
 		return;
@@ -11273,6 +11408,7 @@ void Convert_f( const idCmdArgs &args ) {
 		common->Printf( "q3Convert jk2-base-tripmine <retail base directory>\n" );
 		common->Printf( "q3Convert jk2-base-tube-effects <retail base directory>\n" );
 		common->Printf( "q3Convert jk2-base-coolant-steam <retail base directory>\n" );
+		common->Printf( "q3Convert jk2-post-fuel-smoke <retail base directory>\n" );
 		common->Printf( "q3Convert jk2-post-fuel-jets <retail base directory>\n" );
 		common->Printf( "q3Convert jk2-jan-crouch <retail base directory>\n" );
 		common->Printf( "q3Convert jk2-jan-lift <retail base directory>\n" );
