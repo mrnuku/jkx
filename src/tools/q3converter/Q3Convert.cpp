@@ -9159,6 +9159,48 @@ static void ExportSkeletal( const char *base, const char *meshMember, const char
 	}
 }
 
+static const char *const jk2FaceClips[] = { "FACE_TALK1", "FACE_TALK2", "FACE_TALK3", "FACE_TALK4", "FACE_DEAD" };
+
+static idStr JK2FaceClipStem( const char *pose ) {
+	idStr stem = idStr( "jkx_" ) + pose;
+	stem.ToLower( );
+	return stem;
+}
+
+// All enabled models use the same validated retail _humanoid skeleton.
+static void AppendJK2FaceChannel( idStr &definition ) {
+	for ( const char *pose : jk2FaceClips ) {
+		const idStr animation = "models/q3convert/" + JK2FaceClipStem( pose ) + ".md5anim";
+		if ( fileSystem->ReadFile( animation, NULL ) <= 0 ) {
+			return;
+		}
+	}
+	definition += "channel head ( *face )\n";
+	for ( const char *pose : jk2FaceClips ) {
+		const idStr stem = JK2FaceClipStem( pose );
+		definition += va( "anim %s models/q3convert/%s.md5anim\n", pose, stem.c_str( ) );
+	}
+}
+
+static void ExportJK2FacePoses( const char *base ) {
+	const char *const mesh	   = "models/players/kyle/model.glm";
+	const char *const skeleton = "models/players/_humanoid/_humanoid.gla";
+	idList<idStr>	  owned;
+	for ( const char *pose : jk2FaceClips ) {
+		const idStr stem   = JK2FaceClipStem( pose );
+		const int	before = owned.Num( );
+		ExportSkeletal( base, mesh, skeleton, stem, NULL, pose, NULL, 0.0f, false, &owned );
+		if ( owned.Num( ) != before + 1 ) {
+			for ( int index = owned.Num( ) - 1; index >= 0; --index ) {
+				fileSystem->RemoveFileChecked( owned[ index ] );
+			}
+			common->Warning( "q3Convert: facial pose export failed for '%s'", pose );
+			return;
+		}
+	}
+	common->Printf( "q3Convert: exported the five authored JK2 facial poses\n" );
+}
+
 static void ExportJK2BridgeActors( const char *base ) {
 	static const char *const janClips[]	  = { "CONSOLE1",		  "CONSOLE2_PARTIAL",
 											  "HEADNOD",		  "HEADTILTLSTART",
@@ -9198,6 +9240,7 @@ static void ExportJK2BridgeActors( const char *base ) {
 						 "anim idle models/q3convert/%s_both_cockpit_sit.md5anim\n",
 						 stem.c_str( ), stem.c_str( ), stem.c_str( ) );
 		definitions += declaration;
+		AppendJK2FaceChannel( definitions );
 		for ( int i = 0; actorClips[ actor ][ i ] != NULL && success; ++i ) {
 			const idStr clip	 = idStr( "BOTH_COCKPIT_" ) + actorClips[ actor ][ i ];
 			idStr		clipStem = stem + "_" + clip;
@@ -9326,6 +9369,7 @@ static void ExportJK2Cinematic2Actors( const char *base ) {
 						 "anim idle models/q3convert/%s_both_stand5.md5anim\n",
 						 stem.c_str( ), stem.c_str( ), stem.c_str( ) );
 		definitions += declaration;
+		AppendJK2FaceChannel( definitions );
 		for ( int i = 0; clips[ actor ][ i ] != NULL && success; ++i ) {
 			const idStr clip	 = idStr( "BOTH_" ) + clips[ actor ][ i ];
 			idStr		clipStem = stem + "_" + clip;
@@ -9417,6 +9461,7 @@ static void ExportJK2Cinematic3Actors( const char *base ) {
 						 "anim idle models/q3convert/%s.md5anim\n",
 						 stem, stem, idleStem.c_str( ) );
 		definitions += declaration;
+		AppendJK2FaceChannel( definitions );
 		for ( int i = 0; clips[ actor ][ i ] != NULL && success; ++i ) {
 			const idStr clip	 = idStr( "BOTH_" ) + clips[ actor ][ i ];
 			idStr		clipStem = idStr( stem ) + "_" + clip;
@@ -9700,7 +9745,10 @@ static void ExportJK2JanArmed( ) {
 	const char definition[] = "model jkx_jan_armed_model\n{\ninherit jkx_jan_lift_model\n"
 							  "anim ranged_attack models/q3convert/jkx_stormtrooper_ranged_attack.md5anim\n"
 							  "{\nframe 2 ai_attack e11 rhand\n}\n}\n";
-	if ( !PublishGeneratedFile( output, definition, sizeof( definition ) - 1 ) ) {
+	idStr nativeDefinition( definition, 0, int( sizeof( definition ) - 3 ) );
+	AppendJK2FaceChannel( nativeDefinition );
+	nativeDefinition += "}\n";
+	if ( !PublishGeneratedFile( output, nativeDefinition.c_str( ), nativeDefinition.Length( ) ) ) {
 		common->Warning( "q3Convert: cannot publish the JK2 armed Jan declaration" );
 		return;
 	}
@@ -14282,6 +14330,10 @@ void Convert_f( const idCmdArgs &args ) {
 		ExportJK2Cinematic2Actors( args.Argv( 2 ) );
 		return;
 	}
+	if ( args.Argc( ) == 3 && idStr::Icmp( args.Argv( 1 ), "jk2-facial-poses" ) == 0 ) {
+		ExportJK2FacePoses( args.Argv( 2 ) );
+		return;
+	}
 	if ( args.Argc( ) == 3 && idStr::Icmp( args.Argv( 1 ), "jk2-bridge-actors" ) == 0 ) {
 		ExportJK2BridgeActors( args.Argv( 2 ) );
 		return;
@@ -14495,6 +14547,7 @@ void Convert_f( const idCmdArgs &args ) {
 		common->Printf( "q3Convert jk2-cinematic3-actors <retail base directory>\n" );
 		common->Printf( "q3Convert jk2-cinematic2-actors <retail base directory>\n" );
 		common->Printf( "q3Convert jk2-bridge-actors <retail base directory>\n" );
+		common->Printf( "q3Convert jk2-facial-poses <retail base directory>\n" );
 		common->Printf( "q3Convert jk2-shuttle-guards <retail base directory>\n" );
 		common->Printf( "q3Convert jk2-base-lab-miners <retail base directory>\n" );
 		common->Printf( "q3Convert jk2-base-security <retail base directory>\n" );
