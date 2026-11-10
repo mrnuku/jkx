@@ -3098,8 +3098,13 @@ and a packed source-grid writer remain open.
   that invincibility blocked health loss and that clearing it restored
   damage and the authored pain callback while pain reactions remained
   suppressed. Retail `jan_control_booth2` translated all 22 emitted
-  instructions. `jan_control_booth1` advances to its six-second full-body
-  animation hold at byte 1784, which remains unsupported.
+  instructions. Adjacent full-body animation and positive hold commands
+  now start the native animation and set its deadline without stalling
+  the source script. A Release actor fixture held a short retail clip's
+  last pose and released at 1.504 seconds for a 1.500-second hold.
+  Retail `jan_control_booth1` now reaches `SET_PLAYER_USABLE` at byte 2965,
+  and `jan_open_doors` reaches a camera command at byte 1777. The complete
+  callbacks still need qualification.
   The probe invoked the clip directly without running the lift dialogue.
   The warehouse spawn target now exports source guards 325, 814 and 815
   as one-shot native spawners. Guards 814 and 815 retain their authored

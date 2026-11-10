@@ -4775,6 +4775,33 @@ static void TestIcarusAnnouncer( ) {
 		   "ICARUS announcer cue blocked script execution or used the voice channel" );
 }
 
+static void TestIcarusTimedBodyHold( ) {
+	unsigned char bytes[ 192 ] = { 'I', 'B', 'I', 0, 0xc3, 0xf5, 0xc8, 0x3f };
+	int			  offset	   = AddIcarusLoopFixtureBlock( bytes, 8, 26, 2 );
+	offset					   = AddCameraFixtureText( bytes, offset, "SET_ANIM_BOTH" );
+	offset					   = AddCameraFixtureText( bytes, offset, "BOTH_CONSOLE1" );
+	const int hold			   = offset;
+	offset					   = AddIcarusLoopFixtureBlock( bytes, offset, 26, 2 );
+	offset					   = AddCameraFixtureText( bytes, offset, "SET_ANIM_HOLDTIME_BOTH" );
+	offset					   = AddIcarusLoopFixtureNumber( bytes, offset, 6000.0f );
+	icarusView_t		view;
+	icarusTranslation_t result;
+	testFile_t			output;
+	Check( view.Open( bytes, offset ) && WriteIcarusScript( view, "timed_body", &output, result ) &&
+			   result.instructions == 2,
+		   "ICARUS timed body animation pair did not translate" );
+	output.bytes.Append( 0 );
+	const char *script = reinterpret_cast<const char *>( output.bytes.Ptr( ) );
+	Check( strstr( script, "owner.jkxPlayAnim( \"BOTH_CONSOLE1\" ) || !owner.jkxSetActor( "
+						   "\"SET_ANIM_HOLDTIME_BOTH\", 6000 )" ) != NULL &&
+			   strstr( script, "while ( !!owner" ) == NULL,
+		   "ICARUS timed body animation must set its duration without blocking subsequent commands" );
+	PutFloat( bytes + offset - 4, 600001.0f );
+	Check( view.Open( bytes, offset ) && !WriteIcarusScript( view, "timed_body", NULL, result ) &&
+			   result.offset == hold,
+		   "ICARUS accepted an out-of-bounds animation hold" );
+}
+
 static void TestIcarusLiteralRotation( ) {
 	unsigned char bytes[ 128 ] = { 'I', 'B', 'I', 0, 0xc3, 0xf5, 0xc8, 0x3f };
 	const int	  marker	   = AddIcarusLoopFixtureBlock( bytes, 8, 22, 5 );
@@ -5215,6 +5242,7 @@ int main( int argc, char **argv ) {
 	TestIcarusRoff( );
 	TestIcarusLiteralMoverZOffset( );
 	TestIcarusLiteralRotation( );
+	TestIcarusTimedBodyHold( );
 	TestIcarusAnnouncer( );
 	TestIcarusView( );
 	TestIcarusUseScriptSwitch( );

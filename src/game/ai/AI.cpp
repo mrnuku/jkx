@@ -5350,7 +5350,8 @@ bool idAI::ScriptedBegin ( bool endWithIdle, bool allowDormant ) {
 	if ( aifl.dead ) {
 		return false;
 	}
-	
+
+	spawnArgs.Delete( "jkx_anim_hold_until" );
 	// Wakeup if not awake already
 	WakeUp ( );
 		
