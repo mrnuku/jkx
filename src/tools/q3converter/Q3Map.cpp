@@ -1363,6 +1363,14 @@ bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, cons
 				out.Text( "\"\n\"jkx_source_parm2\" \"" );
 				out.Text( runner.actorSecondNavParameter );
 			}
+			const bool hasThirdNavParameter = runner.actorThirdNavParameter[ 0 ] != '\0';
+			if ( hasThirdNavParameter ) {
+				if ( !hasSecondNavParameter ) {
+					return false;
+				}
+				out.Text( "\"\n\"jkx_source_parm3\" \"" );
+				out.Text( runner.actorThirdNavParameter );
+			}
 			if ( runner.actorUseFunction[ 0 ] != '\0' ) {
 				out.Text( "\"\n\"jkx_actor_use_function\" \"" );
 				out.Text( runner.actorUseFunction );
@@ -1381,8 +1389,9 @@ bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, cons
 			out.VectorKey( "jkx_source_origin", runner.origin );
 			const float origin[ 3 ] = { runner.origin[ 0 ], runner.origin[ 1 ], runner.origin[ 2 ] - 24.0f };
 			out.VectorKey( "origin", origin );
-			if ( !WriteCampaignNumericParms( out, runner, hasSecondNavParameter ? 2 : ( hasNavParameter ? 1 : 0 ) ) ||
-				 !out.Text( "}\n" ) ) {
+			const int navParameters =
+				int( hasNavParameter ) + int( hasSecondNavParameter ) + int( hasThirdNavParameter );
+			if ( !WriteCampaignNumericParms( out, runner, navParameters ) || !out.Text( "}\n" ) ) {
 				return false;
 			}
 			continue;
