@@ -26,6 +26,7 @@ entityDef jkx_emplaced_weapon {
 	"spawnclass" "rvWeaponJKXEmplaced"
 	"joint" "jkx_origin"
 	"def_projectile" "jkx_emplaced_projectile"
+	"def_jkx_projectile" "jkx_emplaced_retail_projectile"
 	"fireDelay" "0.15"
 }
 

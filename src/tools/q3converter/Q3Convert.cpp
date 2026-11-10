@@ -9152,7 +9152,15 @@ static void ExportJK2ShuttleGuards( const char *base ) {
 	common->Warning( "q3Convert: JK2 shuttle guard export failed; incomplete owned outputs removed" );
 }
 
+static void ExportJK2TurretEffects( const char *base );
+
 static void ExportJK2BaseCeilingTurret( const char *base ) {
+	if ( fileSystem->ReadFile( "def/jkx_turret_effects.def", NULL ) <= 0 ) {
+		ExportJK2TurretEffects( base );
+		if ( fileSystem->ReadFile( "def/jkx_turret_effects.def", NULL ) <= 0 ) {
+			return;
+		}
+	}
 	const char *const mesh		 = "models/map_objects/imp_mine/turret_canon.glm";
 	const char *const skeleton	 = "models/map_objects/imp_mine/turret_cannon.gla";
 	const char *const stem		 = "jkx_base_ceiling_turret";
@@ -9211,7 +9219,7 @@ static void ExportJK2BaseCeilingTurret( const char *base ) {
 		definition += tag;
 		definition +=
 			"entityDef jkx_ceiling_turret_projectile\n{\n\"inherit\" "
-			"\"projectile_blaster\"\n\"jkx_shield_reflectable\" \"1\"\n"
+			"\"jkx_ceiling_retail_projectile\"\n\"jkx_shield_reflectable\" \"1\"\n"
 			"\"def_damage\" \"jkx_ceiling_turret_damage\"\n\"velocity\" \"1100 0 0\"\n"
 			"\"mins\" \"-1.5 -1.5 -1.5\"\n\"maxs\" \"1.5 1.5 1.5\"\n"
 			"\"clipmask_rendermodel\" \"0\"\n\"impact_gib\" \"0\"\n\"push\" \"0\"\n}\n"
@@ -11974,6 +11982,75 @@ static void ExportJK2E11Effects( const char *base ) {
 	common->Warning( "q3Convert: E-11 effect export failed" );
 }
 
+static void ExportJK2TurretEffects( const char *base ) {
+	const char *const outputs[] = { "textures/q3convert/jkx_turret_bolt_core.tga",
+									"textures/q3convert/jkx_turret_bolt_glow.jpg",
+									"materials/q3convert/jkx_turret_effects.mtr", "def/jkx_turret_effects.def" };
+	for ( const char *path : outputs ) {
+		if ( fileSystem->ReadFile( path, NULL ) >= 0 ||
+			 fileSystem->ReadFile( idStr( path ) + ".pending", NULL ) >= 0 ) {
+			common->Warning( "q3Convert: turret effect output already exists: %s", path );
+			return;
+		}
+	}
+	assetSet_t assets;
+	if ( !OpenSources( base, assets ) ) {
+		return;
+	}
+	const char *const images[] = { "gfx/effects/bryar_blob.tga", "gfx/effects/whiteglow.jpg" };
+	const char materials[]	   = "jkx/turret/core\n{\ntranslucent\nnoShadows\ntwoSided\n"
+								 "{\nblend blend\nmap textures/q3convert/jkx_turret_bolt_core.tga\nclamp\ncolored\n}\n}\n"
+								 "jkx/turret/glow\n{\ntranslucent\nnoShadows\ntwoSided\n"
+								 "{\nblend add\nmap textures/q3convert/jkx_turret_bolt_glow.jpg\nclamp\ncolored\n}\n}\n";
+	// effects/emplaced/shot.efx and effects/turret/shot.efx use the same images.
+	// Retain their separate extents, with authored range midpoints for the glow.
+	const char definition[] =
+		"entityDef jkx_bolt_emplaced\n{\n\"layers\" \"3\"\n"
+		"\"layer0_extent\" \"225 -225 4\"\n\"layer0_color\" \"1 1 1 1\"\n"
+		"\"layer0_material\" \"jkx/turret/core\"\n"
+		"\"layer1_extent\" \"225 -225 6\"\n\"layer1_color\" \"0.9 0.7 0.1 1\"\n"
+		"\"layer1_material\" \"jkx/turret/glow\"\n"
+		"\"layer2_sprite\" \"1\"\n\"layer2_extent\" \"0 0 2.8\"\n"
+		"\"layer2_color\" \"0.9 0.7 0.1 1\"\n\"layer2_material\" \"jkx/turret/glow\"\n}\n"
+		"entityDef jkx_bolt_ceiling\n{\n\"layers\" \"2\"\n"
+		"\"layer0_extent\" \"20 -20 0.95\"\n\"layer0_color\" \"1 1 1 0.65\"\n"
+		"\"layer0_material\" \"jkx/turret/core\"\n"
+		"\"layer1_extent\" \"22 -22 2.5\"\n\"layer1_color\" \"0.9 0.75 0.1 0.9\"\n"
+		"\"layer1_material\" \"jkx/turret/glow\"\n}\n"
+		"entityDef jkx_emplaced_retail_projectile\n{\n\"inherit\" \"jkx_emplaced_projectile\"\n"
+		"\"spawnclass\" \"idJKXBoltProjectile\"\n\"def_jkx_bolt\" \"jkx_bolt_emplaced\"\n\"model\" \"\"\n"
+		"\"mtr_light_shader\" \"lights/defaultPointLight\"\n\"light_radius\" \"96\"\n"
+		"\"light_color\" \"0.9 0.7 0.1\"\n}\n"
+		"entityDef jkx_ceiling_retail_projectile\n{\n\"inherit\" \"projectile_blaster\"\n"
+		"\"spawnclass\" \"idJKXBoltProjectile\"\n\"def_jkx_bolt\" \"jkx_bolt_ceiling\"\n"
+		"\"fx_fly\" \"\"\n\"model\" \"\"\n"
+		"\"mtr_light_shader\" \"lights/defaultPointLight\"\n\"light_radius\" \"96\"\n"
+		"\"light_color\" \"0.9 0.75 0.1\"\n}\n";
+	int written = 0;
+	for ( const char *image : images ) {
+		assetReference_t reference;
+		idList<byte>	 bytes;
+		if ( !assets.Find( image, reference ) || !assets.Read( reference, bytes, 128u * 1024u ) ||
+			 !PublishGeneratedFile( outputs[ written ], bytes.Ptr( ), bytes.Num( ) ) ) {
+			break;
+		}
+		++written;
+	}
+	if ( written == 2 && PublishGeneratedFile( outputs[ written ], materials, sizeof( materials ) - 1 ) ) {
+		++written;
+	}
+	if ( written == 3 && PublishGeneratedFile( outputs[ written ], definition, sizeof( definition ) - 1 ) ) {
+		common->Printf( "q3Convert: exported retail mounted and ceiling turret bolt profiles\n" );
+		return;
+	}
+	while ( written > 0 ) {
+		if ( !fileSystem->RemoveFileChecked( outputs[ --written ] ) ) {
+			common->Warning( "q3Convert: cannot remove failed turret effect output '%s'", outputs[ written ] );
+		}
+	}
+	common->Warning( "q3Convert: turret effect export failed" );
+}
+
 static void ExportJK2PlayerE11( const char *base ) {
 	static const char *const inputs[]  = { "sound/weapons/blaster/fire.mp3", "sound/weapons/blaster/alt_fire.mp3",
 										   "sound/weapons/blaster/select.mp3", "sound/weapons/w_pkup.wav" };
@@ -12099,6 +12176,10 @@ void Convert_f( const idCmdArgs &args ) {
 	}
 	if ( args.Argc( ) == 3 && idStr::Icmp( args.Argv( 1 ), "jk2-e11-effects" ) == 0 ) {
 		ExportJK2E11Effects( args.Argv( 2 ) );
+		return;
+	}
+	if ( args.Argc( ) == 3 && idStr::Icmp( args.Argv( 1 ), "jk2-turret-effects" ) == 0 ) {
+		ExportJK2TurretEffects( args.Argv( 2 ) );
 		return;
 	}
 	if ( args.Argc( ) == 3 && idStr::Icmp( args.Argv( 1 ), "jk2-player-bryar" ) == 0 ) {
@@ -12478,6 +12559,7 @@ void Convert_f( const idCmdArgs &args ) {
 		common->Printf( "q3Convert jk2-player-bryar <retail base directory>\n" );
 		common->Printf( "q3Convert jk2-player-e11 <retail base directory>\n" );
 		common->Printf( "q3Convert jk2-e11-effects <retail base directory>\n" );
+		common->Printf( "q3Convert jk2-turret-effects <retail base directory>\n" );
 		common->Printf( "q3Convert jk2-default-imperial <retail base directory>\n" );
 		common->Printf( "q3Convert jk2-post-booth\n" );
 		common->Printf( "q3Convert jk2-base-mouse <retail base directory>\n" );

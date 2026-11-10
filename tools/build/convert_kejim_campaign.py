@@ -53,6 +53,7 @@ PHASES = {
         ("jk2-reticles", "def/jkx_crosshairs.def"),
     ),
     "objects": (
+        ("jk2-turret-effects", "def/jkx_turret_effects.def"),
         ("jk2-base-ceiling-turret", "def/jkx_base_ceiling_turret.def"),
         ("fixed-beam-assets", "materials/q3convert/jkx_target_beam.mtr"),
         ("jk2-post-core-beam", "materials/q3convert/jkx_core_beam.mtr"),
