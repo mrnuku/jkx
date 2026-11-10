@@ -22,6 +22,7 @@ public:
 	void			Restore( idRestoreGame *savefile );
 
 private:
+	void Event_StartJKXScore( );
 	void			Event_Remove( void );
 };
 

@@ -57,6 +57,8 @@ private:
 
 };
 
+void JKXStartMapScore( );
+
 class idJKXCinematicMusic : public idEntity {
 public:
 	CLASS_PROTOTYPE( idJKXCinematicMusic );
