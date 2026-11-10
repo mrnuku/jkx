@@ -1339,7 +1339,16 @@ static void TestBaseCoolantHurt( ) {
 					   "\"jkx_source_targetname\" \"exit_force_field\"\n\"s_shader\" "
 					   "\"sound/q3convert/field_loop\"\n\"s_looping\" \"1\"\n\"s_waitfortrigger\" \"0\"" ) != NULL,
 		   "Post exit force field and its autostart speaker must share the authored toggle alias" );
+	exitField[ 0 ].sourceEntity = 310;
+	memcpy( exitField[ 0 ].targetName, "core_control_shield", sizeof( "core_control_shield" ) );
 	settings.scriptRunnerCount = 1;
+	testFile_t coreFieldOutput;
+	Check( WriteCollisionMap( bsp, 0, coreFieldOutput, settings, report ), "Post core shield export failed" );
+	coreFieldOutput.bytes.Append( 0 );
+	const char *coreFieldMap = reinterpret_cast<const char *>( coreFieldOutput.bytes.Ptr( ) );
+	Check( strstr( coreFieldMap, "\"name\" \"q3_usable_310\"\n\"clipmodel\" \"q3_usable_clip_310\"" ) != NULL &&
+			   strstr( coreFieldMap, "\"hide\" \"0\"\n\"jkx_source_targetname\" \"core_control_shield\"" ) != NULL,
+		   "Post core shield lost its separate collision hull, visible start or toggle alias" );
 
 	mapScriptRunner_t alarm = { };
 	alarm.sourceEntity		= 326;
