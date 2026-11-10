@@ -863,6 +863,14 @@ bool WriteRetainedMapLights( const bspView_t &bsp, idFile &file, const mapSettin
 	return WriteRetainedLights( bsp, model, out, settings, report );
 }
 
+static void WriteSurfaceLightIdentity( mapWriter_t &out, const mapSurfaceLight_t &light ) {
+	out.Integer( light.sourceSurface );
+	if ( light.scopedToOwner ) {
+		out.Text( "_owner_" );
+		out.Integer( light.boundMoverEntity );
+	}
+}
+
 static bool WriteSurfaceLights( mapWriter_t &out, const mapSettings_t &settings, mapReport_t &report ) {
 	for ( int i = 0; i < settings.surfaceLightCount; ++i ) {
 		if ( !Poll( settings, report ) ) {
@@ -870,13 +878,17 @@ static bool WriteSurfaceLights( mapWriter_t &out, const mapSettings_t &settings,
 		}
 		const mapSurfaceLight_t &light = settings.surfaceLights[ i ];
 		out.Text( "{\n\"classname\" \"light\"\n\"name\" \"q3_surface_light_" );
-		out.Integer( light.sourceSurface );
+		WriteSurfaceLightIdentity( out, light );
 		out.Text( "\"\n\"jkx_surface_light\" \"1\"\n" );
 		out.Text( "\"texture\" \"" );
 		out.Text( settings.surfaceLightPrefix );
 		out.Text( "/jkx_surface_light_" );
-		out.Integer( light.sourceSurface );
+		WriteSurfaceLightIdentity( out, light );
 		out.Text( "\"\n" );
+		if ( light.scopedToOwner && light.boundMoverEntity <= 0 ) {
+			report.error = MAP_BAD_INPUT;
+			return false;
+		}
 		if ( light.boundMoverEntity >= 0 ) {
 			bool found = false;
 			for ( int j = 0; j < settings.scriptRunnerCount; ++j ) {
@@ -2351,11 +2363,11 @@ static bool WriteSurfaceMaterialDeclarations( mapWriter_t &out, const mapSetting
 		if ( !Poll( settings, report ) ) {
 			return false;
 		}
-		const int surface = settings.surfaceLights[ i ].sourceSurface;
+		const mapSurfaceLight_t &light = settings.surfaceLights[ i ];
 		for ( int field = 0; field < 3; ++field ) {
 			out.Text( settings.surfaceLightPrefix );
 			out.Text( "/jkx_surface_light_" );
-			out.Integer( surface );
+			WriteSurfaceLightIdentity( out, light );
 			if ( field == 0 ) {
 				out.Text( "\n{\nzeroclamp\nlightFalloffImage " );
 			} else if ( field == 1 ) {
