@@ -1371,6 +1371,20 @@ static void TestBaseCoolantHurt( ) {
 				"\"s_looping\" \"1\"\n\"s_waitfortrigger\" \"1\"\n\"s_global\" \"0\"\n"
 				"\"jkx_cinematic_speaker_loop\" \"1\"\n\"origin\" \"56 160 472\"" ) != NULL,
 		"Post perimeter alarm must be positional, loop on activation and start silent" );
+	alarm.sourceEntity		   = 49;
+	alarm.cinematicAudio	   = false;
+	alarm.stageLoopSpeaker	   = false;
+	alarm.sourceOneShotSpeaker = true;
+	memcpy( alarm.targetName, "rotate_sound", sizeof( "rotate_sound" ) );
+	testFile_t armSoundOutput;
+	Check( WriteCollisionMap( bsp, 0, armSoundOutput, settings, report ), "Base arm sound export failed" );
+	armSoundOutput.bytes.Append( 0 );
+	const char *armSoundMap = reinterpret_cast<const char *>( armSoundOutput.bytes.Ptr( ) );
+	Check( strstr( armSoundMap, "\"classname\" \"speaker\"\n\"name\" \"q3_source_speaker_49\"" ) != NULL &&
+			   strstr( armSoundMap, "\"jkx_source_targetname\" \"rotate_sound\"" ) != NULL &&
+			   strstr( armSoundMap, "\"s_looping\" \"0\"\n\"s_waitfortrigger\" \"1\"\n\"s_global\" \"0\"" ) != NULL &&
+			   strstr( armSoundMap, "\"jkx_cinematic_speaker_loop\"" ) == NULL,
+		   "Base arm speaker must be a triggered positional one-shot" );
 
 	mapScriptRunner_t hint = { };
 	hint.sourceEntity	   = 13;
@@ -5463,6 +5477,90 @@ static void TestIcarusLiteralRotation( ) {
 		   "out-of-bounds rotation is rejected with its source offset" );
 }
 
+static void TestIcarusArmMoverDispatchTasks( ) {
+	for ( int mode = 0; mode < 2; ++mode ) {
+		const bool	  rotate		= mode == 0;
+		const char	 *task			= rotate ? "rotate" : "extend";
+		unsigned char bytes[ 1024 ] = { 'I', 'B', 'I', 0, 0xc3, 0xf5, 0xc8, 0x3f };
+		int			  offset		= AddIcarusLoopFixtureBlock( bytes, 8, 41, 1 );
+		offset						= AddCameraFixtureText( bytes, offset, task );
+		for ( int index = 0; index < ( rotate ? 2 : 1 ); ++index ) {
+			offset			= AddIcarusLoopFixtureBlock( bytes, offset, 19, 2 );
+			offset			= AddCameraFixtureText( bytes, offset, rotate && index == 0 ? "arm" : "claw" );
+			offset			= AddIcarusLoopFixtureNumber( bytes, offset, 56.0f );
+			offset			= AddIcarusLoopFixtureBlock( bytes, offset, rotate ? 22 : 21, rotate ? 5 : 4 );
+			const int token = offset;
+			offset			= AddIcarusLoopFixtureNumber( bytes, offset, rotate ? 14.0f : 49.0f );
+			PutInt( bytes + token, rotate ? 14 : 49 );
+			if ( rotate ) {
+				offset = AddIcarusLoopFixtureNumber( bytes, offset, 0.0f );
+				offset = AddIcarusLoopFixtureNumber( bytes, offset, 180.0f );
+				offset = AddIcarusLoopFixtureNumber( bytes, offset, 0.0f );
+			} else {
+				offset = AddCameraFixtureText( bytes, offset, "pod2_grab" );
+				offset = AddIcarusLoopFixtureNumber( bytes, offset, 54.0f );
+			}
+			offset = AddIcarusLoopFixtureNumber( bytes, offset, rotate ? 4000.0f : 2000.0f );
+			offset = AddIcarusLoopFixtureBlock( bytes, offset, 25, 0 );
+		}
+		offset	 = AddIcarusLoopFixtureBlock( bytes, offset, 25, 0 );
+		offset	 = AddIcarusLoopFixtureBlock( bytes, offset, 42, 1 );
+		offset	 = AddCameraFixtureText( bytes, offset, task );
+		offset	 = AddIcarusLoopFixtureBlock( bytes, offset, 23, 1 );
+		offset	 = AddCameraFixtureText( bytes, offset, task );
+		int tail = 0;
+		if ( rotate ) {
+			offset			  = AddIcarusLoopFixtureBlock( bytes, offset, 19, 2 );
+			offset			  = AddCameraFixtureText( bytes, offset, "kyle" );
+			offset			  = AddIcarusLoopFixtureNumber( bytes, offset, 55.0f );
+			offset			  = AddIcarusRunFixtureText( bytes, offset, 41, "cold" );
+			offset			  = AddIcarusLoopFixtureBlock( bytes, offset, 20, 2 );
+			const int channel = offset;
+			offset			  = AddCameraFixtureText( bytes, offset, "CHAN_VOICE" );
+			PutInt( bytes + channel, 7 );
+			offset = AddCameraFixtureText( bytes, offset, "sound/jan.wav" );
+			offset = AddIcarusLoopFixtureBlock( bytes, offset, 25, 0 );
+			offset = AddIcarusRunFixtureText( bytes, offset, 42, "cold" );
+			offset = AddIcarusRunFixtureText( bytes, offset, 23, "cold" );
+			offset = AddIcarusLoopFixtureBlock( bytes, offset, 23, 1 );
+			offset = AddIcarusLoopFixtureNumber( bytes, offset, 200.0f );
+			tail   = offset + 17;
+			offset = AddIcarusRunFixtureText( bytes, offset, 30, "trigger_extend" );
+			offset = AddIcarusLoopFixtureBlock( bytes, offset, 25, 0 );
+		}
+		icarusView_t		 view;
+		icarusTranslation_t	 result;
+		testFile_t			 file;
+		icarusVoiceFixture_t voice = { ICARUS_SOUND_DEFAULT, 0, false };
+		Check( view.Open( bytes, offset ) &&
+				   WriteIcarusScript( view, "arm_test", &file, result, TestIcarusVoiceSample, &voice ),
+			   "authored arm mover dispatch task translates" );
+		file.bytes.Append( 0 );
+		const char *generated = reinterpret_cast<const char *>( file.bytes.Ptr( ) );
+		const char *claw	  = strstr( generated, "owner.jkxAffect( \"claw\"" );
+		const char *arm		  = strstr( generated, "owner.jkxAffect( \"arm\"" );
+		Check( claw != NULL && ( !rotate || ( arm != NULL && arm < claw ) ) &&
+				   strstr( generated, "jkx_icarus_arm_test_task_8( owner, 1 )" ) != NULL &&
+				   strstr( generated, rotate ? "jkxRotateMover( '0 180000 0', 4.000 )"
+											 : "jkxMoveToTag( \"pod2_grab\", 2.000 )" ) != NULL,
+			   "arm task preserves mover command and authored dispatch order" );
+		if ( rotate ) {
+			const char *wait	   = strstr( generated, "sys.wait( 0.200000000 );" );
+			const char *activation = strstr( generated, "owner.jkxUse( \"trigger_extend\"" );
+			Check( strstr( generated, "owner.jkxInsertAffect( \"kyle\"" ) != NULL && wait != NULL &&
+					   activation != NULL && wait < activation && voice.calls == 1,
+				   "Kyle continuation preserves the wait before enabling the extension trigger" );
+			bytes[ tail ] = 'X';
+			Check( view.Open( bytes, offset ) && !WriteIcarusScript( view, "arm_test", NULL, result ),
+				   "arm continuation rejects an unrelated activation target" );
+			bytes[ tail ] = 't';
+		}
+		bytes[ 25 ] = 'X'; // First byte of the task name.
+		Check( view.Open( bytes, offset ) && !WriteIcarusScript( view, "arm_test", NULL, result ),
+			   "unrecognized task cannot dispatch nested mover affects" );
+	}
+}
+
 static void TestIcarusLiteralMoverZOffset( ) {
 	unsigned char bytes[ 128 ] = { 'I', 'B', 'I', 0, 0xc3, 0xf5, 0xc8, 0x3f };
 	int			  offset	   = AddIcarusLoopFixtureBlock( bytes, 8, 26, 2 );
@@ -5877,6 +5975,7 @@ int main( int argc, char **argv ) {
 	TestIcarusCinematicHandProps( );
 	TestIcarusRoff( );
 	TestIcarusHallRoff( );
+	TestIcarusArmMoverDispatchTasks( );
 	TestIcarusLiteralMoverZOffset( );
 	TestIcarusLiteralRotation( );
 	TestIcarusTimedBodyHold( );

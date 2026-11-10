@@ -1839,6 +1839,11 @@ and a packed source-grid writer remain open.
   and published an isolated profile with binary and map hashes. This
   qualifies the conversion pipeline. Normal play and dependency closure
   remain open.
+  Both compiled maps spawned a live player with the matching Release
+  binaries. The Base smoke observed 100 health and 0 armor, and Post
+  observed 100 health and 50 armor. Both equipped the SDK blaster
+  fallback. The smoke loaded each map directly and did not exercise
+  the authored inter-map transition.
   The native offline ICARUS reader validates the retail 1.57 block format
   and reports literal script dependencies. Windows Release decoded all 177
   scripts under the two retail Kejim directories, totaling 3,044 blocks.
@@ -3271,6 +3276,10 @@ and a packed source-grid writer remain open.
   authored shared toggle alias. The native fixture verified its
   separate collision hull and initial visibility. Runtime toggling
   and normal switch input still need qualification.
+  Release translated all 16 instructions in Base's arm rotation callback
+  and all 8 in its extension callback. Native fixtures verified mover
+  dispatch order, Kyle's delayed switch activation, and triggered spatial
+  one-shot speaker export. Live motion and normal switch input remain open.
   Patrol movement can now read any of the 16 authored string parameter
   slots, including the second goal used by the two-point patrol. The
   translator preserves the selected slot for direct navigation and

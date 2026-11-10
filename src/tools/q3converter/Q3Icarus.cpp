@@ -381,6 +381,49 @@ static bool IsInsertedDoorContinuation( const icarusView_t &script, const script
 		   value.Text( ) != NULL && AsciiEqual( value.Text( ), "false" );
 }
 
+// Raven dispatches AFFECT to each receiver's own sequencer. The caller's
+// DO/WAIT joins dispatch of the group; it does not join remote mover completion.
+static bool IsArmMoverDispatchTask( const icarusView_t &script, const scriptBlock_t &task, const scriptBlock_t *blocks,
+									int count ) {
+	const bool rotate = AsciiEqual( task.name, "rotate" );
+	if ( !rotate && !AsciiEqual( task.name, "extend" ) ) {
+		return false;
+	}
+	int offset = task.begin;
+	for ( int index = 0; index < ( rotate ? 2 : 1 ); ++index ) {
+		const scriptBlock_t *child =
+			DoorContinuationChild( blocks, count, offset, rotate && index == 0 ? "arm" : "claw" );
+		icarusInstruction_t motion;
+		icarusMember_t		destination;
+		if ( child == NULL || child->parentBegin != task.begin || child->insertLoopClear || child->insertPresentation ||
+			 !script.ReadInstruction( child->begin, motion ) || motion.flags != 0 || motion.nextOffset != child->end ||
+			 motion.opcode != ( rotate ? ICARUS_ROTATE : ICARUS_MOVE ) ) {
+			return false;
+		}
+		if ( !rotate && ( !script.ReadMember( motion, 1, destination ) || destination.Text( ) == NULL ||
+						  !AsciiEqual( destination.Text( ), "pod2_grab" ) ) ) {
+			return false;
+		}
+		offset = child->after;
+	}
+	return offset == task.end;
+}
+
+static bool IsInsertedArmContinuation( const icarusView_t &script, const scriptBlock_t &block ) {
+	if ( !AsciiEqual( block.name, "kyle" ) ) {
+		return false;
+	}
+	scriptBlock_t		presentation = block;
+	icarusInstruction_t instruction;
+	int					offset = block.begin;
+	while ( offset < block.end && script.ReadInstruction( offset, instruction ) && instruction.opcode != ICARUS_USE ) {
+		offset = instruction.nextOffset;
+	}
+	presentation.end = offset;
+	return IsInsertedPresentation( script, presentation ) &&
+		   MatchDoorContinuationTarget( script, offset, ICARUS_USE, "trigger_extend" ) && offset == block.end;
+}
+
 static bool ReadLiteralLoopCount( const icarusView_t &script, const icarusInstruction_t &instruction, int &count ) {
 	icarusMember_t member;
 	if ( instruction.memberCount != 1 || !script.ReadMember( instruction, 0, member ) || member.type != 6 ) {
@@ -461,7 +504,8 @@ static bool CollectScriptBlocks( const icarusView_t &script, scriptBlock_t ( &bl
 				}
 				label = name.Text( );
 				for ( int ancestor = 0; ancestor < depth; ++ancestor ) {
-					if ( blocks[ stack[ ancestor ] ].opcode == ICARUS_TASK ) {
+					if ( blocks[ stack[ ancestor ] ].opcode == ICARUS_TASK &&
+						 !( ancestor == depth - 1 && instruction.opcode == ICARUS_AFFECT ) ) {
 						return false;
 					}
 				}
@@ -499,6 +543,17 @@ static bool CollectScriptBlocks( const icarusView_t &script, scriptBlock_t ( &bl
 			scriptBlock_t &block = blocks[ lastClosed ];
 			block.end			 = instruction.offset;
 			block.after			 = offset;
+			if ( block.opcode == ICARUS_TASK ) {
+				for ( int index = lastClosed + 1; index < count; ++index ) {
+					const scriptBlock_t &child = blocks[ index ];
+					if ( child.opcode == ICARUS_AFFECT && child.parentBegin == block.begin &&
+						 !IsArmMoverDispatchTask( script, block, blocks, count ) ) {
+						result.offset = child.offset;
+						result.opcode = child.opcode;
+						return false;
+					}
+				}
+			}
 			if ( block.insertLoopClear && !IsInsertedLoopClear( script, block ) ) {
 				const scriptBlock_t *owner		= NULL;
 				const scriptBlock_t *outerOwner = NULL;
@@ -520,7 +575,8 @@ static bool CollectScriptBlocks( const icarusView_t &script, scriptBlock_t ( &bl
 											  AsciiEqual( owner->name, "jan" ) && AsciiEqual( block.name, "kyle" ) &&
 											  IsInsertedDoorContinuation( script, block, blocks, count );
 				block.insertLoopClear		= false;
-				if ( janRestore || doorContinuation || IsInsertedPresentation( script, block ) ) {
+				const bool armContinuation	= depth == 0 && IsInsertedArmContinuation( script, block );
+				if ( janRestore || doorContinuation || armContinuation || IsInsertedPresentation( script, block ) ) {
 					block.insertPresentation = true;
 				} else {
 					result.offset = block.offset;

@@ -928,12 +928,16 @@ static const cinematicAudioSource_t *KejimAudioSource( int index ) {
 		  "music/kejim_base/kejimbase_explore.mp3", 0, true },
 		{ 37, "target_play_music", "music02", "364 836 68", "music", "music/in_game_cutscenes/cin_02",
 		  "music/in_game_cutscenes/cin_02.mp3", 0, true },
+		{ 49, "target_speaker", "rotate_sound", "952 -1232 -16", "noise", "sound/movers/doors/door_large_05.mp3",
+		  "sound/movers/doors/door_large_05.mp3", 0, false },
 		{ 56, "target_speaker", "sound_level1", "-1768 -1472 -16", "noise",
 		  "sound/movers/objects/crystalpods_level1.wav", "sound/movers/objects/crystalpods_level1.wav", 2, false },
 		{ 326, "target_speaker", "defense_alarm_sound", "56 160 472", "noise", "sound/ambience/prototype/alarm1.mp3",
 		  "sound/ambience/prototype/alarm1.mp3", 2, false },
 		{ 1618, "target_speaker", "sound_level2", "-1752 -1472 -16", "noise",
 		  "sound/movers/objects/crystalpods_level2.wav", "sound/movers/objects/crystalpods_level2.wav", 2, false },
+		{ 1651, "target_speaker", "extend_sound", "976 -1232 -16", "noise", "sound/movers/doors/door_medium_01.mp3",
+		  "sound/movers/doors/door_medium_01.mp3", 0, false },
 		{ 1716, "target_speaker", "cin2_bridgenoise2", "-2704 -568 -16", "noise",
 		  "sound/ambience/doomgiver/doom_interior.wav", "sound/ambience/doomgiver/doom_interior.wav", 10, false },
 		{ 1717, "target_speaker", "cin2_bridgenoise", "-2704 -584 -16", "noise",
@@ -3185,7 +3189,8 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 				continue;
 			}
 			const bool startsLooping  = cinematicAudio->flags == 1;
-			runner.cinematicAudio	  = !startsLooping;
+			runner.sourceOneShotSpeaker = !cinematicAudio->music && cinematicAudio->flags == 0;
+			runner.cinematicAudio		= !startsLooping && !runner.sourceOneShotSpeaker;
 			runner.cinematicMusic	  = cinematicAudio->music;
 			runner.stageLoopSpeaker	  = startsLooping || cinematicAudio->flags == 2;
 			runner.speakerOnActivator = ( cinematicAudio->flags & 8 ) != 0;
