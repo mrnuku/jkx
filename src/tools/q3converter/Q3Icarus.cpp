@@ -700,9 +700,10 @@ static bool FormatSourceParmSet( const icarusView_t &script, const icarusInstruc
 		}
 	}
 	const bool offset = AsciiEqual( field, "set_z_offset" );
+	const bool aim	  = AsciiEqual( field, "set_aim" );
 	char	   prefix[ 5 ];
 	idStr::snPrintf( prefix, sizeof( prefix ), "%.4s", field );
-	if ( slot == 0 || ( !offset && ( !FloatVariableName( field ) || AsciiEqual( prefix, "set_" ) ) ) ) {
+	if ( slot == 0 || ( !offset && !aim && ( !FloatVariableName( field ) || AsciiEqual( prefix, "set_" ) ) ) ) {
 		return false;
 	}
 	const int	byteOffset	= instruction.offset;
@@ -714,7 +715,11 @@ static bool FormatSourceParmSet( const icarusView_t &script, const icarusInstruc
 	if ( written < 0 || written >= int( sizeof( line ) ) ) {
 		return false;
 	}
-	if ( offset ) {
+	if ( aim ) {
+		idStr::snPrintf( line + written, sizeof( line ) - written,
+						 "\tif ( !owner.jkxSetActor( \"SET_AIM\", sys.strToFloat( jkxParm%d ) ) ) { return%s; }\n",
+						 byteOffset, returnValue );
+	} else if ( offset ) {
 		idStr::snPrintf( line + written, sizeof( line ) - written,
 						 "\tif ( !owner.jkxSetMoverZOffset( sys.strToFloat( jkxParm%d ) ) ) { return%s; }\n",
 						 byteOffset, returnValue );
@@ -997,9 +1002,9 @@ static bool FormatActorSet( const icarusView_t &script, const icarusInstruction_
 				 !AsciiEqual( field, "set_crouched" ) && !AsciiEqual( field, "set_fire_weapon" ) &&
 				 !AsciiEqual( field, "set_face_movedir" ) && !AsciiEqual( field, "set_dont_flee" ) &&
 				 !AsciiEqual( field, "set_ignorepain" ) && !AsciiEqual( field, "set_invincible" ) &&
-				 !AsciiEqual( field, "set_player_locked" ) && !AsciiEqual( field, "set_player_usable" ) &&
-				 !AsciiEqual( field, "set_locked_enemy" ) && !AsciiEqual( field, "set_notarget" ) &&
-				 !AsciiEqual( field, "set_use_cp_nearest" ) ) {
+				 !AsciiEqual( field, "set_player_locked" ) && !AsciiEqual( field, "set_alt_fire" ) &&
+				 !AsciiEqual( field, "set_player_usable" ) && !AsciiEqual( field, "set_locked_enemy" ) &&
+				 !AsciiEqual( field, "set_notarget" ) && !AsciiEqual( field, "set_use_cp_nearest" ) ) {
 				return false;
 			}
 			const bool fleeDefault = AsciiEqual( field, "set_dont_flee" ) && AsciiEqual( text, "default" );

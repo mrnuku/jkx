@@ -3254,6 +3254,10 @@ idProjectile* idAI::AttackRanged (
 	if ( spawnArgs.FindKey( "jkx_attack_accuracy" ) != NULL ) {
 		attack_accuracy = spawnArgs.GetFloat( "jkx_attack_accuracy" );
 	}
+	if ( spawnArgs.GetBool( "jkx_e11_alt_fire" ) && idStr::Icmp( attackName, "e11" ) == 0 ) {
+		// Retail alternate fire uses the same NPC missile and a wider, fixed aim cone.
+		attack_accuracy = 1.5f;
+	}
 	attack_cone			= spawnArgs.GetFloat ( va("attack_%s_cone", attackName ), "75" );
 	attack_spread		= DEG2RAD ( spawnArgs.GetFloat ( va("attack_%s_spread", attackName ), "0" ) );
 	attack_count		= spawnArgs.GetInt ( va("attack_%s_count", attackName ), "1" );

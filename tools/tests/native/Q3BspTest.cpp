@@ -4931,9 +4931,9 @@ static void TestIcarusLocationCondition( ) {
 static void TestIcarusSourceParmSets( ) {
 	unsigned char	  bytes[ 384 ] = { 73, 66, 73, 0, 195, 245, 200, 63 };
 	int				  offset	   = 8;
-	const char *const fields[]	   = { "dangerset", "SET_Z_OFFSET" };
+	const char *const fields[]	   = { "dangerset", "SET_Z_OFFSET", "SET_AIM" };
 	int				  parameter	   = 0;
-	for ( int i = 0; i < 2; ++i ) {
+	for ( int i = 0; i < 3; ++i ) {
 		offset = AddIcarusLoopFixtureBlock( bytes, offset, 26, 4 );
 		offset = AddCameraFixtureText( bytes, offset, fields[ i ] );
 		PutInt( bytes + offset, 36 );
@@ -4942,8 +4942,11 @@ static void TestIcarusSourceParmSets( ) {
 		offset += 12;
 		offset	  = AddIcarusLoopFixtureNumber( bytes, offset, 6.0f );
 		parameter = offset + 8;
-		offset	  = AddCameraFixtureText( bytes, offset, i == 0 ? "SET_PARM1" : "SET_PARM3" );
+		offset	  = AddCameraFixtureText( bytes, offset, i == 1 ? "SET_PARM3" : "SET_PARM1" );
 	}
+	offset = AddIcarusLoopFixtureBlock( bytes, offset, 26, 2 );
+	offset = AddCameraFixtureText( bytes, offset, "SET_ALT_FIRE" );
+	offset = AddCameraFixtureText( bytes, offset, "true" );
 	icarusView_t		view;
 	icarusTranslation_t result = { };
 	testFile_t			output;
@@ -4954,7 +4957,9 @@ static void TestIcarusSourceParmSets( ) {
 	Check( strstr( script, "owner.getKey( \"jkx_source_parm1\" )" ) != NULL &&
 			   strstr( script, "owner.getKey( \"jkx_source_parm3\" )" ) != NULL &&
 			   strstr( script, "owner.jkxFloatVar( \"dangerset\", 1," ) != NULL &&
-			   strstr( script, "owner.jkxSetMoverZOffset(" ) != NULL,
+			   strstr( script, "owner.jkxSetMoverZOffset(" ) != NULL &&
+			   strstr( script, "owner.jkxSetActor( \"SET_AIM\", sys.strToFloat(" ) != NULL &&
+			   strstr( script, "owner.jkxSetActor( \"SET_ALT_FIRE\", 1 )" ) != NULL,
 		   "source parameter GET lost owner binding or set operation" );
 	bytes[ parameter + 8 ] = '4';
 	testFile_t invalid;

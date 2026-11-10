@@ -1240,6 +1240,13 @@ void idAI::Event_JKXSetActor( const char *field, float value ) {
 		}
 		const bool running = idStr::Icmp( field, "SET_RUNSPEED" ) == 0;
 		spawnArgs.SetFloat( running ? "jkx_script_run_speed" : "jkx_script_walk_speed", value );
+	} else if ( idStr::Icmp( field, "SET_ALT_FIRE" ) == 0 ) {
+		if ( ( value != 0.0f && value != 1.0f ) ||
+			 idStr::Icmp( spawnArgs.GetString( "def_attack_e11" ), "jkx_projectile_e11_guard" ) != 0 ) {
+			idThread::ReturnInt( 0 );
+			return;
+		}
+		spawnArgs.SetBool( "jkx_e11_alt_fire", value != 0.0f );
 	} else if ( idStr::Icmp( field, "SET_AIM" ) == 0 ) {
 		if ( !( value >= 1.0f && value < 6.0f ) ) {
 			idThread::ReturnInt( 0 );

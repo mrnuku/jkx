@@ -122,6 +122,9 @@ void idTarget_JKXCinematicSpawner::Event_Activate( idEntity *activator ) {
 	}
 	if ( alias[ 0 ] != '\0' ) {
 		args.Set( "jkx_source_script_targetname", alias );
+		if ( combatSpawn && spawnArgs.GetBool( "jkx_spawn_actor_removal_alias" ) ) {
+			args.Set( "jkx_source_targetname", alias );
+		}
 	}
 	if ( !combatSpawn ) {
 		args.Set( "jkx_source_targetname", spawnArgs.GetString( "jkx_source_targetname" ) );
