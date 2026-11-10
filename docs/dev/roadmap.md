@@ -3096,8 +3096,15 @@ and a packed source-grid writer remain open.
   `anger_booth`. The installed PK3s omit the single `30st3047` recording
   referenced at byte 107. Conversion warns and gives that voice task a
   zero-duration completion. The patrol's navigation and actor commands
-  still translate. The other `patroling1` member, the booth officer with
-  a goodie key, and live patrol traversal remain open.
+  still translate. The second `patroling1` member is the retail Imperial
+  officer (source 335). `q3Convert jk2-post-booth` extends the Base security
+  bundle with his Supply Key drop. It reuses the retail key model and cue
+  but keeps a distinct inventory name. A fresh Release Post export
+  verified both actors on `patroling1` and the officer's spawn and anger
+  callbacks. In an isolated Release fixture,
+  the native spawner created the officer and his death spawned one key.
+  The fixture used a relocated spawner and diagnostic damage. The supply
+  crate locks and live patrol traversal remain open.
   The converter now admits the authored NPC-only touch volumes. Post
   entities 55 and 177 filter on Jan's script name, while Post 117 and
   Base 645 accept any native AI actor. Jan's actor and scripted movement

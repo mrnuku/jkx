@@ -1620,6 +1620,7 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 	const int attackKyleScript = 6;
 	bool	  warehouseAngerBound = false;
 	bool	  boothPatrolBound	  = false;
+	bool	  boothOfficerBound	  = false;
 	bool	  boothAngerBound	  = false;
 	for ( int index = 0; index < entities.Count( ); ++index ) {
 		const uint64_t lookup = uint64_t( entities.Entity( index )->pairCount ) * 10 + 1;
@@ -1738,6 +1739,9 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 								   entities.Equal( *pointName, "evelator_enemies" );
 		const bool boothPatrol =
 			stormtrooper && index == 97 && pointName != NULL && entities.Equal( *pointName, "patroling1" );
+		const bool boothOfficer	  = index == 335 && classname != NULL && pointName != NULL &&
+									entities.Equal( *classname, "NPC_Imperial" ) &&
+									entities.Equal( *pointName, "patroling1" );
 		const bool warehouseGuard = stormtrooper && pointName != NULL &&
 									( index == 325 || index == 814 || index == 815 ) &&
 									entities.Equal( *pointName, "spawn_warehouse_troop" );
@@ -1804,8 +1808,8 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 			 !cockpitKyle && !cinematic2Actor && !cinematic3Actor && !shuttleGuard && additionalKey == 0 &&
 			 !sourceGlass && !location && !baseTripMine && !baseAmbushGuard && !crystalGuard && !cutterGuard &&
 			 !sentry && !fieldRunner && !turretRunner && !podGuard && !coolantGuard && !catwalkGuard &&
-			 !elevatorGuard && !warehouseGuard && !boothPatrol && !labMiner && !coolantHurt && !generatorHurt &&
-			 !baseSecurityPanel && !baseSecurityOfficer && !emplaced && !ceilingTurret && !refTag &&
+			 !elevatorGuard && !warehouseGuard && !boothPatrol && !boothOfficer && !labMiner && !coolantHurt &&
+			 !generatorHurt && !baseSecurityPanel && !baseSecurityOfficer && !emplaced && !ceilingTurret && !refTag &&
 			 !cameraTrackCorner && !lookPoint && !cockpitSpeaker && cinematicAudio == NULL && !sourceBeam &&
 			 !smallShield && !largeShield && !bacta && !coolantSteam && !tubeBurst && tubeStage == 0 &&
 			 beamTrain == NULL && !mouseSpawner && !scriptedMover && !dangerBlock && !crystalMover && !crystalCutter &&
@@ -2191,11 +2195,46 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 			continue;
 		}
 		if ( shuttleGuard || baseAmbushGuard || crystalGuard || cutterGuard || fieldRunner || turretRunner ||
-			 podGuard || coolantGuard || catwalkGuard || elevatorGuard || warehouseGuard || boothPatrol || labMiner ) {
+			 podGuard || coolantGuard || catwalkGuard || elevatorGuard || warehouseGuard || boothPatrol ||
+			 boothOfficer || labMiner ) {
 			if ( !checkedGuardAssets ) {
 				haveGuardAssets	   = fileSystem->ReadFile( "def/jkx_shuttle_guards.def", NULL ) > 0 &&
 									 fileSystem->ReadFile( "models/q3convert/jkx_stormtrooper.md5mesh", NULL ) > 0;
 				checkedGuardAssets = true;
+			}
+			if ( boothOfficer ) {
+				const entityString_t *spawn	  = entities.Find( index, "spawnscript" );
+				const entityString_t *anger	  = entities.Find( index, "angerscript" );
+				const entityString_t *message = entities.Find( index, "message" );
+				if ( !haveGuardAssets || fileSystem->ReadFile( "def/jkx_post_booth.def", NULL ) <= 0 || flags != 1 ||
+					 count != 1 || runner.wait != 0 || runner.delay != 0 || callback[ 0 ] != '\0' ||
+					 entities.Find( index, "origin" ) == NULL || entities.Entity( index )->pairCount != 9 ||
+					 spawn == NULL || anger == NULL || message == NULL || !entities.Equal( *message, "goodie" ) ||
+					 !entities.Equal( *spawn, "kejim_post/imp_spawn1" ) ||
+					 !entities.Equal( *anger, "kejim_post/anger_booth" ) ||
+					 !RunnerText( entities, index, "NPC_targetname", runner.scriptTargetName,
+								  sizeof( runner.scriptTargetName ) ) ||
+					 strcmp( runner.scriptTargetName, "imp_booth1" ) != 0 ||
+					 !entities.Scalar( index, "angle", runner.actorYaw, found ) || !found ) {
+					common->Warning( "q3Convert: deferred Post booth officer %d (source contract or assets)", index );
+					continue;
+				}
+				if ( !BindEncounterActorScript( assets, "scripts/kejim_post/imp_spawn1.ibi", "post_booth_officer",
+												boothOfficerBound, bytes, translated, work, runners ) ||
+					 !BindEncounterActorScript( assets, "scripts/kejim_post/anger_booth.ibi", "post_booth_anger",
+												boothAngerBound, bytes, translated, work, runners ) ) {
+					return false;
+				}
+				idStr::Copynz( runner.sourceScript, "scripts/kejim_post/imp_spawn1.ibi",
+							   sizeof( runner.sourceScript ) );
+				idStr::Copynz( runner.actorSpawnFunction, "jkx_icarus_post_booth_officer",
+							   sizeof( runner.actorSpawnFunction ) );
+				idStr::Copynz( runner.actorAngerFunction, "jkx_icarus_post_booth_anger",
+							   sizeof( runner.actorAngerFunction ) );
+				idStr::Copynz( runner.actorSpawnDef, "jkx_post_booth_officer", sizeof( runner.actorSpawnDef ) );
+				runner.actorSpawnCombat = true;
+				runners.entries.Append( runner );
+				continue;
 			}
 			if ( boothPatrol ) {
 				const entityString_t *spawn = entities.Find( index, "spawnscript" );
@@ -7762,6 +7801,36 @@ static void ExportJK2BaseSecurity( const char *base ) {
 	common->Warning( "q3Convert: JK2 Base security bundle failed; incomplete owned outputs removed" );
 }
 
+static void ExportJK2PostBooth( ) {
+	const idStr output = "def/jkx_post_booth.def";
+	if ( fileSystem->ReadFile( "def/jkx_base_security.def", NULL ) <= 0 ||
+		 fileSystem->ReadFile( "models/q3convert/jkx_base_security_officer.md5mesh", NULL ) <= 0 ||
+		 fileSystem->ReadFile( "models/q3convert/jkx_base_security_key.lwo", NULL ) <= 0 ) {
+		common->Warning( "q3Convert: export jk2-base-security before the Post booth bundle" );
+		return;
+	}
+	if ( fileSystem->ReadFile( output, NULL ) >= 0 || fileSystem->ReadFile( output + ".pending", NULL ) >= 0 ) {
+		common->Warning( "q3Convert: JK2 Post booth declaration already exists" );
+		return;
+	}
+	const char definition[] =
+		"entityDef jkx_post_booth_officer\n{\n"
+		"\"inherit\" \"jkx_base_security_officer\"\n\"def_jkx_security_key\" \"jkx_post_goodie_key\"\n}\n"
+		"entityDef jkx_post_goodie_key\n{\n\"inherit\" \"jkx_base_security_key\"\n"
+		"\"inv_name\" \"#str_981114\"\n\"mins\" \"-8 -8 0\"\n\"maxs\" \"8 8 16\"\n}\n";
+	if ( !PublishGeneratedFile( output, definition, sizeof( definition ) - 1 ) ) {
+		common->Warning( "q3Convert: cannot publish the JK2 Post booth declaration" );
+		return;
+	}
+	if ( !DeclManager_RegisterFile( "def/jkx_base_security.def", DECL_ENTITYDEF ) ||
+		 !DeclManager_RegisterFile( output, DECL_ENTITYDEF ) ) {
+		fileSystem->RemoveFileChecked( output );
+		common->Warning( "q3Convert: cannot register the JK2 Post booth declaration" );
+		return;
+	}
+	common->Printf( "q3Convert: exported the JK2 Post booth officer and goodie key\n" );
+}
+
 static void ExportJK2Bacta( const char *base ) {
 	const idStr output = "def/jkx_bacta.def";
 	if ( fileSystem->ReadFile( output, NULL ) >= 0 || fileSystem->ReadFile( output + ".pending", NULL ) >= 0 ) {
@@ -9028,6 +9097,10 @@ void Convert_f( const idCmdArgs &args ) {
 		ExportJK2BaseSecurity( args.Argv( 2 ) );
 		return;
 	}
+	if ( args.Argc( ) == 2 && idStr::Icmp( args.Argv( 1 ), "jk2-post-booth" ) == 0 ) {
+		ExportJK2PostBooth( );
+		return;
+	}
 	if ( args.Argc( ) == 5 && idStr::Icmp( args.Argv( 1 ), "md3-model" ) == 0 ) {
 		ExportStaticMd3( args.Argv( 2 ), args.Argv( 3 ), args.Argv( 4 ) );
 		return;
@@ -9253,6 +9326,7 @@ void Convert_f( const idCmdArgs &args ) {
 		common->Printf( "q3Convert jk2-shuttle-guards <retail base directory>\n" );
 		common->Printf( "q3Convert jk2-base-lab-miners <retail base directory>\n" );
 		common->Printf( "q3Convert jk2-base-security <retail base directory>\n" );
+		common->Printf( "q3Convert jk2-post-booth\n" );
 		common->Printf( "q3Convert jk2-base-mouse <retail base directory>\n" );
 		common->Printf( "q3Convert jk2-base-crystal <retail base directory>\n" );
 		common->Printf( "q3Convert jk2-base-generator <retail base directory>\n" );
