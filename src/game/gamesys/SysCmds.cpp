@@ -883,7 +883,9 @@ static bool GiveJK2Category( idPlayer &player, const char *name ) {
 	const bool weapons = all || idStr::Icmp( name, "weapons" ) == 0;
 	const bool ammo	   = all || idStr::Icmp( name, "ammo" ) == 0;
 	const bool force   = all || idStr::Icmp( name, "force" ) == 0;
-	if ( !weapons && !ammo && !force ) {
+	const bool batteries = all || idStr::Icmp( name, "batteries" ) == 0;
+	const bool items	 = all || idStr::Icmp( name, "inventory" ) == 0;
+	if ( !weapons && !ammo && !force && !batteries && !items ) {
 		return false;
 	}
 	if ( weapons || ammo ) {
@@ -916,6 +918,30 @@ static bool GiveJK2Category( idPlayer &player, const char *name ) {
 	}
 	if ( force ) {
 		player.spawnArgs.SetInt( "jkx_force_energy", 100 );
+	}
+	if ( ammo ) {
+		player.spawnArgs.SetInt( "jkx_ammo_powercell", 300 );
+		player.spawnArgs.SetInt( "jkx_ammo_metal_bolts", 400 );
+	}
+	if ( batteries ) {
+		player.spawnArgs.SetInt( "jkx_battery_charge", 2500 );
+	}
+	if ( items ) {
+		const idDict *bacta = gameLocal.FindEntityDefDict( "jkx_bacta", false );
+		if ( bacta != NULL ) {
+			idDict attributes;
+			for ( const idKeyValue *kv = bacta->MatchPrefix( "inv_" ); kv != NULL;
+				  kv				   = bacta->MatchPrefix( "inv_", kv ) ) {
+				attributes.Set( kv->GetKey( ), kv->GetValue( ) );
+			}
+			int count = 0;
+			for ( int i = 0; i < player.inventory.items.Num( ); ++i ) {
+				count += player.inventory.items[ i ]->GetBool( "inv_jkx_bacta" ) ? 1 : 0;
+			}
+			for ( ; count < 5; ++count ) {
+				player.GiveInventoryItem( &attributes, false );
+			}
+		}
 	}
 	return true;
 }
