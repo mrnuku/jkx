@@ -897,6 +897,10 @@ static const char *JK2GiveWeaponName( int number ) {
 			return "weapon_jkx_rocket";
 		case 10:
 			return "weapon_jkx_thermal";
+		case 11:
+			return "weapon_jkx_tripmine";
+		case 12:
+			return "weapon_jkx_detpack";
 		case 13:
 			return "weapon_jkx_baton";
 		default:
@@ -994,6 +998,8 @@ static bool GiveJK2Category( idPlayer &player, const char *name, const char *val
 		player.spawnArgs.SetInt( "jkx_ammo_powercell", 300 );
 		player.spawnArgs.SetInt( "jkx_ammo_metal_bolts", 400 );
 		player.spawnArgs.SetInt( "jkx_ammo_thermal", 10 );
+		player.spawnArgs.SetInt( "jkx_ammo_tripmine", 10 );
+		player.spawnArgs.SetInt( "jkx_ammo_detpack", 10 );
 	}
 	if ( batteries ) {
 		player.spawnArgs.SetInt( "jkx_battery_charge", explicitAmount ? amount : 2500 );

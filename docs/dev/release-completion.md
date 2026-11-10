@@ -35,6 +35,10 @@ five charged bolts, reserve spending and alternate-fire ricochets. Disruptor
 fire, toggle zoom and charged release have been rebuilt; their runtime checks
 remain pending.
 
+Optional Trip Mine and DetPack loadouts now have native deployment and retail
+asset conversion. Gameplay verification remains pending. Their historical
+ten-item reserve is an approximation of the retail five-item limit.
+
 ## Native material expression diagnostics, developer-only
 
 The read-only material UV diagnostic also reports evaluated RGBA multipliers.

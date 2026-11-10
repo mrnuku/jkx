@@ -1891,7 +1891,11 @@ and a packed source-grid writer remain open.
   output slots are checked before transaction writes. Disruptor primary fire,
   toggle zoom, charged release and bounded full-charge penetration are ported
   with native hitscan and retail asset conversion. Its runtime qualification,
-  Trip Mine and DetPack remain in the same open arsenal stage.
+  Trip Mine and DetPack remain in the same open arsenal stage. Native player
+  deployment, one-second arming, mine beam/proximity checks, remote pack
+  detonation and retail asset export are now ported. The historical ten-item
+  reserves remain an explicit approximation of retail's five-item cap. These
+  slices still require rebuilt runtime and combined-arsenal verification.
 
   The DEMP2 fixture passes primary damage and short/full alternate release,
   canonical reserve debits and silence while charging. The Thermal fixture
