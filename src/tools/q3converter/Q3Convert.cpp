@@ -1775,6 +1775,11 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 		const bool warehouseGuard = stormtrooper && pointName != NULL &&
 									( index == 325 || index == 814 || index == 815 ) &&
 									entities.Equal( *pointName, "spawn_warehouse_troop" );
+		const bool monitorOfficer = index == 1739 && classname != NULL && entities.Equal( *classname, "NPC_Imperial" );
+		const bool monitorGuard =
+			pointName != NULL && entities.Equal( *pointName, "spawn_monitor_troops" ) &&
+			( monitorOfficer || ( stormtrooper && ( index == 289 || ( index >= 881 && index <= 883 ) || index == 1738 ||
+													index == 1740 || index == 1741 ) ) );
 		const bool coolantTrooper =
 			stormtrooper && pointName != NULL && entities.Equal( *pointName, "coolant_enemies" );
 		const bool			  coolantGuard = coolantTrooper && ( index == 1008 || index == 1009 );
@@ -1838,12 +1843,12 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 			 !cockpitKyle && !cinematic2Actor && !cinematic3Actor && !shuttleGuard && additionalKey == 0 &&
 			 !sourceGlass && !location && !baseTripMine && !baseAmbushGuard && !crystalGuard && !cutterGuard &&
 			 !sentry && !fieldRunner && !turretRunner && !podGuard && !coolantGuard && !catwalkGuard &&
-			 !elevatorGuard && !warehouseGuard && !boothPatrol && !boothOfficer && !labMiner && !coolantHurt &&
-			 !generatorHurt && !baseSecurityPanel && !baseSecurityOfficer && !emplaced && !ceilingTurret && !refTag &&
-			 !cameraTrackCorner && !lookPoint && !cockpitSpeaker && cinematicAudio == NULL && !sourceBeam &&
-			 !exitField && !smallShield && !largeShield && !bacta && !coolantSteam && !tubeBurst && tubeStage == 0 &&
-			 beamTrain == NULL && !mouseSpawner && !scriptedMover && !dangerBlock && !crystalMover && !crystalCutter &&
-			 !crystalPod && navGoalSize == 0 &&
+			 !elevatorGuard && !warehouseGuard && !monitorGuard && !boothPatrol && !boothOfficer && !labMiner &&
+			 !coolantHurt && !generatorHurt && !baseSecurityPanel && !baseSecurityOfficer && !emplaced &&
+			 !ceilingTurret && !refTag && !cameraTrackCorner && !lookPoint && !cockpitSpeaker &&
+			 cinematicAudio == NULL && !sourceBeam && !exitField && !smallShield && !largeShield && !bacta &&
+			 !coolantSteam && !tubeBurst && tubeStage == 0 && beamTrain == NULL && !mouseSpawner && !scriptedMover &&
+			 !dangerBlock && !crystalMover && !crystalCutter && !crystalPod && navGoalSize == 0 &&
 			 ( classname == NULL || !entities.Equal( *classname, "target_scriptrunner" ) ) ) {
 			continue;
 		}
@@ -2225,8 +2230,8 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 			continue;
 		}
 		if ( shuttleGuard || baseAmbushGuard || crystalGuard || cutterGuard || fieldRunner || turretRunner ||
-			 podGuard || coolantGuard || catwalkGuard || elevatorGuard || warehouseGuard || boothPatrol ||
-			 boothOfficer || labMiner ) {
+			 podGuard || coolantGuard || catwalkGuard || elevatorGuard || warehouseGuard || monitorGuard ||
+			 boothPatrol || boothOfficer || labMiner ) {
 			if ( !checkedGuardAssets ) {
 				haveGuardAssets	   = fileSystem->ReadFile( "def/jkx_shuttle_guards.def", NULL ) > 0 &&
 									 fileSystem->ReadFile( "models/q3convert/jkx_stormtrooper.md5mesh", NULL ) > 0;
@@ -2294,6 +2299,32 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 							   sizeof( runner.actorAngerFunction ) );
 				idStr::Copynz( runner.actorSpawnDef, "jkx_stormtrooper", sizeof( runner.actorSpawnDef ) );
 				runner.actorSpawnCombat = true;
+				runners.entries.Append( runner );
+				continue;
+			}
+			if ( monitorGuard ) {
+				if ( !haveGuardAssets || fileSystem->ReadFile( "def/jkx_base_security.def", NULL ) <= 0 ||
+					 fileSystem->ReadFile( "models/q3convert/jkx_base_security_officer.md5mesh", NULL ) <= 0 ) {
+					common->Warning( "q3Convert: deferred Post monitor guard %d (missing guard or officer assets)",
+									 index );
+					continue;
+				}
+				const int difficultyShift = 8;
+				const int expectedExclusions =
+					index >= 881 && index <= 883 ? 0 : ( index == 1738 || monitorOfficer ? 1 : 3 );
+				// The officer's low bit selects the E-11 Imperial officer. The high bits exclude skills.
+				const int expectedFlags = ( expectedExclusions << difficultyShift ) | ( monitorOfficer ? 1 : 0 );
+				if ( flags != expectedFlags || runner.wait != 0 || runner.delay != 0 || count != 1 ||
+					 callback[ 0 ] != '\0' || entities.Find( index, "origin" ) == NULL ||
+					 entities.Entity( index )->pairCount != ( expectedFlags == 0 ? 4 : 5 ) ||
+					 !entities.Scalar( index, "angle", runner.actorYaw, found ) || !found ) {
+					common->Warning( "q3Convert: cannot export Post monitor guard %d (source contract)", index );
+					return false;
+				}
+				idStr::Copynz( runner.actorSpawnDef, monitorOfficer ? "jkx_base_security_officer" : "jkx_stormtrooper",
+							   sizeof( runner.actorSpawnDef ) );
+				runner.actorSpawnCombat = true;
+				runner.excludedSkills	= expectedExclusions;
 				runners.entries.Append( runner );
 				continue;
 			}
