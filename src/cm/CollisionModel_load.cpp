@@ -277,7 +277,7 @@ idCollisionModelManagerLocal::LoadProcBSP
   FIXME: if the nodes would be at the start of the .proc file it would speed things up considerably
 ================
 */
-bool idCollisionModelManagerLocal::LoadProcBSP( const char *name, unsigned int mapFileCRC ) {
+bool idCollisionModelManagerLocal::LoadProcBSP( const char *name, unsigned int mapFileCRC, bool savePath ) {
 	idStr filename;
 	idToken token;
 	Lexer *src;
@@ -285,7 +285,14 @@ bool idCollisionModelManagerLocal::LoadProcBSP( const char *name, unsigned int m
 	// load it
 	filename = name;
 	filename.SetFileExtension( PROC_FILE_EXT );
-	src = LexerFactory::MakeLexer( filename.c_str(), LEXFL_NOSTRINGCONCAT | LEXFL_NODOLLARPRECOMPILE, false );
+	const int	lexerFlags = LEXFL_NOSTRINGCONCAT | LEXFL_NODOLLARPRECOMPILE;
+	const char *basePath   = "fs_savepath";
+	if ( savePath ) {
+		const idStr outputPath = fileSystem->RelativePathToOSPath( filename, basePath );
+		src					   = new Lexer( outputPath.c_str( ), lexerFlags, true );
+	} else {
+		src = LexerFactory::MakeLexer( filename.c_str( ), lexerFlags, false );
+	}
 	if ( !src->IsLoaded() ) {
 		common->Warning( "idCollisionModelManagerLocal::LoadProcBSP: couldn't load %s", filename.c_str() );
 		delete src;
@@ -4158,7 +4165,7 @@ static bool CM_GeneratedCacheProcSettings( const char *mapName, idStr &settings 
 	return complete;
 }
 
-void idCollisionModelManagerLocal::BuildModels( const idMapFile *mapFile, bool forceCreateMap) {
+void idCollisionModelManagerLocal::BuildModels( const idMapFile *mapFile, bool forceCreateMap, bool savePath ) {
 	int i;
 	const idMapEntity *mapEnt;
 	idStr mapSource = mapFile->GetName();
@@ -4204,7 +4211,7 @@ void idCollisionModelManagerLocal::BuildModels( const idMapFile *mapFile, bool f
 	idStr procSettings;
 	bool procCacheKeyValid = false;
 	if ( !loadedCollisionData ) {
-		procCacheKeyValid = CM_GeneratedCacheProcSettings( mapFile->GetName(), procSettings );
+		procCacheKeyValid = !savePath && CM_GeneratedCacheProcSettings( mapFile->GetName( ), procSettings );
 		if ( !forceCreateMap && procCacheKeyValid ) {
 			loadedCollisionData = LoadGeneratedCollisionCache( generatedCacheSource.c_str(),
 				mapFile->GetGeometryCRC(), procSettings.c_str() );
@@ -4218,7 +4225,7 @@ void idCollisionModelManagerLocal::BuildModels( const idMapFile *mapFile, bool f
 		}
 
 		// load the .proc file bsp for data optimisation
-		if ( !LoadProcBSP( mapFile->GetName(), mapFile->GetGeometryCRC() ) ) {
+		if ( !LoadProcBSP( mapFile->GetName( ), mapFile->GetGeometryCRC( ), savePath ) ) {
 			common->FatalError( "Failed to load .PROC file for %s", mapFile->GetName() );
 			return;
 		}
@@ -4241,7 +4248,7 @@ void idCollisionModelManagerLocal::BuildModels( const idMapFile *mapFile, bool f
 		procNodes = NULL;
 
 		// write the collision models to a file
-		WriteCollisionModelsToFile( mapFile->GetName(), 0, numModels, mapFile->GetGeometryCRC() );
+		WriteCollisionModelsToFile( mapFile->GetName( ), 0, numModels, mapFile->GetGeometryCRC( ), savePath );
 		if ( procCacheKeyValid ) {
 			WriteGeneratedCollisionCache( generatedCacheSource.c_str(), mapFile->GetGeometryCRC(),
 				procSettings.c_str() );
@@ -4267,7 +4274,15 @@ void idCollisionModelManagerLocal::BuildModels( const idMapFile *mapFile, bool f
 idCollisionModelManagerLocal::LoadMap
 ================
 */
+void CM_CompileMapToSavePath( const idMapFile *mapFile ) {
+	collisionModelManagerLocal.LoadMap( mapFile, true, true );
+}
+
 void idCollisionModelManagerLocal::LoadMap( const idMapFile *mapFile, bool forceCreateMap ) {
+	LoadMap( mapFile, forceCreateMap, false );
+}
+
+void idCollisionModelManagerLocal::LoadMap( const idMapFile *mapFile, bool forceCreateMap, bool savePath ) {
 	idStr worldModelName;
 	idCollisionModelLocal *worldModel;
 
@@ -4282,7 +4297,7 @@ void idCollisionModelManagerLocal::LoadMap( const idMapFile *mapFile, bool force
 	if ( worldModel == NULL || worldModel->fileTime == static_cast<ID_TIME_T>( -1 ) || forceCreateMap ) {
 		FreeProcClipModels();
 		SetupHash();
-		BuildModels( mapFile, forceCreateMap );
+		BuildModels( mapFile, forceCreateMap, savePath );
 		ShutdownHash();
 	}
 

@@ -1828,6 +1828,10 @@ and a packed source-grid writer remain open.
   carried-forward sources and preserve ownership, ordering, allocation and bounds
   behavior. Keep generic library extensions independently reviewable; the old
   standalone converter remains a reference until replaced.
+  The opt-in `dmap savePath` compiles full maps into the writable profile.
+  A Windows Release fixture verified scoped PROC, CM, AAS and leak output,
+  including stale PROC and region files in the runtime directory. Ordinary
+  dmap still writes its outputs to the established runtime and development roots.
   The native offline ICARUS reader validates the retail 1.57 block format
   and reports literal script dependencies. Windows Release decoded all 177
   scripts under the two retail Kejim directories, totaling 3,044 blocks.

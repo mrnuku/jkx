@@ -39,6 +39,8 @@ If you have questions concerning this license or the applicable additional terms
 
 // map processing (also see SuperOptimizeOccluders in tr_local.h)
 void Dmap_f( const idCmdArgs &args );
+// Compiler-side outputs retain their usual root outside an isolated dmap invocation.
+const char *DmapCompilerWriteRoot( const char *defaultRoot );
 
 // bump map generation
 void RenderBump_f( const idCmdArgs &args );

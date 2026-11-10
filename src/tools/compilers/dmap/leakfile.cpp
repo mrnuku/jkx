@@ -54,8 +54,7 @@ void LeakFile (tree_t *tree)
 {
 	idVec3	mid;
 	FILE	*linefile;
-	idStr	filename;
-	idStr	ospath;
+	idStr	 filename;
 	node_t	*node;
 	int		count;
 
@@ -68,8 +67,11 @@ void LeakFile (tree_t *tree)
 	// write the points to the file
 	//
 	sprintf( filename, "%s.lin", dmapGlobals.mapFileBase );
-	ospath = fileSystem->RelativePathToOSPath( filename );
-	linefile = fopen( ospath, "w" );
+	const idStr outputPath = fileSystem->RelativePathToOSPath( filename, DmapCompilerWriteRoot( "fs_cdpath" ) );
+	if ( DmapCompilerWriteRoot( NULL ) != NULL ) {
+		fileSystem->CreateOSPath( outputPath );
+	}
+	linefile = fopen( outputPath, "w" );
 	if ( !linefile ) {
 		common->Error( "Couldn't open %s\n", filename.c_str() );
 	}
@@ -98,15 +100,15 @@ void LeakFile (tree_t *tree)
 		}
 		node = nextnode;
 		mid = nextportal->winding->GetCenter();
-		fprintf (linefile, "%f %f %f\n", mid[0], mid[1], mid[2]);
+		fprintf( linefile, "%f %f %f\n", mid[ 0 ], mid[ 1 ], mid[ 2 ] );
 		count++;
 	}
 	// add the occupant center
 	node->occupant->mapEntity->epairs.GetVector( "origin", "", mid );
 
-	fprintf (linefile, "%f %f %f\n", mid[0], mid[1], mid[2]);
+	fprintf( linefile, "%f %f %f\n", mid[ 0 ], mid[ 1 ], mid[ 2 ] );
 	common->Printf ("%5i point linefile\n", count+1);
 
-	fclose (linefile);
+	fclose( linefile );
 }
 
