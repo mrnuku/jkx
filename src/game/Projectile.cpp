@@ -1024,6 +1024,34 @@ bool idProjectile::Collide( const trace_t &collision, const idVec3 &velocity, bo
 		damageDefName = spawnArgs.GetString ( "def_damage" );
 	}
 
+	// The historical JKX saber guard redirects an incoming light bolt before
+	// any impact impulse, explosion or damage. Keep the normal bolt runtime.
+	if ( !gameLocal.isClient && canDamage && ent->IsType( idPlayer::GetClassType( ) ) &&
+		 IsType( idJKXBoltProjectile::GetClassType( ) ) && spawnArgs.GetBool( "jkx_shield_reflectable" ) &&
+		 spawnArgs.GetString( "def_splash_damage" )[ 0 ] == '\0' && spawnArgs.GetInt( "jkx_saber_reflections" ) < 16 ) {
+		const float	 speedSquared = velocity.LengthSqr( );
+		idVec3		 outgoing;
+		idClipModel *clipModel = physicsObj.GetClipModel( );
+		idPlayer	*guard	   = static_cast<idPlayer *>( ent );
+		if ( clipModel != NULL && speedSquared > 0.0f && speedSquared < idMath::INFINITY &&
+			 guard->TryJKXSaberGuard( dir, outgoing ) ) {
+			const idMat3 axis		 = outgoing.ToMat3( );
+			const idQuat orientation = axis.ToQuat( );
+			SetOwner( guard );
+			clipModel->SetOwner( guard );
+			physicsObj.SetOrigin( collision.endpos + outgoing * CM_CLIP_EPSILON );
+			physicsObj.SetLinearVelocity( outgoing * idMath::Sqrt( speedSquared ) );
+			physicsObj.SetAxis( axis );
+			rotation.Init( gameLocal.time, 0.0f, orientation, orientation );
+			spawnArgs.SetInt( "jkx_saber_reflections", spawnArgs.GetInt( "jkx_saber_reflections" ) + 1 );
+			if ( cvarSystem->GetCVarBool( "developer" ) ) {
+				gameLocal.Printf( "JKX_SABER_DEFLECT %s %s %.2f\n", GetName( ), guard->GetName( ),
+								  physicsObj.GetLinearVelocity( ).Length( ) );
+			}
+			return false;
+		}
+	}
+
 	// JK2 sentry shields reflect light energy before the ordinary damage path.
 	if ( canDamage && ent->health > 0 && ent->spawnArgs.GetBool( "jkx_sentry_shielded" ) &&
 		 spawnArgs.GetBool( "jkx_shield_reflectable" ) && spawnArgs.GetString( "def_splash_damage" )[ 0 ] == '\0' &&

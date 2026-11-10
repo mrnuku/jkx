@@ -860,8 +860,8 @@ static bool FormatActorSet( const icarusView_t &script, const icarusInstruction_
 	const bool armor  = AsciiEqual( field, "set_armor" );
 	const bool moveSpeed	= AsciiEqual( field, "set_walkspeed" ) || AsciiEqual( field, "set_runspeed" );
 	const bool width		= AsciiEqual( field, "set_width" );
-	const bool saberOffense = AsciiEqual( field, "set_saber_offense" );
-	const bool saberReset	= AsciiEqual( field, "set_saber_throw" ) || AsciiEqual( field, "set_saber_defense" );
+	const bool saberOffense = AsciiEqual( field, "set_saber_offense" ) || AsciiEqual( field, "set_saber_defense" );
+	const bool saberReset	= AsciiEqual( field, "set_saber_throw" );
 	if ( AsciiEqual( field, "set_anim_holdtime_both" ) ) {
 		double seconds;
 		if ( !WaitSeconds( script, instruction, 1, seconds ) || seconds != 0.0 ) {
