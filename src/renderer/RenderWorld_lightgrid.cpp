@@ -2825,20 +2825,46 @@ static lightGridPackedImageLoadResult_t LightGrid_LoadPackedImageRef( idRenderWo
 }
 
 namespace {
-class LightGridCpuPackedAtlas {
+class LightGridCpuAtlas {
 public:
-	LightGridCpuPackedAtlas( ) : image( "light-grid diagnostic" ), format( FMT_NONE ), width( 0 ), height( 0 ) {
+	LightGridCpuAtlas( ) : image( "light-grid diagnostic" ), format( FMT_NONE ), width( 0 ), height( 0 ) {
 	}
 
-	bool Open( idFile &file, const lightGridPackedImageRef_t &ref, bool irradiance ) {
-		const int chunkCap = 2048 * 2048 * 4 + 4096;
-		if ( !LightGrid_PackedImageRefIsValid( ref ) || ref.dataBytes > chunkCap || ref.dataOffset > file.Length( ) ||
+	bool OpenPacked( idFile &file, const lightGridPackedImageRef_t &ref, bool irradiance ) {
+		if ( !LightGrid_PackedImageRefIsValid( ref ) || ref.dataBytes > CHUNK_CAP || ref.dataOffset > file.Length( ) ||
 			 ref.dataBytes > file.Length( ) - ref.dataOffset || file.Seek( ref.dataOffset, FS_SEEK_SET ) != 0 ||
 			 !image.LoadFromFile( &file, ref.dataBytes ) || file.Tell( ) - ref.dataOffset != ref.dataBytes ) {
 			return false;
 		}
+		return Validate( ref.width, ref.height, irradiance );
+	}
+
+	bool OpenLoose( const idImage *resident, int expectedWidth, int expectedHeight, bool irradiance ) {
+		imagePortableContent_t content;
+		if ( resident == NULL || !resident->GetObservedLightGridContent( content ) || content.file.bytes > CHUNK_CAP ||
+			 content.binary.payloadBytes > CHUNK_CAP || content.binary.width != expectedWidth ||
+			 content.binary.height != expectedHeight || content.binary.levels != 1 || content.binary.layers != 1 ||
+			 !R_ReconstructImageContent( content, image ) || !Validate( expectedWidth, expectedHeight, irradiance ) ) {
+			return false;
+		}
+		loosePath = content.file.qpath;
+		return true;
+	}
+
+	const char *LoosePath( ) const {
+		return loosePath.c_str( );
+	}
+
+	oq4grid::cpuAtlas_t View( ) const {
+		return { width, height, this, ReadTexel };
+	}
+
+private:
+	static const int CHUNK_CAP = 2048 * 2048 * 4 + 4096;
+
+	bool Validate( int expectedWidth, int expectedHeight, bool irradiance ) {
 		const bimageFile_t &header = image.GetFileHeader( );
-		if ( header.width != ref.width || header.height != ref.height || header.width <= 0 ||
+		if ( header.width != expectedWidth || header.height != expectedHeight || header.width <= 0 ||
 			 header.width > oq4grid::ATLAS_SIZE || header.height <= 0 || header.height > oq4grid::ATLAS_SIZE ||
 			 header.textureType != TT_2D || header.numLevels != 1 || header.colorFormat != CFM_DEFAULT ||
 			 image.NumImages( ) != 1 ) {
@@ -2866,13 +2892,8 @@ public:
 		return false;
 	}
 
-	oq4grid::cpuAtlas_t View( ) const {
-		return { width, height, this, ReadTexel };
-	}
-
-private:
 	static void ReadTexel( const void *context, int x, int y, float *rgb ) {
-		const LightGridCpuPackedAtlas &self = *static_cast<const LightGridCpuPackedAtlas *>( context );
+		const LightGridCpuAtlas		  &self = *static_cast<const LightGridCpuAtlas *>( context );
 		const byte					  *data = self.image.GetImageData( 0 );
 		if ( self.format == FMT_DXT1 ) {
 			const int	 block = ( y / 4 ) * ( self.width / 4 ) + x / 4;
@@ -2898,6 +2919,7 @@ private:
 	}
 
 	idBinaryImage	image;
+	idStr			loosePath;
 	textureFormat_t format;
 	int				width;
 	int				height;
@@ -2946,25 +2968,35 @@ void R_LightGridSample_f( const idCmdArgs &args ) {
 		return;
 	}
 	const lightGridPackedImageRef_t &packed = grid.packedIrradianceImage;
-	if ( !LightGrid_PackedImageRefIsValid( packed ) ) {
-		common->Warning(
-			"Light-grid sample supports active packed atlases only; area %d uses loose or unavailable data", area );
-		return;
-	}
-	if ( grid.packedVisibilityImage.packFileName != packed.packFileName ||
-		 grid.packedProbeImage.packFileName != packed.packFileName ) {
-		common->Warning( "Light-grid sample found incomplete packed atlas references for area %d", area );
-		return;
-	}
-	idFileLocal				file( fileSystem->OpenFileRead( packed.packFileName.c_str( ), false ) );
-	LightGridCpuPackedAtlas irradiance;
-	LightGridCpuPackedAtlas visibility;
-	LightGridCpuPackedAtlas relocation;
-	if ( static_cast<idFile *>( file ) == NULL || !irradiance.Open( *file, packed, true ) ||
-		 !visibility.Open( *file, grid.packedVisibilityImage, false ) ||
-		 !relocation.Open( *file, grid.packedProbeImage, false ) ) {
-		common->Warning( "Light-grid sample could not read supported packed atlas payloads for area %d", area );
-		return;
+	const bool						 usePack = LightGrid_PackedImageRefIsValid( packed );
+	LightGridCpuAtlas				 irradiance;
+	LightGridCpuAtlas				 visibility;
+	LightGridCpuAtlas				 relocation;
+	if ( usePack ) {
+		if ( grid.packedVisibilityImage.packFileName != packed.packFileName ||
+			 grid.packedProbeImage.packFileName != packed.packFileName ) {
+			common->Warning( "Light-grid sample found incomplete packed atlas references for area %d", area );
+			return;
+		}
+		idFileLocal file( fileSystem->OpenFileRead( packed.packFileName.c_str( ), false ) );
+		if ( static_cast<idFile *>( file ) == NULL || !irradiance.OpenPacked( *file, packed, true ) ||
+			 !visibility.OpenPacked( *file, grid.packedVisibilityImage, false ) ||
+			 !relocation.OpenPacked( *file, grid.packedProbeImage, false ) ) {
+			common->Warning( "Light-grid sample could not read supported packed atlas payloads for area %d", area );
+			return;
+		}
+	} else {
+		const int columns = grid.AtlasColumns( );
+		const int rows	  = grid.AtlasRows( );
+		const int tile	  = grid.imageSingleProbeSize;
+		if ( !irradiance.OpenLoose( grid.irradianceImage, columns * tile, rows * tile, true ) ||
+			 !visibility.OpenLoose( grid.visibilityImage, columns * tile, rows * tile, false ) ||
+			 !relocation.OpenLoose( grid.probeImage, columns, rows, false ) ) {
+			common->Warning( "Light-grid sample could not verify exact loose atlas bytes for area %d "
+							 "(deferred, freshly decoded, changed or unsupported atlas)",
+							 area );
+			return;
+		}
 	}
 	oq4grid::cpuGrid_t source;
 	source.layout			  = grid.atlasLayout;
@@ -2987,10 +3019,15 @@ void R_LightGridSample_f( const idCmdArgs &args ) {
 		common->Warning( "Light-grid sample found inconsistent atlas layout for area %d", area );
 		return;
 	}
-	common->Printf( "Light-grid sample: area %d packed %s owner-only irradiance (%.7f %.7f %.7f) "
+	if ( !usePack ) {
+		common->Printf( "Light-grid sample loose atlases: irradiance %s; visibility %s; relocation %s\n",
+						irradiance.LoosePath( ), visibility.LoosePath( ), relocation.LoosePath( ) );
+	}
+	common->Printf( "Light-grid sample: area %d %s %s owner-only irradiance (%.7f %.7f %.7f) "
 					"valid weight %.7f gamma %.4f visibility floor %.4f\n",
-					area, packed.packFileName.c_str( ), sample.rgb[ 0 ], sample.rgb[ 1 ], sample.rgb[ 2 ],
-					sample.validWeight, source.gamma, source.visibilityFloor );
+					area, usePack ? "packed" : "loose",
+					usePack ? packed.packFileName.c_str( ) : irradiance.LoosePath( ), sample.rgb[ 0 ], sample.rgb[ 1 ],
+					sample.rgb[ 2 ], sample.validWeight, source.gamma, source.visibilityFloor );
 }
 
 bool idRenderWorldLocal::EnsureLightGridAreaImages( int areaIndex ) {
