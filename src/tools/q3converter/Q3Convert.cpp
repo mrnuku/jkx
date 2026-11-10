@@ -1651,6 +1651,31 @@ static bool HaveJanBoothClips( ) {
 	return true;
 }
 
+struct postCoreTroop_t {
+	int			sourceEntity;
+	int			flags;
+	float		origin[ 3 ];
+	const char *firstGoal;
+	const char *secondGoal;
+	int			delayMilliseconds;
+};
+
+static const postCoreTroop_t *FindPostCoreTroop( int sourceEntity ) {
+	static const postCoreTroop_t troops[] = {
+		{ 181, 1, { 3620, 1152, -470 }, "st_go3", "st_go2", 2000 },
+		{ 308, 0, { 3590, 1110, -470 }, "catwalk1", NULL, 2500 },
+		{ 846, 768, { 3550, 1110, -470 }, "st_go2", NULL, 3250 },
+		{ 847, 256, { 3552, 1192, -470 }, "st_go1", NULL, 3250 },
+		{ 848, 0, { 3592, 1192, -470 }, "catwalk2", NULL, 2500 },
+	};
+	for ( int i = 0; i < static_cast<int>( sizeof( troops ) / sizeof( troops[ 0 ] ) ); ++i ) {
+		if ( troops[ i ].sourceEntity == sourceEntity ) {
+			return &troops[ i ];
+		}
+	}
+	return NULL;
+}
+
 static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, uint64_t available, uint64_t &work,
 									const char *sceneStem, const char *baseExitStem, campaignRunners_t &runners ) {
 	entitySettings_t settings;
@@ -1723,6 +1748,8 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 	const int attackKyleScript = 6;
 	bool	  warehouseAngerBound = false;
 	bool	  upperGuardBound	  = false;
+	bool	  postCoreOfficerBound = false;
+	bool	  postCoreTrooperBound = false;
 	bool	  towerOfficerBound	   = false;
 	bool	  towerTrooperBound	   = false;
 	bool	  boothPatrolBound	  = false;
@@ -1879,6 +1906,8 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 		const bool rescueGuard	  = stormtrooper && pointName != NULL &&
 									( index == 299 || index == 864 || index == 949 ) &&
 									entities.Equal( *pointName, "spawn_jan_troops" );
+		const postCoreTroop_t *coreTroop =
+			pointName != NULL && entities.Equal( *pointName, "spawn_core_troops" ) ? FindPostCoreTroop( index ) : NULL;
 		const bool monitorOfficer = index == 1739 && classname != NULL && entities.Equal( *classname, "NPC_Imperial" );
 		const bool monitorGuard =
 			pointName != NULL && entities.Equal( *pointName, "spawn_monitor_troops" ) &&
@@ -1948,8 +1977,8 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 			 !sourceGlass && !location && !baseTripMine && !baseAmbushGuard && !crystalGuard && !cutterGuard &&
 			 !sentry && !fieldRunner && !turretRunner && !podGuard && !coolantGuard && !catwalkGuard &&
 			 !elevatorGuard && deathDonor == NULL && !towerWave && !upperGuard && !warehouseGuard && !monitorGuard &&
-			 !rescueGuard && !boothPatrol && !boothOfficer && !labMiner && !coolantHurt && !generatorHurt &&
-			 !baseSecurityPanel && !baseSecurityOfficer && !emplaced && !ceilingTurret && !refTag &&
+			 coreTroop == NULL && !rescueGuard && !boothPatrol && !boothOfficer && !labMiner && !coolantHurt &&
+			 !generatorHurt && !baseSecurityPanel && !baseSecurityOfficer && !emplaced && !ceilingTurret && !refTag &&
 			 !cameraTrackCorner && !lookPoint && !cockpitSpeaker && cinematicAudio == NULL && !sourceBeam &&
 			 !exitField && !smallShield && !largeShield && !bacta && !coolantSteam && !tubeBurst && tubeStage == 0 &&
 			 beamTrain == NULL && !mouseSpawner && !scriptedMover && !dangerBlock && !crystalMover && !crystalCutter &&
@@ -2336,7 +2365,8 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 		}
 		if ( shuttleGuard || baseAmbushGuard || crystalGuard || cutterGuard || fieldRunner || turretRunner ||
 			 podGuard || coolantGuard || catwalkGuard || elevatorGuard || deathDonor != NULL || towerWave ||
-			 upperGuard || warehouseGuard || monitorGuard || rescueGuard || boothPatrol || boothOfficer || labMiner ) {
+			 upperGuard || warehouseGuard || monitorGuard || rescueGuard || boothPatrol || boothOfficer || labMiner ||
+			 coreTroop != NULL ) {
 			if ( !checkedGuardAssets ) {
 				haveGuardAssets	   = fileSystem->ReadFile( "def/jkx_shuttle_guards.def", NULL ) > 0 &&
 									 fileSystem->ReadFile( "models/q3convert/jkx_stormtrooper.md5mesh", NULL ) > 0;
@@ -2546,6 +2576,61 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 							   sizeof( runner.actorSpawnDef ) );
 				runner.actorSpawnOnStart = source.target[ 0 ] == '\0';
 				runner.actorSpawnCombat	 = true;
+				runners.entries.Append( runner );
+				continue;
+			}
+			if ( coreTroop != NULL ) {
+				const postCoreTroop_t &source	   = *coreTroop;
+				const bool			   officer	   = source.secondGoal != NULL;
+				const char			  *spawnScript = officer ? "generic_go2" : "generic_go";
+				const int			   pairCount   = officer ? 10 : ( source.flags != 0 ? 8 : 7 );
+				const int			   delaySlot   = officer ? 2 : 1;
+				float				   patrolDelay;
+				if ( !haveGuardAssets || classname == NULL ||
+					 !entities.Equal( *classname, officer ? "NPC_Imperial" : "NPC_Stormtrooper" ) ||
+					 flags != source.flags || count != 1 || runner.wait != 0 || runner.delay != 0 ||
+					 callback[ 0 ] != '\0' || runner.scriptTargetName[ 0 ] != '\0' ||
+					 entities.Entity( index )->pairCount != pairCount || runner.origin[ 0 ] != source.origin[ 0 ] ||
+					 runner.origin[ 1 ] != source.origin[ 1 ] || runner.origin[ 2 ] != source.origin[ 2 ] ||
+					 !entities.Scalar( index, "angle", runner.actorYaw, found ) || !found || runner.actorYaw != 360 ||
+					 !MatchPostDeathDonorField( entities, index, "spawnscript", spawnScript, true ) ||
+					 !MatchPostDeathDonorField( entities, index, "message", officer ? "goodie" : "" ) ||
+					 !MatchPostDeathDonorField( entities, index, "parm1", source.firstGoal ) ||
+					 ( officer && !MatchPostDeathDonorField( entities, index, "parm2", source.secondGoal ) ) ||
+					 !entities.Scalar( index, officer ? "parm3" : "parm2", patrolDelay, found ) || !found ||
+					 patrolDelay != float( source.delayMilliseconds ) ) {
+					common->Warning( "q3Convert: cannot export Post core reinforcement %d (source contract or assets)",
+									 index );
+					return false;
+				}
+				if ( officer &&
+					 ( fileSystem->ReadFile( "def/jkx_post_booth.def", NULL ) <= 0 ||
+					   fileSystem->ReadFile( "def/jkx_base_security.def", NULL ) <= 0 ||
+					   fileSystem->ReadFile( "models/q3convert/jkx_base_security_officer.md5mesh", NULL ) <= 0 ) ) {
+					common->Warning( "q3Convert: Post core officer 181 needs the E-11 officer and supply key bundle" );
+					return false;
+				}
+				const char *stem  = officer ? "post_core_officer" : "post_core_trooper";
+				bool	   &bound = officer ? postCoreOfficerBound : postCoreTrooperBound;
+				idStr::snPrintf( runner.sourceScript, sizeof( runner.sourceScript ), "scripts/kejim_post/%s.ibi",
+								 spawnScript );
+				if ( !BindEncounterActorScript( assets, runner.sourceScript, stem, bound, bytes, translated, work,
+												runners ) ) {
+					return false;
+				}
+				idStr::snPrintf( runner.actorSpawnFunction, sizeof( runner.actorSpawnFunction ), "jkx_icarus_%s",
+								 stem );
+				idStr::Copynz( runner.actorSpawnDef, officer ? "jkx_post_booth_officer" : "jkx_stormtrooper",
+							   sizeof( runner.actorSpawnDef ) );
+				idStr::Copynz( runner.actorNavParameter, source.firstGoal, sizeof( runner.actorNavParameter ) );
+				if ( officer ) {
+					idStr::Copynz( runner.actorSecondNavParameter, source.secondGoal,
+								   sizeof( runner.actorSecondNavParameter ) );
+				}
+				runner.numericParmCount			 = delaySlot + 1;
+				runner.numericParms[ delaySlot ] = source.delayMilliseconds;
+				runner.excludedSkills			 = source.flags >> 8;
+				runner.actorSpawnCombat			 = true;
 				runners.entries.Append( runner );
 				continue;
 			}

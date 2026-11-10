@@ -3256,6 +3256,10 @@ and a packed source-grid writer remain open.
   fixtures verified alias selection, malformed binding rejection and
   export of both supports. Live motion, support removal, trigger
   reachability and the authored effects remain separate gates.
+  The core-lowering wave now binds its five retail actors with their
+  authored routes, delays, difficulty exclusions and the officer's
+  supply-key drop. Native fixtures verified the one- and two-goal
+  parameter layouts. Retail export and gameplay remain open.
   Patrol movement can now read any of the 16 authored string parameter
   slots, including the second goal used by the two-point patrol. The
   translator preserves the selected slot for direct navigation and
