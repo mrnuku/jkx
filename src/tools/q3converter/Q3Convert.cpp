@@ -1946,7 +1946,7 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 		const bool boothOfficer	  = index == 335 && classname != NULL && pointName != NULL &&
 									entities.Equal( *classname, "NPC_Imperial" ) &&
 									entities.Equal( *pointName, "patroling1" );
-		const bool walkwayTrooper = stormtrooper && index == 855 && pointName != NULL &&
+		const bool walkwayTrooper = stormtrooper && ( index == 180 || index == 855 ) && pointName != NULL &&
 									entities.Equal( *pointName, "spawn_squad14" ) && IsKejimPostExit( entities );
 		const bool towerWave  = pointName != NULL && entities.Equal( *pointName, "spawn_tower_troops1" ) &&
 								( index == 137 || index == 341 || index == 787 || index == 788 );
@@ -2706,22 +2706,28 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 				continue;
 			}
 			if ( walkwayTrooper ) {
-				float aim;
+				const bool	fuelTrooper = index == 180;
+				const char *alias		= fuelTrooper ? "fuel_dead" : "ww1_troop1";
+				const char *scriptName	= fuelTrooper ? "stand_shoot_silent" : "stand_shoot_burst_silent";
+				const char *stem		= fuelTrooper ? "post_walkway_fuel_trooper" : "post_walkway_trooper";
+				float		aim			= 0.0f;
 				if ( !haveGuardAssets || flags != 0 || count != 1 || runner.wait != 0 || runner.delay != 0 ||
 					 callback[ 0 ] != '\0' || runner.scriptTargetName[ 0 ] != '\0' ||
-					 entities.Entity( index )->pairCount != 7 || runner.origin[ 0 ] != 292 ||
-					 runner.origin[ 1 ] != 3010 || runner.origin[ 2 ] != -584 ||
-					 !entities.Scalar( index, "angle", runner.actorYaw, found ) || !found || runner.actorYaw != 315 ||
-					 !entities.Scalar( index, "parm1", aim, found ) || !found || aim != 5 ||
-					 !MatchPostDeathDonorField( entities, index, "NPC_targetname", "ww1_troop1" ) ||
-					 !MatchPostDeathDonorField( entities, index, "spawnscript", "stand_shoot_burst_silent", true ) ) {
-					common->Warning( "q3Convert: cannot export Post walkway trooper 855 (source contract or assets)" );
+					 entities.Entity( index )->pairCount != ( fuelTrooper ? 6 : 7 ) ||
+					 runner.origin[ 0 ] != ( fuelTrooper ? 1636 : 292 ) ||
+					 runner.origin[ 1 ] != ( fuelTrooper ? 2364 : 3010 ) || runner.origin[ 2 ] != -584 ||
+					 !entities.Scalar( index, "angle", runner.actorYaw, found ) || !found ||
+					 runner.actorYaw != ( fuelTrooper ? 360 : 315 ) || !entities.Scalar( index, "parm1", aim, found ) ||
+					 found == fuelTrooper || aim != ( fuelTrooper ? 0 : 5 ) ||
+					 !MatchPostDeathDonorField( entities, index, "NPC_targetname", alias ) ||
+					 !MatchPostDeathDonorField( entities, index, "spawnscript", scriptName, true ) ) {
+					common->Warning( "q3Convert: cannot export Post walkway trooper %d (source contract or assets)",
+									 index );
 					return false;
 				}
-				const char *stem  = "post_walkway_trooper";
-				bool		bound = false;
-				idStr::Copynz( runner.sourceScript, "scripts/kejim_post/stand_shoot_burst_silent.ibi",
-							   sizeof( runner.sourceScript ) );
+				bool bound = false;
+				idStr::snPrintf( runner.sourceScript, sizeof( runner.sourceScript ), "scripts/kejim_post/%s.ibi",
+								 scriptName );
 				if ( !BindEncounterActorScript( assets, runner.sourceScript, stem, bound, bytes, translated, work,
 												runners ) ) {
 					return false;
@@ -2729,9 +2735,11 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 				idStr::snPrintf( runner.actorSpawnFunction, sizeof( runner.actorSpawnFunction ), "jkx_icarus_%s",
 								 stem );
 				idStr::Copynz( runner.actorSpawnDef, "jkx_stormtrooper", sizeof( runner.actorSpawnDef ) );
-				idStr::Copynz( runner.scriptTargetName, "ww1_troop1", sizeof( runner.scriptTargetName ) );
-				runner.numericParmCount		  = 1;
-				runner.numericParms[ 0 ]	  = int( aim );
+				idStr::Copynz( runner.scriptTargetName, alias, sizeof( runner.scriptTargetName ) );
+				if ( !fuelTrooper ) {
+					runner.numericParmCount	 = 1;
+					runner.numericParms[ 0 ] = int( aim );
+				}
 				runner.actorSpawnCombat		  = true;
 				runner.actorSpawnRemovalAlias = true;
 				runners.entries.Append( runner );
