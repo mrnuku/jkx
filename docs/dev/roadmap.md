@@ -1850,8 +1850,12 @@ and a packed source-grid writer remain open.
   Native `dmap savePath shadowOpt 1 noAAS` compiled all three controls.
   Their PROC hashes match (`f4ad60f2c4801a3e3766d8eb5d9be63731b01adcbb99c9ba4b339fc14cc0f7db`),
   and their collision hashes match (`d5062009ca546476758dafb98c94ba73cf14e03b533721ce199e6cf975764bcb`).
-  The source prefab was preserved. The historical timed benchmark runner and
-  measurements remain open.
+  The source prefab was preserved. The Python `tools/tests/jkx_overlap_sweep.py`
+  runner prepares and verifies a fixed-camera CPU timing sweep. One Windows
+  Release session at actual 1920×1080, 8× MSAA and SMAA medium submitted 0,
+  12 and 25 lights at the expected pose. Across 128 samples per case, mean
+  CPU frame time was 1.137, 1.800 and 3.391 ms, with P95 of 1.481, 2.367 and
+  4.396 ms. External PresentMon timing and GPU measurements remain open.
   The prefab extraction, catalogue and assembly code in `e7ff4e941`, `7f485feac`
   and `da68f9640` is absent from the native converter. Review its scope against
   the later switch to in-map area isolation before counting it as remaining work.
