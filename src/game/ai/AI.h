@@ -626,6 +626,8 @@ public:
 protected:
 
 	virtual bool			CanPlayChatterSounds			( void ) const;
+	void BindJKXVoiceProfile( );
+	void PlayJKXCombatVoice( const char *cue );
 	void					UpdateChatter					( void );
 
 

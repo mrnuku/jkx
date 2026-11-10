@@ -9615,7 +9615,7 @@ static void ExportJK2ShuttleGuards( const char *base ) {
 		}
 	}
 	definitions +=
-		"}\nentityDef jkx_stormtrooper\n{\n\"spawnclass\" \"idAI\"\n"
+		"}\nentityDef jkx_stormtrooper\n{\n\"spawnclass\" \"idAI\"\n\"jkx_voice_profile\" \"stormtrooper\"\n"
 		"\"model\" \"jkx_stormtrooper_model\"\n\"health\" \"30\"\n\"team\" \"1\"\n"
 		"\"use_aas\" \"aas32\"\n\"mins\" \"-16 -16 0\"\n\"maxs\" \"16 16 64\"\n"
 		"\"action_rangedAttack\" \"1\"\n\"action_rangedAttack_anim\" \"ranged_attack\"\n"
@@ -10445,16 +10445,17 @@ static void ExportJK2BaseSecurity( const char *base ) {
 			owned.Append( sound );
 		}
 	}
-	definitions += "}\nentityDef jkx_base_security_officer\n{\n\"spawnclass\" \"idAI\"\n"
-				   "\"model\" \"jkx_base_security_officer_model\"\n\"health\" \"40\"\n\"team\" \"1\"\n"
-				   "\"use_aas\" \"aas32\"\n\"mins\" \"-16 -16 0\"\n\"maxs\" \"16 16 64\"\n"
-				   "\"action_rangedAttack\" \"1\"\n\"action_rangedAttack_anim\" \"ranged_attack\"\n"
-				   "\"action_rangedAttack_rate\" \"0.8\"\n\"action_rangedAttack_overrideLegs\" \"0\"\n"
-				   "\"def_attack_e11\" \"jkx_projectile_e11_guard\"\n\"attack_e11_accuracy\" \"6\"\n"
-				   "\"painThreshold\" \"1\"\n\"def_attach_e11\" \"jkx_base_security_officer_e11\"\n"
-				   "\"jkx_crouch_weapon_spine\" \"1\"\n"
-				   "\"jkx_death_anim\" \"death\"\n\"removeDelay\" \"-1\"\n}\n"
-				   "entityDef jkx_base_security_officer_e11\n{\n\"inherit\" \"jkx_e11_held\"\n";
+	definitions +=
+		"}\nentityDef jkx_base_security_officer\n{\n\"spawnclass\" \"idAI\"\n\"jkx_voice_profile\" \"imperial\"\n"
+		"\"model\" \"jkx_base_security_officer_model\"\n\"health\" \"40\"\n\"team\" \"1\"\n"
+		"\"use_aas\" \"aas32\"\n\"mins\" \"-16 -16 0\"\n\"maxs\" \"16 16 64\"\n"
+		"\"action_rangedAttack\" \"1\"\n\"action_rangedAttack_anim\" \"ranged_attack\"\n"
+		"\"action_rangedAttack_rate\" \"0.8\"\n\"action_rangedAttack_overrideLegs\" \"0\"\n"
+		"\"def_attack_e11\" \"jkx_projectile_e11_guard\"\n\"attack_e11_accuracy\" \"6\"\n"
+		"\"painThreshold\" \"1\"\n\"def_attach_e11\" \"jkx_base_security_officer_e11\"\n"
+		"\"jkx_crouch_weapon_spine\" \"1\"\n"
+		"\"jkx_death_anim\" \"death\"\n\"removeDelay\" \"-1\"\n}\n"
+		"entityDef jkx_base_security_officer_e11\n{\n\"inherit\" \"jkx_e11_held\"\n";
 	definitions +=
 		va( "\"joint\" \"%s\"\n\"joint_local_offset\" \"%.9g %.9g %.9g\"\n"
 			"\"angles\" \"%.9g %.9g %.9g\"\n}\n",
@@ -10566,7 +10567,7 @@ static void ExportJK2DefaultImperial( const char *base ) {
 			"anim death3 models/q3convert/jkx_base_security_officer_death3.md5anim\n"
 			"anim ranged_attack models/q3convert/jkx_default_imperial_attack.md5anim\n"
 			"{\nframe 2 sound_weapon jkx_bryar_primary\nframe 2 ai_attack bryar rhand\n}\n}\n"
-			"entityDef jkx_default_imperial\n{\n\"spawnclass\" \"idAI\"\n"
+			"entityDef jkx_default_imperial\n{\n\"spawnclass\" \"idAI\"\n\"jkx_voice_profile\" \"imperial\"\n"
 			"\"model\" \"jkx_default_imperial_model\"\n\"health\" \"20\"\n\"team\" \"1\"\n"
 			"\"use_aas\" \"aas32\"\n\"mins\" \"-16 -16 0\"\n\"maxs\" \"16 16 64\"\n"
 			"\"action_rangedAttack\" \"1\"\n\"action_rangedAttack_anim\" \"ranged_attack\"\n"
@@ -11449,6 +11450,174 @@ static void ExportJK2SentryModel( const char *base ) {
 		fileSystem->RemoveFileChecked( owned[ i ] );
 	}
 	common->Warning( "q3Convert: JK2 sentry model bundle failed; incomplete owned outputs removed" );
+}
+
+enum npcVoiceSource_t {
+	NPC_VOICE_REGULAR,
+	NPC_VOICE_COMBAT,
+	NPC_VOICE_EXTRA,
+	NPC_VOICE_SOURCE_COUNT
+};
+
+struct npcVoiceCue_t {
+	const char		*category;
+	const char		*sample;
+	npcVoiceSource_t source;
+	bool			 numbered;
+};
+
+static bool ReadNpcVoiceDirectories( const idList<unsigned char> &bytes, const char *profile,
+									 idStr ( &directories )[ NPC_VOICE_SOURCE_COUNT ] ) {
+	idLexer lexer;
+	lexer.SetFlags( LEXFL_NOERRORS | LEXFL_NOWARNINGS | LEXFL_NOSTRINGCONCAT | LEXFL_NOSTRINGESCAPECHARS );
+	if ( !lexer.LoadMemory( reinterpret_cast<const char *>( bytes.Ptr( ) ), bytes.Num( ) - 1, "ext_data/npcs.cfg" ) ) {
+		return false;
+	}
+	idToken token;
+	bool	found = false;
+	while ( lexer.ReadToken( &token ) ) {
+		if ( !lexer.ExpectTokenString( "{" ) ) {
+			return false;
+		}
+		if ( token.Icmp( profile ) == 0 ) {
+			found = true;
+			break;
+		}
+		if ( !lexer.SkipBracedSection( false ) ) {
+			return false;
+		}
+	}
+	if ( !found ) {
+		return false;
+	}
+	const char *const keys[ NPC_VOICE_SOURCE_COUNT ] = { "snd", "sndcombat", "sndextra" };
+	while ( lexer.ReadToken( &token ) ) {
+		if ( token == "}" ) {
+			if ( directories[ NPC_VOICE_COMBAT ].IsEmpty( ) ) {
+				directories[ NPC_VOICE_COMBAT ] = directories[ NPC_VOICE_REGULAR ];
+			}
+			return !lexer.HadError( ) && !directories[ NPC_VOICE_REGULAR ].IsEmpty( );
+		}
+		for ( int field = 0; field < NPC_VOICE_SOURCE_COUNT; ++field ) {
+			if ( token.Icmp( keys[ field ] ) != 0 ) {
+				continue;
+			}
+			idToken value;
+			if ( !directories[ field ].IsEmpty( ) || !lexer.ReadTokenOnLine( &value ) ||
+				 !ScoreIdentifier( value, directories[ field ] ) ) {
+				return false;
+			}
+			break;
+		}
+		if ( !lexer.SkipRestOfLine( ) ) {
+			return false;
+		}
+	}
+	return false;
+}
+
+static bool ExportNpcVoiceCue( assetSet_t &assets, const char *profile, const npcVoiceCue_t &cue,
+							   const idStr &directory, idStr &defs, idStr &declarations, idList<idStr> &owned,
+							   uint64_t &output, uint64_t &work ) {
+	idStr	  waves;
+	const int variants = cue.numbered ? 5 : 1;
+	for ( int variant = 1; !directory.IsEmpty( ) && variant <= variants; ++variant ) {
+		idStr sample = cue.sample;
+		if ( cue.numbered ) {
+			sample += va( "%d", variant );
+		}
+		const idStr		 member = idStr( "sound/chars/" ) + directory + "/misc/" + sample;
+		assetReference_t reference;
+		if ( !assets.Find( member + ".wav", reference ) && !assets.Find( member + ".mp3", reference ) ) {
+			continue;
+		}
+		const idStr wave = idStr( "sound/q3convert/jkx_npc_voice/" ) + directory + "/" + sample + ".wav";
+		if ( owned.FindIndex( wave ) < 0 ) {
+			if ( owned.Num( ) >= 512 ||
+				 !ExportResolvedSound( assets, reference, wave, 2u * 1024u * 1024u, &output, &work ) ) {
+				return false;
+			}
+			owned.Append( wave );
+		}
+		waves += wave + "\n";
+	}
+	if ( waves.IsEmpty( ) ) {
+		common->Warning( "q3Convert: no retail NPC voice samples for %s/%s", profile, cue.category );
+		return true;
+	}
+	const idStr shader = idStr( "jkx/npc/" ) + profile + "/" + cue.category;
+	defs += va( "\"%s\" \"%s\"\n", cue.category, shader.c_str( ) );
+	declarations += shader + "\n{\nminDistance 80\nmaxDistance 1200\nvolumeDb 0\n" + waves + "}\n";
+	return true;
+}
+
+static void ExportJK2NpcVoices( const char *base ) {
+	const idStr definition = "def/jkx_npc_voices.def";
+	const idStr sounds	   = "sound/q3convert_jkx_npc_voices.sndshd";
+	if ( fileSystem->ReadFile( definition, NULL ) >= 0 || fileSystem->ReadFile( definition + ".pending", NULL ) >= 0 ||
+		 fileSystem->ReadFile( sounds, NULL ) >= 0 || fileSystem->ReadFile( sounds + ".pending", NULL ) >= 0 ) {
+		common->Warning( "q3Convert: JK2 NPC voice bundle already exists" );
+		return;
+	}
+	assetSet_t			  assets;
+	assetReference_t	  reference;
+	idList<unsigned char> metadata;
+	if ( !OpenSources( base, assets ) || !assets.Find( "ext_data/npcs.cfg", reference ) ||
+		 !assets.Read( reference, metadata, 512u * 1024u ) || metadata.Num( ) == 0 ||
+		 memchr( metadata.Ptr( ), 0, metadata.Num( ) ) != NULL ) {
+		common->Warning( "q3Convert: cannot read retail ext_data/npcs.cfg for NPC voices" );
+		return;
+	}
+	char hash[ 65 ];
+	HashSourceBytes( metadata, hash );
+	metadata.Append( 0 );
+	// Source channels from JK2 cgame cg_players.cpp and game AI_Stormtrooper.cpp.
+	const char *const	profiles[] = { "stormtrooper", "stofficer", "stcommander", "imperial", "jan" };
+	const npcVoiceCue_t cues[]	   = {
+		{ "pain25", "pain25", NPC_VOICE_REGULAR, false }, { "pain50", "pain50", NPC_VOICE_REGULAR, false },
+		{ "pain75", "pain75", NPC_VOICE_REGULAR, false }, { "pain100", "pain100", NPC_VOICE_REGULAR, false },
+		{ "death", "death", NPC_VOICE_REGULAR, true },	  { "battle", "anger", NPC_VOICE_COMBAT, true },
+		{ "chase", "chase", NPC_VOICE_EXTRA, true },	  { "cover", "cover", NPC_VOICE_EXTRA, true },
+		{ "lost", "lost", NPC_VOICE_EXTRA, true },		  { "suspicious", "suspicious", NPC_VOICE_EXTRA, true } };
+	idStr		  defs = va( "// Retail ext_data/npcs.cfg SHA-256 %s\n", hash );
+	idStr		  declarations;
+	idList<idStr> owned;
+	uint64_t	  output  = 64u * 1024u * 1024u;
+	uint64_t	  work	  = bspSettings_t( ).maximumReferences;
+	bool		  success = true;
+	for ( const char *profile : profiles ) {
+		idStr directories[ NPC_VOICE_SOURCE_COUNT ];
+		if ( !ReadNpcVoiceDirectories( metadata, profile, directories ) ) {
+			common->Warning( "q3Convert: missing or invalid JK2 NPC profile '%s'", profile );
+			success = false;
+			break;
+		}
+		defs += va( "entityDef jkx_voice_%s\n{\n", profile );
+		for ( const npcVoiceCue_t &cue : cues ) {
+			if ( !ExportNpcVoiceCue( assets, profile, cue, directories[ cue.source ], defs, declarations, owned, output,
+									 work ) ) {
+				success = false;
+				break;
+			}
+		}
+		defs += "}\n";
+		if ( !success ) {
+			break;
+		}
+	}
+	if ( success && !declarations.IsEmpty( ) &&
+		 PublishGeneratedFile( sounds, declarations.c_str( ), declarations.Length( ) ) ) {
+		const int samples = owned.Num( );
+		owned.Append( sounds );
+		if ( PublishGeneratedFile( definition, defs.c_str( ), defs.Length( ) ) ) {
+			common->Printf( "q3Convert: exported five native JK2 NPC voice profiles and %d retail samples\n", samples );
+			return;
+		}
+	}
+	for ( int i = owned.Num( ) - 1; i >= 0; --i ) {
+		fileSystem->RemoveFileChecked( owned[ i ] );
+	}
+	common->Warning( "q3Convert: JK2 NPC voice export failed; incomplete owned outputs removed" );
 }
 
 static void ExportJK2SentrySounds( const char *base ) {
@@ -13391,6 +13560,10 @@ void Convert_f( const idCmdArgs &args ) {
 		ExportJK2Gonk( args.Argv( 2 ) );
 		return;
 	}
+	if ( args.Argc( ) == 3 && idStr::Icmp( args.Argv( 1 ), "jk2-npc-voices" ) == 0 ) {
+		ExportJK2NpcVoices( args.Argv( 2 ) );
+		return;
+	}
 	if ( args.Argc( ) == 3 && idStr::Icmp( args.Argv( 1 ), "jk2-sentry-sounds" ) == 0 ) {
 		ExportJK2SentrySounds( args.Argv( 2 ) );
 		return;
@@ -13800,6 +13973,7 @@ void Convert_f( const idCmdArgs &args ) {
 		common->Printf( "q3Convert jk2-security-cameras <retail base directory>\n" );
 		common->Printf( "q3Convert jk2-score <retail base directory>\n" );
 		common->Printf( "q3Convert jk2-sentry-sounds <retail base directory>\n" );
+		common->Printf( "q3Convert jk2-npc-voices <retail base directory>\n" );
 		common->Printf( "q3Convert jk2-bacta <retail base directory>\n" );
 		common->Printf( "q3Convert jk2-reticles <retail base directory>\n" );
 		common->Printf( "q3Convert jk2-shield-pickups <retail base directory>\n" );
