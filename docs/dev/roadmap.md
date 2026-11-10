@@ -1868,13 +1868,13 @@ and a packed source-grid writer remain open.
   and `da68f9640` is absent from the native converter. Review its scope against
   the later switch to in-map area isolation before counting it as remaining work.
   The source audit identified 23 independently reviewable port and test stages,
-  of which at least 11 remain. Count each stage once even where it spans several
+  of which at least 9 remain. Count each stage once even where it spans several
   source commits.
   This minimum excludes campaign route verification and the prefab scope review.
 
   | Area | Remaining stages and historical anchors |
   | --- | --- |
-  | Converter and assets (7) | Generic placed-model retail qualification (`bc09aac19`), racks and cargo (`4cdfed6cb`, `763781fd9`), remaining arsenal (`1b7f5a605`, `77e84fe99`), combat voices and footsteps (`410e267ad`, `763781fd9`), facial animation (`ce676b060`), interrogator (`78d04b5e1`), probe droid (`216c1871e`). |
+  | Converter and assets (5) | Remaining arsenal (`1b7f5a605`, `77e84fe99`), combat voices and footsteps (`410e267ad`, `763781fd9`), facial animation (`ce676b060`), interrogator (`78d04b5e1`), probe droid (`216c1871e`). |
   | SDK gameplay (3) | Give categories (`00808a711`), ragdoll handoff and impulses (`7df8ad23e`, `494f4804c`), saber combat beyond the current basic port (`58a776c8e`). |
   | Lighting tools and tests (1) | External overlap timing (`c18ea1ef3`). Native OpenGL counters (`9be9fd497`) passed the matched Artus fixture. |
 
@@ -1883,8 +1883,9 @@ and a packed source-grid writer remain open.
   350 ms mixer entry offset, cinematic override and restart, and death cue
   retirement. Uninterrupted campaign cue timing and save/load remain open.
   `aa5b0b81a` ports inert placed MD3s and authored solid bounds. Native RBSP
-  fixtures and both retail map compiles passed. NPC routing around the props
-  remains open. The E-11 muzzle fixture passed after `f2e04b258`. Standing
+  fixtures, both retail map compiles and a representative native solid trace
+  passed. NPC routing stays in campaign-route qualification. The E-11 muzzle
+  fixture passed after `f2e04b258`. Standing
   and crouched shots launched from the animated muzzle and damaged Kyle.
   The crouched shot used firing torso and crouch-idle leg clips together.
   Standing up removed the spine correction.
@@ -1899,10 +1900,12 @@ and a packed source-grid writer remain open.
   hidden supply drops landed in `40fc5c74e`. A fresh retail conversion
   compiled both Kejim maps. The offline verifier matched the original BSPs
   to 67 inert models, 27 racks, 13 cargo props and 83 emitted solid hulls,
-  and verified the emitted drops and native compile artifacts. Live collision,
-  NPC routing and pickups remain open. Rack slots use the centers of the
-  source jitter ranges. Ammo racks use a native solid hull that can block
-  Use traces.
+  and verified the emitted drops and native compile artifacts. An isolated
+  Kejim Base run collected the rack #73 medpac, verified cargo #1664 rejected
+  light damage and broke under native heavy damage, and collected its revealed
+  medpac by ordinary movement. The test used explicit diagnostic approach
+  offsets and native damage commands. Rack slots use the centers of the source
+  jitter ranges. Ammo racks use a native solid hull that can block Use traces.
   The `ffd90df7a` `give` fixture passed in Kejim Post. It verified explicit
   health, armor and battery values, health clamping and invalid battery
   input, and selection of the E-11 after `give weaponnum 3`. Ammo reserves and
@@ -1915,7 +1918,9 @@ and a packed source-grid writer remain open.
   The opt-in anatomical model and native rig exports passed a retail asset
   comparison. Across 73 joints and 250 frames from 11 clips, maximum world
   translation drift was 0.00000432 units and maximum basis drift was 0.0000115.
-  Live handoff and hinge behavior remain open.
+  The two-body runtime fixture transferred death frame 40 across all 73 joints
+  with 0.000063 units maximum position error and 0.000004 maximum basis error.
+  Settling and hinge behavior on the full retail rig remain open.
   The Stun Baton runtime fixture for `3f5cc1fa9` passed. Both fire inputs dealt
   20 damage up close. Out-of-range and wall-blocked targets took no damage,
   and the blaster ammo reserve stayed fixed. Campaign acquisition remains open.
