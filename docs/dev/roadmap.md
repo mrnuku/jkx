@@ -3168,7 +3168,11 @@ and a packed source-grid writer remain open.
   A Release probe started the route and Jan reached the east corridor.
   She stopped at the closed door tied to switch 860. That probe invoked
   the booth runner directly, bypassing the switch that also opens the
-  door. Arrival and the console animation still need a switch-driven check.
+  door. A follow-up Release probe used switch 860 from a diagnostic
+  placement. Jan opened the unlocked door, crossed the east corridor,
+  overlapped the original booth marker and reached her authored
+  `jan_busy` interaction state. The normal approach from the lift
+  remains open.
   The monitor-room spawn target now exports seven Stormtroopers and one
   E-11 Imperial officer as one-shot native spawners. It preserves the
   retail masks for three Easy, five Medium and eight Hard spawns. The
@@ -3198,6 +3202,12 @@ and a packed source-grid writer remain open.
   converter now also exports the authored perimeter alarm as a positional
   loop that starts silent. The existing camera callback toggles it on
   and off. Playback still needs a check with the cinematic enabled.
+  The upper guard callback uses a wait duration from its source
+  parameter. The translator now reads bounded numeric wait parameters,
+  and native actor spawners forward them even without a Use callback.
+  Guard admission still needs the authored nearest-combat-point behavior.
+  The spawn-to-switch route also depends on two missing tower platforms,
+  source entities 378 and 86.
   The probe invoked the clip directly without running the lift dialogue.
   The warehouse spawn target now exports source guards 325, 814 and 815
   as one-shot native spawners. Guards 814 and 815 retain their authored

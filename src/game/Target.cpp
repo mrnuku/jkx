@@ -110,10 +110,17 @@ void idTarget_JKXCinematicSpawner::Event_Activate( idEntity *activator ) {
 	if ( !combatSpawn ) {
 		args.Set( "jkx_source_targetname", spawnArgs.GetString( "jkx_source_targetname" ) );
 	}
+	for ( int slot = 1; slot <= 16; ++slot ) {
+		char key[ 24 ];
+		idStr::snPrintf( key, sizeof( key ), "jkx_source_parm%d", slot );
+		const idKeyValue *parameter = spawnArgs.FindKey( key );
+		if ( parameter != NULL ) {
+			args.Set( key, parameter->GetValue( ) );
+		}
+	}
 	const char *useFunction = spawnArgs.GetString( "jkx_actor_use_function" );
 	if ( useFunction[ 0 ] != '\0' ) {
 		args.Set( "jkx_actor_use_function", useFunction );
-		args.Set( "jkx_source_parm1", spawnArgs.GetString( "jkx_source_parm1" ) );
 	}
 	const char *painFunction = spawnArgs.GetString( "jkx_actor_pain_function" );
 	if ( painFunction[ 0 ] != '\0' ) {
