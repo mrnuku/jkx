@@ -1,5 +1,6 @@
 #include "../Game_local.h"
 #include "../Weapon.h"
+#include "../Projectile.h"
 
 class rvWeaponJKXE11 : public rvWeapon {
 public:
@@ -9,8 +10,17 @@ public:
 	void Save( idSaveGame *savefile ) const;
 	void Restore( idRestoreGame *savefile );
 
+protected:
+	struct fireProfile_t {
+		float spread;
+		int	  cadence;
+		int	  cost;
+	};
+
+	virtual fireProfile_t FireProfile( bool alternate ) const;
+
 private:
-	void FireShot( bool alternate, int cost );
+	void FireShot( bool alternate, const fireProfile_t &profile );
 	stateResult_t State_Raise( const stateParms_t &parms );
 	stateResult_t State_Lower( const stateParms_t &parms );
 	stateResult_t State_Idle( const stateParms_t &parms );
@@ -42,11 +52,15 @@ void rvWeaponJKXE11::Restore( idRestoreGame *savefile ) {
 	savefile->ReadBool( shotAnimating );
 }
 
-void rvWeaponJKXE11::FireShot( bool alternate, int cost ) {
-	const float spread	= alternate ? 1.5f : 0.5f;
-	const int	cadence = alternate ? 150 : 350;
-	AttackWithAmmoCost( alternate, 1, spread, 0.0f, 1.0f, cost, true );
-	nextAttackTime = gameLocal.time + cadence;
+rvWeaponJKXE11::fireProfile_t rvWeaponJKXE11::FireProfile( bool alternate ) const {
+	return alternate ? fireProfile_t{ 1.5f, 150, 2 } : fireProfile_t{ 0.5f, 350, 1 };
+}
+
+void rvWeaponJKXE11::FireShot( bool alternate, const fireProfile_t &profile ) {
+	if ( !AttackWithAmmoCost( alternate, 1, profile.spread, 0.0f, 1.0f, profile.cost, true ) ) {
+		return;
+	}
+	nextAttackTime = gameLocal.time + profile.cadence;
 	StartSound( alternate ? "snd_alt_fire" : "snd_fire", SND_CHANNEL_WEAPON, 0, false, NULL );
 	PlayAnim( ANIMCHANNEL_ALL, alternate ? "altfire" : "fire", 0 );
 	shotAnimating = true;
@@ -109,11 +123,46 @@ stateResult_t rvWeaponJKXE11::State_Idle( const stateParms_t &parms ) {
 		 gameLocal.time < nextAttackTime || ( !alternate && !wsfl.attack ) ) {
 		return SRESULT_WAIT;
 	}
-	// Alternate fire owns the frame even when the two-unit shot is unaffordable.
-	const int cost = alternate ? 2 : 1;
+	// Alternate fire owns the frame even when it is unaffordable.
+	const fireProfile_t profile = FireProfile( alternate );
 	const int ammo = AmmoAvailable( );
-	if ( ammo < 0 || ammo >= cost ) {
-		FireShot( alternate, cost );
+	if ( ammo < 0 || ammo >= profile.cost ) {
+		FireShot( alternate, profile );
 	}
 	return SRESULT_WAIT;
+}
+
+class rvWeaponJKXRepeater : public rvWeaponJKXE11 {
+public:
+	CLASS_PROTOTYPE( rvWeaponJKXRepeater );
+
+protected:
+	fireProfile_t FireProfile( bool alternate ) const override;
+	void OnLaunchProjectile( idProjectile *projectile ) override;
+};
+
+CLASS_DECLARATION( rvWeaponJKXE11, rvWeaponJKXRepeater )
+END_CLASS
+
+// JK2 retail ext_data/weapons.dat supplies cadence and ammo costs.
+// Raven code/game/g_weapon.cpp supplies spread and the alternate upward kick.
+rvWeaponJKXE11::fireProfile_t rvWeaponJKXRepeater::FireProfile( bool alternate ) const {
+	return alternate ? fireProfile_t{ 0.0f, 800, 8 } : fireProfile_t{ 1.4f, 50, 1 };
+}
+
+void rvWeaponJKXRepeater::OnLaunchProjectile( idProjectile *projectile ) {
+	rvWeaponJKXE11::OnLaunchProjectile( projectile );
+	if ( projectile == NULL ) {
+		return;
+	}
+	const bool alternate = projectile->spawnArgs.GetBool( "jkx_repeater_alt" );
+	idVec3	   velocity	 = projectile->GetPhysics( )->GetLinearVelocity( );
+	if ( alternate ) {
+		velocity.z += 40.0f;
+		projectile->GetPhysics( )->SetLinearVelocity( velocity );
+	}
+	if ( cvarSystem->GetCVarBool( "developer" ) ) {
+		gameLocal.Printf( "JKX_REPEATER_SHOT %d %d %d %.2f %.2f\n", gameLocal.time, int( alternate ), TotalAmmoCount( ),
+						  velocity.Length( ), velocity.z );
+	}
 }
