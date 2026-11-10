@@ -1,5 +1,6 @@
 // Original offline reader for Raven ICARUS 1.57 compiled blocks. See JKX-R05.
 #include "Q3Icarus.h"
+#include "Q3Roff.h"
 #include "../../framework/GameDirPolicy.h"
 #include "../../framework/JKXMovieTransport.h"
 #include <cmath>
@@ -1715,6 +1716,30 @@ static int RoffClipIndex( const icarusView_t &script, const icarusInstruction_t 
 	return -1;
 }
 
+static bool IsHallRoffAffect( const icarusView_t &script, const icarusInstruction_t &instruction,
+							  const scriptBlock_t *blocks, int count ) {
+	icarusMember_t kind;
+	icarusMember_t path;
+	if ( instruction.flags != 0 || instruction.memberCount != 2 || !script.ReadMember( instruction, 0, kind ) ||
+		 kind.Text( ) == NULL || !AsciiEqual( kind.Text( ), "play_roff" ) ||
+		 !script.ReadMember( instruction, 1, path ) || path.Text( ) == NULL ) {
+		return false;
+	}
+	for ( int i = count - 1; i >= 0; --i ) {
+		const scriptBlock_t &block = blocks[ i ];
+		if ( block.opcode != ICARUS_AFFECT || block.begin != instruction.offset ||
+			 block.end != instruction.nextOffset || block.insertLoopClear || block.insertPresentation ) {
+			continue;
+		}
+		for ( const hallRoffBinding_t &binding : HALL_ROFF_BINDINGS ) {
+			if ( AsciiEqual( block.name, binding.alias ) && AsciiEqual( path.Text( ), binding.literal ) ) {
+				return true;
+			}
+		}
+	}
+	return false;
+}
+
 static bool IsSingleRoffTask( const icarusView_t &script, const scriptBlock_t &task ) {
 	icarusInstruction_t play;
 	return script.ReadInstruction( task.begin, play ) && play.nextOffset == task.end &&
@@ -2067,6 +2092,13 @@ static bool WriteIcarusBody( const icarusView_t &script, const char *stem, idFil
 				}
 			}
 		} else if ( instruction.opcode == 48 ) { // ICARUS PLAY.
+			if ( !taskBody && IsHallRoffAffect( script, instruction, blocks, count ) ) {
+				if ( !ScriptWrite( file, "\tif ( !owner || owner.jkxStartRoff( 0 ) <= 0 ) { return; }\n", result ) ) {
+					return false;
+				}
+				++result.instructions;
+				continue;
+			}
 			const int clipIndex = RoffClipIndex( script, instruction );
 			if ( !taskBody || clipIndex < 0 ) {
 				return false;

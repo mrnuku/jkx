@@ -191,6 +191,30 @@ static bool WriteCampaignNumericParms( mapWriter_t &out, const mapScriptRunner_t
 	return true;
 }
 
+static void WriteMoverRoffs( mapWriter_t &out, const mapScriptRunner_t &runner ) {
+	if ( runner.scriptedRoffs.Num( ) == 0 ) {
+		return;
+	}
+	if ( runner.scriptedRoffs.Num( ) == 1 ) {
+		out.Text( "\"jkx_roff_hall\" \"1\"\n" );
+	}
+	out.Text( "\"jkx_roff_mover\" \"1\"\n" );
+	for ( int clipIndex = 0; clipIndex < runner.scriptedRoffs.Num( ); ++clipIndex ) {
+		const roffClip_t &clip = runner.scriptedRoffs[ clipIndex ];
+		char			  header[ 96 ];
+		idStr::snPrintf( header, sizeof( header ), "\"jkx_roff_%d_frames\" \"%d\"\n\"jkx_roff_%d_interval\" \"%d\"\n",
+						 clipIndex, clip.frameCount, clipIndex, clip.milliseconds );
+		out.Text( header );
+		for ( int frame = 0; frame < clip.frameCount; ++frame ) {
+			char key[ 48 ];
+			idStr::snPrintf( key, sizeof( key ), "jkx_roff_%d_%d_pos", clipIndex, frame );
+			out.VectorKey( key, clip.samples[ frame ] );
+			idStr::snPrintf( key, sizeof( key ), "jkx_roff_%d_%d_ang", clipIndex, frame );
+			out.VectorKey( key, clip.samples[ frame ] + 3 );
+		}
+	}
+}
+
 static bool WriteCampaignBrushes( const bspView_t &bsp, const bspModel_t &model, const char *material, mapWriter_t &out,
 								  const mapSettings_t &settings, mapReport_t &report ) {
 	collisionHull_t hull;
@@ -1676,24 +1700,7 @@ bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, cons
 				out.Scalar( runner.cinematicCrystalYaw );
 				out.Text( "\"\n" );
 			}
-			if ( runner.scriptedRoffs.Num( ) == 2 ) {
-				out.Text( "\"jkx_roff_mover\" \"1\"\n" );
-				for ( int clipIndex = 0; clipIndex < runner.scriptedRoffs.Num( ); ++clipIndex ) {
-					const roffClip_t &clip = runner.scriptedRoffs[ clipIndex ];
-					char			  header[ 96 ];
-					idStr::snPrintf( header, sizeof( header ),
-									 "\"jkx_roff_%d_frames\" \"%d\"\n\"jkx_roff_%d_interval\" \"%d\"\n", clipIndex,
-									 clip.frameCount, clipIndex, clip.milliseconds );
-					out.Text( header );
-					for ( int frame = 0; frame < clip.frameCount; ++frame ) {
-						char key[ 48 ];
-						idStr::snPrintf( key, sizeof( key ), "jkx_roff_%d_%d_pos", clipIndex, frame );
-						out.VectorKey( key, clip.samples[ frame ] );
-						idStr::snPrintf( key, sizeof( key ), "jkx_roff_%d_%d_ang", clipIndex, frame );
-						out.VectorKey( key, clip.samples[ frame ] + 3 );
-					}
-				}
-			}
+			WriteMoverRoffs( out, runner );
 			out.VectorKey( "origin", runner.origin );
 			if ( runner.crystalPod ) {
 				out.VectorKey( "jkx_source_origin", runner.origin );
@@ -1767,8 +1774,11 @@ bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, cons
 		}
 		if ( runner.usableModel > 0 ) {
 			bspModel_t model;
+			const bool activationOnlyBreakable =
+				runner.breakable && runner.breakableHealth == 0 && !runner.breakableHeavy;
 			if ( settings.campaignModelStem == NULL || !bsp.ReadModel( runner.usableModel, model ) ||
-				 ( model.brushCount == 0 && !runner.shaderFrames && !runner.hologram ) ) {
+				 ( model.brushCount == 0 && !runner.shaderFrames && !runner.hologram &&
+				   !( activationOnlyBreakable && model.surfaceCount > 0 ) ) ) {
 				report.error = MAP_BAD_INPUT;
 				return false;
 			}
@@ -1802,6 +1812,9 @@ bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, cons
 							  "\"jkx_source_use_script\" \"" );
 					out.Text( runner.sourceScript );
 					out.Text( "\"\n" );
+				}
+				if ( runner.scriptedRoffs.Num( ) > 0 ) {
+					WriteMoverRoffs( out, runner );
 				}
 				out.Text( "\"jkx_scripted_mover\" \"1" );
 				if ( runner.doorDamage > 0.0f ) {
@@ -1876,6 +1889,9 @@ bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, cons
 					}
 				}
 			} else if ( runner.breakable ) {
+				if ( !hasCollision ) {
+					out.Text( "\"\n\"noclipmodel\" \"1\"\n\"KeepContents\" \"1" );
+				}
 				out.Text( "\"\n\"jkx_breakable\" \"1\"\n\"health\" \"" );
 				out.Integer( runner.breakableHealth );
 				if ( runner.breakableSound[ 0 ] != '\0' ) {
