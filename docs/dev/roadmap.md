@@ -3148,8 +3148,12 @@ and a packed source-grid writer remain open.
   obstacles. They start disabled, toggle by their shared source alias,
   and clear their routing state before scripted removal. This covers
   routing and keeps the brushes non-solid to the player. Raven's direct
-  NPC bot-clip traces remain a separate parity gap. Jan's self-targeted
-  stop goal still needs implementation.
+  NPC bot-clip traces remain a separate parity gap. A sealed Release
+  fixture verified the initial route and its closure on toggle, then
+  timed out before confirming reopening. Jan's self-targeted
+  goal now stops the current movement and completes immediately. A
+  regular waypoint keeps precedence, and checking the self goal later
+  leaves any newer move intact.
   The monitor-room spawn target now exports seven Stormtroopers and one
   E-11 Imperial officer as one-shot native spawners. It preserves the
   retail masks for three Easy, five Medium and eight Hard spawns. The
