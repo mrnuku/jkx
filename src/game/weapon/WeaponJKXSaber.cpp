@@ -205,7 +205,12 @@ stateResult_t rvWeaponJKXSaber::State_Fire( const stateParms_t &parms ) {
 	idAnimator *attackAnimator = authored ? owner->GetAnimator( ) : worldAnimator;
 	const int	attackChannel  = authored ? ANIMCHANNEL_TORSO : ANIMCHANNEL_ALL;
 	if ( parms.stage == 0 ) {
-		const char *clip	 = authored ? spawnArgs.GetString( "saber_player_attack" ) : "attack";
+		const bool	directional = authored && spawnArgs.GetBool( "saber_player_directional" );
+		const bool	parity		= directional && owner->spawnArgs.GetBool( "jkx_saber_direction_parity" );
+		const char *clip		= authored ? spawnArgs.GetString( "saber_player_attack" ) : "attack";
+		if ( directional ) {
+			clip = jkx::SaberDirectionalClip( owner->usercmd.forwardmove, owner->usercmd.rightmove, parity );
+		}
 		const int	attack	 = attackAnimator != NULL ? attackAnimator->GetAnim( clip ) : 0;
 		const int	duration = attack != 0 ? attackAnimator->AnimLength( attack ) : 0;
 		if ( !wsfl.attack || damage[ 0 ] == '\0' || !swing.Begin( rank, gameLocal.time, duration ) ||
@@ -219,6 +224,13 @@ stateResult_t rvWeaponJKXSaber::State_Fire( const stateParms_t &parms ) {
 		}
 		if ( authored ) {
 			actorAttack = attack;
+			if ( directional ) {
+				owner->spawnArgs.SetBool( "jkx_saber_direction_parity", !parity );
+				if ( cvarSystem->GetCVarBool( "developer" ) ) {
+					gameLocal.Printf( "JKX_SABER_DIRECTION %s %d %d %d\n", clip, int( owner->usercmd.forwardmove ),
+									  int( owner->usercmd.rightmove ), duration );
+				}
+			}
 		} else {
 			worldAnimator->PlayAnim( attackChannel, attack, gameLocal.time, 0 );
 			const int viewAttack = viewAnimator != NULL ? viewAnimator->GetAnim( "attack" ) : 0;

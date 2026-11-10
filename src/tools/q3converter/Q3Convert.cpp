@@ -14031,6 +14031,46 @@ static void ExportJK2TurretEffects( const char *base ) {
 	common->Warning( "q3Convert: turret effect export failed" );
 }
 
+static void ExportJK2DirectionalSaber( const char *base ) {
+	const idStr descriptor = "def/jkx_saber_directions.def";
+	if ( fileSystem->ReadFile( "def/jkx_kyle_presentation.def", NULL ) <= 0 ) {
+		common->Warning( "q3Convert: export jk2-kyle-presentation before the directional saber clips" );
+		return;
+	}
+	if ( fileSystem->ReadFile( descriptor, NULL ) >= 0 || fileSystem->ReadFile( descriptor + ".pending", NULL ) >= 0 ) {
+		common->Warning( "q3Convert: directional saber bundle already exists" );
+		return;
+	}
+	// These are the retail fast-stance sequences in _humanoid/animation.cfg.
+	const char *const clips[]	 = { "BOTH_A1_BL_TR", "BOTH_A1_BR_TL", "BOTH_A1_TL_BR", "BOTH_A1_TR_BL",
+									 "BOTH_A1_T__B_", "BOTH_A1__L__R", "BOTH_A1__R__L" };
+	const char *const mesh		 = "models/players/kyle/model.glm";
+	const char *const skeleton	 = "models/players/_humanoid/_humanoid.gla";
+	idStr			  definition = "model jkx_kyle_saber_directional_model\n{\ninherit jkx_kyle_gameplay_model\n";
+	idList<idStr>	  owned;
+	bool			  success = true;
+	for ( const char *clip : clips ) {
+		idStr stem = idStr( "jkx_saber_" ) + clip;
+		stem.ToLower( );
+		const int before = owned.Num( );
+		ExportSkeletal( base, mesh, skeleton, stem, NULL, clip, NULL, 0.0f, false, &owned );
+		if ( owned.Num( ) != before + 1 ) {
+			success = false;
+			break;
+		}
+		definition += va( "anim %s models/q3convert/%s.md5anim\n", clip, stem.c_str( ) );
+	}
+	definition += "}\n";
+	if ( success && PublishGeneratedFile( descriptor, definition.c_str( ), definition.Length( ) ) ) {
+		common->Printf( "q3Convert: exported seven authored JK2 fast directional saber clips\n" );
+		return;
+	}
+	for ( int i = owned.Num( ) - 1; i >= 0; --i ) {
+		fileSystem->RemoveFileChecked( owned[ i ] );
+	}
+	common->Warning( "q3Convert: directional saber export failed; incomplete owned outputs removed" );
+}
+
 static void ExportJK2KylePresentation( const char *base ) {
 	const char *const output	 = "def/jkx_kyle_presentation.def";
 	const char *const mesh		 = "models/players/kyle/model.glm";
@@ -14609,6 +14649,10 @@ void Convert_f( const idCmdArgs &args ) {
 		ExportJK2TurretEffects( args.Argv( 2 ) );
 		return;
 	}
+	if ( args.Argc( ) == 3 && idStr::Icmp( args.Argv( 1 ), "jk2-saber-directions" ) == 0 ) {
+		ExportJK2DirectionalSaber( args.Argv( 2 ) );
+		return;
+	}
 	if ( args.Argc( ) == 3 && idStr::Icmp( args.Argv( 1 ), "jk2-kyle-presentation" ) == 0 ) {
 		ExportJK2KylePresentation( args.Argv( 2 ) );
 		return;
@@ -15065,6 +15109,7 @@ void Convert_f( const idCmdArgs &args ) {
 		common->Printf( "q3Convert jk2-e11-effects <retail base directory>\n" );
 		common->Printf( "q3Convert jk2-turret-effects <retail base directory>\n" );
 		common->Printf( "q3Convert jk2-kyle-presentation <retail base directory>\n" );
+		common->Printf( "q3Convert jk2-saber-directions <retail base directory>\n" );
 		common->Printf( "q3Convert jk2-default-imperial <retail base directory>\n" );
 		common->Printf( "q3Convert jk2-post-booth\n" );
 		common->Printf( "q3Convert jk2-base-mouse <retail base directory>\n" );
