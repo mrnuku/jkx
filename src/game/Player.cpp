@@ -667,6 +667,10 @@ void idInventory::RestoreInventory( idPlayer *owner, const idDict &dict ) {
 
 	// items
 	num = dict.GetInt( "items" );
+	if ( IsJK2ForceWorld( ) ) {
+		// Player reinitialization can restore the same transition snapshot again.
+		items.DeleteContents( true );
+	}
 	items.SetNum( num );
 	for( i = 0; i < num; i++ ) {
 		item = new idDict();
@@ -697,6 +701,9 @@ void idInventory::RestoreInventory( idPlayer *owner, const idDict &dict ) {
 	owner->GiveWeaponMods( 0 );
 
 	num = dict.GetInt( "levelTriggers" );
+	if ( IsJK2ForceWorld( ) ) {
+		levelTriggers.Clear( );
+	}
 	for ( i = 0; i < num; i++ ) {
 		sprintf( itemname, "levelTrigger_Level_%i", i );
 		idLevelTriggerInfo lti;
