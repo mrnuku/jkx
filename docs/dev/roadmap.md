@@ -1844,6 +1844,11 @@ and a packed source-grid writer remain open.
   observed 100 health and 50 armor. Both equipped the SDK blaster
   fallback. The smoke loaded each map directly and did not exercise
   the authored inter-map transition.
+  The player Bryar view exporter converts the retail pistol mesh and
+  the hand model's 15 tag poses into a native rigid model and clips.
+  Native fixtures verified the fixed root, animated pistol joint,
+  composed flash joint and malformed-tag rejection. Retail runtime
+  loading and the player weapon definition remain open.
   The native offline ICARUS reader validates the retail 1.57 block format
   and reports literal script dependencies. Windows Release decoded all 177
   scripts under the two retail Kejim directories, totaling 3,044 blocks.
@@ -3266,8 +3271,11 @@ and a packed source-grid writer remain open.
   native movers. It also keeps the walkway's collision until scripted
   removal and exports the visual breakaway without collision. Native
   fixtures verified alias selection, malformed binding rejection and
-  export of both supports. Live motion, support removal, trigger
-  reachability and the authored effects remain separate gates.
+  export of both supports. Sealed Release tests observed all six clips
+  completing at their retail displacement and the walkway losing
+  collision only after Use. The visual support stayed non-solid, and
+  repeat Use left both cleared. Retail trigger reachability, rider
+  collision and authored effects remain open.
   The core-lowering wave now binds its five retail actors with their
   authored routes, delays, difficulty exclusions and the officer's
   supply-key drop. Native fixtures verified the one- and two-goal
@@ -3284,7 +3292,11 @@ and a packed source-grid writer remain open.
   Release translated all 16 instructions in Base's arm rotation callback
   and all 8 in its extension callback. Native fixtures verified mover
   dispatch order, Kyle's delayed switch activation, and triggered spatial
-  one-shot speaker export. Live motion and normal switch input remain open.
+  one-shot speaker export. A sealed Release run observed the extension
+  switch enable 2.080 seconds into rotation, both rotations finish,
+  and the claw extend 128 units. It used synthetic panel and speaker
+  receivers. Retail panel visuals, sound playback and normal switch
+  input remain open.
   Patrol movement can now read any of the 16 authored string parameter
   slots, including the second goal used by the two-point patrol. The
   translator preserves the selected slot for direct navigation and

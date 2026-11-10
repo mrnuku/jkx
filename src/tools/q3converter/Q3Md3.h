@@ -11,5 +11,13 @@ namespace q3converter {
 bool ReadStaticMd3( const unsigned char *bytes, int length, const bspSettings_t &limits,
 					idList<surfaceMesh_t> &meshes );
 
+struct md3TagPose_t {
+	float origin[ 3 ];
+	float axis[ 3 ][ 3 ]; // Raven stores the three basis vectors as rows.
+};
+
+bool ReadMd3TagTrack( const unsigned char *bytes, int length, const char *name, bool tagOnly,
+					  const bspSettings_t &limits, idList<md3TagPose_t> &poses );
+
 } // namespace q3converter
 #endif

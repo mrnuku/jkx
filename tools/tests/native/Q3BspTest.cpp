@@ -2726,6 +2726,66 @@ static void TestCollisionMap( ) {
 		   "Raven surface type mapping or typed-material precedence failed" );
 }
 
+static void TestMd3WeaponTagTrack( ) {
+	unsigned char bytes[ 444 ] = { };
+	memcpy( bytes, "IDP3", 4 );
+	PutInt( bytes + 4, 15 );
+	PutInt( bytes + 76, 2 );
+	PutInt( bytes + 80, 1 );
+	PutInt( bytes + 92, 108 );
+	PutInt( bytes + 96, 220 );
+	PutInt( bytes + 100, sizeof( bytes ) );
+	PutInt( bytes + 104, sizeof( bytes ) );
+	const float axes[ 2 ][ 9 ] = { { 1, 0, 0, 0, 1, 0, 0, 0, 1 }, { 0, 1, 0, -1, 0, 0, 0, 0, 1 } };
+	for ( int frame = 0; frame < 2; ++frame ) {
+		unsigned char *tag = bytes + 220 + frame * 112;
+		memcpy( tag, "tag_weapon", sizeof( "tag_weapon" ) );
+		PutFloat( tag + 64, float( 1 + frame ) );
+		for ( int axis = 0; axis < 9; ++axis ) {
+			PutFloat( tag + 76 + axis * 4, axes[ frame ][ axis ] );
+		}
+	}
+	bspSettings_t		 limits;
+	idList<md3TagPose_t> track;
+	if ( !ReadMd3TagTrack( bytes, sizeof( bytes ), "tag_weapon", true, limits, track ) || track.Num( ) != 2 ) {
+		Check( false, "tag-only MD3 weapon track rejected" );
+		return;
+	}
+	Check( track[ 1 ].origin[ 0 ] == 2.0f && track[ 1 ].axis[ 0 ][ 1 ] == 1.0f,
+		   "MD3 tag positions and axes were lost" );
+	surfaceMesh_t mesh;
+	mesh.valid		= true;
+	mesh.renderable = true;
+	mesh.vertices.SetNum( 3 );
+	for ( int vertex = 0; vertex < 3; ++vertex ) {
+		mesh.vertices[ vertex ] = meshVertex_t( );
+		mesh.indices.Append( vertex );
+	}
+	mesh.vertices[ 1 ].xyz[ 0 ] = 1;
+	mesh.vertices[ 2 ].xyz[ 1 ] = 1;
+	const md3TagPose_t flash	= { { 2, 0, 0 }, { { 1, 0, 0 }, { 0, 1, 0 }, { 0, 0, 1 } } };
+	testFile_t		   nativeMesh;
+	testFile_t		   anim;
+	Check( WriteMd5TaggedWeaponMesh( nativeMesh, mesh, "test", track[ 0 ], flash, limits ) &&
+			   WriteMd5TaggedWeaponAnim( anim, mesh, track.Ptr( ), track.Num( ), flash, 20, limits ),
+		   "rigid native weapon export failed" );
+	nativeMesh.bytes.Append( 0 );
+	anim.bytes.Append( 0 );
+	const char *meshText = reinterpret_cast<const char *>( nativeMesh.bytes.Ptr( ) );
+	const char *animText = reinterpret_cast<const char *>( anim.bytes.Ptr( ) );
+	Check( strstr( meshText, "\"tag_flash\" 1 ( 3 0 0 )" ) != NULL &&
+			   strstr( meshText, "weight 1 1 1 ( 1 0 0 )" ) != NULL &&
+			   strstr( animText, "\"origin\" -1 0 0\n\"tag_weapon\" 0 63 0\n\"tag_flash\" 1 0 6" ) != NULL &&
+			   strstr( animText, "frame 1 {\n2 0 0 " ) != NULL,
+		   "native weapon loses fixed root, animated weight or parent-space flash" );
+	PutFloat( bytes + 220 + 112 + 76 + 8 * 4, -1 );
+	Check( !ReadMd3TagTrack( bytes, sizeof( bytes ), "tag_weapon", true, limits, track ) && track.Num( ) == 0,
+		   "reflected MD3 tag accepted" );
+	limits.maximumReferences = 1;
+	Check( !ReadMd3TagTrack( bytes, sizeof( bytes ), "tag_weapon", true, limits, track ),
+		   "MD3 tag track exceeds reference budget" );
+}
+
 static void TestStaticMd3( ) {
 	unsigned char bytes[ 400 ] = { };
 	memcpy( bytes, "IDP3", 4 );
@@ -6057,6 +6117,7 @@ int main( int argc, char **argv ) {
 	TestCollisionGeometry( );
 	TestFogVolume( );
 	TestStaticMd3( );
+	TestMd3WeaponTagTrack( );
 	TestLwoExport( );
 	TestLwoLargeIndices( );
 	TestLwoMaterialIdentity( );

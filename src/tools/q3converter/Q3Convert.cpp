@@ -7151,6 +7151,106 @@ static bool ExportStaticMd3( const char *base, const char *member, const char *s
 	return true;
 }
 
+static bool ExportJK2BryarView( const char *base ) {
+	static const char *stem		= "jkx_bryar_view";
+	static const char *pistol	= "models/weapons2/briar_pistol/briar_pistol.md3";
+	static const char *hand		= "models/weapons2/briar_pistol/briar_pistol_hand.md3";
+	static const char *meshPath = "models/q3convert/jkx_bryar_view.md5mesh";
+	static const char *defPath	= "def/jkx_bryar_view.def";
+
+	struct clip_t {
+		const char *path;
+		int			first;
+		int			count;
+	};
+
+	// The Raven torso-to-weapon mapping uses frame 0 for ready, frames 1–6
+	// for firing, 6–10 for dropping and 11–14 for raising.
+	static const clip_t clips[] = { { "models/q3convert/jkx_bryar_view_idle.md5anim", 0, 1 },
+									{ "models/q3convert/jkx_bryar_view_fire.md5anim", 1, 6 },
+									{ "models/q3convert/jkx_bryar_view_putaway.md5anim", 6, 5 },
+									{ "models/q3convert/jkx_bryar_view_raise.md5anim", 11, 4 } };
+	const idStr outputs[] = { meshPath, clips[ 0 ].path, clips[ 1 ].path, clips[ 2 ].path, clips[ 3 ].path, defPath };
+	for ( const idStr &output : outputs ) {
+		if ( fileSystem->ReadFile( output, NULL ) >= 0 || fileSystem->ReadFile( output + ".pending", NULL ) >= 0 ) {
+			common->Warning( "q3Convert: Bryar view asset already exists: %s", output.c_str( ) );
+			return false;
+		}
+	}
+	assetSet_t	  assets;
+	bspSettings_t limits;
+	if ( !OpenSources( base, assets, limits ) || assets.MemoryBytes( ) >= limits.memoryLimit ||
+		 assets.Diagnostic( ).references > limits.maximumReferences ) {
+		common->Warning( "q3Convert: cannot open bounded Bryar view source assets" );
+		return false;
+	}
+	limits.memoryLimit -= size_t( assets.MemoryBytes( ) );
+	limits.maximumReferences -= assets.Diagnostic( ).references;
+	assetReference_t	  reference;
+	idList<unsigned char> bytes;
+	idList<surfaceMesh_t> meshes;
+	idList<md3TagPose_t>  flash;
+	idList<md3TagPose_t>  weapon;
+	if ( !assets.Find( pistol, reference ) || !assets.Read( reference, bytes, 128u * 1024u ) ||
+		 !ReadStaticMd3( bytes.Ptr( ), bytes.Num( ), limits, meshes ) || meshes.Num( ) != 1 ||
+		 !ReadMd3TagTrack( bytes.Ptr( ), bytes.Num( ), "tag_flash", false, limits, flash ) || flash.Num( ) != 1 ||
+		 !assets.Find( hand, reference ) || !assets.Read( reference, bytes, 128u * 1024u ) ||
+		 !ReadMd3TagTrack( bytes.Ptr( ), bytes.Num( ), "tag_weapon", true, limits, weapon ) || weapon.Num( ) != 15 ) {
+		common->Warning( "q3Convert: invalid Bryar pistol mesh, muzzle tag or 15-frame hand track" );
+		return false;
+	}
+	const surfaceMesh_t &mesh	   = meshes[ 0 ];
+	const uint64_t		 meshBytes = uint64_t( meshes.NumAllocated( ) ) * sizeof( surfaceMesh_t ) +
+									 uint64_t( mesh.vertices.NumAllocated( ) ) * sizeof( meshVertex_t ) +
+									 uint64_t( mesh.indices.NumAllocated( ) ) * sizeof( int );
+	uint64_t			 held = meshBytes + uint64_t( bytes.NumAllocated( ) ) +
+								uint64_t( flash.NumAllocated( ) + weapon.NumAllocated( ) ) * sizeof( md3TagPose_t );
+	uint64_t			 work = limits.maximumReferences;
+	uint64_t			 outputBudget = 1024u * 1024u;
+	idList<idStr>		 native;
+	idList<const char *> materials;
+	idList<idStr>		 owned;
+	idFile_Memory		 generated;
+	bool				 success =
+		held + outputBudget <= limits.memoryLimit &&
+		BindStaticMd3Materials( assets, meshes, stem, held, native, materials, owned, work, outputBudget, NULL ) &&
+		materials.Num( ) == 1 && materials[ 0 ] != NULL &&
+		WriteMd5TaggedWeaponMesh( generated, mesh, materials[ 0 ], weapon[ 0 ], flash[ 0 ], limits ) &&
+		PublishGeneratedFile( meshPath, generated.GetDataPtr( ), generated.Length( ) );
+	if ( success ) {
+		owned.Append( meshPath );
+	}
+	for ( const clip_t &clip : clips ) {
+		if ( !success ) {
+			break;
+		}
+		generated.Clear( false );
+		success = WriteMd5TaggedWeaponAnim( generated, mesh, weapon.Ptr( ) + clip.first, clip.count, flash[ 0 ], 20,
+											limits ) &&
+				  PublishGeneratedFile( clip.path, generated.GetDataPtr( ), generated.Length( ) );
+		if ( success ) {
+			owned.Append( clip.path );
+		}
+	}
+	const char definition[] = "model jkx_bryar_view_model\n{\nmesh models/q3convert/jkx_bryar_view.md5mesh\n"
+							  "anim idle models/q3convert/jkx_bryar_view_idle.md5anim\n"
+							  "anim fire models/q3convert/jkx_bryar_view_fire.md5anim\n"
+							  "anim altfire models/q3convert/jkx_bryar_view_fire.md5anim\n"
+							  "anim putaway models/q3convert/jkx_bryar_view_putaway.md5anim\n"
+							  "anim raise models/q3convert/jkx_bryar_view_raise.md5anim\n}\n";
+	if ( success && PublishGeneratedFile( defPath, definition, sizeof( definition ) - 1 ) ) {
+		common->Printf( "q3Convert: exported Bryar view mesh, 15 retail hand poses and tag_flash\n" );
+		return true;
+	}
+	for ( int index = owned.Num( ) - 1; index >= 0; --index ) {
+		if ( !fileSystem->RemoveFileChecked( owned[ index ].c_str( ) ) ) {
+			common->Warning( "q3Convert: cannot remove failed Bryar view asset '%s'", owned[ index ].c_str( ) );
+		}
+	}
+	common->Warning( "q3Convert: Bryar view export failed" );
+	return false;
+}
+
 static bool BindSkeletalMaterials( assetSet_t &assets, const glmView_t &mesh, const char *skinMember, const char *stem,
 								   uint64_t held, idList<idStr> &native, idList<const char *> &materials,
 								   idList<idStr> &owned, bool actorFill, const char *hiddenSurface,
@@ -10131,6 +10231,10 @@ void Convert_f( const idCmdArgs &args ) {
 		ExportJK2BaseSecurity( args.Argv( 2 ) );
 		return;
 	}
+	if ( args.Argc( ) == 3 && idStr::Icmp( args.Argv( 1 ), "jk2-bryar-view" ) == 0 ) {
+		ExportJK2BryarView( args.Argv( 2 ) );
+		return;
+	}
 	if ( args.Argc( ) == 3 && idStr::Icmp( args.Argv( 1 ), "jk2-default-imperial" ) == 0 ) {
 		ExportJK2DefaultImperial( args.Argv( 2 ) );
 		return;
@@ -10377,6 +10481,7 @@ void Convert_f( const idCmdArgs &args ) {
 		common->Printf( "q3Convert jk2-shuttle-guards <retail base directory>\n" );
 		common->Printf( "q3Convert jk2-base-lab-miners <retail base directory>\n" );
 		common->Printf( "q3Convert jk2-base-security <retail base directory>\n" );
+		common->Printf( "q3Convert jk2-bryar-view <retail base directory>\n" );
 		common->Printf( "q3Convert jk2-default-imperial <retail base directory>\n" );
 		common->Printf( "q3Convert jk2-post-booth\n" );
 		common->Printf( "q3Convert jk2-base-mouse <retail base directory>\n" );
