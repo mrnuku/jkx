@@ -17,22 +17,37 @@ inline bool SaberOffenseSupported( int rank ) {
 	return rank == 1;
 }
 
-// Fast stance directional selection as ported in historical 58a776c8e.
-// Signs come from the sampled user command when the swing begins.
-inline const char *SaberDirectionalClip( int forward, int right, bool alternateHorizontal ) {
+inline int SaberStyleIndex( int style ) {
+	return style >= 1 && style <= 3 ? style - 1 : 0;
+}
+
+inline const char *SaberStyleDamageDef( int style ) {
+	static const char *const damage[] = { "jkx_damage_saber_1", "jkx_damage_saber_2", "jkx_damage_saber_3" };
+	return damage[ SaberStyleIndex( style ) ];
+}
+
+// Use the movement command sampled when the swing begins.
+inline const char *SaberDirectionalClip( int forward, int right, bool alternateHorizontal, int style = 1 ) {
+	static const char *const clips[ 3 ][ 7 ] = { { "BOTH_A1_BL_TR", "BOTH_A1_BR_TL", "BOTH_A1_TL_BR", "BOTH_A1_TR_BL",
+												   "BOTH_A1_T__B_", "BOTH_A1__L__R", "BOTH_A1__R__L" },
+												 { "BOTH_A2_BL_TR", "BOTH_A2_BR_TL", "BOTH_A2_TL_BR", "BOTH_A2_TR_BL",
+												   "BOTH_A2_T__B_", "BOTH_A2__L__R", "BOTH_A2__R__L" },
+												 { "BOTH_A3_BL_TR", "BOTH_A3_BR_TL", "BOTH_A3_TL_BR", "BOTH_A3_TR_BL",
+												   "BOTH_A3_T__B_", "BOTH_A3__L__R", "BOTH_A3__R__L" } };
+	const char *const		*stance			 = clips[ SaberStyleIndex( style ) ];
 	if ( forward < 0 ) {
-		return right < 0 ? "BOTH_A1_BL_TR" : "BOTH_A1_BR_TL";
+		return stance[ right < 0 ? 0 : 1 ];
 	}
 	if ( forward > 0 ) {
 		if ( right < 0 ) {
-			return "BOTH_A1_TL_BR";
+			return stance[ 2 ];
 		}
-		return right > 0 ? "BOTH_A1_TR_BL" : "BOTH_A1_T__B_";
+		return stance[ right > 0 ? 3 : 4 ];
 	}
 	if ( right < 0 || ( right == 0 && alternateHorizontal ) ) {
-		return "BOTH_A1__L__R";
+		return stance[ 5 ];
 	}
-	return "BOTH_A1__R__L";
+	return stance[ 6 ];
 }
 
 inline bool SaberDamageWindow( int elapsed, int duration ) {
