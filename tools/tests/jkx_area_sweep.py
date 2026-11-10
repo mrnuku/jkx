@@ -63,7 +63,7 @@ def build_cfg(map_name, views, samples):
         area = view["area"]
         pose = " ".join(f"{value:g}" for value in view["eye"] + view["angles"])
         commands.extend((
-            f"echo JKX_AREA_SWEEP begin {area}", f"setviewpos {pose}", "wait 3",
+            f"echo JKX_AREA_SWEEP begin {area}", f"setviewpos {pose}", "wait 6",
             "r_showViewLights 2", "wait 2", "r_showViewLights 0",
             "openq4_testInput 120000 yaw 60", "wait 120", "viewpos",
             f"wait {samples}", "viewpos",
@@ -101,7 +101,9 @@ def summarize(log, views, samples):
         area = view["area"]
         section = text[markers[2 * index].end():markers[2 * index + 1].start()]
         lights = list(VIEW_LIGHTS.finditer(section))
-        if not lights or any(int(match[2]) != area for match in lights):
+        # A queued renderer view can finish after the game sets the new pose.
+        # The final light report and both timed poses must agree.
+        if not lights or int(lights[-1][2]) != area:
             raise ValueError(f"area {area}: camera did not report the expected native area")
         camera = tuple(map(float, lights[-1][1].split()))
         if math.dist(camera, view["eye"]) > 2:

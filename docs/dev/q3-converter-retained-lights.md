@@ -330,3 +330,36 @@ the projector trace. Give it collision only when the source class has
 collision, and use its authored bounds or a separately verified hull.
 Kejim's ammo racks, weapon racks, cargo and breakables have gameplay
 behavior and stay outside this immutable occluder path.
+
+## Kejim rotating camera timing
+
+The [15-area pose manifest](jkx-kejim-inline-area-sweep-views.json) binds the
+views to the rebuilt inline Kejim Post PROC. The windowed Release OpenGL
+tests used 1920×1080, 8× MSAA, SMAA medium, stencil shadows, and uncapped
+presentation. Each row summarizes 128 consecutive engine CPU frame samples
+after 120 warm-up frames. Visible lights are a snapshot before rotation.
+Grid preload was requested, but the logs do not establish that the pack loaded.
+
+| Area | Mean CPU ms | P95 ms | P99 ms | Visible lights |
+| ---: | ---: | ---: | ---: | ---: |
+| 0 | 2.58 | 3.47 | 3.71 | 87 |
+| 1 | 2.59 | 2.90 | 3.07 | 2 |
+| 2 | 1.28 | 1.48 | 1.57 | 0 |
+| 3 | 6.41 | 9.51 | 13.63 | 47 |
+| 4 | 14.57 | 16.70 | 18.92 | 69 |
+| 5 | 2.87 | 4.07 | 4.39 | 23 |
+| 6 | 3.66 | 5.44 | 6.28 | 24 |
+| 7 | 6.79 | 10.45 | 11.62 | 28 |
+| 8 | 12.44 | 26.25 | 29.95 | 11 |
+| 9 | 5.00 | 7.45 | 12.88 | 12 |
+| 10 | 20.51 | 22.94 | 26.33 | 59 |
+| 11 | 14.45 | 16.18 | 16.76 | 51 |
+| 12 | 1.33 | 1.51 | 1.55 | 0 |
+| 13 | 10.88 | 11.90 | 12.68 | 22 |
+| 14 | 2.05 | 2.25 | 2.38 | 1 |
+
+The first process aborted during area 10 warm-up with the Windows
+`OPENQ4_ABORT` status. The same pose completed in the second process, which
+covered areas 10–14. No matching crash dump identified the abort site.
+The engine timings span those two processes. A complete single-session
+baseline and external presentation timings remain unqualified.

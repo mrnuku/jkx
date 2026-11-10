@@ -3160,7 +3160,10 @@ area meshes are outside the current import path.
   position, rotation, and consecutive timing samples. An area 11 Release
   smoke collected 40 consecutive frames and reported 34 visible lights
   before rotation. This uses internal CPU timing with renderer metrics
-  enabled. The rebuilt 15-area pose manifest, complete windowed baseline,
+  enabled. The [rebuilt 15-area pose manifest](jkx-kejim-inline-area-sweep-views.json)
+  now has runtime evidence for every area. The first windowed sweep
+  completed areas 0–9 and aborted during area 10 warm-up. A fresh process
+  completed areas 10–14 with the same settings. The uninterrupted baseline,
   external PresentMon timing and GPU-active measurements remain open.
   See [retained-light evidence](q3-converter-retained-lights.md).
   Stage-less authored sky cubes now export through bounded JPEG/TGA decoding to
