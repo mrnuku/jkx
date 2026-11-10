@@ -8724,7 +8724,8 @@ enum jk2WeaponView_t {
 	JK2_VIEW_FLECHETTE,
 	JK2_VIEW_ROCKET,
 	JK2_VIEW_DEMP2,
-	JK2_VIEW_THERMAL
+	JK2_VIEW_THERMAL,
+	JK2_VIEW_BOWCASTER
 };
 
 static bool ExportJK2TaggedWeaponView( const char *base, jk2WeaponView_t profile, idList<idStr> *bundle = NULL ) {
@@ -8747,7 +8748,9 @@ static bool ExportJK2TaggedWeaponView( const char *base, jk2WeaponView_t profile
 		{ "jkx_rocket_view", "models/weapons2/merr_sonn/merr_sonn.md3", "models/weapons2/merr_sonn/merr_sonn_hand.md3",
 		  2 },
 		{ "jkx_demp2_view", "models/weapons2/demp2/demp2.md3", "models/weapons2/demp2/demp2_hand.md3", 7 },
-		{ "jkx_thermal_view", "models/weapons2/thermal/thermal.md3", "models/weapons2/thermal/thermal_hand.md3", 2 } };
+		{ "jkx_thermal_view", "models/weapons2/thermal/thermal.md3", "models/weapons2/thermal/thermal_hand.md3", 2 },
+		{ "jkx_bowcaster_view", "models/weapons2/bowcaster/bowcaster.md3",
+		  "models/weapons2/bowcaster/bowcaster_hand.md3", 2 } };
 	const weaponViewSource_t &source   = sources[ profile ];
 	const char				 *stem	   = source.stem;
 	const idStr meshPath = va( "models/q3convert/%s.md5mesh", stem );
@@ -14498,6 +14501,227 @@ static void ExportJK2PlayerBaton( const char *base ) {
 	common->Warning( "q3Convert: player stun baton export failed" );
 }
 
+static void ExportJK2PlayerBowcaster( const char *base ) {
+	const idStr definitionPath = "def/jkx_player_bowcaster.def";
+	const idStr soundPath	   = "sound/jkx_player_bowcaster.sndshd";
+	const idStr materialPath   = "materials/q3convert/jkx_bowcaster.mtr";
+	const idStr effectPath	   = "effects/q3convert/jkx_bowcaster_impact.fx";
+	const idStr worldPath	   = "models/q3convert/jkx_bowcaster_world.md5mesh";
+	const idStr outputs[]	   = { definitionPath, soundPath, materialPath, effectPath, worldPath };
+	for ( const idStr &path : outputs ) {
+		if ( fileSystem->ReadFile( path, NULL ) >= 0 || fileSystem->ReadFile( path + ".pending", NULL ) >= 0 ) {
+			common->Warning( "q3Convert: player Bowcaster bundle already exists: %s", path.c_str( ) );
+			return;
+		}
+	}
+	assetSet_t assets;
+	if ( !OpenSources( base, assets ) ) {
+		return;
+	}
+	idList<idStr> owned;
+	bool		  success = ExportJK2TaggedWeaponView( base, JK2_VIEW_BOWCASTER, &owned );
+	if ( success ) {
+		const int before = owned.Num( );
+		ExportSkeletal( base, "models/weapons2/bowcaster/bowcaster_w.glm", "*default", "jkx_bowcaster_world", NULL,
+						NULL, "-", 0.0f, false, &owned );
+		success = owned.Num( ) > before;
+	}
+	const char *const imageSources[] = { "gfx/effects/sabers/green_line.jpg", "gfx/effects/whiteflare.jpg",
+										 "gfx/hud/w_icon_bowcaster.tga" };
+	const char *const imageOutputs[] = { "textures/q3convert/jkx_bowcaster_line.jpg",
+										 "textures/q3convert/jkx_bowcaster_flare.jpg",
+										 "textures/q3convert/jkx_bowcaster_icon.tga" };
+	for ( int i = 0; success && i < 3; ++i ) {
+		assetReference_t	  source;
+		idList<unsigned char> bytes;
+		success = assets.Find( imageSources[ i ], source ) && assets.Read( source, bytes, 512u * 1024u ) &&
+				  PublishGeneratedFile( imageOutputs[ i ], bytes.Ptr( ), bytes.Num( ) );
+		if ( success ) {
+			owned.Append( imageOutputs[ i ] );
+		}
+	}
+	const char *const cueNames[]   = { "fire", "alt_fire", "charge", "ricochet", "hit_wall", "select" };
+	const char *const cueSources[] = { "fire.mp3",	   "alt_fire.mp3", "altcharge.mp3",
+									   "bc_ricco.mp3", "hit_wall.mp3", "select.mp3" };
+	idStr			  sounds;
+	uint64_t		  outputBudget = 4u * 1024u * 1024u;
+	uint64_t		  workBudget   = bspSettings_t( ).maximumReferences;
+	for ( int i = 0; success && i < 6; ++i ) {
+		assetReference_t source;
+		const idStr		 retail = idStr( "sound/weapons/bowcaster/" ) + cueSources[ i ];
+		const idStr		 sample = va( "sound/q3convert/jkx_bowcaster_%s.wav", cueNames[ i ] );
+		success = ResolveIcarusSound( assets, retail.c_str( ), source ) &&
+				  ExportResolvedSound( assets, source, sample, 512u * 1024u, &outputBudget, &workBudget );
+		if ( success ) {
+			owned.Append( sample );
+			sounds += va( "jkx_bowcaster_%s\n{\n%s\n}\n", cueNames[ i ], sample.c_str( ) );
+		}
+	}
+	const char		  materials[] = "jkx/bowcaster/line\n"
+									"{\n"
+									"translucent\n"
+									"noShadows\n"
+									"twoSided\n"
+									"{\n"
+									"blend add\n"
+									"map textures/q3convert/jkx_bowcaster_line.jpg\n"
+									"colored\n"
+									"}\n"
+									"}\n"
+									"jkx/bowcaster/flare\n"
+									"{\n"
+									"translucent\n"
+									"noShadows\n"
+									"twoSided\n"
+									"{\n"
+									"blend add\n"
+									"map textures/q3convert/jkx_bowcaster_flare.jpg\n"
+									"clamp\n"
+									"colored\n"
+									"}\n"
+									"}\n"
+									"";
+	const char		  effect[]	  = "effect effects/q3convert/jkx_bowcaster_impact\n"
+									"{\n"
+									"size 64\n"
+									"spawner \"impact\"\n"
+									"{\n"
+									"count 1,1\n"
+									"sprite\n"
+									"{\n"
+									"duration 0.2,0.2\n"
+									"blend add\n"
+									"material \"jkx/bowcaster/flare\"\n"
+									"start { size { point 14,14 } fade { point 1 } tint { point 0.2,0.8,0.1 } }\n"
+									"end { size { point 28,28 } fade { point 0 } }\n"
+									"}\n"
+									"}\n"
+									"}\n"
+									"";
+	const idStr		  textPaths[] = { soundPath, materialPath, effectPath };
+	const char *const texts[]	  = { sounds.c_str( ), materials, effect };
+	for ( int i = 0; success && i < 3; ++i ) {
+		success = PublishGeneratedFile( textPaths[ i ], texts[ i ], strlen( texts[ i ] ) );
+		if ( success ) {
+			owned.Append( textPaths[ i ] );
+		}
+	}
+	// Reproduce the historical feature/jkx native green axial bolt profile.
+	// Charge/cost/spread and the five 0.65-damped ricochets match 1b7f5a605.
+	const char definitions[] = "model jkx_bowcaster_world_model\n"
+							   "{\n"
+							   "mesh models/q3convert/jkx_bowcaster_world.md5mesh\n"
+							   "}\n"
+							   "entityDef jkx_bowcaster_view_style\n"
+							   "{\n"
+							   "\"viewoffset\" \"0 0 0\"\n"
+							   "}\n"
+							   "entityDef jkx_player_kyle_bowcaster\n"
+							   "{\n"
+							   "\"inherit\" \"jkx_player_kyle\"\n"
+							   "\"def_weapon4\" \"weapon_jkx_bowcaster\"\n"
+							   "}\n"
+							   "entityDef weapon_jkx_bowcaster\n"
+							   "{\n"
+							   "\"inherit\" \"weapon_blaster\"\n"
+							   "\"weaponclass\" \"rvWeaponJKXBowcaster\"\n"
+							   "\"model_view\" \"jkx_bowcaster_view_model\"\n"
+							   "\"model_view_strogg\" \"jkx_bowcaster_view_model\"\n"
+							   "\"model_world\" \"jkx_bowcaster_world_model\"\n"
+							   "\"joint_attach\" \"PST_ATTACHER\"\n"
+							   "\"joint_view_barrel\" \"tag_flash\"\n"
+							   "\"joint_view_flash\" \"tag_flash\"\n"
+							   "\"launchFromBarrel\" \"1\"\n"
+							   "\"def_viewStyle\" \"jkx_bowcaster_view_style\"\n"
+							   "\"def_viewStyle1\" \"jkx_bowcaster_view_style\"\n"
+							   "\"clipSize\" \"0\"\n"
+							   "\"ammoType\" \"\"\n"
+							   "\"ammoRequired\" \"0\"\n"
+							   "\"jkx_power_cell_ammo\" \"1\"\n"
+							   "\"zoomFov\" \"-1\"\n"
+							   "\"fireRate\" \"0.75\"\n"
+							   "\"altFireRate\" \"0.4\"\n"
+							   "\"def_projectile\" \"jkx_bowcaster_projectile\"\n"
+							   "\"def_altprojectile\" \"jkx_bowcaster_alt_projectile\"\n"
+							   "\"def_hitscan\" \"\"\n"
+							   "\"def_althitscan\" \"\"\n"
+							   "\"snd_fire\" \"jkx_bowcaster_fire\"\n"
+							   "\"snd_alt_fire\" \"jkx_bowcaster_alt_fire\"\n"
+							   "\"snd_charge\" \"jkx_bowcaster_charge\"\n"
+							   "\"snd_raise\" \"jkx_bowcaster_select\"\n"
+							   "\"inv_icon\" \"textures/q3convert/jkx_bowcaster_icon\"\n"
+							   "\"inv_name\" \"#str_981123\"\n"
+							   "\"flashColor\" \"0.1 0.8 0.1 1\"\n"
+							   "\"flashRadius\" \"100\"\n"
+							   "\"flashTime\" \"0.035\"\n"
+							   "\"jkx_primary_flash_color\" \"0.1 0.8 0.1\"\n"
+							   "\"jkx_alt_flash_color\" \"0.1 0.8 0.1\"\n"
+							   "\"fx_muzzleflash\" \"\"\n"
+							   "\"fx_altmuzzleflash\" \"\"\n"
+							   "\"fx_muzzleflash_world\" \"\"\n"
+							   "\"fx_altmuzzleflash_world\" \"\"\n"
+							   "}\n"
+							   "entityDef jkx_bowcaster_damage\n"
+							   "{\n"
+							   "\"damage\" \"45\"\n"
+							   "\"noDifficultyScale\" \"1\"\n"
+							   "}\n"
+							   "entityDef jkx_bowcaster_projectile\n"
+							   "{\n"
+							   "\"inherit\" \"projectile_blaster\"\n"
+							   "\"spawnclass\" \"idJKXBoltProjectile\"\n"
+							   "\"def_jkx_bolt\" \"jkx_bowcaster_bolt\"\n"
+							   "\"def_damage\" \"jkx_bowcaster_damage\"\n"
+							   "\"def_splash_damage\" \"\"\n"
+							   "\"velocity\" \"1300 0 0\"\n"
+							   "\"gravity\" \"0\"\n"
+							   "\"fuse\" \"10\"\n"
+							   "\"detonate_on_fuse\" \"1\"\n"
+							   "\"detonate_on_world\" \"1\"\n"
+							   "\"detonate_on_actor\" \"1\"\n"
+							   "\"bounce\" \"0\"\n"
+							   "\"bounce_count\" \"0\"\n"
+							   "\"model\" \"\"\n"
+							   "\"model_tracer\" \"\"\n"
+							   "\"fx_fly\" \"\"\n"
+							   "\"snd_fly\" \"\"\n"
+							   "\"snd_tracer\" \"\"\n"
+							   "\"fx_impact\" \"effects/q3convert/jkx_bowcaster_impact.fx\"\n"
+							   "\"snd_explode\" \"jkx_bowcaster_hit_wall\"\n"
+							   "\"mins\" \"-2 -2 -2\"\n"
+							   "\"maxs\" \"2 2 2\"\n"
+							   "\"mtr_light_shader\" \"lights/defaultPointLight\"\n"
+							   "\"light_radius\" \"48\"\n"
+							   "\"light_color\" \"0.1 0.8 0.1\"\n"
+							   "}\n"
+							   "entityDef jkx_bowcaster_alt_projectile\n"
+							   "{\n"
+							   "\"inherit\" \"jkx_bowcaster_projectile\"\n"
+							   "\"jkx_bowcaster_alt\" \"1\"\n"
+							   "\"bounce\" \"0.65\"\n"
+							   "\"bounce_count\" \"5\"\n"
+							   "\"detonate_on_world\" \"0\"\n"
+							   "\"detonate_on_fuse\" \"0\"\n"
+							   "\"snd_ricochet\" \"jkx_bowcaster_ricochet\"\n"
+							   "}\n"
+							   "entityDef jkx_bowcaster_bolt\n"
+							   "{\n"
+							   "\"layers\" \"1\"\n"
+							   "\"layer0_extent\" \"8 -24 3\"\n"
+							   "\"layer0_color\" \"1 1 1 1\"\n"
+							   "\"layer0_material\" \"jkx/bowcaster/line\"\n"
+							   "}\n"
+							   "";
+	if ( success && PublishGeneratedFile( definitionPath, definitions, sizeof( definitions ) - 1 ) ) {
+		common->Printf( "q3Convert: exported optional JK2 player Bowcaster bundle\n" );
+		return;
+	}
+	for ( int i = owned.Num( ) - 1; i >= 0; --i ) {
+		fileSystem->RemoveFileChecked( owned[ i ] );
+	}
+	common->Warning( "q3Convert: player Bowcaster export failed; incomplete owned outputs removed" );
+}
+
 static void ExportJK2PlayerRepeater( const char *base ) {
 	const idStr defPath		  = "def/jkx_player_repeater.def";
 	const idStr soundPath	  = "sound/jkx_player_repeater.sndshd";
@@ -15299,6 +15523,10 @@ void Convert_f( const idCmdArgs &args ) {
 		ExportJK2PlayerFlechette( args.Argv( 2 ) );
 		return;
 	}
+	if ( args.Argc( ) == 3 && idStr::Icmp( args.Argv( 1 ), "jk2-player-bowcaster" ) == 0 ) {
+		ExportJK2PlayerBowcaster( args.Argv( 2 ) );
+		return;
+	}
 	if ( args.Argc( ) == 3 && idStr::Icmp( args.Argv( 1 ), "jk2-player-repeater" ) == 0 ) {
 		ExportJK2PlayerRepeater( args.Argv( 2 ) );
 		return;
@@ -15782,6 +16010,7 @@ void Convert_f( const idCmdArgs &args ) {
 		common->Printf( "q3Convert jk2-player-bryar <retail base directory>\n" );
 		common->Printf( "q3Convert jk2-player-e11 <retail base directory>\n" );
 		common->Printf( "q3Convert jk2-player-baton <retail base directory>\n" );
+		common->Printf( "q3Convert jk2-player-bowcaster <retail base directory>\n" );
 		common->Printf( "q3Convert jk2-player-repeater <retail base directory>\n" );
 		common->Printf( "q3Convert jk2-player-flechette <retail base directory>\n" );
 		common->Printf( "q3Convert jk2-player-rocket <retail base directory>\n" );
