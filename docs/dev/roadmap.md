@@ -1882,8 +1882,8 @@ and a packed source-grid writer remain open.
   350 ms mixer entry offset, cinematic override and restart, and death cue
   retirement. Uninterrupted campaign cue timing and save/load remain open.
   `aa5b0b81a` ports inert placed MD3s and authored solid bounds. Native RBSP
-  fixtures passed. Retail map compilation and NPC routing around the props
-  remain open. The E-11 muzzle fixture passed after `f2e04b258`. Standing
+  fixtures and both retail map compiles passed. NPC routing around the props
+  remains open. The E-11 muzzle fixture passed after `f2e04b258`. Standing
   and crouched shots launched from the animated muzzle and damaged Kyle.
   The crouched shot used firing torso and crouch-idle leg clips together.
   Standing up removed the spine correction.
@@ -1893,9 +1893,13 @@ and a packed source-grid writer remain open.
   and campaign chatter coverage remain open.
   The `976eb771c` rack fixtures passed native BSP tests for stationary
   supplies, no-fill flags and difficulty-specific quantities. Cargo and
-  hidden supply drops landed in `40fc5c74e`. Both still need retail-map
-  qualification. The rack slot positions use the centers of the source
-  jitter ranges. Ammo racks use a native solid hull that can block Use traces.
+  hidden supply drops landed in `40fc5c74e`. A fresh retail conversion
+  compiled both Kejim maps. The offline verifier matched the original BSPs
+  to 67 inert models, 27 racks, 13 cargo props and 83 emitted solid hulls,
+  and verified the emitted drops and native compile artifacts. Live collision,
+  NPC routing and pickups remain open. Rack slots use the centers of the
+  source jitter ranges. Ammo racks use a native solid hull that can block
+  Use traces.
   The `ffd90df7a` `give` fixture passed in Kejim Post. It verified explicit
   health, armor and battery values, health clamping and invalid battery
   input, and selection of the E-11 after `give weaponnum 3`. Ammo reserves and
