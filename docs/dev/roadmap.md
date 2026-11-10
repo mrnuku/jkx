@@ -2644,6 +2644,12 @@ and a packed source-grid writer remain open.
   to 96, and a second use after resetting health left it at 71. The test
   used diagnostic placement at the canister and exit. Multiple-canister
   carryover and uninterrupted retail traversal remain open.
+  A follow-up with the rebuilt Release DLL reinitialized Kyle twice in Base
+  using `playerModel model_player_marine`. Before each reinitialization the
+  probe set health to 69. Both restores returned him to 71 health and 37
+  armor. The carried canister healed him to 96 once. After the probe reset
+  health to 71, a second use left it there. This checks the item count across
+  repeated restores. The probe did not measure level-trigger dispatch.
   The converter also maps the pod encounter's `target_delay` (Base source
   38) to a native relay from `podenemies` to `trig_field2`. A Release fixture
   using the retail entity record confirmed a four-second activation delay
