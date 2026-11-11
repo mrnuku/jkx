@@ -114,6 +114,25 @@ class ArchiveTests(unittest.TestCase):
         self.assertEqual(self.library(self.path, patch), self.library(self.path, patch))
         self.assertEqual(self.library(self.path, patch, work=result["references"]-1, passed=False)["error"], 6)
 
+    def test_model_shader_exact_then_extensionless_before_implicit_image(self):
+        base = b"models/test/panel {{map models/test/lights.tga}}"
+        exact = b"models/test/panel.tga {{map models/test/explicit.tga}}"
+        off = b"models/test/nolights {{map models/test/lights.tga}}"
+        self.write_zip([("shaders/items.shader", base + b"\n" + exact + b"\n" + off),
+                        ("models/test/implicit.jpg", b"source image remains an implicit candidate")])
+        selected = self.library(self.path, name="MODELS\\TEST\\PANEL.TGA", mode="model")
+        self.assertEqual(selected["sha256"], hashlib.sha256(exact).hexdigest())
+        self.assertEqual(selected["matches"], 1)
+        for suffix in (".tga", ".jpg", ".png"):
+            with self.subTest(suffix=suffix):
+                fallback = self.library(self.path, name="models/test/nolights" + suffix, mode="model")
+                self.assertEqual(fallback["sha256"], hashlib.sha256(off).hexdigest())
+                self.assertEqual(fallback["matches"], 1)
+        self.assertEqual(self.library(self.path, name="models/test/nolights.tga")["matches"], 0)
+        self.assertEqual(self.library(self.path, name="models/test/implicit.jpg", mode="model")["matches"], 0)
+        self.assertEqual(self.library(self.path, name="models/test/panel.wav", mode="model")["matches"], 0)
+        self.assertEqual(self.library(self.path, name="../models/test/panel.tga", mode="model")["matches"], 0)
+
     def test_shader_library_failures_and_limits(self):
         self.write_zip([("shaders/a.shader", b"textures/shared {{map textures/a.tga}}")])
         for options, error in (({"memory": 1024}, 4), ({"work": 0}, 6), ({"mode": "cancel"}, 7),

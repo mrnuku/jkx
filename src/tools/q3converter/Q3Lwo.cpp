@@ -11,7 +11,7 @@ struct material_t {
 	int	 shader;
 
 	bool operator<( const material_t &other ) const {
-		const int order = memcmp( name, other.name, sizeof( name ) );
+		const int order = strcmp( name, other.name );
 		return order != 0 ? order > 0 : shader > other.shader;
 	}
 };
@@ -165,7 +165,7 @@ static bool MaterialName( const char *prefix, const char *name, char *out ) {
 }
 
 static int CompareMaterials( const material_t *a, const material_t *b ) {
-	return memcmp( a->name, b->name, sizeof( a->name ) );
+	return strcmp( a->name, b->name );
 }
 
 static uint64_t IndexBytes( uint64_t count ) {
@@ -292,6 +292,38 @@ static bool ContinueWrite( const lwoSettings_t &settings, lwoReport_t &report, l
 	}
 	return true;
 }
+
+static int SortLwoTags( idList<material_t> &tags, idList<int> &shaderTags, int tagCapacity ) {
+	const int tagCount = tags.Num( );
+	// Native heap primitives make the sorting storage explicit and bounded;
+	// no platform qsort scratch allocation or STL comparator is involved.
+	idList<material_t> heap;
+	heap.Resize( tagCapacity );
+	for ( int i = 0; i < tagCount; ++i ) {
+		heap.HeapAdd( tags[ i ] );
+	}
+	for ( int i = 0; i < tagCount; ++i ) {
+		tags[ i ] = heap[ 0 ];
+		heap.HeapPop( );
+	}
+	heap.Clear( );
+	int unique = 0;
+	for ( int i = 0; i < tagCount; ++i ) {
+		const int shader = tags[ i ].shader;
+		if ( unique == 0 || CompareMaterials( &tags[ i ], &tags[ unique - 1 ] ) != 0 ) {
+			tags[ unique++ ] = tags[ i ];
+		}
+		shaderTags[ shader ] = unique - 1;
+	}
+	tags.SetNum( unique, false );
+	return unique;
+}
+
+static bool WritePreparedLwo( const bspView_t *bsp, const idList<surfaceMesh_t> *staticMeshes,
+							  const idList<surface_t> &surfaces, const idList<material_t> &tags,
+							  const idList<int> &shaderTags, uint64_t overhead, uint64_t polygonIndexBytes,
+							  idFile &file, const lwoSettings_t &settings, lwoReport_t &report );
+
 } // namespace
 
 bool WriteLwoModel( const bspView_t &bsp, int modelIndex, idFile &file, const lwoSettings_t &settings,
@@ -378,32 +410,23 @@ bool WriteLwoModel( const bspView_t &bsp, int modelIndex, idFile &file, const lw
 	mesh.Clear( );
 	surfaces.SetNum( count, false );
 	tags.SetNum( tagCount, false );
-	// Native heap primitives make the sorting storage explicit and bounded;
-	// no platform qsort scratch allocation or STL comparator is involved.
-	idList<material_t> heap;
-	heap.Resize( tagCapacity );
-	for ( int i = 0; i < tagCount; ++i ) {
-		heap.HeapAdd( tags[ i ] );
-	}
-	for ( int i = 0; i < tagCount; ++i ) {
-		tags[ i ] = heap[ 0 ];
-		heap.HeapPop( );
-	}
-	heap.Clear( );
-	int unique = 0;
-	for ( int i = 0; i < tagCount; ++i ) {
-		const int shader = tags[ i ].shader;
-		if ( unique == 0 || CompareMaterials( &tags[ i ], &tags[ unique - 1 ] ) != 0 ) {
-			tags[ unique++ ] = tags[ i ];
-		}
-		shaderTags[ shader ] = unique - 1;
-	}
-	tags.SetNum( unique, false );
-	report.materials = unique;
+	report.materials = SortLwoTags( tags, shaderTags, tagCapacity );
 	if ( count == 0 ) {
 		report.error = LWO_BAD_MODEL;
 		return false;
 	}
+	return WritePreparedLwo( &bsp, NULL, surfaces, tags, shaderTags, overhead, polygonIndexBytes, file, settings,
+							 report );
+}
+
+namespace {
+static bool WritePreparedLwo( const bspView_t *bsp, const idList<surfaceMesh_t> *staticMeshes,
+							  const idList<surface_t> &surfaces, const idList<material_t> &tags,
+							  const idList<int> &shaderTags, uint64_t overhead, uint64_t polygonIndexBytes,
+							  idFile &file, const lwoSettings_t &settings, lwoReport_t &report ) {
+	const int	  unique = tags.Num( );
+	const int	  count	 = surfaces.Num( );
+	surfaceMesh_t mesh;
 	uint64_t tagBytes	  = 0;
 	uint64_t surfaceBytes = 0;
 	for ( int i = 0; i < unique; ++i ) {
@@ -444,16 +467,17 @@ bool WriteLwoModel( const bspView_t &bsp, int modelIndex, idFile &file, const lw
 		uint32_t face = 0;
 		for ( int i = 0; i < count; ++i ) {
 			const surface_t &surface = surfaces[ i ];
-			if ( !Decode( bsp, surface.source, overhead, settings, mesh, report ) ) {
+			if ( bsp != NULL && !Decode( *bsp, surface.source, overhead, settings, mesh, report ) ) {
 				report.bytesWritten = out.committed;
 				return false;
 			}
+			const surfaceMesh_t &draw = staticMeshes != NULL ? ( *staticMeshes )[ surface.source ] : mesh;
 			if ( pass < 4 ) {
-				for ( int j = 0; j < mesh.vertices.Num( ); ++j ) {
+				for ( int j = 0; j < draw.vertices.Num( ); ++j ) {
 					if ( !ContinueWrite( settings, report, out, j ) ) {
 						return false;
 					}
-					const meshVertex_t &v = mesh.vertices[ j ];
+					const meshVertex_t &v = draw.vertices[ j ];
 					if ( pass != 0 ) {
 						out.Index( base + j );
 					}
@@ -473,14 +497,14 @@ bool WriteLwoModel( const bspView_t &bsp, int modelIndex, idFile &file, const lw
 					}
 				}
 			} else {
-				for ( int j = 0; j < mesh.indices.Num( ); j += 3 ) {
+				for ( int j = 0; j < draw.indices.Num( ); j += 3 ) {
 					if ( !ContinueWrite( settings, report, out, j ) ) {
 						return false;
 					}
 					if ( pass == 4 ) {
 						out.U16( 3 );
 						for ( int corner = 0; corner < 3; ++corner ) {
-							out.Index( base + mesh.indices[ j + corner ] );
+							out.Index( base + draw.indices[ j + corner ] );
 						}
 					} else {
 						out.Index( face );
@@ -489,7 +513,7 @@ bool WriteLwoModel( const bspView_t &bsp, int modelIndex, idFile &file, const lw
 					++face;
 				}
 			}
-			base += uint32_t( mesh.vertices.Num( ) );
+			base += uint32_t( draw.vertices.Num( ) );
 			if ( !out.ok ) {
 				report.error		= LWO_WRITE_ERROR;
 				report.bytesWritten = out.committed;
@@ -520,4 +544,87 @@ bool WriteLwoModel( const bspView_t &bsp, int modelIndex, idFile &file, const lw
 	report.error		= out.ok ? LWO_OK : LWO_WRITE_ERROR;
 	return out.ok;
 }
+} // namespace
+
+bool WriteLwoStaticMeshes( const idList<surfaceMesh_t> &meshes, idFile &file, const lwoSettings_t &settings,
+						   lwoReport_t &report ) {
+	report			= lwoReport_t( );
+	const int count = meshes.Num( );
+	if ( count < 1 || count > 1024 || settings.spriteMaterials != NULL ||
+		 ( settings.materialNames != NULL && settings.materialNameCount != count ) ||
+		 ( settings.materialNames == NULL && settings.materialNameCount != 0 ) ) {
+		report.error = LWO_BAD_MODEL;
+		return false;
+	}
+	uint64_t memory = sizeof( lwoWriter_t ) + 4096 +
+					  uint64_t( count ) *
+						  ( sizeof( surfaceMesh_t ) + sizeof( surface_t ) + 2 * sizeof( material_t ) + sizeof( int ) );
+	for ( int i = 0; i < count; ++i ) {
+		memory += uint64_t( meshes[ i ].vertices.NumAllocated( ) ) * sizeof( meshVertex_t ) +
+				  uint64_t( meshes[ i ].indices.NumAllocated( ) ) * sizeof( int );
+	}
+	report.peakMemoryBytes = memory;
+	if ( memory > settings.geometry.limits.memoryLimit ) {
+		report.error = LWO_MEMORY_LIMIT;
+		return false;
+	}
+	idList<surface_t>  surfaces;
+	idList<material_t> tags;
+	idList<int>		   shaderTags;
+	surfaces.SetNum( count );
+	tags.SetNum( count );
+	shaderTags.SetNum( count );
+	uint64_t polygonIndexBytes = 0;
+	uint64_t work			   = settings.geometry.limits.maximumReferences;
+	for ( int i = 0; i < count; ++i ) {
+		const surfaceMesh_t &mesh = meshes[ i ];
+		if ( !mesh.valid || !mesh.renderable || mesh.vertices.Num( ) < 1 || mesh.indices.Num( ) < 3 ||
+			 mesh.indices.Num( ) % 3 != 0 ) {
+			report.error = LWO_BAD_MODEL;
+			return false;
+		}
+		const uint64_t references = uint64_t( mesh.vertices.Num( ) ) * 5 + uint64_t( mesh.indices.Num( ) ) * 3;
+		if ( references > work ) {
+			report.error		  = LWO_GEOMETRY_ERROR;
+			report.geometry.error = GEOMETRY_WORK_LIMIT;
+			return false;
+		}
+		work -= references;
+		report.references += references;
+		if ( settings.geometry.limits.cancelled != NULL &&
+			 settings.geometry.limits.cancelled( settings.geometry.limits.context ) ) {
+			report.error		  = LWO_GEOMETRY_ERROR;
+			report.geometry.error = GEOMETRY_CANCELLED;
+			return false;
+		}
+		const char *prefix = settings.materialNames != NULL ? "" : settings.materialPrefix;
+		const char *name   = settings.materialNames != NULL ? settings.materialNames[ i ] : mesh.shader.name;
+		if ( !MaterialName( prefix, name, tags[ i ].name ) ) {
+			report.error = LWO_BAD_MATERIAL;
+			return false;
+		}
+		tags[ i ].shader	   = i;
+		surfaces[ i ].source   = i;
+		surfaces[ i ].shader   = i;
+		surfaces[ i ].vertices = mesh.vertices.Num( );
+		surfaces[ i ].indices  = mesh.indices.Num( );
+		for ( int j = 0; j < mesh.indices.Num( ); ++j ) {
+			const int vertex = mesh.indices[ j ];
+			if ( vertex < 0 || vertex >= mesh.vertices.Num( ) ) {
+				report.error = LWO_BAD_MODEL;
+				return false;
+			}
+			polygonIndexBytes += report.vertices + uint64_t( vertex ) < 0xff00 ? 2 : 4;
+		}
+		report.vertices += uint64_t( mesh.vertices.Num( ) );
+		report.triangles += uint64_t( mesh.indices.Num( ) / 3 );
+		if ( report.vertices > 2000000 || report.triangles > 2000000 ) {
+			report.error = LWO_FORMAT_LIMIT;
+			return false;
+		}
+	}
+	report.materials = SortLwoTags( tags, shaderTags, count );
+	return WritePreparedLwo( NULL, &meshes, surfaces, tags, shaderTags, 0, polygonIndexBytes, file, settings, report );
+}
+
 } // namespace q3converter

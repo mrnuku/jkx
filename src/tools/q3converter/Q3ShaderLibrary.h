@@ -60,6 +60,8 @@ public:
 	// Highest lexical effective file first; within a file, first definition wins.
 	// Enumerate duplicate candidates by passing the previous result as after.
 	int Find( const char *name, int after = -1 ) const;
+	// Model references may carry an image suffix; declared exact names retain priority.
+	int FindModelShader( const char *name ) const;
 	uint64_t MemoryBytes( ) const;
 	const libraryDiagnostic_t &Diagnostic( ) const;
 

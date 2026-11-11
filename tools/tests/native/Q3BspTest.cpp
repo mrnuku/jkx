@@ -4,6 +4,7 @@
 #include "src/tools/q3converter/Q3Geometry.h"
 #include "src/tools/q3converter/Q3TriangleTrace.h"
 #include "src/tools/q3converter/Q3Lwo.h"
+#include "src/tools/q3converter/Q3Md3.h"
 #include "src/tools/q3converter/Q3Map.h"
 #include "src/tools/q3converter/Q3Entities.h"
 #include "src/tools/q3converter/Q3Lights.h"
@@ -1276,6 +1277,130 @@ static void TestCollisionMap( ) {
 		   "Raven surface type mapping or typed-material precedence failed" );
 }
 
+static void TestStaticMd3( ) {
+	unsigned char bytes[ 400 ] = { };
+	memcpy( bytes, "IDP3", 4 );
+	PutInt( bytes + 4, 15 );
+	PutInt( bytes + 76, 1 );
+	PutInt( bytes + 84, 1 );
+	PutInt( bytes + 92, 108 );
+	PutInt( bytes + 96, 164 );
+	PutInt( bytes + 100, 164 );
+	PutInt( bytes + 104, sizeof( bytes ) );
+	unsigned char *surface = bytes + 164;
+	memcpy( surface, "IDP3", 4 );
+	PutInt( surface + 72, 1 );
+	PutInt( surface + 76, 1 );
+	PutInt( surface + 80, 3 );
+	PutInt( surface + 84, 1 );
+	PutInt( surface + 88, 108 );
+	PutInt( surface + 92, 120 );
+	PutInt( surface + 96, 188 );
+	PutInt( surface + 100, 212 );
+	PutInt( surface + 104, 236 );
+	PutInt( surface + 112, 1 );
+	PutInt( surface + 116, 2 );
+	memcpy( surface + 120, "models/test/panel.tga", sizeof( "models/test/panel.tga" ) );
+	PutFloat( surface + 188, 1.25f );
+	PutFloat( surface + 192, -0.75f );
+	surface[ 212 ] = 0xc0;
+	surface[ 213 ] = 0xff; // -1 on X.
+	surface[ 218 ] = 64;   // Approximate +X authored normal.
+	surface[ 220 ] = 64;
+	surface[ 230 ] = 64;
+
+	bspSettings_t		  limits;
+	idList<surfaceMesh_t> meshes;
+	if ( !ReadStaticMd3( bytes, sizeof( bytes ), limits, meshes ) ) {
+		Check( false, "static MD3 fixture failed to decode" );
+		return;
+	}
+	const surfaceMesh_t &mesh = meshes[ 0 ];
+	Check( meshes.Num( ) == 1 && strcmp( mesh.shader.name, "models/test/panel.tga" ) == 0 &&
+			   mesh.vertices[ 0 ].xyz[ 0 ] == -1 && mesh.vertices[ 0 ].normal[ 0 ] > 0.999f &&
+			   mesh.vertices[ 0 ].st[ 0 ] == 1.25f && mesh.vertices[ 0 ].st[ 1 ] == -0.75f && mesh.indices[ 0 ] == 0 &&
+			   mesh.indices[ 1 ] == 1 && mesh.indices[ 2 ] == 2,
+		   "MD3 coordinates, UVs, normal or source winding changed" );
+	lwoSettings_t	  settings;
+	const char *const materialNames[] = { "textures/q3convert/panel" };
+	settings.materialNames			  = materialNames;
+	settings.materialNameCount		  = 1;
+	testFile_t	output;
+	lwoReport_t report;
+	Check( WriteLwoStaticMeshes( meshes, output, settings, report ) && report.vertices == 3 && report.triangles == 1 &&
+			   report.materials == 1,
+		   "MD3 native LWO export failed" );
+	const unsigned char *tags	 = Chunk( output, "TAGS" );
+	const unsigned char *normals = Chunk( output, "VMAP", 2 );
+	const unsigned char *uv		 = Chunk( output, "VMAP" );
+	Check( tags && memcmp( tags, materialNames[ 0 ], strlen( materialNames[ 0 ] ) ) == 0 && normals &&
+			   memcmp( normals, "NORM", 4 ) == 0 && BigFloat( normals + 16 ) > 0.999f && uv &&
+			   BigFloat( uv + 12 ) == 1.25f && BigFloat( uv + 16 ) == 1.75f,
+		   "MD3 native LWO lost material, normal or UV conversion" );
+	testFile_t repeated;
+	Check( WriteLwoStaticMeshes( meshes, repeated, settings, report ) && repeated.bytes.Num( ) == output.bytes.Num( ) &&
+			   memcmp( output.bytes.Ptr( ), repeated.bytes.Ptr( ), output.bytes.Num( ) ) == 0,
+		   "MD3 native LWO export is nondeterministic" );
+	// Several retail MD3 surfaces bind the same native material. Identity
+	// must not depend on bytes beyond the terminating NUL in a tag buffer.
+	idList<surfaceMesh_t> aliases;
+	aliases.SetNum( 5 );
+	for ( int index = 0; index < aliases.Num( ); ++index ) {
+		aliases[ index ] = mesh;
+	}
+	const char *const aliasNames[] = { "textures/q3convert/panel", "textures/q3convert/panel",
+									   "textures/q3convert/panel", "textures/q3convert/panel",
+									   "textures/q3convert/other" };
+	lwoSettings_t	  aliasSettings;
+	aliasSettings.materialNames		= aliasNames;
+	aliasSettings.materialNameCount = 5;
+	testFile_t canonical;
+	Check( WriteLwoStaticMeshes( aliases, canonical, aliasSettings, report ) && report.materials == 2,
+		   "repeated static MD3 surfaces produced duplicate material identities" );
+	const unsigned char *aliasGroups = Chunk( canonical, "PTAG" );
+	Check( aliasGroups != NULL && Big32( aliasGroups - 4 ) == 24, "static MD3 material ownership table lost faces" );
+	if ( aliasGroups != NULL && Big32( aliasGroups - 4 ) == 24 ) {
+		for ( int face = 0; face < 5; ++face ) {
+			const int tag = ( int( aliasGroups[ 6 + face * 4 ] ) << 8 ) | aliasGroups[ 7 + face * 4 ];
+			Check( tag == ( face < 4 ? 1 : 0 ), "deduplication changed static MD3 face material ownership" );
+		}
+	}
+	for ( int round = 0; round < 8; ++round ) {
+		idList<unsigned char> churn;
+		churn.SetNum( 16 * ( 320 + sizeof( int ) ) );
+		for ( int byte = 0; byte < churn.Num( ); ++byte ) {
+			churn[ byte ] = static_cast<unsigned char>( byte * 17 + round * 31 );
+		}
+		churn.Clear( );
+		testFile_t shuffled;
+		Check( WriteLwoStaticMeshes( aliases, shuffled, aliasSettings, report ) && report.materials == 2 &&
+				   shuffled.bytes.Num( ) == canonical.bytes.Num( ) &&
+				   memcmp( shuffled.bytes.Ptr( ), canonical.bytes.Ptr( ), canonical.bytes.Num( ) ) == 0,
+			   "static MD3 material tags depend on prior allocation contents" );
+	}
+	Check( !ReadStaticMd3( bytes, sizeof( bytes ) - 1, limits, meshes ) && meshes.Num( ) == 0,
+		   "MD3 parser exposed truncated geometry" );
+	PutInt( surface + 116, 3 );
+	Check( !ReadStaticMd3( bytes, sizeof( bytes ), limits, meshes ), "MD3 accepted an out-of-range index" );
+	PutInt( surface + 116, 2 );
+	PutInt( surface + 96, 120 );
+	Check( !ReadStaticMd3( bytes, sizeof( bytes ), limits, meshes ), "MD3 accepted overlapping blocks" );
+	PutInt( surface + 96, 188 );
+	PutInt( surface + 188, 0x7fc00000 );
+	Check( !ReadStaticMd3( bytes, sizeof( bytes ), limits, meshes ), "MD3 accepted a nonfinite UV" );
+	PutFloat( surface + 188, 1.25f );
+	limits.maximumReferences = 1;
+	Check( !ReadStaticMd3( bytes, sizeof( bytes ), limits, meshes ), "MD3 ignored work budget" );
+	limits			   = bspSettings_t( );
+	limits.memoryLimit = sizeof( bytes );
+	Check( !ReadStaticMd3( bytes, sizeof( bytes ), limits, meshes ), "MD3 ignored memory budget" );
+	limits			 = bspSettings_t( );
+	int cancelAfter	 = 1;
+	limits.cancelled = Cancel;
+	limits.context	 = &cancelAfter;
+	Check( !ReadStaticMd3( bytes, sizeof( bytes ), limits, meshes ), "MD3 ignored cancellation" );
+}
+
 static void TestLwoExport( ) {
 	fixture_t fixture;
 	PutFloat( fixture.lumps[ LUMP_VERTICES ].Ptr( ) + 80 + 4, 7 );
@@ -2363,6 +2488,7 @@ int main( int argc, char **argv ) {
 	TestSpriteExport( );
 	TestCollisionGeometry( );
 	TestFogVolume( );
+	TestStaticMd3( );
 	TestLwoExport( );
 	TestLwoLargeIndices( );
 	TestLwoMaterialIdentity( );
