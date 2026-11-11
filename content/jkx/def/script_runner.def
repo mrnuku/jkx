@@ -22,19 +22,49 @@ entityDef jkx_relay {
 	"spawnclass" "idTarget_JKXRelay"
 }
 
-entityDef jkx_post_exit {
-	"spawnclass" "idTarget_EndLevel"
-	"jkx_require_compiled_nextmap" "1"
+entityDef jkx_post_hall_trail {
+	"spawnclass" "idTarget_JKXHallTrail"
+	"noclipmodel" "1"
 }
 
-// Outcast landing damage scales a single point by the measured fall severity.
-entityDef damage_jkx_fall {
+entityDef jkx_post_hall_trail_pulse {
+	"spawnclass" "idJKXHallTrailPulse"
+	"noclipmodel" "1"
+}
+
+entityDef jkx_damage_post_hall_trail {
 	"damage" "1"
-	"noArmor" "1"
 	"noDifficultyScale" "1"
 	"noDynamicProtection" "1"
-	"knockback" "0"
-	"push" "0"
+	"scaleEntityDamage" "1"
+}
+
+entityDef jkx_breakable {
+	"spawnclass" "idDamagable"
+}
+
+entityDef jkx_damage_bridge_crate {
+	"damage" "50"
+	"radius" "128"
+	"noDifficultyScale" "1"
+	"noDynamicProtection" "1"
+}
+
+entityDef jkx_damage_crystal_pod {
+	"damage" "50"
+	"radius" "75"
+	"noDifficultyScale" "1"
+	"noDynamicProtection" "1"
+}
+
+entityDef jkx_damage_force_grip {
+	"damage" "1"
+	"noArmor" "1"
+}
+
+entityDef jkx_damage_force_lightning {
+	"damage" "1"
+	"noArmor" "1"
 }
 
 entityDef jkx_damage_tower_crush {
@@ -50,12 +80,22 @@ entityDef jkx_damage_coolant {
 	"noDynamicProtection" "1"
 }
 
-entityDef jkx_damage_crystal_pod {
-	"damage" "50"
-	"radius" "75"
-	"noDifficultyScale" "1"
-	"noDynamicProtection" "1"
+
+entityDef jkx_damage_generator_2 {
+	"inherit" "jkx_damage_coolant"
+	"damage" "2"
 }
+
+entityDef jkx_damage_generator_20 {
+	"inherit" "jkx_damage_coolant"
+	"damage" "20"
+}
+
+entityDef jkx_damage_generator_25 {
+	"inherit" "jkx_damage_coolant"
+	"damage" "25"
+}
+
 
 entityDef jkx_damage_walkway {
 	"inherit" "jkx_damage_coolant"
@@ -63,6 +103,83 @@ entityDef jkx_damage_walkway {
 	"noGod" "1"
 	"noArmor" "1"
 	"knockback" "0"
+}
+
+entityDef jkx_damage_fuel_pulse {
+	"inherit" "jkx_damage_coolant"
+	"damage" "1"
+	"scaleEntityDamage" "1"
+}
+
+entityDef jkx_post_exit {
+	"spawnclass" "idTarget_EndLevel"
+	"jkx_require_compiled_nextmap" "1"
+}
+
+entityDef jkx_tripmine {
+	"spawnclass" "idJKXTripMine"
+	"mins" "-4 -4 -4"
+	"maxs" "4 4 4"
+}
+
+entityDef jkx_tripmine_beam {
+	"spawnclass" "idBeam"
+	"noclipmodel" "1"
+	"jkx_external_beam_target" "1"
+	"width" "2"
+}
+
+entityDef jkx_damage_tripmine {
+	"damage" "90"
+	"radius" "256"
+	"noDifficultyScale" "1"
+	"noDynamicProtection" "1"
+}
+
+entityDef jkx_damage_tripmine_player_shot {
+	"inherit" "jkx_damage_tripmine"
+	"damage" "30"
+	"radius" "85"
+}
+
+entityDef jkx_moving_beam_target {
+	"spawnclass" "idJKXMovingBeamTarget"
+	"noclipmodel" "1"
+	"cinematic" "1"
+}
+
+entityDef jkx_fixed_beam {
+	"spawnclass" "idJKXFixedBeam"
+	"noclipmodel" "1"
+	"jkx_external_beam_target" "1"
+	"width" "0.8"
+	"shader" "jkx/target_beam/red"
+}
+
+entityDef jkx_damage_fixed_beam {
+	"damage" "20"
+	"noDifficultyScale" "1"
+	"noDynamicProtection" "1"
+}
+
+entityDef jkx_cinematic_music {
+	"spawnclass" "idJKXCinematicMusic"
+	"noclipmodel" "1"
+}
+
+entityDef jkx_mouse_spawner {
+	"spawnclass" "idJKXMouseSpawner"
+	"noclipmodel" "1"
+}
+
+// Outcast landing damage scales a single point by the measured fall severity.
+entityDef damage_jkx_fall {
+	"damage" "1"
+	"noArmor" "1"
+	"noDifficultyScale" "1"
+	"noDynamicProtection" "1"
+	"knockback" "0"
+	"push" "0"
 }
 
 entityDef jkx_floor_station {

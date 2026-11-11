@@ -140,6 +140,70 @@ jkx_direct_emplaced_def = custom_target(
   build_by_default: true,
 )
 
+jkx_sentry_def = files('def/sentry.def')
+install_data(jkx_sentry_def, install_dir: jkx_install_dir / 'def')
+jkx_direct_sentry_def = custom_target(
+  'jkx-stage-sentry-def',
+  input: jkx_sentry_def,
+  output: 'stage-jkx-sentry-def.stamp',
+  command: [
+    py, files('../../tools/build/stage_direct_run_game_module.py'),
+    '--source', '@INPUT@',
+    '--destination', meson.project_build_root() / 'jkx' / 'def' / 'sentry.def',
+    '--stamp', '@OUTPUT@',
+  ],
+  build_always_stale: true,
+  build_by_default: true,
+)
+
+jkx_interrogator_def = files('def/jkx_interrogator_runtime.def')
+install_data(jkx_interrogator_def, install_dir: jkx_install_dir / 'def')
+jkx_direct_interrogator_def = custom_target(
+  'jkx-stage-interrogator-def',
+  input: jkx_interrogator_def,
+  output: 'stage-jkx-interrogator-def.stamp',
+  command: [
+    py, files('../../tools/build/stage_direct_run_game_module.py'),
+    '--source', '@INPUT@',
+    '--destination', meson.project_build_root() / 'jkx' / 'def' / 'jkx_interrogator_runtime.def',
+    '--stamp', '@OUTPUT@',
+  ],
+  build_always_stale: true,
+  build_by_default: true,
+)
+
+jkx_gonk_def = files('def/gonk.def')
+install_data(jkx_gonk_def, install_dir: jkx_install_dir / 'def')
+jkx_direct_gonk_def = custom_target(
+  'jkx-stage-gonk-def',
+  input: jkx_gonk_def,
+  output: 'stage-jkx-gonk-def.stamp',
+  command: [
+    py, files('../../tools/build/stage_direct_run_game_module.py'),
+    '--source', '@INPUT@',
+    '--destination', meson.project_build_root() / 'jkx' / 'def' / 'gonk.def',
+    '--stamp', '@OUTPUT@',
+  ],
+  build_always_stale: true,
+  build_by_default: true,
+)
+
+jkx_probe_def = files('def/jkx_probe_runtime.def')
+install_data(jkx_probe_def, install_dir: jkx_install_dir / 'def')
+jkx_direct_probe_def = custom_target(
+  'jkx-stage-probe-def',
+  input: jkx_probe_def,
+  output: 'stage-jkx-probe-def.stamp',
+  command: [
+    py, files('../../tools/build/stage_direct_run_game_module.py'),
+    '--source', '@INPUT@',
+    '--destination', meson.project_build_root() / 'jkx' / 'def' / 'jkx_probe_runtime.def',
+    '--stamp', '@OUTPUT@',
+  ],
+  build_always_stale: true,
+  build_by_default: true,
+)
+
 jkx_objective_strings = files('strings/english_jkx.lang')
 install_data(jkx_objective_strings, install_dir: jkx_install_dir / 'strings')
 jkx_direct_strings = custom_target(
@@ -156,7 +220,55 @@ jkx_direct_strings = custom_target(
   build_by_default: true,
 )
 
-alias_target('jkx-mod', jkx_direct_strings, jkx_runtime_module, jkx_direct_run, jkx_direct_manifest, jkx_direct_runner_def, jkx_direct_jan_def, jkx_direct_emplaced_def)
+jkx_lighting_cfg = files('jkx_lighting.cfg')
+install_data(jkx_lighting_cfg, install_dir: jkx_install_dir)
+jkx_direct_lighting_cfg = custom_target(
+  'jkx-stage-lighting-config',
+  input: jkx_lighting_cfg,
+  output: 'stage-jkx-lighting-config.stamp',
+  command: [
+    py, files('../../tools/build/stage_direct_run_game_module.py'),
+    '--source', '@INPUT@',
+    '--destination', meson.project_build_root() / 'jkx' / 'jkx_lighting.cfg',
+    '--stamp', '@OUTPUT@',
+  ],
+  build_always_stale: true,
+  build_by_default: true,
+)
+
+jkx_force_cfg = files('jkx_force_controls.cfg')
+install_data(jkx_force_cfg, install_dir: jkx_install_dir)
+jkx_direct_force_cfg = custom_target(
+  'jkx-stage-force-config',
+  input: jkx_force_cfg,
+  output: 'stage-jkx-force-config.stamp',
+  command: [
+    py, files('../../tools/build/stage_direct_run_game_module.py'),
+    '--source', '@INPUT@',
+    '--destination', meson.project_build_root() / 'jkx' / 'jkx_force_controls.cfg',
+    '--stamp', '@OUTPUT@',
+  ],
+  build_always_stale: true,
+  build_by_default: true,
+)
+
+jkx_controls_cfg = files('jkx_controls.cfg')
+install_data(jkx_controls_cfg, install_dir: jkx_install_dir)
+jkx_direct_controls_cfg = custom_target(
+  'jkx-stage-controls-config',
+  input: jkx_controls_cfg,
+  output: 'stage-jkx-controls-config.stamp',
+  command: [
+    py, files('../../tools/build/stage_direct_run_game_module.py'),
+    '--source', '@INPUT@',
+    '--destination', meson.project_build_root() / 'jkx' / 'jkx_controls.cfg',
+    '--stamp', '@OUTPUT@',
+  ],
+  build_always_stale: true,
+  build_by_default: true,
+)
+
+alias_target('jkx-mod', jkx_direct_controls_cfg, jkx_direct_force_cfg, jkx_direct_lighting_cfg, jkx_direct_strings, jkx_runtime_module, jkx_direct_run, jkx_direct_manifest, jkx_direct_runner_def, jkx_direct_jan_def, jkx_direct_emplaced_def, jkx_direct_sentry_def, jkx_direct_interrogator_def, jkx_direct_probe_def, jkx_direct_gonk_def)
 
 if not meson.is_cross_build()
   test(
