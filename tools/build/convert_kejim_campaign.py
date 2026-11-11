@@ -6,10 +6,11 @@ import argparse
 import hashlib
 import json
 import os
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 import re
 import subprocess
 import sys
+import tempfile
 from zipfile import ZipFile
 
 
@@ -123,6 +124,9 @@ GROUPED_GRID_LIGHTING = "raycast-grouped-grid"
 GRID_SUFFIXES = (".lightgrid", ".lightgridpack")
 GRID_PROBE_BUDGET = 8192
 PROC_AREA_COUNT = re.compile(r"interAreaPortals\s*\{\s*/\* numAreas = \*/\s*(\d+)")
+ASSET_BUNDLE_VERSION = 1
+ASSET_DIRECTORIES = ("af", "def", "effects", "env", "guis", "lights", "materials", "models",
+                     "scripts", "skins", "sound", "source", "strings", "textures", "video")
 
 
 def require_file(path: Path) -> None:
@@ -133,6 +137,153 @@ def require_file(path: Path) -> None:
 def sha256_file(path: Path) -> str:
     with path.open("rb") as stream:
         return hashlib.file_digest(stream, "sha256").hexdigest()
+
+
+def json_bytes(value: object) -> bytes:
+    return json.dumps(value, sort_keys=True, separators=(",", ":")).encode("utf-8")
+
+
+def archive_inputs(directory: Path, suffix: str, *, verify_members: bool = False) -> list[dict]:
+    paths = sorted((path for path in directory.iterdir() if path.suffix.casefold() == suffix),
+                   key=lambda path: path.name.casefold())
+    if len({path.name.casefold() for path in paths}) != len(paths):
+        raise ValueError(f"Ambiguous archive names in {directory}")
+    result = []
+    for path in paths:
+        require_file(path)
+        stat = path.stat()
+        identity = {"name": path.name, "size": stat.st_size, "mtimeNs": stat.st_mtime_ns}
+        if verify_members:
+            # ZIP member CRCs, sizes and ordering identify the read-only asset
+            # index without scanning the compressed payload on every run.
+            members = hashlib.sha256()
+            with ZipFile(path) as archive:
+                for entry in archive.infolist():
+                    members.update(json_bytes((entry.filename, entry.CRC, entry.file_size,
+                                              entry.compress_size, entry.header_offset)))
+                    members.update(b"\n")
+            identity["indexSha256"] = members.hexdigest()
+        result.append(identity)
+    return result
+
+
+def asset_bundle_inputs(retail: Path, q4: Path, runtime: Path, engine_hash: str) -> dict:
+    staged_defs = {}
+    for path in sorted((runtime / "jkx/def").glob("*.def")):
+        require_file(path)
+        staged_defs[path.name] = sha256_file(path)
+    return {
+        "version": ASSET_BUNDLE_VERSION,
+        "exporterSha256": engine_hash,
+        "retailArchives": archive_inputs(retail, ".pk3", verify_members=True),
+        "q4Archives": archive_inputs(q4 / "q4base", ".pk4"),
+        "engineArchives": archive_inputs(runtime / "baseoq4", ".pk4"),
+        "stagedEntityDefs": staged_defs,
+        "phases": PHASES,
+        "noRetailArgument": sorted(NO_RETAIL_ARGUMENT),
+        "additionalOutputs": ADDITIONAL_OUTPUTS,
+    }
+
+
+def asset_bundle_path(root: Path, game: Path, relative: str) -> Path:
+    parts = PurePosixPath(relative).parts
+    if (len(parts) < 2 or parts[0] not in ASSET_DIRECTORIES or ".." in parts
+            or "\\" in relative or ":" in relative or "/".join(parts) != relative):
+        raise ValueError(f"Invalid campaign asset path: {relative}")
+    path = game.joinpath(*parts)
+    if path.resolve() != path or not path.is_relative_to(root):
+        raise ValueError(f"Redirected campaign asset path: {path}")
+    return path
+
+
+def verify_asset_bundle(bundle: Path, fingerprint: str) -> dict:
+    resolved_root(bundle)
+    receipt = bundle / "bundle.json"
+    require_file(receipt)
+    if receipt.stat().st_size > 4 * 1024 * 1024:
+        raise ValueError(f"Asset bundle receipt exceeds its size limit: {receipt}")
+    manifest = json.loads(receipt.read_text(encoding="utf-8"))
+    if not isinstance(manifest, dict):
+        raise ValueError(f"Invalid campaign asset bundle receipt: {receipt}")
+    files = manifest.get("files")
+    if (manifest.get("version") != ASSET_BUNDLE_VERSION
+            or hashlib.sha256(json_bytes(manifest.get("inputs"))).hexdigest() != fingerprint
+            or not isinstance(files, dict) or not files
+            or len({name.casefold() for name in files}) != len(files)):
+        raise ValueError(f"Invalid campaign asset bundle receipt: {receipt}")
+    for relative, entry in files.items():
+        source = asset_bundle_path(bundle, bundle / "jkx", relative)
+        require_file(source)
+        stat = source.stat()
+        if (not isinstance(entry, dict) or stat.st_size != entry.get("size")
+                or stat.st_mtime_ns != entry.get("mtimeNs") or stat.st_ino != entry.get("inode")
+                or stat.st_dev != entry.get("device")
+                or not re.fullmatch(r"[0-9a-f]{64}", str(entry.get("sha256")))):
+            raise ValueError(f"Campaign asset bundle changed: {source}")
+    return manifest
+
+
+def publish_asset_bundle(game: Path, bundle: Path, inputs: dict) -> dict:
+    resolved_root(bundle.parent)
+    with tempfile.TemporaryDirectory(prefix=f"{bundle.name}.pending-", dir=bundle.parent) as directory:
+        pending = resolved_root(Path(directory))
+        files = {}
+        for subdir in ASSET_DIRECTORIES:
+            for item in sorted((game / subdir).rglob("*")):
+                if item.is_dir() and item.resolve() == item:
+                    continue
+                relative = item.relative_to(game).as_posix()
+                source = asset_bundle_path(game, game, relative)
+                require_file(source)
+                target = asset_bundle_path(pending, pending / "jkx", relative)
+                target.parent.mkdir(parents=True, exist_ok=True)
+                os.link(source, target)
+                stat = target.stat()
+                files[relative] = {"size": stat.st_size, "mtimeNs": stat.st_mtime_ns, "inode": stat.st_ino,
+                                   "device": stat.st_dev,
+                                   "sha256": sha256_file(target)}
+        receipt = {"version": ASSET_BUNDLE_VERSION, "inputs": inputs, "files": files}
+        with (pending / "bundle.json").open("xb") as stream:
+            stream.write(json_bytes(receipt) + b"\n")
+        verify_asset_bundle(pending, bundle.name)
+        pending.rename(bundle)
+        return receipt
+
+
+def use_asset_bundle(bundle: Path, game: Path, manifest: dict) -> None:
+    for relative in manifest["files"]:
+        source = asset_bundle_path(bundle, bundle / "jkx", relative)
+        target = asset_bundle_path(game, game, relative)
+        target.parent.mkdir(parents=True, exist_ok=True)
+        os.link(source, target)
+
+
+def verify_asset_links(game: Path, manifest: dict) -> None:
+    for relative, entry in manifest["files"].items():
+        target = asset_bundle_path(game, game, relative)
+        require_file(target)
+        stat = target.stat()
+        if stat.st_dev != entry["device"] or stat.st_ino != entry["inode"]:
+            raise ValueError(f"Published campaign asset no longer links to its bundle: {target}")
+
+
+def prepare_assets(run, game: Path, retail: Path, q4: Path, runtime: Path, engine_hash: str, cache: Path) -> dict:
+    inputs = asset_bundle_inputs(retail, q4, runtime, engine_hash)
+    fingerprint = hashlib.sha256(json_bytes(inputs)).hexdigest()
+    bundle = cache / fingerprint
+    if bundle.exists() or bundle.is_symlink():
+        manifest = verify_asset_bundle(bundle, fingerprint)
+        use_asset_bundle(bundle, game, manifest)
+        print(f"Reused Kejim assets from {bundle}", flush=True)
+    else:
+        export_assets(run, game, retail)
+        if asset_bundle_inputs(retail, q4, runtime, engine_hash) != inputs:
+            raise RuntimeError("Kejim asset inputs changed during export")
+        manifest = publish_asset_bundle(game, bundle, inputs)
+        print(f"Published reusable Kejim assets at {bundle}", flush=True)
+    files = manifest["files"]
+    return {"fingerprint": fingerprint, "receiptSha256": sha256_file(bundle / "bundle.json"),
+            "fileCount": len(files), "bytes": sum(entry["size"] for entry in files.values())}
 
 
 def selected_game_module(log: str, runtime: Path) -> Path:
@@ -514,6 +665,11 @@ def main() -> None:
         raise ValueError(f"Unexpected or redirected shared cache: {cache}")
     cache.mkdir(parents=True, exist_ok=True)
     cache = resolved_root(cache)
+    asset_cache = scratch / "jkx/campaign-asset-cache"
+    if asset_cache.resolve() != asset_cache:
+        raise ValueError(f"Unexpected or redirected campaign asset cache: {asset_cache}")
+    asset_cache.mkdir(exist_ok=True)
+    asset_cache = resolved_root(asset_cache)
     runtime = resolved_root(ROOT / "builddir")
     retail = resolved_root(args.retail_base)
     q4 = resolved_root(args.q4_basepath)
@@ -525,7 +681,8 @@ def main() -> None:
     parent = resolved_root(args.output.parent)
     output = parent / args.output.name
     if not output.is_relative_to(scratch) or any(
-            output.is_relative_to(root) or root.is_relative_to(output) for root in (runtime, retail, q4)):
+            output.is_relative_to(root) or root.is_relative_to(output)
+            for root in (runtime, retail, q4, cache, asset_cache)):
         raise ValueError(f"Campaign output must stay in its own ignored workspace profile: {output}")
     pending = output.with_name(output.name + ".pending")
     lock = scratch / "jkx-kejim-campaign.lock"
@@ -553,7 +710,7 @@ def main() -> None:
         engine_hash = sha256_file(client)
         module_hash = sha256_file(module)
         bsps, identity = extract_bsps(retail, sources)
-        export_assets(run, pending / "jkx", retail)
+        asset_bundle = prepare_assets(run, pending / "jkx", retail, q4, runtime, engine_hash, asset_cache)
         grid_bakes = {}
         surface_fits = {}
         for kind in ("base", "post"):
@@ -576,10 +733,14 @@ def main() -> None:
                 output_hashes[relative.as_posix()] = sha256_file(pending / relative)
         if sha256_file(client) != engine_hash or sha256_file(module) != module_hash:
             raise RuntimeError("The staged engine or game module changed during campaign conversion")
+        published_bundle = verify_asset_bundle(asset_cache / asset_bundle["fingerprint"],
+                                              asset_bundle["fingerprint"])
+        verify_asset_links(pending / "jkx", published_bundle)
         manifest = {
             "schemaVersion": 1, "title": "jk2", "campaign": "kejim", "sourceBsp": identity,
             "maps": {kind: f"q3convert/{stem}" for kind, stem in STEMS.items()},
             "compiler": ["dmap", "savePath", "shadowOpt", "1"], "assetPhases": PHASES,
+            "assetBundle": asset_bundle,
             "lighting": args.lighting,
             "engineSha256": engine_hash, "gameModuleSha256": module_hash, "outputSha256": output_hashes,
             "qualification": "Conversion and compilation checks only; full gameplay and dependencies unqualified.",
