@@ -93,6 +93,7 @@ This file describes project goals, rules, and upstream credits for anyone workin
 - Avoid shipping build-only linker artifacts in `.install/`; keep `*.lib` in `builddir/` unless intentionally producing a developer SDK artifact set.
 
 **Stable Test Executable Paths**
+- For visual JKX verification, use an isolated 1920×1080 windowed background run without activating the window or changing display settings. Skip RoQs and in-engine cinematics unless they are the subject of the check. Remove NPCs from the diagnostic session when the check does not need them. Inspect the captures and share the relevant images in the reply. Start an interactive session for the user only when requested.
 - Reuse executable paths across runtime tests so Windows Firewall permissions remain useful. Rebuild and stage in place; do not create a new executable name or launch directory for each task, timestamp, or run.
 - Use `.install/openQ4-client_x64.exe` and `.install/openQ4-ded_x64.exe` for ordinary Windows testing, with the existing mode-specific launch options. Re-stage the current build and matching runtime modules before testing.
 - Isolate each test's writable configuration, saves, logs, and captures under `.tmp/<task>/` using supported filesystem options; test-data isolation must not require copying the executable.
