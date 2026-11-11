@@ -2305,7 +2305,7 @@ bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, cons
 					}
 				}
 				if ( runner.hologram ) {
-					out.Text( "\"\n\"nopush\" \"1" );
+					out.Text( "\"\n\"nopush\" \"1\"\n\"cinematic\" \"1" );
 				}
 			} else if ( runner.slidingDoor ) {
 				out.Text( "\"\n\"jkx_unpadded_travel\" \"1" );
