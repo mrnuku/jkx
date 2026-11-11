@@ -3462,6 +3462,9 @@ void idPlayer::SavePersistantInfo( void ) {
 	if ( IsJK2ForceWorld( ) ) {
 		playerInfo.SetInt( "jkx_force_jump_level", spawnArgs.GetInt( "jkx_force_jump_level" ) );
 		playerInfo.SetInt( "jkx_force_jump_energy", spawnArgs.GetInt( "jkx_force_jump_energy", "100" ) );
+		playerInfo.SetInt( "jkx_ammo_powercell", spawnArgs.GetInt( "jkx_ammo_powercell" ) );
+		playerInfo.SetInt( "jkx_ammo_metal_bolts", spawnArgs.GetInt( "jkx_ammo_metal_bolts" ) );
+		playerInfo.SetInt( "jkx_battery_charge", spawnArgs.GetInt( "jkx_battery_charge", "2500" ) );
 	}
 }
 
@@ -7294,6 +7297,21 @@ void idPlayer::UpdateWeapon( void ) {
 		HideTip();
 	}
 
+	if ( ( usercmd.buttons & BUTTON_USE ) && !g_dragEntity.GetInteger( ) && IsJK2ForceWorld( ) &&
+		 !gameLocal.inCinematic && !GuiActive( ) && privateCameraView == NULL && gameLocal.GetCamera( ) == NULL ) {
+		trace_t trace;
+		const idVec3 start = GetEyePosition( );
+		gameLocal.TracePoint( this, trace, start, start + viewAngles.ToForward( ) * 64.0f, MASK_SHOT_BOUNDINGBOX,
+							  this );
+		idEntity *hit = trace.fraction < 1.0f ? gameLocal.entities[ trace.c.entityNum ] : NULL;
+		if ( hit != NULL && hit->spawnArgs.GetBool( "jkx_floor_station" ) ) {
+			hit->ProcessEvent( &EV_Activate, this );
+			if ( ( oldButtons & BUTTON_USE ) == 0 ) {
+				return;
+			}
+		}
+	}
+
 	// Make sure the weapon is in a settled state before preventing thinking due
 	// to drag entity.  This way things like hitting reload, zoom, etc, wont crash
 	if ( g_dragEntity.GetInteger() ) {
@@ -11107,6 +11125,7 @@ void idPlayer::Think( void ) {
 		weapon->SetPushVelocity( physicsObj.GetPushedLinearVelocity() );
 	}
 
+	ApplyJKXSecurityCameraInput( );
 	EvaluateControls();
 
 
@@ -11538,6 +11557,7 @@ idPlayer::Killed
 ==================
 */
 void idPlayer::Killed( idEntity *inflictor, idEntity *attacker, int damage, const idVec3 &dir, int location ) {
+	ClearJKXSecurityCamera( );
 	float delay;
 
 	assert( !gameLocal.isClient );
@@ -12269,6 +12289,9 @@ idPlayer::SetPrivateCameraView
 ====================
 */
 void idPlayer::SetPrivateCameraView( idCamera *camView ) {
+	if ( camView != privateCameraView ) {
+		ClearJKXSecurityCamera( );
+	}
 	privateCameraView = camView;
 	if ( camView ) {
 		StopFiring();
@@ -17117,3 +17140,71 @@ float idPlayer::GetViewHeight(void) {
 	return newEyeOffset;
 }
 // jmarshall end
+
+bool idPlayer::BeginJKXSecurityCamera( idJKXSecurityCamera *camera ) {
+	if ( camera == NULL || !camera->IsAvailable( ) || !IsJK2ForceWorld( ) || health <= 0 || spectating || noclip ||
+		 gameLocal.inCinematic || gameLocal.GetCamera( ) != NULL || IsInVehicle( ) ||
+		 ( privateCameraView != NULL && !privateCameraView->IsType( idJKXSecurityCamera::Type ) ) ) {
+		return false;
+	}
+	if ( camera == privateCameraView ) {
+		return true;
+	}
+	if ( privateCameraView == NULL ) {
+		spawnArgs.SetVector( "jkx_security_return_angles",
+							 idVec3( viewAngles.pitch, viewAngles.yaw, viewAngles.roll ) );
+	}
+	spawnArgs.SetBool( "jkx_security_use_held", ( usercmd.buttons & BUTTON_USE ) != 0 );
+	spawnArgs.SetInt( "jkx_security_next_use", gameLocal.time + camera->UseDelay( ) );
+	// Avoid SetPrivateCameraView: its generic path hides the player body.
+	privateCameraView = camera;
+	StopFiring( );
+	physicsObj.SetLinearVelocity( vec3_origin );
+	camera->NotifyView( this, true );
+	return true;
+}
+
+void idPlayer::ClearJKXSecurityCamera( bool notify ) {
+	if ( privateCameraView == NULL || !privateCameraView->IsType( idJKXSecurityCamera::Type ) ) {
+		return;
+	}
+	idJKXSecurityCamera *camera = static_cast<idJKXSecurityCamera *>( privateCameraView );
+	privateCameraView			= NULL;
+	const idVec3 restore		= spawnArgs.GetVector( "jkx_security_return_angles" );
+	SetViewAngles( idAngles( restore.x, restore.y, restore.z ) );
+	spawnArgs.SetInt( "jkx_security_exit_until", gameLocal.time + 500 );
+	if ( notify ) {
+		camera->NotifyView( this, false );
+	}
+}
+
+void idPlayer::ApplyJKXSecurityCameraInput( ) {
+	if ( privateCameraView != NULL ) {
+		if ( !privateCameraView->IsType( idJKXSecurityCamera::Type ) ) {
+			return;
+		}
+		idJKXSecurityCamera *camera		= static_cast<idJKXSecurityCamera *>( privateCameraView );
+		const bool			 useHeld	= ( usercmd.buttons & BUTTON_USE ) != 0;
+		const bool			 usePressed = useHeld && !spawnArgs.GetBool( "jkx_security_use_held" );
+		spawnArgs.SetBool( "jkx_security_use_held", useHeld );
+		if ( !camera->IsAvailable( ) || health <= 0 || spectating || noclip || gameLocal.inCinematic ||
+			 gameLocal.GetCamera( ) != NULL || usercmd.forwardmove != 0 || usercmd.rightmove != 0 ||
+			 usercmd.upmove != 0 || ( usercmd.buttons & BUTTON_ZOOM ) != 0 ) {
+			ClearJKXSecurityCamera( );
+		} else if ( usePressed && gameLocal.time >= spawnArgs.GetInt( "jkx_security_next_use" ) ) {
+			idJKXSecurityCamera *next = camera->NextCamera( );
+			if ( next == camera ) {
+				spawnArgs.SetInt( "jkx_security_next_use", gameLocal.time + camera->UseDelay( ) );
+			} else if ( next == NULL || !BeginJKXSecurityCamera( next ) ) {
+				ClearJKXSecurityCamera( );
+			}
+		}
+	} else if ( gameLocal.time >= spawnArgs.GetInt( "jkx_security_exit_until" ) ) {
+		return;
+	}
+	usercmd.forwardmove = 0;
+	usercmd.rightmove	= 0;
+	usercmd.upmove		= 0;
+	usercmd.buttons &= BUTTON_MLOOK;
+	oldFlags = usercmd.flags;
+}

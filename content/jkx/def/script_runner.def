@@ -48,3 +48,12 @@ entityDef jkx_damage_walkway {
 	"noArmor" "1"
 	"knockback" "0"
 }
+
+entityDef jkx_floor_station {
+	"spawnclass" "idJKXFloorStation"
+}
+
+entityDef jkx_security_camera {
+	"spawnclass" "idJKXSecurityCamera"
+	"noclipmodel" "1"
+}
