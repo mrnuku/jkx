@@ -5411,6 +5411,53 @@ static void TestIcarusClearAnimationHold( ) {
 		   "ICARUS animation hold reset accepted a negative duration" );
 }
 
+static void TestIcarusCombatPointCondition( ) {
+	unsigned char bytes[ 256 ] = { 73, 66, 73, 0, 195, 245, 200, 63 };
+	int			  offset	   = AddIcarusLoopFixtureBlock( bytes, 8, 26, 2 );
+	offset					   = AddCameraFixtureText( bytes, offset, "SET_USE_CP_NEAREST" );
+	offset					   = AddCameraFixtureText( bytes, offset, "true" );
+	const int condition		   = offset;
+	offset					   = AddIcarusLoopFixtureBlock( bytes, offset, 38, 5 );
+	PutInt( bytes + offset, 36 );
+	PutInt( bytes + offset + 4, 4 );
+	PutFloat( bytes + offset + 8, 36.0f );
+	const int type		 = offset + 20;
+	offset				 = AddIcarusLoopFixtureNumber( bytes, offset + 12, 6.0f );
+	offset				 = AddCameraFixtureText( bytes, offset, "SET_USE_CP_NEAREST" );
+	const int comparison = offset;
+	PutInt( bytes + offset, 17 );
+	PutInt( bytes + offset + 4, 4 );
+	offset = AddIcarusLoopFixtureNumber( bytes, offset + 12, 1.0f );
+	offset = AddIcarusLoopFixtureBlock( bytes, offset, 25, 0 );
+	icarusView_t		view;
+	icarusTranslation_t result;
+	const char *const	comparisons[] = { ">", "<", "==", "!=" };
+	for ( int i = 0; i < 4; ++i ) {
+		PutInt( bytes + comparison, 15 + i );
+		testFile_t output;
+		Check( view.Open( bytes, offset ) && WriteIcarusScript( view, "combat_point_query", &output, result ),
+			   "typed combat-point policy GET failed to translate" );
+		output.bytes.Append( 0 );
+		const char *script = reinterpret_cast<const char *>( output.bytes.Ptr( ) );
+		char		expression[ 96 ];
+		snprintf( expression, sizeof( expression ), "owner.getFloatKey( \"jkx_cover_nearest\" ) %s 1",
+				  comparisons[ i ] );
+		Check( strstr( script, "owner.jkxSetActor( \"SET_USE_CP_NEAREST\", 1 )" ) != NULL &&
+				   strstr( script, expression ) != NULL && strstr( script, "jkxTestFloatVar(" ) == NULL,
+			   "actor policy GET must read the same actor field as SET without a map variable" );
+		testFile_t repeat;
+		Check( WriteIcarusScript( view, "combat_point_query", &repeat, result ) &&
+				   repeat.bytes.Num( ) + 1 == output.bytes.Num( ) &&
+				   memcmp( repeat.bytes.Ptr( ), output.bytes.Ptr( ), repeat.bytes.Num( ) ) == 0,
+			   "actor policy condition translation changed between identical inputs" );
+	}
+	PutFloat( bytes + type, 4.0f );
+	testFile_t invalid;
+	Check( view.Open( bytes, offset ) && !WriteIcarusScript( view, "combat_point_query", &invalid, result ) &&
+			   result.opcode == 38 && result.offset == condition,
+		   "actor Boolean policy accepted an unsupported string GET" );
+}
+
 static void TestIcarusLocationCondition( ) {
 	unsigned char bytes[ 192 ] = { 73, 66, 73, 0, 195, 245, 200, 63 };
 	int			  offset	   = AddIcarusLoopFixtureBlock( bytes, 8, 38, 5 );
@@ -7119,6 +7166,7 @@ int main( int argc, char **argv ) {
 	TestIcarusPresentationInsert( );
 	TestIcarusWalkwaySafetyInsert( );
 	TestIcarusMusicState( );
+	TestIcarusCombatPointCondition( );
 	TestIcarusLocationCondition( );
 	TestIcarusTaggedOrigin( );
 	TestIcarusClearAnimationHold( );
