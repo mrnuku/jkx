@@ -313,8 +313,9 @@ static bool ExportSkyMaterial( assetSet_t &assets, const shaderView_t &source, c
 		}
 	}
 	if ( success ) {
-		declManager->RegisterDeclFolder( "materials/q3convert", ".mtr", DECL_MATERIAL );
-		const idMaterial *native = declManager->FindMaterial( nativeName, false );
+		const idMaterial *native = DeclManager_RegisterFile( paths[ 8 ], DECL_MATERIAL )
+									   ? declManager->FindMaterial( nativeName, false )
+									   : NULL;
 		success = native != NULL && !native->TestMaterialFlag( MF_DEFAULTED ) && native->TestMaterialFlag( MF_SKY ) &&
 				  native->Coverage( ) == MC_OPAQUE && native->GetNumStages( ) == 1 &&
 				  idStr::Icmp( native->GetFileName( ), paths[ 8 ] ) == 0;
@@ -336,6 +337,64 @@ static bool ExportSkyMaterial( assetSet_t &assets, const shaderView_t &source, c
 					"lights generated)\n",
 					nativeName.c_str( ), edge );
 	return true;
+}
+
+static const uint64_t MAX_ROQ_BYTES = 32u * 1024u * 1024u;
+
+struct roqInfo_t {
+	unsigned int width		 = 0;
+	unsigned int height		 = 0;
+	unsigned int rate		 = 0;
+	int			 frames		 = 0;
+	int			 audioChunks = 0;
+	int			 offset		 = 0;
+};
+
+static unsigned int RoqU16( const unsigned char *bytes ) {
+	return unsigned( bytes[ 0 ] ) | unsigned( bytes[ 1 ] ) << 8;
+}
+
+static bool InspectRoq( const idList<unsigned char> &bytes, roqInfo_t &info, uint64_t &work ) {
+	info = roqInfo_t( );
+	if ( bytes.Num( ) < 8 || uint64_t( bytes.Num( ) ) > MAX_ROQ_BYTES ) {
+		return false;
+	}
+	const unsigned char *data = bytes.Ptr( );
+	info.rate				  = RoqU16( data + 6 );
+	if ( RoqU16( data ) != 0x1084 || RoqU16( data + 2 ) != 0xffff || RoqU16( data + 4 ) != 0xffff || info.rate == 0 ||
+		 info.rate > 120 ) {
+		return false;
+	}
+	info.offset = 8;
+	while ( info.offset < bytes.Num( ) ) {
+		if ( work == 0 || bytes.Num( ) - info.offset < 8 ) {
+			break;
+		}
+		--work;
+		const unsigned char *chunk = data + info.offset;
+		const unsigned int	 kind  = RoqU16( chunk );
+		const unsigned int	 size  = RoqU16( chunk + 2 ) | RoqU16( chunk + 4 ) << 16;
+		if ( size > unsigned( bytes.Num( ) - info.offset - 8 ) || size > 65536 ) {
+			break;
+		}
+		if ( kind == 0x1001 && size == 8 && info.width == 0 ) {
+			info.width	= RoqU16( chunk + 8 );
+			info.height = RoqU16( chunk + 10 );
+			if ( info.width == 0 || info.height == 0 || info.width > 2048 || info.height > 2048 ||
+				 info.width % 16 != 0 || info.height % 16 != 0 || RoqU16( chunk + 12 ) != 8 ||
+				 RoqU16( chunk + 14 ) != 4 || uint64_t( info.width / 16 ) * ( info.height / 16 ) * 20 + 64 > 32768 ) {
+				break;
+			}
+		} else if ( kind == 0x1011 && info.width != 0 && size >= 2 ) {
+			++info.frames;
+		} else if ( ( kind == 0x1020 || kind == 0x1021 ) && size > 0 && ( kind == 0x1020 || size % 2 == 0 ) ) {
+			++info.audioChunks;
+		} else if ( kind != 0x1002 || info.width == 0 || size == 0 || size > 2560 ) {
+			break;
+		}
+		info.offset += 8 + int( size );
+	}
+	return info.offset == bytes.Num( ) && info.frames > 0;
 }
 
 static bool ExportMaterial( assetSet_t &assets, const shaderView_t &source, const idList<unsigned char> &shaderBytes,
@@ -384,6 +443,7 @@ static bool ExportMaterial( assetSet_t &assets, const shaderView_t &source, cons
 		return ExportSkyMaterial( assets, source, shaderBytes, plan, otherHeld, stem, nativeName, owned, remainingWork,
 								  remainingOutput, remainingImageWork, settings );
 	}
+	const bool	   materialVideo = plan.stages.Num( ) == 1 && plan.stages[ 0 ].video;
 	const uint64_t bookkeeping = uint64_t( MaterialImageCount( plan ) ) * 512 + uint64_t( owned.Num( ) );
 	if ( bookkeeping > remainingWork ) {
 		common->Warning( "q3Convert: material dependency bookkeeping exceeds remaining work budget" );
@@ -401,8 +461,10 @@ static bool ExportMaterial( assetSet_t &assets, const shaderView_t &source, cons
 	for ( int i = 0; i < plan.stages.Num( ); ++i ) {
 		for ( int frame = 0; frame < plan.stages[ i ].frameCount; ++frame ) {
 			assetReference_t image;
-			if ( !assets.Image( plan.stages[ i ].FrameImage( frame ), image ) ) {
-				common->Warning( "q3Convert: missing image dependency %s", plan.stages[ i ].FrameImage( frame ) );
+			const char		*dependency = plan.stages[ i ].FrameImage( frame );
+			const bool found = materialVideo ? assets.Find( dependency, image ) : assets.Image( dependency, image );
+			if ( !found ) {
+				common->Warning( "q3Convert: missing %s dependency %s", materialVideo ? "RoQ" : "image", dependency );
 				return false;
 			}
 			int selected = -1;
@@ -416,6 +478,8 @@ static bool ExportMaterial( assetSet_t &assets, const shaderView_t &source, cons
 				selected = images.Append( image );
 				if ( image.builtin ) {
 					paths.Append( "_white" );
+				} else if ( materialVideo ) {
+					paths.Append( idStr( "video/q3convert/material/" ) + stem + ".roq" );
 				} else {
 					idStr output = prefix;
 					output += va( "image_%d", selected );
@@ -461,7 +525,8 @@ static bool ExportMaterial( assetSet_t &assets, const shaderView_t &source, cons
 		if ( images[ i ].builtin ) {
 			continue;
 		}
-		const uint64_t readLimit = remainingOutput < imageLimit ? remainingOutput : imageLimit;
+		const uint64_t dependencyLimit = materialVideo && MAX_ROQ_BYTES < imageLimit ? MAX_ROQ_BYTES : imageLimit;
+		const uint64_t readLimit	   = remainingOutput < dependencyLimit ? remainingOutput : dependencyLimit;
 		if ( !assets.Read( images[ i ], bytes, readLimit ) ) {
 			success = false;
 			break;
@@ -471,6 +536,15 @@ static bool ExportMaterial( assetSet_t &assets, const shaderView_t &source, cons
 			break;
 		}
 		remainingWork -= assets.Diagnostic( ).references;
+		if ( materialVideo ) {
+			roqInfo_t info;
+			if ( !InspectRoq( bytes, info, remainingWork ) || info.audioChunks != 0 || info.width > 512 ||
+				 info.height > 512 ) {
+				common->Warning( "q3Convert: unsupported material RoQ '%s' at byte %d", images[ i ].name, info.offset );
+				success = false;
+				break;
+			}
+		}
 		const idStr pending = paths[ i ] + ".pending";
 		idFileLocal file( fileSystem->OpenFileWrite( pending ) );
 		if ( static_cast<idFile *>( file ) == NULL ) {
@@ -540,8 +614,8 @@ static bool ExportMaterial( assetSet_t &assets, const shaderView_t &source, cons
 		common->Warning( "q3Convert: material output failed; incomplete owned outputs removed" );
 		return false;
 	}
-	declManager->RegisterDeclFolder( "materials/q3convert", ".mtr", DECL_MATERIAL );
-	const idMaterial  *native			= declManager->FindMaterial( nativeName, false );
+	const idMaterial *native =
+		DeclManager_RegisterFile( materialPath, DECL_MATERIAL ) ? declManager->FindMaterial( nativeName, false ) : NULL;
 	const surfTypes_t  surfaceTypes[ SURFACE_TYPE_COUNT ] = { SURFTYPE_NONE,  SURFTYPE_WOOD,   SURFTYPE_METAL,
 															  SURFTYPE_STONE, SURFTYPE_GLASS,  SURFTYPE_LIQUID,
 															  SURFTYPE_FLESH, SURFTYPE_PLASTIC };
@@ -553,6 +627,7 @@ static bool ExportMaterial( assetSet_t &assets, const shaderView_t &source, cons
 	}
 	if ( native == NULL || native->TestMaterialFlag( MF_DEFAULTED ) || native->Coverage( ) != expectedCoverage ||
 		 native->GetSurfaceType( ) != surfaceTypes[ plan.surface.type ] ||
+		 ( materialVideo && native->CinematicLength( ) <= 0 ) ||
 		 idStr::Icmp( native->GetFileName( ), materialPath ) != 0 ) {
 		for ( int i = 0; i < outputs.Num( ); ++i ) {
 			fileSystem->RemoveFileChecked( outputs[ i ] );
@@ -1129,7 +1204,7 @@ static bool ExportMap( const bspView_t &bsp, const unsigned char *sourceBytes, i
 	}
 	if ( success && projectorAreas != NULL ) {
 		idMapFile generated;
-		if ( !generated.Parse( pending[ 1 ], true ) ) {
+		if ( !generated.Parse( pending[ 1 ], true, false, false ) ) {
 			common->Warning( "q3Convert: cannot parse pending native map for area verification: %s",
 							 pending[ 1 ].c_str( ) );
 			success = false;
@@ -1144,6 +1219,12 @@ static bool ExportMap( const bspView_t &bsp, const unsigned char *sourceBytes, i
 		success = fileSystem->PromoteFile( pending[ i ], outputs[ i ] );
 		if ( success ) {
 			++promoted;
+		}
+	}
+	if ( success ) {
+		success = DeclManager_RegisterFile( outputs[ 0 ], DECL_MATERIAL );
+		if ( !success ) {
+			common->Warning( "q3Convert: generated map material file could not be registered" );
 		}
 	}
 	if ( !success ) {
@@ -1168,8 +1249,6 @@ static bool ExportMap( const bspView_t &bsp, const unsigned char *sourceBytes, i
 		}
 		return false;
 	}
-	// Generated files did not exist during startup declaration discovery.
-	declManager->RegisterDeclFolder( "materials/q3convert", ".mtr", DECL_MATERIAL );
 	if ( pointTrim != NULL ) {
 		common->Printf( "q3Convert: trimmed %d point lights with %llu world-brush rays\n", mapReport.trimmedPointLights,
 						static_cast<unsigned long long>( mapReport.pointRays ) );
