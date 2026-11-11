@@ -56,6 +56,12 @@ void idJKXCeilingTurret::Spawn( ) {
 		PostEventMS( &EV_Remove, 0 );
 		return;
 	}
+	const int skill = idMath::ClampInt( 0, 2, g_skill.GetInteger( ) );
+	if ( ( spawnArgs.GetInt( "jkx_spawn_excluded_skills" ) & ( 1 << skill ) ) != 0 ) {
+		spawnArgs.Delete( "jkx_source_targetname" );
+		PostEventMS( &EV_Remove, 0 );
+		return;
+	}
 	radius				   = idMath::ClampFloat( 1.0f, 4096.0f, spawnArgs.GetFloat( "jkx_turret_radius", "512" ) );
 	const int authoredWait = spawnArgs.GetInt( "jkx_turret_wait_ms", "0" );
 	// Match the historical JKX default: one 150 to 205 ms roll per turret.

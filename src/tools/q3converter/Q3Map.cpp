@@ -1243,6 +1243,10 @@ bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, cons
 			out.Scalar( runner.emplacedYaw );
 			out.Text( "\"\n\"jkx_turret_radius\" \"" );
 			out.Scalar( runner.ceilingTurretRadius );
+			if ( runner.excludedSkills != 0 ) {
+				out.Text( "\"\n\"jkx_spawn_excluded_skills\" \"" );
+				out.Integer( runner.excludedSkills );
+			}
 			if ( runner.ceilingTurretNeutral ) {
 				out.Text( "\"\n\"jkx_turret_protected_team\" \"-1" );
 			}

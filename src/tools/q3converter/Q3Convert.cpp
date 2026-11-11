@@ -2224,6 +2224,13 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 	}
 	work -= entities.Diagnostic( ).references;
 	const bool			  firstWalkwayPost = IsKejimPostExit( entities );
+	const entityString_t *baseExitClass	   = entities.Find( 232, "classname" );
+	const entityString_t *baseExitAlias	   = entities.Find( 232, "targetname" );
+	const entityString_t *baseExitMap	   = entities.Find( 232, "mapname" );
+	const bool			  kejimTurretMap =
+		firstWalkwayPost || ( baseExitClass != NULL && entities.Equal( *baseExitClass, "target_level_change" ) &&
+							  baseExitAlias != NULL && entities.Equal( *baseExitAlias, "endlevel" ) &&
+							  baseExitMap != NULL && entities.Equal( *baseExitMap, "artus_mine" ) );
 	idList<unsigned char> bytes;
 	idList<unsigned char> doorSounds;
 	bool				  checkedDoorSounds = false;
@@ -2565,14 +2572,7 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 			guardTarget != NULL && ( baseAmbushCrouched || entities.Equal( *guardTarget, "ambush_st1" ) ||
 									 entities.Equal( *guardTarget, "shoot_glass" ) );
 		const bool cockpitKyle = kyle && npcTarget != NULL && entities.Equal( *npcTarget, "cinematic1_kyle" );
-		const bool dangerTurret2 = index == 1514 || ( index >= 1519 && index <= 1521 );
-		const bool dangerTurret3 = index >= 1528 && index <= 1533;
-		const bool			  securityTurret = index == 301;
-		const bool passageTurret		   = index == 631 || index == 634;
-		const bool			  neutralTurret			  = index == 1511 || index == 1512;
-		const bool			  ceilingTurret =
-			( dangerTurret2 || dangerTurret3 || securityTurret || passageTurret || neutralTurret ) &&
-			classname != NULL && entities.Equal( *classname, "misc_turret" );
+		const bool ceilingTurret = kejimTurretMap && classname != NULL && entities.Equal( *classname, "misc_turret" );
 		const bool emplaced	   = classname != NULL && entities.Equal( *classname, "emplaced_gun" );
 		const entityString_t *keyMessage   = entities.Find( index, "message" );
 		const bool			  carriesKey1  = keyMessage != NULL && entities.Equal( *keyMessage, "key1" );
@@ -2880,36 +2880,31 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 			continue;
 		}
 		if ( ceilingTurret ) {
-			const char			 *alias = neutralTurret ? "" : "turret2";
-			const entityString_t *team	= entities.Find( index, "team" );
-			const bool			  startOff = !neutralTurret && !securityTurret;
-			if ( securityTurret ) {
-				alias = "turret1";
-			}
-			if ( dangerTurret2 ) {
-				alias = "danger_turret_2";
-			}
-			if ( dangerTurret3 ) {
-				alias = "danger_turret_3";
-			}
-			const bool supported =
-				flags == ( startOff ? 1 : 0 ) && count == 1 && runner.wait == 0 && runner.delay == 0 &&
-				strcmp( runner.targetName, alias ) == 0 && runner.scriptTargetName[ 0 ] == '\0' &&
-				callback[ 0 ] == '\0' && entities.Find( index, "origin" ) != NULL &&
+			constexpr int		  turretStartOff = 1;
+			constexpr int		  turretNotEasy	 = 256;
+			const int			  sourceFlags	 = int( flags );
+			const entityString_t *team			 = entities.Find( index, "team" );
+			const bool			  neutralTurret	 = team != NULL && entities.Equal( *team, "neutral" );
+			float				  radius		 = 0;
+			const bool			  supported =
+				( sourceFlags & ~( turretStartOff | turretNotEasy ) ) == 0 && count == 1 && runner.wait == 0 &&
+				runner.delay == 0 && runner.scriptTargetName[ 0 ] == '\0' && callback[ 0 ] == '\0' && hasRunnerOrigin &&
 				entities.Find( index, "target" ) == NULL && entities.Find( index, "target2" ) == NULL &&
-				( neutralTurret ? team != NULL && entities.Equal( *team, "neutral" ) : team == NULL ) &&
+				( team == NULL || neutralTurret || entities.Equal( *team, "enemy" ) ) &&
 				entities.Find( index, "dmg" ) == NULL && entities.Find( index, "health" ) == NULL &&
-				entities.Scalar( index, "angle", runner.emplacedYaw, found ) && found && runner.emplacedYaw >= 0 &&
-				runner.emplacedYaw <= 360 && entities.Scalar( index, "radius", runner.ceilingTurretRadius, found ) &&
-				found && runner.ceilingTurretRadius == ( passageTurret || securityTurret ? 825 : 1024 );
+				entities.Find( index, "splashDamage" ) == NULL && entities.Find( index, "splashRadius" ) == NULL &&
+				entities.Scalar( index, "angle", runner.emplacedYaw, found ) && runner.emplacedYaw >= 0 &&
+				runner.emplacedYaw <= 360 && entities.Scalar( index, "radius", radius, found ) && radius >= 0;
 			if ( !supported || fileSystem->ReadFile( "def/jkx_base_ceiling_turret.def", NULL ) <= 0 ) {
-				common->Warning( "q3Convert: deferred Base ceiling turret %d (source contract or asset bundle)",
+				common->Warning( "q3Convert: deferred Kejim ceiling turret %d (source contract or asset bundle)",
 								 index );
 				continue;
 			}
 			runner.ceilingTurret = true;
-			runner.inactive				= startOff;
+			runner.ceilingTurretRadius	= radius > 0 ? radius : 512;
 			runner.ceilingTurretNeutral = neutralTurret;
+			runner.inactive				= ( sourceFlags & turretStartOff ) != 0;
+			runner.excludedSkills		= ( sourceFlags & turretNotEasy ) != 0 ? 1 : 0;
 			runners.entries.Append( runner );
 			continue;
 		}
