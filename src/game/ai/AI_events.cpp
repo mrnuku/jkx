@@ -1400,13 +1400,9 @@ void idAI::Event_JKXSetActor( const char *field, float value ) {
 				idThread::ReturnInt( 0 );
 				return;
 			}
-			if ( move.fl.crouching != enabled ) {
-				// Keep the standing clip and navigation bounds until crouch clearance is supported.
-				move.fl.crouching = enabled;
-				if ( !aifl.scripted && !aifl.action && !legsAnim.Disabled( ) ) {
-					SetAnimState( ANIMCHANNEL_LEGS, move.fl.moving && CanMove( ) ? "Legs_Move" : "Legs_Idle", 4 );
-				}
-			}
+			// An explicit script command owns the pose independently of a combat point.
+			spawnArgs.Delete( "jkx_cp_crouched" );
+			SetJKXCombatPointCrouch( enabled );
 		} else if ( idStr::Icmp( field, "SET_CHASE_ENEMIES" ) == 0 ) {
 			spawnArgs.SetBool( "jkx_no_enemy_chase", !enabled );
 			if ( !enabled && move.moveCommand == MOVE_TO_ENEMY ) {
@@ -1432,6 +1428,7 @@ void idAI::Event_JKXSetActor( const char *field, float value ) {
 		} else if ( idStr::Icmp( field, "SET_NOTARGET" ) == 0 ) {
 			fl.notarget = enabled;
 		} else if ( idStr::Icmp( field, "SET_USE_CP_NEAREST" ) == 0 ) {
+			ReleaseJKXCombatPoint( );
 			spawnArgs.SetBool( "jkx_cover_nearest", enabled );
 			ForceTacticalUpdate( );
 		} else if ( idStr::Icmp( field, "SET_DONT_FLEE" ) == 0 ) {

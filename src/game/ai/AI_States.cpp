@@ -413,7 +413,15 @@ idAI::State_CombatRanged
 Move towards enemy until within firing range then continue to shoot at the enemy
 ================
 */
-stateResult_t idAI::State_CombatRanged ( const stateParms_t& parms ) {	
+stateResult_t idAI::State_CombatRanged ( const stateParms_t& parms ) {
+	if ( spawnArgs.GetBool( "jkx_cover_nearest" ) && UpdateJKXCombatPoint( ) ) {
+		if ( !move.fl.moving && enemy.ent != NULL ) {
+			TurnToward( enemy.lastKnownPosition );
+		}
+		UpdateAction( );
+		return SRESULT_WAIT;
+	}
+
 	enum {
 		STAGE_MOVE,			// Move to an attack position
 		STAGE_ATTACK,		// Perform actions until the enemy is out of range or not visible
@@ -1868,6 +1876,19 @@ bool idAI::UpdateTactical ( int delay ) {
 	if ( IsEnemyVisible() && !enemy.fl.sighted ) {
 		PerformAction ( "Torso_Sight", 4, true );
 		return true;
+	}
+
+	// Authored JK2 combat points are available even on maps without SDK cover features.
+	if ( spawnArgs.GetBool( "jkx_cover_nearest" ) && UpdateJKXCombatPoint( ) ) {
+		if ( combat.tacticalCurrent != AITACTICAL_RANGED ) {
+			combat.tacticalCurrent	  = AITACTICAL_RANGED;
+			combat.tacticalMaskUpdate = 0;
+			combat.tacticalUpdateTime = gameLocal.time;
+			OnTacticalChange( AITACTICAL_RANGED );
+			PostState( "State_CombatRanged" );
+			return true;
+		}
+		return false;
 	}
 
 	// continue with the last updatetactical if we still have bits left to check in our update mask

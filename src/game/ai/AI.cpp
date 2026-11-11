@@ -1582,6 +1582,12 @@ void idAI::UpdateJKXFace( ) {
 
 void idAI::Think( void ) {
 
+	if ( spawnArgs.FindKey( "jkx_cp_point" ) != NULL &&
+		 ( aifl.dead || aifl.scripted || cinematic || IsHidden( ) || leader != NULL || combat.fl.ignoreEnemies ||
+		   spawnArgs.GetBool( "jkx_no_enemy_chase" ) ) ) {
+		ReleaseJKXCombatPoint( );
+	}
+
 	// Status lifetimes continue outside the player's PVS.
 	if ( freezeFactor > 0.0f || IsFrozenSolid() ) {
 		UpdateFreeze();

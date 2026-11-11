@@ -180,6 +180,8 @@ struct mapScriptRunner_t {
 	bool				 actorSpawnPatrol;
 	int					 excludedSkills;
 	int				 actorSpawnParm1;
+	bool				  combatPoint;
+	int					  combatPointFlags;
 	int	  navGoalSize;
 	float navGoalRadius;
 	bool  navGoalSolidOK;
