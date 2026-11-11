@@ -1819,6 +1819,14 @@ static bool FormatCondition( const icarusView_t &script, const icarusInstruction
 			*at = '.';
 		}
 	}
+	// Raven FLOAT GET of this actor field reads the same native policy as SET.
+	// Keep it outside the map's user-defined float-variable namespace.
+	if ( AsciiEqual( args[ 2 ].Text( ), "set_use_cp_nearest" ) ) {
+		const char *const comparisons[] = { ">", "<", "==", "!=" };
+		idStr::snPrintf( line, sizeof( line ), "\tif ( owner.getFloatKey( \"jkx_cover_nearest\" ) %s %s ) {\n",
+						 comparisons[ args[ 3 ].type - 15 ], number );
+		return true;
+	}
 	if ( AsciiEqual( args[ 2 ].Text( ), "set_skill" ) ) {
 		const char *const comparisons[] = { ">", "<", "==", "!=" };
 		idStr::snPrintf( line, sizeof( line ), "\tif ( sys.strToFloat( sys.getcvar( \"g_skill\" ) ) %s %s ) {\n",
