@@ -5162,6 +5162,7 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 			}
 			runner.usableModel	   = glassModel;
 			runner.breakable	   = true;
+			runner.breakableGlass  = true;
 			runner.breakableHealth = tubeGlass ? 0 : 1;
 			runners.entries.Append( runner );
 			++usableCount;
@@ -10225,8 +10226,8 @@ static void ExportJK2Cinematic3Actors( const char *base ) {
 
 // Raven JK2 cgame/cg_players.cpp loads LOWERSOUNDS relative to the
 // actor's source model. The SDK frame commands are numbered from one.
-static bool AppendJK2WalkRunFootsteps( const char *base, const char *actor, const char *cue, const char *walk,
-									   const char *run, idStr &definition ) {
+static bool ReadJK2FootstepFrames( const char *base, const char *actor, const char *cue, const char *const *sourceClips,
+								   int clipCount, idList<int> *frames ) {
 	const idStr			  metadataPath = va( "models/players/%s/animsounds.cfg", actor );
 	const idStr			  samplePrefix = va( "sound/player/footsteps/%s", cue );
 	assetSet_t			  assets;
@@ -10241,18 +10242,15 @@ static bool AppendJK2WalkRunFootsteps( const char *base, const char *actor, cons
 		common->Warning( "q3Convert: cannot read retail movement cues for '%s'", actor );
 		return false;
 	}
-	const char *const sourceClips[] = { "BOTH_WALK1", "BOTH_RUN1" };
-	const char *const aliases[]		= { "walk", "run" };
-	const char *const nativeClips[] = { walk, run };
-	ravenClip_t		  clips[ 2 ];
-	for ( int i = 0; i < 2; ++i ) {
+	idList<ravenClip_t> clips;
+	clips.SetNum( clipCount );
+	for ( int i = 0; i < clipCount; ++i ) {
 		if ( !ReadRavenClip( configuration.Ptr( ), configuration.Num( ), sourceClips[ i ], idMath::INT_MAX,
 							 clips[ i ] ) ) {
 			common->Warning( "q3Convert: invalid source movement clip '%s' for '%s'", sourceClips[ i ], actor );
 			return false;
 		}
 	}
-	idList<int> frames[ 2 ];
 	metadata.Append( 0 );
 	idLexer lexer;
 	lexer.SetFlags( LEXFL_ALLOWPATHNAMES | LEXFL_NOERRORS | LEXFL_NOWARNINGS | LEXFL_NOSTRINGCONCAT );
@@ -10281,8 +10279,11 @@ static bool AppendJK2WalkRunFootsteps( const char *base, const char *actor, cons
 			closed = true;
 			break;
 		}
-		const int index = token.Icmp( sourceClips[ 0 ] ) == 0 ? 0 : 1;
-		if ( token.Icmp( sourceClips[ index ] ) != 0 ) {
+		int index = 0;
+		while ( index < clipCount && token.Icmp( sourceClips[ index ] ) != 0 ) {
+			++index;
+		}
+		if ( index == clipCount ) {
 			lexer.SkipRestOfLine( );
 			continue;
 		}
@@ -10313,8 +10314,8 @@ static bool AppendJK2WalkRunFootsteps( const char *base, const char *actor, cons
 		lexer.SkipRestOfLine( );
 		char	  *end	 = NULL;
 		const long frame = strtol( offset.c_str( ), &end, 10 );
-		// Retail zero probability means unconditional. These specific NPCs
-		// each use an identical four-variant family for walk and run.
+		// Retail zero probability means unconditional. The converted
+		// movement clips use the same four-variant family for each actor.
 		if ( end == offset.c_str( ) || *end != '\0' || frame < 0 || frame >= clips[ index ].count || first != "1" ||
 			 last != "4" || ( probability != "0" && probability != "100" ) || frames[ index ].Num( ) >= 32 ) {
 			common->Warning( "q3Convert: unsupported retail footstep for '%s' clip '%s'", actor, sourceClips[ index ] );
@@ -10331,19 +10332,33 @@ static bool AppendJK2WalkRunFootsteps( const char *base, const char *actor, cons
 		common->Warning( "q3Convert: unclosed or invalid LOWERSOUNDS in '%s'", metadataPath.c_str( ) );
 		return false;
 	}
-	for ( int i = 0; i < 2; ++i ) {
+	for ( int i = 0; i < clipCount; ++i ) {
 		if ( frames[ i ].Num( ) == 0 ) {
 			common->Warning( "q3Convert: missing retail footsteps for '%s' clip '%s'", actor, sourceClips[ i ] );
 			return false;
 		}
 	}
-	for ( int i = 0; i < 2; ++i ) {
-		definition += va( "anim %s models/q3convert/%s.md5anim\n{\n", aliases[ i ], nativeClips[ i ] );
-		for ( int eventIndex = 0; eventIndex < frames[ i ].Num( ); ++eventIndex ) {
-			definition += va( "frame %d footstep\n", frames[ i ][ eventIndex ] );
-		}
-		definition += "}\n";
+	return true;
+}
+
+static void AppendJK2FootstepAnimation( idStr &definition, const char *alias, const char *path,
+										const idList<int> &frames ) {
+	definition += va( "anim %s %s\n{\n", alias, path );
+	for ( int eventIndex = 0; eventIndex < frames.Num( ); ++eventIndex ) {
+		definition += va( "frame %d footstep\n", frames[ eventIndex ] );
 	}
+	definition += "}\n";
+}
+
+static bool AppendJK2WalkRunFootsteps( const char *base, const char *actor, const char *cue, const char *walk,
+									   const char *run, idStr &definition ) {
+	const char *const sourceClips[] = { "BOTH_WALK1", "BOTH_RUN1" };
+	idList<int>		  frames[ 2 ];
+	if ( !ReadJK2FootstepFrames( base, actor, cue, sourceClips, 2, frames ) ) {
+		return false;
+	}
+	AppendJK2FootstepAnimation( definition, "walk", va( "models/q3convert/%s.md5anim", walk ), frames[ 0 ] );
+	AppendJK2FootstepAnimation( definition, "run", va( "models/q3convert/%s.md5anim", run ), frames[ 1 ] );
 	return true;
 }
 
@@ -10465,7 +10480,7 @@ static void ExportJK2JanLift( const char *base ) {
 	common->Warning( "q3Convert: JK2 Jan lift export failed; incomplete owned outputs removed" );
 }
 
-static void ExportJK2JanArmed( ) {
+static void ExportJK2JanArmed( const char *base ) {
 	const idStr output = "def/jkx_jan_armed.def";
 	if ( fileSystem->ReadFile( "def/jkx_jan_lift.def", NULL ) <= 0 ||
 		 fileSystem->ReadFile( "def/jkx_shuttle_guards.def", NULL ) <= 0 ||
@@ -10477,10 +10492,21 @@ static void ExportJK2JanArmed( ) {
 		common->Warning( "q3Convert: JK2 armed Jan declaration already exists" );
 		return;
 	}
-	const char definition[] = "model jkx_jan_armed_model\n{\ninherit jkx_jan_lift_model\n"
-							  "anim ranged_attack models/q3convert/jkx_stormtrooper_ranged_attack.md5anim\n"
-							  "{\nframe 2 ai_attack e11 rhand\n}\n}\n";
-	if ( !PublishGeneratedFile( output, definition, sizeof( definition ) - 1 ) ) {
+	skeletalAttachment_t hand = { "*r_hand", idStr( ), vec3_origin, ang_zero, true };
+	ExportSkeletal( base, "models/players/jan/model.glm", "models/players/_humanoid/_humanoid.gla", NULL, NULL, NULL,
+					NULL, 0.0f, false, NULL, &hand );
+	if ( hand.joint.Icmp( "rhang_tag_bone" ) != 0 ) {
+		common->Warning( "q3Convert: Jan's retail right-hand weapon tag is missing" );
+		return;
+	}
+	idStr definition = "model jkx_jan_armed_model\n{\ninherit jkx_jan_lift_model\n"
+					   "anim ranged_attack models/q3convert/jkx_stormtrooper_ranged_attack.md5anim\n"
+					   "{\nframe 2 ai_attack e11 rhand\n}\n}\n"
+					   "entityDef jkx_jan_e11_held\n{\n\"inherit\" \"jkx_e11_held\"\n";
+	definition += va( "\"joint\" \"%s\"\n\"joint_local_offset\" \"%.9g %.9g %.9g\"\n\"angles\" \"%.9g %.9g %.9g\"\n}\n",
+					  hand.joint.c_str( ), double( hand.offset.x ), double( hand.offset.y ), double( hand.offset.z ),
+					  double( hand.angles.pitch ), double( hand.angles.yaw ), double( hand.angles.roll ) );
+	if ( !PublishGeneratedFile( output, definition.c_str( ), definition.Length( ) ) ) {
 		common->Warning( "q3Convert: cannot publish the JK2 armed Jan declaration" );
 		return;
 	}
@@ -10790,10 +10816,12 @@ static void ExportJK2ShuttleGuards( const char *base ) {
 	idStr			  definitions = "model jkx_stormtrooper_model\n{\nmesh models/q3convert/jkx_stormtrooper.md5mesh\n"
 									"channel torso ( *lower_lumbar )\nchannel legs ( *jkx_origin -*lower_lumbar )\n";
 	success = success && ExportJK2StormtrooperClips( base, mesh, skeleton, stem, false, owned, definitions );
+	// Raven's default hfov is 90 degrees on each side. The SDK takes the full angle.
 	definitions +=
 		"}\nentityDef jkx_stormtrooper\n{\n\"spawnclass\" \"idAI\"\n\"jkx_voice_profile\" \"stormtrooper\"\n"
 		"\"snd_footstep\" \"jkx_footstep_clank\"\n"
 		"\"model\" \"jkx_stormtrooper_af_model\"\n\"health\" \"30\"\n\"team\" \"1\"\n"
+		"\"fov\" \"180\"\n"
 		"\"use_aas\" \"aas32\"\n\"mins\" \"-16 -16 0\"\n\"maxs\" \"16 16 64\"\n"
 		"\"action_rangedAttack\" \"1\"\n\"action_rangedAttack_anim\" \"ranged_attack\"\n"
 		"\"action_rangedAttack_rate\" \"0.8\"\n\"action_rangedAttack_overrideLegs\" \"0\"\n"
@@ -12275,7 +12303,8 @@ static void ExportJK2Cargo( const char *base ) {
 	static const char text[] =
 		"entityDef jkx_cargo\n{\n\"inherit\" \"jkx_breakable\"\n\"jkx_breakable\" \"1\"\n\"health\" \"25\"\n"
 		"\"damage_filter\" \"jkx_heavy\"\n\"jkx_breakable_splash\" \"jkx_damage_cargo\"\n"
-		"\"snd_jkx_break\" \"sound/q3convert/jkx_cargo_explode\"\n}\n"
+		"\"snd_jkx_break\" \"sound/q3convert/jkx_cargo_explode\"\n"
+		"\"fx_jkx_break\" \"effects/explosions/surface/medium.fx\"\n}\n"
 		"entityDef jkx_damage_cargo\n{\n\"damage\" \"1\"\n\"radius\" \"96\"\n"
 		"\"noDifficultyScale\" \"1\"\n\"noDynamicProtection\" \"1\"\n}\n"
 		"entityDef jkx_cargo_battery\n{\n\"spawnclass\" \"idItem\"\n\"model\" "
@@ -15222,6 +15251,16 @@ static void ExportJK2KylePresentation( const char *base ) {
 		common->Warning( "q3Convert: export jk2-cinematic2-actors before jk2-kyle-presentation" );
 		return;
 	}
+	if ( fileSystem->ReadFile( "sound/q3convert_jkx_footsteps.sndshd", NULL ) <= 0 ) {
+		common->Warning( "q3Convert: export jk2-npc-footsteps before jk2-kyle-presentation" );
+		return;
+	}
+	const char *const stepClips[]	= { "BOTH_WALK1", "BOTH_RUN1", "BOTH_WALKBACK1", "BOTH_RUNBACK1" };
+	const int		  stepClipCount = sizeof( stepClips ) / sizeof( stepClips[ 0 ] );
+	idList<int>		  stepFrames[ stepClipCount ];
+	if ( !ReadJK2FootstepFrames( base, "kyle", "boot", stepClips, stepClipCount, stepFrames ) ) {
+		return;
+	}
 	skeletalAttachment_t hand = { "*r_hand", idStr( ), vec3_origin, ang_zero };
 	ExportSkeletal( base, mesh, skeleton, NULL, NULL, NULL, NULL, 0.0f, false, NULL, &hand );
 	if ( hand.joint.Icmp( "rhang_tag_bone" ) != 0 ) {
@@ -15229,15 +15268,17 @@ static void ExportJK2KylePresentation( const char *base ) {
 		return;
 	}
 	const char *const clips[] = {
-		"BOTH_STAND1",		 "BOTH_RUN1",		   "BOTH_WALKBACK1",	   "BOTH_RUNBACK1",
-		"BOTH_STRAFE_LEFT1", "BOTH_STRAFE_RIGHT1", "BOTH_RUNSTRAFE_LEFT1", "BOTH_RUNSTRAFE_RIGHT1",
-		"BOTH_CROUCH1IDLE",	 "BOTH_CROUCH1WALK",   "BOTH_CROUCH1WALKBACK", "BOTH_INAIR1",
-		"BOTH_INAIRBACK1",	 "TORSO_WEAPONREADY2", "TORSO_WEAPONREADY3",   "BOTH_ATTACK2",
-		"BOTH_ATTACK3",		 "BOTH_DEATH1" };
-	idStr		  definition = va( "model jkx_kyle_gameplay_model\n{\nmesh %s\n"
-								   "channel torso ( *lower_lumbar )\nchannel legs ( *jkx_origin -*lower_lumbar )\n"
-								   "anim idle models/q3convert/jkx_kyle_both_stand1.md5anim\nanim BOTH_WALK1 %s\n",
-								   nativeMesh, walk );
+		"BOTH_STAND1",		   "BOTH_RUN1",			 "BOTH_WALKBACK1",		 "BOTH_RUNBACK1",
+		"BOTH_STRAFE_LEFT1",   "BOTH_STRAFE_RIGHT1", "BOTH_RUNSTRAFE_LEFT1", "BOTH_RUNSTRAFE_RIGHT1",
+		"BOTH_CROUCH1IDLE",	   "BOTH_CROUCH1WALK",	 "BOTH_CROUCH1WALKBACK", "BOTH_INAIR1",
+		"BOTH_INAIRBACK1",	   "TORSO_WEAPONREADY2", "TORSO_WEAPONREADY3",	 "BOTH_ATTACK2",
+		"BOTH_ATTACK3",		   "BOTH_DEATH1",		 "BOTH_GUNSIT1",		 "BOTH_BUTTON_HOLD",
+		"BOTH_BUTTON_RELEASE", "TORSO_WEAPONIDLE2",	 "TORSO_WEAPONIDLE3" };
+	idStr definition = va( "model jkx_kyle_gameplay_model\n{\nmesh %s\n"
+						   "channel torso ( *lower_lumbar )\nchannel legs ( *jkx_origin -*lower_lumbar )\n"
+						   "anim idle models/q3convert/jkx_kyle_both_stand1.md5anim\n",
+						   nativeMesh );
+	AppendJK2FootstepAnimation( definition, stepClips[ 0 ], walk, stepFrames[ 0 ] );
 	idList<idStr> owned;
 	bool		  success = true;
 	for ( const char *clip : clips ) {
@@ -15249,7 +15290,16 @@ static void ExportJK2KylePresentation( const char *base ) {
 			success = false;
 			break;
 		}
-		definition += va( "anim %s models/q3convert/%s.md5anim\n", clip, stem.c_str( ) );
+		const idStr path	 = "models/q3convert/" + stem + ".md5anim";
+		int			stepClip = 1;
+		while ( stepClip < stepClipCount && idStr::Cmp( clip, stepClips[ stepClip ] ) != 0 ) {
+			++stepClip;
+		}
+		if ( stepClip < stepClipCount ) {
+			AppendJK2FootstepAnimation( definition, clip, path, stepFrames[ stepClip ] );
+		} else {
+			definition += va( "anim %s %s\n", clip, path.c_str( ) );
+		}
 	}
 	char handBinding[ 512 ];
 	idStr::snPrintf( handBinding, sizeof( handBinding ),
@@ -15261,7 +15311,7 @@ static void ExportJK2KylePresentation( const char *base ) {
 	definition += handBinding;
 	definition +=
 		"entityDef jkx_player_kyle\n{\n\"inherit_presentation\" \"jkx_kyle_presentation\"\n"
-		"\"inherit\" \"jkx_player_bryar_e11\"\n\"jkx_player_body\" \"1\"\n"
+		"\"inherit\" \"jkx_player_bryar_e11\"\n\"jkx_player_body\" \"1\"\n\"snd_footstep\" \"jkx_footstep_boot\"\n"
 		"\"def_head\" \"\"\n\"override_head\" \"\"\n\"skin\" \"\"\n\"spawn_skin\" \"\"\n"
 		"\"ragdoll\" \"\"\n\"ik_numLegs\" \"0\"\n\"offsetModel\" \"0 0 24\"\n"
 		"\"joint_hips\" \"pelvis\"\n\"joint_chest\" \"thoracic\"\n\"joint_head\" \"cranium\"\n"
@@ -17189,8 +17239,8 @@ void Convert_f( const idCmdArgs &args ) {
 		ExportJK2JanLift( args.Argv( 2 ) );
 		return;
 	}
-	if ( args.Argc( ) == 2 && idStr::Icmp( args.Argv( 1 ), "jk2-jan-armed" ) == 0 ) {
-		ExportJK2JanArmed( );
+	if ( args.Argc( ) == 3 && idStr::Icmp( args.Argv( 1 ), "jk2-jan-armed" ) == 0 ) {
+		ExportJK2JanArmed( args.Argv( 2 ) );
 		return;
 	}
 	if ( args.Argc( ) == 3 && idStr::Icmp( args.Argv( 1 ), "jk2-jan-booth" ) == 0 ) {
@@ -17508,7 +17558,7 @@ void Convert_f( const idCmdArgs &args ) {
 		common->Printf( "q3Convert jk2-post-fuel-jets <retail base directory>\n" );
 		common->Printf( "q3Convert jk2-jan-crouch <retail base directory>\n" );
 		common->Printf( "q3Convert jk2-jan-lift <retail base directory>\n" );
-		common->Printf( "q3Convert jk2-jan-armed\n" );
+		common->Printf( "q3Convert jk2-jan-armed <retail base directory>\n" );
 		common->Printf( "q3Convert jk2-jan-booth <retail base directory>\n" );
 		common->Printf( "q3Convert skeletal-clip <retail base directory> <GLM member> <GLA member> <output stem> <clip "
 						"name> [root units/sec]\n" );

@@ -191,27 +191,27 @@ bool rvWeaponJKXEmplaced::Fire( ) {
 	return true;
 }
 
-bool rvWeaponJKXEmplaced::GetNominalShotRay( idVec3 &muzzle, idVec3 &forward ) const {
-	rvVehicle *gun = parent.GetEntity( );
-	if ( gun == NULL ) {
-		return false;
-	}
+static bool JKXEmplacedMuzzleRay( rvVehicle &gun, int barrel, idVec3 &muzzle, idVec3 &forward ) {
 	const char *const	boneKeys[]	 = { "jkx_muzzle1_bone", "jkx_muzzle2_bone" };
 	const char *const	offsetKeys[] = { "jkx_muzzle1_offset", "jkx_muzzle2_offset" };
 	const char *const	axisKeys[]	 = { "jkx_muzzle1_axis", "jkx_muzzle2_axis" };
-	const int			barrel		 = jointIndex & 1;
-	const jointHandle_t joint = gun->GetAnimator( )->GetJointHandle( gun->spawnArgs.GetString( boneKeys[ barrel ] ) );
+	const jointHandle_t joint = gun.GetAnimator( )->GetJointHandle( gun.spawnArgs.GetString( boneKeys[ barrel ] ) );
 	idVec3				offset;
 	idMat3				tagAxis;
 	idMat3				jointAxis;
-	if ( joint == INVALID_JOINT || !gun->spawnArgs.GetVector( offsetKeys[ barrel ], NULL, offset ) ||
-		 !gun->spawnArgs.GetMatrix( axisKeys[ barrel ], NULL, tagAxis ) ||
-		 !gun->GetJointWorldTransform( joint, gameLocal.time, muzzle, jointAxis ) ) {
+	if ( joint == INVALID_JOINT || !gun.spawnArgs.GetVector( offsetKeys[ barrel ], NULL, offset ) ||
+		 !gun.spawnArgs.GetMatrix( axisKeys[ barrel ], NULL, tagAxis ) ||
+		 !gun.GetJointWorldTransform( joint, gameLocal.time, muzzle, jointAxis ) ) {
 		return false;
 	}
 	muzzle += offset * jointAxis;
 	forward = tagAxis[ 1 ] * jointAxis;
 	return forward.Normalize( ) > 0.001f;
+}
+
+bool rvWeaponJKXEmplaced::GetNominalShotRay( idVec3 &muzzle, idVec3 &forward ) const {
+	rvVehicle *gun = parent.GetEntity( );
+	return gun != NULL && JKXEmplacedMuzzleRay( *gun, jointIndex & 1, muzzle, forward );
 }
 
 CLASS_DECLARATION( rvVehicleStatic, rvJKXEmplaced )
@@ -240,6 +240,16 @@ void rvJKXEmplaced::Spawn( ) {
 		return;
 	}
 	animator.CycleAnim( ANIMCHANNEL_ALL, idle, gameLocal.time, 0 );
+	idVec3 neutralOrigin;
+	idVec3 neutralForward;
+	idMat3 neutralSwivel;
+	if ( !animator.GetJointTransform( seat->mDriverJoint, gameLocal.time, neutralOrigin, neutralSwivel ) ||
+		 !JKXEmplacedMuzzleRay( *this, 0, neutralOrigin, neutralForward ) ) {
+		gameLocal.Error( "JKX: mounted gun '%s' has no converted aim basis", GetName( ) );
+		return;
+	}
+	spawnArgs.SetMatrix( "jkx_emplaced_rest_swivel", neutralSwivel );
+	spawnArgs.SetVector( "jkx_emplaced_rest_forward", neutralForward * GetPhysics( )->GetAxis( ).Transpose( ) );
 	GetPhysics( )->SetClipBox( idBounds( idVec3( -30, -30, -5 ), idVec3( 30, 30, 60 ) ), 1 );
 	GetPhysics( )->SetContents( CONTENTS_BODY | CONTENTS_RENDERMODEL );
 	fl.usable	  = true;
@@ -259,10 +269,21 @@ int rvJKXEmplaced::AddDriver( int position, idActor *driver ) {
 	}
 	const int added = rvVehicleStatic::AddDriver( position, driver );
 	if ( added >= 0 ) {
-		// The SDK binds to the joint and clears local origin. Apply the authored
-		// offset in that joint's coordinates after the binding is installed.
-		driver->GetPhysics( )->SetOrigin( GetPosition( added )->mDriverOffset );
-		static_cast<idPlayer *>( driver )->SetViewAngles( GetPhysics( )->GetAxis( ).ToAngles( ) );
+		const rvVehiclePosition *seat = GetPosition( added );
+		// Raven follows the seat bolt for position and player aim for body yaw.
+		driver->BindToJoint( this, seat->mDriverJoint, false );
+		driver->GetPhysics( )->SetOrigin( seat->mDriverOffset );
+		idAnimator *driverAnimator = driver->GetAnimator( );
+		const int	sit			   = driverAnimator->GetAnim( "BOTH_GUNSIT1" );
+		if ( sit != 0 ) {
+			driverAnimator->ClearAllAnims( gameLocal.time, 0 );
+			driverAnimator->CycleAnim( ANIMCHANNEL_ALL, sit, gameLocal.time, 0 );
+		}
+		idVec3		   muzzle;
+		idVec3		   forward;
+		const idAngles aim = JKXEmplacedMuzzleRay( *this, 0, muzzle, forward ) ? forward.ToAngles( )
+																			   : GetPhysics( )->GetAxis( ).ToAngles( );
+		static_cast<idPlayer *>( driver )->SetViewAngles( aim );
 	}
 	return added;
 }
@@ -270,10 +291,16 @@ int rvJKXEmplaced::AddDriver( int position, idActor *driver ) {
 void rvJKXEmplaced::SetInput( int position, const usercmd_t &cmd, const idAngles &angles ) {
 	const rvVehiclePosition *seat = GetPosition( position );
 	if ( !seat->fl.inputValid || seat->mInputAngles != angles ) {
-		// Keep the pedestal fixed. Turn the converted swivel from its
-		// authored idle pose in model space rather than rotating the base.
-		const idMat3 modelAim = angles.ToMat3( ) * GetPhysics( )->GetAxis( ).Transpose( );
-		animator.SetJointAxis( seat->mDriverJoint, JOINTMOD_WORLD, modelAim );
+		// Raven applies yaw to the chair and pitch to its authored swivel.
+		const idVec3 neutralForward = spawnArgs.GetVector( "jkx_emplaced_rest_forward", "1 0 0" );
+		const float	 neutralYaw		= neutralForward.ToYaw( );
+		const idMat3 chairAxis		= idAngles( 0.0f, angles.yaw - neutralYaw, 0.0f ).ToMat3( );
+		SetAxis( chairAxis );
+		const idMat3 modelAim	   = angles.ToMat3( ) * chairAxis.Transpose( );
+		const idMat3 neutralAim	   = neutralForward.ToMat3( );
+		const idMat3 neutralSwivel = spawnArgs.GetMatrix( "jkx_emplaced_rest_swivel" );
+		animator.SetJointAxis( seat->mDriverJoint, JOINTMOD_WORLD_OVERRIDE,
+							   neutralSwivel * ( neutralAim.Transpose( ) * modelAim ) );
 		animator.ForceUpdate( );
 		UpdateVisuals( );
 	}
@@ -286,8 +313,17 @@ void rvJKXEmplaced::GetEyePosition( int position, idVec3 &origin, idMat3 &axis )
 		rvVehicleStatic::GetEyePosition( position, origin, axis );
 		return;
 	}
-	origin += seat->mDriverOffset * axis + idVec3( 0, 0, 38 );
-	axis = seat->fl.inputValid ? seat->mInputAngles.ToMat3( ) : GetPhysics( )->GetAxis( );
+	origin += seat->mDriverOffset * axis;
+	const idMat3 aim = seat->fl.inputValid ? seat->mInputAngles.ToMat3( ) : GetPhysics( )->GetAxis( );
+	idMat3		 seatTag;
+	if ( spawnArgs.GetMatrix( "jkx_seat_axis", NULL, seatTag ) ) {
+		const idMat3 seatWorld = seatTag * axis;
+		origin -= seatWorld[ 1 ] * 20.0f + seatWorld[ 2 ] * 35.0f;
+	} else {
+		origin -= aim[ 0 ] * 20.0f;
+		origin += aim[ 2 ] * 35.0f;
+	}
+	axis = aim;
 }
 
 bool rvJKXEmplaced::GetNominalShotRay( idVec3 &origin, idVec3 &forward ) {

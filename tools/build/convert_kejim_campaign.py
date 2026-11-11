@@ -109,7 +109,7 @@ PHASES = {
         ("jk2-base-cinematic-crystal", "models/q3convert/jkx_base_desk_crystal.lwo"),
     ),
 }
-NO_RETAIL_ARGUMENT = {"jk2-jan-armed", "jk2-post-booth"}
+NO_RETAIL_ARGUMENT = {"jk2-post-booth"}
 ADDITIONAL_OUTPUTS = {
     "jk2-default-imperial": "models/q3convert/jkx_imperial_pistol_world.md5mesh",
     "jk2-arsenal-pickups": "models/q3convert/jkx_arsenal_rockets.lwo",
@@ -543,7 +543,9 @@ def export_scene(run, profile: Path, retail: Path, kind: str, source: Path, ligh
             raise ValueError("Post scene is missing its verified transition to Base")
         jan = '"classname" "jkx_jan"\n"name" "q3_jan_347"\n"q3_source_entity" "347"\n"jkx_source_targetname" "jan"'
         jan_fields = mapped.partition(jan)[2].split("\n}", 1)[0]
-        if '"def_attach_e11" "jkx_e11_held"' not in jan_fields or '"jkx_weapon_none"' in jan_fields:
+        if ('"def_attach_e11" "jkx_jan_e11_held"' not in jan_fields
+                or '"jkx_blaster_attachment" "jkx_jan_e11_held"' not in jan_fields
+                or '"jkx_weapon_none"' in jan_fields):
             raise ValueError("Post scene is missing its armed gameplay Jan actor")
     if kind == "base" and ('"nextMap" "artus_mine"' not in mapped or '"jkx_campaign_boundary" "1"' not in mapped):
         raise ValueError("Base scene is missing the Artus campaign boundary")

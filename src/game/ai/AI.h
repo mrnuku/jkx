@@ -1227,7 +1227,7 @@ private:
 	bool ReachedJKXNavGoal( const idEntity &goal ) const;
 	bool JKXNavGoalOverlapsAt( const idEntity &goal, const idVec3 &origin ) const;
 	bool JKXNavGoalOverlapDestination( const idEntity &goal, idVec3 &destination, int &destinationArea ) const;
-	bool JKXLiftStepDestination( const idEntity &goal, idVec3 &destination ) const;
+	bool JKXLiftStepDestination( const idEntity &goal, idVec3 &destination, bool continuing ) const;
 	void Event_JKXSetActor( const char *field, float value );
 	void Event_JKXLookTarget( const char *target );
 	void Event_JKXSetEnemy( const char *target );

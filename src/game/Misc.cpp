@@ -656,9 +656,19 @@ void idDamagable::BecomeBroken( idEntity *activator ) {
 		if ( spawnArgs.GetString( "snd_jkx_break" )[ 0 ] != '\0' ) {
 			StartSound( "snd_jkx_break", SND_CHANNEL_ANY, 0, false, NULL );
 		}
+		const idVec3 breakCenter = GetPhysics( )->GetAbsBounds( ).GetCenter( );
+		if ( spawnArgs.GetString( "fx_jkx_break" )[ 0 ] != '\0' ) {
+			idVec3 direction = activator != NULL ? breakCenter - activator->GetPhysics( )->GetOrigin( )
+												 : -GetPhysics( )->GetGravityNormal( );
+			if ( direction.Normalize( ) == 0.0f ) {
+				direction.Set( 0.0f, 0.0f, 1.0f );
+			}
+			gameLocal.PlayEffect( spawnArgs, "fx_jkx_break", breakCenter, direction.ToMat3( ), false, vec3_origin,
+								  true );
+		}
 		fl.takedamage = false;
 		idVec3 splashOrigin				= GetPhysics( )->GetOrigin( );
-		splashOrigin.z					= GetPhysics( )->GetAbsBounds( ).GetCenter( ).z;
+		splashOrigin.z					= breakCenter.z;
 		const idStr				 splash = spawnArgs.GetString( "jkx_breakable_splash" );
 		idEntityPtr<idDamagable> self( this );
 		GetPhysics( )->SetContents( 0 );

@@ -1540,16 +1540,23 @@ bool idAI::JKXNavGoalOverlapDestination( const idEntity &goal, idVec3 &destinati
 	return false;
 }
 
-static bool IsAlignedJKXLift( const idEntity *entity ) {
+static const idDoor *JKXVerticalLift( const idEntity *entity ) {
 	if ( entity == NULL || !entity->IsType( idDoor::Type ) || !entity->spawnArgs.GetBool( "jkx_unpadded_travel" ) ||
 		 entity->spawnArgs.GetFloat( "movedir" ) != -2.0f ) {
-		return false;
+		return NULL;
 	}
-	const idDoor *door = static_cast<const idDoor *>( entity );
-	return door->GetMoverState( ) == MOVER_POS1 || door->GetMoverState( ) == MOVER_POS2;
+	return static_cast<const idDoor *>( entity );
 }
 
-bool idAI::JKXLiftStepDestination( const idEntity &goal, idVec3 &destination ) const {
+static bool IsMovingJKXLift( const idDoor *lift ) {
+	if ( lift == NULL ) {
+		return false;
+	}
+	const moverState_t state = lift->GetMoverState( );
+	return state != MOVER_POS1 && state != MOVER_POS2;
+}
+
+bool idAI::JKXLiftStepDestination( const idEntity &goal, idVec3 &destination, bool continuing ) const {
 	const idVec3 &start	   = physicsObj.GetOrigin( );
 	const idVec3 &marker   = goal.GetPhysics( )->GetOrigin( );
 	const float	  step	   = physicsObj.GetMaxStepHeight( );
@@ -1564,9 +1571,14 @@ bool idAI::JKXLiftStepDestination( const idEntity &goal, idVec3 &destination ) c
 	gameLocal.TracePoint( this, fromFloor, start + rise, start - rise, MASK_MONSTERSOLID, this );
 	gameLocal.TracePoint( this, toFloor, marker + rise, marker - idVec3( 0.0f, 0.0f, 64.0f ), MASK_MONSTERSOLID, this );
 	if ( fromFloor.fraction == 1.0f || toFloor.fraction == 1.0f ||
-		 ( !IsAlignedJKXLift( gameLocal.GetTraceEntity( fromFloor ) ) &&
-		   !IsAlignedJKXLift( gameLocal.GetTraceEntity( toFloor ) ) ) ||
 		 idMath::Fabs( toFloor.endpos.z - fromFloor.endpos.z ) > step ) {
+		return false;
+	}
+	const idDoor *fromLift = JKXVerticalLift( gameLocal.GetTraceEntity( fromFloor ) );
+	const idDoor *toLift   = JKXVerticalLift( gameLocal.GetTraceEntity( toFloor ) );
+	// A crossing can finish on the landing after both traces stop touching the lift.
+	if ( ( !continuing && fromLift == NULL && toLift == NULL ) || IsMovingJKXLift( fromLift ) ||
+		 IsMovingJKXLift( toLift ) ) {
 		return false;
 	}
 	destination = toFloor.endpos;
@@ -1633,7 +1645,7 @@ void idAI::Event_JKXNavGoalStatus( const char *goalName ) {
 		}
 		if ( aifl.scripted && !move.fl.done && move.goalEntity.GetEntity( ) == goal ) {
 			idVec3 destination;
-			if ( move.moveCommand != MOVE_TO_POSITION_DIRECT || JKXLiftStepDestination( *goal, destination ) ) {
+			if ( move.moveCommand != MOVE_TO_POSITION_DIRECT || JKXLiftStepDestination( *goal, destination, true ) ) {
 				idThread::ReturnInt( 0 );
 				return;
 			}
