@@ -296,6 +296,9 @@ def launch_plan(args: argparse.Namespace) -> dict:
     }
     if args.borderless:
         settings["r_borderless"] = 1
+    if args.skip_roqs:
+        settings["com_skipLogoVideos"] = 1
+        settings["com_skipJKXVideos"] = 1
     command = [str(client)]
     for key, value in settings.items():
         command.extend(("+set", key, str(value)))
@@ -350,6 +353,7 @@ def main() -> None:
     display = parser.add_mutually_exclusive_group()
     display.add_argument("--windowed", action="store_true")
     display.add_argument("--borderless", action="store_true", help="use a borderless desktop-sized window")
+    parser.add_argument("--skip-roqs", action="store_true", help="skip video clips and keep in-engine cinematics")
     parser.add_argument("--volume", type=int, default=25, choices=range(101), metavar="0â€“100")
     args = parser.parse_args()
     if args.overwrite_wrappers and args.generate_wrappers is None:
