@@ -1880,9 +1880,9 @@ and a packed source-grid writer remain open.
   of which at least 7 remain. Count each stage once even where it spans several
   source commits.
   This minimum excludes campaign route verification and the prefab scope review.
-  Count delivery commits separately from these acceptance gates. After the native
-  pickup-policy commit, at least six commits are planned in this rebuild pass:
-  converter pickup mapping/assets, campaign asset closure, LWO material identity,
+  Count delivery commits separately from these acceptance gates. After converter
+  pickup mapping/assets, at least five commits are planned in this rebuild pass:
+  campaign asset closure, LWO material identity,
   combat diagnostics, arsenal verification and retail character verification.
   Further source, route and branch-ownership findings can require more commits.
 
@@ -1928,6 +1928,11 @@ and a packed source-grid writer remain open.
   shared ammunition, duplicate/full refusal, difficulty filtering and ammo-only
   isolation. Its native policy fixtures and Release build pass. Converter mapping,
   asset closure and ordinary-touch qualification are delivered separately.
+  The converter now retains the 14 historical source weapon/ammo classes through
+  source-only native aliases, preserving IDs, count, difficulty and activation
+  metadata. A dependency-checked pickup bundle adds the missing item declarations
+  and actual rocket-ammo model/icon. Native writer and malformed-input fixtures
+  pass; campaign dependency insertion and actual-touch checks remain separate.
 
   The DEMP2 fixture passes primary damage and short/full alternate release,
   canonical reserve debits and silence while charging. The Thermal fixture

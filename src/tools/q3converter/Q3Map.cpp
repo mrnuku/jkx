@@ -1,4 +1,5 @@
 #include "Q3Map.h"
+#include "Q3ArsenalPickups.h"
 #include "Q3LightLayout.h"
 #include "Q3Lights.h"
 #include "Q3Surface.h"
@@ -1772,6 +1773,54 @@ bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, cons
 			out.Scalar( runner.actorYaw );
 			out.Text( "\"\n" );
 			out.VectorKey( "origin", runner.origin );
+			if ( !out.Text( "}\n" ) ) {
+				return false;
+			}
+			continue;
+		}
+		if ( runner.arsenalPickupSlot != 0 ) {
+			const jk2ArsenalPickup_t *pickup = JK2ArsenalPickup( runner.arsenalPickupSlot, runner.arsenalAmmoOnly );
+			if ( pickup == NULL || runner.arsenalPickupCount < 0 || runner.arsenalPickupCount > 1000000 ||
+				 runner.arsenalPickupFlags < 0 || runner.arsenalPickupFlags > 65535 ) {
+				report.error = MAP_BAD_INPUT;
+				return false;
+			}
+			out.Text( "{\n\"classname\" \"" );
+			out.Text( pickup->nativeClass );
+			out.Text( "\"\n\"name\" \"q3_arsenal_pickup_" );
+			out.Integer( runner.sourceEntity );
+			out.Text( "\"\n\"q3_source_entity\" \"" );
+			out.Integer( runner.sourceEntity );
+			out.Text( "\"\n\"jkx_source_class\" \"" );
+			out.Text( pickup->sourceClass );
+			out.Text( "\"\n\"jkx_arsenal_slot\" \"" );
+			out.Integer( pickup->slot );
+			out.Text( "\"\n\"jkx_arsenal_ammo_only\" \"" );
+			out.Integer( int( pickup->ammoOnly ) );
+			out.Text( "\"\n\"jkx_spawnflags\" \"" );
+			out.Integer( runner.arsenalPickupFlags );
+			out.Text( "\"\n\"count\" \"" );
+			out.Integer( runner.arsenalPickupCount );
+			out.Text( "\"\n\"angle\" \"" );
+			out.Scalar( runner.actorYaw );
+			out.Text( "\"\n" );
+			out.VectorKey( "origin", runner.origin );
+			if ( runner.targetName[ 0 ] != '\0' ) {
+				out.Text( "\"start_off\" \"1\"\n\"triggerFirst\" \"1\"\n\"jkx_show_on_release\" \"1\"\n"
+						  "\"jkx_source_targetname\" \"" );
+				out.Text( runner.targetName );
+				out.Text( "\"\n" );
+			}
+			if ( runner.scriptTargetName[ 0 ] != '\0' ) {
+				out.Text( "\"jkx_source_script_targetname\" \"" );
+				out.Text( runner.scriptTargetName );
+				out.Text( "\"\n" );
+			}
+			if ( runner.relayTarget[ 0 ] != '\0' ) {
+				out.Text( "\"jkx_pickup_target\" \"" );
+				out.Text( runner.relayTarget );
+				out.Text( "\"\n" );
+			}
 			if ( !out.Text( "}\n" ) ) {
 				return false;
 			}

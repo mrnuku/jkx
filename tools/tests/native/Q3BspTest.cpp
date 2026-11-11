@@ -10,6 +10,7 @@
 #include "src/tools/q3converter/Q3Lwo.h"
 #include "src/tools/q3converter/Q3Md3.h"
 #include "src/tools/q3converter/Q3Map.h"
+#include "src/tools/q3converter/Q3ArsenalPickups.h"
 #include "src/tools/q3converter/Q3Entities.h"
 #include "src/tools/q3converter/Q3Lights.h"
 #include "src/tools/q3converter/Q3Icarus.h"
@@ -6845,6 +6846,104 @@ static int InspectGla( const char *name, const char *meshName = NULL ) {
 	return 0;
 }
 
+static void TestJK2ArsenalPickupMap( ) {
+	fixture_t			  fixture;
+	idList<unsigned char> bytes = fixture.Build( );
+	bspView_t			  bsp;
+	Check( bsp.Open( bytes.Ptr( ), bytes.Num( ) ), "arsenal source pickup fixture rejected" );
+	idList<mapScriptRunner_t> runners;
+	runners.SetNum( 14 );
+	char sourceText[ 2048 ] = "{ \"classname\" \"worldspawn\" }\n";
+	int	 sourceLength		= int( strlen( sourceText ) );
+	int	 at					= 0;
+	for ( int slot = 3; slot <= 12; ++slot ) {
+		for ( int kind = 0; kind < 2; ++kind ) {
+			const jk2ArsenalPickup_t *row = JK2ArsenalPickup( slot, kind != 0 );
+			if ( row == NULL ) {
+				continue;
+			}
+			mapScriptRunner_t &runner = runners[ at ];
+			runner					  = mapScriptRunner_t( );
+			runner.sourceEntity		  = 42 + at;
+			runner.arsenalPickupSlot  = slot;
+			runner.arsenalAmmoOnly	  = kind != 0;
+			runner.arsenalPickupCount = at == 0 ? 0 : 7;
+			runner.arsenalPickupFlags = 256 | 1024;
+			runner.actorYaw			  = 90.0f;
+			runner.origin[ 1 ]		  = float( at * 24 );
+			runner.origin[ 2 ]		  = 8.0f;
+			const int available		  = int( sizeof( sourceText ) ) - sourceLength;
+			const int written =
+				snprintf( sourceText + sourceLength, available, "{ \"classname\" \"%s\" }\n", row->sourceClass );
+			Check( written > 0 && written < available, "arsenal entity fixture exceeded its bounded buffer" );
+			if ( written <= 0 || written >= available ) {
+				return;
+			}
+			sourceLength += written;
+			++at;
+		}
+	}
+	Check( at == 14 && JK2ArsenalPickup( 2, false ) == NULL && JK2ArsenalPickup( 12, true ) == NULL,
+		   "historical source pickup table expanded or omitted a row" );
+	memcpy( runners[ 0 ].targetName, "supply_gate", sizeof( "supply_gate" ) );
+	memcpy( runners[ 0 ].relayTarget, "pickup_feedback", sizeof( "pickup_feedback" ) );
+	idList<unsigned char> entityBytes = EntityFixture( sourceText, sourceLength + 1 );
+	bspView_t			  entityBsp;
+	entityView_t		  entities;
+	Check( entityBsp.Open( entityBytes.Ptr( ), entityBytes.Num( ) ) && entities.Open( entityBsp ) &&
+			   entities.Count( ) == 15,
+		   "arsenal classname fixture rejected" );
+	mapSettings_t settings;
+	settings.jk2Campaign	   = true;
+	settings.scriptRunners	   = runners.Ptr( );
+	settings.scriptRunnerCount = runners.Num( );
+	testFile_t	output;
+	mapReport_t report;
+	Check( WriteCollisionMap( bsp, 0, output, settings, report ), "historical arsenal source pickup export failed" );
+	output.bytes.Append( 0 );
+	const char *text = reinterpret_cast<const char *>( output.bytes.Ptr( ) );
+	for ( int index = 0; index < runners.Num( ); ++index ) {
+		const jk2ArsenalPickup_t *row =
+			JK2ArsenalPickup( runners[ index ].arsenalPickupSlot, runners[ index ].arsenalAmmoOnly );
+		Check( row != NULL, "arsenal emitted an unknown pickup policy" );
+		if ( row == NULL ) {
+			continue;
+		}
+		char expectedClass[ 128 ];
+		char expectedSource[ 128 ];
+		char expectedIdentity[ 64 ];
+		snprintf( expectedClass, sizeof( expectedClass ), "\"classname\" \"%s\"", row->nativeClass );
+		snprintf( expectedSource, sizeof( expectedSource ), "\"jkx_source_class\" \"%s\"", row->sourceClass );
+		snprintf( expectedIdentity, sizeof( expectedIdentity ), "\"q3_source_entity\" \"%d\"", 42 + index );
+		Check( strstr( text, expectedClass ) != NULL && strstr( text, expectedSource ) != NULL &&
+				   strstr( text, expectedIdentity ) != NULL,
+			   "source pickup class, native alias or stable identity lost" );
+		const entityString_t	 *classname = entities.Find( index + 1, "classname" );
+		const jk2ArsenalPickup_t *parsed	= classname != NULL ? JK2ArsenalPickup( entities, *classname ) : NULL;
+		Check( parsed == row, "source classname and native slot table differ" );
+	}
+	Check( strstr( text, "\"count\" \"7\"" ) != NULL && strstr( text, "\"jkx_spawnflags\" \"1280\"" ) != NULL &&
+			   strstr( text, "\"jkx_source_targetname\" \"supply_gate\"" ) != NULL &&
+			   strstr( text, "\"start_off\" \"1\"" ) != NULL &&
+			   strstr( text, "\"jkx_pickup_target\" \"pickup_feedback\"" ) != NULL,
+		   "source count, difficulty, activation or acquisition target lost" );
+	runners[ 0 ].arsenalPickupSlot = 2;
+	testFile_t invalid;
+	Check( !WriteCollisionMap( bsp, 0, invalid, settings, report ) && report.error == MAP_BAD_INPUT,
+		   "invalid native arsenal slot was silently emitted" );
+	runners[ 0 ].arsenalPickupSlot = 12;
+	runners[ 0 ].arsenalAmmoOnly   = true;
+	testFile_t invalidAmmo;
+	Check( !WriteCollisionMap( bsp, 0, invalidAmmo, settings, report ) && report.error == MAP_BAD_INPUT,
+		   "unsupported source ammo-only slot was silently emitted" );
+	runners[ 0 ].arsenalPickupSlot	= 3;
+	runners[ 0 ].arsenalAmmoOnly	= false;
+	runners[ 0 ].arsenalPickupCount = -1;
+	testFile_t invalidCount;
+	Check( !WriteCollisionMap( bsp, 0, invalidCount, settings, report ) && report.error == MAP_BAD_INPUT,
+		   "negative source ammo count was silently emitted" );
+}
+
 static void TestJKXArsenalPickupPolicy( ) {
 	for ( int slot = 3; slot <= 12; ++slot ) {
 		const jkxArsenalPickupPolicy_t *policy = JKX_ArsenalPickupPolicy( slot );
@@ -7009,6 +7108,7 @@ int main( int argc, char **argv ) {
 	TestCargoMap( );
 	TestStructuralMap( );
 	TestJKXArsenalPickupPolicy( );
+	TestJK2ArsenalPickupMap( );
 	TestEntities( );
 	TestSourceGrid( );
 	TestAuthoredLightOverlapVolumes( );
