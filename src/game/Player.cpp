@@ -5164,6 +5164,7 @@ void idPlayer::WeaponFireFeedback( const idDict *weaponDef ) {
 	pfl.weaponFired = true;
 	if ( IsJK2ForceWorld( ) && spawnArgs.GetBool( "jkx_player_body" ) ) {
 		spawnArgs.SetInt( "jkx_body_shot_time", gameLocal.time );
+		spawnArgs.SetInt( "jkx_body_shot_weapon", currentWeapon );
 	}
 
 	// Bias the intent direction more heavily due to firing
@@ -10944,27 +10945,59 @@ void idPlayer::UpdateAnimState( ) {
 		return;
 	}
 	spawnArgs.SetBool( "jkx_body_dead", false );
-	const int	shotTime = spawnArgs.GetInt( "jkx_body_shot_time", "-1000" );
-	const bool	armed	 = weaponEnabled && !hiddenWeapon && weapon && !spawnArgs.GetBool( "jkx_script_unarmed" );
-	const bool	firing	 = armed && gameLocal.time - shotTime < 300;
-	const bool	pistol	 = currentWeapon >= 0 && currentWeapon == SlotForWeapon( "weapon_jkx_bryar" );
-	const bool	blaster	 = currentWeapon >= 0 && currentWeapon == SlotForWeapon( "weapon_jkx_e11" );
-	const char *legs	 = JKXBodyLegClip( );
-	const char *torso	 = legs;
+	const bool armed =
+		currentWeapon >= 0 && weaponEnabled && !hiddenWeapon && weapon && !spawnArgs.GetBool( "jkx_script_unarmed" );
+	const char *held	= armed ? spawnArgs.GetString( va( "def_weapon%d", currentWeapon ) ) : "";
+	const bool	pistol	= idStr::Cmp( held, "weapon_jkx_bryar" ) == 0;
+	const bool	saber	= idStr::Cmp( held, "weapon_jkx_saber" ) == 0;
+	const bool	thermal = idStr::Cmp( held, "weapon_jkx_thermal" ) == 0;
+	const bool	deployable =
+		idStr::Cmp( held, "weapon_jkx_tripmine" ) == 0 || idStr::Cmp( held, "weapon_jkx_detpack" ) == 0;
+	const bool	heavy = idStr::Cmp( held, "weapon_jkx_bowcaster" ) == 0 ||
+						idStr::Cmp( held, "weapon_jkx_repeater" ) == 0 ||
+						idStr::Cmp( held, "weapon_jkx_flechette" ) == 0 || idStr::Cmp( held, "weapon_jkx_rocket" ) == 0;
+	const bool	scoped	 = zoomed && idStr::Cmp( held, "weapon_jkx_disruptor" ) == 0;
+	const char *fireClip = pistol ? "BOTH_ATTACK2" : scoped ? "BOTH_ATTACK4" : "BOTH_ATTACK3";
+	if ( thermal ) {
+		fireClip = "BOTH_THERMAL_THROW";
+	}
+	const int  shotTime		  = spawnArgs.GetInt( "jkx_body_shot_time", "-1" );
+	const int  shotAge		  = gameLocal.time - shotTime;
+	const bool sameWeaponShot = shotTime >= 0 && spawnArgs.GetInt( "jkx_body_shot_weapon", "-1" ) == currentWeapon;
+	const bool firing =
+		armed && !saber && sameWeaponShot && shotAge < animator.AnimLength( animator.GetAnim( fireClip ) );
+	const char *legs  = JKXBodyLegClip( );
+	const char *torso = legs;
 	if ( firing ) {
-		torso = pistol ? "BOTH_ATTACK2" : "BOTH_ATTACK3";
-	} else if ( armed ) {
+		torso = fireClip;
+	} else if ( saber && spawnArgs.GetBool( "jkx_saber_active", "1" ) && physicsObj.HasGroundContacts( ) ) {
+		const int style = cvarSystem->GetCVarInteger( "jkx_saberStyle" );
+		torso			= style == 1 ? "BOTH_SABERFAST_STANCE" : style == 3 ? "BOTH_SABERSLOW_STANCE" : "BOTH_STAND2";
+		if ( idStr::Cmp( legs, "BOTH_STAND1" ) == 0 ) {
+			legs = torso;
+		}
+	} else if ( armed && !saber ) {
 		const bool attackInput = ( usercmd.buttons & ( BUTTON_ATTACK | BUTTON_ZOOM ) ) != 0;
+		const bool busy = attackInput || scoped || physicsObj.IsCrouching( ) || ( sameWeaponShot && shotAge < 3000 );
 		const bool locomotion =
 			!physicsObj.HasGroundContacts( ) ||
 			( !physicsObj.IsCrouching( ) && physicsObj.GetLinearVelocity( ).ToVec2( ).LengthSqr( ) > 25.0f );
-		if ( attackInput || ( !pistol && !blaster ) ) {
-			torso = pistol ? "TORSO_WEAPONREADY2" : "TORSO_WEAPONREADY3";
-		} else if ( !locomotion ) {
-			torso = pistol ? "TORSO_WEAPONIDLE2" : "TORSO_WEAPONIDLE3";
+		if ( thermal && attackInput && weapon->IsReady( ) ) {
+			torso = "BOTH_THERMAL_READY";
+		} else if ( busy || !locomotion || heavy ) {
+			if ( thermal ) {
+				torso = busy ? "TORSO_WEAPONREADY10" : "BOTH_STAND1";
+			} else if ( deployable ) {
+				torso = busy && !locomotion ? "TORSO_WEAPONIDLE3" : legs;
+			} else if ( busy ) {
+				torso = pistol ? "TORSO_WEAPONREADY2" : scoped ? "TORSO_WEAPONREADY4" : "TORSO_WEAPONREADY3";
+			} else {
+				torso = pistol ? "TORSO_WEAPONIDLE2" : "TORSO_WEAPONIDLE3";
+			}
 		}
 	}
 	const char		 *usePose	 = firing ? NULL : UpdateJKXUsePose( );
+	const bool		  thermalReady = idStr::Cmp( torso, "BOTH_THERMAL_READY" ) == 0;
 	const int		  channels[] = { ANIMCHANNEL_LEGS, ANIMCHANNEL_TORSO };
 	const char *const clips[]	 = { legs, torso };
 	for ( int index = 0; index < 2; ++index ) {
@@ -10976,7 +11009,7 @@ void idPlayer::UpdateAnimState( ) {
 		const int  animation = animator.GetAnim( clips[ index ] );
 		const bool newShot	 = torsoChannel && firing && shotTime != spawnArgs.GetInt( "jkx_body_pose_shot", "-1000" );
 		if ( animation != 0 && ( newShot || animator.CurrentAnim( channel )->AnimNum( ) != animation ) ) {
-			if ( torsoChannel && firing ) {
+			if ( torsoChannel && ( firing || thermalReady ) ) {
 				animator.PlayAnim( channel, animation, gameLocal.time, 0 );
 			} else {
 				animator.CycleAnim( channel, animation, gameLocal.time, 100 );
@@ -10984,6 +11017,13 @@ void idPlayer::UpdateAnimState( ) {
 					// The torso can copy the leg clip. Only the legs own its cues.
 					animator.CurrentAnim( channel )->AllowFrameCommands( false );
 				}
+			}
+		} else if ( torsoChannel && thermalReady && animation != 0 ) {
+			const idAnimBlend *pose = animator.CurrentAnim( channel );
+			if ( pose->GetEndTime( ) >= 0 && pose->IsDone( gameLocal.time ) ) {
+				const int		   lastFrame = animator.NumFrames( animation ) - 1;
+				const frameBlend_t held		 = { 0, lastFrame, lastFrame, 1.0f, 0.0f };
+				animator.SetFrame( channel, animation, held );
 			}
 		}
 	}
@@ -11003,9 +11043,10 @@ void idPlayer::AdjustBodyAngles( void ) {
 		idVec3				motionOrigin;
 		idMat3				motionAxis;
 		const char		   *torso = spawnArgs.GetString( "jkx_body_torso" );
-		const bool weaponPose = idStr::Cmp( torso, "TORSO_WEAPONREADY2" ) == 0 ||
-								idStr::Cmp( torso, "TORSO_WEAPONREADY3" ) == 0 ||
-								idStr::Cmp( torso, "BOTH_ATTACK2" ) == 0 || idStr::Cmp( torso, "BOTH_ATTACK3" ) == 0;
+		const bool			weaponPose =
+			idStr::Cmp( torso, "TORSO_WEAPONREADY2" ) == 0 || idStr::Cmp( torso, "TORSO_WEAPONREADY3" ) == 0 ||
+			idStr::Cmp( torso, "TORSO_WEAPONREADY4" ) == 0 || idStr::Cmp( torso, "BOTH_ATTACK2" ) == 0 ||
+			idStr::Cmp( torso, "BOTH_ATTACK3" ) == 0 || idStr::Cmp( torso, "BOTH_ATTACK4" ) == 0;
 		const bool aim = weaponPose && health > 0 && weaponEnabled && !hiddenWeapon && weapon && !IsInVehicle( ) &&
 						 !gameLocal.inCinematic && gameLocal.GetCamera( ) == NULL && privateCameraView == NULL &&
 						 !spawnArgs.GetBool( "jkx_script_unarmed" ) && !torsoAnim.Disabled( ) &&
@@ -18025,8 +18066,14 @@ const char* idPlayer::GetSpawnClassname ( void ) {
 	if ( entityFilter && *entityFilter ) {
 		return world->spawnArgs.GetString( va("player_%s", entityFilter ), world->spawnArgs.GetString( "player", "player_marine" ) );
 	}
-	
-	return world->spawnArgs.GetString( "player", "player_marine" );
+
+	const char *playerClass = world->spawnArgs.GetString( "player", "player_marine" );
+	// This Kyle declaration adds the saber clips to the same body and loadout.
+	if ( IsJK2ForceWorld( ) && idStr::Cmp( playerClass, "jkx_player_kyle" ) == 0 &&
+		 gameLocal.FindEntityDef( "jkx_player_kyle_saber", false ) != NULL ) {
+		return "jkx_player_kyle_saber";
+	}
+	return playerClass;
 }
 
 /*

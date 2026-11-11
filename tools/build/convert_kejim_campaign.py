@@ -64,6 +64,9 @@ PHASES = {
         ("jk2-force-lightning", "materials/q3convert/jkx_force_lightning.mtr"),
     ),
     "arsenal": (
+        ("jk2-saber-directions", "def/jkx_saber_directions.def"),
+        ("jk2-saber-styles", "def/jkx_saber_styles.def"),
+        ("jk2-player-saber", "def/jkx_player_saber.def"),
         ("jk2-player-repeater", "def/jkx_player_repeater.def"),
         ("jk2-player-flechette", "def/jkx_player_flechette.def"),
         ("jk2-player-rocket", "def/jkx_player_rocket.def"),
@@ -112,6 +115,7 @@ PHASES = {
 NO_RETAIL_ARGUMENT = {"jk2-post-booth"}
 ADDITIONAL_OUTPUTS = {
     "jk2-default-imperial": "models/q3convert/jkx_imperial_pistol_world.md5mesh",
+    "jk2-player-saber": "models/q3convert/jkx_saber_hilt.md5mesh",
     "jk2-arsenal-pickups": "models/q3convert/jkx_arsenal_rockets.lwo",
     "jk2-post-core-beam": "textures/q3convert/jkx_core_beam.jpg",
     "jk2-post-fuel-jets": "effects/q3convert/jkx_post_fuel_jet_large.fx",
