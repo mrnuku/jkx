@@ -10,14 +10,15 @@
 #include "src/tools/q3converter/Q3Lwo.h"
 #include "src/tools/q3converter/Q3Md3.h"
 #include "src/tools/q3converter/Q3Map.h"
+#include "src/tools/q3converter/Q3ArsenalPickups.h"
 #include "src/tools/q3converter/Q3Entities.h"
 #include "src/tools/q3converter/Q3Lights.h"
 #include "src/tools/q3converter/Q3Icarus.h"
 #include "src/tools/q3converter/Q3Skeletal.h"
-#include "src/tools/q3converter/Q3Roff.h"
 #include "src/tools/q3converter/Q3Shader.h"
 #include "src/tools/q3converter/Q3Surface.h"
 #include "src/tools/q3converter/RavenFlags.h"
+#include "src/game/JKXArsenalPickupPolicy.h"
 #include <math.h>
 
 using namespace q3converter;
@@ -272,95 +273,6 @@ static void TestTreeAndBudgets( ) {
 	ExpectError( fixture.Build( ), BSP_BAD_TREE, "disconnected node" );
 	PutInt( nodes + 4, int32_t( 0x80000000u ) );
 	ExpectError( fixture.Build( ), BSP_BAD_REFERENCE, "minimum-int child" );
-}
-
-static void TestWorldTriangleOcclusion( ) {
-	fixture_t fixture;
-	PutInt( fixture.lumps[ LUMP_SHADERS ].Ptr( ) + 64, 0 );
-	unsigned char *verts = fixture.lumps[ LUMP_VERTICES ].Ptr( );
-	PutFloat( verts + 8, 20 );
-	PutFloat( verts + 80, 64 );
-	PutFloat( verts + 80 + 8, 20 );
-	PutFloat( verts + 160, 0 );
-	PutFloat( verts + 160 + 4, 64 );
-	PutFloat( verts + 160 + 8, 20 );
-	idList<unsigned char> bytes = fixture.Build( );
-	bspView_t			  bsp;
-	Check( bsp.Open( bytes.Ptr( ), bytes.Num( ) ), "triangle trace source rejected" );
-	geometrySettings_t	 settings;
-	uint64_t			 work		 = settings.limits.maximumReferences;
-	bool				 opaque[ 1 ] = { true };
-	worldTriangleTrace_t trace;
-	Check( trace.Build( bsp, opaque, 1, settings, work ) && trace.TriangleCount( ) == 1 && trace.MemoryBytes( ) > 0,
-		   "opaque model 0 triangle was not indexed" );
-	const double	   start[ 3 ] = { 8, 8, 0 };
-	const double	   end[ 3 ]	  = { 8, 8, 40 };
-	worldTriangleHit_t hit;
-	Check( trace.Trace( start, end, -1, settings.limits, work, hit ) && hit.surface == 0 && hit.fraction == 0.5 &&
-			   hit.normal[ 2 ] == 1,
-		   "opaque triangle did not intercept the ray at its source plane" );
-	Check( trace.Trace( end, start, -1, settings.limits, work, hit ) && hit.surface == 0 && hit.fraction == 0.5 &&
-			   hit.normal[ 2 ] == -1,
-		   "opaque triangle trace was not two-sided" );
-	Check( trace.Trace( start, end, 0, settings.limits, work, hit ) && hit.surface < 0,
-		   "source emitter occluded itself" );
-	bspModel_t world;
-	Check( bsp.ReadModel( 0, world ), "triangle trace world model rejected" );
-	retainedLight_t light;
-	light.origin[ 0 ]		= 8;
-	light.origin[ 1 ]		= 8;
-	light.direction[ 2 ]	= 1;
-	light.targetDistance	= 40;
-	light.targetVector[ 2 ] = 40;
-	light.targetRadius		= 4;
-	light.nativeRadius		= 40;
-	lightProjector_t   spot = SpotlightProjector( light );
-	lightRaySettings_t rays;
-	projectorTrim_t	   trim;
-	Check( TrimProjectorDepth( bsp, world, rays, settings.limits, work, spot, trim, &trace ) && trim.trimmed &&
-			   !trim.tilted && spot.end[ 2 ] == 28,
-		   "opaque triangle supplied no conservative projector cap" );
-	spot = SpotlightProjector( light );
-	Check( TrimProjectorDepth( bsp, world, rays, settings.limits, work, spot, trim, &trace, 0 ) && !trim.trimmed &&
-			   spot.end[ 2 ] == 40,
-		   "emitter triangle incorrectly capped its projector" );
-	idList<staticOccluderTriangle_t> native;
-	const staticOccluderTriangle_t	 prop = { { { 0, 0, 10 }, { 64, 0, 10 }, { 0, 64, 10 } } };
-	native.Append( prop );
-	worldTriangleTrace_t combined;
-	Check( combined.Build( bsp, opaque, 1, settings, work, &native ) && combined.TriangleCount( ) == 2 &&
-			   combined.Trace( start, end, 0, settings.limits, work, hit ) &&
-			   hit.surface == bsp.RecordCount( LUMP_SURFACES ) && hit.fraction == 0.25,
-		   "static native triangle did not take precedence or was filtered by BSP self-ignore" );
-	Check( combined.Trace( end, start, -1, settings.limits, work, hit ) && hit.surface == 0 && hit.fraction == 0.5,
-		   "world triangle did not take precedence from the opposite direction" );
-	worldTriangleTrace_t nativeOnly;
-	Check( nativeOnly.Build( bsp, NULL, 0, settings, work, &native ) && nativeOnly.TriangleCount( ) == 1 &&
-			   nativeOnly.Trace( end, start, -1, settings.limits, work, hit ) &&
-			   hit.surface == bsp.RecordCount( LUMP_SURFACES ) && hit.fraction == 0.75,
-		   "native-only trace did not exclude the closer BSP triangle" );
-	uint64_t tinyWork = 1;
-	Check( !trace.Trace( start, end, -1, settings.limits, tinyWork, hit ) && hit.surface < 0,
-		   "triangle traversal work limit published a partial hit" );
-	opaque[ 0 ] = false;
-	Check( trace.Build( bsp, opaque, 1, settings, work ) && trace.TriangleCount( ) == 0,
-		   "ineligible material was indexed" );
-	opaque[ 0 ]					= true;
-	settings.limits.memoryLimit = size_t( bytes.Num( ) ) + 4096;
-	Check( !trace.Build( bsp, opaque, 1, settings, work ) && trace.TriangleCount( ) == 0,
-		   "triangle index exceeded memory limit or published partial data" );
-	PutInt( fixture.lumps[ LUMP_SHADERS ].Ptr( ) + 64, raven::SURF_SKY );
-	const idList<unsigned char> skyBytes = fixture.Build( );
-	bspView_t					skyBsp;
-	Check( skyBsp.Open( skyBytes.Ptr( ), skyBytes.Num( ) ) &&
-			   trace.Build( skyBsp, opaque, 1, geometrySettings_t( ), work ) && trace.TriangleCount( ) == 0,
-		   "source sky blocked a projector ray" );
-	settings				  = geometrySettings_t( );
-	int cancelAfter			  = 1;
-	settings.limits.cancelled = Cancel;
-	settings.limits.context	  = &cancelAfter;
-	Check( !trace.Build( bsp, opaque, 1, settings, work ) && trace.TriangleCount( ) == 0,
-		   "triangle index ignored cancellation" );
 }
 
 static void TestBespinReceivers( ) {
@@ -813,6 +725,1740 @@ static void TestEntities( ) {
 		   "malformed/nonfinite entity numbers accepted" );
 }
 
+static void TestNavigationObstacle( ) {
+	fixture_t fixture;
+	PutInt( fixture.lumps[ LUMP_SHADERS ].Ptr( ) + 68, raven::CONTENTS_BOTCLIP );
+	unsigned char *planes = fixture.Allocate( LUMP_PLANES, 6 * 16 );
+	unsigned char *sides  = fixture.Allocate( LUMP_BRUSH_SIDES, 6 * 12 );
+	for ( int i = 0; i < 6; ++i ) {
+		PutFloat( planes + i * 16 + ( i / 2 ) * 4, ( i & 1 ) != 0 ? -1.0f : 1.0f );
+		PutFloat( planes + i * 16 + 12, 16.0f );
+		PutInt( sides + i * 12, i );
+		PutInt( sides + i * 12 + 8, -1 );
+	}
+	PutInt( fixture.Allocate( LUMP_BRUSHES, 12 ) + 4, 6 );
+	unsigned char *models = fixture.Allocate( LUMP_MODELS, 3 * 40 );
+	PutInt( models + 28, 1 );
+	PutInt( models + 40 + 36, 1 );
+	PutInt( models + 80 + 28, 1 );
+	const idList<unsigned char> bytes = fixture.Build( );
+	bspView_t					bsp;
+	Check( bsp.Open( bytes.Ptr( ), bytes.Num( ) ), "navigation obstacle fixture source rejected" );
+	mapScriptRunner_t runner	   = { };
+	runner.sourceEntity			   = 48;
+	runner.navigationObstacleModel = 1;
+	memcpy( runner.targetName, "block_jan", sizeof( "block_jan" ) );
+	mapSettings_t settings;
+	settings.jk2Campaign	   = true;
+	settings.scriptRunners	   = &runner;
+	settings.scriptRunnerCount = 1;
+	testFile_t	output;
+	mapReport_t report;
+	Check( WriteCollisionMap( bsp, 0, output, settings, report ), "navigation obstacle export failed" );
+	output.bytes.Append( 0 );
+	const char *map		 = reinterpret_cast<const char *>( output.bytes.Ptr( ) );
+	const char *obstacle = strstr( map, "\"classname\" \"func_aas_obstacle\"\n\"name\" \"q3_navigation_obstacle_48\"" );
+	Check( obstacle != NULL &&
+			   strstr( obstacle, "\"start_on\" \"0\"\n\"jkx_source_targetname\" \"block_jan\"" ) != NULL &&
+			   strstr( obstacle, "\"textures/editor/aasobstacle\"" ) != NULL,
+		   "navigation obstacle lost its source alias, inactive state or routing material" );
+
+	mapScriptRunner_t hallSupports[ 2 ] = { };
+	hallSupports[ 0 ].sourceEntity		= 1;
+	hallSupports[ 0 ].usableModel		= 1;
+	hallSupports[ 0 ].breakable			= true;
+	memcpy( hallSupports[ 0 ].targetName, "walkway2", sizeof( "walkway2" ) );
+	hallSupports[ 1 ].sourceEntity = 1772;
+	hallSupports[ 1 ].usableModel  = 2;
+	hallSupports[ 1 ].breakable	   = true;
+	memcpy( hallSupports[ 1 ].targetName, "bhall_brake", sizeof( "bhall_brake" ) );
+	settings.campaignModelStem = "fixture";
+	settings.scriptRunners	   = hallSupports;
+	settings.scriptRunnerCount = 2;
+	testFile_t hallOutput;
+	Check( WriteCollisionMap( bsp, 0, hallOutput, settings, report ), "hall collapse support export failed" );
+	hallOutput.bytes.Append( 0 );
+	const char *hallMap = reinterpret_cast<const char *>( hallOutput.bytes.Ptr( ) );
+	const char *walkway = strstr( hallMap, "\"name\" \"q3_breakable_1\"\n" );
+	const char *skin	= strstr( hallMap, "\"name\" \"q3_breakable_1772\"\n" );
+	Check( walkway != NULL && skin != NULL && walkway < skin &&
+			   strstr( walkway, "\"clipmodel\" \"q3_usable_clip_1\"" ) != NULL &&
+			   strstr( walkway, "\"solid\" \"1\"\n\"jkx_breakable\" \"1\"\n\"health\" \"0\"" ) != NULL &&
+			   strstr( walkway, "\"jkx_source_targetname\" \"walkway2\"" ) != NULL &&
+			   strstr( skin, "\"solid\" \"0\"\n\"noclipmodel\" \"1\"\n\"KeepContents\" \"1\"\n"
+							 "\"jkx_breakable\" \"1\"\n\"health\" \"0\"" ) != NULL &&
+			   strstr( skin, "\"jkx_source_targetname\" \"bhall_brake\"" ) != NULL &&
+			   strstr( skin, "q3_usable_clip_1772" ) == NULL && strstr( walkway, "jkx_breakable_splash" ) == NULL,
+		   "hall collapse support aliases, activation-only health or independent collision changed" );
+	hallSupports[ 1 ].breakableHealth = 1;
+	testFile_t invalidHallOutput;
+	Check( !WriteCollisionMap( bsp, 0, invalidHallOutput, settings, report ) && report.error == MAP_BAD_INPUT,
+		   "generic damageable brush without collision was accepted" );
+	settings.scriptRunnerCount = 1;
+
+	mapScriptRunner_t nondrawFloor = { };
+	nondrawFloor.sourceEntity	   = 1785;
+	nondrawFloor.breakable		   = true;
+	nondrawFloor.noDrawBreakable   = true;
+	memcpy( nondrawFloor.targetName, "hall_floor1", sizeof( "hall_floor1" ) );
+	settings.scriptRunners = &nondrawFloor;
+	testFile_t nondrawOutput;
+	Check( WriteCollisionMap( bsp, 0, nondrawOutput, settings, report ), "nondraw floor receiver export failed" );
+	nondrawOutput.bytes.Append( 0 );
+	const char *nondraw	 = reinterpret_cast<const char *>( nondrawOutput.bytes.Ptr( ) );
+	const char *receiver = strstr( nondraw, "\"classname\" \"jkx_breakable\"\n\"name\" \"q3_breakable_1785\"" );
+	Check( receiver != NULL && strstr( receiver, "\"jkx_source_targetname\" \"hall_floor1\"" ) != NULL &&
+			   strstr( receiver, "\"solid\" \"0\"\n\"noclipmodel\" \"1\"\n\"KeepContents\" \"1\"" ) != NULL &&
+			   strstr( receiver, "\"health\" \"0\"" ) != NULL && strstr( receiver, "\"model\"" ) == NULL &&
+			   strstr( receiver, "\"clipmodel\"" ) == NULL,
+		   "nondraw floor acquired native solid or visible geometry" );
+	nondrawFloor.breakableHealth = 1;
+	testFile_t invalidNondraw;
+	Check( !WriteCollisionMap( bsp, 0, invalidNondraw, settings, report ) && report.error == MAP_BAD_INPUT,
+		   "nondraw activation receiver accepted nonzero health" );
+
+	mapScriptRunner_t pipeClip	  = { };
+	pipeClip.sourceEntity		  = 13;
+	pipeClip.toggleActorClipModel = 1;
+	pipeClip.inactive			  = true;
+	memcpy( pipeClip.targetName, "broken_pipes", sizeof( "broken_pipes" ) );
+	settings.scriptRunners	   = &pipeClip;
+	settings.scriptRunnerCount = 1;
+	testFile_t pipeOutput;
+	Check( WriteCollisionMap( bsp, 0, pipeOutput, settings, report ), "pipe actor-clip export failed" );
+	pipeOutput.bytes.Append( 0 );
+	const char *pipeMap = reinterpret_cast<const char *>( pipeOutput.bytes.Ptr( ) );
+	const char *pipe	= strstr( pipeMap, "\"classname\" \"func_static\"\n\"name\" \"q3_usable_13\"\n"
+										   "\"model\" \"q3_usable_13\"\n\"q3_source_entity\" \"13\"\n" );
+	Check( pipe != NULL &&
+			   strstr( pipe, "\"jkx_source_targetname\" \"broken_pipes\"\n\"solid\" \"0\"\n"
+							 "\"jkx_toggle_actor_clip\" \"1\"\n\"hide\" \"1\"" ) != NULL &&
+			   strstr( pipe, "/filtered_3\"" ) != NULL && strstr( pipe, "/opaque\"" ) == NULL,
+		   "broken pipes support lost source alias, start-off state or actor-only contents" );
+	pipeClip.toggleActorClipModel = 2;
+	testFile_t invalidPipe;
+	Check( !WriteCollisionMap( bsp, 0, invalidPipe, settings, report ) && report.error == MAP_BAD_INPUT,
+		   "actor clip writer accepted a draw surface without a clip brush" );
+
+	mapScriptRunner_t aimProp = { };
+	aimProp.sourceEntity	  = 138;
+	aimProp.aimPropModel	  = 1;
+	aimProp.origin[ 0 ]		  = 344.0f;
+	aimProp.origin[ 1 ]		  = -480.0f;
+	aimProp.origin[ 2 ]		  = 92.0f;
+	memcpy( aimProp.targetName, "aim_at_door", sizeof( "aim_at_door" ) );
+	settings.scriptRunners = &aimProp;
+	testFile_t aimOutput;
+	Check( WriteCollisionMap( bsp, 0, aimOutput, settings, report ), "door aim marker export failed" );
+	aimOutput.bytes.Append( 0 );
+	const char *aimMap = reinterpret_cast<const char *>( aimOutput.bytes.Ptr( ) );
+	Check( strstr( aimMap, "\"classname\" \"func_static\"\n\"name\" \"q3_aim_prop_138\"" ) != NULL &&
+			   strstr( aimMap, "\"jkx_source_targetname\" \"aim_at_door\"\n\"hide\" \"1\"\n\"solid\" \"0\"" ) != NULL &&
+			   strstr( aimMap, "\"origin\" \"344 -480 92\"" ) != NULL,
+		   "door aim marker lost its invisible non-solid alias or authored origin" );
+}
+
+static void TestCoreShieldBevels( ) {
+	fixture_t	   fixture;
+	unsigned char *shaders = fixture.Allocate( LUMP_SHADERS, 2 * 72 );
+	memcpy( shaders, "textures/test/shield", sizeof( "textures/test/shield" ) );
+	memcpy( shaders + 72, "noshader", sizeof( "noshader" ) );
+	PutInt( shaders + 68, raven::CONTENTS_SOLID );
+	PutInt( shaders + 72 + 68, raven::CONTENTS_SOLID );
+	const float constraints[ 11 ][ 4 ] = {
+		{ -1, 0, 0, 16 },			{ 1, 0, 0, 16 },
+		{ 0, -1, 0, 16 },			{ 0, 1, 0, 16 },
+		{ 0, 0, -1, 16 },			{ 0, 0, 1, 16 },
+		{ 0, 0.8f, 0.6f, 12 },		{ -0.8f, 0, 0.6f, 12 },
+		{ 0.8f, 0, 0.6f, 12 },		{ -0.8f, 0, 0.6f, 12.001f },
+		{ 0, 0.8f, 0.6f, 12.001f },
+	};
+	unsigned char *planes = fixture.Allocate( LUMP_PLANES, 11 * 16 );
+	unsigned char *sides  = fixture.Allocate( LUMP_BRUSH_SIDES, 11 * 12 );
+	for ( int i = 0; i < 11; ++i ) {
+		for ( int component = 0; component < 4; ++component ) {
+			PutFloat( planes + i * 16 + component * 4, constraints[ i ][ component ] );
+		}
+		PutInt( sides + i * 12, i );
+		PutInt( sides + i * 12 + 4, i >= 9 ? 1 : 0 );
+		PutInt( sides + i * 12 + 8, i >= 6 && i < 9 ? 0 : -1 );
+	}
+	PutInt( fixture.Allocate( LUMP_BRUSHES, 12 ) + 4, 11 );
+	unsigned char *models = fixture.Allocate( LUMP_MODELS, 2 * 40 );
+	PutInt( models + 28, 1 );
+	for ( int axis = 0; axis < 3; ++axis ) {
+		PutFloat( models + 40 + axis * 4, -16 );
+		PutFloat( models + 40 + ( axis + 3 ) * 4, 16 );
+	}
+	PutInt( models + 40 + 28, 1 );
+	PutInt( models + 40 + 36, 1 );
+	idList<unsigned char> bytes = fixture.Build( );
+	bspView_t			  bsp;
+	Check( bsp.Open( bytes.Ptr( ), bytes.Num( ) ), "core shield fixture rejected" );
+	mapScriptRunner_t shield = { };
+	shield.sourceEntity		 = 310;
+	shield.usableModel		 = 1;
+	memcpy( shield.targetName, "core_control_shield", sizeof( "core_control_shield" ) );
+	mapSettings_t settings;
+	settings.jk2Campaign	   = true;
+	settings.campaignModelStem = "fixture";
+	settings.scriptRunners	   = &shield;
+	settings.scriptRunnerCount = 1;
+	mapReport_t report;
+	testFile_t	ordinary;
+	Check( WriteCollisionMap( bsp, 0, ordinary, settings, report ), "ordinary brush export failed" );
+	ordinary.bytes.Append( 0 );
+	const char *ordinaryMap = reinterpret_cast<const char *>( ordinary.bytes.Ptr( ) );
+	Check( strstr( ordinaryMap, "-12.001" ) != NULL, "ordinary brush lost its authored compiler bevels" );
+	shield.canonicalCoreShield = true;
+	testFile_t corrected;
+	Check( WriteCollisionMap( bsp, 0, corrected, settings, report ), "core shield dedup export failed" );
+	corrected.bytes.Append( 0 );
+	const char *correctedMap = reinterpret_cast<const char *>( corrected.bytes.Ptr( ) );
+	Check( strstr( correctedMap, "-12.001" ) == NULL &&
+			   strstr( correctedMap, "( 0 0.800000012 0.600000024 -12 )" ) != NULL &&
+			   strstr( correctedMap, "( -0.800000012 0 0.600000024 -12 )" ) != NULL,
+		   "canonical shield failed to keep its visible face representatives" );
+	PutFloat( planes + 10 * 16 + 4, -0.8f );
+	PutFloat( planes + 10 * 16 + 8, -0.6f );
+	PutFloat( planes + 10 * 16 + 12, -12.001f );
+	bytes = fixture.Build( );
+	Check( bsp.Open( bytes.Ptr( ), bytes.Num( ) ), "reversed bevel fixture rejected before writing" );
+	testFile_t reversed;
+	Check( !WriteCollisionMap( bsp, 0, reversed, settings, report ) && report.error == MAP_BAD_INPUT,
+		   "canonical shield accepted an oppositely oriented constraint" );
+}
+
+static void TestBaseCoolantHurt( ) {
+	fixture_t	   fixture;
+	unsigned char *planes = fixture.Allocate( LUMP_PLANES, 12 * 16 );
+	unsigned char *sides  = fixture.Allocate( LUMP_BRUSH_SIDES, 12 * 12 );
+	for ( int i = 0; i < 12; ++i ) {
+		const int axis = ( i % 6 ) / 2;
+		PutFloat( planes + i * 16 + axis * 4, ( i & 1 ) != 0 ? -1.0f : 1.0f );
+		PutFloat( planes + i * 16 + 12, i < 6 ? 16.0f : 48.0f );
+		PutInt( sides + i * 12, i );
+		PutInt( sides + i * 12 + 8, -1 );
+	}
+	unsigned char *brushes = fixture.Allocate( LUMP_BRUSHES, 2 * 12 );
+	PutInt( brushes + 4, 6 );
+	PutInt( brushes + 12, 6 );
+	PutInt( brushes + 16, 6 );
+	unsigned char *models = fixture.Allocate( LUMP_MODELS, 3 * 40 );
+	PutInt( models + 28, 1 );
+	PutInt( models + 40 + 36, 1 );
+	PutInt( models + 80 + 32, 1 );
+	PutInt( models + 80 + 36, 1 );
+	idList<unsigned char> bytes = fixture.Build( );
+	bspView_t			  bsp;
+	Check( bsp.Open( bytes.Ptr( ), bytes.Num( ) ), "Base coolant fixture source rejected" );
+	mapScriptRunner_t hazard  = { };
+	hazard.sourceEntity		  = 133;
+	hazard.triggerHurtDamage  = 3;
+	hazard.triggerModel		  = 1;
+	hazard.wait				  = 1.0f;
+	memcpy( hazard.targetName, "c_hurt", sizeof( "c_hurt" ) );
+	mapSettings_t settings;
+	settings.jk2Campaign	   = true;
+	settings.scriptRunners	   = &hazard;
+	settings.scriptRunnerCount = 1;
+	testFile_t	output;
+	mapReport_t report;
+	Check( WriteCollisionMap( bsp, 0, output, settings, report ), "Base coolant hazard map export failed" );
+	output.bytes.Append( 0 );
+	const char *map = reinterpret_cast<const char *>( output.bytes.Ptr( ) );
+	Check( strstr( map, "\"classname\" \"trigger_hurt\"\n\"name\" \"q3_trigger_133\"" ) != NULL &&
+			   strstr( map, "\"jkx_source_targetname\" \"c_hurt\"" ) != NULL &&
+			   strstr( map, "\"on\" \"1\"\n\"delay\" \"1\"\n\"def_damage\" \"jkx_damage_coolant\"" ) != NULL &&
+			   strstr( map, "\"textures/common/trigmulti\"" ) != NULL,
+		   "Base coolant hazard must keep its alias, one-second damage interval and source brush" );
+
+	hazard.sourceEntity			 = 648;
+	hazard.triggerHurtDamage	 = 25;
+	hazard.triggerHurtPlayerOnly = true;
+	hazard.wait					 = 0.5f;
+	memcpy( hazard.targetName, "gen_hurt", sizeof( "gen_hurt" ) );
+	testFile_t generatorOutput;
+	Check( WriteCollisionMap( bsp, 0, generatorOutput, settings, report ), "Base generator hazard map export failed" );
+	generatorOutput.bytes.Append( 0 );
+	const char *generatorMap = reinterpret_cast<const char *>( generatorOutput.bytes.Ptr( ) );
+	Check( strstr( generatorMap, "\"jkx_source_targetname\" \"gen_hurt\"" ) != NULL &&
+			   strstr( generatorMap,
+					   "\"delay\" \"0.5\"\n\"playerOnly\" \"1\"\n\"def_damage\" \"jkx_damage_generator_25\"" ) != NULL,
+		   "Base generator hazard must retain its damage, cooldown and player-only filtering" );
+
+	Check( strstr( map, "jkx_walkway_hurt" ) == NULL && strstr( generatorMap, "jkx_walkway_hurt" ) == NULL &&
+			   strstr( generatorMap, "\"on\" \"1\"" ) != NULL,
+		   "ordinary coolant or generator acquired the walkway-specific mode" );
+
+	mapScriptRunner_t walkway[ 2 ] = { };
+	for ( int i = 0; i < 2; ++i ) {
+		walkway[ i ].sourceEntity	   = i == 0 ? 19 : 33;
+		walkway[ i ].triggerModel	   = i + 1;
+		walkway[ i ].triggerHurtDamage = 10000;
+		walkway[ i ].walkwayHurt	   = true;
+		memcpy( walkway[ i ].targetName, "ww_death", sizeof( "ww_death" ) );
+	}
+	settings.scriptRunners	   = walkway;
+	settings.scriptRunnerCount = 2;
+	testFile_t walkwayOutput;
+	Check( WriteCollisionMap( bsp, 0, walkwayOutput, settings, report ), "Post walkway hazard map export failed" );
+	walkwayOutput.bytes.Append( 0 );
+	const char *walkwayMap	= reinterpret_cast<const char *>( walkwayOutput.bytes.Ptr( ) );
+	const char *first		= strstr( walkwayMap, "\"classname\" \"trigger_hurt\"\n\"name\" \"q3_trigger_19\"\n"
+												  "\"model\" \"q3_trigger_19\"\n\"jkx_brush_trigger\" \"1\"\n"
+												  "\"q3_source_entity\" \"19\"\n" );
+	const char *second		= strstr( walkwayMap, "\"classname\" \"trigger_hurt\"\n\"name\" \"q3_trigger_33\"\n"
+												  "\"model\" \"q3_trigger_33\"\n\"jkx_brush_trigger\" \"1\"\n"
+												  "\"q3_source_entity\" \"33\"\n" );
+	const char *policy		= "\"jkx_source_targetname\" \"ww_death\"\n\"jkx_source_script_targetname\" \"\"\n"
+							  "\"jkx_coolant_hurt\" \"1\"\n\"jkx_walkway_hurt\" \"1\"\n\"on\" \"0\"\n"
+							  "\"delay\" \"0\"\n\"def_damage\" \"jkx_damage_walkway\"\n";
+	const char *firstPolicy = first != NULL ? strstr( first, policy ) : NULL;
+	const char *firstPlane	= first != NULL ? strstr( first, "( 1 0 0 -16 )" ) : NULL;
+	Check( first != NULL && second != NULL && first < second && firstPolicy != NULL && firstPolicy < second &&
+			   firstPlane != NULL && firstPlane < second && strstr( second, policy ) != NULL &&
+			   strstr( second, "( 1 0 0 -48 )" ) != NULL && strstr( second, "textures/common/trigmulti" ) != NULL &&
+			   strstr( first, "\"playerOnly\"" ) == NULL,
+		   "walkway hazards lost their distinct source brushes, start-off state or protection-bypass damage" );
+	walkway[ 1 ].triggerHurtPlayerOnly = true;
+	testFile_t invalidWalkway;
+	Check( !WriteCollisionMap( bsp, 0, invalidWalkway, settings, report ) && report.error == MAP_BAD_INPUT,
+		   "walkway hazard accepted a player-only restriction absent from the source" );
+	settings.scriptRunners	   = &hazard;
+	settings.scriptRunnerCount = 1;
+
+	bspModel_t skyWorld;
+	Check( bsp.ReadModel( 0, skyWorld ), "read sky world bounds" );
+	surfaceMesh_t sky;
+	sky.valid		  = true;
+	sky.sourceSurface = 17;
+	sky.vertices.SetNum( 3 );
+	for ( int vertex = 0; vertex < 3; ++vertex ) {
+		sky.vertices[ vertex ]			   = meshVertex_t( );
+		sky.vertices[ vertex ].normal[ 2 ] = -1;
+		sky.indices.Append( vertex );
+	}
+	sky.vertices[ 1 ].xyz[ 0 ] = 64;
+	sky.vertices[ 2 ].xyz[ 1 ] = 64;
+	const float skyRgb[ 3 ]	   = { 1, 0.5f, 0.25f };
+	sunLight_t	parallel[ 2 ]  = { };
+	uint64_t	skyWork		   = 64;
+	Check( BuildSkySurfaceFill( sky, skyWorld, 510, skyRgb, settings.geometry.limits, skyWork, parallel[ 1 ] ) &&
+			   parallel[ 1 ].direction[ 2 ] == 1 && parallel[ 1 ].color[ 0 ] == 1 && parallel[ 1 ].color[ 1 ] == 0.5f &&
+			   skyWork == 61,
+		   "sky fill lost facing, color or work budget" );
+	sunLight_t duplicate	   = parallel[ 1 ];
+	duplicate.sourceSkySurface = 18;
+	Check( SameSkySurfaceFill( parallel[ 1 ], duplicate ), "coplanar duplicate sky fill was retained" );
+	duplicate.color[ 1 ] = 1;
+	Check( !SameSkySurfaceFill( parallel[ 1 ], duplicate ), "distinct sky fill color was merged" );
+	parallel[ 0 ]				   = parallel[ 1 ];
+	parallel[ 0 ].sourceSkySurface = -1;
+	Check( !SameSkySurfaceFill( parallel[ 0 ], parallel[ 1 ] ), "authored sun must remain separate from sky fill" );
+	mapSettings_t skySettings  = settings;
+	skySettings.materialPrefix = "textures/q3convert/sky_fixture";
+	skySettings.surfaceLightPrefix = "lights/jkx/sky_fixture";
+	skySettings.suns		   = parallel;
+	skySettings.sunCount	   = 2;
+	testFile_t skyMap;
+	testFile_t skyMaterial;
+	Check( WriteCollisionMap( bsp, 0, skyMap, skySettings, report ) &&
+			   WriteCollisionMaterials( skyMaterial, skySettings, report ),
+		   "write separate sky fill and sun entities and materials" );
+	skyMap.bytes.Append( 0 );
+	skyMaterial.bytes.Append( 0 );
+	const char *skyEntities = reinterpret_cast<const char *>( skyMap.bytes.Ptr( ) );
+	const char *skyDecl		= reinterpret_cast<const char *>( skyMaterial.bytes.Ptr( ) );
+	Check( strstr( skyEntities,
+				   "\"name\" \"q3_sun_0\"\n\"parallel\" \"1\"\n\"texture\" \"textures/q3convert/sky_fixture/sun\"" ) !=
+				   NULL &&
+			   strstr( skyEntities, "\"name\" \"q3_sky_fill_17\"\n\"parallel\" \"1\"\n"
+									"\"texture\" \"lights/jkx/sky_fixture/jkx_surface_light_sky\"" ) != NULL &&
+			   strstr( skyDecl, "lights/jkx/sky_fixture/jkx_surface_light_sky\n{\nlightFalloffImage _white" ) != NULL,
+		   "parallel sky fill changed the sun contract or lost its surface-light filter identity" );
+	skyWork = 2;
+	Check( !BuildSkySurfaceFill( sky, skyWorld, 510, skyRgb, settings.geometry.limits, skyWork, duplicate ),
+		   "sky fill accepted insufficient work budget" );
+
+	mapScriptRunner_t mover		= { };
+	mover.sourceEntity			= 296;
+	mover.scriptedMover			= true;
+	mover.usableModel			= 1;
+	mover.origin[ 0 ]			= 5288;
+	mover.origin[ 1 ]			= 576;
+	mover.origin[ 2 ]			= -648;
+	mover.doorSoundSet			= true;
+	mover.doorDamage			= 25;
+	memcpy( mover.doorSounds[ 0 ], "sound/fixture/start", sizeof( "sound/fixture/start" ) );
+	memcpy( mover.doorSounds[ 1 ], "sound/fixture/loop", sizeof( "sound/fixture/loop" ) );
+	memcpy( mover.doorSounds[ 2 ], "sound/fixture/stop", sizeof( "sound/fixture/stop" ) );
+	mapSurfaceLight_t light		= { };
+	light.sourceSurface			= 13414;
+	light.origin[ 0 ]			= -12;
+	light.origin[ 1 ]			= -56;
+	light.projector.origin[ 0 ] = -12;
+	light.projector.origin[ 1 ] = -56;
+	light.projector.origin[ 2 ] = -100;
+	light.projector.target[ 2 ] = 101;
+	light.color[ 0 ]			= 0.5f;
+	Check( PlaceBoundSurfaceLight( light, mover.sourceEntity, mover.origin ) && light.origin[ 0 ] == 5276 &&
+			   light.origin[ 1 ] == 520 && light.origin[ 2 ] == -648 && light.projector.origin[ 2 ] == -748 &&
+			   light.projector.target[ 2 ] == 101 && light.color[ 0 ] == 0.5f &&
+			   !PlaceBoundSurfaceLight( light, mover.sourceEntity, mover.origin ),
+		   "moving emitter lost its local apex offset, target or color" );
+	settings.campaignModelStem	= "fixture";
+	settings.scriptRunners		= &mover;
+	settings.surfaceLightPrefix = "lights/jkx/fixture";
+	settings.surfaceLights		= &light;
+	settings.surfaceLightCount	= 1;
+	testFile_t boundOutput;
+	Check( WriteCollisionMap( bsp, 0, boundOutput, settings, report ), "bound surface projector export failed" );
+	boundOutput.bytes.Append( 0 );
+	const char *boundMap = reinterpret_cast<const char *>( boundOutput.bytes.Ptr( ) );
+	Check( strstr( boundMap, "\"damage\" \"25\"\n\"def_jkx_crush\" \"jkx_damage_tower_crush\"" ) != NULL,
+		   "scripted tower mover lost its authored crush damage" );
+	Check( strstr( boundMap, "\"snd_jkx_move_start\" \"sound/fixture/start\"\n"
+							 "\"snd_move\" \"sound/fixture/loop\"\n\"snd_stopped\" \"sound/fixture/stop\"" ) != NULL,
+		   "scripted mover lost its start, loop or stop sound" );
+	Check( strstr( boundMap, "\"name\" \"q3_surface_light_13414\"" ) != NULL &&
+			   strstr( boundMap, "\"bind\" \"q3_mover_296\"\n\"noPrelight\" \"1\"" ) != NULL &&
+			   strstr( boundMap, "\"origin\" \"5276 520 -648\"\n\"light_origin\" \"5276 520 -748\"" ) != NULL &&
+			   strstr( boundMap, "\"classname\" \"func_mover\"\n\"name\" \"q3_mover_296\"" ) != NULL,
+		   "bound projector lost its native mover, noPrelight policy or source identity" );
+	testFile_t	surfaceOnly;
+	const char *surfaceBegin = strstr( boundMap, "{\n\"classname\" \"light\"\n\"name\" \"q3_surface_light_13414\"\n" );
+	const char *surfaceEnd	 = surfaceBegin != NULL ? strstr( surfaceBegin, "}\n" ) : NULL;
+	Check( WriteSurfaceMapLights( surfaceOnly, settings, report ) && surfaceEnd != NULL &&
+			   surfaceEnd + 2 - surfaceBegin == surfaceOnly.bytes.Num( ) &&
+			   memcmp( surfaceBegin, surfaceOnly.bytes.Ptr( ), surfaceOnly.bytes.Num( ) ) == 0,
+		   "standalone bound projector bytes differ from full map" );
+	// Two instances of one inline source model need distinct names and ramps.
+	mapScriptRunner_t emitters[ 2 ]	 = { mover, mover };
+	emitters[ 0 ].sourceEntity		 = 12;
+	emitters[ 1 ].sourceEntity		 = 13;
+	emitters[ 0 ].origin[ 0 ]		 = 20;
+	emitters[ 1 ].origin[ 0 ]		 = 40;
+	mapSurfaceLight_t instances[ 2 ] = { };
+	for ( int i = 0; i < 2; ++i ) {
+		instances[ i ].sourceSurface		 = 14;
+		instances[ i ].scopedToOwner		 = true;
+		instances[ i ].origin[ 0 ]			 = 2;
+		instances[ i ].projector.origin[ 0 ] = -4;
+		Check( PlaceBoundSurfaceLight( instances[ i ], emitters[ i ].sourceEntity, emitters[ i ].origin ),
+			   "place repeated inline emitter" );
+	}
+	mapSettings_t instanceSettings	   = settings;
+	instanceSettings.scriptRunners	   = emitters;
+	instanceSettings.scriptRunnerCount = 2;
+	instanceSettings.surfaceLights	   = instances;
+	instanceSettings.surfaceLightCount = 2;
+	testFile_t instanceEntities;
+	testFile_t instanceMaterials;
+	Check( WriteSurfaceMapLights( instanceEntities, instanceSettings, report ) &&
+			   WriteSurfaceLightMaterials( instanceMaterials, instanceSettings, report ),
+		   "serialize repeated inline emitter entities and material declarations" );
+	instanceEntities.bytes.Append( 0 );
+	instanceMaterials.bytes.Append( 0 );
+	const char *instanceMap	 = reinterpret_cast<const char *>( instanceEntities.bytes.Ptr( ) );
+	const char *instanceDecl = reinterpret_cast<const char *>( instanceMaterials.bytes.Ptr( ) );
+	Check( strstr( instanceMap, "\"name\" \"q3_surface_light_14_owner_12\"" ) != NULL &&
+			   strstr( instanceMap, "\"name\" \"q3_surface_light_14_owner_13\"" ) != NULL &&
+			   strstr( instanceMap, "\"bind\" \"q3_mover_12\"\n\"noPrelight\" \"1\"\n\"origin\" \"22 576 -648\"" ) !=
+				   NULL &&
+			   strstr( instanceMap, "\"bind\" \"q3_mover_13\"\n\"noPrelight\" \"1\"\n\"origin\" \"42 576 -648\"" ) !=
+				   NULL &&
+			   strstr( instanceDecl, "jkx_surface_light_14_owner_12_xy.tga" ) != NULL &&
+			   strstr( instanceDecl, "jkx_surface_light_14_owner_13_z.tga" ) != NULL,
+		   "repeated emitter instance lost identity, bind, position or attenuation" );
+	mapSurfaceLight_t rampPair[ 2 ]		 = { light, light };
+	rampPair[ 1 ].sourceSurface			 = 13420;
+	mapSettings_t refreshedSettings		 = settings;
+	refreshedSettings.surfaceLightPrefix = "lights/jkx/refresh_fixture";
+	refreshedSettings.surfaceLights		 = rampPair;
+	refreshedSettings.surfaceLightCount	 = 2;
+	testFile_t refreshedLights;
+	Check( WriteSurfaceMapLights( refreshedLights, refreshedSettings, report ),
+		   "surface refresh could not write both mover-bound emitters" );
+	refreshedLights.bytes.Append( 0 );
+	const char *refreshedMap = reinterpret_cast<const char *>( refreshedLights.bytes.Ptr( ) );
+	const char *secondLight	 = strstr( refreshedMap, "\"name\" \"q3_surface_light_13420\"" );
+	const char *binding		 = "\"bind\" \"q3_mover_296\"\n\"noPrelight\" \"1\"";
+	const char *firstBinding = strstr( refreshedMap, binding );
+	Check( secondLight != NULL && firstBinding != NULL && firstBinding < secondLight &&
+			   strstr( secondLight, binding ) != NULL &&
+			   strstr( refreshedMap, "lights/jkx/refresh_fixture/jkx_surface_light_13414" ) != NULL &&
+			   strstr( secondLight, "lights/jkx/refresh_fixture/jkx_surface_light_13420" ) != NULL,
+		   "surface refresh lost the ordered pair, binding or namespaced materials" );
+	refreshedSettings.scriptRunnerCount = 0;
+	testFile_t orphanedLights;
+	Check( !WriteSurfaceMapLights( orphanedLights, refreshedSettings, report ),
+		   "surface refresh accepted mover-bound projectors without a mover" );
+	testFile_t	 fullMaterials;
+	testFile_t	 surfaceMaterials;
+	const char	*expectedMaterial = "lights/jkx/fixture/jkx_surface_light_13414\n{\nzeroclamp\nlightFalloffImage "
+									"lights/jkx/fixture/jkx_surface_light_13414_z.tga\n{\nmap "
+									"lights/jkx/fixture/jkx_surface_light_13414_xy.tga\nzeroclamp\ncolored\n}\n}\n";
+	const size_t expectedSize	  = strlen( expectedMaterial );
+	Check( WriteCollisionMaterials( fullMaterials, settings, report ) &&
+			   WriteSurfaceLightMaterials( surfaceMaterials, settings, report ) &&
+			   size_t( surfaceMaterials.bytes.Num( ) ) == expectedSize && report.bytesWritten == expectedSize &&
+			   size_t( fullMaterials.bytes.Num( ) ) > expectedSize &&
+			   memcmp( surfaceMaterials.bytes.Ptr( ), expectedMaterial, expectedSize ) == 0 &&
+			   memcmp( surfaceMaterials.bytes.Ptr( ), fullMaterials.bytes.Ptr( ), expectedSize ) == 0,
+		   "standalone surface-light material differs from full map or loses its ramp paths" );
+	mapSettings_t invalidMaterials		= settings;
+	invalidMaterials.surfaceLightPrefix = "../invalid";
+	testFile_t invalidSurfaceMaterials;
+	Check( !WriteSurfaceLightMaterials( invalidSurfaceMaterials, invalidMaterials, report ) &&
+			   report.error == MAP_BAD_INPUT && invalidSurfaceMaterials.bytes.Num( ) == 0,
+		   "standalone surface-light material accepted an invalid namespace" );
+	invalidMaterials.surfaceLightPrefix = settings.surfaceLightPrefix;
+	invalidMaterials.outputLimit		= 1;
+	Check( !WriteSurfaceLightMaterials( invalidSurfaceMaterials, invalidMaterials, report ) &&
+			   report.error == MAP_OUTPUT_LIMIT && invalidSurfaceMaterials.bytes.Num( ) == 0,
+		   "standalone surface-light material exceeded its output cap" );
+	settings.scriptRunnerCount = 0;
+	testFile_t orphanOutput;
+	Check( !WriteCollisionMap( bsp, 0, orphanOutput, settings, report ) && report.error == MAP_BAD_INPUT,
+		   "orphaned bound projector was exported" );
+	testFile_t orphanSurfaceOnly;
+	Check( !WriteSurfaceMapLights( orphanSurfaceOnly, settings, report ) && report.error == MAP_BAD_INPUT,
+		   "standalone export accepted an orphaned bound projector" );
+	settings.scriptRunnerCount = 1;
+	settings.surfaceLightCount = 0;
+	settings.surfaceLights	   = NULL;
+
+	mapScriptRunner_t danger[ 2 ] = { };
+	danger[ 0 ]					  = mover;
+	danger[ 0 ].sourceEntity	  = 1392;
+	danger[ 0 ].moverUseCallback  = true;
+	danger[ 0 ].numericParmCount  = 3;
+	danger[ 0 ].numericParms[ 0 ] = -16;
+	danger[ 0 ].numericParms[ 2 ] = 32;
+	memcpy( danger[ 0 ].targetName, "dangerblocks", sizeof( "dangerblocks" ) );
+	memcpy( danger[ 0 ].scriptTargetName, "block1", sizeof( "block1" ) );
+	memcpy( danger[ 0 ].sourceScript, "scripts/kejim_base/block_move.ibi",
+			sizeof( "scripts/kejim_base/block_move.ibi" ) );
+	danger[ 1 ].sourceEntity	  = 1361;
+	danger[ 1 ].numericParmCount  = 1;
+	danger[ 1 ].numericParms[ 0 ] = 1;
+	memcpy( danger[ 1 ].targetName, "scenario1", sizeof( "scenario1" ) );
+	settings.scriptRunners	   = danger;
+	settings.scriptRunnerCount = 2;
+	testFile_t dangerOutput;
+	Check( WriteCollisionMap( bsp, 0, dangerOutput, settings, report ), "Base danger-room map export failed" );
+	dangerOutput.bytes.Append( 0 );
+	const char *dangerMap = reinterpret_cast<const char *>( dangerOutput.bytes.Ptr( ) );
+	Check( strstr( dangerMap, "\"classname\" \"func_mover\"\n\"name\" \"q3_mover_1392\"" ) != NULL &&
+			   strstr( dangerMap, "\"name\" \"q3_usable_clip_1392\"" ) != NULL &&
+			   strstr( dangerMap, "\"jkx_source_origin\" \"5288 576 -648\"" ) != NULL &&
+			   strstr( dangerMap, "\"jkx_mover_use_function\" \"jkx_icarus_danger_block_move\"" ) != NULL &&
+			   strstr( dangerMap,
+					   "\"jkx_source_parm1\" \"-16\"\n\"jkx_source_parm2\" \"0\"\n\"jkx_source_parm3\" \"32\"" ) !=
+				   NULL &&
+			   strstr( dangerMap, "\"jkx_source_targetname\" \"scenario1\"" ) != NULL &&
+			   strstr( dangerMap, "\"jkx_source_parm1\" \"1\"" ) != NULL,
+		   "danger-room source mover lost collision, immutable origin, callback or parameters" );
+	settings.scriptRunnerCount = 1;
+
+	mapScriptRunner_t coolantDoors[ 2 ] = { };
+	for ( int i = 0; i < 2; ++i ) {
+		mapScriptRunner_t &door = coolantDoors[ i ];
+		door.sourceEntity		= 286 + i;
+		door.usableModel		= mover.usableModel;
+		door.slidingDoor		= true;
+		door.doorTeamMember		= i == 1;
+		door.doorDirection		= i == 0 ? 360 : 180;
+		door.doorSpeed			= 400;
+		door.doorLip			= 8;
+		door.wait				= -1;
+		memcpy( door.targetName, "smalldoor", sizeof( "smalldoor" ) );
+		memcpy( door.doorTeam, "jkx_base_coolant_smalldoor", sizeof( "jkx_base_coolant_smalldoor" ) );
+	}
+	settings.scriptRunners	   = coolantDoors;
+	settings.scriptRunnerCount = 2;
+	testFile_t coolantDoorOutput;
+	Check( WriteCollisionMap( bsp, 0, coolantDoorOutput, settings, report ), "Base coolant door team export failed" );
+	coolantDoorOutput.bytes.Append( 0 );
+	const char *coolantMap = reinterpret_cast<const char *>( coolantDoorOutput.bytes.Ptr( ) );
+	const char *master	   = strstr( coolantMap, "\"name\" \"q3_door_286\"" );
+	const char *member	   = strstr( coolantMap, "\"name\" \"q3_door_287\"" );
+	Check(
+		master != NULL && member != NULL && master < member && strstr( master, "\"movedir\" \"360\"" ) != NULL &&
+			strstr( master, "\"team\" \"jkx_base_coolant_smalldoor\"\n\"jkx_source_targetname\" \"smalldoor\"" ) !=
+				NULL &&
+			strstr( member, "\"movedir\" \"180\"" ) != NULL && strstr( member, "\"wait\" \"-1\"" ) != NULL &&
+			strstr( member,
+					"\"no_touch\" \"1\"\n\"team\" \"jkx_base_coolant_smalldoor\"\n\"jkx_source_targetname\" \"\"" ) !=
+				NULL &&
+			strstr( member, "\"jkx_source_targetname\" \"smalldoor\"" ) == NULL,
+		"coolant door halves must share a native team and expose the authored alias only on the master" );
+	settings.scriptRunnerCount = 1;
+
+	mapScriptRunner_t shutter = { };
+	shutter.sourceEntity	  = 1515;
+	shutter.usableModel		  = mover.usableModel;
+	shutter.slidingDoor		  = true;
+	shutter.doorToggle		  = true;
+	shutter.doorDirection	  = -1;
+	shutter.doorSpeed		  = 20;
+	shutter.doorLip			  = 8;
+	shutter.wait			  = -1;
+	memcpy( shutter.targetName, "danger_turret_2", sizeof( "danger_turret_2" ) );
+	settings.scriptRunners = &shutter;
+	testFile_t shutterOutput;
+	Check( WriteCollisionMap( bsp, 0, shutterOutput, settings, report ), "Base danger shutter map export failed" );
+	shutterOutput.bytes.Append( 0 );
+	const char *shutterMap = reinterpret_cast<const char *>( shutterOutput.bytes.Ptr( ) );
+	Check( strstr( shutterMap, "\"classname\" \"func_door\"\n\"name\" \"q3_door_1515\"" ) != NULL &&
+			   strstr( shutterMap, "\"movedir\" \"-1\"\n\"speed\" \"20\"" ) != NULL &&
+			   strstr( shutterMap, "\"wait\" \"0\"\n\"toggle\" \"1\"\n\"locked\" \"0\"" ) != NULL &&
+			   strstr( shutterMap, "\"no_touch\" \"1\"\n\"jkx_source_targetname\" \"danger_turret_2\"" ) != NULL,
+		   "Base danger shutter lost its native toggle, direction, speed or activation alias" );
+
+	mapScriptRunner_t turrets[ 4 ] = { };
+	turrets[ 0 ].sourceEntity	   = 1514;
+	turrets[ 1 ].sourceEntity	   = 1528;
+	turrets[ 2 ].sourceEntity	   = 631;
+	for ( int i = 0; i < 3; ++i ) {
+		mapScriptRunner_t &turret  = turrets[ i ];
+		turret.ceilingTurret	   = true;
+		turret.inactive			   = true;
+		turret.ceilingTurretRadius = i == 2 ? 825 : 1024;
+		turret.emplacedYaw		   = i == 1 ? 270 : 90;
+	}
+	memcpy( turrets[ 0 ].targetName, "danger_turret_2", sizeof( "danger_turret_2" ) );
+	memcpy( turrets[ 1 ].targetName, "danger_turret_3", sizeof( "danger_turret_3" ) );
+	memcpy( turrets[ 2 ].targetName, "turret2", sizeof( "turret2" ) );
+	turrets[ 3 ].sourceEntity		  = 1511;
+	turrets[ 3 ].ceilingTurret		  = true;
+	turrets[ 3 ].ceilingTurretNeutral = true;
+	turrets[ 3 ].ceilingTurretRadius  = 1024;
+	turrets[ 3 ].emplacedYaw		  = 315;
+	settings.scriptRunners	   = turrets;
+	settings.scriptRunnerCount		  = 4;
+	testFile_t turretOutput;
+	Check( WriteCollisionMap( bsp, 0, turretOutput, settings, report ), "Base ceiling turret map export failed" );
+	turretOutput.bytes.Append( 0 );
+	const char *turretMap = reinterpret_cast<const char *>( turretOutput.bytes.Ptr( ) );
+	Check(
+		strstr( turretMap, "\"classname\" \"jkx_ceiling_turret\"\n\"name\" \"q3_ceiling_turret_1514\"" ) != NULL &&
+			strstr(
+				turretMap,
+				"\"jkx_source_targetname\" \"danger_turret_2\"\n\"jkx_turret_start_off\" \"1\"\n\"angle\" \"90\"" ) !=
+				NULL &&
+			strstr( turretMap, "\"classname\" \"jkx_ceiling_turret\"\n\"name\" \"q3_ceiling_turret_1528\"" ) != NULL &&
+			strstr( turretMap, "\"jkx_source_targetname\" \"danger_turret_3\"\n\"jkx_turret_start_off\" "
+							   "\"1\"\n\"angle\" \"270\"\n\"jkx_turret_radius\" \"1024\"" ) != NULL,
+		"Base ceiling turret groups lost original aliases, start state, radius or orientation" );
+	Check( strstr( turretMap, "\"classname\" \"jkx_ceiling_turret\"\n\"name\" \"q3_ceiling_turret_631\"" ) != NULL &&
+			   strstr( turretMap, "\"jkx_source_targetname\" \"turret2\"\n\"jkx_turret_start_off\" \"1\"\n"
+								  "\"angle\" \"90\"\n\"jkx_turret_radius\" \"825\"" ) != NULL,
+		   "Base passage turret lost its delayed relay alias or authored radius" );
+	Check( strstr( turretMap, "\"name\" \"q3_ceiling_turret_1511\"" ) != NULL &&
+			   strstr( turretMap, "\"jkx_source_targetname\" \"\"\n\"jkx_turret_start_off\" \"0\"\n"
+								  "\"angle\" \"315\"\n\"jkx_turret_radius\" \"1024\"\n"
+								  "\"jkx_turret_protected_team\" \"-1\"" ) != NULL,
+		   "Base neutral turret lost its initial state or neutral target policy" );
+	settings.scriptRunnerCount = 1;
+
+	mapScriptRunner_t crystalGuard		  = { };
+	crystalGuard.sourceEntity			  = 190;
+	crystalGuard.actorSpawnCombat		  = true;
+	crystalGuard.excludedSkills			  = 2;
+	crystalGuard.actorYaw				  = 360;
+	crystalGuard.origin[ 0 ]			  = -4284;
+	crystalGuard.origin[ 1 ]			  = -1076;
+	crystalGuard.origin[ 2 ]			  = -168;
+	memcpy( crystalGuard.targetName, "crystal_enemies", sizeof( "crystal_enemies" ) );
+	memcpy( crystalGuard.actorSpawnDef, "jkx_stormtrooper", sizeof( "jkx_stormtrooper" ) );
+	memcpy( crystalGuard.actorAngerFunction, "jkx_icarus_test_anger", sizeof( "jkx_icarus_test_anger" ) );
+	settings.scriptRunners = &crystalGuard;
+	testFile_t crystalGuardOutput;
+	Check( WriteCollisionMap( bsp, 0, crystalGuardOutput, settings, report ), "Base crystal guard export failed" );
+	crystalGuardOutput.bytes.Append( 0 );
+	const char *crystalGuardMap = reinterpret_cast<const char *>( crystalGuardOutput.bytes.Ptr( ) );
+	Check( strstr( crystalGuardMap,
+				   "\"classname\" \"jkx_combat_actor_spawner\"\n\"name\" \"q3_combat_actor_spawner_190\"" ) != NULL &&
+			   strstr( crystalGuardMap,
+					   "\"jkx_source_targetname\" \"crystal_enemies\"\n\"jkx_spawn_excluded_skills\" \"2\"" ) != NULL &&
+			   strstr( crystalGuardMap,
+					   "\"def_jkx_spawn_actor\" \"jkx_stormtrooper\"\n"
+					   "\"jkx_anger_function\" \"jkx_icarus_test_anger\"\n\"angle\" \"360\"" ) != NULL &&
+			   strstr( crystalGuardMap,
+					   "\"jkx_source_origin\" \"-4284 -1076 -168\"\n\"origin\" \"-4284 -1076 -192\"" ) != NULL &&
+			   strstr( crystalGuardMap, "\"jkx_spawn_actor_alias\"" ) == NULL,
+		   "Base crystal guard lost source identity, difficulty gating, or native feet offset" );
+
+	mapScriptRunner_t parameterGuard = { };
+	parameterGuard.sourceEntity		 = 337;
+	parameterGuard.actorSpawnCombat	 = true;
+	parameterGuard.actorSpawnOnStart = true;
+	parameterGuard.actorSpawnPatrol	 = true;
+	parameterGuard.numericParmCount	 = 3;
+	parameterGuard.numericParms[ 2 ] = 0;
+	memcpy( parameterGuard.actorSpawnDef, "jkx_stormtrooper", sizeof( "jkx_stormtrooper" ) );
+	memcpy( parameterGuard.actorNavParameter, "investigate_upper", sizeof( "investigate_upper" ) );
+	memcpy( parameterGuard.actorSecondNavParameter, "investigate_upper1", sizeof( "investigate_upper1" ) );
+	memcpy( parameterGuard.relayTarget, "test_death_counter", sizeof( "test_death_counter" ) );
+	settings.scriptRunners = &parameterGuard;
+	testFile_t parameterOutput;
+	Check( WriteCollisionMap( bsp, 0, parameterOutput, settings, report ), "parameter guard export failed" );
+	parameterOutput.bytes.Append( 0 );
+	const char *parameterMap = reinterpret_cast<const char *>( parameterOutput.bytes.Ptr( ) );
+	Check( strstr( parameterMap, "\"jkx_source_parm1\" \"investigate_upper\"" ) != NULL &&
+			   strstr( parameterMap, "\"jkx_source_parm2\" \"investigate_upper1\"" ) != NULL &&
+			   strstr( parameterMap, "\"jkx_source_parm3\" \"0\"" ) != NULL &&
+			   strstr( parameterMap, "\"jkx_spawn_on_start\" \"1\"\n\"jkx_spawn_patrol\" \"1\"\n" ) != NULL &&
+			   strstr( parameterMap, "\"jkx_source_death_target\" \"test_death_counter\"" ) != NULL &&
+			   strstr( parameterMap, "\"jkx_actor_use_function\"" ) == NULL,
+		   "actor spawn without use callback lost its nav, explicit zero wait, or death target" );
+	parameterGuard.numericParms[ 2 ] = 2000;
+	testFile_t twoGoalOutput;
+	Check( WriteCollisionMap( bsp, 0, twoGoalOutput, settings, report ), "two-goal reinforcement export failed" );
+	twoGoalOutput.bytes.Append( 0 );
+	const char *twoGoalMap = reinterpret_cast<const char *>( twoGoalOutput.bytes.Ptr( ) );
+	Check( strstr( twoGoalMap, "\"jkx_source_parm2\" \"investigate_upper1\"" ) != NULL &&
+			   strstr( twoGoalMap, "\"jkx_source_parm3\" \"2000\"" ) != NULL,
+		   "two-goal reinforcement lost its second goal or authored delay" );
+
+	memcpy( parameterGuard.actorThirdNavParameter, "investigate_upper2", sizeof( "investigate_upper2" ) );
+	parameterGuard.numericParmCount	 = 4;
+	parameterGuard.numericParms[ 3 ] = 4000;
+	testFile_t threeGoalOutput;
+	Check( WriteCollisionMap( bsp, 0, threeGoalOutput, settings, report ), "three-goal patrol export failed" );
+	threeGoalOutput.bytes.Append( 0 );
+	const char *threeGoalMap = reinterpret_cast<const char *>( threeGoalOutput.bytes.Ptr( ) );
+	Check( strstr( threeGoalMap, "\"jkx_source_parm3\" \"investigate_upper2\"" ) != NULL &&
+			   strstr( threeGoalMap, "\"jkx_source_parm4\" \"4000\"" ) != NULL,
+		   "three-goal patrol lost its final goal or fourth parameter" );
+	parameterGuard.actorThirdNavParameter[ 0 ]	= '\0';
+	parameterGuard.actorSecondNavParameter[ 0 ] = '\0';
+	parameterGuard.excludedSkills				= 3;
+	parameterGuard.numericParmCount				= 2;
+	parameterGuard.numericParms[ 1 ]			= 3250;
+	testFile_t oneGoalOutput;
+	Check( WriteCollisionMap( bsp, 0, oneGoalOutput, settings, report ), "one-goal reinforcement export failed" );
+	oneGoalOutput.bytes.Append( 0 );
+	const char *oneGoalMap = reinterpret_cast<const char *>( oneGoalOutput.bytes.Ptr( ) );
+	Check( strstr( oneGoalMap, "\"jkx_spawn_excluded_skills\" \"3\"" ) != NULL &&
+			   strstr( oneGoalMap, "\"jkx_source_parm2\" \"3250\"" ) != NULL &&
+			   strstr( oneGoalMap, "\"jkx_source_parm3\"" ) == NULL,
+		   "one-goal reinforcement lost its skill mask or moved its delay to the wrong slot" );
+
+	mapScriptRunner_t labMiner = { };
+	labMiner.sourceEntity	   = 210;
+	labMiner.actorSpawnCombat  = true;
+	memcpy( labMiner.targetName, "lab_miners", sizeof( "lab_miners" ) );
+	memcpy( labMiner.scriptTargetName, "miner2", sizeof( "miner2" ) );
+	memcpy( labMiner.actorSpawnDef, "jkx_base_lab_miner", sizeof( "jkx_base_lab_miner" ) );
+	memcpy( labMiner.actorSpawnFunction, "jkx_icarus_base_lab_miner_crouch",
+			sizeof( "jkx_icarus_base_lab_miner_crouch" ) );
+	memcpy( labMiner.sourceScript, "scripts/kejim_base/ambush_crouch.ibi",
+			sizeof( "scripts/kejim_base/ambush_crouch.ibi" ) );
+	settings.scriptRunners = &labMiner;
+	testFile_t labMinerOutput;
+	Check( WriteCollisionMap( bsp, 0, labMinerOutput, settings, report ), "Base lab miner export failed" );
+	labMinerOutput.bytes.Append( 0 );
+	const char *labMinerMap = reinterpret_cast<const char *>( labMinerOutput.bytes.Ptr( ) );
+	Check( strstr( labMinerMap, "\"jkx_source_targetname\" \"lab_miners\"" ) != NULL &&
+			   strstr( labMinerMap, "\"jkx_spawn_actor_alias\" \"miner2\"" ) != NULL &&
+			   strstr( labMinerMap, "\"jkx_spawn_function\" \"jkx_icarus_base_lab_miner_crouch\"" ) != NULL,
+		   "Base lab miner lost source dispatch, spawned actor alias or authored callback" );
+
+	mapScriptRunner_t bridgeCrate = { };
+	bridgeCrate.sourceEntity	  = 83;
+	bridgeCrate.breakable		  = true;
+	bridgeCrate.breakableHealth	  = 40;
+	bridgeCrate.origin[ 0 ]		  = -620;
+	bridgeCrate.origin[ 1 ]		  = -1876;
+	bridgeCrate.origin[ 2 ]		  = 136;
+	memcpy( bridgeCrate.breakableModel, "models/q3convert/jkx_base_bridge_crate.lwo",
+			sizeof( "models/q3convert/jkx_base_bridge_crate.lwo" ) );
+	memcpy( bridgeCrate.relayTarget, "t360", sizeof( "t360" ) );
+	memcpy( bridgeCrate.breakableSound, "sound/q3convert/crate_cue", sizeof( "sound/q3convert/crate_cue" ) );
+	settings.scriptRunners = &bridgeCrate;
+	testFile_t crateOutput;
+	Check( WriteCollisionMap( bsp, 0, crateOutput, settings, report ), "Base bridge crate export failed" );
+	crateOutput.bytes.Append( 0 );
+	const char *crateMap = reinterpret_cast<const char *>( crateOutput.bytes.Ptr( ) );
+	Check( strstr( crateMap, "\"name\" \"q3_breakable_83\"" ) != NULL &&
+			   strstr( crateMap, "\"health\" \"40\"" ) != NULL &&
+			   strstr( crateMap, "\"jkx_breakable_splash\" \"jkx_damage_bridge_crate\"" ) != NULL &&
+			   strstr( crateMap, "\"jkx_source_target\" \"t360\"" ) != NULL &&
+			   strstr( crateMap, "\"mins\" \"-24 -24 0\"\n\"maxs\" \"24 24 64\"" ) != NULL,
+		   "Base bridge crate lost target, authored collision or damage settings" );
+
+	bridgeCrate.sourceEntity	 = 171;
+	bridgeCrate.breakableHealth	 = 0;
+	bridgeCrate.relayTarget[ 0 ] = '\0';
+	memcpy( bridgeCrate.targetName, "fuel_tank1", sizeof( "fuel_tank1" ) );
+	testFile_t fuelOutput;
+	Check( WriteCollisionMap( bsp, 0, fuelOutput, settings, report ), "Post fuel crate export failed" );
+	fuelOutput.bytes.Append( 0 );
+	const char *fuelMap = reinterpret_cast<const char *>( fuelOutput.bytes.Ptr( ) );
+	Check( strstr( fuelMap, "\"name\" \"q3_breakable_171\"" ) != NULL &&
+			   strstr( fuelMap, "\"jkx_source_targetname\" \"fuel_tank1\"\n\"solid\" \"1\"" ) != NULL &&
+			   strstr( fuelMap, "\"health\" \"0\"\n\"jkx_breakable_splash\" \"jkx_damage_bridge_crate\"" ) != NULL,
+		   "Post fuel crate lost activation-only health, solidity, source alias or splash" );
+
+	mapScriptRunner_t bridgeRelay = { };
+	bridgeRelay.sourceEntity	  = 279;
+	bridgeRelay.usableModel		  = mover.usableModel;
+	bridgeRelay.toggleBrushOutput = true;
+	memcpy( bridgeRelay.targetName, "t360", sizeof( "t360" ) );
+	memcpy( bridgeRelay.relayTarget, "od", sizeof( "od" ) );
+	settings.scriptRunners = &bridgeRelay;
+	testFile_t relayOutput;
+	Check( WriteCollisionMap( bsp, 0, relayOutput, settings, report ), "Base bridge relay export failed" );
+	relayOutput.bytes.Append( 0 );
+	const char *relayMap = reinterpret_cast<const char *>( relayOutput.bytes.Ptr( ) );
+	Check( strstr( relayMap, "\"name\" \"q3_usable_279\"" ) != NULL &&
+			   strstr( relayMap, "\"jkx_toggle_brush_output\" \"1\"\n\"jkx_source_target\" \"od\"" ) != NULL &&
+			   strstr( relayMap, "\"jkx_source_targetname\" \"t360\"" ) != NULL,
+		   "Base bridge relay lost its authored toggle and target chain" );
+
+	mapScriptRunner_t generator = { };
+	generator.sourceEntity		= 667;
+	generator.staticFrameModel	= true;
+	generator.staticFrameYaw	= 90;
+	generator.shaderEndFrame	= 1;
+	memcpy( generator.scriptedModel, "models/q3convert/jkx_base_generator.lwo",
+			sizeof( "models/q3convert/jkx_base_generator.lwo" ) );
+	memcpy( generator.scriptTargetName, "gen1", sizeof( "gen1" ) );
+	settings.scriptRunners = &generator;
+	testFile_t frameModelOutput;
+	Check( WriteCollisionMap( bsp, 0, frameModelOutput, settings, report ), "generator model export failed" );
+	frameModelOutput.bytes.Append( 0 );
+	const char *frameModelMap = reinterpret_cast<const char *>( frameModelOutput.bytes.Ptr( ) );
+	Check( strstr( frameModelMap, "\"name\" \"q3_frame_model_667\"" ) != NULL &&
+			   strstr( frameModelMap, "\"jkx_source_script_targetname\" \"gen1\"" ) != NULL &&
+			   strstr( frameModelMap, "\"jkx_shader_frames\" \"1\"\n\"jkx_anim_end\" \"1\"" ) != NULL &&
+			   strstr( frameModelMap, "\"angle\" \"90\"" ) != NULL,
+		   "generator alias, angle or shader frame range lost" );
+
+	mapScriptRunner_t cutter = { };
+	cutter.sourceEntity		 = 146;
+	cutter.origin[ 0 ]		 = -3968;
+	cutter.origin[ 1 ]		 = -2016;
+	cutter.origin[ 2 ]		 = -56;
+	memcpy( cutter.targetName, "crystal_cutter", sizeof( "crystal_cutter" ) );
+	memcpy( cutter.scriptedModel, "models/q3convert/cutter.lwo", sizeof( "models/q3convert/cutter.lwo" ) );
+	memcpy( cutter.alternateModel, "models/q3convert/cutter_used.lwo", sizeof( "models/q3convert/cutter_used.lwo" ) );
+	settings.scriptRunners	   = &cutter;
+	settings.scriptRunnerCount = 1;
+	testFile_t cutterOutput;
+	Check( WriteCollisionMap( bsp, 0, cutterOutput, settings, report ), "Base cutter export failed" );
+	cutterOutput.bytes.Append( 0 );
+	const char *cutterMap = reinterpret_cast<const char *>( cutterOutput.bytes.Ptr( ) );
+	Check( strstr( cutterMap, "\"classname\" \"func_static\"\n\"name\" \"q3_model_toggle_146\"" ) != NULL &&
+			   strstr( cutterMap, "\"jkx_source_targetname\" \"crystal_cutter\"\n\"solid\" \"0\"" ) != NULL &&
+			   strstr( cutterMap, "\"model\" \"models/q3convert/cutter.lwo\"\n\"model_jkx_alternate\" "
+								  "\"models/q3convert/cutter_used.lwo\"" ) != NULL &&
+			   strstr( cutterMap, "\"origin\" \"-3968 -2016 -56\"" ) != NULL &&
+			   strstr( cutterMap, "q3_usable_clip_146" ) == NULL,
+		   "Base cutter must preserve both model states and the authored nonsolid USE alias" );
+
+	mapScriptRunner_t actorTrigger = { };
+	actorTrigger.sourceEntity	   = 41;
+	actorTrigger.triggerModel	   = 1;
+	actorTrigger.triggerAnyActor   = true;
+	actorTrigger.wait			   = -1.0f;
+	memcpy( actorTrigger.relayTarget, "cinematic2_spawner", sizeof( "cinematic2_spawner" ) );
+	settings.scriptRunners = &actorTrigger;
+	testFile_t actorOutput;
+	Check( WriteCollisionMap( bsp, 0, actorOutput, settings, report ), "Base actor trigger map export failed" );
+	actorOutput.bytes.Append( 0 );
+	const char *actorMap = reinterpret_cast<const char *>( actorOutput.bytes.Ptr( ) );
+	Check( strstr( actorMap, "\"jkx_source_target\" \"cinematic2_spawner\"\n\"wait\" \"-1\"" ) != NULL &&
+			   strstr( actorMap, "\"anyTouch\" \"1\"\n\"jkx_actor_touch\" \"1\"" ) != NULL &&
+			   strstr( actorMap, "\"noClient\"" ) == NULL,
+		   "Flagless Base trigger must accept players and NPCs and retain one-shot dispatch" );
+
+	mapScriptRunner_t confirm = { };
+	confirm.sourceEntity	  = 266;
+	confirm.triggerModel	  = 1;
+	confirm.alwaysOnUseBrush  = true;
+	confirm.wait			  = 0.3f;
+	memcpy( confirm.targetName, "red_code_panel", sizeof( "red_code_panel" ) );
+	memcpy( confirm.relayTarget, "run_red_combo", sizeof( "run_red_combo" ) );
+	settings.scriptRunners = &confirm;
+	testFile_t confirmOutput;
+	Check( WriteCollisionMap( bsp, 0, confirmOutput, settings, report ), "Post confirmation brush export failed" );
+	confirmOutput.bytes.Append( 0 );
+	const char *confirmMap = reinterpret_cast<const char *>( confirmOutput.bytes.Ptr( ) );
+	Check( strstr( confirmMap, "\"classname\" \"func_static\"\n\"name\" \"q3_confirm_panel_266\"" ) != NULL &&
+			   strstr( confirmMap, "\"jkx_use_cooldown_ms\" \"300\"" ) != NULL &&
+			   strstr( confirmMap, "\"jkx_source_targetname\" \"red_code_panel\"" ) != NULL &&
+			   strstr( confirmMap, "\"jkx_source_target\" \"run_red_combo\"" ) != NULL &&
+			   strstr( confirmMap, "/solid_translucent\"" ) != NULL,
+		   "Post confirmation brush must retain its aliases, cooldown and invisible solid hull" );
+
+	mapScriptRunner_t exitField[ 2 ] = { };
+	exitField[ 0 ].sourceEntity		 = 281;
+	exitField[ 0 ].usableModel		 = 1;
+	exitField[ 1 ].sourceEntity		 = 1845;
+	exitField[ 1 ].stageLoopSpeaker	 = true;
+	for ( int i = 0; i < 2; ++i ) {
+		memcpy( exitField[ i ].targetName, "exit_force_field", sizeof( "exit_force_field" ) );
+	}
+	memcpy( exitField[ 1 ].cockpitSound, "sound/q3convert/field_loop", sizeof( "sound/q3convert/field_loop" ) );
+	settings.campaignModelStem = "fixture";
+	settings.scriptRunners	   = exitField;
+	settings.scriptRunnerCount = 2;
+	testFile_t exitFieldOutput;
+	Check( WriteCollisionMap( bsp, 0, exitFieldOutput, settings, report ), "Post exit force field export failed" );
+	exitFieldOutput.bytes.Append( 0 );
+	const char *fieldMap = reinterpret_cast<const char *>( exitFieldOutput.bytes.Ptr( ) );
+	Check( strstr( fieldMap, "\"name\" \"q3_usable_281\"\n\"clipmodel\" \"q3_usable_clip_281\"" ) != NULL &&
+			   strstr( fieldMap, "\"hide\" \"0\"\n\"jkx_source_targetname\" \"exit_force_field\"" ) != NULL &&
+			   strstr( fieldMap, "\"name\" \"q3_stage_speaker_1845\"" ) != NULL &&
+			   strstr( fieldMap,
+					   "\"jkx_source_targetname\" \"exit_force_field\"\n\"s_shader\" "
+					   "\"sound/q3convert/field_loop\"\n\"s_looping\" \"1\"\n\"s_waitfortrigger\" \"0\"" ) != NULL,
+		   "Post exit force field and its autostart speaker must share the authored toggle alias" );
+	exitField[ 0 ].sourceEntity = 310;
+	memcpy( exitField[ 0 ].targetName, "core_control_shield", sizeof( "core_control_shield" ) );
+	settings.scriptRunnerCount = 1;
+	testFile_t coreFieldOutput;
+	Check( WriteCollisionMap( bsp, 0, coreFieldOutput, settings, report ), "Post core shield export failed" );
+	coreFieldOutput.bytes.Append( 0 );
+	const char *coreFieldMap = reinterpret_cast<const char *>( coreFieldOutput.bytes.Ptr( ) );
+	Check( strstr( coreFieldMap, "\"name\" \"q3_usable_310\"\n\"clipmodel\" \"q3_usable_clip_310\"" ) != NULL &&
+			   strstr( coreFieldMap, "\"hide\" \"0\"\n\"jkx_source_targetname\" \"core_control_shield\"" ) != NULL,
+		   "Post core shield lost its separate collision hull, visible start or toggle alias" );
+
+	mapScriptRunner_t alarm = { };
+	alarm.sourceEntity		= 326;
+	alarm.cinematicAudio	= true;
+	alarm.stageLoopSpeaker	= true;
+	alarm.origin[ 0 ]		= 56;
+	alarm.origin[ 1 ]		= 160;
+	alarm.origin[ 2 ]		= 472;
+	memcpy( alarm.targetName, "defense_alarm_sound", sizeof( "defense_alarm_sound" ) );
+	memcpy( alarm.cockpitSound, "sound/q3convert/perimeter_alarm", sizeof( "sound/q3convert/perimeter_alarm" ) );
+	settings.scriptRunners = &alarm;
+	testFile_t alarmOutput;
+	Check( WriteCollisionMap( bsp, 0, alarmOutput, settings, report ), "Post perimeter alarm export failed" );
+	alarmOutput.bytes.Append( 0 );
+	const char *alarmMap = reinterpret_cast<const char *>( alarmOutput.bytes.Ptr( ) );
+	Check(
+		strstr( alarmMap,
+				"\"classname\" \"speaker\"\n\"name\" \"q3_stage_speaker_326\"\n\"q3_source_entity\" \"326\"\n"
+				"\"jkx_source_targetname\" \"defense_alarm_sound\"\n\"s_shader\" \"sound/q3convert/perimeter_alarm\"\n"
+				"\"s_looping\" \"1\"\n\"s_waitfortrigger\" \"1\"\n\"s_global\" \"0\"\n"
+				"\"jkx_cinematic_speaker_loop\" \"1\"\n\"origin\" \"56 160 472\"" ) != NULL,
+		"Post perimeter alarm must be positional, loop on activation and start silent" );
+	alarm.sourceEntity		   = 49;
+	alarm.cinematicAudio	   = false;
+	alarm.stageLoopSpeaker	   = false;
+	alarm.sourceOneShotSpeaker = true;
+	memcpy( alarm.targetName, "rotate_sound", sizeof( "rotate_sound" ) );
+	testFile_t armSoundOutput;
+	Check( WriteCollisionMap( bsp, 0, armSoundOutput, settings, report ), "Base arm sound export failed" );
+	armSoundOutput.bytes.Append( 0 );
+	const char *armSoundMap = reinterpret_cast<const char *>( armSoundOutput.bytes.Ptr( ) );
+	Check( strstr( armSoundMap, "\"classname\" \"speaker\"\n\"name\" \"q3_source_speaker_49\"" ) != NULL &&
+			   strstr( armSoundMap, "\"jkx_source_targetname\" \"rotate_sound\"" ) != NULL &&
+			   strstr( armSoundMap, "\"s_looping\" \"0\"\n\"s_waitfortrigger\" \"1\"\n\"s_global\" \"0\"" ) != NULL &&
+			   strstr( armSoundMap, "\"jkx_cinematic_speaker_loop\"" ) == NULL,
+		   "Base arm speaker must be a triggered positional one-shot" );
+
+	alarm.sourceEntity		  = 1779;
+	alarm.sourceSpeakerGlobal = true;
+	memcpy( alarm.targetName, "sound1", sizeof( "sound1" ) );
+	testFile_t walkwayCue;
+	Check( WriteCollisionMap( bsp, 0, walkwayCue, settings, report ), "Post walkway cue export failed" );
+	walkwayCue.bytes.Append( 0 );
+	const char *walkwayCueMap = reinterpret_cast<const char *>( walkwayCue.bytes.Ptr( ) );
+	Check( strstr( walkwayCueMap, "\"name\" \"q3_source_speaker_1779\"" ) != NULL &&
+			   strstr( walkwayCueMap, "\"jkx_source_targetname\" \"sound1\"" ) != NULL &&
+			   strstr( walkwayCueMap, "\"s_looping\" \"0\"\n\"s_waitfortrigger\" \"1\"\n\"s_global\" \"1\"" ) != NULL,
+		   "Post walkway cue must be a triggered global one-shot" );
+
+	mapScriptRunner_t hallTrail	   = { };
+	hallTrail.sourceEntity		   = 1770;
+	hallTrail.walkwayTrail		   = true;
+	hallTrail.origin[ 0 ]		   = 1596;
+	hallTrail.origin[ 1 ]		   = 2372;
+	hallTrail.origin[ 2 ]		   = -544;
+	hallTrail.walkwayTrailAim[ 0 ] = 356;
+	hallTrail.walkwayTrailAim[ 1 ] = 2992;
+	hallTrail.walkwayTrailAim[ 2 ] = -548;
+	hallTrail.walkwayTrailVisual   = true;
+	memcpy( hallTrail.targetName, "hall_trail", sizeof( "hall_trail" ) );
+	settings.scriptRunners = &hallTrail;
+	testFile_t hallTrailOutput;
+	Check( WriteCollisionMap( bsp, 0, hallTrailOutput, settings, report ), "Post hall trail export failed" );
+	hallTrailOutput.bytes.Append( 0 );
+	const char *hallTrailMap = reinterpret_cast<const char *>( hallTrailOutput.bytes.Ptr( ) );
+	Check( strstr( hallTrailMap, "\"classname\" \"jkx_post_hall_trail\"\n\"name\" \"q3_hall_trail_1770\"" ) != NULL &&
+			   strstr( hallTrailMap, "\"jkx_source_targetname\" \"hall_trail\"\n\"origin\" \"1596 2372 -544\"\n"
+									 "\"jkx_trail_aim\" \"356 2992 -548\"" ) != NULL &&
+			   strstr( hallTrailMap, "\"fx_trail_pulse\" \"effects/q3convert/jkx_post_hall_trail\"" ) != NULL,
+		   "Post hall trail lost source alias, origin or independent aim point" );
+
+	mapScriptRunner_t hallExplosion = { };
+	hallExplosion.sourceEntity		= 1810;
+	memcpy( hallExplosion.targetName, "hall_floor2", sizeof( "hall_floor2" ) );
+	memcpy( hallExplosion.walkwayExplosion, "effects/q3convert/jkx_post_hall_huge",
+			sizeof( "effects/q3convert/jkx_post_hall_huge" ) );
+	settings.scriptRunners = &hallExplosion;
+	testFile_t explosionOutput;
+	Check( WriteCollisionMap( bsp, 0, explosionOutput, settings, report ), "Post hall explosion export failed" );
+	explosionOutput.bytes.Append( 0 );
+	const char *explosionMap = reinterpret_cast<const char *>( explosionOutput.bytes.Ptr( ) );
+	Check( strstr( explosionMap, "\"name\" \"q3_hall_explosion_1810\"" ) != NULL &&
+			   strstr( explosionMap, "\"jkx_source_targetname\" \"hall_floor2\"\n\"loop\" \"0\"\n"
+									 "\"retriggerOneShot\" \"1\"" ) != NULL &&
+			   strstr( explosionMap, "\"start_on\" \"0\"" ) != NULL && strstr( explosionMap, "def_damage" ) == NULL,
+		   "Post hall explosion lost authored immediate repeat-use or introduced damage" );
+
+	mapScriptRunner_t hint = { };
+	hint.sourceEntity	   = 13;
+	hint.triggerModel	   = 1;
+	hint.triggerUse		   = true;
+	hint.triggerFacing	   = true;
+	hint.triggerYaw		   = 360;
+	hint.wait			   = 2;
+	memcpy( hint.targetName, "locked_trigger", sizeof( "locked_trigger" ) );
+	memcpy( hint.triggerSound, "sound/q3convert/locked_cue", sizeof( "sound/q3convert/locked_cue" ) );
+	settings.scriptRunners = &hint;
+	testFile_t hintOutput;
+	Check( WriteCollisionMap( bsp, 0, hintOutput, settings, report ), "sound-only trigger export failed" );
+	hintOutput.bytes.Append( 0 );
+	const char *hintMap = reinterpret_cast<const char *>( hintOutput.bytes.Ptr( ) );
+	Check( strstr( hintMap, "\"jkx_source_targetname\" \"locked_trigger\"" ) != NULL &&
+			   strstr( hintMap, "\"jkx_source_target\" \"\"\n\"wait\" \"2\"" ) != NULL &&
+			   strstr( hintMap, "\"jkx_require_use\" \"1\"\n\"snd_jkx_trigger\" \"sound/q3convert/locked_cue\"" ) !=
+				   NULL &&
+			   strstr( hintMap, "\"angleLimit\" \"60\"\n\"angleFacing\" \"360\"" ) != NULL,
+		   "sound-only trigger lost its alias, cue, Use, facing or cooldown" );
+
+	mapScriptRunner_t mouse[ 2 ] = { };
+	mouse[ 0 ].sourceEntity		 = 644;
+	mouse[ 0 ].mouseSpawner		 = true;
+	mouse[ 0 ].actorYaw			 = 360;
+	memcpy( mouse[ 0 ].targetName, "nextmouse", sizeof( "nextmouse" ) );
+	memcpy( mouse[ 0 ].scriptTargetName, "mouse", sizeof( "mouse" ) );
+	memcpy( mouse[ 0 ].sourceScript, "scripts/kejim_base/mouse_spawn.ibi",
+			sizeof( "scripts/kejim_base/mouse_spawn.ibi" ) );
+	mouse[ 1 ].sourceEntity	  = 645;
+	mouse[ 1 ].triggerModel	  = 1;
+	mouse[ 1 ].triggerNPCOnly = true;
+	mouse[ 1 ].wait			  = 4.0f;
+	memcpy( mouse[ 1 ].relayTarget, "mouse_door2", sizeof( "mouse_door2" ) );
+	settings.scriptRunners	   = mouse;
+	settings.scriptRunnerCount = 2;
+	testFile_t mouseOutput;
+	Check( WriteCollisionMap( bsp, 0, mouseOutput, settings, report ), "Base mouse circuit export failed" );
+	mouseOutput.bytes.Append( 0 );
+	const char *mouseMap = reinterpret_cast<const char *>( mouseOutput.bytes.Ptr( ) );
+	Check( strstr( mouseMap, "\"classname\" \"jkx_mouse_spawner\"\n\"name\" \"q3_mouse_spawner_644\"" ) != NULL &&
+			   strstr( mouseMap, "\"jkx_source_targetname\" \"nextmouse\"\n\"jkx_mouse_alias\" \"mouse\"" ) != NULL &&
+			   strstr( mouseMap, "\"jkx_spawn_function\" \"jkx_icarus_base_mouse_spawn\"" ) != NULL &&
+			   strstr( mouseMap, "\"name\" \"q3_trigger_645\"" ) != NULL &&
+			   strstr( mouseMap, "\"jkx_source_target\" \"mouse_door2\"\n\"wait\" \"4\"" ) != NULL &&
+			   strstr( mouseMap, "\"noClient\" \"1\"\n\"jkx_npc_touch\" \"1\"" ) != NULL,
+		   "Base mouse circuit lost its actor alias, respawn callback or NPC-only door trigger" );
+}
+
+static void TestBaseSecurityBinding( ) {
+	fixture_t			  fixture;
+	idList<unsigned char> bytes = fixture.Build( );
+	bspView_t			  bsp;
+	Check( bsp.Open( bytes.Ptr( ), bytes.Num( ) ), "Base security fixture source rejected" );
+	mapScriptRunner_t entities[ 2 ] = { };
+	entities[ 0 ].baseSecurityPanel = true;
+	entities[ 0 ].sourceEntity		= 228;
+	entities[ 0 ].origin[ 0 ]		= 64;
+	entities[ 0 ].origin[ 1 ]		= 80;
+	entities[ 0 ].origin[ 2 ]		= 40;
+	memcpy( entities[ 0 ].relayTarget, "keydoor1", sizeof( "keydoor1" ) );
+	entities[ 1 ].actorKind	   = MAP_ACTOR_BASE_SECURITY_OFFICER;
+	entities[ 1 ].sourceEntity = 229;
+	entities[ 1 ].origin[ 0 ]  = 132;
+	entities[ 1 ].origin[ 1 ]  = 148;
+	entities[ 1 ].origin[ 2 ]  = 24;
+	memcpy( entities[ 1 ].scriptTargetName, "ambush_io", sizeof( "ambush_io" ) );
+	mapSettings_t settings;
+	settings.jk2Campaign	   = true;
+	settings.scriptRunners	   = entities;
+	settings.scriptRunnerCount = 2;
+	testFile_t	output;
+	mapReport_t report;
+	Check( WriteCollisionMap( bsp, 0, output, settings, report ), "Base security map export failed" );
+	output.bytes.Append( 0 );
+	const char *map = reinterpret_cast<const char *>( output.bytes.Ptr( ) );
+	Check(
+		strstr( map, "\"classname\" \"jkx_base_security_panel\"\n\"name\" \"q3_base_security_panel_228\"" ) != NULL &&
+			strstr( map, "\"jkx_security_key\" \"key1\"\n\"jkx_source_target\" \"keydoor1\"" ) != NULL &&
+			strstr( map, "\"origin\" \"64 80 40\"" ) != NULL &&
+			strstr( map, "\"classname\" \"jkx_base_security_officer\"\n\"name\" \"q3_base_security_officer_229\"" ) !=
+				NULL &&
+			strstr( map, "\"jkx_source_script_targetname\" \"ambush_io\"" ) != NULL &&
+			strstr( map, "\"def_jkx_security_key\" \"jkx_base_security_key\"" ) != NULL &&
+			strstr( map, "\"jkx_source_origin\" \"132 148 24\"\n\"origin\" \"132 148 0\"" ) != NULL,
+		"Base security export must preserve the panel, door, officer and key identities" );
+}
+
+static void TestAdditionalBaseKeys( ) {
+	fixture_t					fixture;
+	const idList<unsigned char> bytes = fixture.Build( );
+	bspView_t					bsp;
+	Check( bsp.Open( bytes.Ptr( ), bytes.Num( ) ), "Base additional-key fixture source rejected" );
+	mapScriptRunner_t runners[ 3 ] = { };
+	runners[ 0 ].sourceEntity	   = 215;
+	runners[ 0 ].securityKey	   = 2;
+	runners[ 0 ].baseSecurityPanel = true;
+	memcpy( runners[ 0 ].relayTarget, "keydoor2", sizeof( "keydoor2" ) );
+	runners[ 1 ].sourceEntity = 208;
+	runners[ 1 ].securityKey  = 3;
+	runners[ 1 ].actorKind	  = MAP_ACTOR_BASE_SECURITY_OFFICER;
+	memcpy( runners[ 1 ].targetName, "lab_enemies", sizeof( "lab_enemies" ) );
+	runners[ 2 ].sourceEntity		= 192;
+	runners[ 2 ].securityKey		= 4;
+	runners[ 2 ].securityKeyRelease = true;
+	memcpy( runners[ 2 ].targetName, "explosion_victims", sizeof( "explosion_victims" ) );
+	mapSettings_t settings;
+	settings.jk2Campaign	   = true;
+	settings.scriptRunners	   = runners;
+	settings.scriptRunnerCount = 3;
+	testFile_t	output;
+	mapReport_t report;
+	Check( WriteCollisionMap( bsp, 0, output, settings, report ), "Base additional-key map export failed" );
+	output.bytes.Append( 0 );
+	const char *map = reinterpret_cast<const char *>( output.bytes.Ptr( ) );
+	Check( strstr( map, "\"jkx_security_key\" \"key2\"\n\"jkx_security_inventory_name\" \"#str_981109\""
+						"\n\"jkx_source_target\" \"keydoor2\"" ) != NULL &&
+			   strstr( map, "\"def_jkx_security_key\" \"jkx_base_security_key3\"\n\"hide\" \"1\"" ) != NULL &&
+			   strstr( map, "\"jkx_source_targetname\" \"lab_enemies\"" ) != NULL &&
+			   strstr( map, "\"classname\" \"jkx_base_security_key4\"" ) != NULL &&
+			   strstr( map, "\"start_off\" \"1\"\n\"triggerFirst\" \"1\"\n\"jkx_show_on_release\" \"1\""
+							"\n\"jkx_source_targetname\" \"explosion_victims\"" ) != NULL,
+		   "Base security conversion lost key identity or authored acquisition gates" );
+}
+
+static void TestScriptedCrystalModel( ) {
+	fixture_t					fixture;
+	const idList<unsigned char> bytes = fixture.Build( );
+	bspView_t					bsp;
+	Check( bsp.Open( bytes.Ptr( ), bytes.Num( ) ), "cutter crystal fixture BSP rejected" );
+	mapScriptRunner_t runner = { };
+	runner.sourceEntity		 = 149;
+	runner.scriptedMover	 = true;
+	memcpy( runner.scriptedModel, "models/q3convert/jkx_base_cutter_crystal.lwo",
+			sizeof( "models/q3convert/jkx_base_cutter_crystal.lwo" ) );
+	memcpy( runner.scriptTargetName, "cutter_crystal", sizeof( "cutter_crystal" ) );
+	memcpy( runner.scriptedModelParms[ 0 ], "crystal_in", sizeof( "crystal_in" ) );
+	memcpy( runner.scriptedModelParms[ 1 ], "crystal_out", sizeof( "crystal_out" ) );
+	const float origin[ 3 ]		 = { -3968, -2016, -28 };
+	const float bounds[ 2 ][ 3 ] = { { -12, -13, 1 }, { 12, 12, 258 } };
+	memcpy( runner.origin, origin, sizeof( origin ) );
+	memcpy( runner.scriptedModelBounds, bounds, sizeof( bounds ) );
+	mapSettings_t settings;
+	settings.jk2Campaign	   = true;
+	settings.scriptRunners	   = &runner;
+	settings.scriptRunnerCount = 1;
+	testFile_t	output;
+	mapReport_t report;
+	Check( WriteCollisionMap( bsp, 0, output, settings, report ), "cutter crystal mover map export failed" );
+	output.bytes.Append( 0 );
+	const char *map = reinterpret_cast<const char *>( output.bytes.Ptr( ) );
+	Check( strstr( map, "\"classname\" \"func_mover\"\n\"name\" \"q3_mover_149\"" ) != NULL &&
+			   strstr( map, "\"jkx_scripted_mover\" \"1\"\n\"solid\" \"1\"" ) != NULL &&
+			   strstr( map, "\"jkx_source_script_targetname\" \"cutter_crystal\"" ) != NULL &&
+			   strstr( map, "\"jkx_source_parm1\" \"crystal_in\"\n\"jkx_source_parm2\" \"crystal_out\"" ) != NULL &&
+			   strstr( map, "\"origin\" \"-3968 -2016 -28\"\n\"mins\" \"-12 -13 1\"\n\"maxs\" \"12 12 258\"" ) != NULL,
+		   "cutter crystal export lost mover bounds, source alias or parameter tags" );
+
+	mapScriptRunner_t sequence[ 2 ] = { runner, { } };
+	sequence[ 0 ].sourceEntity		= 489;
+	sequence[ 0 ].crystalPod		= true;
+	sequence[ 0 ].origin[ 2 ]		= -112;
+	memcpy( sequence[ 0 ].scriptTargetName, "cry01", sizeof( "cry01" ) );
+	sequence[ 1 ].sourceEntity	  = 80;
+	sequence[ 1 ].crystalCallback = true;
+	sequence[ 1 ].excludedSkills  = 6;
+	memcpy( sequence[ 1 ].targetName, "crystal_pains", sizeof( "crystal_pains" ) );
+	settings.scriptRunners	   = sequence;
+	settings.scriptRunnerCount = 2;
+	testFile_t sequenceOutput;
+	Check( WriteCollisionMap( bsp, 0, sequenceOutput, settings, report ), "crystal sequence map export failed" );
+	sequenceOutput.bytes.Append( 0 );
+	const char *sequenceMap = reinterpret_cast<const char *>( sequenceOutput.bytes.Ptr( ) );
+	Check( strstr( sequenceMap, "\"jkx_source_script_targetname\" \"cry01\"" ) != NULL &&
+			   strstr( sequenceMap, "\"jkx_source_mover_speed\" \"15\"\n\"health\" \"20\"" ) != NULL &&
+			   strstr( sequenceMap, "\"jkx_mover_death_damage\" \"jkx_damage_crystal_pod\"" ) != NULL &&
+			   strstr( sequenceMap, "\"jkx_allow_use_script_switch\" \"1\"\n"
+									"\"jkx_alternate_use_script\" \"jkx_icarus_base_crystals_up\"\n"
+									"\"jkx_spawn_excluded_skills\" \"6\"" ) != NULL,
+		   "crystal pod or alternate callback lost its native binding" );
+}
+
+static void TestShotSwitch( ) {
+	fixture_t					fixture;
+	const idList<unsigned char> bytes = fixture.Build( );
+	bspView_t					bsp;
+	Check( bsp.Open( bytes.Ptr( ), bytes.Num( ) ), "shot switch fixture BSP rejected" );
+	mapScriptRunner_t runner	 = { };
+	runner.sourceEntity			 = 189;
+	runner.shotSwitch			 = true;
+	const float origin[ 3 ]		 = { -640, -828, -28 };
+	const float bounds[ 2 ][ 3 ] = { { -64, -4, -68 }, { 64, 4, 68 } };
+	memcpy( runner.origin, origin, sizeof( origin ) );
+	memcpy( runner.shotSwitchBounds, bounds, sizeof( bounds ) );
+	memcpy( runner.relayTarget, "trig_field2", sizeof( "trig_field2" ) );
+	mapSettings_t settings;
+	settings.jk2Campaign	   = true;
+	settings.scriptRunners	   = &runner;
+	settings.scriptRunnerCount = 1;
+	testFile_t	output;
+	mapReport_t report;
+	Check( WriteCollisionMap( bsp, 0, output, settings, report ), "shot switch map export failed" );
+	output.bytes.Append( 0 );
+	const char *map = reinterpret_cast<const char *>( output.bytes.Ptr( ) );
+	Check( strstr( map, "\"classname\" \"jkx_breakable\"\n\"name\" \"q3_shot_switch_189\"" ) != NULL &&
+			   strstr( map, "\"jkx_shot_switch\" \"1\"\n\"health\" \"1\"\n\"jkx_source_target\" \"trig_field2\"" ) !=
+				   NULL &&
+			   strstr( map, "\"origin\" \"-640 -828 -28\"\n\"mins\" \"-64 -4 -68\"\n\"maxs\" \"64 4 68\"" ) != NULL,
+		   "shot switch lost its exact clip bounds, one-hit health or target" );
+}
+
+static void TestCoolantSteam( ) {
+	fixture_t					fixture;
+	const idList<unsigned char> bytes = fixture.Build( );
+	bspView_t					bsp;
+	Check( bsp.Open( bytes.Ptr( ), bytes.Num( ) ), "coolant steam fixture BSP rejected" );
+	mapScriptRunner_t jets[ 2 ] = { };
+	const float		  axis[ 9 ] = { 0, 1, 0, -1, 0, 0, 0, 0, 1 };
+	for ( int i = 0; i < 2; ++i ) {
+		jets[ i ].sourceEntity		  = i == 0 ? 545 : 554;
+		jets[ i ].coolantSteam		  = i + 1;
+		jets[ i ].coolantSteamStartOn = i == 1;
+		memcpy( jets[ i ].targetName, "coolant", sizeof( "coolant" ) );
+		memcpy( jets[ i ].aimedEffectAxis, axis, sizeof( axis ) );
+	}
+	mapSettings_t settings;
+	settings.jk2Campaign	   = true;
+	settings.scriptRunners	   = jets;
+	settings.scriptRunnerCount = 2;
+	testFile_t	output;
+	mapReport_t report;
+	Check( WriteCollisionMap( bsp, 0, output, settings, report ), "coolant steam map export failed" );
+	output.bytes.Append( 0 );
+	const char *map = reinterpret_cast<const char *>( output.bytes.Ptr( ) );
+	Check( strstr( map, "\"classname\" \"func_fx\"\n\"name\" \"q3_coolant_steam_545\"" ) != NULL &&
+			   strstr( map, "\"jkx_source_targetname\" \"coolant\"\n\"loop\" \"1\"" ) != NULL &&
+			   strstr( map, "\"fx\" \"effects/q3convert/jkx_base_coolant\"\n\"start_on\" \"0\"" ) != NULL &&
+			   strstr( map, "\"fx\" \"effects/q3convert/jkx_base_pressurized_steam\"\n\"start_on\" \"1\"" ) != NULL &&
+			   strstr( map, "\"rotation\" \"0 1 0 -1 0 0 0 0 1\"" ) != NULL,
+		   "coolant steam export lost native class, activation alias, start states or axis" );
+}
+
+static void TestPostFuelPulseWriter( ) {
+	fixture_t					fixture;
+	const idList<unsigned char> bytes = fixture.Build( );
+	bspView_t					bsp;
+	Check( bsp.Open( bytes.Ptr( ), bytes.Num( ) ), "Post fuel writer fixture rejected" );
+
+	struct source_t {
+		int			entity;
+		const char *alias;
+		int			delay;
+		int			jitter;
+		bool		large;
+	};
+
+	const source_t sources[] = {
+		{ 1552, "fuel_smoke2", 200, 0, false },		{ 1554, "fuel_smoke", 200, 0, false },
+		{ 1696, "fuel_pipe_fx", 2500, 750, false }, { 1698, "fuel_pipe_fx", 3100, 500, false },
+		{ 1829, "broken_pipes_fx", 200, 0, true },	{ 1831, "broken_pipes_fx", 200, 0, true },
+	};
+	mapScriptRunner_t fuel = { };
+	mapSettings_t	  settings;
+	settings.jk2Campaign	   = true;
+	settings.scriptRunners	   = &fuel;
+	settings.scriptRunnerCount = 1;
+	mapReport_t report;
+	for ( int i = 0; i < static_cast<int>( sizeof( sources ) / sizeof( sources[ 0 ] ) ); ++i ) {
+		const source_t &source	= sources[ i ];
+		fuel.sourceEntity		= source.entity;
+		fuel.fuelPulseDelay		= source.delay;
+		fuel.fuelPulseJitter	= source.jitter;
+		fuel.fuelPulseLarge		= source.large;
+		fuel.fuelPulseLoop[ 0 ] = '\0';
+		if ( source.jitter == 0 ) {
+			memcpy( fuel.fuelPulseLoop, "sound/q3convert/flame_loop", sizeof( "sound/q3convert/flame_loop" ) );
+		}
+		memcpy( fuel.targetName, source.alias, strlen( source.alias ) + 1 );
+		fuel.aimedEffectAxis[ 0 ] = 1;
+		fuel.aimedEffectAxis[ 4 ] = 1;
+		fuel.aimedEffectAxis[ 8 ] = 1;
+		testFile_t output;
+		Check( WriteCollisionMap( bsp, 0, output, settings, report ), "Post fuel pulse output failed" );
+		output.bytes.Append( 0 );
+		const char *text = reinterpret_cast<const char *>( output.bytes.Ptr( ) );
+		char		identity[ 192 ];
+		idStr::snPrintf( identity, sizeof( identity ),
+						 "\"classname\" \"func_fx\"\n\"name\" \"q3_fuel_pulse_%d\"\n\"q3_source_entity\" \"%d\"\n"
+						 "\"jkx_source_targetname\" \"%s\"\n",
+						 source.entity, source.entity, source.alias );
+		char cadence[ 128 ];
+		idStr::snPrintf( cadence, sizeof( cadence ),
+						 "\"jkx_fuel_pulse\" \"1\"\n\"jkx_fuel_delay\" \"%d\"\n\"jkx_fuel_jitter\" \"%d\"\n",
+						 source.delay, source.jitter );
+		const char *effect		   = source.large ? "\"fx\" \"effects/q3convert/jkx_post_fuel_jet_large\""
+												  : "\"fx\" \"effects/q3convert/jkx_post_fuel_jet\"";
+		const bool	positionalLoop = strstr( text, "\"snd_jkx_fuel_loop\" \"sound/q3convert/flame_loop\"" ) != NULL;
+		Check( strstr( text, identity ) != NULL && strstr( text, cadence ) != NULL && strstr( text, effect ) != NULL &&
+				   positionalLoop == ( source.jitter == 0 ) &&
+				   strstr( text, "\"start_on\" \"0\"\n\"loop\" \"0\"\n\"noclipmodel\" \"1\"" ) != NULL &&
+				   strstr( text, "\"rotation\" \"1 0 0 0 1 0 0 0 1\"" ) != NULL,
+			   "Post fuel pulse lost source identity, cadence, profile, start state or positional loop" );
+	}
+
+	fuel.fuelPulseDelay = 201;
+	testFile_t invalidCadence;
+	Check( !WriteCollisionMap( bsp, 0, invalidCadence, settings, report ) && report.error == MAP_BAD_INPUT,
+		   "fuel writer accepted an unsupported cadence" );
+	fuel.fuelPulseDelay		= 200;
+	fuel.fuelPulseLoop[ 0 ] = '\0';
+	testFile_t missingLoop;
+	Check( !WriteCollisionMap( bsp, 0, missingLoop, settings, report ) && report.error == MAP_BAD_INPUT,
+		   "default cadence fuel writer accepted a missing retail loop" );
+	fuel.fuelPulseDelay	 = 2500;
+	fuel.fuelPulseJitter = 750;
+	testFile_t invalidProfile;
+	Check( !WriteCollisionMap( bsp, 0, invalidProfile, settings, report ) && report.error == MAP_BAD_INPUT,
+		   "fuel writer accepted a large effect on the jittered cadence" );
+
+	fuel.fuelPulseDelay	 = 200;
+	fuel.fuelPulseJitter = 0;
+	fuel.fuelPulseLarge	 = false;
+	fuel.fuelSmoke		 = true;
+	memcpy( fuel.targetName, "fuel_smoke", sizeof( "fuel_smoke" ) );
+	const int smokeSources[] = { 948, 1556 };
+	for ( int source : smokeSources ) {
+		fuel.sourceEntity = source;
+		testFile_t smoke;
+		Check( WriteCollisionMap( bsp, 0, smoke, settings, report ), "Post fuel smoke output failed" );
+		smoke.bytes.Append( 0 );
+		const char *text = reinterpret_cast<const char *>( smoke.bytes.Ptr( ) );
+		char		identity[ 96 ];
+		snprintf( identity, sizeof( identity ), "\"q3_source_entity\" \"%d\"\n\"jkx_source_targetname\" \"fuel_smoke\"",
+				  source );
+		Check( strstr( text, identity ) != NULL &&
+				   strstr( text, "\"start_on\" \"0\"\n\"loop\" \"0\"\n\"noclipmodel\" \"1\"" ) != NULL &&
+				   strstr( text, "\"fx\" \"effects/q3convert/jkx_post_fuel_smoke\"\n\"jkx_fuel_visual_only\" \"1\"" ) !=
+					   NULL &&
+				   strstr( text, "\"jkx_fuel_delay\" \"200\"\n\"jkx_fuel_jitter\" \"0\"" ) != NULL &&
+				   strstr( text, "\"snd_jkx_fuel_loop\"" ) == NULL,
+			   "Post fuel smoke lost silent visual-only cadence or receiver identity" );
+	}
+	fuel.sourceEntity = 1554;
+	testFile_t invalidSmoke;
+	Check( !WriteCollisionMap( bsp, 0, invalidSmoke, settings, report ) && report.error == MAP_BAD_INPUT,
+		   "fuel writer accepted a damaging jet identity as visual-only smoke" );
+}
+
+static void TestFixedTargetBeam( ) {
+	fixture_t					fixture;
+	const idList<unsigned char> bytes = fixture.Build( );
+	bspView_t					bsp;
+	Check( bsp.Open( bytes.Ptr( ), bytes.Num( ) ), "fixed beam fixture BSP rejected" );
+	mapScriptRunner_t beam = { };
+	beam.sourceEntity	   = 1207;
+	beam.fixedBeam		   = true;
+	beam.fixedBeamDamage   = 20;
+	beam.fixedBeamWait	   = 600;
+	beam.fixedBeamRandom   = 300;
+	memcpy( beam.targetName, "lasers_bad", sizeof( "lasers_bad" ) );
+	const float endpoint[ 3 ] = { -3880, -1788, 40 };
+	memcpy( beam.fixedBeamEndpoint, endpoint, sizeof( endpoint ) );
+	mapSettings_t settings;
+	settings.jk2Campaign	   = true;
+	settings.scriptRunners	   = &beam;
+	settings.scriptRunnerCount = 1;
+	testFile_t	output;
+	mapReport_t report;
+	Check( WriteCollisionMap( bsp, 0, output, settings, report ), "fixed beam map export failed" );
+	output.bytes.Append( 0 );
+	const char *map = reinterpret_cast<const char *>( output.bytes.Ptr( ) );
+	Check( strstr( map, "\"classname\" \"jkx_fixed_beam\"\n\"name\" \"q3_fixed_beam_1207\"" ) != NULL &&
+			   strstr( map, "\"jkx_source_targetname\" \"lasers_bad\"" ) != NULL &&
+			   strstr( map, "\"jkx_beam_damage\" \"20\"\n\"jkx_beam_wait_ms\" \"600\"" ) != NULL &&
+			   strstr( map, "\"jkx_beam_random_ms\" \"300\"" ) != NULL &&
+			   strstr( map, "\"jkx_beam_endpoint\" \"-3880 -1788 40\"" ) != NULL,
+		   "fixed beam export lost its activation group, endpoint or authored timing" );
+
+	beam.sourceEntity			= 76;
+	beam.coreBeam				= true;
+	beam.fixedBeamDamage		= 500; // Visual mode must never copy damage to either layer.
+	beam.origin[ 0 ]			= 4413;
+	beam.origin[ 1 ]			= 578;
+	beam.origin[ 2 ]			= -608;
+	beam.fixedBeamEndpoint[ 0 ] = 4413;
+	beam.fixedBeamEndpoint[ 1 ] = 578;
+	beam.fixedBeamEndpoint[ 2 ] = 130464;
+	memcpy( beam.targetName, "info_beam_one", sizeof( "info_beam_one" ) );
+	testFile_t core;
+	Check( WriteCollisionMap( bsp, 0, core, settings, report ), "core beam map export failed" );
+	core.bytes.Append( 0 );
+	const char *coreMap = reinterpret_cast<const char *>( core.bytes.Ptr( ) );
+	const char *inner	= strstr( coreMap, "\"name\" \"q3_core_beam_76\"\n\"q3_source_entity\" \"76\"" );
+	const char *outer	= strstr( coreMap, "\"name\" \"q3_core_beam_76_halo\"\n\"q3_source_parent_entity\" \"76\"" );
+	const char *policy	= "\"jkx_source_targetname\" \"info_beam_one\"\n\"jkx_beam_visual_trace\" \"1\"\n"
+						  "\"jkx_beam_damage\" \"0\"\n\"jkx_beam_wait_ms\" \"200\"";
+	const char *innerPolicy = inner != NULL ? strstr( inner, policy ) : NULL;
+	Check( inner != NULL && outer != NULL && innerPolicy != NULL && innerPolicy < outer &&
+			   strstr( outer, policy ) != NULL &&
+			   strstr( inner, "\"origin\" \"4413 578 -608\"\n\"jkx_beam_endpoint\" \"4413 578 130464\"" ) != NULL &&
+			   strstr( outer, "\"origin\" \"4413 578 -628\"\n\"jkx_beam_endpoint\" \"4413 578 130444\"" ) != NULL,
+		   "core beam lost its shared toggle, visual trace, 20-unit halo offset, or zero-damage policy" );
+}
+
+static void TestMovingTargetBeam( ) {
+	fixture_t					fixture;
+	const idList<unsigned char> bytes = fixture.Build( );
+	bspView_t					bsp;
+	Check( bsp.Open( bytes.Ptr( ), bytes.Num( ) ), "moving beam fixture BSP rejected" );
+	mapScriptRunner_t  records[ 2 ]			= { };
+	mapScriptRunner_t &train				= records[ 0 ];
+	train.sourceEntity						= 1221;
+	train.beamTrainCount					= 2;
+	train.beamTrainCorners[ 0 ].speed		= 30;
+	train.beamTrainCorners[ 1 ].speed		= 10;
+	train.beamTrainCorners[ 1 ].origin[ 0 ] = 32;
+	memcpy( train.beamTrainCorners[ 0 ].fire, "door_corner", sizeof( "door_corner" ) );
+	memcpy( train.targetName, "moving_laser_end2", sizeof( "moving_laser_end2" ) );
+	mapScriptRunner_t &beam = records[ 1 ];
+	beam.sourceEntity		= 1209;
+	beam.fixedBeam			= true;
+	memcpy( beam.targetName, "lasers_bad", sizeof( "lasers_bad" ) );
+	memcpy( beam.movingBeamTarget, train.targetName, sizeof( "moving_laser_end2" ) );
+	mapSettings_t settings;
+	settings.jk2Campaign	   = true;
+	settings.scriptRunners	   = records;
+	settings.scriptRunnerCount = 2;
+	testFile_t	output;
+	mapReport_t report;
+	Check( WriteCollisionMap( bsp, 0, output, settings, report ), "moving beam map export failed" );
+	output.bytes.Append( 0 );
+	const char *map = reinterpret_cast<const char *>( output.bytes.Ptr( ) );
+	Check( strstr( map, "\"classname\" \"jkx_moving_beam_target\"\n\"name\" \"q3_beam_target_moving_laser_end2\"" ) !=
+				   NULL &&
+			   strstr( map, "\"jkx_train_count\" \"2\"\n\"jkx_train_loop\" \"0\"\n\"jkx_train_start_on\" \"0\"" ) !=
+				   NULL &&
+			   strstr( map, "\"jkx_train_speed_0\" \"30\"\n\"jkx_train_fire_0\" \"door_corner\"" ) != NULL &&
+			   strstr( map, "\"jkx_train_corner_1\" \"32 0 0\"\n\"jkx_train_speed_1\" \"10\"" ) != NULL &&
+			   strstr( map, "\"jkx_beam_target_alias\" \"moving_laser_end2\"" ) != NULL &&
+			   strstr( map, "\"jkx_train_fire_1\"" ) == NULL && strstr( map, "\"jkx_beam_endpoint\"" ) == NULL,
+		   "moving beam lost path order, departure outputs or live endpoint alias" );
+}
+
+static void TestKejimJanBoothModel( ) {
+	fixture_t			  fixture;
+	idList<unsigned char> bytes = fixture.Build( );
+	bspView_t			  bsp;
+	Check( bsp.Open( bytes.Ptr( ), bytes.Num( ) ), "Post Jan fixture source rejected" );
+	mapScriptRunner_t actor	 = { };
+	actor.sourceEntity		 = 347;
+	actor.actorKind			 = MAP_ACTOR_JAN_ARMED_READY;
+	actor.actorJanBoothReady = true;
+	memcpy( actor.scriptTargetName, "jan", sizeof( "jan" ) );
+	mapSettings_t settings;
+	settings.jk2Campaign	   = true;
+	settings.scriptRunners	   = &actor;
+	settings.scriptRunnerCount = 1;
+	testFile_t	output;
+	mapReport_t report;
+	Check( WriteCollisionMap( bsp, 0, output, settings, report ), "Post booth Jan export failed" );
+	output.bytes.Append( 0 );
+	const char *map = reinterpret_cast<const char *>( output.bytes.Ptr( ) );
+	Check( strstr( map, "\"name\" \"q3_jan_347\"" ) != NULL &&
+			   strstr( map, "\"model\" \"jkx_jan_booth_model\"" ) != NULL &&
+			   strstr( map, "\"action_rangedAttack_anim\" \"ranged_attack\"" ) != NULL,
+		   "Post booth animations must extend Jan's armed actor model" );
+}
+
+static void TestKejimPostExit( ) {
+	fixture_t	   fixture;
+	const char	   stub[]	 = "{\"classname\" \"fixture\"}";
+	const char	   exit[]	 = "{\"classname\" \"target_level_change\" \"targetname\" \"to_kejim_base\" "
+							   "\"mapname\" \"kejim_base\" \"origin\" \"4 -12 36\"}";
+	const char	   trigger[] = "{\"model\" \"*118\" \"classname\" \"trigger_once\" "
+							   "\"spawnflags\" \"1\" \"target\" \"to_kejim_base\"}";
+	const int	   stubBytes = 278 * ( sizeof( stub ) - 1 );
+	const int	   exitBytes = sizeof( exit ) - 1;
+	unsigned char *text		 = fixture.Allocate( LUMP_ENTITIES, stubBytes + exitBytes + sizeof( trigger ) );
+	for ( int i = 0; i < 278; ++i ) {
+		memcpy( text + i * ( sizeof( stub ) - 1 ), stub, sizeof( stub ) - 1 );
+	}
+	memcpy( text + stubBytes, exit, exitBytes );
+	memcpy( text + stubBytes + exitBytes, trigger, sizeof( trigger ) );
+	idList<unsigned char> bytes = fixture.Build( );
+	bspView_t			  bsp;
+	entityView_t		  entities;
+	Check( bsp.Open( bytes.Ptr( ), bytes.Num( ) ) && entities.Open( bsp ) && IsKejimPostExit( entities ),
+		   "authored Post exit pair must accept a different source position" );
+	text[ stubBytes + exitBytes + 12 ] = '9';
+	bytes							   = fixture.Build( );
+	Check( bsp.Open( bytes.Ptr( ), bytes.Num( ) ) && entities.Open( bsp ) && !IsKejimPostExit( entities ),
+		   "Post exit accepted an unrelated trigger model" );
+	mapScriptRunner_t runner = { };
+	runner.sourceEntity		 = 278;
+	memcpy( runner.targetName, "to_kejim_base", sizeof( "to_kejim_base" ) );
+	memcpy( runner.nextMap, "q3convert/explicit_base", sizeof( "q3convert/explicit_base" ) );
+	mapSettings_t settings;
+	settings.jk2Campaign	   = true;
+	settings.scriptRunners	   = &runner;
+	settings.scriptRunnerCount = 1;
+	testFile_t	output;
+	mapReport_t report;
+	Check( WriteCollisionMap( bsp, 0, output, settings, report ), "authored Post exit native map export failed" );
+	output.bytes.Append( 0 );
+	const char *map = reinterpret_cast<const char *>( output.bytes.Ptr( ) );
+	Check( strstr( map, "\"classname\" \"jkx_post_exit\"\n\"name\" \"q3_exit_278\"" ) != NULL &&
+			   strstr( map, "\"jkx_source_targetname\" \"to_kejim_base\"" ) != NULL &&
+			   strstr( map, "\"nextMap\" \"q3convert/explicit_base\"" ) != NULL && strstr( map, "artus_mine" ) == NULL,
+		   "Post exit lost its explicit native destination or source identity" );
+}
+
+static void TestCockpitSpeaker( ) {
+	fixture_t			  fixture;
+	idList<unsigned char> bytes = fixture.Build( );
+	bspView_t			  bsp;
+	Check( bsp.Open( bytes.Ptr( ), bytes.Num( ) ), "cockpit speaker fixture source rejected" );
+	mapScriptRunner_t speaker = { };
+	speaker.sourceEntity	  = 1742;
+	memcpy( speaker.targetName, "cin1_sound1", sizeof( "cin1_sound1" ) );
+	memcpy( speaker.cockpitSound, "sound/q3convert/fixture_cue_0", sizeof( "sound/q3convert/fixture_cue_0" ) );
+	speaker.origin[ 0 ] = 4092;
+	speaker.origin[ 1 ] = -1764;
+	speaker.origin[ 2 ] = 58;
+	mapSettings_t settings;
+	settings.jk2Campaign	   = true;
+	settings.scriptRunners	   = &speaker;
+	settings.scriptRunnerCount = 1;
+	testFile_t	output;
+	mapReport_t report;
+	Check( WriteCollisionMap( bsp, 0, output, settings, report ), "cockpit speaker map export failed" );
+	output.bytes.Append( 0 );
+	const char *map = reinterpret_cast<const char *>( output.bytes.Ptr( ) );
+	Check( strstr( map, "\"classname\" \"speaker\"\n\"name\" \"q3_cockpit_speaker_1742\"" ) != NULL &&
+			   strstr( map, "\"jkx_source_targetname\" \"cin1_sound1\"" ) != NULL &&
+			   strstr( map, "\"s_shader\" \"sound/q3convert/fixture_cue_0\"" ) != NULL &&
+			   strstr( map, "\"s_looping\" \"1\"\n\"s_waitfortrigger\" \"0\"\n\"s_global\" \"0\"" ) != NULL &&
+			   strstr( map, "\"origin\" \"4092 -1764 58\"" ) != NULL,
+		   "cockpit speaker must export a positional autostart loop and preserve its cleanup alias" );
+}
+
+static void TestCinematic2Audio( ) {
+	fixture_t			  fixture;
+	idList<unsigned char> bytes = fixture.Build( );
+	bspView_t			  bsp;
+	Check( bsp.Open( bytes.Ptr( ), bytes.Num( ) ), "cinematic2 audio fixture source rejected" );
+	mapScriptRunner_t audio[ 4 ]  = { };
+	const char		 *aliases[]	  = { "restart_music02", "music02", "cin2_bridgenoise2", "cin2_bridgenoise" };
+	const int		  sourceIds[] = { 1, 37, 1716, 1717 };
+	for ( int i = 0; i < 4; ++i ) {
+		audio[ i ].sourceEntity		  = sourceIds[ i ];
+		audio[ i ].cinematicAudio	  = true;
+		audio[ i ].cinematicMusic	  = i < 2;
+		audio[ i ].speakerOnActivator = i == 2;
+		snprintf( audio[ i ].targetName, sizeof( audio[ i ].targetName ), "%s", aliases[ i ] );
+		snprintf( audio[ i ].cockpitSound, sizeof( audio[ i ].cockpitSound ), "sound/q3convert/audio_%d", i );
+	}
+	mapSettings_t settings;
+	settings.jk2Campaign	   = true;
+	settings.scriptRunners	   = audio;
+	settings.scriptRunnerCount = 4;
+	testFile_t	output;
+	mapReport_t report;
+	Check( WriteCollisionMap( bsp, 0, output, settings, report ), "cinematic2 audio map export failed" );
+	output.bytes.Append( 0 );
+	const char *map = reinterpret_cast<const char *>( output.bytes.Ptr( ) );
+	for ( int i = 0; i < 4; ++i ) {
+		const char *namePrefix = i < 2 ? "q3_cinematic_music_" : "q3_cinematic_speaker_";
+		const char *classname  = i < 2 ? "jkx_cinematic_music" : "speaker";
+		char		header[ 128 ];
+		snprintf( header, sizeof( header ), "\"classname\" \"%s\"\n\"name\" \"%s%d\"", classname, namePrefix,
+				  sourceIds[ i ] );
+		const char *entity = strstr( map, header );
+		Check( entity != NULL, "cinematic2 native audio classname and source name must match" );
+		if ( entity == NULL ) {
+			continue;
+		}
+		const char *end = strchr( entity, '}' );
+		char		body[ 1024 ];
+		Check( end != NULL && size_t( end - entity ) < sizeof( body ), "cinematic2 audio entity must close" );
+		if ( end == NULL || size_t( end - entity ) >= sizeof( body ) ) {
+			continue;
+		}
+		memcpy( body, entity, end - entity );
+		body[ end - entity ] = '\0';
+		char alias[ 128 ];
+		snprintf( alias, sizeof( alias ), "\"jkx_source_targetname\" \"%s\"", aliases[ i ] );
+		char sound[ 128 ];
+		snprintf( sound, sizeof( sound ), "\"s_shader\" \"sound/q3convert/audio_%d\"", i );
+		Check( strstr( body, alias ) != NULL && strstr( body, sound ) != NULL &&
+				   strstr( body, "\"s_waitfortrigger\" \"1\"" ) != NULL &&
+				   strstr( body, "\"cinematic\" \"1\"" ) != NULL &&
+				   ( strstr( body, "\"s_looping\" \"1\"\n\"s_waitfortrigger\" \"1\"\n\"s_global\" \"0\"" ) != NULL ) ==
+					   ( i >= 2 ) &&
+				   ( strstr( body, "\"jkx_cinematic_speaker_loop\" \"1\"" ) != NULL ) == ( i >= 2 ) &&
+				   ( strstr( body, "\"jkx_speaker_on_activator\" \"1\"" ) != NULL ) == ( i == 2 ),
+			   "cinematic2 audio must preserve exact alias, trigger state and activator mode" );
+	}
+}
+
+static void TestCinematicLookPoint( ) {
+	fixture_t			  fixture;
+	idList<unsigned char> bytes = fixture.Build( );
+	bspView_t			  bsp;
+	Check( bsp.Open( bytes.Ptr( ), bytes.Num( ) ), "look-point fixture source rejected" );
+	mapScriptRunner_t marker = { };
+	marker.lookPoint		 = true;
+	marker.sourceEntity		 = 1399;
+	memcpy( marker.targetName, "kyle_focus1", sizeof( "kyle_focus1" ) );
+	marker.origin[ 0 ] = 4134;
+	marker.origin[ 1 ] = -1730;
+	marker.origin[ 2 ] = 26;
+	mapSettings_t settings;
+	settings.jk2Campaign	   = true;
+	settings.scriptRunners	   = &marker;
+	settings.scriptRunnerCount = 1;
+	testFile_t	output;
+	mapReport_t report;
+	Check( WriteCollisionMap( bsp, 0, output, settings, report ), "look-point map export failed" );
+	output.bytes.Append( 0 );
+	const char *map = reinterpret_cast<const char *>( output.bytes.Ptr( ) );
+	Check( strstr( map, "\"classname\" \"func_static\"\n\"name\" \"q3_look_point_1399\"" ) != NULL &&
+			   strstr( map, "\"hide\" \"1\"\n\"solid\" \"0\"" ) != NULL &&
+			   strstr( map, "\"jkx_source_targetname\" \"kyle_focus1\"" ) != NULL &&
+			   strstr( map, "\"origin\" \"4134 -1730 26\"" ) != NULL && strstr( map, "\"jkx_ref_tag\"" ) == NULL,
+		   "look point must preserve its alias and position as a hidden non-solid receiver" );
+}
+
+static void TestPlacedModelMap( ) {
+	fixture_t			  fixture;
+	idList<unsigned char> bytes = fixture.Build( );
+	bspView_t			  bsp;
+	Check( bsp.Open( bytes.Ptr( ), bytes.Num( ) ), "placed model fixture source rejected" );
+	mapScriptRunner_t props[ 2 ] = { };
+	props[ 0 ].sourceEntity		 = 42;
+	props[ 0 ].origin[ 0 ]		 = 96;
+	props[ 0 ].origin[ 1 ]		 = -20;
+	props[ 0 ].origin[ 2 ]		 = 7;
+	props[ 0 ].placedAngles[ 1 ] = 90;
+	props[ 0 ].placedSolid		 = true;
+	const float bounds[ 2 ][ 3 ] = { { -8, -17, 0 }, { 10, 18, 32 } };
+	memcpy( props[ 0 ].placedBounds, bounds, sizeof( bounds ) );
+	memcpy( props[ 0 ].placedSource, "models/test/crate.md3", sizeof( "models/test/crate.md3" ) );
+	memcpy( props[ 0 ].placedModel, "models/q3convert/placed_crate.lwo",
+			sizeof( "models/q3convert/placed_crate.lwo" ) );
+	props[ 1 ]				= props[ 0 ];
+	props[ 1 ].sourceEntity = 43;
+	props[ 1 ].placedSolid	= false;
+	mapSettings_t settings;
+	settings.jk2Campaign	   = true;
+	settings.scriptRunners	   = props;
+	settings.scriptRunnerCount = 2;
+	testFile_t	output;
+	mapReport_t report;
+	Check( WriteCollisionMap( bsp, 0, output, settings, report ), "placed model export failed" );
+	output.bytes.Append( 0 );
+	const char *text	= reinterpret_cast<const char *>( output.bytes.Ptr( ) );
+	const char *solid	= strstr( text, "\"name\" \"q3_placed_model_42\"" );
+	const char *scenery = strstr( text, "\"name\" \"q3_placed_model_43\"" );
+	const char *mins	= solid != NULL ? strstr( solid, "\"mins\" \"-8 -17 0\"" ) : NULL;
+	const char *maxs	= solid != NULL ? strstr( solid, "\"maxs\" \"10 18 32\"" ) : NULL;
+	Check( solid != NULL && scenery != NULL && mins != NULL && maxs != NULL && mins < scenery && maxs < scenery &&
+			   strstr( solid, "\"solid\" \"1\"\n\"origin\" \"96 -20 7\"" ) != NULL &&
+			   strstr( scenery, "\"solid\" \"0\"\n\"noclipmodel\" \"1\"" ) != NULL &&
+			   strstr( scenery, "\"mins\"" ) == NULL && strstr( solid, "\"angle\"" ) == NULL &&
+			   strstr( solid, "\"inline\"" ) == NULL,
+		   "placed model changed authored bounds or turned its render pose into a structural/rotated clip" );
+	props[ 0 ].placedModel[ 0 ] = '\0';
+	testFile_t missing;
+	Check( !WriteCollisionMap( bsp, 0, missing, settings, report ) && report.error == MAP_BAD_INPUT,
+		   "placed model emitted a dangling native asset reference" );
+}
+
+static void TestRackMap( ) {
+	fixture_t			  fixture;
+	idList<unsigned char> bytes = fixture.Build( );
+	bspView_t			  bsp;
+	Check( bsp.Open( bytes.Ptr( ), bytes.Num( ) ), "rack fixture source rejected" );
+	mapScriptRunner_t rack = { };
+	rack.sourceEntity	   = 63;
+	rack.rackKind		   = MAP_RACK_AMMO;
+	rack.rackFlags		   = 16 | 64;
+	rack.excludedSkills	   = 1;
+	memcpy( rack.placedSource, "models/map_objects/kejim/weaponsrung.md3",
+			sizeof( "models/map_objects/kejim/weaponsrung.md3" ) );
+	memcpy( rack.placedModel, "models/q3convert/rack.lwo", sizeof( "models/q3convert/rack.lwo" ) );
+	rack.rackSlots[ 0 ].origin[ 1 ] = -8;
+	rack.rackSlots[ 0 ].origin[ 2 ] = 7;
+	rack.rackSlots[ 3 ].origin[ 2 ] = 24;
+	rack.rackSlots[ 0 ].axis[ 0 ]	= 1;
+	rack.rackSlots[ 0 ].axis[ 4 ]	= 1;
+	rack.rackSlots[ 0 ].axis[ 8 ]	= 1;
+	mapSettings_t settings;
+	settings.jk2Campaign	   = true;
+	settings.scriptRunners	   = &rack;
+	settings.scriptRunnerCount = 1;
+	testFile_t	output;
+	mapReport_t report;
+	Check( WriteCollisionMap( bsp, 0, output, settings, report ), "ammo rack export failed" );
+	output.bytes.Append( 0 );
+	const char *text = reinterpret_cast<const char *>( output.bytes.Ptr( ) );
+	Check( strstr( text, "\"jkx_source_class\" \"misc_model_ammo_rack\"" ) != NULL &&
+			   strstr( text, "\"classname\" \"jkx_rack_energy\"\n\"name\" \"q3_rack_item_63_0\"" ) != NULL &&
+			   strstr( text, "\"classname\" \"jkx_rack_energy_hard\"\n\"name\" \"q3_rack_item_63_0_hard\"" ) != NULL &&
+			   strstr( text, "\"classname\" \"jkx_rack_medpac\"\n\"name\" \"q3_rack_item_63_3\"" ) != NULL &&
+			   strstr( text, "q3_rack_item_63_1" ) == NULL && strstr( text, "q3_rack_item_63_2" ) == NULL,
+		   "no-fill rack must export only the first energy slot and its top-shelf medpac" );
+	Check( strstr( text, "\"origin\" \"0 -8 7\"\n\"rotation\" \"1 0 0 0 1 0 0 0 1\"\n"
+						 "\"not_easy\" \"1\"\n\"not_hard\" \"1\"" ) != NULL &&
+			   strstr( text, "\"origin\" \"0 -8 7\"\n\"rotation\" \"1 0 0 0 1 0 0 0 1\"\n"
+							 "\"not_easy\" \"1\"\n\"not_medium\" \"1\"" ) != NULL,
+		   "rack energy variants must share their native pose and have disjoint skill filters" );
+}
+
+static void TestCargoMap( ) {
+	fixture_t			  fixture;
+	idList<unsigned char> bytes = fixture.Build( );
+	bspView_t			  bsp;
+	Check( bsp.Open( bytes.Ptr( ), bytes.Num( ) ), "cargo fixture source rejected" );
+	mapScriptRunner_t cargo		 = { };
+	cargo.sourceEntity			 = 1640;
+	cargo.cargo					 = true;
+	cargo.cargoDrops			 = 8;
+	cargo.excludedSkills		 = 6;
+	cargo.placedBounds[ 1 ][ 2 ] = 73;
+	memcpy( cargo.placedModel, "models/q3convert/cargo.lwo", sizeof( "models/q3convert/cargo.lwo" ) );
+	mapSettings_t settings;
+	settings.jk2Campaign	   = true;
+	settings.scriptRunners	   = &cargo;
+	settings.scriptRunnerCount = 1;
+	testFile_t	output;
+	mapReport_t report;
+	Check( WriteCollisionMap( bsp, 0, output, settings, report ), "cargo export failed" );
+	output.bytes.Append( 0 );
+	const char *text = reinterpret_cast<const char *>( output.bytes.Ptr( ) );
+	Check( strstr( text, "\"classname\" \"jkx_cargo\"\n\"name\" \"q3_cargo_1640\"" ) != NULL &&
+			   strstr( text, "\"jkx_source_target\" \"q3_cargo_release_1640\"" ) != NULL &&
+			   strstr( text, "\"maxs\" \"0 0 73\"\n\"not_medium\" \"1\"\n\"not_hard\" \"1\"" ) != NULL &&
+			   strstr( text, "\"classname\" \"jkx_cargo_battery\"\n\"name\" \"q3_cargo_drop_1640_3\"" ) != NULL &&
+			   strstr( text, "\"jkx_source_targetname\" \"q3_cargo_release_1640\"\n\"start_off\" \"1\"" ) != NULL &&
+			   strstr( text, "\"origin\" \"16 -16 16\"\n\"not_medium\" \"1\"\n\"not_hard\" \"1\"" ) != NULL &&
+			   strstr( text, "q3_cargo_drop_1640_0" ) == NULL,
+		   "cargo hull, release alias, skill exclusions or battery position changed" );
+}
+
 static void TestStructuralMap( ) {
 	fixture_t	   fixture;
 	unsigned char *leaves = fixture.Allocate( LUMP_LEAVES, 2 * 48 );
@@ -1091,13 +2737,13 @@ static void TestProjectorSourceWalls( ) {
 		float	 distance;
 		bool	 portal;
 		float	 expectedMaximum;
+		float	 triangleDistance = 0;
 	};
 
-	const wallCase_t cases[] = { { opaque, 2, false, 1.98f },
-								 { opaque, 2, true, 1.98f },
-								 { opaque, 3.5f, true, 2.98f },
-								 { translucent, 2, true, 2.98f },
-								 { translucent, 2, false, 4 } };
+	const wallCase_t cases[] = { { opaque, 2, false, 1.98f },	   { opaque, 2, true, 1.98f },
+								 { opaque, 3.5f, true, 2.98f },	   { translucent, 2, true, 2.98f },
+								 { translucent, 2, false, 4 },	   { opaque, 2.5f, true, 1.48f, 1.5f },
+								 { opaque, 2, true, 1.98f, 2.5f }, { opaque, 3.6f, true, 2.98f, 3.5f } };
 	for ( int i = 0; i < int( sizeof( cases ) / sizeof( cases[ 0 ] ) ); ++i ) {
 		const wallCase_t &test = cases[ i ];
 		fixture_t		  fixture;
@@ -1119,6 +2765,16 @@ static void TestProjectorSourceWalls( ) {
 		PutInt( fixture.lumps[ LUMP_LEAVES ].Ptr( ) + 44, 1 );
 		PutInt( fixture.lumps[ LUMP_MODELS ].Ptr( ) + 36, 1 );
 
+		if ( test.triangleDistance != 0 ) {
+			unsigned char *vertices = fixture.lumps[ LUMP_VERTICES ].Ptr( );
+			const float	   x[ 3 ]	= { -20, 40, -20 };
+			const float	   z[ 3 ]	= { -20, -20, 40 };
+			for ( int vertex = 0; vertex < 3; ++vertex ) {
+				PutFloat( vertices + vertex * 80, x[ vertex ] );
+				PutFloat( vertices + vertex * 80 + 4, test.triangleDistance );
+				PutFloat( vertices + vertex * 80 + 8, z[ vertex ] );
+			}
+		}
 		const idList<unsigned char> bytes = fixture.Build( );
 		bspView_t					bsp;
 		bspModel_t					world;
@@ -1143,15 +2799,170 @@ static void TestProjectorSourceWalls( ) {
 		spot.up[ 2 ]		  = 2;
 		spot.end[ 0 ]		  = 8;
 		bool	   trimmed;
+		worldTriangleTrace_t		triangles;
+		const bool					materials[ 1 ] = { true };
+		const worldTriangleTrace_t *triangleTrace  = NULL;
+		if ( test.triangleDistance != 0 ) {
+			Check( triangles.Build( bsp, materials, 1, geometrySettings_t( ), work ) && triangles.TriangleCount( ) == 1,
+				   "source wall triangle was not indexed" );
+			triangleTrace = &triangles;
+		}
 		const bool expectTrim = test.expectedMaximum < 4;
-		Check( FitProjectorAreaSides( areas, limits, work, spot, trimmed, &bsp, &world ) && trimmed == expectTrim &&
-				   spot.target[ 1 ] + spot.right[ 1 ] <= test.expectedMaximum &&
+		Check( FitProjectorAreaSides( areas, limits, work, spot, trimmed, &bsp, &world, triangleTrace ) &&
+				   trimmed == expectTrim && spot.target[ 1 ] + spot.right[ 1 ] <= test.expectedMaximum &&
 				   spot.target[ 1 ] + spot.right[ 1 ] > test.expectedMaximum - 0.08f &&
 				   spot.target[ 1 ] - spot.right[ 1 ] == -4 && spot.up[ 2 ] == 2 && spot.end[ 0 ] == 8,
 			   "side fan did not preserve the nearest opaque brush or native boundary" );
 	}
 }
 
+static void TestWorldTriangleOcclusion( ) {
+	fixture_t fixture;
+	PutInt( fixture.lumps[ LUMP_SHADERS ].Ptr( ) + 64, 0 );
+	unsigned char *verts = fixture.lumps[ LUMP_VERTICES ].Ptr( );
+	PutFloat( verts + 8, 20 );
+	PutFloat( verts + 80, 64 );
+	PutFloat( verts + 80 + 8, 20 );
+	PutFloat( verts + 160, 0 );
+	PutFloat( verts + 160 + 4, 64 );
+	PutFloat( verts + 160 + 8, 20 );
+	const char pairText[] = "{\"classname\" \"worldspawn\"}\n"
+							"{\"classname\" \"light\" \"origin\" \"8 8 0\" \"light\" \"16\"}\n"
+							"{\"classname\" \"light\" \"origin\" \"8 8 40\" \"light\" \"16\"}\n";
+	memcpy( fixture.Allocate( LUMP_ENTITIES, sizeof( pairText ) ), pairText, sizeof( pairText ) );
+	idList<unsigned char> bytes = fixture.Build( );
+	bspView_t			  bsp;
+	Check( bsp.Open( bytes.Ptr( ), bytes.Num( ) ), "triangle trace source rejected" );
+	bspModel_t world;
+	Check( bsp.ReadModel( 0, world ), "triangle trace world model rejected" );
+	geometrySettings_t	 settings;
+	uint64_t			 work		 = settings.limits.maximumReferences;
+	bool				 opaque[ 1 ] = { true };
+	worldTriangleTrace_t trace;
+	Check( trace.Build( bsp, opaque, 1, settings, work ) && trace.TriangleCount( ) == 1 && trace.MemoryBytes( ) > 0,
+		   "opaque model 0 triangle was not indexed" );
+	const double	   start[ 3 ] = { 8, 8, 0 };
+	const double	   end[ 3 ]	  = { 8, 8, 40 };
+	worldTriangleHit_t hit;
+	Check( trace.Trace( start, end, -1, settings.limits, work, hit ) && hit.surface == 0 && hit.fraction == 0.5 &&
+			   hit.normal[ 2 ] == 1,
+		   "opaque triangle did not intercept the ray at its source plane" );
+	Check( trace.Trace( end, start, -1, settings.limits, work, hit ) && hit.surface == 0 && hit.fraction == 0.5 &&
+			   hit.normal[ 2 ] == -1,
+		   "opaque triangle trace was not two-sided" );
+	Check( trace.Trace( start, end, 0, settings.limits, work, hit ) && hit.surface < 0,
+		   "source emitter occluded itself" );
+	idList<staticOccluderTriangle_t> native;
+	const staticOccluderTriangle_t	 prop = { { { 0, 0, 10 }, { 64, 0, 10 }, { 0, 64, 10 } } };
+	native.Append( prop );
+	worldTriangleTrace_t combined;
+	Check( combined.Build( bsp, opaque, 1, settings, work, &native ) && combined.TriangleCount( ) == 2 &&
+			   combined.Trace( start, end, 0, settings.limits, work, hit ) &&
+			   hit.surface == bsp.RecordCount( LUMP_SURFACES ) && hit.fraction == 0.25,
+		   "static native triangle did not take precedence or was filtered by BSP self-ignore" );
+	Check( combined.Trace( end, start, -1, settings.limits, work, hit ) && hit.surface == 0 && hit.fraction == 0.5,
+		   "world triangle did not take precedence from the opposite direction" );
+	worldTriangleTrace_t nativeOnly;
+	Check( nativeOnly.Build( bsp, NULL, 0, settings, work, &native ) && nativeOnly.TriangleCount( ) == 1 &&
+			   nativeOnly.Trace( end, start, -1, settings.limits, work, hit ) &&
+			   hit.surface == bsp.RecordCount( LUMP_SURFACES ) && hit.fraction == 0.75,
+		   "native-only trace did not exclude the closer BSP triangle" );
+	retainedLightSet_t pair;
+	entityView_t	   pairEntities;
+	Check( pairEntities.Open( bsp ) && pair.Open( pairEntities, bytes.Num( ) ),
+		   "triangle visibility fixture lights rejected" );
+	idList<bool> visibility;
+	Check( BuildBespinPairVisibility( bsp, pair, 64, trace, settings.limits, work, visibility ) &&
+			   visibility.Num( ) == 4 && !visibility[ 1 ] && !visibility[ 2 ],
+		   "Bespin grouping saw through an opaque triangle" );
+	opaque[ 0 ] = false;
+	worldTriangleTrace_t clearTrace;
+	Check( clearTrace.Build( bsp, opaque, 1, settings, work ) &&
+			   BuildBespinPairVisibility( bsp, pair, 64, clearTrace, settings.limits, work, visibility ) &&
+			   visibility.Num( ) == 4 && visibility[ 1 ] && visibility[ 2 ],
+		   "Bespin grouping blocked a pair across a non-opaque triangle" );
+	retainedLight_t light;
+	light.origin[ 0 ]		= 8;
+	light.origin[ 1 ]		= 8;
+	light.direction[ 2 ]	= 1;
+	light.targetDistance	= 40;
+	light.targetVector[ 2 ] = 40;
+	light.targetRadius		= 4;
+	light.nativeRadius		= 40;
+	lightProjector_t   spot = SpotlightProjector( light );
+	lightRaySettings_t rays;
+	projectorTrim_t	   trim;
+	Check( TrimProjectorDepth( bsp, world, rays, settings.limits, work, spot, trim, &trace ) && trim.trimmed &&
+			   !trim.tilted && spot.end[ 2 ] == 28,
+		   "world triangle did not supply a conservative projector cap" );
+	spot = SpotlightProjector( light );
+	Check( TrimProjectorDepth( bsp, world, rays, settings.limits, work, spot, trim, &trace, 0 ) && !trim.trimmed &&
+			   spot.end[ 2 ] == 40,
+		   "excluded surface supplied a projector cap" );
+	uint64_t tinyWork = 1;
+	Check( !trace.Trace( start, end, -1, settings.limits, tinyWork, hit ) && hit.surface < 0,
+		   "triangle traversal work limit published a partial hit" );
+	opaque[ 0 ] = false;
+	Check( trace.Build( bsp, opaque, 1, settings, work ) && trace.TriangleCount( ) == 0,
+		   "ineligible material was indexed" );
+	opaque[ 0 ]					= true;
+	settings.limits.memoryLimit = size_t( bytes.Num( ) ) + 4096;
+	Check( !trace.Build( bsp, opaque, 1, settings, work ) && trace.TriangleCount( ) == 0,
+		   "triangle index exceeded memory limit or published partial data" );
+	PutInt( fixture.lumps[ LUMP_SHADERS ].Ptr( ) + 64, raven::SURF_SKY );
+	const idList<unsigned char> skyBytes = fixture.Build( );
+	bspView_t					skyBsp;
+	Check( skyBsp.Open( skyBytes.Ptr( ), skyBytes.Num( ) ) &&
+			   trace.Build( skyBsp, opaque, 1, geometrySettings_t( ), work ) && trace.TriangleCount( ) == 0,
+		   "source sky blocked a projector ray" );
+	settings				  = geometrySettings_t( );
+	int cancelAfter			  = 1;
+	settings.limits.cancelled = Cancel;
+	settings.limits.context	  = &cancelAfter;
+	Check( !trace.Build( bsp, opaque, 1, settings, work ) && trace.TriangleCount( ) == 0,
+		   "triangle index ignored cancellation" );
+}
+
+static void TestPointTriangleOcclusion( ) {
+	fixture_t fixture;
+	PutInt( fixture.lumps[ LUMP_SHADERS ].Ptr( ) + 64, 0 );
+	unsigned char *vertices		= fixture.lumps[ LUMP_VERTICES ].Ptr( );
+	const float	   xy[ 3 ][ 2 ] = { { -128, -128 }, { 256, -128 }, { -128, 256 } };
+	for ( int i = 0; i < 3; ++i ) {
+		PutFloat( vertices + i * 80, xy[ i ][ 0 ] );
+		PutFloat( vertices + i * 80 + 4, xy[ i ][ 1 ] );
+		PutFloat( vertices + i * 80 + 8, 20 );
+	}
+	const idList<unsigned char> bytes = fixture.Build( );
+	bspView_t					bsp;
+	bspModel_t					world;
+	if ( !bsp.Open( bytes.Ptr( ), bytes.Num( ) ) || !bsp.ReadModel( 0, world ) ) {
+		Check( false, "point triangle fixture could not open" );
+		return;
+	}
+	const geometrySettings_t settings;
+	uint64_t				 work = settings.limits.maximumReferences;
+	worldTriangleTrace_t	 trace;
+	bool					 opaque[] = { true };
+	Check( trace.Build( bsp, opaque, 1, settings, work ) && trace.TriangleCount( ) == 1,
+		   "point triangle fixture did not index the non-brush ceiling" );
+	retainedLight_t light;
+	light.nativeRadius = 40;
+	lightRaySettings_t rays;
+	rays.spacing = 32;
+	pointLightBounds_t bounds;
+	Check( TrimPointLight( bsp, world, light, rays, settings.limits, work, bounds ) && !bounds.trimmed,
+		   "brush-only trim changed a light without a solid brush" );
+	Check( TrimPointLight( bsp, world, light, rays, settings.limits, work, bounds, &trace ) && bounds.trimmed &&
+			   bounds.radius[ 0 ] == 40 && bounds.radius[ 1 ] == 40 && bounds.radius[ 2 ] == 34 &&
+			   bounds.origin[ 2 ] == -6 && bounds.center[ 2 ] == 6 && ( bounds.escapedFaces & 16 ) != 0 &&
+			   ( bounds.escapedFaces & 32 ) == 0,
+		   "triangle-only ceiling failed to trim one side with a fixed emitter and retained escapes" );
+	opaque[ 0 ] = false;
+	Check( trace.Build( bsp, opaque, 1, settings, work ) &&
+			   TrimPointLight( bsp, world, light, rays, settings.limits, work, bounds, &trace ) && !bounds.trimmed,
+		   "ineligible material trimmed a point light" );
+}
 
 static void TestWorldRay( ) {
 	fixture_t	   fixture;
@@ -1243,6 +3054,47 @@ static void TestWorldRay( ) {
 			   bounds.origin[ 0 ] == -8 && bounds.center[ 0 ] == 8 && ( bounds.escapedFaces & 2 ) == 0 &&
 			   ( bounds.escapedFaces & 1 ) != 0,
 		   "point trim lost the emitter offset, wall margin or escaped bound" );
+	const float face[ 3 ][ 2 ]	 = { { -128, -128 }, { 256, -128 }, { -128, 256 } };
+	const float triangleDepths[] = { 20, 55 };
+	const float expectedRadii[]	 = { 46, 56 };
+	for ( int i = 0; i < 2; ++i ) {
+		unsigned char *vertices = fixture.lumps[ LUMP_VERTICES ].Ptr( );
+		for ( int vertex = 0; vertex < 3; ++vertex ) {
+			PutFloat( vertices + vertex * 80, triangleDepths[ i ] );
+			PutFloat( vertices + vertex * 80 + 4, face[ vertex ][ 0 ] );
+			PutFloat( vertices + vertex * 80 + 8, face[ vertex ][ 1 ] );
+		}
+		const idList<unsigned char> geometryBytes = fixture.Build( );
+		bspView_t					geometryBsp;
+		bspModel_t					geometryWorld;
+		worldTriangleTrace_t		geometryTrace;
+		const bool					materialEligibility[] = { true, false, false };
+		geometrySettings_t			geometrySettings;
+		uint64_t					geometryWork = geometrySettings.limits.maximumReferences;
+		Check( geometryBsp.Open( geometryBytes.Ptr( ), geometryBytes.Num( ) ) &&
+				   geometryBsp.ReadModel( 0, geometryWorld ) &&
+				   geometryTrace.Build( geometryBsp, materialEligibility, 3, geometrySettings, geometryWork ) &&
+				   TrimPointLight( geometryBsp, geometryWorld, light, settings, limits, geometryWork, bounds,
+								   &geometryTrace ) &&
+				   bounds.trimmed && bounds.radius[ 0 ] == expectedRadii[ i ] &&
+				   bounds.origin[ 0 ] + bounds.center[ 0 ] == light.origin[ 0 ],
+			   "point trim did not preserve the nearer of brush and triangle hits" );
+		idList<staticOccluderTriangle_t> native;
+		staticOccluderTriangle_t		 prop;
+		for ( int vertex = 0; vertex < 3; ++vertex ) {
+			prop.points[ vertex ][ 0 ] = triangleDepths[ i ];
+			prop.points[ vertex ][ 1 ] = face[ vertex ][ 0 ];
+			prop.points[ vertex ][ 2 ] = face[ vertex ][ 1 ];
+		}
+		native.Append( prop );
+		const bool noWorldMaterials[] = { false, false, false };
+		Check( geometryTrace.Build( geometryBsp, noWorldMaterials, 3, geometrySettings, geometryWork, &native ) &&
+				   TrimPointLight( geometryBsp, geometryWorld, light, settings, limits, geometryWork, bounds,
+								   &geometryTrace ) &&
+				   bounds.trimmed && bounds.radius[ 0 ] == expectedRadii[ i ] &&
+				   bounds.origin[ 0 ] + bounds.center[ 0 ] == light.origin[ 0 ] && ( bounds.escapedFaces & 1 ) != 0,
+			   "retained static prop trace did not preserve the nearer blocker, emitter or escaped face" );
+	}
 	light.protectedSource		= true;
 	const uint64_t previousWork = work;
 	Check( TrimPointLight( bsp, world, light, settings, limits, work, bounds ) && !bounds.trimmed && bounds.rays == 0 &&
@@ -1637,48 +3489,6 @@ static void TestStaticMd3( ) {
 	Check( !ReadStaticMd3( bytes, sizeof( bytes ), limits, meshes ), "MD3 ignored cancellation" );
 }
 
-static void TestRoffClip( ) {
-	unsigned char data[ 84 ] = { 'R', 'O', 'F', 'F' };
-	PutInt( data + 4, 2 );
-	PutInt( data + 8, 2 );
-	PutInt( data + 12, 50 );
-	PutFloat( data + 28, -4.0f );
-	PutFloat( data + 40, 30.0f );
-	PutInt( data + 44, -1 );
-	PutFloat( data + 60, -99.0f );
-	PutInt( data + 76, -1 );
-	roffClip_t clip;
-	Check( ReadRoffClip( data, sizeof( data ), clip ) && clip.frameCount == 2 && clip.milliseconds == 50 &&
-			   clip.samples[ 0 ][ 2 ] == 0.0f && clip.samples[ 1 ][ 2 ] == -4.0f && clip.samples[ 1 ][ 5 ] == 30.0f,
-		   "ROFF lost authored timing, axes, or Raven's terminal hold" );
-	Check( !ReadRoffClip( data, sizeof( data ) - 1, clip ), "ROFF accepted truncation" );
-	PutInt( data + 12, 49 );
-	Check( !ReadRoffClip( data, sizeof( data ), clip ), "ROFF accepted a too-short interval" );
-	PutInt( data + 12, 50 );
-	PutInt( data + 80, 1 );
-	Check( !ReadRoffClip( data, sizeof( data ), clip ), "ROFF silently discarded a note track" );
-	PutInt( data + 80, 0 );
-	PutInt( data + 60, 0x7f800000 );
-	Check( !ReadRoffClip( data, sizeof( data ), clip ), "ROFF accepted an infinite final delta" );
-}
-
-static void TestRoffFrameLimit( ) {
-	unsigned char data[ 20 + 161 * 32 ] = { 'R', 'O', 'F', 'F' };
-	PutInt( data + 4, 2 );
-	PutInt( data + 8, 160 );
-	PutInt( data + 12, 50 );
-	for ( int i = 0; i < 161; ++i ) {
-		PutFloat( data + 20 + i * 32, 1.0f );
-		PutInt( data + 44 + i * 32, -1 );
-	}
-	roffClip_t clip;
-	Check( ReadRoffClip( data, 20 + 160 * 32, clip ) && clip.frameCount == 160 && clip.milliseconds == 50 &&
-			   clip.samples[ 159 ][ 0 ] == 159.0f,
-		   "ROFF rejected the maximum clip length or lost its final sample" );
-	PutInt( data + 8, 161 );
-	Check( !ReadRoffClip( data, sizeof( data ), clip ), "ROFF accepted a clip beyond the frame limit" );
-}
-
 static void TestLwoExport( ) {
 	fixture_t fixture;
 	PutFloat( fixture.lumps[ LUMP_VERTICES ].Ptr( ) + 80 + 4, 7 );
@@ -2025,7 +3835,6 @@ static void TestSourceGrid( ) {
 			   !grid.Open( bsp, entities, limits, work ) && grid.Error( ) == SOURCE_GRID_BAD_STYLE,
 		   "source grid accepted an out-of-range active style index" );
 }
-
 
 static void TestAuthoredLightOverlapVolumes( ) {
 	double pyramid[ 8 ][ 3 ] = { };
@@ -2607,6 +4416,2104 @@ static void TestShaderRecords( ) {
 		   "unclosed shader diagnostic did not identify EOF" );
 }
 
+static void TestIcarusYaw( ) {
+	unsigned char bytes[ 256 ]	  = { 73, 66, 73, 0, 195, 245, 200, 63 };
+	const char	 *fields[]		  = { "SET_LOCKYAW", "SET_LOCKYAW", "SET_LOCKYAW", "SET_DYAW" };
+	const char	 *operands[]	  = { "210", "off", "auto", NULL };
+	int			  offset		  = 8;
+	int			  lockValueOffset = 0;
+	for ( int i = 0; i < 4; ++i ) {
+		PutInt( bytes + offset, 26 );
+		PutInt( bytes + offset + 4, 2 );
+		offset += 9;
+		const int fieldLength = int( strlen( fields[ i ] ) ) + 1;
+		PutInt( bytes + offset, 4 );
+		PutInt( bytes + offset + 4, fieldLength );
+		memcpy( bytes + offset + 8, fields[ i ], fieldLength );
+		offset += 8 + fieldLength;
+		const char *operand = operands[ i ];
+		if ( operand == NULL ) {
+			PutInt( bytes + offset, 6 );
+			PutInt( bytes + offset + 4, 4 );
+			PutFloat( bytes + offset + 8, 180.0f );
+			offset += 12;
+		} else {
+			const int length = int( strlen( operand ) ) + 1;
+			PutInt( bytes + offset, 4 );
+			PutInt( bytes + offset + 4, length );
+			memcpy( bytes + offset + 8, operand, length );
+			if ( i == 0 ) {
+				lockValueOffset = offset + 8;
+			}
+			offset += 8 + length;
+		}
+	}
+	icarusView_t		view;
+	icarusTranslation_t translation;
+	testFile_t			output;
+	Check( view.Open( bytes, offset ) && WriteIcarusScript( view, "yaw", &output, translation ) &&
+			   translation.instructions == 4,
+		   "ICARUS yaw lock, unlock, capture and desired yaw did not translate" );
+	output.bytes.Append( 0 );
+	const char *text = reinterpret_cast<const char *>( output.bytes.Ptr( ) );
+	Check( strstr( text, "owner.jkxSetActor( \"SET_LOCKYAW\", 210 )" ) != NULL &&
+			   strstr( text, "owner.jkxSetActor( \"SET_LOCKYAW_OFF\", 0 )" ) != NULL &&
+			   strstr( text, "owner.jkxSetActor( \"SET_LOCKYAW_AUTO\", 0 )" ) != NULL &&
+			   strstr( text, "owner.jkxSetActor( \"SET_DYAW\", 180 )" ) != NULL,
+		   "ICARUS yaw mode or angle changed in generated script" );
+	bytes[ lockValueOffset + 2 ] = 'x';
+	testFile_t invalid;
+	Check( view.Open( bytes, offset ) && !WriteIcarusScript( view, "yaw", &invalid, translation ) &&
+			   translation.offset == 8,
+		   "ICARUS accepted a partially numeric lock angle" );
+}
+
+static void TestIcarusActorFlush( ) {
+	unsigned char bytes[ 64 ] = { 73, 66, 73, 0, 195, 245, 200, 63 };
+	PutInt( bytes + 8, 31 );
+	PutInt( bytes + 17, 26 );
+	PutInt( bytes + 21, 2 );
+	PutInt( bytes + 26, 4 );
+	PutInt( bytes + 30, sizeof( "SET_ANGERSCRIPT" ) );
+	memcpy( bytes + 34, "SET_ANGERSCRIPT", sizeof( "SET_ANGERSCRIPT" ) );
+	PutInt( bytes + 50, 4 );
+	PutInt( bytes + 54, sizeof( "NULL" ) );
+	memcpy( bytes + 58, "NULL", sizeof( "NULL" ) );
+
+	icarusView_t		view;
+	icarusTranslation_t translation;
+	testFile_t			output;
+	Check( view.Open( bytes, 63 ) && WriteIcarusScript( view, "actor_flush", &output, translation ) &&
+			   translation.instructions == 2,
+		   "ICARUS actor flush and callback clear did not translate" );
+	output.bytes.Append( 0 );
+	const char *script = reinterpret_cast<const char *>( output.bytes.Ptr( ) );
+	const char *flush  = strstr( script, "owner.jkxFlushActor();" );
+	Check( flush != NULL && strstr( flush, "owner.setKey( \"jkx_anger_function\", \"\" );" ) != NULL,
+		   "ICARUS flush must precede clearing the actor callback" );
+
+	bytes[ 16 ] = 1;
+	testFile_t invalid;
+	Check( view.Open( bytes, 63 ) && !WriteIcarusScript( view, "actor_flush", &invalid, translation ) &&
+			   translation.offset == 8,
+		   "ICARUS accepted unexpected actor flush flags" );
+}
+
+static void TestIcarusActorFlags( ) {
+	unsigned char bytes[ 2048 ] = { 73, 66, 73, 0, 195, 245, 200, 63 };
+	const char	 *fields[]		= { "SET_LEADER",		 "SET_LEADER",		  "SET_IGNOREENEMIES", "SET_IGNOREENEMIES",
+									"SET_CROUCHED",		 "SET_CROUCHED",	  "SET_FIRE_WEAPON",   "SET_FIRE_WEAPON",
+									"SET_FACE_MOVEDIR",	 "SET_DONT_FLEE",	  "SET_IGNOREPAIN",	   "SET_INVINCIBLE",
+									"SET_PLAYER_USABLE", "SET_PLAYER_USABLE", "SET_DONT_FLEE",	   "SET_LOCKED_ENEMY",
+									"SET_NOTARGET",		 "SET_PLAYER_LOCKED", "SET_PLAYER_LOCKED" };
+	const char	 *values[] = { "NULL", "none",	"true", "false", "true",	"false", "true", "false", "true", "true",
+							   "true", "false", "true", "false", "DEFAULT", "true",	 "true", "true",  "false" };
+	int			  offset			= 8;
+	int			  leaderValueOffset = 0;
+	for ( int i = 0; i < 19; ++i ) {
+		PutInt( bytes + offset, 26 );
+		PutInt( bytes + offset + 4, 2 );
+		offset += 9;
+		const char *members[] = { fields[ i ], values[ i ] };
+		for ( int member = 0; member < 2; ++member ) {
+			const int length = int( strlen( members[ member ] ) ) + 1;
+			PutInt( bytes + offset, 4 );
+			PutInt( bytes + offset + 4, length );
+			memcpy( bytes + offset + 8, members[ member ], length );
+			if ( i == 0 && member == 1 ) {
+				leaderValueOffset = offset + 8;
+			}
+			offset += 8 + length;
+		}
+	}
+	icarusView_t		view;
+	icarusTranslation_t translation;
+	testFile_t			output;
+	Check( view.Open( bytes, offset ) && WriteIcarusScript( view, "actor_flags", &output, translation ) &&
+			   translation.instructions == 19,
+		   "ICARUS leader clearing and enemy-ignore flags did not translate" );
+	output.bytes.Append( 0 );
+	const char *script = reinterpret_cast<const char *>( output.bytes.Ptr( ) );
+	Check( strstr( script, "owner.jkxSetActor( \"SET_DONT_FLEE\", 0 )" ) != NULL &&
+			   strstr( script, "owner.jkxSetActor( \"SET_LOCKED_ENEMY\", 1 )" ) != NULL &&
+			   strstr( script, "owner.jkxSetActor( \"SET_NOTARGET\", 1 )" ) != NULL,
+		   "ICARUS rescue combat flags lost their authored values" );
+	Check( strstr( script, "owner.jkxSetActor( \"SET_PLAYER_USABLE\", 1 )" ) != NULL &&
+			   strstr( script, "owner.jkxSetActor( \"SET_PLAYER_USABLE\", 0 )" ) != NULL,
+		   "ICARUS player use flag did not retain its enable and disable values" );
+	Check( strstr( script, "owner.jkxSetActor( \"SET_IGNOREPAIN\", 1 )" ) != NULL &&
+			   strstr( script, "owner.jkxSetActor( \"SET_INVINCIBLE\", 0 )" ) != NULL,
+		   "ICARUS actor protection flags did not retain their distinct values" );
+	Check( strstr( script, "owner.jkxSetActor( \"SET_PLAYER_LOCKED\", 1 )" ) != NULL &&
+			   strstr( script, "owner.jkxSetActor( \"SET_PLAYER_LOCKED\", 0 )" ) != NULL,
+		   "ICARUS player lock did not retain both authored values" );
+	const char *leader = strstr( script, "owner.jkxSetActor( \"SET_LEADER\", 0 )" );
+	Check( leader != NULL && strstr( leader + 1, "owner.jkxSetActor( \"SET_LEADER\", 0 )" ) != NULL &&
+			   strstr( script, "owner.jkxSetActor( \"SET_IGNOREENEMIES\", 1 )" ) != NULL &&
+			   strstr( script, "owner.jkxSetActor( \"SET_IGNOREENEMIES\", 0 )" ) != NULL &&
+			   strstr( script, "owner.jkxSetActor( \"SET_CROUCHED\", 1 )" ) != NULL &&
+			   strstr( script, "owner.jkxSetActor( \"SET_CROUCHED\", 0 )" ) != NULL &&
+			   strstr( script, "owner.jkxSetActor( \"SET_FIRE_WEAPON\", 1 )" ) != NULL &&
+			   strstr( script, "owner.jkxSetActor( \"SET_FIRE_WEAPON\", 0 )" ) != NULL &&
+			   strstr( script, "owner.jkxSetActor( \"SET_FACE_MOVEDIR\", 1 )" ) != NULL &&
+			   strstr( script, "owner.jkxSetActor( \"SET_DONT_FLEE\", 1 )" ) != NULL,
+		   "ICARUS actor flag mapping changed" );
+	memcpy( bytes + leaderValueOffset, "ky\"e", 4 );
+	testFile_t invalid;
+	Check( view.Open( bytes, offset ) && !WriteIcarusScript( view, "actor_flags", &invalid, translation ) &&
+			   translation.offset == 8,
+		   "ICARUS accepted an invalid character in a named leader" );
+}
+
+static void TestIcarusFollowLeader( ) {
+	unsigned char	  bytes[ 192 ]		  = { 73, 66, 73, 0, 195, 245, 200, 63 };
+	const char *const fields[]			  = { "SET_BEHAVIOR_STATE", "SET_LEADER", "SET_FOLLOWDIST" };
+	const char *const values[]			  = { "BS_FOLLOW_LEADER", "kyle" };
+	int				  offset			  = 8;
+	int				  distanceInstruction = 0;
+	int				  distanceValue		  = 0;
+	for ( int i = 0; i < 3; ++i ) {
+		if ( i == 2 ) {
+			distanceInstruction = offset;
+		}
+		PutInt( bytes + offset, 26 );
+		PutInt( bytes + offset + 4, 2 );
+		offset += 9;
+		const int fieldLength = int( strlen( fields[ i ] ) ) + 1;
+		PutInt( bytes + offset, 4 );
+		PutInt( bytes + offset + 4, fieldLength );
+		memcpy( bytes + offset + 8, fields[ i ], fieldLength );
+		offset += 8 + fieldLength;
+		if ( i == 2 ) {
+			PutInt( bytes + offset, 6 );
+			PutInt( bytes + offset + 4, 4 );
+			distanceValue = offset + 8;
+			PutFloat( bytes + distanceValue, 200.0f );
+			offset += 12;
+		} else {
+			const int valueLength = int( strlen( values[ i ] ) ) + 1;
+			PutInt( bytes + offset, 4 );
+			PutInt( bytes + offset + 4, valueLength );
+			memcpy( bytes + offset + 8, values[ i ], valueLength );
+			offset += 8 + valueLength;
+		}
+	}
+	icarusView_t		view;
+	icarusTranslation_t translation;
+	testFile_t			output;
+	Check( view.Open( bytes, offset ) && WriteIcarusScript( view, "follow_leader", &output, translation ) &&
+			   translation.instructions == 3,
+		   "ICARUS authored follow leader sequence did not translate" );
+	output.bytes.Append( 0 );
+	const char *script	 = reinterpret_cast<const char *>( output.bytes.Ptr( ) );
+	const char *mode	 = strstr( script, "owner.jkxSetActor( \"SET_BEHAVIOR_STATE\", 2 )" );
+	const char *leader	 = strstr( script, "owner.jkxSetLeader( \"kyle\" )" );
+	const char *distance = strstr( script, "owner.jkxSetActor( \"SET_FOLLOWDIST\", 200 )" );
+	Check( strstr( script, "scriptEvent float jkxSetLeader( string target );" ) != NULL && mode != NULL &&
+			   leader != NULL && distance != NULL && mode < leader && leader < distance,
+		   "ICARUS did not preserve the follow mode, named leader and authored distance in order" );
+	PutFloat( bytes + distanceValue, -1.0f );
+	testFile_t invalid;
+	Check( view.Open( bytes, offset ) && !WriteIcarusScript( view, "follow_leader", &invalid, translation ) &&
+			   translation.offset == distanceInstruction && translation.opcode == 26,
+		   "ICARUS negative follow distance did not report its source instruction" );
+}
+
+struct icarusVoiceFixture_t {
+	icarusSoundMode_t mode;
+	int				  calls;
+	bool			  silent;
+};
+
+static bool TestIcarusVoiceSample( const char *sample, int, icarusSoundMode_t mode, char ( &path )[ 128 ],
+								   void *context ) {
+	icarusVoiceFixture_t &fixture = *static_cast<icarusVoiceFixture_t *>( context );
+	++fixture.calls;
+	if ( mode != fixture.mode || strcmp( sample, "sound/jan.wav" ) != 0 ) {
+		return false;
+	}
+	idStr::snPrintf( path, sizeof( path ), "%s", fixture.silent ? "" : "sound/q3convert/jan_cue" );
+	return true;
+}
+
+static void TestIcarusVoiceMode( const char *channel, icarusSoundMode_t mode, bool silent = false ) {
+	unsigned char bytes[ 256 ] = { 73, 66, 73, 0, 195, 245, 200, 63 };
+	const int	  opcodes[]	   = { 41, 20, 25, 42, 23 };
+	const int	  members[]	   = { 1, 2, 0, 1, 1 };
+	const char	 *texts[]	   = { "shh", channel, "sound/jan.wav", "shh", "shh" };
+	int			  offset	   = 8;
+	int			  textIndex	   = 0;
+	for ( int i = 0; i < 5; ++i ) {
+		PutInt( bytes + offset, opcodes[ i ] );
+		PutInt( bytes + offset + 4, members[ i ] );
+		offset += 9;
+		for ( int member = 0; member < members[ i ]; ++member ) {
+			const char *text   = texts[ textIndex++ ];
+			const int	length = int( strlen( text ) ) + 1;
+			PutInt( bytes + offset, 4 );
+			PutInt( bytes + offset + 4, length );
+			memcpy( bytes + offset + 8, text, length );
+			offset += 8 + length;
+		}
+	}
+	icarusView_t		view;
+	icarusTranslation_t translation;
+	testFile_t			output;
+	icarusVoiceFixture_t fixture = { mode, 0, silent };
+	Check( view.Open( bytes, offset ) &&
+			   WriteIcarusScript( view, "voice_mode", &output, translation, TestIcarusVoiceSample, &fixture ) &&
+			   fixture.calls == 1,
+		   "ICARUS voice did not preserve the source sample and channel mode" );
+	output.bytes.Append( 0 );
+	const char *script = reinterpret_cast<const char *>( output.bytes.Ptr( ) );
+	const char *completion = silent ? "if ( !jkxWaitVoice ) { return 0; }"
+									: "return owner.startSoundShader( \"sound/q3convert/jan_cue\", 1 )";
+	Check( strstr( script, completion ) != NULL &&
+			   strstr( script, "jkxVoiceEnd8 = sys.getTime() + jkx_icarus_voice_mode_task_8( owner, 0 )" ) != NULL &&
+			   strstr( script, "sys.wait( jkxVoiceEnd8 - sys.getTime() )" ) != NULL,
+		   "ICARUS voice changed task startup or duration-based join" );
+}
+
+static void TestIcarusNamedNavGoal( ) {
+	unsigned char	  bytes[ 256 ]	 = { 73, 66, 73, 0, 195, 245, 200, 63 };
+	const int		  opcodes[]		 = { 41, 26, 25, 42, 30, 23, 30 };
+	const int		  members[]		 = { 1, 2, 0, 1, 1, 1, 1 };
+	const char *const texts[]		 = { "patrol", "SET_NAVGOAL", "post", "patrol", "midway", "patrol", "arrived" };
+	int				  offset		 = 8;
+	int				  textIndex		 = 0;
+	int				  goalTextOffset = 0;
+	int				  waitTextOffset = 0;
+	int				  goalInstructionOffset = 0;
+	int				  waitInstructionOffset = 0;
+	for ( int i = 0; i < int( sizeof( opcodes ) / sizeof( opcodes[ 0 ] ) ); ++i ) {
+		if ( opcodes[ i ] == 26 ) {
+			goalInstructionOffset = offset;
+		} else if ( opcodes[ i ] == 23 ) {
+			waitInstructionOffset = offset;
+		}
+		PutInt( bytes + offset, opcodes[ i ] );
+		PutInt( bytes + offset + 4, members[ i ] );
+		offset += 9;
+		for ( int member = 0; member < members[ i ]; ++member ) {
+			const char *text   = texts[ textIndex++ ];
+			const int	length = int( strlen( text ) ) + 1;
+			PutInt( bytes + offset, 4 );
+			PutInt( bytes + offset + 4, length );
+			if ( opcodes[ i ] == 26 && member == 1 ) {
+				goalTextOffset = offset + 8;
+			} else if ( opcodes[ i ] == 23 ) {
+				waitTextOffset = offset + 8;
+			}
+			memcpy( bytes + offset + 8, text, length );
+			offset += 8 + length;
+		}
+	}
+	icarusView_t		view;
+	icarusTranslation_t translation;
+	testFile_t			output;
+	Check( view.Open( bytes, offset ) && WriteIcarusScript( view, "named_nav", &output, translation ),
+		   "ICARUS named movement did not translate" );
+	output.bytes.Append( 0 );
+	const char *script	= reinterpret_cast<const char *>( output.bytes.Ptr( ) );
+	const char *start	= strstr( script, "jkxNavStatus8 = owner.jkxStartNavGoal( \"post\" )" );
+	const char *midway	= strstr( script, "owner.jkxUse( \"midway\"" );
+	const char *join	= strstr( script, "jkxIcarusJoinNavGoal( owner, \"post\", jkxNavStatus8 )" );
+	const char *arrived = strstr( script, "owner.jkxUse( \"arrived\"" );
+	Check( start != NULL && midway != NULL && join != NULL && arrived != NULL && start < midway && midway < join &&
+			   join < arrived &&
+			   strstr( start + sizeof( "jkxNavStatus8 = owner.jkxStartNavGoal( \"post\" )" ) - 1,
+					   "owner.jkxStartNavGoal(" ) == NULL &&
+			   strstr( script, "thread jkx_" ) == NULL &&
+			   strstr( script, "if ( jkxNavStatus8 < 0 ) { return; }" ) != NULL &&
+			   strstr( script, "status = owner.jkxNavGoalStatus( goal )" ) != NULL &&
+			   strstr( script, "return status > 0;" ) != NULL,
+		   "ICARUS named movement must launch once, keep work between DO and WAIT, and gate continuation on arrival" );
+
+	memcpy( bytes + waitTextOffset, "unseen", sizeof( "unseen" ) );
+	testFile_t unknownWait;
+	Check( view.Open( bytes, offset ) && !WriteIcarusScript( view, "named_nav", &unknownWait, translation ) &&
+			   translation.offset == waitInstructionOffset && translation.opcode == 23,
+		   "unknown named movement WAIT did not report its source instruction" );
+	memcpy( bytes + waitTextOffset, "patrol", sizeof( "patrol" ) );
+	memcpy( bytes + goalTextOffset, "null", sizeof( "null" ) );
+	testFile_t invalidGoal;
+	Check( view.Open( bytes, offset ) && !WriteIcarusScript( view, "named_nav", &invalidGoal, translation ) &&
+			   translation.offset == goalInstructionOffset && translation.opcode == 26,
+		   "invalid named movement goal did not report its source instruction" );
+}
+
+static void TestIcarusMoveTagParameter( ) {
+	unsigned char bytes[ 256 ] = { 73, 66, 73, 0, 195, 245, 200, 63 };
+	int			  offset	   = 8;
+	PutInt( bytes + offset, 21 );
+	PutInt( bytes + offset + 4, 6 );
+	offset += 9;
+	const int	types[]			= { 49, 36, 6, 4, 6, 6 };
+	const float values[]		= { 49, 36, 4, 0, 54, 1000 };
+	const char	parm[]			= "SET_PARM2";
+	int			parameterOffset = 0;
+	for ( int i = 0; i < 6; ++i ) {
+		PutInt( bytes + offset, types[ i ] );
+		PutInt( bytes + offset + 4, i == 3 ? sizeof( parm ) : 4 );
+		offset += 8;
+		if ( i == 3 ) {
+			parameterOffset = offset;
+			memcpy( bytes + offset, parm, sizeof( parm ) );
+			offset += sizeof( parm );
+		} else {
+			PutFloat( bytes + offset, values[ i ] );
+			offset += 4;
+		}
+	}
+	PutInt( bytes + offset, 23 );
+	PutInt( bytes + offset + 4, 1 );
+	offset += 9;
+	PutInt( bytes + offset, 6 );
+	PutInt( bytes + offset + 4, 4 );
+	PutFloat( bytes + offset + 8, 1000 );
+	offset += 12;
+	icarusView_t		script;
+	testFile_t			output;
+	icarusTranslation_t result = { };
+	const bool			translated =
+		script.Open( bytes, offset ) && WriteIcarusScript( script, "machine_move", &output, result );
+	if ( !translated ) {
+		fprintf( stderr, "Parameter MOVE fixture: decode %d at %d, translate opcode %u at %d\n", script.Error( ),
+				 script.ErrorOffset( ), result.opcode, result.offset );
+	}
+	Check( translated, "Raven parameter-selected mover tag failed to translate" );
+	output.bytes.Append( 0 );
+	const char *text = reinterpret_cast<const char *>( output.bytes.Ptr( ) );
+	const char *move = strstr( text, "owner.jkxMoveToTagParameter( 2, 1.000 )" );
+	Check( move != NULL && strstr( move, "sys.wait( 1.000000000 )" ) != NULL &&
+			   strstr( move, "sys.waitFor( owner )" ) == NULL,
+		   "parameter-selected mover must use source duration and only the explicit source wait" );
+	bytes[ parameterOffset + sizeof( parm ) - 2 ] = '0';
+	testFile_t rejected;
+	Check( script.Open( bytes, offset ) && !WriteIcarusScript( script, "machine_move", &rejected, result ) &&
+			   result.opcode == 21 && result.offset == 8,
+		   "invalid Raven mover parameter did not report its source instruction" );
+}
+
+static void TestIcarusMouseEvents( ) {
+	unsigned char	  bytes[ 256 ] = { 73, 66, 73, 0, 195, 245, 200, 63 };
+	const char *const fields[]	   = { "SET_VIEWENTITY", "SET_VIEWENTITY", "SET_WALKSPEED", "SET_RUNSPEED" };
+	const char *const targets[]	   = { "mouse", "NULL" };
+	const float		  speeds[]	   = { 180, 300 };
+	int				  offset	   = 8;
+	for ( int i = 0; i < 4; ++i ) {
+		PutInt( bytes + offset, 26 );
+		PutInt( bytes + offset + 4, 2 );
+		offset += 9;
+		const int length = int( strlen( fields[ i ] ) ) + 1;
+		PutInt( bytes + offset, 4 );
+		PutInt( bytes + offset + 4, length );
+		memcpy( bytes + offset + 8, fields[ i ], length );
+		offset += 8 + length;
+		if ( i < 2 ) {
+			const int targetLength = int( strlen( targets[ i ] ) ) + 1;
+			PutInt( bytes + offset, 4 );
+			PutInt( bytes + offset + 4, targetLength );
+			memcpy( bytes + offset + 8, targets[ i ], targetLength );
+			offset += 8 + targetLength;
+		} else {
+			PutInt( bytes + offset, 6 );
+			PutInt( bytes + offset + 4, 4 );
+			PutFloat( bytes + offset + 8, speeds[ i - 2 ] );
+			offset += 12;
+		}
+	}
+	icarusView_t		view;
+	icarusTranslation_t translation;
+	testFile_t			output;
+	Check( view.Open( bytes, offset ) && WriteIcarusScript( view, "mouse_events", &output, translation ) &&
+			   translation.instructions == 4,
+		   "ICARUS mouse control and movement setters did not translate" );
+	output.bytes.Append( 0 );
+	const char *script = reinterpret_cast<const char *>( output.bytes.Ptr( ) );
+	Check( strstr( script, "scriptEvent float jkxSetViewEntity( string target );" ) != NULL &&
+			   strstr( script, "owner.jkxSetViewEntity( \"mouse\" )" ) != NULL &&
+			   strstr( script, "owner.jkxSetViewEntity( \"NULL\" )" ) != NULL &&
+			   strstr( script, "owner.jkxSetActor( \"SET_WALKSPEED\", 180 )" ) != NULL &&
+			   strstr( script, "owner.jkxSetActor( \"SET_RUNSPEED\", 300 )" ) != NULL,
+		   "ICARUS mouse events lost their owner, movement speed or clear operation" );
+}
+
+static void TestIcarusViewTarget( ) {
+	unsigned char bytes[ 224 ] = { 73, 66, 73, 0, 195, 245, 200, 63 };
+	const char	 *fields[]	   = { "SET_VIEWTARGET", "SET_LOOK_TARGET", "SET_WATCHTARGET", "SET_WATCHTARGET" };
+	const char	 *targets[]	   = { "st_guard2", "st_guard2", "trip1", "NULL" };
+	int			  offset	   = 8;
+	for ( int i = 0; i < 4; ++i ) {
+		PutInt( bytes + offset, 26 );
+		PutInt( bytes + offset + 4, 2 );
+		offset += 9;
+		const char *members[] = { fields[ i ], targets[ i ] };
+		for ( int member = 0; member < 2; ++member ) {
+			const int length = int( strlen( members[ member ] ) ) + 1;
+			PutInt( bytes + offset, 4 );
+			PutInt( bytes + offset + 4, length );
+			memcpy( bytes + offset + 8, members[ member ], length );
+			offset += 8 + length;
+		}
+	}
+	icarusView_t		view;
+	icarusTranslation_t translation;
+	testFile_t			output;
+	Check( view.Open( bytes, offset ) && WriteIcarusScript( view, "view_target", &output, translation ) &&
+			   translation.instructions == 4,
+		   "ICARUS authored view and look target did not translate" );
+	output.bytes.Append( 0 );
+	const char *script = reinterpret_cast<const char *>( output.bytes.Ptr( ) );
+	Check( strstr( script, "scriptEvent float jkxViewTarget( string target );" ) != NULL &&
+			   strstr( script, "owner.jkxViewTarget( \"st_guard2\" )" ) != NULL &&
+			   strstr( script, "owner.jkxLookTarget( \"st_guard2\" )" ) != NULL &&
+			   strstr( script, "scriptEvent float jkxWatchTarget( string target );" ) != NULL &&
+			   strstr( script, "owner.jkxWatchTarget( \"trip1\" )" ) != NULL &&
+			   strstr( script, "owner.jkxWatchTarget( \"NULL\" )" ) != NULL,
+		   "ICARUS one-shot view target and persistent look target were conflated" );
+}
+
+static void TestIcarusEnemy( ) {
+	unsigned char bytes[ 128 ] = { 73, 66, 73, 0, 195, 245, 200, 63 };
+	const char	 *targets[]	   = { "kyle", "NULL" };
+	int			  offset	   = 8;
+	for ( int i = 0; i < 2; ++i ) {
+		PutInt( bytes + offset, 26 );
+		PutInt( bytes + offset + 4, 2 );
+		offset += 9;
+		const char *members[] = { "SET_ENEMY", targets[ i ] };
+		for ( int member = 0; member < 2; ++member ) {
+			const int length = int( strlen( members[ member ] ) ) + 1;
+			PutInt( bytes + offset, 4 );
+			PutInt( bytes + offset + 4, length );
+			memcpy( bytes + offset + 8, members[ member ], length );
+			offset += 8 + length;
+		}
+	}
+	icarusView_t		view;
+	icarusTranslation_t translation;
+	testFile_t			output;
+	Check( view.Open( bytes, offset ) && WriteIcarusScript( view, "enemy", &output, translation ) &&
+			   translation.instructions == 2,
+		   "ICARUS authored enemy assignment and clear did not translate" );
+	output.bytes.Append( 0 );
+	const char *script = reinterpret_cast<const char *>( output.bytes.Ptr( ) );
+	Check( strstr( script, "scriptEvent float jkxSetEnemy( string target );" ) != NULL &&
+			   strstr( script, "owner.jkxSetEnemy( \"kyle\" )" ) != NULL &&
+			   strstr( script, "owner.jkxSetEnemy( \"NULL\" )" ) != NULL,
+		   "ICARUS enemy assignment lost the authored target or clear operation" );
+}
+
+static int AddIcarusRunFixtureText( unsigned char *bytes, int offset, int opcode, const char *text ) {
+	const int length = int( strlen( text ) ) + 1;
+	PutInt( bytes + offset, opcode );
+	PutInt( bytes + offset + 4, 1 );
+	bytes[ offset + 8 ] = 0;
+	PutInt( bytes + offset + 9, 4 );
+	PutInt( bytes + offset + 13, length );
+	memcpy( bytes + offset + 17, text, length );
+	return offset + 17 + length;
+}
+
+struct icarusRunFixture_t {
+	const unsigned char *bytes;
+	int					 length;
+	int					 loads;
+};
+
+static bool LoadIcarusRunFixture( const char *path, idList<unsigned char> &bytes, int maximumBytes, void *context ) {
+	icarusRunFixture_t &fixture = *static_cast<icarusRunFixture_t *>( context );
+	++fixture.loads;
+	if ( strcmp( path, "scripts/scenes/end.ibi" ) != 0 || fixture.bytes == NULL || fixture.length > maximumBytes ) {
+		return false;
+	}
+	bytes.SetNum( fixture.length );
+	memcpy( bytes.Ptr( ), fixture.bytes, fixture.length );
+	return true;
+}
+
+static void TestIcarusRunClosure( ) {
+	unsigned char root[ 256 ]  = { 73, 66, 73, 0, 195, 245, 200, 63 };
+	int			  rootEnd	   = AddIcarusRunFixtureText( root, 8, 29, "before" );
+	const int	  firstRun	   = rootEnd;
+	rootEnd					   = AddIcarusRunFixtureText( root, rootEnd, 32, "Scenes/END" );
+	rootEnd					   = AddIcarusRunFixtureText( root, rootEnd, 32, "scripts/scenes/end.ibi" );
+	rootEnd					   = AddIcarusRunFixtureText( root, rootEnd, 29, "after" );
+	unsigned char child[ 128 ] = { 73, 66, 73, 0, 195, 245, 200, 63 };
+	int			  childEnd	   = AddIcarusRunFixtureText( child, 8, 30, "cleanup" );
+	PutInt( child + childEnd, 23 );
+	PutInt( child + childEnd + 4, 1 );
+	PutInt( child + childEnd + 9, 6 );
+	PutInt( child + childEnd + 13, 4 );
+	PutFloat( child + childEnd + 17, 2000.0f );
+	childEnd += 21;
+	icarusRunFixture_t	fixture = { child, childEnd, 0 };
+	icarusView_t		view;
+	icarusTranslation_t result;
+	char				failure[ 512 ];
+	uint64_t			work = 2048;
+	testFile_t			output;
+	Check( view.Open( root, rootEnd ) &&
+			   WriteIcarusScriptWithRuns( view, "scenes/start", "start", &output, result, failure, work,
+										  LoadIcarusRunFixture, &fixture ) &&
+			   fixture.loads == 1 && result.instructions == 6,
+		   "literal RUN closure did not link and deduplicate the canonical dependency" );
+	output.bytes.Append( 0 );
+	const char *script		  = reinterpret_cast<const char *>( output.bytes.Ptr( ) );
+	const char *childFunction = strstr( script, "void jkx_icarus_start_run_1( entity owner )" );
+	const char *wait		  = strstr( script, "sys.wait( 2.000000000 );" );
+	const char *before		  = strstr( script, "sys.println( \"before\" )" );
+	const char *call		  = strstr( script, "jkx_icarus_start_run_1( owner );" );
+	const char *after		  = strstr( script, "sys.println( \"after\" )" );
+	Check( childFunction != NULL && wait != NULL && before != NULL && call != NULL && after != NULL &&
+			   childFunction < wait && wait < before && before < call && call < after &&
+			   strstr( script, "thread" ) == NULL,
+		   "RUN did not preserve same-owner, synchronous continuation" );
+	testFile_t missing;
+	fixture.bytes = NULL;
+	work		  = 2048;
+	Check( !WriteIcarusScriptWithRuns( view, "scenes/start", "start", &missing, result, failure, work,
+									   LoadIcarusRunFixture, &fixture ) &&
+			   missing.bytes.Num( ) == 0 && result.offset == firstRun && result.opcode == 32 &&
+			   strcmp( failure, "scripts/scenes/start.ibi" ) == 0,
+		   "missing RUN dependency was published or lost its source instruction" );
+	fixture.bytes  = child;
+	fixture.length = AddIcarusRunFixtureText( child, 8, 32, "scripts/scenes/start.ibi" );
+	testFile_t cycle;
+	work = 2048;
+	Check( !WriteIcarusScriptWithRuns( view, "scenes/start", "start", &cycle, result, failure, work,
+									   LoadIcarusRunFixture, &fixture ) &&
+			   cycle.bytes.Num( ) == 0 && result.offset == 8 && result.opcode == 32 &&
+			   strcmp( failure, "scripts/scenes/end.ibi" ) == 0,
+		   "cyclic RUN dependency was published or lost its child source instruction" );
+}
+
+static int AddIcarusLoopFixtureNumber( unsigned char *bytes, int offset, float value ) {
+	PutInt( bytes + offset, 6 );
+	PutInt( bytes + offset + 4, 4 );
+	PutFloat( bytes + offset + 8, value );
+	return offset + 12;
+}
+
+static int AddIcarusLoopFixtureBlock( unsigned char *bytes, int offset, int opcode, int members ) {
+	PutInt( bytes + offset, opcode );
+	PutInt( bytes + offset + 4, members );
+	bytes[ offset + 8 ] = 0;
+	return offset + 9;
+}
+
+static void TestIcarusLiteralLoop( ) {
+	unsigned char bytes[ 384 ] = { 73, 66, 73, 0, 195, 245, 200, 63 };
+	int			  offset	   = AddIcarusRunFixtureText( bytes, 8, 19, "officer" );
+	PutInt( bytes + 12, 2 );
+	offset		   = AddIcarusLoopFixtureNumber( bytes, offset, 56.0f );
+	const int task = offset;
+	offset		   = AddIcarusRunFixtureText( bytes, offset, 41, "gesture" );
+	const int set  = offset;
+	offset		   = AddIcarusRunFixtureText( bytes, offset, 26, "SET_ANIM_BOTH" );
+	PutInt( bytes + set + 4, 2 );
+	const char clip[] = "BOTH_CONSOLE1";
+	PutInt( bytes + offset, 4 );
+	PutInt( bytes + offset + 4, sizeof( clip ) );
+	memcpy( bytes + offset + 8, clip, sizeof( clip ) );
+	offset += 8 + sizeof( clip );
+	offset = AddIcarusLoopFixtureBlock( bytes, offset, 25, 0 );
+	offset = AddIcarusLoopFixtureBlock( bytes, offset, 27, 1 );
+	offset = AddIcarusLoopFixtureNumber( bytes, offset, -1.0f );
+	offset = AddIcarusRunFixtureText( bytes, offset, 42, "gesture" );
+	offset = AddIcarusRunFixtureText( bytes, offset, 23, "gesture" );
+	offset = AddIcarusLoopFixtureBlock( bytes, offset, 25, 0 );
+	offset = AddIcarusLoopFixtureBlock( bytes, offset, 25, 0 );
+	offset = AddIcarusRunFixtureText( bytes, offset, 29, "main continues" );
+
+	icarusView_t		view;
+	icarusTranslation_t result;
+	testFile_t			output;
+	Check( view.Open( bytes, offset ) && WriteIcarusScript( view, "loop", &output, result ),
+		   "ICARUS loop could not join an animation task declared in its enclosing AFFECT" );
+	output.bytes.Append( 0 );
+	const char *script = reinterpret_cast<const char *>( output.bytes.Ptr( ) );
+	char		call[ 96 ];
+	idStr::snPrintf( call, sizeof( call ), "jkx_icarus_loop_task_%d( owner, 1 )", task );
+	const char *loop  = strstr( script, "while ( !!owner ) {" );
+	const char *yield = loop != NULL ? strstr( loop, "sys.waitFrame();" ) : NULL;
+	const char *join  = strstr( script, call );
+	Check( yield != NULL && join != NULL && yield < join &&
+			   strstr( script, "sys.println( \"main continues\" )" ) != NULL,
+		   "ICARUS infinite loop lost cooperative scheduling, join or independent parent continuation" );
+
+	int finite = AddIcarusLoopFixtureBlock( bytes, 8, 27, 1 );
+	finite	   = AddIcarusLoopFixtureNumber( bytes, finite, 2.0f );
+	finite	   = AddIcarusRunFixtureText( bytes, finite, 29, "repeat" );
+	finite	   = AddIcarusLoopFixtureBlock( bytes, finite, 25, 0 );
+	testFile_t bounded;
+	Check( view.Open( bytes, finite ) && WriteIcarusScript( view, "bounded", &bounded, result ),
+		   "ICARUS finite literal loop did not translate" );
+	bounded.bytes.Append( 0 );
+	const char *finiteScript = reinterpret_cast<const char *>( bounded.bytes.Ptr( ) );
+	Check( strstr( finiteScript, "jkxLoop8 < 2" ) != NULL, "ICARUS literal loop count changed" );
+	PutFloat( bytes + 25, -1.0f );
+	testFile_t invalid;
+	Check( view.Open( bytes, finite ) && !WriteIcarusScript( view, "invalid", &invalid, result ) &&
+			   result.offset == 8 && result.opcode == 27,
+		   "ICARUS accepted an unbounded foreground loop" );
+}
+
+static void TestIcarusTimedUseCycle( ) {
+	unsigned char bytes[ 256 ] = { 73, 66, 73, 0, 195, 245, 200, 63 };
+	int			  offset	   = AddIcarusLoopFixtureBlock( bytes, 8, 27, 1 );
+	offset					   = AddIcarusLoopFixtureNumber( bytes, offset, -1.0f );
+	offset					   = AddIcarusLoopFixtureBlock( bytes, offset, 23, 1 );
+	const int firstWait		   = offset;
+	offset					   = AddIcarusLoopFixtureNumber( bytes, offset, 3000.0f );
+	offset					   = AddIcarusRunFixtureText( bytes, offset, 30, "c_on" );
+	offset					   = AddIcarusLoopFixtureBlock( bytes, offset, 23, 1 );
+	offset					   = AddIcarusLoopFixtureNumber( bytes, offset, 3000.0f );
+	offset					   = AddIcarusRunFixtureText( bytes, offset, 30, "c_off" );
+	offset					   = AddIcarusLoopFixtureBlock( bytes, offset, 25, 0 );
+	icarusView_t		view;
+	icarusTranslation_t result;
+	testFile_t			output;
+	Check( view.Open( bytes, offset ) && WriteIcarusTimedUseCycle( view, 1563, &output, result ) &&
+			   result.instructions == 4,
+		   "ICARUS timed USE cycle did not translate" );
+	output.bytes.Append( 0 );
+	const char *script = reinterpret_cast<const char *>( output.bytes.Ptr( ) );
+	const char *wait   = strstr( script, "sys.wait( 3.000000000 );" );
+	const char *guard  = wait != NULL ? strstr( wait, "owner.getFloatKey( \"jkx_inactive\" )" ) : NULL;
+	const char *on	   = guard != NULL ? strstr( guard, "owner.jkxUse( \"c_on\"" ) : NULL;
+	const char *next   = on != NULL ? strstr( on, "sys.wait( 3.000000000 );" ) : NULL;
+	Check( next != NULL && strstr( next, "owner.jkxUse( \"c_off\"" ) != NULL,
+		   "ICARUS timed USE cycle changed wait, cancellation or phase order" );
+	PutFloat( bytes + firstWait + 8, 0.0f );
+	Check( view.Open( bytes, offset ) && !WriteIcarusTimedUseCycle( view, 1563, NULL, result ),
+		   "ICARUS accepted a zero-duration cycle phase" );
+}
+
+static void TestIcarusUpperHold( ) {
+	unsigned char bytes[ 192 ] = { 73, 66, 73, 0, 195, 245, 200, 63 };
+	int			  offset	   = AddIcarusRunFixtureText( bytes, 8, 26, "SET_ANIM_UPPER" );
+	PutInt( bytes + 12, 2 );
+	const char clip[] = "BOTH_COCKPIT_TALKR1START";
+	PutInt( bytes + offset, 4 );
+	PutInt( bytes + offset + 4, sizeof( clip ) );
+	memcpy( bytes + offset + 8, clip, sizeof( clip ) );
+	offset += 8 + sizeof( clip );
+	const int hold = offset;
+	offset		   = AddIcarusRunFixtureText( bytes, offset, 26, "SET_ANIM_HOLDTIME_UPPER" );
+	PutInt( bytes + hold + 4, 2 );
+	PutInt( bytes + offset, 6 );
+	PutInt( bytes + offset + 4, 4 );
+	PutFloat( bytes + offset + 8, -1.0f );
+	offset += 12;
+
+	icarusView_t		view;
+	icarusTranslation_t translation;
+	testFile_t			output;
+	Check( view.Open( bytes, offset ) && WriteIcarusScript( view, "upper_hold", &output, translation ) &&
+			   translation.instructions == 2,
+		   "ICARUS upper animation hold could not translate the retail operand" );
+	output.bytes.Append( 0 );
+	const char *script	  = reinterpret_cast<const char *>( output.bytes.Ptr( ) );
+	const char *play	  = strstr( script, "owner.jkxPlayUpperAnim( \"BOTH_COCKPIT_TALKR1START\" )" );
+	const char *upperHold = strstr( script, "owner.jkxHoldUpperAnim()" );
+	Check( play != NULL && upperHold != NULL && play < upperHold && strstr( script, "owner.jkxHoldAnim()" ) == NULL,
+		   "ICARUS upper hold did not retain independent channel and order" );
+	PutFloat( bytes + offset - 4, 120.0f );
+	testFile_t unsupported;
+	Check( view.Open( bytes, offset ) && !WriteIcarusScript( view, "upper_hold", &unsupported, translation ) &&
+			   translation.offset == hold && translation.opcode == 26,
+		   "ICARUS accepted an unsupported timed upper hold" );
+}
+
+static int AddCameraFixtureText( unsigned char *bytes, int offset, const char *text ) {
+	const int length = int( strlen( text ) ) + 1;
+	PutInt( bytes + offset, 4 );
+	PutInt( bytes + offset + 4, length );
+	memcpy( bytes + offset + 8, text, length );
+	return offset + 8 + length;
+}
+
+static void TestIcarusElevatorMoves( ) {
+	unsigned char bytes[ 768 ]	 = { 73, 66, 73, 0, 195, 245, 200, 63 };
+	int			  offset		 = AddIcarusLoopFixtureBlock( bytes, 8, 19, 2 );
+	offset						 = AddCameraFixtureText( bytes, offset, "coolant_elevator" );
+	offset						 = AddIcarusLoopFixtureNumber( bytes, offset, 56.0f );
+	offset						 = AddIcarusLoopFixtureBlock( bytes, offset, 41, 1 );
+	offset						 = AddCameraFixtureText( bytes, offset, "move" );
+	const int		  firstMove	 = offset;
+	int				  firstAngle = 0;
+	const char *const tags[]	 = { "coolant_el_dn", "coolant_el_up" };
+	for ( int i = 0; i < 2; ++i ) {
+		offset = AddIcarusLoopFixtureBlock( bytes, offset, 21, 8 );
+		PutInt( bytes + offset, 49 );
+		PutInt( bytes + offset + 4, 4 );
+		PutFloat( bytes + offset + 8, 49.0f );
+		offset += 12;
+		offset = AddCameraFixtureText( bytes, offset, tags[ i ] );
+		offset = AddIcarusLoopFixtureNumber( bytes, offset, 54.0f );
+		PutInt( bytes + offset, 14 );
+		PutInt( bytes + offset + 4, 4 );
+		PutFloat( bytes + offset + 8, 14.0f );
+		offset += 12;
+		if ( i == 0 ) {
+			firstAngle = offset + 8;
+		}
+		for ( int axis = 0; axis < 3; ++axis ) {
+			offset = AddIcarusLoopFixtureNumber( bytes, offset, 0.0f );
+		}
+		offset = AddIcarusLoopFixtureNumber( bytes, offset, 2000.0f );
+		if ( i == 0 ) {
+			offset = AddIcarusLoopFixtureBlock( bytes, offset, 23, 1 );
+			offset = AddIcarusLoopFixtureNumber( bytes, offset, 4000.0f );
+		}
+	}
+	offset = AddIcarusLoopFixtureBlock( bytes, offset, 25, 0 );
+	offset = AddIcarusLoopFixtureBlock( bytes, offset, 42, 1 );
+	offset = AddCameraFixtureText( bytes, offset, "move" );
+	offset = AddIcarusLoopFixtureBlock( bytes, offset, 23, 1 );
+	offset = AddCameraFixtureText( bytes, offset, "move" );
+	offset = AddIcarusLoopFixtureBlock( bytes, offset, 25, 0 );
+	icarusView_t		view;
+	icarusTranslation_t result = { };
+	testFile_t			file;
+	Check( view.Open( bytes, offset ) && WriteIcarusScript( view, "elevator", &file, result ),
+		   "retail elevator MOVE task did not translate" );
+	file.bytes.Append( 0 );
+	const char *text   = reinterpret_cast<const char *>( file.bytes.Ptr( ) );
+	const char *down   = strstr( text, "jkxMoveToTagZeroAngles( \"coolant_el_dn\", 2.000 )" );
+	const char *up	   = strstr( text, "jkxMoveToTagZeroAngles( \"coolant_el_up\", 2.000 )" );
+	const char *pause  = down != NULL ? strstr( down, "sys.wait( 4.000000000 )" ) : NULL;
+	const char *joined = down != NULL ? strstr( down, "sys.waitFor( owner )" ) : NULL;
+	Check( down != NULL && up != NULL && pause != NULL && joined != NULL && joined < pause && pause < up,
+		   "elevator MOVE lost arrival wait or the authored dwell before returning" );
+	PutFloat( bytes + firstAngle, 1.0f );
+	testFile_t rejected;
+	Check( view.Open( bytes, offset ) && !WriteIcarusScript( view, "elevator", &rejected, result ) &&
+			   result.offset == firstMove && result.opcode == 21,
+		   "unsupported elevator rotation did not report its source instruction" );
+}
+
+static void TestIcarusPresentationInsert( ) {
+	unsigned char bytes[ 256 ] = { 73, 66, 73, 0, 195, 245, 200, 63 };
+	int			  offset	   = AddIcarusLoopFixtureBlock( bytes, 8, 19, 2 );
+	offset					   = AddCameraFixtureText( bytes, offset, "jan" );
+	offset					   = AddIcarusLoopFixtureNumber( bytes, offset, 55.0f );
+	offset					   = AddIcarusLoopFixtureBlock( bytes, offset, 26, 2 );
+	const int field			   = offset;
+	offset					   = AddCameraFixtureText( bytes, offset, "SET_VIEWTARGET" );
+	offset					   = AddCameraFixtureText( bytes, offset, "kyle" );
+	offset					   = AddIcarusLoopFixtureBlock( bytes, offset, 25, 0 );
+	icarusView_t		view;
+	icarusTranslation_t result;
+	testFile_t			output;
+	Check( view.Open( bytes, offset ) && WriteIcarusScript( view, "insert", &output, result ),
+		   "ICARUS presentation INSERT failed to translate" );
+	output.bytes.Append( 0 );
+	const char *script = reinterpret_cast<const char *>( output.bytes.Ptr( ) );
+	Check( strstr( script, "owner.jkxInsertAffect( \"jan\", \"jkx_icarus_insert_affect_8\"" ) != NULL &&
+			   strstr( script, "owner.jkxViewTarget( \"kyle\" )" ) != NULL,
+		   "ICARUS presentation INSERT lost the actor or action" );
+	bytes[ field + 8 ] = 'X';
+	testFile_t invalid;
+	Check( view.Open( bytes, offset ) && !WriteIcarusScript( view, "insert", &invalid, result ) && result.opcode == 19,
+		   "ICARUS INSERT accepted an unsupported body" );
+}
+
+static void TestIcarusWalkwaySafetyInsert( ) {
+	unsigned char bytes[ 256 ] = { 73, 66, 73, 0, 195, 245, 200, 63 };
+	int			  offset	   = AddIcarusLoopFixtureBlock( bytes, 8, 19, 2 );
+	const int	  receiver	   = offset;
+	offset					   = AddCameraFixtureText( bytes, offset, "kyle" );
+	offset					   = AddIcarusLoopFixtureNumber( bytes, offset, 55.0f );
+	offset					   = AddIcarusLoopFixtureBlock( bytes, offset, 26, 2 );
+	offset					   = AddCameraFixtureText( bytes, offset, "SET_INVINCIBLE" );
+	offset					   = AddCameraFixtureText( bytes, offset, "true" );
+	offset					   = AddIcarusLoopFixtureBlock( bytes, offset, 26, 2 );
+	offset					   = AddCameraFixtureText( bytes, offset, "SET_PLAYER_LOCKED" );
+	const int value			   = offset;
+	offset					   = AddCameraFixtureText( bytes, offset, "true" );
+	offset					   = AddIcarusLoopFixtureBlock( bytes, offset, 25, 0 );
+	icarusView_t		view;
+	icarusTranslation_t result;
+	testFile_t			output;
+	Check( view.Open( bytes, offset ) && WriteIcarusScript( view, "walkway", &output, result ),
+		   "ICARUS walkway Kyle safety INSERT did not translate" );
+	output.bytes.Append( 0 );
+	const char *script	   = reinterpret_cast<const char *>( output.bytes.Ptr( ) );
+	const char *protection = strstr( script, "owner.jkxSetActor( \"SET_INVINCIBLE\", 1 )" );
+	const char *lock	   = strstr( script, "owner.jkxSetActor( \"SET_PLAYER_LOCKED\", 1 )" );
+	Check( strstr( script, "owner.jkxInsertAffect( \"kyle\", \"jkx_icarus_walkway_affect_8\"" ) != NULL &&
+			   protection != NULL && lock != NULL && protection < lock,
+		   "ICARUS walkway safety lost insertion or changed safety-command order" );
+	memcpy( bytes + receiver + 8, "test", 4 );
+	testFile_t wrongReceiver;
+	Check( view.Open( bytes, offset ) && !WriteIcarusScript( view, "walkway", &wrongReceiver, result ) &&
+			   result.offset == 8 && result.opcode == 19,
+		   "ICARUS walkway safety INSERT accepted the wrong receiver" );
+	memcpy( bytes + receiver + 8, "kyle", 4 );
+	memcpy( bytes + value + 8, "nope", 4 );
+	testFile_t wrongValue;
+	Check( view.Open( bytes, offset ) && !WriteIcarusScript( view, "walkway", &wrongValue, result ) &&
+			   result.offset == 8 && result.opcode == 19,
+		   "ICARUS walkway safety INSERT accepted the wrong operand" );
+}
+
+static void TestIcarusTaggedOrigin( ) {
+	unsigned char bytes[ 192 ] = { 73, 66, 73, 0, 195, 245, 200, 63 };
+	int			  offset	   = AddIcarusLoopFixtureBlock( bytes, 8, 26, 4 );
+	offset					   = AddCameraFixtureText( bytes, offset, "SET_ORIGIN" );
+	PutInt( bytes + offset, 49 );
+	PutInt( bytes + offset + 4, 4 );
+	PutFloat( bytes + offset + 8, 49.0f );
+	offset			   = AddCameraFixtureText( bytes, offset + 12, "jan_in_trouble" );
+	const int selector = offset;
+	offset			   = AddIcarusLoopFixtureNumber( bytes, offset, 54.0f );
+	icarusView_t		view;
+	icarusTranslation_t result;
+	testFile_t			output;
+	Check( view.Open( bytes, offset ) && WriteIcarusScript( view, "tagged_origin", &output, result ),
+		   "ICARUS tagged actor placement failed to translate" );
+	output.bytes.Append( 0 );
+	const char *script = reinterpret_cast<const char *>( output.bytes.Ptr( ) );
+	Check( strstr( script, "jkxIcarusSetTaggedOrigin( owner, \"jan_in_trouble\" )" ) != NULL &&
+			   strstr( script, "marker.getFloatKey( \"jkx_ref_tag\" )" ) != NULL &&
+			   strstr( script, "owner.setOrigin( marker.getOrigin() - '0 0 24' )" ) != NULL,
+		   "tagged actor placement lost the marker guard or feet-relative origin" );
+	PutFloat( bytes + selector + 8, 55.0f );
+	testFile_t rejected;
+	Check( view.Open( bytes, offset ) && !WriteIcarusScript( view, "tagged_origin", &rejected, result ) &&
+			   result.offset == 8 && result.opcode == 26,
+		   "tagged actor placement accepted a non-position selector" );
+}
+
+static void TestIcarusMissionFailure( ) {
+	unsigned char bytes[ 192 ] = { 73, 66, 73, 0, 195, 245, 200, 63 };
+	int			  offset	   = AddIcarusLoopFixtureBlock( bytes, 8, 23, 1 );
+	offset					   = AddIcarusLoopFixtureNumber( bytes, offset, 2000.0f );
+	const int failureOffset	   = offset;
+	offset					   = AddIcarusLoopFixtureBlock( bytes, offset, 26, 2 );
+	offset					   = AddCameraFixtureText( bytes, offset, "SET_MISSIONFAILED" );
+	const int reason		   = offset;
+	offset					   = AddCameraFixtureText( bytes, offset, "MISSIONFAILED_JAN" );
+	icarusView_t		view;
+	icarusTranslation_t result;
+	testFile_t			output;
+	Check( view.Open( bytes, offset ) && WriteIcarusScript( view, "jan_death", &output, result ),
+		   "ICARUS Jan mission failure failed to translate" );
+	output.bytes.Append( 0 );
+	const char *script = reinterpret_cast<const char *>( output.bytes.Ptr( ) );
+	const char *wait   = strstr( script, "sys.wait( 2.000000000 )" );
+	Check( wait != NULL && strstr( wait, "owner.jkxObjective( \"MISSIONFAILED_JAN\", 3 )" ) != NULL,
+		   "ICARUS Jan mission failure lost its authored delay or reason" );
+	bytes[ reason + 8 ] = 'X';
+	testFile_t rejected;
+	Check( view.Open( bytes, offset ) && !WriteIcarusScript( view, "jan_death", &rejected, result ) &&
+			   result.offset == failureOffset && result.opcode == 26,
+		   "ICARUS mission failure accepted an unknown reason" );
+}
+
+static void TestIcarusKill( ) {
+	unsigned char bytes[ 128 ] = { 73, 66, 73, 0, 195, 245, 200, 63 };
+	int			  offset	   = AddIcarusLoopFixtureBlock( bytes, 8, 33, 1 );
+	offset					   = AddCameraFixtureText( bytes, offset, "jan" );
+	const int enemyOffset	   = offset;
+	offset					   = AddIcarusLoopFixtureBlock( bytes, offset, 33, 1 );
+	offset					   = AddCameraFixtureText( bytes, offset, "enemy" );
+	icarusView_t		view;
+	icarusTranslation_t result;
+	testFile_t			output;
+	Check( view.Open( bytes, offset ) && WriteIcarusScript( view, "kill", &output, result ),
+		   "ICARUS KILL failed to translate" );
+	output.bytes.Append( 0 );
+	const char *script = reinterpret_cast<const char *>( output.bytes.Ptr( ) );
+	char		enemyCall[ 96 ];
+	idStr::snPrintf( enemyCall, sizeof( enemyCall ), "owner.jkxKill( \"enemy\", \"kill:%d\" )", enemyOffset );
+	Check( strstr( script, "owner.jkxKill( \"jan\", \"kill:8\" )" ) != NULL && strstr( script, enemyCall ) != NULL,
+		   "ICARUS KILL lost the source target or instruction location" );
+}
+
+static void TestIcarusClearAnimationHold( ) {
+	unsigned char bytes[ 128 ] = { 73, 66, 73, 0, 195, 245, 200, 63 };
+	int			  offset	   = AddIcarusLoopFixtureBlock( bytes, 8, 26, 2 );
+	offset					   = AddCameraFixtureText( bytes, offset, "SET_ANIM_HOLDTIME_BOTH" );
+	const int operand		   = offset;
+	offset					   = AddIcarusLoopFixtureNumber( bytes, offset, 0.0f );
+	icarusView_t		view;
+	icarusTranslation_t result;
+	testFile_t			output;
+	Check( view.Open( bytes, offset ) && WriteIcarusScript( view, "clear_hold", &output, result ),
+		   "ICARUS animation hold reset failed to translate" );
+	output.bytes.Append( 0 );
+	Check( strstr( reinterpret_cast<const char *>( output.bytes.Ptr( ) ),
+				   "owner.jkxSetActor( \"SET_ANIM_HOLDTIME_BOTH\", 0 )" ) != NULL,
+		   "ICARUS animation hold reset did not dispatch the actor event" );
+	PutFloat( bytes + operand + 8, -2.0f );
+	testFile_t rejected;
+	Check( view.Open( bytes, offset ) && !WriteIcarusScript( view, "clear_hold", &rejected, result ) &&
+			   result.offset == 8 && result.opcode == 26,
+		   "ICARUS animation hold reset accepted a negative duration" );
+}
+
+static void TestIcarusLocationCondition( ) {
+	unsigned char bytes[ 192 ] = { 73, 66, 73, 0, 195, 245, 200, 63 };
+	int			  offset	   = AddIcarusLoopFixtureBlock( bytes, 8, 38, 5 );
+	PutInt( bytes + offset, 36 );
+	PutInt( bytes + offset + 4, 4 );
+	PutFloat( bytes + offset + 8, 36.0f );
+	offset				 = AddIcarusLoopFixtureNumber( bytes, offset + 12, 4.0f );
+	offset				 = AddCameraFixtureText( bytes, offset, "SET_LOCATION" );
+	const int comparison = offset;
+	PutInt( bytes + offset, 17 );
+	PutInt( bytes + offset + 4, 4 );
+	offset = AddCameraFixtureText( bytes, offset + 12, "bottom_ele" );
+	offset = AddIcarusLoopFixtureBlock( bytes, offset, 25, 0 );
+	icarusView_t		view;
+	icarusTranslation_t result;
+	testFile_t			output;
+	Check( view.Open( bytes, offset ) && WriteIcarusScript( view, "location", &output, result ),
+		   "ICARUS location equality failed to translate" );
+	output.bytes.Append( 0 );
+	Check( strstr( reinterpret_cast<const char *>( output.bytes.Ptr( ) ),
+				   "owner.jkxGetLocation( ) == \"bottom_ele\"" ) != NULL,
+		   "ICARUS location equality lost the source label" );
+	PutInt( bytes + comparison, 15 );
+	testFile_t invalid;
+	Check( view.Open( bytes, offset ) && !WriteIcarusScript( view, "location", &invalid, result ) &&
+			   result.opcode == 38,
+		   "ICARUS location ordering was accepted" );
+}
+
+static void TestIcarusMusicState( ) {
+	unsigned char	  bytes[ 1024 ] = { 73, 66, 73, 0, 195, 245, 200, 63 };
+	const char *const policies[]	= { "DM_AUTO", "DM_EXPLORE", "DM_ACTION", "DM_SILENCE", "DM_BOSS", "DM_DEATH" };
+	int				  offset		= 8;
+	int				  lastPolicy	= 0;
+	for ( int i = 0; i < int( sizeof( policies ) / sizeof( policies[ 0 ] ) ); ++i ) {
+		offset	   = AddIcarusLoopFixtureBlock( bytes, offset, 26, 2 );
+		offset	   = AddCameraFixtureText( bytes, offset, "SET_MUSIC_STATE" );
+		lastPolicy = offset;
+		offset	   = AddCameraFixtureText( bytes, offset, policies[ i ] );
+	}
+	const int beginCondition = offset;
+	offset					 = AddIcarusLoopFixtureBlock( bytes, offset, 38, 5 );
+	PutInt( bytes + offset, 36 );
+	PutInt( bytes + offset + 4, 4 );
+	PutFloat( bytes + offset + 8, 36.0f );
+	offset				 = AddIcarusLoopFixtureNumber( bytes, offset + 12, 4.0f );
+	offset				 = AddCameraFixtureText( bytes, offset, "SET_MUSIC_STATE" );
+	const int comparison = offset;
+	PutInt( bytes + offset, 18 );
+	PutInt( bytes + offset + 4, 4 );
+	offset = AddCameraFixtureText( bytes, offset + 12, "dm_action" );
+	offset = AddIcarusLoopFixtureBlock( bytes, offset, 25, 0 );
+
+	icarusView_t		view;
+	icarusTranslation_t result;
+	testFile_t			output;
+	Check( view.Open( bytes, offset ) && WriteIcarusScript( view, "music_state", &output, result ),
+		   "ICARUS score policies and typed string GET failed" );
+	output.bytes.Append( 0 );
+	const char *translated = reinterpret_cast<const char *>( output.bytes.Ptr( ) );
+	for ( int i = 0; i < int( sizeof( policies ) / sizeof( policies[ 0 ] ) ); ++i ) {
+		char field[ 96 ];
+		snprintf( field, sizeof( field ), ".setKey( \"jkx_music_request\", \"%s\" )", policies[ i ] );
+		Check( strstr( translated, field ) != NULL, "ICARUS score lost a native policy" );
+	}
+	Check( strstr( translated, "string jkxIcarusMusicState( entity score )" ) != NULL &&
+			   strstr( translated, "!= \"DM_ACTION\"" ) != NULL &&
+			   strstr( translated, "JKX_MUSIC_CONTROLLER_MISSING" ) != NULL,
+		   "ICARUS score GET lost canonical comparison or controller check" );
+	PutInt( bytes + comparison, 15 );
+	testFile_t ordered;
+	Check( view.Open( bytes, offset ) && !WriteIcarusScript( view, "music_state", &ordered, result ) &&
+			   result.opcode == 38 && result.offset == beginCondition,
+		   "ICARUS score GET accepted numeric ordering" );
+	PutInt( bytes + comparison, 18 );
+	memcpy( bytes + lastPolicy + 8, "DM_FAIL!", 8 );
+	testFile_t invalid;
+	Check( view.Open( bytes, offset ) && !WriteIcarusScript( view, "music_state", &invalid, result ) &&
+			   result.opcode == 26,
+		   "ICARUS score SET accepted an unknown policy" );
+}
+
+static void TestIcarusSourceParmSets( ) {
+	unsigned char	  bytes[ 384 ] = { 73, 66, 73, 0, 195, 245, 200, 63 };
+	int				  offset	   = 8;
+	const char *const fields[]	   = { "dangerset", "SET_Z_OFFSET", "SET_AIM" };
+	int				  parameter	   = 0;
+	for ( int i = 0; i < 3; ++i ) {
+		offset = AddIcarusLoopFixtureBlock( bytes, offset, 26, 4 );
+		offset = AddCameraFixtureText( bytes, offset, fields[ i ] );
+		PutInt( bytes + offset, 36 );
+		PutInt( bytes + offset + 4, 4 );
+		PutFloat( bytes + offset + 8, 36.0f );
+		offset += 12;
+		offset	  = AddIcarusLoopFixtureNumber( bytes, offset, 6.0f );
+		parameter = offset + 8;
+		offset	  = AddCameraFixtureText( bytes, offset, i == 1 ? "SET_PARM3" : "SET_PARM1" );
+	}
+	offset = AddIcarusLoopFixtureBlock( bytes, offset, 26, 2 );
+	offset = AddCameraFixtureText( bytes, offset, "SET_ALT_FIRE" );
+	offset = AddCameraFixtureText( bytes, offset, "true" );
+	icarusView_t		view;
+	icarusTranslation_t result = { };
+	testFile_t			output;
+	Check( view.Open( bytes, offset ) && WriteIcarusScript( view, "source_parms", &output, result ),
+		   "retail scalar parameter GET failed to translate" );
+	output.bytes.Append( 0 );
+	const char *script = reinterpret_cast<const char *>( output.bytes.Ptr( ) );
+	Check( strstr( script, "owner.getKey( \"jkx_source_parm1\" )" ) != NULL &&
+			   strstr( script, "owner.getKey( \"jkx_source_parm3\" )" ) != NULL &&
+			   strstr( script, "owner.jkxFloatVar( \"dangerset\", 1," ) != NULL &&
+			   strstr( script, "owner.jkxSetMoverZOffset(" ) != NULL &&
+			   strstr( script, "owner.jkxSetActor( \"SET_AIM\", sys.strToFloat(" ) != NULL &&
+			   strstr( script, "owner.jkxSetActor( \"SET_ALT_FIRE\", 1 )" ) != NULL,
+		   "source parameter GET lost owner binding or set operation" );
+	bytes[ parameter + 8 ] = '4';
+	testFile_t invalid;
+	Check( view.Open( bytes, offset ) && !WriteIcarusScript( view, "source_parms", &invalid, result ) &&
+			   result.opcode == 26,
+		   "unbound scalar parameter slot was silently accepted" );
+}
+
+static void TestIcarusSourceParmWait( ) {
+	unsigned char bytes[ 192 ] = { 73, 66, 73, 0, 195, 245, 200, 63 };
+	int			  offset	   = AddIcarusLoopFixtureBlock( bytes, 8, 23, 3 );
+	PutInt( bytes + offset, 36 );
+	PutInt( bytes + offset + 4, 4 );
+	PutFloat( bytes + offset + 8, 36.0f );
+	offset += 12;
+	const int type = offset + 8;
+	offset		   = AddIcarusLoopFixtureNumber( bytes, offset, 6.0f );
+	const int name = offset + 8;
+	offset		   = AddCameraFixtureText( bytes, offset, "SET_PARM16" );
+	icarusView_t		view;
+	icarusTranslation_t result = { };
+	testFile_t			output;
+	Check( view.Open( bytes, offset ) && WriteIcarusScript( view, "wait_parm", &output, result ),
+		   "literal FLOAT parameter WAIT failed to translate" );
+	output.bytes.Append( 0 );
+	const char *script = reinterpret_cast<const char *>( output.bytes.Ptr( ) );
+	Check( strstr( script, "owner.jkxGetWaitParm( 16 )" ) != NULL &&
+			   strstr( script, "if ( jkxWait8 < 0 ) { return; }" ) != NULL &&
+			   strstr( script, "sys.wait( jkxWait8 );" ) != NULL,
+		   "parameter WAIT lost slot bounds, failure handling or native delay" );
+	bytes[ name + 9 ] = '7';
+	Check( view.Open( bytes, offset ) && !WriteIcarusScript( view, "wait_parm", NULL, result ) && result.offset == 8,
+		   "out-of-range WAIT parameter slot was accepted" );
+	bytes[ name + 9 ] = '6';
+	PutFloat( bytes + type, 4.0f );
+	Check( view.Open( bytes, offset ) && !WriteIcarusScript( view, "wait_parm", NULL, result ) && result.offset == 8,
+		   "non-FLOAT WAIT parameter was accepted" );
+}
+
+static void TestIcarusNamedParameterNavGoal( char slot ) {
+	unsigned char bytes[ 320 ] = { 73, 66, 73, 0, 195, 245, 200, 63 };
+	int			  offset	   = AddIcarusLoopFixtureBlock( bytes, 8, 41, 1 );
+	offset					   = AddCameraFixtureText( bytes, offset, "go1" );
+	const int movementOffset   = offset;
+	offset					   = AddIcarusLoopFixtureBlock( bytes, offset, 26, 4 );
+	offset					   = AddCameraFixtureText( bytes, offset, "SET_NAVGOAL" );
+	PutInt( bytes + offset, 36 );
+	PutInt( bytes + offset + 4, 4 );
+	PutFloat( bytes + offset + 8, 36.0f );
+	offset += 12;
+	const int typeOffset = offset + 8;
+	offset				 = AddIcarusLoopFixtureNumber( bytes, offset, 4.0f );
+	char parameter[]	  = "SET_PARM1";
+	parameter[ 8 ]		  = slot;
+	offset				  = AddCameraFixtureText( bytes, offset, parameter );
+	const int movementEnd = offset;
+	offset				  = AddIcarusLoopFixtureBlock( bytes, offset, 25, 0 );
+	offset				 = AddIcarusLoopFixtureBlock( bytes, offset, 42, 1 );
+	offset				 = AddCameraFixtureText( bytes, offset, "go1" );
+	offset				 = AddIcarusLoopFixtureBlock( bytes, offset, 23, 1 );
+	offset				 = AddIcarusLoopFixtureNumber( bytes, offset, 750.0f );
+	offset				 = AddIcarusLoopFixtureBlock( bytes, offset, 23, 1 );
+	offset				 = AddCameraFixtureText( bytes, offset, "go1" );
+
+	icarusView_t		view;
+	icarusTranslation_t translation;
+	testFile_t			output;
+	Check( view.Open( bytes, offset ) && WriteIcarusScript( view, "named_parm_nav", &output, translation ),
+		   "named GET(STRING, SET_PARM1) movement did not translate" );
+	output.bytes.Append( 0 );
+	const char *script	= reinterpret_cast<const char *>( output.bytes.Ptr( ) );
+	char		keyRead[ 48 ];
+	idStr::snPrintf( keyRead, sizeof( keyRead ), "owner.getKey( \"jkx_source_parm%c\" )", slot );
+	const char *capture = strstr( script, keyRead );
+	const char *start	= strstr( script, "jkxNavStatus8 = owner.jkxStartNavGoal( jkxNavGoal8 )" );
+	const char *delay	= strstr( script, "sys.wait( 0.750000000 );" );
+	const char *join	= strstr( script, "jkxIcarusJoinNavGoal( owner, jkxNavGoal8, jkxNavStatus8 )" );
+	Check( capture != NULL && start != NULL && delay != NULL && join != NULL && capture < start && start < delay &&
+			   delay < join && strstr( capture + 1, "owner.getKey(" ) == NULL &&
+			   strstr( start + sizeof( "jkxNavStatus8 = owner.jkxStartNavGoal(" ) - 1, "owner.jkxStartNavGoal(" ) ==
+				   NULL &&
+			   strstr( script, "jkx_icarus_named_parm_nav_task_8" ) == NULL,
+		   "named movement must resolve once at DO, preserve the intervening delay and join the same movement" );
+
+	unsigned char direct[ 128 ];
+	memcpy( direct, bytes, 8 );
+	memcpy( direct + 8, bytes + movementOffset, movementEnd - movementOffset );
+	testFile_t directOutput;
+	Check( view.Open( direct, 8 + movementEnd - movementOffset ) &&
+			   WriteIcarusScript( view, "direct_parm_nav", &directOutput, translation ),
+		   "synchronous string NAVGOAL did not translate" );
+	directOutput.bytes.Append( 0 );
+	const char *directScript = reinterpret_cast<const char *>( directOutput.bytes.Ptr( ) );
+	Check( strstr( directScript, keyRead ) != NULL &&
+			   strstr( directScript, "jkxIcarusWaitForNavGoal( owner, jkxNavGoal8 )" ) != NULL,
+		   "synchronous NAVGOAL did not use the selected slot and wait for arrival" );
+
+	bytes[ movementEnd - 2 ] = '0';
+	Check( view.Open( bytes, offset ) && !WriteIcarusScript( view, "named_parm_nav", NULL, translation ) &&
+			   translation.offset == movementOffset && translation.opcode == 26,
+		   "named NAVGOAL accepted an out-of-range parameter slot" );
+	bytes[ movementEnd - 2 ] = slot;
+	PutFloat( bytes + typeOffset, 6.0f );
+	Check( view.Open( bytes, offset ) && !WriteIcarusScript( view, "named_parm_nav", NULL, translation ) &&
+			   translation.offset == movementOffset && translation.opcode == 26,
+		   "named NAVGOAL with an unsupported parameter type did not report its source instruction" );
+}
+
+static void TestIcarusCameraShake( ) {
+	unsigned char bytes[ 192 ] = { 73, 66, 73, 0, 195, 245, 200, 63 };
+	int			  offset	   = AddIcarusLoopFixtureBlock( bytes, 8, 35, 3 );
+	offset					   = AddIcarusLoopFixtureNumber( bytes, offset, 64.0f );
+	offset					   = AddIcarusLoopFixtureNumber( bytes, offset, 3.0f );
+	const int duration		   = offset;
+	offset					   = AddIcarusLoopFixtureNumber( bytes, offset, 400.0f );
+	offset					   = AddIcarusLoopFixtureBlock( bytes, offset, 29, 1 );
+	offset					   = AddCameraFixtureText( bytes, offset, "door_corner_after_shake" );
+
+	icarusView_t		view;
+	icarusTranslation_t translation;
+	testFile_t			output;
+	Check( view.Open( bytes, offset ) && WriteIcarusScript( view, "shakey", &output, translation ) &&
+			   translation.instructions == 2,
+		   "ICARUS rejected the authored door-corner camera shake" );
+	output.bytes.Append( 0 );
+	const char *script = reinterpret_cast<const char *>( output.bytes.Ptr( ) );
+	const char *shake  = strstr( script, "sys.jkxCameraShake( 3.000, 400 )" );
+	const char *after  = strstr( script, "sys.println( \"door_corner_after_shake\" )" );
+	Check( shake != NULL && after != NULL && shake < after && strstr( shake, "sys.wait" ) == NULL &&
+			   strstr( shake, "sys.jkxCameraBegin(" ) == NULL && strstr( shake, "sys.firstPerson(" ) == NULL,
+		   "ICARUS shake changed the duration, blocked progression or switched cameras" );
+
+	PutFloat( bytes + duration + 8, -1.0f );
+	testFile_t invalid;
+	Check( view.Open( bytes, offset ) && !WriteIcarusScript( view, "shakey", &invalid, translation ) &&
+			   translation.offset == 8 && translation.opcode == 35,
+		   "ICARUS accepted a negative camera shake duration" );
+}
+
+static void TestIcarusCinematicActorDimensions( ) {
+	unsigned char bytes[ 384 ] = { 73, 66, 73, 0, 195, 245, 200, 63 };
+	int			  offset	   = AddIcarusLoopFixtureBlock( bytes, 8, 26, 2 );
+	offset					   = AddCameraFixtureText( bytes, offset, "SET_WALKSPEED" );
+	const int walkOperand	   = offset;
+	offset					   = AddCameraFixtureText( bytes, offset, "40" );
+	offset					   = AddIcarusLoopFixtureBlock( bytes, offset, 26, 2 );
+	offset					   = AddCameraFixtureText( bytes, offset, "SET_RUNSPEED" );
+	offset					   = AddCameraFixtureText( bytes, offset, "55" );
+	const int width			   = offset;
+	offset					   = AddIcarusLoopFixtureBlock( bytes, offset, 26, 2 );
+	offset					   = AddCameraFixtureText( bytes, offset, "SET_WIDTH" );
+	offset					   = AddIcarusLoopFixtureNumber( bytes, offset, 16.0f );
+
+	icarusView_t		view;
+	icarusTranslation_t translation;
+	testFile_t			output;
+	Check( view.Open( bytes, offset ) && WriteIcarusScript( view, "cinematic_dimensions", &output, translation ) &&
+			   translation.instructions == 3,
+		   "ICARUS rejected cinematic actor dimensions or string speeds" );
+	output.bytes.Append( 0 );
+	const char *script = reinterpret_cast<const char *>( output.bytes.Ptr( ) );
+	const char *walk   = strstr( script, "owner.jkxSetActor( \"SET_WALKSPEED\", 40 )" );
+	const char *run	   = strstr( script, "owner.jkxSetActor( \"SET_RUNSPEED\", 55 )" );
+	const char *box	   = strstr( script, "owner.jkxSetActor( \"SET_WIDTH\", 16 )" );
+	Check( walk != NULL && run != NULL && box != NULL && walk < run && run < box,
+		   "ICARUS lost authored actor values or ordering" );
+	PutFloat( bytes + offset - 4, 16.5f );
+	testFile_t badWidth;
+	Check( view.Open( bytes, offset ) && !WriteIcarusScript( view, "cinematic_dimensions", &badWidth, translation ) &&
+			   translation.offset == width && translation.opcode == 26,
+		   "ICARUS accepted a fractional actor half-width" );
+	PutFloat( bytes + offset - 4, 16.0f );
+	bytes[ walkOperand + 9 ] = 'x';
+	testFile_t badSpeed;
+	Check( view.Open( bytes, offset ) && !WriteIcarusScript( view, "cinematic_dimensions", &badSpeed, translation ) &&
+			   translation.offset == 8 && translation.opcode == 26,
+		   "ICARUS accepted a partially numeric actor speed" );
+}
+
+static void TestIcarusCameraFollow( ) {
+	unsigned char bytes[ 320 ] = { 73, 66, 73, 0, 195, 245, 200, 63 };
+	int			  offset	   = AddIcarusLoopFixtureBlock( bytes, 8, 26, 2 );
+	offset					   = AddCameraFixtureText( bytes, offset, "SET_CAMERA_GROUP" );
+	offset					   = AddCameraFixtureText( bytes, offset, "cinematic_galak" );
+	const int follow		   = offset;
+	offset					   = AddIcarusLoopFixtureBlock( bytes, offset, 35, 4 );
+	offset					   = AddIcarusLoopFixtureNumber( bytes, offset, 68.0f );
+	offset					   = AddCameraFixtureText( bytes, offset, "cinematic_galak" );
+	offset					   = AddIcarusLoopFixtureNumber( bytes, offset, 6.0f );
+	const int lerp			   = offset;
+	offset					   = AddIcarusLoopFixtureNumber( bytes, offset, 1.0f );
+	offset					   = AddIcarusLoopFixtureBlock( bytes, offset, 35, 4 );
+	offset					   = AddIcarusLoopFixtureNumber( bytes, offset, 68.0f );
+	offset					   = AddCameraFixtureText( bytes, offset, "cinematic_galak" );
+	offset					   = AddIcarusLoopFixtureNumber( bytes, offset, 0.0f );
+	offset					   = AddIcarusLoopFixtureNumber( bytes, offset, 0.0f );
+	offset					   = AddIcarusLoopFixtureBlock( bytes, offset, 26, 2 );
+	offset					   = AddCameraFixtureText( bytes, offset, "SET_CAMERA_GROUP_Z_OFS" );
+	offset					   = AddCameraFixtureText( bytes, offset, "-6" );
+
+	icarusView_t		view;
+	icarusTranslation_t translation;
+	testFile_t			output;
+	Check( view.Open( bytes, offset ) && WriteIcarusScript( view, "follow", &output, translation ) &&
+			   translation.instructions == 4,
+		   "ICARUS camera follow could not translate the retail operands" );
+	output.bytes.Append( 0 );
+	const char *script = reinterpret_cast<const char *>( output.bytes.Ptr( ) );
+	const char *group  = strstr( script, "sys.jkxCameraGroup( owner, \"cinematic_galak\" )" );
+	const char *smooth = strstr( script, "sys.jkxCameraFollow( \"cinematic_galak\", 6.000, 1 )" );
+	const char *snap   = strstr( script, "sys.jkxCameraFollow( \"cinematic_galak\", 0.000, 0 )" );
+	const char *z	   = strstr( script, "sys.jkxCameraFollowOffset( -6.000 )" );
+	Check( group != NULL && smooth != NULL && snap != NULL && z != NULL && group < smooth && smooth < snap && snap < z,
+		   "ICARUS follow changed group ownership, speed, initial snap or Z offset" );
+	PutFloat( bytes + lerp + 8, 2.0f );
+	testFile_t invalid;
+	Check( view.Open( bytes, offset ) && !WriteIcarusScript( view, "follow", &invalid, translation ) &&
+			   translation.offset == follow && translation.opcode == 35,
+		   "ICARUS accepted an unsupported follow lerp flag" );
+}
+
+static int AddCameraFixtureTypedFloat( unsigned char *bytes, int offset, int type, float value ) {
+	PutInt( bytes + offset, type );
+	PutInt( bytes + offset + 4, 4 );
+	PutFloat( bytes + offset + 8, value );
+	return offset + 12;
+}
+
+static void TestIcarusNestedDoorInsert( ) {
+	unsigned char bytes[ 768 ] = { 'I', 'B', 'I', 0, 0xc3, 0xf5, 0xc8, 0x3f };
+	int			  offset	   = AddIcarusLoopFixtureBlock( bytes, 8, 19, 2 );
+	offset					   = AddCameraFixtureText( bytes, offset, "jan" );
+	offset					   = AddIcarusLoopFixtureNumber( bytes, offset, 56.0f );
+	offset					   = AddIcarusLoopFixtureBlock( bytes, offset, 19, 2 );
+	offset					   = AddCameraFixtureText( bytes, offset, "kyle" );
+	offset					   = AddIcarusLoopFixtureNumber( bytes, offset, 55.0f );
+	const char *const tasks[]  = { "find_another", "wait_here" };
+	for ( int i = 0; i < 2; ++i ) {
+		offset = AddIcarusRunFixtureText( bytes, offset, 41, tasks[ i ] );
+		offset = AddIcarusLoopFixtureBlock( bytes, offset, 20, 2 );
+		offset = AddCameraFixtureText( bytes, offset, "CHAN_VOICE" );
+		offset = AddCameraFixtureText( bytes, offset, "sound/jan.wav" );
+		offset = AddIcarusLoopFixtureBlock( bytes, offset, 25, 0 );
+	}
+	for ( int i = 0; i < 2; ++i ) {
+		offset = AddIcarusRunFixtureText( bytes, offset, 42, tasks[ i ] );
+		offset = AddIcarusRunFixtureText( bytes, offset, 23, tasks[ i ] );
+	}
+	offset			   = AddIcarusRunFixtureText( bytes, offset, 34, "finish_check" );
+	offset			   = AddIcarusRunFixtureText( bytes, offset, 30, "tower_door" );
+	const int wave	   = offset;
+	offset			   = AddIcarusRunFixtureText( bytes, offset, 30, "spawn_tower_troops1" );
+	offset			   = AddIcarusLoopFixtureBlock( bytes, offset, 19, 2 );
+	offset			   = AddCameraFixtureText( bytes, offset, "jan" );
+	offset			   = AddIcarusLoopFixtureNumber( bytes, offset, 55.0f );
+	offset			   = AddIcarusLoopFixtureBlock( bytes, offset, 26, 2 );
+	offset			   = AddCameraFixtureText( bytes, offset, "SET_DONTSHOOT" );
+	offset			   = AddCameraFixtureText( bytes, offset, "false" );
+	offset			   = AddIcarusLoopFixtureBlock( bytes, offset, 25, 0 );
+	offset			   = AddIcarusLoopFixtureBlock( bytes, offset, 23, 1 );
+	offset			   = AddIcarusLoopFixtureNumber( bytes, offset, 1000.0f );
+	offset			   = AddIcarusLoopFixtureBlock( bytes, offset, 19, 2 );
+	const int receiver = offset;
+	offset			   = AddCameraFixtureText( bytes, offset, "inactive_trig" );
+	offset			   = AddIcarusLoopFixtureNumber( bytes, offset, 56.0f );
+	offset			   = AddIcarusLoopFixtureBlock( bytes, offset, 26, 2 );
+	offset			   = AddCameraFixtureText( bytes, offset, "SET_INACTIVE" );
+	offset			   = AddCameraFixtureText( bytes, offset, "false" );
+	offset			   = AddIcarusLoopFixtureBlock( bytes, offset, 25, 0 );
+	offset			   = AddIcarusLoopFixtureBlock( bytes, offset, 25, 0 );
+	offset			   = AddIcarusLoopFixtureBlock( bytes, offset, 25, 0 );
+	icarusView_t		 view;
+	icarusTranslation_t	 result;
+	testFile_t			 file;
+	icarusVoiceFixture_t voice = { ICARUS_SOUND_DEFAULT, 0, false };
+	Check( view.Open( bytes, offset ) &&
+			   WriteIcarusScript( view, "door_insert", &file, result, TestIcarusVoiceSample, &voice ),
+		   "nested door INSERT and trigger inactive failed to translate" );
+	file.bytes.Append( 0 );
+	const char *output	= reinterpret_cast<const char *>( file.bytes.Ptr( ) );
+	const char *remove	= strstr( output, "owner.jkxRemove( \"finish_check\"" );
+	const char *door	= strstr( output, "owner.jkxUse( \"tower_door\"" );
+	const char *spawn	= strstr( output, "owner.jkxUse( \"spawn_tower_troops1\"" );
+	const char *jan		= strstr( output, "owner.jkxInsertAffect( \"jan\"" );
+	const char *trigger = strstr( output, "owner.jkxAffect( \"inactive_trig\"" );
+	Check( remove != NULL && door != NULL && spawn != NULL && jan != NULL && trigger != NULL && remove < door &&
+			   door < spawn && spawn < jan && jan < trigger &&
+			   strstr( output, "owner.jkxInsertAffect( \"kyle\"" ) != NULL &&
+			   strstr( output, "owner.jkxSetTriggerInactive( 0 )" ) != NULL &&
+			   strstr( output, "owner.jkxSetActor( \"SET_DONTSHOOT\", 0 )" ) != NULL && voice.calls == 2,
+		   "nested door INSERT lost Kyle continuation order, Jan INSERT, or trigger state" );
+	bytes[ receiver + 8 ] = 'x';
+	Check( view.Open( bytes, offset ) &&
+			   !WriteIcarusScript( view, "door_insert", NULL, result, TestIcarusVoiceSample, &voice ),
+		   "trigger inactive escaped its authored receiver restriction" );
+	bytes[ receiver + 8 ] = 'i';
+	bytes[ wave + 17 ]	  = 'x';
+	Check( view.Open( bytes, offset ) &&
+			   !WriteIcarusScript( view, "door_insert", NULL, result, TestIcarusVoiceSample, &voice ),
+		   "nested door INSERT accepted an unauthored wave target" );
+}
+
+static void TestIcarusActorPatrol( ) {
+	unsigned char bytes[ 512 ]	   = { 'I', 'B', 'I', 0, 0xc3, 0xf5, 0xc8, 0x3f };
+	int			  offset		   = AddIcarusLoopFixtureBlock( bytes, 8, 27, 1 );
+	offset						   = AddIcarusLoopFixtureNumber( bytes, offset, -1.0f );
+	const char *const tasks[]	   = { "nav_patrol1", "nav_patrol2" };
+	const char *const parameters[] = { "SET_PARM1", "SET_PARM2" };
+	for ( int leg = 0; leg < 2; ++leg ) {
+		offset = AddIcarusRunFixtureText( bytes, offset, 41, tasks[ leg ] );
+		offset = AddIcarusLoopFixtureBlock( bytes, offset, 26, 4 );
+		offset = AddCameraFixtureText( bytes, offset, "SET_NAVGOAL" );
+		offset = AddCameraFixtureTypedFloat( bytes, offset, 36, 36.0f );
+		offset = AddIcarusLoopFixtureNumber( bytes, offset, 4.0f );
+		offset = AddCameraFixtureText( bytes, offset, parameters[ leg ] );
+		offset = AddIcarusLoopFixtureBlock( bytes, offset, 25, 0 );
+		offset = AddIcarusRunFixtureText( bytes, offset, 42, tasks[ leg ] );
+		offset = AddIcarusRunFixtureText( bytes, offset, 23, tasks[ leg ] );
+		offset = AddIcarusLoopFixtureBlock( bytes, offset, 23, 3 );
+		offset = AddCameraFixtureTypedFloat( bytes, offset, 36, 36.0f );
+		offset = AddIcarusLoopFixtureNumber( bytes, offset, 6.0f );
+		offset = AddCameraFixtureText( bytes, offset, "SET_PARM3" );
+	}
+	offset = AddIcarusLoopFixtureBlock( bytes, offset, 25, 0 );
+	icarusView_t		view;
+	icarusTranslation_t result;
+	testFile_t			output;
+	Check( view.Open( bytes, offset ) && !WriteIcarusScript( view, "patrol", NULL, result ) && result.offset == 8 &&
+			   result.opcode == 27,
+		   "generic ICARUS translation accepted a root infinite patrol" );
+	Check( WriteIcarusActorPatrolScript( view, "patrol", &output, result ),
+		   "actor patrol entry rejected two authored movement tasks" );
+	output.bytes.Append( 0 );
+	const char *native = reinterpret_cast<const char *>( output.bytes.Ptr( ) );
+	const char *loop   = strstr( native, "while ( !!owner && owner.getHealth() > 0 )" );
+	const char *yield  = loop != NULL ? strstr( loop, "sys.waitFrame();" ) : NULL;
+	const char *guard  = yield != NULL ? strstr( yield, "if ( !owner || owner.getHealth() <= 0 )" ) : NULL;
+	Check( guard != NULL && strstr( guard, "jkxStartNavGoal(" ) != NULL &&
+			   strstr( guard, "jkxGetWaitParm( 3 )" ) != NULL,
+		   "actor patrol lost cooperative yield, owner lifetime, navigation, or authored delay" );
+	const int extra = AddIcarusLoopFixtureBlock( bytes, offset, 31, 0 );
+	Check( view.Open( bytes, extra ) && !WriteIcarusActorPatrolScript( view, "patrol", NULL, result ),
+		   "actor patrol accepted trailing root instructions" );
+}
+
+static void TestIcarusThreePointPatrol( ) {
+	unsigned char	  bytes[ 800 ] = { 'I', 'B', 'I', 0, 0xc3, 0xf5, 0xc8, 0x3f };
+	const char *const tasks[]	   = { "nav_patrol1", "nav_patrol2", "nav_patrol3" };
+	const char *const parameters[] = { "SET_PARM1", "SET_PARM2", "SET_PARM3" };
+	int				  offset	   = 8;
+	for ( int leg = 0; leg < 3; ++leg ) {
+		offset = AddIcarusRunFixtureText( bytes, offset, 41, tasks[ leg ] );
+		offset = AddIcarusLoopFixtureBlock( bytes, offset, 26, 4 );
+		offset = AddCameraFixtureText( bytes, offset, "SET_NAVGOAL" );
+		offset = AddCameraFixtureTypedFloat( bytes, offset, 36, 36.0f );
+		offset = AddIcarusLoopFixtureNumber( bytes, offset, 4.0f );
+		offset = AddCameraFixtureText( bytes, offset, parameters[ leg ] );
+		offset = AddIcarusLoopFixtureBlock( bytes, offset, 25, 0 );
+	}
+	offset = AddIcarusLoopFixtureBlock( bytes, offset, 27, 1 );
+	offset = AddIcarusLoopFixtureNumber( bytes, offset, -1.0f );
+	for ( int leg = 0; leg < 3; ++leg ) {
+		offset = AddIcarusRunFixtureText( bytes, offset, 42, tasks[ leg ] );
+		offset = AddIcarusRunFixtureText( bytes, offset, 23, tasks[ leg ] );
+		offset = AddIcarusLoopFixtureBlock( bytes, offset, 23, 3 );
+		offset = AddCameraFixtureTypedFloat( bytes, offset, 36, 36.0f );
+		offset = AddIcarusLoopFixtureNumber( bytes, offset, 6.0f );
+		offset = AddCameraFixtureText( bytes, offset, "SET_PARM4" );
+	}
+	offset = AddIcarusLoopFixtureBlock( bytes, offset, 25, 0 );
+	icarusView_t		view;
+	icarusTranslation_t result;
+	testFile_t			output;
+	Check( view.Open( bytes, offset ) && !WriteIcarusScript( view, "gonk", NULL, result ),
+		   "general ICARUS translation accepted the Gonk root loop" );
+	Check( WriteIcarusActorPatrolScript( view, "gonk", &output, result ),
+		   "actor patrol entry rejected three authored movement tasks" );
+	output.bytes.Append( 0 );
+	const char *native = reinterpret_cast<const char *>( output.bytes.Ptr( ) );
+	const char *loop   = strstr( native, "while ( !!owner && owner.getHealth() > 0 )" );
+	Check( loop != NULL && strstr( loop, "jkx_source_parm3" ) != NULL && strstr( loop, "jkxGetWaitParm( 4 )" ) != NULL,
+		   "Gonk patrol lost its third authored leg or delay" );
+}
+
+static int AddCameraFixtureZoom( unsigned char *bytes, int offset ) {
+	offset = AddIcarusLoopFixtureBlock( bytes, offset, 35, 3 );
+	offset = AddIcarusLoopFixtureNumber( bytes, offset, 58.0f );
+	offset = AddIcarusLoopFixtureNumber( bytes, offset, 60.0f );
+	return AddIcarusLoopFixtureNumber( bytes, offset, 0.0f );
+}
+
+static void TestIcarusCameraBeginOrdering( ) {
+	const float fadeFields[] = { 14.0f, 0.0f, 0.0f, 0.0f, 1.0f, 14.0f, 0.0f, 0.0f, 0.0f, 0.0f, 99999.0f };
+	for ( int variant = 0; variant < 4; ++variant ) {
+		unsigned char bytes[ 768 ] = { 73, 66, 73, 0, 195, 245, 200, 63 };
+		int			  offset	   = AddIcarusLoopFixtureBlock( bytes, 8, 35, 1 );
+		offset					   = AddIcarusLoopFixtureNumber( bytes, offset, 62.0f );
+		if ( variant != 2 ) {
+			offset = AddIcarusLoopFixtureBlock( bytes, offset, 35, 12 );
+			offset = AddIcarusLoopFixtureNumber( bytes, offset, 60.0f );
+			for ( int field = 0; field < 11; ++field ) {
+				offset =
+					AddCameraFixtureTypedFloat( bytes, offset, field == 0 || field == 5 ? 14 : 6, fadeFields[ field ] );
+			}
+		}
+		int zoomDuration = 0;
+		if ( variant == 0 ) {
+			offset		 = AddCameraFixtureZoom( bytes, offset );
+			zoomDuration = offset - 4;
+		}
+		offset = AddIcarusLoopFixtureBlock( bytes, offset, 35, 5 );
+		offset = AddIcarusLoopFixtureNumber( bytes, offset, 59.0f );
+		offset = AddCameraFixtureTypedFloat( bytes, offset, 49, 49.0f );
+		offset = AddCameraFixtureText( bytes, offset, "kyle_floor_cam" );
+		offset = AddIcarusLoopFixtureNumber( bytes, offset, 54.0f );
+		offset = AddIcarusLoopFixtureNumber( bytes, offset, 0.0f );
+		offset = AddIcarusLoopFixtureBlock( bytes, offset, 35, 9 );
+		offset = AddIcarusLoopFixtureNumber( bytes, offset, 57.0f );
+		offset = AddCameraFixtureTypedFloat( bytes, offset, 49, 49.0f );
+		offset = AddCameraFixtureText( bytes, offset, "kyle_floor_cam" );
+		offset = AddIcarusLoopFixtureNumber( bytes, offset, 53.0f );
+		offset = AddCameraFixtureTypedFloat( bytes, offset, 14, 14.0f );
+		for ( int field = 0; field < 4; ++field ) {
+			offset = AddIcarusLoopFixtureNumber( bytes, offset, 0.0f );
+		}
+		if ( variant == 1 ) {
+			offset		 = AddCameraFixtureZoom( bytes, offset );
+			zoomDuration = offset - 4;
+		}
+		offset = AddIcarusLoopFixtureBlock( bytes, offset, 29, 1 );
+		offset = AddCameraFixtureText( bytes, offset, "camera_after_setup" );
+
+		icarusView_t		view;
+		icarusTranslation_t translation;
+		testFile_t			output;
+		Check( view.Open( bytes, offset ) && WriteIcarusScript( view, "camera_begin", &output, translation ),
+			   "ICARUS rejected an authored instant camera opener order" );
+		output.bytes.Append( 0 );
+		const char *script = reinterpret_cast<const char *>( output.bytes.Ptr( ) );
+		const char *fade   = strstr( script, "sys.fadeTo(" );
+		if ( variant == 2 ) {
+			const char *begin = strstr( script, "sys.jkxCameraBegin( \"kyle_floor_cam\", 90.000 )" );
+			Check( fade == NULL && begin != NULL && strstr( begin, "sys.println( \"camera_after_setup\" )" ) != NULL &&
+					   strstr( begin, "sys.waitFrame(" ) == NULL,
+				   "ICARUS instant camera opener did not preserve the default FOV or same-tic setup" );
+			continue;
+		}
+		if ( variant == 3 ) {
+			const char *begin = strstr( script, "sys.jkxCameraBegin( \"kyle_floor_cam\", 90.000 )" );
+			const char *after = strstr( script, "sys.println( \"camera_after_setup\" )" );
+			Check( fade != NULL && begin != NULL && after != NULL && fade < begin && begin < after &&
+					   strstr( fade, "sys.waitFrame(" ) == NULL,
+				   "ICARUS faded camera opener lost its default FOV or same-tic setup" );
+			continue;
+		}
+		const char *begin  = strstr( script, "sys.jkxCameraBegin( \"kyle_floor_cam\", 60.000 )" );
+		const char *after  = strstr( script, "sys.println( \"camera_after_setup\" )" );
+		Check( fade != NULL && begin != NULL && after != NULL && fade < begin && begin < after &&
+				   strstr( script, "sys.jkxCameraZoom(" ) == NULL && strstr( fade, "sys.waitFrame(" ) == NULL,
+			   "ICARUS opener changed fade order, initial FOV or same-tic semantics" );
+		PutFloat( bytes + zoomDuration, 100.0f );
+		testFile_t invalid;
+		Check( view.Open( bytes, offset ) && !WriteIcarusScript( view, "camera_begin", &invalid, translation ) &&
+				   translation.offset == 8 && translation.opcode == 35,
+			   "ICARUS camera opener silently discarded timed zoom" );
+	}
+}
+
+static void TestIcarusCameraTrack( ) {
+	unsigned char bytes[ 320 ] = { 73, 66, 73, 0, 195, 245, 200, 63 };
+	int			  offset	   = AddIcarusLoopFixtureBlock( bytes, 8, 35, 5 );
+	offset					   = AddIcarusLoopFixtureNumber( bytes, offset, 59.0f );
+	PutInt( bytes + offset, 49 );
+	PutInt( bytes + offset + 4, 4 );
+	PutFloat( bytes + offset + 8, 49.0f );
+	offset += 12;
+	offset			= AddCameraFixtureText( bytes, offset, "fyyar_pan_cam" );
+	offset			= AddIcarusLoopFixtureNumber( bytes, offset, 54.0f );
+	offset			= AddIcarusLoopFixtureNumber( bytes, offset, 0.0f );
+	const int track = offset;
+	offset			= AddIcarusLoopFixtureBlock( bytes, offset, 35, 4 );
+	offset			= AddIcarusLoopFixtureNumber( bytes, offset, 66.0f );
+	offset			= AddCameraFixtureText( bytes, offset, "fyyar_pan_track1" );
+	offset			= AddIcarusLoopFixtureNumber( bytes, offset, 0.4f );
+	const int lerp	= offset;
+	offset			= AddIcarusLoopFixtureNumber( bytes, offset, 0.0f );
+
+	icarusView_t		view;
+	icarusTranslation_t translation;
+	testFile_t			output;
+	Check( view.Open( bytes, offset ) && WriteIcarusScript( view, "track", &output, translation ) &&
+			   translation.instructions == 2,
+		   "ICARUS rejected an instant MOVE followed by a retail TRACK" );
+	output.bytes.Append( 0 );
+	const char *script = reinterpret_cast<const char *>( output.bytes.Ptr( ) );
+	const char *move   = strstr( script, "sys.jkxCameraMove( \"fyyar_pan_cam\", 0.000 )" );
+	const char *path   = strstr( script, "sys.jkxCameraTrack( \"fyyar_pan_track1\", 0.400, 0 )" );
+	Check( move != NULL && path != NULL && move < path && strstr( script, "sys.jkxCameraCut(" ) == NULL,
+		   "ICARUS TRACK changed instruction order, speed or initial snap" );
+	PutFloat( bytes + lerp + 8, 2.0f );
+	testFile_t invalid;
+	Check( view.Open( bytes, offset ) && !WriteIcarusScript( view, "track", &invalid, translation ) &&
+			   translation.offset == track && translation.opcode == 35,
+		   "ICARUS accepted an invalid TRACK lerp flag" );
+}
+
+static int AddTimedPanFixtureFloat( unsigned char *bytes, int offset, int type, float value ) {
+	PutInt( bytes + offset, type );
+	PutInt( bytes + offset + 4, 4 );
+	PutFloat( bytes + offset + 8, value );
+	return offset + 12;
+}
+
+static void TestIcarusTimedCameraPan( ) {
+	const char	  tag[]		   = "kyle3_end_closeup_cam1";
+	unsigned char bytes[ 384 ] = { 73, 66, 73, 0, 195, 245, 200, 63 };
+	int			  offset	   = AddIcarusLoopFixtureBlock( bytes, 8, 35, 5 );
+	offset					   = AddIcarusLoopFixtureNumber( bytes, offset, 59.0f );
+	offset					   = AddTimedPanFixtureFloat( bytes, offset, 49, 49.0f );
+	offset					   = AddCameraFixtureText( bytes, offset, tag );
+	offset					   = AddIcarusLoopFixtureNumber( bytes, offset, 54.0f );
+	offset					   = AddIcarusLoopFixtureNumber( bytes, offset, 2000.0f );
+	const int pan			   = offset;
+	offset					   = AddIcarusLoopFixtureBlock( bytes, offset, 35, 9 );
+	offset					   = AddIcarusLoopFixtureNumber( bytes, offset, 57.0f );
+	offset					   = AddTimedPanFixtureFloat( bytes, offset, 49, 49.0f );
+	offset					   = AddCameraFixtureText( bytes, offset, tag );
+	offset					   = AddIcarusLoopFixtureNumber( bytes, offset, 53.0f );
+	offset					   = AddTimedPanFixtureFloat( bytes, offset, 14, 14.0f );
+	const int direction		   = offset;
+	for ( int i = 0; i < 3; ++i ) {
+		offset = AddIcarusLoopFixtureNumber( bytes, offset, 0.0f );
+	}
+	offset = AddIcarusLoopFixtureNumber( bytes, offset, 2000.0f );
+	offset = AddIcarusLoopFixtureBlock( bytes, offset, 35, 3 );
+	offset = AddIcarusLoopFixtureNumber( bytes, offset, 58.0f );
+	offset = AddIcarusLoopFixtureNumber( bytes, offset, 50.0f );
+	offset = AddIcarusLoopFixtureNumber( bytes, offset, 2000.0f );
+
+	icarusView_t		view;
+	icarusTranslation_t translation;
+	testFile_t			output;
+	Check( view.Open( bytes, offset ) && WriteIcarusScript( view, "timed_pan", &output, translation ) &&
+			   translation.instructions == 3,
+		   "ICARUS rejected the authored timed move, pan and zoom" );
+	output.bytes.Append( 0 );
+	const char *script	   = reinterpret_cast<const char *>( output.bytes.Ptr( ) );
+	const char *move	   = strstr( script, "sys.jkxCameraMove( \"kyle3_end_closeup_cam1\", 2.000 )" );
+	const char *panCommand = strstr( script, "sys.jkxCameraPan( \"kyle3_end_closeup_cam1\", 2.000 )" );
+	const char *zoom	   = strstr( script, "sys.jkxCameraZoom( 50.000, 2.000 )" );
+	Check( move != NULL && panCommand != NULL && zoom != NULL && move < panCommand && panCommand < zoom &&
+			   strstr( move, "sys.wait" ) == NULL && strstr( move, "sys.jkxCameraCut(" ) == NULL,
+		   "ICARUS changed independent same-tic camera motion" );
+
+	PutFloat( bytes + direction + 8, 1.0f );
+	testFile_t invalid;
+	Check( view.Open( bytes, offset ) && !WriteIcarusScript( view, "timed_pan", &invalid, translation ) &&
+			   translation.offset == pan && translation.opcode == 35,
+		   "ICARUS accepted an unsupported explicit camera pan direction" );
+}
+
+static void TestIcarusCrystalProperties( ) {
+	unsigned char bytes[ 512 ] = { 73, 66, 73, 0, 195, 245, 200, 63 };
+	int			  offset	   = AddIcarusLoopFixtureBlock( bytes, 8, 19, 2 );
+	offset					   = AddCameraFixtureText( bytes, offset, "cinematic3_crystal" );
+	offset					   = AddIcarusLoopFixtureNumber( bytes, offset, 56.0f );
+	offset					   = AddIcarusLoopFixtureBlock( bytes, offset, 26, 2 );
+	offset					   = AddCameraFixtureText( bytes, offset, "SET_SCALE" );
+	const int scale			   = offset;
+	offset					   = AddIcarusLoopFixtureNumber( bytes, offset, 0.25f );
+	offset					   = AddIcarusLoopFixtureBlock( bytes, offset, 26, 2 );
+	offset					   = AddCameraFixtureText( bytes, offset, "SET_INVISIBLE" );
+	offset					   = AddCameraFixtureText( bytes, offset, "true" );
+	offset					   = AddIcarusLoopFixtureBlock( bytes, offset, 25, 0 );
+	offset					   = AddIcarusLoopFixtureBlock( bytes, offset, 19, 2 );
+	offset					   = AddCameraFixtureText( bytes, offset, "cin3_deskcrystal" );
+	offset					   = AddIcarusLoopFixtureNumber( bytes, offset, 56.0f );
+	offset					   = AddIcarusLoopFixtureBlock( bytes, offset, 26, 2 );
+	offset					   = AddCameraFixtureText( bytes, offset, "SET_INVISIBLE" );
+	offset					   = AddCameraFixtureText( bytes, offset, "false" );
+	offset					   = AddIcarusLoopFixtureBlock( bytes, offset, 25, 0 );
+
+	icarusView_t		view;
+	icarusTranslation_t result;
+	testFile_t			file;
+	Check( view.Open( bytes, offset ) && WriteIcarusScript( view, "crystals", &file, result ),
+		   "ICARUS rejected the retail crystal properties" );
+	file.bytes.Append( 0 );
+	const char *script = reinterpret_cast<const char *>( file.bytes.Ptr( ) );
+	Check( strstr( script, "owner.jkxCrystalProperty( 0, 0.250 )" ) != NULL &&
+			   strstr( script, "owner.jkxCrystalProperty( 1, 1 )" ) != NULL &&
+			   strstr( script, "owner.jkxCrystalProperty( 1, 0 )" ) != NULL,
+		   "ICARUS lost the retail crystal scale write or hide/show commands" );
+	PutFloat( bytes + scale + 8, 0.5f );
+	testFile_t invalid;
+	Check( view.Open( bytes, offset ) && !WriteIcarusScript( view, "crystals", &invalid, result ) &&
+			   result.opcode == 26,
+		   "ICARUS accepted an unsupported scale" );
+}
+
+static void TestRoffClip( ) {
+	unsigned char data[ 84 ] = { 'R', 'O', 'F', 'F' };
+	PutInt( data + 4, 2 );
+	PutInt( data + 8, 2 );
+	PutInt( data + 12, 50 );
+	PutFloat( data + 28, -4.0f );
+	PutFloat( data + 40, 30.0f );
+	PutInt( data + 44, -1 );
+	PutFloat( data + 60, -99.0f );
+	PutInt( data + 76, -1 );
+	roffClip_t clip;
+	Check( ReadRoffClip( data, sizeof( data ), clip ) && clip.frameCount == 2 && clip.milliseconds == 50 &&
+			   clip.samples[ 0 ][ 2 ] == 0.0f && clip.samples[ 1 ][ 2 ] == -4.0f && clip.samples[ 1 ][ 5 ] == 30.0f,
+		   "ROFF lost authored timing, axes, or Raven's terminal hold" );
+	Check( !ReadRoffClip( data, sizeof( data ) - 1, clip ), "ROFF accepted truncation" );
+	PutInt( data + 12, 49 );
+	Check( !ReadRoffClip( data, sizeof( data ), clip ), "ROFF accepted a too-short interval" );
+	PutInt( data + 12, 50 );
+	PutInt( data + 80, 1 );
+	Check( !ReadRoffClip( data, sizeof( data ), clip ), "ROFF silently discarded a note track" );
+	PutInt( data + 80, 0 );
+	PutInt( data + 60, 0x7f800000 );
+	Check( !ReadRoffClip( data, sizeof( data ), clip ), "ROFF accepted an infinite final delta" );
+}
+
+static void TestFirstWalkwayRoffLength( ) {
+	unsigned char data[ 20 + 161 * 32 ] = { 'R', 'O', 'F', 'F' };
+	PutInt( data + 4, 2 );
+	PutInt( data + 8, 160 );
+	PutInt( data + 12, 50 );
+	for ( int i = 0; i < 161; ++i ) {
+		PutFloat( data + 20 + i * 32, 1.0f );
+		PutInt( data + 44 + i * 32, -1 );
+	}
+	roffClip_t clip;
+	Check( ReadRoffClip( data, 20 + 160 * 32, clip ) && clip.frameCount == 160 && clip.milliseconds == 50 &&
+			   clip.samples[ 159 ][ 0 ] == 159.0f,
+		   "ROFF rejected the first walkway duration or lost its final sample" );
+	PutInt( data + 8, 161 );
+	Check( !ReadRoffClip( data, sizeof( data ), clip ), "ROFF accepted a clip beyond the hallway frame bound" );
+}
+
+static void TestIcarusCinematicHandProps( ) {
+	unsigned char	  bytes[ 1024 ] = { 73, 66, 73, 0, 195, 245, 200, 63 };
+	const char *const actors[]		= { "cinematic2_kyle", "cinematic3_kyle", "cinematic3_mon_mothma",
+										"cinematic3_mon_mothma" };
+	const char *const fields[]		= { "SET_ADDLHANDBOLT_MODEL", "SET_ADDRHANDBOLT_MODEL", "SET_ADDRHANDBOLT_MODEL",
+										"SET_REMOVERHANDBOLT_MODEL" };
+	const char *const operands[]	= { "models/map_objects/cinematics/comlink.glm",
+										"models/map_objects/cinematics/crystal.glm",
+										"models/map_objects/cinematics/crystal.glm", "NULL" };
+	int				  offset		= 8;
+	int				  fieldOffset	= 0;
+	int				  firstActor	= 0;
+	for ( int i = 0; i < 4; ++i ) {
+		offset = AddIcarusLoopFixtureBlock( bytes, offset, 19, 2 );
+		if ( i == 0 ) {
+			firstActor = offset;
+		}
+		offset = AddCameraFixtureText( bytes, offset, actors[ i ] );
+		offset = AddIcarusLoopFixtureNumber( bytes, offset, 56.0f );
+		if ( i == 0 ) {
+			fieldOffset = offset;
+		}
+		offset = AddIcarusLoopFixtureBlock( bytes, offset, 26, 2 );
+		offset = AddCameraFixtureText( bytes, offset, fields[ i ] );
+		offset = AddCameraFixtureText( bytes, offset, operands[ i ] );
+		offset = AddIcarusLoopFixtureBlock( bytes, offset, 25, 0 );
+	}
+	icarusView_t		view;
+	icarusTranslation_t result;
+	testFile_t			file;
+	Check( view.Open( bytes, offset ) && WriteIcarusScript( view, "props", &file, result ),
+		   "ICARUS rejected authored cinematic hand props" );
+	file.bytes.Append( 0 );
+	const char *script = reinterpret_cast<const char *>( file.bytes.Ptr( ) );
+	Check( strstr( script, "jkxCinematicHandProp( 0, \"comlink\" )" ) != NULL &&
+			   strstr( script, "jkxCinematicHandProp( 1, \"crystal\" )" ) != NULL &&
+			   strstr( script, "jkxCinematicHandProp( 1, \"none\" )" ) != NULL,
+		   "ICARUS lost prop, hand or removal semantics" );
+	bytes[ firstActor + 8 ] = 'x';
+	testFile_t invalid;
+	Check( view.Open( bytes, offset ) && !WriteIcarusScript( view, "props", &invalid, result ) &&
+			   result.offset == fieldOffset && result.opcode == 26,
+		   "ICARUS accepted a hand prop on an unauthored actor" );
+}
+
+static void TestIcarusHallRoff( ) {
+	unsigned char bytes[ 256 ] = { 'I', 'B', 'I', 0, 0xc3, 0xf5, 0xc8, 0x3f };
+	int			  offset	   = AddIcarusLoopFixtureBlock( bytes, 8, 19, 2 );
+	const int	  receiver	   = offset;
+	offset					   = AddCameraFixtureText( bytes, offset, "bhall6" );
+	offset					   = AddIcarusLoopFixtureNumber( bytes, offset, 56.0f );
+	const int play			   = offset;
+	offset					   = AddIcarusLoopFixtureBlock( bytes, offset, 48, 2 );
+	offset					   = AddCameraFixtureText( bytes, offset, "PLAY_ROFF" );
+	offset					   = AddCameraFixtureText( bytes, offset, "kejim_post/roff/tom_bhall6" );
+	offset					   = AddIcarusLoopFixtureBlock( bytes, offset, 25, 0 );
+	icarusView_t		view;
+	icarusTranslation_t result;
+	testFile_t			file;
+	Check( view.Open( bytes, offset ) && WriteIcarusScript( view, "hall", &file, result ),
+		   "ICARUS rejected the authored hallway ROFF" );
+	file.bytes.Append( 0 );
+	const char *script = reinterpret_cast<const char *>( file.bytes.Ptr( ) );
+	Check( strstr( script, "owner.jkxStartRoff( 0 )" ) != NULL &&
+			   strstr( script, "owner.jkxAffect( \"bhall6\"" ) != NULL,
+		   "hallway ROFF lost receiver ownership or clip index" );
+	bytes[ receiver + 13 ] = '5';
+	Check( view.Open( bytes, offset ) && !WriteIcarusScript( view, "hall", NULL, result ) && result.offset == play &&
+			   result.opcode == 48,
+		   "ICARUS accepted a mismatched hallway ROFF owner" );
+}
+
+static void TestFirstWalkwayIcarusRoff( ) {
+	unsigned char bytes[ 256 ] = { 'I', 'B', 'I', 0, 0xc3, 0xf5, 0xc8, 0x3f };
+	int			  offset	   = AddIcarusLoopFixtureBlock( bytes, 8, 19, 2 );
+	const int	  receiver	   = offset;
+	offset					   = AddCameraFixtureText( bytes, offset, "hall1a" );
+	offset					   = AddIcarusLoopFixtureNumber( bytes, offset, 56.0f );
+	const int play			   = offset;
+	offset					   = AddIcarusLoopFixtureBlock( bytes, offset, 48, 2 );
+	offset					   = AddCameraFixtureText( bytes, offset, "PLAY_ROFF" );
+	offset					   = AddCameraFixtureText( bytes, offset, "kejim_post/roff/tom_hall1a" );
+	offset					   = AddIcarusLoopFixtureBlock( bytes, offset, 25, 0 );
+	icarusView_t		view;
+	icarusTranslation_t result;
+	testFile_t			file;
+	Check( view.Open( bytes, offset ) && WriteIcarusScript( view, "first_walkway", &file, result ),
+		   "ICARUS rejected the first walkway static clip" );
+	file.bytes.Append( 0 );
+	const char *script = reinterpret_cast<const char *>( file.bytes.Ptr( ) );
+	Check( strstr( script, "owner.jkxStartRoff( 0 )" ) != NULL &&
+			   strstr( script, "owner.jkxAffect( \"hall1a\"" ) != NULL,
+		   "first walkway clip lost receiver ownership or clip index" );
+	bytes[ receiver + 13 ] = 'b';
+	Check( view.Open( bytes, offset ) && !WriteIcarusScript( view, "first_walkway", NULL, result ) &&
+			   result.offset == play && result.opcode == 48,
+		   "ICARUS accepted a mismatched first walkway owner" );
+}
+
+static void TestFirstWalkwayJoinedRoff( ) {
+	unsigned char bytes[ 512 ] = { 'I', 'B', 'I', 0, 0xc3, 0xf5, 0xc8, 0x3f };
+	int			  offset	   = AddIcarusLoopFixtureBlock( bytes, 8, 19, 2 );
+	offset					   = AddCameraFixtureText( bytes, offset, "hall2b" );
+	offset					   = AddIcarusLoopFixtureNumber( bytes, offset, 56.0f );
+	const int task			   = offset;
+	offset					   = AddIcarusLoopFixtureBlock( bytes, offset, 41, 1 );
+	offset					   = AddCameraFixtureText( bytes, offset, "hall2b" );
+	const int play			   = offset;
+	offset					   = AddIcarusLoopFixtureBlock( bytes, offset, 48, 2 );
+	offset					   = AddCameraFixtureText( bytes, offset, "PLAY_ROFF" );
+	offset					   = AddCameraFixtureText( bytes, offset, "kejim_post/roff/tom_hall2b" );
+	offset					   = AddIcarusLoopFixtureBlock( bytes, offset, 25, 0 );
+	offset					   = AddIcarusLoopFixtureBlock( bytes, offset, 42, 1 );
+	offset					   = AddCameraFixtureText( bytes, offset, "hall2b" );
+	offset					   = AddIcarusLoopFixtureBlock( bytes, offset, 23, 1 );
+	const int waitTarget	   = offset;
+	offset					   = AddCameraFixtureText( bytes, offset, "hall2b" );
+	const char *const uses[]   = { "hall2b", "hall2_exp1", "hall2_chunk1", "sound1" };
+	for ( const char *name : uses ) {
+		offset = AddIcarusLoopFixtureBlock( bytes, offset, 30, 1 );
+		offset = AddCameraFixtureText( bytes, offset, name );
+	}
+	offset = AddIcarusLoopFixtureBlock( bytes, offset, 25, 0 );
+	icarusView_t		view;
+	icarusTranslation_t result;
+	testFile_t			file;
+	Check( view.Open( bytes, offset ) && WriteIcarusScript( view, "walkway_join", &file, result ),
+		   "ICARUS rejected the authored hall2b named ROFF join" );
+	file.bytes.Append( 0 );
+	const char *script = reinterpret_cast<const char *>( file.bytes.Ptr( ) );
+	char		expected[ 96 ];
+	snprintf( expected, sizeof( expected ), "jkx_icarus_walkway_join_task_%d( owner, 1 )", task );
+	const char *join   = strstr( script, expected );
+	const char *action = strstr( script, "owner.jkxUse( \"hall2b\"" );
+	Check( join != NULL && action != NULL && join < action && strstr( script, "owner.jkxStartRoff( 0 )" ) != NULL &&
+			   strstr( script, "owner.jkxRoffStatus(" ) != NULL,
+		   "hall2b activation was emitted before the guarded ROFF completion" );
+	for ( int i = 1; i < 4 && action != NULL; ++i ) {
+		snprintf( expected, sizeof( expected ), "owner.jkxUse( \"%s\"", uses[ i ] );
+		action = strstr( action + 1, expected );
+		Check( action != NULL, "hall2b lost authored post-join effects order" );
+	}
+	bytes[ waitTarget + 13 ] = 'c';
+	Check( view.Open( bytes, offset ) && !WriteIcarusScript( view, "walkway_join", NULL, result ) &&
+			   result.offset == play && result.opcode == 48,
+		   "ICARUS accepted hall2b breakage without joining its own motion" );
+}
+
+static void TestIcarusRoff( ) {
+	unsigned char bytes[ 512 ] = { 73, 66, 73, 0, 195, 245, 200, 63 };
+	int			  offset	   = AddIcarusLoopFixtureBlock( bytes, 8, 41, 1 );
+	offset					   = AddCameraFixtureText( bytes, offset, "LOWERCRYSTAL" );
+	const int play			   = offset;
+	offset					   = AddIcarusLoopFixtureBlock( bytes, offset, 48, 2 );
+	offset					   = AddCameraFixtureText( bytes, offset, "PLAY_ROFF" );
+	const int path			   = offset;
+	offset					   = AddCameraFixtureText( bytes, offset, "roff/cinematic3_crystal_lower" );
+	offset					   = AddIcarusLoopFixtureBlock( bytes, offset, 25, 0 );
+	offset					   = AddIcarusLoopFixtureBlock( bytes, offset, 42, 1 );
+	offset					   = AddCameraFixtureText( bytes, offset, "LOWERCRYSTAL" );
+
+	icarusView_t		view;
+	icarusTranslation_t result;
+	testFile_t			file;
+	Check( view.Open( bytes, offset ) && WriteIcarusScript( view, "roff", &file, result ),
+		   "ICARUS rejected the retail detached ROFF task" );
+	file.bytes.Append( 0 );
+	const char *script = reinterpret_cast<const char *>( file.bytes.Ptr( ) );
+	Check( strstr( script, "owner.jkxStartRoff( 1 )" ) != NULL &&
+			   strstr( script, "jkx_icarus_roff_task_8( owner, 0 )" ) != NULL &&
+			   strstr( script, "owner.jkxRoffStatus(" ) != NULL,
+		   "ICARUS lost ROFF playback token or detached task semantics" );
+	bytes[ path + 8 ] = 'x';
+	testFile_t invalid;
+	Check( view.Open( bytes, offset ) && !WriteIcarusScript( view, "roff", &invalid, result ) &&
+			   result.offset == play && result.opcode == 48,
+		   "ICARUS accepted an unsupported ROFF dependency" );
+}
+
+static void TestIcarusAnnouncer( ) {
+	unsigned char bytes[ 128 ] = { 'I', 'B', 'I', 0, 0xc3, 0xf5, 0xc8, 0x3f };
+	int			  offset	   = AddIcarusLoopFixtureBlock( bytes, 8, 20, 2 );
+	offset					   = AddCameraFixtureText( bytes, offset, "CHAN_ANNOUNCER" );
+	offset					   = AddCameraFixtureText( bytes, offset, "sound/jan.wav" );
+	icarusView_t		 view;
+	icarusTranslation_t	 result;
+	testFile_t			 output;
+	icarusVoiceFixture_t fixture = { ICARUS_SOUND_GLOBAL, 0, false };
+	Check( view.Open( bytes, offset ) &&
+			   WriteIcarusScript( view, "announcer", &output, result, TestIcarusVoiceSample, &fixture ) &&
+			   fixture.calls == 1,
+		   "ICARUS announcer cue did not use the global sound mode" );
+	output.bytes.Append( 0 );
+	const char *script = reinterpret_cast<const char *>( output.bytes.Ptr( ) );
+	Check( strstr( script, "owner.startSoundShader( \"sound/q3convert/jan_cue\", 0 );" ) != NULL &&
+			   strstr( script, "sys.wait(" ) == NULL,
+		   "ICARUS announcer cue blocked script execution or used the voice channel" );
+}
+
+static void TestIcarusRandomUseScript( ) {
+	unsigned char bytes[ 192 ] = { 'I', 'B', 'I', 0, 0xc3, 0xf5, 0xc8, 0x3f };
+	int			  offset	   = AddIcarusLoopFixtureBlock( bytes, 8, 38, 5 );
+	offset					   = AddCameraFixtureTypedFloat( bytes, offset, 37, 16777216.0f );
+	const int minimum		   = offset;
+	offset					   = AddIcarusLoopFixtureNumber( bytes, offset, 0.0f );
+	offset					   = AddIcarusLoopFixtureNumber( bytes, offset, 1.0f );
+	offset					   = AddCameraFixtureTypedFloat( bytes, offset, 15, 0.0f );
+	offset					   = AddIcarusLoopFixtureNumber( bytes, offset, 0.5f );
+	offset					   = AddIcarusLoopFixtureBlock( bytes, offset, 26, 2 );
+	offset					   = AddCameraFixtureText( bytes, offset, "SET_USESCRIPT" );
+	offset					   = AddCameraFixtureText( bytes, offset, "kejim_post/jan_busy" );
+	offset					   = AddIcarusLoopFixtureBlock( bytes, offset, 25, 0 );
+	icarusView_t		view;
+	icarusTranslation_t result;
+	testFile_t			output;
+	Check( view.Open( bytes, offset ) && WriteIcarusScript( view, "random_use", &output, result ),
+		   "ICARUS random condition and Jan use assignment did not translate" );
+	output.bytes.Append( 0 );
+	const char *script = reinterpret_cast<const char *>( output.bytes.Ptr( ) );
+	Check( strstr( script, "if ( ( 0 + sys.random( 1 ) ) > 0.5 )" ) != NULL &&
+			   strstr( script, "owner.jkxSetUseScript( 2 )" ) != NULL,
+		   "ICARUS random use did not preserve the comparison or callback selection" );
+	PutFloat( bytes + minimum + 8, 2.0f );
+	Check( view.Open( bytes, offset ) && !WriteIcarusScript( view, "random_use", NULL, result ) && result.offset == 8,
+		   "ICARUS accepted inverted random bounds" );
+}
+
+static void TestIcarusAffectEntryFlush( ) {
+	unsigned char bytes[ 128 ] = { 'I', 'B', 'I', 0, 0xc3, 0xf5, 0xc8, 0x3f };
+	int			  offset	   = AddIcarusLoopFixtureBlock( bytes, 8, 19, 2 );
+	offset					   = AddCameraFixtureText( bytes, offset, "booth_officer" );
+	offset					   = AddIcarusLoopFixtureNumber( bytes, offset, 56.0f );
+	offset					   = AddIcarusLoopFixtureBlock( bytes, offset, 31, 0 );
+	offset					   = AddIcarusLoopFixtureBlock( bytes, offset, 25, 0 );
+	icarusView_t		view;
+	icarusTranslation_t result;
+	testFile_t			output;
+	Check( view.Open( bytes, offset ) && WriteIcarusScript( view, "affect_entry", &output, result ),
+		   "ICARUS affected actor could not flush its previous callbacks on entry" );
+	output.bytes.Append( 0 );
+	const char *script = reinterpret_cast<const char *>( output.bytes.Ptr( ) );
+	const char *affect = strstr( script, "void jkx_icarus_affect_entry_affect_8" );
+	Check( affect != NULL && strstr( affect, "owner.jkxFlushActor();" ) != NULL,
+		   "ICARUS affect did not emit the flush in the affected actor function" );
+}
+
+static void TestIcarusTimedBodyHold( ) {
+	unsigned char bytes[ 192 ] = { 'I', 'B', 'I', 0, 0xc3, 0xf5, 0xc8, 0x3f };
+	int			  offset	   = AddIcarusLoopFixtureBlock( bytes, 8, 26, 2 );
+	offset					   = AddCameraFixtureText( bytes, offset, "SET_ANIM_BOTH" );
+	offset					   = AddCameraFixtureText( bytes, offset, "BOTH_CONSOLE1" );
+	const int hold			   = offset;
+	offset					   = AddIcarusLoopFixtureBlock( bytes, offset, 26, 2 );
+	offset					   = AddCameraFixtureText( bytes, offset, "SET_ANIM_HOLDTIME_BOTH" );
+	offset					   = AddIcarusLoopFixtureNumber( bytes, offset, 6000.0f );
+	icarusView_t		view;
+	icarusTranslation_t result;
+	testFile_t			output;
+	Check( view.Open( bytes, offset ) && WriteIcarusScript( view, "timed_body", &output, result ) &&
+			   result.instructions == 2,
+		   "ICARUS timed body animation pair did not translate" );
+	output.bytes.Append( 0 );
+	const char *script = reinterpret_cast<const char *>( output.bytes.Ptr( ) );
+	Check( strstr( script, "owner.jkxPlayAnim( \"BOTH_CONSOLE1\" ) || !owner.jkxSetActor( "
+						   "\"SET_ANIM_HOLDTIME_BOTH\", 6000 )" ) != NULL &&
+			   strstr( script, "while ( !!owner" ) == NULL,
+		   "ICARUS timed body animation must set its duration without blocking subsequent commands" );
+	PutFloat( bytes + offset - 4, 600001.0f );
+	Check( view.Open( bytes, offset ) && !WriteIcarusScript( view, "timed_body", NULL, result ) &&
+			   result.offset == hold,
+		   "ICARUS accepted an out-of-bounds animation hold" );
+}
+
+static void TestIcarusLiteralRotation( ) {
+	unsigned char bytes[ 128 ] = { 'I', 'B', 'I', 0, 0xc3, 0xf5, 0xc8, 0x3f };
+	const int	  marker	   = AddIcarusLoopFixtureBlock( bytes, 8, 22, 5 );
+	int			  offset	   = AddIcarusLoopFixtureNumber( bytes, marker, 14.0f );
+	PutInt( bytes + marker, 14 );
+	offset		   = AddIcarusLoopFixtureNumber( bytes, offset, 0.0f );
+	offset		   = AddIcarusLoopFixtureNumber( bytes, offset, 0.0f );
+	const int roll = offset;
+	offset		   = AddIcarusLoopFixtureNumber( bytes, offset, -90.0f );
+	offset		   = AddIcarusLoopFixtureNumber( bytes, offset, 500.0f );
+	icarusView_t		view;
+	icarusTranslation_t result;
+	testFile_t			file;
+	Check( view.Open( bytes, offset ) && WriteIcarusScript( view, "literal_rotation", &file, result ),
+		   "literal rotation translates" );
+	file.bytes.Append( 0 );
+	Check( strstr( reinterpret_cast<const char *>( file.bytes.Ptr( ) ),
+				   "owner.jkxRotateMover( '0 0 -90000', 0.500 )" ) != NULL,
+		   "literal rotation preserves source axis, sign and duration" );
+	AddIcarusLoopFixtureNumber( bytes, roll, -3601.0f );
+	Check( view.Open( bytes, offset ) && !WriteIcarusScript( view, "literal_rotation", NULL, result ) &&
+			   result.offset == 8 && result.opcode == 22,
+		   "out-of-bounds rotation is rejected with its source offset" );
+}
+
+static void TestIcarusArmMoverDispatchTasks( ) {
+	for ( int mode = 0; mode < 2; ++mode ) {
+		const bool	  rotate		= mode == 0;
+		const char	 *task			= rotate ? "rotate" : "extend";
+		unsigned char bytes[ 1024 ] = { 'I', 'B', 'I', 0, 0xc3, 0xf5, 0xc8, 0x3f };
+		int			  offset		= AddIcarusLoopFixtureBlock( bytes, 8, 41, 1 );
+		offset						= AddCameraFixtureText( bytes, offset, task );
+		for ( int index = 0; index < ( rotate ? 2 : 1 ); ++index ) {
+			offset			= AddIcarusLoopFixtureBlock( bytes, offset, 19, 2 );
+			offset			= AddCameraFixtureText( bytes, offset, rotate && index == 0 ? "arm" : "claw" );
+			offset			= AddIcarusLoopFixtureNumber( bytes, offset, 56.0f );
+			offset			= AddIcarusLoopFixtureBlock( bytes, offset, rotate ? 22 : 21, rotate ? 5 : 4 );
+			const int token = offset;
+			offset			= AddIcarusLoopFixtureNumber( bytes, offset, rotate ? 14.0f : 49.0f );
+			PutInt( bytes + token, rotate ? 14 : 49 );
+			if ( rotate ) {
+				offset = AddIcarusLoopFixtureNumber( bytes, offset, 0.0f );
+				offset = AddIcarusLoopFixtureNumber( bytes, offset, 180.0f );
+				offset = AddIcarusLoopFixtureNumber( bytes, offset, 0.0f );
+			} else {
+				offset = AddCameraFixtureText( bytes, offset, "pod2_grab" );
+				offset = AddIcarusLoopFixtureNumber( bytes, offset, 54.0f );
+			}
+			offset = AddIcarusLoopFixtureNumber( bytes, offset, rotate ? 4000.0f : 2000.0f );
+			offset = AddIcarusLoopFixtureBlock( bytes, offset, 25, 0 );
+		}
+		offset	 = AddIcarusLoopFixtureBlock( bytes, offset, 25, 0 );
+		offset	 = AddIcarusLoopFixtureBlock( bytes, offset, 42, 1 );
+		offset	 = AddCameraFixtureText( bytes, offset, task );
+		offset	 = AddIcarusLoopFixtureBlock( bytes, offset, 23, 1 );
+		offset	 = AddCameraFixtureText( bytes, offset, task );
+		int tail = 0;
+		if ( rotate ) {
+			offset			  = AddIcarusLoopFixtureBlock( bytes, offset, 19, 2 );
+			offset			  = AddCameraFixtureText( bytes, offset, "kyle" );
+			offset			  = AddIcarusLoopFixtureNumber( bytes, offset, 55.0f );
+			offset			  = AddIcarusRunFixtureText( bytes, offset, 41, "cold" );
+			offset			  = AddIcarusLoopFixtureBlock( bytes, offset, 20, 2 );
+			const int channel = offset;
+			offset			  = AddCameraFixtureText( bytes, offset, "CHAN_VOICE" );
+			PutInt( bytes + channel, 7 );
+			offset = AddCameraFixtureText( bytes, offset, "sound/jan.wav" );
+			offset = AddIcarusLoopFixtureBlock( bytes, offset, 25, 0 );
+			offset = AddIcarusRunFixtureText( bytes, offset, 42, "cold" );
+			offset = AddIcarusRunFixtureText( bytes, offset, 23, "cold" );
+			offset = AddIcarusLoopFixtureBlock( bytes, offset, 23, 1 );
+			offset = AddIcarusLoopFixtureNumber( bytes, offset, 200.0f );
+			tail   = offset + 17;
+			offset = AddIcarusRunFixtureText( bytes, offset, 30, "trigger_extend" );
+			offset = AddIcarusLoopFixtureBlock( bytes, offset, 25, 0 );
+		}
+		icarusView_t		 view;
+		icarusTranslation_t	 result;
+		testFile_t			 file;
+		icarusVoiceFixture_t voice = { ICARUS_SOUND_DEFAULT, 0, false };
+		Check( view.Open( bytes, offset ) &&
+				   WriteIcarusScript( view, "arm_test", &file, result, TestIcarusVoiceSample, &voice ),
+			   "authored arm mover dispatch task translates" );
+		file.bytes.Append( 0 );
+		const char *generated = reinterpret_cast<const char *>( file.bytes.Ptr( ) );
+		const char *claw	  = strstr( generated, "owner.jkxAffect( \"claw\"" );
+		const char *arm		  = strstr( generated, "owner.jkxAffect( \"arm\"" );
+		Check( claw != NULL && ( !rotate || ( arm != NULL && arm < claw ) ) &&
+				   strstr( generated, "jkx_icarus_arm_test_task_8( owner, 1 )" ) != NULL &&
+				   strstr( generated, rotate ? "jkxRotateMover( '0 180000 0', 4.000 )"
+											 : "jkxMoveToTag( \"pod2_grab\", 2.000 )" ) != NULL,
+			   "arm task preserves mover command and authored dispatch order" );
+		if ( rotate ) {
+			const char *wait	   = strstr( generated, "sys.wait( 0.200000000 );" );
+			const char *activation = strstr( generated, "owner.jkxUse( \"trigger_extend\"" );
+			Check( strstr( generated, "owner.jkxInsertAffect( \"kyle\"" ) != NULL && wait != NULL &&
+					   activation != NULL && wait < activation && voice.calls == 1,
+				   "Kyle continuation preserves the wait before enabling the extension trigger" );
+			bytes[ tail ] = 'X';
+			Check( view.Open( bytes, offset ) && !WriteIcarusScript( view, "arm_test", NULL, result ),
+				   "arm continuation rejects an unrelated activation target" );
+			bytes[ tail ] = 't';
+		}
+		bytes[ 25 ] = 'X'; // First byte of the task name.
+		Check( view.Open( bytes, offset ) && !WriteIcarusScript( view, "arm_test", NULL, result ),
+			   "unrecognized task cannot dispatch nested mover affects" );
+	}
+}
+
+static void TestIcarusLiteralMoverZOffset( ) {
+	unsigned char bytes[ 128 ] = { 'I', 'B', 'I', 0, 0xc3, 0xf5, 0xc8, 0x3f };
+	int			  offset	   = AddIcarusLoopFixtureBlock( bytes, 8, 26, 2 );
+	offset					   = AddCameraFixtureText( bytes, offset, "SET_Z_OFFSET" );
+	const int valueOffset	   = offset;
+	offset					   = AddIcarusLoopFixtureNumber( bytes, offset, -128.0f );
+	icarusView_t		view;
+	icarusTranslation_t result;
+	testFile_t			file;
+	Check( view.Open( bytes, offset ) && WriteIcarusScript( view, "literal_z", &file, result ),
+		   "literal SET_Z_OFFSET translates" );
+	file.bytes.Append( 0 );
+	Check( strstr( reinterpret_cast<const char *>( file.bytes.Ptr( ) ), "owner.jkxSetMoverZOffset( -128." ) != NULL,
+		   "literal SET_Z_OFFSET lowers to the native mover event" );
+	AddIcarusLoopFixtureNumber( bytes, valueOffset, -4097.0f );
+	Check( view.Open( bytes, offset ) && !WriteIcarusScript( view, "literal_z", NULL, result ) && result.offset == 8 &&
+			   result.opcode == 26,
+		   "out-of-bounds literal Z offset is rejected" );
+}
+
 static void TestIcarusView( ) {
 	const unsigned char bytes[] = {
 		73, 66, 73, 0,	 195, 245, 200, 63, 32,	 0,	  0,   0,  1,	0,	 0,	  0,   0, 4, 0, 0, 0, 9,
@@ -2651,7 +6558,7 @@ static void TestIcarusView( ) {
 		101, 95, 100, 111, 111, 114, 0,	  23, 0,  0, 0, 1, 0, 0, 0, 0, 6, 0, 0, 0, 4, 0,  0, 0, 0, 64,	156, 68 };
 	icarusTranslation_t translation;
 	testFile_t			nativeScript;
-	Check( view.Open( simple, sizeof( simple ) ) && WriteIcarusScript( view, "simple", nativeScript, translation ) &&
+	Check( view.Open( simple, sizeof( simple ) ) && WriteIcarusScript( view, "simple", &nativeScript, translation ) &&
 			   translation.instructions == 2,
 		   "supported ICARUS script could not translate" );
 	nativeScript.bytes.Append( 0 );
@@ -2661,9 +6568,36 @@ static void TestIcarusView( ) {
 			   strstr( text, "sys.wait( 1.250000000 );" ) != NULL,
 		   "translated USE target, source offset or WAIT units changed" );
 	testFile_t unsupported;
-	Check( view.Open( bytes, sizeof( bytes ) ) && !WriteIcarusScript( view, "unsupported", unsupported, translation ) &&
-			   translation.offset == 8 && translation.opcode == 32,
+	Check( view.Open( bytes, sizeof( bytes ) ) &&
+			   !WriteIcarusScript( view, "unsupported", &unsupported, translation ) && translation.offset == 8 &&
+			   translation.opcode == 32,
 		   "unsupported ICARUS instruction did not fail with its source offset" );
+}
+
+static void TestIcarusUseScriptSwitch( ) {
+	unsigned char bytes[ 256 ] = { 'I', 'B', 'I', 0, 0xc3, 0xf5, 0xc8, 0x3f };
+	int			  offset	   = AddIcarusLoopFixtureBlock( bytes, 8, 26, 2 );
+	offset					   = AddCameraFixtureText( bytes, offset, "SET_USESCRIPT" );
+	offset					   = AddCameraFixtureText( bytes, offset, "NULL" );
+	const int alternate		   = offset;
+	offset					   = AddIcarusLoopFixtureBlock( bytes, offset, 26, 2 );
+	offset					   = AddCameraFixtureText( bytes, offset, "SET_USESCRIPT" );
+	const int path			   = offset;
+	offset					   = AddCameraFixtureText( bytes, offset, "kejim_base/crystals_up" );
+	icarusView_t		view;
+	icarusTranslation_t result;
+	testFile_t			file;
+	Check( view.Open( bytes, offset ) && WriteIcarusScript( view, "usescript", &file, result ),
+		   "authored SET_USESCRIPT transitions translate" );
+	file.bytes.Append( 0 );
+	const char *script = reinterpret_cast<const char *>( file.bytes.Ptr( ) );
+	Check( strstr( script, "owner.jkxSetUseScript( 0 )" ) != NULL &&
+			   strstr( script, "owner.jkxSetUseScript( 1 )" ) != NULL,
+		   "SET_USESCRIPT uses bounded native selectors" );
+	bytes[ path + 8 ] = 'x';
+	Check( view.Open( bytes, offset ) && !WriteIcarusScript( view, "usescript", NULL, result ) &&
+			   result.offset == alternate && result.opcode == 26,
+		   "unbound SET_USESCRIPT path is rejected" );
 }
 
 static int InspectIcarus( const char *name ) {
@@ -2949,6 +6883,142 @@ static int InspectGla( const char *name, const char *meshName = NULL ) {
 	return 0;
 }
 
+static void TestJK2ArsenalPickupMap( ) {
+	fixture_t			  fixture;
+	idList<unsigned char> bytes = fixture.Build( );
+	bspView_t			  bsp;
+	Check( bsp.Open( bytes.Ptr( ), bytes.Num( ) ), "arsenal source pickup fixture rejected" );
+	idList<mapScriptRunner_t> runners;
+	runners.SetNum( 14 );
+	char sourceText[ 2048 ] = "{ \"classname\" \"worldspawn\" }\n";
+	int	 sourceLength		= int( strlen( sourceText ) );
+	int	 at					= 0;
+	for ( int slot = 3; slot <= 12; ++slot ) {
+		for ( int kind = 0; kind < 2; ++kind ) {
+			const jk2ArsenalPickup_t *row = JK2ArsenalPickup( slot, kind != 0 );
+			if ( row == NULL ) {
+				continue;
+			}
+			mapScriptRunner_t &runner = runners[ at ];
+			runner					  = mapScriptRunner_t( );
+			runner.sourceEntity		  = 42 + at;
+			runner.arsenalPickupSlot  = slot;
+			runner.arsenalAmmoOnly	  = kind != 0;
+			runner.arsenalPickupCount = at == 0 ? 0 : 7;
+			runner.arsenalPickupFlags = 256 | 1024;
+			runner.actorYaw			  = 90.0f;
+			runner.origin[ 1 ]		  = float( at * 24 );
+			runner.origin[ 2 ]		  = 8.0f;
+			const int available		  = int( sizeof( sourceText ) ) - sourceLength;
+			const int written =
+				snprintf( sourceText + sourceLength, available, "{ \"classname\" \"%s\" }\n", row->sourceClass );
+			Check( written > 0 && written < available, "arsenal entity fixture exceeded its bounded buffer" );
+			if ( written <= 0 || written >= available ) {
+				return;
+			}
+			sourceLength += written;
+			++at;
+		}
+	}
+	Check( at == 14 && JK2ArsenalPickup( 2, false ) == NULL && JK2ArsenalPickup( 12, true ) == NULL,
+		   "historical source pickup table expanded or omitted a row" );
+	memcpy( runners[ 0 ].targetName, "supply_gate", sizeof( "supply_gate" ) );
+	memcpy( runners[ 0 ].relayTarget, "pickup_feedback", sizeof( "pickup_feedback" ) );
+	idList<unsigned char> entityBytes = EntityFixture( sourceText, sourceLength + 1 );
+	bspView_t			  entityBsp;
+	entityView_t		  entities;
+	Check( entityBsp.Open( entityBytes.Ptr( ), entityBytes.Num( ) ) && entities.Open( entityBsp ) &&
+			   entities.Count( ) == 15,
+		   "arsenal classname fixture rejected" );
+	mapSettings_t settings;
+	settings.jk2Campaign	   = true;
+	settings.scriptRunners	   = runners.Ptr( );
+	settings.scriptRunnerCount = runners.Num( );
+	testFile_t	output;
+	mapReport_t report;
+	Check( WriteCollisionMap( bsp, 0, output, settings, report ), "historical arsenal source pickup export failed" );
+	output.bytes.Append( 0 );
+	const char *text = reinterpret_cast<const char *>( output.bytes.Ptr( ) );
+	for ( int index = 0; index < runners.Num( ); ++index ) {
+		const jk2ArsenalPickup_t *row =
+			JK2ArsenalPickup( runners[ index ].arsenalPickupSlot, runners[ index ].arsenalAmmoOnly );
+		Check( row != NULL, "arsenal emitted an unknown pickup policy" );
+		if ( row == NULL ) {
+			continue;
+		}
+		char expectedClass[ 128 ];
+		char expectedSource[ 128 ];
+		char expectedIdentity[ 64 ];
+		snprintf( expectedClass, sizeof( expectedClass ), "\"classname\" \"%s\"", row->nativeClass );
+		snprintf( expectedSource, sizeof( expectedSource ), "\"jkx_source_class\" \"%s\"", row->sourceClass );
+		snprintf( expectedIdentity, sizeof( expectedIdentity ), "\"q3_source_entity\" \"%d\"", 42 + index );
+		Check( strstr( text, expectedClass ) != NULL && strstr( text, expectedSource ) != NULL &&
+				   strstr( text, expectedIdentity ) != NULL,
+			   "source pickup class, native alias or stable identity lost" );
+		const entityString_t	 *classname = entities.Find( index + 1, "classname" );
+		const jk2ArsenalPickup_t *parsed	= classname != NULL ? JK2ArsenalPickup( entities, *classname ) : NULL;
+		Check( parsed == row, "source classname and native slot table differ" );
+	}
+	Check( strstr( text, "\"count\" \"7\"" ) != NULL && strstr( text, "\"jkx_spawnflags\" \"1280\"" ) != NULL &&
+			   strstr( text, "\"jkx_source_targetname\" \"supply_gate\"" ) != NULL &&
+			   strstr( text, "\"start_off\" \"1\"" ) != NULL &&
+			   strstr( text, "\"jkx_pickup_target\" \"pickup_feedback\"" ) != NULL,
+		   "source count, difficulty, activation or acquisition target lost" );
+	runners[ 0 ].arsenalPickupSlot = 2;
+	testFile_t invalid;
+	Check( !WriteCollisionMap( bsp, 0, invalid, settings, report ) && report.error == MAP_BAD_INPUT,
+		   "invalid native arsenal slot was silently emitted" );
+	runners[ 0 ].arsenalPickupSlot = 12;
+	runners[ 0 ].arsenalAmmoOnly   = true;
+	testFile_t invalidAmmo;
+	Check( !WriteCollisionMap( bsp, 0, invalidAmmo, settings, report ) && report.error == MAP_BAD_INPUT,
+		   "unsupported source ammo-only slot was silently emitted" );
+	runners[ 0 ].arsenalPickupSlot	= 3;
+	runners[ 0 ].arsenalAmmoOnly	= false;
+	runners[ 0 ].arsenalPickupCount = -1;
+	testFile_t invalidCount;
+	Check( !WriteCollisionMap( bsp, 0, invalidCount, settings, report ) && report.error == MAP_BAD_INPUT,
+		   "negative source ammo count was silently emitted" );
+}
+
+static void TestJKXArsenalPickupPolicy( ) {
+	for ( int slot = 3; slot <= 12; ++slot ) {
+		const jkxArsenalPickupPolicy_t *policy = JKX_ArsenalPickupPolicy( slot );
+		Check( policy != NULL && policy->slot == slot, "missing historical arsenal pickup policy" );
+		if ( policy == NULL ) {
+			continue;
+		}
+		int amount = -1;
+		Check( JKX_PlanArsenalPickup( *policy, false, 0, false, 0, amount ) &&
+				   amount == ( policy->maximum < 50 ? policy->maximum : 50 ),
+			   "new source weapon must register and grant bounded default50" );
+		Check( !JKX_PlanArsenalPickup( *policy, false, 0, true, policy->maximum, amount ),
+			   "owned full weapon pickup must remain available" );
+		Check( !JKX_PlanArsenalPickup( *policy, false, -1, false, 0, amount ) &&
+				   !JKX_PlanArsenalPickup( *policy, false, 1000001, false, 0, amount ),
+			   "malformed source pickup count was accepted" );
+		if ( policy->maximum > 0 ) {
+			Check( JKX_PlanArsenalPickup( *policy, false, 1000000, true, policy->maximum - 1, amount ) && amount == 1,
+				   "source count must clamp without overflow" );
+		}
+		if ( slot >= 8 && slot <= 11 ) {
+			Check( JKX_PlanArsenalPickup( *policy, true, 0, false, 0, amount ) && amount == ( slot == 9 ? 4 : 3 ),
+				   "ammo-only default must be4Thermal or3others without requiring ownership" );
+			Check( JKX_PlanArsenalPickup( *policy, true, 2, false, 0, amount ) && amount == 2,
+				   "explicit ammo count must survive" );
+		} else {
+			Check( !JKX_PlanArsenalPickup( *policy, true, 0, false, 0, amount ),
+				   "unsupported ammo-only slot accepted" );
+		}
+	}
+	Check( JKX_ArsenalPickupPolicy( 2 ) == NULL && JKX_ArsenalPickupPolicy( 13 ) == NULL,
+		   "invalid source pickup slot accepted" );
+	Check( JKX_ArsenalPickupExcluded( 256, 0 ) && !JKX_ArsenalPickupExcluded( 256, 1 ) &&
+			   JKX_ArsenalPickupExcluded( 512, 1 ) && JKX_ArsenalPickupExcluded( 1024, 2 ) &&
+			   JKX_ArsenalPickupExcluded( 1024, 3 ),
+		   "source pickup difficulty mask differs" );
+}
+
 int main( int argc, char **argv ) {
 	if ( argc == 4 && strcmp( argv[ 1 ], "--glm" ) == 0 ) {
 		return InspectGla( argv[ 2 ], argv[ 3 ] );
@@ -2973,25 +7043,76 @@ int main( int argc, char **argv ) {
 	}
 	TestRavenClip( );
 	TestGlaView( );
+	TestIcarusTimedCameraPan( );
+	TestIcarusCrystalProperties( );
+	TestRoffClip( );
+	TestFirstWalkwayRoffLength( );
+	TestIcarusCinematicHandProps( );
+	TestIcarusRoff( );
+	TestFirstWalkwayJoinedRoff( );
+	TestIcarusHallRoff( );
+	TestFirstWalkwayIcarusRoff( );
+	TestIcarusArmMoverDispatchTasks( );
+	TestIcarusLiteralMoverZOffset( );
+	TestIcarusLiteralRotation( );
+	TestIcarusTimedBodyHold( );
+	TestIcarusRandomUseScript( );
+	TestIcarusAffectEntryFlush( );
+	TestIcarusAnnouncer( );
 	TestIcarusView( );
+	TestIcarusUseScriptSwitch( );
+	TestIcarusPresentationInsert( );
+	TestIcarusWalkwaySafetyInsert( );
+	TestIcarusMusicState( );
+	TestIcarusLocationCondition( );
+	TestIcarusTaggedOrigin( );
+	TestIcarusClearAnimationHold( );
+	TestIcarusKill( );
+	TestIcarusMissionFailure( );
+	TestIcarusSourceParmSets( );
+	TestIcarusSourceParmWait( );
+	TestIcarusNamedParameterNavGoal( '1' );
+	TestIcarusNamedParameterNavGoal( '2' );
+	TestIcarusCameraShake( );
+	TestIcarusCameraFollow( );
+	TestIcarusCameraBeginOrdering( );
+	TestIcarusCameraTrack( );
+	TestIcarusUpperHold( );
+	TestIcarusRunClosure( );
+	TestIcarusElevatorMoves( );
+	TestIcarusLiteralLoop( );
+	TestIcarusNestedDoorInsert( );
+	TestIcarusActorPatrol( );
+	TestIcarusThreePointPatrol( );
+	TestIcarusTimedUseCycle( );
+	TestIcarusEnemy( );
+	TestIcarusMoveTagParameter( );
+	TestIcarusMouseEvents( );
+	TestIcarusCinematicActorDimensions( );
+	TestIcarusViewTarget( );
+	TestIcarusNamedNavGoal( );
+	TestIcarusYaw( );
+	TestIcarusActorFlags( );
+	TestIcarusActorFlush( );
+	TestIcarusFollowLeader( );
+	TestIcarusVoiceMode( "CHAN_VOICE_ATTEN", ICARUS_SOUND_ATTENUATED );
+	TestIcarusVoiceMode( "CHAN_VOICE_GLOBAL", ICARUS_SOUND_GLOBAL );
+	TestIcarusVoiceMode( "CHAN_VOICE", ICARUS_SOUND_DEFAULT, true );
 	TestValidAndRetainedLighting( );
 	TestMalformedDirectory( );
 	TestReferencesAndLighting( );
 	TestTreeAndBudgets( );
-	TestWorldTriangleOcclusion( );
 	TestSurfaceGeometry( );
-	TestPatchGeometry( );
 	TestBespinReceivers( );
 	TestBespinLightGroups( );
 	TestBespinLightRanking( );
 	TestBespinLightShaping( );
+	TestPatchGeometry( );
 	TestSpriteExport( );
 	TestCollisionGeometry( );
 	TestFogVolume( );
-	TestMd3WeaponTagTrack( );
 	TestStaticMd3( );
-	TestRoffClip( );
-	TestRoffFrameLimit( );
+	TestMd3WeaponTagTrack( );
 	TestLwoExport( );
 	TestLwoLargeIndices( );
 	TestLwoMaterialIdentity( );
@@ -3000,8 +7121,31 @@ int main( int argc, char **argv ) {
 	TestProcVolume( );
 	TestProjectorAreaSides( );
 	TestProjectorSourceWalls( );
+	TestWorldTriangleOcclusion( );
+	TestPointTriangleOcclusion( );
 	TestWorldRay( );
+	TestCoreShieldBevels( );
+	TestBaseCoolantHurt( );
+	TestNavigationObstacle( );
+	TestBaseSecurityBinding( );
+	TestAdditionalBaseKeys( );
+	TestScriptedCrystalModel( );
+	TestPostFuelPulseWriter( );
+	TestFixedTargetBeam( );
+	TestCoolantSteam( );
+	TestShotSwitch( );
+	TestMovingTargetBeam( );
+	TestKejimPostExit( );
+	TestKejimJanBoothModel( );
+	TestCockpitSpeaker( );
+	TestCinematic2Audio( );
+	TestCinematicLookPoint( );
+	TestPlacedModelMap( );
+	TestRackMap( );
+	TestCargoMap( );
 	TestStructuralMap( );
+	TestJKXArsenalPickupPolicy( );
+	TestJK2ArsenalPickupMap( );
 	TestEntities( );
 	TestSourceGrid( );
 	TestAuthoredLightOverlapVolumes( );

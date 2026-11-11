@@ -2,11 +2,43 @@
 #ifndef __Q3_CONVERTER_ROFF_H__
 #define __Q3_CONVERTER_ROFF_H__
 
-#include <stdint.h>
-#include <string.h>
-
 namespace q3converter {
 static const int ROFF_FRAME_LIMIT = 160;
+
+struct hallRoffBinding_t {
+	const char *alias;
+	const char *literal;
+	const char *archiveMember;
+	int			sourceEntity;
+	int			model;
+	int			surfaceCount;
+	int			brushCount = 3;
+	int			frameCount = 100;
+};
+
+static const hallRoffBinding_t HALL_ROFF_BINDINGS[] = {
+	{ "bhall1", "kejim_post/roff/tom_bhall1", "scripts/kejim_post/roff/tom_bhall1.rof", 1774, 406, 9 },
+	{ "bhall2", "kejim_post/roff/tom_bhall2", "scripts/kejim_post/roff/tom_bhall2.rof", 1775, 407, 20 },
+	{ "bhall3", "kejim_post/roff/tom_bhall3", "scripts/kejim_post/roff/tom_bhall3.rof", 1773, 405, 9 },
+	{ "bhall4", "kejim_post/roff/tom_bhall4", "scripts/kejim_post/roff/tom_bhall4.rof", 1778, 410, 10 },
+	{ "bhall5", "kejim_post/roff/tom_bhall5", "scripts/kejim_post/roff/tom_bhall5.rof", 1777, 409, 19 },
+	{ "bhall6", "kejim_post/roff/tom_bhall6", "scripts/kejim_post/roff/tom_bhall6.rof", 1776, 408, 9 },
+	{ "hall1a", "kejim_post/roff/tom_hall1a", "scripts/kejim_post/roff/tom_hall1a.rof", 1790, 418, 7, 2, 160 },
+	{ "hall1b", "kejim_post/roff/tom_hall1b", "scripts/kejim_post/roff/tom_hall1b.rof", 1804, 432, 7, 2, 160 },
+	{ "hall1c", "kejim_post/roff/tom_hall1c", "scripts/kejim_post/roff/tom_hall1c.rof", 1803, 431, 11, 3, 160 },
+	{ "hall1d", "kejim_post/roff/tom_hall1d", "scripts/kejim_post/roff/tom_hall1d.rof", 1802, 430, 7, 2, 160 },
+	{ "hall2a", "kejim_post/roff/tom_hall2a", "scripts/kejim_post/roff/tom_hall2a.rof", 1801, 429, 16, 4, 160 },
+	{ "hall2c", "kejim_post/roff/tom_hall2c", "scripts/kejim_post/roff/tom_hall2c.rof", 1800, 428, 7, 2, 160 },
+	{ "hall2d", "kejim_post/roff/tom_hall2d", "scripts/kejim_post/roff/tom_hall2d.rof", 1799, 427, 7, 2, 160 },
+	{ "hall3a", "kejim_post/roff/tom_hall3a", "scripts/kejim_post/roff/tom_hall3a.rof", 1798, 426, 7, 2, 160 },
+	{ "hall3b", "kejim_post/roff/tom_hall3b", "scripts/kejim_post/roff/tom_hall3b.rof", 1797, 425, 11, 3, 160 },
+	{ "hall3c", "kejim_post/roff/tom_hall3c", "scripts/kejim_post/roff/tom_hall3c.rof", 1796, 424, 7, 2, 160 },
+	{ "hall3d", "kejim_post/roff/tom_hall3d", "scripts/kejim_post/roff/tom_hall3d.rof", 1795, 423, 7, 2, 160 },
+	{ "hall4a", "kejim_post/roff/tom_hall4a", "scripts/kejim_post/roff/tom_hall4a.rof", 1794, 422, 7, 2, 160 },
+	{ "hall4b", "kejim_post/roff/tom_hall4b", "scripts/kejim_post/roff/tom_hall4b.rof", 1793, 421, 7, 2, 160 },
+	{ "hall4c", "kejim_post/roff/tom_hall4c", "scripts/kejim_post/roff/tom_hall4c.rof", 1792, 420, 4, 1, 160 },
+	{ "hall4d", "kejim_post/roff/tom_hall4d", "scripts/kejim_post/roff/tom_hall4d.rof", 1791, 419, 14, 4, 160 },
+};
 
 struct roffClip_t {
 	int	  milliseconds;

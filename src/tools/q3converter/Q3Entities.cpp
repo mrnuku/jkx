@@ -347,4 +347,32 @@ bool entityView_t::Vector( int entity, const char *key, float out[ 3 ], bool &fo
 bool entityView_t::Scalar( int entity, const char *key, float &out, bool &found ) const {
 	return Numbers( entity, key, &out, 1, found );
 }
+
+bool IsKejimPostExit( const entityView_t &entities ) {
+	static const struct {
+		int			entity;
+		const char *key;
+		const char *value;
+	} expected[] = { { 278, "classname", "target_level_change" },
+					 { 278, "targetname", "to_kejim_base" },
+					 { 278, "mapname", "kejim_base" },
+					 { 279, "classname", "trigger_once" },
+					 { 279, "target", "to_kejim_base" },
+					 { 279, "model", "*118" },
+					 { 279, "spawnflags", "1" } };
+
+	if ( !entities.IsValid( ) || entities.Count( ) < 280 || entities.Entity( 278 )->pairCount != 4 ||
+		 entities.Entity( 279 )->pairCount != 4 ) {
+		return false;
+	}
+	for ( unsigned int i = 0; i < sizeof( expected ) / sizeof( expected[ 0 ] ); ++i ) {
+		const entityString_t *value = entities.Find( expected[ i ].entity, expected[ i ].key );
+		if ( value == NULL || !entities.Equal( *value, expected[ i ].value ) ) {
+			return false;
+		}
+	}
+	float origin[ 3 ];
+	bool  hasOrigin;
+	return entities.Vector( 278, "origin", origin, hasOrigin ) && hasOrigin;
+}
 } // namespace q3converter

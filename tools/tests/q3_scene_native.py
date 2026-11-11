@@ -41,7 +41,8 @@ def fixture(second: str = "textures/fixture/cutout", third: str = "TEXTURES/FIXT
     if script_root:
         world = b'{"classname" "worldspawn" "UseScript" "Scripts/Fixture/A.IBI"}\n'
     lumps[0] = (world +
-                b'{"classname" "info_player_start" "origin" "0 0 48"}\n'
+                (b'{"classname" "info_player_start" "origin" "0 0 48" "target" "level_start"}\n'
+                 if runner_entities else b'{"classname" "info_player_start" "origin" "0 0 48"}\n') +
                 b'{"classname" "target_speaker" "targetname" "deferred_audio"}\n'
                 b'{"classname" "light" "origin" "0 0 64" "scale" "0"}\n'
                 b'{"classname" "light" "origin" "0 0 64" "scale" ".1"}\n'
@@ -51,9 +52,69 @@ def fixture(second: str = "textures/fixture/cutout", third: str = "TEXTURES/FIXT
         lumps[0] = (lumps[0][:-1] +
                     b'\n{"classname" "target_scriptrunner" "targetname" "fixture_runner" '
                     b'"usescript" "Fixture/runner_ok" "delay" "0.125" "count" "2" "spawnflags" "129"}\n'
+                    b'{"classname" "target_scriptrunner" "targetname" "level_start" '
+                    b'"usescript" "fixture/level_start"}\n'
+                    b'{"classname" "target_scriptrunner" "targetname" "fixture_armor" '
+                    b'"usescript" "fixture/armor" "count" "-1"}\n'
+                    b'{"classname" "target_scriptrunner" "targetname" "fixture_force_boost" '
+                    b'"usescript" "fixture/force_boost"}\n'
+                    b'{"classname" "target_scriptrunner" "targetname" "fixture_force_reset" '
+                    b'"usescript" "fixture/force_reset"}\n'
+                    b'{"classname" "target_scriptrunner" "targetname" "fixture_throw_grant" '
+                    b'"usescript" "fixture/throw_grant"}\n'
+                    b'{"classname" "target_scriptrunner" "targetname" "fixture_throw_clear" '
+                    b'"usescript" "fixture/throw_clear"}\n'
+                    b'{"classname" "target_scriptrunner" "targetname" "fixture_self_grant" '
+                    b'"usescript" "fixture/self_grant"}\n'
+                    b'{"classname" "target_scriptrunner" "targetname" "fixture_self_clear" '
+                    b'"usescript" "fixture/self_clear"}\n'
+                    b'{"classname" "target_scriptrunner" "targetname" "fixture_grip_grant" '
+                    b'"usescript" "fixture/grip_grant"}\n'
+                    b'{"classname" "target_scriptrunner" "targetname" "fixture_grip_clear" '
+                    b'"usescript" "fixture/grip_clear"}\n'
+                    b'{"classname" "target_scriptrunner" "targetname" "fixture_light_mind_grant" '
+                    b'"usescript" "fixture/light_mind_grant"}\n'
+                    b'{"classname" "target_scriptrunner" "targetname" "fixture_light_mind_clear" '
+                    b'"usescript" "fixture/light_mind_clear"}\n'
                     b'{"classname" "target_scriptrunner" "usescript" "fixture/a"}\n'
+                    b'{"classname" "target_scriptrunner" "usescript" "fixture/task_without_wait"}\n'
                     b'{"classname" "target_relay" "targetname" "fixture_entry" "target" "fixture_runner" '
-                    b'"delay" "0.25" "wait" "-1"}\0')
+                    b'"delay" "0.25" "wait" "-1"}\n'
+                    b'{"classname" "target_activate" "targetname" "enable" "target" "fixture_entry"}\n'
+                    b'{"classname" "target_deactivate" "targetname" "disable" "target" "fixture_entry"}\n'
+                    b'{"classname" "target_counter" "targetname" "counter" "target" "fixture_entry" '
+                    b'"target2" "progress" "count" "7"}\n'
+                    b'{"classname" "target_counter" "targetname" "callback_counter" '
+                    b'"usescript" "fixture/counter" "count" "2"}\n'
+                    b'{"classname" "trigger_once" "model" "*1" "targetname" "switch" '
+                    b'"spawnflags" "7" "angle" "270" "usescript" "fixture/counter" "target" "panel"}\n'
+                    b'{"classname" "func_usable" "model" "*1" "targetname" "panel"}\n'
+                    b'{"classname" "func_usable" "model" "*1" "targetname" "panel" "spawnflags" "1"}\n'
+                    b'{"classname" "func_static" "model" "*1" "script_targetname" "fixture_pipe" "endframe" "2"}\n'
+                    b'{"classname" "func_usable" "model" "*5" "targetname" "fixture_code_panel" '
+                    b'"usescript" "fixture/code_panel" "target" "fixture_code_display" "endframe" "1"}\n'
+                    b'{"classname" "func_usable" "model" "*5" "targetname" "fixture_code_display" "endframe" "1"}\n'
+                    b'{"classname" "target_scriptrunner" "targetname" "door_opening" "usescript" "fixture/door_opening"}\n'
+                    b'{"classname" "target_scriptrunner" "targetname" "door_opened" "usescript" "fixture/door_opened"}\n'
+                    b'{"classname" "target_scriptrunner" "targetname" "door_closed" "usescript" "fixture/door_closed"}\n'
+                    b'{"classname" "func_door" "model" "*2" "targetname" "panel" '
+                    b'"target" "door_opening" "opentarget" "door_opened" "closetarget" "door_closed" '
+                    b'"spawnflags" "20" "angle" "-1" "lip" "-8" "soundset" "fixture_door"}\n'
+                    b'{"classname" "trigger_once" "model" "*3" "spawnflags" "16" '
+                    b'"NPC_targetname" "fixture_jan" "target" "npc_arrived"}\n'
+                    b'{"classname" "target_scriptrunner" "targetname" "npc_arrived" '
+                    b'"usescript" "fixture/npc_arrived"}\n'
+                    b'{"classname" "waypoint_navgoal_4" "targetname" "leave_lift" "origin" "-88 24 3" '
+                    b'"spawnflags" "1"}\n'
+                    b'{"classname" "waypoint_navgoal" "targetname" "control" "origin" "0 32 3" "radius" "48"}\n'
+                    b'{"classname" "target_scriptrunner" "targetname" "nav_runner" "count" "2" '
+                    b'"usescript" "fixture/navgoal"}\n'
+                    b'{"classname" "target_autosave" "targetname" "fixture_checkpoint" "origin" "-80 -64 20"}\n'
+                    b'{"classname" "func_breakable" "model" "*4" "spawnflags" "32" "health" "10" '
+                    b'"target" "breakable_done"}\n'
+                    b'{"classname" "target_scriptrunner" "targetname" "breakable_done" '
+                    b'"usescript" "fixture/breakable_done"}\n'
+                    b'{"classname" "func_usable" "model" "*6" "script_targetname" "fixture_render_pipe" "endframe" "2"}\0')
     shaders = ["textures/fixture/metal", second, third, "textures/absent/nodraw"]
     lumps[1] = b"".join(name.encode().ljust(64, b"\0") + struct.pack("<II", RAVEN_SURF_NODRAW if i == 3 else
                             second_flags if i == 1 and second_flags is not None else
@@ -89,6 +150,12 @@ def fixture(second: str = "textures/fixture/cutout", third: str = "TEXTURES/FIXT
     boxes = [((-144, -144, -16), (-128, 144, 144)), ((128, -144, -16), (144, 144, 144)),
              ((-128, -144, -16), (128, -128, 144)), ((-128, 128, -16), (128, 144, 144)),
              ((-128, -128, -16), (128, 128, 0)), ((-128, -128, 128), (128, 128, 144))]
+    if runner_entities:
+        boxes.append(((-48, -48, 24), (48, 48, 112)))
+        boxes.append(((88, 72, 24), (104, 104, 48)))
+        boxes.append(((-112, 64, 0), (-48, 112, 96)))
+        boxes.append(((80, -112, 0), (112, -88, 48)))
+        boxes.append(((80, 24, 24), (112, 48, 88)))
     planes = []
     sides = []
     brushes = []
@@ -115,7 +182,15 @@ def fixture(second: str = "textures/fixture/cutout", third: str = "TEXTURES/FIXT
     lumps[2] = b"".join(planes)
     lumps[8] = b"".join(brushes)
     lumps[9] = b"".join(sides)
-    lumps[7] = struct.pack("<6f4i", -144, -144, -16, 144, 144, 144, 0, 4, 0, len(brushes))
+    world_brushes = len(brushes) - 5 * int(runner_entities)
+    lumps[7] = struct.pack("<6f4i", -144, -144, -16, 144, 144, 144, 0, 4, 0, world_brushes)
+    if runner_entities:
+        lumps[7] += struct.pack("<6f4i", -48, -48, 24, 48, 48, 112, 0, 1, world_brushes, 1)
+        lumps[7] += struct.pack("<6f4i", 88, 72, 24, 104, 104, 48, 0, 1, world_brushes + 1, 1)
+        lumps[7] += struct.pack("<6f4i", -112, 64, 0, -48, 112, 96, 0, 0, world_brushes + 2, 1)
+        lumps[7] += struct.pack("<6f4i", 80, -112, 0, 112, -88, 48, 0, 1, world_brushes + 3, 1)
+        lumps[7] += struct.pack("<6f4i", 80, 24, 24, 112, 48, 88, 0, 1, world_brushes + 4, 1)
+        lumps[7] += struct.pack("<6f4i", -96, -48, 0, -56, 48, 0, 0, 1, 0, 0)
     header = bytearray(b"RBSP" + struct.pack("<i", 1) + b"\0"*144)
     offset = len(header)
     for i, data in enumerate(lumps):
@@ -159,6 +234,24 @@ def expected_sky_pixels(face: int, source_edge: int, edge: int) -> bytes:
     return bytes(result)
 
 
+def write_commands(path: Path, commands: list[str]) -> None:
+    # A CFG keeps the fixture below Q4's startup command limit.
+    lines = []
+    command = []
+    for argument in commands:
+        if argument.startswith("+"):
+            if command:
+                lines.append(" ".join(command))
+            command = [argument[1:]]
+        else:
+            if any(character in argument for character in ('"', "\n", "\r")):
+                raise ValueError("Fixture argument cannot be represented safely in native CFG")
+            command.append('"'+argument.replace("\\", "/")+'"')
+    if command:
+        lines.append(" ".join(command))
+    path.write_text("\n".join(lines)+"\n", encoding="utf-8")
+
+
 def run(args: list[str], runtime: Path, log: Path, process_log: Path) -> str:
     options = {"creationflags": subprocess.CREATE_NO_WINDOW} if os.name == "nt" else {}
     with process_log.open("w", encoding="utf-8") as output:
@@ -199,7 +292,8 @@ def main() -> int:
     stems += ["q3_effect_stretch_"+kind for kind in STRETCH_WAVES]
     stems += ["q3_animation_"+kind for kind in (*ANIMATIONS, "missing")]
     for stem in stems:
-        for directory in ("maps/q3convert", "models/q3convert", "materials/q3convert", "source/q3convert"):
+        for directory in ("maps/q3convert", "models/q3convert", "materials/q3convert", "source/q3convert",
+                          "sound/q3convert"):
             parent = game / directory
             for path in parent.glob(stem+"*") if parent.exists() else []:
                 if path.is_file() and path.resolve().is_relative_to(game):
@@ -242,8 +336,139 @@ def main() -> int:
     with zipfile.ZipFile(archive_path, "w", compression=zipfile.ZIP_DEFLATED) as archive:
         archive.writestr("maps/icarus_fixture.bsp", fixture(script_root=True))
         value = b"fixture_target\0"
-        archive.writestr("scripts/fixture/runner_ok.ibi", b"IBI\0" + struct.pack("<f", 1.57) +
-                         struct.pack("<IIBII", 30, 1, 0, 4, len(value)) + value)
+        cue = struct.pack("<IIB", 20, 2, 0)
+        for field in (b"CHAN_AUTO\0", b"sound/fixture.wav\0"):
+            cue += struct.pack("<II", 4, len(field)) + field
+        wav = struct.pack("<4sI8sIHHIIHH4sIhh", b"RIFF", 40, b"WAVEfmt ", 16,
+                          1, 1, 44100, 88200, 2, 16, b"data", 4, 3000, -3000)
+        archive.writestr("sound/fixture.wav", wav)
+        archive.writestr("sound/sound.txt", "; comment\nbmodelSet fixture_door\n"
+                         "subWaves movers/doors start loop end start end\n")
+        door_pcm = struct.pack("<hh", 3000, -3000) * 2205
+        door_wav = struct.pack("<4sI8sIHHIIHH4sI", b"RIFF", 36 + len(door_pcm), b"WAVEfmt ", 16,
+                               1, 1, 44100, 88200, 2, 16, b"data", len(door_pcm)) + door_pcm
+        for cue_name in ("start", "loop", "end"):
+            archive.writestr(f"sound/movers/doors/{cue_name}.wav", door_wav)
+        def string_block(opcode, *values):
+            fields = [value.encode() + b"\0" for value in values]
+            return struct.pack("<IIB", opcode, len(fields), 0) + b"".join(
+                struct.pack("<II", 4, len(field)) + field for field in fields)
+
+        script_header = b"IBI\0" + struct.pack("<f", 1.57)
+        archive.writestr("scripts/fixture/runner_ok.ibi", script_header +
+                         struct.pack("<IIBII", 30, 1, 0, 4, len(value)) + value + cue + cue +
+                         string_block(32, "fixture/run_child") + string_block(29, "JKX_RUN_PARENT_CONTINUED"))
+        archive.writestr("scripts/fixture/run_child.ibi", script_header +
+                         struct.pack("<IIBIIf", 23, 1, 0, 6, 4, 100) + string_block(29, "JKX_RUN_CHILD_FINISHED"))
+
+        def float_branch(variable, literal, then, otherwise=None):
+            get = struct.pack("<IIBIIfIIf", 38, 5, 0, 36, 4, 36, 6, 4, 6)
+            test = string_block(38, variable)[9:] + struct.pack("<IIIIIf", 17, 4, 0, 6, 4, literal)
+            end = struct.pack("<IIB", 25, 0, 0)
+            branch = get + test + then + end
+            return branch if otherwise is None else branch + struct.pack("<IIB", 39, 0, 0) + otherwise + end
+
+        pipe_affect = (struct.pack("<IIB", 19, 2, 0) + string_block(19, "fixture_pipe")[9:]
+                       + struct.pack("<IIf", 6, 4, 56))
+        pipe_end = (struct.pack("<IIB", 26, 2, 0) + string_block(26, "SET_ENDFRAME")[9:]
+                    + struct.pack("<IIf", 6, 4, 1))
+        pipe_frame = (struct.pack("<IIB", 26, 2, 0) + string_block(26, "SET_ANIMFRAME")[9:]
+                      + struct.pack("<IIf", 6, 4, 3))
+        archive.writestr("scripts/fixture/breakable_done.ibi", b"IBI\0" + struct.pack("<f", 1.57) +
+                         string_block(29, "JKX_HEAVY_BREAKABLE_TARGET") + pipe_affect +
+                         string_block(26, "SET_SHADER_ANIM", "false") + pipe_end + pipe_frame +
+                         string_block(26, "SET_FUNC_USABLE_VISIBLE", "false") +
+                         struct.pack("<IIB", 25, 0, 0))
+        archive.writestr("scripts/fixture/level_start.ibi", b"IBI\0" + struct.pack("<f", 1.57) +
+                         string_block(29, "JKX_AUTHORED_LEVEL_START"))
+        archive.writestr("scripts/fixture/code_panel.ibi", b"IBI\0" + struct.pack("<f", 1.57) +
+                         string_block(26, "fixture_code_uses", "+1"))
+        armor_affect = (struct.pack("<IIB", 19, 2, 0) + string_block(19, "kyle")[9:]
+                        + struct.pack("<IIf", 6, 4, 56))
+        def armor_set(value):
+            return (struct.pack("<IIB", 26, 2, 0) + string_block(26, "SET_ARMOR")[9:]
+                    + struct.pack("<IIf", 6, 4, value))
+        armor_script = float_branch("SET_SKILL", 0, armor_set(100),
+                                    float_branch("SET_SKILL", 1, armor_set(50)))
+        archive.writestr("scripts/fixture/armor.ibi", b"IBI\0" + struct.pack("<f", 1.57) + armor_affect +
+                         armor_script + struct.pack("<IIB", 25, 0, 0))
+        for phase, level in (("boost", "2"), ("reset", "0")):
+            archive.writestr(f"scripts/fixture/force_{phase}.ibi", b"IBI\0" + struct.pack("<f", 1.57)
+                             + armor_affect + string_block(26, "SET_FORCE_JUMP_LEVEL", level)
+                             + struct.pack("<IIB", 25, 0, 0))
+        for phase, level in (("grant", "1"), ("clear", "0")):
+            archive.writestr(f"scripts/fixture/throw_{phase}.ibi", b"IBI\0" + struct.pack("<f", 1.57)
+                             + armor_affect + string_block(26, "SET_FORCE_PUSH_LEVEL", level)
+                             + string_block(26, "SET_FORCE_PULL_LEVEL", level) + struct.pack("<IIB", 25, 0, 0))
+        for phase, level in (("grant", "2"), ("clear", "0")):
+            archive.writestr(f"scripts/fixture/self_{phase}.ibi", b"IBI\0" + struct.pack("<f", 1.57)
+                             + armor_affect + string_block(26, "SET_FORCE_SPEED_LEVEL", level)
+                             + string_block(26, "SET_FORCE_HEAL_LEVEL", level) + struct.pack("<IIB", 25, 0, 0))
+        for phase, level in (("grant", "2"), ("clear", "0")):
+            archive.writestr(f"scripts/fixture/grip_{phase}.ibi", b"IBI\0" + struct.pack("<f", 1.57)
+                             + armor_affect + string_block(26, "SET_FORCE_GRIP_LEVEL", level)
+                             + struct.pack("<IIB", 25, 0, 0))
+        for phase, level in (("grant", "2"), ("clear", "0")):
+            archive.writestr(f"scripts/fixture/light_mind_{phase}.ibi", b"IBI\0" + struct.pack("<f", 1.57)
+                             + armor_affect + string_block(26, "SET_FORCE_MINDTRICK_LEVEL", level)
+                             + string_block(26, "SET_FORCE_LIGHTNING_LEVEL", level) + struct.pack("<IIB", 25, 0, 0))
+        message = b"counter fixture\0"
+        archive.writestr("scripts/fixture/counter.ibi", b"IBI\0" + struct.pack("<f", 1.57) +
+                         struct.pack("<IIBIIf", 43, 2, 0, 6, 4, 6)
+                         + string_block(43, "fixture_global")[9:] + string_block(26, "fixture_global", "2")
+                         + struct.pack("<IIBII", 29, 1, 0, 4, len(message)) + message)
+        message = b"JKX_NAMED_NPC_TRIGGER\0"
+        archive.writestr("scripts/fixture/npc_arrived.ibi", b"IBI\0" + struct.pack("<f", 1.57) +
+                         struct.pack("<IIBII", 29, 1, 0, 4, len(message)) + message)
+        voice_pcm = struct.pack("<hh", 3000, -3000) * (44100 * 15 // 2)
+        voice_wav = struct.pack("<4sI8sIHHIIHH4sI", b"RIFF", 36 + len(voice_pcm), b"WAVEfmt ", 16,
+                                1, 1, 44100, 88200, 2, 16, b"data", len(voice_pcm)) + voice_pcm
+        archive.writestr("sound/fixture_long_voice.wav", voice_wav)
+        for phase in ("opening", "opened", "closed"):
+            message = f"JKX_DOOR_{phase.upper()}_TARGET".encode() + b"\0"
+            body = struct.pack("<IIBII", 29, 1, 0, 4, len(message)) + message
+            wrong_branch = string_block(29, "JKX_ICARUS_WRONG_BRANCH")
+            if phase == "opening":
+                body = (string_block(26, "fixture_global", "+3.5")
+                        + float_branch("fixture_global", 5.5, body, wrong_branch))
+            if phase == "closed":
+                body = float_branch("fixture_global", 0, wrong_branch, body)
+                task = b"fixture_task\0"
+                declaration, dispatch, join = (
+                    struct.pack("<IIBII", op, 1, 0, 4, len(task)) + task for op in (41, 42, 23)
+                )
+                wait = struct.pack("<IIBIIf", 23, 1, 0, 6, 4, 100)
+                after = b"JKX_DOOR_TASK_JOINED\0"
+                close_block = struct.pack("<IIB", 25, 0, 0)
+                speech = (string_block(41, "speech") + string_block(20, "CHAN_VOICE", "sound/fixture_long_voice.wav")
+                          + close_block)
+                body = (declaration + wait + body + close_block + speech + dispatch + join + string_block(42, "speech")
+                        + struct.pack("<IIBII", 29, 1, 0, 4, len(after)) + after)
+            archive.writestr(f"scripts/fixture/door_{phase}.ibi", b"IBI\0" + struct.pack("<f", 1.57) + body)
+        archive.writestr("scripts/fixture/task_without_wait.ibi", b"IBI\0" + struct.pack("<f", 1.57)
+                         + declaration + wait + struct.pack("<IIB", 25, 0, 0) + dispatch)
+        affect = (struct.pack("<IIB", 19, 2, 0) + string_block(19, "fixture_jan")[9:]
+                  + struct.pack("<IIf", 6, 4, 56))
+        end = struct.pack("<IIB", 25, 0, 0)
+        archive.writestr("scripts/fixture/navgoal.ibi", b"IBI\0" + struct.pack("<f", 1.57)
+                         + affect + string_block(26, "SET_BEHAVIOR_STATE", "BS_DEFAULT")
+                         + string_block(26, "SET_WALKING", "false") + string_block(26, "SET_RUNNING", "true")
+                         + string_block(26, "SET_LOOK_FOR_ENEMIES", "true")
+                         + string_block(26, "SET_CHASE_ENEMIES", "false") + string_block(26, "SET_DONTFIRE", "true")
+                         + string_block(26, "SET_IGNOREALERTS", "true")
+                         + string_block(26, "SET_NO_COMBAT_TALK", "true")
+                         + struct.pack("<IIB", 26, 2, 0) + string_block(26, "SET_VISRANGE")[9:]
+                         + struct.pack("<IIf", 6, 4, 512.5)
+                         + struct.pack("<IIB", 26, 2, 0) + string_block(26, "SET_EARSHOT")[9:]
+                         + struct.pack("<IIf", 6, 4, 256)
+                         + struct.pack("<IIB", 26, 2, 0) + string_block(26, "SET_HEALTH")[9:]
+                         + struct.pack("<IIf", 6, 4, 78)
+                         + struct.pack("<IIB", 26, 2, 0) + string_block(26, "SET_AIM")[9:]
+                         + struct.pack("<IIf", 6, 4, 4)
+                         + string_block(41, "go") + string_block(26, "SET_NAVGOAL", "leave_lift")
+                         + string_block(29, "JKX_ICARUS_NAVGOAL_ARRIVED") + end
+                         + string_block(42, "go") + string_block(23, "go")
+                         + string_block(29, "JKX_ICARUS_NAVGOAL_JOINED") + end)
         for script, dependencies in (("a", ("fixture/b",)), ("b", ("fixture/a", "fixture/missing"))):
             blocks = bytearray(b"IBI\0" + struct.pack("<f", 1.57))
             for dependency in dependencies:
@@ -426,21 +651,7 @@ def main() -> int:
         commands += ["+touchModel", f"models/q3convert/{stem}.lwo", "+printModel", f"models/q3convert/{stem}.lwo"]
     commands += ["+quit"]
     log = game / "logs/q3-scene.log"
-    # Keep the fixture in one session without overflowing Q4's 64 startup lines.
-    lines = []
-    command = []
-    for argument in commands:
-        if argument.startswith("+"):
-            if command:
-                lines.append(" ".join(command))
-            command = [argument[1:]]
-        else:
-            if any(character in argument for character in ('"', "\n", "\r")):
-                raise ValueError("Fixture argument cannot be represented safely in native CFG")
-            command.append('"'+argument.replace("\\", "/")+'"')
-    if command:
-        lines.append(" ".join(command))
-    (game / "q3_scene_commands.cfg").write_text("\n".join(lines)+"\n", encoding="utf-8")
+    write_commands(game / "q3_scene_commands.cfg", commands)
     text = run(base+["+exec", "q3_scene_commands.cfg"], runtime, log, scratch / "export-process.log")
     if ("1 roots, 2 decoded scripts, 5 blocks, 1 missing, 0 invalid, 0 unresolved RUN" not in text
             or "scripts/fixture/b.ibi:8 -> scripts/fixture/a.ibi" not in text
@@ -448,16 +659,87 @@ def main() -> int:
         raise AssertionError("ICARUS closure lost canonical roots, cyclic edges or missing dependencies")
     runner_map = game / "maps/q3convert/q3_bound_runners.map"
     runner_text = runner_map.read_text()
-    if (runner_text.count('"classname" "jkx_script_runner"') != 1
-            or runner_text.count('"classname" "jkx_relay"') != 1
-            or 'prepared 1 native JK2 point relays, 0 deferred' not in text
-            or 'prepared 1 native JK2 script runners, 1 deferred' not in text
+    runner_script = runner_map.with_suffix(".script").read_text()
+    if 'sys.strToFloat( sys.getcvar( "g_skill" ) ) == 0' not in runner_script:
+        raise AssertionError("Authored SET_SKILL must read the native difficulty")
+    child = re.search(r'void (jkx_icarus_runner_\d+_run_1)\( entity owner \) \{\s*'
+                      r'sys\.wait\( 0\.100000000 \);\s*sys\.println\( "JKX_RUN_CHILD_FINISHED" \);', runner_script)
+    if child is None or not re.search(re.escape(child[1]) + r'\( owner \);\s*'
+                                     r'sys\.println\( "JKX_RUN_PARENT_CONTINUED" \);', runner_script):
+        raise AssertionError("Campaign RUN lost the child's wait or the parent's continuation")
+    if (runner_text.count('"classname" "jkx_script_runner"') != 19
+            or runner_text.count('"classname" "jkx_relay"') != 6
+            or 'prepared 6 native JK2 point relays, 0 deferred' not in text
+            or '"jkx_set_active" "1"' not in runner_text or '"jkx_set_active" "0"' not in runner_text
+            or '"jkx_counter_remaining" "7"' not in runner_text or '"jkx_counter_target2" "progress"' not in runner_text
+            or '"jkx_source_targetname" "callback_counter"' not in runner_text
+            or 'sys.println( "counter fixture" );' not in runner_script
+            or 'prepared 19 native JK2 script runners, 2 deferred' not in text
             or any(key not in runner_text for key in ('"jkx_title" "jk2"', '"delay" "0.125"', '"count" "2"',
                                                       '"jkx_inactive" "1"', '"jkx_run_on_activator" "1"',
                                                       '"jkx_source_targetname" "fixture_runner"',
                                                       '"jkx_source_target" "fixture_runner"', '"wait" "-1"'))
-            or 'owner.jkxUse( "fixture_target"' not in runner_map.with_suffix(".script").read_text()):
+            or 'owner.jkxUse( "fixture_target"' not in runner_script):
         raise AssertionError("Native runner export lost source identity, policy or callback")
+    trigger = re.search(r'"classname" "trigger_multiple"\n"name" "(q3_trigger_\d+)"\n"model" "\1"(.*?)trigmulti',
+                        runner_text, re.S)
+    if (trigger is None or any(key not in trigger[2] for key in
+                              ('"jkx_require_use" "1"', '"angleFacing" "270"', '"angleLimit" "60"', '"call" '))):
+        raise AssertionError("Native trigger lost its inline model, callback or authored touch conditions")
+    if '"jkx_spawn_target" "level_start"' not in runner_text:
+        raise AssertionError("Native player start lost its authored output")
+    usable = re.findall(r'"name" "q3_usable_(\d+)"\n"clipmodel" "q3_usable_clip_\1"\n"model" "[^"]+_b1\.lwo"'
+                        r'\n"solid" "1"\n"hide" "([01])"', runner_text)
+    pipe = re.search(r'"name" "(q3_usable_\d+)"([^}]*"jkx_source_script_targetname" "fixture_pipe"[^}]*)}', runner_text)
+    render_pipe = re.search(r'"name" "(q3_usable_\d+)"([^}]*"jkx_source_script_targetname" "fixture_render_pipe"[^}]*)}', runner_text)
+    if render_pipe is None or '"solid" "0"' not in render_pipe[2] or '"clipmodel"' in render_pipe[2]:
+        raise AssertionError("Render-only pipe must not acquire a collision model")
+    if pipe is None or '"jkx_anim_end" "2"' not in pipe[2] or '"shaderParm8" "1"' not in pipe[2]:
+        raise AssertionError("The script-only usable lost its shader frame state")
+    code_panel = re.search(r'"name" "(q3_usable_\d+)"([^}]*"jkx_source_targetname" "fixture_code_panel"[^}]*)}', runner_text)
+    code_display = re.search(r'"name" "(q3_usable_\d+)"([^}]*"jkx_source_targetname" "fixture_code_display"[^}]*)}', runner_text)
+    if (code_panel is None or code_display is None or '"jkx_function" "jkx_icarus_runner_' not in code_panel[2]
+            or '"jkx_source_target" "fixture_code_display"' not in code_panel[2]):
+        raise AssertionError("The usable panel lost its callback or display output")
+    if len(usable) != 3 or {state for _, state in usable} != {"0", "1"}:
+        raise AssertionError("The paired usable brush states did not share a native render model")
+    if not (game / "models/q3convert/q3_bound_runners_b1.lwo").is_file():
+        raise AssertionError("The usable brush render asset is missing")
+    door = re.search(r'"classname" "func_door"\n"name" "(q3_door_\d+)"(.*?)\n}', runner_text, re.S)
+    if door is None or any(key not in door[2] for key in
+                           ('"jkx_unpadded_travel" "1"', '"movedir" "-1"', '"lip" "-8"', '"locked" "2"',
+                            '"crusher" "1"', '"wait" "2"')):
+        raise AssertionError("The sliding door lost its travel or unlock-only initial state")
+    door_cues = dict(re.findall(r'"(snd_\w+)" "(sound/q3convert/[^"]+)"', door[2]))
+    if (set(door_cues) != {"snd_open", "snd_close", "snd_jkx_move", "snd_opened", "snd_closed"}
+            or door_cues["snd_open"] != door_cues["snd_close"]
+            or door_cues["snd_opened"] != door_cues["snd_closed"]
+            or len(set(door_cues.values())) != 3
+            or any((game / (cue_path + ".wav")).read_bytes() != door_wav for cue_path in door_cues.values())):
+        raise AssertionError("The native door did not retain its three authored sound samples")
+    cues = list((game / "sound/q3convert").glob("q3_bound_runners_cue_*.wav"))
+    callback_cues = re.findall(r'owner\.startSoundShader\( "(sound/q3convert/[^"]+)", 0 \)', runner_script)
+    if (len(cues) != 5 or len(callback_cues) != 2 or callback_cues[0] != callback_cues[1]
+            or (game / (callback_cues[0] + ".wav")).read_bytes() != wav):
+        raise AssertionError("Map-bound runner did not share its exported native sound sample")
+    npc_triggers = re.findall(r'"name" "(q3_trigger_\d+)"\n"model" "\1"([^{]+)', runner_text)
+    npc_trigger = next((args for _, args in npc_triggers if '"jkx_npc_touch" "1"' in args), "")
+    if any(key not in npc_trigger for key in ('"jkx_npc_touch_name" "fixture_jan"', '"noClient" "1"')):
+        raise AssertionError("NPC-only trigger lost the authored script identity")
+    goals = {label: (native, data) for native, label, data in re.findall(
+        r'"name" "(q3_navgoal_\d+)"\n"hide" "1"\n"solid" "0".*?'
+        r'"jkx_navgoal_name" "([^"]+)"(.*?)\n}', runner_text, re.S)}
+    if (set(goals) != {"leave_lift", "control"} or "prepared 2 native JK2 navigation goals" not in text
+            or not all(key in goals["leave_lift"][1] for key in
+                       ('"jkx_navgoal_half_width" "4"', '"jkx_navgoal_solid_ok" "1"', '"origin" "-88 24 3"'))
+            or '"jkx_navgoal_radius" "48"' not in goals["control"][1]):
+        raise AssertionError("Native marker lost source navigation goal identity or shape")
+    nav_runner = next(name for name, fields in re.findall(r'"name" "(q3_runner_\d+)"(.*?)\n}', runner_text, re.S)
+                      if '"jkx_source_targetname" "nav_runner"' in fields)
+    breakable = re.search(r'"classname" "jkx_breakable"\n"name" "(q3_breakable_\d+)"(.*?)\n}', runner_text, re.S)
+    if not breakable or any(key not in breakable[2] for key in
+                           ('"health" "10"', '"damage_filter" "jkx_heavy"', '"jkx_source_target" "breakable_done"')):
+        raise AssertionError("The heavy breakable lost its damage policy or authored target")
     (scratch / "export.log").write_text(text, encoding="utf-8")
     if "lit scene bound 2 native materials" not in text or "lit scene failed" not in text:
         raise AssertionError("Native scene success/failure paths were not exercised")
@@ -685,12 +967,502 @@ def main() -> int:
     if not fog_proc.resolve().is_relative_to(runtime):
         raise ValueError("Unexpected fog compiler output path")
     fog_proc.unlink(missing_ok=True)
+    # Seed the compiler with the same native actor class the fixture will route.
+    with runner_map.open("a", encoding="utf-8") as output:
+        output.write('\n{\n"classname" "char_marine"\n"name" "jkx_fixture_routed_actor"\n'
+                     '"origin" "-88 -72 32"\n"ignoreEnemies" "1"\n}\n')
     text = run(base+["+dmap", "shadowOpt", "1", f"maps/q3convert/{STEM}",
-                     "+dmap", "shadowOpt", "1", "maps/q3convert/q3_bound_fog", "+quit"], runtime,
+                     "+dmap", "shadowOpt", "1", "maps/q3convert/q3_bound_fog",
+                     "+dmap", "shadowOpt", "1", "maps/q3convert/q3_bound_runners", "+quit"], runtime,
                log, scratch / "dmap-process.log")
+    collision = runner_map.with_suffix(".cm").read_text(encoding="utf-8")
+    if f'collisionModel "{trigger[1]}"' not in collision:
+        raise AssertionError("dmap did not produce the exported trigger collision model")
+    if any(f'collisionModel "q3_usable_clip_{source_id}"' not in collision for source_id, _ in usable):
+        raise AssertionError("dmap did not retain the usable brush collision models")
+    if f'collisionModel "q3_usable_clip_{door[1].removeprefix("q3_door_")}"' not in collision:
+        raise AssertionError("dmap did not retain the sliding door collision model")
+    visible, hidden = (next(f"q3_usable_{source_id}" for source_id, state in usable if state == value)
+                       for value in ("0", "1"))
+    with runner_map.with_suffix(".script").open("a", encoding="utf-8") as output:
+        output.write(f'''
+void main() {{
+    entity visible = sys.getEntity("{visible}");
+    entity hidden = sys.getEntity("{hidden}");
+    entity door = sys.getEntity("{door[1]}");
+    vector closed = door.getOrigin();
+    entity jkxGoal = sys.getEntity("{goals["leave_lift"][0]}");
+    if (jkxGoal.isHidden() && jkxGoal.getOrigin() == '-88 24 3') {{
+        sys.println("JKX_NAVGOAL_NATIVE_POSITION");
+    }}
+    if (!visible.isHidden() && hidden.isHidden() && door.getKey("locked") == "2") {{
+        sys.println("JKX_USABLE_INITIAL");
+    }}
+    entity pipe = sys.getEntity("{pipe[1]}");
+    entity renderPipe = sys.getEntity("{render_pipe[1]}");
+    if (renderPipe.getKey("solid") == "0" && renderPipe.getKey("clipmodel") == "" &&
+        renderPipe.jkxSetBrushFrame(0, 2) && renderPipe.getShaderParm(9) == 2) {{
+        sys.println("JKX_RENDER_ONLY_PIPE_FRAME");
+    }}
+    if (pipe.getShaderParm(8) == 1 && pipe.getShaderParm(9) == 0) {{
+        sys.println("JKX_PIPE_INITIAL_FRAME");
+    }}
+    sys.wait(1);
+    entity fixtureSpawnPoint = sys.getEntity("q3_start_1");
+    sys.println("JKX_AUTHORED_LEVEL_START_RETRY");
+    fixtureSpawnPoint.activateTargets($player1);
+    if (pipe.getShaderParm(8) == 0 && pipe.getShaderParm(9) == 1 &&
+        pipe.getFloatKey("jkx_anim_end") == 1) {{
+        sys.println("JKX_PIPE_AUTHORED_FRAME");
+    }}
+    // Ignore the other brush at the same coordinates to isolate the pipe's solid collision.
+    if (pipe.isHidden() && sys.tracePoint('-70 0 64', '-20 0 64', 1, hidden) < 1 &&
+        sys.getTraceEntity() == pipe && pipe.jkxSetBrushVisible(1) && !pipe.isHidden()) {{
+        sys.println("JKX_PIPE_VISIBILITY_ONLY");
+    }}
+    if (visible.isHidden() && !hidden.isHidden() && door.getKey("locked") == "0" && door.getOrigin() == closed) {{
+        sys.println("JKX_SWITCH_TOGGLED_AND_UNLOCKED");
+    }}
+    sys.println("JKX_DOOR_USE");
+    door.activate(door);
+    sys.wait(0.5);
+    vector opened = door.getOrigin();
+    if (opened_z - closed_z >= 31 && opened_z - closed_z <= 33) {{
+        sys.println("JKX_DOOR_AUTHORED_TRAVEL");
+    }}
+    if ($player1.jkxGetFloatVar("fixture_global") == 5.5 &&
+        $player1.jkxFloatVar("Fixture_Global", 0, 0) &&
+        $player1.jkxGetFloatVar("Fixture_Global") == 0 &&
+        $player1.jkxGetFloatVar("fixture_global") == 5.5) {{
+        sys.println("JKX_ICARUS_FLOAT_SHARED_AND_CASE_SENSITIVE");
+    }}
+    $player1.setOrigin('-80 88 2');
+    sys.wait(0.2);
+    $player1.setOrigin('0 -88 2');
+    sys.setSpawnArg("origin", "-80 88 2");
+    sys.setSpawnArg("ignoreEnemies", "1");
+    sys.setSpawnArg("use_aas", "aas48");
+    sys.setSpawnArg("jkx_source_script_targetname", "other_npc");
+    entity npc = sys.spawn("char_marine");
+    sys.wait(0.3);
+    sys.println("JKX_NPC_MATCH_NEXT");
+    npc.setKey("jkx_source_script_targetname", "FIXTURE_JAN");
+    npc.setOrigin('-80 88 24');
+    sys.wait(0.5);
+    if (npc.jkxStartNavGoal("missing") < 0 && npc.jkxStartNavGoal("leave_lift") < 0) {{
+        sys.println("JKX_NAVGOAL_REJECTS_UNREACHABLE");
+    }}
+    entity jkxNavRunner = sys.getEntity("{nav_runner}");
+    jkxNavRunner.activate($player1);
+    sys.wait(0.2);
+    sys.println("JKX_ICARUS_NAVGOAL_RETRY");
+    npc.setOrigin('-88 24 3');
+    jkxNavRunner.activate($player1);
+    if (npc.jkxStartNavGoal("LEAVE_LIFT") == 1 && npc.jkxNavGoalStatus("leave_lift") == 1) {{
+        sys.println("JKX_NAVGOAL_ARRIVAL");
+    }}
+    sys.wait(0.2);
+    if (npc.getHealth() == 78 && npc.getKey("jkx_no_enemy_chase") == "1" &&
+        npc.getKey("jkx_no_ranged_fire") == "1" && npc.getKey("jkx_ignore_alerts") == "1" &&
+        npc.getKey("jkx_no_combat_talk") == "1" && npc.getFloatKey("jkx_vis_range") == 512.5 &&
+        npc.getFloatKey("earRange") == 256 && npc.getFloatKey("jkx_attack_accuracy") == 4) {{
+        sys.println("JKX_ICARUS_ACTOR_SET_APPLIED");
+    }}
+    entity panel = sys.getEntity("{code_panel[1]}");
+    entity display = sys.getEntity("{code_display[1]}");
+    if ($player1.jkxFloatVar("fixture_code_uses", 0, 0)) {{
+        $player1.jkxUse("fixture_code_panel", "fixture:code_panel");
+        sys.waitFrame();
+        if (panel.getShaderParm(9) == 1 && display.getShaderParm(9) == 1 &&
+            $player1.jkxGetFloatVar("fixture_code_uses") == 1) {{
+            $player1.jkxUse("fixture_code_panel", "fixture:code_panel");
+            sys.waitFrame();
+            if (panel.getShaderParm(9) == 0 && display.getShaderParm(9) == 0 &&
+                !panel.isHidden() && !display.isHidden() && $player1.jkxGetFloatVar("fixture_code_uses") == 2) {{
+                sys.println("JKX_CODE_PANEL_CALLBACK_AND_OUTPUT");
+            }}
+        }}
+    }}
+    if ($player1.jkxGetArmor() == 0) {{
+        sys.println("JKX_INITIAL_ARMOR_ZERO");
+    }}
+    string originalSkill = sys.getcvar("g_skill");
+    sys.setcvar("g_skill", "2");
+    $player1.setArmor(17);
+    $player1.jkxUse("fixture_armor", "fixture:armor");
+    sys.wait(0.1);
+    if ($player1.jkxGetArmor() == 17) {{
+        sys.println("JKX_HARD_ARMOR_UNCHANGED");
+    }}
+    sys.setcvar("g_skill", "1");
+    $player1.jkxUse("fixture_armor", "fixture:armor");
+    sys.wait(0.1);
+    if ($player1.jkxGetArmor() == 50) {{
+        sys.println("JKX_MEDIUM_ARMOR_50");
+    }}
+    sys.setcvar("g_skill", "0");
+    $player1.jkxUse("fixture_armor", "fixture:armor");
+    sys.wait(0.1);
+    if ($player1.jkxGetArmor() == 100) {{
+        sys.println("JKX_EASY_ARMOR_100");
+    }}
+    sys.setcvar("g_skill", originalSkill);
+    npc.setOrigin('80 -64 3');
+    entity jkxRoutedActor = sys.getEntity("jkx_fixture_routed_actor");
+    float jkxRouteStatus = jkxRoutedActor.jkxStartNavGoal("leave_lift");
+    if (jkxRouteStatus == 0) {{
+        sys.println("JKX_NAVGOAL_ROUTE_STARTED");
+        while (jkxRouteStatus == 0) {{
+            sys.waitFrame();
+            jkxRouteStatus = jkxRoutedActor.jkxNavGoalStatus("leave_lift");
+        }}
+        if (jkxRouteStatus == 1) {{
+            vector jkxRoutedOrigin = jkxRoutedActor.getOrigin();
+            if (jkxRoutedOrigin_y > 0) {{
+                sys.println("JKX_NAVGOAL_ROUTE_ARRIVED");
+                $player1.jkxUse("fixture_checkpoint", "fixture:checkpoint");
+            }}
+        }}
+    }}
+    $player1.setOrigin('0 -88 2');
+    $player1.setLinearVelocity('0 0 0');
+    while (sys.getcvar("jkx_fixture_force_phase") == "wait") {{
+        sys.waitFrame();
+    }}
+    $player1.jkxUse("fixture_force_boost", "fixture:force");
+    float boostVelocity = 0;
+    float lowestEnergy = 100;
+    while (sys.getcvar("jkx_fixture_force_phase") == "boost") {{
+        vector velocity = $player1.getLinearVelocity();
+        if (velocity_z > boostVelocity) {{
+            boostVelocity = velocity_z;
+        }}
+        float energy = $player1.getFloatKey("jkx_force_energy");
+        if (energy < lowestEnergy) {{
+            lowestEnergy = energy;
+        }}
+        sys.waitFrame();
+    }}
+    if ($player1.getFloatKey("jkx_force_jump_level") == 2 && lowestEnergy == 90) {{
+        sys.println("JKX_FORCE_JUMP_BOOST_COST");
+    }}
+    $player1.jkxUse("fixture_force_reset", "fixture:force");
+    float resetVelocity = 0;
+    while (sys.getcvar("jkx_fixture_force_phase") == "reset") {{
+        vector resetSample = $player1.getLinearVelocity();
+        if (resetSample_z > resetVelocity) {{
+            resetVelocity = resetSample_z;
+        }}
+        sys.waitFrame();
+    }}
+    if ($player1.getFloatKey("jkx_force_jump_level") == 0 && resetVelocity > 0 &&
+        boostVelocity > resetVelocity * 2) {{
+        sys.println("JKX_FORCE_JUMP_NATIVE_RESET");
+    }}
+    while (sys.getcvar("jkx_fixture_force_phase") == "done") {{
+        sys.waitFrame();
+    }}
+    $player1.setOrigin('-96 -96 2');
+    $player1.setLinearVelocity('0 0 0');
+    sys.setSpawnArg("name", "jkx_force_fixture_barrel");
+    sys.setSpawnArg("origin", "0 64 2");
+    entity forceBarrel = sys.spawn("moveable_barrel_medium1a");
+    $player1.jkxUse("fixture_throw_grant", "fixture:force");
+    while (sys.getcvar("jkx_fixture_force_phase") == "blocked") {{
+        sys.waitFrame();
+    }}
+    vector blockedOrigin = forceBarrel.getWorldOrigin();
+    if (blockedOrigin_y > 62 && blockedOrigin_y < 66 && $player1.getFloatKey("jkx_force_energy") == 100) {{
+        sys.println("JKX_FORCE_THROW_BLOCKED");
+    }}
+    forceBarrel.setOrigin('-96 -36 2');
+    forceBarrel.setLinearVelocity('0 0 0');
+    float pushPeak = 0;
+    while (sys.getcvar("jkx_fixture_force_phase") == "push") {{
+        vector pushSample = forceBarrel.getLinearVelocity();
+        if (pushSample_y > pushPeak) {{
+            pushPeak = pushSample_y;
+        }}
+        sys.waitFrame();
+    }}
+    if (pushPeak > 100 && $player1.getFloatKey("jkx_force_energy") < 90) {{
+        sys.println("JKX_FORCE_THROW_PUSH");
+    }}
+    forceBarrel.setOrigin('-96 -36 2');
+    forceBarrel.setLinearVelocity('0 0 0');
+    float pullPeak = 0;
+    while (sys.getcvar("jkx_fixture_force_phase") == "pull") {{
+        vector pullSample = forceBarrel.getLinearVelocity();
+        if (pullSample_y < pullPeak) {{
+            pullPeak = pullSample_y;
+        }}
+        sys.waitFrame();
+    }}
+    if (pullPeak < -25 && $player1.getFloatKey("jkx_force_energy") < 78) {{
+        sys.println("JKX_FORCE_THROW_PULL");
+    }}
+    $player1.jkxUse("fixture_throw_clear", "fixture:force");
+    sys.wait(0.1);
+    if ($player1.getFloatKey("jkx_force_push_level") == 0 &&
+        $player1.getFloatKey("jkx_force_pull_level") == 0) {{
+        sys.println("JKX_FORCE_THROW_RANKS_RESET");
+    }}
+    forceBarrel.remove();
+    $player1.setOrigin('-96 -96 2');
+    $player1.setLinearVelocity('0 0 0');
+    $player1.jkxUse("fixture_self_grant", "fixture:force");
+    while (sys.getcvar("jkx_fixture_force_phase") == "complete") {{
+        sys.waitFrame();
+    }}
+    float baseSpeedSquared = 0;
+    while (sys.getcvar("jkx_fixture_force_phase") == "run_base") {{
+        vector baseRun = $player1.getLinearVelocity();
+        float baseXY = baseRun_x * baseRun_x + baseRun_y * baseRun_y;
+        if (baseXY > baseSpeedSquared) {{
+            baseSpeedSquared = baseXY;
+        }}
+        sys.waitFrame();
+    }}
+    $player1.setOrigin('-96 -96 2');
+    $player1.setLinearVelocity('0 0 0');
+    float energyBeforeSpeed = $player1.getFloatKey("jkx_force_energy");
+    float boostSpeedSquared = 0;
+    while (sys.getcvar("jkx_fixture_force_phase") == "run_boost") {{
+        vector boostRun = $player1.getLinearVelocity();
+        float boostXY = boostRun_x * boostRun_x + boostRun_y * boostRun_y;
+        if (boostXY > boostSpeedSquared) {{
+            boostSpeedSquared = boostXY;
+        }}
+        sys.waitFrame();
+    }}
+    if (baseSpeedSquared > 0 && boostSpeedSquared > baseSpeedSquared * 1.3 &&
+        $player1.getFloatKey("jkx_force_energy") <= energyBeforeSpeed - 48) {{
+        sys.println("JKX_FORCE_SPEED_NATIVE");
+    }}
+    $player1.setHealth(50);
+    float energyBeforeHeal = $player1.getFloatKey("jkx_force_energy");
+    while (sys.getcvar("jkx_fixture_force_phase") == "heal") {{
+        sys.waitFrame();
+    }}
+    if ($player1.getHealth() > 50 && $player1.getFloatKey("jkx_force_energy") < energyBeforeHeal) {{
+        sys.println("JKX_FORCE_HEAL_NATIVE");
+    }}
+    $player1.jkxUse("fixture_self_clear", "fixture:force");
+    sys.wait(0.1);
+    float stoppedHealth = $player1.getHealth();
+    sys.wait(0.4);
+    if ($player1.getFloatKey("jkx_force_speed_level") == 0 &&
+        $player1.getFloatKey("jkx_force_speed_until") == 0 &&
+        $player1.getFloatKey("jkx_force_heal_level") == 0 &&
+        $player1.getHealth() == stoppedHealth) {{
+        sys.println("JKX_FORCE_SELF_RANKS_RESET");
+    }}
+    while (sys.getcvar("jkx_fixture_force_phase") == "stop_heal") {{
+        sys.waitFrame();
+    }}
+    npc.remove();
+    jkxRoutedActor.remove();
+    $player1.setOrigin('-96 -96 2');
+    $player1.setLinearVelocity('0 0 0');
+    sys.setSpawnArg("name", "jkx_fixture_grip_target");
+    sys.setSpawnArg("origin", "-96 -36 2");
+    sys.setSpawnArg("health", "100");
+    sys.setSpawnArg("team", "1");
+    sys.setSpawnArg("ignoreEnemies", "1");
+    sys.setSpawnArg("jkx_force_grippable", "1");
+    entity gripTarget = sys.spawn("char_marine");
+    $player1.jkxUse("fixture_grip_grant", "fixture:force");
+    float gripHeight = 0;
+    float gripHealth = gripTarget.getHealth();
+    float energyBeforeGrip = $player1.getFloatKey("jkx_force_energy");
+    while (sys.getcvar("jkx_fixture_force_phase") == "grip") {{
+        vector gripOrigin = gripTarget.getWorldOrigin();
+        if (gripOrigin_z > gripHeight) {{
+            gripHeight = gripOrigin_z;
+        }}
+        sys.waitFrame();
+    }}
+    if (gripHeight > 24 && gripTarget.getHealth() < gripHealth &&
+        $player1.getFloatKey("jkx_force_energy") <= energyBeforeGrip - 20) {{
+        sys.println("JKX_FORCE_GRIP_LIFT_AND_DAMAGE");
+    }}
+    $player1.jkxUse("fixture_grip_clear", "fixture:force");
+    sys.wait(0.1);
+    if ($player1.getFloatKey("jkx_force_grip_level") == 0 &&
+        $player1.getFloatKey("jkx_force_grip_target") == 0 &&
+        gripTarget.getFloatKey("jkx_force_grip_until") == 0) {{
+        sys.println("JKX_FORCE_GRIP_RESET_RELEASE");
+    }}
+    while (sys.getcvar("jkx_fixture_force_phase") == "clear_grip") {{
+        sys.waitFrame();
+    }}
+    $player1.setKey("jkx_force_energy", "100");
+    gripTarget.setOrigin('-96 -36 2');
+    gripTarget.setLinearVelocity('0 0 0');
+    gripTarget.setKey("jkx_mind_trickable", "1");
+    gripTarget.jkxSetActor("SET_DONTFIRE", 1);
+    gripTarget.jkxSetActor("SET_CHASE_ENEMIES", 0);
+    gripTarget.setEnemy($player1);
+    float establishedEnemy = 0;
+    if (gripTarget.getEnemy() == $player1) {{
+        establishedEnemy = 1;
+    }}
+    $player1.jkxUse("fixture_light_mind_grant", "fixture:force");
+    while (sys.getcvar("jkx_fixture_force_phase") == "mind") {{
+        sys.waitFrame();
+    }}
+    gripTarget.setEnemy($player1);
+    if (establishedEnemy && gripTarget.getEnemy() != $player1 &&
+        gripTarget.getFloatKey("jkx_mind_trick_until") > 0 &&
+        $player1.getFloatKey("jkx_force_energy") == 80) {{
+        sys.println("JKX_MIND_TRICK_NATIVE");
+    }}
+    float healthBeforeLightning = gripTarget.getHealth();
+    float energyBeforeLightning = $player1.getFloatKey("jkx_force_energy");
+    while (sys.getcvar("jkx_fixture_force_phase") == "lightning") {{
+        sys.waitFrame();
+    }}
+    if (gripTarget.getHealth() < healthBeforeLightning &&
+        $player1.getFloatKey("jkx_force_energy") < energyBeforeLightning &&
+        gripTarget.getFloatKey("jkx_mind_trick_until") == 0) {{
+        sys.println("JKX_LIGHTNING_NATIVE");
+    }}
+    $player1.jkxUse("fixture_light_mind_clear", "fixture:force");
+    sys.wait(0.1);
+    gripTarget.setEnemy($player1);
+    if (gripTarget.getEnemy() == $player1 &&
+        $player1.getFloatKey("jkx_force_mindtrick_level") == 0 &&
+        $player1.getFloatKey("jkx_force_lightning_level") == 0 &&
+        $player1.getFloatKey("jkx_force_lightning_until") == 0) {{
+        sys.println("JKX_LIGHT_MIND_RANKS_RESET");
+    }}
+}}
+''')
+    fixture_def = game / "def/q3convert/fixture_breakable.def"
+    fixture_def.parent.mkdir(parents=True, exist_ok=True)
+    fixture_def.write_text('entityDef damage_fixture_heavy { "damage" "30" "filter_jkx_heavy" "1" }\n',
+                           encoding="ascii")
+    trigger_commands = ["+set", "com_skipLoadingContinue", "1", "+set", "s_showStartSound", "1",
+                            "+set", "jkx_fixture_force_phase", "wait",
+                            "+map", "q3convert/q3_bound_runners",
+                            "+setviewpos", "0", "0", "105", "90", "+trigger", trigger[1], "+wait", "10",
+                            "+echo", "JKX_TRIGGER_CORRECT_FACING",
+                            "+setviewpos", "0", "0", "105", "270", "+trigger", trigger[1],
+                            "+damage", breakable[1], "100", "damage_moverCrush", "+wait", "10",
+                            "+echo", "JKX_HEAVY_BREAKABLE_HIT", "+damage", breakable[1], "1", "damage_fixture_heavy",
+                            "+wait", "10", "+damage", breakable[1], "1", "damage_fixture_heavy",
+                            "+wait", "520", "+set", "jkx_fixture_force_phase", "boost", "+wait", "15",
+                            "+openq4_testInput", "100", "jump", "+wait", "65",
+                            "+set", "jkx_fixture_force_phase", "reset", "+wait", "15",
+                            "+openq4_testInput", "100", "jump", "+wait", "65",
+                            "+set", "jkx_fixture_force_phase", "done", "+wait", "130",
+                            "+set", "jkx_fixture_force_phase", "blocked", "+wait", "15",
+                            "+openq4_testInput", "200", "aim", "jkx_force_fixture_barrel", "+wait", "8",
+                            "+openq4_testInput", "100", "impulse", "54", "aim", "jkx_force_fixture_barrel",
+                            "+wait", "44", "+set", "jkx_fixture_force_phase", "push", "+wait", "15",
+                            "+openq4_testInput", "200", "aim", "jkx_force_fixture_barrel", "+wait", "8",
+                            "+openq4_testInput", "100", "impulse", "54", "aim", "jkx_force_fixture_barrel",
+                            "+wait", "44", "+set", "jkx_fixture_force_phase", "pull", "+wait", "15",
+                            "+openq4_testInput", "200", "aim", "jkx_force_fixture_barrel", "+wait", "8",
+                            "+openq4_testInput", "100", "impulse", "55", "aim", "jkx_force_fixture_barrel",
+                            "+wait", "44", "+set", "jkx_fixture_force_phase", "complete", "+wait", "90",
+                            "+set", "jkx_fixture_force_phase", "run_base", "+wait", "12",
+                            "+openq4_testInput", "350", "forward", "127", "+wait", "30",
+                            "+set", "jkx_fixture_force_phase", "run_boost", "+wait", "12",
+                            "+openq4_testInput", "100", "impulse", "56", "+wait", "7",
+                            "+openq4_testInput", "350", "forward", "127", "+wait", "30",
+                            "+set", "jkx_fixture_force_phase", "heal", "+wait", "12",
+                            "+openq4_testInput", "100", "impulse", "57", "+wait", "31",
+                            "+set", "jkx_fixture_force_phase", "stop_heal", "+wait", "320",
+                            "+set", "jkx_fixture_force_phase", "grip", "+wait", "15",
+                            "+openq4_testInput", "250", "aim", "jkx_fixture_grip_target", "+wait", "8",
+                            "+openq4_testInput", "1200", "forcegrip", "aim", "jkx_fixture_grip_target",
+                            "+wait", "53", "+set", "jkx_fixture_force_phase", "clear_grip", "+wait", "40",
+                            "+set", "jkx_fixture_force_phase", "mind", "+wait", "15",
+                            "+openq4_testInput", "250", "aim", "jkx_fixture_grip_target", "+wait", "8",
+                            "+openq4_testInput", "100", "impulse", "58", "aim", "jkx_fixture_grip_target", "+wait", "18",
+                            "+set", "jkx_fixture_force_phase", "lightning", "+wait", "10",
+                            "+openq4_testInput", "650", "forcelightning", "aim", "jkx_fixture_grip_target", "+wait", "24",
+                            "+set", "jkx_fixture_force_phase", "clear_light_mind", "+wait", "25", "+quit"]
+    trigger_cfg = game / "q3_scene_trigger.cfg"
+    try:
+        write_commands(trigger_cfg, trigger_commands)
+        trigger_log = run(base + ["+exec", trigger_cfg.name], runtime, log, scratch / "trigger-process.log")
+    finally:
+        fixture_def.unlink()
+        trigger_cfg.unlink(missing_ok=True)
+    lines = [line.strip() for line in trigger_log.splitlines()]
+    start_events = ("JKX_AUTHORED_LEVEL_START", "JKX_AUTHORED_LEVEL_START_RETRY")
+    if [line for line in lines if line in start_events] != list(start_events):
+        raise AssertionError("The authored player-start output must fire once")
+    if not {"JKX_FORCE_JUMP_BOOST_COST", "JKX_FORCE_JUMP_NATIVE_RESET"}.issubset(lines):
+        raise AssertionError("The authored Force Jump rank did not change native takeoff and charge exactly once")
+    throw_events = {"JKX_FORCE_THROW_BLOCKED", "JKX_FORCE_THROW_PUSH", "JKX_FORCE_THROW_PULL",
+                    "JKX_FORCE_THROW_RANKS_RESET"}
+    if not throw_events.issubset(lines):
+        raise AssertionError("The authored Force Throw ranks failed bounded prop interaction or reset")
+    if not {"JKX_FORCE_SPEED_NATIVE", "JKX_FORCE_HEAL_NATIVE", "JKX_FORCE_SELF_RANKS_RESET"}.issubset(lines):
+        raise AssertionError("The authored Force Speed and Heal ranks failed native movement, health or reset")
+    if not {"JKX_FORCE_GRIP_LIFT_AND_DAMAGE", "JKX_FORCE_GRIP_RESET_RELEASE"}.issubset(lines):
+        raise AssertionError("Authored Force Grip failed native lift, damage, energy or rank reset")
+    if not {"JKX_MIND_TRICK_NATIVE", "JKX_LIGHTNING_NATIVE", "JKX_LIGHT_MIND_RANKS_RESET"}.issubset(lines):
+        raise AssertionError("Authored Mind Trick and Lightning failed native threat, damage, energy or reset")
+    armor_events = {"JKX_INITIAL_ARMOR_ZERO", "JKX_HARD_ARMOR_UNCHANGED",
+                    "JKX_MEDIUM_ARMOR_50", "JKX_EASY_ARMOR_100"}
+    if not armor_events.issubset(lines):
+        raise AssertionError("The translated Kyle initializer did not apply native skill-dependent armor")
+    break_events = ("JKX_HEAVY_BREAKABLE_HIT", "JKX_HEAVY_BREAKABLE_TARGET")
+    if [line for line in lines if line in break_events] != list(break_events):
+        raise AssertionError("Heavy breakable accepted ordinary damage or fired its target more than once")
+    if not {"JKX_PIPE_INITIAL_FRAME", "JKX_PIPE_AUTHORED_FRAME", "JKX_RENDER_ONLY_PIPE_FRAME"}.issubset(lines):
+        raise AssertionError("The authored callback did not update and clamp the pipe's shader frame")
+    if "JKX_PIPE_VISIBILITY_ONLY" not in lines:
+        raise AssertionError("The authored visibility change must preserve solid collision")
+    if (lines.count("counter fixture") != 1 or "JKX_TRIGGER_CORRECT_FACING" not in lines
+            or lines.index("counter fixture") < lines.index("JKX_TRIGGER_CORRECT_FACING")):
+        raise AssertionError("The compiled trigger did not reject wrong facing or dispatch its callback once")
+    if "JKX_USABLE_INITIAL" not in lines or "JKX_SWITCH_TOGGLED_AND_UNLOCKED" not in lines:
+        raise AssertionError("The native switch did not toggle both panels and unlock its door without opening it")
+    if "JKX_ICARUS_WRONG_BRANCH" in lines:
+        raise AssertionError("A translated float comparison executed the wrong branch")
+    if "JKX_ICARUS_FLOAT_SHARED_AND_CASE_SENSITIVE" not in lines:
+        raise AssertionError("Translated float variable did not survive callback boundaries or preserve case")
+    if "JKX_NAVGOAL_NATIVE_POSITION" not in lines:
+        raise AssertionError("The native map did not spawn the hidden navigation marker at the authored origin")
+    if "JKX_DOOR_AUTHORED_TRAVEL" not in lines:
+        raise AssertionError("The unlocked native door did not move its authored distance")
+    door_events = ("JKX_SWITCH_TOGGLED_AND_UNLOCKED", "JKX_DOOR_USE", "JKX_DOOR_OPENING_TARGET",
+                   "JKX_DOOR_OPENED_TARGET", "JKX_DOOR_AUTHORED_TRAVEL", "JKX_DOOR_CLOSED_TARGET",
+                   "JKX_DOOR_TASK_JOINED")
+    if [line for line in lines if line in door_events] != list(door_events):
+        raise AssertionError("Door targets fired out of order or more than once")
+    if [line for line in lines if line in ("JKX_NPC_MATCH_NEXT", "JKX_NAMED_NPC_TRIGGER")] != [
+            "JKX_NPC_MATCH_NEXT", "JKX_NAMED_NPC_TRIGGER"]:
+        raise AssertionError("NPC-only trigger admitted the player or wrong actor, or missed the matching actor")
+    if not {"JKX_NAVGOAL_REJECTS_UNREACHABLE", "JKX_NAVGOAL_ARRIVAL"}.issubset(lines):
+        raise AssertionError("Native navgoal API confused a missing route with arrival")
+    route_events = ("JKX_NAVGOAL_ROUTE_STARTED", "JKX_NAVGOAL_ROUTE_ARRIVED")
+    if [line for line in lines if line in route_events] != list(route_events):
+        raise AssertionError("The native actor did not walk its compiled AAS route to the Raven navgoal")
+    if "JKX_CODE_PANEL_CALLBACK_AND_OUTPUT" not in lines:
+        raise AssertionError("The native code panel did not run its callback and cycle its output")
+    if "JKX_ICARUS_ACTOR_SET_APPLIED" not in lines:
+        raise AssertionError("Translated actor state did not apply native health and combat controls")
+    if not re.search(r"Saved 'Checkpoint[01]'", trigger_log, re.I):
+        raise AssertionError("Authored checkpoint did not write a native checkpoint save")
+    nav_events = ("JKX_ICARUS_NAVGOAL_RETRY", "JKX_ICARUS_NAVGOAL_ARRIVED", "JKX_ICARUS_NAVGOAL_JOINED")
+    if [line for line in lines if line in nav_events] != list(nav_events):
+        raise AssertionError("Translated navgoal resumed a failed task or missed the successful join")
+    voice_cue = next(cue for cue in cues if cue.read_bytes() == voice_wav)
+    voice_name = f"sound/q3convert/{voice_cue.stem}"
+    if not re.search(r"Playing " + re.escape(voice_name) + r"(?:\.wav)? @", trigger_log):
+        raise AssertionError("Unjoined task failed to start its voice sample")
+    for cue_key in ("snd_open", "snd_jkx_move", "snd_opened"):
+        if not re.search(r"Playing " + re.escape(door_cues[cue_key]) + r"(?:\.wav)? @", trigger_log):
+            raise AssertionError(f"The native mover did not play {cue_key}")
     (scratch / "dmap.log").write_text(text, encoding="utf-8")
     proc = runtime / f"jkx/maps/q3convert/{STEM}.proc"
-    if ("leaked" in text.lower() or text.count("4 inside leafs") != 2 or not proc.is_file()
+    if ("leaked" in text.lower() or text.count("4 inside leafs") != 3 or not proc.is_file()
             or not fog_proc.is_file() or not map_path.with_suffix(".cm").is_file()
             or not (game / "maps/q3convert/q3_bound_fog.cm").is_file()):
         raise AssertionError("Material-bound native scene failed structural compilation")

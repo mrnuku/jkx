@@ -5,8 +5,6 @@
 #include "Q3Shader.h"
 
 namespace q3converter {
-
-class worldTriangleTrace_t;
 struct ambientLight_t {
 	bool  present	  = false;
 	float origin[ 3 ] = { };
@@ -19,7 +17,7 @@ bool DecodeAmbientLight( const entityView_t &source, const bspModel_t &world, am
 struct surfaceMesh_t;
 
 struct sunLight_t {
-	int sourceSkySurface = -1;
+	int	  sourceSkySurface = -1;
 	float origin[ 3 ];
 	float radius[ 3 ];
 	float color[ 3 ];
@@ -30,8 +28,6 @@ bool DecodeSunLight( const shaderView_t &source, int directive, const bspModel_t
 bool BuildSkySurfaceFill( const surfaceMesh_t &mesh, const bspModel_t &world, float intensity, const float color[ 3 ],
 						  const bspSettings_t &limits, uint64_t &remainingWork, sunLight_t &out );
 bool SameSkySurfaceFill( const sunLight_t &first, const sunLight_t &second );
-
-
 
 
 struct lightRaySettings_t {
@@ -119,6 +115,8 @@ struct projectorTrim_t {
 	bool tilted	 = false;
 };
 
+class worldTriangleTrace_t;
+
 lightProjector_t SpotlightProjector( const retainedLight_t &light );
 bool TrimProjectorDepth( const bspView_t &bsp, const bspModel_t &world, const lightRaySettings_t &settings,
 						 const bspSettings_t &limits, uint64_t &remainingWork, lightProjector_t &projector,
@@ -127,7 +125,8 @@ bool TrimProjectorDepth( const bspView_t &bsp, const bspModel_t &world, const li
 class procAreaView_t;
 
 // Keep the apex fixed. Fit side planes within the owning render area,
-// clipping the center ray's depth caps if the original span crosses it.
+// clipping the center ray's depth caps if the original span crosses it. Optional
+// source world brushes can also constrain the transverse side rays.
 bool FitProjectorAreaSides( const procAreaView_t &areas, const bspSettings_t &limits, uint64_t &remainingWork,
 							lightProjector_t &projector, bool &trimmed, const bspView_t *sourceBsp = NULL,
 							const bspModel_t *sourceWorld = NULL, const worldTriangleTrace_t *triangles = NULL,

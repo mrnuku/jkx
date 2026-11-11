@@ -3,13 +3,13 @@
 #define __Q3_CONVERTER_MAP_H__
 #include "Q3Geometry.h"
 #include "Q3Entities.h"
+#include "Q3Roff.h"
 class idFile;
 
 namespace q3converter {
-
-class worldTriangleTrace_t;
 class retainedLightSet_t;
 class procAreaView_t;
+class worldTriangleTrace_t;
 struct ambientLight_t;
 struct sunLight_t;
 struct mapSurfaceLight_t;
@@ -33,23 +33,256 @@ struct mapFog_t {
 	float depth;
 };
 
+struct mapEmplacedTag_t {
+	char  bone[ 64 ];
+	float offset[ 3 ];
+	float axis[ 3 ][ 3 ];
+};
+
+enum mapActorKind_t {
+	MAP_ACTOR_NONE,
+	MAP_ACTOR_JAN,
+	MAP_ACTOR_JAN_CROUCH_READY,
+	MAP_ACTOR_JAN_LIFT_READY,
+	MAP_ACTOR_JAN_ARMED_READY,
+	MAP_ACTOR_STORMTROOPER,
+	MAP_ACTOR_BASE_AMBUSH_GUARD,
+	MAP_ACTOR_BASE_SECURITY_OFFICER,
+	MAP_ACTOR_CINEMATIC_JAN,
+	MAP_ACTOR_CINEMATIC_KYLE,
+	MAP_ACTOR_CINEMATIC3_KYLE,
+	MAP_ACTOR_CINEMATIC3_JAN,
+	MAP_ACTOR_CINEMATIC3_MOTHMA
+};
+
+static const int MAX_KEJIM_BEAM_TRAIN_CORNERS = 16;
+
+struct mapBeamTrainCorner_t {
+	float origin[ 3 ];
+	float speed;
+	char  fire[ 64 ];
+};
+
+enum mapPickupKind_t {
+	MAP_PICKUP_NONE,
+	MAP_PICKUP_SHIELD_SMALL,
+	MAP_PICKUP_SHIELD_LARGE,
+	MAP_PICKUP_BACTA
+};
+
+enum mapFloorStationKind_t {
+	MAP_FLOOR_STATION_NONE,
+	MAP_FLOOR_STATION_SHIELD,
+	MAP_FLOOR_STATION_AMMO
+};
+
+enum mapRackKind_t {
+	MAP_RACK_NONE,
+	MAP_RACK_AMMO,
+	MAP_RACK_GUN
+};
+
+struct mapRackSlot_t {
+	float origin[ 3 ];
+	float axis[ 9 ];
+};
+
 struct mapScriptRunner_t {
+	bool				  cargo;
+	int					  cargoDrops;
+	mapRackKind_t		  rackKind;
+	int					  rackFlags;
+	mapRackSlot_t		  rackSlots[ 4 ];
+	char				  placedSource[ 256 ];
+	char				  placedModel[ 256 ];
+	float				  placedScale[ 3 ];
+	float				  placedAngles[ 3 ];
+	float				  placedBounds[ 2 ][ 3 ];
+	bool				  placedSolid;
+	bool				  placedScenery;
+	bool				  securityCamera;
+	bool				  linearAimTrain;
+	int					  securityFlags;
+	int					  securityWaitMs;
+	int					  securityNextEntity;
+	float				  securityAxis[ 9 ];
+	float				  securityBaseYaw;
+	char				  securityAim[ 128 ];
+	char				  securityOutput[ 3 ][ 128 ];
+	mapFloorStationKind_t floorStation;
+	int					  floorStationCharge;
+	int					  floorStationFlags;
 	int	  sourceEntity;
 	float origin[ 3 ];
 	char  targetName[ 128 ];
 	char  scriptTargetName[ 128 ];
+	char			 sourceScript[ 512 ];
 	char  relayTarget[ 128 ];
+	char  counterTarget2[ 128 ];
 	int	  count;
 	float delay;
 	float wait;
 	bool  inactive;
 	bool  runOnActivator;
-	int usableModel;
-	bool scriptedMover;
+	bool  changesActiveState;
+	bool  activeState;
+	bool  counter;
+	bool  checkpoint;
+	char			 nextMap[ 128 ];
+	bool  counterCallback;
+	bool				 cinematicSkip;
+	bool				 crystalCallback;
+	bool				 crystalPod;
+	bool				 campaignBoundary;
+	int	  triggerModel;
+	int					 navigationObstacleModel;
+	int					 toggleActorClipModel;
+	char				 locationName[ 128 ];
+	float				 locationBounds[ 2 ][ 3 ];
+	float triggerYaw;
+	float triggerRandom;
+	bool  triggerFacing;
+	bool  triggerUse;
+	bool  triggerNPCOnly;
+	bool			 triggerAnyActor;
+	int					 triggerHurtDamage;
+	bool				 triggerHurtPlayerOnly;
+	bool				 walkwayHurt;
+	char  triggerNPCName[ 128 ];
+	char				 triggerSound[ 128 ];
+	bool  triggerCallback;
+	bool  emplacedGun;
+	bool				 ceilingTurret;
+	float				 ceilingTurretRadius;
+	bool				 ceilingTurretNeutral;
+	float emplacedYaw;
+	int				 emplacedAmmo;
+	mapEmplacedTag_t emplacedSeat;
+	mapEmplacedTag_t emplacedMuzzles[ 2 ];
+	mapActorKind_t	 actorKind;
+	bool			 actorCinematic;
+	bool				 actorJanBoothReady;
+	bool				 actorHandProps;
+	float			 actorYaw;
+	bool			 actorInitialCrouch;
+	bool			 actorSpawnCallback;
+	char				 actorSpawnDef[ 48 ];
+	char				 actorSpawnFunction[ 64 ];
+	char				 actorAngerFunction[ 64 ];
+	char				 actorUseFunction[ 64 ];
+	char				 actorNavParameter[ 64 ];
+	char				 actorSecondNavParameter[ 64 ];
+	char				 actorThirdNavParameter[ 64 ];
+	bool				 actorUseOnPain;
+	bool				 actorSpawnCombat;
+	bool				 actorSpawnRemovalAlias;
+	bool				 actorSpawnOnStart;
+	bool				 actorSpawnPatrol;
+	int					 excludedSkills;
+	int				 actorSpawnParm1;
+	int	  navGoalSize;
+	float navGoalRadius;
+	bool  navGoalSolidOK;
+	int	  usableModel;
+	bool				 playerUseBrush;
+	bool				 alwaysOnUseBrush;
+	bool  shaderFrames;
+	int	  shaderEndFrame;
+	bool				 staticFrameModel;
+	float				 staticFrameYaw;
+	bool  usableCallback;
+	bool  slidingDoor;
+	bool			   mouseSpawner;
+	int					 beamTrainCount;
+	bool				 beamTrainLoop;
+	bool				 beamTrainStartOn;
+	mapBeamTrainCorner_t beamTrainCorners[ MAX_KEJIM_BEAM_TRAIN_CORNERS ];
+	char				 movingBeamTarget[ 64 ];
+	bool			 fixedBeam;
+	bool				 coreBeam;
+	bool				 walkwayTrail;
+	bool				 walkwayTrailVisual;
+	float				 walkwayTrailAim[ 3 ];
+	float			 fixedBeamEndpoint[ 3 ];
+	int				 fixedBeamDamage;
+	int				 fixedBeamWait;
+	int				 fixedBeamRandom;
+	bool				 shotSwitch;
+	float				 shotSwitchBounds[ 2 ][ 3 ];
+	int					 tubeEffectStage;
+	int					 coolantSteam;
+	bool				 coolantSteamStartOn;
+	bool				 hallSteam;
+	bool				 tubeBurst;
+	char				 walkwayExplosion[ 96 ];
+	int					 fuelPulseDelay;
+	int					 fuelPulseJitter;
+	bool				 fuelPulseLarge;
+	bool				 fuelSmoke;
+	char				 fuelPulseLoop[ 128 ];
+	float				 aimedEffectAxis[ 9 ];
+	bool  scriptedMover;
+	bool				 walkwayRoffBreak;
+	bool				 noDrawBreakable;
+	bool				 canonicalCoreShield;
+	bool				 moverUseCallback;
+	int					 numericParmCount;
+	int					  numericParms[ 4 ];
+	idList<roffClip_t> scriptedRoffs;
+	bool			   cinematicCrystal;
+	float			   cinematicCrystalYaw;
+	char			 scriptedModel[ 128 ];
+	char				 alternateModel[ 128 ];
+	char			 scriptedModelParms[ 2 ][ 64 ];
+	float			 scriptedModelBounds[ 2 ][ 3 ];
+	bool			 baseSecurityPanel;
+	bool			 baseTripMine;
+	mapPickupKind_t		 pickupKind;
+	int					  arsenalPickupSlot;
+	bool				  arsenalAmmoOnly;
+	int					  arsenalPickupCount;
+	int					  arsenalPickupFlags;
+	int				 securityKey;
+	bool			 securityKeyRelease;
+	bool			 hologram;
+	bool  referenceTag;
+	bool			 cameraTrackCorner;
+	bool			 lookPoint;
+	char			 cockpitSound[ 128 ];
+	bool				 cinematicAudio;
+	bool				 sourceOneShotSpeaker;
+	bool				 sourceSpeakerGlobal;
+	bool				 cinematicMusic;
+	bool				 stageLoopSpeaker;
+	bool				 speakerOnActivator;
+	bool  cameraTag;
+	float cameraAxis[ 9 ];
+	bool  breakable;
+	bool  breakableHeavy;
+	int					 aimPropModel;
+	int	  breakableHealth;
+	char			 breakableSound[ 128 ];
+	char				 breakableModel[ 128 ];
+	bool				 toggleBrushOutput;
+	bool  doorLocked;
+	bool  doorCrusher;
+	bool				 doorToggle;
+	bool				 doorSupplyKey;
+	char				 doorSupplySounds[ 2 ][ 128 ];
+	char				 doorTeam[ 32 ];
+	bool				 doorTeamMember;
+	float doorDirection;
+	float doorSpeed;
+	float doorLip;
+	float doorDamage;
+	char  doorTargets[ 3 ][ 128 ];
+	char  doorSounds[ 3 ][ 128 ];
+	bool  doorSoundSet;
 };
 
 struct mapSettings_t {
 	bool inlineWorld = false;
+	const char *jk2PlayerDefinition = NULL;
 	// Optional source metadata for typed collision-helper declarations. When set,
 	// WriteCollisionMap requires the same BSP instance used by this declaration set.
 	const bspView_t	   *surfaceSource	= NULL;
@@ -58,6 +291,7 @@ struct mapSettings_t {
 	uint64_t		   outputLimit	  = 512u * 1024u * 1024u;
 	const char		  *materialPrefix = "textures/q3convert/collision";
 	const char		  *renderModel	  = NULL;
+	const char		   *campaignModelStem = NULL;
 	const entityView_t *entities	   = NULL;
 	// Borrowed native poses, in strictly increasing source-entity order.
 	const struct mapStart_t *starts		= NULL;
@@ -70,8 +304,8 @@ struct mapSettings_t {
 	const sunLight_t		 *suns			  = NULL;
 	int						  sunCount		  = 0;
 	const lightRaySettings_t *pointTrim		  = NULL;
-	const procAreaView_t	 *projectorAreas	 = NULL;
 	const worldTriangleTrace_t *worldTriangles	   = NULL;
+	const procAreaView_t	 *projectorAreas	 = NULL;
 	const lightRaySettings_t *spotTrim		  = NULL;
 	const mapSurfaceLight_t	 *surfaceLights		= NULL;
 	int						  surfaceLightCount = 0;
@@ -87,6 +321,7 @@ struct mapStart_t {
 	int	  sourceEntity;
 	float origin[ 3 ];
 	float rotation[ 9 ];
+	char  campaignTarget[ 128 ];
 };
 
 struct mapReport_t {
@@ -104,7 +339,7 @@ struct mapReport_t {
 	int					 playerStarts		 = 0;
 	int					 sourceEntities		 = 0;
 	int					 structuralBrushes	 = 0;
-	int surfaceLightsRefreshed = 0;
+	int					 surfaceLightsRefreshed = 0;
 	int					 retainedLights		 = 0;
 	int					 trimmedPointLights	 = 0;
 	uint64_t			 pointRays			 = 0;
@@ -120,23 +355,27 @@ struct mapReport_t {
 // Writes a world collision map and optional zero-origin static render model.
 // Activates supplied player-start markers, not source campaign logic or portals.
 // The caller owns transactions and must discard partial output on failure.
+bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, const mapSettings_t &settings,
+						mapReport_t &report );
+// Writes only retained world-model light entities, in full-map export order.
+// The caller owns transactions and must discard partial output on failure.
 bool WriteRetainedMapLights( const bspView_t &bsp, idFile &file, const mapSettings_t &settings, mapReport_t &report );
+// Writes surface-light entities in full-map order, with any mover bindings.
 bool WriteSurfaceMapLights( idFile &file, const mapSettings_t &settings, mapReport_t &report );
+// Replaces only existing retained world-light spans. Caller owns output transaction.
+bool SpliceRetainedMapLights( const char *original, int originalSize, const char *replacement, int replacementSize,
+							  idFile &output, const mapSettings_t &settings, mapReport_t &report );
+// Writes only the native declarations for the supplied surface-light ramp pairs.
 bool WriteSurfaceLightMaterials( idFile &file, const mapSettings_t &settings, mapReport_t &report );
 
 struct bespinLightLayout_t;
 bool ValidateBespinBakeMap( const char *source, int size, const mapSettings_t &settings, mapReport_t &report );
 bool WriteBespinDirectLights( idFile &entities, idFile &material, const bespinLightLayout_t &layout, const char *prefix,
 							  const mapSettings_t &settings, mapReport_t &report );
-
-bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, const mapSettings_t &settings,
-						mapReport_t &report );
-bool SpliceRetainedMapLights( const char *original, int originalSize, const char *replacement, int replacementSize,
-							  idFile &output, const mapSettings_t &settings, mapReport_t &report );
+// Updates the exact regenerated world-surface set, preserving authorized ramp bindings.
 bool SpliceSurfaceMapLights( const char *original, int originalSize, const char *replacement, int replacementSize,
 							 idFile &output, const mapSettings_t						 &settings,
 							 bool ( *validateRampMaterial )( const char * ), mapReport_t &report );
-
 bool WriteCollisionMaterials( idFile &file, const mapSettings_t &settings, mapReport_t &report );
 bool WriteEntityProvenance( idFile &file, const mapSettings_t &settings, mapReport_t &report );
 } // namespace q3converter

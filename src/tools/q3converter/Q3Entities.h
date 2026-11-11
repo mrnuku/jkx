@@ -86,5 +86,8 @@ private:
 	bool Parse( bool store );
 	bool Numbers( int entity, const char *key, float *out, int count, bool &found ) const;
 };
+
+// Recognize the retail Kejim Post exit and its paired player touch trigger.
+bool IsKejimPostExit( const entityView_t &entities );
 } // namespace q3converter
 #endif
