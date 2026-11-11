@@ -58,6 +58,8 @@ Optional Trip Mine and DetPack loadouts now have native deployment and retail
 asset conversion. Release fixtures verified deployment, arming, reserve
 spending, remote detonation and blast cover. Their historical ten-item reserve
 is an approximation of the retail five-item limit.
+Fixed Kejim trip mines and player-deployed mines use separate beam materials
+so each keeps its own color and texture.
 
 The optional production saber loadout now converts its retail hilt and restores
 native blade presentation and ignition sounds. Release fixtures verified blade
