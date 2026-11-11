@@ -1153,13 +1153,7 @@ bool PlanMaterial( const shaderView_t &source, int shader, const materialSetting
 			const bool opaqueBase = stage.blend == MATERIAL_OPAQUE ||
 									( stage.blend == MATERIAL_FILTER && opaqueLightmap ) ||
 									stage.alphaTest != MATERIAL_ALPHA_NONE;
-			// These authored image layers supply their own color. Keep their opaque
-			// replace pass instead of requiring a native light to reveal the image.
-			const bool unlitBase = plan.sourceNoLightmap && !opaqueLightmap && !plan.sourceOnlyVertexLighting &&
-								   stage.blend == MATERIAL_OPAQUE && stage.alphaTest == MATERIAL_ALPHA_NONE &&
-								   !stage.vertexColor && !stage.inverseVertexColor && !stage.sourceLightingDiffuse &&
-								   ( stage.glow || source.Equal( record->nameToken, "textures/kejim/stars_scroll" ) );
-			stage.diffuse		 = opaqueBase && !unlitBase;
+			stage.diffuse		 = opaqueBase;
 			plan.nativeSpecular	 = plan.nativeSpecular || stage.diffuse;
 			plan.translucent	 = !opaqueBase;
 			plan.noShadows	 = plan.translucent;
@@ -1197,6 +1191,17 @@ bool PlanMaterial( const shaderView_t &source, int shader, const materialSetting
 		return Fail( source, diagnostic, MATERIAL_UNSUPPORTED, record->nameToken );
 	}
 	plan.stages.SetNum( kept, false );
+	if ( kept > 0 && plan.excludedLightmapStages == 0 && !plan.sourceOnlyVertexLighting &&
+		 plan.replacedEnvironmentStages == 0 ) {
+		materialStage_t &base = plan.stages[ 0 ];
+		// Raven's unlit image and waveform bases supply the framebuffer color used by later passes.
+		if ( base.diffuse && base.blend == MATERIAL_OPAQUE && base.alphaTest == MATERIAL_ALPHA_NONE &&
+			 !base.depthWrite && !base.vertexColor && !base.inverseVertexColor && !base.sourceLightingDiffuse &&
+			 ( plan.sourceNoLightmap || base.rgbWave.kind != materialWave_t::NONE ) ) {
+			base.diffuse		= false;
+			plan.nativeSpecular = false;
+		}
+	}
 	if ( MaterialImageCount( plan ) < 0 ) {
 		plan.stages.Clear( );
 		return Fail( source, diagnostic, MATERIAL_WORK_LIMIT, record->nameToken );
