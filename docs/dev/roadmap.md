@@ -1880,9 +1880,8 @@ and a packed source-grid writer remain open.
   of which at least 7 remain. Count each stage once even where it spans several
   source commits.
   This minimum excludes campaign route verification and the prefab scope review.
-  Count delivery commits separately from these acceptance gates. After campaign
-  asset closure, at least four commits are planned in this rebuild pass:
-  LWO material identity,
+  Count delivery commits separately from these acceptance gates. After the LWO
+  material-identity fix, at least three commits are planned in this rebuild pass:
   combat diagnostics, arsenal verification and retail character verification.
   Further source, route and branch-ownership findings can require more commits.
 
@@ -1936,6 +1935,10 @@ and a packed source-grid writer remain open.
   bundles before the source-pickup aliases and verifies the native rocket-ammo
   model. Three offline dependency-order/publication/failure checks pass.
   Regenerated retail scenes and actual-touch checks remain separate.
+  Static-model material identity now compares terminated names rather than
+  unused bytes in fixed buffers. A five-surface fixture checks duplicate-name
+  elimination, per-face ownership and repeated exports after allocation churn.
+  Canonicalizing existing generated assets remains a separate verified refresh.
 
   The DEMP2 fixture passes primary damage and short/full alternate release,
   canonical reserve debits and silence while charging. The Thermal fixture

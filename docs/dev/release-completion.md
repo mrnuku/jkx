@@ -8,6 +8,9 @@ See [player release status](../user/release-status.md).
 
 ## JKX Kejim rebuild, unreleased
 
+Converted static models now deduplicate matching material names reliably,
+avoiding export differences caused by unused memory in name buffers.
+
 Standing and crouched E-11 fire now starts at the guard's animated weapon
 muzzle. An isolated gameplay fixture verified both poses and player damage.
 Kejim's dynamic score can follow enemy threats, transition back to exploration,
