@@ -773,6 +773,12 @@ static bool WriteRetainedLight( mapWriter_t &out, const retainedLight_t &light, 
 	if ( light.protectedSource ) {
 		out.Text( "\"q3_light_protected\" \"1\"\n" );
 	}
+	if ( light.missingTargetFallback ) {
+		out.Text( "\"q3_light_missing_target\" \"1\"\n" );
+	}
+	if ( light.ambiguousTargetResolved ) {
+		out.Text( "\"q3_light_q3map2_first_exact_target\" \"1\"\n" );
+	}
 	if ( light.targetEntity < 0 ) {
 		const float radius[ 3 ] = { light.nativeRadius, light.nativeRadius, light.nativeRadius };
 		out.VectorKey( "light_radius", bounds.trimmed ? bounds.radius : radius );
@@ -1164,8 +1170,8 @@ bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, cons
 	}
 	out.Text( "}\n" );
 	if ( settings.renderModel != NULL ) {
-		out.Text(
-			"{\n\"classname\" \"func_static\"\n\"name\" \"q3_source_world\"\n\"origin\" \"0 0 0\"\n\"model\" \"" );
+		out.Text( "{\n\"classname\" \"func_static\"\n\"name\" \"q3_source_world\"\n\"origin\" \"0 0 0\"\n\"noFlood\" "
+				  "\"1\"\n\"model\" \"" );
 		out.Text( settings.renderModel );
 		out.Text( "\"\n" );
 		if ( settings.inlineWorld ) {
@@ -1395,6 +1401,10 @@ bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, cons
 				out.Text( "\"\n\"jkx_anger_function\" \"" );
 				out.Text( runner.actorAngerFunction );
 			}
+			if ( runner.actorDeathFunction[ 0 ] != '\0' ) {
+				out.Text( "\"\n\"jkx_death_function\" \"" );
+				out.Text( runner.actorDeathFunction );
+			}
 			out.Text( "\"\n\"angle\" \"" );
 			out.Scalar( runner.actorYaw );
 			out.Text( "\"\n" );
@@ -1499,7 +1509,7 @@ bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, cons
 				out.Text( "\"\n\"model\" \"" );
 				out.Text( runner.actorJanBoothReady ? "jkx_jan_booth_model" : "jkx_jan_armed_model" );
 				out.Text( "\"\n"
-						  "\"jkx_weapon_none\" \"1\"\n\"action_rangedAttack\" \"1\"\n"
+						  "\"def_attach_e11\" \"jkx_e11_held\"\n\"action_rangedAttack\" \"1\"\n"
 						  "\"action_rangedAttack_anim\" \"ranged_attack\"\n\"action_rangedAttack_rate\" \"0.8\"\n"
 						  "\"action_rangedAttack_overrideLegs\" \"0\"\n\"def_attack_e11\" \"jkx_projectile_e11_guard" );
 			}
@@ -1831,12 +1841,37 @@ bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, cons
 			continue;
 		}
 		if ( runner.pickupKind != MAP_PICKUP_NONE ) {
-			const bool bacta = runner.pickupKind == MAP_PICKUP_BACTA;
+			const char *pickupClass;
+			const char *namePrefix;
+			const char *quantityKey = NULL;
+			switch ( runner.pickupKind ) {
+				case MAP_PICKUP_BACTA:
+					pickupClass = "jkx_bacta";
+					namePrefix	= "q3_bacta_pickup_";
+					break;
+				case MAP_PICKUP_SHIELD_SMALL:
+				case MAP_PICKUP_SHIELD_LARGE:
+					pickupClass =
+						runner.pickupKind == MAP_PICKUP_SHIELD_SMALL ? "jkx_shield_small" : "jkx_shield_large";
+					namePrefix = "q3_shield_pickup_";
+					break;
+				case MAP_PICKUP_BATTERY:
+					pickupClass = "jkx_cargo_battery";
+					namePrefix	= "q3_battery_pickup_";
+					quantityKey = "jkx_battery_pickup";
+					break;
+				case MAP_PICKUP_BLASTER_AMMO:
+					pickupClass = "jkx_rack_energy";
+					namePrefix	= "q3_blaster_ammo_pickup_";
+					quantityKey = "inv_ammo_blaster";
+					break;
+				default:
+					return false;
+			}
 			out.Text( "{\n\"classname\" \"" );
-			out.Text(
-				bacta ? "jkx_bacta"
-					  : ( runner.pickupKind == MAP_PICKUP_SHIELD_SMALL ? "jkx_shield_small" : "jkx_shield_large" ) );
-			out.Text( bacta ? "\"\n\"name\" \"q3_bacta_pickup_" : "\"\n\"name\" \"q3_shield_pickup_" );
+			out.Text( pickupClass );
+			out.Text( "\"\n\"name\" \"" );
+			out.Text( namePrefix );
 			out.Integer( runner.sourceEntity );
 			out.Text( "\"\n\"q3_source_entity\" \"" );
 			out.Integer( runner.sourceEntity );
@@ -1849,11 +1884,15 @@ bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, cons
 				out.Text( runner.targetName );
 				out.Text( "\"\n" );
 			}
-			if ( ( runner.excludedSkills & 2 ) != 0 ) {
-				out.Text( "\"not_medium\" \"1\"\n" );
+			if ( quantityKey != NULL && runner.pickupCount > 0 ) {
+				out.Text( "\"" );
+				out.Text( quantityKey );
+				out.Text( "\" \"" );
+				out.Integer( runner.pickupCount );
+				out.Text( "\"\n" );
 			}
-			if ( ( runner.excludedSkills & 4 ) != 0 ) {
-				out.Text( "\"not_hard\" \"1\"\n" );
+			if ( !out.SkillExclusions( runner.excludedSkills ) ) {
+				return false;
 			}
 			out.VectorKey( "origin", runner.origin );
 			if ( !out.Text( "}\n" ) ) {
@@ -1861,14 +1900,18 @@ bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, cons
 			}
 			continue;
 		}
-		if ( runner.baseTripMine ) {
+		if ( runner.tripMine ) {
 			out.Text( "{\n\"classname\" \"jkx_base_tripmine\"\n\"name\" \"q3_tripmine_" );
 			out.Integer( runner.sourceEntity );
 			out.Text( "\"\n\"q3_source_entity\" \"" );
 			out.Integer( runner.sourceEntity );
 			out.Text( "\"\n\"jkx_source_targetname\" \"" );
 			out.Text( runner.targetName );
-			out.Text( "\"\n\"jkx_tripmine_start_on\" \"0\"\n\"angle\" \"" );
+			out.Text( "\"\n\"jkx_source_target\" \"" );
+			out.Text( runner.relayTarget );
+			out.Text( "\"\n\"jkx_tripmine_start_on\" \"" );
+			out.Integer( runner.tripMineStartOn ? 1 : 0 );
+			out.Text( "\"\n\"angle\" \"" );
 			out.Scalar( runner.actorYaw );
 			out.Text( "\"\n\"jkx_source_delay\" \"" );
 			out.Scalar( runner.delay );
@@ -2120,6 +2163,8 @@ bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, cons
 			out.Text( runner.relayTarget );
 			out.Text( "\"\n\"snd_jkx_break\" \"" );
 			out.Text( runner.breakableSound );
+			out.Text( "\"\n\"angle\" \"" );
+			out.Scalar( runner.actorYaw );
 			out.Text( "\"\n\"mins\" \"-24 -24 0\"\n\"maxs\" \"24 24 64\"\n" );
 			out.VectorKey( "origin", runner.origin );
 			if ( !out.Text( "}\n" ) ) {

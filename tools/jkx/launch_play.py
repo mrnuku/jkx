@@ -19,6 +19,7 @@ CAMPAIGN_MAPS = {
     "base": "q3convert/jkx_campaign_kejim_base",
     "post": "q3convert/jkx_campaign_kejim_post",
 }
+CAMPAIGN_GRID_SUFFIXES = ("lightgrid", "lightgridpack")
 LEGACY_MAPS = {"bespin": "jkx/jk2/ffa_bespin", "lighting-lab": "jkx/labs/imperial_prefab_lab"}
 WRAPPERS = {
     "Start-Kejim.cmd": "kejim",
@@ -28,7 +29,7 @@ WRAPPERS = {
 }
 LEGACY_PROFILES = {"bespin": "bespin-play", "lighting-lab": "lighting-lab-play"}
 CAMPAIGN_ASSET_DIRS = (
-    "af", "def", "effects", "guis", "maps", "materials", "models", "scripts",
+    "af", "def", "effects", "env", "guis", "lights", "maps", "materials", "models", "scripts",
     "skins", "sound", "strings", "textures", "video",
 )
 INTERACTIVE_CFG = "configs/jkx_interactive_launcher.cfg"
@@ -85,8 +86,15 @@ def check_campaign(campaign: Path) -> None:
     output = manifest.get("outputSha256")
     if not isinstance(output, dict):
         raise ValueError(f"Missing compiled-map inventory: {path}")
+    grouped_grid = manifest.get("lighting") == "raycast-grouped-grid"
+    suffixes = ("map", "proc", "cm", "script", "aas32")
+    if grouped_grid:
+        bakes = manifest.get("gridBakes")
+        if not isinstance(bakes, dict) or set(bakes) != set(CAMPAIGN_MAPS):
+            raise ValueError(f"Missing native grid bake receipts: {path}")
+        suffixes += CAMPAIGN_GRID_SUFFIXES
     for map_name in CAMPAIGN_MAPS.values():
-        for suffix in ("map", "proc", "cm", "script", "aas32"):
+        for suffix in suffixes:
             name = f"jkx/maps/{map_name}.{suffix}"
             expected = output.get(name)
             if not isinstance(expected, str) or not re.fullmatch(r"[0-9a-f]{64}", expected):
@@ -254,7 +262,7 @@ def launch_plan(args: argparse.Namespace) -> dict:
         check_campaign(campaign)
         for map_path in CAMPAIGN_MAPS.values():
             for root in (runtime / game, profile / game, cache / game):
-                for suffix in ("map", "proc", "cm", "script", "aas32"):
+                for suffix in ("map", "proc", "cm", "script", "aas32", *CAMPAIGN_GRID_SUFFIXES):
                     shadow = root / f"maps/{map_path}.{suffix}"
                     if shadow.exists() or shadow.is_symlink():
                         raise ValueError(f"Another copy may shadow the manifest-backed campaign: {shadow}")

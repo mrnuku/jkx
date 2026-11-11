@@ -127,7 +127,7 @@ bool SampleBespinReceivers( const bspView_t &bsp, const bool *receiveSurfaces, i
 					diagnostic.error = GEOMETRY_BAD_SOURCE;
 					return false;
 				}
-				if ( ( receiveSurfaces != NULL && !receiveSurfaces[ index ] ) || surface.type == 4 ||
+				if ( ( receiveSurfaces != NULL && !receiveSurfaces[ index ] ) || surface.type == MST_FLARE ||
 					 ( shader.surfaceFlags & ( raven::SURF_SKY | raven::SURF_NODRAW ) ) != 0 ||
 					 ( shader.contents & raven::CONTENTS_FOG ) != 0 ) {
 					continue;

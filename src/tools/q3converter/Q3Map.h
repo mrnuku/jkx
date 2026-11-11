@@ -67,7 +67,9 @@ enum mapPickupKind_t {
 	MAP_PICKUP_NONE,
 	MAP_PICKUP_SHIELD_SMALL,
 	MAP_PICKUP_SHIELD_LARGE,
-	MAP_PICKUP_BACTA
+	MAP_PICKUP_BACTA,
+	MAP_PICKUP_BATTERY,
+	MAP_PICKUP_BLASTER_AMMO
 };
 
 enum mapFloorStationKind_t {
@@ -169,6 +171,7 @@ struct mapScriptRunner_t {
 	char				 actorSpawnDef[ 48 ];
 	char				 actorSpawnFunction[ 64 ];
 	char				 actorAngerFunction[ 64 ];
+	char				  actorDeathFunction[ 64 ];
 	char				 actorUseFunction[ 64 ];
 	char				 actorNavParameter[ 64 ];
 	char				 actorSecondNavParameter[ 64 ];
@@ -238,8 +241,10 @@ struct mapScriptRunner_t {
 	char			 scriptedModelParms[ 2 ][ 64 ];
 	float			 scriptedModelBounds[ 2 ][ 3 ];
 	bool			 baseSecurityPanel;
-	bool			 baseTripMine;
+	bool				  tripMine;
+	bool				  tripMineStartOn;
 	mapPickupKind_t		 pickupKind;
+	int					  pickupCount;
 	int					  arsenalPickupSlot;
 	bool				  arsenalAmmoOnly;
 	int					  arsenalPickupCount;

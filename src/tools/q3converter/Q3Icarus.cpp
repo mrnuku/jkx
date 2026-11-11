@@ -6,10 +6,20 @@
 #include <cmath>
 
 namespace q3converter {
+using namespace ravenIcarus;
+
 namespace {
 static uint32_t ReadU32( const unsigned char *bytes ) {
 	return uint32_t( bytes[ 0 ] ) | ( uint32_t( bytes[ 1 ] ) << 8 ) | ( uint32_t( bytes[ 2 ] ) << 16 ) |
 		   ( uint32_t( bytes[ 3 ] ) << 24 );
+}
+
+// ICARUS stores an identifier used as an operand as an IEEE-754 float.
+static uint32_t EncodedIdentifier( uint32_t identifier ) {
+	const float operand = float( identifier );
+	uint32_t	bits;
+	memcpy( &bits, &operand, sizeof( bits ) );
+	return bits;
 }
 
 static bool AsciiEqual( const char *text, const char *lowercase ) {
@@ -27,7 +37,7 @@ static bool AsciiEqual( const char *text, const char *lowercase ) {
 } // namespace
 
 const char *icarusMember_t::Text( ) const {
-	return type == 4 || type == 7 ? reinterpret_cast<const char *>( data ) : NULL;
+	return type == TK_STRING || type == TK_IDENTIFIER ? reinterpret_cast<const char *>( data ) : NULL;
 }
 
 bool icarusView_t::Open( const unsigned char *data, int length, const bspSettings_t &limits ) {
@@ -78,11 +88,11 @@ bool icarusView_t::DecodeMember( int &cursor, icarusMember_t &out ) const {
 	const uint32_t length = ReadU32( bytes + cursor + 4 );
 	cursor += 8;
 	if ( length > 1024u * 1024u || length > uint32_t( size - cursor ) ||
-		 ( ( type == 5 || type == 6 ) && length != 4 ) ) {
+		 ( ( type == TK_INT || type == TK_FLOAT ) && length != 4 ) ) {
 		return false;
 	}
 	const unsigned char *data = bytes + cursor;
-	if ( ( type == 4 || type == 7 ) &&
+	if ( ( type == TK_STRING || type == TK_IDENTIFIER ) &&
 		 ( length == 0 || data[ length - 1 ] != 0 || memchr( data, 0, length - 1 ) != NULL ) ) {
 		return false;
 	}
@@ -150,7 +160,7 @@ bool icarusView_t::ReadMember( const icarusInstruction_t &instruction, int index
 
 const char *icarusView_t::LiteralDependency( const icarusInstruction_t &instruction ) const {
 	if ( error != ICARUS_OK || instruction.offset < FIRST_INSTRUCTION || instruction.offset > size - 9 ||
-		 instruction.memberCount == 0 || ( instruction.opcode != 26 && instruction.opcode != 32 ) ) {
+		 instruction.memberCount == 0 || ( instruction.opcode != ID_SET && instruction.opcode != ID_RUN ) ) {
 		return NULL;
 	}
 	int			   cursor = instruction.offset + 9;
@@ -159,7 +169,7 @@ const char *icarusView_t::LiteralDependency( const icarusInstruction_t &instruct
 		return NULL;
 	}
 	const char *reference = first.Text( );
-	if ( instruction.opcode == 26 ) {
+	if ( instruction.opcode == ID_SET ) {
 		if ( instruction.memberCount < 2 || first.length < 7 ||
 			 !AsciiEqual( reference + first.length - 7, "script" ) ) {
 			return NULL;
@@ -190,7 +200,7 @@ static bool ScriptText( const char *text ) {
 static bool WaitSeconds( const icarusView_t &script, const icarusInstruction_t &instruction, int index,
 						 double &seconds ) {
 	icarusMember_t member;
-	if ( !script.ReadMember( instruction, index, member ) || member.type != 6 ) {
+	if ( !script.ReadMember( instruction, index, member ) || member.type != TK_FLOAT ) {
 		return false;
 	}
 	const uint32_t bits = ReadU32( member.data );
@@ -217,28 +227,6 @@ static bool ScriptWrite( idFile *file, const char *line, icarusTranslation_t &re
 } // namespace
 
 namespace {
-enum {
-	ICARUS_AFFECT	 = 19,
-	ICARUS_SOUND	 = 20,
-	ICARUS_MOVE		 = 21,
-	ICARUS_ROTATE	 = 22,
-	ICARUS_WAIT		 = 23,
-	ICARUS_BLOCK_END = 25,
-	ICARUS_SET		 = 26,
-	ICARUS_LOOP		 = 27,
-	ICARUS_USE		 = 30,
-	ICARUS_FLUSH	 = 31,
-	ICARUS_RUN		 = 32,
-	ICARUS_REMOVE	 = 34,
-	ICARUS_CAMERA	 = 35,
-	ICARUS_IF		 = 38,
-	ICARUS_ELSE		 = 39,
-	ICARUS_TASK		 = 41,
-	ICARUS_DO		 = 42,
-	ICARUS_DECLARE	 = 43,
-	ICARUS_FREE		 = 44
-};
-
 struct scriptBlock_t {
 	const char *name;
 	uint32_t	opcode;
@@ -258,7 +246,7 @@ static bool IsInsertedLoopClear( const icarusView_t &script, const scriptBlock_t
 	icarusInstruction_t clear;
 	icarusMember_t		field;
 	icarusMember_t		sample;
-	return script.ReadInstruction( block.begin, clear ) && clear.opcode == ICARUS_SET && clear.flags == 0 &&
+	return script.ReadInstruction( block.begin, clear ) && clear.opcode == ID_SET && clear.flags == 0 &&
 		   clear.memberCount == 2 && clear.nextOffset == block.end && script.ReadMember( clear, 0, field ) &&
 		   field.Text( ) != NULL && AsciiEqual( field.Text( ), "set_loopsound" ) &&
 		   script.ReadMember( clear, 1, sample ) && sample.Text( ) != NULL && AsciiEqual( sample.Text( ), "null" );
@@ -271,9 +259,8 @@ static bool IsInsertedActorRestore( const icarusView_t &script, const scriptBloc
 	for ( int offset = block.begin; offset < block.end; ) {
 		icarusInstruction_t instruction;
 		icarusMember_t		field;
-		if ( !script.ReadInstruction( offset, instruction ) || instruction.opcode != ICARUS_SET ||
-			 instruction.flags != 0 || instruction.memberCount != 2 || !script.ReadMember( instruction, 0, field ) ||
-			 field.Text( ) == NULL ) {
+		if ( !script.ReadInstruction( offset, instruction ) || instruction.opcode != ID_SET || instruction.flags != 0 ||
+			 instruction.memberCount != 2 || !script.ReadMember( instruction, 0, field ) || field.Text( ) == NULL ) {
 			return false;
 		}
 		const char *name = field.Text( );
@@ -289,7 +276,11 @@ static bool IsInsertedActorRestore( const icarusView_t &script, const scriptBloc
 	return true;
 }
 
-static bool IsInsertedPresentation( const icarusView_t &script, const scriptBlock_t &block ) {
+static bool FormatFloatVariable( const icarusView_t &script, const icarusInstruction_t &instruction,
+								 char ( &line )[ 384 ], bool							taskBody );
+
+static bool IsInsertedPresentation( const icarusView_t &script, const scriptBlock_t &block,
+									const scriptBlock_t *blocks = NULL, int count = 0 ) {
 	bool presentation = false;
 	for ( int offset = block.begin; offset < block.end; ) {
 		icarusInstruction_t instruction;
@@ -298,22 +289,46 @@ static bool IsInsertedPresentation( const icarusView_t &script, const scriptBloc
 		}
 		offset = instruction.nextOffset;
 		switch ( instruction.opcode ) {
-			case ICARUS_TASK:
-			case ICARUS_BLOCK_END:
-			case ICARUS_DO:
-			case ICARUS_WAIT:
+			case ID_TASK:
+			case ID_BLOCK_END:
+			case ID_DO:
+			case ID_WAIT:
 				break;
-			case ICARUS_SOUND:
+			case ID_SOUND:
 				presentation = true;
 				break;
-			case ICARUS_SET: {
-				icarusMember_t field;
-				if ( !script.ReadMember( instruction, 0, field ) || field.Text( ) == NULL ||
-					 !( AsciiEqual( field.Text( ), "set_viewtarget" ) ||
-						AsciiEqual( field.Text( ), "set_anim_upper" ) ) ) {
+			case ID_AFFECT: {
+				// A conversation can hand off its next line after the joined
+				// voice task. The parent has no work after that handoff.
+				const scriptBlock_t *child = NULL;
+				for ( int i = 0; i < count; ++i ) {
+					if ( blocks[ i ].offset == instruction.offset ) {
+						child = &blocks[ i ];
+						break;
+					}
+				}
+				if ( !presentation || child == NULL || child->parentBegin != block.begin || child->after != block.end ||
+					 !child->insertPresentation || !IsInsertedPresentation( script, *child, blocks, count ) ) {
 					return false;
 				}
-				presentation = true;
+				offset = child->after;
+				break;
+			}
+			case ID_SET: {
+				icarusMember_t field;
+				if ( !script.ReadMember( instruction, 0, field ) || field.Text( ) == NULL ) {
+					return false;
+				}
+				if ( AsciiEqual( field.Text( ), "set_viewtarget" ) || AsciiEqual( field.Text( ), "set_anim_upper" ) ) {
+					presentation = true;
+					break;
+				}
+				// A presentation callback can update an authored counter before
+				// it starts or joins its voice task.
+				char line[ 384 ];
+				if ( !FormatFloatVariable( script, instruction, line, false ) ) {
+					return false;
+				}
 				break;
 			}
 			default:
@@ -338,8 +353,7 @@ static bool MatchDoorContinuationTarget( const icarusView_t &script, int &offset
 static const scriptBlock_t *DoorContinuationChild( const scriptBlock_t *blocks, int count, int offset,
 												   const char *name ) {
 	for ( int i = 0; i < count; ++i ) {
-		if ( blocks[ i ].offset == offset && blocks[ i ].opcode == ICARUS_AFFECT &&
-			 AsciiEqual( blocks[ i ].name, name ) ) {
+		if ( blocks[ i ].offset == offset && blocks[ i ].opcode == ID_AFFECT && AsciiEqual( blocks[ i ].name, name ) ) {
 			return &blocks[ i ];
 		}
 	}
@@ -351,23 +365,22 @@ static bool IsInsertedDoorContinuation( const icarusView_t &script, const script
 	scriptBlock_t		presentation = block;
 	icarusInstruction_t instruction;
 	int					offset = block.begin;
-	while ( offset < block.end && script.ReadInstruction( offset, instruction ) &&
-			instruction.opcode != ICARUS_REMOVE ) {
+	while ( offset < block.end && script.ReadInstruction( offset, instruction ) && instruction.opcode != ID_REMOVE ) {
 		offset = instruction.nextOffset;
 	}
 	presentation.end = offset;
 	if ( !IsInsertedPresentation( script, presentation ) ||
-		 !MatchDoorContinuationTarget( script, offset, ICARUS_REMOVE, "finish_check" ) ||
-		 !MatchDoorContinuationTarget( script, offset, ICARUS_USE, "tower_door" ) ||
-		 !MatchDoorContinuationTarget( script, offset, ICARUS_USE, "spawn_tower_troops1" ) ) {
+		 !MatchDoorContinuationTarget( script, offset, ID_REMOVE, "finish_check" ) ||
+		 !MatchDoorContinuationTarget( script, offset, ID_USE, "tower_door" ) ||
+		 !MatchDoorContinuationTarget( script, offset, ID_USE, "spawn_tower_troops1" ) ) {
 		return false;
 	}
 	const scriptBlock_t *jan = DoorContinuationChild( blocks, count, offset, "jan" );
 	icarusMember_t		 delay;
 	if ( jan == NULL || !jan->insertPresentation || !IsInsertedActorRestore( script, *jan ) ||
 		 !script.ReadInstruction( jan->after, instruction ) || instruction.flags != 0 ||
-		 instruction.opcode != ICARUS_WAIT || instruction.memberCount != 1 ||
-		 !script.ReadMember( instruction, 0, delay ) || delay.type != 6 || ReadU32( delay.data ) != 0x447a0000u ) {
+		 instruction.opcode != ID_WAIT || instruction.memberCount != 1 || !script.ReadMember( instruction, 0, delay ) ||
+		 delay.type != TK_FLOAT || ReadU32( delay.data ) != 0x447a0000u ) {
 		return false;
 	}
 	const scriptBlock_t *trigger = DoorContinuationChild( blocks, count, instruction.nextOffset, "inactive_trig" );
@@ -375,7 +388,7 @@ static bool IsInsertedDoorContinuation( const icarusView_t &script, const script
 	icarusMember_t		 value;
 	return trigger != NULL && !trigger->insertLoopClear && !trigger->insertPresentation &&
 		   trigger->after == block.end && script.ReadInstruction( trigger->begin, instruction ) &&
-		   instruction.nextOffset == trigger->end && instruction.flags == 0 && instruction.opcode == ICARUS_SET &&
+		   instruction.nextOffset == trigger->end && instruction.flags == 0 && instruction.opcode == ID_SET &&
 		   instruction.memberCount == 2 && script.ReadMember( instruction, 0, field ) && field.Text( ) != NULL &&
 		   AsciiEqual( field.Text( ), "set_inactive" ) && script.ReadMember( instruction, 1, value ) &&
 		   value.Text( ) != NULL && AsciiEqual( value.Text( ), "false" );
@@ -397,7 +410,7 @@ static bool IsArmMoverDispatchTask( const icarusView_t &script, const scriptBloc
 		icarusMember_t		destination;
 		if ( child == NULL || child->parentBegin != task.begin || child->insertLoopClear || child->insertPresentation ||
 			 !script.ReadInstruction( child->begin, motion ) || motion.flags != 0 || motion.nextOffset != child->end ||
-			 motion.opcode != ( rotate ? ICARUS_ROTATE : ICARUS_MOVE ) ) {
+			 motion.opcode != ( rotate ? ID_ROTATE : ID_MOVE ) ) {
 			return false;
 		}
 		if ( !rotate && ( !script.ReadMember( motion, 1, destination ) || destination.Text( ) == NULL ||
@@ -416,12 +429,12 @@ static bool IsInsertedArmContinuation( const icarusView_t &script, const scriptB
 	scriptBlock_t		presentation = block;
 	icarusInstruction_t instruction;
 	int					offset = block.begin;
-	while ( offset < block.end && script.ReadInstruction( offset, instruction ) && instruction.opcode != ICARUS_USE ) {
+	while ( offset < block.end && script.ReadInstruction( offset, instruction ) && instruction.opcode != ID_USE ) {
 		offset = instruction.nextOffset;
 	}
 	presentation.end = offset;
 	return IsInsertedPresentation( script, presentation ) &&
-		   MatchDoorContinuationTarget( script, offset, ICARUS_USE, "trigger_extend" ) && offset == block.end;
+		   MatchDoorContinuationTarget( script, offset, ID_USE, "trigger_extend" ) && offset == block.end;
 }
 
 static bool IsInsertedWalkwayPlayerSafety( const icarusView_t &script, const scriptBlock_t &block ) {
@@ -435,7 +448,7 @@ static bool IsInsertedWalkwayPlayerSafety( const icarusView_t &script, const scr
 		icarusMember_t		field;
 		icarusMember_t		value;
 		if ( offset >= block.end || !script.ReadInstruction( offset, instruction ) || instruction.flags != 0 ||
-			 instruction.opcode != ICARUS_SET || instruction.memberCount != 2 ||
+			 instruction.opcode != ID_SET || instruction.memberCount != 2 ||
 			 !script.ReadMember( instruction, 0, field ) || field.Text( ) == NULL ||
 			 !AsciiEqual( field.Text( ), expected ) || !script.ReadMember( instruction, 1, value ) ||
 			 value.Text( ) == NULL || !AsciiEqual( value.Text( ), "true" ) ) {
@@ -448,7 +461,7 @@ static bool IsInsertedWalkwayPlayerSafety( const icarusView_t &script, const scr
 
 static bool ReadLiteralLoopCount( const icarusView_t &script, const icarusInstruction_t &instruction, int &count ) {
 	icarusMember_t member;
-	if ( instruction.memberCount != 1 || !script.ReadMember( instruction, 0, member ) || member.type != 6 ) {
+	if ( instruction.memberCount != 1 || !script.ReadMember( instruction, 0, member ) || member.type != TK_FLOAT ) {
 		return false;
 	}
 	const uint32_t bits = ReadU32( member.data );
@@ -471,16 +484,15 @@ static bool CollectScriptBlocks( const icarusView_t &script, scriptBlock_t ( &bl
 	icarusInstruction_t instruction;
 	while ( script.ReadInstruction( offset, instruction ) ) {
 		offset = instruction.nextOffset;
-		if ( instruction.opcode == ICARUS_SET ) {
+		if ( instruction.opcode == ID_SET ) {
 			icarusMember_t field;
 			if ( script.ReadMember( instruction, 0, field ) && field.Text( ) != NULL &&
 				 AsciiEqual( field.Text( ), "set_navgoal" ) ) {
 				hasNavGoal = true;
 			}
 		}
-		if ( instruction.opcode != ICARUS_AFFECT && instruction.opcode != ICARUS_TASK &&
-			 instruction.opcode != ICARUS_IF && instruction.opcode != ICARUS_ELSE &&
-			 instruction.opcode != ICARUS_LOOP && instruction.opcode != ICARUS_BLOCK_END ) {
+		if ( instruction.opcode != ID_AFFECT && instruction.opcode != ID_TASK && instruction.opcode != ID_IF &&
+			 instruction.opcode != ID_ELSE && instruction.opcode != ID_LOOP && instruction.opcode != ID_BLOCK_END ) {
 			continue;
 		}
 		result.offset = instruction.offset;
@@ -488,20 +500,20 @@ static bool CollectScriptBlocks( const icarusView_t &script, scriptBlock_t ( &bl
 		if ( instruction.flags != 0 ) {
 			return false;
 		}
-		if ( instruction.opcode != ICARUS_BLOCK_END ) {
+		if ( instruction.opcode != ID_BLOCK_END ) {
 			if ( depth == MAX_SCRIPT_DEPTH || count == MAX_SCRIPT_BLOCKS ) {
 				return false;
 			}
 			const int	parentBegin = depth == 0 ? icarusView_t::FIRST_INSTRUCTION : blocks[ stack[ depth - 1 ] ].begin;
 			const char *label		= NULL;
 			bool		insertLoopClear = false;
-			if ( instruction.opcode == ICARUS_ELSE ) {
-				if ( instruction.memberCount != 0 || lastClosed < 0 || blocks[ lastClosed ].opcode != ICARUS_IF ||
+			if ( instruction.opcode == ID_ELSE ) {
+				if ( instruction.memberCount != 0 || lastClosed < 0 || blocks[ lastClosed ].opcode != ID_IF ||
 					 blocks[ lastClosed ].parentBegin != parentBegin ||
 					 blocks[ lastClosed ].after != instruction.offset ) {
 					return false;
 				}
-			} else if ( instruction.opcode == ICARUS_LOOP ) {
+			} else if ( instruction.opcode == ID_LOOP ) {
 				int iterations;
 				if ( !ReadLiteralLoopCount( script, instruction, iterations ) ) {
 					return false;
@@ -509,15 +521,15 @@ static bool CollectScriptBlocks( const icarusView_t &script, scriptBlock_t ( &bl
 				bool affectOwner = false;
 				for ( int ancestor = 0; ancestor < depth; ++ancestor ) {
 					const uint32_t opcode = blocks[ stack[ ancestor ] ].opcode;
-					if ( opcode == ICARUS_TASK ) {
+					if ( opcode == ID_TASK ) {
 						return false;
 					}
-					affectOwner |= opcode == ICARUS_AFFECT;
+					affectOwner |= opcode == ID_AFFECT;
 				}
 				if ( iterations < 0 && !affectOwner && !( actorPatrol && depth == 0 ) ) {
 					return false;
 				}
-			} else if ( instruction.opcode != ICARUS_IF ) {
+			} else if ( instruction.opcode != ID_IF ) {
 				icarusMember_t name;
 				if ( !script.ReadMember( instruction, 0, name ) || !ScriptText( name.Text( ) ) ||
 					 name.Text( )[ 0 ] == '\0' ) {
@@ -525,29 +537,29 @@ static bool CollectScriptBlocks( const icarusView_t &script, scriptBlock_t ( &bl
 				}
 				label = name.Text( );
 				for ( int ancestor = 0; ancestor < depth; ++ancestor ) {
-					if ( blocks[ stack[ ancestor ] ].opcode == ICARUS_TASK &&
-						 !( ancestor == depth - 1 && instruction.opcode == ICARUS_AFFECT ) ) {
+					if ( blocks[ stack[ ancestor ] ].opcode == ID_TASK &&
+						 !( ancestor == depth - 1 && instruction.opcode == ID_AFFECT ) ) {
 						return false;
 					}
 				}
-				if ( instruction.opcode == ICARUS_AFFECT ) {
+				if ( instruction.opcode == ID_AFFECT ) {
 					icarusMember_t mode;
 					if ( instruction.memberCount != 2 || !script.ReadMember( instruction, 1, mode ) ||
-						 mode.type != 6 ) {
+						 mode.type != TK_FLOAT ) {
 						return false;
 					}
 					const uint32_t value = ReadU32( mode.data );
-					insertLoopClear		 = value == 0x425c0000u;	  // ICARUS TYPE_INSERT (55).
-					if ( !insertLoopClear && value != 0x42600000u ) { // ICARUS TYPE_FLUSH (56).
+					insertLoopClear		 = value == EncodedIdentifier( TYPE_INSERT );
+					if ( !insertLoopClear && value != EncodedIdentifier( TYPE_FLUSH ) ) {
 						return false;
 					}
 				} else if ( instruction.memberCount != 1 ) {
 					return false;
 				}
 			}
-			if ( instruction.opcode == ICARUS_TASK ) {
+			if ( instruction.opcode == ID_TASK ) {
 				for ( int i = 0; i < count; ++i ) {
-					if ( blocks[ i ].opcode == ICARUS_TASK && blocks[ i ].parentBegin == parentBegin &&
+					if ( blocks[ i ].opcode == ID_TASK && blocks[ i ].parentBegin == parentBegin &&
 						 strcmp( blocks[ i ].name, label ) == 0 ) {
 						return false;
 					}
@@ -564,10 +576,10 @@ static bool CollectScriptBlocks( const icarusView_t &script, scriptBlock_t ( &bl
 			scriptBlock_t &block = blocks[ lastClosed ];
 			block.end			 = instruction.offset;
 			block.after			 = offset;
-			if ( block.opcode == ICARUS_TASK ) {
+			if ( block.opcode == ID_TASK ) {
 				for ( int index = lastClosed + 1; index < count; ++index ) {
 					const scriptBlock_t &child = blocks[ index ];
-					if ( child.opcode == ICARUS_AFFECT && child.parentBegin == block.begin &&
+					if ( child.opcode == ID_AFFECT && child.parentBegin == block.begin &&
 						 !IsArmMoverDispatchTask( script, block, blocks, count ) ) {
 						result.offset = child.offset;
 						result.opcode = child.opcode;
@@ -580,7 +592,7 @@ static bool CollectScriptBlocks( const icarusView_t &script, scriptBlock_t ( &bl
 				const scriptBlock_t *outerOwner = NULL;
 				for ( int ancestor = depth - 1; ancestor >= 0; --ancestor ) {
 					const scriptBlock_t &parent = blocks[ stack[ ancestor ] ];
-					if ( parent.opcode == ICARUS_AFFECT ) {
+					if ( parent.opcode == ID_AFFECT ) {
 						if ( owner != NULL ) {
 							outerOwner = &parent;
 							break;
@@ -599,7 +611,7 @@ static bool CollectScriptBlocks( const icarusView_t &script, scriptBlock_t ( &bl
 				const bool armContinuation	= depth == 0 && IsInsertedArmContinuation( script, block );
 				const bool walkwaySafety	= depth == 0 && IsInsertedWalkwayPlayerSafety( script, block );
 				if ( janRestore || doorContinuation || armContinuation || walkwaySafety ||
-					 IsInsertedPresentation( script, block ) ) {
+					 IsInsertedPresentation( script, block, blocks, count ) ) {
 					block.insertPresentation = true;
 				} else {
 					result.offset = block.offset;
@@ -636,7 +648,7 @@ static bool FormatLiteralMoverZOffset( const icarusView_t &script, const icarusI
 									   const char *field, char ( &line )[ 384 ], bool taskBody ) {
 	icarusMember_t member;
 	if ( field == NULL || !AsciiEqual( field, "set_z_offset" ) || instruction.memberCount != 2 ||
-		 !script.ReadMember( instruction, 1, member ) || member.type != 6 || member.length != 4 ) {
+		 !script.ReadMember( instruction, 1, member ) || member.type != TK_FLOAT || member.length != 4 ) {
 		return false;
 	}
 	const uint32_t bits = ReadU32( member.data );
@@ -668,9 +680,9 @@ static int ReadSourceWaitParm( const icarusView_t &script, const icarusInstructi
 	icarusMember_t type;
 	icarusMember_t parameter;
 	if ( instruction.flags != 0 || instruction.memberCount != 3 || !script.ReadMember( instruction, 0, getToken ) ||
-		 getToken.type != 36 || getToken.length != 4 || ReadU32( getToken.data ) != 0x42100000u ||
-		 !script.ReadMember( instruction, 1, type ) || type.type != 6 || type.length != 4 ||
-		 ReadU32( type.data ) != 0x40c00000u || !script.ReadMember( instruction, 2, parameter ) ) {
+		 getToken.type != ID_GET || getToken.length != 4 || ReadU32( getToken.data ) != EncodedIdentifier( ID_GET ) ||
+		 !script.ReadMember( instruction, 1, type ) || type.type != TK_FLOAT || type.length != 4 ||
+		 ReadU32( type.data ) != EncodedIdentifier( TK_FLOAT ) || !script.ReadMember( instruction, 2, parameter ) ) {
 		return 0;
 	}
 	return SourceParameterSlot( parameter.Text( ) );
@@ -684,10 +696,10 @@ static bool FormatSourceParmSet( const icarusView_t &script, const icarusInstruc
 	icarusMember_t getToken;
 	icarusMember_t type;
 	icarusMember_t parameter;
-	if ( !script.ReadMember( instruction, 1, getToken ) || getToken.type != 36 || getToken.length != 4 ||
-		 ReadU32( getToken.data ) != 0x42100000u || !script.ReadMember( instruction, 2, type ) || type.type != 6 ||
-		 type.length != 4 || ReadU32( type.data ) != 0x40c00000u || !script.ReadMember( instruction, 3, parameter ) ||
-		 parameter.Text( ) == NULL ) {
+	if ( !script.ReadMember( instruction, 1, getToken ) || getToken.type != ID_GET || getToken.length != 4 ||
+		 ReadU32( getToken.data ) != EncodedIdentifier( ID_GET ) || !script.ReadMember( instruction, 2, type ) ||
+		 type.type != TK_FLOAT || type.length != 4 || ReadU32( type.data ) != EncodedIdentifier( TK_FLOAT ) ||
+		 !script.ReadMember( instruction, 3, parameter ) || parameter.Text( ) == NULL ) {
 		return false;
 	}
 	int				  slot	  = 0;
@@ -777,13 +789,14 @@ static bool FormatFloatVariable( const icarusView_t &script, const icarusInstruc
 	icarusMember_t operand;
 	int			   operation;
 	float		   value = 0.0f;
-	if ( instruction.opcode == ICARUS_DECLARE ) {
-		if ( instruction.memberCount != 2 || !script.ReadMember( instruction, 0, operand ) || operand.type != 6 ||
-			 ReadU32( operand.data ) != 0x40c00000u || !script.ReadMember( instruction, 1, name ) ) {
+	if ( instruction.opcode == ID_DECLARE ) {
+		if ( instruction.memberCount != 2 || !script.ReadMember( instruction, 0, operand ) ||
+			 operand.type != TK_FLOAT || ReadU32( operand.data ) != EncodedIdentifier( TK_FLOAT ) ||
+			 !script.ReadMember( instruction, 1, name ) ) {
 			return false;
 		}
 		operation = 0;
-	} else if ( instruction.opcode == ICARUS_FREE ) {
+	} else if ( instruction.opcode == ID_FREE ) {
 		if ( instruction.memberCount != 1 || !script.ReadMember( instruction, 0, name ) ) {
 			return false;
 		}
@@ -805,7 +818,7 @@ static bool FormatFloatVariable( const icarusView_t &script, const icarusInstruc
 		return false;
 	}
 	const char *nameText = name.Text( );
-	if ( instruction.opcode == ICARUS_SET && ( nameText[ 0 ] == 's' || nameText[ 0 ] == 'S' ) &&
+	if ( instruction.opcode == ID_SET && ( nameText[ 0 ] == 's' || nameText[ 0 ] == 'S' ) &&
 		 ( nameText[ 1 ] == 'e' || nameText[ 1 ] == 'E' ) && ( nameText[ 2 ] == 't' || nameText[ 2 ] == 'T' ) &&
 		 nameText[ 3 ] == '_' ) {
 		return false;
@@ -828,7 +841,7 @@ static bool FormatTriggerInactive( const icarusView_t &script, const icarusInstr
 	}
 	for ( int i = count - 1; i >= 0; --i ) {
 		const scriptBlock_t &block = blocks[ i ];
-		if ( block.opcode != ICARUS_AFFECT || instruction.offset < block.begin || instruction.offset >= block.end ) {
+		if ( block.opcode != ID_AFFECT || instruction.offset < block.begin || instruction.offset >= block.end ) {
 			continue;
 		}
 		icarusMember_t value;
@@ -887,7 +900,7 @@ static bool FormatActorSet( const icarusView_t &script, const icarusInstruction_
 			}
 		}
 	} else if ( AsciiEqual( field, "set_dyaw" ) ) {
-		if ( operand.type != 6 ) {
+		if ( operand.type != TK_FLOAT ) {
 			return false;
 		}
 		const uint32_t bits = ReadU32( operand.data );
@@ -900,7 +913,7 @@ static bool FormatActorSet( const icarusView_t &script, const icarusInstruction_
 				AsciiEqual( field, "set_force_speed_level" ) || AsciiEqual( field, "set_force_heal_level" ) ||
 				AsciiEqual( field, "set_force_grip_level" ) || AsciiEqual( field, "set_force_mindtrick_level" ) ||
 				AsciiEqual( field, "set_force_lightning_level" ) ) {
-		if ( operand.type == 6 ) {
+		if ( operand.type == TK_FLOAT ) {
 			const uint32_t bits = ReadU32( operand.data );
 			memcpy( &value, &bits, sizeof( value ) );
 		} else {
@@ -915,7 +928,7 @@ static bool FormatActorSet( const icarusView_t &script, const icarusInstruction_
 			return false;
 		}
 	} else if ( width ) {
-		if ( operand.type != 6 || operand.length != 4 ) {
+		if ( operand.type != TK_FLOAT || operand.length != 4 ) {
 			return false;
 		}
 		const uint32_t bits = ReadU32( operand.data );
@@ -942,7 +955,7 @@ static bool FormatActorSet( const icarusView_t &script, const icarusInstruction_
 		value = float( speed );
 	} else if ( health || aim || armor || moveSpeed || AsciiEqual( field, "set_visrange" ) ||
 				AsciiEqual( field, "set_earshot" ) || AsciiEqual( field, "set_followdist" ) ) {
-		if ( operand.type != 6 ) {
+		if ( operand.type != TK_FLOAT ) {
 			return false;
 		}
 		const uint32_t bits = ReadU32( operand.data );
@@ -1025,7 +1038,7 @@ static bool FormatActorSet( const icarusView_t &script, const icarusInstruction_
 
 static const char *CameraTag( const icarusView_t &script, const icarusInstruction_t &instruction, bool pan,
 							  double &seconds ) {
-	if ( instruction.opcode != ICARUS_CAMERA || instruction.flags != 0 || instruction.memberCount != ( pan ? 9 : 5 ) ) {
+	if ( instruction.opcode != ID_CAMERA || instruction.flags != 0 || instruction.memberCount != ( pan ? 9 : 5 ) ) {
 		return NULL;
 	}
 	icarusMember_t tag;
@@ -1034,15 +1047,24 @@ static const char *CameraTag( const icarusView_t &script, const icarusInstructio
 	}
 
 	// Literal camera opcode, TAG token, lookup kind, and shortest-path PAN direction.
-	const uint32_t	panFields[]	 = { 0x42640000u, 0x42440000u, 0, 0x42540000u, 0x41600000u, 0, 0, 0, 0 };
-	const uint32_t	moveFields[] = { 0x426c0000u, 0x42440000u, 0, 0x42580000u, 0 };
+	const uint32_t	panFields[]	 = { EncodedIdentifier( TYPE_PAN ),
+									 EncodedIdentifier( ID_TAG ),
+									 0,
+									 EncodedIdentifier( TYPE_ANGLES ),
+									 EncodedIdentifier( TK_VECTOR ),
+									 0,
+									 0,
+									 0,
+									 0 };
+	const uint32_t	moveFields[] = { EncodedIdentifier( TYPE_MOVE ), EncodedIdentifier( ID_TAG ), 0,
+									 EncodedIdentifier( TYPE_ORIGIN ), 0 };
 	const uint32_t *fields		 = pan ? panFields : moveFields;
 	for ( int i = 0; i < instruction.memberCount - 1; ++i ) {
 		if ( i == 2 ) {
 			continue;
 		}
 		icarusMember_t member;
-		const int	   expectedType = i == 1 ? 49 : ( pan && i == 4 ? 14 : 6 );
+		const uint32_t expectedType = i == 1 ? uint32_t( ID_TAG ) : ( pan && i == 4 ? TK_VECTOR : TK_FLOAT );
 		if ( !script.ReadMember( instruction, i, member ) || member.type != expectedType || member.length != 4 ||
 			 ReadU32( member.data ) != fields[ i ] ) {
 			return NULL;
@@ -1059,8 +1081,8 @@ static const char *InstantCameraTag( const icarusView_t &script, const icarusIns
 
 static uint32_t CameraCommand( const icarusView_t &script, const icarusInstruction_t &instruction ) {
 	icarusMember_t command;
-	return instruction.opcode == ICARUS_CAMERA && instruction.flags == 0 &&
-				   script.ReadMember( instruction, 0, command ) && command.type == 6 && command.length == 4
+	return instruction.opcode == ID_CAMERA && instruction.flags == 0 && script.ReadMember( instruction, 0, command ) &&
+				   command.type == TK_FLOAT && command.length == 4
 			   ? ReadU32( command.data )
 			   : 0;
 }
@@ -1068,7 +1090,7 @@ static uint32_t CameraCommand( const icarusView_t &script, const icarusInstructi
 static bool ReadCameraZoom( const icarusView_t &script, const icarusInstruction_t &instruction, float &angle,
 							double &seconds ) {
 	icarusMember_t fov;
-	if ( instruction.memberCount != 3 || !script.ReadMember( instruction, 1, fov ) || fov.type != 6 ||
+	if ( instruction.memberCount != 3 || !script.ReadMember( instruction, 1, fov ) || fov.type != TK_FLOAT ||
 		 fov.length != 4 || !WaitSeconds( script, instruction, 2, seconds ) ) {
 		return false;
 	}
@@ -1080,12 +1102,12 @@ static bool ReadCameraZoom( const icarusView_t &script, const icarusInstruction_
 static bool FormatCamera( const icarusView_t &script, const icarusInstruction_t &instruction, char ( &line )[ 384 ],
 						  bool taskBody ) {
 	const uint32_t kind = CameraCommand( script, instruction );
-	if ( kind == 0x427c0000u && instruction.memberCount == 1 ) { // Raven camera disable (63).
+	if ( kind == EncodedIdentifier( TYPE_DISABLE ) && instruction.memberCount == 1 ) {
 		idStr::snPrintf( line, sizeof( line ), "\tsys.firstPerson();\n" );
 		return true;
 	}
-	if ( kind == 0x426c0000u || kind == 0x42640000u ) { // Raven MOVE (59) or PAN (57).
-		const bool	pan = kind == 0x42640000u;
+	if ( kind == EncodedIdentifier( TYPE_MOVE ) || kind == EncodedIdentifier( TYPE_PAN ) ) {
+		const bool	pan = kind == EncodedIdentifier( TYPE_PAN );
 		double		seconds;
 		const char *tag = CameraTag( script, instruction, pan, seconds );
 		if ( tag == NULL || ( seconds > 0.0 && seconds < 0.001 ) ) {
@@ -1097,14 +1119,14 @@ static bool FormatCamera( const icarusView_t &script, const icarusInstruction_t 
 						 taskBody ? " 0" : "" );
 		return true;
 	}
-	if ( kind == 0x42880000u || kind == 0x42840000u ) { // Raven FOLLOW (68) or TRACK (66).
+	if ( kind == EncodedIdentifier( TYPE_FOLLOW ) || kind == EncodedIdentifier( TYPE_TRACK ) ) {
 		icarusMember_t group;
 		icarusMember_t authoredSpeed;
 		icarusMember_t authoredLerp;
 		if ( instruction.memberCount != 4 || !script.ReadMember( instruction, 1, group ) ||
 			 !ScriptText( group.Text( ) ) || group.Text( )[ 0 ] == '\0' ||
-			 !script.ReadMember( instruction, 2, authoredSpeed ) || authoredSpeed.type != 6 ||
-			 !script.ReadMember( instruction, 3, authoredLerp ) || authoredLerp.type != 6 ) {
+			 !script.ReadMember( instruction, 2, authoredSpeed ) || authoredSpeed.type != TK_FLOAT ||
+			 !script.ReadMember( instruction, 3, authoredLerp ) || authoredLerp.type != TK_FLOAT ) {
 			return false;
 		}
 		const uint32_t speedBits = ReadU32( authoredSpeed.data );
@@ -1116,16 +1138,16 @@ static bool FormatCamera( const icarusView_t &script, const icarusInstruction_t 
 		}
 		const int milliSpeed = int( speed * 1000.0f + 0.5f );
 		idStr::snPrintf( line, sizeof( line ), "\tif ( !sys.%s( \"%s\", %d.%03d, %d ) ) { return%s; }\n",
-						 kind == 0x42880000u ? "jkxCameraFollow" : "jkxCameraTrack", group.Text( ), milliSpeed / 1000,
-						 milliSpeed % 1000, lerpBits == 0 ? 0 : 1, taskBody ? " 0" : "" );
+						 kind == EncodedIdentifier( TYPE_FOLLOW ) ? "jkxCameraFollow" : "jkxCameraTrack", group.Text( ),
+						 milliSpeed / 1000, milliSpeed % 1000, lerpBits == 0 ? 0 : 1, taskBody ? " 0" : "" );
 		return true;
 	}
-	if ( kind == 0x42800000u ) { // Raven camera shake (64).
+	if ( kind == EncodedIdentifier( TYPE_SHAKE ) ) {
 		icarusMember_t amplitude;
 		icarusMember_t duration;
-		if ( instruction.memberCount != 3 || !script.ReadMember( instruction, 1, amplitude ) || amplitude.type != 6 ||
-			 amplitude.length != 4 || !script.ReadMember( instruction, 2, duration ) || duration.type != 6 ||
-			 duration.length != 4 ) {
+		if ( instruction.memberCount != 3 || !script.ReadMember( instruction, 1, amplitude ) ||
+			 amplitude.type != TK_FLOAT || amplitude.length != 4 || !script.ReadMember( instruction, 2, duration ) ||
+			 duration.type != TK_FLOAT || duration.length != 4 ) {
 			return false;
 		}
 		const uint32_t strengthBits = ReadU32( amplitude.data );
@@ -1142,7 +1164,7 @@ static bool FormatCamera( const icarusView_t &script, const icarusInstruction_t 
 						 milliStrength / 1000, milliStrength % 1000, int( milliseconds ), taskBody ? " 0" : "" );
 		return true;
 	}
-	if ( kind == 0x42680000u ) { // Raven camera zoom (58).
+	if ( kind == EncodedIdentifier( TYPE_ZOOM ) ) {
 		float  angle;
 		double seconds;
 		if ( !ReadCameraZoom( script, instruction, angle, seconds ) ) {
@@ -1155,7 +1177,7 @@ static bool FormatCamera( const icarusView_t &script, const icarusInstruction_t 
 						 taskBody ? " 0" : "" );
 		return true;
 	}
-	if ( kind != 0x42700000u || instruction.memberCount != 12 ) { // Raven camera fade (60).
+	if ( kind != EncodedIdentifier( TYPE_FADE ) || instruction.memberCount != 12 ) {
 		return false;
 	}
 
@@ -1167,14 +1189,14 @@ static bool FormatCamera( const icarusView_t &script, const icarusInstruction_t 
 		}
 		const uint32_t bits = ReadU32( member.data );
 		if ( i == 0 || i == 5 ) {
-			if ( member.type != 14 || bits != 0x41600000u ) { // Literal vector marker.
+			if ( member.type != TK_VECTOR || bits != EncodedIdentifier( TK_VECTOR ) ) { // Literal vector marker.
 				return false;
 			}
 			continue;
 		}
 		float value;
 		memcpy( &value, &bits, sizeof( value ) );
-		if ( member.type != 6 || !( value >= 0.0f && value <= 1.0f ) ) {
+		if ( member.type != TK_FLOAT || !( value >= 0.0f && value <= 1.0f ) ) {
 			return false;
 		}
 		colors[ i < 5 ? i - 1 : i - 2 ] = value;
@@ -1218,17 +1240,17 @@ static const char *ReadInstantCameraBegin( const icarusView_t &script, int offse
 static const char *ReadCameraBegin( const icarusView_t &script, int offset, int end, icarusInstruction_t &fade,
 									float &angle, int &after ) {
 	icarusInstruction_t setup[ 3 ];
-	if ( offset >= end || !script.ReadInstruction( offset, fade ) || CameraCommand( script, fade ) != 0x42700000u ||
-		 fade.nextOffset >= end || !script.ReadInstruction( fade.nextOffset, setup[ 0 ] ) ||
-		 setup[ 0 ].nextOffset >= end || !script.ReadInstruction( setup[ 0 ].nextOffset, setup[ 1 ] ) ||
-		 setup[ 1 ].nextOffset > end ) {
+	if ( offset >= end || !script.ReadInstruction( offset, fade ) ||
+		 CameraCommand( script, fade ) != EncodedIdentifier( TYPE_FADE ) || fade.nextOffset >= end ||
+		 !script.ReadInstruction( fade.nextOffset, setup[ 0 ] ) || setup[ 0 ].nextOffset >= end ||
+		 !script.ReadInstruction( setup[ 0 ].nextOffset, setup[ 1 ] ) || setup[ 1 ].nextOffset > end ) {
 		return NULL;
 	}
 	// Cinematic2 applies instant ZOOM after MOVE/PAN. Cinematic1/3 do so before.
-	const bool zoomFirst = CameraCommand( script, setup[ 0 ] ) == 0x42680000u;
+	const bool zoomFirst = CameraCommand( script, setup[ 0 ] ) == EncodedIdentifier( TYPE_ZOOM );
 	const bool haveThird = setup[ 1 ].nextOffset < end && script.ReadInstruction( setup[ 1 ].nextOffset, setup[ 2 ] ) &&
 						   setup[ 2 ].nextOffset <= end;
-	if ( !zoomFirst && ( !haveThird || CameraCommand( script, setup[ 2 ] ) != 0x42680000u ) ) {
+	if ( !zoomFirst && ( !haveThird || CameraCommand( script, setup[ 2 ] ) != EncodedIdentifier( TYPE_ZOOM ) ) ) {
 		// The perimeter gun cut retains Raven's default lens after the initial fade.
 		angle = 90.0f;
 		return ReadInstantCameraBegin( script, fade.nextOffset, end, after );
@@ -1240,8 +1262,8 @@ static const char *ReadCameraBegin( const icarusView_t &script, int offset, int 
 	const icarusInstruction_t &first	 = setup[ zoomFirst ? 1 : 0 ];
 	const icarusInstruction_t &second	 = setup[ zoomFirst ? 2 : 1 ];
 	double					   seconds;
-	if ( CameraCommand( script, zoom ) != 0x42680000u || !ReadCameraZoom( script, zoom, angle, seconds ) ||
-		 seconds != 0.0 ) {
+	if ( CameraCommand( script, zoom ) != EncodedIdentifier( TYPE_ZOOM ) ||
+		 !ReadCameraZoom( script, zoom, angle, seconds ) || seconds != 0.0 ) {
 		return NULL;
 	}
 	const char *tag		  = InstantCameraTag( script, first, false );
@@ -1261,18 +1283,18 @@ static bool IsIndefiniteAnimationHold( const icarusView_t &script, const icarusI
 									   bool upperOnly = false ) {
 	icarusMember_t field;
 	icarusMember_t duration;
-	return instruction.opcode == ICARUS_SET && instruction.flags == 0 && instruction.memberCount == 2 &&
+	return instruction.opcode == ID_SET && instruction.flags == 0 && instruction.memberCount == 2 &&
 		   script.ReadMember( instruction, 0, field ) && field.Text( ) != NULL &&
 		   AsciiEqual( field.Text( ), upperOnly ? "set_anim_holdtime_upper" : "set_anim_holdtime_both" ) &&
 		   script.ReadMember( instruction, 1, duration ) &&
 		   ( ( duration.Text( ) != NULL && strcmp( duration.Text( ), "-1" ) == 0 ) ||
-			 ( duration.type == 6 && ReadU32( duration.data ) == 0xbf800000u ) );
+			 ( duration.type == TK_FLOAT && ReadU32( duration.data ) == 0xbf800000u ) );
 }
 
 static const char *BodyClip( const icarusView_t &script, const icarusInstruction_t &instruction, bool upperOnly ) {
 	icarusMember_t field;
 	icarusMember_t clip;
-	if ( instruction.opcode != ICARUS_SET || instruction.flags != 0 || instruction.memberCount != 2 ||
+	if ( instruction.opcode != ID_SET || instruction.flags != 0 || instruction.memberCount != 2 ||
 		 !script.ReadMember( instruction, 0, field ) || field.Text( ) == NULL ||
 		 !AsciiEqual( field.Text( ), upperOnly ? "set_anim_upper" : "set_anim_both" ) ||
 		 !script.ReadMember( instruction, 1, clip ) || !ScriptText( clip.Text( ) ) || clip.Text( )[ 0 ] == '\0' ) {
@@ -1288,9 +1310,9 @@ static bool FormatTimedBodyAnimation( const icarusView_t &script, const icarusIn
 	icarusMember_t		field;
 	double				seconds;
 	if ( clip == NULL || offset >= end || !script.ReadInstruction( offset, hold ) || hold.nextOffset > end ||
-		 hold.opcode != ICARUS_SET || hold.flags != 0 || hold.memberCount != 2 ||
-		 !script.ReadMember( hold, 0, field ) || field.Text( ) == NULL ||
-		 !AsciiEqual( field.Text( ), "set_anim_holdtime_both" ) || !WaitSeconds( script, hold, 1, seconds ) ) {
+		 hold.opcode != ID_SET || hold.flags != 0 || hold.memberCount != 2 || !script.ReadMember( hold, 0, field ) ||
+		 field.Text( ) == NULL || !AsciiEqual( field.Text( ), "set_anim_holdtime_both" ) ||
+		 !WaitSeconds( script, hold, 1, seconds ) ) {
 		return false;
 	}
 	const int milliseconds = int( seconds * 1000.0 + 0.5 );
@@ -1438,10 +1460,11 @@ static bool FormatTaggedOrigin( const icarusView_t &script, const icarusInstruct
 	icarusMember_t name;
 	icarusMember_t position;
 	if ( field == NULL || !AsciiEqual( field, "set_origin" ) || instruction.memberCount != 4 ||
-		 !script.ReadMember( instruction, 1, tag ) || tag.type != 49 || tag.length != 4 ||
-		 ReadU32( tag.data ) != 0x42440000u || !script.ReadMember( instruction, 2, name ) ||
+		 !script.ReadMember( instruction, 1, tag ) || tag.type != ID_TAG || tag.length != 4 ||
+		 ReadU32( tag.data ) != EncodedIdentifier( ID_TAG ) || !script.ReadMember( instruction, 2, name ) ||
 		 !ScriptText( name.Text( ) ) || name.Text( )[ 0 ] == '\0' || !script.ReadMember( instruction, 3, position ) ||
-		 position.type != 6 || position.length != 4 || ReadU32( position.data ) != 0x42580000u ) {
+		 position.type != TK_FLOAT || position.length != 4 ||
+		 ReadU32( position.data ) != EncodedIdentifier( TYPE_ORIGIN ) ) {
 		return false;
 	}
 	idStr::snPrintf( line, sizeof( line ), "\tif ( !jkxIcarusSetTaggedOrigin( owner, \"%s\" ) ) { return%s; }\n",
@@ -1511,7 +1534,7 @@ static bool FormatCinematicHandProp( const icarusView_t &script, const icarusIns
 	const scriptBlock_t *receiver = NULL;
 	for ( int i = 0; i < count; ++i ) {
 		const scriptBlock_t &block = blocks[ i ];
-		if ( block.opcode == ICARUS_AFFECT && instruction.offset >= block.begin && instruction.offset < block.end &&
+		if ( block.opcode == ID_AFFECT && instruction.offset >= block.begin && instruction.offset < block.end &&
 			 ( receiver == NULL || block.begin > receiver->begin ) ) {
 			receiver = &block;
 		}
@@ -1552,7 +1575,7 @@ static bool FormatCrystalProperty( const icarusView_t &script, const icarusInstr
 	const scriptBlock_t *receiver = NULL;
 	for ( int i = 0; i < count; ++i ) {
 		const scriptBlock_t &block = blocks[ i ];
-		if ( block.opcode == ICARUS_AFFECT && instruction.offset >= block.begin && instruction.offset < block.end &&
+		if ( block.opcode == ID_AFFECT && instruction.offset >= block.begin && instruction.offset < block.end &&
 			 ( receiver == NULL || block.begin > receiver->begin ) ) {
 			receiver = &block;
 		}
@@ -1568,7 +1591,7 @@ static bool FormatCrystalProperty( const icarusView_t &script, const icarusInstr
 	if ( !script.ReadMember( instruction, 1, operand ) ) {
 		return false;
 	}
-	if ( moving && AsciiEqual( field, "set_scale" ) && operand.type == 6 && operand.length == 4 &&
+	if ( moving && AsciiEqual( field, "set_scale" ) && operand.type == TK_FLOAT && operand.length == 4 &&
 		 ReadU32( operand.data ) == 0x3e800000u ) {
 		idStr::snPrintf( line, sizeof( line ), "\tif ( !owner.jkxCrystalProperty( 0, 0.250 ) ) { return%s; }\n",
 						 taskBody ? " 0" : "" );
@@ -1607,7 +1630,7 @@ static bool FormatBrushSet( const icarusView_t &script, const icarusInstruction_
 		}
 		value = AsciiEqual( text, "true" ) ? 1 : 0;
 	} else {
-		if ( operand.type != 6 ) {
+		if ( operand.type != TK_FLOAT ) {
 			return false;
 		}
 		const uint32_t bits = ReadU32( operand.data );
@@ -1632,15 +1655,15 @@ static bool FormatLiteralRotation( const icarusView_t &script, const icarusInstr
 								   char ( &line )[ 384 ], bool							  taskBody ) {
 	icarusMember_t marker;
 	double		   seconds;
-	if ( instruction.memberCount != 5 || !script.ReadMember( instruction, 0, marker ) || marker.type != 14 ||
-		 marker.length != 4 || ReadU32( marker.data ) != 0x41600000u ||
+	if ( instruction.memberCount != 5 || !script.ReadMember( instruction, 0, marker ) || marker.type != TK_VECTOR ||
+		 marker.length != 4 || ReadU32( marker.data ) != EncodedIdentifier( TK_VECTOR ) ||
 		 !WaitSeconds( script, instruction, 4, seconds ) ) {
 		return false;
 	}
 	int milliDegrees[ 3 ];
 	for ( int axis = 0; axis < 3; ++axis ) {
 		icarusMember_t angle;
-		if ( !script.ReadMember( instruction, axis + 1, angle ) || angle.type != 6 || angle.length != 4 ) {
+		if ( !script.ReadMember( instruction, axis + 1, angle ) || angle.type != TK_FLOAT || angle.length != 4 ) {
 			return false;
 		}
 		const uint32_t bits = ReadU32( angle.data );
@@ -1660,13 +1683,13 @@ static bool FormatLiteralRotation( const icarusView_t &script, const icarusInstr
 
 static bool ReadZeroMoveAngles( const icarusView_t &script, const icarusInstruction_t &instruction ) {
 	icarusMember_t marker;
-	if ( instruction.memberCount != 8 || !script.ReadMember( instruction, 3, marker ) || marker.type != 14 ||
-		 marker.length != 4 || ReadU32( marker.data ) != 0x41600000u ) {
+	if ( instruction.memberCount != 8 || !script.ReadMember( instruction, 3, marker ) || marker.type != TK_VECTOR ||
+		 marker.length != 4 || ReadU32( marker.data ) != EncodedIdentifier( TK_VECTOR ) ) {
 		return false;
 	}
 	for ( int index = 4; index < 7; ++index ) {
 		icarusMember_t angle;
-		if ( !script.ReadMember( instruction, index, angle ) || angle.type != 6 || angle.length != 4 ||
+		if ( !script.ReadMember( instruction, index, angle ) || angle.type != TK_FLOAT || angle.length != 4 ||
 			 ( ReadU32( angle.data ) & 0x7fffffffu ) != 0 ) {
 			return false;
 		}
@@ -1678,10 +1701,11 @@ static int ReadMoveTagParameter( const icarusView_t &script, const icarusInstruc
 	icarusMember_t getToken;
 	icarusMember_t stringToken;
 	icarusMember_t parameter;
-	if ( instruction.memberCount != 6 || !script.ReadMember( instruction, 1, getToken ) || getToken.type != 36 ||
-		 getToken.length != 4 || ReadU32( getToken.data ) != 0x42100000u ||
-		 !script.ReadMember( instruction, 2, stringToken ) || stringToken.type != 6 ||
-		 ReadU32( stringToken.data ) != 0x40800000u || !script.ReadMember( instruction, 3, parameter ) ) {
+	if ( instruction.memberCount != 6 || !script.ReadMember( instruction, 1, getToken ) || getToken.type != ID_GET ||
+		 getToken.length != 4 || ReadU32( getToken.data ) != EncodedIdentifier( ID_GET ) ||
+		 !script.ReadMember( instruction, 2, stringToken ) || stringToken.type != TK_FLOAT ||
+		 ReadU32( stringToken.data ) != EncodedIdentifier( TK_STRING ) ||
+		 !script.ReadMember( instruction, 3, parameter ) ) {
 		return 0;
 	}
 	return SourceParameterSlot( parameter.Text( ) );
@@ -1726,7 +1750,7 @@ static bool HasMusicStateCondition( const icarusView_t &script ) {
 	icarusInstruction_t instruction;
 	while ( script.ReadInstruction( offset, instruction ) ) {
 		icarusMember_t field;
-		if ( instruction.opcode == ICARUS_IF && instruction.memberCount == 5 &&
+		if ( instruction.opcode == ID_IF && instruction.memberCount == 5 &&
 			 script.ReadMember( instruction, 2, field ) && field.Text( ) != NULL &&
 			 AsciiEqual( field.Text( ), "set_music_state" ) ) {
 			return true;
@@ -1747,9 +1771,10 @@ static bool FormatCondition( const icarusView_t &script, const icarusInstruction
 			return false;
 		}
 	}
-	if ( args[ 0 ].type == 37 ) {
-		if ( args[ 0 ].length != 4 || args[ 1 ].type != 6 || args[ 2 ].type != 6 || args[ 4 ].type != 6 ||
-			 args[ 3 ].type < 15 || args[ 3 ].type > 18 || args[ 3 ].length != 4 || ReadU32( args[ 3 ].data ) != 0 ) {
+	if ( args[ 0 ].type == ID_RANDOM ) {
+		if ( args[ 0 ].length != 4 || args[ 1 ].type != TK_FLOAT || args[ 2 ].type != TK_FLOAT ||
+			 args[ 4 ].type != TK_FLOAT || args[ 3 ].type < TK_GREATER_THAN || args[ 3 ].type > TK_NOT ||
+			 args[ 3 ].length != 4 || ReadU32( args[ 3 ].data ) != 0 ) {
 			return false;
 		}
 		float	  values[ 3 ];
@@ -1766,8 +1791,8 @@ static bool FormatCondition( const icarusView_t &script, const icarusInstruction
 		}
 		const char *const comparisons[] = { ">", "<", "==", "!=" };
 		idStr::snPrintf( line, sizeof( line ), "\tif ( ( %.9g + sys.random( %.9g ) ) %s %.9g ) {\n",
-						 double( values[ 0 ] ), double( values[ 1 ] ) - values[ 0 ], comparisons[ args[ 3 ].type - 15 ],
-						 double( values[ 2 ] ) );
+						 double( values[ 0 ] ), double( values[ 1 ] ) - values[ 0 ],
+						 comparisons[ args[ 3 ].type - TK_GREATER_THAN ], double( values[ 2 ] ) );
 		for ( char *at = line; *at != '\0'; ++at ) {
 			if ( *at == ',' ) {
 				*at = '.';
@@ -1777,9 +1802,10 @@ static bool FormatCondition( const icarusView_t &script, const icarusInstruction
 	}
 	if ( args[ 2 ].Text( ) != NULL && AsciiEqual( args[ 2 ].Text( ), "set_music_state" ) ) {
 		const char *policy = MusicStatePolicy( args[ 4 ].Text( ) );
-		if ( args[ 0 ].type != 36 || args[ 0 ].length != 4 || ReadU32( args[ 0 ].data ) != 0x42100000u ||
-			 args[ 1 ].type != 6 || args[ 1 ].length != 4 || ReadU32( args[ 1 ].data ) != 0x40800000u ||
-			 ( args[ 3 ].type != 17 && args[ 3 ].type != 18 ) || args[ 3 ].length != 4 ||
+		if ( args[ 0 ].type != ID_GET || args[ 0 ].length != 4 ||
+			 ReadU32( args[ 0 ].data ) != EncodedIdentifier( ID_GET ) || args[ 1 ].type != TK_FLOAT ||
+			 args[ 1 ].length != 4 || ReadU32( args[ 1 ].data ) != EncodedIdentifier( TK_STRING ) ||
+			 ( args[ 3 ].type != TK_EQUALS && args[ 3 ].type != TK_NOT ) || args[ 3 ].length != 4 ||
 			 ReadU32( args[ 3 ].data ) != 0 || policy == NULL ) {
 			return false;
 		}
@@ -1788,22 +1814,24 @@ static bool FormatCondition( const icarusView_t &script, const icarusInstruction
 						 "\tif ( !jkxMusic%d ) { sys.println( \"JKX_MUSIC_CONTROLLER_MISSING at %d\" ); return%s; }\n"
 						 "\tif ( jkxIcarusMusicState( jkxMusic%d ) %s \"%s\" ) {\n",
 						 instruction.offset, instruction.offset, instruction.offset, taskBody ? " 0" : "",
-						 instruction.offset, args[ 3 ].type == 17 ? "==" : "!=", policy );
+						 instruction.offset, args[ 3 ].type == TK_EQUALS ? "==" : "!=", policy );
 		return true;
 	}
-	if ( args[ 0 ].type == 36 && args[ 0 ].length == 4 && ReadU32( args[ 0 ].data ) == 0x42100000u &&
-		 args[ 1 ].type == 6 && ReadU32( args[ 1 ].data ) == 0x40800000u && args[ 2 ].Text( ) != NULL &&
-		 AsciiEqual( args[ 2 ].Text( ), "set_location" ) && ( args[ 3 ].type == 17 || args[ 3 ].type == 18 ) &&
-		 args[ 3 ].length == 4 && ReadU32( args[ 3 ].data ) == 0 && ScriptText( args[ 4 ].Text( ) ) &&
-		 args[ 4 ].Text( )[ 0 ] != '\0' ) {
+	if ( args[ 0 ].type == ID_GET && args[ 0 ].length == 4 &&
+		 ReadU32( args[ 0 ].data ) == EncodedIdentifier( ID_GET ) && args[ 1 ].type == TK_FLOAT &&
+		 ReadU32( args[ 1 ].data ) == EncodedIdentifier( TK_STRING ) && args[ 2 ].Text( ) != NULL &&
+		 AsciiEqual( args[ 2 ].Text( ), "set_location" ) &&
+		 ( args[ 3 ].type == TK_EQUALS || args[ 3 ].type == TK_NOT ) && args[ 3 ].length == 4 &&
+		 ReadU32( args[ 3 ].data ) == 0 && ScriptText( args[ 4 ].Text( ) ) && args[ 4 ].Text( )[ 0 ] != '\0' ) {
 		idStr::snPrintf( line, sizeof( line ), "\tif ( owner.jkxGetLocation( ) %s \"%s\" ) {\n",
-						 args[ 3 ].type == 17 ? "==" : "!=", args[ 4 ].Text( ) );
+						 args[ 3 ].type == TK_EQUALS ? "==" : "!=", args[ 4 ].Text( ) );
 		return true;
 	}
-	if ( args[ 0 ].type != 36 || args[ 0 ].length != 4 || ReadU32( args[ 0 ].data ) != 0x42100000u ||
-		 args[ 1 ].type != 6 || ReadU32( args[ 1 ].data ) != 0x40c00000u || !FloatVariableName( args[ 2 ].Text( ) ) ||
-		 args[ 3 ].type < 15 || args[ 3 ].type > 18 || args[ 3 ].length != 4 || ReadU32( args[ 3 ].data ) != 0 ||
-		 args[ 4 ].type != 6 ) {
+	if ( args[ 0 ].type != ID_GET || args[ 0 ].length != 4 ||
+		 ReadU32( args[ 0 ].data ) != EncodedIdentifier( ID_GET ) || args[ 1 ].type != TK_FLOAT ||
+		 ReadU32( args[ 1 ].data ) != EncodedIdentifier( TK_FLOAT ) || !FloatVariableName( args[ 2 ].Text( ) ) ||
+		 args[ 3 ].type < TK_GREATER_THAN || args[ 3 ].type > TK_NOT || args[ 3 ].length != 4 ||
+		 ReadU32( args[ 3 ].data ) != 0 || args[ 4 ].type != TK_FLOAT ) {
 		return false;
 	}
 	const uint32_t bits = ReadU32( args[ 4 ].data );
@@ -1824,13 +1852,13 @@ static bool FormatCondition( const icarusView_t &script, const icarusInstruction
 	if ( AsciiEqual( args[ 2 ].Text( ), "set_use_cp_nearest" ) ) {
 		const char *const comparisons[] = { ">", "<", "==", "!=" };
 		idStr::snPrintf( line, sizeof( line ), "\tif ( owner.getFloatKey( \"jkx_cover_nearest\" ) %s %s ) {\n",
-						 comparisons[ args[ 3 ].type - 15 ], number );
+						 comparisons[ args[ 3 ].type - TK_GREATER_THAN ], number );
 		return true;
 	}
 	if ( AsciiEqual( args[ 2 ].Text( ), "set_skill" ) ) {
 		const char *const comparisons[] = { ">", "<", "==", "!=" };
 		idStr::snPrintf( line, sizeof( line ), "\tif ( sys.strToFloat( sys.getcvar( \"g_skill\" ) ) %s %s ) {\n",
-						 comparisons[ args[ 3 ].type - 15 ], number );
+						 comparisons[ args[ 3 ].type - TK_GREATER_THAN ], number );
 		return true;
 	}
 	idStr::snPrintf( line, sizeof( line ),
@@ -1859,7 +1887,7 @@ static bool IsVoiceChannel( const char *channel ) {
 static int RoffClipIndex( const icarusView_t &script, const icarusInstruction_t &instruction ) {
 	icarusMember_t type;
 	icarusMember_t path;
-	if ( instruction.opcode != 48 || instruction.flags != 0 || instruction.memberCount != 2 ||
+	if ( instruction.opcode != ID_PLAY || instruction.flags != 0 || instruction.memberCount != 2 ||
 		 !script.ReadMember( instruction, 0, type ) || type.Text( ) == NULL ||
 		 !AsciiEqual( type.Text( ), "play_roff" ) || !script.ReadMember( instruction, 1, path ) ||
 		 path.Text( ) == NULL ) {
@@ -1885,8 +1913,8 @@ static bool IsHallRoffAffect( const icarusView_t &script, const icarusInstructio
 	}
 	for ( int i = count - 1; i >= 0; --i ) {
 		const scriptBlock_t &block = blocks[ i ];
-		if ( block.opcode != ICARUS_AFFECT || block.begin != instruction.offset ||
-			 block.end != instruction.nextOffset || block.insertLoopClear || block.insertPresentation ) {
+		if ( block.opcode != ID_AFFECT || block.begin != instruction.offset || block.end != instruction.nextOffset ||
+			 block.insertLoopClear || block.insertPresentation ) {
 			continue;
 		}
 		for ( const hallRoffBinding_t &binding : HALL_ROFF_BINDINGS ) {
@@ -1906,31 +1934,31 @@ static int BoundRoffClipIndex( const icarusView_t &script, const icarusInstructi
 	}
 	icarusMember_t operation;
 	icarusMember_t path;
-	if ( play.opcode != 48 || play.flags != 0 || play.memberCount != 2 || !script.ReadMember( play, 0, operation ) ||
-		 operation.Text( ) == NULL || !AsciiEqual( operation.Text( ), "play_roff" ) ||
-		 !script.ReadMember( play, 1, path ) || path.Text( ) == NULL ||
+	if ( play.opcode != ID_PLAY || play.flags != 0 || play.memberCount != 2 ||
+		 !script.ReadMember( play, 0, operation ) || operation.Text( ) == NULL ||
+		 !AsciiEqual( operation.Text( ), "play_roff" ) || !script.ReadMember( play, 1, path ) || path.Text( ) == NULL ||
 		 !AsciiEqual( path.Text( ), "kejim_post/roff/tom_hall2b" ) ) {
 		return -1;
 	}
 	for ( int i = 0; i < count; ++i ) {
 		const scriptBlock_t &task = blocks[ i ];
-		if ( task.opcode != ICARUS_TASK || task.begin != play.offset || task.end != play.nextOffset ||
+		if ( task.opcode != ID_TASK || task.begin != play.offset || task.end != play.nextOffset ||
 			 !AsciiEqual( task.name, "hall2b" ) ) {
 			continue;
 		}
 		for ( int j = 0; j < i; ++j ) {
 			const scriptBlock_t &affect = blocks[ j ];
-			if ( affect.opcode != ICARUS_AFFECT || affect.begin != task.parentBegin || affect.begin != task.offset ||
+			if ( affect.opcode != ID_AFFECT || affect.begin != task.parentBegin || affect.begin != task.offset ||
 				 affect.insertLoopClear || affect.insertPresentation || !AsciiEqual( affect.name, "hall2b" ) ) {
 				continue;
 			}
 			int offset = task.after;
-			if ( MatchDoorContinuationTarget( script, offset, ICARUS_DO, "hall2b" ) &&
-				 MatchDoorContinuationTarget( script, offset, ICARUS_WAIT, "hall2b" ) &&
-				 MatchDoorContinuationTarget( script, offset, ICARUS_USE, "hall2b" ) &&
-				 MatchDoorContinuationTarget( script, offset, ICARUS_USE, "hall2_exp1" ) &&
-				 MatchDoorContinuationTarget( script, offset, ICARUS_USE, "hall2_chunk1" ) &&
-				 MatchDoorContinuationTarget( script, offset, ICARUS_USE, "sound1" ) && offset == affect.end ) {
+			if ( MatchDoorContinuationTarget( script, offset, ID_DO, "hall2b" ) &&
+				 MatchDoorContinuationTarget( script, offset, ID_WAIT, "hall2b" ) &&
+				 MatchDoorContinuationTarget( script, offset, ID_USE, "hall2b" ) &&
+				 MatchDoorContinuationTarget( script, offset, ID_USE, "hall2_exp1" ) &&
+				 MatchDoorContinuationTarget( script, offset, ID_USE, "hall2_chunk1" ) &&
+				 MatchDoorContinuationTarget( script, offset, ID_USE, "sound1" ) && offset == affect.end ) {
 				return 0;
 			}
 		}
@@ -1948,7 +1976,7 @@ static bool IsSingleRoffTask( const icarusView_t &script, const scriptBlock_t &t
 static bool IsVoiceOnlyTask( const icarusView_t &script, const scriptBlock_t &task ) {
 	icarusInstruction_t sound;
 	icarusMember_t		channel;
-	return script.ReadInstruction( task.begin, sound ) && sound.opcode == 20 && sound.flags == 0 &&
+	return script.ReadInstruction( task.begin, sound ) && sound.opcode == ID_SOUND && sound.flags == 0 &&
 		   sound.nextOffset == task.end && sound.memberCount == 2 && script.ReadMember( sound, 0, channel ) &&
 		   IsVoiceChannel( channel.Text( ) );
 }
@@ -1964,7 +1992,7 @@ static const char *SingleBodyAnimationTask( const icarusView_t &script, const sc
 static const char *ReadNavGoal( const icarusView_t &script, const icarusInstruction_t &instruction ) {
 	icarusMember_t field;
 	icarusMember_t goal;
-	if ( instruction.opcode != ICARUS_SET || instruction.flags != 0 || instruction.memberCount != 2 ||
+	if ( instruction.opcode != ID_SET || instruction.flags != 0 || instruction.memberCount != 2 ||
 		 !script.ReadMember( instruction, 0, field ) || field.Text( ) == NULL ||
 		 !AsciiEqual( field.Text( ), "set_navgoal" ) || !script.ReadMember( instruction, 1, goal ) ||
 		 !ScriptText( goal.Text( ) ) || goal.Text( )[ 0 ] == '\0' || AsciiEqual( goal.Text( ), "null" ) ) {
@@ -1978,12 +2006,12 @@ static int ReadNavGoalParameter( const icarusView_t &script, const icarusInstruc
 	icarusMember_t getToken;
 	icarusMember_t type;
 	icarusMember_t parameter;
-	if ( instruction.opcode != ICARUS_SET || instruction.flags != 0 || instruction.memberCount != 4 ||
+	if ( instruction.opcode != ID_SET || instruction.flags != 0 || instruction.memberCount != 4 ||
 		 !script.ReadMember( instruction, 0, field ) || field.Text( ) == NULL ||
 		 !AsciiEqual( field.Text( ), "set_navgoal" ) || !script.ReadMember( instruction, 1, getToken ) ||
-		 getToken.type != 36 || getToken.length != 4 || ReadU32( getToken.data ) != 0x42100000u ||
-		 !script.ReadMember( instruction, 2, type ) || type.type != 6 || type.length != 4 ||
-		 ReadU32( type.data ) != 0x40800000u || !script.ReadMember( instruction, 3, parameter ) ) {
+		 getToken.type != ID_GET || getToken.length != 4 || ReadU32( getToken.data ) != EncodedIdentifier( ID_GET ) ||
+		 !script.ReadMember( instruction, 2, type ) || type.type != TK_FLOAT || type.length != 4 ||
+		 ReadU32( type.data ) != EncodedIdentifier( TK_STRING ) || !script.ReadMember( instruction, 3, parameter ) ) {
 		return 0;
 	}
 	return SourceParameterSlot( parameter.Text( ) );
@@ -2027,12 +2055,12 @@ static bool IsVoiceThenLoopTask( const icarusView_t &script, const scriptBlock_t
 	icarusInstruction_t loop;
 	icarusMember_t		channel;
 	icarusMember_t		field;
-	return script.ReadInstruction( task.begin, voice ) && voice.opcode == 20 && voice.flags == 0 &&
+	return script.ReadInstruction( task.begin, voice ) && voice.opcode == ID_SOUND && voice.flags == 0 &&
 		   voice.memberCount == 2 && script.ReadMember( voice, 0, channel ) && channel.Text( ) != NULL &&
 		   IsVoiceChannel( channel.Text( ) ) && voice.nextOffset < task.end &&
-		   script.ReadInstruction( voice.nextOffset, loop ) && loop.nextOffset == task.end &&
-		   loop.opcode == ICARUS_SET && loop.flags == 0 && loop.memberCount == 2 &&
-		   script.ReadMember( loop, 0, field ) && field.Text( ) != NULL && AsciiEqual( field.Text( ), "set_loopsound" );
+		   script.ReadInstruction( voice.nextOffset, loop ) && loop.nextOffset == task.end && loop.opcode == ID_SET &&
+		   loop.flags == 0 && loop.memberCount == 2 && script.ReadMember( loop, 0, field ) && field.Text( ) != NULL &&
+		   AsciiEqual( field.Text( ), "set_loopsound" );
 }
 
 static const scriptBlock_t *FindLocalTask( const scriptBlock_t *blocks, int count, int scope, int offset,
@@ -2041,11 +2069,11 @@ static const scriptBlock_t *FindLocalTask( const scriptBlock_t *blocks, int coun
 		int enclosingScope = -1;
 		for ( int i = 0; i < count; ++i ) {
 			const scriptBlock_t &block = blocks[ i ];
-			if ( block.opcode == ICARUS_TASK && block.parentBegin == scope && block.offset < offset &&
+			if ( block.opcode == ID_TASK && block.parentBegin == scope && block.offset < offset &&
 				 strcmp( block.name, name ) == 0 ) {
 				return &block;
 			}
-			if ( ( block.opcode == ICARUS_LOOP || block.opcode == ICARUS_IF || block.opcode == ICARUS_ELSE ) &&
+			if ( ( block.opcode == ID_LOOP || block.opcode == ID_IF || block.opcode == ID_ELSE ) &&
 				 block.begin == scope ) {
 				enclosingScope = block.parentBegin;
 			}
@@ -2067,7 +2095,7 @@ struct runBinding_t {
 static bool CanonicalRunPath( const icarusView_t &script, const icarusInstruction_t &instruction,
 							  char ( &path )[ 512 ] ) {
 	const char *dependency = script.LiteralDependency( instruction );
-	return instruction.opcode == ICARUS_RUN && instruction.flags == 0 && instruction.memberCount == 1 &&
+	return instruction.opcode == ID_RUN && instruction.flags == 0 && instruction.memberCount == 1 &&
 		   dependency != NULL && CanonicalIcarusPath( dependency, path );
 }
 
@@ -2095,17 +2123,17 @@ static bool WriteIcarusBody( const icarusView_t &script, const char *stem, idFil
 		if ( instruction.flags != 0 ) {
 			return false;
 		}
-		if ( instruction.opcode == 50 && instruction.memberCount == 0 && root && instruction.nextOffset == end ) {
+		if ( instruction.opcode == ID_EOF && instruction.memberCount == 0 && root && instruction.nextOffset == end ) {
 			break;
 		}
 		if ( pendingMovie ) {
 			icarusMember_t field;
 			const char	  *name =
-				instruction.opcode == ICARUS_SET && script.ReadMember( instruction, 0, field ) ? field.Text( ) : NULL;
+				instruction.opcode == ID_SET && script.ReadMember( instruction, 0, field ) ? field.Text( ) : NULL;
 			if ( name == NULL || ( !AsciiEqual( name, "set_video_play" ) && !AsciiEqual( name, "set_video_fade_in" ) &&
 								   !AsciiEqual( name, "set_video_fade_out" ) ) ) {
 				// Let the session consume the movie and its trailing fade flags before bridge actions.
-				if ( instruction.opcode != ICARUS_WAIT && !ScriptWrite( file, "\tsys.waitFrame();\n", result ) ) {
+				if ( instruction.opcode != ID_WAIT && !ScriptWrite( file, "\tsys.waitFrame();\n", result ) ) {
 					return false;
 				}
 				pendingMovie = false;
@@ -2116,7 +2144,7 @@ static bool WriteIcarusBody( const icarusView_t &script, const char *stem, idFil
 			 !ScriptWrite( file, "\tif ( !owner || owner.getHealth() <= 0 ) { return; }\n", result ) ) {
 			return false;
 		}
-		if ( instruction.opcode == ICARUS_LOOP ) {
+		if ( instruction.opcode == ID_LOOP ) {
 			int index = 0;
 			while ( index < count && blocks[ index ].offset != instruction.offset ) {
 				++index;
@@ -2150,7 +2178,7 @@ static bool WriteIcarusBody( const icarusView_t &script, const char *stem, idFil
 			offset = body.after;
 			continue;
 		}
-		if ( instruction.opcode == ICARUS_IF || instruction.opcode == ICARUS_ELSE ) {
+		if ( instruction.opcode == ID_IF || instruction.opcode == ID_ELSE ) {
 			int index = 0;
 			while ( index < count && blocks[ index ].offset != instruction.offset ) {
 				++index;
@@ -2158,7 +2186,7 @@ static bool WriteIcarusBody( const icarusView_t &script, const char *stem, idFil
 			if ( index == count ) {
 				return false;
 			}
-			if ( instruction.opcode == ICARUS_IF ) {
+			if ( instruction.opcode == ID_IF ) {
 				if ( !FormatCondition( script, instruction, line, taskBody ) || !ScriptWrite( file, line, result ) ) {
 					return false;
 				}
@@ -2174,7 +2202,7 @@ static bool WriteIcarusBody( const icarusView_t &script, const char *stem, idFil
 			offset = body.after;
 			continue;
 		}
-		if ( instruction.opcode == ICARUS_AFFECT || instruction.opcode == ICARUS_TASK ) {
+		if ( instruction.opcode == ID_AFFECT || instruction.opcode == ID_TASK ) {
 			int index = 0;
 			while ( index < count && blocks[ index ].offset != instruction.offset ) {
 				++index;
@@ -2184,7 +2212,7 @@ static bool WriteIcarusBody( const icarusView_t &script, const char *stem, idFil
 			}
 			const scriptBlock_t &block = blocks[ index ];
 			offset					   = block.after;
-			if ( block.opcode == ICARUS_TASK ) {
+			if ( block.opcode == ID_TASK ) {
 				line[ 0 ] = '\0';
 				const navGoalTask_t nav = SingleNavGoalTask( script, block );
 				if ( nav.parameter ) {
@@ -2215,7 +2243,7 @@ static bool WriteIcarusBody( const icarusView_t &script, const char *stem, idFil
 								 block.insertPresentation ? "jkxInsertAffect" : "jkxAffect", block.name, stem,
 								 block.offset, stem, block.offset );
 			}
-		} else if ( instruction.opcode == ICARUS_DO ) {
+		} else if ( instruction.opcode == ID_DO ) {
 			icarusMember_t		name;
 			icarusMember_t		waitName;
 			icarusInstruction_t wait;
@@ -2223,7 +2251,7 @@ static bool WriteIcarusBody( const icarusView_t &script, const char *stem, idFil
 				 name.Text( ) == NULL ) {
 				return false;
 			}
-			const bool joined = offset < end && script.ReadInstruction( offset, wait ) && wait.opcode == ICARUS_WAIT &&
+			const bool joined = offset < end && script.ReadInstruction( offset, wait ) && wait.opcode == ID_WAIT &&
 								wait.flags == 0 && wait.memberCount == 1 && script.ReadMember( wait, 0, waitName ) &&
 								waitName.Text( ) != NULL && strcmp( name.Text( ), waitName.Text( ) ) == 0;
 			const scriptBlock_t *task = FindLocalTask( blocks, count, begin, instruction.offset, name.Text( ) );
@@ -2290,7 +2318,7 @@ static bool WriteIcarusBody( const icarusView_t &script, const char *stem, idFil
 									 taskBlock.offset, stem, taskBlock.offset );
 				}
 			}
-		} else if ( instruction.opcode == 48 ) { // ICARUS PLAY.
+		} else if ( instruction.opcode == ID_PLAY ) {
 			if ( !taskBody && IsHallRoffAffect( script, instruction, blocks, count ) ) {
 				if ( !ScriptWrite( file, "\tif ( !owner || owner.jkxStartRoff( 0 ) <= 0 ) { return; }\n", result ) ) {
 					return false;
@@ -2311,8 +2339,8 @@ static bool WriteIcarusBody( const icarusView_t &script, const char *stem, idFil
 							 "\t}\n",
 							 instruction.offset, clipIndex, instruction.offset, instruction.offset,
 							 instruction.offset );
-		} else if ( instruction.opcode == ICARUS_CAMERA ) {
-			if ( CameraCommand( script, instruction ) == 0x42780000u ) { // Raven camera enable (62).
+		} else if ( instruction.opcode == ID_CAMERA ) {
+			if ( CameraCommand( script, instruction ) == EncodedIdentifier( TYPE_ENABLE ) ) {
 				icarusInstruction_t fade;
 				float				angle;
 				int					after;
@@ -2353,11 +2381,11 @@ static bool WriteIcarusBody( const icarusView_t &script, const char *stem, idFil
 					return false;
 				}
 			}
-		} else if ( instruction.opcode == ICARUS_ROTATE ) {
+		} else if ( instruction.opcode == ID_ROTATE ) {
 			if ( !FormatLiteralRotation( script, instruction, line, taskBody ) ) {
 				return false;
 			}
-		} else if ( instruction.opcode == ICARUS_MOVE ) {
+		} else if ( instruction.opcode == ID_MOVE ) {
 			icarusMember_t tagToken;
 			icarusMember_t lookup;
 			double		   seconds;
@@ -2366,9 +2394,10 @@ static bool WriteIcarusBody( const icarusView_t &script, const char *stem, idFil
 			const bool	   zeroAngles	 = ReadZeroMoveAngles( script, instruction );
 			const int	   durationIndex = zeroAngles ? 7 : lookupIndex + 1;
 			if ( ( instruction.memberCount != 4 && parameter == 0 && !zeroAngles ) ||
-				 !script.ReadMember( instruction, 0, tagToken ) || tagToken.type != 49 || tagToken.length != 4 ||
-				 ReadU32( tagToken.data ) != 0x42440000u || !script.ReadMember( instruction, lookupIndex, lookup ) ||
-				 lookup.type != 6 || lookup.length != 4 || ReadU32( lookup.data ) != 0x42580000u ||
+				 !script.ReadMember( instruction, 0, tagToken ) || tagToken.type != ID_TAG || tagToken.length != 4 ||
+				 ReadU32( tagToken.data ) != EncodedIdentifier( ID_TAG ) ||
+				 !script.ReadMember( instruction, lookupIndex, lookup ) || lookup.type != TK_FLOAT ||
+				 lookup.length != 4 || ReadU32( lookup.data ) != EncodedIdentifier( TYPE_ORIGIN ) ||
 				 !WaitSeconds( script, instruction, durationIndex, seconds ) ) {
 				return false;
 			}
@@ -2391,7 +2420,7 @@ static bool WriteIcarusBody( const icarusView_t &script, const char *stem, idFil
 								 zeroAngles ? "jkxMoveToTagZeroAngles" : "jkxMoveToTag", tag.Text( ),
 								 milliseconds / 1000, milliseconds % 1000, taskBody ? " 0" : "" );
 			}
-		} else if ( instruction.opcode == ICARUS_WAIT ) {
+		} else if ( instruction.opcode == ID_WAIT ) {
 			icarusMember_t name;
 			if ( instruction.memberCount == 1 && script.ReadMember( instruction, 0, name ) && name.Text( ) != NULL ) {
 				const scriptBlock_t *task = FindLocalTask( blocks, count, begin, instruction.offset, name.Text( ) );
@@ -2444,8 +2473,8 @@ static bool WriteIcarusBody( const icarusView_t &script, const char *stem, idFil
 				idStr::snPrintf( line, sizeof( line ), "\tsys.wait( %.9f );\n", minimum );
 			} else {
 				icarusMember_t first;
-				if ( instruction.memberCount != 3 || !script.ReadMember( instruction, 0, first ) || first.type != 37 ||
-					 !WaitSeconds( script, instruction, 1, minimum ) ||
+				if ( instruction.memberCount != 3 || !script.ReadMember( instruction, 0, first ) ||
+					 first.type != ID_RANDOM || !WaitSeconds( script, instruction, 1, minimum ) ||
 					 !WaitSeconds( script, instruction, 2, maximum ) || maximum < minimum ) {
 					return false;
 				}
@@ -2457,11 +2486,11 @@ static bool WriteIcarusBody( const icarusView_t &script, const char *stem, idFil
 					*at = '.';
 				}
 			}
-		} else if ( instruction.opcode == ICARUS_SET || instruction.opcode == ICARUS_DECLARE ||
-					instruction.opcode == ICARUS_FREE ) {
+		} else if ( instruction.opcode == ID_SET || instruction.opcode == ID_DECLARE ||
+					instruction.opcode == ID_FREE ) {
 			icarusMember_t field;
 			const char	  *fieldName =
-				instruction.opcode == ICARUS_SET && script.ReadMember( instruction, 0, field ) ? field.Text( ) : NULL;
+				instruction.opcode == ID_SET && script.ReadMember( instruction, 0, field ) ? field.Text( ) : NULL;
 			const bool navGoal = fieldName != NULL && AsciiEqual( fieldName, "set_navgoal" );
 			if ( navGoal ) {
 				const char *goal = ReadNavGoal( script, instruction );
@@ -2499,7 +2528,7 @@ static bool WriteIcarusBody( const icarusView_t &script, const char *stem, idFil
 				return false;
 			}
 			pendingMovie |= fieldName != NULL && AsciiEqual( fieldName, "set_video_play" );
-		} else if ( instruction.opcode == 20 && sound != NULL ) {
+		} else if ( instruction.opcode == ID_SOUND && sound != NULL ) {
 			icarusMember_t channel;
 			icarusMember_t sample;
 			if ( instruction.memberCount != 2 || !script.ReadMember( instruction, 0, channel ) ||
@@ -2530,14 +2559,14 @@ static bool WriteIcarusBody( const icarusView_t &script, const char *stem, idFil
 			} else {
 				idStr::snPrintf( line, sizeof( line ), "\towner.startSoundShader( \"%s\", 0 );\n", path );
 			}
-		} else if ( instruction.opcode == ICARUS_FLUSH ) {
+		} else if ( instruction.opcode == ID_FLUSH ) {
 			// A combat callback or affected actor can replace its previous sequence at entry.
 			if ( taskBody || branch || runs != NULL || instruction.offset != begin || instruction.flags != 0 ||
 				 instruction.memberCount != 0 ) {
 				return false;
 			}
 			idStr::snPrintf( line, sizeof( line ), "\tif ( !owner ) { return; }\n\towner.jkxFlushActor();\n" );
-		} else if ( instruction.opcode == ICARUS_RUN ) {
+		} else if ( instruction.opcode == ID_RUN ) {
 			char path[ 512 ];
 			if ( taskBody || runs == NULL || !CanonicalRunPath( script, instruction, path ) ) {
 				return false;
@@ -2548,22 +2577,23 @@ static bool WriteIcarusBody( const icarusView_t &script, const char *stem, idFil
 			}
 			idStr::snPrintf( line, sizeof( line ), "\tif ( !owner ) { return; }\n\tjkx_icarus_%s( owner );\n",
 							 ( *runs )[ target ].stem );
-		} else if ( instruction.opcode == 29 || instruction.opcode == 30 || instruction.opcode == 33 ||
-					instruction.opcode == ICARUS_REMOVE ) {
+		} else if ( instruction.opcode == ID_PRINT || instruction.opcode == ID_USE || instruction.opcode == ID_KILL ||
+					instruction.opcode == ID_REMOVE ) {
 			icarusMember_t member;
 			if ( instruction.memberCount != 1 || !script.ReadMember( instruction, 0, member ) ||
 				 !ScriptText( member.Text( ) ) ) {
 				return false;
 			}
-			if ( instruction.opcode != 29 ) {
-				if ( instruction.opcode == ICARUS_REMOVE && AsciiEqual( member.Text( ), "enemy" ) ) {
+			if ( instruction.opcode != ID_PRINT ) {
+				if ( instruction.opcode == ID_REMOVE && AsciiEqual( member.Text( ), "enemy" ) ) {
 					return false;
 				}
-				if ( instruction.opcode == 33 && member.Text( )[ 0 ] == '\0' ) {
+				if ( instruction.opcode == ID_KILL && member.Text( )[ 0 ] == '\0' ) {
 					return false;
 				}
-				const char *event =
-					instruction.opcode == 30 ? "jkxUse" : ( instruction.opcode == 33 ? "jkxKill" : "jkxRemove" );
+				const char *event = instruction.opcode == ID_USE
+										? "jkxUse"
+										: ( instruction.opcode == ID_KILL ? "jkxKill" : "jkxRemove" );
 				idStr::snPrintf( line, sizeof( line ), "\towner.%s( \"%s\", \"%s:%d\" );\n", event, member.Text( ),
 								 stem, instruction.offset );
 			} else {
@@ -2748,7 +2778,7 @@ static bool WriteIcarusLinkedScript( const icarusView_t &script, const char *ste
 	bool hasInsert = false;
 	bool hasPresentationInsert = false;
 	for ( int i = 0; i < count; ++i ) {
-		hasAffect |= blocks[ i ].opcode == ICARUS_AFFECT && !blocks[ i ].insertLoopClear;
+		hasAffect |= blocks[ i ].opcode == ID_AFFECT && !blocks[ i ].insertLoopClear;
 		hasInsert |= blocks[ i ].insertLoopClear;
 		hasPresentationInsert |= blocks[ i ].insertPresentation;
 	}
@@ -2793,12 +2823,11 @@ static bool WriteIcarusLinkedScript( const icarusView_t &script, const char *ste
 	}
 	for ( int i = count - 1; i >= 0; --i ) {
 		const scriptBlock_t &block = blocks[ i ];
-		if ( block.opcode == ICARUS_IF || block.opcode == ICARUS_ELSE || block.opcode == ICARUS_LOOP ||
-			 block.insertLoopClear ||
-			 ( block.opcode == ICARUS_TASK && SingleNavGoalTask( script, block ).IsValid( ) ) ) {
+		if ( block.opcode == ID_IF || block.opcode == ID_ELSE || block.opcode == ID_LOOP || block.insertLoopClear ||
+			 ( block.opcode == ID_TASK && SingleNavGoalTask( script, block ).IsValid( ) ) ) {
 			continue;
 		}
-		const bool			 task  = block.opcode == ICARUS_TASK;
+		const bool task = block.opcode == ID_TASK;
 		idStr::snPrintf( line, sizeof( line ), "%s jkx_icarus_%s_%s_%d( entity owner%s ) {\n", task ? "float" : "void",
 						 stem, task ? "task" : "affect", block.offset, task ? ", float jkxWaitVoice" : "" );
 		if ( !ScriptWrite( file, line, result ) ||
@@ -2822,14 +2851,12 @@ bool WriteIcarusActorPatrolScript( const icarusView_t &script, const char *stem,
 								   icarusTranslation_t &result ) {
 	result = icarusTranslation_t( );
 	// Admit only the two authored root patrol shapes with joined movement and delays.
-	const uint32_t twoPoint[]	= { ICARUS_LOOP, ICARUS_TASK, ICARUS_SET,  ICARUS_BLOCK_END, ICARUS_DO,
-									ICARUS_WAIT, ICARUS_WAIT, ICARUS_TASK, ICARUS_SET,		 ICARUS_BLOCK_END,
-									ICARUS_DO,	 ICARUS_WAIT, ICARUS_WAIT, ICARUS_BLOCK_END };
+	const uint32_t twoPoint[]	  = { ID_LOOP, ID_TASK, ID_SET,		  ID_BLOCK_END, ID_DO,	 ID_WAIT, ID_WAIT,
+									  ID_TASK, ID_SET,	ID_BLOCK_END, ID_DO,		ID_WAIT, ID_WAIT, ID_BLOCK_END };
 	const int	   twoMembers[] = { 1, 1, 4, 0, 1, 1, 3, 1, 4, 0, 1, 1, 3, 0 };
-	const uint32_t threePoint[] = {
-		ICARUS_TASK, ICARUS_SET,	   ICARUS_BLOCK_END, ICARUS_TASK, ICARUS_SET,  ICARUS_BLOCK_END, ICARUS_TASK,
-		ICARUS_SET,	 ICARUS_BLOCK_END, ICARUS_LOOP,		 ICARUS_DO,	  ICARUS_WAIT, ICARUS_WAIT,		 ICARUS_DO,
-		ICARUS_WAIT, ICARUS_WAIT,	   ICARUS_DO,		 ICARUS_WAIT, ICARUS_WAIT, ICARUS_BLOCK_END };
+	const uint32_t threePoint[]	  = { ID_TASK, ID_SET,		 ID_BLOCK_END, ID_TASK, ID_SET,	 ID_BLOCK_END, ID_TASK,
+									  ID_SET,  ID_BLOCK_END, ID_LOOP,	   ID_DO,	ID_WAIT, ID_WAIT,	   ID_DO,
+									  ID_WAIT, ID_WAIT,		 ID_DO,		   ID_WAIT, ID_WAIT, ID_BLOCK_END };
 	const int  threeMembers[] = { 1, 4, 0, 1, 4, 0, 1, 4, 0, 1, 1, 1, 3, 1, 1, 3, 1, 1, 3, 0 };
 	const bool three		  = script.Count( ) == int( sizeof( threePoint ) / sizeof( threePoint[ 0 ] ) );
 	if ( !three && script.Count( ) != int( sizeof( twoPoint ) / sizeof( twoPoint[ 0 ] ) ) ) {
@@ -2849,19 +2876,19 @@ bool WriteIcarusActorPatrolScript( const icarusView_t &script, const char *stem,
 			 instruction.memberCount != members[ index ] ) {
 			return false;
 		}
-		if ( instruction.opcode == ICARUS_LOOP ) {
+		if ( instruction.opcode == ID_LOOP ) {
 			int iterations;
 			if ( !ReadLiteralLoopCount( script, instruction, iterations ) || iterations != -1 ) {
 				return false;
 			}
-		} else if ( instruction.opcode == ICARUS_SET ) {
+		} else if ( instruction.opcode == ID_SET ) {
 			icarusMember_t field;
 			if ( !script.ReadMember( instruction, 0, field ) || field.Text( ) == NULL ||
 				 !AsciiEqual( field.Text( ), "set_navgoal" ) ||
 				 ( three && ReadNavGoalParameter( script, instruction ) != index / 3 + 1 ) ) {
 				return false;
 			}
-		} else if ( three && instruction.opcode == ICARUS_WAIT && instruction.memberCount == 3 &&
+		} else if ( three && instruction.opcode == ID_WAIT && instruction.memberCount == 3 &&
 					ReadSourceWaitParm( script, instruction ) != 4 ) {
 			return false;
 		}
@@ -2875,7 +2902,7 @@ bool WriteIcarusTimedUseCycle( const icarusView_t &script, int runner, idFile *f
 	icarusInstruction_t instruction;
 	int					iterations;
 	if ( script.Count( ) < 4 || script.Count( ) > 64 ||
-		 !script.ReadInstruction( icarusView_t::FIRST_INSTRUCTION, instruction ) || instruction.opcode != ICARUS_LOOP ||
+		 !script.ReadInstruction( icarusView_t::FIRST_INSTRUCTION, instruction ) || instruction.opcode != ID_LOOP ||
 		 instruction.flags != 0 || !ReadLiteralLoopCount( script, instruction, iterations ) || iterations != -1 ) {
 		return false;
 	}
@@ -2898,7 +2925,7 @@ bool WriteIcarusTimedUseCycle( const icarusView_t &script, int runner, idFile *f
 		if ( instruction.flags != 0 ) {
 			return false;
 		}
-		if ( instruction.opcode == ICARUS_BLOCK_END ) {
+		if ( instruction.opcode == ID_BLOCK_END ) {
 			icarusInstruction_t trailing;
 			return waited && used && instruction.memberCount == 0 &&
 				   !script.ReadInstruction( instruction.nextOffset, trailing ) &&
@@ -2906,7 +2933,7 @@ bool WriteIcarusTimedUseCycle( const icarusView_t &script, int runner, idFile *f
 		}
 		double		   seconds;
 		icarusMember_t target;
-		if ( instruction.opcode == ICARUS_WAIT && ( !waited || used ) && instruction.memberCount == 1 &&
+		if ( instruction.opcode == ID_WAIT && ( !waited || used ) && instruction.memberCount == 1 &&
 			 WaitSeconds( script, instruction, 0, seconds ) && seconds > 0 ) {
 			idStr::snPrintf( line, sizeof( line ),
 							 "\t\tsys.wait( %.9f );\n"
@@ -2919,7 +2946,7 @@ bool WriteIcarusTimedUseCycle( const icarusView_t &script, int runner, idFile *f
 			}
 			waited = true;
 			used   = false;
-		} else if ( instruction.opcode == 30 && waited && instruction.memberCount == 1 &&
+		} else if ( instruction.opcode == ID_USE && waited && instruction.memberCount == 1 &&
 					script.ReadMember( instruction, 0, target ) && ScriptText( target.Text( ) ) &&
 					target.Text( )[ 0 ] != '\0' ) {
 			idStr::snPrintf( line, sizeof( line ), "\t\towner.jkxUse( \"%s\", \"runner_%d:%d\" );\n", target.Text( ),
@@ -2987,7 +3014,7 @@ static bool LinkIcarusRun( runLink_t &link, const icarusView_t &script, int inde
 	int					offset = icarusView_t::FIRST_INSTRUCTION;
 	while ( script.ReadInstruction( offset, instruction ) ) {
 		offset = instruction.nextOffset;
-		if ( instruction.opcode != ICARUS_RUN ) {
+		if ( instruction.opcode != ID_RUN ) {
 			continue;
 		}
 		char path[ 512 ];

@@ -80,6 +80,8 @@ struct retainedLight_t {
 	bool		 protectedSource	= false;
 	bool		 zeroContribution	= false;
 	bool		 subtractive		= false;
+	bool		 missingTargetFallback	 = false;
+	bool		 ambiguousTargetResolved = false;
 };
 
 struct lightProjector_t {
@@ -120,7 +122,8 @@ class worldTriangleTrace_t;
 lightProjector_t SpotlightProjector( const retainedLight_t &light );
 bool TrimProjectorDepth( const bspView_t &bsp, const bspModel_t &world, const lightRaySettings_t &settings,
 						 const bspSettings_t &limits, uint64_t &remainingWork, lightProjector_t &projector,
-						 projectorTrim_t &out, const worldTriangleTrace_t *triangles = NULL, int ignoredSurface = -1 );
+						 projectorTrim_t &out, const worldTriangleTrace_t *triangles = NULL, int ignoredSurface = -1,
+						 float emitterApexOffset = 0 );
 
 class procAreaView_t;
 
@@ -135,6 +138,8 @@ bool FitProjectorAreaSides( const procAreaView_t &areas, const bspSettings_t &li
 struct lightSettings_t {
 	bspSettings_t limits;
 	int			  maximumLights = 65536;
+	// Scene-only approximation of GtkRadiant q3map2's missing and duplicate target rules.
+	bool q3map2TargetCompatibility = false;
 };
 
 int PointTrimSegments( const lightRaySettings_t &settings );

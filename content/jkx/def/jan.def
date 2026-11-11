@@ -1,5 +1,6 @@
 model jkx_jan_model {
 	mesh models/q3convert/jkx_jan.md5mesh
+	offset ( 0 0 24 )
 	channel legs ( *jkx_origin )
 	anim idle models/q3convert/jkx_jan_idle.md5anim
 	anim walk models/q3convert/jkx_jan_walk.md5anim

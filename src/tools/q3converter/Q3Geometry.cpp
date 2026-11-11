@@ -129,12 +129,12 @@ bool DecodeSurface( const bspView_t &bsp, int index, const geometrySettings_t &s
 		return FailMesh( mesh, diagnostic, GEOMETRY_CANCELLED );
 	}
 	mesh.sourceSurface = index;
-	mesh.renderable	   = mesh.source.type != 4 && ( mesh.shader.surfaceFlags & raven::SURF_NODRAW ) == 0;
-	if ( mesh.source.type == 4 ) {
+	mesh.renderable	   = mesh.source.type != MST_FLARE && ( mesh.shader.surfaceFlags & raven::SURF_NODRAW ) == 0;
+	if ( mesh.source.type == MST_FLARE ) {
 		mesh.valid = true;
 		return true;
 	}
-	const bool	   patch = mesh.source.type == 2;
+	const bool	   patch = mesh.source.type == MST_PATCH;
 	const int	   steps = settings.patchSubdivisions;
 	const uint64_t tiles =
 		patch ? uint64_t( ( mesh.source.patchWidth - 1 ) / 2 ) * uint64_t( ( mesh.source.patchHeight - 1 ) / 2 ) : 0;

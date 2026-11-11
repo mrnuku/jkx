@@ -112,7 +112,7 @@ bool worldTriangleTrace_t::Collect( const bspView_t &bsp, const bool *opaqueMate
 			 !bsp.ReadShader( surface.shader, shader ) ) {
 			return false;
 		}
-		if ( !opaqueMaterials[ surface.shader ] || surface.type == 4 ||
+		if ( !opaqueMaterials[ surface.shader ] || surface.type == MST_FLARE ||
 			 ( shader.surfaceFlags & ( raven::SURF_SKY | raven::SURF_NODRAW ) ) != 0 ||
 			 ( shader.contents & ( raven::CONTENTS_FOG | raven::CONTENTS_SLIME | raven::CONTENTS_TRANSLUCENT ) ) !=
 				 0 ) {

@@ -3,6 +3,7 @@
 
 
 #include "../Game_local.h"
+#include "../JK2CombatPolicy.h"
 #include "../Target.h"
 // RAVEN BEGIN
 #include "../ai/AI.h"
@@ -874,40 +875,6 @@ void Cmd_KillRagdolls_f( const idCmdArgs &args ) {
 
 // RITUAL BEGIN
 // squirrel: added DeadZone multiplayer mode
-// Retail JK2 SP weapons.h numbers are independent of the native inventory slots.
-static const char *JK2GiveWeaponName( int number ) {
-	switch ( number ) {
-		case 1:
-			return "weapon_jkx_saber";
-		case 2:
-			return "weapon_jkx_bryar";
-		case 3:
-			return "weapon_jkx_e11";
-		case 4:
-			return "weapon_jkx_disruptor";
-		case 5:
-			return "weapon_jkx_bowcaster";
-		case 6:
-			return "weapon_jkx_repeater";
-		case 7:
-			return "weapon_jkx_demp2";
-		case 8:
-			return "weapon_jkx_flechette";
-		case 9:
-			return "weapon_jkx_rocket";
-		case 10:
-			return "weapon_jkx_thermal";
-		case 11:
-			return "weapon_jkx_tripmine";
-		case 12:
-			return "weapon_jkx_detpack";
-		case 13:
-			return "weapon_jkx_baton";
-		default:
-			return NULL;
-	}
-}
-
 static bool JK2GiveAmount( const char *value, int &amount ) {
 	if ( value[ 0 ] == '+' ) {
 		++value;
@@ -951,7 +918,7 @@ static bool GiveJK2Category( idPlayer &player, const char *name, const char *val
 		gameLocal.Warning( "JKX: invalid value for give %s", name );
 		return true;
 	}
-	const char *selectedWeapon = weaponNum ? JK2GiveWeaponName( amount ) : NULL;
+	const char *selectedWeapon = weaponNum ? jk2::GiveWeaponName( amount ) : NULL;
 	if ( weaponNum && selectedWeapon == NULL ) {
 		gameLocal.Warning( "JKX: retail weapon number %d is unsupported", amount );
 		return true;

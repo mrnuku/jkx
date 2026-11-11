@@ -75,10 +75,19 @@ struct bspVertex_t {
 	unsigned char color[ 4 ][ 4 ];
 };
 
+// Serialized Raven mapSurfaceType_t values from qcommon/qfiles.h.
+enum bspSurfaceType_t : int {
+	MST_BAD			  = 0,
+	MST_PLANAR		  = 1,
+	MST_PATCH		  = 2,
+	MST_TRIANGLE_SOUP = 3,
+	MST_FLARE		  = 4
+};
+
 struct bspSurface_t {
 	int			  shader;
 	int			  fog;
-	int			  type;
+	bspSurfaceType_t type;
 	int			  firstVertex;
 	int			  vertexCount;
 	int			  firstIndex;

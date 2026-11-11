@@ -48,6 +48,10 @@ static bool SurfaceParm( const shaderView_t &source, int token, materialPlan_t &
 	} else if ( source.Equal( token, "forcefield" ) ) {
 		plan.sourceForcefield = true;
 		++plan.approximations;
+	} else if ( source.Equal( token, "playerclip" ) || source.Equal( token, "shotclip" ) ) {
+		// Clip contents come from the compiled BSP brushes. They do not make
+		// a visible shader stage solid or change its draw mode.
+		return true;
 	} else if ( source.Equal( token, "fog" ) ) {
 		plan.sourceFog = true;
 	} else if ( source.Equal( token, "water" ) ) {
@@ -314,6 +318,11 @@ static bool Stage( const shaderView_t &source, int index, const materialSettings
 				} else if ( source.Equal( cursor, "vertex" ) || ( rgb && source.Equal( cursor, "exactvertex" ) ) ) {
 					if ( rgb ) {
 						rgbVertex = true;
+						// Raven's rgbGen vertex selects vertex alpha when the current alpha mode is identity.
+						if ( source.Equal( cursor, "vertex" ) && !alphaInverse && !stage.constantAlpha &&
+							 stage.alphaWave.kind == materialWave_t::NONE ) {
+							alphaVertex = true;
+						}
 					} else {
 						alphaVertex = true;
 					}
@@ -350,6 +359,11 @@ static bool Stage( const shaderView_t &source, int index, const materialSettings
 				if ( source.Equal( cursor, "scroll" ) ) {
 					modifier.kind = materialStage_t::UV_SCROLL;
 					arguments	  = 2;
+					++approximations;
+				} else if ( source.Equal( cursor, "entitytranslate" ) && settings.assumeZeroEntityTextureOffset ) {
+					// Raven scrolls by shaderTexCoord on the current render entity.
+					// The BSP export has no authored per-entity UV scroll.
+					modifier.kind = materialStage_t::UV_SCROLL;
 					++approximations;
 				} else if ( source.Equal( cursor, "scale" ) ) {
 					modifier.kind = materialStage_t::UV_SCALE;
@@ -753,7 +767,8 @@ bool PlanMaterial( const shaderView_t &source, int shader, const materialSetting
 			++plan.approximations;
 		} else if ( source.LightingKind( i ) != SHADER_LIGHT_NONE ) {
 			++plan.retainedLightingLines;
-		} else if ( source.Equal( key, "qer_editorimage" ) || source.Equal( key, "qer_trans" ) ) {
+		} else if ( source.Equal( key, "qer_editorimage" ) || source.Equal( key, "qer_trans" ) ||
+					( source.Equal( key, "qer_nocarve" ) && directive->tokenCount == 1 ) ) {
 			++plan.editorOnlyLines;
 		} else if ( source.Equal( key, "cull" ) && directive->tokenCount == 2 ) {
 			if ( source.Equal( key + 1, "none" ) || source.Equal( key + 1, "disable" ) ||
@@ -782,15 +797,18 @@ bool PlanMaterial( const shaderView_t &source, int shader, const materialSetting
 		plan.surface.type = SURFACE_METAL;
 	}
 	if ( plan.sourceFog || plan.fogDepth > 0 ) {
-		if ( !plan.sourceFog || plan.fogDepth <= 0 || record->stageCount != 0 || plan.sourceSky || plan.sourceWater ||
-			 plan.sourceSprite || plan.sourceWaveDeform ) {
+		if ( !plan.sourceFog || plan.fogDepth <= 0 || plan.sourceSky ) {
 			return Fail( source, diagnostic, MATERIAL_UNSUPPORTED, record->nameToken );
 		}
-		plan.nonSolid	  = true;
-		plan.noShadows	  = true;
-		plan.sourceShader = shader;
-		plan.valid		  = true;
-		return true;
+		if ( record->stageCount == 0 ) {
+			plan.nonSolid	  = true;
+			plan.noShadows	  = true;
+			plan.sourceShader = shader;
+			plan.valid		  = true;
+			return true;
+		}
+		// Raven can use the same shader for a fog brush and a drawable surface.
+		// Keep fog metadata for the volume and translate its stages independently.
 	}
 	if ( plan.sourceSky ) {
 		if ( record->stageCount != 0 || plan.skyBox[ 0 ] == '\0' || plan.sourceSprite || plan.sourceWaveDeform ||
@@ -1027,8 +1045,8 @@ bool WriteMaterial( const shaderView_t &source, const materialPlan_t &plan, cons
 	diagnostic = materialDiagnostic_t( );
 	char checked[ 512 ];
 	const int imageCount = plan.sourceSky ? 6 : MaterialImageCount( plan );
-	if ( plan.sourceFog || ( plan.sourceSprite && ( plan.sourceSky || plan.sourceWaveDeform || plan.implicitImage ) ) ||
-		 imageCount < 0 || resolvedCount < imageCount || !plan.valid ||
+	if ( ( plan.sourceSprite && ( plan.sourceSky || plan.sourceWaveDeform || plan.implicitImage ) ) || imageCount < 0 ||
+		 resolvedCount < imageCount || !plan.valid ||
 		 ( plan.sourceSky ? plan.stages.Num( ) != 0 || settings.maximumStages < 1 : plan.stages.Num( ) < 1 ) ||
 		 plan.stages.Num( ) > settings.maximumStages || NativeSurfaceName( plan.surface.type ) == NULL ||
 		 plan.surface.flags >= SURFACE_FLAG_COUNT || resolvedImages == NULL ||

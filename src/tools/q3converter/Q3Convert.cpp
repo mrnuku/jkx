@@ -448,6 +448,7 @@ static bool ClassifyTriangleOccluder( const bspShader_t &shader, const shaderLib
 	const libraryDefinition_t *definition = library.Definition( library.Find( shader.name ) );
 	const libraryFile_t		  *file		  = definition != NULL ? library.File( definition->file ) : NULL;
 	settings.limits.maximumReferences	  = work;
+	settings.assumeZeroEntityTextureOffset = true;
 	materialPlan_t		 plan;
 	materialDiagnostic_t diagnostic;
 	const bool planned = file != NULL ? PlanMaterial( file->view, definition->shader, settings, plan, diagnostic )
@@ -473,6 +474,7 @@ static bool ExportMaterial( assetSet_t &assets, const shaderView_t &source, cons
 	settings.actorFill				  = actorFill;
 	settings.entityModeFrames		  = entityModeFrames;
 	settings.limits.maximumReferences = remainingWork;
+	settings.assumeZeroEntityTextureOffset = compiledShader != NULL;
 	const uint64_t	   globalBudget = settings.limits.memoryLimit;
 	if ( assets.MemoryBytes( ) + otherHeld + 262144 >= globalBudget ) {
 		common->Warning( "q3Convert: source archive metadata leaves no material working budget" );
@@ -490,7 +492,7 @@ static bool ExportMaterial( assetSet_t &assets, const shaderView_t &source, cons
 						 int( diagnostic.error ), diagnostic.line, operation );
 		return false;
 	}
-	if ( plan.sourceFog ) {
+	if ( plan.sourceFog && plan.stages.Num( ) == 0 ) {
 		common->Warning( "q3Convert: source fog requires native volume binding (RGB %g %g %g, opaque depth %g)",
 						 double( plan.fogColor[ 0 ] ), double( plan.fogColor[ 1 ] ), double( plan.fogColor[ 2 ] ),
 						 double( plan.fogDepth ) );
@@ -1993,7 +1995,7 @@ static bool CheckFirstWalkwayClosure( const entityView_t &entities, const campai
 	return complete;
 }
 
-static bool FindCameraSourceTarget( const entityView_t &entities, const char *alias, uint64_t &work, int &match ) {
+static bool FindUniqueSourceTarget( const entityView_t &entities, const char *alias, uint64_t &work, int &match ) {
 	match = -1;
 	for ( int index = 0; index < entities.Count( ); ++index ) {
 		const uint64_t cost = uint64_t( entities.Entity( index )->pairCount ) + 1;
@@ -2010,6 +2012,21 @@ static bool FindCameraSourceTarget( const entityView_t &entities, const char *al
 		}
 	}
 	return match >= 0;
+}
+
+static bool ReadSourceEffectAim( const entityView_t &entities, int source, uint64_t &work, const float origin[ 3 ],
+								 float targetOrigin[ 3 ], idVec3 &direction ) {
+	char targetName[ 128 ];
+	int	 target;
+	bool found;
+	if ( !RunnerText( entities, source, "target", targetName, sizeof( targetName ) ) || targetName[ 0 ] == '\0' ||
+		 !FindUniqueSourceTarget( entities, targetName, work, target ) ||
+		 !entities.Vector( target, "origin", targetOrigin, found ) || !found ) {
+		return false;
+	}
+	direction.Set( targetOrigin[ 0 ] - origin[ 0 ], targetOrigin[ 1 ] - origin[ 1 ], targetOrigin[ 2 ] - origin[ 2 ] );
+	const float length = direction.Normalize( );
+	return length > 0.0f && bspView_t::FloatIsFinite( length );
 }
 
 static bool ReadSecurityAimPath( const entityView_t &entities, int source, uint64_t &work, mapScriptRunner_t &train ) {
@@ -2067,14 +2084,14 @@ static bool ReadSecurityCamera( const entityView_t &entities, int source, int fl
 		 !entities.Scalar( source, "angle", camera.securityBaseYaw, found ) ||
 		 !entities.Scalar( source, "wait", wait, found ) || wait < 0 || wait > 60 ||
 		 !RunnerText( entities, source, "target", aimAlias, sizeof( aimAlias ) ) || aimAlias[ 0 ] == '\0' ||
-		 !FindCameraSourceTarget( entities, aimAlias, work, aim ) ||
+		 !FindUniqueSourceTarget( entities, aimAlias, work, aim ) ||
 		 !RunnerText( entities, source, "target2", cycleAlias, sizeof( cycleAlias ) ) ) {
 		return false;
 	}
 	camera.securityNextEntity = -1;
 	if ( cycleAlias[ 0 ] != '\0' ) {
 		if ( idStr::Icmpn( cycleAlias, "sec_cam", 7 ) != 0 ||
-			 !FindCameraSourceTarget( entities, cycleAlias, work, camera.securityNextEntity ) ) {
+			 !FindUniqueSourceTarget( entities, cycleAlias, work, camera.securityNextEntity ) ) {
 			return false;
 		}
 		const entityString_t *type = entities.Find( camera.securityNextEntity, "classname" );
@@ -2288,6 +2305,11 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 								   fileSystem->ReadFile( "models/q3convert/jkx_floor_station_ammo.lwo", NULL ) > 0;
 	const bool			  haveBactaBundle				  = fileSystem->ReadFile( "def/jkx_bacta.def", NULL ) > 0;
 	const bool			  haveShieldBundle		 = fileSystem->ReadFile( "def/jkx_shield_pickups.def", NULL ) > 0;
+	const bool			  haveLooseBattery = fileSystem->ReadFile( "def/jkx_cargo.def", NULL ) > 0 &&
+											 fileSystem->ReadFile( "models/q3convert/jkx_cargo_battery.lwo", NULL ) > 0;
+	const bool haveLooseBlasterAmmo		   = fileSystem->ReadFile( "def/jkx_rack_items.def", NULL ) > 0 &&
+											 fileSystem->ReadFile( "models/q3convert/jkx_rack_energy.lwo", NULL ) > 0;
+	int		   loosePickupCount			   = 0;
 	bool				  haveBaseTripMine		 = false;
 	bool				  checkedGuardAssets	 = false;
 	bool				  haveGuardAssets		 = false;
@@ -2312,6 +2334,7 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 	const int attackKyleScript = 6;
 	bool	  probePatrolBound	   = false;
 	bool	  warehouseAngerBound = false;
+	bool	  generatorAngerBound  = false;
 	bool	  upperGuardBound	  = false;
 	bool	  postCoreOfficerBound = false;
 	bool	  postCoreTrooperBound = false;
@@ -2389,6 +2412,46 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 			pickup.arsenalPickupCount = int( count );
 			pickup.arsenalPickupFlags = int( flags );
 			runners.entries.Append( pickup );
+			continue;
+		}
+		const bool battery	   = classname != NULL && entities.Equal( *classname, "item_battery" );
+		const bool blasterAmmo = classname != NULL && entities.Equal( *classname, "ammo_blaster" );
+		if ( battery || blasterAmmo ) {
+			if ( ++candidates > RUNNER_LIMIT ) {
+				common->Warning( "q3Convert: JK2 runner candidate limit %d exceeded at source entity %d", RUNNER_LIMIT,
+								 index );
+				return false;
+			}
+			mapScriptRunner_t pickup		 = { };
+			const int		  skillFlagShift = 8;
+			const int		  skillFlagMask	 = 7 << skillFlagShift;
+			const int		  expectedFields = 2 + int( entities.Find( index, "targetname" ) != NULL ) +
+											   int( entities.Find( index, "angle" ) != NULL ) +
+											   int( entities.Find( index, "count" ) != NULL ) +
+											   int( entities.Find( index, "spawnflags" ) != NULL );
+			float			  count			 = 0.0f;
+			float			  flags			 = 0.0f;
+			bool			  found			 = false;
+			if ( !( battery ? haveLooseBattery : haveLooseBlasterAmmo ) ||
+				 entities.Entity( index )->pairCount != expectedFields ||
+				 !entities.Vector( index, "origin", pickup.origin, found ) || !found ||
+				 !entities.Scalar( index, "angle", pickup.actorYaw, found ) ||
+				 !entities.Scalar( index, "count", count, found ) || count < 0.0f || count > 1000000.0f ||
+				 count != float( int( count ) ) || !entities.Scalar( index, "spawnflags", flags, found ) ||
+				 flags < 0.0f || flags > 65535.0f || flags != float( int( flags ) ) ||
+				 ( int( flags ) & ~skillFlagMask ) != 0 ||
+				 !RunnerText( entities, index, "targetname", pickup.targetName, sizeof( pickup.targetName ) ) ) {
+				common->Warning( "q3Convert: deferred JK2 loose %s pickup %d (source fields or missing bundle)",
+								 battery ? "battery" : "blaster ammo", index );
+				++deferred;
+				continue;
+			}
+			pickup.sourceEntity	  = index;
+			pickup.pickupKind	  = battery ? MAP_PICKUP_BATTERY : MAP_PICKUP_BLASTER_AMMO;
+			pickup.pickupCount	  = int( count );
+			pickup.excludedSkills = int( flags ) >> skillFlagShift;
+			runners.entries.Append( pickup );
+			++loosePickupCount;
 			continue;
 		}
 		const bool			  activate	 = classname != NULL && entities.Equal( *classname, "target_activate" );
@@ -2573,6 +2636,10 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 		const bool warehouseGuard = stormtrooper && pointName != NULL &&
 									( index == 325 || index == 814 || index == 815 ) &&
 									entities.Equal( *pointName, "spawn_warehouse_troop" );
+		const bool generatorOfficer = classname != NULL && entities.Equal( *classname, "NPC_Imperial" );
+		const bool generatorGuard	= firstWalkwayPost && pointName != NULL &&
+									  entities.Equal( *pointName, "spawn_squad18" ) &&
+									  ( stormtrooper || generatorOfficer );
 		const bool rescueGuard	  = stormtrooper && pointName != NULL &&
 									( index == 299 || index == 864 || index == 949 ) &&
 									entities.Equal( *pointName, "spawn_jan_troops" );
@@ -2628,8 +2695,9 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 			sourceHurt && entities.Equal( *pointName, "gen_hurt" ) && ( index == 238 || index == 648 || index == 1054 );
 		const bool sourceGlass	= classname != NULL && entities.Equal( *classname, "func_glass" );
 		const bool location		= classname != NULL && entities.Equal( *classname, "trigger_location" );
-		const bool baseTripMine = index == 211 && classname != NULL && entities.Equal( *classname, "misc_trip_mine" ) &&
-								  pointName != NULL && entities.Equal( *pointName, "trip1" );
+		const bool tripMine		= classname != NULL && entities.Equal( *classname, "misc_trip_mine" );
+		const bool baseTripMine =
+			tripMine && index == 211 && pointName != NULL && entities.Equal( *pointName, "trip1" );
 		const bool mouseSpawner = index == 644 && classname != NULL && entities.Equal( *classname, "NPC_Droid_Mouse" );
 		const bool gonk =
 			classname != NULL && entities.Equal( *classname, "NPC_Droid_Gonk" ) && IsKejimPostExit( entities );
@@ -2639,9 +2707,9 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 														entities.Equal( *pointName, trainIdentity->alias )
 													? trainIdentity
 													: NULL;
-		if ( !relay && !trigger && !usable && !door && !breakable && !bridgeCrate && !fuelCrate && !generatorModel &&
-			 !jan && !cockpitKyle && !walkwayKyle && !cinematic2Actor && !cinematic3Actor && !shuttleGuard &&
-			 additionalKey == 0 && !sourceGlass && !location && !baseTripMine && !baseAmbushGuard && !crystalGuard &&
+		if ( !relay && !trigger && !usable && !door && !breakable && !sourceExplodingCrate && !generatorModel && !jan &&
+			 !cockpitKyle && !walkwayKyle && !cinematic2Actor && !cinematic3Actor && !shuttleGuard &&
+			 additionalKey == 0 && !sourceGlass && !location && !tripMine && !baseAmbushGuard && !crystalGuard &&
 			 !cutterGuard && !sentry && !interrogator && !fieldRunner && !turretRunner && !podGuard && !coolantGuard &&
 			 !catwalkGuard && !elevatorGuard && deathDonor == NULL && !walkwayTrooper && !towerWave && !upperGuard &&
 			 !warehouseGuard && !monitorGuard && coreTroop == NULL && !rescueGuard && !boothPatrol && !boothOfficer &&
@@ -2871,18 +2939,23 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 			++usableCount;
 			continue;
 		}
-		if ( bridgeCrate || fuelCrate ) {
-			const char *model		  = "models/q3convert/jkx_base_bridge_crate.lwo";
-			const char *expectedAlias = bridgeCrate ? "" : ( index == 171 ? "fuel_tank1" : "fuel_tank2" );
-			float		health		  = 0.0f;
+		if ( sourceExplodingCrate ) {
+			const char *model	  = "models/q3convert/jkx_base_bridge_crate.lwo";
+			const char *fuelAlias = index == 171 ? "fuel_tank1" : "fuel_tank2";
+			float		health	  = 0.0f;
+			bool		hasHealth;
 			if ( !hasRunnerOrigin || flags != 0 || runner.delay != 0 || runner.wait != 0 || callback[ 0 ] != '\0' ||
-				 strcmp( runner.targetName, expectedAlias ) != 0 || runner.scriptTargetName[ 0 ] != '\0' ||
+				 runner.scriptTargetName[ 0 ] != '\0' ||
 				 !RunnerText( entities, index, "target", runner.relayTarget, sizeof( runner.relayTarget ) ) ||
-				 idStr::Icmp( runner.relayTarget, bridgeCrate ? "t360" : "" ) != 0 ||
-				 !entities.Scalar( index, "health", health, found ) || found != fuelCrate || health != 0.0f ||
-				 ( fuelCrate && entities.Entity( index )->pairCount != 4 ) || entities.Find( index, "model" ) != NULL ||
-				 entities.Find( index, "splashDamage" ) != NULL || entities.Find( index, "splashRadius" ) != NULL ||
-				 fileSystem->ReadFile( model, NULL ) <= 0 ) {
+				 !entities.Scalar( index, "health", health, hasHealth ) || health < 0.0f || health > 1000000.0f ||
+				 health != float( int( health ) ) || !entities.Scalar( index, "angle", runner.actorYaw, found ) ||
+				 entities.Find( index, "angles" ) != NULL || entities.Find( index, "target2" ) != NULL ||
+				 ( bridgeCrate && ( runner.targetName[ 0 ] != '\0' || idStr::Icmp( runner.relayTarget, "t360" ) != 0 ||
+									hasHealth ) ) ||
+				 ( fuelCrate && ( strcmp( runner.targetName, fuelAlias ) != 0 || runner.relayTarget[ 0 ] != '\0' ||
+								  !hasHealth || health != 0.0f || entities.Entity( index )->pairCount != 4 ) ) ||
+				 entities.Find( index, "model" ) != NULL || entities.Find( index, "splashDamage" ) != NULL ||
+				 entities.Find( index, "splashRadius" ) != NULL || fileSystem->ReadFile( model, NULL ) <= 0 ) {
 				common->Warning(
 					"q3Convert: deferred Kejim exploding crate %d (missing asset or unsupported source fields)",
 					index );
@@ -2901,7 +2974,7 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 				continue;
 			}
 			runner.breakable	   = true;
-			runner.breakableHealth = fuelCrate ? 0 : 40;
+			runner.breakableHealth = hasHealth ? int( health ) : 40;
 			idStr::Copynz( runner.breakableModel, model, sizeof( runner.breakableModel ) );
 			runners.entries.Append( runner );
 			++usableCount;
@@ -3004,18 +3077,22 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 			++baseSecurityCount;
 			continue;
 		}
-		if ( baseTripMine ) {
+		if ( tripMine ) {
 			if ( fileSystem->ReadFile( "def/jkx_base_tripmine.def", NULL ) <= 0 ||
-				 fileSystem->ReadFile( "models/q3convert/jkx_base_tripmine.lwo", NULL ) <= 0 || flags != 0 ||
-				 runner.delay != 2.0f || runner.wait != 0 || entities.Entity( index )->pairCount != 6 ||
+				 fileSystem->ReadFile( "models/q3convert/jkx_base_tripmine.lwo", NULL ) <= 0 ||
+				 ( int( flags ) & ~1 ) != 0 || runner.wait != 0 || callback[ 0 ] != '\0' ||
+				 runner.scriptTargetName[ 0 ] != '\0' || entities.Find( index, "angles" ) != NULL ||
+				 entities.Find( index, "target2" ) != NULL ||
+				 !RunnerText( entities, index, "target", runner.relayTarget, sizeof( runner.relayTarget ) ) ||
 				 !hasRunnerOrigin || !entities.Scalar( index, "angle", runner.actorYaw, found ) || !found ||
-				 runner.actorYaw != 360.0f ) {
-				common->Warning( "q3Convert: deferred Base trip1 mine %d (missing bundle or unsupported fields)",
-								 index );
+				 ( baseTripMine && ( flags != 0 || runner.delay != 2.0f || entities.Entity( index )->pairCount != 6 ||
+									 runner.actorYaw != 360.0f ) ) ) {
+				common->Warning( "q3Convert: deferred JK2 trip mine %d (missing bundle or unsupported fields)", index );
 				continue;
 			}
-			runner.baseTripMine = true;
-			haveBaseTripMine	= true;
+			runner.tripMine		   = true;
+			runner.tripMineStartOn = runner.targetName[ 0 ] == '\0' || ( int( flags ) & 1 ) != 0;
+			haveBaseTripMine |= baseTripMine;
 			runners.entries.Append( runner );
 			continue;
 		}
@@ -3236,8 +3313,8 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 		}
 		if ( shuttleGuard || baseAmbushGuard || crystalGuard || cutterGuard || fieldRunner || turretRunner ||
 			 podGuard || coolantGuard || catwalkGuard || elevatorGuard || deathDonor != NULL || walkwayTrooper ||
-			 towerWave || upperGuard || warehouseGuard || monitorGuard || rescueGuard || boothPatrol || boothOfficer ||
-			 labMiner || coreTroop != NULL ) {
+			 towerWave || upperGuard || warehouseGuard || generatorGuard || monitorGuard || rescueGuard ||
+			 boothPatrol || boothOfficer || labMiner || coreTroop != NULL ) {
 			if ( !checkedGuardAssets ) {
 				haveGuardAssets	   = fileSystem->ReadFile( "def/jkx_shuttle_guards.def", NULL ) > 0 &&
 									 fileSystem->ReadFile( "models/q3convert/jkx_stormtrooper.md5mesh", NULL ) > 0;
@@ -3634,6 +3711,47 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 				runners.entries.Append( runner );
 				continue;
 			}
+			if ( generatorGuard ) {
+				const entityString_t *alias	   = entities.Find( index, "NPC_targetname" );
+				const bool			  scripted = alias != NULL;
+				// Raven's first NPC_Imperial flag selects the E-11 variant.
+				constexpr int imperialBlaster = 1;
+				const int	  fields		  = scripted ? ( generatorOfficer ? 9 : 7 ) : 3;
+				if ( !haveGuardAssets || flags != ( generatorOfficer ? imperialBlaster : 0 ) || count != 1 ||
+					 runner.wait != 0 || runner.delay != 0 || callback[ 0 ] != '\0' ||
+					 runner.scriptTargetName[ 0 ] != '\0' || !hasRunnerOrigin ||
+					 entities.Entity( index )->pairCount != fields ||
+					 !entities.Scalar( index, "angle", runner.actorYaw, found ) || found != scripted ||
+					 ( generatorOfficer && ( !scripted || !entities.Equal( *alias, "gen_imp" ) ||
+											 !MatchPostDeathDonorField( entities, index, "message", "goodie" ) ||
+											 fileSystem->ReadFile( "def/jkx_post_booth.def", NULL ) <= 0 ) ) ||
+					 ( scripted && !generatorOfficer && !entities.Equal( *alias, "gen1" ) &&
+					   !entities.Equal( *alias, "gen2" ) ) ) {
+					common->Warning( "q3Convert: deferred Post generator guard %d (source contract or assets)", index );
+					continue;
+				}
+				if ( scripted ) {
+					const char *path = "scripts/kejim_post/anger_generator.ibi";
+					const char *stem = "post_generator_anger";
+					if ( !MatchPostDeathDonorField( entities, index, "angerscript", "kejim_post/anger_generator" ) ||
+						 !MatchPostDeathDonorField( entities, index, "deathscript", "kejim_post/anger_generator" ) ||
+						 !entities.CopyString( *alias, runner.scriptTargetName, sizeof( runner.scriptTargetName ) ) ||
+						 !BindEncounterActorScript( assets, path, stem, generatorAngerBound, bytes, translated, work,
+													runners ) ) {
+						common->Warning( "q3Convert: cannot bind Post generator guard %d callbacks", index );
+						return false;
+					}
+					idStr::snPrintf( runner.actorAngerFunction, sizeof( runner.actorAngerFunction ), "jkx_icarus_%s",
+									 stem );
+					idStr::Copynz( runner.actorDeathFunction, runner.actorAngerFunction,
+								   sizeof( runner.actorDeathFunction ) );
+				}
+				idStr::Copynz( runner.actorSpawnDef, generatorOfficer ? "jkx_post_booth_officer" : "jkx_stormtrooper",
+							   sizeof( runner.actorSpawnDef ) );
+				runner.actorSpawnCombat = true;
+				runners.entries.Append( runner );
+				continue;
+			}
 			if ( warehouseGuard ) {
 				const entityString_t *anger	   = entities.Find( index, "angerscript" );
 				const bool			  scripted = index != 325;
@@ -3905,11 +4023,11 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 			translated.Clear( false );
 			if ( !assets.Find( path, reference ) || !assets.Read( reference, bytes, 128u ) ||
 				 !view.Open( bytes.Ptr( ), bytes.Num( ) ) || view.Count( ) != 1 ||
-				 !view.ReadInstruction( icarusView_t::FIRST_INSTRUCTION, instruction ) || instruction.opcode != 26 ||
-				 instruction.flags != 0 || instruction.memberCount != 2 || !view.ReadMember( instruction, 0, field ) ||
-				 field.Text( ) == NULL || strcmp( field.Text( ), "SET_INVINCIBLE" ) != 0 ||
-				 !view.ReadMember( instruction, 1, value ) || value.Text( ) == NULL ||
-				 strcmp( value.Text( ), "true" ) != 0 ||
+				 !view.ReadInstruction( icarusView_t::FIRST_INSTRUCTION, instruction ) ||
+				 instruction.opcode != ravenIcarus::ID_SET || instruction.flags != 0 || instruction.memberCount != 2 ||
+				 !view.ReadMember( instruction, 0, field ) || field.Text( ) == NULL ||
+				 strcmp( field.Text( ), "SET_INVINCIBLE" ) != 0 || !view.ReadMember( instruction, 1, value ) ||
+				 value.Text( ) == NULL || strcmp( value.Text( ), "true" ) != 0 ||
 				 !WriteIcarusScript( view, "post_walkway_fake_kyle", &translated, result ) ) {
 				common->Warning( "q3Convert: invalid Post walkway Kyle callback '%s'", path );
 				return false;
@@ -3970,9 +4088,9 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 				if ( !assets.Find( runner.sourceScript, reference ) || !assets.Read( reference, bytes, 1024 ) ||
 					 !view.Open( bytes.Ptr( ), bytes.Num( ) ) || view.Count( ) != 1 ||
 					 !view.ReadInstruction( icarusView_t::FIRST_INSTRUCTION, instruction ) ||
-					 instruction.opcode != 30 || instruction.flags != 0 || instruction.memberCount != 1 ||
-					 !view.ReadMember( instruction, 0, target ) || target.Text( ) == NULL ||
-					 strcmp( target.Text( ), "cinematic2_script" ) != 0 ||
+					 instruction.opcode != ravenIcarus::ID_USE || instruction.flags != 0 ||
+					 instruction.memberCount != 1 || !view.ReadMember( instruction, 0, target ) ||
+					 target.Text( ) == NULL || strcmp( target.Text( ), "cinematic2_script" ) != 0 ||
 					 !WriteIcarusScript( view, "base_cinematic2_start", &translated, result ) ) {
 					common->Warning( "q3Convert: deferred cinematic2 Kyle spawn callback" );
 					continue;
@@ -4554,15 +4672,11 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 			continue;
 		}
 		if ( walkwayTrail ) {
+			idVec3 direction;
 			if ( flags != 0 || entities.Entity( index )->pairCount != 4 || count != 1 || runner.wait != 0 ||
 				 runner.delay != 0 || callback[ 0 ] != '\0' || runner.scriptTargetName[ 0 ] != '\0' ||
-				 !hasRunnerOrigin || !MatchPostDeathDonorField( entities, index, "target", "t369" ) ||
-				 entities.Entity( 1769 )->pairCount != 3 ||
-				 !MatchPostDeathDonorField( entities, 1769, "classname", "info_notnull" ) ||
-				 !MatchPostDeathDonorField( entities, 1769, "targetname", "t369" ) ||
-				 !entities.Vector( 1769, "origin", runner.walkwayTrailAim, found ) || !found ||
-				 runner.walkwayTrailAim[ 0 ] != 356 || runner.walkwayTrailAim[ 1 ] != 2992 ||
-				 runner.walkwayTrailAim[ 2 ] != -548 ) {
+				 !hasRunnerOrigin ||
+				 !ReadSourceEffectAim( entities, index, work, runner.origin, runner.walkwayTrailAim, direction ) ) {
 				common->Warning( "q3Convert: invalid Post hall trail source or aim point" );
 				return false;
 			}
@@ -4586,13 +4700,10 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 		if ( coreBeam ) {
 			const entityString_t *effect = entities.Find( index, "fxFile" );
 			float				  aim[ 3 ];
+			idVec3				  direction;
 			if ( flags != 1 || entities.Entity( index )->pairCount != 6 || !hasRunnerOrigin || effect == NULL ||
 				 !entities.Equal( *effect, "env/beam" ) ||
-				 !MatchPostDeathDonorField( entities, index, "target", "info_beam" ) ||
-				 !MatchPostDeathDonorField( entities, 75, "classname", "info_notnull" ) ||
-				 !MatchPostDeathDonorField( entities, 75, "targetname", "info_beam" ) ||
-				 !entities.Vector( 75, "origin", aim, found ) || !found || aim[ 0 ] != 4413 || aim[ 1 ] != 578 ||
-				 aim[ 2 ] != -534 ) {
+				 !ReadSourceEffectAim( entities, index, work, runner.origin, aim, direction ) ) {
 				common->Warning( "q3Convert: invalid Post chamber core effect %d", index );
 				return false;
 			}
@@ -4601,14 +4712,14 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 				common->Warning( "q3Convert: deferred Post chamber core effect (run jk2-post-core-beam)" );
 				continue;
 			}
-			// Retail FX_ORG2_FROM_TRACE extends the +Z aim to WORLD_SIZE, not the aim marker.
-			constexpr float ravenTraceRange = 131072.0f;
+			// Raven FX_ORG2_FROM_TRACE traces along the authored direction for WORLD_SIZE.
+			const float FX_MAX_TRACE_DIST	= 131072.0f;
 			runner.coreBeam					= true;
 			runner.fixedBeam				= true;
 			runner.fixedBeamWait			= 200;
-			runner.fixedBeamEndpoint[ 0 ]	= runner.origin[ 0 ];
-			runner.fixedBeamEndpoint[ 1 ]	= runner.origin[ 1 ];
-			runner.fixedBeamEndpoint[ 2 ]	= runner.origin[ 2 ] + ravenTraceRange;
+			for ( int axis = 0; axis < 3; ++axis ) {
+				runner.fixedBeamEndpoint[ axis ] = runner.origin[ axis ] + direction[ axis ] * FX_MAX_TRACE_DIST;
+			}
 			runners.entries.Append( runner );
 			++fixedBeamCount;
 			continue;
@@ -5733,7 +5844,7 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 			coolantCycle ? WriteIcarusTimedUseCycle( script, index, &translated, result )
 						 : WriteIcarusScript( script, stem, &translated, result, CollectCampaignSound, &soundContext );
 		char failurePath[ 512 ] = { };
-		if ( !translatedCallback && result.opcode == 32 ) { // ICARUS RUN requires archive dependency resolution.
+		if ( !translatedCallback && result.opcode == ravenIcarus::ID_RUN ) {
 			runners.sounds.SetNum( firstSound );
 			translated.Clear( false );
 			campaignRunContext_t runContext = { assets, work };
@@ -5782,9 +5893,9 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 			char				  skipStem[ 32 ];
 			idStr::snPrintf( skipStem, sizeof( skipStem ), "skip_runner_%d", index );
 			if ( !script.ReadInstruction( icarusView_t::FIRST_INSTRUCTION, registration ) ||
-				 registration.opcode != 26 || registration.flags != 0 || registration.memberCount != 2 ||
-				 !script.ReadMember( registration, 0, field ) || field.Text( ) == NULL ||
-				 idStr::Icmp( field.Text( ), "SET_CINEMATIC_SKIPSCRIPT" ) != 0 ||
+				 registration.opcode != ravenIcarus::ID_SET || registration.flags != 0 ||
+				 registration.memberCount != 2 || !script.ReadMember( registration, 0, field ) ||
+				 field.Text( ) == NULL || idStr::Icmp( field.Text( ), "SET_CINEMATIC_SKIPSCRIPT" ) != 0 ||
 				 !script.ReadMember( registration, 1, callbackPath ) || callbackPath.Text( ) == NULL ||
 				 idStr::Icmp( callbackPath.Text( ), source ) != 0 || !CanonicalIcarusPath( source, skipPath ) ||
 				 !assets.Find( skipPath, skipReference ) || !assets.Read( skipReference, skipBytes, 16384 ) ||
@@ -6081,10 +6192,10 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 		translated.Clear( false );
 		if ( haveAngerRunner && assets.Find( guardScript, reference ) && assets.Read( reference, bytes, 1024u ) &&
 			 view.Open( bytes.Ptr( ), bytes.Num( ) ) && view.Count( ) == 2 &&
-			 view.ReadInstruction( icarusView_t::FIRST_INSTRUCTION, remove ) && remove.opcode == 34 &&
-			 view.ReadMember( remove, 0, removedTarget ) && removedTarget.Text( ) != NULL &&
-			 idStr::Icmp( removedTarget.Text( ), "run_start_level" ) == 0 &&
-			 view.ReadInstruction( remove.nextOffset, use ) && use.opcode == 30 &&
+			 view.ReadInstruction( icarusView_t::FIRST_INSTRUCTION, remove ) &&
+			 remove.opcode == ravenIcarus::ID_REMOVE && view.ReadMember( remove, 0, removedTarget ) &&
+			 removedTarget.Text( ) != NULL && idStr::Icmp( removedTarget.Text( ), "run_start_level" ) == 0 &&
+			 view.ReadInstruction( remove.nextOffset, use ) && use.opcode == ravenIcarus::ID_USE &&
 			 view.ReadMember( use, 0, usedTarget ) && usedTarget.Text( ) != NULL &&
 			 idStr::Icmp( usedTarget.Text( ), "run_anger_shuttle" ) == 0 &&
 			 WriteIcarusScript( view, "shuttle_guard_callback", &translated, result ) ) {
@@ -6113,7 +6224,7 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 						podGuardCount - coolantGuardCount - cutterGuardCount - baseSecurityCount - fixedBeamCount -
 						mouseSpawnerCount - beamTrainCount - movingBeamCount - coolantSteamCount - hallSteamCount -
 						tubeEffectCount - elevatorGuardCount - shieldPickupCount - bactaPickupCount -
-						floorStationCount - securityCount,
+						floorStationCount - securityCount - loosePickupCount,
 					deferred );
 	common->Printf( "q3Convert: prepared %d native JK2 point relays, %d deferred\n", relayCount, deferredRelays );
 	common->Printf( "q3Convert: prepared %d native JK2 brush triggers\n", triggerCount );
@@ -6134,6 +6245,7 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 	common->Printf( "q3Convert: prepared %d native JK2 floor stations\n", floorStationCount );
 	common->Printf( "q3Convert: prepared %d native JK2 security cameras\n", securityCount );
 	common->Printf( "q3Convert: prepared %d native JK2 shield pickups\n", shieldPickupCount );
+	common->Printf( "q3Convert: prepared %d native JK2 loose battery and blaster ammo pickups\n", loosePickupCount );
 	common->Printf( "q3Convert: prepared %d native JK2 Base elevator guards\n", elevatorGuardCount );
 	common->Printf( "q3Convert: prepared %d native JK2 Base tube effects\n", tubeEffectCount );
 	common->Printf( "q3Convert: prepared %d native JK2 coolant steam emitters\n", coolantSteamCount );
@@ -6185,12 +6297,27 @@ static bool ExportMap( const bspView_t &bsp, const unsigned char *sourceBytes, i
 		lightSettings_t lightSettings;
 		lightSettings.limits				   = entitySettings.limits;
 		lightSettings.limits.maximumReferences = settings.geometry.limits.maximumReferences;
+		lightSettings.q3map2TargetCompatibility = true;
 		const uint64_t sourceHeld =
 			uint64_t( bsp.FileBytes( ) ) + uint64_t( starts.NumAllocated( ) ) * sizeof( mapStart_t );
 		if ( !lights.Open( entities, sourceHeld, lightSettings ) ) {
 			common->Warning( "q3Convert: retained light export failed (%d, entity %d)",
 							 int( lights.Diagnostic( ).error ), lights.Diagnostic( ).sourceEntity );
 			return false;
+		}
+		for ( int index = 0; index < lights.Count( ); ++index ) {
+			const retainedLight_t &light = *lights.Light( index );
+			if ( light.ambiguousTargetResolved ) {
+				common->Warning( "q3Convert: source light %d has an ambiguous target; selected entity %d by the "
+								 "q3map2 first-exact compatibility rule",
+								 light.sourceEntity, light.targetEntity );
+			}
+			if ( light.missingTargetFallback ) {
+				const entityString_t &target = *entities.Find( light.sourceEntity, "target" );
+				common->Warning(
+					"q3Convert: source light %d target '%.*s' is absent; exported as a point at its authored origin",
+					light.sourceEntity, Min( target.length, 96 ), entities.StringData( target ) );
+			}
 		}
 		const uint64_t lightStorage = uint64_t( lights.Count( ) + 16 ) * sizeof( retainedLight_t );
 		if ( lightStorage >= settings.geometry.limits.memoryLimit ) {
@@ -7237,7 +7364,7 @@ static void ExportLitScene( const bspView_t &bsp, const unsigned char *bytes, in
 			common->Warning( "q3Convert: invalid source material reference" );
 			return;
 		}
-		if ( surface.type != 4 && surface.fog >= 0 ) {
+		if ( surface.type != MST_FLARE && surface.fog >= 0 ) {
 			bspFog_t fog;
 			if ( !bsp.ReadFog( surface.fog, fog ) || fog.brush < model.firstBrush ||
 				 fog.brush - model.firstBrush >= model.brushCount ) {
@@ -7246,8 +7373,8 @@ static void ExportLitScene( const bspView_t &bsp, const unsigned char *bytes, in
 				return;
 			}
 		}
-		if ( surface.type != 4 && ( shader.surfaceFlags & raven::SURF_NODRAW ) == 0 &&
-			 ( surface.type == 2 || surface.indexCount > 0 ) ) {
+		if ( surface.type != MST_FLARE && ( shader.surfaceFlags & raven::SURF_NODRAW ) == 0 &&
+			 ( surface.type == MST_PATCH || surface.indexCount > 0 ) ) {
 			used[ surface.shader ] = ( shader.contents & raven::CONTENTS_FOG ) != 0 ? 2 : 1;
 		}
 	}
@@ -7301,8 +7428,8 @@ static void ExportLitScene( const bspView_t &bsp, const unsigned char *bytes, in
 						 !bsp.ReadShader( surface.shader, shader ) ) {
 						return;
 					}
-					if ( surface.type != 4 && ( shader.surfaceFlags & raven::SURF_NODRAW ) == 0 &&
-						 ( surface.type == 2 || surface.indexCount > 0 ) ) {
+					if ( surface.type != MST_FLARE && ( shader.surfaceFlags & raven::SURF_NODRAW ) == 0 &&
+						 ( surface.type == MST_PATCH || surface.indexCount > 0 ) ) {
 						used[ surface.shader ] = ( shader.contents & raven::CONTENTS_FOG ) != 0 ? 2 : 1;
 					}
 				}
@@ -7332,6 +7459,7 @@ static void ExportLitScene( const bspView_t &bsp, const unsigned char *bytes, in
 			return;
 		}
 		materialSettings_t fogSettings;
+		fogSettings.assumeZeroEntityTextureOffset = true;
 		fogSettings.limits.memoryLimit -=
 			size_t( baseHeld + assets.MemoryBytes( ) + library.MemoryBytes( ) + exportTableBudget );
 		if ( refreshMap == NULL && !PrepareFogs( bsp, model, library, fogSettings, remainingWork, fogs ) ) {
@@ -7349,29 +7477,33 @@ static void ExportLitScene( const bspView_t &bsp, const unsigned char *bytes, in
 			}
 			bspShader_t shader;
 			bsp.ReadShader( i, shader );
-			if ( used[ i ] == 2 ) {
-				if ( refreshMap != NULL ) {
-					continue;
-				}
-				bool bound = false;
-				for ( int fog = 0; fog < fogs.Num( ) && remainingWork != 0; ++fog ) {
-					--remainingWork;
-					bspFog_t source;
-					if ( bsp.ReadFog( fogs[ fog ].sourceFog, source ) &&
-						 idStr::Icmp( shader.name, source.shader ) == 0 ) {
-						bound = true;
-						break;
-					}
-				}
-				if ( !bound ) {
-					common->Warning( "q3Convert: fog boundary '%s' has no bound native volume", shader.name );
-					success = false;
-				}
-				continue;
-			}
 			const int				   selected	  = library.Find( shader.name );
 			const libraryDefinition_t *definition = library.Definition( selected );
 			const libraryFile_t		  *file		  = definition != NULL ? library.File( definition->file ) : NULL;
+			if ( used[ i ] == 2 ) {
+				if ( refreshMap == NULL ) {
+					bool bound = false;
+					for ( int fog = 0; fog < fogs.Num( ) && remainingWork != 0; ++fog ) {
+						--remainingWork;
+						bspFog_t source;
+						if ( bsp.ReadFog( fogs[ fog ].sourceFog, source ) &&
+							 idStr::Icmp( shader.name, source.shader ) == 0 ) {
+							bound = true;
+							break;
+						}
+					}
+					if ( !bound ) {
+						common->Warning( "q3Convert: fog boundary '%s' has no bound native volume", shader.name );
+						success = false;
+						break;
+					}
+				}
+				const shaderRecord_t *record = file != NULL ? file->view.Shader( definition->shader ) : NULL;
+				if ( record == NULL || record->stageCount == 0 ) {
+					continue;
+				}
+				used[ i ] = 1;
+			}
 			if ( refreshMap == NULL && modelIndex == 0 && file != NULL &&
 				 ( shader.surfaceFlags & raven::SURF_SKY ) != 0 &&
 				 !CollectSunLights( file->view, definition->shader, model, shader.name, remainingWork, suns ) ) {
@@ -7463,6 +7595,8 @@ static void ExportLitScene( const bspView_t &bsp, const unsigned char *bytes, in
 				}
 				++generated;
 				common->Printf( "q3Convert: scene shader %d '%s' -> %s\n", i, shader.name, names[ i ].c_str( ) );
+			} else {
+				common->Warning( "q3Convert: scene shader %d '%s' could not be exported", i, shader.name );
 			}
 		}
 		for ( int i = 0; i < campaign.sounds.Num( ) && success; ++i ) {
@@ -7501,7 +7635,8 @@ static void ExportLitScene( const bspView_t &bsp, const unsigned char *bytes, in
 		}
 		--remainingWork;
 		const surfaceEmission_t &emission = skyEmissions[ surface.shader ];
-		if ( emission.intensity == 0 || surface.type == 4 || ( surface.type != 2 && surface.indexCount == 0 ) ) {
+		if ( emission.intensity == 0 || surface.type == MST_FLARE ||
+			 ( surface.type != MST_PATCH && surface.indexCount == 0 ) ) {
 			continue;
 		}
 		bspShader_t shader;
@@ -7638,7 +7773,8 @@ static void ExportLitScene( const bspView_t &bsp, const unsigned char *bytes, in
 				break;
 			}
 			--remainingWork;
-			if ( surface.type == 4 || used[ surface.shader ] != 1 || emissions[ surface.shader ].intensity == 0 ) {
+			if ( surface.type == MST_FLARE || used[ surface.shader ] != 1 ||
+				 emissions[ surface.shader ].intensity == 0 ) {
 				continue;
 			}
 			bspShader_t emitterShader;
@@ -7647,7 +7783,7 @@ static void ExportLitScene( const bspView_t &bsp, const unsigned char *bytes, in
 				break;
 			}
 			if ( ( emitterShader.surfaceFlags & raven::SURF_NODRAW ) != 0 ||
-				 ( surface.type != 2 && surface.indexCount == 0 ) ) {
+				 ( surface.type != MST_PATCH && surface.indexCount == 0 ) ) {
 				continue;
 			}
 			const uint64_t	   held = baseHeld + PathMemory( owned ) + nameStorage + keyStorage +
@@ -7697,7 +7833,7 @@ static void ExportLitScene( const bspView_t &bsp, const unsigned char *bytes, in
 			if ( !bound && spotTrim != NULL ) {
 				projectorTrim_t trim;
 				if ( !TrimProjectorDepth( bsp, model, *spotTrim, geometry.limits, remainingWork, light.projector, trim,
-										  triangleTrace, mesh.sourceSurface ) ) {
+										  triangleTrace, mesh.sourceSurface, light.apexOffset ) ) {
 					common->Warning( "q3Convert: surface trim trace failed for surface %d", mesh.sourceSurface );
 					success = false;
 					break;
@@ -8334,7 +8470,7 @@ static void IcarusMapInfo( const char *base, const char *member ) {
 		int					offset = icarusView_t::FIRST_INSTRUCTION;
 		icarusInstruction_t instruction;
 		while ( view.ReadInstruction( offset, instruction ) ) {
-			if ( instruction.opcode == 26 && instruction.memberCount == 2 ) {
+			if ( instruction.opcode == ravenIcarus::ID_SET && instruction.memberCount == 2 ) {
 				icarusMember_t field;
 				icarusMember_t dependency;
 				if ( view.ReadMember( instruction, 0, field ) && field.Text( ) != NULL &&
@@ -8344,7 +8480,7 @@ static void IcarusMapInfo( const char *base, const char *member ) {
 					return;
 				}
 			}
-			if ( instruction.opcode == 20 ) {
+			if ( instruction.opcode == ravenIcarus::ID_SOUND ) {
 				++soundReferences;
 				icarusMember_t	 channel;
 				icarusMember_t	 sample;
@@ -8363,7 +8499,7 @@ static void IcarusMapInfo( const char *base, const char *member ) {
 				if ( !EnqueueIcarus( dependency, script.name, offset, scripts, work ) ) {
 					++invalid;
 				}
-			} else if ( instruction.opcode == 32 ) {
+			} else if ( instruction.opcode == ravenIcarus::ID_RUN ) {
 				common->Warning( "q3Convert: unresolved ICARUS RUN in '%s' at byte %d", script.name, offset );
 				++dynamicRuns;
 			}
@@ -8446,7 +8582,7 @@ static void IcarusTranslate( const char *base, const char *member, const char *s
 		success = static_cast<idFile *>( file ) != NULL &&
 				  WriteIcarusScript( view, stem, file, result, CollectIcarusSound, &sounds ) && file->Sync( );
 	}
-	if ( !success && result.opcode == 32 && !result.writeFailed ) {
+	if ( !success && result.opcode == ravenIcarus::ID_RUN && !result.writeFailed ) {
 		sounds.entries.Clear( );
 		sounds.linked					= true;
 		campaignRunContext_t runContext = { assets, workBudget };
@@ -10948,6 +11084,7 @@ static void ExportJK2BaseSecurity( const char *base ) {
 	bool			  success	   = owned.Num( ) != 0;
 	idStr			  definitions  = "model jkx_base_security_officer_model\n{\n"
 									 "mesh models/q3convert/jkx_base_security_officer.md5mesh\n"
+									 "offset ( 0 0 24 )\n"
 									 "channel torso ( *lower_lumbar )\nchannel legs ( *jkx_origin -*lower_lumbar )\n";
 	const char *const clips[]	   = { "BOTH_STAND3",	   "BOTH_WALK1",	  "BOTH_RUN1",	 "BOTH_PAIN1",
 									   "BOTH_DEATH1",	   "BOTH_DEATH2",	  "BOTH_DEATH3", "BOTH_ATTACK3",
@@ -11103,6 +11240,7 @@ static void ExportJK2DefaultImperial( const char *base ) {
 	if ( success ) {
 		idStr definition =
 			"model jkx_default_imperial_model\n{\nmesh models/q3convert/jkx_cinematic2_imperial.md5mesh\n"
+			"offset ( 0 0 24 )\n"
 			"channel torso ( *lower_lumbar )\nchannel legs ( *jkx_origin -*lower_lumbar )\n"
 			"anim idle models/q3convert/jkx_default_imperial_idle.md5anim\n";
 		success = AppendJK2WalkRunFootsteps( base, "imperial", "boot", "jkx_base_security_officer_walk",
@@ -13379,7 +13517,7 @@ static bool ClassifyRetainedWorld( const char *base, const bspView_t &bsp, const
 				 surface.shader >= count ) {
 				return false;
 			}
-			if ( surface.type == 4 || ( surface.type != 2 && surface.indexCount == 0 ) ||
+			if ( surface.type == MST_FLARE || ( surface.type != MST_PATCH && surface.indexCount == 0 ) ||
 				 classified[ surface.shader ] ) {
 				continue;
 			}

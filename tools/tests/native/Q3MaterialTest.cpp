@@ -210,11 +210,27 @@ int MaterialFixtures( ) {
 	Check( !PlanMaterial( source, 0, settings, plan, diagnostic ) && diagnostic.error == MATERIAL_CANCELLED,
 		   "material cancellation ignored" );
 	const unsigned char repeated[] = "textures/repeated {\ncull none\ncull back\n"
-									 "{map textures/a.tga rgbGen vertex rgbGen identity}\n}";
+									 "{map textures/a.tga rgbGen vertex rgbGen identity alphaGen identity}\n}";
 	Check( source.Open( repeated, sizeof( repeated ) ) &&
 			   PlanMaterial( source, 0, materialSettings_t( ), plan, diagnostic ) && !plan.twoSided &&
 			   !plan.stages[ 0 ].vertexColor,
 		   "repeated cull/color fields retained stale earlier state" );
+	const unsigned char foliage[] =
+		"models/foliage {\nq3map_nolightmap\nq3map_onlyvertexlighting\ncull disable\n"
+		"{map models/foliage.tga alphaFunc GE128 rgbGen vertex}\n}\n"
+		"models/exact {{map models/foliage.tga alphaFunc GE128 rgbGen exactVertex}}\n"
+		"models/constant {{map models/foliage.tga alphaFunc GE128 alphaGen const .2 rgbGen vertex}}\n";
+	shaderView_t   foliageSource;
+	materialPlan_t foliagePlan;
+	Check( foliageSource.Open( foliage, sizeof( foliage ) ) &&
+			   PlanMaterial( foliageSource, 0, materialSettings_t( ), foliagePlan, diagnostic ) &&
+			   foliagePlan.stages.Num( ) == 1 && foliagePlan.stages[ 0 ].vertexColor &&
+			   foliagePlan.stages[ 0 ].alphaTest == MATERIAL_ALPHA_GE128 &&
+			   !PlanMaterial( foliageSource, 1, materialSettings_t( ), foliagePlan, diagnostic ) &&
+			   diagnostic.error == MATERIAL_UNSUPPORTED &&
+			   !PlanMaterial( foliageSource, 2, materialSettings_t( ), foliagePlan, diagnostic ) &&
+			   diagnostic.error == MATERIAL_UNSUPPORTED,
+		   "Raven vertex RGB did not supply implicit alpha or overrode an independent alpha mode" );
 	materialFile_t cancelled;
 	Check( !WriteMaterial( source, plan, "textures/test/cancelled", images, 2, cancelled, settings, diagnostic ) &&
 			   diagnostic.error == MATERIAL_CANCELLED && cancelled.bytes.Num( ) == 0,
@@ -700,8 +716,17 @@ int MaterialFixtures( ) {
 		Check( accepted == ( stages == 4 ) && ( !accepted || MaterialImageCount( plan ) == 128 ),
 			   "expanded image-stage limit ignored" );
 	}
-	const unsigned char fogShaders[] = "textures/fog {\nsurfaceparm fog\nfogparms ( .5 .75 1 ) 4000\n}\n"
-									   "textures/badfog {\nsurfaceparm fog\nfogparms ( 0 0 1 ) -1\n}\n";
+	const unsigned char fogShaders[] =
+		"textures/fog {\nsurfaceparm fog\nfogparms ( .5 .75 1 ) 4000\n}\n"
+		"textures/badfog {\nsurfaceparm fog\nfogparms ( 0 0 1 ) -1\n}\n"
+		"textures/blackfog {\nqer_nocarve\nsurfaceparm fog\nfogparms ( 0 0 0 ) 3072\n}\n"
+		"textures/fogwater {\nsurfaceparm water\nsurfaceparm fog\nsurfaceparm trans\nsort seeThrough\n"
+		"fogparms ( .32549 .635294 .0156863 ) 256\ndeformvertexes wave 100 sin 1 2 0 .25\n"
+		"{ map a.tga blendFunc add rgbGen wave noise .5 .1 0 25 tcMod turb 1 .05 -1 .05 "
+		"tcMod scroll .01 -.025 tcMod stretch noise 1 .01 0 .05 }\n"
+		"{ map b.tga blendFunc add rgbGen wave sin .25 .1 .5 1 tcMod scroll .05 .05 "
+		"tcMod turb 1 .1 1 .005 tcMod stretch noise 1 .01 0 .05 tcMod scale .5 .5 }\n"
+		"{ map $lightmap blendFunc GL_DST_COLOR GL_SRC_COLOR }\n}\n";
 	Check( source.Open( fogShaders, sizeof( fogShaders ) ) && PlanMaterial( source, 0, settings, plan, diagnostic ) &&
 			   plan.sourceFog && plan.fogColor[ 0 ] == .5f && plan.fogColor[ 1 ] == .75f && plan.fogDepth == 4000 &&
 			   plan.stages.Num( ) == 0,
@@ -711,6 +736,21 @@ int MaterialFixtures( ) {
 			   fogOutput.bytes.Num( ) == 0,
 		   "fog emitted as ordinary surface material" );
 	Check( !PlanMaterial( source, 1, settings, plan, diagnostic ), "negative fog depth accepted" );
+	Check( PlanMaterial( source, 2, settings, plan, diagnostic ) && plan.sourceFog && plan.fogDepth == 3072 &&
+			   plan.editorOnlyLines == 1 && plan.stages.Num( ) == 0,
+		   "editor no-carve flag blocked a valid fog volume" );
+	Check( PlanMaterial( source, 3, settings, plan, diagnostic ) && plan.sourceFog && plan.sourceWater &&
+			   plan.fogColor[ 1 ] == .635294f && plan.fogDepth == 256 && plan.sourceWaveDeform && plan.translucent &&
+			   plan.stages.Num( ) == 2 && plan.excludedLightmapStages == 1 && plan.noShadows && plan.nonSolid,
+		   "fog volume metadata or drawable liquid stages lost" );
+	materialFile_t fogWater;
+	Check( WriteMaterial( source, plan, "textures/test/fogwater", images, 2, fogWater, settings, diagnostic ),
+		   "fog-water surface material did not export" );
+	fogWater.bytes.Append( 0 );
+	const char *fogWaterText = reinterpret_cast<const char *>( fogWater.bytes.Ptr( ) );
+	Check( strstr( fogWaterText, "\nwater\n" ) != NULL && strstr( fogWaterText, "deform expand" ) != NULL &&
+			   strstr( fogWaterText, "fogLight" ) == NULL,
+		   "fog-water surface did not retain its draw behavior separately from the volume" );
 	const unsigned char spriteShader[] =
 		"textures/sprite {\ndeformVertexes autoSprite\n{map a.tga blendFunc add alphaFunc GE128}\n}\n";
 	Check( source.Open( spriteShader, sizeof( spriteShader ) ) &&
@@ -730,7 +770,11 @@ int MaterialFixtures( ) {
 		"textures/badwave {\ndeformvertexes wave 100 sin 0 nan 0 1\n{map a.tga}\n}\n"
 		"textures/duplicate {\ndeformvertexes wave 100 sin 0 1 0 1\n"
 		"deformvertexes wave 100 sin 0 1 0 1\n{map a.tga}\n}\n"
-		"textures/unsupportedwave {\ndeformvertexes wave 100 noise 0 1 0 1\n{map a.tga}\n}";
+		"textures/unsupportedwave {\ndeformvertexes wave 100 noise 0 1 0 1\n{map a.tga}\n}\n"
+		"textures/clipfield {\nsurfaceparm nomarks\nsurfaceparm nonsolid\nsurfaceparm playerclip\n"
+		"surfaceparm shotclip\nsurfaceparm forcefield\nsurfaceparm trans\nq3map_nolightmap\n"
+		"{map a.tga blendFunc add rgbGen wave sin .65 .35 0 .2 tcMod scroll -1 2}\n"
+		"{map b.tga blendFunc add tcMod scroll 2 1}\n}";
 	Check( source.Open( fluids, sizeof( fluids ) ) && PlanMaterial( source, 0, settings, plan, diagnostic ) &&
 			   plan.sourceForcefield && !plan.sourceWater && !plan.nonSolid && !plan.noShadows,
 		   "forcefield intent changed collision or shadows" );
@@ -756,9 +800,40 @@ int MaterialFixtures( ) {
 		Check( !PlanMaterial( source, i, settings, plan, diagnostic ) && !plan.valid,
 			   "malformed, duplicate or unsupported deformation accepted" );
 	}
+	Check( PlanMaterial( source, 5, settings, plan, diagnostic ) && plan.sourceForcefield && plan.nonSolid &&
+			   plan.noMarks && plan.translucent && plan.noShadows && plan.stages.Num( ) == 2 &&
+			   plan.stages[ 0 ].blend == MATERIAL_ADD && plan.stages[ 1 ].blend == MATERIAL_ADD,
+		   "forcefield clip metadata blocked or changed the additive draw stages" );
+	materialFile_t field;
+	Check( WriteMaterial( source, plan, "textures/test/clipfield", images, 2, field, settings, diagnostic ),
+		   "forcefield material write failed" );
+	field.bytes.Append( 0 );
+	Check(
+		strstr( reinterpret_cast<const char *>( field.bytes.Ptr( ) ), "gameplay reflection is not material rendering" ),
+		"forcefield material omitted its reflection limitation" );
 	Check( PlanMaterial( source, 0, settings, plan, diagnostic ) && !plan.sourceWaveDeform && !plan.sourceWater &&
 			   !plan.sourceSeeThroughSort && !plan.sourceNoVertexShadows,
 		   "material source policies leaked between plans" );
+	const unsigned char entityTranslate[] =
+		"textures/entitytranslate {\n{ map a.tga tcMod rotate 1 tcMod scroll .3 .4 tcMod entityTranslate }\n"
+		"{ map b.tga blendFunc GL_ONE GL_SRC_ALPHA }\n}\n";
+	Check( source.Open( entityTranslate, sizeof( entityTranslate ) ) &&
+			   !PlanMaterial( source, 0, settings, plan, diagnostic ),
+		   "entity UV translation without an authorized zero-offset context was accepted" );
+	materialSettings_t bspMaterial			  = settings;
+	bspMaterial.assumeZeroEntityTextureOffset = true;
+	Check( PlanMaterial( source, 0, bspMaterial, plan, diagnostic ) && plan.approximations == 3 &&
+			   plan.stages.Num( ) == 2 && plan.stages[ 0 ].modifierCount == 3 &&
+			   plan.stages[ 0 ].modifiers[ 2 ].kind == materialStage_t::UV_SCROLL &&
+			   plan.stages[ 0 ].modifiers[ 2 ].values[ 0 ] == 0 && plan.stages[ 0 ].modifiers[ 2 ].values[ 1 ] == 0,
+		   "BSP zero-offset entity translation lost its source order or approximation receipt" );
+	materialFile_t staticTranslate;
+	Check( WriteMaterial( source, plan, "textures/test/entitytranslate", images, 2, staticTranslate, bspMaterial,
+						  diagnostic ),
+		   "BSP entity translation material write failed" );
+	staticTranslate.bytes.Append( 0 );
+	Check( strstr( reinterpret_cast<const char *>( staticTranslate.bytes.Ptr( ) ), "scroll time * 0, time * 0" ),
+		   "BSP entity translation wrote a nonidentity offset" );
 	const unsigned char skies[] =
 		"textures/sky {\nsurfaceparm sky\nnotc\nq3map_sun 1 .5 .25 100 0 90\nskyParms textures/sky/day 512 -\n}\n"
 		"textures/clouds {\nsurfaceparm sky\nskyParms textures/sky/day 512 -\n{map clouds.tga}\n}\n"

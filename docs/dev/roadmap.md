@@ -1726,6 +1726,11 @@ workstream with scope, dependencies and acceptance before implementation.
 
 ## JKX rebuild from the upstream baseline
 
+The [Jedi Outcast offline conversion evidence](jkx-jk2-offline-conversion.md)
+tracks the retail BSP inventory, native export and compiler receipts, and
+remaining campaign binding gaps. Offline geometry coverage and playable
+mission qualification are separate acceptance checks.
+
 The `jkx` branch starts at `main` (`ef29a3c2`), not at the old feature tip.
 `feature/jkx` and `codex/jkx-lighting-experiments` retain the previous port as
 references. Main remains the upstream tracking branch. The separate
@@ -1933,6 +1938,18 @@ and a packed source-grid writer remain open.
   The corrected Release build passed the BSP, archive and material fixtures
   and exported a distinct fixed tripmine beam material. Clangd reported zero
   source diagnostics and 367 failures from its `ExtractFunction` check mode.
+  The interactive follow-up used the retained-light export, which contained
+  no surface emitters, subgroup tags or packed grid. A fresh grouped export
+  published grids for every native area, with 2,071 valid probes across 16
+  Post areas and 2,286 across 21 Base areas. The source roster matches both
+  maps for fixed trip mines and explosive crates. Both opening ROQs are present
+  and the Post map equips gameplay Jan. No gameplay check was run for this
+  export. The rack-room capture showed missing panels that survived in the
+  converted world mesh. A compiler trace found a three-sided brush fragment
+  marking an open leaf opaque. With split halves independently capped and
+  validated, the leaf stayed open and two foreground panel rays matched retail
+  at 167.1 and 205.9 units. The repaired Post compiled with 14 areas and no
+  leak. The new topology requires fresh grid files.
   In the published two-map profile, normal input from Base spawn killed the
   security officer, collected key 1, unlocked and crossed door 315, and then
   crossed coolant door 316 alive at 29 health. All six coolant actors spawned
@@ -2241,7 +2258,18 @@ and a packed source-grid writer remain open.
   available. Both retail maps compiled in this mode and all 12
   manifest hashes matched. Post exported 301 retained and 405 surface
   lights. Base exported 385 retained and 707 surface lights. Neither
-  contained bake-only entities. The sampled Post shuttle and interior
+  contained bake-only entities. The campaign driver now uses the first native
+  compile to fit the surface projectors to their render areas, then recompiles
+  the fitted map before baking a grid. Surface-projector ray spacing is
+  measured from the emitting panel, and starts in solid or exterior BSP
+  space are excluded from the receiver test. The refreshed retail maps fitted
+  244 Post and 480 Base surface-light volumes to their native areas. Fresh
+  grids baked all 14 areas in each map, with 2,336 valid Post probes and 2,840
+  valid Base probes. At the fixed shuttle camera, the rebuilt Clang Release
+  averaged 320 FPS and the isolated pre-port MSVC Release averaged 294 FPS
+  over 903 renderer frames each at windowed 1080p with 8× MSAA, SMAA Medium,
+  stencil shadows, and VSync and the frame cap off. These short samples
+  cover a single view. The earlier retained-light shuttle and interior
   were too dark to verify Kyle's shadow. The interior camera also
   settled 1.3 units after the first capture. The last two frames had
   matching poses and no pixels above the shadow comparison threshold.
@@ -3812,8 +3840,9 @@ and a packed source-grid writer remain open.
   anger callbacks. The receiver's `anger_warehouse.ibi` now translates all
   49 emitted instructions, including Jan's `SET_WEAPON WP_BLASTER`.
   `q3Convert jk2-jan-armed` combines the Jan lift and shuttle guard
-  bundles. The generated actor starts unarmed, and the script command
-  attaches the E-11 and enables its native ranged attack. Jan uses the
+  bundles. Gameplay Jan starts with an E-11, matching Raven's default
+  loadout for Jan. The script command can reattach it and enable native
+  ranged attack. Jan uses the
   shared humanoid firing clip. A Release probe issued equip twice, then
   disarm and re-equip in a compiled Post map. A follow-up isolated probe
   verified that the existing scripted fire lock prevented damage. After
