@@ -18,6 +18,8 @@ private:
 	void Event_Toggle( idEntity *activator );
 	void PublishState( );
 	void ResolveJoints( );
+	void SetTrackingSound( bool tracking );
+	void EndTracking( );
 	bool Friendly( const idEntity *entity ) const;
 	bool CanSee( idActor &actor, const idVec3 &from ) const;
 	bool MuzzleClear( const idVec3 &mount, const idVec3 &muzzle ) const;
@@ -26,6 +28,9 @@ private:
 	void Fire( const idVec3 &position, idActor &target );
 
 	idEntityPtr<idActor> enemy;
+	bool				 trackingSound	 = false;
+	int					 pingUntil		 = 0;
+	int					 nextPing		 = 0;
 	bool				 enabled		 = false;
 	int					 protectedTeam	 = 1;
 	int					 nextSearch		 = 0;
@@ -103,6 +108,9 @@ void idJKXCeilingTurret::Save( idSaveGame *savefile ) const {
 	savefile->WriteFloat( currentPitch );
 	savefile->WriteFloat( pitchSign );
 	savefile->WriteVec3( muzzleOffset );
+	savefile->WriteBool( trackingSound );
+	savefile->WriteInt( pingUntil );
+	savefile->WriteInt( nextPing );
 }
 
 void idJKXCeilingTurret::Restore( idRestoreGame *savefile ) {
@@ -118,6 +126,9 @@ void idJKXCeilingTurret::Restore( idRestoreGame *savefile ) {
 	savefile->ReadFloat( currentPitch );
 	savefile->ReadFloat( pitchSign );
 	savefile->ReadVec3( muzzleOffset );
+	savefile->ReadBool( trackingSound );
+	savefile->ReadInt( pingUntil );
+	savefile->ReadInt( nextPing );
 	ResolveJoints( );
 	if ( pitchJoint != INVALID_JOINT && health > 0 ) {
 		GetAnimator( )->SetJointAxis( pitchJoint, JOINTMOD_LOCAL,
@@ -132,12 +143,32 @@ void idJKXCeilingTurret::PublishState( ) {
 	spawnArgs.SetBool( "jkx_turret_enabled", enabled );
 }
 
+void idJKXCeilingTurret::SetTrackingSound( bool tracking ) {
+	if ( tracking == trackingSound ) {
+		return;
+	}
+	trackingSound = tracking;
+	if ( tracking ) {
+		StartSound( "snd_move", SND_CHANNEL_BODY, 0, false, NULL );
+	} else {
+		StopSound( SND_CHANNEL_BODY, false );
+	}
+}
+
+void idJKXCeilingTurret::EndTracking( ) {
+	if ( enemy.GetEntity( ) != NULL ) {
+		pingUntil = gameLocal.time + 5000;
+	}
+	enemy = NULL;
+	SetTrackingSound( false );
+}
+
 void idJKXCeilingTurret::Event_Toggle( idEntity *activator ) {
 	if ( !fl.takedamage || health <= 0 ) {
 		return;
 	}
 	enabled			= !enabled;
-	enemy			= NULL;
+	EndTracking( );
 	lostTargetUntil = 0;
 	nextSearch		= gameLocal.time;
 	nextShot		= gameLocal.time;
@@ -215,6 +246,10 @@ void idJKXCeilingTurret::Think( ) {
 	idActor *target = enemy.GetEntity( );
 	const idVec3 mount	= GetPhysics( )->GetOrigin( );
 	if ( target == NULL && gameLocal.time >= nextSearch ) {
+		if ( gameLocal.time < pingUntil && gameLocal.time >= nextPing ) {
+			StartSound( "snd_ping", SND_CHANNEL_VOICE, 0, false, NULL );
+			nextPing = gameLocal.time + 1000;
+		}
 		nextSearch = gameLocal.time + 100;
 		target	   = FindTarget( mount );
 		if ( target != NULL ) {
@@ -232,7 +267,9 @@ void idJKXCeilingTurret::Think( ) {
 		const float	   pitchStep  = 60.0f * seconds;
 		const float	   yawError	  = idMath::AngleNormalize180( desired.yaw - current.yaw );
 		const float	   pitchError = idMath::AngleNormalize180( desired.pitch - currentPitch );
-		if ( fabsf( yawError ) > 0.01f || fabsf( pitchError ) > 0.01f ) {
+		const bool	   tracking	  = fabsf( yawError ) > 0.01f || fabsf( pitchError ) > 0.01f;
+		SetTrackingSound( tracking );
+		if ( tracking ) {
 			SetAxis( idAngles( 0.0f, current.yaw + idMath::ClampFloat( -yawStep, yawStep, yawError ), current.roll )
 						 .ToMat3( ) );
 			currentPitch += idMath::ClampFloat( -pitchStep, pitchStep, pitchError );
@@ -244,9 +281,12 @@ void idJKXCeilingTurret::Think( ) {
 			nextShot = gameLocal.time + shotInterval;
 			Fire( muzzle, *target );
 		}
-	} else if ( target != NULL && gameLocal.time >= lostTargetUntil ) {
-		enemy = NULL;
-		StartSound( "snd_shutdown", SND_CHANNEL_ANY, 0, false, NULL );
+	} else {
+		SetTrackingSound( false );
+		if ( target != NULL && gameLocal.time >= lostTargetUntil ) {
+			EndTracking( );
+			StartSound( "snd_shutdown", SND_CHANNEL_ANY, 0, false, NULL );
+		}
 	}
 	idAnimatedEntity::Think( );
 }
@@ -301,6 +341,11 @@ void idJKXCeilingTurret::Killed( idEntity *inflictor, idEntity *attacker, int da
 	fl.takedamage = false;
 	enabled		  = false;
 	enemy		  = NULL;
+	SetTrackingSound( false );
+	const char *splash = spawnArgs.GetString( "def_jkx_turret_splash" );
+	if ( splash[ 0 ] != '\0' ) {
+		gameLocal.RadiusDamage( GetPhysics( )->GetOrigin( ), this, attacker, attacker, attacker, splash );
+	}
 	BecomeInactive( TH_THINK );
 	const char *damagedModel = spawnArgs.GetString( "jkx_turret_damaged_model" );
 	if ( damagedModel[ 0 ] != '\0' ) {
