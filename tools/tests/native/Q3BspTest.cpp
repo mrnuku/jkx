@@ -1248,6 +1248,27 @@ static void TestBaseCoolantHurt( ) {
 			   memcmp( surfaceMaterials.bytes.Ptr( ), expectedMaterial, expectedSize ) == 0 &&
 			   memcmp( surfaceMaterials.bytes.Ptr( ), fullMaterials.bytes.Ptr( ), expectedSize ) == 0,
 		   "standalone surface-light material differs from full map or loses its ramp paths" );
+	mapSettings_t provisionalSettings		 = settings;
+	provisionalSettings.skipProvisionalRamps = true;
+	testFile_t	provisionalMap;
+	testFile_t	provisionalMaterial;
+	testFile_t	provisionalFullMaterials;
+	const char *expectedProvisional = "lights/jkx/fixture/jkx_surface_light_13414\n{\n"
+									  "description \"JKX provisional surface projector\"\nzeroclamp\n"
+									  "lightFalloffImage _white\n{\nmap _white\nzeroclamp\ncolored\n}\n}\n";
+	const int	provisionalSize		= int( strlen( expectedProvisional ) );
+	const int	sharedMaterialBytes = fullMaterials.bytes.Num( ) - int( expectedSize );
+	Check( WriteCollisionMap( bsp, 0, provisionalMap, provisionalSettings, report ) &&
+			   WriteSurfaceLightMaterials( provisionalMaterial, provisionalSettings, report ) &&
+			   WriteCollisionMaterials( provisionalFullMaterials, provisionalSettings, report ) &&
+			   provisionalMap.bytes.Num( ) + 1 == boundOutput.bytes.Num( ) &&
+			   memcmp( provisionalMap.bytes.Ptr( ), boundOutput.bytes.Ptr( ), provisionalMap.bytes.Num( ) ) == 0 &&
+			   provisionalMaterial.bytes.Num( ) == provisionalSize &&
+			   memcmp( provisionalMaterial.bytes.Ptr( ), expectedProvisional, provisionalSize ) == 0 &&
+			   provisionalFullMaterials.bytes.Num( ) == provisionalSize + sharedMaterialBytes &&
+			   memcmp( provisionalFullMaterials.bytes.Ptr( ) + provisionalSize,
+					   fullMaterials.bytes.Ptr( ) + expectedSize, sharedMaterialBytes ) == 0,
+		   "provisional ramps changed map geometry or non-projector declarations, or required per-light images" );
 	mapSettings_t invalidMaterials		= settings;
 	invalidMaterials.surfaceLightPrefix = "../invalid";
 	testFile_t invalidSurfaceMaterials;

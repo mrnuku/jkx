@@ -2948,6 +2948,15 @@ static bool WriteSurfaceMaterialDeclarations( mapWriter_t &out, const mapSetting
 			return false;
 		}
 		const mapSurfaceLight_t &light = settings.surfaceLights[ i ];
+		if ( settings.skipProvisionalRamps ) {
+			out.Text( settings.surfaceLightPrefix );
+			out.Text( "/jkx_surface_light_" );
+			WriteSurfaceLightIdentity( out, light );
+			out.Text( "\n{\ndescription \"" );
+			out.Text( PROVISIONAL_SURFACE_RAMP_DESCRIPTION );
+			out.Text( "\"\nzeroclamp\nlightFalloffImage _white\n{\nmap _white\nzeroclamp\ncolored\n}\n}\n" );
+			continue;
+		}
 		for ( int field = 0; field < 3; ++field ) {
 			out.Text( settings.surfaceLightPrefix );
 			out.Text( "/jkx_surface_light_" );

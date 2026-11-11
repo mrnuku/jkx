@@ -327,6 +327,8 @@ def scene_arguments(retail: Path, kind: str, source: Path, lighting: str) -> lis
     command.extend(("jk2-runners", "jk2-player-kyle"))
     if kind == "post":
         command.extend(("jk2-next-base", STEMS["base"]))
+    if lighting != "retained":
+        command.append("skip-provisional-ramps")
     return command
 
 
