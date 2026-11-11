@@ -1873,23 +1873,12 @@ and a packed source-grid writer remain open.
   with 64 KiB buffers and 4,563 with 128 KiB buffers at the same 64–256 MiB pool
   capacity. These are failure diagnostics, not performance comparisons. No
   subsequent game probe or loss-tolerant acceptance was used.
-  The prefab extraction, catalogue and assembly code in `e7ff4e941`, `7f485feac`
-  and `da68f9640` is absent from the native converter. Review its scope against
-  the later switch to in-map area isolation before counting it as remaining work.
-  The source audit identified 23 independently reviewable port and test stages,
-  of which at least 7 remain. Count each stage once even where it spans several
-  source commits.
-  This minimum excludes campaign route verification and the prefab scope review.
-  Count delivery commits separately from these acceptance gates. After Disruptor
-  charge forwarding, at least two commits are planned in this rebuild pass:
-  arsenal verification and retail character verification.
-  Further source, route and branch-ownership findings can require more commits.
-
-  | Area | Remaining stages and historical anchors |
-  | --- | --- |
-  | Converter and assets (4) | Remaining arsenal (`1b7f5a605`, `77e84fe99`), facial animation (`ce676b060`), interrogator (`78d04b5e1`), probe droid (`216c1871e`). |
-  | SDK gameplay (2) | Give categories (`00808a711`), ragdoll handoff and impulses (`7df8ad23e`, `494f4804c`). |
-  | Lighting tools and tests (1) | External overlap timing (`c18ea1ef3`). Native OpenGL counters (`9be9fd497`) passed the matched Artus fixture. |
+  In-map area isolation superseded the lighting experiment's prefab extraction,
+  catalogue and assembly work (`e7ff4e941`, `7f485feac`, `da68f9640`).
+  The rebuilt gameplay ownership branch and its packaging and qualification
+  tools are integrated into `jkx`. Retail character verification and the
+  normal two-map campaign route remain open. The external
+  overlap timing tool is integrated. Its run with lost events remains unqualified.
 
   The native saber combat fixture now passes the three authored stance clips,
   40/60/100 sweep damage, strong-stance locking during a swing, guarded incoming
@@ -1903,18 +1892,23 @@ and a packed source-grid writer remain open.
   The overlay now inherits the previously converted Thermal roster, and image
   output slots are checked before transaction writes. Disruptor primary fire,
   toggle zoom, charged release and bounded full-charge penetration are ported
-  with native hitscan and retail asset conversion. Its runtime qualification,
-  Trip Mine and DetPack remain in the same open arsenal stage. Native player
+  with native hitscan and retail asset conversion. Native player
   deployment, one-second arming, mine beam/proximity checks, remote pack
   detonation and retail asset export are now ported. The historical ten-item
   reserves remain an explicit approximation of retail's five-item cap. These
-  slices still require rebuilt runtime and combined-arsenal verification.
+  slices passed rebuilt native fixtures. Laser and proximity mines damaged
+  exposed targets while covered actors remained unharmed. Remote detonation
+  counted two owned packs, then zero on an empty press, with no additional
+  ammo spent. The combined Give fixture selected all 13 weapons, refilled
+  seven ammo pools, preserved spent ammo for weapons-only grants, restored
+  resources without unlocking Force powers, and capped usable Bacta at five.
   The arsenal audit also found that the qualified saber fixture had no
   production weapon declaration or blade presentation. The native converter
   now exports the source hilt/tags and a standalone optional saber loadout;
   the native weapon restores the historical dual-beam blade, ignition, solid
-  clipping and source sound cues. This is part of the same open arsenal stage,
-  pending actual production-loadout and beam-lifetime checks.
+  clipping and source sound cues. The production fixture measured a 40-unit
+  blade shortening to 11.56 units against solid geometry, with two area-referenced
+  beams that cleared on weapon switch and death. The toggle fixture also passed.
   The first combined export exposed a tagged-view budget failure: the retail
   Trip Mine image exceeds 1 MiB by 44 bytes. Its aggregate output budget is now
   4 MiB with the existing memory/work limits retained. Thermal runtime verified
@@ -1922,7 +1916,8 @@ and a packed source-grid writer remain open.
   overrode velocity 900. The generated Thermal and mine/pack definitions now
   set native speed explicitly. Source-backed follow-ups restore mine/pack ammo
   pickups, world-model animation lookup, Saber toggling and non-player bolt
-  muzzle illumination. Fresh diagnostics pass; their rebuilt checks remain open.
+  muzzle illumination. Fresh diagnostics passed. Independent world-model
+  animation and NPC bolt illumination still need campaign qualification.
   Native source-pickup acquisition now has explicit slot registration, bounded
   shared ammunition, duplicate/full refusal, difficulty filtering and ammo-only
   isolation. Its native policy fixtures and Release build pass. Converter mapping,
@@ -1934,7 +1929,8 @@ and a packed source-grid writer remain open.
   pass. The campaign driver now exports the ten historical advanced-weapon
   bundles before the source-pickup aliases and verifies the native rocket-ammo
   model. Three offline dependency-order/publication/failure checks pass.
-  Regenerated retail scenes and actual-touch checks remain separate.
+  Both retail maps compiled. The native gameplay fixture acquired all 14 source
+  pickup classes by touching them.
   Static-model material identity now compares terminated names rather than
   unused bytes in fixed buffers. A five-surface fixture checks duplicate-name
   elimination, per-face ownership and repeated exports after allocation churn.
@@ -1947,19 +1943,22 @@ and a packed source-grid writer remain open.
   Opt-in developer receipts now expose actual corpse/item impact impulses,
   per-body blast falloff and AF impulse-threshold restoration. They require
   both developer mode and the explicit actor probe flag; ordinary gameplay
-  emits none. Fresh diagnostics pass; actual combat qualification stays open.
+  emits none. The native combat fixture measured impulses on all 13 ragdoll
+  bodies, stronger nearby than distant item motion, and no motion behind cover.
 
   The DEMP2 fixture passes primary damage and short/full alternate release,
   canonical reserve debits and silence while charging. The Thermal fixture
   exposed a missing retail weapon-number 10 grant: it remained on Bryar. The
-  native Give mapping now resolves 10 to Thermal; rebuilt runtime verification
-  remains open. No firing or damage checks were relaxed to conceal that failure.
+  native Give mapping now resolves 10 to Thermal, and the combined Release
+  fixture selected it with the other 12 weapons.
   The Disruptor runtime fixture separately exposed charge units being lost
   at the native hitscan boundary: full charge spent 30 ammo and penetrated the
   correct three targets but dealt 12 instead of 120 damage. JK2 Disruptor
   shots now forward their charge factor while ordinary SDK hitscans retain
   their existing scale and owner powerups remain applied once. Release build
-  and fresh diagnostics pass; the unchanged gameplay fixture must be rerun.
+  and fresh diagnostics passed. The rebuilt fixture measured 14 primary damage,
+  12 short-charge damage and 120 full-charge damage, with three penetrations
+  and no damage through the solid blocker.
 
   The dynamic-score port from `4d884ee7e` passed a muted runtime fixture.
   It verified exploration, hostile action, the authored transition and a
