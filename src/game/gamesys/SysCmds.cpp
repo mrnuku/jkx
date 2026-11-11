@@ -3,6 +3,7 @@
 
 
 #include "../Game_local.h"
+#include "../Target.h"
 // RAVEN BEGIN
 #include "../ai/AI.h"
 #if !defined(__GAME_PROJECTILE_H__)
@@ -721,6 +722,86 @@ void Cmd_KillMonsters_f( const idCmdArgs &args ) {
 // RAVEN END
 }
 
+static bool IsLightSweepNpc( const idEntity *entity ) {
+	return entity->IsType( idActor::GetClassType( ) ) && !entity->IsType( idPlayer::GetClassType( ) );
+}
+
+static void Cmd_JKXPrepareLightSweep_f( const idCmdArgs &args ) {
+	if ( gameLocal.GetLocalPlayer( ) == NULL || gameLocal.isMultiplayer || !gameLocal.CheatsOk( false ) ||
+		 gameLocal.world == NULL ||
+		 ( gameLocal.world->spawnArgs.GetString( "jkx_title" )[ 0 ] == '\0' &&
+		   idStr::Icmp( cvarSystem->GetCVarString( "fs_game" ), "jkx" ) != 0 ) ) {
+		return;
+	}
+
+	idList<idEntityPtr<idEntity>> removals;
+	int							  actors	  = 0;
+	int							  attachments = 0;
+	int							  projectiles = 0;
+	int							  spawners	  = 0;
+	for ( idEntity *entity = gameLocal.spawnedEntities.Next( ); entity != NULL; entity = entity->spawnNode.Next( ) ) {
+		if ( entity->IsType( idPlayer::GetClassType( ) ) ) {
+			continue;
+		}
+		const bool npc		  = IsLightSweepNpc( entity );
+		const bool projectile = entity->IsType( idProjectile::GetClassType( ) );
+		const bool spawner	  = entity->IsType( rvSpawner::GetClassType( ) ) ||
+								entity->IsType( idTarget_JKXCinematicSpawner::GetClassType( ) );
+		bool	   attachment = false;
+		for ( const idEntity *parent = entity->GetBindMaster( ); parent != NULL; parent = parent->GetBindMaster( ) ) {
+			if ( IsLightSweepNpc( parent ) ) {
+				attachment = true;
+				break;
+			}
+		}
+		if ( npc || projectile || spawner || attachment ) {
+			idEntityPtr<idEntity> handle;
+			handle = entity;
+			removals.Append( handle );
+			actors += npc;
+			attachments += attachment && !npc;
+			projectiles += projectile;
+			spawners += spawner;
+		}
+	}
+	// Delete directly so death callbacks cannot spawn drops or effects.
+	// Handles remain safe if deleting one entity also removes another.
+	for ( int i = removals.Num( ) - 1; i >= 0; --i ) {
+		delete removals[ i ].GetEntity( );
+	}
+	g_stopTime.SetBool( true );
+	int remaining = 0;
+	for ( const idEntity *entity = gameLocal.spawnedEntities.Next( ); entity != NULL;
+		  entity				 = entity->spawnNode.Next( ) ) {
+		remaining += IsLightSweepNpc( entity );
+	}
+	gameLocal.Printf(
+		"JKX_LIGHT_SWEEP_PREPARED npcs=%d attachments=%d projectiles=%d spawners=%d remaining_npcs=%d frozen=1\n",
+		actors, attachments, projectiles, spawners, remaining );
+
+	// The renderer handle is stable while the diagnostic is frozen. Entity
+	// names can contain delimiters, so log their bytes rather than quoting them.
+	static const char hex[] = "0123456789abcdef";
+	for ( const idEntity *entity = gameLocal.spawnedEntities.Next( ); entity != NULL;
+		  entity				 = entity->spawnNode.Next( ) ) {
+		if ( !entity->IsType( idLight::GetClassType( ) ) ) {
+			continue;
+		}
+		const idLight *light  = static_cast<const idLight *>( entity );
+		const int	   handle = light->GetLightDefHandle( );
+		if ( handle < 0 ) {
+			continue;
+		}
+		idStr encodedName;
+		for ( const unsigned char *name = reinterpret_cast<const unsigned char *>( light->GetName( ) ); *name != '\0';
+			  ++name ) {
+			encodedName += hex[ *name >> 4 ];
+			encodedName += hex[ *name & 15 ];
+		}
+		gameLocal.Printf( "JKX_LIGHT_SWEEP_SOURCE handle=%d name_hex=%s\n", handle, encodedName.c_str( ) );
+	}
+}
+
 /*
 ==================
 Cmd_KillMovables_f
@@ -793,6 +874,156 @@ void Cmd_KillRagdolls_f( const idCmdArgs &args ) {
 
 // RITUAL BEGIN
 // squirrel: added DeadZone multiplayer mode
+// Retail JK2 SP weapons.h numbers are independent of the native inventory slots.
+static const char *JK2GiveWeaponName( int number ) {
+	switch ( number ) {
+		case 1:
+			return "weapon_jkx_saber";
+		case 2:
+			return "weapon_jkx_bryar";
+		case 3:
+			return "weapon_jkx_e11";
+		case 4:
+			return "weapon_jkx_disruptor";
+		case 5:
+			return "weapon_jkx_bowcaster";
+		case 6:
+			return "weapon_jkx_repeater";
+		case 7:
+			return "weapon_jkx_demp2";
+		case 8:
+			return "weapon_jkx_flechette";
+		case 9:
+			return "weapon_jkx_rocket";
+		case 10:
+			return "weapon_jkx_thermal";
+		case 11:
+			return "weapon_jkx_tripmine";
+		case 12:
+			return "weapon_jkx_detpack";
+		case 13:
+			return "weapon_jkx_baton";
+		default:
+			return NULL;
+	}
+}
+
+static bool JK2GiveAmount( const char *value, int &amount ) {
+	if ( value[ 0 ] == '+' ) {
+		++value;
+	}
+	if ( value[ 0 ] == '\0' ) {
+		return false;
+	}
+	amount = 0;
+	for ( ; value[ 0 ] != '\0'; ++value ) {
+		const int digit = value[ 0 ] - '0';
+		if ( digit < 0 || digit > 9 || amount > ( idMath::INT_MAX - digit ) / 10 ) {
+			return false;
+		}
+		amount = amount * 10 + digit;
+	}
+	return true;
+}
+
+// Use the installed JK2 weapon definitions to find their native ammo pools.
+static bool GiveJK2Category( idPlayer &player, const char *name, const char *value ) {
+	if ( !idPlayer::UsesJK2MovementBounds( ) ) {
+		return false;
+	}
+	const bool all	   = idStr::Icmp( name, "all" ) == 0;
+	const bool weaponNum = idStr::Icmp( name, "weaponnum" ) == 0;
+	const bool weapons = all || weaponNum || idStr::Icmp( name, "weapons" ) == 0 || idStr::Icmp( name, "eweaps" ) == 0;
+	const bool ammo	   = all || idStr::Icmp( name, "ammo" ) == 0;
+	const bool force   = all || idStr::Icmp( name, "force" ) == 0;
+	const bool batteries = all || idStr::Icmp( name, "batteries" ) == 0;
+	const bool items	 = all || idStr::Icmp( name, "inventory" ) == 0;
+	const bool health	 = all || idStr::Icmp( name, "health" ) == 0;
+	const bool armor	 = all || idStr::Icmp( name, "armor" ) == 0;
+	if ( !weapons && !ammo && !force && !batteries && !items && !health && !armor ) {
+		return false;
+	}
+	const bool explicitAmount = value != NULL && value[ 0 ] != '\0';
+	int		   amount		  = 0;
+	if ( ( explicitAmount &&
+		   ( all || !( health || armor || batteries || weaponNum ) || !JK2GiveAmount( value, amount ) ) ) ||
+		 ( weaponNum && !explicitAmount ) ) {
+		gameLocal.Warning( "JKX: invalid value for give %s", name );
+		return true;
+	}
+	const char *selectedWeapon = weaponNum ? JK2GiveWeaponName( amount ) : NULL;
+	if ( weaponNum && selectedWeapon == NULL ) {
+		gameLocal.Warning( "JKX: retail weapon number %d is unsupported", amount );
+		return true;
+	}
+	bool grantedWeapon = false;
+	if ( weapons || ammo ) {
+		for ( int slot = 0; slot < MAX_WEAPONS; ++slot ) {
+			const char *weaponName = player.spawnArgs.GetString( va( "def_weapon%d", slot ) );
+			if ( idStr::Icmpn( weaponName, "weapon_jkx_", 11 ) != 0 ||
+				 ( selectedWeapon != NULL && idStr::Icmp( weaponName, selectedWeapon ) != 0 ) ) {
+				continue;
+			}
+			const idDeclEntityDef *weapon = gameLocal.FindEntityDef( weaponName, false );
+			if ( weapon == NULL ) {
+				continue;
+			}
+			if ( weapons ) {
+				player.inventory.weapons |= 1u << slot;
+				grantedWeapon = true;
+			}
+			const char *ammoClass = weapon->dict.GetString( "ammoType" );
+			if ( ammo && ammoClass[ 0 ] != '\0' && idStr::Icmp( ammoClass, "ammo_none" ) != 0 ) {
+				const int index				   = rvWeapon::GetAmmoIndexForName( ammoClass );
+				player.inventory.ammo[ index ] = player.inventory.MaxAmmoForAmmoClass( &player, ammoClass );
+			}
+		}
+	}
+	if ( grantedWeapon ) {
+		gameLocal.world->spawnArgs.SetBool( "no_Weapons", false );
+		player.CacheWeapons( );
+	} else if ( weaponNum ) {
+		gameLocal.Warning( "JKX: retail weapon number %d is unavailable in this loadout", amount );
+	}
+	if ( health ) {
+		player.health = explicitAmount ? Min( amount, player.inventory.maxHealth ) : player.inventory.maxHealth;
+	}
+	if ( armor ) {
+		player.inventory.armor = explicitAmount ? amount : player.inventory.maxHealth;
+	}
+	if ( force ) {
+		player.spawnArgs.SetInt( "jkx_force_energy", 100 );
+	}
+	if ( ammo ) {
+		player.spawnArgs.SetInt( "jkx_ammo_powercell", 300 );
+		player.spawnArgs.SetInt( "jkx_ammo_metal_bolts", 400 );
+		player.spawnArgs.SetInt( "jkx_ammo_thermal", 10 );
+		player.spawnArgs.SetInt( "jkx_ammo_tripmine", 10 );
+		player.spawnArgs.SetInt( "jkx_ammo_detpack", 10 );
+	}
+	if ( batteries ) {
+		player.spawnArgs.SetInt( "jkx_battery_charge", explicitAmount ? amount : 2500 );
+	}
+	if ( items ) {
+		const idDict *bacta = gameLocal.FindEntityDefDict( "jkx_bacta", false );
+		if ( bacta != NULL ) {
+			idDict attributes;
+			for ( const idKeyValue *kv = bacta->MatchPrefix( "inv_" ); kv != NULL;
+				  kv				   = bacta->MatchPrefix( "inv_", kv ) ) {
+				attributes.Set( kv->GetKey( ), kv->GetValue( ) );
+			}
+			int count = 0;
+			for ( int i = 0; i < player.inventory.items.Num( ); ++i ) {
+				count += player.inventory.items[ i ]->GetBool( "inv_jkx_bacta" ) ? 1 : 0;
+			}
+			for ( ; count < 5; ++count ) {
+				player.GiveInventoryItem( &attributes, false );
+			}
+		}
+	}
+	return true;
+}
+
 /*
 ==================
 GiveStuffToPlayer
@@ -807,6 +1038,10 @@ void GiveStuffToPlayer( idPlayer* player, const char* name, const char* value )
 //	idPlayer* player = gameLocal.GetLocalPlayer();
 
 	if( !player || !name )	{
+		return;
+	}
+
+	if ( GiveJK2Category( *player, name, value ) ) {
 		return;
 	}
 
@@ -931,6 +1166,22 @@ void GiveStuffToPlayer( idPlayer* player, const char* name, const char* value )
 	if ( !give_all && !player->Give( name, value ) ) {
 		gameLocal.Printf( "unknown item\n" );
 	}
+}
+
+static void Cmd_UseBacta_f( const idCmdArgs &args ) {
+	idPlayer *player = gameLocal.GetLocalPlayer( );
+	if ( player == NULL || player->health <= 0 || gameLocal.inCinematic || gameLocal.IsJKXCinematicSkipRunning( ) ||
+		 !idPlayer::UsesJK2MovementBounds( ) ) {
+		return;
+	}
+	idDict *item = player->FindInventoryItem( "#str_981113" );
+	if ( item == NULL || !item->GetBool( "inv_jkx_bacta" ) || !player->Give( "health", "25" ) ) {
+		return;
+	}
+	player->RemoveInventoryItem( item );
+	const int			 sample = 1 + gameLocal.random.RandomInt( 4 );
+	const idSoundShader *sound	= declManager->FindSound( va( "sound/q3convert/jkx_bacta_heal%d", sample ) );
+	player->StartSoundShader( sound, SND_CHANNEL_ITEM, 0, false, NULL );
 }
 
 /*
@@ -4325,31 +4576,108 @@ Let the system know about all of our commands
 so it can perform tab completion
 =================
 */
-static void Cmd_UseBacta_f( const idCmdArgs &args ) {
+static void Cmd_JKXForceBinding_f( const idCmdArgs &args ) {
 	idPlayer *player = gameLocal.GetLocalPlayer( );
-	if ( player == NULL || player->health <= 0 || gameLocal.inCinematic || gameLocal.IsJKXCinematicSkipRunning( ) ||
-		 !idPlayer::UsesJK2MovementBounds( ) ) {
+	if ( player == NULL ) {
 		return;
 	}
-	idDict *item = player->FindInventoryItem( "#str_981113" );
-	if ( item == NULL || !item->GetBool( "inv_jkx_bacta" ) || !player->Give( "health", "25" ) ) {
+	const char *command = args.Argv( 0 );
+	if ( idStr::Icmp( command, "jkx_force" ) == 0 ) {
+		if ( args.Argc( ) > 2 ) {
+			gameLocal.Printf( "usage: jkx_force [power]\n" );
+			return;
+		}
+		player->UseJK2ForceBinding( args.Argv( 1 ) );
+	} else if ( idStr::Icmp( command, "jkx_forceStop" ) == 0 ) {
+		player->ReleaseJK2ForceBinding( );
+	} else {
+		player->CycleJK2ForceSelection( idStr::Icmp( command, "jkx_forcePrev" ) == 0 );
+	}
+}
+
+static void Cmd_OpenQ4AFBodyProbe_f( const idCmdArgs &args ) {
+	if ( !gameLocal.CheatsOk( false ) || gameLocal.isMultiplayer ||
+		 ( args.Argc( ) != 2 && args.Argc( ) != 5 && args.Argc( ) != 6 ) ) {
+		gameLocal.Printf( "usage: openq4_afBodyProbe <isolated actor> [body x y z | body bend magnitude]\n" );
 		return;
 	}
-	player->RemoveInventoryItem( item );
-	const int			 sample = 1 + gameLocal.random.RandomInt( 4 );
-	const idSoundShader *sound	= declManager->FindSound( va( "sound/q3convert/jkx_bacta_heal%d", sample ) );
-	player->StartSoundShader( sound, SND_CHANNEL_ITEM, 0, false, NULL );
+	idEntity *entity = gameLocal.FindEntity( args.Argv( 1 ) );
+	if ( entity == NULL || !entity->IsType( idActor::Type ) || entity->health > 0 ||
+		 !entity->spawnArgs.GetBool( "jkx_af_probe" ) ) {
+		gameLocal.Warning( "AF body probe requires a dead isolated actor with jkx_af_probe enabled" );
+		return;
+	}
+	idActor		 *actor	  = static_cast<idActor *>( entity );
+	idPhysics_AF *physics = actor->GetAFPhysics( );
+	if ( entity->GetPhysics( ) != physics ) {
+		gameLocal.Warning( "AF body probe requires active native AF physics" );
+		return;
+	}
+	if ( args.Argc( ) > 2 ) {
+		const int body = physics->GetBodyId( args.Argv( 2 ) );
+		if ( body < 0 || body >= physics->GetNumBodies( ) ) {
+			gameLocal.Warning( "AF body probe cannot resolve '%s'", args.Argv( 2 ) );
+			return;
+		}
+		idVec3 impulse;
+		if ( args.Argc( ) == 5 ) {
+			idAFConstraint *constraint = physics->GetConstraint( va( "%s_joint", args.Argv( 2 ) ) );
+			const float		magnitude  = atof( args.Argv( 4 ) );
+			if ( idStr::Icmp( args.Argv( 3 ), "bend" ) != 0 || constraint == NULL ||
+				 constraint->GetType( ) != CONSTRAINT_HINGE || !( magnitude > 0.0f && magnitude <= 10000.0f ) ) {
+				return;
+			}
+			idAFConstraint_Hinge *hinge = static_cast<idAFConstraint_Hinge *>( constraint );
+			const idVec3		  lever = physics->GetBody( body )->GetWorldOrigin( ) - hinge->GetAnchor( );
+			impulse						= hinge->GetAxis( ).Cross( lever );
+			if ( impulse.Normalize( ) <= 0.0001f ) {
+				return;
+			}
+			if ( impulse * physics->GetGravityNormal( ) > 0.0f ) {
+				impulse = -impulse;
+			}
+			impulse *= magnitude;
+		} else {
+			for ( int component = 0; component < 3; ++component ) {
+				impulse[ component ] = atof( args.Argv( component + 3 ) );
+				if ( !( idMath::Fabs( impulse[ component ] ) <= 10000.0f ) ) {
+					return;
+				}
+			}
+		}
+		physics->ApplyImpulse( body, physics->GetBody( body )->GetWorldOrigin( ), impulse );
+		gameLocal.Printf( "JKX_AF_BODY_IMPULSE body=%s id=%d vector=%.6f %.6f %.6f\n", args.Argv( 2 ), body,
+						  double( impulse.x ), double( impulse.y ), double( impulse.z ) );
+	}
+	gameLocal.Printf( "JKX_AF_PROBE time=%d bodies=%d constraints=%d rest=%d\n", gameLocal.time,
+					  physics->GetNumBodies( ), physics->GetNumConstraints( ), physics->IsAtRest( ) ? 1 : 0 );
+	gameLocal.Printf( "JKX_AF_THRESHOLD time=%d actor=%s value=%.6f\n", gameLocal.time, actor->GetName( ),
+					  double( physics->GetImpulseThreshold( ) ) );
+	for ( int i = 0; i < physics->GetNumConstraints( ); ++i ) {
+		idAFConstraint *constraint = physics->GetConstraint( i );
+		if ( constraint->GetType( ) == CONSTRAINT_HINGE ) {
+			idAFConstraint_Hinge *hinge = static_cast<idAFConstraint_Hinge *>( constraint );
+			gameLocal.Printf( "JKX_AF_HINGE name=%s degrees=%.6f\n", hinge->GetName( ).c_str( ),
+							  double( hinge->GetAngle( ) ) );
+		}
+	}
 }
 
 void idGameLocal::InitConsoleCommands( void ) {
-// RAVEN BEGIN
-// jscott: typeinfo gone - didn't work, it was unfinished
-//	cmdSystem->AddCommand( "listTypeInfo",			ListTypeInfo_f,				CMD_FL_GAME,				"list type info" );
-//	cmdSystem->AddCommand( "writeGameState",		WriteGameState_f,			CMD_FL_GAME,				"write game state" );
-//	cmdSystem->AddCommand( "testSaveGame",			TestSaveGame_f,				CMD_FL_GAME|CMD_FL_CHEAT,	"test a save game for a level" );
-// RAVEN END
+	cmdSystem->AddCommand( "jkx_force", Cmd_JKXForceBinding_f, CMD_FL_GAME, "use a JK2 Force power" );
+	cmdSystem->AddCommand( "jkx_forceStop", Cmd_JKXForceBinding_f, CMD_FL_GAME, "release a held JK2 Force power" );
+	cmdSystem->AddCommand( "jkx_forceNext", Cmd_JKXForceBinding_f, CMD_FL_GAME,
+						   "select the next unlocked JK2 Force power" );
+	cmdSystem->AddCommand( "jkx_forcePrev", Cmd_JKXForceBinding_f, CMD_FL_GAME,
+						   "select the previous unlocked JK2 Force power" );
+	// RAVEN BEGIN
+	// jscott: typeinfo gone - didn't work, it was unfinished
+	//	cmdSystem->AddCommand( "listTypeInfo",			ListTypeInfo_f,				CMD_FL_GAME,				"list type info" );
+	//	cmdSystem->AddCommand( "writeGameState",		WriteGameState_f,			CMD_FL_GAME,				"write game state" );
+	//	cmdSystem->AddCommand( "testSaveGame",			TestSaveGame_f,				CMD_FL_GAME|CMD_FL_CHEAT,	"test a save game for a level" );
+	// RAVEN END
 
-// jmarshall
+	// jmarshall
 	cmdSystem->AddCommand("addbot", Cmd_AddBot_f, CMD_FL_GAME, "adds a multiplayer bot");
 	cmdSystem->AddCommand("fillbots", Cmd_FillBots_f, CMD_FL_GAME, "fill bots");
 // jmarshall end
@@ -4392,6 +4720,9 @@ void idGameLocal::InitConsoleCommands( void ) {
 	cmdSystem->AddCommand( "openq4_testInput",	Cmd_OpenQ4TestInput_f,		CMD_FL_GAME|CMD_FL_CHEAT,	"holds buttons and movement on the local player for headless tests" );
 	cmdSystem->AddCommand( "openq4_viewReport",	Cmd_OpenQ4ViewReport_f,		CMD_FL_GAME|CMD_FL_CHEAT,	"prints the local player's view, field of view and god mode for headless tests" );
 	cmdSystem->AddCommand( "remove",				Cmd_Remove_f,				CMD_FL_GAME|CMD_FL_CHEAT,	"removes an entity", idGameLocal::ArgCompletion_EntityName );
+	cmdSystem->AddCommand(
+		"jkxPrepareLightSweep", Cmd_JKXPrepareLightSweep_f, CMD_FL_GAME | CMD_FL_CHEAT,
+		"remove NPCs, attachments, spawners and projectiles, then freeze this JKX diagnostic session" );
 	cmdSystem->AddCommand( "killMonsters",			Cmd_KillMonsters_f,			CMD_FL_GAME|CMD_FL_CHEAT,	"removes all monsters" );
 	cmdSystem->AddCommand( "killMoveables",			Cmd_KillMovables_f,			CMD_FL_GAME|CMD_FL_CHEAT,	"removes all moveables" );
 	cmdSystem->AddCommand( "killRagdolls",			Cmd_KillRagdolls_f,			CMD_FL_GAME|CMD_FL_CHEAT,	"removes all ragdolls" );
@@ -4419,6 +4750,8 @@ void idGameLocal::InitConsoleCommands( void ) {
 	cmdSystem->AddCommand( "testHitMarker",		Cmd_TestHitMarker_f,		CMD_FL_GAME|CMD_FL_CHEAT,	"tests the crosshair hit marker" );
 	cmdSystem->AddCommand( "testHitMaterials", Cmd_TestHitMaterials_f, CMD_FL_GAME|CMD_FL_CHEAT, "sample a posed entity's material types and hitscan effects", idGameLocal::ArgCompletion_EntityName );
 	cmdSystem->AddCommand( "testWeaponScope", Cmd_TestWeaponScope_f, CMD_FL_GAME|CMD_FL_CHEAT, "report the current scope and optionally set its zoom state", idCmdSystem::ArgCompletion_Boolean );
+	cmdSystem->AddCommand( "openq4_afBodyProbe", Cmd_OpenQ4AFBodyProbe_f, CMD_FL_GAME | CMD_FL_CHEAT,
+						   "probe an isolated active AF and optionally impulse a named body" );
 	cmdSystem->AddCommand( "testSave",				Cmd_TestSave_f,				CMD_FL_GAME|CMD_FL_CHEAT,	"writes out a test savegame" );
 	cmdSystem->AddCommand( "testModel",				idTestModel::TestModel_f,			CMD_FL_GAME|CMD_FL_CHEAT,	"tests a model", idTestModel::ArgCompletion_TestModel );
 	cmdSystem->AddCommand( "testSkin",				idTestModel::TestSkin_f,			CMD_FL_GAME|CMD_FL_CHEAT,	"tests a skin on an existing testModel", idCmdSystem::ArgCompletion_Decl<DECL_SKIN> );
