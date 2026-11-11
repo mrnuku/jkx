@@ -977,7 +977,6 @@ struct cinematicAudioSource_t {
 	int			entity;
 	const char *classname;
 	const char *alias;
-	const char *origin;
 	const char *sourceKey;
 	const char *sourceValue;
 	const char *sample;
@@ -987,29 +986,29 @@ struct cinematicAudioSource_t {
 
 static const cinematicAudioSource_t *KejimAudioSource( int index ) {
 	static const cinematicAudioSource_t sources[] = {
-		{ 1, "target_play_music", "restart_music02", "-2676 -412 20", "music", "kejim_base",
-		  "music/kejim_base/kejimbase_explore.mp3", 0, true },
-		{ 37, "target_play_music", "music02", "364 836 68", "music", "music/in_game_cutscenes/cin_02",
+		{ 1, "target_play_music", "restart_music02", "music", "kejim_base", "music/kejim_base/kejimbase_explore.mp3", 0,
+		  true },
+		{ 37, "target_play_music", "music02", "music", "music/in_game_cutscenes/cin_02",
 		  "music/in_game_cutscenes/cin_02.mp3", 0, true },
-		{ 49, "target_speaker", "rotate_sound", "952 -1232 -16", "noise", "sound/movers/doors/door_large_05.mp3",
+		{ 49, "target_speaker", "rotate_sound", "noise", "sound/movers/doors/door_large_05.mp3",
 		  "sound/movers/doors/door_large_05.mp3", 0, false },
-		{ 56, "target_speaker", "sound_level1", "-1768 -1472 -16", "noise",
-		  "sound/movers/objects/crystalpods_level1.wav", "sound/movers/objects/crystalpods_level1.wav", 2, false },
-		{ 326, "target_speaker", "defense_alarm_sound", "56 160 472", "noise", "sound/ambience/prototype/alarm1.mp3",
+		{ 56, "target_speaker", "sound_level1", "noise", "sound/movers/objects/crystalpods_level1.wav",
+		  "sound/movers/objects/crystalpods_level1.wav", 2, false },
+		{ 326, "target_speaker", "defense_alarm_sound", "noise", "sound/ambience/prototype/alarm1.mp3",
 		  "sound/ambience/prototype/alarm1.mp3", 2, false },
-		{ 866, "target_speaker", "core_energy_sound", "4416 576 -560", "noise", "sound/effects/electric_beam_lp.wav",
+		{ 866, "target_speaker", "core_energy_sound", "noise", "sound/effects/electric_beam_lp.wav",
 		  "sound/effects/electric_beam_lp.wav", 2, false },
-		{ 1618, "target_speaker", "sound_level2", "-1752 -1472 -16", "noise",
-		  "sound/movers/objects/crystalpods_level2.wav", "sound/movers/objects/crystalpods_level2.wav", 2, false },
-		{ 1651, "target_speaker", "extend_sound", "976 -1232 -16", "noise", "sound/movers/doors/door_medium_01.mp3",
+		{ 1618, "target_speaker", "sound_level2", "noise", "sound/movers/objects/crystalpods_level2.wav",
+		  "sound/movers/objects/crystalpods_level2.wav", 2, false },
+		{ 1651, "target_speaker", "extend_sound", "noise", "sound/movers/doors/door_medium_01.mp3",
 		  "sound/movers/doors/door_medium_01.mp3", 0, false },
-		{ 1716, "target_speaker", "cin2_bridgenoise2", "-2704 -568 -16", "noise",
-		  "sound/ambience/doomgiver/doom_interior.wav", "sound/ambience/doomgiver/doom_interior.wav", 10, false },
-		{ 1717, "target_speaker", "cin2_bridgenoise", "-2704 -584 -16", "noise",
-		  "sound/ambience/doomgiver/doom_bridge.wav", "sound/ambience/doomgiver/doom_bridge.wav", 6, false },
-		{ 1779, "target_speaker", "sound1", "672 1616 -504", "noise", "sound/effects/explode10.wav",
-		  "sound/effects/explode10.wav", 4, false },
-		{ 1845, "target_speaker", "exit_force_field", "5024 576 -584", "noise", "sound/movers/doors/forcefield_lp.wav",
+		{ 1716, "target_speaker", "cin2_bridgenoise2", "noise", "sound/ambience/doomgiver/doom_interior.wav",
+		  "sound/ambience/doomgiver/doom_interior.wav", 10, false },
+		{ 1717, "target_speaker", "cin2_bridgenoise", "noise", "sound/ambience/doomgiver/doom_bridge.wav",
+		  "sound/ambience/doomgiver/doom_bridge.wav", 6, false },
+		{ 1779, "target_speaker", "sound1", "noise", "sound/effects/explode10.wav", "sound/effects/explode10.wav", 4,
+		  false },
+		{ 1845, "target_speaker", "exit_force_field", "noise", "sound/movers/doors/forcefield_lp.wav",
 		  "sound/movers/doors/forcefield_lp.wav", 1, false },
 	};
 	for ( int i = 0; i < int( sizeof( sources ) / sizeof( sources[ 0 ] ) ); ++i ) {
@@ -1645,7 +1644,6 @@ static const janBoothClip_t janBoothClips[] = {
 
 struct postDeathDonor_t {
 	int			entity;
-	float		origin[ 3 ];
 	float		yaw;
 	const char *target;
 	const char *alias;
@@ -1658,40 +1656,14 @@ struct postDeathDonor_t {
 
 static const postDeathDonor_t *PostDeathDonor( int index ) {
 	static const postDeathDonor_t donors[] = {
-		{ 348,
-		  { -268, -516, 32 },
-		  360,
-		  "",
-		  "st_alert1",
-		  "2_point_patrol",
-		  "",
-		  "emplaced_gun2",
-		  "investigate_bigdoor",
-		  2000 },
-		{ 350, { -196, -1556, -32 }, 270, "outside_troops", "imp_alert", "", "anger_inspect", "", "", 0 },
-		{ 783, { -204, -684, 32 }, 90, "", "st_alert2", "", "", "", "", 0 },
-		{ 784,
-		  { 4, -596, 32 },
-		  135,
-		  "",
-		  "st_alert3",
-		  "2_point_patrol",
-		  "attack_kyle",
-		  "st_patrol5",
-		  "shoot_bigdoor",
-		  2000 },
-		{ 790,
-		  { -276, -188, 32 },
-		  45,
-		  "outside_troops",
-		  "outside",
-		  "2_point_patrol",
-		  "attack_jan",
-		  "st_patrol6",
-		  "investigate_bigdoor2",
+		{ 348, 360, "", "st_alert1", "2_point_patrol", "", "emplaced_gun2", "investigate_bigdoor", 2000 },
+		{ 350, 270, "outside_troops", "imp_alert", "", "anger_inspect", "", "", 0 },
+		{ 783, 90, "", "st_alert2", "", "", "", "", 0 },
+		{ 784, 135, "", "st_alert3", "2_point_patrol", "attack_kyle", "st_patrol5", "shoot_bigdoor", 2000 },
+		{ 790, 45, "outside_troops", "outside", "2_point_patrol", "attack_jan", "st_patrol6", "investigate_bigdoor2",
 		  0 },
-		{ 801, { 188, -252, 360 }, 180, "outside_troops", "outside", "nearest", "", "", "", 0 },
-		{ 857, { -532, -236, 32 }, 45, "outside_troops", "outside", "", "attack_jan", "", "", 0 } };
+		{ 801, 180, "outside_troops", "outside", "nearest", "", "", "", 0 },
+		{ 857, 45, "outside_troops", "outside", "", "attack_jan", "", "", 0 } };
 	for ( int i = 0; i < int( sizeof( donors ) / sizeof( donors[ 0 ] ) ); ++i ) {
 		if ( donors[ i ].entity == index ) {
 			return &donors[ i ];
@@ -1728,7 +1700,6 @@ static bool HaveJanBoothClips( ) {
 struct postCoreTroop_t {
 	int			sourceEntity;
 	int			flags;
-	float		origin[ 3 ];
 	const char *firstGoal;
 	const char *secondGoal;
 	int			delayMilliseconds;
@@ -1736,11 +1707,8 @@ struct postCoreTroop_t {
 
 static const postCoreTroop_t *FindPostCoreTroop( int sourceEntity ) {
 	static const postCoreTroop_t troops[] = {
-		{ 181, 1, { 3620, 1152, -470 }, "st_go3", "st_go2", 2000 },
-		{ 308, 0, { 3590, 1110, -470 }, "catwalk1", NULL, 2500 },
-		{ 846, 768, { 3550, 1110, -470 }, "st_go2", NULL, 3250 },
-		{ 847, 256, { 3552, 1192, -470 }, "st_go1", NULL, 3250 },
-		{ 848, 0, { 3592, 1192, -470 }, "catwalk2", NULL, 2500 },
+		{ 181, 1, "st_go3", "st_go2", 2000 }, { 308, 0, "catwalk1", NULL, 2500 }, { 846, 768, "st_go2", NULL, 3250 },
+		{ 847, 256, "st_go1", NULL, 3250 },	  { 848, 0, "catwalk2", NULL, 2500 },
 	};
 	for ( int i = 0; i < static_cast<int>( sizeof( troops ) / sizeof( troops[ 0 ] ) ); ++i ) {
 		if ( troops[ i ].sourceEntity == sourceEntity ) {
@@ -1787,9 +1755,7 @@ struct postFuelPulse_t {
 	int			entity;
 	int			aimEntity;
 	const char *alias;
-	const char *origin;
 	const char *aimAlias;
-	const char *aimOrigin;
 	int			delay;
 	int			jitter;
 	bool		large;
@@ -1797,12 +1763,12 @@ struct postFuelPulse_t {
 
 static const postFuelPulse_t *PostFuelPulse( int entity ) {
 	static const postFuelPulse_t sources[] = {
-		{ 1552, 1553, "fuel_smoke2", "1664 2422 -544", "t336", "1668 2396 -556", 200, 0, false },
-		{ 1554, 1555, "fuel_smoke", "1752 2568 -544", "t337", "1772 2564 -532", 200, 0, false },
-		{ 1696, 1697, "fuel_pipe_fx", "1232 2544 -608", "t360", "1236 2532 -572", 2500, 750, false },
-		{ 1698, 1699, "fuel_pipe_fx", "1048 2656 -608", "t361", "1052 2644 -572", 3100, 500, false },
-		{ 1829, 1828, "broken_pipes_fx", "1658 2348 -570", "steam_aim2", "1626 2344 -590", 200, 0, true },
-		{ 1831, 1830, "broken_pipes_fx", "1654 2386 -558", "steam_aim3", "1622 2382 -578", 200, 0, true },
+		{ 1552, 1553, "fuel_smoke2", "t336", 200, 0, false },
+		{ 1554, 1555, "fuel_smoke", "t337", 200, 0, false },
+		{ 1696, 1697, "fuel_pipe_fx", "t360", 2500, 750, false },
+		{ 1698, 1699, "fuel_pipe_fx", "t361", 3100, 500, false },
+		{ 1829, 1828, "broken_pipes_fx", "steam_aim2", 200, 0, true },
+		{ 1831, 1830, "broken_pipes_fx", "steam_aim3", 200, 0, true },
 	};
 	for ( int i = 0; i < static_cast<int>( sizeof( sources ) / sizeof( sources[ 0 ] ) ); ++i ) {
 		if ( sources[ i ].entity == entity ) {
@@ -1814,16 +1780,14 @@ static const postFuelPulse_t *PostFuelPulse( int entity ) {
 
 struct postFuelSmoke_t {
 	int			entity;
-	const char *origin;
 	int			aimEntity;
 	const char *aimAlias;
-	const char *aimOrigin;
 };
 
 static const postFuelSmoke_t *PostFuelSmoke( int entity ) {
 	static const postFuelSmoke_t sources[] = {
-		{ 948, "1632 2416 -544", 249, "steam_aim", "1636 2388 -548" },
-		{ 1556, "1744 2592 -544", 1557, "t338", "1748 2564 -548" },
+		{ 948, 249, "steam_aim" },
+		{ 1556, 1557, "t338" },
 	};
 	for ( const postFuelSmoke_t &source : sources ) {
 		if ( entity == source.entity ) {
@@ -1836,20 +1800,15 @@ static const postFuelSmoke_t *PostFuelSmoke( int entity ) {
 struct postHallSteam_t {
 	int			sourceEntity;
 	const char *alias;
-	const char *origin;
 	const char *target;
 	int			targetEntity;
-	const char *targetOrigin;
 };
 
 static const postHallSteam_t *PostHallSteam( int index ) {
 	static const postHallSteam_t sources[] = {
-		{ 1816, "hall_smoke", "352 3004 -656", "t4", 1771, "360 3004 -692" },
-		{ 1818, "hall_smoke", "344 2984 -656", "t5", 1817, "348 2984 -704" },
-		{ 1820, "bhall_smoke", "272 1668 -620", "t371", 1819, "320 1652 -620" },
-		{ 1822, "bhall_smoke", "272 1644 -620", "t372", 1821, "320 1628 -620" },
-		{ 1824, "bhall_smoke", "688 1460 -620", "t373", 1823, "632 1492 -620" },
-		{ 1826, "bhall_smoke", "688 1436 -620", "t9", 604, "1616 -200 -616" },
+		{ 1816, "hall_smoke", "t4", 1771 },	   { 1818, "hall_smoke", "t5", 1817 },
+		{ 1820, "bhall_smoke", "t371", 1819 }, { 1822, "bhall_smoke", "t372", 1821 },
+		{ 1824, "bhall_smoke", "t373", 1823 }, { 1826, "bhall_smoke", "t9", 604 },
 	};
 	for ( int i = 0; i < static_cast<int>( sizeof( sources ) / sizeof( sources[ 0 ] ) ); ++i ) {
 		if ( index == sources[ i ].sourceEntity ) {
@@ -1869,19 +1828,18 @@ struct walkwayExplosionSource_t {
 	int			entity;
 	const char *alias;
 	const char *sourceEffect;
-	float		origin[ 3 ];
 	int			nativeEffect;
 };
 
 static const walkwayExplosionSource_t *PostWalkwayExplosion( int index ) {
 	static const walkwayExplosionSource_t sources[] = {
-		{ 1810, "hall_floor2", "env/huge_explosion", { 1136, 2608, -544 }, 0 },
-		{ 1811, "hall2_exp1", "explosion1", { 592, 1576, -544 }, 1 },
-		{ 1812, "hall2_exp1", "explosion1", { 624, 1560, -544 }, 1 },
-		{ 1813, "hall2_exp1", "explosion1", { 608, 1568, -504 }, 1 },
-		{ 1827, "pipes_explode1", "env/ion_cannon_explosion", { 1624, 2364, -544 }, 2 },
-		{ 1836, "bridge_death_fx1", "env/huge_explosion", { 720, 2800, -544 }, 0 },
-		{ 1837, "bridge_death_fx2", "env/huge_explosion", { 1160, 2584, -544 }, 0 },
+		{ 1810, "hall_floor2", "env/huge_explosion", 0 },
+		{ 1811, "hall2_exp1", "explosion1", 1 },
+		{ 1812, "hall2_exp1", "explosion1", 1 },
+		{ 1813, "hall2_exp1", "explosion1", 1 },
+		{ 1827, "pipes_explode1", "env/ion_cannon_explosion", 2 },
+		{ 1836, "bridge_death_fx1", "env/huge_explosion", 0 },
+		{ 1837, "bridge_death_fx2", "env/huge_explosion", 0 },
 	};
 	for ( const walkwayExplosionSource_t &source : sources ) {
 		if ( source.entity == index ) {
@@ -1897,28 +1855,15 @@ struct firstWalkwayCallback_t {
 	const char *path;
 	int			length;
 	const char *sha256;
-	float		origin[ 3 ];
 };
 
 static const firstWalkwayCallback_t FIRST_WALKWAY_CALLBACKS[] = {
-	{ 12,
-	  "run_kyle_safe",
-	  "scripts/kejim_post/kyle_safe.ibi",
-	  510,
-	  "408778219071c07dca4f582262d4608af7bb9b820f3e434e3707c0aa5b85d2cc",
-	  { 175, 3012, -602 } },
-	{ 315,
-	  "run_explosion_timer",
-	  "scripts/kejim_post/walkway_explosion.ibi",
-	  1006,
-	  "3525cd6ecd1a33ab2f121aeda59b62697662cf18b57f26351e016796ef931680",
-	  { 1380, 2484, -556 } },
-	{ 1789,
-	  "run_hall_fall",
-	  "scripts/kejim_post/hall_fall.ibi",
-	  3606,
-	  "85cfdd45e0ce8479b0388ad34aa78819d346c485e71b8118229eb24df8757cb8",
-	  { 300, 3124, -460 } },
+	{ 12, "run_kyle_safe", "scripts/kejim_post/kyle_safe.ibi", 510,
+	  "408778219071c07dca4f582262d4608af7bb9b820f3e434e3707c0aa5b85d2cc" },
+	{ 315, "run_explosion_timer", "scripts/kejim_post/walkway_explosion.ibi", 1006,
+	  "3525cd6ecd1a33ab2f121aeda59b62697662cf18b57f26351e016796ef931680" },
+	{ 1789, "run_hall_fall", "scripts/kejim_post/hall_fall.ibi", 3606,
+	  "85cfdd45e0ce8479b0388ad34aa78819d346c485e71b8118229eb24df8757cb8" },
 };
 
 static const firstWalkwayCallback_t *FirstWalkwayCallback( int index ) {
@@ -2693,12 +2638,13 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 		float count				 = emplaced ? 999 : ( floorStation ? 0 : ( counter ? 2 : 1 ) );
 		float flags				 = 0;
 		bool  found;
+		bool  hasRunnerOrigin;
 		char  callback[ 512 ];
 		if ( !RunnerText( entities, index, "targetname", runner.targetName, sizeof( runner.targetName ) ) ||
 			 !RunnerText( entities, index, "script_targetname", runner.scriptTargetName,
 						  sizeof( runner.scriptTargetName ) ) ||
 			 !RunnerText( entities, index, "usescript", callback, sizeof( callback ) ) ||
-			 !entities.Vector( index, "origin", runner.origin, found ) ||
+			 !entities.Vector( index, "origin", runner.origin, hasRunnerOrigin ) ||
 			 !entities.Scalar( index, "count", count, found ) ||
 			 !entities.Scalar( index, "spawnflags", flags, found ) ||
 			 !entities.Scalar( index, "delay", runner.delay, found ) ||
@@ -2898,15 +2844,11 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 			continue;
 		}
 		if ( bridgeCrate || fuelCrate ) {
-			const char			 *model	 = "models/q3convert/jkx_base_bridge_crate.lwo";
-			const entityString_t *origin = entities.Find( index, "origin" );
-			const char			 *expectedOrigin =
-				bridgeCrate ? "-620 -1876 136" : ( index == 171 ? "1792 2440 -608" : "1776 2488 -608" );
+			const char *model		  = "models/q3convert/jkx_base_bridge_crate.lwo";
 			const char *expectedAlias = bridgeCrate ? "" : ( index == 171 ? "fuel_tank1" : "fuel_tank2" );
 			float		health		  = 0.0f;
-			if ( origin == NULL || !entities.Equal( *origin, expectedOrigin ) || flags != 0 || runner.delay != 0 ||
-				 runner.wait != 0 || callback[ 0 ] != '\0' || strcmp( runner.targetName, expectedAlias ) != 0 ||
-				 runner.scriptTargetName[ 0 ] != '\0' ||
+			if ( !hasRunnerOrigin || flags != 0 || runner.delay != 0 || runner.wait != 0 || callback[ 0 ] != '\0' ||
+				 strcmp( runner.targetName, expectedAlias ) != 0 || runner.scriptTargetName[ 0 ] != '\0' ||
 				 !RunnerText( entities, index, "target", runner.relayTarget, sizeof( runner.relayTarget ) ) ||
 				 idStr::Icmp( runner.relayTarget, bridgeCrate ? "t360" : "" ) != 0 ||
 				 !entities.Scalar( index, "health", health, found ) || found != fuelCrate || health != 0.0f ||
@@ -2996,16 +2938,12 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 			static const char *const spawnTargets[]	  = { "corridor_enemies", "lab_enemies", "explosion_victims" };
 			static const char *const spawnScripts[]	  = { "common/crouchshoot", "kejim_base/ignore_attack",
 														  "common/dead9" };
-			static const char *const panelOrigins[]	  = { "-1920 -936 -24", "-2256 -2880 -24", "-4096 -1584 -152" };
-			static const char *const officerOrigins[] = { "-1876 -532 -40", "-3060 -2740 -8", "-3188 -1740 -168" };
 			const int				 slot			  = additionalKey - 2;
 			const bool				 panel			  = index == 215 || index == 195 || index == 193;
-			const entityString_t	*origin			  = entities.Find( index, "origin" );
 			const entityString_t	*expectedTarget	  = entities.Find( index, panel ? "target" : "targetname" );
 			const entityString_t	*spawnScript	  = entities.Find( index, "spawnscript" );
 			if ( classname == NULL || !entities.Equal( *classname, panel ? "misc_security_panel" : "NPC_Imperial" ) ||
-				 origin == NULL || !entities.Equal( *origin, panel ? panelOrigins[ slot ] : officerOrigins[ slot ] ) ||
-				 expectedTarget == NULL ||
+				 !hasRunnerOrigin || expectedTarget == NULL ||
 				 !entities.Equal( *expectedTarget, panel ? doorTargets[ slot ] : spawnTargets[ slot ] ) ||
 				 ( !panel && ( spawnScript == NULL || !entities.Equal( *spawnScript, spawnScripts[ slot ] ) ) ) ||
 				 flags != ( panel ? 0 : 1 ) || runner.wait != 0 || runner.delay != 0 || callback[ 0 ] != '\0' ||
@@ -3047,8 +2985,8 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 			if ( fileSystem->ReadFile( "def/jkx_base_tripmine.def", NULL ) <= 0 ||
 				 fileSystem->ReadFile( "models/q3convert/jkx_base_tripmine.lwo", NULL ) <= 0 || flags != 0 ||
 				 runner.delay != 2.0f || runner.wait != 0 || entities.Entity( index )->pairCount != 6 ||
-				 runner.origin[ 0 ] != -2884 || runner.origin[ 1 ] != -2284 || runner.origin[ 2 ] != -36 ||
-				 !entities.Scalar( index, "angle", runner.actorYaw, found ) || !found || runner.actorYaw != 360.0f ) {
+				 !hasRunnerOrigin || !entities.Scalar( index, "angle", runner.actorYaw, found ) || !found ||
+				 runner.actorYaw != 360.0f ) {
 				common->Warning( "q3Convert: deferred Base trip1 mine %d (missing bundle or unsupported fields)",
 								 index );
 				continue;
@@ -3356,13 +3294,10 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 				const char			 *script	  = ignored ? "kejim_post/spawn_ignore_me" : "kejim_post/spawn_st_jan";
 				const entityString_t *spawn		  = entities.Find( index, "spawnscript" );
 				const entityString_t *deathTarget = entities.Find( index, "NPC_target" );
-				const float			  expectedX	  = ignored ? 2836.0f : ( index == 299 ? 2996.0f : 3004.0f );
-				const float			  expectedY	  = ignored ? -364.0f : ( index == 299 ? -348.0f : -580.0f );
 				if ( flags != 0 || runner.wait != 0 || runner.delay != 0 || count != 1 || callback[ 0 ] != '\0' ||
 					 entities.Entity( index )->pairCount != 6 || spawn == NULL || !entities.Equal( *spawn, script ) ||
-					 runner.origin[ 0 ] != expectedX || runner.origin[ 1 ] != expectedY ||
-					 runner.origin[ 2 ] != -608.0f || !entities.Scalar( index, "angle", runner.actorYaw, found ) ||
-					 !found || runner.actorYaw != 225.0f ||
+					 !hasRunnerOrigin || !entities.Scalar( index, "angle", runner.actorYaw, found ) || !found ||
+					 runner.actorYaw != 225.0f ||
 					 ( ignored ? guardTarget == NULL || !entities.Equal( *guardTarget, "troop_death1" ) ||
 									 deathTarget != NULL
 							   : guardTarget != NULL || deathTarget == NULL ||
@@ -3433,8 +3368,7 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 					 !entities.Equal( *classname, imperial ? "NPC_Imperial" : "NPC_Stormtrooper" ) || flags != 0 ||
 					 count != 1 || runner.wait != 0 || runner.delay != 0 || callback[ 0 ] != '\0' ||
 					 runner.scriptTargetName[ 0 ] != '\0' || entities.Entity( index )->pairCount != expectedPairCount ||
-					 strcmp( runner.targetName, source.target ) != 0 || runner.origin[ 0 ] != source.origin[ 0 ] ||
-					 runner.origin[ 1 ] != source.origin[ 1 ] || runner.origin[ 2 ] != source.origin[ 2 ] ||
+					 strcmp( runner.targetName, source.target ) != 0 || !hasRunnerOrigin ||
 					 !entities.Scalar( index, "angle", runner.actorYaw, found ) || !found ||
 					 runner.actorYaw != source.yaw ||
 					 !MatchPostDeathDonorField( entities, index, "NPC_targetname", source.alias ) ||
@@ -3500,8 +3434,7 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 					 !entities.Equal( *classname, officer ? "NPC_Imperial" : "NPC_Stormtrooper" ) ||
 					 flags != source.flags || count != 1 || runner.wait != 0 || runner.delay != 0 ||
 					 callback[ 0 ] != '\0' || runner.scriptTargetName[ 0 ] != '\0' ||
-					 entities.Entity( index )->pairCount != pairCount || runner.origin[ 0 ] != source.origin[ 0 ] ||
-					 runner.origin[ 1 ] != source.origin[ 1 ] || runner.origin[ 2 ] != source.origin[ 2 ] ||
+					 entities.Entity( index )->pairCount != pairCount || !hasRunnerOrigin ||
 					 !entities.Scalar( index, "angle", runner.actorYaw, found ) || !found || runner.actorYaw != 360 ||
 					 !MatchPostDeathDonorField( entities, index, "spawnscript", spawnScript, true ) ||
 					 !MatchPostDeathDonorField( entities, index, "message", officer ? "goodie" : "" ) ||
@@ -3552,9 +3485,7 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 				float		aim			= 0.0f;
 				if ( !haveGuardAssets || flags != 0 || count != 1 || runner.wait != 0 || runner.delay != 0 ||
 					 callback[ 0 ] != '\0' || runner.scriptTargetName[ 0 ] != '\0' ||
-					 entities.Entity( index )->pairCount != ( fuelTrooper ? 6 : 7 ) ||
-					 runner.origin[ 0 ] != ( fuelTrooper ? 1636 : 292 ) ||
-					 runner.origin[ 1 ] != ( fuelTrooper ? 2364 : 3010 ) || runner.origin[ 2 ] != -584 ||
+					 entities.Entity( index )->pairCount != ( fuelTrooper ? 6 : 7 ) || !hasRunnerOrigin ||
 					 !entities.Scalar( index, "angle", runner.actorYaw, found ) || !found ||
 					 runner.actorYaw != ( fuelTrooper ? 360 : 315 ) || !entities.Scalar( index, "parm1", aim, found ) ||
 					 found == fuelTrooper || aim != ( fuelTrooper ? 0 : 5 ) ||
@@ -3585,10 +3516,7 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 				continue;
 			}
 			if ( towerWave ) {
-				const bool	officer	  = index == 137;
-				const float expectedX = officer ? 528.0f : 223.0f;
-				const float expectedY =
-					officer ? 196.0f : ( index == 341 ? 268.0f : ( index == 787 ? 148.0f : 212.0f ) );
+				const bool	officer			 = index == 137;
 				const float expectedYaw		 = officer ? 200.0f : 90.0f;
 				const char *spawnScript		 = officer ? "stand_shoot_silent" : "generic_go2_silent";
 				const char *secondGoal		 = index == 788 ? "investigate_bigdoor2" : "investigate_bigdoor";
@@ -3598,8 +3526,7 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 					 !entities.Equal( *classname, officer ? "NPC_Imperial" : "NPC_Stormtrooper" ) ||
 					 flags != ( officer ? 1 : 0 ) || count != 1 || runner.wait != 0 || runner.delay != 0 ||
 					 callback[ 0 ] != '\0' || runner.scriptTargetName[ 0 ] != '\0' ||
-					 entities.Entity( index )->pairCount != ( officer ? 7 : 8 ) || runner.origin[ 0 ] != expectedX ||
-					 runner.origin[ 1 ] != expectedY || runner.origin[ 2 ] != 24.0f ||
+					 entities.Entity( index )->pairCount != ( officer ? 7 : 8 ) || !hasRunnerOrigin ||
 					 !entities.Scalar( index, "angle", runner.actorYaw, found ) || !found ||
 					 runner.actorYaw != expectedYaw ||
 					 !MatchPostDeathDonorField( entities, index, "spawnscript", spawnScript, true ) ||
@@ -3651,8 +3578,6 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 					continue;
 				}
 				const int			  expectedFlags	   = index == 337 ? 256 : 0;
-				const float			  expectedX		   = index == 337 ? 472.0f : ( index == 793 ? 439.0f : 380.0f );
-				const float			  expectedY		   = index == 337 ? -780.0f : ( index == 793 ? -829.0f : -821.0f );
 				const char			 *goal			   = index == 793 ? "investigate_upper1" : "investigate_upper";
 				const int			  waitMilliseconds = index == 337 ? 1500 : ( index == 793 ? 750 : 0 );
 				const entityString_t *spawn			   = entities.Find( index, "spawnscript" );
@@ -3660,13 +3585,11 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 				float				  wait			   = 0.0f;
 				if ( flags != expectedFlags || runner.wait != 0 || runner.delay != 0 || count != 1 ||
 					 callback[ 0 ] != '\0' || runner.scriptTargetName[ 0 ] != '\0' || guardTarget != NULL ||
-					 entities.Entity( index )->pairCount != ( expectedFlags != 0 ? 7 : 6 ) ||
-					 runner.origin[ 0 ] != expectedX || runner.origin[ 1 ] != expectedY ||
-					 runner.origin[ 2 ] != 352.0f || entities.Find( index, "angle" ) != NULL ||
-					 entities.Find( index, "angles" ) != NULL || spawn == NULL ||
-					 !entities.Equal( *spawn, "kejim_post/generic_go_silent_nearest" ) || parm1 == NULL ||
-					 !entities.Equal( *parm1, goal ) || !entities.Scalar( index, "parm2", wait, found ) || !found ||
-					 wait != float( waitMilliseconds ) ) {
+					 entities.Entity( index )->pairCount != ( expectedFlags != 0 ? 7 : 6 ) || !hasRunnerOrigin ||
+					 entities.Find( index, "angle" ) != NULL || entities.Find( index, "angles" ) != NULL ||
+					 spawn == NULL || !entities.Equal( *spawn, "kejim_post/generic_go_silent_nearest" ) ||
+					 parm1 == NULL || !entities.Equal( *parm1, goal ) ||
+					 !entities.Scalar( index, "parm2", wait, found ) || !found || wait != float( waitMilliseconds ) ) {
 					common->Warning( "q3Convert: cannot export Post upper guard %d (source contract)", index );
 					return false;
 				}
@@ -3865,13 +3788,11 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 			}
 			if ( labMiner ) {
 				const char			 *spawnPath = index == 210 ? "kejim_base/ambush_crouch" : "kejim_base/ambush_stand";
-				const entityString_t *authoredSpawn	 = entities.Find( index, "spawnscript" );
-				const entityString_t *authoredOrigin = entities.Find( index, "origin" );
+				const entityString_t *authoredSpawn = entities.Find( index, "spawnscript" );
 				if ( !haveGuardAssets || fileSystem->ReadFile( "def/jkx_base_lab_miners.def", NULL ) <= 0 ||
 					 fileSystem->ReadFile( "models/q3convert/jkx_base_miner_grip.md5anim", NULL ) <= 0 || flags != 32 ||
 					 runner.delay != 0 || runner.wait != 0 || callback[ 0 ] != '\0' || authoredSpawn == NULL ||
-					 !entities.Equal( *authoredSpawn, spawnPath ) || authoredOrigin == NULL ||
-					 !entities.Equal( *authoredOrigin, index == 210 ? "-2908 -2284 -40" : "-2932 -2324 -40" ) ||
+					 !entities.Equal( *authoredSpawn, spawnPath ) || !hasRunnerOrigin ||
 					 !entities.Scalar( index, "angle", runner.actorYaw, found ) || !found ||
 					 runner.actorYaw != ( index == 210 ? 360.0f : 45.0f ) ||
 					 !RunnerText( entities, index, "NPC_targetname", runner.scriptTargetName,
@@ -3938,8 +3859,7 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 			const char *alias = "ww_fake_kyle";
 			const char *path  = "scripts/kejim_post/invincible.ibi";
 			if ( flags != 96 || count != 1 || runner.delay != 0 || runner.wait != 0 || callback[ 0 ] != '\0' ||
-				 runner.scriptTargetName[ 0 ] != '\0' || entities.Entity( index )->pairCount != 7 ||
-				 runner.origin[ 0 ] != 253 || runner.origin[ 1 ] != 3010 || runner.origin[ 2 ] != -582 ||
+				 runner.scriptTargetName[ 0 ] != '\0' || entities.Entity( index )->pairCount != 7 || !hasRunnerOrigin ||
 				 !MatchPostDeathDonorField( entities, index, "spawnscript", "invincible", true ) ||
 				 !RunnerText( entities, index, "NPC_targetname", runner.scriptTargetName,
 							  sizeof( runner.scriptTargetName ) ) ||
@@ -4165,11 +4085,9 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 			continue;
 		}
 		if ( cinematicAudio != NULL ) {
-			const entityString_t *origin = entities.Find( index, "origin" );
 			const entityString_t *sample = entities.Find( index, cinematicAudio->sourceKey );
 			if ( entities.Entity( index )->pairCount != ( cinematicAudio->music ? 4 : 5 ) ||
-				 flags != cinematicAudio->flags || origin == NULL ||
-				 !entities.Equal( *origin, cinematicAudio->origin ) || sample == NULL ||
+				 flags != cinematicAudio->flags || !hasRunnerOrigin || sample == NULL ||
 				 !entities.Equal( *sample, cinematicAudio->sourceValue ) ) {
 				common->Warning( "q3Convert: deferred Kejim audio '%s' (unsupported source fields)",
 								 cinematicAudio->alias );
@@ -4248,8 +4166,7 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 			const entityString_t *angle		  = entities.Find( index, "angle" );
 			const char			 *nativeModel = "models/q3convert/jkx_base_desk_crystal.lwo";
 			if ( model == NULL || !entities.Equal( *model, "models/map_objects/cinematics/crystal3.md3" ) ||
-				 angle == NULL || !entities.Equal( *angle, "225" ) || runner.origin[ 0 ] != 741.0f ||
-				 runner.origin[ 1 ] != 58.0f || runner.origin[ 2 ] != 66.0f || flags != 0 ||
+				 angle == NULL || !entities.Equal( *angle, "225" ) || !hasRunnerOrigin || flags != 0 ||
 				 entities.Entity( index )->pairCount != 8 ||
 				 strcmp( runner.scriptTargetName, "cin3_deskcrystal" ) != 0 ||
 				 strcmp( runner.targetName, "cin3_deskcrystal" ) != 0 ||
@@ -4274,8 +4191,7 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 			const char			 *baseModel		 = "models/q3convert/jkx_base_cutter_machine.lwo";
 			const char			 *alternateModel = "models/q3convert/jkx_base_cutter_machine_used.lwo";
 			if ( entities.Entity( index )->pairCount != 7 || flags != ( useModel | useNotBreak ) || model == NULL ||
-				 !entities.Equal( *model, "models/map_objects/kejim/cutter.md3" ) || runner.origin[ 0 ] != -3968 ||
-				 runner.origin[ 1 ] != -2016 || runner.origin[ 2 ] != -56 ||
+				 !entities.Equal( *model, "models/map_objects/kejim/cutter.md3" ) || !hasRunnerOrigin ||
 				 fileSystem->ReadFile( baseModel, NULL ) <= 0 || fileSystem->ReadFile( alternateModel, NULL ) <= 0 ) {
 				common->Warning( "q3Convert: deferred Base crystal cutter %d (unsupported fields or missing assets)",
 								 index );
@@ -4293,8 +4209,7 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 			const entityString_t *angle		  = entities.Find( index, "angle" );
 			const char			 *nativeModel = "models/q3convert/jkx_base_cinematic_crystal.lwo";
 			if ( model == NULL || !entities.Equal( *model, "models/map_objects/cinematics/crystal2.md3" ) ||
-				 angle == NULL || !entities.Equal( *angle, "170" ) || runner.origin[ 0 ] != 724.0f ||
-				 runner.origin[ 1 ] != 25.0f || runner.origin[ 2 ] != 80.0f || flags != 0 ||
+				 angle == NULL || !entities.Equal( *angle, "170" ) || !hasRunnerOrigin || flags != 0 ||
 				 entities.Entity( index )->pairCount != 7 || fileSystem->ReadFile( nativeModel, NULL ) <= 0 ||
 				 !entities.Vector( index, "mins", runner.scriptedModelBounds[ 0 ], found ) || !found ||
 				 !entities.Vector( index, "maxs", runner.scriptedModelBounds[ 1 ], found ) || !found ) {
@@ -4362,7 +4277,6 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 		}
 		if ( crystalMover && index == 149 ) {
 			const entityString_t *model		  = entities.Find( index, "model" );
-			const entityString_t *origin	  = entities.Find( index, "origin" );
 			const entityString_t *minimum	  = entities.Find( index, "mins" );
 			const entityString_t *maximum	  = entities.Find( index, "maxs" );
 			const entityString_t *inTag		  = entities.Find( 151, "targetname" );
@@ -4370,9 +4284,8 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 			const entityString_t *inClass	  = entities.Find( 151, "classname" );
 			const entityString_t *outClass	  = entities.Find( 150, "classname" );
 			const char			 *nativeModel = "models/q3convert/jkx_base_cutter_crystal.lwo";
-			if ( model == NULL || !entities.Equal( *model, "models/map_objects/kejim/inc_mod.md3" ) || origin == NULL ||
-				 !entities.Equal( *origin, "-3968 -2016 -28" ) || minimum == NULL ||
-				 !entities.Equal( *minimum, "-12 -13 1" ) || maximum == NULL ||
+			if ( model == NULL || !entities.Equal( *model, "models/map_objects/kejim/inc_mod.md3" ) ||
+				 !hasRunnerOrigin || minimum == NULL || !entities.Equal( *minimum, "-12 -13 1" ) || maximum == NULL ||
 				 !entities.Equal( *maximum, "12 12 258" ) || inTag == NULL || !entities.Equal( *inTag, "crystal_in" ) ||
 				 outTag == NULL || !entities.Equal( *outTag, "crystal_out" ) || inClass == NULL ||
 				 !entities.Equal( *inClass, "ref_tag" ) || outClass == NULL ||
@@ -4431,12 +4344,10 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 			if ( flags != 1 || entities.Entity( index )->pairCount != 6 ||
 				 !MatchPostDeathDonorField( entities, index, "classname", "fx_runner" ) ||
 				 !MatchPostDeathDonorField( entities, index, "targetname", "fuel_smoke" ) ||
-				 !MatchPostDeathDonorField( entities, index, "fxFile", "black_smoke2" ) ||
-				 !MatchPostDeathDonorField( entities, index, "origin", source.origin ) ||
+				 !MatchPostDeathDonorField( entities, index, "fxFile", "black_smoke2" ) || !hasRunnerOrigin ||
 				 !MatchPostDeathDonorField( entities, index, "target", source.aimAlias ) ||
 				 !MatchPostDeathDonorField( entities, source.aimEntity, "targetname", source.aimAlias ) ||
 				 !MatchPostDeathDonorField( entities, source.aimEntity, "classname", "target_position" ) ||
-				 !MatchPostDeathDonorField( entities, source.aimEntity, "origin", source.aimOrigin ) ||
 				 !entities.Vector( source.aimEntity, "origin", aim, found ) || !found ) {
 				common->Warning( "q3Convert: invalid Post fuel smoke %d", index );
 				return false;
@@ -4464,8 +4375,7 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 			const postFuelPulse_t &source	   = *fuelPulse;
 			const bool			   hasSoundSet = source.jitter == 0;
 			float				   aim[ 3 ];
-			if ( flags != 5 || entities.Entity( index )->pairCount != ( hasSoundSet ? 7 : 8 ) ||
-				 !MatchPostDeathDonorField( entities, index, "origin", source.origin ) ||
+			if ( flags != 5 || entities.Entity( index )->pairCount != ( hasSoundSet ? 7 : 8 ) || !hasRunnerOrigin ||
 				 !MatchPostDeathDonorField( entities, index, "fxFile",
 											source.large ? "env/mini_flamejet" : "env/mini_flamejet2" ) ||
 				 !MatchPostDeathDonorField( entities, index, "delay", hasSoundSet ? "" : va( "%d", source.delay ) ) ||
@@ -4474,7 +4384,6 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 				 !MatchPostDeathDonorField( entities, index, "target", source.aimAlias ) ||
 				 !MatchPostDeathDonorField( entities, source.aimEntity, "targetname", source.aimAlias ) ||
 				 !MatchPostDeathDonorField( entities, source.aimEntity, "classname", "target_position" ) ||
-				 !MatchPostDeathDonorField( entities, source.aimEntity, "origin", source.aimOrigin ) ||
 				 !entities.Vector( source.aimEntity, "origin", aim, found ) || !found ) {
 				common->Warning( "q3Convert: invalid Post walkway fuel jet %d", index );
 				return false;
@@ -4509,13 +4418,11 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 			const int targetIndex = hallSteam->targetEntity;
 			float	  aim[ 3 ];
 			if ( flags != 1 || entities.Entity( index )->pairCount != 6 ||
-				 !MatchPostDeathDonorField( entities, index, "fxFile", "large_steam" ) ||
-				 !MatchPostDeathDonorField( entities, index, "origin", hallSteam->origin ) ||
+				 !MatchPostDeathDonorField( entities, index, "fxFile", "large_steam" ) || !hasRunnerOrigin ||
 				 !MatchPostDeathDonorField( entities, index, "target", hallSteam->target ) ||
 				 !MatchPostDeathDonorField( entities, targetIndex, "targetname", hallSteam->target ) ||
 				 !MatchPostDeathDonorField( entities, targetIndex, "classname",
 											targetIndex == 604 ? "waypoint" : "info_notnull" ) ||
-				 !MatchPostDeathDonorField( entities, targetIndex, "origin", hallSteam->targetOrigin ) ||
 				 !entities.Vector( targetIndex, "origin", aim, found ) || !found ) {
 				common->Warning( "q3Convert: invalid Post hall steam source %d", index );
 				return false;
@@ -4543,9 +4450,7 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 				 runner.scriptTargetName[ 0 ] != '\0' || entities.Entity( index )->pairCount != 5 ||
 				 strcmp( runner.targetName, walkwayExplosion->alias ) != 0 ||
 				 !MatchPostDeathDonorField( entities, index, "fxFile", walkwayExplosion->sourceEffect ) ||
-				 runner.origin[ 0 ] != walkwayExplosion->origin[ 0 ] ||
-				 runner.origin[ 1 ] != walkwayExplosion->origin[ 1 ] ||
-				 runner.origin[ 2 ] != walkwayExplosion->origin[ 2 ] ) {
+				 !hasRunnerOrigin ) {
 				common->Warning( "q3Convert: invalid Post hall explosion %d", index );
 				return false;
 			}
@@ -4628,8 +4533,7 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 		if ( walkwayTrail ) {
 			if ( flags != 0 || entities.Entity( index )->pairCount != 4 || count != 1 || runner.wait != 0 ||
 				 runner.delay != 0 || callback[ 0 ] != '\0' || runner.scriptTargetName[ 0 ] != '\0' ||
-				 runner.origin[ 0 ] != 1596 || runner.origin[ 1 ] != 2372 || runner.origin[ 2 ] != -544 ||
-				 !MatchPostDeathDonorField( entities, index, "target", "t369" ) ||
+				 !hasRunnerOrigin || !MatchPostDeathDonorField( entities, index, "target", "t369" ) ||
 				 entities.Entity( 1769 )->pairCount != 3 ||
 				 !MatchPostDeathDonorField( entities, 1769, "classname", "info_notnull" ) ||
 				 !MatchPostDeathDonorField( entities, 1769, "targetname", "t369" ) ||
@@ -4659,8 +4563,7 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 		if ( coreBeam ) {
 			const entityString_t *effect = entities.Find( index, "fxFile" );
 			float				  aim[ 3 ];
-			if ( flags != 1 || entities.Entity( index )->pairCount != 6 || runner.origin[ 0 ] != 4413 ||
-				 runner.origin[ 1 ] != 578 || runner.origin[ 2 ] != -608 || effect == NULL ||
+			if ( flags != 1 || entities.Entity( index )->pairCount != 6 || !hasRunnerOrigin || effect == NULL ||
 				 !entities.Equal( *effect, "env/beam" ) ||
 				 !MatchPostDeathDonorField( entities, index, "target", "info_beam" ) ||
 				 !MatchPostDeathDonorField( entities, 75, "classname", "info_notnull" ) ||
@@ -4749,8 +4652,7 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 			if ( flags != 0 || callback[ 0 ] != '\0' || runner.delay != 0.0f || runner.wait != 0.0f ||
 				 entities.Entity( index )->pairCount != ( first ? 4 : 3 ) ||
 				 !RunnerText( entities, index, "target", runner.relayTarget, sizeof( runner.relayTarget ) ) ||
-				 strcmp( runner.relayTarget, next ) != 0 || runner.origin[ 0 ] != ( first ? -2734.0f : -2706.0f ) ||
-				 runner.origin[ 1 ] != ( first ? -318.0f : -380.0f ) || runner.origin[ 2 ] != -18.0f ) {
+				 strcmp( runner.relayTarget, next ) != 0 || !hasRunnerOrigin ) {
 				common->Warning( "q3Convert: deferred Base camera track corner %d (unexpected source fields)", index );
 				continue;
 			}
@@ -4965,9 +4867,8 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 			bspBrush_t	brush;
 			bspShader_t shader;
 			if ( flags != 1 || entities.Entity( index )->pairCount != 6 || runner.scriptTargetName[ 0 ] != '\0' ||
-				 callback[ 0 ] != '\0' || runner.origin[ 0 ] != 344 || runner.origin[ 1 ] != -480 ||
-				 runner.origin[ 2 ] != 92 || !entities.Scalar( index, "health", health, found ) || !found ||
-				 health != 75 || !RunnerText( entities, index, "model", modelName, sizeof( modelName ) ) ||
+				 callback[ 0 ] != '\0' || !hasRunnerOrigin || !entities.Scalar( index, "health", health, found ) ||
+				 !found || health != 75 || !RunnerText( entities, index, "model", modelName, sizeof( modelName ) ) ||
 				 strcmp( modelName, "*52" ) != 0 || !bsp.ReadModel( 52, model ) || model.surfaceCount != 0 ||
 				 model.brushCount != 1 || !bsp.ReadBrush( model.firstBrush, brush ) || brush.sideCount != 6 ||
 				 !bsp.ReadShader( brush.shader, shader ) || idStr::Icmp( shader.name, "textures/system/nodraw" ) != 0 ||
@@ -5173,8 +5074,7 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 				roffClip_t			 clip;
 				if ( flags != 1 || entities.Entity( index )->pairCount != 6 ||
 					 strcmp( runner.targetName, "hall2b" ) != 0 || strcmp( runner.scriptTargetName, "hall2b" ) != 0 ||
-					 runner.origin[ 0 ] != 960 || runner.origin[ 1 ] != 2728 || runner.origin[ 2 ] != -480 ||
-					 modelIndex != 412 || model.firstSurface != 14964 || model.surfaceCount != 4 ||
+					 !hasRunnerOrigin || modelIndex != 412 || model.firstSurface != 14964 || model.surfaceCount != 4 ||
 					 model.firstBrush != 6697 || model.brushCount != 1 || !bsp.ReadBrush( model.firstBrush, brush ) ||
 					 brush.sideCount != 12 || !bsp.ReadShader( brush.shader, shader ) ||
 					 strcmp( shader.name, "textures/impdetention/black_panel" ) != 0 ||
@@ -5194,16 +5094,13 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 				continue;
 			}
 			if ( towerMover ) {
-				const float expectedOrigin[ 3 ] = { towerPedestal ? 264.0f : 448.0f, towerPedestal ? 160.0f : -128.0f,
-													towerPedestal ? 336.0f : -8.0f };
 				char		soundSet[ 32 ];
 				float		damage;
 				bool		haveDamage;
 				if ( classname == NULL || !entities.Equal( *classname, "func_static" ) || flags != sourceCrusherFlag ||
 					 entities.Entity( index )->pairCount != 7 || runner.targetName[ 0 ] != '\0' || runner.wait != 0 ||
-					 runner.delay != 0 || runner.origin[ 0 ] != expectedOrigin[ 0 ] ||
-					 runner.origin[ 1 ] != expectedOrigin[ 1 ] || runner.origin[ 2 ] != expectedOrigin[ 2 ] ||
-					 modelIndex != ( towerPedestal ? 35 : 149 ) || model.brushCount != ( towerPedestal ? 1 : 4 ) ||
+					 runner.delay != 0 || !hasRunnerOrigin || modelIndex != ( towerPedestal ? 35 : 149 ) ||
+					 model.brushCount != ( towerPedestal ? 1 : 4 ) ||
 					 model.surfaceCount != ( towerPedestal ? 6 : 32 ) ||
 					 !RunnerText( entities, index, "soundset", soundSet, sizeof( soundSet ) ) ||
 					 strcmp( soundSet, towerPedestal ? "pedestal" : "platform" ) != 0 ||
@@ -5365,8 +5262,7 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 						 entities.Entity( index )->pairCount != 4 || runner.targetName[ 0 ] != '\0' ||
 						 modelIndex != binding.model || model.brushCount != binding.brushCount ||
 						 ( binding.frameCount == 160 && !IsKejimPostExit( entities ) ) ||
-						 model.surfaceCount != binding.surfaceCount || runner.origin[ 0 ] != binding.origin[ 0 ] ||
-						 runner.origin[ 1 ] != binding.origin[ 1 ] || runner.origin[ 2 ] != binding.origin[ 2 ] ||
+						 model.surfaceCount != binding.surfaceCount || !hasRunnerOrigin ||
 						 !LoadCampaignIcarusRun( binding.archiveMember, bytes, 20 + ROFF_FRAME_LIMIT * 32, &context ) ||
 						 !ReadRoffClip( bytes.Ptr( ), bytes.Num( ), clip ) || clip.frameCount != binding.frameCount ||
 						 clip.milliseconds != 50 ) {
@@ -5743,8 +5639,7 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 			 ( !difficultyRunner || entities.Entity( index )->pairCount != 4 || flags != 0 || count != 1 ||
 			   runner.wait != 0 || runner.delay != 0 || runner.scriptTargetName[ 0 ] != '\0' ||
 			   strcmp( runner.targetName, walkway->alias ) != 0 || path.Icmp( walkway->path ) != 0 ||
-			   runner.origin[ 0 ] != walkway->origin[ 0 ] || runner.origin[ 1 ] != walkway->origin[ 1 ] ||
-			   runner.origin[ 2 ] != walkway->origin[ 2 ] || !FirstWalkwayCallbackIdentity( *walkway, bytes ) ) ) {
+			   !hasRunnerOrigin || !FirstWalkwayCallbackIdentity( *walkway, bytes ) ) ) {
 			common->Warning( "q3Convert: first walkway invalid source runner or callback hash %d '%s'", index,
 							 path.c_str( ) );
 			return false;
@@ -5752,13 +5647,11 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 		const bool checkBigDoor	 = path.Icmp( "scripts/kejim_post/check_bigdoor.ibi" ) == 0;
 		const bool finishBigDoor = path.Icmp( "scripts/kejim_post/finish_checking_door.ibi" ) == 0;
 		if ( checkBigDoor || finishBigDoor ) {
-			const char *alias	  = checkBigDoor ? "run_check_door" : "finish_check";
-			const float expectedX = checkBigDoor ? 292.0f : 268.0f;
-			const float expectedY = checkBigDoor ? -412.0f : -468.0f;
+			const char *alias = checkBigDoor ? "run_check_door" : "finish_check";
 			if ( !difficultyRunner || index != ( checkBigDoor ? 338 : 11 ) ||
 				 entities.Entity( index )->pairCount != 4 || flags != 0 || count != 1 || runner.wait != 0 ||
 				 runner.delay != 0 || strcmp( runner.targetName, alias ) != 0 || runner.scriptTargetName[ 0 ] != '\0' ||
-				 runner.origin[ 0 ] != expectedX || runner.origin[ 1 ] != expectedY || runner.origin[ 2 ] != 28 ) {
+				 !hasRunnerOrigin ) {
 				common->Warning( "q3Convert: invalid Post door check runner %d (source contract)", index );
 				return false;
 			}
@@ -7706,10 +7599,9 @@ static void ExportLitScene( const bspView_t &bsp, const unsigned char *bytes, in
 		}
 		const bool legacyRamp	= bound && owner == exitRamp;
 		bspModel_t emitterModel = model;
-		if ( bound && ( !bsp.ReadModel( owner->usableModel, emitterModel ) ||
-						( legacyRamp && ( emitterModel.firstSurface != 13409 || emitterModel.surfaceCount != 18 ||
-										  owner->origin[ 0 ] != 5288 || owner->origin[ 1 ] != 576 ||
-										  owner->origin[ 2 ] != -648 ) ) ) ) {
+		if ( bound &&
+			 ( !bsp.ReadModel( owner->usableModel, emitterModel ) ||
+			   ( legacyRamp && ( emitterModel.firstSurface != 13409 || emitterModel.surfaceCount != 18 ) ) ) ) {
 			common->Warning( "q3Convert: unverified inline emitter owner %d", owner->sourceEntity );
 			success = false;
 			break;

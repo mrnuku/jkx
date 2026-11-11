@@ -2187,7 +2187,7 @@ static void TestKejimPostExit( ) {
 	fixture_t	   fixture;
 	const char	   stub[]	 = "{\"classname\" \"fixture\"}";
 	const char	   exit[]	 = "{\"classname\" \"target_level_change\" \"targetname\" \"to_kejim_base\" "
-							   "\"mapname\" \"kejim_base\" \"origin\" \"5344 571 -636\"}";
+							   "\"mapname\" \"kejim_base\" \"origin\" \"4 -12 36\"}";
 	const char	   trigger[] = "{\"model\" \"*118\" \"classname\" \"trigger_once\" "
 							   "\"spawnflags\" \"1\" \"target\" \"to_kejim_base\"}";
 	const int	   stubBytes = 278 * ( sizeof( stub ) - 1 );
@@ -2202,7 +2202,7 @@ static void TestKejimPostExit( ) {
 	bspView_t			  bsp;
 	entityView_t		  entities;
 	Check( bsp.Open( bytes.Ptr( ), bytes.Num( ) ) && entities.Open( bsp ) && IsKejimPostExit( entities ),
-		   "authored Post exit pair rejected" );
+		   "authored Post exit pair must accept a different source position" );
 	text[ stubBytes + exitBytes + 12 ] = '9';
 	bytes							   = fixture.Build( );
 	Check( bsp.Open( bytes.Ptr( ), bytes.Num( ) ) && entities.Open( bsp ) && !IsKejimPostExit( entities ),
