@@ -1294,9 +1294,59 @@ bool idAI::MoveTo ( const idVec3 &pos, float range ) {
 // The SDK already serializes entity spawnargs and movement goals. Use checked
 // spawn IDs in those fields for claims, avoiding a second save schema.
 void idAI::SetJKXCombatPointCrouch( bool enabled ) {
-	if ( enabled == move.fl.crouching ) {
+	if ( aifl.dead ) {
 		return;
 	}
+	if ( enabled ) {
+		spawnArgs.Delete( "jkx_crouch_pending_stand" );
+	}
+	const bool applied = spawnArgs.GetBool( "jkx_crouch_hull_applied" );
+	if ( enabled == applied && enabled == move.fl.crouching ) {
+		return;
+	}
+	// Only this source-humanoid command replaces the box hull; native tactical
+	// animation flags alone do not establish that its physical crouch was applied.
+	if ( enabled != applied ) {
+		if ( enabled ) {
+			spawnArgs.SetFloat( "jkx_standing_height", physicsObj.GetBounds( )[ 1 ].z );
+			spawnArgs.SetFloat( "jkx_standing_eye", EyeHeight( ) );
+		}
+		const float standingHeight = spawnArgs.GetFloat( "jkx_standing_height" );
+		const float standingEye	   = spawnArgs.GetFloat( "jkx_standing_eye" );
+		idBounds	bounds		   = physicsObj.GetBounds( );
+		bounds[ 1 ].z			   = standingHeight - ( enabled ? 24.0f : 0.0f );
+		idClipModel *clip		   = physicsObj.GetClipModel( );
+		if ( clip == NULL || FLOAT_IS_NAN( standingHeight ) || FLOAT_IS_NAN( standingEye ) ||
+			 bounds[ 1 ].z <= bounds[ 0 ].z ) {
+			gameLocal.Error( "JKX: invalid humanoid crouch bounds on '%s'", GetName( ) );
+			return;
+		}
+		idTraceModel shape( bounds );
+		idClipModel	 probe( shape );
+		// Keep the request pending until the standing hull has native solid clearance.
+		if ( !enabled && gameLocal.Contents( this, physicsObj.GetOrigin( ) + idVec3( 0.0f, 0.0f, CM_CLIP_EPSILON ),
+											 &probe, physicsObj.GetAxis( ), MASK_MONSTERSOLID, this ) != 0 ) {
+			spawnArgs.SetBool( "jkx_crouch_pending_stand", true );
+			return;
+		}
+		const int contents = clip->GetContents( );
+		clip->Unlink( );
+		clip->LoadModel( shape, NULL );
+		clip->SetContents( contents );
+		clip->Link( this, 0, physicsObj.GetOrigin( ), physicsObj.GetAxis( ) );
+		if ( enabled && eyeOffsetJoint != INVALID_JOINT ) {
+			// Actor animation normally refreshes joint-derived eye offsets each frame.
+			spawnArgs.SetInt( "jkx_standing_eye_joint", eyeOffsetJoint );
+			eyeOffsetJoint = INVALID_JOINT;
+		} else if ( !enabled && spawnArgs.FindKey( "jkx_standing_eye_joint" ) != NULL ) {
+			eyeOffsetJoint = static_cast<jointHandle_t>( spawnArgs.GetInt( "jkx_standing_eye_joint" ) );
+			spawnArgs.Delete( "jkx_standing_eye_joint" );
+		}
+		SetEyeHeight( standingEye - ( enabled ? 24.0f : 0.0f ) );
+		spawnArgs.SetBool( "jkx_crouch_hull_applied", enabled );
+	}
+	spawnArgs.Delete( "jkx_crouch_pending_stand" );
+	spawnArgs.SetBool( "jkx_crouched", enabled );
 	move.fl.crouching = enabled;
 	if ( !aifl.scripted && !aifl.action && !legsAnim.Disabled( ) ) {
 		SetAnimState( ANIMCHANNEL_LEGS, move.fl.moving && CanMove( ) ? "Legs_Move" : "Legs_Idle", 4 );
@@ -5107,6 +5157,14 @@ idAI::Move
 =====================
 */
 void idAI::Move	( void ) {
+	// Releasing a duck point can precede leaving its low ceiling. Retry even
+	// after nearest-point selection is disabled; spawnargs already serialize it.
+	if ( spawnArgs.GetBool( "jkx_crouch_pending_stand" ) ) {
+		SetJKXCombatPointCrouch( false );
+	} else if ( spawnArgs.GetBool( "jkx_initial_crouch" ) && move.fl.crouching &&
+				!spawnArgs.FindKey( "jkx_standing_height" ) ) {
+		SetJKXCombatPointCrouch( true );
+	}
 	if ( ai_speeds.GetBool ( ) ) {
 		aiManager.timerMove.Start ( );
 	}
