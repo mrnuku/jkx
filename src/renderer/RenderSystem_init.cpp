@@ -959,16 +959,20 @@ static bool R_MaterialUvNumber( const char *text, float &value ) {
 }
 
 static void R_RendererMaterialUv_f( const idCmdArgs &args ) {
-	if ( args.Argc( ) != 6 ) {
-		common->Printf( "rendererMaterialUv <material> <stage> <time> <S> <T>\n" );
+	if ( args.Argc( ) != 6 && args.Argc( ) != 8 ) {
+		common->Printf( "rendererMaterialUv <material> <stage> <time> <S> <T> [parm8 parm9]\n" );
 		return;
 	}
-	float values[ 4 ];
-	for ( int i = 0; i < 4; ++i ) {
+	float values[ 6 ] = { };
+	for ( int i = 0; i < args.Argc( ) - 2; ++i ) {
 		if ( !R_MaterialUvNumber( args.Argv( i + 2 ), values[ i ] ) ) {
-			common->Warning( "rendererMaterialUv: finite stage/time/S/T numbers required" );
+			common->Warning( "rendererMaterialUv: finite numeric arguments required" );
 			return;
 		}
+	}
+	if ( args.Argc( ) == 8 && ( values[ 5 ] < 0 || values[ 5 ] > 65535 ) ) {
+		common->Warning( "rendererMaterialUv: frame parameter out of range" );
+		return;
 	}
 	const idMaterial *material = declManager->FindMaterial( args.Argv( 1 ), false );
 	if ( material == NULL || material->TestMaterialFlag( MF_DEFAULTED ) || values[ 0 ] < 0 ||
@@ -981,6 +985,8 @@ static void R_RendererMaterialUv_f( const idCmdArgs &args ) {
 	idList<float> registers;
 	registers.SetNum( material->GetNumRegisters( ) );
 	float parameters[ MAX_ENTITY_SHADER_PARMS ] = { 0 };
+	parameters[ 8 ]								= values[ 4 ];
+	parameters[ 9 ]								= values[ 5 ];
 	material->EvaluateStageRegisters( stageIndex, registers.Ptr( ), parameters, values[ 1 ] );
 	const textureStage_t &texture = material->GetStage( stageIndex )->texture;
 	float				  uv[ 2 ] = { values[ 2 ], values[ 3 ] };

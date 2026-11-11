@@ -12089,6 +12089,7 @@ void RB_StencilShadowPass( const drawSurf_t *drawSurfs ) {
 		return;
 	}
 
+	const rbPipelineScopeGuard_t pipelineScope( RB_PIPELINE_STENCIL );
 	RB_LogComment( "---------- RB_StencilShadowPass ----------\n" );
 
 	globalImages->BindNull();
