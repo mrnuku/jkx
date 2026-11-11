@@ -3145,6 +3145,25 @@ if build_engine or build_games
   )
 endif
 
+if get_option('build_native_tests') and (build_engine or build_games)
+  q3_raven_text_test = executable(
+    'openq4-q3-raven-text-test',
+    files(
+      'tools/tests/native/Q3RavenTextTest.cpp',
+      'tools/tests/native/Q3DoorSoundSetsTest.cpp',
+      'src/tools/q3converter/Q3RavenText.cpp',
+      'src/tools/q3converter/Q3DoorSoundSets.cpp',
+    ),
+    include_directories: game_idlib_include_dirs,
+    cpp_args: game_common_cpp_args,
+    cpp_pch: game_idlib_pch_headers,
+    link_with: game_idlib_library,
+    override_options: game_target_override_options,
+    install: false,
+  )
+  test('q3-raven-text', q3_raven_text_test, suite: 'q3-converter')
+endif
+
 # OpenGL renderer module (Phase B8, docs/dev/archive/2026-10-18/plans/2026-07-16-vulkan-renderer-phase-b.md).
 # Built from the same renderer sources the engine still links statically; the
 # engine keeps its static renderer until the module soak completes. Requires

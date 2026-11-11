@@ -1,5 +1,6 @@
 #include "Q3Skeletal.h"
 #include "Q3Md3.h"
+#include "../../idlib/Endian.h"
 #include <cmath>
 
 namespace q3converter {
@@ -10,15 +11,11 @@ const uint32_t GLA_BONE	  = 172;
 const uint32_t GLA_POSE	  = 14;
 
 uint32_t ReadSkeletalU32( const unsigned char *data ) {
-	return uint32_t( data[ 0 ] ) | uint32_t( data[ 1 ] ) << 8 | uint32_t( data[ 2 ] ) << 16 |
-		   uint32_t( data[ 3 ] ) << 24;
+	return ReadLittleUInt32( data );
 }
 
 float ReadSkeletalFloat( const unsigned char *data ) {
-	const uint32_t bits = ReadSkeletalU32( data );
-	float		   value;
-	memcpy( &value, &bits, sizeof( value ) );
-	return value;
+	return ReadLittleFloat32( data );
 }
 
 bool SameBoneName( const char *first, const char *second ) {
@@ -221,7 +218,7 @@ bool glaView_t::ReadPose( int frame, int bone, glaPose_t &out ) const {
 	const unsigned char *record = bytes + poolOffset + entry * GLA_POSE;
 	float				 norm	= 0.0f;
 	for ( int i = 0; i < 7; ++i ) {
-		const uint32_t word = uint32_t( record[ i * 2 ] ) | uint32_t( record[ i * 2 + 1 ] ) << 8;
+		const uint32_t word = ReadLittleUInt16( record + i * 2 );
 		if ( i < 4 ) {
 			out.rotation[ i ] = float( word ) / 16383.0f - 2.0f;
 			norm += out.rotation[ i ] * out.rotation[ i ];
@@ -956,68 +953,6 @@ bool ReadRavenRigidTag( const glmView_t &mesh, const glaView_t &skeleton, int su
 	return true;
 }
 
-bool ReadRavenSkin( const unsigned char *data, int length, idList<ravenSkinEntry_t> &out ) {
-	out.Clear( );
-	if ( data == NULL || length < 1 || length > 1024 * 1024 || memchr( data, 0, length ) != NULL ) {
-		return false;
-	}
-	idList<ravenSkinEntry_t> entries;
-	const unsigned char		*end = data + length;
-	while ( data < end ) {
-		const unsigned char *first = data;
-		while ( data < end && *data != '\n' ) {
-			++data;
-		}
-		const unsigned char *last = data;
-		if ( data < end ) {
-			++data;
-		}
-		while ( first < last && *first <= ' ' ) {
-			++first;
-		}
-		if ( first == last || ( last - first >= 2 && first[ 0 ] == '/' && first[ 1 ] == '/' ) ) {
-			continue;
-		}
-		const unsigned char *comma = static_cast<const unsigned char *>( memchr( first, ',', last - first ) );
-		if ( comma == NULL || entries.Num( ) >= 1024 ) {
-			return false;
-		}
-		const unsigned char *surfaceEnd = comma;
-		while ( surfaceEnd > first && surfaceEnd[ -1 ] <= ' ' ) {
-			--surfaceEnd;
-		}
-		const unsigned char *shader = comma + 1;
-		while ( shader < last && *shader <= ' ' ) {
-			++shader;
-		}
-		const unsigned char *shaderEnd = shader;
-		while ( shaderEnd < last && *shaderEnd > ' ' ) {
-			if ( *shaderEnd == ',' || *shaderEnd == '"' || *shaderEnd == '\\' ) {
-				return false;
-			}
-			++shaderEnd;
-		}
-		const unsigned char *tail = shaderEnd;
-		while ( tail < last && *tail <= ' ' ) {
-			++tail;
-		}
-		ravenSkinEntry_t entry = { };
-		if ( surfaceEnd == first || surfaceEnd - first >= int( sizeof( entry.surface ) ) || shaderEnd == shader ||
-			 shaderEnd - shader >= int( sizeof( entry.shader ) ) ||
-			 ( tail < last && ( last - tail < 2 || tail[ 0 ] != '/' || tail[ 1 ] != '/' ) ) ) {
-			return false;
-		}
-		memcpy( entry.surface, first, surfaceEnd - first );
-		memcpy( entry.shader, shader, shaderEnd - shader );
-		entries.Append( entry );
-	}
-	if ( entries.Num( ) == 0 ) {
-		return false;
-	}
-	out.Swap( entries );
-	return true;
-}
-
 const char *RavenSurfaceShader( const glmSurface_t &surface, const idList<ravenSkinEntry_t> &skin ) {
 	if ( !HasGLMGeometry( surface ) ) {
 		return NULL;
@@ -1262,83 +1197,6 @@ bool WriteMd5Pose( md5Writer_t &out, const md5Transform_t &pose, bool base ) {
 }
 
 } // namespace
-
-bool ReadRavenClip( const unsigned char *data, int length, const char *name, int totalFrames, ravenClip_t &out ) {
-	if ( data == NULL || name == NULL || name[ 0 ] == '\0' || length <= 0 || length > 1024 * 1024 || totalFrames <= 0 ||
-		 memchr( data, 0, length ) != NULL ) {
-		return false;
-	}
-	bool				 found = false;
-	ravenClip_t			 clip;
-	const unsigned char *end = data + length;
-	while ( data < end ) {
-		const unsigned char *line = data;
-		while ( data < end && *data != '\n' ) {
-			++data;
-		}
-		const unsigned char *last = data;
-		if ( data < end ) {
-			++data;
-		}
-		while ( line < last && *line <= ' ' ) {
-			++line;
-		}
-		const unsigned char *token = line;
-		while ( line < last && *line > ' ' ) {
-			++line;
-		}
-		char		 label[ 128 ];
-		const size_t size = size_t( line - token );
-		if ( size == 0 || size >= sizeof( label ) ) {
-			continue;
-		}
-		memcpy( label, token, size );
-		label[ size ] = '\0';
-		if ( !SameBoneName( label, name ) ) {
-			continue;
-		}
-		if ( found ) {
-			return false;
-		}
-		int values[ 4 ];
-		for ( int i = 0; i < 4; ++i ) {
-			while ( line < last && *line <= ' ' ) {
-				++line;
-			}
-			const unsigned char *start = line;
-			while ( line < last && *line > ' ' && *line != '/' ) {
-				++line;
-			}
-			char		 number[ 16 ];
-			const size_t digits = size_t( line - start );
-			if ( digits == 0 || digits >= sizeof( number ) ) {
-				return false;
-			}
-			memcpy( number, start, digits );
-			number[ digits ] = '\0';
-			char	  *after;
-			const long value = strtol( number, &after, 10 );
-			if ( after == number || *after != '\0' || value < -100000 || value > 100000 ) {
-				return false;
-			}
-			values[ i ] = int( value );
-		}
-		while ( line < last && *line <= ' ' ) {
-			++line;
-		}
-		if ( ( line < last && ( last - line < 2 || line[ 0 ] != '/' || line[ 1 ] != '/' ) ) || values[ 0 ] < 0 ||
-			 values[ 1 ] <= 0 || values[ 1 ] > totalFrames - values[ 0 ] || values[ 2 ] < -1 ||
-			 values[ 2 ] > values[ 1 ] || values[ 3 ] == 0 || values[ 3 ] < -1000 || values[ 3 ] > 1000 ) {
-			return false;
-		}
-		clip  = { values[ 0 ], values[ 1 ], values[ 2 ], values[ 3 ] };
-		found = true;
-	}
-	if ( found ) {
-		out = clip;
-	}
-	return found;
-}
 
 bool WriteMd5Anim( idFile &file, const glmView_t &mesh, const glaView_t &skeleton, int first, int count, int frameRate,
 				   const bspSettings_t &limits, float rootSpeed, bool anatomicalHumanoid ) {

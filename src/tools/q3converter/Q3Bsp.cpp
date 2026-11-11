@@ -1,5 +1,6 @@
 // Original bounded Raven RBSP reader. See Q3Bsp.h for layout provenance.
 #include "Q3Bsp.h"
+#include "../../idlib/Endian.h"
 
 namespace q3converter {
 
@@ -9,22 +10,15 @@ int bspView_t::Stride( lumpKind_t kind ) {
 }
 
 uint32_t bspView_t::Unsigned( const unsigned char *at ) {
-	return uint32_t( at[ 0 ] ) | ( uint32_t( at[ 1 ] ) << 8 ) | ( uint32_t( at[ 2 ] ) << 16 ) |
-		   ( uint32_t( at[ 3 ] ) << 24 );
+	return ReadLittleUInt32( at );
 }
 
 int bspView_t::Integer( const unsigned char *at ) {
-	const uint32_t bits = Unsigned( at );
-	int32_t		   result;
-	memcpy( &result, &bits, sizeof( result ) );
-	return result;
+	return ReadLittleInt32( at );
 }
 
 float bspView_t::Scalar( const unsigned char *at ) {
-	const uint32_t bits = Unsigned( at );
-	float		   result;
-	memcpy( &result, &bits, sizeof( result ) );
-	return result;
+	return ReadLittleFloat32( at );
 }
 
 bool bspView_t::Finite( const unsigned char *at ) {
@@ -248,7 +242,7 @@ bool bspView_t::ValidateReferences( ) {
 			return false;
 		}
 		const unsigned char *p	   = Record( LUMP_LIGHT_ARRAY, i );
-		const int			 index = int( p[ 0 ] ) | ( int( p[ 1 ] ) << 8 );
+		const int			 index = ReadLittleUInt16( p );
 		if ( index >= RecordCount( LUMP_LIGHT_GRID ) ) {
 			return Fail( BSP_BAD_REFERENCE, LUMP_LIGHT_ARRAY, i );
 		}
