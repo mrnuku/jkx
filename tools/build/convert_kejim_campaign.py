@@ -111,6 +111,7 @@ PHASES = {
 }
 NO_RETAIL_ARGUMENT = {"jk2-jan-armed", "jk2-post-booth"}
 ADDITIONAL_OUTPUTS = {
+    "jk2-default-imperial": "models/q3convert/jkx_imperial_pistol_world.md5mesh",
     "jk2-arsenal-pickups": "models/q3convert/jkx_arsenal_rockets.lwo",
     "jk2-post-core-beam": "textures/q3convert/jkx_core_beam.jpg",
     "jk2-post-fuel-jets": "effects/q3convert/jkx_post_fuel_jet_large.fx",
