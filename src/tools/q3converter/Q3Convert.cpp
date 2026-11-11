@@ -2295,6 +2295,7 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 	bool				  checkedCinematicActors = false;
 	bool				  haveCinematicActors	 = false;
 	int					  navGoalCount	 = 0;
+	int					  combatPointCount				  = 0;
 	bool				  checkedEmplacedTags = false;
 	bool				  haveEmplacedTags	  = false;
 	mapEmplacedTag_t	  emplacedTags[ 3 ];
@@ -2332,6 +2333,28 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 		}
 		work -= lookup;
 		const entityString_t *classname = entities.Find( index, "classname" );
+		if ( classname != NULL && entities.Equal( *classname, "point_combat" ) ) {
+			mapScriptRunner_t marker = { };
+			bool			  found;
+			float			  flags = 0.0f;
+			if ( ++combatPointCount > 1024 || ++candidates > RUNNER_LIMIT ||
+				 !entities.Vector( index, "origin", marker.origin, found ) || !found ||
+				 !entities.Scalar( index, "spawnflags", flags, found ) || ( flags != 0.0f && flags != 1.0f ) ) {
+				common->Warning( "q3Convert: invalid or excessive JK2 combat point %d", index );
+				return false;
+			}
+			for ( int axis = 0; axis < 3; ++axis ) {
+				if ( !( marker.origin[ axis ] >= -1000000.0f && marker.origin[ axis ] <= 1000000.0f ) ) {
+					common->Warning( "q3Convert: invalid JK2 combat point %d origin", index );
+					return false;
+				}
+			}
+			marker.combatPoint		= true;
+			marker.combatPointFlags = int( flags );
+			marker.sourceEntity		= index;
+			runners.entries.Append( marker );
+			continue;
+		}
 		const jk2ArsenalPickup_t *arsenalPickup = classname != NULL ? JK2ArsenalPickup( entities, *classname ) : NULL;
 		if ( arsenalPickup != NULL ) {
 			if ( ++candidates > RUNNER_LIMIT ) {
@@ -6078,8 +6101,8 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 		}
 	}
 	common->Printf( "q3Convert: prepared %d native JK2 script runners, %d deferred\n",
-					runners.entries.Num( ) - relayCount - triggerCount - usableCount - navGoalCount - janCount -
-						cinematicActorCount - cockpitSpeakerCount - cinematicAudioCount - shuttleGuardCount -
+					runners.entries.Num( ) - relayCount - triggerCount - usableCount - navGoalCount - combatPointCount -
+						janCount - cinematicActorCount - cockpitSpeakerCount - cinematicAudioCount - shuttleGuardCount -
 						baseAmbushGuardCount - sentryCount - crystalGuardCount - fieldRunnerCount - turretRunnerCount -
 						podGuardCount - coolantGuardCount - cutterGuardCount - baseSecurityCount - fixedBeamCount -
 						mouseSpawnerCount - beamTrainCount - movingBeamCount - coolantSteamCount - hallSteamCount -
@@ -6089,6 +6112,7 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 	common->Printf( "q3Convert: prepared %d native JK2 point relays, %d deferred\n", relayCount, deferredRelays );
 	common->Printf( "q3Convert: prepared %d native JK2 brush triggers\n", triggerCount );
 	common->Printf( "q3Convert: prepared %d native JK2 navigation goals\n", navGoalCount );
+	common->Printf( "q3Convert: prepared %d native JK2 combat points\n", combatPointCount );
 	common->Printf( "q3Convert: prepared %d native Jan actors\n", janCount );
 	common->Printf( "q3Convert: prepared %d native JK2 cockpit actors\n", cinematicActorCount );
 	common->Printf( "q3Convert: prepared %d native JK2 shuttle guards\n", shuttleGuardCount );

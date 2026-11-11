@@ -1291,6 +1291,171 @@ bool idAI::MoveTo ( const idVec3 &pos, float range ) {
 	return StartMove ( MOVE_TO_POSITION, org, areaNum, NULL, NULL, range );
 }
 
+// The SDK already serializes entity spawnargs and movement goals. Use checked
+// spawn IDs in those fields for claims, avoiding a second save schema.
+void idAI::SetJKXCombatPointCrouch( bool enabled ) {
+	if ( enabled == move.fl.crouching ) {
+		return;
+	}
+	move.fl.crouching = enabled;
+	if ( !aifl.scripted && !aifl.action && !legsAnim.Disabled( ) ) {
+		SetAnimState( ANIMCHANNEL_LEGS, move.fl.moving && CanMove( ) ? "Legs_Move" : "Legs_Idle", 4 );
+	}
+}
+
+void idAI::ReleaseJKXCombatPoint( ) {
+	idEntityPtr<idEntity> reference;
+	if ( reference.SetSpawnId( spawnArgs.GetInt( "jkx_cp_point" ) ) ) {
+		idEntity *point = reference.GetEntity( );
+		if ( point != NULL && point->spawnArgs.GetInt( "jkx_cp_occupant" ) == gameLocal.GetSpawnId( this ) ) {
+			point->spawnArgs.Delete( "jkx_cp_occupant" );
+			if ( move.goalEntity.GetEntity( ) == point && move.fl.moving ) {
+				StopMove( MOVE_STATUS_DONE );
+			}
+		}
+	}
+	spawnArgs.Delete( "jkx_cp_point" );
+	spawnArgs.Delete( "jkx_cp_enemy" );
+	spawnArgs.Delete( "jkx_cp_retry" );
+	if ( spawnArgs.GetBool( "jkx_cp_crouched" ) ) {
+		spawnArgs.Delete( "jkx_cp_crouched" );
+		SetJKXCombatPointCrouch( false );
+	}
+}
+
+bool idAI::JKXCombatPointDestination( const idEntity &point, idVec3 &destination ) {
+	// Source markers are placed at hull origin rather than at the feet.
+	const idVec3 origin = point.GetPhysics( )->GetOrigin( ) + idVec3( 0.0f, 0.0f, 0.125f );
+	trace_t		 floor;
+	gameLocal.TracePoint( this, floor, origin, origin + physicsObj.GetGravityNormal( ) * 64.0f, MASK_MONSTERCLIP,
+						  this );
+	destination = floor.endpos - physicsObj.GetGravityNormal( ) * 0.25f;
+	return floor.fraction > 0.0f && floor.fraction < 1.0f;
+}
+
+bool idAI::EvaluateJKXCombatPoint( idEntity &point, const idEntity &target, int &cost ) {
+	idEntityPtr<idEntity> reference;
+	if ( reference.SetSpawnId( point.spawnArgs.GetInt( "jkx_cp_occupant" ) ) ) {
+		const idEntity *occupant = reference.GetEntity( );
+		if ( occupant != NULL && occupant != this && occupant->health > 0 && !occupant->IsHidden( ) ) {
+			return false;
+		}
+	}
+	// Raven's authored marker lift and enemy-centered collection radius.
+	const idVec3 origin = point.GetPhysics( )->GetOrigin( ) + idVec3( 0.0f, 0.0f, 0.125f );
+	const bool	 duck	= ( point.spawnArgs.GetInt( "jkx_spawnflags" ) & 1 ) != 0;
+	if ( ( origin - target.GetPhysics( )->GetOrigin( ) ).LengthSqr( ) >= 512.0f * 512.0f ||
+		 ( duck && ( !HasAnim( ANIMCHANNEL_LEGS, "crouch_idle" ) || !HasAnim( ANIMCHANNEL_LEGS, "crouch_walk" ) ) ) ) {
+		return false;
+	}
+	idVec3 destination;
+	if ( !JKXCombatPointDestination( point, destination ) ) {
+		return false;
+	}
+	const float		eye	  = spawnArgs.GetFloat( duck ? "eye_height_crouch" : "eye_height", duck ? "32" : "56" );
+	const int		from  = PointReachableAreaNum( physicsObj.GetOrigin( ) );
+	const int		to	  = PointReachableAreaNum( destination );
+	idReachability *reach = NULL;
+	return from != 0 && to != 0 && CanSeeFrom( destination - physicsObj.GetGravityNormal( ) * eye, &target, false ) &&
+		   aas->RouteToGoalArea( from, physicsObj.GetOrigin( ), to, move.travelFlags, cost, &reach );
+}
+
+idEntity *idAI::FindJKXCombatPoint( const idEntity &target, int &cost ) {
+	int		  count		   = 0;
+	idEntity *best		   = NULL;
+	float	  bestDistance = 0.0f;
+	for ( idEntity *entity = gameLocal.spawnedEntities.Next( ); entity != NULL; entity = entity->spawnNode.Next( ) ) {
+		if ( !entity->spawnArgs.GetBool( "jkx_combat_point" ) ) {
+			continue;
+		}
+		if ( ++count > 1024 ) {
+			gameLocal.Warning( "JKX: too many authored combat points on this map" );
+			return NULL;
+		}
+		int candidateCost = 0;
+		if ( !EvaluateJKXCombatPoint( *entity, target, candidateCost ) ) {
+			continue;
+		}
+		const float distance = ( entity->GetPhysics( )->GetOrigin( ) - physicsObj.GetOrigin( ) ).LengthSqr( );
+		if ( best == NULL || candidateCost < cost ||
+			 ( candidateCost == cost &&
+			   ( distance < bestDistance ||
+				 ( distance == bestDistance && entity->spawnArgs.GetInt( "q3_source_entity" ) <
+												   best->spawnArgs.GetInt( "q3_source_entity" ) ) ) ) ) {
+			best		 = entity;
+			cost		 = candidateCost;
+			bestDistance = distance;
+		}
+	}
+	return best;
+}
+
+bool idAI::UpdateJKXCombatPoint( ) {
+	idEntity *target = enemy.ent;
+	if ( !spawnArgs.GetBool( "jkx_cover_nearest" ) || target == NULL || target->health <= 0 || target->IsHidden( ) ||
+		 aifl.dead || aifl.scripted || cinematic || gameLocal.inCinematic || leader != NULL || move.fl.disabled ||
+		 move.moveType == MOVETYPE_STATIC || combat.fl.ignoreEnemies || spawnArgs.GetBool( "jkx_no_enemy_chase" ) ||
+		 aas == NULL || gameLocal.isMultiplayer || gameLocal.world == NULL ||
+		 idStr::Icmp( gameLocal.world->spawnArgs.GetString( "jkx_title" ), "jk2" ) != 0 ) {
+		ReleaseJKXCombatPoint( );
+		return false;
+	}
+	const int targetId = gameLocal.GetSpawnId( target );
+	if ( targetId != spawnArgs.GetInt( "jkx_cp_enemy" ) ) {
+		ReleaseJKXCombatPoint( );
+		spawnArgs.SetInt( "jkx_cp_enemy", targetId );
+	}
+	idEntityPtr<idEntity> reference;
+	idEntity *point = reference.SetSpawnId( spawnArgs.GetInt( "jkx_cp_point" ) ) ? reference.GetEntity( ) : NULL;
+	if ( gameLocal.time >= spawnArgs.GetInt( "jkx_cp_retry" ) ) {
+		int cost = 0;
+		if ( point != NULL && !EvaluateJKXCombatPoint( *point, *target, cost ) ) {
+			ReleaseJKXCombatPoint( );
+			spawnArgs.SetInt( "jkx_cp_enemy", targetId );
+			point = NULL;
+		}
+		spawnArgs.SetInt( "jkx_cp_retry", gameLocal.time + 500 );
+		if ( point == NULL ) {
+			point = FindJKXCombatPoint( *target, cost );
+			if ( point != NULL ) {
+				point->spawnArgs.SetInt( "jkx_cp_occupant", gameLocal.GetSpawnId( this ) );
+				spawnArgs.SetInt( "jkx_cp_point", gameLocal.GetSpawnId( point ) );
+				if ( cvarSystem->GetCVarBool( "developer" ) ) {
+					gameLocal.Printf( "JKX_COMBAT_POINT actor=%s point=%s source=%d route=%d\n", GetName( ),
+									  point->GetName( ), point->spawnArgs.GetInt( "q3_source_entity" ), cost );
+				}
+			}
+		}
+	}
+	if ( point == NULL ) {
+		return false;
+	}
+	idVec3 destination;
+	if ( !JKXCombatPointDestination( *point, destination ) ) {
+		ReleaseJKXCombatPoint( );
+		return false;
+	}
+	if ( ReachedPos( destination, MOVE_TO_POSITION, 12.0f ) ) {
+		if ( move.fl.moving ) {
+			StopMove( MOVE_STATUS_DONE );
+		}
+		if ( ( point->spawnArgs.GetInt( "jkx_spawnflags" ) & 1 ) != 0 && !move.fl.crouching ) {
+			spawnArgs.SetBool( "jkx_cp_crouched", true );
+			SetJKXCombatPointCrouch( true );
+		}
+	} else if ( move.goalEntity.GetEntity( ) != point || !move.fl.moving ) {
+		const int destinationArea = PointReachableAreaNum( destination );
+		if ( destinationArea == 0 ||
+			 !StartMove( MOVE_TO_POSITION, destination, destinationArea, point, NULL, 12.0f ) ) {
+			ReleaseJKXCombatPoint( );
+			spawnArgs.SetInt( "jkx_cp_enemy", targetId );
+			spawnArgs.SetInt( "jkx_cp_retry", gameLocal.time + 500 );
+			return false;
+		}
+	}
+	return true;
+}
+
 /*
 =====================
 idAI::MoveToCover

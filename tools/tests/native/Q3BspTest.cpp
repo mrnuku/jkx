@@ -2368,6 +2368,35 @@ static void TestCinematicLookPoint( ) {
 		   "look point must preserve its alias and position as a hidden non-solid receiver" );
 }
 
+static void TestCombatPointMap( ) {
+	fixture_t			  fixture;
+	idList<unsigned char> bytes = fixture.Build( );
+	bspView_t			  bsp;
+	Check( bsp.Open( bytes.Ptr( ), bytes.Num( ) ), "combat-point fixture source rejected" );
+	mapScriptRunner_t marker = { };
+	marker.combatPoint		 = true;
+	marker.combatPointFlags	 = 1;
+	marker.sourceEntity		 = 42;
+	marker.origin[ 0 ]		 = 24;
+	marker.origin[ 1 ]		 = -10;
+	marker.origin[ 2 ]		 = 16;
+	mapSettings_t settings;
+	settings.jk2Campaign	   = true;
+	settings.scriptRunners	   = &marker;
+	settings.scriptRunnerCount = 1;
+	testFile_t	output;
+	mapReport_t report;
+	Check( WriteCollisionMap( bsp, 0, output, settings, report ), "combat-point map export failed" );
+	output.bytes.Append( 0 );
+	const char *map = reinterpret_cast<const char *>( output.bytes.Ptr( ) );
+	Check( strstr( map, "\"classname\" \"func_static\"\n\"name\" \"q3_combat_point_42\"" ) != NULL &&
+			   strstr( map, "\"hide\" \"1\"\n\"solid\" \"0\"\n\"noclipmodel\" \"1\"" ) != NULL &&
+			   strstr( map, "\"q3_source_entity\" \"42\"\n\"jkx_combat_point\" \"1\"\n\"jkx_spawnflags\" \"1\"" ) !=
+				   NULL &&
+			   strstr( map, "\"origin\" \"24 -10 16\"" ) != NULL,
+		   "combat point must retain source identity, authored coordinates and duck flag without collision" );
+}
+
 static void TestPlacedModelMap( ) {
 	fixture_t			  fixture;
 	idList<unsigned char> bytes = fixture.Build( );
@@ -7166,6 +7195,7 @@ int main( int argc, char **argv ) {
 	TestCockpitSpeaker( );
 	TestCinematic2Audio( );
 	TestCinematicLookPoint( );
+	TestCombatPointMap( );
 	TestPlacedModelMap( );
 	TestRackMap( );
 	TestCargoMap( );

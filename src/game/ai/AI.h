@@ -813,6 +813,13 @@ public:
 	void					UpdateStates					( void );
 	void					UpdateFocus						( const idMat3& orientationAxis );
 	bool GetJKXWatchPoint( idVec3 &point );
+	bool UpdateJKXCombatPoint( );
+	void ReleaseJKXCombatPoint( );
+	void SetJKXCombatPointCrouch( bool enabled );
+	idEntity *FindJKXCombatPoint( const idEntity &target, int &cost );
+	bool EvaluateJKXCombatPoint( idEntity &point, const idEntity &target, int &cost );
+	bool JKXCombatPointDestination( const idEntity &point, idVec3 &destination );
+
 	void					SetFocus						( aiFocus_t focus, int time );
 
 	// event?

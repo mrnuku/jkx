@@ -1946,6 +1946,18 @@ bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, cons
 			out.Text( "}\n" );
 			continue;
 		}
+		if ( runner.combatPoint ) {
+			out.Text( "{\n\"classname\" \"func_static\"\n\"name\" \"q3_combat_point_" );
+			out.Integer( runner.sourceEntity );
+			out.Text( "\"\n\"hide\" \"1\"\n\"solid\" \"0\"\n\"noclipmodel\" \"1\"\n\"q3_source_entity\" \"" );
+			out.Integer( runner.sourceEntity );
+			out.Text( "\"\n\"jkx_combat_point\" \"1\"\n\"jkx_spawnflags\" \"" );
+			out.Integer( runner.combatPointFlags );
+			out.Text( "\"\n" );
+			out.VectorKey( "origin", runner.origin );
+			out.Text( "}\n" );
+			continue;
+		}
 		if ( runner.navGoalSize > 0 ) {
 			out.Text( "{\n\"classname\" \"func_static\"\n\"name\" \"q3_navgoal_" );
 			out.Integer( runner.sourceEntity );
