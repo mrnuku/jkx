@@ -1150,12 +1150,18 @@ bool PlanMaterial( const shaderView_t &source, int shader, const materialSetting
 			plan.translucent = stage.blend != MATERIAL_OPAQUE;
 			plan.noShadows	 = true;
 		} else if ( kept == 0 ) {
-			plan.nativeSpecular = plan.nativeSpecular || stage.blend == MATERIAL_OPAQUE ||
-								  ( stage.blend == MATERIAL_FILTER && opaqueLightmap ) ||
-								  stage.alphaTest != MATERIAL_ALPHA_NONE;
-			stage.diffuse	 = stage.blend == MATERIAL_OPAQUE || ( stage.blend == MATERIAL_FILTER && opaqueLightmap ) ||
-							   stage.alphaTest != MATERIAL_ALPHA_NONE;
-			plan.translucent = !stage.diffuse;
+			const bool opaqueBase = stage.blend == MATERIAL_OPAQUE ||
+									( stage.blend == MATERIAL_FILTER && opaqueLightmap ) ||
+									stage.alphaTest != MATERIAL_ALPHA_NONE;
+			// These authored image layers supply their own color. Keep their opaque
+			// replace pass instead of requiring a native light to reveal the image.
+			const bool unlitBase = plan.sourceNoLightmap && !opaqueLightmap && !plan.sourceOnlyVertexLighting &&
+								   stage.blend == MATERIAL_OPAQUE && stage.alphaTest == MATERIAL_ALPHA_NONE &&
+								   !stage.vertexColor && !stage.inverseVertexColor && !stage.sourceLightingDiffuse &&
+								   ( stage.glow || source.Equal( record->nameToken, "textures/kejim/stars_scroll" ) );
+			stage.diffuse		 = opaqueBase && !unlitBase;
+			plan.nativeSpecular	 = plan.nativeSpecular || stage.diffuse;
+			plan.translucent	 = !opaqueBase;
 			plan.noShadows	 = plan.translucent;
 		}
 		// Raven uses vertex lighting on the premultiplied crystal enclosure.
@@ -1558,6 +1564,9 @@ bool WriteMaterial( const shaderView_t &source, const materialPlan_t &plan, cons
 		for ( int frame = 0; frame < stage.frameCount; ++frame ) {
 			if ( !Poll( source, settings, diagnostic, -1 ) ) {
 				return false;
+			}
+			if ( stage.glow && frame == 0 ) {
+				out.Text( "// Raven glow stage; selective bloom is not converted.\n" );
 			}
 			out.Text( "{\n" );
 			if ( stage.inverseAlphaEmission ) {

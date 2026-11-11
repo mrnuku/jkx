@@ -36,6 +36,57 @@ static bool Cancel( void * ) {
 	return true;
 }
 
+static void AuthoredGlowFixtures( ) {
+	const char authored[] =
+		"textures/kejim/stars_scroll {\nq3map_nolightmap\n"
+		"{map stars.tga\nblendFunc GL_ONE GL_ZERO\ntcMod scale 4 4\ntcMod scroll 0 0.0195\n}\n"
+		"{map stars.tga\nblendFunc GL_ONE GL_ONE\ndetail\ntcMod scale 8 8\ntcMod scroll 0 0.05\n}\n}\n"
+		"textures/test/unlit_glow {\nq3map_nolightmap\n{map panel.tga\nglow\n}\n}\n"
+		"textures/test/vertex_lit_glow {\nq3map_nolightmap\n{map panel.tga\nrgbGen vertex\nglow\n}\n}\n";
+	shaderView_t		 source;
+	materialPlan_t		 plan;
+	materialSettings_t	 settings;
+	materialDiagnostic_t diagnostic;
+	Check( source.Open( reinterpret_cast<const unsigned char *>( authored ), sizeof( authored ) ),
+		   "authored glow fixture could not be parsed" );
+
+	const char	  *stars[] = { "textures/test/stars.tga", "textures/test/stars.tga" };
+	materialFile_t starsOutput;
+	Check( PlanMaterial( source, 0, settings, plan, diagnostic ) && plan.stages.Num( ) == 2 && !plan.translucent &&
+			   !plan.noShadows && !plan.nativeSpecular && !plan.stages[ 0 ].diffuse &&
+			   plan.stages[ 1 ].blend == MATERIAL_ADD && plan.enabledDetailStages == 1 &&
+			   WriteMaterial( source, plan, "textures/test/stars", stars, 2, starsOutput, settings, diagnostic ),
+		   "starfield lost its opaque unlit base or additive detail layer" );
+	starsOutput.bytes.Append( 0 );
+	const char *starsDecl	 = reinterpret_cast<const char *>( starsOutput.bytes.Ptr( ) );
+	const char *base		 = strstr( starsDecl, "blend gl_one, gl_zero\n" );
+	const char *detail		 = strstr( starsDecl, "blend add\n" );
+	const char *baseScale	 = strstr( starsDecl, "scale 4, 4\n" );
+	const char *detailScale	 = strstr( starsDecl, "scale 8, 8\n" );
+	const char *baseScroll	 = strstr( starsDecl, "scroll time * 0, time * 0.0195" );
+	const char *detailScroll = strstr( starsDecl, "scroll time * 0, time * 0.05" );
+	Check( base != NULL && detail != NULL && baseScale != NULL && detailScale != NULL && baseScroll != NULL &&
+			   detailScroll != NULL && base < baseScroll && baseScroll < baseScale && baseScale < detail &&
+			   detail < detailScroll && detailScroll < detailScale && strstr( starsDecl, "specularmap" ) == NULL &&
+			   strstr( starsDecl, "Raven glow stage" ) == NULL,
+		   "starfield lost its distinct scroll rates, tiling, or stage order" );
+
+	const char	  *panel[] = { "textures/test/panel.tga" };
+	materialFile_t panelOutput;
+	Check( PlanMaterial( source, 1, settings, plan, diagnostic ) && plan.stages.Num( ) == 1 && plan.stages[ 0 ].glow &&
+			   !plan.stages[ 0 ].diffuse && !plan.translucent && !plan.nativeSpecular &&
+			   WriteMaterial( source, plan, "textures/test/panel", panel, 1, panelOutput, settings, diagnostic ),
+		   "authored opaque glow base acquired native light response" );
+	panelOutput.bytes.Append( 0 );
+	const char *panelDecl = reinterpret_cast<const char *>( panelOutput.bytes.Ptr( ) );
+	Check( strstr( panelDecl, "Raven glow stage" ) != NULL && strstr( panelDecl, "blend gl_one, gl_zero\n" ) != NULL &&
+			   strstr( panelDecl, "blend add" ) == NULL,
+		   "opaque glow base duplicated its image or changed its ordinary blend" );
+	Check( PlanMaterial( source, 2, settings, plan, diagnostic ) && plan.stages.Num( ) == 1 && plan.stages[ 0 ].glow &&
+			   plan.stages[ 0 ].vertexColor && plan.stages[ 0 ].diffuse,
+		   "authored glow marker discarded vertex-lighting behavior" );
+}
+
 static void MountedGlowFixture( ) {
 	const char authored[] =
 		"models/map_objects/imp_mine/turret_chair_on {\n"
@@ -89,6 +140,7 @@ static void MountedGlowFixture( ) {
 }
 
 int MaterialFixtures( ) {
+	AuthoredGlowFixtures( );
 	MountedGlowFixture( );
 	const char generatorText[] =
 		"models/map_objects/kejim/generator {\nq3map_nolightmap\nq3map_onlyvertexlighting\n"
@@ -152,7 +204,7 @@ int MaterialFixtures( ) {
 	Check( strstr( material, "blend diffusemap" ) != NULL && strstr( material, "bumpmap _flat" ) != NULL &&
 			   strstr( material, "blend specularmap" ) != NULL &&
 			   strstr( material, "blend gl_src_alpha, gl_one" ) != NULL && strstr( material, "$lightmap" ) == NULL &&
-			   strstr( material, "translucent" ) == NULL,
+			   strstr( material, "Raven glow stage" ) != NULL && strstr( material, "translucent" ) == NULL,
 		   "native light response/coverage declaration regressed" );
 	materialFile_t shortWrite;
 	shortWrite.quota = 20;
