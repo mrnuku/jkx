@@ -1880,10 +1880,9 @@ and a packed source-grid writer remain open.
   of which at least 7 remain. Count each stage once even where it spans several
   source commits.
   This minimum excludes campaign route verification and the prefab scope review.
-  Count delivery commits separately from these acceptance gates. After model
-  shader resolution, at least three commits are planned in this rebuild pass:
-  Disruptor charge forwarding, arsenal verification and retail character
-  verification.
+  Count delivery commits separately from these acceptance gates. After Disruptor
+  charge forwarding, at least two commits are planned in this rebuild pass:
+  arsenal verification and retail character verification.
   Further source, route and branch-ownership findings can require more commits.
 
   | Area | Remaining stages and historical anchors |
@@ -1955,6 +1954,12 @@ and a packed source-grid writer remain open.
   exposed a missing retail weapon-number 10 grant: it remained on Bryar. The
   native Give mapping now resolves 10 to Thermal; rebuilt runtime verification
   remains open. No firing or damage checks were relaxed to conceal that failure.
+  The Disruptor runtime fixture separately exposed charge units being lost
+  at the native hitscan boundary: full charge spent 30 ammo and penetrated the
+  correct three targets but dealt 12 instead of 120 damage. JK2 Disruptor
+  shots now forward their charge factor while ordinary SDK hitscans retain
+  their existing scale and owner powerups remain applied once. Release build
+  and fresh diagnostics pass; the unchanged gameplay fixture must be rerun.
 
   The dynamic-score port from `4d884ee7e` passed a muted runtime fixture.
   It verified exploration, hostile action, the authored transition and a
