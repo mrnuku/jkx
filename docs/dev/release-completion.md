@@ -49,6 +49,23 @@ positions. The local scene refresh changed only those six entity flags.
 Hologram playback after that change, Jan's gameplay poses, mine targeting,
 and the full entrance encounter still need in-game confirmation.
 
+The next Kejim playtest fixes restore Kyle's authored walk, run, and button
+poses, Jan's own E-11 hand tag, and the mounted external camera with Kyle's
+seated pose. Retail anchors the view to the seat bolt and drives the chair
+yaw and swivel pitch separately. JKX keeps a configurable turn-rate limit.
+The balcony Stormtrooper now scans the retail ±90-degree horizontal field.
+Jan can finish walking onto the lift landing after stepping off the moving
+platform, and mission failure shows its localized reason. The prior capture
+does not establish the cause of Jan's death.
+
+The five turret-control room panes now have a native shatter effect. Cargo,
+fuel tanks and the heavy entrance door also receive a native visual burst.
+Both Kejim maps were audited for self-lit materials after a dark ceiling
+fixture exposed a conversion regression. The converter preserves authored
+unlit layers on matching lamps, security codes, displays, pipes, and Raven
+cockpit screens while retaining lightmap, vertex, and explicit diffuse
+behavior. The changes preserve the existing light grouping.
+
 The optional `raycast-grouped-grid` export builds both Kejim maps with
 surface-light volumes fitted against the compiled render areas, overlapping
 light subgroups, and fresh native light grids. F1 toggles sublights and F5

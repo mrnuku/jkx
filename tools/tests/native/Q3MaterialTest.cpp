@@ -42,7 +42,15 @@ static void AuthoredGlowFixtures( ) {
 		"{map stars.tga\nblendFunc GL_ONE GL_ZERO\ntcMod scale 4 4\ntcMod scroll 0 0.0195\n}\n"
 		"{map stars.tga\nblendFunc GL_ONE GL_ONE\ndetail\ntcMod scale 8 8\ntcMod scroll 0 0.05\n}\n}\n"
 		"textures/test/unlit_glow {\nq3map_nolightmap\n{map panel.tga\nglow\n}\n}\n"
-		"textures/test/vertex_lit_glow {\nq3map_nolightmap\n{map panel.tga\nrgbGen vertex\nglow\n}\n}\n";
+		"textures/test/vertex_lit_glow {\nq3map_nolightmap\n{map panel.tga\nrgbGen vertex\nglow\n}\n}\n"
+		"textures/test/lamp {\nq3map_nolightmap\nq3map_surfacelight 3000\n{map panel.tga\n}\n}\n"
+		"textures/test/zero_emission {\nq3map_nolightmap\nq3map_surfacelight 0\n{map panel.tga\n}\n}\n"
+		"textures/test/animated_screen {\n"
+		"{map panel.tga\nrgbGen wave sawtooth 0.5 1.3 1 1\n}\n"
+		"{map glow.tga\nblendFunc GL_DST_COLOR GL_ONE\ntcMod scroll -1 0\n}\n}\n"
+		"textures/test/lit_screen {\n"
+		"{map $lightmap\n}\n{map panel.tga\nblendFunc filter\nrgbGen wave sin 1 0.25 0 1\n}\n}\n"
+		"models/test/lit_panel {\nq3map_nolightmap\n{map panel.tga\nrgbGen lightingDiffuse\n}\n}\n";
 	shaderView_t		 source;
 	materialPlan_t		 plan;
 	materialSettings_t	 settings;
@@ -85,6 +93,40 @@ static void AuthoredGlowFixtures( ) {
 	Check( PlanMaterial( source, 2, settings, plan, diagnostic ) && plan.stages.Num( ) == 1 && plan.stages[ 0 ].glow &&
 			   plan.stages[ 0 ].vertexColor && plan.stages[ 0 ].diffuse,
 		   "authored glow marker discarded vertex-lighting behavior" );
+
+	materialFile_t lampOutput;
+	Check( PlanMaterial( source, 3, settings, plan, diagnostic ) && plan.stages.Num( ) == 1 &&
+			   plan.retainedLightingLines == 2 && !plan.stages[ 0 ].diffuse && !plan.translucent && !plan.noShadows &&
+			   WriteMaterial( source, plan, "textures/test/lamp", panel, 1, lampOutput, settings, diagnostic ),
+		   "authored one-layer lamp must remain an opaque self-lit image" );
+	lampOutput.bytes.Append( 0 );
+	const char *lampDecl = reinterpret_cast<const char *>( lampOutput.bytes.Ptr( ) );
+	Check( strstr( lampDecl, "blend gl_one, gl_zero\n" ) != NULL && strstr( lampDecl, "diffusemap" ) == NULL &&
+			   strstr( lampDecl, "specularmap" ) == NULL && strstr( lampDecl, "blend add" ) == NULL,
+		   "self-lit lamp acquired a native light interaction or a duplicate stage" );
+
+	Check( PlanMaterial( source, 4, settings, plan, diagnostic ) && plan.stages.Num( ) == 1 &&
+			   !plan.stages[ 0 ].diffuse,
+		   "baked emitter intensity unexpectedly affected the unlit stage's visible color" );
+	const char	  *screen[] = { "textures/test/panel.tga", "textures/test/glow.tga" };
+	materialFile_t screenOutput;
+	Check( PlanMaterial( source, 5, settings, plan, diagnostic ) && plan.stages.Num( ) == 2 && !plan.nativeSpecular &&
+			   !plan.stages[ 0 ].diffuse && plan.stages[ 0 ].rgbWave.kind == materialWave_t::SAW &&
+			   WriteMaterial( source, plan, "textures/test/screen", screen, 2, screenOutput, settings, diagnostic ),
+		   "authored screen wave must run on the opaque ambient base" );
+	screenOutput.bytes.Append( 0 );
+	const char *screenDecl	  = reinterpret_cast<const char *>( screenOutput.bytes.Ptr( ) );
+	const char *screenBase	  = strstr( screenDecl, "blend gl_one, gl_zero\n" );
+	const char *screenOverlay = strstr( screenDecl, "blend gl_dst_color, gl_one\n" );
+	Check( screenBase != NULL && screenOverlay != NULL && screenBase < screenOverlay &&
+			   strstr( screenBase, "rgb " ) != NULL && strstr( screenOverlay, "scroll time * -1, time * 0" ) != NULL,
+		   "self-lit screen lost authored overlay order or animation" );
+	Check( PlanMaterial( source, 6, settings, plan, diagnostic ) && plan.stages.Num( ) == 1 &&
+			   plan.stages[ 0 ].diffuse && plan.excludedLightmapStages == 1,
+		   "a waveform on an authored lightmap-filtered stage disabled native lighting" );
+	Check( PlanMaterial( source, 7, settings, plan, diagnostic ) && plan.stages.Num( ) == 1 &&
+			   plan.stages[ 0 ].diffuse && plan.stages[ 0 ].sourceLightingDiffuse,
+		   "no-lightmap metadata disabled an explicitly lit model material" );
 }
 
 static void MountedGlowFixture( ) {
