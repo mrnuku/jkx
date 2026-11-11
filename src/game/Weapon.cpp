@@ -1659,6 +1659,16 @@ void rvWeapon::InitWorldModel( void ) {
 
 	const char *model = spawnArgs.GetString( "model_world" );
 	const char *attach = spawnArgs.GetString( "joint_attach" );
+	const bool	jkxBody		 = !gameLocal.isMultiplayer && gameLocal.world != NULL &&
+							   idStr::Icmp( gameLocal.world->spawnArgs.GetString( "jkx_title" ), "jk2" ) == 0 &&
+							   owner->spawnArgs.GetBool( "jkx_player_body" );
+	idVec3		attachOffset = vec3_origin;
+	idVec3		attachAngles = vec3_origin;
+	if ( jkxBody ) {
+		attach = owner->spawnArgs.GetString( "jkx_weapon_joint" );
+		owner->spawnArgs.GetVector( "jkx_weapon_offset", "0 0 0", attachOffset );
+		owner->spawnArgs.GetVector( "jkx_weapon_angles", "0 0 0", attachAngles );
+	}
 
 	renderEntity_t *worldModelRenderEntity = ent->GetRenderEntity();
 	if ( worldModelRenderEntity ) {
@@ -1672,14 +1682,17 @@ void rvWeapon::InitWorldModel( void ) {
 		ent->GetPhysics()->SetContents( 0 );
 		ent->GetPhysics()->SetClipModel( NULL, 1.0f );
 		ent->BindToJoint( owner, attach, true );
-		ent->GetPhysics()->SetOrigin( vec3_origin );
-		ent->GetPhysics()->SetAxis( mat3_identity );
+		ent->GetPhysics( )->SetOrigin( attachOffset );
+		ent->GetPhysics( )->SetAxis( idAngles( attachAngles.x, attachAngles.y, attachAngles.z ).ToMat3( ) );
 
 		// supress model in player views, but allow it in mirrors and remote views
 		worldModelRenderEntity = ent->GetRenderEntity();
 		if ( worldModelRenderEntity ) {
 			worldModelRenderEntity->suppressSurfaceInViewID = owner->entityNumber+1;
-			worldModelRenderEntity->suppressShadowInViewID = owner->entityNumber+1;
+			worldModelRenderEntity->suppressShadowInViewID	= jkxBody ? 0 : owner->entityNumber + 1;
+			if ( jkxBody ) {
+				worldModelRenderEntity->noSelfShadow = true;
+			}
 			worldModelRenderEntity->suppressShadowInLightID = GetFirstPersonShadowSuppressLightId();
 			if ( gameLocal.isMultiplayer ) {
 				idItem::ResolveFlatDiffuseColor( spawnArgs, worldModelRenderEntity->flatDiffuseColor );
@@ -3036,7 +3049,45 @@ const char* rvWeapon::GetAmmoNameForIndex( int index ) {
 rvWeapon::TotalAmmoCount
 ================
 */
-int rvWeapon::TotalAmmoCount ( void ) const {
+bool rvWeapon::JKXUsesMetalBoltAmmo( ) const {
+	return owner != NULL && idPlayer::UsesJK2MovementBounds( ) && spawnArgs.GetBool( "jkx_metal_bolt_ammo" );
+}
+
+// The authored stations and campaign persistence already own these
+// reserves. Weapon spending and HUD queries use the same live dictionary.
+const char *rvWeapon::JKXReserveKey( int &maximum ) const {
+	maximum = 0;
+	if ( owner != NULL && idPlayer::UsesJK2MovementBounds( ) ) {
+		if ( spawnArgs.GetBool( "jkx_tripmine_ammo" ) ) {
+			maximum = 10;
+			return "jkx_ammo_tripmine";
+		}
+		if ( spawnArgs.GetBool( "jkx_detpack_ammo" ) ) {
+			maximum = 10;
+			return "jkx_ammo_detpack";
+		}
+	}
+	if ( owner != NULL && idPlayer::UsesJK2MovementBounds( ) && spawnArgs.GetBool( "jkx_thermal_ammo" ) ) {
+		maximum = 10;
+		return "jkx_ammo_thermal";
+	}
+	if ( JKXUsesMetalBoltAmmo( ) ) {
+		maximum = 400;
+		return "jkx_ammo_metal_bolts";
+	}
+	if ( owner != NULL && idPlayer::UsesJK2MovementBounds( ) && spawnArgs.GetBool( "jkx_power_cell_ammo" ) ) {
+		maximum = 300;
+		return "jkx_ammo_powercell";
+	}
+	return NULL;
+}
+
+int rvWeapon::TotalAmmoCount( void ) const {
+	int			maximum;
+	const char *key = JKXReserveKey( maximum );
+	if ( key != NULL ) {
+		return idMath::ClampInt( 0, maximum, owner->spawnArgs.GetInt( key ) );
+	}
 	return owner->inventory.HasAmmo( ammoType, 1 );
 }
 
@@ -3046,6 +3097,10 @@ rvWeapon::AmmoAvailable
 ================
 */
 int rvWeapon::AmmoAvailable( void ) const {
+	int maximum;
+	if ( JKXReserveKey( maximum ) != NULL ) {
+		return TotalAmmoCount( );
+	}
 	if ( owner ) {
 		return owner->inventory.HasAmmo( ammoType, ammoRequired );
 	} else {
@@ -3200,32 +3255,84 @@ void rvWeapon::AddToClip ( int amount ) {
 rvWeapon::Attack
 ================
 */
+void rvWeapon::GetAttackMuzzle( idVec3 &origin, idMat3 &axis ) {
+	if ( barrelJointView != INVALID_JOINT && spawnArgs.GetBool( "launchFromBarrel" ) ) {
+		GetGlobalJointTransform( true, barrelJointView, origin, axis );
+	} else {
+		origin = playerViewOrigin + playerViewAxis[ 0 ] * muzzleOffset;
+		axis   = playerViewAxis;
+	}
+}
+
+const idMat3 &rvWeapon::GetAttackAimAxis( const idMat3 &muzzleAxis ) const {
+#ifdef _XBOX
+	// Raven's Xbox aim assistance uses the muzzle axes.
+	return muzzleAxis;
+#else
+	( void )muzzleAxis;
+	return playerViewAxis;
+#endif
+}
+
+bool rvWeapon::GetNominalShotRay( idVec3 &origin, idVec3 &direction ) {
+	if ( IsHidden( ) ) {
+		return false;
+	}
+	idMat3 muzzleAxis;
+	GetAttackMuzzle( origin, muzzleAxis );
+	const idMat3 &aim = GetAttackAimAxis( muzzleAxis );
+	direction		  = aim[ 0 ];
+	if ( !( wsfl.zoom ? wfl.attackAltHitscan : wfl.attackHitscan ) ) {
+		idVec3 startOffset;
+		idVec3 dirOffset;
+		spawnArgs.GetVector( "startOffset", "0 0 0", startOffset );
+		spawnArgs.GetVector( "dirOffset", "0 0 0", dirOffset );
+		origin += aim[ 0 ] * 2.0f + startOffset;
+		direction += dirOffset;
+	}
+	return direction.Normalize( ) > 0.001f;
+}
+
 void rvWeapon::Attack( bool altAttack, int num_attacks, float spread, float fuseOffset, float power ) {
+	AttackWithAmmoCost( altAttack, num_attacks, spread, fuseOffset, power, 1, false );
+}
+
+bool rvWeapon::AttackWithAmmoCost( bool altAttack, int num_attacks, float spread, float fuseOffset, float power,
+								   int ammoCost, bool explicitAltFlash ) {
 	idVec3 muzzleOrigin;
 	idMat3 muzzleAxis;
 	
 	if ( !viewModel ) {
 		common->Warning( "NULL viewmodel %s\n", __FUNCTION__ );
-		return;
+		return false;
 	}
 	
 	if ( viewModel->IsHidden() ) {
-		return;
+		return false;
 	}
 
 	// avoid all ammo considerations on an MP client
 	if ( !gameLocal.isClient ) {
 		// check if we're out of ammo or the clip is empty
 		const bool noReload = OpenQ4_TurboWeaponReloadsDisabled();
-		int ammoAvail = owner->inventory.HasAmmo( ammoType, ammoRequired );
-		if ( !ammoAvail || ( !noReload && ( clipSize != 0 ) && ( ammoClip <= 0 ) ) ) {
-			return;
+		int			maximum;
+		const char *reserveKey = JKXReserveKey( maximum );
+		const int	required   = reserveKey != NULL ? ammoCost : ammoRequired * ammoCost;
+		const int	reserve =
+			reserveKey != NULL ? idMath::ClampInt( 0, maximum, owner->spawnArgs.GetInt( reserveKey ) ) : 0;
+		const bool enoughAmmo =
+			reserveKey != NULL ? reserve >= required : owner->inventory.HasAmmo( ammoType, required ) != 0;
+		if ( !enoughAmmo || ( !noReload && clipSize != 0 && ammoClip < ammoCost ) ) {
+			return false;
 		}
-
-		owner->inventory.UseAmmo( ammoType, ammoRequired );
+		if ( reserveKey != NULL ) {
+			owner->spawnArgs.SetInt( reserveKey, reserve - required );
+		} else {
+			owner->inventory.UseAmmo( ammoType, required );
+		}
 		if ( clipSize && ammoRequired && !noReload ) {
  			clipPredictTime = gameLocal.time;	// mp client: we predict this. mark time so we're not confused by snapshots
-			ammoClip -= 1;
+			ammoClip -= ammoCost;
 		}
 
 		// wake up nearby monsters
@@ -3244,16 +3351,7 @@ void rvWeapon::Attack( bool altAttack, int num_attacks, float spread, float fuse
 		worldModel->SetShaderParm( SHADERPARM_TIMEOFFSET, viewModel->GetRenderEntity()->shaderParms[ SHADERPARM_TIMEOFFSET ] );
 	}
 
-	// calculate the muzzle position
-	if ( barrelJointView != INVALID_JOINT && spawnArgs.GetBool( "launchFromBarrel" ) ) {
-		// there is an explicit joint for the muzzle
-		GetGlobalJointTransform( true, barrelJointView, muzzleOrigin, muzzleAxis );
-	} else {
-		// go straight out of the view
-		muzzleOrigin = playerViewOrigin;
-		muzzleAxis = playerViewAxis;		
-		muzzleOrigin += playerViewAxis[0] * muzzleOffset;
-	}
+	GetAttackMuzzle( muzzleOrigin, muzzleAxis );
 
 	// add some to the kick time, incrementally moving repeat firing weapons back
 	if ( kick_endtime < gameLocal.realClientTime ) {
@@ -3265,6 +3363,15 @@ void rvWeapon::Attack( bool altAttack, int num_attacks, float spread, float fuse
 	}
 
 	// add the muzzleflash
+	idVec3 flashColor;
+	int	   maximum;
+	if ( JKXReserveKey( maximum ) != NULL &&
+		 spawnArgs.GetVector( altAttack ? "jkx_alt_flash_color" : "jkx_primary_flash_color", NULL, flashColor ) ) {
+		for ( int channel = 0; channel < 3; ++channel ) {
+			lights[ WPLIGHT_MUZZLEFLASH ].shaderParms[ SHADERPARM_RED + channel ]		= flashColor[ channel ];
+			lights[ WPLIGHT_MUZZLEFLASH_WORLD ].shaderParms[ SHADERPARM_RED + channel ] = flashColor[ channel ];
+		}
+	}
 	MuzzleFlash();
 
 	// openQ4 VR: each shot kicks the weapon hand, a spread of pellets harder
@@ -3279,8 +3386,13 @@ void rvWeapon::Attack( bool altAttack, int num_attacks, float spread, float fuse
 	// openQ4: a zoomed (alternate) attack uses "fx_altmuzzleflash" when the weapon
 	// has one, as The Awakening's game code did: its goob gun's flamethrower mod
 	// fires unseen projectiles and the flame is this effect
-	const char *flashKey = ( wsfl.zoom && weaponDef->dict.GetString( "fx_altmuzzleflash" )[0] ) ? "fx_altmuzzleflash" : "fx_muzzleflash";
-	const char *worldFlashKey = ( wsfl.zoom && weaponDef->dict.GetString( "fx_altmuzzleflash_world" )[0] ) ? "fx_altmuzzleflash_world" : "fx_muzzleflash_world";
+	const bool	alternateFlash = explicitAltFlash ? altAttack : wsfl.zoom;
+	const char *flashKey	   = ( alternateFlash && weaponDef->dict.GetString( "fx_altmuzzleflash" )[ 0 ] )
+									 ? "fx_altmuzzleflash"
+									 : "fx_muzzleflash";
+	const char *worldFlashKey  = ( alternateFlash && weaponDef->dict.GetString( "fx_altmuzzleflash_world" )[ 0 ] )
+									 ? "fx_altmuzzleflash_world"
+									 : "fx_muzzleflash_world";
 	bool muzzleTint = spawnArgs.GetBool( "muzzleTint" );
 	rvClientEffect* muzzleFlashEffect = viewModel->PlayEffect( flashKey, flashJointView, false, vec3_origin, false, EC_IGNORE, muzzleTint ? owner->GetHitscanTint() : vec4_one );
 	DisableViewEffectWeaponDepthHack( muzzleFlashEffect );
@@ -3299,17 +3411,18 @@ void rvWeapon::Attack( bool altAttack, int num_attacks, float spread, float fuse
 	
 	// The attack is either a hitscan or a launched projectile, do that now.
 	if ( !gameLocal.isClient ) {
-		idDict& dict = altAttack ? attackAltDict : attackDict;
-		power *= owner->PowerUpModifier( PMOD_PROJECTILE_DAMAGE );
+		idDict &dict = altAttack ? attackAltDict : attackDict;
 		if ( altAttack ? wfl.attackAltHitscan : wfl.attackHitscan ) {
 			Hitscan( dict, muzzleOrigin, muzzleAxis, num_attacks, spread, power );
 		} else {
+			power *= owner->PowerUpModifier( PMOD_PROJECTILE_DAMAGE );
 			LaunchProjectiles( dict, muzzleOrigin, muzzleAxis, num_attacks, spread, fuseOffset, power );
 		}
 		//asalmon:  changed to keep stats even in single player 
 		statManager->WeaponFired( owner, weaponIndex, num_attacks );
 		
 	}
+	return true;
 }
 
 /*
@@ -3343,28 +3456,36 @@ void rvWeapon::LaunchProjectiles ( idDict& dict, const idVec3& muzzleOrigin, con
 	spawnArgs.GetVector( "dirOffset", "0 0 0", dirOffset );
 	spawnArgs.GetVector( "startOffset", "0 0 0", startOffset );
 
+	const bool flechette		= spawnArgs.GetBool( "jkx_flechette" ) && JKXUsesMetalBoltAmmo( );
+	const bool flechetteGrenade = flechette && dict.GetBool( "jkx_flechette_grenade" );
+	idVec3	   muzzle_pos;
 	for( i = 0; i < num_projectiles; i++ ) {
 		float	 ang;
 		float	 spin;
 		idVec3	 dir;
 		idBounds projBounds;
-		idVec3	 muzzle_pos;
-		
+
 		// Calculate a random launch direction based on the spread
 		ang = idMath::Sin( spreadRad * gameLocal.random.RandomFloat() );
 		spin = (float)DEG2RAD( 360.0f ) * gameLocal.random.RandomFloat();
-//RAVEN BEGIN
-//asalmon: xbox must use muzzle Axis for aim assistance
-#ifdef _XBOX
-		dir = muzzleAxis[ 0 ] + muzzleAxis[ 2 ] * ( ang * idMath::Sin( spin ) ) - muzzleAxis[ 1 ] * ( ang * idMath::Cos( spin ) );
+		const idMat3 &aim = GetAttackAimAxis( muzzleAxis );
+		dir = aim[ 0 ] + aim[ 2 ] * ( ang * idMath::Sin( spin ) ) - aim[ 1 ] * ( ang * idMath::Cos( spin ) );
 		dir += dirOffset;
-#else
-		dir = playerViewAxis[ 0 ] + playerViewAxis[ 2 ] * ( ang * idMath::Sin( spin ) ) - playerViewAxis[ 1 ] * ( ang * idMath::Cos( spin ) );
-		dir += dirOffset;
-#endif
-//RAVEN END
 		dir.Normalize();
-	
+		// Raven: the first pellet follows the crosshair, the other five
+		// scatter by independent yaw/pitch. Both grenades launch upwards.
+		if ( flechette ) {
+			idAngles angles = aim[ 0 ].ToAngles( );
+			if ( flechetteGrenade ) {
+				angles.pitch -= 8.0f + gameLocal.random.RandomFloat( ) * 4.0f;
+				angles.yaw += gameLocal.random.CRandomFloat( ) * 2.0f;
+			} else if ( i != 0 ) {
+				angles.pitch += gameLocal.random.CRandomFloat( ) * 4.0f;
+				angles.yaw += gameLocal.random.CRandomFloat( ) * 4.0f;
+			}
+			dir = angles.ToForward( );
+		}
+
 		// If a projectile entity has already been created then use that one, otherwise
 		// spawn a new one based on the given dictionary
 		if ( projectileEnt ) {
@@ -3418,7 +3539,12 @@ void rvWeapon::LaunchProjectiles ( idDict& dict, const idVec3& muzzleOrigin, con
 // RAVEN END
 			muzzle_pos = tr.endpos;
 		}
-		
+
+		if ( flechetteGrenade ) {
+			proj->spawnArgs.SetFloat( "speed", 950.0f + gameLocal.random.RandomFloat( ) * 700.0f );
+		} else if ( flechette ) {
+			proj->spawnArgs.SetInt( "bounce_count", 1 + gameLocal.random.RandomInt( 2 ) );
+		}
 		// Launch the actual projectile
 		proj->Launch( muzzle_pos + startOffset, dir, pushVelocity, fuseOffset, power );
 		
@@ -3560,7 +3686,14 @@ void rvWeapon::Hitscan( const idDict& dict, const idVec3& muzzleOrigin, const id
 		}
 		dir.Normalize();
 
-		gameLocal.HitScan( dict, muzzleOrigin, dir, fxOrigin, owner, false, 1.0f, NULL, areas );
+		// Native HitScan applies the owner powerup modifier itself. Preserve the
+		// original SDK scale for other weapons; Raven charged Disruptor shots
+		// additionally carry their authored charge units through this boundary.
+		const bool chargedDisruptor = spawnArgs.GetBool( "jkx_disruptor" ) && !gameLocal.isMultiplayer &&
+									  gameLocal.world != NULL &&
+									  idStr::Icmp( gameLocal.world->spawnArgs.GetString( "jkx_title" ), "jk2" ) == 0;
+		gameLocal.HitScan( dict, muzzleOrigin, dir, fxOrigin, owner, false, chargedDisruptor ? power : 1.0f, NULL,
+						   areas );
 
 		if ( gameLocal.isServer ) {
 			for ( int area = 0; area < 2; area++ ) {
@@ -3818,7 +3951,7 @@ void rvWeapon::PlayAnim( int channel, const char *animname, int blendFrames ) {
 		
 		// Play the animation on the world model as well
 		if ( worldAnimator ) {
-			worldAnimator->GetAnim( animname );
+			anim = worldAnimator->GetAnim( animname );
 			if ( anim ) {
 				worldAnimator->PlayAnim( channel, anim, gameLocal.time, FRAME2MS( blendFrames ) );
 			}

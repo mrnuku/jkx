@@ -594,6 +594,7 @@ public:
 	void					UpdateMultiplayerVisibilityEffects( renderEntity_t *headRenderEnt );
 	void					UpdateZoomGuiViewState( void );
 	void					DrawHUD( idUserInterface *hud );
+	void DrawJKXReticle( const renderView_t &view );
 	void					StartRadioChatter ( void );
 	void					StopRadioChatter ( void );
 
@@ -752,6 +753,9 @@ public:
 	int						GetItemCost(const char* itemName);
 // RITUAL END
 	void					PerformImpulse( int impulse );
+	void CycleJK2ForceSelection( bool reverse );
+	void UseJK2ForceBinding( const char *name );
+	void ReleaseJK2ForceBinding( );
 	void					Spectate( bool spectate, bool force = false );
  	void					ToggleObjectives ( void );
  	void					ToggleScoreboard( void );
@@ -763,10 +767,13 @@ public:
  	void					SetInfluenceView( const char *mtr, const char *skinname, float radius, idEntity *ent );
 	void					SetInfluenceLevel( int level );
  	int						GetInfluenceLevel( void ) { return influenceActive; };
+	void					SetPrivateCameraView( idCamera *camView );
+	idCamera *				GetPrivateCameraView( void ) const { return privateCameraView;
+	}
+
+	void ClearJKXRemoteMouse( );
 	bool BeginJKXSecurityCamera( class idJKXSecurityCamera *camera );
 	void ClearJKXSecurityCamera( bool notify = true );
-	void					SetPrivateCameraView( idCamera *camView );
-	idCamera *				GetPrivateCameraView( void ) const { return privateCameraView; }
 	void					StartFxFov( float duration  );
  	void					UpdateHudWeapon( int displayWeapon=-1 );
 #ifdef _XENON
@@ -858,6 +865,10 @@ public:
 
 	rvViewWeapon*			GetWeaponViewModel	( void ) const;
 	idAnimatedEntity*		GetWeaponWorldModel ( void ) const;
+	bool TryJKXSaberGuard( const idVec3 &incoming, idVec3 &outgoing );
+	bool TryJKXSaberMeleeParry( idActor &attacker );
+	bool StartJKXSaberAttackPose( int animation );
+	void StopJKXSaberAttackPose( int animation );
 	int						GetCurrentWeapon	( void ) const;
 
 	bool					IsGibbed			( void ) const;
@@ -919,6 +930,7 @@ public:
 	idUserInterface*		GetCursorGUI( void );
 
 	bool					CanFire( void ) const;
+	bool GetJKXHeldWeaponInput( bool &alternate );
 
 	bool					AllowedVoiceDest( int from );
 
@@ -1052,6 +1064,10 @@ private:
  	const idDeclSkin *		influenceSkin;
 
 	idCamera *				privateCameraView;
+	bool PrepareJKXReticle( );
+	int			   jkxReticleVariant = -1;
+	idStr		   jkxReticlePath;
+	idList<idVec3> jkxReticleVertices;
 
 	static const int		NUM_LOGGED_VIEW_ANGLES = 64;		// for weapon turning angle offsets
 	idAngles				loggedViewAngles[NUM_LOGGED_VIEW_ANGLES];	// [gameLocal.framenum&(LOGGED_VIEW_ANGLES-1)]
@@ -1188,8 +1204,12 @@ private:
 	void					CrashLand( const idVec3 &oldOrigin, const idVec3 &oldVelocity );
 	void					BobCycle( const idVec3 &pushVelocity );
 	void					EvaluateControls( void );
+	void ApplyJKXRemoteMouseInput( );
+	void ApplyJKXSecurityCameraInput( );
 	void					AdjustSpeed( void );
 	float					OpenQ4_SwimSpeed( void );		// openQ4: swimming is its own gait
+	void UpdateAnimState( void );
+	const char *JKXBodyLegClip( void ) const;
 	void					AdjustBodyAngles( void );
 	void					Move( void );
 	void					SetSpectateOrigin( void );
@@ -1199,7 +1219,6 @@ private:
 
 	idUserInterface *		ActiveGui( void );
 
-	void ApplyJKXSecurityCameraInput( );
 	void					UpdateWeapon				( void );
 	void					UpdateSpectating			( void );
 	void					UpdateAir					( void );
@@ -1270,8 +1289,24 @@ private:
 	// mekberg:	added sethealth
 	void					Event_SetHealth					( float newHealth );
 	void					Event_SetArmor					( float newArmor );
+	void UseJK2ForceSelf( bool heal );
+	void TriggerJK2ForceBinding( int selected );
+	void UpdateJK2ForceBinding( );
+	int	 jkxForceHeldBinding	= -1;
+	int	 jkxForceConsoleBinding = -1;
+	bool jkxForceJumpRequested	= false;
+	void UpdateJK2ForceHeal( );
+	void UpdateJK2ForceGrip( );
+	void UseJK2MindTrick( );
+	void ClearJK2MindTrick( );
+	void UpdateJK2ForceLightning( );
+	void PresentJK2ForceLightning( );
+	void FreeJK2ForceLightning( );
+	qhandle_t jk2ForceLightningHandle;
+	void StopJK2ForceGrip( );
 	void Event_JKXSetActor( const char *field, float value );
 	void Event_JKXGetArmor( );
+	void Event_JKXSetViewEntity( const char *target );
 
 	void					Event_SetExtraProjPassEntity( idEntity* _extraProjPassEntity );
 	void					Event_DamageEffect			( const char *damageDefName, idEntity* _damageFromEnt  );

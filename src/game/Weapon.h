@@ -144,6 +144,7 @@ public:
 	virtual void		ClientStale					( void );
 	virtual void		ClientUnstale				( void ) { }
 	virtual void		Attack						( bool altFire, int num_attacks, float spread, float fuseOffset, float power );
+	bool GetNominalShotRay( idVec3 &origin, idVec3 &direction );
 	virtual void		GetDebugInfo				( debugInfoProc_t proc, void* userData );
 	virtual void		SpectatorCycle				( void ) { }
 	// openQ4: true for every weapon now, matching src/mpgame/Weapon.h.  Only consulted
@@ -182,7 +183,15 @@ public:
 	void				OwnerDied					( void );
 	void				BeginAttack					( void );
 	void				EndAttack					( void );
-	bool				IsReady						( void ) const;
+	bool IsReady( void ) const;
+
+	virtual bool ToggleJKXSaber( ) {
+		return false;
+	}
+
+	virtual bool GuardJKXBolt( ) {
+		return false;
+	}
 	bool				IsReloading					( void ) const;
 	bool				IsHolstered					( void ) const;
 	bool				ShowCrosshair				( void ) const;
@@ -296,6 +305,13 @@ public:
 	// openQ4 VR: how the view model holds its gun at true scale: the barrel's
 	// direction and the point the right hand grips, in model space.
 	void				GetVRHold					( idVec3 &barrel, idVec3 &grip ) const;
+
+	void GetAttackMuzzle( idVec3 &origin, idMat3 &axis );
+	const idMat3 &GetAttackAimAxis( const idMat3 &muzzleAxis ) const;
+	bool JKXUsesMetalBoltAmmo( ) const;
+	const char *JKXReserveKey( int &maximum ) const;
+	bool AttackWithAmmoCost( bool altAttack, int numAttacks, float spread, float fuseOffset, float power, int ammoCost,
+							 bool explicitAltFlash );
 
 	// Script state management
 	struct weaponStateFlags_s {
