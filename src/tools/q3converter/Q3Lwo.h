@@ -45,5 +45,9 @@ struct lwoReport_t {
 // owns the destination transaction and must discard a failed/partial stream.
 bool WriteLwoModel( const bspView_t &bsp, int modelIndex, idFile &file, const lwoSettings_t &settings,
 					lwoReport_t &report );
+// Serializes validated static geometry with the same material and vertex rules
+// as the BSP writer. Optional materialNames is indexed by mesh, not BSP shader.
+bool WriteLwoStaticMeshes( const idList<surfaceMesh_t> &meshes, idFile &file, const lwoSettings_t &settings,
+						   lwoReport_t &report );
 } // namespace q3converter
 #endif

@@ -2469,7 +2469,7 @@ static bool BindSkeletalMaterials( assetSet_t &assets, const glmView_t &mesh, co
 			continue;
 		}
 		const idStr				   materialStem = idStr( stem ) + "_skin_" + va( "%d", i );
-		const libraryDefinition_t *definition	= library.Definition( library.Find( normalized ) );
+		const libraryDefinition_t *definition	= library.Definition( library.FindModelShader( normalized ) );
 		const libraryFile_t		  *source		= definition != NULL ? library.File( definition->file ) : NULL;
 		const uint64_t			   extra = source == NULL ? library.MemoryBytes( )
 														  : library.MemoryBytes( ) - source->view.MemoryBytes( ) -
