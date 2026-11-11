@@ -4,8 +4,7 @@ The rebuilt JKX module uses openQ4's existing `fs_game jkx` path and the native
 SDK `GetGameAPI` interface. Its complete game implementation comes from canonical
 `src/game/` and the existing SDK idlib library. The separately linked module does
 not forward calls to another DLL or load OpenJK. Runtime title/gameplay policies
-will be added to the canonical sources in later ports; this foundation alone
-does not implement the JK campaign.
+and the Kejim campaign port live in those same canonical sources.
 
 ## Build and output ownership
 
@@ -34,13 +33,34 @@ Meson installation includes only the JKX module and manifest in `.install/jkx/`.
 It excludes linker intermediates and staging stamps. Do not install the complete
 new baseline over the preserved working JKX runtime before its content/gameplay
 ports are ready. Existing base assets remain an engine underlay; converted
-mod-owned content will belong under `jkx/`, not `baseoq4/`.
+mod-owned content uses `jkx/`.
+
+## Interactive launch
+
+Use `tools/jkx/launch_play.py` with the staged runtime and a completed Kejim
+conversion from `tools/build/convert_kejim_campaign.py`. The launcher verifies
+the compiled map hashes and keeps the interactive save profile separate from
+the conversion. Create the local content overlay once, then validate or launch
+with the same paths.
+
+```powershell
+python tools/jkx/launch_play.py kejim --content-overlay .tmp/jkx/content-overlays/kejim-retail-droids --create-content-overlay
+python tools/jkx/launch_play.py kejim --validate-only
+python tools/jkx/launch_play.py kejim --windowed
+```
+
+Pass `--campaign-profile` for a different published conversion and `--q4`
+for a different retail installation. The `base` mode starts Kejim Base, and
+`--quicksave` loads from the selected interactive profile. F8 captures the
+current view. `menu`, `bespin` and `lighting-lab` use the existing staged base
+runtime. Windows shortcuts can be generated into an existing directory with
+`--generate-wrappers DIRECTORY`. Replacement of existing shortcuts is opt-in.
 
 ## Current evidence and open gates
 
 The Windows Clang 22.1.3 Release module built successfully. The direct-run binary
 matches its separate native link output. A child-process native load successfully
-resolved `GetGameAPI` and returned SDK API 54 with actual game/edit interfaces.
+resolved `GetGameAPI` and returned SDK API 55 with actual game/edit interfaces.
 The probe intentionally queries exports without initializing game services; it
 is not an engine map load or campaign test. No GUI, video, retail write or
 runtime installation was involved.

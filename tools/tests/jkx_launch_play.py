@@ -1,0 +1,108 @@
+#!/usr/bin/env python3
+"""Exercise the JKX launcher without starting a game or using retail files."""
+
+import hashlib
+import json
+import os
+from pathlib import Path
+import runpy
+import subprocess
+import sys
+from tempfile import TemporaryDirectory
+import unittest
+
+
+ROOT = Path(__file__).resolve().parents[2]
+LAUNCHER = ROOT / "tools/jkx/launch_play.py"
+LAUNCH = runpy.run_path(str(LAUNCHER))
+
+
+class LauncherTest(unittest.TestCase):
+    def test_content_overlay_plan_and_quicksave(self):
+        scratch = ROOT / ".tmp/jkx"
+        scratch.mkdir(parents=True, exist_ok=True)
+        with TemporaryDirectory(prefix="launch-test-", dir=scratch) as directory:
+            root = Path(directory).resolve()
+            runtime = root / "runtime"
+            q4 = root / "retail"
+            campaign = scratch / "test-profiles" / root.name
+            campaign.parent.mkdir(exist_ok=True)
+            # The published source profile is separate from the writable test root.
+            with TemporaryDirectory(prefix=f"{root.name}-", dir=campaign.parent) as source:
+                campaign = Path(source).resolve()
+                profile = root / "interactive"
+                overlay = root / "overlay"
+                executable, module = LAUNCH["platform_filenames"]()
+                for path in (runtime / executable, runtime / "jkx" / module, runtime / "jkx/mod.json",
+                             q4 / "q4base/pak001.pk4"):
+                    path.parent.mkdir(parents=True, exist_ok=True)
+                    path.write_bytes(b"fixture")
+                if os.name != "nt":
+                    (runtime / executable).chmod(0o700)
+                output = {}
+                for name in LAUNCH["CAMPAIGN_MAPS"].values():
+                    for suffix in ("map", "proc", "cm", "script", "aas32"):
+                        relative = f"jkx/maps/{name}.{suffix}"
+                        path = campaign / relative
+                        path.parent.mkdir(parents=True, exist_ok=True)
+                        payload = relative.encode()
+                        path.write_bytes(payload)
+                        output[relative] = hashlib.sha256(payload).hexdigest()
+                manifest = {
+                    "schemaVersion": 1, "title": "jk2", "campaign": "kejim",
+                    "maps": LAUNCH["CAMPAIGN_MAPS"], "outputSha256": output,
+                }
+                (campaign / "campaign.json").write_text(json.dumps(manifest), encoding="utf-8")
+                for name in ("configs", "savegames"):
+                    private = campaign / "jkx" / name
+                    private.mkdir()
+                    (private / "fixture").write_bytes(b"private test profile")
+                command = [
+                    sys.executable, str(LAUNCHER), "kejim", "--runtime", str(runtime),
+                    "--q4", str(q4), "--campaign-profile", str(campaign),
+                    "--content-overlay", str(overlay), "--profile", str(profile),
+                ]
+                missing = subprocess.run(command + ["--validate-only"], capture_output=True, text=True)
+                self.assertNotEqual(missing.returncode, 0)
+                self.assertIn("Content overlay is missing", missing.stderr)
+                self.assertFalse(overlay.exists())
+                subprocess.run(command + ["--create-content-overlay"], capture_output=True, text=True, check=True)
+                verified = json.loads(subprocess.check_output(command + ["--validate-only"], text=True))
+                self.assertEqual(verified["command"][-2:], ["+map", LAUNCH["CAMPAIGN_MAPS"]["post"]])
+                self.assertEqual(verified["content"], str(overlay))
+                self.assertFalse(profile.exists())
+                self.assertFalse((overlay / "jkx/savegames").exists())
+                self.assertFalse((overlay / "jkx/configs").exists())
+                save = profile / "jkx/savegames/Quicksave1.save"
+                save.parent.mkdir(parents=True)
+                save.write_bytes(b"player data")
+                resumed = json.loads(subprocess.check_output(command + ["--quicksave", "--validate-only"], text=True))
+                self.assertEqual(resumed["command"][-2:], ["+loadGame", "Quicksave1"])
+                self.assertEqual(save.read_bytes(), b"player data")
+                self.assertFalse((profile / "jkx/configs").exists())
+                compiled = campaign / next(iter(output))
+                compiled.write_bytes(b"changed")
+                stale = subprocess.run(command + ["--validate-only"], capture_output=True, text=True)
+                self.assertNotEqual(stale.returncode, 0)
+                self.assertIn("no longer matches its manifest", stale.stderr)
+
+    def test_wrapper_generation_refuses_existing_files(self):
+        scratch = ROOT / ".tmp/jkx"
+        scratch.mkdir(parents=True, exist_ok=True)
+        with TemporaryDirectory(prefix="launcher-wrappers-", dir=scratch) as directory:
+            destination = Path(directory)
+            existing = destination / "Start-Kejim.cmd"
+            existing.write_bytes(b"keep me")
+            command = [sys.executable, str(LAUNCHER), "--generate-wrappers", str(destination)]
+            refused = subprocess.run(command, capture_output=True, text=True)
+            self.assertNotEqual(refused.returncode, 0)
+            self.assertEqual(existing.read_bytes(), b"keep me")
+            self.assertFalse((destination / "Start-Menu.cmd").exists())
+            result = json.loads(subprocess.check_output(command + ["--overwrite-wrappers"], text=True))
+            self.assertEqual(len(result), 4)
+            self.assertIn("launch_play.py", existing.read_text(encoding="utf-8"))
+            self.assertIn("lighting-lab --windowed", (destination / "Start-Lighting-Lab.cmd").read_text(encoding="utf-8"))
+
+
+if __name__ == "__main__":
+    unittest.main()
