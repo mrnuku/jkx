@@ -63,7 +63,7 @@ public:
 
 public:
 	bool						Load( const idStr &fileName, unsigned int mapFileCRC );
-	bool						Write( const idStr &fileName, unsigned int mapFileCRC );
+	bool Write( const idStr &fileName, unsigned int mapFileCRC, const char *basePath = "fs_cdpath" );
 
 	int							MemorySize( void ) const;
 	void						ReportRoutingEfficiency( void ) const;
