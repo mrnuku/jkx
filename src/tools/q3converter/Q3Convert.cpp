@@ -1043,7 +1043,7 @@ static bool ExportMap( const bspView_t &bsp, const unsigned char *sourceBytes, i
 					   const lightRaySettings_t *spotTrim = NULL, const mapSurfaceLight_t *surfaceLights = NULL,
 					   int surfaceLightCount = 0, bool groupPoints = false, campaignRunners_t *campaign = NULL,
 					   const procAreaView_t *projectorAreas = NULL, uint32_t projectorMapCRC = 0,
-					   bool inlineWorld = false, const worldTriangleTrace_t *worldTriangles = NULL ) {
+					   bool inlineWorld = false, const worldTriangleTrace_t *worldTriangles = NULL, bool bakeOnlyPoints = false ) {
 	entitySettings_t entitySettings;
 	entitySettings.limits.maximumReferences = remainingWork;
 	if ( extraHeld >= entitySettings.limits.memoryLimit ) {
@@ -1106,6 +1106,7 @@ static bool ExportMap( const bspView_t &bsp, const unsigned char *sourceBytes, i
 	settings.fogCount	   = fogCount;
 	settings.surfaceLights	   = surfaceLights;
 	settings.surfaceLightCount = surfaceLightCount;
+	settings.bakeOnlyPoints = bakeOnlyPoints;
 	settings.groupPoints	   = groupPoints;
 	settings.suns			 = suns;
 	settings.sunCount		 = sunCount;
@@ -1365,6 +1366,7 @@ static bool PrepareFogs( const bspView_t &bsp, const bspModel_t &model, const sh
 }
 
 static const int MAX_SCENE_SUNS = 64;
+static const int MAX_SCENE_SKY_FILLS = 64;
 
 static bool CollectSunLights( const shaderView_t &source, int shader, const bspModel_t &world, const char *name,
 							  uint64_t &remainingWork, idList<sunLight_t> &suns ) {
@@ -1653,7 +1655,10 @@ static bool WriteSurfaceRamp( idFile &file, const mapSurfaceLight_t &light, bool
 
 static bool ExportSurfaceRamps( const char *stem, const mapSurfaceLight_t &light, const bspSettings_t &limits,
 								idList<idStr> &owned, uint64_t &output, uint64_t &imageWork ) {
-	const idStr prefix = idStr( "lights/jkx/" ) + stem + va( "/jkx_surface_light_%d", light.sourceSurface );
+	idStr prefix = idStr( "lights/jkx/" ) + stem + va( "/jkx_surface_light_%d", light.sourceSurface );
+	if ( light.scopedToOwner ) {
+		prefix += va( "_owner_%d", light.boundMoverEntity );
+	}
 	for ( int i = 0; i < 2; ++i ) {
 		const uint64_t pixels = i == 0 ? 256 * 256 : 256;
 		const uint64_t bytes  = pixels * 3 + 18;
@@ -1723,7 +1728,7 @@ static void ExportLitScene( const bspView_t &bsp, const unsigned char *bytes, in
 							const char *retailBase, const lightRaySettings_t *pointTrim,
 							const lightRaySettings_t *spotTrim, bool emitSurfaces, bool groupPoints, bool emitRunners,
 							const char *projectorProc, uint32_t projectorMapCRC, bool inlineWorld,
-							bool trimWorldTriangles ) {
+							bool trimWorldTriangles, bool bakeOnlyPoints ) {
 	bspModel_t model;
 	if ( !bsp.ReadModel( modelIndex, model ) ) {
 		return;
@@ -1734,8 +1739,8 @@ static void ExportLitScene( const bspView_t &bsp, const unsigned char *bytes, in
 										 ( trimWorldTriangles ? sizeof( bool ) : 0 ) );
 	const uint64_t fogBudget = uint64_t( 1024 + 16 ) * sizeof( mapFog_t );
 	const uint64_t baseHeld	 = uint64_t( bsp.FileBytes( ) ) + tableBudget + fogBudget +
-							   uint64_t( MAX_SCENE_SUNS + 16 ) * sizeof( sunLight_t ) + 262144 +
-							   ( emitSurfaces ? uint64_t( shaderCount + 16 ) * sizeof( surfaceEmission_t ) +
+							   uint64_t( MAX_SCENE_SUNS + MAX_SCENE_SKY_FILLS + 16 ) * sizeof( sunLight_t ) + 262144 +
+							   ( emitSurfaces ? uint64_t( shaderCount + 16 ) * sizeof( surfaceEmission_t ) * 2 +
 													uint64_t( MAX_SURFACE_LIGHTS + 16 ) * sizeof( mapSurfaceLight_t )
 											  : 0 ) +
 							   ( emitRunners ? RUNNER_SCRATCH_BYTES : 0 );
@@ -1785,10 +1790,13 @@ static void ExportLitScene( const bspView_t &bsp, const unsigned char *bytes, in
 	idList<mapFog_t>	 fogs;
 	idList<sunLight_t>	 suns;
 	idList<surfaceEmission_t> emissions;
+	idList<surfaceEmission_t> skyEmissions;
+	bool hasSkyEmission = false;
 	idList<mapSurfaceLight_t> surfaceLights;
 	campaignRunners_t		  campaign;
 	if ( emitSurfaces ) {
 		emissions.SetNum( shaderCount );
+		skyEmissions.SetNum( shaderCount );
 	}
 	names.SetNum( shaderCount );
 	implicitKeys.SetNum( shaderCount );
@@ -1918,8 +1926,15 @@ static void ExportLitScene( const bspView_t &bsp, const unsigned char *bytes, in
 			}
 			if ( emitSurfaces && file != NULL ) {
 				if ( ( shader.surfaceFlags & raven::SURF_SKY ) != 0 ) {
-					if ( file->view.FindDirective( definition->shader, -1, "q3map_surfacelight" ) >= 0 ) {
-						common->Warning( "q3Convert: sky surface emission is unsupported for '%s'", shader.name );
+					if ( skyEmissions.Num( ) != 0 ) {
+						if ( !ReadSurfaceEmission( assets, file->view, definition->shader, shader.name, fogSettings,
+												   remainingWork, remainingImageWork, skyEmissions[ i ] ) ) {
+							common->Warning( "q3Convert: invalid or unavailable sky surface emission for '%s'",
+											 shader.name );
+							success = false;
+							break;
+						}
+						hasSkyEmission |= skyEmissions[ i ].intensity > 0;
 					}
 				} else if ( !ReadSurfaceEmission( assets, file->view, definition->shader, shader.name, fogSettings,
 												  remainingWork, remainingImageWork, emissions[ i ] ) ) {
@@ -1981,6 +1996,79 @@ static void ExportLitScene( const bspView_t &bsp, const unsigned char *bytes, in
 				common->Printf( "q3Convert: scene shader %d '%s' -> %s\n", i, shader.name, names[ i ].c_str( ) );
 			}
 		}
+	}
+	const int explicitSunCount = suns.Num( );
+	for ( int index = 0; success && hasSkyEmission && index < model.surfaceCount; ++index ) {
+		bspSurface_t surface;
+		const int	 source = model.firstSurface + index;
+		if ( remainingWork == 0 || !bsp.ReadSurface( source, surface ) ) {
+			success = false;
+			break;
+		}
+		--remainingWork;
+		const surfaceEmission_t &emission = skyEmissions[ surface.shader ];
+		if ( emission.intensity == 0 || surface.type == 4 || ( surface.type != 2 && surface.indexCount == 0 ) ) {
+			continue;
+		}
+		bspShader_t shader;
+		if ( !bsp.ReadShader( surface.shader, shader ) ) {
+			success = false;
+			break;
+		}
+		if ( ( shader.surfaceFlags & ( raven::SURF_SKY | raven::SURF_NODRAW ) ) != raven::SURF_SKY ) {
+			continue;
+		}
+		geometrySettings_t geometry;
+		const uint64_t	   held =
+			baseHeld + PathMemory( owned ) + nameStorage + keyStorage + projectorAreas.StorageBytes( );
+		if ( held >= geometry.limits.memoryLimit ) {
+			success = false;
+			break;
+		}
+		geometry.limits.memoryLimit -= size_t( held - uint64_t( bsp.FileBytes( ) ) );
+		geometry.limits.maximumReferences = remainingWork;
+		surfaceMesh_t		 mesh;
+		geometryDiagnostic_t diagnostic;
+		sunLight_t			 fill;
+		if ( !DecodeSurface( bsp, source, geometry, mesh, diagnostic ) ) {
+			common->Warning( "q3Convert: cannot decode emitting sky surface %d", source );
+			success = false;
+			break;
+		}
+		remainingWork -= diagnostic.referencesProcessed;
+		if ( !BuildSkySurfaceFill( mesh, model, emission.intensity, emission.color.ToFloatPtr( ), geometry.limits,
+								   remainingWork, fill ) ) {
+			common->Warning( "q3Convert: cannot build sky fill from surface %d", source );
+			success = false;
+			break;
+		}
+		const int skyFillCount = suns.Num( ) - explicitSunCount;
+		if ( uint64_t( skyFillCount ) > remainingWork ) {
+			success = false;
+			break;
+		}
+		remainingWork -= uint64_t( skyFillCount );
+		bool duplicate = false;
+		for ( int previous = explicitSunCount; previous < suns.Num( ); ++previous ) {
+			if ( SameSkySurfaceFill( suns[ previous ], fill ) ) {
+				duplicate = true;
+				break;
+			}
+		}
+		if ( duplicate ) {
+			continue;
+		}
+		if ( skyFillCount >= MAX_SCENE_SKY_FILLS ) {
+			common->Warning( "q3Convert: unique authored sky fill count exceeds %d", MAX_SCENE_SKY_FILLS );
+			success = false;
+			break;
+		}
+		suns.Append( fill );
+	}
+	skyEmissions.Clear( );
+	if ( success && suns.Num( ) > explicitSunCount ) {
+		common->Printf( "q3Convert: generated %d authored sky fills (in addition to %d suns)\n",
+						suns.Num( ) - explicitSunCount, explicitSunCount );
 	}
 	if ( success && trimWorldTriangles ) {
 		geometrySettings_t geometry;
@@ -2088,7 +2176,7 @@ static void ExportLitScene( const bspView_t &bsp, const unsigned char *bytes, in
 				ExportMap( bsp, bytes, modelIndex, stem, true, bindings.Ptr( ), bindings.Num( ), held, remainingWork,
 						   remainingOutput, fogs.Ptr( ), fogs.Num( ), suns.Ptr( ), suns.Num( ), pointTrim, spotTrim,
 						   surfaceLights.Ptr( ), surfaceLights.Num( ), groupPoints, emitRunners ? &campaign : NULL,
-						   projectorProc != NULL ? &projectorAreas : NULL, projectorMapCRC, inlineWorld, trace );
+						   projectorProc != NULL ? &projectorAreas : NULL, projectorMapCRC, inlineWorld, trace, bakeOnlyPoints );
 		}
 	}
 	if ( !success ) {
@@ -2780,9 +2868,11 @@ void Convert_f( const idCmdArgs &args ) {
 	const int  inlineArgc  = inlineWorld ? areaArgc - 1 : areaArgc;
 	const bool emitRunners = scene && inlineArgc >= 7 && idStr::Icmp( args.Argv( inlineArgc - 1 ), "jk2-runners" ) == 0;
 	const int  runnerArgc  = emitRunners ? inlineArgc - 1 : inlineArgc;
+	const bool bakeOnlyPoints = scene && runnerArgc >= 7 && idStr::Icmp( args.Argv( runnerArgc - 1 ), "bake-only-points" ) == 0;
+	const int bakeArgc = runnerArgc - int( bakeOnlyPoints );
 	const bool groupPoints =
-		scene && runnerArgc >= 7 && idStr::Icmp( args.Argv( runnerArgc - 1 ), "group-points" ) == 0;
-	const int  sceneArgc	= groupPoints ? runnerArgc - 1 : runnerArgc;
+		scene && bakeArgc >= 7 && idStr::Icmp( args.Argv( bakeArgc - 1 ), "group-points" ) == 0;
+	const int  sceneArgc	= groupPoints ? bakeArgc - 1 : bakeArgc;
 	const bool emitSurfaces = scene && ( sceneArgc == 7 || sceneArgc == 10 ) &&
 							  idStr::Icmp( args.Argv( sceneArgc - 1 ), "surface-lights" ) == 0;
 	const bool trimOption	= scene && ( sceneArgc == 9 || ( sceneArgc == 10 && emitSurfaces ) );
@@ -2799,7 +2889,7 @@ void Convert_f( const idCmdArgs &args ) {
 		common->Printf(
 			"q3Convert scene <OS BSP path> <model index> <output stem> <retail base directory> "
 			"[trim-points|trim-spots|trim-lights <spacing> <reference depth>] [surface-lights] "
-			"[group-points] [jk2-runners] [inline-world] [trim-area-sides <OS PROC path> <map geometry CRC>] "
+			"[group-points] [bake-only-points] [jk2-runners] [inline-world] [trim-area-sides <OS PROC path> <map geometry CRC>] "
 			"[trim-world-triangles]\n" );
 		common->Printf( "q3Convert extract <OS PK3 path> <logical member> <output stem>\n" );
 		common->Printf( "q3Convert shader-info <OS shader source path>\n" );
@@ -2958,7 +3048,7 @@ void Convert_f( const idCmdArgs &args ) {
 	if ( !modelOnly ) {
 		if ( scene && argc >= 6 ) {
 			lightRaySettings_t trim;
-			if ( ( emitSurfaces || groupPoints || emitRunners ) && model != 0 ) {
+			if ( ( emitSurfaces || groupPoints || bakeOnlyPoints || emitRunners ) && model != 0 ) {
 				common->Warning( "q3Convert: surface-lights, group-points and jk2-runners require world model 0" );
 				return;
 			}
@@ -2991,7 +3081,7 @@ void Convert_f( const idCmdArgs &args ) {
 			ExportLitScene( bsp, bytes.Ptr( ), model, args.Argv( 4 ), args.Argv( 5 ), trimPoints ? &trim : NULL,
 							trimSpots ? &trim : NULL, emitSurfaces, groupPoints, emitRunners,
 							areaTrim ? args.Argv( triangleArgc - 2 ) : NULL, projectorMapCRC, inlineWorld,
-							trimWorldTriangles );
+							trimWorldTriangles, bakeOnlyPoints );
 			return;
 		}
 		ExportMap( bsp, bytes.Ptr( ), model, args.Argv( 4 ), scene );

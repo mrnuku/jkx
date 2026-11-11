@@ -1942,6 +1942,25 @@ static void TestRetainedLights( ) {
 	Check( strstr( bakedMap, "/jkx_bake_point\"\n\"jkx_bake_only\" \"1\"" ) != NULL &&
 			   strstr( bakedMap, "\"jkx_parent_light\" \"q3_light_1\"" ) != NULL,
 		   "bake-only role did not preserve grouping provenance" );
+	const char *const fullMaps[] = { map, bakedMap };
+	for ( int i = 0; i < 2; ++i ) {
+		mapSettings.bakeOnlyPoints = i != 0;
+		testFile_t	lightOnly;
+		const char *fullLightTail = strstr( fullMaps[ i ], "{\n\"classname\" \"light\"\n\"name\" \"q3_light_1\"\n" );
+		Check( WriteRetainedMapLights( bsp, lightOnly, mapSettings, report ) &&
+				   report.retainedLights == lights.Count( ) && report.groupedAuthoredLights == 5 &&
+				   report.bakeOnlyPointLights == ( i == 0 ? 0 : 3 ) &&
+				   report.bytesWritten == uint64_t( lightOnly.bytes.Num( ) ) && fullLightTail != NULL &&
+				   strlen( fullLightTail ) == size_t( lightOnly.bytes.Num( ) ) &&
+				   memcmp( fullLightTail, lightOnly.bytes.Ptr( ), lightOnly.bytes.Num( ) ) == 0,
+			   "standalone retained light bytes or counters differ from full map" );
+	}
+	mapSettings.outputLimit = 1;
+	testFile_t cappedLights;
+	Check( !WriteRetainedMapLights( bsp, cappedLights, mapSettings, report ) && report.error == MAP_OUTPUT_LIMIT &&
+			   cappedLights.bytes.Num( ) == 0,
+		   "standalone retained light export did not preserve the output cap" );
+
 	const retainedLight_t *first = lights.Light( 0 );
 	Check( first->sourceEntity == 1 && first->origin[ 0 ] == 1 && first->origin[ 1 ] == 2 && first->origin[ 2 ] == 3 &&
 			   first->nativeRadius > 554 && first->nativeRadius < 555,
