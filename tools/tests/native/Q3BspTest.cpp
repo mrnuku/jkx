@@ -17,6 +17,7 @@
 #include "src/tools/q3converter/Q3Shader.h"
 #include "src/tools/q3converter/Q3Surface.h"
 #include "src/tools/q3converter/RavenFlags.h"
+#include "src/game/JKXArsenalPickupPolicy.h"
 #include <math.h>
 
 using namespace q3converter;
@@ -6844,6 +6845,44 @@ static int InspectGla( const char *name, const char *meshName = NULL ) {
 	return 0;
 }
 
+static void TestJKXArsenalPickupPolicy( ) {
+	for ( int slot = 3; slot <= 12; ++slot ) {
+		const jkxArsenalPickupPolicy_t *policy = JKX_ArsenalPickupPolicy( slot );
+		Check( policy != NULL && policy->slot == slot, "missing historical arsenal pickup policy" );
+		if ( policy == NULL ) {
+			continue;
+		}
+		int amount = -1;
+		Check( JKX_PlanArsenalPickup( *policy, false, 0, false, 0, amount ) &&
+				   amount == ( policy->maximum < 50 ? policy->maximum : 50 ),
+			   "new source weapon must register and grant bounded default50" );
+		Check( !JKX_PlanArsenalPickup( *policy, false, 0, true, policy->maximum, amount ),
+			   "owned full weapon pickup must remain available" );
+		Check( !JKX_PlanArsenalPickup( *policy, false, -1, false, 0, amount ) &&
+				   !JKX_PlanArsenalPickup( *policy, false, 1000001, false, 0, amount ),
+			   "malformed source pickup count was accepted" );
+		if ( policy->maximum > 0 ) {
+			Check( JKX_PlanArsenalPickup( *policy, false, 1000000, true, policy->maximum - 1, amount ) && amount == 1,
+				   "source count must clamp without overflow" );
+		}
+		if ( slot >= 8 && slot <= 11 ) {
+			Check( JKX_PlanArsenalPickup( *policy, true, 0, false, 0, amount ) && amount == ( slot == 9 ? 4 : 3 ),
+				   "ammo-only default must be4Thermal or3others without requiring ownership" );
+			Check( JKX_PlanArsenalPickup( *policy, true, 2, false, 0, amount ) && amount == 2,
+				   "explicit ammo count must survive" );
+		} else {
+			Check( !JKX_PlanArsenalPickup( *policy, true, 0, false, 0, amount ),
+				   "unsupported ammo-only slot accepted" );
+		}
+	}
+	Check( JKX_ArsenalPickupPolicy( 2 ) == NULL && JKX_ArsenalPickupPolicy( 13 ) == NULL,
+		   "invalid source pickup slot accepted" );
+	Check( JKX_ArsenalPickupExcluded( 256, 0 ) && !JKX_ArsenalPickupExcluded( 256, 1 ) &&
+			   JKX_ArsenalPickupExcluded( 512, 1 ) && JKX_ArsenalPickupExcluded( 1024, 2 ) &&
+			   JKX_ArsenalPickupExcluded( 1024, 3 ),
+		   "source pickup difficulty mask differs" );
+}
+
 int main( int argc, char **argv ) {
 	if ( argc == 4 && strcmp( argv[ 1 ], "--glm" ) == 0 ) {
 		return InspectGla( argv[ 2 ], argv[ 3 ] );
@@ -6969,6 +7008,7 @@ int main( int argc, char **argv ) {
 	TestRackMap( );
 	TestCargoMap( );
 	TestStructuralMap( );
+	TestJKXArsenalPickupPolicy( );
 	TestEntities( );
 	TestSourceGrid( );
 	TestAuthoredLightOverlapVolumes( );
