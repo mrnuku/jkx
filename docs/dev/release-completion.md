@@ -10,6 +10,8 @@ See [player release status](../user/release-status.md).
 
 Converted static models now deduplicate matching material names reliably,
 avoiding export differences caused by unused memory in name buffers.
+Model conversion also resolves authored shader aliases before treating model
+material names as image paths, preserving panels such as DetPack's unlit face.
 
 Standing and crouched E-11 fire now starts at the guard's animated weapon
 muzzle. An isolated gameplay fixture verified both poses and player damage.

@@ -184,6 +184,25 @@ int shaderLibrary_t::Find( const char *name, int after ) const {
 	return low < definitions.Num( ) && strcmp( definitions[ low ].name, normalized ) == 0 ? low : -1;
 }
 
+int shaderLibrary_t::FindModelShader( const char *name ) const {
+	char normalized[ 512 ];
+	if ( !valid || !archiveView_t::Normalize( name, normalized ) ) {
+		return -1;
+	}
+	const int exact = Find( normalized );
+	if ( exact >= 0 ) {
+		return exact;
+	}
+	const int length = int( strlen( normalized ) );
+	if ( length <= 4 ||
+		 ( strcmp( normalized + length - 4, ".tga" ) != 0 && strcmp( normalized + length - 4, ".jpg" ) != 0 &&
+		   strcmp( normalized + length - 4, ".png" ) != 0 ) ) {
+		return -1;
+	}
+	normalized[ length - 4 ] = '\0';
+	return Find( normalized );
+}
+
 uint64_t shaderLibrary_t::MemoryBytes( ) const {
 	uint64_t bytes = sizeof( shaderLibrary_t ) + 4096 + uint64_t( files.NumAllocated( ) ) * sizeof( libraryFile_t * ) +
 					 uint64_t( definitions.NumAllocated( ) ) * sizeof( libraryDefinition_t );

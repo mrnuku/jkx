@@ -8599,14 +8599,7 @@ static bool BindStaticMd3Materials( assetSet_t &assets, const idList<surfaceMesh
 		if ( !archiveView_t::Normalize( meshes[ surface ].shader.name, normalized ) ) {
 			return false;
 		}
-		int	  definitionIndex = library.Find( normalized );
-		idStr lookup		  = normalized;
-		if ( definitionIndex < 0 &&
-			 ( idStr::CheckExtension( normalized, ".tga" ) || idStr::CheckExtension( normalized, ".jpg" ) ||
-			   idStr::CheckExtension( normalized, ".png" ) ) ) {
-			lookup.StripFileExtension( );
-			definitionIndex = library.Find( lookup );
-		}
+		const int				   definitionIndex = library.FindModelShader( normalized );
 		const libraryDefinition_t *definition = library.Definition( definitionIndex );
 		const libraryFile_t		  *source	  = definition != NULL ? library.File( definition->file ) : NULL;
 		if ( definition != NULL && source == NULL ) {
@@ -8960,8 +8953,9 @@ static bool BindSkeletalMaterials( assetSet_t &assets, const glmView_t &mesh, co
 		if ( !archiveView_t::Normalize( shader, normalized ) ) {
 			return false;
 		}
-		idStr authoredName	  = normalized;
-		int	  definitionIndex = library.Find( normalized );
+		int						   definitionIndex	  = library.FindModelShader( normalized );
+		const libraryDefinition_t *authoredDefinition = library.Definition( definitionIndex );
+		idStr					   authoredName = authoredDefinition != NULL ? authoredDefinition->name : normalized;
 		if ( authoredName.Icmp( "models/map_objects/imp_mine/turret_chair" ) == 0 ||
 			 authoredName.Icmp( "models/map_objects/imp_mine/turret_chair.tga" ) == 0 ) {
 			authoredName	= "models/map_objects/imp_mine/turret_chair_on";
