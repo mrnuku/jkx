@@ -1912,14 +1912,27 @@ and a packed source-grid writer remain open.
   Turret death EFX remains an unresolved dependency in the historical implementation.
   The rebuilt default-cadence fixture passed 224 ms shot gaps at 16 ms game
   ticks, blocked-line-of-sight rejection, five-point projectile damage,
-  deactivation and native save/load restoration. The authored interval override
-  and complete retail mission routes remain open. The DUCK fixture measured a
+  deactivation and native save/load restoration. The authored 320 ms override
+  produced 336 ms gaps on the same ticks. The complete retail mission routes
+  remain open. The DUCK fixture measured a
   24-unit hull reduction on a converted guard, kept the hull lowered under a
   ceiling, and restored standing after clearance. The authored NAVGOAL fixture
   recorded an E-11 hit during movement and subsequent arrival. DONTFIRE,
   inactive, cinematic, wait and ordinary scripted movement controls stayed quiet.
   Native RBSP fixtures also passed actor-local ICARUS readback across all four
   numeric comparisons, deterministic output and rejection of a string GET.
+  A fresh retail export compiled Base with all 80 combat points and 17 ceiling
+  turrets. Post initially exhausted the script candidate limit because combat
+  points shared that count. With separate bounds, Post prepared all 271 combat
+  points and 210 script runners, verified the first walkway callback closure,
+  and linked the authored exit to the compiled Base. Five script runners were
+  deferred. Post compiled with all six source ceiling turrets. Both maps passed
+  the isolated `dmap savePath shadowOpt 1` checks and published map, script,
+  entity, render, collision and navigation artifacts. The receipt preserves
+  separate Base and Post producer hashes and the common JKX module hash.
+  The corrected Release build passed the BSP, archive and material fixtures
+  and exported a distinct fixed tripmine beam material. Clangd reported zero
+  source diagnostics and 367 failures from its `ExtractFunction` check mode.
   In a sealed Release fixture, Kyle and Jan played their retail cockpit voice
   cues through separate emitters while holding their authored torso and leg
   poses. Each actor matched all four authored jaw poses within 0.00005 units
