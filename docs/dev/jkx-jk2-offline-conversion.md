@@ -93,7 +93,7 @@ log confirms all six missing-target fallback lights. Artus Mine and Doom
 Communications advanced from fog rejection to separate shader failures.
 
 The per-map report retains the exact tool diagnostic and log for these
-first export blockers.
+first export blockers from the baseline.
 
 | Blocker | Maps |
 |---|---|
@@ -104,6 +104,41 @@ first export blockers.
 | Surface sprites | Yavin Courtyard, Yavin Temple |
 | Sort directive | Doom Communications, FFA Nar Shaddaa Hideout, FFA Raven |
 | Material stage or surface parameter | Artus Mine, Doom Shields, Nar Shaddaa Hideout, Nar Shaddaa Starpad |
+
+## Loader compatibility pass
+
+The fog loader now reads authored color and depth independently of the
+visible material stages. Axial local entry planes keep their authored
+orientation. Global fog and local fog without an entry plane use native
+box volumes bounded by the selected world model or source fog brush.
+The exporter preserves constant-alpha water stages when every associated
+BSP vertex has opaque alpha.
+
+Native mirrors require coplanar world geometry and a single untargeted
+Raven portal surface near the plane. The export keeps compatible overlay
+stages. Remote-camera portals remain unsupported. The native mirror omits
+the source distance fade and redundant fake reflection where applicable.
+
+The loader handles authored opaque sort, lava, and an opaque stage that
+replaces an earlier additive pass. Lightmap-only receivers use neutral
+albedo for native relighting. Flares and supported surface-sprite records
+are validated and diagnosed. Native conversion retains their base
+surfaces and currently omits the flare and sprite draws.
+
+The first loader retry exported 17 of the 19 blocked maps. Artus Mine
+then exposed affine billboard patches with reversed texture coordinates.
+Nar Shaddaa Hideout exposed a lightmap filter whose specular alpha does
+not contribute to RGB. Focused fixes preserve the native billboard
+deformation and the filter's visible diffuse behavior. Both maps
+exported on the next retry. All 45 retail maps now have export and native
+compile receipts, including all 25 linked campaign maps, the standalone
+map and all 19 multiplayer maps. The native BSP and material fixtures
+passed. Gameplay, visuals, and campaign progression remain unqualified.
+
+Starpad compiled with seven native render areas. Its 868 prelight
+shadow-volume passes took about 521 seconds and logged backward-triangle
+warnings. The compile receipt verifies the render and collision files.
+The visual effect of those warnings remains unverified.
 
 ## Ported behavior in this increment
 

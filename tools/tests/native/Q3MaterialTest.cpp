@@ -834,6 +834,73 @@ int MaterialFixtures( ) {
 	staticTranslate.bytes.Append( 0 );
 	Check( strstr( reinterpret_cast<const char *>( staticTranslate.bytes.Ptr( ) ), "scroll time * 0, time * 0" ),
 		   "BSP entity translation wrote a nonidentity offset" );
+	const unsigned char receiverStages[] =
+		"test/receiver {\n{ map terrain }\n"
+		"{ map grass\nsurfaceSprites vertical 8 16 30 200\nssFademax 600\nssFadeScale 2\n"
+		"ssVariance 1 2\nssWind .2\nalphaFunc GE192\nblendFunc blend\nrgbGen vertex\n}\n"
+		"{ clampmap bubbles\nalphaFunc GE192\nsurfaceSprites effect 1 .5 48 300\nssFaceup\nssFXDuration 800\n"
+		"ssFXGrow 2 3\nssFXAlphaRange .75 0\nssFXWeather\nblendFunc add\ndetail\n}\n}\n"
+		"test/negative {\n{ map terrain }\n{ map grass\nsurfaceSprites oriented -2 2 30 200\n}\n}\n"
+		"test/orphan {\n{ map terrain }\n{ map grass\nssWind .4\n}\n}\n"
+		"test/unknown {\n{ map terrain }\n{ map grass\nsurfaceSprites vertical 2 2 30 200\nssMissing 7\n}\n}\n"
+		"test/spriteonly {\n{ map grass\nsurfaceSprites oriented 2 2 30 200\n}\n}\n"
+		"test/nativecutoff {\n{ map terrain alphaFunc GE192 }\n}\n";
+	Check( source.Open( receiverStages, sizeof( receiverStages ) ) &&
+			   PlanMaterial( source, 0, settings, plan, diagnostic ) && plan.stages.Num( ) == 1 &&
+			   MaterialImageCount( plan ) == 1 && plan.excludedSurfaceSpriteStages == 2 &&
+			   strcmp( plan.stages[ 0 ].image, "terrain" ) == 0,
+		   "surface sprite stages replaced their native receiver or became image dependencies" );
+	materialFile_t receiverOutput;
+	Check( WriteMaterial( source, plan, "textures/test/receiver", images, 1, receiverOutput, settings, diagnostic ),
+		   "surface sprite receiver write failed" );
+	receiverOutput.bytes.Append( 0 );
+	Check( strstr( reinterpret_cast<const char *>( receiverOutput.bytes.Ptr( ) ),
+				   "Omitted Raven surface sprite stages: 2" ) != NULL,
+		   "surface sprite receiver omitted its limitation" );
+	for ( int i = 1; i < 5; ++i ) {
+		Check( !PlanMaterial( source, i, settings, plan, diagnostic ) && !plan.valid,
+			   "malformed surface sprite stage or missing receiver was accepted" );
+	}
+	Check( !PlanMaterial( source, 5, settings, plan, diagnostic ) && diagnostic.error == MATERIAL_UNSUPPORTED &&
+			   source.Equal( diagnostic.token, "ge192" ),
+		   "sprite-only alpha cutoff accepted on a native draw stage" );
+	const unsigned char retailCompatibility[] =
+		"test/lava {\nsurfaceparm lava\nsort opaque\nq3map_flare gfx/fx/flare\n{ map a }\n}\n"
+		"test/replace {\n{ map a blendFunc add }\n{ map b blendFunc GL_ONE GL_ZERO }\n}\n"
+		"test/neutral {\n{ map $lightmap }\n}\n"
+		"test/constantalpha {\n{ map water rgbGen exactVertex alphaGen const .5 blendFunc blend }\n}\n"
+		"test/unusedspecular {\n{ map $lightmap }\n{ map a blendFunc filter alphaGen lightingSpecular }\n}\n"
+		"test/activespecular {\n{ map $lightmap }\n{ map a blendFunc blend alphaGen lightingSpecular }\n}\n";
+	Check( source.Open( retailCompatibility, sizeof( retailCompatibility ) ) &&
+			   PlanMaterial( source, 0, settings, plan, diagnostic ) && plan.sourceLava && plan.sourceOpaqueSort &&
+			   strcmp( plan.sourceFlare, "gfx/fx/flare" ) == 0,
+		   "retail lava, opaque sort or flare metadata rejected" );
+	materialFile_t lavaOutput;
+	Check( WriteMaterial( source, plan, "textures/test/lava", images, 1, lavaOutput, settings, diagnostic ),
+		   "lava material write failed" );
+	lavaOutput.bytes.Append( 0 );
+	const char *lavaText = reinterpret_cast<const char *>( lavaOutput.bytes.Ptr( ) );
+	Check( strstr( lavaText, "\nlava\n" ) && strstr( lavaText, "sort opaque\n" ) &&
+			   strstr( lavaText, "compiled flare rendering is not converted" ),
+		   "lava, opaque sort or flare limitation omitted" );
+	Check( PlanMaterial( source, 1, settings, plan, diagnostic ) && plan.stages.Num( ) == 1 &&
+			   strcmp( plan.stages[ 0 ].image, "b" ) == 0,
+		   "unmasked replace did not supersede the preceding additive stage" );
+	Check( PlanMaterial( source, 2, settings, plan, diagnostic ) && plan.stages.Num( ) == 1 &&
+			   plan.excludedLightmapStages == 1 && strcmp( plan.stages[ 0 ].image, "_white" ) == 0,
+		   "standalone lightmap did not get a neutral native receiver" );
+	Check( !PlanMaterial( source, 3, settings, plan, diagnostic ),
+		   "independent constant alpha accepted without opaque geometry proof" );
+	bspMaterial.vertexAlphaIsOpaque = true;
+	Check( PlanMaterial( source, 3, bspMaterial, plan, diagnostic ) && plan.stages.Num( ) == 1 &&
+			   plan.stages[ 0 ].vertexColor && plan.stages[ 0 ].constantAlpha &&
+			   plan.stages[ 0 ].color[ 3 ] == 127.0f / 255.0f,
+		   "verified opaque vertex alpha lost the authored constant stage alpha" );
+	Check( PlanMaterial( source, 4, settings, plan, diagnostic ) && plan.stages.Num( ) == 1 &&
+			   plan.stages[ 0 ].diffuse && plan.stages[ 0 ].sourceAlphaSpecular,
+		   "RGB-only lightmap filter rejected the unused Raven specular alpha" );
+	Check( !PlanMaterial( source, 5, settings, plan, diagnostic ),
+		   "visible Raven specular alpha accepted without a native equivalent" );
 	const unsigned char skies[] =
 		"textures/sky {\nsurfaceparm sky\nnotc\nq3map_sun 1 .5 .25 100 0 90\nskyParms textures/sky/day 512 -\n}\n"
 		"textures/clouds {\nsurfaceparm sky\nskyParms textures/sky/day 512 -\n{map clouds.tga}\n}\n"

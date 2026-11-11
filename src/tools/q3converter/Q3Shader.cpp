@@ -493,6 +493,24 @@ int shaderView_t::FindDirective( int shader, int stage, const char *name, int af
 	return -1;
 }
 
+bool DecodeShaderFogParameters( const shaderView_t &source, int directiveIndex, float color[ 3 ], float &depth ) {
+	const shaderDirective_t *directive = source.Directive( directiveIndex );
+	if ( directive == NULL || directive->stage != -1 || directive->tokenCount != 7 ) {
+		return false;
+	}
+	const int key = directive->firstToken;
+	if ( !source.Equal( key, "fogparms" ) || source.Token( key + 1 )->kind != SHADER_LPAREN ||
+		 source.Token( key + 5 )->kind != SHADER_RPAREN || !source.Number( key + 6, depth ) || depth <= 0 ) {
+		return false;
+	}
+	for ( int channel = 0; channel < 3; ++channel ) {
+		if ( !source.Number( key + 2 + channel, color[ channel ] ) || color[ channel ] < 0 || color[ channel ] > 1 ) {
+			return false;
+		}
+	}
+	return true;
+}
+
 shaderLightingKind_t shaderView_t::LightingKind( int index ) const {
 	const shaderDirective_t *directive = Directive( index );
 	if ( directive == NULL || directive->stage != -1 ) {

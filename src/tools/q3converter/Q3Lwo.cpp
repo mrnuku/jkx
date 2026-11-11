@@ -173,8 +173,8 @@ static uint64_t IndexBytes( uint64_t count ) {
 	return shortCount * 2 + ( count - shortCount ) * 4;
 }
 
-// A sprite patch represents one billboard. Only collapse an affine 3x3
-// control grid with the full UV rectangle used by the native sprite deform.
+// Collapse an affine 3x3 control grid. SpriteQuad checks the resulting full
+// UV rectangle, and the deform regenerates its canonical UV orientation.
 static bool SpritePatch( const bspView_t &bsp, const bspSurface_t &surface ) {
 	if ( surface.patchWidth != 3 || surface.patchHeight != 3 ) {
 		return false;
@@ -189,8 +189,13 @@ static bool SpritePatch( const bspView_t &bsp, const bspSurface_t &surface ) {
 		const float u	= float( i % 3 ) * .5f;
 		const int	row = i / 3;
 		const float v	= float( row ) * .5f;
-		if ( control[ i ].st[ 0 ] != u || control[ i ].st[ 1 ] != v ) {
-			return false;
+		for ( int axis = 0; axis < 2; ++axis ) {
+			const double origin = control[ 0 ].st[ axis ];
+			const double expected =
+				origin + u * ( control[ 2 ].st[ axis ] - origin ) + v * ( control[ 6 ].st[ axis ] - origin );
+			if ( control[ i ].st[ axis ] != expected ) {
+				return false;
+			}
 		}
 		for ( int axis = 0; axis < 3; ++axis ) {
 			const double origin = control[ 0 ].xyz[ axis ];
