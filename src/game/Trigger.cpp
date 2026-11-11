@@ -4,6 +4,7 @@
 
 #include "Game_local.h"
 #include "ai/AI_Manager.h"
+#include "script/Script_Thread.h"
 
 /*
 ===============================================================================
@@ -239,10 +240,13 @@ void idTrigger::Spawn( void ) {
 const idEventDef EV_TriggerAction( "<triggerAction>", "E" );
 // RAVEN END
 
+static const idEventDef EV_JKXSetTriggerInactive( "jkxSetTriggerInactive", "f", 'f' );
+
 CLASS_DECLARATION( idTrigger, idTrigger_Multi )
-	EVENT( EV_Touch,			idTrigger_Multi::Event_Touch )
-	EVENT( EV_Activate,			idTrigger_Multi::Event_Trigger )
-	EVENT( EV_TriggerAction,	idTrigger_Multi::Event_TriggerAction )
+EVENT( EV_JKXSetTriggerInactive, idTrigger_Multi::Event_JKXSetTriggerInactive )
+EVENT( EV_Touch, idTrigger_Multi::Event_Touch )
+EVENT( EV_Activate, idTrigger_Multi::Event_Trigger )
+EVENT( EV_TriggerAction, idTrigger_Multi::Event_TriggerAction )
 
 // RAVEN BEGIN
 // kfuller: respond to earthquakes
@@ -256,6 +260,17 @@ END_CLASS
 idTrigger_Multi::idTrigger_Multi
 ================
 */
+void idTrigger_Multi::Event_JKXSetTriggerInactive( float inactive ) {
+	if ( gameLocal.world == NULL || gameLocal.isMultiplayer ||
+		 idStr::Icmp( gameLocal.world->spawnArgs.GetString( "jkx_title" ), "jk2" ) != 0 ||
+		 !spawnArgs.GetBool( "jkx_brush_trigger" ) || ( inactive != 0 && inactive != 1 ) ) {
+		idThread::ReturnFloat( 0 );
+		return;
+	}
+	spawnArgs.SetBool( "jkx_inactive", inactive != 0 );
+	idThread::ReturnFloat( 1 );
+}
+
 idTrigger_Multi::idTrigger_Multi( void ) {
 	wait = 0.0f;
 	random = 0.0f;
@@ -465,8 +480,27 @@ void idTrigger_Multi::TriggerAction( idEntity *activator ) {
 		return;
 	}
 // RAVEN END
-	ActivateTargets( triggerWithSelf ? this : activator );
-	CallScript( triggerWithSelf ? this : activator );
+	if ( spawnArgs.GetBool( "jkx_brush_trigger" ) && gameLocal.world != NULL && !gameLocal.isMultiplayer &&
+		 idStr::Icmp( gameLocal.world->spawnArgs.GetString( "jkx_title" ), "jk2" ) == 0 ) {
+		idEntityPtr<idEntity> self( this );
+		idEntityPtr<idEntity> soundEmitter( activator );
+		CallScript( this );
+		const char *sourceTarget = spawnArgs.GetString( "jkx_source_target" );
+		if ( sourceTarget[ 0 ] != '\0' ) {
+			ActivateJKXNamedTargets( sourceTarget, GetName( ), activator );
+		}
+		if ( self.GetEntity( ) == NULL ) {
+			return;
+		}
+		const char *sound	= spawnArgs.GetString( "snd_jkx_trigger" );
+		idEntity   *emitter = soundEmitter.GetEntity( );
+		if ( sound[ 0 ] != '\0' && emitter != NULL ) {
+			emitter->StartSoundShader( declManager->FindSound( sound ), SND_CHANNEL_ANY, 0, false, NULL );
+		}
+	} else {
+		ActivateTargets( triggerWithSelf ? this : activator );
+		CallScript( triggerWithSelf ? this : activator );
+	}
 
 	if ( wait >= 0 ) {
 		nextTriggerTime = gameLocal.time + SEC2MS( wait + random * gameLocal.random.CRandomFloat() );
@@ -498,6 +532,9 @@ so wait for the delay time before firing
 ================
 */
 void idTrigger_Multi::Event_Trigger( idEntity *activator ) {
+	if ( spawnArgs.GetBool( "jkx_brush_trigger" ) && spawnArgs.GetBool( "jkx_inactive" ) ) {
+		return;
+	}
 	if ( name == "trigger_once_47" ) {
 		gameLocal.Printf(
 			"DBG trigger event name='%s' activator='%s' now=%d nextTriggerTime=%d triggerFirst=%d\n",
@@ -659,6 +696,20 @@ idTrigger_Multi::Event_Touch
 ================
 */
 void idTrigger_Multi::Event_Touch( idEntity *other, trace_t *trace ) {
+	const bool npcOnly = spawnArgs.GetBool( "jkx_npc_touch" );
+	if ( ( npcOnly || spawnArgs.GetBool( "jkx_actor_touch" ) ) && gameLocal.world != NULL && !gameLocal.isMultiplayer &&
+		 idStr::Icmp( gameLocal.world->spawnArgs.GetString( "jkx_title" ), "jk2" ) == 0 ) {
+		const char *requiredName = spawnArgs.GetString( "jkx_npc_touch_name" );
+		const bool	npc			 = other->IsType( idAI::Type );
+		if ( ( !npc && ( npcOnly || !other->IsType( idPlayer::Type ) ) ) ||
+			 ( requiredName[ 0 ] != '\0' &&
+			   idStr::Icmp( requiredName, other->spawnArgs.GetString( "jkx_source_script_targetname" ) ) != 0 ) ) {
+			return;
+		}
+	}
+	if ( spawnArgs.GetBool( "jkx_brush_trigger" ) && spawnArgs.GetBool( "jkx_inactive" ) ) {
+		return;
+	}
 	if ( name == "trigger_once_47" ) {
 		gameLocal.Printf(
 			"DBG trigger touch name='%s' by='%s' now=%d nextTriggerTime=%d touchClient=%d touchOther=%d touchVehicle=%d traceId=%d otherWorld=%d triggerWorld=%d\n",
@@ -1322,7 +1373,11 @@ void idTrigger_Hurt::Spawn( void ) {
 // RAVEN END
 
 	nextTime = gameLocal.time;
-	Enable();
+	if ( !on && spawnArgs.GetBool( "jkx_walkway_hurt" ) ) {
+		Disable( );
+	} else {
+		Enable( );
+	}
 }
 
 /*
@@ -1332,6 +1387,11 @@ idTrigger_Hurt::Event_Touch
 */
 void idTrigger_Hurt::Event_Touch( idEntity *other, trace_t *trace ) {
 	const char *damage;
+	if ( spawnArgs.GetBool( "jkx_coolant_hurt" ) && gameLocal.world != NULL && !gameLocal.isMultiplayer &&
+		 idStr::Icmp( gameLocal.world->spawnArgs.GetString( "jkx_title" ), "jk2" ) == 0 &&
+		 ( other == NULL || !other->CanTakeDamage( ) || spawnArgs.GetBool( "jkx_inactive" ) ) ) {
+		return;
+	}
 
 // RAVEN BEGIN
 // kfuller: playeronly flag
@@ -1367,6 +1427,13 @@ idTrigger_Hurt::Event_Toggle
 */
 void idTrigger_Hurt::Event_Toggle( idEntity *activator ) {
 	on = !on;
+	if ( spawnArgs.GetBool( "jkx_walkway_hurt" ) ) {
+		if ( on ) {
+			Enable( );
+		} else {
+			Disable( );
+		}
+	}
 }
 
 

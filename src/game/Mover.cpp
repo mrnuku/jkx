@@ -17,6 +17,7 @@ static const char *guiBinaryMoverStates[] = {
 };
 
 static const float OPENQ4_TURBO_MOVER_SPEED_SCALE = 2.0f;
+static const char *const JKX_CRYSTAL_BREAK_EFFECT		= "effects/q3convert/jkx_base_crystal_break";
 
 static bool OpenQ4_TurboMoversActive( void ) {
 	return OpenQ4_TurboModeActive();
@@ -64,6 +65,13 @@ const idEventDef EV_AccelTime( "accelTime", "f" );
 const idEventDef EV_DecelTime( "decelTime", "f" );
 const idEventDef EV_MoveTo( "moveTo", "e" );
 const idEventDef EV_MoveToPos( "moveToPos", "v" );
+const idEventDef EV_JKXMoveToTag( "jkxMoveToTag", "sf", 'd' );
+const idEventDef		EV_JKXRotateMover( "jkxRotateMover", "vf", 'd' );
+const idEventDef		EV_JKXSetMoverZOffset( "jkxSetMoverZOffset", "f", 'd' );
+const idEventDef		EV_JKXMoveToTagZeroAngles( "jkxMoveToTagZeroAngles", "sf", 'd' );
+static const idEventDef EV_JKXStartRoff( "jkxStartRoff", "d", 'd' );
+static const idEventDef EV_JKXRoffStatus( "jkxRoffStatus", "d", 'd' );
+const idEventDef EV_JKXMoveToTagParameter( "jkxMoveToTagParameter", "df", 'd' );
 const idEventDef EV_Move( "move", "ff" );
 const idEventDef EV_MoveAccelerateTo( "accelTo", "ff" );
 const idEventDef EV_MoveDecelerateTo( "decelTo", "ff" );
@@ -115,6 +123,13 @@ CLASS_DECLARATION( idEntity, idMover )
 	EVENT( EV_DecelTime,			idMover::Event_SetDecelerationTime )
 	EVENT( EV_MoveTo,				idMover::Event_MoveTo )
 	EVENT( EV_MoveToPos,			idMover::Event_MoveToPos )
+	EVENT( EV_JKXMoveToTag, idMover::Event_JKXMoveToTag )
+	EVENT( EV_JKXSetMoverZOffset, idMover::Event_JKXSetMoverZOffset )
+	EVENT( EV_JKXMoveToTagZeroAngles, idMover::Event_JKXMoveToTagZeroAngles )
+	EVENT( EV_JKXStartRoff, idMover::Event_JKXStartRoff )
+	EVENT( EV_JKXRoffStatus, idMover::Event_JKXRoffStatus )
+	EVENT( EV_JKXMoveToTagParameter, idMover::Event_JKXMoveToTagParameter )
+	EVENT( EV_JKXRotateMover, idMover::Event_JKXRotateMover )
 	EVENT( EV_Move,					idMover::Event_MoveDir )
 	EVENT( EV_MoveAccelerateTo,		idMover::Event_MoveAccelerateTo )
 	EVENT( EV_MoveDecelerateTo,		idMover::Event_MoveDecelerateTo )
@@ -444,6 +459,12 @@ void idMover::Spawn( void ) {
 	physicsObj.SetClipMask( MASK_SOLID );
 	if ( !spawnArgs.GetBool( "solid", "1" ) ) {
 		physicsObj.SetContents( 0 );
+	} else if ( spawnArgs.GetString( "jkx_mover_death_damage" )[ 0 ] != '\0' ) {
+		// The authored breakable uses a bounds-only clip model, which defaults to CONTENTS_BODY.
+		physicsObj.SetContents( CONTENTS_SOLID );
+		if ( idStr::Icmp( spawnArgs.GetString( "jkx_mover_death_damage" ), "jkx_damage_crystal_pod" ) == 0 ) {
+			declManager->FindType( DECL_EFFECT, JKX_CRYSTAL_BREAK_EFFECT, false );
+		}
 	}
 	if ( !renderEntity.hModel || !spawnArgs.GetBool( "nopush" ) ) {
 		physicsObj.SetPusher( 0 );
@@ -519,6 +540,9 @@ idMover::Think
 ================
 */
 void idMover::Think( void ) {
+	if ( spawnArgs.GetBool( "jkx_roff_active" ) ) {
+		UpdateJKXRoff( );
+	}
 	idVec3	deltaPosition;
 	float	deltaTime;
 	float	speed;
@@ -625,6 +649,24 @@ idMover::Killed
 */
 void idMover::Killed( idEntity *inflictor, idEntity *attacker, int damage, const idVec3 &dir, int location ) {
 	fl.takedamage = false;
+	const char *splash = spawnArgs.GetString( "jkx_mover_death_damage" );
+	if ( splash[ 0 ] != '\0' && gameLocal.world != NULL && !gameLocal.isMultiplayer &&
+		 idStr::Icmp( gameLocal.world->spawnArgs.GetString( "jkx_title" ), "jk2" ) == 0 ) {
+		idVec3 origin = GetPhysics( )->GetOrigin( );
+		origin.z	  = GetPhysics( )->GetAbsBounds( ).GetCenter( ).z;
+		GetPhysics( )->SetContents( 0 );
+		GetPhysics( )->DisableClip( );
+		Hide( );
+		PostEventMS( &EV_Remove, 50 );
+		if ( idStr::Icmp( splash, "jkx_damage_crystal_pod" ) == 0 ) {
+			const idDecl *effect = declManager->FindType( DECL_EFFECT, JKX_CRYSTAL_BREAK_EFFECT, false );
+			if ( effect != NULL ) {
+				gameLocal.PlayEffect( effect, origin, mat3_identity );
+			}
+		}
+		gameLocal.RadiusDamage( origin, this, this, this, this, splash );
+		return;
+	}
 	ActivateTargets( this );
 }
 
@@ -1013,6 +1055,9 @@ void idMover::BeginMove( idThread *thread ) {
 	move.deceleration	= dt;
 	move.dir			= move_delta;
 
+	if ( spawnArgs.GetBool( "jkx_scripted_mover" ) && spawnArgs.FindKey( "snd_jkx_move_start" ) != NULL ) {
+		StartSound( "snd_jkx_move_start", SND_CHANNEL_BODY2, 0, false, NULL );
+	}
 	ProcessEvent( &EV_ReachedPos );
 }
 
@@ -1280,7 +1325,8 @@ idMover::Event_PartBlocked
 */
 void idMover::Event_PartBlocked( idEntity *blockingEntity ) {
 	if ( damage > 0.0f ) {
-		blockingEntity->Damage( this, this, vec3_origin, "damage_moverCrush", damage, INVALID_JOINT );
+		const char *damageDef = spawnArgs.GetString( "def_jkx_crush", "damage_moverCrush" );
+		blockingEntity->Damage( this, this, vec3_origin, damageDef, damage, INVALID_JOINT );
 	}
 	if ( g_debugMover.GetBool() ) {
 		gameLocal.Printf( "%d: '%s' blocked by '%s'\n", gameLocal.time, name.c_str(), blockingEntity->name.c_str() );
@@ -1376,6 +1422,171 @@ idMover::Event_MoveToPos
 */
 void idMover::Event_MoveToPos( idVec3 &pos ) {
 	MoveToPos( pos );
+}
+
+void idMover::Event_JKXMoveToTagParameter( int parameter, float seconds ) {
+	if ( parameter < 1 || parameter > 16 ) {
+		idThread::ReturnInt( 0 );
+		return;
+	}
+	const char *tag = spawnArgs.GetString( va( "jkx_source_parm%d", parameter ) );
+	if ( tag[ 0 ] == '\0' ) {
+		gameLocal.Warning( "JKX_MOVE_PARAMETER_MISSING on '%s' (parm %d)", GetName( ), parameter );
+		idThread::ReturnInt( 0 );
+		return;
+	}
+	Event_JKXMoveToTag( tag, seconds );
+}
+
+void idMover::CancelJKXRoff( int scope ) {
+	if ( spawnArgs.GetBool( "jkx_roff_active" ) && spawnArgs.GetInt( "jkx_roff_scope" ) == scope ) {
+		UpdateJKXRoff( );
+		spawnArgs.SetInt( "jkx_roff_active", 0 );
+		spawnArgs.SetInt( "jkx_roff_complete", 0 );
+	}
+}
+
+void idMover::UpdateJKXRoff( ) {
+	const int clip	   = spawnArgs.GetInt( "jkx_roff_clip" );
+	const int frames   = spawnArgs.GetInt( va( "jkx_roff_%d_frames", clip ) );
+	const int interval = spawnArgs.GetInt( va( "jkx_roff_%d_interval", clip ) );
+	if ( frames < 2 || frames > 160 || interval < 50 || interval > 1000 ) {
+		spawnArgs.SetInt( "jkx_roff_active", 0 );
+		return;
+	}
+	const int	duration = ( frames - 1 ) * interval;
+	const int	elapsed	 = idMath::ClampInt( 0, duration, gameLocal.time - spawnArgs.GetInt( "jkx_roff_start" ) );
+	const int	first	 = elapsed / interval;
+	const int	second	 = Min( first + 1, frames - 1 );
+	const float fraction = float( elapsed % interval ) / interval;
+	idVec3		origin;
+	origin.Lerp( spawnArgs.GetVector( va( "jkx_roff_%d_%d_pos", clip, first ) ),
+				 spawnArgs.GetVector( va( "jkx_roff_%d_%d_pos", clip, second ) ), fraction );
+	idVec3 angle;
+	angle.Lerp( spawnArgs.GetVector( va( "jkx_roff_%d_%d_ang", clip, first ) ),
+				spawnArgs.GetVector( va( "jkx_roff_%d_%d_ang", clip, second ) ), fraction );
+	origin += spawnArgs.GetVector( "jkx_roff_base_origin" );
+	angle += spawnArgs.GetVector( "jkx_roff_base_angles" );
+	SetOrigin( origin );
+	SetAngles( idAngles( angle.x, angle.y, angle.z ) );
+	if ( elapsed == duration ) {
+		spawnArgs.SetInt( "jkx_roff_active", 0 );
+		spawnArgs.SetInt( "jkx_roff_complete", 1 );
+	}
+}
+
+void idMover::Event_JKXStartRoff( int clip ) {
+	const idThread *caller = idThread::CurrentThread( );
+	const bool		hall		   = spawnArgs.GetBool( "jkx_roff_hall" );
+	const bool		hall160		   = hall && spawnArgs.GetBool( "jkx_roff_hall160" );
+	const int		expectedFrames = hall ? ( hall160 ? 160 : 100 ) : ( clip == 0 ? 60 : 40 );
+	if ( gameLocal.world == NULL || gameLocal.isMultiplayer || caller == NULL ||
+		 idStr::Icmp( gameLocal.world->spawnArgs.GetString( "jkx_title" ), "jk2" ) != 0 ||
+		 !spawnArgs.GetBool( "jkx_roff_mover" ) || clip < 0 || clip > ( hall ? 0 : 1 ) ||
+		 ( spawnArgs.GetBool( "jkx_roff_hall_break" ) && ( !hall || IsHidden( ) ) ) ||
+		 spawnArgs.GetInt( va( "jkx_roff_%d_frames", clip ) ) !=
+			 ( spawnArgs.GetBool( "jkx_roff_hall_break" ) ? 60 : expectedFrames ) ||
+		 spawnArgs.GetInt( va( "jkx_roff_%d_interval", clip ) ) != 50 ) {
+		gameLocal.Warning( "JKX_ROFF_INVALID on '%s' (clip %d)", GetName( ), clip );
+		idThread::ReturnInt( 0 );
+		return;
+	}
+	if ( spawnArgs.GetBool( "jkx_roff_active" ) ) {
+		UpdateJKXRoff( );
+	}
+	const int	   token  = ( spawnArgs.GetInt( "jkx_roff_token" ) % 1000000 ) + 1;
+	const idAngles angles = GetPhysics( )->GetAxis( ).ToAngles( );
+	spawnArgs.SetInt( "jkx_roff_token", token );
+	spawnArgs.SetInt( "jkx_roff_scope", caller->GetJKXCinematicScope( ) );
+	spawnArgs.SetInt( "jkx_roff_start", gameLocal.time );
+	spawnArgs.SetInt( "jkx_roff_clip", clip );
+	spawnArgs.SetInt( "jkx_roff_active", 1 );
+	spawnArgs.SetInt( "jkx_roff_complete", 0 );
+	spawnArgs.SetVector( "jkx_roff_base_origin", GetPhysics( )->GetOrigin( ) );
+	spawnArgs.SetVector( "jkx_roff_base_angles", idVec3( angles.pitch, angles.yaw, angles.roll ) );
+	BecomeActive( TH_THINK );
+	idThread::ReturnInt( token );
+}
+
+void idMover::Event_JKXRoffStatus( int token ) {
+	if ( token <= 0 || token != spawnArgs.GetInt( "jkx_roff_token" ) ) {
+		idThread::ReturnInt( -1 );
+	} else if ( spawnArgs.GetBool( "jkx_roff_active" ) ) {
+		idThread::ReturnInt( 1 );
+	} else {
+		idThread::ReturnInt( spawnArgs.GetBool( "jkx_roff_complete" ) ? 0 : -1 );
+	}
+}
+
+void idMover::Event_JKXMoveToTagZeroAngles( const char *tag, float seconds ) {
+	// The supported Raven form has an explicit identity orientation. An already
+	// aligned mover can use the native translation without a second callback.
+	if ( !GetPhysics( )->GetAxis( ).Compare( mat3_identity, 0.001f ) ) {
+		gameLocal.Warning( "JKX_MOVE_INVALID on '%s' (tag '%s', zero angles require an aligned mover)", GetName( ),
+						   tag );
+		idThread::ReturnInt( 0 );
+		return;
+	}
+	Event_JKXMoveToTag( tag, seconds );
+}
+
+void idMover::Event_JKXSetMoverZOffset( float offset ) {
+	idVec3 destination;
+	if ( gameLocal.world == NULL || gameLocal.isMultiplayer ||
+		 idStr::Icmp( gameLocal.world->spawnArgs.GetString( "jkx_title" ), "jk2" ) != 0 ||
+		 !spawnArgs.GetBool( "jkx_scripted_mover" ) || !spawnArgs.GetVector( "jkx_source_origin", NULL, destination ) ||
+		 !( offset >= -4096.0f && offset <= 4096.0f ) ) {
+		gameLocal.Warning( "JKX mover Z offset is invalid on '%s'", GetName( ) );
+		idThread::ReturnInt( 0 );
+		return;
+	}
+	destination.z += offset;
+	// Raven measures duration from the authored offset and source speed,
+	// even when replacing a move already in progress.
+	const float speed	= spawnArgs.GetFloat( "jkx_source_mover_speed", "100" );
+	const float seconds = idMath::Fabs( offset ) / Max( speed, 0.001f );
+	if ( !( speed > 0.0f && speed <= 4096.0f ) || !( seconds <= 600.0f ) ) {
+		gameLocal.Warning( "JKX mover Z offset has invalid speed or duration on '%s'", GetName( ) );
+		idThread::ReturnInt( 0 );
+		return;
+	}
+	Event_SetMoveTime( Max( seconds, 0.001f ) );
+	MoveToPos( destination );
+	idThread::ReturnInt( 1 );
+}
+
+void idMover::Event_JKXRotateMover( const idVec3 &milliDegrees, float seconds ) {
+	if ( gameLocal.world == NULL || gameLocal.isMultiplayer ||
+		 idStr::Icmp( gameLocal.world->spawnArgs.GetString( "jkx_title" ), "jk2" ) != 0 ||
+		 !spawnArgs.GetBool( "jkx_scripted_mover" ) || !( seconds >= 0.0f && seconds <= 600.0f ) ) {
+		gameLocal.Warning( "JKX rotation is invalid on '%s'", GetName( ) );
+		idThread::ReturnInt( 0 );
+		return;
+	}
+	idAngles current;
+	physicsObj.GetLocalAngles( current );
+	const idAngles target( milliDegrees.x / 1000.0f, milliDegrees.y / 1000.0f, milliDegrees.z / 1000.0f );
+	idAngles	   delta = target - current;
+	delta.Normalize180( );
+	dest_angles = current + delta;
+	Event_SetMoveTime( Max( seconds, 0.001f ) );
+	BeginRotation( idThread::CurrentThread( ), true );
+	idThread::ReturnInt( 1 );
+}
+
+void idMover::Event_JKXMoveToTag( const char *tag, float seconds ) {
+	idEntity *destination = gameLocal.FindEntity( va( "q3_ref_tag_%s", tag ) );
+	if ( gameLocal.world == NULL || gameLocal.isMultiplayer ||
+		 idStr::Icmp( gameLocal.world->spawnArgs.GetString( "jkx_title" ), "jk2" ) != 0 ||
+		 !spawnArgs.GetBool( "jkx_scripted_mover" ) || destination == NULL ||
+		 !destination->spawnArgs.GetBool( "jkx_ref_tag" ) || !( seconds >= 0 && seconds <= 600 ) ) {
+		gameLocal.Warning( "JKX_MOVE_INVALID on '%s' (tag '%s', duration %g)", GetName( ), tag, seconds );
+		idThread::ReturnInt( 0 );
+		return;
+	}
+	Event_SetMoveTime( Max( seconds, 0.001f ) );
+	MoveToPos( destination->GetPhysics( )->GetOrigin( ) );
+	idThread::ReturnInt( 1 );
 }
 
 /*
@@ -1786,6 +1997,22 @@ idMover::Event_Activate
 ================
 */
 void idMover::Event_Activate( idEntity *activator ) {
+	if ( spawnArgs.GetBool( "jkx_roff_hall_break" ) && gameLocal.world != NULL && !gameLocal.isMultiplayer &&
+		 idStr::Icmp( gameLocal.world->spawnArgs.GetString( "jkx_title" ), "jk2" ) == 0 ) {
+		if ( spawnArgs.GetBool( "jkx_roff_complete" ) ) {
+			Hide( );
+		}
+		return;
+	}
+	const char *callback = spawnArgs.GetString( "jkx_mover_use_function" );
+	if ( callback[ 0 ] != '\0' && spawnArgs.GetBool( "jkx_scripted_mover" ) && gameLocal.world != NULL &&
+		 !gameLocal.isMultiplayer && idStr::Icmp( gameLocal.world->spawnArgs.GetString( "jkx_title" ), "jk2" ) == 0 ) {
+		const function_t *function = FindJKXTargetScript( callback, *this );
+		if ( function != NULL ) {
+			StartJKXTargetScript( function, this, callback, *this );
+		}
+		return;
+	}
 	Show();
 	Event_StartSpline( this );
 }
@@ -3421,6 +3648,12 @@ idMover_Binary::UpdateMoverSound
 */
 void idMover_Binary::UpdateMoverSound( moverState_t state ) {
 	if ( moveMaster == this ) {
+		if ( spawnArgs.GetString( "snd_jkx_move" )[ 0 ] != '\0' ) {
+			StopSound( SND_CHANNEL_BODY2, false );
+			if ( state == MOVER_1TO2 || state == MOVER_2TO1 ) {
+				StartSound( "snd_jkx_move", SND_CHANNEL_BODY2, SSF_LOOPING, false, NULL );
+			}
+		}
 		switch( state ) {
 			case MOVER_POS1:
 				break;
@@ -3540,8 +3773,22 @@ void idMover_Binary::Enable( bool b ) {
 idMover_Binary::Event_MatchActivateTeam
 ================
 */
+static void ActivateJKXDoorTarget( idMover_Binary &door, const char *key ) {
+	const char *target = door.spawnArgs.GetString( key );
+	if ( target[ 0 ] == '\0' || gameLocal.world == NULL || gameLocal.isMultiplayer ||
+		 idStr::Icmp( gameLocal.world->spawnArgs.GetString( "jkx_title" ), "jk2" ) != 0 ) {
+		return;
+	}
+	idEntity *activator = door.GetActivator( );
+	door.ActivateJKXNamedTargets( target, door.GetName( ), activator != NULL ? activator : &door );
+}
+
 void idMover_Binary::Event_MatchActivateTeam( moverState_t newstate, int time ) {
+	const bool opening = moveMaster == this && moverState == MOVER_POS1 && newstate == MOVER_1TO2;
 	MatchActivateTeam( newstate, time );
+	if ( opening ) {
+		ActivateJKXDoorTarget( *this, "jkx_door_on_opening" );
+	}
 }
 
 /*
@@ -3678,8 +3925,11 @@ void idMover_Binary::Event_Reached_BinaryMover( void ) {
 
 		// fire targets
 		ActivateTargets( moveMaster->GetActivator() );
-		
+
 		SetBlocked ( false );
+		if ( moveMaster == this ) {
+			ActivateJKXDoorTarget( *this, "jkx_door_on_opened" );
+		}
 	} else if ( moverState == MOVER_2TO1 ) {
 		// reached pos1
 		idThread::ObjectMoveDone( move_thread, this );
@@ -3708,6 +3958,9 @@ void idMover_Binary::Event_Reached_BinaryMover( void ) {
 		}
 
 		SetBlocked ( false );
+		if ( moveMaster == this ) {
+			ActivateJKXDoorTarget( *this, "jkx_door_on_closed" );
+		}
 	} else {
 		gameLocal.Error( "Event_Reached_BinaryMover: bad moverState" );
 	}
@@ -4366,6 +4619,11 @@ void idDoor::Spawn( void ) {
 	abs_movedir[1] = idMath::Fabs( movedir[ 1 ] );
 	abs_movedir[2] = idMath::Fabs( movedir[ 2 ] );
 	size = GetPhysics()->GetAbsBounds()[1] - GetPhysics()->GetAbsBounds()[0];
+	if ( spawnArgs.GetBool( "jkx_unpadded_travel" ) && gameLocal.world != NULL && !gameLocal.isMultiplayer &&
+		 idStr::Icmp( gameLocal.world->spawnArgs.GetString( "jkx_title" ), "jk2" ) == 0 ) {
+		const idBounds &localBounds = GetPhysics( )->GetBounds( );
+		size						= localBounds[ 1 ] - localBounds[ 0 ];
+	}
 	distance = ( abs_movedir * size ) - lip;
 	pos2 = pos1 + distance * movedir;
 
@@ -5161,6 +5419,26 @@ idDoor::Event_Activate
 */
 void idDoor::Event_Activate( idEntity *activator ) {
 	int old_lock;
+	const char *supplyKey = spawnArgs.GetString( "jkx_supply_inventory_name" );
+	if ( supplyKey[ 0 ] != '\0' && gameLocal.world != NULL && !gameLocal.isMultiplayer &&
+		 idStr::Icmp( gameLocal.world->spawnArgs.GetString( "jkx_title" ), "jk2" ) == 0 ) {
+		if ( activator == NULL || !activator->IsType( idPlayer::Type ) || spawnArgs.GetBool( "jkx_supply_opened" ) ||
+			 GetMoverState( ) != MOVER_POS1 || gameLocal.time < spawnArgs.GetInt( "jkx_supply_retry_at" ) ) {
+			return;
+		}
+		idPlayer *player = static_cast<idPlayer *>( activator );
+		idDict	 *key	 = player->FindInventoryItem( supplyKey );
+		if ( key == NULL ) {
+			StartSound( "snd_jkx_supply_fail", SND_CHANNEL_ANY, 0, false, NULL );
+			spawnArgs.SetInt( "jkx_supply_retry_at", gameLocal.time + 5000 );
+			player->ShowTip( "#str_981114", "#str_981115", true );
+			return;
+		}
+		player->RemoveInventoryItem( key );
+		spawnArgs.SetBool( "jkx_supply_opened", true );
+		fl.usable = false;
+		StartSound( "snd_jkx_supply_pass", SND_CHANNEL_ANY, 0, false, NULL );
+	}
 
 	if ( ( name == "func_door_63" ) || ( name == "func_door_64" ) ) {
 		gameLocal.Printf(

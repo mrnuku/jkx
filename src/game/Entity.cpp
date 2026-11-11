@@ -21,6 +21,7 @@
 */
 
 // overridable events
+const idEventDef EV_JKXSetBrushFrame( "jkxSetBrushFrame", "df", 'd' );
 const idEventDef EV_PostSpawn( "<postspawn>", NULL );
 const idEventDef EV_FindTargets( "<findTargets>", NULL );
 const idEventDef EV_Touch( "<touch>", "et" );
@@ -138,6 +139,7 @@ const idEventDef EV_SetHealth( "setHealth", "f" );
 // RAVEN END
 
 ABSTRACT_DECLARATION( idClass, idEntity )
+	EVENT( EV_JKXSetBrushFrame, idEntity::Event_JKXSetBrushFrame )
 	EVENT( EV_GetName,				idEntity::Event_GetName )
 	EVENT( EV_SetName,				idEntity::Event_SetName )
 	EVENT( EV_FindTargets,			idEntity::Event_FindTargets )
@@ -5503,6 +5505,26 @@ event to delay activating targets.
 */
 void idEntity::Event_ActivateTargets( idEntity *activator ) {
 	ActivateTargets( activator );
+}
+
+void idEntity::Event_JKXSetBrushFrame( int setMode, float value ) {
+	const int endFrame = spawnArgs.GetInt( "jkx_anim_end" );
+	if ( gameLocal.world == NULL || gameLocal.isMultiplayer ||
+		 idStr::Icmp( gameLocal.world->spawnArgs.GetString( "jkx_title" ), "jk2" ) != 0 ||
+		 !spawnArgs.GetBool( "jkx_shader_frames" ) || !( value >= 0 && value <= 65535 ) || endFrame < 0 ||
+		 endFrame > 65535 || ( setMode < 0 || setMode > 2 ) || ( setMode == 1 && value != 0 && value != 1 ) ) {
+		gameLocal.Warning( "JKX_BRUSH_FRAME_INVALID on '%s' (mode %d, value %g)", GetName( ), setMode, value );
+		idThread::ReturnInt( 0 );
+		return;
+	}
+	if ( setMode == 1 ) {
+		SetShaderParm( 8, value );
+	} else if ( setMode == 2 ) {
+		spawnArgs.SetInt( "jkx_anim_end", int( value ) );
+	} else {
+		SetShaderParm( 9, idMath::ClampInt( 0, endFrame, int( value ) ) );
+	}
+	idThread::ReturnInt( 1 );
 }
 
 void idEntity::Event_JKXUse( const char *target, const char *source ) {

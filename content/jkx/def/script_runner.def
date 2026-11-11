@@ -20,3 +20,31 @@ entityDef damage_jkx_fall {
 	"knockback" "0"
 	"push" "0"
 }
+
+entityDef jkx_damage_tower_crush {
+	"damage" "1"
+	"knockback" "0"
+	"noDifficultyScale" "1"
+	"noDynamicProtection" "1"
+}
+
+entityDef jkx_damage_coolant {
+	"damage" "3"
+	"noDifficultyScale" "1"
+	"noDynamicProtection" "1"
+}
+
+entityDef jkx_damage_crystal_pod {
+	"damage" "50"
+	"radius" "75"
+	"noDifficultyScale" "1"
+	"noDynamicProtection" "1"
+}
+
+entityDef jkx_damage_walkway {
+	"inherit" "jkx_damage_coolant"
+	"damage" "10000"
+	"noGod" "1"
+	"noArmor" "1"
+	"knockback" "0"
+}

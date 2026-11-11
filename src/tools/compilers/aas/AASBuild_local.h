@@ -103,7 +103,7 @@ private:	// map loading
 	idBrushList				AddBrushesForMapPatch( const idMapPatch *mapPatch, const idVec3 &origin, const idMat3 &axis, int entityNum, int primitiveNum, idBrushList brushList );
 	idBrushList				AddBrushesForMapEntity( const idMapEntity *mapEnt, int entityNum, idBrushList brushList );
 	idBrushList				AddBrushesForMapFile( const idMapFile * mapFile, idBrushList brushList );
-	bool					CheckForEntities( const idMapFile *mapFile, idStrList &entityClassNames ) const;
+	bool CheckForEntities( const idMapFile *mapFile, idList<int> &entityIndices ) const;
 	bool					WriteDummyFile( const idStr &fileName, unsigned int mapFileCRC );
 	void					ChangeMultipleBoundingBoxContents_r( idBrushBSPNode *node, int mask );
 
