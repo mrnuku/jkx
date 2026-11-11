@@ -67,11 +67,10 @@ bool rvVehicleController::Drive ( rvVehicle* vehicle, idActor* driver ) {
 	vehicle->OnEnter();
 	
 	if ( driver->IsType( idPlayer::GetClassType() ) ) {
-		idPlayer * player = static_cast< idPlayer *>( driver );
-
-		if ( player->GetHud() ) {
-			GetHud()->Activate( true, gameLocal.time );
-			GetHud()->HandleNamedEvent( "showExitmessage" );
+		idUserInterface *hud = GetHud( );
+		if ( hud != NULL ) {
+			hud->Activate( true, gameLocal.time );
+			hud->HandleNamedEvent( "showExitmessage" );
 		}
 	}
 
@@ -87,12 +86,12 @@ bool rvVehicleController::Eject ( bool force ) {
 	if ( !GetVehicle() ) {
 		return true;
 	}
-	
-	if ( GetDriver()->IsType( idPlayer::GetClassType() ) ) {
-		idPlayer * player = static_cast< idPlayer *>( GetDriver() );
 
-		if ( player->GetHud() ) {
-			GetHud()->HandleNamedEvent( "hideExitmessage" );
+	const idActor *driver = GetDriver( );
+	if ( driver != NULL && driver->IsType( idPlayer::GetClassType( ) ) ) {
+		idUserInterface *hud = GetHud( );
+		if ( hud != NULL ) {
+			hud->HandleNamedEvent( "hideExitmessage" );
 		}
 	}
 

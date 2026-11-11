@@ -1102,6 +1102,9 @@ idAI::MoveToEnemy
 =====================
 */
 bool idAI::MoveToEnemy( void ) {
+	if ( spawnArgs.GetBool( "jkx_no_enemy_chase" ) ) {
+		return false;
+	}
 	int			areaNum;
 	aasPath_t	path;
 	idVec3		pos;
@@ -1860,6 +1863,11 @@ bool idAI::DirectionalTurnToward ( const idVec3 &pos ) {
 		0.0f, 180.0f, -90.0f, 90.0f
 	};
 
+	if ( spawnArgs.GetBool( "jkx_face_move_direction" ) ) {
+		move.idealDirection = MOVEDIR_FORWARD;
+		return TurnToward( pos );
+	}
+
 	// Issue standard TurnToward if we are not currently eligible for directional movement
 	if ( combat.tacticalCurrent != AITACTICAL_MOVE_PLAYERPUSH ) {
 		//always move directionally when getting out of the player's way
@@ -1907,6 +1915,14 @@ idAI::Turn
 =====================
 */
 void idAI::Turn( void ) {
+	if ( spawnArgs.GetBool( "jkx_yaw_locked" ) ) {
+		move.current_yaw = spawnArgs.GetFloat( "jkx_lock_yaw" );
+		move.ideal_yaw	 = move.current_yaw;
+		move.turnVel	 = 0.0f;
+		viewAxis		 = idAngles( 0.0f, move.current_yaw, 0.0f ).ToMat3( );
+		return;
+	}
+
 	float diff;
 	float diff2;
 	float turnAmount;
@@ -1941,6 +1957,14 @@ void idAI::Turn( void ) {
 		animator.GetDeltaRotation( 0, gameLocal.time, rotateAxis );
 		move.current_yaw = idMath::AngleNormalize180( move.anim_turn_yaw + rotateAxis[ 0 ].ToYaw() );
 	} else {
+		idVec3 watchPoint;
+		if ( GetJKXWatchPoint( watchPoint ) ) {
+			idVec3 direction;
+			physicsObj.GetGravityAxis( ).ProjectVector( watchPoint - GetEyePosition( ), direction );
+			if ( Square( direction.x ) + Square( direction.y ) > 0.0f ) {
+				move.ideal_yaw = idMath::AngleNormalize180( direction.ToYaw( ) );
+			}
+		}
 		diff = idMath::AngleNormalize180( move.ideal_yaw - move.current_yaw );
 
 		if ( move.currentDirection != move.idealDirection ) {
@@ -2301,6 +2325,11 @@ idAI::DeadMove
 =====================
 */
 void idAI::DeadMove( void ) {
+	// UpdateStates can transfer the death pose before movement in this same tick.
+	if ( af.IsActive( ) && spawnArgs.GetInt( "jkx_death_af_start", "-1" ) == gameLocal.time ) {
+		return;
+	}
+
 	idVec3				delta;
 	monsterMoveResult_t	moveResult;
 
@@ -2890,6 +2919,26 @@ void idAI::SlideMove( void ) {
 	}
 }
 
+void idAI::ApplyJKXScriptMoveSpeed( idVec3 &delta ) const {
+	const idEntity *goal = move.goalEntity.GetEntity( );
+	if ( !cinematic || !aifl.scripted || goal == NULL ||
+		 goal->spawnArgs.GetString( "jkx_navgoal_name" )[ 0 ] == '\0' ) {
+		return;
+	}
+	const bool	running = !move.fl.noRun && ( move.fl.noWalk || move.fl.running );
+	const char *key		= running ? "jkx_script_run_speed" : "jkx_script_walk_speed";
+	float		speed;
+	if ( !spawnArgs.GetFloat( key, "0", speed ) ) {
+		return;
+	}
+	const idVec3 &gravity	 = physicsObj.GetGravityNormal( );
+	const idVec3  vertical	 = gravity * ( delta * gravity );
+	idVec3		  horizontal = delta - vertical;
+	if ( horizontal.Normalize( ) > VECTOR_EPSILON ) {
+		delta = vertical + horizontal * ( speed * MS2SEC( gameLocal.msec ) );
+	}
+}
+
 /*
 =====================
 idAI::AnimMove
@@ -2897,7 +2946,7 @@ idAI::AnimMove
 */
 void idAI::AnimMove( void ) {
 
-	if ( ai_useRVMasterMove.GetBool ( ) ) {
+	if ( ai_useRVMasterMove.GetBool( ) && move.moveCommand != MOVE_TO_POSITION_DIRECT ) {
 		RVMasterMove();
 		return;
 	}
@@ -2936,7 +2985,10 @@ void idAI::AnimMove( void ) {
 			move.moveStatus = MOVE_STATUS_MOVING;
 
 			// Otherwise, Update The Seek Pos
-			if ( !aifl.simpleThink && GetMovePos( move.goalPos, &goalReach ) ) {
+			if ( move.moveCommand == MOVE_TO_POSITION_DIRECT ) {
+				move.seekPos = move.moveDest;
+				DirectionalTurnToward( move.seekPos );
+			} else if ( !aifl.simpleThink && GetMovePos( move.goalPos, &goalReach ) ) {
 				if ( move.moveCommand != MOVE_WANDER ) {
 					CheckObstacleAvoidance( move.goalPos, move.seekPos, goalReach );
 				} else {
@@ -2967,8 +3019,10 @@ void idAI::AnimMove( void ) {
 		}
 	} else if ( move.fl.allowAnimMove ) {
 		GetAnimMoveDelta( oldaxis, viewAxis, delta );
+		ApplyJKXScriptMoveSpeed( delta );
 	} else if ( move.fl.allowPrevAnimMove ) {
 		GetAnimMoveDelta( oldaxis, viewAxis, delta );
+		ApplyJKXScriptMoveSpeed( delta );
 		float speed = delta.LengthFast();
 		delta = goalDelta;
 		delta.Normalize();
@@ -4779,6 +4833,9 @@ void idAI::RVMasterMove( void ) {
 	if (move.moveType == MOVETYPE_ANIM) {
 		if ( move.fl.allowAnimMove || move.fl.allowPrevAnimMove ) {
 			GetAnimMoveDelta( myAxis, viewAxis, moveDelta );
+			if ( seekMove ) {
+				ApplyJKXScriptMoveSpeed( moveDelta );
+			}
 		} else {
 			moveDelta.Zero();
 		}

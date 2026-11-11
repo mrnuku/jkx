@@ -22,6 +22,20 @@ public:
 const function_t *FindJKXTargetScript( const char *name, const idEntity &target );
 idThread *StartJKXTargetScript( const function_t *function, idEntity *owner, const char *name, const idEntity &target );
 
+class idTarget_JKXCinematicSpawner : public idTarget {
+public:
+	CLASS_PROTOTYPE( idTarget_JKXCinematicSpawner );
+
+	void Spawn( );
+	void Save( idSaveGame *savefile ) const;
+	void Restore( idRestoreGame *savefile );
+
+private:
+	void Event_Activate( idEntity *activator );
+
+	bool spawned;
+};
+
 class idTarget_JKXRelay : public idTarget {
 public:
 	CLASS_PROTOTYPE( idTarget_JKXRelay );

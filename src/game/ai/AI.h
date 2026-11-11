@@ -434,8 +434,10 @@ friend class idAASFindAttackPosition;
 public:
 	CLASS_PROTOTYPE( idAI );
 
-							idAI();
-							~idAI();
+	bool TryJKXSaberMeleeParry( idActor &attacker );
+
+	idAI( );
+	~idAI( );
 
 	void					Save							( idSaveGame *savefile ) const;
 	void					Restore							( idRestoreGame *savefile );
@@ -626,6 +628,9 @@ public:
 protected:
 
 	virtual bool			CanPlayChatterSounds			( void ) const;
+	void UpdateJKXFace( );
+	void BindJKXVoiceProfile( );
+	void PlayJKXCombatVoice( const char *cue );
 	void					UpdateChatter					( void );
 
 
@@ -676,6 +681,8 @@ public:
 	// steering
 	virtual void			ApplyImpulse					( idEntity *ent, int id, const idVec3 &point, const idVec3 &impulse, bool splash = false );
 	void					GetAnimMoveDelta				( const idMat3 &oldaxis, const idMat3 &axis, idVec3 &delta );
+	bool SetJKXActorWidth( float halfWidth );
+	void ApplyJKXScriptMoveSpeed( idVec3 &delta ) const;
 	void					CheckObstacleAvoidance			( const idVec3 &goalPos, idVec3 &newPos, idReachability* goalReach=0  );
 	bool					GetMovePos						( idVec3 &seekPos, idReachability** seekReach=0 );
 
@@ -764,7 +771,7 @@ protected:
 public:
 
 	// enemy managment
-	bool					SetEnemy						( idEntity *newEnemy );
+	bool SetEnemy( idEntity *newEnemy, bool authored = false );
 	void					ClearEnemy						( bool dead = false );
 
 	void					UpdateEnemy						( void );
@@ -796,13 +803,16 @@ public:
 	bool					IsMeleeNeeded					( void );
 
 	// special effects
+	bool GetJKXAttachedMuzzle( const char *attackName, idVec3 &muzzle, idMat3 &axis );
 	void					GetMuzzle						( jointHandle_t joint, idVec3 &muzzle, idMat3 &axis );
 	void					LerpLookAngles					( idAngles &curAngles, idAngles newAngles, float orientationJointYaw, float focusRate );
+	void UpdateJKXCrouchRifleSpine( );
 	virtual bool			UpdateAnimationControllers		( void );
 
 	// AI script state management
 	void					UpdateStates					( void );
 	void					UpdateFocus						( const idMat3& orientationAxis );
+	bool GetJKXWatchPoint( idVec3 &point );
 	void					SetFocus						( aiFocus_t focus, int time );
 
 	// event?
@@ -966,10 +976,10 @@ public:
 	*/
 
 public:
-
-	void					ScriptedMove					( idEntity* destEnt, float minDist, bool endWithIdle );
+	void ScriptedMove( idEntity *destEnt, float minDist, bool endWithIdle, bool allowJKXFallback = false );
 	void					ScriptedFace					( idEntity* faceEnt, bool endWithIdle );
-	void					ScriptedAnim					( const char* animname, int blendFrames, bool loop, bool endWithIdle );
+	void ScriptedAnim( const char *animname, int blendFrames, bool loop, bool endWithIdle,
+					   bool preserveLegPose = false );
 	void					ScriptedPlaybackMove			( const char* playback, int flags, int numFrames );
 	void					ScriptedPlaybackAim				( const char* playback, int flags, int numFrames );
 	void					ScriptedAction					( idEntity* actionEnt, bool endWithIdle );
@@ -1204,6 +1214,26 @@ private:
 	void					Event_Speak							( const char *speechDecl );
 	void					Event_SpeakRandom					( const char *speechDecl );
 
+	idEntity *FindJKXNavGoal( const char *goalName );
+	bool ReachedJKXNavGoal( const idEntity &goal ) const;
+	bool JKXNavGoalOverlapsAt( const idEntity &goal, const idVec3 &origin ) const;
+	bool JKXNavGoalOverlapDestination( const idEntity &goal, idVec3 &destination, int &destinationArea ) const;
+	bool JKXLiftStepDestination( const idEntity &goal, idVec3 &destination ) const;
+	void Event_JKXSetActor( const char *field, float value );
+	void Event_JKXLookTarget( const char *target );
+	void Event_JKXSetEnemy( const char *target );
+	void Event_JKXSetUseScript( float selection );
+	void Event_JKXViewTarget( const char *target );
+	void Event_JKXWatchTarget( const char *target );
+	void Event_JKXSetLeader( const char *target );
+	void Event_JKXPlayAnim( const char *clip );
+	void Event_JKXPlayUpperAnim( const char *clip );
+	bool PlayJKXAnimation( const char *clip, bool upperOnly );
+	void Event_JKXHoldAnim( );
+	void Event_JKXHoldUpperAnim( );
+	bool HoldJKXAnimation( bool upperOnly );
+	void Event_JKXStartNavGoal( const char *goalName );
+	void Event_JKXNavGoalStatus( const char *goalName );
 	void					Event_ScriptedMove					( idEntity* destEnt, float minDist, bool endWithIdle );
 	void					Event_ScriptedFace					( idEntity* faceEnt, bool endWithIdle );
 	void					Event_ScriptedAnim					( const char* animname, int blendFrames, bool loop, bool endWithIdle );

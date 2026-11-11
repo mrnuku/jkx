@@ -17,9 +17,12 @@ idWorldspawn
 Every map should have exactly one worldspawn.
 ================
 */
+const idEventDef EV_JKXStartMapScore( "<jkxStartMapScore>", NULL );
+
 CLASS_DECLARATION( idEntity, idWorldspawn )
-	EVENT( EV_Remove,				idWorldspawn::Event_Remove )
-	EVENT( EV_SafeRemove,			idWorldspawn::Event_Remove )
+EVENT( EV_JKXStartMapScore, idWorldspawn::Event_StartJKXScore )
+EVENT( EV_Remove, idWorldspawn::Event_Remove )
+EVENT( EV_SafeRemove, idWorldspawn::Event_Remove )
 END_CLASS
 
 /*
@@ -35,6 +38,9 @@ void idWorldspawn::Spawn( void ) {
 
 	assert( gameLocal.world == NULL );
 	gameLocal.world = this;
+	if ( !gameLocal.isMultiplayer && idStr::Icmp( spawnArgs.GetString( "jkx_title" ), "jk2" ) == 0 ) {
+		PostEventMS( &EV_JKXStartMapScore, 0 );
+	}
 
 	// load script
 	scriptname = gameLocal.GetMapName();
@@ -102,6 +108,10 @@ idWorldspawn::~idWorldspawn() {
 idWorldspawn::Event_Remove
 ================
 */
+void idWorldspawn::Event_StartJKXScore( ) {
+	JKXStartMapScore( );
+}
+
 void idWorldspawn::Event_Remove( void ) {
 	gameLocal.Error( "Tried to remove world" );
 }

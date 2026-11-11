@@ -1,0 +1,298 @@
+// Copyright (C) 2026 DarkMatter Productions
+#include "../Game_local.h"
+#include "../Projectile.h"
+
+class idJKXCeilingTurret : public idAnimatedEntity {
+public:
+	CLASS_PROTOTYPE( idJKXCeilingTurret );
+
+	void Spawn( );
+	void Save( idSaveGame *savefile ) const;
+	void Restore( idRestoreGame *savefile );
+	void Think( ) override;
+	void Damage( idEntity *inflictor, idEntity *attacker, const idVec3 &dir, const char *damageDefName,
+				 const float damageScale, const int location ) override;
+	void Killed( idEntity *inflictor, idEntity *attacker, int damage, const idVec3 &dir, int location ) override;
+
+private:
+	void Event_Toggle( idEntity *activator );
+	void PublishState( );
+	void ResolveJoints( );
+	bool Friendly( const idEntity *entity ) const;
+	bool CanSee( idActor &actor, const idVec3 &from ) const;
+	bool MuzzleClear( const idVec3 &mount, const idVec3 &muzzle ) const;
+	idActor *FindTarget( const idVec3 &from ) const;
+	bool GetMuzzle( idVec3 &position );
+	void Fire( const idVec3 &position, idActor &target );
+
+	idEntityPtr<idActor> enemy;
+	bool				 enabled		 = false;
+	int					 protectedTeam	 = 1;
+	int					 nextSearch		 = 0;
+	int					 nextShot		 = 0;
+	int					 lostTargetUntil = 0;
+	int					 shotInterval	 = 150;
+	int					 shots			 = 0;
+	float				 radius			 = 512.0f;
+	float				 currentPitch	 = 0.0f;
+	float				 pitchSign		 = -1.0f;
+	jointHandle_t		 pitchJoint		 = INVALID_JOINT;
+	jointHandle_t		 muzzleJoint	 = INVALID_JOINT;
+	idVec3				 muzzleOffset	 = vec3_origin;
+};
+
+CLASS_DECLARATION( idAnimatedEntity, idJKXCeilingTurret )
+EVENT( EV_Activate, idJKXCeilingTurret::Event_Toggle )
+END_CLASS
+
+void idJKXCeilingTurret::ResolveJoints( ) {
+	pitchJoint	= GetAnimator( )->GetJointHandle( spawnArgs.GetString( "jkx_turret_pitch_joint", "Bone_body" ) );
+	muzzleJoint = GetAnimator( )->GetJointHandle( spawnArgs.GetString( "jkx_turret_muzzle_joint" ) );
+}
+
+void idJKXCeilingTurret::Spawn( ) {
+	if ( gameLocal.world == NULL || gameLocal.isMultiplayer ||
+		 idStr::Icmp( gameLocal.world->spawnArgs.GetString( "jkx_title" ), "jk2" ) != 0 ) {
+		PostEventMS( &EV_Remove, 0 );
+		return;
+	}
+	radius		  = idMath::ClampFloat( 1.0f, 4096.0f, spawnArgs.GetFloat( "jkx_turret_radius", "512" ) );
+	shotInterval  = idMath::ClampInt( 1, 10000, spawnArgs.GetInt( "jkx_turret_wait_ms", "150" ) );
+	protectedTeam = spawnArgs.GetInt( "jkx_turret_protected_team", "1" );
+	pitchSign	  = spawnArgs.GetBool( "jkx_turret_invert_pitch", "1" ) ? -1.0f : 1.0f;
+	ResolveJoints( );
+	if ( muzzleJoint == INVALID_JOINT || pitchJoint == INVALID_JOINT ||
+		 !spawnArgs.GetVector( "jkx_turret_muzzle_offset", "0 0 0", muzzleOffset ) ||
+		 gameLocal.FindEntityDefDict( spawnArgs.GetString( "def_projectile" ), false ) == NULL ) {
+		gameLocal.Warning( "JKX_TURRET_UNBOUND %s: missing aim joint, muzzle joint or projectile", GetName( ) );
+		return;
+	}
+	health		  = idMath::ClampInt( 1, 10000, spawnArgs.GetInt( "health", "100" ) );
+	fl.takedamage = true;
+	GetPhysics( )->SetContents( CONTENTS_BODY );
+	enabled	   = !spawnArgs.GetBool( "jkx_turret_start_off" );
+	nextSearch = gameLocal.time + 500;
+	PublishState( );
+	if ( enabled ) {
+		BecomeActive( TH_THINK );
+	}
+}
+
+void idJKXCeilingTurret::Save( idSaveGame *savefile ) const {
+	enemy.Save( savefile );
+	savefile->WriteBool( enabled );
+	savefile->WriteInt( protectedTeam );
+	savefile->WriteInt( nextSearch );
+	savefile->WriteInt( nextShot );
+	savefile->WriteInt( lostTargetUntil );
+	savefile->WriteInt( shotInterval );
+	savefile->WriteInt( shots );
+	savefile->WriteFloat( radius );
+	savefile->WriteFloat( currentPitch );
+	savefile->WriteFloat( pitchSign );
+	savefile->WriteVec3( muzzleOffset );
+}
+
+void idJKXCeilingTurret::Restore( idRestoreGame *savefile ) {
+	enemy.Restore( savefile );
+	savefile->ReadBool( enabled );
+	savefile->ReadInt( protectedTeam );
+	savefile->ReadInt( nextSearch );
+	savefile->ReadInt( nextShot );
+	savefile->ReadInt( lostTargetUntil );
+	savefile->ReadInt( shotInterval );
+	savefile->ReadInt( shots );
+	savefile->ReadFloat( radius );
+	savefile->ReadFloat( currentPitch );
+	savefile->ReadFloat( pitchSign );
+	savefile->ReadVec3( muzzleOffset );
+	ResolveJoints( );
+	if ( pitchJoint != INVALID_JOINT && health > 0 ) {
+		GetAnimator( )->SetJointAxis( pitchJoint, JOINTMOD_LOCAL,
+									  idAngles( currentPitch * pitchSign, 0.0f, 0.0f ).ToMat3( ) );
+	}
+	PublishState( );
+}
+
+void idJKXCeilingTurret::PublishState( ) {
+	fl.notarget = !enabled;
+	SetShaderParm( SHADERPARM_MODE, enabled ? 0.0f : 1.0f );
+	spawnArgs.SetBool( "jkx_turret_enabled", enabled );
+}
+
+void idJKXCeilingTurret::Event_Toggle( idEntity *activator ) {
+	if ( !fl.takedamage || health <= 0 ) {
+		return;
+	}
+	enabled			= !enabled;
+	enemy			= NULL;
+	lostTargetUntil = 0;
+	nextSearch		= gameLocal.time;
+	nextShot		= gameLocal.time;
+	PublishState( );
+	if ( enabled ) {
+		BecomeActive( TH_THINK );
+	} else {
+		StartSound( "snd_shutdown", SND_CHANNEL_ANY, 0, false, NULL );
+		BecomeInactive( TH_THINK );
+	}
+}
+
+bool idJKXCeilingTurret::Friendly( const idEntity *entity ) const {
+	return protectedTeam >= 0 && entity != NULL && entity->IsType( idActor::Type ) &&
+		   static_cast<const idActor *>( entity )->team == protectedTeam;
+}
+
+static constexpr int CEILING_TURRET_SHOT_MASK = MASK_SHOT_BOUNDINGBOX | CONTENTS_PROJECTILECLIP;
+
+bool idJKXCeilingTurret::CanSee( idActor &actor, const idVec3 &from ) const {
+	if ( actor.health <= 0 || actor.fl.notarget || !actor.fl.takedamage || actor.IsHidden( ) || Friendly( &actor ) ||
+		 ( actor.GetPhysics( )->GetOrigin( ) - GetPhysics( )->GetOrigin( ) ).LengthSqr( ) >= radius * radius ) {
+		return false;
+	}
+	trace_t trace;
+	gameLocal.TracePoint( this, trace, from, actor.GetEyePosition( ), CEILING_TURRET_SHOT_MASK, this );
+	return trace.fraction > 0.0f && ( trace.fraction == 1.0f || trace.c.entityNum == actor.entityNumber );
+}
+
+bool idJKXCeilingTurret::MuzzleClear( const idVec3 &mount, const idVec3 &muzzle ) const {
+	// A long barrel can put the muzzle beyond a nearby wall.
+	trace_t trace;
+	gameLocal.TracePoint( this, trace, mount, muzzle, CEILING_TURRET_SHOT_MASK, this );
+	return trace.fraction == 1.0f;
+}
+
+idActor *idJKXCeilingTurret::FindTarget( const idVec3 &from ) const {
+	idActor		*target		  = NULL;
+	float		 bestDistance = radius * radius;
+	const idVec3 origin		  = GetPhysics( )->GetOrigin( );
+	for ( int i = 0; i < gameLocal.num_entities; ++i ) {
+		idEntity *candidate = gameLocal.entities[ i ];
+		if ( candidate == NULL || !candidate->IsType( idActor::Type ) ) {
+			continue;
+		}
+		idActor	   *actor	 = static_cast<idActor *>( candidate );
+		const float distance = ( actor->GetPhysics( )->GetOrigin( ) - origin ).LengthSqr( );
+		if ( distance < bestDistance && CanSee( *actor, from ) ) {
+			target		 = actor;
+			bestDistance = distance;
+		}
+	}
+	return target;
+}
+
+bool idJKXCeilingTurret::GetMuzzle( idVec3 &position ) {
+	idMat3 axis;
+	if ( !GetJointWorldTransform( muzzleJoint, gameLocal.time, position, axis ) ) {
+		return false;
+	}
+	position += muzzleOffset * axis;
+	return true;
+}
+
+void idJKXCeilingTurret::Think( ) {
+	if ( !enabled || health <= 0 ) {
+		idAnimatedEntity::Think( );
+		return;
+	}
+	idVec3 muzzle;
+	if ( !GetMuzzle( muzzle ) ) {
+		idAnimatedEntity::Think( );
+		return;
+	}
+	idActor *target = enemy.GetEntity( );
+	const idVec3 mount	= GetPhysics( )->GetOrigin( );
+	if ( target == NULL && gameLocal.time >= nextSearch ) {
+		nextSearch = gameLocal.time + 100;
+		target	   = FindTarget( mount );
+		if ( target != NULL ) {
+			enemy	 = target;
+			nextShot = gameLocal.time + 1400;
+			StartSound( "snd_startup", SND_CHANNEL_ANY, 0, false, NULL );
+		}
+	}
+	if ( target != NULL && CanSee( *target, mount ) ) {
+		lostTargetUntil			  = gameLocal.time + 2000;
+		const idAngles desired	  = ( target->GetEyePosition( ) - muzzle ).ToAngles( );
+		const idAngles current	  = GetPhysics( )->GetAxis( ).ToAngles( );
+		const float	   seconds	  = MS2SEC( gameLocal.msec );
+		const float	   yawStep	  = 140.0f * seconds;
+		const float	   pitchStep  = 60.0f * seconds;
+		const float	   yawError	  = idMath::AngleNormalize180( desired.yaw - current.yaw );
+		const float	   pitchError = idMath::AngleNormalize180( desired.pitch - currentPitch );
+		if ( fabsf( yawError ) > 0.01f || fabsf( pitchError ) > 0.01f ) {
+			SetAxis( idAngles( 0.0f, current.yaw + idMath::ClampFloat( -yawStep, yawStep, yawError ), current.roll )
+						 .ToMat3( ) );
+			currentPitch += idMath::ClampFloat( -pitchStep, pitchStep, pitchError );
+			GetAnimator( )->SetJointAxis( pitchJoint, JOINTMOD_LOCAL,
+										  idAngles( currentPitch * pitchSign, 0.0f, 0.0f ).ToMat3( ) );
+		}
+		if ( gameLocal.time >= nextShot && fabsf( yawError ) < 4.0f && fabsf( pitchError ) < 4.0f &&
+			 GetMuzzle( muzzle ) && MuzzleClear( mount, muzzle ) && CanSee( *target, muzzle ) ) {
+			nextShot = gameLocal.time + shotInterval;
+			Fire( muzzle, *target );
+		}
+	} else if ( target != NULL && gameLocal.time >= lostTargetUntil ) {
+		enemy = NULL;
+		StartSound( "snd_shutdown", SND_CHANNEL_ANY, 0, false, NULL );
+	}
+	idAnimatedEntity::Think( );
+}
+
+void idJKXCeilingTurret::Fire( const idVec3 &position, idActor &target ) {
+	const idDict *def = gameLocal.FindEntityDefDict( spawnArgs.GetString( "def_projectile" ), false );
+	if ( def == NULL ) {
+		return;
+	}
+	const idVec3 aim	   = target.GetEyePosition( );
+	idVec3		 direction = aim - position;
+	if ( direction.Normalize( ) <= 0.001f ) {
+		return;
+	}
+	// The point trace can clear a corner while the bolt clips it.
+	const idBounds bounds( def->GetVector( "mins" ), def->GetVector( "maxs" ) );
+	const int	   mask = CEILING_TURRET_SHOT_MASK | CONTENTS_LARGESHOTCLIP;
+	trace_t		   trace;
+	gameLocal.TraceBounds( this, trace, position, aim, bounds, mask, this );
+	if ( trace.fraction < 1.0f && trace.c.entityNum != target.entityNumber ) {
+		return;
+	}
+	idEntity *entity = NULL;
+	if ( !gameLocal.SpawnEntityDef( *def, &entity ) || entity == NULL || !entity->IsType( idProjectile::Type ) ) {
+		if ( entity != NULL ) {
+			entity->PostEventMS( &EV_Remove, 0 );
+		}
+		gameLocal.Warning( "JKX_TURRET_PROJECTILE %s: could not spawn native projectile", GetName( ) );
+		return;
+	}
+	idProjectile *projectile = static_cast<idProjectile *>( entity );
+	projectile->Create( this, position, direction );
+	projectile->Launch( position, direction, vec3_origin );
+	++shots;
+	spawnArgs.SetInt( "jkx_turret_shots", shots );
+	spawnArgs.SetVector( "jkx_turret_last_muzzle", position );
+}
+
+void idJKXCeilingTurret::Damage( idEntity *inflictor, idEntity *attacker, const idVec3 &dir, const char *damageDefName,
+								 const float damageScale, const int location ) {
+	if ( !Friendly( attacker ) ) {
+		idAnimatedEntity::Damage( inflictor, attacker, dir, damageDefName, damageScale, location );
+	}
+}
+
+void idJKXCeilingTurret::Killed( idEntity *inflictor, idEntity *attacker, int damage, const idVec3 &dir,
+								 int location ) {
+	if ( !fl.takedamage ) {
+		return;
+	}
+	health		  = 0;
+	fl.takedamage = false;
+	enabled		  = false;
+	enemy		  = NULL;
+	BecomeInactive( TH_THINK );
+	const char *damagedModel = spawnArgs.GetString( "jkx_turret_damaged_model" );
+	if ( damagedModel[ 0 ] != '\0' ) {
+		SetModel( damagedModel );
+	}
+	PublishState( );
+}
