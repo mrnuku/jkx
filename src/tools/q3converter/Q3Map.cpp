@@ -1389,6 +1389,10 @@ bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, cons
 				out.Text( "\"\n\"jkx_source_parm3\" \"" );
 				out.Text( runner.actorThirdNavParameter );
 			}
+			if ( runner.actorFifthNavParameter[ 0 ] != '\0' ) {
+				out.Text( "\"\n\"jkx_source_parm5\" \"" );
+				out.Text( runner.actorFifthNavParameter );
+			}
 			if ( runner.actorUseFunction[ 0 ] != '\0' ) {
 				out.Text( "\"\n\"jkx_actor_use_function\" \"" );
 				out.Text( runner.actorUseFunction );
@@ -1696,7 +1700,9 @@ bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, cons
 			}
 			continue;
 		}
-		if ( runner.placedSource[ 0 ] != '\0' ) {
+		const bool placedBrushMover =
+			runner.placedSource[ 0 ] != '\0' && runner.scriptedMover && runner.usableModel > 0;
+		if ( runner.placedSource[ 0 ] != '\0' && !runner.gasTank && !placedBrushMover ) {
 			if ( runner.placedModel[ 0 ] == '\0' ) {
 				report.error = MAP_BAD_INPUT;
 				return false;
@@ -2146,26 +2152,38 @@ bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, cons
 			}
 			continue;
 		}
-		if ( runner.breakableModel[ 0 ] != '\0' ) {
+		if ( runner.breakableModel[ 0 ] != '\0' || runner.gasTank ) {
+			if ( runner.gasTank && runner.placedModel[ 0 ] == '\0' ) {
+				report.error = MAP_BAD_INPUT;
+				return false;
+			}
 			out.Text( "{\n\"classname\" \"jkx_breakable\"\n\"name\" \"q3_breakable_" );
 			out.Integer( runner.sourceEntity );
 			out.Text( "\"\n\"q3_source_entity\" \"" );
 			out.Integer( runner.sourceEntity );
 			out.Text( "\"\n\"model\" \"" );
-			out.Text( runner.breakableModel );
+			out.Text( runner.gasTank ? runner.placedModel : runner.breakableModel );
+			if ( runner.gasTank ) {
+				out.Text( "\"\n\"jkx_source_class\" \"misc_gas_tank" );
+			}
 			if ( runner.targetName[ 0 ] != '\0' ) {
 				out.Text( "\"\n\"jkx_source_targetname\" \"" );
 				out.Text( runner.targetName );
 			}
 			out.Text( "\"\n\"solid\" \"1\"\n\"jkx_breakable\" \"1\"\n\"health\" \"" );
 			out.Integer( runner.breakableHealth );
-			out.Text( "\"\n\"jkx_breakable_splash\" \"jkx_damage_bridge_crate\"\n\"jkx_source_target\" \"" );
+			out.Text( "\"\n\"jkx_breakable_splash\" \"" );
+			out.Text( runner.gasTank
+						  ? ( runner.gasTankLargeBlast ? "jkx_damage_gas_tank_large" : "jkx_damage_gas_tank" )
+						  : "jkx_damage_bridge_crate" );
+			out.Text( "\"\n\"jkx_source_target\" \"" );
 			out.Text( runner.relayTarget );
 			out.Text( "\"\n\"snd_jkx_break\" \"" );
 			out.Text( runner.breakableSound );
 			out.Text( "\"\n\"angle\" \"" );
 			out.Scalar( runner.actorYaw );
-			out.Text( "\"\n\"mins\" \"-24 -24 0\"\n\"maxs\" \"24 24 64\"\n" );
+			out.Text( runner.gasTank ? "\"\n\"mins\" \"-4 -4 0\"\n\"maxs\" \"4 4 40\"\n"
+									 : "\"\n\"mins\" \"-24 -24 0\"\n\"maxs\" \"24 24 64\"\n" );
 			out.VectorKey( "origin", runner.origin );
 			if ( !out.Text( "}\n" ) ) {
 				return false;
@@ -2221,7 +2239,8 @@ bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, cons
 			bspModel_t model;
 			const bool activationOnlyBreakable =
 				runner.breakable && runner.breakableHealth == 0 && !runner.breakableHeavy;
-			if ( settings.campaignModelStem == NULL || !bsp.ReadModel( runner.usableModel, model ) ||
+			if ( settings.campaignModelStem == NULL || ( placedBrushMover && runner.placedModel[ 0 ] == '\0' ) ||
+				 !bsp.ReadModel( runner.usableModel, model ) ||
 				 ( model.brushCount == 0 && !runner.shaderFrames && !runner.hologram &&
 				   !( activationOnlyBreakable && model.surfaceCount > 0 ) ) ) {
 				report.error = MAP_BAD_INPUT;
@@ -2242,11 +2261,17 @@ bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, cons
 				out.Text( "\"\n\"clipmodel\" \"q3_usable_clip_" );
 				out.Integer( runner.sourceEntity );
 			}
-			out.Text( "\"\n\"model\" \"models/q3convert/" );
-			out.Text( settings.campaignModelStem );
-			out.Text( "_b" );
-			out.Integer( runner.usableModel );
-			out.Text( ".lwo\"\n\"solid\" \"" );
+			out.Text( "\"\n\"model\" \"" );
+			if ( placedBrushMover ) {
+				out.Text( runner.placedModel );
+			} else {
+				out.Text( "models/q3convert/" );
+				out.Text( settings.campaignModelStem );
+				out.Text( "_b" );
+				out.Integer( runner.usableModel );
+				out.Text( ".lwo" );
+			}
+			out.Text( "\"\n\"solid\" \"" );
 			out.Text( hasCollision ? "1" : "0" );
 			if ( runner.scriptedMover ) {
 				out.Text( "\"\n" );
@@ -2653,6 +2678,17 @@ bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, cons
 			out.Text( "\"\n\"jkx_beam_random_ms\" \"" );
 			out.Integer( runner.fixedBeamRandom );
 			out.Text( "\"\n" );
+			if ( runner.mouseBolt ) {
+				out.Text( "\"jkx_mouse_bolt\" \"1\"\n\"shader\" \"jkx/target_beam/core\"\n"
+						  "\"width\" \"4\"\n\"_color\" \"0 0.502 0\"\n" );
+				for ( int i = 0; i < 3; ++i ) {
+					out.Text( "\"snd_jkx_mouse_bolt_" );
+					out.Integer( i );
+					out.Text( "\" \"" );
+					out.Text( runner.mouseBoltSounds[ i ] );
+					out.Text( "\"\n" );
+				}
+			}
 			out.VectorKey( "origin", runner.origin );
 			if ( runner.movingBeamTarget[ 0 ] == '\0' ) {
 				out.VectorKey( "jkx_beam_endpoint", runner.fixedBeamEndpoint );
@@ -2661,6 +2697,24 @@ bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, cons
 				out.Text( runner.movingBeamTarget );
 				out.Text( "\"\n" );
 			}
+			if ( !out.Text( "}\n" ) ) {
+				return false;
+			}
+			continue;
+		}
+		if ( runner.secret ) {
+			out.Text( "{\n\"classname\" \"jkx_secret\"\n\"name\" \"q3_secret_" );
+			out.Integer( runner.sourceEntity );
+			out.Text( "\"\n\"q3_source_entity\" \"" );
+			out.Integer( runner.sourceEntity );
+			out.Text( "\"\n\"jkx_source_targetname\" \"" );
+			out.Text( runner.targetName );
+			out.Text( "\"\n\"jkx_total_secrets\" \"" );
+			out.Integer( runner.count );
+			out.Text( "\"\n\"snd_secret\" \"" );
+			out.Text( runner.triggerSound );
+			out.Text( "\"\n" );
+			out.VectorKey( "origin", runner.origin );
 			if ( !out.Text( "}\n" ) ) {
 				return false;
 			}

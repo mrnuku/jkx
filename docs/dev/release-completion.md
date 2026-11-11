@@ -13,6 +13,11 @@ rules. The Kejim converter restores loose batteries and blaster ammo and
 can translate the code-found and generator-room dialogue callbacks. These
 changes have offline coverage. Gameplay qualification remains open.
 
+Kejim restores the outpost alarm, the Base zap cycle and examination-bed
+sequence, along with secret discoveries and the six authored gas tanks.
+Loose batteries and blaster ammo use a pickup collision hull so they
+settle without interrupting map startup.
+
 The Outcast converter accepts more retail water, fog, mirror and layered
 materials. It reports where native output uses box fog, omits decorative
 surface sprites and flares, or simplifies the original mirror overlays.

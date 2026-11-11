@@ -137,7 +137,8 @@ bool WriteIcarusScript( const icarusView_t &script, const char *stem, idFile *fi
 // Actor-owned spawn callback only.
 bool WriteIcarusActorPatrolScript( const icarusView_t &script, const char *stem, idFile *file,
 								   icarusTranslation_t &result );
-bool WriteIcarusTimedUseCycle( const icarusView_t &script, int runner, idFile *file, icarusTranslation_t &result );
+bool WriteIcarusTimedUseCycle( const icarusView_t &script, int runner, idFile *file, icarusTranslation_t &result,
+							   const idList<const char *> *absentTargets = NULL );
 // The loader receives a canonical archive member and must honor maximumBytes.
 // Output is committed only once the entire literal RUN closure translates.
 typedef bool ( *icarusRunLoad_t )( const char *path, idList<unsigned char> &bytes, int maximumBytes, void *context );

@@ -51,11 +51,41 @@ for later content. It does not stage these scenes as playable JK2 missions.
 The active gameplay gaps include later campaign entity and script binding,
 general ICARUS signals and variables, objective failure and mission status,
 ROFF coverage, later enemy and vehicle behavior, missing equipment, and
-saber and Force parity. Open Kejim callbacks include Post's
-`run_imp_alarm` and Base's `startzaps` and `bed_raiser`. Base's zap sequence
-needs the `mousebolt` family of target receivers and the authored repeated
-activation and wait ordering. The source audit records the original Raven
+saber and Force parity. The source audit records the original Raven
 symbols for its numbered protocols.
+
+## Kejim campaign callbacks
+
+- Post's alarm callback retains the officer's route, button animation,
+  alarm sound, switch and squad activation. Jan's insert callbacks run
+  independently. Actor replacement callbacks cancel the affected actor's
+  running patrol in the same script scope.
+- Base's zap callback toggles eight native beam receivers in the authored
+  order, with 3.5 seconds active and 2 seconds inactive. The source
+  `mousebolton` and `mouseboltoff` aliases have no retail receivers.
+  Native beam pulses approximate Raven's branched electricity.
+- Base's examination-bed callback rotates the four examiners, activates
+  the shared door alias, then raises the four floors and the four
+  examiners to their authored tags. The examiners retain their brush
+  collision and MD3 visuals. Floor platform movement audio remains open.
+- Both maps export the shared secret receiver with the original sound and
+  authored total. The native secret tally persists through existing SDK
+  saves. The six authored gas tanks use their original model, damage
+  presets and activation aliases. The pressure jets and first-hit burst
+  effects remain open.
+
+The offline scene audit verified eight zap receivers, four examiner movers
+with separate compiled brush hulls and one shared visual model, all six
+tanks, and secret totals of two in Post and three in Base. The Post alarm
+receipts include three reinforcement spawners, three alternate guard
+aliases, and the ordered script calls. The Base export reports 197
+native runners and zero deferred runners. Post still defers the
+`io_talk1` combat variation and `shake1` presentation callback. Base
+still has deferred optional geometry and effects, including the
+unreferenced `end_lift` and the three tank destruction brush swaps.
+The original Base exit runs through the cinematic3 callbacks. The
+offline audit found no additional mandatory dependency in the reported
+warnings. Both complete gameplay routes still require qualification.
 
 ## Offline validation
 
