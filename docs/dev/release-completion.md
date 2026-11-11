@@ -24,9 +24,20 @@ surface sprites and flares, or simplifies the original mirror overlays.
 The offline conversion report tracks the affected maps.
 
 The Kejim exporter includes the opening mission movies, authored fixed trip
-mines and explosive crates. Gameplay Jan starts with her blaster for the door
-sequence. Jan and the Imperial officers now use a model offset that aligns
-their feet with the native collision hull.
+mines and explosive crates. Opening RoQ frames restore the OpenGL texture
+state on each draw. Gameplay Jan uses the same feet offset through her lift,
+armed and booth models, and the Imperial officer uses the original pistol
+and hand-tag orientation. E activates JKX interactions. Fixed mines show a
+red reticle and a two-layer blue beam. Entrance troopers resolve their
+authored route through the live entity list.
+
+The Raven cockpit starfield keeps its two authored scrolling layers. Kejim's
+retail world and inline brush material audit found additive layers in 63 of
+194 generated Post declarations and 41 of 174 Base declarations. The retail
+JK2 shader scripts contained no explicit `glow` markers. The trim and strip
+in the booth capture resolve to image-only source materials. Explicit Raven
+glow stages retain their authored layer behavior where present, with exact
+selective bloom still open.
 
 The optional `raycast-grouped-grid` export builds both Kejim maps with
 surface-light volumes fitted against the compiled render areas, overlapping
