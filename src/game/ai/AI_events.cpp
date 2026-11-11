@@ -973,9 +973,10 @@ bool idAI::HoldJKXAnimation( bool upperOnly ) {
 	const idAnimBlend	 *animation = animator.CurrentAnim( ANIMCHANNEL_TORSO );
 	const int			  torsoJoints = model != NULL ? model->NumJointsOnChannel( ANIMCHANNEL_TORSO ) : 0;
 	const int			  legJoints	  = model != NULL ? model->NumJointsOnChannel( ANIMCHANNEL_LEGS ) : 0;
+	const int			  headJoints  = model != NULL ? model->NumJointsOnChannel( ANIMCHANNEL_HEAD ) : 0;
 	if ( gameLocal.world == NULL || gameLocal.isMultiplayer ||
 		 idStr::Icmp( gameLocal.world->spawnArgs.GetString( "jkx_title" ), "jk2" ) != 0 || model == NULL || aifl.dead ||
-		 torsoJoints <= 0 || torsoJoints + legJoints != animator.NumJoints( ) || animation == NULL ||
+		 torsoJoints <= 0 || torsoJoints + legJoints + headJoints != animator.NumJoints( ) || animation == NULL ||
 		 animation->AnimNum( ) <= 0 || animation->NumFrames( ) <= 0 || ( upperOnly && legJoints <= 0 ) ||
 		 ( !upperOnly && !ScriptedBegin( false ) ) ) {
 		gameLocal.Warning( "JKX_ANIMATION_HOLD_UNAVAILABLE on '%s'", GetName( ) );
@@ -1021,8 +1022,9 @@ bool idAI::PlayJKXAnimation( const char *clip, bool upperOnly ) {
 	}
 	const int  torsoJoints = model->NumJointsOnChannel( ANIMCHANNEL_TORSO );
 	const int  legJoints   = model->NumJointsOnChannel( ANIMCHANNEL_LEGS );
-	const bool valid =
-		torsoJoints > 0 && torsoJoints + legJoints == animator.NumJoints( ) && ( !upperOnly || legJoints > 0 );
+	const int  headJoints  = model->NumJointsOnChannel( ANIMCHANNEL_HEAD );
+	const bool valid	   = torsoJoints > 0 && torsoJoints + legJoints + headJoints == animator.NumJoints( ) &&
+							 ( !upperOnly || legJoints > 0 );
 	if ( !valid ) {
 		gameLocal.Warning( "JKX_ANIMATION_CHANNEL_INVALID on '%s' (clip '%s')", GetName( ), clip );
 		return false;

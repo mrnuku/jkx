@@ -9212,13 +9212,21 @@ static idStr JK2FaceClipStem( const char *pose ) {
 }
 
 // All enabled models use the same validated retail _humanoid skeleton.
-static void AppendJK2FaceChannel( idStr &definition ) {
+static void AppendJK2ActorChannels( idStr &definition ) {
+	bool hasFaceClips = true;
 	for ( const char *pose : jk2FaceClips ) {
 		const idStr animation = "models/q3convert/" + JK2FaceClipStem( pose ) + ".md5anim";
 		if ( fileSystem->ReadFile( animation, NULL ) <= 0 ) {
-			return;
+			hasFaceClips = false;
+			break;
 		}
 	}
+	if ( !hasFaceClips ) {
+		definition += "channel torso ( *lower_lumbar )\nchannel legs ( *jkx_origin -*lower_lumbar )\n";
+		return;
+	}
+	// The native decl assigns each joint to its first channel, including descendants.
+	definition += "channel torso ( *lower_lumbar -*face )\nchannel legs ( *jkx_origin -*lower_lumbar -*face )\n";
 	definition += "channel head ( *face )\n";
 	for ( const char *pose : jk2FaceClips ) {
 		const idStr stem = JK2FaceClipStem( pose );
@@ -9280,11 +9288,10 @@ static void ExportJK2BridgeActors( const char *base ) {
 		char declaration[ 512 ];
 		idStr::snPrintf( declaration, sizeof( declaration ),
 						 "model %s_model\n{\nmesh models/q3convert/%s.md5mesh\n"
-						 "channel torso ( *lower_lumbar )\nchannel legs ( *jkx_origin -*lower_lumbar )\n"
 						 "anim idle models/q3convert/%s_both_cockpit_sit.md5anim\n",
 						 stem.c_str( ), stem.c_str( ), stem.c_str( ) );
 		definitions += declaration;
-		AppendJK2FaceChannel( definitions );
+		AppendJK2ActorChannels( definitions );
 		for ( int i = 0; actorClips[ actor ][ i ] != NULL && success; ++i ) {
 			const idStr clip	 = idStr( "BOTH_COCKPIT_" ) + actorClips[ actor ][ i ];
 			idStr		clipStem = stem + "_" + clip;
@@ -9409,11 +9416,10 @@ static void ExportJK2Cinematic2Actors( const char *base ) {
 		char declaration[ 512 ];
 		idStr::snPrintf( declaration, sizeof( declaration ),
 						 "model %s_model\n{\nmesh models/q3convert/%s.md5mesh\n"
-						 "channel torso ( *lower_lumbar )\nchannel legs ( *jkx_origin -*lower_lumbar )\n"
 						 "anim idle models/q3convert/%s_both_stand5.md5anim\n",
 						 stem.c_str( ), stem.c_str( ), stem.c_str( ) );
 		definitions += declaration;
-		AppendJK2FaceChannel( definitions );
+		AppendJK2ActorChannels( definitions );
 		for ( int i = 0; clips[ actor ][ i ] != NULL && success; ++i ) {
 			const idStr clip	 = idStr( "BOTH_" ) + clips[ actor ][ i ];
 			idStr		clipStem = stem + "_" + clip;
@@ -9501,11 +9507,10 @@ static void ExportJK2Cinematic3Actors( const char *base ) {
 		char declaration[ 512 ];
 		idStr::snPrintf( declaration, sizeof( declaration ),
 						 "model %s_model\n{\nmesh models/q3convert/%s.md5mesh\n"
-						 "channel torso ( *lower_lumbar )\nchannel legs ( *jkx_origin -*lower_lumbar )\n"
 						 "anim idle models/q3convert/%s.md5anim\n",
 						 stem, stem, idleStem.c_str( ) );
 		definitions += declaration;
-		AppendJK2FaceChannel( definitions );
+		AppendJK2ActorChannels( definitions );
 		for ( int i = 0; clips[ actor ][ i ] != NULL && success; ++i ) {
 			const idStr clip	 = idStr( "BOTH_" ) + clips[ actor ][ i ];
 			idStr		clipStem = idStr( stem ) + "_" + clip;
@@ -9752,13 +9757,13 @@ static void ExportJK2JanLift( const char *base ) {
 	idList<idStr> owned;
 	ExportSkeletal( base, "models/players/jan/model.glm", "models/players/_humanoid/_humanoid.gla",
 					"jkx_jan_both_headnod", NULL, "BOTH_HEADNOD", NULL, 0.0f, false, &owned );
-	idStr	   definition = "model jkx_jan_lift_model\n{\nmesh models/q3convert/jkx_jan.md5mesh\n"
-							"channel torso ( *lower_lumbar )\nchannel legs ( *jkx_origin -*lower_lumbar )\n"
-							"anim idle models/q3convert/jkx_jan_idle.md5anim\n"
-							"anim crouch_idle models/q3convert/jkx_jan_crouch_idle.md5anim\n"
-							"anim crouch_walk models/q3convert/jkx_jan_crouch_walk.md5anim\n"
-							"anim crouch_walk_backwards models/q3convert/jkx_jan_crouch_walk_backwards.md5anim\n"
-							"anim BOTH_HEADNOD models/q3convert/jkx_jan_both_headnod.md5anim\n";
+	idStr definition = "model jkx_jan_lift_model\n{\nmesh models/q3convert/jkx_jan.md5mesh\n"
+					   "anim idle models/q3convert/jkx_jan_idle.md5anim\n"
+					   "anim crouch_idle models/q3convert/jkx_jan_crouch_idle.md5anim\n"
+					   "anim crouch_walk models/q3convert/jkx_jan_crouch_walk.md5anim\n"
+					   "anim crouch_walk_backwards models/q3convert/jkx_jan_crouch_walk_backwards.md5anim\n"
+					   "anim BOTH_HEADNOD models/q3convert/jkx_jan_both_headnod.md5anim\n";
+	AppendJK2ActorChannels( definition );
 	const bool footsteps  = AppendJK2WalkRunFootsteps( base, "jan", "boot", "jkx_jan_walk", "jkx_jan_run", definition );
 	definition += "}\n";
 	if ( footsteps && owned.Num( ) == 1 && PublishGeneratedFile( output, definition.c_str( ), definition.Length( ) ) ) {
@@ -9789,10 +9794,7 @@ static void ExportJK2JanArmed( ) {
 	const char definition[] = "model jkx_jan_armed_model\n{\ninherit jkx_jan_lift_model\n"
 							  "anim ranged_attack models/q3convert/jkx_stormtrooper_ranged_attack.md5anim\n"
 							  "{\nframe 2 ai_attack e11 rhand\n}\n}\n";
-	idStr nativeDefinition( definition, 0, int( sizeof( definition ) - 3 ) );
-	AppendJK2FaceChannel( nativeDefinition );
-	nativeDefinition += "}\n";
-	if ( !PublishGeneratedFile( output, nativeDefinition.c_str( ), nativeDefinition.Length( ) ) ) {
+	if ( !PublishGeneratedFile( output, definition, sizeof( definition ) - 1 ) ) {
 		common->Warning( "q3Convert: cannot publish the JK2 armed Jan declaration" );
 		return;
 	}
