@@ -1024,6 +1024,34 @@ stateResult_t idAI::State_Torso_ScriptedAnim ( const stateParms_t& parms ) {
 	return SRESULT_WAIT;
 }
 
+// Historical 379d78966 lets an active humanoid defend itself during an
+// authored NAVGOAL task. Movement ownership and completion stay native.
+bool idAI::AllowJKXNavGoalCombat( ) const {
+	const char *behavior = spawnArgs.GetString( "jkx_behavior", "bs_default" );
+	return aifl.scripted && !aifl.dead && health > 0 && !IsHidden( ) && spawnArgs.GetBool( "jkx_navgoal_combat" ) &&
+		   !gameLocal.isMultiplayer && gameLocal.world != NULL &&
+		   idStr::Icmp( gameLocal.world->spawnArgs.GetString( "jkx_title" ), "jk2" ) == 0 && !cinematic &&
+		   !gameLocal.inCinematic && !spawnArgs.GetBool( "jkx_inactive" ) && !spawnArgs.GetBool( "passive" ) &&
+		   !spawnArgs.GetBool( "jkx_no_ranged_fire" ) && !spawnArgs.GetBool( "jkx_weapon_none" ) &&
+		   !combat.fl.ignoreEnemies && idStr::Icmp( behavior, "bs_cinematic" ) != 0 &&
+		   idStr::Icmp( behavior, "bs_wait" ) != 0;
+}
+
+void idAI::UpdateJKXNavGoalCombat( ) {
+	if ( !AllowJKXNavGoalCombat( ) || aifl.action ) {
+		return;
+	}
+	if ( enemy.ent == NULL && gameLocal.time - enemy.checkTime >= 250 ) {
+		CheckForEnemy( true );
+	}
+	// Use only the native ranged action. Evasion/melee tactical decisions
+	// would compete with the authored destination or replace its state.
+	if ( enemy.ent != NULL ) {
+		PerformAction( &actionRangedAttack, ( checkAction_t )&idAI::CheckAction_RangedAttack,
+					   &actionTimerRangedAttack );
+	}
+}
+
 /*
 ================
 idAI::State_ScriptedMove
@@ -1033,6 +1061,8 @@ stateResult_t idAI::State_ScriptedMove ( const stateParms_t& parms ) {
 	if ( !aifl.scripted || move.fl.done ) {
 		return SRESULT_DONE;
 	}
+
+	UpdateJKXNavGoalCombat( );
 
 	// Map scripts drive marines with aiScriptedMoveWait(), which spins on
 	// scriptedDone() with no timeout. If the move can never complete - no AAS,

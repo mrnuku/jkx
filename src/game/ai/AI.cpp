@@ -3427,6 +3427,10 @@ idProjectile* idAI::AttackRanged (
 	const idVec3&	pushVelocity 
 	)	 
 {
+	// A scripted actor can become inactive after an attack animation was selected.
+	if ( aifl.scripted && spawnArgs.GetBool( "jkx_navgoal_combat" ) && !AllowJKXNavGoalCombat( ) ) {
+		return NULL;
+	}
 	// A target can become protected after an attack animation was selected.
 	if ( ( target != NULL && target->spawnArgs.GetBool( "jkx_no_npc_shots" ) ) ||
 		 spawnArgs.GetBool( "jkx_no_ranged_fire" ) || spawnArgs.GetBool( "jkx_weapon_none" ) ) {
@@ -5695,6 +5699,7 @@ bool idAI::ScriptedBegin ( bool endWithIdle, bool allowDormant ) {
 		return false;
 	}
 
+	spawnArgs.Delete( "jkx_navgoal_combat" );
 	spawnArgs.Delete( "jkx_anim_hold_until" );
 	// Wakeup if not awake already
 	WakeUp ( );
@@ -5728,6 +5733,8 @@ idAI::ScriptedEnd
 ================
 */
 void idAI::ScriptedEnd ( void ) {
+
+	spawnArgs.Delete( "jkx_navgoal_combat" );
 	dormantStart = 0;
 	aifl.scripted = false;
 }
@@ -5754,6 +5761,12 @@ idAI::ScriptedMove
 void idAI::ScriptedMove( idEntity *destEnt, float minDist, bool endWithIdle, bool allowJKXFallback ) {
 	if ( !ScriptedBegin ( endWithIdle ) ) {
 		return;
+	}
+
+	// Only the native JK2 NAVGOAL entry point opts into concurrent combat.
+	if ( allowJKXFallback && !gameLocal.isMultiplayer && gameLocal.world != NULL &&
+		 idStr::Icmp( gameLocal.world->spawnArgs.GetString( "jkx_title" ), "jk2" ) == 0 ) {
+		spawnArgs.SetBool( "jkx_navgoal_combat", true );
 	}
 
 	//disable all temporary blocked reachabilities due to teammate obstacle avoidance
