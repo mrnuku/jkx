@@ -259,7 +259,8 @@ void idCollisionModelManagerLocal::WriteCollisionModel( idFile *fp, idCollisionM
 idCollisionModelManagerLocal::WriteCollisionModelsToFile
 ================
 */
-void idCollisionModelManagerLocal::WriteCollisionModelsToFile( const char *filename, int firstModel, int lastModel, unsigned int mapFileCRC ) {
+void idCollisionModelManagerLocal::WriteCollisionModelsToFile( const char *filename, int firstModel, int lastModel,
+															   unsigned int mapFileCRC, bool savePath ) {
 	int i;
 	idFile *fp;
 	idStr name;
@@ -274,8 +275,11 @@ void idCollisionModelManagerLocal::WriteCollisionModelsToFile( const char *filen
 	}
 
 	// Retail Q4 writes generated collision caches on fs_devpath.
-	fp = fileSystem->OpenFileWrite( name, "fs_devpath" );
+	fp = fileSystem->OpenFileWrite( name, savePath ? "fs_savepath" : "fs_devpath" );
 	if ( !fp ) {
+		if ( savePath ) {
+			common->Error( "dmap savePath could not write %s", name.c_str( ) );
+		}
 		common->Warning( "idCollisionModelManagerLocal::WriteCollisionModelsToFile: Error opening file %s\n", name.c_str() );
 		return;
 	}
@@ -303,7 +307,7 @@ void idCollisionModelManagerLocal::WriteCollisionModelsToFile( const char *filen
 
 	fileSystem->CloseFile( fp );
 
-	if ( cvarSystem->GetCVarInteger( "com_BinaryWrite" ) ) {
+	if ( !savePath && cvarSystem->GetCVarInteger( "com_BinaryWrite" ) ) {
 		idLexer::WriteBinaryFile( name.c_str() );
 	}
 }

@@ -6,7 +6,84 @@ Later implementation and validation entries below are unreleased development
 work. Historical CI/publication success does not restore the withdrawn release.
 See [player release status](../user/release-status.md).
 
+## Native material expression diagnostics, developer-only
+
+The read-only material UV diagnostic also reports evaluated RGBA multipliers.
+Four controlled native-expression checks pass, including colour clamping and
+independent alpha. The diagnostic now also reports native stage conditions,
+verified at animation boundaries and wrap. It makes no rendering changes; see
+[diagnostic evidence](renderer-material-uv-diagnostic.md).
+
+## Bounded JPEG loading, unreleased
+
+Progressive and grayscale JPEG textures can now load through the native image
+pipeline. Malformed or oversized JPEGs report an image-loading failure instead
+of terminating the engine. The shared decoder also supports bounded offline
+tools without mounting source assets. Native fixtures, corrected allocator
+selection, Release builds and the hidden image-upload/recovery check pass.
+Broad rendered and platform coverage remain open. See
+[image-decoding evidence](bounded-jpeg-decoding.md).
+
+Native asset tools also have bounded TGA memory decoding with RLE, origin and
+alpha handling. CPU fixtures and native converter sky export/upload checks pass;
+rendered sky qualification remains open. The ordinary runtime TGA loader is unchanged.
+
 ## JKX rebuild formatting foundation, developer-only
+
+The converter now binds local Raven fog with axial entry faces to native fog
+lights. Kejim Base exports its white fog with the authored bounds and depth.
+The sealed fog fixture compiles. Both retail Kejim maps now pass the native
+compiler flood check using reconstructed Raven BSP solid cells.
+
+The converter maps supported Raven billboards to native sprite deformation.
+Kejim Post exports and compiles with all sixteen billboard quads retained.
+Native topology checks pass. Rendered appearance remains open.
+
+Converted materials now retain supported looping and one-shot image sequences,
+including clamp and final-frame hold. Native condition and upload checks pass;
+rendered/scripted playback remains open. See
+[image-animation evidence](q3-converter-native-image-animation.md).
+
+The converter handles Raven random-step material effects with native deterministic
+flicker, preserving authored threshold and millisecond-phase controls. Native
+value checks pass; rendered appearance remains open. See
+[colour-wave evidence](q3-converter-native-color-waves.md).
+
+Texture stretching now shares the supported native waveform generator, retaining
+raw reciprocal values independently of colour clamping. Native UV checks pass;
+rendered/full-map qualification remains open. See [UV evidence](q3-converter-native-uv.md).
+
+The native converter preserves supported animated material colour and alpha
+through Q4 expressions. Sine, deterministic noise and periodic square/triangle/saw forms pass native
+value checks, including step boundaries; full-map and rendered appearance remain open. See
+[colour-wave evidence](q3-converter-native-color-waves.md).
+
+Native conversion now supports authored sinusoidal texture stretching around
+the UV centre, with a safe exact-zero frame policy. Native coordinate checks
+pass; rendered appearance remains unqualified. See [UV evidence](q3-converter-native-uv.md).
+
+The native converter exports supported authored Raven sky cubes using Q4's own
+sky rendering, preserving source descriptors and face hashes. Original fixture
+checks and Kejim's 1024-square cubemap upload pass. Clouds, rendered orientation
+and complete-map qualification remain open; see [sky evidence](q3-converter-native-sky.md).
+
+Native source-light inspection now retains authored IDs, signed/zero brightness,
+styles and spotlight targets without fitting or installing lights. Kejim's
+301/385 retained-light counts pass inventory checks. Two other JK2 maps expose
+unresolved source targets; native illumination/export remains open. See
+[source-light evidence](q3-converter-retained-lights.md).
+
+The native converter now retains water/forcefield intent and converts a bounded
+sinusoidal surface motion to native Q4 normal expansion. Bake-only vertex-shadow
+flags do not disable live shadows. Fixture and parser checks pass; rendered water,
+fluid gameplay and forcefield reflection remain unqualified. See
+[surface-policy evidence](q3-converter-native-fluid-materials.md).
+
+Native Raven material conversion now supports ordered texture motion through
+Q4's own matrices, with explicit approximation limits for scrolling/turbulence.
+Native UV evaluation and converter/compiler fixtures pass. This remains a
+developer stage; no playable scene or campaign qualification is claimed. See
+[texture-motion evidence](q3-converter-native-uv.md).
 
 The new JKX rebuild starts from main with an id/Raven-derived clang-format
 profile, explicit-type rules and a before/after style specimen. This stage adds
@@ -33,6 +110,66 @@ remain unqualified; this is developer infrastructure, not a playable release.
 The mod manifest now includes every required loader field, and packaging checks
 reject incomplete metadata before loading a module. An earlier hidden tool
 session fell back to the base game and is excluded from JKX runtime evidence.
+
+The experimental native Raven converter can now export a BSP model as LWO2 using
+the engine tool command. Native writer fixtures and an engine model-load check
+pass. Full scene conversion, material dependencies and gameplay remain unqualified;
+the preserved playable runtime has not been replaced.
+The converter also emits native collision maps and diagnostic model scenes,
+keeping transparent collision separate from opaque visibility blockers. Native
+fixtures and a synthetic closed-room dmap/collision check pass; source portals,
+gameplay entities, materials and retail scenes remain unqualified.
+Diagnostic scene export now uses authored player-start poses and retains source
+entity identities, target/script fields and ordered pairs in a source-bound
+report. All installed JK2/JK3 maps pass the entity/start audit. This preserves
+conversion evidence; it does not yet activate rebuilt campaign behavior.
+The converter can now read and extract PK3 source members without mounting a
+different game's assets into the running SDK. Native archive fixtures and retail
+shader-byte comparisons pass. Shader/material interpretation and complete scene
+qualification remain in progress; existing playable content is preserved.
+Native source inspection now retains shader stages and authored surface/sun
+metadata, including extended sunlight parameters. All retail shader files pass
+the record decoder. Native material generation and rendered behavior remain
+unqualified; this stage changes no playable scenes.
+The native material command now resolves ordered PK3 image dependencies and
+exports a strict subset of lit receivers, cutouts and overlays. Generated native
+fixtures and one retail Imperial panel pass declaration parsing and image
+identity checks. Unsupported shader operations fail explicitly. Map-wide binding
+and rendered comparisons remain open; this developer stage does not replace the
+playable runtime or qualify a converted campaign.
+Material conversion now supports automatic lookup across the effective retail
+shader library, with deterministic archive overrides and visible duplicate
+provenance. Both installed titles pass the bounded library audit. This remains
+developer conversion work; complete scene binding and gameplay are unqualified.
+Native diagnostic scene export now binds generated materials to original source
+shader identities. An original closed-room fixture loads with the expected
+opaque/cutout materials and compiles without leaks; failed exports preserve
+caller-owned files. Retail scene appearance, lighting and rebuilt campaign play
+remain unqualified, and the existing playable package is unchanged.
+Image-only JK materials now convert to native diffuse receivers when no authored
+definition exists. Explicit unsupported shaders still fail rather than falling
+back to an image. Native fixtures and two real Kejim image conversions pass;
+complete retail scenes and their rendered appearance remain unqualified.
+Native converted materials and collision faces now retain supported surface
+feedback and bake-only intent. This keeps metal classifications and contact
+flags separate from opacity and native lighting. Engine fixtures and the retail
+planning audit pass; audible gameplay feedback and complete retail scenes remain
+unqualified. Existing playable content is preserved.
+The native converter now preserves supported glass blends and constant channels,
+and translates selected environment overlays into a conservative Q4 specular
+profile. Native fixtures and two real Kejim material parser checks pass. Rendered
+appearance and complete map coverage remain unqualified; this changes no playable
+package or release claim.
+
+The integrated converter now has a bounded native Raven BSP reader preserving
+the original spatial and lighting payloads. Native fixtures and the 102-map
+installed-source sweep pass. This qualifies structural input handling only;
+native scene export and rebuilt gameplay remain open.
+
+The native converter also decodes source triangles, Bezier patches and collision
+hulls with preserved attributes and explicit helper/opacity policy. All 102
+installed maps pass the bounded decode sweep. This remains developer work;
+native scene serialization and playable-content qualification are still open.
 
 ## Release-status reconciliation, 23 October 2026
 

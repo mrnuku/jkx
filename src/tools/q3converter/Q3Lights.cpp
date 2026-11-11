@@ -1,0 +1,1193 @@
+#include "Q3Lights.h"
+#include "Q3TriangleTrace.h"
+#include "Q3Geometry.h"
+#include "Q3Proc.h"
+#include "../../idlib/math/ProjectedLightRay.h"
+#include <float.h>
+#include <math.h>
+
+namespace q3converter {
+namespace {
+static bool Scalar( const entityView_t &source, int entity, const char *key, float &value ) {
+	bool found;
+	return source.Scalar( entity, key, value, found );
+}
+
+static bool Integer( const entityView_t &source, int entity, const char *key, int maximum, int &value ) {
+	float number = float( value );
+	if ( !Scalar( source, entity, key, number ) || double( number ) < 0 || double( number ) > double( maximum ) ) {
+		return false;
+	}
+	const int converted = int( number );
+	if ( number != float( converted ) ) {
+		return false;
+	}
+	value = converted;
+	return true;
+}
+
+static bool SameValue( const entityView_t &source, const entityString_t &left, const entityString_t &right ) {
+	if ( left.length != right.length ) {
+		return false;
+	}
+	const char *a = source.StringData( left );
+	const char *b = source.StringData( right );
+	for ( int i = 0; i < left.length; ++i ) {
+		const unsigned char first  = static_cast<unsigned char>( a[ i ] );
+		const unsigned char second = static_cast<unsigned char>( b[ i ] );
+		if ( ( first >= 'A' && first <= 'Z' ? first + 'a' - 'A' : first ) !=
+			 ( second >= 'A' && second <= 'Z' ? second + 'a' - 'A' : second ) ) {
+			return false;
+		}
+	}
+	return true;
+}
+} // namespace
+
+static bool WorldLightBounds( const bspModel_t &world, float origin[ 3 ], float radius[ 3 ] ) {
+	for ( int axis = 0; axis < 3; ++axis ) {
+		const double lo		= world.minimum[ axis ];
+		const double hi		= world.maximum[ axis ];
+		const double extent = ( hi - lo ) * 0.5 + 64;
+		if ( !( lo <= hi && lo >= -FLT_MAX && hi <= FLT_MAX && extent <= FLT_MAX ) ) {
+			return false;
+		}
+		origin[ axis ] = float( ( lo + hi ) * 0.5 );
+		radius[ axis ] = float( extent );
+	}
+	return true;
+}
+
+bool DecodeSunLight( const shaderView_t &source, int directive, const bspModel_t &world, sunLight_t &out ) {
+	const shaderDirective_t *line = source.Directive( directive );
+	if ( line == NULL || line->stage != -1 || line->tokenCount != 7 ||
+		 source.LightingKind( directive ) != SHADER_LIGHT_SUN ) {
+		return false;
+	}
+	float values[ 6 ];
+	for ( int i = 0; i < 6; ++i ) {
+		if ( !source.Number( line->firstToken + 1 + i, values[ i ] ) || ( i < 4 && values[ i ] < 0 ) ) {
+			return false;
+		}
+	}
+	double magnitudeSquared = 0;
+	for ( int i = 0; i < 3; ++i ) {
+		magnitudeSquared += double( values[ i ] ) * values[ i ];
+	}
+	sunLight_t light;
+	if ( magnitudeSquared == 0 || !WorldLightBounds( world, light.origin, light.radius ) ) {
+		return false;
+	}
+	const double gain = values[ 3 ] / ( 300.0 * sqrt( magnitudeSquared ) );
+	for ( int i = 0; i < 3; ++i ) {
+		light.color[ i ] = float( values[ i ] * gain );
+	}
+	const double radians   = 0.017453292519943295;
+	const double azimuth   = fmod( values[ 4 ], 360.0 ) * radians;
+	const double elevation = fmod( values[ 5 ], 360.0 ) * radians;
+	light.direction[ 0 ]   = float( cos( azimuth ) * cos( elevation ) );
+	light.direction[ 1 ]   = float( sin( azimuth ) * cos( elevation ) );
+	light.direction[ 2 ]   = float( sin( elevation ) );
+	out					   = light;
+	return true;
+}
+
+bool BuildSkySurfaceFill( const surfaceMesh_t &mesh, const bspModel_t &world, float intensity, const float color[ 3 ],
+						  const bspSettings_t &limits, uint64_t &remainingWork, sunLight_t &out ) {
+	if ( !mesh.valid || mesh.sourceSurface < 0 || mesh.indices.Num( ) == 0 || mesh.indices.Num( ) % 3 != 0 ||
+		 uint64_t( mesh.indices.Num( ) ) > remainingWork || !( intensity > 0 && intensity <= FLT_MAX ) ) {
+		return false;
+	}
+	remainingWork -= uint64_t( mesh.indices.Num( ) );
+	double weighted[ 3 ] = { };
+	double largest[ 3 ]	 = { };
+	double totalArea	 = 0;
+	double largestArea	 = 0;
+	for ( int first = 0; first < mesh.indices.Num( ); first += 3 ) {
+		if ( limits.cancelled != NULL && limits.cancelled( limits.context ) ) {
+			return false;
+		}
+		for ( int corner = 0; corner < 3; ++corner ) {
+			const int index = mesh.indices[ first + corner ];
+			if ( index < 0 || index >= mesh.vertices.Num( ) ) {
+				return false;
+			}
+		}
+		const meshVertex_t &a = mesh.vertices[ mesh.indices[ first ] ];
+		const meshVertex_t &b = mesh.vertices[ mesh.indices[ first + 1 ] ];
+		const meshVertex_t &c = mesh.vertices[ mesh.indices[ first + 2 ] ];
+		double				ab[ 3 ];
+		double				ac[ 3 ];
+		for ( int axis = 0; axis < 3; ++axis ) {
+			ab[ axis ] = double( b.xyz[ axis ] ) - a.xyz[ axis ];
+			ac[ axis ] = double( c.xyz[ axis ] ) - a.xyz[ axis ];
+		}
+		const double normal[ 3 ] = { ac[ 1 ] * ab[ 2 ] - ac[ 2 ] * ab[ 1 ], ac[ 2 ] * ab[ 0 ] - ac[ 0 ] * ab[ 2 ],
+									 ac[ 0 ] * ab[ 1 ] - ac[ 1 ] * ab[ 0 ] };
+		const double area = sqrt( normal[ 0 ] * normal[ 0 ] + normal[ 1 ] * normal[ 1 ] + normal[ 2 ] * normal[ 2 ] );
+		if ( area <= 0.000002 ) {
+			continue;
+		}
+		double facing = 0;
+		for ( int axis = 0; axis < 3; ++axis ) {
+			facing += normal[ axis ] * ( double( a.normal[ axis ] ) + b.normal[ axis ] + c.normal[ axis ] );
+		}
+		const double sign = facing < 0 ? -1 : 1;
+		for ( int axis = 0; axis < 3; ++axis ) {
+			weighted[ axis ] += sign * normal[ axis ];
+			if ( area > largestArea ) {
+				largest[ axis ] = sign * normal[ axis ];
+			}
+		}
+		if ( area > largestArea ) {
+			largestArea = area;
+		}
+		totalArea += area;
+	}
+	sunLight_t light;
+	if ( !( totalArea > 0 && totalArea <= FLT_MAX ) || !WorldLightBounds( world, light.origin, light.radius ) ) {
+		return false;
+	}
+	const double weightedLength =
+		sqrt( weighted[ 0 ] * weighted[ 0 ] + weighted[ 1 ] * weighted[ 1 ] + weighted[ 2 ] * weighted[ 2 ] );
+	const bool	  balanced = weightedLength < totalArea * 0.01;
+	const double *normal   = balanced ? largest : weighted;
+	const double  length   = balanced ? largestArea : weightedLength;
+	light.sourceSkySurface = mesh.sourceSurface;
+	for ( int axis = 0; axis < 3; ++axis ) {
+		if ( !( color[ axis ] >= 0 && color[ axis ] <= 1 ) ) {
+			return false;
+		}
+		// The parallel Q4 light center points toward the sky, opposite to the receiver-facing normal.
+		light.direction[ axis ] = normal[ axis ] == 0 ? 0 : float( -normal[ axis ] / length );
+		light.color[ axis ]		= float( double( intensity ) * color[ axis ] / 510.0 );
+	}
+	out = light;
+	return true;
+}
+
+bool SameSkySurfaceFill( const sunLight_t &first, const sunLight_t &second ) {
+	if ( first.sourceSkySurface < 0 || second.sourceSkySurface < 0 ) {
+		return false;
+	}
+	for ( int axis = 0; axis < 3; ++axis ) {
+		if ( first.color[ axis ] != second.color[ axis ] ||
+			 fabsf( first.direction[ axis ] - second.direction[ axis ] ) > 0.00001f ) {
+			return false;
+		}
+	}
+	return true;
+}
+
+bool DecodeAmbientLight( const entityView_t &source, const bspModel_t &world, ambientLight_t &out ) {
+	out = ambientLight_t( );
+	if ( !source.IsValid( ) || source.Count( ) == 0 ) {
+		return false;
+	}
+	float intensity = 0;
+	bool  authored;
+	if ( !source.Scalar( 0, "ambient", intensity, authored ) || intensity < 0 ) {
+		return false;
+	}
+	if ( !authored ) {
+		return true;
+	}
+	float color[ 3 ] = { 1, 1, 1 };
+	bool  found;
+	if ( !source.Vector( 0, "_color", color, found ) ) {
+		return false;
+	}
+	ambientLight_t light;
+	if ( !WorldLightBounds( world, light.origin, light.radius ) ) {
+		return false;
+	}
+	for ( int axis = 0; axis < 3; ++axis ) {
+		const double rgb = double( color[ axis ] ) * double( intensity ) / 255.0;
+		if ( !( color[ axis ] >= 0 && rgb >= 0 && rgb <= FLT_MAX ) ) {
+			return false;
+		}
+		light.color[ axis ] = float( rgb );
+	}
+	light.present = true;
+	out			  = light;
+	return true;
+}
+
+lightProjector_t SpotlightProjector( const retainedLight_t &light ) {
+	lightProjector_t spot		= { };
+	const float		 x			= light.direction[ 0 ];
+	const float		 y			= light.direction[ 1 ];
+	const float		 z			= light.direction[ 2 ];
+	float			 right[ 3 ] = { y, -x, 0 };
+	if ( fabsf( z ) > 0.99f ) {
+		right[ 0 ] = -z;
+		right[ 1 ] = 0;
+		right[ 2 ] = x;
+	}
+	const float length = sqrtf( right[ 0 ] * right[ 0 ] + right[ 1 ] * right[ 1 ] + right[ 2 ] * right[ 2 ] );
+	for ( int axis = 0; axis < 3; ++axis ) {
+		right[ axis ]		   = right[ axis ] / length * light.targetRadius;
+		spot.origin[ axis ]	   = light.origin[ axis ];
+		spot.direction[ axis ] = light.direction[ axis ];
+		spot.target[ axis ]	   = light.targetVector[ axis ];
+		spot.right[ axis ]	   = right[ axis ];
+		spot.end[ axis ]	   = light.direction[ axis ] * light.nativeRadius;
+	}
+	spot.up[ 0 ]	 = right[ 1 ] * z - right[ 2 ] * y;
+	spot.up[ 1 ]	 = right[ 2 ] * x - right[ 0 ] * z;
+	spot.up[ 2 ]	 = right[ 0 ] * y - right[ 1 ] * x;
+	spot.targetDepth = light.targetDistance;
+	spot.farDepth	 = light.nativeRadius;
+	return spot;
+}
+
+static double ProjectorDot( const float a[ 3 ], const float b[ 3 ] ) {
+	return double( a[ 0 ] ) * b[ 0 ] + double( a[ 1 ] ) * b[ 1 ] + double( a[ 2 ] ) * b[ 2 ];
+}
+
+bool TrimProjectorDepth( const bspView_t &bsp, const bspModel_t &world, const lightRaySettings_t &settings,
+						 const bspSettings_t &limits, uint64_t &remainingWork, lightProjector_t &spot,
+						 projectorTrim_t &out, const worldTriangleTrace_t *triangles, int ignoredSurface ) {
+	out = projectorTrim_t( );
+	if ( !( settings.spacing > 0 && settings.spacing <= FLT_MAX && settings.referenceDepth > 0 &&
+			settings.referenceDepth <= FLT_MAX && spot.targetDepth > 0 && spot.nearDepth >= 0 ) ) {
+		return false;
+	}
+	const double rayStartDepth = fmax( 1, spot.nearDepth );
+	if ( spot.farDepth <= rayStartDepth ) {
+		return true;
+	}
+	const double expansion = fmax( rayStartDepth, settings.referenceDepth ) / spot.targetDepth;
+	const double width	   = sqrt( ProjectorDot( spot.right, spot.right ) ) * expansion * 2;
+	const double height	   = sqrt( ProjectorDot( spot.up, spot.up ) ) * expansion * 2;
+	const double columns   = fmax( 4, ceil( width / settings.spacing ) );
+	const double rows	   = fmax( 4, ceil( height / settings.spacing ) );
+	if ( columns > 127 || rows > 127 ) {
+		return false;
+	}
+	int				nx			= int( columns );
+	int				ny			= int( rows );
+	double			nearest		= spot.farDepth;
+	double			furthest	= 0;
+	int				commonPlane = -1;
+	bool			flat		= true;
+	projectorTrim_t result;
+	for ( int pass = 0; pass < 2; ++pass ) {
+		for ( int y = 0; y <= ny; ++y ) {
+			for ( int x = 0; x <= nx; ++x ) {
+				if ( pass == 1 && ( ( x | y ) & 1 ) == 0 ) {
+					continue;
+				}
+				const double u = ( 2.0 * x / nx - 1 ) / spot.targetDepth;
+				const double v = ( 2.0 * y / ny - 1 ) / spot.targetDepth;
+				double		 start[ 3 ];
+				double		 end[ 3 ];
+				for ( int axis = 0; axis < 3; ++axis ) {
+					const double ray = spot.direction[ axis ] + u * spot.right[ axis ] + v * spot.up[ axis ];
+					start[ axis ]	 = spot.origin[ axis ] + rayStartDepth * ray;
+					end[ axis ]		 = spot.origin[ axis ] + spot.farDepth * ray;
+				}
+				worldRay_t hit;
+				if ( !TraceWorldRay( bsp, world, start, end, limits, remainingWork, hit ) ) {
+					return false;
+				}
+				++result.rays;
+				worldTriangleHit_t triangle;
+				if ( !hit.startSolid && triangles != NULL &&
+					 !triangles->Trace( start, end, ignoredSurface, limits, remainingWork, triangle ) ) {
+					return false;
+				}
+				const bool triangleFirst =
+					triangle.surface >= 0 && ( hit.brush < 0 || triangle.fraction < hit.fraction );
+				const double fraction = triangleFirst ? triangle.fraction : hit.fraction;
+				if ( ( hit.brush < 0 && !triangleFirst ) || hit.startSolid ||
+					 fraction * ( spot.farDepth - rayStartDepth ) <= 0.01 ) {
+					out = result;
+					return true;
+				}
+				if ( triangleFirst ) {
+					// Mixed or triangle-backed samples use the conservative axial cap.
+					flat = false;
+				} else {
+					bspBrushSide_t side;
+					if ( !bsp.ReadBrushSide( hit.side, side ) ) {
+						return false;
+					}
+					if ( commonPlane < 0 ) {
+						commonPlane = side.plane;
+					}
+					flat = flat && commonPlane == side.plane;
+				}
+				const double depth = rayStartDepth + fraction * ( spot.farDepth - rayStartDepth );
+				nearest			   = fmin( nearest, depth );
+				furthest		   = fmax( furthest, depth );
+			}
+		}
+		if ( furthest - nearest <= fmax( 16, furthest * 0.2 ) ) {
+			break;
+		}
+		nx *= 2;
+		ny *= 2;
+	}
+	double		 cap	 = fmin( spot.farDepth, furthest + 8 );
+	double		 nearCap = spot.nearDepth;
+	const float *normal	 = spot.direction;
+	float		 receiverNormal[ 3 ];
+	if ( flat ) {
+		bspPlane_t plane;
+		if ( !bsp.ReadPlane( commonPlane, plane ) ) {
+			return false;
+		}
+		const double length = sqrt( ProjectorDot( plane.normal, plane.normal ) );
+		const double scale	= ( ProjectorDot( plane.normal, spot.direction ) < 0 ? -1 : 1 ) / length;
+		for ( int axis = 0; axis < 3; ++axis ) {
+			receiverNormal[ axis ] = float( plane.normal[ axis ] * scale );
+		}
+		const double axial = ProjectorDot( receiverNormal, spot.direction );
+		const double lateral =
+			( fabs( ProjectorDot( receiverNormal, spot.right ) ) + fabs( ProjectorDot( receiverNormal, spot.up ) ) ) /
+			spot.targetDepth;
+		const double planeNear = ( axial + lateral ) * spot.nearDepth;
+		const double planeFar  = scale * ( plane.distance - ProjectorDot( plane.normal, spot.origin ) ) + 8;
+		if ( axial - lateral > 0.01 && planeFar > planeNear + 0.01 && planeFar <= ( axial - lateral ) * spot.farDepth &&
+			 planeFar / axial <= cap ) {
+			normal		  = receiverNormal;
+			cap			  = planeFar;
+			nearCap		  = planeNear;
+			result.tilted = axial < 0.9999;
+		}
+	}
+	result.trimmed = normal != spot.direction || cap < spot.farDepth - 0.01;
+	if ( result.trimmed ) {
+		for ( int axis = 0; axis < 3; ++axis ) {
+			spot.start[ axis ] = float( normal[ axis ] * nearCap );
+			spot.end[ axis ]   = float( normal[ axis ] * cap );
+		}
+	}
+	out = result;
+	return true;
+}
+
+static bool ProjectorCorners( const lightProjector_t &spot, const double bounds[ 4 ], double corners[ 8 ][ 3 ] ) {
+	const double depth = ProjectorDot( spot.target, spot.direction );
+	float		 capNormal[ 3 ];
+	for ( int axis = 0; axis < 3; ++axis ) {
+		capNormal[ axis ] = spot.end[ axis ] - spot.start[ axis ];
+	}
+	const double nearPlane = ProjectorDot( capNormal, spot.start );
+	const double farPlane  = ProjectorDot( capNormal, spot.end );
+	if ( !( depth > 0 && nearPlane >= 0 && farPlane > nearPlane ) ) {
+		return false;
+	}
+	for ( int i = 0; i < 8; ++i ) {
+		double ray[ 3 ];
+		ProjectedLightRay( spot.target, spot.right, spot.up, depth, bounds[ i & 1 ], bounds[ 2 + ( ( i >> 1 ) & 1 ) ],
+						   ray );
+		double slope = 0;
+		for ( int axis = 0; axis < 3; ++axis ) {
+			slope += ray[ axis ] * capNormal[ axis ];
+		}
+		if ( !( slope > 0 ) ) {
+			return false;
+		}
+		const double distance = ( i < 4 ? nearPlane : farPlane ) / slope;
+		for ( int axis = 0; axis < 3; ++axis ) {
+			corners[ i ][ axis ] = spot.origin[ axis ] + distance * ray[ axis ];
+		}
+	}
+	return true;
+}
+
+struct projectorSideWall_t {
+	double normal[ 3 ];
+	double offset;
+};
+
+static double ProjectorSideDot( const double a[ 3 ], const double b[ 3 ] ) {
+	return a[ 0 ] * b[ 0 ] + a[ 1 ] * b[ 1 ] + a[ 2 ] * b[ 2 ];
+}
+
+static bool ProjectorInsideSideWalls( const double corners[ 8 ][ 3 ], const projectorSideWall_t walls[ 4 ],
+									  int wallCount ) {
+	for ( int wall = 0; wall < wallCount; ++wall ) {
+		for ( int corner = 0; corner < 8; ++corner ) {
+			if ( ProjectorSideDot( walls[ wall ].normal, corners[ corner ] ) > walls[ wall ].offset ) {
+				return false;
+			}
+		}
+	}
+	return true;
+}
+
+static bool TraceProjectorSideRay( const procAreaView_t &areas, const bspSettings_t &limits, uint64_t &remainingWork,
+								   const double anchor[ 3 ], const double target[ 3 ], int owner,
+								   const bspView_t *sourceBsp, const bspModel_t *sourceWorld,
+								   const worldTriangleTrace_t *triangles, int ignoredSurface, procAreaExit_t &exit ) {
+	procAreaDiagnostic_t diagnostic;
+	if ( !areas.FirstExit( anchor, target, owner, limits, remainingWork, exit, diagnostic ) ) {
+		// Preserve the existing conservative handling of ambiguous native rays.
+		return diagnostic.error == PROC_AREA_BAD_QUERY;
+	}
+	if ( sourceBsp != NULL ) {
+		worldRay_t hit;
+		if ( !TraceWorldRay( *sourceBsp, *sourceWorld, anchor, target, limits, remainingWork, hit ) ) {
+			return false;
+		}
+		if ( hit.startSolid ) {
+			return true;
+		}
+		if ( hit.brush >= 0 && hit.fraction < exit.fraction ) {
+			bspBrushSide_t side;
+			bspPlane_t	   plane;
+			if ( !sourceBsp->ReadBrushSide( hit.side, side ) || !sourceBsp->ReadPlane( side.plane, plane ) ) {
+				return false;
+			}
+			const double length = sqrt( ProjectorDot( plane.normal, plane.normal ) );
+			if ( !( length > 0 ) ) {
+				return false;
+			}
+			exit.hit	  = true;
+			exit.fraction = hit.fraction;
+			for ( int component = 0; component < 3; ++component ) {
+				exit.normal[ component ] = -plane.normal[ component ] / length;
+				exit.point[ component ] =
+					anchor[ component ] + hit.fraction * ( target[ component ] - anchor[ component ] );
+			}
+		}
+	}
+	if ( triangles != NULL ) {
+		worldTriangleHit_t hit;
+		if ( !triangles->Trace( anchor, target, ignoredSurface, limits, remainingWork, hit ) ) {
+			return false;
+		}
+		if ( hit.surface >= 0 && hit.fraction < exit.fraction ) {
+			exit.hit	  = true;
+			exit.fraction = hit.fraction;
+			for ( int component = 0; component < 3; ++component ) {
+				exit.normal[ component ] = hit.normal[ component ];
+				exit.point[ component ] =
+					anchor[ component ] + hit.fraction * ( target[ component ] - anchor[ component ] );
+			}
+		}
+	}
+	return true;
+}
+
+static bool SampleProjectorSideWalls( const procAreaView_t &areas, const bspSettings_t &limits, uint64_t &remainingWork,
+									  const lightProjector_t &spot, const double anchor[ 3 ], int owner,
+									  const double corners[ 8 ][ 3 ], projectorSideWall_t walls[ 4 ], int &wallCount,
+									  const bspView_t *sourceBsp, const bspModel_t *sourceWorld,
+									  const worldTriangleTrace_t *triangles, int ignoredSurface ) {
+	const float *vectors[ 3 ] = { spot.right, spot.up, spot.direction };
+	double		 basis[ 3 ][ 3 ];
+	for ( int axis = 0; axis < 3; ++axis ) {
+		const double length = sqrt( ProjectorDot( vectors[ axis ], vectors[ axis ] ) );
+		if ( !( length > 0 ) ) {
+			return true;
+		}
+		for ( int component = 0; component < 3; ++component ) {
+			basis[ axis ][ component ] = vectors[ axis ][ component ] / length;
+		}
+	}
+	const int segments = 4;
+	for ( int side = 0; side < 4; ++side ) {
+		const int	 axis = side / 2;
+		const int	 base = ( side & 1 ) << axis;
+		const int	 step = 1 << ( 1 - axis );
+		const double sign = side & 1 ? 1 : -1;
+		double		 firstNormal[ 3 ];
+		double		 firstOffset = 0;
+		double		 flatOffset	 = DBL_MAX;
+		double		 nearest	 = DBL_MAX;
+		bool		 flat		 = true;
+		int			 hits		 = 0;
+		for ( int row = 0; row <= segments; ++row ) {
+			const double v = double( row ) / segments;
+			for ( int col = 0; col <= segments; ++col ) {
+				const double u = double( col ) / segments;
+				double		 target[ 3 ];
+				for ( int component = 0; component < 3; ++component ) {
+					const double nearEdge =
+						corners[ base ][ component ] * ( 1 - u ) + corners[ base + step ][ component ] * u;
+					const double farEdge =
+						corners[ base + 4 ][ component ] * ( 1 - u ) + corners[ base + step + 4 ][ component ] * u;
+					target[ component ] = nearEdge * ( 1 - v ) + farEdge * v;
+				}
+				procAreaExit_t exit;
+				if ( !TraceProjectorSideRay( areas, limits, remainingWork, anchor, target, owner, sourceBsp,
+											 sourceWorld, triangles, ignoredSurface, exit ) ) {
+					return false;
+				}
+				if ( !exit.hit ) {
+					continue;
+				}
+				const double facing = sign * ProjectorSideDot( exit.normal, basis[ axis ] );
+				// End caps and adjacent walls do not support this side.
+				if ( facing < 0.5 || facing + 1e-5 < fabs( ProjectorSideDot( exit.normal, basis[ 1 - axis ] ) ) ||
+					 facing + 1e-5 < fabs( ProjectorSideDot( exit.normal, basis[ 2 ] ) ) ) {
+					continue;
+				}
+				const double offset = ProjectorSideDot( exit.normal, exit.point );
+				if ( hits == 0 ) {
+					memcpy( firstNormal, exit.normal, sizeof( firstNormal ) );
+					firstOffset = offset;
+				}
+				flat &= ProjectorSideDot( exit.normal, firstNormal ) >= 0.9999 &&
+						fabs( ProjectorSideDot( firstNormal, exit.point ) - firstOffset ) <= 0.01;
+				flatOffset = fmin( flatOffset, ProjectorSideDot( firstNormal, exit.point ) );
+				nearest	   = fmin( nearest, sign * ProjectorSideDot( basis[ axis ], exit.point ) );
+				++hits;
+			}
+		}
+		if ( hits == 0 ) {
+			continue;
+		}
+		projectorSideWall_t &wall = walls[ wallCount ];
+		for ( int component = 0; component < 3; ++component ) {
+			wall.normal[ component ] = flat ? firstNormal[ component ] : sign * basis[ axis ][ component ];
+		}
+		wall.offset = ( flat ? flatOffset : nearest ) - 0.02;
+		if ( ProjectorSideDot( wall.normal, anchor ) < wall.offset ) {
+			++wallCount;
+		}
+	}
+	return true;
+}
+
+bool FitProjectorAreaSides( const procAreaView_t &areas, const bspSettings_t &limits, uint64_t &remainingWork,
+							lightProjector_t &spot, bool &trimmed, const bspView_t *sourceBsp,
+							const bspModel_t *sourceWorld, const worldTriangleTrace_t *triangles, int ignoredSurface ) {
+	trimmed = false;
+	if ( areas.AreaCount( ) == 0 ) {
+		return true;
+	}
+	if ( ( sourceBsp == NULL ) != ( sourceWorld == NULL ) ) {
+		return false;
+	}
+	const double full[ 4 ]	 = { -1, 1, -1, 1 };
+	const double center[ 4 ] = { 0, 0, 0, 0 };
+	double		 corners[ 8 ][ 3 ];
+	if ( !ProjectorCorners( spot, center, corners ) ) {
+		return true;
+	}
+	double endpoints[ 2 ][ 3 ];
+	for ( int axis = 0; axis < 3; ++axis ) {
+		endpoints[ 0 ][ axis ] = corners[ 0 ][ axis ];
+		endpoints[ 1 ][ axis ] = corners[ 4 ][ axis ];
+	}
+	double		 anchor[ 3 ];
+	int			 owner			= procAreaView_t::SOLID;
+	double		 anchorFraction = 0;
+	const double fractions[]	= { 0.125, 0.25, 0.5, 0.75, 0.875 };
+	for ( int i = 0; i < 5 && owner < 0; ++i ) {
+		anchorFraction = fractions[ i ];
+		for ( int axis = 0; axis < 3; ++axis ) {
+			anchor[ axis ] =
+				endpoints[ 0 ][ axis ] + anchorFraction * ( endpoints[ 1 ][ axis ] - endpoints[ 0 ][ axis ] );
+		}
+		owner = areas.AreaAt( anchor );
+		if ( owner >= 0 && sourceBsp != NULL ) {
+			worldRay_t hit;
+			if ( !TraceWorldRay( *sourceBsp, *sourceWorld, anchor, anchor, limits, remainingWork, hit ) ) {
+				return false;
+			}
+			if ( hit.startSolid ) {
+				owner = procAreaView_t::SOLID;
+			}
+		}
+	}
+	if ( owner < 0 || !ProjectorCorners( spot, full, corners ) ) {
+		return true;
+	}
+	procAreaContainment_t volume;
+	procAreaDiagnostic_t  diagnostic;
+	if ( !areas.ContainsFrustum( corners, owner, limits, remainingWork, volume, diagnostic ) ) {
+		return diagnostic.error == PROC_AREA_BAD_QUERY;
+	}
+	const bool originalContained = volume.contained;
+	if ( originalContained && sourceBsp == NULL && triangles == NULL ) {
+		return true;
+	}
+
+	// Start with a narrow central volume. Only shorten the caps if it
+	// crosses a native boundary even with this small aperture.
+	lightProjector_t fitted		 = spot;
+	double bounds[ 4 ] = { -0.05, 0.05, -0.05, 0.05 };
+	if ( !ProjectorCorners( spot, bounds, corners ) ) {
+		return true;
+	}
+	if ( !areas.ContainsFrustum( corners, owner, limits, remainingWork, volume, diagnostic ) ) {
+		return diagnostic.error == PROC_AREA_BAD_QUERY;
+	}
+	if ( !volume.contained ) {
+		double capFraction[ 2 ]	 = { 0, 1 };
+		double axisLengthSquared = 0;
+		for ( int axis = 0; axis < 3; ++axis ) {
+			const double span = endpoints[ 1 ][ axis ] - endpoints[ 0 ][ axis ];
+			axisLengthSquared += span * span;
+		}
+		const double axisLength = sqrt( axisLengthSquared );
+		if ( !( axisLength > 0.04 ) ) {
+			return true;
+		}
+		for ( int cap = 0; cap < 2; ++cap ) {
+			procAreaExit_t exit;
+			if ( !areas.FirstExit( anchor, endpoints[ cap ], owner, limits, remainingWork, exit, diagnostic ) ) {
+				return diagnostic.error == PROC_AREA_BAD_QUERY;
+			}
+			if ( exit.hit ) {
+				const double span	= cap - anchorFraction;
+				const double margin = fmin( fabs( span ) * exit.fraction, 0.02 / axisLength );
+				capFraction[ cap ]	= anchorFraction + span * exit.fraction + ( cap == 0 ? margin : -margin );
+			}
+		}
+		if ( ( capFraction[ 1 ] - capFraction[ 0 ] ) * axisLength < 0.04 ) {
+			return true;
+		}
+		fitted.nearDepth = 0;
+		fitted.farDepth	 = 0;
+		for ( int axis = 0; axis < 3; ++axis ) {
+			const double span	 = double( spot.end[ axis ] ) - spot.start[ axis ];
+			fitted.start[ axis ] = float( spot.start[ axis ] + capFraction[ 0 ] * span );
+			fitted.end[ axis ]	 = float( spot.start[ axis ] + capFraction[ 1 ] * span );
+			const double raySpan = endpoints[ 1 ][ axis ] - endpoints[ 0 ][ axis ];
+			fitted.nearDepth += float( ( endpoints[ 0 ][ axis ] - spot.origin[ axis ] + capFraction[ 0 ] * raySpan ) *
+									   spot.direction[ axis ] );
+			fitted.farDepth += float( ( endpoints[ 0 ][ axis ] - spot.origin[ axis ] + capFraction[ 1 ] * raySpan ) *
+									  spot.direction[ axis ] );
+		}
+		if ( !ProjectorCorners( fitted, bounds, corners ) ) {
+			return true;
+		}
+		if ( !areas.ContainsFrustum( corners, owner, limits, remainingWork, volume, diagnostic ) ) {
+			return diagnostic.error == PROC_AREA_BAD_QUERY;
+		}
+		if ( !volume.contained ) {
+			return true;
+		}
+	}
+	projectorSideWall_t walls[ 4 ];
+	int					wallCount = 0;
+	if ( !ProjectorCorners( fitted, full, corners ) ) {
+		return true;
+	}
+	if ( !SampleProjectorSideWalls( areas, limits, remainingWork, fitted, anchor, owner, corners, walls, wallCount,
+									sourceBsp, sourceWorld, triangles, ignoredSurface ) ) {
+		return false;
+	}
+	if ( originalContained && ProjectorInsideSideWalls( corners, walls, wallCount ) ) {
+		return true;
+	}
+	if ( !ProjectorCorners( fitted, bounds, corners ) ) {
+		return true;
+	}
+	if ( !ProjectorInsideSideWalls( corners, walls, wallCount ) ) {
+		// A transverse support that leaves no central beam cannot seed this fit.
+		wallCount = 0;
+		if ( originalContained ) {
+			return true;
+		}
+	}
+	for ( int side = 0; side < 4; ++side ) {
+		double outside = full[ side ];
+		for ( int iteration = 0; iteration < 8; ++iteration ) {
+			const double inside = bounds[ side ];
+			bounds[ side ]		= iteration == 0 ? outside : ( inside + outside ) * 0.5;
+			if ( !ProjectorCorners( fitted, bounds, corners ) ) {
+				return true;
+			}
+			if ( !ProjectorInsideSideWalls( corners, walls, wallCount ) ) {
+				volume.contained = false;
+			} else if ( !areas.ContainsFrustum( corners, owner, limits, remainingWork, volume, diagnostic ) ) {
+				if ( diagnostic.error != PROC_AREA_BAD_QUERY ) {
+					return false;
+				}
+				volume.contained = false;
+			}
+			if ( volume.contained && iteration == 0 ) {
+				break;
+			}
+			if ( !volume.contained ) {
+				outside		   = bounds[ side ];
+				bounds[ side ] = inside;
+			}
+		}
+	}
+
+	lightProjector_t candidate	 = fitted;
+	const double	 centerRight = ( bounds[ 0 ] + bounds[ 1 ] ) * 0.5;
+	const double	 centerUp	 = ( bounds[ 2 ] + bounds[ 3 ] ) * 0.5;
+	for ( int axis = 0; axis < 3; ++axis ) {
+		candidate.target[ axis ] =
+			float( spot.target[ axis ] + centerRight * spot.right[ axis ] + centerUp * spot.up[ axis ] );
+		candidate.right[ axis ] = float( spot.right[ axis ] * ( bounds[ 1 ] - bounds[ 0 ] ) * 0.5 );
+		candidate.up[ axis ]	= float( spot.up[ axis ] * ( bounds[ 3 ] - bounds[ 2 ] ) * 0.5 );
+	}
+	// Check the actual float values written to the map after encoding the
+	// asymmetric cone as a shifted target and scaled right/up vectors.
+	if ( !ProjectorCorners( candidate, full, corners ) || !ProjectorInsideSideWalls( corners, walls, wallCount ) ) {
+		return true;
+	}
+	if ( !areas.ContainsFrustum( corners, owner, limits, remainingWork, volume, diagnostic ) ) {
+		return diagnostic.error == PROC_AREA_BAD_QUERY;
+	}
+	if ( volume.contained ) {
+		spot	= candidate;
+		trimmed = true;
+	}
+	return true;
+}
+
+bool PlaceBoundSurfaceLight( mapSurfaceLight_t &light, int moverEntity, const float origin[ 3 ] ) {
+	if ( light.boundMoverEntity >= 0 || moverEntity <= 0 || origin == NULL ) {
+		return false;
+	}
+	mapSurfaceLight_t placed = light;
+	for ( int axis = 0; axis < 3; ++axis ) {
+		placed.origin[ axis ] += origin[ axis ];
+		placed.projector.origin[ axis ] += origin[ axis ];
+		if ( !bspView_t::FloatIsFinite( placed.origin[ axis ] ) ||
+			 !bspView_t::FloatIsFinite( placed.projector.origin[ axis ] ) ) {
+			return false;
+		}
+	}
+	placed.boundMoverEntity = moverEntity;
+	light					= placed;
+	return true;
+}
+
+int PointTrimSegments( const lightRaySettings_t &settings ) {
+	if ( !( settings.spacing > 0 && settings.spacing <= FLT_MAX && settings.referenceDepth > 0 &&
+			settings.referenceDepth <= FLT_MAX ) ) {
+		return 0;
+	}
+	const double segments = ceil( 2 * settings.referenceDepth / settings.spacing );
+	return segments <= 51 ? ( segments >= 1 ? int( segments ) : 1 ) : 0;
+}
+
+bool TrimPointLight( const bspView_t &bsp, const bspModel_t &world, const retainedLight_t &light,
+					 const lightRaySettings_t &settings, const bspSettings_t &limits, uint64_t &remainingWork,
+					 pointLightBounds_t &out, const worldTriangleTrace_t *triangles ) {
+	out				   = pointLightBounds_t( );
+	const int segments = PointTrimSegments( settings );
+	if ( segments == 0 || !( light.nativeRadius > 0 && light.nativeRadius <= 4096 ) ) {
+		return false;
+	}
+	if ( light.protectedSource || light.targetEntity >= 0 || light.zeroContribution ) {
+		return true;
+	}
+	const double	   start[ 3 ]	= { light.origin[ 0 ], light.origin[ 1 ], light.origin[ 2 ] };
+	const double	   original		= light.nativeRadius;
+	double			   minimum[ 3 ] = { };
+	double			   maximum[ 3 ] = { };
+	pointLightBounds_t result;
+	for ( int face = 0; face < 6; ++face ) {
+		const int	 axis	  = face / 2;
+		const int	 u		  = ( axis + 1 ) % 3;
+		const int	 v		  = ( axis + 2 ) % 3;
+		const double sign	  = ( face & 1 ) != 0 ? 1 : -1;
+		int			 hits	  = 0;
+		int			 misses	  = 0;
+		double		 nearest  = original;
+		double		 furthest = 0;
+		int			 count	  = segments;
+		for ( int pass = 0; pass < 2; ++pass ) {
+			for ( int y = 0; y <= count; ++y ) {
+				for ( int x = 0; x <= count; ++x ) {
+					if ( pass == 1 && ( ( x | y ) & 1 ) == 0 ) {
+						continue;
+					}
+					double delta[ 3 ];
+					delta[ axis ]		  = sign * original;
+					delta[ u ]			  = ( 2.0 * x / count - 1 ) * original;
+					delta[ v ]			  = ( 2.0 * y / count - 1 ) * original;
+					const double end[ 3 ] = { start[ 0 ] + delta[ 0 ], start[ 1 ] + delta[ 1 ],
+											  start[ 2 ] + delta[ 2 ] };
+					worldRay_t	 hit;
+					if ( !TraceWorldRay( bsp, world, start, end, limits, remainingWork, hit ) ) {
+						return false;
+					}
+					++result.rays;
+					if ( hit.startSolid || hit.fraction <= 0.01 / original ) {
+						out.rays = result.rays;
+						return true;
+					}
+					worldTriangleHit_t triangle;
+					if ( triangles != NULL && !triangles->Trace( start, end, -1, limits, remainingWork, triangle ) ) {
+						return false;
+					}
+					const bool	 triangleFirst = triangle.surface >= 0 && triangle.fraction < hit.fraction;
+					const double fraction	   = triangleFirst ? triangle.fraction : hit.fraction;
+					if ( fraction <= 0.01 / original ) {
+						out.rays = result.rays;
+						return true;
+					}
+					if ( hit.brush < 0 && !triangleFirst ) {
+						result.escapedFaces |= 1 << face;
+						++misses;
+					} else {
+						const double depth = fraction * original;
+						nearest			   = depth < nearest ? depth : nearest;
+						furthest		   = depth > furthest ? depth : furthest;
+						++hits;
+					}
+					for ( int component = 0; component < 3; ++component ) {
+						const double distance = delta[ component ] * fraction;
+						minimum[ component ]  = distance < minimum[ component ] ? distance : minimum[ component ];
+						maximum[ component ]  = distance > maximum[ component ] ? distance : maximum[ component ];
+					}
+				}
+			}
+			if ( hits == 0 || ( misses == 0 && furthest - nearest <= fmax( 16, furthest * 0.2 ) ) ) {
+				break;
+			}
+			count *= 2;
+		}
+	}
+	for ( int axis = 0; axis < 3; ++axis ) {
+		const double lo =
+			( result.escapedFaces & ( 1 << ( axis * 2 ) ) ) != 0 ? -original : fmax( -original, minimum[ axis ] - 8 );
+		const double hi =
+			( result.escapedFaces & ( 2 << ( axis * 2 ) ) ) != 0 ? original : fmin( original, maximum[ axis ] + 8 );
+		result.radius[ axis ] = float( ( hi - lo ) * 0.5 );
+		result.origin[ axis ] = float( start[ axis ] + ( hi + lo ) * 0.5 );
+		result.center[ axis ] = light.origin[ axis ] - result.origin[ axis ];
+		result.trimmed		  = result.trimmed || lo > -original + 0.01 || hi < original - 0.01;
+	}
+	out = result;
+	return true;
+}
+
+bool retainedLightSet_t::Fail( lightError_t error ) {
+	diagnostic.error = error;
+	valid			 = false;
+	lights.Clear( );
+	return false;
+}
+
+bool retainedLightSet_t::Step( uint64_t references ) {
+	if ( settings.limits.cancelled != NULL && settings.limits.cancelled( settings.limits.context ) ) {
+		return Fail( LIGHT_CANCELLED );
+	}
+	if ( references > settings.limits.maximumReferences - diagnostic.references ) {
+		return Fail( LIGHT_WORK_LIMIT );
+	}
+	diagnostic.references += references;
+	return true;
+}
+
+bool retainedLightSet_t::Decode( const entityView_t &source, int entity, retainedLight_t &light ) {
+	diagnostic.sourceEntity = entity;
+	diagnostic.targetEntity = -1;
+	if ( !Step( uint64_t( source.Entity( entity )->pairCount ) * 16 + 1 ) ) {
+		return false;
+	}
+	light.sourceEntity = entity;
+	bool found;
+	int	 flags = 0;
+	if ( !source.Vector( entity, "origin", light.origin, found ) || !found ||
+		 !source.Vector( entity, "_color", light.sourceColor, found ) ||
+		 !Scalar( source, entity, "light", light.intensity ) || !Scalar( source, entity, "scale", light.scale ) ||
+		 !Integer( source, entity, "spawnflags", 2147483647, flags ) ) {
+		return Fail( LIGHT_BAD_NUMBER );
+	}
+	if ( light.scale < 0 ) {
+		return Fail( LIGHT_BAD_NUMBER );
+	}
+	if ( !Integer( source, entity, "style", 253, light.style ) ) {
+		return Fail( LIGHT_BAD_STYLE );
+	}
+	light.spawnFlags  = unsigned( flags );
+	light.startOff	  = ( flags & 4 ) != 0;
+	light.subtractive = light.intensity < 0;
+	double radius	  = sqrt( fabs( double( light.intensity ) ) ) * 32.0;
+	if ( radius < 64 ) {
+		radius = 64;
+	} else if ( radius > 4096 ) {
+		radius = 4096;
+	}
+	light.nativeRadius		= float( radius );
+	const double brightness = double( light.intensity ) * double( light.scale ) / 300.0;
+	light.zeroContribution	= true;
+	for ( int channel = 0; channel < 3; ++channel ) {
+		if ( light.sourceColor[ channel ] < 0 ) {
+			return Fail( LIGHT_BAD_NUMBER );
+		}
+		if ( light.style != 0 ) {
+			if ( !Step( uint64_t( source.Entity( 0 )->pairCount ) + 1 ) ) {
+				return false;
+			}
+			char key[ 32 ];
+			idStr::snPrintf( key, sizeof( key ), "ls_%d%c", light.style, "rgb"[ channel ] );
+			const entityString_t *pattern = source.Find( 0, key );
+			if ( pattern != NULL ) {
+				if ( !Step( uint64_t( pattern->length ) + 1 ) ) {
+					return false;
+				}
+				const char *text = source.StringData( *pattern );
+				if ( pattern->length < 1 ) {
+					return Fail( LIGHT_BAD_STYLE );
+				}
+				for ( int i = 0; i < pattern->length; ++i ) {
+					if ( text[ i ] < 'a' || text[ i ] > 'z' ) {
+						return Fail( LIGHT_BAD_STYLE );
+					}
+				}
+				light.styleColor[ channel ] = float( text[ 0 ] - 'a' ) / 12.0f;
+			}
+		}
+		const double color =
+			brightness * double( light.sourceColor[ channel ] ) * double( light.styleColor[ channel ] );
+		if ( color > FLT_MAX || color < -FLT_MAX ) {
+			return Fail( LIGHT_BAD_NUMBER );
+		}
+		light.timeZeroColor[ channel ] = float( color );
+		light.zeroContribution		   = light.zeroContribution && color == 0;
+	}
+	light.protectedSource = light.style != 0 || light.startOff || light.subtractive;
+	for ( int i = 0; i < source.Entity( entity )->pairCount; ++i ) {
+		const entityPair_t *pair = source.Pair( entity, i );
+		if ( !Step( uint64_t( pair->key.length ) + 1 ) ) {
+			return false;
+		}
+		if ( pair->value.length == 0 ) {
+			continue;
+		}
+		const char *key	   = source.StringData( pair->key );
+		const int	length = pair->key.length;
+		bool		script = length >= 6;
+		for ( int character = 0; character < 6 && script; ++character ) {
+			const unsigned char value = static_cast<unsigned char>( key[ length - 6 + character ] );
+			script = ( value >= 'A' && value <= 'Z' ? value + 'a' - 'A' : value ) == "script"[ character ];
+		}
+		light.protectedSource = light.protectedSource || script || source.Equal( pair->key, "targetname" ) ||
+								source.Equal( pair->key, "script_targetname" );
+	}
+	const entityString_t *target = source.Find( entity, "target" );
+	if ( target != NULL && target->length != 0 ) {
+		for ( int candidate = 0; candidate < source.Count( ); ++candidate ) {
+			if ( !Step( uint64_t( source.Entity( candidate )->pairCount ) + uint64_t( target->length ) + 1 ) ) {
+				return false;
+			}
+			const entityString_t *name = source.Find( candidate, "targetname" );
+			if ( name != NULL && SameValue( source, *target, *name ) ) {
+				if ( light.targetEntity != -1 ) {
+					return Fail( LIGHT_AMBIGUOUS_TARGET );
+				}
+				light.targetEntity		= candidate;
+				diagnostic.targetEntity = candidate;
+			}
+		}
+		if ( light.targetEntity == -1 ) {
+			return Fail( LIGHT_MISSING_TARGET );
+		}
+		float point[ 3 ];
+		if ( !Step( uint64_t( source.Entity( light.targetEntity )->pairCount ) + 1 ) ||
+			 !source.Vector( light.targetEntity, "origin", point, found ) || !found ||
+			 !Scalar( source, entity, "radius", light.targetRadius ) || light.targetRadius <= 0 ) {
+			return diagnostic.error != LIGHT_OK ? false : Fail( LIGHT_BAD_NUMBER );
+		}
+		double distanceSquared = 0;
+		for ( int axis = 0; axis < 3; ++axis ) {
+			const double delta = double( point[ axis ] ) - double( light.origin[ axis ] );
+			if ( delta > FLT_MAX || delta < -FLT_MAX ) {
+				return Fail( LIGHT_BAD_NUMBER );
+			}
+			light.targetVector[ axis ] = float( delta );
+			distanceSquared += delta * delta;
+		}
+		const double distance = sqrt( distanceSquared );
+		if ( distance < 0.01 || distance > FLT_MAX ) {
+			return Fail( LIGHT_DEGENERATE_TARGET );
+		}
+		light.targetDistance = float( distance );
+		for ( int axis = 0; axis < 3; ++axis ) {
+			light.direction[ axis ] = float( double( light.targetVector[ axis ] ) / distance );
+		}
+	}
+	return true;
+}
+
+bool retainedLightSet_t::Open( const entityView_t &source, uint64_t sourceBytes, const lightSettings_t &options ) {
+	lights.Clear( );
+	valid	   = false;
+	settings   = options;
+	diagnostic = lightDiagnostic_t( );
+	if ( !source.IsValid( ) || sourceBytes > 512u * 1024u * 1024u || settings.maximumLights < 0 ||
+		 settings.maximumLights > 65536 ) {
+		return Fail( LIGHT_BAD_SOURCE );
+	}
+	// The caller's borrowed input and entity index coexist with the output.
+	if ( sourceBytes > settings.limits.memoryLimit ||
+		 source.MemoryBytes( ) > settings.limits.memoryLimit - sourceBytes ) {
+		return Fail( LIGHT_MEMORY_LIMIT );
+	}
+	const uint64_t base	 = sourceBytes + source.MemoryBytes( ) + sizeof( retainedLightSet_t ) + 4096;
+	int			   count = 0;
+	for ( int entity = 0; entity < source.Count( ); ++entity ) {
+		diagnostic.sourceEntity = entity;
+		if ( !Step( uint64_t( source.Entity( entity )->pairCount ) + 1 ) ) {
+			return false;
+		}
+		const entityString_t *classname = source.Find( entity, "classname" );
+		if ( classname != NULL && source.Equal( *classname, "light" ) ) {
+			if ( count == settings.maximumLights ) {
+				return Fail( LIGHT_COUNT_LIMIT );
+			}
+			++count;
+		}
+	}
+	diagnostic.requiredBytes = base + uint64_t( count + 16 ) * sizeof( retainedLight_t );
+	if ( diagnostic.requiredBytes > settings.limits.memoryLimit ) {
+		return Fail( LIGHT_MEMORY_LIMIT );
+	}
+	lights.SetNum( count );
+	int written = 0;
+	for ( int entity = 0; entity < source.Count( ); ++entity ) {
+		diagnostic.sourceEntity = entity;
+		if ( !Step( uint64_t( source.Entity( entity )->pairCount ) + 1 ) ) {
+			return false;
+		}
+		const entityString_t *classname = source.Find( entity, "classname" );
+		if ( classname != NULL && source.Equal( *classname, "light" ) ) {
+			// Decode a local record because a failed Step clears owned storage.
+			retainedLight_t light;
+			if ( !Decode( source, entity, light ) ) {
+				return false;
+			}
+			lights[ written++ ] = light;
+		}
+	}
+	valid = true;
+	return true;
+}
+
+bool retainedLightSet_t::IsValid( ) const {
+	return valid;
+}
+
+int retainedLightSet_t::Count( ) const {
+	return valid ? lights.Num( ) : 0;
+}
+
+const retainedLight_t *retainedLightSet_t::Light( int index ) const {
+	return valid && index >= 0 && index < lights.Num( ) ? &lights[ index ] : NULL;
+}
+
+const lightDiagnostic_t &retainedLightSet_t::Diagnostic( ) const {
+	return diagnostic;
+}
+
+namespace {
+struct lightOverlap_t {
+	int	   index;
+	int	   entity;
+	double volume;
+	double minimum[ 3 ];
+	double maximum[ 3 ];
+	double corners[ 8 ][ 3 ];
+	bool   projected;
+};
+
+static int CompareLightVolumes( const lightOverlap_t *a, const lightOverlap_t *b ) {
+	if ( a->volume != b->volume ) {
+		return a->volume > b->volume ? -1 : 1;
+	}
+	return a->entity - b->entity;
+}
+} // namespace
+
+bool GroupAuthoredLights( const retainedLightSet_t &lights, const idList<lightProjector_t> &projectors,
+						  idList<pointLightBounds_t> &bounds, const bspSettings_t &limits, uint64_t &work ) {
+	const int	   count   = lights.Count( );
+	const uint64_t storage = uint64_t( count + 16 ) *
+							 ( sizeof( lightOverlap_t ) + sizeof( pointLightBounds_t ) + sizeof( lightProjector_t ) );
+	if ( !lights.IsValid( ) || count != bounds.Num( ) || count != projectors.Num( ) || count > 4096 ||
+		 storage >= limits.memoryLimit ) {
+		return false;
+	}
+	bspSettings_t hullLimits = limits;
+	hullLimits.memoryLimit -= size_t( storage );
+	idList<lightOverlap_t> sorted;
+	sorted.Resize( count );
+	for ( int i = 0; i < count; ++i ) {
+		const retainedLight_t	 &light = *lights.Light( i );
+		const pointLightBounds_t &box	= bounds[ i ];
+		if ( light.protectedSource || light.zeroContribution || light.subtractive ) {
+			continue;
+		}
+		lightOverlap_t shape;
+		shape.index	 = i;
+		shape.entity = light.sourceEntity;
+		shape.volume = 1;
+		shape.projected = light.targetEntity >= 0;
+		if ( shape.projected ) {
+			const double footprint[ 4 ] = { -1, 1, -1, 1 };
+			if ( !ProjectorCorners( projectors[ i ], footprint, shape.corners ) ||
+				 !ConvexFrustumVolume( shape.corners, NULL, hullLimits, work, shape.volume ) ||
+				 !( shape.volume > 0 ) ) {
+				return false;
+			}
+		}
+		for ( int axis = 0; axis < 3; ++axis ) {
+			if ( shape.projected ) {
+				shape.minimum[ axis ] = shape.corners[ 0 ][ axis ];
+				shape.maximum[ axis ] = shape.corners[ 0 ][ axis ];
+				for ( int j = 1; j < 8; ++j ) {
+					shape.minimum[ axis ] = fmin( shape.minimum[ axis ], shape.corners[ j ][ axis ] );
+					shape.maximum[ axis ] = fmax( shape.maximum[ axis ], shape.corners[ j ][ axis ] );
+				}
+				continue;
+			}
+			const double origin	  = box.trimmed ? box.origin[ axis ] : light.origin[ axis ];
+			const double radius	  = box.trimmed ? box.radius[ axis ] : light.nativeRadius;
+			shape.minimum[ axis ] = origin - radius;
+			shape.maximum[ axis ] = origin + radius;
+			shape.volume *= 2 * radius;
+			for ( int corner = 0; corner < 8; ++corner ) {
+				shape.corners[ corner ][ axis ] =
+					( corner & ( 1 << axis ) ) != 0 ? shape.maximum[ axis ] : shape.minimum[ axis ];
+			}
+		}
+		sorted.Append( shape );
+	}
+	const uint64_t comparisons = uint64_t( sorted.Num( ) ) * uint64_t( sorted.Num( ) );
+	if ( comparisons > work ) {
+		return false;
+	}
+	work -= comparisons;
+	sorted.Sort( CompareLightVolumes );
+	for ( int i = 0; i < sorted.Num( ); ++i ) {
+		if ( limits.cancelled != NULL && limits.cancelled( limits.context ) ) {
+			return false;
+		}
+		const lightOverlap_t &parent = sorted[ i ];
+		if ( bounds[ parent.index ].parentEntity >= 0 ) {
+			continue;
+		}
+		for ( int j = i + 1; j < sorted.Num( ); ++j ) {
+			const lightOverlap_t &child = sorted[ j ];
+			pointLightBounds_t	 &link	= bounds[ child.index ];
+			if ( link.parentEntity >= 0 ) {
+				continue;
+			}
+			double shared = 1;
+			for ( int axis = 0; axis < 3; ++axis ) {
+				const double width = fmin( parent.maximum[ axis ], child.maximum[ axis ] ) -
+									 fmax( parent.minimum[ axis ], child.minimum[ axis ] );
+				shared *= fmax( 0, width );
+			}
+			if ( shared > 0 && ( parent.projected || child.projected ) &&
+				 !ConvexFrustumVolume( child.corners, parent.corners, hullLimits, work, shared ) ) {
+				return false;
+			}
+			shared = fmin( shared, fmin( parent.volume, child.volume ) );
+			if ( shared > fmax( 0.000001, parent.volume * 0.0000000001 ) ) {
+				link.parentEntity  = parent.entity;
+				link.parentOverlap = float( shared / parent.volume );
+			}
+		}
+	}
+	return true;
+}
+} // namespace q3converter

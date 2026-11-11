@@ -257,6 +257,13 @@ This prints both front and back end counters, so it should
 only be called when the back end thread is idle.
 =====================
 */
+static renderDebugHudStats_t debugHudStats;
+static int					 debugHudLastFrameMsec = 0;
+
+void idRenderSystemLocal::GetDebugHudStats( renderDebugHudStats_t &stats ) const {
+	stats = debugHudStats;
+}
+
 static void R_PerformanceCounters( void ) {
 	if ( r_showDynamic.GetBool() ) {
 		common->Printf( "callback:%i md5:%i dfrmVerts:%i dfrmTris:%i tangTris:%i guis:%i decals:%i\n",
@@ -695,6 +702,10 @@ void idRenderSystemLocal::SetSpecialEffectParm( ESpecialEffectType Which, int Pa
 	}
 
 	specialEffectParms[ Which ][ Parm ] = Value;
+}
+
+void idRenderSystemLocal::SetLightGridBakeFilter( renderLightGridBakeFilter_t filter ) {
+	R_SetLightGridBakeFilter( filter );
 }
 
 void idRenderSystemLocal::SetPortalSkyCaptureViewCallback( renderPortalSkyCaptureViewCallback_t callback ) {
@@ -1392,6 +1403,7 @@ BeginFrame
 */
 void idRenderSystemLocal::BeginFrame( int windowWidth, int windowHeight ) {
 	setBufferCommand_t	*cmd;
+	r_viewLightCount.SetInteger( 0 );
 
 	if ( !glConfig.isInitialized ) {
 		return;
@@ -1647,6 +1659,33 @@ void idRenderSystemLocal::EndFrame( int *frontEndMsec, int *backEndMsec ) {
 		backEnd.pc.c_indexes );
 
 	// print any other statistics and clear all of them
+	R_RecordLightSweepFrame( );
+	if ( cvarSystem->GetCVarInteger( "g_showDebugHud" ) > 0 ) {
+		const int completedMsec = Sys_Milliseconds( );
+		debugHudStats.totalMsec = 0;
+		if ( debugHudLastFrameMsec != 0 && debugHudStats.frame == frameCount - 1 ) {
+			debugHudStats.totalMsec = Max( 0, completedMsec - debugHudLastFrameMsec );
+		}
+		debugHudStats.frame			  = frameCount;
+		debugHudLastFrameMsec		  = completedMsec;
+		debugHudStats.frontendMsec	  = pc.frontEndMsec;
+		debugHudStats.backendMsec	  = backEnd.pc.msec;
+		debugHudStats.views			  = pc.c_numViews;
+		debugHudStats.draws			  = backEnd.pc.c_drawElements + backEnd.pc.c_shadowElements;
+		debugHudStats.vertices		  = backEnd.pc.c_drawVertexes + backEnd.pc.c_shadowVertexes;
+		debugHudStats.triangles		  = ( backEnd.pc.c_drawIndexes + backEnd.pc.c_shadowIndexes ) / 3;
+		debugHudStats.shadowTriangles = backEnd.pc.c_shadowIndexes / 3;
+		debugHudStats.visibleEntities = pc.c_visibleViewEntities;
+		debugHudStats.shadowEntities  = pc.c_shadowViewEntities;
+		debugHudStats.visibleLights	  = pc.c_viewLights;
+		double bytes				  = 0.0;
+		for ( int i = 0; i < globalImages->images.Num( ); ++i ) {
+			bytes += globalImages->images[ i ]->StorageSize( );
+		}
+		debugHudStats.textureMiB = static_cast<float>( bytes / ( 1024.0 * 1024.0 ) );
+	} else {
+		debugHudLastFrameMsec = 0;
+	}
 	R_PerformanceCounters();
 
 	// use the other buffers next frame, because another CPU

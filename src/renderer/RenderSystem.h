@@ -8,6 +8,31 @@
 class idImage;
 class idRenderTexture;
 
+class idRenderWorld;
+
+struct renderDebugHudStats_t {
+	int	  frame			  = 0;
+	int	  totalMsec		  = 0;
+	int	  frontendMsec	  = 0;
+	int	  backendMsec	  = 0;
+	int	  views			  = 0;
+	int	  draws			  = 0;
+	int	  vertices		  = 0;
+	int	  triangles		  = 0;
+	int	  shadowTriangles = 0;
+	int	  visibleEntities = 0;
+	int	  shadowEntities  = 0;
+	int	  visibleLights	  = 0;
+	float textureMiB	  = 0;
+};
+
+enum lightGridBakeObject_t {
+	LIGHTGRID_BAKE_ENTITY,
+	LIGHTGRID_BAKE_LIGHT,
+	LIGHTGRID_BAKE_EFFECT
+};
+
+typedef bool ( *renderLightGridBakeFilter_t )( const idRenderWorld *, lightGridBakeObject_t, int );
 #include "ImageOpts.h"
 #include "RendererCaps.h"
 #include "RetainedFontTypes.h"
@@ -813,6 +838,11 @@ public:
 	// BindRenderTexture retains its unconditional flush/barrier semantics.
 	// Appended slot, render API 24; existing game API slots are unchanged.
 	virtual void BeginGuiRoot() { BindRenderTexture(NULL,NULL); }
+
+	// Game-owned classification evaluated once per bake using exact render handles.
+	// Appended interface slot; it never changes ordinary entity presentation.
+	virtual void SetLightGridBakeFilter( renderLightGridBakeFilter_t filter ) = 0;
+	virtual void GetDebugHudStats( renderDebugHudStats_t &stats ) const		  = 0;
 };
 
 extern idRenderSystem *		renderSystem;

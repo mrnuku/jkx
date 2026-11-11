@@ -1,0 +1,3015 @@
+#include "src/tools/q3converter/Q3Bsp.h"
+#include "src/tools/q3converter/Q3SourceGrid.h"
+#include "src/tools/q3converter/Q3Proc.h"
+#include "src/tools/q3converter/Q3Geometry.h"
+#include "src/tools/q3converter/Q3BespinReceivers.h"
+#include "src/tools/q3converter/Q3BespinGroups.h"
+#include "src/tools/q3converter/Q3BespinRanking.h"
+#include "src/tools/q3converter/Q3BespinShaping.h"
+#include "src/tools/q3converter/Q3TriangleTrace.h"
+#include "src/tools/q3converter/Q3Lwo.h"
+#include "src/tools/q3converter/Q3Md3.h"
+#include "src/tools/q3converter/Q3Map.h"
+#include "src/tools/q3converter/Q3Entities.h"
+#include "src/tools/q3converter/Q3Lights.h"
+#include "src/tools/q3converter/Q3Icarus.h"
+#include "src/tools/q3converter/Q3Skeletal.h"
+#include "src/tools/q3converter/Q3Roff.h"
+#include "src/tools/q3converter/Q3Shader.h"
+#include "src/tools/q3converter/Q3Surface.h"
+#include "src/tools/q3converter/RavenFlags.h"
+#include <math.h>
+
+using namespace q3converter;
+
+static int failures = 0;
+
+static void Check( bool condition, const char *message ) {
+	if ( !condition ) {
+		fprintf( stderr, "Q3BspTest: %s\n", message );
+		++failures;
+	}
+}
+
+static void PutInt( unsigned char *at, int value ) {
+	const uint32_t bits = uint32_t( value );
+	for ( int i = 0; i < 4; ++i ) {
+		at[ i ] = static_cast<unsigned char>( ( bits >> ( i * 8 ) ) & 255 );
+	}
+}
+
+static void PutFloat( unsigned char *at, float value ) {
+	uint32_t bits;
+	memcpy( &bits, &value, sizeof( bits ) );
+	PutInt( at, int32_t( bits ) );
+}
+
+struct fixture_t {
+	idList<unsigned char> lumps[ LUMP_COUNT ];
+
+	unsigned char *Allocate( lumpKind_t kind, int bytes ) {
+		lumps[ kind ].SetNum( bytes );
+		memset( lumps[ kind ].Ptr( ), 0, bytes );
+		return lumps[ kind ].Ptr( );
+	}
+
+	fixture_t( ) {
+		unsigned char *p = Allocate( LUMP_SHADERS, 72 );
+		memcpy( p, "textures/test/lamp", 19 );
+		PutInt( p + 64, int( raven::SURF_SKY ) );
+		PutInt( p + 68, int( raven::CONTENTS_SOLID ) );
+		p = Allocate( LUMP_PLANES, 16 );
+		PutFloat( p, 1.0f );
+		p = Allocate( LUMP_NODES, 36 );
+		PutInt( p + 4, -1 );
+		PutInt( p + 8, -1 );
+		p = Allocate( LUMP_LEAVES, 48 );
+		PutInt( p + 36, 1 );
+		Allocate( LUMP_LEAF_SURFACES, 4 );
+		p = Allocate( LUMP_MODELS, 40 );
+		PutInt( p + 28, 1 );
+		p = Allocate( LUMP_VERTICES, 80 * 3 );
+		for ( int i = 0; i < 3; ++i ) {
+			PutFloat( p + i * 80, float( i ) );
+			PutFloat( p + i * 80 + 60, 1.0f );
+			PutInt( p + i * 80 + 28, 0x7fc00000 );
+			p[ i * 80 + 64 ] = static_cast<unsigned char>( 17 + i );
+			p[ i * 80 + 65 ] = 128;
+			p[ i * 80 + 66 ] = 255;
+			p[ i * 80 + 67 ] = 255;
+		}
+		p = Allocate( LUMP_INDICES, 12 );
+		PutInt( p + 4, 1 );
+		PutInt( p + 8, 2 );
+		p = Allocate( LUMP_SURFACES, 148 );
+		PutInt( p + 4, -1 );
+		PutInt( p + 8, 1 );
+		PutInt( p + 16, 3 );
+		PutInt( p + 24, 3 );
+		for ( int slot = 1; slot < 4; ++slot ) {
+			p[ 28 + slot ] = 255;
+			p[ 32 + slot ] = 255;
+			PutInt( p + 36 + slot * 4, -1 );
+		}
+		p = Allocate( LUMP_LIGHTMAPS, 49152 );
+		memset( p, 37, 49152 );
+		p = Allocate( LUMP_LIGHT_GRID, 30 );
+		for ( int i = 0; i < 30; ++i ) {
+			p[ i ] = static_cast<unsigned char>( i + 1 );
+		}
+		Allocate( LUMP_LIGHT_ARRAY, 2 );
+		p = Allocate( LUMP_VISIBILITY, 9 );
+		PutInt( p, 1 );
+		PutInt( p + 4, 1 );
+		p[ 8 ] = 1;
+	}
+
+	idList<unsigned char> Build( ) const {
+		int total = 152;
+		for ( int i = 0; i < LUMP_COUNT; ++i ) {
+			total += lumps[ i ].Num( );
+		}
+		idList<unsigned char> result;
+		result.SetNum( total );
+		memset( result.Ptr( ), 0, total );
+		memcpy( result.Ptr( ), "RBSP", 4 );
+		PutInt( result.Ptr( ) + 4, 1 );
+		int offset = 152;
+		for ( int i = 0; i < LUMP_COUNT; ++i ) {
+			PutInt( result.Ptr( ) + 8 + i * 8, offset );
+			PutInt( result.Ptr( ) + 12 + i * 8, lumps[ i ].Num( ) );
+			if ( lumps[ i ].Num( ) != 0 ) {
+				memcpy( result.Ptr( ) + offset, lumps[ i ].Ptr( ), lumps[ i ].Num( ) );
+			}
+			offset += lumps[ i ].Num( );
+		}
+		return result;
+	}
+};
+
+static void ExpectError( const idList<unsigned char> &bytes, bspError_t error, const char *label,
+						 const bspSettings_t &settings = bspSettings_t( ) ) {
+	bspView_t view;
+	Check( !view.Open( bytes.Ptr( ), bytes.Num( ), settings ), label );
+	Check( view.Diagnostic( ).error == error, label );
+	Check( !view.IsValid( ) && view.LumpData( LUMP_LIGHTMAPS ) == NULL && view.RecordCount( LUMP_SURFACES ) == 0,
+		   "failure exposed a partial BSP" );
+}
+
+static void TestValidAndRetainedLighting( ) {
+	fixture_t					fixture;
+	idList<unsigned char>		bytes	 = fixture.Build( );
+	const idList<unsigned char> original = bytes;
+	bspView_t					view;
+	Check( view.Open( bytes.Ptr( ), bytes.Num( ) ), "valid RBSP rejected" );
+	Check( view.Diagnostic( ).treeDepth == 1, "tree depth not recorded" );
+	Check( view.ClusterCount( ) == 1 && view.VisibilityRowBytes( ) == 1, "PVS identity not retained" );
+	Check( view.RecordCount( LUMP_VERTICES ) == 3 && view.RecordCount( LUMP_SURFACES ) == 1,
+		   "geometry record counts changed" );
+	bspVertex_t	 vertex;
+	bspSurface_t surface;
+	Check( view.ReadVertex( 1, vertex ) && vertex.xyz[ 0 ] == 1.0f && vertex.normal[ 2 ] == 1.0f &&
+			   vertex.color[ 0 ][ 0 ] == 18,
+		   "vertex attributes changed" );
+	Check( view.ReadSurface( 0, surface ) && surface.lightStyles[ 1 ] == 255 && surface.lightPages[ 1 ] == -1,
+		   "lighting styles/pages changed" );
+	Check( !view.ReadVertex( -1, vertex ) && !view.ReadVertex( 3, vertex ), "invalid vertex access accepted" );
+	Check( !view.ReadSurface( 1, surface ), "invalid surface access accepted" );
+	Check( view.LumpBytes( LUMP_LIGHTMAPS ) == 49152 &&
+			   memcmp( view.LumpData( LUMP_LIGHTMAPS ), fixture.lumps[ LUMP_LIGHTMAPS ].Ptr( ), 49152 ) == 0,
+		   "lightmap bytes changed" );
+	Check( memcmp( view.LumpData( LUMP_LIGHT_GRID ), fixture.lumps[ LUMP_LIGHT_GRID ].Ptr( ), 30 ) == 0,
+		   "grid bytes changed" );
+	Check( memcmp( bytes.Ptr( ), original.Ptr( ), bytes.Num( ) ) == 0, "reader modified its input" );
+	Check( raven::CONTENTS_PLAYERCLIP == 0x10 && raven::CONTENTS_OPAQUE == 0x8000 && raven::SURF_NODRAW == 0x200000,
+		   "Raven flags reverted to Q3 numbers" );
+	bytes[ 0 ] = 'I';
+	Check( !view.Open( bytes.Ptr( ), bytes.Num( ) ), "reused view retained stale validity" );
+	Check( view.Open( original.Ptr( ), original.Num( ) ), "failed view could not reopen valid input" );
+}
+
+static void TestMalformedDirectory( ) {
+	fixture_t			  fixture;
+	idList<unsigned char> bytes = fixture.Build( );
+	bspView_t			  view;
+	Check( !view.Open( bytes.Ptr( ), 151 ) && view.Diagnostic( ).error == BSP_BAD_HEADER, "truncated header accepted" );
+	PutInt( bytes.Ptr( ) + 4, 2 );
+	ExpectError( bytes, BSP_UNSUPPORTED_FORMAT, "unsupported version" );
+	bytes = fixture.Build( );
+	PutInt( bytes.Ptr( ) + 8 + LUMP_VERTICES * 8, -1 );
+	ExpectError( bytes, BSP_BAD_LUMP_RANGE, "negative lump" );
+	bytes = fixture.Build( );
+	PutInt( bytes.Ptr( ) + 12 + LUMP_VERTICES * 8, 0x7fffffff );
+	ExpectError( bytes, BSP_BAD_LUMP_RANGE, "overflowing lump" );
+	bytes = fixture.Build( );
+	PutInt( bytes.Ptr( ) + 12 + LUMP_VERTICES * 8, 239 );
+	ExpectError( bytes, BSP_BAD_RECORD_SIZE, "partial vertex" );
+	bytes = fixture.Build( );
+	PutInt( bytes.Ptr( ) + 8 + LUMP_PLANES * 8, 152 );
+	ExpectError( bytes, BSP_OVERLAPPING_LUMPS, "overlapping lumps" );
+}
+
+static void TestReferencesAndLighting( ) {
+	fixture_t fixture;
+	PutInt( fixture.lumps[ LUMP_MODELS ].Ptr( ) + 24, 0x7fffffff );
+	ExpectError( fixture.Build( ), BSP_BAD_REFERENCE, "overflowing model surface range" );
+	fixture = fixture_t( );
+	PutInt( fixture.lumps[ LUMP_INDICES ].Ptr( ), 3 );
+	ExpectError( fixture.Build( ), BSP_BAD_REFERENCE, "surface-relative index" );
+	fixture								   = fixture_t( );
+	fixture.lumps[ LUMP_LIGHT_ARRAY ][ 0 ] = 1;
+	ExpectError( fixture.Build( ), BSP_BAD_REFERENCE, "grid-array index" );
+	fixture = fixture_t( );
+	PutInt( fixture.lumps[ LUMP_VERTICES ].Ptr( ) + 20, 0x7fc00000 );
+	ExpectError( fixture.Build( ), BSP_BAD_FLOAT, "active lightmap NaN" );
+	fixture = fixture_t( );
+	PutInt( fixture.lumps[ LUMP_SURFACES ].Ptr( ) + 36, 1 );
+	ExpectError( fixture.Build( ), BSP_BAD_REFERENCE, "lightmap page index" );
+	fixture = fixture_t( );
+	PutInt( fixture.lumps[ LUMP_SURFACES ].Ptr( ) + 8, 2 );
+	PutInt( fixture.lumps[ LUMP_SURFACES ].Ptr( ) + 140, 2 );
+	PutInt( fixture.lumps[ LUMP_SURFACES ].Ptr( ) + 144, 3 );
+	ExpectError( fixture.Build( ), BSP_BAD_SURFACE, "even patch width" );
+	fixture = fixture_t( );
+	PutInt( fixture.lumps[ LUMP_VISIBILITY ].Ptr( ) + 4, 0 );
+	ExpectError( fixture.Build( ), BSP_BAD_VISIBILITY, "PVS stride" );
+	fixture = fixture_t( );
+	PutInt( fixture.lumps[ LUMP_LEAVES ].Ptr( ), 1 );
+	ExpectError( fixture.Build( ), BSP_BAD_REFERENCE, "PVS cluster index" );
+	fixture = fixture_t( );
+	PutInt( fixture.lumps[ LUMP_LEAVES ].Ptr( ) + 8, 1 );
+	ExpectError( fixture.Build( ), BSP_BAD_BOUNDS, "reversed leaf bounds" );
+	fixture = fixture_t( );
+	PutInt( fixture.lumps[ LUMP_SURFACES ].Ptr( ) + 8, 4 );
+	PutInt( fixture.lumps[ LUMP_SURFACES ].Ptr( ) + 4, 0 );
+	PutInt( fixture.lumps[ LUMP_SURFACES ].Ptr( ) + 16, 0 );
+	PutInt( fixture.lumps[ LUMP_SURFACES ].Ptr( ) + 24, 0 );
+	idList<unsigned char> flare = fixture.Build( );
+	bspView_t			  view;
+	Check( view.Open( flare.Ptr( ), flare.Num( ) ), "unused Raven flare fog field rejected" );
+	bspSurface_t surface;
+	Check( view.ReadSurface( 0, surface ) && surface.fog == 0 && surface.type == 4, "unused flare field was changed" );
+}
+
+static bool Cancel( void *context ) {
+	int *remaining = static_cast<int *>( context );
+	--*remaining;
+	return *remaining <= 0;
+}
+
+static void TestTreeAndBudgets( ) {
+	fixture_t	   fixture;
+	unsigned char *nodes = fixture.Allocate( LUMP_NODES, 36 * 3 );
+	for ( int i = 0; i < 3; ++i ) {
+		PutInt( nodes + i * 36 + 4, -1 );
+		PutInt( nodes + i * 36 + 8, -1 );
+	}
+	PutInt( nodes + 4, 2 );
+	PutInt( nodes + 2 * 36 + 4, 1 );
+	idList<unsigned char> bytes = fixture.Build( );
+	bspView_t			  view;
+	Check( view.Open( bytes.Ptr( ), bytes.Num( ) ) && view.Diagnostic( ).treeDepth == 3,
+		   "valid backward-numbered BSP tree rejected" );
+	bspSettings_t settings;
+	settings.maximumDepth = 2;
+	ExpectError( bytes, BSP_DEPTH_LIMIT, "tree depth limit", settings );
+	settings			 = bspSettings_t( );
+	settings.memoryLimit = size_t( bytes.Num( ) ) + sizeof( bspView_t ) + 1024;
+	ExpectError( bytes, BSP_MEMORY_LIMIT, "tree scratch memory", settings );
+	settings.memoryLimit = 100;
+	ExpectError( bytes, BSP_MEMORY_LIMIT, "input memory", settings );
+	settings				   = bspSettings_t( );
+	settings.maximumReferences = 1;
+	ExpectError( bytes, BSP_WORK_LIMIT, "reference work limit", settings );
+	settings		   = bspSettings_t( );
+	int remaining	   = 3;
+	settings.cancelled = Cancel;
+	settings.context   = &remaining;
+	ExpectError( bytes, BSP_CANCELLED, "cancellation", settings );
+	PutInt( nodes + 2 * 36 + 4, 0 );
+	ExpectError( fixture.Build( ), BSP_BAD_TREE, "node cycle" );
+	PutInt( nodes + 2 * 36 + 4, -1 );
+	ExpectError( fixture.Build( ), BSP_BAD_TREE, "disconnected node" );
+	PutInt( nodes + 4, int32_t( 0x80000000u ) );
+	ExpectError( fixture.Build( ), BSP_BAD_REFERENCE, "minimum-int child" );
+}
+
+static void TestWorldTriangleOcclusion( ) {
+	fixture_t fixture;
+	PutInt( fixture.lumps[ LUMP_SHADERS ].Ptr( ) + 64, 0 );
+	unsigned char *verts = fixture.lumps[ LUMP_VERTICES ].Ptr( );
+	PutFloat( verts + 8, 20 );
+	PutFloat( verts + 80, 64 );
+	PutFloat( verts + 80 + 8, 20 );
+	PutFloat( verts + 160, 0 );
+	PutFloat( verts + 160 + 4, 64 );
+	PutFloat( verts + 160 + 8, 20 );
+	idList<unsigned char> bytes = fixture.Build( );
+	bspView_t			  bsp;
+	Check( bsp.Open( bytes.Ptr( ), bytes.Num( ) ), "triangle trace source rejected" );
+	geometrySettings_t	 settings;
+	uint64_t			 work		 = settings.limits.maximumReferences;
+	bool				 opaque[ 1 ] = { true };
+	worldTriangleTrace_t trace;
+	Check( trace.Build( bsp, opaque, 1, settings, work ) && trace.TriangleCount( ) == 1 && trace.MemoryBytes( ) > 0,
+		   "opaque model 0 triangle was not indexed" );
+	const double	   start[ 3 ] = { 8, 8, 0 };
+	const double	   end[ 3 ]	  = { 8, 8, 40 };
+	worldTriangleHit_t hit;
+	Check( trace.Trace( start, end, -1, settings.limits, work, hit ) && hit.surface == 0 && hit.fraction == 0.5 &&
+			   hit.normal[ 2 ] == 1,
+		   "opaque triangle did not intercept the ray at its source plane" );
+	Check( trace.Trace( end, start, -1, settings.limits, work, hit ) && hit.surface == 0 && hit.fraction == 0.5 &&
+			   hit.normal[ 2 ] == -1,
+		   "opaque triangle trace was not two-sided" );
+	Check( trace.Trace( start, end, 0, settings.limits, work, hit ) && hit.surface < 0,
+		   "source emitter occluded itself" );
+	bspModel_t world;
+	Check( bsp.ReadModel( 0, world ), "triangle trace world model rejected" );
+	retainedLight_t light;
+	light.origin[ 0 ]		= 8;
+	light.origin[ 1 ]		= 8;
+	light.direction[ 2 ]	= 1;
+	light.targetDistance	= 40;
+	light.targetVector[ 2 ] = 40;
+	light.targetRadius		= 4;
+	light.nativeRadius		= 40;
+	lightProjector_t   spot = SpotlightProjector( light );
+	lightRaySettings_t rays;
+	projectorTrim_t	   trim;
+	Check( TrimProjectorDepth( bsp, world, rays, settings.limits, work, spot, trim, &trace ) && trim.trimmed &&
+			   !trim.tilted && spot.end[ 2 ] == 28,
+		   "opaque triangle supplied no conservative projector cap" );
+	spot = SpotlightProjector( light );
+	Check( TrimProjectorDepth( bsp, world, rays, settings.limits, work, spot, trim, &trace, 0 ) && !trim.trimmed &&
+			   spot.end[ 2 ] == 40,
+		   "emitter triangle incorrectly capped its projector" );
+	idList<staticOccluderTriangle_t> native;
+	const staticOccluderTriangle_t	 prop = { { { 0, 0, 10 }, { 64, 0, 10 }, { 0, 64, 10 } } };
+	native.Append( prop );
+	worldTriangleTrace_t combined;
+	Check( combined.Build( bsp, opaque, 1, settings, work, &native ) && combined.TriangleCount( ) == 2 &&
+			   combined.Trace( start, end, 0, settings.limits, work, hit ) &&
+			   hit.surface == bsp.RecordCount( LUMP_SURFACES ) && hit.fraction == 0.25,
+		   "static native triangle did not take precedence or was filtered by BSP self-ignore" );
+	Check( combined.Trace( end, start, -1, settings.limits, work, hit ) && hit.surface == 0 && hit.fraction == 0.5,
+		   "world triangle did not take precedence from the opposite direction" );
+	worldTriangleTrace_t nativeOnly;
+	Check( nativeOnly.Build( bsp, NULL, 0, settings, work, &native ) && nativeOnly.TriangleCount( ) == 1 &&
+			   nativeOnly.Trace( end, start, -1, settings.limits, work, hit ) &&
+			   hit.surface == bsp.RecordCount( LUMP_SURFACES ) && hit.fraction == 0.75,
+		   "native-only trace did not exclude the closer BSP triangle" );
+	uint64_t tinyWork = 1;
+	Check( !trace.Trace( start, end, -1, settings.limits, tinyWork, hit ) && hit.surface < 0,
+		   "triangle traversal work limit published a partial hit" );
+	opaque[ 0 ] = false;
+	Check( trace.Build( bsp, opaque, 1, settings, work ) && trace.TriangleCount( ) == 0,
+		   "ineligible material was indexed" );
+	opaque[ 0 ]					= true;
+	settings.limits.memoryLimit = size_t( bytes.Num( ) ) + 4096;
+	Check( !trace.Build( bsp, opaque, 1, settings, work ) && trace.TriangleCount( ) == 0,
+		   "triangle index exceeded memory limit or published partial data" );
+	PutInt( fixture.lumps[ LUMP_SHADERS ].Ptr( ) + 64, raven::SURF_SKY );
+	const idList<unsigned char> skyBytes = fixture.Build( );
+	bspView_t					skyBsp;
+	Check( skyBsp.Open( skyBytes.Ptr( ), skyBytes.Num( ) ) &&
+			   trace.Build( skyBsp, opaque, 1, geometrySettings_t( ), work ) && trace.TriangleCount( ) == 0,
+		   "source sky blocked a projector ray" );
+	settings				  = geometrySettings_t( );
+	int cancelAfter			  = 1;
+	settings.limits.cancelled = Cancel;
+	settings.limits.context	  = &cancelAfter;
+	Check( !trace.Build( bsp, opaque, 1, settings, work ) && trace.TriangleCount( ) == 0,
+		   "triangle index ignored cancellation" );
+}
+
+static void TestBespinReceivers( ) {
+	fixture_t fixture;
+	PutInt( fixture.lumps[ LUMP_SHADERS ].Ptr( ) + 64, 0 );
+	unsigned char *vertices = fixture.lumps[ LUMP_VERTICES ].Ptr( );
+	PutFloat( vertices + 160, 0 );
+	PutFloat( vertices + 164, 1 );
+	for ( int i = 0; i < 3; ++i ) {
+		PutFloat( vertices + i * 80 + 60, -1.0f );
+	}
+	const idList<unsigned char> bytes = fixture.Build( );
+	bspView_t					bsp;
+	Check( bsp.Open( bytes.Ptr( ), bytes.Num( ) ), "receiver fixture BSP was rejected" );
+	geometrySettings_t		 settings;
+	geometryDiagnostic_t	 diagnostic;
+	idList<bespinReceiver_t> first;
+	idList<bespinReceiver_t> second;
+	uint64_t				 work = settings.limits.maximumReferences;
+	Check( SampleBespinReceivers( bsp, NULL, 0, 64, settings, work, first, diagnostic ) &&
+			   SampleBespinReceivers( bsp, NULL, 0, 64, settings, work, second, diagnostic ) && first.Num( ) == 64 &&
+			   second.Num( ) == 64 && diagnostic.referencesProcessed > 64,
+		   "deterministic receiver fixture failed to sample its only triangle" );
+	for ( int i = 0; i < first.Num( ) && i < second.Num( ); ++i ) {
+		const bespinReceiver_t &a = first[ i ];
+		const bespinReceiver_t &b = second[ i ];
+		Check( a.sourceSurface == 0 && a.normal[ 2 ] == -1 && a.position[ 2 ] == 0 && a.position[ 0 ] >= 0 &&
+				   a.position[ 1 ] >= 0 && a.position[ 0 ] + a.position[ 1 ] <= 1 &&
+				   memcmp( a.position, b.position, sizeof( a.position ) ) == 0 &&
+				   memcmp( a.normal, b.normal, sizeof( a.normal ) ) == 0,
+			   "receiver sample changed placement, source or authored normal" );
+	}
+	const bool omit[] = { false };
+	Check( !SampleBespinReceivers( bsp, omit, 1, 64, settings, work, first, diagnostic ) && first.Num( ) == 0,
+		   "receiver filter included an ineligible triangle" );
+	Check( !SampleBespinReceivers( bsp, omit, 0, 64, settings, work, first, diagnostic ) &&
+			   diagnostic.error == GEOMETRY_BAD_SETTINGS,
+		   "receiver sampler accepted a mismatched eligibility table" );
+	work = 1;
+	Check( !SampleBespinReceivers( bsp, NULL, 0, 64, settings, work, first, diagnostic ) &&
+			   diagnostic.error == GEOMETRY_WORK_LIMIT,
+		   "receiver sampler exceeded the shared work budget" );
+	settings.limits.memoryLimit = bytes.Num( );
+	Check( !SampleBespinReceivers( bsp, NULL, 0, 64, settings, work, first, diagnostic ) &&
+			   diagnostic.error == GEOMETRY_MEMORY_LIMIT,
+		   "receiver sampler exceeded the shared memory budget" );
+}
+
+static void TestSurfaceGeometry( ) {
+	fixture_t			  fixture;
+	idList<unsigned char> bytes = fixture.Build( );
+	bspView_t			  view;
+	Check( view.Open( bytes.Ptr( ), bytes.Num( ) ), "geometry source rejected" );
+	surfaceMesh_t		 mesh;
+	geometrySettings_t	 settings;
+	geometryDiagnostic_t diagnostic;
+	Check( DecodeSurface( view, 0, settings, mesh, diagnostic ), "triangle mesh decode failed" );
+	Check( mesh.valid && mesh.vertices.Num( ) == 3 && mesh.indices.Num( ) == 3, "triangle geometry counts changed" );
+	Check( mesh.indices[ 0 ] == 0 && mesh.indices[ 1 ] == 1 && mesh.indices[ 2 ] == 2,
+		   "authored index winding changed" );
+	Check( mesh.vertices[ 1 ].xyz[ 0 ] == 1.0f && mesh.vertices[ 1 ].color[ 0 ][ 0 ] == 18.0f / 255.0f,
+		   "triangle attributes changed" );
+	Check( mesh.source.lightStyles[ 1 ] == 255 && diagnostic.sanitizedUnusedLightCoordinates == 3,
+		   "source style/unused coordinate handling changed" );
+	Check( !DecodeSurface( view, 1, settings, mesh, diagnostic ) && !mesh.valid && mesh.vertices.Num( ) == 0,
+		   "bad surface retained partial output" );
+	settings.limits.memoryLimit = size_t( bytes.Num( ) );
+	Check( !DecodeSurface( view, 0, settings, mesh, diagnostic ) && diagnostic.error == GEOMETRY_MEMORY_LIMIT,
+		   "mesh memory budget ignored" );
+	settings						  = geometrySettings_t( );
+	settings.limits.maximumReferences = 1;
+	Check( !DecodeSurface( view, 0, settings, mesh, diagnostic ) && diagnostic.error == GEOMETRY_WORK_LIMIT,
+		   "mesh work budget ignored" );
+	settings				  = geometrySettings_t( );
+	int remaining			  = 1;
+	settings.limits.cancelled = Cancel;
+	settings.limits.context	  = &remaining;
+	Check( !DecodeSurface( view, 0, settings, mesh, diagnostic ) && diagnostic.error == GEOMETRY_CANCELLED,
+		   "mesh cancellation ignored" );
+	fixture = fixture_t( );
+	PutInt( fixture.lumps[ LUMP_SHADERS ].Ptr( ) + 64, int( raven::SURF_NODRAW ) );
+	bytes = fixture.Build( );
+	Check( view.Open( bytes.Ptr( ), bytes.Num( ) ), "nodraw source rejected" );
+	Check( DecodeSurface( view, 0, geometrySettings_t( ), mesh, diagnostic ) && !mesh.renderable &&
+			   mesh.vertices.Num( ) == 3,
+		   "nodraw geometry lost its reference attributes" );
+}
+
+static void TestPatchGeometry( ) {
+	fixture_t	   fixture;
+	unsigned char *vertices = fixture.Allocate( LUMP_VERTICES, 9 * 80 );
+	for ( int y = 0; y < 3; ++y ) {
+		for ( int x = 0; x < 3; ++x ) {
+			unsigned char *p = vertices + ( y * 3 + x ) * 80;
+			PutFloat( p, float( x ) );
+			PutFloat( p + 4, float( y ) );
+			PutFloat( p + 8, x == 1 && y == 1 ? 4.0f : 0.0f );
+			PutFloat( p + 12, float( x ) / 2.0f );
+			PutFloat( p + 16, float( y ) / 2.0f );
+			PutFloat( p + 20, float( x ) / 4.0f );
+			PutFloat( p + 24, float( y ) / 4.0f );
+			PutFloat( p + 60, 1.0f );
+			p[ 64 ] = x == 1 && y == 1 ? 255 : 0;
+			p[ 67 ] = 255;
+		}
+	}
+	unsigned char *surface = fixture.lumps[ LUMP_SURFACES ].Ptr( );
+	PutInt( surface + 8, 2 );
+	PutInt( surface + 16, 9 );
+	PutInt( surface + 24, 0 );
+	PutInt( surface + 140, 3 );
+	PutInt( surface + 144, 3 );
+	idList<unsigned char>		bytes	 = fixture.Build( );
+	const idList<unsigned char> original = bytes;
+	bspView_t					view;
+	Check( view.Open( bytes.Ptr( ), bytes.Num( ) ), "patch source rejected" );
+	geometrySettings_t settings;
+	settings.patchSubdivisions = 2;
+	surfaceMesh_t		 mesh;
+	geometryDiagnostic_t diagnostic;
+	Check( DecodeSurface( view, 0, settings, mesh, diagnostic ), "patch decode failed" );
+	Check( mesh.vertices.Num( ) == 9 && mesh.indices.Num( ) == 24, "patch tessellation counts changed" );
+	Check( mesh.vertices[ 4 ].xyz[ 0 ] == 1.0f && mesh.vertices[ 4 ].xyz[ 1 ] == 1.0f &&
+			   mesh.vertices[ 4 ].xyz[ 2 ] == 1.0f,
+		   "Bezier center position changed" );
+	Check( mesh.vertices[ 4 ].st[ 0 ] == 0.5f && mesh.vertices[ 4 ].lightSt[ 0 ][ 0 ] == 0.25f,
+		   "Bezier UV interpolation changed" );
+	Check( mesh.vertices[ 4 ].color[ 0 ][ 0 ] == 0.25f && mesh.vertices[ 4 ].normal[ 2 ] == 1.0f,
+		   "Bezier color/normal interpolation changed" );
+	Check( mesh.indices[ 0 ] == 0 && mesh.indices[ 1 ] == 3 && mesh.indices[ 2 ] == 1, "patch winding reversed" );
+	Check( diagnostic.referencesProcessed == 42 && memcmp( bytes.Ptr( ), original.Ptr( ), bytes.Num( ) ) == 0,
+		   "patch work identity or input preservation failed" );
+	settings.patchSubdivisions = 0;
+	Check( !DecodeSurface( view, 0, settings, mesh, diagnostic ) && diagnostic.error == GEOMETRY_BAD_SETTINGS,
+		   "invalid tessellation accepted" );
+}
+
+static void TestFogVolume( ) {
+	fixture_t	   fixture;
+	unsigned char *planes = fixture.Allocate( LUMP_PLANES, 6 * 16 );
+	unsigned char *sides  = fixture.Allocate( LUMP_BRUSH_SIDES, 6 * 12 );
+	for ( int i = 0; i < 6; ++i ) {
+		PutFloat( planes + i * 16 + ( i / 2 ) * 4, i % 2 == 0 ? -1.0f : 1.0f );
+		PutFloat( planes + i * 16 + 12, float( i + 8 ) );
+		PutInt( sides + i * 12, i );
+		PutInt( sides + i * 12 + 8, -1 );
+	}
+	unsigned char *brush = fixture.Allocate( LUMP_BRUSHES, 12 );
+	PutInt( brush + 4, 6 );
+	unsigned char *fog = fixture.Allocate( LUMP_FOGS, 2 * 72 );
+	memcpy( fog, "textures/fog/local", sizeof( "textures/fog/local" ) );
+	PutInt( fog + 68, 5 );
+	memcpy( fog + 72, "textures/fog/global", sizeof( "textures/fog/global" ) );
+	PutInt( fog + 72 + 64, -1 );
+	PutInt( fog + 72 + 68, -1 );
+	idList<unsigned char> bytes = fixture.Build( );
+	bspView_t			  view;
+	fogVolume_t			  volume;
+	Check( view.Open( bytes.Ptr( ), bytes.Num( ) ) && DecodeFogVolume( view, 0, volume ) && !volume.global &&
+			   volume.hasEntryPlane && volume.bounds[ 0 ][ 0 ] == -8 && volume.bounds[ 1 ][ 2 ] == 13 &&
+			   volume.entryPlane.normal[ 2 ] == 1 && volume.entryPlane.distance == 13,
+		   "local fog bounds or entry plane lost" );
+	Check( DecodeFogVolume( view, 1, volume ) && volume.global && !volume.hasEntryPlane,
+		   "global fog was treated as a brush" );
+	PutInt( fog + 68, 6 );
+	ExpectError( fixture.Build( ), BSP_BAD_REFERENCE, "out-of-range fog entry side" );
+	PutInt( fog + 68, 5 );
+	PutInt( fog + 64, 1 );
+	ExpectError( fixture.Build( ), BSP_BAD_REFERENCE, "out-of-range fog brush" );
+}
+
+static void TestCollisionGeometry( ) {
+	fixture_t	   fixture;
+	unsigned char *planes = fixture.Allocate( LUMP_PLANES, 6 * 16 );
+	for ( int i = 0; i < 6; ++i ) {
+		PutFloat( planes + i * 16 + ( i / 2 ) * 4, i & 1 ? -1.0f : 1.0f );
+		PutFloat( planes + i * 16 + 12, 32.0f );
+	}
+	unsigned char *sides = fixture.Allocate( LUMP_BRUSH_SIDES, 7 * 12 );
+	for ( int i = 0; i < 7; ++i ) {
+		PutInt( sides + i * 12, i % 6 );
+		PutInt( sides + i * 12 + 8, -1 );
+	}
+	unsigned char *shaders = fixture.Allocate( LUMP_SHADERS, 2 * 72 );
+	memcpy( shaders, "textures/test/collision", sizeof( "textures/test/collision" ) );
+	PutInt( shaders + 68, int32_t( raven::CONTENTS_SOLID | raven::CONTENTS_OPAQUE | raven::CONTENTS_TRANSLUCENT |
+								   raven::CONTENTS_DETAIL ) );
+	memcpy( shaders + 72, "noshader", sizeof( "noshader" ) );
+	PutInt( sides + 5 * 12 + 4, 1 );
+	unsigned char *brush = fixture.Allocate( LUMP_BRUSHES, 12 );
+	PutInt( brush + 4, 7 );
+	PutInt( fixture.lumps[ LUMP_MODELS ].Ptr( ) + 36, 1 );
+	idList<unsigned char> bytes = fixture.Build( );
+	bspView_t			  view;
+	Check( view.Open( bytes.Ptr( ), bytes.Num( ) ), "collision source rejected" );
+	collisionHull_t		 hull;
+	geometryDiagnostic_t diagnostic;
+	Check( DecodeBrush( view, 0, geometrySettings_t( ), hull, diagnostic ), "collision decode failed" );
+	Check( hull.valid && hull.sides.Num( ) == 7 && hull.sides[ 6 ].sourceSide == 6,
+		   "collision duplicate/side identity lost" );
+	Check( hull.sides[ 1 ].plane.normal[ 0 ] == -1.0f && hull.sides[ 1 ].plane.distance == 32.0f,
+		   "collision plane convention changed" );
+	Check( hull.sides[ 5 ].compilerBevel && diagnostic.compilerBevelSides == 1, "compiler bevel not distinguished" );
+	Check( hull.policy.blocksPlayers && hull.policy.blocksActors && hull.policy.blocksShots && !hull.policy.occludes &&
+			   hull.policy.sourceDetail,
+		   "transparent solid promoted to opaque or lost collision" );
+	const collisionPolicy_t opaque = CollisionPolicy( raven::CONTENTS_SOLID | raven::CONTENTS_OPAQUE );
+	const collisionPolicy_t player = CollisionPolicy( raven::CONTENTS_PLAYERCLIP );
+	const collisionPolicy_t shot   = CollisionPolicy( raven::CONTENTS_SHOTCLIP );
+	Check( opaque.occludes && player.blocksPlayers && !player.blocksActors && !player.occludes,
+		   "opaque/player-clip policy changed" );
+	Check( shot.blocksShots && !shot.blocksPlayers && !shot.occludes, "shot clip promoted to solid" );
+	geometrySettings_t settings;
+	settings.limits.memoryLimit = size_t( bytes.Num( ) );
+	Check( !DecodeBrush( view, 0, settings, hull, diagnostic ) && diagnostic.error == GEOMETRY_MEMORY_LIMIT &&
+			   hull.sides.Num( ) == 0,
+		   "collision memory failure left partial data" );
+}
+
+class testFile_t : public idFile {
+public:
+	idList<unsigned char> bytes;
+	int					  quota = 16 * 1024 * 1024;
+
+	int Write( const void *buffer, int length ) override {
+		const int remaining = quota - bytes.Num( );
+		const int copied	= length < remaining ? length : remaining;
+		if ( copied <= 0 ) {
+			return 0;
+		}
+		const int old = bytes.Num( );
+		if ( old + copied > bytes.NumAllocated( ) ) {
+			int reserved = bytes.NumAllocated( ) * 2 + 16384;
+			if ( reserved < old + copied ) {
+				reserved = old + copied;
+			}
+			bytes.Resize( reserved );
+		}
+		bytes.SetNum( old + copied, false );
+		memcpy( bytes.Ptr( ) + old, buffer, copied );
+		return copied;
+	}
+};
+
+static void TestSpriteExport( ) {
+	fixture_t	   fixture;
+	unsigned char *vertices = fixture.Allocate( LUMP_VERTICES, 9 * 80 );
+	for ( int y = 0; y < 3; ++y ) {
+		for ( int x = 0; x < 3; ++x ) {
+			unsigned char *p = vertices + ( y * 3 + x ) * 80;
+			PutFloat( p, float( x ) );
+			PutFloat( p + 4, float( y ) );
+			PutFloat( p + 8, x == 1 && y == 1 ? 4.0f : 0.0f );
+			PutFloat( p + 12, float( x ) / 2.0f );
+			PutFloat( p + 16, float( y ) / 2.0f );
+			PutFloat( p + 20, float( x ) / 4.0f );
+			PutFloat( p + 24, float( y ) / 4.0f );
+			PutFloat( p + 60, 1.0f );
+			p[ 64 ] = x == 1 && y == 1 ? 255 : 0;
+			p[ 67 ] = 255;
+		}
+	}
+	unsigned char *surface = fixture.lumps[ LUMP_SURFACES ].Ptr( );
+	PutInt( surface + 8, 2 );
+	PutInt( surface + 16, 9 );
+	PutInt( surface + 24, 0 );
+	PutInt( surface + 140, 3 );
+	PutInt( surface + 144, 3 );
+	const char	 *materials[ 1 ] = { "textures/fixture/sprite" };
+	const bool	  sprites[ 1 ]	 = { true };
+	lwoSettings_t settings;
+	settings.materialNames	   = materials;
+	settings.materialNameCount = 1;
+	settings.spriteMaterials   = sprites;
+	lwoReport_t			  report;
+	testFile_t			  curved;
+	idList<unsigned char> bytes = fixture.Build( );
+	bspView_t			  view;
+	Check( view.Open( bytes.Ptr( ), bytes.Num( ) ) && !WriteLwoModel( view, 0, curved, settings, report ) &&
+			   report.error == LWO_BAD_SPRITE && curved.bytes.Num( ) == 0,
+		   "curved sprite patch was flattened" );
+	PutFloat( vertices + 4 * 80 + 8, 0 );
+	bytes = fixture.Build( );
+	testFile_t flat;
+	Check( view.Open( bytes.Ptr( ), bytes.Num( ) ) && WriteLwoModel( view, 0, flat, settings, report ) &&
+			   report.vertices == 4 && report.triangles == 2,
+		   "flat sprite patch did not export one native quad" );
+}
+
+
+static uint32_t Big32( const unsigned char *p ) {
+	return ( uint32_t( p[ 0 ] ) << 24 ) | ( uint32_t( p[ 1 ] ) << 16 ) | ( uint32_t( p[ 2 ] ) << 8 ) | p[ 3 ];
+}
+
+static float BigFloat( const unsigned char *p ) {
+	const uint32_t bits = Big32( p );
+	float		   result;
+	memcpy( &result, &bits, 4 );
+	return result;
+}
+
+static const unsigned char *Chunk( const testFile_t &file, const char *id, int ordinal = 0 ) {
+	int offset = 12;
+	while ( offset + 8 <= file.bytes.Num( ) ) {
+		const uint32_t length = Big32( file.bytes.Ptr( ) + offset + 4 );
+		if ( length > uint32_t( file.bytes.Num( ) - offset - 8 ) ) {
+			return NULL;
+		}
+		if ( memcmp( file.bytes.Ptr( ) + offset, id, 4 ) == 0 && ordinal-- == 0 ) {
+			return file.bytes.Ptr( ) + offset + 8;
+		}
+		offset += 8 + int( length ) + int( length & 1 );
+	}
+	return NULL;
+}
+
+static bool CancelAfterWrite( void *context ) {
+	return static_cast<testFile_t *>( context )->bytes.Num( ) != 0;
+}
+
+static idList<unsigned char> EntityFixture( const char *text, int length ) {
+	fixture_t	   fixture;
+	unsigned char *entities = fixture.Allocate( LUMP_ENTITIES, length );
+	memcpy( entities, text, length );
+	return fixture.Build( );
+}
+
+static void TestEntities( ) {
+	const char text[] = "// provenance\n{ \"classname\" \"worldspawn\" \"key\" \"first\" \"KEY\" \"second\" }\n"
+						"/* start */ { classname info_player_start \"origin\" \"1 -2.5 3e1\" \"angle\" \"90\" "
+						"\"spawnscript\" \"scripts\\test\\start\" \"targetname\" \"start\" \"empty\" \"\" "
+						"\"message\" \"line\nraw\377\" }\n";
+	idList<unsigned char>		bytes	 = EntityFixture( text, sizeof( text ) );
+	const idList<unsigned char> original = bytes;
+	bspView_t					bsp;
+	Check( bsp.Open( bytes.Ptr( ), bytes.Num( ) ), "entity fixture invalid" );
+	entityView_t entities;
+	Check( entities.Open( bsp ) && entities.Count( ) == 2 && entities.PairCount( ) == 10,
+		   "entity records or ordered pairs lost" );
+	char				  value[ 128 ];
+	const entityString_t *key = entities.Find( 0, "kEy" );
+	Check( key != NULL && entities.CopyString( *key, value, sizeof( value ) ) && strcmp( value, "first" ) == 0,
+		   "duplicate first-match lookup changed" );
+	Check( entities.Pair( 0, 2 ) != NULL && entities.Equal( entities.Pair( 0, 2 )->value, "SECOND" ),
+		   "duplicate pair or stable order lost" );
+	key = entities.Find( 1, "spawnscript" );
+	Check( key != NULL && entities.CopyString( *key, value, sizeof( value ) ) &&
+			   strcmp( value, "scripts\\test\\start" ) == 0,
+		   "source backslashes interpreted as escapes" );
+	float origin[ 3 ] = { 0, 0, 0 };
+	bool  found;
+	Check( entities.Vector( 1, "origin", origin, found ) && found && origin[ 0 ] == 1 && origin[ 1 ] == -2.5f &&
+			   origin[ 2 ] == 30,
+		   "typed origin decode failed" );
+	float angle = 0;
+	Check( entities.Scalar( 1, "angle", angle, found ) && found && angle == 90, "typed angle decode failed" );
+	Check( entities.Vector( 1, "absent", origin, found ) && !found && origin[ 0 ] == 1,
+		   "absent field changed caller defaults" );
+	key = entities.Find( 1, "origin" );
+	Check( key != NULL && !entities.CopyString( *key, value, 2 ), "short string buffer silently truncated" );
+	Check( entities.Entity( -1 ) == NULL && entities.Pair( 1, 100 ) == NULL && entities.Find( 9, "origin" ) == NULL,
+		   "invalid entity index exposed data" );
+	mapSettings_t mapSettings;
+	mapSettings.entities   = &entities;
+	mapStart_t start	   = { 1, { 1, -2.5f, 30 }, { 0, 1, 0, -1, 0, 0, 0, 0, 1 } };
+	mapSettings.starts	   = &start;
+	mapSettings.startCount = 1;
+	testFile_t	map;
+	mapReport_t report;
+	Check( WriteCollisionMap( bsp, 0, map, mapSettings, report ) && report.playerStarts == 1 &&
+			   report.sourceEntities == 2,
+		   "native start export failed" );
+	map.bytes.Append( 0 );
+	const char *mapText = reinterpret_cast<const char *>( map.bytes.Ptr( ) );
+	Check( strstr( mapText, "\"q3_source_entity\" \"1\"" ) != NULL &&
+			   strstr( mapText, "\"rotation\" \"0 1 0 -1 0 0 0 0 1\"" ) != NULL &&
+			   strstr( mapText, "\"origin\" \"1 -2.5 30\"" ) != NULL,
+		   "source start identity/pose changed" );
+	testFile_t json;
+	Check( WriteEntityProvenance( json, mapSettings, report ) && report.sourceEntities == 2,
+		   "entity provenance export failed" );
+	testFile_t repeat;
+	Check( WriteEntityProvenance( repeat, mapSettings, report ) && repeat.bytes.Num( ) == json.bytes.Num( ) &&
+			   memcmp( repeat.bytes.Ptr( ), json.bytes.Ptr( ), json.bytes.Num( ) ) == 0,
+		   "entity provenance nondeterministic" );
+	json.bytes.Append( 0 );
+	const char *jsonText = reinterpret_cast<const char *>( json.bytes.Ptr( ) );
+	Check( strstr( jsonText, "[\"key\",\"first\"],[\"KEY\",\"second\"]" ) != NULL &&
+			   strstr( jsonText, "scripts\\\\test\\\\start" ) != NULL &&
+			   strstr( jsonText, "line\\u000araw\\u00ff" ) != NULL,
+		   "provenance lost ordered pairs or byte encoding" );
+	testFile_t shortJson;
+	shortJson.quota = 40;
+	Check( !WriteEntityProvenance( shortJson, mapSettings, report ) && report.error == MAP_WRITE_ERROR,
+		   "short provenance write accepted" );
+	mapSettings.geometry.limits.maximumReferences = 1;
+	testFile_t limitedJson;
+	Check( !WriteEntityProvenance( limitedJson, mapSettings, report ) && report.geometry.error == GEOMETRY_WORK_LIMIT,
+		   "provenance work limit ignored" );
+	Check( bytes.Num( ) == original.Num( ) && memcmp( bytes.Ptr( ), original.Ptr( ), bytes.Num( ) ) == 0,
+		   "entity decoding mutated source bytes" );
+	entitySettings_t settings;
+	settings.maximumTokenBytes = 2;
+	Check( !entities.Open( bsp, settings ) && entities.Diagnostic( ).error == ENTITIES_TOKEN_LIMIT &&
+			   entities.Count( ) == 0,
+		   "entity token limit ignored or partial records exposed" );
+	settings				 = entitySettings_t( );
+	settings.maximumEntities = 1;
+	Check( !entities.Open( bsp, settings ) && entities.Diagnostic( ).error == ENTITIES_RECORD_LIMIT,
+		   "entity count limit ignored" );
+	settings					   = entitySettings_t( );
+	settings.maximumPairsPerEntity = 2;
+	Check( !entities.Open( bsp, settings ) && entities.Diagnostic( ).error == ENTITIES_RECORD_LIMIT,
+		   "entity pair limit ignored" );
+	settings					= entitySettings_t( );
+	settings.limits.memoryLimit = size_t( bytes.Num( ) );
+	Check( !entities.Open( bsp, settings ) && entities.Diagnostic( ).error == ENTITIES_MEMORY_LIMIT,
+		   "entity memory limit ignored" );
+	Check( entities.Diagnostic( ).offset == 0 && entities.Diagnostic( ).entity == 0,
+		   "early entity failure kept a previous source position" );
+	settings						  = entitySettings_t( );
+	settings.limits.maximumReferences = sizeof( text );
+	Check( !entities.Open( bsp, settings ) && entities.Diagnostic( ).error == ENTITIES_WORK_LIMIT &&
+			   entities.Count( ) == 0,
+		   "second-pass work limit ignored" );
+	settings				  = entitySettings_t( );
+	int remaining			  = 0;
+	settings.limits.cancelled = Cancel;
+	settings.limits.context	  = &remaining;
+	Check( !entities.Open( bsp, settings ) && entities.Diagnostic( ).error == ENTITIES_CANCELLED,
+		   "entity cancellation ignored" );
+	const char *invalid[] = { "{ \"key\" }", "{ \"key\" \"unterminated }", "{ } /* unclosed", "{ { } }",
+							  "{ \"\" \"value\" }" };
+	for ( int i = 0; i < 5; ++i ) {
+		bytes = EntityFixture( invalid[ i ], int( strlen( invalid[ i ] ) ) + 1 );
+		Check( bsp.Open( bytes.Ptr( ), bytes.Num( ) ) && !entities.Open( bsp ) &&
+				   entities.Diagnostic( ).error == ENTITIES_BAD_SYNTAX && entities.Count( ) == 0,
+			   "malformed entity accepted" );
+	}
+	const char padding[] = "{ }\0hidden";
+	bytes				 = EntityFixture( padding, sizeof( padding ) );
+	Check( bsp.Open( bytes.Ptr( ), bytes.Num( ) ) && !entities.Open( bsp ) &&
+			   entities.Diagnostic( ).error == ENTITIES_BAD_PADDING,
+		   "hidden entity payload accepted" );
+	const char numbers[] = "{ \"origin\" \"1 2 junk\" \"angle\" \"1e999\" \"hex\" \"0x1\" }";
+	bytes				 = EntityFixture( numbers, sizeof( numbers ) );
+	Check( bsp.Open( bytes.Ptr( ), bytes.Num( ) ) && entities.Open( bsp ) &&
+			   !entities.Vector( 0, "origin", origin, found ) && !entities.Scalar( 0, "angle", angle, found ) &&
+			   !entities.Scalar( 0, "hex", angle, found ),
+		   "malformed/nonfinite entity numbers accepted" );
+}
+
+static void TestStructuralMap( ) {
+	fixture_t	   fixture;
+	unsigned char *leaves = fixture.Allocate( LUMP_LEAVES, 2 * 48 );
+	PutInt( leaves, -1 );
+	unsigned char *nodes = fixture.Allocate( LUMP_NODES, 72 );
+	PutInt( nodes + 4, -2 );
+	PutInt( nodes + 8, 1 );
+	// The second split visits a tangent cell and a real cell using the same solid leaf.
+	PutInt( nodes + 36 + 4, -1 );
+	PutInt( nodes + 36 + 8, -1 );
+	PutFloat( fixture.lumps[ LUMP_PLANES ].Ptr( ) + 12, 16 );
+	idList<unsigned char> bytes = fixture.Build( );
+	bspView_t			  bsp;
+	Check( bsp.Open( bytes.Ptr( ), bytes.Num( ) ), "structural source rejected" );
+	mapSettings_t settings;
+	settings.structuralCells = true;
+	testFile_t	output;
+	mapReport_t report;
+	Check( WriteCollisionMap( bsp, 0, output, settings, report ) && report.structuralBrushes == 1 &&
+			   report.brushes == 0,
+		   "solid leaf was not reconstructed independently of authored brushes" );
+	output.bytes.Append( 0 );
+	const char *text = reinterpret_cast<const char *>( output.bytes.Ptr( ) );
+	Check( strstr( text, "// source solid leaf 0" ) != NULL && strstr( text, "( 1 0 0 -16 )" ) != NULL,
+		   "structural split plane has the wrong half-space" );
+	settings.geometry.limits.maximumReferences = 2;
+	testFile_t limited;
+	Check( !WriteCollisionMap( bsp, 0, limited, settings, report ) && report.geometry.error == GEOMETRY_WORK_LIMIT,
+		   "structural work budget ignored" );
+}
+
+static void TestProcAreas( ) {
+	procAreaBounds_t bounds;
+	const float		 first[ 3 ]			= { -12, 3, 4 };
+	const float		 second[ 3 ]		= { 7, -5, 4 };
+	const float		 invalidVertex[ 3 ] = { -20, HUGE_VALF, 8 };
+	Check( !bounds.hasVertices && bounds.AddVertex( first ) && bounds.AddVertex( second ) &&
+			   !bounds.AddVertex( invalidVertex ) && bounds.hasVertices && bounds.minimum[ 0 ] == -12 &&
+			   bounds.minimum[ 1 ] == -5 && bounds.minimum[ 2 ] == 4 && bounds.maximum[ 0 ] == 7 &&
+			   bounds.maximum[ 1 ] == 3 && bounds.maximum[ 2 ] == 4,
+		   "native PROC vertex bounds mishandled an extremum or partially applied an invalid vertex" );
+
+	idList<procAreaNode_t> source;
+	source.SetNum( 2 );
+	const procAreaNode_t root  = { { 1, 0, 0, -4 }, { 1, -1 } };
+	const procAreaNode_t split = { { 0, 0, 1, -2 }, { -2, 0 } };
+	source[ 0 ]				   = root;
+	source[ 1 ]				   = split;
+	bspSettings_t		 limits;
+	procAreaDiagnostic_t diagnostic;
+	uint64_t			 work = 2;
+	procAreaView_t		 view;
+	const double		 area0[ 3 ]	  = { 4, 0, 0 };
+	const double		 area1[ 3 ]	  = { 5, 0, 3 };
+	const double		 solid[ 3 ]	  = { 5, 0, 2 };
+	const double		 invalid[ 3 ] = { 1e300, 0, 0 };
+	Check( view.Adopt( source, 2, limits, work, diagnostic ) && source.Num( ) == 0 && work == 0 &&
+			   diagnostic.depth == 2 && view.NodeCount( ) == 2 && view.AreaCount( ) == 2 && view.AreaAt( area0 ) == 0 &&
+			   view.AreaAt( area1 ) == 1 && view.AreaAt( solid ) == procAreaView_t::SOLID &&
+			   view.AreaAt( invalid ) == procAreaView_t::INVALID,
+		   "native PROC ownership or halfspace tie rule changed" );
+	source.SetNum( 2 );
+	source[ 0 ]				  = root;
+	source[ 1 ]				  = split;
+	source[ 1 ].children[ 1 ] = 1;
+	work					  = 2;
+	Check( !view.Adopt( source, 2, limits, work, diagnostic ) && diagnostic.error == PROC_AREA_BAD_TREE &&
+			   source.Num( ) == 2 && view.AreaAt( area0 ) == procAreaView_t::INVALID,
+		   "native PROC accepted a cycle" );
+	source[ 1 ]				  = split;
+	source[ 0 ].children[ 0 ] = -1;
+	work					  = 2;
+	Check( !view.Adopt( source, 2, limits, work, diagnostic ) && diagnostic.error == PROC_AREA_BAD_TREE,
+		   "native PROC accepted an unreachable node" );
+	source[ 0 ]				  = root;
+	source[ 1 ].children[ 0 ] = -3;
+	work					  = 2;
+	Check( !view.Adopt( source, 2, limits, work, diagnostic ) && diagnostic.error == PROC_AREA_BAD_TREE,
+		   "native PROC accepted an out-of-range area leaf" );
+	source[ 1 ]			= split;
+	limits.maximumDepth = 1;
+	work				= 2;
+	Check( !view.Adopt( source, 2, limits, work, diagnostic ) && diagnostic.error == PROC_AREA_DEPTH_LIMIT,
+		   "native PROC ignored its depth limit" );
+	limits = bspSettings_t( );
+	work   = 1;
+	Check( !view.Adopt( source, 2, limits, work, diagnostic ) && diagnostic.error == PROC_AREA_WORK_LIMIT,
+		   "native PROC ignored its shared work budget" );
+	limits.memoryLimit = 1;
+	work			   = 2;
+	Check( !view.Adopt( source, 2, limits, work, diagnostic ) && diagnostic.error == PROC_AREA_MEMORY_LIMIT,
+		   "native PROC ignored its memory budget" );
+	limits			 = bspSettings_t( );
+	int cancelAfter	 = 1;
+	limits.cancelled = Cancel;
+	limits.context	 = &cancelAfter;
+	work			 = 2;
+	Check( !view.Adopt( source, 2, limits, work, diagnostic ) && diagnostic.error == PROC_AREA_CANCELLED,
+		   "native PROC ignored cancellation" );
+	limits						= bspSettings_t( );
+	const procAreaNode_t single = { { 0, 0, 0, 0 }, { -1, -1 } };
+	source.SetNum( 1 );
+	source[ 0 ] = single;
+	work		= 1;
+	Check( view.Adopt( source, 1, limits, work, diagnostic ) && view.AreaAt( area0 ) == 0 && view.AreaAt( area1 ) == 0,
+		   "native dmap single-leaf sentinel did not resolve to area zero" );
+}
+
+static void TestProcVolume( ) {
+	idList<procAreaNode_t> nodes;
+	nodes.SetNum( 2 );
+	const procAreaNode_t enter = { { 1, 0, 0, 0.5f }, { 1, -1 } };
+	const procAreaNode_t leave = { { 1, 0, 0, -0.5f }, { -1, -2 } };
+	nodes[ 0 ]				   = enter;
+	nodes[ 1 ]				   = leave;
+	bspSettings_t		 limits;
+	procAreaDiagnostic_t diagnostic;
+	uint64_t			 work = 100000;
+	procAreaView_t		 view;
+	Check( view.Adopt( nodes, 2, limits, work, diagnostic ), "native PROC slab did not load" );
+
+	const double   start[ 3 ]	 = { -2, 0, 0 };
+	const double   end[ 3 ]		 = { 2, 0, 0 };
+	const double   boundary[ 3 ] = { -0.5, 0, 0 };
+	procAreaExit_t exit;
+	Check( view.FirstExit( start, end, 0, limits, work, exit, diagnostic ) && exit.hit && exit.area == 1 &&
+			   exit.fraction == 0.375 && exit.normal[ 0 ] == 1 && exit.point[ 0 ] == -0.5,
+		   "forward PROC segment did not return the first foreign span" );
+	Check( view.FirstExit( end, start, 0, limits, work, exit, diagnostic ) && exit.hit && exit.area == 1 &&
+			   exit.fraction == 0.375 && exit.normal[ 0 ] == -1 && exit.point[ 0 ] == 0.5,
+		   "reverse PROC segment did not preserve the closest exit and oriented normal" );
+	Check( view.FirstExit( start, boundary, 0, limits, work, exit, diagnostic ) && !exit.hit,
+		   "touching a native split at the end of a segment counted as an exit" );
+	Check( view.FirstExit( boundary, end, 0, limits, work, exit, diagnostic ) && exit.hit && exit.fraction == 0 &&
+			   exit.normal[ 0 ] == 1,
+		   "leaving the native split at the segment origin lost its normal" );
+	Check( !view.FirstExit( start, end, 1, limits, work, exit, diagnostic ) && diagnostic.error == PROC_AREA_BAD_QUERY,
+		   "PROC segment accepted an anchor in a different area" );
+
+	double corners[ 8 ][ 3 ] = { { -2, -1, -1 }, { -2, -1, 1 }, { -2, 1, -1 }, { -2, 1, 1 },
+								 { 2, -2, -2 },	 { 2, -2, 2 },	{ 2, 2, -2 },  { 2, 2, 2 } };
+	for ( int i = 0; i < 8; ++i ) {
+		Check( view.AreaAt( corners[ i ] ) == 0, "slab fixture needs all corners in its owner" );
+	}
+	procAreaContainment_t volume;
+	Check( view.ContainsFrustum( corners, 0, limits, work, volume, diagnostic ) && !volume.contained &&
+			   volume.area == 1 && volume.point[ 0 ] > -0.5 && volume.point[ 0 ] < 0.5 &&
+			   view.AreaAt( volume.point ) == 1,
+		   "corner-only containment missed a foreign slab through the frustum" );
+	for ( int i = 4; i < 8; ++i ) {
+		corners[ i ][ 0 ] = -0.5;
+	}
+	Check( view.ContainsFrustum( corners, 0, limits, work, volume, diagnostic ) && volume.contained,
+		   "touching a foreign area at a shared face rejected an otherwise contained frustum" );
+	for ( int i = 0; i < 4; ++i ) {
+		corners[ i ][ 1 ] = 0;
+		corners[ i ][ 2 ] = 0;
+	}
+	Check( view.ContainsFrustum( corners, 0, limits, work, volume, diagnostic ) && volume.contained,
+		   "native spotlight with a collapsed near cap was rejected" );
+	corners[ 7 ][ 0 ] = -1;
+	Check( !view.ContainsFrustum( corners, 0, limits, work, volume, diagnostic ) &&
+			   diagnostic.error == PROC_AREA_BAD_QUERY,
+		   "malformed nonplanar frustum was accepted" );
+	corners[ 7 ][ 0 ] = -0.5;
+
+	nodes.SetNum( 2 );
+	nodes[ 0 ]				 = enter;
+	nodes[ 1 ]				 = leave;
+	nodes[ 1 ].children[ 1 ] = 0;
+	Check( view.Adopt( nodes, 1, limits, work, diagnostic ), "native PROC solid slab did not load" );
+	Check( view.FirstExit( start, end, 0, limits, work, exit, diagnostic ) && exit.hit &&
+			   exit.area == procAreaView_t::SOLID && exit.fraction == 0.375,
+		   "native PROC segment treated solid as owner" );
+	for ( int i = 4; i < 8; ++i ) {
+		corners[ i ][ 0 ] = 2;
+	}
+	Check( view.ContainsFrustum( corners, 0, limits, work, volume, diagnostic ) && !volume.contained &&
+			   volume.area == procAreaView_t::SOLID,
+		   "native PROC frustum treated solid as owner" );
+	limits.memoryLimit = 1;
+	Check( !view.FirstExit( start, end, 0, limits, work, exit, diagnostic ) &&
+			   diagnostic.error == PROC_AREA_MEMORY_LIMIT,
+		   "native PROC segment ignored memory budget" );
+	Check( !view.ContainsFrustum( corners, 0, limits, work, volume, diagnostic ) &&
+			   diagnostic.error == PROC_AREA_MEMORY_LIMIT,
+		   "native PROC containment ignored memory budget" );
+	limits = bspSettings_t( );
+	work   = 0;
+	Check( !view.FirstExit( start, end, 0, limits, work, exit, diagnostic ) && diagnostic.error == PROC_AREA_WORK_LIMIT,
+		   "native PROC segment ignored work budget" );
+	Check( !view.ContainsFrustum( corners, 0, limits, work, volume, diagnostic ) &&
+			   diagnostic.error == PROC_AREA_WORK_LIMIT,
+		   "native PROC containment ignored work budget" );
+	int cancelAfter	 = 1;
+	limits.cancelled = Cancel;
+	limits.context	 = &cancelAfter;
+	work			 = 1000;
+	Check( !view.ContainsFrustum( corners, 0, limits, work, volume, diagnostic ) &&
+			   diagnostic.error == PROC_AREA_CANCELLED,
+		   "native PROC containment ignored cancellation" );
+}
+
+static void TestProjectorAreaSides( ) {
+	idList<procAreaNode_t> nodes;
+	const procAreaNode_t   portal = { { 0, 1, 0, -3 }, { -2, -1 } };
+	nodes.Append( portal );
+	bspSettings_t		 limits;
+	procAreaView_t		 areas;
+	procAreaDiagnostic_t diagnostic;
+	uint64_t			 work = 100000;
+	Check( areas.Adopt( nodes, 2, limits, work, diagnostic ), "side-fit portal fixture did not load" );
+
+	lightProjector_t spot			= { };
+	spot.direction[ 0 ]				= 1;
+	spot.target[ 0 ]				= 8;
+	spot.right[ 1 ]					= 4;
+	spot.up[ 2 ]					= 2;
+	spot.end[ 0 ]					= 8;
+	const lightProjector_t original = spot;
+	bool				   trimmed;
+	Check( FitProjectorAreaSides( areas, limits, work, spot, trimmed ) && trimmed && spot.target[ 1 ] < 0 &&
+			   spot.target[ 1 ] + spot.right[ 1 ] <= 2.98f && spot.target[ 1 ] + spot.right[ 1 ] > 2.9f &&
+			   spot.target[ 1 ] - spot.right[ 1 ] == -4 && spot.up[ 2 ] == original.up[ 2 ] &&
+			   spot.end[ 0 ] == original.end[ 0 ] && spot.origin[ 0 ] == original.origin[ 0 ],
+		   "transverse side fan did not inset the portal-facing edge" );
+	Check( FitProjectorAreaSides( areas, limits, work, spot, trimmed ) && !trimmed,
+		   "already contained projector changed on a second pass" );
+
+	spot			 = original;
+	spot.origin[ 1 ] = 3;
+	Check( FitProjectorAreaSides( areas, limits, work, spot, trimmed ) && !trimmed &&
+			   spot.right[ 1 ] == original.right[ 1 ],
+		   "side fit clipped a central beam on an area boundary" );
+
+	spot = original;
+	work = 0;
+	Check( !FitProjectorAreaSides( areas, limits, work, spot, trimmed ) && !trimmed &&
+			   spot.right[ 1 ] == original.right[ 1 ],
+		   "side fit ignored work exhaustion or partially changed the beam" );
+
+	const procAreaNode_t depthPortal = { { 1, 0, 0, -3 }, { -2, -1 } };
+	nodes.Append( depthPortal );
+	work = 100000;
+	Check( areas.Adopt( nodes, 2, limits, work, diagnostic ), "depth-fit portal fixture did not load" );
+	spot = original;
+	Check( FitProjectorAreaSides( areas, limits, work, spot, trimmed ) && trimmed && spot.start[ 0 ] == 0 &&
+			   spot.end[ 0 ] < 3 && spot.end[ 0 ] > 2.9f && spot.end[ 0 ] == spot.farDepth &&
+			   spot.right[ 1 ] == original.right[ 1 ] && spot.origin[ 0 ] == original.origin[ 0 ],
+		   "area fit did not cap the central beam at its first portal" );
+
+	const procAreaNode_t depthSolid = { { 1, 0, 0, -3 }, { 0, -1 } };
+	nodes.Append( depthSolid );
+	work = 100000;
+	Check( areas.Adopt( nodes, 1, limits, work, diagnostic ), "single-area solid cap fixture did not load" );
+	spot = original;
+	Check( FitProjectorAreaSides( areas, limits, work, spot, trimmed ) && trimmed && spot.start[ 0 ] == 0 &&
+			   spot.end[ 0 ] < 3 && spot.end[ 0 ] > 2.9f && spot.end[ 0 ] == spot.farDepth &&
+			   spot.right[ 1 ] == original.right[ 1 ] && spot.origin[ 0 ] == original.origin[ 0 ],
+		   "single-area fit did not cap the central beam at its first solid leaf" );
+
+	areas.Clear( );
+	spot = original;
+	work = 0;
+	Check( FitProjectorAreaSides( areas, limits, work, spot, trimmed ) && !trimmed && work == 0 &&
+			   spot.end[ 0 ] == original.end[ 0 ] && spot.right[ 1 ] == original.right[ 1 ],
+		   "no-PROC projector fallback changed the authored beam" );
+}
+
+static void TestProjectorSourceWalls( ) {
+	const uint32_t opaque	   = raven::CONTENTS_SOLID | raven::CONTENTS_OPAQUE | raven::CONTENTS_DETAIL;
+	const uint32_t translucent = opaque | raven::CONTENTS_TRANSLUCENT;
+
+	struct wallCase_t {
+		uint32_t contents;
+		float	 distance;
+		bool	 portal;
+		float	 expectedMaximum;
+	};
+
+	const wallCase_t cases[] = { { opaque, 2, false, 1.98f },
+								 { opaque, 2, true, 1.98f },
+								 { opaque, 3.5f, true, 2.98f },
+								 { translucent, 2, true, 2.98f },
+								 { translucent, 2, false, 4 } };
+	for ( int i = 0; i < int( sizeof( cases ) / sizeof( cases[ 0 ] ) ); ++i ) {
+		const wallCase_t &test = cases[ i ];
+		fixture_t		  fixture;
+		unsigned char	 *shader = fixture.lumps[ LUMP_SHADERS ].Ptr( );
+		PutInt( shader + 64, 0 );
+		PutInt( shader + 68, int( test.contents ) );
+		unsigned char *planes = fixture.Allocate( LUMP_PLANES, 7 * 16 );
+		PutFloat( planes, 1 );
+		unsigned char *sides = fixture.Allocate( LUMP_BRUSH_SIDES, 6 * 12 );
+		for ( int side = 0; side < 6; ++side ) {
+			unsigned char *plane = planes + ( side + 1 ) * 16;
+			PutFloat( plane + ( side / 2 ) * 4, ( side & 1 ) != 0 ? -1 : 1 );
+			PutFloat( plane + 12, side == 3 ? -test.distance : 16 );
+			PutInt( sides + side * 12, side + 1 );
+			PutInt( sides + side * 12 + 8, -1 );
+		}
+		PutInt( fixture.Allocate( LUMP_BRUSHES, 12 ) + 4, 6 );
+		fixture.Allocate( LUMP_LEAF_BRUSHES, 4 );
+		PutInt( fixture.lumps[ LUMP_LEAVES ].Ptr( ) + 44, 1 );
+		PutInt( fixture.lumps[ LUMP_MODELS ].Ptr( ) + 36, 1 );
+
+		const idList<unsigned char> bytes = fixture.Build( );
+		bspView_t					bsp;
+		bspModel_t					world;
+		if ( !bsp.Open( bytes.Ptr( ), bytes.Num( ) ) || !bsp.ReadModel( 0, world ) ) {
+			Check( false, "source wall projector fixture could not open" );
+			return;
+		}
+		idList<procAreaNode_t> nodes;
+		const procAreaNode_t   root =
+			test.portal ? procAreaNode_t{ { 0, 1, 0, -3 }, { -2, -1 } } : procAreaNode_t{ { 0, 0, 0, 0 }, { -1, -1 } };
+		nodes.Append( root );
+		bspSettings_t		 limits;
+		procAreaView_t		 areas;
+		procAreaDiagnostic_t diagnostic;
+		uint64_t			 work = 100000;
+		Check( areas.Adopt( nodes, test.portal ? 2 : 1, limits, work, diagnostic ),
+			   "source wall PROC fixture did not load" );
+		lightProjector_t spot = { };
+		spot.direction[ 0 ]	  = 1;
+		spot.target[ 0 ]	  = 8;
+		spot.right[ 1 ]		  = 4;
+		spot.up[ 2 ]		  = 2;
+		spot.end[ 0 ]		  = 8;
+		bool	   trimmed;
+		const bool expectTrim = test.expectedMaximum < 4;
+		Check( FitProjectorAreaSides( areas, limits, work, spot, trimmed, &bsp, &world ) && trimmed == expectTrim &&
+				   spot.target[ 1 ] + spot.right[ 1 ] <= test.expectedMaximum &&
+				   spot.target[ 1 ] + spot.right[ 1 ] > test.expectedMaximum - 0.08f &&
+				   spot.target[ 1 ] - spot.right[ 1 ] == -4 && spot.up[ 2 ] == 2 && spot.end[ 0 ] == 8,
+			   "side fan did not preserve the nearest opaque brush or native boundary" );
+	}
+}
+
+
+static void TestWorldRay( ) {
+	fixture_t	   fixture;
+	const int	   brushCount = 4;
+	unsigned char *planes	  = fixture.Allocate( LUMP_PLANES, ( brushCount * 6 + 1 ) * 16 );
+	PutFloat( planes, 1 );
+	PutFloat( planes + 12, 32 );
+	unsigned char *shaders = fixture.Allocate( LUMP_SHADERS, 3 * 72 );
+	for ( int i = 0; i < 3; ++i ) {
+		memcpy( shaders + i * 72, "textures/test/brush", sizeof( "textures/test/brush" ) );
+		PutInt( shaders + i * 72 + 68,
+				i == 0 ? raven::CONTENTS_PLAYERCLIP : raven::CONTENTS_SOLID | raven::CONTENTS_OPAQUE );
+	}
+	PutInt( shaders + 72 + 64, raven::SURF_SKY );
+	unsigned char *brushes				= fixture.Allocate( LUMP_BRUSHES, brushCount * 12 );
+	unsigned char *sides				= fixture.Allocate( LUMP_BRUSH_SIDES, brushCount * 6 * 12 );
+	const float	   startX[ brushCount ] = { 10, 25, 40, 60 };
+	for ( int i = 0; i < brushCount; ++i ) {
+		PutInt( brushes + i * 12, i * 6 );
+		PutInt( brushes + i * 12 + 4, 6 );
+		PutInt( brushes + i * 12 + 8, i < 2 ? i : 2 );
+		for ( int side = 0; side < 6; ++side ) {
+			const int	   index	= i * 6 + side;
+			const bool	   negative = ( side & 1 ) != 0;
+			unsigned char *plane	= planes + ( index + 1 ) * 16;
+			PutFloat( plane + ( side / 2 ) * 4, negative ? -1 : 1 );
+			PutFloat( plane + 12, side >= 2 ? 128 : ( negative ? -startX[ i ] : startX[ i ] + 10 ) );
+			PutInt( sides + index * 12, index + 1 );
+			PutInt( sides + index * 12 + 4, i < 2 ? i : 2 );
+			PutInt( sides + index * 12 + 8, -1 );
+		}
+	}
+	unsigned char *leaves = fixture.Allocate( LUMP_LEAVES, 2 * 48 );
+	PutInt( fixture.lumps[ LUMP_NODES ].Ptr( ) + 8, -2 );
+	PutInt( leaves + 40, 0 );
+	PutInt( leaves + 44, 3 );
+	PutInt( leaves + 48 + 40, 3 );
+	PutInt( leaves + 48 + 44, 2 );
+	unsigned char *references = fixture.Allocate( LUMP_LEAF_BRUSHES, 5 * 4 );
+	const int	   order[]	  = { 3, 2, 1, 0, 1 };
+	for ( int i = 0; i < 5; ++i ) {
+		PutInt( references + i * 4, order[ i ] );
+	}
+	PutInt( fixture.lumps[ LUMP_MODELS ].Ptr( ) + 36, brushCount );
+	const idList<unsigned char> bytes = fixture.Build( );
+	bspView_t					bsp;
+	bspModel_t					world;
+	if ( !bsp.Open( bytes.Ptr( ), bytes.Num( ) ) || !bsp.ReadModel( 0, world ) ) {
+		Check( false, "world ray fixture could not open" );
+		return;
+	}
+	const double  start[ 3 ]		= { 0, 0, 0 };
+	const double  inside[ 3 ]		= { 45, 0, 0 };
+	const double  end[ 3 ]			= { 80, 0, 0 };
+	const double  shortRay[ 3 ]		= { 36, 0, 0 };
+	const double  tangentStart[ 3 ] = { 0, 128, 0 };
+	const double  tangentEnd[ 3 ]	= { 80, 128, 0 };
+	bspSettings_t limits;
+	uint64_t	  work = 1024;
+	worldRay_t	  hit;
+	Check( TraceWorldRay( bsp, world, start, end, limits, work, hit ) && hit.brush == 2 && hit.side == 13 &&
+			   hit.fraction == 0.5 && !hit.startSolid && work < 1024,
+		   "world ray did not select nearest opaque hit through BSP split" );
+	Check( TraceWorldRay( bsp, world, start, shortRay, limits, work, hit ) && hit.brush == -1 && hit.fraction == 1,
+		   "world ray hit sky or playerclip" );
+	Check( TraceWorldRay( bsp, world, tangentStart, tangentEnd, limits, work, hit ) && hit.brush == -1,
+		   "world ray tangent was counted as an obstruction" );
+	Check( TraceWorldRay( bsp, world, inside, end, limits, work, hit ) && hit.startSolid && hit.brush == 2 &&
+			   hit.fraction == 0,
+		   "world ray failed to mark a solid start" );
+	work = 1;
+	Check( !TraceWorldRay( bsp, world, start, end, limits, work, hit ) && hit.brush == -1,
+		   "world ray exposed a partial hit after budget exhaustion" );
+	int cancelled	 = 1;
+	limits.cancelled = Cancel;
+	limits.context	 = &cancelled;
+	work			 = 1024;
+	Check( !TraceWorldRay( bsp, world, start, end, limits, work, hit ) && work == 1024,
+		   "world ray ignored cancellation" );
+
+	limits.cancelled = NULL;
+	work			 = 100000;
+	retainedLight_t		light;
+	lightRaySettings_t	settings;
+	settings.spacing = 32;
+	pointLightBounds_t bounds;
+	Check( TrimPointLight( bsp, world, light, settings, limits, work, bounds ) && bounds.trimmed &&
+			   bounds.radius[ 0 ] == 56 && bounds.radius[ 1 ] == 64 && bounds.radius[ 2 ] == 64 &&
+			   bounds.origin[ 0 ] == -8 && bounds.center[ 0 ] == 8 && ( bounds.escapedFaces & 2 ) == 0 &&
+			   ( bounds.escapedFaces & 1 ) != 0,
+		   "point trim lost the emitter offset, wall margin or escaped bound" );
+	light.protectedSource		= true;
+	const uint64_t previousWork = work;
+	Check( TrimPointLight( bsp, world, light, settings, limits, work, bounds ) && !bounds.trimmed && bounds.rays == 0 &&
+			   previousWork == work,
+		   "protected point light was traced or trimmed" );
+	light.protectedSource = false;
+	light.origin[ 0 ]	  = 45;
+	Check( TrimPointLight( bsp, world, light, settings, limits, work, bounds ) && !bounds.trimmed && bounds.rays == 1,
+		   "point trim accepted a start inside solid" );
+
+	light.origin[ 0 ]	  = 0;
+	light.direction[ 0 ]  = 0.8f;
+	light.direction[ 1 ]  = 0.6f;
+	light.direction[ 2 ]  = 0;
+	light.targetDistance  = 64;
+	light.targetRadius	  = 10;
+	light.nativeRadius	  = 96;
+	lightProjector_t spot = SpotlightProjector( light );
+	projectorTrim_t	 projection;
+	Check( TrimProjectorDepth( bsp, world, settings, limits, work, spot, projection ) && projection.trimmed &&
+			   projection.tilted && spot.end[ 0 ] == 48 && spot.end[ 1 ] == 0 && spot.end[ 2 ] == 0 &&
+			   spot.right[ 1 ] < 0,
+		   "projector did not use the common oblique receiver cap" );
+	light.direction[ 0 ] = -1;
+	light.direction[ 1 ] = 0;
+	spot				 = SpotlightProjector( light );
+	Check( TrimProjectorDepth( bsp, world, settings, limits, work, spot, projection ) && !projection.trimmed &&
+			   spot.end[ 0 ] == -96 && projection.rays > 0,
+		   "projector did not preserve its original depth on escape" );
+}
+
+static void TestCollisionMap( ) {
+	fixture_t	   fixture;
+	unsigned char *planes = fixture.Allocate( LUMP_PLANES, 6 * 16 );
+	for ( int i = 0; i < 6; ++i ) {
+		PutFloat( planes + i * 16 + ( i / 2 ) * 4, i & 1 ? -1.0f : 1.0f );
+		PutFloat( planes + i * 16 + 12, 32.0f );
+	}
+	unsigned char *shaders		 = fixture.Allocate( LUMP_SHADERS, 5 * 72 );
+	const uint32_t contents[ 5 ] = { raven::CONTENTS_SOLID | raven::CONTENTS_OPAQUE,
+									 raven::CONTENTS_SOLID | raven::CONTENTS_OPAQUE | raven::CONTENTS_TRANSLUCENT,
+									 raven::CONTENTS_PLAYERCLIP | raven::CONTENTS_SHOTCLIP, 0, 0 };
+	for ( int i = 0; i < 5; ++i ) {
+		const char *name = i == 4 ? "textures/system/areaportal" : "textures/test/brush";
+		memcpy( shaders + i * 72, name, strlen( name ) + 1 );
+		PutInt( shaders + i * 72 + 68, int32_t( contents[ i ] ) );
+	}
+	unsigned char *brushes = fixture.Allocate( LUMP_BRUSHES, 5 * 12 );
+	unsigned char *sides   = fixture.Allocate( LUMP_BRUSH_SIDES, 5 * 6 * 12 );
+	for ( int i = 0; i < 5; ++i ) {
+		PutInt( brushes + i * 12, i * 6 );
+		PutInt( brushes + i * 12 + 4, 6 );
+		PutInt( brushes + i * 12 + 8, i );
+		for ( int side = 0; side < 6; ++side ) {
+			unsigned char *record = sides + ( i * 6 + side ) * 12;
+			PutInt( record, side );
+			PutInt( record + 4, i );
+			PutInt( record + 8, -1 );
+		}
+	}
+	PutInt( fixture.lumps[ LUMP_MODELS ].Ptr( ) + 36, 5 );
+	idList<unsigned char>		bytes	 = fixture.Build( );
+	const idList<unsigned char> original = bytes;
+	bspView_t					bsp;
+	Check( bsp.Open( bytes.Ptr( ), bytes.Num( ) ), "map fixture invalid" );
+	mapSettings_t settings;
+	settings.renderModel = "models/q3convert/test.lwo";
+	mapReport_t report;
+	testFile_t	output;
+	Check( WriteCollisionMap( bsp, 0, output, settings, report ), "native collision map export failed" );
+	Check( report.brushes == 3 && report.opaqueBrushes == 1 && report.nonOpaqueBrushes == 1 &&
+			   report.filteredBrushes == 1 && report.nonCollisionBrushes == 1 && report.sourceAreaPortals == 1,
+		   "map collision classes or source portal provenance lost" );
+	Check( report.references == 45 && report.bytesWritten == uint64_t( output.bytes.Num( ) ),
+		   "map work or output accounting wrong" );
+	testFile_t repeat;
+	Check( WriteCollisionMap( bsp, 0, repeat, settings, report ) && repeat.bytes.Num( ) == output.bytes.Num( ) &&
+			   memcmp( repeat.bytes.Ptr( ), output.bytes.Ptr( ), output.bytes.Num( ) ) == 0,
+		   "map output not deterministic" );
+	output.bytes.Append( 0 );
+	const char *text = reinterpret_cast<const char *>( output.bytes.Ptr( ) );
+	Check( strstr( text, "( 1 0 0 -32 )" ) != NULL && strstr( text, "( -1 0 0 -32 )" ) != NULL,
+		   "native plane equation or source side orientation changed" );
+	Check( strstr( text, "/solid_translucent\"" ) != NULL && strstr( text, "/filtered_5\"" ) != NULL &&
+			   strstr( text, "\"origin\" \"0 0 0\"" ) != NULL && strstr( text, settings.renderModel ) != NULL,
+		   "map material assignment or model transform changed" );
+	const char *portal = strstr( text, "textures/editor/visportal" );
+	Check( portal != NULL && strstr( portal + 1, "textures/editor/visportal" ) == NULL &&
+			   strstr( portal, "textures/common/nodraw" ) != NULL,
+		   "source areaportal did not emit exactly one native portal face" );
+	settings.inlineWorld = true;
+	testFile_t inlined;
+	Check( WriteCollisionMap( bsp, 0, inlined, settings, report ), "native world inlining export failed" );
+	inlined.bytes.Append( 0 );
+	const char *inlinedText = reinterpret_cast<const char *>( inlined.bytes.Ptr( ) );
+	Check( strstr( text, "\"inline\" \"1\"" ) == NULL &&
+			   strstr( inlinedText, "\"inline\" \"1\"\n\"noclipmodel\" \"1\"" ) != NULL,
+		   "native world inlining was not confined to the selected output" );
+	settings.inlineWorld = false;
+	testFile_t materials;
+	Check( WriteCollisionMaterials( materials, settings, report ), "collision helpers failed" );
+	materials.bytes.Append( 0 );
+	const char *definitions = reinterpret_cast<const char *>( materials.bytes.Ptr( ) );
+	Check( strstr( definitions, "/opaque\n{\nnoShadows\nforceOpaque\n}" ) != NULL &&
+			   strstr( definitions, "/solid_translucent\n{\nnoShadows\ntranslucent\n}" ) != NULL &&
+			   strstr( definitions,
+					   "/filtered_5\n{\nnoShadows\ntranslucent\nnonsolid\nplayerclip\nprojectileclip\nshotclip\n}" ) !=
+				   NULL,
+		   "helper opacity/filtered collision regression" );
+	testFile_t failure;
+	failure.quota = 40;
+	Check( !WriteCollisionMap( bsp, 0, failure, settings, report ) && report.error == MAP_WRITE_ERROR,
+		   "short map write accepted" );
+	settings.outputLimit = 32;
+	testFile_t limited;
+	Check( !WriteCollisionMap( bsp, 0, limited, settings, report ) && report.error == MAP_OUTPUT_LIMIT &&
+			   limited.bytes.Num( ) <= 32,
+		   "map output limit ignored" );
+	settings				= mapSettings_t( );
+	settings.materialPrefix = "textures/../invalid";
+	testFile_t invalid;
+	Check( !WriteCollisionMap( bsp, 0, invalid, settings, report ) && report.error == MAP_BAD_INPUT &&
+			   invalid.bytes.Num( ) == 0,
+		   "unsafe material namespace accepted" );
+	settings							 = mapSettings_t( );
+	settings.geometry.limits.memoryLimit = size_t( bytes.Num( ) );
+	Check( !WriteCollisionMap( bsp, 0, invalid, settings, report ) && report.geometry.error == GEOMETRY_MEMORY_LIMIT,
+		   "map memory limit ignored" );
+	settings								   = mapSettings_t( );
+	settings.geometry.limits.maximumReferences = 5;
+	Check( !WriteCollisionMap( bsp, 0, invalid, settings, report ) && report.geometry.error == GEOMETRY_WORK_LIMIT,
+		   "map shared work limit ignored" );
+	settings = mapSettings_t( );
+	testFile_t cancelled;
+	settings.geometry.limits.cancelled = CancelAfterWrite;
+	settings.geometry.limits.context   = &cancelled;
+	Check( !WriteCollisionMap( bsp, 0, cancelled, settings, report ) && report.geometry.error == GEOMETRY_CANCELLED,
+		   "map mid-output cancellation ignored" );
+	Check( bytes.Num( ) == original.Num( ) && memcmp( bytes.Ptr( ), original.Ptr( ), bytes.Num( ) ) == 0,
+		   "map export changed source payload" );
+	const unsigned int feedbackFlags = raven::SURF_METALSTEPS | raven::SURF_SLICK | raven::SURF_NODAMAGE |
+									   raven::SURF_NOIMPACT | raven::SURF_NOMARKS | raven::SURF_NOSTEPS;
+	PutInt( shaders + 64, int( feedbackFlags ) );
+	PutInt( shaders + 72 + 64, RavenMaterialId( "glass" ) | raven::SURF_NOIMPACT );
+	PutInt( shaders + 144 + 64, RavenMaterialId( "solidwood" ) );
+	bytes = fixture.Build( );
+	Check( bsp.Open( bytes.Ptr( ), bytes.Num( ) ), "typed collision source invalid" );
+	settings			   = mapSettings_t( );
+	settings.surfaceSource = &bsp;
+	testFile_t typedMap;
+	Check( WriteCollisionMap( bsp, 0, typedMap, settings, report ) && report.brushes == 3 &&
+			   report.opaqueBrushes == 1 && report.nonOpaqueBrushes == 1 && report.filteredBrushes == 1,
+		   "surface metadata changed collision/opacity classes" );
+	typedMap.bytes.Append( 0 );
+	text = reinterpret_cast<const char *>( typedMap.bytes.Ptr( ) );
+	Check( strstr( text, "/opaque/surface_95\"" ) && strstr( text, "/solid_translucent/surface_132\"" ) &&
+			   strstr( text, "/filtered_5/surface_32\"" ),
+		   "per-side collision feedback references lost" );
+	testFile_t typedMaterials;
+	Check( WriteCollisionMaterials( typedMaterials, settings, report ), "typed collision declarations failed" );
+	typedMaterials.bytes.Append( 0 );
+	definitions = reinterpret_cast<const char *>( typedMaterials.bytes.Ptr( ) );
+	Check(
+		strstr( definitions,
+				"/opaque/"
+				"surface_95\n{\nnoShadows\nmetal\nslick\nnodamage\nnoimpact\nnoOverlays\nnosteps\nforceOpaque\n}" ) &&
+			strstr( definitions, "/solid_translucent/surface_132\n{\nnoShadows\nglass\nnoimpact\ntranslucent\n}" ),
+		"typed helper feedback changed opaque versus transparent semantics" );
+	bspView_t differentSource;
+	Check( differentSource.Open( bytes.Ptr( ), bytes.Num( ) ), "secondary typed source invalid" );
+	settings.surfaceSource = &differentSource;
+	testFile_t mismatched;
+	Check( !WriteCollisionMap( bsp, 0, mismatched, settings, report ) && report.error == MAP_BAD_INPUT &&
+			   mismatched.bytes.Num( ) == 0,
+		   "collision geometry accepted another declaration source" );
+	Check( NativeRavenSurface( feedbackFlags ).type == SURFACE_METAL &&
+			   NativeRavenSurface( feedbackFlags ).flags == 31 &&
+			   NativeRavenSurface( unsigned( RavenMaterialId( "solidwood" ) ) | raven::SURF_METALSTEPS ).type ==
+				   SURFACE_WOOD &&
+			   RavenMaterialId( "HOLLOWMETAL" ) == 4 && RavenMaterialId( "not-a-material" ) == -1,
+		   "Raven surface type mapping or typed-material precedence failed" );
+}
+
+static void TestMd3WeaponTagTrack( ) {
+	unsigned char bytes[ 444 ] = { };
+	memcpy( bytes, "IDP3", 4 );
+	PutInt( bytes + 4, 15 );
+	PutInt( bytes + 76, 2 );
+	PutInt( bytes + 80, 1 );
+	PutInt( bytes + 92, 108 );
+	PutInt( bytes + 96, 220 );
+	PutInt( bytes + 100, sizeof( bytes ) );
+	PutInt( bytes + 104, sizeof( bytes ) );
+	const float axes[ 2 ][ 9 ] = { { 1, 0, 0, 0, 1, 0, 0, 0, 1 }, { 0, 1, 0, -1, 0, 0, 0, 0, 1 } };
+	for ( int frame = 0; frame < 2; ++frame ) {
+		unsigned char *tag = bytes + 220 + frame * 112;
+		memcpy( tag, "tag_weapon", sizeof( "tag_weapon" ) );
+		PutFloat( tag + 64, float( 1 + frame ) );
+		for ( int axis = 0; axis < 9; ++axis ) {
+			PutFloat( tag + 76 + axis * 4, axes[ frame ][ axis ] );
+		}
+	}
+	bspSettings_t		 limits;
+	idList<md3TagPose_t> track;
+	if ( !ReadMd3TagTrack( bytes, sizeof( bytes ), "tag_weapon", true, limits, track ) || track.Num( ) != 2 ) {
+		Check( false, "tag-only MD3 weapon track rejected" );
+		return;
+	}
+	Check( track[ 1 ].origin[ 0 ] == 2.0f && track[ 1 ].axis[ 0 ][ 1 ] == 1.0f,
+		   "MD3 tag positions and axes were lost" );
+	surfaceMesh_t  meshes[ 2 ];
+	surfaceMesh_t &mesh = meshes[ 0 ];
+	mesh.valid		= true;
+	mesh.renderable = true;
+	mesh.vertices.SetNum( 3 );
+	for ( int vertex = 0; vertex < 3; ++vertex ) {
+		mesh.vertices[ vertex ] = meshVertex_t( );
+		mesh.indices.Append( vertex );
+	}
+	mesh.vertices[ 1 ].xyz[ 0 ] = 1;
+	mesh.vertices[ 2 ].xyz[ 1 ] = 1;
+	meshes[ 1 ]					= mesh;
+	for ( int vertex = 0; vertex < meshes[ 1 ].vertices.Num( ); ++vertex ) {
+		meshes[ 1 ].vertices[ vertex ].xyz[ 0 ] += 10;
+	}
+	const char *const  materials[] = { "test/body", "test/scope" };
+	const md3TagPose_t flash	= { { 2, 0, 0 }, { { 1, 0, 0 }, { 0, 1, 0 }, { 0, 0, 1 } } };
+	testFile_t		   nativeMesh;
+	testFile_t		   anim;
+	Check( WriteMd5TaggedWeaponMesh( nativeMesh, meshes, 2, materials, track[ 0 ], flash, limits ) &&
+			   WriteMd5TaggedWeaponAnim( anim, meshes, 2, track.Ptr( ), track.Num( ), flash, 20, limits ),
+		   "rigid native weapon export failed" );
+	nativeMesh.bytes.Append( 0 );
+	anim.bytes.Append( 0 );
+	const char *meshText = reinterpret_cast<const char *>( nativeMesh.bytes.Ptr( ) );
+	const char *animText = reinterpret_cast<const char *>( anim.bytes.Ptr( ) );
+	Check( strstr( meshText, "numMeshes 2" ) != NULL && strstr( meshText, "\"test/body\"" ) != NULL &&
+			   strstr( meshText, "\"test/scope\"" ) != NULL && strstr( animText, "( 12.01 1.01 0.01 )" ) != NULL,
+		   "native weapon loses the separate scope material or animation bounds" );
+	Check( strstr( meshText, "\"tag_flash\" 1 ( 3 0 0 )" ) != NULL &&
+			   strstr( meshText, "weight 1 1 1 ( 1 0 0 )" ) != NULL &&
+			   strstr( animText, "\"origin\" -1 0 0\n\"tag_weapon\" 0 63 0\n\"tag_flash\" 1 0 6" ) != NULL &&
+			   strstr( animText, "frame 1 {\n2 0 0 " ) != NULL,
+		   "native weapon loses fixed root, animated weight or parent-space flash" );
+	PutFloat( bytes + 220 + 112 + 76 + 8 * 4, -1 );
+	Check( !ReadMd3TagTrack( bytes, sizeof( bytes ), "tag_weapon", true, limits, track ) && track.Num( ) == 0,
+		   "reflected MD3 tag accepted" );
+	limits.maximumReferences = 1;
+	Check( !ReadMd3TagTrack( bytes, sizeof( bytes ), "tag_weapon", true, limits, track ),
+		   "MD3 tag track exceeds reference budget" );
+}
+
+static void TestStaticMd3( ) {
+	unsigned char bytes[ 400 ] = { };
+	memcpy( bytes, "IDP3", 4 );
+	PutInt( bytes + 4, 15 );
+	PutInt( bytes + 76, 1 );
+	PutInt( bytes + 84, 1 );
+	PutInt( bytes + 92, 108 );
+	PutInt( bytes + 96, 164 );
+	PutInt( bytes + 100, 164 );
+	PutInt( bytes + 104, sizeof( bytes ) );
+	unsigned char *surface = bytes + 164;
+	memcpy( surface, "IDP3", 4 );
+	PutInt( surface + 72, 1 );
+	PutInt( surface + 76, 1 );
+	PutInt( surface + 80, 3 );
+	PutInt( surface + 84, 1 );
+	PutInt( surface + 88, 108 );
+	PutInt( surface + 92, 120 );
+	PutInt( surface + 96, 188 );
+	PutInt( surface + 100, 212 );
+	PutInt( surface + 104, 236 );
+	PutInt( surface + 112, 1 );
+	PutInt( surface + 116, 2 );
+	memcpy( surface + 120, "models/test/panel.tga", sizeof( "models/test/panel.tga" ) );
+	PutFloat( surface + 188, 1.25f );
+	PutFloat( surface + 192, -0.75f );
+	surface[ 212 ] = 0xc0;
+	surface[ 213 ] = 0xff; // -1 on X.
+	surface[ 218 ] = 64;   // Approximate +X authored normal.
+	surface[ 220 ] = 64;
+	surface[ 230 ] = 64;
+
+	bspSettings_t		  limits;
+	idList<surfaceMesh_t> meshes;
+	if ( !ReadStaticMd3( bytes, sizeof( bytes ), limits, meshes ) ) {
+		Check( false, "static MD3 fixture failed to decode" );
+		return;
+	}
+	const surfaceMesh_t &mesh = meshes[ 0 ];
+	Check( meshes.Num( ) == 1 && strcmp( mesh.shader.name, "models/test/panel.tga" ) == 0 &&
+			   mesh.vertices[ 0 ].xyz[ 0 ] == -1 && mesh.vertices[ 0 ].normal[ 0 ] > 0.999f &&
+			   mesh.vertices[ 0 ].st[ 0 ] == 1.25f && mesh.vertices[ 0 ].st[ 1 ] == -0.75f && mesh.indices[ 0 ] == 0 &&
+			   mesh.indices[ 1 ] == 1 && mesh.indices[ 2 ] == 2,
+		   "MD3 coordinates, UVs, normal or source winding changed" );
+	lwoSettings_t	  settings;
+	const char *const materialNames[] = { "textures/q3convert/panel" };
+	settings.materialNames			  = materialNames;
+	settings.materialNameCount		  = 1;
+	testFile_t	output;
+	lwoReport_t report;
+	Check( WriteLwoStaticMeshes( meshes, output, settings, report ) && report.vertices == 3 && report.triangles == 1 &&
+			   report.materials == 1,
+		   "MD3 native LWO export failed" );
+	const unsigned char *tags	 = Chunk( output, "TAGS" );
+	const unsigned char *normals = Chunk( output, "VMAP", 2 );
+	const unsigned char *uv		 = Chunk( output, "VMAP" );
+	Check( tags && memcmp( tags, materialNames[ 0 ], strlen( materialNames[ 0 ] ) ) == 0 && normals &&
+			   memcmp( normals, "NORM", 4 ) == 0 && BigFloat( normals + 16 ) > 0.999f && uv &&
+			   BigFloat( uv + 12 ) == 1.25f && BigFloat( uv + 16 ) == 1.75f,
+		   "MD3 native LWO lost material, normal or UV conversion" );
+	testFile_t repeated;
+	Check( WriteLwoStaticMeshes( meshes, repeated, settings, report ) && repeated.bytes.Num( ) == output.bytes.Num( ) &&
+			   memcmp( output.bytes.Ptr( ), repeated.bytes.Ptr( ), output.bytes.Num( ) ) == 0,
+		   "MD3 native LWO export is nondeterministic" );
+	// Several retail MD3 surfaces bind the same native material. Identity
+	// must not depend on bytes beyond the terminating NUL in a tag buffer.
+	idList<surfaceMesh_t> aliases;
+	aliases.SetNum( 5 );
+	for ( int index = 0; index < aliases.Num( ); ++index ) {
+		aliases[ index ] = mesh;
+	}
+	const char *const aliasNames[] = { "textures/q3convert/panel", "textures/q3convert/panel",
+									   "textures/q3convert/panel", "textures/q3convert/panel",
+									   "textures/q3convert/other" };
+	lwoSettings_t	  aliasSettings;
+	aliasSettings.materialNames		= aliasNames;
+	aliasSettings.materialNameCount = 5;
+	testFile_t canonical;
+	Check( WriteLwoStaticMeshes( aliases, canonical, aliasSettings, report ) && report.materials == 2,
+		   "repeated static MD3 surfaces produced duplicate material identities" );
+	const unsigned char *aliasGroups = Chunk( canonical, "PTAG" );
+	Check( aliasGroups != NULL && Big32( aliasGroups - 4 ) == 24, "static MD3 material ownership table lost faces" );
+	if ( aliasGroups != NULL && Big32( aliasGroups - 4 ) == 24 ) {
+		for ( int face = 0; face < 5; ++face ) {
+			const int tag = ( int( aliasGroups[ 6 + face * 4 ] ) << 8 ) | aliasGroups[ 7 + face * 4 ];
+			Check( tag == ( face < 4 ? 1 : 0 ), "deduplication changed static MD3 face material ownership" );
+		}
+	}
+	for ( int round = 0; round < 8; ++round ) {
+		idList<unsigned char> churn;
+		churn.SetNum( 16 * ( 320 + sizeof( int ) ) );
+		for ( int byte = 0; byte < churn.Num( ); ++byte ) {
+			churn[ byte ] = static_cast<unsigned char>( byte * 17 + round * 31 );
+		}
+		churn.Clear( );
+		testFile_t shuffled;
+		Check( WriteLwoStaticMeshes( aliases, shuffled, aliasSettings, report ) && report.materials == 2 &&
+				   shuffled.bytes.Num( ) == canonical.bytes.Num( ) &&
+				   memcmp( shuffled.bytes.Ptr( ), canonical.bytes.Ptr( ), canonical.bytes.Num( ) ) == 0,
+			   "static MD3 material tags depend on prior allocation contents" );
+	}
+	const float	  scale[]			  = { 2, 1, 1 };
+	const float	  axis[ 3 ][ 3 ]	  = { { 0, 1, 0 }, { -1, 0, 0 }, { 0, 0, 1 } };
+	const float	  reflected[ 3 ][ 3 ] = { { 1, 0, 0 }, { 0, 1, 0 }, { 0, 0, -1 } };
+	meshVertex_t &first				  = meshes[ 0 ].vertices[ 0 ];
+	first.normal[ 0 ]				  = 0.70710678f;
+	first.normal[ 1 ]				  = 0.70710678f;
+	first.normal[ 2 ]				  = 0;
+	uint64_t work					  = 2;
+	Check( !TransformStaticMd3( meshes, scale, axis, limits, work ) && first.xyz[ 0 ] == -1,
+		   "under-budget MD3 transform modified source geometry" );
+	work = 3;
+	Check( !TransformStaticMd3( meshes, scale, reflected, limits, work ) && work == 3 && first.xyz[ 0 ] == -1,
+		   "reflected MD3 transform did not preserve winding on rejection" );
+	Check( TransformStaticMd3( meshes, scale, axis, limits, work ) && work == 0 && first.xyz[ 0 ] == 0 &&
+			   first.xyz[ 1 ] == -2 && fabs( first.normal[ 0 ] + 0.89442719f ) < 0.00001f &&
+			   fabs( first.normal[ 1 ] - 0.4472136f ) < 0.00001f && first.st[ 0 ] == 1.25f && first.st[ 1 ] == -0.75f &&
+			   meshes[ 0 ].indices[ 2 ] == 2,
+		   "placed MD3 pose lost rotation, inverse-scale smooth normals, UVs or winding" );
+	Check( !ReadStaticMd3( bytes, sizeof( bytes ) - 1, limits, meshes ) && meshes.Num( ) == 0,
+		   "MD3 parser exposed truncated geometry" );
+	PutInt( surface + 116, 3 );
+	Check( !ReadStaticMd3( bytes, sizeof( bytes ), limits, meshes ), "MD3 accepted an out-of-range index" );
+	PutInt( surface + 116, 2 );
+	PutInt( surface + 96, 120 );
+	Check( !ReadStaticMd3( bytes, sizeof( bytes ), limits, meshes ), "MD3 accepted overlapping blocks" );
+	PutInt( surface + 96, 188 );
+	PutInt( surface + 188, 0x7fc00000 );
+	Check( !ReadStaticMd3( bytes, sizeof( bytes ), limits, meshes ), "MD3 accepted a nonfinite UV" );
+	PutFloat( surface + 188, 1.25f );
+	limits.maximumReferences = 1;
+	Check( !ReadStaticMd3( bytes, sizeof( bytes ), limits, meshes ), "MD3 ignored work budget" );
+	limits			   = bspSettings_t( );
+	limits.memoryLimit = sizeof( bytes );
+	Check( !ReadStaticMd3( bytes, sizeof( bytes ), limits, meshes ), "MD3 ignored memory budget" );
+	limits			 = bspSettings_t( );
+	int cancelAfter	 = 1;
+	limits.cancelled = Cancel;
+	limits.context	 = &cancelAfter;
+	Check( !ReadStaticMd3( bytes, sizeof( bytes ), limits, meshes ), "MD3 ignored cancellation" );
+}
+
+static void TestRoffClip( ) {
+	unsigned char data[ 84 ] = { 'R', 'O', 'F', 'F' };
+	PutInt( data + 4, 2 );
+	PutInt( data + 8, 2 );
+	PutInt( data + 12, 50 );
+	PutFloat( data + 28, -4.0f );
+	PutFloat( data + 40, 30.0f );
+	PutInt( data + 44, -1 );
+	PutFloat( data + 60, -99.0f );
+	PutInt( data + 76, -1 );
+	roffClip_t clip;
+	Check( ReadRoffClip( data, sizeof( data ), clip ) && clip.frameCount == 2 && clip.milliseconds == 50 &&
+			   clip.samples[ 0 ][ 2 ] == 0.0f && clip.samples[ 1 ][ 2 ] == -4.0f && clip.samples[ 1 ][ 5 ] == 30.0f,
+		   "ROFF lost authored timing, axes, or Raven's terminal hold" );
+	Check( !ReadRoffClip( data, sizeof( data ) - 1, clip ), "ROFF accepted truncation" );
+	PutInt( data + 12, 49 );
+	Check( !ReadRoffClip( data, sizeof( data ), clip ), "ROFF accepted a too-short interval" );
+	PutInt( data + 12, 50 );
+	PutInt( data + 80, 1 );
+	Check( !ReadRoffClip( data, sizeof( data ), clip ), "ROFF silently discarded a note track" );
+	PutInt( data + 80, 0 );
+	PutInt( data + 60, 0x7f800000 );
+	Check( !ReadRoffClip( data, sizeof( data ), clip ), "ROFF accepted an infinite final delta" );
+}
+
+static void TestRoffFrameLimit( ) {
+	unsigned char data[ 20 + 161 * 32 ] = { 'R', 'O', 'F', 'F' };
+	PutInt( data + 4, 2 );
+	PutInt( data + 8, 160 );
+	PutInt( data + 12, 50 );
+	for ( int i = 0; i < 161; ++i ) {
+		PutFloat( data + 20 + i * 32, 1.0f );
+		PutInt( data + 44 + i * 32, -1 );
+	}
+	roffClip_t clip;
+	Check( ReadRoffClip( data, 20 + 160 * 32, clip ) && clip.frameCount == 160 && clip.milliseconds == 50 &&
+			   clip.samples[ 159 ][ 0 ] == 159.0f,
+		   "ROFF rejected the maximum clip length or lost its final sample" );
+	PutInt( data + 8, 161 );
+	Check( !ReadRoffClip( data, sizeof( data ), clip ), "ROFF accepted a clip beyond the frame limit" );
+}
+
+static void TestLwoExport( ) {
+	fixture_t fixture;
+	PutFloat( fixture.lumps[ LUMP_VERTICES ].Ptr( ) + 80 + 4, 7 );
+	PutFloat( fixture.lumps[ LUMP_VERTICES ].Ptr( ) + 80 + 8, 11 );
+	fixture.lumps[ LUMP_VERTICES ][ 67 ] = 128;
+	idList<unsigned char>		bytes	 = fixture.Build( );
+	const idList<unsigned char> original = bytes;
+	bspView_t					bsp;
+	Check( bsp.Open( bytes.Ptr( ), bytes.Num( ) ), "LWO source rejected" );
+	testFile_t	output;
+	lwoReport_t report;
+	Check( WriteLwoModel( bsp, 0, output, lwoSettings_t( ), report ), "LWO export failed" );
+	Check( report.materials == 1 && report.vertices == 3 && report.triangles == 1, "LWO counts changed" );
+	Check( output.bytes.Num( ) > 12 && Big32( output.bytes.Ptr( ) + 4 ) == uint32_t( output.bytes.Num( ) - 8 ),
+		   "FORM length mismatch" );
+	Check( report.bytesWritten == uint64_t( output.bytes.Num( ) ), "LWO write accounting mismatch" );
+	const unsigned char *points = Chunk( output, "PNTS" );
+	const unsigned char *uv		= Chunk( output, "VMAP" );
+	const unsigned char *color	= Chunk( output, "VMAP", 1 );
+	const unsigned char *normal = Chunk( output, "VMAP", 2 );
+	Check( points && BigFloat( points + 12 + 4 ) == 11 && BigFloat( points + 12 + 8 ) == 7,
+		   "LWO axis conversion changed" );
+	Check( uv && memcmp( uv, "TXUV", 4 ) == 0 && BigFloat( uv + 16 ) == 1, "LWO V coordinate conversion changed" );
+	Check( color && memcmp( color, "RGBA", 4 ) == 0 && BigFloat( color + 26 ) == 128.0f / 255.0f,
+		   "LWO vertex alpha lost" );
+	Check( normal && memcmp( normal, "NORM", 4 ) == 0 && BigFloat( normal + 20 ) == 1, "LWO normal map lost" );
+	Check( memcmp( bytes.Ptr( ), original.Ptr( ), bytes.Num( ) ) == 0, "LWO export mutated BSP" );
+	testFile_t repeated;
+	Check( WriteLwoModel( bsp, 0, repeated, lwoSettings_t( ), report ) &&
+			   repeated.bytes.Num( ) == output.bytes.Num( ) &&
+			   memcmp( repeated.bytes.Ptr( ), output.bytes.Ptr( ), output.bytes.Num( ) ) == 0,
+		   "LWO export is nondeterministic" );
+	testFile_t shortWrite;
+	shortWrite.quota = 40;
+	Check( !WriteLwoModel( bsp, 0, shortWrite, lwoSettings_t( ), report ) && report.error == LWO_WRITE_ERROR &&
+			   report.bytesWritten == 40,
+		   "short write accepted" );
+	lwoSettings_t settings;
+	settings.outputLimit = 100;
+	testFile_t untouched;
+	Check( !WriteLwoModel( bsp, 0, untouched, settings, report ) && report.error == LWO_FORMAT_LIMIT &&
+			   untouched.bytes.Num( ) == 0,
+		   "output limit failed after writing" );
+	settings							 = lwoSettings_t( );
+	settings.geometry.limits.memoryLimit = bytes.Num( );
+	Check( !WriteLwoModel( bsp, 0, untouched, settings, report ) && report.error == LWO_MEMORY_LIMIT,
+		   "LWO memory budget ignored" );
+	settings				= lwoSettings_t( );
+	settings.materialPrefix = "../outside/";
+	Check( !WriteLwoModel( bsp, 0, untouched, settings, report ) && report.error == LWO_BAD_MATERIAL &&
+			   untouched.bytes.Num( ) == 0,
+		   "unsafe material identity accepted" );
+}
+
+static void TestLwoLargeIndices( ) {
+	fixture_t fixture;
+	fixture.Allocate( LUMP_VERTICES, 0xff01 * 80 );
+	PutInt( fixture.lumps[ LUMP_SURFACES ].Ptr( ) + 16, 0xff01 );
+	PutInt( fixture.lumps[ LUMP_INDICES ].Ptr( ), 0xff00 );
+	idList<unsigned char> bytes = fixture.Build( );
+	bspView_t			  bsp;
+	Check( bsp.Open( bytes.Ptr( ), bytes.Num( ) ), "large-index BSP rejected" );
+	testFile_t	output;
+	lwoReport_t report;
+	Check( WriteLwoModel( bsp, 0, output, lwoSettings_t( ), report ), "large-index LWO failed" );
+	const unsigned char *polygons = Chunk( output, "POLS" );
+	Check( polygons && Big32( polygons + 6 ) == 0xff00ff00u, "LWO VX boundary encoded incorrectly" );
+	testFile_t	  cancelled;
+	lwoSettings_t settings;
+	settings.geometry.limits.cancelled = CancelAfterWrite;
+	settings.geometry.limits.context   = &cancelled;
+	Check( !WriteLwoModel( bsp, 0, cancelled, settings, report ) && report.geometry.error == GEOMETRY_CANCELLED &&
+			   cancelled.bytes.Num( ) > 0,
+		   "mid-stream cancellation ignored" );
+}
+
+static void TestLwoMaterialIdentity( ) {
+	fixture_t	   fixture;
+	unsigned char *shaders = fixture.Allocate( LUMP_SHADERS, 144 );
+	memcpy( shaders, "Textures/Test/Lamp", sizeof( "Textures/Test/Lamp" ) );
+	memcpy( shaders + 72, "textures/test/lamp", sizeof( "textures/test/lamp" ) );
+	const idList<unsigned char> originalSurface = fixture.lumps[ LUMP_SURFACES ];
+	unsigned char			   *surfaces		= fixture.Allocate( LUMP_SURFACES, 296 );
+	memcpy( surfaces, originalSurface.Ptr( ), 148 );
+	memcpy( surfaces + 148, originalSurface.Ptr( ), 148 );
+	PutInt( surfaces + 148, 1 );
+	PutInt( fixture.lumps[ LUMP_MODELS ].Ptr( ) + 28, 2 );
+	idList<unsigned char> bytes = fixture.Build( );
+	bspView_t			  bsp;
+	Check( bsp.Open( bytes.Ptr( ), bytes.Num( ) ), "material identity fixture rejected" );
+	testFile_t	file;
+	lwoReport_t report;
+	Check( WriteLwoModel( bsp, 0, file, lwoSettings_t( ), report ) && report.materials == 1,
+		   "canonical material identity was not deduplicated" );
+	memset( shaders + 72, 0, 64 );
+	memcpy( shaders + 72, "textures/aaa", sizeof( "textures/aaa" ) );
+	bytes = fixture.Build( );
+	Check( bsp.Open( bytes.Ptr( ), bytes.Num( ) ), "sorted material fixture rejected" );
+	testFile_t sorted;
+	Check( WriteLwoModel( bsp, 0, sorted, lwoSettings_t( ), report ) && report.materials == 2,
+		   "distinct materials merged" );
+	const unsigned char *tags	= Chunk( sorted, "TAGS" );
+	const unsigned char *groups = Chunk( sorted, "PTAG" );
+	Check( tags && memcmp( tags, "textures/aaa", sizeof( "textures/aaa" ) ) == 0,
+		   "material tags not deterministically sorted" );
+	Check( groups && groups[ 7 ] == 1 && groups[ 11 ] == 0, "sorting changed polygon material ownership" );
+	const char	 *bindings[ 2 ] = { "textures/q3convert/fixture/one", "textures/q3convert/fixture/two" };
+	lwoSettings_t settings;
+	settings.materialNames	   = bindings;
+	settings.materialNameCount = 2;
+	testFile_t bound;
+	Check( WriteLwoModel( bsp, 0, bound, settings, report ) && report.materials == 2,
+		   "native material table could not bind model" );
+	tags   = Chunk( bound, "TAGS" );
+	groups = Chunk( bound, "PTAG" );
+	Check( tags && strcmp( reinterpret_cast<const char *>( tags ), bindings[ 0 ] ) == 0 && groups && groups[ 7 ] == 0 &&
+			   groups[ 11 ] == 1,
+		   "bound materials changed source-face ownership" );
+	const char *chunks[ 3 ] = { "PNTS", "POLS", "VMAP" };
+	for ( int i = 0; i < 3; ++i ) {
+		const int count = i == 2 ? 3 : 1;
+		for ( int j = 0; j < count; ++j ) {
+			const unsigned char *before = Chunk( sorted, chunks[ i ], j );
+			const unsigned char *after	= Chunk( bound, chunks[ i ], j );
+			Check( before && after && Big32( before - 4 ) == Big32( after - 4 ) &&
+					   memcmp( before, after, Big32( before - 4 ) ) == 0,
+				   "material binding mutated geometry or attributes" );
+		}
+	}
+	bindings[ 1 ] = bindings[ 0 ];
+	testFile_t alias;
+	Check( WriteLwoModel( bsp, 0, alias, settings, report ) && report.materials == 1,
+		   "native material aliases were not deduplicated" );
+	bindings[ 1 ] = NULL;
+	testFile_t missing;
+	Check( !WriteLwoModel( bsp, 0, missing, settings, report ) && report.error == LWO_BAD_MATERIAL &&
+			   missing.bytes.Num( ) == 0,
+		   "missing used binding silently fell back to source shader" );
+	bindings[ 1 ] = "textures/../unsafe";
+	Check( !WriteLwoModel( bsp, 0, missing, settings, report ) && report.error == LWO_BAD_MATERIAL,
+		   "unsafe bound material path accepted" );
+	settings.materialNameCount = 1;
+	Check( !WriteLwoModel( bsp, 0, missing, settings, report ) && report.error == LWO_BAD_MATERIAL &&
+			   missing.bytes.Num( ) == 0,
+		   "incomplete material binding table accepted" );
+	settings.materialNames	   = NULL;
+	settings.materialNameCount = 2;
+	Check( !WriteLwoModel( bsp, 0, missing, settings, report ) && report.error == LWO_BAD_MATERIAL,
+		   "nonzero binding count without a table accepted" );
+	settings.materialNames = bindings;
+	bindings[ 1 ]		   = NULL;
+	PutInt( shaders + 72 + 64, int( raven::SURF_NODRAW ) );
+	bytes = fixture.Build( );
+	Check( bsp.Open( bytes.Ptr( ), bytes.Num( ) ), "unused-binding fixture rejected" );
+	testFile_t unused;
+	Check( WriteLwoModel( bsp, 0, unused, settings, report ) && report.materials == 1 && report.nonDrawingSurfaces == 1,
+		   "unused nodraw shader incorrectly required a native binding" );
+}
+
+static bool DecodeLightText( const char *text, retainedLightSet_t &lights,
+							 const lightSettings_t &settings = lightSettings_t( ) ) {
+	fixture_t fixture;
+	const int length = int( strlen( text ) );
+	memcpy( fixture.Allocate( LUMP_ENTITIES, length + 1 ), text, size_t( length ) + 1 );
+	idList<unsigned char>		bytes	 = fixture.Build( );
+	const idList<unsigned char> original = bytes;
+	bspView_t					bsp;
+	entityView_t				entities;
+	const bool					opened = bsp.Open( bytes.Ptr( ), bytes.Num( ) ) && entities.Open( bsp );
+	Check( opened, "light fixture envelope invalid" );
+	const bool result = opened && lights.Open( entities, uint64_t( bytes.Num( ) ), settings );
+	Check( bytes.Num( ) == original.Num( ) && memcmp( bytes.Ptr( ), original.Ptr( ), bytes.Num( ) ) == 0,
+		   "retained light decoding changed source payload" );
+	return result;
+}
+
+static void TestAmbientLight( ) {
+	const char *cases[] = { "{\"classname\" \"worldspawn\"}",
+							"{\"classname\" \"worldspawn\" \"ambient\" \"25.5\" \"_color\" \"1 .5 0\"}",
+							"{\"classname\" \"worldspawn\" \"ambient\" \"-1\"}" };
+	for ( int i = 0; i < 3; ++i ) {
+		fixture_t fixture;
+		const int length = int( strlen( cases[ i ] ) ) + 1;
+		memcpy( fixture.Allocate( LUMP_ENTITIES, length ), cases[ i ], length );
+		PutFloat( fixture.lumps[ LUMP_MODELS ].Ptr( ) + 12, 128 );
+		const idList<unsigned char> bytes = fixture.Build( );
+		bspView_t					bsp;
+		entityView_t				entities;
+		bspModel_t					world;
+		if ( !bsp.Open( bytes.Ptr( ), bytes.Num( ) ) || !entities.Open( bsp ) || !bsp.ReadModel( 0, world ) ) {
+			Check( false, "ambient fixture could not open" );
+			return;
+		}
+		ambientLight_t ambient;
+		const bool	   decoded = DecodeAmbientLight( entities, world, ambient );
+		Check( decoded == ( i != 2 ) && ambient.present == ( i == 1 ),
+			   "explicit, absent or invalid world ambient state changed" );
+		if ( !decoded ) {
+			continue;
+		}
+		mapSettings_t settings;
+		settings.ambient = &ambient;
+		testFile_t	map;
+		testFile_t	materials;
+		mapReport_t report;
+		Check( WriteCollisionMap( bsp, 0, map, settings, report ) &&
+				   WriteCollisionMaterials( materials, settings, report ),
+			   "ambient export failed" );
+		map.bytes.Append( 0 );
+		materials.bytes.Append( 0 );
+		const char *mapText		 = reinterpret_cast<const char *>( map.bytes.Ptr( ) );
+		const char *materialText = reinterpret_cast<const char *>( materials.bytes.Ptr( ) );
+		Check( ( strstr( mapText, "\"name\" \"q3_ambient\"" ) != NULL ) == ambient.present &&
+				   ( strstr( materialText, "ambientLight" ) != NULL ) == ambient.present,
+			   "ambient entity and material presence must match authored setting" );
+		if ( ambient.present ) {
+			Check( ambient.origin[ 0 ] == 64 && ambient.radius[ 0 ] == 128 && ambient.color[ 0 ] == 0.1f &&
+					   ambient.color[ 1 ] == 0.05f && ambient.color[ 2 ] == 0 &&
+					   strstr( mapText, "\"nospecular\" \"1\"" ) != NULL,
+				   "ambient light bounds, RGB or native specular policy changed" );
+		}
+	}
+}
+
+static void TestSourceGrid( ) {
+	fixture_t  fixture;
+	const char text[] = "{\"classname\" \"worldspawn\" \"gridsize\" \"10 10 20\" "
+						"\"ls_2r\" \"sz\" \"ls_2g\" \"az\" \"ls_2b\" \"zz\"}";
+	memcpy( fixture.Allocate( LUMP_ENTITIES, sizeof( text ) ), text, sizeof( text ) );
+	unsigned char *model = fixture.lumps[ LUMP_MODELS ].Ptr( );
+	PutFloat( model, 1 );
+	PutFloat( model + 4, -5 );
+	PutFloat( model + 12, 20 );
+	PutFloat( model + 16, 10 );
+
+	const int	   recordCount = 258;
+	unsigned char *palette	   = fixture.Allocate( LUMP_LIGHT_GRID, recordCount * 30 );
+	for ( int i = 0; i < recordCount; ++i ) {
+		memset( palette + i * 30 + 24, 255, 4 );
+	}
+	palette[ 2 * 30 + 24 ] = 0; // Valid black cell.
+	unsigned char *styled  = palette + 257 * 30;
+	for ( int slot = 0; slot < 2; ++slot ) {
+		for ( int channel = 0; channel < 3; ++channel ) {
+			styled[ slot * 3 + channel ]	  = static_cast<unsigned char>( 51 * ( channel + 1 ) );
+			styled[ 12 + slot * 3 + channel ] = static_cast<unsigned char>( 25 * ( channel + 1 ) );
+		}
+	}
+	styled[ 24 ]					  = 0;
+	styled[ 25 ]					  = 2;
+	unsigned char *indices			  = fixture.Allocate( LUMP_LIGHT_ARRAY, 8 );
+	indices[ 0 ]					  = 1;
+	indices[ 1 ]					  = 1;
+	indices[ 4 ]					  = 1;
+	indices[ 5 ]					  = 1;
+	indices[ 6 ]					  = 2;
+	const idList<unsigned char> bytes = fixture.Build( );
+	bspView_t					bsp;
+	entityView_t				entities;
+	if ( !bsp.Open( bytes.Ptr( ), bytes.Num( ) ) || !entities.Open( bsp ) ) {
+		Check( false, "source grid fixture BSP failed to open" );
+		return;
+	}
+	bspSettings_t	 limits;
+	uint64_t		 work = 10000;
+	sourceGridView_t grid;
+	Check( grid.Open( bsp, entities, limits, work ) && grid.Error( ) == SOURCE_GRID_OK &&
+			   grid.Layout( ).cellCount == 4 && grid.Layout( ).dimensions[ 0 ] == 2 &&
+			   grid.Layout( ).dimensions[ 1 ] == 2 && grid.Layout( ).dimensions[ 2 ] == 1 &&
+			   grid.Layout( ).origin[ 0 ] == 10 && grid.Layout( ).origin[ 1 ] == 0 &&
+			   grid.Layout( ).spacing[ 2 ] == 20 && work < 10000,
+		   "source grid layout or work accounting changed" );
+	sourceGridCell_t cell;
+	Check( grid.ReadCell( 0, cell ) && cell.ambient[ 1 ][ 2 ] == 153 && cell.styles[ 1 ] == 2 &&
+			   grid.ReadCell( 2, cell ) && cell.direct[ 1 ][ 2 ] == 75 && !grid.ReadCell( 4, cell ),
+		   "source grid lost 16-bit shared palette indirection" );
+	sourceGridSample_t sample;
+	const double	   origin[ 3 ]	= { 10, 0, 0 };
+	const double	   middle[ 3 ]	= { 15, 5, 0 };
+	const double	   missing[ 3 ] = { 20, 0, 0 };
+	const double	   black[ 3 ]	= { 20, 10, 0 };
+	const double	   clamped[ 3 ] = { -100, -50, 200 };
+	const double	   styledRed	= 1 + 183.0 / 255;
+	Check( grid.Sample( origin, sample ) && sample.validWeight == 1 && sample.direction[ 2 ] == 1 &&
+			   fabs( sample.ambient[ 0 ] - 0.2 * styledRed ) < 1e-8 && fabs( sample.ambient[ 1 ] - 0.4 ) < 1e-12 &&
+			   fabs( sample.ambient[ 2 ] - 1.2 ) < 1e-12 && fabs( sample.direct[ 0 ] - 25 * styledRed / 255 ) < 1e-8,
+		   "source grid did not preserve styles, channel scale or ambient/direct separation" );
+	Check( grid.Sample( middle, sample ) && sample.validWeight == 0.75 &&
+			   fabs( sample.ambient[ 0 ] - 0.4 * styledRed / 3 ) < 1e-8 &&
+			   fabs( sample.direct[ 0 ] - 50 * styledRed / 765 ) < 1e-8,
+		   "source grid did not renormalize across a sparse two-axis neighborhood" );
+	Check( grid.Sample( missing, sample ) && sample.validWeight == 0 && sample.ambient[ 0 ] == 0 &&
+			   grid.Sample( black, sample ) && sample.validWeight == 1 && sample.ambient[ 0 ] == 0,
+		   "source grid conflated missing and valid black cells" );
+	Check( grid.Sample( clamped, sample ) && sample.validWeight == 1 &&
+			   fabs( sample.ambient[ 0 ] - 0.2 * styledRed ) < 1e-8,
+		   "source grid edge clamping changed" );
+
+	work = 1;
+	Check( !grid.Open( bsp, entities, limits, work ) && grid.Error( ) == SOURCE_GRID_WORK_LIMIT &&
+			   !grid.Sample( origin, sample ),
+		   "source grid exposed a sample after budget failure" );
+	work			   = 10000;
+	limits.memoryLimit = 1;
+	Check( !grid.Open( bsp, entities, limits, work ) && grid.Error( ) == SOURCE_GRID_MEMORY_LIMIT,
+		   "source grid ignored its memory limit" );
+	limits			 = bspSettings_t( );
+	int cancelAfter	 = 1;
+	limits.cancelled = Cancel;
+	limits.context	 = &cancelAfter;
+	Check( !grid.Open( bsp, entities, limits, work ) && grid.Error( ) == SOURCE_GRID_CANCELLED,
+		   "source grid ignored cancellation" );
+	limits = bspSettings_t( );
+	PutFloat( model + 12, 30 );
+	const idList<unsigned char> mismatch = fixture.Build( );
+	Check( bsp.Open( mismatch.Ptr( ), mismatch.Num( ) ) && entities.Open( bsp ) &&
+			   !grid.Open( bsp, entities, limits, work ) && grid.Error( ) == SOURCE_GRID_BAD_LAYOUT,
+		   "source grid accepted a cell count inconsistent with world bounds" );
+	PutFloat( model + 12, 20 );
+	const char invalidStyle[] = "{\"classname\" \"worldspawn\" \"gridsize\" \"10 10 20\" "
+								"\"ls_2r\" \"z!\" \"ls_2g\" \"zz\" \"ls_2b\" \"zz\"}";
+	memcpy( fixture.Allocate( LUMP_ENTITIES, sizeof( invalidStyle ) ), invalidStyle, sizeof( invalidStyle ) );
+	const idList<unsigned char> malformed = fixture.Build( );
+	Check( bsp.Open( malformed.Ptr( ), malformed.Num( ) ) && entities.Open( bsp ) &&
+			   !grid.Open( bsp, entities, limits, work ) && grid.Error( ) == SOURCE_GRID_BAD_STYLE,
+		   "source grid accepted an invalid active light style" );
+	const char unequalStyle[] = "{\"classname\" \"worldspawn\" \"gridsize\" \"10 10 20\" \"ls_2r\" \"zz\"}";
+	memcpy( fixture.Allocate( LUMP_ENTITIES, sizeof( unequalStyle ) ), unequalStyle, sizeof( unequalStyle ) );
+	const idList<unsigned char> unequal = fixture.Build( );
+	Check( bsp.Open( unequal.Ptr( ), unequal.Num( ) ) && entities.Open( bsp ) &&
+			   !grid.Open( bsp, entities, limits, work ) && grid.Error( ) == SOURCE_GRID_BAD_STYLE,
+		   "source grid accepted RGB styles with unequal pattern lengths" );
+	const char defaultStyle[] = "{\"classname\" \"worldspawn\" \"gridsize\" \"10 10 20\"}";
+	memcpy( fixture.Allocate( LUMP_ENTITIES, sizeof( defaultStyle ) ), defaultStyle, sizeof( defaultStyle ) );
+	const idList<unsigned char> defaults = fixture.Build( );
+	work								 = 10000;
+	Check( bsp.Open( defaults.Ptr( ), defaults.Num( ) ) && entities.Open( bsp ) &&
+			   grid.Open( bsp, entities, limits, work ) && grid.Sample( origin, sample ) &&
+			   fabs( sample.ambient[ 0 ] - 0.2 ) < 1e-12 && fabs( sample.ambient[ 2 ] - 0.6 ) < 1e-12,
+		   "source grid did not apply Raven's default pulse at time zero" );
+	styled[ 25 ]							 = 254;
+	const idList<unsigned char> invalidIndex = fixture.Build( );
+	Check( bsp.Open( invalidIndex.Ptr( ), invalidIndex.Num( ) ) && entities.Open( bsp ) &&
+			   !grid.Open( bsp, entities, limits, work ) && grid.Error( ) == SOURCE_GRID_BAD_STYLE,
+		   "source grid accepted an out-of-range active style index" );
+}
+
+
+static void TestAuthoredLightOverlapVolumes( ) {
+	double pyramid[ 8 ][ 3 ] = { };
+	double shifted[ 8 ][ 3 ] = { };
+	double tilted[ 8 ][ 3 ]	 = { };
+	double upperBox[ 8 ][ 3 ];
+	double touchBox[ 8 ][ 3 ];
+	for ( int i = 0; i < 8; ++i ) {
+		pyramid[ i ][ 2 ] = ( i & 4 ) != 0 ? 10 : 0;
+		pyramid[ i ][ 0 ] = ( i & 1 ) != 0 ? pyramid[ i ][ 2 ] / 5 : -pyramid[ i ][ 2 ] / 5;
+		pyramid[ i ][ 1 ] = ( i & 2 ) != 0 ? pyramid[ i ][ 2 ] / 5 : -pyramid[ i ][ 2 ] / 5;
+		memcpy( shifted[ i ], pyramid[ i ], sizeof( pyramid[ i ] ) );
+		shifted[ i ][ 0 ] += 1;
+		memcpy( tilted[ i ], pyramid[ i ], sizeof( pyramid[ i ] ) );
+		tilted[ i ][ 0 ] += tilted[ i ][ 2 ] * 0.5;
+		upperBox[ i ][ 0 ] = ( i & 1 ) != 0 ? 8 : -3;
+		upperBox[ i ][ 1 ] = ( i & 2 ) != 0 ? 3 : -3;
+		upperBox[ i ][ 2 ] = ( i & 4 ) != 0 ? 10 : 5;
+		touchBox[ i ][ 0 ] = ( i & 1 ) != 0 ? 5 : 2;
+		touchBox[ i ][ 1 ] = upperBox[ i ][ 1 ];
+		touchBox[ i ][ 2 ] = upperBox[ i ][ 2 ];
+	}
+	bspSettings_t limits;
+	uint64_t	  work = limits.maximumReferences;
+	double		  volume;
+	Check( ConvexFrustumVolume( pyramid, NULL, limits, work, volume ) && fabs( volume - 160.0 / 3 ) < 1e-8,
+		   "collapsed projector apex has incorrect convex volume" );
+	Check( ConvexFrustumVolume( tilted, upperBox, limits, work, volume ) && fabs( volume - 140.0 / 3 ) < 1e-8,
+		   "tilted projector and box did not intersect at their exact volume" );
+	Check( ConvexFrustumVolume( pyramid, shifted, limits, work, volume ) && fabs( volume - 33.75 ) < 1e-8,
+		   "two projected lights used their AABBs instead of convex intersection" );
+	const double first = volume;
+	Check( ConvexFrustumVolume( pyramid, shifted, limits, work, volume ) && volume == first,
+		   "convex light overlap was nondeterministic" );
+	Check( ConvexFrustumVolume( pyramid, touchBox, limits, work, volume ) && volume == 0,
+		   "touching light volumes were grouped" );
+	work = 1;
+	Check( !ConvexFrustumVolume( pyramid, shifted, limits, work, volume ) && volume == 0,
+		   "convex overlap exceeded work budget or published a partial result" );
+}
+
+static bool RankFixtureVisibility( void *, const bespinReceiver_t &, const float emitter[ 3 ], uint64_t &,
+								   bool &visible ) {
+	visible = emitter[ 0 ] != 512;
+	return true;
+}
+
+static void TestBespinLightShaping( ) {
+	bespinLightLayout_t layout;
+	bespinLayoutLight_t light = { };
+	light.emitter[ 2 ]		  = 32;
+	for ( int axis = 0; axis < 3; ++axis ) {
+		light.radius[ axis ] = 128;
+		light.color[ axis ]	 = 1;
+	}
+	light.direct  = true;
+	light.key	  = true;
+	light.shadows = true;
+	layout.lights.Append( light );
+	const bespinReceiver_t	 right = { { 64, 0, 0 }, { 0, 0, 1 }, 0 };
+	const bespinReceiver_t	 left  = { { -64, 0, 0 }, { 0, 0, 1 }, 1 };
+	idList<bespinReceiver_t> receivers;
+	receivers.Append( right );
+	receivers.Append( left );
+	bespinLightScores_t scores;
+	for ( int i = 0; i < receivers.Num( ); ++i ) {
+		const float contribution = BespinReceiverContribution( light, receivers[ i ] );
+		scores.reference.Append( contribution );
+		scores.contributions.Append( contribution );
+	}
+	bspSettings_t			 limits;
+	uint64_t				 work = limits.maximumReferences;
+	bespinShapingReport_t	 report;
+	bespinLayoutDiagnostic_t diagnostic;
+	Check( ShapeBespinDirectLights( receivers, scores, 1, limits, work, layout, report, diagnostic ) &&
+			   report.shaped == 0 && report.originalContribution == report.predictedContribution &&
+			   layout.lights[ 0 ].radius[ 0 ] == 128,
+		   "full coverage changed source bounds" );
+	Check( ShapeBespinDirectLights( receivers, scores, 0.5f, limits, work, layout, report, diagnostic ) &&
+			   report.shaped == 1 && report.selectedContribution * 2 == report.originalContribution &&
+			   report.predictedContribution > 0,
+		   "shape coverage or estimated retained contribution changed" );
+	const bespinLayoutLight_t &shaped = layout.lights[ 0 ];
+	Check( shaped.origin[ 0 ] == 40 && shaped.radius[ 0 ] == 40 && shaped.radius[ 1 ] == 16 &&
+			   shaped.origin[ 2 ] == 8 && shaped.radius[ 2 ] == 24 && shaped.emitter[ 0 ] == 0 &&
+			   shaped.emitter[ 2 ] == 32 && shaped.key && shaped.shadows && shaped.direct,
+		   "shape lost stable tie, independent radii, physical emitter or roles" );
+	work = 0;
+	Check( !ShapeBespinDirectLights( receivers, scores, 0.5f, limits, work, layout, report, diagnostic ) &&
+			   diagnostic.error == BESPIN_LAYOUT_LIMIT && layout.lights[ 0 ].origin[ 0 ] == 40 && report.shaped == 0,
+		   "failed shape exposed partial changes" );
+}
+
+static void TestBespinLightRanking( ) {
+	const char		   text[] = "{\"classname\" \"worldspawn\"}\n"
+								"{\"classname\" \"light\" \"origin\" \"0 0 16\" \"light\" \"16\"}\n"
+								"{\"classname\" \"light\" \"origin\" \"256 0 16\" \"light\" \"16\"}\n"
+								"{\"classname\" \"light\" \"origin\" \"512 0 16\" \"light\" \"16\"}\n";
+	retainedLightSet_t retained;
+	Check( DecodeLightText( text, retained ) && retained.Count( ) == 3, "ranking fixture lights rejected" );
+	bspSettings_t			 limits;
+	bespinLightLayout_t		 layout;
+	bespinLayoutDiagnostic_t diagnostic;
+	uint64_t				 work = limits.maximumReferences;
+	Check( BuildBespinLightGroups( retained, 0, NULL, 0, limits, work, layout, diagnostic ) &&
+			   layout.lights.Num( ) == 3,
+		   "ranking fixture grouping failed" );
+	if ( layout.lights.Num( ) != 3 ) {
+		return;
+	}
+	idList<bespinReceiver_t> receivers;
+	for ( int i = 0; i < 3; ++i ) {
+		const bespinReceiver_t receiver = { { float( i * 256 ), 0, 0 }, { 0, 0, 1 }, 0 };
+		receivers.Append( receiver );
+	}
+	bespinLightRecipe_t recipe;
+	recipe.maxDirect  = 2;
+	recipe.shadowless = 1;
+	bespinLightScores_t scores;
+	Check( RankBespinDirectLights( retained, receivers, recipe, RankFixtureVisibility, NULL, limits, work, layout,
+								   scores, diagnostic ) &&
+			   scores.reference.Num( ) == 3 && scores.contributions.Num( ) == 9,
+		   "ranking fixture evaluation failed" );
+	Check( layout.lights[ 0 ].direct && layout.lights[ 0 ].key && layout.lights[ 0 ].shadows &&
+			   layout.lights[ 1 ].direct && !layout.lights[ 1 ].key && !layout.lights[ 1 ].shadows &&
+			   !layout.lights[ 2 ].direct,
+		   "light selection lost stable key, shadow budget or occlusion" );
+	if ( scores.contributions.Num( ) == 9 ) {
+		Check( scores.contributions[ 0 ] > 0 && scores.contributions[ 4 ] > 0 && scores.contributions[ 8 ] == 0 &&
+				   scores.reference[ 2 ] == 0,
+			   "receiver occlusion did not reach reference and grouped contributions" );
+	}
+	work = 1;
+	Check( !RankBespinDirectLights( retained, receivers, recipe, RankFixtureVisibility, NULL, limits, work, layout,
+									scores, diagnostic ) &&
+			   diagnostic.error == BESPIN_LAYOUT_LIMIT && scores.reference.Num( ) == 0 && layout.lights[ 1 ].direct &&
+			   !layout.lights[ 1 ].shadows,
+		   "ranking exhaustion exposed scores or modified the previous layout" );
+}
+
+static void TestBespinLightGroups( ) {
+	const char		   text[] = "{\"classname\" \"worldspawn\"}\n"
+								"{\"classname\" \"light\" \"origin\" \"0 0 0\" \"light\" \"16\"}\n"
+								"{\"classname\" \"light\" \"origin\" \"48 0 0\" \"light\" \"16\"}\n"
+								"{\"classname\" \"light\" \"origin\" \"96 0 0\" \"light\" \"16\"}\n";
+	retainedLightSet_t retained;
+	Check( DecodeLightText( text, retained ) && retained.Count( ) == 3,
+		   "grouping fixture did not decode three lights" );
+	bspSettings_t			 limits;
+	bespinLightLayout_t		 layout;
+	bespinLayoutDiagnostic_t diagnostic;
+	uint64_t				 work = limits.maximumReferences;
+	Check( BuildBespinLightGroups( retained, 64, NULL, 0, limits, work, layout, diagnostic ) &&
+			   layout.lights.Num( ) == 2 && layout.sources.Num( ) == 3,
+		   "complete-link grouping changed cluster count" );
+	if ( layout.lights.Num( ) == 2 && layout.sources.Num( ) == 3 ) {
+		const bespinLayoutLight_t &group	 = layout.lights[ 0 ];
+		const bespinLayoutLight_t &singleton = layout.lights[ 1 ];
+		const double			   radius	 = retained.Light( 0 )->nativeRadius;
+		const double			   power	 = 2 * retained.Light( 0 )->timeZeroColor[ 0 ] * radius * radius * radius;
+		Check( group.firstSource == 0 && group.sourceCount == 2 && layout.sources[ 0 ] == 1 &&
+				   layout.sources[ 1 ] == 2 && layout.sources[ 2 ] == 3 && group.emitter[ 0 ] == 24 &&
+				   group.origin[ 0 ] == 24 && group.radius[ 0 ] == radius + 24 &&
+				   fabs( double( group.color[ 0 ] ) * group.radius[ 0 ] * group.radius[ 0 ] * group.radius[ 0 ] -
+						 power ) < power * 1e-6 &&
+				   singleton.firstSource == 2 && singleton.sourceCount == 1 && singleton.origin[ 0 ] == 96 &&
+				   singleton.radius[ 0 ] == radius && singleton.color[ 0 ] == retained.Light( 2 )->timeZeroColor[ 0 ],
+			   "group geometry, source order or integrated energy changed" );
+	}
+	const bool visibility[] = { true, false, true, true, true, true, true, true, true };
+	Check( BuildBespinLightGroups( retained, 64, visibility, 9, limits, work, layout, diagnostic ) &&
+			   layout.lights.Num( ) == 2 && layout.lights[ 0 ].sourceCount == 1 &&
+			   layout.lights[ 1 ].sourceCount == 2 && layout.lights[ 1 ].emitter[ 0 ] == 72,
+		   "grouping admitted a non-mutually visible pair" );
+	Check( BuildBespinLightGroups( retained, 0, NULL, 0, limits, work, layout, diagnostic ) &&
+			   layout.lights.Num( ) == 3,
+		   "zero distance did not preserve the three sources" );
+	work = 1;
+	Check( !BuildBespinLightGroups( retained, 64, NULL, 0, limits, work, layout, diagnostic ) &&
+			   diagnostic.error == BESPIN_LAYOUT_LIMIT && layout.lights.Num( ) == 0,
+		   "failed grouping exposed a partial layout" );
+}
+
+static void TestRetainedLights( ) {
+	const char *text =
+		"{\"classname\" \"worldspawn\" \"ls_2r\" \"a\" \"ls_2g\" \"gm\" \"ls_2b\" \"ma\"}\n"
+		"{\"classname\" \"light\" \"origin\" \"1 2 3\" \"light\" \"300\" \"scale\" \"1\"}\n"
+		"{\"classname\" \"light\" \"origin\" \"1 2 3\" \"light\" \"300\" \"scale\" \".1\"}\n"
+		"{\"classname\" \"light\" \"origin\" \"1 2 3\" \"light\" \"300\" \"scale\" \".01\"}\n"
+		"{\"classname\" \"light\" \"origin\" \"0 0 0\" \"scale\" \"0\"}\n"
+		"{\"classname\" \"light\" \"origin\" \"0 0 0\" \"style\" \"2\"}\n"
+		"{\"classname\" \"light\" \"origin\" \"0 0 0\" \"target\" \"SPOT\" \"radius\" \"32\"}\n"
+		"{\"classname\" \"light\" \"origin\" \"0 0 0\" \"spawnflags\" \"4\" \"targetname\" \"switch\"}\n"
+		"{\"classname\" \"info_null\" \"origin\" \"0 0 -100\" \"targetname\" \"spot\"}\n"
+		"{\"classname\" \"light\" \"origin\" \"0 0 0\" \"target\" \"spot\" \"radius\" \"32\" \"scale\" \".1\"}\n"
+		"{\"classname\" \"light\" \"origin\" \"0 0 0\" \"target\" \"spot\" \"radius\" \"32\" \"scale\" \".01\"}\n";
+	retainedLightSet_t lights;
+	entityView_t	   unopened;
+	Check( !lights.Open( unopened, 0 ) && lights.Diagnostic( ).error == LIGHT_BAD_SOURCE,
+		   "invalid entity source accepted for lights" );
+	Check( DecodeLightText( text, lights ) && lights.Count( ) == 9 && lights.IsValid( ),
+		   "authored light decoding/count failed" );
+	if ( lights.Count( ) != 9 ) {
+		return;
+	}
+	fixture_t					fixture;
+	const idList<unsigned char> bytes = fixture.Build( );
+	bspView_t					bsp;
+	mapSettings_t				mapSettings;
+	mapSettings.retainedLights = &lights;
+	mapSettings.groupPoints		   = true;
+	mapSettings.surfaceLightPrefix = "lights/jkx/fixture";
+	mapReport_t report;
+	testFile_t	output;
+	Check( bsp.Open( bytes.Ptr( ), bytes.Num( ) ) && WriteCollisionMap( bsp, 0, output, mapSettings, report ) &&
+			   report.retainedLights == lights.Count( ) && report.groupedAuthoredLights == 5,
+		   "native map lost retained light entities" );
+	output.bytes.Append( 0 );
+	const char *map = reinterpret_cast<const char *>( output.bytes.Ptr( ) );
+	Check( strstr( map, "\"name\" \"q3_light_4\"" ) != NULL && strstr( map, "\"_color\" \"0 0 0\"" ) != NULL &&
+			   strstr( map, "\"light_target\" \"0 0 -100\"" ) != NULL &&
+			   strstr( map, "\"q3_source_light_target\" \"8\"" ) != NULL &&
+			   strstr( map, "\"start_off\" \"1\"" ) != NULL &&
+			   strstr( map, "\"jkx_parent_light\" \"q3_light_1\"" ) != NULL &&
+			   strstr( map, "lights/jkx/fixture/spot/jkx_sublight_fit" ) != NULL &&
+			   strstr( map, "\"q3_parent_overlap\" \"1\"" ) != NULL,
+		   "native map lost light state, source target or projector orientation" );
+	Check( strstr( map, "jkx_bake_point" ) == NULL, "ordinary export tagged a live point for bake only" );
+	mapSettings.bakeOnlyPoints = true;
+	testFile_t bakeOnly;
+	Check( WriteCollisionMap( bsp, 0, bakeOnly, mapSettings, report ) && report.bakeOnlyPointLights == 3 &&
+			   report.retainedLights == lights.Count( ),
+		   "bake-only classification changed retained or protected lights" );
+	bakeOnly.bytes.Append( 0 );
+	const char *bakedMap = reinterpret_cast<const char *>( bakeOnly.bytes.Ptr( ) );
+	Check( strstr( bakedMap, "/jkx_bake_point\"\n\"jkx_bake_only\" \"1\"" ) != NULL &&
+			   strstr( bakedMap, "\"jkx_parent_light\" \"q3_light_1\"" ) != NULL,
+		   "bake-only role did not preserve grouping provenance" );
+	const char *const fullMaps[] = { map, bakedMap };
+	for ( int i = 0; i < 2; ++i ) {
+		mapSettings.bakeOnlyPoints = i != 0;
+		testFile_t	lightOnly;
+		const char *fullLightTail = strstr( fullMaps[ i ], "{\n\"classname\" \"light\"\n\"name\" \"q3_light_1\"\n" );
+		Check( WriteRetainedMapLights( bsp, lightOnly, mapSettings, report ) &&
+				   report.retainedLights == lights.Count( ) && report.groupedAuthoredLights == 5 &&
+				   report.bakeOnlyPointLights == ( i == 0 ? 0 : 3 ) &&
+				   report.bytesWritten == uint64_t( lightOnly.bytes.Num( ) ) && fullLightTail != NULL &&
+				   strlen( fullLightTail ) == size_t( lightOnly.bytes.Num( ) ) &&
+				   memcmp( fullLightTail, lightOnly.bytes.Ptr( ), lightOnly.bytes.Num( ) ) == 0,
+			   "standalone retained light bytes or counters differ from full map" );
+	}
+	mapSettings.outputLimit = 1;
+	testFile_t cappedLights;
+	Check( !WriteRetainedMapLights( bsp, cappedLights, mapSettings, report ) && report.error == MAP_OUTPUT_LIMIT &&
+			   cappedLights.bytes.Num( ) == 0,
+		   "standalone retained light export did not preserve the output cap" );
+
+	const retainedLight_t *first = lights.Light( 0 );
+	Check( first->sourceEntity == 1 && first->origin[ 0 ] == 1 && first->origin[ 1 ] == 2 && first->origin[ 2 ] == 3 &&
+			   first->nativeRadius > 554 && first->nativeRadius < 555,
+		   "retained source identity, position or initialization radius changed" );
+	for ( int i = 1; i < 3; ++i ) {
+		const retainedLight_t *scaled = lights.Light( i );
+		Check( scaled->nativeRadius == first->nativeRadius && scaled->origin[ 0 ] == first->origin[ 0 ] &&
+				   scaled->origin[ 1 ] == first->origin[ 1 ] && scaled->origin[ 2 ] == first->origin[ 2 ] &&
+				   scaled->timeZeroColor[ 0 ] == scaled->scale,
+			   "scale changed range/position or failed to change energy" );
+	}
+	Check( lights.Light( 3 )->zeroContribution && lights.Light( 3 )->sourceEntity == 4 &&
+			   lights.Light( 3 )->nativeRadius == first->nativeRadius,
+		   "zero light removed or range reduced" );
+	Check( lights.Light( 4 )->styleColor[ 0 ] == 0 && lights.Light( 4 )->styleColor[ 1 ] == .5f &&
+			   lights.Light( 4 )->timeZeroColor[ 2 ] == 1 && lights.Light( 4 )->protectedSource,
+		   "time-zero RGB style snapshot lost" );
+	const retainedLight_t *spot = lights.Light( 5 );
+	Check( spot->targetEntity == 8 && spot->targetDistance == 100 && spot->targetRadius == 32 &&
+			   spot->targetVector[ 2 ] == -100 && spot->direction[ 2 ] == -1 && !spot->protectedSource,
+		   "case-insensitive authored spotlight targeting/cone changed" );
+	Check( lights.Light( 6 )->startOff && lights.Light( 6 )->protectedSource && lights.Light( -1 ) == NULL &&
+			   lights.Light( 9 ) == NULL,
+		   "switch flags or bounded access lost" );
+	for ( int i = 7; i < 9; ++i ) {
+		const retainedLight_t *scaled = lights.Light( i );
+		Check( scaled->nativeRadius == spot->nativeRadius && scaled->targetDistance == spot->targetDistance &&
+				   scaled->targetRadius == spot->targetRadius && scaled->direction[ 2 ] == spot->direction[ 2 ] &&
+				   scaled->timeZeroColor[ 0 ] == scaled->scale,
+			   "spotlight scale changed its native range or cone" );
+	}
+	const uint64_t	references = lights.Diagnostic( ).references;
+	lightSettings_t settings;
+	settings.limits.maximumReferences = references - 1;
+	Check( !DecodeLightText( text, lights, settings ) && lights.Diagnostic( ).error == LIGHT_WORK_LIMIT &&
+			   lights.Count( ) == 0,
+		   "light work limit left partial records" );
+	settings					= lightSettings_t( );
+	settings.limits.memoryLimit = 1;
+	Check( !DecodeLightText( text, lights, settings ) && lights.Diagnostic( ).error == LIGHT_MEMORY_LIMIT,
+		   "light memory limit ignored" );
+	settings			   = lightSettings_t( );
+	settings.maximumLights = 6;
+	Check( !DecodeLightText( text, lights, settings ) && lights.Diagnostic( ).error == LIGHT_COUNT_LIMIT,
+		   "retained light count limit silently dropped lights" );
+	settings				  = lightSettings_t( );
+	int remaining			  = 30;
+	settings.limits.cancelled = Cancel;
+	settings.limits.context	  = &remaining;
+	Check( !DecodeLightText( text, lights, settings ) && lights.Diagnostic( ).error == LIGHT_CANCELLED &&
+			   !lights.IsValid( ) && lights.Count( ) == 0,
+		   "mid-decode light cancellation retained a partial result" );
+	const char *bad[] = {
+		"{\"classname\" \"light\" \"origin\" \"0 0 0\" \"scale\" \"-1\"}",
+		"{\"classname\" \"light\" \"origin\" \"0 0 0\" \"scale\" \"nan\"}",
+		"{\"classname\" \"light\" \"origin\" \"0 0 0\" \"style\" \"254\"}",
+		"{\"classname\" \"light\" \"origin\" \"0 0 0\" \"style\" \".5\"}",
+		"{\"classname\" \"light\" \"origin\" \"0 0 0\" \"spawnflags\" \"2147483648\"}",
+		"{\"classname\" \"light\" \"origin\" \"0 0 0\" \"target\" \"absent\"}",
+		"{\"classname\" \"light\" \"origin\" \"0 0 0\" \"target\" \"same\"}"
+		"{\"targetname\" \"same\" \"origin\" \"0 0 0\"}",
+		"{\"classname\" \"light\" \"origin\" \"0 0 0\" \"target\" \"same\"}"
+		"{\"targetname\" \"same\" \"origin\" \"0 0 10\"}{\"targetname\" \"SAME\" \"origin\" \"0 0 20\"}",
+		"{\"classname\" \"light\" \"origin\" \"0 0 0\" \"style\" \"1\" \"ls_1r\" \"!\"}" };
+	const lightError_t errors[] = { LIGHT_BAD_NUMBER,		 LIGHT_BAD_NUMBER,		 LIGHT_BAD_STYLE,
+									LIGHT_BAD_STYLE,		 LIGHT_BAD_NUMBER,		 LIGHT_MISSING_TARGET,
+									LIGHT_DEGENERATE_TARGET, LIGHT_AMBIGUOUS_TARGET, LIGHT_BAD_STYLE };
+	for ( int i = 0; i < int( sizeof( bad ) / sizeof( bad[ 0 ] ) ); ++i ) {
+		Check( !DecodeLightText( bad[ i ], lights ) && lights.Diagnostic( ).error == errors[ i ] &&
+				   lights.Count( ) == 0,
+			   "malformed source lighting was silently changed or omitted" );
+	}
+	Check( DecodeLightText( "{\"classname\" \"worldspawn\"}", lights ) && lights.Count( ) == 0 && lights.IsValid( ),
+		   "zero-retained-light map rejected or populated with speculative lights" );
+	Check( DecodeLightText( "{\"classname\" \"light\" \"origin\" \"0 0 0\" \"light\" \"-300\"}", lights ) &&
+			   lights.Count( ) == 1 && lights.Light( 0 )->subtractive && lights.Light( 0 )->protectedSource &&
+			   lights.Light( 0 )->timeZeroColor[ 0 ] == -1 && lights.Light( 0 )->nativeRadius > 554,
+		   "subtractive source was omitted or changed to additive" );
+	Check( DecodeLightText( "{\"classname\" \"worldspawn\" \"ls_1r\" \"a\" \"ls_1g\" \"a\" \"ls_1b\" \"a\"}"
+							"{\"classname\" \"light\" \"origin\" \"0 0 0\" \"style\" \"1\"}",
+							lights ) &&
+			   lights.Count( ) == 1 && lights.Light( 0 )->zeroContribution && lights.Light( 0 )->protectedSource,
+		   "time-zero-disabled authored light omitted" );
+	Check( DecodeLightText( "{\"classname\" \"light\" \"origin\" \"0 0 0\" \"light\" \"0\"}"
+							"{\"classname\" \"light\" \"origin\" \"0 0 0\" \"light\" \"1e8\"}",
+							lights ) &&
+			   lights.Count( ) == 2 && lights.Light( 0 )->zeroContribution && lights.Light( 0 )->nativeRadius == 64 &&
+			   lights.Light( 1 )->nativeRadius == 4096,
+		   "point range bounds or zero intensity retention changed" );
+}
+
+static int InspectFile( const char *name, bool geometry, bool inspectEntities = false, bool inspectLights = false ) {
+	FILE *file = fopen( name, "rb" );
+	if ( file == NULL ) {
+		return 2;
+	}
+	if ( fseek( file, 0, SEEK_END ) != 0 ) {
+		fclose( file );
+		return 2;
+	}
+	const long length = ftell( file );
+	if ( length < 0 || length > 512 * 1024 * 1024 || fseek( file, 0, SEEK_SET ) != 0 ) {
+		fclose( file );
+		return 2;
+	}
+	idList<unsigned char> bytes;
+	bytes.SetNum( int( length ) );
+	const bool read = fread( bytes.Ptr( ), 1, size_t( length ), file ) == size_t( length );
+	fclose( file );
+	if ( !read ) {
+		return 2;
+	}
+	bspView_t  view;
+	const bool ok = view.Open( bytes.Ptr( ), bytes.Num( ) );
+	if ( ok && inspectLights ) {
+		entityView_t	   entities;
+		retainedLightSet_t lights;
+		const bool		   decoded	   = entities.Open( view ) && lights.Open( entities, uint64_t( bytes.Num( ) ) );
+		int				   targeted	   = 0;
+		int				   zero		   = 0;
+		int				   startOff	   = 0;
+		int				   subtractive = 0;
+		for ( int i = 0; i < lights.Count( ); ++i ) {
+			targeted += lights.Light( i )->targetEntity != -1 ? 1 : 0;
+			zero += lights.Light( i )->zeroContribution ? 1 : 0;
+			startOff += lights.Light( i )->startOff ? 1 : 0;
+			subtractive += lights.Light( i )->subtractive ? 1 : 0;
+		}
+		printf( "{\"ok\":%s,\"lights\":%d,\"targeted\":%d,\"zeroContribution\":%d,\"startOff\":%d,\"subtractive\":%d,"
+				"\"entityError\":%d,\"error\":%d,\"sourceEntity\":%d,\"targetEntity\":%d,\"references\":%llu,"
+				"\"requiredBytes\":%llu}\n",
+				decoded ? "true" : "false", lights.Count( ), targeted, zero, startOff, subtractive,
+				int( entities.Diagnostic( ).error ), int( lights.Diagnostic( ).error ),
+				lights.Diagnostic( ).sourceEntity, lights.Diagnostic( ).targetEntity,
+				static_cast<unsigned long long>( lights.Diagnostic( ).references ),
+				static_cast<unsigned long long>( lights.Diagnostic( ).requiredBytes ) );
+		return decoded ? 0 : 1;
+	}
+	if ( ok && inspectEntities ) {
+		entityView_t entities;
+		const bool	 decoded	= entities.Open( view );
+		int			 starts		= 0;
+		int			 poseErrors = 0;
+		for ( int i = 0; i < entities.Count( ); ++i ) {
+			const entityString_t *classname = entities.Find( i, "classname" );
+			if ( classname != NULL && ( entities.Equal( *classname, "info_player_start" ) ||
+										entities.Equal( *classname, "info_player_deathmatch" ) ) ) {
+				++starts;
+				float origin[ 3 ] = { 0, 0, 0 };
+				float angles[ 3 ] = { 0, 0, 0 };
+				bool  found;
+				if ( !entities.Vector( i, "origin", origin, found ) || !entities.Vector( i, "angles", angles, found ) ||
+					 ( !found && !entities.Scalar( i, "angle", angles[ 1 ], found ) ) ) {
+					++poseErrors;
+				}
+			}
+		}
+		printf( "{\"ok\":%s,\"entities\":%d,\"pairs\":%d,\"starts\":%d,\"poseErrors\":%d,\"entityError\":%d,"
+				"\"offset\":%d,\"references\":%llu,\"workingBytes\":%llu}\n",
+				decoded && poseErrors == 0 ? "true" : "false", entities.Count( ), entities.PairCount( ), starts,
+				poseErrors, int( entities.Diagnostic( ).error ), entities.Diagnostic( ).offset,
+				static_cast<unsigned long long>( entities.Diagnostic( ).references ),
+				static_cast<unsigned long long>( entities.Diagnostic( ).requiredBytes ) );
+		return decoded && poseErrors == 0 ? 0 : 1;
+	}
+	uint64_t   triangles		  = 0;
+	uint64_t   peakBytes		  = view.Diagnostic( ).workingBytes + uint64_t( bytes.Num( ) );
+	uint64_t   references		  = 0;
+	int		   hullCount		  = 0;
+	int		   flareCount		  = 0;
+	int		   nonDrawingSurfaces = 0;
+	int		   portalBrushes	  = 0;
+	if ( ok && geometry ) {
+		geometrySettings_t	 settings;
+		surfaceMesh_t		 mesh;
+		geometryDiagnostic_t diagnostic;
+		for ( int i = 0; i < view.RecordCount( LUMP_SURFACES ); ++i ) {
+			settings.limits.maximumReferences = 64u * 1024u * 1024u - references;
+			if ( !DecodeSurface( view, i, settings, mesh, diagnostic ) ) {
+				printf( "{\"ok\":false,\"geometryError\":%d,\"surface\":%d}\n", int( diagnostic.error ), i );
+				return 1;
+			}
+			references += diagnostic.referencesProcessed;
+			triangles += uint64_t( mesh.indices.Num( ) / 3 );
+			if ( mesh.source.type == 4 ) {
+				++flareCount;
+			} else if ( !mesh.renderable ) {
+				++nonDrawingSurfaces;
+			}
+			if ( diagnostic.requiredBytes > peakBytes ) {
+				peakBytes = diagnostic.requiredBytes;
+			}
+		}
+		mesh.Clear( );
+		collisionHull_t hull;
+		for ( int i = 0; i < view.RecordCount( LUMP_BRUSHES ); ++i ) {
+			settings.limits.maximumReferences = 64u * 1024u * 1024u - references;
+			if ( !DecodeBrush( view, i, settings, hull, diagnostic ) ) {
+				printf( "{\"ok\":false,\"geometryError\":%d,\"brush\":%d}\n", int( diagnostic.error ), i );
+				return 1;
+			}
+			references += diagnostic.referencesProcessed;
+			++hullCount;
+			if ( hull.areaPortal ) {
+				++portalBrushes;
+			}
+			if ( diagnostic.requiredBytes > peakBytes ) {
+				peakBytes = diagnostic.requiredBytes;
+			}
+		}
+	}
+	printf( "{\"ok\":%s,\"error\":%d,\"lump\":%d,\"record\":%d,\"nodes\":%d,\"surfaces\":%d,\"vertices\":%d,"
+			"\"lightmapPages\":%d,\"gridRecords\":%d,\"clusters\":%d,\"depth\":%d,\"scratchBytes\":%zu,"
+			"\"geometry\":%s,\"triangles\":%llu,\"hulls\":%d,\"flares\":%d,\"nonDrawingSurfaces\":%d,\"portalBrushes\":"
+			"%d,\"geometryPeakBytes\":%llu,\"geometryReferences\":%llu}\n",
+			ok ? "true" : "false", int( view.Diagnostic( ).error ), view.Diagnostic( ).lump, view.Diagnostic( ).record,
+			view.RecordCount( LUMP_NODES ), view.RecordCount( LUMP_SURFACES ), view.RecordCount( LUMP_VERTICES ),
+			view.RecordCount( LUMP_LIGHTMAPS ), view.RecordCount( LUMP_LIGHT_GRID ), view.ClusterCount( ),
+			view.Diagnostic( ).treeDepth, view.Diagnostic( ).workingBytes, geometry ? "true" : "false",
+			static_cast<unsigned long long>( triangles ), hullCount, flareCount, nonDrawingSurfaces, portalBrushes,
+			static_cast<unsigned long long>( peakBytes ), static_cast<unsigned long long>( references ) );
+	return ok ? 0 : 1;
+}
+
+static void TestShaderRecords( ) {
+	const char			 text[] = "// original source\nTextures/Lamp {\nq3map_surfaceLight 100\n"
+								  "q3map_sun 1 0.5 0.25 200 90 45\nq3map_sunExt 1 1 1 100 0 30 2 16\n"
+								  "q3map_lightimage Textures/Lamp_Glow.TGA\nq3map_lightRGB 1 0.5 0.25\n"
+								  "q3map_lightsubdivide 120\nq3map_lightmapSampleSize 16\n"
+								  "{\nanimMap 4 one.tga two.tga // frames\n/* split\ncomment */ rgbGen vertex\n"
+								  "tcGen vector (1 0 0)(0 1 0)\n}\n{ map \"textures\\lamp.tga\" }\n"
+								  "customEditorFlag retained\n}\ntextures/lamp{{map $whiteimage}}\n";
+	const unsigned char *bytes	= reinterpret_cast<const unsigned char *>( text );
+	shaderView_t		 view;
+	Check( view.Open( bytes, sizeof( text ) ), "shader source rejected" );
+	Check( view.Count( ) == 2 && view.StageCount( ) == 3, "shader/stage records lost" );
+	Check( view.FindShader( "TEXTURES/LAMP" ) == 0 && view.FindShader( "textures/lamp", 0 ) == 1,
+		   "duplicate shader enumeration imposed precedence or lost names" );
+	Check( view.Shader( 0 )->stageCount == 2 && view.Shader( 1 )->firstStage == 2, "shader stage ownership changed" );
+	int directive = view.FindDirective( 0, -1, "q3map_surfacelight" );
+	Check( directive >= 0 && view.LightingKind( directive ) == SHADER_LIGHT_SURFACE &&
+			   view.Equal( view.Directive( directive )->firstToken + 1, "100" ),
+		   "surface brightness metadata lost" );
+	const char				  *keys[]  = { "q3map_sun",		 "q3map_sunext",		 "q3map_lightimage",
+										   "q3map_lightrgb", "q3map_lightsubdivide", "q3map_lightmapsamplesize" };
+	const shaderLightingKind_t kinds[] = { SHADER_LIGHT_SUN, SHADER_LIGHT_SUN_EXT,	 SHADER_LIGHT_IMAGE,
+										   SHADER_LIGHT_RGB, SHADER_LIGHT_SUBDIVIDE, SHADER_LIGHT_OTHER };
+	for ( int i = 0; i < 6; ++i ) {
+		directive = view.FindDirective( 0, -1, keys[ i ] );
+		Check( directive >= 0 && view.LightingKind( directive ) == kinds[ i ],
+			   "authored lighting metadata unclassified" );
+	}
+	directive = view.FindDirective( 0, 0, "animmap" );
+	Check( directive >= 0 && view.Directive( directive )->tokenCount == 4 &&
+			   view.Equal( view.Directive( directive )->firstToken + 3, "two.tga" ),
+		   "animation frame list crossed source lines" );
+	Check( view.FindDirective( 0, -1, "rgbgen" ) == -1 && view.FindDirective( 0, 0, "rgbgen" ) >= 0,
+		   "stage/global directives mixed" );
+	directive = view.FindDirective( 0, 1, "map" );
+	char token[ 128 ];
+	Check( view.CopyToken( view.Directive( directive )->firstToken + 1, token, sizeof( token ) ) &&
+			   strcmp( token, "textures\\lamp.tga" ) == 0,
+		   "quoted source path was interpreted" );
+	Check( !view.CopyToken( view.Shader( 0 )->nameToken, token, 2 ), "short shader token output silently truncated" );
+	directive = view.FindDirective( 0, -1, "customeditorflag" );
+	Check( directive >= 0 && view.Equal( view.Directive( directive )->firstToken + 1, "retained" ),
+		   "unknown directive discarded" );
+	shaderView_t repeat;
+	Check( repeat.Open( bytes, sizeof( text ) ) && repeat.TokenCount( ) == view.TokenCount( ) &&
+			   repeat.DirectiveCount( ) == view.DirectiveCount( ),
+		   "shader records not deterministic" );
+	for ( int i = 0; i < view.TokenCount( ); ++i ) {
+		const shaderToken_t *a = view.Token( i );
+		const shaderToken_t *b = repeat.Token( i );
+		Check( a->offset == b->offset && a->length == b->length && a->line == b->line && a->kind == b->kind,
+			   "shader token span/line not deterministic" );
+	}
+	Check( view.Token( -1 ) == NULL && view.Shader( 100 ) == NULL && view.Directive( -1 ) == NULL &&
+			   view.FindShader( "textures/lamp", 0x7fffffff ) == -1,
+		   "invalid shader index exposed data" );
+	shaderSettings_t settings;
+	settings.maximumTokenBytes = 2;
+	Check( !view.Open( bytes, sizeof( text ), settings ) && view.Diagnostic( ).error == SHADER_TOKEN_LIMIT &&
+			   view.TokenCount( ) == 0,
+		   "shader token limit ignored or partial tokens exposed" );
+	settings			   = shaderSettings_t( );
+	settings.maximumStages = 1;
+	Check( !view.Open( bytes, sizeof( text ), settings ) && view.Diagnostic( ).error == SHADER_RECORD_LIMIT,
+		   "shader stage budget ignored" );
+	settings					= shaderSettings_t( );
+	settings.limits.memoryLimit = 64;
+	Check( !view.Open( bytes, sizeof( text ), settings ) && view.Diagnostic( ).error == SHADER_MEMORY_LIMIT,
+		   "shader memory budget ignored" );
+	settings						  = shaderSettings_t( );
+	settings.limits.maximumReferences = sizeof( text );
+	Check( !view.Open( bytes, sizeof( text ), settings ) && view.Diagnostic( ).error == SHADER_WORK_LIMIT,
+		   "shader multi-pass work budget ignored" );
+	settings				  = shaderSettings_t( );
+	int remaining			  = 0;
+	settings.limits.cancelled = Cancel;
+	settings.limits.context	  = &remaining;
+	Check( !view.Open( bytes, sizeof( text ), settings ) && view.Diagnostic( ).error == SHADER_CANCELLED,
+		   "shader cancellation ignored" );
+	const char *bad[] = {
+		"name", "name {", "name { { { } } }", "name { { map \"bad } }", "/* unclosed", "name { \"\" value }" };
+	for ( int i = 0; i < 6; ++i ) {
+		Check( !view.Open( reinterpret_cast<const unsigned char *>( bad[ i ] ), int( strlen( bad[ i ] ) ) ) &&
+				   view.Diagnostic( ).error == SHADER_BAD_SYNTAX && view.Count( ) == 0,
+			   "malformed shader source accepted" );
+	}
+	const unsigned char padding[] = "name {}\0hidden";
+	Check( !view.Open( padding, sizeof( padding ) ) && view.Diagnostic( ).error == SHADER_BAD_PADDING,
+		   "hidden shader data after NUL accepted" );
+	Check( view.Open( NULL, 0 ) && view.Count( ) == 0, "empty shader file rejected" );
+	const unsigned char quoted[] = "\"textures/quoted\" { {map \"{literal}\"} }";
+	Check( view.Open( quoted, sizeof( quoted ) - 1 ) && view.Shader( 0 )->offset == 0 &&
+			   view.Shader( 0 )->length == sizeof( quoted ) - 1,
+		   "quoted shader source extent lost its quote" );
+	const unsigned char eof[] = "textures/eof {\n{map test}\n";
+	Check( !view.Open( eof, sizeof( eof ) - 1 ) && view.Diagnostic( ).offset == sizeof( eof ) - 1 &&
+			   view.Diagnostic( ).line == 3,
+		   "unclosed shader diagnostic did not identify EOF" );
+}
+
+static void TestIcarusView( ) {
+	const unsigned char bytes[] = {
+		73, 66, 73, 0,	 195, 245, 200, 63, 32,	 0,	  0,   0,  1,	0,	 0,	  0,   0, 4, 0, 0, 0, 9,
+		0,	0,	0,	112, 97,  116, 104, 47, 111, 110, 101, 0,  26,	0,	 0,	  0,   2, 0, 0, 0, 0, 4,
+		0,	0,	0,	10,	 0,	  0,   0,	85, 115, 101, 115, 99, 114, 105, 112, 116, 0, 7, 0, 0, 0, 9,
+		0,	0,	0,	112, 97,  116, 104, 47, 116, 119, 111, 0,  50,	0,	 0,	  0,   0, 0, 0, 0, 0 };
+	icarusView_t view;
+	Check( view.Open( bytes, sizeof( bytes ) ) && view.Count( ) == 3, "valid ICARUS did not open" );
+	icarusInstruction_t block;
+	if ( !view.ReadInstruction( icarusView_t::FIRST_INSTRUCTION, block ) ) {
+		Check( false, "missing first ICARUS instruction" );
+		return;
+	}
+	const char *reference = view.LiteralDependency( block );
+	Check( block.opcode == 32 && reference != NULL && strcmp( reference, "path/one" ) == 0,
+		   "ICARUS literal run dependency lost" );
+	Check( view.ReadInstruction( block.nextOffset, block ) && block.opcode == 26, "ICARUS SET not retained" );
+	reference = view.LiteralDependency( block );
+	Check( reference != NULL && strcmp( reference, "path/two" ) == 0, "ICARUS callback dependency lost" );
+	Check( !view.Open( bytes, sizeof( bytes ) - 1 ) && view.Error( ) == ICARUS_BAD_BLOCK && view.Count( ) == 0 &&
+			   !view.ReadInstruction( icarusView_t::FIRST_INSTRUCTION, block ),
+		   "truncated ICARUS exposed validated data" );
+	unsigned char malformed[ sizeof( bytes ) ];
+	memcpy( malformed, bytes, sizeof( bytes ) );
+	malformed[ 25 ] = 0;
+	Check( !view.Open( malformed, sizeof( malformed ) ) && view.Error( ) == ICARUS_BAD_MEMBER &&
+			   view.ErrorOffset( ) == 17,
+		   "ICARUS embedded string terminator or offset was missed" );
+	bspSettings_t limits;
+	limits.maximumReferences = 8;
+	Check( !view.Open( bytes, sizeof( bytes ), limits ) && view.Error( ) == ICARUS_LIMIT,
+		   "ICARUS work budget ignored" );
+	limits			 = bspSettings_t( );
+	int remaining	 = 1;
+	limits.cancelled = Cancel;
+	limits.context	 = &remaining;
+	Check( !view.Open( bytes, sizeof( bytes ), limits ) && view.Error( ) == ICARUS_CANCELLED,
+		   "ICARUS cancellation ignored" );
+
+	const unsigned char simple[] = {
+		73,	 66, 73,  0,   195, 245, 200, 63, 30, 0, 0, 0, 1, 0, 0, 0, 0, 4, 0, 0, 0, 11, 0, 0, 0, 109, 111, 117, 115,
+		101, 95, 100, 111, 111, 114, 0,	  23, 0,  0, 0, 1, 0, 0, 0, 0, 6, 0, 0, 0, 4, 0,  0, 0, 0, 64,	156, 68 };
+	icarusTranslation_t translation;
+	testFile_t			nativeScript;
+	Check( view.Open( simple, sizeof( simple ) ) && WriteIcarusScript( view, "simple", nativeScript, translation ) &&
+			   translation.instructions == 2,
+		   "supported ICARUS script could not translate" );
+	nativeScript.bytes.Append( 0 );
+	const char *text = reinterpret_cast<const char *>( nativeScript.bytes.Ptr( ) );
+	Check( strstr( text, "owner.jkxUse( \"mouse_door\", \"simple:8\" );" ) != NULL &&
+			   strstr( text, "scriptEvent void jkxUse( string target, string source );" ) != NULL &&
+			   strstr( text, "sys.wait( 1.250000000 );" ) != NULL,
+		   "translated USE target, source offset or WAIT units changed" );
+	testFile_t unsupported;
+	Check( view.Open( bytes, sizeof( bytes ) ) && !WriteIcarusScript( view, "unsupported", unsupported, translation ) &&
+			   translation.offset == 8 && translation.opcode == 32,
+		   "unsupported ICARUS instruction did not fail with its source offset" );
+}
+
+static int InspectIcarus( const char *name ) {
+	FILE *file = fopen( name, "rb" );
+	if ( file == NULL ) {
+		return 2;
+	}
+	idList<unsigned char> bytes;
+	bytes.SetNum( icarusView_t::MAX_BYTES + 1 );
+	const int  length	 = int( fread( bytes.Ptr( ), 1, size_t( bytes.Num( ) ), file ) );
+	const bool readError = ferror( file ) != 0;
+	fclose( file );
+	icarusView_t view;
+	if ( readError || !view.Open( bytes.Ptr( ), length ) ) {
+		fprintf( stderr, "ICARUS error %d at byte %d\n", int( view.Error( ) ), view.ErrorOffset( ) );
+		return 1;
+	}
+	printf( "%d\n", view.Count( ) );
+	return 0;
+}
+
+static void TestGlmView( const glaView_t &skeleton, const glaView_t &rotatedSkeleton ) {
+	unsigned char data[ 496 ] = { };
+	PutInt( data, 0x4d474c32 );
+	PutInt( data + 4, 6 );
+	memcpy( data + 72, "models/root", 12 );
+	PutInt( data + 140, 1 );
+	PutInt( data + 144, 1 );
+	PutInt( data + 148, 312 );
+	PutInt( data + 152, 1 );
+	PutInt( data + 156, 168 );
+	PutInt( data + 160, sizeof( data ) );
+	PutInt( data + 164, 4 );
+	memcpy( data + 168, "body", 5 );
+	memcpy( data + 236, "models/body", 12 );
+	PutInt( data + 304, -1 );
+	PutInt( data + 312, 184 );
+	PutInt( data + 316, 4 );
+	unsigned char *surface = data + 320;
+	PutInt( surface + 8, -320 );
+	PutInt( surface + 12, 3 );
+	PutInt( surface + 16, 40 );
+	PutInt( surface + 20, 1 );
+	PutInt( surface + 24, 160 );
+	PutInt( surface + 28, 1 );
+	PutInt( surface + 32, 172 );
+	PutInt( surface + 36, 176 );
+	PutInt( surface + 164, 1 );
+	PutInt( surface + 168, 2 );
+	PutFloat( surface + 52, 3.0f );
+	glmView_t	 view;
+	glmSurface_t mesh;
+	glmVertex_t	 vertex;
+	uint32_t	 triangle[ 3 ];
+	Check( view.Open( data, sizeof( data ), skeleton ) && view.LodCount( ) == 1 && view.ReadSurface( 0, mesh ) &&
+			   strcmp( mesh.name, "body" ) == 0 && mesh.vertices == 3 && view.ReadVertex( 0, 0, vertex ) &&
+			   vertex.position[ 0 ] == 3.0f && vertex.weightCount == 1 && vertex.bones[ 0 ] == 0 &&
+			   vertex.weights[ 0 ] == 1.0f && view.ReadTriangle( 0, 0, triangle ) && triangle[ 1 ] == 1 &&
+			   triangle[ 2 ] == 2,
+		   "valid GLM geometry or bone weights were rejected" );
+	testFile_t md5;
+	Check( WriteMd5Mesh( md5, view, skeleton ), "validated GLM failed MD5 mesh export" );
+	md5.bytes.Append( 0 );
+	const char *text = reinterpret_cast<const char *>( md5.bytes.Ptr( ) );
+	Check( strstr( text, "numJoints 2\nnumMeshes 1" ) != NULL && strstr( text, "\"root\" 0" ) != NULL &&
+			   strstr( text, "tri 0 0 1 2" ) != NULL && strstr( text, "weight 0 1 1 ( 3 0 0 )" ) != NULL,
+		   "MD5 mesh lost the native joint order, weight offset or winding" );
+	const char				 skinText[] = "// authored skin\r\n BODY , models/body_red.tga // variant\r\n";
+	idList<ravenSkinEntry_t> skin;
+	Check( ReadRavenSkin( reinterpret_cast<const unsigned char *>( skinText ), sizeof( skinText ) - 1, skin ) &&
+			   RavenSurfaceShader( mesh, skin ) != NULL &&
+			   strcmp( RavenSurfaceShader( mesh, skin ), "models/body_red.tga" ) == 0,
+		   "Raven skin override lost case-insensitive surface binding" );
+	const char *bound[] = { "textures/q3convert/body_red/material" };
+	testFile_t	skinned;
+	Check( WriteMd5Mesh( skinned, view, skeleton, bspSettings_t( ), bound ), "material-bound MD5 export failed" );
+	skinned.bytes.Append( 0 );
+	Check( strstr( reinterpret_cast<const char *>( skinned.bytes.Ptr( ) ), bound[ 0 ] ) != NULL,
+		   "MD5 did not reference the generated native material" );
+	const char hidden[] = "body,models/body_red.tga\nbody,*off\n";
+	Check( ReadRavenSkin( reinterpret_cast<const unsigned char *>( hidden ), sizeof( hidden ) - 1, skin ) &&
+			   RavenSurfaceShader( mesh, skin ) == NULL,
+		   "Raven skin *off did not hide the surface" );
+	testFile_t anim;
+	Check( WriteMd5Anim( anim, view, skeleton, 0, 1, 20 ), "valid GLA frame failed MD5 animation export" );
+	anim.bytes.Append( 0 );
+	const char *animation = reinterpret_cast<const char *>( anim.bytes.Ptr( ) );
+	Check( strstr( animation, "numFrames 1\nnumJoints 2\nframeRate 20" ) != NULL &&
+			   strstr( animation, "\"root\" 0 63 0" ) != NULL && strstr( animation, "frame 0 {\n0 1 0 " ) != NULL,
+		   "MD5 animation lost hierarchy or transformed translation" );
+	testFile_t locomotion;
+	Check( WriteMd5Anim( locomotion, view, skeleton, 0, 1, 20, bspSettings_t( ), 55.0f ),
+		   "MD5 root motion clip failed export" );
+	locomotion.bytes.Append( 0 );
+	const char *moving = reinterpret_cast<const char *>( locomotion.bytes.Ptr( ) );
+	Check( strstr( moving, "numAnimatedComponents 7" ) != NULL && strstr( moving, "\"jkx_origin\" -1 1 0" ) != NULL &&
+			   strstr( moving, "\"root\" 0 63 1" ) != NULL,
+		   "MD5 root translation overlapped the source joint components" );
+	testFile_t invalidClip;
+	Check( !WriteMd5Anim( invalidClip, view, skeleton, 1, 1, 20 ) && invalidClip.bytes.Num( ) == 0,
+		   "MD5 animation accepted a clip beyond the GLA bank" );
+	ravenRigidTag_t tag;
+	Check( !ReadRavenRigidTag( view, skeleton, 0, tag ) && tag.bone == -1, "A GLM draw surface was accepted as a tag" );
+	unsigned char originalMesh[ sizeof( data ) ];
+	memcpy( originalMesh, data, sizeof( data ) );
+	PutInt( data + 232, 1 );
+	PutFloat( surface + 52, 4.0f );
+	PutFloat( surface + 84, 5.0f );
+	PutFloat( surface + 88, 4.0f );
+	PutFloat( surface + 116, 1.0f );
+	Check( view.Open( data, sizeof( data ), rotatedSkeleton ) && ReadRavenRigidTag( view, rotatedSkeleton, 0, tag ) &&
+			   tag.bone == 0 && tag.origin[ 0 ] == 0.0 && tag.origin[ 1 ] == 1.0 && tag.origin[ 2 ] == 0.0 &&
+			   tag.axis[ 0 ][ 1 ] == -1.0 && tag.axis[ 1 ][ 0 ] == 1.0 && tag.axis[ 2 ][ 2 ] == 1.0,
+		   "GLM tag lost its authored frame or native joint-local transform" );
+	PutInt( surface + 168, 1 );
+	Check( view.Open( data, sizeof( data ), rotatedSkeleton ) && !ReadRavenRigidTag( view, rotatedSkeleton, 0, tag ) &&
+			   tag.bone == -1,
+		   "GLM tag accepted repeated triangle indices or exposed stale output" );
+	PutInt( surface + 168, 2 );
+	PutFloat( surface + 88, 0.0f );
+	Check( view.Open( data, sizeof( data ), rotatedSkeleton ) && !ReadRavenRigidTag( view, rotatedSkeleton, 0, tag ),
+		   "GLM tag accepted collinear vertices" );
+	memcpy( data, originalMesh, sizeof( data ) );
+	PutInt( surface + 172, 1 );
+	Check( !view.Open( data, sizeof( data ), skeleton ) && view.SurfaceCount( ) == 0,
+		   "GLM invalid bone reference exposed geometry" );
+	PutInt( surface + 172, 0 );
+	PutInt( surface + 40 + 24, 1 );
+	Check( !view.Open( data, sizeof( data ), skeleton ), "GLM packed weight accepted an absent reference" );
+	PutInt( surface + 40 + 24, 0 );
+	glaView_t rigidSkeleton;
+	glaBone_t root;
+	glaPose_t pose;
+	Check( rigidSkeleton.OpenDefault( ) && rigidSkeleton.BoneCount( ) == 1 && rigidSkeleton.FrameCount( ) == 1 &&
+			   rigidSkeleton.ReadBone( 0, root ) && root.parent == -1 && root.bind[ 0 ][ 0 ] == 1.0f &&
+			   root.inverseBind[ 2 ][ 2 ] == 1.0f && rigidSkeleton.ReadLocalPose( 0, 0, pose ) &&
+			   pose.rotation[ 0 ] == 1.0f && pose.translation[ 2 ] == 0.0f &&
+			   !rigidSkeleton.ReadLocalPose( 1, 0, pose ),
+		   "built-in GLA did not expose one identity root and frame" );
+	Check( !view.Open( data, sizeof( data ), rigidSkeleton ), "built-in GLA paired with an external-bank GLM" );
+	memset( data + 72, 0, 64 );
+	memcpy( data + 72, "*default", sizeof( "*default" ) );
+	Check( !view.Open( data, sizeof( data ), skeleton ), "external GLA paired with a built-in-bank GLM" );
+	testFile_t rigid;
+	Check( view.Open( data, sizeof( data ), rigidSkeleton ) && WriteMd5Mesh( rigid, view, rigidSkeleton ),
+		   "built-in-bank GLM failed MD5 mesh export" );
+	rigid.bytes.Append( 0 );
+	const char *rigidMesh = reinterpret_cast<const char *>( rigid.bytes.Ptr( ) );
+	Check( strstr( rigidMesh, "numJoints 2" ) != NULL &&
+			   strstr( rigidMesh, "\"ModView internal default\" 0" ) != NULL &&
+			   strstr( rigidMesh, "numtris 1" ) != NULL,
+		   "built-in-bank GLM mesh lost the root or visible triangle" );
+	bspSettings_t noWork;
+	noWork.maximumReferences = 0;
+	Check( !rigidSkeleton.OpenDefault( noWork ) && rigidSkeleton.BoneCount( ) == 0,
+		   "rejected built-in GLA exposed stale skeleton state" );
+}
+
+static void TestRavenClip( ) {
+	const char			 config[] = "// animation ranges\r\n IDLE 2 8 -1 20\r\nRUN 10 12 4 -40 // reverse\n";
+	const unsigned char *data	  = reinterpret_cast<const unsigned char *>( config );
+	ravenClip_t			 clip;
+	Check( ReadRavenClip( data, sizeof( config ) - 1, "run", 22, clip ) && clip.first == 10 && clip.count == 12 &&
+			   clip.loopFrames == 4 && clip.frameRate == -40,
+		   "authored clip lost range, loop or reverse rate" );
+	Check( !ReadRavenClip( data, sizeof( config ) - 1, "RUN", 21, clip ) &&
+			   !ReadRavenClip( data, sizeof( config ) - 1, "missing", 22, clip ),
+		   "out-of-bank or absent clip was accepted" );
+	const char duplicate[] = "RUN 0 1 -1 10\nrun 1 1 -1 10";
+	Check( !ReadRavenClip( reinterpret_cast<const unsigned char *>( duplicate ), sizeof( duplicate ) - 1, "run", 22,
+						   clip ),
+		   "duplicate animation name was accepted" );
+}
+
+static void TestGlaView( ) {
+	unsigned char data[ 293 ] = { };
+	PutInt( data, 0x41474c32 );
+	PutInt( data + 4, 6 );
+	PutFloat( data + 72, 1.0f );
+	PutInt( data + 76, 1 );
+	PutInt( data + 80, 276 );
+	PutInt( data + 84, 1 );
+	PutInt( data + 88, 279 );
+	PutInt( data + 92, 104 );
+	PutInt( data + 96, sizeof( data ) );
+	PutInt( data + 100, 4 );
+	memcpy( data + 104, "root", 5 );
+	PutInt( data + 172, -1 );
+	for ( int row = 0; row < 3; ++row ) {
+		PutFloat( data + 176 + row * 20, 1.0f );
+		PutFloat( data + 224 + row * 20, 1.0f );
+	}
+	const unsigned int values[] = { 49149, 32766, 32766, 32766, 32832, 32768, 32768 };
+	for ( int i = 0; i < 7; ++i ) {
+		data[ 279 + i * 2 ] = static_cast<unsigned char>( values[ i ] );
+		data[ 280 + i * 2 ] = static_cast<unsigned char>( values[ i ] >> 8 );
+	}
+	glaView_t view;
+	glaBone_t bone;
+	glaPose_t pose;
+	Check( view.Open( data, sizeof( data ) ) && view.BoneCount( ) == 1 && view.FrameCount( ) == 1 &&
+			   view.ReadBone( 0, bone ) && strcmp( bone.name, "root" ) == 0 && bone.parent == -1 &&
+			   view.ReadLocalPose( 0, 0, pose ) && pose.rotation[ 0 ] == 1.0f && pose.translation[ 0 ] == 1.0f,
+		   "valid GLA skeleton or compressed pose was rejected" );
+	testFile_t unsupportedAF;
+	Check( !WriteRavenHumanoidAF( unsupportedAF, view, "fixture" ) && unsupportedAF.bytes.Num( ) == 0,
+		   "Single-bone GLA published an unsupported humanoid AF" );
+	unsigned char rotatedData[ sizeof( data ) ];
+	memcpy( rotatedData, data, sizeof( data ) );
+	const float bind[ 12 ]		  = { 0, -1, 0, 2, 1, 0, 0, 0, 0, 0, 1, 0 };
+	const float inverseBind[ 12 ] = { 0, 1, 0, 0, -1, 0, 0, 2, 0, 0, 1, 0 };
+	for ( int i = 0; i < 12; ++i ) {
+		PutFloat( rotatedData + 176 + i * 4, bind[ i ] );
+		PutFloat( rotatedData + 224 + i * 4, inverseBind[ i ] );
+	}
+	glaView_t rotated;
+	Check( rotated.Open( rotatedData, sizeof( rotatedData ) ), "Rotated GLA tag fixture was rejected" );
+	TestGlmView( view, rotated );
+	int unsupportedParents[ glaView_t::MAX_BONES ];
+	Check( !RavenHumanoidParents( view, unsupportedParents ), "Anatomical export accepted a non-humanoid skeleton" );
+	bspSettings_t limits;
+	limits.maximumReferences = 0;
+	Check( !view.Open( data, sizeof( data ), limits ) && view.BoneCount( ) == 0 && !view.ReadLocalPose( 0, 0, pose ),
+		   "GLA work limit exposed stale data" );
+	limits			 = bspSettings_t( );
+	limits.cancelled = []( void * ) -> bool {
+		return true;
+	};
+	Check( !view.Open( data, sizeof( data ), limits ), "GLA cancellation ignored" );
+	data[ 276 ] = 1;
+	Check( !view.Open( data, sizeof( data ) ), "GLA pose index outside its pool accepted" );
+	data[ 276 ] = 0;
+	PutInt( data + 172, 0 );
+	Check( !view.Open( data, sizeof( data ) ), "GLA self-parent accepted" );
+	PutInt( data + 172, -1 );
+	data[ 279 ] = 0;
+	data[ 280 ] = 0;
+	Check( !view.Open( data, sizeof( data ) ), "GLA invalid compressed quaternion accepted" );
+}
+
+static int InspectGla( const char *name, const char *meshName = NULL ) {
+	const int			  limit = 64 * 1024 * 1024;
+	glaView_t view;
+	idList<unsigned char> bytes;
+	if ( strcmp( name, "*default" ) == 0 ) {
+		if ( !view.OpenDefault( ) ) {
+			return 1;
+		}
+	} else {
+		FILE *file = fopen( name, "rb" );
+		if ( file == NULL ) {
+			return 2;
+		}
+		bytes.SetNum( limit + 1 );
+		const int  length	 = int( fread( bytes.Ptr( ), 1, size_t( bytes.Num( ) ), file ) );
+		const bool readError = ferror( file ) != 0;
+		fclose( file );
+		if ( readError || length > limit || !view.Open( bytes.Ptr( ), length ) ) {
+			fprintf( stderr, "Invalid GLA skeleton or frame pool\n" );
+			return 1;
+		}
+	}
+	printf( "GLA: %d bones, %d frames\n", view.BoneCount( ), view.FrameCount( ) );
+	if ( meshName == NULL ) {
+		return 0;
+	}
+	FILE *file = fopen( meshName, "rb" );
+	if ( file == NULL ) {
+		return 2;
+	}
+	idList<unsigned char> meshBytes;
+	meshBytes.SetNum( limit + 1 );
+	const int  meshLength	 = int( fread( meshBytes.Ptr( ), 1, size_t( meshBytes.Num( ) ), file ) );
+	const bool meshReadError = ferror( file ) != 0;
+	fclose( file );
+	glmView_t mesh;
+	if ( meshReadError || meshLength > limit || !mesh.Open( meshBytes.Ptr( ), meshLength, view ) ) {
+		fprintf( stderr, "Invalid GLM mesh\n" );
+		return 1;
+	}
+	printf( "GLM: %d surfaces, %d LODs, animation %s\n", mesh.SurfaceCount( ), mesh.LodCount( ),
+			mesh.AnimationPath( ) );
+	return 0;
+}
+
+int main( int argc, char **argv ) {
+	if ( argc == 4 && strcmp( argv[ 1 ], "--glm" ) == 0 ) {
+		return InspectGla( argv[ 2 ], argv[ 3 ] );
+	}
+	if ( argc == 3 && strcmp( argv[ 1 ], "--gla" ) == 0 ) {
+		return InspectGla( argv[ 2 ] );
+	}
+	if ( argc == 3 && strcmp( argv[ 1 ], "--icarus" ) == 0 ) {
+		return InspectIcarus( argv[ 2 ] );
+	}
+	if ( argc == 2 ) {
+		return InspectFile( argv[ 1 ], false );
+	}
+	if ( argc == 3 && strcmp( argv[ 1 ], "--geometry" ) == 0 ) {
+		return InspectFile( argv[ 2 ], true );
+	}
+	if ( argc == 3 && strcmp( argv[ 1 ], "--entities" ) == 0 ) {
+		return InspectFile( argv[ 2 ], false, true );
+	}
+	if ( argc == 3 && strcmp( argv[ 1 ], "--lights" ) == 0 ) {
+		return InspectFile( argv[ 2 ], false, false, true );
+	}
+	TestRavenClip( );
+	TestGlaView( );
+	TestIcarusView( );
+	TestValidAndRetainedLighting( );
+	TestMalformedDirectory( );
+	TestReferencesAndLighting( );
+	TestTreeAndBudgets( );
+	TestWorldTriangleOcclusion( );
+	TestSurfaceGeometry( );
+	TestPatchGeometry( );
+	TestBespinReceivers( );
+	TestBespinLightGroups( );
+	TestBespinLightRanking( );
+	TestBespinLightShaping( );
+	TestSpriteExport( );
+	TestCollisionGeometry( );
+	TestFogVolume( );
+	TestMd3WeaponTagTrack( );
+	TestStaticMd3( );
+	TestRoffClip( );
+	TestRoffFrameLimit( );
+	TestLwoExport( );
+	TestLwoLargeIndices( );
+	TestLwoMaterialIdentity( );
+	TestCollisionMap( );
+	TestProcAreas( );
+	TestProcVolume( );
+	TestProjectorAreaSides( );
+	TestProjectorSourceWalls( );
+	TestWorldRay( );
+	TestStructuralMap( );
+	TestEntities( );
+	TestSourceGrid( );
+	TestAuthoredLightOverlapVolumes( );
+	TestRetainedLights( );
+	TestAmbientLight( );
+	TestShaderRecords( );
+	if ( failures == 0 ) {
+		printf( "Native RBSP fixtures passed\n" );
+	}
+	return failures == 0 ? 0 : 1;
+}

@@ -30,6 +30,7 @@ If you have questions concerning this license or the applicable additional terms
 
 
 #include "tr_local.h"
+#include "../idlib/math/ProjectedLightRay.h"
 #if !defined( OPENQ4_RENDERER_VK_MODULE ) && !defined( OPENQ4_RENDERER_GLES_MODULE )
 #include "draw_pbr.h"
 #endif
@@ -744,6 +745,9 @@ idCVar r_showUpdates( "r_showUpdates", "0", CVAR_RENDERER | CVAR_BOOL, "report e
 idCVar r_showDemo( "r_showDemo", "0", CVAR_RENDERER | CVAR_BOOL, "report reads and writes to the demo file" );
 idCVar r_showDynamic( "r_showDynamic", "0", CVAR_RENDERER | CVAR_BOOL, "report stats on dynamic surface generation" );
 idCVar r_showLightScale( "r_showLightScale", "0", CVAR_RENDERER | CVAR_BOOL, "report the scale factor applied to drawing for overbrights" );
+idCVar
+	r_viewLightCount( "r_viewLightCount", "0", CVAR_RENDERER | CVAR_INTEGER | CVAR_ROM,
+					  "main camera lights retained after portal, frustum and light-state culling; excludes subviews" );
 idCVar r_showDefs( "r_showDefs", "0", CVAR_RENDERER | CVAR_BOOL, "report the number of modeDefs and lightDefs in view" );
 idCVar r_showTrace( "r_showTrace", "0", CVAR_RENDERER | CVAR_INTEGER, "show the intersection of an eye trace with the world", idCmdSystem::ArgCompletion_Integer<0,2> );
 idCVar r_showIntensity( "r_showIntensity", "0", CVAR_RENDERER | CVAR_BOOL, "draw the screen colors based on intensity, red = 0, green = 128, blue = 255" );
@@ -753,6 +757,11 @@ idCVar r_showLights( "r_showLights", "0", CVAR_RENDERER | CVAR_INTEGER, "1 = jus
 idCVar r_showViewLights( "r_showViewLights", "0", CVAR_RENDERER | CVAR_INTEGER, "view-origin light diagnostics: 0 = off, 1 = print affecting lights when the set changes, 2 = print affecting lights every interval, 3 = also include visible non-affecting lights", 0, 3, idCmdSystem::ArgCompletion_Integer<0,3> );
 idCVar r_showViewLightsInterval( "r_showViewLightsInterval", "10", CVAR_RENDERER | CVAR_INTEGER, "frames between repeated view-origin light reports when r_showViewLights is 2 or 3", 1, 3600 );
 idCVar r_showViewLightsVisuals( "r_showViewLightsVisuals", "0", CVAR_RENDERER | CVAR_BOOL, "draw persistent origin/color/radius overlays for the lights most recently reported by r_showViewLights" );
+idCVar r_showLightOrigins(
+	"r_showLightOrigins", "0", CVAR_RENDERER | CVAR_INTEGER,
+	"main-view lights surviving culling: 0 = off, 1 = colored origin dots through walls, 2 = also label light ID, "
+	"interaction and shadow surface counts; updates every frame without console reporting",
+	0, 2, idCmdSystem::ArgCompletion_Integer<0, 2> );
 idCVar r_showLightGrid( "r_showLightGrid", "0", CVAR_RENDERER | CVAR_INTEGER, "irradiance-volume debug: 0 = off, 1 = current area valid probes, 2 = all valid probes, 3 = include invalid probes", 0, 3, idCmdSystem::ArgCompletion_Integer<0,3> );
 idCVar r_showShadows( "r_showShadows", "0", CVAR_RENDERER | CVAR_INTEGER, "1 = visualize the stencil shadow volumes, 2 = draw filled in", 0, 3, idCmdSystem::ArgCompletion_Integer<0,3> );
 idCVar r_showShadowCount( "r_showShadowCount", "0", CVAR_RENDERER | CVAR_INTEGER, "colors screen based on shadow volume depth complexity, >= 2 = print overdraw count based on stencil index values, 3 = only show turboshadows, 4 = only show static shadows", 0, 4, idCmdSystem::ArgCompletion_Integer<0,4> );
@@ -918,6 +927,132 @@ static void R_RendererRenderGraphResourceSelfTest_f( const idCmdArgs &args ) {
 static void R_RendererRenderGraphResourceDump_f( const idCmdArgs &args ) {
 	(void)args;
 	R_RenderGraphResources_DumpLatest();
+}
+
+static bool R_MaterialUvNumber( const char *text, float &value ) {
+	if ( text == NULL || strlen( text ) > 128 ) {
+		return false;
+	}
+	idLexer lexer;
+	lexer.SetFlags( LEXFL_NOERRORS | LEXFL_NOWARNINGS | LEXFL_NOFATALERRORS );
+	lexer.LoadMemory( text, int( strlen( text ) ), "material UV argument" );
+	idToken token;
+	if ( !lexer.ReadToken( &token ) ) {
+		return false;
+	}
+	float sign = 1;
+	if ( token == "-" || token == "+" ) {
+		sign = token == "-" ? -1.0f : 1.0f;
+		if ( !lexer.ReadToken( &token ) ) {
+			return false;
+		}
+	}
+	if ( token.type != TT_NUMBER ) {
+		return false;
+	}
+	const float result = sign * token.GetFloatValue( );
+	if ( FLOAT_IS_NAN( result ) || lexer.ReadToken( &token ) ) {
+		return false;
+	}
+	value = result;
+	return true;
+}
+
+static void R_RendererMaterialUv_f( const idCmdArgs &args ) {
+	if ( args.Argc( ) != 6 && args.Argc( ) != 8 ) {
+		common->Printf( "rendererMaterialUv <material> <stage> <time> <S> <T> [parm8 parm9]\n" );
+		return;
+	}
+	float values[ 6 ] = { };
+	for ( int i = 0; i < args.Argc( ) - 2; ++i ) {
+		if ( !R_MaterialUvNumber( args.Argv( i + 2 ), values[ i ] ) ) {
+			common->Warning( "rendererMaterialUv: finite numeric arguments required" );
+			return;
+		}
+	}
+	if ( args.Argc( ) == 8 && ( values[ 5 ] < 0 || values[ 5 ] > 65535 ) ) {
+		common->Warning( "rendererMaterialUv: frame parameter out of range" );
+		return;
+	}
+	const idMaterial *material = declManager->FindMaterial( args.Argv( 1 ), false );
+	if ( material == NULL || material->TestMaterialFlag( MF_DEFAULTED ) || values[ 0 ] < 0 ||
+		 values[ 0 ] >= material->GetNumStages( ) || values[ 0 ] != float( int( values[ 0 ] ) ) ||
+		 material->GetNumRegisters( ) < 1 || material->GetNumRegisters( ) > MAX_EXPRESSION_REGISTERS ) {
+		common->Warning( "rendererMaterialUv: invalid material/stage/register bounds" );
+		return;
+	}
+	const int	  stageIndex = int( values[ 0 ] );
+	idList<float> registers;
+	registers.SetNum( material->GetNumRegisters( ) );
+	float parameters[ MAX_ENTITY_SHADER_PARMS ] = { 0 };
+	parameters[ 8 ]								= values[ 4 ];
+	parameters[ 9 ]								= values[ 5 ];
+	material->EvaluateStageRegisters( stageIndex, registers.Ptr( ), parameters, values[ 1 ] );
+	const textureStage_t &texture = material->GetStage( stageIndex )->texture;
+	float				  uv[ 2 ] = { values[ 2 ], values[ 3 ] };
+	if ( texture.hasMatrix ) {
+		for ( int row = 0; row < 2; ++row ) {
+			uv[ row ] = registers[ texture.matrix[ row ][ 0 ] ] * values[ 2 ] +
+						registers[ texture.matrix[ row ][ 1 ] ] * values[ 3 ] + registers[ texture.matrix[ row ][ 2 ] ];
+		}
+	}
+	if ( FLOAT_IS_NAN( uv[ 0 ] ) || FLOAT_IS_NAN( uv[ 1 ] ) ) {
+		common->Warning( "rendererMaterialUv: coordinate evaluation overflowed" );
+		return;
+	}
+	const colorStage_t &color = material->GetStage( stageIndex )->color;
+	float				rgba[ 4 ];
+	for ( int channel = 0; channel < 4; ++channel ) {
+		rgba[ channel ] = registers[ color.registers[ channel ] ];
+		if ( FLOAT_IS_NAN( rgba[ channel ] ) ) {
+			common->Warning( "rendererMaterialUv: color evaluation overflowed" );
+			return;
+		}
+	}
+	const float condition = registers[ material->GetStage( stageIndex )->conditionRegister ];
+	if ( FLOAT_IS_NAN( condition ) ) {
+		common->Warning( "rendererMaterialUv: condition evaluation overflowed" );
+		return;
+	}
+	common->Printf(
+		"rendererMaterialUv: UV_RESULT stage=%d time=%.9g uv=%.9g %.9g rgba=%.9g %.9g %.9g %.9g condition=%.9g\n",
+		stageIndex, double( values[ 1 ] ), double( uv[ 0 ] ), double( uv[ 1 ] ), double( rgba[ 0 ] ),
+		double( rgba[ 1 ] ), double( rgba[ 2 ] ), double( rgba[ 3 ] ), double( condition ) );
+}
+
+static void R_RendererMaterialImageInfo_f( const idCmdArgs &args ) {
+	if ( args.Argc( ) != 3 ) {
+		common->Printf( "rendererMaterialImageInfo <material> <stage|falloff>\n" );
+		return;
+	}
+	const idMaterial *material = declManager->FindMaterial( args.Argv( 1 ), false );
+	if ( idStr::Icmp( args.Argv( 2 ), "falloff" ) == 0 ) {
+		const idImage *image =
+			material != NULL && !material->TestMaterialFlag( MF_DEFAULTED ) ? material->LightFalloffImage( ) : NULL;
+		if ( image == NULL ) {
+			common->Warning( "rendererMaterialImageInfo: invalid material/falloff image" );
+			return;
+		}
+		common->Printf( "rendererMaterialImageInfo: FALLOFF_RESULT zeroClamp=%d image=%s\n",
+						image->GetRepeat( ) == TR_CLAMP_TO_ZERO ? 1 : 0, image->GetName( ) );
+		return;
+	}
+	float			  stage;
+	if ( material == NULL || material->TestMaterialFlag( MF_DEFAULTED ) ||
+		 !R_MaterialUvNumber( args.Argv( 2 ), stage ) || stage < 0 || stage >= material->GetNumStages( ) ||
+		 stage != float( int( stage ) ) || material->GetStage( int( stage ) )->texture.image == NULL ) {
+		common->Warning( "rendererMaterialImageInfo: invalid material/stage/image" );
+		return;
+	}
+	idImage *image = material->GetStage( int( stage ) )->texture.image;
+	if ( !image->IsLoaded( ) ) {
+		image->ActuallyLoadImage( true );
+	}
+	const idImageOpts &options = image->GetOpts( );
+	common->Printf(
+		"rendererMaterialImageInfo: IMAGE_RESULT stage=%d width=%d height=%d type=%d defaulted=%d image=%s\n",
+		int( stage ), options.width, options.height, int( options.textureType ), image->IsDefaulted( ) ? 1 : 0,
+		image->GetName( ) );
 }
 
 static void R_RendererMaterialResourceTableSelfTest_f( const idCmdArgs &args ) {
@@ -2424,6 +2559,112 @@ R_TestVideo_f
 Plays the cinematic file in a testImage
 =============
 */
+static void R_RetainedLightProjectionTest_f( const idCmdArgs & ) {
+	const idVec3 origins[]	  = { vec3_origin, idVec3( 90, -55, 37 ) };
+	const idVec3 directions[] = { idVec3( 1, 0, 0 ), idVec3( 0, 1, 0 ), idVec3( 0, 0, 1 ),
+								  idVec3( 0.3f, -0.4f, 0.8660254f ) };
+	const double sample[]	  = { -1, -0.4, 0, 0.7, 1 };
+	const double depths[]	  = { 0, 0.22, 0.58, 1 };
+	float		 worst		  = 0;
+	int			 tested		  = 0;
+	bool		 valid		  = true;
+	for ( const idVec3 &origin : origins ) {
+		for ( const idVec3 &direction : directions ) {
+			const idVec3 hint  = idMath::Fabs( direction.z ) > 0.95f ? idVec3( 0, 1, 0 ) : idVec3( 0, 0, 1 );
+			idVec3		 right = hint.Cross( direction );
+			right.Normalize( );
+			const idVec3 up		   = right.Cross( direction );
+			const idVec3 halfRight = right * 101.0f;
+			const idVec3 halfUp	   = up * 63.0f;
+			const idVec3 target	   = direction * 400.0f + right * 36.0f - up * 11.0f;
+			const idVec3 cap	   = direction + right * 0.15f - up * 0.12f;
+			const idVec3 start	   = cap * 70.0f;
+			const idVec3 end	   = cap * 610.0f;
+			const idVec3 capDelta  = end - start;
+			idPlane		 native[ 4 ];
+			R_SetLightProject( native, origin, target, halfRight, halfUp, start, end );
+			for ( const double horizontal : sample ) {
+				for ( const double vertical : sample ) {
+					double ray[ 3 ];
+					ProjectedLightRay( target.ToFloatPtr( ), halfRight.ToFloatPtr( ), halfUp.ToFloatPtr( ),
+									   target * direction, horizontal, vertical, ray );
+					const double slope = ray[ 0 ] * capDelta.x + ray[ 1 ] * capDelta.y + ray[ 2 ] * capDelta.z;
+					if ( !( slope > 0 ) ) {
+						valid = false;
+						continue;
+					}
+					for ( const double depth : depths ) {
+						const double distance = ( start * capDelta + depth * capDelta.LengthSqr( ) ) / slope;
+						const idVec4 point( origin.x + float( distance * ray[ 0 ] ),
+											origin.y + float( distance * ray[ 1 ] ),
+											origin.z + float( distance * ray[ 2 ] ), 1.0f );
+						const float denominator = native[ 2 ].ToVec4( ) * point;
+						if ( !( denominator > 0 ) ) {
+							valid = false;
+							continue;
+						}
+						const float actual[ 3 ]	  = { ( native[ 0 ].ToVec4( ) * point ) / denominator,
+													  ( native[ 1 ].ToVec4( ) * point ) / denominator,
+													  native[ 3 ].ToVec4( ) * point };
+						const float expected[ 3 ] = { float( 0.5 + horizontal * 0.5 ), float( 0.5 - vertical * 0.5 ),
+													  float( depth ) };
+						for ( int axis = 0; axis < 3; ++axis ) {
+							const float error = idMath::Fabs( actual[ axis ] - expected[ axis ] );
+							valid &= error <= 0.00001f;
+							worst = Max( worst, error );
+						}
+						++tested;
+					}
+				}
+			}
+		}
+	}
+	common->Printf( "Retained light projection: %s, %i projected samples, max coordinate error %.9f\n",
+					valid && tested == 800 ? "PASS" : "FAIL", tested, worst );
+}
+
+static void R_RoQHoldSelfTest_f( const idCmdArgs &args ) {
+	if ( args.Argc( ) != 5 ) {
+		common->Printf( "rendererRoQHoldSelfTest <material> <video> <end-ms> <frames>\n" );
+		return;
+	}
+	float			  endTime;
+	float			  frames;
+	const idMaterial *material = declManager->FindMaterial( args.Argv( 1 ), false );
+	if ( material == NULL || material->GetNumStages( ) != 1 || !R_MaterialUvNumber( args.Argv( 3 ), endTime ) ||
+		 endTime < 1 || endTime > 600000 || !R_MaterialUvNumber( args.Argv( 4 ), frames ) || frames < 2 ||
+		 frames > 72000 ) {
+		common->Warning( "RoQ hold self-test has invalid inputs" );
+		return;
+	}
+	idCinematic *held = material->GetStage( 0 )->texture.cinematic;
+	if ( held == NULL ) {
+		common->Warning( "RoQ hold self-test material has no cinematic" );
+		return;
+	}
+	held->ResetTime( 0 );
+	const cinData_t first	 = held->ImageForTime( 0 );
+	const cinData_t last	 = held->ImageForTime( int( endTime ) );
+	const cinData_t repeated = held->ImageForTime( int( endTime ) + 1000 );
+	held->ResetTime( 0 );
+	const cinData_t restarted	= held->ImageForTime( 0 );
+	idCinematic	   *ordinary	= idCinematic::Alloc( );
+	const bool		initialized = ordinary->InitFromFile( args.Argv( 2 ), false );
+	ordinary->ResetTime( 0 );
+	ordinary->ImageForTime( int( endTime ) );
+	const cinData_t ordinaryAfterEnd = ordinary->ImageForTime( int( endTime ) + 1000 );
+	delete ordinary;
+	if ( first.image == NULL || last.image == NULL || last.frameSerial - first.frameSerial != int( frames ) - 1 ||
+		 repeated.image != last.image || repeated.frameSerial != last.frameSerial || restarted.image == NULL ||
+		 restarted.frameSerial <= last.frameSerial || !initialized || ordinaryAfterEnd.image != NULL ) {
+		common->Warning( "RoQ hold self-test failed (frame serials %d %d %d %d)", first.frameSerial, last.frameSerial,
+						 repeated.frameSerial, restarted.frameSerial );
+		return;
+	}
+	common->Printf( "RoQ hold self-test passed (%d decoded frames, final frame retained and playback restarted)\n",
+					int( frames ) );
+}
+
 void R_TestVideo_f( const idCmdArgs &args ) {
 	if ( tr.testVideo ) {
 		delete tr.testVideo;
@@ -6092,6 +6333,9 @@ R_InitCommands
 =================
 */
 void R_InitCommands( void ) {
+	cmdSystem->AddCommand(
+		"rendererLightGridSample", R_LightGridSample_f, CMD_FL_RENDERER,
+		"inspect native light-grid irradiance, optionally blending across an open neighboring portal" );
 	cmdSystem->AddCommand( "sizeUp", R_SizeUp_f, CMD_FL_RENDERER, "makes the rendered view larger" );
 	cmdSystem->AddCommand( "sizeDown", R_SizeDown_f, CMD_FL_RENDERER, "makes the rendered view smaller" );
 	cmdSystem->AddCommand( "reloadGuis", R_ReloadGuis_f, CMD_FL_RENDERER, "reloads guis" );
@@ -6141,6 +6385,10 @@ void R_InitCommands( void ) {
 	cmdSystem->AddCommand( "rendererRenderGraphResourceSelfTest", R_RendererRenderGraphResourceSelfTest_f, CMD_FL_RENDERER, "run renderer graph resource owner self tests" );
 	cmdSystem->AddCommand( "rendererRenderGraphResourceDump", R_RendererRenderGraphResourceDump_f, CMD_FL_RENDERER, "dump the latest renderer graph resource handles" );
 	cmdSystem->AddCommand( "rendererMaterialResourceTableSelfTest", R_RendererMaterialResourceTableSelfTest_f, CMD_FL_RENDERER, "run renderer material resource-table self tests" );
+	cmdSystem->AddCommand( "rendererMaterialUv", R_RendererMaterialUv_f, CMD_FL_RENDERER,
+						   "evaluate a material stage UV matrix at explicit time without rendering" );
+	cmdSystem->AddCommand( "rendererMaterialImageInfo", R_RendererMaterialImageInfo_f, CMD_FL_RENDERER,
+						   "load a material stage image and report native dimensions/type/default substitution" );
 	cmdSystem->AddCommand( "rendererClassicGuiDomainSelfTest", R_RendererClassicGuiDomainSelfTest_f, CMD_FL_RENDERER, "run backend-neutral classic GUI whole-view contract self tests" );
 	cmdSystem->AddCommand( "rendererClassicCinematicPostDomainSelfTest", R_RendererClassicCinematicPostDomainSelfTest_f, CMD_FL_RENDERER, "run sealed classic cinematic and authored post transaction self tests" );
 	cmdSystem->AddCommand( "rendererClassicSpecialFrameDomainSelfTest", R_RendererClassicSpecialFrameDomainSelfTest_f, CMD_FL_RENDERER, "run sealed render-demo and Raven special-frame transaction self tests" );
@@ -6177,6 +6425,10 @@ void R_InitCommands( void ) {
 	cmdSystem->AddCommand( "modulateLights", R_ModulateLights_f, CMD_FL_RENDERER | CMD_FL_CHEAT, "modifies shader parms on all lights" );
 	cmdSystem->AddCommand( "testImage", R_TestImage_f, CMD_FL_RENDERER | CMD_FL_CHEAT, "displays the given image centered on screen", idCmdSystem::ArgCompletion_ImageName );
 	cmdSystem->AddCommand( "testVideo", R_TestVideo_f, CMD_FL_RENDERER | CMD_FL_CHEAT, "displays the given cinematic", idCmdSystem::ArgCompletion_VideoName );
+	cmdSystem->AddCommand( "retainedLightProjectionTest", R_RetainedLightProjectionTest_f, CMD_FL_RENDERER,
+						   "compare converter projector rays against native light coordinates" );
+	cmdSystem->AddCommand( "rendererRoQHoldSelfTest", R_RoQHoldSelfTest_f, CMD_FL_RENDERER,
+						   "verify native RoQ frame hold and restart" );
 	cmdSystem->AddCommand( "reportSurfaceAreas", R_ReportSurfaceAreas_f, CMD_FL_RENDERER, "lists all used materials sorted by surface area" );
 	cmdSystem->AddCommand( "reportImageDuplication", R_ReportImageDuplication_f, CMD_FL_RENDERER, "checks all referenced images for duplications" );
 	cmdSystem->AddCommand( "reportShaderPrograms", R_ReportShaderPrograms_f, CMD_FL_RENDERER, "shows ARB plus material/shadow GLSL shader program status" );
@@ -6188,6 +6440,8 @@ void R_InitCommands( void ) {
 	cmdSystem->AddCommand( "vid_restart", R_VidRestart_f, CMD_FL_RENDERER, "restarts renderSystem" );
 	cmdSystem->AddCommand( "listRenderEntityDefs", R_ListRenderEntityDefs_f, CMD_FL_RENDERER, "lists the entity defs" );
 	cmdSystem->AddCommand( "listRenderLightDefs", R_ListRenderLightDefs_f, CMD_FL_RENDERER, "lists the light defs" );
+	cmdSystem->AddCommand( "sweepRenderLights", R_SweepRenderLights_f, CMD_FL_RENDERER,
+						   "capture a zero-light reference and one frame per light at a fixed camera pose" );
 	cmdSystem->AddCommand( "listModes", R_ListModes_f, CMD_FL_RENDERER, "lists all video modes" );
 	cmdSystem->AddCommand( "reloadSurface", R_ReloadSurface_f, CMD_FL_RENDERER, "reloads the decl and images for selected surface" );
 }

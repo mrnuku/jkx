@@ -68,6 +68,7 @@ ENGINE_SOURCE_GLOBS = [
     "renderer/OpenGL/*.cpp",
     "tools/compilers/aas/*.cpp",
     "tools/compilers/dmap/*.cpp",
+    "tools/q3converter/*.cpp",
     "tools/leveleditor/*.cpp",
     "sound/*.cpp",
     "sound/OpenAL/*.cpp",
@@ -427,6 +428,10 @@ def main(argv: list[str]) -> int:
         except SourceListError as exc:
             print(exc, file=sys.stderr)
             return 1
+        if args.emit == "imagetools":
+            # First-party backend enforces per-decoder budgets without changing
+            # the bundled codec or ordinary renderer image-load behavior.
+            remove_source(source_set, ordered_sources, "src/imagetools/jpeg-6/jmemnobs.c")
         if args.emit == "renderer_gl":
             for path in RENDERER_GL_EXCLUDED_SOURCES:
                 remove_source(source_set, ordered_sources, path)

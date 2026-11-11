@@ -46,6 +46,7 @@ class idRenderWorldLocal;
 // implementation stays renderer-internal behind the idRenderSystem virtuals
 void					R_SetDefaultLightGridBakeOptions( lightGridBakeOptions_t &options );
 bool					R_BakeCurrentLightGrids( const lightGridBakeOptions_t &options, const char *jobName = NULL );
+bool R_IsLightGridProbeCapture( const idRenderWorld *world );
 bool					R_LightGridFileMatchesBakeOptions( const char *name, const lightGridBakeOptions_t &options, const idRenderWorldLocal *world );
 bool					R_LightGridPackFileMatchesBakeOptions( const char *name, const lightGridBakeOptions_t &options, const idRenderWorldLocal *world );
 
@@ -901,6 +902,8 @@ public:
 	virtual void			CaptureRenderToFile( const char *fileName, bool fixAlpha );
 	virtual void			CaptureRenderToFile( const char *fileName, bool fixAlpha, int outputWidth, int outputHeight );
 	virtual void			SetPortalSkyCaptureViewCallback( renderPortalSkyCaptureViewCallback_t callback );
+	virtual void SetLightGridBakeFilter( renderLightGridBakeFilter_t filter );
+	void GetDebugHudStats( renderDebugHudStats_t &stats ) const override;
 	virtual void			UnCrop();
 	virtual void			GetCardCaps( bool &oldCard, bool &nv10or20 );
 	virtual bool			UploadImage( const char *imageName, const byte *data, int width, int height );
@@ -1115,6 +1118,11 @@ extern float				tr_levelshotProjectionShiftY;
 static ID_INLINE bool R_IsPortalSkyView( void ) {
 	return tr.viewDef != NULL && ( tr.viewDef->renderFlags & RF_PORTAL_SKY ) != 0;
 }
+
+void R_SetLightGridBakeFilter( renderLightGridBakeFilter_t filter );
+bool R_LightGridBakeExcludesEntity( const idRenderEntityLocal *entity );
+bool R_LightGridBakeExcludesLight( const idRenderLightLocal *light );
+bool R_LightGridBakeExcludesEffect( const idRenderWorld *world, int handle, bool loop, bool ambient );
 
 static ID_INLINE bool R_ShouldSuppressViewModelForLevelshot( int viewID, int allowSurfaceInViewID, int weaponDepthHackInViewID ) {
 	return tr.suppressLevelshotViewModels
@@ -1546,6 +1554,7 @@ extern idCVar r_showLights;				// 1 = print light info, 2 = also draw volumes
 extern idCVar r_showViewLights;			// print detailed light info for lights affecting the current view origin
 extern idCVar r_showViewLightsInterval;	// frames between repeated view-origin light reports
 extern idCVar r_showViewLightsVisuals;	// draw persistent debug overlays for the last reported view-origin lights
+extern idCVar r_showLightOrigins;		// current main-view light origins: dots, optionally IDs and surface counts
 extern idCVar r_showLightGrid;			// show loaded irradiance-volume probe positions
 extern idCVar r_showLightCount;			// colors surfaces based on light count
 extern idCVar r_showShadows;			// visualize the stencil shadow volumes
@@ -1559,6 +1568,7 @@ extern idCVar r_showCull;				// report sphere and box culling stats
 extern idCVar r_showInteractions;		// report interaction generation activity
 extern idCVar r_showSurfaces;			// report surface/light/shadow counts
 extern idCVar r_showViewBuildTimes;		// print CPU timings for render-view construction
+extern idCVar r_viewLightCount;			// read-only main-camera light count
 extern idCVar r_showViewBuildTimesInterval; // frames between render-view timing reports
 extern idCVar r_showPrimitives;			// report vertex/index/draw counts
 extern idCVar r_showPortals;			// draw portal outlines in color based on passed / not passed
@@ -1929,6 +1939,11 @@ LIGHT
 */
 
 void R_ListRenderLightDefs_f( const idCmdArgs &args );
+void R_SweepRenderLights_f( const idCmdArgs &args );
+bool R_IsLightSweepWorld( const idRenderWorldLocal *world );
+void R_CancelLightSweep( const idRenderWorldLocal *world );
+void R_ObserveLightSweepView( const viewDef_t &view );
+void R_RecordLightSweepFrame( );
 void R_ListRenderEntityDefs_f( const idCmdArgs &args );
 
 bool R_IssueEntityDefCallback( idRenderEntityLocal *def );
@@ -1968,6 +1983,7 @@ LIGHTRUN
 void R_RegenerateWorld_f( const idCmdArgs &args );
 
 void R_ModulateLights_f( const idCmdArgs &args );
+void R_LightGridSample_f( const idCmdArgs &args );
 
 void R_SetLightProject( idPlane lightProject[4], const idVec3 origin, const idVec3 targetPoint,
 	   const idVec3 rightVector, const idVec3 upVector, const idVec3 start, const idVec3 stop );
@@ -2458,6 +2474,25 @@ void RB_InvalidateTemporalDepthStamp( idRenderTexture *target );
 void RB_StampTemporalDepthResolved( idRenderTexture *target,
 	int frameNumber, unsigned int historyGeneration );
 
+enum rbPipelineScope_t {
+	RB_PIPELINE_FRAME,
+	RB_PIPELINE_RECEIVER,
+	RB_PIPELINE_STENCIL,
+	RB_PIPELINE_SCOPE_COUNT
+};
+
+class rbPipelineScopeGuard_t {
+public:
+	explicit rbPipelineScopeGuard_t( rbPipelineScope_t scope );
+	~rbPipelineScopeGuard_t( );
+	rbPipelineScopeGuard_t( const rbPipelineScopeGuard_t & )			= delete;
+	rbPipelineScopeGuard_t &operator=( const rbPipelineScopeGuard_t & ) = delete;
+
+private:
+	bool active;
+};
+
+void RB_ShutdownPipelineStats( );
 void RB_ExecuteBackEndCommands( const emptyCommand_t *cmds );
 
 

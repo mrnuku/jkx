@@ -1769,6 +1769,11 @@ void	OptimizeGroupList( optimizeGroup_t *groupList ) {
 	// optimize and remove colinear edges, which will
 	// re-introduce some t junctions
 	for ( group = groupList ; group ; group = group->nextGroup ) {
+		// Retriangulation changes artist-authored color interpolation, even
+		// when positions and texture planes remain identical. Keep its edges.
+		if ( DmapMaterialUsesVertexColor( group->material ) ) {
+			continue;
+		}
 		OptimizeOptList( group );
 	}
 	c_edge = CountGroupListTris( groupList );
