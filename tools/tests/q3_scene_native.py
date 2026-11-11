@@ -971,6 +971,13 @@ def main() -> int:
     with runner_map.open("a", encoding="utf-8") as output:
         output.write('\n{\n"classname" "char_marine"\n"name" "jkx_fixture_routed_actor"\n'
                      '"origin" "-88 -72 32"\n"ignoreEnemies" "1"\n}\n')
+        # Map spawning keeps an empty entity slot for each inhibited object.
+        for i in range(64):
+            output.write(f'\n{{\n"classname" "func_static"\n"name" "jkx_fixture_inhibited_{i}"\n'
+                         '"not_easy" "1"\n"not_medium" "1"\n"not_hard" "1"\n}\n')
+        output.write('\n{\n"classname" "func_static"\n"name" "jkx_fixture_late_navgoal"\n'
+                     '"jkx_navgoal_name" "late_fixture_goal"\n"jkx_navgoal_half_width" "4"\n'
+                     '"hide" "1"\n"solid" "0"\n"origin" "-88 24 3"\n}\n')
     text = run(base+["+dmap", "shadowOpt", "1", f"maps/q3convert/{STEM}",
                      "+dmap", "shadowOpt", "1", "maps/q3convert/q3_bound_fog",
                      "+dmap", "shadowOpt", "1", "maps/q3convert/q3_bound_runners", "+quit"], runtime,
@@ -1060,6 +1067,9 @@ void main() {{
     jkxNavRunner.activate($player1);
     if (npc.jkxStartNavGoal("LEAVE_LIFT") == 1 && npc.jkxNavGoalStatus("leave_lift") == 1) {{
         sys.println("JKX_NAVGOAL_ARRIVAL");
+    }}
+    if (npc.jkxStartNavGoal("late_fixture_goal") == 1) {{
+        sys.println("JKX_NAVGOAL_AFTER_INHIBITED_ENTITIES");
     }}
     sys.wait(0.2);
     if (npc.getHealth() == 78 && npc.getKey("jkx_no_enemy_chase") == "1" &&
@@ -1441,6 +1451,8 @@ void main() {{
         raise AssertionError("NPC-only trigger admitted the player or wrong actor, or missed the matching actor")
     if not {"JKX_NAVGOAL_REJECTS_UNREACHABLE", "JKX_NAVGOAL_ARRIVAL"}.issubset(lines):
         raise AssertionError("Native navgoal API confused a missing route with arrival")
+    if "JKX_NAVGOAL_AFTER_INHIBITED_ENTITIES" not in lines:
+        raise AssertionError("Native navgoal lookup missed a live marker after inhibited entity slots")
     route_events = ("JKX_NAVGOAL_ROUTE_STARTED", "JKX_NAVGOAL_ROUTE_ARRIVED")
     if [line for line in lines if line in route_events] != list(route_events):
         raise AssertionError("The native actor did not walk its compiled AAS route to the Raven navgoal")

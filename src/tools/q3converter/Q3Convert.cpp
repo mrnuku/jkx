@@ -11544,9 +11544,13 @@ static void ExportJK2BaseTripMine( const char *base ) {
 			owned.Append( output );
 		}
 	}
+	// The retail tripMine/laser effect uses a broad blue line and a much thinner, lighter core.
+	// Its image varies across S, while the native beam uses T for width.
 	const char materials[] =
 		"jkx/tripmine/base_beam\n{\ntranslucent\nnoShadows\ntwoSided\n{\nblend add\n"
-		"map textures/q3convert/jkx_base_tripmine_beam.jpg\nclamp\nred 0.05\ngreen 0.05\nblue 0.27\n}\n}\n"
+		"map textures/q3convert/jkx_base_tripmine_beam.jpg\nclamp\nrotate 0.25\nred 0\ngreen 0\nblue 0.12\n}\n"
+		"{\nblend add\nmap textures/q3convert/jkx_base_tripmine_beam.jpg\nzeroclamp\n"
+		"rotate 0.25\ncenterScale 1, 10\nred 0.05\ngreen 0.05\nblue 0.15\n}\n}\n"
 		"jkx/tripmine/flash\n{\ntranslucent\nnoShadows\ntwoSided\n{\nblend add\n"
 		"map textures/q3convert/jkx_base_tripmine_flash.jpg\nclamp\nvertexColor\n}\n}\n";
 	const char effect[] = "effect effects/q3convert/jkx_base_tripmine\n{\n"

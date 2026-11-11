@@ -1463,9 +1463,9 @@ idEntity *idAI::FindJKXNavGoal( const char *goalName ) {
 		 idStr::Icmp( gameLocal.world->spawnArgs.GetString( "jkx_title" ), "jk2" ) != 0 ) {
 		return NULL;
 	}
-	for ( int i = 0; i < gameLocal.num_entities; ++i ) {
-		idEntity *entity = gameLocal.entities[ i ];
-		if ( entity != NULL && idStr::Icmp( entity->spawnArgs.GetString( "jkx_navgoal_name" ), goalName ) == 0 ) {
+	// Difficulty filtering can leave holes before an authored marker's entity slot.
+	for ( idEntity *entity = gameLocal.spawnedEntities.Next( ); entity != NULL; entity = entity->spawnNode.Next( ) ) {
+		if ( idStr::Icmp( entity->spawnArgs.GetString( "jkx_navgoal_name" ), goalName ) == 0 ) {
 			return entity;
 		}
 	}
