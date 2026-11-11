@@ -19,7 +19,8 @@ public:
 	void Draw(const char* source) const {
 		if (items.Num() && !uiManager->DrawHudPrimitives(source,items)) {
 			for (int i=0;i<items.Num();++i) {
-				const auto& p=items[i];renderSystem->SetColor(p.color);
+				const uiHudPrimitive_t &p = items[ i ];
+				renderSystem->SetColor( p.color );
 				const idVec2 uv[4]={idVec2(p.uv.x,p.uv.y),idVec2(p.uv.z,p.uv.y),idVec2(p.uv.z,p.uv.w),idVec2(p.uv.x,p.uv.w)};
 				renderSystem->DrawStretchTri(p.points[0],p.points[3],p.points[2],uv[0],uv[3],uv[2],p.material);
 				renderSystem->DrawStretchTri(p.points[0],p.points[2],p.points[1],uv[0],uv[2],uv[1],p.material);
