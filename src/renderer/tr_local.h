@@ -1938,6 +1938,11 @@ LIGHT
 */
 
 void R_ListRenderLightDefs_f( const idCmdArgs &args );
+void R_SweepRenderLights_f( const idCmdArgs &args );
+bool R_IsLightSweepWorld( const idRenderWorldLocal *world );
+void R_CancelLightSweep( const idRenderWorldLocal *world );
+void R_ObserveLightSweepView( const viewDef_t &view );
+void R_RecordLightSweepFrame( );
 void R_ListRenderEntityDefs_f( const idCmdArgs &args );
 
 bool R_IssueEntityDefCallback( idRenderEntityLocal *def );

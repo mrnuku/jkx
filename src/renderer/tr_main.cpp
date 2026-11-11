@@ -1473,6 +1473,7 @@ void R_RenderView( viewDef_t *parms ) {
 			++lightCount;
 		}
 		r_viewLightCount.SetInteger( lightCount );
+		R_ObserveLightSweepView( *parms );
 	}
 	if ( reportViewBuildTimes ) {
 		const int now = Sys_Milliseconds();
