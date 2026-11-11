@@ -813,6 +813,8 @@ public:
 	void					UpdateStates					( void );
 	void					UpdateFocus						( const idMat3& orientationAxis );
 	bool GetJKXWatchPoint( idVec3 &point );
+	bool AllowJKXNavGoalCombat( ) const;
+	void UpdateJKXNavGoalCombat( );
 	bool UpdateJKXCombatPoint( );
 	void ReleaseJKXCombatPoint( );
 	void SetJKXCombatPointCrouch( bool enabled );
