@@ -4626,30 +4626,49 @@ void idPlayer::DrawJKXReticle( const renderView_t &view ) {
 		 !PrepareJKXReticle( ) ) {
 		return;
 	}
+	idClip *clip = gameLocal.GetEntityClipWorld( this );
+	if ( clip == NULL ) {
+		return;
+	}
 	idVec3 start;
-	idVec3	direction;
+	idVec3	   direction;
+	const bool hasShotRay = mounted != NULL ? mounted->GetNominalShotRay( start, direction )
+											: weapon->GetNominalShotRay( start, direction );
+	if ( !hasShotRay ) {
+		return;
+	}
+	const int		mask			 = mounted != NULL ? MASK_SHOT_BOUNDINGBOX : MASK_SHOT_RENDERMODEL;
+	const idEntity *passEntity		 = mounted != NULL ? static_cast<const idEntity *>( mounted ) : this;
+	const idEntity *secondPassEntity = mounted != NULL ? this : NULL;
 	trace_t hit;
-	if ( mounted != NULL ) {
-		idClip *clip = gameLocal.GetEntityClipWorld( this );
-		if ( clip == NULL || !mounted->GetNominalShotRay( start, direction ) ) {
-			return;
+	clip->Translation( hit, start, start + direction * 4096.0f, NULL, mat3_identity, mask, passEntity,
+					   secondPassEntity );
+	const idEntity *target = NULL;
+	if ( hit.fraction < 1.0f && hit.c.entityNum >= 0 && hit.c.entityNum < MAX_GENTITIES ) {
+		target = gameLocal.GetTraceEntity( hit );
+	}
+	// Fixed mines use projectile clipping. Keep other projectile hits out of the aim trace.
+	if ( hit.fraction > 0.0f ) {
+		trace_t mineHit;
+		clip->Translation( mineHit, start, hit.endpos, NULL, mat3_identity, CONTENTS_PROJECTILECLIP, passEntity,
+						   secondPassEntity );
+		if ( mineHit.fraction < 1.0f && mineHit.c.entityNum >= 0 && mineHit.c.entityNum < MAX_GENTITIES ) {
+			const idEntity *mine = gameLocal.GetTraceEntity( mineHit );
+			if ( mine != NULL && mine->IsType( idJKXTripMine::Type ) && mine->CanTakeDamage( ) && mine->health > 0 ) {
+				hit	   = mineHit;
+				target = mine;
+			}
 		}
-		clip->Translation( hit, start, start + direction * 4096.0f, NULL, mat3_identity, MASK_SHOT_BOUNDINGBOX, mounted,
-						   this );
-	} else {
-		if ( !weapon->GetNominalShotRay( start, direction ) ) {
-			return;
-		}
-		gameLocal.TracePoint( this, hit, start, start + direction * 4096.0f, MASK_SHOT_RENDERMODEL, this );
 	}
 	idVec2 screen;
 	if ( !ProjectJKXReticle( view, hit.endpos, screen ) ) {
 		return;
 	}
 	idVec4 color = colorWhite;
-	if ( hit.fraction < 1.0f && hit.c.entityNum >= 0 && hit.c.entityNum < gameLocal.num_entities ) {
-		const idEntity *target = gameLocal.entities[ hit.c.entityNum ];
-		if ( target != NULL && target->IsType( idAI::Type ) && target->health > 0 ) {
+	if ( target != NULL && target->health > 0 ) {
+		if ( target->IsType( idJKXTripMine::Type ) ) {
+			color.Set( 1.0f, 0.0f, 0.0f, 1.0f );
+		} else if ( target->IsType( idAI::Type ) ) {
 			const idActor *actor = static_cast<const idActor *>( target );
 			if ( actor->team == team ) {
 				color.Set( 0.0f, 1.0f, 0.0f, 1.0f );
