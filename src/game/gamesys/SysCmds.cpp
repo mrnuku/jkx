@@ -4651,6 +4651,8 @@ static void Cmd_OpenQ4AFBodyProbe_f( const idCmdArgs &args ) {
 	}
 	gameLocal.Printf( "JKX_AF_PROBE time=%d bodies=%d constraints=%d rest=%d\n", gameLocal.time,
 					  physics->GetNumBodies( ), physics->GetNumConstraints( ), physics->IsAtRest( ) ? 1 : 0 );
+	gameLocal.Printf( "JKX_AF_THRESHOLD time=%d actor=%s value=%.6f\n", gameLocal.time, actor->GetName( ),
+					  double( physics->GetImpulseThreshold( ) ) );
 	for ( int i = 0; i < physics->GetNumConstraints( ); ++i ) {
 		idAFConstraint *constraint = physics->GetConstraint( i );
 		if ( constraint->GetType( ) == CONSTRAINT_HINGE ) {

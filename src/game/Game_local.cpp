@@ -7789,6 +7789,16 @@ void idGameLocal::RadiusDamage( const idVec3 &origin, idEntity *inflictor, idEnt
 		if ( combatAF != NULL ) {
 			combatAF->SetImpulseThreshold( impulseThreshold );
 		}
+		if ( combatPush && physicalCombatClip && objectPush > 0.0f && cvarSystem->GetCVarBool( "developer" ) &&
+			 ent->spawnArgs.GetBool( "jkx_af_probe" ) ) {
+			gameLocal.Printf( "JKX_COMBAT_BLAST time=%d target=%s source=%s body=%d bodies=%d distance=%.6f radius=%d "
+							  "authored=%.6f power=%.6f push=%.6f before=%.6f after=%.6f\n",
+							  time, ent->GetName( ), inflictor != NULL ? inflictor->GetName( ) : "<null>",
+							  clipModel->GetId( ), combatAF != NULL ? combatAF->GetNumBodies( ) : 1, double( dist ),
+							  radius, double( damageDef->GetFloat( "jkx_blast_push" ) ), double( dmgPower ),
+							  double( objectPush ), double( impulseThreshold ),
+							  double( combatAF != NULL ? combatAF->GetImpulseThreshold( ) : 0.0f ) );
+		}
 
 		// Only damage unique entities.  This works because we have a sorted list
 		if( lastEnt == ent ) {
