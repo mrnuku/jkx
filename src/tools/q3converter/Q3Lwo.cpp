@@ -11,7 +11,7 @@ struct material_t {
 	int	 shader;
 
 	bool operator<( const material_t &other ) const {
-		const int order = memcmp( name, other.name, sizeof( name ) );
+		const int order = strcmp( name, other.name );
 		return order != 0 ? order > 0 : shader > other.shader;
 	}
 };
@@ -165,7 +165,7 @@ static bool MaterialName( const char *prefix, const char *name, char *out ) {
 }
 
 static int CompareMaterials( const material_t *a, const material_t *b ) {
-	return memcmp( a->name, b->name, sizeof( a->name ) );
+	return strcmp( a->name, b->name );
 }
 
 static uint64_t IndexBytes( uint64_t count ) {

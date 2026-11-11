@@ -3411,6 +3411,43 @@ static void TestStaticMd3( ) {
 	Check( WriteLwoStaticMeshes( meshes, repeated, settings, report ) && repeated.bytes.Num( ) == output.bytes.Num( ) &&
 			   memcmp( output.bytes.Ptr( ), repeated.bytes.Ptr( ), output.bytes.Num( ) ) == 0,
 		   "MD3 native LWO export is nondeterministic" );
+	// Several retail MD3 surfaces bind the same native material. Identity
+	// must not depend on bytes beyond the terminating NUL in a tag buffer.
+	idList<surfaceMesh_t> aliases;
+	aliases.SetNum( 5 );
+	for ( int index = 0; index < aliases.Num( ); ++index ) {
+		aliases[ index ] = mesh;
+	}
+	const char *const aliasNames[] = { "textures/q3convert/panel", "textures/q3convert/panel",
+									   "textures/q3convert/panel", "textures/q3convert/panel",
+									   "textures/q3convert/other" };
+	lwoSettings_t	  aliasSettings;
+	aliasSettings.materialNames		= aliasNames;
+	aliasSettings.materialNameCount = 5;
+	testFile_t canonical;
+	Check( WriteLwoStaticMeshes( aliases, canonical, aliasSettings, report ) && report.materials == 2,
+		   "repeated static MD3 surfaces produced duplicate material identities" );
+	const unsigned char *aliasGroups = Chunk( canonical, "PTAG" );
+	Check( aliasGroups != NULL && Big32( aliasGroups - 4 ) == 24, "static MD3 material ownership table lost faces" );
+	if ( aliasGroups != NULL && Big32( aliasGroups - 4 ) == 24 ) {
+		for ( int face = 0; face < 5; ++face ) {
+			const int tag = ( int( aliasGroups[ 6 + face * 4 ] ) << 8 ) | aliasGroups[ 7 + face * 4 ];
+			Check( tag == ( face < 4 ? 1 : 0 ), "deduplication changed static MD3 face material ownership" );
+		}
+	}
+	for ( int round = 0; round < 8; ++round ) {
+		idList<unsigned char> churn;
+		churn.SetNum( 16 * ( 320 + sizeof( int ) ) );
+		for ( int byte = 0; byte < churn.Num( ); ++byte ) {
+			churn[ byte ] = static_cast<unsigned char>( byte * 17 + round * 31 );
+		}
+		churn.Clear( );
+		testFile_t shuffled;
+		Check( WriteLwoStaticMeshes( aliases, shuffled, aliasSettings, report ) && report.materials == 2 &&
+				   shuffled.bytes.Num( ) == canonical.bytes.Num( ) &&
+				   memcmp( shuffled.bytes.Ptr( ), canonical.bytes.Ptr( ), canonical.bytes.Num( ) ) == 0,
+			   "static MD3 material tags depend on prior allocation contents" );
+	}
 	const float	  scale[]			  = { 2, 1, 1 };
 	const float	  axis[ 3 ][ 3 ]	  = { { 0, 1, 0 }, { -1, 0, 0 }, { 0, 0, 1 } };
 	const float	  reflected[ 3 ][ 3 ] = { { 1, 0, 0 }, { 0, 1, 0 }, { 0, 0, -1 } };
