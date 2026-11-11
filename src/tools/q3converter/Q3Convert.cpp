@@ -1255,8 +1255,8 @@ static bool ExportMap( const bspView_t &bsp, const unsigned char *sourceBytes, i
 						static_cast<unsigned long long>( mapReport.pointRays ) );
 	}
 	if ( groupPoints ) {
-		common->Printf( "q3Convert: assigned %d overlapping point lights to the subgroup\n",
-						mapReport.groupedPointLights );
+		common->Printf( "q3Convert: assigned %d overlapping authored lights to the subgroup\n",
+						mapReport.groupedAuthoredLights );
 	}
 	if ( spotTrim != NULL ) {
 		common->Printf( "q3Convert: trimmed %d spotlights (%d tilted caps) with %llu world-brush rays\n",
@@ -1711,6 +1711,14 @@ static bool ClassifyTriangleOccluder( const bspShader_t &shader, const shaderLib
 	return true;
 }
 
+// Dense ray grids can cast over a million rays on a retail map. Charge BSP and
+// triangle traversal to a separate bounded work limit, with the same memory cap.
+static const uint64_t DENSE_LIGHT_TRACE_REFERENCE_LIMIT = 1024ull * 1024ull * 1024ull;
+
+static bool UsesDenseLightRays( const lightRaySettings_t *settings ) {
+	return settings != NULL && PointTrimSegments( *settings ) > 4;
+}
+
 static void ExportLitScene( const bspView_t &bsp, const unsigned char *bytes, int modelIndex, const char *stem,
 							const char *retailBase, const lightRaySettings_t *pointTrim,
 							const lightRaySettings_t *spotTrim, bool emitSurfaces, bool groupPoints, bool emitRunners,
@@ -1732,6 +1740,9 @@ static void ExportLitScene( const bspView_t &bsp, const unsigned char *bytes, in
 											  : 0 ) +
 							   ( emitRunners ? RUNNER_SCRATCH_BYTES : 0 );
 	bspSettings_t  limits;
+	if ( UsesDenseLightRays( pointTrim ) || UsesDenseLightRays( spotTrim ) ) {
+		limits.maximumReferences = DENSE_LIGHT_TRACE_REFERENCE_LIMIT;
+	}
 	if ( baseHeld >= limits.memoryLimit || strlen( stem ) > 200 ) {
 		common->Warning( "q3Convert: scene input/table budget or material namespace limit exceeded" );
 		return;
@@ -2652,7 +2663,10 @@ static void ProcAreaInfo( const idCmdArgs &args ) {
 	}
 	procAreaView_t		 view;
 	procAreaDiagnostic_t diagnostic;
-	if ( !ReadProcAreas( *static_cast<idFile *>( file ), uint32_t( crc ), bspSettings_t( ), view, diagnostic ) ) {
+	idList<procAreaBounds_t> bounds;
+	const bool				 includeBounds = args.Argc( ) == 8;
+	if ( !ReadProcAreas( *static_cast<idFile *>( file ), uint32_t( crc ), bspSettings_t( ), view, diagnostic,
+						 includeBounds ? &bounds : NULL ) ) {
 		common->Warning( "q3Convert: native PROC ownership rejected (error %d, node %d)", int( diagnostic.error ),
 						 diagnostic.sourceNode );
 		return;
@@ -2664,6 +2678,16 @@ static void ProcAreaInfo( const idCmdArgs &args ) {
 	}
 	common->Printf( "q3Convert: native PROC ownership: %d areas, %d nodes, depth %d, point area %d (-1 = solid)\n",
 					view.AreaCount( ), view.NodeCount( ), diagnostic.depth, area );
+	for ( int index = 0; index < bounds.Num( ); ++index ) {
+		const procAreaBounds_t &box = bounds[ index ];
+		if ( !box.hasVertices ) {
+			common->Printf( "q3Convert: native PROC area %d has no vertices\n", index );
+			continue;
+		}
+		common->Printf( "q3Convert: native PROC area %d raw bounds (%g %g %g) (%g %g %g)\n", index,
+						double( box.minimum[ 0 ] ), double( box.minimum[ 1 ] ), double( box.minimum[ 2 ] ),
+						double( box.maximum[ 0 ] ), double( box.maximum[ 1 ] ), double( box.maximum[ 2 ] ) );
+	}
 }
 
 void Convert_f( const idCmdArgs &args ) {
@@ -2671,7 +2695,8 @@ void Convert_f( const idCmdArgs &args ) {
 		ExportIcarusSound( args.Argv( 2 ), args.Argv( 3 ), args.Argv( 4 ) );
 		return;
 	}
-	if ( args.Argc( ) == 7 && idStr::Icmp( args.Argv( 1 ), "proc-area" ) == 0 ) {
+	if ( idStr::Icmp( args.Argv( 1 ), "proc-area" ) == 0 &&
+		 ( args.Argc( ) == 7 || ( args.Argc( ) == 8 && idStr::Icmp( args.Argv( 7 ), "bounds" ) == 0 ) ) ) {
 		ProcAreaInfo( args );
 		return;
 	}
@@ -2793,7 +2818,7 @@ void Convert_f( const idCmdArgs &args ) {
 		common->Printf( "q3Convert icarus-translate <retail base directory> <logical IBI member> <output stem>\n" );
 		common->Printf( "q3Convert lights-info <OS BSP path>\n" );
 		common->Printf( "q3Convert grid-info <OS BSP path> <x> <y> <z>\n" );
-		common->Printf( "q3Convert proc-area <OS PROC path> <native map geometry CRC> <x> <y> <z>\n" );
+		common->Printf( "q3Convert proc-area <OS PROC path> <native map geometry CRC> <x> <y> <z> [bounds]\n" );
 		common->Printf( "q3Convert fog-info <OS BSP path> <fog index>\n" );
 		common->Printf(
 			"q3Convert material <retail base directory> <shader member or -> <shader name> <output stem>\n" );

@@ -4,6 +4,25 @@
 
 namespace q3converter {
 
+bool procAreaBounds_t::AddVertex( const float point[ 3 ] ) {
+	for ( int axis = 0; axis < 3; ++axis ) {
+		if ( !bspView_t::FloatIsFinite( point[ axis ] ) ) {
+			return false;
+		}
+	}
+	for ( int axis = 0; axis < 3; ++axis ) {
+		if ( !hasVertices || point[ axis ] < minimum[ axis ] ) {
+			minimum[ axis ] = point[ axis ];
+		}
+		if ( !hasVertices || point[ axis ] > maximum[ axis ] ) {
+			maximum[ axis ] = point[ axis ];
+		}
+	}
+	hasVertices = true;
+	return true;
+}
+
+
 bool procAreaView_t::Adopt( idList<procAreaNode_t> &source, int count, const bspSettings_t &limits,
 							uint64_t &remainingWork, procAreaDiagnostic_t &diagnostic ) {
 	Clear( );
