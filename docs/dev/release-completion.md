@@ -62,9 +62,10 @@ The five turret-control room panes now have a native shatter effect. Cargo,
 fuel tanks and the heavy entrance door also receive a native visual burst.
 Both Kejim maps were audited for self-lit materials after a dark ceiling
 fixture exposed a conversion regression. The converter preserves authored
-unlit layers on matching lamps, security codes, displays, pipes, and Raven
-cockpit screens while retaining lightmap, vertex, and explicit diffuse
-behavior. The changes preserve the existing light grouping.
+unlit layers on matching lamps, security codes, displays, and Raven cockpit
+screens while retaining lightmap, vertex, and explicit diffuse behavior.
+The animated pipes and several layered panels have authored lightmap passes
+and retain their native diffuse base. Light grouping is unchanged.
 
 The optional `raycast-grouped-grid` export builds both Kejim maps with
 surface-light volumes fitted against the compiled render areas, overlapping

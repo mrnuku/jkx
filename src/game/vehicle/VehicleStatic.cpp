@@ -250,6 +250,7 @@ void rvJKXEmplaced::Spawn( ) {
 	}
 	spawnArgs.SetMatrix( "jkx_emplaced_rest_swivel", neutralSwivel );
 	spawnArgs.SetVector( "jkx_emplaced_rest_forward", neutralForward * GetPhysics( )->GetAxis( ).Transpose( ) );
+	spawnArgs.SetAngles( "jkx_emplaced_start_aim", GetPhysics( )->GetAxis( ).ToAngles( ) );
 	GetPhysics( )->SetClipBox( idBounds( idVec3( -30, -30, -5 ), idVec3( 30, 30, 60 ) ), 1 );
 	GetPhysics( )->SetContents( CONTENTS_BODY | CONTENTS_RENDERMODEL );
 	fl.usable	  = true;
@@ -279,11 +280,7 @@ int rvJKXEmplaced::AddDriver( int position, idActor *driver ) {
 			driverAnimator->ClearAllAnims( gameLocal.time, 0 );
 			driverAnimator->CycleAnim( ANIMCHANNEL_ALL, sit, gameLocal.time, 0 );
 		}
-		idVec3		   muzzle;
-		idVec3		   forward;
-		const idAngles aim = JKXEmplacedMuzzleRay( *this, 0, muzzle, forward ) ? forward.ToAngles( )
-																			   : GetPhysics( )->GetAxis( ).ToAngles( );
-		static_cast<idPlayer *>( driver )->SetViewAngles( aim );
+		static_cast<idPlayer *>( driver )->SetViewAngles( spawnArgs.GetAngles( "jkx_emplaced_start_aim", "0 0 0" ) );
 	}
 	return added;
 }
