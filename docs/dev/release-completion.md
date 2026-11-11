@@ -67,6 +67,14 @@ screens while retaining lightmap, vertex, and explicit diffuse behavior.
 The animated pipes and several layered panels have authored lightmap passes
 and retain their native diffuse base. Light grouping is unchanged.
 
+A 1920×1080 background run captured the restored ceiling lamps with NPCs
+removed, the turret-control window intact and shattering, and the mounted
+view before and after a turn and shot. The runtime reported an occupied seat
+and the `BOTH_GUNSIT1` pose. The use test played both authored torso clips.
+Native material and RBSP fixtures passed. The captures do not establish
+Jan's grip under fire, the balcony guard's attack, or the cause of the
+earlier mission failure.
+
 The optional `raycast-grouped-grid` export builds both Kejim maps with
 surface-light volumes fitted against the compiled render areas, overlapping
 light subgroups, and fresh native light grids. F1 toggles sublights and F5
