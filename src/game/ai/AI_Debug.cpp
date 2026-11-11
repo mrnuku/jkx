@@ -144,6 +144,8 @@ void idAI::GetDebugInfo ( debugInfoProc_t proc, void* userData ) {
 	proc ( "idAI", "enemy.range",			va("%g",enemy.range), userData );
 	proc ( "idAI", "enemy.ranged2d",		va("%g",enemy.range2d), userData );
 	proc ( "idAI", "lastAttackTime",		va("%d",lastAttackTime), userData );
+	proc( "idAI", "eyePosition", GetEyePosition( ).ToString( 1 ), userData );
+	proc( "idAI", "chestPosition", GetChestPosition( ).ToString( 1 ), userData );
 
 	proc ( "idAI", "move.fl.done",				move.fl.done ? "true" : "false", userData );
 	proc ( "idAI", "move.fl.disabled",			move.fl.disabled ? "true" : "false", userData );

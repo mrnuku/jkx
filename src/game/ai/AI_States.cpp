@@ -413,6 +413,11 @@ idAI::State_CombatRanged
 Move towards enemy until within firing range then continue to shoot at the enemy
 ================
 */
+static bool JKXRangedChaseEnabled( const idDict &args ) {
+	return args.FindKey( "jkx_no_enemy_chase" ) != NULL && !args.GetBool( "jkx_no_enemy_chase" ) &&
+		   gameLocal.world != NULL && idStr::Cmp( gameLocal.world->spawnArgs.GetString( "jkx_title" ), "jk2" ) == 0;
+}
+
 stateResult_t idAI::State_CombatRanged ( const stateParms_t& parms ) {
 	if ( spawnArgs.GetBool( "jkx_cover_nearest" ) && UpdateJKXCombatPoint( ) ) {
 		if ( !move.fl.moving && enemy.ent != NULL ) {
@@ -442,17 +447,17 @@ stateResult_t idAI::State_CombatRanged ( const stateParms_t& parms ) {
 				return SRESULT_STAGE ( STAGE_ATTACK );
 			}			
 			// Stop early because we have a shot on our enemy?
-			if ( !move.fl.noRangedInterrupt &&
-				 !aifl.simpleThink && enemy.fl.visible
-				 && gameLocal.time - enemy.lastVisibleChangeTime > 500
-				 && enemy.range >= combat.attackRange[0]
-				 && enemy.range <= combat.attackRange[1]
-				 && ( DistanceTo ( move.moveDest ) < DistanceTo ( move.lastMoveOrigin ) )
-				 && (!tether || tether->ValidateDestination ( this, physicsObj.GetOrigin( ) ) )
-				 && aiManager.ValidateDestination ( this, physicsObj.GetOrigin ( ) ) ) {
+			if ( !move.fl.noRangedInterrupt && !aifl.simpleThink && enemy.fl.visible &&
+				 gameLocal.time - enemy.lastVisibleChangeTime > 500 && enemy.range >= combat.attackRange[ 0 ] &&
+				 enemy.range <= combat.attackRange[ 1 ] &&
+				 ( !JKXRangedChaseEnabled( spawnArgs ) ||
+				   CanHitEnemyFromAnim( animator.GetAnim( "ranged_attack" ) ) ) &&
+				 ( DistanceTo( move.moveDest ) < DistanceTo( move.lastMoveOrigin ) ) &&
+				 ( !tether || tether->ValidateDestination( this, physicsObj.GetOrigin( ) ) ) &&
+				 aiManager.ValidateDestination( this, physicsObj.GetOrigin( ) ) ) {
 				StopMove ( MOVE_STATUS_DONE );
 				return SRESULT_STAGE ( STAGE_ATTACK );
-			}			
+			}
 			// Update tactical state occasionally
 			if ( UpdateTactical ( TACTICALUPDATE_RANGEDDELAY ) ) {
 				return SRESULT_DONE_WAIT;
@@ -2051,6 +2056,26 @@ bool idAI::UpdateTactical_r ( void ) {
 				break;				
 				
 			case AITACTICAL_RANGED:
+				if ( enemy.ent && enemy.fl.visible && !tether && JKXRangedChaseEnabled( spawnArgs ) &&
+					 ( enemy.range > combat.attackRange[ 1 ] ||
+					   ( enemy.fl.inFov && !CanHitEnemyFromAnim( animator.GetAnim( "ranged_attack" ) ) ) ) ) {
+					// Raven advances on a visible enemy while a shot is unavailable. Keep
+					// approaching on the current level if the enemy's ledge has no route.
+					if ( MoveToEnemy( ) ) {
+						break;
+					}
+					const idVec3 origin	  = physicsObj.GetOrigin( );
+					idVec3		 approach = enemy.lastKnownPosition - origin;
+					approach -= physicsObj.GetGravityNormal( ) * ( approach * physicsObj.GetGravityNormal( ) );
+					if ( approach.Normalize( ) > 0.0f ) {
+						const float step =
+							idMath::ClampFloat( 64.0f, 256.0f, enemy.range - combat.attackRange[ 1 ] + 32.0f );
+						if ( MoveTo( origin + approach * step, 8.0f ) ||
+							 MoveTo( origin + approach * ( step * 0.5f ), 8.0f ) ) {
+							break;
+						}
+					}
+				}
 				result = MoveToAttack ( enemy.ent, animator.GetAnim ( "ranged_attack" ) );
 				// Found nothing but still have a find going
 				if ( !result && aasFind ) {
@@ -2155,6 +2180,11 @@ int idAI::FilterTactical ( int availableTactical ) {
 	if ( spawnArgs.GetBool( "jkx_no_enemy_chase" ) ) {
 		availableTactical &=
 			~( AITACTICAL_MELEE_BIT | AITACTICAL_RANGED_BITS | AITACTICAL_COVER_BITS | AITACTICAL_HIDE_BIT );
+	} else if ( JKXRangedChaseEnabled( spawnArgs ) && !aifl.scripted && !actionRangedAttack.fl.disabled &&
+				!spawnArgs.GetBool( "jkx_weapon_none" ) ) {
+		// An explicit SET_CHASE_ENEMIES grant must let a ranged actor leave
+		// its firing position when the target is outside its attack range.
+		availableTactical |= AITACTICAL_RANGED_BIT;
 	}
 	// No passive if we are agressive
 	if ( enemy.ent || combat.fl.aware ) {
@@ -2346,6 +2376,10 @@ aiCTResult_t idAI::CheckTactical ( aiTactical_t tactical ) {
 			if ( !move.fl.moving ) {
 				// If not within the attack range we need to move
 				if ( enemy.range > combat.attackRange[1] || enemy.range < combat.attackRange[0] ) {
+					return AICTRESULT_OK;
+				}
+				if ( enemy.fl.inFov && JKXRangedChaseEnabled( spawnArgs ) &&
+					 !CanHitEnemyFromAnim( animator.GetAnim( "ranged_attack" ) ) ) {
 					return AICTRESULT_OK;
 				}
 

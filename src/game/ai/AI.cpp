@@ -1581,6 +1581,29 @@ void idAI::UpdateJKXFace( ) {
 }
 
 void idAI::Think( void ) {
+	if ( !aifl.dead && GetPhysics( ) == &physicsObj && eyeOffsetJoint == INVALID_JOINT && EyeHeight( ) <= 0.0f &&
+		 gameLocal.world != NULL && idStr::Cmp( gameLocal.world->spawnArgs.GetString( "jkx_title" ), "jk2" ) == 0 &&
+		 animator.GetJointHandle( "leye" ) != INVALID_JOINT ) {
+		const jointHandle_t chest = animator.GetJointHandle( "thoracic" );
+		if ( chest != INVALID_JOINT ) {
+			// Raven's NPC eye is four units below the standing or crouched hull top.
+			const float viewHeightOffset = 4.0f;
+			SetEyeHeight( physicsObj.GetBounds( )[ 1 ].z - viewHeightOffset );
+			if ( spawnArgs.GetBool( "jkx_crouch_hull_applied" ) ) {
+				spawnArgs.SetFloat( "jkx_standing_eye",
+									spawnArgs.GetFloat( "jkx_standing_height" ) - viewHeightOffset );
+			}
+			if ( chestOffsetJoint == INVALID_JOINT && chestOffset == vec3_origin ) {
+				chestOffsetJoint = chest;
+				idVec3 origin;
+				idMat3 axis;
+				if ( GetJointWorldTransform( chest, gameLocal.time, origin, axis ) ) {
+					chestOffset = ( origin - physicsObj.GetOrigin( ) ) * viewAxis.Transpose( );
+				}
+				CalculateAttackOffsets( );
+			}
+		}
+	}
 
 	if ( spawnArgs.FindKey( "jkx_cp_point" ) != NULL &&
 		 ( aifl.dead || aifl.scripted || cinematic || IsHidden( ) || leader != NULL || combat.fl.ignoreEnemies ||
@@ -5636,6 +5659,9 @@ idAI::CanHitEnemyFromAnim
 ============
 */
 bool idAI::CanHitEnemyFromAnim( int animNum, idVec3 offset ) {
+	if ( animNum <= 0 || animNum >= attackAnimInfo.Num( ) ) {
+		return CanHitEnemy( );
+	}
 	idVec3		dir;
 	idVec3		local_dir;
 	idVec3		fromPos;
