@@ -1880,9 +1880,9 @@ and a packed source-grid writer remain open.
   of which at least 7 remain. Count each stage once even where it spans several
   source commits.
   This minimum excludes campaign route verification and the prefab scope review.
-  Count delivery commits separately from these acceptance gates. After the LWO
-  material-identity fix, at least three commits are planned in this rebuild pass:
-  combat diagnostics, arsenal verification and retail character verification.
+  Count delivery commits separately from these acceptance gates. After combat
+  diagnostics, at least two commits are planned in this rebuild pass:
+  arsenal verification and retail character verification.
   Further source, route and branch-ownership findings can require more commits.
 
   | Area | Remaining stages and historical anchors |
@@ -1939,6 +1939,10 @@ and a packed source-grid writer remain open.
   unused bytes in fixed buffers. A five-surface fixture checks duplicate-name
   elimination, per-face ownership and repeated exports after allocation churn.
   Canonicalizing existing generated assets remains a separate verified refresh.
+  Opt-in developer receipts now expose actual corpse/item impact impulses,
+  per-body blast falloff and AF impulse-threshold restoration. They require
+  both developer mode and the explicit actor probe flag; ordinary gameplay
+  emits none. Fresh diagnostics pass; actual combat qualification stays open.
 
   The DEMP2 fixture passes primary damage and short/full alternate release,
   canonical reserve debits and silence while charging. The Thermal fixture
