@@ -10197,12 +10197,14 @@ static void ExportJK2BaseCeilingTurret( const char *base ) {
 	if ( success ) {
 		success = ExportStaticMd3( base, "models/map_objects/imp_mine/turret_damage.md3", damaged, &owned, glowShader );
 	}
-	const char *const sourceSounds[] = { "sound/chars/turret/startup.mp3", "sound/chars/turret/shutdown.mp3" };
-	const char *const outputSounds[] = { "sound/q3convert/jkx_ceiling_turret_startup.wav",
-										 "sound/q3convert/jkx_ceiling_turret_shutdown.wav" };
-	uint64_t		  outputBudget	 = 4u * 1024u * 1024u;
-	uint64_t		  workBudget	 = bspSettings_t( ).maximumReferences;
-	for ( int i = 0; i < 2 && success; ++i ) {
+	const char *const sourceSounds[] = { "sound/chars/turret/startup.mp3", "sound/chars/turret/shutdown.mp3",
+										 "sound/chars/turret/ping.mp3", "sound/chars/turret/move.wav" };
+	const char *const outputSounds[] = {
+		"sound/q3convert/jkx_ceiling_turret_startup.wav", "sound/q3convert/jkx_ceiling_turret_shutdown.wav",
+		"sound/q3convert/jkx_ceiling_turret_ping.wav", "sound/q3convert/jkx_ceiling_turret_move.wav" };
+	uint64_t outputBudget = 4u * 1024u * 1024u;
+	uint64_t workBudget	  = bspSettings_t( ).maximumReferences;
+	for ( int i = 0; i < 4 && success; ++i ) {
 		assetReference_t reference;
 		success =
 			ResolveIcarusSound( assets, sourceSounds[ i ], reference ) &&
@@ -10219,7 +10221,9 @@ static void ExportJK2BaseCeilingTurret( const char *base ) {
 			"\"model\" \"jkx_base_ceiling_turret_model\"\n\"mins\" \"-10 -10 -30\"\n\"maxs\" \"10 10 0\"\n"
 			"\"def_projectile\" \"jkx_ceiling_turret_projectile\"\n\"health\" \"100\"\n"
 			"\"jkx_turret_damaged_model\" \"models/q3convert/jkx_base_ceiling_turret_damage.lwo\"\n"
-			"\"snd_startup\" \"jkx_ceiling_turret_startup\"\n\"snd_shutdown\" \"jkx_ceiling_turret_shutdown\"\n";
+			"\"snd_startup\" \"jkx_ceiling_turret_startup\"\n\"snd_shutdown\" \"jkx_ceiling_turret_shutdown\"\n"
+			"\"snd_ping\" \"jkx_ceiling_turret_ping\"\n\"snd_move\" \"jkx_ceiling_turret_move\"\n"
+			"\"def_jkx_turret_splash\" \"jkx_ceiling_turret_splash\"\n";
 		char tag[ 512 ];
 		idStr::snPrintf( tag, sizeof( tag ),
 						 "\"jkx_turret_muzzle_joint\" \"%s\"\n\"jkx_turret_muzzle_offset\" \"%.9g %.9g %.9g\"\n}\n",
@@ -10232,10 +10236,15 @@ static void ExportJK2BaseCeilingTurret( const char *base ) {
 					  "\"clipmask_rendermodel\" \"0\"\n\"impact_gib\" \"0\"\n\"push\" \"0\"\n}\n"
 					  "entityDef jkx_ceiling_turret_damage\n{\n\"inherit\" \"damage_blaster\"\n"
 					  "\"damage\" \"5\"\n\"knockback\" \"0\"\n\"noDifficultyScale\" \"1\"\n\"noDynamicProtection\" "
-					  "\"1\"\n\"filter_jkx_heavy\" \"1\"\n}\n";
+					  "\"1\"\n\"filter_jkx_heavy\" \"1\"\n}\n"
+					  "entityDef jkx_ceiling_turret_splash\n{\n\"damage\" \"10\"\n\"radius\" \"25\"\n"
+					  "\"push\" \"0\"\n\"knockback\" \"0\"\n\"noDifficultyScale\" \"1\"\n"
+					  "\"noDynamicProtection\" \"1\"\n}\n";
 		const char *soundShader =
 			"jkx_ceiling_turret_startup\n{\nsound/q3convert/jkx_ceiling_turret_startup.wav\n}\n"
-			"jkx_ceiling_turret_shutdown\n{\nsound/q3convert/jkx_ceiling_turret_shutdown.wav\n}\n";
+			"jkx_ceiling_turret_shutdown\n{\nsound/q3convert/jkx_ceiling_turret_shutdown.wav\n}\n"
+			"jkx_ceiling_turret_ping\n{\nsound/q3convert/jkx_ceiling_turret_ping.wav\n}\n"
+			"jkx_ceiling_turret_move\n{\nlooping\nnoRandomStart\nsound/q3convert/jkx_ceiling_turret_move.wav\n}\n";
 		const idStr soundDecl = "sound/q3convert_jkx_ceiling_turret.sndshd";
 		if ( PublishGeneratedFile( soundDecl, soundShader, strlen( soundShader ) ) ) {
 			owned.Append( soundDecl );
