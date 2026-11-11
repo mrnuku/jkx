@@ -7877,8 +7877,6 @@ bool idSessionLocal::SaveGame( const char *saveName, saveType_t saveType ) {
 	}
 	saveSlotFileName = gameFile;
 
-	const int saveStarted = Sys_Milliseconds( );
-	int		  previewMsec = 0;
 	soundSystem->SetMute( true );
 
 	gameFile = "savegames/" + gameFile;
@@ -7921,7 +7919,6 @@ bool idSessionLocal::SaveGame( const char *saveName, saveType_t saveType ) {
 
 	// Write screenshot
 	if ( saveType != ST_AUTO ) {
-		const int previewStarted = Sys_Milliseconds( );
 		if ( rw ) {
 			rw->PushMarkedDefs();
 		}
@@ -7935,7 +7932,6 @@ bool idSessionLocal::SaveGame( const char *saveName, saveType_t saveType ) {
 		game->Draw( 0 );
 		// The renderer reduces the coherent physical frame after readback.
 		renderSystem->CaptureRenderToFile( tempPreviewFile, true, 320, 240 );
-		previewMsec = Sys_Milliseconds( ) - previewStarted;
 	}
 
 	mapName = mapSpawnData.serverInfo.GetString( "si_map" );
@@ -8045,9 +8041,7 @@ bool idSessionLocal::SaveGame( const char *saveName, saveType_t saveType ) {
 		return false;
 	}
 
-	const int payloadStarted = Sys_Milliseconds( );
 	game->SaveGame( fileOut, saveType );
-	const int payloadMsec			= Sys_Milliseconds( ) - payloadStarted;
 	int stagedProtectedLength = -1;
 	const bool stagedSizeValid = Session_GetBoundedSaveGameLength( fileOut, tempGameFile, "staged write", stagedProtectedLength ) &&
 		stagedProtectedLength <= SESSION_MAX_SAVEGAME_BYTES - SESSION_OPENQ4_SAVEGAME_INTEGRITY_BYTES;
@@ -8133,12 +8127,7 @@ bool idSessionLocal::SaveGame( const char *saveName, saveType_t saveType ) {
 	syncNextGameFrame = true;
 	soundSystem->SetMute( insideExecuteMapChange );
 
-	if ( saveType == ST_QUICK ) {
-		common->Printf( "Saved '%s' in %d ms (preview %d ms, game state %d ms)\n", saveSlotName.c_str( ),
-						Sys_Milliseconds( ) - saveStarted, previewMsec, payloadMsec );
-	} else {
-		common->Printf( "Saved '%s'\n", saveSlotName.c_str( ) );
-	}
+	common->Printf( "Saved '%s'\n", saveSlotName.c_str() );
 	operationGuard.Complete();
 	retainedNewestSave = time( NULL );
 
