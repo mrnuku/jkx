@@ -124,6 +124,11 @@ bool WriteRetainedMapLights( const bspView_t &bsp, idFile &file, const mapSettin
 bool WriteSurfaceMapLights( idFile &file, const mapSettings_t &settings, mapReport_t &report );
 bool WriteSurfaceLightMaterials( idFile &file, const mapSettings_t &settings, mapReport_t &report );
 
+struct bespinLightLayout_t;
+bool ValidateBespinBakeMap( const char *source, int size, const mapSettings_t &settings, mapReport_t &report );
+bool WriteBespinDirectLights( idFile &entities, idFile &material, const bespinLightLayout_t &layout, const char *prefix,
+							  const mapSettings_t &settings, mapReport_t &report );
+
 bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, const mapSettings_t &settings,
 						mapReport_t &report );
 bool SpliceRetainedMapLights( const char *original, int originalSize, const char *replacement, int replacementSize,

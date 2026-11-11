@@ -312,7 +312,7 @@ if get_option('build_native_tests')
   q3_bsp_args = meson.get_compiler('cpp').get_argument_syntax() == 'msvc' ? ['/FI' + q3_bsp_support] : ['-include', q3_bsp_support]
   q3_bsp_test = executable(
     'openq4-q3-bsp-test',
-    files('tools/tests/native/Q3BspTest.cpp', 'src/tools/q3converter/Q3Bsp.cpp', 'src/tools/q3converter/Q3SourceGrid.cpp', 'src/tools/q3converter/Q3Proc.cpp', 'src/tools/q3converter/Q3ProcVolume.cpp', 'src/tools/q3converter/Q3Geometry.cpp', 'src/tools/q3converter/Q3TriangleTrace.cpp', 'src/tools/q3converter/Q3Lwo.cpp', 'src/tools/q3converter/Q3Md3.cpp', 'src/tools/q3converter/Q3Map.cpp', 'src/tools/q3converter/Q3Entities.cpp', 'src/tools/q3converter/Q3Lights.cpp', 'src/tools/q3converter/Q3Icarus.cpp', 'src/tools/q3converter/Q3Skeletal.cpp', 'src/tools/q3converter/Q3Shader.cpp'),
+    files('tools/tests/native/Q3BspTest.cpp', 'src/tools/q3converter/Q3Bsp.cpp', 'src/tools/q3converter/Q3SourceGrid.cpp', 'src/tools/q3converter/Q3Proc.cpp', 'src/tools/q3converter/Q3ProcVolume.cpp', 'src/tools/q3converter/Q3Geometry.cpp', 'src/tools/q3converter/Q3BespinReceivers.cpp', 'src/tools/q3converter/Q3BespinGroups.cpp', 'src/tools/q3converter/Q3BespinRanking.cpp', 'src/tools/q3converter/Q3BespinShaping.cpp', 'src/tools/q3converter/Q3TriangleTrace.cpp', 'src/tools/q3converter/Q3Lwo.cpp', 'src/tools/q3converter/Q3Md3.cpp', 'src/tools/q3converter/Q3Map.cpp', 'src/tools/q3converter/Q3Entities.cpp', 'src/tools/q3converter/Q3Lights.cpp', 'src/tools/q3converter/Q3Icarus.cpp', 'src/tools/q3converter/Q3Skeletal.cpp', 'src/tools/q3converter/Q3Shader.cpp'),
     include_directories: root_include_dir,
     cpp_args: q3_bsp_args,
     install: false,
