@@ -482,6 +482,7 @@ public:
 	void					RemoveNullTargets( void );
 	virtual
 	void					ActivateTargets( idEntity *activator ) const;
+	void JKXApplyInterrogatorInjection( idEntity *attacker );
 	void ActivateJKXNamedTargets( const char *target, const char *source, idEntity *activator );
 	// jshepard: unbind targets
 	void					UnbindTargets( idEntity *activator ) const;
@@ -626,17 +627,25 @@ protected:
 	void					Event_SetName( const char *name );
 	void					Event_FindTargets( void );
 	void					Event_ActivateTargets( idEntity *activator );
-	void Event_JKXSetBrushFrame( int setMode, float value );
+	void Event_JKXInterrogatorPoison( );
 	void Event_JKXUse( const char *target, const char *source );
 	void Event_JKXRemove( const char *target, const char *source );
+	void Event_JKXKill( const char *target, const char *source );
 	void Event_JKXSetActorUnsupported( const char *field, float value );
 	void Event_JKXObjective( const char *id, int action );
 	void Event_JKXLoopSound( const char *sample );
+	void Event_JKXSetBrushFrame( int setMode, float value );
+	void Event_JKXSetBrushVisible( float value );
+	void Event_JKXCrystalProperty( int property, float value );
 	void Event_JKXNavGoalUnsupported( const char *goalName );
 	void Event_JKXFloatVar( const char *name, int operation, float value );
 	void Event_JKXGetFloatVar( const char *name );
+	void Event_JKXGetWaitParm( int slot );
 	void Event_JKXTestFloatVar( const char *name, int comparison, float value );
 	void Event_JKXAffect( const char *target, const char *callback, const char *source );
+	void Event_JKXInsertAffect( const char *target, const char *callback, const char *source );
+	void Event_JKXGetLocation( );
+	void Event_JKXFlushActor( );
 	void Event_JKXInsertLoopClear( const char *target, const char *source );
 	void					Event_NumTargets( void );
 	void					Event_GetTarget( float index );

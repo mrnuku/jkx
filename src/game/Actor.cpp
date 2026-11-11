@@ -329,6 +329,7 @@ const idEventDef AI_HasEnemies( "hasEnemies", NULL, 'd' );
 const idEventDef AI_NextEnemy( "nextEnemy", "E", 'e' );
 const idEventDef AI_ClosestEnemyToPoint( "closestEnemyToPoint", "v", 'e' );
 const idEventDef AI_GetHead( "getHead", NULL, 'e' );
+static const idEventDef EV_Actor_JKXCinematicHandProp( "jkxCinematicHandProp", "ds", 'd' );
 
 
 // RAVEN BEGIN
@@ -375,9 +376,10 @@ CLASS_DECLARATION( idAFEntity_Gibbable, idActor )
 	EVENT( AI_ClosestEnemyToPoint,		idActor::Event_ClosestEnemyToPoint )
 	EVENT( EV_StopSound,				idActor::Event_StopSound )
 	EVENT( AI_GetHead,					idActor::Event_GetHead )
+	EVENT( EV_Actor_JKXCinematicHandProp, idActor::Event_JKXCinematicHandProp )
 
-// RAVEN BEGIN
-// bdube: added
+	// RAVEN BEGIN
+	// bdube: added
 	EVENT( AI_Flashlight,				idActor::Event_Flashlight )
 	EVENT( AI_Teleport,					idActor::Event_Teleport )
 	EVENT( AI_EnterVehicle,				idActor::Event_EnterVehicle )
@@ -521,6 +523,21 @@ idActor::~idActor( void ) {
 idActor::Spawn
 =====================
 */
+static bool JKXCinematicPropModelAvailable( const char *model ) {
+	if ( model[ 0 ] == '\0' ) {
+		return false;
+	}
+	const idDeclModelDef *modelDef =
+		static_cast<const idDeclModelDef *>( declManager->FindType( DECL_MODELDEF, model, false ) );
+	if ( modelDef == NULL ) {
+		return false;
+	}
+	modelDef->Touch( );
+	const idRenderModel *renderModel = modelDef->ModelHandle( );
+	return renderModel != NULL && !renderModel->IsDefaultModel( ) && renderModel->NumJoints( ) > 0 &&
+		   idStr::Cmpn( renderModel->Name( ), "models/q3convert/", 17 ) == 0;
+}
+
 void idActor::Spawn( void ) {
 	idEntity		*ent;
 	idStr			jointName;
@@ -558,6 +575,16 @@ void idActor::Spawn( void ) {
 	frameBlend_t frameBlend = { 0, 0, 0, 1.0f, 0 };
 	animator.SetFrame( ANIMCHANNEL_ALL, animator.GetAnim( IK_ANIM ), frameBlend );
 // RAVEN END
+
+	if ( cinematic && spawnArgs.GetBool( "jkx_cinematic_hand_props" ) ) {
+		const char *const modelKeys[] = { "jkx_cinematic_comlink_model", "jkx_cinematic_crystal_model" };
+		for ( int i = 0; i < 2; ++i ) {
+			const char *model = spawnArgs.GetString( modelKeys[ i ] );
+			if ( model[ 0 ] != '\0' && !JKXCinematicPropModelAvailable( model ) ) {
+				gameLocal.Warning( "JKX_CINEMATIC_PROP_ASSET_MISSING '%s' on '%s'", model, GetName( ) );
+			}
+		}
+	}
 
 	// spawn any attachments we might have
 	const idKeyValue *kv = spawnArgs.MatchPrefix( "def_attach", NULL );
@@ -1828,14 +1855,17 @@ bool idActor::StartRagdoll( void ) {
 		return true;
 	}
 
-	// Raise the origin up 5 units to help ensure the ragdoll doesnt start in the ground
-	GetPhysics()->SetOrigin( GetPhysics()->GetOrigin() + GetPhysics()->GetGravityNormal() * -5.0f );
-	UpdateModelTransform();
+	const bool exact = af.HasExactReferencePose( );
+	if ( !exact ) {
+		// Preserve the standard clearance for immediate ragdolls.
+		GetPhysics( )->SetOrigin( GetPhysics( )->GetOrigin( ) - GetPhysics( )->GetGravityNormal( ) * 5.0f );
+	}
+	UpdateModelTransform( );
 
 	// disable the monster bounding box
 	GetPhysics()->DisableClip();
 
-	af.StartFromCurrentPose( spawnArgs.GetInt( "velocityTime", "0" ) );
+	af.StartFromCurrentPose( exact ? 0 : spawnArgs.GetInt( "velocityTime", "0" ) );
 
 	slomoStart = MS2SEC( gameLocal.time ) + spawnArgs.GetFloat( "ragdoll_slomoStart", "-1.6" );
 	slomoEnd = MS2SEC( gameLocal.time ) + spawnArgs.GetFloat( "ragdoll_slomoEnd", "0.8" );
@@ -1887,9 +1917,75 @@ bool idActor::StartRagdoll( void ) {
 
 // RAVEN BEGIN
 // bdube: evaluate one ragdoll frame
-	RunPhysics();
+	if ( !exact ) {
+		RunPhysics( );
+	}
 // RAVEN END
 
+	return true;
+}
+
+bool idActor::StartAuthoredDeathRagdoll( int animation, int frame ) {
+	const char	 *figure = spawnArgs.GetString( "jkx_death_af" );
+	const idAnim *clip	 = animator.GetAnim( animation );
+	if ( figure[ 0 ] == '\0' || health > 0 || af.IsActive( ) || clip == NULL || frame < 0 ||
+		 frame >= clip->NumFrames( ) ) {
+		return false;
+	}
+
+	// These keys are serialized with the entity, so native AF restore can reconstruct
+	// its declaration from the same reference without another save format field.
+	spawnArgs.Set( "jkx_af_reference_anim", clip->FullName( ) );
+	spawnArgs.SetInt( "jkx_af_reference_frame", frame );
+	af.SetAnimator( &animator );
+	if ( !af.Load( this, figure, true ) ) {
+		spawnArgs.Delete( "jkx_af_reference_anim" );
+		spawnArgs.Delete( "jkx_af_reference_frame" );
+		return false;
+	}
+
+	animator.ClearAllJoints( );
+	animator.ForceUpdate( );
+	UpdateModelTransform( );
+	idList<idJointMat> previous;
+	if ( cvarSystem->GetCVarBool( "developer" ) ) {
+		previous.SetNum( animator.NumJoints( ) );
+		for ( int i = 0; i < previous.Num( ); ++i ) {
+			idVec3 origin;
+			idMat3 axis;
+			if ( !GetJointWorldTransform( jointHandle_t( i ), gameLocal.time, origin, axis ) ) {
+				previous.Clear( );
+				break;
+			}
+			previous[ i ].SetTranslation( origin );
+			previous[ i ].SetRotation( axis );
+		}
+	}
+	if ( !StartRagdoll( ) ) {
+		return false;
+	}
+	spawnArgs.SetInt( "jkx_death_af_start", gameLocal.time );
+	UpdateModelTransform( );
+	if ( previous.Num( ) > 0 ) {
+		float positionError = 0.0f;
+		float axisError		= 0.0f;
+		for ( int i = 0; i < previous.Num( ); ++i ) {
+			idVec3 origin;
+			idMat3 axis;
+			if ( !GetJointWorldTransform( jointHandle_t( i ), gameLocal.time, origin, axis ) ) {
+				gameLocal.Warning( "JKX ragdoll pose receipt missing joint %d on '%s'", i, GetName( ) );
+				return true;
+			}
+			positionError		 = Max( positionError, ( origin - previous[ i ].ToVec3( ) ).Length( ) );
+			const idMat3 oldAxis = previous[ i ].ToMat3( );
+			for ( int row = 0; row < 3; ++row ) {
+				axisError = Max( axisError, ( axis[ row ] - oldAxis[ row ] ).Length( ) );
+			}
+		}
+		gameLocal.Printf(
+			"JKX_RAGDOLL_FINAL_FRAME name=%s clip=%s frame=%d joints=%d position_error=%.6f axis_error=%.6f\n",
+			GetName( ), clip->FullName( ), frame, previous.Num( ), positionError, axisError );
+	}
 	return true;
 }
 
@@ -1996,12 +2092,117 @@ void idActor::Attach( idEntity *ent ) {
 	GetJointWorldTransform( joint, gameLocal.time, origin, axis );
 	attach.ent = ent;
 
+	idVec3 jointOffset;
+	if ( ent->spawnArgs.GetVector( "joint_local_offset", NULL, jointOffset ) ) {
+		origin += jointOffset * axis;
+	}
 	ent->SetOrigin( origin + originOffset * renderEntity.axis );
 	idMat3 rotate = angleOffset.ToMat3();
 	idMat3 newAxis = rotate * axis;
 	ent->SetAxis( newAxis );
 	ent->BindToJoint( this, joint, true );
 	ent->cinematic = cinematic;
+}
+
+static bool ReadJKXCinematicPropVector( const idDict &args, const char *key, idVec3 &result ) {
+	const char *text = args.GetString( key );
+	char		extra;
+	if ( sscanf( text, "%f %f %f %c", &result.x, &result.y, &result.z, &extra ) != 3 ) {
+		return false;
+	}
+	for ( int i = 0; i < 3; ++i ) {
+		if ( !( result[ i ] >= -4096.0f && result[ i ] <= 4096.0f ) ) {
+			return false;
+		}
+	}
+	return true;
+}
+
+void idActor::Event_JKXCinematicHandProp( int hand, const char *prop ) {
+	const bool remove  = idStr::Icmp( prop, "none" ) == 0;
+	const bool comlink = hand == 0 && idStr::Icmp( prop, "comlink" ) == 0;
+	const bool crystal = hand == 1 && idStr::Icmp( prop, "crystal" ) == 0;
+	if ( gameLocal.world == NULL || gameLocal.isMultiplayer || health <= 0 || !cinematic ||
+		 idStr::Icmp( gameLocal.world->spawnArgs.GetString( "jkx_title" ), "jk2" ) != 0 ||
+		 !spawnArgs.GetBool( "jkx_cinematic_hand_props" ) || ( hand != 0 && hand != 1 ) ||
+		 ( !remove && !comlink && !crystal ) ) {
+		gameLocal.Warning( "JKX_CINEMATIC_PROP_INVALID on '%s' (hand %d, prop '%s')", GetName( ), hand, prop );
+		idThread::ReturnInt( 0 );
+		return;
+	}
+	idEntity *previous		= NULL;
+	int		  previousIndex = -1;
+	for ( int i = 0; i < attachments.Num( ); ++i ) {
+		idEntity *attachment = attachments[ i ].ent.GetEntity( );
+		if ( attachment != NULL && attachment->GetBindMaster( ) == this &&
+			 attachment->spawnArgs.GetInt( "jkx_cinematic_prop_hand", "-1" ) == hand ) {
+			previous	  = attachment;
+			previousIndex = i;
+			break;
+		}
+	}
+	if ( !remove ) {
+		const char *model =
+			spawnArgs.GetString( comlink ? "jkx_cinematic_comlink_model" : "jkx_cinematic_crystal_model" );
+		const char		   *side	  = hand == 0 ? "left" : "right";
+		const char		   *jointName = spawnArgs.GetString( va( "jkx_cinematic_hand_%s_joint", side ) );
+		const jointHandle_t joint	  = animator.GetJointHandle( jointName );
+		idVec3				offset;
+		idVec3				angles;
+		idVec3				worldOrigin;
+		idMat3				worldAxis;
+		if ( joint == INVALID_JOINT ||
+			 !ReadJKXCinematicPropVector( spawnArgs, va( "jkx_cinematic_hand_%s_offset", side ), offset ) ||
+			 !ReadJKXCinematicPropVector( spawnArgs, va( "jkx_cinematic_hand_%s_angles", side ), angles ) ||
+			 !GetJointWorldTransform( joint, gameLocal.time, worldOrigin, worldAxis ) ) {
+			gameLocal.Warning( "JKX_CINEMATIC_PROP_BOLT_MISSING '%s' on '%s' (%s hand)", prop, GetName( ), side );
+			idThread::ReturnInt( 0 );
+			return;
+		}
+		if ( !JKXCinematicPropModelAvailable( model ) ) {
+			gameLocal.Warning( "JKX_CINEMATIC_PROP_ASSET_MISSING '%s' on '%s'", model, GetName( ) );
+			idThread::ReturnInt( 0 );
+			return;
+		}
+		if ( previous != NULL && idStr::Icmp( previous->spawnArgs.GetString( "model" ), model ) == 0 ) {
+			idThread::ReturnInt( 1 );
+			return;
+		}
+		idDict args;
+		args.Set( "classname", "jkx_cinematic_hand_prop" );
+		args.Set( "model", model );
+		args.Set( "remove", "1" );
+		args.Set( "joint", jointName );
+		args.SetInt( "jkx_cinematic_prop_hand", hand );
+		args.SetVector( "joint_local_offset", offset );
+		args.SetAngles( "angles", idAngles( angles.x, angles.y, angles.z ) );
+		idEntity *attachment = NULL;
+		if ( !gameLocal.SpawnEntityDef( args, &attachment ) || attachment == NULL ) {
+			gameLocal.Warning( "JKX_CINEMATIC_PROP_SPAWN_FAILED '%s' on '%s'", prop, GetName( ) );
+			idThread::ReturnInt( 0 );
+			return;
+		}
+		const int added = attachments.Num( );
+		Attach( attachment );
+		if ( attachment->GetBindMaster( ) != this ) {
+			attachments.RemoveIndex( added );
+			attachment->Hide( );
+			attachment->PostEventMS( &EV_Remove, 0 );
+			gameLocal.Warning( "JKX_CINEMATIC_PROP_BIND_FAILED '%s' on '%s'", prop, GetName( ) );
+			idThread::ReturnInt( 0 );
+			return;
+		}
+		if ( IsHidden( ) ) {
+			attachment->Hide( );
+		}
+	}
+	if ( previous != NULL ) {
+		previous->Hide( );
+		previous->Unbind( );
+		previous->PostEventMS( &EV_Remove, 0 );
+		attachments.RemoveIndex( previousIndex );
+	}
+	idThread::ReturnInt( 1 );
 }
 
 idEntity* idActor::FindAttachment( const char* attachmentName )
@@ -2461,7 +2662,9 @@ calls Damage()
 */
 void idActor::Damage( idEntity *inflictor, idEntity *attacker, const idVec3 &dir, 
 					  const char *damageDefName, const float damageScale, const int location ) {
-	if ( !fl.takedamage ) {
+	if ( !fl.takedamage || ( spawnArgs.GetBool( "jkx_actor_invincible" ) &&
+							 !( inflictor != NULL && inflictor->spawnArgs.GetBool( "jkx_walkway_hurt" ) &&
+								idStr::Icmp( damageDefName, "jkx_damage_walkway" ) == 0 ) ) ) {
 		return;
 	}
 
@@ -2664,7 +2867,7 @@ and picks its pain animation from whatever SetPainType last chose.
 ============
 */
 void idActor::ApplyDamage( idEntity *inflictor, idEntity *attacker, const idVec3 &dir, int damage, int location ) {
-	if ( !fl.takedamage || damage <= 0 ) {
+	if ( !fl.takedamage || damage <= 0 || spawnArgs.GetBool( "jkx_actor_invincible" ) ) {
 		return;
 	}
 

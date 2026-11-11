@@ -47,7 +47,12 @@ public:
 	void					StartFromCurrentPose( int inheritVelocityTime );
 	void					Stop( void );
 	void					Rest( void );
-	bool					IsActive( void ) const { return isActive; }
+	bool					IsActive( void ) const { return isActive;
+	}
+
+	bool HasExactReferencePose( ) const {
+		return referenceFrame >= 0;
+	}
 	void					SetConstraintPosition( const char *name, const idVec3 &pos );
 
 	idPhysics_AF *			GetPhysics( void ) { return &physicsObj; }
@@ -75,6 +80,7 @@ protected:
 	idEntity *				self;				// entity using the animated model
 	idAnimator *			animator;			// animator on entity
 	int						modifiedAnim;		// anim to modify
+	int						 referenceFrame = -1;
 	idVec3					baseOrigin;			// offset of base body relative to skeletal model origin
 	idMat3					baseAxis;			// axis of base body relative to skeletal model origin
 	idList<jointConversion_t>jointMods;			// list with transforms from skeletal model joints to articulated figure bodies
@@ -90,8 +96,7 @@ protected:
 	void					AddBody( idAFBody *body, const idJointMat *joints, const char *jointName, const AFJointModType_t mod );
 
 	bool					LoadBody( const idDeclAF_Body *fb, const idJointMat *joints );
-	bool					LoadConstraint( const idDeclAF_Constraint *fc );
-
+	bool LoadConstraint( const idDeclAF_Constraint *fc, const idJointMat *referenceJoints = NULL );
 };
 
 #endif /* !__GAME_AF_H__ */

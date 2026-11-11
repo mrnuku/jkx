@@ -12,8 +12,8 @@ static const int MAX_SAVEGAME_AI_TEAM_MEMBERS = 4096;
 static const int MAX_SAVEGAME_AI_AVOIDS = 4096;
 static_assert( MAX_GENTITIES <= MAX_SAVEGAME_AI_TEAM_MEMBERS, "AI team savegame limit must cover every entity slot" );
 
-idVec4 aiTeamColor[AITEAM_NUM] = { idVec4 ( 0.0f, 1.0f, 0.0f, 1.0f ),
-								   idVec4 ( 1.0f, 0.0f, 0.0f, 1.0f ) };
+idVec4 aiTeamColor[ AITEAM_NUM ] = { idVec4( 0.0f, 1.0f, 0.0f, 1.0f ), idVec4( 1.0f, 0.0f, 0.0f, 1.0f ),
+									 idVec4( 0.5f, 0.5f, 0.5f, 1.0f ) };
 
 rvAIManager aiManager;
 
@@ -321,6 +321,11 @@ rvAIManager::AddTeammate
 =====================
 */
 void rvAIManager::AddTeammate ( idActor* actor ) {
+	if ( !actor || actor->team < 0 || actor->team >= AITEAM_NUM ) {
+		gameLocal.Error( "Invalid native AI team %d on '%s'", actor ? actor->team : -1,
+						 actor ? actor->GetName( ) : "null" );
+		return;
+	}
 	// If its already in a team least then ignore the call.
 	// NOTE: You have to call removeteammate before addteammate to switch the
 	//       actor from one team to another
@@ -392,6 +397,8 @@ idActor* rvAIManager::GetAllyTeam ( aiTeam_t team ) {
 			return teams[AITEAM_MARINE].Next();
 		case AITEAM_STROGG:
 			return teams[AITEAM_STROGG].Next();
+		case AITEAM_NEUTRAL:
+			return teams[ AITEAM_NEUTRAL ].Next( );
 	}
 	return NULL;		
 }

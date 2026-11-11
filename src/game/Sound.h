@@ -12,6 +12,8 @@
 
 class idSound : public idEntity {
 public:
+	virtual ~idSound( );
+
 	CLASS_PROTOTYPE( idSound );
 
 					idSound( void );
@@ -53,6 +55,16 @@ private:
 	bool			GetPhysicsToSoundTransform( idVec3 &origin, idMat3 &axis );
 // RAVEN END
 
+};
+
+void JKXStartMapScore( );
+
+class idJKXCinematicMusic : public idEntity {
+public:
+	CLASS_PROTOTYPE( idJKXCinematicMusic );
+
+private:
+	void Event_Activate( idEntity *activator );
 };
 
 #endif /* !__GAME_SOUND_H__ */

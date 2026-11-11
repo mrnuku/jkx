@@ -152,7 +152,8 @@ bool idAF::UpdateAnimation( void ) {
 		origin = ( bodyOrigin - jointMods[i].jointBodyOrigin * axis - renderOrigin ) * renderAxis.Transpose();
 		animator->SetAFPoseJointMod( jointMods[i].jointHandle, jointMods[i].jointMod, axis, origin );
 	}
-	animator->FinishAFPose( modifiedAnim, GetBounds().Expand( POSE_BOUNDS_EXPANSION ), gameLocal.time );
+	animator->FinishAFPose( modifiedAnim, GetBounds( ).Expand( POSE_BOUNDS_EXPANSION ), gameLocal.time,
+							HasExactReferencePose( ) ? referenceFrame : 0, HasExactReferencePose( ) );
 	animator->SetAFPoseBlendWeight( 1.0f );
 
 	return true;
@@ -456,7 +457,11 @@ void idAF::SetBase( idAFBody *body, const idJointMat *joints ) {
 	physicsObj.ForceBodyId( body, 0 );
 	baseOrigin = body->GetWorldOrigin();
 	baseAxis = body->GetWorldAxis();
-	AddBody( body, joints, animator->GetJointName( animator->GetFirstChild( "origin" ) ), AF_JOINTMOD_AXIS );
+	if ( HasExactReferencePose( ) ) {
+		AddBody( body, joints, self->spawnArgs.GetString( "jkx_death_af_base_joint" ), AF_JOINTMOD_BOTH );
+	} else {
+		AddBody( body, joints, animator->GetJointName( animator->GetFirstChild( "origin" ) ), AF_JOINTMOD_AXIS );
+	}
 }
 
 /*
@@ -602,7 +607,7 @@ bool idAF::LoadBody( const idDeclAF_Body *fb, const idJointMat *joints ) {
 idAF::LoadConstraint
 ================
 */
-bool idAF::LoadConstraint( const idDeclAF_Constraint *fc ) {
+bool idAF::LoadConstraint( const idDeclAF_Constraint *fc, const idJointMat *referenceJoints ) {
 	idAFBody *body1, *body2;
 
 	body1 = physicsObj.GetBody( fc->body1 );
@@ -688,6 +693,57 @@ bool idAF::LoadConstraint( const idDeclAF_Constraint *fc ) {
 			break;
 		}
 		case DECLAF_CONSTRAINT_HINGE: {
+			idVec3		hingeAxis			= fc->axis.ToVec3( );
+			idVec3		anatomicalDirection = vec3_origin;
+			bool		anatomical			= false;
+			const char *jointName = self->spawnArgs.GetString( va( "jkx_af_hinge_joint_%s", fc->name.c_str( ) ) );
+			if ( jointName[ 0 ] != '\0' ) {
+				const jointHandle_t joint = animator->GetJointHandle( jointName );
+				if ( !HasExactReferencePose( ) || referenceJoints == NULL || joint <= 0 ||
+					 joint >= animator->NumJoints( ) ) {
+					gameLocal.Warning( "idAF: invalid exact-pose hinge joint '%s' on '%s'", fc->name.c_str( ),
+									   self->GetName( ) );
+					return false;
+				}
+				const char *upperName = self->spawnArgs.GetString( va( "jkx_af_hinge_upper_%s", fc->name.c_str( ) ) );
+				const char *endName	  = self->spawnArgs.GetString( va( "jkx_af_hinge_end_%s", fc->name.c_str( ) ) );
+				if ( upperName[ 0 ] != '\0' || endName[ 0 ] != '\0' ) {
+					const jointHandle_t upper = animator->GetJointHandle( upperName );
+					const jointHandle_t end	  = animator->GetJointHandle( endName );
+					if ( upper <= 0 || end <= 0 || upper >= animator->NumJoints( ) || end >= animator->NumJoints( ) ||
+						 upper == joint || end == joint || upper == end ) {
+						gameLocal.Warning( "idAF: incomplete anatomical hinge '%s' on '%s'", fc->name.c_str( ),
+										   self->GetName( ) );
+						return false;
+					}
+					idVec3 proximal		= referenceJoints[ joint ].ToVec3( ) - referenceJoints[ upper ].ToVec3( );
+					anatomicalDirection = referenceJoints[ end ].ToVec3( ) - referenceJoints[ joint ].ToVec3( );
+					if ( proximal.Normalize( ) <= 0.0001f || anatomicalDirection.Normalize( ) <= 0.0001f ) {
+						gameLocal.Warning( "idAF: degenerate anatomical hinge '%s' on '%s'", fc->name.c_str( ),
+										   self->GetName( ) );
+						return false;
+					}
+					hingeAxis = proximal.Cross( anatomicalDirection );
+					if ( hingeAxis.Normalize( ) < 0.001f ) {
+						idVec3 up;
+						anatomicalDirection.OrthogonalBasis( hingeAxis, up );
+					}
+					anatomical = true;
+				} else {
+					idVec3 localAxis;
+					if ( !self->spawnArgs.GetVector( va( "jkx_af_hinge_local_axis_%s", fc->name.c_str( ) ), "0 0 0",
+													 localAxis ) ||
+						 !( localAxis.LengthSqr( ) > 0.000001f && localAxis.LengthSqr( ) <= 4.0f ) ) {
+						gameLocal.Warning( "idAF: invalid exact-pose hinge axis '%s' on '%s'", fc->name.c_str( ),
+										   self->GetName( ) );
+						return false;
+					}
+					hingeAxis = localAxis * referenceJoints[ joint ].ToMat3( );
+					hingeAxis.Normalize( );
+				}
+				gameLocal.DPrintf( "JKX_AF_HINGE_AXIS name=%s joint=%s axis=%.9g %.9g %.9g\n", fc->name.c_str( ),
+								   jointName, double( hingeAxis.x ), double( hingeAxis.y ), double( hingeAxis.z ) );
+			}
 			idAFConstraint_Hinge *c;
 			c = static_cast<idAFConstraint_Hinge *>(physicsObj.GetConstraint( fc->name ));
 			if ( c ) {
@@ -699,15 +755,19 @@ bool idAF::LoadConstraint( const idDeclAF_Constraint *fc ) {
 				physicsObj.AddConstraint( c );
 			}
 			c->SetAnchor( fc->anchor.ToVec3() );
-			c->SetAxis( fc->axis.ToVec3() );
+			c->SetAxis( hingeAxis );
 			c->SetFriction( fc->friction );
 			switch( fc->limit ) {
 				case idDeclAF_Constraint::LIMIT_CONE: {
 					idVec3 left, up, axis, shaft;
-					fc->axis.ToVec3().OrthogonalBasis( left, up );
-					axis = left * idRotation( vec3_origin, fc->axis.ToVec3(), fc->limitAngles[0] );
-					shaft = left * idRotation( vec3_origin, fc->axis.ToVec3(), fc->limitAngles[2] );
-					c->SetLimit( axis, fc->limitAngles[1], shaft );
+					hingeAxis.OrthogonalBasis( left, up );
+					axis  = left * idRotation( vec3_origin, hingeAxis, fc->limitAngles[ 0 ] );
+					shaft = left * idRotation( vec3_origin, hingeAxis, fc->limitAngles[ 2 ] );
+					if ( anatomical ) {
+						c->SetLimit( anatomicalDirection, fc->limitAngles[ 1 ], anatomicalDirection );
+					} else {
+						c->SetLimit( axis, fc->limitAngles[ 1 ], shaft );
+					}
 					break;
 				}
 				default: {
@@ -824,18 +884,42 @@ bool idAF::Load( idEntity *ent, const char *fileName, bool purgeAF /* = false */
 		return false;
 	}
 
-	// get the modified animation
-	modifiedAnim = animator->GetAnim( ARTICULATED_FIGURE_ANIM );
-	if ( !modifiedAnim ) {
-		gameLocal.Warning( "idAF::Load: articulated figure '%s' for entity '%s' at (%s) has no modified animation '%s'",
-							name.c_str(), ent->name.c_str(), ent->GetPhysics()->GetOrigin().ToString(0), ARTICULATED_FIGURE_ANIM );
+	const char *reference = self->spawnArgs.GetString( "jkx_af_reference_anim" );
+	const bool	exact	  = reference[ 0 ] != '\0' && name.Icmp( self->spawnArgs.GetString( "jkx_death_af" ) ) == 0;
+	referenceFrame		  = exact ? self->spawnArgs.GetInt( "jkx_af_reference_frame", "-1" ) : -1;
+	modifiedAnim		  = animator->GetAnim( exact ? reference : ARTICULATED_FIGURE_ANIM );
+	const idAnim	*animation = animator->GetAnim( modifiedAnim );
+	const idMD5Anim *clip	   = animation != NULL ? animation->MD5Anim( 0 ) : NULL;
+	numJoints				   = animator->NumJoints( );
+	if ( clip == NULL || numJoints <= 0 ||
+		 ( exact && ( referenceFrame < 0 || referenceFrame >= clip->NumFrames( ) || numJoints != clip->NumJoints( ) ||
+					  animator->GetJointHandle( self->spawnArgs.GetString( "jkx_death_af_base_joint" ) ) <= 0 ) ) ) {
+		gameLocal.Warning( "idAF::Load: invalid reference pose for articulated figure '%s' on '%s'", name.c_str( ),
+						   ent->GetName( ) );
 		return false;
 	}
 
-	// create the animation frame used to setup the articulated figure
-	numJoints = animator->NumJoints();
-	joints = ( idJointMat * )_alloca16( numJoints * sizeof( joints[0] ) );
-	gameEdit->ANIM_CreateAnimFrame( model, animator->GetAnim( modifiedAnim )->MD5Anim( 0 ), numJoints, joints, 1, animator->ModelDef()->GetVisualOffset(), animator->RemoveOrigin() );
+	joints = ( idJointMat * )_alloca16( numJoints * sizeof( joints[ 0 ] ) );
+	if ( exact ) {
+		// Joint-to-body offsets and declaration constraints must use the same exact
+		// authored frame as FinishAFPose, including the root translation policy.
+		idJointQuat *frame = ( idJointQuat * )_alloca16( numJoints * sizeof( frame[ 0 ] ) );
+		clip->GetSingleFrame( referenceFrame, frame, modelDef->GetChannelJoints( ANIMCHANNEL_ALL ),
+							  modelDef->NumJointsOnChannel( ANIMCHANNEL_ALL ) );
+		if ( animator->RemoveOrigin( ) ) {
+#ifdef VELOCITY_MOVE
+			frame[ 0 ].t.x = 0.0f;
+#else
+			frame[ 0 ].t.Zero( );
+#endif
+		}
+		frame[ 0 ].t += modelDef->GetVisualOffset( );
+		SIMDProcessor->ConvertJointQuatsToJointMats( joints, frame, numJoints );
+		SIMDProcessor->TransformJoints( joints, modelDef->JointParents( ), 1, numJoints - 1 );
+	} else {
+		gameEdit->ANIM_CreateAnimFrame( model, clip, numJoints, joints, 1, modelDef->GetVisualOffset( ),
+										animator->RemoveOrigin( ) );
+	}
 
 	// set all vector positions from model joints
 	file->Finish( GetJointTransform, joints, animator );
@@ -914,7 +998,9 @@ bool idAF::Load( idEntity *ent, const char *fileName, bool purgeAF /* = false */
 
 	// load constraints from the file
 	for ( i = 0; i < file->constraints.Num(); i++ ) {
-		LoadConstraint( file->constraints[i] );
+		if ( !LoadConstraint( file->constraints[ i ], HasExactReferencePose( ) ? joints : NULL ) ) {
+			return false;
+		}
 	}
 
 	physicsObj.UpdateClipModels();
@@ -1031,7 +1117,11 @@ void idAF::StartFromCurrentPose( int inheritVelocityTime ) {
 
 	physicsObj.UpdateClipModels();
 
-	TestSolid();
+	// The completed authored animation already supplies the first visible pose.
+	// Let ordinary contacts resolve it during the next simulation step.
+	if ( !HasExactReferencePose( ) ) {
+		TestSolid( );
+	}
 
 	Start();
 

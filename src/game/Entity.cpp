@@ -31,6 +31,7 @@ const idEventDef EV_Activate( "activate", "e" );
 const idEventDef EV_ActivateTargets( "activateTargets", "e" );
 const idEventDef EV_JKXUse( "jkxUse", "ss" );
 const idEventDef EV_JKXRemove( "jkxRemove", "ss" );
+const idEventDef		EV_JKXKill( "jkxKill", "ss" );
 const idEventDef EV_JKXFloatVar( "jkxFloatVar", "sdf", 'd' );
 const idEventDef EV_JKXGetFloatVar( "jkxGetFloatVar", "s", 'f' );
 const idEventDef EV_JKXTestFloatVar( "jkxTestFloatVar", "sdf", 'd' );
@@ -146,6 +147,7 @@ ABSTRACT_DECLARATION( idClass, idEntity )
 	EVENT( EV_ActivateTargets,		idEntity::Event_ActivateTargets )
 	EVENT( EV_JKXUse, idEntity::Event_JKXUse )
 	EVENT( EV_JKXRemove, idEntity::Event_JKXRemove )
+	EVENT( EV_JKXKill, idEntity::Event_JKXKill )
 	EVENT( EV_JKXFloatVar, idEntity::Event_JKXFloatVar )
 	EVENT( EV_JKXGetFloatVar, idEntity::Event_JKXGetFloatVar )
 	EVENT( EV_JKXTestFloatVar, idEntity::Event_JKXTestFloatVar )
@@ -4428,7 +4430,44 @@ idEntity::ApplyImpulse
 ============
 */
 void idEntity::ApplyImpulse( idEntity* ent, int id, const idVec3& point, const idVec3& dir, const idDict* damageDef ) {
-	ApplyImpulse( ent, id, point, dir * damageDef->GetFloat("push", "5000") );
+	if ( damageDef->FindKey( "jkx_impact_push" ) != NULL && gameLocal.world != NULL && !gameLocal.isMultiplayer &&
+		 idStr::Icmp( gameLocal.world->spawnArgs.GetString( "jkx_title" ), "jk2" ) == 0 ) {
+		idPhysics *physics		 = GetPhysics( );
+		const bool corpse		 = health <= 0 && physics->IsType( idPhysics_AF::GetClassType( ) );
+		const bool droppedWeapon = spawnArgs.GetBool( "dropped" ) && spawnArgs.GetBool( "jkx_weapon_physics" ) &&
+								   physics->IsType( idPhysics_RigidBody::GetClassType( ) );
+		if ( corpse || droppedWeapon ) {
+			const float push = damageDef->GetFloat( "jkx_impact_push" );
+			if ( !( push > 0.0f && push <= 1000000.0f ) ) {
+				return;
+			}
+			if ( corpse ) {
+				idPhysics_AF *articulated = static_cast<idPhysics_AF *>( physics );
+				const float	  threshold	  = articulated->GetImpulseThreshold( );
+				articulated->SetImpulseThreshold( 0.0f );
+				const float usedThreshold = articulated->GetImpulseThreshold( );
+				ApplyImpulse( ent, id, point, dir * push );
+				articulated->SetImpulseThreshold( threshold );
+				if ( cvarSystem->GetCVarBool( "developer" ) && spawnArgs.GetBool( "jkx_af_probe" ) ) {
+					gameLocal.Printf( "JKX_COMBAT_IMPACT time=%d target=%s source=%s role=af body=%d push=%.6f "
+									  "before=%.6f during=%.6f after=%.6f\n",
+									  gameLocal.time, GetName( ), ent != NULL ? ent->GetName( ) : "<null>", id,
+									  double( push ), double( threshold ), double( usedThreshold ),
+									  double( articulated->GetImpulseThreshold( ) ) );
+				}
+			} else {
+				ApplyImpulse( ent, id, point, dir * push );
+				if ( cvarSystem->GetCVarBool( "developer" ) && spawnArgs.GetBool( "jkx_af_probe" ) ) {
+					gameLocal.Printf( "JKX_COMBAT_IMPACT time=%d target=%s source=%s role=rigid body=%d push=%.6f "
+									  "before=0 during=0 after=0\n",
+									  gameLocal.time, GetName( ), ent != NULL ? ent->GetName( ) : "<null>", id,
+									  double( push ) );
+				}
+			}
+			return;
+		}
+	}
+	ApplyImpulse( ent, id, point, dir * damageDef->GetFloat( "push", "5000" ) );
 }
 // RAVEN END
 
@@ -5567,6 +5606,46 @@ void idEntity::Event_JKXRemove( const char *target, const char *source ) {
 	if ( !matched ) {
 		gameLocal.Warning( "JKX_SOURCE_REMOVE_EMPTY %s: '%s' on '%s'", source, target, GetName( ) );
 	}
+}
+
+void idEntity::Event_JKXKill( const char *target, const char *source ) {
+	if ( gameLocal.world == NULL || gameLocal.isMultiplayer ||
+		 idStr::Icmp( gameLocal.world->spawnArgs.GetString( "jkx_title" ), "jk2" ) != 0 ) {
+		gameLocal.Error( "JKX authored KILL requires JK2 single-player" );
+		return;
+	}
+	idEntity *victim = NULL;
+	if ( idStr::Icmp( target, "self" ) == 0 ) {
+		victim = this;
+	} else if ( idStr::Icmp( target, "enemy" ) == 0 ) {
+		const idAI *actor = Cast<idAI>( );
+		if ( actor != NULL ) {
+			victim = actor->GetEnemy( );
+		}
+	} else if ( target[ 0 ] != '\0' ) {
+		for ( int i = 0; i < gameLocal.num_entities; ++i ) {
+			idEntity *entity = gameLocal.entities[ i ];
+			if ( entity != NULL &&
+				 idStr::Icmp( target, entity->spawnArgs.GetString( "jkx_source_targetname" ) ) == 0 ) {
+				victim = entity;
+				break;
+			}
+		}
+	}
+	if ( victim == NULL || victim == gameLocal.world ) {
+		gameLocal.Warning( "JKX_SOURCE_KILL_EMPTY %s: '%s' on '%s'", source, target, GetName( ) );
+		return;
+	}
+	const int previousHealth = victim->health;
+	if ( previousHealth <= 0 ) {
+		return;
+	}
+	victim->spawnArgs.SetBool( "jkx_authored_kill", true );
+	victim->health = 0;
+	if ( victim->IsType( idActor::Type ) ) {
+		victim->fl.noknockback = true;
+	}
+	victim->Killed( NULL, NULL, previousHealth, vec3_zero, INVALID_JOINT );
 }
 
 static bool JKXFloatVarKey( const char *name, char ( &key )[ 145 ] ) {

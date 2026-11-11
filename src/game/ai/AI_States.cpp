@@ -723,6 +723,37 @@ idAI::State_Killed
 ================
 */
 stateResult_t idAI::State_Killed ( const stateParms_t& parms ) {
+	enum {
+		STAGE_WAIT_AUTHORED_DEATH = 1
+	};
+
+	const int deathAnim = spawnArgs.GetInt( "jkx_death_anim_index" );
+	if ( parms.stage == STAGE_WAIT_AUTHORED_DEATH ) {
+		const idAnimBlend *fall = animator.CurrentAnim( ANIMCHANNEL_ALL );
+		if ( fall != NULL && fall->AnimNum( ) == deathAnim && gameLocal.time < fall->GetEndTime( ) ) {
+			return SRESULT_WAIT;
+		}
+		const idAnim *clip = animator.GetAnim( deathAnim );
+		if ( clip != NULL && clip->NumFrames( ) > 0 ) {
+			const int		   last	 = clip->NumFrames( ) - 1;
+			const frameBlend_t frame = { 0, last, last, 1.0f, 0.0f };
+			animator.SetFrame( ANIMCHANNEL_ALL, deathAnim, frame );
+
+			const char			 *ragdollModel = spawnArgs.GetString( "jkx_death_af_model" );
+			const idDeclModelDef *deathModel   = animator.ModelDef( );
+			const bool			  supportedModel =
+				ragdollModel[ 0 ] == '\0' ||
+				( deathModel != NULL && idStr::Icmp( deathModel->GetName( ), ragdollModel ) == 0 );
+			if ( !spawnArgs.GetBool( "jkx_authored_kill" ) && supportedModel &&
+				 !spawnArgs.GetBool( "remove_on_death" ) && spawnArgs.GetString( "jkx_death_af" )[ 0 ] != '\0' &&
+				 !StartAuthoredDeathRagdoll( deathAnim, last ) ) {
+				gameLocal.Warning( "JKX could not start authored death ragdoll on '%s'", GetName( ) );
+			}
+		}
+		PostState( spawnArgs.GetBool( "remove_on_death" ) ? "State_Remove" : "State_Dead" );
+		return SRESULT_DONE;
+	}
+
 	disablePain = true;
 
 	//quickburning subjects skip all this jazz
@@ -740,6 +771,10 @@ stateResult_t idAI::State_Killed ( const stateParms_t& parms ) {
 
 	// Make sure all animations stop
 	animator.ClearAllAnims ( gameLocal.time, 0 );
+	if ( deathAnim != 0 ) {
+		animator.PlayAnim( ANIMCHANNEL_ALL, deathAnim, gameLocal.time, 0 );
+		return SRESULT_STAGE( STAGE_WAIT_AUTHORED_DEATH );
+	}
 
 	if( spawnArgs.GetBool ( "remove_on_death" )  ){
 		PostState ( "State_Remove" );
@@ -958,7 +993,23 @@ idAI::State_Torso_ScriptedAnim
 ================
 */
 stateResult_t idAI::State_Torso_ScriptedAnim ( const stateParms_t& parms ) {
-	if ( AnimDone ( ANIMCHANNEL_TORSO, parms.blendFrames ) ) {
+	const int holdUntil = spawnArgs.GetInt( "jkx_anim_hold_until" );
+	if ( holdUntil > gameLocal.time ) {
+		const idAnimBlend *animation = animator.CurrentAnim( ANIMCHANNEL_TORSO );
+		if ( animation != NULL && animation->AnimNum( ) > 0 && animation->NumFrames( ) > 0 &&
+			 animation->IsDone( gameLocal.time ) ) {
+			const int		   animNum = animation->AnimNum( );
+			const int		   last	   = animation->NumFrames( ) - 1;
+			const frameBlend_t frame   = { 0, last, last, 1.0f, 0.0f };
+			animator.SetFrame( ANIMCHANNEL_TORSO, animNum, frame );
+			if ( animator.ModelDef( )->NumJointsOnChannel( ANIMCHANNEL_LEGS ) > 0 ) {
+				animator.SetFrame( ANIMCHANNEL_LEGS, animNum, frame );
+			}
+		}
+		return SRESULT_WAIT;
+	}
+	if ( holdUntil != 0 || AnimDone( ANIMCHANNEL_TORSO, parms.blendFrames ) ) {
+		spawnArgs.Delete( "jkx_anim_hold_until" );
 		aifl.scripted = false;
 		return SRESULT_DONE;
 	}
@@ -1410,9 +1461,24 @@ stateResult_t idAI::State_Torso_Action ( const stateParms_t& parms ) {
 		return SRESULT_DONE_WAIT;
 	}
 
-	// Play the action animation
-	PlayAnim ( ANIMCHANNEL_TORSO, animator.GetAnim ( actionAnimNum )->FullName ( ), parms.blendFrames );
-		
+	const int  legs = animator.CurrentAnim( ANIMCHANNEL_LEGS )->AnimNum( );
+	const bool keepCrouchLegs =
+		spawnArgs.GetBool( "jkx_crouch_weapon_spine" ) && move.fl.crouching && !legsAnim.Disabled( ) &&
+		actionAnimNum == animator.GetAnim( "ranged_attack" ) && legs > 0 &&
+		( legs == animator.GetAnim( "crouch_idle" ) || legs == animator.GetAnim( "crouch_walk" ) ||
+		  legs == animator.GetAnim( "crouch_walk_backwards" ) );
+	if ( keepCrouchLegs ) {
+		// PlayAnim would sync this torso action onto legs marked idle, including
+		// the active crouch idle. Keep the independent Raven lower-body pose.
+		if ( parms.blendFrames != -1 ) {
+			torsoAnim.animBlendFrames = parms.blendFrames;
+		}
+		torsoAnim.idleAnim = false;
+		torsoAnim.PlayAnim( actionAnimNum );
+	} else {
+		PlayAnim( ANIMCHANNEL_TORSO, animator.GetAnim( actionAnimNum )->FullName( ), parms.blendFrames );
+	}
+
 	// Wait till animation is finished
 	PostAnimState ( ANIMCHANNEL_TORSO, "Wait_TorsoAnim", parms.blendFrames );
 	
@@ -1425,6 +1491,9 @@ idAI::State_Torso_FinishAction
 ================
 */
 stateResult_t idAI::State_Torso_FinishAction ( const stateParms_t& parms ) {
+	if ( spawnArgs.GetBool( "jkx_force_fire_action" ) ) {
+		spawnArgs.Delete( "jkx_force_fire_action" );
+	}
 
 	RestoreFlag ( AIFLAGOVERRIDE_DISABLEPAIN );
 	RestoreFlag ( AIFLAGOVERRIDE_DAMAGE );
@@ -1548,6 +1617,9 @@ stateResult_t idAI::State_Legs_Idle ( const stateParms_t& parms ) {
 			const char* idleAnim;
 			move.fl.allowAnimMove = false;
 			idleAnim = GetIdleAnimName ( );
+			if ( move.fl.crouching && HasAnim( ANIMCHANNEL_LEGS, "crouch_idle" ) ) {
+				idleAnim = "crouch_idle";
+			}
 			if ( !legsAnim.IsIdle () || idStr::Icmp ( idleAnim, animator.CurrentAnim ( ANIMCHANNEL_LEGS )->AnimName ( ) ) ) {
 				IdleAnim ( ANIMCHANNEL_LEGS, idleAnim, parms.blendFrames );
 			}
@@ -1652,6 +1724,13 @@ stateResult_t idAI::State_Legs_Move ( const stateParms_t& parms ) {
 	move.fl.running = move.fl.idealRunning;
 	move.currentDirection = move.idealDirection;
 
+	if ( move.fl.crouching && HasAnim( ANIMCHANNEL_LEGS, "crouch_walk" ) ) {
+		animName = "crouch_walk";
+		if ( move.idealDirection == MOVEDIR_BACKWARD && HasAnim( ANIMCHANNEL_LEGS, "crouch_walk_backwards" ) ) {
+			animName = "crouch_walk_backwards";
+		}
+	}
+
 	PlayCycle ( ANIMCHANNEL_LEGS, animName, parms.blendFrames );
 
 	PostAnimState ( ANIMCHANNEL_LEGS, "Legs_MoveThink", parms.blendFrames );
@@ -1714,13 +1793,14 @@ idAI::UpdateRunStatus
 */
 bool idAI::UpdateRunStatus ( void ) {
 	// Get new run status
-	if ( !move.fl.moving || !CanMove() ) {
-		move.fl.idealRunning = false;		
-	} else if ( move.walkRange && !ai_useRVMasterMove.GetBool() && move.moveCommand != MOVE_TO_ENEMY && (DistanceTo ( move.moveDest ) - move.range) < move.walkRange ) {
+	if ( move.fl.crouching || !move.fl.moving || !CanMove( ) ) {
 		move.fl.idealRunning = false;
-	} else if ( IsTethered() && tether->IsRunForced ( ) ) {
+	} else if ( move.walkRange && !ai_useRVMasterMove.GetBool( ) && move.moveCommand != MOVE_TO_ENEMY &&
+				( DistanceTo( move.moveDest ) - move.range ) < move.walkRange ) {
+		move.fl.idealRunning = false;
+	} else if ( IsTethered( ) && tether->IsRunForced( ) ) {
 		move.fl.idealRunning = true;
-	} else if ( IsTethered() && tether->IsWalkForced ( ) ) {
+	} else if ( IsTethered( ) && tether->IsWalkForced( ) ) {
 		move.fl.idealRunning = false;
 	} else if ( move.fl.noWalk ) {
 		move.fl.idealRunning = true;
@@ -1739,7 +1819,7 @@ bool idAI::UpdateRunStatus ( void ) {
 	} else {
 		move.fl.idealRunning = true;
 	}
-	
+
 	return move.fl.running != move.fl.idealRunning;
 }
 
@@ -2015,6 +2095,16 @@ Filters out tactical types from the given available list.
 ================
 */
 int idAI::FilterTactical ( int availableTactical ) {
+	if ( spawnArgs.GetBool( "jkx_cover_nearest" ) ) {
+		availableTactical &= ~( AITACTICAL_COVER_FLANK_BIT | AITACTICAL_COVER_ADVANCE_BIT );
+	}
+	if ( spawnArgs.GetBool( "jkx_no_flee" ) ) {
+		availableTactical &= ~( AITACTICAL_COVER_RETREAT_BIT | AITACTICAL_HIDE_BIT );
+	}
+	if ( spawnArgs.GetBool( "jkx_no_enemy_chase" ) ) {
+		availableTactical &=
+			~( AITACTICAL_MELEE_BIT | AITACTICAL_RANGED_BITS | AITACTICAL_COVER_BITS | AITACTICAL_HIDE_BIT );
+	}
 	// No passive if we are agressive
 	if ( enemy.ent || combat.fl.aware ) {
 		availableTactical &= ~(AITACTICAL_PASSIVE_BIT);

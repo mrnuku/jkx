@@ -7,12 +7,14 @@
 #ifndef __GAME_VEHICLE_H__
 #define __GAME_VEHICLE_H__
 
-class rvVehiclePosition {
+class rvVehiclePosition final {
 public:
 
 	rvVehiclePosition( void );
-	virtual ~rvVehiclePosition( void );
-	
+	// Positions are stored by value in rvVehicle. A nonvirtual destructor also
+	// keeps clang-cl from dispatching delete[] through a scalar destructor.
+	~rvVehiclePosition( void );
+
 	usercmd_t				mInputCmd;
 	idAngles				mInputAngles;
 	usercmd_t				mOldInputCmd;

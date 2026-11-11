@@ -2,6 +2,22 @@ entityDef jkx_script_runner {
 	"spawnclass" "idTarget_JKXScriptRunner"
 }
 
+entityDef jkx_cinematic_actor_spawner {
+	"spawnclass" "idTarget_JKXCinematicSpawner"
+	"noclipmodel" "1"
+}
+
+entityDef jkx_combat_actor_spawner {
+	"inherit" "jkx_cinematic_actor_spawner"
+	"jkx_combat_spawn" "1"
+}
+
+entityDef jkx_cinematic_hand_prop {
+	"spawnclass" "idAnimatedEntity"
+	"noclipmodel" "1"
+	"solid" "0"
+}
+
 entityDef jkx_relay {
 	"spawnclass" "idTarget_JKXRelay"
 }
