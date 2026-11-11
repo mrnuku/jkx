@@ -36,30 +36,33 @@ held steady. Capture mode is off by default.
 The optional JKX saber supports all three authored stances, with native sweep
 hits, guarding and stagger. A gameplay fixture verified stance damage and
 stance locking during a swing. The Bowcaster fixture verified one through
-five charged bolts, reserve spending and alternate-fire ricochets. Disruptor
-fire, toggle zoom and charged release have been rebuilt; their runtime checks
-remain pending. Charged Disruptor shots now retain their damage multiplier
-through native hitscan handling; its gameplay follow-up remains pending.
+five charged bolts, reserve spending and alternate-fire ricochets. A Release
+fixture verified Disruptor fire, toggle zoom and charged release, including
+the full-charge damage multiplier and three-target penetration.
 
 Optional Trip Mine and DetPack loadouts now have native deployment and retail
-asset conversion. Gameplay verification remains pending. Their historical
-ten-item reserve is an approximation of the retail five-item limit.
+asset conversion. Release fixtures verified deployment, arming, reserve
+spending, remote detonation and blast cover. Their historical ten-item reserve
+is an approximation of the retail five-item limit.
 
 The optional production saber loadout now converts its retail hilt and restores
-native blade presentation and ignition sounds. Its runtime checks remain open.
+native blade presentation and ignition sounds. Release fixtures verified blade
+clipping against solid geometry, toggling and cleanup on switch and death.
 
 The arsenal rebuild also restores mine/pack ammunition pickups, Saber toggling,
 independent world-model animation lookup and NPC bolt muzzle illumination.
 Grenade exports now override inherited SDK speeds explicitly. Qualification of
 these follow-ups remains open.
 
-The converter recognizes the historical advanced weapon and ammunition pickups,
-including authored quantities and activation links. Ordinary campaign pickup
-qualification remains pending.
+The converter recognizes 14 historical weapon and ammunition pickup classes,
+including authored quantities and activation links. Each class passed a native
+touch fixture. `give all` replenishes the combined arsenal and resources while
+keeping Force powers at their current unlock level.
 
 Production Stormtrooper ragdoll bindings, captured-pose hinge calibration and
 the full retail death-animation set are rebuilt, alongside weapon impulses on
-bodies and dropped weapons. Fresh production-content checks remain pending.
+bodies and dropped weapons. Release fixtures exercised standing and crouched
+death handoff and verified blast falloff and cover for physical impulses.
 
 ## Native material expression diagnostics, developer-only
 
