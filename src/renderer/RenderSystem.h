@@ -10,6 +10,22 @@ class idRenderTexture;
 
 class idRenderWorld;
 
+struct renderDebugHudStats_t {
+	int	  frame			  = 0;
+	int	  totalMsec		  = 0;
+	int	  frontendMsec	  = 0;
+	int	  backendMsec	  = 0;
+	int	  views			  = 0;
+	int	  draws			  = 0;
+	int	  vertices		  = 0;
+	int	  triangles		  = 0;
+	int	  shadowTriangles = 0;
+	int	  visibleEntities = 0;
+	int	  shadowEntities  = 0;
+	int	  visibleLights	  = 0;
+	float textureMiB	  = 0;
+};
+
 enum lightGridBakeObject_t {
 	LIGHTGRID_BAKE_ENTITY,
 	LIGHTGRID_BAKE_LIGHT,
@@ -826,6 +842,7 @@ public:
 	// Game-owned classification evaluated once per bake using exact render handles.
 	// Appended interface slot; it never changes ordinary entity presentation.
 	virtual void SetLightGridBakeFilter( renderLightGridBakeFilter_t filter ) = 0;
+	virtual void GetDebugHudStats( renderDebugHudStats_t &stats ) const		  = 0;
 };
 
 extern idRenderSystem *		renderSystem;
