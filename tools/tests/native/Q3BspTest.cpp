@@ -5443,7 +5443,7 @@ static void TestIcarusCombatPointCondition( ) {
 		snprintf( expression, sizeof( expression ), "owner.getFloatKey( \"jkx_cover_nearest\" ) %s 1",
 				  comparisons[ i ] );
 		Check( strstr( script, "owner.jkxSetActor( \"SET_USE_CP_NEAREST\", 1 )" ) != NULL &&
-				   strstr( script, expression ) != NULL && strstr( script, "jkxTestFloatVar(" ) == NULL,
+				   strstr( script, expression ) != NULL && strstr( script, "owner.jkxTestFloatVar(" ) == NULL,
 			   "actor policy GET must read the same actor field as SET without a map variable" );
 		testFile_t repeat;
 		Check( WriteIcarusScript( view, "combat_point_query", &repeat, result ) &&

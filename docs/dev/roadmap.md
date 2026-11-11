@@ -1800,8 +1800,11 @@ and a packed source-grid writer remain open.
   keep converter/game-specific changes on JKX. Initial scoped ports landed as
   `4727c9d4` (SDL console layout), `2e5532c0` (GL cull state) and `a9c011f2`
   (BSP crossing tolerance), integrated at `26627188`. Their native fixtures and
-  the Windows Clang Release build pass. Remaining shared engine/lighting changes
-  from the complete reference are still open; this gate is not marked complete.
+  the Windows Clang Release build pass. The integrated engine branch also owns
+  linear grid atlases, CPU grid sampling, transient bake filtering, light roles
+  and groups, projector diagnostics and the desktop OpenGL counters. Its
+  renderer tree matches the integrated `jkx` renderer. Full-map performance and
+  additional renderer/platform coverage remain open.
   Shared image tools now provide bounded native JPEG memory decoding, progressive/
   grayscale loading and recoverable malformed-input handling. The production
   allocator selection, four native test targets, Windows Release client/dedicated/
@@ -1828,6 +1831,10 @@ and a packed source-grid writer remain open.
   carried-forward sources and preserve ownership, ordering, allocation and bounds
   behavior. Keep generic library extensions independently reviewable; the old
   standalone converter remains a reference until replaced.
+  The remaining SP subtitle containers now use `idList` and `idStr`, and the
+  script variable checks use native float classification. The shared SP/MP
+  subtitle fixtures passed cue selection, wrapping, timing, UTF-8 handling and
+  the text and page limits with Windows Clang.
   Audit the historical deltas from `ef29a3c2b` to `036c5cb2a` and from
   `036c5cb2a` to `2eb601cf8`. The first range contains 231 commits (190
   touching files outside documentation). The second contains 47 (40 touching
@@ -1835,8 +1842,9 @@ and a packed source-grid writer remain open.
   replacement behavior and superseded changes before counting outstanding ports.
   The non-activating Windows launch option from `53c672a3e` is rebuilt in
   `ec7d74f6a`. The Windows Clang Release client compiled and linked. The
-  build wrapper's subsequent runtime staging step could not resolve an OpenAL
-  package, so the new option has no runtime qualification yet.
+  original staging run stopped on an unresolved OpenAL package. Subsequent
+  Release builds resolved the dependency and staged matching binaries under
+  `builddir`; quiet native Kejim runs have used the non-activating option.
   The native `q3Convert light-overlap` command reimplements the map generator
   from `c18ea1ef3`, `8c5c3930e` and `0c08fff9f`. It writes one variant per call
   with 0–25 identical lights and the historical shadow and radius choices.
@@ -1868,6 +1876,12 @@ and a packed source-grid writer remain open.
   tracking lost 50,397 ETW events and produced no usable timing result. The
   installed present-event ring option does not configure ETW transport buffers.
   No further matrix was run and external timing remains unqualified.
+  `tools/tests/jkx_bespin_layout_benchmark.py` restores the historical Bespin
+  baseline, screen, validation and qualification schedules. It compiles each
+  candidate's shadows in an isolated profile, checks the source geometry and
+  frozen grid, and uses the shared PresentMon capture checks. The command-line
+  and native PROC checks passed. A live Bespin result still requires a matching
+  bake-only baseline and a capture without event loss.
   A pinned local PresentMon 2.5.1 build with larger ETW transport capacity also
   remains unqualified. One-second profiler-only diagnostics lost 1,152 events
   with 64 KiB buffers and 4,563 with 128 KiB buffers at the same 64–256 MiB pool
@@ -1879,6 +1893,33 @@ and a packed source-grid writer remain open.
   tools are integrated into `jkx`. Retail droid encounters and the normal
   two-map campaign route remain open. The external
   overlap timing tool is integrated. Its run with lost events remains unqualified.
+  A fresh native conversion of both hash-verified retail BSPs exported all
+  23 ceiling turrets, including the eight previously omitted placements.
+  The roster check verified six Post turrets, 17 Base turrets, the three
+  Post Easy-mode exclusions and eight separate lens recipients. The original
+  published campaign maps remained byte-identical during the check.
+  Historical combat-point selection (`a30a1ee6b`) is now rebuilt with source
+  marker export, floor projection, reachable clear-shot selection and exclusive
+  actor claims. The turret controller also restores the per-instance interval,
+  100 ms firing-attempt schedule, movement and alert cues, and destruction splash.
+  A sealed native fixture rejected an obstructed marker, moved two actors to
+  distinct clear authored points, and released the first actor's claim when
+  selection was disabled. The sound exporter produced all four native PCM
+  cues, with movement audio matching the retail PCM exactly and only that cue
+  looping. A second sealed fixture verified native movement and alert audio,
+  alert expiration, destruction splash and exclusion of the attacking player.
+  Smooth native aiming remains a deliberate difference from the old controller.
+  Turret death EFX remains an unresolved dependency in the historical implementation.
+  The rebuilt default-cadence fixture passed 224 ms shot gaps at 16 ms game
+  ticks, blocked-line-of-sight rejection, five-point projectile damage,
+  deactivation and native save/load restoration. The authored interval override
+  and complete retail mission routes remain open. The DUCK fixture measured a
+  24-unit hull reduction on a converted guard, kept the hull lowered under a
+  ceiling, and restored standing after clearance. The authored NAVGOAL fixture
+  recorded an E-11 hit during movement and subsequent arrival. DONTFIRE,
+  inactive, cinematic, wait and ordinary scripted movement controls stayed quiet.
+  Native RBSP fixtures also passed actor-local ICARUS readback across all four
+  numeric comparisons, deterministic output and rejection of a string GET.
   In a sealed Release fixture, Kyle and Jan played their retail cockpit voice
   cues through separate emitters while holding their authored torso and leg
   poses. Each actor matched all four authored jaw poses within 0.00005 units
