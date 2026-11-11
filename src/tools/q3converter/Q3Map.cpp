@@ -120,6 +120,21 @@ public:
 		Text( "\"\n" );
 	}
 
+	void MatrixKey( const char *key, const float ( &values )[ 3 ][ 3 ] ) {
+		Text( "\"" );
+		Text( key );
+		Text( "\" \"" );
+		for ( int axis = 0; axis < 3; ++axis ) {
+			for ( int component = 0; component < 3; ++component ) {
+				if ( axis != 0 || component != 0 ) {
+					Text( " " );
+				}
+				Scalar( values[ axis ][ component ] );
+			}
+		}
+		Text( "\"\n" );
+	}
+
 	bool SkillExclusions( int flags ) {
 		return ( ( flags & 1 ) == 0 || Text( "\"not_easy\" \"1\"\n" ) ) &&
 			   ( ( flags & 2 ) == 0 || Text( "\"not_medium\" \"1\"\n" ) ) &&
@@ -1281,6 +1296,7 @@ bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, cons
 			out.Text( "\"\n" );
 			out.VectorKey( "origin", runner.origin );
 			out.VectorKey( "jkx_seat_offset", runner.emplacedSeat.offset );
+			out.MatrixKey( "jkx_seat_axis", runner.emplacedSeat.axis );
 			const char *const boneKeys[]   = { "jkx_muzzle1_bone", "jkx_muzzle2_bone" };
 			const char *const offsetKeys[] = { "jkx_muzzle1_offset", "jkx_muzzle2_offset" };
 			const char *const axisKeys[]   = { "jkx_muzzle1_axis", "jkx_muzzle2_axis" };
@@ -1292,18 +1308,7 @@ bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, cons
 				out.Text( tag.bone );
 				out.Text( "\"\n" );
 				out.VectorKey( offsetKeys[ muzzle ], tag.offset );
-				out.Text( "\"" );
-				out.Text( axisKeys[ muzzle ] );
-				out.Text( "\" \"" );
-				for ( int axis = 0; axis < 3; ++axis ) {
-					for ( int component = 0; component < 3; ++component ) {
-						if ( axis != 0 || component != 0 ) {
-							out.Text( " " );
-						}
-						out.Scalar( tag.axis[ axis ][ component ] );
-					}
-				}
-				out.Text( "\"\n" );
+				out.MatrixKey( axisKeys[ muzzle ], tag.axis );
 			}
 			out.Text( "}\n" );
 			continue;
@@ -1513,7 +1518,8 @@ bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, cons
 				out.Text( "\"\n\"model\" \"" );
 				out.Text( runner.actorJanBoothReady ? "jkx_jan_booth_model" : "jkx_jan_armed_model" );
 				out.Text( "\"\n"
-						  "\"def_attach_e11\" \"jkx_e11_held\"\n\"action_rangedAttack\" \"1\"\n"
+						  "\"def_attach_e11\" \"jkx_jan_e11_held\"\n\"jkx_blaster_attachment\" \"jkx_jan_e11_held\"\n"
+						  "\"action_rangedAttack\" \"1\"\n"
 						  "\"action_rangedAttack_anim\" \"ranged_attack\"\n\"action_rangedAttack_rate\" \"0.8\"\n"
 						  "\"action_rangedAttack_overrideLegs\" \"0\"\n\"def_attack_e11\" \"jkx_projectile_e11_guard" );
 			}
@@ -2176,6 +2182,7 @@ bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, cons
 			out.Text( runner.gasTank
 						  ? ( runner.gasTankLargeBlast ? "jkx_damage_gas_tank_large" : "jkx_damage_gas_tank" )
 						  : "jkx_damage_bridge_crate" );
+			out.Text( "\"\n\"fx_jkx_break\" \"effects/explosions/surface/medium.fx" );
 			out.Text( "\"\n\"jkx_source_target\" \"" );
 			out.Text( runner.relayTarget );
 			out.Text( "\"\n\"snd_jkx_break\" \"" );
@@ -2374,7 +2381,10 @@ bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, cons
 				out.Text( "\"\n\"jkx_source_target\" \"" );
 				out.Text( runner.relayTarget );
 				if ( runner.breakableHeavy ) {
-					out.Text( "\"\n\"damage_filter\" \"jkx_heavy" );
+					out.Text( "\"\n\"damage_filter\" \"jkx_heavy\"\n"
+							  "\"fx_jkx_break\" \"effects/explosions/surface/medium.fx" );
+				} else if ( runner.breakableGlass ) {
+					out.Text( "\"\n\"fx_jkx_break\" \"effects/ambient/glass_shatter.fx" );
 				}
 			} else {
 				out.Text( "\"\n\"hide\" \"" );

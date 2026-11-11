@@ -771,11 +771,18 @@ void idTrigger_Multi::Event_Touch( idEntity *other, trace_t *trace ) {
 		}
 	}
 
-	if ( spawnArgs.GetBool( "jkx_require_use" ) && gameLocal.world != NULL && !gameLocal.isMultiplayer &&
-		 idStr::Icmp( gameLocal.world->spawnArgs.GetString( "jkx_title" ), "jk2" ) == 0 &&
-		 ( !other->IsType( idPlayer::Type ) ||
-		   ( static_cast<idPlayer *>( other )->usercmd.buttons & BUTTON_USE ) == 0 ) ) {
-		return;
+	const bool requiresJKXUse = spawnArgs.GetBool( "jkx_require_use" ) && gameLocal.world != NULL &&
+								!gameLocal.isMultiplayer &&
+								idStr::Icmp( gameLocal.world->spawnArgs.GetString( "jkx_title" ), "jk2" ) == 0;
+	idPlayer  *usingPlayer	  = NULL;
+	if ( requiresJKXUse ) {
+		if ( !other->IsType( idPlayer::Type ) ) {
+			return;
+		}
+		usingPlayer = static_cast<idPlayer *>( other );
+		if ( ( usingPlayer->usercmd.buttons & BUTTON_USE ) == 0 ) {
+			return;
+		}
 	}
 
 	if ( nextTriggerTime > gameLocal.time ) {
@@ -802,6 +809,10 @@ void idTrigger_Multi::Event_Touch( idEntity *other, trace_t *trace ) {
 		gameLocal.DPrintf ( "Trigger: %s\n", spawnArgs.GetString ( "message" ) );
 	}
 // RAVEN END
+
+	if ( usingPlayer != NULL ) {
+		usingPlayer->StartJKXUsePose( );
+	}
 
 	nextTriggerTime = gameLocal.time + 1;
 	if ( delay > 0 ) {

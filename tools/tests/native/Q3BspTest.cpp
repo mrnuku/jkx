@@ -836,6 +836,17 @@ static void TestNavigationObstacle( ) {
 	Check( !WriteCollisionMap( bsp, 0, invalidHallOutput, settings, report ) && report.error == MAP_BAD_INPUT,
 		   "generic damageable brush without collision was accepted" );
 	settings.scriptRunnerCount = 1;
+	mapScriptRunner_t glass	   = hallSupports[ 0 ];
+	glass.breakableGlass	   = true;
+	glass.breakableHealth	   = 1;
+	settings.scriptRunners	   = &glass;
+	testFile_t glassOutput;
+	Check( WriteCollisionMap( bsp, 0, glassOutput, settings, report ), "breakable glass export failed" );
+	glassOutput.bytes.Append( 0 );
+	const char *glassMap = reinterpret_cast<const char *>( glassOutput.bytes.Ptr( ) );
+	Check( strstr( glassMap, "\"fx_jkx_break\" \"effects/ambient/glass_shatter.fx\"" ) != NULL &&
+			   strstr( glassMap, "\"fx_jkx_break\" \"effects/explosions/surface/medium.fx\"" ) == NULL,
+		   "breakable glass lost its separate visual shatter effect" );
 
 	mapScriptRunner_t nondrawFloor = { };
 	nondrawFloor.sourceEntity	   = 1785;
@@ -1574,6 +1585,7 @@ static void TestBaseCoolantHurt( ) {
 	Check( strstr( crateMap, "\"name\" \"q3_breakable_83\"" ) != NULL &&
 			   strstr( crateMap, "\"health\" \"40\"" ) != NULL &&
 			   strstr( crateMap, "\"jkx_breakable_splash\" \"jkx_damage_bridge_crate\"" ) != NULL &&
+			   strstr( crateMap, "\"fx_jkx_break\" \"effects/explosions/surface/medium.fx\"" ) != NULL &&
 			   strstr( crateMap, "\"jkx_source_target\" \"t360\"" ) != NULL &&
 			   strstr( crateMap, "\"mins\" \"-24 -24 0\"\n\"maxs\" \"24 24 64\"" ) != NULL,
 		   "Base bridge crate lost target, authored collision or damage settings" );

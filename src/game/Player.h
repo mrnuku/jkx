@@ -867,6 +867,7 @@ public:
 	idAnimatedEntity*		GetWeaponWorldModel ( void ) const;
 	bool TryJKXSaberGuard( const idVec3 &incoming, idVec3 &outgoing );
 	bool TryJKXSaberMeleeParry( idActor &attacker );
+	void StartJKXUsePose( );
 	bool StartJKXSaberAttackPose( int animation );
 	void StopJKXSaberAttackPose( int animation );
 	int						GetCurrentWeapon	( void ) const;
@@ -1210,6 +1211,7 @@ private:
 	float					OpenQ4_SwimSpeed( void );		// openQ4: swimming is its own gait
 	void UpdateAnimState( void );
 	const char *JKXBodyLegClip( void ) const;
+	const char *UpdateJKXUsePose( );
 	void					AdjustBodyAngles( void );
 	void					Move( void );
 	void					SetSpectateOrigin( void );

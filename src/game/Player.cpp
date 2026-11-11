@@ -6670,6 +6670,7 @@ void idPlayer::FailObjective ( const char* title ) {
 	gameLocal.sessionCommand += title;
 // RAVEN END
 	if ( objectiveSystem ) {
+		objectiveSystem->SetStateString( "objectivetitle", title );
 		objectiveSystem->SetStateString( "oq4_failed_title", title );
 	}
 	HideObjective ( );
@@ -7743,6 +7744,9 @@ void idPlayer::UpdateWeapon( void ) {
 			idEntity *hit = trace.fraction < 1.0f ? gameLocal.entities[ trace.c.entityNum ] : NULL;
 			if ( hit != NULL && hit->spawnArgs.GetBool( "jkx_floor_station" ) && !GuiActive( ) &&
 				 privateCameraView == NULL && gameLocal.GetCamera( ) == NULL ) {
+				if ( usePressed ) {
+					StartJKXUsePose( );
+				}
 				hit->ProcessEvent( &EV_Activate, this );
 				if ( usePressed ) {
 					return;
@@ -7762,6 +7766,9 @@ void idPlayer::UpdateWeapon( void ) {
 			 ( focused->IsType( rvJKXEmplaced::Type ) ||
 			   focused->spawnArgs.GetString( "jkx_security_key" )[ 0 ] != '\0' ||
 			   focused->spawnArgs.GetBool( "jkx_player_use_brush" ) ) ) {
+			if ( !focused->IsType( rvJKXEmplaced::Type ) ) {
+				StartJKXUsePose( );
+			}
 			focused->ProcessEvent( &EV_Activate, this );
 			ClearFocus( );
 			return;
@@ -9430,7 +9437,9 @@ void idPlayer::UpdateViewAngles( void ) {
 
 	const rvVehicle *mounted = vehicleController.GetVehicle( );
 	if ( mounted != NULL && mounted->IsType( rvJKXEmplaced::Type ) && IsJK2ForceWorld( ) ) {
-		const float maximumTurn = 360.0f * MS2SEC( gameLocal.GetMSec( ) );
+		const float turnRate =
+			idMath::ClampFloat( 1.0f, 720.0f, mounted->spawnArgs.GetFloat( "jkx_emplaced_turn_rate", "180" ) );
+		const float maximumTurn = turnRate * MS2SEC( gameLocal.GetMSec( ) );
 		const float yawDelta	= idMath::AngleDelta( viewAngles.yaw, previous.yaw );
 		viewAngles.yaw =
 			idMath::AngleNormalize180( previous.yaw + idMath::ClampFloat( -maximumTurn, maximumTurn, yawDelta ) );
@@ -10872,6 +10881,50 @@ const char *idPlayer::JKXBodyLegClip( ) const {
 	return running ? "BOTH_RUN1" : "BOTH_WALK1";
 }
 
+// Raven g_trigger.cpp and g_utils.cpp start this torso clip on a valid use.
+void idPlayer::StartJKXUsePose( ) {
+	if ( !IsJK2ForceWorld( ) || !spawnArgs.GetBool( "jkx_player_body" ) || health <= 0 || gameLocal.inCinematic ||
+		 gameLocal.GetCamera( ) != NULL || privateCameraView != NULL || IsInVehicle( ) || torsoAnim.Disabled( ) ) {
+		return;
+	}
+
+	const int hold = animator.GetAnim( "BOTH_BUTTON_HOLD" );
+	if ( hold != 0 && animator.CurrentAnim( ANIMCHANNEL_TORSO )->AnimNum( ) != hold ) {
+		animator.PlayAnim( ANIMCHANNEL_TORSO, hold, gameLocal.time, 0 );
+	}
+}
+
+const char *idPlayer::UpdateJKXUsePose( ) {
+	if ( gameLocal.inCinematic || gameLocal.GetCamera( ) != NULL || privateCameraView != NULL || IsInVehicle( ) ||
+		 torsoAnim.Disabled( ) ) {
+		return NULL;
+	}
+	const int		   hold	   = animator.GetAnim( "BOTH_BUTTON_HOLD" );
+	const int		   release = animator.GetAnim( "BOTH_BUTTON_RELEASE" );
+	const idAnimBlend *pose	   = animator.CurrentAnim( ANIMCHANNEL_TORSO );
+	if ( hold != 0 && pose->AnimNum( ) == hold ) {
+		if ( pose->IsDone( gameLocal.time ) || pose->GetEndTime( ) < 0 ) {
+			if ( ( usercmd.buttons & BUTTON_USE ) == 0 ) {
+				if ( release == 0 ) {
+					return NULL;
+				}
+				animator.PlayAnim( ANIMCHANNEL_TORSO, release, gameLocal.time, 0 );
+				return "BOTH_BUTTON_RELEASE";
+			}
+			if ( pose->GetEndTime( ) >= 0 ) {
+				const int		   lastFrame = animator.NumFrames( hold ) - 1;
+				const frameBlend_t held		 = { 0, lastFrame, lastFrame, 1.0f, 0.0f };
+				animator.SetFrame( ANIMCHANNEL_TORSO, hold, held );
+			}
+		}
+		return "BOTH_BUTTON_HOLD";
+	}
+	if ( release != 0 && pose->AnimNum( ) == release && !pose->IsDone( gameLocal.time ) ) {
+		return "BOTH_BUTTON_RELEASE";
+	}
+	return NULL;
+}
+
 void idPlayer::UpdateAnimState( ) {
 	const int parryUntil = spawnArgs.GetInt( "jkx_saber_parry_until" );
 	if ( parryUntil > 0 && gameLocal.time >= parryUntil ) {
@@ -10895,18 +10948,29 @@ void idPlayer::UpdateAnimState( ) {
 	const bool	armed	 = weaponEnabled && !hiddenWeapon && weapon && !spawnArgs.GetBool( "jkx_script_unarmed" );
 	const bool	firing	 = armed && gameLocal.time - shotTime < 300;
 	const bool	pistol	 = currentWeapon >= 0 && currentWeapon == SlotForWeapon( "weapon_jkx_bryar" );
+	const bool	blaster	 = currentWeapon >= 0 && currentWeapon == SlotForWeapon( "weapon_jkx_e11" );
 	const char *legs	 = JKXBodyLegClip( );
 	const char *torso	 = legs;
-	if ( armed ) {
-		torso = firing ? ( pistol ? "BOTH_ATTACK2" : "BOTH_ATTACK3" )
-					   : ( pistol ? "TORSO_WEAPONREADY2" : "TORSO_WEAPONREADY3" );
+	if ( firing ) {
+		torso = pistol ? "BOTH_ATTACK2" : "BOTH_ATTACK3";
+	} else if ( armed ) {
+		const bool attackInput = ( usercmd.buttons & ( BUTTON_ATTACK | BUTTON_ZOOM ) ) != 0;
+		const bool locomotion =
+			!physicsObj.HasGroundContacts( ) ||
+			( !physicsObj.IsCrouching( ) && physicsObj.GetLinearVelocity( ).ToVec2( ).LengthSqr( ) > 25.0f );
+		if ( attackInput || ( !pistol && !blaster ) ) {
+			torso = pistol ? "TORSO_WEAPONREADY2" : "TORSO_WEAPONREADY3";
+		} else if ( !locomotion ) {
+			torso = pistol ? "TORSO_WEAPONIDLE2" : "TORSO_WEAPONIDLE3";
+		}
 	}
+	const char		 *usePose	 = firing ? NULL : UpdateJKXUsePose( );
 	const int		  channels[] = { ANIMCHANNEL_LEGS, ANIMCHANNEL_TORSO };
 	const char *const clips[]	 = { legs, torso };
 	for ( int index = 0; index < 2; ++index ) {
 		const int  channel		= channels[ index ];
 		const bool torsoChannel = channel == ANIMCHANNEL_TORSO;
-		if ( torsoChannel && torsoAnim.Disabled( ) ) {
+		if ( torsoChannel && ( torsoAnim.Disabled( ) || usePose != NULL ) ) {
 			continue;
 		}
 		const int  animation = animator.GetAnim( clips[ index ] );
@@ -10916,12 +10980,16 @@ void idPlayer::UpdateAnimState( ) {
 				animator.PlayAnim( channel, animation, gameLocal.time, 0 );
 			} else {
 				animator.CycleAnim( channel, animation, gameLocal.time, 100 );
+				if ( torsoChannel && torso == legs ) {
+					// The torso can copy the leg clip. Only the legs own its cues.
+					animator.CurrentAnim( channel )->AllowFrameCommands( false );
+				}
 			}
 		}
 	}
 	spawnArgs.SetInt( "jkx_body_pose_shot", shotTime );
 	spawnArgs.Set( "jkx_body_legs", legs );
-	spawnArgs.Set( "jkx_body_torso", torso );
+	spawnArgs.Set( "jkx_body_torso", usePose != NULL ? usePose : torso );
 }
 
 void idPlayer::AdjustBodyAngles( void ) {
@@ -10934,11 +11002,15 @@ void idPlayer::AdjustBodyAngles( void ) {
 		const jointHandle_t motion		  = animator.GetJointHandle( "Motion" );
 		idVec3				motionOrigin;
 		idMat3				motionAxis;
-		const bool aim		  = health > 0 && weaponEnabled && !hiddenWeapon && weapon && !IsInVehicle( ) &&
-								!gameLocal.inCinematic && gameLocal.GetCamera( ) == NULL && privateCameraView == NULL &&
-								!spawnArgs.GetBool( "jkx_script_unarmed" ) && !torsoAnim.Disabled( ) &&
-								motion != INVALID_JOINT &&
-								animator.GetJointTransform( motion, gameLocal.time, motionOrigin, motionAxis );
+		const char		   *torso = spawnArgs.GetString( "jkx_body_torso" );
+		const bool weaponPose = idStr::Cmp( torso, "TORSO_WEAPONREADY2" ) == 0 ||
+								idStr::Cmp( torso, "TORSO_WEAPONREADY3" ) == 0 ||
+								idStr::Cmp( torso, "BOTH_ATTACK2" ) == 0 || idStr::Cmp( torso, "BOTH_ATTACK3" ) == 0;
+		const bool aim = weaponPose && health > 0 && weaponEnabled && !hiddenWeapon && weapon && !IsInVehicle( ) &&
+						 !gameLocal.inCinematic && gameLocal.GetCamera( ) == NULL && privateCameraView == NULL &&
+						 !spawnArgs.GetBool( "jkx_script_unarmed" ) && !torsoAnim.Disabled( ) &&
+						 motion != INVALID_JOINT &&
+						 animator.GetJointTransform( motion, gameLocal.time, motionOrigin, motionAxis );
 		idAngles   correction = ang_zero;
 		if ( aim ) {
 			const idAngles forward = ( -motionAxis[ 1 ] ).ToAngles( );
@@ -14490,7 +14562,11 @@ void idPlayer::CalculateRenderView( void ) {
 
 		// First try out any camera views that can possibly fail.
 		if( !cameraIsSet ){
-			if ( g_stopTime.GetBool() ) {
+			const rvVehicle *mounted = vehicleController.GetVehicle( );
+			if ( mounted != NULL && mounted->IsType( rvJKXEmplaced::Type ) && IsJK2ForceWorld( ) ) {
+				// Outcast always presents the visible rider from the gun's seat camera.
+				GetPresentationViewPos( renderView->vieworg, renderView->viewaxis );
+			} else if ( g_stopTime.GetBool( ) ) {
 				GetPresentationViewPos( renderView->vieworg, renderView->viewaxis );
 				SmoothenRenderView( true );
  
@@ -14499,18 +14575,18 @@ void idPlayer::CalculateRenderView( void ) {
 	 				// allow the right player view weapons
 	 				renderView->viewID = entityNumber + 1;
 	 			}
-			} else if ( pm_thirdPerson.GetBool() && IsInVehicle ( ) ) {
-// RAVEN BEGIN
-// jnewquist: option to avoid clipping against world
+			} else if ( pm_thirdPerson.GetBool( ) && IsInVehicle( ) ) {
+				// RAVEN BEGIN
+				// jnewquist: option to avoid clipping against world
 				OffsetThirdPersonVehicleView( pm_thirdPersonClip.GetBool() );
 // RAVEN END
 				SmoothenRenderView( false );
 				altViewKind = PRESENTATION_ALT_VIEW_THIRD_PERSON_VEHICLE;
-			} else if ( pm_thirdPerson.GetBool() ) {
+			} else if ( pm_thirdPerson.GetBool( ) ) {
 				OffsetThirdPersonView( pm_thirdPersonAngle.GetFloat(), pm_thirdPersonRange.GetFloat(), pm_thirdPersonHeight.GetFloat(), pm_thirdPersonClip.GetBool() );
 				SmoothenRenderView( false );
 				altViewKind = PRESENTATION_ALT_VIEW_THIRD_PERSON;
-			} else if ( pm_thirdPersonDeath.GetBool() ) {
+			} else if ( pm_thirdPersonDeath.GetBool( ) ) {
 				range = gameLocal.time < minRespawnTime ? ( gameLocal.time + RAGDOLL_DEATH_TIME - minRespawnTime ) * ( 120.0f / RAGDOLL_DEATH_TIME ) : 120.0f;
 	 			OffsetThirdPersonView( 0.0f, 20.0f + range, 0.0f, false );
 				SmoothenRenderView( false );
