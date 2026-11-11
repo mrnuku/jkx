@@ -1549,7 +1549,8 @@ void idAI::UpdateJKXFace( ) {
 			return;
 		}
 		if ( previousClip == activeClip ) {
-			animator.Clear( ANIMCHANNEL_HEAD, gameLocal.time, 50 );
+			// A held frame on the exclusive head channel must release to the base pose.
+			animator.Clear( ANIMCHANNEL_HEAD, gameLocal.time, 0 );
 		}
 		spawnArgs.SetInt( "jkx_face_clip", 0 );
 	} else {
@@ -1566,13 +1567,16 @@ void idAI::UpdateJKXFace( ) {
 	if ( previousLevel != level && cvarSystem->GetCVarBool( "developer" ) ) {
 		const idAnimBlend *torsoPose = animator.CurrentAnim( ANIMCHANNEL_TORSO );
 		const idAnimBlend *legsPose	 = animator.CurrentAnim( ANIMCHANNEL_LEGS );
-		idVec3			   faceOrigin;
-		idMat3			   faceAxis;
-		const bool		   posed = animator.GetJointLocalTransform( face, gameLocal.time, faceOrigin, faceAxis );
+		// Retail face clips animate the mouth joints under a fixed face root.
+		const jointHandle_t jaw = animator.GetJointHandle( "jaw" );
+		idVec3				jawOrigin;
+		idMat3				jawAxis;
+		const bool			posed = jaw != INVALID_JOINT && animator.GetChannelForJoint( jaw ) == ANIMCHANNEL_HEAD &&
+									animator.GetJointLocalTransform( jaw, gameLocal.time, jawOrigin, jawAxis );
 		gameLocal.Printf( "JKX_FACE %s %d %.4f %s %s | %s | %s\n", GetName( ), level, peak,
 						  torsoPose != NULL ? torsoPose->AnimFullName( ) : "-",
-						  legsPose != NULL ? legsPose->AnimFullName( ) : "-", posed ? faceOrigin.ToString( 4 ) : "-",
-						  posed ? faceAxis.ToAngles( ).ToString( 4 ) : "-" );
+						  legsPose != NULL ? legsPose->AnimFullName( ) : "-", posed ? jawOrigin.ToString( 4 ) : "-",
+						  posed ? jawAxis.ToAngles( ).ToString( 4 ) : "-" );
 	}
 }
 

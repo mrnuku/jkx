@@ -1876,9 +1876,15 @@ and a packed source-grid writer remain open.
   In-map area isolation superseded the lighting experiment's prefab extraction,
   catalogue and assembly work (`e7ff4e941`, `7f485feac`, `da68f9640`).
   The rebuilt gameplay ownership branch and its packaging and qualification
-  tools are integrated into `jkx`. Retail character verification and the
-  normal two-map campaign route remain open. The external
+  tools are integrated into `jkx`. Retail droid encounters and the normal
+  two-map campaign route remain open. The external
   overlap timing tool is integrated. Its run with lost events remains unqualified.
+  In a sealed Release fixture, Kyle and Jan played their retail cockpit voice
+  cues through separate emitters while holding their authored torso and leg
+  poses. Each actor matched all four authored jaw poses within 0.00005 units
+  and returned to its pre-dialogue jaw position with zero measured drift.
+  This qualifies the facial animation mechanism for those cues. The full
+  opening scene remains part of campaign qualification.
 
   The native saber combat fixture now passes the three authored stance clips,
   40/60/100 sweep damage, strong-stance locking during a swing, guarded incoming
