@@ -431,8 +431,7 @@ void idUploadManager::Init( const renderBackendCaps_t &caps ) {
 	stats.fenceSyncAvailable = hasSync;
 	stats.driverQuirkPersistentDisabled = driverQuirkPersistentDisabled;
 	if ( driverQuirkPersistentDisabled && glConfig.renderFeatures.persistentMappedUploads && r_rendererUploadPersistent.GetBool() ) {
-		common->Printf(
-			"Renderer upload manager: persistent mapped uploads disabled by driver quirk; using the orphaned map-range stream without persistent-path fences for capture interoperability\n" );
+		common->Printf( "Renderer upload manager: driver quirk selected the orphaned upload stream without fences\n" );
 	}
 
 	bool created = requestedPath != UPLOAD_PATH_DISABLED && storage.generation && CreateFrameBuffers(requestedPath);

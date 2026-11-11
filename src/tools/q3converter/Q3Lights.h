@@ -1,0 +1,177 @@
+// Authored Raven light records. No fitting, visibility or renderer dependency.
+#ifndef __Q3_CONVERTER_LIGHTS_H__
+#define __Q3_CONVERTER_LIGHTS_H__
+#include "Q3Entities.h"
+#include "Q3Shader.h"
+
+namespace q3converter {
+
+class worldTriangleTrace_t;
+struct ambientLight_t {
+	bool  present	  = false;
+	float origin[ 3 ] = { };
+	float radius[ 3 ] = { };
+	float color[ 3 ]  = { };
+};
+
+bool DecodeAmbientLight( const entityView_t &source, const bspModel_t &world, ambientLight_t &out );
+
+struct surfaceMesh_t;
+
+struct sunLight_t {
+	int sourceSkySurface = -1;
+	float origin[ 3 ];
+	float radius[ 3 ];
+	float color[ 3 ];
+	float direction[ 3 ];
+};
+
+bool DecodeSunLight( const shaderView_t &source, int directive, const bspModel_t &world, sunLight_t &out );
+bool BuildSkySurfaceFill( const surfaceMesh_t &mesh, const bspModel_t &world, float intensity, const float color[ 3 ],
+						  const bspSettings_t &limits, uint64_t &remainingWork, sunLight_t &out );
+bool SameSkySurfaceFill( const sunLight_t &first, const sunLight_t &second );
+
+
+
+
+struct lightRaySettings_t {
+	double spacing		  = 8;
+	double referenceDepth = 64;
+};
+
+struct pointLightBounds_t {
+	float origin[ 3 ]  = { };
+	float radius[ 3 ]  = { };
+	float center[ 3 ]  = { };
+	int	  rays		   = 0;
+	int	  escapedFaces = 0;
+	bool  trimmed	   = false;
+	int	  parentEntity	= -1;
+	float parentOverlap = 0;
+};
+
+enum lightError_t {
+	LIGHT_OK,
+	LIGHT_BAD_SOURCE,
+	LIGHT_BAD_NUMBER,
+	LIGHT_BAD_STYLE,
+	LIGHT_MISSING_TARGET,
+	LIGHT_AMBIGUOUS_TARGET,
+	LIGHT_DEGENERATE_TARGET,
+	LIGHT_MEMORY_LIMIT,
+	LIGHT_WORK_LIMIT,
+	LIGHT_COUNT_LIMIT,
+	LIGHT_CANCELLED
+};
+
+struct retainedLight_t {
+	int			 sourceEntity		= -1;
+	int			 targetEntity		= -1;
+	int			 style				= 0;
+	unsigned int spawnFlags			= 0;
+	float		 origin[ 3 ]		= { 0, 0, 0 };
+	float		 sourceColor[ 3 ]	= { 1, 1, 1 };
+	float		 styleColor[ 3 ]	= { 1, 1, 1 };
+	float		 timeZeroColor[ 3 ] = { 1, 1, 1 };
+	float		 intensity			= 300;
+	float		 scale				= 1;
+	float		 nativeRadius		= 64;
+	float		 targetVector[ 3 ]	= { 0, 0, 0 };
+	float		 direction[ 3 ]		= { 0, 0, 1 };
+	float		 targetDistance		= 0;
+	float		 targetRadius		= 64;
+	bool		 startOff			= false;
+	bool		 protectedSource	= false;
+	bool		 zeroContribution	= false;
+	bool		 subtractive		= false;
+};
+
+struct lightProjector_t {
+	float origin[ 3 ];
+	float direction[ 3 ];
+	float target[ 3 ];
+	float right[ 3 ];
+	float up[ 3 ];
+	float start[ 3 ];
+	float end[ 3 ];
+	float targetDepth;
+	float nearDepth;
+	float farDepth;
+};
+
+struct mapSurfaceLight_t {
+	int				 sourceSurface;
+	int				 boundMoverEntity = -1;
+	bool			 scopedToOwner	  = false;
+	float			 origin[ 3 ];
+	lightProjector_t projector;
+	float			 color[ 3 ];
+	float			 emittingArea;
+	float			 apexOffset;
+};
+
+// The decoded BSP inline surface is mover-local; serialize world spawn origins.
+bool PlaceBoundSurfaceLight( mapSurfaceLight_t &light, int moverEntity, const float origin[ 3 ] );
+
+struct projectorTrim_t {
+	int	 rays	 = 0;
+	bool trimmed = false;
+	bool tilted	 = false;
+};
+
+lightProjector_t SpotlightProjector( const retainedLight_t &light );
+bool TrimProjectorDepth( const bspView_t &bsp, const bspModel_t &world, const lightRaySettings_t &settings,
+						 const bspSettings_t &limits, uint64_t &remainingWork, lightProjector_t &projector,
+						 projectorTrim_t &out, const worldTriangleTrace_t *triangles = NULL, int ignoredSurface = -1 );
+
+class procAreaView_t;
+
+// Keep the apex fixed. Fit side planes within the owning render area,
+// clipping the center ray's depth caps if the original span crosses it.
+bool FitProjectorAreaSides( const procAreaView_t &areas, const bspSettings_t &limits, uint64_t &remainingWork,
+							lightProjector_t &projector, bool &trimmed, const bspView_t *sourceBsp = NULL,
+							const bspModel_t *sourceWorld = NULL, const worldTriangleTrace_t *triangles = NULL,
+							int ignoredSurface = -1 );
+
+struct lightSettings_t {
+	bspSettings_t limits;
+	int			  maximumLights = 65536;
+};
+
+int PointTrimSegments( const lightRaySettings_t &settings );
+bool TrimPointLight( const bspView_t &bsp, const bspModel_t &world, const retainedLight_t &light,
+					 const lightRaySettings_t &settings, const bspSettings_t &limits, uint64_t &remainingWork,
+					 pointLightBounds_t &out, const worldTriangleTrace_t *triangles = NULL );
+
+struct lightDiagnostic_t {
+	lightError_t error		   = LIGHT_OK;
+	int			 sourceEntity  = -1;
+	int			 targetEntity  = -1;
+	uint64_t	 references	   = 0;
+	uint64_t	 requiredBytes = 0;
+};
+
+class retainedLightSet_t {
+public:
+	// sourceBytes includes the borrowed BSP/entity payload. No source is modified.
+	bool Open( const entityView_t &source, uint64_t sourceBytes, const lightSettings_t &options = lightSettings_t( ) );
+	bool IsValid( ) const;
+	int Count( ) const;
+	const retainedLight_t *Light( int index ) const;
+	const lightDiagnostic_t &Diagnostic( ) const;
+
+private:
+	idList<retainedLight_t> lights;
+	lightSettings_t			settings;
+	lightDiagnostic_t		diagnostic;
+	bool					valid = false;
+	bool Fail( lightError_t error );
+	bool Step( uint64_t references );
+	bool Decode( const entityView_t &source, int entity, retainedLight_t &light );
+};
+
+// Bounds are in retained source order. Only static additive point lights participate.
+bool GroupAuthoredLights( const retainedLightSet_t &lights, const idList<lightProjector_t> &projectors,
+						  idList<pointLightBounds_t> &bounds, const bspSettings_t &limits, uint64_t &work );
+} // namespace q3converter
+#endif

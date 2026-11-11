@@ -11695,6 +11695,9 @@ int RB_STD_DrawShaderPasses( drawSurf_t **drawSurfs, int numDrawSurfs, rbShaderP
 	// because we want to defer the matrix load because many
 	// surfaces won't draw any ambient passes
 	backEnd.currentSpace = NULL;
+	// Earlier passes may set hardware scissor without updating this cache.
+	// Let the first actual material receiver restore its own rectangle.
+	backEnd.currentScissor.Clear( );
 	for (i = 0  ; i < numDrawSurfs ; i++ ) {
 		if ( filter != NULL && !filter( drawSurfs[i] ) ) {
 			continue;
@@ -12086,6 +12089,7 @@ void RB_StencilShadowPass( const drawSurf_t *drawSurfs ) {
 		return;
 	}
 
+	const rbPipelineScopeGuard_t pipelineScope( RB_PIPELINE_STENCIL );
 	RB_LogComment( "---------- RB_StencilShadowPass ----------\n" );
 
 	globalImages->BindNull();
@@ -13959,8 +13963,8 @@ bool RB_PrepareModernLightGrid( const drawSurf_t *surf, const viewDef_t *viewDef
 				|| images[i]->GetOpts().width <= 0 || images[i]->GetOpts().height <= 0 ) { return false; }
 		images[i]->SetSamplerState( TF_LINEAR, TR_CLAMP );
 	}
-	const int cellsX = grid->lightGridBounds[0] * grid->lightGridBounds[2];
-	const int cellsY = grid->lightGridBounds[1];
+	const int cellsX = grid->AtlasColumns( );
+	const int cellsY = grid->AtlasRows( );
 	return grid->lightGridBounds[0] > 0 && grid->lightGridBounds[2] > 0 && cellsY > 0
 		&& grid->imageSingleProbeSize > grid->imageBorderSize && grid->imageBorderSize >= 0
 		&& images[0]->GetOpts().width == cellsX * grid->imageSingleProbeSize
@@ -14438,8 +14442,8 @@ static bool RB_STD_DrawLightGridSurface( const drawSurf_t *surf, const LightGrid
 	}
 
 	idImage *probeImage = lightGrid.probeImage;
-	const int probeImageWidth = Max( lightGrid.lightGridBounds[0] * lightGrid.lightGridBounds[2], 1 );
-	const int probeImageHeight = Max( lightGrid.lightGridBounds[1], 1 );
+	const int probeImageWidth  = lightGrid.AtlasColumns( );
+	const int probeImageHeight = lightGrid.AtlasRows( );
 	if ( probeImage != NULL ) {
 		if ( !probeImage->IsLoaded() ) {
 			probeImage->ActuallyLoadImage( true );
@@ -14481,12 +14485,9 @@ static bool RB_STD_DrawLightGridSurface( const drawSurf_t *surf, const LightGrid
 		idMath::ClampFloat( 0.0f, 1.0f, r_lightGridVisibilityFloor.GetFloat() ),
 		2.0f
 	};
-	const float probeInfo[4] = {
-		lightGrid.relocationMaxDistance > 0.0f ? lightGrid.relocationMaxDistance : 48.0f,
-		probeImage != NULL ? 1.0f : 0.0f,
-		0.0f,
-		0.0f
-	};
+	const float probeInfo[ 4 ] = { lightGrid.relocationMaxDistance > 0.0f ? lightGrid.relocationMaxDistance : 48.0f,
+								   probeImage != NULL ? 1.0f : 0.0f, static_cast<float>( lightGrid.atlasLayout ),
+								   0.0f };
 	const bool usePortalBlend = portalBlend != NULL && portalBlend->blendDistance > 0.0f && !portalBlend->portalBounds.IsCleared();
 	const float lightGridIntensity = idMath::ClampFloat( 0.0f, 16.0f, r_lightGridIntensity.GetFloat() );
 	const float blendInfo[4] = {

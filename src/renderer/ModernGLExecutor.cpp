@@ -4948,6 +4948,7 @@ void RB_LightGridBakedParams( const LightGrid &grid, const float origin[3], floa
 	params[4][2] = idMath::ClampFloat( 0.0f, 1.0f, r_lightGridVisibilityFloor.GetFloat() );
 	params[4][3] = 2.0f;
 	params[5][0] = grid.relocationMaxDistance > 0.0f ? grid.relocationMaxDistance : 48.0f;
+	params[ 5 ][ 1 ] = static_cast<float>( grid.atlasLayout );
 	params[6][3] = idMath::ClampFloat( 0.0f, 16.0f, r_lightGridMaxContribution.GetFloat() );
 }
 

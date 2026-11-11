@@ -1,0 +1,4174 @@
+// Native engine tool command, independent of campaign state.
+#include "Q3Convert.h"
+#include "Q3Lwo.h"
+#include "Q3Map.h"
+#include "Q3Proc.h"
+#include "Q3Lights.h"
+#include "Q3LightLayout.h"
+#include "Q3BespinReceivers.h"
+#include "Q3BespinGroups.h"
+#include "Q3BespinRanking.h"
+#include "Q3BespinShaping.h"
+#include "Q3SourceGrid.h"
+#include "Q3SourceGridWrite.h"
+#include "Q3Icarus.h"
+#include "Q3Skeletal.h"
+#include "Q3Archive.h"
+#include "Q3Shader.h"
+#include "Q3Material.h"
+#include "Q3Assets.h"
+#include "Q3ShaderLibrary.h"
+#include "RavenFlags.h"
+#include <minimp3.h>
+#include "Q3TriangleTrace.h"
+#include "../../framework/GameDirPolicy.h"
+#include "../../framework/Session_local.h"
+#include "../../idlib/CryptoHash.h"
+#include "../../renderer/Material.h"
+#include "../../renderer/tr_local.h"
+#include "../../imagetools/ImageTools.h"
+
+namespace q3converter {
+static int CompareArchiveNames( const idStr *a, const idStr *b ) {
+	const int order = idStr::Icmp( a->c_str( ), b->c_str( ) );
+	return order != 0 ? order : idStr::Cmp( a->c_str( ), b->c_str( ) );
+}
+
+static bool OpenSources( const char *base, assetSet_t &assets, const bspSettings_t &limits = bspSettings_t( ) ) {
+	idList<idStr> files;
+	if ( Sys_ListFiles( base, ".pk3", files ) <= 0 || files.Num( ) > 32 ) {
+		common->Warning( "q3Convert: expected 1-32 source PK3 archives in %s", base );
+		return false;
+	}
+	files.Sort( CompareArchiveNames );
+	for ( int i = 0; i < files.Num( ); ++i ) {
+		if ( i != 0 && idStr::Icmp( files[ i ], files[ i - 1 ] ) == 0 ) {
+			common->Warning( "q3Convert: case-colliding source archive names" );
+			return false;
+		}
+		const idStr path = idStr( base ) + "/" + files[ i ];
+		idFileLocal file( fileSystem->OpenExplicitFileRead( path ) );
+		if ( static_cast<idFile *>( file ) == NULL || !assets.Add( path, file->Length( ), limits ) ) {
+			common->Warning( "q3Convert: source archive failed: %s (error %d)", path.c_str( ),
+							 int( assets.Diagnostic( ).error ) );
+			return false;
+		}
+	}
+	return true;
+}
+
+static void SkyHash( const idList<unsigned char> &bytes, char hash[ 65 ] ) {
+	unsigned char digest[ 32 ];
+	idCrypto::SHA256( bytes.Ptr( ), size_t( bytes.Num( ) ), digest );
+	const char *hex = "0123456789abcdef";
+	for ( int i = 0; i < 32; ++i ) {
+		hash[ i * 2 ]	  = hex[ digest[ i ] >> 4 ];
+		hash[ i * 2 + 1 ] = hex[ digest[ i ] & 15 ];
+	}
+	hash[ 64 ] = '\0';
+}
+
+static bool ReadSourcePixels( assetSet_t &assets, const assetReference_t &reference, uint64_t available,
+							  idList<unsigned char> &encoded, idList<byte> &pixels, int &width, int &height,
+							  uint64_t &work, uint64_t &peak, uint64_t &imageWork,
+							  const materialSettings_t &settings ) {
+	encoded.Clear( );
+	pixels.Clear( );
+	const uint64_t limit = available < 64u * 1024u * 1024u ? available : 64u * 1024u * 1024u;
+	if ( !assets.Read( reference, encoded, limit ) || assets.Diagnostic( ).references > work ) {
+		common->Warning( "q3Convert: source image read failed or exceeded its work budget: %s", reference.name );
+		return false;
+	}
+	work -= assets.Diagnostic( ).references;
+	imageDecodeSettings_t limits;
+	limits.memoryLimit = size_t( available );
+	limits.maximumWork = imageWork;
+	limits.cancelled   = settings.limits.cancelled;
+	limits.context	   = settings.limits.context;
+	imageDecodeDiagnostic_t diagnostic;
+	const int				length	= int( strlen( reference.name ) );
+	bool					decoded = false;
+	if ( length >= 4 && idStr::Icmp( reference.name + length - 4, ".jpg" ) == 0 ) {
+		decoded = R_DecodeJpegMemory( encoded.Ptr( ), encoded.Num( ), pixels, width, height, limits, diagnostic );
+	} else if ( length >= 4 && idStr::Icmp( reference.name + length - 4, ".tga" ) == 0 ) {
+		decoded = R_DecodeTgaMemory( encoded.Ptr( ), encoded.Num( ), pixels, width, height, limits, diagnostic );
+	} else {
+		common->Warning( "q3Convert: unsupported source image encoding: %s", reference.name );
+		return false;
+	}
+	imageWork -= diagnostic.work;
+	if ( diagnostic.peakWorkingBytes > peak ) {
+		peak = diagnostic.peakWorkingBytes;
+	}
+	if ( !decoded ) {
+		common->Warning( "q3Convert: source image decode failed (error %d): %s", int( diagnostic.error ),
+						 reference.name );
+	}
+	return decoded;
+}
+
+static bool ReadSkyImage( assetSet_t &assets, const assetReference_t &reference, uint64_t available,
+						  idList<unsigned char> &encoded, idList<byte> &pixels, int &edge, uint64_t &work,
+						  uint64_t &peak, uint64_t &imageWork, const materialSettings_t &settings ) {
+	int width  = 0;
+	int height = 0;
+	if ( !ReadSourcePixels( assets, reference, available, encoded, pixels, width, height, work, peak, imageWork,
+							settings ) ) {
+		return false;
+	}
+	if ( width != height ) {
+		common->Warning( "q3Convert: sky image is not square (%d x %d): %s", width, height, reference.name );
+		return false;
+	}
+	edge = width;
+	return true;
+}
+
+static bool WriteSkyTga( idFile &file, const byte *pixels, int edge, uint64_t &work, uint64_t &output,
+						 const materialSettings_t &settings ) {
+	const uint64_t pixelCount = uint64_t( edge ) * uint64_t( edge );
+	const uint64_t bytes	  = pixelCount * 4 + 18;
+	if ( bytes > output || pixelCount > work ) {
+		return false;
+	}
+	output -= bytes;
+	work -= pixelCount;
+	byte header[ 18 ] = { 0 };
+	header[ 2 ]		  = 2;
+	header[ 12 ]	  = byte( edge & 255 );
+	header[ 13 ]	  = byte( edge >> 8 );
+	header[ 14 ]	  = header[ 12 ];
+	header[ 15 ]	  = header[ 13 ];
+	header[ 16 ]	  = 32;
+	header[ 17 ]	  = 40;
+	if ( file.Write( header, sizeof( header ) ) != sizeof( header ) ) {
+		return false;
+	}
+	idList<byte> row;
+	row.SetNum( edge * 4 );
+	for ( int y = 0; y < edge; ++y ) {
+		if ( settings.limits.cancelled != NULL && settings.limits.cancelled( settings.limits.context ) ) {
+			return false;
+		}
+		for ( int x = 0; x < edge; ++x ) {
+			const byte *pixel = pixels + ( size_t( y ) * edge + x ) * 4;
+			row[ x * 4 ]	  = pixel[ 2 ];
+			row[ x * 4 + 1 ]  = pixel[ 1 ];
+			row[ x * 4 + 2 ]  = pixel[ 0 ];
+			row[ x * 4 + 3 ]  = pixel[ 3 ];
+		}
+		if ( file.Write( row.Ptr( ), row.Num( ) ) != row.Num( ) ) {
+			return false;
+		}
+	}
+	return file.Sync( );
+}
+
+static bool ExportSkyMaterial( assetSet_t &assets, const shaderView_t &source, const idList<unsigned char> &shaderBytes,
+							   const materialPlan_t &plan, uint64_t otherHeld, const char *stem, idStr &nativeName,
+							   idList<idStr> &owned, uint64_t &work, uint64_t &output, uint64_t &imageWork,
+							   const materialSettings_t &settings ) {
+	const uint64_t budget = materialSettings_t( ).limits.memoryLimit;
+	const uint64_t held	  = assets.MemoryBytes( ) + otherHeld + source.MemoryBytes( ) + shaderBytes.NumAllocated( ) +
+							uint64_t( owned.Num( ) + 16 ) * 1024 + 262144;
+	if ( held >= budget ) {
+		common->Warning( "q3Convert: sky metadata exceeds the working-memory budget" );
+		return false;
+	}
+	assetReference_t references[ 6 ];
+	int				 sizes[ 6 ];
+	char			 hashes[ 6 ][ 65 ];
+	bool			 fallback[ 6 ] = { false };
+	idStr			 paths[ 9 ];
+	const idStr		 cube	   = idStr( "textures/q3convert/" ) + stem + "/sky";
+	nativeName				   = idStr( "textures/q3convert/" ) + stem + "/material";
+	int					  edge = 0;
+	uint64_t			  peak = 0;
+	idList<unsigned char> encoded;
+	idList<byte>		  pixels;
+	for ( int face = 0; face < 6; ++face ) {
+		const idStr requested = idStr( plan.skyBox ) + "_" + SourceSkyFaceName( face );
+		if ( !assets.Image( requested, references[ face ] ) || references[ face ].builtin ) {
+			if ( face == 0 ) {
+				common->Warning( "q3Convert: missing first sky face: %s", requested.c_str( ) );
+				return false;
+			}
+			references[ face ] = references[ face - 1 ];
+			fallback[ face ]   = true;
+		}
+		if ( !ReadSkyImage( assets, references[ face ], budget - held, encoded, pixels, sizes[ face ], work, peak,
+							imageWork, settings ) ) {
+			return false;
+		}
+		SkyHash( encoded, hashes[ face ] );
+		if ( sizes[ face ] > edge ) {
+			edge = sizes[ face ];
+		}
+		paths[ face ] = cube + "_" + NativeSkyFaceName( face ) + ".tga";
+	}
+	encoded.Clear( );
+	pixels.Clear( );
+	paths[ 6 ] = idStr( "source/q3convert/" ) + stem + ".shader";
+	paths[ 7 ] = idStr( "source/q3convert/" ) + stem + ".sky.json";
+	paths[ 8 ] = idStr( "materials/q3convert/" ) + stem + ".mtr";
+	for ( int i = 0; i < 9; ++i ) {
+		if ( fileSystem->ReadFile( paths[ i ], NULL ) >= 0 ||
+			 fileSystem->ReadFile( paths[ i ] + ".pending", NULL ) >= 0 ) {
+			common->Warning( "q3Convert: sky output already exists: %s", paths[ i ].c_str( ) );
+			return false;
+		}
+	}
+	int	  created  = 0;
+	int	  promoted = 0;
+	bool  success  = true;
+	idStr report   = "{\n\"version\":1,\"projection\":\"native-camera-cube\",\"edge\":";
+	report += va( "%d,\"faces\":[\n", edge );
+	for ( int face = 0; face < 6 && success; ++face ) {
+		int currentEdge = 0;
+		if ( !ReadSkyImage( assets, references[ face ], budget - held, encoded, pixels, currentEdge, work, peak,
+							imageWork, settings ) ) {
+			success = false;
+			break;
+		}
+		char hash[ 65 ];
+		SkyHash( encoded, hash );
+		if ( strcmp( hash, hashes[ face ] ) != 0 || currentEdge != sizes[ face ] ) {
+			common->Warning( "q3Convert: source sky image changed during export" );
+			success = false;
+			break;
+		}
+		byte	   *resized = NULL;
+		const byte *image	= pixels.Ptr( );
+		if ( currentEdge != edge ) {
+			const uint64_t targetBytes = uint64_t( edge ) * edge * 4;
+			const uint64_t preparation = held + encoded.NumAllocated( ) + pixels.NumAllocated( ) + targetBytes + 65536;
+			if ( preparation > budget || targetBytes > imageWork ) {
+				success = false;
+				break;
+			}
+			imageWork -= targetBytes;
+			if ( preparation - held > peak ) {
+				peak = preparation - held;
+			}
+			resized = R_ResampleTexture( pixels.Ptr( ), currentEdge, currentEdge, edge, edge );
+			if ( resized == NULL ) {
+				success = false;
+				break;
+			}
+			image = resized;
+		}
+		{
+			idFileLocal file( fileSystem->OpenFileWrite( paths[ face ] + ".pending" ) );
+			if ( static_cast<idFile *>( file ) == NULL ) {
+				success = false;
+			} else {
+				++created;
+				success = WriteSkyTga( *static_cast<idFile *>( file ), image, edge, imageWork, output, settings );
+			}
+		}
+		if ( resized != NULL ) {
+			R_StaticFree( resized );
+		}
+		if ( face != 0 ) {
+			report += ",\n";
+		}
+		report += "{\"source\":\"";
+		report += references[ face ].name;
+		report += "\",\"sha256\":\"";
+		report += hashes[ face ];
+		report += "\",\"native\":\"";
+		report += paths[ face ];
+		report += va( "\",\"sourceEdge\":%d,\"fallback\":%s}", currentEdge, fallback[ face ] ? "true" : "false" );
+	}
+	encoded.Clear( );
+	pixels.Clear( );
+	report += va( "\n],\"peakWorkingBytes\":%llu}\n", static_cast<unsigned long long>( peak + held ) );
+	for ( int i = 6; i < 9 && success; ++i ) {
+		idFileLocal file( fileSystem->OpenFileWrite( paths[ i ] + ".pending" ) );
+		if ( static_cast<idFile *>( file ) == NULL ) {
+			success = false;
+			break;
+		}
+		++created;
+		if ( i == 8 ) {
+			const char *resolved[ 6 ];
+			for ( int face = 0; face < 6; ++face ) {
+				resolved[ face ] = paths[ face ].c_str( );
+			}
+			materialSettings_t writing		 = settings;
+			writing.limits.maximumReferences = work;
+			writing.outputLimit				 = output < writing.outputLimit ? output : writing.outputLimit;
+			materialDiagnostic_t diagnostic;
+			success = WriteMaterial( source, plan, nativeName, resolved, 6, *static_cast<idFile *>( file ), writing,
+									 diagnostic ) &&
+					  file->Sync( );
+			work -= diagnostic.references;
+			output -= diagnostic.bytesWritten;
+		} else {
+			const shaderRecord_t *record = source.Shader( plan.sourceShader );
+			const void			 *data =
+				i == 6 ? static_cast<const void *>( shaderBytes.Ptr( ) + record->offset ) : report.c_str( );
+			const int length = i == 6 ? record->length : report.Length( );
+			success			 = uint64_t( length ) <= output && file->Write( data, length ) == length && file->Sync( );
+			if ( success ) {
+				output -= uint64_t( length );
+			}
+		}
+	}
+	for ( int i = 0; i < 9 && success; ++i ) {
+		success = fileSystem->PromoteFile( paths[ i ] + ".pending", paths[ i ] );
+		if ( success ) {
+			++promoted;
+		}
+	}
+	if ( success ) {
+		const idMaterial *native = DeclManager_RegisterFile( paths[ 8 ], DECL_MATERIAL )
+									   ? declManager->FindMaterial( nativeName, false )
+									   : NULL;
+		success = native != NULL && !native->TestMaterialFlag( MF_DEFAULTED ) && native->TestMaterialFlag( MF_SKY ) &&
+				  native->Coverage( ) == MC_OPAQUE && native->GetNumStages( ) == 1 &&
+				  idStr::Icmp( native->GetFileName( ), paths[ 8 ] ) == 0;
+	}
+	if ( !success ) {
+		for ( int i = 0; i < created; ++i ) {
+			fileSystem->RemoveFileChecked( paths[ i ] + ".pending" );
+		}
+		for ( int i = 0; i < promoted; ++i ) {
+			fileSystem->RemoveFileChecked( paths[ i ] );
+		}
+		common->Warning( "q3Convert: sky export failed; owned incomplete outputs removed" );
+		return false;
+	}
+	for ( int i = 0; i < 9; ++i ) {
+		owned.Append( paths[ i ] );
+	}
+	common->Printf( "q3Convert: generated native sky material %s (6 faces, edge %d; source lighting retained, no "
+					"lights generated)\n",
+					nativeName.c_str( ), edge );
+	return true;
+}
+
+static const uint64_t MAX_ROQ_BYTES = 32u * 1024u * 1024u;
+
+struct roqInfo_t {
+	unsigned int width		 = 0;
+	unsigned int height		 = 0;
+	unsigned int rate		 = 0;
+	int			 frames		 = 0;
+	int			 audioChunks = 0;
+	int			 offset		 = 0;
+};
+
+static unsigned int RoqU16( const unsigned char *bytes ) {
+	return unsigned( bytes[ 0 ] ) | unsigned( bytes[ 1 ] ) << 8;
+}
+
+static bool InspectRoq( const idList<unsigned char> &bytes, roqInfo_t &info, uint64_t &work ) {
+	info = roqInfo_t( );
+	if ( bytes.Num( ) < 8 || uint64_t( bytes.Num( ) ) > MAX_ROQ_BYTES ) {
+		return false;
+	}
+	const unsigned char *data = bytes.Ptr( );
+	info.rate				  = RoqU16( data + 6 );
+	if ( RoqU16( data ) != 0x1084 || RoqU16( data + 2 ) != 0xffff || RoqU16( data + 4 ) != 0xffff || info.rate == 0 ||
+		 info.rate > 120 ) {
+		return false;
+	}
+	info.offset = 8;
+	while ( info.offset < bytes.Num( ) ) {
+		if ( work == 0 || bytes.Num( ) - info.offset < 8 ) {
+			break;
+		}
+		--work;
+		const unsigned char *chunk = data + info.offset;
+		const unsigned int	 kind  = RoqU16( chunk );
+		const unsigned int	 size  = RoqU16( chunk + 2 ) | RoqU16( chunk + 4 ) << 16;
+		if ( size > unsigned( bytes.Num( ) - info.offset - 8 ) || size > 65536 ) {
+			break;
+		}
+		if ( kind == 0x1001 && size == 8 && info.width == 0 ) {
+			info.width	= RoqU16( chunk + 8 );
+			info.height = RoqU16( chunk + 10 );
+			if ( info.width == 0 || info.height == 0 || info.width > 2048 || info.height > 2048 ||
+				 info.width % 16 != 0 || info.height % 16 != 0 || RoqU16( chunk + 12 ) != 8 ||
+				 RoqU16( chunk + 14 ) != 4 || uint64_t( info.width / 16 ) * ( info.height / 16 ) * 20 + 64 > 32768 ) {
+				break;
+			}
+		} else if ( kind == 0x1011 && info.width != 0 && size >= 2 ) {
+			++info.frames;
+		} else if ( ( kind == 0x1020 || kind == 0x1021 ) && size > 0 && ( kind == 0x1020 || size % 2 == 0 ) ) {
+			++info.audioChunks;
+		} else if ( kind != 0x1002 || info.width == 0 || size == 0 || size > 2560 ) {
+			break;
+		}
+		info.offset += 8 + int( size );
+	}
+	return info.offset == bytes.Num( ) && info.frames > 0;
+}
+
+static bool ExportMaterial( assetSet_t &assets, const shaderView_t &source, const idList<unsigned char> &shaderBytes,
+							int shader, uint64_t otherHeld, const char *stem, idStr &nativeName, idList<idStr> &owned,
+							uint64_t &remainingWork, uint64_t &remainingOutput, uint64_t &remainingImageWork,
+							const char *implicitImage = NULL, const bspShader_t *compiledShader = NULL ) {
+	materialSettings_t settings;
+	settings.limits.maximumReferences = remainingWork;
+	const uint64_t	   globalBudget = settings.limits.memoryLimit;
+	if ( assets.MemoryBytes( ) + otherHeld + 262144 >= globalBudget ) {
+		common->Warning( "q3Convert: source archive metadata leaves no material working budget" );
+		return false;
+	}
+	settings.limits.memoryLimit -= size_t( assets.MemoryBytes( ) + otherHeld + 262144 );
+	materialPlan_t		 plan;
+	materialDiagnostic_t diagnostic;
+	const bool planned = implicitImage != NULL ? PlanImplicitMaterial( implicitImage, settings, plan, diagnostic )
+											   : PlanMaterial( source, shader, settings, plan, diagnostic );
+	if ( !planned ) {
+		char operation[ 256 ] = { 0 };
+		source.CopyToken( diagnostic.token, operation, sizeof( operation ) );
+		common->Warning( "q3Convert: material planning failed (%d, line %d, token '%s'); no placeholder generated",
+						 int( diagnostic.error ), diagnostic.line, operation );
+		return false;
+	}
+	if ( plan.sourceFog ) {
+		common->Warning( "q3Convert: source fog requires native volume binding (RGB %g %g %g, opaque depth %g)",
+						 double( plan.fogColor[ 0 ] ), double( plan.fogColor[ 1 ] ), double( plan.fogColor[ 2 ] ),
+						 double( plan.fogDepth ) );
+		return false;
+	}
+	remainingWork -= diagnostic.references;
+	if ( compiledShader != NULL && ( compiledShader->surfaceFlags & raven::SURF_SKY ) != 0 && !plan.sourceSky ) {
+		common->Warning( "q3Convert: compiled sky requires a supported authored skybox definition" );
+		return false;
+	}
+	if ( compiledShader != NULL ) {
+		plan.surface = NativeRavenSurface( compiledShader->surfaceFlags );
+		plan.noMarks = ( plan.surface.flags & SURFACE_NO_MARKS ) != 0;
+	}
+	if ( plan.implicitImage ) {
+		common->Printf( "q3Convert: implicit image material %s (native relighting approximation)\n",
+						plan.stages[ 0 ].image );
+	}
+	if ( plan.sourceSky ) {
+		return ExportSkyMaterial( assets, source, shaderBytes, plan, otherHeld, stem, nativeName, owned, remainingWork,
+								  remainingOutput, remainingImageWork, settings );
+	}
+	const bool	   materialVideo = plan.stages.Num( ) == 1 && plan.stages[ 0 ].video;
+	const uint64_t bookkeeping = uint64_t( MaterialImageCount( plan ) ) * 512 + uint64_t( owned.Num( ) );
+	if ( bookkeeping > remainingWork ) {
+		common->Warning( "q3Convert: material dependency bookkeeping exceeds remaining work budget" );
+		return false;
+	}
+	remainingWork -= bookkeeping;
+	const idStr prefix = idStr( "textures/q3convert/" ) + stem + "/";
+	nativeName		   = prefix + "material";
+	idList<assetReference_t> images;
+	idList<idStr>			 paths;
+	idList<int>				 imageForSlot;
+	const int				 imageCount = MaterialImageCount( plan );
+	imageForSlot.SetNum( imageCount );
+	int slot = 0;
+	for ( int i = 0; i < plan.stages.Num( ); ++i ) {
+		for ( int frame = 0; frame < plan.stages[ i ].frameCount; ++frame ) {
+			assetReference_t image;
+			const char		*dependency = plan.stages[ i ].FrameImage( frame );
+			const bool found = materialVideo ? assets.Find( dependency, image ) : assets.Image( dependency, image );
+			if ( !found ) {
+				common->Warning( "q3Convert: missing %s dependency %s", materialVideo ? "RoQ" : "image", dependency );
+				return false;
+			}
+			int selected = -1;
+			for ( int j = 0; j < images.Num( ); ++j ) {
+				if ( strcmp( images[ j ].name, image.name ) == 0 ) {
+					selected = j;
+					break;
+				}
+			}
+			if ( selected < 0 ) {
+				selected = images.Append( image );
+				if ( image.builtin ) {
+					paths.Append( "_white" );
+				} else if ( materialVideo ) {
+					paths.Append( idStr( "video/q3convert/material/" ) + stem + ".roq" );
+				} else {
+					idStr output = prefix;
+					output += va( "image_%d", selected );
+					output += image.name + strlen( image.name ) - 4;
+					paths.Append( output );
+				}
+			}
+			imageForSlot[ slot++ ] = selected;
+		}
+	}
+	const idStr	  materialPath = idStr( "materials/q3convert/" ) + stem + ".mtr";
+	idList<idStr> outputs;
+	for ( int i = 0; i < images.Num( ); ++i ) {
+		if ( !images[ i ].builtin ) {
+			outputs.Append( paths[ i ] );
+		}
+	}
+	const idStr sourcePath = idStr( "source/q3convert/" ) + stem + ( plan.implicitImage ? ".image" : ".shader" );
+	outputs.Append( sourcePath );
+	outputs.Append( materialPath );
+	for ( int i = 0; i < outputs.Num( ); ++i ) {
+		const idStr pending = outputs[ i ] + ".pending";
+		if ( fileSystem->ReadFile( outputs[ i ], NULL ) >= 0 || fileSystem->ReadFile( pending, NULL ) >= 0 ) {
+			common->Warning( "q3Convert: material output set already exists: %s", outputs[ i ].c_str( ) );
+			return false;
+		}
+	}
+	// Account for all held parser/planner state before reading a dependency buffer.
+	const uint64_t held =
+		assets.MemoryBytes( ) + otherHeld + source.MemoryBytes( ) + uint64_t( shaderBytes.NumAllocated( ) ) +
+		uint64_t( plan.stages.NumAllocated( ) ) * sizeof( materialStage_t ) + 262144 +
+		uint64_t( owned.Num( ) + outputs.Num( ) + 16 ) * sizeof( idStr ) + uint64_t( outputs.Num( ) ) * 512;
+	if ( held >= globalBudget ) {
+		common->Warning( "q3Convert: material state exceeds the working-memory budget" );
+		return false;
+	}
+	const uint64_t imageLimit = globalBudget - held < 64u * 1024u * 1024u ? globalBudget - held : 64u * 1024u * 1024u;
+	bool		   success	  = true;
+	int			   created	  = 0;
+	int			   promoted	  = 0;
+	idList<unsigned char> bytes;
+	for ( int i = 0; i < images.Num( ) && success; ++i ) {
+		if ( images[ i ].builtin ) {
+			continue;
+		}
+		const uint64_t dependencyLimit = materialVideo && MAX_ROQ_BYTES < imageLimit ? MAX_ROQ_BYTES : imageLimit;
+		const uint64_t readLimit	   = remainingOutput < dependencyLimit ? remainingOutput : dependencyLimit;
+		if ( !assets.Read( images[ i ], bytes, readLimit ) ) {
+			success = false;
+			break;
+		}
+		if ( assets.Diagnostic( ).references > remainingWork ) {
+			success = false;
+			break;
+		}
+		remainingWork -= assets.Diagnostic( ).references;
+		if ( materialVideo ) {
+			roqInfo_t info;
+			if ( !InspectRoq( bytes, info, remainingWork ) || info.audioChunks != 0 || info.width > 512 ||
+				 info.height > 512 ) {
+				common->Warning( "q3Convert: unsupported material RoQ '%s' at byte %d", images[ i ].name, info.offset );
+				success = false;
+				break;
+			}
+		}
+		const idStr pending = paths[ i ] + ".pending";
+		idFileLocal file( fileSystem->OpenFileWrite( pending ) );
+		if ( static_cast<idFile *>( file ) == NULL ) {
+			success = false;
+			break;
+		}
+		++created;
+		success = file->Write( bytes.Ptr( ), bytes.Num( ) ) == bytes.Num( ) && file->Sync( );
+		remainingOutput -= uint64_t( bytes.Num( ) );
+	}
+	bytes.Clear( );
+	if ( success ) {
+		const idStr pending = sourcePath + ".pending";
+		idFileLocal file( fileSystem->OpenFileWrite( pending ) );
+		if ( static_cast<idFile *>( file ) == NULL ) {
+			success = false;
+		} else {
+			++created;
+			const shaderRecord_t *record = source.Shader( shader );
+			const void			 *descriptor = plan.implicitImage
+												   ? static_cast<const void *>( plan.stages[ 0 ].image )
+												   : static_cast<const void *>( shaderBytes.Ptr( ) + record->offset );
+			const int descriptorBytes = plan.implicitImage ? int( strlen( plan.stages[ 0 ].image ) ) : record->length;
+			success					  = uint64_t( descriptorBytes ) <= remainingOutput &&
+										file->Write( descriptor, descriptorBytes ) == descriptorBytes && file->Sync( );
+			if ( success ) {
+				remainingOutput -= uint64_t( descriptorBytes );
+			}
+		}
+	}
+	if ( success ) {
+		const idStr pending = materialPath + ".pending";
+		idFileLocal file( fileSystem->OpenFileWrite( pending ) );
+		if ( static_cast<idFile *>( file ) == NULL ) {
+			success = false;
+		} else {
+			++created;
+			idList<const char *> resolved;
+			resolved.SetNum( imageCount );
+			for ( int i = 0; i < imageCount; ++i ) {
+				resolved[ i ] = paths[ imageForSlot[ i ] ].c_str( );
+			}
+			settings.limits.maximumReferences = remainingWork;
+			if ( remainingOutput < settings.outputLimit ) {
+				settings.outputLimit = remainingOutput;
+			}
+			success = WriteMaterial( source, plan, nativeName, resolved.Ptr( ), resolved.Num( ),
+									 *static_cast<idFile *>( file ), settings, diagnostic ) &&
+					  file->Sync( );
+			remainingWork -= diagnostic.references;
+			remainingOutput -= diagnostic.bytesWritten;
+		}
+	}
+	for ( int i = 0; i < outputs.Num( ) && success; ++i ) {
+		success = fileSystem->PromoteFile( outputs[ i ] + ".pending", outputs[ i ] );
+		if ( success ) {
+			++promoted;
+		}
+	}
+	if ( !success ) {
+		for ( int i = 0; i < created; ++i ) {
+			fileSystem->RemoveFileChecked( outputs[ i ] + ".pending" );
+		}
+		for ( int i = 0; i < promoted; ++i ) {
+			fileSystem->RemoveFileChecked( outputs[ i ] );
+		}
+		common->Warning( "q3Convert: material output failed; incomplete owned outputs removed" );
+		return false;
+	}
+	const idMaterial *native =
+		DeclManager_RegisterFile( materialPath, DECL_MATERIAL ) ? declManager->FindMaterial( nativeName, false ) : NULL;
+	const surfTypes_t  surfaceTypes[ SURFACE_TYPE_COUNT ] = { SURFTYPE_NONE,  SURFTYPE_WOOD,   SURFTYPE_METAL,
+															  SURFTYPE_STONE, SURFTYPE_GLASS,  SURFTYPE_LIQUID,
+															  SURFTYPE_FLESH, SURFTYPE_PLASTIC };
+	materialCoverage_t expectedCoverage = plan.translucent ? MC_TRANSLUCENT : MC_OPAQUE;
+	for ( int i = 0; i < plan.stages.Num( ); ++i ) {
+		if ( plan.stages[ i ].alphaTest != MATERIAL_ALPHA_NONE ) {
+			expectedCoverage = MC_PERFORATED;
+		}
+	}
+	if ( native == NULL || native->TestMaterialFlag( MF_DEFAULTED ) || native->Coverage( ) != expectedCoverage ||
+		 native->GetSurfaceType( ) != surfaceTypes[ plan.surface.type ] ||
+		 ( materialVideo && native->CinematicLength( ) <= 0 ) ||
+		 idStr::Icmp( native->GetFileName( ), materialPath ) != 0 ) {
+		for ( int i = 0; i < outputs.Num( ); ++i ) {
+			fileSystem->RemoveFileChecked( outputs[ i ] );
+		}
+		common->Warning( "q3Convert: native material parse/coverage check failed; owned output set removed" );
+		return false;
+	}
+	common->Printf(
+		"q3Convert: native material parse verified (coverage %d, %d native stages, surface type %d, flags 0x%x)\n",
+		int( native->Coverage( ) ), native->GetNumStages( ), int( native->GetSurfaceType( ) ),
+		native->GetSurfaceFlags( ) );
+	common->Printf( "q3Convert: generated native material %s (%d source stages, %d frame passes, %d unique image "
+					"references, %d removed lightmap stages, "
+					"%d retained lighting records, %d approximations)\n",
+					nativeName.c_str( ), plan.stages.Num( ), imageCount, images.Num( ), plan.excludedLightmapStages,
+					plan.retainedLightingLines, plan.approximations );
+	if ( plan.replacedEnvironmentStages != 0 || plan.enabledDetailStages != 0 ) {
+		common->Printf(
+			"q3Convert: %d environment stages replaced by one native specular profile; %d detail stages enabled\n",
+			plan.replacedEnvironmentStages, plan.enabledDetailStages );
+	}
+	owned.Resize( owned.Num( ) + outputs.Num( ) );
+	for ( int i = 0; i < outputs.Num( ); ++i ) {
+		owned.Append( outputs[ i ] );
+	}
+	return true;
+}
+
+static void ConvertMaterial( const idCmdArgs &args ) {
+	if ( !idGameDirPolicy::IsPortableSegment( args.Argv( 5 ) ) ) {
+		common->Warning( "q3Convert: material output stem must be one portable filename segment" );
+		return;
+	}
+	assetSet_t assets;
+	if ( !OpenSources( args.Argv( 2 ), assets ) ) {
+		return;
+	}
+	assetReference_t			 shaderReference;
+	idList<unsigned char>		 explicitBytes;
+	shaderView_t				 explicitSource;
+	shaderLibrary_t				 library;
+	const shaderView_t			*selectedSource = &explicitSource;
+	const idList<unsigned char> *selectedBytes	= &explicitBytes;
+	int							 shader			= -1;
+	uint64_t					 libraryExtra	= 0;
+	const char					*implicitImage	= NULL;
+	if ( strcmp( args.Argv( 3 ), "-" ) == 0 ) {
+		if ( !library.Open( assets ) ) {
+			common->Warning( "q3Convert: shader library failed (%d, source %s, line %d)",
+							 int( library.Diagnostic( ).error ), library.Diagnostic( ).source.name,
+							 library.Diagnostic( ).shader.line );
+			return;
+		}
+		const libraryDefinition_t *definition = library.Definition( library.Find( args.Argv( 4 ) ) );
+		if ( definition == NULL ) {
+			implicitImage = args.Argv( 4 );
+			libraryExtra  = library.MemoryBytes( );
+		} else {
+			const libraryFile_t *file = library.File( definition->file );
+			selectedSource			  = &file->view;
+			selectedBytes			  = &file->bytes;
+			shader					  = definition->shader;
+			libraryExtra = library.MemoryBytes( ) - file->view.MemoryBytes( ) - uint64_t( file->bytes.NumAllocated( ) );
+			common->Printf( "q3Convert: library selected %s definition %d (%d duplicate records in library)\n",
+							file->source.name, shader, library.DuplicateCount( ) );
+		}
+	} else {
+		if ( !assets.Find( args.Argv( 3 ), shaderReference ) ||
+			 !assets.Read( shaderReference, explicitBytes, 16u * 1024u * 1024u ) ) {
+			common->Warning( "q3Convert: shader source member is missing or unreadable" );
+			return;
+		}
+		shaderSettings_t shaderSettings;
+		shaderSettings.limits.memoryLimit -= size_t( assets.MemoryBytes( ) );
+		if ( !explicitSource.Open( explicitBytes.Ptr( ), explicitBytes.Num( ), shaderSettings ) ) {
+			common->Warning( "q3Convert: invalid source shader text (line %d)", explicitSource.Diagnostic( ).line );
+			return;
+		}
+		shader = explicitSource.FindShader( args.Argv( 4 ) );
+		if ( shader < 0 || explicitSource.FindShader( args.Argv( 4 ), shader ) >= 0 ) {
+			common->Warning( "q3Convert: selected shader is missing or duplicated in the selected source file" );
+			return;
+		}
+	}
+	const shaderView_t			&source		 = *selectedSource;
+	const idList<unsigned char> &shaderBytes = *selectedBytes;
+	idStr						 nativeName;
+	idList<idStr>				 owned;
+	uint64_t					 remainingWork = materialSettings_t( ).limits.maximumReferences;
+	remainingWork -= library.IsValid( ) ? library.Diagnostic( ).references : source.Diagnostic( ).references;
+	uint64_t remainingOutput = 512u * 1024u * 1024u;
+	uint64_t remainingImageWork = 512u * 1024u * 1024u;
+	ExportMaterial( assets, source, shaderBytes, shader, libraryExtra, args.Argv( 5 ), nativeName, owned, remainingWork,
+					remainingOutput, remainingImageWork, implicitImage );
+}
+
+static void ShaderInfo( const idCmdArgs &args ) {
+	idFileLocal file( fileSystem->OpenExplicitFileRead( args.Argv( 2 ) ) );
+	if ( static_cast<idFile *>( file ) == NULL ) {
+		common->Warning( "q3Convert: cannot open shader source '%s'", args.Argv( 2 ) );
+		return;
+	}
+	shaderSettings_t settings;
+	const int		 length = file->Length( );
+	if ( length < 0 || length > settings.maximumInputBytes ) {
+		common->Warning( "q3Convert: shader input exceeds its file budget" );
+		return;
+	}
+	idList<unsigned char> bytes;
+	bytes.SetNum( length );
+	if ( file->Read( bytes.Ptr( ), length ) != length ) {
+		common->Warning( "q3Convert: incomplete shader source read" );
+		return;
+	}
+	shaderView_t source;
+	if ( !source.Open( bytes.Ptr( ), bytes.Num( ), settings ) ) {
+		common->Warning( "q3Convert: shader decode failed (%d, byte %d, line %d)", int( source.Diagnostic( ).error ),
+						 source.Diagnostic( ).offset, source.Diagnostic( ).line );
+		return;
+	}
+	int surfaceLights = 0;
+	int suns		  = 0;
+	int otherLighting = 0;
+	for ( int i = 0; i < source.DirectiveCount( ); ++i ) {
+		const shaderLightingKind_t kind = source.LightingKind( i );
+		if ( kind == SHADER_LIGHT_SURFACE ) {
+			++surfaceLights;
+		} else if ( kind == SHADER_LIGHT_SUN || kind == SHADER_LIGHT_SUN_EXT ) {
+			++suns;
+		} else if ( kind != SHADER_LIGHT_NONE ) {
+			++otherLighting;
+		}
+	}
+	common->Printf( "q3Convert: shader source decoded: %d definitions, %d stages, %d directive lines, %d tokens\n",
+					source.Count( ), source.StageCount( ), source.DirectiveCount( ), source.TokenCount( ) );
+	common->Printf(
+		"q3Convert: retained %d surface-light, %d sun and %d other lighting metadata lines; native materials "
+		"and light entities are not generated by shader-info.\n",
+		surfaceLights, suns, otherLighting );
+}
+
+static void ExtractArchive( const idCmdArgs &args ) {
+	const idStr output	= idStr( "source/q3convert/" ) + args.Argv( 4 ) + ".bin";
+	const idStr pending = output + ".pending";
+	if ( fileSystem->ReadFile( output, NULL ) >= 0 || fileSystem->ReadFile( pending, NULL ) >= 0 ) {
+		common->Warning( "q3Convert: archive destination already exists: %s", output.c_str( ) );
+		return;
+	}
+	idFileLocal source( fileSystem->OpenExplicitFileRead( args.Argv( 2 ) ) );
+	if ( static_cast<idFile *>( source ) == NULL ) {
+		common->Warning( "q3Convert: cannot open source PK3 '%s'", args.Argv( 2 ) );
+		return;
+	}
+	archiveView_t archive;
+	if ( !archive.Open( args.Argv( 2 ), source->Length( ) ) ) {
+		common->Warning( "q3Convert: PK3 indexing failed (%d, entry %d)", int( archive.Diagnostic( ).error ),
+						 archive.Diagnostic( ).ordinal );
+		return;
+	}
+	const int			  selected = archive.Find( args.Argv( 3 ) );
+	idList<unsigned char> bytes;
+	if ( !archive.Read( selected, bytes ) ) {
+		common->Warning( "q3Convert: PK3 member read failed (%d, entry %d)", int( archive.Diagnostic( ).error ),
+						 archive.Diagnostic( ).ordinal );
+		return;
+	}
+	bool success = false;
+	{
+		idFileLocal file( fileSystem->OpenFileWrite( pending ) );
+		if ( static_cast<idFile *>( file ) == NULL ) {
+			common->Warning( "q3Convert: cannot create pending archive output" );
+			return;
+		}
+		success = file->Write( bytes.Ptr( ), bytes.Num( ) ) == bytes.Num( ) && file->Sync( );
+	}
+	if ( !success || !fileSystem->PromoteFile( pending, output ) ) {
+		fileSystem->RemoveFileChecked( pending );
+		common->Warning( "q3Convert: archive member write failed" );
+		return;
+	}
+	unsigned char digest[ 32 ];
+	idCrypto::SHA256( bytes.Ptr( ), size_t( bytes.Num( ) ), digest );
+	char		hash[ 65 ];
+	const char *hex = "0123456789abcdef";
+	for ( int i = 0; i < 32; ++i ) {
+		hash[ i * 2 ]	  = hex[ digest[ i ] >> 4 ];
+		hash[ i * 2 + 1 ] = hex[ digest[ i ] & 15 ];
+	}
+	hash[ 64 ] = '\0';
+	common->Printf( "q3Convert: extracted %s to %s (%d bytes, SHA-256 %s; %d indexed files, %d duplicate overrides)\n",
+					archive.Entry( selected )->name, output.c_str( ), bytes.Num( ), hash, archive.Count( ),
+					archive.DuplicateCount( ) );
+}
+
+static bool ModelIndex( const char *text, int count, int &value ) {
+	value = 0;
+	if ( text == NULL || text[ 0 ] == '\0' ) {
+		return false;
+	}
+	for ( int i = 0; text[ i ] != '\0'; ++i ) {
+		const int digit = text[ i ] - '0';
+		if ( digit < 0 || digit > 9 || value > ( 0x7fffffff - digit ) / 10 ) {
+			return false;
+		}
+		value = value * 10 + digit;
+	}
+	return value < count;
+}
+
+static bool IsPlayerStart( const entityView_t &entities, int index ) {
+	const entityString_t *classname = entities.Find( index, "classname" );
+	return classname != NULL && ( entities.Equal( *classname, "info_player_start" ) ||
+								  entities.Equal( *classname, "info_player_deathmatch" ) );
+}
+
+static bool PrepareStarts( const bspView_t &bsp, int modelIndex, const entityView_t &entities,
+						   idList<mapStart_t> &starts, geometrySettings_t &geometry ) {
+	int count = 0;
+	if ( modelIndex == 0 ) {
+		for ( int i = 0; i < entities.Count( ); ++i ) {
+			if ( IsPlayerStart( entities, i ) ) {
+				++count;
+			}
+		}
+	}
+	const uint64_t held = entities.MemoryBytes( ) + uint64_t( count + 16 ) * sizeof( mapStart_t ) + 4096;
+	if ( held + uint64_t( bsp.FileBytes( ) ) + 65536 > geometry.limits.memoryLimit ) {
+		common->Warning( "q3Convert: source entity/start metadata exceeds the working-memory budget" );
+		return false;
+	}
+	starts.SetNum( count );
+	int next = 0;
+	for ( int i = 0; i < entities.Count( ) && next < count; ++i ) {
+		if ( !IsPlayerStart( entities, i ) ) {
+			continue;
+		}
+		mapStart_t &start  = starts[ next++ ];
+		start			   = mapStart_t( );
+		start.sourceEntity = i;
+		float angles[ 3 ]  = { 0, 0, 0 };
+		bool  found;
+		if ( !entities.Vector( i, "origin", start.origin, found ) || !entities.Vector( i, "angles", angles, found ) ||
+			 ( !found && !entities.Scalar( i, "angle", angles[ 1 ], found ) ) ) {
+			common->Warning( "q3Convert: invalid player-start pose at source entity %d", i );
+			return false;
+		}
+		const idMat3 axis = idAngles( angles[ 0 ], angles[ 1 ], angles[ 2 ] ).ToMat3( );
+		memcpy( start.rotation, axis.ToFloatPtr( ), sizeof( start.rotation ) );
+	}
+	geometry.limits.memoryLimit -= size_t( held );
+	geometry.limits.maximumReferences -= entities.Diagnostic( ).references;
+	return true;
+}
+
+static const uint64_t RUNNER_SCRATCH_BYTES = 20u * 1024u * 1024u;
+static const int	  RUNNER_LIMIT		   = 1024;
+static const int	  RUNNER_SCRIPT_LIMIT  = 2 * 1024 * 1024;
+
+struct campaignRunners_t {
+	idList<mapScriptRunner_t> entries;
+	idFile_Memory			  script;
+};
+
+static bool RunnerText( const entityView_t &entities, int index, const char *key, char *out, int capacity ) {
+	out[ 0 ]					= '\0';
+	const entityString_t *value = entities.Find( index, key );
+	if ( value != NULL && !entities.CopyString( *value, out, capacity ) ) {
+		return false;
+	}
+	for ( const char *at = out; *at != '\0'; ++at ) {
+		if ( *at < 32 || *at > 126 || *at == '"' || *at == '\\' ) {
+			return false;
+		}
+	}
+	return true;
+}
+
+static bool CanonicalIcarusPath( const char *value, idStr &path ) {
+	char normalized[ 512 ];
+	if ( !archiveView_t::Normalize( value, normalized ) ) {
+		return false;
+	}
+	path			 = idStr::Cmpn( normalized, "scripts/", 8 ) == 0 ? normalized : idStr( "scripts/" ) + normalized;
+	const int length = path.Length( );
+	if ( length < 4 || idStr::Cmp( path.c_str( ) + length - 4, ".ibi" ) != 0 ) {
+		path += ".ibi";
+	}
+	return path.Length( ) < int( sizeof( normalized ) );
+}
+
+static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, uint64_t available, uint64_t &work,
+									campaignRunners_t &runners ) {
+	entitySettings_t settings;
+	settings.limits.memoryLimit		  = size_t( available );
+	settings.limits.maximumReferences = work;
+	entityView_t entities;
+	if ( !entities.Open( bsp, settings ) ) {
+		return false;
+	}
+	work -= entities.Diagnostic( ).references;
+	idList<unsigned char> bytes;
+	idFile_Memory		  translated;
+	int					  deferred	 = 0;
+	int					  candidates = 0;
+	int					  relayCount	 = 0;
+	int					  deferredRelays = 0;
+	for ( int index = 0; index < entities.Count( ); ++index ) {
+		const uint64_t lookup = uint64_t( entities.Entity( index )->pairCount ) * 10 + 1;
+		if ( lookup > work ) {
+			return false;
+		}
+		work -= lookup;
+		const entityString_t *classname = entities.Find( index, "classname" );
+		const bool			  relay		= classname != NULL && entities.Equal( *classname, "target_relay" );
+		if ( !relay && ( classname == NULL || !entities.Equal( *classname, "target_scriptrunner" ) ) ) {
+			continue;
+		}
+		if ( ++candidates > RUNNER_LIMIT ) {
+			return false;
+		}
+		mapScriptRunner_t runner = { };
+		runner.sourceEntity		 = index;
+		float count				 = 1;
+		float flags				 = 0;
+		bool  found;
+		char  callback[ 512 ];
+		if ( !RunnerText( entities, index, "targetname", runner.targetName, sizeof( runner.targetName ) ) ||
+			 !RunnerText( entities, index, "script_targetname", runner.scriptTargetName,
+						  sizeof( runner.scriptTargetName ) ) ||
+			 !RunnerText( entities, index, "usescript", callback, sizeof( callback ) ) ||
+			 !entities.Vector( index, "origin", runner.origin, found ) ||
+			 !entities.Scalar( index, "count", count, found ) ||
+			 !entities.Scalar( index, "spawnflags", flags, found ) ||
+			 !entities.Scalar( index, "delay", runner.delay, found ) ||
+			 !entities.Scalar( index, "wait", runner.wait, found ) || count < -1 || count > 65536 || flags < 0 ||
+			 flags > 65535 || count != float( int( count ) ) || flags != float( int( flags ) ) || runner.delay < 0 ||
+			 runner.delay > 600 || runner.wait < ( relay ? -600 : 0 ) || runner.wait > 600 ) {
+			common->Warning( "q3Convert: deferred %s entity %d with invalid source fields", relay ? "relay" : "runner",
+							 index );
+			if ( relay ) {
+				++deferredRelays;
+			} else {
+				++deferred;
+			}
+			continue;
+		}
+		runner.inactive = ( int( flags ) & 128 ) != 0;
+		if ( relay ) {
+			if ( ( int( flags ) & ~128 ) != 0 || callback[ 0 ] != '\0' ||
+				 !RunnerText( entities, index, "target", runner.relayTarget, sizeof( runner.relayTarget ) ) ||
+				 runner.relayTarget[ 0 ] == '\0' ) {
+				common->Warning( "q3Convert: deferred relay entity %d (unsupported flags, callback or missing target)",
+								 index );
+				++deferredRelays;
+				continue;
+			}
+			runners.entries.Append( runner );
+			++relayCount;
+			continue;
+		}
+		idStr			 path;
+		assetReference_t reference;
+		if ( ( int( flags ) & ~( 1 | 128 ) ) != 0 || !CanonicalIcarusPath( callback, path ) ||
+			 !assets.Find( path, reference ) || !assets.Read( reference, bytes, 1024u * 1024u ) ) {
+			common->Warning( "q3Convert: deferred runner entity %d (unsupported flags or unavailable callback '%s')",
+							 index, callback );
+			++deferred;
+			continue;
+		}
+		const uint64_t scriptWork = uint64_t( bytes.Num( ) ) * 3 + assets.Diagnostic( ).references;
+		if ( scriptWork > work ) {
+			return false;
+		}
+		work -= scriptWork;
+		icarusView_t script;
+		if ( !script.Open( bytes.Ptr( ), bytes.Num( ) ) || script.Count( ) > 2048 ) {
+			common->Warning( "q3Convert: deferred runner entity %d (invalid or oversized callback '%s')", index,
+							 path.c_str( ) );
+			++deferred;
+			continue;
+		}
+		translated.Clear( false );
+		char stem[ 32 ];
+		idStr::snPrintf( stem, sizeof( stem ), "runner_%d", index );
+		icarusTranslation_t result;
+		if ( !WriteIcarusScript( script, stem, translated, result ) ) {
+			common->Warning( "q3Convert: deferred runner entity %d callback '%s' (opcode %u at byte %d)", index,
+							 path.c_str( ), result.opcode, result.offset );
+			++deferred;
+			continue;
+		}
+		const int length = translated.Length( );
+		if ( length > RUNNER_SCRIPT_LIMIT - runners.script.Length( ) ||
+			 runners.script.Write( translated.GetDataPtr( ), length ) != length ) {
+			return false;
+		}
+		runner.count		  = int( count );
+		runner.runOnActivator = ( int( flags ) & 1 ) != 0;
+		runners.entries.Append( runner );
+	}
+	common->Printf( "q3Convert: prepared %d native JK2 script runners, %d deferred\n",
+					runners.entries.Num( ) - relayCount, deferred );
+	common->Printf( "q3Convert: prepared %d native JK2 point relays, %d deferred\n", relayCount, deferredRelays );
+	return true;
+}
+
+static bool ExportMap( const bspView_t &bsp, const unsigned char *sourceBytes, int modelIndex, const char *stem,
+					   bool withModel, const char *const *materials = NULL, int materialCount = 0,
+					   uint64_t extraHeld = 0, uint64_t remainingWork = 64u * 1024u * 1024u,
+					   uint64_t remainingOutput = 512u * 1024u * 1024u, const mapFog_t *fogs = NULL, int fogCount = 0,
+					   const sunLight_t *suns = NULL, int sunCount = 0, const lightRaySettings_t *pointTrim = NULL,
+					   const lightRaySettings_t *spotTrim = NULL, const mapSurfaceLight_t *surfaceLights = NULL,
+					   int surfaceLightCount = 0, bool groupPoints = false, campaignRunners_t *campaign = NULL,
+					   const procAreaView_t *projectorAreas = NULL, uint32_t projectorMapCRC = 0,
+					   bool inlineWorld = false, const worldTriangleTrace_t *worldTriangles = NULL, bool bakeOnlyPoints = false ) {
+	entitySettings_t entitySettings;
+	entitySettings.limits.maximumReferences = remainingWork;
+	if ( extraHeld >= entitySettings.limits.memoryLimit ) {
+		common->Warning( "q3Convert: scene dependencies exhaust working memory" );
+		return false;
+	}
+	entitySettings.limits.memoryLimit -= size_t( extraHeld );
+	entityView_t entities;
+	if ( !entities.Open( bsp, entitySettings ) ) {
+		common->Warning( "q3Convert: source entity decode failed (%d, entity %d, byte %d)",
+						 int( entities.Diagnostic( ).error ), entities.Diagnostic( ).entity,
+						 entities.Diagnostic( ).offset );
+		return false;
+	}
+	mapSettings_t	   settings;
+	idList<mapStart_t> starts;
+	settings.geometry.limits.memoryLimit -= size_t( extraHeld );
+	settings.geometry.limits.maximumReferences = remainingWork;
+	if ( !PrepareStarts( bsp, modelIndex, entities, starts, settings.geometry ) ) {
+		return false;
+	}
+	retainedLightSet_t lights;
+	ambientLight_t	   ambient;
+	if ( materials != NULL && modelIndex == 0 ) {
+		bspModel_t world;
+		if ( !bsp.ReadModel( 0, world ) || !DecodeAmbientLight( entities, world, ambient ) ) {
+			common->Warning( "q3Convert: invalid worldspawn ambient lighting or world bounds" );
+			return false;
+		}
+		settings.ambient = &ambient;
+		lightSettings_t lightSettings;
+		lightSettings.limits				   = entitySettings.limits;
+		lightSettings.limits.maximumReferences = settings.geometry.limits.maximumReferences;
+		const uint64_t sourceHeld =
+			uint64_t( bsp.FileBytes( ) ) + uint64_t( starts.NumAllocated( ) ) * sizeof( mapStart_t );
+		if ( !lights.Open( entities, sourceHeld, lightSettings ) ) {
+			common->Warning( "q3Convert: retained light export failed (%d, entity %d)",
+							 int( lights.Diagnostic( ).error ), lights.Diagnostic( ).sourceEntity );
+			return false;
+		}
+		const uint64_t lightStorage = uint64_t( lights.Count( ) + 16 ) * sizeof( retainedLight_t );
+		if ( lightStorage >= settings.geometry.limits.memoryLimit ) {
+			common->Warning( "q3Convert: retained lights exhaust scene working memory" );
+			return false;
+		}
+		settings.geometry.limits.memoryLimit -= size_t( lightStorage );
+		settings.geometry.limits.maximumReferences -= lights.Diagnostic( ).references;
+		settings.retainedLights = &lights;
+		settings.pointTrim		= pointTrim;
+		settings.spotTrim		= spotTrim;
+		settings.projectorAreas = projectorAreas;
+		settings.worldTriangles = worldTriangles;
+		settings.inlineWorld	= inlineWorld;
+	}
+	settings.entities	= &entities;
+	settings.surfaceSource = &bsp;
+	settings.starts		= starts.Ptr( );
+	settings.startCount = starts.Num( );
+	settings.fogs		   = fogs;
+	settings.fogCount	   = fogCount;
+	settings.surfaceLights	   = surfaceLights;
+	settings.surfaceLightCount = surfaceLightCount;
+	settings.bakeOnlyPoints = bakeOnlyPoints;
+	settings.groupPoints	   = groupPoints;
+	settings.suns			 = suns;
+	settings.sunCount		 = sunCount;
+	settings.structuralCells = materials != NULL;
+	unsigned char digest[ 32 ];
+	idCrypto::SHA256( sourceBytes, size_t( bsp.FileBytes( ) ), digest );
+	char		sourceHash[ 65 ];
+	const char *hex = "0123456789abcdef";
+	for ( int i = 0; i < 32; ++i ) {
+		sourceHash[ i * 2 ]		= hex[ digest[ i ] >> 4 ];
+		sourceHash[ i * 2 + 1 ] = hex[ digest[ i ] & 15 ];
+	}
+	sourceHash[ 64 ]		 = '\0';
+	settings.sourceBspSha256 = sourceHash;
+	const idStr base = idStr( "q3convert/" ) + stem;
+	idStr		outputs[ 5 ];
+	outputs[ 0 ] = idStr( "materials/" ) + base + ".mtr";
+	outputs[ 1 ] = idStr( "maps/" ) + base + ".map";
+	outputs[ 2 ] = idStr( "maps/" ) + base + ".entities.json";
+	outputs[ 3 ] = idStr( "models/" ) + base + ".lwo";
+	outputs[ 4 ] = idStr( "maps/" ) + base + ".script";
+	if ( campaign != NULL ) {
+		settings.jk2Campaign	   = true;
+		settings.scriptRunners	   = campaign->entries.Ptr( );
+		settings.scriptRunnerCount = campaign->entries.Num( );
+	}
+	idStr	  pending[ 5 ];
+	const int count = campaign != NULL && campaign->script.Length( ) > 0 ? 5 : ( withModel ? 4 : 3 );
+	for ( int i = 0; i < count; ++i ) {
+		pending[ i ] = i == 1 && projectorAreas != NULL ? idStr( "maps/" ) + base + "_area_pending.map"
+														: outputs[ i ] + ".pending";
+		if ( fileSystem->ReadFile( outputs[ i ], NULL ) >= 0 || fileSystem->ReadFile( pending[ i ], NULL ) >= 0 ) {
+			common->Warning( "q3Convert: output set already exists: %s", outputs[ i ].c_str( ) );
+			return false;
+		}
+	}
+	const idStr	  prefix	= idStr( "textures/" ) + base + "/collision";
+	settings.materialPrefix = prefix.c_str( );
+	const idStr surfaceLightPrefix = idStr( "lights/jkx/" ) + stem;
+	settings.surfaceLightPrefix	   = surfaceLightPrefix.c_str( );
+	settings.renderModel	= withModel ? outputs[ 3 ].c_str( ) : NULL;
+	mapReport_t materialReport;
+	mapReport_t mapReport;
+	mapReport_t entityReport;
+	idList<bool> sprites;
+	if ( withModel && materials != NULL ) {
+		sprites.SetNum( materialCount );
+		for ( int i = 0; i < materialCount; ++i ) {
+			const idMaterial *material =
+				materials[ i ] != NULL ? declManager->FindMaterial( materials[ i ], false ) : NULL;
+			sprites[ i ] = material != NULL && material->Deform( ) == DFRM_SPRITE;
+		}
+	}
+	lwoReport_t modelReport;
+	bool		success = true;
+	int			created = 0;
+	for ( int i = 0; i < count && success; ++i ) {
+		idFileLocal file( fileSystem->OpenFileWrite( pending[ i ] ) );
+		if ( static_cast<idFile *>( file ) == NULL ) {
+			common->Warning( "q3Convert: cannot open pending output %s", pending[ i ].c_str( ) );
+			success = false;
+			break;
+		}
+		++created;
+		settings.outputLimit = remainingOutput;
+		if ( i == 0 ) {
+			success = WriteCollisionMaterials( *static_cast<idFile *>( file ), settings, materialReport );
+			settings.geometry.limits.maximumReferences -= materialReport.references;
+		} else if ( i == 1 ) {
+			success = WriteCollisionMap( bsp, modelIndex, *static_cast<idFile *>( file ), settings, mapReport );
+			settings.geometry.limits.maximumReferences -= mapReport.references;
+		} else if ( i == 2 ) {
+			success = WriteEntityProvenance( *static_cast<idFile *>( file ), settings, entityReport );
+			settings.geometry.limits.maximumReferences -= entityReport.references;
+		} else if ( i == 4 ) {
+			const int length = campaign->script.Length( );
+			success			 = uint64_t( length ) <= remainingOutput &&
+							   file->Write( campaign->script.GetDataPtr( ), length ) == length;
+		} else {
+			lwoSettings_t modelSettings;
+			modelSettings.geometry = settings.geometry;
+			modelSettings.materialNames		= materials;
+			modelSettings.materialNameCount = materialCount;
+			modelSettings.spriteMaterials	= sprites.Ptr( );
+			modelSettings.omitFogBoundaries = materials != NULL;
+			modelSettings.outputLimit		= remainingOutput;
+			success = WriteLwoModel( bsp, modelIndex, *static_cast<idFile *>( file ), modelSettings, modelReport );
+		}
+		if ( success ) {
+			remainingOutput -= i == 0	? materialReport.bytesWritten
+							   : i == 1 ? mapReport.bytesWritten
+							   : i == 2 ? entityReport.bytesWritten
+							   : i == 3 ? modelReport.bytesWritten
+										: uint64_t( campaign->script.Length( ) );
+			success = file->Sync( );
+		}
+	}
+	if ( success && projectorAreas != NULL ) {
+		idMapFile generated;
+		if ( !generated.Parse( pending[ 1 ], true, false, false ) ) {
+			common->Warning( "q3Convert: cannot parse pending native map for area verification: %s",
+							 pending[ 1 ].c_str( ) );
+			success = false;
+		} else if ( generated.GetGeometryCRC( ) != projectorMapCRC ) {
+			common->Warning( "q3Convert: generated map geometry does not match the native PROC (%u versus %u)",
+							 generated.GetGeometryCRC( ), projectorMapCRC );
+			success = false;
+		}
+	}
+	int promoted = 0;
+	for ( int i = 0; i < count && success; ++i ) {
+		success = fileSystem->PromoteFile( pending[ i ], outputs[ i ] );
+		if ( success ) {
+			++promoted;
+		}
+	}
+	if ( success ) {
+		success = DeclManager_RegisterFile( outputs[ 0 ], DECL_MATERIAL );
+		if ( !success ) {
+			common->Warning( "q3Convert: generated map material file could not be registered" );
+		}
+	}
+	if ( !success ) {
+		for ( int i = 0; i < created; ++i ) {
+			fileSystem->RemoveFileChecked( pending[ i ] );
+		}
+		for ( int i = 0; i < promoted; ++i ) {
+			fileSystem->RemoveFileChecked( outputs[ i ] );
+		}
+		if ( modelReport.error == LWO_BAD_SPRITE ) {
+			common->Warning( "q3Convert: source surface %d is not a supported billboard quad",
+							 modelReport.geometry.sourceIndex );
+		}
+		common->Warning(
+			"q3Convert: native map export failed (materials %d, map %d, geometry %d, entities %d, model %d)",
+			int( materialReport.error ), int( mapReport.error ), int( mapReport.geometry.error ),
+			int( entityReport.error ), int( modelReport.error ) );
+		if ( mapReport.failedLightEntity >= 0 ) {
+			common->Warning( "q3Convert: light trim trace failed at source light %d (sample/work limit, cancellation "
+							 "or invalid BSP)",
+							 mapReport.failedLightEntity );
+		}
+		return false;
+	}
+	if ( pointTrim != NULL ) {
+		common->Printf( "q3Convert: trimmed %d point lights with %llu world-brush rays\n", mapReport.trimmedPointLights,
+						static_cast<unsigned long long>( mapReport.pointRays ) );
+	}
+	if ( groupPoints ) {
+		common->Printf( "q3Convert: assigned %d overlapping authored lights to the subgroup\n",
+						mapReport.groupedAuthoredLights );
+	}
+	if ( spotTrim != NULL ) {
+		common->Printf( "q3Convert: trimmed %d spotlights (%d tilted caps) with %llu world-brush rays\n",
+						mapReport.trimmedSpotlights, mapReport.tiltedSpotlights,
+						static_cast<unsigned long long>( mapReport.spotlightRays ) );
+	}
+	if ( projectorAreas != NULL ) {
+		common->Printf( "q3Convert: native areas trimmed %d spotlight volumes\n", mapReport.areaTrimmedSpotlights );
+	}
+	if ( mapReport.structuralBrushes > 0 ) {
+		common->Printf( "q3Convert: reconstructed %d structural brushes from source BSP leaves\n",
+						mapReport.structuralBrushes );
+	}
+	if ( settings.retainedLights != NULL ) {
+		common->Printf( "q3Convert: emitted %d retained source lights\n", mapReport.retainedLights );
+	}
+	common->Printf( "q3Convert: wrote %s (%d brushes: %d opaque, %d non-opaque solid, %d filtered)\n",
+					outputs[ 1 ].c_str( ), mapReport.brushes, mapReport.opaqueBrushes, mapReport.nonOpaqueBrushes,
+					mapReport.filteredBrushes );
+	common->Printf( "q3Convert: %d non-collision brushes, %d source portal volumes reported; native portals, "
+					"surface collision, campaign entities and material conversion remain unqualified.\n",
+					mapReport.nonCollisionBrushes, mapReport.sourceAreaPortals );
+	common->Printf(
+		"q3Convert: retained %d source entities / %d ordered pairs in %s; exported %d player-start markers.\n",
+		entities.Count( ), entities.PairCount( ), outputs[ 2 ].c_str( ), mapReport.playerStarts );
+	return true;
+}
+
+static uint64_t PathMemory( const idList<idStr> &paths ) {
+	uint64_t memory = uint64_t( paths.NumAllocated( ) ) * sizeof( idStr );
+	for ( int i = 0; i < paths.Num( ); ++i ) {
+		memory += uint64_t( paths[ i ].Allocated( ) );
+	}
+	return memory;
+}
+
+static bool PrepareFogs( const bspView_t &bsp, const bspModel_t &model, const shaderLibrary_t &library,
+						 materialSettings_t settings, uint64_t &remainingWork, idList<mapFog_t> &fogs ) {
+	const int count = bsp.RecordCount( LUMP_FOGS );
+	for ( int i = 0; i < count; ++i ) {
+		bspFog_t source;
+		if ( remainingWork == 0 || !bsp.ReadFog( i, source ) ) {
+			return false;
+		}
+		--remainingWork;
+		if ( source.brush == -1 ) {
+			common->Warning( "q3Convert: global fog %d requires a native global fog policy", i );
+			return false;
+		}
+		if ( source.brush < model.firstBrush || source.brush - model.firstBrush >= model.brushCount ) {
+			continue;
+		}
+		fogVolume_t volume;
+		if ( fogs.Num( ) >= 1024 || !DecodeFogVolume( bsp, i, volume ) || !volume.hasEntryPlane ) {
+			common->Warning( "q3Convert: fog %d has unsupported bounds or missing entry plane", i );
+			return false;
+		}
+		int	  zAxis = -1;
+		float sign	= 0;
+		for ( int axis = 0; axis < 3; ++axis ) {
+			const float normal = volume.entryPlane.normal[ axis ];
+			if ( normal != 0 ) {
+				if ( zAxis != -1 || ( normal != -1 && normal != 1 ) ) {
+					common->Warning( "q3Convert: fog %d has a non-axial entry plane", i );
+					return false;
+				}
+				zAxis = axis;
+				sign  = normal;
+			}
+		}
+		if ( zAxis == -1 || sign * volume.bounds[ sign > 0 ? 1 : 0 ][ zAxis ] != volume.entryPlane.distance ) {
+			common->Warning( "q3Convert: fog %d entry plane is not on its bounding box", i );
+			return false;
+		}
+		const libraryDefinition_t *definition = library.Definition( library.Find( source.shader ) );
+		const libraryFile_t		  *file		  = definition != NULL ? library.File( definition->file ) : NULL;
+		materialPlan_t			   plan;
+		materialDiagnostic_t	   diagnostic;
+		settings.limits.maximumReferences = remainingWork;
+		if ( file == NULL || !PlanMaterial( file->view, definition->shader, settings, plan, diagnostic ) ||
+			 !plan.sourceFog || plan.fogDepth <= 1 ) {
+			common->Warning( "q3Convert: fog %d shader '%s' needs valid fog parameters and depth above 1", i,
+							 source.shader );
+			return false;
+		}
+		remainingWork -= diagnostic.references;
+		mapFog_t fog		= { };
+		fog.sourceFog		= i;
+		fog.depth			= plan.fogDepth;
+		const int axes[ 3 ] = { ( zAxis + 1 ) % 3, ( zAxis + 2 ) % 3, zAxis };
+		for ( int axis = 0; axis < 3; ++axis ) {
+			const int	 world	= axes[ axis ];
+			const double low	= volume.bounds[ 0 ][ world ];
+			const double high	= volume.bounds[ 1 ][ world ];
+			fog.origin[ world ] = float( ( low + high ) * .5 );
+			fog.radius[ axis ]	= float( ( high - low ) * .5 );
+			if ( fog.radius[ axis ] <= 0 || !bspView_t::FloatIsFinite( fog.radius[ axis ] ) ) {
+				return false;
+			}
+			fog.rotation[ axis * 3 + world ] = axis == 0 ? 1 : sign;
+			fog.color[ axis ]				 = plan.fogColor[ axis ];
+		}
+		fogs.Append( fog );
+	}
+	return true;
+}
+
+static const int MAX_SCENE_SUNS = 64;
+static const int MAX_SCENE_SKY_FILLS = 64;
+
+static bool CollectSunLights( const shaderView_t &source, int shader, const bspModel_t &world, const char *name,
+							  uint64_t &remainingWork, idList<sunLight_t> &suns ) {
+	const shaderRecord_t *record = source.Shader( shader );
+	for ( int i = 0; i < record->directiveCount; ++i ) {
+		if ( remainingWork == 0 ) {
+			common->Warning( "q3Convert: sun directive work budget exhausted" );
+			return false;
+		}
+		--remainingWork;
+		const int				   index = record->firstDirective + i;
+		const shaderLightingKind_t kind	 = source.LightingKind( index );
+		if ( kind == SHADER_LIGHT_SUN_EXT ) {
+			common->Warning( "q3Convert: unsupported q3map_sunExt in '%s'", name );
+		}
+		if ( kind != SHADER_LIGHT_SUN ) {
+			continue;
+		}
+		sunLight_t sun;
+		if ( !DecodeSunLight( source, index, world, sun ) ) {
+			common->Warning( "q3Convert: invalid q3map_sun in '%s', line %d", name,
+							 source.Token( source.Directive( index )->firstToken )->line );
+			return false;
+		}
+		if ( uint64_t( suns.Num( ) ) > remainingWork ) {
+			common->Warning( "q3Convert: sun deduplication work budget exhausted" );
+			return false;
+		}
+		remainingWork -= uint64_t( suns.Num( ) );
+		bool duplicate = false;
+		for ( int candidate = 0; candidate < suns.Num( ); ++candidate ) {
+			const sunLight_t &existing = suns[ candidate ];
+			if ( memcmp( sun.color, existing.color, sizeof( sun.color ) ) == 0 &&
+				 memcmp( sun.direction, existing.direction, sizeof( sun.direction ) ) == 0 ) {
+				duplicate = true;
+				break;
+			}
+		}
+		if ( !duplicate ) {
+			if ( suns.Num( ) >= MAX_SCENE_SUNS ) {
+				common->Warning( "q3Convert: unique sun count exceeds %d", MAX_SCENE_SUNS );
+				return false;
+			}
+			suns.Append( sun );
+		}
+	}
+	return true;
+}
+
+static const int MAX_SURFACE_LIGHTS = 8192;
+
+struct surfaceEmission_t {
+	float  intensity = 0;
+	idVec3 color	 = idVec3( 1, 1, 1 );
+};
+
+static bool ReadSurfaceEmission( assetSet_t &assets, const shaderView_t &shader, int index, const char *name,
+								 const materialSettings_t &settings, uint64_t &work, uint64_t &imageWork,
+								 surfaceEmission_t &emission ) {
+	const int directive = shader.FindDirective( index, -1, "q3map_surfacelight" );
+	if ( directive < 0 ) {
+		return true;
+	}
+	const shaderDirective_t *line = shader.Directive( directive );
+	if ( line->tokenCount != 2 || !shader.Number( line->firstToken + 1, emission.intensity ) ||
+		 emission.intensity < 0 ) {
+		return false;
+	}
+	char	  image[ 512 ];
+	const int lightImage = shader.FindDirective( index, -1, "q3map_lightimage" );
+	if ( lightImage >= 0 ) {
+		const shaderDirective_t *imageLine = shader.Directive( lightImage );
+		if ( imageLine->tokenCount != 2 || !shader.CopyToken( imageLine->firstToken + 1, image, sizeof( image ) ) ) {
+			return false;
+		}
+	} else {
+		idStr::Copynz( image, name, sizeof( image ) );
+		const shaderRecord_t *record = shader.Shader( index );
+		for ( int i = 0; i < record->directiveCount; ++i ) {
+			if ( work == 0 ) {
+				return false;
+			}
+			--work;
+			const shaderDirective_t *stage = shader.Directive( record->firstDirective + i );
+			if ( stage->stage >= 0 && stage->tokenCount >= 2 &&
+				 ( shader.Equal( stage->firstToken, "map" ) || shader.Equal( stage->firstToken, "clampmap" ) ) &&
+				 !shader.Equal( stage->firstToken + 1, "$lightmap" ) ) {
+				if ( !shader.CopyToken( stage->firstToken + 1, image, sizeof( image ) ) ) {
+					return false;
+				}
+				break;
+			}
+		}
+	}
+	if ( emission.intensity == 0 || idStr::Icmp( image, "$identitylight" ) == 0 ) {
+		return true;
+	}
+	assetReference_t reference;
+	if ( !assets.Image( image, reference ) ) {
+		common->Warning( "q3Convert: missing surface emission image '%s'", image );
+		return false;
+	}
+	if ( reference.builtin ) {
+		return true;
+	}
+	idList<unsigned char> encoded;
+	idList<byte>		  pixels;
+	int					  width	 = 0;
+	int					  height = 0;
+	uint64_t			  peak	 = 0;
+	if ( !ReadSourcePixels( assets, reference, settings.limits.memoryLimit, encoded, pixels, width, height, work, peak,
+							imageWork, settings ) ) {
+		return false;
+	}
+	const int count = pixels.Num( ) / 4;
+	if ( count == 0 || uint64_t( count ) > imageWork ) {
+		return false;
+	}
+	imageWork -= uint64_t( count );
+	uint64_t sum[ 3 ] = { };
+	for ( int i = 0; i < count; ++i ) {
+		if ( ( i & 1023 ) == 0 && settings.limits.cancelled != NULL &&
+			 settings.limits.cancelled( settings.limits.context ) ) {
+			return false;
+		}
+		for ( int channel = 0; channel < 3; ++channel ) {
+			sum[ channel ] += pixels[ i * 4 + channel ];
+		}
+	}
+	for ( int channel = 0; channel < 3; ++channel ) {
+		emission.color[ channel ] = float( double( sum[ channel ] ) / ( 255.0 * count ) );
+	}
+	return true;
+}
+
+static bool BuildSurfaceLight( const surfaceMesh_t &mesh, const surfaceEmission_t &emission,
+							   mapSurfaceLight_t &light ) {
+	idVec3 weightedOrigin( 0, 0, 0 );
+	idVec3 weightedNormal( 0, 0, 0 );
+	idVec3 largestNormal( 0, 0, 0 );
+	idVec3 tangent( 0, 0, 0 );
+	float  area	   = 0;
+	float  largest = 0;
+	for ( int i = 0; i < mesh.indices.Num( ); i += 3 ) {
+		const meshVertex_t &a = mesh.vertices[ mesh.indices[ i ] ];
+		const meshVertex_t &b = mesh.vertices[ mesh.indices[ i + 1 ] ];
+		const meshVertex_t &c = mesh.vertices[ mesh.indices[ i + 2 ] ];
+		const idVec3		origin( a.xyz[ 0 ], a.xyz[ 1 ], a.xyz[ 2 ] );
+		const idVec3		ab			 = idVec3( b.xyz[ 0 ], b.xyz[ 1 ], b.xyz[ 2 ] ) - origin;
+		const idVec3		ac			 = idVec3( c.xyz[ 0 ], c.xyz[ 1 ], c.xyz[ 2 ] ) - origin;
+		idVec3				normal		 = ac.Cross( ab );
+		const float			triangleArea = normal.Normalize( ) * 0.5f;
+		if ( triangleArea <= 0.000001f ) {
+			continue;
+		}
+		const idVec3 authored( a.normal[ 0 ] + b.normal[ 0 ] + c.normal[ 0 ],
+							   a.normal[ 1 ] + b.normal[ 1 ] + c.normal[ 1 ],
+							   a.normal[ 2 ] + b.normal[ 2 ] + c.normal[ 2 ] );
+		if ( normal * authored < 0 ) {
+			normal = -normal;
+		}
+		area += triangleArea;
+		weightedOrigin += ( origin + ( ab + ac ) / 3.0f ) * triangleArea;
+		weightedNormal += normal * triangleArea;
+		if ( triangleArea > largest ) {
+			largest		   = triangleArea;
+			largestNormal  = normal;
+			const float t1 = b.st[ 1 ] - a.st[ 1 ];
+			const float t2 = c.st[ 1 ] - a.st[ 1 ];
+			tangent		   = ab * t2 - ac * t1;
+		}
+	}
+	if ( !( area > 0 ) || !bspView_t::FloatIsFinite( area ) ) {
+		return false;
+	}
+	const idVec3 center = weightedOrigin / area;
+	if ( weightedNormal.Normalize( ) < area * 0.01f ) {
+		weightedNormal = largestNormal;
+	}
+	tangent -= weightedNormal * ( tangent * weightedNormal );
+	if ( tangent.Normalize( ) < 0.00001f ) {
+		const idVec3 reference = fabsf( weightedNormal.z ) > 0.99f ? idVec3( 0, 1, 0 ) : idVec3( 0, 0, 1 );
+		tangent				   = weightedNormal.Cross( reference );
+		tangent.Normalize( );
+	}
+	const idVec3 up			   = tangent.Cross( weightedNormal );
+	float		 halfWidth	   = 0.5f;
+	float		 halfHeight	   = 0.5f;
+	float		 forwardExtent = 0;
+	for ( int i = 0; i < mesh.indices.Num( ); ++i ) {
+		const meshVertex_t &vertex = mesh.vertices[ mesh.indices[ i ] ];
+		const idVec3		offset = idVec3( vertex.xyz[ 0 ], vertex.xyz[ 1 ], vertex.xyz[ 2 ] ) - center;
+		halfWidth				   = fmaxf( halfWidth, fabsf( tangent * offset ) + 0.01f );
+		halfHeight				   = fmaxf( halfHeight, fabsf( up * offset ) + 0.01f );
+		forwardExtent			   = fmaxf( forwardExtent, weightedNormal * offset );
+	}
+	const float range =
+		float( fmin( 4096, fmax( 64, sqrt( double( emission.intensity ) * area / 3.141592653589793 ) ) ) );
+	const float start = forwardExtent + 1;
+	if ( !( start < range ) ) {
+		return false;
+	}
+	light.sourceSurface			= mesh.sourceSurface;
+	light.emittingArea			= area;
+	light.apexOffset			= range;
+	light.projector.nearDepth	= range + start;
+	light.projector.targetDepth = range + start;
+	light.projector.farDepth	= range * 2;
+	for ( int axis = 0; axis < 3; ++axis ) {
+		light.projector.origin[ axis ]	  = center[ axis ] - weightedNormal[ axis ] * range;
+		light.origin[ axis ]			  = center[ axis ];
+		light.projector.direction[ axis ] = weightedNormal[ axis ];
+		light.projector.target[ axis ]	  = weightedNormal[ axis ] * light.projector.targetDepth;
+		light.projector.start[ axis ]	  = light.projector.target[ axis ];
+		light.projector.end[ axis ]		  = weightedNormal[ axis ] * light.projector.farDepth;
+		light.projector.right[ axis ]	  = tangent[ axis ] * halfWidth;
+		light.projector.up[ axis ]		  = up[ axis ] * halfHeight;
+		light.color[ axis ]				  = emission.color[ axis ] * ( emission.intensity / 510.0f );
+		if ( !bspView_t::FloatIsFinite( light.projector.origin[ axis ] ) ||
+			 !bspView_t::FloatIsFinite( light.projector.right[ axis ] ) ||
+			 !bspView_t::FloatIsFinite( light.projector.up[ axis ] ) ) {
+			return false;
+		}
+	}
+	return true;
+}
+
+static bool WriteSurfaceRamp( idFile &file, const mapSurfaceLight_t &light, bool depth, const bspSettings_t &limits ) {
+	const int size		   = 256;
+	const int rows		   = depth ? 1 : size;
+	byte	  header[ 18 ] = { };
+	header[ 2 ]			   = 2;
+	header[ 13 ]		   = 1;
+	header[ 14 ]		   = depth ? 1 : 0;
+	header[ 15 ]		   = depth ? 0 : 1;
+	header[ 16 ]		   = 24;
+	header[ 17 ]		   = 32;
+	if ( file.Write( header, sizeof( header ) ) != sizeof( header ) ) {
+		return false;
+	}
+	const lightProjector_t &spot = light.projector;
+	const idVec3			end( spot.end[ 0 ], spot.end[ 1 ], spot.end[ 2 ] );
+	const idVec3			forward( spot.direction[ 0 ], spot.direction[ 1 ], spot.direction[ 2 ] );
+	const idVec3			right( spot.right[ 0 ], spot.right[ 1 ], spot.right[ 2 ] );
+	const idVec3			up( spot.up[ 0 ], spot.up[ 1 ], spot.up[ 2 ] );
+	const double			nearest	 = spot.nearDepth - light.apexOffset;
+	double					furthest = spot.farDepth - light.apexOffset;
+	const float				minimum	 = end * forward - ( fabsf( end * right ) + fabsf( end * up ) ) / spot.targetDepth;
+	if ( minimum > 0 ) {
+		furthest = fmin( furthest, double( end.LengthSqr( ) ) / minimum - light.apexOffset );
+	}
+	const double areaRadiusSquared = double( light.emittingArea ) / 3.141592653589793;
+	const double halfWidth		   = right.Length( );
+	const double halfHeight		   = up.Length( );
+	const idVec3 target( spot.target[ 0 ], spot.target[ 1 ], spot.target[ 2 ] );
+	const double centerRight = halfWidth > 0 ? double( target * right ) / halfWidth : 0;
+	const double centerUp	 = halfHeight > 0 ? double( target * up ) / halfHeight : 0;
+	byte		 row[ size * 3 ];
+	for ( int y = 0; y < rows; ++y ) {
+		if ( limits.cancelled != NULL && limits.cancelled( limits.context ) ) {
+			return false;
+		}
+		for ( int x = 0; x < size; ++x ) {
+			byte value = 0;
+			if ( x != 0 && x != size - 1 && ( depth || ( y != 0 && y != size - 1 ) ) ) {
+				const double u		  = ( x + 0.5 ) / size;
+				const double v		  = ( y + 0.5 ) / size;
+				const double dz		  = nearest + u * ( furthest - nearest );
+				const double dx		  = ( 2 * u - 1 ) * halfWidth + centerRight;
+				const double dy		  = ( 2 * v - 1 ) * halfHeight - centerUp;
+				const double response = depth
+											? areaRadiusSquared / ( areaRadiusSquared + dz * dz )
+											: pow( areaRadiusSquared / ( areaRadiusSquared + dx * dx + dy * dy ), 1.5 );
+				value				  = byte( response * 255 + 0.5 );
+			}
+			row[ x * 3 ]	 = value;
+			row[ x * 3 + 1 ] = value;
+			row[ x * 3 + 2 ] = value;
+		}
+		if ( file.Write( row, sizeof( row ) ) != sizeof( row ) ) {
+			return false;
+		}
+	}
+	return true;
+}
+
+static bool ExportSurfaceRamps( const char *stem, const mapSurfaceLight_t &light, const bspSettings_t &limits,
+								idList<idStr> &owned, uint64_t &output, uint64_t &imageWork ) {
+	idStr prefix = idStr( "lights/jkx/" ) + stem + va( "/jkx_surface_light_%d", light.sourceSurface );
+	if ( light.scopedToOwner ) {
+		prefix += va( "_owner_%d", light.boundMoverEntity );
+	}
+	for ( int i = 0; i < 2; ++i ) {
+		const uint64_t pixels = i == 0 ? 256 * 256 : 256;
+		const uint64_t bytes  = pixels * 3 + 18;
+		const idStr	   path	  = prefix + ( i == 0 ? "_xy.tga" : "_z.tga" );
+		const idStr	   staged = path + ".pending";
+		if ( output < bytes || imageWork < pixels || fileSystem->ReadFile( path, NULL ) >= 0 ||
+			 fileSystem->ReadFile( staged, NULL ) >= 0 ) {
+			return false;
+		}
+		bool written;
+		{
+			idFileLocal file( fileSystem->OpenFileWrite( staged ) );
+			written = static_cast<idFile *>( file ) != NULL && WriteSurfaceRamp( *file, light, i != 0, limits ) &&
+					  file->Sync( );
+		}
+		if ( !written || !fileSystem->PromoteFile( staged, path ) ) {
+			fileSystem->RemoveFileChecked( staged );
+			return false;
+		}
+		output -= bytes;
+		imageWork -= pixels;
+		owned.Append( path );
+	}
+	return true;
+}
+
+static bool ClassifyTriangleOccluder( const bspShader_t &shader, const shaderLibrary_t &library,
+									  materialSettings_t settings, uint64_t &work, bool &opaque ) {
+	opaque = false;
+	if ( ( shader.surfaceFlags & ( raven::SURF_SKY | raven::SURF_NODRAW ) ) != 0 ||
+		 ( shader.contents & ( raven::CONTENTS_FOG | raven::CONTENTS_SLIME | raven::CONTENTS_TRANSLUCENT ) ) != 0 ) {
+		return true;
+	}
+	const libraryDefinition_t *definition = library.Definition( library.Find( shader.name ) );
+	const libraryFile_t		  *file		  = definition != NULL ? library.File( definition->file ) : NULL;
+	if ( file != NULL && file->view.FindDirective( definition->shader, -1, "polygonOffset" ) >= 0 ) {
+		return true;
+	}
+	settings.limits.maximumReferences = work;
+	materialPlan_t		 plan;
+	materialDiagnostic_t diagnostic;
+	const bool planned = file != NULL ? PlanMaterial( file->view, definition->shader, settings, plan, diagnostic )
+									  : PlanImplicitMaterial( shader.name, settings, plan, diagnostic );
+	if ( !planned || diagnostic.references > work ) {
+		return false;
+	}
+	work -= diagnostic.references;
+	for ( int i = 0; i < plan.stages.Num( ); ++i ) {
+		if ( plan.stages[ i ].alphaTest != MATERIAL_ALPHA_NONE ) {
+			return true;
+		}
+	}
+	opaque = !plan.translucent && !plan.noShadows && !plan.nonSolid && !plan.sourceWater && !plan.sourceForcefield &&
+			 !plan.sourceSprite && !plan.sourceWaveDeform && !plan.sourceSky && !plan.sourceFog;
+	return true;
+}
+
+// Dense ray grids can cast over a million rays on a retail map. Charge BSP and
+// triangle traversal to a separate bounded work limit, with the same memory cap.
+static const uint64_t DENSE_LIGHT_TRACE_REFERENCE_LIMIT = 1024ull * 1024ull * 1024ull;
+
+static bool UsesDenseLightRays( const lightRaySettings_t *settings ) {
+	return settings != NULL && PointTrimSegments( *settings ) > 4;
+}
+
+static void HashSourceBytes( const idList<unsigned char> &bytes, char hash[ 65 ] ) {
+	unsigned char digest[ 32 ];
+	idCrypto::SHA256( bytes.Ptr( ), size_t( bytes.Num( ) ), digest );
+	const char *hex = "0123456789abcdef";
+	for ( int i = 0; i < 32; ++i ) {
+		hash[ i * 2 ]	  = hex[ digest[ i ] >> 4 ];
+		hash[ i * 2 + 1 ] = hex[ digest[ i ] & 15 ];
+	}
+	hash[ 64 ] = '\0';
+}
+
+static bool GridPathExists( const idStr &path ) {
+	idFileLocal file( fileSystem->OpenFileRead( path.c_str( ), false ) );
+	return static_cast<idFile *>( file ) != NULL;
+}
+
+static bool RefreshFileSlotAvailable( const idStr &path ) {
+	return fileSystem->ReadFile( path, NULL ) < 0 && fileSystem->ReadFile( path + ".pending", NULL ) < 0;
+}
+
+static bool RefreshCompanionSlotsAvailable( const idStr &outputBase ) {
+	return RefreshFileSlotAvailable( outputBase + ".script" ) &&
+		   RefreshFileSlotAvailable( outputBase + ".entities.json" );
+}
+
+static bool CopyRefreshFile( const idStr &inputPath, const idStr &output, int sizeLimit, bool required,
+							 idList<idStr> &owned ) {
+	if ( !RefreshFileSlotAvailable( output ) ) {
+		return false;
+	}
+	idFileLocal input( fileSystem->OpenFileRead( inputPath, false ) );
+	if ( static_cast<idFile *>( input ) == NULL ) {
+		return !required;
+	}
+	const int size = input->Length( );
+	if ( size <= 0 || size > sizeLimit ) {
+		return false;
+	}
+	const idStr pending = output + ".pending";
+	bool		success;
+	{
+		idFileLocal file( fileSystem->OpenFileWrite( pending ) );
+		success = static_cast<idFile *>( file ) != NULL;
+		char buffer[ 16384 ];
+		for ( int offset = 0; success && offset < size; ) {
+			const int count = Min( size - offset, int( sizeof( buffer ) ) );
+			success			= input->Read( buffer, count ) == count && file->Write( buffer, count ) == count;
+			offset += count;
+		}
+		success = success && file->Sync( );
+	}
+	if ( !success || !fileSystem->PromoteFile( pending, output ) ) {
+		fileSystem->RemoveFileChecked( pending );
+		return false;
+	}
+	owned.Append( output );
+	return true;
+}
+
+static bool CopyRefreshCompanions( const idStr &inputBase, const idStr &outputBase, idList<idStr> &owned ) {
+	return CopyRefreshFile( inputBase + ".script", outputBase + ".script", RUNNER_SCRIPT_LIMIT, false, owned ) &&
+		   CopyRefreshFile( inputBase + ".entities.json", outputBase + ".entities.json", 64 * 1024 * 1024, true,
+							owned );
+}
+
+static bool ValidateRampMaterial( const char *name ) {
+	char normalized[ 512 ];
+	if ( !archiveView_t::Normalize( name, normalized ) || strcmp( name, normalized ) != 0 ) {
+		return false;
+	}
+	const idMaterial *material = declManager->FindMaterial( name, false );
+	const idStr		  path	   = name;
+	return material != NULL && !material->TestMaterialFlag( MF_DEFAULTED ) &&
+		   fileSystem->ReadFile( path + "_xy.tga", NULL ) > 0 && fileSystem->ReadFile( path + "_z.tga", NULL ) > 0;
+}
+
+static bool PublishSurfaceRefresh( const char *stem, const idStr &inputBase, const idList<char> &original,
+								   const idList<mapSurfaceLight_t> &lights, const mapScriptRunner_t *exitRamp,
+								   bool allowKejimRamp, idList<idStr> &owned, size_t memoryLimit ) {
+	const idStr	  prefix = idStr( "lights/jkx/" ) + stem;
+	mapSettings_t settings;
+	settings.geometry.limits.memoryLimit = memoryLimit;
+	settings.surfaceLights				 = lights.Ptr( );
+	settings.surfaceLightCount			 = lights.Num( );
+	settings.surfaceLightPrefix			 = prefix.c_str( );
+	settings.scriptRunners				 = exitRamp;
+	settings.scriptRunnerCount			 = exitRamp != NULL ? 1 : 0;
+	mapReport_t	  report;
+	idFile_Memory entities;
+	if ( !WriteSurfaceMapLights( entities, settings, report ) ) {
+		return false;
+	}
+	const idStr outputBase		= idStr( "maps/q3convert/" ) + stem;
+	const idStr map				= outputBase + ".map";
+	const idStr material		= idStr( "materials/q3convert/" ) + stem + "_surface_lights.mtr";
+	const idStr pendingMap		= map + ".pending";
+	const idStr pendingMaterial = material + ".pending";
+	bool		success;
+	{
+		idFileLocal file( fileSystem->OpenFileWrite( pendingMap ) );
+		success = static_cast<idFile *>( file ) != NULL &&
+				  SpliceSurfaceMapLights( original.Ptr( ), original.Num( ), entities.GetDataPtr( ), entities.Length( ),
+										  *file, settings, allowKejimRamp ? ValidateRampMaterial : NULL, report ) &&
+				  file->Sync( );
+	}
+	const int refreshed = report.surfaceLightsRefreshed;
+	if ( success ) {
+		idFileLocal file( fileSystem->OpenFileWrite( pendingMaterial ) );
+		success = static_cast<idFile *>( file ) != NULL && WriteSurfaceLightMaterials( *file, settings, report ) &&
+				  file->Sync( );
+	}
+	if ( success && fileSystem->PromoteFile( pendingMaterial, material ) ) {
+		owned.Append( material );
+		if ( CopyRefreshCompanions( inputBase, outputBase, owned ) && fileSystem->PromoteFile( pendingMap, map ) ) {
+			if ( exitRamp != NULL ) {
+				common->Printf( "q3Convert: refreshed %d surface lights and attenuation ramps (2 mover-bound) in %s\n",
+								refreshed, map.c_str( ) );
+			} else {
+				common->Printf( "q3Convert: refreshed %d world surface lights and attenuation ramps in %s\n", refreshed,
+								map.c_str( ) );
+			}
+			return true;
+		}
+	}
+	fileSystem->RemoveFileChecked( pendingMap );
+	fileSystem->RemoveFileChecked( pendingMaterial );
+	common->Warning( "q3Convert: surface-refresh rejected the map or could not publish outputs (%d)",
+					 int( report.error ) );
+	return false;
+}
+
+static void ExportLitScene( const bspView_t &bsp, const unsigned char *bytes, int modelIndex, const char *stem,
+							const char *retailBase, const lightRaySettings_t *pointTrim,
+							const lightRaySettings_t *spotTrim, bool emitSurfaces, bool groupPoints, bool emitRunners,
+							const char *projectorProc, uint32_t projectorMapCRC, bool inlineWorld,
+							bool trimWorldTriangles, bool bakeOnlyPoints, const idList<char> *refreshMap = NULL,
+							const idStr *refreshInput = NULL ) {
+	bspModel_t model;
+	if ( !bsp.ReadModel( modelIndex, model ) ) {
+		return;
+	}
+	const int	   shaderCount = bsp.RecordCount( LUMP_SHADERS );
+	const uint64_t tableBudget =
+		uint64_t( shaderCount + 16 ) * ( sizeof( idStr ) * 2 + sizeof( const char * ) + sizeof( int ) * 2 +
+										 ( trimWorldTriangles ? sizeof( bool ) : 0 ) );
+	const uint64_t fogBudget = uint64_t( 1024 + 16 ) * sizeof( mapFog_t );
+	const uint64_t baseHeld	 = uint64_t( bsp.FileBytes( ) ) + tableBudget + fogBudget +
+							   uint64_t( MAX_SCENE_SUNS + MAX_SCENE_SKY_FILLS + 16 ) * sizeof( sunLight_t ) + 262144 +
+							   ( emitSurfaces ? uint64_t( shaderCount + 16 ) * sizeof( surfaceEmission_t ) * 2 +
+													uint64_t( MAX_SURFACE_LIGHTS + 16 ) * sizeof( mapSurfaceLight_t )
+											  : 0 ) +
+							   ( emitRunners ? RUNNER_SCRATCH_BYTES : 0 ) +
+							   ( refreshMap != NULL ? uint64_t( refreshMap->NumAllocated( ) ) : 0 );
+	bspSettings_t  limits;
+	if ( UsesDenseLightRays( pointTrim ) || UsesDenseLightRays( spotTrim ) ) {
+		limits.maximumReferences = DENSE_LIGHT_TRACE_REFERENCE_LIMIT;
+	}
+	if ( baseHeld >= limits.memoryLimit || strlen( stem ) > 200 ) {
+		common->Warning( "q3Convert: scene input/table budget or material namespace limit exceeded" );
+		return;
+	}
+	limits.memoryLimit -= size_t( baseHeld );
+	procAreaView_t projectorAreas;
+	if ( projectorProc != NULL ) {
+		idFileLocal			 file( fileSystem->OpenExplicitFileRead( projectorProc ) );
+		procAreaDiagnostic_t diagnostic;
+		if ( static_cast<idFile *>( file ) == NULL ||
+			 !ReadProcAreas( *file, projectorMapCRC, limits, projectorAreas, diagnostic ) ) {
+			common->Warning( "q3Convert: cannot use native PROC '%s' (error %d)", projectorProc,
+							 int( diagnostic.error ) );
+			return;
+		}
+		limits.memoryLimit -= size_t( projectorAreas.StorageBytes( ) );
+		limits.maximumReferences -= uint64_t( file->Length( ) ) + projectorAreas.NodeCount( );
+	}
+	int			   areaTrimmedSurfaces = 0;
+	const uint64_t initialWork = uint64_t( model.surfaceCount ) * 2 + uint64_t( shaderCount ) * 32;
+	if ( initialWork > limits.maximumReferences ) {
+		common->Warning( "q3Convert: scene material inventory exceeds work budget" );
+		return;
+	}
+	uint64_t			 remainingWork	 = limits.maximumReferences - initialWork;
+	uint64_t			 remainingOutput = 512u * 1024u * 1024u;
+	uint64_t			 remainingImageWork = 512u * 1024u * 1024u;
+	idList<idStr>		 names;
+	idList<bool>				opaqueOccluders;
+	worldTriangleTrace_t		worldTriangles;
+	const worldTriangleTrace_t *trace = NULL;
+	if ( trimWorldTriangles ) {
+		opaqueOccluders.SetNum( shaderCount );
+	}
+	idList<idStr>		 implicitKeys;
+	idList<const char *> bindings;
+	idList<idStr>		 owned;
+	idList<int>			 used;
+	idList<int>			 surfaceKeys;
+	idList<mapFog_t>	 fogs;
+	idList<sunLight_t>	 suns;
+	idList<surfaceEmission_t> emissions;
+	idList<surfaceEmission_t> skyEmissions;
+	bool hasSkyEmission = false;
+	idList<mapSurfaceLight_t> surfaceLights;
+	campaignRunners_t		  campaign;
+	if ( emitSurfaces ) {
+		emissions.SetNum( shaderCount );
+		if ( refreshMap == NULL ) {
+			skyEmissions.SetNum( shaderCount );
+		}
+	}
+	names.SetNum( shaderCount );
+	implicitKeys.SetNum( shaderCount );
+	bindings.SetNum( shaderCount );
+	used.SetNum( shaderCount );
+	surfaceKeys.SetNum( shaderCount );
+	for ( int i = 0; i < shaderCount; ++i ) {
+		used[ i ]	  = 0;
+		if ( trimWorldTriangles ) {
+			opaqueOccluders[ i ] = false;
+		}
+		bindings[ i ] = NULL;
+		bspShader_t shader;
+		bsp.ReadShader( i, shader );
+		surfaceKeys[ i ] = NativeSurfaceKey( NativeRavenSurface( shader.surfaceFlags ) );
+	}
+	for ( int i = 0; i < model.surfaceCount; ++i ) {
+		bspSurface_t surface;
+		bspShader_t	 shader;
+		if ( !bsp.ReadSurface( model.firstSurface + i, surface ) || !bsp.ReadShader( surface.shader, shader ) ) {
+			common->Warning( "q3Convert: invalid source material reference" );
+			return;
+		}
+		if ( surface.type != 4 && surface.fog >= 0 ) {
+			bspFog_t fog;
+			if ( !bsp.ReadFog( surface.fog, fog ) || fog.brush < model.firstBrush ||
+				 fog.brush - model.firstBrush >= model.brushCount ) {
+				common->Warning( "q3Convert: source surface %d references fog outside the selected model",
+								 model.firstSurface + i );
+				return;
+			}
+		}
+		if ( surface.type != 4 && ( shader.surfaceFlags & raven::SURF_NODRAW ) == 0 &&
+			 ( surface.type == 2 || surface.indexCount > 0 ) ) {
+			used[ surface.shader ] = ( shader.contents & raven::CONTENTS_FOG ) != 0 ? 2 : 1;
+		}
+	}
+	bool	 success	 = true;
+	int		 generated	 = 0;
+	uint64_t nameStorage = 0;
+	uint64_t keyStorage	 = 0;
+	{
+		assetSet_t assets;
+		if ( !OpenSources( retailBase, assets, limits ) ) {
+			return;
+		}
+		if ( emitRunners ) {
+			if ( assets.MemoryBytes( ) >= limits.memoryLimit ||
+				 !PrepareCampaignRunners( bsp, assets,
+										  limits.memoryLimit - assets.MemoryBytes( ) + uint64_t( bsp.FileBytes( ) ),
+										  remainingWork, campaign ) ) {
+				common->Warning( "q3Convert: JK2 script runner preparation exceeded its input or resource limits" );
+				return;
+			}
+		}
+		librarySettings_t librarySettings;
+		librarySettings.shaders.limits					 = limits;
+		librarySettings.shaders.limits.maximumReferences = remainingWork;
+		shaderLibrary_t library;
+		if ( !library.Open( assets, librarySettings ) ) {
+			common->Warning( "q3Convert: scene shader library failed (%d, %s, line %d)",
+							 int( library.Diagnostic( ).error ), library.Diagnostic( ).source.name,
+							 library.Diagnostic( ).shader.line );
+			return;
+		}
+		idList<int> exported;
+		remainingWork -= library.Diagnostic( ).references;
+		if ( uint64_t( library.Count( ) ) > remainingWork ) {
+			common->Warning( "q3Convert: scene export table exceeds remaining work budget" );
+			return;
+		}
+		remainingWork -= uint64_t( library.Count( ) );
+		const uint64_t exportTableBudget = uint64_t( library.Count( ) + 16 ) * sizeof( int );
+		if ( baseHeld + assets.MemoryBytes( ) + library.MemoryBytes( ) + exportTableBudget >=
+			 bspSettings_t( ).memoryLimit ) {
+			common->Warning( "q3Convert: scene shader tables exhaust working memory" );
+			return;
+		}
+		materialSettings_t fogSettings;
+		fogSettings.limits.memoryLimit -=
+			size_t( baseHeld + assets.MemoryBytes( ) + library.MemoryBytes( ) + exportTableBudget );
+		if ( refreshMap == NULL && !PrepareFogs( bsp, model, library, fogSettings, remainingWork, fogs ) ) {
+			return;
+		}
+		exported.SetNum( library.Count( ) );
+		shaderView_t		  implicitSource;
+		idList<unsigned char> implicitBytes;
+		for ( int i = 0; i < exported.Num( ); ++i ) {
+			exported[ i ] = -1;
+		}
+		for ( int i = 0; i < shaderCount && success; ++i ) {
+			if ( used[ i ] == 0 ) {
+				continue;
+			}
+			bspShader_t shader;
+			bsp.ReadShader( i, shader );
+			if ( trimWorldTriangles && used[ i ] == 1 &&
+				 !ClassifyTriangleOccluder( shader, library, fogSettings, remainingWork, opaqueOccluders[ i ] ) ) {
+				common->Warning( "q3Convert: cannot classify triangle occluder '%s'", shader.name );
+				success = false;
+				break;
+			}
+			if ( used[ i ] == 2 ) {
+				if ( refreshMap != NULL ) {
+					continue;
+				}
+				bool bound = false;
+				for ( int fog = 0; fog < fogs.Num( ) && remainingWork != 0; ++fog ) {
+					--remainingWork;
+					bspFog_t source;
+					if ( bsp.ReadFog( fogs[ fog ].sourceFog, source ) &&
+						 idStr::Icmp( shader.name, source.shader ) == 0 ) {
+						bound = true;
+						break;
+					}
+				}
+				if ( !bound ) {
+					common->Warning( "q3Convert: fog boundary '%s' has no bound native volume", shader.name );
+					success = false;
+				}
+				continue;
+			}
+			const int				   selected	  = library.Find( shader.name );
+			const libraryDefinition_t *definition = library.Definition( selected );
+			const libraryFile_t		  *file		  = definition != NULL ? library.File( definition->file ) : NULL;
+			if ( refreshMap == NULL && modelIndex == 0 && file != NULL && ( shader.surfaceFlags & raven::SURF_SKY ) != 0 &&
+				 !CollectSunLights( file->view, definition->shader, model, shader.name, remainingWork, suns ) ) {
+				success = false;
+				break;
+			}
+			if ( emitSurfaces && file != NULL ) {
+				if ( ( shader.surfaceFlags & raven::SURF_SKY ) != 0 ) {
+					if ( skyEmissions.Num( ) != 0 ) {
+						if ( !ReadSurfaceEmission( assets, file->view, definition->shader, shader.name, fogSettings,
+												   remainingWork, remainingImageWork, skyEmissions[ i ] ) ) {
+							common->Warning( "q3Convert: invalid or unavailable sky surface emission for '%s'",
+											 shader.name );
+							success = false;
+							break;
+						}
+						hasSkyEmission |= skyEmissions[ i ].intensity > 0;
+					}
+				} else if ( !ReadSurfaceEmission( assets, file->view, definition->shader, shader.name, fogSettings,
+												  remainingWork, remainingImageWork, emissions[ i ] ) ) {
+					common->Warning( "q3Convert: invalid or unavailable surface emission for '%s'", shader.name );
+					success = false;
+					break;
+				}
+			}
+			if ( refreshMap != NULL ) {
+				continue;
+			}
+			if ( definition == NULL ) {
+				char key[ 512 ];
+				if ( ( shader.surfaceFlags & raven::SURF_SKY ) != 0 || !archiveView_t::Normalize( shader.name, key ) ) {
+					common->Warning( "q3Convert: unsupported implicit sky or invalid material name '%s'", shader.name );
+					success = false;
+					break;
+				}
+				implicitKeys[ i ] = key;
+				keyStorage += uint64_t( implicitKeys[ i ].Allocated( ) );
+				for ( int j = 0; j < i; ++j ) {
+					if ( remainingWork == 0 ) {
+						success = false;
+						break;
+					}
+					--remainingWork;
+					if ( implicitKeys[ j ] == implicitKeys[ i ] && surfaceKeys[ j ] == surfaceKeys[ i ] ) {
+						names[ i ] = names[ j ];
+						nameStorage += uint64_t( names[ i ].Allocated( ) );
+						break;
+					}
+				}
+				if ( !success ) {
+					common->Warning( "q3Convert: implicit material alias lookup exceeded work budget" );
+					break;
+				}
+				if ( !names[ i ].IsEmpty( ) ) {
+					continue;
+				}
+			}
+			if ( definition != NULL && exported[ selected ] >= 0 &&
+				 surfaceKeys[ exported[ selected ] ] == surfaceKeys[ i ] ) {
+				names[ i ] = names[ exported[ selected ] ];
+				nameStorage += uint64_t( names[ i ].Allocated( ) );
+				continue;
+			}
+			const uint64_t		 selectedMemory =
+				file != NULL ? file->view.MemoryBytes( ) + uint64_t( file->bytes.NumAllocated( ) ) : 0;
+			const uint64_t		 other = baseHeld + exportTableBudget + PathMemory( owned ) + nameStorage + keyStorage +
+										 library.MemoryBytes( ) - selectedMemory;
+			const idStr			 materialStem = idStr( stem ) + va( "_m%d", i );
+			success							  = ExportMaterial(
+				assets, file != NULL ? file->view : implicitSource, file != NULL ? file->bytes : implicitBytes,
+				definition != NULL ? definition->shader : -1, other, materialStem, names[ i ], owned, remainingWork,
+				remainingOutput, remainingImageWork, definition == NULL ? shader.name : NULL, &shader );
+			if ( success ) {
+				nameStorage += uint64_t( names[ i ].Allocated( ) );
+				if ( selected >= 0 ) {
+					exported[ selected ] = i;
+				}
+				++generated;
+				common->Printf( "q3Convert: scene shader %d '%s' -> %s\n", i, shader.name, names[ i ].c_str( ) );
+			}
+		}
+	}
+	const int explicitSunCount = suns.Num( );
+	for ( int index = 0; success && hasSkyEmission && index < model.surfaceCount; ++index ) {
+		bspSurface_t surface;
+		const int	 source = model.firstSurface + index;
+		if ( remainingWork == 0 || !bsp.ReadSurface( source, surface ) ) {
+			success = false;
+			break;
+		}
+		--remainingWork;
+		const surfaceEmission_t &emission = skyEmissions[ surface.shader ];
+		if ( emission.intensity == 0 || surface.type == 4 || ( surface.type != 2 && surface.indexCount == 0 ) ) {
+			continue;
+		}
+		bspShader_t shader;
+		if ( !bsp.ReadShader( surface.shader, shader ) ) {
+			success = false;
+			break;
+		}
+		if ( ( shader.surfaceFlags & ( raven::SURF_SKY | raven::SURF_NODRAW ) ) != raven::SURF_SKY ) {
+			continue;
+		}
+		geometrySettings_t geometry;
+		const uint64_t	   held =
+			baseHeld + PathMemory( owned ) + nameStorage + keyStorage + projectorAreas.StorageBytes( );
+		if ( held >= geometry.limits.memoryLimit ) {
+			success = false;
+			break;
+		}
+		geometry.limits.memoryLimit -= size_t( held - uint64_t( bsp.FileBytes( ) ) );
+		geometry.limits.maximumReferences = remainingWork;
+		surfaceMesh_t		 mesh;
+		geometryDiagnostic_t diagnostic;
+		sunLight_t			 fill;
+		if ( !DecodeSurface( bsp, source, geometry, mesh, diagnostic ) ) {
+			common->Warning( "q3Convert: cannot decode emitting sky surface %d", source );
+			success = false;
+			break;
+		}
+		remainingWork -= diagnostic.referencesProcessed;
+		if ( !BuildSkySurfaceFill( mesh, model, emission.intensity, emission.color.ToFloatPtr( ), geometry.limits,
+								   remainingWork, fill ) ) {
+			common->Warning( "q3Convert: cannot build sky fill from surface %d", source );
+			success = false;
+			break;
+		}
+		const int skyFillCount = suns.Num( ) - explicitSunCount;
+		if ( uint64_t( skyFillCount ) > remainingWork ) {
+			success = false;
+			break;
+		}
+		remainingWork -= uint64_t( skyFillCount );
+		bool duplicate = false;
+		for ( int previous = explicitSunCount; previous < suns.Num( ); ++previous ) {
+			if ( SameSkySurfaceFill( suns[ previous ], fill ) ) {
+				duplicate = true;
+				break;
+			}
+		}
+		if ( duplicate ) {
+			continue;
+		}
+		if ( skyFillCount >= MAX_SCENE_SKY_FILLS ) {
+			common->Warning( "q3Convert: unique authored sky fill count exceeds %d", MAX_SCENE_SKY_FILLS );
+			success = false;
+			break;
+		}
+		suns.Append( fill );
+	}
+	skyEmissions.Clear( );
+	if ( success && suns.Num( ) > explicitSunCount ) {
+		common->Printf( "q3Convert: generated %d authored sky fills (in addition to %d suns)\n",
+						suns.Num( ) - explicitSunCount, explicitSunCount );
+	}
+	if ( success && trimWorldTriangles ) {
+		geometrySettings_t geometry;
+		const uint64_t	   held =
+			baseHeld + PathMemory( owned ) + nameStorage + keyStorage + projectorAreas.StorageBytes( );
+		if ( held >= geometry.limits.memoryLimit ) {
+			success = false;
+		} else {
+			geometry.limits.memoryLimit -= size_t( held - uint64_t( bsp.FileBytes( ) ) );
+			success =
+				worldTriangles.Build( bsp, opaqueOccluders.Ptr( ), opaqueOccluders.Num( ), geometry, remainingWork );
+		}
+		if ( success ) {
+			trace = &worldTriangles;
+			common->Printf( "q3Convert: occlusion indexed %d opaque world triangles\n",
+							worldTriangles.TriangleCount( ) );
+		} else {
+			common->Warning( "q3Convert: could not index opaque world triangles within conversion limits" );
+		}
+	}
+	if ( success && emitSurfaces ) {
+		for ( int i = 0; i < model.surfaceCount && success; ++i ) {
+			bspSurface_t surface;
+			if ( remainingWork == 0 || !bsp.ReadSurface( model.firstSurface + i, surface ) ) {
+				success = false;
+				break;
+			}
+			--remainingWork;
+			if ( surface.type == 4 || used[ surface.shader ] != 1 || emissions[ surface.shader ].intensity == 0 ) {
+				continue;
+			}
+			const uint64_t	   held = baseHeld + PathMemory( owned ) + nameStorage + keyStorage +
+									  worldTriangles.MemoryBytes( ) + projectorAreas.StorageBytes( );
+			geometrySettings_t geometry;
+			if ( held >= geometry.limits.memoryLimit || surfaceLights.Num( ) >= MAX_SURFACE_LIGHTS ) {
+				common->Warning( "q3Convert: surface emitter memory or count limit exceeded" );
+				success = false;
+				break;
+			}
+			geometry.limits.memoryLimit -= size_t( held - uint64_t( bsp.FileBytes( ) ) );
+			geometry.limits.maximumReferences = remainingWork;
+			surfaceMesh_t		 mesh;
+			geometryDiagnostic_t diagnostic;
+			if ( !DecodeSurface( bsp, model.firstSurface + i, geometry, mesh, diagnostic ) ) {
+				common->Warning( "q3Convert: cannot decode emitting surface %d", model.firstSurface + i );
+				success = false;
+				break;
+			}
+			remainingWork -= diagnostic.referencesProcessed;
+			const uint64_t footprintWork = uint64_t( mesh.indices.Num( ) ) * 2;
+			if ( footprintWork > remainingWork ) {
+				success = false;
+				break;
+			}
+			remainingWork -= footprintWork;
+			mapSurfaceLight_t light;
+			if ( !BuildSurfaceLight( mesh, emissions[ surface.shader ], light ) ) {
+				common->Warning( "q3Convert: cannot fit emitting surface %d", mesh.sourceSurface );
+				success = false;
+				break;
+			}
+			if ( spotTrim != NULL ) {
+				projectorTrim_t trim;
+				if ( !TrimProjectorDepth( bsp, model, *spotTrim, geometry.limits, remainingWork, light.projector, trim,
+										  trace, mesh.sourceSurface ) ) {
+					common->Warning( "q3Convert: surface trim trace failed for surface %d", mesh.sourceSurface );
+					success = false;
+					break;
+				}
+			}
+			if ( projectorProc != NULL ) {
+				bool trimmed;
+				if ( !FitProjectorAreaSides( projectorAreas, geometry.limits, remainingWork, light.projector, trimmed,
+											 &bsp, &model, trace, mesh.sourceSurface ) ) {
+					common->Warning( "q3Convert: native area side fitting failed for surface %d", mesh.sourceSurface );
+					success = false;
+					break;
+				}
+				areaTrimmedSurfaces += trimmed ? 1 : 0;
+			}
+			if ( !ExportSurfaceRamps( stem, light, geometry.limits, owned, remainingOutput, remainingImageWork ) ) {
+				common->Warning( "q3Convert: surface attenuation output failed for surface %d", mesh.sourceSurface );
+				success = false;
+				break;
+			}
+			surfaceLights.Append( light );
+		}
+		emissions.Clear( );
+	if ( refreshMap != NULL ) {
+		const uint64_t held		   = uint64_t( bsp.FileBytes( ) ) + PathMemory( owned ) +
+									 uint64_t( surfaceLights.NumAllocated( ) ) * sizeof( mapSurfaceLight_t );
+		const size_t   memoryLimit = bspSettings_t( ).memoryLimit;
+		if ( !success || held >= memoryLimit ||
+			 !PublishSurfaceRefresh( stem, *refreshInput, *refreshMap, surfaceLights, NULL, false, owned,
+									 memoryLimit - size_t( held ) ) ) {
+			for ( int i = 0; i < owned.Num( ); ++i ) {
+				fileSystem->RemoveFileChecked( owned[ i ] );
+			}
+			common->Warning( "q3Convert: surface-refresh failed; generated dependencies from this invocation removed" );
+		}
+		return;
+	}
+	}
+	if ( success ) {
+		for ( int i = 0; i < shaderCount; ++i ) {
+			bindings[ i ] = names[ i ].IsEmpty( ) ? NULL : names[ i ].c_str( );
+		}
+		const uint64_t held = tableBudget + PathMemory( owned ) + nameStorage + keyStorage +
+							  uint64_t( fogs.NumAllocated( ) ) * sizeof( mapFog_t ) +
+							  uint64_t( suns.NumAllocated( ) ) * sizeof( sunLight_t ) +
+							  uint64_t( surfaceLights.NumAllocated( ) ) * sizeof( mapSurfaceLight_t ) + 262144 +
+							  ( emitRunners ? RUNNER_SCRATCH_BYTES : 0 ) + projectorAreas.StorageBytes( ) +
+							  worldTriangles.MemoryBytes( );
+		if ( uint64_t( owned.Num( ) ) > remainingWork ) {
+			success = false;
+		} else {
+			remainingWork -= uint64_t( owned.Num( ) );
+			success =
+				ExportMap( bsp, bytes, modelIndex, stem, true, bindings.Ptr( ), bindings.Num( ), held, remainingWork,
+						   remainingOutput, fogs.Ptr( ), fogs.Num( ), suns.Ptr( ), suns.Num( ), pointTrim, spotTrim,
+						   surfaceLights.Ptr( ), surfaceLights.Num( ), groupPoints, emitRunners ? &campaign : NULL,
+						   projectorProc != NULL ? &projectorAreas : NULL, projectorMapCRC, inlineWorld, trace, bakeOnlyPoints );
+		}
+	}
+	if ( !success ) {
+		for ( int i = 0; i < owned.Num( ); ++i ) {
+			fileSystem->RemoveFileChecked( owned[ i ] );
+		}
+		common->Warning( "q3Convert: lit scene failed; generated dependencies from this invocation removed" );
+		return;
+	}
+	if ( projectorProc != NULL ) {
+		common->Printf( "q3Convert: native areas trimmed %d surface-light volumes\n", areaTrimmedSurfaces );
+	}
+	common->Printf( "q3Convert: lit scene bound %d native materials; visibility, lighting quality and campaign remain "
+					"unqualified\n",
+					generated );
+	if ( emitSurfaces ) {
+		common->Printf( "q3Convert: emitted %d world surface projectors\n", surfaceLights.Num( ) );
+	}
+}
+
+static void IcarusInfo( const char *base, const char *member ) {
+	assetSet_t			  assets;
+	assetReference_t	  reference;
+	idList<unsigned char> bytes;
+	if ( !OpenSources( base, assets ) || !assets.Find( member, reference ) ||
+		 !assets.Read( reference, bytes, icarusView_t::MAX_BYTES ) ) {
+		common->Warning( "q3Convert: cannot read ICARUS archive member '%s'", member );
+		return;
+	}
+	icarusView_t script;
+	if ( !script.Open( bytes.Ptr( ), bytes.Num( ) ) ) {
+		common->Warning( "q3Convert: malformed ICARUS script '%s' (error %d at byte %d)", reference.name,
+						 int( script.Error( ) ), script.ErrorOffset( ) );
+		return;
+	}
+	common->Printf( "q3Convert: ICARUS '%s': %d blocks\n", reference.name, script.Count( ) );
+	int					offset = icarusView_t::FIRST_INSTRUCTION;
+	icarusInstruction_t instruction;
+	while ( script.ReadInstruction( offset, instruction ) ) {
+		const char *dependency = script.LiteralDependency( instruction );
+		if ( dependency != NULL ) {
+			char normalized[ 512 ];
+			if ( archiveView_t::Normalize( dependency, normalized ) ) {
+				common->Printf( "q3Convert: ICARUS dependency at byte %d: %s\n", offset, normalized );
+			} else {
+				common->Warning( "q3Convert: ICARUS dependency at byte %d is not a portable path", offset );
+			}
+		}
+		offset = instruction.nextOffset;
+	}
+}
+
+struct icarusPath_t {
+	char name[ 512 ];
+};
+
+static bool EnqueueIcarus( const char *value, const char *parent, int index, idList<icarusPath_t> &scripts,
+						   uint64_t &work ) {
+	if ( value[ 0 ] == '\0' || idStr::Icmp( value, "none" ) == 0 || idStr::Icmp( value, "null" ) == 0 ) {
+		return true;
+	}
+	idStr path;
+	if ( !CanonicalIcarusPath( value, path ) || uint64_t( scripts.Num( ) ) + 1 > work ) {
+		common->Warning( "q3Convert: ICARUS path or lookup budget exhausted in %s at %d", parent, index );
+		return false;
+	}
+	work -= uint64_t( scripts.Num( ) ) + 1;
+	common->Printf( "q3Convert: ICARUS edge %s:%d -> %s\n", parent, index, path.c_str( ) );
+	for ( int i = 0; i < scripts.Num( ); ++i ) {
+		if ( idStr::Cmp( scripts[ i ].name, path.c_str( ) ) == 0 ) {
+			return true;
+		}
+	}
+	if ( scripts.Num( ) == 4096 ) {
+		common->Warning( "q3Convert: ICARUS graph exceeds 4096 scripts" );
+		return false;
+	}
+	icarusPath_t record;
+	idStr::Copynz( record.name, path.c_str( ), sizeof( record.name ) );
+	scripts.Append( record );
+	return true;
+}
+
+static bool ResolveIcarusSound( const assetSet_t &assets, const char *sample, assetReference_t &reference ) {
+	char normalized[ 512 ];
+	if ( !archiveView_t::Normalize( sample, normalized ) || idStr::Cmpn( normalized, "sound/", 6 ) != 0 ) {
+		return false;
+	}
+	idStr path( normalized );
+	path.StripFileExtension( );
+	const idStr wave = path + ".wav";
+	const idStr mp3	 = path + ".mp3";
+	return assets.Find( wave, reference ) || assets.Find( mp3, reference );
+}
+
+static bool WriteDecodedMp3( const idList<unsigned char> &bytes, idFile &file ) {
+	const unsigned char blank[ 44 ] = { 0 };
+	if ( file.Write( blank, sizeof( blank ) ) != sizeof( blank ) ) {
+		return false;
+	}
+	mp3dec_t decoder;
+	mp3dec_init( &decoder );
+	int			 offset	  = 0;
+	int			 channels = 0;
+	int			 rate	  = 0;
+	unsigned int pcmBytes = 0;
+	while ( offset < bytes.Num( ) ) {
+		mp3dec_frame_info_t frame = { };
+		mp3d_sample_t		samples[ MINIMP3_MAX_SAMPLES_PER_FRAME ];
+		const int			frames =
+			mp3dec_decode_frame( &decoder, bytes.Ptr( ) + offset, bytes.Num( ) - offset, samples, &frame );
+		if ( frame.frame_bytes <= 0 || frame.frame_bytes > bytes.Num( ) - offset ) {
+			break;
+		}
+		offset += frame.frame_bytes;
+		if ( frames == 0 ) {
+			continue;
+		}
+		if ( frame.channels < 1 || frame.channels > 2 || frame.hz <= 0 || frame.hz > 48000 ||
+			 frames > MINIMP3_MAX_SAMPLES_PER_FRAME / frame.channels ||
+			 ( channels != 0 && ( channels != frame.channels || rate != frame.hz ) ) ) {
+			return false;
+		}
+		channels					   = frame.channels;
+		rate						   = frame.hz;
+		const int		   sampleCount = frames * channels;
+		const unsigned int blockBytes  = sampleCount * 2;
+		if ( blockBytes > 64u * 1024u * 1024u - pcmBytes ) {
+			return false;
+		}
+		unsigned char pcm[ 2 * MINIMP3_MAX_SAMPLES_PER_FRAME ];
+		for ( int i = 0; i < sampleCount; ++i ) {
+			const unsigned short sample = static_cast<unsigned short>( samples[ i ] );
+			pcm[ i * 2 ]				= static_cast<unsigned char>( sample );
+			pcm[ i * 2 + 1 ]			= static_cast<unsigned char>( sample >> 8 );
+		}
+		if ( file.Write( pcm, blockBytes ) != int( blockBytes ) ) {
+			return false;
+		}
+		pcmBytes += blockBytes;
+	}
+	return pcmBytes > 0 && file.Seek( 0, FS_SEEK_SET ) == 0 && file.Write( "RIFF", 4 ) == 4 &&
+		   file.WriteUnsignedInt( 36 + pcmBytes ) == 4 && file.Write( "WAVEfmt ", 8 ) == 8 &&
+		   file.WriteUnsignedInt( 16 ) == 4 && file.WriteUnsignedShort( 1 ) == 2 &&
+		   file.WriteUnsignedShort( channels ) == 2 && file.WriteUnsignedInt( rate ) == 4 &&
+		   file.WriteUnsignedInt( rate * channels * 2 ) == 4 && file.WriteUnsignedShort( channels * 2 ) == 2 &&
+		   file.WriteUnsignedShort( 16 ) == 2 && file.Write( "data", 4 ) == 4 && file.WriteUnsignedInt( pcmBytes ) == 4;
+}
+
+static void ExportIcarusSound( const char *base, const char *member, const char *stem ) {
+	if ( !idGameDirPolicy::IsPortableSegment( stem ) ) {
+		common->Warning( "q3Convert: invalid sound output stem" );
+		return;
+	}
+	assetSet_t			  assets;
+	assetReference_t	  reference;
+	idList<unsigned char> bytes;
+	if ( !OpenSources( base, assets ) || !ResolveIcarusSound( assets, member, reference ) ||
+		 !assets.Read( reference, bytes, 16u * 1024u * 1024u ) ) {
+		common->Warning( "q3Convert: cannot read retail sound '%s'", member );
+		return;
+	}
+	const idStr output	= idStr( "sound/q3convert/" ) + stem + ".wav";
+	const idStr pending = output + ".pending";
+	if ( fileSystem->ReadFile( output, NULL ) >= 0 || fileSystem->ReadFile( pending, NULL ) >= 0 ) {
+		common->Warning( "q3Convert: sound output already exists: %s", output.c_str( ) );
+		return;
+	}
+	bool success;
+	{
+		idFileLocal file( fileSystem->OpenFileWrite( pending ) );
+		const bool	mp3 = idStr::CheckExtension( reference.name, ".mp3" );
+		success			= static_cast<idFile *>( file ) != NULL &&
+						  ( mp3 ? WriteDecodedMp3( bytes, *static_cast<idFile *>( file ) )
+								: bytes.Num( ) >= 44 && memcmp( bytes.Ptr( ), "RIFF", 4 ) == 0 &&
+									  memcmp( bytes.Ptr( ) + 8, "WAVE", 4 ) == 0 &&
+									  file->Write( bytes.Ptr( ), bytes.Num( ) ) == bytes.Num( ) ) &&
+						  file->Sync( );
+	}
+	if ( !success || !fileSystem->PromoteFile( pending, output ) ) {
+		fileSystem->RemoveFileChecked( pending );
+		common->Warning( "q3Convert: sound export failed for '%s'", reference.name );
+		return;
+	}
+	common->Printf( "q3Convert: exported sound '%s' -> %s\n", reference.name, output.c_str( ) );
+}
+
+static void IcarusMapInfo( const char *base, const char *member ) {
+	bspSettings_t  limits;
+	const uint64_t scratch = uint64_t( 4096 + 16 ) * sizeof( icarusPath_t ) + icarusView_t::MAX_BYTES + 65536;
+	limits.memoryLimit -= size_t( scratch );
+	assetSet_t			 assets;
+	assetReference_t	 reference;
+	idList<icarusPath_t> scripts;
+	uint64_t			 work = limits.maximumReferences;
+	if ( !OpenSources( base, assets, limits ) || assets.MemoryBytes( ) >= limits.memoryLimit ) {
+		return;
+	}
+	limits.memoryLimit -= size_t( assets.MemoryBytes( ) );
+	int invalid = 0;
+	{
+		idList<unsigned char> bytes;
+		bspView_t			  bsp;
+		entityView_t		  entities;
+		entitySettings_t	  settings;
+		settings.limits = limits;
+		if ( !assets.Find( member, reference ) || !assets.Read( reference, bytes, limits.memoryLimit ) ||
+			 !bsp.Open( bytes.Ptr( ), bytes.Num( ), limits ) || !entities.Open( bsp, settings ) ) {
+			common->Warning( "q3Convert: cannot read entities for ICARUS map '%s'", member );
+			return;
+		}
+		const uint64_t sourceWork =
+			assets.Diagnostic( ).references + bsp.Diagnostic( ).referencesChecked + entities.Diagnostic( ).references;
+		if ( sourceWork > work ) {
+			common->Warning( "q3Convert: ICARUS map validation exceeds the work budget" );
+			return;
+		}
+		work -= sourceWork;
+		for ( int entity = 0; entity < entities.Count( ); ++entity ) {
+			for ( int pairIndex = 0; pairIndex < entities.Entity( entity )->pairCount; ++pairIndex ) {
+				if ( work == 0 ) {
+					common->Warning( "q3Convert: ICARUS map entity budget exhausted" );
+					return;
+				}
+				--work;
+				const entityPair_t	 *pair	 = entities.Pair( entity, pairIndex );
+				const entityString_t &key	 = pair->key;
+				const entityString_t  suffix = { key.offset + key.length - 6, 6 };
+				if ( key.length < 6 || !entities.Equal( suffix, "script" ) ) {
+					continue;
+				}
+				char value[ 512 ];
+				if ( !entities.CopyString( pair->value, value, sizeof( value ) ) ) {
+					common->Warning( "q3Convert: oversized ICARUS reference on entity %d", entity );
+					++invalid;
+				} else if ( !EnqueueIcarus( value, "entity", entity, scripts, work ) ) {
+					++invalid;
+				}
+			}
+		}
+	}
+	const int			  roots		  = scripts.Num( );
+	int					  missing	  = 0;
+	int					  decoded	  = 0;
+	int					  dynamicRuns = 0;
+	uint64_t			  blocks	  = 0;
+	idList<unsigned char> bytes;
+	for ( int i = 0; i < scripts.Num( ); ++i ) {
+		const icarusPath_t script = scripts[ i ];
+		if ( !assets.Find( script.name, reference ) ) {
+			common->Warning( "q3Convert: missing ICARUS dependency '%s'", script.name );
+			++missing;
+			continue;
+		}
+		if ( !assets.Read( reference, bytes, icarusView_t::MAX_BYTES ) ) {
+			common->Warning( "q3Convert: cannot read ICARUS dependency '%s'", script.name );
+			++invalid;
+			continue;
+		}
+		const uint64_t scriptWork = uint64_t( bytes.Num( ) ) + assets.Diagnostic( ).references;
+		if ( scriptWork > work ) {
+			common->Warning( "q3Convert: ICARUS graph work budget exhausted at '%s'", script.name );
+			return;
+		}
+		work -= scriptWork;
+		icarusView_t view;
+		if ( !view.Open( bytes.Ptr( ), bytes.Num( ) ) ) {
+			common->Warning( "q3Convert: invalid ICARUS dependency '%s' (error %d at byte %d)", script.name,
+							 int( view.Error( ) ), view.ErrorOffset( ) );
+			++invalid;
+			continue;
+		}
+		++decoded;
+		blocks += uint64_t( view.Count( ) );
+		int					offset = icarusView_t::FIRST_INSTRUCTION;
+		icarusInstruction_t instruction;
+		while ( view.ReadInstruction( offset, instruction ) ) {
+			const char *dependency = view.LiteralDependency( instruction );
+			if ( dependency != NULL ) {
+				if ( !EnqueueIcarus( dependency, script.name, offset, scripts, work ) ) {
+					++invalid;
+				}
+			} else if ( instruction.opcode == 32 ) {
+				common->Warning( "q3Convert: unresolved ICARUS RUN in '%s' at byte %d", script.name, offset );
+				++dynamicRuns;
+			}
+			offset = instruction.nextOffset;
+		}
+	}
+	common->Printf( "q3Convert: ICARUS map '%s': %d roots, %d decoded scripts, %llu blocks, %d missing, "
+					"%d invalid, %d unresolved RUN instructions\n",
+					member, roots, decoded, static_cast<unsigned long long>( blocks ), missing, invalid, dynamicRuns );
+}
+
+static void IcarusTranslate( const char *base, const char *member, const char *stem ) {
+	if ( !idGameDirPolicy::IsPortableSegment( stem ) ) {
+		common->Warning( "q3Convert: invalid ICARUS output stem" );
+		return;
+	}
+	assetSet_t			  assets;
+	assetReference_t	  reference;
+	idList<unsigned char> bytes;
+	if ( !OpenSources( base, assets ) || !assets.Find( member, reference ) ||
+		 !assets.Read( reference, bytes, icarusView_t::MAX_BYTES ) ) {
+		common->Warning( "q3Convert: cannot read ICARUS archive member '%s'", member );
+		return;
+	}
+	icarusView_t view;
+	if ( !view.Open( bytes.Ptr( ), bytes.Num( ) ) ) {
+		common->Warning( "q3Convert: invalid ICARUS '%s' (error %d at byte %d)", reference.name, int( view.Error( ) ),
+						 view.ErrorOffset( ) );
+		return;
+	}
+	const idStr output	= idStr( "script/q3convert/" ) + stem + ".script";
+	const idStr pending = output + ".pending";
+	if ( fileSystem->ReadFile( output, NULL ) >= 0 || fileSystem->ReadFile( pending, NULL ) >= 0 ) {
+		common->Warning( "q3Convert: ICARUS output already exists: %s", output.c_str( ) );
+		return;
+	}
+	bool				success;
+	icarusTranslation_t result;
+	{
+		idFileLocal file( fileSystem->OpenFileWrite( pending ) );
+		success =
+			static_cast<idFile *>( file ) != NULL && WriteIcarusScript( view, stem, *file, result ) && file->Sync( );
+	}
+	if ( !success || !fileSystem->PromoteFile( pending, output ) ) {
+		fileSystem->RemoveFileChecked( pending );
+		common->Warning( "q3Convert: ICARUS translation failed for '%s' (opcode %u at byte %d)", reference.name,
+						 result.opcode, result.offset );
+		return;
+	}
+	common->Printf( "q3Convert: translated ICARUS '%s': %d instructions -> %s\n", reference.name, result.instructions,
+					output.c_str( ) );
+}
+
+static bool BindSkeletalMaterials( assetSet_t &assets, const glmView_t &mesh, const char *skinMember, const char *stem,
+								   uint64_t held, idList<idStr> &native, idList<const char *> &materials,
+								   idList<idStr> &owned ) {
+	assetReference_t		 reference;
+	idList<unsigned char>	 skinBytes;
+	idList<ravenSkinEntry_t> skin;
+	shaderLibrary_t			 library;
+	if ( strcmp( skinMember, "-" ) != 0 &&
+		 ( !assets.Find( skinMember, reference ) || !assets.Read( reference, skinBytes, 1024 * 1024 ) ||
+		   !ReadRavenSkin( skinBytes.Ptr( ), skinBytes.Num( ), skin ) ) ) {
+		common->Warning( "q3Convert: invalid skeletal skin '%s'", skinMember );
+		return false;
+	}
+	if ( !library.Open( assets ) ) {
+		common->Warning( "q3Convert: invalid skeletal shader library" );
+		return false;
+	}
+	const shaderView_t			implicitSource;
+	const idList<unsigned char> implicitBytes;
+	const uint64_t				budget = bspSettings_t( ).maximumReferences;
+	if ( library.Diagnostic( ).references > budget ) {
+		return false;
+	}
+	uint64_t work	   = budget - library.Diagnostic( ).references;
+	uint64_t output	   = 512u * 1024u * 1024u;
+	uint64_t imageWork = output;
+	held += skinBytes.NumAllocated( ) + uint64_t( skin.NumAllocated( ) ) * sizeof( ravenSkinEntry_t );
+	native.SetNum( mesh.SurfaceCount( ) );
+	materials.SetNum( mesh.SurfaceCount( ) );
+	idList<idStr> sourceNames;
+	sourceNames.SetNum( mesh.SurfaceCount( ) );
+	for ( int i = 0; i < mesh.SurfaceCount( ); ++i ) {
+		glmSurface_t surface;
+		if ( !mesh.ReadSurface( i, surface ) ) {
+			return false;
+		}
+		const char *shader = RavenSurfaceShader( surface, skin );
+		materials[ i ]	   = NULL;
+		if ( shader == NULL ) {
+			continue;
+		}
+		char normalized[ 512 ];
+		if ( !archiveView_t::Normalize( shader, normalized ) ) {
+			return false;
+		}
+		sourceNames[ i ] = normalized;
+		int shared		 = 0;
+		while ( shared < i && sourceNames[ shared ].Icmp( normalized ) != 0 ) {
+			++shared;
+		}
+		if ( shared < i ) {
+			materials[ i ] = materials[ shared ];
+			continue;
+		}
+		const idStr				   materialStem = idStr( stem ) + "_skin_" + va( "%d", i );
+		const libraryDefinition_t *definition	= library.Definition( library.FindModelShader( normalized ) );
+		const libraryFile_t		  *source		= definition != NULL ? library.File( definition->file ) : NULL;
+		const uint64_t			   extra = source == NULL ? library.MemoryBytes( )
+														  : library.MemoryBytes( ) - source->view.MemoryBytes( ) -
+																uint64_t( source->bytes.NumAllocated( ) );
+		if ( !ExportMaterial( assets, source != NULL ? source->view : implicitSource,
+							  source != NULL ? source->bytes : implicitBytes,
+							  definition != NULL ? definition->shader : -1, held + extra, materialStem, native[ i ],
+							  owned, work, output, imageWork, source == NULL ? normalized : NULL ) ) {
+			common->Warning( "q3Convert: failed skeletal shader '%s' on '%s'", normalized, surface.name );
+			return false;
+		}
+		materials[ i ] = native[ i ].c_str( );
+	}
+	return true;
+}
+
+static void InspectSkeletalTags( const glmView_t &mesh, const glaView_t &skeleton ) {
+	int rigidTags		= 0;
+	int unsupportedTags = 0;
+	for ( int i = 0; i < mesh.SurfaceCount( ); ++i ) {
+		glmSurface_t surface;
+		if ( !mesh.ReadSurface( i, surface ) ) {
+			common->Warning( "q3Convert: unable to read skeletal surface %d", i );
+			return;
+		}
+		if ( ( surface.flags & 1u ) == 0 ) {
+			continue;
+		}
+		ravenRigidTag_t tag;
+		glaBone_t		bone;
+		if ( !ReadRavenRigidTag( mesh, skeleton, i, tag ) || !skeleton.ReadBone( tag.bone, bone ) ) {
+			common->Warning( "q3Convert: unsupported Raven tag '%s' (surface %d)", surface.name, i );
+			++unsupportedTags;
+			continue;
+		}
+		common->Printf( "q3Convert: Raven tag '%s' surface %d bone %d '%s' origin (%.9g %.9g %.9g) "
+						"axes (%.9g %.9g %.9g) (%.9g %.9g %.9g) (%.9g %.9g %.9g)\n",
+						surface.name, i, tag.bone, bone.name, tag.origin[ 0 ], tag.origin[ 1 ], tag.origin[ 2 ],
+						tag.axis[ 0 ][ 0 ], tag.axis[ 0 ][ 1 ], tag.axis[ 0 ][ 2 ], tag.axis[ 1 ][ 0 ],
+						tag.axis[ 1 ][ 1 ], tag.axis[ 1 ][ 2 ], tag.axis[ 2 ][ 0 ], tag.axis[ 2 ][ 1 ],
+						tag.axis[ 2 ][ 2 ] );
+		++rigidTags;
+	}
+	common->Printf( "q3Convert: %d rigid Raven tags, %d unsupported (%d bones, %d frames)\n", rigidTags,
+					unsupportedTags, skeleton.BoneCount( ), skeleton.FrameCount( ) );
+}
+
+// A NULL stem requests read-only tag inspection using the same input checks.
+static void ExportSkeletal( const char *base, const char *meshMember, const char *skeletonMember, const char *stem,
+							const int *clip = NULL, const char *clipName = NULL, const char *skinMember = NULL,
+							float rootSpeed = 0.0f ) {
+	if ( stem != NULL && !idGameDirPolicy::IsPortableSegment( stem ) ) {
+		common->Warning( "q3Convert: invalid skeletal output stem" );
+		return;
+	}
+	assetSet_t			  assets;
+	assetReference_t	  meshReference;
+	assetReference_t	  skeletonReference;
+	idList<unsigned char> meshBytes;
+	idList<unsigned char> skeletonBytes;
+	const int			  maximumInput = 64 * 1024 * 1024;
+	const bool			  useDefault   = idStr::Cmp( skeletonMember, "*default" ) == 0;
+	if ( useDefault && clipName != NULL ) {
+		common->Warning( "q3Convert: the built-in GLM skeleton has no named animation clips" );
+		return;
+	}
+	if ( !OpenSources( base, assets ) || !assets.Find( meshMember, meshReference ) ||
+		 !assets.Read( meshReference, meshBytes, maximumInput ) ||
+		 ( !useDefault && ( !assets.Find( skeletonMember, skeletonReference ) ||
+							!assets.Read( skeletonReference, skeletonBytes, maximumInput ) ) ) ) {
+		common->Warning( "q3Convert: could not read the GLM and GLA inputs" );
+		return;
+	}
+	glaView_t skeleton;
+	glmView_t mesh;
+	const bool validSkeleton =
+		useDefault ? skeleton.OpenDefault( ) : skeleton.Open( skeletonBytes.Ptr( ), skeletonBytes.Num( ) );
+	if ( !validSkeleton || !mesh.Open( meshBytes.Ptr( ), meshBytes.Num( ), skeleton ) ) {
+		common->Warning( "q3Convert: invalid GLM mesh or mismatched GLM/GLA skeleton" );
+		return;
+	}
+	if ( !useDefault ) {
+		char		expected[ 512 ];
+		const idStr animation = idStr( mesh.AnimationPath( ) ) + ".gla";
+		if ( !archiveView_t::Normalize( animation, expected ) ||
+			 idStr::Icmp( expected, skeletonReference.name ) != 0 ) {
+			common->Warning( "q3Convert: GLM references '%s', supplied GLA is '%s'", animation.c_str( ),
+							 skeletonReference.name );
+			return;
+		}
+	}
+	if ( stem == NULL ) {
+		InspectSkeletalTags( mesh, skeleton );
+		return;
+	}
+	int namedRange[ 3 ];
+	if ( clipName != NULL ) {
+		idStr config = skeletonReference.name;
+		config.StripFilename( );
+		config += "/animation.cfg";
+		assetReference_t	  reference;
+		idList<unsigned char> bytes;
+		ravenClip_t			  authored;
+		if ( !assets.Find( config, reference ) || !assets.Read( reference, bytes, 1024 * 1024 ) ||
+			 !ReadRavenClip( bytes.Ptr( ), bytes.Num( ), clipName, skeleton.FrameCount( ), authored ) ) {
+			common->Warning( "q3Convert: missing or invalid clip '%s' in '%s'", clipName, config.c_str( ) );
+			return;
+		}
+		namedRange[ 0 ] = authored.first;
+		namedRange[ 1 ] = authored.count;
+		namedRange[ 2 ] = authored.frameRate;
+		clip			= namedRange;
+		common->Printf( "q3Convert: Raven clip %s: first %d, count %d, loop %d, source rate %d\n", clipName,
+						authored.first, authored.count, authored.loopFrames, authored.frameRate );
+	}
+	const idStr output	= idStr( "models/q3convert/" ) + stem + ( clip != NULL ? ".md5anim" : ".md5mesh" );
+	const idStr pending = output + ".pending";
+	if ( fileSystem->ReadFile( output, NULL ) >= 0 || fileSystem->ReadFile( pending, NULL ) >= 0 ) {
+		common->Warning( "q3Convert: skeletal output already exists: %s", output.c_str( ) );
+		return;
+	}
+	idList<idStr>		 owned;
+	idList<idStr>		 nativeMaterials;
+	idList<const char *> materials;
+	const uint64_t		 held = uint64_t( meshBytes.NumAllocated( ) ) + skeletonBytes.NumAllocated( );
+	const bool bound = skinMember == NULL ||
+					   BindSkeletalMaterials( assets, mesh, skinMember, stem, held, nativeMaterials, materials, owned );
+	bool	   written = false;
+	if ( bound ) {
+		idFileLocal file( fileSystem->OpenFileWrite( pending ) );
+		written = static_cast<idFile *>( file ) != NULL &&
+				  ( clip != NULL ? WriteMd5Anim( *file, mesh, skeleton, clip[ 0 ], clip[ 1 ], clip[ 2 ],
+												 bspSettings_t( ), rootSpeed )
+								 : WriteMd5Mesh( *file, mesh, skeleton, bspSettings_t( ), materials.Ptr( ) ) ) &&
+				  file->Sync( );
+	}
+	if ( !written || !fileSystem->PromoteFile( pending, output ) ) {
+		if ( bound ) {
+			fileSystem->RemoveFileChecked( pending );
+		}
+		for ( int i = 0; i < owned.Num( ); ++i ) {
+			fileSystem->RemoveFileChecked( owned[ i ] );
+		}
+		common->Warning( "q3Convert: MD5 export failed" );
+		return;
+	}
+	if ( clip != NULL ) {
+		common->Printf( "q3Convert: wrote native MD5 animation %s (%d frames at %d fps)\n", output.c_str( ), clip[ 1 ],
+						( clip[ 2 ] < 0 ? -clip[ 2 ] : clip[ 2 ] ) );
+	} else if ( skinMember != NULL && strcmp( skinMember, "-" ) == 0 ) {
+		common->Printf( "q3Convert: wrote native MD5 mesh %s with bound embedded Raven shaders\n", output.c_str( ) );
+	} else if ( skinMember != NULL ) {
+		common->Printf( "q3Convert: wrote native MD5 mesh %s with bound Raven skin %s\n", output.c_str( ), skinMember );
+	} else {
+		common->Printf( "q3Convert: wrote native MD5 mesh %s; source material names retained\n", output.c_str( ) );
+	}
+}
+
+static void ProcAreaInfo( const idCmdArgs &args ) {
+	const char				*crcArg = args.Argv( 3 );
+	char					*end;
+	const unsigned long long crc = strtoull( crcArg, &end, 10 );
+	if ( *crcArg < '0' || *crcArg > '9' || *end != '\0' || crc > UINT32_MAX ) {
+		common->Warning( "q3Convert: expected unsigned native map geometry CRC" );
+		return;
+	}
+	double point[ 3 ];
+	for ( int axis = 0; axis < 3; ++axis ) {
+		const char *arg = args.Argv( axis + 4 );
+		point[ axis ]	= strtod( arg, &end );
+		if ( end == arg || *end != '\0' ) {
+			common->Warning( "q3Convert: expected finite point coordinates" );
+			return;
+		}
+	}
+	idFileLocal file( fileSystem->OpenExplicitFileRead( args.Argv( 2 ) ) );
+	if ( static_cast<idFile *>( file ) == NULL ) {
+		common->Warning( "q3Convert: cannot open native PROC '%s'", args.Argv( 2 ) );
+		return;
+	}
+	procAreaView_t		 view;
+	procAreaDiagnostic_t diagnostic;
+	idList<procAreaBounds_t> bounds;
+	const bool				 includeBounds = args.Argc( ) == 8;
+	if ( !ReadProcAreas( *static_cast<idFile *>( file ), uint32_t( crc ), bspSettings_t( ), view, diagnostic,
+						 includeBounds ? &bounds : NULL ) ) {
+		common->Warning( "q3Convert: native PROC ownership rejected (error %d, node %d)", int( diagnostic.error ),
+						 diagnostic.sourceNode );
+		return;
+	}
+	const int area = view.AreaAt( point );
+	if ( area == procAreaView_t::INVALID ) {
+		common->Warning( "q3Convert: expected finite point coordinates" );
+		return;
+	}
+	common->Printf( "q3Convert: native PROC ownership: %d areas, %d nodes, depth %d, point area %d (-1 = solid)\n",
+					view.AreaCount( ), view.NodeCount( ), diagnostic.depth, area );
+	for ( int index = 0; index < bounds.Num( ); ++index ) {
+		const procAreaBounds_t &box = bounds[ index ];
+		if ( !box.hasVertices ) {
+			common->Printf( "q3Convert: native PROC area %d has no vertices\n", index );
+			continue;
+		}
+		common->Printf( "q3Convert: native PROC area %d raw bounds (%g %g %g) (%g %g %g)\n", index,
+						double( box.minimum[ 0 ] ), double( box.minimum[ 1 ] ), double( box.minimum[ 2 ] ),
+						double( box.maximum[ 0 ] ), double( box.maximum[ 1 ] ), double( box.maximum[ 2 ] ) );
+	}
+}
+
+static void RefreshRetainedLighting( const idCmdArgs &args, const bspView_t &bsp, const idList<unsigned char> &source,
+									 bool grouped, bool bakeOnly, bool trimLights ) {
+	const char *inputStem  = args.Argv( 3 );
+	const char *outputStem = args.Argv( 4 );
+	if ( !idGameDirPolicy::IsPortableSegment( inputStem ) || !idGameDirPolicy::IsPortableSegment( outputStem ) ||
+		 strchr( inputStem, '.' ) != NULL || strchr( outputStem, '.' ) != NULL || strlen( inputStem ) > 100 ||
+		 strlen( outputStem ) > 100 || idStr::Icmp( inputStem, outputStem ) == 0 ) {
+		common->Warning( "q3Convert: light-refresh requires distinct portable map stems" );
+		return;
+	}
+	mapSettings_t	   settings;
+	settings.groupPoints	= grouped;
+	settings.bakeOnlyPoints = bakeOnly;
+	lightRaySettings_t trim;
+	if ( trimLights ) {
+		char *spacingEnd;
+		char *depthEnd;
+		trim.spacing		= strtod( args.Argv( 6 ), &spacingEnd );
+		trim.referenceDepth = strtod( args.Argv( 7 ), &depthEnd );
+		if ( *spacingEnd != '\0' || *depthEnd != '\0' || PointTrimSegments( trim ) == 0 ) {
+			common->Warning( "q3Convert: light-refresh requires a positive trim grid of at most 51 segments" );
+			return;
+		}
+		settings.pointTrim = &trim;
+		settings.spotTrim  = &trim;
+		if ( UsesDenseLightRays( &trim ) ) {
+			settings.geometry.limits.maximumReferences = DENSE_LIGHT_TRACE_REFERENCE_LIMIT;
+		}
+	}
+	const idStr inputBase = idStr( "maps/q3convert/" ) + inputStem;
+	const idStr outputBase = idStr( "maps/q3convert/" ) + outputStem;
+	const idStr output	   = outputBase + ".map";
+	const idStr pending	  = output + ".pending";
+	if ( GridPathExists( output ) || GridPathExists( pending ) || !RefreshCompanionSlotsAvailable( outputBase ) ) {
+		common->Warning( "q3Convert: light-refresh output already exists: %s", output.c_str( ) );
+		return;
+	}
+	char hash[ 65 ];
+	HashSourceBytes( source, hash );
+	const idStr header = va( "{\n\"version\":1,\n\"stringEncoding\":\"source-bytes-as-U+0000-U+00FF\",\n"
+							 "\"sourceBspSha256\":\"%s\",",
+							 hash );
+	{
+		idFileLocal provenance( fileSystem->OpenFileRead( inputBase + ".entities.json", false ) );
+		char		prefix[ 256 ];
+		if ( static_cast<idFile *>( provenance ) == NULL ||
+			 provenance->Read( prefix, header.Length( ) ) != header.Length( ) ||
+			 memcmp( prefix, header.c_str( ), header.Length( ) ) != 0 ) {
+			common->Warning( "q3Convert: light-refresh BSP does not match map provenance" );
+			return;
+		}
+	}
+	entityView_t	   entities;
+	retainedLightSet_t lights;
+	if ( !entities.Open( bsp ) || !lights.Open( entities, source.Num( ) ) || lights.Count( ) == 0 ) {
+		common->Warning( "q3Convert: light-refresh requires a valid retained BSP light set" );
+		return;
+	}
+	settings.retainedLights = &lights;
+	settings.geometry.limits.memoryLimit -= source.Num( );
+	const idStr prefix			= idStr( "lights/jkx/" ) + inputStem;
+	settings.surfaceLightPrefix = prefix.c_str( );
+	if ( ( grouped && ( declManager->FindMaterial( prefix + "/jkx_sublight_fit", false ) == NULL ||
+						declManager->FindMaterial( prefix + "/spot/jkx_sublight_fit", false ) == NULL ) ) ||
+		 ( bakeOnly && declManager->FindMaterial( prefix + "/jkx_bake_point", false ) == NULL ) ) {
+		common->Warning( "q3Convert: light-refresh requires the source scene's generated light-role materials" );
+		return;
+	}
+	idList<char> original;
+	{
+		idFileLocal input( fileSystem->OpenFileRead( inputBase + ".map", false ) );
+		const int	length = static_cast<idFile *>( input ) != NULL ? input->Length( ) : 0;
+		if ( length <= 0 || length > 64 * 1024 * 1024 ||
+			 uint64_t( length ) > settings.geometry.limits.memoryLimit / 3 ) {
+			common->Warning( "q3Convert: light-refresh input map is missing or exceeds its memory budget" );
+			return;
+		}
+		original.SetNum( length );
+		if ( input->Read( original.Ptr( ), length ) != length ) {
+			common->Warning( "q3Convert: light-refresh input map read failed" );
+			return;
+		}
+	}
+	idFile_Memory replacement;
+	mapReport_t	  report;
+	if ( !WriteRetainedMapLights( bsp, replacement, settings, report ) ) {
+		common->Warning( "q3Convert: light-refresh could not regenerate retained lights (%d, source light %d, "
+						 "work %llu/%llu)",
+						 int( report.error ), report.failedLightEntity,
+						 static_cast<unsigned long long>( report.references ),
+						 static_cast<unsigned long long>( settings.geometry.limits.maximumReferences ) );
+		return;
+	}
+	bool success;
+	{
+		idFileLocal candidate( fileSystem->OpenFileWrite( pending ) );
+		success = static_cast<idFile *>( candidate ) != NULL &&
+				  SpliceRetainedMapLights( original.Ptr( ), original.Num( ), replacement.GetDataPtr( ),
+										   replacement.Length( ), *candidate, settings, report ) &&
+				  candidate->Sync( );
+	}
+	idList<idStr> companions;
+	if ( !success || !CopyRefreshCompanions( inputBase, outputBase, companions ) ||
+		 !fileSystem->PromoteFile( pending, output ) ) {
+		fileSystem->RemoveFileChecked( pending );
+		for ( int i = 0; i < companions.Num( ); ++i ) {
+			fileSystem->RemoveFileChecked( companions[ i ] );
+		}
+		if ( report.error == MAP_LIGHT_ROLE_CONFLICT ) {
+			common->Warning(
+				"q3Convert: light-refresh needs group-points and/or bake-only-points to retain source roles" );
+			return;
+		}
+		common->Warning( "q3Convert: light-refresh rejected the map or could not publish output (%d)",
+						 int( report.error ) );
+		return;
+	}
+	common->Printf( "q3Convert: refreshed %d retained lights in %s\n", report.retainedLights, output.c_str( ) );
+}
+
+static void RefreshSurfaceLighting( const idCmdArgs &args, const bspView_t &bsp, const idList<unsigned char> &source ) {
+	const char *inputStem  = args.Argv( 3 );
+	const char *outputStem = args.Argv( 4 );
+	if ( !idGameDirPolicy::IsPortableSegment( inputStem ) || !idGameDirPolicy::IsPortableSegment( outputStem ) ||
+		 strchr( inputStem, '.' ) != NULL || strchr( outputStem, '.' ) != NULL || strlen( inputStem ) > 100 ||
+		 strlen( outputStem ) > 100 || idStr::Icmp( inputStem, outputStem ) == 0 ) {
+		common->Warning( "q3Convert: surface-refresh requires distinct portable map stems" );
+		return;
+	}
+	lightRaySettings_t trim;
+	if ( args.Argc( ) == 9 ) {
+		char *spacingEnd;
+		char *depthEnd;
+		trim.spacing		= strtod( args.Argv( 7 ), &spacingEnd );
+		trim.referenceDepth = strtod( args.Argv( 8 ), &depthEnd );
+		if ( *spacingEnd != '\0' || *depthEnd != '\0' || PointTrimSegments( trim ) == 0 ) {
+			common->Warning( "q3Convert: surface-refresh requires a positive trim grid of at most 51 segments" );
+			return;
+		}
+	}
+	const idStr inputBase  = idStr( "maps/q3convert/" ) + inputStem;
+	const idStr outputBase = idStr( "maps/q3convert/" ) + outputStem;
+	const idStr material   = idStr( "materials/q3convert/" ) + outputStem + "_surface_lights.mtr";
+	if ( GridPathExists( outputBase + ".map" ) || GridPathExists( outputBase + ".map.pending" ) ||
+		 GridPathExists( outputBase + ".proc" ) || GridPathExists( outputBase + ".mapc" ) ||
+		 GridPathExists( material ) || GridPathExists( material + ".pending" ) ||
+		 !RefreshCompanionSlotsAvailable( outputBase ) ) {
+		common->Warning( "q3Convert: surface-refresh requires a fresh output namespace" );
+		return;
+	}
+	char hash[ 65 ];
+	HashSourceBytes( source, hash );
+	const idStr header = va( "{\n\"version\":1,\n\"stringEncoding\":\"source-bytes-as-U+0000-U+00FF\",\n"
+							 "\"sourceBspSha256\":\"%s\",",
+							 hash );
+	{
+		idFileLocal provenance( fileSystem->OpenFileRead( inputBase + ".entities.json", false ) );
+		char		prefix[ 256 ];
+		if ( static_cast<idFile *>( provenance ) == NULL ||
+			 provenance->Read( prefix, header.Length( ) ) != header.Length( ) ||
+			 memcmp( prefix, header.c_str( ), header.Length( ) ) != 0 ) {
+			common->Warning( "q3Convert: surface-refresh BSP does not match map provenance" );
+			return;
+		}
+	}
+	idList<char> original;
+	{
+		idFileLocal input( fileSystem->OpenFileRead( inputBase + ".map", false ) );
+		const int	length = static_cast<idFile *>( input ) != NULL ? input->Length( ) : 0;
+		if ( length <= 0 || length > 64 * 1024 * 1024 ||
+			 uint64_t( length ) * 3 + source.Num( ) >= bspSettings_t( ).memoryLimit ) {
+			common->Warning( "q3Convert: surface-refresh input map is missing or exceeds its memory budget" );
+			return;
+		}
+		original.SetNum( length );
+		if ( input->Read( original.Ptr( ), length ) != length ) {
+			common->Warning( "q3Convert: surface-refresh input map read failed" );
+			return;
+		}
+	}
+	ExportLitScene( bsp, source.Ptr( ), 0, outputStem, args.Argv( 5 ), NULL, args.Argc( ) == 9 ? &trim : NULL,
+					true, false, false, NULL, 0, false, false, false, &original, &inputBase );
+}
+
+static bool SourceAmbientBounds( const idStr &map, uint32_t crc, const procAreaView_t &ownership,
+								 idList<procAreaBounds_t> &bounds ) {
+	if ( sessLocal.IsMapSpawned( ) || renderSystem == NULL ) {
+		common->Warning( "q3Convert: source grid export requires an isolated client at the menu" );
+		return false;
+	}
+	idRenderWorld *allocated = renderSystem->AllocRenderWorld( );
+	if ( allocated == NULL ) {
+		return false;
+	}
+	idRenderWorldLocal &world = *static_cast<idRenderWorldLocal *>( allocated );
+	bool				success =
+		world.InitFromMap( map.c_str( ) ) && world.mapFileCRC == crc && world.NumAreas( ) == ownership.AreaCount( );
+	if ( success ) {
+		bounds.SetNum( world.NumAreas( ) );
+		for ( int area = 0; area < bounds.Num( ); ++area ) {
+			const idBounds &renderBounds = world.portalAreas[ area ].globalBounds;
+			if ( renderBounds.IsCleared( ) || !bounds[ area ].AddVertex( renderBounds[ 0 ].ToFloatPtr( ) ) ||
+				 !bounds[ area ].AddVertex( renderBounds[ 1 ].ToFloatPtr( ) ) ) {
+				common->Warning( "q3Convert: native render area %d has no usable model bounds", area );
+				success = false;
+				break;
+			}
+		}
+	}
+	renderSystem->FreeRenderWorld( allocated );
+	return success;
+}
+
+static bool PublishSourceAmbientGrid( const idStr &map, const sourceGridView_t &grid, const procAreaView_t &ownership,
+									  const idList<sourceGridAreaPlan_t> &plans, const bspSettings_t &limits,
+									  uint64_t &work, uint32_t crc, const char *sourceHash ) {
+	idList<idStr> outputs;
+	outputs.SetNum( plans.Num( ) * 3 + 1 );
+	const int metadataIndex	 = outputs.Num( ) - 1;
+	outputs[ metadataIndex ] = map + ".lightgrid";
+	if ( GridPathExists( map + ".lightgridpack" ) || GridPathExists( map + ".lightgridpack.pending" ) ) {
+		common->Warning( "q3Convert: an existing native grid pack would take precedence" );
+		return false;
+	}
+	for ( int area = 0; area < plans.Num( ); ++area ) {
+		const idStr prefix		= va( "env/%s/area%d_lightgrid_", map.c_str( ), area );
+		outputs[ area * 3 ]		= prefix + "amb.tga";
+		outputs[ area * 3 + 1 ] = prefix + "vis.tga";
+		outputs[ area * 3 + 2 ] = prefix + "pos.tga";
+	}
+	for ( int i = 0; i < outputs.Num( ); ++i ) {
+		idStr pending = outputs[ i ] + ".pending";
+		idStr dds	  = outputs[ i ];
+		dds.SetFileExtension( "dds" );
+		if ( GridPathExists( outputs[ i ] ) || GridPathExists( pending ) ||
+			 ( i != metadataIndex && ( GridPathExists( dds ) || GridPathExists( idStr( "dds/" ) + dds ) ) ) ) {
+			common->Warning( "q3Convert: existing source grid output or image alias for %s", outputs[ i ].c_str( ) );
+			return false;
+		}
+	}
+
+	const idStr	 metadataPending = outputs[ metadataIndex ] + ".pending";
+	idList<bool> staged;
+	staged.SetNum( outputs.Num( ) );
+	for ( int i = 0; i < staged.Num( ); ++i ) {
+		staged[ i ] = false;
+	}
+	int	 total		= 0;
+	int	 valid		= 0;
+	int	 validBlack = 0;
+	bool success	= false;
+	{
+		idFileLocal metadata( fileSystem->OpenFileWrite( metadataPending.c_str( ) ) );
+		staged[ metadataIndex ] = static_cast<idFile *>( metadata ) != NULL;
+		if ( staged[ metadataIndex ] ) {
+			success = metadata->WriteFloatString( "LGRID 8\n// source ambient SHA-256 %s, native geometry CRC %u\n",
+												  sourceHash, crc ) > 0;
+		}
+		for ( int area = 0; area < plans.Num( ) && success; ++area ) {
+			const int	first			  = area * 3;
+			const idStr ambientPending	  = outputs[ first ] + ".pending";
+			const idStr visibilityPending = outputs[ first + 1 ] + ".pending";
+			const idStr positionPending	  = outputs[ first + 2 ] + ".pending";
+			idFileLocal ambient( fileSystem->OpenFileWrite( ambientPending.c_str( ) ) );
+			idFileLocal visibility( fileSystem->OpenFileWrite( visibilityPending.c_str( ) ) );
+			idFileLocal position( fileSystem->OpenFileWrite( positionPending.c_str( ) ) );
+			staged[ first ]		= static_cast<idFile *>( ambient ) != NULL;
+			staged[ first + 1 ] = static_cast<idFile *>( visibility ) != NULL;
+			staged[ first + 2 ] = static_cast<idFile *>( position ) != NULL;
+			sourceGridAreaStats_t stats;
+			success = staged[ first ] && staged[ first + 1 ] && staged[ first + 2 ] &&
+					  WriteSourceAmbientArea( grid, ownership, area, plans[ area ], limits, work, *metadata, *ambient,
+											  *visibility, *position, stats ) &&
+					  ambient->Sync( ) && visibility->Sync( ) && position->Sync( );
+			total += plans[ area ].probeCount;
+			valid += stats.valid;
+			validBlack += stats.validBlack;
+		}
+		success = success && valid > 0 && metadata->Sync( );
+	}
+
+	// The isolated writable profile is exclusive to this invocation. Publish the
+	// metadata last so an incomplete atlas set cannot become a usable grid.
+	int promoted = 0;
+	for ( ; success && promoted < outputs.Num( ); ++promoted ) {
+		const idStr pending = outputs[ promoted ] + ".pending";
+		if ( GridPathExists( outputs[ promoted ] ) ||
+			 !fileSystem->PromoteFile( pending.c_str( ), outputs[ promoted ].c_str( ) ) ) {
+			success = false;
+			break;
+		}
+		staged[ promoted ] = false;
+	}
+	if ( !success ) {
+		bool cleaned = true;
+		for ( int i = 0; i < outputs.Num( ); ++i ) {
+			const idStr pending = outputs[ i ] + ".pending";
+			if ( staged[ i ] ) {
+				cleaned &= fileSystem->RemoveFileChecked( pending.c_str( ) );
+			}
+			if ( i < promoted ) {
+				cleaned &= fileSystem->RemoveFileChecked( outputs[ i ].c_str( ) );
+			}
+		}
+		common->Warning( "q3Convert: source ambient export failed (probes %d, valid %d, cleanup %s)", total, valid,
+						 cleaned ? "complete" : "incomplete" );
+		return false;
+	}
+	common->Printf( "q3Convert: wrote source ambient grid %s (%d areas, %d/%d valid probes, %d black-floor probes)\n",
+					outputs[ metadataIndex ].c_str( ), plans.Num( ), valid, total, validBlack );
+	return true;
+}
+
+static void WriteSourceAmbientGrid( const idCmdArgs &args, const bspView_t &bsp, const unsigned char *bytes, int length,
+									const bspSettings_t &limits ) {
+	char normalized[ 512 ];
+	int	 budget;
+	if ( !archiveView_t::Normalize( args.Argv( 3 ), normalized ) || strcmp( normalized, args.Argv( 3 ) ) != 0 ||
+		 idStr::Cmpn( normalized, "maps/q3convert/", 15 ) != 0 || strchr( normalized, '.' ) != NULL ||
+		 !ModelIndex( args.Argv( 4 ), 65537, budget ) || budget == 0 ) {
+		common->Warning(
+			"q3Convert: expected a normalized maps/q3convert/ path without extension and probe budget 1..65536" );
+		return;
+	}
+	const idStr map = normalized;
+	if ( GridPathExists( map + ".lightgrid" ) || GridPathExists( map + ".lightgrid.pending" ) ||
+		 GridPathExists( map + ".lightgridpack" ) || GridPathExists( map + ".lightgridpack.pending" ) ) {
+		common->Warning( "q3Convert: existing grid metadata or pack for the target map" );
+		return;
+	}
+	idStr alternateProc = map;
+	alternateProc.SetFileExtension( MD5R_PROC_FILE_EXT );
+	const idStr classicProc = map + ".proc";
+	const idStr nativeMap	= map + ".map";
+	if ( GridPathExists( alternateProc ) || GridPathExists( alternateProc + Lexer::sCompiledFileSuffix ) ||
+		 GridPathExists( classicProc + Lexer::sCompiledFileSuffix ) ||
+		 GridPathExists( nativeMap + Lexer::sCompiledFileSuffix ) ) {
+		common->Warning( "q3Convert: alternate compiled inputs can override the verified classic map or PROC" );
+		return;
+	}
+	unsigned char digest[ idCrypto::SHA256_DIGEST_BYTES ];
+	idCrypto::SHA256( bytes, size_t( length ), digest );
+	char		sourceHash[ sizeof( digest ) * 2 + 1 ];
+	const char *digits = "0123456789abcdef";
+	for ( int i = 0; i < int( sizeof( digest ) ); ++i ) {
+		sourceHash[ i * 2 ]		= digits[ digest[ i ] >> 4 ];
+		sourceHash[ i * 2 + 1 ] = digits[ digest[ i ] & 15 ];
+	}
+	sourceHash[ sizeof( digest ) * 2 ] = '\0';
+	{
+		const idStr sidecar = map + ".entities.json";
+		idFileLocal input( fileSystem->OpenFileRead( sidecar.c_str( ), false ) );
+		char		header[ 256 ];
+		const int	read = static_cast<idFile *>( input ) != NULL ? input->Read( header, sizeof( header ) - 1 ) : 0;
+		if ( read > 0 ) {
+			header[ read ] = '\0';
+		}
+		const idStr expected = va( "\"sourceBspSha256\":\"%s\"", sourceHash );
+		if ( read <= 0 || strstr( header, expected.c_str( ) ) == NULL ) {
+			common->Warning( "q3Convert: source BSP does not match target converter provenance" );
+			return;
+		}
+	}
+	uint32_t crc;
+	{
+		idMapFile native;
+		const int mapBytes = fileSystem->ReadFile( map + ".map", NULL );
+		if ( mapBytes <= 0 || mapBytes > 128 * 1024 * 1024 || !native.Parse( map.c_str( ), true, false, false ) ) {
+			common->Warning( "q3Convert: cannot parse the target native map %s", map.c_str( ) );
+			return;
+		}
+		crc = native.GetGeometryCRC( );
+	}
+	procAreaView_t			 ownership;
+	procAreaDiagnostic_t	 diagnostic;
+	idList<procAreaBounds_t> compiledBounds;
+	{
+		const idStr	  proc = map + ".proc";
+		idFileLocal	  file( fileSystem->OpenFileRead( proc.c_str( ), false ) );
+		bspSettings_t procLimits = limits;
+		procLimits.memoryLimit -= length;
+		if ( static_cast<idFile *>( file ) == NULL ||
+			 !ReadProcAreas( *file, crc, procLimits, ownership, diagnostic, &compiledBounds ) ) {
+			common->Warning( "q3Convert: cannot verify target native PROC (error %d)", int( diagnostic.error ) );
+			return;
+		}
+	}
+	for ( int area = 0; area < compiledBounds.Num( ); ++area ) {
+		if ( !compiledBounds[ area ].hasVertices ) {
+			common->Warning( "q3Convert: native area %d has no compiled vertices", area );
+			return;
+		}
+	}
+	compiledBounds.Clear( );
+	idList<procAreaBounds_t> bounds;
+	if ( !SourceAmbientBounds( map, crc, ownership, bounds ) ) {
+		common->Warning( "q3Convert: cannot match the target renderer world to the verified PROC" );
+		return;
+	}
+
+	entityView_t	 entities;
+	sourceGridView_t grid;
+	uint64_t		 work = limits.maximumReferences;
+	if ( !entities.Open( bsp ) || !grid.Open( bsp, entities, limits, work ) ) {
+		common->Warning( "q3Convert: cannot decode source ambient grid (error %d)", int( grid.Error( ) ) );
+		return;
+	}
+	bspSettings_t  writerLimits = limits;
+	const uint64_t occupied		= uint64_t( length ) + entities.MemoryBytes( ) + ownership.StorageBytes( ) +
+								  uint64_t( bounds.NumAllocated( ) ) * sizeof( procAreaBounds_t );
+	if ( occupied >= writerLimits.memoryLimit ) {
+		common->Warning( "q3Convert: source grid export exceeded its working memory budget" );
+		return;
+	}
+	writerLimits.memoryLimit -= size_t( occupied );
+	idList<sourceGridAreaPlan_t> plans;
+	if ( !PlanSourceAmbientGrid( bounds, grid.Layout( ), budget, writerLimits, plans ) ) {
+		common->Warning( "q3Convert: cannot plan source ambient grid within the requested probe budget" );
+		return;
+	}
+	PublishSourceAmbientGrid( map, grid, ownership, plans, writerLimits, work, crc, sourceHash );
+}
+
+static bool PublishBespinLightLayout( const char *inputStem, const char *outputStem, const char *hash,
+									  const retainedLightSet_t &lights, const bespinLightLayout_t &layout,
+									  const bspSettings_t &limits ) {
+	if ( !idGameDirPolicy::IsPortableSegment( inputStem ) || !idGameDirPolicy::IsPortableSegment( outputStem ) ||
+		 strchr( inputStem, '.' ) != NULL || strchr( outputStem, '.' ) != NULL || strlen( inputStem ) > 100 ||
+		 strlen( outputStem ) > 100 || idStr::Icmp( inputStem, outputStem ) == 0 ) {
+		return false;
+	}
+	const idStr inputBase		= idStr( "maps/q3convert/" ) + inputStem;
+	const idStr outputBase		= idStr( "maps/q3convert/" ) + outputStem;
+	const idStr map				= outputBase + ".map";
+	const idStr material		= idStr( "materials/q3convert/" ) + outputStem + "_direct_lights.mtr";
+	const idStr pendingMap		= map + ".pending";
+	const idStr pendingMaterial = material + ".pending";
+	if ( !RefreshFileSlotAvailable( map ) || !RefreshFileSlotAvailable( material ) ||
+		 !RefreshCompanionSlotsAvailable( outputBase ) || GridPathExists( outputBase + ".proc" ) ||
+		 GridPathExists( outputBase + ".cm" ) || GridPathExists( outputBase + ".lightgridpack" ) ||
+		 GridPathExists( map + Lexer::sCompiledFileSuffix ) ) {
+		return false;
+	}
+	const idStr header = va( "{\n\"version\":1,\n\"stringEncoding\":\"source-bytes-as-U+0000-U+00FF\",\n"
+							 "\"sourceBspSha256\":\"%s\",",
+							 hash );
+	{
+		idFileLocal provenance( fileSystem->OpenFileRead( inputBase + ".entities.json", false ) );
+		char		prefix[ 256 ];
+		if ( static_cast<idFile *>( provenance ) == NULL ||
+			 provenance->Read( prefix, header.Length( ) ) != header.Length( ) ||
+			 memcmp( prefix, header.c_str( ), header.Length( ) ) != 0 ) {
+			return false;
+		}
+	}
+	idList<char> original;
+	{
+		idFileLocal input( fileSystem->OpenFileRead( inputBase + ".map", false ) );
+		const int	size = static_cast<idFile *>( input ) != NULL ? input->Length( ) : 0;
+		if ( size <= 0 || size > 64 * 1024 * 1024 || uint64_t( size ) * 2 + 65536 > limits.memoryLimit ) {
+			return false;
+		}
+		original.SetNum( size );
+		if ( input->Read( original.Ptr( ), size ) != size ) {
+			return false;
+		}
+	}
+	const idStr		  sourcePrefix = idStr( "lights/jkx/" ) + inputStem;
+	const idMaterial *bakeMaterial = declManager->FindMaterial( sourcePrefix + "/jkx_bake_point", false );
+	if ( bakeMaterial == NULL || bakeMaterial->TestMaterialFlag( MF_DEFAULTED ) ) {
+		return false;
+	}
+	mapSettings_t settings;
+	settings.geometry.limits	= limits;
+	settings.retainedLights		= &lights;
+	settings.bakeOnlyPoints		= true;
+	settings.surfaceLightPrefix = sourcePrefix.c_str( );
+	mapReport_t report;
+	if ( !ValidateBespinBakeMap( original.Ptr( ), original.Num( ), settings, report ) ) {
+		return false;
+	}
+	const idStr directPrefix = idStr( "lights/jkx/" ) + outputStem;
+	bool		success;
+	{
+		idFileLocal candidate( fileSystem->OpenFileWrite( pendingMap ) );
+		idFileLocal decl( fileSystem->OpenFileWrite( pendingMaterial ) );
+		success = static_cast<idFile *>( candidate ) != NULL && static_cast<idFile *>( decl ) != NULL &&
+				  candidate->Write( original.Ptr( ), original.Num( ) ) == original.Num( ) &&
+				  WriteBespinDirectLights( *candidate, *decl, layout, directPrefix.c_str( ), settings, report ) &&
+				  candidate->Sync( ) && decl->Sync( );
+	}
+	idList<idStr> owned;
+	if ( success && fileSystem->PromoteFile( pendingMaterial, material ) ) {
+		owned.Append( material );
+		const idMaterial *directMaterial = DeclManager_RegisterFile( material, DECL_MATERIAL )
+											   ? declManager->FindMaterial( directPrefix + "/jkx_live_direct", false )
+											   : NULL;
+		if ( directMaterial != NULL && !directMaterial->TestMaterialFlag( MF_DEFAULTED ) &&
+			 idStr::Icmp( directMaterial->GetFileName( ), material ) == 0 &&
+			 CopyRefreshCompanions( inputBase, outputBase, owned ) && fileSystem->PromoteFile( pendingMap, map ) ) {
+			common->Printf( "q3Convert: wrote Bespin direct layout %s; compile fresh shadow data before use\n",
+							map.c_str( ) );
+			return true;
+		}
+	}
+	fileSystem->RemoveFileChecked( pendingMap );
+	fileSystem->RemoveFileChecked( pendingMaterial );
+	for ( int i = 0; i < owned.Num( ); ++i ) {
+		fileSystem->RemoveFileChecked( owned[ i ] );
+	}
+	return false;
+}
+
+struct bespinRankTrace_t {
+	const worldTriangleTrace_t &triangles;
+	const bspSettings_t		   &limits;
+};
+
+static bool TraceBespinReceiver( void *context, const bespinReceiver_t &receiver, const float emitter[ 3 ],
+								 uint64_t &work, bool &visible ) {
+	const bespinRankTrace_t &trace = *static_cast<const bespinRankTrace_t *>( context );
+	double					 start[ 3 ];
+	double					 end[ 3 ];
+	for ( int axis = 0; axis < 3; ++axis ) {
+		start[ axis ] = double( receiver.position[ axis ] ) + 0.5 * receiver.normal[ axis ];
+		end[ axis ]	  = emitter[ axis ];
+	}
+	worldTriangleHit_t hit;
+	if ( !trace.triangles.Trace( start, end, receiver.sourceSurface, trace.limits, work, hit ) ) {
+		return false;
+	}
+	visible = hit.surface < 0;
+	return true;
+}
+
+static bool CheckBespinRanking( const bspView_t &bsp, const retainedLightSet_t &lights,
+								const idList<bespinReceiver_t> &receivers, const bespinLightRecipe_t &recipe,
+								geometrySettings_t geometry, uint64_t &work, bespinLightLayout_t &groups,
+								bespinLayoutDiagnostic_t &diagnostic ) {
+	idList<bool> opaque;
+	opaque.SetNum( bsp.RecordCount( LUMP_SHADERS ) );
+	for ( int i = 0; i < opaque.Num( ); ++i ) {
+		bspShader_t shader;
+		if ( !bsp.ReadShader( i, shader ) ) {
+			return false;
+		}
+		opaque[ i ] = ( shader.contents & raven::CONTENTS_OPAQUE ) != 0 &&
+					  ( shader.contents & ( raven::CONTENTS_FOG | raven::CONTENTS_TRANSLUCENT ) ) == 0 &&
+					  ( shader.surfaceFlags & ( raven::SURF_SKY | raven::SURF_NODRAW ) ) == 0;
+	}
+	const uint64_t held =
+		uint64_t( receivers.NumAllocated( ) ) * sizeof( bespinReceiver_t ) + opaque.NumAllocated( ) * sizeof( bool );
+	if ( held + bsp.FileBytes( ) >= geometry.limits.memoryLimit ) {
+		return false;
+	}
+	geometry.limits.memoryLimit -= size_t( held );
+	worldTriangleTrace_t triangles;
+	if ( !triangles.Build( bsp, opaque.Ptr( ), opaque.Num( ), geometry, work ) ||
+		 uint64_t( bsp.FileBytes( ) ) + triangles.MemoryBytes( ) >= geometry.limits.memoryLimit ) {
+		return false;
+	}
+	geometry.limits.memoryLimit -= size_t( bsp.FileBytes( ) + triangles.MemoryBytes( ) );
+	{
+		idList<bool> visibility;
+		if ( recipe.groupDistance > 0 && !BuildBespinPairVisibility( bsp, lights, recipe.groupDistance, triangles,
+																	 geometry.limits, work, visibility ) ) {
+			return false;
+		}
+		bspSettings_t groupLimits = geometry.limits;
+		const size_t  maskBytes	  = size_t( visibility.NumAllocated( ) ) * sizeof( bool );
+		if ( maskBytes >= groupLimits.memoryLimit ) {
+			return false;
+		}
+		groupLimits.memoryLimit -= maskBytes;
+		if ( !BuildBespinLightGroups( lights, recipe.groupDistance, visibility.Ptr( ), visibility.Num( ), groupLimits,
+									  work, groups, diagnostic ) ) {
+			return false;
+		}
+	}
+	common->Printf(
+		"q3Convert: grouped %d Bespin source lights into %d candidates (opaque brush and triangle visibility)\n",
+		groups.sources.Num( ), groups.lights.Num( ) );
+	const uint64_t groupBytes = uint64_t( groups.lights.NumAllocated( ) ) * sizeof( bespinLayoutLight_t ) +
+								uint64_t( groups.sources.NumAllocated( ) ) * sizeof( int );
+	if ( groupBytes >= geometry.limits.memoryLimit ) {
+		return false;
+	}
+	geometry.limits.memoryLimit -= size_t( groupBytes );
+	bespinRankTrace_t	trace = { triangles, geometry.limits };
+	bespinLightScores_t scores;
+	if ( !RankBespinDirectLights( lights, receivers, recipe, TraceBespinReceiver, &trace, geometry.limits, work, groups,
+								  scores, diagnostic ) ) {
+		return false;
+	}
+	const uint64_t scoreBytes =
+		uint64_t( scores.reference.NumAllocated( ) + scores.contributions.NumAllocated( ) ) * sizeof( float );
+	if ( scoreBytes >= geometry.limits.memoryLimit ) {
+		return false;
+	}
+	geometry.limits.memoryLimit -= size_t( scoreBytes );
+	bespinShapingReport_t shaped;
+	if ( !ShapeBespinDirectLights( receivers, scores, recipe.coverage, geometry.limits, work, groups, shaped,
+								   diagnostic ) ) {
+		return false;
+	}
+	common->Printf( "q3Convert: shaped %d Bespin direct lights (original %.6f, selected %.6f, predicted %.6f)\n",
+					shaped.shaped, shaped.originalContribution, shaped.selectedContribution,
+					shaped.predictedContribution );
+	int direct	   = 0;
+	int keys	   = 0;
+	int shadowless = 0;
+	for ( int i = 0; i < groups.lights.Num( ); ++i ) {
+		const bespinLayoutLight_t &light = groups.lights[ i ];
+		if ( light.direct ) {
+			++direct;
+			keys += light.key ? 1 : 0;
+			shadowless += light.shadows ? 0 : 1;
+		}
+	}
+	common->Printf( "q3Convert: ranked Bespin layout (%d direct, %d keys, %d shadowless, %d opaque triangles)\n",
+					direct, keys, shadowless, triangles.TriangleCount( ) );
+	return true;
+}
+
+static void CheckBespinLightLayout( const char *profilePath, const bspView_t &bsp, const idList<unsigned char> &source,
+									bspSettings_t limits, const char *inputStem, const char *outputStem,
+									bool recipeOnly, int receiverCount ) {
+	const char retailHash[] = "8215efa398336f6413ef9708a46cacac974bff15a65a031fee9ebb87290f7060";
+	char	   hash[ 65 ];
+	HashSourceBytes( source, hash );
+	if ( strcmp( hash, retailHash ) != 0 ) {
+		common->Warning( "q3Convert: light-layout-check requires the retail JK2 ffa_bespin BSP" );
+		return;
+	}
+	entityView_t	   entities;
+	retainedLightSet_t lights;
+	if ( !entities.Open( bsp ) || !lights.Open( entities, source.Num( ) ) || lights.Count( ) != 370 ) {
+		common->Warning( "q3Convert: light-layout-check expected 370 retained retail lights" );
+		return;
+	}
+	idFileLocal	   file( fileSystem->OpenExplicitFileRead( profilePath ) );
+	const int	   length	 = static_cast<idFile *>( file ) != NULL ? file->Length( ) : 0;
+	const uint64_t heldBytes = uint64_t( source.Num( ) ) + uint64_t( length > 0 ? length : 0 );
+	if ( length <= 0 || length > 2 * 1024 * 1024 || heldBytes >= limits.memoryLimit ) {
+		common->Warning( "q3Convert: light-layout-check profile is missing or exceeds its memory budget" );
+		return;
+	}
+	idList<char> profile;
+	profile.SetNum( length );
+	if ( file->Read( profile.Ptr( ), length ) != length ) {
+		common->Warning( "q3Convert: light-layout-check could not read the profile" );
+		return;
+	}
+	limits.memoryLimit -= size_t( heldBytes );
+	bespinLayoutDiagnostic_t diagnostic;
+	if ( recipeOnly ) {
+		bespinLightRecipe_t recipe;
+		if ( !ReadBespinLightRecipe( profile.Ptr( ), length, hash, lights, limits, recipe, diagnostic ) ) {
+			common->Warning( "q3Convert: light-layout-recipe-check rejected recipe (error %d, line %d)",
+							 int( diagnostic.error ), diagnostic.line );
+			return;
+		}
+		common->Printf( "q3Convert: validated Bespin recipe (group %g, budget %d, coverage %.3f, shadowless %.3f)\n",
+						double( recipe.groupDistance ), recipe.maxDirect, double( recipe.coverage ),
+						double( recipe.shadowless ) );
+		if ( receiverCount > 0 ) {
+			geometrySettings_t geometry;
+			geometry.limits = limits;
+			// The sampler accounts for the BSP itself, while the recipe text remains live.
+			geometry.limits.memoryLimit += source.Num( );
+			uint64_t				 work = geometry.limits.maximumReferences;
+			idList<bespinReceiver_t> receivers;
+			geometryDiagnostic_t	 sampled;
+			if ( !SampleBespinReceivers( bsp, NULL, 0, receiverCount, geometry, work, receivers, sampled ) ) {
+				common->Warning( "q3Convert: Bespin receiver sampling failed (error %d, surface %d)",
+								 int( sampled.error ), sampled.sourceIndex );
+				return;
+			}
+			common->Printf( "q3Convert: sampled %d Bespin receivers (%llu references)\n", receivers.Num( ),
+							static_cast<unsigned long long>( sampled.referencesProcessed ) );
+			bespinLightLayout_t groups;
+			if ( !CheckBespinRanking( bsp, lights, receivers, recipe, geometry, work, groups, diagnostic ) ) {
+				common->Warning( "q3Convert: Bespin layout analysis failed or exhausted its budget (error %d)",
+								 int( diagnostic.error ) );
+				return;
+			}
+			if ( inputStem != NULL &&
+				 !PublishBespinLightLayout( inputStem, outputStem, hash, lights, groups, limits ) ) {
+				common->Warning(
+					"q3Convert: recipe refresh requires a matching bake-only baseline and unused output stem" );
+			}
+		}
+		return;
+	}
+	bespinLightLayout_t layout;
+	if ( !ReadBespinLightLayout( profile.Ptr( ), length, hash, lights, limits, layout, diagnostic ) ) {
+		common->Warning( "q3Convert: light-layout-check rejected profile (error %d, line %d)", int( diagnostic.error ),
+						 diagnostic.line );
+		return;
+	}
+	int direct = 0;
+	for ( int i = 0; i < layout.lights.Num( ); ++i ) {
+		direct += layout.lights[ i ].direct ? 1 : 0;
+	}
+	common->Printf( "q3Convert: validated Bespin light layout (%d rows, %d direct lights, %d source IDs)\n",
+					layout.lights.Num( ), direct, layout.sources.Num( ) );
+	if ( inputStem != NULL && !PublishBespinLightLayout( inputStem, outputStem, hash, lights, layout, limits ) ) {
+		common->Warning(
+			"q3Convert: light-layout-refresh requires a matching bake-only baseline and unused output stem" );
+	}
+}
+
+static void MakeLightOverlapVariant( const idCmdArgs &args ) {
+	const char *inputStem  = args.Argv( 2 );
+	const char *outputStem = args.Argv( 3 );
+	const char *countText  = args.Argv( 4 );
+	char	   *end		   = NULL;
+	const long	count	   = strtol( countText, &end, 10 );
+	const char *shadowMode = args.Argv( 5 );
+	const char *fraction   = args.Argv( 6 );
+	const char *radius	   = NULL;
+	if ( idStr::Cmp( fraction, "1" ) == 0 ) {
+		radius = "1024";
+	} else if ( idStr::Cmp( fraction, "1/3" ) == 0 ) {
+		radius = "341.333333";
+	} else if ( idStr::Cmp( fraction, "1/2" ) == 0 ) {
+		radius = "512";
+	} else if ( idStr::Cmp( fraction, "2/3" ) == 0 ) {
+		radius = "682.666667";
+	}
+	if ( !idGameDirPolicy::IsPortableSegment( inputStem ) || !idGameDirPolicy::IsPortableSegment( outputStem ) ||
+		 strchr( inputStem, '.' ) != NULL || strchr( outputStem, '.' ) != NULL || strlen( inputStem ) > 100 ||
+		 strlen( outputStem ) > 100 || idStr::Icmp( inputStem, outputStem ) == 0 || countText == end || *end != '\0' ||
+		 count < 0 || count > 25 || radius == NULL ||
+		 ( idStr::Cmp( shadowMode, "on" ) != 0 && idStr::Cmp( shadowMode, "off" ) != 0 ) ) {
+		common->Warning( "q3Convert: invalid light-overlap variant settings" );
+		return;
+	}
+	const idStr input	   = idStr( "maps/q3convert/" ) + inputStem + ".map";
+	const idStr output	   = idStr( "maps/q3convert/" ) + outputStem + ".map";
+	const int	inputBytes = fileSystem->ReadFile( input, NULL );
+	if ( inputBytes <= 0 || inputBytes > 32 * 1024 * 1024 || GridPathExists( output ) ||
+		 GridPathExists( output + ".pending" ) ) {
+		common->Warning( "q3Convert: light-overlap input missing or too large, or output already exists" );
+		return;
+	}
+	idMapFile map;
+	if ( GridPathExists( input + Lexer::sCompiledFileSuffix ) || !map.Parse( input, true, false, false ) ||
+		 map.GetNumEntities( ) == 0 ||
+		 idStr::Icmp( map.GetEntity( 0 )->epairs.GetString( "classname" ), "worldspawn" ) != 0 ) {
+		common->Warning( "q3Convert: light-overlap requires a native text MAP with worldspawn" );
+		return;
+	}
+	map.RemoveEntities( "light" );
+	map.RemoveEntities( "info_player_start" );
+	idDict	   &world			= map.GetEntity( 0 )->epairs;
+	const idStr spawnOrigin		= world.GetString( "q3_overlap_spawn_origin" );
+	const idStr spawnYaw		= world.GetString( "q3_overlap_spawn_yaw" );
+	const idStr emitterOrigin	= world.GetString( "q3_overlap_light_origin" );
+	const idStr emitterMaterial = world.GetString( "q3_overlap_light_material" );
+	if ( spawnOrigin.IsEmpty( ) || spawnYaw.IsEmpty( ) || emitterOrigin.IsEmpty( ) || emitterMaterial.IsEmpty( ) ) {
+		common->Warning(
+			"q3Convert: light-overlap requires spawn origin, yaw, light origin and material in worldspawn" );
+		return;
+	}
+	world.Delete( "q3_overlap_spawn_origin" );
+	world.Delete( "q3_overlap_spawn_yaw" );
+	world.Delete( "q3_overlap_light_origin" );
+	world.Delete( "q3_overlap_light_material" );
+	for ( int i = 1; i < map.GetNumEntities( ); ++i ) {
+		idDict	   &epairs	  = map.GetEntity( i )->epairs;
+		const char *classname = epairs.GetString( "classname" );
+		if ( idStr::Icmp( classname, "func_door" ) == 0 || idStr::Icmp( classname, "func_mover" ) == 0 ) {
+			epairs.Set( "classname", "func_static" );
+		}
+		if ( idStr::Icmpn( epairs.GetString( "name" ), "jkx_overlap_", 12 ) == 0 ) {
+			common->Warning( "q3Convert: light-overlap input already uses reserved entity names" );
+			return;
+		}
+	}
+	idMapEntity *spawn = new idMapEntity;
+	spawn->epairs.Set( "classname", "info_player_start" );
+	spawn->epairs.Set( "origin", spawnOrigin );
+	spawn->epairs.Set( "angle", spawnYaw );
+	map.AddEntity( spawn );
+	for ( int i = 0; i < count; ++i ) {
+		idMapEntity *light = new idMapEntity;
+		light->epairs.Set( "classname", "light" );
+		light->epairs.Set( "name", va( "jkx_overlap_%d", i ) );
+		light->epairs.Set( "origin", emitterOrigin );
+		light->epairs.Set( "light_radius", va( "%s %s %s", radius, radius, radius ) );
+		light->epairs.Set( "_color", "0.04 0.04 0.04" );
+		light->epairs.Set( "texture", emitterMaterial );
+		light->epairs.SetBool( "noshadows", idStr::Cmp( shadowMode, "off" ) == 0 );
+		light->epairs.Set( "jkx_overlap_test", "1" );
+		map.AddEntity( light );
+	}
+	idFile_Memory contents;
+	contents.Printf( "Version %d\n", CURRENT_MAP_VERSION );
+	for ( int i = 0; i < map.GetNumEntities( ); ++i ) {
+		if ( !map.GetEntity( i )->Write( &contents, i ) ) {
+			common->Warning( "q3Convert: light-overlap could not serialize entity %d", i );
+			return;
+		}
+	}
+	if ( !PublishGeneratedFile( output, contents.GetDataPtr( ), contents.Length( ) ) ) {
+		common->Warning( "q3Convert: light-overlap could not write %s", output.c_str( ) );
+		return;
+	}
+	common->Printf( "q3Convert: light-overlap wrote %s (%ld lights, shadows %s, radius %s)\n", output.c_str( ), count,
+					shadowMode, radius );
+}
+
+void Convert_f( const idCmdArgs &args ) {
+	if ( args.Argc( ) >= 2 && idStr::Icmp( args.Argv( 1 ), "grid-sample" ) == 0 ) {
+		if ( args.Argc( ) != 8 && ( args.Argc( ) != 9 || idStr::Icmp( args.Argv( 8 ), "neighbors" ) != 0 ) ) {
+			common->Printf( "q3Convert grid-sample <x> <y> <z> <nx> <ny> <nz> [neighbors]\n" );
+			return;
+		}
+		idCmdArgs command;
+		command.AppendArg( "rendererLightGridSample" );
+		for ( int index = 2; index < args.Argc( ); ++index ) {
+			command.AppendArg( args.Argv( index ) );
+		}
+		cmdSystem->BufferCommandArgs( CMD_EXEC_NOW, command );
+		return;
+	}
+	if ( args.Argc( ) == 5 && idStr::Icmp( args.Argv( 1 ), "sound" ) == 0 ) {
+		ExportIcarusSound( args.Argv( 2 ), args.Argv( 3 ), args.Argv( 4 ) );
+		return;
+	}
+	if ( idStr::Icmp( args.Argv( 1 ), "proc-area" ) == 0 &&
+		 ( args.Argc( ) == 7 || ( args.Argc( ) == 8 && idStr::Icmp( args.Argv( 7 ), "bounds" ) == 0 ) ) ) {
+		ProcAreaInfo( args );
+		return;
+	}
+	if ( args.Argc( ) == 5 && idStr::Icmp( args.Argv( 1 ), "skeletal-tags" ) == 0 ) {
+		ExportSkeletal( args.Argv( 2 ), args.Argv( 3 ), args.Argv( 4 ), NULL );
+		return;
+	}
+	if ( args.Argc( ) == 7 && idStr::Icmp( args.Argv( 1 ), "skeletal-skin" ) == 0 ) {
+		ExportSkeletal( args.Argv( 2 ), args.Argv( 3 ), args.Argv( 4 ), args.Argv( 6 ), NULL, NULL, args.Argv( 5 ) );
+		return;
+	}
+	if ( ( args.Argc( ) == 7 || args.Argc( ) == 8 ) && idStr::Icmp( args.Argv( 1 ), "skeletal-clip" ) == 0 ) {
+		long speed = 0;
+		if ( args.Argc( ) == 8 ) {
+			const char *arg = args.Argv( 7 );
+			char	   *end;
+			speed = strtol( arg, &end, 10 );
+			if ( end == arg || *end != '\0' || speed < 0 || speed > 2000 ) {
+				common->Warning( "q3Convert: invalid skeletal root speed" );
+				return;
+			}
+		}
+		ExportSkeletal( args.Argv( 2 ), args.Argv( 3 ), args.Argv( 4 ), args.Argv( 5 ), NULL, args.Argv( 6 ), NULL,
+						float( speed ) );
+		return;
+	}
+	if ( args.Argc( ) == 9 && idStr::Icmp( args.Argv( 1 ), "skeletal-anim" ) == 0 ) {
+		int clip[ 3 ];
+		for ( int i = 0; i < 3; ++i ) {
+			const char *arg = args.Argv( 6 + i );
+			char	   *end;
+			const long	value = strtol( arg, &end, 10 );
+			if ( end == arg || *end != '\0' || value < 0 || value > 100000 ) {
+				common->Warning( "q3Convert: invalid skeletal animation range or rate" );
+				return;
+			}
+			clip[ i ] = int( value );
+		}
+		ExportSkeletal( args.Argv( 2 ), args.Argv( 3 ), args.Argv( 4 ), args.Argv( 5 ), clip );
+		return;
+	}
+	if ( args.Argc( ) == 6 && idStr::Icmp( args.Argv( 1 ), "skeletal-mesh" ) == 0 ) {
+		ExportSkeletal( args.Argv( 2 ), args.Argv( 3 ), args.Argv( 4 ), args.Argv( 5 ) );
+		return;
+	}
+	if ( args.Argc( ) == 5 && idStr::Icmp( args.Argv( 1 ), "icarus-translate" ) == 0 ) {
+		IcarusTranslate( args.Argv( 2 ), args.Argv( 3 ), args.Argv( 4 ) );
+		return;
+	}
+	if ( args.Argc( ) == 4 && idStr::Icmp( args.Argv( 1 ), "icarus-map-info" ) == 0 ) {
+		IcarusMapInfo( args.Argv( 2 ), args.Argv( 3 ) );
+		return;
+	}
+	if ( args.Argc( ) == 4 && idStr::Icmp( args.Argv( 1 ), "icarus-info" ) == 0 ) {
+		IcarusInfo( args.Argv( 2 ), args.Argv( 3 ) );
+		return;
+	}
+	if ( args.Argc( ) == 6 && idStr::Icmp( args.Argv( 1 ), "material" ) == 0 ) {
+		ConvertMaterial( args );
+		return;
+	}
+	if ( args.Argc( ) == 3 && idStr::Icmp( args.Argv( 1 ), "shader-info" ) == 0 ) {
+		ShaderInfo( args );
+		return;
+	}
+	if ( args.Argc( ) == 7 && idStr::Icmp( args.Argv( 1 ), "light-overlap" ) == 0 ) {
+		MakeLightOverlapVariant( args );
+		return;
+	}
+	const bool modelOnly = idStr::Icmp( args.Argv( 1 ), "model" ) == 0;
+	const bool collision = idStr::Icmp( args.Argv( 1 ), "collision" ) == 0;
+	const bool scene	 = idStr::Icmp( args.Argv( 1 ), "scene" ) == 0;
+	const bool extract	 = idStr::Icmp( args.Argv( 1 ), "extract" ) == 0;
+	const bool fogInfo	  = idStr::Icmp( args.Argv( 1 ), "fog-info" ) == 0;
+	const bool lightsInfo = idStr::Icmp( args.Argv( 1 ), "lights-info" ) == 0;
+	const bool gridInfo	   = idStr::Icmp( args.Argv( 1 ), "grid-info" ) == 0;
+	const bool gridWrite   = idStr::Icmp( args.Argv( 1 ), "grid-write" ) == 0;
+	const bool layoutCheck	   = idStr::Icmp( args.Argv( 1 ), "light-layout-check" ) == 0;
+	const bool recipeCheck	   = idStr::Icmp( args.Argv( 1 ), "light-layout-recipe-check" ) == 0;
+	const bool recipeRefresh   = idStr::Icmp( args.Argv( 1 ), "light-layout-recipe-refresh" ) == 0;
+	const bool layoutRefresh   = idStr::Icmp( args.Argv( 1 ), "light-layout-refresh" ) == 0;
+	const bool lightRefresh = idStr::Icmp( args.Argv( 1 ), "light-refresh" ) == 0;
+	const bool surfaceRefresh = idStr::Icmp( args.Argv( 1 ), "surface-refresh" ) == 0;
+	const int  argc		  = args.Argc( );
+	const bool refreshBake =
+		lightRefresh && refreshBakeEnd > 5 && idStr::Icmp( args.Argv( refreshBakeEnd - 1 ), "bake-only-points" ) == 0;
+	const int  refreshGroupEnd = refreshBakeEnd - int( refreshBake );
+	const bool refreshGroup =
+		lightRefresh && refreshGroupEnd > 5 && idStr::Icmp( args.Argv( refreshGroupEnd - 1 ), "group-points" ) == 0;
+	const int  refreshTrimEnd = refreshGroupEnd - int( refreshGroup );
+	const bool refreshTrim = lightRefresh && refreshTrimEnd == 8 && idStr::Icmp( args.Argv( 5 ), "trim-lights" ) == 0;
+	const bool sceneStaticModels =
+		scene && argc >= 9 && idStr::Icmp( args.Argv( argc - 2 ), "trim-static-models" ) == 0;
+	const int  staticArgc = argc - ( sceneStaticModels ? 2 : 0 );
+	const bool trimWorldTriangles =
+		scene && argc >= 7 && idStr::Icmp( args.Argv( argc - 1 ), "trim-world-triangles" ) == 0;
+	const int  triangleArgc = argc - int( trimWorldTriangles );
+	const bool areaTrim =
+		scene && triangleArgc >= 9 && idStr::Icmp( args.Argv( triangleArgc - 3 ), "trim-area-sides" ) == 0;
+	const int  areaArgc	   = areaTrim ? triangleArgc - 3 : triangleArgc;
+	const bool inlineWorld = scene && areaArgc >= 7 && idStr::Icmp( args.Argv( areaArgc - 1 ), "inline-world" ) == 0;
+	const int  inlineArgc  = inlineWorld ? areaArgc - 1 : areaArgc;
+	const bool emitRunners = scene && inlineArgc >= 7 && idStr::Icmp( args.Argv( inlineArgc - 1 ), "jk2-runners" ) == 0;
+	const int  runnerArgc  = emitRunners ? inlineArgc - 1 : inlineArgc;
+	const bool bakeOnlyPoints = scene && runnerArgc >= 7 && idStr::Icmp( args.Argv( runnerArgc - 1 ), "bake-only-points" ) == 0;
+	const int bakeArgc = runnerArgc - int( bakeOnlyPoints );
+	const bool groupPoints =
+		scene && bakeArgc >= 7 && idStr::Icmp( args.Argv( bakeArgc - 1 ), "group-points" ) == 0;
+	const int  sceneArgc	= groupPoints ? bakeArgc - 1 : bakeArgc;
+	const bool emitSurfaces = scene && ( sceneArgc == 7 || sceneArgc == 10 ) &&
+							  idStr::Icmp( args.Argv( sceneArgc - 1 ), "surface-lights" ) == 0;
+	const bool trimOption	= scene && ( sceneArgc == 9 || ( sceneArgc == 10 && emitSurfaces ) );
+	const bool trimBoth		= trimOption && idStr::Icmp( args.Argv( 6 ), "trim-lights" ) == 0;
+	const bool trimPoints = trimBoth || ( trimOption && idStr::Icmp( args.Argv( 6 ), "trim-points" ) == 0 );
+	const bool trimSpots	= trimBoth || ( trimOption && idStr::Icmp( args.Argv( 6 ), "trim-spots" ) == 0 );
+	const bool validArgs =
+		( !trimWorldTriangles || trimPoints || trimSpots || areaTrim ) &&
+		( trimPoints || trimSpots || ( ( modelOnly || collision || scene || extract ) && argc == 5 ) ||
+		  ( scene && ( sceneArgc == 6 || ( sceneArgc == 7 && emitSurfaces ) ) ) || ( lightsInfo && argc == 3 ) ||
+		  ( fogInfo && argc == 4 ) || ( gridInfo && argc == 6 ) || ( gridWrite && argc == 5 ) ||
+		  ( layoutCheck && argc == 4 ) || ( recipeCheck && ( argc == 4 || argc == 5 ) ) ||
+		  ( ( layoutRefresh || recipeRefresh ) && argc == 6 ) || ( lightRefresh && ( refreshTrimEnd == 5 || refreshTrim ) ) ||
+		  ( surfaceRefresh && ( argc == 6 || ( argc == 9 && idStr::Icmp( args.Argv( 6 ), "trim-depth" ) == 0 ) ) ) );
+	if ( !validArgs ) {
+		common->Printf( "q3Convert model|collision|scene <OS BSP path> <model index> <output stem>\n" );
+		common->Printf(
+			"q3Convert scene <OS BSP path> <model index> <output stem> <retail base directory> "
+			"[trim-points|trim-spots|trim-lights <spacing> <reference depth>] [surface-lights] "
+			"[group-points] [bake-only-points] [jk2-runners] [inline-world] [trim-area-sides <OS PROC path> <map geometry CRC>] "
+			"[trim-world-triangles]\n" );
+		common->Printf( "q3Convert extract <OS PK3 path> <logical member> <output stem>\n" );
+		common->Printf( "q3Convert shader-info <OS shader source path>\n" );
+		common->Printf( "q3Convert sound <retail base directory> <logical sample> <output stem>\n" );
+		common->Printf( "q3Convert skeletal-clip <retail base directory> <GLM member> <GLA member> <output stem> <clip "
+						"name> [root units/sec]\n" );
+		common->Printf( "q3Convert skeletal-anim <retail base directory> <GLM member> <GLA member> <output stem> "
+						"<first frame> <count> <fps>\n" );
+		common->Printf( "q3Convert skeletal-skin <retail base directory> <GLM member> <GLA member|*default> <skin "
+						"member|-> <output stem>\n" );
+		common->Printf( "q3Convert skeletal-tags <retail base directory> <GLM member> <GLA member|*default>\n" );
+		common->Printf(
+			"q3Convert skeletal-mesh <retail base directory> <GLM member> <GLA member|*default> <output stem>\n" );
+		common->Printf( "q3Convert icarus-map-info <retail base directory> <logical BSP member>\n" );
+		common->Printf( "q3Convert icarus-info <retail base directory> <logical IBI member>\n" );
+		common->Printf( "q3Convert icarus-translate <retail base directory> <logical IBI member> <output stem>\n" );
+		common->Printf( "q3Convert lights-info <OS BSP path>\n" );
+		common->Printf( "q3Convert light-layout-check <retail JK2 ffa_bespin BSP path> <JSON profile path>\n" );
+		common->Printf( "q3Convert light-overlap <fixture map stem> <output stem> <0-25> <on|off> <1|1/3|1/2|2/3>\n" );
+		common->Printf( "q3Convert light-layout-recipe-check <retail JK2 ffa_bespin BSP path> <JSON recipe path> "
+						"[receiver count]\n" );
+		common->Printf( "q3Convert light-layout-refresh <retail JK2 ffa_bespin BSP path> <JSON profile path> <input "
+						"stem> <output stem>\n" );
+		common->Printf( "q3Convert light-layout-recipe-refresh <retail JK2 ffa_bespin BSP path> <JSON recipe path> "
+						"<input stem> <output stem>\n" );
+		common->Printf( "q3Convert light-refresh <OS BSP path> <input stem> <output stem> "
+						"[trim-lights <spacing> <reference depth>] [group-points] [bake-only-points]\n" );
+		common->Printf( "q3Convert surface-refresh <OS BSP path> <input stem> <output stem> <retail base directory> "
+						"[trim-depth <spacing> <reference depth>]\n" );
+		common->Printf( "q3Convert grid-info <OS BSP path> <x> <y> <z>\n" );
+		common->Printf( "q3Convert grid-sample <x> <y> <z> <nx> <ny> <nz> [neighbors]\n" );
+		common->Printf( "q3Convert grid-write <OS BSP path> <maps/q3convert/... without extension> <probe budget>\n" );
+		common->Printf( "q3Convert proc-area <OS PROC path> <native map geometry CRC> <x> <y> <z> [bounds]\n" );
+		common->Printf( "q3Convert fog-info <OS BSP path> <fog index>\n" );
+		common->Printf(
+			"q3Convert material <retail base directory> <shader member or -> <shader name> <output stem>\n" );
+		common->Printf(
+			"Writes q3convert assets under fs_savepath; source materials and gameplay require conversion.\n" );
+		return;
+	}
+	if ( !lightsInfo && !fogInfo && !gridInfo && !gridWrite && !layoutCheck && !recipeCheck && !layoutRefresh &&
+		 !recipeRefresh && !idGameDirPolicy::IsPortableSegment( args.Argv( 4 ) ) ) {
+		common->Warning( "q3Convert: output stem must be one portable filename segment" );
+		return;
+	}
+	if ( extract ) {
+		ExtractArchive( args );
+		return;
+	}
+	lwoSettings_t		  settings;
+	idList<unsigned char> bytes;
+	{
+		idFileLocal input( fileSystem->OpenExplicitFileRead( args.Argv( 2 ) ) );
+		if ( static_cast<idFile *>( input ) == NULL ) {
+			common->Warning( "q3Convert: cannot open source BSP '%s'", args.Argv( 2 ) );
+			return;
+		}
+		const int length = input->Length( );
+		if ( length < 152 || uint64_t( length ) + 65536 > settings.geometry.limits.memoryLimit ) {
+			common->Warning( "q3Convert: source length is invalid or exceeds the working-memory budget" );
+			return;
+		}
+		bytes.SetNum( length );
+		int read = 0;
+		while ( read < length ) {
+			const int remaining = length - read;
+			const int wanted	= remaining < 1048576 ? remaining : 1048576;
+			const int received	= input->Read( bytes.Ptr( ) + read, wanted );
+			if ( received <= 0 || received > wanted ) {
+				common->Warning( "q3Convert: incomplete source BSP read" );
+				return;
+			}
+			read += received;
+		}
+	}
+	bspView_t bsp;
+	if ( !bsp.Open( bytes.Ptr( ), bytes.Num( ), settings.geometry.limits ) ) {
+		common->Warning( "q3Convert: %s (lump %d, record %d)", bspView_t::ErrorText( bsp.Diagnostic( ).error ),
+						 bsp.Diagnostic( ).lump, bsp.Diagnostic( ).record );
+		return;
+	}
+	if ( lightRefresh ) {
+		RefreshRetainedLighting( args, bsp, bytes, refreshGroup, refreshBake, refreshTrim );
+		return;
+	}
+	if ( surfaceRefresh ) {
+		RefreshSurfaceLighting( args, bsp, bytes );
+		return;
+	}
+	if ( layoutCheck || recipeCheck || layoutRefresh || recipeRefresh ) {
+		int receiverCount = recipeRefresh ? 4096 : 0;
+		if ( recipeCheck && argc == 5 &&
+			 ( !ModelIndex( args.Argv( 4 ), 8193, receiverCount ) || receiverCount == 0 ) ) {
+			common->Warning( "q3Convert: Bespin receiver count must be between 1 and 8192" );
+			return;
+		}
+		const bool publish = layoutRefresh || recipeRefresh;
+		CheckBespinLightLayout( args.Argv( 3 ), bsp, bytes, settings.geometry.limits, publish ? args.Argv( 4 ) : NULL,
+								publish ? args.Argv( 5 ) : NULL, recipeCheck || recipeRefresh, receiverCount );
+		return;
+	}
+	if ( gridWrite ) {
+		WriteSourceAmbientGrid( args, bsp, bytes.Ptr( ), bytes.Num( ), settings.geometry.limits );
+		return;
+	}
+	if ( gridInfo ) {
+		double point[ 3 ];
+		for ( int axis = 0; axis < 3; ++axis ) {
+			const char *coordinate = args.Argv( axis + 3 );
+			char	   *end;
+			point[ axis ] = strtod( coordinate, &end );
+			if ( end == coordinate || *end != '\0' ) {
+				common->Warning( "q3Convert: expected finite source grid coordinates" );
+				return;
+			}
+		}
+		entityView_t	   entities;
+		sourceGridView_t   grid;
+		sourceGridSample_t sample;
+		uint64_t		   remainingWork = settings.geometry.limits.maximumReferences;
+		if ( !entities.Open( bsp ) || !grid.Open( bsp, entities, settings.geometry.limits, remainingWork ) ) {
+			common->Warning( "q3Convert: source grid decode failed (entity error %d, grid error %d)",
+							 int( entities.Diagnostic( ).error ), int( grid.Error( ) ) );
+			return;
+		}
+		if ( !grid.Sample( point, sample ) ) {
+			common->Warning( "q3Convert: cannot sample source grid at the supplied coordinates" );
+			return;
+		}
+		const sourceGridLayout_t &layout = grid.Layout( );
+		common->Printf( "q3Convert: source grid %d %d %d origin (%g %g %g) spacing (%g %g %g)\n",
+						layout.dimensions[ 0 ], layout.dimensions[ 1 ], layout.dimensions[ 2 ], layout.origin[ 0 ],
+						layout.origin[ 1 ], layout.origin[ 2 ], double( layout.spacing[ 0 ] ),
+						double( layout.spacing[ 1 ] ), double( layout.spacing[ 2 ] ) );
+		common->Printf( "q3Convert: source grid raw ambient (%.9f %.9f %.9f) direct (%.9f %.9f %.9f) weight %.9f\n",
+						sample.ambient[ 0 ], sample.ambient[ 1 ], sample.ambient[ 2 ], sample.direct[ 0 ],
+						sample.direct[ 1 ], sample.direct[ 2 ], sample.validWeight );
+		return;
+	}
+	if ( fogInfo ) {
+		int			index;
+		fogVolume_t volume;
+		if ( !ModelIndex( args.Argv( 3 ), bsp.RecordCount( LUMP_FOGS ), index ) ||
+			 !DecodeFogVolume( bsp, index, volume ) ) {
+			common->Warning( "q3Convert: invalid fog index or unsupported source fog brush layout" );
+			return;
+		}
+		common->Printf( "q3Convert: fog %d shader '%s' brush %d visible side %d\n", index, volume.source.shader,
+						volume.source.brush, volume.source.visibleSide );
+		if ( volume.global ) {
+			common->Printf( "q3Convert: global fog\n" );
+		} else {
+			common->Printf( "q3Convert: fog bounds (%g %g %g) (%g %g %g)\n", double( volume.bounds[ 0 ][ 0 ] ),
+							double( volume.bounds[ 0 ][ 1 ] ), double( volume.bounds[ 0 ][ 2 ] ),
+							double( volume.bounds[ 1 ][ 0 ] ), double( volume.bounds[ 1 ][ 1 ] ),
+							double( volume.bounds[ 1 ][ 2 ] ) );
+		}
+		if ( volume.hasEntryPlane ) {
+			common->Printf( "q3Convert: outward fog entry plane (%g %g %g) distance %g\n",
+							double( volume.entryPlane.normal[ 0 ] ), double( volume.entryPlane.normal[ 1 ] ),
+							double( volume.entryPlane.normal[ 2 ] ), double( volume.entryPlane.distance ) );
+		}
+		return;
+	}
+	if ( lightsInfo ) {
+		entityView_t	   entities;
+		retainedLightSet_t lights;
+		if ( !entities.Open( bsp ) || !lights.Open( entities, uint64_t( bytes.Num( ) ) ) ) {
+			common->Warning(
+				"q3Convert: retained light decode failed (entity error %d, light error %d, source %d, target %d)",
+				int( entities.Diagnostic( ).error ), int( lights.Diagnostic( ).error ),
+				lights.Diagnostic( ).sourceEntity, lights.Diagnostic( ).targetEntity );
+			return;
+		}
+		int spots		= 0;
+		int zero		= 0;
+		int startOff	= 0;
+		int subtractive = 0;
+		for ( int i = 0; i < lights.Count( ); ++i ) {
+			spots += lights.Light( i )->targetEntity != -1 ? 1 : 0;
+			zero += lights.Light( i )->zeroContribution ? 1 : 0;
+			startOff += lights.Light( i )->startOff ? 1 : 0;
+			subtractive += lights.Light( i )->subtractive ? 1 : 0;
+		}
+		common->Printf( "q3Convert: %d retained lights, %d targeted, %d zero-contribution, %d start-off, %d "
+						"subtractive; no lights omitted or generated\n",
+						lights.Count( ), spots, zero, startOff, subtractive );
+		return;
+	}
+	int model;
+	if ( !ModelIndex( args.Argv( 3 ), bsp.RecordCount( LUMP_MODELS ), model ) ) {
+		common->Warning( "q3Convert: invalid source model index" );
+		return;
+	}
+	if ( !modelOnly ) {
+		if ( scene && argc >= 6 ) {
+			lightRaySettings_t trim;
+			if ( ( emitSurfaces || groupPoints || bakeOnlyPoints || emitRunners ) && model != 0 ) {
+				common->Warning( "q3Convert: surface-lights, group-points and jk2-runners require world model 0" );
+				return;
+			}
+			if ( trimPoints || trimSpots ) {
+				char *spacingEnd;
+				char *depthEnd;
+				trim.spacing		= strtod( args.Argv( 7 ), &spacingEnd );
+				trim.referenceDepth = strtod( args.Argv( 8 ), &depthEnd );
+				if ( model != 0 || *spacingEnd != '\0' || *depthEnd != '\0' || PointTrimSegments( trim ) == 0 ) {
+					common->Warning( "q3Convert: light trimming requires model 0 and a positive grid of at most 51 "
+									 "segments per face" );
+					return;
+				}
+			}
+			if ( inlineWorld && model != 0 ) {
+				common->Warning( "q3Convert: inline-world requires model 0" );
+				return;
+			}
+			uint32_t projectorMapCRC = 0;
+			if ( areaTrim ) {
+				const char				*crc = args.Argv( triangleArgc - 1 );
+				char					*end;
+				const unsigned long long parsed = strtoull( crc, &end, 10 );
+				if ( model != 0 || *crc < '0' || *crc > '9' || *end != '\0' || parsed > UINT32_MAX ) {
+					common->Warning( "q3Convert: area side fitting requires model 0 and an unsigned map geometry CRC" );
+					return;
+				}
+				projectorMapCRC = uint32_t( parsed );
+			}
+			ExportLitScene( bsp, bytes.Ptr( ), model, args.Argv( 4 ), args.Argv( 5 ), trimPoints ? &trim : NULL,
+							trimSpots ? &trim : NULL, emitSurfaces, groupPoints, emitRunners,
+							areaTrim ? args.Argv( triangleArgc - 2 ) : NULL, projectorMapCRC, inlineWorld,
+							trimWorldTriangles, bakeOnlyPoints );
+			return;
+		}
+		ExportMap( bsp, bytes.Ptr( ), model, args.Argv( 4 ), scene );
+		return;
+	}
+	idStr output = "models/q3convert/";
+	output += args.Argv( 4 );
+	output += ".lwo";
+	const idStr staged = output + ".pending";
+	if ( fileSystem->ReadFile( output, NULL ) >= 0 || fileSystem->ReadFile( staged, NULL ) >= 0 ) {
+		common->Warning( "q3Convert: destination or pending output already exists; refusing to overwrite it" );
+		return;
+	}
+	lwoReport_t report;
+	bool		success = false;
+	{
+		idFileLocal destination( fileSystem->OpenFileWrite( staged ) );
+		if ( static_cast<idFile *>( destination ) == NULL ) {
+			common->Warning( "q3Convert: cannot create pending model output" );
+			return;
+		}
+		success = WriteLwoModel( bsp, model, *static_cast<idFile *>( destination ), settings, report );
+		if ( success ) {
+			success = destination->Sync( );
+		}
+	}
+	if ( !success || !fileSystem->PromoteFile( staged, output ) ) {
+		fileSystem->RemoveFileChecked( staged );
+		common->Warning( "q3Convert: model export failed (format %d, geometry %d, surface %d)", int( report.error ),
+						 int( report.geometry.error ), report.geometry.sourceIndex );
+		return;
+	}
+	common->Printf( "q3Convert: wrote %s (%u vertices, %u triangles, %d materials)\n", output.c_str( ),
+					unsigned( report.vertices ), unsigned( report.triangles ), report.materials );
+	common->Printf( "q3Convert: native model export only; materials, scene collision, visibility and campaign remain "
+					"unqualified.\n" );
+}
+} // namespace q3converter

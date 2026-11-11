@@ -477,6 +477,9 @@ public:
 
 extern idDeclManager *		declManager;
 
+// Register one available VFS file through the normal layered decl loader.
+bool DeclManager_RegisterFile( const char *fileName, declType_t defaultType );
+
 template< declType_t type >
 ID_INLINE void idListDecls_f( const idCmdArgs &args ) {
 	declManager->ListType( args, type );

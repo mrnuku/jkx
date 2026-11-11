@@ -1777,6 +1777,12 @@ profiles where appropriate; no wholesale merge or unmeasured lighting reset.
   (BSP crossing tolerance), integrated at `26627188`. Their native fixtures and
   the Windows Clang Release build pass. Remaining shared engine/lighting changes
   from the complete reference are still open; this gate is not marked complete.
+  Shared image tools now provide bounded native JPEG memory decoding, progressive/
+  grayscale loading and recoverable malformed-input handling. The production
+  allocator selection, four native test targets, Windows Release client/dedicated/
+  GL builds and hidden image-upload/recovery controls pass. This supplies a
+  converter dependency; cubemap normalization/orientation and broader platform
+  coverage remain open. See [image evidence](bounded-jpeg-decoding.md).
 - [ ] **JKX-R04 - P1, native mod separation.** Supply a real JKX game DLL built
   from canonical SDK sources, selected with fs_game jkx, and mod-owned content.
   Use the existing native module loader; no wrapper or placeholder game runtime.
@@ -1796,6 +1802,17 @@ profiles where appropriate; no wholesale merge or unmeasured lighting reset.
   carried-forward sources and preserve ownership, ordering, allocation and bounds
   behavior. Keep generic library extensions independently reviewable; the old
   standalone converter remains a reference until replaced.
+  The native offline ICARUS reader validates the retail 1.57 block format
+  and reports literal script dependencies. Windows Release decoded all 177
+  scripts under the two retail Kejim directories, totaling 3,044 blocks.
+  The engine command resolved the literal crystals-up callback in the
+  archive. `q3Convert icarus-map-info` walks the literal closure from
+  archived map entity callbacks, with edge and missing-path diagnostics.
+  Retail Post has 119 unique roots and 120 reachable scripts (2,726 blocks).
+  Base has 76 roots and 79 reachable scripts (1,578 blocks). Neither walk
+  reported missing or invalid scripts or unresolved RUN instructions.
+  Dynamically computed callbacks, source-to-SDK translation and execution
+  remain open.
   Preserve the working reference runtime, local retail installations and saves.
   Keep layout-only and semantic changes distinguishable. No full rebuild,
   mod-runtime or campaign qualification is implied by the formatting foundation.
@@ -1811,6 +1828,180 @@ profiles where appropriate; no wholesale merge or unmeasured lighting reset.
   progress/cancellation supported and diagnostics actionable. Integrate through
   jkx after converter operations and native output are qualified; no standalone
   executable, placeholder console command or UI shell alone closes this gate.
+  The first native RBSP component is implemented with actual idList scratch
+  storage and no STL/inferred types. Native malformed-input/lighting-preservation
+  fixtures pass, and all 45 JK2/57 JK3 installed BSPs validate against their
+  recorded identities. Geometry/native scene export remains open. See
+  [reader evidence](q3-converter-native-reader.md).
+  Native surface/patch and collision-hull decoding now preserves source IDs,
+  winding, lighting attributes and distinct Raven collision/opacity policies.
+  Fixtures and all 102 installed-map decode checks pass. Native scene-file
+  serialization and dmap/runtime qualification remain open; see
+  [geometry evidence](q3-converter-native-geometry.md).
+  The native `q3Convert model` command now serializes bounded LWO2 output through
+  the engine filesystem. Writer fixtures and a hidden engine export/load check
+  pass with accepted JKX metadata and quiet CFG. Scene/collision serialization,
+  materials and converted-map gameplay remain open; see
+  [native export evidence](q3-converter-native-export.md).
+  Native `collision`/diagnostic `scene` export now emits brushDef3 collision,
+  explicitly separated helper-material policies and optional model references.
+  Fixtures and a closed-room native dmap/flood/collision check pass. Source
+  portals, entities, patch collision, materials and retail-map qualification
+  remain open; see [native map evidence](q3-converter-native-map.md).
+  Immutable entity indexing now retains every ordered pair and emits a
+  source-SHA-bound provenance report. Native player-start markers preserve
+  authored poses; all 102 installed maps pass entity/start decoding, including
+  Kejim's 3,596 source entities. A source-start-only room compiles through native
+  dmap. Campaign entity behavior remains deferred; see
+  [entity evidence](q3-converter-native-entities.md).
+  Scoped PK3 access now reuses native unzip without mounting source archives.
+  Generated integrity/failure fixtures and all eight retail archives pass;
+  native buffer/stream reads match 100 shader-file identities. Engine extraction
+  feeds the native scene/dmap fixture. Ordered source collections, shader
+  interpretation, images and native material generation remain open; see
+  [archive evidence](q3-converter-native-archives.md).
+  Native shader records now preserve source lines/tokens, stages, duplicates
+  and authored lighting metadata without flattening extended sunlight. Fixtures,
+  all 100 retail shader files and an engine tool check pass. Library precedence,
+  operation semantics, images and native material/light generation remain open;
+  see [shader evidence](q3-converter-native-shaders.md).
+  Ordered PK3 image resolution and strict native material planning/export now
+  support opaque receivers, cutouts, selected overlays and native vertex color.
+  All three converter test targets pass; a real Imperial panel passes native
+  declaration parsing and independent image identity checks. The retail planning
+  sweep supports 841 of 4,668 definition records; unsupported operations fail
+  explicitly. Map-wide binding, remaining shader semantics, lighting export and
+  rendered qualification remain open; see
+  [material evidence](q3-converter-native-materials.md).
+  The bounded native shader library now owns effective source bytes, preserves
+  duplicate records and supplies automatic material lookup across ordered PK3s.
+  Both retail libraries and 11 archive fixture cases pass; native client/server
+  builds and fresh clangd checks are clean. Map-wide material binding and rendered
+  qualification remain open; see
+  [library evidence](q3-converter-native-library.md).
+  Native scene export can now resolve used shaders and bind generated Q4
+  materials by source shader ID, sharing material aliases. Unit fixtures preserve
+  geometry/attribute bytes, and a hidden engine fixture loads the expected bound
+  model and compiles its sealed room with native dmap. Failure checks preserve
+  existing outputs and remove invocation-owned dependencies. Implicit materials,
+  remaining shader operations, scene-wide image deduplication, retail scene and
+  rendered qualification remain open; see
+  [scene material evidence](q3-converter-native-scene-materials.md).
+  Image-only materials now become explicit native diffuse plans when no authored
+  definition exists. Scene aliases share their material, and `.image` provenance
+  avoids inventing source shaders. Native fixtures, mixed-scene engine loading
+  and two real Kejim image identity/parse checks pass. Full Kejim scene conversion
+  now reaches unsupported authored `surfaceparm`/`q3map_nolightmap` operations;
+  those fail without partial output. Remaining shader semantics and rendered
+  retail qualification remain open; see
+  [implicit-material evidence](q3-converter-native-implicit.md).
+  Native render and per-side collision materials now share compiled surface
+  feedback profiles. Authored material names, metal-step fallback and selected
+  bake intent are retained without disabling native relighting. Fixtures cover
+  distinct-profile aliases and helper opacity; native parsing/model loading/dmap
+  checks pass. The retail planning sweep supports 1,492 definition records.
+  Kejim probes now reach unsupported glass blend/detail operations; full scenes
+  and rendered qualification remain open. See
+  [surface metadata evidence](q3-converter-native-surfaces.md).
+  Native material conversion now retains supported explicit blends and constant
+  channels, enables detail stages and folds supported environment overlays into
+  one native specular profile. Unit/engine fixtures and real security-glass/floor
+  parser checks pass; retail planning supports 1,699 definition records. Kejim
+  probes now reach unsupported texture modifiers and tessellation metadata;
+  rendered/full-scene qualification remains open. See
+  [material effects evidence](q3-converter-native-effects.md).
+  Native material motion now supports bounded ordered scale/scroll/rotate and
+  a reported temporal turbulence approximation, with source tessellation hints
+  preserved. Native matrix evaluation and scene/compiler fixtures pass; the
+  retail planning sweep supports 1,990 records. Kejim probes advance to further
+  unsupported surface semantics. Full scenes, rendered appearance and campaign
+  qualification remain open; see [UV evidence](q3-converter-native-uv.md).
+  Native water surface flags and a temporal normal-expansion proxy now preserve
+  coolant material intent; forcefield and baked vertex-shadow policies remain
+  explicit metadata. Native fixtures/parser/compiler checks pass, and planning
+  supports 2,075 retail shader records. Fluid volumes/gameplay, reflection,
+  rendered deformation and further sky/stretch semantics remain open; see
+  [fluid material evidence](q3-converter-native-fluid-materials.md).
+  Retained-light decoding now preserves stable IDs, signed brightness, zero
+  contribution, scale-independent ranges, style snapshots and authored targets.
+  Native fixtures and engine inspection pass. Both Kejim maps retain all 301/385
+  lights and resolve 22 spotlights each. The 102-map audit identifies two JK2
+  target cases requiring an explicit policy. Asset-bound world scenes now emit
+  native point lights and projectors with stable source IDs and time-zero
+  states and honor explicit worldspawn ambient and used sky shader sunlight.
+  The bounded Raven BSP ray query now supplies nearest opaque world-brush
+  hits for opt-in offline point-light trimming. Escaped faces keep their
+  original extent, and native emitter offsets preserve authored positions.
+  An opt-in spotlight depth pass fits axial or single-plane oblique caps
+  through the same world query while retaining the authored aperture and aim.
+  Opt-in world surface projectors use authored shader emission and image
+  color, with shared depth trimming. Moving and sky emitters remain open.
+  Surface projectors now bind generated XY and depth attenuation images
+  with black borders and stable JKX material names for runtime grouping.
+  World scene export can opt into largest-first overlap grouping for static
+  point lights. Projected-volume overlap remains open.
+  Switch behavior, surface emission, ray trimming and grids remain open. See
+  [retained-light evidence](q3-converter-retained-lights.md).
+  Stage-less authored sky cubes now export through bounded JPEG/TGA decoding to
+  native Q4 camera cubemaps, with face provenance and explicit fallback/failure
+  handling. Original pixel/export/compiler fixtures and the real Kejim sky upload
+  pass; planning supports 2,182 retail shader records. Rendered orientation,
+  clouds, stretch semantics and full scenes remain open. See
+  [native sky evidence](q3-converter-native-sky.md).
+  Sinusoidal reciprocal texture stretch now uses native centred scaling, with
+  an explicit identity rule for undefined exact-zero frames. Native unit and
+  four additional matrix-evaluation fixtures pass. Other waveform kinds and
+  rendered appearance remain open; see [UV evidence](q3-converter-native-uv.md).
+  Sine/noise RGB and alpha waves now convert to native Q4 expressions, with
+  deterministic noise and clamping. Native fixtures/evaluation pass; planning
+  supports 2,635 retail shader records. Kejim probes reach square waves and
+  one-shot image animation. Other waveforms and rendered appearance remain
+  open; see [colour-wave evidence](q3-converter-native-color-waves.md).
+  Periodic square/triangle/saw/inverse-saw colour waves now retain all 1,024
+  source table samples using native snap tables. Units and 32 additional native
+  expression cases pass; retail planning supports 2,770 records. Negative-phase
+  lookup differences remain explicit; complete rendered scenes remain open.
+  Texture stretch now shares all supported colour-wave generators without
+  applying colour clamping. Thirty additional native UV cases and mutation
+  checks pass; retail planning supports 2,798 records. Complete scenes and
+  rendered qualification remain open; see [UV evidence](q3-converter-native-uv.md).
+  Raven random-step waves now preserve millisecond phase and threshold semantics
+  using a deterministic native table. Additional colour/raw-stretch fixtures
+  pass; retail planning supports 2,813 records. Random-sequence/time-domain
+  approximation limits and rendered qualification remain explicit in the
+  [colour-wave evidence](q3-converter-native-color-waves.md).
+  Native one-shot/loop/clamped image animation now retains ordered, deduplicated
+  dependencies and evaluates through ordinary conditional stages. Native fixture
+  conditions and image uploads pass; planning supports 3,036 retail records.
+  Kejim Base advances to surface metadata, Post still needs billboard deformation.
+  Rendered and scripted playback remain open; see
+  [image-animation evidence](q3-converter-native-image-animation.md).
+  Raven autosprites now bind native discrete sprite materials and preserve the
+  authored ambient blend and alpha test. The exporter reduces affine 3×3
+  full-UV patches to one quad and rejects unsupported billboard topology.
+  Kejim Post exports 143 materials and compiles with `dmap shadowOpt 1`.
+  Its native model retains all 16 billboard quads. Kejim Base still needs fog
+  volumes. Rendered billboard appearance and campaign play remain open.
+  Fog source decoding now validates brush and visible-side references and
+  retains local or global scope, axial render bounds, the outward entry plane,
+  shader RGB and opaque depth. All 102 installed retail BSPs pass the stricter
+  reader. The Kejim Base probe confirms brush 4103, bounds (592, -1624, -200)
+  to (1328, -912, -56), entry side 5 and white fog with depth 4000. Native
+  local fog uses a native fog light with the source axial bounds and an
+  oriented entry face. The exporter removes the matching source boundary
+  polygons from the render mesh. The sealed negative-X fixture compiles
+  with the native fog light. Kejim Base now exports 155 surface materials
+  and its authored fog, but dmap finds a leak from player start
+  (416, 792, 24) to the outside. Structural repair and rendered fog
+  qualification remain open, along with global and non-axial fog support.
+  Source BSP solid-cell reconstruction closes the Base leak. Material-bound
+  world export clips each solid leaf path to bounded convex planes and emits
+  opaque, shadow-free compiler brushes alongside the authored collision hulls.
+  The former leak path crosses source leaf 5014, and the exported brush for
+  that leaf contains the sampled crossing. Kejim Base and Post compile with
+  ordinary flood validation and `shadowOpt 1`, using 3,060 and 4,699
+  reconstructed brushes respectively. Native portals, gameplay and rendered
+  lighting still need separate qualification.
 
 ## Plan archive and traceability
 

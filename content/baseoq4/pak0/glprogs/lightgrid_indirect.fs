@@ -108,21 +108,23 @@ void ComputeGridAxis( float lightOrigin, float cellSize, float bound, out float 
 	}
 }
 
+vec2 ProbeTile( vec3 cell ) {
+    if (uProbeInfo.z < 0.5) return vec2(cell.x + cell.z * uLightGridBounds.x, cell.y);
+    float index = cell.x + uLightGridBounds.x * (cell.y + uLightGridBounds.y * cell.z);
+    float columns = 1.0 / (uAtlasInfo.x * uAtlasInfo.z);
+    return vec2(mod(index, columns), floor(index / columns));
+}
 vec2 ProbeAtlasCoord( vec3 sampleCoord, vec2 octCoord ) {
 	float tileSize = max( uAtlasInfo.z, 1.0 );
 	float borderSize = max( uAtlasInfo.w, 0.0 );
 	float activeSize = max( tileSize - borderSize, 1.0 );
-	float cellIndex = sampleCoord.x + sampleCoord.z * uLightGridBounds.x;
-	vec2 probeOriginPixels = vec2( cellIndex * tileSize, sampleCoord.y * tileSize );
+	vec2 probeOriginPixels = ProbeTile(sampleCoord) * tileSize;
 	vec2 samplePixels = probeOriginPixels + vec2( borderSize * 0.5 ) + octCoord * activeSize;
 	return samplePixels * uAtlasInfo.xy;
 }
 
 vec2 ProbeGridCoord( vec3 sampleCoord ) {
-	float invCellsX = 1.0 / max( uLightGridBounds.x * uLightGridBounds.z, 1.0 );
-	float invCellsY = 1.0 / max( uLightGridBounds.y, 1.0 );
-	float cellIndex = sampleCoord.x + sampleCoord.z * uLightGridBounds.x;
-	return vec2( ( cellIndex + 0.5 ) * invCellsX, ( sampleCoord.y + 0.5 ) * invCellsY );
+	return (ProbeTile(sampleCoord) + 0.5) * uAtlasInfo.xy * uAtlasInfo.z;
 }
 
 vec3 ProbeWorldPosition( vec3 sampleCoord ) {

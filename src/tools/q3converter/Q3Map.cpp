@@ -1,0 +1,1299 @@
+#include "Q3Map.h"
+#include "Q3LightLayout.h"
+#include "Q3Lights.h"
+#include "Q3Surface.h"
+#include "RavenFlags.h"
+#include "../../framework/GameDirPolicy.h"
+#include <math.h>
+
+namespace q3converter {
+namespace {
+static bool ValidFogs( const mapSettings_t &settings ) {
+	if ( settings.fogCount < 0 || settings.fogCount > 1024 || ( settings.fogCount > 0 && settings.fogs == NULL ) ) {
+		return false;
+	}
+	for ( int i = 0; i < settings.fogCount; ++i ) {
+		const mapFog_t &fog = settings.fogs[ i ];
+		if ( fog.sourceFog < 0 || ( i > 0 && fog.sourceFog <= settings.fogs[ i - 1 ].sourceFog ) ||
+			 !bspView_t::FloatIsFinite( fog.depth ) || fog.depth <= 1 ) {
+			return false;
+		}
+		for ( int axis = 0; axis < 3; ++axis ) {
+			if ( !bspView_t::FloatIsFinite( fog.origin[ axis ] ) || !bspView_t::FloatIsFinite( fog.radius[ axis ] ) ||
+				 fog.radius[ axis ] <= 0 || !( fog.color[ axis ] >= 0 && fog.color[ axis ] <= 1 ) ) {
+				return false;
+			}
+		}
+		for ( int component = 0; component < 9; ++component ) {
+			if ( !bspView_t::FloatIsFinite( fog.rotation[ component ] ) ) {
+				return false;
+			}
+		}
+	}
+	return true;
+}
+
+static bool SafePath( const char *text ) {
+	if ( text == NULL || text[ 0 ] == '\0' ) {
+		return false;
+	}
+	char segment[ 256 ];
+	int	 count = 0;
+	for ( int i = 0;; ++i ) {
+		const char c = text[ i ];
+		if ( c == '/' || c == '\0' ) {
+			segment[ count ] = '\0';
+			if ( !idGameDirPolicy::IsPortableSegment( segment ) ) {
+				return false;
+			}
+			if ( c == '\0' ) {
+				return true;
+			}
+			count = 0;
+		} else {
+			if ( count == 255 ) {
+				return false;
+			}
+			segment[ count++ ] = c;
+		}
+		if ( i >= 1023 ) {
+			return false;
+		}
+	}
+}
+
+class mapWriter_t {
+public:
+	mapWriter_t( idFile &destination, const mapSettings_t &options, mapReport_t &result )
+		: file( destination ), settings( options ), report( result ) {
+	}
+
+	bool Text( const char *text ) {
+		if ( report.error != MAP_OK ) {
+			return false;
+		}
+		const size_t length = strlen( text );
+		if ( uint64_t( length ) > settings.outputLimit - report.bytesWritten ) {
+			report.error = MAP_OUTPUT_LIMIT;
+			return false;
+		}
+		const int written = file.Write( text, int( length ) );
+		if ( written > 0 && size_t( written ) <= length ) {
+			report.bytesWritten += uint64_t( written );
+		}
+		if ( written != int( length ) ) {
+			report.error = MAP_WRITE_ERROR;
+			return false;
+		}
+		return true;
+	}
+
+	bool Integer( int value ) {
+		char text[ 32 ];
+		idStr::snPrintf( text, sizeof( text ), "%d", value );
+		return Text( text );
+	}
+
+	bool Scalar( float value ) {
+		char text[ 64 ];
+		idStr::snPrintf( text, sizeof( text ), "%.9g", double( value ) );
+		// Decimal punctuation is part of the map grammar, independent of locale.
+		for ( int i = 0; text[ i ] != '\0'; ++i ) {
+			if ( text[ i ] == ',' ) {
+				text[ i ] = '.';
+			}
+		}
+		return Text( text );
+	}
+
+	void VectorKey( const char *key, const float *values ) {
+		Text( "\"" );
+		Text( key );
+		Text( "\" \"" );
+		for ( int axis = 0; axis < 3; ++axis ) {
+			if ( axis != 0 ) {
+				Text( " " );
+			}
+			Scalar( values[ axis ] );
+		}
+		Text( "\"\n" );
+	}
+
+	bool JsonString( const entityView_t &entities, const entityString_t &value ) {
+		const char *source = entities.StringData( value );
+		if ( source == NULL ) {
+			report.error = MAP_BAD_INPUT;
+			return false;
+		}
+		Text( "\"" );
+		char		text[ 512 ];
+		int			used = 0;
+		const char *hex	 = "0123456789abcdef";
+		for ( int i = 0; i < value.length; ++i ) {
+			const unsigned char c = static_cast<unsigned char>( source[ i ] );
+			if ( c < 32 || c >= 127 ) {
+				// Byte-preserving JSON: non-ASCII bytes are escaped, not guessed UTF-8.
+				text[ used++ ] = '\\';
+				text[ used++ ] = 'u';
+				text[ used++ ] = '0';
+				text[ used++ ] = '0';
+				text[ used++ ] = hex[ c >> 4 ];
+				text[ used++ ] = hex[ c & 15 ];
+			} else {
+				if ( c == '\\' || c == '"' ) {
+					text[ used++ ] = '\\';
+				}
+				text[ used++ ] = char( c );
+			}
+			if ( used > 500 || i + 1 == value.length ) {
+				text[ used ] = '\0';
+				if ( !Text( text ) ) {
+					return false;
+				}
+				used = 0;
+				if ( settings.geometry.limits.cancelled != NULL &&
+					 settings.geometry.limits.cancelled( settings.geometry.limits.context ) ) {
+					report.error		  = MAP_GEOMETRY_ERROR;
+					report.geometry.error = GEOMETRY_CANCELLED;
+					return false;
+				}
+			}
+		}
+		return Text( "\"" );
+	}
+
+private:
+	idFile				&file;
+	const mapSettings_t &settings;
+	mapReport_t			&report;
+};
+
+static bool Poll( const mapSettings_t &settings, mapReport_t &report ) {
+	if ( settings.geometry.limits.cancelled != NULL &&
+		 settings.geometry.limits.cancelled( settings.geometry.limits.context ) ) {
+		report.error		  = MAP_GEOMETRY_ERROR;
+		report.geometry.error = GEOMETRY_CANCELLED;
+		return false;
+	}
+	return true;
+}
+
+static int FilterMask( const collisionPolicy_t &policy ) {
+	return ( policy.blocksPlayers ? 1 : 0 ) | ( policy.blocksActors ? 2 : 0 ) | ( policy.blocksShots ? 4 : 0 ) |
+		   ( policy.restrictsBots ? 8 : 0 );
+}
+
+static void Material( mapWriter_t &out, const mapSettings_t &settings, int kind, int profile = 0 ) {
+	out.Text( settings.materialPrefix );
+	if ( kind == -2 ) {
+		out.Text( "/opaque" );
+	} else if ( kind == -1 ) {
+		out.Text( "/solid_translucent" );
+	} else {
+		out.Text( "/filtered_" );
+		out.Integer( kind );
+	}
+	if ( profile != 0 ) {
+		out.Text( "/surface_" );
+		out.Integer( profile );
+	}
+}
+
+// Each root-to-leaf path is a convex intersection of the original split
+// half-spaces. Clip one candidate face at a time and stream the active planes.
+class structuralWriter_t {
+public:
+	structuralWriter_t( const bspView_t &source, const mapSettings_t &options, mapReport_t &result,
+						mapWriter_t &writer )
+		: bsp( source ), settings( options ), report( result ), out( writer ) {
+	}
+
+	bool Write( const bspModel_t &model ) {
+		const uint64_t scratch = 128u * 1024u;
+		if ( uint64_t( bsp.FileBytes( ) ) + scratch > settings.geometry.limits.memoryLimit ) {
+			report.error		  = MAP_GEOMETRY_ERROR;
+			report.geometry.error = GEOMETRY_MEMORY_LIMIT;
+			return false;
+		}
+		const uint64_t peak = uint64_t( bsp.FileBytes( ) ) + scratch;
+		if ( peak > report.peakMemoryBytes ) {
+			report.peakMemoryBytes = peak;
+		}
+		float low[ 3 ];
+		float high[ 3 ];
+		for ( int axis = 0; axis < 3; ++axis ) {
+			low[ axis ]	 = model.minimum[ axis ];
+			high[ axis ] = model.maximum[ axis ];
+		}
+		bool open = false;
+		for ( int i = 0; i < bsp.RecordCount( LUMP_LEAVES ); ++i ) {
+			bspLeaf_t leaf;
+			if ( !Work( 1 ) || !bsp.ReadLeaf( i, leaf ) ) {
+				return false;
+			}
+			if ( leaf.cluster < 0 ) {
+				continue;
+			}
+			open = true;
+			for ( int axis = 0; axis < 3; ++axis ) {
+				const float leafLow	 = float( leaf.bounds[ 0 ][ axis ] );
+				const float leafHigh = float( leaf.bounds[ 1 ][ axis ] );
+				if ( leafLow < low[ axis ] ) {
+					low[ axis ] = leafLow;
+				}
+				if ( leafHigh > high[ axis ] ) {
+					high[ axis ] = leafHigh;
+				}
+			}
+		}
+		if ( !open ) {
+			return BadCell( );
+		}
+		span = 1;
+		for ( int axis = 0; axis < 3; ++axis ) {
+			low[ axis ] -= 64;
+			high[ axis ] += 64;
+			if ( low[ axis ] < -65536 || high[ axis ] > 65536 || low[ axis ] >= high[ axis ] ) {
+				return BadCell( );
+			}
+			span += fabs( double( low[ axis ] ) ) + fabs( double( high[ axis ] ) );
+			planes[ axis * 2 ]					  = bspPlane_t( );
+			planes[ axis * 2 ].normal[ axis ]	  = -1;
+			planes[ axis * 2 ].distance			  = -low[ axis ];
+			planes[ axis * 2 + 1 ]				  = bspPlane_t( );
+			planes[ axis * 2 + 1 ].normal[ axis ] = 1;
+			planes[ axis * 2 + 1 ].distance		  = high[ axis ];
+		}
+		return Visit( 0, 6 ) && ( reachedOpen || BadCell( ) );
+	}
+
+private:
+	enum {
+		MAX_PLANES = 262,
+		MAX_POINTS = MAX_PLANES + 4
+	};
+
+	struct point_t {
+		double value[ 3 ];
+	};
+
+	bool BadCell( ) {
+		report.error = MAP_STRUCTURAL_ERROR;
+		return false;
+	}
+
+	bool Work( uint64_t count ) {
+		if ( count > settings.geometry.limits.maximumReferences - report.references ) {
+			report.error		  = MAP_GEOMETRY_ERROR;
+			report.geometry.error = GEOMETRY_WORK_LIMIT;
+			return false;
+		}
+		report.references += count;
+		return Poll( settings, report );
+	}
+
+	static double Distance( const point_t &point, const bspPlane_t &plane ) {
+		const double d = point.value[ 0 ] * plane.normal[ 0 ] + point.value[ 1 ] * plane.normal[ 1 ] +
+						 point.value[ 2 ] * plane.normal[ 2 ] - plane.distance;
+		return fabs( d ) <= 1e-7 ? 0 : d;
+	}
+
+	int Clip( const point_t *input, int count, point_t *output, const bspPlane_t &plane ) {
+		int	   written	= 0;
+		int	   previous = count - 1;
+		double a		= Distance( input[ previous ], plane );
+		for ( int current = 0; current < count; ++current ) {
+			const double b = Distance( input[ current ], plane );
+			if ( ( a < 0 && b > 0 ) || ( a > 0 && b < 0 ) ) {
+				if ( written == MAX_POINTS ) {
+					return -1;
+				}
+				const double fraction = a / ( a - b );
+				for ( int axis = 0; axis < 3; ++axis ) {
+					output[ written ].value[ axis ] =
+						input[ previous ].value[ axis ] +
+						fraction * ( input[ current ].value[ axis ] - input[ previous ].value[ axis ] );
+				}
+				++written;
+			}
+			if ( b <= 0 ) {
+				if ( written == MAX_POINTS ) {
+					return -1;
+				}
+				output[ written++ ] = input[ current ];
+			}
+			previous = current;
+			a		 = b;
+		}
+		return written;
+	}
+
+	bool Face( int face, int planeCount, double &area ) {
+		const bspPlane_t &plane			= planes[ face ];
+		const double	  x				= plane.normal[ 0 ];
+		const double	  y				= plane.normal[ 1 ];
+		const double	  z				= plane.normal[ 2 ];
+		const double	  lengthSquared = x * x + y * y + z * z;
+		const bool		  vertical		= fabs( z ) > .9;
+		const double	  u[ 3 ]		= { vertical ? -z : -y, vertical ? 0 : x, vertical ? x : 0 };
+		const double	  v[ 3 ]		= { y * u[ 2 ] - z * u[ 1 ], z * u[ 0 ] - x * u[ 2 ], x * u[ 1 ] - y * u[ 0 ] };
+		const int		  signs[ 4 ][ 2 ] = { { -1, -1 }, { 1, -1 }, { 1, 1 }, { -1, 1 } };
+		for ( int i = 0; i < 4; ++i ) {
+			for ( int axis = 0; axis < 3; ++axis ) {
+				points[ 0 ][ i ].value[ axis ] =
+					plane.normal[ axis ] * double( plane.distance ) / lengthSquared +
+					span * 4 * ( signs[ i ][ 0 ] * u[ axis ] + signs[ i ][ 1 ] * v[ axis ] );
+			}
+		}
+		int count  = 4;
+		int buffer = 0;
+		for ( int i = 0; i < planeCount && count >= 3; ++i ) {
+			if ( i == face ) {
+				continue;
+			}
+			if ( !Work( uint64_t( count ) ) ) {
+				return false;
+			}
+			count = Clip( points[ buffer ], count, points[ 1 - buffer ], planes[ i ] );
+			if ( count < 0 ) {
+				return BadCell( );
+			}
+			buffer = 1 - buffer;
+		}
+		area				   = 0;
+		const point_t *polygon = points[ buffer ];
+		for ( int i = 1; i + 1 < count; ++i ) {
+			double a[ 3 ];
+			double b[ 3 ];
+			for ( int axis = 0; axis < 3; ++axis ) {
+				a[ axis ] = polygon[ i ].value[ axis ] - polygon[ 0 ].value[ axis ];
+				b[ axis ] = polygon[ i + 1 ].value[ axis ] - polygon[ 0 ].value[ axis ];
+			}
+			area += x * ( a[ 1 ] * b[ 2 ] - a[ 2 ] * b[ 1 ] ) + y * ( a[ 2 ] * b[ 0 ] - a[ 0 ] * b[ 2 ] ) +
+					z * ( a[ 0 ] * b[ 1 ] - a[ 1 ] * b[ 0 ] );
+		}
+		area = fabs( area ) * .5 / lengthSquared;
+		return true;
+	}
+
+	bool Emit( int leaf, int planeCount ) {
+		int	   active[ MAX_PLANES ];
+		int	   count  = 0;
+		double volume = 0;
+		for ( int i = 0; i < planeCount; ++i ) {
+			bool duplicate = false;
+			for ( int j = 0; j < count; ++j ) {
+				const bspPlane_t &other = planes[ active[ j ] ];
+				const bspPlane_t &plane = planes[ i ];
+				if ( plane.distance == other.distance && plane.normal[ 0 ] == other.normal[ 0 ] &&
+					 plane.normal[ 1 ] == other.normal[ 1 ] && plane.normal[ 2 ] == other.normal[ 2 ] ) {
+					duplicate = true;
+					break;
+				}
+			}
+			if ( duplicate ) {
+				continue;
+			}
+			double area;
+			if ( !Face( i, planeCount, area ) ) {
+				return false;
+			}
+			if ( area > 1e-8 ) {
+				active[ count++ ] = i;
+				volume += area * planes[ i ].distance / 3;
+			}
+		}
+		if ( count < 4 || volume <= 1e-6 ) {
+			return true;
+		}
+		if ( report.structuralBrushes >= 65536 ) {
+			return BadCell( );
+		}
+		out.Text( "// source solid leaf " );
+		out.Integer( leaf );
+		out.Text( "\n{\nbrushDef3\n{\n" );
+		for ( int i = 0; i < count; ++i ) {
+			const bspPlane_t &plane = planes[ active[ i ] ];
+			out.Text( "( " );
+			for ( int axis = 0; axis < 3; ++axis ) {
+				out.Scalar( plane.normal[ axis ] );
+				out.Text( " " );
+			}
+			out.Scalar( -plane.distance );
+			out.Text( " ) ( ( 0.015625 0 0 ) ( 0 0.015625 0 ) ) \"" );
+			Material( out, settings, -2 );
+			out.Text( "\"\n" );
+		}
+		out.Text( "}\n}\n" );
+		++report.structuralBrushes;
+		return report.error == MAP_OK;
+	}
+
+	bool Visit( int index, int planeCount ) {
+		if ( !Work( 1 ) ) {
+			return false;
+		}
+		if ( index < 0 ) {
+			const int leafIndex = int( -int64_t( index ) - 1 );
+			bspLeaf_t leaf;
+			if ( !bsp.ReadLeaf( leafIndex, leaf ) ) {
+				return BadCell( );
+			}
+			if ( leaf.cluster >= 0 ) {
+				reachedOpen = true;
+				return true;
+			}
+			return Emit( leafIndex, planeCount );
+		}
+		bspNode_t  node;
+		bspPlane_t plane;
+		if ( planeCount >= MAX_PLANES || !bsp.ReadNode( index, node ) || !bsp.ReadPlane( node.plane, plane ) ) {
+			return BadCell( );
+		}
+		planes[ planeCount ].distance = -plane.distance;
+		for ( int axis = 0; axis < 3; ++axis ) {
+			planes[ planeCount ].normal[ axis ] = -plane.normal[ axis ];
+		}
+		if ( !Visit( node.children[ 0 ], planeCount + 1 ) ) {
+			return false;
+		}
+		planes[ planeCount ] = plane;
+		return Visit( node.children[ 1 ], planeCount + 1 );
+	}
+
+	const bspView_t		&bsp;
+	const mapSettings_t &settings;
+	mapReport_t			&report;
+	mapWriter_t			&out;
+	bspPlane_t			 planes[ MAX_PLANES ];
+	point_t				 points[ 2 ][ MAX_POINTS ];
+	double				 span;
+	bool				 reachedOpen = false;
+};
+} // namespace
+
+static const char POINT_LIGHT_MATERIAL[] = "\n{\nlightFalloffImage makeIntensity( gfx/lights/squarelight1a.tga )\n"
+										   "{\nmap gfx/lights/squarelight1.tga\ncolored\nzeroClamp\n}\n}\n";
+
+bool WriteBespinDirectLights( idFile &entities, idFile &material, const bespinLightLayout_t &layout, const char *prefix,
+							  const mapSettings_t &settings, mapReport_t &report ) {
+	if ( !SafePath( prefix ) ) {
+		report.error = MAP_BAD_INPUT;
+		return false;
+	}
+	mapWriter_t out( entities, settings, report );
+	mapWriter_t decl( material, settings, report );
+	if ( !decl.Text( prefix ) || !decl.Text( "/jkx_live_direct" ) || !decl.Text( POINT_LIGHT_MATERIAL ) ) {
+		return false;
+	}
+	for ( int i = 0; i < layout.lights.Num( ); ++i ) {
+		const bespinLayoutLight_t &light = layout.lights[ i ];
+		if ( !light.direct ) {
+			continue;
+		}
+		if ( !Poll( settings, report ) ) {
+			return false;
+		}
+		out.Text( "\n{\n\"classname\" \"light\"\n\"name\" \"jkx_direct_" );
+		out.Integer( layout.sources[ light.firstSource ] );
+		out.Text( "\"\n\"jkx_live_direct\" \"1\"\n\"jkx_layout_sources\" \"" );
+		for ( int member = 0; member < light.sourceCount; ++member ) {
+			if ( member != 0 ) {
+				out.Text( " " );
+			}
+			out.Integer( layout.sources[ light.firstSource + member ] );
+		}
+		out.Text( "\"\n\"texture\" \"" );
+		out.Text( prefix );
+		out.Text( "/jkx_live_direct\"\n" );
+		const float center[ 3 ] = { light.emitter[ 0 ] - light.origin[ 0 ], light.emitter[ 1 ] - light.origin[ 1 ],
+									light.emitter[ 2 ] - light.origin[ 2 ] };
+		out.VectorKey( "origin", light.origin );
+		out.VectorKey( "light_center", center );
+		out.VectorKey( "light_radius", light.radius );
+		out.VectorKey( "_color", light.color );
+		if ( !light.shadows ) {
+			out.Text( "\"noshadows\" \"1\"\n" );
+		}
+		if ( !out.Text( "}\n" ) ) {
+			return false;
+		}
+	}
+	return true;
+}
+
+static bool WriteRetainedLight( mapWriter_t &out, const retainedLight_t &light, const pointLightBounds_t &bounds,
+								const lightProjector_t *projector, const char *lightPrefix, bool bakeOnly ) {
+	out.Text( "{\n\"classname\" \"light\"\n\"name\" \"q3_light_" );
+	out.Integer( light.sourceEntity );
+	out.Text( "\"\n\"q3_source_entity\" \"" );
+	out.Integer( light.sourceEntity );
+	out.Text( "\"\n\"q3_light_style\" \"" );
+	out.Integer( light.style );
+	out.Text( "\"\n" );
+	out.VectorKey( "origin", bounds.trimmed ? bounds.origin : light.origin );
+	const float black[ 3 ] = { 0, 0, 0 };
+	out.VectorKey( "_color", light.subtractive ? black : light.timeZeroColor );
+	if ( light.subtractive ) {
+		out.Text( "\"q3_subtractive\" \"1\"\n" );
+	}
+	if ( bakeOnly || bounds.parentEntity >= 0 ) {
+		out.Text( "\"texture\" \"" );
+		out.Text( lightPrefix );
+		out.Text( bakeOnly			  ? "/jkx_bake_point\"\n\"jkx_bake_only\" \"1\"\n"
+				  : projector != NULL ? "/spot/jkx_sublight_fit\"\n"
+									  : "/jkx_sublight_fit\"\n" );
+	}
+	if ( bounds.parentEntity >= 0 ) {
+		out.Text( "\"jkx_light_group\" \"sub\"\n\"jkx_parent_light\" \"q3_light_" );
+		out.Integer( bounds.parentEntity );
+		out.Text( "\"\n\"q3_parent_overlap\" \"" );
+		out.Scalar( bounds.parentOverlap );
+		out.Text( "\"\n" );
+	}
+	if ( light.startOff ) {
+		out.Text( "\"start_off\" \"1\"\n" );
+	}
+	if ( light.protectedSource ) {
+		out.Text( "\"q3_light_protected\" \"1\"\n" );
+	}
+	if ( light.targetEntity < 0 ) {
+		const float radius[ 3 ] = { light.nativeRadius, light.nativeRadius, light.nativeRadius };
+		out.VectorKey( "light_radius", bounds.trimmed ? bounds.radius : radius );
+		if ( bounds.trimmed ) {
+			out.VectorKey( "light_center", bounds.center );
+			out.Text( "\"q3_point_trim_escape_mask\" \"" );
+			out.Integer( bounds.escapedFaces );
+			out.Text( "\"\n" );
+		}
+	} else {
+		const lightProjector_t &spot = *projector;
+		out.VectorKey( "light_target", spot.target );
+		out.VectorKey( "light_right", spot.right );
+		out.VectorKey( "light_up", spot.up );
+		out.VectorKey( "light_start", spot.start );
+		out.VectorKey( "light_end", spot.end );
+		out.Text( "\"q3_source_light_target\" \"" );
+		out.Integer( light.targetEntity );
+		out.Text( "\"\n" );
+	}
+	return out.Text( "}\n" );
+}
+
+static bool PreparePointBounds( const bspView_t &bsp, const bspModel_t &model, const retainedLight_t &light,
+								const mapSettings_t &settings, mapReport_t &report, pointLightBounds_t &bounds ) {
+	if ( settings.pointTrim == NULL ) {
+		return true;
+	}
+	uint64_t work = settings.geometry.limits.maximumReferences - report.references;
+	if ( !TrimPointLight( bsp, model, light, *settings.pointTrim, settings.geometry.limits, work, bounds,
+						  settings.worldTriangles ) ) {
+		report.error			 = MAP_GEOMETRY_ERROR;
+		report.failedLightEntity = light.sourceEntity;
+		return false;
+	}
+	report.references = settings.geometry.limits.maximumReferences - work;
+	report.pointRays += bounds.rays;
+	report.trimmedPointLights += bounds.trimmed ? 1 : 0;
+	return true;
+}
+
+static bool PrepareRetainedProjector( const bspView_t &bsp, const bspModel_t &model, const retainedLight_t &light,
+									  const mapSettings_t &settings, mapReport_t &report,
+									  lightProjector_t &projector ) {
+	if ( light.targetEntity >= 0 ) {
+		projector = SpotlightProjector( light );
+		if ( ( settings.spotTrim != NULL || settings.projectorAreas != NULL ) && !light.startOff &&
+			 !light.zeroContribution && !light.subtractive ) {
+			uint64_t		work = settings.geometry.limits.maximumReferences - report.references;
+			projectorTrim_t result;
+			bool			sideTrimmed = false;
+			if ( ( settings.spotTrim != NULL &&
+				   !TrimProjectorDepth( bsp, model, *settings.spotTrim, settings.geometry.limits, work, projector,
+										result, settings.worldTriangles ) ) ||
+				 ( settings.projectorAreas != NULL &&
+				   !FitProjectorAreaSides( *settings.projectorAreas, settings.geometry.limits, work, projector,
+										   sideTrimmed, &bsp, &model, settings.worldTriangles ) ) ) {
+				report.error			 = MAP_GEOMETRY_ERROR;
+				report.failedLightEntity = light.sourceEntity;
+				return false;
+			}
+			report.references = settings.geometry.limits.maximumReferences - work;
+			report.spotlightRays += result.rays;
+			report.trimmedSpotlights += result.trimmed ? 1 : 0;
+			report.areaTrimmedSpotlights += sideTrimmed ? 1 : 0;
+			report.tiltedSpotlights += result.tilted ? 1 : 0;
+		}
+	}
+	return true;
+}
+
+static bool WriteRetainedLights( const bspView_t &bsp, const bspModel_t &model, mapWriter_t &out,
+								 const mapSettings_t &settings, mapReport_t &report ) {
+	idList<pointLightBounds_t> groupedBounds;
+	idList<lightProjector_t>   groupedProjectors;
+	if ( settings.groupPoints ) {
+		const int count = settings.retainedLights->Count( );
+		if ( count > 4096 ||
+			 uint64_t( count + 16 ) * ( sizeof( pointLightBounds_t ) + sizeof( lightProjector_t ) ) >
+				 settings.geometry.limits.memoryLimit ||
+			 !SafePath( settings.surfaceLightPrefix ) ) {
+			report.error = MAP_GEOMETRY_ERROR;
+			return false;
+		}
+		groupedBounds.SetNum( count );
+		groupedProjectors.SetNum( count );
+		for ( int i = 0; i < count; ++i ) {
+			const retainedLight_t &light = *settings.retainedLights->Light( i );
+			if ( !PreparePointBounds( bsp, model, light, settings, report, groupedBounds[ i ] ) ||
+				 !PrepareRetainedProjector( bsp, model, light, settings, report, groupedProjectors[ i ] ) ) {
+				return false;
+			}
+		}
+		uint64_t work = settings.geometry.limits.maximumReferences - report.references;
+		if ( !GroupAuthoredLights( *settings.retainedLights, groupedProjectors, groupedBounds, settings.geometry.limits,
+								   work ) ) {
+			report.error = MAP_GEOMETRY_ERROR;
+			return false;
+		}
+		report.references = settings.geometry.limits.maximumReferences - work;
+	}
+	for ( int i = 0; i < settings.retainedLights->Count( ); ++i ) {
+		if ( !Poll( settings, report ) ) {
+			return false;
+		}
+		const retainedLight_t &light = *settings.retainedLights->Light( i );
+		pointLightBounds_t	   bounds;
+		if ( settings.groupPoints ) {
+			bounds = groupedBounds[ i ];
+			report.groupedAuthoredLights += bounds.parentEntity >= 0 ? 1 : 0;
+		} else if ( !PreparePointBounds( bsp, model, light, settings, report, bounds ) ) {
+			return false;
+		}
+		lightProjector_t projector;
+		if ( settings.groupPoints ) {
+			projector = groupedProjectors[ i ];
+		} else if ( !PrepareRetainedProjector( bsp, model, light, settings, report, projector ) ) {
+			return false;
+		}
+		const bool bakeOnly =
+			settings.bakeOnlyPoints && light.targetEntity < 0 && !light.protectedSource && !light.zeroContribution;
+		if ( !WriteRetainedLight( out, light, bounds, light.targetEntity >= 0 ? &projector : NULL,
+								  settings.surfaceLightPrefix, bakeOnly ) ) {
+			return false;
+		}
+		++report.retainedLights;
+		report.bakeOnlyPointLights += bakeOnly ? 1 : 0;
+	}
+	return true;
+}
+
+bool WriteRetainedMapLights( const bspView_t &bsp, idFile &file, const mapSettings_t &settings, mapReport_t &report ) {
+	report = mapReport_t( );
+	bspModel_t model;
+	if ( settings.retainedLights == NULL || !settings.retainedLights->IsValid( ) ||
+		 ( settings.surfaceSource != NULL && settings.surfaceSource != &bsp ) || !bsp.ReadModel( 0, model ) ||
+		 ( settings.bakeOnlyPoints && !SafePath( settings.surfaceLightPrefix ) ) ) {
+		report.error = MAP_BAD_INPUT;
+		return false;
+	}
+	mapWriter_t out( file, settings, report );
+	return WriteRetainedLights( bsp, model, out, settings, report );
+}
+
+static void WriteSurfaceLightIdentity( mapWriter_t &out, const mapSurfaceLight_t &light ) {
+	out.Integer( light.sourceSurface );
+	if ( light.scopedToOwner ) {
+		out.Text( "_owner_" );
+		out.Integer( light.boundMoverEntity );
+	}
+}
+
+static bool WriteSurfaceLights( mapWriter_t &out, const mapSettings_t &settings, mapReport_t &report ) {
+	for ( int i = 0; i < settings.surfaceLightCount; ++i ) {
+		if ( !Poll( settings, report ) ) {
+			return false;
+		}
+		const mapSurfaceLight_t &light = settings.surfaceLights[ i ];
+		out.Text( "{\n\"classname\" \"light\"\n\"name\" \"q3_surface_light_" );
+		WriteSurfaceLightIdentity( out, light );
+		out.Text( "\"\n\"jkx_surface_light\" \"1\"\n" );
+		out.Text( "\"texture\" \"" );
+		out.Text( settings.surfaceLightPrefix );
+		out.Text( "/jkx_surface_light_" );
+		WriteSurfaceLightIdentity( out, light );
+		out.Text( "\"\n" );
+		if ( light.scopedToOwner && light.boundMoverEntity <= 0 ) {
+			report.error = MAP_BAD_INPUT;
+			return false;
+		}
+		if ( light.boundMoverEntity >= 0 ) {
+			bool found = false;
+			for ( int j = 0; j < settings.scriptRunnerCount; ++j ) {
+				if ( !Poll( settings, report ) ) {
+					return false;
+				}
+				const mapScriptRunner_t &runner = settings.scriptRunners[ j ];
+				if ( runner.sourceEntity == light.boundMoverEntity && runner.scriptedMover && runner.usableModel > 0 ) {
+					found = true;
+					break;
+				}
+			}
+			if ( !found ) {
+				report.error = MAP_BAD_INPUT;
+				return false;
+			}
+			out.Text( "\"bind\" \"q3_mover_" );
+			out.Integer( light.boundMoverEntity );
+			out.Text( "\"\n\"noPrelight\" \"1\"\n" );
+		}
+		out.VectorKey( "origin", light.origin );
+		out.VectorKey( "light_origin", light.projector.origin );
+		out.VectorKey( "_color", light.color );
+		out.VectorKey( "light_target", light.projector.target );
+		out.VectorKey( "light_right", light.projector.right );
+		out.VectorKey( "light_up", light.projector.up );
+		out.VectorKey( "light_start", light.projector.start );
+		out.VectorKey( "light_end", light.projector.end );
+		out.Text( "}\n" );
+	}
+	return report.error == MAP_OK;
+}
+
+bool WriteSurfaceMapLights( idFile &file, const mapSettings_t &settings, mapReport_t &report ) {
+	report = mapReport_t( );
+	if ( settings.surfaceLightCount < 0 || settings.scriptRunnerCount < 0 ||
+		 ( settings.surfaceLightCount > 0 &&
+		   ( settings.surfaceLights == NULL || !SafePath( settings.surfaceLightPrefix ) ) ) ||
+		 ( settings.scriptRunnerCount > 0 && settings.scriptRunners == NULL ) ) {
+		report.error = MAP_BAD_INPUT;
+		return false;
+	}
+	mapWriter_t out( file, settings, report );
+	return WriteSurfaceLights( out, settings, report );
+}
+
+bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, const mapSettings_t &settings,
+						mapReport_t &report ) {
+	report = mapReport_t( );
+	bspModel_t model;
+	if ( ( settings.surfaceSource != NULL && settings.surfaceSource != &bsp ) || !bsp.ReadModel( modelIndex, model ) ||
+		 !ValidFogs( settings ) || !SafePath( settings.materialPrefix ) || settings.sunCount < 0 ||
+		 settings.surfaceLightCount < 0 || settings.scriptRunnerCount < 0 ||
+		 ( settings.scriptRunnerCount > 0 &&
+		   ( settings.scriptRunners == NULL || !settings.jk2Campaign || modelIndex != 0 ) ) ||
+		 ( settings.surfaceLightCount > 0 &&
+		   ( settings.surfaceLights == NULL || modelIndex != 0 || !SafePath( settings.surfaceLightPrefix ) ) ) ||
+		 ( settings.sunCount > 0 && ( settings.suns == NULL || modelIndex != 0 ) ) ||
+		 ( settings.retainedLights != NULL && ( modelIndex != 0 || !settings.retainedLights->IsValid( ) ) ) ||
+		 ( settings.renderModel != NULL && !SafePath( settings.renderModel ) ) ||
+		 ( settings.inlineWorld && ( modelIndex != 0 || settings.renderModel == NULL ) ) || settings.startCount < 0 ||
+		 ( settings.startCount != 0 && ( settings.starts == NULL || settings.entities == NULL ) ) ||
+		 ( settings.entities != NULL &&
+		   ( !settings.entities->IsValid( ) || settings.startCount > settings.entities->Count( ) ) ) ) {
+		report.error = MAP_BAD_INPUT;
+		return false;
+	}
+	for ( int i = 0; i < settings.startCount; ++i ) {
+		const mapStart_t &start = settings.starts[ i ];
+		if ( settings.entities->Entity( start.sourceEntity ) == NULL ||
+			 ( i != 0 && start.sourceEntity <= settings.starts[ i - 1 ].sourceEntity ) ) {
+			report.error = MAP_BAD_INPUT;
+			return false;
+		}
+		for ( int axis = 0; axis < 3; ++axis ) {
+			if ( !bspView_t::FloatIsFinite( start.origin[ axis ] ) ) {
+				report.error = MAP_BAD_INPUT;
+				return false;
+			}
+		}
+		for ( int axis = 0; axis < 9; ++axis ) {
+			if ( !bspView_t::FloatIsFinite( start.rotation[ axis ] ) ) {
+				report.error = MAP_BAD_INPUT;
+				return false;
+			}
+		}
+	}
+	if ( !Poll( settings, report ) ) {
+		return false;
+	}
+	const size_t overhead = 4096;
+	if ( settings.geometry.limits.memoryLimit < overhead + uint64_t( bsp.FileBytes( ) ) ) {
+		report.error		  = MAP_GEOMETRY_ERROR;
+		report.geometry.error = GEOMETRY_MEMORY_LIMIT;
+		return false;
+	}
+	mapWriter_t out( file, settings, report );
+	out.Text( "Version 3\n{\n\"classname\" \"worldspawn\"\n\"q3_source_model\" \"" );
+	out.Integer( modelIndex );
+	out.Text( "\"\n" );
+	if ( settings.jk2Campaign ) {
+		out.Text( "\"jkx_title\" \"jk2\"\n" );
+	}
+	collisionHull_t hull;
+	for ( int i = 0; i < model.brushCount; ++i ) {
+		geometrySettings_t geometry = settings.geometry;
+		geometry.limits.memoryLimit -= overhead;
+		geometry.limits.maximumReferences -= report.references;
+		if ( !DecodeBrush( bsp, model.firstBrush + i, geometry, hull, report.geometry ) ) {
+			report.error = MAP_GEOMETRY_ERROR;
+			return false;
+		}
+		report.references += report.geometry.referencesProcessed;
+		if ( report.geometry.requiredBytes + overhead > report.peakMemoryBytes ) {
+			report.peakMemoryBytes = report.geometry.requiredBytes + overhead;
+		}
+		out.Text( "// source brush " );
+		out.Integer( hull.sourceBrush );
+		out.Text( "\n" );
+		int portalCap = -1;
+		if ( hull.areaPortal ) {
+			++report.sourceAreaPortals;
+			if ( modelIndex != 0 ) {
+				continue;
+			}
+			float thickness = 1e30f;
+			for ( int a = 0; a < hull.sides.Num( ); ++a ) {
+				if ( !Poll( settings, report ) ) {
+					return false;
+				}
+				const bspPlane_t &first = hull.sides[ a ].plane;
+				for ( int b = a + 1; b < hull.sides.Num( ); ++b ) {
+					if ( report.references >= settings.geometry.limits.maximumReferences ) {
+						report.error		  = MAP_GEOMETRY_ERROR;
+						report.geometry.error = GEOMETRY_WORK_LIMIT;
+						return false;
+					}
+					++report.references;
+					const bspPlane_t &second = hull.sides[ b ].plane;
+					const float dot = first.normal[ 0 ] * second.normal[ 0 ] + first.normal[ 1 ] * second.normal[ 1 ] +
+									  first.normal[ 2 ] * second.normal[ 2 ];
+					const float width = first.distance + second.distance;
+					if ( dot < -0.99999f && width > 0.01f && width < thickness ) {
+						portalCap = a;
+						thickness = width;
+					}
+				}
+			}
+			if ( portalCap < 0 ) {
+				report.error				= MAP_STRUCTURAL_ERROR;
+				report.geometry.sourceIndex = hull.sourceBrush;
+				return false;
+			}
+		}
+		const int mask = FilterMask( hull.policy );
+		if ( portalCap < 0 && mask == 0 ) {
+			++report.nonCollisionBrushes;
+			out.Text( "// non-collision source brush: no blocking proxy\n" );
+			continue;
+		}
+		if ( hull.sides.Num( ) < 4 ) {
+			report.error = MAP_BAD_INPUT;
+			return false;
+		}
+		const bool solid = ( hull.shader.contents & raven::CONTENTS_SOLID ) != 0;
+		const int  kind	 = hull.policy.occludes ? -2 : solid ? -1 : mask;
+		out.Text( "{\nbrushDef3\n{\n" );
+		for ( int sideIndex = 0; sideIndex < hull.sides.Num( ); ++sideIndex ) {
+			if ( !Poll( settings, report ) ) {
+				return false;
+			}
+			const bspPlane_t &plane = hull.sides[ sideIndex ].plane;
+			out.Text( "( " );
+			for ( int axis = 0; axis < 3; ++axis ) {
+				out.Scalar( plane.normal[ axis ] );
+				out.Text( " " );
+			}
+			out.Scalar( -plane.distance );
+			out.Text( " ) ( ( 0.015625 0 0 ) ( 0 0.015625 0 ) ) \"" );
+			const int profile =
+				settings.surfaceSource != NULL
+					? NativeSurfaceKey( NativeRavenSurface( hull.sides[ sideIndex ].shader.surfaceFlags ) )
+					: 0;
+			if ( portalCap >= 0 ) {
+				out.Text( sideIndex == portalCap ? "textures/editor/visportal" : "textures/common/nodraw" );
+			} else {
+				Material( out, settings, kind, profile );
+			}
+			out.Text( "\"\n" );
+			if ( report.error != MAP_OK ) {
+				return false;
+			}
+		}
+		out.Text( "}\n}\n" );
+		if ( portalCap >= 0 ) {
+			continue;
+		}
+		++report.brushes;
+		if ( kind == -2 ) {
+			++report.opaqueBrushes;
+		} else if ( kind == -1 ) {
+			++report.nonOpaqueBrushes;
+		} else {
+			++report.filteredBrushes;
+		}
+	}
+	if ( settings.structuralCells && modelIndex == 0 && bsp.RecordCount( LUMP_NODES ) > 0 ) {
+		structuralWriter_t structural( bsp, settings, report, out );
+		if ( !structural.Write( model ) ) {
+			return false;
+		}
+	}
+	out.Text( "}\n" );
+	if ( settings.renderModel != NULL ) {
+		out.Text(
+			"{\n\"classname\" \"func_static\"\n\"name\" \"q3_source_world\"\n\"origin\" \"0 0 0\"\n\"model\" \"" );
+		out.Text( settings.renderModel );
+		out.Text( "\"\n" );
+		if ( settings.inlineWorld ) {
+			out.Text( "\"inline\" \"1\"\n\"noclipmodel\" \"1\"\n" );
+		}
+		out.Text( "}\n" );
+	}
+	for ( int i = 0; i < settings.fogCount; ++i ) {
+		if ( !Poll( settings, report ) ) {
+			return false;
+		}
+		const mapFog_t &fog = settings.fogs[ i ];
+		out.Text( "{\n\"classname\" \"light\"\n\"name\" \"q3_fog_" );
+		out.Integer( fog.sourceFog );
+		out.Text( "\"\n\"texture\" \"" );
+		out.Text( settings.materialPrefix );
+		out.Text( "/fog\"\n\"noshadows\" \"1\"\n\"shaderParm3\" \"" );
+		out.Scalar( fog.depth );
+		const char	*keys[ 4 ]	 = { "origin", "light_radius", "light_rotation", "_color" };
+		const float *values[ 4 ] = { fog.origin, fog.radius, fog.rotation, fog.color };
+		for ( int field = 0; field < 4; ++field ) {
+			out.Text( "\"\n\"" );
+			out.Text( keys[ field ] );
+			out.Text( "\" \"" );
+			const int components = field == 2 ? 9 : 3;
+			for ( int component = 0; component < components; ++component ) {
+				if ( component != 0 ) {
+					out.Text( " " );
+				}
+				out.Scalar( values[ field ][ component ] );
+			}
+		}
+		out.Text( "\"\n}\n" );
+	}
+	if ( !WriteRetainedLights( bsp, model, out, settings, report ) ||
+		 !WriteSurfaceLights( out, settings, report ) ) {
+		return false;
+	}
+	for ( int i = 0; i < settings.sunCount; ++i ) {
+		if ( !Poll( settings, report ) ) {
+			return false;
+		}
+		const sunLight_t &sun = settings.suns[ i ];
+		const bool		  skyFill = sun.sourceSkySurface >= 0;
+		if ( skyFill && !SafePath( settings.surfaceLightPrefix ) ) {
+			report.error = MAP_BAD_INPUT;
+			return false;
+		}
+		out.Text( "{\n\"classname\" \"light\"\n\"name\" \"" );
+		out.Text( skyFill ? "q3_sky_fill_" : "q3_sun_" );
+		out.Integer( skyFill ? sun.sourceSkySurface : i );
+		out.Text( "\"\n\"parallel\" \"1\"\n\"texture\" \"" );
+		out.Text( skyFill ? settings.surfaceLightPrefix : settings.materialPrefix );
+		out.Text( skyFill ? "/jkx_surface_light_sky\"\n" : "/sun\"\n" );
+		out.VectorKey( "origin", sun.origin );
+		out.VectorKey( "light_radius", sun.radius );
+		out.VectorKey( "light_center", sun.direction );
+		out.VectorKey( "_color", sun.color );
+		out.Text( "}\n" );
+	}
+	if ( settings.ambient != NULL && settings.ambient->present ) {
+		if ( !Poll( settings, report ) ) {
+			return false;
+		}
+		out.Text( "{\n\"classname\" \"light\"\n\"name\" \"q3_ambient\"\n\"texture\" \"" );
+		out.Text( settings.materialPrefix );
+		out.Text( "/ambient\"\n\"noshadows\" \"1\"\n\"nospecular\" \"1\"\n" );
+		out.VectorKey( "origin", settings.ambient->origin );
+		out.VectorKey( "light_radius", settings.ambient->radius );
+		out.VectorKey( "_color", settings.ambient->color );
+		out.Text( "}\n" );
+	}
+	report.sourceEntities = settings.entities != NULL ? settings.entities->Count( ) : 0;
+	for ( int i = 0; i < settings.startCount; ++i ) {
+		if ( !Poll( settings, report ) ) {
+			return false;
+		}
+		const mapStart_t &start = settings.starts[ i ];
+		out.Text( "{\n\"classname\" \"info_player_start\"\n\"name\" \"q3_start_" );
+		out.Integer( start.sourceEntity );
+		out.Text( "\"\n\"q3_source_entity\" \"" );
+		out.Integer( start.sourceEntity );
+		out.Text( "\"\n\"origin\" \"" );
+		for ( int axis = 0; axis < 3; ++axis ) {
+			if ( axis != 0 ) {
+				out.Text( " " );
+			}
+			out.Scalar( start.origin[ axis ] );
+		}
+		out.Text( "\"\n\"rotation\" \"" );
+		for ( int axis = 0; axis < 9; ++axis ) {
+			if ( axis != 0 ) {
+				out.Text( " " );
+			}
+			out.Scalar( start.rotation[ axis ] );
+		}
+		out.Text( "\"\n}\n" );
+		++report.playerStarts;
+	}
+	return report.error == MAP_OK;
+}
+
+bool WriteEntityProvenance( idFile &file, const mapSettings_t &settings, mapReport_t &report ) {
+	report = mapReport_t( );
+	if ( settings.sourceBspSha256 != NULL ) {
+		for ( int i = 0; i < 64; ++i ) {
+			const char c = settings.sourceBspSha256[ i ];
+			if ( !( ( c >= '0' && c <= '9' ) || ( c >= 'a' && c <= 'f' ) ) ) {
+				report.error = MAP_BAD_INPUT;
+				return false;
+			}
+		}
+		if ( settings.sourceBspSha256[ 64 ] != '\0' ) {
+			report.error = MAP_BAD_INPUT;
+			return false;
+		}
+	}
+	if ( settings.entities == NULL || !settings.entities->IsValid( ) ) {
+		report.error = MAP_BAD_INPUT;
+		return false;
+	}
+	if ( settings.geometry.limits.memoryLimit < 4096 ) {
+		report.error		  = MAP_GEOMETRY_ERROR;
+		report.geometry.error = GEOMETRY_MEMORY_LIMIT;
+		return false;
+	}
+	const entityView_t &entities = *settings.entities;
+	mapWriter_t			out( file, settings, report );
+	out.Text( "{\n\"version\":1,\n\"stringEncoding\":\"source-bytes-as-U+0000-U+00FF\",\n\"sourceBspSha256\":" );
+	if ( settings.sourceBspSha256 != NULL ) {
+		out.Text( "\"" );
+		out.Text( settings.sourceBspSha256 );
+		out.Text( "\"" );
+	} else {
+		out.Text( "null" );
+	}
+	out.Text( ",\n\"entities\":[\n" );
+	for ( int i = 0; i < entities.Count( ); ++i ) {
+		if ( !Poll( settings, report ) ) {
+			return false;
+		}
+		if ( report.references == settings.geometry.limits.maximumReferences ) {
+			report.error		  = MAP_GEOMETRY_ERROR;
+			report.geometry.error = GEOMETRY_WORK_LIMIT;
+			return false;
+		}
+		++report.references;
+		if ( i != 0 ) {
+			out.Text( ",\n" );
+		}
+		const entityRecord_t *entity = entities.Entity( i );
+		out.Text( "{\"id\":" );
+		out.Integer( i );
+		out.Text( ",\"offset\":" );
+		out.Integer( entity->offset );
+		out.Text( ",\"length\":" );
+		out.Integer( entity->length );
+		out.Text( ",\"pairs\":[" );
+		for ( int pairIndex = 0; pairIndex < entity->pairCount; ++pairIndex ) {
+			const entityPair_t *pair = entities.Pair( i, pairIndex );
+			const uint64_t		work = uint64_t( pair->key.length ) + uint64_t( pair->value.length ) + 2;
+			if ( work > settings.geometry.limits.maximumReferences - report.references ) {
+				report.error		  = MAP_GEOMETRY_ERROR;
+				report.geometry.error = GEOMETRY_WORK_LIMIT;
+				return false;
+			}
+			report.references += work;
+			if ( pairIndex != 0 ) {
+				out.Text( "," );
+			}
+			out.Text( "[" );
+			out.JsonString( entities, pair->key );
+			out.Text( "," );
+			out.JsonString( entities, pair->value );
+			out.Text( "]" );
+			if ( report.error != MAP_OK || !Poll( settings, report ) ) {
+				return false;
+			}
+		}
+		out.Text( "]}" );
+		++report.sourceEntities;
+	}
+	out.Text( "\n]}\n" );
+	report.peakMemoryBytes = 4096;
+	return report.error == MAP_OK;
+}
+
+static bool WriteSurfaceMaterialDeclarations( mapWriter_t &out, const mapSettings_t &settings, mapReport_t &report ) {
+	if ( settings.surfaceLightCount > 0 &&
+		 ( settings.surfaceLights == NULL || !SafePath( settings.surfaceLightPrefix ) ) ) {
+		report.error = MAP_BAD_INPUT;
+		return false;
+	}
+	for ( int i = 0; i < settings.surfaceLightCount; ++i ) {
+		if ( !Poll( settings, report ) ) {
+			return false;
+		}
+		const mapSurfaceLight_t &light = settings.surfaceLights[ i ];
+		for ( int field = 0; field < 3; ++field ) {
+			out.Text( settings.surfaceLightPrefix );
+			out.Text( "/jkx_surface_light_" );
+			WriteSurfaceLightIdentity( out, light );
+			if ( field == 0 ) {
+				out.Text( "\n{\nzeroclamp\nlightFalloffImage " );
+			} else if ( field == 1 ) {
+				out.Text( "_z.tga\n{\nmap " );
+			} else {
+				out.Text( "_xy.tga\nzeroclamp\ncolored\n}\n}\n" );
+			}
+		}
+	}
+	return report.error == MAP_OK;
+}
+
+bool WriteSurfaceLightMaterials( idFile &file, const mapSettings_t &settings, mapReport_t &report ) {
+	report = mapReport_t( );
+	if ( settings.surfaceLightCount < 0 ) {
+		report.error = MAP_BAD_INPUT;
+		return false;
+	}
+	mapWriter_t out( file, settings, report );
+	return WriteSurfaceMaterialDeclarations( out, settings, report );
+}
+
+bool WriteCollisionMaterials( idFile &file, const mapSettings_t &settings, mapReport_t &report ) {
+	report = mapReport_t( );
+	if ( !ValidFogs( settings ) || !SafePath( settings.materialPrefix ) ||
+		 ( settings.surfaceSource != NULL && !settings.surfaceSource->IsValid( ) ) ) {
+		report.error = MAP_BAD_INPUT;
+		return false;
+	}
+	if ( settings.geometry.limits.memoryLimit < 4096 ) {
+		report.error		  = MAP_GEOMETRY_ERROR;
+		report.geometry.error = GEOMETRY_MEMORY_LIMIT;
+		return false;
+	}
+	report.peakMemoryBytes = 4096;
+	bool profiles[ int( SURFACE_TYPE_COUNT ) * SURFACE_FLAG_COUNT ] = { false };
+	profiles[ 0 ]													= true;
+	if ( settings.surfaceSource != NULL ) {
+		for ( int i = 0; i < settings.surfaceSource->RecordCount( LUMP_SHADERS ); ++i ) {
+			if ( !Poll( settings, report ) ) {
+				return false;
+			}
+			bspShader_t shader;
+			if ( !settings.surfaceSource->ReadShader( i, shader ) ) {
+				report.error = MAP_BAD_INPUT;
+				return false;
+			}
+			profiles[ NativeSurfaceKey( NativeRavenSurface( shader.surfaceFlags ) ) ] = true;
+		}
+	}
+	mapWriter_t out( file, settings, report );
+	if ( !WriteSurfaceMaterialDeclarations( out, settings, report ) ) {
+		return false;
+	}
+	if ( settings.groupPoints || settings.bakeOnlyPoints ) {
+		if ( !SafePath( settings.surfaceLightPrefix ) ) {
+			report.error = MAP_BAD_INPUT;
+			return false;
+		}
+		for ( int role = 0; role < 2; ++role ) {
+			if ( !( role == 0 ? settings.groupPoints : settings.bakeOnlyPoints ) ) {
+				continue;
+			}
+			out.Text( settings.surfaceLightPrefix );
+			out.Text( role == 0 ? "/jkx_sublight_fit" : "/jkx_bake_point" );
+			out.Text( POINT_LIGHT_MATERIAL );
+		}
+	}
+	if ( settings.groupPoints ) {
+		out.Text( settings.surfaceLightPrefix );
+		out.Text( "/spot/jkx_sublight_fit\n{\nlightFalloffImage _noFalloff\n"
+				  "{\nmap gfx/lights/squarelight1.tga\ncolored\nzeroClamp\n}\n}\n" );
+	}
+	bool explicitSun = false;
+	bool skyFill	 = false;
+	for ( int i = 0; i < settings.sunCount; ++i ) {
+		if ( !Poll( settings, report ) ) {
+			return false;
+		}
+		explicitSun |= settings.suns[ i ].sourceSkySurface < 0;
+		skyFill |= settings.suns[ i ].sourceSkySurface >= 0;
+	}
+	const char constantLight[] = "\n{\nlightFalloffImage _white\n{\nmap _white\ncolored\n}\n}\n";
+	if ( explicitSun ) {
+		out.Text( settings.materialPrefix );
+		out.Text( "/sun" );
+		out.Text( constantLight );
+	}
+	if ( skyFill ) {
+		if ( !SafePath( settings.surfaceLightPrefix ) ) {
+			report.error = MAP_BAD_INPUT;
+			return false;
+		}
+		out.Text( settings.surfaceLightPrefix );
+		out.Text( "/jkx_surface_light_sky" );
+		out.Text( constantLight );
+	}
+	if ( settings.ambient != NULL && settings.ambient->present ) {
+		out.Text( settings.materialPrefix );
+		out.Text( "/ambient\n{\nambientLight\nnoShadows\nlightFalloffImage _white\n{\nmap _white\ncolored\n}\n}\n" );
+	}
+	if ( settings.fogCount > 0 ) {
+		out.Text( settings.materialPrefix );
+		out.Text( "/fog\n{\nfogLight\nnoShadows\nlightFalloffImage _noFalloff\n{\nmap _white\ncolored\n}\n}\n" );
+	}
+	for ( int profile = 0; profile < int( SURFACE_TYPE_COUNT ) * SURFACE_FLAG_COUNT; ++profile ) {
+		if ( !profiles[ profile ] ) {
+			continue;
+		}
+		for ( int kind = -2; kind < 16; ++kind ) {
+			if ( !Poll( settings, report ) ) {
+				return false;
+			}
+			Material( out, settings, kind, profile );
+			out.Text( "\n{\nnoShadows\n" );
+			const char *type = NativeSurfaceName( nativeSurfaceType_t( profile / SURFACE_FLAG_COUNT ) );
+			if ( type[ 0 ] != '\0' ) {
+				out.Text( type );
+				out.Text( "\n" );
+			}
+			for ( int bit = 0; bit < 5; ++bit ) {
+				if ( ( profile & ( 1 << bit ) ) != 0 ) {
+					out.Text( NativeSurfaceFlagName( bit ) );
+					out.Text( "\n" );
+				}
+			}
+			if ( kind == -2 ) {
+				out.Text( "forceOpaque\n" );
+			} else {
+				out.Text( "translucent\n" );
+				if ( kind >= 0 ) {
+					out.Text( "nonsolid\n" );
+					if ( kind & 1 ) {
+						out.Text( "playerclip\n" );
+					}
+					if ( kind & 2 ) {
+						out.Text( "monsterclip\n" );
+					}
+					if ( kind & 4 ) {
+						out.Text( "projectileclip\nshotclip\n" );
+					}
+					if ( kind & 8 ) {
+						out.Text( "aassolid\n" );
+					}
+				}
+			}
+			out.Text( "}\n" );
+		}
+	}
+	return report.error == MAP_OK;
+}
+} // namespace q3converter

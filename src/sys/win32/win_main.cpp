@@ -68,6 +68,8 @@ __declspec(dllexport) int AmdPowerXpressRequestHighPerformance = 0x00000001;
 idCVar Win32Vars_t::sys_arch("sys_arch", "", CVAR_SYSTEM | CVAR_INIT, "");
 idCVar Win32Vars_t::sys_cpustring("sys_cpustring", "detect", CVAR_SYSTEM | CVAR_INIT, "");
 idCVar Win32Vars_t::in_mouse("in_mouse", "1", CVAR_SYSTEM | CVAR_BOOL, "enable mouse input");
+static idCVar win_noActivate( "win_noActivate", "0", CVAR_SYSTEM | CVAR_INIT | CVAR_BOOL,
+							  "keep the game window from taking focus during automated runs" );
 idCVar Win32Vars_t::win_allowAltTab("win_allowAltTab", "0", CVAR_SYSTEM | CVAR_BOOL, "allow Alt-Tab when fullscreen");
 idCVar Win32Vars_t::win_notaskkeys("win_notaskkeys", "0", CVAR_SYSTEM | CVAR_INTEGER, "disable windows task keys");
 idCVar Win32Vars_t::win_username("win_username", "", CVAR_SYSTEM | CVAR_INIT, "windows user name");
@@ -2249,7 +2251,9 @@ int WINAPI WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, LPSTR lpCmdLine
 		return 0;
 	}
 
-	::SetFocus(win32.hWnd);
+	if ( !win_noActivate.GetBool( ) ) {
+		::SetFocus( win32.hWnd );
+	}
 
 	// main game loop
 	while (1) {

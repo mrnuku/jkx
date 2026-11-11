@@ -292,6 +292,44 @@ if get_option('build_native_tests')
   )
   test('openq4-idlist', openq4_idlist_test, timeout: 30)
 
+  image_decode_support = meson.project_source_root() / 'tools/tests/native/ImageDecodeSupport.h'
+  image_decode_args = meson.get_compiler('cpp').get_argument_syntax() == 'msvc' ? ['/FI' + image_decode_support] : ['-include', image_decode_support]
+  image_decode_paths = run_command(py, files('tools/build/meson_sources.py'), '--emit', 'imagetools', check: true).stdout().strip().split('\n')
+  image_decode_codec_sources = []
+  foreach image_decode_path : image_decode_paths
+    if image_decode_path.startswith('src/imagetools/jpeg-6/') and image_decode_path.endswith('.c')
+      image_decode_codec_sources += files(image_decode_path)
+    endif
+  endforeach
+  image_decode_test = executable('openq4-image-decode-test',
+    [files('tools/tests/native/ImageDecodeTest.cpp', 'tools/tests/native/ImageTgaTest.cpp', 'src/imagetools/ImageDecode.cpp', 'src/imagetools/JpegMemory.cpp'), image_decode_codec_sources],
+    include_directories: root_include_dir, cpp_args: image_decode_args, install: false)
+  test('openq4-image-decode', image_decode_test, suite: 'image-tools', timeout: 30)
+
+
+
+  q3_bsp_support = meson.project_source_root() / 'tools/tests/native/Q3BspSupport.h'
+  q3_bsp_args = meson.get_compiler('cpp').get_argument_syntax() == 'msvc' ? ['/FI' + q3_bsp_support] : ['-include', q3_bsp_support]
+  q3_bsp_test = executable(
+    'openq4-q3-bsp-test',
+    files('tools/tests/native/Q3BspTest.cpp', 'src/tools/q3converter/Q3Bsp.cpp', 'src/tools/q3converter/Q3SourceGrid.cpp', 'src/tools/q3converter/Q3Proc.cpp', 'src/tools/q3converter/Q3ProcVolume.cpp', 'src/tools/q3converter/Q3Geometry.cpp', 'src/tools/q3converter/Q3BespinReceivers.cpp', 'src/tools/q3converter/Q3BespinGroups.cpp', 'src/tools/q3converter/Q3BespinRanking.cpp', 'src/tools/q3converter/Q3BespinShaping.cpp', 'src/tools/q3converter/Q3TriangleTrace.cpp', 'src/tools/q3converter/Q3Lwo.cpp', 'src/tools/q3converter/Q3Md3.cpp', 'src/tools/q3converter/Q3Map.cpp', 'src/tools/q3converter/Q3Entities.cpp', 'src/tools/q3converter/Q3Lights.cpp', 'src/tools/q3converter/Q3Icarus.cpp', 'src/tools/q3converter/Q3Skeletal.cpp', 'src/tools/q3converter/Q3Shader.cpp'),
+    include_directories: root_include_dir,
+    cpp_args: q3_bsp_args,
+    install: false,
+  )
+  test('openq4-q3-bsp', q3_bsp_test, suite: 'q3-converter', timeout: 30)
+
+  q3_archive_support = meson.project_source_root() / 'tools/tests/native/Q3ArchiveSupport.h'
+  q3_archive_args = meson.get_compiler('cpp').get_argument_syntax() == 'msvc' ? ['/FI' + q3_archive_support] : ['-include', q3_archive_support]
+  q3_archive_test = executable(
+    'openq4-q3-archive-test',
+    files('tools/tests/native/Q3ArchiveTest.cpp', 'tools/tests/native/Q3MaterialTest.cpp', 'src/tools/q3converter/Q3Archive.cpp', 'src/tools/q3converter/Q3Assets.cpp', 'src/tools/q3converter/Q3Shader.cpp', 'src/tools/q3converter/Q3ShaderLibrary.cpp', 'src/tools/q3converter/Q3Material.cpp', 'src/tools/q3converter/Q3Bsp.cpp', 'src/framework/Unzip.cpp', 'src/idlib/CryptoHash.cpp'),
+    include_directories: root_include_dir, cpp_args: q3_archive_args, install: false,
+  )
+  test('openq4-q3-archive', py, args: [files('tools/tests/q3_archive_native.py'), '--reader', q3_archive_test],
+    suite: 'q3-converter', timeout: 60)
+  test('openq4-q3-material', q3_archive_test, args: ['--materials'], suite: 'q3-converter', timeout: 30)
+
   openq4_cmdargs_under_test = custom_target(
     'openq4-cmdargs-under-test',
     input: files('src/idlib/CmdArgs.cpp', 'src/idlib/CmdArgs.h', 'src/idlib/Lib.h'),
@@ -2279,6 +2317,8 @@ endif
 
 if build_engine
   client_deps += openq4_retained_dep
+  minimp3_dep = subproject('minimp3').get_variable('minimp3_dep')
+  client_deps += minimp3_dep
   # RetainedHud parses the coverage catalog directly, including on platforms
   # where the optional OpenXR loader does not supply JsonCpp transitively.
   client_deps += jsoncpp_project.get_variable('jsoncpp_dep')
@@ -2950,6 +2990,7 @@ if build_engine
   endif
 
   dedicated_cpp_args = dedicated_engine_cpp_args + ['-DID_DEDICATED']
+  dedicated_deps += minimp3_dep
   dedicated_c_args = dedicated_engine_c_args + ['-DID_DEDICATED']
   if windows_gl_free_ded
     # GLAPI=extern strips the dllimport decoration from GLEW's GL 1.1

@@ -1,0 +1,142 @@
+# Retained Raven light decoding and native export
+
+This JKX-R06 component rebuilds retained authored light inspection in native
+C++ with idTech containers and no STL. `q3Convert lights-info <OS BSP path>`
+reads a source BSP without mounting it or changing runtime lighting. It reports
+counts; no light is generated, fitted, omitted or installed by this operation.
+
+`retainedLightSet_t` owns numeric records in source entity order. Records retain
+stable source/target entity IDs, origins, source RGB, brightness, scale, style,
+spawn flags, start-off intent and spotlight targeting. Raw ordered entity fields
+remain available through the existing source view/provenance report.
+
+The native initialization approximation separates energy from range:
+
+- Point range is `clamp(sqrt(abs(light)) * 32, 64, 4096)`.
+- Time-zero RGB is `light * scale / 300 * sourceColor * styleColor`.
+- Target direction/distance and authored target-plane radius remain independent
+  of scale. Default brightness/scale/target radius are 300, 1 and 64.
+
+For ordinary additive lights, the range follows the preserved source-light
+conversion policy. Signed brightness is retained for subtractive source lights;
+their absolute brightness initializes range, while RGB remains signed. This does
+not qualify native subtractive rendering. Subtractive records are protected from
+automatic light selection/merging, as are targeted, styled and scripted sources.
+
+Time-zero style channels use the first authored `ls_<style><channel>` character,
+divided by 12 relative to `a`, with unspecified channels defaulting to 1. Style 0
+is the static baseline. Patterns, styles and numeric values are validated.
+Explicit zero-brightness/scale and disabled-style lights remain present.
+The start-off flag is preserved separately: this decoder does not execute Raven
+light-switch initialization, `switch_style`/`style_off` overrides or script calls.
+Those runtime consequences remain open for native export/gameplay integration.
+
+Target names are matched without ASCII case distinctions. Missing, ambiguous or
+coincident targets fail the complete result with source/target diagnostics; they
+never cause an invented aim or silently dropped light. Source scalar/vector
+decoding reuses the existing entity reader. Negative scale/color, overflow,
+fractional/invalid style/flag values and malformed records fail explicitly.
+
+Processing has the existing 512 MiB default working budget, 64-million-reference
+work budget, cancellation and a 65,536-light cap. Estimates include the borrowed
+input, entity index, owned records and local scratch. They are not a whole-process
+RSS guarantee. Failure/cancellation clears owned results and leaves input intact.
+
+## Evidence
+
+Windows Clang 22.1.3 Release client/dedicated builds and all three native converter
+test targets pass. Fresh converter clangd diagnostics contain no errors. Native
+fixtures cover point/spot scales 1, 0.1 and 0.01, zero contribution, signed sources,
+style channels, range bounds, targeting, invalid input, cancellation and resource
+limits. The hidden quiet engine fixture exercises the production `lights-info`
+command with three retained lights, one target and one explicit zero. Existing
+material/UV binding and native closed-room compilation checks remain passing.
+
+All 102 installed BSP identities match the existing inventory; retail archive
+metadata remains unchanged. Strict light decoding and retained-count identity
+checks pass on 43/45 JK2 maps and 57/57 JK3 maps. Kejim results are:
+
+| Map | Retained lights | Targeted lights |
+| --- | ---: | ---: |
+| `kejim_post` | 301 | 22 |
+| `kejim_base` | 385 | 22 |
+
+The two failed maps expose source targeting cases, retained as open gates:
+
+- `cairn_bay`: source entity 1834 targets `t546`, which is absent from the retail
+  BSP's retained entities.
+- `ns_hideout`: source entity 1941 targets `jl42`, shared by entities 1940 and 1942
+  at different positions. No target is arbitrarily selected.
+
+The passing JK2 set includes 284 subtractive lights; the reader keeps their signed
+data. JK3 retains only 52 `light` entities across its 57 installed BSPs, with 54
+maps retaining none. These counts do not describe surface emitters, baked lighting
+or the original editor light population.
+
+Reproduce the retail check using `tools/tests/q3_bsp_retail.py --lights` with both
+retail base directories, the native reader, an explicit inventory and an ignored
+report destination. The existing reusable scratch processes one BSP at a time.
+Raw reports, inputs and generated fixtures remain local and ignored. Native
+illumination, ray trimming, grids, visibility, campaign play and native
+Linux/macOS execution remain open.
+
+## Native scene export
+
+Asset-bound world scene conversion emits ordinary native point lights and
+projectors under stable `q3_light_<source entity>` names. The exported projector
+uses the authored target and target-plane radius for aim and aperture, and the
+scale-independent range for its axial end. Native lights retain the source
+style and target IDs and use the time-zero RGB. Explicit zero lights remain in
+the scene, and start-off sources use the native `start_off` flag. Subtractive
+sources remain identifiable in the native map and keep their signed input in
+source provenance. Their native RGB is zero pending support for negative light.
+Source switches and animated styles still require gameplay integration.
+
+Asset-bound scene export also honors an explicit worldspawn `ambient` value.
+The native volume encloses world model bounds with 64 units of padding per side,
+uses a constant ambient material, and disables shadows and specular. The RGB is
+`ambient / 255 * _color`, with white as the default color. Absent ambient
+produces no light, including on both retail Kejim maps. Source lightmaps and
+grid samples remain reference data. Native fixtures cover absent, colored and
+invalid ambient. The Windows Release engine fixture binds the ambient material
+and compiles the closed scene with `dmap shadowOpt 1`.
+
+The native fixture checks export count, a zero light, the target vector and
+source target ID, and the start-off key. Windows Clang Release client and
+native fixture builds pass, with no clangd diagnostics on the changed
+converter implementation files.
+
+The converter exports `q3map_sun` from used world sky shaders as a native
+shadow-casting parallel light. It normalizes authored RGB, scales by
+`intensity / 300`, and passes the direction toward the sun in
+`light_center`. Identical native color and direction share one volume.
+The volume covers the source world with the same padding as ambient. Invalid
+definitions fail conversion, and unsupported `q3map_sunExt` is reported.
+Append `surface-lights` to an asset-bound world scene command to emit one
+projector per non-sky emitting world surface. The converter uses
+`q3map_surfacelight`, chooses `q3map_lightimage` or the first usable stage
+image, and averages source RGB separately from the visible material.
+The projector uses an area-weighted position and normal, a footprint in the
+surface tangent frame, and an apex behind the panel. Range is
+`clamp(sqrt(intensity * area / pi), 64, 4096)`. Native RGB uses image RGB
+times `intensity / 510`. Appending the option after `trim-spots` or
+`trim-lights` applies the same offline cap fit to these projectors.
+
+The opt-in pass currently handles world geometry. It reports unsupported sky
+emission and does not yet convert transformed or moving emitters. The
+emission tag records provenance in the map. Renderer filtering, historical
+side-plane containment, attenuation calibration and in-game validation
+remain open.
+
+The reusable converter includes the bounded world-space triangle index used
+by JKX's light trimming. It accepts BSP world surfaces selected by the caller's
+opacity policy and optional opaque native triangles. A native-only trace skips
+the BSP surface scan. The fixture checks nearest hits in both directions,
+source-emitter exclusion, sky filtering, and work, memory and cancellation
+limits. Append `trim-world-triangles` to an asset-bound scene command that
+already selects point, projector or area trimming. The converter classifies
+the used BSP materials, shares the resulting index across light types and
+ignores a surface projector's own emitting geometry. Non-opaque, sky,
+polygon-offset, deformed and non-shadowing materials do not enter the index.
+A native fixture verifies the projector cap with and without its source
+triangle.

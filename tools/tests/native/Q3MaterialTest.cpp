@@ -1,0 +1,738 @@
+#include "src/tools/q3converter/Q3Assets.h"
+#include "src/tools/q3converter/Q3Material.h"
+#include "src/tools/q3converter/Q3ShaderLibrary.h"
+#include "src/idlib/CryptoHash.h"
+
+using namespace q3converter;
+
+static int failures = 0;
+
+static void Check( bool condition, const char *message ) {
+	if ( !condition ) {
+		fprintf( stderr, "Q3MaterialTest: %s\n", message );
+		++failures;
+	}
+}
+
+class materialFile_t : public idFile {
+public:
+	idList<unsigned char> bytes;
+	int					  quota = 1024 * 1024;
+
+	int Write( const void *source, int count ) override {
+		const int available = quota - bytes.Num( );
+		const int copied	= count < available ? count : available;
+		if ( copied <= 0 ) {
+			return 0;
+		}
+		const int offset = bytes.Num( );
+		bytes.SetNum( offset + copied );
+		memcpy( bytes.Ptr( ) + offset, source, copied );
+		return copied;
+	}
+};
+
+static bool Cancel( void * ) {
+	return true;
+}
+
+int MaterialFixtures( ) {
+	const char	 text[] = "textures/metal {\nq3map_surfacelight 80\n{map $LIGHTMAP}\n"
+						  "{map textures/panel.tga blendFunc filter}\n"
+						  "{map textures/panel_glow.tga blendFunc GL_SRC_ALPHA GL_ONE glow}\n}\n"
+						  "textures/cutout {\ncull none\nnomipmaps\nsurfaceparm nomarks\n"
+						  "{clampMap textures/tree.tga alphaFunc GE128}\n}\n"
+						  "textures/decal {\npolygonOffset\n{map textures/stain.tga blendFunc filter}\n}\n"
+						  "textures/glass {{map textures/glass.tga blendFunc blend}}\n"
+						  "textures/vertex {{map textures/vertex.tga rgbGen vertex}}\n"
+						  "textures/unsupported {{videoMap missing.roq}}\n"
+						  "textures/independent {{map a.tga blendFunc blend alphaGen vertex}}\n";
+	shaderView_t source;
+	Check( source.Open( reinterpret_cast<const unsigned char *>( text ), sizeof( text ) ), "source parse failed" );
+	materialPlan_t		 plan;
+	materialSettings_t	 settings;
+	materialDiagnostic_t diagnostic;
+	Check( PlanMaterial( source, 0, settings, plan, diagnostic ) && plan.valid && plan.stages.Num( ) == 2 &&
+			   plan.excludedLightmapStages == 1 && plan.retainedLightingLines == 1 && !plan.translucent &&
+			   plan.stages[ 0 ].diffuse && plan.stages[ 1 ].glow && plan.stages[ 1 ].blend == MATERIAL_ALPHA_ADD,
+		   "lightmap/filter solid base or glow-alpha mask lost" );
+	const char	  *images[ 2 ] = { "textures/test/panel.tga", "textures/test/glow.tga" };
+	materialFile_t output;
+	Check( WriteMaterial( source, plan, "textures/test/material", images, 2, output, settings, diagnostic ),
+		   "native material write failed" );
+	materialFile_t repeat;
+	Check( WriteMaterial( source, plan, "textures/test/material", images, 2, repeat, settings, diagnostic ) &&
+			   repeat.bytes.Num( ) == output.bytes.Num( ) &&
+			   memcmp( repeat.bytes.Ptr( ), output.bytes.Ptr( ), output.bytes.Num( ) ) == 0,
+		   "native material declaration not deterministic" );
+	output.bytes.Append( 0 );
+	const char *material = reinterpret_cast<const char *>( output.bytes.Ptr( ) );
+	Check( strstr( material, "blend diffusemap" ) != NULL && strstr( material, "bumpmap _flat" ) != NULL &&
+			   strstr( material, "blend specularmap" ) != NULL &&
+			   strstr( material, "blend gl_src_alpha, gl_one" ) != NULL && strstr( material, "$lightmap" ) == NULL &&
+			   strstr( material, "translucent" ) == NULL,
+		   "native light response/coverage declaration regressed" );
+	materialFile_t shortWrite;
+	shortWrite.quota = 20;
+	Check( !WriteMaterial( source, plan, "textures/test/material", images, 2, shortWrite, settings, diagnostic ) &&
+			   diagnostic.error == MATERIAL_WRITE_ERROR,
+		   "short material write accepted" );
+	settings.outputLimit = 10;
+	materialFile_t limited;
+	Check( !WriteMaterial( source, plan, "textures/test/material", images, 2, limited, settings, diagnostic ) &&
+			   diagnostic.error == MATERIAL_OUTPUT_LIMIT,
+		   "material output budget ignored" );
+	settings = materialSettings_t( );
+	Check( !WriteMaterial( source, plan, "textures/../unsafe", images, 2, limited, settings, diagnostic ) &&
+			   diagnostic.error == MATERIAL_BAD_SOURCE,
+		   "unsafe native material name accepted" );
+	Check( PlanMaterial( source, 1, settings, plan, diagnostic ) && plan.twoSided && plan.noMarks && plan.noMipMaps &&
+			   plan.stages[ 0 ].alphaTest == MATERIAL_ALPHA_GE128 && plan.stages[ 0 ].diffuse && !plan.translucent,
+		   "perforated receiver became transparent or lost flags" );
+	materialFile_t cutout;
+	Check( WriteMaterial( source, plan, "textures/test/cutout", images, 2, cutout, settings, diagnostic ),
+		   "cutout write failed" );
+	cutout.bytes.Append( 0 );
+	material = reinterpret_cast<const char *>( cutout.bytes.Ptr( ) );
+	Check( strstr( material, "alphaTest 0.5" ) != NULL && strstr( material, "twoSided" ) != NULL &&
+			   strstr( material, "clamp" ) != NULL && strstr( material, "noOverlays" ) != NULL,
+		   "cutout threshold/sampler/overlay policy lost" );
+	Check( PlanMaterial( source, 2, settings, plan, diagnostic ) && plan.sourcePolygonOffset && plan.translucent &&
+			   !plan.stages[ 0 ].diffuse,
+		   "standalone filter decal promoted to opaque solid" );
+	materialFile_t decal;
+	Check( WriteMaterial( source, plan, "textures/test/decal", images, 1, decal, settings, diagnostic ),
+		   "polygon-offset decal write failed" );
+	decal.bytes.Append( 0 );
+	Check( strstr( reinterpret_cast<const char *>( decal.bytes.Ptr( ) ), "polygonOffset 1\n" ) != NULL,
+		   "authored decal depth bias was not emitted" );
+	Check( PlanMaterial( source, 3, settings, plan, diagnostic ) && !plan.sourcePolygonOffset && plan.translucent &&
+			   plan.noShadows && plan.stages[ 0 ].blend == MATERIAL_ALPHA,
+		   "glass lost alpha blending" );
+	Check( PlanMaterial( source, 4, settings, plan, diagnostic ) && plan.stages[ 0 ].vertexColor,
+		   "RGB vertex color lost when alpha is unused" );
+	Check( !PlanMaterial( source, 5, settings, plan, diagnostic ) && !plan.valid &&
+			   diagnostic.error == MATERIAL_BAD_SOURCE && source.Equal( diagnostic.token, "videomap" ),
+		   "unsupported video became a successful placeholder" );
+	Check( !PlanMaterial( source, 6, settings, plan, diagnostic ) && diagnostic.error == MATERIAL_UNSUPPORTED,
+		   "independent vertex alpha silently changed source RGB" );
+	settings.limits.memoryLimit = 1;
+	Check( !PlanMaterial( source, 0, settings, plan, diagnostic ) && diagnostic.error == MATERIAL_MEMORY_LIMIT,
+		   "material memory limit ignored" );
+	settings						  = materialSettings_t( );
+	settings.limits.maximumReferences = 0;
+	Check( !PlanMaterial( source, 0, settings, plan, diagnostic ) && diagnostic.error == MATERIAL_WORK_LIMIT,
+		   "material work limit ignored" );
+	settings				  = materialSettings_t( );
+	settings.limits.cancelled = Cancel;
+	Check( !PlanMaterial( source, 0, settings, plan, diagnostic ) && diagnostic.error == MATERIAL_CANCELLED,
+		   "material cancellation ignored" );
+	const unsigned char repeated[] = "textures/repeated {\ncull none\ncull back\n"
+									 "{map textures/a.tga rgbGen vertex rgbGen identity}\n}";
+	Check( source.Open( repeated, sizeof( repeated ) ) &&
+			   PlanMaterial( source, 0, materialSettings_t( ), plan, diagnostic ) && !plan.twoSided &&
+			   !plan.stages[ 0 ].vertexColor,
+		   "repeated cull/color fields retained stale earlier state" );
+	materialFile_t cancelled;
+	Check( !WriteMaterial( source, plan, "textures/test/cancelled", images, 2, cancelled, settings, diagnostic ) &&
+			   diagnostic.error == MATERIAL_CANCELLED && cancelled.bytes.Num( ) == 0,
+		   "material cancellation wrote output before checking" );
+	const unsigned char model[] = "textures/model {{map textures/model.tga rgbGen lightingDiffuse}}";
+	Check( source.Open( model, sizeof( model ) ) &&
+			   PlanMaterial( source, 0, materialSettings_t( ), plan, diagnostic ) && plan.stages[ 0 ].diffuse &&
+			   plan.stages[ 0 ].sourceLightingDiffuse && plan.approximations == 1,
+		   "source model diffuse lighting did not become a native lit receiver" );
+	settings = materialSettings_t( );
+	Check( PlanImplicitMaterial( "TEXTURES\\PANEL", settings, plan, diagnostic ) && plan.implicitImage && plan.valid &&
+			   plan.sourceShader == -1 && plan.stages.Num( ) == 1 && plan.stages[ 0 ].diffuse &&
+			   strcmp( plan.stages[ 0 ].image, "textures/panel" ) == 0 && !plan.translucent && !plan.noShadows,
+		   "implicit source image did not become a native diffuse receiver" );
+	shaderView_t   emptySource;
+	materialFile_t implicit;
+	Check( WriteMaterial( emptySource, plan, "textures/test/implicit", images, 2, implicit, settings, diagnostic ),
+		   "implicit material required a nonexistent authored shader" );
+	implicit.bytes.Append( 0 );
+	Check( strstr( reinterpret_cast<const char *>( implicit.bytes.Ptr( ) ), "blend diffusemap" ) != NULL,
+		   "implicit material lost native lighting response" );
+	plan.sourceShader = 0;
+	materialFile_t forged;
+	Check( !WriteMaterial( emptySource, plan, "textures/test/forged", images, 2, forged, settings, diagnostic ) &&
+			   forged.bytes.Num( ) == 0,
+		   "implicit plan with forged authored provenance accepted" );
+	const char *invalidImages[ 5 ] = { "../escape", "$lightmap", "$whiteimage", "_white", NULL };
+	for ( int i = 0; i < 5; ++i ) {
+		Check( !PlanImplicitMaterial( invalidImages[ i ], settings, plan, diagnostic ) && !plan.valid &&
+				   diagnostic.error == MATERIAL_BAD_SOURCE,
+			   "implicit image accepted an unsafe or placeholder name" );
+	}
+	settings.limits.memoryLimit = 1;
+	Check( !PlanImplicitMaterial( "textures/test", settings, plan, diagnostic ) &&
+			   diagnostic.error == MATERIAL_MEMORY_LIMIT,
+		   "implicit plan exceeded memory budget" );
+	settings			   = materialSettings_t( );
+	settings.maximumStages = 0;
+	Check( !PlanImplicitMaterial( "textures/test", settings, plan, diagnostic ) &&
+			   diagnostic.error == MATERIAL_WORK_LIMIT,
+		   "implicit plan exceeded stage budget" );
+	settings				  = materialSettings_t( );
+	settings.limits.cancelled = Cancel;
+	Check( !PlanImplicitMaterial( "textures/test", settings, plan, diagnostic ) &&
+			   diagnostic.error == MATERIAL_CANCELLED && plan.stages.Num( ) == 0,
+		   "implicit plan ignored cancellation" );
+	const unsigned char metadata[] =
+		"textures/metadata {\nmaterial HollowMetal\nsurfaceparm metalsteps\n"
+		"surfaceparm slick\nsurfaceparm nodamage\nsurfaceparm noimpact\nsurfaceparm nomarks\nsurfaceparm nosteps\n"
+		"surfaceparm nonopaque\nsurfaceparm detail\nsurfaceparm nodlight\nq3map_nolightmap\nq3map_onlyvertexlighting\n"
+		"{map textures/panel.tga}\n}";
+	settings = materialSettings_t( );
+	Check( source.Open( metadata, sizeof( metadata ) ) && PlanMaterial( source, 0, settings, plan, diagnostic ) &&
+			   plan.sourceMaterial == 4 && plan.sourceMetalSteps && plan.surface.type == SURFACE_METAL &&
+			   plan.surface.flags == 31 && plan.sourceNoLightmap && plan.sourceOnlyVertexLighting &&
+			   plan.sourceNoDynamicLight && plan.sourceNonOpaque && plan.sourceDetail && !plan.translucent &&
+			   !plan.noShadows && plan.stages[ 0 ].diffuse,
+		   "authored metadata lost native feedback or changed coverage/light response" );
+	materialFile_t typed;
+	Check( WriteMaterial( source, plan, "textures/test/typed", images, 2, typed, settings, diagnostic ),
+		   "typed material write failed" );
+	typed.bytes.Append( 0 );
+	const char *typedText = reinterpret_cast<const char *>( typed.bytes.Ptr( ) );
+	Check( strstr( typedText, "metal\nslick\nnodamage\nnoimpact\nnoOverlays\nnosteps\n" ) != NULL &&
+			   strstr( typedText, "blend diffusemap" ) != NULL && strstr( typedText, "noDynamicInteractions" ) == NULL,
+		   "native feedback keywords or relighting policy incorrect" );
+	const unsigned char repeatedMaterial[] =
+		"textures/repeated {\nmaterial solidmetal\nq3map_material solidwood\n{map a.tga}\n}";
+	Check( source.Open( repeatedMaterial, sizeof( repeatedMaterial ) ) &&
+			   PlanMaterial( source, 0, settings, plan, diagnostic ) && plan.sourceMaterial == 1 &&
+			   plan.surface.type == SURFACE_WOOD && !plan.sourceNoLightmap,
+		   "material last-value rule or metadata reset failed" );
+	const unsigned char badMaterial[] = "textures/bad {\nmaterial unknown_kind\n{map a.tga}\n}";
+	Check( source.Open( badMaterial, sizeof( badMaterial ) ) &&
+			   !PlanMaterial( source, 0, settings, plan, diagnostic ) && diagnostic.error == MATERIAL_UNSUPPORTED,
+		   "unknown feedback material silently accepted" );
+	const unsigned char badBake[] = "textures/bad {\nq3map_nolightmap 1\n{map a.tga}\n}";
+	Check( source.Open( badBake, sizeof( badBake ) ) && !PlanMaterial( source, 0, settings, plan, diagnostic ) &&
+			   diagnostic.error == MATERIAL_BAD_SOURCE,
+		   "malformed bake flag silently accepted" );
+	const unsigned char effects[] =
+		"textures/glass {\nsurfaceparm trans\n"
+		"{map glass.tga blendFunc GL_ZERO GL_ONE_MINUS_SRC_COLOR}\n"
+		"{map reflection.tga blendFunc add tcGen environment}\n{map border.tga blendFunc blend}\n}\n"
+		"textures/floor {\n{map $lightmap}\n{map floor.tga blendFunc filter}\n"
+		"{map reflection.tga blendFunc GL_SRC_ALPHA GL_ONE detail alphaGen const .25 tcGen environment}\n}\n"
+		"textures/tint {{map tint.tga alphaGen const .5 rgbGen const ( .5 1 .25 ) blendFunc blend}}\n"
+		"textures/reset {{map tint.tga rgbGen const (1 0 0) rgbGen identity alphaGen const .25 alphaGen identity}}\n"
+		"textures/invalid {{map a.tga blendFunc gl_one gl_dst_color}}\n"
+		"textures/badcolor {{map a.tga rgbGen const ( 1 nan 0 )}}\n"
+		"textures/envonly {{map a.tga tcGen environment}}\n";
+	Check( source.Open( effects, sizeof( effects ) ), "effects source invalid" );
+	Check( PlanMaterial( source, 0, settings, plan, diagnostic ) && plan.translucent && plan.noShadows &&
+			   plan.stages.Num( ) == 2 && plan.stages[ 0 ].blend == MATERIAL_CUSTOM && plan.nativeSpecular &&
+			   plan.replacedEnvironmentStages == 1 && plan.specularColor[ 0 ] == 0.06f,
+		   "glass attenuation/border coverage or native specular replacement lost" );
+	materialFile_t glass;
+	Check( WriteMaterial( source, plan, "textures/test/glass", images, 2, glass, settings, diagnostic ),
+		   "glass output failed" );
+	glass.bytes.Append( 0 );
+	const char *glassText = reinterpret_cast<const char *>( glass.bytes.Ptr( ) );
+	Check( strstr( glassText, "blend gl_zero, gl_one_minus_src_color" ) && strstr( glassText, "translucent" ) &&
+			   strstr( glassText, "blend specularmap" ) && !strstr( glassText, "reflection.tga" ),
+		   "glass blend changed or fake environment draw survived" );
+	Check( PlanMaterial( source, 1, settings, plan, diagnostic ) && !plan.translucent && plan.stages.Num( ) == 1 &&
+			   plan.stages[ 0 ].diffuse && plan.replacedEnvironmentStages == 1 && plan.enabledDetailStages == 1 &&
+			   plan.specularColor[ 0 ] == 0.06f * ( 63.0f / 255.0f ),
+		   "floor environment/detail conversion wrong" );
+	Check( PlanMaterial( source, 2, settings, plan, diagnostic ) && plan.stages[ 0 ].constantRgb &&
+			   plan.stages[ 0 ].constantAlpha && plan.stages[ 0 ].color[ 0 ] == 127.0f / 255.0f &&
+			   plan.stages[ 0 ].color[ 2 ] == 63.0f / 255.0f && plan.stages[ 0 ].color[ 3 ] == 127.0f / 255.0f,
+		   "constant channels or Raven byte quantization lost" );
+	Check( PlanMaterial( source, 3, settings, plan, diagnostic ) && !plan.stages[ 0 ].constantRgb &&
+			   !plan.stages[ 0 ].constantAlpha && plan.stages[ 0 ].color[ 0 ] == 1 && plan.stages[ 0 ].color[ 3 ] == 1,
+		   "last color generator retained stale constants" );
+	for ( int i = 4; i <= 6; ++i ) {
+		Check( !PlanMaterial( source, i, settings, plan, diagnostic ) && !plan.valid,
+			   "invalid blend/color or environment-only material accepted" );
+	}
+	const unsigned char numbers[] = "numbers { values +.25 -2e-1 1e128 nan 1e+ 0x1 1,2 . }";
+	Check( source.Open( numbers, sizeof( numbers ) ), "numeric source invalid" );
+	const int firstNumber = source.Directive( 0 )->firstToken + 1;
+	float	  value		  = 99;
+	Check( source.Number( firstNumber, value ) && value == .25f && source.Number( firstNumber + 1, value ) &&
+			   value == -.2f,
+		   "locale-independent decimal/exponent decoding failed" );
+	for ( int i = 2; i < 8; ++i ) {
+		value = 99;
+		Check( !source.Number( firstNumber + i, value ) && value == 99, "bad number accepted or modified output" );
+	}
+	const unsigned char motions[] =
+		"textures/motion {\nq3map_tesssize 64\n"
+		"{map panel.tga tcMod scroll .25 -.5 tcMod scale 2 3 tcMod rotate 90 tcMod turb 0 .125 0 .25}\n}\n"
+		"textures/overflow {{map a.tga tcMod scale 1 1 tcMod scale 1 1 tcMod scale 1 1 tcMod scale 1 1 tcMod scale 1 "
+		"1}}\n"
+		"textures/bad {{map a.tga tcMod scroll nan 0}}\n"
+		"textures/unknown {{map a.tga tcMod transform 1 0 0 1 0 0}}\n"
+		"textures/badhint {\nq3map_tesssize -1\n{map a.tga}\n}";
+	Check( source.Open( motions, sizeof( motions ) ) && PlanMaterial( source, 0, settings, plan, diagnostic ) &&
+			   plan.sourceTessellationSize == 64 && plan.stages[ 0 ].modifierCount == 4 &&
+			   plan.stages[ 0 ].modifiers[ 0 ].kind == materialStage_t::UV_SCROLL &&
+			   plan.stages[ 0 ].modifiers[ 3 ].kind == materialStage_t::UV_TURB,
+		   "ordered UV modifiers or tessellation hint lost" );
+	materialFile_t motion;
+	Check( WriteMaterial( source, plan, "textures/test/motion", images, 2, motion, settings, diagnostic ),
+		   "UV material write failed" );
+	motion.bytes.Append( 0 );
+	const char *motionText = reinterpret_cast<const char *>( motion.bytes.Ptr( ) );
+	const char *turb	   = strstr( motionText, "sinTable[" );
+	const char *rotate	   = strstr( motionText, "rotate time * -0.25" );
+	const char *scale	   = strstr( motionText, "scale 2, 3" );
+	const char *scroll	   = strstr( motionText, "scroll time * 0.25, time * -0.5" );
+	Check( turb && rotate && scale && scroll && turb < rotate && rotate < scale && scale < scroll,
+		   "native UV order or rotation handedness wrong" );
+	for ( int i = 1; i < 5; ++i ) {
+		Check( !PlanMaterial( source, i, settings, plan, diagnostic ) && !plan.valid,
+			   "UV bound, invalid scalar, unsupported modifier or bad hint accepted" );
+	}
+	const unsigned char stretching[] = "textures/stretch {{map a.tga tcMod stretch sin 0 .2 0 .3}}\n"
+									   "textures/unsupported {{map a.tga tcMod stretch unsupported 1 1 0 1}}\n"
+									   "textures/malformed {{map a.tga tcMod stretch sin 1 1 0}}\n"
+									   "textures/invalid {{map a.tga tcMod stretch sin 1 nan 0 1}}\n";
+	Check( source.Open( stretching, sizeof( stretching ) ) && PlanMaterial( source, 0, settings, plan, diagnostic ) &&
+			   plan.stages[ 0 ].modifiers[ 0 ].kind == materialStage_t::UV_STRETCH &&
+			   plan.stages[ 0 ].modifiers[ 0 ].values[ 1 ] == .2f,
+		   "reciprocal sinusoidal stretch not retained" );
+	materialFile_t stretchFile;
+	Check( WriteMaterial( source, plan, "textures/test/stretch", images, 2, stretchFile, settings, diagnostic ),
+		   "native stretch write failed" );
+	stretchFile.bytes.Append( 0 );
+	Check( strstr( reinterpret_cast<const char *>( stretchFile.bytes.Ptr( ) ), "centerScale 1 / (" ) != NULL &&
+			   strstr( reinterpret_cast<const char *>( stretchFile.bytes.Ptr( ) ), "== 0 ) )" ) != NULL,
+		   "native stretch centering or singular guard missing" );
+	for ( int i = 1; i < 4; ++i ) {
+		Check( !PlanMaterial( source, i, settings, plan, diagnostic ) && !plan.valid,
+			   "unsupported or malformed stretch accepted" );
+	}
+	const unsigned char sharedStretch[] = "textures/triangle {{map a.tga tcMod stretch triangle 1 .1 0 .5}}\n"
+										  "textures/square {{map a.tga tcMod stretch square 1 .1 0 .5}}\n"
+										  "textures/saw {{map a.tga tcMod stretch sawtooth 1 .1 0 .5}}\n"
+										  "textures/inverse {{map a.tga tcMod stretch inversesawtooth 1 .1 0 .5}}\n"
+										  "textures/noise {{map a.tga tcMod stretch noise 1 .1 0 .5}}\n";
+	Check( source.Open( sharedStretch, sizeof( sharedStretch ) ), "shared stretch source invalid" );
+	for ( int i = 0; i < 5; ++i ) {
+		Check( PlanMaterial( source, i, settings, plan, diagnostic ) &&
+				   plan.stages[ 0 ].modifiers[ 0 ].wave != materialWave_t::NONE,
+			   "shared stretch waveform rejected" );
+		materialFile_t sharedFile;
+		Check( WriteMaterial( source, plan, "textures/test/shared", images, 2, sharedFile, settings, diagnostic ),
+			   "shared waveform stretch write failed" );
+		sharedFile.bytes.Append( 0 );
+		Check( strstr( reinterpret_cast<const char *>( sharedFile.bytes.Ptr( ) ), "_waveClamp" ) == NULL,
+			   "stretch incorrectly clamped its raw wave" );
+		plan.stages[ 0 ].modifiers[ 0 ].wave = materialWave_t::NONE;
+		materialFile_t rejectedStretch;
+		Check(
+			!WriteMaterial( source, plan, "textures/test/shared", images, 2, rejectedStretch, settings, diagnostic ) &&
+				rejectedStretch.bytes.Num( ) == 0,
+			"missing mutable stretch waveform accepted" );
+	}
+	const unsigned char colorWaves[] =
+		"textures/wave {{map a.tga rgbGen wave sin .5 .75 0 1 alphaGen wave sin .5 .5 -.25 1}}\n"
+		"textures/noise {{map a.tga rgbGen wave noise 1 .5 0 10}}\n"
+		"textures/reset {{map a.tga rgbGen wave sin 1 1 0 1 rgbGen const (.2 .3 .4) alphaGen wave sin 1 1 0 1 alphaGen "
+		"identity}}\n"
+		"textures/unsupported {{map a.tga rgbGen wave unsupported 1 1 0 1}}\n"
+		"textures/missing {{map a.tga rgbGen wave sin 1 1 0}}\n"
+		"textures/invalid {{map a.tga alphaGen wave sin 1 inf 0 1}}\n"
+		"textures/bounded {{map a.tga rgbGen wave noise 1000001 1 0 1}}\n"
+		"textures/environment {{map a.tga}{map b.tga blendFunc add tcGen environment rgbGen wave sin 1 1 0 1}}\n";
+	Check( source.Open( colorWaves, sizeof( colorWaves ) ) && PlanMaterial( source, 0, settings, plan, diagnostic ) &&
+			   plan.stages[ 0 ].rgbWave.kind == materialWave_t::SIN &&
+			   plan.stages[ 0 ].alphaWave.kind == materialWave_t::SIN,
+		   "independent RGB/alpha waves lost" );
+	materialFile_t waveFile;
+	Check( WriteMaterial( source, plan, "textures/test/wave", images, 2, waveFile, settings, diagnostic ),
+		   "color wave write failed" );
+	waveFile.bytes.Append( 0 );
+	Check( strstr( reinterpret_cast<const char *>( waveFile.bytes.Ptr( ) ), "_waveClamp { clamp { 0, 1 } }" ) != NULL,
+		   "wave clamping table missing" );
+	Check( PlanMaterial( source, 1, settings, plan, diagnostic ) &&
+			   plan.stages[ 0 ].rgbWave.kind == materialWave_t::NOISE,
+		   "noise wave rejected" );
+	materialFile_t noiseFile;
+	materialFile_t repeatedNoise;
+	Check( WriteMaterial( source, plan, "textures/test/noise", images, 2, noiseFile, settings, diagnostic ) &&
+			   WriteMaterial( source, plan, "textures/test/noise", images, 2, repeatedNoise, settings, diagnostic ) &&
+			   noiseFile.bytes.Num( ) == repeatedNoise.bytes.Num( ) &&
+			   memcmp( noiseFile.bytes.Ptr( ), repeatedNoise.bytes.Ptr( ), noiseFile.bytes.Num( ) ) == 0,
+		   "noise table export is nondeterministic" );
+	plan.stages[ 0 ].rgbWave.values[ 2 ] = 2000000;
+	materialFile_t invalidColorWave;
+	Check( !WriteMaterial( source, plan, "textures/test/noise", images, 2, invalidColorWave, settings, diagnostic ) &&
+			   invalidColorWave.bytes.Num( ) == 0,
+		   "mutated invalid wave wrote output" );
+	Check( PlanMaterial( source, 2, settings, plan, diagnostic ) && plan.stages[ 0 ].constantRgb &&
+			   plan.stages[ 0 ].rgbWave.kind == materialWave_t::NONE &&
+			   plan.stages[ 0 ].alphaWave.kind == materialWave_t::NONE,
+		   "later generators did not replace wave state" );
+	for ( int i = 3; i < 8; ++i ) {
+		Check( !PlanMaterial( source, i, settings, plan, diagnostic ) && !plan.valid,
+			   "unsupported or malformed color wave accepted" );
+	}
+	const unsigned char periodicWaves[] = "textures/square {{map a.tga rgbGen wave square .5 .5 0 1}}\n"
+										  "textures/triangle {{map a.tga rgbGen wave triangle .5 .5 0 1}}\n"
+										  "textures/saw {{map a.tga rgbGen wave sawtooth 0 1 0 1}}\n"
+										  "textures/inverse {{map a.tga alphaGen wave inversesawtooth 0 1 .25 -1}}\n";
+	Check( source.Open( periodicWaves, sizeof( periodicWaves ) ), "periodic wave source invalid" );
+	for ( int i = 0; i < 4; ++i ) {
+		Check( PlanMaterial( source, i, settings, plan, diagnostic ), "periodic wave rejected" );
+		materialFile_t periodicFile;
+		Check( WriteMaterial( source, plan, "textures/test/periodic", images, 2, periodicFile, settings, diagnostic ),
+			   "periodic table write failed" );
+		periodicFile.bytes.Append( 0 );
+		Check( strstr( reinterpret_cast<const char *>( periodicFile.bytes.Ptr( ) ), "{ snap {" ) != NULL,
+			   "periodic table lost discontinuities" );
+	}
+	const unsigned char randomWaves[] =
+		"textures/random {{map a.tga rgbGen wave random .2 .7 1.4 1 alphaGen wave random .1 .8 17.5 .5}}\n"
+		"textures/stretch {{map a.tga tcMod stretch random 1 .1 0 .5}}\n"
+		"textures/bad {{map a.tga rgbGen wave random 1 1 0}}\n";
+	Check( source.Open( randomWaves, sizeof( randomWaves ) ) && PlanMaterial( source, 0, settings, plan, diagnostic ) &&
+			   plan.stages[ 0 ].rgbWave.kind == materialWave_t::RANDOM_STEP &&
+			   plan.stages[ 0 ].alphaWave.values[ 3 ] == .5f,
+		   "random thresholds not retained" );
+	materialFile_t randomFile;
+	Check( WriteMaterial( source, plan, "textures/test/random", images, 2, randomFile, settings, diagnostic ),
+		   "random native write failed" );
+	randomFile.bytes.Append( 0 );
+	const char *randomText = reinterpret_cast<const char *>( randomFile.bytes.Ptr( ) );
+	Check( strstr( randomText, "_waveRandom { snap {" ) != NULL && strstr( randomText, "time * 1000" ) != NULL &&
+			   strstr( randomText, "<= 0.5" ) != NULL,
+		   "random millisecond steps or threshold comparison lost" );
+	Check( PlanMaterial( source, 1, settings, plan, diagnostic ) &&
+			   plan.stages[ 0 ].modifiers[ 0 ].wave == materialWave_t::RANDOM_STEP,
+		   "random raw stretch not supported" );
+	Check( !PlanMaterial( source, 2, settings, plan, diagnostic ) && !plan.valid,
+		   "malformed random waveform accepted" );
+	const unsigned char videos[] =
+		"textures/video { q3map_nolightmap\n{ videoMap VIDEO/Screen\nblendFunc GL_ONE GL_ONE } }\n"
+		"textures/explicit {{ videoMap video/Screen.ROQ blendFunc add }}\n"
+		"textures/conflict {{ videoMap video/screen map a.tga blendFunc add }}\n"
+		"textures/traversal {{ videoMap video/../screen blendFunc add }}\n"
+		"textures/nonroq {{ videoMap video/screen.png blendFunc add }}\n"
+		"textures/nested {{ videoMap video/nested/screen blendFunc add }}\n"
+		"textures/nonadditive {{ videoMap video/screen blendFunc blend }}\n"
+		"textures/mixed {{ map a.tga }{ videoMap video/screen blendFunc add }}\n";
+	Check( source.Open( videos, sizeof( videos ) ) && PlanMaterial( source, 0, settings, plan, diagnostic ) &&
+			   plan.stages.Num( ) == 1 && plan.stages[ 0 ].video && plan.translucent && plan.noShadows &&
+			   plan.sourceNoLightmap && MaterialImageCount( plan ) == 1 &&
+			   strcmp( plan.stages[ 0 ].FrameImage( 0 ), "video/screen.roq" ) == 0,
+		   "extensionless additive video did not become a typed RoQ dependency" );
+	const char	  *videoPath[ 1 ] = { "video/q3convert/material/screen.roq" };
+	materialFile_t videoFile;
+	Check( WriteMaterial( source, plan, "textures/test/video", videoPath, 1, videoFile, settings, diagnostic ),
+		   "native looping video write failed" );
+	videoFile.bytes.Append( 0 );
+	Check( strstr( reinterpret_cast<const char *>( videoFile.bytes.Ptr( ) ),
+				   "blend add\nvideoMap loop \"video/q3convert/material/screen.roq\"\n" ) != NULL,
+		   "native material lost the additive looping video stage" );
+	materialFile_t wrongVideo;
+	Check( !WriteMaterial( source, plan, "textures/test/video", images, 1, wrongVideo, settings, diagnostic ) &&
+			   wrongVideo.bytes.Num( ) == 0,
+		   "video stage accepted a static image dependency" );
+	Check( PlanMaterial( source, 1, settings, plan, diagnostic ) && plan.stages[ 0 ].video &&
+			   strcmp( plan.stages[ 0 ].FrameImage( 0 ), "video/screen.roq" ) == 0,
+		   "explicit RoQ suffix was not retained" );
+	for ( int i = 2; i < 8; ++i ) {
+		Check( !PlanMaterial( source, i, settings, plan, diagnostic ) && !plan.valid,
+			   "unsupported video dependency or stage combination accepted" );
+	}
+	const unsigned char animations[] =
+		"textures/once {\n{oneShotAnimMap 2 a.tga b.tga a.tga\nblendFunc add}\n}\n"
+		"textures/loop {\n{animMap 2 a.tga b.tga a.tga}\n}\n"
+		"textures/clamped {\n{clampAnimMap 0 a.tga b.tga}\n}\n"
+		"textures/bad {\n{animMap -1 a.tga b.tga}\n}\n"
+		"textures/missing {\n{oneShotAnimMap 1}\n}\n"
+		"textures/conflict {\n{map a.tga\nanimMap 1 a.tga b.tga}\n}\n"
+		"textures/helper {\n{animMap 1 $lightmap a.tga}\n}\n"
+		"textures/environment {\n{map a.tga}\n{animMap 1 b.tga c.tga\nblendFunc add\ntcGen environment}\n}\n"
+		"textures/replace {\n{map $lightmap}\n{map base.tga\nblendFunc filter}\n"
+		"{animMap 1 a.tga b.tga c.tga d.tga e.tga\nblendFunc GL_ONE GL_ZERO}\n"
+		"{map glow.tga\nblendFunc add}\n}\n";
+	Check( source.Open( animations, sizeof( animations ) ) && PlanMaterial( source, 0, settings, plan, diagnostic ) &&
+			   plan.stages[ 0 ].oneShot && plan.stages[ 0 ].frameCount == 3 && MaterialImageCount( plan ) == 3 &&
+			   strcmp( plan.stages[ 0 ].FrameImage( 1 ), "b.tga" ) == 0 && plan.stages[ 0 ].FrameImage( 3 ) == NULL,
+		   "animation frame dependencies lost" );
+	const char	  *frames[ 3 ] = { "textures/a.tga", "textures/b.tga", "textures/a.tga" };
+	materialFile_t animationFile;
+	Check( WriteMaterial( source, plan, "textures/test/once", frames, 3, animationFile, settings, diagnostic ),
+		   "one-shot native write failed" );
+	animationFile.bytes.Append( 0 );
+	const char *animationText = reinterpret_cast<const char *>( animationFile.bytes.Ptr( ) );
+	Check( strstr( animationText, "parm8 == 0 && ( time * 2 < 1" ) != NULL &&
+			   strstr( animationText, "parm8 == 0 && ( time * 2 >= 2" ) != NULL &&
+			   strstr( animationText, "parm8 != 0 && parm9 >= 2" ) != NULL,
+		   "one-shot first/last frame conditions wrong" );
+	materialFile_t missingFrames;
+	Check( !WriteMaterial( source, plan, "textures/test/once", frames, 2, missingFrames, settings, diagnostic ) &&
+			   missingFrames.bytes.Num( ) == 0,
+		   "short frame dependency array accessed" );
+	Check( PlanMaterial( source, 1, settings, plan, diagnostic ) && !plan.stages[ 0 ].oneShot,
+		   "loop animation not retained" );
+	materialFile_t looping;
+	Check( WriteMaterial( source, plan, "textures/test/loop", frames, 3, looping, settings, diagnostic ),
+		   "native looping write failed" );
+	looping.bytes.Append( 0 );
+	Check( strstr( reinterpret_cast<const char *>( looping.bytes.Ptr( ) ), "_frames0 { snap { 0, 1, 2 } }" ) != NULL,
+		   "loop clock missing" );
+	Check( strstr( reinterpret_cast<const char *>( looping.bytes.Ptr( ) ), "parm9 % 3" ) != NULL,
+		   "loop frame override missing" );
+	Check( PlanMaterial( source, 2, settings, plan, diagnostic ) && plan.stages[ 0 ].clamp &&
+			   plan.stages[ 0 ].frameRate == 0,
+		   "clamped frozen animation lost" );
+	for ( int i = 3; i < 8; ++i ) {
+		Check( !PlanMaterial( source, i, settings, plan, diagnostic ) && !plan.valid,
+			   "malformed or unsupported animated stage accepted" );
+	}
+	Check( PlanMaterial( source, 8, settings, plan, diagnostic ) && plan.stages.Num( ) == 2 &&
+			   plan.stages[ 0 ].diffuse && plan.stages[ 0 ].frameCount == 5 &&
+			   strcmp( plan.stages[ 0 ].FrameImage( 0 ), "a.tga" ) == 0 && plan.stages[ 1 ].blend == MATERIAL_ADD &&
+			   MaterialImageCount( plan ) == 6,
+		   "opaque replacement animation lost its frames or following glow" );
+	char boundedAnimation[ 8192 ];
+	for ( int count = 32; count <= 33; ++count ) {
+		int length = idStr::snPrintf( boundedAnimation, sizeof( boundedAnimation ), "textures/bounded {\n{animMap 1" );
+		for ( int frame = 0; frame < count; ++frame ) {
+			length +=
+				idStr::snPrintf( boundedAnimation + length, int( sizeof( boundedAnimation ) ) - length, " f.tga" );
+		}
+		length += idStr::snPrintf( boundedAnimation + length, int( sizeof( boundedAnimation ) ) - length, "}\n}\n" );
+		Check( source.Open( reinterpret_cast<const unsigned char *>( boundedAnimation ), length ),
+			   "frame-bound source invalid" );
+		const bool accepted = PlanMaterial( source, 0, settings, plan, diagnostic );
+		Check( accepted == ( count == MAX_MATERIAL_FRAMES ), "animation frame bound ignored" );
+	}
+	for ( int stages = 4; stages <= 5; ++stages ) {
+		int length = idStr::snPrintf( boundedAnimation, sizeof( boundedAnimation ), "textures/expanded {\n" );
+		for ( int stage = 0; stage < stages; ++stage ) {
+			length +=
+				idStr::snPrintf( boundedAnimation + length, int( sizeof( boundedAnimation ) ) - length, "{animMap 1" );
+			for ( int frame = 0; frame < MAX_MATERIAL_FRAMES; ++frame ) {
+				length +=
+					idStr::snPrintf( boundedAnimation + length, int( sizeof( boundedAnimation ) ) - length, " f.tga" );
+			}
+			length += idStr::snPrintf( boundedAnimation + length, int( sizeof( boundedAnimation ) ) - length,
+									   "\nblendFunc add}\n" );
+		}
+		length += idStr::snPrintf( boundedAnimation + length, int( sizeof( boundedAnimation ) ) - length, "}\n" );
+		Check( source.Open( reinterpret_cast<const unsigned char *>( boundedAnimation ), length ),
+			   "expanded-bound source invalid" );
+		const bool accepted = PlanMaterial( source, 0, settings, plan, diagnostic );
+		Check( accepted == ( stages == 4 ) && ( !accepted || MaterialImageCount( plan ) == 128 ),
+			   "expanded image-stage limit ignored" );
+	}
+	const unsigned char fogShaders[] = "textures/fog {\nsurfaceparm fog\nfogparms ( .5 .75 1 ) 4000\n}\n"
+									   "textures/badfog {\nsurfaceparm fog\nfogparms ( 0 0 1 ) -1\n}\n";
+	Check( source.Open( fogShaders, sizeof( fogShaders ) ) && PlanMaterial( source, 0, settings, plan, diagnostic ) &&
+			   plan.sourceFog && plan.fogColor[ 0 ] == .5f && plan.fogColor[ 1 ] == .75f && plan.fogDepth == 4000 &&
+			   plan.stages.Num( ) == 0,
+		   "fog parameters lost" );
+	materialFile_t fogOutput;
+	Check( !WriteMaterial( source, plan, "textures/test/fog", images, 2, fogOutput, settings, diagnostic ) &&
+			   fogOutput.bytes.Num( ) == 0,
+		   "fog emitted as ordinary surface material" );
+	Check( !PlanMaterial( source, 1, settings, plan, diagnostic ), "negative fog depth accepted" );
+	const unsigned char spriteShader[] =
+		"textures/sprite {\ndeformVertexes autoSprite\n{map a.tga blendFunc add alphaFunc GE128}\n}\n";
+	Check( source.Open( spriteShader, sizeof( spriteShader ) ) &&
+			   PlanMaterial( source, 0, settings, plan, diagnostic ) && plan.sourceSprite && plan.noShadows &&
+			   !plan.nativeSpecular && !plan.stages[ 0 ].diffuse,
+		   "sprite stage lost ambient blend" );
+	materialFile_t spriteOutput;
+	Check( WriteMaterial( source, plan, "textures/test/sprite", images, 2, spriteOutput, settings, diagnostic ),
+		   "sprite native material write failed" );
+	spriteOutput.bytes.Append( 0 );
+	Check( strstr( reinterpret_cast<const char *>( spriteOutput.bytes.Ptr( ) ), "discrete\ndeform sprite" ) != NULL,
+		   "native discrete sprite deformation missing" );
+	const unsigned char fluids[] =
+		"textures/force {\nsurfaceparm forcefield\n{map a.tga}\n}\n"
+		"textures/water {\nsurfaceparm water\nq3map_novertexshadows\nsort seeThrough\n"
+		"deformvertexes wave 100 sin 0 1 0 1\n{map $lightmap}\n{map a.tga blendFunc filter}\n}\n"
+		"textures/badwave {\ndeformvertexes wave 100 sin 0 nan 0 1\n{map a.tga}\n}\n"
+		"textures/duplicate {\ndeformvertexes wave 100 sin 0 1 0 1\n"
+		"deformvertexes wave 100 sin 0 1 0 1\n{map a.tga}\n}\n"
+		"textures/unsupportedwave {\ndeformvertexes wave 100 noise 0 1 0 1\n{map a.tga}\n}";
+	Check( source.Open( fluids, sizeof( fluids ) ) && PlanMaterial( source, 0, settings, plan, diagnostic ) &&
+			   plan.sourceForcefield && !plan.sourceWater && !plan.nonSolid && !plan.noShadows,
+		   "forcefield intent changed collision or shadows" );
+	Check( PlanMaterial( source, 1, settings, plan, diagnostic ) && plan.sourceWater && plan.nonSolid &&
+			   plan.sourceNoVertexShadows && plan.sourceSeeThroughSort && plan.sourceWaveDeform &&
+			   plan.sourceWaveSpread == 100 && plan.sourceWave[ 1 ] == 1 && !plan.noShadows,
+		   "water intent, temporal wave or baked-shadow policy lost" );
+	materialFile_t water;
+	Check( WriteMaterial( source, plan, "textures/test/water", images, 2, water, settings, diagnostic ),
+		   "water material write failed" );
+	water.bytes.Append( 0 );
+	const char *waterText = reinterpret_cast<const char *>( water.bytes.Ptr( ) );
+	Check( strstr( waterText, "\nwater\n" ) && strstr( waterText, "sort medium\n" ) &&
+			   strstr( waterText, "deform expand ( 0 + 1 * sinTable[ 0 + time * 1 ] )" ) &&
+			   strstr( waterText, "nonsolid\n" ) && !strstr( waterText, "noShadows\n" ),
+		   "native water/deform/sort emission changed" );
+	plan.sourceWave[ 1 ] = 1000001;
+	materialFile_t invalidWave;
+	Check( !WriteMaterial( source, plan, "textures/test/bad", images, 2, invalidWave, settings, diagnostic ) &&
+			   invalidWave.bytes.Num( ) == 0,
+		   "invalid mutable wave emitted partial data" );
+	for ( int i = 2; i < 5; ++i ) {
+		Check( !PlanMaterial( source, i, settings, plan, diagnostic ) && !plan.valid,
+			   "malformed, duplicate or unsupported deformation accepted" );
+	}
+	Check( PlanMaterial( source, 0, settings, plan, diagnostic ) && !plan.sourceWaveDeform && !plan.sourceWater &&
+			   !plan.sourceSeeThroughSort && !plan.sourceNoVertexShadows,
+		   "material source policies leaked between plans" );
+	const unsigned char skies[] =
+		"textures/sky {\nsurfaceparm sky\nnotc\nq3map_sun 1 .5 .25 100 0 90\nskyParms textures/sky/day 512 -\n}\n"
+		"textures/clouds {\nsurfaceparm sky\nskyParms textures/sky/day 512 -\n{map clouds.tga}\n}\n"
+		"textures/missing {\nsurfaceparm sky\n}\n"
+		"textures/inner {\nskyParms textures/sky/day 512 textures/sky/inner\n}\n"
+		"textures/negative {\nskyParms textures/sky/day -1 -\n}\n"
+		"textures/normal {\nnotc\n{map panel.tga}\n}";
+	Check( source.Open( skies, sizeof( skies ) ) && PlanMaterial( source, 0, settings, plan, diagnostic ) &&
+			   plan.sourceSky && plan.sourceNoCompression && plan.stages.Num( ) == 0 && plan.sourceCloudHeight == 512 &&
+			   plan.noShadows && plan.nonSolid && strcmp( plan.skyBox, "textures/sky/day" ) == 0 &&
+			   plan.retainedLightingLines == 1,
+		   "sky plan lost authored projection/lighting metadata" );
+	const char	  *cube[ 6 ] = { "textures/test/cube_forward.tga", "textures/test/cube_back.tga",
+								 "textures/test/cube_left.tga",	   "textures/test/cube_right.tga",
+								 "textures/test/cube_up.tga",	   "textures/test/cube_down.tga" };
+	materialFile_t sky;
+	Check( WriteMaterial( source, plan, "textures/test/sky", cube, 6, sky, settings, diagnostic ),
+		   "native sky write failed" );
+	sky.bytes.Append( 0 );
+	const char *skyText = reinterpret_cast<const char *>( sky.bytes.Ptr( ) );
+	Check( strstr( skyText, "cameraCubeMap \"textures/test/cube\"\ntexgen skybox" ) &&
+			   strstr( skyText, "forceHighQuality\n" ) && !strstr( skyText, "diffusemap" ) &&
+			   !strstr( skyText, "bumpmap" ) && strstr( skyText, "noShadows\n" ),
+		   "sky generated a lit 2D receiver" );
+	const char *invalidCube[ 6 ];
+	for ( int i = 0; i < 6; ++i ) {
+		invalidCube[ i ] = cube[ i ];
+	}
+	invalidCube[ 2 ] = "textures/test/other_left.tga";
+	materialFile_t invalidSky;
+	Check( !WriteMaterial( source, plan, "textures/test/sky", invalidCube, 6, invalidSky, settings, diagnostic ) &&
+			   invalidSky.bytes.Num( ) == 0,
+		   "mismatched cube roots emitted partial material" );
+	Check( SourceSkyFaceName( -1 ) == NULL && NativeSkyFaceName( 6 ) == NULL &&
+			   strcmp( SourceSkyFaceName( 0 ), "rt" ) == 0 && strcmp( NativeSkyFaceName( 0 ), "forward" ) == 0 &&
+			   strcmp( SourceSkyFaceName( 3 ), "ft" ) == 0 && strcmp( NativeSkyFaceName( 3 ), "right" ) == 0,
+		   "source/native sky face ordering changed" );
+	for ( int i = 1; i < 5; ++i ) {
+		Check( !PlanMaterial( source, i, settings, plan, diagnostic ) && !plan.valid,
+			   "unsupported cloud, missing/inner cube or malformed height silently accepted" );
+	}
+	Check( PlanMaterial( source, 5, settings, plan, diagnostic ) && !plan.sourceSky && plan.skyBox[ 0 ] == '\0' &&
+			   plan.sourceNoCompression,
+		   "sky state leaked to a regular uncompressed material" );
+	if ( failures == 0 ) {
+		printf( "Native material fixtures passed\n" );
+	}
+	return failures != 0 ? 1 : 0;
+}
+
+static int Length( const char *path ) {
+	FILE *file = fopen( path, "rb" );
+	if ( file == NULL ) {
+		return 0;
+	}
+	const bool sought = fseek( file, 0, SEEK_END ) == 0;
+	const long length = sought ? ftell( file ) : -1;
+	fclose( file );
+	return length >= 0 && uint64_t( length ) <= 0x7fffffffu ? int( length ) : 0;
+}
+
+int AssetFixture( const char *first, const char *second, const char *image ) {
+	assetSet_t		 sources;
+	bool			 ok = sources.Add( first, Length( first ) ) && sources.Add( second, Length( second ) );
+	assetReference_t reference;
+	ok = ok && sources.Image( image, reference );
+	idList<unsigned char> bytes;
+	if ( ok && !reference.builtin ) {
+		ok = sources.Read( reference, bytes );
+	}
+	char hash[ 65 ] = { 0 };
+	if ( ok && !reference.builtin ) {
+		unsigned char digest[ 32 ];
+		idCrypto::SHA256( bytes.Ptr( ), size_t( bytes.Num( ) ), digest );
+		const char *hex = "0123456789abcdef";
+		for ( int i = 0; i < 32; ++i ) {
+			hash[ i * 2 ]	  = hex[ digest[ i ] >> 4 ];
+			hash[ i * 2 + 1 ] = hex[ digest[ i ] & 15 ];
+		}
+	}
+	printf( "{\"ok\":%s,\"archive\":%d,\"builtin\":%s,\"sha256\":\"%s\"}\n", ok ? "true" : "false", reference.archive,
+			reference.builtin ? "true" : "false", hash );
+	return ok ? 0 : 1;
+}
+
+int LibraryFixture( int argc, char **argv ) {
+	assetSet_t assets;
+	for ( int i = 6; i < argc; ++i ) {
+		if ( !assets.Add( argv[ i ], Length( argv[ i ] ) ) ) {
+			return 2;
+		}
+	}
+	librarySettings_t settings;
+	settings.shaders.limits.memoryLimit		  = size_t( strtoull( argv[ 2 ], NULL, 10 ) );
+	settings.shaders.limits.maximumReferences = strtoull( argv[ 3 ], NULL, 10 );
+	if ( strcmp( argv[ 4 ], "cancel" ) == 0 ) {
+		settings.shaders.limits.cancelled = Cancel;
+	} else if ( strcmp( argv[ 4 ], "files" ) == 0 ) {
+		settings.maximumFiles = 0;
+	} else if ( strcmp( argv[ 4 ], "definitions" ) == 0 ) {
+		settings.maximumDefinitions = 0;
+	}
+	shaderLibrary_t			   library;
+	const bool				   ok		  = library.Open( assets, settings );
+	const int				   selected =
+		strcmp( argv[ 4 ], "model" ) == 0 ? library.FindModelShader( argv[ 5 ] ) : library.Find( argv[ 5 ] );
+	const libraryDefinition_t *definition = library.Definition( selected );
+	const libraryFile_t		  *file		  = definition != NULL ? library.File( definition->file ) : NULL;
+	int						   matches	  = 0;
+	const char				  *selectedName = definition != NULL ? definition->name : argv[ 5 ];
+	for ( int index = selected; index >= 0; index = library.Find( selectedName, index ) ) {
+		++matches;
+	}
+	char hash[ 65 ] = { 0 };
+	if ( file != NULL ) {
+		const shaderRecord_t *record = file->view.Shader( definition->shader );
+		unsigned char		  digest[ 32 ];
+		idCrypto::SHA256( file->bytes.Ptr( ) + record->offset, size_t( record->length ), digest );
+		const char *hex = "0123456789abcdef";
+		for ( int i = 0; i < 32; ++i ) {
+			hash[ i * 2 ]	  = hex[ digest[ i ] >> 4 ];
+			hash[ i * 2 + 1 ] = hex[ digest[ i ] & 15 ];
+		}
+	}
+	int planned = 0;
+	for ( int i = 0; i < library.Count( ); ++i ) {
+		const libraryDefinition_t *candidate = library.Definition( i );
+		const libraryFile_t		  *owner	 = library.File( candidate->file );
+		materialPlan_t			   plan;
+		materialDiagnostic_t	   diagnostic;
+		if ( PlanMaterial( owner->view, candidate->shader, materialSettings_t( ), plan, diagnostic ) ) {
+			++planned;
+		}
+	}
+	// The library owns its immutable bytes and views, not handles into assetSet.
+	assets.Close( );
+	const bool owned = file == NULL || file->view.IsValid( );
+	printf( "{\"ok\":%s,\"error\":%d,\"files\":%d,\"definitions\":%d,\"duplicates\":%d,\"matches\":%d,"
+			"\"selectedFile\":\"%s\",\"selectedShader\":%d,\"sha256\":\"%s\",\"planned\":%d,\"owned\":%s,"
+			"\"references\":%llu,\"peakMemoryBytes\":%llu}\n",
+			ok ? "true" : "false", int( library.Diagnostic( ).error ), library.FileCount( ), library.Count( ),
+			library.DuplicateCount( ), matches, file != NULL ? file->source.name : "",
+			definition != NULL ? definition->shader : -1, hash, planned, owned ? "true" : "false",
+			static_cast<unsigned long long>( library.Diagnostic( ).references ),
+			static_cast<unsigned long long>( library.Diagnostic( ).peakMemoryBytes ) );
+	library.Close( );
+	Check( !library.IsValid( ) && library.Count( ) == 0 && library.File( 0 ) == NULL, "library close retained views" );
+	return ok && owned && failures == 0 ? 0 : 1;
+}

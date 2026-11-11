@@ -2,6 +2,8 @@
 //
 
 #include "src/renderer/RendererContracts.h"
+#include "src/renderer/LightGridLayout.h"
+#include "src/renderer/LightGridBakeFilter.h"
 
 #include <cmath>
 #include <cstdio>
@@ -527,7 +529,38 @@ static void ExerciseBufferHandleContract( void ) {
 		"overflowing buffer slice range must fail without wrapping" );
 }
 
+static void ExerciseLightGridLayout( ) {
+	const int bounds[ 3 ] = { 3, 2, 4 };
+	int		  column, row;
+	oq4grid::Tile( 0, bounds, 2, 1, 3, 16, column, row );
+	Check( column == 11 && row == 1 && oq4grid::Columns( 0, bounds, 16 ) == 12 && oq4grid::Rows( 0, bounds, 16 ) == 2,
+		   "legacy light grid tile layout changed" );
+	oq4grid::Tile( 1, bounds, 2, 1, 3, 16, column, row );
+	Check( column == 7 && row == 2 && oq4grid::Columns( 1, bounds, 16 ) == 8 && oq4grid::Rows( 1, bounds, 16 ) == 4,
+		   "linear tile address or padded row count is incorrect" );
+	oq4grid::Tile( 1, bounds, 2, 0, 1, 16, column, row );
+	Check( column == 0 && row == 1, "linear probe did not wrap at its tile boundary" );
+	const int longBounds[ 3 ] = { 128, 1, 128 };
+	Check( oq4grid::Columns( 1, longBounds, 16 ) * 16 == 2048 && oq4grid::Rows( 1, longBounds, 16 ) * 16 == 2048,
+		   "full linear atlas exceeded its texture budget" );
+}
+
+static void ExerciseLightGridBakeAdmission( ) {
+	int					world, otherWorld;
+	const unsigned char excluded[] = { 0, 1 };
+	Check( !LightGridBakeExcludesHandle( nullptr, &world, 1, excluded, 2 ) &&
+			   !LightGridBakeExcludesHandle( &world, &otherWorld, 1, excluded, 2 ),
+		   "bake flags affected a view outside the capture world" );
+	Check( !LightGridBakeExcludesHandle( &world, &world, 0, excluded, 2 ) &&
+			   LightGridBakeExcludesHandle( &world, &world, 1, excluded, 2 ) &&
+			   LightGridBakeExcludesHandle( &world, &world, 2, excluded, 2 ) &&
+			   LightGridBakeExcludesHandle( &world, &world, -1, excluded, 2 ),
+		   "capture did not distinguish static, transient and new definitions" );
+}
+
 int main() {
+	ExerciseLightGridBakeAdmission( );
+	ExerciseLightGridLayout( );
 	Check( RendererContracts_RunSelfTest(),
 		"shared runtime self-test must pass without a graphics device" );
 	ExerciseMaterialPassContract();

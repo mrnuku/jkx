@@ -485,7 +485,7 @@ bool LoadDMapFile( const char *filename ) {
 
 	// load and parse the map file into canonical form
 	dmapGlobals.dmapFile = new idMapFile();
-	if ( !dmapGlobals.dmapFile->Parse(filename) ) {
+	if ( !dmapGlobals.dmapFile->Parse( filename, DmapCompilerWriteRoot( NULL ) != NULL ) ) {
 		delete dmapGlobals.dmapFile;
 		dmapGlobals.dmapFile = NULL;
 		common->Warning( "Couldn't load map file: '%s'", filename );
