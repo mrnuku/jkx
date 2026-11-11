@@ -863,11 +863,13 @@ int LibraryFixture( int argc, char **argv ) {
 	}
 	shaderLibrary_t			   library;
 	const bool				   ok		  = library.Open( assets, settings );
-	const int				   selected	  = library.Find( argv[ 5 ] );
+	const int				   selected =
+		strcmp( argv[ 4 ], "model" ) == 0 ? library.FindModelShader( argv[ 5 ] ) : library.Find( argv[ 5 ] );
 	const libraryDefinition_t *definition = library.Definition( selected );
 	const libraryFile_t		  *file		  = definition != NULL ? library.File( definition->file ) : NULL;
 	int						   matches	  = 0;
-	for ( int index = selected; index >= 0; index = library.Find( argv[ 5 ], index ) ) {
+	const char				  *selectedName = definition != NULL ? definition->name : argv[ 5 ];
+	for ( int index = selected; index >= 0; index = library.Find( selectedName, index ) ) {
 		++matches;
 	}
 	char hash[ 65 ] = { 0 };
