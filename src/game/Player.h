@@ -763,6 +763,8 @@ public:
  	void					SetInfluenceView( const char *mtr, const char *skinname, float radius, idEntity *ent );
 	void					SetInfluenceLevel( int level );
  	int						GetInfluenceLevel( void ) { return influenceActive; };
+	bool BeginJKXSecurityCamera( class idJKXSecurityCamera *camera );
+	void ClearJKXSecurityCamera( bool notify = true );
 	void					SetPrivateCameraView( idCamera *camView );
 	idCamera *				GetPrivateCameraView( void ) const { return privateCameraView; }
 	void					StartFxFov( float duration  );
@@ -1197,6 +1199,7 @@ private:
 
 	idUserInterface *		ActiveGui( void );
 
+	void ApplyJKXSecurityCameraInput( );
 	void					UpdateWeapon				( void );
 	void					UpdateSpectating			( void );
 	void					UpdateAir					( void );

@@ -4325,6 +4325,22 @@ Let the system know about all of our commands
 so it can perform tab completion
 =================
 */
+static void Cmd_UseBacta_f( const idCmdArgs &args ) {
+	idPlayer *player = gameLocal.GetLocalPlayer( );
+	if ( player == NULL || player->health <= 0 || gameLocal.inCinematic || gameLocal.IsJKXCinematicSkipRunning( ) ||
+		 !idPlayer::UsesJK2MovementBounds( ) ) {
+		return;
+	}
+	idDict *item = player->FindInventoryItem( "#str_981113" );
+	if ( item == NULL || !item->GetBool( "inv_jkx_bacta" ) || !player->Give( "health", "25" ) ) {
+		return;
+	}
+	player->RemoveInventoryItem( item );
+	const int			 sample = 1 + gameLocal.random.RandomInt( 4 );
+	const idSoundShader *sound	= declManager->FindSound( va( "sound/q3convert/jkx_bacta_heal%d", sample ) );
+	player->StartSoundShader( sound, SND_CHANNEL_ITEM, 0, false, NULL );
+}
+
 void idGameLocal::InitConsoleCommands( void ) {
 // RAVEN BEGIN
 // jscott: typeinfo gone - didn't work, it was unfinished
@@ -4372,6 +4388,7 @@ void idGameLocal::InitConsoleCommands( void ) {
 	cmdSystem->AddCommand( "spawn",					Cmd_Spawn_f,				CMD_FL_GAME|CMD_FL_CHEAT,	"spawns a game entity", idCmdSystem::ArgCompletion_Decl<DECL_ENTITYDEF> );
 	cmdSystem->AddCommand( "damage",				Cmd_Damage_f,				CMD_FL_GAME|CMD_FL_CHEAT,	"apply damage to an entity", idGameLocal::ArgCompletion_EntityName );
 	cmdSystem->AddCommand( "openq4_launchTestProjectile", Cmd_OpenQ4LaunchTestProjectile_f, CMD_FL_GAME|CMD_FL_CHEAT, "launch a projectile from the player's eye at an entity, for headless tests" );
+	cmdSystem->AddCommand( "use_bacta", Cmd_UseBacta_f, CMD_FL_GAME, "use one carried Jedi Outcast bacta canister" );
 	cmdSystem->AddCommand( "openq4_testInput",	Cmd_OpenQ4TestInput_f,		CMD_FL_GAME|CMD_FL_CHEAT,	"holds buttons and movement on the local player for headless tests" );
 	cmdSystem->AddCommand( "openq4_viewReport",	Cmd_OpenQ4ViewReport_f,		CMD_FL_GAME|CMD_FL_CHEAT,	"prints the local player's view, field of view and god mode for headless tests" );
 	cmdSystem->AddCommand( "remove",				Cmd_Remove_f,				CMD_FL_GAME|CMD_FL_CHEAT,	"removes an entity", idGameLocal::ArgCompletion_EntityName );
