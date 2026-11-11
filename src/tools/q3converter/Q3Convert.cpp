@@ -13,6 +13,7 @@
 #include "Q3Assets.h"
 #include "Q3ShaderLibrary.h"
 #include "RavenFlags.h"
+#include <minimp3.h>
 #include "Q3TriangleTrace.h"
 #include "../../framework/GameDirPolicy.h"
 #include "../../idlib/CryptoHash.h"
@@ -2160,6 +2161,110 @@ static bool EnqueueIcarus( const char *value, const char *parent, int index, idL
 	return true;
 }
 
+static bool ResolveIcarusSound( const assetSet_t &assets, const char *sample, assetReference_t &reference ) {
+	char normalized[ 512 ];
+	if ( !archiveView_t::Normalize( sample, normalized ) || idStr::Cmpn( normalized, "sound/", 6 ) != 0 ) {
+		return false;
+	}
+	idStr path( normalized );
+	path.StripFileExtension( );
+	const idStr wave = path + ".wav";
+	const idStr mp3	 = path + ".mp3";
+	return assets.Find( wave, reference ) || assets.Find( mp3, reference );
+}
+
+static bool WriteDecodedMp3( const idList<unsigned char> &bytes, idFile &file ) {
+	const unsigned char blank[ 44 ] = { 0 };
+	if ( file.Write( blank, sizeof( blank ) ) != sizeof( blank ) ) {
+		return false;
+	}
+	mp3dec_t decoder;
+	mp3dec_init( &decoder );
+	int			 offset	  = 0;
+	int			 channels = 0;
+	int			 rate	  = 0;
+	unsigned int pcmBytes = 0;
+	while ( offset < bytes.Num( ) ) {
+		mp3dec_frame_info_t frame = { };
+		mp3d_sample_t		samples[ MINIMP3_MAX_SAMPLES_PER_FRAME ];
+		const int			frames =
+			mp3dec_decode_frame( &decoder, bytes.Ptr( ) + offset, bytes.Num( ) - offset, samples, &frame );
+		if ( frame.frame_bytes <= 0 || frame.frame_bytes > bytes.Num( ) - offset ) {
+			break;
+		}
+		offset += frame.frame_bytes;
+		if ( frames == 0 ) {
+			continue;
+		}
+		if ( frame.channels < 1 || frame.channels > 2 || frame.hz <= 0 || frame.hz > 48000 ||
+			 frames > MINIMP3_MAX_SAMPLES_PER_FRAME / frame.channels ||
+			 ( channels != 0 && ( channels != frame.channels || rate != frame.hz ) ) ) {
+			return false;
+		}
+		channels					   = frame.channels;
+		rate						   = frame.hz;
+		const int		   sampleCount = frames * channels;
+		const unsigned int blockBytes  = sampleCount * 2;
+		if ( blockBytes > 64u * 1024u * 1024u - pcmBytes ) {
+			return false;
+		}
+		unsigned char pcm[ 2 * MINIMP3_MAX_SAMPLES_PER_FRAME ];
+		for ( int i = 0; i < sampleCount; ++i ) {
+			const unsigned short sample = static_cast<unsigned short>( samples[ i ] );
+			pcm[ i * 2 ]				= static_cast<unsigned char>( sample );
+			pcm[ i * 2 + 1 ]			= static_cast<unsigned char>( sample >> 8 );
+		}
+		if ( file.Write( pcm, blockBytes ) != int( blockBytes ) ) {
+			return false;
+		}
+		pcmBytes += blockBytes;
+	}
+	return pcmBytes > 0 && file.Seek( 0, FS_SEEK_SET ) == 0 && file.Write( "RIFF", 4 ) == 4 &&
+		   file.WriteUnsignedInt( 36 + pcmBytes ) == 4 && file.Write( "WAVEfmt ", 8 ) == 8 &&
+		   file.WriteUnsignedInt( 16 ) == 4 && file.WriteUnsignedShort( 1 ) == 2 &&
+		   file.WriteUnsignedShort( channels ) == 2 && file.WriteUnsignedInt( rate ) == 4 &&
+		   file.WriteUnsignedInt( rate * channels * 2 ) == 4 && file.WriteUnsignedShort( channels * 2 ) == 2 &&
+		   file.WriteUnsignedShort( 16 ) == 2 && file.Write( "data", 4 ) == 4 && file.WriteUnsignedInt( pcmBytes ) == 4;
+}
+
+static void ExportIcarusSound( const char *base, const char *member, const char *stem ) {
+	if ( !idGameDirPolicy::IsPortableSegment( stem ) ) {
+		common->Warning( "q3Convert: invalid sound output stem" );
+		return;
+	}
+	assetSet_t			  assets;
+	assetReference_t	  reference;
+	idList<unsigned char> bytes;
+	if ( !OpenSources( base, assets ) || !ResolveIcarusSound( assets, member, reference ) ||
+		 !assets.Read( reference, bytes, 16u * 1024u * 1024u ) ) {
+		common->Warning( "q3Convert: cannot read retail sound '%s'", member );
+		return;
+	}
+	const idStr output	= idStr( "sound/q3convert/" ) + stem + ".wav";
+	const idStr pending = output + ".pending";
+	if ( fileSystem->ReadFile( output, NULL ) >= 0 || fileSystem->ReadFile( pending, NULL ) >= 0 ) {
+		common->Warning( "q3Convert: sound output already exists: %s", output.c_str( ) );
+		return;
+	}
+	bool success;
+	{
+		idFileLocal file( fileSystem->OpenFileWrite( pending ) );
+		const bool	mp3 = idStr::CheckExtension( reference.name, ".mp3" );
+		success			= static_cast<idFile *>( file ) != NULL &&
+						  ( mp3 ? WriteDecodedMp3( bytes, *static_cast<idFile *>( file ) )
+								: bytes.Num( ) >= 44 && memcmp( bytes.Ptr( ), "RIFF", 4 ) == 0 &&
+									  memcmp( bytes.Ptr( ) + 8, "WAVE", 4 ) == 0 &&
+									  file->Write( bytes.Ptr( ), bytes.Num( ) ) == bytes.Num( ) ) &&
+						  file->Sync( );
+	}
+	if ( !success || !fileSystem->PromoteFile( pending, output ) ) {
+		fileSystem->RemoveFileChecked( pending );
+		common->Warning( "q3Convert: sound export failed for '%s'", reference.name );
+		return;
+	}
+	common->Printf( "q3Convert: exported sound '%s' -> %s\n", reference.name, output.c_str( ) );
+}
+
 static void IcarusMapInfo( const char *base, const char *member ) {
 	bspSettings_t  limits;
 	const uint64_t scratch = uint64_t( 4096 + 16 ) * sizeof( icarusPath_t ) + icarusView_t::MAX_BYTES + 65536;
@@ -2562,6 +2667,10 @@ static void ProcAreaInfo( const idCmdArgs &args ) {
 }
 
 void Convert_f( const idCmdArgs &args ) {
+	if ( args.Argc( ) == 5 && idStr::Icmp( args.Argv( 1 ), "sound" ) == 0 ) {
+		ExportIcarusSound( args.Argv( 2 ), args.Argv( 3 ), args.Argv( 4 ) );
+		return;
+	}
 	if ( args.Argc( ) == 7 && idStr::Icmp( args.Argv( 1 ), "proc-area" ) == 0 ) {
 		ProcAreaInfo( args );
 		return;
@@ -2669,6 +2778,7 @@ void Convert_f( const idCmdArgs &args ) {
 			"[trim-world-triangles]\n" );
 		common->Printf( "q3Convert extract <OS PK3 path> <logical member> <output stem>\n" );
 		common->Printf( "q3Convert shader-info <OS shader source path>\n" );
+		common->Printf( "q3Convert sound <retail base directory> <logical sample> <output stem>\n" );
 		common->Printf( "q3Convert skeletal-clip <retail base directory> <GLM member> <GLA member> <output stem> <clip "
 						"name> [root units/sec]\n" );
 		common->Printf( "q3Convert skeletal-anim <retail base directory> <GLM member> <GLA member> <output stem> "
