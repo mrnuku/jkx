@@ -3411,11 +3411,11 @@ bool rvWeapon::AttackWithAmmoCost( bool altAttack, int num_attacks, float spread
 	
 	// The attack is either a hitscan or a launched projectile, do that now.
 	if ( !gameLocal.isClient ) {
-		idDict& dict = altAttack ? attackAltDict : attackDict;
-		power *= owner->PowerUpModifier( PMOD_PROJECTILE_DAMAGE );
+		idDict &dict = altAttack ? attackAltDict : attackDict;
 		if ( altAttack ? wfl.attackAltHitscan : wfl.attackHitscan ) {
 			Hitscan( dict, muzzleOrigin, muzzleAxis, num_attacks, spread, power );
 		} else {
+			power *= owner->PowerUpModifier( PMOD_PROJECTILE_DAMAGE );
 			LaunchProjectiles( dict, muzzleOrigin, muzzleAxis, num_attacks, spread, fuseOffset, power );
 		}
 		//asalmon:  changed to keep stats even in single player 
@@ -3686,7 +3686,14 @@ void rvWeapon::Hitscan( const idDict& dict, const idVec3& muzzleOrigin, const id
 		}
 		dir.Normalize();
 
-		gameLocal.HitScan( dict, muzzleOrigin, dir, fxOrigin, owner, false, 1.0f, NULL, areas );
+		// Native HitScan applies the owner powerup modifier itself. Preserve the
+		// original SDK scale for other weapons; Raven charged Disruptor shots
+		// additionally carry their authored charge units through this boundary.
+		const bool chargedDisruptor = spawnArgs.GetBool( "jkx_disruptor" ) && !gameLocal.isMultiplayer &&
+									  gameLocal.world != NULL &&
+									  idStr::Icmp( gameLocal.world->spawnArgs.GetString( "jkx_title" ), "jk2" ) == 0;
+		gameLocal.HitScan( dict, muzzleOrigin, dir, fxOrigin, owner, false, chargedDisruptor ? power : 1.0f, NULL,
+						   areas );
 
 		if ( gameLocal.isServer ) {
 			for ( int area = 0; area < 2; area++ ) {

@@ -38,7 +38,8 @@ hits, guarding and stagger. A gameplay fixture verified stance damage and
 stance locking during a swing. The Bowcaster fixture verified one through
 five charged bolts, reserve spending and alternate-fire ricochets. Disruptor
 fire, toggle zoom and charged release have been rebuilt; their runtime checks
-remain pending.
+remain pending. Charged Disruptor shots now retain their damage multiplier
+through native hitscan handling; its gameplay follow-up remains pending.
 
 Optional Trip Mine and DetPack loadouts now have native deployment and retail
 asset conversion. Gameplay verification remains pending. Their historical
