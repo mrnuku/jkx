@@ -71,6 +71,16 @@ class LauncherTest(unittest.TestCase):
                 self.assertEqual(verified["command"][-2:], ["+map", LAUNCH["CAMPAIGN_MAPS"]["post"]])
                 self.assertEqual(verified["content"], str(overlay))
                 self.assertFalse(profile.exists())
+                borderless = json.loads(subprocess.check_output(
+                    command + ["--borderless", "--validate-only"], text=True))
+                arguments = borderless["command"]
+                settings = {arguments[i + 1]: arguments[i + 2]
+                            for i, argument in enumerate(arguments) if argument == "+set"}
+                self.assertEqual(settings["r_fullscreen"], "0")
+                self.assertEqual(settings["r_borderless"], "1")
+                self.assertEqual(settings["com_skipJKXVideos"], "0")
+                self.assertEqual(settings["g_autoSkipCinematics"], "0")
+                self.assertFalse(profile.exists())
                 self.assertFalse((overlay / "jkx/savegames").exists())
                 self.assertFalse((overlay / "jkx/configs").exists())
                 save = profile / "jkx/savegames/Quicksave1.save"
