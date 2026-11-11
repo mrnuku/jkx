@@ -158,8 +158,8 @@ public:
 							// portalize the bsp tree
 	void					Portalize( void );
 							// remove subspaces outside the map not reachable by entities
-	bool					RemoveOutside( const idMapFile *mapFile, int contents, const idStrList &classNames );
-							// write file with a trace going through a leak
+	bool RemoveOutside( const idMapFile *mapFile, int contents, const idList<int> &entityIndices );
+	// write file with a trace going through a leak
 	void					LeakFile( const idStr &fileName );
 							// try to merge portals
 	void					MergePortals( int skipContents );
@@ -216,7 +216,7 @@ private:
 	void					MakeTreePortals_r( idBrushBSPNode *node );
 	void					FloodThroughPortals_r( idBrushBSPNode *node, int contents, int depth );
 	bool					FloodFromOrigin( const idVec3 &origin, int contents );
-	bool					FloodFromEntities( const idMapFile *mapFile, int contents, const idStrList &classNames );
+	bool FloodFromEntities( const idMapFile *mapFile, int contents, const idList<int> &entityIndices );
 	void					RemoveOutside_r( idBrushBSPNode *node, int contents );
 	void					SetPortalPlanes_r( idBrushBSPNode *node, idPlaneSet &planeList );
 	void					SetPortalPlanes( void );

@@ -626,6 +626,7 @@ protected:
 	void					Event_SetName( const char *name );
 	void					Event_FindTargets( void );
 	void					Event_ActivateTargets( idEntity *activator );
+	void Event_JKXSetBrushFrame( int setMode, float value );
 	void Event_JKXUse( const char *target, const char *source );
 	void Event_JKXRemove( const char *target, const char *source );
 	void Event_JKXSetActorUnsupported( const char *field, float value );
