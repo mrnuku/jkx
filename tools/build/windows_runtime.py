@@ -378,29 +378,38 @@ def _is_relative_to(path: Path, root: Path) -> bool:
 
 
 
-def _remove_directory_inside(directory_path: Path, root_dir: Path) -> None:
-    directory_path = directory_path.resolve()
-    root_dir = root_dir.resolve()
-    if directory_path == root_dir or not _is_relative_to(directory_path, root_dir):
-        raise RuntimeError(f"Refusing to remove directory outside build root: '{directory_path}'")
-    if directory_path.exists():
-        shutil.rmtree(directory_path)
+def _plain_stage_children(root: Path, label: str) -> list[Path]:
+    children = list(root.iterdir())
+    pending = children.copy()
+    while pending:
+        path = pending.pop()
+        if _is_link_or_junction(path):
+            raise RuntimeError(f"refusing to stage symlink from {label}: {path}")
+        if not _is_relative_to(path.resolve(), root):
+            raise RuntimeError(f"Windows stage path escapes {label}: {path}")
+        if path.is_dir():
+            pending.extend(path.iterdir())
+        elif not path.is_file():
+            raise RuntimeError(f"Windows stage path is not a regular file: {path}")
+    return children
 
 
-
-def _copy_runtime_tree(source_dir: Path, destination_dir: Path, ignore_patterns: tuple[str, ...]) -> None:
+def _copy_runtime_tree(source_dir: Path, destination_dir: Path, canonical_packs: set[str]) -> None:
     if not source_dir.is_dir():
         return
-    if source_dir.is_symlink():
-        raise RuntimeError(f"refusing to stage symlinked runtime directory: {source_dir}")
-    for path in source_dir.rglob("*"):
-        if path.is_symlink():
-            raise RuntimeError(f"refusing to stage symlink from generated runtime tree: {path}")
+    ignore_generated = shutil.ignore_patterns(*BUILD_GAME_GENERATED_IGNORE_PATTERNS)
+
+    def ignore(directory: str, names: list[str]) -> set[str]:
+        ignored = ignore_generated(directory, names)
+        if Path(directory) == source_dir:
+            ignored.update(name for name in names if name.lower() in canonical_packs)
+        return ignored
+
     shutil.copytree(
         source_dir,
         destination_dir,
         dirs_exist_ok=True,
-        ignore=shutil.ignore_patterns(*ignore_patterns),
+        ignore=ignore,
     )
 
 def validate_runtime_directory(path: Path, label: str, *, must_exist: bool) -> Path:
@@ -420,21 +429,37 @@ def stage_build_game_directory(source_root: Path, build_root: Path) -> dict[str,
 
     source_root = validate_runtime_directory(source_root, "source root", must_exist=False)
     build_root = validate_runtime_directory(build_root, "build root", must_exist=True)
-    build_generated_game_dir = build_root / "content" / GAME_DIR_NAME
-    build_runtime_game_dir = build_root / GAME_DIR_NAME
+    generated_root = validate_runtime_directory(build_root / "content", "generated runtime root", must_exist=False)
+    build_generated_game_dir = validate_runtime_directory(
+        generated_root / GAME_DIR_NAME, "generated runtime game directory", must_exist=False,
+    )
+    build_runtime_game_dir = validate_runtime_directory(
+        build_root / GAME_DIR_NAME, "build runtime game directory", must_exist=False,
+    )
     build_game_pk4s = [build_root / name for name in ("pak0.pk4", "pak1.pk4")]
     staged_file_count = 0
 
-    if not build_generated_game_dir.is_dir() and not any(path.is_file() for path in build_game_pk4s):
-        return {
-            "directory": None,
-            "file_count": staged_file_count,
-        }
+    for pack in build_game_pk4s:
+        if _is_link_or_junction(pack) or (pack.exists() and not pack.is_file()):
+            raise RuntimeError(f"Windows build pack is not a regular file: {pack}")
+    if not build_generated_game_dir.is_dir() and not any(pack.is_file() for pack in build_game_pk4s):
+        return {"directory": None, "file_count": staged_file_count}
 
-    _remove_directory_inside(build_runtime_game_dir, build_root)
+    if build_generated_game_dir.is_dir():
+        _plain_stage_children(build_generated_game_dir, "generated runtime tree")
     build_runtime_game_dir.mkdir(parents=True, exist_ok=True)
+    preserved_packs = {build_runtime_game_dir / pack.name for pack in build_game_pk4s if pack.is_file()}
+    for child in _plain_stage_children(build_runtime_game_dir, "build runtime game tree"):
+        if child.is_file() and child in preserved_packs:
+            continue
+        if child.is_dir():
+            shutil.rmtree(child)
+        else:
+            child.unlink()
 
-    _copy_runtime_tree(build_generated_game_dir, build_runtime_game_dir, BUILD_GAME_GENERATED_IGNORE_PATTERNS)
+    # Canonical packs are copied separately and should retain their identity
+    # when the source bytes are unchanged.
+    _copy_runtime_tree(build_generated_game_dir, build_runtime_game_dir, {path.name for path in preserved_packs})
     for build_game_pk4 in build_game_pk4s:
         if build_game_pk4.is_file():
             copy_file_if_changed(build_game_pk4, build_runtime_game_dir / build_game_pk4.name)
