@@ -42,7 +42,7 @@ int MaterialFixtures( ) {
 						  "{map textures/panel_glow.tga blendFunc GL_SRC_ALPHA GL_ONE glow}\n}\n"
 						  "textures/cutout {\ncull none\nnomipmaps\nsurfaceparm nomarks\n"
 						  "{clampMap textures/tree.tga alphaFunc GE128}\n}\n"
-						  "textures/decal {{map textures/stain.tga blendFunc filter}}\n"
+						  "textures/decal {\npolygonOffset\n{map textures/stain.tga blendFunc filter}\n}\n"
 						  "textures/glass {{map textures/glass.tga blendFunc blend}}\n"
 						  "textures/vertex {{map textures/vertex.tga rgbGen vertex}}\n"
 						  "textures/unsupported {{videoMap missing.roq}}\n"
@@ -97,15 +97,22 @@ int MaterialFixtures( ) {
 	Check( strstr( material, "alphaTest 0.5" ) != NULL && strstr( material, "twoSided" ) != NULL &&
 			   strstr( material, "clamp" ) != NULL && strstr( material, "noOverlays" ) != NULL,
 		   "cutout threshold/sampler/overlay policy lost" );
-	Check( PlanMaterial( source, 2, settings, plan, diagnostic ) && plan.translucent && !plan.stages[ 0 ].diffuse,
+	Check( PlanMaterial( source, 2, settings, plan, diagnostic ) && plan.sourcePolygonOffset && plan.translucent &&
+			   !plan.stages[ 0 ].diffuse,
 		   "standalone filter decal promoted to opaque solid" );
-	Check( PlanMaterial( source, 3, settings, plan, diagnostic ) && plan.translucent && plan.noShadows &&
-			   plan.stages[ 0 ].blend == MATERIAL_ALPHA,
+	materialFile_t decal;
+	Check( WriteMaterial( source, plan, "textures/test/decal", images, 1, decal, settings, diagnostic ),
+		   "polygon-offset decal write failed" );
+	decal.bytes.Append( 0 );
+	Check( strstr( reinterpret_cast<const char *>( decal.bytes.Ptr( ) ), "polygonOffset 1\n" ) != NULL,
+		   "authored decal depth bias was not emitted" );
+	Check( PlanMaterial( source, 3, settings, plan, diagnostic ) && !plan.sourcePolygonOffset && plan.translucent &&
+			   plan.noShadows && plan.stages[ 0 ].blend == MATERIAL_ALPHA,
 		   "glass lost alpha blending" );
 	Check( PlanMaterial( source, 4, settings, plan, diagnostic ) && plan.stages[ 0 ].vertexColor,
 		   "RGB vertex color lost when alpha is unused" );
 	Check( !PlanMaterial( source, 5, settings, plan, diagnostic ) && !plan.valid &&
-			   diagnostic.error == MATERIAL_UNSUPPORTED && source.Equal( diagnostic.token, "videomap" ),
+			   diagnostic.error == MATERIAL_BAD_SOURCE && source.Equal( diagnostic.token, "videomap" ),
 		   "unsupported video became a successful placeholder" );
 	Check( !PlanMaterial( source, 6, settings, plan, diagnostic ) && diagnostic.error == MATERIAL_UNSUPPORTED,
 		   "independent vertex alpha silently changed source RGB" );
@@ -404,6 +411,39 @@ int MaterialFixtures( ) {
 		   "random raw stretch not supported" );
 	Check( !PlanMaterial( source, 2, settings, plan, diagnostic ) && !plan.valid,
 		   "malformed random waveform accepted" );
+	const unsigned char videos[] =
+		"textures/video { q3map_nolightmap\n{ videoMap VIDEO/Screen\nblendFunc GL_ONE GL_ONE } }\n"
+		"textures/explicit {{ videoMap video/Screen.ROQ blendFunc add }}\n"
+		"textures/conflict {{ videoMap video/screen map a.tga blendFunc add }}\n"
+		"textures/traversal {{ videoMap video/../screen blendFunc add }}\n"
+		"textures/nonroq {{ videoMap video/screen.png blendFunc add }}\n"
+		"textures/nested {{ videoMap video/nested/screen blendFunc add }}\n"
+		"textures/nonadditive {{ videoMap video/screen blendFunc blend }}\n"
+		"textures/mixed {{ map a.tga }{ videoMap video/screen blendFunc add }}\n";
+	Check( source.Open( videos, sizeof( videos ) ) && PlanMaterial( source, 0, settings, plan, diagnostic ) &&
+			   plan.stages.Num( ) == 1 && plan.stages[ 0 ].video && plan.translucent && plan.noShadows &&
+			   plan.sourceNoLightmap && MaterialImageCount( plan ) == 1 &&
+			   strcmp( plan.stages[ 0 ].FrameImage( 0 ), "video/screen.roq" ) == 0,
+		   "extensionless additive video did not become a typed RoQ dependency" );
+	const char	  *videoPath[ 1 ] = { "video/q3convert/material/screen.roq" };
+	materialFile_t videoFile;
+	Check( WriteMaterial( source, plan, "textures/test/video", videoPath, 1, videoFile, settings, diagnostic ),
+		   "native looping video write failed" );
+	videoFile.bytes.Append( 0 );
+	Check( strstr( reinterpret_cast<const char *>( videoFile.bytes.Ptr( ) ),
+				   "blend add\nvideoMap loop \"video/q3convert/material/screen.roq\"\n" ) != NULL,
+		   "native material lost the additive looping video stage" );
+	materialFile_t wrongVideo;
+	Check( !WriteMaterial( source, plan, "textures/test/video", images, 1, wrongVideo, settings, diagnostic ) &&
+			   wrongVideo.bytes.Num( ) == 0,
+		   "video stage accepted a static image dependency" );
+	Check( PlanMaterial( source, 1, settings, plan, diagnostic ) && plan.stages[ 0 ].video &&
+			   strcmp( plan.stages[ 0 ].FrameImage( 0 ), "video/screen.roq" ) == 0,
+		   "explicit RoQ suffix was not retained" );
+	for ( int i = 2; i < 8; ++i ) {
+		Check( !PlanMaterial( source, i, settings, plan, diagnostic ) && !plan.valid,
+			   "unsupported video dependency or stage combination accepted" );
+	}
 	const unsigned char animations[] =
 		"textures/once {\n{oneShotAnimMap 2 a.tga b.tga a.tga\nblendFunc add}\n}\n"
 		"textures/loop {\n{animMap 2 a.tga b.tga a.tga}\n}\n"
@@ -412,7 +452,10 @@ int MaterialFixtures( ) {
 		"textures/missing {\n{oneShotAnimMap 1}\n}\n"
 		"textures/conflict {\n{map a.tga\nanimMap 1 a.tga b.tga}\n}\n"
 		"textures/helper {\n{animMap 1 $lightmap a.tga}\n}\n"
-		"textures/environment {\n{map a.tga}\n{animMap 1 b.tga c.tga\nblendFunc add\ntcGen environment}\n}\n";
+		"textures/environment {\n{map a.tga}\n{animMap 1 b.tga c.tga\nblendFunc add\ntcGen environment}\n}\n"
+		"textures/replace {\n{map $lightmap}\n{map base.tga\nblendFunc filter}\n"
+		"{animMap 1 a.tga b.tga c.tga d.tga e.tga\nblendFunc GL_ONE GL_ZERO}\n"
+		"{map glow.tga\nblendFunc add}\n}\n";
 	Check( source.Open( animations, sizeof( animations ) ) && PlanMaterial( source, 0, settings, plan, diagnostic ) &&
 			   plan.stages[ 0 ].oneShot && plan.stages[ 0 ].frameCount == 3 && MaterialImageCount( plan ) == 3 &&
 			   strcmp( plan.stages[ 0 ].FrameImage( 1 ), "b.tga" ) == 0 && plan.stages[ 0 ].FrameImage( 3 ) == NULL,
@@ -448,6 +491,11 @@ int MaterialFixtures( ) {
 		Check( !PlanMaterial( source, i, settings, plan, diagnostic ) && !plan.valid,
 			   "malformed or unsupported animated stage accepted" );
 	}
+	Check( PlanMaterial( source, 8, settings, plan, diagnostic ) && plan.stages.Num( ) == 2 &&
+			   plan.stages[ 0 ].diffuse && plan.stages[ 0 ].frameCount == 5 &&
+			   strcmp( plan.stages[ 0 ].FrameImage( 0 ), "a.tga" ) == 0 && plan.stages[ 1 ].blend == MATERIAL_ADD &&
+			   MaterialImageCount( plan ) == 6,
+		   "opaque replacement animation lost its frames or following glow" );
 	char boundedAnimation[ 8192 ];
 	for ( int count = 32; count <= 33; ++count ) {
 		int length = idStr::snPrintf( boundedAnimation, sizeof( boundedAnimation ), "textures/bounded {\n{animMap 1" );

@@ -147,6 +147,33 @@ static const char *WaveSuffix( materialWave_t::kind_t kind ) {
 	return kind >= materialWave_t::NOISE && kind <= materialWave_t::RANDOM_STEP ? names[ kind ] : NULL;
 }
 
+static bool VideoPath( const char *path, char ( &normalized )[ 512 ], bool sourcePath ) {
+	if ( !archiveView_t::Normalize( path, normalized ) || strlen( normalized ) <= 6 ||
+		 memcmp( normalized, "video/", 6 ) != 0 ) {
+		return false;
+	}
+	const char *name = normalized + 6;
+	const char *leaf = strrchr( name, '/' );
+	if ( sourcePath && leaf != NULL ) {
+		return false;
+	}
+	leaf				  = leaf == NULL ? name : leaf + 1;
+	const char *extension = strrchr( leaf, '.' );
+	if ( extension != NULL ) {
+		return extension != leaf && strcmp( extension, ".roq" ) == 0;
+	}
+	if ( !sourcePath || strlen( leaf ) > 251 ) {
+		return false;
+	}
+	memcpy( normalized + strlen( normalized ), ".roq", sizeof( ".roq" ) );
+	return true;
+}
+
+static bool VideoStageSupported( const materialStage_t &stage, int stageCount ) {
+	return stageCount == 1 && stage.blend == MATERIAL_ADD && stage.frameCount == 1 && !stage.animated &&
+		   !stage.depthWrite && !stage.diffuse && !stage.environment && stage.alphaTest == MATERIAL_ALPHA_NONE;
+}
+
 static bool Stage( const shaderView_t &source, int index, const materialSettings_t &settings, materialStage_t &stage,
 				   materialDiagnostic_t &diagnostic, int &approximations ) {
 	stage							  = materialStage_t( );
@@ -176,6 +203,13 @@ static bool Stage( const shaderView_t &source, int index, const materialSettings
 					return Fail( source, diagnostic, MATERIAL_BAD_SOURCE, key );
 				}
 				memcpy( stage.image, normalized, strlen( normalized ) + 1 );
+			} else if ( source.Equal( key, "videomap" ) ) {
+				char name[ 512 ];
+				if ( cursor >= end || stage.image[ 0 ] != '\0' || !source.CopyToken( cursor++, name, sizeof( name ) ) ||
+					 !VideoPath( name, stage.image, true ) ) {
+					return Fail( source, diagnostic, MATERIAL_BAD_SOURCE, key );
+				}
+				stage.video = true;
 			} else if ( source.Equal( key, "animmap" ) || source.Equal( key, "oneshotanimmap" ) ||
 						source.Equal( key, "clampanimmap" ) ) {
 				if ( stage.image[ 0 ] != '\0' || end - cursor < 2 || !source.Number( cursor++, stage.frameRate ) ||
@@ -513,6 +547,7 @@ void materialPlan_t::Clear( ) {
 	sourceWater			  = false;
 	sourceNoVertexShadows = false;
 	sourceSeeThroughSort  = false;
+	sourcePolygonOffset	  = false;
 	sourceSprite		  = false;
 	sourceWaveDeform	  = false;
 	sourceWaveSpread	  = 0;
@@ -605,6 +640,8 @@ bool PlanMaterial( const shaderView_t &source, int shader, const materialSetting
 			plan.sourceNoVertexShadows = true;
 			++plan.retainedLightingLines;
 			++plan.approximations;
+		} else if ( source.Equal( key, "polygonoffset" ) && directive->tokenCount == 1 ) {
+			plan.sourcePolygonOffset = true;
 		} else if ( source.Equal( key, "sort" ) && directive->tokenCount == 2 &&
 					source.Equal( key + 1, "seethrough" ) ) {
 			plan.sourceSeeThroughSort = true;
@@ -716,6 +753,11 @@ bool PlanMaterial( const shaderView_t &source, int shader, const materialSetting
 			plan.stages.Clear( );
 			return false;
 		}
+		if ( stage.video && !VideoStageSupported( stage, record->stageCount ) ) {
+			plan.stages.Clear( );
+			return Fail( source, diagnostic, MATERIAL_UNSUPPORTED,
+						 source.Directive( source.Stage( i )->firstDirective )->firstToken );
+		}
 		if ( strcmp( stage.image, "$lightmap" ) == 0 ) {
 			opaqueLightmap = opaqueLightmap || stage.blend == MATERIAL_OPAQUE;
 			++plan.excludedLightmapStages;
@@ -741,6 +783,13 @@ bool PlanMaterial( const shaderView_t &source, int shader, const materialSetting
 			++plan.replacedEnvironmentStages;
 			++plan.approximations;
 			continue;
+		}
+		// An unmasked replace animation overwrites the preceding lightmap-filtered base.
+		if ( kept == 1 && opaqueLightmap && !plan.sourceSprite && stage.animated && stage.blend == MATERIAL_OPAQUE &&
+			 stage.alphaTest == MATERIAL_ALPHA_NONE && plan.stages[ 0 ].blend == MATERIAL_FILTER &&
+			 plan.stages[ 0 ].alphaTest == MATERIAL_ALPHA_NONE && !plan.stages[ 0 ].detail && !plan.stages[ 0 ].glow ) {
+			kept = 0;
+			++plan.approximations;
 		}
 		if ( kept == 0 && plan.sourceSprite ) {
 			plan.translucent = stage.blend != MATERIAL_OPAQUE;
@@ -851,7 +900,8 @@ bool WriteMaterial( const shaderView_t &source, const materialPlan_t &plan, cons
 	for ( int i = 0; i < plan.stages.Num( ); ++i ) {
 		const materialStage_t &stage = plan.stages[ i ];
 		if ( !bspView_t::FloatIsFinite( stage.frameRate ) || stage.frameRate < 0 || stage.frameRate > 1000000 ||
-			 ( !stage.animated && ( stage.frameCount != 1 || stage.frameRate != 0 || stage.oneShot ) ) ) {
+			 ( !stage.animated && ( stage.frameCount != 1 || stage.frameRate != 0 || stage.oneShot ) ) ||
+			 ( stage.video && !VideoStageSupported( stage, plan.stages.Num( ) ) ) ) {
 			return Fail( source, diagnostic, MATERIAL_BAD_SOURCE, -1 );
 		}
 		if ( stage.modifierCount < 0 || stage.modifierCount > 4 ) {
@@ -903,7 +953,9 @@ bool WriteMaterial( const shaderView_t &source, const materialPlan_t &plan, cons
 		}
 		for ( int frame = 0; frame < stage.frameCount; ++frame ) {
 			const char *image = resolvedImages[ imageOffset++ ];
-			if ( image == NULL || ( strcmp( image, "_white" ) != 0 && !archiveView_t::Normalize( image, checked ) ) ) {
+			if ( image == NULL ||
+				 ( stage.video ? !VideoPath( image, checked, false )
+							   : strcmp( image, "_white" ) != 0 && !archiveView_t::Normalize( image, checked ) ) ) {
 				return Fail( source, diagnostic, MATERIAL_BAD_SOURCE, -1 );
 			}
 		}
@@ -1017,6 +1069,9 @@ bool WriteMaterial( const shaderView_t &source, const materialPlan_t &plan, cons
 	}
 	if ( plan.sourceSeeThroughSort ) {
 		out.Text( "sort medium\n" );
+	}
+	if ( plan.sourcePolygonOffset ) {
+		out.Text( "polygonOffset 1\n" );
 	}
 	if ( plan.sourceSprite ) {
 		out.Text( "discrete\ndeform sprite\n" );
@@ -1243,7 +1298,7 @@ bool WriteMaterial( const shaderView_t &source, const materialPlan_t &plan, cons
 				}
 				out.Text( "\n" );
 			}
-			out.Text( "map \"" );
+			out.Text( stage.video ? "videoMap loop \"" : "map \"" );
 			out.Text( resolvedImages[ imageOffset++ ] );
 			out.Text( "\"\n}\n" );
 		}
