@@ -27,6 +27,16 @@ Converted guards can play their retail battle, pain, and death cues. An
 isolated guard encounter verified all three, using sound converted from the
 installed game.
 
+Kejim conversion now preserves all 23 authored ceiling turrets, their separate
+lens entities and the three Post placements excluded on Easy. The retail export
+roster passed its source-identity check. Historical combat-point movement and
+the turret firing schedule, movement and alert cues, and destruction splash are
+rebuilt. Isolated native fixtures verified clear-point selection and arrival,
+default turret firing timing and save/load, audio cues, and attacker exclusion
+from destruction splash. Converted guards held their crouch under a low
+ceiling and could fire while following an authored navigation goal. The full
+retail route remains open.
+
 An optional Stun Baton loadout supports both fire inputs, with the retail
 strike damage and reach. Its fixture verified that walls block the strike and
 that it uses no ammo. The Force presentation fixture verified the Lightning
