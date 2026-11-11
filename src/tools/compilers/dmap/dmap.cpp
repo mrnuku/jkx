@@ -33,6 +33,29 @@ If you have questions concerning this license or the applicable additional terms
 
 dmapGlobals_t	dmapGlobals;
 
+// Engine-only collision compiler entry point.
+void CM_CompileMapToSavePath( const idMapFile *mapFile );
+
+static thread_local bool dmapWritesToSavePath = false;
+
+const char *DmapCompilerWriteRoot( const char *defaultRoot ) {
+	return dmapWritesToSavePath ? "fs_savepath" : defaultRoot;
+}
+
+class dmapWriteScope_t {
+public:
+	explicit dmapWriteScope_t( bool savePath ) : previous( dmapWritesToSavePath ) {
+		dmapWritesToSavePath = savePath;
+	}
+
+	~dmapWriteScope_t( ) {
+		dmapWritesToSavePath = previous;
+	}
+
+private:
+	bool previous;
+};
+
 /*
 ============
 ProcessModel
@@ -147,13 +170,14 @@ DmapHelp
 */
 void DmapHelp( void ) {
 	common->Printf(
-		
-	"Usage: dmap [options] mapfile\n"
-	"Options:\n"
-	"noCurves          = don't process curves\n"
-	"noCM              = don't create collision map\n"
-	"noAAS             = don't create AAS files\n"
-	
+
+		"Usage: dmap [options] mapfile\n"
+		"Options:\n"
+		"noCurves          = don't process curves\n"
+		"noCM              = don't create collision map\n"
+		"noAAS             = don't create AAS files\n"
+		"savePath          = write text compiler output only under fs_savepath (full maps only)\n"
+
 	);
 }
 
@@ -202,6 +226,7 @@ void Dmap( const idCmdArgs &args ) {
 	bool		leaked = false;
 	bool		noCM = false;
 	bool		noAAS = false;
+	bool		savePath = false;
 
 	ResetDmapGlobals();
 
@@ -279,6 +304,8 @@ void Dmap( const idCmdArgs &args ) {
 		} else if ( !idStr::Icmp( s, "noCM" ) ) {
 			noCM = true;
 			common->Printf( "noCM = true\n" );
+		} else if ( !idStr::Icmp( s, "savePath" ) ) {
+			savePath = true;
 		} else if ( !idStr::Icmp( s, "noAAS" ) ) {
 			noAAS = true;
 			common->Printf( "noAAS = true\n" );
@@ -295,10 +322,23 @@ void Dmap( const idCmdArgs &args ) {
 		common->Error( "usage: dmap [options] mapfile" );
 	}
 
+	if ( savePath && ( i != args.Argc( ) - 1 || cvarSystem->GetCVarBool( "com_BinaryWrite" ) ) ) {
+		common->Warning( "dmap savePath requires one map and text compiler output (com_BinaryWrite 0)" );
+		return;
+	}
+	const dmapWriteScope_t outputScope( savePath );
+
 	passedName = args.Argv(i);		// may have an extension
 	passedName.BackSlashesToSlashes();
 	if ( passedName.Icmpn( "maps/", 4 ) != 0 ) {
 		passedName = "maps/" + passedName;
+	}
+	if ( savePath && passedName.Right( 4 ).Icmp( ".reg" ) == 0 ) {
+		common->Warning( "dmap savePath requires a full map" );
+		return;
+	}
+	if ( savePath ) {
+		common->Printf( "dmap output root: fs_savepath\n" );
 	}
 
 	idStr stripped = passedName;
@@ -310,7 +350,14 @@ void Dmap( const idCmdArgs &args ) {
 	if ( passedName.Right( 4 ) != ".reg" ) {
 		idStr regionPath = dmapGlobals.mapFileBase;
 		regionPath += ".reg";
-		fileSystem->RemoveFile( regionPath );
+		if ( savePath ) {
+			if ( !fileSystem->RemoveFileChecked( regionPath, "fs_savepath" ) ) {
+				common->Warning( "dmap savePath could not remove '%s' from the output profile", regionPath.c_str( ) );
+				return;
+			}
+		} else {
+			fileSystem->RemoveFile( regionPath );
+		}
 	} else {
 		region = true;
 	}
@@ -321,7 +368,14 @@ void Dmap( const idCmdArgs &args ) {
 	// delete any old line leak files
 	idStr leakPath = dmapGlobals.mapFileBase;
 	leakPath += ".lin";
-	fileSystem->RemoveFile( leakPath );
+	if ( savePath ) {
+		if ( !fileSystem->RemoveFileChecked( leakPath, "fs_savepath" ) ) {
+			common->Warning( "dmap savePath could not remove '%s' from the output profile", leakPath.c_str( ) );
+			return;
+		}
+	} else {
+		fileSystem->RemoveFile( leakPath );
+	}
 
 
 	//
@@ -360,7 +414,11 @@ void Dmap( const idCmdArgs &args ) {
 
 			// A dmap compile must refresh collision data even when this map's
 			// previous .cm has already been cached by the running engine.
-			collisionModelManager->LoadMap( dmapGlobals.dmapFile, true );
+			if ( savePath ) {
+				CM_CompileMapToSavePath( dmapGlobals.dmapFile );
+			} else {
+				collisionModelManager->LoadMap( dmapGlobals.dmapFile, true );
+			}
 			collisionModelManager->FreeMap(NULL);
 
 			end = Sys_Milliseconds();

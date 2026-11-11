@@ -359,6 +359,7 @@ public:
 	void			Shutdown( void );
 	// load collision models from a map file
 	void			LoadMap( const idMapFile *mapFile, bool forceCreateMap);
+	void LoadMap( const idMapFile *mapFile, bool forceCreateMap, bool savePath );
 	// frees all the collision models
 	void			FreeMap(const char* mapName);
 
@@ -506,8 +507,8 @@ private:			// CollisionMap_load.cpp
 	void			FindContainedEdges( idCollisionModelLocal *model, cm_polygon_t *p );
 					// loading of proc BSP tree
 	void			ParseProcNodes( Lexer *src );
-	bool			LoadProcBSP( const char *name, unsigned int mapFileCRC );
-					// removal of contained polygons
+	bool LoadProcBSP( const char *name, unsigned int mapFileCRC, bool savePath );
+	// removal of contained polygons
 	int				R_ChoppedAwayByProcBSP( int nodeNum, idFixedWinding *w, const idVec3 &normal, const idVec3 &origin, const float radius );
 	int				ChoppedAwayByProcBSP( const idFixedWinding &w, const idPlane &plane, int contents );
 	void			ChopWindingListWithBrush( cm_windingList_t *list, cm_brush_t *b );
@@ -557,7 +558,7 @@ private:			// CollisionMap_load.cpp
 	void			RemapEdges( cm_node_t *node, int *edgeRemap );
 	void			OptimizeArrays( idCollisionModelLocal *model );
 	void			FinishModel( idCollisionModelLocal *model, bool mergePrimitives );
-	void			BuildModels( const idMapFile *mapFile, bool forceCreateMap);
+	void BuildModels( const idMapFile *mapFile, bool forceCreateMap, bool savePath );
 	bool			IsRenderModelName( const char *modelName ) const;
 	const char *	GetFullModelName( const char *mapName, const char *modelName, idStr &fullName ) const;
 	const char *	GetModelLoadFileName( const char *mapName, const char *modelName, idStr &fileName ) const;
@@ -576,8 +577,9 @@ private:			// CollisionMap_files.cpp
 	int				CountBrushMemory( cm_node_t *node ) const;
 	void			WriteBrushes( idFile *fp, cm_node_t *node );
 	void			WriteCollisionModel( idFile *fp, idCollisionModelLocal *model );
-	void			WriteCollisionModelsToFile( const char *filename, int firstModel, int lastModel, unsigned int mapFileCRC );
-					// loading
+	void WriteCollisionModelsToFile( const char *filename, int firstModel, int lastModel, unsigned int mapFileCRC,
+									 bool savePath = false );
+	// loading
 	cm_node_t *		ParseNodes( Lexer *src, idCollisionModelLocal *model, cm_node_t *parent );
 	void			ParseVertices( Lexer *src, idCollisionModelLocal *model );
 	void			ParseEdges( Lexer *src, idCollisionModelLocal *model );

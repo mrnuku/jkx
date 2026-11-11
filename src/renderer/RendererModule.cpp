@@ -237,6 +237,7 @@ static const renderModuleServices_t rm_services = {
 	RM_Services_GetLightGridLoadPolicy,
 	RM_Services_PublishLightGridLoadReceipt,
 	RM_Services_RendererDeviceEvent,
+	Sys_GenerateEvents,
 };
 
 /*
@@ -1771,6 +1772,10 @@ bool RendererModule_RunSelfTest( void ) {
 		}
 		if ( testImport.services == NULL || testImport.services->ResetRenderApiAfterDeviceFailure == NULL ) {
 			common->Warning( "rendererModuleSelfTest: v12 device-failure reset service not bound" );
+			numFailures++;
+		}
+		if ( testImport.services == NULL || testImport.services->GenerateEvents == NULL ) {
+			common->Warning( "rendererModuleSelfTest: v25 event pump service not bound" );
 			numFailures++;
 		}
 		if ( testImport.sys == NULL || testImport.common == NULL || testImport.cvarSystem == NULL

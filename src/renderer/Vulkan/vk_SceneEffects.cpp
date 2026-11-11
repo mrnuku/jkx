@@ -604,8 +604,8 @@ bool VK_LightGrid_PrepareModern( const viewDef_t *view, const drawSurf_t *surf,
 				|| images[i]->GetOpts().width <= 0 || images[i]->GetOpts().height <= 0 ) { return false; }
 		images[i]->SetSamplerState( TF_LINEAR, TR_CLAMP );
 	}
-	const int64_t cellsX = int64_t( grid->lightGridBounds[0] ) * grid->lightGridBounds[2];
-	const int64_t cellsY = grid->lightGridBounds[1];
+	const int64_t cellsX = int64_t( grid->AtlasColumns( ) );
+	const int64_t cellsY = grid->AtlasRows( );
 	if ( grid->lightGridBounds[0] <= 0 || grid->lightGridBounds[2] <= 0 || cellsY <= 0
 			|| grid->imageSingleProbeSize <= grid->imageBorderSize || grid->imageBorderSize < 0
 			|| cellsX > images[0]->GetOpts().width
@@ -632,6 +632,7 @@ bool VK_LightGrid_PrepareModern( const viewDef_t *view, const drawSurf_t *surf,
 	params[4][2] = idMath::ClampFloat( 0.0f, 1.0f, r_lightGridVisibilityFloor.GetFloat() );
 	params[4][3] = 2.0f;
 	params[5][0] = grid->relocationMaxDistance > 0.0f ? grid->relocationMaxDistance : 48.0f;
+	params[ 5 ][ 1 ] = static_cast<float>( grid->atlasLayout );
 	params[6][3] = idMath::ClampFloat( 0.0f, 16.0f, r_lightGridMaxContribution.GetFloat() );
 	return true;
 }
@@ -788,8 +789,8 @@ static bool VK_LightGrid_DrawSurface( vkLightGridPassState_t &pass, const drawSu
 		}
 	}
 	idImage *probeImage = lightGrid.probeImage;
-	const int probeImageWidth = Max( lightGrid.lightGridBounds[ 0 ] * lightGrid.lightGridBounds[ 2 ], 1 );
-	const int probeImageHeight = Max( lightGrid.lightGridBounds[ 1 ], 1 );
+	const int probeImageWidth  = lightGrid.AtlasColumns( );
+	const int probeImageHeight = lightGrid.AtlasRows( );
 	if ( probeImage != NULL ) {
 		VK_LightGrid_LoadImage( probeImage );
 		if ( probeImage->IsDefaulted() || probeImage->GetOpts().width != probeImageWidth
@@ -814,7 +815,7 @@ static bool VK_LightGrid_DrawSurface( vkLightGridPassState_t &pass, const drawSu
 	}
 	block.gridOrigin[ 3 ] = (float)pass.debugMode;
 	block.gridSize[ 3 ] = lightGrid.relocationMaxDistance > 0.0f ? lightGrid.relocationMaxDistance : 48.0f;
-	block.gridBounds[ 3 ] = probeImage != NULL ? 1.0f : 0.0f;
+	block.gridBounds[ 3 ]	  = ( probeImage != NULL ? 1.0f : 0.0f ) + 2.0f * lightGrid.atlasLayout;
 	block.atlasInfo[ 0 ] = 1.0f / (float)atlasWidth;
 	block.atlasInfo[ 1 ] = 1.0f / (float)atlasHeight;
 	block.atlasInfo[ 2 ] = (float)lightGrid.imageSingleProbeSize;

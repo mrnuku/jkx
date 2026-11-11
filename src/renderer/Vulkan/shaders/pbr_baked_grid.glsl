@@ -14,14 +14,19 @@ vec2 ModernBakedOct(vec3 direction) {
     vec2 signs = vec2(n.x >= 0.0 ? 1.0 : -1.0, n.y >= 0.0 ? 1.0 : -1.0);
     return ((n.z < 0.0 ? (1.0 - abs(n.yx)) * signs : n.xy) + 1.0) * 0.5;
 }
+vec2 ModernBakedTile(vec3 cell) {
+    if (uBakedGrid[5].y < 0.5) return vec2(cell.x + cell.z * uBakedGrid[2].x, cell.y);
+    float index = cell.x + uBakedGrid[2].x * (cell.y + uBakedGrid[2].y * cell.z);
+    float columns = 1.0 / (uBakedGrid[3].x * uBakedGrid[3].z);
+    return vec2(mod(index, columns), floor(index / columns));
+}
 vec2 ModernBakedAtlasUV(vec3 cell, vec2 oct) {
-    float index = cell.x + cell.z * uBakedGrid[2].x;
-    vec2 origin = vec2(index, cell.y) * uBakedGrid[3].z;
+    vec2 origin = ModernBakedTile(cell) * uBakedGrid[3].z;
     return (origin + uBakedGrid[3].w * 0.5 + oct * (uBakedGrid[3].z - uBakedGrid[3].w)) * uBakedGrid[3].xy;
 }
 float ModernBakedVisibility(vec3 cell, vec3 worldPosition, vec3 normal) {
-    vec2 cells = vec2(uBakedGrid[2].x * uBakedGrid[2].z, uBakedGrid[2].y);
-    vec2 relocationUV = (vec2(cell.x + cell.z * uBakedGrid[2].x, cell.y) + 0.5) / cells;
+    vec2 cells = 1.0 / (uBakedGrid[3].xy * uBakedGrid[3].z);
+    vec2 relocationUV = (ModernBakedTile(cell) + 0.5) / cells;
     vec3 relocation = (texture(uBakedRelocation, relocationUV).rgb * 255.0 - 128.0) * (uBakedGrid[5].x / 127.0);
     vec3 offset = worldPosition - (uBakedGrid[0].xyz + cell * uBakedGrid[1].xyz + relocation);
     float distance = length(offset);
