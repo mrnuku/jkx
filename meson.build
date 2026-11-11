@@ -2317,6 +2317,8 @@ endif
 
 if build_engine
   client_deps += openq4_retained_dep
+  minimp3_dep = subproject('minimp3').get_variable('minimp3_dep')
+  client_deps += minimp3_dep
   # RetainedHud parses the coverage catalog directly, including on platforms
   # where the optional OpenXR loader does not supply JsonCpp transitively.
   client_deps += jsoncpp_project.get_variable('jsoncpp_dep')
@@ -2988,6 +2990,7 @@ if build_engine
   endif
 
   dedicated_cpp_args = dedicated_engine_cpp_args + ['-DID_DEDICATED']
+  dedicated_deps += minimp3_dep
   dedicated_c_args = dedicated_engine_c_args + ['-DID_DEDICATED']
   if windows_gl_free_ded
     # GLAPI=extern strips the dllimport decoration from GLEW's GL 1.1
