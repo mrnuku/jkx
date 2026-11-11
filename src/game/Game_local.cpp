@@ -2,6 +2,7 @@
 
 
 #include "Game_local.h"
+#include "../framework/BuildVersion.h"
 
 // RAVEN BEGIN
 #include "../bse/BSEInterface.h"
