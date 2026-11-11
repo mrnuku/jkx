@@ -3,6 +3,7 @@
 
 #include "src/renderer/RendererContracts.h"
 #include "src/renderer/LightGridLayout.h"
+#include "src/renderer/LightGridBakeFilter.h"
 
 #include <cmath>
 #include <cstdio>
@@ -544,7 +545,21 @@ static void ExerciseLightGridLayout( ) {
 		   "full linear atlas exceeded its texture budget" );
 }
 
+static void ExerciseLightGridBakeAdmission( ) {
+	int					world, otherWorld;
+	const unsigned char excluded[] = { 0, 1 };
+	Check( !LightGridBakeExcludesHandle( nullptr, &world, 1, excluded, 2 ) &&
+			   !LightGridBakeExcludesHandle( &world, &otherWorld, 1, excluded, 2 ),
+		   "bake flags affected a view outside the capture world" );
+	Check( !LightGridBakeExcludesHandle( &world, &world, 0, excluded, 2 ) &&
+			   LightGridBakeExcludesHandle( &world, &world, 1, excluded, 2 ) &&
+			   LightGridBakeExcludesHandle( &world, &world, 2, excluded, 2 ) &&
+			   LightGridBakeExcludesHandle( &world, &world, -1, excluded, 2 ),
+		   "capture did not distinguish static, transient and new definitions" );
+}
+
 int main() {
+	ExerciseLightGridBakeAdmission( );
 	ExerciseLightGridLayout( );
 	Check( RendererContracts_RunSelfTest(),
 		"shared runtime self-test must pass without a graphics device" );
