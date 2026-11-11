@@ -356,7 +356,6 @@ bool IsKejimPostExit( const entityView_t &entities ) {
 	} expected[] = { { 278, "classname", "target_level_change" },
 					 { 278, "targetname", "to_kejim_base" },
 					 { 278, "mapname", "kejim_base" },
-					 { 278, "origin", "5344 571 -636" },
 					 { 279, "classname", "trigger_once" },
 					 { 279, "target", "to_kejim_base" },
 					 { 279, "model", "*118" },
@@ -372,6 +371,8 @@ bool IsKejimPostExit( const entityView_t &entities ) {
 			return false;
 		}
 	}
-	return true;
+	float origin[ 3 ];
+	bool  hasOrigin;
+	return entities.Vector( 278, "origin", origin, hasOrigin ) && hasOrigin;
 }
 } // namespace q3converter
