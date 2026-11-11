@@ -584,17 +584,15 @@ void RB_BindVariableStageImage( const textureStage_t *texture, const float *shad
 				&& cinImage->GetStorageGeneration() == rb_lastCinematicStorageGeneration
 				&& cinImage->GetOpts().textureType == TT_2D
 				&& cin.imageHeight != cin.imageWidth * 6;
-			if ( sameFrameResident ) {
-				// identical pixels already resident: rebind exactly the way
-				// UploadScratch's SubImageUpload would have (direct access with
-				// tmu-tracker update, no Bind() texture-type enable dance)
-				R_BindTextureForDirectAccess( GL_TEXTURE_2D, cinImage->GetDeviceHandle() );
-			} else {
-				globalImages->cinematicImage->UploadScratch( cin.image, cin.imageWidth, cin.imageHeight );
+			if ( !sameFrameResident ) {
+				cinImage->UploadScratch( cin.image, cin.imageWidth, cin.imageHeight );
 				rb_lastCinematic = texture->cinematic;
 				rb_lastCinematicSerial = cin.frameSerial;
 				rb_lastCinematicStorageGeneration = cinImage->GetStorageGeneration();
 			}
+			// Fullscreen and world cinematics can draw after a pass disabled
+			// fixed-function texturing. Bind restores that state on every draw.
+			cinImage->Bind();
 		} else {
 			globalImages->blackImage->Bind();
 		}

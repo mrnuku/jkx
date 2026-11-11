@@ -9614,6 +9614,7 @@ struct skeletalAttachment_t {
 	idStr		joint;
 	idVec3		offset;
 	idAngles	angles;
+	bool		useGhoul2TagAxes = false;
 };
 
 static bool ReadSkeletalAttachment( const glmView_t &mesh, const glaView_t &skeleton,
@@ -9634,13 +9635,15 @@ static bool ReadSkeletalAttachment( const glmView_t &mesh, const glaView_t &skel
 		idVec3 first;
 		idVec3 second;
 		idVec3 third;
+		// Ghoul2 links the weapon root to the full triangle basis. Existing
+		// attachments can retain their authored half-turn about the tag Y axis.
+		const float sideAndUpSign = attachment.useGhoul2TagAxes ? 1.0f : -1.0f;
 		for ( int j = 0; j < 3; ++j ) {
 			attachment.offset[ j ] = float( tag.origin[ j ] );
-			// Raven attachment columns are (-tag X, tag Y, -tag Z).
-			// The converted child has a +90 degree Z rotation, so apply its inverse here.
+			// Undo the converted child's +90 degree Z rotation.
 			first[ j ]	= -float( tag.axis[ 1 ][ j ] );
-			second[ j ] = -float( tag.axis[ 0 ][ j ] );
-			third[ j ]	= -float( tag.axis[ 2 ][ j ] );
+			second[ j ] = sideAndUpSign * float( tag.axis[ 0 ][ j ] );
+			third[ j ]	= sideAndUpSign * float( tag.axis[ 2 ][ j ] );
 		}
 		attachment.joint  = bone.name;
 		attachment.angles = idMat3( first, second, third ).ToAngles( );
@@ -10438,7 +10441,9 @@ static void ExportJK2JanLift( const char *base ) {
 	idList<idStr> owned;
 	ExportSkeletal( base, "models/players/jan/model.glm", "models/players/_humanoid/_humanoid.gla",
 					"jkx_jan_both_headnod", NULL, "BOTH_HEADNOD", NULL, 0.0f, false, &owned );
+	// The split-channel model needs the same center-to-feet offset as base Jan.
 	idStr definition = "model jkx_jan_lift_model\n{\nmesh models/q3convert/jkx_jan.md5mesh\n"
+					   "offset ( 0 0 24 )\n"
 					   "anim idle models/q3convert/jkx_jan_idle.md5anim\n"
 					   "anim crouch_idle models/q3convert/jkx_jan_crouch_idle.md5anim\n"
 					   "anim crouch_walk models/q3convert/jkx_jan_crouch_walk.md5anim\n"
@@ -11722,10 +11727,10 @@ static void ExportJK2DefaultImperial( const char *base ) {
 	const char			*mesh	  = "models/players/imperial/model.glm";
 	const char			*skeleton = "models/players/_humanoid/_humanoid.gla";
 	idList<idStr>		 owned;
-	skeletalAttachment_t hand = { "*r_hand", idStr( ), vec3_origin, ang_zero };
+	skeletalAttachment_t hand = { "*r_hand", idStr( ), vec3_origin, ang_zero, true };
 	ExportSkeletal( base, mesh, skeleton, "jkx_default_imperial_attack", NULL, "BOTH_ATTACK2", NULL, 0.0f, false,
 					&owned, &hand );
-	idVec3 muzzle  = vec3_origin;
+	idVec3 pistolMuzzle = vec3_origin;
 	bool success = owned.Num( ) != 0 && hand.joint.Length( ) != 0;
 	if ( success ) {
 		const int count = owned.Num( );
@@ -11736,7 +11741,14 @@ static void ExportJK2DefaultImperial( const char *base ) {
 	if ( success ) {
 		const int count = owned.Num( );
 		ExportSkeletal( base, "models/weapons2/briar_pistol/briar_pistol_w.glm", "*default", "jkx_bryar_world", NULL,
-						NULL, "-", 0.0f, false, &owned, NULL, NULL, NULL, 1, false, &muzzle );
+						NULL, "-", 0.0f, false, &owned );
+		success = owned.Num( ) > count;
+	}
+	if ( success ) {
+		// Raven equips NPC_Imperial with WP_BLASTER_PISTOL, which uses a separate world model.
+		const int count = owned.Num( );
+		ExportSkeletal( base, "models/weapons2/imp_pistol/pistol_w.glm", "*default", "jkx_imperial_pistol_world",
+						NULL, NULL, "-", 0.0f, false, &owned, NULL, NULL, NULL, 1, false, &pistolMuzzle );
 		success = owned.Num( ) > count;
 	}
 	if ( success ) {
@@ -11781,16 +11793,19 @@ static void ExportJK2DefaultImperial( const char *base ) {
 			"\"action_rangedAttack\" \"1\"\n\"action_rangedAttack_anim\" \"ranged_attack\"\n"
 			"\"action_rangedAttack_rate\" \"0.4\"\n\"action_rangedAttack_overrideLegs\" \"0\"\n"
 			"\"def_attack_bryar\" \"jkx_bryar_imperial_projectile\"\n\"attack_bryar_accuracy\" \"0.75\"\n"
-			"\"painThreshold\" \"1\"\n\"def_attach_bryar\" \"jkx_bryar_held\"\n"
+			"\"painThreshold\" \"1\"\n\"def_attach_bryar\" \"jkx_imperial_pistol_held\"\n"
 			"\"jkx_death_anim\" \"death\"\n\"removeDelay\" \"-1\"\n}\n"
 			"model jkx_bryar_world_model\n{\nmesh models/q3convert/jkx_bryar_world.md5mesh\n}\n"
-			"entityDef jkx_bryar_held\n{\n\"spawnclass\" \"idAnimatedEntity\"\n\"model\" \"jkx_bryar_world_model\"\n"
+			"model jkx_imperial_pistol_world_model\n{\nmesh models/q3convert/jkx_imperial_pistol_world.md5mesh\n}\n"
+			"entityDef jkx_imperial_pistol_held\n{\n\"spawnclass\" \"idAnimatedEntity\"\n"
+			"\"model\" \"jkx_imperial_pistol_world_model\"\n"
 			"\"noclipmodel\" \"1\"\n\"remove\" \"1\"\n\"jkx_weapon_attachment\" \"1\"\n";
 		definition += va( "\"joint\" \"%s\"\n\"joint_local_offset\" \"%.9g %.9g %.9g\"\n\"angles\" \"%.9g %.9g %.9g\"\n"
 						  "\"jkx_muzzle_attack\" \"bryar\"\n\"jkx_muzzle_offset\" \"%.9g %.9g %.9g\"\n}\n",
 						  hand.joint.c_str( ), double( hand.offset.x ), double( hand.offset.y ),
 						  double( hand.offset.z ), double( hand.angles.pitch ), double( hand.angles.yaw ),
-						  double( hand.angles.roll ), double( muzzle.x ), double( muzzle.y ), double( muzzle.z ) );
+						  double( hand.angles.roll ), double( pistolMuzzle.x ), double( pistolMuzzle.y ),
+						  double( pistolMuzzle.z ) );
 		definition +=
 			"entityDef jkx_bryar_imperial_projectile\n{\n\"inherit\" \"projectile_blaster\"\n"
 			"\"def_damage\" \"jkx_damage_bryar_imperial\"\n\"velocity\" \"1800 0 0\"\n\"fuse\" \"10\"\n\"snd_fly\" "
