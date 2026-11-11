@@ -7120,10 +7120,9 @@ static void TestGlmView( const glaView_t &skeleton, const glaView_t &rotatedSkel
 	Check( strstr( text, "numJoints 2\nnumMeshes 1" ) != NULL && strstr( text, "\"root\" 0" ) != NULL &&
 			   strstr( text, "tri 0 0 1 2" ) != NULL && strstr( text, "weight 0 1 1 ( 3 0 0 )" ) != NULL,
 		   "MD5 mesh lost the native joint order, weight offset or winding" );
-	const char				 skinText[] = "// authored skin\r\n BODY , models/body_red.tga // variant\r\n";
 	idList<ravenSkinEntry_t> skin;
-	Check( ReadRavenSkin( reinterpret_cast<const unsigned char *>( skinText ), sizeof( skinText ) - 1, skin ) &&
-			   RavenSurfaceShader( mesh, skin ) != NULL &&
+	skin.Append( { "BODY", "models/body_red.tga" } );
+	Check( RavenSurfaceShader( mesh, skin ) != NULL &&
 			   strcmp( RavenSurfaceShader( mesh, skin ), "models/body_red.tga" ) == 0,
 		   "Raven skin override lost case-insensitive surface binding" );
 	const char *bound[] = { "textures/q3convert/body_red/material" };
@@ -7132,10 +7131,8 @@ static void TestGlmView( const glaView_t &skeleton, const glaView_t &rotatedSkel
 	skinned.bytes.Append( 0 );
 	Check( strstr( reinterpret_cast<const char *>( skinned.bytes.Ptr( ) ), bound[ 0 ] ) != NULL,
 		   "MD5 did not reference the generated native material" );
-	const char hidden[] = "body,models/body_red.tga\nbody,*off\n";
-	Check( ReadRavenSkin( reinterpret_cast<const unsigned char *>( hidden ), sizeof( hidden ) - 1, skin ) &&
-			   RavenSurfaceShader( mesh, skin ) == NULL,
-		   "Raven skin *off did not hide the surface" );
+	skin.Append( { "body", "*off" } );
+	Check( RavenSurfaceShader( mesh, skin ) == NULL, "Raven skin *off did not hide the surface" );
 	testFile_t anim;
 	Check( WriteMd5Anim( anim, view, skeleton, 0, 1, 20 ), "valid GLA frame failed MD5 animation export" );
 	anim.bytes.Append( 0 );
@@ -7209,22 +7206,6 @@ static void TestGlmView( const glaView_t &skeleton, const glaView_t &rotatedSkel
 	noWork.maximumReferences = 0;
 	Check( !rigidSkeleton.OpenDefault( noWork ) && rigidSkeleton.BoneCount( ) == 0,
 		   "rejected built-in GLA exposed stale skeleton state" );
-}
-
-static void TestRavenClip( ) {
-	const char			 config[] = "// animation ranges\r\n IDLE 2 8 -1 20\r\nRUN 10 12 4 -40 // reverse\n";
-	const unsigned char *data	  = reinterpret_cast<const unsigned char *>( config );
-	ravenClip_t			 clip;
-	Check( ReadRavenClip( data, sizeof( config ) - 1, "run", 22, clip ) && clip.first == 10 && clip.count == 12 &&
-			   clip.loopFrames == 4 && clip.frameRate == -40,
-		   "authored clip lost range, loop or reverse rate" );
-	Check( !ReadRavenClip( data, sizeof( config ) - 1, "RUN", 21, clip ) &&
-			   !ReadRavenClip( data, sizeof( config ) - 1, "missing", 22, clip ),
-		   "out-of-bank or absent clip was accepted" );
-	const char duplicate[] = "RUN 0 1 -1 10\nrun 1 1 -1 10";
-	Check( !ReadRavenClip( reinterpret_cast<const unsigned char *>( duplicate ), sizeof( duplicate ) - 1, "run", 22,
-						   clip ),
-		   "duplicate animation name was accepted" );
 }
 
 static void TestGlaView( ) {
@@ -7496,7 +7477,6 @@ int main( int argc, char **argv ) {
 	if ( argc == 3 && strcmp( argv[ 1 ], "--lights" ) == 0 ) {
 		return InspectFile( argv[ 2 ], false, false, true );
 	}
-	TestRavenClip( );
 	TestGlaView( );
 	TestIcarusTimedCameraPan( );
 	TestIcarusCrystalProperties( );

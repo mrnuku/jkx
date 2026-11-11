@@ -38,6 +38,25 @@ earliest observed blocker for each map. Fixing that blocker can reveal
 another one in a later stage. Raw logs, archives, generated maps and images
 stay outside Git.
 
+## Reusable Kejim assets
+
+The campaign driver reuses a fingerprinted foundation bundle under
+`.tmp/jkx/campaign-asset-cache/`. Matching profiles hardlink those assets
+on the same volume. The cache key covers the converter executable, retail
+archive identities, staged definitions and the asset export recipe. A
+game-module-only update keeps the asset key. Maps, scripts, compiled
+collision and grids have their own output receipts.
+
+The first compile of a fitted scene uses shared fallback images for the
+provisional projectors. The final fit emits the attenuation ramps used
+by the baked map. The staging target checks the JKX module and its runtime
+data together and updates changed or missing files.
+
+Raven skins, animation configuration and door soundsets use `idLexer`.
+Door soundsets are indexed once per conversion. Binary readers share
+unaligned little-endian reads while retaining their format bounds checks.
+The shader and BSP entity tokenizers retain their raw byte-span contracts.
+
 ## Campaign scope
 
 The original source comparison uses the Jedi Outcast release mirror at

@@ -2,6 +2,8 @@
 #ifndef __Q3_CONVERTER_ROFF_H__
 #define __Q3_CONVERTER_ROFF_H__
 
+#include "../../idlib/Endian.h"
+
 namespace q3converter {
 static const int ROFF_FRAME_LIMIT = 160;
 
@@ -46,19 +48,14 @@ struct roffClip_t {
 	float samples[ ROFF_FRAME_LIMIT ][ 6 ];
 };
 
-inline uint32_t RoffWord( const unsigned char *data ) {
-	return uint32_t( data[ 0 ] ) | ( uint32_t( data[ 1 ] ) << 8 ) | ( uint32_t( data[ 2 ] ) << 16 ) |
-		   ( uint32_t( data[ 3 ] ) << 24 );
-}
-
 inline bool ReadRoffClip( const unsigned char *data, int size, roffClip_t &out ) {
-	if ( data == NULL || size < 20 || memcmp( data, "ROFF", 4 ) != 0 || RoffWord( data + 4 ) != 2 ) {
+	if ( data == NULL || size < 20 || memcmp( data, "ROFF", 4 ) != 0 || ReadLittleUInt32( data + 4 ) != 2 ) {
 		return false;
 	}
-	const uint32_t frames	= RoffWord( data + 8 );
-	const uint32_t interval = RoffWord( data + 12 );
-	if ( frames < 2 || frames > ROFF_FRAME_LIMIT || interval < 50 || interval > 1000 || RoffWord( data + 16 ) != 0 ||
-		 size != 20 + int( frames ) * 32 ) {
+	const uint32_t frames	= ReadLittleUInt32( data + 8 );
+	const uint32_t interval = ReadLittleUInt32( data + 12 );
+	if ( frames < 2 || frames > ROFF_FRAME_LIMIT || interval < 50 || interval > 1000 ||
+		 ReadLittleUInt32( data + 16 ) != 0 || size != 20 + int( frames ) * 32 ) {
 		return false;
 	}
 	roffClip_t clip	  = { };
@@ -66,13 +63,11 @@ inline bool ReadRoffClip( const unsigned char *data, int size, roffClip_t &out )
 	clip.frameCount	  = int( frames );
 	for ( int frame = 0; frame < clip.frameCount; ++frame ) {
 		const unsigned char *record = data + 20 + 32 * frame;
-		if ( RoffWord( record + 24 ) != 0xffffffffu || RoffWord( record + 28 ) != 0 ) {
+		if ( ReadLittleUInt32( record + 24 ) != 0xffffffffu || ReadLittleUInt32( record + 28 ) != 0 ) {
 			return false;
 		}
 		for ( int axis = 0; axis < 6; ++axis ) {
-			const uint32_t bits = RoffWord( record + 4 * axis );
-			float		   delta;
-			memcpy( &delta, &bits, sizeof( delta ) );
+			const float delta = ReadLittleFloat32( record + 4 * axis );
 			if ( !( delta >= -4096.0f && delta <= 4096.0f ) ) {
 				return false;
 			}

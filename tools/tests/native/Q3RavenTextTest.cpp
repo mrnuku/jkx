@@ -1,0 +1,71 @@
+#include "src/idlib/precompiled.h"
+#include "src/tools/q3converter/Q3Skeletal.h"
+
+idCommon	 *common	 = NULL;
+idCVarSystem *cvarSystem = NULL;
+idSys		 *sys		 = NULL;
+
+void TestRavenDoorSoundSets( );
+
+namespace {
+
+using namespace q3converter;
+
+void Check( bool condition, const char *message ) {
+	if ( !condition ) {
+		fprintf( stderr, "%s\n", message );
+		exit( 1 );
+	}
+}
+
+void TestRavenSkin( ) {
+	const char skin[] = "// authored skin\r\n BODY , models/body_red.tga // variant\r\nbody,*off\ncap,[nomaterial]";
+	idList<ravenSkinEntry_t> entries;
+	Check( ReadRavenSkin( reinterpret_cast<const unsigned char *>( skin ), sizeof( skin ) - 1, entries ) &&
+			   entries.Num( ) == 3 && strcmp( entries[ 0 ].surface, "BODY" ) == 0 &&
+			   strcmp( entries[ 0 ].shader, "models/body_red.tga" ) == 0 &&
+			   strcmp( entries[ 1 ].shader, "*off" ) == 0 && strcmp( entries[ 2 ].shader, "[nomaterial]" ) == 0,
+		   "Raven skin lost a path or an authored surface override" );
+	const char malformed[] = "head,models/head\nbody,models/body stray";
+	Check( !ReadRavenSkin( reinterpret_cast<const unsigned char *>( malformed ), sizeof( malformed ) - 1, entries ) &&
+			   entries.Num( ) == 0,
+		   "Malformed skin left a partially populated output" );
+	const char embeddedNull[] = "body,models/body\0red";
+	Check(
+		!ReadRavenSkin( reinterpret_cast<const unsigned char *>( embeddedNull ), sizeof( embeddedNull ) - 1, entries ),
+		"Raven skin accepted an embedded NUL" );
+}
+
+void TestRavenClip( ) {
+	const char			 config[] = "// animation ranges\r\n IDLE 2 +08 -1 20\r\nRUN 10 12 4 -40 // reverse\n";
+	const unsigned char *data	  = reinterpret_cast<const unsigned char *>( config );
+	ravenClip_t			 clip;
+	Check( ReadRavenClip( data, sizeof( config ) - 1, "run", 22, clip ) && clip.first == 10 && clip.count == 12 &&
+			   clip.loopFrames == 4 && clip.frameRate == -40,
+		   "Authored clip lost range, loop or reverse rate" );
+	Check( !ReadRavenClip( data, sizeof( config ) - 1, "RUN", 21, clip ) &&
+			   !ReadRavenClip( data, sizeof( config ) - 1, "missing", 22, clip ) && clip.frameRate == -40,
+		   "Out-of-bank or absent clip was accepted or changed the output" );
+	Check( ReadRavenClip( data, sizeof( config ) - 1, "idle", 22, clip ) && clip.count == 8 && clip.loopFrames == -1,
+		   "Signed decimal clip fields did not preserve decimal interpretation" );
+	const char duplicate[] = "RUN 0 1 -1 10\nrun 1 1 -1 10";
+	Check( !ReadRavenClip( reinterpret_cast<const unsigned char *>( duplicate ), sizeof( duplicate ) - 1, "run", 22,
+						   clip ),
+		   "Duplicate animation name was accepted" );
+	const char split[] = "RUN 0 1 -1\n10";
+	Check( !ReadRavenClip( reinterpret_cast<const unsigned char *>( split ), sizeof( split ) - 1, "RUN", 22, clip ),
+		   "An incomplete animation row borrowed a field from the next row" );
+}
+
+} // namespace
+
+int main( ) {
+	Mem_Init( );
+	idStr::InitMemory( );
+	TestRavenSkin( );
+	TestRavenClip( );
+	TestRavenDoorSoundSets( );
+	idStr::ShutdownMemory( );
+	Mem_Shutdown( );
+	return 0;
+}

@@ -3,6 +3,7 @@
 #include "Q3Roff.h"
 #include "../../framework/GameDirPolicy.h"
 #include "../../framework/JKXMovieTransport.h"
+#include "../../idlib/Endian.h"
 #include <cmath>
 
 namespace q3converter {
@@ -10,8 +11,7 @@ using namespace ravenIcarus;
 
 namespace {
 static uint32_t ReadU32( const unsigned char *bytes ) {
-	return uint32_t( bytes[ 0 ] ) | ( uint32_t( bytes[ 1 ] ) << 8 ) | ( uint32_t( bytes[ 2 ] ) << 16 ) |
-		   ( uint32_t( bytes[ 3 ] ) << 24 );
+	return ReadLittleUInt32( bytes );
 }
 
 // ICARUS stores an identifier used as an operand as an IEEE-754 float.

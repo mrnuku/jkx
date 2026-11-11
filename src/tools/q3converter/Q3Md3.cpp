@@ -1,4 +1,5 @@
 #include "Q3Md3.h"
+#include "../../idlib/Endian.h"
 #include <math.h>
 #include <string.h>
 
@@ -13,14 +14,11 @@ struct md3Span_t {
 };
 
 static uint32_t Md3Unsigned( const unsigned char *p ) {
-	return uint32_t( p[ 0 ] ) | uint32_t( p[ 1 ] ) << 8 | uint32_t( p[ 2 ] ) << 16 | uint32_t( p[ 3 ] ) << 24;
+	return ReadLittleUInt32( p );
 }
 
 static float Md3Float( const unsigned char *p ) {
-	const uint32_t bits = Md3Unsigned( p );
-	float		   value;
-	memcpy( &value, &bits, sizeof( value ) );
-	return value;
+	return ReadLittleFloat32( p );
 }
 
 static bool Md3Spans( const md3Span_t *spans, int count, uint32_t end ) {
@@ -68,7 +66,7 @@ static bool Md3ReadMesh( const unsigned char *surface, const md3Span_t spans[ 4 
 		meshVertex_t		&out = mesh.vertices[ vertex ];
 		out						 = meshVertex_t( );
 		for ( int axis = 0; axis < 3; ++axis ) {
-			const int bits	= int( xyz[ axis * 2 ] ) | int( xyz[ axis * 2 + 1 ] ) << 8;
+			const int bits	= ReadLittleUInt16( xyz + axis * 2 );
 			out.xyz[ axis ] = float( bits >= 32768 ? bits - 65536 : bits ) / 64.0f;
 		}
 		const unsigned int longitude = unsigned( xyz[ 6 ] ) * 4;

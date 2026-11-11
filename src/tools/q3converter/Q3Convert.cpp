@@ -21,6 +21,7 @@
 #include "Q3Material.h"
 #include "Q3Assets.h"
 #include "Q3ShaderLibrary.h"
+#include "Q3DoorSoundSets.h"
 #include "RavenFlags.h"
 #include <minimp3.h>
 #include "../../framework/GameDirPolicy.h"
@@ -1201,56 +1202,20 @@ static bool RunnerText( const entityView_t &entities, int index, const char *key
 	return true;
 }
 
-static bool CollectDoorSounds( const idList<unsigned char> &data, const char *name, mapScriptRunner_t &runner,
+static bool CollectDoorSounds( const doorSoundLibrary_t &library, const char *name, mapScriptRunner_t &runner,
 							   campaignSoundContext_t &sounds ) {
-	bool selected = false;
-	for ( int offset = 0; offset < data.Num( ); ) {
-		const int start = offset;
-		while ( offset < data.Num( ) && data[ offset ] != '\n' ) {
-			++offset;
-		}
-		const int length = offset - start;
-		++offset;
-		if ( length <= 0 || length >= 1024 ) {
-			continue;
-		}
-		char line[ 1024 ];
-		memcpy( line, data.Ptr( ) + start, length );
-		line[ length ] = '\0';
-		char *comment  = strchr( line, ';' );
-		if ( comment != NULL ) {
-			*comment = '\0';
-		}
-		idCmdArgs args;
-		args.TokenizeString( line, true );
-		if ( args.Argc( ) == 0 ) {
-			continue;
-		}
-		if ( idStr::Icmp( args.Argv( 0 ), "bmodelSet" ) == 0 ) {
-			if ( selected ) {
-				return false;
-			}
-			selected = args.Argc( ) == 2 && idStr::Icmp( args.Argv( 1 ), name ) == 0;
-		} else if ( selected && idStr::Icmp( args.Argv( 0 ), "subWaves" ) == 0 ) {
-			if ( args.Argc( ) < 5 ) {
-				return false;
-			}
-			for ( int cue = 0; cue < 3; ++cue ) {
-				const char *sample = args.Argv( cue + 2 );
-				if ( idStr::Icmp( sample, "null" ) == 0 ) {
-					continue;
-				}
-				char	  path[ 512 ];
-				const int pathLength = idStr::snPrintf( path, sizeof( path ), "sound/%s/%s", args.Argv( 1 ), sample );
-				if ( pathLength < 0 || pathLength >= int( sizeof( path ) ) ||
-					 !CollectCampaignSound( path, 0, ICARUS_SOUND_DEFAULT, runner.doorSounds[ cue ], &sounds ) ) {
-					return false;
-				}
-			}
-			return true;
+	const doorSoundSet_t *set = library.Find( name );
+	if ( set == NULL ) {
+		return false;
+	}
+	for ( int cue = 0; cue < DOOR_SOUND_CUE_COUNT; ++cue ) {
+		const idStr &sample = set->samples[ cue ];
+		if ( !sample.IsEmpty( ) &&
+			 !CollectCampaignSound( sample.c_str( ), 0, ICARUS_SOUND_DEFAULT, runner.doorSounds[ cue ], &sounds ) ) {
+			return false;
 		}
 	}
-	return false;
+	return true;
 }
 
 static bool CanonicalIcarusPath( const char *value, idStr &path ) {
@@ -2017,33 +1982,67 @@ static bool CheckFirstWalkwayClosure( const entityView_t &entities, const campai
 	return complete;
 }
 
-static bool FindUniqueSourceTarget( const entityView_t &entities, const char *alias, uint64_t &work, int &match ) {
-	match = -1;
-	for ( int index = 0; index < entities.Count( ); ++index ) {
-		const uint64_t cost = uint64_t( entities.Entity( index )->pairCount ) + 1;
-		if ( cost > work ) {
+class sourceTargetIndex_t {
+public:
+	explicit sourceTargetIndex_t( const entityView_t &source )
+		: entities( source ), targets( DEFAULT_HASH_SIZE, source.Count( ) ) {
+	}
+
+	bool Build( uint64_t &memory, uint64_t &work ) {
+		const uint64_t capacity = sizeof( int ) * ( uint64_t( DEFAULT_HASH_SIZE ) + entities.Count( ) );
+		if ( capacity > memory ) {
 			return false;
 		}
-		work -= cost;
-		const entityString_t *name = entities.Find( index, "targetname" );
-		if ( name != NULL && entities.Equal( *name, alias ) ) {
-			if ( match >= 0 ) {
+		for ( int index = 0; index < entities.Count( ); ++index ) {
+			const uint64_t cost = uint64_t( entities.Entity( index )->pairCount ) + 1;
+			if ( cost > work ) {
 				return false;
 			}
-			match = index;
+			work -= cost;
+			const entityString_t *name = entities.Find( index, "targetname" );
+			char				  alias[ 128 ];
+			if ( name != NULL && name->length < sizeof( alias ) &&
+				 entities.CopyString( *name, alias, sizeof( alias ) ) ) {
+				targets.Add( targets.GenerateKey( alias, false ), index );
+			}
 		}
+		memory -= targets.Allocated( );
+		return true;
 	}
-	return match >= 0;
-}
 
-static bool ReadSourceEffectAim( const entityView_t &entities, int source, uint64_t &work, const float origin[ 3 ],
-								 float targetOrigin[ 3 ], idVec3 &direction ) {
+	bool FindUnique( const char *alias, uint64_t &work, int &match ) const {
+		match = -1;
+		for ( int index = targets.First( targets.GenerateKey( alias, false ) ); index >= 0;
+			  index		= targets.Next( index ) ) {
+			const uint64_t cost = uint64_t( entities.Entity( index )->pairCount ) + 1;
+			if ( cost > work ) {
+				return false;
+			}
+			work -= cost;
+			const entityString_t *name = entities.Find( index, "targetname" );
+			if ( name != NULL && entities.Equal( *name, alias ) ) {
+				if ( match >= 0 ) {
+					return false;
+				}
+				match = index;
+			}
+		}
+		return match >= 0;
+	}
+
+private:
+	const entityView_t &entities;
+	idHashIndex			targets;
+};
+
+static bool ReadSourceEffectAim( const entityView_t &entities, const sourceTargetIndex_t &targets, int source,
+								 uint64_t &work, const float origin[ 3 ], float targetOrigin[ 3 ], idVec3 &direction ) {
 	char targetName[ 128 ];
 	int	 target;
 	bool found;
 	if ( !RunnerText( entities, source, "target", targetName, sizeof( targetName ) ) || targetName[ 0 ] == '\0' ||
-		 !FindUniqueSourceTarget( entities, targetName, work, target ) ||
-		 !entities.Vector( target, "origin", targetOrigin, found ) || !found ) {
+		 !targets.FindUnique( targetName, work, target ) || !entities.Vector( target, "origin", targetOrigin, found ) ||
+		 !found ) {
 		return false;
 	}
 	direction.Set( targetOrigin[ 0 ] - origin[ 0 ], targetOrigin[ 1 ] - origin[ 1 ], targetOrigin[ 2 ] - origin[ 2 ] );
@@ -2125,8 +2124,8 @@ static bool ReadSecurityAimPath( const entityView_t &entities, int source, uint6
 	return false;
 }
 
-static bool ReadSecurityCamera( const entityView_t &entities, int source, int flags, uint64_t &work,
-								mapScriptRunner_t &camera, campaignRunners_t &runners ) {
+static bool ReadSecurityCamera( const entityView_t &entities, const sourceTargetIndex_t &targets, int source, int flags,
+								uint64_t &work, mapScriptRunner_t &camera, campaignRunners_t &runners ) {
 	float wait = 0.5f;
 	bool  found;
 	char  aimAlias[ 128 ];
@@ -2136,14 +2135,14 @@ static bool ReadSecurityCamera( const entityView_t &entities, int source, int fl
 		 !entities.Scalar( source, "angle", camera.securityBaseYaw, found ) ||
 		 !entities.Scalar( source, "wait", wait, found ) || wait < 0 || wait > 60 ||
 		 !RunnerText( entities, source, "target", aimAlias, sizeof( aimAlias ) ) || aimAlias[ 0 ] == '\0' ||
-		 !FindUniqueSourceTarget( entities, aimAlias, work, aim ) ||
+		 !targets.FindUnique( aimAlias, work, aim ) ||
 		 !RunnerText( entities, source, "target2", cycleAlias, sizeof( cycleAlias ) ) ) {
 		return false;
 	}
 	camera.securityNextEntity = -1;
 	if ( cycleAlias[ 0 ] != '\0' ) {
 		if ( idStr::Icmpn( cycleAlias, "sec_cam", 7 ) != 0 ||
-			 !FindUniqueSourceTarget( entities, cycleAlias, work, camera.securityNextEntity ) ) {
+			 !targets.FindUnique( cycleAlias, work, camera.securityNextEntity ) ) {
 			return false;
 		}
 		const entityString_t *type = entities.Find( camera.securityNextEntity, "classname" );
@@ -2354,6 +2353,10 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 		return false;
 	}
 	work -= entities.Diagnostic( ).references;
+	sourceTargetIndex_t sourceTargets( entities );
+	if ( !sourceTargets.Build( available, work ) ) {
+		return false;
+	}
 	const bool			  firstWalkwayPost = IsKejimPostExit( entities );
 	const entityString_t *baseExitClass	   = entities.Find( 232, "classname" );
 	const entityString_t *baseExitAlias	   = entities.Find( 232, "targetname" );
@@ -2363,7 +2366,7 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 							  baseExitAlias != NULL && entities.Equal( *baseExitAlias, "endlevel" ) &&
 							  baseExitMap != NULL && entities.Equal( *baseExitMap, "artus_mine" ) );
 	idList<unsigned char> bytes;
-	idList<unsigned char> doorSounds;
+	doorSoundLibrary_t	  doorSounds;
 	bool				  checkedDoorSounds = false;
 	idFile_Memory		  translated;
 	int					  deferred	 = 0;
@@ -2996,7 +2999,7 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 			}
 			const int before = runners.entries.Num( );
 			if ( callback[ 0 ] != '\0' ||
-				 !ReadSecurityCamera( entities, index, int( flags ), work, runner, runners ) ) {
+				 !ReadSecurityCamera( entities, sourceTargets, index, int( flags ), work, runner, runners ) ) {
 				common->Warning( "q3Convert: invalid security camera %d or source aim/cycle links", index );
 				return false;
 			}
@@ -4921,7 +4924,8 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 			if ( flags != 0 || entities.Entity( index )->pairCount != 4 || count != 1 || runner.wait != 0 ||
 				 runner.delay != 0 || callback[ 0 ] != '\0' || runner.scriptTargetName[ 0 ] != '\0' ||
 				 !hasRunnerOrigin ||
-				 !ReadSourceEffectAim( entities, index, work, runner.origin, runner.walkwayTrailAim, direction ) ) {
+				 !ReadSourceEffectAim( entities, sourceTargets, index, work, runner.origin, runner.walkwayTrailAim,
+									   direction ) ) {
 				common->Warning( "q3Convert: invalid Post hall trail source or aim point" );
 				return false;
 			}
@@ -4948,7 +4952,7 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 			idVec3				  direction;
 			if ( flags != 1 || entities.Entity( index )->pairCount != 6 || !hasRunnerOrigin || effect == NULL ||
 				 !entities.Equal( *effect, "env/beam" ) ||
-				 !ReadSourceEffectAim( entities, index, work, runner.origin, aim, direction ) ) {
+				 !ReadSourceEffectAim( entities, sourceTargets, index, work, runner.origin, aim, direction ) ) {
 				common->Warning( "q3Convert: invalid Post chamber core effect %d", index );
 				return false;
 			}
@@ -4975,7 +4979,8 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 			idVec3				  direction;
 			if ( flags != startOff || entities.Entity( index )->pairCount != 6 || !hasRunnerOrigin || effect == NULL ||
 				 !entities.Equal( *effect, "env/kejim_bolts" ) ||
-				 !ReadSourceEffectAim( entities, index, work, runner.origin, runner.fixedBeamEndpoint, direction ) ||
+				 !ReadSourceEffectAim( entities, sourceTargets, index, work, runner.origin, runner.fixedBeamEndpoint,
+									   direction ) ||
 				 fileSystem->ReadFile( "materials/q3convert/jkx_core_beam.mtr", NULL ) <= 0 ) {
 				common->Warning( "q3Convert: invalid Base mouse bolt entity %d or missing core beam asset", index );
 				return false;
@@ -5868,15 +5873,17 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 					if ( !checkedDoorSounds ) {
 						checkedDoorSounds = true;
 						assetReference_t reference;
-						if ( assets.Find( "sound/sound.txt", reference ) &&
-							 !assets.Read( reference, doorSounds, 1024u * 1024u ) ) {
-							return false;
+						if ( assets.Find( "sound/sound.txt", reference ) ) {
+							idList<unsigned char> soundSetBytes;
+							if ( !assets.Read( reference, soundSetBytes, MAX_DOOR_SOUND_FILE_BYTES ) ||
+								 uint64_t( soundSetBytes.Num( ) ) > work ||
+								 !doorSounds.Open( reinterpret_cast<const char *>( soundSetBytes.Ptr( ) ),
+												   soundSetBytes.Num( ) ) ) {
+								return false;
+							}
+							work -= uint64_t( soundSetBytes.Num( ) );
 						}
 					}
-					if ( uint64_t( doorSounds.Num( ) ) > work ) {
-						return false;
-					}
-					work -= uint64_t( doorSounds.Num( ) );
 					const int			   firstSound	= runners.sounds.Num( );
 					campaignSoundContext_t soundContext = { assets, sceneStem, runners.sounds };
 					runner.doorSoundSet = CollectDoorSounds( doorSounds, soundSet, runner, soundContext );
