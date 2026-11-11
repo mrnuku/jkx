@@ -127,7 +127,14 @@ bool idAASBuild::LoadProcBSP( const char *name, unsigned int minFileTime ) {
 	// load it
 	fileName = name;
 	fileName.SetFileExtension( PROC_FILE_EXT );
-	src = LexerFactory::MakeLexer( fileName.c_str(), LEXFL_NOSTRINGCONCAT | LEXFL_NODOLLARPRECOMPILE, false );
+	const int	lexerFlags = LEXFL_NOSTRINGCONCAT | LEXFL_NODOLLARPRECOMPILE;
+	const char *basePath   = DmapCompilerWriteRoot( NULL );
+	if ( basePath != NULL ) {
+		const idStr outputPath = fileSystem->RelativePathToOSPath( fileName, basePath );
+		src					   = new Lexer( outputPath.c_str( ), lexerFlags, true );
+	} else {
+		src = LexerFactory::MakeLexer( fileName.c_str( ), lexerFlags, false );
+	}
 	if ( !src->IsLoaded() ) {
 		common->Warning("idAASBuild::LoadProcBSP: couldn't load %s", fileName.c_str() );
 		delete src;
@@ -663,7 +670,7 @@ bool idAASBuild::WriteDummyFile( const idStr &fileName, unsigned int mapFileCRC 
 	name = fileName;
 	name.SetFileExtension( aasSettings->fileExtension );
 
-	return dummy.Write( name, mapFileCRC );
+	return dummy.Write( name, mapFileCRC, DmapCompilerWriteRoot( "fs_cdpath" ) );
 }
 
 /*
@@ -693,7 +700,7 @@ bool idAASBuild::Build( const idStr &fileName, const idAASSettings *settings ) {
 	name.SetFileExtension( "map" );
 
 	mapFile = new idMapFile;
-	if ( !mapFile->Parse( name ) ) {
+	if ( !mapFile->Parse( name, DmapCompilerWriteRoot( NULL ) != NULL ) ) {
 		delete mapFile;
 		common->Error( "Couldn't load map file: '%s'", name.c_str() );
 		return false;
@@ -821,14 +828,15 @@ bool idAASBuild::Build( const idStr &fileName, const idAASSettings *settings ) {
 
 	// write the file
 	name.SetFileExtension( aasSettings->fileExtension );
-	file->Write( name, mapFile->GetGeometryCRC() );
+	const char *basePath = DmapCompilerWriteRoot( "fs_cdpath" );
+	const bool	written	 = file->Write( name, mapFile->GetGeometryCRC( ), basePath );
 
 	// delete the map file
 	delete mapFile;
 
 	common->Printf( "%6d seconds to create AAS\n", (Sys_Milliseconds() - startTime) / 1000 );
 
-	return true;
+	return written || idStr::Icmp( basePath, "fs_savepath" ) != 0;
 }
 
 /*
