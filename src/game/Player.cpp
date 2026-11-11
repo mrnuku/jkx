@@ -21,6 +21,38 @@
 // The image an objective's screenshot names (Game_local.cpp).
 idStr Game_RetainedObjectiveShot( const char *shot );
 
+bool idPlayer::UsesJK2MovementBounds( ) {
+	return gameLocal.world != NULL && !gameLocal.isMultiplayer &&
+		   idStr::Icmp( gameLocal.world->spawnArgs.GetString( "jkx_title" ), "jk2" ) == 0;
+}
+
+// Raven measures its hull and view from a point 24 units above the feet.
+float idPlayer::MovementHullHeight( bool crouched ) {
+	if ( UsesJK2MovementBounds( ) ) {
+		return crouched ? 40.0f : 64.0f;
+	}
+	return crouched ? pm_crouchheight.GetFloat( ) : pm_normalheight.GetFloat( );
+}
+
+float idPlayer::MovementViewHeight( bool crouched ) {
+	if ( UsesJK2MovementBounds( ) ) {
+		return crouched ? 36.0f : 60.0f;
+	}
+	return crouched ? pm_crouchviewheight.GetFloat( ) : pm_normalviewheight.GetFloat( );
+}
+
+static bool IsJK2ForceWorld( ) {
+	return idPlayer::UsesJK2MovementBounds( );
+}
+
+// Height targets from Raven's Jedi Outcast wp_saber.cpp. SDK ballistic takeoff
+// uses a fixed charge per boost; Raven can extend the ascent by holding jump.
+static const float JK2_JUMP_HEIGHTS[]	   = { 32.0f, 96.0f, 192.0f, 384.0f };
+static const int   JK2_JUMP_MAX_ENERGY	   = 100;
+static const int   JK2_JUMP_ENERGY_COST	   = 10;
+static const int   JK2_JUMP_RECOVERY_DELAY = 1000;
+static const int   JK2_JUMP_RECOVERY_STEP  = 250;
+
 // RAVEN BEGIN
 // nrausch: support for turning the weapon change ui on and off
 #ifdef _XENON
@@ -232,6 +264,7 @@ const idEventDef EV_Player_GetAmmoData( "getAmmoData", "s", 'v');
 const idEventDef EV_Player_RefillAmmo( "refillAmmo" );
 const idEventDef EV_Player_SetExtraProjPassEntity( "setExtraProjPassEntity", "E" );
 const idEventDef EV_Player_SetArmor( "setArmor", "f" );
+const idEventDef EV_Player_JKXGetArmor( "jkxGetArmor", NULL, 'f' );
 const idEventDef EV_Player_DamageEffect( "damageEffect", "sE" );
 const idEventDef EV_Player_AllowFallDamage( "allowFallDamage", "d" );
 
@@ -314,7 +347,9 @@ CLASS_DECLARATION( idActor, idPlayer )
 	EVENT( AI_SetHealth,					idPlayer::Event_SetHealth )
 //MCG: setArmor
 	EVENT( EV_Player_SetArmor,				idPlayer::Event_SetArmor )
-// RAVEN END;
+	EVENT( AI_JKXSetActor, idPlayer::Event_JKXSetActor )
+	EVENT( EV_Player_JKXGetArmor, idPlayer::Event_JKXGetArmor )
+	// RAVEN END;
 	EVENT( EV_Player_SetExtraProjPassEntity,idPlayer::Event_SetExtraProjPassEntity )
 //MCG: direct damage
 	EVENT( EV_Player_DamageEffect,			idPlayer::Event_DamageEffect )
@@ -505,6 +540,10 @@ void idInventory::RestoreInventory( idPlayer *owner, const idDict &dict ) {
 
 	// items
 	num = dict.GetInt( "items" );
+	if ( IsJK2ForceWorld( ) ) {
+		// Player reinitialization can restore the same transition snapshot again.
+		items.DeleteContents( true );
+	}
 	items.SetNum( num );
 	for( i = 0; i < num; i++ ) {
 		item = new idDict();
@@ -535,6 +574,9 @@ void idInventory::RestoreInventory( idPlayer *owner, const idDict &dict ) {
 	owner->GiveWeaponMods( 0 );
 
 	num = dict.GetInt( "levelTriggers" );
+	if ( IsJK2ForceWorld( ) ) {
+		levelTriggers.Clear( );
+	}
 	for ( i = 0; i < num; i++ ) {
 		sprintf( itemname, "levelTrigger_Level_%i", i );
 		idLevelTriggerInfo lti;
@@ -1865,7 +1907,7 @@ void idPlayer::Init( void ) {
 // RAVEN END
 
 	// start out standing
-	SetEyeHeight( pm_normalviewheight.GetFloat() );
+	SetEyeHeight( MovementViewHeight( false ) );
 
 	stepUpTime = 0;
 	stepUpDelta = 0.0f;
@@ -3417,6 +3459,10 @@ void idPlayer::SavePersistantInfo( void ) {
 		playerInfo.SetInt( "openq4_playSeconds", played );
 	}
 	playerInfo.SetInt( "openq4_skill", g_skill.GetInteger() );
+	if ( IsJK2ForceWorld( ) ) {
+		playerInfo.SetInt( "jkx_force_jump_level", spawnArgs.GetInt( "jkx_force_jump_level" ) );
+		playerInfo.SetInt( "jkx_force_jump_energy", spawnArgs.GetInt( "jkx_force_jump_energy", "100" ) );
+	}
 }
 
 /*
@@ -3443,8 +3489,22 @@ void idPlayer::RestorePersistantInfo( void ) {
 		spawnArgs.SetInt( "openq4_playSeconds", 0 );
 	}
 
+	// Authored JK2 startup grants any initial armor. Carried armor comes from the native inventory.
+	if ( !gameLocal.isMultiplayer && gameLocal.world != NULL && persistent.FindKey( "armor" ) == NULL &&
+		 idStr::Icmp( gameLocal.world->spawnArgs.GetString( "jkx_title" ), "jk2" ) == 0 ) {
+		spawnArgs.SetInt( "armor", 0 );
+	}
 	inventory.RestoreInventory( this, spawnArgs );
- 	health = spawnArgs.GetInt( "health", "100" );
+	if ( IsJK2ForceWorld( ) ) {
+		const int rank = idMath::ClampInt( 0, 3, spawnArgs.GetInt( "jkx_force_jump_level" ) );
+		const int energy =
+			idMath::ClampInt( 0, JK2_JUMP_MAX_ENERGY, spawnArgs.GetInt( "jkx_force_jump_energy", "100" ) );
+		spawnArgs.SetInt( "jkx_force_jump_level", rank );
+		spawnArgs.SetInt( "jkx_force_jump_energy", energy );
+		// Persistence crosses map clocks, while savegames restore the original dictionary.
+		spawnArgs.SetInt( "jkx_force_jump_regen_at", gameLocal.time + JK2_JUMP_RECOVERY_DELAY );
+	}
+	health = spawnArgs.GetInt( "health", "100" );
  	if ( !gameLocal.isClient ) {
  		idealWeapon = spawnArgs.GetInt( "current_weapon", "0" );
  	}
@@ -7987,7 +8047,19 @@ void idPlayer::UpdateFocus( void ) {
 				if ( allTrace.fraction == -1.f ) {
 					gameLocal.TracePoint( this, allTrace, start, end, MASK_ALL, this );
 				}
-				if ( ( allTrace.fraction < 1.0f ) && ( allTrace.c.entityNum == ent->entityNumber ) ) {
+				bool hitUsable = allTrace.fraction < 1.0f && allTrace.c.entityNum == ent->entityNumber;
+				if ( !hitUsable && allTrace.fraction < 1.0f && allTrace.c.entityNum == ENTITYNUM_WORLD &&
+					 IsJK2ForceWorld( ) && ent->spawnArgs.GetBool( "jkx_player_use_brush" ) &&
+					 ent->GetModelDefHandle( ) >= 0 ) {
+					// A coplanar world clip can win the trace against a flush brush switch.
+					// Limit the visible face check to the first world hit plus collision slop.
+					const float reach =
+						idMath::ClampFloat( 0.0f, 64.0f, allTrace.fraction * 768.0f + 2.0f * CM_CLIP_EPSILON );
+					modelTrace_t visible;
+					hitUsable = gameRenderWorld->ModelTrace( visible, ent->GetModelDefHandle( ), start,
+															 start + viewAngles.ToForward( ) * reach, 0.0f );
+				}
+				if ( hitUsable ) {
 					if( ent->spawnArgs.GetBool("crosshair_vehicle"))	{
 						SetFocus ( FOCUS_USABLE_VEHICLE, FOCUS_TIME, ent, NULL );
 					}	else	{
@@ -8352,6 +8424,40 @@ void idPlayer::CrashLand( const idVec3 &oldOrigin, const idVec3 &oldVelocity ) {
 
 	//jshepard: no falling damage if falling damage is disabled
 	if( pfl.noFallingDamage )	{
+		return;
+	}
+
+	if ( IsJK2ForceWorld( ) ) {
+		const bool	tracked	  = spawnArgs.GetBool( "jkx_fall_tracking" );
+		const float drop	  = spawnArgs.GetFloat( "jkx_fall_departure" ) - physicsObj.GetOrigin( ) * -gravityNormal;
+		const int	rank	  = idMath::ClampInt( 0, 3, spawnArgs.GetInt( "jkx_force_jump_level" ) );
+		const float allowance = Max( 128.0f, JK2_JUMP_HEIGHTS[ rank ] );
+
+		// Raven JK2 PM_CrashLand/PM_DamageForDelta. Measure from departure
+		// when known and use the impact speed only for an untracked fall.
+		float severity = tracked ? Max( 1.0f, ( drop - allowance ) * 0.5f ) : oldVelocity * gravityNormal * 0.1f;
+		if ( waterLevel == WATERLEVEL_WAIST ) {
+			severity *= 0.25f;
+		} else if ( waterLevel == WATERLEVEL_FEET ) {
+			severity *= 0.5f;
+		}
+		severity		= idMath::ClampFloat( 0.0f, 4000.0f, severity );
+		pfl.hardLanding = severity >= 50.0f;
+		pfl.softLanding = severity >= 10.0f && !pfl.hardLanding;
+		if ( pfl.hardLanding || pfl.softLanding ) {
+			landChange = pfl.hardLanding ? -16 : -8;
+			landTime   = gameLocal.time;
+			StartSound( pfl.hardLanding ? "snd_land_hard" : "snd_land_soft", SND_CHANNEL_ANY, 0, false, NULL );
+		}
+		const int damage = !noDamage && pfl.hardLanding ? static_cast<int>( severity ) / 4 : 0;
+		if ( damage > 0 ) {
+			pain_debounce_time = gameLocal.time + pain_delay + 1;
+			Damage( NULL, NULL, gravityNormal, "damage_jkx_fall", float( damage ), INVALID_JOINT );
+		}
+		if ( cvarSystem->GetCVarBool( "developer" ) ) {
+			gameLocal.Printf( "JKX_LANDING tracked=%d drop=%.2f severity=%.2f damage=%d health=%d\n", tracked, drop,
+							  severity, damage, health );
+		}
 		return;
 	}
 
@@ -9309,8 +9415,9 @@ void idPlayer::SetClipModel( bool forceSpectatorBBox ) {
 	if ( spectating || forceSpectatorBBox ) {
  		bounds = idBounds( vec3_origin ).Expand( pm_spectatebbox.GetFloat() * 0.5f );
 	} else {
-		bounds[0].Set( -pm_bboxwidth.GetFloat() * 0.5f, -pm_bboxwidth.GetFloat() * 0.5f, 0 );
-		bounds[1].Set( pm_bboxwidth.GetFloat() * 0.5f, pm_bboxwidth.GetFloat() * 0.5f, pm_normalheight.GetFloat() );
+		const float halfWidth = UsesJK2MovementBounds( ) ? 16.0f : pm_bboxwidth.GetFloat( ) * 0.5f;
+		bounds[ 0 ].Set( -halfWidth, -halfWidth, 0 );
+		bounds[ 1 ].Set( halfWidth, halfWidth, MovementHullHeight( false ) );
 	}
 	// the origin of the clip model needs to be set before calling SetClipModel
 	// otherwise our physics object's current origin value gets reset to 0
@@ -9320,7 +9427,7 @@ void idPlayer::SetClipModel( bool forceSpectatorBBox ) {
 	RV_PUSH_HEAP_MEM_AUTO(p0,this);
 // RAVEN END
 
-	if ( pm_usecylinder.GetBool() ) {
+	if ( pm_usecylinder.GetBool( ) && !UsesJK2MovementBounds( ) ) {
 		newClip = new idClipModel( idTraceModel( bounds, 8 ), declManager->FindMaterial( "textures/flesh_boundingbox" ) );
 		newClip->Translate( physicsObj.PlayerGetOrigin() );
 		physicsObj.SetClipModel( newClip, 1.0f );
@@ -10001,6 +10108,13 @@ idPlayer::EvaluateControls
 ==============
 */
 void idPlayer::EvaluateControls( void ) {
+	if ( health > 0 && IsJK2ForceWorld( ) && spawnArgs.GetBool( "jkx_script_player_locked" ) ) {
+		usercmd.forwardmove = 0;
+		usercmd.rightmove	= 0;
+		usercmd.upmove		= 0;
+		usercmd.buttons		= 0;
+		oldFlags			= usercmd.flags;
+	}
 	// check for respawning
 	if ( pfl.dead || pfl.objectiveFailed ) {
 // RITUAL BEGIN
@@ -10321,10 +10435,37 @@ void idPlayer::Move( void ) {
 	oldOrigin = physicsObj.GetOrigin();
 	oldVelocity = physicsObj.GetLinearVelocity();
 	pushVelocity = physicsObj.GetPushedLinearVelocity();
+	const bool jk2		   = IsJK2ForceWorld( );
+	const bool wasGrounded = physicsObj.HasGroundContacts( );
+	if ( jk2 ) {
+		if ( noclip || spectating || health <= 0 || IsInVehicle( ) ) {
+			spawnArgs.SetBool( "jkx_fall_tracking", false );
+		} else if ( wasGrounded || physicsObj.OnLadder( ) || physicsObj.GetWaterLevel( ) == WATERLEVEL_HEAD ) {
+			spawnArgs.SetFloat( "jkx_fall_departure", oldOrigin * -physicsObj.GetGravityNormal( ) );
+			spawnArgs.SetBool( "jkx_fall_tracking", true );
+		}
+	}
 
 	// set physics variables
-	physicsObj.SetMaxStepHeight( pm_stepsize.GetFloat() );
-	physicsObj.SetMaxJumpHeight( pm_jumpheight.GetFloat() );
+	physicsObj.SetMaxStepHeight( jk2 ? 18.0f : pm_stepsize.GetFloat( ) );
+	float jumpHeight	  = pm_jumpheight.GetFloat( );
+	int	  forceJumpRank	  = 0;
+	int	  forceJumpEnergy = 0;
+	if ( IsJK2ForceWorld( ) ) {
+		forceJumpEnergy =
+			idMath::ClampInt( 0, JK2_JUMP_MAX_ENERGY, spawnArgs.GetInt( "jkx_force_jump_energy", "100" ) );
+		if ( gameLocal.isNewFrame && health > 0 && forceJumpEnergy < JK2_JUMP_MAX_ENERGY &&
+			 gameLocal.time >= spawnArgs.GetInt( "jkx_force_jump_regen_at" ) ) {
+			++forceJumpEnergy;
+			spawnArgs.SetInt( "jkx_force_jump_energy", forceJumpEnergy );
+			spawnArgs.SetInt( "jkx_force_jump_regen_at", gameLocal.time + JK2_JUMP_RECOVERY_STEP );
+		}
+		if ( forceJumpEnergy >= JK2_JUMP_ENERGY_COST && usercmd.upmove >= 10 && health > 0 && !IsInVehicle( ) ) {
+			forceJumpRank = idMath::ClampInt( 0, 3, spawnArgs.GetInt( "jkx_force_jump_level" ) );
+		}
+		jumpHeight = JK2_JUMP_HEIGHTS[ forceJumpRank ];
+	}
+	physicsObj.SetMaxJumpHeight( jumpHeight );
 
 	if ( noclip ) {
 		physicsObj.SetContents( 0 );
@@ -10368,7 +10509,13 @@ void idPlayer::Move( void ) {
 		RunPhysics();
 	}
 
- 	// update our last valid AAS location for the AI
+	// Only charge after native physics confirms a takeoff. Inputs that fail the native jump check stay free.
+	if ( gameLocal.isNewFrame && forceJumpRank > 0 && physicsObj.HasJumped( ) ) {
+		spawnArgs.SetInt( "jkx_force_jump_energy", forceJumpEnergy - JK2_JUMP_ENERGY_COST );
+		spawnArgs.SetInt( "jkx_force_jump_regen_at", gameLocal.time + JK2_JUMP_RECOVERY_DELAY );
+	}
+
+	// update our last valid AAS location for the AI
 	if( !gameLocal.isMultiplayer ) {
 		SetAASLocation(); 
 	}
@@ -10378,11 +10525,11 @@ void idPlayer::Move( void ) {
 	} else if ( health <= 0 ) {
 		newEyeOffset = pm_deadviewheight.GetFloat();
 	} else if ( physicsObj.IsCrouching() ) {
-		newEyeOffset = pm_crouchviewheight.GetFloat();
+		newEyeOffset = MovementViewHeight( true );
 	} else if ( IsInVehicle ( ) ) {
 		newEyeOffset = 0.0f;
 	} else {
-		newEyeOffset = pm_normalviewheight.GetFloat();
+		newEyeOffset = MovementViewHeight( false );
 	}
 
 	if ( EyeHeight() != newEyeOffset ) {
@@ -10447,8 +10594,14 @@ void idPlayer::Move( void ) {
 
 // RAVEN BEGIN
 // abahr: don't crashland while no clipping.
-	if( !noclip ) {
+	if ( !noclip && ( !jk2 || ( !wasGrounded && !spectating && health > 0 && !IsInVehicle( ) ) ) ) {
 		CrashLand( oldOrigin, oldVelocity );
+	} else if ( jk2 ) {
+		pfl.softLanding = false;
+		pfl.hardLanding = false;
+	}
+	if ( jk2 && ( noclip || physicsObj.HasGroundContacts( ) || physicsObj.GetWaterLevel( ) == WATERLEVEL_HEAD ) ) {
+		spawnArgs.SetBool( "jkx_fall_tracking", false );
 	}
 // RAVEN END
 }
@@ -11572,7 +11725,7 @@ void idPlayer::CalcDamagePoints( idEntity *inflictor, idEntity *attacker, const 
 
 	idPlayer *player = attacker->IsType( idPlayer::Type ) ? static_cast<idPlayer*>(attacker) : NULL;
 	if ( !gameLocal.isMultiplayer ) {
-		if ( inflictor != gameLocal.world ) {
+		if ( inflictor != gameLocal.world && !( IsJK2ForceWorld( ) && damageDef->GetBool( "noDifficultyScale" ) ) ) {
 			switch ( g_skill.GetInteger() ) {
 				case 0: 
 					damage = ceil(0.80f*(float)damage);
@@ -11589,7 +11742,7 @@ void idPlayer::CalcDamagePoints( idEntity *inflictor, idEntity *attacker, const 
 				default:
 					//damage *= 1.1f;  reverted to 1.0 for default damage... as per Biessman's request.
 					break;
-			}	
+			}
 		}
 	}
 
@@ -11696,8 +11849,12 @@ void idPlayer::Damage( idEntity *inflictor, idEntity *attacker, const idVec3 &di
 	if ( gameLocal.isClient ) {
 		return;
 	}
-	
- 	if ( !fl.takedamage || noclip || spectating || gameLocal.inCinematic ) {
+
+	if ( IsJK2ForceWorld( ) && spawnArgs.GetBool( "jkx_script_invincible" ) ) {
+		return;
+	}
+
+	if ( !fl.takedamage || noclip || spectating || gameLocal.inCinematic ) {
 		// If in vehicle let it know that something is trying to hurt the invisible player
 		if ( IsInVehicle ( ) ) {
 			const idDict *damageDict = gameLocal.FindEntityDefDict( damageDefName, false );
@@ -11873,7 +12030,7 @@ void idPlayer::Damage( idEntity *inflictor, idEntity *attacker, const idVec3 &di
 
 	// do the damage
 	if ( damage > 0 ) {
-		if ( !gameLocal.isMultiplayer ) {
+		if ( !gameLocal.isMultiplayer && !( IsJK2ForceWorld( ) && damageDef->dict.GetBool( "noDynamicProtection" ) ) ) {
 			if ( g_useDynamicProtection.GetBool() && g_skill.GetInteger() < 2 ) {
 				if ( gameLocal.time > lastDmgTime + 500 && dynamicProtectionScale > 0.25f ) {
 					dynamicProtectionScale -= 0.05f;
@@ -11995,7 +12152,10 @@ idPlayer::Teleport
 ============
 */
 void idPlayer::Teleport( const idVec3 &origin, const idAngles &angles, idEntity *destination ) {
- 	idVec3 org;
+	if ( IsJK2ForceWorld( ) ) {
+		spawnArgs.SetBool( "jkx_fall_tracking", false );
+	}
+	idVec3 org;
  
  	if ( weapon ) {
  		weapon->LowerWeapon();
@@ -12879,13 +13039,13 @@ made lowers the view as on a flat screen, until the body stands again.
 float idPlayer::VRCrouchLift( const vrFrameState_t &frame ) const {
 	if ( usercmd.upmove < 0 ) {
 		vrButtonCrouch = true;
-	} else if ( EyeHeight() >= pm_normalviewheight.GetFloat() - 0.5f ) {
+	} else if ( EyeHeight( ) >= MovementViewHeight( false ) - 0.5f ) {
 		vrButtonCrouch = false;
 	}
 	if ( vrButtonCrouch || health <= 0 || spectating || IsInVehicle() ) {
 		return 0.0f;
 	}
-	const float drop = pm_normalviewheight.GetFloat() - EyeHeight();
+	const float drop = MovementViewHeight( false ) - EyeHeight( );
 	if ( drop <= 0.0f ) {
 		return 0.0f;
 	}
@@ -13695,6 +13855,43 @@ idPlayer::Event_SetArmor
 */
 void idPlayer::Event_SetArmor( float newArmor ) {
 	inventory.armor = idMath::ClampInt( 0 , inventory.maxarmor, newArmor );
+}
+
+void idPlayer::Event_JKXSetActor( const char *field, float value ) {
+	if ( !IsJK2ForceWorld( ) ) {
+		Event_JKXSetActorUnsupported( field, value );
+		return;
+	}
+	if ( value == 0.0f || value == 1.0f ) {
+		if ( idStr::Icmp( field, "SET_INVINCIBLE" ) == 0 ) {
+			spawnArgs.SetBool( "jkx_script_invincible", value != 0.0f );
+			idThread::ReturnInt( 1 );
+			return;
+		}
+		if ( idStr::Icmp( field, "SET_PLAYER_LOCKED" ) == 0 ) {
+			spawnArgs.SetBool( "jkx_script_player_locked", value != 0.0f );
+			physicsObj.SetLinearVelocity( vec3_zero );
+			if ( value != 0.0f ) {
+				StopFiring( );
+			}
+			idThread::ReturnInt( 1 );
+			return;
+		}
+	}
+	if ( idStr::Icmp( field, "SET_FORCE_JUMP_LEVEL" ) == 0 && value >= 0.0f && value <= 3.0f &&
+		 value == float( int( value ) ) ) {
+		spawnArgs.SetInt( "jkx_force_jump_level", int( value ) );
+	} else if ( idStr::Icmp( field, "SET_ARMOR" ) == 0 && value >= 0.0f && value <= 65535.0f ) {
+		Event_SetArmor( value );
+	} else {
+		Event_JKXSetActorUnsupported( field, value );
+		return;
+	}
+	idThread::ReturnInt( 1 );
+}
+
+void idPlayer::Event_JKXGetArmor( ) {
+	idThread::ReturnFloat( inventory.armor );
 }
 
 /*
@@ -16844,13 +17041,13 @@ float idPlayer::GetViewHeight(void) {
 		newEyeOffset = pm_deadviewheight.GetFloat();
 	}
 	else if (physicsObj.IsCrouching()) {
-		newEyeOffset = pm_crouchviewheight.GetFloat();
+		newEyeOffset = MovementViewHeight( true );
 	}
 	else if (IsInVehicle()) {
 		newEyeOffset = 0.0f;
 	}
 	else {
-		newEyeOffset = pm_normalviewheight.GetFloat();
+		newEyeOffset = MovementViewHeight( false );
 	}
 	return newEyeOffset;
 }
