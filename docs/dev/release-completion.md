@@ -75,6 +75,39 @@ Native material and RBSP fixtures passed. The captures do not establish
 Jan's grip under fire, the balcony guard's attack, or the cause of the
 earlier mission failure.
 
+Held attachments now use the full Ghoul2 tag basis. The former half-turn
+could invert the E-11 in a guard's hands and affected the shared Kyle mount.
+SDL groups consecutive relative mouse motions during captured gameplay so a
+backlog after a stalled frame uses fewer input queue slots. The quicksave
+log now reports the total, preview and game-state write times. A background
+quicksave from the reported Kejim save took 2,381 ms (46 ms for the preview
+and 282 ms for game-state writes); it did not reproduce the interactive stall.
+The JK2 give command now registers the installed arsenal when granting
+weapons, and campaign conversion includes the saber bundle. A copied Kejim
+save verified that `give all` granted all 13 weapon slots and the retail
+ammo totals of 300 blaster, 300 power cells, 400 metal bolts, 10 rockets,
+10 thermals, 5 trip mines and 5 det packs.
+
+Kyle uses retail third-person poses for the equipped weapon. Heavy weapons
+retain their two-handed idle while moving. Trip mines and det packs relax
+between uses, and thermals have separate wind-up and throw clips. The saber
+uses its fast, medium or strong stance and the shared Kyle animation set.
+
+Imported JK2 humanoids with unset sight offsets now use Raven's hull-relative
+eye height and their chest joint for attack clearance. In the Kejim quicksave,
+the balcony guard resumed firing at Kyle. Jan regained sight but was outside
+rifle range at her saved position. Moving Jan closer in a diagnostic copy
+produced an exchange of E-11 fire between the same actors.
+
+The same save now gives Jan a ranged approach when the script permits pursuit.
+Point movement checks AAS routes from the actor's area to the goal area and uses
+native obstacle avoidance. Jan advanced about 234 units without repositioning
+either NPC, then continued seeking a clear shot. She did not fire during the
+10.5-second replay. The saved entrance sequence had no follow leader assigned.
+The active Kejim `aas32` bake uses the 80-unit Quake 4 clearance height for a
+64-unit standing JK2 humanoid. A matching 64-unit bake and collision detour
+replay are still open.
+
 The optional `raycast-grouped-grid` export builds both Kejim maps with
 surface-light volumes fitted against the compiled render areas, overlapping
 light subgroups, and fresh native light grids. F1 toggles sublights and F5

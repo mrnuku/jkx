@@ -1283,10 +1283,11 @@ bool idAI::MoveTo ( const idVec3 &pos, float range ) {
 
 	// Can we get to where we want to go?
 	aas->PushPointIntoAreaNum( areaNum, org );
-	if ( !PathToGoal( path, areaNum, physicsObj.GetOrigin(), PointReachableAreaNum( physicsObj.GetOrigin() ), org ) ) {
+	const idVec3 &origin = physicsObj.GetOrigin( );
+	if ( !PathToGoal( path, PointReachableAreaNum( origin ), origin, areaNum, org ) ) {
 		return false;
 	}
-	
+
 	// Start moving
 	return StartMove ( MOVE_TO_POSITION, org, areaNum, NULL, NULL, range );
 }
