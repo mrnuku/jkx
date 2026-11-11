@@ -101,8 +101,15 @@ struct ravenSkinEntry_t {
 bool ReadRavenSkin( const unsigned char *data, int length, idList<ravenSkinEntry_t> &out );
 const char *RavenSurfaceShader( const glmSurface_t &surface, const idList<ravenSkinEntry_t> &skin );
 
+// Writes an unbound experimental AF for the retail JK2 humanoid.
+bool WriteRavenHumanoidAF( idFile &file, const glaView_t &skeleton, const char *name );
+
+// Source-bone indices with anatomical parents, before inserting the native synthetic root.
+bool RavenHumanoidParents( const glaView_t &skeleton, int ( &parents )[ glaView_t::MAX_BONES ] );
+
 bool WriteMd5Mesh( idFile &file, const glmView_t &mesh, const glaView_t &skeleton,
-				   const bspSettings_t &limits = bspSettings_t( ), const char *const *materials = NULL );
+				   const bspSettings_t &limits = bspSettings_t( ), const char *const *materials = NULL,
+				   bool anatomicalHumanoid = false );
 
 struct ravenClip_t {
 	int first;
@@ -114,7 +121,17 @@ struct ravenClip_t {
 bool ReadRavenClip( const unsigned char *data, int length, const char *name, int totalFrames, ravenClip_t &out );
 
 bool WriteMd5Anim( idFile &file, const glmView_t &mesh, const glaView_t &skeleton, int first, int count, int frameRate,
-				   const bspSettings_t &limits = bspSettings_t( ), float rootSpeed = 0.0f );
+				   const bspSettings_t &limits = bspSettings_t( ), float rootSpeed = 0.0f,
+				   bool anatomicalHumanoid = false );
+
+struct md3TagPose_t;
+struct surfaceMesh_t;
+
+// Rigid weapon with fixed origin, animated tag_weapon and a local tag_flash.
+bool WriteMd5TaggedWeaponMesh( idFile &file, const surfaceMesh_t *meshes, int meshCount, const char *const *materials,
+							   const md3TagPose_t &weapon, const md3TagPose_t &flash, const bspSettings_t &limits );
+bool WriteMd5TaggedWeaponAnim( idFile &file, const surfaceMesh_t *meshes, int meshCount, const md3TagPose_t *weapon,
+							   int count, const md3TagPose_t &flash, int frameRate, const bspSettings_t &limits );
 
 } // namespace q3converter
 

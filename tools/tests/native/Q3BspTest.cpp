@@ -14,6 +14,7 @@
 #include "src/tools/q3converter/Q3Lights.h"
 #include "src/tools/q3converter/Q3Icarus.h"
 #include "src/tools/q3converter/Q3Skeletal.h"
+#include "src/tools/q3converter/Q3Roff.h"
 #include "src/tools/q3converter/Q3Shader.h"
 #include "src/tools/q3converter/Q3Surface.h"
 #include "src/tools/q3converter/RavenFlags.h"
@@ -1425,6 +1426,75 @@ static void TestCollisionMap( ) {
 		   "Raven surface type mapping or typed-material precedence failed" );
 }
 
+static void TestMd3WeaponTagTrack( ) {
+	unsigned char bytes[ 444 ] = { };
+	memcpy( bytes, "IDP3", 4 );
+	PutInt( bytes + 4, 15 );
+	PutInt( bytes + 76, 2 );
+	PutInt( bytes + 80, 1 );
+	PutInt( bytes + 92, 108 );
+	PutInt( bytes + 96, 220 );
+	PutInt( bytes + 100, sizeof( bytes ) );
+	PutInt( bytes + 104, sizeof( bytes ) );
+	const float axes[ 2 ][ 9 ] = { { 1, 0, 0, 0, 1, 0, 0, 0, 1 }, { 0, 1, 0, -1, 0, 0, 0, 0, 1 } };
+	for ( int frame = 0; frame < 2; ++frame ) {
+		unsigned char *tag = bytes + 220 + frame * 112;
+		memcpy( tag, "tag_weapon", sizeof( "tag_weapon" ) );
+		PutFloat( tag + 64, float( 1 + frame ) );
+		for ( int axis = 0; axis < 9; ++axis ) {
+			PutFloat( tag + 76 + axis * 4, axes[ frame ][ axis ] );
+		}
+	}
+	bspSettings_t		 limits;
+	idList<md3TagPose_t> track;
+	if ( !ReadMd3TagTrack( bytes, sizeof( bytes ), "tag_weapon", true, limits, track ) || track.Num( ) != 2 ) {
+		Check( false, "tag-only MD3 weapon track rejected" );
+		return;
+	}
+	Check( track[ 1 ].origin[ 0 ] == 2.0f && track[ 1 ].axis[ 0 ][ 1 ] == 1.0f,
+		   "MD3 tag positions and axes were lost" );
+	surfaceMesh_t  meshes[ 2 ];
+	surfaceMesh_t &mesh = meshes[ 0 ];
+	mesh.valid		= true;
+	mesh.renderable = true;
+	mesh.vertices.SetNum( 3 );
+	for ( int vertex = 0; vertex < 3; ++vertex ) {
+		mesh.vertices[ vertex ] = meshVertex_t( );
+		mesh.indices.Append( vertex );
+	}
+	mesh.vertices[ 1 ].xyz[ 0 ] = 1;
+	mesh.vertices[ 2 ].xyz[ 1 ] = 1;
+	meshes[ 1 ]					= mesh;
+	for ( int vertex = 0; vertex < meshes[ 1 ].vertices.Num( ); ++vertex ) {
+		meshes[ 1 ].vertices[ vertex ].xyz[ 0 ] += 10;
+	}
+	const char *const  materials[] = { "test/body", "test/scope" };
+	const md3TagPose_t flash	= { { 2, 0, 0 }, { { 1, 0, 0 }, { 0, 1, 0 }, { 0, 0, 1 } } };
+	testFile_t		   nativeMesh;
+	testFile_t		   anim;
+	Check( WriteMd5TaggedWeaponMesh( nativeMesh, meshes, 2, materials, track[ 0 ], flash, limits ) &&
+			   WriteMd5TaggedWeaponAnim( anim, meshes, 2, track.Ptr( ), track.Num( ), flash, 20, limits ),
+		   "rigid native weapon export failed" );
+	nativeMesh.bytes.Append( 0 );
+	anim.bytes.Append( 0 );
+	const char *meshText = reinterpret_cast<const char *>( nativeMesh.bytes.Ptr( ) );
+	const char *animText = reinterpret_cast<const char *>( anim.bytes.Ptr( ) );
+	Check( strstr( meshText, "numMeshes 2" ) != NULL && strstr( meshText, "\"test/body\"" ) != NULL &&
+			   strstr( meshText, "\"test/scope\"" ) != NULL && strstr( animText, "( 12.01 1.01 0.01 )" ) != NULL,
+		   "native weapon loses the separate scope material or animation bounds" );
+	Check( strstr( meshText, "\"tag_flash\" 1 ( 3 0 0 )" ) != NULL &&
+			   strstr( meshText, "weight 1 1 1 ( 1 0 0 )" ) != NULL &&
+			   strstr( animText, "\"origin\" -1 0 0\n\"tag_weapon\" 0 63 0\n\"tag_flash\" 1 0 6" ) != NULL &&
+			   strstr( animText, "frame 1 {\n2 0 0 " ) != NULL,
+		   "native weapon loses fixed root, animated weight or parent-space flash" );
+	PutFloat( bytes + 220 + 112 + 76 + 8 * 4, -1 );
+	Check( !ReadMd3TagTrack( bytes, sizeof( bytes ), "tag_weapon", true, limits, track ) && track.Num( ) == 0,
+		   "reflected MD3 tag accepted" );
+	limits.maximumReferences = 1;
+	Check( !ReadMd3TagTrack( bytes, sizeof( bytes ), "tag_weapon", true, limits, track ),
+		   "MD3 tag track exceeds reference budget" );
+}
+
 static void TestStaticMd3( ) {
 	unsigned char bytes[ 400 ] = { };
 	memcpy( bytes, "IDP3", 4 );
@@ -1526,6 +1596,24 @@ static void TestStaticMd3( ) {
 				   memcmp( shuffled.bytes.Ptr( ), canonical.bytes.Ptr( ), canonical.bytes.Num( ) ) == 0,
 			   "static MD3 material tags depend on prior allocation contents" );
 	}
+	const float	  scale[]			  = { 2, 1, 1 };
+	const float	  axis[ 3 ][ 3 ]	  = { { 0, 1, 0 }, { -1, 0, 0 }, { 0, 0, 1 } };
+	const float	  reflected[ 3 ][ 3 ] = { { 1, 0, 0 }, { 0, 1, 0 }, { 0, 0, -1 } };
+	meshVertex_t &first				  = meshes[ 0 ].vertices[ 0 ];
+	first.normal[ 0 ]				  = 0.70710678f;
+	first.normal[ 1 ]				  = 0.70710678f;
+	first.normal[ 2 ]				  = 0;
+	uint64_t work					  = 2;
+	Check( !TransformStaticMd3( meshes, scale, axis, limits, work ) && first.xyz[ 0 ] == -1,
+		   "under-budget MD3 transform modified source geometry" );
+	work = 3;
+	Check( !TransformStaticMd3( meshes, scale, reflected, limits, work ) && work == 3 && first.xyz[ 0 ] == -1,
+		   "reflected MD3 transform did not preserve winding on rejection" );
+	Check( TransformStaticMd3( meshes, scale, axis, limits, work ) && work == 0 && first.xyz[ 0 ] == 0 &&
+			   first.xyz[ 1 ] == -2 && fabs( first.normal[ 0 ] + 0.89442719f ) < 0.00001f &&
+			   fabs( first.normal[ 1 ] - 0.4472136f ) < 0.00001f && first.st[ 0 ] == 1.25f && first.st[ 1 ] == -0.75f &&
+			   meshes[ 0 ].indices[ 2 ] == 2,
+		   "placed MD3 pose lost rotation, inverse-scale smooth normals, UVs or winding" );
 	Check( !ReadStaticMd3( bytes, sizeof( bytes ) - 1, limits, meshes ) && meshes.Num( ) == 0,
 		   "MD3 parser exposed truncated geometry" );
 	PutInt( surface + 116, 3 );
@@ -1547,6 +1635,48 @@ static void TestStaticMd3( ) {
 	limits.cancelled = Cancel;
 	limits.context	 = &cancelAfter;
 	Check( !ReadStaticMd3( bytes, sizeof( bytes ), limits, meshes ), "MD3 ignored cancellation" );
+}
+
+static void TestRoffClip( ) {
+	unsigned char data[ 84 ] = { 'R', 'O', 'F', 'F' };
+	PutInt( data + 4, 2 );
+	PutInt( data + 8, 2 );
+	PutInt( data + 12, 50 );
+	PutFloat( data + 28, -4.0f );
+	PutFloat( data + 40, 30.0f );
+	PutInt( data + 44, -1 );
+	PutFloat( data + 60, -99.0f );
+	PutInt( data + 76, -1 );
+	roffClip_t clip;
+	Check( ReadRoffClip( data, sizeof( data ), clip ) && clip.frameCount == 2 && clip.milliseconds == 50 &&
+			   clip.samples[ 0 ][ 2 ] == 0.0f && clip.samples[ 1 ][ 2 ] == -4.0f && clip.samples[ 1 ][ 5 ] == 30.0f,
+		   "ROFF lost authored timing, axes, or Raven's terminal hold" );
+	Check( !ReadRoffClip( data, sizeof( data ) - 1, clip ), "ROFF accepted truncation" );
+	PutInt( data + 12, 49 );
+	Check( !ReadRoffClip( data, sizeof( data ), clip ), "ROFF accepted a too-short interval" );
+	PutInt( data + 12, 50 );
+	PutInt( data + 80, 1 );
+	Check( !ReadRoffClip( data, sizeof( data ), clip ), "ROFF silently discarded a note track" );
+	PutInt( data + 80, 0 );
+	PutInt( data + 60, 0x7f800000 );
+	Check( !ReadRoffClip( data, sizeof( data ), clip ), "ROFF accepted an infinite final delta" );
+}
+
+static void TestRoffFrameLimit( ) {
+	unsigned char data[ 20 + 161 * 32 ] = { 'R', 'O', 'F', 'F' };
+	PutInt( data + 4, 2 );
+	PutInt( data + 8, 160 );
+	PutInt( data + 12, 50 );
+	for ( int i = 0; i < 161; ++i ) {
+		PutFloat( data + 20 + i * 32, 1.0f );
+		PutInt( data + 44 + i * 32, -1 );
+	}
+	roffClip_t clip;
+	Check( ReadRoffClip( data, 20 + 160 * 32, clip ) && clip.frameCount == 160 && clip.milliseconds == 50 &&
+			   clip.samples[ 159 ][ 0 ] == 159.0f,
+		   "ROFF rejected the maximum clip length or lost its final sample" );
+	PutInt( data + 8, 161 );
+	Check( !ReadRoffClip( data, sizeof( data ), clip ), "ROFF accepted a clip beyond the frame limit" );
 }
 
 static void TestLwoExport( ) {
@@ -2738,6 +2868,9 @@ static void TestGlaView( ) {
 			   view.ReadBone( 0, bone ) && strcmp( bone.name, "root" ) == 0 && bone.parent == -1 &&
 			   view.ReadLocalPose( 0, 0, pose ) && pose.rotation[ 0 ] == 1.0f && pose.translation[ 0 ] == 1.0f,
 		   "valid GLA skeleton or compressed pose was rejected" );
+	testFile_t unsupportedAF;
+	Check( !WriteRavenHumanoidAF( unsupportedAF, view, "fixture" ) && unsupportedAF.bytes.Num( ) == 0,
+		   "Single-bone GLA published an unsupported humanoid AF" );
 	unsigned char rotatedData[ sizeof( data ) ];
 	memcpy( rotatedData, data, sizeof( data ) );
 	const float bind[ 12 ]		  = { 0, -1, 0, 2, 1, 0, 0, 0, 0, 0, 1, 0 };
@@ -2749,6 +2882,8 @@ static void TestGlaView( ) {
 	glaView_t rotated;
 	Check( rotated.Open( rotatedData, sizeof( rotatedData ) ), "Rotated GLA tag fixture was rejected" );
 	TestGlmView( view, rotated );
+	int unsupportedParents[ glaView_t::MAX_BONES ];
+	Check( !RavenHumanoidParents( view, unsupportedParents ), "Anatomical export accepted a non-humanoid skeleton" );
 	bspSettings_t limits;
 	limits.maximumReferences = 0;
 	Check( !view.Open( data, sizeof( data ), limits ) && view.BoneCount( ) == 0 && !view.ReadLocalPose( 0, 0, pose ),
@@ -2853,7 +2988,10 @@ int main( int argc, char **argv ) {
 	TestSpriteExport( );
 	TestCollisionGeometry( );
 	TestFogVolume( );
+	TestMd3WeaponTagTrack( );
 	TestStaticMd3( );
+	TestRoffClip( );
+	TestRoffFrameLimit( );
 	TestLwoExport( );
 	TestLwoLargeIndices( );
 	TestLwoMaterialIdentity( );

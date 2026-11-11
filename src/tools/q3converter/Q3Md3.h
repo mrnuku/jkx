@@ -11,5 +11,18 @@ namespace q3converter {
 bool ReadStaticMd3( const unsigned char *bytes, int length, const bspSettings_t &limits,
 					idList<surfaceMesh_t> &meshes );
 
+// Bake positive scale and a proper Raven row-basis rotation. Cancelled or
+// malformed geometry is discarded rather than exposing a partial transform.
+bool TransformStaticMd3( idList<surfaceMesh_t> &meshes, const float ( &scale )[ 3 ], const float ( &axis )[ 3 ][ 3 ],
+						 const bspSettings_t &limits, uint64_t &work );
+
+struct md3TagPose_t {
+	float origin[ 3 ];
+	float axis[ 3 ][ 3 ]; // Raven stores the three basis vectors as rows.
+};
+
+bool ReadMd3TagTrack( const unsigned char *bytes, int length, const char *name, bool tagOnly,
+					  const bspSettings_t &limits, idList<md3TagPose_t> &poses );
+
 } // namespace q3converter
 #endif

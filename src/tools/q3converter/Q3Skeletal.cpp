@@ -1,4 +1,5 @@
 #include "Q3Skeletal.h"
+#include "Q3Md3.h"
 #include <cmath>
 
 namespace q3converter {
@@ -682,13 +683,15 @@ bool WriteMd5Surface( md5Writer_t &out, const glmView_t &mesh, int index, const 
 	return out.Print( false, "}\n" );
 }
 
-bool PrepareMd5Joints( const glaView_t &skeleton, md5Joint_t *joints, int *native, int *order ) {
+bool PrepareMd5Joints( const glaView_t &skeleton, md5Joint_t *joints, int *native, int *order,
+					   int ( &parents )[ glaView_t::MAX_BONES ], bool anatomicalHumanoid ) {
 	const int bones = skeleton.BoneCount( );
 	for ( int i = 0; i < bones; ++i ) {
 		if ( !skeleton.ReadBone( i, joints[ i ].source ) || !RigidBind( joints[ i ] ) ||
 			 SameBoneName( joints[ i ].source.name, "jkx_origin" ) ) {
 			return false;
 		}
+		parents[ i ] = joints[ i ].source.parent;
 	}
 	int ordered = 0;
 	while ( ordered < bones ) {
@@ -704,10 +707,187 @@ bool PrepareMd5Joints( const glaView_t &skeleton, md5Joint_t *joints, int *nativ
 			return false;
 		}
 	}
+	if ( anatomicalHumanoid ) {
+		if ( !RavenHumanoidParents( skeleton, parents ) ) {
+			return false;
+		}
+		// Source order still decodes original world poses and preserves mesh weights.
+		// Every repaired parent must precede its child in that same order.
+		for ( int bone = 0; bone < bones; ++bone ) {
+			const int parent = parents[ bone ];
+			if ( parent >= 0 && native[ parent ] >= native[ bone ] ) {
+				return false;
+			}
+		}
+	}
 	return true;
 }
 
 } // namespace
+
+namespace {
+
+struct humanoidAFPart_t {
+	const char *name;
+	const char *joint;
+	const char *start;
+	const char *end;
+	int			parent;
+	int			width;
+	int			limit;
+	bool		hinge;
+};
+
+const humanoidAFPart_t humanoidAFParts[] = {
+	{ "pelvis", "pelvis", "lfemurYZ", "rfemurYZ", -1, 8, 0, false },
+	{ "torso", "lower_lumbar", "lower_lumbar", "cervical", 0, 14, 30, false },
+	{ "head", "cervical", "cervical", "cranium", 1, 9, 35, false },
+	{ "left_upper_arm", "lhumerus", "lhumerus", "lradius", 1, 5, 90, false },
+	{ "left_forearm", "lradius", "lradius", "lhand", 3, 4, 150, true },
+	{ "left_thigh", "lfemurYZ", "lfemurYZ", "ltibia", 0, 7, 75, false },
+	{ "left_calf", "ltibia", "ltibia", "ltalus", 5, 6, 135, true },
+	{ "left_foot", "ltalus", "ltalus", "ltarsal", 6, 5, 35, false },
+	{ "right_upper_arm", "rhumerus", "rhumerus", "rradius", 1, 5, 90, false },
+	{ "right_forearm", "rradius", "rradius", "rhand", 8, 4, 150, true },
+	{ "right_thigh", "rfemurYZ", "rfemurYZ", "rtibia", 0, 7, 75, false },
+	{ "right_calf", "rtibia", "rtibia", "rtalus", 10, 6, 135, true },
+	{ "right_foot", "rtalus", "rtalus", "rtarsal", 11, 5, 35, false },
+};
+
+bool IsAFJointName( const char *name ) {
+	if ( name == NULL || name[ 0 ] == '\0' ) {
+		return false;
+	}
+	for ( const char *at = name; *at != '\0'; ++at ) {
+		if ( !( *at >= 'a' && *at <= 'z' ) && !( *at >= 'A' && *at <= 'Z' ) && !( *at >= '0' && *at <= '9' ) &&
+			 *at != '_' ) {
+			return false;
+		}
+	}
+	return true;
+}
+
+int FindAFJoint( const idList<glaBone_t> &bones, const char *name ) {
+	for ( int i = 0; i < bones.Num( ); ++i ) {
+		if ( strcmp( bones[ i ].name, name ) == 0 ) {
+			return i;
+		}
+	}
+	return -1;
+}
+
+bool IsAFSegment( const glaBone_t &start, const glaBone_t &end ) {
+	double squaredLength = 0.0;
+	for ( int axis = 0; axis < 3; ++axis ) {
+		const double difference = double( start.bind[ axis ][ 3 ] ) - end.bind[ axis ][ 3 ];
+		squaredLength += difference * difference;
+	}
+	return squaredLength > 0.01 && squaredLength <= 1024.0 * 1024.0;
+}
+
+bool WriteAFConstraint( md5Writer_t &out, const humanoidAFPart_t &part ) {
+	if ( !out.Print( false, "%s \"%s_joint\" {\nbody1 \"%s\"\nbody2 \"%s\"\nanchor joint(\"%s\")\n",
+					 part.hinge ? "hinge" : "universalJoint", part.name, part.name, humanoidAFParts[ part.parent ].name,
+					 part.joint ) ) {
+		return false;
+	}
+	if ( part.hinge ) {
+		// Placeholder matching the reference declaration. Calibrate the bend
+		// axis from the final death pose before enabling gameplay use.
+		if ( !out.Print( false, "axis ( 0, 1, 0 )\nlimit 0, %d, 0\n", part.limit ) ) {
+			return false;
+		}
+	} else if ( !out.Print( false,
+							"shafts bonedir(\"%s\",\"%s\"), bonedir(\"%s\",\"%s\")\n"
+							"conelimit bonedir(\"%s\",\"%s\"), %d\n",
+							part.start, part.end, part.end, part.start, part.start, part.end, part.limit ) ) {
+		return false;
+	}
+	return out.Print( false, "friction 0.5\n}\n" );
+}
+
+} // namespace
+
+bool WriteRavenHumanoidAF( idFile &file, const glaView_t &skeleton, const char *name ) {
+	const int partCount = int( sizeof( humanoidAFParts ) / sizeof( humanoidAFParts[ 0 ] ) );
+	if ( !IsAFJointName( name ) || strlen( name ) > 63 || skeleton.BoneCount( ) != 72 || skeleton.IsDefault( ) ) {
+		return false;
+	}
+	idList<glaBone_t> bones;
+	bones.SetNum( skeleton.BoneCount( ) );
+	for ( int i = 0; i < bones.Num( ); ++i ) {
+		if ( !skeleton.ReadBone( i, bones[ i ] ) || !IsAFJointName( bones[ i ].name ) ||
+			 SameBoneName( bones[ i ].name, "jkx_origin" ) ) {
+			return false;
+		}
+	}
+
+	int parents[ glaView_t::MAX_BONES ];
+	int bodyOwners[ glaView_t::MAX_BONES ];
+	int membership[ glaView_t::MAX_BONES ];
+	for ( int i = 0; i < bones.Num( ); ++i ) {
+		bodyOwners[ i ] = -1;
+	}
+	if ( !RavenHumanoidParents( skeleton, parents ) ) {
+		return false;
+	}
+	for ( int i = 0; i < partCount; ++i ) {
+		const humanoidAFPart_t &part  = humanoidAFParts[ i ];
+		const int				joint = FindAFJoint( bones, part.joint );
+		const int				start = FindAFJoint( bones, part.start );
+		const int				end	  = FindAFJoint( bones, part.end );
+		if ( joint < 0 || start < 0 || end < 0 || bodyOwners[ joint ] >= 0 ||
+			 !IsAFSegment( bones[ start ], bones[ end ] ) ) {
+			return false;
+		}
+		bodyOwners[ joint ] = i;
+	}
+	for ( int i = 0; i < bones.Num( ); ++i ) {
+		int bone  = i;
+		int depth = 0;
+		while ( bone >= 0 && bodyOwners[ bone ] < 0 ) {
+			if ( ++depth > bones.Num( ) ) {
+				return false;
+			}
+			bone = parents[ bone ];
+		}
+		membership[ i ] = bone < 0 ? 0 : bodyOwners[ bone ];
+	}
+
+	md5Writer_t out( file );
+	if ( !out.Print( false,
+					 "// Experimental JK2 humanoid AF. Requires repaired MD5 hierarchy and calibrated hinges.\n"
+					 "articulatedFigure %s {\nsettings {\nfriction 0.01, 0.01, 0.8, 0.5\n"
+					 "totalMass 70\ncontents corpse\nclipMask solid, body, corpse\nselfCollision 1\n}\n",
+					 name ) ) {
+		return false;
+	}
+	for ( int i = 0; i < partCount; ++i ) {
+		const humanoidAFPart_t &part = humanoidAFParts[ i ];
+		if ( !out.Print( false,
+						 "body \"%s\" {\njoint \"%s\"\nmod %s\n"
+						 "model bone( joint(\"%s\"), joint(\"%s\"), %d )\norigin bonecenter(\"%s\",\"%s\")\n"
+						 "density 1\ncontainedjoints \"%s",
+						 part.name, i == 0 ? "origin" : part.joint, i == 0 ? "both" : "orientation", part.start,
+						 part.end, part.width, part.start, part.end, i == 0 ? "jkx_origin " : "" ) ) {
+			return false;
+		}
+		for ( int joint = 0; joint < bones.Num( ); ++joint ) {
+			if ( membership[ joint ] == i && !out.Print( false, "%s ", bones[ joint ].name ) ) {
+				return false;
+			}
+		}
+		if ( !out.Print( false, "\"\n}\n" ) ) {
+			return false;
+		}
+	}
+	for ( int i = 1; i < partCount; ++i ) {
+		if ( !WriteAFConstraint( out, humanoidAFParts[ i ] ) ) {
+			return false;
+		}
+	}
+	return out.Print( false, "}\n" );
+}
 
 bool ReadRavenRigidTag( const glmView_t &mesh, const glaView_t &skeleton, int surfaceIndex, ravenRigidTag_t &out ) {
 	out = ravenRigidTag_t( );
@@ -858,17 +1038,90 @@ const char *RavenSurfaceShader( const glmSurface_t &surface, const idList<ravenS
 			   : NULL;
 }
 
+static int FindHumanoidJoint( const idList<glaBone_t> &bones, const char *name ) {
+	for ( int i = 0; i < bones.Num( ); ++i ) {
+		if ( strcmp( bones[ i ].name, name ) == 0 ) {
+			return i;
+		}
+	}
+	return -1;
+}
+
+static bool SetHumanoidParent( const idList<glaBone_t> &bones, int *parents, const char *child, const char *parent ) {
+	const int childIndex  = FindHumanoidJoint( bones, child );
+	const int parentIndex = FindHumanoidJoint( bones, parent );
+	if ( childIndex < 0 || parentIndex < 0 || childIndex == parentIndex ) {
+		return false;
+	}
+	parents[ childIndex ] = parentIndex;
+	return true;
+}
+
+bool RavenHumanoidParents( const glaView_t &skeleton, int ( &parents )[ glaView_t::MAX_BONES ] ) {
+	// The experimental rig is restricted to the verified retail Outcast GLA family.
+	if ( skeleton.BoneCount( ) != 72 || skeleton.IsDefault( ) ) {
+		return false;
+	}
+	idList<glaBone_t> bones;
+	bones.SetNum( skeleton.BoneCount( ) );
+	for ( int i = 0; i < bones.Num( ); ++i ) {
+		if ( !skeleton.ReadBone( i, bones[ i ] ) ) {
+			return false;
+		}
+		parents[ i ] = bones[ i ].parent;
+	}
+	if ( FindHumanoidJoint( bones, "pelvis" ) < 0 || FindHumanoidJoint( bones, "lower_lumbar" ) < 0 ||
+		 FindHumanoidJoint( bones, "thoracic" ) < 0 ) {
+		return false;
+	}
+
+	const char		  sides[]	   = { 'l', 'r' };
+	const char *const links[][ 2 ] = {
+		{ "femurX", "femurYZ" },  { "tibia", "femurX" },	 { "talus", "tibia" },
+		{ "tarsal", "talus" },	  { "humerus", "clavical" }, { "humerusX", "humerus" },
+		{ "radius", "humerusX" }, { "radiusX", "radius" },	 { "hand", "radiusX" },
+	};
+	for ( char side : sides ) {
+		for ( const char *const( &link )[ 2 ] : links ) {
+			char child[ 32 ];
+			char parent[ 32 ];
+			idStr::snPrintf( child, sizeof( child ), "%c%s", side, link[ 0 ] );
+			idStr::snPrintf( parent, sizeof( parent ), "%c%s", side, link[ 1 ] );
+			if ( !SetHumanoidParent( bones, parents, child, parent ) ) {
+				return false;
+			}
+		}
+		for ( int digit = 1; digit <= 5; ++digit ) {
+			char parent[ 32 ];
+			idStr::snPrintf( parent, sizeof( parent ), "%chand", side );
+			for ( int joint = 1; joint <= 3; ++joint ) {
+				char child[ 32 ];
+				idStr::snPrintf( child, sizeof( child ), "%c_d%d_j%d", side, digit, joint );
+				if ( !SetHumanoidParent( bones, parents, child, parent ) ) {
+					return false;
+				}
+				idStr::snPrintf( parent, sizeof( parent ), "%s", child );
+			}
+		}
+	}
+	return SetHumanoidParent( bones, parents, "rhang_tag_bone", "rhand" ) &&
+		   SetHumanoidParent( bones, parents, "mc5", "lhand" ) && SetHumanoidParent( bones, parents, "mc7", "rhand" );
+}
+
 bool WriteMd5Mesh( idFile &file, const glmView_t &mesh, const glaView_t &skeleton, const bspSettings_t &limits,
-				   const char *const *materials ) {
+				   const char *const *materials, bool anatomicalHumanoid ) {
 	md5Joint_t joints[ glaView_t::MAX_BONES ];
 	int		   native[ glaView_t::MAX_BONES ] = { };
 	int		   order[ glaView_t::MAX_BONES ];
+	int		   parents[ glaView_t::MAX_BONES ];
 	const int  bones = skeleton.BoneCount( );
 	if ( bones == 0 || bones != mesh.BoneCount( ) || mesh.SurfaceCount( ) == 0 ||
-		 sizeof( joints ) + sizeof( native ) + sizeof( order ) > limits.memoryLimit ) {
+		 sizeof( joints ) + sizeof( native ) + sizeof( order ) + sizeof( parents ) +
+				 ( anatomicalHumanoid ? size_t( bones ) * sizeof( glaBone_t ) : 0 ) >
+			 limits.memoryLimit ) {
 		return false;
 	}
-	if ( !PrepareMd5Joints( skeleton, joints, native, order ) ) {
+	if ( !PrepareMd5Joints( skeleton, joints, native, order, parents, anatomicalHumanoid ) ) {
 		return false;
 	}
 	int		 surfaces = 0;
@@ -901,7 +1154,7 @@ bool WriteMd5Mesh( idFile &file, const glmView_t &mesh, const glaView_t &skeleto
 		}
 		double rotation[ 3 ];
 		Md5Quaternion( matrix, rotation );
-		const int parent = joint.source.parent;
+		const int parent = parents[ order[ i ] ];
 		if ( !out.Print( false, "\"%s\" %d ", joint.source.name, parent < 0 ? 0 : native[ parent ] ) ||
 			 !out.Print( true, "( %.9g %.9g %.9g ) ( %.9g %.9g %.9g )\n", -double( joint.source.bind[ 1 ][ 3 ] ),
 						 double( joint.source.bind[ 0 ][ 3 ] ), double( joint.source.bind[ 2 ][ 3 ] ), rotation[ 0 ],
@@ -1088,21 +1341,23 @@ bool ReadRavenClip( const unsigned char *data, int length, const char *name, int
 }
 
 bool WriteMd5Anim( idFile &file, const glmView_t &mesh, const glaView_t &skeleton, int first, int count, int frameRate,
-				   const bspSettings_t &limits, float rootSpeed ) {
+				   const bspSettings_t &limits, float rootSpeed, bool anatomicalHumanoid ) {
 	md5Joint_t	   joints[ glaView_t::MAX_BONES ];
 	md5Transform_t skin[ glaView_t::MAX_BONES ];
 	md5Transform_t pose[ glaView_t::MAX_BONES ];
 	double		   radius[ glaView_t::MAX_BONES ] = { };
 	int			   native[ glaView_t::MAX_BONES ] = { };
 	int			   order[ glaView_t::MAX_BONES ];
+	int			   parents[ glaView_t::MAX_BONES ];
 	const int	   bones = skeleton.BoneCount( );
 	if ( bones == 0 || bones != mesh.BoneCount( ) || count < 1 || first < 0 || count > skeleton.FrameCount( ) - first ||
 		 !std::isfinite( rootSpeed ) || rootSpeed < 0.0f || rootSpeed > 2000.0f || frameRate == 0 ||
 		 frameRate < -1000 || frameRate > 1000 ||
-		 sizeof( joints ) + sizeof( skin ) + sizeof( pose ) + sizeof( radius ) + sizeof( native ) + sizeof( order ) >
+		 sizeof( joints ) + sizeof( skin ) + sizeof( pose ) + sizeof( radius ) + sizeof( native ) + sizeof( order ) +
+				 sizeof( parents ) + ( anatomicalHumanoid ? size_t( bones ) * sizeof( glaBone_t ) : 0 ) >
 			 limits.memoryLimit ||
 		 uint64_t( count ) * bones * 2 > limits.maximumReferences ||
-		 !PrepareMd5Joints( skeleton, joints, native, order ) ) {
+		 !PrepareMd5Joints( skeleton, joints, native, order, parents, anatomicalHumanoid ) ) {
 		return false;
 	}
 	uint64_t work = limits.maximumReferences - uint64_t( count ) * bones * 2;
@@ -1148,7 +1403,8 @@ bool WriteMd5Anim( idFile &file, const glmView_t &mesh, const glaView_t &skeleto
 	}
 	for ( int i = 0; i < bones; ++i ) {
 		const glaBone_t &bone = joints[ order[ i ] ].source;
-		if ( !out.Print( false, "\"%s\" %d 63 %d\n", bone.name, bone.parent < 0 ? 0 : native[ bone.parent ],
+		const int		 parent = parents[ order[ i ] ];
+		if ( !out.Print( false, "\"%s\" %d 63 %d\n", bone.name, parent < 0 ? 0 : native[ parent ],
 						 i * 6 + rootComponents ) ) {
 			return false;
 		}
@@ -1189,7 +1445,7 @@ bool WriteMd5Anim( idFile &file, const glmView_t &mesh, const glaView_t &skeleto
 	}
 	for ( int i = 0; i < bones; ++i ) {
 		const int bone	 = order[ i ];
-		const int parent = joints[ bone ].source.parent;
+		const int parent = parents[ bone ];
 		if ( !WriteMd5Pose( out, parent < 0 ? pose[ bone ] : RelativeTo( pose[ parent ], pose[ bone ] ), true ) ) {
 			return false;
 		}
@@ -1209,12 +1465,171 @@ bool WriteMd5Anim( idFile &file, const glmView_t &mesh, const glaView_t &skeleto
 		}
 		for ( int i = 0; i < bones; ++i ) {
 			const int bone	 = order[ i ];
-			const int parent = joints[ bone ].source.parent;
+			const int parent = parents[ bone ];
 			if ( !WriteMd5Pose( out, parent < 0 ? pose[ bone ] : RelativeTo( pose[ parent ], pose[ bone ] ), false ) ) {
 				return false;
 			}
 		}
 		if ( !out.Print( false, "}\n" ) ) {
+			return false;
+		}
+	}
+	return true;
+}
+
+static md5Transform_t Md5FromMd3Tag( const md3TagPose_t &tag ) {
+	md5Transform_t result;
+	for ( int row = 0; row < 3; ++row ) {
+		result.origin[ row ] = tag.origin[ row ];
+		for ( int col = 0; col < 3; ++col ) {
+			result.axis[ row ][ col ] = tag.axis[ col ][ row ];
+		}
+	}
+	return result;
+}
+
+static bool CheckTaggedWeaponMesh( const surfaceMesh_t &mesh ) {
+	return mesh.valid && mesh.renderable && mesh.vertices.Num( ) > 0 && mesh.vertices.Num( ) <= 4096 &&
+		   mesh.indices.Num( ) > 0 && mesh.indices.Num( ) <= 16384 && mesh.indices.Num( ) % 3 == 0;
+}
+
+static uint64_t CheckTaggedWeaponMeshes( const surfaceMesh_t *meshes, int count, uint64_t &vertices ) {
+	vertices = 0;
+	if ( meshes == NULL || count < 1 || count > 16 ) {
+		return 0;
+	}
+	uint64_t indices = 0;
+	for ( int i = 0; i < count; ++i ) {
+		if ( !CheckTaggedWeaponMesh( meshes[ i ] ) ) {
+			return 0;
+		}
+		vertices += meshes[ i ].vertices.Num( );
+		indices += meshes[ i ].indices.Num( );
+	}
+	return vertices + indices;
+}
+
+static bool WriteMd5TaggedWeaponSurface( md5Writer_t &out, const surfaceMesh_t &mesh, const char *material,
+										 const bspSettings_t &limits ) {
+	if ( !out.Print( false, "mesh {\nshader \"%s\"\nnumverts %d\n", material, mesh.vertices.Num( ) ) ) {
+		return false;
+	}
+	for ( int index = 0; index < mesh.vertices.Num( ); ++index ) {
+		const meshVertex_t &vertex = mesh.vertices[ index ];
+		if ( ( limits.cancelled != NULL && limits.cancelled( limits.context ) ) ||
+			 !out.Print( true, "vert %d ( %.9g %.9g ) %d 1\n", index, double( vertex.st[ 0 ] ),
+						 double( vertex.st[ 1 ] ), index ) ) {
+			return false;
+		}
+	}
+	if ( !out.Print( false, "numtris %d\n", mesh.indices.Num( ) / 3 ) ) {
+		return false;
+	}
+	for ( int index = 0; index < mesh.indices.Num( ); index += 3 ) {
+		if ( !out.Print( false, "tri %d %d %d %d\n", index / 3, mesh.indices[ index ], mesh.indices[ index + 1 ],
+						 mesh.indices[ index + 2 ] ) ) {
+			return false;
+		}
+	}
+	if ( !out.Print( false, "numweights %d\n", mesh.vertices.Num( ) ) ) {
+		return false;
+	}
+	for ( int index = 0; index < mesh.vertices.Num( ); ++index ) {
+		const meshVertex_t &vertex = mesh.vertices[ index ];
+		if ( !out.Print( true, "weight %d 1 1 ( %.9g %.9g %.9g )\n", index, double( vertex.xyz[ 0 ] ),
+						 double( vertex.xyz[ 1 ] ), double( vertex.xyz[ 2 ] ) ) ) {
+			return false;
+		}
+	}
+	return out.Print( false, "}\n" );
+}
+
+bool WriteMd5TaggedWeaponMesh( idFile &file, const surfaceMesh_t *meshes, int meshCount, const char *const *materials,
+							   const md3TagPose_t &weapon, const md3TagPose_t &flash, const bspSettings_t &limits ) {
+	uint64_t	   vertices;
+	const uint64_t references = CheckTaggedWeaponMeshes( meshes, meshCount, vertices );
+	if ( references == 0 || references > limits.maximumReferences || materials == NULL ) {
+		return false;
+	}
+	for ( int i = 0; i < meshCount; ++i ) {
+		if ( materials[ i ] == NULL || materials[ i ][ 0 ] == '\0' ) {
+			return false;
+		}
+	}
+	md5Writer_t out( file );
+	if ( !out.Print( false,
+					 "MD5Version 10\ncommandline \"\"\nnumJoints 3\nnumMeshes %d\njoints {\n"
+					 "\"origin\" -1 ( 0 0 0 ) ( 0 0 0 )\n\"tag_weapon\" 0 ",
+					 meshCount ) ||
+		 !WriteMd5Pose( out, Md5FromMd3Tag( weapon ), true ) || !out.Print( false, "\"tag_flash\" 1 " ) ||
+		 !WriteMd5Pose( out, Compose( Md5FromMd3Tag( weapon ), Md5FromMd3Tag( flash ) ), true ) ||
+		 !out.Print( false, "}\n" ) ) {
+		return false;
+	}
+	for ( int i = 0; i < meshCount; ++i ) {
+		if ( !WriteMd5TaggedWeaponSurface( out, meshes[ i ], materials[ i ], limits ) ) {
+			return false;
+		}
+	}
+	return true;
+}
+
+static bool WriteMd5WeaponFrameBounds( md5Writer_t &out, const surfaceMesh_t *meshes, int meshCount,
+									   const md5Transform_t &transform ) {
+	double low[ 3 ]	 = { };
+	double high[ 3 ] = { };
+	for ( int meshIndex = 0; meshIndex < meshCount; ++meshIndex ) {
+		const surfaceMesh_t &mesh = meshes[ meshIndex ];
+		for ( int index = 0; index < mesh.vertices.Num( ); ++index ) {
+			const meshVertex_t &vertex = mesh.vertices[ index ];
+			for ( int row = 0; row < 3; ++row ) {
+				double value = transform.origin[ row ];
+				for ( int col = 0; col < 3; ++col ) {
+					value += transform.axis[ row ][ col ] * vertex.xyz[ col ];
+				}
+				if ( ( meshIndex == 0 && index == 0 ) || value < low[ row ] ) {
+					low[ row ] = value;
+				}
+				if ( ( meshIndex == 0 && index == 0 ) || value > high[ row ] ) {
+					high[ row ] = value;
+				}
+			}
+		}
+	}
+
+	return out.Print( true, "( %.9g %.9g %.9g ) ( %.9g %.9g %.9g )\n", low[ 0 ] - 0.01, low[ 1 ] - 0.01,
+					  low[ 2 ] - 0.01, high[ 0 ] + 0.01, high[ 1 ] + 0.01, high[ 2 ] + 0.01 );
+}
+
+bool WriteMd5TaggedWeaponAnim( idFile &file, const surfaceMesh_t *meshes, int meshCount, const md3TagPose_t *weapon,
+							   int count, const md3TagPose_t &flash, int frameRate, const bspSettings_t &limits ) {
+	uint64_t vertices;
+	if ( CheckTaggedWeaponMeshes( meshes, meshCount, vertices ) == 0 || weapon == NULL || count < 1 || count > 64 ||
+		 frameRate < 1 || frameRate > 120 || uint64_t( count ) * vertices > limits.maximumReferences ) {
+		return false;
+	}
+	md5Writer_t out( file );
+	if ( !out.Print( false,
+					 "MD5Version 10\ncommandline \"\"\nnumFrames %d\nnumJoints 3\nframeRate %d\n"
+					 "numAnimatedComponents 6\nhierarchy {\n\"origin\" -1 0 0\n\"tag_weapon\" 0 63 0\n"
+					 "\"tag_flash\" 1 0 6\n}\nbounds {\n",
+					 count, frameRate ) ) {
+		return false;
+	}
+	for ( int frame = 0; frame < count; ++frame ) {
+		if ( ( limits.cancelled != NULL && limits.cancelled( limits.context ) ) ||
+			 !WriteMd5WeaponFrameBounds( out, meshes, meshCount, Md5FromMd3Tag( weapon[ frame ] ) ) ) {
+			return false;
+		}
+	}
+	if ( !out.Print( false, "}\nbaseframe {\n( 0 0 0 ) ( 0 0 0 )\n" ) ||
+		 !WriteMd5Pose( out, Md5FromMd3Tag( weapon[ 0 ] ), true ) ||
+		 !WriteMd5Pose( out, Md5FromMd3Tag( flash ), true ) || !out.Print( false, "}\n" ) ) {
+		return false;
+	}
+	for ( int frame = 0; frame < count; ++frame ) {
+		if ( !out.Print( false, "frame %d {\n", frame ) ||
+			 !WriteMd5Pose( out, Md5FromMd3Tag( weapon[ frame ] ), false ) || !out.Print( false, "}\n" ) ) {
 			return false;
 		}
 	}
