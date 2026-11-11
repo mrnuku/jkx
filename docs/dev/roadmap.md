@@ -1880,6 +1880,11 @@ and a packed source-grid writer remain open.
   of which at least 7 remain. Count each stage once even where it spans several
   source commits.
   This minimum excludes campaign route verification and the prefab scope review.
+  Count delivery commits separately from these acceptance gates. After the native
+  pickup-policy commit, at least six commits are planned in this rebuild pass:
+  converter pickup mapping/assets, campaign asset closure, LWO material identity,
+  combat diagnostics, arsenal verification and retail character verification.
+  Further source, route and branch-ownership findings can require more commits.
 
   | Area | Remaining stages and historical anchors |
   | --- | --- |
@@ -1919,6 +1924,10 @@ and a packed source-grid writer remain open.
   set native speed explicitly. Source-backed follow-ups restore mine/pack ammo
   pickups, world-model animation lookup, Saber toggling and non-player bolt
   muzzle illumination. Fresh diagnostics pass; their rebuilt checks remain open.
+  Native source-pickup acquisition now has explicit slot registration, bounded
+  shared ammunition, duplicate/full refusal, difficulty filtering and ammo-only
+  isolation. Its native policy fixtures and Release build pass. Converter mapping,
+  asset closure and ordinary-touch qualification are delivered separately.
 
   The DEMP2 fixture passes primary damage and short/full alternate release,
   canonical reserve debits and silence while charging. The Thermal fixture
