@@ -1,4 +1,5 @@
 #include "Q3Map.h"
+#include "Q3ArsenalPickups.h"
 #include "Q3LightLayout.h"
 #include "Q3Lights.h"
 #include "Q3Surface.h"
@@ -119,6 +120,12 @@ public:
 		Text( "\"\n" );
 	}
 
+	bool SkillExclusions( int flags ) {
+		return ( ( flags & 1 ) == 0 || Text( "\"not_easy\" \"1\"\n" ) ) &&
+			   ( ( flags & 2 ) == 0 || Text( "\"not_medium\" \"1\"\n" ) ) &&
+			   ( ( flags & 4 ) == 0 || Text( "\"not_hard\" \"1\"\n" ) );
+	}
+
 	bool JsonString( const entityView_t &entities, const entityString_t &value ) {
 		const char *source = entities.StringData( value );
 		if ( source == NULL ) {
@@ -176,6 +183,215 @@ static bool Poll( const mapSettings_t &settings, mapReport_t &report ) {
 		return false;
 	}
 	return true;
+}
+
+static bool WriteCampaignNumericParms( mapWriter_t &out, const mapScriptRunner_t &runner, int firstSlot = 0 ) {
+	if ( runner.numericParmCount < 0 ||
+		 runner.numericParmCount > int( sizeof( runner.numericParms ) / sizeof( runner.numericParms[ 0 ] ) ) ) {
+		return false;
+	}
+	for ( int slot = firstSlot; slot < runner.numericParmCount; ++slot ) {
+		if ( !out.Text( "\"jkx_source_parm" ) || !out.Integer( slot + 1 ) || !out.Text( "\" \"" ) ||
+			 !out.Integer( runner.numericParms[ slot ] ) || !out.Text( "\"\n" ) ) {
+			return false;
+		}
+	}
+	return true;
+}
+
+static void WriteMoverRoffs( mapWriter_t &out, const mapScriptRunner_t &runner ) {
+	if ( runner.scriptedRoffs.Num( ) == 0 ) {
+		return;
+	}
+	if ( runner.scriptedRoffs.Num( ) == 1 ) {
+		out.Text( "\"jkx_roff_hall\" \"1\"\n" );
+		if ( runner.scriptedRoffs[ 0 ].frameCount == 160 ) {
+			out.Text( "\"jkx_roff_hall160\" \"1\"\n" );
+		}
+	}
+	out.Text( "\"jkx_roff_mover\" \"1\"\n" );
+	for ( int clipIndex = 0; clipIndex < runner.scriptedRoffs.Num( ); ++clipIndex ) {
+		const roffClip_t &clip = runner.scriptedRoffs[ clipIndex ];
+		char			  header[ 96 ];
+		idStr::snPrintf( header, sizeof( header ), "\"jkx_roff_%d_frames\" \"%d\"\n\"jkx_roff_%d_interval\" \"%d\"\n",
+						 clipIndex, clip.frameCount, clipIndex, clip.milliseconds );
+		out.Text( header );
+		for ( int frame = 0; frame < clip.frameCount; ++frame ) {
+			char key[ 48 ];
+			idStr::snPrintf( key, sizeof( key ), "jkx_roff_%d_%d_pos", clipIndex, frame );
+			out.VectorKey( key, clip.samples[ frame ] );
+			idStr::snPrintf( key, sizeof( key ), "jkx_roff_%d_%d_ang", clipIndex, frame );
+			out.VectorKey( key, clip.samples[ frame ] + 3 );
+		}
+	}
+}
+
+static bool SameShieldHalfSpace( const collisionSide_t &face, const collisionSide_t &bevel, const bspModel_t &model ) {
+	if ( face.compilerBevel || face.source.surface < 0 || !bevel.compilerBevel || bevel.source.surface != -1 ) {
+		return false;
+	}
+	double orientation = 0;
+	for ( int axis = 0; axis < 3; ++axis ) {
+		orientation += double( face.plane.normal[ axis ] ) * bevel.plane.normal[ axis ];
+	}
+	if ( orientation < 0.999999 || orientation > 1.000001 ) {
+		return false;
+	}
+	// The signed separation is affine. Bounding it at all corners bounds it over the whole model.
+	constexpr double tolerance = 0.01;
+	for ( int corner = 0; corner < 8; ++corner ) {
+		double difference = double( face.plane.distance ) - bevel.plane.distance;
+		for ( int axis = 0; axis < 3; ++axis ) {
+			const double coordinate = ( corner & ( 1 << axis ) ) != 0 ? model.maximum[ axis ] : model.minimum[ axis ];
+			difference -= coordinate * ( double( face.plane.normal[ axis ] ) - bevel.plane.normal[ axis ] );
+		}
+		if ( difference < -tolerance || difference > tolerance ) {
+			return false;
+		}
+	}
+	return true;
+}
+
+static bool WriteCampaignBrushes( const bspView_t &bsp, const bspModel_t &model, const char *material, mapWriter_t &out,
+								  const mapSettings_t &settings, mapReport_t &report,
+								  bool canonicalCoreShield = false ) {
+	collisionHull_t hull;
+	for ( int i = 0; i < model.brushCount; ++i ) {
+		geometrySettings_t geometry = settings.geometry;
+		geometry.limits.memoryLimit -= 4096;
+		geometry.limits.maximumReferences -= report.references;
+		if ( !DecodeBrush( bsp, model.firstBrush + i, geometry, hull, report.geometry ) ) {
+			report.error = MAP_GEOMETRY_ERROR;
+			return false;
+		}
+		report.references += report.geometry.referencesProcessed;
+		if ( hull.sides.Num( ) < 4 ||
+			 ( canonicalCoreShield && ( model.brushCount != 1 || hull.sides.Num( ) != 11 ||
+										!SameShieldHalfSpace( hull.sides[ 7 ], hull.sides[ 9 ], model ) ||
+										!SameShieldHalfSpace( hull.sides[ 6 ], hull.sides[ 10 ], model ) ) ) ) {
+			report.error = MAP_BAD_INPUT;
+			return false;
+		}
+		out.Text( "{\nbrushDef3\n{\n" );
+		for ( int side = 0; side < hull.sides.Num( ); ++side ) {
+			if ( !Poll( settings, report ) ) {
+				return false;
+			}
+			if ( canonicalCoreShield && side >= 9 ) {
+				continue;
+			}
+			const bspPlane_t &plane = hull.sides[ side ].plane;
+			out.Text( "( " );
+			for ( int axis = 0; axis < 3; ++axis ) {
+				out.Scalar( plane.normal[ axis ] );
+				out.Text( " " );
+			}
+			out.Scalar( -plane.distance );
+			out.Text( " ) ( ( 0.015625 0 0 ) ( 0 0.015625 0 ) ) \"" );
+			out.Text( material );
+			out.Text( "\"\n" );
+		}
+		out.Text( "}\n}\n" );
+	}
+	return report.error == MAP_OK;
+}
+
+static bool WriteCampaignTrigger( const bspView_t &bsp, const mapScriptRunner_t &trigger, mapWriter_t &out,
+								  const mapSettings_t &settings, mapReport_t &report ) {
+	bspModel_t model;
+	if ( !bsp.ReadModel( trigger.triggerModel, model ) || model.brushCount <= 0 ) {
+		report.error = MAP_BAD_INPUT;
+		return false;
+	}
+	if ( trigger.alwaysOnUseBrush ) {
+		out.Text( "{\n\"classname\" \"func_static\"\n\"name\" \"q3_confirm_panel_" );
+		out.Integer( trigger.sourceEntity );
+		out.Text( "\"\n\"model\" \"q3_confirm_panel_" );
+		out.Integer( trigger.sourceEntity );
+		out.Text( "\"\n\"solid\" \"1\"\n\"usable\" \"1\"\n\"jkx_player_use_brush\" \"1\"\n"
+				  "\"jkx_use_cooldown_ms\" \"" );
+		out.Integer( int( trigger.wait * 1000.0f + 0.5f ) );
+		out.Text( "\"\n\"jkx_source_targetname\" \"" );
+		out.Text( trigger.targetName );
+		out.Text( "\"\n\"jkx_source_target\" \"" );
+		out.Text( trigger.relayTarget );
+		out.Text( "\"\n\"q3_source_entity\" \"" );
+		out.Integer( trigger.sourceEntity );
+		out.Text( "\"\n" );
+		char material[ 512 ];
+		idStr::snPrintf( material, sizeof( material ), "%s/solid_translucent", settings.materialPrefix );
+		return WriteCampaignBrushes( bsp, model, material, out, settings, report ) && out.Text( "}\n" );
+	}
+	out.Text( "{\n\"classname\" \"" );
+	out.Text( trigger.triggerHurtDamage > 0 ? "trigger_hurt" : "trigger_multiple" );
+	out.Text( "\"\n\"name\" \"q3_trigger_" );
+	out.Integer( trigger.sourceEntity );
+	out.Text( "\"\n\"model\" \"q3_trigger_" );
+	out.Integer( trigger.sourceEntity );
+	out.Text( "\"\n\"jkx_brush_trigger\" \"1\"\n\"q3_source_entity\" \"" );
+	out.Integer( trigger.sourceEntity );
+	out.Text( "\"\n\"jkx_source_targetname\" \"" );
+	out.Text( trigger.targetName );
+	out.Text( "\"\n\"jkx_source_script_targetname\" \"" );
+	out.Text( trigger.scriptTargetName );
+	if ( trigger.triggerHurtDamage > 0 ) {
+		if ( trigger.walkwayHurt ) {
+			if ( trigger.triggerHurtDamage != 10000 || trigger.triggerHurtPlayerOnly || trigger.wait != 0 ) {
+				report.error = MAP_BAD_INPUT;
+				return false;
+			}
+			out.Text( "\"\n\"jkx_coolant_hurt\" \"1\"\n\"jkx_walkway_hurt\" \"1\"\n\"on\" \"0\"\n"
+					  "\"delay\" \"0\"\n\"def_damage\" \"jkx_damage_walkway\"\n" );
+			return WriteCampaignBrushes( bsp, model, "textures/common/trigmulti", out, settings, report ) &&
+				   out.Text( "}\n" );
+		}
+		out.Text( "\"\n\"jkx_coolant_hurt\" \"1\"\n\"on\" \"1\"\n\"delay\" \"" );
+		out.Scalar( trigger.wait );
+		out.Text( "\"\n" );
+		if ( trigger.triggerHurtPlayerOnly ) {
+			out.Text( "\"playerOnly\" \"1\"\n\"def_damage\" \"jkx_damage_generator_" );
+			out.Integer( trigger.triggerHurtDamage );
+			out.Text( "\"\n" );
+		} else {
+			out.Text( "\"def_damage\" \"jkx_damage_coolant\"\n" );
+		}
+		return WriteCampaignBrushes( bsp, model, "textures/common/trigmulti", out, settings, report ) &&
+			   out.Text( "}\n" );
+	}
+	out.Text( "\"\n\"jkx_source_target\" \"" );
+	out.Text( trigger.relayTarget );
+	out.Text( "\"\n\"wait\" \"" );
+	out.Scalar( trigger.wait );
+	out.Text( "\"\n\"random\" \"" );
+	out.Scalar( trigger.triggerRandom );
+	out.Text( "\"\n\"delay\" \"" );
+	out.Scalar( trigger.delay );
+	out.Text( "\"\n" );
+	out.Text( trigger.inactive ? "\"jkx_inactive\" \"1\"\n" : "" );
+	out.Text( trigger.triggerUse ? "\"jkx_require_use\" \"1\"\n" : "" );
+	if ( trigger.triggerSound[ 0 ] != '\0' ) {
+		out.Text( "\"snd_jkx_trigger\" \"" );
+		out.Text( trigger.triggerSound );
+		out.Text( "\"\n" );
+	}
+	if ( trigger.triggerNPCOnly || trigger.triggerAnyActor ) {
+		out.Text( trigger.triggerNPCOnly ? "\"noClient\" \"1\"\n\"jkx_npc_touch\" \"1\"\n"
+										 : "\"anyTouch\" \"1\"\n\"jkx_actor_touch\" \"1\"\n" );
+		out.Text( "\"jkx_npc_touch_name\" \"" );
+		out.Text( trigger.triggerNPCName );
+		out.Text( "\"\n" );
+	}
+	if ( trigger.triggerFacing ) {
+		out.Text( "\"facing\" \"1\"\n\"angleLimit\" \"60\"\n\"angleFacing\" \"" );
+		out.Scalar( trigger.triggerYaw );
+		out.Text( "\"\n" );
+	}
+	if ( trigger.triggerCallback ) {
+		out.Text( "\"call\" \"jkx_icarus_runner_" );
+		out.Integer( trigger.sourceEntity );
+		out.Text( "\"\n" );
+	}
+	return WriteCampaignBrushes( bsp, model, "textures/common/trigmulti", out, settings, report ) && out.Text( "}\n" );
 }
 
 static int FilterMask( const collisionPolicy_t &policy ) {
@@ -588,6 +804,7 @@ static bool PreparePointBounds( const bspView_t &bsp, const bspModel_t &model, c
 	uint64_t work = settings.geometry.limits.maximumReferences - report.references;
 	if ( !TrimPointLight( bsp, model, light, *settings.pointTrim, settings.geometry.limits, work, bounds,
 						  settings.worldTriangles ) ) {
+		report.references		 = settings.geometry.limits.maximumReferences - work;
 		report.error			 = MAP_GEOMETRY_ERROR;
 		report.failedLightEntity = light.sourceEntity;
 		return false;
@@ -614,6 +831,7 @@ static bool PrepareRetainedProjector( const bspView_t &bsp, const bspModel_t &mo
 				 ( settings.projectorAreas != NULL &&
 				   !FitProjectorAreaSides( *settings.projectorAreas, settings.geometry.limits, work, projector,
 										   sideTrimmed, &bsp, &model, settings.worldTriangles ) ) ) {
+				report.references		 = settings.geometry.limits.maximumReferences - work;
 				report.error			 = MAP_GEOMETRY_ERROR;
 				report.failedLightEntity = light.sourceEntity;
 				return false;
@@ -829,6 +1047,11 @@ bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, cons
 	out.Text( "\"\n" );
 	if ( settings.jk2Campaign ) {
 		out.Text( "\"jkx_title\" \"jk2\"\n" );
+		if ( settings.jk2PlayerDefinition != NULL ) {
+			out.Text( "\"player\" \"" );
+			out.Text( settings.jk2PlayerDefinition );
+			out.Text( "\"\n" );
+		}
 	}
 	collisionHull_t hull;
 	for ( int i = 0; i < model.brushCount; ++i ) {
@@ -977,9 +1200,1474 @@ bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, cons
 		}
 		out.Text( "\"\n}\n" );
 	}
-	if ( !WriteRetainedLights( bsp, model, out, settings, report ) ||
-		 !WriteSurfaceLights( out, settings, report ) ) {
+	if ( settings.retainedLights != NULL && !WriteRetainedLights( bsp, model, out, settings, report ) ) {
 		return false;
+	}
+	if ( !WriteSurfaceLights( out, settings, report ) ) {
+		return false;
+	}
+	for ( int i = 0; i < settings.scriptRunnerCount; ++i ) {
+		if ( !Poll( settings, report ) ) {
+			return false;
+		}
+		const mapScriptRunner_t &runner = settings.scriptRunners[ i ];
+		if ( runner.aimPropModel > 0 ) {
+			bspModel_t model;
+			if ( !bsp.ReadModel( runner.aimPropModel, model ) || model.surfaceCount != 0 || model.brushCount != 1 ) {
+				report.error = MAP_BAD_INPUT;
+				return false;
+			}
+			out.Text( "{\n\"classname\" \"func_static\"\n\"name\" \"q3_aim_prop_" );
+			out.Integer( runner.sourceEntity );
+			out.Text( "\"\n\"q3_source_entity\" \"" );
+			out.Integer( runner.sourceEntity );
+			out.Text( "\"\n\"jkx_source_targetname\" \"" );
+			out.Text( runner.targetName );
+			out.Text( "\"\n\"hide\" \"1\"\n\"solid\" \"0\"\n" );
+			out.VectorKey( "origin", runner.origin );
+			out.VectorKey( "mins", model.minimum );
+			out.VectorKey( "maxs", model.maximum );
+			out.Text( "}\n" );
+			continue;
+		}
+		if ( runner.ceilingTurret ) {
+			out.Text( "{\n\"classname\" \"jkx_ceiling_turret\"\n\"name\" \"q3_ceiling_turret_" );
+			out.Integer( runner.sourceEntity );
+			out.Text( "\"\n\"q3_source_entity\" \"" );
+			out.Integer( runner.sourceEntity );
+			out.Text( "\"\n\"jkx_source_targetname\" \"" );
+			out.Text( runner.targetName );
+			out.Text( "\"\n\"jkx_turret_start_off\" \"" );
+			out.Text( runner.inactive ? "1" : "0" );
+			out.Text( "\"\n\"angle\" \"" );
+			out.Scalar( runner.emplacedYaw );
+			out.Text( "\"\n\"jkx_turret_radius\" \"" );
+			out.Scalar( runner.ceilingTurretRadius );
+			if ( runner.ceilingTurretNeutral ) {
+				out.Text( "\"\n\"jkx_turret_protected_team\" \"-1" );
+			}
+			out.Text( "\"\n" );
+			out.VectorKey( "origin", runner.origin );
+			out.Text( "}\n" );
+			continue;
+		}
+		if ( runner.emplacedGun ) {
+			out.Text( "{\n\"classname\" \"jkx_emplaced\"\n\"name\" \"q3_emplaced_" );
+			out.Integer( runner.sourceEntity );
+			out.Text( "\"\n\"q3_source_entity\" \"" );
+			out.Integer( runner.sourceEntity );
+			out.Text( "\"\n\"jkx_source_targetname\" \"" );
+			out.Text( runner.targetName );
+			out.Text( "\"\n\"jkx_source_script_targetname\" \"" );
+			out.Text( runner.scriptTargetName );
+			out.Text( "\"\n\"jkx_seat_bone\" \"" );
+			out.Text( runner.emplacedSeat.bone );
+			out.Text( "\"\n\"jkx_inactive\" \"" );
+			out.Text( runner.inactive ? "1" : "0" );
+			out.Text( "\"\n\"angle\" \"" );
+			out.Scalar( runner.emplacedYaw );
+			out.Text( "\"\n\"jkx_emplaced_ammo\" \"" );
+			out.Integer( runner.emplacedAmmo );
+			out.Text( "\"\n" );
+			out.VectorKey( "origin", runner.origin );
+			out.VectorKey( "jkx_seat_offset", runner.emplacedSeat.offset );
+			const char *const boneKeys[]   = { "jkx_muzzle1_bone", "jkx_muzzle2_bone" };
+			const char *const offsetKeys[] = { "jkx_muzzle1_offset", "jkx_muzzle2_offset" };
+			const char *const axisKeys[]   = { "jkx_muzzle1_axis", "jkx_muzzle2_axis" };
+			for ( int muzzle = 0; muzzle < 2; ++muzzle ) {
+				const mapEmplacedTag_t &tag = runner.emplacedMuzzles[ muzzle ];
+				out.Text( "\"" );
+				out.Text( boneKeys[ muzzle ] );
+				out.Text( "\" \"" );
+				out.Text( tag.bone );
+				out.Text( "\"\n" );
+				out.VectorKey( offsetKeys[ muzzle ], tag.offset );
+				out.Text( "\"" );
+				out.Text( axisKeys[ muzzle ] );
+				out.Text( "\" \"" );
+				for ( int axis = 0; axis < 3; ++axis ) {
+					for ( int component = 0; component < 3; ++component ) {
+						if ( axis != 0 || component != 0 ) {
+							out.Text( " " );
+						}
+						out.Scalar( tag.axis[ axis ][ component ] );
+					}
+				}
+				out.Text( "\"\n" );
+			}
+			out.Text( "}\n" );
+			continue;
+		}
+		if ( runner.mouseSpawner ) {
+			out.Text( "{\n\"classname\" \"jkx_mouse_spawner\"\n\"name\" \"q3_mouse_spawner_" );
+			out.Integer( runner.sourceEntity );
+			out.Text( "\"\n\"q3_source_entity\" \"" );
+			out.Integer( runner.sourceEntity );
+			out.Text( "\"\n\"jkx_source_targetname\" \"" );
+			out.Text( runner.targetName );
+			out.Text( "\"\n\"jkx_mouse_alias\" \"" );
+			out.Text( runner.scriptTargetName );
+			out.Text( "\"\n\"jkx_source_spawn_script\" \"" );
+			out.Text( runner.sourceScript );
+			out.Text( "\"\n\"jkx_spawn_function\" \"jkx_icarus_base_mouse_spawn\"\n\"angle\" \"" );
+			out.Scalar( runner.actorYaw );
+			out.Text( "\"\n" );
+			out.VectorKey( "origin", runner.origin );
+			if ( !out.Text( "}\n" ) ) {
+				return false;
+			}
+			continue;
+		}
+		if ( runner.actorSpawnDef[ 0 ] != '\0' ) {
+			out.Text(
+				runner.actorSpawnCombat
+					? "{\n\"classname\" \"jkx_combat_actor_spawner\"\n\"name\" \"q3_combat_actor_spawner_"
+					: "{\n\"classname\" \"jkx_cinematic_actor_spawner\"\n\"name\" \"q3_cinematic_actor_spawner_" );
+			out.Integer( runner.sourceEntity );
+			out.Text( "\"\n\"q3_source_entity\" \"" );
+			out.Integer( runner.sourceEntity );
+			out.Text( "\"\n\"jkx_source_targetname\" \"" );
+			out.Text( runner.targetName );
+			if ( runner.actorSpawnCombat ) {
+				out.Text( "\"\n\"jkx_spawn_excluded_skills\" \"" );
+				out.Integer( runner.excludedSkills );
+				if ( runner.actorSpawnOnStart ) {
+					out.Text( "\"\n\"jkx_spawn_on_start\" \"1" );
+				}
+				if ( runner.actorSpawnRemovalAlias ) {
+					out.Text( "\"\n\"jkx_spawn_actor_removal_alias\" \"1" );
+				}
+				if ( runner.actorSpawnPatrol ) {
+					out.Text( "\"\n\"jkx_spawn_patrol\" \"1" );
+				}
+				if ( runner.relayTarget[ 0 ] != '\0' ) {
+					out.Text( "\"\n\"jkx_source_death_target\" \"" );
+					out.Text( runner.relayTarget );
+				}
+			}
+			if ( runner.scriptTargetName[ 0 ] != '\0' ) {
+				out.Text( "\"\n\"jkx_spawn_actor_alias\" \"" );
+				out.Text( runner.scriptTargetName );
+			}
+			out.Text( "\"\n\"def_jkx_spawn_actor\" \"" );
+			out.Text( runner.actorSpawnDef );
+			if ( runner.sourceScript[ 0 ] != '\0' ) {
+				out.Text( "\"\n\"jkx_source_spawn_script\" \"" );
+				out.Text( runner.sourceScript );
+				out.Text( "\"\n\"jkx_spawn_function\" \"" );
+				out.Text( runner.actorSpawnFunction[ 0 ] != '\0' ? runner.actorSpawnFunction
+																 : "jkx_icarus_base_cinematic2_start" );
+			}
+			const bool hasNavParameter = runner.actorNavParameter[ 0 ] != '\0';
+			if ( hasNavParameter ) {
+				out.Text( "\"\n\"jkx_source_parm1\" \"" );
+				out.Text( runner.actorNavParameter );
+			}
+			const bool hasSecondNavParameter = runner.actorSecondNavParameter[ 0 ] != '\0';
+			if ( hasSecondNavParameter ) {
+				if ( !hasNavParameter ) {
+					return false;
+				}
+				out.Text( "\"\n\"jkx_source_parm2\" \"" );
+				out.Text( runner.actorSecondNavParameter );
+			}
+			const bool hasThirdNavParameter = runner.actorThirdNavParameter[ 0 ] != '\0';
+			if ( hasThirdNavParameter ) {
+				if ( !hasSecondNavParameter ) {
+					return false;
+				}
+				out.Text( "\"\n\"jkx_source_parm3\" \"" );
+				out.Text( runner.actorThirdNavParameter );
+			}
+			if ( runner.actorUseFunction[ 0 ] != '\0' ) {
+				out.Text( "\"\n\"jkx_actor_use_function\" \"" );
+				out.Text( runner.actorUseFunction );
+				if ( runner.actorUseOnPain ) {
+					out.Text( "\"\n\"jkx_actor_pain_function\" \"" );
+					out.Text( runner.actorUseFunction );
+				}
+			}
+			if ( runner.actorAngerFunction[ 0 ] != '\0' ) {
+				out.Text( "\"\n\"jkx_anger_function\" \"" );
+				out.Text( runner.actorAngerFunction );
+			}
+			out.Text( "\"\n\"angle\" \"" );
+			out.Scalar( runner.actorYaw );
+			out.Text( "\"\n" );
+			out.VectorKey( "jkx_source_origin", runner.origin );
+			const float origin[ 3 ] = { runner.origin[ 0 ], runner.origin[ 1 ], runner.origin[ 2 ] - 24.0f };
+			out.VectorKey( "origin", origin );
+			const int navParameters =
+				int( hasNavParameter ) + int( hasSecondNavParameter ) + int( hasThirdNavParameter );
+			if ( !WriteCampaignNumericParms( out, runner, navParameters ) || !out.Text( "}\n" ) ) {
+				return false;
+			}
+			continue;
+		}
+		if ( runner.actorKind != MAP_ACTOR_NONE ) {
+			const bool cockpitActor =
+				runner.actorKind == MAP_ACTOR_CINEMATIC_JAN || runner.actorKind == MAP_ACTOR_CINEMATIC_KYLE;
+			const bool	cinematic3Actor = runner.actorKind == MAP_ACTOR_CINEMATIC3_KYLE ||
+										  runner.actorKind == MAP_ACTOR_CINEMATIC3_JAN ||
+										  runner.actorKind == MAP_ACTOR_CINEMATIC3_MOTHMA;
+			const char *stem			= "jan";
+			if ( runner.actorKind == MAP_ACTOR_STORMTROOPER || runner.actorKind == MAP_ACTOR_BASE_AMBUSH_GUARD ) {
+				stem = "stormtrooper";
+			} else if ( runner.actorKind == MAP_ACTOR_BASE_SECURITY_OFFICER ) {
+				stem = "base_security_officer";
+			} else if ( runner.actorKind == MAP_ACTOR_CINEMATIC_JAN ) {
+				stem = "cinematic_jan";
+			} else if ( runner.actorKind == MAP_ACTOR_CINEMATIC_KYLE ) {
+				stem = "cinematic_kyle";
+			} else if ( runner.actorKind == MAP_ACTOR_CINEMATIC3_KYLE ) {
+				stem = "cinematic3_kyle";
+			} else if ( runner.actorKind == MAP_ACTOR_CINEMATIC3_JAN ) {
+				stem = "cinematic3_jan";
+			} else if ( runner.actorKind == MAP_ACTOR_CINEMATIC3_MOTHMA ) {
+				stem = "cinematic3_mon_mothma";
+			}
+			out.Text( "{\n\"classname\" \"jkx_" );
+			out.Text( stem );
+			if ( runner.actorHandProps ) {
+				out.Text( "_with_props" );
+			}
+			out.Text( "\"\n\"name\" \"q3_" );
+			out.Text( stem );
+			out.Text( "_" );
+			out.Integer( runner.sourceEntity );
+			out.Text( "\"\n\"q3_source_entity\" \"" );
+			out.Integer( runner.sourceEntity );
+			out.Text( "\"\n\"jkx_source_targetname\" \"" );
+			out.Text( cinematic3Actor || runner.targetName[ 0 ] != '\0' ? runner.targetName : runner.scriptTargetName );
+			out.Text( "\"\n\"jkx_source_script_targetname\" \"" );
+			out.Text( runner.scriptTargetName );
+			out.Text( "\"\n\"jkx_source_death_target\" \"" );
+			out.Text( runner.relayTarget );
+			if ( runner.actorKind == MAP_ACTOR_STORMTROOPER && runner.sourceScript[ 0 ] != '\0' ) {
+				out.Text( "\"\n\"jkx_source_anger_script\" \"" );
+				out.Text( runner.sourceScript );
+				out.Text( "\"\n\"jkx_source_death_script\" \"" );
+				out.Text( runner.sourceScript );
+				out.Text( "\"\n\"jkx_anger_function\" \"jkx_icarus_shuttle_guard_callback" );
+				out.Text( "\"\n\"jkx_death_function\" \"jkx_icarus_shuttle_guard_callback" );
+			}
+			if ( runner.actorKind == MAP_ACTOR_BASE_AMBUSH_GUARD ) {
+				out.Text( "\"\n\"jkx_source_spawn_script\" \"" );
+				out.Text( runner.sourceScript );
+				if ( runner.actorSpawnParm1 != 0 ) {
+					out.Text( "\"\n\"jkx_source_parm1\" \"" );
+					out.Integer( runner.actorSpawnParm1 );
+				}
+				if ( runner.actorInitialCrouch ) {
+					out.Text( "\"\n\"jkx_initial_crouch\" \"1" );
+				}
+			}
+			if ( runner.actorKind == MAP_ACTOR_BASE_SECURITY_OFFICER ) {
+				out.Text( "\"\n\"def_jkx_security_key\" \"jkx_base_security_key" );
+				if ( runner.securityKey >= 2 ) {
+					out.Integer( runner.securityKey );
+					out.Text( "\"\n\"hide\" \"1\"\n\"jkx_source_spawn_script\" \"" );
+					out.Text( runner.sourceScript );
+					if ( runner.actorInitialCrouch ) {
+						out.Text( "\"\n\"jkx_initial_crouch\" \"1" );
+					}
+				} else if ( runner.sourceScript[ 0 ] != '\0' ) {
+					out.Text( "\"\n\"jkx_source_spawn_script\" \"" );
+					out.Text( runner.sourceScript );
+				}
+			}
+			if ( runner.actorSpawnCallback ) {
+				out.Text( "\"\n\"script_init\" \"" );
+				const char *callback =
+					runner.actorInitialCrouch ? "jkx_icarus_base_ambush_crouch2" : "jkx_icarus_base_ambush_stand";
+				if ( runner.securityKey == 2 ) {
+					callback = "jkx_icarus_base_key2_spawn";
+				} else if ( runner.securityKey == 3 ) {
+					callback = "jkx_icarus_base_key3_spawn";
+				}
+				out.Text( callback );
+			}
+			if ( runner.actorKind == MAP_ACTOR_JAN_CROUCH_READY ) {
+				out.Text( "\"\n\"model\" \"jkx_jan_crouch_model" );
+			} else if ( runner.actorKind == MAP_ACTOR_JAN_LIFT_READY ) {
+				out.Text( "\"\n\"model\" \"jkx_jan_lift_model" );
+			} else if ( runner.actorKind == MAP_ACTOR_JAN_ARMED_READY ) {
+				out.Text( "\"\n\"model\" \"" );
+				out.Text( runner.actorJanBoothReady ? "jkx_jan_booth_model" : "jkx_jan_armed_model" );
+				out.Text( "\"\n"
+						  "\"jkx_weapon_none\" \"1\"\n\"action_rangedAttack\" \"1\"\n"
+						  "\"action_rangedAttack_anim\" \"ranged_attack\"\n\"action_rangedAttack_rate\" \"0.8\"\n"
+						  "\"action_rangedAttack_overrideLegs\" \"0\"\n\"def_attack_e11\" \"jkx_projectile_e11_guard" );
+			}
+			out.Text( "\"\n\"cinematic\" \"" );
+			out.Text( runner.actorCinematic ? "1\"\n\"passive\" \"1" : "0" );
+			out.Text( "\"\n\"angle\" \"" );
+			out.Scalar( runner.actorYaw );
+			out.Text( "\"\n" );
+			out.VectorKey( "jkx_source_origin", runner.origin );
+			if ( cinematic3Actor ) {
+				out.Text( "\"jkx_source_spawnflags\" \"224\"\n" );
+			}
+			const float footOffset	= ( cockpitActor || cinematic3Actor ) ? 0.0f : 24.0f;
+			const float origin[ 3 ] = { runner.origin[ 0 ], runner.origin[ 1 ], runner.origin[ 2 ] - footOffset };
+			out.VectorKey( "origin", origin );
+			out.Text( "}\n" );
+			continue;
+		}
+		if ( runner.cockpitSound[ 0 ] != '\0' ) {
+			if ( runner.cinematicMusic ) {
+				out.Text( "{\n\"classname\" \"jkx_cinematic_music\"\n\"name\" \"q3_cinematic_music_" );
+			} else if ( runner.stageLoopSpeaker ) {
+				out.Text( "{\n\"classname\" \"speaker\"\n\"name\" \"q3_stage_speaker_" );
+			} else if ( runner.sourceOneShotSpeaker ) {
+				out.Text( "{\n\"classname\" \"speaker\"\n\"name\" \"q3_source_speaker_" );
+			} else if ( runner.cinematicAudio ) {
+				out.Text( "{\n\"classname\" \"speaker\"\n\"name\" \"q3_cinematic_speaker_" );
+			} else {
+				out.Text( "{\n\"classname\" \"speaker\"\n\"name\" \"q3_cockpit_speaker_" );
+			}
+			out.Integer( runner.sourceEntity );
+			out.Text( "\"\n\"q3_source_entity\" \"" );
+			out.Integer( runner.sourceEntity );
+			out.Text( "\"\n\"jkx_source_targetname\" \"" );
+			out.Text( runner.targetName );
+			out.Text( "\"\n\"s_shader\" \"" );
+			out.Text( runner.cockpitSound );
+			out.Text( "\"\n" );
+			if ( runner.cinematicMusic ) {
+				out.Text( "\"s_waitfortrigger\" \"1\"\n" );
+			} else if ( runner.sourceOneShotSpeaker ) {
+				out.Text( "\"s_looping\" \"0\"\n\"s_waitfortrigger\" \"1\"\n" );
+				out.Text( runner.sourceSpeakerGlobal ? "\"s_global\" \"1\"\n" : "\"s_global\" \"0\"\n" );
+			} else {
+				out.Text( runner.cinematicAudio
+							  ? "\"s_looping\" \"1\"\n\"s_waitfortrigger\" \"1\"\n\"s_global\" \"0\"\n"
+							  : "\"s_looping\" \"1\"\n\"s_waitfortrigger\" \"0\"\n\"s_global\" \"0\"\n" );
+			}
+			if ( runner.cinematicAudio && !runner.stageLoopSpeaker ) {
+				out.Text( "\"cinematic\" \"1\"\n" );
+			}
+			if ( runner.cinematicAudio && !runner.cinematicMusic ) {
+				out.Text( "\"jkx_cinematic_speaker_loop\" \"1\"\n" );
+			}
+			if ( runner.speakerOnActivator ) {
+				out.Text( "\"jkx_speaker_on_activator\" \"1\"\n" );
+			}
+			out.VectorKey( "origin", runner.origin );
+			out.Text( "}\n" );
+			continue;
+		}
+		if ( runner.securityKeyRelease ) {
+			out.Text( "{\n\"classname\" \"jkx_base_security_key4\"\n\"name\" \"q3_base_security_release_" );
+			out.Integer( runner.sourceEntity );
+			out.Text( "\"\n\"q3_source_entity\" \"" );
+			out.Integer( runner.sourceEntity );
+			out.Text( "\"\n\"start_off\" \"1\"\n\"triggerFirst\" \"1\"\n\"jkx_show_on_release\" \"1\"\n"
+					  "\"jkx_source_targetname\" \"" );
+			out.Text( runner.targetName );
+			out.Text( "\"\n\"jkx_source_spawn_script\" \"" );
+			out.Text( runner.sourceScript );
+			out.Text( "\"\n\"angle\" \"" );
+			out.Scalar( runner.actorYaw );
+			out.Text( "\"\n" );
+			out.VectorKey( "jkx_source_origin", runner.origin );
+			const float origin[ 3 ] = { runner.origin[ 0 ], runner.origin[ 1 ], runner.origin[ 2 ] - 16.0f };
+			out.VectorKey( "origin", origin );
+			if ( !out.Text( "}\n" ) ) {
+				return false;
+			}
+			continue;
+		}
+		if ( runner.securityCamera ) {
+			out.Text( "{\n\"classname\" \"jkx_security_camera_retail\"\n\"name\" \"q3_security_camera_" );
+			out.Integer( runner.sourceEntity );
+			out.Text( "\"\n\"q3_source_entity\" \"" );
+			out.Integer( runner.sourceEntity );
+			out.Text( "\"\n\"jkx_source_targetname\" \"" );
+			out.Text( runner.targetName );
+			out.Text( "\"\n\"jkx_source_script_targetname\" \"" );
+			out.Text( runner.scriptTargetName );
+			out.Text( "\"\n\"jkx_spawnflags\" \"" );
+			out.Integer( runner.securityFlags );
+			out.Text( "\"\n\"jkx_security_wait_ms\" \"" );
+			out.Integer( runner.securityWaitMs );
+			out.Text( "\"\n\"rotation\" \"" );
+			for ( int i = 0; i < 9; ++i ) {
+				if ( i > 0 ) {
+					out.Text( " " );
+				}
+				out.Scalar( runner.securityAxis[ i ] );
+			}
+			out.Text( "\"\n" );
+			out.VectorKey( "origin", runner.origin );
+			if ( runner.securityAim[ 0 ] != '\0' ) {
+				out.Text( "\"jkx_security_aim_entity\" \"q3_beam_target_" );
+				out.Text( runner.securityAim );
+				out.Text( "\"\n" );
+			}
+			if ( runner.securityNextEntity >= 0 ) {
+				out.Text( "\"jkx_security_next_entity\" \"q3_security_camera_" );
+				out.Integer( runner.securityNextEntity );
+				out.Text( "\"\n" );
+			}
+			const char *const keys[] = { "jkx_source_target3", "jkx_source_target4", "jkx_security_close_target" };
+			for ( int i = 0; i < 3; ++i ) {
+				if ( runner.securityOutput[ i ][ 0 ] != '\0' ) {
+					out.Text( "\"" );
+					out.Text( keys[ i ] );
+					out.Text( "\" \"" );
+					out.Text( runner.securityOutput[ i ] );
+					out.Text( "\"\n" );
+				}
+			}
+			out.Text( "}\n{\n\"classname\" \"func_static\"\n\"name\" \"q3_security_camera_base_" );
+			out.Integer( runner.sourceEntity );
+			out.Text( "\"\n\"model\" \"models/q3convert/jkx_security_camera_base.lwo\"\n"
+					  "\"noclipmodel\" \"1\"\n\"solid\" \"0\"\n\"angle\" \"" );
+			out.Scalar( runner.securityBaseYaw );
+			out.Text( "\"\n" );
+			const float baseOrigin[] = { runner.origin[ 0 ], runner.origin[ 1 ], runner.origin[ 2 ] + 16.0f };
+			out.VectorKey( "origin", baseOrigin );
+			if ( !out.Text( "}\n" ) ) {
+				return false;
+			}
+			continue;
+		}
+		if ( runner.cargo ) {
+			if ( runner.placedModel[ 0 ] == '\0' ) {
+				report.error = MAP_BAD_INPUT;
+				return false;
+			}
+			out.Text( "{\n\"classname\" \"jkx_cargo\"\n\"name\" \"q3_cargo_" );
+			out.Integer( runner.sourceEntity );
+			out.Text( "\"\n\"q3_source_entity\" \"" );
+			out.Integer( runner.sourceEntity );
+			out.Text( "\"\n\"jkx_source_class\" \"misc_model_cargo_small\"\n\"model\" \"" );
+			out.Text( runner.placedModel );
+			out.Text( "\"\n\"solid\" \"1\"\n" );
+			if ( runner.cargoDrops != 0 ) {
+				out.Text( "\"jkx_source_target\" \"q3_cargo_release_" );
+				out.Integer( runner.sourceEntity );
+				out.Text( "\"\n" );
+			}
+			out.VectorKey( "origin", runner.origin );
+			out.VectorKey( "mins", runner.placedBounds[ 0 ] );
+			out.VectorKey( "maxs", runner.placedBounds[ 1 ] );
+			if ( !out.SkillExclusions( runner.excludedSkills ) || !out.Text( "}\n" ) ) {
+				return false;
+			}
+			const char *const drops[] = { "jkx_rack_medpac", "jkx_shield_small", "jkx_bacta", "jkx_cargo_battery" };
+			const float		  offsets[ 4 ][ 2 ] = { { 16, 16 }, { -16, 16 }, { -16, -16 }, { 16, -16 } };
+			for ( int drop = 0; drop < 4; ++drop ) {
+				if ( ( runner.cargoDrops & ( 1 << drop ) ) == 0 ) {
+					continue;
+				}
+				out.Text( "{\n\"classname\" \"" );
+				out.Text( drops[ drop ] );
+				out.Text( "\"\n\"name\" \"q3_cargo_drop_" );
+				out.Integer( runner.sourceEntity );
+				out.Text( "_" );
+				out.Integer( drop );
+				out.Text( "\"\n\"jkx_source_targetname\" \"q3_cargo_release_" );
+				out.Integer( runner.sourceEntity );
+				out.Text( "\"\n\"start_off\" \"1\"\n\"triggerFirst\" \"1\"\n\"jkx_show_on_release\" \"1\"\n"
+						  "\"jkx_drop_on_release\" \"1\"\n\"nodrop\" \"1\"\n\"spin\" \"0\"\n\"respawn\" \"0\"\n"
+						  "\"no_respawn\" \"1\"\n" );
+				const float origin[ 3 ] = { runner.origin[ 0 ] + offsets[ drop ][ 0 ],
+											runner.origin[ 1 ] + offsets[ drop ][ 1 ], runner.origin[ 2 ] + 16 };
+				out.VectorKey( "origin", origin );
+				if ( !out.SkillExclusions( runner.excludedSkills ) || !out.Text( "}\n" ) ) {
+					return false;
+				}
+			}
+			continue;
+		}
+		if ( runner.placedSource[ 0 ] != '\0' ) {
+			if ( runner.placedModel[ 0 ] == '\0' ) {
+				report.error = MAP_BAD_INPUT;
+				return false;
+			}
+			out.Text( "{\n\"classname\" \"func_static\"\n\"name\" \"q3_placed_model_" );
+			out.Integer( runner.sourceEntity );
+			out.Text( "\"\n\"q3_source_entity\" \"" );
+			out.Integer( runner.sourceEntity );
+			out.Text( "\"\n\"jkx_source_class\" \"" );
+			const bool gun	= runner.rackKind == MAP_RACK_GUN;
+			const bool ammo = runner.rackKind == MAP_RACK_AMMO;
+			out.Text( gun ? "misc_model_gun_rack"
+						  : ( ammo ? "misc_model_ammo_rack"
+								   : ( runner.placedScenery ? "misc_model_static" : "misc_model_breakable" ) ) );
+			out.Text( "\"\n\"jkx_source_model\" \"" );
+			out.Text( runner.placedSource );
+			out.Text( "\"\n\"model\" \"" );
+			out.Text( runner.placedModel );
+			out.Text( runner.placedSolid ? "\"\n\"solid\" \"1\"\n" : "\"\n\"solid\" \"0\"\n\"noclipmodel\" \"1\"\n" );
+			out.VectorKey( "origin", runner.origin );
+			if ( runner.placedSolid ) {
+				out.VectorKey( "mins", runner.placedBounds[ 0 ] );
+				out.VectorKey( "maxs", runner.placedBounds[ 1 ] );
+			}
+			if ( !out.SkillExclusions( runner.excludedSkills ) || !out.Text( "}\n" ) ) {
+				return false;
+			}
+			if ( gun || ammo ) {
+				const int filled	= ammo && ( runner.rackFlags & 64 ) != 0 ? 1 : 3;
+				const int slotCount = ammo && ( runner.rackFlags & 16 ) != 0 ? 4 : filled;
+				for ( int slot = 0; slot < slotCount; ++slot ) {
+					const bool health = slot == 3;
+					if ( !health && slot >= filled ) {
+						continue;
+					}
+					const bool energy = ammo && !health;
+					for ( int variant = 0; variant < ( energy ? 2 : 1 ); ++variant ) {
+						const int exclusions = runner.excludedSkills | ( energy ? ( variant != 0 ? 3 : 4 ) : 0 );
+						if ( exclusions == 7 ) {
+							continue;
+						}
+						out.Text( "{\n\"classname\" \"" );
+						out.Text( gun ? "jkx_rack_e11"
+									  : ( health ? "jkx_rack_medpac"
+												 : ( variant == 0 ? "jkx_rack_energy" : "jkx_rack_energy_hard" ) ) );
+						out.Text( "\"\n\"name\" \"q3_rack_item_" );
+						out.Integer( runner.sourceEntity );
+						out.Text( "_" );
+						out.Integer( slot );
+						if ( variant != 0 ) {
+							out.Text( "_hard" );
+						}
+						out.Text( "\"\n\"jkx_rack_parent\" \"" );
+						out.Integer( runner.sourceEntity );
+						out.Text( "\"\n\"nodrop\" \"1\"\n\"spin\" \"0\"\n\"respawn\" \"0\"\n\"no_respawn\" \"1\"\n" );
+						const mapRackSlot_t &pose = runner.rackSlots[ slot ];
+						out.VectorKey( "origin", pose.origin );
+						out.Text( "\"rotation\" \"" );
+						for ( int value = 0; value < 9; ++value ) {
+							if ( value != 0 ) {
+								out.Text( " " );
+							}
+							out.Scalar( pose.axis[ value ] );
+						}
+						if ( !out.Text( "\"\n" ) || !out.SkillExclusions( exclusions ) || !out.Text( "}\n" ) ) {
+							return false;
+						}
+					}
+				}
+			}
+			continue;
+		}
+		if ( runner.floorStation != MAP_FLOOR_STATION_NONE ) {
+			const bool shield = runner.floorStation == MAP_FLOOR_STATION_SHIELD;
+			out.Text( "{\n\"classname\" \"" );
+			out.Text( shield ? "jkx_floor_station_shield" : "jkx_floor_station_ammo" );
+			out.Text( "\"\n\"name\" \"q3_floor_station_" );
+			out.Integer( runner.sourceEntity );
+			out.Text( "\"\n\"q3_source_entity\" \"" );
+			out.Integer( runner.sourceEntity );
+			out.Text( "\"\n\"jkx_source_class\" \"" );
+			out.Text( shield ? "misc_shield_floor_unit" : "misc_ammo_floor_unit" );
+			out.Text( "\"\n\"jkx_station_count\" \"" );
+			out.Integer( runner.floorStationCharge );
+			out.Text( "\"\n\"jkx_spawnflags\" \"" );
+			out.Integer( runner.floorStationFlags );
+			out.Text( "\"\n\"angle\" \"" );
+			out.Scalar( runner.actorYaw );
+			out.Text( "\"\n" );
+			out.VectorKey( "origin", runner.origin );
+			if ( !out.Text( "}\n" ) ) {
+				return false;
+			}
+			continue;
+		}
+		if ( runner.arsenalPickupSlot != 0 ) {
+			const jk2ArsenalPickup_t *pickup = JK2ArsenalPickup( runner.arsenalPickupSlot, runner.arsenalAmmoOnly );
+			if ( pickup == NULL || runner.arsenalPickupCount < 0 || runner.arsenalPickupCount > 1000000 ||
+				 runner.arsenalPickupFlags < 0 || runner.arsenalPickupFlags > 65535 ) {
+				report.error = MAP_BAD_INPUT;
+				return false;
+			}
+			out.Text( "{\n\"classname\" \"" );
+			out.Text( pickup->nativeClass );
+			out.Text( "\"\n\"name\" \"q3_arsenal_pickup_" );
+			out.Integer( runner.sourceEntity );
+			out.Text( "\"\n\"q3_source_entity\" \"" );
+			out.Integer( runner.sourceEntity );
+			out.Text( "\"\n\"jkx_source_class\" \"" );
+			out.Text( pickup->sourceClass );
+			out.Text( "\"\n\"jkx_arsenal_slot\" \"" );
+			out.Integer( pickup->slot );
+			out.Text( "\"\n\"jkx_arsenal_ammo_only\" \"" );
+			out.Integer( int( pickup->ammoOnly ) );
+			out.Text( "\"\n\"jkx_spawnflags\" \"" );
+			out.Integer( runner.arsenalPickupFlags );
+			out.Text( "\"\n\"count\" \"" );
+			out.Integer( runner.arsenalPickupCount );
+			out.Text( "\"\n\"angle\" \"" );
+			out.Scalar( runner.actorYaw );
+			out.Text( "\"\n" );
+			out.VectorKey( "origin", runner.origin );
+			if ( runner.targetName[ 0 ] != '\0' ) {
+				out.Text( "\"start_off\" \"1\"\n\"triggerFirst\" \"1\"\n\"jkx_show_on_release\" \"1\"\n"
+						  "\"jkx_source_targetname\" \"" );
+				out.Text( runner.targetName );
+				out.Text( "\"\n" );
+			}
+			if ( runner.scriptTargetName[ 0 ] != '\0' ) {
+				out.Text( "\"jkx_source_script_targetname\" \"" );
+				out.Text( runner.scriptTargetName );
+				out.Text( "\"\n" );
+			}
+			if ( runner.relayTarget[ 0 ] != '\0' ) {
+				out.Text( "\"jkx_pickup_target\" \"" );
+				out.Text( runner.relayTarget );
+				out.Text( "\"\n" );
+			}
+			if ( !out.Text( "}\n" ) ) {
+				return false;
+			}
+			continue;
+		}
+		if ( runner.pickupKind != MAP_PICKUP_NONE ) {
+			const bool bacta = runner.pickupKind == MAP_PICKUP_BACTA;
+			out.Text( "{\n\"classname\" \"" );
+			out.Text(
+				bacta ? "jkx_bacta"
+					  : ( runner.pickupKind == MAP_PICKUP_SHIELD_SMALL ? "jkx_shield_small" : "jkx_shield_large" ) );
+			out.Text( bacta ? "\"\n\"name\" \"q3_bacta_pickup_" : "\"\n\"name\" \"q3_shield_pickup_" );
+			out.Integer( runner.sourceEntity );
+			out.Text( "\"\n\"q3_source_entity\" \"" );
+			out.Integer( runner.sourceEntity );
+			out.Text( "\"\n\"angle\" \"" );
+			out.Scalar( runner.actorYaw );
+			out.Text( "\"\n" );
+			if ( runner.targetName[ 0 ] != '\0' ) {
+				out.Text( "\"start_off\" \"1\"\n\"triggerFirst\" \"1\"\n\"jkx_show_on_release\" \"1\"\n"
+						  "\"jkx_source_targetname\" \"" );
+				out.Text( runner.targetName );
+				out.Text( "\"\n" );
+			}
+			if ( ( runner.excludedSkills & 2 ) != 0 ) {
+				out.Text( "\"not_medium\" \"1\"\n" );
+			}
+			if ( ( runner.excludedSkills & 4 ) != 0 ) {
+				out.Text( "\"not_hard\" \"1\"\n" );
+			}
+			out.VectorKey( "origin", runner.origin );
+			if ( !out.Text( "}\n" ) ) {
+				return false;
+			}
+			continue;
+		}
+		if ( runner.baseTripMine ) {
+			out.Text( "{\n\"classname\" \"jkx_base_tripmine\"\n\"name\" \"q3_tripmine_" );
+			out.Integer( runner.sourceEntity );
+			out.Text( "\"\n\"q3_source_entity\" \"" );
+			out.Integer( runner.sourceEntity );
+			out.Text( "\"\n\"jkx_source_targetname\" \"" );
+			out.Text( runner.targetName );
+			out.Text( "\"\n\"jkx_tripmine_start_on\" \"0\"\n\"angle\" \"" );
+			out.Scalar( runner.actorYaw );
+			out.Text( "\"\n\"jkx_source_delay\" \"" );
+			out.Scalar( runner.delay );
+			out.Text( "\"\n" );
+			out.VectorKey( "origin", runner.origin );
+			out.Text( "}\n" );
+			continue;
+		}
+		if ( runner.baseSecurityPanel ) {
+			out.Text( "{\n\"classname\" \"jkx_base_security_panel\"\n\"name\" \"q3_base_security_panel_" );
+			out.Integer( runner.sourceEntity );
+			out.Text( "\"\n\"jkx_security_key\" \"key" );
+			out.Integer( runner.securityKey >= 2 ? runner.securityKey : 1 );
+			if ( runner.securityKey >= 2 ) {
+				out.Text( "\"\n\"jkx_security_inventory_name\" \"#str_" );
+				out.Integer( 981107 + runner.securityKey );
+			}
+			out.Text( "\"\n\"jkx_source_target\" \"" );
+			out.Text( runner.relayTarget );
+			out.Text( "\"\n\"q3_source_entity\" \"" );
+			out.Integer( runner.sourceEntity );
+			out.Text( "\"\n\"angle\" \"" );
+			out.Scalar( runner.actorYaw );
+			out.Text( "\"\n" );
+			out.VectorKey( "origin", runner.origin );
+			out.Text( "}\n" );
+			continue;
+		}
+		if ( runner.lookPoint ) {
+			out.Text( "{\n\"classname\" \"func_static\"\n\"name\" \"q3_look_point_" );
+			out.Integer( runner.sourceEntity );
+			out.Text( "\"\n\"hide\" \"1\"\n\"solid\" \"0\"\n\"q3_source_entity\" \"" );
+			out.Integer( runner.sourceEntity );
+			out.Text( "\"\n\"jkx_source_targetname\" \"" );
+			out.Text( runner.targetName );
+			out.Text( "\"\n" );
+			out.VectorKey( "origin", runner.origin );
+			out.Text( "}\n" );
+			continue;
+		}
+		if ( runner.cameraTrackCorner ) {
+			out.Text( "{\n\"classname\" \"func_static\"\n\"name\" \"q3_camera_path_" );
+			out.Text( runner.targetName );
+			out.Text(
+				"\"\n\"hide\" \"1\"\n\"solid\" \"0\"\n\"jkx_camera_track_corner\" \"1\"\n\"q3_source_entity\" \"" );
+			out.Integer( runner.sourceEntity );
+			out.Text( "\"\n\"jkx_source_targetname\" \"" );
+			out.Text( runner.targetName );
+			out.Text( "\"\n\"jkx_camera_track_next\" \"" );
+			out.Text( runner.relayTarget );
+			out.Text( "\"\n" );
+			out.VectorKey( "origin", runner.origin );
+			out.Text( "}\n" );
+			continue;
+		}
+		if ( runner.referenceTag ) {
+			out.Text( "{\n\"classname\" \"" );
+			out.Text( runner.cameraTag ? "func_cameraview" : "func_static" );
+			out.Text( "\"\n\"name\" \"q3_ref_tag_" );
+			out.Text( runner.targetName );
+			out.Text( "\"\n\"hide\" \"1\"\n\"solid\" \"0\"\n\"jkx_ref_tag\" \"1\"\n\"q3_source_entity\" \"" );
+			out.Integer( runner.sourceEntity );
+			out.Text( "\"\n" );
+			out.VectorKey( "origin", runner.origin );
+			if ( runner.cameraTag ) {
+				out.Text( "\"ignore_enemies\" \"1\"\n\"rotation\" \"" );
+				for ( int i = 0; i < 9; ++i ) {
+					if ( i > 0 ) {
+						out.Text( " " );
+					}
+					out.Scalar( runner.cameraAxis[ i ] );
+				}
+				out.Text( "\"\n" );
+			}
+			out.Text( "}\n" );
+			continue;
+		}
+		if ( runner.navGoalSize > 0 ) {
+			out.Text( "{\n\"classname\" \"func_static\"\n\"name\" \"q3_navgoal_" );
+			out.Integer( runner.sourceEntity );
+			out.Text( "\"\n\"hide\" \"1\"\n\"solid\" \"0\"\n\"q3_source_entity\" \"" );
+			out.Integer( runner.sourceEntity );
+			out.Text( "\"\n\"jkx_navgoal_name\" \"" );
+			out.Text( runner.targetName );
+			out.Text( "\"\n\"jkx_navgoal_half_width\" \"" );
+			out.Integer( runner.navGoalSize );
+			out.Text( "\"\n\"jkx_navgoal_radius\" \"" );
+			out.Scalar( runner.navGoalRadius );
+			out.Text( "\"\n\"jkx_navgoal_solid_ok\" \"" );
+			out.Text( runner.navGoalSolidOK ? "1\"\n" : "0\"\n" );
+			out.VectorKey( "origin", runner.origin );
+			out.Text( "}\n" );
+			continue;
+		}
+		if ( runner.locationName[ 0 ] != '\0' ) {
+			out.Text( "{\n\"classname\" \"func_static\"\n\"name\" \"q3_location_" );
+			out.Integer( runner.sourceEntity );
+			out.Text( "\"\n\"solid\" \"0\"\n\"noclipmodel\" \"1\"\n\"jkx_location\" \"" );
+			out.Text( runner.locationName );
+			out.Text( "\"\n" );
+			out.VectorKey( "jkx_location_min", runner.locationBounds[ 0 ] );
+			out.VectorKey( "jkx_location_max", runner.locationBounds[ 1 ] );
+			if ( !out.Text( "}\n" ) ) {
+				return false;
+			}
+			continue;
+		}
+		if ( runner.staticFrameModel ) {
+			out.Text( "{\n\"classname\" \"func_static\"\n\"name\" \"q3_frame_model_" );
+			out.Integer( runner.sourceEntity );
+			out.Text( "\"\n\"q3_source_entity\" \"" );
+			out.Integer( runner.sourceEntity );
+			out.Text( "\"\n\"jkx_source_script_targetname\" \"" );
+			out.Text( runner.scriptTargetName );
+			out.Text( "\"\n\"solid\" \"1\"\n\"jkx_shader_frames\" \"1\"\n\"jkx_anim_end\" \"" );
+			out.Integer( runner.shaderEndFrame );
+			out.Text( "\"\n\"model\" \"" );
+			out.Text( runner.scriptedModel );
+			out.Text( "\"\n\"angle\" \"" );
+			out.Scalar( runner.staticFrameYaw );
+			out.Text( "\"\n" );
+			out.VectorKey( "origin", runner.origin );
+			out.VectorKey( "mins", runner.scriptedModelBounds[ 0 ] );
+			out.VectorKey( "maxs", runner.scriptedModelBounds[ 1 ] );
+			if ( !out.Text( "}\n" ) ) {
+				return false;
+			}
+			continue;
+		}
+		if ( runner.alternateModel[ 0 ] != '\0' ) {
+			out.Text( "{\n\"classname\" \"func_static\"\n\"name\" \"q3_model_toggle_" );
+			out.Integer( runner.sourceEntity );
+			out.Text( "\"\n\"q3_source_entity\" \"" );
+			out.Integer( runner.sourceEntity );
+			out.Text( "\"\n\"jkx_source_targetname\" \"" );
+			out.Text( runner.targetName );
+			out.Text( "\"\n\"solid\" \"0\"\n\"model\" \"" );
+			out.Text( runner.scriptedModel );
+			out.Text( "\"\n\"model_jkx_alternate\" \"" );
+			out.Text( runner.alternateModel );
+			out.Text( "\"\n" );
+			out.VectorKey( "origin", runner.origin );
+			if ( !out.Text( "}\n" ) ) {
+				return false;
+			}
+			continue;
+		}
+		if ( runner.scriptedMover && runner.scriptedModel[ 0 ] != '\0' ) {
+			out.Text( "{\n\"classname\" \"func_mover\"\n\"name\" \"q3_mover_" );
+			out.Integer( runner.sourceEntity );
+			out.Text( "\"\n\"q3_source_entity\" \"" );
+			out.Integer( runner.sourceEntity );
+			out.Text( "\"\n\"jkx_scripted_mover\" \"1\"\n" );
+			out.Text( runner.cinematicCrystal ? "\"solid\" \"0\"\n" : "\"solid\" \"1\"\n" );
+			out.Text( "\"model\" \"" );
+			out.Text( runner.scriptedModel );
+			out.Text( "\"\n\"jkx_source_script_targetname\" \"" );
+			out.Text( runner.scriptTargetName );
+			out.Text( "\"\n" );
+			for ( int slot = 0; slot < 2; ++slot ) {
+				if ( runner.scriptedModelParms[ slot ][ 0 ] != '\0' ) {
+					out.Text( "\"jkx_source_parm" );
+					out.Integer( slot + 1 );
+					out.Text( "\" \"" );
+					out.Text( runner.scriptedModelParms[ slot ] );
+					out.Text( "\"\n" );
+				}
+			}
+			if ( runner.cinematicCrystal ) {
+				out.Text( "\"nopush\" \"1\"\n\"jkx_cinematic_crystal\" \"1\"\n\"angle\" \"" );
+				out.Scalar( runner.cinematicCrystalYaw );
+				out.Text( "\"\n" );
+			}
+			WriteMoverRoffs( out, runner );
+			out.VectorKey( "origin", runner.origin );
+			if ( runner.crystalPod ) {
+				out.VectorKey( "jkx_source_origin", runner.origin );
+				out.Text( "\"jkx_source_mover_speed\" \"15\"\n\"health\" \"20\"\n"
+						  "\"jkx_mover_death_damage\" \"jkx_damage_crystal_pod\"\n" );
+			}
+			out.VectorKey( "mins", runner.scriptedModelBounds[ 0 ] );
+			out.VectorKey( "maxs", runner.scriptedModelBounds[ 1 ] );
+			if ( !out.Text( "}\n" ) ) {
+				return false;
+			}
+			continue;
+		}
+		if ( runner.shotSwitch ) {
+			out.Text( "{\n\"classname\" \"jkx_breakable\"\n\"name\" \"q3_shot_switch_" );
+			out.Integer( runner.sourceEntity );
+			out.Text( "\"\n\"q3_source_entity\" \"" );
+			out.Integer( runner.sourceEntity );
+			out.Text( "\"\n\"jkx_breakable\" \"1\"\n\"jkx_shot_switch\" \"1\"\n\"health\" \"1\"\n"
+					  "\"jkx_source_target\" \"" );
+			out.Text( runner.relayTarget );
+			out.Text( "\"\n" );
+			out.VectorKey( "origin", runner.origin );
+			out.VectorKey( "mins", runner.shotSwitchBounds[ 0 ] );
+			out.VectorKey( "maxs", runner.shotSwitchBounds[ 1 ] );
+			if ( !out.Text( "}\n" ) ) {
+				return false;
+			}
+			continue;
+		}
+		if ( runner.noDrawBreakable ) {
+			if ( !runner.breakable || runner.breakableHealth != 0 || runner.breakableHeavy ||
+				 runner.targetName[ 0 ] == '\0' ) {
+				report.error = MAP_BAD_INPUT;
+				return false;
+			}
+			out.Text( "{\n\"classname\" \"jkx_breakable\"\n\"name\" \"q3_breakable_" );
+			out.Integer( runner.sourceEntity );
+			out.Text( "\"\n\"q3_source_entity\" \"" );
+			out.Integer( runner.sourceEntity );
+			out.Text( "\"\n\"jkx_source_targetname\" \"" );
+			out.Text( runner.targetName );
+			if ( !out.Text( "\"\n\"solid\" \"0\"\n\"noclipmodel\" \"1\"\n\"KeepContents\" \"1\"\n"
+							"\"jkx_breakable\" \"1\"\n\"health\" \"0\"\n}\n" ) ) {
+				return false;
+			}
+			continue;
+		}
+		if ( runner.breakableModel[ 0 ] != '\0' ) {
+			out.Text( "{\n\"classname\" \"jkx_breakable\"\n\"name\" \"q3_breakable_" );
+			out.Integer( runner.sourceEntity );
+			out.Text( "\"\n\"q3_source_entity\" \"" );
+			out.Integer( runner.sourceEntity );
+			out.Text( "\"\n\"model\" \"" );
+			out.Text( runner.breakableModel );
+			if ( runner.targetName[ 0 ] != '\0' ) {
+				out.Text( "\"\n\"jkx_source_targetname\" \"" );
+				out.Text( runner.targetName );
+			}
+			out.Text( "\"\n\"solid\" \"1\"\n\"jkx_breakable\" \"1\"\n\"health\" \"" );
+			out.Integer( runner.breakableHealth );
+			out.Text( "\"\n\"jkx_breakable_splash\" \"jkx_damage_bridge_crate\"\n\"jkx_source_target\" \"" );
+			out.Text( runner.relayTarget );
+			out.Text( "\"\n\"snd_jkx_break\" \"" );
+			out.Text( runner.breakableSound );
+			out.Text( "\"\n\"mins\" \"-24 -24 0\"\n\"maxs\" \"24 24 64\"\n" );
+			out.VectorKey( "origin", runner.origin );
+			if ( !out.Text( "}\n" ) ) {
+				return false;
+			}
+			continue;
+		}
+		if ( runner.navigationObstacleModel > 0 ) {
+			bspModel_t model;
+			if ( !bsp.ReadModel( runner.navigationObstacleModel, model ) || model.brushCount == 0 ) {
+				report.error = MAP_BAD_INPUT;
+				return false;
+			}
+			out.Text( "{\n\"classname\" \"func_aas_obstacle\"\n\"name\" \"q3_navigation_obstacle_" );
+			out.Integer( runner.sourceEntity );
+			out.Text( "\"\n\"model\" \"q3_navigation_obstacle_" );
+			out.Integer( runner.sourceEntity );
+			out.Text( "\"\n\"start_on\" \"0\"\n\"jkx_source_targetname\" \"" );
+			out.Text( runner.targetName );
+			out.Text( "\"\n\"q3_source_entity\" \"" );
+			out.Integer( runner.sourceEntity );
+			out.Text( "\"\n" );
+			if ( !WriteCampaignBrushes( bsp, model, "textures/editor/aasobstacle", out, settings, report ) ||
+				 !out.Text( "}\n" ) ) {
+				return false;
+			}
+			continue;
+		}
+		if ( runner.toggleActorClipModel > 0 ) {
+			bspModel_t model;
+			if ( runner.targetName[ 0 ] == '\0' || !bsp.ReadModel( runner.toggleActorClipModel, model ) ||
+				 model.surfaceCount != 0 || model.brushCount <= 0 ) {
+				report.error = MAP_BAD_INPUT;
+				return false;
+			}
+			out.Text( "{\n\"classname\" \"func_static\"\n\"name\" \"q3_usable_" );
+			out.Integer( runner.sourceEntity );
+			out.Text( "\"\n\"model\" \"q3_usable_" );
+			out.Integer( runner.sourceEntity );
+			out.Text( "\"\n\"q3_source_entity\" \"" );
+			out.Integer( runner.sourceEntity );
+			out.Text( "\"\n\"jkx_source_targetname\" \"" );
+			out.Text( runner.targetName );
+			out.Text( "\"\n\"solid\" \"0\"\n\"jkx_toggle_actor_clip\" \"1\"\n\"hide\" \"" );
+			out.Text( runner.inactive ? "1\"\n" : "0\"\n" );
+			char material[ 512 ];
+			idStr::snPrintf( material, sizeof( material ), "%s/filtered_3", settings.materialPrefix );
+			if ( !WriteCampaignBrushes( bsp, model, material, out, settings, report ) || !out.Text( "}\n" ) ) {
+				return false;
+			}
+			continue;
+		}
+		if ( runner.usableModel > 0 ) {
+			bspModel_t model;
+			const bool activationOnlyBreakable =
+				runner.breakable && runner.breakableHealth == 0 && !runner.breakableHeavy;
+			if ( settings.campaignModelStem == NULL || !bsp.ReadModel( runner.usableModel, model ) ||
+				 ( model.brushCount == 0 && !runner.shaderFrames && !runner.hologram &&
+				   !( activationOnlyBreakable && model.surfaceCount > 0 ) ) ) {
+				report.error = MAP_BAD_INPUT;
+				return false;
+			}
+			const char *spawn = "{\n\"classname\" \"func_static\"\n\"name\" \"q3_usable_";
+			if ( runner.slidingDoor ) {
+				spawn = "{\n\"classname\" \"func_door\"\n\"name\" \"q3_door_";
+			} else if ( runner.scriptedMover ) {
+				spawn = "{\n\"classname\" \"func_mover\"\n\"name\" \"q3_mover_";
+			} else if ( runner.breakable ) {
+				spawn = "{\n\"classname\" \"jkx_breakable\"\n\"name\" \"q3_breakable_";
+			}
+			out.Text( spawn );
+			out.Integer( runner.sourceEntity );
+			const bool hasCollision = model.brushCount > 0 && !runner.hologram;
+			if ( hasCollision ) {
+				out.Text( "\"\n\"clipmodel\" \"q3_usable_clip_" );
+				out.Integer( runner.sourceEntity );
+			}
+			out.Text( "\"\n\"model\" \"models/q3convert/" );
+			out.Text( settings.campaignModelStem );
+			out.Text( "_b" );
+			out.Integer( runner.usableModel );
+			out.Text( ".lwo\"\n\"solid\" \"" );
+			out.Text( hasCollision ? "1" : "0" );
+			if ( runner.scriptedMover ) {
+				out.Text( "\"\n" );
+				out.VectorKey( "origin", runner.origin );
+				if ( runner.moverUseCallback ) {
+					out.VectorKey( "jkx_source_origin", runner.origin );
+					out.Text( "\"jkx_mover_use_function\" \"jkx_icarus_danger_block_move\"\n"
+							  "\"jkx_source_use_script\" \"" );
+					out.Text( runner.sourceScript );
+					out.Text( "\"\n" );
+				}
+				if ( runner.scriptedRoffs.Num( ) > 0 ) {
+					WriteMoverRoffs( out, runner );
+				}
+				out.Text( "\"jkx_scripted_mover\" \"1" );
+				if ( runner.walkwayRoffBreak ) {
+					out.Text( "\"\n\"jkx_roff_hall_break\" \"1" );
+				}
+				if ( runner.doorDamage > 0.0f ) {
+					out.Text( "\"\n\"damage\" \"" );
+					out.Scalar( runner.doorDamage );
+					out.Text( "\"\n\"def_jkx_crush\" \"jkx_damage_tower_crush" );
+				}
+				if ( runner.doorSoundSet ) {
+					const char *const keys[] = { "snd_jkx_move_start", "snd_move", "snd_stopped" };
+					for ( int cue = 0; cue < 3; ++cue ) {
+						out.Text( "\"\n\"" );
+						out.Text( keys[ cue ] );
+						out.Text( "\" \"" );
+						out.Text( runner.doorSounds[ cue ] );
+					}
+				}
+				if ( runner.hologram ) {
+					out.Text( "\"\n\"nopush\" \"1" );
+				}
+			} else if ( runner.slidingDoor ) {
+				out.Text( "\"\n\"jkx_unpadded_travel\" \"1" );
+				out.Text( "\"\n\"movedir\" \"" );
+				out.Scalar( runner.doorDirection );
+				out.Text( "\"\n\"speed\" \"" );
+				out.Scalar( runner.doorSpeed );
+				out.Text( "\"\n\"lip\" \"" );
+				out.Scalar( runner.doorLip );
+				out.Text( "\"\n\"damage\" \"" );
+				out.Scalar( runner.doorDamage );
+				out.Text( "\"\n\"wait\" \"" );
+				// The native toggle holds at its endpoint. A wait of -1 would also block manual closing.
+				out.Scalar( runner.doorToggle ? 0 : runner.wait );
+				if ( runner.doorToggle ) {
+					out.Text( "\"\n\"toggle\" \"1" );
+				}
+				out.Text( "\"\n\"locked\" \"" );
+				out.Text( runner.doorLocked ? "2" : "0" );
+				if ( runner.doorCrusher ) {
+					out.Text( "\"\n\"crusher\" \"1" );
+				}
+				out.Text( "\"\n\"no_touch\" \"" );
+				out.Text( runner.doorSupplyKey || ( !runner.doorLocked && runner.targetName[ 0 ] != '\0' ) ? "1"
+																										   : "0" );
+				if ( runner.doorSupplyKey ) {
+					out.Text( "\"\n\"usable\" \"1\"\n\"jkx_player_use_brush\" \"1\"\n"
+							  "\"jkx_supply_inventory_name\" \"#str_981114\"\n\"snd_jkx_supply_fail\" \"" );
+					out.Text( runner.doorSupplySounds[ 0 ] );
+					out.Text( "\"\n\"snd_jkx_supply_pass\" \"" );
+					out.Text( runner.doorSupplySounds[ 1 ] );
+				}
+				if ( runner.doorTeam[ 0 ] != '\0' ) {
+					out.Text( "\"\n\"team\" \"" );
+					out.Text( runner.doorTeam );
+				}
+				const char *const targetKeys[] = { "jkx_door_on_opening", "jkx_door_on_opened", "jkx_door_on_closed" };
+				for ( int target = 0; target < 3; ++target ) {
+					if ( runner.doorTargets[ target ][ 0 ] != '\0' ) {
+						out.Text( "\"\n\"" );
+						out.Text( targetKeys[ target ] );
+						out.Text( "\" \"" );
+						out.Text( runner.doorTargets[ target ] );
+					}
+				}
+				if ( runner.doorSoundSet ) {
+					const char *const keys[] = { "snd_open", "snd_close", "snd_jkx_move", "snd_opened", "snd_closed" };
+					const int		  cues[] = { 0, 0, 1, 2, 2 };
+					for ( int cue = 0; cue < 5; ++cue ) {
+						out.Text( "\"\n\"" );
+						out.Text( keys[ cue ] );
+						out.Text( "\" \"" );
+						out.Text( runner.doorSounds[ cues[ cue ] ] );
+					}
+				}
+			} else if ( runner.breakable ) {
+				if ( !hasCollision ) {
+					out.Text( "\"\n\"noclipmodel\" \"1\"\n\"KeepContents\" \"1" );
+				}
+				out.Text( "\"\n\"jkx_breakable\" \"1\"\n\"health\" \"" );
+				out.Integer( runner.breakableHealth );
+				if ( runner.breakableSound[ 0 ] != '\0' ) {
+					out.Text( "\"\n\"snd_jkx_break\" \"" );
+					out.Text( runner.breakableSound );
+				}
+				out.Text( "\"\n\"jkx_source_target\" \"" );
+				out.Text( runner.relayTarget );
+				if ( runner.breakableHeavy ) {
+					out.Text( "\"\n\"damage_filter\" \"jkx_heavy" );
+				}
+			} else {
+				out.Text( "\"\n\"hide\" \"" );
+				out.Text( runner.inactive ? "1" : "0" );
+				if ( runner.playerUseBrush ) {
+					out.Text( "\"\n\"usable\" \"1\"\n\"jkx_player_use_brush\" \"1\"\n\"jkx_source_target\" \"" );
+					out.Text( runner.relayTarget );
+					if ( runner.wait > 0 ) {
+						out.Text( "\"\n\"jkx_use_cooldown_ms\" \"" );
+						out.Integer( int( runner.wait * 1000.0f + 0.5f ) );
+					}
+				}
+				if ( runner.toggleBrushOutput ) {
+					out.Text( "\"\n\"jkx_toggle_brush_output\" \"1\"\n\"jkx_source_target\" \"" );
+					out.Text( runner.relayTarget );
+				}
+				if ( runner.shaderFrames ) {
+					out.Text( "\"\n\"jkx_shader_frames\" \"1\"\n\"jkx_anim_end\" \"" );
+					out.Integer( runner.shaderEndFrame );
+					if ( runner.shaderEndFrame > 0 ) {
+						out.Text( "\"\n\"shaderParm8\" \"1" );
+					}
+					if ( runner.usableCallback ) {
+						out.Text( "\"\n\"jkx_function\" \"jkx_icarus_runner_" );
+						out.Integer( runner.sourceEntity );
+					}
+					if ( runner.relayTarget[ 0 ] != '\0' ) {
+						out.Text( "\"\n\"jkx_source_target\" \"" );
+						out.Text( runner.relayTarget );
+					}
+				}
+			}
+			out.Text( "\"\n\"jkx_source_targetname\" \"" );
+			// Native mover teams receive the authored USE once through their master.
+			out.Text( runner.doorTeamMember ? "" : runner.targetName );
+			out.Text( "\"\n\"jkx_source_script_targetname\" \"" );
+			out.Text( runner.scriptTargetName );
+			out.Text( "\"\n\"q3_source_entity\" \"" );
+			out.Integer( runner.sourceEntity );
+			out.Text( "\"\n" );
+			if ( !WriteCampaignNumericParms( out, runner ) || !out.Text( "}\n" ) ) {
+				return false;
+			}
+			if ( !hasCollision ) {
+				continue;
+			}
+			out.Text( "{\n\"classname\" \"func_static\"\n\"name\" \"q3_usable_clip_" );
+			out.Integer( runner.sourceEntity );
+			out.Text( "\"\n\"model\" \"q3_usable_clip_" );
+			out.Integer( runner.sourceEntity );
+			out.Text( "\"\n\"hide\" \"1\"\n\"solid\" \"0" );
+			out.Text( "\"\n" );
+			char material[ 512 ];
+			idStr::snPrintf( material, sizeof( material ), "%s/opaque", settings.materialPrefix );
+			if ( !WriteCampaignBrushes( bsp, model, material, out, settings, report, runner.canonicalCoreShield ) ||
+				 !out.Text( "}\n" ) ) {
+				return false;
+			}
+			continue;
+		}
+		if ( runner.cinematicSkip ) {
+			out.Text( "{\n\"classname\" \"jkx_script_runner\"\n\"name\" \"q3_skip_runner_" );
+			out.Integer( runner.sourceEntity );
+			out.Text( "\"\n\"q3_source_parent_entity\" \"" );
+			out.Integer( runner.sourceEntity );
+			out.Text( "\"\n\"jkx_function\" \"jkx_icarus_skip_runner_" );
+			out.Integer( runner.sourceEntity );
+			out.Text( "\"\n\"jkx_source_script\" \"" );
+			out.Text( runner.sourceScript );
+			if ( !out.Text( "\"\n}\n" ) ) {
+				return false;
+			}
+			continue;
+		}
+		if ( runner.nextMap[ 0 ] != '\0' ) {
+			out.Text( "{\n\"classname\" \"jkx_post_exit\"\n\"name\" \"q3_exit_" );
+			out.Integer( runner.sourceEntity );
+			out.Text( "\"\n\"q3_source_entity\" \"" );
+			out.Integer( runner.sourceEntity );
+			out.Text( "\"\n\"jkx_source_targetname\" \"" );
+			out.Text( runner.targetName );
+			out.Text( "\"\n" );
+			out.VectorKey( "origin", runner.origin );
+			out.Text( "\"nextMap\" \"" );
+			out.Text( runner.nextMap );
+			if ( runner.campaignBoundary ) {
+				out.Text( "\"\n\"jkx_campaign_boundary\" \"1" );
+			}
+			if ( !out.Text( "\"\n}\n" ) ) {
+				return false;
+			}
+			continue;
+		}
+		if ( runner.beamTrainCount != 0 ) {
+			if ( runner.beamTrainCount < 2 || runner.beamTrainCount > MAX_KEJIM_BEAM_TRAIN_CORNERS ) {
+				return false;
+			}
+			out.Text( "{\n\"classname\" \"jkx_moving_beam_target\"\n\"name\" \"q3_beam_target_" );
+			out.Text( runner.targetName );
+			out.Text( "\"\n\"q3_source_entity\" \"" );
+			out.Integer( runner.sourceEntity );
+			out.Text( "\"\n\"jkx_source_targetname\" \"" );
+			out.Text( runner.targetName );
+			out.Text( "\"\n\"jkx_train_count\" \"" );
+			out.Integer( runner.beamTrainCount );
+			out.Text( runner.beamTrainLoop ? "\"\n\"jkx_train_loop\" \"1\"\n" : "\"\n\"jkx_train_loop\" \"0\"\n" );
+			out.Text( runner.beamTrainStartOn ? "\"jkx_train_start_on\" \"1\"\n" : "\"jkx_train_start_on\" \"0\"\n" );
+			if ( runner.linearAimTrain ) {
+				out.Text( "\"jkx_train_linear\" \"1\"\n" );
+			}
+			out.VectorKey( "origin", runner.origin );
+			for ( int j = 0; j < runner.beamTrainCount; ++j ) {
+				const mapBeamTrainCorner_t &corner = runner.beamTrainCorners[ j ];
+				char						key[ 48 ];
+				idStr::snPrintf( key, sizeof( key ), "jkx_train_corner_%d", j );
+				out.VectorKey( key, corner.origin );
+				idStr::snPrintf( key, sizeof( key ), "\"jkx_train_speed_%d\" \"", j );
+				out.Text( key );
+				out.Scalar( corner.speed );
+				out.Text( "\"\n" );
+				if ( corner.fire[ 0 ] != '\0' ) {
+					idStr::snPrintf( key, sizeof( key ), "\"jkx_train_fire_%d\" \"", j );
+					out.Text( key );
+					out.Text( corner.fire );
+					out.Text( "\"\n" );
+				}
+			}
+			if ( !out.Text( "}\n" ) ) {
+				return false;
+			}
+			continue;
+		}
+		if ( runner.tubeEffectStage != 0 ) {
+			out.Text( "{\n\"classname\" \"func_fx\"\n\"name\" \"q3_tube_effect_" );
+			out.Integer( runner.sourceEntity );
+			out.Text( "\"\n\"q3_source_entity\" \"" );
+			out.Integer( runner.sourceEntity );
+			out.Text( "\"\n\"jkx_source_targetname\" \"" );
+			out.Text( runner.targetName );
+			out.Text( "\"\n\"loop\" \"1\"\n\"start_on\" \"0\"\n\"noclipmodel\" \"1\"\n\"fx\" "
+					  "\"effects/q3convert/jkx_base_tube" );
+			out.Integer( runner.tubeEffectStage );
+			out.Text( "\"\n" );
+			out.VectorKey( "origin", runner.origin );
+			if ( !out.Text( "}\n" ) ) {
+				return false;
+			}
+			continue;
+		}
+		const bool fuelLoop = runner.fuelPulseLoop[ 0 ] != '\0';
+		if ( runner.fuelPulseDelay != 0 || runner.fuelPulseJitter != 0 || runner.fuelPulseLarge || fuelLoop ||
+			 runner.fuelSmoke ) {
+			const bool defaultCadence = runner.fuelPulseDelay == 200 && runner.fuelPulseJitter == 0;
+			const bool authoredJitter = ( runner.fuelPulseDelay == 2500 && runner.fuelPulseJitter == 750 ) ||
+										( runner.fuelPulseDelay == 3100 && runner.fuelPulseJitter == 500 );
+			if ( runner.targetName[ 0 ] == '\0' || ( !defaultCadence && !authoredJitter ) ||
+				 fuelLoop != ( defaultCadence && !runner.fuelSmoke ) ||
+				 ( runner.fuelPulseLarge && ( !defaultCadence || runner.fuelSmoke ) ) ||
+				 ( runner.fuelSmoke && ( !defaultCadence || strcmp( runner.targetName, "fuel_smoke" ) != 0 ||
+										 ( runner.sourceEntity != 948 && runner.sourceEntity != 1556 ) ) ) ) {
+				report.error = MAP_BAD_INPUT;
+				return false;
+			}
+			out.Text( "{\n\"classname\" \"func_fx\"\n\"name\" \"q3_fuel_pulse_" );
+			out.Integer( runner.sourceEntity );
+			out.Text( "\"\n\"q3_source_entity\" \"" );
+			out.Integer( runner.sourceEntity );
+			out.Text( "\"\n\"jkx_source_targetname\" \"" );
+			out.Text( runner.targetName );
+			out.Text( "\"\n\"start_on\" \"0\"\n\"loop\" \"0\"\n\"noclipmodel\" \"1\"\n\"fx\" \"" );
+			if ( runner.fuelSmoke ) {
+				out.Text( "effects/q3convert/jkx_post_fuel_smoke" );
+				out.Text( "\"\n\"jkx_fuel_visual_only\" \"1" );
+			} else {
+				out.Text( runner.fuelPulseLarge ? "effects/q3convert/jkx_post_fuel_jet_large"
+												: "effects/q3convert/jkx_post_fuel_jet" );
+			}
+			if ( fuelLoop ) {
+				out.Text( "\"\n\"snd_jkx_fuel_loop\" \"" );
+				out.Text( runner.fuelPulseLoop );
+			}
+			out.Text( "\"\n\"jkx_fuel_pulse\" \"1\"\n\"jkx_fuel_delay\" \"" );
+			out.Integer( runner.fuelPulseDelay );
+			out.Text( "\"\n\"jkx_fuel_jitter\" \"" );
+			out.Integer( runner.fuelPulseJitter );
+			out.Text( "\"\n" );
+			out.VectorKey( "origin", runner.origin );
+			out.Text( "\"rotation\" \"" );
+			for ( int i = 0; i < 9; ++i ) {
+				if ( i != 0 ) {
+					out.Text( " " );
+				}
+				out.Scalar( runner.aimedEffectAxis[ i ] );
+			}
+			if ( !out.Text( "\"\n}\n" ) ) {
+				return false;
+			}
+			continue;
+		}
+		if ( runner.walkwayExplosion[ 0 ] != '\0' ) {
+			out.Text( "{\n\"classname\" \"func_fx\"\n\"name\" \"q3_hall_explosion_" );
+			out.Integer( runner.sourceEntity );
+			out.Text( "\"\n\"q3_source_entity\" \"" );
+			out.Integer( runner.sourceEntity );
+			out.Text( "\"\n\"jkx_source_targetname\" \"" );
+			out.Text( runner.targetName );
+			out.Text( "\"\n\"loop\" \"0\"\n\"retriggerOneShot\" \"1\"\n\"noclipmodel\" \"1\"\n\"fx\" \"" );
+			out.Text( runner.walkwayExplosion );
+			out.Text( "\"\n\"start_on\" \"0\"\n\"rotation\" \"0 0 1 0 1 0 -1 0 0\"\n" );
+			out.VectorKey( "origin", runner.origin );
+			if ( !out.Text( "}\n" ) ) {
+				return false;
+			}
+			continue;
+		}
+		if ( runner.coolantSteam != 0 || runner.tubeBurst || runner.hallSteam ) {
+			out.Text( "{\n\"classname\" \"func_fx\"\n\"name\" \"" );
+			out.Text( runner.tubeBurst ? "q3_tube_burst_"
+									   : ( runner.hallSteam ? "q3_hall_steam_" : "q3_coolant_steam_" ) );
+			out.Integer( runner.sourceEntity );
+			out.Text( "\"\n\"q3_source_entity\" \"" );
+			out.Integer( runner.sourceEntity );
+			out.Text( "\"\n\"jkx_source_targetname\" \"" );
+			out.Text( runner.targetName );
+			out.Text( runner.tubeBurst ? "\"\n\"loop\" \"0\"\n\"retriggerOneShot\" \"1" : "\"\n\"loop\" \"1" );
+			out.Text( "\"\n\"noclipmodel\" \"1\"\n\"fx\" \"" );
+			if ( runner.tubeBurst ) {
+				out.Text( "effects/q3convert/jkx_base_tube_burst" );
+			} else if ( runner.hallSteam ) {
+				out.Text( "effects/q3convert/jkx_post_hall_steam" );
+			} else {
+				out.Text( runner.coolantSteam == 1 ? "effects/q3convert/jkx_base_coolant"
+												   : "effects/q3convert/jkx_base_pressurized_steam" );
+			}
+			out.Text( runner.coolantSteamStartOn ? "\"\n\"start_on\" \"1\"\n" : "\"\n\"start_on\" \"0\"\n" );
+			out.VectorKey( "origin", runner.origin );
+			out.Text( "\"rotation\" \"" );
+			for ( int i = 0; i < 9; ++i ) {
+				if ( i != 0 ) {
+					out.Text( " " );
+				}
+				out.Scalar( runner.aimedEffectAxis[ i ] );
+			}
+			if ( !out.Text( "\"\n}\n" ) ) {
+				return false;
+			}
+			continue;
+		}
+		if ( runner.walkwayTrail ) {
+			out.Text( "{\n\"classname\" \"jkx_post_hall_trail\"\n\"name\" \"q3_hall_trail_" );
+			out.Integer( runner.sourceEntity );
+			out.Text( "\"\n\"q3_source_entity\" \"" );
+			out.Integer( runner.sourceEntity );
+			out.Text( "\"\n\"jkx_source_targetname\" \"" );
+			out.Text( runner.targetName );
+			out.Text( "\"\n" );
+			out.VectorKey( "origin", runner.origin );
+			out.VectorKey( "jkx_trail_aim", runner.walkwayTrailAim );
+			if ( runner.walkwayTrailVisual ) {
+				out.Text( "\"fx_trail_pulse\" \"effects/q3convert/jkx_post_hall_trail\"\n" );
+			}
+			if ( !out.Text( "}\n" ) ) {
+				return false;
+			}
+			continue;
+		}
+		if ( runner.coreBeam ) {
+			const float haloOrigin[ 3 ] = { runner.origin[ 0 ], runner.origin[ 1 ], runner.origin[ 2 ] - 20 };
+			const float haloEnd[ 3 ]	= { runner.fixedBeamEndpoint[ 0 ], runner.fixedBeamEndpoint[ 1 ],
+											runner.fixedBeamEndpoint[ 2 ] - 20 };
+			for ( int layer = 0; layer < 2; ++layer ) {
+				out.Text( "{\n\"classname\" \"jkx_fixed_beam\"\n\"name\" \"q3_core_beam_" );
+				out.Integer( runner.sourceEntity );
+				out.Text( layer == 0 ? "\"\n\"q3_source_entity\" \"" : "_halo\"\n\"q3_source_parent_entity\" \"" );
+				out.Integer( runner.sourceEntity );
+				out.Text( "\"\n\"jkx_source_targetname\" \"" );
+				out.Text( runner.targetName );
+				out.Text( "\"\n\"jkx_beam_visual_trace\" \"1\"\n\"jkx_beam_damage\" \"0\"\n"
+						  "\"jkx_beam_wait_ms\" \"200\"\n\"shader\" \"jkx/target_beam/core\"\n" );
+				out.Text( layer == 0 ? "\"width\" \"7\"\n\"_color\" \"0.65 1 0.95\"\n"
+									 : "\"width\" \"38\"\n\"_color\" \"0 0.5 0.3\"\n" );
+				out.VectorKey( "origin", layer == 0 ? runner.origin : haloOrigin );
+				out.VectorKey( "jkx_beam_endpoint", layer == 0 ? runner.fixedBeamEndpoint : haloEnd );
+				if ( !out.Text( "}\n" ) ) {
+					return false;
+				}
+			}
+			continue;
+		}
+		if ( runner.fixedBeam ) {
+			out.Text( "{\n\"classname\" \"jkx_fixed_beam\"\n\"name\" \"q3_fixed_beam_" );
+			out.Integer( runner.sourceEntity );
+			out.Text( "\"\n\"q3_source_entity\" \"" );
+			out.Integer( runner.sourceEntity );
+			out.Text( "\"\n\"jkx_source_targetname\" \"" );
+			out.Text( runner.targetName );
+			out.Text( "\"\n\"jkx_beam_damage\" \"" );
+			out.Integer( runner.fixedBeamDamage );
+			out.Text( "\"\n\"jkx_beam_wait_ms\" \"" );
+			out.Integer( runner.fixedBeamWait );
+			out.Text( "\"\n\"jkx_beam_random_ms\" \"" );
+			out.Integer( runner.fixedBeamRandom );
+			out.Text( "\"\n" );
+			out.VectorKey( "origin", runner.origin );
+			if ( runner.movingBeamTarget[ 0 ] == '\0' ) {
+				out.VectorKey( "jkx_beam_endpoint", runner.fixedBeamEndpoint );
+			} else {
+				out.Text( "\"jkx_beam_target_alias\" \"" );
+				out.Text( runner.movingBeamTarget );
+				out.Text( "\"\n" );
+			}
+			if ( !out.Text( "}\n" ) ) {
+				return false;
+			}
+			continue;
+		}
+		if ( runner.triggerModel > 0 ) {
+			if ( !WriteCampaignTrigger( bsp, runner, out, settings, report ) ) {
+				return false;
+			}
+			continue;
+		}
+		const bool relay = runner.counter || runner.checkpoint || runner.relayTarget[ 0 ] != '\0';
+		out.Text( relay ? "{\n\"classname\" \"jkx_relay\"\n\"name\" \"q3_relay_"
+						: "{\n\"classname\" \"jkx_script_runner\"\n\"name\" \"q3_runner_" );
+		out.Integer( runner.sourceEntity );
+		out.Text( "\"\n\"q3_source_entity\" \"" );
+		out.Integer( runner.sourceEntity );
+		if ( relay ) {
+			out.Text( "\"\n\"jkx_source_target\" \"" );
+			out.Text( runner.relayTarget );
+			if ( runner.counter ) {
+				out.Text( "\"\n\"jkx_counter_remaining\" \"" );
+				out.Integer( runner.count );
+				out.Text( "\"\n\"jkx_counter_target2\" \"" );
+				out.Text( runner.counterTarget2 );
+			}
+			if ( runner.checkpoint ) {
+				out.Text( "\"\n\"jkx_checkpoint\" \"1" );
+			}
+			if ( runner.changesActiveState ) {
+				out.Text( runner.activeState ? "\"\n\"jkx_set_active\" \"1" : "\"\n\"jkx_set_active\" \"0" );
+			}
+		}
+		if ( !relay || runner.counterCallback ) {
+			out.Text( "\"\n\"jkx_function\" \"jkx_icarus_runner_" );
+			out.Integer( runner.sourceEntity );
+			if ( !relay && runner.sourceScript[ 0 ] != '\0' ) {
+				out.Text( "\"\n\"jkx_source_script\" \"" );
+				out.Text( runner.sourceScript );
+			}
+		}
+		out.Text( "\"\n\"jkx_source_targetname\" \"" );
+		out.Text( runner.targetName );
+		out.Text( "\"\n\"jkx_source_script_targetname\" \"" );
+		out.Text( runner.scriptTargetName );
+		out.Text( "\"\n\"count\" \"" );
+		out.Integer( runner.count );
+		out.Text( "\"\n\"delay\" \"" );
+		out.Scalar( runner.delay );
+		out.Text( "\"\n\"wait\" \"" );
+		out.Scalar( runner.wait );
+		out.Text( "\"\n" );
+		out.Text( runner.inactive ? "\"jkx_inactive\" \"1\"\n" : "" );
+		if ( runner.crystalCallback ) {
+			out.Text( "\"jkx_allow_use_script_switch\" \"1\"\n"
+					  "\"jkx_alternate_use_script\" \"jkx_icarus_base_crystals_up\"\n" );
+		}
+		out.Text( runner.runOnActivator ? "\"jkx_run_on_activator\" \"1\"\n" : "" );
+		if ( runner.excludedSkills != 0 ) {
+			out.Text( "\"jkx_spawn_excluded_skills\" \"" );
+			out.Integer( runner.excludedSkills );
+			out.Text( "\"\n" );
+		}
+		if ( !WriteCampaignNumericParms( out, runner ) ) {
+			return false;
+		}
+		out.VectorKey( "origin", runner.origin );
+		out.Text( "}\n" );
 	}
 	for ( int i = 0; i < settings.sunCount; ++i ) {
 		if ( !Poll( settings, report ) ) {
@@ -1038,6 +2726,10 @@ bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, cons
 				out.Text( " " );
 			}
 			out.Scalar( start.rotation[ axis ] );
+		}
+		if ( settings.jk2Campaign && start.campaignTarget[ 0 ] != '\0' ) {
+			out.Text( "\"\n\"jkx_spawn_target\" \"" );
+			out.Text( start.campaignTarget );
 		}
 		out.Text( "\"\n}\n" );
 		++report.playerStarts;
@@ -1199,6 +2891,7 @@ bool WriteCollisionMaterials( idFile &file, const mapSettings_t &settings, mapRe
 	if ( !WriteSurfaceMaterialDeclarations( out, settings, report ) ) {
 		return false;
 	}
+
 	if ( settings.groupPoints || settings.bakeOnlyPoints ) {
 		if ( !SafePath( settings.surfaceLightPrefix ) ) {
 			report.error = MAP_BAD_INPUT;

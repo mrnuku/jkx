@@ -428,15 +428,18 @@ public:
 	}
 
 	bool Text( const char *text ) {
+		return Bytes( text, strlen( text ) );
+	}
+
+	bool Bytes( const void *data, size_t length ) {
 		if ( diagnostic.error != MATERIAL_OK ) {
 			return false;
 		}
-		const size_t length = strlen( text );
 		if ( length > settings.outputLimit - diagnostic.bytesWritten ) {
 			diagnostic.error = MATERIAL_OUTPUT_LIMIT;
 			return false;
 		}
-		const int written = file.Write( text, int( length ) );
+		const int written = file.Write( data, int( length ) );
 		if ( written > 0 && size_t( written ) <= length ) {
 			diagnostic.bytesWritten += uint64_t( written );
 		}
@@ -532,6 +535,61 @@ int MaterialImageCount( const materialPlan_t &plan ) {
 	return count;
 }
 
+bool WriteInverseAlphaEmission( idFile &file, const unsigned char *rgba, size_t length, int width, int height,
+								const materialSettings_t &settings, materialDiagnostic_t &diagnostic ) {
+	diagnostic = materialDiagnostic_t( );
+	if ( rgba == NULL || width < 1 || width > 65535 || height < 1 || height > 65535 ) {
+		diagnostic.error = MATERIAL_BAD_SOURCE;
+		return false;
+	}
+	const uint64_t pixels = uint64_t( width ) * uint64_t( height );
+	if ( pixels * 4 != length ) {
+		diagnostic.error = MATERIAL_BAD_SOURCE;
+		return false;
+	}
+	if ( pixels > settings.limits.maximumReferences ) {
+		diagnostic.error = MATERIAL_WORK_LIMIT;
+		return false;
+	}
+	if ( pixels * 4 + 18 > settings.outputLimit ) {
+		diagnostic.error = MATERIAL_OUTPUT_LIMIT;
+		return false;
+	}
+	if ( settings.limits.cancelled != NULL && settings.limits.cancelled( settings.limits.context ) ) {
+		diagnostic.error = MATERIAL_CANCELLED;
+		return false;
+	}
+	unsigned char header[ 18 ] = { 0 };
+	header[ 2 ]				   = 2;
+	header[ 12 ]			   = static_cast<unsigned char>( width & 255 );
+	header[ 13 ]			   = static_cast<unsigned char>( width >> 8 );
+	header[ 14 ]			   = static_cast<unsigned char>( height & 255 );
+	header[ 15 ]			   = static_cast<unsigned char>( height >> 8 );
+	header[ 16 ]			   = 32;
+	header[ 17 ]			   = 0x28;
+	materialWriter_t out( file, settings, diagnostic );
+	out.Bytes( header, sizeof( header ) );
+	unsigned char row[ 4096 ];
+	for ( uint64_t first = 0; first < pixels && diagnostic.error == MATERIAL_OK; ) {
+		if ( settings.limits.cancelled != NULL && settings.limits.cancelled( settings.limits.context ) ) {
+			diagnostic.error = MATERIAL_CANCELLED;
+			break;
+		}
+		const int count = int( Min( pixels - first, uint64_t( sizeof( row ) / 4 ) ) );
+		for ( int i = 0; i < count; ++i ) {
+			const unsigned char inverse = 255 - rgba[ ( first + i ) * 4 + 3 ];
+			row[ i * 4 ]				= inverse;
+			row[ i * 4 + 1 ]			= inverse;
+			row[ i * 4 + 2 ]			= inverse;
+			row[ i * 4 + 3 ]			= 255;
+		}
+		out.Bytes( row, count * 4 );
+		first += count;
+		diagnostic.references += count;
+	}
+	return diagnostic.error == MATERIAL_OK;
+}
+
 void materialPlan_t::Clear( ) {
 	sourceFog = false;
 	fogDepth  = 0;
@@ -550,6 +608,8 @@ void materialPlan_t::Clear( ) {
 	sourcePolygonOffset	  = false;
 	sourceSprite		  = false;
 	sourceWaveDeform	  = false;
+	sourceCrystalReflectionUv = false;
+	mountedGlowImage[ 0 ]	  = '\0';
 	sourceWaveSpread	  = 0;
 	for ( int i = 0; i < 4; ++i ) {
 		sourceWave[ i ] = 0;
@@ -745,6 +805,45 @@ bool PlanMaterial( const shaderView_t &source, int shader, const materialSetting
 		return true;
 	}
 	plan.stages.SetNum( record->stageCount );
+	if ( source.Equal( record->nameToken, "models/map_objects/imp_mine/turret_chair_on" ) ) {
+		if ( record->stageCount != 2 || !plan.sourceNoLightmap || !plan.sourceOnlyVertexLighting ) {
+			return Fail( source, diagnostic, MATERIAL_UNSUPPORTED, record->nameToken );
+		}
+		materialStage_t	 glow;
+		materialStage_t &skin = plan.stages[ 0 ];
+		if ( !Stage( source, record->firstStage, settings, glow, diagnostic, plan.approximations ) ||
+			 !Stage( source, record->firstStage + 1, settings, skin, diagnostic, plan.approximations ) ) {
+			return false;
+		}
+		if ( strcmp( glow.image, "gfx/effects/redline" ) != 0 || glow.blend != MATERIAL_OPAQUE ||
+			 glow.modifierCount != 1 || glow.modifiers[ 0 ].kind != materialStage_t::UV_SCROLL ||
+			 glow.modifiers[ 0 ].values[ 0 ] != 2 || glow.modifiers[ 0 ].values[ 1 ] != 0 ||
+			 strcmp( skin.image, "models/map_objects/imp_mine/turret_chair" ) != 0 || skin.blend != MATERIAL_ALPHA ||
+			 !skin.sourceLightingDiffuse || skin.modifierCount != 0 || skin.animated || glow.animated || skin.video ||
+			 glow.video || skin.environment || glow.environment || skin.alphaTest != MATERIAL_ALPHA_NONE ||
+			 glow.alphaTest != MATERIAL_ALPHA_NONE || skin.constantAlpha || glow.constantAlpha || skin.constantRgb ||
+			 glow.constantRgb || skin.alphaWave.kind != materialWave_t::NONE ||
+			 glow.alphaWave.kind != materialWave_t::NONE || skin.rgbWave.kind != materialWave_t::NONE ||
+			 glow.rgbWave.kind != materialWave_t::NONE ) {
+			return Fail( source, diagnostic, MATERIAL_UNSUPPORTED, record->nameToken );
+		}
+		// Keep opaque native metal coverage. The additive stage uses the skin's
+		// inverse alpha and the average color of the original scrolling image.
+		skin.diffuse			  = true;
+		skin.blend				  = MATERIAL_OPAQUE;
+		materialStage_t &emission = plan.stages[ 1 ];
+		memcpy( emission.image, skin.image, strlen( skin.image ) + 1 );
+		emission.blend				  = MATERIAL_ADD;
+		emission.inverseAlphaEmission = true;
+		emission.constantRgb		  = true;
+		memcpy( plan.mountedGlowImage, glow.image, strlen( glow.image ) + 1 );
+		++plan.approximations;
+		plan.sourceShader = shader;
+		plan.valid		  = true;
+		return true;
+	}
+	const bool generator	  = record->stageCount == 4 && plan.sourceNoLightmap && plan.sourceOnlyVertexLighting &&
+								source.Equal( record->nameToken, "models/map_objects/kejim/generator" );
 	int	 kept			= 0;
 	bool opaqueLightmap = false;
 	for ( int i = record->firstStage; i < record->firstStage + record->stageCount; ++i ) {
@@ -758,6 +857,30 @@ bool PlanMaterial( const shaderView_t &source, int shader, const materialSetting
 			return Fail( source, diagnostic, MATERIAL_UNSUPPORTED,
 						 source.Directive( source.Stage( i )->firstDirective )->firstToken );
 		}
+		if ( generator ) {
+			const bool	lightning = kept < 3;
+			const char *image	  = kept < 2	? "gfx/misc/lightning3"
+									: kept == 2 ? "gfx/misc/lightningflash"
+												: "models/map_objects/kejim/generator";
+			if ( strcmp( stage.image, image ) != 0 || stage.environment || stage.depthWrite ||
+				 stage.blend != ( kept == 1 || kept == 2 ? MATERIAL_ADD : MATERIAL_OPAQUE ) ||
+				 stage.alphaTest != ( lightning ? MATERIAL_ALPHA_NONE : MATERIAL_ALPHA_GE128 ) ||
+				 stage.sourceLightingDiffuse == lightning ||
+				 ( lightning ? stage.frameCount != 2 || stage.oneShot ||
+								   strcmp( stage.FrameImage( 1 ), "gfx/colors/black" ) != 0
+							 : stage.animated ) ) {
+				plan.stages.Clear( );
+				return Fail( source, diagnostic, MATERIAL_UNSUPPORTED, record->nameToken );
+			}
+			// The shell overwrites lightning outside its mask. Keep the authored stage order
+			// and use ambient shading for the shell so native diffuse cannot overwrite it out of order.
+			stage.ignoreAlphaTest = lightning;
+			if ( !lightning ) {
+				++plan.approximations;
+			}
+			plan.stages[ kept++ ] = stage;
+			continue;
+		}
 		if ( strcmp( stage.image, "$lightmap" ) == 0 ) {
 			opaqueLightmap = opaqueLightmap || stage.blend == MATERIAL_OPAQUE;
 			++plan.excludedLightmapStages;
@@ -765,6 +888,23 @@ bool PlanMaterial( const shaderView_t &source, int shader, const materialSetting
 		}
 		if ( stage.detail ) {
 			++plan.enabledDetailStages;
+		}
+		const bool crystalReflection =
+			kept == 0 && record->stageCount == 3 && plan.twoSided && !plan.sourceSprite && stage.environment &&
+			source.Equal( record->nameToken, "models/map_objects/kejim/crystals2" ) &&
+			strcmp( stage.image, "gfx/effects/reflection" ) == 0 && stage.blend == MATERIAL_ADD &&
+			stage.modifierCount == 1 && stage.modifiers[ 0 ].kind == materialStage_t::UV_SCALE &&
+			stage.modifiers[ 0 ].values[ 0 ] == 3 && stage.modifiers[ 0 ].values[ 1 ] == 3 && !stage.animated &&
+			!stage.video && !stage.detail && !stage.glow && !stage.depthWrite && !stage.vertexColor &&
+			!stage.inverseVertexColor && !stage.constantRgb && !stage.constantAlpha &&
+			stage.alphaTest == MATERIAL_ALPHA_NONE && stage.rgbWave.kind == materialWave_t::NONE &&
+			stage.alphaWave.kind == materialWave_t::NONE;
+		if ( crystalReflection ) {
+			// Raven projects a 2D image from the view direction. Native Q4
+			// reflection texgen expects a cube, so retain the scaled mesh UVs.
+			stage.environment			   = false;
+			plan.sourceCrystalReflectionUv = true;
+			++plan.approximations;
 		}
 		if ( stage.environment ) {
 			if ( plan.sourceSprite || kept == 0 || stage.frameCount != 1 || plan.replacedEnvironmentStages != 0 ||
@@ -803,13 +943,37 @@ bool PlanMaterial( const shaderView_t &source, int shader, const materialSetting
 			plan.translucent = !stage.diffuse;
 			plan.noShadows	 = plan.translucent;
 		}
+		// Raven uses vertex lighting on the premultiplied crystal enclosure.
+		// Keep its base and alpha as an ambient stage because the SDK's
+		// native diffuse interaction would discard the authored blend.
+		const bool ambientVertexLitBase = kept == 0 && plan.sourceNoLightmap && plan.sourceOnlyVertexLighting &&
+										  !plan.sourceSprite && stage.sourceFactor == FACTOR_ONE &&
+										  stage.destinationFactor == FACTOR_ONE_MINUS_SRC_ALPHA;
+		const bool bactaShell =
+			kept == 1 && record->stageCount == 2 && plan.sourceNoLightmap && plan.sourceOnlyVertexLighting &&
+			plan.sourceSeeThroughSort && source.Equal( record->nameToken, "models/items/bacta" ) &&
+			plan.stages[ 0 ].blend == MATERIAL_ADD && strcmp( plan.stages[ 0 ].image, "textures/kejim/coolant" ) == 0 &&
+			stage.blend == MATERIAL_ALPHA && strcmp( stage.image, "models/items/bacta" ) == 0;
+		if ( bactaShell && stage.sourceLightingDiffuse ) {
+			// Native diffuse cannot retain the source alpha blend after the moving coolant.
+			++plan.approximations;
+		}
 		if ( ( kept != 0 && stage.blend == MATERIAL_OPAQUE ) || ( stage.depthWrite && !stage.diffuse ) ||
-			 ( stage.sourceLightingDiffuse && !stage.diffuse ) ) {
+			 ( stage.sourceLightingDiffuse && !stage.diffuse && !ambientVertexLitBase && !bactaShell ) ) {
 			plan.stages.Clear( );
 			return Fail( source, diagnostic, MATERIAL_UNSUPPORTED,
 						 source.Directive( source.Stage( i )->firstDirective )->firstToken );
 		}
 		plan.stages[ kept++ ] = stage;
+	}
+	if ( plan.sourceCrystalReflectionUv &&
+		 ( kept != 3 || strcmp( plan.stages[ 1 ].image, "models/map_objects/kejim/crystals2" ) != 0 ||
+		   plan.stages[ 1 ].sourceFactor != FACTOR_DST_COLOR ||
+		   plan.stages[ 1 ].destinationFactor != FACTOR_SRC_COLOR ||
+		   strcmp( plan.stages[ 2 ].image, "models/map_objects/kejim/crystals" ) != 0 ||
+		   plan.stages[ 2 ].blend != MATERIAL_ALPHA ) ) {
+		plan.stages.Clear( );
+		return Fail( source, diagnostic, MATERIAL_UNSUPPORTED, record->nameToken );
 	}
 	plan.stages.SetNum( kept, false );
 	if ( MaterialImageCount( plan ) < 0 ) {
@@ -897,12 +1061,19 @@ bool WriteMaterial( const shaderView_t &source, const materialPlan_t &plan, cons
 		}
 	}
 	int imageOffset = 0;
+	int entityModeStageCount = 0;
 	for ( int i = 0; i < plan.stages.Num( ); ++i ) {
 		const materialStage_t &stage = plan.stages[ i ];
 		if ( !bspView_t::FloatIsFinite( stage.frameRate ) || stage.frameRate < 0 || stage.frameRate > 1000000 ||
 			 ( !stage.animated && ( stage.frameCount != 1 || stage.frameRate != 0 || stage.oneShot ) ) ||
 			 ( stage.video && !VideoStageSupported( stage, plan.stages.Num( ) ) ) ) {
 			return Fail( source, diagnostic, MATERIAL_BAD_SOURCE, -1 );
+		}
+		if ( settings.entityModeFrames && stage.frameCount > 1 ) {
+			if ( stage.frameCount != 2 || stage.oneShot || stage.blend != MATERIAL_ADD ) {
+				return Fail( source, diagnostic, MATERIAL_BAD_SOURCE, -1 );
+			}
+			++entityModeStageCount;
 		}
 		if ( stage.modifierCount < 0 || stage.modifierCount > 4 ) {
 			return Fail( source, diagnostic, MATERIAL_BAD_SOURCE, -1 );
@@ -959,6 +1130,9 @@ bool WriteMaterial( const shaderView_t &source, const materialPlan_t &plan, cons
 				return Fail( source, diagnostic, MATERIAL_BAD_SOURCE, -1 );
 			}
 		}
+	}
+	if ( settings.entityModeFrames && entityModeStageCount != 1 ) {
+		return Fail( source, diagnostic, MATERIAL_BAD_SOURCE, -1 );
 	}
 	for ( int channel = 0; channel < 3; ++channel ) {
 		if ( !bspView_t::FloatIsFinite( plan.specularColor[ channel ] ) || plan.specularColor[ channel ] < 0 ||
@@ -1040,7 +1214,7 @@ bool WriteMaterial( const shaderView_t &source, const materialPlan_t &plan, cons
 	}
 	for ( int i = 0; i < plan.stages.Num( ); ++i ) {
 		const materialStage_t &stage = plan.stages[ i ];
-		if ( stage.frameCount < 2 || stage.oneShot ) {
+		if ( stage.frameCount < 2 || stage.oneShot || settings.entityModeFrames ) {
 			continue;
 		}
 		out.Text( "table " );
@@ -1061,6 +1235,9 @@ bool WriteMaterial( const shaderView_t &source, const materialPlan_t &plan, cons
 	}
 	out.Text( nativeName );
 	out.Text( "\n{\n" );
+	if ( plan.sourceCrystalReflectionUv ) {
+		out.Text( "// Raven crystal reflection uses scaled mesh UVs in this conversion.\n" );
+	}
 	if ( plan.sourceForcefield ) {
 		out.Text( "// Raven forcefield retained; gameplay reflection is not material rendering.\n" );
 	}
@@ -1141,7 +1318,13 @@ bool WriteMaterial( const shaderView_t &source, const materialPlan_t &plan, cons
 				return false;
 			}
 			out.Text( "{\n" );
-			if ( stage.frameCount > 1 ) {
+			if ( stage.inverseAlphaEmission ) {
+				out.Text( "if ( parm10 == 0 )\n" );
+			} else if ( settings.entityModeFrames && stage.frameCount > 1 ) {
+				out.Text( "if ( parm7 == " );
+				out.Scalar( float( frame ) );
+				out.Text( " )\n" );
+			} else if ( stage.frameCount > 1 ) {
 				out.Text( "if ( ( parm8 == 0 && ( " );
 				if ( stage.oneShot ) {
 					if ( frame != 0 ) {
@@ -1240,6 +1423,9 @@ bool WriteMaterial( const shaderView_t &source, const materialPlan_t &plan, cons
 				out.Scalar( stage.color[ 3 ] );
 				out.Text( "\n" );
 			}
+			if ( stage.ignoreAlphaTest ) {
+				out.Text( "ignoreAlphaTest\n" );
+			}
 			if ( stage.alphaTest == MATERIAL_ALPHA_GE128 ) {
 				out.Text( "alphaTest 0.5\n" );
 			} else if ( stage.alphaTest == MATERIAL_ALPHA_GT0 ) {
@@ -1301,6 +1487,31 @@ bool WriteMaterial( const shaderView_t &source, const materialPlan_t &plan, cons
 			out.Text( stage.video ? "videoMap loop \"" : "map \"" );
 			out.Text( resolvedImages[ imageOffset++ ] );
 			out.Text( "\"\n}\n" );
+		}
+	}
+	if ( settings.actorFill && plan.mountedGlowImage[ 0 ] == '\0' && !plan.translucent && !plan.sourceSprite &&
+		 !plan.sourceWaveDeform ) {
+		int image = 0;
+		for ( int i = 0; i < plan.stages.Num( ); ++i ) {
+			const materialStage_t &stage = plan.stages[ i ];
+			if ( stage.diffuse && stage.frameCount == 1 && stage.modifierCount == 0 &&
+				 stage.alphaTest == MATERIAL_ALPHA_NONE && !stage.vertexColor && !stage.inverseVertexColor &&
+				 !stage.constantRgb && stage.rgbWave.kind == materialWave_t::NONE ) {
+				if ( !Poll( source, settings, diagnostic, -1 ) ) {
+					return false;
+				}
+				// Actor MD5 materials reserve parm10 for Raven's optional
+				// extra ambient fill. The map and other models never see it.
+				out.Text( "{\nif ( parm10 > 0 )\nblend add\nrgb parm10\n" );
+				if ( stage.clamp ) {
+					out.Text( "clamp\n" );
+				}
+				out.Text( "map \"" );
+				out.Text( resolvedImages[ image ] );
+				out.Text( "\"\n}\n" );
+				break;
+			}
+			image += stage.frameCount;
 		}
 	}
 	out.Text( "}\n" );

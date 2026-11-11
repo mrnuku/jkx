@@ -36,7 +36,89 @@ static bool Cancel( void * ) {
 	return true;
 }
 
+static void MountedGlowFixture( ) {
+	const char authored[] =
+		"models/map_objects/imp_mine/turret_chair_on {\n"
+		"qer_editorimage gfx/effects/redline\nq3map_nolightmap\nq3map_onlyvertexlighting\n"
+		"{\nmap gfx/effects/redline\nblendFunc GL_ONE GL_ZERO\ntcMod scroll 2 0\n}\n"
+		"{\nmap models/map_objects/imp_mine/turret_chair\nblendFunc GL_SRC_ALPHA GL_ONE_MINUS_SRC_ALPHA\n"
+		"rgbGen lightingDiffuse\n}\n}\n";
+	shaderView_t	   source;
+	materialPlan_t	   plan;
+	materialSettings_t settings;
+	settings.actorFill = true;
+	materialDiagnostic_t diagnostic;
+	materialFile_t		 output;
+	const char			*images[] = { "textures/test/chair.tga", "textures/test/mask.tga" };
+	const bool planned = source.Open( reinterpret_cast<const unsigned char *>( authored ), sizeof( authored ) ) &&
+						 PlanMaterial( source, 0, settings, plan, diagnostic );
+	Check( planned && !plan.translucent && !plan.noShadows && plan.stages.Num( ) == 2 && plan.stages[ 0 ].diffuse &&
+			   plan.stages[ 1 ].inverseAlphaEmission && strcmp( plan.mountedGlowImage, "gfx/effects/redline" ) == 0 &&
+			   strcmp( plan.stages[ 0 ].image, plan.stages[ 1 ].image ) == 0,
+		   "mounted chair did not retain opaque diffuse coverage and separate inverse-alpha input" );
+	Check( planned &&
+			   WriteMaterial( source, plan, "textures/test/mounted_chair", images, 2, output, settings, diagnostic ),
+		   "could not write mounted chair material" );
+	output.bytes.Append( 0 );
+	const char *decl = reinterpret_cast<const char *>( output.bytes.Ptr( ) );
+	Check( strstr( decl, "blend diffusemap\nmap \"textures/test/chair.tga\"" ) != NULL &&
+			   strstr( decl, "if ( parm10 == 0 )\nblend add\n" ) != NULL &&
+			   strstr( decl, "map \"textures/test/mask.tga\"" ) != NULL && strstr( decl, "alphaTest" ) == NULL &&
+			   strstr( decl, "parm10 > 0" ) == NULL,
+		   "mounted chair glow is not independently switched on opaque metal" );
+
+	const unsigned char pixels[]   = { 1, 2, 3, 0, 40, 41, 42, 127, 10, 11, 12, 255 };
+	const unsigned char expected[] = { 255, 255, 255, 255, 128, 128, 128, 255, 0, 0, 0, 255 };
+	materialFile_t		mask;
+	Check( WriteInverseAlphaEmission( mask, pixels, sizeof( pixels ), 3, 1, settings, diagnostic ) &&
+			   mask.bytes.Num( ) == 30 && mask.bytes[ 17 ] == 0x28 &&
+			   memcmp( mask.bytes.Ptr( ) + 18, expected, sizeof( expected ) ) == 0,
+		   "inverse-alpha mask used source RGB or failed to preserve full and partial coverage" );
+	Check( !WriteInverseAlphaEmission( mask, pixels, sizeof( pixels ) - 1, 3, 1, settings, diagnostic ) &&
+			   diagnostic.error == MATERIAL_BAD_SOURCE,
+		   "inverse-alpha mask accepted truncated pixels" );
+	settings.outputLimit = 29;
+	Check( !WriteInverseAlphaEmission( mask, pixels, sizeof( pixels ), 3, 1, settings, diagnostic ) &&
+			   diagnostic.error == MATERIAL_OUTPUT_LIMIT,
+		   "inverse-alpha mask ignored its output budget" );
+	settings.outputLimit	  = 30;
+	settings.limits.cancelled = Cancel;
+	Check( !WriteInverseAlphaEmission( mask, pixels, sizeof( pixels ), 3, 1, settings, diagnostic ) &&
+			   diagnostic.error == MATERIAL_CANCELLED && mask.bytes.Num( ) == 30,
+		   "cancelled inverse-alpha mask wrote output" );
+}
+
 int MaterialFixtures( ) {
+	MountedGlowFixture( );
+	const char generatorText[] =
+		"models/map_objects/kejim/generator {\nq3map_nolightmap\nq3map_onlyvertexlighting\n"
+		"{\nanimMap 2 gfx/misc/lightning3 gfx/colors/black\nblendFunc GL_ONE GL_ZERO\n"
+		"tcMod rotate 50\ntcMod scroll 45 75\ntcMod scale 5 5\ntcMod stretch sin 1 0.1 5 5\n}\n"
+		"{\nanimMap 2 gfx/misc/lightning3 gfx/colors/black\nblendFunc GL_ONE GL_ONE\n}\n"
+		"{\nanimMap 2 gfx/misc/lightningflash gfx/colors/black\nblendFunc GL_ONE GL_ONE\ntcMod turb 0 1 0 1\n}\n"
+		"{\nmap models/map_objects/kejim/generator\nalphaFunc GE128\nblendFunc GL_ONE GL_ZERO\n"
+		"rgbGen lightingDiffuse\n}\n}\n";
+	shaderView_t		 generatorSource;
+	materialPlan_t		 generatorPlan;
+	materialSettings_t	 generatorSettings;
+	materialDiagnostic_t generatorDiagnostic;
+	materialFile_t		 generatorOutput;
+	const char			*generatorImages[] = { "gfx/test/bolt.tga",	 "gfx/test/black.tga", "gfx/test/bolt.tga",
+											   "gfx/test/black.tga", "gfx/test/flash.tga", "gfx/test/black.tga",
+											   "gfx/test/shell.tga" };
+	Check( generatorSource.Open( reinterpret_cast<const unsigned char *>( generatorText ), sizeof( generatorText ) ) &&
+			   PlanMaterial( generatorSource, 0, generatorSettings, generatorPlan, generatorDiagnostic ) &&
+			   WriteMaterial( generatorSource, generatorPlan, "textures/test/generator", generatorImages, 7,
+							  generatorOutput, generatorSettings, generatorDiagnostic ),
+		   "generator shader could not retain its animated layers and mask" );
+	generatorOutput.bytes.Append( 0 );
+	const char *generator = reinterpret_cast<const char *>( generatorOutput.bytes.Ptr( ) );
+	const char *lightning = strstr( generator, "ignoreAlphaTest" );
+	const char *shell	  = strstr( generator, "alphaTest 0.5" );
+	Check( lightning != NULL && shell != NULL && lightning < shell && strstr( generator, "parm9 % 2" ) != NULL &&
+			   strstr( generator, "blend diffusemap" ) == NULL,
+		   "generator lost manual frame selection or shell ordering" );
+
 	const char	 text[] = "textures/metal {\nq3map_surfacelight 80\n{map $LIGHTMAP}\n"
 						  "{map textures/panel.tga blendFunc filter}\n"
 						  "{map textures/panel_glow.tga blendFunc GL_SRC_ALPHA GL_ONE glow}\n}\n"
@@ -154,6 +236,16 @@ int MaterialFixtures( ) {
 	implicit.bytes.Append( 0 );
 	Check( strstr( reinterpret_cast<const char *>( implicit.bytes.Ptr( ) ), "blend diffusemap" ) != NULL,
 		   "implicit material lost native lighting response" );
+	materialFile_t withFill;
+	settings.actorFill = true;
+	Check( WriteMaterial( emptySource, plan, "textures/test/implicit", images, 2, withFill, settings, diagnostic ),
+		   "opt-in actor fill material failed to write" );
+	withFill.bytes.Append( 0 );
+	Check( strstr( reinterpret_cast<const char *>( withFill.bytes.Ptr( ) ),
+				   "if ( parm10 > 0 )\nblend add\nrgb parm10" ) != NULL &&
+			   strstr( reinterpret_cast<const char *>( implicit.bytes.Ptr( ) ), "parm10" ) == NULL,
+		   "actor fill was missing or enabled without opt-in" );
+	settings.actorFill = false;
 	plan.sourceShader = 0;
 	materialFile_t forged;
 	Check( !WriteMaterial( emptySource, plan, "textures/test/forged", images, 2, forged, settings, diagnostic ) &&
@@ -213,6 +305,66 @@ int MaterialFixtures( ) {
 	Check( source.Open( badBake, sizeof( badBake ) ) && !PlanMaterial( source, 0, settings, plan, diagnostic ) &&
 			   diagnostic.error == MATERIAL_BAD_SOURCE,
 		   "malformed bake flag silently accepted" );
+	const unsigned char vertexLitBlend[] =
+		"models/test/enclosure\n{\nq3map_nolightmap\nq3map_onlyvertexlighting\n"
+		"{map models/test/enclosure blendFunc GL_ONE GL_ONE_MINUS_SRC_ALPHA rgbGen lightingDiffuse}\n"
+		"{map models/test/enclosure_glow blendFunc GL_ONE GL_ONE}\n}\n"
+		"models/test/unflagged {{map a.tga blendFunc GL_ONE GL_ONE_MINUS_SRC_ALPHA rgbGen lightingDiffuse}}\n"
+		"models/test/overlay {\nq3map_nolightmap\nq3map_onlyvertexlighting\n"
+		"{map a.tga}\n{map b.tga blendFunc GL_ONE GL_ONE_MINUS_SRC_ALPHA rgbGen lightingDiffuse}\n}\n";
+	Check( source.Open( vertexLitBlend, sizeof( vertexLitBlend ) ) &&
+			   PlanMaterial( source, 0, settings, plan, diagnostic ) && plan.translucent && plan.noShadows &&
+			   plan.sourceNoLightmap && plan.sourceOnlyVertexLighting && plan.stages.Num( ) == 2 &&
+			   !plan.stages[ 0 ].diffuse && plan.stages[ 0 ].sourceLightingDiffuse &&
+			   plan.stages[ 0 ].sourceFactor == FACTOR_ONE &&
+			   plan.stages[ 0 ].destinationFactor == FACTOR_ONE_MINUS_SRC_ALPHA &&
+			   plan.stages[ 1 ].blend == MATERIAL_ADD && plan.approximations >= 3,
+		   "premultiplied vertex-lit enclosure or its additive overlay was rejected" );
+	materialFile_t enclosure;
+	Check( WriteMaterial( source, plan, "textures/test/enclosure", images, 2, enclosure, settings, diagnostic ),
+		   "vertex-lit enclosure output failed" );
+	enclosure.bytes.Append( 0 );
+	const char *enclosureText = reinterpret_cast<const char *>( enclosure.bytes.Ptr( ) );
+	Check( strstr( enclosureText, "blend gl_one, gl_one_minus_src_alpha" ) != NULL &&
+			   strstr( enclosureText, "map \"textures/test/panel.tga\"" ) != NULL &&
+			   strstr( enclosureText, "blend add" ) != NULL && strstr( enclosureText, "blend diffusemap" ) == NULL,
+		   "vertex-lit enclosure lost authored alpha or additive overlay" );
+	for ( int i = 1; i <= 2; ++i ) {
+		Check( !PlanMaterial( source, i, settings, plan, diagnostic ) && diagnostic.error == MATERIAL_UNSUPPORTED,
+			   "unflagged or secondary blended lightingDiffuse was accepted" );
+	}
+	const unsigned char crystal[] =
+		"models/map_objects/kejim/crystals2 {\ncull disable\n"
+		"{map gfx/effects/reflection blendFunc GL_ONE GL_ONE rgbGen identity tcGen environment tcMod scale 3 3}\n"
+		"{map models/map_objects/kejim/crystals2 blendFunc GL_DST_COLOR GL_SRC_COLOR rgbGen identity}\n"
+		"{map models/map_objects/kejim/crystals blendFunc GL_SRC_ALPHA GL_ONE_MINUS_SRC_ALPHA "
+		"rgbGen identity alphaGen wave sin 0.2 0 0 0}\n}\n"
+		"models/map_objects/test/crystals2 {\ncull disable\n"
+		"{map gfx/effects/reflection blendFunc GL_ONE GL_ONE rgbGen identity tcGen environment tcMod scale 3 3}\n"
+		"{map models/map_objects/kejim/crystals2 blendFunc GL_DST_COLOR GL_SRC_COLOR}\n"
+		"{map models/map_objects/kejim/crystals blendFunc blend}\n}\n";
+	Check( source.Open( crystal, sizeof( crystal ) ) && PlanMaterial( source, 0, settings, plan, diagnostic ) &&
+			   plan.sourceCrystalReflectionUv && plan.translucent && plan.noShadows && plan.twoSided &&
+			   plan.stages.Num( ) == 3 && plan.stages[ 2 ].alphaWave.kind == materialWave_t::SIN,
+		   "crystal emitter did not preserve the translucent three-pass material" );
+	const char *const crystalImages[] = { "textures/test/reflection.jpg", "textures/test/crystal2.tga",
+										  "textures/test/crystal_overlay.tga" };
+	materialFile_t	  crystalOutput;
+	Check(
+		WriteMaterial( source, plan, "textures/test/crystal2", crystalImages, 3, crystalOutput, settings, diagnostic ),
+		"crystal emitter native material failed to write" );
+	crystalOutput.bytes.Append( 0 );
+	const char *crystalText = reinterpret_cast<const char *>( crystalOutput.bytes.Ptr( ) );
+	const char *add			= strstr( crystalText, "blend add" );
+	const char *multiply	= strstr( crystalText, "blend gl_dst_color, gl_src_color" );
+	const char *alpha		= strstr( crystalText, "blend blend" );
+	Check( add != NULL && multiply != NULL && alpha != NULL && add < multiply && multiply < alpha &&
+			   strstr( crystalText, "scale 3, 3" ) != NULL && strstr( crystalText, "scaled mesh UVs" ) != NULL &&
+			   strstr( crystalText, "map \"textures/test/crystal_overlay.tga\"" ) != NULL,
+		   "crystal native blend order or explicit UV approximation changed" );
+	Check( !PlanMaterial( source, 1, settings, plan, diagnostic ) && diagnostic.error == MATERIAL_UNSUPPORTED &&
+			   !plan.sourceCrystalReflectionUv,
+		   "crystal exception admitted an unrelated first-stage environment map" );
 	const unsigned char effects[] =
 		"textures/glass {\nsurfaceparm trans\n"
 		"{map glass.tga blendFunc GL_ZERO GL_ONE_MINUS_SRC_COLOR}\n"
@@ -496,6 +648,26 @@ int MaterialFixtures( ) {
 			   strcmp( plan.stages[ 0 ].FrameImage( 0 ), "a.tga" ) == 0 && plan.stages[ 1 ].blend == MATERIAL_ADD &&
 			   MaterialImageCount( plan ) == 6,
 		   "opaque replacement animation lost its frames or following glow" );
+	const unsigned char turretGlow[] = "models/map_objects/imp_mine/turret_cannon_base {\n"
+									   "{map body.tga rgbGen lightingDiffuse}\n"
+									   "{animMap 2 glow.tga black.tga\nblendFunc add\nrgbGen wave sin .3 1 0 1.5}\n}\n";
+	materialSettings_t	mode		 = settings;
+	mode.entityModeFrames			 = true;
+	const char *turretImages[]		 = { "textures/body.tga", "textures/glow.tga", "textures/black.tga" };
+	Check( source.Open( turretGlow, sizeof( turretGlow ) ) && PlanMaterial( source, 0, mode, plan, diagnostic ),
+		   "source turret glow planning failed" );
+	materialFile_t turretFile;
+	Check( WriteMaterial( source, plan, "textures/test/turret", turretImages, 3, turretFile, mode, diagnostic ),
+		   "native entity-mode turret glow export failed" );
+	turretFile.bytes.Append( 0 );
+	const char *turretText = reinterpret_cast<const char *>( turretFile.bytes.Ptr( ) );
+	const char *glowStage  = strstr( turretText, "if ( parm7 == 0 )\nblend add" );
+	const char *offStage   = strstr( turretText, "if ( parm7 == 1 )\nblend add" );
+	const char *glowImage  = glowStage != NULL ? strstr( glowStage, "textures/glow.tga" ) : NULL;
+	Check( glowStage != NULL && offStage != NULL && glowStage < offStage &&
+			   strstr( glowStage, "sinTable[ 0 + time * 1.5 ]" ) != NULL && glowImage != NULL && glowImage < offStage &&
+			   strstr( offStage, "textures/black.tga" ) != NULL && strstr( turretText, "parm8" ) == NULL,
+		   "turret glow must keep authored wave and select glow/black by entity mode only" );
 	char boundedAnimation[ 8192 ];
 	for ( int count = 32; count <= 33; ++count ) {
 		int length = idStr::snPrintf( boundedAnimation, sizeof( boundedAnimation ), "textures/bounded {\n{animMap 1" );

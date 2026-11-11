@@ -50,6 +50,22 @@ static int ReadLightId( const char *sourceId ) {
 	return id;
 }
 
+static bool ValidMoverOrigin( const idStr &origin ) {
+	if ( origin.IsEmpty( ) ) {
+		return false;
+	}
+	idLexer lexer( origin.c_str( ), origin.Length( ), "surface refresh mover origin", LEXFL_NOFATALERRORS );
+	for ( int axis = 0; axis < 3; ++axis ) {
+		bool		error	  = false;
+		const float component = lexer.ParseFloat( &error );
+		if ( error || !bspView_t::FloatIsFinite( component ) ) {
+			return false;
+		}
+	}
+	idToken trailing;
+	return !lexer.ReadToken( &trailing ) && !lexer.HadError( );
+}
+
 static int FindLight( const mapSettings_t &settings, bool surfaces, int count, int id ) {
 	int first = 0;
 	int end	  = count;
@@ -101,9 +117,8 @@ static bool ReadLightSpans( const char *text, int size, bool completeMap, bool s
 	const idStr				 moverSource  = mover != NULL ? va( "%d", mover->sourceEntity ) : "296";
 	const idStr				 moverModelSuffix = mover != NULL ? va( "_b%d.lwo", mover->usableModel ) : "_b125.lwo";
 	const idStr				 moverAlias		  = mover != NULL ? mover->scriptTargetName : "exit_ramp";
-	const idStr moverOrigin = mover != NULL
-								  ? va( "%.9g %.9g %.9g", mover->origin[ 0 ], mover->origin[ 1 ], mover->origin[ 2 ] )
-								  : "5288 576 -648";
+	const idStr				 moverOrigin =
+		mover != NULL ? va( "%.9g %.9g %.9g", mover->origin[ 0 ], mover->origin[ 1 ], mover->origin[ 2 ] ) : "";
 	while ( ReadRefreshToken( lexer, token, settings, report ) ) {
 		const int begin = lexer.GetLastWhiteSpaceEnd( );
 		if ( begin >= size ) {
@@ -238,8 +253,9 @@ static bool ReadLightSpans( const char *text, int size, bool completeMap, bool s
 		const bool reserved = name.Icmpn( prefix, prefixLength ) == 0;
 		if ( surfaces && completeMap && validateRampMaterial && name.Icmp( moverName ) == 0 ) {
 			if ( hasRampOwner || name != moverName || classname != "func_mover" || !scriptedMover ||
-				 sourceId != moverSource || origin != moverOrigin || scriptAlias != moverAlias ||
-				 model.Cmpn( "models/q3convert/", 17 ) != 0 || model.Length( ) <= moverModelSuffix.Length( ) ||
+				 sourceId != moverSource || ( mover != NULL ? origin != moverOrigin : !ValidMoverOrigin( origin ) ) ||
+				 scriptAlias != moverAlias || model.Cmpn( "models/q3convert/", 17 ) != 0 ||
+				 model.Length( ) <= moverModelSuffix.Length( ) ||
 				 model.Right( moverModelSuffix.Length( ) ) != moverModelSuffix ) {
 				return false;
 			}

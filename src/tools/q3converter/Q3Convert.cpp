@@ -1,7 +1,9 @@
 // Native engine tool command, independent of campaign state.
 #include "Q3Convert.h"
 #include "Q3Lwo.h"
+#include "Q3Md3.h"
 #include "Q3Map.h"
+#include "Q3ArsenalPickups.h"
 #include "Q3Proc.h"
 #include "Q3Lights.h"
 #include "Q3LightLayout.h"
@@ -9,6 +11,7 @@
 #include "Q3BespinGroups.h"
 #include "Q3BespinRanking.h"
 #include "Q3BespinShaping.h"
+#include "Q3TriangleTrace.h"
 #include "Q3SourceGrid.h"
 #include "Q3SourceGridWrite.h"
 #include "Q3Icarus.h"
@@ -20,7 +23,6 @@
 #include "Q3ShaderLibrary.h"
 #include "RavenFlags.h"
 #include <minimp3.h>
-#include "Q3TriangleTrace.h"
 #include "../../framework/GameDirPolicy.h"
 #include "../../framework/Session_local.h"
 #include "../../idlib/CryptoHash.h"
@@ -29,6 +31,21 @@
 #include "../../imagetools/ImageTools.h"
 
 namespace q3converter {
+static const char *const CINEMATIC_HAND_DEFS	 = "def/jkx_cinematic_hand_props.def";
+static const char *const CINEMATIC_COMLINK_MODEL = "models/q3convert/jkx_cinematic_comlink.md5mesh";
+static const char *const CINEMATIC_CRYSTAL_MODEL = "models/q3convert/jkx_cinematic_crystal.md5mesh";
+
+static bool HaveCinematicHandProp( const char *model ) {
+	return fileSystem->ReadFile( CINEMATIC_HAND_DEFS, NULL ) > 0 && fileSystem->ReadFile( model, NULL ) > 0;
+}
+
+static bool HaveCinematic3Actors( ) {
+	return fileSystem->ReadFile( "def/jkx_cinematic3_actors.def", NULL ) > 0 &&
+		   fileSystem->ReadFile( "models/q3convert/jkx_cinematic3_kyle.md5mesh", NULL ) > 0 &&
+		   fileSystem->ReadFile( "models/q3convert/jkx_cinematic3_jan.md5mesh", NULL ) > 0 &&
+		   fileSystem->ReadFile( "models/q3convert/jkx_cinematic3_mon_mothma.md5mesh", NULL ) > 0;
+}
+
 static int CompareArchiveNames( const idStr *a, const idStr *b ) {
 	const int order = idStr::Icmp( a->c_str( ), b->c_str( ) );
 	return order != 0 ? order : idStr::Cmp( a->c_str( ), b->c_str( ) );
@@ -57,7 +74,7 @@ static bool OpenSources( const char *base, assetSet_t &assets, const bspSettings
 	return true;
 }
 
-static void SkyHash( const idList<unsigned char> &bytes, char hash[ 65 ] ) {
+static void HashSourceBytes( const idList<unsigned char> &bytes, char hash[ 65 ] ) {
 	unsigned char digest[ 32 ];
 	idCrypto::SHA256( bytes.Ptr( ), size_t( bytes.Num( ) ), digest );
 	const char *hex = "0123456789abcdef";
@@ -200,7 +217,7 @@ static bool ExportSkyMaterial( assetSet_t &assets, const shaderView_t &source, c
 							imageWork, settings ) ) {
 			return false;
 		}
-		SkyHash( encoded, hashes[ face ] );
+		HashSourceBytes( encoded, hashes[ face ] );
 		if ( sizes[ face ] > edge ) {
 			edge = sizes[ face ];
 		}
@@ -231,7 +248,7 @@ static bool ExportSkyMaterial( assetSet_t &assets, const shaderView_t &source, c
 			break;
 		}
 		char hash[ 65 ];
-		SkyHash( encoded, hash );
+		HashSourceBytes( encoded, hash );
 		if ( strcmp( hash, hashes[ face ] ) != 0 || currentEdge != sizes[ face ] ) {
 			common->Warning( "q3Convert: source sky image changed during export" );
 			success = false;
@@ -406,11 +423,55 @@ static bool InspectRoq( const idList<unsigned char> &bytes, roqInfo_t &info, uin
 	return info.offset == bytes.Num( ) && info.frames > 0;
 }
 
+static materialCoverage_t PlannedCoverage( const materialPlan_t &plan ) {
+	for ( int i = 0; i < plan.stages.Num( ); ++i ) {
+		if ( plan.stages[ i ].alphaTest != MATERIAL_ALPHA_NONE ) {
+			return MC_PERFORATED;
+		}
+	}
+	return plan.translucent ? MC_TRANSLUCENT : MC_OPAQUE;
+}
+
+static bool IsOpaqueOccluder( const materialPlan_t &plan, materialCoverage_t coverage ) {
+	return coverage == MC_OPAQUE && !plan.noShadows && !plan.nonSolid && !plan.sourceWater && !plan.sourceForcefield &&
+		   !plan.sourcePolygonOffset && !plan.sourceSprite && !plan.sourceWaveDeform && !plan.sourceSky &&
+		   !plan.sourceFog;
+}
+
+static bool ClassifyTriangleOccluder( const bspShader_t &shader, const shaderLibrary_t &library,
+									  materialSettings_t settings, uint64_t &work, bool &opaque ) {
+	opaque = false;
+	if ( ( shader.surfaceFlags & ( raven::SURF_SKY | raven::SURF_NODRAW ) ) != 0 ||
+		 ( shader.contents & ( raven::CONTENTS_FOG | raven::CONTENTS_SLIME | raven::CONTENTS_TRANSLUCENT ) ) != 0 ) {
+		return true;
+	}
+	const libraryDefinition_t *definition = library.Definition( library.Find( shader.name ) );
+	const libraryFile_t		  *file		  = definition != NULL ? library.File( definition->file ) : NULL;
+	settings.limits.maximumReferences	  = work;
+	materialPlan_t		 plan;
+	materialDiagnostic_t diagnostic;
+	const bool planned = file != NULL ? PlanMaterial( file->view, definition->shader, settings, plan, diagnostic )
+									  : PlanImplicitMaterial( shader.name, settings, plan, diagnostic );
+	if ( !planned || diagnostic.references > work ) {
+		common->Warning( "q3Convert: cannot classify triangle occluder '%s'", shader.name );
+		return false;
+	}
+	work -= diagnostic.references;
+	opaque = IsOpaqueOccluder( plan, PlannedCoverage( plan ) );
+	return true;
+}
+
 static bool ExportMaterial( assetSet_t &assets, const shaderView_t &source, const idList<unsigned char> &shaderBytes,
 							int shader, uint64_t otherHeld, const char *stem, idStr &nativeName, idList<idStr> &owned,
 							uint64_t &remainingWork, uint64_t &remainingOutput, uint64_t &remainingImageWork,
-							const char *implicitImage = NULL, const bspShader_t *compiledShader = NULL ) {
+							const char *implicitImage = NULL, const bspShader_t *compiledShader = NULL,
+							bool actorFill = false, bool *opaqueOccluder = NULL, bool entityModeFrames = false ) {
+	if ( opaqueOccluder != NULL ) {
+		*opaqueOccluder = false;
+	}
 	materialSettings_t settings;
+	settings.actorFill				  = actorFill;
+	settings.entityModeFrames		  = entityModeFrames;
 	settings.limits.maximumReferences = remainingWork;
 	const uint64_t	   globalBudget = settings.limits.memoryLimit;
 	if ( assets.MemoryBytes( ) + otherHeld + 262144 >= globalBudget ) {
@@ -463,6 +524,7 @@ static bool ExportMaterial( assetSet_t &assets, const shaderView_t &source, cons
 	nativeName		   = prefix + "material";
 	idList<assetReference_t> images;
 	idList<idStr>			 paths;
+	idList<bool>			 inverseAlphaImages;
 	idList<int>				 imageForSlot;
 	const int				 imageCount = MaterialImageCount( plan );
 	imageForSlot.SetNum( imageCount );
@@ -470,6 +532,7 @@ static bool ExportMaterial( assetSet_t &assets, const shaderView_t &source, cons
 	for ( int i = 0; i < plan.stages.Num( ); ++i ) {
 		for ( int frame = 0; frame < plan.stages[ i ].frameCount; ++frame ) {
 			assetReference_t image;
+			const bool		 inverseAlpha = plan.stages[ i ].inverseAlphaEmission;
 			const char		*dependency = plan.stages[ i ].FrameImage( frame );
 			const bool found = materialVideo ? assets.Find( dependency, image ) : assets.Image( dependency, image );
 			if ( !found ) {
@@ -478,17 +541,20 @@ static bool ExportMaterial( assetSet_t &assets, const shaderView_t &source, cons
 			}
 			int selected = -1;
 			for ( int j = 0; j < images.Num( ); ++j ) {
-				if ( strcmp( images[ j ].name, image.name ) == 0 ) {
+				if ( inverseAlphaImages[ j ] == inverseAlpha && strcmp( images[ j ].name, image.name ) == 0 ) {
 					selected = j;
 					break;
 				}
 			}
 			if ( selected < 0 ) {
 				selected = images.Append( image );
+				inverseAlphaImages.Append( inverseAlpha );
 				if ( image.builtin ) {
 					paths.Append( "_white" );
 				} else if ( materialVideo ) {
 					paths.Append( idStr( "video/q3convert/material/" ) + stem + ".roq" );
+				} else if ( inverseAlpha ) {
+					paths.Append( prefix + "emission_mask.tga" );
 				} else {
 					idStr output = prefix;
 					output += va( "image_%d", selected );
@@ -526,12 +592,69 @@ static bool ExportMaterial( assetSet_t &assets, const shaderView_t &source, cons
 		return false;
 	}
 	const uint64_t imageLimit = globalBudget - held < 64u * 1024u * 1024u ? globalBudget - held : 64u * 1024u * 1024u;
+	if ( plan.mountedGlowImage[ 0 ] != '\0' ) {
+		assetReference_t	  glow;
+		idList<unsigned char> encoded;
+		idList<byte>		  pixels;
+		uint64_t			  peak	 = 0;
+		int					  width	 = 0;
+		int					  height = 0;
+		if ( !assets.Image( plan.mountedGlowImage, glow ) ||
+			 !ReadSourcePixels( assets, glow, imageLimit, encoded, pixels, width, height, remainingWork, peak,
+								remainingImageWork, settings ) ) {
+			common->Warning( "q3Convert: missing or invalid mounted glow image %s", plan.mountedGlowImage );
+			return false;
+		}
+		const int count = pixels.Num( ) / 4;
+		if ( count == 0 || uint64_t( count ) > remainingImageWork ) {
+			return false;
+		}
+		remainingImageWork -= uint64_t( count );
+		uint64_t total[ 3 ] = { 0 };
+		for ( int pixel = 0; pixel < count; ++pixel ) {
+			for ( int channel = 0; channel < 3; ++channel ) {
+				total[ channel ] += pixels[ pixel * 4 + channel ];
+			}
+		}
+		for ( int channel = 0; channel < 3; ++channel ) {
+			plan.stages[ 1 ].color[ channel ] = float( double( total[ channel ] ) / ( 255.0 * count ) );
+		}
+	}
 	bool		   success	  = true;
 	int			   created	  = 0;
 	int			   promoted	  = 0;
 	idList<unsigned char> bytes;
 	for ( int i = 0; i < images.Num( ) && success; ++i ) {
 		if ( images[ i ].builtin ) {
+			continue;
+		}
+		if ( inverseAlphaImages[ i ] ) {
+			idList<byte> pixels;
+			uint64_t	 peak	= 0;
+			int			 width	= 0;
+			int			 height = 0;
+			if ( !idStr::CheckExtension( images[ i ].name, ".tga" ) ||
+				 !ReadSourcePixels( assets, images[ i ], imageLimit, bytes, pixels, width, height, remainingWork, peak,
+									remainingImageWork, settings ) ||
+				 bytes.Num( ) < 18 || bytes[ 16 ] != 32 || ( bytes[ 17 ] & 15 ) != 8 ) {
+				common->Warning( "q3Convert: mounted glow requires an authored 8-bit skin alpha" );
+				success = false;
+				break;
+			}
+			idFileLocal file( fileSystem->OpenFileWrite( paths[ i ] + ".pending" ) );
+			if ( static_cast<idFile *>( file ) == NULL ) {
+				success = false;
+				break;
+			}
+			++created;
+			materialSettings_t maskSettings		  = settings;
+			maskSettings.outputLimit			  = remainingOutput;
+			maskSettings.limits.maximumReferences = remainingImageWork;
+			success = WriteInverseAlphaEmission( *static_cast<idFile *>( file ), pixels.Ptr( ), pixels.Num( ), width,
+												 height, maskSettings, diagnostic ) &&
+					  file->Sync( );
+			remainingOutput -= diagnostic.bytesWritten;
+			remainingImageWork -= diagnostic.references;
 			continue;
 		}
 		const uint64_t dependencyLimit = materialVideo && MAX_ROQ_BYTES < imageLimit ? MAX_ROQ_BYTES : imageLimit;
@@ -628,12 +751,7 @@ static bool ExportMaterial( assetSet_t &assets, const shaderView_t &source, cons
 	const surfTypes_t  surfaceTypes[ SURFACE_TYPE_COUNT ] = { SURFTYPE_NONE,  SURFTYPE_WOOD,   SURFTYPE_METAL,
 															  SURFTYPE_STONE, SURFTYPE_GLASS,  SURFTYPE_LIQUID,
 															  SURFTYPE_FLESH, SURFTYPE_PLASTIC };
-	materialCoverage_t expectedCoverage = plan.translucent ? MC_TRANSLUCENT : MC_OPAQUE;
-	for ( int i = 0; i < plan.stages.Num( ); ++i ) {
-		if ( plan.stages[ i ].alphaTest != MATERIAL_ALPHA_NONE ) {
-			expectedCoverage = MC_PERFORATED;
-		}
-	}
+	const materialCoverage_t expectedCoverage					= PlannedCoverage( plan );
 	if ( native == NULL || native->TestMaterialFlag( MF_DEFAULTED ) || native->Coverage( ) != expectedCoverage ||
 		 native->GetSurfaceType( ) != surfaceTypes[ plan.surface.type ] ||
 		 ( materialVideo && native->CinematicLength( ) <= 0 ) ||
@@ -643,6 +761,9 @@ static bool ExportMaterial( assetSet_t &assets, const shaderView_t &source, cons
 		}
 		common->Warning( "q3Convert: native material parse/coverage check failed; owned output set removed" );
 		return false;
+	}
+	if ( opaqueOccluder != NULL ) {
+		*opaqueOccluder = IsOpaqueOccluder( plan, expectedCoverage );
 	}
 	common->Printf(
 		"q3Convert: native material parse verified (coverage %d, %d native stages, surface type %d, flags 0x%x)\n",
@@ -852,8 +973,56 @@ static bool IsPlayerStart( const entityView_t &entities, int index ) {
 								  entities.Equal( *classname, "info_player_deathmatch" ) );
 }
 
+struct cinematicAudioSource_t {
+	int			entity;
+	const char *classname;
+	const char *alias;
+	const char *sourceKey;
+	const char *sourceValue;
+	const char *sample;
+	int			flags;
+	bool		music;
+};
+
+static const cinematicAudioSource_t *KejimAudioSource( int index ) {
+	static const cinematicAudioSource_t sources[] = {
+		{ 1, "target_play_music", "restart_music02", "music", "kejim_base", "music/kejim_base/kejimbase_explore.mp3", 0,
+		  true },
+		{ 37, "target_play_music", "music02", "music", "music/in_game_cutscenes/cin_02",
+		  "music/in_game_cutscenes/cin_02.mp3", 0, true },
+		{ 49, "target_speaker", "rotate_sound", "noise", "sound/movers/doors/door_large_05.mp3",
+		  "sound/movers/doors/door_large_05.mp3", 0, false },
+		{ 56, "target_speaker", "sound_level1", "noise", "sound/movers/objects/crystalpods_level1.wav",
+		  "sound/movers/objects/crystalpods_level1.wav", 2, false },
+		{ 326, "target_speaker", "defense_alarm_sound", "noise", "sound/ambience/prototype/alarm1.mp3",
+		  "sound/ambience/prototype/alarm1.mp3", 2, false },
+		{ 866, "target_speaker", "core_energy_sound", "noise", "sound/effects/electric_beam_lp.wav",
+		  "sound/effects/electric_beam_lp.wav", 2, false },
+		{ 1618, "target_speaker", "sound_level2", "noise", "sound/movers/objects/crystalpods_level2.wav",
+		  "sound/movers/objects/crystalpods_level2.wav", 2, false },
+		{ 1651, "target_speaker", "extend_sound", "noise", "sound/movers/doors/door_medium_01.mp3",
+		  "sound/movers/doors/door_medium_01.mp3", 0, false },
+		{ 1716, "target_speaker", "cin2_bridgenoise2", "noise", "sound/ambience/doomgiver/doom_interior.wav",
+		  "sound/ambience/doomgiver/doom_interior.wav", 10, false },
+		{ 1717, "target_speaker", "cin2_bridgenoise", "noise", "sound/ambience/doomgiver/doom_bridge.wav",
+		  "sound/ambience/doomgiver/doom_bridge.wav", 6, false },
+		{ 1779, "target_speaker", "sound1", "noise", "sound/effects/explode10.wav", "sound/effects/explode10.wav", 4,
+		  false },
+		{ 1845, "target_speaker", "exit_force_field", "noise", "sound/movers/doors/forcefield_lp.wav",
+		  "sound/movers/doors/forcefield_lp.wav", 1, false },
+	};
+	for ( int i = 0; i < int( sizeof( sources ) / sizeof( sources[ 0 ] ) ); ++i ) {
+		if ( sources[ i ].entity == index ) {
+			return &sources[ i ];
+		}
+	}
+	return NULL;
+}
+
+static bool RunnerText( const entityView_t &entities, int index, const char *key, char *out, int capacity );
+
 static bool PrepareStarts( const bspView_t &bsp, int modelIndex, const entityView_t &entities,
-						   idList<mapStart_t> &starts, geometrySettings_t &geometry ) {
+						   idList<mapStart_t> &starts, geometrySettings_t &geometry, bool jk2Campaign ) {
 	int count = 0;
 	if ( modelIndex == 0 ) {
 		for ( int i = 0; i < entities.Count( ); ++i ) {
@@ -885,6 +1054,11 @@ static bool PrepareStarts( const bspView_t &bsp, int modelIndex, const entityVie
 		}
 		const idMat3 axis = idAngles( angles[ 0 ], angles[ 1 ], angles[ 2 ] ).ToMat3( );
 		memcpy( start.rotation, axis.ToFloatPtr( ), sizeof( start.rotation ) );
+		if ( jk2Campaign &&
+			 !RunnerText( entities, i, "target", start.campaignTarget, sizeof( start.campaignTarget ) ) ) {
+			common->Warning( "q3Convert: invalid player-start target at source entity %d", i );
+			return false;
+		}
 	}
 	geometry.limits.memoryLimit -= size_t( held );
 	geometry.limits.maximumReferences -= entities.Diagnostic( ).references;
@@ -895,10 +1069,99 @@ static const uint64_t RUNNER_SCRATCH_BYTES = 20u * 1024u * 1024u;
 static const int	  RUNNER_LIMIT		   = 1024;
 static const int	  RUNNER_SCRIPT_LIMIT  = 2 * 1024 * 1024;
 
+struct icarusSoundEntry_t {
+	assetReference_t reference;
+	idStr			 path;
+	icarusSoundMode_t mode;
+	bool			 music = false;
+	bool			  looping = false;
+};
+
+static const int ICARUS_SOUND_LIMIT = 256;
+
+struct campaignSoundContext_t {
+	const assetSet_t		   &assets;
+	const char				   *stem;
+	idList<icarusSoundEntry_t> &entries;
+};
+
 struct campaignRunners_t {
 	idList<mapScriptRunner_t> entries;
 	idFile_Memory			  script;
+	idList<icarusSoundEntry_t> sounds;
+	const char				  *playerDefinition = NULL;
 };
+
+static bool ResolveIcarusSound( const assetSet_t &assets, const char *sample, assetReference_t &reference );
+static bool ExportResolvedSound( assetSet_t &assets, const assetReference_t &reference, const idStr &output,
+								 uint64_t inputLimit = 16u * 1024u * 1024u, uint64_t *outputBudget = NULL,
+								 uint64_t *workBudget = NULL, bool expandPcm8 = false );
+
+static bool ExportIcarusSoundShader( const idStr &sample, idStr &output, uint64_t &outputBudget, bool music = false,
+									 bool globalVoice = false, bool looping = false );
+
+struct campaignRunContext_t {
+	assetSet_t &assets;
+	uint64_t   &work;
+};
+
+static bool LoadCampaignIcarusRun( const char *path, idList<unsigned char> &bytes, int maximumBytes, void *context ) {
+	campaignRunContext_t &campaign = *static_cast<campaignRunContext_t *>( context );
+	assetReference_t	  reference;
+	if ( !campaign.assets.Find( path, reference ) ||
+		 !campaign.assets.Read( reference, bytes, uint64_t( maximumBytes ) ) ) {
+		return false;
+	}
+	const uint64_t archiveWork = campaign.assets.Diagnostic( ).references;
+	if ( archiveWork > campaign.work ) {
+		return false;
+	}
+	campaign.work -= archiveWork;
+	return true;
+}
+
+static bool CollectCampaignAudio( campaignSoundContext_t &campaign, const char *sample, icarusSoundMode_t mode,
+								  bool music, char ( &path )[ 128 ], bool looping = false ) {
+	assetReference_t reference;
+	if ( strlen( campaign.stem ) > 100 || ( music ? !campaign.assets.Find( sample, reference )
+												  : !ResolveIcarusSound( campaign.assets, sample, reference ) ) ) {
+		return false;
+	}
+	int index = 0;
+	for ( ; index < campaign.entries.Num( ); ++index ) {
+		const assetReference_t &previous = campaign.entries[ index ].reference;
+		if ( previous.archive == reference.archive && previous.entry == reference.entry &&
+			 campaign.entries[ index ].mode == mode && campaign.entries[ index ].music == music &&
+			 campaign.entries[ index ].looping == looping ) {
+			break;
+		}
+	}
+	idStr::snPrintf( path, sizeof( path ), "sound/q3convert/%s_cue_%d", campaign.stem, index );
+	if ( index == campaign.entries.Num( ) ) {
+		if ( index >= ICARUS_SOUND_LIMIT ) {
+			return false;
+		}
+		icarusSoundEntry_t entry = { reference, idStr( path ) + ".wav", mode, music, looping };
+		campaign.entries.Append( entry );
+	}
+	return true;
+}
+
+static bool AdmitMissingKejimPatrolVoice( const char *sample, int offset, char ( &path )[ 128 ] ) {
+	if ( offset != 107 || idStr::Icmp( sample, "sound/chars/st3/misc/30st3047.mp3" ) != 0 ) {
+		return false;
+	}
+	path[ 0 ] = '\0';
+	common->Warning( "q3Convert: missing retail patrol voice '%s' at byte %d; completing the voice task silently",
+					 sample, offset );
+	return true;
+}
+
+static bool CollectCampaignSound( const char *sample, int offset, icarusSoundMode_t mode, char ( &path )[ 128 ],
+								  void *context ) {
+	return CollectCampaignAudio( *static_cast<campaignSoundContext_t *>( context ), sample, mode, false, path ) ||
+		   AdmitMissingKejimPatrolVoice( sample, offset, path );
+}
 
 static bool RunnerText( const entityView_t &entities, int index, const char *key, char *out, int capacity ) {
 	out[ 0 ]					= '\0';
@@ -914,21 +1177,1044 @@ static bool RunnerText( const entityView_t &entities, int index, const char *key
 	return true;
 }
 
+static bool CollectDoorSounds( const idList<unsigned char> &data, const char *name, mapScriptRunner_t &runner,
+							   campaignSoundContext_t &sounds ) {
+	bool selected = false;
+	for ( int offset = 0; offset < data.Num( ); ) {
+		const int start = offset;
+		while ( offset < data.Num( ) && data[ offset ] != '\n' ) {
+			++offset;
+		}
+		const int length = offset - start;
+		++offset;
+		if ( length <= 0 || length >= 1024 ) {
+			continue;
+		}
+		char line[ 1024 ];
+		memcpy( line, data.Ptr( ) + start, length );
+		line[ length ] = '\0';
+		char *comment  = strchr( line, ';' );
+		if ( comment != NULL ) {
+			*comment = '\0';
+		}
+		idCmdArgs args;
+		args.TokenizeString( line, true );
+		if ( args.Argc( ) == 0 ) {
+			continue;
+		}
+		if ( idStr::Icmp( args.Argv( 0 ), "bmodelSet" ) == 0 ) {
+			if ( selected ) {
+				return false;
+			}
+			selected = args.Argc( ) == 2 && idStr::Icmp( args.Argv( 1 ), name ) == 0;
+		} else if ( selected && idStr::Icmp( args.Argv( 0 ), "subWaves" ) == 0 ) {
+			if ( args.Argc( ) < 5 ) {
+				return false;
+			}
+			for ( int cue = 0; cue < 3; ++cue ) {
+				const char *sample = args.Argv( cue + 2 );
+				if ( idStr::Icmp( sample, "null" ) == 0 ) {
+					continue;
+				}
+				char	  path[ 512 ];
+				const int pathLength = idStr::snPrintf( path, sizeof( path ), "sound/%s/%s", args.Argv( 1 ), sample );
+				if ( pathLength < 0 || pathLength >= int( sizeof( path ) ) ||
+					 !CollectCampaignSound( path, 0, ICARUS_SOUND_DEFAULT, runner.doorSounds[ cue ], &sounds ) ) {
+					return false;
+				}
+			}
+			return true;
+		}
+	}
+	return false;
+}
+
 static bool CanonicalIcarusPath( const char *value, idStr &path ) {
 	char normalized[ 512 ];
-	if ( !archiveView_t::Normalize( value, normalized ) ) {
+	if ( !CanonicalIcarusPath( value, normalized ) ) {
 		return false;
 	}
-	path			 = idStr::Cmpn( normalized, "scripts/", 8 ) == 0 ? normalized : idStr( "scripts/" ) + normalized;
-	const int length = path.Length( );
-	if ( length < 4 || idStr::Cmp( path.c_str( ) + length - 4, ".ibi" ) != 0 ) {
-		path += ".ibi";
+	path = normalized;
+	return true;
+}
+
+static int NavGoalSize( const entityView_t &entities, const entityString_t &classname ) {
+	const char *const classes[] = { "waypoint_navgoal", "waypoint_navgoal_8", "waypoint_navgoal_4",
+									"waypoint_navgoal_2", "waypoint_navgoal_1" };
+	const int		  sizes[]	= { 16, 8, 4, 2, 1 };
+	for ( int i = 0; i < 5; ++i ) {
+		if ( entities.Equal( classname, classes[ i ] ) ) {
+			return sizes[ i ];
+		}
 	}
-	return path.Length( ) < int( sizeof( normalized ) );
+	return 0;
+}
+
+// A converted chair is shared by every mounted emplacement in a scene.
+static bool ReadEmplacedTags( assetSet_t &assets, uint64_t available, uint64_t &work,
+							  mapEmplacedTag_t ( &tags )[ 3 ] ) {
+	const int maximumInput = 1024 * 1024;
+	if ( available < 4u * maximumInput || work < 4u * maximumInput ||
+		 fileSystem->ReadFile( "models/q3convert/jkx_turret_chair.md5mesh", NULL ) <= 0 ||
+		 fileSystem->ReadFile( "models/q3convert/jkx_turret_chair_idle.md5anim", NULL ) <= 0 ) {
+		return false;
+	}
+	work -= 4u * maximumInput;
+	assetReference_t	  meshRef;
+	assetReference_t	  skeletonRef;
+	idList<unsigned char> meshBytes;
+	idList<unsigned char> skeletonBytes;
+	if ( !assets.Find( "models/map_objects/imp_mine/turret_chair.glm", meshRef ) ||
+		 !assets.Find( "models/map_objects/imp_mine/turret_chair.gla", skeletonRef ) ||
+		 !assets.Read( meshRef, meshBytes, maximumInput ) ||
+		 !assets.Read( skeletonRef, skeletonBytes, maximumInput ) ) {
+		return false;
+	}
+	bspSettings_t limits;
+	limits.memoryLimit		 = maximumInput * 2;
+	limits.maximumReferences = maximumInput;
+	glaView_t skeleton;
+	glmView_t mesh;
+	if ( !skeleton.Open( skeletonBytes.Ptr( ), skeletonBytes.Num( ), limits ) ||
+		 !mesh.Open( meshBytes.Ptr( ), meshBytes.Num( ), skeleton, limits ) ) {
+		return false;
+	}
+	char		animation[ 512 ];
+	const idStr animationMember = idStr( mesh.AnimationPath( ) ) + ".gla";
+	if ( !archiveView_t::Normalize( animationMember.c_str( ), animation ) ||
+		 idStr::Icmp( animation, skeletonRef.name ) != 0 ) {
+		return false;
+	}
+	const char *const names[]	= { "*seat", "*flash01", "*flash02" };
+	bool			  seen[ 3 ] = { };
+	for ( int i = 0; i < mesh.SurfaceCount( ); ++i ) {
+		glmSurface_t surface;
+		if ( !mesh.ReadSurface( i, surface ) ) {
+			return false;
+		}
+		for ( int index = 0; index < 3; ++index ) {
+			if ( idStr::Icmp( surface.name, names[ index ] ) != 0 ) {
+				continue;
+			}
+			ravenRigidTag_t sourceTag;
+			glaBone_t		sourceBone;
+			if ( seen[ index ] || !ReadRavenRigidTag( mesh, skeleton, i, sourceTag ) ||
+				 !skeleton.ReadBone( sourceTag.bone, sourceBone ) ) {
+				common->Warning( "q3Convert: invalid or duplicate chair tag '%s'", names[ index ] );
+				return false;
+			}
+			mapEmplacedTag_t &tag = tags[ index ];
+			idStr::Copynz( tag.bone, sourceBone.name, sizeof( tag.bone ) );
+			for ( int axis = 0; axis < 3; ++axis ) {
+				if ( !( sourceTag.origin[ axis ] >= -1000000 && sourceTag.origin[ axis ] <= 1000000 ) ) {
+					return false;
+				}
+				tag.offset[ axis ] = float( sourceTag.origin[ axis ] );
+				for ( int component = 0; component < 3; ++component ) {
+					tag.axis[ axis ][ component ] = float( sourceTag.axis[ axis ][ component ] );
+				}
+			}
+			seen[ index ] = true;
+			break;
+		}
+	}
+	for ( int index = 0; index < 3; ++index ) {
+		if ( !seen[ index ] ) {
+			common->Warning( "q3Convert: missing chair tag '%s'", names[ index ] );
+			return false;
+		}
+	}
+	return true;
+}
+
+static bool MapInlinesSourceWorld( idMapFile &map ) {
+	const idMapEntity *worldModel = map.FindEntity( "q3_source_world" );
+	return worldModel != NULL && worldModel->epairs.GetBool( "inline" );
+}
+
+static bool HasCompiledAreaGeometry( const idList<procAreaBounds_t> &bounds ) {
+	for ( int i = 0; i < bounds.Num( ); ++i ) {
+		if ( bounds[ i ].hasVertices ) {
+			return true;
+		}
+	}
+	return false;
+}
+
+static bool ResolveKejimBaseDestination( assetSet_t &assets, const char *stem, const bspSettings_t &limits,
+										 uint64_t &work, idStr &nextMap, const char *playerDefinition ) {
+	if ( !idGameDirPolicy::IsPortableSegment( stem ) || strchr( stem, '.' ) != NULL || strlen( stem ) > 100 ) {
+		return false;
+	}
+	assetReference_t	  reference;
+	idList<unsigned char> bytes;
+	const uint64_t		  maximumSourceBytes = 32u * 1024u * 1024u;
+	const uint64_t sourceLimit = limits.memoryLimit < maximumSourceBytes ? limits.memoryLimit : maximumSourceBytes;
+	if ( !assets.Find( "maps/kejim_base.bsp", reference ) || !assets.Read( reference, bytes, sourceLimit ) ||
+		 assets.Diagnostic( ).references > work ) {
+		return false;
+	}
+	work -= assets.Diagnostic( ).references;
+	unsigned char digest[ idCrypto::SHA256_DIGEST_BYTES ];
+	idCrypto::SHA256( bytes.Ptr( ), size_t( bytes.Num( ) ), digest );
+	bytes.Clear( );
+	char		hash[ sizeof( digest ) * 2 + 1 ];
+	const char *digits = "0123456789abcdef";
+	for ( int i = 0; i < int( sizeof( digest ) ); ++i ) {
+		hash[ i * 2 ]	  = digits[ digest[ i ] >> 4 ];
+		hash[ i * 2 + 1 ] = digits[ digest[ i ] & 15 ];
+	}
+	hash[ sizeof( digest ) * 2 ] = '\0';
+	const idStr path			 = idStr( "maps/q3convert/" ) + stem;
+	idStr		alternateProc	 = path;
+	alternateProc.SetFileExtension( MD5R_PROC_FILE_EXT );
+	if ( fileSystem->ReadFile( alternateProc, NULL ) >= 0 ||
+		 fileSystem->ReadFile( alternateProc + Lexer::sCompiledFileSuffix, NULL ) >= 0 ||
+		 fileSystem->ReadFile( path + ".procc", NULL ) >= 0 || fileSystem->ReadFile( path + ".mapc", NULL ) >= 0 ) {
+		return false;
+	}
+	{
+		idFileLocal sidecar( fileSystem->OpenFileRead( path + ".entities.json", false ) );
+		char		header[ 256 ];
+		const int count = static_cast<idFile *>( sidecar ) != NULL ? sidecar->Read( header, sizeof( header ) - 1 ) : 0;
+		if ( count <= 0 ) {
+			return false;
+		}
+		header[ count ]		 = '\0';
+		const idStr expected = va( "\"sourceBspSha256\":\"%s\"", hash );
+		if ( strstr( header, expected.c_str( ) ) == NULL ) {
+			return false;
+		}
+	}
+	uint32_t crc;
+	bool	 inlineWorld = false;
+	{
+		const int length = fileSystem->ReadFile( path + ".map", NULL );
+		idMapFile map;
+		if ( length <= 0 || length > 128 * 1024 * 1024 || uint64_t( length ) > limits.memoryLimit / 4 ||
+			 !map.Parse( path.c_str( ), true, false, false ) || map.GetNumEntities( ) <= 0 ||
+			 idStr::Icmp( map.GetEntity( 0 )->epairs.GetString( "jkx_title" ), "jk2" ) != 0 ||
+			 ( playerDefinition != NULL &&
+			   idStr::Icmp( map.GetEntity( 0 )->epairs.GetString( "player" ), playerDefinition ) != 0 ) ) {
+			return false;
+		}
+		crc = map.GetGeometryCRC( );
+		inlineWorld = MapInlinesSourceWorld( map );
+	}
+	idFileLocal			 proc( fileSystem->OpenFileRead( path + ".proc", false ) );
+	procAreaView_t		 ownership;
+	procAreaDiagnostic_t diagnostic;
+	bspSettings_t		 procLimits = limits;
+	procLimits.maximumReferences	= work;
+	idList<procAreaBounds_t> compiledBounds;
+	if ( static_cast<idFile *>( proc ) == NULL ||
+		 !ReadProcAreas( *proc, crc, procLimits, ownership, diagnostic, inlineWorld ? &compiledBounds : NULL ) ) {
+		return false;
+	}
+	if ( inlineWorld && !HasCompiledAreaGeometry( compiledBounds ) ) {
+		common->Warning( "q3Convert: inline Base destination '%s' has an empty area PROC; recompile the map", stem );
+		return false;
+	}
+	nextMap = idStr( "q3convert/" ) + stem;
+	return true;
+}
+
+struct kejimBeamTrain_t {
+	int			entity;
+	int			model;
+	const char *alias;
+	const char *firstCorner;
+	int			speed;
+	bool		startOn;
+};
+
+static const kejimBeamTrain_t *KejimBeamTrain( int entity ) {
+	static const kejimBeamTrain_t trains[] = { { 159, 62, "moving_laser_end1", "pc_laser1", 30, false },
+											   { 1221, 185, "moving_laser_end2", "pc_laser4", 30, false },
+											   { 1228, 186, "moving_laser_end3", "mle1", 30, false },
+											   { 1236, 187, "moving_laser_end4", "zig1", 30, false },
+											   { 1242, 188, "moving_laser_end5", "zag1", 30, false },
+											   { 1632, 353, "laser_middle_move", "middle_move1", 30, true },
+											   { 1633, 354, "laser_middle_move2", "middle_move1", 10, true },
+											   { 1635, 355, "laser_middle_move3", "middle_move1", 17, true } };
+	for ( int i = 0; i < int( sizeof( trains ) / sizeof( trains[ 0 ] ) ); ++i ) {
+		if ( trains[ i ].entity == entity ) {
+			return &trains[ i ];
+		}
+	}
+	return NULL;
+}
+
+static bool FindBeamTrainCorner( const entityView_t &entities, const char *alias, uint64_t &work, int &corner,
+								 bool &hasOutput ) {
+	corner	  = -1;
+	hasOutput = false;
+	for ( int i = 0; i < entities.Count( ); ++i ) {
+		const uint64_t charge = uint64_t( entities.Entity( i )->pairCount ) + 1;
+		if ( charge > work ) {
+			return false;
+		}
+		work -= charge;
+		const entityString_t *name = entities.Find( i, "targetname" );
+		if ( name == NULL || !entities.Equal( *name, alias ) ) {
+			continue;
+		}
+		const entityString_t *classname = entities.Find( i, "classname" );
+		if ( classname == NULL ) {
+			return false;
+		}
+		if ( entities.Equal( *classname, "path_corner" ) ) {
+			if ( corner >= 0 ) {
+				return false;
+			}
+			corner = i;
+		} else {
+			hasOutput = true;
+		}
+	}
+	return true;
+}
+
+static bool ReadKejimBeamTrain( const bspView_t &bsp, const entityView_t &entities, const kejimBeamTrain_t &train,
+								float flags, mapScriptRunner_t &runner, uint64_t &work ) {
+	char		modelName[ 32 ];
+	char		expectedModel[ 32 ];
+	char		firstAlias[ 64 ];
+	float		speed = 0;
+	bool		found;
+	bspModel_t	model;
+	bspBrush_t	brush;
+	bspShader_t shader;
+	idStr::snPrintf( expectedModel, sizeof( expectedModel ), "*%d", train.model );
+	if ( strcmp( runner.targetName, train.alias ) != 0 || flags != ( train.startOn ? 1 : 0 ) ||
+		 !RunnerText( entities, train.entity, "model", modelName, sizeof( modelName ) ) ||
+		 strcmp( modelName, expectedModel ) != 0 ||
+		 !RunnerText( entities, train.entity, "target", firstAlias, sizeof( firstAlias ) ) ||
+		 strcmp( firstAlias, train.firstCorner ) != 0 || !entities.Scalar( train.entity, "speed", speed, found ) ||
+		 !found || speed != float( train.speed ) || !bsp.ReadModel( train.model, model ) || model.surfaceCount != 0 ||
+		 model.brushCount != 1 || !bsp.ReadBrush( model.firstBrush, brush ) || brush.sideCount != 6 ||
+		 !bsp.ReadShader( brush.shader, shader ) || shader.contents != raven::CONTENTS_TRANSLUCENT ||
+		 strcmp( shader.name, "textures/system/nodraw" ) != 0 ) {
+		return false;
+	}
+	for ( int i = 0; i < brush.sideCount; ++i ) {
+		bspBrushSide_t side;
+		if ( !bsp.ReadBrushSide( brush.firstSide + i, side ) || !bsp.ReadShader( side.shader, shader ) ||
+			 strcmp( shader.name, "textures/system/nodraw" ) != 0 ) {
+			return false;
+		}
+	}
+	int	 corner;
+	bool hasOutput;
+	if ( !FindBeamTrainCorner( entities, firstAlias, work, corner, hasOutput ) || corner < 0 ) {
+		return false;
+	}
+	int visited[ MAX_KEJIM_BEAM_TRAIN_CORNERS ];
+	while ( runner.beamTrainCount < MAX_KEJIM_BEAM_TRAIN_CORNERS ) {
+		const int index				= runner.beamTrainCount++;
+		visited[ index ]			= corner;
+		mapBeamTrainCorner_t &point = runner.beamTrainCorners[ index ];
+		char				  next[ 64 ];
+		point.speed = speed;
+		if ( !entities.Vector( corner, "origin", point.origin, found ) || !found ||
+			 !entities.Scalar( corner, "speed", point.speed, found ) || point.speed < 1 || point.speed > 4096 ||
+			 entities.Find( corner, "wait" ) != NULL || entities.Find( corner, "spawnflags" ) != NULL ||
+			 entities.Find( corner, "linear" ) != NULL ||
+			 !RunnerText( entities, corner, "target", next, sizeof( next ) ) ) {
+			return false;
+		}
+		if ( next[ 0 ] == '\0' ) {
+			break;
+		}
+		if ( !FindBeamTrainCorner( entities, next, work, corner, hasOutput ) ) {
+			return false;
+		}
+		if ( corner < 0 ) {
+			if ( train.entity != 159 || strcmp( next, "laser_border6" ) != 0 || hasOutput ) {
+				return false;
+			}
+			common->Printf( "q3Convert: Kejim beam train %d stops before absent '%s'\n", train.entity, next );
+			break;
+		}
+		if ( hasOutput ) {
+			idStr::Copynz( point.fire, next, sizeof( point.fire ) );
+		}
+		if ( corner == visited[ 0 ] ) {
+			runner.beamTrainLoop = true;
+			break;
+		}
+		for ( int i = 1; i <= index; ++i ) {
+			if ( corner == visited[ i ] ) {
+				return false;
+			}
+		}
+		if ( runner.beamTrainCount == MAX_KEJIM_BEAM_TRAIN_CORNERS ) {
+			return false;
+		}
+	}
+	runner.beamTrainStartOn = train.startOn;
+	return runner.beamTrainCount >= 2;
+}
+
+static bool ReadShotSwitch( const bspView_t &bsp, int modelIndex, mapScriptRunner_t &runner ) {
+	bspModel_t	model;
+	bspBrush_t	brush;
+	bspShader_t shader;
+	if ( !bsp.ReadModel( modelIndex, model ) || model.surfaceCount != 0 || model.brushCount != 1 ||
+		 !bsp.ReadBrush( model.firstBrush, brush ) || brush.sideCount != 6 || !bsp.ReadShader( brush.shader, shader ) ||
+		 strcmp( shader.name, "textures/system/shotonlyclip" ) != 0 ||
+		 shader.contents != ( raven::CONTENTS_SHOTCLIP | raven::CONTENTS_TRANSLUCENT ) ) {
+		return false;
+	}
+	int faces = 0;
+	for ( int i = 0; i < brush.sideCount; ++i ) {
+		bspBrushSide_t side;
+		bspPlane_t	   plane;
+		if ( !bsp.ReadBrushSide( brush.firstSide + i, side ) || side.shader != brush.shader ||
+			 !bsp.ReadPlane( side.plane, plane ) ) {
+			return false;
+		}
+		for ( int axis = 0; axis < 3; ++axis ) {
+			const float normal = plane.normal[ axis ];
+			if ( plane.normal[ ( axis + 1 ) % 3 ] != 0 || plane.normal[ ( axis + 2 ) % 3 ] != 0 ) {
+				continue;
+			}
+			if ( normal == 1 && plane.distance == model.maximum[ axis ] ) {
+				faces |= 1 << ( axis * 2 );
+			} else if ( normal == -1 && -plane.distance == model.minimum[ axis ] ) {
+				faces |= 1 << ( axis * 2 + 1 );
+			}
+		}
+	}
+	if ( faces != 63 ) {
+		return false;
+	}
+	for ( int axis = 0; axis < 3; ++axis ) {
+		if ( model.minimum[ axis ] >= model.maximum[ axis ] ) {
+			return false;
+		}
+		runner.origin[ axis ]				 = 0.5f * model.minimum[ axis ] + 0.5f * model.maximum[ axis ];
+		runner.shotSwitchBounds[ 0 ][ axis ] = model.minimum[ axis ] - runner.origin[ axis ];
+		runner.shotSwitchBounds[ 1 ][ axis ] = model.maximum[ axis ] - runner.origin[ axis ];
+	}
+	return true;
+}
+
+static bool BindEncounterActorScript( assetSet_t &assets, const char *path, const char *stem, bool &bound,
+									  idList<unsigned char> &bytes, idFile_Memory &translated, uint64_t &work,
+									  campaignRunners_t &runners, campaignSoundContext_t *sounds = NULL,
+									  bool actorPatrol = false ) {
+	if ( bound ) {
+		return true;
+	}
+	assetReference_t	reference;
+	icarusView_t		view;
+	icarusTranslation_t result = { };
+	translated.Clear( false );
+	if ( !assets.Find( path, reference ) || !assets.Read( reference, bytes, 4096u ) ||
+		 !view.Open( bytes.Ptr( ), bytes.Num( ) ) ||
+		 !( actorPatrol ? WriteIcarusActorPatrolScript( view, stem, &translated, result )
+						: WriteIcarusScript( view, stem, &translated, result,
+											 sounds != NULL ? CollectCampaignSound : NULL, sounds ) ) ) {
+		common->Warning( "q3Convert: cannot translate encounter actor script '%s' (opcode %u at byte %d)", path,
+						 result.opcode, result.offset );
+		return false;
+	}
+	const uint64_t scriptWork = uint64_t( bytes.Num( ) ) * 3;
+	const int	   length	  = translated.Length( );
+	if ( scriptWork > work || length > RUNNER_SCRIPT_LIMIT - runners.script.Length( ) ||
+		 runners.script.Write( translated.GetDataPtr( ), length ) != length ) {
+		return false;
+	}
+	work -= scriptWork;
+	bound = true;
+	return true;
+}
+
+struct janBoothClip_t {
+	const char *clip;
+	const char *stem;
+};
+
+static const janBoothClip_t janBoothClips[] = {
+	{ "BOTH_CONSOLE1", "jkx_jan_booth_console" },
+	{ "BOTH_TALKGESTURE1", "jkx_jan_booth_talk1" },
+	{ "BOTH_TALKGESTURE4", "jkx_jan_booth_talk4" },
+};
+
+struct postDeathDonor_t {
+	int			entity;
+	float		yaw;
+	const char *target;
+	const char *alias;
+	const char *spawn;
+	const char *anger;
+	const char *firstGoal;
+	const char *secondGoal;
+	int			delayMilliseconds;
+};
+
+static const postDeathDonor_t *PostDeathDonor( int index ) {
+	static const postDeathDonor_t donors[] = {
+		{ 348, 360, "", "st_alert1", "2_point_patrol", "", "emplaced_gun2", "investigate_bigdoor", 2000 },
+		{ 350, 270, "outside_troops", "imp_alert", "", "anger_inspect", "", "", 0 },
+		{ 783, 90, "", "st_alert2", "", "", "", "", 0 },
+		{ 784, 135, "", "st_alert3", "2_point_patrol", "attack_kyle", "st_patrol5", "shoot_bigdoor", 2000 },
+		{ 790, 45, "outside_troops", "outside", "2_point_patrol", "attack_jan", "st_patrol6", "investigate_bigdoor2",
+		  0 },
+		{ 801, 180, "outside_troops", "outside", "nearest", "", "", "", 0 },
+		{ 857, 45, "outside_troops", "outside", "", "attack_jan", "", "", 0 } };
+	for ( int i = 0; i < int( sizeof( donors ) / sizeof( donors[ 0 ] ) ); ++i ) {
+		if ( donors[ i ].entity == index ) {
+			return &donors[ i ];
+		}
+	}
+	return NULL;
+}
+
+static bool MatchPostDeathDonorField( const entityView_t &entities, int index, const char *key, const char *expected,
+									  bool script = false ) {
+	const entityString_t *field = entities.Find( index, key );
+	if ( expected[ 0 ] == '\0' ) {
+		return field == NULL;
+	}
+	if ( field == NULL ) {
+		return false;
+	}
+	const idStr value = script ? idStr( "kejim_post/" ) + expected : idStr( expected );
+	return entities.Equal( *field, value.c_str( ) );
+}
+
+static bool HaveJanBoothClips( ) {
+	if ( fileSystem->ReadFile( "def/jkx_jan_booth.def", NULL ) <= 0 ) {
+		return false;
+	}
+	for ( const janBoothClip_t &clip : janBoothClips ) {
+		if ( fileSystem->ReadFile( va( "models/q3convert/%s.md5anim", clip.stem ), NULL ) <= 0 ) {
+			return false;
+		}
+	}
+	return true;
+}
+
+struct postCoreTroop_t {
+	int			sourceEntity;
+	int			flags;
+	const char *firstGoal;
+	const char *secondGoal;
+	int			delayMilliseconds;
+};
+
+static const postCoreTroop_t *FindPostCoreTroop( int sourceEntity ) {
+	static const postCoreTroop_t troops[] = {
+		{ 181, 1, "st_go3", "st_go2", 2000 }, { 308, 0, "catwalk1", NULL, 2500 }, { 846, 768, "st_go2", NULL, 3250 },
+		{ 847, 256, "st_go1", NULL, 3250 },	  { 848, 0, "catwalk2", NULL, 2500 },
+	};
+	for ( int i = 0; i < static_cast<int>( sizeof( troops ) / sizeof( troops[ 0 ] ) ); ++i ) {
+		if ( troops[ i ].sourceEntity == sourceEntity ) {
+			return &troops[ i ];
+		}
+	}
+	return NULL;
+}
+
+struct postWalkwayBrush_t {
+	int			sourceEntity;
+	int			model;
+	int			flags;
+	int			firstSurface;
+	int			surfaceCount;
+	int			firstBrush;
+	int			brushCount;
+	const char *alias;
+	bool		replacement;
+};
+
+static const postWalkwayBrush_t *PostWalkwayBrush( int sourceEntity, const char *alias, bool usable ) {
+	static const postWalkwayBrush_t brushes[] = {
+		{ 1782, 413, 0, 14968, 35, 6698, 6, "broken_hall1", true },
+		{ 1783, 414, 1, 15003, 14, 6704, 3, "broken_hall1", true },
+		{ 1784, 415, 1, 15017, 30, 6707, 4, "broken_hall1", true },
+		{ 1785, 416, 1, 15047, 0, 6711, 1, "hall_floor1", false },
+		{ 1786, 417, 1, 15047, 18, 6712, 3, "hall_floor1", false },
+		{ 1805, 433, 2049, 15191, 18, 6750, 3, "hall_floor2", false },
+		{ 1806, 434, 2049, 15209, 18, 6753, 3, "hall_floor3", false },
+		{ 1807, 435, 1, 15227, 18, 6756, 3, "hall_floor4", false },
+		{ 1809, 436, 1, 15245, 35, 6759, 6, "broken_hall1", true },
+	};
+	for ( int i = 0; i < static_cast<int>( sizeof( brushes ) / sizeof( brushes[ 0 ] ) ); ++i ) {
+		const postWalkwayBrush_t &brush = brushes[ i ];
+		if ( brush.sourceEntity == sourceEntity && brush.replacement == usable && strcmp( brush.alias, alias ) == 0 ) {
+			return &brush;
+		}
+	}
+	return NULL;
+}
+
+struct postFuelPulse_t {
+	int			entity;
+	int			aimEntity;
+	const char *alias;
+	const char *aimAlias;
+	int			delay;
+	int			jitter;
+	bool		large;
+};
+
+static const postFuelPulse_t *PostFuelPulse( int entity ) {
+	static const postFuelPulse_t sources[] = {
+		{ 1552, 1553, "fuel_smoke2", "t336", 200, 0, false },
+		{ 1554, 1555, "fuel_smoke", "t337", 200, 0, false },
+		{ 1696, 1697, "fuel_pipe_fx", "t360", 2500, 750, false },
+		{ 1698, 1699, "fuel_pipe_fx", "t361", 3100, 500, false },
+		{ 1829, 1828, "broken_pipes_fx", "steam_aim2", 200, 0, true },
+		{ 1831, 1830, "broken_pipes_fx", "steam_aim3", 200, 0, true },
+	};
+	for ( int i = 0; i < static_cast<int>( sizeof( sources ) / sizeof( sources[ 0 ] ) ); ++i ) {
+		if ( sources[ i ].entity == entity ) {
+			return &sources[ i ];
+		}
+	}
+	return NULL;
+}
+
+struct postFuelSmoke_t {
+	int			entity;
+	int			aimEntity;
+	const char *aimAlias;
+};
+
+static const postFuelSmoke_t *PostFuelSmoke( int entity ) {
+	static const postFuelSmoke_t sources[] = {
+		{ 948, 249, "steam_aim" },
+		{ 1556, 1557, "t338" },
+	};
+	for ( const postFuelSmoke_t &source : sources ) {
+		if ( entity == source.entity ) {
+			return &source;
+		}
+	}
+	return NULL;
+}
+
+struct postHallSteam_t {
+	int			sourceEntity;
+	const char *alias;
+	const char *target;
+	int			targetEntity;
+};
+
+static const postHallSteam_t *PostHallSteam( int index ) {
+	static const postHallSteam_t sources[] = {
+		{ 1816, "hall_smoke", "t4", 1771 },	   { 1818, "hall_smoke", "t5", 1817 },
+		{ 1820, "bhall_smoke", "t371", 1819 }, { 1822, "bhall_smoke", "t372", 1821 },
+		{ 1824, "bhall_smoke", "t373", 1823 }, { 1826, "bhall_smoke", "t9", 604 },
+	};
+	for ( int i = 0; i < static_cast<int>( sizeof( sources ) / sizeof( sources[ 0 ] ) ); ++i ) {
+		if ( index == sources[ i ].sourceEntity ) {
+			return &sources[ i ];
+		}
+	}
+	return NULL;
+}
+
+static const char *const POST_HALL_EXPLOSIONS[] = {
+	"effects/q3convert/jkx_post_hall_huge.fx",
+	"effects/q3convert/jkx_post_hall_small.fx",
+	"effects/q3convert/jkx_post_hall_ion.fx",
+};
+
+struct walkwayExplosionSource_t {
+	int			entity;
+	const char *alias;
+	const char *sourceEffect;
+	int			nativeEffect;
+};
+
+static const walkwayExplosionSource_t *PostWalkwayExplosion( int index ) {
+	static const walkwayExplosionSource_t sources[] = {
+		{ 1810, "hall_floor2", "env/huge_explosion", 0 },
+		{ 1811, "hall2_exp1", "explosion1", 1 },
+		{ 1812, "hall2_exp1", "explosion1", 1 },
+		{ 1813, "hall2_exp1", "explosion1", 1 },
+		{ 1827, "pipes_explode1", "env/ion_cannon_explosion", 2 },
+		{ 1836, "bridge_death_fx1", "env/huge_explosion", 0 },
+		{ 1837, "bridge_death_fx2", "env/huge_explosion", 0 },
+	};
+	for ( const walkwayExplosionSource_t &source : sources ) {
+		if ( source.entity == index ) {
+			return &source;
+		}
+	}
+	return NULL;
+}
+
+struct firstWalkwayCallback_t {
+	int			sourceEntity;
+	const char *alias;
+	const char *path;
+	int			length;
+	const char *sha256;
+};
+
+static const firstWalkwayCallback_t FIRST_WALKWAY_CALLBACKS[] = {
+	{ 12, "run_kyle_safe", "scripts/kejim_post/kyle_safe.ibi", 510,
+	  "408778219071c07dca4f582262d4608af7bb9b820f3e434e3707c0aa5b85d2cc" },
+	{ 315, "run_explosion_timer", "scripts/kejim_post/walkway_explosion.ibi", 1006,
+	  "3525cd6ecd1a33ab2f121aeda59b62697662cf18b57f26351e016796ef931680" },
+	{ 1789, "run_hall_fall", "scripts/kejim_post/hall_fall.ibi", 3606,
+	  "85cfdd45e0ce8479b0388ad34aa78819d346c485e71b8118229eb24df8757cb8" },
+};
+
+static const firstWalkwayCallback_t *FirstWalkwayCallback( int index ) {
+	for ( const firstWalkwayCallback_t &callback : FIRST_WALKWAY_CALLBACKS ) {
+		if ( index == callback.sourceEntity ) {
+			return &callback;
+		}
+	}
+	return NULL;
+}
+
+static bool FirstWalkwayCallbackIdentity( const firstWalkwayCallback_t &callback, const idList<unsigned char> &bytes ) {
+	if ( bytes.Num( ) != callback.length ) {
+		return false;
+	}
+	unsigned char digest[ idCrypto::SHA256_DIGEST_BYTES ];
+	idCrypto::SHA256( bytes.Ptr( ), size_t( bytes.Num( ) ), digest );
+	const char *hex = "0123456789abcdef";
+	for ( int i = 0; i < int( sizeof( digest ) ); ++i ) {
+		if ( hex[ digest[ i ] >> 4 ] != callback.sha256[ i * 2 ] ||
+			 hex[ digest[ i ] & 15 ] != callback.sha256[ i * 2 + 1 ] ) {
+			return false;
+		}
+	}
+	return true;
+}
+
+static const mapScriptRunner_t *FirstWalkwayReceiver( const campaignRunners_t &runners, int sourceEntity,
+													  const char *alias ) {
+	for ( int i = 0; i < runners.entries.Num( ); ++i ) {
+		const mapScriptRunner_t &entry = runners.entries[ i ];
+		if ( entry.sourceEntity == sourceEntity &&
+			 ( strcmp( entry.targetName, alias ) == 0 || strcmp( entry.scriptTargetName, alias ) == 0 ||
+			   ( entry.triggerModel > 0 && strcmp( entry.relayTarget, alias ) == 0 ) ) ) {
+			return &entry;
+		}
+	}
+	return NULL;
+}
+
+static bool CheckFirstWalkwayClosure( const entityView_t &entities, const campaignRunners_t &runners ) {
+	bool complete = true;
+	// Retail #315's byte 524 uses the singular alias. The real jets were activated by the plural alias at byte 91.
+	// Keep that unmatched source USE explicit and never synthesize a receiver for it.
+	for ( int i = 0; i < entities.Count( ); ++i ) {
+		const char *const aliasKeys[] = { "targetname", "script_targetname", "NPC_targetname" };
+		for ( const char *key : aliasKeys ) {
+			const entityString_t *alias = entities.Find( i, key );
+			if ( alias != NULL && entities.Equal( *alias, "broken_pipe_fx" ) ) {
+				common->Warning( "q3Convert: expected #315 USE at byte 524 to have no retail receiver (found %d)", i );
+				return false;
+			}
+		}
+	}
+	for ( const firstWalkwayCallback_t &callback : FIRST_WALKWAY_CALLBACKS ) {
+		const mapScriptRunner_t *entry = FirstWalkwayReceiver( runners, callback.sourceEntity, callback.alias );
+		if ( entry == NULL || strcmp( entry->sourceScript, callback.path ) != 0 ) {
+			common->Warning( "q3Convert: first walkway missing runner %d '%s'", callback.sourceEntity, callback.alias );
+			complete = false;
+		}
+	}
+
+	struct requiredWalkwayReceiver_t {
+		int			sourceEntity;
+		const char *alias;
+	};
+
+	static const requiredWalkwayReceiver_t required[] = {
+		{ 13, "broken_pipes" },		  { 14, "broken_pipes" },
+		{ 15, "broken_pipes" },		  { 18, "run_hall_fall" },
+		{ 19, "ww_death" },			  { 33, "ww_death" },
+		{ 306, "spawn_squad14" },	  { 316, "run_explosion_timer" },
+		{ 855, "ww1_troop1" },		  { 1552, "fuel_smoke2" },
+		{ 1696, "fuel_pipe_fx" },	  { 1698, "fuel_pipe_fx" },
+		{ 1770, "hall_trail" },		  { 1779, "sound1" },
+		{ 1780, "hall2_chunk1" },	  { 1781, "hall2b" },
+		{ 1782, "broken_hall1" },	  { 1783, "broken_hall1" },
+		{ 1784, "broken_hall1" },	  { 1785, "hall_floor1" },
+		{ 1786, "hall_floor1" },	  { 1788, "hall_fall_cam1" },
+		{ 1805, "hall_floor2" },	  { 1806, "hall_floor3" },
+		{ 1807, "hall_floor4" },	  { 1809, "broken_hall1" },
+		{ 1810, "hall_floor2" },	  { 1811, "hall2_exp1" },
+		{ 1812, "hall2_exp1" },		  { 1813, "hall2_exp1" },
+		{ 1816, "hall_smoke" },		  { 1818, "hall_smoke" },
+		{ 1827, "pipes_explode1" },	  { 1829, "broken_pipes_fx" },
+		{ 1831, "broken_pipes_fx" },  { 1832, "ww_fake_kyle" },
+		{ 1836, "bridge_death_fx1" }, { 1837, "bridge_death_fx2" },
+	};
+	for ( const requiredWalkwayReceiver_t &expected : required ) {
+		if ( FirstWalkwayReceiver( runners, expected.sourceEntity, expected.alias ) == NULL ) {
+			common->Warning( "q3Convert: first walkway missing receiver %d '%s'", expected.sourceEntity,
+							 expected.alias );
+			complete = false;
+		}
+	}
+	for ( const hallRoffBinding_t &binding : HALL_ROFF_BINDINGS ) {
+		if ( binding.frameCount != 160 ) {
+			continue;
+		}
+		const mapScriptRunner_t *mover = FirstWalkwayReceiver( runners, binding.sourceEntity, binding.alias );
+		if ( mover == NULL || !mover->scriptedMover || mover->usableModel != binding.model ||
+			 mover->scriptedRoffs.Num( ) != 1 || mover->scriptedRoffs[ 0 ].frameCount != binding.frameCount ) {
+			common->Warning( "q3Convert: first walkway missing exact motion %d '%s'", binding.sourceEntity,
+							 binding.alias );
+			complete = false;
+		}
+	}
+	const mapScriptRunner_t *trigger  = FirstWalkwayReceiver( runners, 18, "run_hall_fall" );
+	const mapScriptRunner_t *timer	  = FirstWalkwayReceiver( runners, 316, "run_explosion_timer" );
+	const mapScriptRunner_t *camera	  = FirstWalkwayReceiver( runners, 1788, "hall_fall_cam1" );
+	const mapScriptRunner_t *hall2b	  = FirstWalkwayReceiver( runners, 1781, "hall2b" );
+	const mapScriptRunner_t *pipeClip = FirstWalkwayReceiver( runners, 13, "broken_pipes" );
+	const mapScriptRunner_t *pipeJet  = FirstWalkwayReceiver( runners, 1552, "fuel_smoke2" );
+	const mapScriptRunner_t *trail	  = FirstWalkwayReceiver( runners, 1770, "hall_trail" );
+	if ( trigger == NULL || trigger->triggerModel != 8 || trigger->inactive || trigger->wait != -1 ||
+		 trigger->triggerUse || trigger->triggerFacing || trigger->triggerNPCOnly || trigger->triggerAnyActor ||
+		 timer == NULL || timer->triggerModel != 135 || timer->inactive || timer->wait != -1 || timer->triggerUse ||
+		 timer->triggerFacing || timer->triggerNPCOnly || timer->triggerAnyActor || camera == NULL ||
+		 !camera->referenceTag || !camera->cameraTag || hall2b == NULL || !hall2b->walkwayRoffBreak ||
+		 hall2b->scriptedRoffs.Num( ) != 1 || hall2b->scriptedRoffs[ 0 ].frameCount != 60 || pipeClip == NULL ||
+		 pipeClip->toggleActorClipModel != 5 || pipeJet == NULL || pipeJet->fuelPulseDelay != 200 ||
+		 pipeJet->fuelSmoke || trail == NULL || !trail->walkwayTrail || !trail->walkwayTrailVisual ) {
+		common->Warning( "q3Convert: first walkway is missing a touch, camera, joined breakage or timer contract" );
+		return false;
+	}
+	return complete;
+}
+
+static bool FindCameraSourceTarget( const entityView_t &entities, const char *alias, uint64_t &work, int &match ) {
+	match = -1;
+	for ( int index = 0; index < entities.Count( ); ++index ) {
+		const uint64_t cost = uint64_t( entities.Entity( index )->pairCount ) + 1;
+		if ( cost > work ) {
+			return false;
+		}
+		work -= cost;
+		const entityString_t *name = entities.Find( index, "targetname" );
+		if ( name != NULL && entities.Equal( *name, alias ) ) {
+			if ( match >= 0 ) {
+				return false;
+			}
+			match = index;
+		}
+	}
+	return match >= 0;
+}
+
+static bool ReadSecurityAimPath( const entityView_t &entities, int source, uint64_t &work, mapScriptRunner_t &train ) {
+	float flags	 = 0;
+	float linear = 0;
+	float speed	 = 100; // Raven SP_func_train default.
+	bool  found;
+	char  next[ 128 ];
+	if ( !entities.Vector( source, "origin", train.origin, found ) || !found ||
+		 !entities.Scalar( source, "spawnflags", flags, found ) || flags != 1 ||
+		 !entities.Scalar( source, "linear", linear, found ) || linear != 1 ||
+		 !entities.Scalar( source, "speed", speed, found ) || speed < 1 || speed > 4096 ||
+		 !RunnerText( entities, source, "target", next, sizeof( next ) ) ) {
+		return false;
+	}
+	train.sourceEntity	   = source;
+	train.beamTrainStartOn = true;
+	train.linearAimTrain   = true;
+	int visited[ MAX_KEJIM_BEAM_TRAIN_CORNERS ];
+	for ( int i = 0; i < MAX_KEJIM_BEAM_TRAIN_CORNERS; ++i ) {
+		int	 corner;
+		bool hasOutput;
+		if ( next[ 0 ] == '\0' || !FindBeamTrainCorner( entities, next, work, corner, hasOutput ) || corner < 0 ||
+			 hasOutput ) {
+			return false;
+		}
+		for ( int j = 0; j < i; ++j ) {
+			if ( corner == visited[ j ] ) {
+				train.beamTrainLoop = j == 0 && i >= 2;
+				return train.beamTrainLoop;
+			}
+		}
+		visited[ i ]				= corner;
+		mapBeamTrainCorner_t &point = train.beamTrainCorners[ i ];
+		point.speed					= speed;
+		if ( !entities.Vector( corner, "origin", point.origin, found ) || !found ||
+			 !entities.Scalar( corner, "speed", point.speed, found ) || point.speed < 1 || point.speed > 4096 ||
+			 entities.Find( corner, "wait" ) != NULL || entities.Find( corner, "spawnflags" ) != NULL ||
+			 !RunnerText( entities, corner, "target", next, sizeof( next ) ) ) {
+			return false;
+		}
+		++train.beamTrainCount;
+	}
+	return false;
+}
+
+static bool ReadSecurityCamera( const entityView_t &entities, int source, int flags, uint64_t &work,
+								mapScriptRunner_t &camera, campaignRunners_t &runners ) {
+	float wait = 0.5f;
+	bool  found;
+	char  aimAlias[ 128 ];
+	char  cycleAlias[ 128 ];
+	int	  aim;
+	if ( ( flags & ~1 ) != 0 || entities.Find( source, "origin" ) == NULL ||
+		 !entities.Scalar( source, "angle", camera.securityBaseYaw, found ) ||
+		 !entities.Scalar( source, "wait", wait, found ) || wait < 0 || wait > 60 ||
+		 !RunnerText( entities, source, "target", aimAlias, sizeof( aimAlias ) ) || aimAlias[ 0 ] == '\0' ||
+		 !FindCameraSourceTarget( entities, aimAlias, work, aim ) ||
+		 !RunnerText( entities, source, "target2", cycleAlias, sizeof( cycleAlias ) ) ) {
+		return false;
+	}
+	camera.securityNextEntity = -1;
+	if ( cycleAlias[ 0 ] != '\0' ) {
+		if ( idStr::Icmpn( cycleAlias, "sec_cam", 7 ) != 0 ||
+			 !FindCameraSourceTarget( entities, cycleAlias, work, camera.securityNextEntity ) ) {
+			return false;
+		}
+		const entityString_t *type = entities.Find( camera.securityNextEntity, "classname" );
+		if ( type == NULL || !entities.Equal( *type, "misc_camera" ) ) {
+			return false;
+		}
+	}
+	const char *const outputs[] = { "target3", "target4", "closetarget" };
+	for ( int i = 0; i < 3; ++i ) {
+		if ( !RunnerText( entities, source, outputs[ i ], camera.securityOutput[ i ],
+						  sizeof( camera.securityOutput[ i ] ) ) ) {
+			return false;
+		}
+	}
+	const entityString_t *aimClass = entities.Find( aim, "classname" );
+	float				  look[ 3 ];
+	if ( aimClass == NULL || !entities.Vector( aim, "origin", look, found ) || !found ) {
+		return false;
+	}
+	if ( entities.Equal( *aimClass, "func_train" ) ) {
+		mapScriptRunner_t train = { };
+		if ( !ReadSecurityAimPath( entities, aim, work, train ) ) {
+			return false;
+		}
+		idStr::Copynz( train.targetName, aimAlias, sizeof( train.targetName ) );
+		idStr::Copynz( camera.securityAim, aimAlias, sizeof( camera.securityAim ) );
+		runners.entries.Append( train );
+	} else if ( !entities.Equal( *aimClass, "info_null" ) ) {
+		return false;
+	}
+	const idVec3 direction( look[ 0 ] - camera.origin[ 0 ], look[ 1 ] - camera.origin[ 1 ],
+							look[ 2 ] - camera.origin[ 2 ] );
+	if ( direction.LengthSqr( ) < 0.000001f ) {
+		return false;
+	}
+	const idMat3 axis = direction.ToAngles( ).ToMat3( );
+	for ( int i = 0; i < 9; ++i ) {
+		camera.securityAxis[ i ] = axis[ i / 3 ][ i % 3 ];
+	}
+	camera.securityFlags  = flags;
+	camera.securityWaitMs = int( wait * 1000.0f + 0.5f );
+	camera.securityCamera = true;
+	return true;
+}
+
+// Raven JK2 misc_model_breakable_init: only inert SOLID-bit placements
+// use this path. Animated, targeted and damageable props remain separate.
+static bool SimplePlacedModel( const entityView_t &entities, int index ) {
+	const char *const keys[] = { "classname",  "model",			 "origin",	   "angle", "angles",
+								 "modelscale", "modelscale_vec", "spawnflags", "mins",	"maxs" };
+	int				  fields = 0;
+	for ( const char *key : keys ) {
+		fields += entities.Find( index, key ) != NULL;
+	}
+	return fields == entities.Entity( index )->pairCount;
+}
+
+static bool ReadPlacedModel( const entityView_t &entities, int index, bool scenery, int flags,
+							 mapScriptRunner_t &runner ) {
+	char model[ 512 ];
+	char normalized[ 512 ];
+	bool found;
+	if ( !RunnerText( entities, index, "model", model, sizeof( model ) ) ||
+		 !archiveView_t::Normalize( model, normalized ) || idStr::Cmpn( normalized, "models/", 7 ) != 0 ||
+		 !idStr::CheckExtension( normalized, ".md3" ) || strlen( normalized ) >= sizeof( runner.placedSource ) ||
+		 idStr::Icmp( normalized, "models/map_objects/ships/tie_fighter.md3" ) == 0 ||
+		 entities.Find( index, "origin" ) == NULL || !entities.Vector( index, "angles", runner.placedAngles, found ) ||
+		 ( !found && !entities.Scalar( index, "angle", runner.placedAngles[ 1 ], found ) ) ) {
+		return false;
+	}
+	float uniform			= 0;
+	runner.placedScale[ 0 ] = 1;
+	runner.placedScale[ 1 ] = 1;
+	runner.placedScale[ 2 ] = 1;
+	if ( !entities.Vector( index, "modelscale_vec", runner.placedScale, found ) ||
+		 !entities.Scalar( index, "modelscale", uniform, found ) ) {
+		return false;
+	}
+	runner.placedSolid = !scenery && ( flags & 1 ) != 0;
+	for ( int end = 0; runner.placedSolid && end < 2; ++end ) {
+		float *bounds = runner.placedBounds[ end ];
+		if ( !entities.Vector( index, end == 0 ? "mins" : "maxs", bounds, found ) ) {
+			return false;
+		}
+		if ( !found || ( bounds[ 0 ] == 0 && bounds[ 1 ] == 0 && bounds[ 2 ] == 0 ) ) {
+			const float fallback = end == 0 ? -16.0f : 16.0f;
+			bounds[ 0 ]			 = fallback;
+			bounds[ 1 ]			 = fallback;
+			bounds[ 2 ]			 = fallback;
+		}
+	}
+	for ( int axis = 0; axis < 3; ++axis ) {
+		if ( uniform != 0 ) {
+			runner.placedScale[ axis ] = uniform;
+		}
+		if ( !( runner.placedScale[ axis ] > 0 && runner.placedScale[ axis ] <= 1024 ) ||
+			 idMath::Fabs( runner.placedAngles[ axis ] ) > 36000 ||
+			 ( runner.placedSolid &&
+			   ( runner.placedBounds[ 0 ][ axis ] >= runner.placedBounds[ 1 ][ axis ] ||
+				 runner.placedBounds[ 0 ][ axis ] < -8192 || runner.placedBounds[ 1 ][ axis ] > 8192 ) ) ) {
+			return false;
+		}
+	}
+	idStr::Copynz( runner.placedSource, normalized, sizeof( runner.placedSource ) );
+	runner.placedScenery = scenery;
+	return true;
+}
+
+static bool PrepareRack( const entityView_t &entities, int index, bool gun, int flags, mapScriptRunner_t &runner ) {
+	const int	skillMask = 256 | 512 | 1024;
+	const int	supported = skillMask | ( gun ? 1 : ( 1 | 16 | 64 ) );
+	const char *model = gun ? "models/map_objects/kejim/weaponsrack.md3" : "models/map_objects/kejim/weaponsrung.md3";
+	if ( ( flags & ~supported ) != 0 || !SimplePlacedModel( entities, index ) ||
+		 !ReadPlacedModel( entities, index, false, 1, runner ) || idStr::Icmp( runner.placedSource, model ) != 0 ) {
+		return false;
+	}
+	runner.rackKind		  = gun ? MAP_RACK_GUN : MAP_RACK_AMMO;
+	runner.rackFlags	  = flags;
+	runner.excludedSkills = ( flags & skillMask ) >> 8;
+	const idAngles angles( runner.placedAngles[ 0 ], runner.placedAngles[ 1 ], runner.placedAngles[ 2 ] );
+	const idVec3   right = -angles.ToMat3( )[ 1 ];
+	const idVec3   origin( runner.origin[ 0 ], runner.origin[ 1 ], runner.origin[ 2 ] );
+	for ( int slot = 0; slot < 4; ++slot ) {
+		const bool	 health		= slot == 3;
+		const float	 side		= health ? 6.0f : float( slot - 1 ) * ( gun ? 9.0f : 8.0f );
+		const float	 height		= health ? 24.0f : ( gun ? 23.0f : 7.0f );
+		const idVec3 itemOrigin = origin + right * side + idVec3( 0, 0, height );
+		idAngles	 itemAngles = angles;
+		itemAngles.yaw += gun ? 180.0f : 90.0f;
+		if ( gun ) {
+			itemAngles.pitch -= 75.0f;
+		}
+		const idMat3 axis = itemAngles.ToMat3( );
+		memcpy( runner.rackSlots[ slot ].origin, itemOrigin.ToFloatPtr( ), sizeof( runner.rackSlots[ slot ].origin ) );
+		memcpy( runner.rackSlots[ slot ].axis, axis.ToFloatPtr( ), sizeof( runner.rackSlots[ slot ].axis ) );
+	}
+	return true;
 }
 
 static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, uint64_t available, uint64_t &work,
-									campaignRunners_t &runners ) {
+									const char *sceneStem, const char *baseExitStem, campaignRunners_t &runners ) {
 	entitySettings_t settings;
 	settings.limits.memoryLimit		  = size_t( available );
 	settings.limits.maximumReferences = work;
@@ -937,12 +2223,101 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 		return false;
 	}
 	work -= entities.Diagnostic( ).references;
+	const bool			  firstWalkwayPost = IsKejimPostExit( entities );
 	idList<unsigned char> bytes;
+	idList<unsigned char> doorSounds;
+	bool				  checkedDoorSounds = false;
 	idFile_Memory		  translated;
 	int					  deferred	 = 0;
 	int					  candidates = 0;
 	int					  relayCount	 = 0;
+	int					  triggerCount	 = 0;
 	int					  deferredRelays = 0;
+	int					  usableCount	 = 0;
+	int					  dangerBlockCount		 = 0;
+	int					  coolantDoorCount		 = 0;
+	int					  podDoorCount			 = 0;
+	bool				  boundDangerBlockScript = false;
+	int					  mouseSpawnerCount		 = 0;
+	int					  fixedBeamCount		 = 0;
+	int					  tubeEffectCount				  = 0;
+	int					  coolantSteamCount				  = 0;
+	int					  hallSteamCount				  = 0;
+	int					  beamTrainCount		 = 0;
+	int					  movingBeamCount		 = 0;
+	int					  janCount		 = 0;
+	bool				  boundJanBusy					  = false;
+	int					  cinematicActorCount	 = 0;
+	int					  shuttleGuardCount		 = 0;
+	int					  baseAmbushGuardCount	 = 0;
+	int					  crystalGuardCount		 = 0;
+	bool				  encounterActorScriptsBound[ 7 ] = { };
+	int					  turretRunnerCount			= 0;
+	int					  sentryCount				= 0;
+	int					  fieldRunnerCount		  = 0;
+	int					  podGuardCount			  = 0;
+	int					  elevatorGuardCount			  = 0;
+	int					  coolantGuardCount				  = 0;
+	int					  cutterGuardCount				  = 0;
+	int					  baseSecurityCount		 = 0;
+	int					  shieldPickupCount				  = 0;
+	int					  bactaPickupCount				  = 0;
+	int					  securityCount					  = 0;
+	const bool haveSecurityBundle = fileSystem->ReadFile( "def/jkx_security_cameras.def", NULL ) > 0 &&
+									fileSystem->ReadFile( "sound/q3convert_jkx_security_cameras.sndshd", NULL ) > 0 &&
+									fileSystem->ReadFile( "models/q3convert/jkx_security_camera_head.lwo", NULL ) > 0 &&
+									fileSystem->ReadFile( "models/q3convert/jkx_security_camera_base.lwo", NULL ) > 0;
+	int					  floorStationCount				  = 0;
+	const bool			  haveCargoBundle	= fileSystem->ReadFile( "def/jkx_cargo.def", NULL ) > 0 &&
+											  fileSystem->ReadFile( "def/jkx_rack_items.def", NULL ) > 0 &&
+											  fileSystem->ReadFile( "def/jkx_bacta.def", NULL ) > 0 &&
+											  fileSystem->ReadFile( "def/jkx_shield_pickups.def", NULL ) > 0;
+	const bool			  haveRackBundle	= fileSystem->ReadFile( "def/jkx_rack_items.def", NULL ) > 0 &&
+											  fileSystem->ReadFile( "def/jkx_e11_player.def", NULL ) > 0;
+	const bool haveFloorStations = fileSystem->ReadFile( "def/jkx_floor_stations.def", NULL ) > 0 &&
+								   fileSystem->ReadFile( "sound/q3convert_jkx_floor_stations.sndshd", NULL ) > 0 &&
+								   fileSystem->ReadFile( "models/q3convert/jkx_floor_station_shield.lwo", NULL ) > 0 &&
+								   fileSystem->ReadFile( "models/q3convert/jkx_floor_station_ammo.lwo", NULL ) > 0;
+	const bool			  haveBactaBundle				  = fileSystem->ReadFile( "def/jkx_bacta.def", NULL ) > 0;
+	const bool			  haveShieldBundle		 = fileSystem->ReadFile( "def/jkx_shield_pickups.def", NULL ) > 0;
+	bool				  haveBaseTripMine		 = false;
+	bool				  checkedGuardAssets	 = false;
+	bool				  haveGuardAssets		 = false;
+	int					  cockpitSpeakerCount	 = 0;
+	int					  cinematicAudioCount	 = 0;
+	bool				  checkedCinematicActors = false;
+	bool				  haveCinematicActors	 = false;
+	int					  navGoalCount	 = 0;
+	bool				  checkedEmplacedTags = false;
+	bool				  haveEmplacedTags	  = false;
+	mapEmplacedTag_t	  emplacedTags[ 3 ];
+	const char *const	  encounterActorPaths[] = {
+		"scripts/kejim_base/stand_shoot.ibi",  "scripts/common/standnoshoot.ibi",
+		"scripts/common/runnoshoot_guard.ibi", "scripts/kejim_base/nav_turret_death.ibi",
+		"scripts/common/crouchshoot.ibi",	   "scripts/common/standshootnoflee.ibi",
+		"scripts/common/madatkyle.ibi" };
+	const char *const encounterActorStems[] = {
+		"base_field_stand_shoot", "base_field_stand_no_shoot", "base_field_run",	 "base_pod_turret_run",
+		"base_catwalk_crouch",	  "base_catwalk_stand",		   "base_catwalk_attack" };
+	const int standNoFleeScript = 5;
+	const int attackKyleScript = 6;
+	bool	  probePatrolBound	   = false;
+	bool	  warehouseAngerBound = false;
+	bool	  upperGuardBound	  = false;
+	bool	  postCoreOfficerBound = false;
+	bool	  postCoreTrooperBound = false;
+	bool	  towerOfficerBound	   = false;
+	bool	  towerTrooperBound	   = false;
+	bool	  boothPatrolBound	  = false;
+	bool	  rescueAttackBound	  = false;
+	bool	  rescueIgnoreBound	  = false;
+	bool	  boothOfficerBound	  = false;
+	bool	  boothAngerBound	  = false;
+	bool	  donorPatrolBound	   = false;
+	bool	  donorNearestBound	   = false;
+	bool	  donorInspectBound	   = false;
+	bool	  donorAttackKyleBound = false;
+	bool	  donorAttackJanBound  = false;
 	for ( int index = 0; index < entities.Count( ); ++index ) {
 		const uint64_t lookup = uint64_t( entities.Entity( index )->pairCount ) * 10 + 1;
 		if ( lookup > work ) {
@@ -950,8 +2325,309 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 		}
 		work -= lookup;
 		const entityString_t *classname = entities.Find( index, "classname" );
-		const bool			  relay		= classname != NULL && entities.Equal( *classname, "target_relay" );
-		if ( !relay && ( classname == NULL || !entities.Equal( *classname, "target_scriptrunner" ) ) ) {
+		const jk2ArsenalPickup_t *arsenalPickup = classname != NULL ? JK2ArsenalPickup( entities, *classname ) : NULL;
+		if ( arsenalPickup != NULL ) {
+			if ( ++candidates > RUNNER_LIMIT ) {
+				return false;
+			}
+			mapScriptRunner_t pickup = { };
+			pickup.sourceEntity		 = index;
+			pickup.arsenalPickupSlot = arsenalPickup->slot;
+			pickup.arsenalAmmoOnly	 = arsenalPickup->ammoOnly;
+			float count				 = 0.0f;
+			float flags				 = 0.0f;
+			bool  found				 = false;
+			if ( fileSystem->ReadFile( "def/jkx_arsenal_pickups.def", NULL ) <= 0 ||
+				 !entities.Vector( index, "origin", pickup.origin, found ) || !found ||
+				 !entities.Scalar( index, "angle", pickup.actorYaw, found ) ||
+				 !entities.Scalar( index, "count", count, found ) || count < 0.0f || count > 1000000.0f ||
+				 count != float( int( count ) ) || !entities.Scalar( index, "spawnflags", flags, found ) ||
+				 flags < 0.0f || flags > 65535.0f || flags != float( int( flags ) ) ||
+				 !RunnerText( entities, index, "targetname", pickup.targetName, sizeof( pickup.targetName ) ) ||
+				 !RunnerText( entities, index, "script_targetname", pickup.scriptTargetName,
+							  sizeof( pickup.scriptTargetName ) ) ||
+				 !RunnerText( entities, index, "target", pickup.relayTarget, sizeof( pickup.relayTarget ) ) ||
+				 entities.Find( index, "angles" ) != NULL || entities.Find( index, "usescript" ) != NULL ||
+				 entities.Find( index, "spawnscript" ) != NULL ) {
+				common->Warning( "q3Convert: unsupported historical JK2 arsenal pickup %d or missing native bundle",
+								 index );
+				return false;
+			}
+			pickup.arsenalPickupCount = int( count );
+			pickup.arsenalPickupFlags = int( flags );
+			runners.entries.Append( pickup );
+			continue;
+		}
+		const bool			  activate	 = classname != NULL && entities.Equal( *classname, "target_activate" );
+		const bool			  deactivate = classname != NULL && entities.Equal( *classname, "target_deactivate" );
+		const bool			  counter	 = classname != NULL && entities.Equal( *classname, "target_counter" );
+		const bool			  checkpoint  = classname != NULL && entities.Equal( *classname, "target_autosave" );
+		const bool			  triggerOnce = classname != NULL && entities.Equal( *classname, "trigger_once" );
+		const bool trigger = triggerOnce || ( classname != NULL && entities.Equal( *classname, "trigger_multiple" ) );
+		const bool			  frameStatic = classname != NULL && entities.Equal( *classname, "func_static" ) &&
+											entities.Find( index, "script_targetname" ) != NULL &&
+											entities.Find( index, "endframe" ) != NULL &&
+											entities.Find( index, "usescript" ) == NULL;
+		const bool sourceExplodingCrate = classname != NULL && entities.Equal( *classname, "misc_exploding_crate" );
+		const bool bridgeCrate			= index == 83 && sourceExplodingCrate;
+		const bool fuelCrate = ( index == 171 || index == 1389 ) && sourceExplodingCrate && IsKejimPostExit( entities );
+		const entityString_t *sourceModel = entities.Find( index, "model" );
+		const bool generatorModel		  = classname != NULL && entities.Equal( *classname, "misc_model_breakable" ) &&
+											sourceModel != NULL &&
+											entities.Equal( *sourceModel, "models/map_objects/kejim/generator.md3" );
+		const bool usable = ( classname != NULL && entities.Equal( *classname, "func_usable" ) ) || frameStatic;
+		const bool coreField = index == 310 && IsKejimPostExit( entities );
+		const bool forceField =
+			( index == 281 || coreField ) && classname != NULL && entities.Equal( *classname, "func_wall" );
+		const bool			  door	  = classname != NULL && entities.Equal( *classname, "func_door" );
+		const bool			  breakable = classname != NULL && entities.Equal( *classname, "func_breakable" );
+		const int			  doorCrusher = 4;
+		const int			  doorToggle  = 8;
+		const int			  doorLocked  = 16;
+		const bool			  delayedTarget = classname != NULL && entities.Equal( *classname, "target_delay" );
+		const bool			  relay			= activate || deactivate || counter || checkpoint || delayedTarget ||
+											  ( classname != NULL && entities.Equal( *classname, "target_relay" ) );
+		const bool smallShield			 = classname != NULL && entities.Equal( *classname, "item_shield_sm_instant" );
+		const bool largeShield			 = classname != NULL && entities.Equal( *classname, "item_shield_lrg_instant" );
+		const bool			  bacta		 = classname != NULL && entities.Equal( *classname, "item_bacta" );
+		const bool shieldStation		 = classname != NULL && entities.Equal( *classname, "misc_shield_floor_unit" );
+		const bool ammoStation			 = classname != NULL && entities.Equal( *classname, "misc_ammo_floor_unit" );
+		const bool floorStation			 = shieldStation || ammoStation;
+		const bool			  placedScenery = classname != NULL && entities.Equal( *classname, "misc_model_static" );
+		const bool			  placedModel = classname != NULL &&
+											( placedScenery || entities.Equal( *classname, "misc_model_breakable" ) ) &&
+											SimplePlacedModel( entities, index );
+		const bool			  cargo	   = classname != NULL && entities.Equal( *classname, "misc_model_cargo_small" );
+		const bool			  ammoRack = classname != NULL && entities.Equal( *classname, "misc_model_ammo_rack" );
+		const bool			  gunRack  = classname != NULL && entities.Equal( *classname, "misc_model_gun_rack" );
+		char				  securityAlias[ 128 ];
+		const bool			  securityCamera =
+			classname != NULL && entities.Equal( *classname, "misc_camera" ) &&
+			RunnerText( entities, index, "targetname", securityAlias, sizeof( securityAlias ) ) &&
+			idStr::Icmpn( securityAlias, "sec_cam", 7 ) == 0;
+		const entityString_t *pointName = entities.Find( index, "targetname" );
+		const bool			  sourceBeam = classname != NULL && entities.Equal( *classname, "fx_target_beam" );
+		const bool			  walkwayTrail = index == 1770 && classname != NULL && pointName != NULL &&
+											 entities.Equal( *classname, "fx_explosion_trail" ) &&
+											 entities.Equal( *pointName, "hall_trail" ) && IsKejimPostExit( entities );
+		const bool			  coreBeam	 = index == 76 && classname != NULL && pointName != NULL &&
+										   entities.Equal( *classname, "fx_runner" ) &&
+										   entities.Equal( *pointName, "info_beam_one" );
+		const bool refTag = classname != NULL && entities.Equal( *classname, "ref_tag" );
+		int					  tubeStage	 = 0;
+		if ( classname != NULL && entities.Equal( *classname, "fx_runner" ) && pointName != NULL ) {
+			for ( int stage = 1; stage <= 3; ++stage ) {
+				if ( entities.Equal( *pointName, va( "tube_level%d", stage ) ) ) {
+					tubeStage = stage;
+					break;
+				}
+			}
+		}
+		const walkwayExplosionSource_t *walkwayExplosion = PostWalkwayExplosion( index );
+		if ( walkwayExplosion != NULL && !IsKejimPostExit( entities ) ) {
+			walkwayExplosion = NULL;
+		}
+		const bool tubeBurst	= classname != NULL && entities.Equal( *classname, "fx_runner" ) && pointName != NULL &&
+								  entities.Equal( *pointName, "tubes_explode" );
+		const postFuelSmoke_t *fuelSmoke = IsKejimPostExit( entities ) ? PostFuelSmoke( index ) : NULL;
+		const postFuelPulse_t *fuelPulse =
+			classname != NULL && pointName != NULL && entities.Equal( *classname, "fx_runner" ) ? PostFuelPulse( index )
+																								: NULL;
+		if ( fuelPulse != NULL && !entities.Equal( *pointName, fuelPulse->alias ) ) {
+			fuelPulse = NULL;
+		}
+		const postHallSteam_t *hallSteam =
+			classname != NULL && pointName != NULL && entities.Equal( *classname, "fx_runner" ) ? PostHallSteam( index )
+																								: NULL;
+		if ( hallSteam != NULL && !entities.Equal( *pointName, hallSteam->alias ) ) {
+			hallSteam = NULL;
+		}
+		const bool coolantSteam = classname != NULL && entities.Equal( *classname, "fx_runner" ) && pointName != NULL &&
+								  entities.Equal( *pointName, "coolant" );
+		const bool cameraTrackCorner	 = classname != NULL && pointName != NULL &&
+										   entities.Equal( *classname, "path_corner" ) &&
+										   ( ( index == 1655 && entities.Equal( *pointName, "fyyar_pan_track1" ) ) ||
+											 ( index == 1657 && entities.Equal( *pointName, "fyyar_pan_track2" ) ) );
+		const bool			  cockpitSpeaker =
+			classname != NULL && entities.Equal( *classname, "target_speaker" ) && pointName != NULL &&
+			( entities.Equal( *pointName, "cin1_sound1" ) || entities.Equal( *pointName, "cin1_sound2" ) );
+		const cinematicAudioSource_t *cinematicAudio = KejimAudioSource( index );
+		if ( cinematicAudio != NULL &&
+			 ( classname == NULL || pointName == NULL || !entities.Equal( *classname, cinematicAudio->classname ) ||
+			   !entities.Equal( *pointName, cinematicAudio->alias ) ) ) {
+			cinematicAudio = NULL;
+		}
+		const bool			  lookPoint =
+			classname != NULL && entities.Equal( *classname, "info_notnull" ) && pointName != NULL &&
+			( entities.Equal( *pointName, "jan_focus1" ) || entities.Equal( *pointName, "jan_focus2" ) ||
+			  entities.Equal( *pointName, "kyle_focus1" ) || entities.Equal( *pointName, "kyle_focus2" ) );
+		const char *const crystalAliases[] = { "cry01", "cry12", "cry11", "cry10", "cry09", "cry13", "cry14",
+											   "cry04", "cry07", "cry03", "cry06", "cry02", "cry05", "cry08" };
+		const int		  crystalSlot =
+			index >= 489 && index <= 495 ? index - 489 : ( index >= 669 && index <= 675 ? index - 669 + 7 : -1 );
+		const bool crystalPod =
+			crystalSlot >= 0 && classname != NULL && entities.Equal( *classname, "misc_model_breakable" ) &&
+			entities.Find( index, "script_targetname" ) != NULL &&
+			entities.Equal( *entities.Find( index, "script_targetname" ), crystalAliases[ crystalSlot ] );
+		const bool crystalCutter = index == 146 && classname != NULL && pointName != NULL &&
+								   entities.Equal( *classname, "misc_model_breakable" ) &&
+								   entities.Equal( *pointName, "crystal_cutter" );
+		const bool crystalMover = ( index == 149 || index == 1713 || index == 1714 ) && classname != NULL &&
+								  entities.Equal( *classname, "misc_model_breakable" );
+		const entityString_t *sourceUse	  = entities.Find( index, "usescript" );
+		const bool			  dangerBlock = classname != NULL && entities.Equal( *classname, "func_static" ) &&
+											pointName != NULL && entities.Equal( *pointName, "dangerblocks" ) &&
+											sourceUse != NULL && entities.Equal( *sourceUse, "kejim_base/block_move" );
+		const int  crateOffset = index - 1604;
+		const bool cratePart =
+			usable && crateOffset >= 0 && crateOffset < 24 && ( crateOffset % 6 == 2 || crateOffset % 6 == 4 );
+		const bool scriptedMover =
+			( cratePart || ( classname != NULL && entities.Equal( *classname, "func_static" ) ) ) &&
+			entities.Find( index, "script_targetname" ) != NULL && entities.Find( index, "origin" ) != NULL &&
+			entities.Find( index, "model2" ) == NULL && entities.Find( index, "usescript" ) == NULL &&
+			entities.Find( index, "endframe" ) == NULL;
+		const int navGoalSize = classname != NULL ? NavGoalSize( entities, *classname ) : 0;
+		const bool walkwayKyle = index == 1832 && classname != NULL && pointName != NULL &&
+								 entities.Equal( *classname, "NPC_Kyle" ) &&
+								 entities.Equal( *pointName, "ww_fake_kyle" );
+		const bool cinematic2Actor =
+			classname != NULL &&
+			( ( index == 1283 && entities.Equal( *classname, "NPC_Kyle" ) ) ||
+			  ( index == 1298 && entities.Equal( *classname, "NPC_Galak" ) ) ||
+			  ( ( index == 1291 || index == 1296 || index == 1347 || index == 1348 || index == 1683 ) &&
+				entities.Equal( *classname, "NPC_Imperial" ) ) );
+		const bool cinematic3Actor =
+			classname != NULL && ( ( index == 1472 && entities.Equal( *classname, "NPC_Kyle" ) ) ||
+								   ( index == 1473 && entities.Equal( *classname, "NPC_Jan" ) ) ||
+								   ( index == 1702 && entities.Equal( *classname, "NPC_MonMothma" ) ) );
+		const bool			  probeDroid   = classname != NULL && entities.Equal( *classname, "NPC_Droid_Probe" );
+		const bool jan		   = classname != NULL && entities.Equal( *classname, "NPC_Jan" );
+		const bool			  kyle		  = classname != NULL && entities.Equal( *classname, "NPC_Kyle" );
+		const entityString_t *npcTarget	  = ( jan || kyle ) ? entities.Find( index, "NPC_targetname" ) : NULL;
+		const bool			  cockpitJan  = jan && npcTarget != NULL && entities.Equal( *npcTarget, "cinematic1_jan" );
+		const bool			  stormtrooper = classname != NULL && entities.Equal( *classname, "NPC_Stormtrooper" );
+		const bool crystalGuard = stormtrooper && pointName != NULL && entities.Equal( *pointName, "crystal_enemies" );
+		const bool interrogator = classname != NULL && entities.Equal( *classname, "NPC_Droid_Interrogator" );
+		const bool cutterGuard = stormtrooper && pointName != NULL && entities.Equal( *pointName, "cutter_enemies" );
+		const bool fieldRunner = stormtrooper && pointName != NULL && entities.Equal( *pointName, "podenemies" ) &&
+								 ( index == 218 || index == 1016 );
+		const bool turretRunner = stormtrooper && pointName != NULL && entities.Equal( *pointName, "podenemies" ) &&
+								  ( index == 1012 || index == 1013 );
+		const bool podOfficer = index == 220 && classname != NULL && entities.Equal( *classname, "NPC_Imperial" );
+		const bool podSentry	 = index == 222 || index == 1564 || index == 1565;
+		const bool coolantSentry = index == 224 || index == 1011;
+		const bool sentry		 = ( podSentry || coolantSentry ) && classname != NULL && pointName != NULL &&
+								   entities.Equal( *classname, "NPC_Droid_Sentry" ) &&
+								   entities.Equal( *pointName, podSentry ? "podenemies" : "coolant_enemies" );
+		const bool podGuard	  = pointName != NULL && entities.Equal( *pointName, "podenemies" ) &&
+								( podOfficer || ( stormtrooper && ( index == 219 || index == 223 || index == 1015 ) ) );
+		const bool elevatorGuard = stormtrooper && pointName != NULL && ( index == 1037 || index == 1038 ) &&
+								   entities.Equal( *pointName, "evelator_enemies" );
+		const bool boothPatrol =
+			stormtrooper && index == 97 && pointName != NULL && entities.Equal( *pointName, "patroling1" );
+		const bool boothOfficer	  = index == 335 && classname != NULL && pointName != NULL &&
+									entities.Equal( *classname, "NPC_Imperial" ) &&
+									entities.Equal( *pointName, "patroling1" );
+		const bool walkwayTrooper = stormtrooper && ( index == 180 || index == 855 ) && pointName != NULL &&
+									entities.Equal( *pointName, "spawn_squad14" ) && IsKejimPostExit( entities );
+		const bool towerWave  = pointName != NULL && entities.Equal( *pointName, "spawn_tower_troops1" ) &&
+								( index == 137 || index == 341 || index == 787 || index == 788 );
+		const bool upperGuard = stormtrooper && pointName != NULL && ( index == 337 || index == 793 || index == 794 ) &&
+								entities.Equal( *pointName, "spawn_upper_troops" );
+		const entityString_t   *npcDeathTarget = entities.Find( index, "NPC_target" );
+		const postDeathDonor_t *deathDonor =
+			npcDeathTarget != NULL && entities.Equal( *npcDeathTarget, "st_death" ) ? PostDeathDonor( index ) : NULL;
+		const bool warehouseGuard = stormtrooper && pointName != NULL &&
+									( index == 325 || index == 814 || index == 815 ) &&
+									entities.Equal( *pointName, "spawn_warehouse_troop" );
+		const bool rescueGuard	  = stormtrooper && pointName != NULL &&
+									( index == 299 || index == 864 || index == 949 ) &&
+									entities.Equal( *pointName, "spawn_jan_troops" );
+		const postCoreTroop_t *coreTroop =
+			pointName != NULL && entities.Equal( *pointName, "spawn_core_troops" ) ? FindPostCoreTroop( index ) : NULL;
+		const bool monitorOfficer = index == 1739 && classname != NULL && entities.Equal( *classname, "NPC_Imperial" );
+		const bool monitorGuard =
+			pointName != NULL && entities.Equal( *pointName, "spawn_monitor_troops" ) &&
+			( monitorOfficer || ( stormtrooper && ( index == 289 || ( index >= 881 && index <= 883 ) || index == 1738 ||
+													index == 1740 || index == 1741 ) ) );
+		const bool coolantTrooper =
+			stormtrooper && pointName != NULL && entities.Equal( *pointName, "coolant_enemies" );
+		const bool			  coolantGuard = coolantTrooper && ( index == 1008 || index == 1009 );
+		const bool			  catwalkGuard = coolantTrooper && ( index == 1010 || index == 1046 );
+		const entityString_t *guardTarget  = stormtrooper ? entities.Find( index, "NPC_targetname" ) : NULL;
+		const bool			  shuttleGuard = guardTarget != NULL && ( entities.Equal( *guardTarget, "st_guard1" ) ||
+																	  entities.Equal( *guardTarget, "st_guard2" ) );
+		const bool labMiner = guardTarget != NULL && pointName != NULL && entities.Equal( *pointName, "lab_miners" ) &&
+							  ( ( index == 210 && entities.Equal( *guardTarget, "miner2" ) ) ||
+								( index == 1031 && entities.Equal( *guardTarget, "miner1" ) ) );
+		const bool			  baseAmbushCrouched = guardTarget != NULL && entities.Equal( *guardTarget, "ambush_st2" );
+		const bool			  baseAmbushGuard =
+			guardTarget != NULL && ( baseAmbushCrouched || entities.Equal( *guardTarget, "ambush_st1" ) ||
+									 entities.Equal( *guardTarget, "shoot_glass" ) );
+		const bool cockpitKyle = kyle && npcTarget != NULL && entities.Equal( *npcTarget, "cinematic1_kyle" );
+		const bool dangerTurret2 = index == 1514 || ( index >= 1519 && index <= 1521 );
+		const bool dangerTurret3 = index >= 1528 && index <= 1533;
+		const bool			  securityTurret = index == 301;
+		const bool passageTurret		   = index == 631 || index == 634;
+		const bool			  neutralTurret			  = index == 1511 || index == 1512;
+		const bool			  ceilingTurret =
+			( dangerTurret2 || dangerTurret3 || securityTurret || passageTurret || neutralTurret ) &&
+			classname != NULL && entities.Equal( *classname, "misc_turret" );
+		const bool emplaced	   = classname != NULL && entities.Equal( *classname, "emplaced_gun" );
+		const entityString_t *keyMessage   = entities.Find( index, "message" );
+		const bool			  carriesKey1  = keyMessage != NULL && entities.Equal( *keyMessage, "key1" );
+		const bool			  baseSecurityPanel =
+			carriesKey1 && classname != NULL && entities.Equal( *classname, "misc_security_panel" );
+		const entityString_t *officerAlias		  = carriesKey1 ? entities.Find( index, "NPC_targetname" ) : NULL;
+		const bool			  baseSecurityOfficer = officerAlias != NULL && classname != NULL &&
+													entities.Equal( *classname, "NPC_Imperial" ) &&
+													entities.Equal( *officerAlias, "ambush_io" );
+		int additionalKey = 0;
+		if ( keyMessage != NULL ) {
+			if ( ( index == 215 || index == 216 ) && entities.Equal( *keyMessage, "key2" ) ) {
+				additionalKey = 2;
+			}
+			if ( ( index == 195 || index == 208 ) && entities.Equal( *keyMessage, "key3" ) ) {
+				additionalKey = 3;
+			}
+			if ( ( index == 192 || index == 193 ) && entities.Equal( *keyMessage, "key4" ) ) {
+				additionalKey = 4;
+			}
+		}
+		const bool sourceHurt  = classname != NULL && entities.Equal( *classname, "trigger_hurt" ) && pointName != NULL;
+		const bool coolantHurt = sourceHurt && entities.Equal( *pointName, "c_hurt" );
+		const bool walkwayHurt =
+			sourceHurt && ( index == 19 || index == 33 ) && entities.Equal( *pointName, "ww_death" );
+		const bool generatorHurt =
+			sourceHurt && entities.Equal( *pointName, "gen_hurt" ) && ( index == 238 || index == 648 || index == 1054 );
+		const bool sourceGlass	= classname != NULL && entities.Equal( *classname, "func_glass" );
+		const bool location		= classname != NULL && entities.Equal( *classname, "trigger_location" );
+		const bool baseTripMine = index == 211 && classname != NULL && entities.Equal( *classname, "misc_trip_mine" ) &&
+								  pointName != NULL && entities.Equal( *pointName, "trip1" );
+		const bool mouseSpawner = index == 644 && classname != NULL && entities.Equal( *classname, "NPC_Droid_Mouse" );
+		const bool gonk =
+			classname != NULL && entities.Equal( *classname, "NPC_Droid_Gonk" ) && IsKejimPostExit( entities );
+		const kejimBeamTrain_t *trainIdentity = KejimBeamTrain( index );
+		const kejimBeamTrain_t *beamTrain	  = trainIdentity != NULL && classname != NULL && pointName != NULL &&
+														entities.Equal( *classname, "func_train" ) &&
+														entities.Equal( *pointName, trainIdentity->alias )
+													? trainIdentity
+													: NULL;
+		if ( !relay && !trigger && !usable && !door && !breakable && !bridgeCrate && !fuelCrate && !generatorModel &&
+			 !jan && !cockpitKyle && !walkwayKyle && !cinematic2Actor && !cinematic3Actor && !shuttleGuard &&
+			 additionalKey == 0 && !sourceGlass && !location && !baseTripMine && !baseAmbushGuard && !crystalGuard &&
+			 !cutterGuard && !sentry && !interrogator && !fieldRunner && !turretRunner && !podGuard && !coolantGuard &&
+			 !catwalkGuard && !elevatorGuard && deathDonor == NULL && !walkwayTrooper && !towerWave && !upperGuard &&
+			 !warehouseGuard && !monitorGuard && coreTroop == NULL && !rescueGuard && !boothPatrol && !boothOfficer &&
+			 !labMiner && !coolantHurt && !generatorHurt && !walkwayHurt && !baseSecurityPanel &&
+			 !baseSecurityOfficer && !emplaced && !ceilingTurret && !refTag && !cameraTrackCorner && !lookPoint &&
+			 !cockpitSpeaker && cinematicAudio == NULL && !sourceBeam && !coreBeam && !walkwayTrail && !forceField &&
+			 !smallShield && !largeShield && !bacta && !floorStation && !placedModel && !cargo && !ammoRack &&
+			 !gunRack && !securityCamera && !coolantSteam && hallSteam == NULL && fuelPulse == NULL &&
+			 fuelSmoke == NULL && !tubeBurst && walkwayExplosion == NULL && tubeStage == 0 && beamTrain == NULL &&
+			 !mouseSpawner && !gonk && !probeDroid && !scriptedMover && !dangerBlock && !crystalMover &&
+			 !crystalCutter && !crystalPod && navGoalSize == 0 &&
+			 ( classname == NULL || !entities.Equal( *classname, "target_scriptrunner" ) ) ) {
 			continue;
 		}
 		if ( ++candidates > RUNNER_LIMIT ) {
@@ -959,21 +2635,24 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 		}
 		mapScriptRunner_t runner = { };
 		runner.sourceEntity		 = index;
-		float count				 = 1;
+		float count				 = emplaced ? 999 : ( floorStation ? 0 : ( counter ? 2 : 1 ) );
 		float flags				 = 0;
 		bool  found;
+		bool  hasRunnerOrigin;
 		char  callback[ 512 ];
 		if ( !RunnerText( entities, index, "targetname", runner.targetName, sizeof( runner.targetName ) ) ||
 			 !RunnerText( entities, index, "script_targetname", runner.scriptTargetName,
 						  sizeof( runner.scriptTargetName ) ) ||
 			 !RunnerText( entities, index, "usescript", callback, sizeof( callback ) ) ||
-			 !entities.Vector( index, "origin", runner.origin, found ) ||
+			 !entities.Vector( index, "origin", runner.origin, hasRunnerOrigin ) ||
 			 !entities.Scalar( index, "count", count, found ) ||
 			 !entities.Scalar( index, "spawnflags", flags, found ) ||
 			 !entities.Scalar( index, "delay", runner.delay, found ) ||
-			 !entities.Scalar( index, "wait", runner.wait, found ) || count < -1 || count > 65536 || flags < 0 ||
-			 flags > 65535 || count != float( int( count ) ) || flags != float( int( flags ) ) || runner.delay < 0 ||
-			 runner.delay > 600 || runner.wait < ( relay ? -600 : 0 ) || runner.wait > 600 ) {
+			 !entities.Scalar( index, "wait", runner.wait, found ) || count < ( emplaced || floorStation ? 0 : -1 ) ||
+			 count > ( emplaced || floorStation ? 1000000 : 65536 ) || flags < 0 || flags > 65535 ||
+			 count != float( int( count ) ) || flags != float( int( flags ) ) || runner.delay < 0 ||
+			 runner.delay > ( fuelPulse != NULL ? fuelPulse->delay : 600 ) ||
+			 runner.wait < ( relay || trigger || door ? -600 : 0 ) || runner.wait > 600 ) {
 			common->Warning( "q3Convert: deferred %s entity %d with invalid source fields", relay ? "relay" : "runner",
 							 index );
 			if ( relay ) {
@@ -983,27 +2662,3023 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 			}
 			continue;
 		}
-		runner.inactive = ( int( flags ) & 128 ) != 0;
-		if ( relay ) {
-			if ( ( int( flags ) & ~128 ) != 0 || callback[ 0 ] != '\0' ||
+		if ( location ) {
+			char	   modelName[ 32 ];
+			int		   modelIndex;
+			bspModel_t model;
+			bspBrush_t brush;
+			if ( !RunnerText( entities, index, "message", runner.locationName, sizeof( runner.locationName ) ) ||
+				 runner.locationName[ 0 ] == '\0' ||
+				 !RunnerText( entities, index, "model", modelName, sizeof( modelName ) ) || modelName[ 0 ] != '*' ||
+				 !ModelIndex( modelName + 1, bsp.RecordCount( LUMP_MODELS ), modelIndex ) || modelIndex == 0 ||
+				 !bsp.ReadModel( modelIndex, model ) || model.brushCount != 1 ||
+				 !bsp.ReadBrush( model.firstBrush, brush ) || brush.sideCount != 6 ) {
+				common->Warning( "q3Convert: deferred location %d (requires one rectangular brush and a name)", index );
+				continue;
+			}
+			bool rectangular = true;
+			for ( int sideIndex = 0; sideIndex < 6 && rectangular; ++sideIndex ) {
+				bspBrushSide_t side;
+				bspPlane_t	   plane;
+				const int	   axis	 = sideIndex / 2;
+				const int	   bound = sideIndex % 2;
+				const float	   sign	 = bound == 0 ? -1.0f : 1.0f;
+				if ( !bsp.ReadBrushSide( brush.firstSide + sideIndex, side ) || !bsp.ReadPlane( side.plane, plane ) ) {
+					rectangular = false;
+					break;
+				}
+				for ( int component = 0; component < 3; ++component ) {
+					rectangular &= plane.normal[ component ] == ( component == axis ? sign : 0.0f );
+				}
+				runner.locationBounds[ bound ][ axis ] = sign * plane.distance + runner.origin[ axis ];
+				if ( bound == 1 && runner.locationBounds[ 0 ][ axis ] >= runner.locationBounds[ 1 ][ axis ] ) {
+					rectangular = false;
+				}
+			}
+			if ( rectangular ) {
+				runners.entries.Append( runner );
+			} else {
+				common->Warning( "q3Convert: deferred nonrectangular location %d", index );
+			}
+			continue;
+		}
+		if ( securityCamera ) {
+			if ( !haveSecurityBundle ) {
+				common->Warning( "q3Convert: deferred security camera %d (missing assets)", index );
+				++deferred;
+				continue;
+			}
+			const int before = runners.entries.Num( );
+			if ( callback[ 0 ] != '\0' ||
+				 !ReadSecurityCamera( entities, index, int( flags ), work, runner, runners ) ) {
+				common->Warning( "q3Convert: invalid security camera %d or source aim/cycle links", index );
+				return false;
+			}
+			beamTrainCount += runners.entries.Num( ) - before;
+			runners.entries.Append( runner );
+			++securityCount;
+			continue;
+		}
+		if ( cargo ) {
+			const int sourceFlags = int( flags );
+			const int skillMask	  = 256 | 512 | 1024;
+			if ( !haveCargoBundle || ( sourceFlags & ~( 15 | skillMask ) ) != 0 ||
+				 !SimplePlacedModel( entities, index ) || !ReadPlacedModel( entities, index, false, 1, runner ) ||
+				 idStr::Icmp( runner.placedSource, "models/map_objects/kejim/cargo_small.md3" ) != 0 ) {
+				common->Warning( "q3Convert: deferred JK2 cargo %d with missing assets or unsupported fields", index );
+				++deferred;
+				continue;
+			}
+			runner.cargo		  = true;
+			runner.cargoDrops	  = sourceFlags & 15;
+			runner.excludedSkills = ( sourceFlags & skillMask ) >> 8;
+			runners.entries.Append( runner );
+			continue;
+		}
+		if ( ammoRack || gunRack ) {
+			if ( !haveRackBundle ) {
+				common->Warning( "q3Convert: deferred JK2 rack %d (missing rack or E-11 asset bundle)", index );
+				++deferred;
+				continue;
+			}
+			if ( !PrepareRack( entities, index, gunRack, int( flags ), runner ) ) {
+				common->Warning( "q3Convert: deferred JK2 rack %d with unsupported model, fields or flags", index );
+				++deferred;
+				continue;
+			}
+			runners.entries.Append( runner );
+			continue;
+		}
+		if ( placedModel && flags <= ( placedScenery ? 0 : 1 ) ) {
+			if ( !ReadPlacedModel( entities, index, placedScenery, int( flags ), runner ) ) {
+				common->Warning( "q3Convert: deferred unsupported placed model %d", index );
+				++deferred;
+				continue;
+			}
+			runners.entries.Append( runner );
+			continue;
+		}
+		if ( floorStation ) {
+			if ( !haveFloorStations ) {
+				common->Warning( "q3Convert: deferred JK2 floor station %d (missing asset bundle)", index );
+				++deferred;
+				continue;
+			}
+			const int expectedFields = 2 + int( entities.Find( index, "spawnflags" ) != NULL ) +
+									   int( entities.Find( index, "count" ) != NULL ) +
+									   int( entities.Find( index, "angle" ) != NULL );
+			const int sourceFlags	 = int( flags );
+			if ( ( sourceFlags & ~( 8 | 256 | 512 | 1024 ) ) != 0 || entities.Find( index, "origin" ) == NULL ||
+				 entities.Entity( index )->pairCount != expectedFields ||
+				 !entities.Scalar( index, "angle", runner.actorYaw, found ) ) {
+				common->Warning( "q3Convert: unsupported JK2 floor station fields on source entity %d", index );
+				return false;
+			}
+			runner.floorStation		  = shieldStation ? MAP_FLOOR_STATION_SHIELD : MAP_FLOOR_STATION_AMMO;
+			runner.floorStationCharge = int( count );
+			runner.floorStationFlags  = sourceFlags;
+			runners.entries.Append( runner );
+			++floorStationCount;
+			continue;
+		}
+		if ( smallShield || largeShield || bacta ) {
+			const bool authoredFlags  = entities.Find( index, "spawnflags" ) != NULL;
+			const int  expectedFields = 2 + ( pointName != NULL ? 1 : 0 ) +
+										( entities.Find( index, "angle" ) != NULL ? 1 : 0 ) + ( authoredFlags ? 1 : 0 );
+			if ( !( bacta ? haveBactaBundle : haveShieldBundle ) || entities.Find( index, "origin" ) == NULL ||
+				 entities.Entity( index )->pairCount != expectedFields ||
+				 ( authoredFlags && ( !bacta || flags != 1536 ) ) ||
+				 !entities.Scalar( index, "angle", runner.actorYaw, found ) ) {
+				common->Warning( "q3Convert: deferred %s pickup %d (source fields or missing bundle)",
+								 bacta ? "bacta" : "shield", index );
+				continue;
+			}
+			runner.pickupKind =
+				bacta ? MAP_PICKUP_BACTA : ( smallShield ? MAP_PICKUP_SHIELD_SMALL : MAP_PICKUP_SHIELD_LARGE );
+			runner.excludedSkills = int( flags ) >> 8;
+			runners.entries.Append( runner );
+			if ( bacta ) {
+				++bactaPickupCount;
+			} else {
+				++shieldPickupCount;
+			}
+			continue;
+		}
+		if ( generatorModel ) {
+			const char *model	 = "models/q3convert/jkx_base_generator.lwo";
+			float		endFrame = 0;
+			float		yaw		 = 0;
+			if ( flags != 1 || runner.scriptTargetName[ 0 ] == '\0' || runner.targetName[ 0 ] != '\0' ||
+				 callback[ 0 ] != '\0' || entities.Find( index, "health" ) != NULL ||
+				 entities.Find( index, "target" ) != NULL || !entities.Scalar( index, "endframe", endFrame, found ) ||
+				 !found || endFrame != 1 || !entities.Scalar( index, "angle", yaw, found ) ||
+				 ( yaw != 0 && yaw != 90 ) ||
+				 !entities.Vector( index, "mins", runner.scriptedModelBounds[ 0 ], found ) || !found ||
+				 !entities.Vector( index, "maxs", runner.scriptedModelBounds[ 1 ], found ) || !found ||
+				 fileSystem->ReadFile( model, NULL ) <= 0 ) {
+				common->Warning( "q3Convert: deferred generator model %d (missing asset or unsupported fields)",
+								 index );
+				++deferred;
+				continue;
+			}
+			for ( int axis = 0; axis < 3; ++axis ) {
+				if ( runner.scriptedModelBounds[ 0 ][ axis ] >= runner.scriptedModelBounds[ 1 ][ axis ] ) {
+					return false;
+				}
+			}
+			// Raven's authored collision box is world-aligned. Native clip bounds are model-local.
+			if ( yaw == 90 ) {
+				const float minX					 = runner.scriptedModelBounds[ 0 ][ 0 ];
+				const float maxX					 = runner.scriptedModelBounds[ 1 ][ 0 ];
+				runner.scriptedModelBounds[ 0 ][ 0 ] = runner.scriptedModelBounds[ 0 ][ 1 ];
+				runner.scriptedModelBounds[ 1 ][ 0 ] = runner.scriptedModelBounds[ 1 ][ 1 ];
+				runner.scriptedModelBounds[ 0 ][ 1 ] = -maxX;
+				runner.scriptedModelBounds[ 1 ][ 1 ] = -minX;
+			}
+			runner.staticFrameModel = true;
+			runner.staticFrameYaw	= yaw;
+			runner.shaderEndFrame	= int( endFrame );
+			idStr::Copynz( runner.scriptedModel, model, sizeof( runner.scriptedModel ) );
+			runners.entries.Append( runner );
+			++usableCount;
+			continue;
+		}
+		if ( bridgeCrate || fuelCrate ) {
+			const char *model		  = "models/q3convert/jkx_base_bridge_crate.lwo";
+			const char *expectedAlias = bridgeCrate ? "" : ( index == 171 ? "fuel_tank1" : "fuel_tank2" );
+			float		health		  = 0.0f;
+			if ( !hasRunnerOrigin || flags != 0 || runner.delay != 0 || runner.wait != 0 || callback[ 0 ] != '\0' ||
+				 strcmp( runner.targetName, expectedAlias ) != 0 || runner.scriptTargetName[ 0 ] != '\0' ||
 				 !RunnerText( entities, index, "target", runner.relayTarget, sizeof( runner.relayTarget ) ) ||
-				 runner.relayTarget[ 0 ] == '\0' ) {
+				 idStr::Icmp( runner.relayTarget, bridgeCrate ? "t360" : "" ) != 0 ||
+				 !entities.Scalar( index, "health", health, found ) || found != fuelCrate || health != 0.0f ||
+				 ( fuelCrate && entities.Entity( index )->pairCount != 4 ) || entities.Find( index, "model" ) != NULL ||
+				 entities.Find( index, "splashDamage" ) != NULL || entities.Find( index, "splashRadius" ) != NULL ||
+				 fileSystem->ReadFile( model, NULL ) <= 0 ) {
+				common->Warning(
+					"q3Convert: deferred Kejim exploding crate %d (missing asset or unsupported source fields)",
+					index );
+				if ( fuelCrate && baseExitStem != NULL ) {
+					return false;
+				}
+				continue;
+			}
+			campaignSoundContext_t sounds = { assets, sceneStem, runners.sounds };
+			if ( !CollectCampaignSound( "sound/weapons/explosions/cargoexplode.wav", 0, ICARUS_SOUND_DEFAULT,
+										runner.breakableSound, &sounds ) ) {
+				common->Warning( "q3Convert: deferred Kejim exploding crate %d sound", index );
+				if ( fuelCrate && baseExitStem != NULL ) {
+					return false;
+				}
+				continue;
+			}
+			runner.breakable	   = true;
+			runner.breakableHealth = fuelCrate ? 0 : 40;
+			idStr::Copynz( runner.breakableModel, model, sizeof( runner.breakableModel ) );
+			runners.entries.Append( runner );
+			++usableCount;
+			continue;
+		}
+		if ( ceilingTurret ) {
+			const char			 *alias = neutralTurret ? "" : "turret2";
+			const entityString_t *team	= entities.Find( index, "team" );
+			const bool			  startOff = !neutralTurret && !securityTurret;
+			if ( securityTurret ) {
+				alias = "turret1";
+			}
+			if ( dangerTurret2 ) {
+				alias = "danger_turret_2";
+			}
+			if ( dangerTurret3 ) {
+				alias = "danger_turret_3";
+			}
+			const bool supported =
+				flags == ( startOff ? 1 : 0 ) && count == 1 && runner.wait == 0 && runner.delay == 0 &&
+				strcmp( runner.targetName, alias ) == 0 && runner.scriptTargetName[ 0 ] == '\0' &&
+				callback[ 0 ] == '\0' && entities.Find( index, "origin" ) != NULL &&
+				entities.Find( index, "target" ) == NULL && entities.Find( index, "target2" ) == NULL &&
+				( neutralTurret ? team != NULL && entities.Equal( *team, "neutral" ) : team == NULL ) &&
+				entities.Find( index, "dmg" ) == NULL && entities.Find( index, "health" ) == NULL &&
+				entities.Scalar( index, "angle", runner.emplacedYaw, found ) && found && runner.emplacedYaw >= 0 &&
+				runner.emplacedYaw <= 360 && entities.Scalar( index, "radius", runner.ceilingTurretRadius, found ) &&
+				found && runner.ceilingTurretRadius == ( passageTurret || securityTurret ? 825 : 1024 );
+			if ( !supported || fileSystem->ReadFile( "def/jkx_base_ceiling_turret.def", NULL ) <= 0 ) {
+				common->Warning( "q3Convert: deferred Base ceiling turret %d (source contract or asset bundle)",
+								 index );
+				continue;
+			}
+			runner.ceilingTurret = true;
+			runner.inactive				= startOff;
+			runner.ceilingTurretNeutral = neutralTurret;
+			runners.entries.Append( runner );
+			continue;
+		}
+		if ( emplaced ) {
+			if ( !checkedEmplacedTags ) {
+				checkedEmplacedTags = true;
+				haveEmplacedTags = ReadEmplacedTags( assets, available - entities.MemoryBytes( ), work, emplacedTags );
+			}
+			if ( !haveEmplacedTags || flags > 1 || callback[ 0 ] != '\0' || runner.delay != 0 || runner.wait != 0 ||
+				 !entities.Scalar( index, "angle", runner.emplacedYaw, found ) ) {
+				common->Warning(
+					"q3Convert: deferred mounted gun %d (missing chair assets or unsupported source fields)", index );
+				continue;
+			}
+			runner.emplacedGun = true;
+			runner.emplacedAmmo			= int( count );
+			runner.inactive	   = flags == 1;
+			runner.emplacedSeat			= emplacedTags[ 0 ];
+			runner.emplacedMuzzles[ 0 ] = emplacedTags[ 1 ];
+			runner.emplacedMuzzles[ 1 ] = emplacedTags[ 2 ];
+			runners.entries.Append( runner );
+			continue;
+		}
+		if ( additionalKey != 0 ) {
+			static const char *const doorTargets[]	  = { "keydoor2", "keydoor3", "keydoor4" };
+			static const char *const spawnTargets[]	  = { "corridor_enemies", "lab_enemies", "explosion_victims" };
+			static const char *const spawnScripts[]	  = { "common/crouchshoot", "kejim_base/ignore_attack",
+														  "common/dead9" };
+			const int				 slot			  = additionalKey - 2;
+			const bool				 panel			  = index == 215 || index == 195 || index == 193;
+			const entityString_t	*expectedTarget	  = entities.Find( index, panel ? "target" : "targetname" );
+			const entityString_t	*spawnScript	  = entities.Find( index, "spawnscript" );
+			if ( classname == NULL || !entities.Equal( *classname, panel ? "misc_security_panel" : "NPC_Imperial" ) ||
+				 !hasRunnerOrigin || expectedTarget == NULL ||
+				 !entities.Equal( *expectedTarget, panel ? doorTargets[ slot ] : spawnTargets[ slot ] ) ||
+				 ( !panel && ( spawnScript == NULL || !entities.Equal( *spawnScript, spawnScripts[ slot ] ) ) ) ||
+				 flags != ( panel ? 0 : 1 ) || runner.wait != 0 || runner.delay != 0 || callback[ 0 ] != '\0' ||
+				 entities.Find( index, "target2" ) != NULL ||
+				 fileSystem->ReadFile( "def/jkx_base_security.def", NULL ) <= 0 ||
+				 fileSystem->ReadFile( "models/q3convert/jkx_base_security_officer_crouch_idle.md5anim", NULL ) <= 0 ||
+				 ( !panel && additionalKey == 2 &&
+				   fileSystem->ReadFile( "models/q3convert/jkx_base_security_officer_crouch_walk.md5anim", NULL ) <=
+					   0 ) ||
+				 !entities.Scalar( index, "angle", runner.actorYaw, found ) ) {
+				common->Warning(
+					"q3Convert: deferred Base security key %d entity %d with unverified source fields or assets",
+					additionalKey, index );
+				continue;
+			}
+			runner.securityKey		 = additionalKey;
+			runner.baseSecurityPanel = panel;
+			if ( panel ) {
+				idStr::Copynz( runner.relayTarget, doorTargets[ slot ], sizeof( runner.relayTarget ) );
+			} else {
+				runner.securityKeyRelease = additionalKey == 4;
+				if ( runner.securityKeyRelease ) {
+					idStr::Copynz( runner.sourceScript, spawnScripts[ slot ], sizeof( runner.sourceScript ) );
+					common->Warning(
+						"q3Convert: Base key %d acquisition gate retained; source actor script '%s' approximated",
+						additionalKey, spawnScripts[ slot ] );
+				} else {
+					runner.actorKind		  = MAP_ACTOR_BASE_SECURITY_OFFICER;
+					runner.actorInitialCrouch = additionalKey == 2;
+					idStr::snPrintf( runner.sourceScript, sizeof( runner.sourceScript ), "scripts/%s.ibi",
+									 spawnScripts[ slot ] );
+				}
+			}
+			runners.entries.Append( runner );
+			++baseSecurityCount;
+			continue;
+		}
+		if ( baseTripMine ) {
+			if ( fileSystem->ReadFile( "def/jkx_base_tripmine.def", NULL ) <= 0 ||
+				 fileSystem->ReadFile( "models/q3convert/jkx_base_tripmine.lwo", NULL ) <= 0 || flags != 0 ||
+				 runner.delay != 2.0f || runner.wait != 0 || entities.Entity( index )->pairCount != 6 ||
+				 !hasRunnerOrigin || !entities.Scalar( index, "angle", runner.actorYaw, found ) || !found ||
+				 runner.actorYaw != 360.0f ) {
+				common->Warning( "q3Convert: deferred Base trip1 mine %d (missing bundle or unsupported fields)",
+								 index );
+				continue;
+			}
+			runner.baseTripMine = true;
+			haveBaseTripMine	= true;
+			runners.entries.Append( runner );
+			continue;
+		}
+		if ( baseSecurityPanel || baseSecurityOfficer ) {
+			const bool haveAssets = fileSystem->ReadFile( "def/jkx_base_security.def", NULL ) > 0;
+			if ( !haveAssets || runner.wait != 0 || runner.delay != 0 || callback[ 0 ] != '\0' ||
+				 runner.targetName[ 0 ] != '\0' || runner.scriptTargetName[ 0 ] != '\0' ||
+				 entities.Find( index, "origin" ) == NULL ||
+				 !entities.Scalar( index, "angle", runner.actorYaw, found ) ) {
+				common->Warning(
+					"q3Convert: deferred Base security entity %d (missing asset bundle or unsupported fields)", index );
+				continue;
+			}
+			if ( baseSecurityPanel ) {
+				if ( flags != 0 ||
+					 !RunnerText( entities, index, "target", runner.relayTarget, sizeof( runner.relayTarget ) ) ||
+					 idStr::Icmp( runner.relayTarget, "keydoor1" ) != 0 || entities.Find( index, "target2" ) != NULL ) {
+					common->Warning( "q3Convert: deferred Base key panel %d (unsupported flags or target)", index );
+					continue;
+				}
+				runner.baseSecurityPanel = true;
+			} else {
+				const entityString_t *spawnScript = entities.Find( index, "spawnscript" );
+				if ( flags != 1 || spawnScript == NULL || !entities.Equal( *spawnScript, "kejim_base/ambush_stand" ) ||
+					 !RunnerText( entities, index, "NPC_targetname", runner.scriptTargetName,
+								  sizeof( runner.scriptTargetName ) ) ) {
+					common->Warning( "q3Convert: deferred Base security officer %d (unsupported source fields)",
+									 index );
+					continue;
+				}
+				runner.actorKind = MAP_ACTOR_BASE_SECURITY_OFFICER;
+				idStr::Copynz( runner.sourceScript, "scripts/kejim_base/ambush_stand.ibi",
+							   sizeof( runner.sourceScript ) );
+			}
+			runners.entries.Append( runner );
+			++baseSecurityCount;
+			continue;
+		}
+		if ( mouseSpawner ) {
+			const entityString_t *spawn		  = entities.Find( index, "spawnscript" );
+			const entityString_t *deathTarget = entities.Find( index, "NPC_target" );
+			if ( count != -1 || flags != 0 || runner.delay != 0 || runner.wait != 0 || callback[ 0 ] != '\0' ||
+				 strcmp( runner.targetName, "nextmouse" ) != 0 || runner.scriptTargetName[ 0 ] != '\0' ||
+				 entities.Find( index, "origin" ) == NULL || spawn == NULL ||
+				 !entities.Equal( *spawn, "kejim_base/mouse_spawn" ) || deathTarget == NULL ||
+				 !entities.Equal( *deathTarget, runner.targetName ) ||
+				 !RunnerText( entities, index, "NPC_targetname", runner.scriptTargetName,
+							  sizeof( runner.scriptTargetName ) ) ||
+				 strcmp( runner.scriptTargetName, "mouse" ) != 0 ||
+				 !entities.Scalar( index, "angle", runner.actorYaw, found ) || !found ||
+				 fileSystem->ReadFile( "def/jkx_base_mouse.def", NULL ) <= 0 ||
+				 fileSystem->ReadFile( "models/q3convert/jkx_base_mouse.lwo", NULL ) <= 0 ) {
+				common->Warning( "q3Convert: deferred Base mouse spawner %d (source contract or asset bundle)", index );
+				continue;
+			}
+			idStr::Copynz( runner.sourceScript, "scripts/kejim_base/mouse_spawn.ibi", sizeof( runner.sourceScript ) );
+			assetReference_t	reference;
+			icarusView_t		view;
+			icarusTranslation_t result = { };
+			translated.Clear( false );
+			if ( !assets.Find( runner.sourceScript, reference ) || !assets.Read( reference, bytes, 1024 ) ||
+				 !view.Open( bytes.Ptr( ), bytes.Num( ) ) || view.Count( ) != 4 ||
+				 !WriteIcarusScript( view, "base_mouse_spawn", &translated, result ) ) {
+				common->Warning( "q3Convert: deferred Base mouse spawn script (opcode %u at byte %d)", result.opcode,
+								 result.offset );
+				continue;
+			}
+			const uint64_t scriptWork = uint64_t( bytes.Num( ) ) * 3;
+			const int	   length	  = translated.Length( );
+			if ( scriptWork > work || length > RUNNER_SCRIPT_LIMIT - runners.script.Length( ) ||
+				 runners.script.Write( translated.GetDataPtr( ), length ) != length ) {
+				return false;
+			}
+			work -= scriptWork;
+			runner.mouseSpawner = true;
+			runners.entries.Append( runner );
+			++mouseSpawnerCount;
+			continue;
+		}
+		if ( probeDroid ) {
+			const bool	patrol = index == 1534;
+			const bool	squad  = index == 213 || index == 998;
+			const bool	radar  = index == 399 || index == 600 || index == 601;
+			const char *alias  = patrol ? "alert_security1" : ( squad ? "spawn_squad12" : "spawn_radar_probes" );
+			if ( !( patrol || squad || radar ) || !IsKejimPostExit( entities ) || flags != 0 ||
+				 idStr::Icmp( runner.targetName, alias ) != 0 || entities.Find( index, "origin" ) == NULL ||
+				 !entities.Scalar( index, "angle", runner.actorYaw, found ) || found != ( patrol || squad ) ||
+				 entities.Entity( index )->pairCount != ( patrol ? 8 : ( squad ? 4 : 3 ) ) ) {
+				common->Warning( "q3Convert: deferred unsupported JK2 probe %d", index );
+				++deferred;
+				continue;
+			}
+			if ( fileSystem->ReadFile( "def/jkx_probe_runtime.def", NULL ) <= 0 ||
+				 fileSystem->ReadFile( "def/jkx_probe_model.def", NULL ) <= 0 ||
+				 fileSystem->ReadFile( "def/jkx_e11_effects.def", NULL ) <= 0 ) {
+				common->Warning( "q3Convert: deferred Post probe %d (missing runtime or media)", index );
+				++deferred;
+				continue;
+			}
+			if ( patrol ) {
+				if ( !MatchPostDeathDonorField( entities, index, "spawnscript", "probe_go2", true ) ||
+					 !MatchPostDeathDonorField( entities, index, "parm1", "probe_patrol1" ) ||
+					 !MatchPostDeathDonorField( entities, index, "parm2", "probe_patrol2" ) ||
+					 !MatchPostDeathDonorField( entities, index, "parm3", "0" ) ) {
+					common->Warning( "q3Convert: cannot export Post probe %d (patrol contract)", index );
+					return false;
+				}
+				const char *path = "scripts/kejim_post/probe_go2.ibi";
+				const char *stem = "post_probe_patrol";
+				if ( !BindEncounterActorScript( assets, path, stem, probePatrolBound, bytes, translated, work,
+												runners ) ) {
+					return false;
+				}
+				idStr::Copynz( runner.sourceScript, path, sizeof( runner.sourceScript ) );
+				idStr::Copynz( runner.actorSpawnFunction, "jkx_icarus_post_probe_patrol",
+							   sizeof( runner.actorSpawnFunction ) );
+				idStr::Copynz( runner.actorNavParameter, "probe_patrol1", sizeof( runner.actorNavParameter ) );
+				idStr::Copynz( runner.actorSecondNavParameter, "probe_patrol2",
+							   sizeof( runner.actorSecondNavParameter ) );
+				idStr::Copynz( runner.actorThirdNavParameter, "0", sizeof( runner.actorThirdNavParameter ) );
+			}
+			idStr::Copynz( runner.actorSpawnDef, "jkx_probe", sizeof( runner.actorSpawnDef ) );
+			runner.actorSpawnCombat = true;
+			runners.entries.Append( runner );
+			continue;
+		}
+		if ( gonk ) {
+			if ( fileSystem->ReadFile( "def/jkx_gonk_model.def", NULL ) <= 0 ||
+				 fileSystem->ReadFile( "sound/q3convert_jkx_gonk.sndshd", NULL ) <= 0 ) {
+				common->Warning( "q3Convert: deferred Post Gonk %d (missing asset bundle)", index );
+				continue;
+			}
+			float delayMilliseconds;
+			if ( count != 1 || flags != 0 || runner.wait != 0 || runner.delay != 0 || callback[ 0 ] != '\0' ||
+				 entities.Find( index, "origin" ) == NULL || entities.Entity( index )->pairCount != 8 ||
+				 strcmp( runner.targetName, "spawn_squad8" ) != 0 ||
+				 !MatchPostDeathDonorField( entities, index, "spawnscript", "3_point_patrol_loop", true ) ||
+				 !MatchPostDeathDonorField( entities, index, "parm1", "gonk_patrol1" ) ||
+				 !MatchPostDeathDonorField( entities, index, "parm2", "gonk_patrol2" ) ||
+				 !MatchPostDeathDonorField( entities, index, "parm3", "gonk_patrol3" ) ||
+				 !entities.Scalar( index, "parm4", delayMilliseconds, found ) || !found || delayMilliseconds <= 0 ||
+				 delayMilliseconds > 60000 ) {
+				common->Warning( "q3Convert: cannot export Post Gonk %d (source contract)", index );
+				return false;
+			}
+			bool bound = false;
+			idStr::Copynz( runner.sourceScript, "scripts/kejim_post/3_point_patrol_loop.ibi",
+						   sizeof( runner.sourceScript ) );
+			if ( !BindEncounterActorScript( assets, runner.sourceScript, "post_gonk_patrol", bound, bytes, translated,
+											work, runners, NULL, true ) ) {
+				return false;
+			}
+			idStr::Copynz( runner.actorSpawnFunction, "jkx_icarus_post_gonk_patrol",
+						   sizeof( runner.actorSpawnFunction ) );
+			idStr::Copynz( runner.actorSpawnDef, "jkx_gonk", sizeof( runner.actorSpawnDef ) );
+			idStr::Copynz( runner.actorNavParameter, "gonk_patrol1", sizeof( runner.actorNavParameter ) );
+			idStr::Copynz( runner.actorSecondNavParameter, "gonk_patrol2", sizeof( runner.actorSecondNavParameter ) );
+			idStr::Copynz( runner.actorThirdNavParameter, "gonk_patrol3", sizeof( runner.actorThirdNavParameter ) );
+			runner.actorSpawnCombat	 = true;
+			runner.actorSpawnPatrol	 = true;
+			runner.numericParmCount	 = 4;
+			runner.numericParms[ 3 ] = delayMilliseconds;
+			runners.entries.Append( runner );
+			continue;
+		}
+		if ( interrogator ) {
+			const entityString_t *spawn = entities.Find( index, "spawnscript" );
+			if ( ( index != 217 && index != 1017 ) || pointName == NULL ||
+				 !entities.Equal( *pointName, "interrogators" ) || spawn == NULL ||
+				 !entities.Equal( *spawn, "common/madatkyle" ) || entities.Entity( index )->pairCount != 5 ||
+				 flags != 0 || entities.Find( index, "origin" ) == NULL ||
+				 !entities.Scalar( index, "angle", runner.actorYaw, found ) || !found ) {
+				common->Warning( "q3Convert: deferred unsupported JK2 interrogator %d", index );
+				++deferred;
+				continue;
+			}
+			if ( fileSystem->ReadFile( "def/jkx_interrogator_runtime.def", NULL ) <= 0 ||
+				 fileSystem->ReadFile( "def/jkx_interrogator_model.def", NULL ) <= 0 ) {
+				common->Warning( "q3Convert: deferred Base interrogator %d (missing runtime or media)", index );
+				++deferred;
+				continue;
+			}
+			if ( !BindEncounterActorScript(
+					 assets, encounterActorPaths[ attackKyleScript ], encounterActorStems[ attackKyleScript ],
+					 encounterActorScriptsBound[ attackKyleScript ], bytes, translated, work, runners ) ) {
+				return false;
+			}
+			idStr::Copynz( runner.actorSpawnDef, "jkx_interrogator", sizeof( runner.actorSpawnDef ) );
+			idStr::Copynz( runner.sourceScript, encounterActorPaths[ attackKyleScript ],
+						   sizeof( runner.sourceScript ) );
+			idStr::snPrintf( runner.actorSpawnFunction, sizeof( runner.actorSpawnFunction ), "jkx_icarus_%s",
+							 encounterActorStems[ attackKyleScript ] );
+			runner.actorSpawnCombat = true;
+			runners.entries.Append( runner );
+			continue;
+		}
+		if ( sentry ) {
+			if ( fileSystem->ReadFile( "def/jkx_sentry_model.def", NULL ) <= 0 ||
+				 fileSystem->ReadFile( "models/q3convert/jkx_sentry.md5mesh", NULL ) <= 0 ||
+				 fileSystem->ReadFile( "sound/q3convert_jkx_sentry.sndshd", NULL ) <= 0 ) {
+				common->Warning( "q3Convert: deferred Base sentry %d (missing model or sound bundle)", index );
+				continue;
+			}
+			const int expectedFlags = index == 1564 ? 256 : ( index == 1565 ? 768 : 0 );
+			if ( count != 1 || flags != expectedFlags || runner.wait != 0 || runner.delay != 0 ||
+				 callback[ 0 ] != '\0' || entities.Entity( index )->pairCount != ( expectedFlags != 0 ? 5 : 4 ) ||
+				 entities.Find( index, "origin" ) == NULL ||
+				 !entities.Scalar( index, "angle", runner.actorYaw, found ) || !found ) {
+				common->Warning( "q3Convert: deferred Base sentry %d (unsupported source fields)", index );
+				continue;
+			}
+			idStr::Copynz( runner.actorSpawnDef, "jkx_sentry", sizeof( runner.actorSpawnDef ) );
+			runner.actorSpawnCombat = true;
+			runner.excludedSkills	= expectedFlags >> 8;
+			runners.entries.Append( runner );
+			++sentryCount;
+			continue;
+		}
+		if ( shuttleGuard || baseAmbushGuard || crystalGuard || cutterGuard || fieldRunner || turretRunner ||
+			 podGuard || coolantGuard || catwalkGuard || elevatorGuard || deathDonor != NULL || walkwayTrooper ||
+			 towerWave || upperGuard || warehouseGuard || monitorGuard || rescueGuard || boothPatrol || boothOfficer ||
+			 labMiner || coreTroop != NULL ) {
+			if ( !checkedGuardAssets ) {
+				haveGuardAssets	   = fileSystem->ReadFile( "def/jkx_shuttle_guards.def", NULL ) > 0 &&
+									 fileSystem->ReadFile( "models/q3convert/jkx_stormtrooper.md5mesh", NULL ) > 0;
+				checkedGuardAssets = true;
+			}
+			if ( boothOfficer ) {
+				const entityString_t *spawn	  = entities.Find( index, "spawnscript" );
+				const entityString_t *anger	  = entities.Find( index, "angerscript" );
+				const entityString_t *message = entities.Find( index, "message" );
+				if ( !haveGuardAssets || fileSystem->ReadFile( "def/jkx_post_booth.def", NULL ) <= 0 || flags != 1 ||
+					 count != 1 || runner.wait != 0 || runner.delay != 0 || callback[ 0 ] != '\0' ||
+					 entities.Find( index, "origin" ) == NULL || entities.Entity( index )->pairCount != 9 ||
+					 spawn == NULL || anger == NULL || message == NULL || !entities.Equal( *message, "goodie" ) ||
+					 !entities.Equal( *spawn, "kejim_post/imp_spawn1" ) ||
+					 !entities.Equal( *anger, "kejim_post/anger_booth" ) ||
+					 !RunnerText( entities, index, "NPC_targetname", runner.scriptTargetName,
+								  sizeof( runner.scriptTargetName ) ) ||
+					 strcmp( runner.scriptTargetName, "imp_booth1" ) != 0 ||
+					 !entities.Scalar( index, "angle", runner.actorYaw, found ) || !found ) {
+					common->Warning( "q3Convert: deferred Post booth officer %d (source contract or assets)", index );
+					continue;
+				}
+				if ( !BindEncounterActorScript( assets, "scripts/kejim_post/imp_spawn1.ibi", "post_booth_officer",
+												boothOfficerBound, bytes, translated, work, runners ) ||
+					 !BindEncounterActorScript( assets, "scripts/kejim_post/anger_booth.ibi", "post_booth_anger",
+												boothAngerBound, bytes, translated, work, runners ) ) {
+					return false;
+				}
+				idStr::Copynz( runner.sourceScript, "scripts/kejim_post/imp_spawn1.ibi",
+							   sizeof( runner.sourceScript ) );
+				idStr::Copynz( runner.actorSpawnFunction, "jkx_icarus_post_booth_officer",
+							   sizeof( runner.actorSpawnFunction ) );
+				idStr::Copynz( runner.actorAngerFunction, "jkx_icarus_post_booth_anger",
+							   sizeof( runner.actorAngerFunction ) );
+				idStr::Copynz( runner.actorSpawnDef, "jkx_post_booth_officer", sizeof( runner.actorSpawnDef ) );
+				runner.actorSpawnCombat = true;
+				runners.entries.Append( runner );
+				continue;
+			}
+			if ( boothPatrol ) {
+				const entityString_t *spawn = entities.Find( index, "spawnscript" );
+				const entityString_t *anger = entities.Find( index, "angerscript" );
+				if ( !haveGuardAssets || flags != 0 || count != 1 || runner.wait != 0 || runner.delay != 0 ||
+					 callback[ 0 ] != '\0' || entities.Find( index, "origin" ) == NULL ||
+					 entities.Entity( index )->pairCount != 7 || spawn == NULL || anger == NULL ||
+					 !entities.Equal( *spawn, "kejim_post/all_clear" ) ||
+					 !entities.Equal( *anger, "kejim_post/anger_booth" ) || guardTarget == NULL ||
+					 !entities.Equal( *guardTarget, "hall_patrol1" ) ||
+					 !entities.Scalar( index, "angle", runner.actorYaw, found ) || !found ) {
+					common->Warning( "q3Convert: deferred Post booth patrol %d (source contract or assets)", index );
+					continue;
+				}
+				campaignSoundContext_t sounds = { assets, sceneStem, runners.sounds };
+				if ( !BindEncounterActorScript( assets, "scripts/kejim_post/all_clear.ibi", "post_booth_patrol",
+												boothPatrolBound, bytes, translated, work, runners, &sounds ) ||
+					 !BindEncounterActorScript( assets, "scripts/kejim_post/anger_booth.ibi", "post_booth_anger",
+												boothAngerBound, bytes, translated, work, runners ) ) {
+					return false;
+				}
+				idStr::Copynz( runner.scriptTargetName, "hall_patrol1", sizeof( runner.scriptTargetName ) );
+				idStr::Copynz( runner.sourceScript, "scripts/kejim_post/all_clear.ibi", sizeof( runner.sourceScript ) );
+				idStr::Copynz( runner.actorSpawnFunction, "jkx_icarus_post_booth_patrol",
+							   sizeof( runner.actorSpawnFunction ) );
+				idStr::Copynz( runner.actorAngerFunction, "jkx_icarus_post_booth_anger",
+							   sizeof( runner.actorAngerFunction ) );
+				idStr::Copynz( runner.actorSpawnDef, "jkx_stormtrooper", sizeof( runner.actorSpawnDef ) );
+				runner.actorSpawnCombat = true;
+				runners.entries.Append( runner );
+				continue;
+			}
+			if ( rescueGuard ) {
+				if ( !haveGuardAssets ) {
+					common->Warning( "q3Convert: deferred Post rescue guard %d (missing guard assets)", index );
+					continue;
+				}
+				const bool			  ignored	  = index == 949;
+				const char			 *script	  = ignored ? "kejim_post/spawn_ignore_me" : "kejim_post/spawn_st_jan";
+				const entityString_t *spawn		  = entities.Find( index, "spawnscript" );
+				const entityString_t *deathTarget = entities.Find( index, "NPC_target" );
+				if ( flags != 0 || runner.wait != 0 || runner.delay != 0 || count != 1 || callback[ 0 ] != '\0' ||
+					 entities.Entity( index )->pairCount != 6 || spawn == NULL || !entities.Equal( *spawn, script ) ||
+					 !hasRunnerOrigin || !entities.Scalar( index, "angle", runner.actorYaw, found ) || !found ||
+					 runner.actorYaw != 225.0f ||
+					 ( ignored ? guardTarget == NULL || !entities.Equal( *guardTarget, "troop_death1" ) ||
+									 deathTarget != NULL
+							   : guardTarget != NULL || deathTarget == NULL ||
+									 !entities.Equal( *deathTarget, "jan_st_counter" ) ) ) {
+					common->Warning( "q3Convert: cannot export Post rescue guard %d (source contract)", index );
+					return false;
+				}
+				const char *path =
+					ignored ? "scripts/kejim_post/spawn_ignore_me.ibi" : "scripts/kejim_post/spawn_st_jan.ibi";
+				const char *stem  = ignored ? "post_rescue_ignore" : "post_rescue_attack";
+				bool	   &bound = ignored ? rescueIgnoreBound : rescueAttackBound;
+				if ( !BindEncounterActorScript( assets, path, stem, bound, bytes, translated, work, runners ) ) {
+					return false;
+				}
+				if ( ignored ) {
+					idStr::Copynz( runner.scriptTargetName, "troop_death1", sizeof( runner.scriptTargetName ) );
+				}
+				// jan_st_counter is absent in the installed retail Post entity lump.
+				idStr::Copynz( runner.actorSpawnDef, "jkx_stormtrooper", sizeof( runner.actorSpawnDef ) );
+				idStr::Copynz( runner.sourceScript, path, sizeof( runner.sourceScript ) );
+				idStr::snPrintf( runner.actorSpawnFunction, sizeof( runner.actorSpawnFunction ), "jkx_icarus_%s",
+								 stem );
+				runner.actorSpawnCombat = true;
+				runners.entries.Append( runner );
+				continue;
+			}
+			if ( monitorGuard ) {
+				if ( !haveGuardAssets || fileSystem->ReadFile( "def/jkx_base_security.def", NULL ) <= 0 ||
+					 fileSystem->ReadFile( "models/q3convert/jkx_base_security_officer.md5mesh", NULL ) <= 0 ) {
+					common->Warning( "q3Convert: deferred Post monitor guard %d (missing guard or officer assets)",
+									 index );
+					continue;
+				}
+				const int difficultyShift = 8;
+				const int expectedExclusions =
+					index >= 881 && index <= 883 ? 0 : ( index == 1738 || monitorOfficer ? 1 : 3 );
+				// The officer's low bit selects the E-11 Imperial officer. The high bits exclude skills.
+				const int expectedFlags = ( expectedExclusions << difficultyShift ) | ( monitorOfficer ? 1 : 0 );
+				if ( flags != expectedFlags || runner.wait != 0 || runner.delay != 0 || count != 1 ||
+					 callback[ 0 ] != '\0' || entities.Find( index, "origin" ) == NULL ||
+					 entities.Entity( index )->pairCount != ( expectedFlags == 0 ? 4 : 5 ) ||
+					 !entities.Scalar( index, "angle", runner.actorYaw, found ) || !found ) {
+					common->Warning( "q3Convert: cannot export Post monitor guard %d (source contract)", index );
+					return false;
+				}
+				idStr::Copynz( runner.actorSpawnDef, monitorOfficer ? "jkx_base_security_officer" : "jkx_stormtrooper",
+							   sizeof( runner.actorSpawnDef ) );
+				runner.actorSpawnCombat = true;
+				runner.excludedSkills	= expectedExclusions;
+				runners.entries.Append( runner );
+				continue;
+			}
+			if ( deathDonor != NULL ) {
+				if ( !haveGuardAssets || fileSystem->ReadFile( "def/jkx_default_imperial.def", NULL ) <= 0 ||
+					 fileSystem->ReadFile( "models/q3convert/jkx_cinematic2_imperial.md5mesh", NULL ) <= 0 ) {
+					common->Warning(
+						"q3Convert: deferred Post st_death donor %d (missing guard or default Imperial assets)",
+						index );
+					continue;
+				}
+				const postDeathDonor_t &source	 = *deathDonor;
+				const bool				imperial = index == 350;
+				const bool				patrol	 = source.firstGoal[ 0 ] != '\0';
+				const int expectedPairCount		 = 5 + ( source.target[ 0 ] != '\0' ) + ( source.spawn[ 0 ] != '\0' ) +
+												   ( source.anger[ 0 ] != '\0' ) + ( patrol ? 3 : 0 );
+				float	  patrolDelay			 = 0.0f;
+				if ( classname == NULL ||
+					 !entities.Equal( *classname, imperial ? "NPC_Imperial" : "NPC_Stormtrooper" ) || flags != 0 ||
+					 count != 1 || runner.wait != 0 || runner.delay != 0 || callback[ 0 ] != '\0' ||
+					 runner.scriptTargetName[ 0 ] != '\0' || entities.Entity( index )->pairCount != expectedPairCount ||
+					 strcmp( runner.targetName, source.target ) != 0 || !hasRunnerOrigin ||
+					 !entities.Scalar( index, "angle", runner.actorYaw, found ) || !found ||
+					 runner.actorYaw != source.yaw ||
+					 !MatchPostDeathDonorField( entities, index, "NPC_targetname", source.alias ) ||
+					 !MatchPostDeathDonorField( entities, index, "spawnscript", source.spawn, true ) ||
+					 !MatchPostDeathDonorField( entities, index, "angerscript", source.anger, true ) ||
+					 !MatchPostDeathDonorField( entities, index, "parm1", source.firstGoal ) ||
+					 !MatchPostDeathDonorField( entities, index, "parm2", source.secondGoal ) ||
+					 !entities.Scalar( index, "parm3", patrolDelay, found ) || found != patrol ||
+					 ( patrol && patrolDelay != float( source.delayMilliseconds ) ) ) {
+					common->Warning( "q3Convert: cannot export Post st_death donor %d (source contract)", index );
+					return false;
+				}
+				if ( source.spawn[ 0 ] != '\0' ) {
+					const char *stem  = patrol ? "post_death_patrol" : "post_death_nearest";
+					bool	   &bound = patrol ? donorPatrolBound : donorNearestBound;
+					idStr::snPrintf( runner.sourceScript, sizeof( runner.sourceScript ), "scripts/kejim_post/%s.ibi",
+									 source.spawn );
+					if ( !BindEncounterActorScript( assets, runner.sourceScript, stem, bound, bytes, translated, work,
+													runners, NULL, patrol ) ) {
+						return false;
+					}
+					idStr::snPrintf( runner.actorSpawnFunction, sizeof( runner.actorSpawnFunction ), "jkx_icarus_%s",
+									 stem );
+				}
+				if ( source.anger[ 0 ] != '\0' ) {
+					const char *stem = imperial ? "post_death_inspect"
+												: ( index == 784 ? "post_death_attack_kyle" : "post_death_attack_jan" );
+					bool	   &bound =
+						imperial ? donorInspectBound : ( index == 784 ? donorAttackKyleBound : donorAttackJanBound );
+					const idStr path = idStr( "scripts/kejim_post/" ) + source.anger + ".ibi";
+					if ( !BindEncounterActorScript( assets, path.c_str( ), stem, bound, bytes, translated, work,
+													runners ) ) {
+						return false;
+					}
+					idStr::snPrintf( runner.actorAngerFunction, sizeof( runner.actorAngerFunction ), "jkx_icarus_%s",
+									 stem );
+				}
+				if ( patrol ) {
+					runner.actorSpawnPatrol = true;
+					idStr::Copynz( runner.actorNavParameter, source.firstGoal, sizeof( runner.actorNavParameter ) );
+					idStr::Copynz( runner.actorSecondNavParameter, source.secondGoal,
+								   sizeof( runner.actorSecondNavParameter ) );
+					runner.numericParmCount	 = 3;
+					runner.numericParms[ 2 ] = source.delayMilliseconds;
+				}
+				idStr::Copynz( runner.scriptTargetName, source.alias, sizeof( runner.scriptTargetName ) );
+				idStr::Copynz( runner.relayTarget, "st_death", sizeof( runner.relayTarget ) );
+				idStr::Copynz( runner.actorSpawnDef, imperial ? "jkx_default_imperial" : "jkx_stormtrooper",
+							   sizeof( runner.actorSpawnDef ) );
+				runner.actorSpawnOnStart = source.target[ 0 ] == '\0';
+				runner.actorSpawnCombat	 = true;
+				runners.entries.Append( runner );
+				continue;
+			}
+			if ( coreTroop != NULL ) {
+				const postCoreTroop_t &source	   = *coreTroop;
+				const bool			   officer	   = source.secondGoal != NULL;
+				const char			  *spawnScript = officer ? "generic_go2" : "generic_go";
+				const int			   pairCount   = officer ? 10 : ( source.flags != 0 ? 8 : 7 );
+				const int			   delaySlot   = officer ? 2 : 1;
+				float				   patrolDelay;
+				if ( !haveGuardAssets || classname == NULL ||
+					 !entities.Equal( *classname, officer ? "NPC_Imperial" : "NPC_Stormtrooper" ) ||
+					 flags != source.flags || count != 1 || runner.wait != 0 || runner.delay != 0 ||
+					 callback[ 0 ] != '\0' || runner.scriptTargetName[ 0 ] != '\0' ||
+					 entities.Entity( index )->pairCount != pairCount || !hasRunnerOrigin ||
+					 !entities.Scalar( index, "angle", runner.actorYaw, found ) || !found || runner.actorYaw != 360 ||
+					 !MatchPostDeathDonorField( entities, index, "spawnscript", spawnScript, true ) ||
+					 !MatchPostDeathDonorField( entities, index, "message", officer ? "goodie" : "" ) ||
+					 !MatchPostDeathDonorField( entities, index, "parm1", source.firstGoal ) ||
+					 ( officer && !MatchPostDeathDonorField( entities, index, "parm2", source.secondGoal ) ) ||
+					 !entities.Scalar( index, officer ? "parm3" : "parm2", patrolDelay, found ) || !found ||
+					 patrolDelay != float( source.delayMilliseconds ) ) {
+					common->Warning( "q3Convert: cannot export Post core reinforcement %d (source contract or assets)",
+									 index );
+					return false;
+				}
+				if ( officer &&
+					 ( fileSystem->ReadFile( "def/jkx_post_booth.def", NULL ) <= 0 ||
+					   fileSystem->ReadFile( "def/jkx_base_security.def", NULL ) <= 0 ||
+					   fileSystem->ReadFile( "models/q3convert/jkx_base_security_officer.md5mesh", NULL ) <= 0 ) ) {
+					common->Warning( "q3Convert: Post core officer 181 needs the E-11 officer and supply key bundle" );
+					return false;
+				}
+				const char *stem  = officer ? "post_core_officer" : "post_core_trooper";
+				bool	   &bound = officer ? postCoreOfficerBound : postCoreTrooperBound;
+				idStr::snPrintf( runner.sourceScript, sizeof( runner.sourceScript ), "scripts/kejim_post/%s.ibi",
+								 spawnScript );
+				if ( !BindEncounterActorScript( assets, runner.sourceScript, stem, bound, bytes, translated, work,
+												runners ) ) {
+					return false;
+				}
+				idStr::snPrintf( runner.actorSpawnFunction, sizeof( runner.actorSpawnFunction ), "jkx_icarus_%s",
+								 stem );
+				idStr::Copynz( runner.actorSpawnDef, officer ? "jkx_post_booth_officer" : "jkx_stormtrooper",
+							   sizeof( runner.actorSpawnDef ) );
+				idStr::Copynz( runner.actorNavParameter, source.firstGoal, sizeof( runner.actorNavParameter ) );
+				if ( officer ) {
+					idStr::Copynz( runner.actorSecondNavParameter, source.secondGoal,
+								   sizeof( runner.actorSecondNavParameter ) );
+				}
+				runner.numericParmCount			 = delaySlot + 1;
+				runner.numericParms[ delaySlot ] = source.delayMilliseconds;
+				runner.excludedSkills			 = source.flags >> 8;
+				runner.actorSpawnCombat			 = true;
+				runners.entries.Append( runner );
+				continue;
+			}
+			if ( walkwayTrooper ) {
+				const bool	fuelTrooper = index == 180;
+				const char *alias		= fuelTrooper ? "fuel_dead" : "ww1_troop1";
+				const char *scriptName	= fuelTrooper ? "stand_shoot_silent" : "stand_shoot_burst_silent";
+				const char *stem		= fuelTrooper ? "post_walkway_fuel_trooper" : "post_walkway_trooper";
+				float		aim			= 0.0f;
+				if ( !haveGuardAssets || flags != 0 || count != 1 || runner.wait != 0 || runner.delay != 0 ||
+					 callback[ 0 ] != '\0' || runner.scriptTargetName[ 0 ] != '\0' ||
+					 entities.Entity( index )->pairCount != ( fuelTrooper ? 6 : 7 ) || !hasRunnerOrigin ||
+					 !entities.Scalar( index, "angle", runner.actorYaw, found ) || !found ||
+					 runner.actorYaw != ( fuelTrooper ? 360 : 315 ) || !entities.Scalar( index, "parm1", aim, found ) ||
+					 found == fuelTrooper || aim != ( fuelTrooper ? 0 : 5 ) ||
+					 !MatchPostDeathDonorField( entities, index, "NPC_targetname", alias ) ||
+					 !MatchPostDeathDonorField( entities, index, "spawnscript", scriptName, true ) ) {
+					common->Warning( "q3Convert: cannot export Post walkway trooper %d (source contract or assets)",
+									 index );
+					return false;
+				}
+				bool bound = false;
+				idStr::snPrintf( runner.sourceScript, sizeof( runner.sourceScript ), "scripts/kejim_post/%s.ibi",
+								 scriptName );
+				if ( !BindEncounterActorScript( assets, runner.sourceScript, stem, bound, bytes, translated, work,
+												runners ) ) {
+					return false;
+				}
+				idStr::snPrintf( runner.actorSpawnFunction, sizeof( runner.actorSpawnFunction ), "jkx_icarus_%s",
+								 stem );
+				idStr::Copynz( runner.actorSpawnDef, "jkx_stormtrooper", sizeof( runner.actorSpawnDef ) );
+				idStr::Copynz( runner.scriptTargetName, alias, sizeof( runner.scriptTargetName ) );
+				if ( !fuelTrooper ) {
+					runner.numericParmCount	 = 1;
+					runner.numericParms[ 0 ] = int( aim );
+				}
+				runner.actorSpawnCombat		  = true;
+				runner.actorSpawnRemovalAlias = true;
+				runners.entries.Append( runner );
+				continue;
+			}
+			if ( towerWave ) {
+				const bool	officer			 = index == 137;
+				const float expectedYaw		 = officer ? 200.0f : 90.0f;
+				const char *spawnScript		 = officer ? "stand_shoot_silent" : "generic_go2_silent";
+				const char *secondGoal		 = index == 788 ? "investigate_bigdoor2" : "investigate_bigdoor";
+				const int	waitMilliseconds = index == 787 ? 2000 : ( index == 788 ? 1000 : 0 );
+				float		wait			 = 0.0f;
+				if ( !haveGuardAssets || classname == NULL ||
+					 !entities.Equal( *classname, officer ? "NPC_Imperial" : "NPC_Stormtrooper" ) ||
+					 flags != ( officer ? 1 : 0 ) || count != 1 || runner.wait != 0 || runner.delay != 0 ||
+					 callback[ 0 ] != '\0' || runner.scriptTargetName[ 0 ] != '\0' ||
+					 entities.Entity( index )->pairCount != ( officer ? 7 : 8 ) || !hasRunnerOrigin ||
+					 !entities.Scalar( index, "angle", runner.actorYaw, found ) || !found ||
+					 runner.actorYaw != expectedYaw ||
+					 !MatchPostDeathDonorField( entities, index, "spawnscript", spawnScript, true ) ||
+					 !MatchPostDeathDonorField( entities, index, "message", officer ? "goodie" : "" ) ||
+					 !MatchPostDeathDonorField( entities, index, "parm1", officer ? "" : "st_patrol12" ) ||
+					 !MatchPostDeathDonorField( entities, index, "parm2", officer ? "" : secondGoal ) ||
+					 !entities.Scalar( index, "parm3", wait, found ) || found == officer ||
+					 ( !officer && wait != float( waitMilliseconds ) ) ) {
+					common->Warning(
+						"q3Convert: cannot export Post tower reinforcement %d (source contract or guard assets)",
+						index );
+					return false;
+				}
+				if ( officer &&
+					 ( fileSystem->ReadFile( "def/jkx_post_booth.def", NULL ) <= 0 ||
+					   fileSystem->ReadFile( "def/jkx_base_security.def", NULL ) <= 0 ||
+					   fileSystem->ReadFile( "models/q3convert/jkx_base_security_officer.md5mesh", NULL ) <= 0 ) ) {
+					common->Warning(
+						"q3Convert: Post tower reinforcement 137 needs the E-11 officer and supply key bundle" );
+					return false;
+				}
+				const char *stem  = officer ? "post_tower_wave_officer" : "post_tower_wave_trooper";
+				bool	   &bound = officer ? towerOfficerBound : towerTrooperBound;
+				idStr::snPrintf( runner.sourceScript, sizeof( runner.sourceScript ), "scripts/kejim_post/%s.ibi",
+								 spawnScript );
+				if ( !BindEncounterActorScript( assets, runner.sourceScript, stem, bound, bytes, translated, work,
+												runners ) ) {
+					return false;
+				}
+				idStr::snPrintf( runner.actorSpawnFunction, sizeof( runner.actorSpawnFunction ), "jkx_icarus_%s",
+								 stem );
+				// The same retail officer archetype already drops the supply key in the booth encounter.
+				idStr::Copynz( runner.actorSpawnDef, officer ? "jkx_post_booth_officer" : "jkx_stormtrooper",
+							   sizeof( runner.actorSpawnDef ) );
+				if ( !officer ) {
+					idStr::Copynz( runner.actorNavParameter, "st_patrol12", sizeof( runner.actorNavParameter ) );
+					idStr::Copynz( runner.actorSecondNavParameter, secondGoal,
+								   sizeof( runner.actorSecondNavParameter ) );
+					runner.numericParmCount	 = 3;
+					runner.numericParms[ 2 ] = waitMilliseconds;
+				}
+				runner.actorSpawnCombat = true;
+				runners.entries.Append( runner );
+				continue;
+			}
+			if ( upperGuard ) {
+				if ( !haveGuardAssets ) {
+					common->Warning( "q3Convert: deferred Post upper guard %d (missing guard assets)", index );
+					continue;
+				}
+				const int			  expectedFlags	   = index == 337 ? 256 : 0;
+				const char			 *goal			   = index == 793 ? "investigate_upper1" : "investigate_upper";
+				const int			  waitMilliseconds = index == 337 ? 1500 : ( index == 793 ? 750 : 0 );
+				const entityString_t *spawn			   = entities.Find( index, "spawnscript" );
+				const entityString_t *parm1			   = entities.Find( index, "parm1" );
+				float				  wait			   = 0.0f;
+				if ( flags != expectedFlags || runner.wait != 0 || runner.delay != 0 || count != 1 ||
+					 callback[ 0 ] != '\0' || runner.scriptTargetName[ 0 ] != '\0' || guardTarget != NULL ||
+					 entities.Entity( index )->pairCount != ( expectedFlags != 0 ? 7 : 6 ) || !hasRunnerOrigin ||
+					 entities.Find( index, "angle" ) != NULL || entities.Find( index, "angles" ) != NULL ||
+					 spawn == NULL || !entities.Equal( *spawn, "kejim_post/generic_go_silent_nearest" ) ||
+					 parm1 == NULL || !entities.Equal( *parm1, goal ) ||
+					 !entities.Scalar( index, "parm2", wait, found ) || !found || wait != float( waitMilliseconds ) ) {
+					common->Warning( "q3Convert: cannot export Post upper guard %d (source contract)", index );
+					return false;
+				}
+				const char *path = "scripts/kejim_post/generic_go_silent_nearest.ibi";
+				if ( !BindEncounterActorScript( assets, path, "post_upper_guard", upperGuardBound, bytes, translated,
+												work, runners ) ) {
+					return false;
+				}
+				idStr::Copynz( runner.actorSpawnDef, "jkx_stormtrooper", sizeof( runner.actorSpawnDef ) );
+				idStr::Copynz( runner.sourceScript, path, sizeof( runner.sourceScript ) );
+				idStr::Copynz( runner.actorSpawnFunction, "jkx_icarus_post_upper_guard",
+							   sizeof( runner.actorSpawnFunction ) );
+				idStr::Copynz( runner.actorNavParameter, goal, sizeof( runner.actorNavParameter ) );
+				runner.numericParmCount	 = 2;
+				runner.numericParms[ 1 ] = waitMilliseconds;
+				runner.excludedSkills	 = expectedFlags >> 8;
+				runner.actorYaw			 = 0.0f;
+				runner.actorSpawnCombat	 = true;
+				runners.entries.Append( runner );
+				continue;
+			}
+			if ( warehouseGuard ) {
+				const entityString_t *anger	   = entities.Find( index, "angerscript" );
+				const bool			  scripted = index != 325;
+				if ( !haveGuardAssets || flags != 0 || runner.wait != 0 || runner.delay != 0 || count != 1 ||
+					 callback[ 0 ] != '\0' || entities.Find( index, "origin" ) == NULL ||
+					 entities.Entity( index )->pairCount != 5 ||
+					 ( scripted ? anger == NULL || !entities.Equal( *anger, "kejim_post/run_anger_warehouse" )
+								: anger != NULL ) ||
+					 !entities.Scalar( index, "angle", runner.actorYaw, found ) || !found ) {
+					common->Warning( "q3Convert: deferred Post warehouse guard %d (source contract or assets)", index );
+					continue;
+				}
+				if ( scripted ) {
+					if ( !BindEncounterActorScript( assets, "scripts/kejim_post/run_anger_warehouse.ibi",
+													"post_warehouse_anger", warehouseAngerBound, bytes, translated,
+													work, runners ) ) {
+						return false;
+					}
+					idStr::Copynz( runner.actorAngerFunction, "jkx_icarus_post_warehouse_anger",
+								   sizeof( runner.actorAngerFunction ) );
+				}
+				idStr::Copynz( runner.actorSpawnDef, "jkx_stormtrooper", sizeof( runner.actorSpawnDef ) );
+				runner.actorSpawnCombat = true;
+				runners.entries.Append( runner );
+				continue;
+			}
+			if ( fieldRunner || turretRunner || catwalkGuard ) {
+				int				  spawnIndex = index == 218 ? 0 : 1;
+				int				  useIndex	 = turretRunner ? 3 : 2;
+				const char		 *spawnPath	 = spawnIndex == 0 ? "kejim_base/stand_shoot" : "common/standnoshoot";
+				const char		 *usePath	 = turretRunner ? "kejim_base/nav_turret_death" : "common/runnoshoot_guard";
+				const char		 *goal		 = index == 218 ? "nav_cells2" : "nav_cells1";
+				const char		 *alias		 = index == 218 ? "ffield_runner1" : "ffield_runner2";
+				if ( turretRunner ) {
+					goal  = index == 1012 ? "nav_turret_death1" : "nav_turret_death2";
+					alias = index == 1012 ? "deadman1" : "deadman2";
+				}
+				if ( catwalkGuard ) {
+					const bool crouched = index == 1010;
+					spawnIndex			= crouched ? 4 : standNoFleeScript;
+					useIndex			= attackKyleScript;
+					spawnPath			= crouched ? "common/crouchshoot" : "common/standshootnoflee";
+					usePath				= "common/madatkyle";
+					goal				= "";
+					alias				= crouched ? "catwalk_killa1" : "catwalk_killa2";
+				}
+				const entityString_t *pain			= entities.Find( index, "painscript" );
+				const entityString_t *authoredSpawn = entities.Find( index, "spawnscript" );
+				const entityString_t *authoredGoal	= entities.Find( index, "parm1" );
+				if ( !haveGuardAssets || flags != 0 || runner.wait != 0 || runner.delay != 0 || count != 1 ||
+					 entities.Entity( index )->pairCount != ( catwalkGuard ? 7 : ( turretRunner ? 9 : 8 ) ) ||
+					 authoredSpawn == NULL || !entities.Equal( *authoredSpawn, spawnPath ) ||
+					 ( catwalkGuard ? authoredGoal != NULL
+									: authoredGoal == NULL || !entities.Equal( *authoredGoal, goal ) ) ||
+					 strcmp( callback, usePath ) != 0 ||
+					 ( turretRunner && ( pain == NULL || !entities.Equal( *pain, usePath ) ) ) ||
+					 !RunnerText( entities, index, "NPC_targetname", runner.scriptTargetName,
+								  sizeof( runner.scriptTargetName ) ) ||
+					 strcmp( runner.scriptTargetName, alias ) != 0 ||
+					 !entities.Scalar( index, "angle", runner.actorYaw, found ) || !found ) {
+					common->Warning(
+						"q3Convert: cannot export Base scripted encounter guard %d (source contract or assets)",
+						index );
+					return false;
+				}
+				if ( !BindEncounterActorScript(
+						 assets, encounterActorPaths[ spawnIndex ], encounterActorStems[ spawnIndex ],
+						 encounterActorScriptsBound[ spawnIndex ], bytes, translated, work, runners ) ||
+					 !BindEncounterActorScript( assets, encounterActorPaths[ useIndex ],
+												encounterActorStems[ useIndex ], encounterActorScriptsBound[ useIndex ],
+												bytes, translated, work, runners ) ) {
+					return false;
+				}
+				idStr::Copynz( runner.actorSpawnDef, "jkx_stormtrooper", sizeof( runner.actorSpawnDef ) );
+				idStr::snPrintf( runner.sourceScript, sizeof( runner.sourceScript ), "scripts/%s.ibi", spawnPath );
+				idStr::snPrintf( runner.actorSpawnFunction, sizeof( runner.actorSpawnFunction ), "jkx_icarus_%s",
+								 encounterActorStems[ spawnIndex ] );
+				idStr::snPrintf( runner.actorUseFunction, sizeof( runner.actorUseFunction ), "jkx_icarus_%s",
+								 encounterActorStems[ useIndex ] );
+				runner.actorUseOnPain = turretRunner;
+				idStr::Copynz( runner.actorNavParameter, goal, sizeof( runner.actorNavParameter ) );
+				runner.actorSpawnCombat = true;
+				runners.entries.Append( runner );
+				if ( turretRunner ) {
+					++turretRunnerCount;
+				} else if ( catwalkGuard ) {
+					++coolantGuardCount;
+				} else {
+					++fieldRunnerCount;
+				}
+				continue;
+			}
+			if ( elevatorGuard ) {
+				const int			  expectedFlags = index == 1037 ? 768 : 0;
+				const entityString_t *sourceSpawn	= entities.Find( index, "spawnscript" );
+				if ( !haveGuardAssets || flags != expectedFlags || count != 1 || runner.wait != 0 ||
+					 runner.delay != 0 || callback[ 0 ] != '\0' || entities.Find( index, "origin" ) == NULL ||
+					 entities.Entity( index )->pairCount != ( expectedFlags != 0 ? 6 : 5 ) || sourceSpawn == NULL ||
+					 !entities.Equal( *sourceSpawn, "common/standshootnoflee" ) ||
+					 !entities.Scalar( index, "angle", runner.actorYaw, found ) || !found ) {
+					common->Warning( "q3Convert: cannot export Base elevator guard %d (source contract or assets)",
+									 index );
+					return false;
+				}
+				const char *spawnPath = encounterActorPaths[ standNoFleeScript ];
+				const char *spawnStem = encounterActorStems[ standNoFleeScript ];
+				if ( !BindEncounterActorScript( assets, spawnPath, spawnStem,
+												encounterActorScriptsBound[ standNoFleeScript ], bytes, translated,
+												work, runners ) ) {
+					return false;
+				}
+				idStr::Copynz( runner.actorSpawnDef, "jkx_stormtrooper", sizeof( runner.actorSpawnDef ) );
+				idStr::Copynz( runner.sourceScript, spawnPath, sizeof( runner.sourceScript ) );
+				idStr::snPrintf( runner.actorSpawnFunction, sizeof( runner.actorSpawnFunction ), "jkx_icarus_%s",
+								 spawnStem );
+				runner.actorSpawnCombat = true;
+				runner.excludedSkills	= expectedFlags >> 8;
+				runners.entries.Append( runner );
+				++elevatorGuardCount;
+				continue;
+			}
+			if ( cutterGuard ) {
+				const int			  sourceFlags = index == 197 || index == 1052 ? 768 : ( index == 1047 ? 256 : 0 );
+				const entityString_t *spawn		  = entities.Find( index, "spawnscript" );
+				if ( !haveGuardAssets || ( index != 197 && ( index < 1047 || index > 1052 ) ) || flags != sourceFlags ||
+					 count != 1 || runner.wait != 0 || runner.delay != 0 ||
+					 entities.Entity( index )->pairCount != ( sourceFlags == 0 ? 4 : 5 ) || spawn == NULL ||
+					 !entities.Equal( *spawn, "common/madatkyle" ) || entities.Find( index, "origin" ) == NULL ) {
+					common->Warning( "q3Convert: cannot export Base cutter guard %d", index );
+					return false;
+				}
+				if ( !BindEncounterActorScript(
+						 assets, encounterActorPaths[ attackKyleScript ], encounterActorStems[ attackKyleScript ],
+						 encounterActorScriptsBound[ attackKyleScript ], bytes, translated, work, runners ) ) {
+					return false;
+				}
+				idStr::Copynz( runner.actorSpawnDef, "jkx_stormtrooper", sizeof( runner.actorSpawnDef ) );
+				idStr::Copynz( runner.sourceScript, encounterActorPaths[ attackKyleScript ],
+							   sizeof( runner.sourceScript ) );
+				idStr::snPrintf( runner.actorSpawnFunction, sizeof( runner.actorSpawnFunction ), "jkx_icarus_%s",
+								 encounterActorStems[ attackKyleScript ] );
+				runner.actorSpawnCombat = true;
+				runner.excludedSkills	= sourceFlags >> 8;
+				runners.entries.Append( runner );
+				++cutterGuardCount;
+				continue;
+			}
+			if ( crystalGuard || podGuard || coolantGuard ) {
+				// Raven reserves bits 8 through 10 for the three difficulty exclusions.
+				const int difficultyShift = 8;
+				const int difficultyMask  = 7 << difficultyShift;
+				const int sourceFlags	  = static_cast<int>( flags );
+				if ( !haveGuardAssets || ( sourceFlags & ~difficultyMask ) != 0 ||
+					 ( podOfficer && fileSystem->ReadFile( "def/jkx_base_security.def", NULL ) <= 0 ) ||
+					 entities.Entity( index )->pairCount != ( entities.Find( index, "spawnflags" ) != NULL ? 5 : 4 ) ||
+					 !entities.Scalar( index, "angle", runner.actorYaw, found ) || !found ) {
+					common->Warning(
+						"q3Convert: cannot export Base encounter guard %d (missing assets or unsupported fields)",
+						index );
+					return false;
+				}
+				idStr::Copynz( runner.actorSpawnDef, podOfficer ? "jkx_base_security_officer" : "jkx_stormtrooper",
+							   sizeof( runner.actorSpawnDef ) );
+				runner.actorSpawnCombat			= true;
+				runner.excludedSkills			= sourceFlags >> difficultyShift;
+				runners.entries.Append( runner );
+				if ( podGuard ) {
+					++podGuardCount;
+				} else if ( coolantGuard ) {
+					++coolantGuardCount;
+				} else {
+					++crystalGuardCount;
+				}
+				continue;
+			}
+			if ( labMiner ) {
+				const char			 *spawnPath = index == 210 ? "kejim_base/ambush_crouch" : "kejim_base/ambush_stand";
+				const entityString_t *authoredSpawn = entities.Find( index, "spawnscript" );
+				if ( !haveGuardAssets || fileSystem->ReadFile( "def/jkx_base_lab_miners.def", NULL ) <= 0 ||
+					 fileSystem->ReadFile( "models/q3convert/jkx_base_miner_grip.md5anim", NULL ) <= 0 || flags != 32 ||
+					 runner.delay != 0 || runner.wait != 0 || callback[ 0 ] != '\0' || authoredSpawn == NULL ||
+					 !entities.Equal( *authoredSpawn, spawnPath ) || !hasRunnerOrigin ||
+					 !entities.Scalar( index, "angle", runner.actorYaw, found ) || !found ||
+					 runner.actorYaw != ( index == 210 ? 360.0f : 45.0f ) ||
+					 !RunnerText( entities, index, "NPC_targetname", runner.scriptTargetName,
+								  sizeof( runner.scriptTargetName ) ) ) {
+					common->Warning(
+						"q3Convert: cannot export Base lab miner %d (missing assets or unsupported fields)", index );
+					return false;
+				}
+				runner.actorSpawnCombat = true;
+				idStr::Copynz( runner.actorSpawnDef, "jkx_base_lab_miner", sizeof( runner.actorSpawnDef ) );
+				idStr::snPrintf( runner.sourceScript, sizeof( runner.sourceScript ), "scripts/%s.ibi", spawnPath );
+				runners.entries.Append( runner );
+				continue;
+			}
+			if ( baseAmbushGuard ) {
+				const char *spawnScript = baseAmbushCrouched ? "kejim_base/ambush_crouch2" : "kejim_base/ambush_stand";
+				const entityString_t *authoredSpawn = entities.Find( index, "spawnscript" );
+				float				  parm1			= 0.0f;
+				if ( !haveGuardAssets || flags != 0 || runner.targetName[ 0 ] != '\0' ||
+					 runner.scriptTargetName[ 0 ] != '\0' || callback[ 0 ] != '\0' || runner.wait != 0 ||
+					 runner.delay != 0 || entities.Find( index, "origin" ) == NULL || authoredSpawn == NULL ||
+					 !entities.Equal( *authoredSpawn, spawnScript ) ||
+					 !RunnerText( entities, index, "NPC_targetname", runner.scriptTargetName,
+								  sizeof( runner.scriptTargetName ) ) ||
+					 !entities.Scalar( index, "angle", runner.actorYaw, found ) ||
+					 !entities.Scalar( index, "parm1", parm1, found ) || ( found && parm1 != 7000.0f ) ||
+					 ( baseAmbushCrouched &&
+					   ( fileSystem->ReadFile( "models/q3convert/jkx_stormtrooper_crouch_idle.md5anim", NULL ) <= 0 ||
+						 fileSystem->ReadFile( "models/q3convert/jkx_stormtrooper_crouch_walk.md5anim", NULL ) <=
+							 0 ) ) ) {
+					common->Warning( "q3Convert: deferred Base ambush guard %d (missing assets or unsupported fields)",
+									 index );
+					continue;
+				}
+				runner.actorKind		  = MAP_ACTOR_BASE_AMBUSH_GUARD;
+				runner.actorInitialCrouch = baseAmbushCrouched;
+				runner.actorSpawnParm1	  = int( parm1 );
+				idStr::snPrintf( runner.sourceScript, sizeof( runner.sourceScript ), "scripts/%s.ibi", spawnScript );
+				runners.entries.Append( runner );
+				++baseAmbushGuardCount;
+				continue;
+			}
+			const entityString_t *angerScript = entities.Find( index, "angerscript" );
+			const entityString_t *deathScript = entities.Find( index, "deathscript" );
+			if ( !haveGuardAssets || flags != 0 || runner.targetName[ 0 ] != '\0' ||
+				 runner.scriptTargetName[ 0 ] != '\0' || callback[ 0 ] != '\0' || runner.wait != 0 ||
+				 runner.delay != 0 || entities.Find( index, "origin" ) == NULL ||
+				 entities.Find( index, "spawnscript" ) != NULL || angerScript == NULL ||
+				 !entities.Equal( *angerScript, "kejim_post/attack_kyle2" ) || deathScript == NULL ||
+				 !entities.Equal( *deathScript, "kejim_post/attack_kyle2" ) ||
+				 !RunnerText( entities, index, "NPC_targetname", runner.scriptTargetName,
+							  sizeof( runner.scriptTargetName ) ) ||
+				 !entities.Scalar( index, "angle", runner.actorYaw, found ) ) {
+				common->Warning( "q3Convert: deferred shuttle guard %d (missing skeletal assets or unsupported fields)",
+								 index );
+				continue;
+			}
+			runner.actorKind = MAP_ACTOR_STORMTROOPER;
+			runners.entries.Append( runner );
+			++shuttleGuardCount;
+			continue;
+		}
+		if ( walkwayKyle ) {
+			const char *alias = "ww_fake_kyle";
+			const char *path  = "scripts/kejim_post/invincible.ibi";
+			if ( flags != 96 || count != 1 || runner.delay != 0 || runner.wait != 0 || callback[ 0 ] != '\0' ||
+				 runner.scriptTargetName[ 0 ] != '\0' || entities.Entity( index )->pairCount != 7 || !hasRunnerOrigin ||
+				 !MatchPostDeathDonorField( entities, index, "spawnscript", "invincible", true ) ||
+				 !RunnerText( entities, index, "NPC_targetname", runner.scriptTargetName,
+							  sizeof( runner.scriptTargetName ) ) ||
+				 strcmp( runner.scriptTargetName, alias ) != 0 ||
+				 !entities.Scalar( index, "angle", runner.actorYaw, found ) || !found || runner.actorYaw != 360 ) {
+				common->Warning( "q3Convert: invalid Post walkway cinematic Kyle %d", index );
+				return false;
+			}
+			if ( fileSystem->ReadFile( "def/jkx_cinematic2_actors.def", NULL ) <= 0 ||
+				 fileSystem->ReadFile( "models/q3convert/jkx_cinematic2_kyle.md5mesh", NULL ) <= 0 ) {
+				common->Warning( "q3Convert: deferred Post walkway Kyle (export jk2-cinematic2-actors first)" );
+				continue;
+			}
+			assetReference_t	reference;
+			icarusView_t		view;
+			icarusInstruction_t instruction;
+			icarusMember_t		field;
+			icarusMember_t		value;
+			icarusTranslation_t result = { };
+			translated.Clear( false );
+			if ( !assets.Find( path, reference ) || !assets.Read( reference, bytes, 128u ) ||
+				 !view.Open( bytes.Ptr( ), bytes.Num( ) ) || view.Count( ) != 1 ||
+				 !view.ReadInstruction( icarusView_t::FIRST_INSTRUCTION, instruction ) || instruction.opcode != 26 ||
+				 instruction.flags != 0 || instruction.memberCount != 2 || !view.ReadMember( instruction, 0, field ) ||
+				 field.Text( ) == NULL || strcmp( field.Text( ), "SET_INVINCIBLE" ) != 0 ||
+				 !view.ReadMember( instruction, 1, value ) || value.Text( ) == NULL ||
+				 strcmp( value.Text( ), "true" ) != 0 ||
+				 !WriteIcarusScript( view, "post_walkway_fake_kyle", &translated, result ) ) {
+				common->Warning( "q3Convert: invalid Post walkway Kyle callback '%s'", path );
+				return false;
+			}
+			const uint64_t scriptWork = uint64_t( bytes.Num( ) ) * 3;
+			const int	   length	  = translated.Length( );
+			if ( scriptWork > work || length > RUNNER_SCRIPT_LIMIT - runners.script.Length( ) ||
+				 runners.script.Write( translated.GetDataPtr( ), length ) != length ) {
+				return false;
+			}
+			work -= scriptWork;
+			idStr::Copynz( runner.sourceScript, path, sizeof( runner.sourceScript ) );
+			idStr::Copynz( runner.actorSpawnDef, "jkx_cinematic2_kyle", sizeof( runner.actorSpawnDef ) );
+			idStr::Copynz( runner.actorSpawnFunction, "jkx_icarus_post_walkway_fake_kyle",
+						   sizeof( runner.actorSpawnFunction ) );
+			runners.entries.Append( runner );
+			++cinematicActorCount;
+			continue;
+		}
+		if ( cinematic2Actor ) {
+			const bool	kyleActor	  = index == 1283;
+			const bool			  galakActor	= index == 1298;
+			const char			 *alias		 = kyleActor	   ? "cinematic2_kyle"
+											   : galakActor	   ? "cinematic_galak"
+											   : index == 1347 ? "cinematic_officer1"
+											   : index == 1291 ? "cinematic_officer2"
+											   : index == 1296 ? "cinematic_officer3"
+											   : index == 1683 ? "cinematic_officer4"
+															   : "cinematic_officer5";
+			const char			 *definition = kyleActor	? "jkx_cinematic2_kyle"
+											   : galakActor ? "jkx_cinematic2_galak"
+															: "jkx_cinematic2_imperial";
+			const entityString_t *spawn		 = entities.Find( index, "spawnscript" );
+			if ( flags != ( galakActor ? 224 : 96 ) || count != 1 || runner.delay != 0 || runner.wait != 0 ||
+				 strcmp( runner.targetName, alias ) != 0 || callback[ 0 ] != '\0' ||
+				 runner.scriptTargetName[ 0 ] != '\0' || entities.Find( index, "origin" ) == NULL ||
+				 !RunnerText( entities, index, "NPC_targetname", runner.scriptTargetName,
+							  sizeof( runner.scriptTargetName ) ) ||
+				 strcmp( runner.scriptTargetName, alias ) != 0 ||
+				 !entities.Scalar( index, "angle", runner.actorYaw, found ) || !found ||
+				 ( kyleActor ? spawn == NULL || !entities.Equal( *spawn, "cinematics/cinematic2_start" )
+							 : spawn != NULL ) ||
+				 fileSystem->ReadFile( "def/jkx_cinematic2_actors.def", NULL ) <= 0 ||
+				 fileSystem->ReadFile( va( "models/q3convert/%s.md5mesh", definition ), NULL ) <= 0 ) {
+				common->Warning( "q3Convert: deferred cinematic2 actor %d (%s): source contract or asset bundle", index,
+								 alias );
+				continue;
+			}
+			if ( kyleActor ) {
+				idStr::Copynz( runner.sourceScript, "scripts/cinematics/cinematic2_start.ibi",
+							   sizeof( runner.sourceScript ) );
+				assetReference_t	reference;
+				icarusView_t		view;
+				icarusTranslation_t result = { };
+				icarusInstruction_t instruction;
+				icarusMember_t		target;
+				translated.Clear( false );
+				if ( !assets.Find( runner.sourceScript, reference ) || !assets.Read( reference, bytes, 1024 ) ||
+					 !view.Open( bytes.Ptr( ), bytes.Num( ) ) || view.Count( ) != 1 ||
+					 !view.ReadInstruction( icarusView_t::FIRST_INSTRUCTION, instruction ) ||
+					 instruction.opcode != 30 || instruction.flags != 0 || instruction.memberCount != 1 ||
+					 !view.ReadMember( instruction, 0, target ) || target.Text( ) == NULL ||
+					 strcmp( target.Text( ), "cinematic2_script" ) != 0 ||
+					 !WriteIcarusScript( view, "base_cinematic2_start", &translated, result ) ) {
+					common->Warning( "q3Convert: deferred cinematic2 Kyle spawn callback" );
+					continue;
+				}
+				const uint64_t scriptWork = uint64_t( bytes.Num( ) ) * 3;
+				const int	   length	  = translated.Length( );
+				if ( scriptWork > work || length > RUNNER_SCRIPT_LIMIT - runners.script.Length( ) ||
+					 runners.script.Write( translated.GetDataPtr( ), length ) != length ) {
+					return false;
+				}
+				work -= scriptWork;
+			}
+			const char *spawnDefinition = kyleActor && HaveCinematicHandProp( CINEMATIC_COMLINK_MODEL )
+											  ? "jkx_cinematic2_kyle_with_props"
+											  : definition;
+			idStr::Copynz( runner.actorSpawnDef, spawnDefinition, sizeof( runner.actorSpawnDef ) );
+			runners.entries.Append( runner );
+			++cinematicActorCount;
+			continue;
+		}
+		if ( index == 40 && strcmp( runner.targetName, "cinematic2_spawner" ) == 0 &&
+			 strcmp( callback, "kejim_base/spawn_cin2_kyle" ) == 0 ) {
+			bool hasOfficer6 = false;
+			for ( int candidate = 0; candidate < entities.Count( ); ++candidate ) {
+				const uint64_t searchWork = uint64_t( entities.Entity( candidate )->pairCount ) + 1;
+				if ( searchWork > work ) {
+					return false;
+				}
+				work -= searchWork;
+				const entityString_t *target = entities.Find( candidate, "targetname" );
+				if ( target != NULL && entities.Equal( *target, "cinematic_officer6" ) ) {
+					hasOfficer6 = true;
+					break;
+				}
+			}
+			if ( !hasOfficer6 ) {
+				common->Warning( "q3Convert: retail cinematic2 spawner calls absent target cinematic_officer6" );
+			}
+		}
+		if ( cinematic3Actor ) {
+			const bool	kyleActor	= index == 1472;
+			const bool	janActor	= index == 1473;
+			const char *alias =
+				kyleActor ? "cinematic3_kyle" : ( janActor ? "cinematic3_jan" : "cinematic3_mon_mothma" );
+			const int sourceFlags = 32 | 64 | 128; // CINEMATIC, NOTSOLID, STARTINSOLID.
+			if ( flags != sourceFlags || count != 1 || runner.delay != 0 || runner.wait != 0 ||
+				 runner.targetName[ 0 ] != '\0' || runner.scriptTargetName[ 0 ] != '\0' || callback[ 0 ] != '\0' ||
+				 entities.Find( index, "origin" ) == NULL || entities.Find( index, "spawnscript" ) != NULL ||
+				 entities.Find( index, "NPC_target" ) != NULL ||
+				 !RunnerText( entities, index, "NPC_targetname", runner.scriptTargetName,
+							  sizeof( runner.scriptTargetName ) ) ||
+				 strcmp( runner.scriptTargetName, alias ) != 0 ||
+				 !entities.Scalar( index, "angle", runner.actorYaw, found ) || !found || !HaveCinematic3Actors( ) ) {
+				common->Warning( "q3Convert: deferred cinematic3 actor %d (%s): source contract or asset bundle", index,
+								 alias );
+				continue;
+			}
+			runner.actorKind	  = kyleActor ? MAP_ACTOR_CINEMATIC3_KYLE
+											  : ( janActor ? MAP_ACTOR_CINEMATIC3_JAN : MAP_ACTOR_CINEMATIC3_MOTHMA );
+			runner.actorCinematic = true;
+			runner.actorHandProps = !janActor && HaveCinematicHandProp( CINEMATIC_CRYSTAL_MODEL );
+			runners.entries.Append( runner );
+			++cinematicActorCount;
+			continue;
+		}
+		if ( jan || cockpitKyle ) {
+			const int  cinematic	= 32;
+			const int  notSolid		= 64;
+			const int  startInSolid = 128;
+			const bool cockpitActor = cockpitJan || cockpitKyle;
+			const bool validFlags =
+				cockpitActor ? flags == cinematic + notSolid + startInSolid : ( flags == 0 || flags == cinematic );
+			bool haveAssets = true;
+			if ( cockpitActor ) {
+				if ( !checkedCinematicActors ) {
+					const char *const required[] = { "models/q3convert/jkx_cinematic_jan.md5mesh",
+													 "models/q3convert/jkx_cinematic_kyle.md5mesh",
+													 "def/jkx_cinematic_actors.def" };
+					haveCinematicActors			 = true;
+					for ( int i = 0; i < int( sizeof( required ) / sizeof( required[ 0 ] ) ); ++i ) {
+						haveCinematicActors &= fileSystem->ReadFile( required[ i ], NULL ) > 0;
+					}
+					checkedCinematicActors = true;
+				}
+				haveAssets = haveCinematicActors;
+			} else {
+				const char *const required[] = {
+					"models/q3convert/jkx_jan.md5mesh", "models/q3convert/jkx_jan_idle.md5anim",
+					"models/q3convert/jkx_jan_walk.md5anim", "models/q3convert/jkx_jan_run.md5anim" };
+				for ( int i = 0; i < int( sizeof( required ) / sizeof( required[ 0 ] ) ); ++i ) {
+					haveAssets &= fileSystem->ReadFile( required[ i ], NULL ) > 0;
+				}
+			}
+			if ( !haveAssets || !validFlags || runner.targetName[ 0 ] != '\0' || callback[ 0 ] != '\0' ||
+				 runner.delay != 0 ||
+				 !RunnerText( entities, index, "NPC_targetname", runner.scriptTargetName,
+							  sizeof( runner.scriptTargetName ) ) ||
+				 runner.scriptTargetName[ 0 ] == '\0' ||
+				 !RunnerText( entities, index, "NPC_target", runner.relayTarget, sizeof( runner.relayTarget ) ) ||
+				 !entities.Scalar( index, "angle", runner.actorYaw, found ) ) {
+				common->Warning(
+					"q3Convert: deferred %s entity %d (missing skeletal assets or unsupported spawn fields)",
+					cockpitActor ? "cockpit actor" : "Jan", index );
+				continue;
+			}
+			runner.actorCinematic = cockpitActor || flags == cinematic;
+			if ( cockpitActor ) {
+				runner.actorKind = cockpitJan ? MAP_ACTOR_CINEMATIC_JAN : MAP_ACTOR_CINEMATIC_KYLE;
+				++cinematicActorCount;
+			} else {
+				const bool crouchReady =
+					fileSystem->ReadFile( "def/jkx_jan_crouch.def", NULL ) > 0 &&
+					fileSystem->ReadFile( "models/q3convert/jkx_jan_crouch_idle.md5anim", NULL ) > 0 &&
+					fileSystem->ReadFile( "models/q3convert/jkx_jan_crouch_walk.md5anim", NULL ) > 0 &&
+					fileSystem->ReadFile( "models/q3convert/jkx_jan_crouch_walk_backwards.md5anim", NULL ) > 0;
+				const bool liftReady =
+					crouchReady && fileSystem->ReadFile( "def/jkx_jan_lift.def", NULL ) > 0 &&
+					fileSystem->ReadFile( "models/q3convert/jkx_jan_both_headnod.md5anim", NULL ) > 0;
+				runner.actorKind = crouchReady ? MAP_ACTOR_JAN_CROUCH_READY : MAP_ACTOR_JAN;
+				if ( liftReady ) {
+					runner.actorKind = fileSystem->ReadFile( "def/jkx_jan_armed.def", NULL ) > 0 &&
+											   fileSystem->ReadFile( "def/jkx_shuttle_guards.def", NULL ) > 0 &&
+											   fileSystem->ReadFile(
+												   "models/q3convert/jkx_stormtrooper_ranged_attack.md5anim", NULL ) > 0
+										   ? MAP_ACTOR_JAN_ARMED_READY
+										   : MAP_ACTOR_JAN_LIFT_READY;
+				}
+				runner.actorJanBoothReady = runner.actorKind == MAP_ACTOR_JAN_ARMED_READY &&
+											idStr::Icmp( runner.scriptTargetName, "jan" ) == 0 && HaveJanBoothClips( );
+				++janCount;
+			}
+			runners.entries.Append( runner );
+			continue;
+		}
+		if ( cinematicAudio != NULL ) {
+			const entityString_t *sample = entities.Find( index, cinematicAudio->sourceKey );
+			if ( entities.Entity( index )->pairCount != ( cinematicAudio->music ? 4 : 5 ) ||
+				 flags != cinematicAudio->flags || !hasRunnerOrigin || sample == NULL ||
+				 !entities.Equal( *sample, cinematicAudio->sourceValue ) ) {
+				common->Warning( "q3Convert: deferred Kejim audio '%s' (unsupported source fields)",
+								 cinematicAudio->alias );
+				++deferred;
+				continue;
+			}
+			campaignSoundContext_t soundContext = { assets, sceneStem, runners.sounds };
+			const bool				globalOneShot = !cinematicAudio->music && cinematicAudio->flags == 4;
+			const icarusSoundMode_t mode		  = globalOneShot ? ICARUS_SOUND_GLOBAL : ICARUS_SOUND_DEFAULT;
+			if ( !CollectCampaignAudio( soundContext, cinematicAudio->sample, mode, cinematicAudio->music,
+										runner.cockpitSound ) ) {
+				common->Warning( "q3Convert: deferred Kejim audio '%s' (missing '%s' or sound budget exhausted)",
+								 cinematicAudio->alias, cinematicAudio->sample );
+				++deferred;
+				continue;
+			}
+			const bool startsLooping  = cinematicAudio->flags == 1;
+			runner.sourceOneShotSpeaker = !cinematicAudio->music && ( cinematicAudio->flags == 0 || globalOneShot );
+			runner.sourceSpeakerGlobal	= globalOneShot;
+			runner.cinematicAudio		= !startsLooping && !runner.sourceOneShotSpeaker;
+			runner.cinematicMusic	  = cinematicAudio->music;
+			runner.stageLoopSpeaker	  = startsLooping || cinematicAudio->flags == 2;
+			runner.speakerOnActivator = ( cinematicAudio->flags & 8 ) != 0;
+			runners.entries.Append( runner );
+			++cinematicAudioCount;
+			if ( index == 1 ) {
+				common->Printf( "q3Convert: cinematic2 restart_music02 restores the Kejim Base explore loop\n" );
+			}
+			continue;
+		}
+		if ( cockpitSpeaker ) {
+			const int	loopOn	  = 1;
+			const int	broadcast = 4;
+			const bool	first	  = entities.Equal( *pointName, "cin1_sound1" );
+			const char *expectedSound =
+				first ? "sound/ambience/cockpit_screen1_lp.wav" : "sound/ambience/cockpit_screen2_lp.wav";
+			const entityString_t *sample	  = entities.Find( index, "noise" );
+			const entityString_t *spawnScript = entities.Find( index, "spawnscript" );
+			if ( flags != loopOn + broadcast || runner.wait != 0 || runner.delay != 0 || callback[ 0 ] != '\0' ||
+				 runner.scriptTargetName[ 0 ] != '\0' || entities.Find( index, "origin" ) == NULL ||
+				 entities.Find( index, "target" ) != NULL || entities.Find( index, "soundSet" ) != NULL ||
+				 entities.Find( index, "random" ) != NULL || sample == NULL ||
+				 !entities.Equal( *sample, expectedSound ) ||
+				 ( spawnScript != NULL &&
+				   ( !first || !entities.Equal( *spawnScript, "cinematics/cinematic1_sounds" ) ) ) ) {
+				common->Warning( "q3Convert: deferred cockpit speaker %d (unsupported source fields)", index );
+				continue;
+			}
+			campaignSoundContext_t soundContext = { assets, sceneStem, runners.sounds };
+			if ( !CollectCampaignSound( expectedSound, 0, ICARUS_SOUND_DEFAULT, runner.cockpitSound, &soundContext ) ) {
+				common->Warning( "q3Convert: deferred cockpit speaker %d (missing '%s' or sound budget exhausted)",
+								 index, expectedSound );
+				continue;
+			}
+			if ( spawnScript != NULL ) {
+				common->Warning( "q3Convert: cockpit speaker %d loop exported; randomized spawn callback deferred",
+								 index );
+			}
+			runners.entries.Append( runner );
+			++cockpitSpeakerCount;
+			continue;
+		}
+		if ( lookPoint ) {
+			if ( flags != 0 || runner.delay != 0 || runner.wait != 0 || callback[ 0 ] != '\0' ||
+				 runner.scriptTargetName[ 0 ] != '\0' || entities.Find( index, "origin" ) == NULL ||
+				 entities.Find( index, "target" ) != NULL || entities.Find( index, "model" ) != NULL ) {
+				common->Warning( "q3Convert: deferred cinematic look point %d (unsupported source fields)", index );
+				continue;
+			}
+			runner.lookPoint = true;
+			runners.entries.Append( runner );
+			continue;
+		}
+		if ( index == 1714 && crystalMover ) {
+			const entityString_t *model		  = entities.Find( index, "model" );
+			const entityString_t *angle		  = entities.Find( index, "angle" );
+			const char			 *nativeModel = "models/q3convert/jkx_base_desk_crystal.lwo";
+			if ( model == NULL || !entities.Equal( *model, "models/map_objects/cinematics/crystal3.md3" ) ||
+				 angle == NULL || !entities.Equal( *angle, "225" ) || !hasRunnerOrigin || flags != 0 ||
+				 entities.Entity( index )->pairCount != 8 ||
+				 strcmp( runner.scriptTargetName, "cin3_deskcrystal" ) != 0 ||
+				 strcmp( runner.targetName, "cin3_deskcrystal" ) != 0 ||
+				 fileSystem->ReadFile( nativeModel, NULL ) <= 0 ||
+				 !entities.Vector( index, "mins", runner.scriptedModelBounds[ 0 ], found ) || !found ||
+				 !entities.Vector( index, "maxs", runner.scriptedModelBounds[ 1 ], found ) || !found ) {
+				common->Warning( "q3Convert: deferred cinematic desk crystal %d (missing asset or unexpected fields)",
+								 index );
+				continue;
+			}
+			runner.scriptedMover	   = true;
+			runner.cinematicCrystal	   = true;
+			runner.cinematicCrystalYaw = 225.0f;
+			idStr::Copynz( runner.scriptedModel, nativeModel, sizeof( runner.scriptedModel ) );
+			runners.entries.Append( runner );
+			continue;
+		}
+		if ( crystalCutter ) {
+			const int			  useModel		 = 32;
+			const int			  useNotBreak	 = 64;
+			const entityString_t *model			 = entities.Find( index, "model" );
+			const char			 *baseModel		 = "models/q3convert/jkx_base_cutter_machine.lwo";
+			const char			 *alternateModel = "models/q3convert/jkx_base_cutter_machine_used.lwo";
+			if ( entities.Entity( index )->pairCount != 7 || flags != ( useModel | useNotBreak ) || model == NULL ||
+				 !entities.Equal( *model, "models/map_objects/kejim/cutter.md3" ) || !hasRunnerOrigin ||
+				 fileSystem->ReadFile( baseModel, NULL ) <= 0 || fileSystem->ReadFile( alternateModel, NULL ) <= 0 ) {
+				common->Warning( "q3Convert: deferred Base crystal cutter %d (unsupported fields or missing assets)",
+								 index );
+				continue;
+			}
+			idStr::Copynz( runner.scriptedModel, baseModel, sizeof( runner.scriptedModel ) );
+			idStr::Copynz( runner.alternateModel, alternateModel, sizeof( runner.alternateModel ) );
+			runners.entries.Append( runner );
+			++usableCount;
+			continue;
+		}
+		if ( index == 1713 && classname != NULL && entities.Equal( *classname, "misc_model_breakable" ) &&
+			 idStr::Icmp( runner.scriptTargetName, "cinematic3_crystal" ) == 0 ) {
+			const entityString_t *model		  = entities.Find( index, "model" );
+			const entityString_t *angle		  = entities.Find( index, "angle" );
+			const char			 *nativeModel = "models/q3convert/jkx_base_cinematic_crystal.lwo";
+			if ( model == NULL || !entities.Equal( *model, "models/map_objects/cinematics/crystal2.md3" ) ||
+				 angle == NULL || !entities.Equal( *angle, "170" ) || !hasRunnerOrigin || flags != 0 ||
+				 entities.Entity( index )->pairCount != 7 || fileSystem->ReadFile( nativeModel, NULL ) <= 0 ||
+				 !entities.Vector( index, "mins", runner.scriptedModelBounds[ 0 ], found ) || !found ||
+				 !entities.Vector( index, "maxs", runner.scriptedModelBounds[ 1 ], found ) || !found ) {
+				common->Warning( "q3Convert: deferred cinematic crystal %d (missing asset or unexpected fields)",
+								 index );
+				continue;
+			}
+			const char *const	 paths[]	   = { "scripts/roff/cinematic3_crystal_rotate.rof",
+												   "scripts/roff/cinematic3_crystal_lower.rof" };
+			const int			 frameCounts[] = { 60, 40 };
+			campaignRunContext_t context	   = { assets, work };
+			for ( int clipIndex = 0; clipIndex < 2; ++clipIndex ) {
+				roffClip_t clip;
+				if ( !LoadCampaignIcarusRun( paths[ clipIndex ], bytes, 20 + ROFF_FRAME_LIMIT * 32, &context ) ||
+					 !ReadRoffClip( bytes.Ptr( ), bytes.Num( ), clip ) || clip.frameCount != frameCounts[ clipIndex ] ||
+					 clip.milliseconds != 50 ) {
+					common->Warning( "q3Convert: deferred cinematic crystal ROFF '%s'", paths[ clipIndex ] );
+					break;
+				}
+				runner.scriptedRoffs.Append( clip );
+			}
+			if ( runner.scriptedRoffs.Num( ) != 2 ) {
+				continue;
+			}
+			runner.scriptedMover	   = true;
+			runner.cinematicCrystal	   = true;
+			runner.cinematicCrystalYaw = 170.0f;
+			idStr::Copynz( runner.scriptedModel, nativeModel, sizeof( runner.scriptedModel ) );
+			runners.entries.Append( runner );
+			continue;
+		}
+		if ( crystalPod ) {
+			const entityString_t *model		  = entities.Find( index, "model" );
+			const entityString_t *minimum	  = entities.Find( index, "mins" );
+			const entityString_t *maximum	  = entities.Find( index, "maxs" );
+			const char			 *nativeModel = "models/q3convert/jkx_base_cutter_crystal.lwo";
+			float				  speed		  = 0.0f;
+			float				  health	  = 0.0f;
+			float				  splash	  = 0.0f;
+			float				  radius	  = 0.0f;
+			float				  material	  = 0.0f;
+			if ( model == NULL || !entities.Equal( *model, "models/map_objects/kejim/inc_mod.md3" ) ||
+				 entities.Find( index, "origin" ) == NULL || minimum == NULL ||
+				 !entities.Equal( *minimum, "-12 -13 1" ) || maximum == NULL ||
+				 !entities.Equal( *maximum, "12 12 258" ) || flags != 73 || runner.delay != 0 || runner.wait != 0 ||
+				 callback[ 0 ] != '\0' || runner.targetName[ 0 ] != '\0' || entities.Find( index, "target" ) != NULL ||
+				 entities.Find( index, "angle" ) != NULL || entities.Find( index, "angles" ) != NULL ||
+				 !entities.Vector( index, "mins", runner.scriptedModelBounds[ 0 ], found ) || !found ||
+				 !entities.Vector( index, "maxs", runner.scriptedModelBounds[ 1 ], found ) || !found ||
+				 !entities.Scalar( index, "speed", speed, found ) || !found || speed != 15.0f ||
+				 !entities.Scalar( index, "health", health, found ) || !found || health != 20.0f ||
+				 !entities.Scalar( index, "splashDamage", splash, found ) || !found || splash != 50.0f ||
+				 !entities.Scalar( index, "splashRadius", radius, found ) || !found || radius != 75.0f ||
+				 !entities.Scalar( index, "material", material, found ) || !found || material != 6.0f ||
+				 fileSystem->ReadFile( nativeModel, NULL ) <= 0 ) {
+				common->Warning( "q3Convert: deferred Base crystal pod %d (source fields or crystal model)", index );
+				continue;
+			}
+			runner.scriptedMover = true;
+			runner.crystalPod	 = true;
+			idStr::Copynz( runner.scriptedModel, nativeModel, sizeof( runner.scriptedModel ) );
+			runners.entries.Append( runner );
+			++usableCount;
+			continue;
+		}
+		if ( crystalMover && index == 149 ) {
+			const entityString_t *model		  = entities.Find( index, "model" );
+			const entityString_t *minimum	  = entities.Find( index, "mins" );
+			const entityString_t *maximum	  = entities.Find( index, "maxs" );
+			const entityString_t *inTag		  = entities.Find( 151, "targetname" );
+			const entityString_t *outTag	  = entities.Find( 150, "targetname" );
+			const entityString_t *inClass	  = entities.Find( 151, "classname" );
+			const entityString_t *outClass	  = entities.Find( 150, "classname" );
+			const char			 *nativeModel = "models/q3convert/jkx_base_cutter_crystal.lwo";
+			if ( model == NULL || !entities.Equal( *model, "models/map_objects/kejim/inc_mod.md3" ) ||
+				 !hasRunnerOrigin || minimum == NULL || !entities.Equal( *minimum, "-12 -13 1" ) || maximum == NULL ||
+				 !entities.Equal( *maximum, "12 12 258" ) || inTag == NULL || !entities.Equal( *inTag, "crystal_in" ) ||
+				 outTag == NULL || !entities.Equal( *outTag, "crystal_out" ) || inClass == NULL ||
+				 !entities.Equal( *inClass, "ref_tag" ) || outClass == NULL ||
+				 !entities.Equal( *outClass, "ref_tag" ) ||
+				 idStr::Icmp( runner.scriptTargetName, "cutter_crystal" ) != 0 || runner.targetName[ 0 ] != '\0' ||
+				 flags != 1 || runner.wait != 0 || runner.delay != 0 || callback[ 0 ] != '\0' ||
+				 entities.Find( index, "target" ) != NULL || entities.Find( index, "health" ) != NULL ||
+				 entities.Find( index, "angle" ) != NULL || entities.Find( index, "angles" ) != NULL ||
+				 !RunnerText( entities, index, "parm1", runner.scriptedModelParms[ 0 ],
+							  sizeof( runner.scriptedModelParms[ 0 ] ) ) ||
+				 !RunnerText( entities, index, "parm2", runner.scriptedModelParms[ 1 ],
+							  sizeof( runner.scriptedModelParms[ 1 ] ) ) ||
+				 idStr::Icmp( runner.scriptedModelParms[ 0 ], "crystal_in" ) != 0 ||
+				 idStr::Icmp( runner.scriptedModelParms[ 1 ], "crystal_out" ) != 0 ||
+				 !entities.Vector( index, "mins", runner.scriptedModelBounds[ 0 ], found ) || !found ||
+				 !entities.Vector( index, "maxs", runner.scriptedModelBounds[ 1 ], found ) || !found ||
+				 fileSystem->ReadFile( nativeModel, NULL ) <= 0 ) {
+				common->Warning(
+					"q3Convert: deferred Base cutter crystal %d (missing asset or unverified authored fields)", index );
+				continue;
+			}
+			runner.scriptedMover = true;
+			idStr::Copynz( runner.scriptedModel, nativeModel, sizeof( runner.scriptedModel ) );
+			runners.entries.Append( runner );
+			++usableCount;
+			continue;
+		}
+		if ( beamTrain != NULL ) {
+			if ( callback[ 0 ] != '\0' || runner.delay != 0 || runner.wait != 0 ||
+				 runner.scriptTargetName[ 0 ] != '\0' ||
+				 !ReadKejimBeamTrain( bsp, entities, *beamTrain, flags, runner, work ) ) {
+				common->Warning( "q3Convert: unsupported Kejim moving beam train %d", index );
+				return false;
+			}
+			runners.entries.Append( runner );
+			++beamTrainCount;
+			continue;
+		}
+		if ( tubeStage != 0 ) {
+			const entityString_t *effect = entities.Find( index, "fxFile" );
+			if ( effect == NULL || !entities.Equal( *effect, va( "kejim/tube%d", tubeStage ) ) || flags != 1 ||
+				 entities.Entity( index )->pairCount != 5 || entities.Find( index, "origin" ) == NULL ||
+				 fileSystem->ReadFile( va( "effects/q3convert/jkx_base_tube%d.fx", tubeStage ), NULL ) <= 0 ) {
+				common->Warning( "q3Convert: deferred tube effect %d (unsupported settings or missing tube bundle)",
+								 index );
+				continue;
+			}
+			runner.tubeEffectStage = tubeStage;
+			runners.entries.Append( runner );
+			++tubeEffectCount;
+			continue;
+		}
+		if ( fuelSmoke != NULL ) {
+			const postFuelSmoke_t &source = *fuelSmoke;
+			float				   aim[ 3 ];
+			if ( flags != 1 || entities.Entity( index )->pairCount != 6 ||
+				 !MatchPostDeathDonorField( entities, index, "classname", "fx_runner" ) ||
+				 !MatchPostDeathDonorField( entities, index, "targetname", "fuel_smoke" ) ||
+				 !MatchPostDeathDonorField( entities, index, "fxFile", "black_smoke2" ) || !hasRunnerOrigin ||
+				 !MatchPostDeathDonorField( entities, index, "target", source.aimAlias ) ||
+				 !MatchPostDeathDonorField( entities, source.aimEntity, "targetname", source.aimAlias ) ||
+				 !MatchPostDeathDonorField( entities, source.aimEntity, "classname", "target_position" ) ||
+				 !entities.Vector( source.aimEntity, "origin", aim, found ) || !found ) {
+				common->Warning( "q3Convert: invalid Post fuel smoke %d", index );
+				return false;
+			}
+			const char *effect = "effects/q3convert/jkx_post_fuel_smoke";
+			if ( fileSystem->ReadFile( va( "%s.fx", effect ), NULL ) <= 0 ||
+				 declManager->FindType( DECL_EFFECT, effect, false ) == NULL ) {
+				common->Warning( "q3Convert: deferred Post fuel smoke %d (run jk2-post-fuel-smoke)", index );
+				if ( baseExitStem != NULL ) {
+					return false;
+				}
+				continue;
+			}
+			const idVec3 direction( aim[ 0 ] - runner.origin[ 0 ], aim[ 1 ] - runner.origin[ 1 ],
+									aim[ 2 ] - runner.origin[ 2 ] );
+			const idMat3 axis = direction.ToAngles( ).ToMat3( );
+			memcpy( runner.aimedEffectAxis, axis.ToFloatPtr( ), sizeof( runner.aimedEffectAxis ) );
+			runner.fuelPulseDelay = 200;
+			runner.fuelSmoke	  = true;
+			runners.entries.Append( runner );
+			++tubeEffectCount;
+			continue;
+		}
+		if ( fuelPulse != NULL ) {
+			const postFuelPulse_t &source	   = *fuelPulse;
+			const bool			   hasSoundSet = source.jitter == 0;
+			float				   aim[ 3 ];
+			if ( flags != 5 || entities.Entity( index )->pairCount != ( hasSoundSet ? 7 : 8 ) || !hasRunnerOrigin ||
+				 !MatchPostDeathDonorField( entities, index, "fxFile",
+											source.large ? "env/mini_flamejet" : "env/mini_flamejet2" ) ||
+				 !MatchPostDeathDonorField( entities, index, "delay", hasSoundSet ? "" : va( "%d", source.delay ) ) ||
+				 !MatchPostDeathDonorField( entities, index, "random", hasSoundSet ? "" : va( "%d", source.jitter ) ) ||
+				 !MatchPostDeathDonorField( entities, index, "soundSet", hasSoundSet ? "flamejet_lp" : "" ) ||
+				 !MatchPostDeathDonorField( entities, index, "target", source.aimAlias ) ||
+				 !MatchPostDeathDonorField( entities, source.aimEntity, "targetname", source.aimAlias ) ||
+				 !MatchPostDeathDonorField( entities, source.aimEntity, "classname", "target_position" ) ||
+				 !entities.Vector( source.aimEntity, "origin", aim, found ) || !found ) {
+				common->Warning( "q3Convert: invalid Post walkway fuel jet %d", index );
+				return false;
+			}
+			const char *effect =
+				source.large ? "effects/q3convert/jkx_post_fuel_jet_large" : "effects/q3convert/jkx_post_fuel_jet";
+			if ( fileSystem->ReadFile( va( "%s.fx", effect ), NULL ) <= 0 ||
+				 declManager->FindType( DECL_EFFECT, effect, false ) == NULL ) {
+				common->Warning( "q3Convert: deferred Post fuel jet %d (run jk2-post-fuel-jets)", index );
+				continue;
+			}
+			if ( hasSoundSet ) {
+				campaignSoundContext_t audio = { assets, sceneStem, runners.sounds };
+				if ( !CollectCampaignAudio( audio, "sound/effects/flamejet_lp.wav", ICARUS_SOUND_DEFAULT, false,
+											runner.fuelPulseLoop, true ) ) {
+					common->Warning( "q3Convert: cannot export Post fuel jet %d loop", index );
+					return false;
+				}
+			}
+			const idVec3 direction( aim[ 0 ] - runner.origin[ 0 ], aim[ 1 ] - runner.origin[ 1 ],
+									aim[ 2 ] - runner.origin[ 2 ] );
+			const idMat3 axis = direction.ToAngles( ).ToMat3( );
+			memcpy( runner.aimedEffectAxis, axis.ToFloatPtr( ), sizeof( runner.aimedEffectAxis ) );
+			runner.fuelPulseDelay  = source.delay;
+			runner.fuelPulseJitter = source.jitter;
+			runner.fuelPulseLarge  = source.large;
+			runners.entries.Append( runner );
+			++tubeEffectCount;
+			continue;
+		}
+		if ( hallSteam != NULL ) {
+			const int targetIndex = hallSteam->targetEntity;
+			float	  aim[ 3 ];
+			if ( flags != 1 || entities.Entity( index )->pairCount != 6 ||
+				 !MatchPostDeathDonorField( entities, index, "fxFile", "large_steam" ) || !hasRunnerOrigin ||
+				 !MatchPostDeathDonorField( entities, index, "target", hallSteam->target ) ||
+				 !MatchPostDeathDonorField( entities, targetIndex, "targetname", hallSteam->target ) ||
+				 !MatchPostDeathDonorField( entities, targetIndex, "classname",
+											targetIndex == 604 ? "waypoint" : "info_notnull" ) ||
+				 !entities.Vector( targetIndex, "origin", aim, found ) || !found ) {
+				common->Warning( "q3Convert: invalid Post hall steam source %d", index );
+				return false;
+			}
+			if ( fileSystem->ReadFile( "effects/q3convert/jkx_post_hall_steam.fx", NULL ) <= 0 ||
+				 declManager->FindType( DECL_EFFECT, "effects/q3convert/jkx_post_hall_steam", false ) == NULL ) {
+				common->Warning( "q3Convert: deferred Post hall steam %d (run jk2-post-hall-steam)", index );
+				continue;
+			}
+			const idVec3 direction( aim[ 0 ] - runner.origin[ 0 ], aim[ 1 ] - runner.origin[ 1 ],
+									aim[ 2 ] - runner.origin[ 2 ] );
+			const idMat3 axis = direction.ToAngles( ).ToMat3( );
+			memcpy( runner.aimedEffectAxis, axis.ToFloatPtr( ), sizeof( runner.aimedEffectAxis ) );
+			runner.hallSteam = true;
+			runners.entries.Append( runner );
+			++hallSteamCount;
+			continue;
+		}
+		if ( walkwayExplosion != NULL ) {
+			const char *effectFile = POST_HALL_EXPLOSIONS[ walkwayExplosion->nativeEffect ];
+			idStr		effectDecl = effectFile;
+			effectDecl.StripFileExtension( );
+			if ( classname == NULL || !entities.Equal( *classname, "fx_runner" ) || flags != 2 || count != 1 ||
+				 runner.wait != 0 || runner.delay != 0 || callback[ 0 ] != '\0' ||
+				 runner.scriptTargetName[ 0 ] != '\0' || entities.Entity( index )->pairCount != 5 ||
+				 strcmp( runner.targetName, walkwayExplosion->alias ) != 0 ||
+				 !MatchPostDeathDonorField( entities, index, "fxFile", walkwayExplosion->sourceEffect ) ||
+				 !hasRunnerOrigin ) {
+				common->Warning( "q3Convert: invalid Post hall explosion %d", index );
+				return false;
+			}
+			if ( fileSystem->ReadFile( effectFile, NULL ) <= 0 ||
+				 declManager->FindType( DECL_EFFECT, effectDecl.c_str( ), false ) == NULL ) {
+				common->Warning( "q3Convert: missing Post hall explosion %d (run jk2-post-hall-explosions)", index );
+				if ( baseExitStem != NULL ) {
+					return false;
+				}
+				continue;
+			}
+			idStr::Copynz( runner.walkwayExplosion, effectDecl.c_str( ), sizeof( runner.walkwayExplosion ) );
+			runners.entries.Append( runner );
+			++usableCount;
+			continue;
+		}
+		if ( coolantSteam || tubeBurst ) {
+			const entityString_t *effect = entities.Find( index, "fxFile" );
+			const bool			  jet	 = effect != NULL && entities.Equal( *effect, "pressurized_steam" );
+			char				  target[ 64 ];
+			const bool	validEffect = effect != NULL && ( tubeBurst ? entities.Equal( *effect, "blueSparks" )
+																	: jet || entities.Equal( *effect, "env/coolant" ) );
+			const char			 *bundle	  = tubeBurst ? "effects/q3convert/jkx_base_tube_burst.fx"
+														  : ( jet ? "effects/q3convert/jkx_base_pressurized_steam.fx"
+																  : "effects/q3convert/jkx_base_coolant.fx" );
+			if ( !validEffect || flags != ( tubeBurst ? 2 : ( jet ? 0 : 1 ) ) ||
+				 entities.Entity( index )->pairCount != ( jet ? 5 : 6 ) ||
+				 !RunnerText( entities, index, "target", target, sizeof( target ) ) || target[ 0 ] == '\0' ||
+				 ( tubeBurst && entities.Find( index, "origin" ) == NULL ) ||
+				 fileSystem->ReadFile( bundle, NULL ) <= 0 ||
+				 ( tubeBurst &&
+				   declManager->FindType( DECL_EFFECT, "effects/q3convert/jkx_base_tube_burst", false ) == NULL ) ) {
+				common->Warning( "q3Convert: deferred aimed effect %d (unsupported settings or missing bundle)",
+								 index );
+				continue;
+			}
+			int targetIndex = -1;
+			for ( int i = 0; i < entities.Count( ); ++i ) {
+				const uint64_t charge = uint64_t( entities.Entity( i )->pairCount ) + 1;
+				if ( charge > work ) {
+					return false;
+				}
+				work -= charge;
+				const entityString_t *name = entities.Find( i, "targetname" );
+				if ( name != NULL && entities.Equal( *name, target ) ) {
+					if ( targetIndex >= 0 ) {
+						targetIndex = -1;
+						break;
+					}
+					targetIndex = i;
+				}
+			}
+			float				  aim[ 3 ];
+			const entityString_t *targetClass = entities.Find( targetIndex, "classname" );
+			if ( targetClass == NULL ||
+				 !entities.Equal( *targetClass, tubeBurst ? "target_position" : "info_notnull" ) ||
+				 !entities.Vector( targetIndex, "origin", aim, found ) || !found ) {
+				common->Warning( "q3Convert: invalid aimed effect %d target '%s'", index, target );
+				return false;
+			}
+			idVec3 direction( aim[ 0 ] - runner.origin[ 0 ], aim[ 1 ] - runner.origin[ 1 ],
+							  aim[ 2 ] - runner.origin[ 2 ] );
+			if ( direction.Normalize( ) == 0.0f ) {
+				common->Warning( "q3Convert: aimed effect %d has a zero aim vector", index );
+				return false;
+			}
+			const idMat3 axis = direction.ToAngles( ).ToMat3( );
+			memcpy( runner.aimedEffectAxis, axis.ToFloatPtr( ), sizeof( runner.aimedEffectAxis ) );
+			runner.tubeBurst = tubeBurst;
+			if ( tubeBurst ) {
+				++tubeEffectCount;
+			} else {
+				runner.coolantSteam		   = jet ? 2 : 1;
+				runner.coolantSteamStartOn = flags == 0;
+				++coolantSteamCount;
+			}
+			runners.entries.Append( runner );
+			continue;
+		}
+		if ( walkwayTrail ) {
+			if ( flags != 0 || entities.Entity( index )->pairCount != 4 || count != 1 || runner.wait != 0 ||
+				 runner.delay != 0 || callback[ 0 ] != '\0' || runner.scriptTargetName[ 0 ] != '\0' ||
+				 !hasRunnerOrigin || !MatchPostDeathDonorField( entities, index, "target", "t369" ) ||
+				 entities.Entity( 1769 )->pairCount != 3 ||
+				 !MatchPostDeathDonorField( entities, 1769, "classname", "info_notnull" ) ||
+				 !MatchPostDeathDonorField( entities, 1769, "targetname", "t369" ) ||
+				 !entities.Vector( 1769, "origin", runner.walkwayTrailAim, found ) || !found ||
+				 runner.walkwayTrailAim[ 0 ] != 356 || runner.walkwayTrailAim[ 1 ] != 2992 ||
+				 runner.walkwayTrailAim[ 2 ] != -548 ) {
+				common->Warning( "q3Convert: invalid Post hall trail source or aim point" );
+				return false;
+			}
+			const char	 *trailEffect = "effects/q3convert/jkx_post_hall_trail";
+			const idDecl *trailDecl	  = declManager->FindType( DECL_EFFECT, trailEffect, false );
+			if ( fileSystem->ReadFile( va( "%s.fx", trailEffect ), NULL ) > 0 && trailDecl != NULL &&
+				 trailDecl->GetState( ) != DS_DEFAULTED ) {
+				runner.walkwayTrailVisual = true;
+			} else {
+				common->Warning( "q3Convert: Post hall trail visuals require jk2-post-hall-trail" );
+				if ( baseExitStem != NULL ) {
+					return false;
+				}
+			}
+			runner.walkwayTrail = true;
+			runners.entries.Append( runner );
+			++usableCount;
+			common->Printf( "q3Convert: bound Post hall trail with visual=%d\n", int( runner.walkwayTrailVisual ) );
+			continue;
+		}
+		if ( coreBeam ) {
+			const entityString_t *effect = entities.Find( index, "fxFile" );
+			float				  aim[ 3 ];
+			if ( flags != 1 || entities.Entity( index )->pairCount != 6 || !hasRunnerOrigin || effect == NULL ||
+				 !entities.Equal( *effect, "env/beam" ) ||
+				 !MatchPostDeathDonorField( entities, index, "target", "info_beam" ) ||
+				 !MatchPostDeathDonorField( entities, 75, "classname", "info_notnull" ) ||
+				 !MatchPostDeathDonorField( entities, 75, "targetname", "info_beam" ) ||
+				 !entities.Vector( 75, "origin", aim, found ) || !found || aim[ 0 ] != 4413 || aim[ 1 ] != 578 ||
+				 aim[ 2 ] != -534 ) {
+				common->Warning( "q3Convert: invalid Post chamber core effect %d", index );
+				return false;
+			}
+			if ( fileSystem->ReadFile( "materials/q3convert/jkx_core_beam.mtr", NULL ) <= 0 ||
+				 fileSystem->ReadFile( "textures/q3convert/jkx_core_beam.jpg", NULL ) <= 0 ) {
+				common->Warning( "q3Convert: deferred Post chamber core effect (run jk2-post-core-beam)" );
+				continue;
+			}
+			// Retail FX_ORG2_FROM_TRACE extends the +Z aim to WORLD_SIZE, not the aim marker.
+			constexpr float ravenTraceRange = 131072.0f;
+			runner.coreBeam					= true;
+			runner.fixedBeam				= true;
+			runner.fixedBeamWait			= 200;
+			runner.fixedBeamEndpoint[ 0 ]	= runner.origin[ 0 ];
+			runner.fixedBeamEndpoint[ 1 ]	= runner.origin[ 1 ];
+			runner.fixedBeamEndpoint[ 2 ]	= runner.origin[ 2 ] + ravenTraceRange;
+			runners.entries.Append( runner );
+			++fixedBeamCount;
+			continue;
+		}
+		if ( sourceBeam ) {
+			char  endpoint[ 128 ];
+			float damage   = 0;
+			float random   = 0;
+			float duration = 0;
+			if ( flags != 1 || runner.targetName[ 0 ] == '\0' || runner.delay != 0 || runner.wait < 0 ||
+				 entities.Find( index, "origin" ) == NULL || entities.Find( index, "fxFile" ) != NULL ||
+				 entities.Find( index, "fxFile2" ) != NULL || !entities.Scalar( index, "damage", damage, found ) ||
+				 damage < 0 || damage > 10000 || damage != float( int( damage ) ) ||
+				 !entities.Scalar( index, "random", random, found ) || random < 0 || random > runner.wait ||
+				 !entities.Scalar( index, "duration", duration, found ) || duration < -1 || duration > 600 ||
+				 !RunnerText( entities, index, "target", endpoint, sizeof( endpoint ) ) || endpoint[ 0 ] == '\0' ||
+				 fileSystem->ReadFile( "materials/q3convert/jkx_target_beam.mtr", NULL ) <= 0 ) {
+				common->Warning( "q3Convert: deferred source beam %d (unsupported settings or missing beam asset)",
+								 index );
+				continue;
+			}
+			int targetIndex = -1;
+			for ( int i = 0; i < entities.Count( ); ++i ) {
+				const uint64_t charge = uint64_t( entities.Entity( i )->pairCount ) + 1;
+				if ( charge > work ) {
+					return false;
+				}
+				work -= charge;
+				const entityString_t *name = entities.Find( i, "targetname" );
+				if ( name != NULL && entities.Equal( *name, endpoint ) ) {
+					if ( targetIndex >= 0 ) {
+						targetIndex = -1;
+						break;
+					}
+					targetIndex = i;
+				}
+			}
+			const entityString_t *targetClass = entities.Find( targetIndex, "classname" );
+			const kejimBeamTrain_t *movingTarget = KejimBeamTrain( targetIndex );
+			if ( movingTarget != NULL && targetClass != NULL && entities.Equal( *targetClass, "func_train" ) &&
+				 strcmp( endpoint, movingTarget->alias ) == 0 ) {
+				idStr::Copynz( runner.movingBeamTarget, endpoint, sizeof( runner.movingBeamTarget ) );
+			} else if ( targetClass == NULL || !entities.Equal( *targetClass, "info_null" ) ||
+						!entities.Vector( targetIndex, "origin", runner.fixedBeamEndpoint, found ) || !found ) {
+				common->Warning( "q3Convert: deferred source beam %d endpoint '%s' (unsupported target)", index,
+								 endpoint );
+				continue;
+			}
+			runner.fixedBeam	   = true;
+			runner.fixedBeamDamage = int( damage );
+			runner.fixedBeamWait   = int( runner.wait * 1000.0f + 0.5f );
+			runner.fixedBeamRandom = int( random * 1000.0f + 0.5f );
+			runners.entries.Append( runner );
+			if ( runner.movingBeamTarget[ 0 ] == '\0' ) {
+				++fixedBeamCount;
+			} else {
+				++movingBeamCount;
+			}
+			continue;
+		}
+		if ( cameraTrackCorner ) {
+			const bool	first = index == 1655;
+			const char *next  = first ? "fyyar_pan_track2" : "";
+			if ( flags != 0 || callback[ 0 ] != '\0' || runner.delay != 0.0f || runner.wait != 0.0f ||
+				 entities.Entity( index )->pairCount != ( first ? 4 : 3 ) ||
+				 !RunnerText( entities, index, "target", runner.relayTarget, sizeof( runner.relayTarget ) ) ||
+				 strcmp( runner.relayTarget, next ) != 0 || !hasRunnerOrigin ) {
+				common->Warning( "q3Convert: deferred Base camera track corner %d (unexpected source fields)", index );
+				continue;
+			}
+			runner.cameraTrackCorner = true;
+			runners.entries.Append( runner );
+			continue;
+		}
+		if ( refTag ) {
+			if ( runner.targetName[ 0 ] == '\0' || flags != 0 || callback[ 0 ] != '\0' ) {
+				common->Warning( "q3Convert: deferred ref_tag entity %d (unsupported name or flags)", index );
+				continue;
+			}
+			runner.referenceTag = true;
+			char focus[ 128 ];
+			if ( !RunnerText( entities, index, "target", focus, sizeof( focus ) ) ) {
+				return false;
+			}
+			for ( int i = 0; focus[ 0 ] != '\0' && i < entities.Count( ); ++i ) {
+				const uint64_t charge = uint64_t( entities.Entity( i )->pairCount ) + 1;
+				if ( charge > work ) {
+					return false;
+				}
+				work -= charge;
+				const entityString_t *name = entities.Find( i, "targetname" );
+				if ( name == NULL || !entities.Equal( *name, focus ) ) {
+					continue;
+				}
+				float position[ 3 ];
+				if ( entities.Vector( i, "origin", position, found ) && found ) {
+					const idVec3 direction( position[ 0 ] - runner.origin[ 0 ], position[ 1 ] - runner.origin[ 1 ],
+											position[ 2 ] - runner.origin[ 2 ] );
+					if ( direction.LengthSqr( ) > 0.0f ) {
+						const idMat3 axis = direction.ToAngles( ).ToMat3( );
+						memcpy( runner.cameraAxis, axis.ToFloatPtr( ), sizeof( runner.cameraAxis ) );
+						runner.cameraTag = true;
+					}
+				}
+				break;
+			}
+			runners.entries.Append( runner );
+			continue;
+		}
+		if ( navGoalSize != 0 ) {
+			if ( runner.targetName[ 0 ] == '\0' || flags > 1 || callback[ 0 ] != '\0' ||
+				 !entities.Scalar( index, "radius", runner.navGoalRadius, found ) || runner.navGoalRadius < 0 ||
+				 runner.navGoalRadius > 4096 || ( navGoalSize != 16 && runner.navGoalRadius != 0 ) ) {
+				common->Warning( "q3Convert: deferred navgoal entity %d (invalid name, radius or flags)", index );
+				continue;
+			}
+			runner.navGoalSize	  = navGoalSize;
+			runner.navGoalSolidOK = int( flags ) == 1;
+			runners.entries.Append( runner );
+			++navGoalCount;
+			continue;
+		}
+		runner.inactive = !counter && ( int( flags ) & 128 ) != 0;
+		if ( sourceGlass ) {
+			char	   sourceModel[ 32 ];
+			int		   glassModel;
+			bspModel_t model;
+			const bool tubeGlass = flags == 1 && idStr::Icmp( runner.targetName, "tube_glass" ) == 0;
+			if ( entities.Entity( index )->pairCount != ( tubeGlass ? 4 : 2 ) ||
+				 !RunnerText( entities, index, "model", sourceModel, sizeof( sourceModel ) ) ||
+				 sourceModel[ 0 ] != '*' ||
+				 !ModelIndex( sourceModel + 1, bsp.RecordCount( LUMP_MODELS ), glassModel ) || glassModel == 0 ||
+				 !bsp.ReadModel( glassModel, model ) || model.brushCount != 1 || model.surfaceCount <= 0 ||
+				 model.surfaceCount > 64 || model.firstSurface < 0 ||
+				 model.firstSurface > bsp.RecordCount( LUMP_SURFACES ) - model.surfaceCount ) {
+				common->Warning( "q3Convert: deferred glass %d (unsupported model or entity fields)", index );
+				continue;
+			}
+			bool authoredMaterial = true;
+			for ( int i = 0; i < model.surfaceCount; ++i ) {
+				bspSurface_t surface;
+				bspShader_t	 shader;
+				if ( !bsp.ReadSurface( model.firstSurface + i, surface ) || !bsp.ReadShader( surface.shader, shader ) ||
+					 ( shader.contents & raven::CONTENTS_SOLID ) == 0 ) {
+					authoredMaterial = false;
+					break;
+				}
+				const bool supportedMaterial =
+					tubeGlass ? idStr::Icmp( shader.name, "textures/tests/glass_security" ) == 0 ||
+									idStr::Icmp( shader.name, "textures/tests/glass_security_border" ) == 0
+							  : idStr::Icmp( shader.name, "textures/tests/glass1" ) == 0;
+				if ( !supportedMaterial ) {
+					authoredMaterial = false;
+					break;
+				}
+			}
+			campaignSoundContext_t soundContext = { assets, sceneStem, runners.sounds };
+			if ( !authoredMaterial ||
+				 !CollectCampaignSound( "sound/effects/glassbreak1.wav", 0, ICARUS_SOUND_ATTENUATED,
+										runner.breakableSound, &soundContext ) ) {
+				common->Warning( "q3Convert: deferred glass %d (unsupported material or missing break sound)", index );
+				continue;
+			}
+			runner.usableModel	   = glassModel;
+			runner.breakable	   = true;
+			runner.breakableHealth = tubeGlass ? 0 : 1;
+			runners.entries.Append( runner );
+			++usableCount;
+			continue;
+		}
+		if ( dangerBlock ) {
+			char	   modelName[ 32 ];
+			bspModel_t model;
+			char	  *end;
+			if ( flags != 0 || count != 1 || runner.wait != 0 || runner.delay != 0 ||
+				 idStr::Icmpn( runner.scriptTargetName, "block", 5 ) != 0 || entities.Find( index, "origin" ) == NULL ||
+				 entities.Find( index, "angles" ) != NULL || entities.Find( index, "angle" ) != NULL ||
+				 entities.Find( index, "speed" ) != NULL || entities.Find( index, "model2" ) != NULL ||
+				 entities.Find( index, "target" ) != NULL ||
+				 !RunnerText( entities, index, "model", modelName, sizeof( modelName ) ) || modelName[ 0 ] != '*' ) {
+				common->Warning( "q3Convert: invalid Base danger block %d", index );
+				return false;
+			}
+			const long modelIndex = strtol( modelName + 1, &end, 10 );
+			if ( *end != '\0' || modelIndex <= 0 || modelIndex >= bsp.RecordCount( LUMP_MODELS ) ||
+				 !bsp.ReadModel( int( modelIndex ), model ) || model.brushCount <= 0 || model.surfaceCount <= 0 ) {
+				common->Warning( "q3Convert: invalid Base danger block %d brush model", index );
+				return false;
+			}
+			for ( int slot = 0; slot < 3; ++slot ) {
+				float value = 0.0f;
+				if ( !entities.Scalar( index, va( "parm%d", slot + 1 ), value, found ) || !found ||
+					 !( value >= -32.0f && value <= 192.0f ) || value != float( int( value ) ) ) {
+					common->Warning( "q3Convert: invalid Base danger block %d parameter %d", index, slot + 1 );
+					return false;
+				}
+				runner.numericParms[ slot ] = int( value );
+			}
+			if ( !boundDangerBlockScript ) {
+				const char *const	path = "scripts/kejim_base/block_move.ibi";
+				assetReference_t	reference;
+				icarusView_t		script;
+				icarusTranslation_t result = { };
+				translated.Clear( false );
+				if ( !assets.Find( path, reference ) || !assets.Read( reference, bytes, 4096 ) ||
+					 !script.Open( bytes.Ptr( ), bytes.Num( ) ) || script.Count( ) > 64 ||
+					 !WriteIcarusScript( script, "danger_block_move", &translated, result ) ) {
+					common->Warning( "q3Convert: failed Base danger block callback at opcode %u, byte %d",
+									 result.opcode, result.offset );
+					return false;
+				}
+				const uint64_t scriptWork = uint64_t( bytes.Num( ) ) * 3 + assets.Diagnostic( ).references;
+				const int	   length	  = translated.Length( );
+				if ( scriptWork > work || length > RUNNER_SCRIPT_LIMIT - runners.script.Length( ) ||
+					 runners.script.Write( translated.GetDataPtr( ), length ) != length ) {
+					return false;
+				}
+				work -= scriptWork;
+				boundDangerBlockScript = true;
+			}
+			runner.scriptedMover	= true;
+			runner.moverUseCallback = true;
+			runner.usableModel		= int( modelIndex );
+			runner.numericParmCount = 3;
+			idStr::Copynz( runner.sourceScript, "scripts/kejim_base/block_move.ibi", sizeof( runner.sourceScript ) );
+			runners.entries.Append( runner );
+			++usableCount;
+			++dangerBlockCount;
+			continue;
+		}
+		if ( usable && index == 189 && sourceModel != NULL && entities.Equal( *sourceModel, "*73" ) ) {
+			const entityString_t *target = entities.Find( index, "target" );
+			float				  health;
+			if ( target == NULL || !entities.Equal( *target, "trig_field2" ) ||
+				 entities.Entity( index )->pairCount != 4 || !entities.Scalar( index, "health", health, found ) ||
+				 !found || health != 1 || !ReadShotSwitch( bsp, 73, runner ) ) {
+				common->Warning( "q3Convert: invalid Base shot-only field switch" );
+				return false;
+			}
+			runner.shotSwitch = true;
+			idStr::Copynz( runner.relayTarget, "trig_field2", sizeof( runner.relayTarget ) );
+			runners.entries.Append( runner );
+			++usableCount;
+			continue;
+		}
+		if ( usable && strcmp( runner.targetName, "block_jan" ) == 0 ) {
+			char		modelName[ 32 ];
+			int			modelIndex;
+			bspModel_t	model;
+			bspBrush_t	brush;
+			bspShader_t shader;
+			if ( flags != 1 || entities.Entity( index )->pairCount != 4 ||
+				 !RunnerText( entities, index, "model", modelName, sizeof( modelName ) ) || modelName[ 0 ] != '*' ||
+				 !ModelIndex( modelName + 1, bsp.RecordCount( LUMP_MODELS ), modelIndex ) || modelIndex == 0 ||
+				 !bsp.ReadModel( modelIndex, model ) || model.surfaceCount != 0 || model.brushCount != 1 ||
+				 !bsp.ReadBrush( model.firstBrush, brush ) || brush.sideCount != 6 ||
+				 !bsp.ReadShader( brush.shader, shader ) ||
+				 strcmp( shader.name, "textures/system/do_not_enter" ) != 0 ||
+				 shader.contents !=
+					 ( raven::CONTENTS_BOTCLIP | raven::CONTENTS_DETAIL | raven::CONTENTS_TRANSLUCENT ) ) {
+				common->Warning( "q3Convert: cannot export Jan navigation obstacle %d (source contract)", index );
+				return false;
+			}
+			for ( int i = 0; i < brush.sideCount; ++i ) {
+				bspBrushSide_t side;
+				if ( !bsp.ReadBrushSide( brush.firstSide + i, side ) || side.shader != brush.shader ) {
+					common->Warning( "q3Convert: Jan navigation obstacle %d has unexpected brush sides", index );
+					return false;
+				}
+			}
+			runner.navigationObstacleModel = modelIndex;
+			runners.entries.Append( runner );
+			continue;
+		}
+		if ( breakable && index == 138 && strcmp( runner.targetName, "aim_at_door" ) == 0 ) {
+			char		modelName[ 32 ];
+			float		health;
+			bspModel_t	model;
+			bspBrush_t	brush;
+			bspShader_t shader;
+			if ( flags != 1 || entities.Entity( index )->pairCount != 6 || runner.scriptTargetName[ 0 ] != '\0' ||
+				 callback[ 0 ] != '\0' || !hasRunnerOrigin || !entities.Scalar( index, "health", health, found ) ||
+				 !found || health != 75 || !RunnerText( entities, index, "model", modelName, sizeof( modelName ) ) ||
+				 strcmp( modelName, "*52" ) != 0 || !bsp.ReadModel( 52, model ) || model.surfaceCount != 0 ||
+				 model.brushCount != 1 || !bsp.ReadBrush( model.firstBrush, brush ) || brush.sideCount != 6 ||
+				 !bsp.ReadShader( brush.shader, shader ) || idStr::Icmp( shader.name, "textures/system/nodraw" ) != 0 ||
+				 shader.contents != raven::CONTENTS_TRANSLUCENT ||
+				 shader.surfaceFlags != ( raven::SURF_NODRAW | raven::SURF_NOMARKS ) ) {
+				common->Warning( "q3Convert: invalid Post door aim prop %d (source contract)", index );
+				return false;
+			}
+			const float bounds[ 2 ][ 3 ] = { { -8, -8, -4 }, { 8, 8, 12 } };
+			for ( int i = 0; i < 6; ++i ) {
+				const int	   axis		= i / 2;
+				const bool	   positive = ( i & 1 ) != 0;
+				bspBrushSide_t side;
+				bspPlane_t	   plane;
+				if ( model.minimum[ axis ] != bounds[ 0 ][ axis ] || model.maximum[ axis ] != bounds[ 1 ][ axis ] ||
+					 !bsp.ReadBrushSide( brush.firstSide + i, side ) || side.shader != brush.shader ||
+					 side.surface != -1 || !bsp.ReadPlane( side.plane, plane ) ||
+					 plane.distance != ( positive ? bounds[ 1 ][ axis ] : -bounds[ 0 ][ axis ] ) ) {
+					common->Warning( "q3Convert: invalid Post door aim prop %d brush side %d", index, i );
+					return false;
+				}
+				for ( int component = 0; component < 3; ++component ) {
+					if ( plane.normal[ component ] != ( component == axis ? ( positive ? 1 : -1 ) : 0 ) ) {
+						common->Warning( "q3Convert: invalid Post door aim prop %d brush normal %d", index, i );
+						return false;
+					}
+				}
+			}
+			// The authored nodraw volume supplies an aim origin but is absent from Raven movement and shot masks.
+			runner.aimPropModel = 52;
+			runners.entries.Append( runner );
+			++usableCount;
+			continue;
+		}
+		if ( usable || door || breakable || scriptedMover || forceField ) {
+			const char *scriptTarget = runner.scriptTargetName;
+			const bool	towerPedestal	  = scriptedMover && index == 86 && strcmp( scriptTarget, "tower" ) == 0;
+			const bool	towerElevator	  = scriptedMover && index == 378 && strcmp( scriptTarget, "elevator" ) == 0;
+			const bool	towerMover		  = towerPedestal || towerElevator;
+			const int	sourceCrusherFlag = 8;
+			const bool	hologramIdle = idStr::Icmp( scriptTarget, "mon_mothma_idle" ) == 0;
+			const bool	hologramBack = idStr::Icmp( scriptTarget, "mon_mothma_back" ) == 0;
+			const bool	hologram =
+				usable && !frameStatic &&
+				( hologramIdle || hologramBack || idStr::Icmp( scriptTarget, "mon_mothma_talking" ) == 0 ||
+				  idStr::Icmp( scriptTarget, "mon_mothma_talking2" ) == 0 ||
+				  idStr::Icmp( scriptTarget, "mon_mothma_fadein" ) == 0 ||
+				  idStr::Icmp( scriptTarget, "mon_mothma_fadeout" ) == 0 );
+			const bool laserBreakable = breakable && flags == 1 &&
+										( ( index == 145 && strcmp( runner.targetName, "laser_window" ) == 0 ) ||
+										  ( index == 158 && strcmp( runner.targetName, "door_corner" ) == 0 ) ||
+										  ( index == 163 && strcmp( runner.targetName, "laser_border3" ) == 0 ) ||
+										  ( index == 164 && strcmp( runner.targetName, "laser_border2" ) == 0 ) ||
+										  ( index == 165 && strcmp( runner.targetName, "laser_border1" ) == 0 ) );
+			const bool walkwaySupport =
+				breakable && flags == 1 && index == 1 && strcmp( runner.targetName, "walkway2" ) == 0;
+			const bool hallwaySkin =
+				breakable && flags == 1 && index == 1772 && strcmp( runner.targetName, "bhall_brake" ) == 0;
+			const postWalkwayBrush_t *walkway =
+				breakable || usable ? PostWalkwayBrush( index, runner.targetName, usable ) : NULL;
+			const bool brokenPipes =
+				usable && index >= 13 && index <= 15 && strcmp( runner.targetName, "broken_pipes" ) == 0;
+			const bool walkwayFloor			   = walkway != NULL && !walkway->replacement;
+			const bool walkwayHall2b		   = breakable && index == 1781 && IsKejimPostExit( entities );
+			const bool walkwayChunk			   = breakable && index == 1780 && IsKejimPostExit( entities ) &&
+												 strcmp( runner.targetName, "hall2_chunk1" ) == 0;
+			const bool activationOnlyBreakable =
+				laserBreakable || walkwaySupport || hallwaySkin || walkwayFloor || walkwayHall2b || walkwayChunk;
+			const int  breakableFlags =
+				walkwayFloor ? walkway->flags : ( activationOnlyBreakable ? 1 : 32 ); // Raven INVINCIBLE or HEAVY_WEAP.
+			const bool generatorSwitch =
+				usable && index == 234 && flags == 64 && entities.Find( index, "target" ) != NULL;
+			char	   monitorTarget[ 128 ];
+			const bool securityMonitor =
+				usable && index == 52 && flags == ( 8 | 64 ) && haveSecurityBundle &&
+				RunnerText( entities, index, "target", monitorTarget, sizeof( monitorTarget ) ) &&
+				idStr::Icmp( monitorTarget, "sec_cam1" ) == 0;
+			const bool mouseSwitch = usable && index == 81 && flags == 64 && strcmp( runner.targetName, "poot1" ) == 0;
+			const char *comboColor	= !usable		 ? NULL
+									  : index == 266 ? "red"
+									  : index == 935 ? "blue"
+									  : index == 937 ? "green"
+													 : NULL;
+			const bool	comboSwitch = comboColor != NULL && flags == ( 8 | 64 ); // ALWAYS_ON | PLAYER_USE.
+			const int  supplyIndex = index == 1605 ? 1 : index == 1611 ? 2 : index == 1617 ? 3 : index == 1623 ? 4 : 0;
+			const int  supplyFlags = 32 | 64; // Raven GOODIE and PLAYER_USE.
+			const bool supplyDoor  = door && supplyIndex != 0 && flags == supplyFlags;
+			const int	usableFlags = comboSwitch || securityMonitor   ? ( 8 | 64 )
+									  : generatorSwitch || mouseSwitch ? 64
+																	   : 1;
+			char modelName[ 32 ];
+			if ( ( int( flags ) & ~( door ? doorCrusher | doorLocked | doorToggle | ( supplyDoor ? supplyFlags : 0 )
+										  : ( breakable	   ? breakableFlags
+											  : towerMover ? sourceCrusherFlag
+														   : usableFlags ) ) ) != 0 ||
+				 ( frameStatic && flags != 0 ) || ( !usable && callback[ 0 ] != '\0' ) ||
+				 ( usable && !generatorSwitch && !securityMonitor && runner.targetName[ 0 ] == '\0' &&
+				   runner.scriptTargetName[ 0 ] == '\0' ) ||
+				 ( !scriptedMover && !hologram && !walkwayHall2b &&
+				   ( runner.origin[ 0 ] != 0 || runner.origin[ 1 ] != 0 || runner.origin[ 2 ] != 0 ) ) ||
+				 ( !breakable && entities.Find( index, "health" ) != NULL ) ||
+				 !RunnerText( entities, index, "model", modelName, sizeof( modelName ) ) || modelName[ 0 ] != '*' ) {
+				common->Warning( "q3Convert: deferred usable entity %d (unsupported source fields)", index );
+				continue;
+			}
+			char	  *end;
+			const long modelIndex = strtol( modelName + 1, &end, 10 );
+			bspModel_t model;
+			if ( modelIndex <= 0 || modelIndex >= bsp.RecordCount( LUMP_MODELS ) || *end != '\0' ||
+				 !bsp.ReadModel( int( modelIndex ), model ) ||
+				 ( !comboSwitch && model.surfaceCount <= 0 && !( walkwayFloor && walkway->surfaceCount == 0 ) &&
+				   !( brokenPipes && index == 13 ) ) ||
+				 ( model.brushCount == 0 && !usable && !hallwaySkin ) ) {
+				common->Warning( "q3Convert: deferred usable entity %d (invalid brush model)", index );
+				continue;
+			}
+			if ( brokenPipes ) {
+				const bool clipOnly	 = index == 13;
+				const bool startsOff = index != 14;
+				if ( modelIndex != index - 8 || flags != int( startsOff ) ||
+					 entities.Entity( index )->pairCount != ( startsOff ? 4 : 3 ) ||
+					 model.firstSurface != ( index == 15 ? 13151 : 13147 ) ||
+					 model.surfaceCount != ( clipOnly	   ? 0
+											 : index == 14 ? 4
+														   : 2 ) ||
+					 model.firstBrush != ( clipOnly ? 6142 : 6143 ) || model.brushCount != int( clipOnly ) ) {
+					common->Warning( "q3Convert: invalid Post broken pipes model %d", index );
+					return false;
+				}
+				if ( clipOnly ) {
+					bspBrush_t	brush;
+					bspShader_t shader;
+					if ( work == 0 || !bsp.ReadBrush( model.firstBrush, brush ) || brush.sideCount != 6 ||
+						 !bsp.ReadShader( brush.shader, shader ) ||
+						 strcmp( shader.name, "textures/system/clip" ) != 0 ||
+						 shader.contents != ( raven::CONTENTS_TRANSLUCENT | raven::CONTENTS_PLAYERCLIP |
+											  raven::CONTENTS_MONSTERCLIP ) ) {
+						common->Warning( "q3Convert: invalid Post broken pipes actor clip" );
+						return false;
+					}
+					--work;
+					runner.toggleActorClipModel = int( modelIndex );
+					runner.inactive				= startsOff;
+					runners.entries.Append( runner );
+					++usableCount;
+					continue;
+				}
+			}
+			if ( walkway != NULL ) {
+				if ( flags != walkway->flags || modelIndex != walkway->model ||
+					 model.firstSurface != walkway->firstSurface || model.surfaceCount != walkway->surfaceCount ||
+					 model.firstBrush != walkway->firstBrush || model.brushCount != walkway->brushCount ||
+					 entities.Entity( index )->pairCount != 4 || uint64_t( model.brushCount ) > work ) {
+					common->Warning( "q3Convert: invalid Post first walkway source brush %d", index );
+					return false;
+				}
+				work -= uint64_t( model.brushCount );
+				const bool collisionFree = model.surfaceCount == 0;
+				for ( int brushIndex = 0; brushIndex < model.brushCount; ++brushIndex ) {
+					bspBrush_t	brush;
+					bspShader_t shader;
+					if ( !bsp.ReadBrush( model.firstBrush + brushIndex, brush ) ||
+						 !bsp.ReadShader( brush.shader, shader ) ||
+						 ( collisionFree ? shader.contents != raven::CONTENTS_TRANSLUCENT || brush.sideCount != 12 ||
+											   strcmp( shader.name, "textures/system/nodraw" ) != 0
+										 : shader.contents != ( raven::CONTENTS_SOLID | raven::CONTENTS_OPAQUE ) ) ) {
+						common->Warning( "q3Convert: unverified Post first walkway collision %d", index );
+						return false;
+					}
+				}
+				if ( collisionFree ) {
+					// Keep the authored USE receiver without turning a translucent-only brush into solid clip.
+					runner.noDrawBreakable = true;
+					runner.breakable	   = true;
+					runners.entries.Append( runner );
+					++usableCount;
+					continue;
+				}
+			}
+			if ( comboSwitch ) {
+				if ( modelIndex != ( index == 266	? 109
+									 : index == 935 ? 226
+													: 227 ) ||
+					 model.brushCount != 1 || model.surfaceCount != 0 || runner.wait != 0.3f ||
+					 entities.Entity( index )->pairCount != 6 ||
+					 strcmp( runner.targetName, va( "%s_code_panel", comboColor ) ) != 0 ||
+					 !RunnerText( entities, index, "target", runner.relayTarget, sizeof( runner.relayTarget ) ) ||
+					 strcmp( runner.relayTarget, va( "run_%s_combo", comboColor ) ) != 0 ) {
+					common->Warning( "q3Convert: invalid Post confirmation panel %d", index );
+					return false;
+				}
+				runner.triggerModel		= int( modelIndex );
+				runner.alwaysOnUseBrush = true;
+				runners.entries.Append( runner );
+				++usableCount;
+				continue;
+			}
+			runner.usableModel = int( modelIndex );
+			if ( walkwayHall2b ) {
+				bspBrush_t			 brush;
+				bspShader_t			 shader;
+				campaignRunContext_t context = { assets, work };
+				roffClip_t			 clip;
+				if ( flags != 1 || entities.Entity( index )->pairCount != 6 ||
+					 strcmp( runner.targetName, "hall2b" ) != 0 || strcmp( runner.scriptTargetName, "hall2b" ) != 0 ||
+					 !hasRunnerOrigin || modelIndex != 412 || model.firstSurface != 14964 || model.surfaceCount != 4 ||
+					 model.firstBrush != 6697 || model.brushCount != 1 || !bsp.ReadBrush( model.firstBrush, brush ) ||
+					 brush.sideCount != 12 || !bsp.ReadShader( brush.shader, shader ) ||
+					 strcmp( shader.name, "textures/impdetention/black_panel" ) != 0 ||
+					 shader.contents != ( raven::CONTENTS_SOLID | raven::CONTENTS_OPAQUE ) ||
+					 !LoadCampaignIcarusRun( "scripts/kejim_post/roff/tom_hall2b.rof", bytes, 20 + 60 * 32,
+											 &context ) ||
+					 !ReadRoffClip( bytes.Ptr( ), bytes.Num( ), clip ) || clip.frameCount != 60 ||
+					 clip.milliseconds != 50 ) {
+					common->Warning( "q3Convert: invalid Post hall2b mover, collision or ROFF" );
+					return false;
+				}
+				runner.scriptedMover	= true;
+				runner.walkwayRoffBreak = true;
+				runner.scriptedRoffs.Append( clip );
+				runners.entries.Append( runner );
+				++usableCount;
+				continue;
+			}
+			if ( towerMover ) {
+				char		soundSet[ 32 ];
+				float		damage;
+				bool		haveDamage;
+				if ( classname == NULL || !entities.Equal( *classname, "func_static" ) || flags != sourceCrusherFlag ||
+					 entities.Entity( index )->pairCount != 7 || runner.targetName[ 0 ] != '\0' || runner.wait != 0 ||
+					 runner.delay != 0 || !hasRunnerOrigin || modelIndex != ( towerPedestal ? 35 : 149 ) ||
+					 model.brushCount != ( towerPedestal ? 1 : 4 ) ||
+					 model.surfaceCount != ( towerPedestal ? 6 : 32 ) ||
+					 !RunnerText( entities, index, "soundset", soundSet, sizeof( soundSet ) ) ||
+					 strcmp( soundSet, towerPedestal ? "pedestal" : "platform" ) != 0 ||
+					 !entities.Scalar( index, "dmg", damage, haveDamage ) || !haveDamage ||
+					 damage != ( towerPedestal ? 8.0f : 25.0f ) ) {
+					common->Warning( "q3Convert: invalid Post tower mover %d (source contract)", index );
+					return false;
+				}
+				const char *const	   cueSuffixes[] = { "start.mp3", "move_lp.wav", "stop.mp3" };
+				campaignSoundContext_t sounds		 = { assets, sceneStem, runners.sounds };
+				for ( int cue = 0; cue < 3; ++cue ) {
+					char sample[ 96 ];
+					idStr::snPrintf( sample, sizeof( sample ), "sound/movers/platforms/%s_%s", soundSet,
+									 cueSuffixes[ cue ] );
+					if ( !CollectCampaignAudio( sounds, sample, ICARUS_SOUND_ATTENUATED, false,
+												runner.doorSounds[ cue ], cue == 1 ) ) {
+						common->Warning( "q3Convert: missing Post tower sound '%s' on entity %d", sample, index );
+						return false;
+					}
+				}
+				runner.doorSoundSet	 = true;
+				runner.doorDamage	 = damage;
+				runner.scriptedMover = true;
+				runners.entries.Append( runner );
+				++usableCount;
+				continue;
+			}
+			if ( forceField ) {
+				bspSurface_t surface;
+				bspShader_t	 shader;
+				const int	 expectedModel	= coreField ? 132 : 119;
+				const char	*expectedTarget = coreField ? "core_control_shield" : "exit_force_field";
+				if ( modelIndex != expectedModel || model.brushCount != 1 || model.surfaceCount != 6 || flags != 0 ||
+					 entities.Entity( index )->pairCount != 3 || strcmp( runner.targetName, expectedTarget ) != 0 ||
+					 !bsp.ReadSurface( model.firstSurface, surface ) || !bsp.ReadShader( surface.shader, shader ) ||
+					 idStr::Icmp( shader.name, "textures/kejim/redfield1" ) != 0 ) {
+					common->Warning( "q3Convert: invalid Post force field %d", index );
+					return false;
+				}
+				if ( coreField ) {
+					bspBrush_t brush;
+					if ( model.firstBrush != 6268 || model.firstSurface != 13433 ||
+						 !bsp.ReadBrush( model.firstBrush, brush ) || brush.sideCount != 11 ||
+						 brush.shader != surface.shader ||
+						 shader.contents != ( raven::CONTENTS_SOLID | raven::CONTENTS_OPAQUE ) ) {
+						common->Warning( "q3Convert: invalid Post core force-field collision hull" );
+						return false;
+					}
+					runner.canonicalCoreShield = true;
+				}
+				runners.entries.Append( runner );
+				++usableCount;
+				continue;
+			}
+			if ( cratePart ) {
+				const int	crate = crateOffset / 6 + 1;
+				const bool	lid	  = crateOffset % 6 == 2;
+				const char *alias = va( "%s%d", lid ? "gdoor" : "gshelf", crate );
+				if ( !scriptedMover || flags != 0 || runner.targetName[ 0 ] != '\0' ||
+					 strcmp( runner.scriptTargetName, alias ) != 0 || entities.Entity( index )->pairCount != 4 ||
+					 modelIndex != 335 + crate * 3 + ( lid ? 0 : 1 ) || model.brushCount != 1 ||
+					 model.surfaceCount != ( lid ? 6 : 2 ) ) {
+					common->Warning( "q3Convert: deferred Post supply crate part %d (source contract)", index );
+					continue;
+				}
+			}
+			if ( usable && index == 279 && idStr::Icmp( runner.targetName, "t360" ) == 0 ) {
+				if ( modelIndex != 101 || model.brushCount != 1 || model.surfaceCount != 6 || flags != 0 ||
+					 runner.delay != 0 || runner.wait != 0 || callback[ 0 ] != '\0' ||
+					 !RunnerText( entities, index, "target", runner.relayTarget, sizeof( runner.relayTarget ) ) ||
+					 idStr::Icmp( runner.relayTarget, "od" ) != 0 || entities.Find( index, "target2" ) != NULL ||
+					 entities.Find( index, "endframe" ) != NULL ) {
+					common->Warning( "q3Convert: invalid Base bridge relay 279" );
+					return false;
+				}
+				runner.toggleBrushOutput = true;
+				runners.entries.Append( runner );
+				++usableCount;
+				continue;
+			}
+			if ( securityMonitor ) {
+				if ( modelIndex != 22 || runner.wait != 3 || runner.delay != 0 || callback[ 0 ] != '\0' ||
+					 runner.targetName[ 0 ] != '\0' || runner.scriptTargetName[ 0 ] != '\0' ||
+					 entities.Entity( index )->pairCount != 5 ) {
+					common->Warning( "q3Convert: invalid Base security monitor %d", index );
+					return false;
+				}
+				idStr::Copynz( runner.relayTarget, monitorTarget, sizeof( runner.relayTarget ) );
+				runner.playerUseBrush = true;
+				runners.entries.Append( runner );
+				++usableCount;
+				continue;
+			}
+			if ( mouseSwitch ) {
+				if ( modelIndex != 26 || model.brushCount != 2 || model.surfaceCount != 7 ||
+					 entities.Entity( index )->pairCount != 5 ||
+					 !RunnerText( entities, index, "target", runner.relayTarget, sizeof( runner.relayTarget ) ) ||
+					 strcmp( runner.relayTarget, "mousie1" ) != 0 ) {
+					common->Warning( "q3Convert: invalid Base mouse-station switch %d", index );
+					return false;
+				}
+				runner.playerUseBrush = true;
+				runners.entries.Append( runner );
+				++usableCount;
+				continue;
+			}
+			if ( generatorSwitch ) {
+				bspSurface_t surface;
+				bspShader_t	 shader;
+				if ( modelIndex != 78 || model.brushCount != 1 || model.surfaceCount != 1 ||
+					 !bsp.ReadSurface( model.firstSurface, surface ) || !bsp.ReadShader( surface.shader, shader ) ||
+					 idStr::Icmp( shader.name, "textures/kejim/keyport" ) != 0 || runner.wait != 0 ||
+					 runner.delay != 0 || callback[ 0 ] != '\0' || runner.targetName[ 0 ] != '\0' ||
+					 runner.scriptTargetName[ 0 ] != '\0' ||
+					 !RunnerText( entities, index, "target", runner.relayTarget, sizeof( runner.relayTarget ) ) ||
+					 strcmp( runner.relayTarget, "hurtbrushes_off" ) != 0 ||
+					 entities.Find( index, "target2" ) != NULL || entities.Find( index, "endframe" ) != NULL ) {
+					common->Warning( "q3Convert: deferred generator switch %d (unsupported source fields)", index );
+					continue;
+				}
+				runner.playerUseBrush = true;
+				runners.entries.Append( runner );
+				++usableCount;
+				continue;
+			}
+			if ( hologram ) {
+				const char *expectedShader = "textures/video/mon_mothma";
+				if ( hologramIdle ) {
+					expectedShader = "textures/video/mon_mothma_idle";
+				} else if ( hologramBack ) {
+					expectedShader = "textures/video/mon_mothma_back";
+				}
+				bspSurface_t surface;
+				bspShader_t	 shader;
+				if ( flags != 0 || runner.wait != 0 || runner.delay != 0 || callback[ 0 ] != '\0' ||
+					 runner.targetName[ 0 ] != '\0' || entities.Find( index, "origin" ) == NULL ||
+					 entities.Find( index, "target" ) != NULL || entities.Find( index, "target2" ) != NULL ||
+					 entities.Find( index, "model2" ) != NULL || entities.Find( index, "endframe" ) != NULL ||
+					 entities.Find( index, "spawnscript" ) != NULL || entities.Find( index, "deathscript" ) != NULL ||
+					 model.surfaceCount != 1 || !bsp.ReadSurface( model.firstSurface, surface ) ||
+					 !bsp.ReadShader( surface.shader, shader ) || idStr::Icmp( shader.name, expectedShader ) != 0 ) {
+					common->Warning( "q3Convert: deferred hologram panel %d (unsupported fields or material)", index );
+					continue;
+				}
+				runner.scriptedMover = true;
+				runner.hologram		 = true;
+				runners.entries.Append( runner );
+				++usableCount;
+				continue;
+			}
+			if ( scriptedMover ) {
+				for ( const hallRoffBinding_t &binding : HALL_ROFF_BINDINGS ) {
+					if ( index != binding.sourceEntity || strcmp( runner.scriptTargetName, binding.alias ) != 0 ) {
+						continue;
+					}
+					campaignRunContext_t context = { assets, work };
+					roffClip_t			 clip;
+					if ( classname == NULL || !entities.Equal( *classname, "func_static" ) || flags != 0 ||
+						 entities.Entity( index )->pairCount != 4 || runner.targetName[ 0 ] != '\0' ||
+						 modelIndex != binding.model || model.brushCount != binding.brushCount ||
+						 ( binding.frameCount == 160 && !IsKejimPostExit( entities ) ) ||
+						 model.surfaceCount != binding.surfaceCount || !hasRunnerOrigin ||
+						 !LoadCampaignIcarusRun( binding.archiveMember, bytes, 20 + ROFF_FRAME_LIMIT * 32, &context ) ||
+						 !ReadRoffClip( bytes.Ptr( ), bytes.Num( ), clip ) || clip.frameCount != binding.frameCount ||
+						 clip.milliseconds != 50 ) {
+						common->Warning( "q3Convert: invalid Post hallway mover %d or ROFF '%s'", index,
+										 binding.archiveMember );
+						return false;
+					}
+					runner.scriptedRoffs.Append( clip );
+					break;
+				}
+			}
+			runner.scriptedMover = scriptedMover;
+			runner.inactive	   = ( int( flags ) & 1 ) != 0;
+			if ( usable ) {
+				float endFrame = 0;
+				if ( !entities.Scalar( index, "endframe", endFrame, found ) ||
+					 !( endFrame >= 0 && endFrame <= 65535 ) || endFrame != float( int( endFrame ) ) ) {
+					common->Warning( "q3Convert: deferred usable entity %d (invalid shader end frame)", index );
+					continue;
+				}
+				if ( !RunnerText( entities, index, "target", runner.relayTarget, sizeof( runner.relayTarget ) ) ||
+					 ( ( callback[ 0 ] != '\0' || runner.relayTarget[ 0 ] != '\0' ) &&
+					   ( endFrame == 0 || runner.delay != 0 || runner.wait != 0 ||
+						 entities.Find( index, "target2" ) != NULL ||
+						 entities.Find( index, "deathscript" ) != NULL ) ) ) {
+					common->Warning( "q3Convert: deferred usable entity %d (unsupported callback or output fields)",
+									 index );
+					continue;
+				}
+				runner.shaderFrames	  = true;
+				runner.shaderEndFrame = int( endFrame );
+			}
+			if ( breakable ) {
+				if ( laserBreakable ) {
+					const int expectedModel = index == 145	 ? 60
+											  : index == 158 ? 61
+											  : index == 163 ? 63
+											  : index == 164 ? 64
+															 : 65;
+					if ( modelIndex != expectedModel || model.brushCount != 1 ||
+						 entities.Find( index, "health" ) != NULL || entities.Find( index, "target" ) != NULL ) {
+						common->Warning( "q3Convert: deferred laser breakable %d (unsupported source fields)", index );
+						continue;
+					}
+				}
+				if ( ( walkwaySupport || hallwaySkin ) &&
+					 ( modelIndex != ( walkwaySupport ? 1 : 404 ) ||
+					   model.firstSurface != ( walkwaySupport ? 13141 : 14875 ) ||
+					   model.surfaceCount != ( walkwaySupport ? 6 : 3 ) ||
+					   model.brushCount != ( walkwaySupport ? 2 : 0 ) || entities.Entity( index )->pairCount != 4 ) ) {
+					common->Warning( "q3Convert: invalid Post hall collapse brush %d", index );
+					return false;
+				}
+				if ( walkwayChunk ) {
+					if ( flags != 1 || modelIndex != 411 || model.firstSurface != 14954 || model.surfaceCount != 10 ||
+						 model.firstBrush != 6693 || model.brushCount != 4 ||
+						 entities.Entity( index )->pairCount != 4 ) {
+						common->Warning( "q3Convert: invalid Post hall2_chunk1 source model" );
+						return false;
+					}
+					for ( int brushIndex = 0; brushIndex < model.brushCount; ++brushIndex ) {
+						bspBrush_t	brush;
+						bspShader_t shader;
+						if ( !bsp.ReadBrush( model.firstBrush + brushIndex, brush ) ||
+							 !bsp.ReadShader( brush.shader, shader ) ||
+							 ( shader.contents & raven::CONTENTS_SOLID ) == 0 ) {
+							common->Warning( "q3Convert: invalid Post hall2_chunk1 solid hull %d", brushIndex );
+							return false;
+						}
+					}
+				}
+				float health = activationOnlyBreakable ? 0.0f : 10.0f;
+				if ( runner.delay != 0 || runner.wait != 0 || entities.Find( index, "paintarget" ) != NULL ||
+					 entities.Find( index, "model2" ) != NULL || entities.Find( index, "splashDamage" ) != NULL ||
+					 entities.Find( index, "splashRadius" ) != NULL || entities.Find( index, "team" ) != NULL ||
+					 !entities.Scalar( index, "health", health, found ) ||
+					 health < ( activationOnlyBreakable ? 0.0f : 1.0f ) || health > 100000.0f ||
+					 health != float( int( health ) ) ||
+					 !RunnerText( entities, index, "target", runner.relayTarget, sizeof( runner.relayTarget ) ) ) {
+					common->Warning( "q3Convert: deferred breakable entity %d (unsupported damage or target fields)",
+									 index );
+					continue;
+				}
+				runner.breakable	   = true;
+				runner.breakableHeavy  = ( int( flags ) & 32 ) != 0;
+				runner.breakableHealth = int( health );
+			}
+			if ( door ) {
+				runner.doorSpeed  = 400;
+				runner.doorLip	  = 8;
+				runner.doorDamage = 2;
+				const entityString_t *team = entities.Find( index, "team" );
+				const bool			  coolantDoor =
+					( ( index == 286 && modelIndex == 108 ) || ( index == 287 && modelIndex == 109 ) ) &&
+					team != NULL && entities.Equal( *team, "smalldoor" ) && flags == 0 && runner.wait == -1 &&
+					idStr::Cmp( runner.targetName, "smalldoor" ) == 0 && entities.Entity( index )->pairCount == 7;
+				const bool podDoor =
+					( ( index == 308 && modelIndex == 121 ) || ( index == 309 && modelIndex == 122 ) ) &&
+					team != NULL && entities.Equal( *team, "pod_door" ) && flags == 0 && runner.wait == 0 &&
+					runner.targetName[ 0 ] == '\0' && entities.Entity( index )->pairCount == ( index == 308 ? 6 : 5 );
+				if ( runner.delay != 0 || ( team != NULL && !coolantDoor && !podDoor ) ||
+					 !RunnerText( entities, index, "target", runner.doorTargets[ 0 ],
+								  sizeof( runner.doorTargets[ 0 ] ) ) ||
+					 !RunnerText( entities, index, "opentarget", runner.doorTargets[ 1 ],
+								  sizeof( runner.doorTargets[ 1 ] ) ) ||
+					 !RunnerText( entities, index, "closetarget", runner.doorTargets[ 2 ],
+								  sizeof( runner.doorTargets[ 2 ] ) ) ||
+					 entities.Find( index, "target2" ) != NULL || entities.Find( index, "model2" ) != NULL ||
+					 !entities.Scalar( index, "angle", runner.doorDirection, found ) ||
+					 ( runner.doorDirection != -1 && runner.doorDirection != -2 &&
+					   ( runner.doorDirection < 0 || runner.doorDirection > 360 ) ) ||
+					 !entities.Scalar( index, "speed", runner.doorSpeed, found ) || runner.doorSpeed < 0 ||
+					 !entities.Scalar( index, "lip", runner.doorLip, found ) ||
+					 !entities.Scalar( index, "dmg", runner.doorDamage, found ) ) {
+					common->Warning( "q3Convert: deferred door entity %d (unsupported mover fields)", index );
+					continue;
+				}
+				if ( supplyDoor ) {
+					const char *target = supplyIndex == 1 ? "goodie_use" : va( "goodie_use%d", supplyIndex );
+					if ( modelIndex != 334 + supplyIndex * 3 || runner.doorDirection != -2 || runner.doorLip != 42 ||
+						 runner.wait != -1 || runner.targetName[ 0 ] != '\0' ||
+						 strcmp( runner.doorTargets[ 0 ], target ) != 0 || entities.Entity( index )->pairCount != 7 ) {
+						common->Warning( "q3Convert: deferred Post supply door %d (source contract)", index );
+						continue;
+					}
+					campaignSoundContext_t sounds = { assets, sceneStem, runners.sounds };
+					if ( !CollectCampaignAudio( sounds, "sound/movers/goodie_fail.wav", ICARUS_SOUND_DEFAULT, false,
+												runner.doorSupplySounds[ 0 ] ) ||
+						 !CollectCampaignAudio( sounds, "sound/movers/goodie_pass.wav", ICARUS_SOUND_DEFAULT, false,
+												runner.doorSupplySounds[ 1 ] ) ) {
+						common->Warning( "q3Convert: missing Post supply door cues" );
+						return false;
+					}
+					runner.doorSupplyKey = true;
+				}
+				if ( coolantDoor ) {
+					if ( runner.doorDirection != ( index == 286 ? 360 : 180 ) ) {
+						common->Warning( "q3Convert: deferred Base coolant door %d (unexpected direction)", index );
+						continue;
+					}
+					idStr::Copynz( runner.doorTeam, "jkx_base_coolant_smalldoor", sizeof( runner.doorTeam ) );
+					runner.doorTeamMember = index == 287;
+					++coolantDoorCount;
+				}
+				if ( podDoor ) {
+					const bool master = index == 308;
+					if ( runner.doorDirection != ( master ? 270 : 90 ) ||
+						 idStr::Cmp( runner.doorTargets[ 0 ], master ? "podenemies" : "" ) != 0 ) {
+						common->Warning( "q3Convert: deferred Base pod door %d (unexpected direction or target)",
+										 index );
+						continue;
+					}
+					idStr::Copynz( runner.doorTeam, "jkx_base_pod_door", sizeof( runner.doorTeam ) );
+					runner.doorTeamMember = !master;
+					++podDoorCount;
+				}
+				runner.slidingDoor = true;
+				runner.doorLocked  = ( int( flags ) & doorLocked ) != 0;
+				runner.doorCrusher = ( int( flags ) & doorCrusher ) != 0;
+				runner.doorToggle  = ( int( flags ) & doorToggle ) != 0;
+				if ( runner.wait == 0 ) {
+					runner.wait = 2;
+				}
+				if ( runner.doorSpeed == 0 ) {
+					runner.doorSpeed = 400;
+				}
+				if ( runner.doorDamage < 0 ) {
+					runner.doorDamage = 0;
+				}
+				char soundSet[ 128 ];
+				if ( !RunnerText( entities, index, "soundset", soundSet, sizeof( soundSet ) ) ) {
+					return false;
+				}
+				if ( soundSet[ 0 ] != '\0' ) {
+					if ( !checkedDoorSounds ) {
+						checkedDoorSounds = true;
+						assetReference_t reference;
+						if ( assets.Find( "sound/sound.txt", reference ) &&
+							 !assets.Read( reference, doorSounds, 1024u * 1024u ) ) {
+							return false;
+						}
+					}
+					if ( uint64_t( doorSounds.Num( ) ) > work ) {
+						return false;
+					}
+					work -= uint64_t( doorSounds.Num( ) );
+					const int			   firstSound	= runners.sounds.Num( );
+					campaignSoundContext_t soundContext = { assets, sceneStem, runners.sounds };
+					runner.doorSoundSet = CollectDoorSounds( doorSounds, soundSet, runner, soundContext );
+					if ( !runner.doorSoundSet ) {
+						runners.sounds.SetNum( firstSound );
+						memset( runner.doorSounds, 0, sizeof( runner.doorSounds ) );
+						common->Warning( "q3Convert: unresolved door sound set '%s' on entity %d", soundSet, index );
+					}
+				}
+			}
+			if ( !usable || callback[ 0 ] == '\0' ) {
+				runners.entries.Append( runner );
+				++usableCount;
+				continue;
+			}
+			runner.usableCallback = true;
+		}
+		if ( walkwayHurt ) {
+			const int  modelIndex = index == 19 ? 9 : 11;
+			bspModel_t model;
+			float	   damage;
+			if ( flags != 9 || entities.Entity( index )->pairCount != 5 || runner.wait != 0 || runner.delay != 0 ||
+				 !MatchPostDeathDonorField( entities, index, "model", index == 19 ? "*9" : "*11" ) ||
+				 !entities.Scalar( index, "dmg", damage, found ) || !found || damage != 10000 ||
+				 !bsp.ReadModel( modelIndex, model ) || model.surfaceCount != 0 || model.brushCount != 1 ||
+				 model.firstBrush != ( index == 19 ? 6144 : 6146 ) ) {
+				common->Warning( "q3Convert: invalid Post first walkway hurt volume %d", index );
+				return false;
+			}
+			runner.triggerModel		 = modelIndex;
+			runner.triggerHurtDamage = 10000;
+			runner.walkwayHurt		 = true;
+			runners.entries.Append( runner );
+			++triggerCount;
+			continue;
+		}
+		if ( coolantHurt || generatorHurt ) {
+			char  modelName[ 32 ];
+			float damage = 0.0f;
+			const int	expectedDamage = coolantHurt ? 3 : ( index == 238 ? 20 : ( index == 648 ? 25 : 2 ) );
+			const float expectedWait   = generatorHurt && index == 648 ? 0.5f : 1.0f;
+			const int	expectedFlags  = generatorHurt ? 2 : 0; // Raven PLAYER_ONLY.
+			if ( flags != expectedFlags || runner.delay != 0 || runner.wait != expectedWait || callback[ 0 ] != '\0' ||
+				 runner.scriptTargetName[ 0 ] != '\0' || entities.Find( index, "origin" ) != NULL ||
+				 entities.Find( index, "target" ) != NULL || entities.Find( index, "noise" ) != NULL ||
+				 entities.Find( index, "NPC_targetname" ) != NULL || !entities.Scalar( index, "dmg", damage, found ) ||
+				 !found || damage != expectedDamage ||
+				 !RunnerText( entities, index, "model", modelName, sizeof( modelName ) ) || modelName[ 0 ] != '*' ) {
+				common->Warning( "q3Convert: deferred campaign hazard %d (unsupported source fields)", index );
+				continue;
+			}
+			char	  *end;
+			const long modelIndex = strtol( modelName + 1, &end, 10 );
+			bspModel_t model;
+			if ( modelIndex <= 0 || modelIndex >= bsp.RecordCount( LUMP_MODELS ) || *end != '\0' ||
+				 !bsp.ReadModel( int( modelIndex ), model ) || model.brushCount <= 0 ) {
+				common->Warning( "q3Convert: deferred campaign hazard %d (invalid brush model)", index );
+				continue;
+			}
+			runner.triggerModel		  = int( modelIndex );
+			runner.triggerHurtDamage	 = expectedDamage;
+			runner.triggerHurtPlayerOnly = generatorHurt;
+			runners.entries.Append( runner );
+			++triggerCount;
+			continue;
+		}
+		if ( trigger ) {
+			const int  playerOnly	= 1;
+			const int  facing		= 2;
+			const int  useButton	= 4;
+			const int  npcOnly		= 16;
+			const int  inactive		= 128;
+			const int  triggerFlags = int( flags );
+			const bool playerTouch	= ( triggerFlags & playerOnly ) != 0;
+			const bool npcTouch		= !playerTouch && ( triggerFlags & npcOnly ) != 0;
+			const bool anyActorTouch = !playerTouch && !npcTouch;
+			char modelName[ 32 ];
+			char	   noise[ 512 ];
+			if ( !RunnerText( entities, index, "model", modelName, sizeof( modelName ) ) || modelName[ 0 ] != '*' ||
+				 ( triggerFlags & ~( playerOnly | facing | useButton | npcOnly | inactive ) ) != 0 ||
+				 ( !playerTouch && ( triggerFlags & ( facing | useButton ) ) != 0 ) ||
+				 !RunnerText( entities, index, "NPC_targetname", runner.triggerNPCName,
+							  sizeof( runner.triggerNPCName ) ) ||
+				 entities.Find( index, "target2" ) != NULL ||
+				 !RunnerText( entities, index, "noise", noise, sizeof( noise ) ) ||
+				 entities.Find( index, "soundSet" ) != NULL || entities.Find( index, "team" ) != NULL ||
+				 runner.origin[ 0 ] != 0 || runner.origin[ 1 ] != 0 || runner.origin[ 2 ] != 0 ||
+				 !RunnerText( entities, index, "target", runner.relayTarget, sizeof( runner.relayTarget ) ) ||
+				 ( runner.relayTarget[ 0 ] == '\0' && callback[ 0 ] == '\0' && noise[ 0 ] == '\0' ) ||
+				 !entities.Scalar( index, "random", runner.triggerRandom, found ) || runner.triggerRandom < 0 ||
+				 ( runner.triggerRandom > 0 && runner.triggerRandom >= runner.wait ) ||
+				 !entities.Scalar( index, "angle", runner.triggerYaw, found ) ||
+				 ( ( int( flags ) & 2 ) != 0 && ( !found || runner.triggerYaw < 0 || runner.triggerYaw > 360 ) ) ) {
+				common->Warning( "q3Convert: deferred brush trigger entity %d (unsupported source fields)", index );
+				continue;
+			}
+			char	  *end;
+			const long modelIndex = strtol( modelName + 1, &end, 10 );
+			bspModel_t model;
+			if ( modelIndex <= 0 || modelIndex >= bsp.RecordCount( LUMP_MODELS ) || *end != '\0' ||
+				 !bsp.ReadModel( int( modelIndex ), model ) || model.brushCount <= 0 ) {
+				common->Warning( "q3Convert: deferred brush trigger entity %d (invalid brush model)", index );
+				continue;
+			}
+			campaignSoundContext_t sounds = { assets, sceneStem, runners.sounds };
+			if ( noise[ 0 ] != '\0' &&
+				 !CollectCampaignSound( noise, 0, ICARUS_SOUND_ATTENUATED, runner.triggerSound, &sounds ) ) {
+				common->Warning( "q3Convert: deferred brush trigger entity %d (unresolved sound)", index );
+				continue;
+			}
+			runner.triggerModel	   = int( modelIndex );
+			runner.triggerFacing   = ( triggerFlags & facing ) != 0;
+			runner.triggerUse	   = ( triggerFlags & useButton ) != 0;
+			runner.triggerNPCOnly  = npcTouch;
+			runner.triggerAnyActor = anyActorTouch;
+			runner.triggerCallback = callback[ 0 ] != '\0';
+			if ( triggerOnce || runner.wait < 0 ) {
+				runner.wait = -1;
+			}
+			if ( !runner.triggerCallback ) {
+				runners.entries.Append( runner );
+				++triggerCount;
+				continue;
+			}
+		}
+		if ( relay ) {
+			if ( ( int( flags ) & ~128 ) != 0 || ( !counter && callback[ 0 ] != '\0' ) ||
+				 !RunnerText( entities, index, "target", runner.relayTarget, sizeof( runner.relayTarget ) ) ||
+				 ( runner.relayTarget[ 0 ] == '\0' && !checkpoint && ( !counter || callback[ 0 ] == '\0' ) ) ||
+				 ( checkpoint && ( runner.targetName[ 0 ] == '\0' || flags != 0 || runner.delay != 0 ||
+								   runner.wait != 0 || runner.relayTarget[ 0 ] != '\0' ) ) ||
+				 ( delayedTarget &&
+				   ( flags != 0 || count != 1 || runner.delay != 0 || runner.wait <= 0 ||
+					 entities.Find( index, "random" ) != NULL || entities.Find( index, "target2" ) != NULL ) ) ) {
 				common->Warning( "q3Convert: deferred relay entity %d (unsupported flags, callback or missing target)",
 								 index );
 				++deferredRelays;
 				continue;
 			}
-			runners.entries.Append( runner );
-			++relayCount;
-			continue;
+			if ( delayedTarget ) {
+				runner.delay = runner.wait;
+				runner.wait	 = 0;
+			}
+			runner.checkpoint		  = checkpoint;
+			runner.changesActiveState = activate || deactivate;
+			runner.activeState		  = activate;
+			if ( counter ) {
+				float resets = 0;
+				if ( count < 0 || !entities.Scalar( index, "bounceCount", resets, found ) || resets != 0 ||
+					 !RunnerText( entities, index, "target2", runner.counterTarget2,
+								  sizeof( runner.counterTarget2 ) ) ) {
+					common->Warning( "q3Convert: deferred counter entity %d (invalid count, reset or secondary target)",
+									 index );
+					++deferredRelays;
+					continue;
+				}
+				runner.counter = true;
+				runner.count   = count == 0 ? 2 : int( count );
+				runner.delay   = 0;
+				runner.wait	   = -1;
+			}
+			if ( callback[ 0 ] == '\0' ) {
+				runners.entries.Append( runner );
+				++relayCount;
+				continue;
+			}
+			runner.counterCallback = true;
 		}
 		idStr			 path;
 		assetReference_t reference;
-		if ( ( int( flags ) & ~( 1 | 128 ) ) != 0 || !CanonicalIcarusPath( callback, path ) ||
+		int				&deferredCallback = counter ? deferredRelays : deferred;
+		const bool		 difficultyRunner = classname != NULL && entities.Equal( *classname, "target_scriptrunner" );
+		const int		 difficultyShift  = 8;
+		const int		 difficultyMask	  = 7 << difficultyShift;
+		const int		 allowedFlags	  = 1 | 128 | ( difficultyRunner ? difficultyMask : 0 );
+		if ( ( !trigger && ( int( flags ) & ~allowedFlags ) != 0 ) || !CanonicalIcarusPath( callback, path ) ||
 			 !assets.Find( path, reference ) || !assets.Read( reference, bytes, 1024u * 1024u ) ) {
 			common->Warning( "q3Convert: deferred runner entity %d (unsupported flags or unavailable callback '%s')",
 							 index, callback );
-			++deferred;
+			++deferredCallback;
+			continue;
+		}
+		if ( difficultyRunner ) {
+			runner.excludedSkills = ( int( flags ) & difficultyMask ) >> difficultyShift;
+		}
+		const firstWalkwayCallback_t *walkway = firstWalkwayPost ? FirstWalkwayCallback( index ) : NULL;
+		if ( walkway != NULL &&
+			 ( !difficultyRunner || entities.Entity( index )->pairCount != 4 || flags != 0 || count != 1 ||
+			   runner.wait != 0 || runner.delay != 0 || runner.scriptTargetName[ 0 ] != '\0' ||
+			   strcmp( runner.targetName, walkway->alias ) != 0 || path.Icmp( walkway->path ) != 0 ||
+			   !hasRunnerOrigin || !FirstWalkwayCallbackIdentity( *walkway, bytes ) ) ) {
+			common->Warning( "q3Convert: first walkway invalid source runner or callback hash %d '%s'", index,
+							 path.c_str( ) );
+			return false;
+		}
+		const bool checkBigDoor	 = path.Icmp( "scripts/kejim_post/check_bigdoor.ibi" ) == 0;
+		const bool finishBigDoor = path.Icmp( "scripts/kejim_post/finish_checking_door.ibi" ) == 0;
+		if ( checkBigDoor || finishBigDoor ) {
+			const char *alias = checkBigDoor ? "run_check_door" : "finish_check";
+			if ( !difficultyRunner || index != ( checkBigDoor ? 338 : 11 ) ||
+				 entities.Entity( index )->pairCount != 4 || flags != 0 || count != 1 || runner.wait != 0 ||
+				 runner.delay != 0 || strcmp( runner.targetName, alias ) != 0 || runner.scriptTargetName[ 0 ] != '\0' ||
+				 !hasRunnerOrigin ) {
+				common->Warning( "q3Convert: invalid Post door check runner %d (source contract)", index );
+				return false;
+			}
+		}
+		if ( path.Icmp( "scripts/kejim_base/dangerset.ibi" ) == 0 ) {
+			const int preset = index == 1361 ? 1 : ( index == 1452 ? 2 : ( index == 1454 ? 3 : 0 ) );
+			float	  value	 = 0.0f;
+			if ( preset == 0 || classname == NULL || !entities.Equal( *classname, "target_scriptrunner" ) ||
+				 idStr::Icmp( runner.targetName, va( "scenario%d", preset ) ) != 0 ||
+				 !entities.Scalar( index, "parm1", value, found ) || !found || value != float( preset ) ) {
+				common->Warning( "q3Convert: invalid Base danger scenario %d", index );
+				return false;
+			}
+			runner.numericParmCount	 = 1;
+			runner.numericParms[ 0 ] = preset;
+		}
+		const bool cinematic2 = index == 115 && path.Icmp( "scripts/cinematics/cinematic2.ibi" ) == 0;
+		const bool cinematic3 = index == 1470 && path.Icmp( "scripts/cinematics/cinematic3.ibi" ) == 0;
+		if ( cinematic3 && !HaveCinematic3Actors( ) ) {
+			common->Warning( "q3Convert: deferred runner %d (missing native cinematic3 actor bundle)", index );
+			++deferredCallback;
+			continue;
+		}
+		if ( ( cinematic2 && !HaveCinematicHandProp( CINEMATIC_COMLINK_MODEL ) ) ||
+			 ( cinematic3 && !HaveCinematicHandProp( CINEMATIC_CRYSTAL_MODEL ) ) ) {
+			common->Warning( "q3Convert: deferred runner %d (missing native cinematic hand prop bundle)", index );
+			++deferredCallback;
 			continue;
 		}
 		const uint64_t scriptWork = uint64_t( bytes.Num( ) ) * 3 + assets.Diagnostic( ).references;
@@ -1015,31 +5690,430 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 		if ( !script.Open( bytes.Ptr( ), bytes.Num( ) ) || script.Count( ) > 2048 ) {
 			common->Warning( "q3Convert: deferred runner entity %d (invalid or oversized callback '%s')", index,
 							 path.c_str( ) );
-			++deferred;
+			++deferredCallback;
 			continue;
 		}
 		translated.Clear( false );
 		char stem[ 32 ];
-		idStr::snPrintf( stem, sizeof( stem ), "runner_%d", index );
-		icarusTranslation_t result;
-		if ( !WriteIcarusScript( script, stem, translated, result ) ) {
-			common->Warning( "q3Convert: deferred runner entity %d callback '%s' (opcode %u at byte %d)", index,
-							 path.c_str( ), result.opcode, result.offset );
-			++deferred;
-			continue;
-		}
-		const int length = translated.Length( );
-		if ( length > RUNNER_SCRIPT_LIMIT - runners.script.Length( ) ||
-			 runners.script.Write( translated.GetDataPtr( ), length ) != length ) {
+		const bool coolantCycle	   = index == 1563 && path.Icmp( "scripts/kejim_base/coolant_cycle.ibi" ) == 0;
+		const bool coolantShutdown = index == 557 && path.Icmp( "scripts/kejim_base/coolant.ibi" ) == 0;
+		if ( coolantCycle && ( !difficultyRunner || flags != 0 || count != 1 || runner.delay != 0 || runner.wait != 0 ||
+							   idStr::Icmp( runner.targetName, "coolant_enemies" ) != 0 ) ) {
+			common->Warning( "q3Convert: invalid Base coolant cycle runner" );
 			return false;
 		}
-		runner.count		  = int( count );
+		idStr::snPrintf( stem, sizeof( stem ), coolantShutdown ? "runner_%d_source" : "runner_%d", index );
+		icarusTranslation_t result;
+		const int			   firstSound	= runners.sounds.Num( );
+		campaignSoundContext_t soundContext = { assets, sceneStem, runners.sounds };
+		bool				   translatedCallback =
+			coolantCycle ? WriteIcarusTimedUseCycle( script, index, &translated, result )
+						 : WriteIcarusScript( script, stem, &translated, result, CollectCampaignSound, &soundContext );
+		char failurePath[ 512 ] = { };
+		if ( !translatedCallback && result.opcode == 32 ) { // ICARUS RUN requires archive dependency resolution.
+			runners.sounds.SetNum( firstSound );
+			translated.Clear( false );
+			campaignRunContext_t runContext = { assets, work };
+			translatedCallback =
+				WriteIcarusScriptWithRuns( script, path.c_str( ), stem, &translated, result, failurePath, work,
+										   LoadCampaignIcarusRun, &runContext, CollectCampaignSound, &soundContext );
+		}
+		if ( !translatedCallback ) {
+			runners.sounds.SetNum( firstSound );
+			common->Warning( "q3Convert: deferred runner entity %d callback '%s' (opcode %u at byte %d)", index,
+							 failurePath[ 0 ] != '\0' ? failurePath : path.c_str( ), result.opcode, result.offset );
+			++deferredCallback;
+			continue;
+		}
+		if ( path.Icmp( "scripts/kejim_post/jan_control_booth1.ibi" ) == 0 ||
+			 path.Icmp( "scripts/kejim_post/jan_open_doors.ibi" ) == 0 ) {
+			idList<unsigned char> busyBytes;
+			idFile_Memory		  busyScript;
+			if ( !BindEncounterActorScript( assets, "scripts/kejim_post/jan_busy.ibi", "post_jan_busy", boundJanBusy,
+											busyBytes, busyScript, work, runners, &soundContext ) ) {
+				return false;
+			}
+		}
+		if ( coolantShutdown ) {
+			static const char shutdownWrapper[] =
+				"void jkx_icarus_runner_557( entity owner ) {\n"
+				"\tif ( $q3_runner_1563 ) { $q3_runner_1563.setKey( \"jkx_inactive\", \"1\" ); }\n"
+				"\tjkx_icarus_runner_557_source( owner );\n"
+				"}\n";
+			if ( translated.Write( shutdownWrapper, sizeof( shutdownWrapper ) - 1 ) != sizeof( shutdownWrapper ) - 1 ) {
+				return false;
+			}
+		}
+		mapScriptRunner_t skip = { };
+		idFile_Memory	  skipTranslated;
+		if ( cinematic2 || cinematic3 ) {
+			const char			 *source = cinematic2 ? "cinematics/cinematic2_skip" : "cinematics/cinematic3_skip";
+			idStr				  skipPath;
+			icarusInstruction_t	  registration;
+			icarusMember_t		  field;
+			icarusMember_t		  callbackPath;
+			assetReference_t	  skipReference;
+			idList<unsigned char> skipBytes;
+			icarusView_t		  skipScript;
+			icarusTranslation_t	  skipResult = { };
+			char				  skipStem[ 32 ];
+			idStr::snPrintf( skipStem, sizeof( skipStem ), "skip_runner_%d", index );
+			if ( !script.ReadInstruction( icarusView_t::FIRST_INSTRUCTION, registration ) ||
+				 registration.opcode != 26 || registration.flags != 0 || registration.memberCount != 2 ||
+				 !script.ReadMember( registration, 0, field ) || field.Text( ) == NULL ||
+				 idStr::Icmp( field.Text( ), "SET_CINEMATIC_SKIPSCRIPT" ) != 0 ||
+				 !script.ReadMember( registration, 1, callbackPath ) || callbackPath.Text( ) == NULL ||
+				 idStr::Icmp( callbackPath.Text( ), source ) != 0 || !CanonicalIcarusPath( source, skipPath ) ||
+				 !assets.Find( skipPath, skipReference ) || !assets.Read( skipReference, skipBytes, 16384 ) ||
+				 !skipScript.Open( skipBytes.Ptr( ), skipBytes.Num( ) ) || skipScript.Count( ) > 64 ||
+				 !WriteIcarusScript( skipScript, skipStem, &skipTranslated, skipResult, CollectCampaignSound,
+									 &soundContext ) ) {
+				runners.sounds.SetNum( firstSound );
+				common->Warning( "q3Convert: deferred runner %d: skip '%s' unavailable (opcode %u at byte %d)", index,
+								 source, skipResult.opcode, skipResult.offset );
+				++deferredCallback;
+				continue;
+			}
+			const uint64_t skipWork = uint64_t( skipBytes.Num( ) ) * 3 + assets.Diagnostic( ).references;
+			if ( skipWork > work || runners.entries.Num( ) >= RUNNER_LIMIT - 2 ) {
+				return false;
+			}
+			work -= skipWork;
+			skip.sourceEntity  = index;
+			skip.cinematicSkip = true;
+			idStr::Copynz( skip.sourceScript, skipPath.c_str( ), sizeof( skip.sourceScript ) );
+		}
+		idFile_Memory crystalUp;
+		if ( path.Icmp( "scripts/kejim_base/crystals_down.ibi" ) == 0 ) {
+			const char			 *alternate = "scripts/kejim_base/crystals_up.ibi";
+			assetReference_t	  upReference;
+			idList<unsigned char> upBytes;
+			icarusView_t		  upScript;
+			icarusTranslation_t	  upResult = { };
+			if ( index != 80 || count != -1 || flags != 0 || runner.delay != 0 || runner.wait != 0 ||
+				 idStr::Icmp( runner.targetName, "crystal_pains" ) != 0 || !assets.Find( alternate, upReference ) ||
+				 !assets.Read( upReference, upBytes, 16384 ) || !upScript.Open( upBytes.Ptr( ), upBytes.Num( ) ) ||
+				 upScript.Count( ) > 64 ||
+				 !WriteIcarusScript( upScript, "base_crystals_up", &crystalUp, upResult, CollectCampaignSound,
+									 &soundContext ) ) {
+				common->Warning( "q3Convert: deferred runner %d: alternate '%s' unavailable (opcode %u at byte %d)",
+								 index, alternate, upResult.opcode, upResult.offset );
+				runners.sounds.SetNum( firstSound );
+				++deferredCallback;
+				continue;
+			}
+			const uint64_t upWork = uint64_t( upBytes.Num( ) ) * 3 + assets.Diagnostic( ).references;
+			if ( upWork > work ) {
+				return false;
+			}
+			work -= upWork;
+			runner.crystalCallback = true;
+		}
+		const int length = translated.Length( );
+		const int skipLength = skipTranslated.Length( );
+		const int crystalLength = crystalUp.Length( );
+		if ( length + skipLength + crystalLength > RUNNER_SCRIPT_LIMIT - runners.script.Length( ) ||
+			 ( crystalLength > 0 && runners.script.Write( crystalUp.GetDataPtr( ), crystalLength ) != crystalLength ) ||
+			 runners.script.Write( translated.GetDataPtr( ), length ) != length ||
+			 ( skipLength > 0 && runners.script.Write( skipTranslated.GetDataPtr( ), skipLength ) != skipLength ) ) {
+			return false;
+		}
+		if ( skip.cinematicSkip ) {
+			runners.entries.Append( skip );
+		}
+		if ( counter ) {
+			++relayCount;
+		} else if ( trigger ) {
+			++triggerCount;
+		} else if ( runner.usableCallback ) {
+			++usableCount;
+		} else {
+			runner.count = int( count );
+		}
 		runner.runOnActivator = ( int( flags ) & 1 ) != 0;
+		idStr::Copynz( runner.sourceScript, path.c_str( ), sizeof( runner.sourceScript ) );
 		runners.entries.Append( runner );
+		if ( cinematic3 ) {
+			const int			  boundarySource = 232;
+			const entityString_t *className		 = entities.Find( boundarySource, "classname" );
+			const entityString_t *target		 = entities.Find( boundarySource, "targetname" );
+			const entityString_t *destination	 = entities.Find( boundarySource, "mapname" );
+			mapScriptRunner_t	  boundary		 = { };
+			if ( className == NULL || !entities.Equal( *className, "target_level_change" ) || target == NULL ||
+				 !entities.Equal( *target, "endlevel" ) || destination == NULL ||
+				 !entities.Equal( *destination, "artus_mine" ) ||
+				 !entities.Vector( boundarySource, "origin", boundary.origin, found ) || !found ||
+				 runners.entries.Num( ) >= RUNNER_LIMIT ) {
+				common->Warning( "q3Convert: rejected authored Kejim Base exit 232" );
+				return false;
+			}
+			boundary.sourceEntity	  = boundarySource;
+			boundary.campaignBoundary = true;
+			idStr::Copynz( boundary.targetName, "endlevel", sizeof( boundary.targetName ) );
+			idStr::Copynz( boundary.nextMap, "artus_mine", sizeof( boundary.nextMap ) );
+			runners.entries.Append( boundary );
+			++relayCount;
+		}
+	}
+	if ( firstWalkwayPost ) {
+		if ( CheckFirstWalkwayClosure( entities, runners ) ) {
+			common->Printf( "q3Convert: verified first walkway callbacks and native receivers\n" );
+			common->Printf( "q3Convert: preserved #315 byte 524 broken_pipe_fx as the authored unmatched USE\n" );
+		} else if ( baseExitStem != NULL ) {
+			common->Warning( "q3Convert: incomplete first walkway; refusing to publish linked Kejim Post" );
+			return false;
+		} else {
+			// Standalone diagnostic exports must never present a dead progression trigger.
+			for ( int i = runners.entries.Num( ) - 1; i >= 0; --i ) {
+				const int sourceEntity = runners.entries[ i ].sourceEntity;
+				if ( sourceEntity == 18 || sourceEntity == 316 ) {
+					runners.entries.RemoveIndex( i );
+					--triggerCount;
+				} else if ( FirstWalkwayCallback( sourceEntity ) != NULL ) {
+					runners.entries.RemoveIndex( i );
+					++deferred;
+				}
+			}
+			common->Warning( "q3Convert: standalone Post omits incomplete first walkway activation" );
+		}
+	}
+	int	 crystalPods	 = 0;
+	bool crystalSequence = false;
+	for ( int entry = 0; entry < runners.entries.Num( ); ++entry ) {
+		crystalPods += runners.entries[ entry ].crystalPod ? 1 : 0;
+		crystalSequence |= runners.entries[ entry ].crystalCallback;
+	}
+	if ( ( crystalSequence || crystalPods != 0 ) && ( !crystalSequence || crystalPods != 14 ) ) {
+		common->Warning( "q3Convert: incomplete Base crystal sequence: %d of 14 pods, callback %d", crystalPods,
+						 crystalSequence );
+		return false;
+	}
+	if ( coolantDoorCount != 0 && coolantDoorCount != 2 ) {
+		common->Warning( "q3Convert: Base coolant door exported %d of 2 source halves", coolantDoorCount );
+		return false;
+	}
+	if ( coolantDoorCount == 2 ) {
+		common->Printf( "q3Convert: prepared native JK2 Base coolant door pair\n" );
+	}
+	if ( podDoorCount != 0 && podDoorCount != 2 ) {
+		common->Warning( "q3Convert: Base pod door exported %d of 2 source halves", podDoorCount );
+		return false;
+	}
+	if ( coolantGuardCount != 0 && coolantGuardCount != 4 ) {
+		common->Warning( "q3Convert: Base coolant encounter exported %d of 4 source guards", coolantGuardCount );
+		return false;
+	}
+	if ( cutterGuardCount != 0 && cutterGuardCount != 7 ) {
+		common->Warning( "q3Convert: Base cutter encounter exported %d of 7 source guards", cutterGuardCount );
+		return false;
+	}
+	if ( podGuardCount != 0 && podGuardCount != 4 ) {
+		common->Warning( "q3Convert: Base pod encounter exported %d of 4 unscripted guards", podGuardCount );
+		return false;
+	}
+	if ( turretRunnerCount != 0 && turretRunnerCount != 2 ) {
+		common->Warning( "q3Convert: Base turret encounter exported %d of 2 scripted guards", turretRunnerCount );
+		return false;
+	}
+	if ( fieldRunnerCount != 0 && fieldRunnerCount != 2 ) {
+		common->Warning( "q3Convert: Base field encounter exported %d of 2 source runners", fieldRunnerCount );
+		return false;
+	}
+	if ( crystalGuardCount != 0 && crystalGuardCount != 8 ) {
+		common->Warning( "q3Convert: Base crystal encounter exported %d of 8 source guards", crystalGuardCount );
+		return false;
+	}
+	if ( crystalGuardCount == 8 ) {
+		common->Printf( "q3Convert: prepared 8 native JK2 Base crystal combat spawners\n" );
+	}
+	if ( dangerBlockCount != 0 && dangerBlockCount != 90 ) {
+		common->Warning( "q3Convert: Base danger room exported %d of 90 source movers", dangerBlockCount );
+		return false;
+	}
+	if ( dangerBlockCount != 0 ) {
+		common->Printf( "q3Convert: prepared %d native JK2 danger-room movers\n", dangerBlockCount );
+	}
+	if ( baseExitStem != NULL ) {
+		bool haveExitTrigger = false;
+		for ( int i = 0; i < runners.entries.Num( ); ++i ) {
+			const mapScriptRunner_t &entry = runners.entries[ i ];
+			if ( entry.sourceEntity == 279 && entry.triggerModel == 118 && entry.wait == -1 ) {
+				haveExitTrigger = true;
+				break;
+			}
+		}
+		idStr nextMap;
+		if ( !IsKejimPostExit( entities ) || !haveExitTrigger || runners.entries.Num( ) >= RUNNER_LIMIT ||
+			 !ResolveKejimBaseDestination( assets, baseExitStem, settings.limits, work, nextMap,
+										   runners.playerDefinition ) ) {
+			common->Warning( "q3Convert: rejected the authored Post exit or unverified converted Base destination" );
+			return false;
+		}
+		mapScriptRunner_t transition = { };
+		transition.sourceEntity		 = 278;
+		bool found;
+		if ( !entities.Vector( 278, "origin", transition.origin, found ) || !found ) {
+			return false;
+		}
+		idStr::Copynz( transition.targetName, "to_kejim_base", sizeof( transition.targetName ) );
+		idStr::Copynz( transition.nextMap, nextMap.c_str( ), sizeof( transition.nextMap ) );
+		runners.entries.Append( transition );
+		++relayCount;
+		common->Printf( "q3Convert: bound authored Post exit 278/279 to %s\n", nextMap.c_str( ) );
+	}
+	const char *const baseSpawnPaths[] = { "scripts/kejim_base/ambush_crouch2.ibi",
+										   "scripts/kejim_base/ambush_stand.ibi", "scripts/common/crouchshoot.ibi",
+										   "scripts/kejim_base/ignore_attack.ibi",
+										   "scripts/kejim_base/ambush_crouch.ibi" };
+	const char *const baseSpawnStems[] = { "base_ambush_crouch2", "base_ambush_stand", "base_key2_spawn",
+										   "base_key3_spawn", "base_lab_miner_crouch" };
+	const int		  baseSpawnInstructionCounts[] = { 5, 5, 6, 6, 5 };
+	const int		  baseSpawnCount			   = int( sizeof( baseSpawnPaths ) / sizeof( baseSpawnPaths[ 0 ] ) );
+	bool			  boundBaseSpawn[ sizeof( baseSpawnPaths ) / sizeof( baseSpawnPaths[ 0 ] ) ] = { };
+	for ( int i = 0; i < runners.entries.Num( ); ++i ) {
+		mapScriptRunner_t &entry = runners.entries[ i ];
+		const bool		   labMiner = idStr::Icmp( entry.actorSpawnDef, "jkx_base_lab_miner" ) == 0;
+		if ( !labMiner && entry.actorKind != MAP_ACTOR_BASE_AMBUSH_GUARD &&
+			 entry.actorKind != MAP_ACTOR_BASE_SECURITY_OFFICER ) {
+			continue;
+		}
+		int callbackIndex = 0;
+		while ( callbackIndex < baseSpawnCount &&
+				idStr::Icmp( entry.sourceScript, baseSpawnPaths[ callbackIndex ] ) != 0 ) {
+			++callbackIndex;
+		}
+		if ( callbackIndex == baseSpawnCount ) {
+			if ( labMiner ) {
+				return false;
+			}
+			continue;
+		}
+		if ( ( callbackIndex == 1 || labMiner ) && !haveBaseTripMine ) {
+			common->Warning( "q3Convert: deferred Base actor %d spawn callback '%s' (trip1 mine not exported)",
+							 entry.sourceEntity, entry.sourceScript );
+			if ( labMiner ) {
+				return false;
+			}
+			continue;
+		}
+		const char *role =
+			labMiner ? "lab miner"
+					 : ( entry.actorKind == MAP_ACTOR_BASE_SECURITY_OFFICER ? "security officer" : "ambush guard" );
+		if ( !boundBaseSpawn[ callbackIndex ] ) {
+			assetReference_t	reference;
+			icarusView_t		view;
+			icarusTranslation_t result = { };
+			translated.Clear( false );
+			if ( !assets.Find( entry.sourceScript, reference ) || !assets.Read( reference, bytes, 1024u ) ||
+				 !view.Open( bytes.Ptr( ), bytes.Num( ) ) ||
+				 view.Count( ) != baseSpawnInstructionCounts[ callbackIndex ] ||
+				 !WriteIcarusScript( view, baseSpawnStems[ callbackIndex ], &translated, result ) ) {
+				common->Warning( "q3Convert: deferred Base actor %d spawn callback '%s' (opcode %u at byte %d)",
+								 entry.sourceEntity, entry.sourceScript, result.opcode, result.offset );
+				if ( labMiner ) {
+					return false;
+				}
+				continue;
+			}
+			const uint64_t scriptWork = uint64_t( bytes.Num( ) ) * 3;
+			const int	   length	  = translated.Length( );
+			if ( scriptWork > work || length > RUNNER_SCRIPT_LIMIT - runners.script.Length( ) ||
+				 runners.script.Write( translated.GetDataPtr( ), length ) != length ) {
+				return false;
+			}
+			work -= scriptWork;
+			boundBaseSpawn[ callbackIndex ] = true;
+		}
+		entry.actorSpawnCallback = true;
+		if ( labMiner ) {
+			idStr::snPrintf( entry.actorSpawnFunction, sizeof( entry.actorSpawnFunction ), "jkx_icarus_%s",
+							 baseSpawnStems[ callbackIndex ] );
+		}
+		if ( entry.securityKey == 2 ) {
+			// The authored callback now owns the initial crouch at activation.
+			entry.actorInitialCrouch = false;
+		}
+		common->Printf( "q3Convert: bound Base %s %d spawn callback '%s'\n", role, entry.sourceEntity,
+						entry.sourceScript );
+	}
+	if ( shuttleGuardCount != 0 ) {
+		const char *guardScript		= "scripts/kejim_post/attack_kyle2.ibi";
+		bool		haveAngerRunner = false;
+		for ( int i = 0; i < runners.entries.Num( ); ++i ) {
+			const mapScriptRunner_t &entry = runners.entries[ i ];
+			if ( idStr::Icmp( entry.targetName, "run_anger_shuttle" ) == 0 &&
+				 idStr::Icmp( entry.sourceScript, "scripts/kejim_post/anger_shuttle.ibi" ) == 0 && entry.count == 1 ) {
+				haveAngerRunner = true;
+				break;
+			}
+		}
+		assetReference_t	reference;
+		icarusView_t		view;
+		icarusInstruction_t remove;
+		icarusInstruction_t use;
+		icarusMember_t		removedTarget;
+		icarusMember_t		usedTarget;
+		icarusTranslation_t result;
+		translated.Clear( false );
+		if ( haveAngerRunner && assets.Find( guardScript, reference ) && assets.Read( reference, bytes, 1024u ) &&
+			 view.Open( bytes.Ptr( ), bytes.Num( ) ) && view.Count( ) == 2 &&
+			 view.ReadInstruction( icarusView_t::FIRST_INSTRUCTION, remove ) && remove.opcode == 34 &&
+			 view.ReadMember( remove, 0, removedTarget ) && removedTarget.Text( ) != NULL &&
+			 idStr::Icmp( removedTarget.Text( ), "run_start_level" ) == 0 &&
+			 view.ReadInstruction( remove.nextOffset, use ) && use.opcode == 30 &&
+			 view.ReadMember( use, 0, usedTarget ) && usedTarget.Text( ) != NULL &&
+			 idStr::Icmp( usedTarget.Text( ), "run_anger_shuttle" ) == 0 &&
+			 WriteIcarusScript( view, "shuttle_guard_callback", &translated, result ) ) {
+			const uint64_t scriptWork = uint64_t( bytes.Num( ) ) * 3;
+			const int	   length	  = translated.Length( );
+			if ( scriptWork > work || length > RUNNER_SCRIPT_LIMIT - runners.script.Length( ) ||
+				 runners.script.Write( translated.GetDataPtr( ), length ) != length ) {
+				return false;
+			}
+			work -= scriptWork;
+			for ( int i = 0; i < runners.entries.Num( ); ++i ) {
+				mapScriptRunner_t &entry = runners.entries[ i ];
+				if ( entry.actorKind == MAP_ACTOR_STORMTROOPER ) {
+					idStr::Copynz( entry.sourceScript, guardScript, sizeof( entry.sourceScript ) );
+				}
+			}
+		} else {
+			common->Warning(
+				"q3Convert: shuttle guard anger/death callbacks deferred (incomplete anger_shuttle closure)" );
+		}
 	}
 	common->Printf( "q3Convert: prepared %d native JK2 script runners, %d deferred\n",
-					runners.entries.Num( ) - relayCount, deferred );
+					runners.entries.Num( ) - relayCount - triggerCount - usableCount - navGoalCount - janCount -
+						cinematicActorCount - cockpitSpeakerCount - cinematicAudioCount - shuttleGuardCount -
+						baseAmbushGuardCount - sentryCount - crystalGuardCount - fieldRunnerCount - turretRunnerCount -
+						podGuardCount - coolantGuardCount - cutterGuardCount - baseSecurityCount - fixedBeamCount -
+						mouseSpawnerCount - beamTrainCount - movingBeamCount - coolantSteamCount - hallSteamCount -
+						tubeEffectCount - elevatorGuardCount - shieldPickupCount - bactaPickupCount -
+						floorStationCount - securityCount,
+					deferred );
 	common->Printf( "q3Convert: prepared %d native JK2 point relays, %d deferred\n", relayCount, deferredRelays );
+	common->Printf( "q3Convert: prepared %d native JK2 brush triggers\n", triggerCount );
+	common->Printf( "q3Convert: prepared %d native JK2 navigation goals\n", navGoalCount );
+	common->Printf( "q3Convert: prepared %d native Jan actors\n", janCount );
+	common->Printf( "q3Convert: prepared %d native JK2 cockpit actors\n", cinematicActorCount );
+	common->Printf( "q3Convert: prepared %d native JK2 shuttle guards\n", shuttleGuardCount );
+	common->Printf( "q3Convert: prepared %d native JK2 Base ambush guards\n", baseAmbushGuardCount );
+	common->Printf( "q3Convert: prepared %d native JK2 Base security entities\n", baseSecurityCount );
+	common->Printf( "q3Convert: prepared %d native JK2 cockpit speakers\n", cockpitSpeakerCount );
+	common->Printf( "q3Convert: prepared %d native JK2 Kejim audio targets\n", cinematicAudioCount );
+	common->Printf( "q3Convert: prepared %d native JK2 Base mouse spawners\n", mouseSpawnerCount );
+	common->Printf( "q3Convert: prepared %d native JK2 moving beam trains\n", beamTrainCount );
+	common->Printf( "q3Convert: prepared %d native JK2 moving beams\n", movingBeamCount );
+	common->Printf( "q3Convert: prepared %d native JK2 fixed beams\n", fixedBeamCount );
+	common->Printf( "q3Convert: prepared %d native JK2 bacta pickups\n", bactaPickupCount );
+	common->Printf( "q3Convert: prepared %d native JK2 floor stations\n", floorStationCount );
+	common->Printf( "q3Convert: prepared %d native JK2 security cameras\n", securityCount );
+	common->Printf( "q3Convert: prepared %d native JK2 shield pickups\n", shieldPickupCount );
+	common->Printf( "q3Convert: prepared %d native JK2 Base elevator guards\n", elevatorGuardCount );
+	common->Printf( "q3Convert: prepared %d native JK2 Base tube effects\n", tubeEffectCount );
+	common->Printf( "q3Convert: prepared %d native JK2 coolant steam emitters\n", coolantSteamCount );
+	common->Printf( "q3Convert: prepared %d native JK2 hall steam emitters\n", hallSteamCount );
+	common->Printf( "q3Convert: prepared %d native JK2 toggled brush entities\n", usableCount );
 	return true;
 }
 
@@ -1051,7 +6125,8 @@ static bool ExportMap( const bspView_t &bsp, const unsigned char *sourceBytes, i
 					   const lightRaySettings_t *spotTrim = NULL, const mapSurfaceLight_t *surfaceLights = NULL,
 					   int surfaceLightCount = 0, bool groupPoints = false, campaignRunners_t *campaign = NULL,
 					   const procAreaView_t *projectorAreas = NULL, uint32_t projectorMapCRC = 0,
-					   bool inlineWorld = false, const worldTriangleTrace_t *worldTriangles = NULL, bool bakeOnlyPoints = false ) {
+					   bool inlineWorld = false, bool bakeOnlyPoints = false,
+					   const worldTriangleTrace_t *worldTriangles = NULL ) {
 	entitySettings_t entitySettings;
 	entitySettings.limits.maximumReferences = remainingWork;
 	if ( extraHeld >= entitySettings.limits.memoryLimit ) {
@@ -1070,7 +6145,7 @@ static bool ExportMap( const bspView_t &bsp, const unsigned char *sourceBytes, i
 	idList<mapStart_t> starts;
 	settings.geometry.limits.memoryLimit -= size_t( extraHeld );
 	settings.geometry.limits.maximumReferences = remainingWork;
-	if ( !PrepareStarts( bsp, modelIndex, entities, starts, settings.geometry ) ) {
+	if ( !PrepareStarts( bsp, modelIndex, entities, starts, settings.geometry, campaign != NULL ) ) {
 		return false;
 	}
 	retainedLightSet_t lights;
@@ -1105,6 +6180,7 @@ static bool ExportMap( const bspView_t &bsp, const unsigned char *sourceBytes, i
 		settings.projectorAreas = projectorAreas;
 		settings.worldTriangles = worldTriangles;
 		settings.inlineWorld	= inlineWorld;
+		settings.bakeOnlyPoints = bakeOnlyPoints;
 	}
 	settings.entities	= &entities;
 	settings.surfaceSource = &bsp;
@@ -1114,7 +6190,6 @@ static bool ExportMap( const bspView_t &bsp, const unsigned char *sourceBytes, i
 	settings.fogCount	   = fogCount;
 	settings.surfaceLights	   = surfaceLights;
 	settings.surfaceLightCount = surfaceLightCount;
-	settings.bakeOnlyPoints = bakeOnlyPoints;
 	settings.groupPoints	   = groupPoints;
 	settings.suns			 = suns;
 	settings.sunCount		 = sunCount;
@@ -1137,7 +6212,15 @@ static bool ExportMap( const bspView_t &bsp, const unsigned char *sourceBytes, i
 	outputs[ 3 ] = idStr( "models/" ) + base + ".lwo";
 	outputs[ 4 ] = idStr( "maps/" ) + base + ".script";
 	if ( campaign != NULL ) {
+		if ( campaign->playerDefinition != NULL &&
+			 strcmp( sourceHash, "fc08f6e381a374b6df84a6613392b93b5c944dafb75accce9b0d09fd5a023ee6" ) != 0 &&
+			 strcmp( sourceHash, "7758dd300182c96fc99bba3aa65ef2fba48daacf77d10a66af3c98429725fa48" ) != 0 ) {
+			common->Warning( "q3Convert: JK2 player selection requires a pinned retail Kejim BSP" );
+			return false;
+		}
+		settings.jk2PlayerDefinition = campaign->playerDefinition;
 		settings.jk2Campaign	   = true;
+		settings.campaignModelStem = stem;
 		settings.scriptRunners	   = campaign->entries.Ptr( );
 		settings.scriptRunnerCount = campaign->entries.Num( );
 	}
@@ -1260,8 +6343,9 @@ static bool ExportMap( const bspView_t &bsp, const unsigned char *sourceBytes, i
 		return false;
 	}
 	if ( pointTrim != NULL ) {
-		common->Printf( "q3Convert: trimmed %d point lights with %llu world-brush rays\n", mapReport.trimmedPointLights,
-						static_cast<unsigned long long>( mapReport.pointRays ) );
+		common->Printf( "q3Convert: trimmed %d point lights with %llu %s rays\n", mapReport.trimmedPointLights,
+						static_cast<unsigned long long>( mapReport.pointRays ),
+						worldTriangles != NULL ? "combined brush/triangle" : "world-brush" );
 	}
 	if ( groupPoints ) {
 		common->Printf( "q3Convert: assigned %d overlapping authored lights to the subgroup\n",
@@ -1274,6 +6358,10 @@ static bool ExportMap( const bspView_t &bsp, const unsigned char *sourceBytes, i
 	}
 	if ( projectorAreas != NULL ) {
 		common->Printf( "q3Convert: native areas trimmed %d spotlight volumes\n", mapReport.areaTrimmedSpotlights );
+	}
+	if ( bakeOnlyPoints ) {
+		common->Printf( "q3Convert: tagged %d static point lights for grid capture only\n",
+						mapReport.bakeOnlyPointLights );
 	}
 	if ( mapReport.structuralBrushes > 0 ) {
 		common->Printf( "q3Convert: reconstructed %d structural brushes from source BSP leaves\n",
@@ -1693,68 +6781,8 @@ static bool ExportSurfaceRamps( const char *stem, const mapSurfaceLight_t &light
 	return true;
 }
 
-static bool ClassifyTriangleOccluder( const bspShader_t &shader, const shaderLibrary_t &library,
-									  materialSettings_t settings, uint64_t &work, bool &opaque ) {
-	opaque = false;
-	if ( ( shader.surfaceFlags & ( raven::SURF_SKY | raven::SURF_NODRAW ) ) != 0 ||
-		 ( shader.contents & ( raven::CONTENTS_FOG | raven::CONTENTS_SLIME | raven::CONTENTS_TRANSLUCENT ) ) != 0 ) {
-		return true;
-	}
-	const libraryDefinition_t *definition = library.Definition( library.Find( shader.name ) );
-	const libraryFile_t		  *file		  = definition != NULL ? library.File( definition->file ) : NULL;
-	if ( file != NULL && file->view.FindDirective( definition->shader, -1, "polygonOffset" ) >= 0 ) {
-		return true;
-	}
-	settings.limits.maximumReferences = work;
-	materialPlan_t		 plan;
-	materialDiagnostic_t diagnostic;
-	const bool planned = file != NULL ? PlanMaterial( file->view, definition->shader, settings, plan, diagnostic )
-									  : PlanImplicitMaterial( shader.name, settings, plan, diagnostic );
-	if ( !planned || diagnostic.references > work ) {
-		return false;
-	}
-	work -= diagnostic.references;
-	for ( int i = 0; i < plan.stages.Num( ); ++i ) {
-		if ( plan.stages[ i ].alphaTest != MATERIAL_ALPHA_NONE ) {
-			return true;
-		}
-	}
-	opaque = !plan.translucent && !plan.noShadows && !plan.nonSolid && !plan.sourceWater && !plan.sourceForcefield &&
-			 !plan.sourceSprite && !plan.sourceWaveDeform && !plan.sourceSky && !plan.sourceFog;
-	return true;
-}
-
-// Dense ray grids can cast over a million rays on a retail map. Charge BSP and
-// triangle traversal to a separate bounded work limit, with the same memory cap.
-static const uint64_t DENSE_LIGHT_TRACE_REFERENCE_LIMIT = 1024ull * 1024ull * 1024ull;
-
-static bool UsesDenseLightRays( const lightRaySettings_t *settings ) {
-	return settings != NULL && PointTrimSegments( *settings ) > 4;
-}
-
-static void HashSourceBytes( const idList<unsigned char> &bytes, char hash[ 65 ] ) {
-	unsigned char digest[ 32 ];
-	idCrypto::SHA256( bytes.Ptr( ), size_t( bytes.Num( ) ), digest );
-	const char *hex = "0123456789abcdef";
-	for ( int i = 0; i < 32; ++i ) {
-		hash[ i * 2 ]	  = hex[ digest[ i ] >> 4 ];
-		hash[ i * 2 + 1 ] = hex[ digest[ i ] & 15 ];
-	}
-	hash[ 64 ] = '\0';
-}
-
-static bool GridPathExists( const idStr &path ) {
-	idFileLocal file( fileSystem->OpenFileRead( path.c_str( ), false ) );
-	return static_cast<idFile *>( file ) != NULL;
-}
-
 static bool RefreshFileSlotAvailable( const idStr &path ) {
 	return fileSystem->ReadFile( path, NULL ) < 0 && fileSystem->ReadFile( path + ".pending", NULL ) < 0;
-}
-
-static bool RefreshCompanionSlotsAvailable( const idStr &outputBase ) {
-	return RefreshFileSlotAvailable( outputBase + ".script" ) &&
-		   RefreshFileSlotAvailable( outputBase + ".entities.json" );
 }
 
 static bool CopyRefreshFile( const idStr &inputPath, const idStr &output, int sizeLimit, bool required,
@@ -1789,6 +6817,11 @@ static bool CopyRefreshFile( const idStr &inputPath, const idStr &output, int si
 	}
 	owned.Append( output );
 	return true;
+}
+
+static bool RefreshCompanionSlotsAvailable( const idStr &outputBase ) {
+	return RefreshFileSlotAvailable( outputBase + ".script" ) &&
+		   RefreshFileSlotAvailable( outputBase + ".entities.json" );
 }
 
 static bool CopyRefreshCompanions( const idStr &inputBase, const idStr &outputBase, idList<idStr> &owned ) {
@@ -1863,12 +6896,220 @@ static bool PublishSurfaceRefresh( const char *stem, const idStr &inputBase, con
 	return false;
 }
 
+static bool CollectNativeStaticOccluders( const idMapFile &map, const bspSettings_t &limits, uint64_t &work,
+										  idList<staticOccluderTriangle_t> &triangles, uint64_t &modelBytes ) {
+	if ( gameEdit == NULL || renderModelManager == NULL || sessLocal.IsMapSpawned( ) ) {
+		return false;
+	}
+
+	struct loadedOccluder_t {
+		const char	  *path;
+		idRenderModel *model;
+	};
+
+	idList<loadedOccluder_t> loaded;
+	for ( int i = 1; i < map.GetNumEntities( ); ++i ) {
+		if ( work == 0 || ( limits.cancelled != NULL && limits.cancelled( limits.context ) ) ) {
+			return false;
+		}
+		--work;
+		const idMapEntity *entity = map.GetEntity( i );
+		const idDict	  &args	  = entity->epairs;
+		const char		  *name	  = args.GetString( "name" );
+		const char		  *path	  = args.GetString( "model" );
+		if ( entity->GetNumPrimitives( ) != 0 || idStr::Icmp( args.GetString( "classname" ), "func_static" ) != 0 ||
+			 idStr::Icmp( name, "q3_source_world" ) == 0 || idStr::Icmp( name, path ) == 0 ||
+			 !idStr::CheckExtension( path, ".lwo" ) || idStr::Cmpn( path, "models/q3convert/", 17 ) != 0 ||
+			 args.GetBool( "inline" ) || args.GetBool( "hide" ) || args.GetBool( "start_off" ) ||
+			 args.GetBool( "noshadows" ) || args.GetBool( "solid", "1" ) == false || args.FindKey( "bind" ) != NULL ||
+			 args.FindKey( "skin" ) != NULL || args.FindKey( "shader" ) != NULL ||
+			 args.FindKey( "script_init" ) != NULL || args.MatchPrefix( "target" ) != NULL ||
+			 args.GetString( "jkx_source_targetname" )[ 0 ] != '\0' ||
+			 args.GetString( "jkx_source_script_targetname" )[ 0 ] != '\0' ) {
+			continue;
+		}
+		idRenderModel *model = NULL;
+		for ( int j = 0; j < loaded.Num( ); ++j ) {
+			if ( work == 0 ) {
+				return false;
+			}
+			--work;
+			if ( idStr::Cmp( path, loaded[ j ].path ) == 0 ) {
+				model = loaded[ j ].model;
+				break;
+			}
+		}
+		if ( model == NULL ) {
+			const uint64_t triangleBytes = uint64_t( triangles.NumAllocated( ) ) * sizeof( staticOccluderTriangle_t );
+			const int	   size			 = fileSystem->ReadFile( path, NULL );
+			if ( size <= 0 || size > 16 * 1024 * 1024 ||
+				 uint64_t( size ) + modelBytes + triangleBytes > limits.memoryLimit ) {
+				return false;
+			}
+			model = renderModelManager->CheckModel( path );
+			if ( model == NULL || model->IsDefaultModel( ) || model->IsDynamicModel( ) != DM_STATIC ) {
+				return false;
+			}
+			const int previousCapacity = loaded.NumAllocated( );
+			if ( loaded.Num( ) == previousCapacity ) {
+				const int capacity = Max( 16, previousCapacity * 2 );
+				if ( modelBytes + triangleBytes + uint64_t( model->Memory( ) ) +
+						 uint64_t( capacity ) * sizeof( loadedOccluder_t ) >
+					 limits.memoryLimit ) {
+					return false;
+				}
+				loaded.Resize( capacity );
+				modelBytes += uint64_t( capacity - previousCapacity ) * sizeof( loadedOccluder_t );
+			}
+			modelBytes += uint64_t( model->Memory( ) );
+			if ( modelBytes + triangleBytes > limits.memoryLimit ) {
+				return false;
+			}
+			loaded.Append( { path, model } );
+		}
+		renderEntity_t placement = { };
+		gameEdit->ParseSpawnArgsToRenderEntity( &args, &placement );
+		for ( int j = 0; j < model->NumSurfaces( ); ++j ) {
+			const modelSurface_t *surface = model->Surface( j );
+			if ( surface == NULL || surface->shader == NULL || surface->geometry == NULL ||
+				 surface->shader->TestMaterialFlag( MF_DEFAULTED ) || !surface->shader->IsDrawn( ) ||
+				 surface->shader->Coverage( ) != MC_OPAQUE || surface->shader->Deform( ) != DFRM_NONE ||
+				 !surface->shader->SurfaceCastsShadow( ) ) {
+				continue;
+			}
+			const srfTriangles_t &mesh = *surface->geometry;
+			if ( mesh.numIndexes < 0 || mesh.numIndexes % 3 != 0 || mesh.indexes == NULL || mesh.verts == NULL ||
+				 uint64_t( mesh.numIndexes ) > work ) {
+				return false;
+			}
+			work -= mesh.numIndexes;
+			for ( int base = 0; base < mesh.numIndexes; base += 3 ) {
+				if ( limits.cancelled != NULL && limits.cancelled( limits.context ) ) {
+					return false;
+				}
+				if ( triangles.Num( ) >= 1000000 ) {
+					return false;
+				}
+				if ( triangles.Num( ) == triangles.NumAllocated( ) ) {
+					const int capacity = Min( 1000000, Max( 256, triangles.Num( ) * 2 ) );
+					if ( modelBytes +
+							 uint64_t( capacity + triangles.NumAllocated( ) ) * sizeof( staticOccluderTriangle_t ) >
+						 limits.memoryLimit ) {
+						return false;
+					}
+					triangles.Resize( capacity );
+				}
+				staticOccluderTriangle_t triangle;
+				for ( int corner = 0; corner < 3; ++corner ) {
+					const int vertex = mesh.indexes[ base + corner ];
+					if ( vertex < 0 || vertex >= mesh.numVerts ) {
+						return false;
+					}
+					const idVec3 world = mesh.verts[ vertex ].xyz * placement.axis + placement.origin;
+					memcpy( triangle.points[ corner ], world.ToFloatPtr( ), sizeof( triangle.points[ corner ] ) );
+				}
+				triangles.Append( triangle );
+			}
+		}
+	}
+	return true;
+}
+
+static bool IsInlineSurfaceEmitter( const mapScriptRunner_t &runner ) {
+	// Only the campaign branch which exports q3_mover_<source> from an
+	// inline BSP model provides the native bind and source-local geometry.
+	return runner.sourceEntity > 0 && runner.usableModel > 0 && runner.scriptedMover && !runner.slidingDoor &&
+		   runner.scriptedModel[ 0 ] == '\0' && runner.alternateModel[ 0 ] == '\0';
+}
+
+static bool HasPlayerBryarSceneBundle( );
+
+static bool HasPlayerE11SceneBundle( ) {
+	static const char *const required[] = { "def/jkx_e11_player.def", "def/jkx_e11_view.def", "def/jkx_e11_effects.def",
+											"models/q3convert/jkx_e11_pickup.lwo" };
+	for ( const char *path : required ) {
+		if ( fileSystem->ReadFile( path, NULL ) <= 0 ) {
+			common->Warning( "q3Convert: run jk2-player-e11 before enabling E-11 acquisition; missing '%s'", path );
+			return false;
+		}
+	}
+	return true;
+}
+
+// Dense ray grids can cast over a million rays on a retail map. Charge BSP and
+// triangle traversal to a separate bounded work limit, with the same memory cap.
+static const uint64_t DENSE_LIGHT_TRACE_REFERENCE_LIMIT = 1024ull * 1024ull * 1024ull;
+
+static bool UsesDenseLightRays( const lightRaySettings_t *settings ) {
+	return settings != NULL && PointTrimSegments( *settings ) > 4;
+}
+
+struct placedMd3Export_t {
+	const mapScriptRunner_t &runner;
+	assetSet_t				&assets;
+	uint64_t				 held;
+	uint64_t				&work;
+	uint64_t				&output;
+};
+
+static bool ExportStaticMd3( const char *base, const char *member, const char *stem, idList<idStr> *published = NULL,
+							 const char *entityModeShader = NULL, const placedMd3Export_t *placed = NULL );
+
+static bool ExportPlacedModels( const char *base, const char *scene, assetSet_t &assets, campaignRunners_t &campaign,
+								uint64_t externalMemory, uint64_t &work, uint64_t &output, idList<idStr> &owned ) {
+	for ( int i = 0; i < campaign.entries.Num( ); ++i ) {
+		mapScriptRunner_t &runner = campaign.entries[ i ];
+		if ( runner.placedSource[ 0 ] == '\0' ) {
+			continue;
+		}
+		for ( int j = 0; j < i; ++j ) {
+			if ( work == 0 ) {
+				return false;
+			}
+			--work;
+			const mapScriptRunner_t &previous = campaign.entries[ j ];
+			if ( previous.placedModel[ 0 ] != '\0' && strcmp( runner.placedSource, previous.placedSource ) == 0 &&
+				 memcmp( runner.placedScale, previous.placedScale, sizeof( runner.placedScale ) ) == 0 &&
+				 memcmp( runner.placedAngles, previous.placedAngles, sizeof( runner.placedAngles ) ) == 0 ) {
+				idStr::Copynz( runner.placedModel, previous.placedModel, sizeof( runner.placedModel ) );
+				break;
+			}
+		}
+		if ( runner.placedModel[ 0 ] != '\0' ) {
+			continue;
+		}
+		const idStr				stem   = idStr( scene ) + va( "_prop_%d", runner.sourceEntity );
+		const idStr				native = idStr( "models/q3convert/" ) + stem + ".lwo";
+		const placedMd3Export_t placed = { runner, assets, externalMemory + PathMemory( owned ), work, output };
+		if ( size_t( native.Length( ) ) >= sizeof( runner.placedModel ) ||
+			 !ExportStaticMd3( base, runner.placedSource, stem, &owned, NULL, &placed ) ) {
+			common->Warning( "q3Convert: cannot export placed model source entity %d", runner.sourceEntity );
+			return false;
+		}
+		idStr::Copynz( runner.placedModel, native, sizeof( runner.placedModel ) );
+	}
+	return true;
+}
+
 static void ExportLitScene( const bspView_t &bsp, const unsigned char *bytes, int modelIndex, const char *stem,
 							const char *retailBase, const lightRaySettings_t *pointTrim,
 							const lightRaySettings_t *spotTrim, bool emitSurfaces, bool groupPoints, bool emitRunners,
-							const char *projectorProc, uint32_t projectorMapCRC, bool inlineWorld,
-							bool trimWorldTriangles, bool bakeOnlyPoints, const idList<char> *refreshMap = NULL,
-							const idStr *refreshInput = NULL ) {
+							const char *projectorProc, uint32_t projectorMapCRC, bool inlineWorld, bool bakeOnlyPoints,
+							const char *baseExitStem, bool trimWorldTriangles, const idList<char> *refreshMap = NULL,
+							bool allowKejimRamp = false, const char *refreshInputBase = NULL,
+							const idMapFile *staticOccluderMap = NULL, uint64_t staticMapBytes = 0,
+							const mapScriptRunner_t *refreshRamp = NULL, const char *playerDefinition = NULL ) {
+	if ( playerDefinition != NULL ) {
+		const bool bryarOnly = idStr::Cmp( playerDefinition, "jkx_player_bryar" ) == 0;
+		if ( !HasPlayerBryarSceneBundle( ) || ( !bryarOnly && !HasPlayerE11SceneBundle( ) ) ) {
+			return;
+		}
+		if ( idStr::Cmp( playerDefinition, "jkx_player_kyle" ) == 0 &&
+			 fileSystem->ReadFile( "def/jkx_kyle_presentation.def", NULL ) <= 0 ) {
+			common->Warning( "q3Convert: run jk2-kyle-presentation before selecting Kyle" );
+			return;
+		}
+	}
 	bspModel_t model;
 	if ( !bsp.ReadModel( modelIndex, model ) ) {
 		return;
@@ -1878,13 +7119,14 @@ static void ExportLitScene( const bspView_t &bsp, const unsigned char *bytes, in
 		uint64_t( shaderCount + 16 ) * ( sizeof( idStr ) * 2 + sizeof( const char * ) + sizeof( int ) * 2 +
 										 ( trimWorldTriangles ? sizeof( bool ) : 0 ) );
 	const uint64_t fogBudget = uint64_t( 1024 + 16 ) * sizeof( mapFog_t );
-	const uint64_t baseHeld	 = uint64_t( bsp.FileBytes( ) ) + tableBudget + fogBudget +
-							   uint64_t( MAX_SCENE_SUNS + MAX_SCENE_SKY_FILLS + 16 ) * sizeof( sunLight_t ) + 262144 +
-							   ( emitSurfaces ? uint64_t( shaderCount + 16 ) * sizeof( surfaceEmission_t ) * 2 +
-													uint64_t( MAX_SURFACE_LIGHTS + 16 ) * sizeof( mapSurfaceLight_t )
-											  : 0 ) +
-							   ( emitRunners ? RUNNER_SCRATCH_BYTES : 0 ) +
-							   ( refreshMap != NULL ? uint64_t( refreshMap->NumAllocated( ) ) : 0 );
+	const uint64_t baseHeld =
+		uint64_t( bsp.FileBytes( ) ) + tableBudget + fogBudget + staticMapBytes +
+		uint64_t( MAX_SCENE_SUNS + MAX_SCENE_SKY_FILLS + 16 ) * sizeof( sunLight_t ) + 262144 +
+		( emitSurfaces ? uint64_t( shaderCount + 16 ) * sizeof( surfaceEmission_t ) * ( refreshMap == NULL ? 2 : 1 ) +
+							 uint64_t( MAX_SURFACE_LIGHTS + 16 ) * sizeof( mapSurfaceLight_t )
+					   : 0 ) +
+		( emitRunners ? RUNNER_SCRATCH_BYTES : 0 ) +
+		( refreshMap != NULL ? uint64_t( refreshMap->NumAllocated( ) ) : 0 );
 	bspSettings_t  limits;
 	if ( UsesDenseLightRays( pointTrim ) || UsesDenseLightRays( spotTrim ) ) {
 		limits.maximumReferences = DENSE_LIGHT_TRACE_REFERENCE_LIMIT;
@@ -1896,12 +7138,20 @@ static void ExportLitScene( const bspView_t &bsp, const unsigned char *bytes, in
 	limits.memoryLimit -= size_t( baseHeld );
 	procAreaView_t projectorAreas;
 	if ( projectorProc != NULL ) {
-		idFileLocal			 file( fileSystem->OpenExplicitFileRead( projectorProc ) );
+		idFileLocal			 file( refreshMap != NULL ? fileSystem->OpenFileRead( projectorProc, false )
+													  : fileSystem->OpenExplicitFileRead( projectorProc ) );
 		procAreaDiagnostic_t diagnostic;
+		idList<procAreaBounds_t> compiledBounds;
 		if ( static_cast<idFile *>( file ) == NULL ||
-			 !ReadProcAreas( *file, projectorMapCRC, limits, projectorAreas, diagnostic ) ) {
+			 !ReadProcAreas( *file, projectorMapCRC, limits, projectorAreas, diagnostic,
+							 inlineWorld ? &compiledBounds : NULL ) ) {
 			common->Warning( "q3Convert: cannot use native PROC '%s' (error %d)", projectorProc,
 							 int( diagnostic.error ) );
+			return;
+		}
+		if ( inlineWorld && !HasCompiledAreaGeometry( compiledBounds ) ) {
+			common->Warning( "q3Convert: inline world requires compiled area geometry in '%s'; recompile the map",
+							 projectorProc );
 			return;
 		}
 		limits.memoryLimit -= size_t( projectorAreas.StorageBytes( ) );
@@ -1917,12 +7167,8 @@ static void ExportLitScene( const bspView_t &bsp, const unsigned char *bytes, in
 	uint64_t			 remainingOutput = 512u * 1024u * 1024u;
 	uint64_t			 remainingImageWork = 512u * 1024u * 1024u;
 	idList<idStr>		 names;
-	idList<bool>				opaqueOccluders;
-	worldTriangleTrace_t		worldTriangles;
-	const worldTriangleTrace_t *trace = NULL;
-	if ( trimWorldTriangles ) {
-		opaqueOccluders.SetNum( shaderCount );
-	}
+	idList<bool>			  opaqueOccluders;
+	worldTriangleTrace_t	  worldTriangles;
 	idList<idStr>		 implicitKeys;
 	idList<const char *> bindings;
 	idList<idStr>		 owned;
@@ -1932,7 +7178,7 @@ static void ExportLitScene( const bspView_t &bsp, const unsigned char *bytes, in
 	idList<sunLight_t>	 suns;
 	idList<surfaceEmission_t> emissions;
 	idList<surfaceEmission_t> skyEmissions;
-	bool hasSkyEmission = false;
+	bool					  hasSkyEmission = false;
 	idList<mapSurfaceLight_t> surfaceLights;
 	campaignRunners_t		  campaign;
 	if ( emitSurfaces ) {
@@ -1942,15 +7188,18 @@ static void ExportLitScene( const bspView_t &bsp, const unsigned char *bytes, in
 		}
 	}
 	names.SetNum( shaderCount );
+	if ( trimWorldTriangles ) {
+		opaqueOccluders.SetNum( shaderCount );
+	}
 	implicitKeys.SetNum( shaderCount );
 	bindings.SetNum( shaderCount );
 	used.SetNum( shaderCount );
 	surfaceKeys.SetNum( shaderCount );
 	for ( int i = 0; i < shaderCount; ++i ) {
-		used[ i ]	  = 0;
 		if ( trimWorldTriangles ) {
 			opaqueOccluders[ i ] = false;
 		}
+		used[ i ]	  = 0;
 		bindings[ i ] = NULL;
 		bspShader_t shader;
 		bsp.ReadShader( i, shader );
@@ -1977,6 +7226,20 @@ static void ExportLitScene( const bspView_t &bsp, const unsigned char *bytes, in
 			used[ surface.shader ] = ( shader.contents & raven::CONTENTS_FOG ) != 0 ? 2 : 1;
 		}
 	}
+	if ( refreshRamp != NULL ) {
+		const int rampSurfaces[] = { 13414, 13420 };
+		for ( int i = 0; i < 2; ++i ) {
+			bspSurface_t surface;
+			bspShader_t	 shader;
+			if ( !bsp.ReadSurface( rampSurfaces[ i ], surface ) || !bsp.ReadShader( surface.shader, shader ) ||
+				 strcmp( shader.name, "textures/impdetention/light_white" ) != 0 ||
+				 ( shader.surfaceFlags & raven::SURF_NODRAW ) != 0 || ( shader.contents & raven::CONTENTS_FOG ) != 0 ) {
+				common->Warning( "q3Convert: unverified Kejim exit ramp surface material" );
+				return;
+			}
+			used[ surface.shader ] = 1;
+		}
+	}
 	bool	 success	 = true;
 	int		 generated	 = 0;
 	uint64_t nameStorage = 0;
@@ -1987,12 +7250,37 @@ static void ExportLitScene( const bspView_t &bsp, const unsigned char *bytes, in
 			return;
 		}
 		if ( emitRunners ) {
+			campaign.playerDefinition = playerDefinition;
 			if ( assets.MemoryBytes( ) >= limits.memoryLimit ||
 				 !PrepareCampaignRunners( bsp, assets,
 										  limits.memoryLimit - assets.MemoryBytes( ) + uint64_t( bsp.FileBytes( ) ),
-										  remainingWork, campaign ) ) {
+										  remainingWork, stem, baseExitStem, campaign ) ) {
 				common->Warning( "q3Convert: JK2 script runner preparation exceeded its input or resource limits" );
 				return;
+			}
+			for ( int i = 0; i < campaign.entries.Num( ); ++i ) {
+				const int usableModel = campaign.entries[ i ].usableModel;
+				if ( usableModel == 0 ) {
+					continue;
+				}
+				bspModel_t usable;
+				if ( !bsp.ReadModel( usableModel, usable ) || uint64_t( usable.surfaceCount ) > remainingWork ) {
+					common->Warning( "q3Convert: usable model material inventory exceeded its limits" );
+					return;
+				}
+				remainingWork -= uint64_t( usable.surfaceCount );
+				for ( int surfaceIndex = 0; surfaceIndex < usable.surfaceCount; ++surfaceIndex ) {
+					bspSurface_t surface;
+					bspShader_t	 shader;
+					if ( !bsp.ReadSurface( usable.firstSurface + surfaceIndex, surface ) ||
+						 !bsp.ReadShader( surface.shader, shader ) ) {
+						return;
+					}
+					if ( surface.type != 4 && ( shader.surfaceFlags & raven::SURF_NODRAW ) == 0 &&
+						 ( surface.type == 2 || surface.indexCount > 0 ) ) {
+						used[ surface.shader ] = ( shader.contents & raven::CONTENTS_FOG ) != 0 ? 2 : 1;
+					}
+				}
 			}
 		}
 		librarySettings_t librarySettings;
@@ -2036,12 +7324,6 @@ static void ExportLitScene( const bspView_t &bsp, const unsigned char *bytes, in
 			}
 			bspShader_t shader;
 			bsp.ReadShader( i, shader );
-			if ( trimWorldTriangles && used[ i ] == 1 &&
-				 !ClassifyTriangleOccluder( shader, library, fogSettings, remainingWork, opaqueOccluders[ i ] ) ) {
-				common->Warning( "q3Convert: cannot classify triangle occluder '%s'", shader.name );
-				success = false;
-				break;
-			}
 			if ( used[ i ] == 2 ) {
 				if ( refreshMap != NULL ) {
 					continue;
@@ -2065,7 +7347,8 @@ static void ExportLitScene( const bspView_t &bsp, const unsigned char *bytes, in
 			const int				   selected	  = library.Find( shader.name );
 			const libraryDefinition_t *definition = library.Definition( selected );
 			const libraryFile_t		  *file		  = definition != NULL ? library.File( definition->file ) : NULL;
-			if ( refreshMap == NULL && modelIndex == 0 && file != NULL && ( shader.surfaceFlags & raven::SURF_SKY ) != 0 &&
+			if ( refreshMap == NULL && modelIndex == 0 && file != NULL &&
+				 ( shader.surfaceFlags & raven::SURF_SKY ) != 0 &&
 				 !CollectSunLights( file->view, definition->shader, model, shader.name, remainingWork, suns ) ) {
 				success = false;
 				break;
@@ -2090,6 +7373,11 @@ static void ExportLitScene( const bspView_t &bsp, const unsigned char *bytes, in
 				}
 			}
 			if ( refreshMap != NULL ) {
+				if ( trimWorldTriangles &&
+					 !ClassifyTriangleOccluder( shader, library, fogSettings, remainingWork, opaqueOccluders[ i ] ) ) {
+					success = false;
+					break;
+				}
 				continue;
 			}
 			if ( definition == NULL ) {
@@ -2109,6 +7397,9 @@ static void ExportLitScene( const bspView_t &bsp, const unsigned char *bytes, in
 					--remainingWork;
 					if ( implicitKeys[ j ] == implicitKeys[ i ] && surfaceKeys[ j ] == surfaceKeys[ i ] ) {
 						names[ i ] = names[ j ];
+						if ( trimWorldTriangles ) {
+							opaqueOccluders[ i ] = opaqueOccluders[ j ];
+						}
 						nameStorage += uint64_t( names[ i ].Allocated( ) );
 						break;
 					}
@@ -2124,6 +7415,9 @@ static void ExportLitScene( const bspView_t &bsp, const unsigned char *bytes, in
 			if ( definition != NULL && exported[ selected ] >= 0 &&
 				 surfaceKeys[ exported[ selected ] ] == surfaceKeys[ i ] ) {
 				names[ i ] = names[ exported[ selected ] ];
+				if ( trimWorldTriangles ) {
+					opaqueOccluders[ i ] = opaqueOccluders[ exported[ selected ] ];
+				}
 				nameStorage += uint64_t( names[ i ].Allocated( ) );
 				continue;
 			}
@@ -2135,7 +7429,8 @@ static void ExportLitScene( const bspView_t &bsp, const unsigned char *bytes, in
 			success							  = ExportMaterial(
 				assets, file != NULL ? file->view : implicitSource, file != NULL ? file->bytes : implicitBytes,
 				definition != NULL ? definition->shader : -1, other, materialStem, names[ i ], owned, remainingWork,
-				remainingOutput, remainingImageWork, definition == NULL ? shader.name : NULL, &shader );
+				remainingOutput, remainingImageWork, definition == NULL ? shader.name : NULL, &shader, false,
+				trimWorldTriangles ? &opaqueOccluders[ i ] : NULL );
 			if ( success ) {
 				nameStorage += uint64_t( names[ i ].Allocated( ) );
 				if ( selected >= 0 ) {
@@ -2144,6 +7439,31 @@ static void ExportLitScene( const bspView_t &bsp, const unsigned char *bytes, in
 				++generated;
 				common->Printf( "q3Convert: scene shader %d '%s' -> %s\n", i, shader.name, names[ i ].c_str( ) );
 			}
+		}
+		for ( int i = 0; i < campaign.sounds.Num( ) && success; ++i ) {
+			const icarusSoundEntry_t &sound = campaign.sounds[ i ];
+			const uint64_t			  held	= assets.MemoryBytes( ) + library.MemoryBytes( ) + exportTableBudget +
+											  PathMemory( owned ) + nameStorage + keyStorage;
+			success = held < limits.memoryLimit &&
+					  ExportResolvedSound( assets, sound.reference, sound.path, limits.memoryLimit - held,
+										   &remainingOutput, &remainingWork );
+			if ( success ) {
+				owned.Append( sound.path );
+				if ( sound.mode != ICARUS_SOUND_DEFAULT || sound.music || sound.looping ) {
+					idStr shader;
+					success = ExportIcarusSoundShader( sound.path, shader, remainingOutput, sound.music,
+													   sound.mode == ICARUS_SOUND_GLOBAL, sound.looping );
+					if ( success ) {
+						owned.Append( shader );
+					}
+				}
+			}
+		}
+		if ( success && emitRunners ) {
+			success =
+				ExportPlacedModels( retailBase, stem, assets, campaign,
+									baseHeld + exportTableBudget + nameStorage + keyStorage + library.MemoryBytes( ),
+									remainingWork, remainingOutput, owned );
 		}
 	}
 	const int explicitSunCount = suns.Num( );
@@ -2219,6 +7539,8 @@ static void ExportLitScene( const bspView_t &bsp, const unsigned char *bytes, in
 		common->Printf( "q3Convert: generated %d authored sky fills (in addition to %d suns)\n",
 						suns.Num( ) - explicitSunCount, explicitSunCount );
 	}
+	const worldTriangleTrace_t *triangleTrace = NULL;
+	uint64_t					staticModelBytes = 0;
 	if ( success && trimWorldTriangles ) {
 		geometrySettings_t geometry;
 		const uint64_t	   held =
@@ -2227,21 +7549,66 @@ static void ExportLitScene( const bspView_t &bsp, const unsigned char *bytes, in
 			success = false;
 		} else {
 			geometry.limits.memoryLimit -= size_t( held - uint64_t( bsp.FileBytes( ) ) );
-			success =
-				worldTriangles.Build( bsp, opaqueOccluders.Ptr( ), opaqueOccluders.Num( ), geometry, remainingWork );
+			geometry.limits.maximumReferences = remainingWork;
+			idList<staticOccluderTriangle_t> native;
+			if ( staticOccluderMap != NULL ) {
+				success = CollectNativeStaticOccluders( *staticOccluderMap, geometry.limits, remainingWork, native,
+														staticModelBytes );
+				const uint64_t nativeBytes =
+					staticModelBytes + uint64_t( native.NumAllocated( ) ) * sizeof( staticOccluderTriangle_t );
+				success = success && nativeBytes < geometry.limits.memoryLimit;
+				if ( success ) {
+					geometry.limits.memoryLimit -= size_t( nativeBytes );
+					common->Printf( "q3Convert: collected %d opaque native static triangles\n", native.Num( ) );
+				}
+			}
+			success = success && worldTriangles.Build( bsp, opaqueOccluders.Ptr( ), opaqueOccluders.Num( ), geometry,
+													   remainingWork, staticOccluderMap != NULL ? &native : NULL );
 		}
 		if ( success ) {
-			trace = &worldTriangles;
-			common->Printf( "q3Convert: occlusion indexed %d opaque world triangles\n",
-							worldTriangles.TriangleCount( ) );
+			triangleTrace = &worldTriangles;
+			const char *traceRole = spotTrim != NULL || projectorProc != NULL
+										? ( pointTrim != NULL ? "point/projector" : "projector" )
+										: "point";
+			common->Printf( "q3Convert: %s occlusion indexed %d opaque world triangles (%llu bytes)\n", traceRole,
+							worldTriangles.TriangleCount( ),
+							static_cast<unsigned long long>( worldTriangles.MemoryBytes( ) ) );
 		} else {
-			common->Warning( "q3Convert: could not index opaque world triangles within conversion limits" );
+			common->Warning( "q3Convert: could not index world triangles within geometry, work or memory limits" );
 		}
 	}
-	if ( success && emitSurfaces ) {
-		for ( int i = 0; i < model.surfaceCount && success; ++i ) {
+	int						 boundSurfaceCount = 0;
+	const mapScriptRunner_t *exitRamp		   = refreshRamp;
+	if ( success && emitSurfaces && exitRamp == NULL ) {
+		for ( int i = 0; i < campaign.entries.Num( ); ++i ) {
+			const mapScriptRunner_t &entry = campaign.entries[ i ];
+			if ( entry.sourceEntity == 296 && entry.usableModel == 125 && entry.scriptedMover &&
+				 strcmp( entry.scriptTargetName, "exit_ramp" ) == 0 ) {
+				exitRamp = &entry;
+				break;
+			}
+		}
+	}
+	const int ownerCount = refreshMap != NULL ? int( exitRamp != NULL ) : campaign.entries.Num( );
+	for ( int pass = 0; success && emitSurfaces && pass <= ownerCount; ++pass ) {
+		const bool				 bound = pass != 0;
+		const mapScriptRunner_t *owner =
+			!bound ? NULL : ( refreshMap != NULL ? exitRamp : &campaign.entries[ pass - 1 ] );
+		if ( bound && ( owner == NULL || !IsInlineSurfaceEmitter( *owner ) ) ) {
+			continue;
+		}
+		const bool legacyRamp	= bound && owner == exitRamp;
+		bspModel_t emitterModel = model;
+		if ( bound &&
+			 ( !bsp.ReadModel( owner->usableModel, emitterModel ) ||
+			   ( legacyRamp && ( emitterModel.firstSurface != 13409 || emitterModel.surfaceCount != 18 ) ) ) ) {
+			common->Warning( "q3Convert: unverified inline emitter owner %d", owner->sourceEntity );
+			success = false;
+			break;
+		}
+		for ( int i = 0; i < emitterModel.surfaceCount && success; ++i ) {
 			bspSurface_t surface;
-			if ( remainingWork == 0 || !bsp.ReadSurface( model.firstSurface + i, surface ) ) {
+			if ( remainingWork == 0 || !bsp.ReadSurface( emitterModel.firstSurface + i, surface ) ) {
 				success = false;
 				break;
 			}
@@ -2249,8 +7616,17 @@ static void ExportLitScene( const bspView_t &bsp, const unsigned char *bytes, in
 			if ( surface.type == 4 || used[ surface.shader ] != 1 || emissions[ surface.shader ].intensity == 0 ) {
 				continue;
 			}
+			bspShader_t emitterShader;
+			if ( !bsp.ReadShader( surface.shader, emitterShader ) ) {
+				success = false;
+				break;
+			}
+			if ( ( emitterShader.surfaceFlags & raven::SURF_NODRAW ) != 0 ||
+				 ( surface.type != 2 && surface.indexCount == 0 ) ) {
+				continue;
+			}
 			const uint64_t	   held = baseHeld + PathMemory( owned ) + nameStorage + keyStorage +
-									  worldTriangles.MemoryBytes( ) + projectorAreas.StorageBytes( );
+									  projectorAreas.StorageBytes( ) + worldTriangles.MemoryBytes( ) + staticModelBytes;
 			geometrySettings_t geometry;
 			if ( held >= geometry.limits.memoryLimit || surfaceLights.Num( ) >= MAX_SURFACE_LIGHTS ) {
 				common->Warning( "q3Convert: surface emitter memory or count limit exceeded" );
@@ -2261,8 +7637,8 @@ static void ExportLitScene( const bspView_t &bsp, const unsigned char *bytes, in
 			geometry.limits.maximumReferences = remainingWork;
 			surfaceMesh_t		 mesh;
 			geometryDiagnostic_t diagnostic;
-			if ( !DecodeSurface( bsp, model.firstSurface + i, geometry, mesh, diagnostic ) ) {
-				common->Warning( "q3Convert: cannot decode emitting surface %d", model.firstSurface + i );
+			if ( !DecodeSurface( bsp, emitterModel.firstSurface + i, geometry, mesh, diagnostic ) ) {
+				common->Warning( "q3Convert: cannot decode emitting surface %d", emitterModel.firstSurface + i );
 				success = false;
 				break;
 			}
@@ -2279,19 +7655,33 @@ static void ExportLitScene( const bspView_t &bsp, const unsigned char *bytes, in
 				success = false;
 				break;
 			}
-			if ( spotTrim != NULL ) {
+			if ( bound ) {
+				if ( ( legacyRamp && ( ( mesh.sourceSurface != 13414 && mesh.sourceSurface != 13420 ) ||
+									   strcmp( emitterShader.name, "textures/impdetention/light_white" ) != 0 ) ) ||
+					 !PlaceBoundSurfaceLight( light, owner->sourceEntity, owner->origin ) ) {
+					common->Warning( "q3Convert: unverified bound surface emitter %d on owner %d", mesh.sourceSurface,
+									 owner->sourceEntity );
+					success = false;
+					break;
+				}
+				light.scopedToOwner = !legacyRamp;
+				if ( legacyRamp ) {
+					++boundSurfaceCount;
+				}
+			}
+			if ( !bound && spotTrim != NULL ) {
 				projectorTrim_t trim;
 				if ( !TrimProjectorDepth( bsp, model, *spotTrim, geometry.limits, remainingWork, light.projector, trim,
-										  trace, mesh.sourceSurface ) ) {
+										  triangleTrace, mesh.sourceSurface ) ) {
 					common->Warning( "q3Convert: surface trim trace failed for surface %d", mesh.sourceSurface );
 					success = false;
 					break;
 				}
 			}
-			if ( projectorProc != NULL ) {
+			if ( !bound && projectorProc != NULL ) {
 				bool trimmed;
 				if ( !FitProjectorAreaSides( projectorAreas, geometry.limits, remainingWork, light.projector, trimmed,
-											 &bsp, &model, trace, mesh.sourceSurface ) ) {
+											 &bsp, &model, triangleTrace, mesh.sourceSurface ) ) {
 					common->Warning( "q3Convert: native area side fitting failed for surface %d", mesh.sourceSurface );
 					success = false;
 					break;
@@ -2305,41 +7695,94 @@ static void ExportLitScene( const bspView_t &bsp, const unsigned char *bytes, in
 			}
 			surfaceLights.Append( light );
 		}
-		emissions.Clear( );
+	}
+	if ( success && exitRamp != NULL && boundSurfaceCount != 2 ) {
+		common->Warning( "q3Convert: expected two bound Kejim exit ramp projectors, got %d", boundSurfaceCount );
+		success = false;
+	}
+	emissions.Clear( );
 	if ( refreshMap != NULL ) {
-		const uint64_t held		   = uint64_t( bsp.FileBytes( ) ) + PathMemory( owned ) +
+		const uint64_t held		   = uint64_t( bsp.FileBytes( ) ) + PathMemory( owned ) + staticMapBytes +
 									 uint64_t( surfaceLights.NumAllocated( ) ) * sizeof( mapSurfaceLight_t );
 		const size_t   memoryLimit = bspSettings_t( ).memoryLimit;
 		if ( !success || held >= memoryLimit ||
-			 !PublishSurfaceRefresh( stem, *refreshInput, *refreshMap, surfaceLights, NULL, false, owned,
-									 memoryLimit - size_t( held ) ) ) {
+			 !PublishSurfaceRefresh( stem, refreshInputBase, *refreshMap, surfaceLights, exitRamp, allowKejimRamp,
+									 owned, memoryLimit - size_t( held ) ) ) {
 			for ( int i = 0; i < owned.Num( ); ++i ) {
 				fileSystem->RemoveFileChecked( owned[ i ] );
 			}
 			common->Warning( "q3Convert: surface-refresh failed; generated dependencies from this invocation removed" );
+		} else if ( projectorProc != NULL ) {
+			common->Printf( "q3Convert: native areas trimmed %d surface-light volumes\n", areaTrimmedSurfaces );
 		}
 		return;
-	}
 	}
 	if ( success ) {
 		for ( int i = 0; i < shaderCount; ++i ) {
 			bindings[ i ] = names[ i ].IsEmpty( ) ? NULL : names[ i ].c_str( );
 		}
+		idList<int> exportedUsables;
+		for ( int i = 0; i < campaign.entries.Num( ) && success; ++i ) {
+			const int usableModel = campaign.entries[ i ].usableModel;
+			if ( usableModel == 0 || exportedUsables.FindIndex( usableModel ) >= 0 ) {
+				continue;
+			}
+			const idStr output	= idStr( "models/q3convert/" ) + stem + va( "_b%d.lwo", usableModel );
+			const idStr pending = output + ".pending";
+			if ( fileSystem->ReadFile( output, NULL ) >= 0 || fileSystem->ReadFile( pending, NULL ) >= 0 ) {
+				common->Warning( "q3Convert: usable model output already exists: %s", output.c_str( ) );
+				success = false;
+				break;
+			}
+			lwoSettings_t  modelSettings;
+			const uint64_t modelHeld = tableBudget + PathMemory( owned ) + nameStorage + keyStorage +
+									   RUNNER_SCRATCH_BYTES + staticMapBytes + staticModelBytes +
+									   worldTriangles.MemoryBytes( );
+			if ( modelHeld >= modelSettings.geometry.limits.memoryLimit ) {
+				success = false;
+				break;
+			}
+			modelSettings.geometry.limits.memoryLimit -= size_t( modelHeld );
+			modelSettings.geometry.limits.maximumReferences = remainingWork;
+			modelSettings.materialNames						= bindings.Ptr( );
+			modelSettings.materialNameCount					= shaderCount;
+			modelSettings.outputLimit						= remainingOutput;
+			lwoReport_t report;
+			{
+				idFileLocal file( fileSystem->OpenFileWrite( pending ) );
+				success = static_cast<idFile *>( file ) != NULL &&
+						  WriteLwoModel( bsp, usableModel, *static_cast<idFile *>( file ), modelSettings, report ) &&
+						  file->Sync( );
+			}
+			if ( !success || !fileSystem->PromoteFile( pending, output ) ) {
+				fileSystem->RemoveFileChecked( pending );
+				common->Warning( "q3Convert: usable model export failed for BSP model %d (%d)", usableModel,
+								 int( report.error ) );
+				success = false;
+				break;
+			}
+			remainingWork -= report.references;
+			remainingOutput -= report.bytesWritten;
+			owned.Append( output );
+			exportedUsables.Append( usableModel );
+		}
+	}
+	if ( success ) {
 		const uint64_t held = tableBudget + PathMemory( owned ) + nameStorage + keyStorage +
 							  uint64_t( fogs.NumAllocated( ) ) * sizeof( mapFog_t ) +
 							  uint64_t( suns.NumAllocated( ) ) * sizeof( sunLight_t ) +
 							  uint64_t( surfaceLights.NumAllocated( ) ) * sizeof( mapSurfaceLight_t ) + 262144 +
 							  ( emitRunners ? RUNNER_SCRATCH_BYTES : 0 ) + projectorAreas.StorageBytes( ) +
-							  worldTriangles.MemoryBytes( );
+							  worldTriangles.MemoryBytes( ) + staticMapBytes + staticModelBytes;
 		if ( uint64_t( owned.Num( ) ) > remainingWork ) {
 			success = false;
 		} else {
 			remainingWork -= uint64_t( owned.Num( ) );
-			success =
-				ExportMap( bsp, bytes, modelIndex, stem, true, bindings.Ptr( ), bindings.Num( ), held, remainingWork,
-						   remainingOutput, fogs.Ptr( ), fogs.Num( ), suns.Ptr( ), suns.Num( ), pointTrim, spotTrim,
-						   surfaceLights.Ptr( ), surfaceLights.Num( ), groupPoints, emitRunners ? &campaign : NULL,
-						   projectorProc != NULL ? &projectorAreas : NULL, projectorMapCRC, inlineWorld, trace, bakeOnlyPoints );
+			success = ExportMap( bsp, bytes, modelIndex, stem, true, bindings.Ptr( ), bindings.Num( ), held,
+								 remainingWork, remainingOutput, fogs.Ptr( ), fogs.Num( ), suns.Ptr( ), suns.Num( ),
+								 pointTrim, spotTrim, surfaceLights.Ptr( ), surfaceLights.Num( ), groupPoints,
+								 emitRunners ? &campaign : NULL, projectorProc != NULL ? &projectorAreas : NULL,
+								 projectorMapCRC, inlineWorld, bakeOnlyPoints, triangleTrace );
 		}
 	}
 	if ( !success ) {
@@ -2356,7 +7799,10 @@ static void ExportLitScene( const bspView_t &bsp, const unsigned char *bytes, in
 					"unqualified\n",
 					generated );
 	if ( emitSurfaces ) {
-		common->Printf( "q3Convert: emitted %d world surface projectors\n", surfaceLights.Num( ) );
+		common->Printf( "q3Convert: emitted %d world surface projectors\n", surfaceLights.Num( ) - boundSurfaceCount );
+		if ( boundSurfaceCount != 0 ) {
+			common->Printf( "q3Convert: emitted %d mover-bound surface projectors\n", boundSurfaceCount );
+		}
 	}
 }
 
@@ -2435,9 +7881,24 @@ static bool ResolveIcarusSound( const assetSet_t &assets, const char *sample, as
 	return assets.Find( wave, reference ) || assets.Find( mp3, reference );
 }
 
-static bool WriteDecodedMp3( const idList<unsigned char> &bytes, idFile &file ) {
+static bool WritePcm16Header( idFile &file, unsigned int pcmBytes, int channels, int rate ) {
+	return pcmBytes > 0 && file.Write( "RIFF", 4 ) == 4 && file.WriteUnsignedInt( 36 + pcmBytes ) == 4 &&
+		   file.Write( "WAVEfmt ", 8 ) == 8 && file.WriteUnsignedInt( 16 ) == 4 && file.WriteUnsignedShort( 1 ) == 2 &&
+		   file.WriteUnsignedShort( channels ) == 2 && file.WriteUnsignedInt( rate ) == 4 &&
+		   file.WriteUnsignedInt( rate * channels * 2 ) == 4 && file.WriteUnsignedShort( channels * 2 ) == 2 &&
+		   file.WriteUnsignedShort( 16 ) == 2 && file.Write( "data", 4 ) == 4 && file.WriteUnsignedInt( pcmBytes ) == 4;
+}
+
+static bool WriteDecodedMp3( const idList<unsigned char> &bytes, idFile &file, uint64_t outputLimit ) {
+	int		  inputBytes = bytes.Num( );
+	const int id3v1Size	 = 128;
+	// Short Raven cues can end before minimp3's initial frame-sync window.
+	// Pass only audio bytes so the trailing ID3v1 tag cannot look like a bad frame.
+	if ( inputBytes >= id3v1Size && memcmp( bytes.Ptr( ) + inputBytes - id3v1Size, "TAG", 3 ) == 0 ) {
+		inputBytes -= id3v1Size;
+	}
 	const unsigned char blank[ 44 ] = { 0 };
-	if ( file.Write( blank, sizeof( blank ) ) != sizeof( blank ) ) {
+	if ( outputLimit < sizeof( blank ) || file.Write( blank, sizeof( blank ) ) != sizeof( blank ) ) {
 		return false;
 	}
 	mp3dec_t decoder;
@@ -2446,12 +7907,11 @@ static bool WriteDecodedMp3( const idList<unsigned char> &bytes, idFile &file ) 
 	int			 channels = 0;
 	int			 rate	  = 0;
 	unsigned int pcmBytes = 0;
-	while ( offset < bytes.Num( ) ) {
+	while ( offset < inputBytes ) {
 		mp3dec_frame_info_t frame = { };
 		mp3d_sample_t		samples[ MINIMP3_MAX_SAMPLES_PER_FRAME ];
-		const int			frames =
-			mp3dec_decode_frame( &decoder, bytes.Ptr( ) + offset, bytes.Num( ) - offset, samples, &frame );
-		if ( frame.frame_bytes <= 0 || frame.frame_bytes > bytes.Num( ) - offset ) {
+		const int frames = mp3dec_decode_frame( &decoder, bytes.Ptr( ) + offset, inputBytes - offset, samples, &frame );
+		if ( frame.frame_bytes <= 0 || frame.frame_bytes > inputBytes - offset ) {
 			break;
 		}
 		offset += frame.frame_bytes;
@@ -2467,7 +7927,8 @@ static bool WriteDecodedMp3( const idList<unsigned char> &bytes, idFile &file ) 
 		rate						   = frame.hz;
 		const int		   sampleCount = frames * channels;
 		const unsigned int blockBytes  = sampleCount * 2;
-		if ( blockBytes > 64u * 1024u * 1024u - pcmBytes ) {
+		if ( blockBytes > 64u * 1024u * 1024u - pcmBytes ||
+			 sizeof( blank ) + uint64_t( pcmBytes ) + blockBytes > outputLimit ) {
 			return false;
 		}
 		unsigned char pcm[ 2 * MINIMP3_MAX_SAMPLES_PER_FRAME ];
@@ -2481,12 +7942,251 @@ static bool WriteDecodedMp3( const idList<unsigned char> &bytes, idFile &file ) 
 		}
 		pcmBytes += blockBytes;
 	}
-	return pcmBytes > 0 && file.Seek( 0, FS_SEEK_SET ) == 0 && file.Write( "RIFF", 4 ) == 4 &&
-		   file.WriteUnsignedInt( 36 + pcmBytes ) == 4 && file.Write( "WAVEfmt ", 8 ) == 8 &&
-		   file.WriteUnsignedInt( 16 ) == 4 && file.WriteUnsignedShort( 1 ) == 2 &&
-		   file.WriteUnsignedShort( channels ) == 2 && file.WriteUnsignedInt( rate ) == 4 &&
-		   file.WriteUnsignedInt( rate * channels * 2 ) == 4 && file.WriteUnsignedShort( channels * 2 ) == 2 &&
-		   file.WriteUnsignedShort( 16 ) == 2 && file.Write( "data", 4 ) == 4 && file.WriteUnsignedInt( pcmBytes ) == 4;
+	return file.Seek( 0, FS_SEEK_SET ) == 0 && WritePcm16Header( file, pcmBytes, channels, rate );
+}
+
+static unsigned int ReadWaveU32( const unsigned char *bytes ) {
+	return unsigned( bytes[ 0 ] ) | unsigned( bytes[ 1 ] ) << 8 | unsigned( bytes[ 2 ] ) << 16 |
+		   unsigned( bytes[ 3 ] ) << 24;
+}
+
+static bool WriteExpandedPcm8( const idList<unsigned char> &bytes, idFile &file, uint64_t outputLimit ) {
+	const unsigned char *header	  = bytes.Ptr( );
+	const unsigned char	 format[] = { 1, 0, 1, 0 };
+	const unsigned char	 layout[] = { 1, 0, 8, 0 };
+	if ( bytes.Num( ) < 44 || memcmp( header, "RIFF", 4 ) != 0 ||
+		 ReadWaveU32( header + 4 ) != unsigned( bytes.Num( ) - 8 ) || memcmp( header + 8, "WAVEfmt ", 8 ) != 0 ||
+		 ReadWaveU32( header + 16 ) != 16 || memcmp( header + 20, format, sizeof( format ) ) != 0 ||
+		 memcmp( header + 32, layout, sizeof( layout ) ) != 0 || memcmp( header + 36, "data", 4 ) != 0 ) {
+		return false;
+	}
+	const unsigned int rate	 = ReadWaveU32( header + 24 );
+	const unsigned int count = ReadWaveU32( header + 40 );
+	if ( rate == 0 || rate > 48000 || ReadWaveU32( header + 28 ) != rate || count > unsigned( bytes.Num( ) - 44 ) ||
+		 44u + uint64_t( count ) * 2 > outputLimit || !WritePcm16Header( file, count * 2, 1, int( rate ) ) ) {
+		return false;
+	}
+	unsigned char pcm[ 2048 ];
+	for ( unsigned int offset = 0; offset < count; ) {
+		const unsigned int remaining = count - offset;
+		const unsigned int block	 = remaining < sizeof( pcm ) / 2 ? remaining : sizeof( pcm ) / 2;
+		for ( unsigned int i = 0; i < block; ++i ) {
+			pcm[ i * 2 ]	 = 0;
+			pcm[ i * 2 + 1 ] = header[ 44 + offset + i ] ^ 0x80;
+		}
+		if ( file.Write( pcm, block * 2 ) != int( block * 2 ) ) {
+			return false;
+		}
+		offset += block;
+	}
+	return true;
+}
+
+static bool ExportResolvedSound( assetSet_t &assets, const assetReference_t &reference, const idStr &output,
+								 uint64_t inputLimit, uint64_t *outputBudget, uint64_t *workBudget, bool expandPcm8 ) {
+	idList<unsigned char> bytes;
+	const uint64_t		  maxInput = 16u * 1024u * 1024u;
+	if ( !assets.Read( reference, bytes, inputLimit < maxInput ? inputLimit : maxInput ) ) {
+		common->Warning( "q3Convert: cannot read retail sound '%s'", reference.name );
+		return false;
+	}
+	const uint64_t work = assets.Diagnostic( ).references + uint64_t( bytes.Num( ) );
+	if ( workBudget != NULL ) {
+		if ( work > *workBudget ) {
+			return false;
+		}
+		*workBudget -= work;
+	}
+	const idStr pending = output + ".pending";
+	if ( fileSystem->ReadFile( output, NULL ) >= 0 || fileSystem->ReadFile( pending, NULL ) >= 0 ) {
+		common->Warning( "q3Convert: sound output already exists: %s", output.c_str( ) );
+		return false;
+	}
+	bool success;
+	uint64_t written = 0;
+	{
+		idFileLocal file( fileSystem->OpenFileWrite( pending ) );
+		const bool	mp3 = idStr::CheckExtension( reference.name, ".mp3" );
+		const uint64_t outputLimit = outputBudget != NULL ? *outputBudget : 128u * 1024u * 1024u;
+		success =
+			static_cast<idFile *>( file ) != NULL &&
+			( mp3		   ? WriteDecodedMp3( bytes, *static_cast<idFile *>( file ), outputLimit )
+			  : expandPcm8 ? WriteExpandedPcm8( bytes, *static_cast<idFile *>( file ), outputLimit )
+						   : bytes.Num( ) >= 44 && uint64_t( bytes.Num( ) ) <= outputLimit &&
+								 memcmp( bytes.Ptr( ), "RIFF", 4 ) == 0 && memcmp( bytes.Ptr( ) + 8, "WAVE", 4 ) == 0 &&
+								 file->Write( bytes.Ptr( ), bytes.Num( ) ) == bytes.Num( ) ) &&
+			file->Sync( );
+		if ( success ) {
+			// The permanent file counts the rewritten WAV header a second time.
+			written = uint64_t( file->Length( ) ) - ( mp3 ? 44 : 0 );
+		}
+	}
+	if ( outputBudget != NULL ) {
+		*outputBudget -= written;
+	}
+	if ( !success || !fileSystem->PromoteFile( pending, output ) ) {
+		fileSystem->RemoveFileChecked( pending );
+		common->Warning( "q3Convert: sound export failed for '%s'", reference.name );
+		return false;
+	}
+	common->Printf( "q3Convert: exported sound '%s' -> %s\n", reference.name, output.c_str( ) );
+	return true;
+}
+
+static void ExportRoq( const char *base, const char *member, const char *stem ) {
+	assetSet_t		 assets;
+	assetReference_t reference;
+	char			 logical[ 512 ];
+	if ( !idGameDirPolicy::IsPortableSegment( stem ) || !archiveView_t::Normalize( member, logical ) ||
+		 idStr::Cmpn( logical, "video/", 6 ) != 0 || !idStr::CheckExtension( logical, ".roq" ) ||
+		 !OpenSources( base, assets ) || !assets.Find( logical, reference ) ) {
+		common->Warning( "q3Convert: invalid or missing RoQ '%s'", member );
+		return;
+	}
+	idList<unsigned char> bytes;
+	if ( !assets.Read( reference, bytes, MAX_ROQ_BYTES ) || bytes.Num( ) < 8 ) {
+		common->Warning( "q3Convert: could not read bounded RoQ '%s'", logical );
+		return;
+	}
+	roqInfo_t info;
+	uint64_t  work = bspSettings_t( ).maximumReferences;
+	if ( !InspectRoq( bytes, info, work ) ) {
+		common->Warning( "q3Convert: invalid RoQ stream '%s' at byte %d", logical, info.offset );
+		return;
+	}
+	const idStr output	= idStr( "video/q3convert/" ) + stem + ".roq";
+	const idStr pending = output + ".pending";
+	if ( fileSystem->ReadFile( output, NULL ) >= 0 || fileSystem->ReadFile( pending, NULL ) >= 0 ) {
+		common->Warning( "q3Convert: RoQ output already exists: %s", output.c_str( ) );
+		return;
+	}
+	bool written;
+	{
+		idFileLocal file( fileSystem->OpenFileWrite( pending ) );
+		written = static_cast<idFile *>( file ) != NULL && file->Write( bytes.Ptr( ), bytes.Num( ) ) == bytes.Num( ) &&
+				  file->Sync( );
+	}
+	if ( !written || !fileSystem->PromoteFile( pending, output ) ) {
+		fileSystem->RemoveFileChecked( pending );
+		common->Warning( "q3Convert: failed to publish RoQ '%s'", output.c_str( ) );
+		return;
+	}
+	common->Printf( "q3Convert: exported RoQ '%s' -> %s (%ux%u, %d frames, rate %u, %d audio chunks)\n", logical,
+					output.c_str( ), info.width, info.height, info.frames, info.rate, info.audioChunks );
+}
+
+static bool PublishGeneratedFile( const idStr &output, const void *data, int length ) {
+	const idStr pending = output + ".pending";
+	bool		written;
+	{
+		idFileLocal file( fileSystem->OpenFileWrite( pending ) );
+		written = static_cast<idFile *>( file ) != NULL && file->Write( data, length ) == length && file->Sync( );
+	}
+	if ( !written || !fileSystem->PromoteFile( pending, output ) ) {
+		fileSystem->RemoveFileChecked( pending );
+		return false;
+	}
+	return true;
+}
+
+static bool ExportIcarusSoundShader( const idStr &sample, idStr &output, uint64_t &outputBudget, bool music,
+									 bool globalVoice, bool looping ) {
+	idStr shader = sample;
+	shader.StripFileExtension( );
+	idStr basename = shader;
+	basename.StripPath( );
+	// Native sound declarations are discovered only at the top level of sound/.
+	output = idStr( "sound/q3convert_" ) + basename + ".sndshd";
+	// Raven starts attenuation at 256 * 1.35 units and drops to zero after another 1 / 0.004 units.
+	// The native sound curve uses the same endpoints with its own interpolation and occlusion.
+	const char *parameters = music ? "\tglobal\n\tlooping\n\tnoRandomStart\n\tsoundClass 3\n"
+								   : ( globalVoice ? "\tglobal\n" : "\tminDistance 345.6\n\tmaxDistance 595.6\n" );
+	const char *loopParameters = looping && !music ? "\tlooping\n\tnoRandomStart\n" : "";
+	const idStr decl		   = shader + "\n{\n" + parameters + loopParameters + "\t" + sample + "\n}\n";
+	if ( uint64_t( decl.Length( ) ) > outputBudget || fileSystem->ReadFile( output, NULL ) >= 0 ||
+		 fileSystem->ReadFile( output + ".pending", NULL ) >= 0 ||
+		 !PublishGeneratedFile( output, decl.c_str( ), decl.Length( ) ) ) {
+		common->Warning( "q3Convert: cannot publish ICARUS sound shader '%s'", output.c_str( ) );
+		return false;
+	}
+	outputBudget -= uint64_t( decl.Length( ) );
+	return true;
+}
+
+static void ExportJK2Crawl( const char *base ) {
+	static const char *const imageNames[]	= { "tc_engl", "tc_francais", "tc_deutsch", "tc_espanol", "tc_taiwanese" };
+	static const char *const languages[]	= { "english", "french", "german", "spanish", "taiwanese" };
+	static const char		 materialPath[] = "materials/q3convert/jk2_crawl.mtr";
+	static const char		 soundPath[]	= "sound/jk2_crawl.sndshd";
+	static const char		 musicPath[]	= "sound/q3convert/jk2_crawl.wav";
+	static const char		 defPath[]		= "def/jk2_opening_movies.def";
+	static const char		 soundDecl[]	= "q3convert/jk2/crawl_music\n{\nglobal\nsound/q3convert/jk2_crawl.wav\n}\n"
+											  "jkx/jk2/video/jk0101\n{\nglobal\nvideo/q3convert/jk0101.roq\n}\n";
+	const int				 languageCount = int( sizeof( imageNames ) / sizeof( imageNames[ 0 ] ) );
+	assetSet_t				 assets;
+	assetReference_t		 music;
+	if ( !OpenSources( base, assets ) || !assets.Find( "music/cinematic_1.mp3", music ) ) {
+		common->Warning( "q3Convert: missing JK2 opening crawl music" );
+		return;
+	}
+	idList<idStr> owned;
+	idStr materials	  = "jkx/jk2/video/jk0101_sw\n{\n{\nvideoMap hold video/q3convert/jk0101_sw.roq\ncolored\n}\n}\n"
+						"jkx/jk2/video/jk0101\n{\n{\nvideoMap video/q3convert/jk0101.roq\ncolored\n}\n}\n";
+	idStr definitions = "entityDef jkx_video_jk0101\n{\n\"jkx_video_ms\" \"14534\"\n\"jkx_has_audio\" \"1\"\n}\n"
+						"entityDef jkx_video_jk0101_sw\n{\n\"jkx_video_ms\" \"11367\"\n\"jkx_duration_ms\" \"81000\"\n"
+						"\"jkx_has_audio\" \"1\"\n\"jkx_audio\" \"q3convert/jk2/crawl_music\"\n\"jkx_crawl\" \"1\"\n";
+	bool		  success = true;
+	for ( int i = 0; i < languageCount && success; ++i ) {
+		const idStr		 member = idStr( "menu/video/" ) + imageNames[ i ] + ".tga";
+		assetReference_t image;
+		if ( !assets.Find( member, image ) ) {
+			success = i != 0;
+			continue;
+		}
+		const idStr				output = idStr( "textures/q3convert/jk2_crawl/" ) + imageNames[ i ] + ".tga";
+		idList<byte>			bytes;
+		idList<byte>			decoded;
+		int						width;
+		int						height;
+		imageDecodeDiagnostic_t diagnostic;
+		success = fileSystem->ReadFile( output, NULL ) < 0 && fileSystem->ReadFile( output + ".pending", NULL ) < 0 &&
+				  assets.Read( image, bytes, 16u * 1024u * 1024u ) &&
+				  R_DecodeTgaMemory( bytes.Ptr( ), bytes.Num( ), decoded, width, height, imageDecodeSettings_t( ),
+									 diagnostic ) &&
+				  PublishGeneratedFile( output, bytes.Ptr( ), bytes.Num( ) );
+		if ( success ) {
+			owned.Append( output );
+			char declaration[ 256 ];
+			idStr::snPrintf(
+				declaration, sizeof( declaration ),
+				"q3convert/jk2/crawl/%s\n{\nnoShadows\nnoOverlays\n{\nblend blend\nmap %s\nclamp\nvertexColor\n}\n}\n",
+				languages[ i ], output.c_str( ) );
+			materials += declaration;
+			idStr::snPrintf( declaration, sizeof( declaration ), "\"jkx_crawl_%s\" \"q3convert/jk2/crawl/%s\"\n",
+							 languages[ i ], languages[ i ] );
+			definitions += declaration;
+			common->Printf( "q3Convert: crawl artwork %s (%dx%d)\n", languages[ i ], width, height );
+		}
+	}
+	definitions += "}\n";
+	const char *const declarations[]	 = { materialPath, soundPath, defPath };
+	const char *const declarationsText[] = { materials.c_str( ), soundDecl, definitions.c_str( ) };
+	for ( int i = 0; i < 3 && success; ++i ) {
+		const idStr output = declarations[ i ];
+		success = fileSystem->ReadFile( output, NULL ) < 0 && fileSystem->ReadFile( output + ".pending", NULL ) < 0 &&
+				  PublishGeneratedFile( output, declarationsText[ i ], int( strlen( declarationsText[ i ] ) ) );
+		if ( success ) {
+			owned.Append( output );
+		}
+	}
+	if ( success && ExportResolvedSound( assets, music, musicPath ) ) {
+		common->Printf( "q3Convert: exported JK2 opening crawl artwork and music\n" );
+		return;
+	}
+	for ( int i = 0; i < owned.Num( ); ++i ) {
+		fileSystem->RemoveFileChecked( owned[ i ] );
+	}
+	common->Warning( "q3Convert: JK2 crawl export failed; incomplete owned outputs removed" );
 }
 
 static void ExportIcarusSound( const char *base, const char *member, const char *stem ) {
@@ -2494,42 +8194,19 @@ static void ExportIcarusSound( const char *base, const char *member, const char 
 		common->Warning( "q3Convert: invalid sound output stem" );
 		return;
 	}
-	assetSet_t			  assets;
-	assetReference_t	  reference;
-	idList<unsigned char> bytes;
-	if ( !OpenSources( base, assets ) || !ResolveIcarusSound( assets, member, reference ) ||
-		 !assets.Read( reference, bytes, 16u * 1024u * 1024u ) ) {
-		common->Warning( "q3Convert: cannot read retail sound '%s'", member );
+	assetSet_t		 assets;
+	assetReference_t reference;
+	if ( !OpenSources( base, assets ) || !ResolveIcarusSound( assets, member, reference ) ) {
+		common->Warning( "q3Convert: cannot find retail sound '%s'", member );
 		return;
 	}
-	const idStr output	= idStr( "sound/q3convert/" ) + stem + ".wav";
-	const idStr pending = output + ".pending";
-	if ( fileSystem->ReadFile( output, NULL ) >= 0 || fileSystem->ReadFile( pending, NULL ) >= 0 ) {
-		common->Warning( "q3Convert: sound output already exists: %s", output.c_str( ) );
-		return;
-	}
-	bool success;
-	{
-		idFileLocal file( fileSystem->OpenFileWrite( pending ) );
-		const bool	mp3 = idStr::CheckExtension( reference.name, ".mp3" );
-		success			= static_cast<idFile *>( file ) != NULL &&
-						  ( mp3 ? WriteDecodedMp3( bytes, *static_cast<idFile *>( file ) )
-								: bytes.Num( ) >= 44 && memcmp( bytes.Ptr( ), "RIFF", 4 ) == 0 &&
-									  memcmp( bytes.Ptr( ) + 8, "WAVE", 4 ) == 0 &&
-									  file->Write( bytes.Ptr( ), bytes.Num( ) ) == bytes.Num( ) ) &&
-						  file->Sync( );
-	}
-	if ( !success || !fileSystem->PromoteFile( pending, output ) ) {
-		fileSystem->RemoveFileChecked( pending );
-		common->Warning( "q3Convert: sound export failed for '%s'", reference.name );
-		return;
-	}
-	common->Printf( "q3Convert: exported sound '%s' -> %s\n", reference.name, output.c_str( ) );
+	ExportResolvedSound( assets, reference, idStr( "sound/q3convert/" ) + stem + ".wav" );
 }
 
 static void IcarusMapInfo( const char *base, const char *member ) {
 	bspSettings_t  limits;
-	const uint64_t scratch = uint64_t( 4096 + 16 ) * sizeof( icarusPath_t ) + icarusView_t::MAX_BYTES + 65536;
+	const uint64_t scratch = uint64_t( 4096 + 16 ) * sizeof( icarusPath_t ) + icarusView_t::MAX_BYTES + 65536 +
+							 uint64_t( ICARUS_SOUND_LIMIT + 16 ) * ( sizeof( icarusSoundEntry_t ) + 192 );
 	limits.memoryLimit -= size_t( scratch );
 	assetSet_t			 assets;
 	assetReference_t	 reference;
@@ -2585,8 +8262,13 @@ static void IcarusMapInfo( const char *base, const char *member ) {
 	int					  missing	  = 0;
 	int					  decoded	  = 0;
 	int					  dynamicRuns = 0;
+	int					  translatable = 0;
+	int					  soundReferences = 0;
+	int					  resolvedSounds  = 0;
 	uint64_t			  blocks	  = 0;
 	idList<unsigned char> bytes;
+	idList<icarusSoundEntry_t> auditSounds;
+	campaignSoundContext_t	   soundContext = { assets, "audit", auditSounds };
 	for ( int i = 0; i < scripts.Num( ); ++i ) {
 		const icarusPath_t script = scripts[ i ];
 		if ( !assets.Find( script.name, reference ) ) {
@@ -2614,9 +8296,43 @@ static void IcarusMapInfo( const char *base, const char *member ) {
 		}
 		++decoded;
 		blocks += uint64_t( view.Count( ) );
+		icarusTranslation_t translation;
+		auditSounds.SetNum( 0 );
+		if ( WriteIcarusScript( view, "audit", NULL, translation, CollectCampaignSound, &soundContext ) ) {
+			++translatable;
+			common->Printf( "q3Convert: ICARUS translatable '%s' (%d sound assets)\n", script.name,
+							auditSounds.Num( ) );
+		} else {
+			common->Printf( "q3Convert: ICARUS translation blocker '%s' (opcode %u at byte %d)\n", script.name,
+							translation.opcode, translation.offset );
+		}
 		int					offset = icarusView_t::FIRST_INSTRUCTION;
 		icarusInstruction_t instruction;
 		while ( view.ReadInstruction( offset, instruction ) ) {
+			if ( instruction.opcode == 26 && instruction.memberCount == 2 ) {
+				icarusMember_t field;
+				icarusMember_t dependency;
+				if ( view.ReadMember( instruction, 0, field ) && field.Text( ) != NULL &&
+					 idStr::Icmp( field.Text( ), "SET_CINEMATIC_SKIPSCRIPT" ) == 0 &&
+					 view.ReadMember( instruction, 1, dependency ) && dependency.Text( ) != NULL &&
+					 !EnqueueIcarus( dependency.Text( ), script.name, instruction.offset, scripts, work ) ) {
+					return;
+				}
+			}
+			if ( instruction.opcode == 20 ) {
+				++soundReferences;
+				icarusMember_t	 channel;
+				icarusMember_t	 sample;
+				assetReference_t sound;
+				if ( instruction.memberCount == 2 && view.ReadMember( instruction, 0, channel ) &&
+					 view.ReadMember( instruction, 1, sample ) && channel.Text( ) != NULL &&
+					 ResolveIcarusSound( assets, sample.Text( ), sound ) ) {
+					++resolvedSounds;
+					common->Printf( "q3Convert: ICARUS sound %s:%d -> %s\n", script.name, offset, sound.name );
+				} else {
+					common->Warning( "q3Convert: unresolved ICARUS SOUND in '%s' at byte %d", script.name, offset );
+				}
+			}
 			const char *dependency = view.LiteralDependency( instruction );
 			if ( dependency != NULL ) {
 				if ( !EnqueueIcarus( dependency, script.name, offset, scripts, work ) ) {
@@ -2630,8 +8346,44 @@ static void IcarusMapInfo( const char *base, const char *member ) {
 		}
 	}
 	common->Printf( "q3Convert: ICARUS map '%s': %d roots, %d decoded scripts, %llu blocks, %d missing, "
-					"%d invalid, %d unresolved RUN instructions\n",
-					member, roots, decoded, static_cast<unsigned long long>( blocks ), missing, invalid, dynamicRuns );
+					"%d invalid, %d unresolved RUN instructions, %d translatable, %d blocked\n",
+					member, roots, decoded, static_cast<unsigned long long>( blocks ), missing, invalid, dynamicRuns,
+					translatable, decoded - translatable );
+	common->Printf( "q3Convert: ICARUS sounds '%s': %d resolved, %d unresolved\n", member, resolvedSounds,
+					soundReferences - resolvedSounds );
+}
+
+struct icarusSoundExport_t {
+	const assetSet_t		  &assets;
+	const char				  *stem;
+	idList<icarusSoundEntry_t> entries;
+	bool					   linked;
+};
+
+static bool CollectIcarusSound( const char *sample, int offset, icarusSoundMode_t mode, char ( &path )[ 128 ],
+								void *context ) {
+	icarusSoundExport_t &exporter = *static_cast<icarusSoundExport_t *>( context );
+	assetReference_t	 reference;
+	if ( exporter.entries.Num( ) >= ICARUS_SOUND_LIMIT ) {
+		common->Warning( "q3Convert: ICARUS sound limit (%d) exceeded at byte %d", ICARUS_SOUND_LIMIT, offset );
+		return false;
+	}
+	if ( !ResolveIcarusSound( exporter.assets, sample, reference ) ) {
+		if ( AdmitMissingKejimPatrolVoice( sample, offset, path ) ) {
+			return true;
+		}
+		common->Warning( "q3Convert: cannot resolve ICARUS sample '%s' at byte %d", sample, offset );
+		return false;
+	}
+	if ( exporter.linked ) {
+		// Instruction offsets are local to each source script in the closure.
+		idStr::snPrintf( path, sizeof( path ), "sound/q3convert/%s_run_%d", exporter.stem, exporter.entries.Num( ) );
+	} else {
+		idStr::snPrintf( path, sizeof( path ), "sound/q3convert/%s_%d", exporter.stem, offset );
+	}
+	icarusSoundEntry_t entry = { reference, idStr( path ) + ".wav", mode };
+	exporter.entries.Append( entry );
+	return true;
 }
 
 static void IcarusTranslate( const char *base, const char *member, const char *stem ) {
@@ -2660,25 +8412,394 @@ static void IcarusTranslate( const char *base, const char *member, const char *s
 		return;
 	}
 	bool				success;
-	icarusTranslation_t result;
+	icarusTranslation_t result			   = { };
+	icarusSoundExport_t sounds			   = { assets, stem, { }, false };
+	uint64_t			workBudget		   = bspSettings_t( ).maximumReferences;
+	char				failurePath[ 512 ] = { };
 	{
 		idFileLocal file( fileSystem->OpenFileWrite( pending ) );
+		success = static_cast<idFile *>( file ) != NULL &&
+				  WriteIcarusScript( view, stem, file, result, CollectIcarusSound, &sounds ) && file->Sync( );
+	}
+	if ( !success && result.opcode == 32 && !result.writeFailed ) {
+		sounds.entries.Clear( );
+		sounds.linked					= true;
+		campaignRunContext_t runContext = { assets, workBudget };
+		idFileLocal			 file( fileSystem->OpenFileWrite( pending ) );
+		success = static_cast<idFile *>( file ) != NULL &&
+				  WriteIcarusScriptWithRuns( view, reference.name, stem, file, result, failurePath, workBudget,
+											 LoadCampaignIcarusRun, &runContext, CollectIcarusSound, &sounds ) &&
+				  file->Sync( );
+	}
+	uint64_t	  outputBudget = 128u * 1024u * 1024u;
+	idList<idStr> published;
+	for ( int i = 0; i < sounds.entries.Num( ) && success; ++i ) {
+		const icarusSoundEntry_t &sound = sounds.entries[ i ];
 		success =
-			static_cast<idFile *>( file ) != NULL && WriteIcarusScript( view, stem, *file, result ) && file->Sync( );
+			ExportResolvedSound( assets, sound.reference, sound.path, 16u * 1024u * 1024u, &outputBudget, &workBudget );
+		if ( success ) {
+			published.Append( sound.path );
+			if ( sound.mode != ICARUS_SOUND_DEFAULT ) {
+				idStr shader;
+				success = ExportIcarusSoundShader( sound.path, shader, outputBudget, false,
+												   sound.mode == ICARUS_SOUND_GLOBAL );
+				if ( success ) {
+					published.Append( shader );
+				}
+			}
+		}
 	}
 	if ( !success || !fileSystem->PromoteFile( pending, output ) ) {
 		fileSystem->RemoveFileChecked( pending );
-		common->Warning( "q3Convert: ICARUS translation failed for '%s' (opcode %u at byte %d)", reference.name,
-						 result.opcode, result.offset );
+		for ( int i = 0; i < published.Num( ); ++i ) {
+			fileSystem->RemoveFileChecked( published[ i ] );
+		}
+		common->Warning( "q3Convert: ICARUS translation failed for '%s' (opcode %u at byte %d)",
+						 failurePath[ 0 ] != '\0' ? failurePath : reference.name, result.opcode, result.offset );
 		return;
 	}
 	common->Printf( "q3Convert: translated ICARUS '%s': %d instructions -> %s\n", reference.name, result.instructions,
 					output.c_str( ) );
 }
 
+static bool BindStaticMd3Materials( assetSet_t &assets, const idList<surfaceMesh_t> &meshes, const char *stem,
+									uint64_t meshBytes, idList<idStr> &names, idList<const char *> &materials,
+									idList<idStr> &owned, uint64_t &work, uint64_t &outputBudget,
+									const char *entityModeShader ) {
+	librarySettings_t options;
+	const uint64_t bindingBytes = uint64_t( meshes.Num( ) ) * ( 2 * sizeof( idStr ) + sizeof( const char * ) + 1024 );
+	if ( meshBytes + bindingBytes >= options.shaders.limits.memoryLimit ) {
+		return false;
+	}
+	options.shaders.limits.memoryLimit -= size_t( meshBytes + bindingBytes );
+	options.shaders.limits.maximumReferences = work;
+	shaderLibrary_t library;
+	if ( !library.Open( assets, options ) || library.Diagnostic( ).references > work ) {
+		common->Warning( "q3Convert: cannot index native MD3 material sources" );
+		return false;
+	}
+	work -= library.Diagnostic( ).references;
+	const shaderView_t			implicitSource;
+	const idList<unsigned char> implicitBytes;
+	uint64_t					imageWork = outputBudget;
+	names.SetNum( meshes.Num( ) );
+	materials.SetNum( meshes.Num( ) );
+	idList<idStr> sourceNames;
+	sourceNames.SetNum( meshes.Num( ) );
+	for ( int surface = 0; surface < meshes.Num( ); ++surface ) {
+		char normalized[ 512 ];
+		if ( !archiveView_t::Normalize( meshes[ surface ].shader.name, normalized ) ) {
+			return false;
+		}
+		const int				   definitionIndex = library.FindModelShader( normalized );
+		const libraryDefinition_t *definition = library.Definition( definitionIndex );
+		const libraryFile_t		  *source	  = definition != NULL ? library.File( definition->file ) : NULL;
+		if ( definition != NULL && source == NULL ) {
+			return false;
+		}
+		sourceNames[ surface ] = definition != NULL ? definition->name : normalized;
+		int shared			   = 0;
+		while ( shared < surface && sourceNames[ shared ] != sourceNames[ surface ] ) {
+			++shared;
+		}
+		if ( shared < surface ) {
+			materials[ surface ] = materials[ shared ];
+			continue;
+		}
+		const idStr materialStem = idStr( stem ) + va( "_md3_%d", surface );
+		uint64_t	otherHeld	 = meshBytes + bindingBytes + library.MemoryBytes( );
+		if ( source != NULL ) {
+			otherHeld -= source->view.MemoryBytes( ) + uint64_t( source->bytes.NumAllocated( ) );
+		}
+		if ( !ExportMaterial(
+				 assets, source != NULL ? source->view : implicitSource, source != NULL ? source->bytes : implicitBytes,
+				 definition != NULL ? definition->shader : -1, otherHeld, materialStem, names[ surface ], owned, work,
+				 outputBudget, imageWork, definition == NULL ? normalized : NULL, NULL, false, NULL,
+				 entityModeShader != NULL && sourceNames[ surface ].Icmp( entityModeShader ) == 0 ) ||
+			 names[ surface ].IsEmpty( ) ) {
+			common->Warning( "q3Convert: failed MD3 shader '%s' on surface %d", normalized, surface );
+			return false;
+		}
+		materials[ surface ] = names[ surface ].c_str( );
+	}
+	return true;
+}
+
+static bool ExportStaticMd3( const char *base, const char *member, const char *stem, idList<idStr> *published,
+							 const char *entityModeShader, const placedMd3Export_t *placed ) {
+	char logical[ 512 ];
+	if ( !idGameDirPolicy::IsPortableSegment( stem ) || strlen( stem ) > 180 ||
+		 !archiveView_t::Normalize( member, logical ) || idStr::Cmpn( logical, "models/", 7 ) != 0 ||
+		 !idStr::CheckExtension( logical, ".md3" ) ) {
+		common->Warning( "q3Convert: expected a models/ MD3 member and a portable output stem" );
+		return false;
+	}
+	const idStr output	= idStr( "models/q3convert/" ) + stem + ".lwo";
+	const idStr pending = output + ".pending";
+	if ( fileSystem->ReadFile( output, NULL ) >= 0 || fileSystem->ReadFile( pending, NULL ) >= 0 ) {
+		common->Warning( "q3Convert: MD3 output already exists: %s", output.c_str( ) );
+		return false;
+	}
+	assetSet_t			  localAssets;
+	assetSet_t			 &assets = placed != NULL ? placed->assets : localAssets;
+	assetReference_t	  reference;
+	idList<unsigned char> bytes;
+	bspSettings_t		  limits;
+	const uint64_t		  held = placed != NULL ? placed->held : 0;
+	if ( held >= limits.memoryLimit ) {
+		return false;
+	}
+	limits.memoryLimit -= size_t( held );
+	if ( placed != NULL ) {
+		limits.maximumReferences = placed->work;
+	}
+	if ( ( placed == NULL && !OpenSources( base, assets, limits ) ) || !assets.Find( logical, reference ) ||
+		 !assets.Read( reference, bytes, 64u * 1024u * 1024u ) || assets.MemoryBytes( ) >= limits.memoryLimit ||
+		 assets.Diagnostic( ).references > limits.maximumReferences ) {
+		common->Warning( "q3Convert: cannot read retail MD3 %s", logical );
+		return false;
+	}
+	limits.memoryLimit -= size_t( assets.MemoryBytes( ) );
+	limits.maximumReferences -= assets.Diagnostic( ).references;
+	idList<surfaceMesh_t> meshes;
+	if ( !ReadStaticMd3( bytes.Ptr( ), bytes.Num( ), limits, meshes ) ) {
+		common->Warning( "q3Convert: malformed or unsupported static MD3 %s", logical );
+		return false;
+	}
+	bytes.Clear( );
+
+	uint64_t meshBytes = uint64_t( meshes.NumAllocated( ) ) * sizeof( surfaceMesh_t );
+	uint64_t work	   = limits.maximumReferences;
+	for ( int i = 0; i < meshes.Num( ); ++i ) {
+		const surfaceMesh_t &mesh = meshes[ i ];
+		meshBytes += uint64_t( mesh.vertices.NumAllocated( ) ) * sizeof( meshVertex_t ) +
+					 uint64_t( mesh.indices.NumAllocated( ) ) * sizeof( int );
+		work -= 1 + uint64_t( mesh.vertices.Num( ) ) + uint64_t( mesh.indices.Num( ) );
+	}
+	if ( placed != NULL ) {
+		const mapScriptRunner_t &pose = placed->runner;
+		const idMat3			 axis =
+			idAngles( pose.placedAngles[ 0 ], pose.placedAngles[ 1 ], pose.placedAngles[ 2 ] ).ToMat3( );
+		const float rows[ 3 ][ 3 ] = { { axis[ 0 ].x, axis[ 0 ].y, axis[ 0 ].z },
+									   { axis[ 1 ].x, axis[ 1 ].y, axis[ 1 ].z },
+									   { axis[ 2 ].x, axis[ 2 ].y, axis[ 2 ].z } };
+		if ( !TransformStaticMd3( meshes, pose.placedScale, rows, limits, work ) ) {
+			return false;
+		}
+	}
+	uint64_t			 outputBudget = placed != NULL ? placed->output : 512u * 1024u * 1024u;
+	idList<idStr>		 owned;
+	idList<idStr>		 names;
+	idList<const char *> materials;
+	lwoReport_t			 report;
+	bool				 staged = false;
+	bool success = BindStaticMd3Materials( assets, meshes, stem, meshBytes + held, names, materials, owned, work,
+										   outputBudget, entityModeShader );
+	if ( success ) {
+		lwoSettings_t settings;
+		settings.geometry.limits				   = limits;
+		settings.geometry.limits.maximumReferences = work;
+		settings.outputLimit					   = outputBudget;
+		settings.materialNames					   = materials.Ptr( );
+		settings.materialNameCount				   = materials.Num( );
+		idFileLocal destination( fileSystem->OpenFileWrite( pending.c_str( ) ) );
+		staged	= static_cast<idFile *>( destination ) != NULL;
+		success = staged && WriteLwoStaticMeshes( meshes, *destination, settings, report ) && destination->Sync( );
+	}
+	if ( !success || fileSystem->ReadFile( output, NULL ) >= 0 ||
+		 !fileSystem->PromoteFile( pending.c_str( ), output.c_str( ) ) ) {
+		bool cleaned = true;
+		if ( staged ) {
+			cleaned = fileSystem->RemoveFileChecked( pending.c_str( ) );
+		}
+		for ( int i = owned.Num( ) - 1; i >= 0; --i ) {
+			cleaned &= fileSystem->RemoveFileChecked( owned[ i ].c_str( ) );
+		}
+		common->Warning( "q3Convert: MD3 export failed for %s (LWO error %d, cleanup %s)", logical, int( report.error ),
+						 cleaned ? "complete" : "incomplete" );
+		return false;
+	}
+	if ( placed != NULL ) {
+		placed->work   = work - report.references;
+		placed->output = outputBudget - report.bytesWritten;
+	}
+	if ( published != NULL ) {
+		for ( int i = 0; i < owned.Num( ); ++i ) {
+			published->Append( owned[ i ] );
+		}
+		published->Append( output );
+	}
+	common->Printf( "q3Convert: exported static MD3 %s -> %s (%u vertices, %u triangles, %d native materials)\n",
+					logical, output.c_str( ), unsigned( report.vertices ), unsigned( report.triangles ),
+					report.materials );
+	return true;
+}
+
+enum jk2WeaponView_t {
+	JK2_VIEW_BRYAR,
+	JK2_VIEW_E11,
+	JK2_VIEW_BATON,
+	JK2_VIEW_REPEATER,
+	JK2_VIEW_FLECHETTE,
+	JK2_VIEW_ROCKET,
+	JK2_VIEW_DEMP2,
+	JK2_VIEW_THERMAL,
+	JK2_VIEW_BOWCASTER,
+	JK2_VIEW_DISRUPTOR,
+	JK2_VIEW_TRIPMINE,
+	JK2_VIEW_DETPACK
+};
+
+static bool ExportJK2TaggedWeaponView( const char *base, jk2WeaponView_t profile, idList<idStr> *bundle = NULL ) {
+	struct weaponViewSource_t {
+		const char *stem;
+		const char *model;
+		const char *hand;
+		int			surfaceCount;
+	};
+
+	const weaponViewSource_t sources[] = {
+		{ "jkx_bryar_view", "models/weapons2/briar_pistol/briar_pistol.md3",
+		  "models/weapons2/briar_pistol/briar_pistol_hand.md3", 1 },
+		{ "jkx_e11_view", "models/weapons2/blaster_r/blaster.md3", "models/weapons2/blaster_r/blaster_hand.md3", 5 },
+		{ "jkx_baton_view", "models/weapons2/stun_baton/baton.md3", "models/weapons2/stun_baton/baton_hand.md3", 1 },
+		{ "jkx_repeater_view", "models/weapons2/heavy_repeater/heavy_repeater.md3",
+		  "models/weapons2/heavy_repeater/heavy_repeater_hand.md3", 1 },
+		{ "jkx_flechette_view", "models/weapons2/golan_arms/golan_arms.md3",
+		  "models/weapons2/golan_arms/golan_arms_hand.md3", 3 },
+		{ "jkx_rocket_view", "models/weapons2/merr_sonn/merr_sonn.md3", "models/weapons2/merr_sonn/merr_sonn_hand.md3",
+		  2 },
+		{ "jkx_demp2_view", "models/weapons2/demp2/demp2.md3", "models/weapons2/demp2/demp2_hand.md3", 7 },
+		{ "jkx_thermal_view", "models/weapons2/thermal/thermal.md3", "models/weapons2/thermal/thermal_hand.md3", 2 },
+		{ "jkx_bowcaster_view", "models/weapons2/bowcaster/bowcaster.md3",
+		  "models/weapons2/bowcaster/bowcaster_hand.md3", 2 },
+		{ "jkx_disruptor_view", "models/weapons2/disruptor/disruptor.md3",
+		  "models/weapons2/disruptor/disruptor_hand.md3", 3 },
+		{ "jkx_tripmine_view", "models/weapons2/laser_trap/laser_trap.md3",
+		  "models/weapons2/laser_trap/laser_trap_hand.md3", 5 },
+		{ "jkx_detpack_view", "models/weapons2/detpack/det_pack.md3", "models/weapons2/detpack/det_pack_hand.md3",
+		  3 } };
+	const weaponViewSource_t &source   = sources[ profile ];
+	const char				 *stem	   = source.stem;
+	const idStr meshPath = va( "models/q3convert/%s.md5mesh", stem );
+	const idStr defPath	 = va( "def/%s.def", stem );
+
+	struct clip_t {
+		idStr		path;
+		int			first;
+		int			count;
+	};
+
+	// The Raven torso-to-weapon mapping uses frame 0 for ready, frames 1–6
+	// for firing, 6–10 for dropping and 11–14 for raising.
+	const clip_t clips[]   = { { va( "models/q3convert/%s_idle.md5anim", stem ), 0, 1 },
+							   { va( "models/q3convert/%s_fire.md5anim", stem ), 1, 6 },
+							   { va( "models/q3convert/%s_putaway.md5anim", stem ), 6, 5 },
+							   { va( "models/q3convert/%s_raise.md5anim", stem ), 11, 4 } };
+	const idStr outputs[] = { meshPath, clips[ 0 ].path, clips[ 1 ].path, clips[ 2 ].path, clips[ 3 ].path, defPath };
+	for ( const idStr &output : outputs ) {
+		if ( fileSystem->ReadFile( output, NULL ) >= 0 || fileSystem->ReadFile( output + ".pending", NULL ) >= 0 ) {
+			common->Warning( "q3Convert: tagged weapon view asset already exists: %s", output.c_str( ) );
+			return false;
+		}
+	}
+	assetSet_t	  assets;
+	bspSettings_t limits;
+	if ( !OpenSources( base, assets, limits ) || assets.MemoryBytes( ) >= limits.memoryLimit ||
+		 assets.Diagnostic( ).references > limits.maximumReferences ) {
+		common->Warning( "q3Convert: cannot open bounded tagged weapon view source assets" );
+		return false;
+	}
+	limits.memoryLimit -= size_t( assets.MemoryBytes( ) );
+	limits.maximumReferences -= assets.Diagnostic( ).references;
+	assetReference_t	  reference;
+	idList<unsigned char> bytes;
+	idList<surfaceMesh_t> meshes;
+	idList<md3TagPose_t>  flash;
+	idList<md3TagPose_t>  weapon;
+	if ( !assets.Find( source.model, reference ) || !assets.Read( reference, bytes, 128u * 1024u ) ||
+		 !ReadStaticMd3( bytes.Ptr( ), bytes.Num( ), limits, meshes ) || meshes.Num( ) != source.surfaceCount ||
+		 !ReadMd3TagTrack( bytes.Ptr( ), bytes.Num( ), "tag_flash", false, limits, flash ) || flash.Num( ) != 1 ||
+		 !assets.Find( source.hand, reference ) || !assets.Read( reference, bytes, 128u * 1024u ) ||
+		 !ReadMd3TagTrack( bytes.Ptr( ), bytes.Num( ), "tag_weapon", true, limits, weapon ) || weapon.Num( ) != 15 ) {
+		common->Warning( "q3Convert: invalid tagged weapon mesh, muzzle tag or 15-frame hand track" );
+		return false;
+	}
+	if ( profile == JK2_VIEW_DISRUPTOR ) {
+		idList<surfaceMesh_t> barrel;
+		if ( !assets.Find( "models/weapons2/disruptor/disruptor_barrel.md3", reference ) ||
+			 !assets.Read( reference, bytes, 128u * 1024u ) ||
+			 !ReadStaticMd3( bytes.Ptr( ), bytes.Num( ), limits, barrel ) || barrel.Num( ) != 1 ) {
+			common->Warning( "q3Convert: invalid disruptor weapon-space barrel mesh" );
+			return false;
+		}
+		// Historical Arsenal appends this Raven barrel in shared weapon space before hand attachment.
+		meshes.Append( barrel[ 0 ] );
+	}
+	uint64_t held = uint64_t( meshes.NumAllocated( ) ) * sizeof( surfaceMesh_t ) + uint64_t( bytes.NumAllocated( ) ) +
+					uint64_t( flash.NumAllocated( ) + weapon.NumAllocated( ) ) * sizeof( md3TagPose_t );
+	for ( int i = 0; i < meshes.Num( ); ++i ) {
+		const surfaceMesh_t &mesh = meshes[ i ];
+		held += uint64_t( mesh.vertices.NumAllocated( ) ) * sizeof( meshVertex_t ) +
+				uint64_t( mesh.indices.NumAllocated( ) ) * sizeof( int );
+	}
+	uint64_t			 work = limits.maximumReferences;
+	// Retail view images can exceed 1 MiB individually (for example laser_trap.tga).
+	// Keep aggregate image/declaration output bounded and charge it to the memory limit below.
+	uint64_t			 outputBudget = 4u * 1024u * 1024u;
+	idList<idStr>		 native;
+	idList<const char *> materials;
+	idList<idStr>		 owned;
+	idFile_Memory		 generated;
+	bool				 success =
+		held + outputBudget <= limits.memoryLimit &&
+		BindStaticMd3Materials( assets, meshes, stem, held, native, materials, owned, work, outputBudget, NULL ) &&
+		materials.Num( ) == meshes.Num( ) &&
+		WriteMd5TaggedWeaponMesh( generated, meshes.Ptr( ), meshes.Num( ), materials.Ptr( ), weapon[ 0 ], flash[ 0 ],
+								  limits ) &&
+		PublishGeneratedFile( meshPath, generated.GetDataPtr( ), generated.Length( ) );
+	if ( success ) {
+		owned.Append( meshPath );
+	}
+	for ( const clip_t &clip : clips ) {
+		if ( !success ) {
+			break;
+		}
+		generated.Clear( false );
+		success = WriteMd5TaggedWeaponAnim( generated, meshes.Ptr( ), meshes.Num( ), weapon.Ptr( ) + clip.first,
+											clip.count, flash[ 0 ], 20, limits ) &&
+				  PublishGeneratedFile( clip.path, generated.GetDataPtr( ), generated.Length( ) );
+		if ( success ) {
+			owned.Append( clip.path );
+		}
+	}
+	idStr definition = va( "model %s_model\n{\nmesh %s\n", stem, meshPath.c_str( ) );
+	definition += va( "anim idle %s\nanim fire %s\nanim altfire %s\nanim putaway %s\nanim raise %s\n}\n",
+					  clips[ 0 ].path.c_str( ), clips[ 1 ].path.c_str( ), clips[ 1 ].path.c_str( ),
+					  clips[ 2 ].path.c_str( ), clips[ 3 ].path.c_str( ) );
+	if ( success && PublishGeneratedFile( defPath, definition.c_str( ), definition.Length( ) ) ) {
+		if ( bundle != NULL ) {
+			for ( int index = 0; index < owned.Num( ); ++index ) {
+				bundle->Append( owned[ index ] );
+			}
+			bundle->Append( defPath );
+		}
+		common->Printf( "q3Convert: exported %s mesh, 15 retail hand poses and tag_flash\n", stem );
+		return true;
+	}
+	for ( int index = owned.Num( ) - 1; index >= 0; --index ) {
+		if ( !fileSystem->RemoveFileChecked( owned[ index ].c_str( ) ) ) {
+			common->Warning( "q3Convert: cannot remove failed tagged weapon view asset '%s'", owned[ index ].c_str( ) );
+		}
+	}
+	common->Warning( "q3Convert: tagged weapon view export failed" );
+	return false;
+}
+
 static bool BindSkeletalMaterials( assetSet_t &assets, const glmView_t &mesh, const char *skinMember, const char *stem,
 								   uint64_t held, idList<idStr> &native, idList<const char *> &materials,
-								   idList<idStr> &owned ) {
+								   idList<idStr> &owned, bool actorFill, const char *hiddenSurface,
+								   const char *entityModeShader ) {
 	assetReference_t		 reference;
 	idList<unsigned char>	 skinBytes;
 	idList<ravenSkinEntry_t> skin;
@@ -2712,8 +8833,11 @@ static bool BindSkeletalMaterials( assetSet_t &assets, const glmView_t &mesh, co
 		if ( !mesh.ReadSurface( i, surface ) ) {
 			return false;
 		}
+		materials[ i ] = NULL;
+		if ( hiddenSurface != NULL && idStr::Icmp( surface.name, hiddenSurface ) == 0 ) {
+			continue;
+		}
 		const char *shader = RavenSurfaceShader( surface, skin );
-		materials[ i ]	   = NULL;
 		if ( shader == NULL ) {
 			continue;
 		}
@@ -2721,9 +8845,34 @@ static bool BindSkeletalMaterials( assetSet_t &assets, const glmView_t &mesh, co
 		if ( !archiveView_t::Normalize( shader, normalized ) ) {
 			return false;
 		}
-		sourceNames[ i ] = normalized;
+		int						   definitionIndex	  = library.FindModelShader( normalized );
+		const libraryDefinition_t *authoredDefinition = library.Definition( definitionIndex );
+		idStr					   authoredName = authoredDefinition != NULL ? authoredDefinition->name : normalized;
+		if ( authoredName.Icmp( "models/map_objects/imp_mine/turret_chair" ) == 0 ||
+			 authoredName.Icmp( "models/map_objects/imp_mine/turret_chair.tga" ) == 0 ) {
+			authoredName	= "models/map_objects/imp_mine/turret_chair_on";
+			definitionIndex = library.Find( authoredName );
+			if ( definitionIndex < 0 ) {
+				common->Warning( "q3Convert: missing active mounted chair shader '%s'", authoredName.c_str( ) );
+				return false;
+			}
+		}
+		if ( entityModeShader != NULL && definitionIndex < 0 && idStr::CheckExtension( normalized, ".tga" ) ) {
+			idStr withoutExtension = normalized;
+			withoutExtension.StripFileExtension( );
+			if ( withoutExtension.Icmp( entityModeShader ) == 0 ) {
+				definitionIndex = library.Find( withoutExtension );
+				authoredName	= withoutExtension;
+			}
+		}
+		const bool entityModeFrames = entityModeShader != NULL && authoredName.Icmp( entityModeShader ) == 0;
+		if ( entityModeFrames && definitionIndex < 0 ) {
+			common->Warning( "q3Convert: missing entity-controlled shader '%s'", authoredName.c_str( ) );
+			return false;
+		}
+		sourceNames[ i ] = authoredName;
 		int shared		 = 0;
-		while ( shared < i && sourceNames[ shared ].Icmp( normalized ) != 0 ) {
+		while ( shared < i && sourceNames[ shared ].Icmp( authoredName ) != 0 ) {
 			++shared;
 		}
 		if ( shared < i ) {
@@ -2731,15 +8880,15 @@ static bool BindSkeletalMaterials( assetSet_t &assets, const glmView_t &mesh, co
 			continue;
 		}
 		const idStr				   materialStem = idStr( stem ) + "_skin_" + va( "%d", i );
-		const libraryDefinition_t *definition	= library.Definition( library.FindModelShader( normalized ) );
+		const libraryDefinition_t *definition	= library.Definition( definitionIndex );
 		const libraryFile_t		  *source		= definition != NULL ? library.File( definition->file ) : NULL;
 		const uint64_t			   extra = source == NULL ? library.MemoryBytes( )
 														  : library.MemoryBytes( ) - source->view.MemoryBytes( ) -
 																uint64_t( source->bytes.NumAllocated( ) );
-		if ( !ExportMaterial( assets, source != NULL ? source->view : implicitSource,
-							  source != NULL ? source->bytes : implicitBytes,
-							  definition != NULL ? definition->shader : -1, held + extra, materialStem, native[ i ],
-							  owned, work, output, imageWork, source == NULL ? normalized : NULL ) ) {
+		if ( !ExportMaterial(
+				 assets, source != NULL ? source->view : implicitSource, source != NULL ? source->bytes : implicitBytes,
+				 definition != NULL ? definition->shader : -1, held + extra, materialStem, native[ i ], owned, work,
+				 output, imageWork, source == NULL ? normalized : NULL, NULL, actorFill, NULL, entityModeFrames ) ) {
 			common->Warning( "q3Convert: failed skeletal shader '%s' on '%s'", normalized, surface.name );
 			return false;
 		}
@@ -2779,10 +8928,120 @@ static void InspectSkeletalTags( const glmView_t &mesh, const glaView_t &skeleto
 					unsupportedTags, skeleton.BoneCount( ), skeleton.FrameCount( ) );
 }
 
+struct skeletalAttachment_t {
+	const char *tagName;
+	idStr		joint;
+	idVec3		offset;
+	idAngles	angles;
+};
+
+static bool ReadSkeletalAttachment( const glmView_t &mesh, const glaView_t &skeleton,
+									skeletalAttachment_t &attachment ) {
+	for ( int i = 0; i < mesh.SurfaceCount( ); ++i ) {
+		glmSurface_t surface;
+		if ( !mesh.ReadSurface( i, surface ) ) {
+			return false;
+		}
+		if ( idStr::Icmp( surface.name, attachment.tagName ) != 0 ) {
+			continue;
+		}
+		ravenRigidTag_t tag;
+		glaBone_t		bone;
+		if ( !ReadRavenRigidTag( mesh, skeleton, i, tag ) || !skeleton.ReadBone( tag.bone, bone ) ) {
+			return false;
+		}
+		idVec3 first;
+		idVec3 second;
+		idVec3 third;
+		for ( int j = 0; j < 3; ++j ) {
+			attachment.offset[ j ] = float( tag.origin[ j ] );
+			// Raven attachment columns are (-tag X, tag Y, -tag Z).
+			// The converted child has a +90 degree Z rotation, so apply its inverse here.
+			first[ j ]	= -float( tag.axis[ 1 ][ j ] );
+			second[ j ] = -float( tag.axis[ 0 ][ j ] );
+			third[ j ]	= -float( tag.axis[ 2 ][ j ] );
+		}
+		attachment.joint  = bone.name;
+		attachment.angles = idMat3( first, second, third ).ToAngles( );
+		return true;
+	}
+	return false;
+}
+
+// A rigid GLM uses Raven's identity skeleton. Export its original bind pose
+// for native entities which do not own an animator.
+static bool WriteRigidGlm( idFile &file, const glmView_t &mesh, const char *const *materials ) {
+	if ( mesh.BoneCount( ) != 1 || materials == NULL ) {
+		return false;
+	}
+	idList<surfaceMesh_t> meshes;
+	idList<const char *>  names;
+	bspSettings_t		  limits;
+	uint64_t			  memory = 0;
+	for ( int i = 0; i < mesh.SurfaceCount( ); ++i ) {
+		if ( materials[ i ] == NULL ) {
+			continue;
+		}
+		glmSurface_t surface;
+		if ( !mesh.ReadSurface( i, surface ) ) {
+			return false;
+		}
+		const uint64_t indices = uint64_t( surface.triangles ) * 3;
+		memory +=
+			sizeof( surfaceMesh_t ) + uint64_t( surface.vertices ) * sizeof( meshVertex_t ) + indices * sizeof( int );
+		if ( memory > limits.memoryLimit || indices > idMath::INT_MAX ) {
+			return false;
+		}
+		surfaceMesh_t &output = meshes.Alloc( );
+		output.vertices.SetNum( surface.vertices );
+		output.indices.SetNum( static_cast<int>( indices ) );
+		for ( int j = 0; j < surface.vertices; ++j ) {
+			glmVertex_t source;
+			if ( !mesh.ReadVertex( i, j, source ) ) {
+				return false;
+			}
+			meshVertex_t &vertex = output.vertices[ j ];
+			vertex				 = meshVertex_t( );
+			vertex.xyz[ 0 ]		 = -source.position[ 1 ];
+			vertex.xyz[ 1 ]		 = source.position[ 0 ];
+			vertex.xyz[ 2 ]		 = source.position[ 2 ];
+			vertex.normal[ 0 ]	 = -source.normal[ 1 ];
+			vertex.normal[ 1 ]	 = source.normal[ 0 ];
+			vertex.normal[ 2 ]	 = source.normal[ 2 ];
+			vertex.st[ 0 ]		 = source.uv[ 0 ];
+			vertex.st[ 1 ]		 = source.uv[ 1 ];
+			for ( int channel = 0; channel < 4; ++channel ) {
+				vertex.color[ 0 ][ channel ] = 1.0f;
+			}
+		}
+		for ( int j = 0; j < surface.triangles; ++j ) {
+			uint32_t triangle[ 3 ];
+			if ( !mesh.ReadTriangle( i, j, triangle ) ) {
+				return false;
+			}
+			for ( int k = 0; k < 3; ++k ) {
+				output.indices[ j * 3 + k ] = static_cast<int>( triangle[ k ] );
+			}
+		}
+		output.renderable = true;
+		output.valid	  = true;
+		names.Append( materials[ i ] );
+	}
+	lwoSettings_t settings;
+	settings.geometry.limits   = limits;
+	settings.materialNames	   = names.Ptr( );
+	settings.materialNameCount = names.Num( );
+	lwoReport_t report;
+	return WriteLwoStaticMeshes( meshes, file, settings, report );
+}
+
 // A NULL stem requests read-only tag inspection using the same input checks.
 static void ExportSkeletal( const char *base, const char *meshMember, const char *skeletonMember, const char *stem,
 							const int *clip = NULL, const char *clipName = NULL, const char *skinMember = NULL,
-							float rootSpeed = 0.0f ) {
+							float rootSpeed = 0.0f, bool actorFill = false, idList<idStr> *bundle = NULL,
+							skeletalAttachment_t *attachment = NULL, const char *hiddenSurface = NULL,
+							const char *entityModeShader = NULL, int attachmentCount = 1, bool rigidModel = false,
+							idVec3 *weaponMuzzle = NULL, bool anatomicalHumanoid = false ) {
 	if ( stem != NULL && !idGameDirPolicy::IsPortableSegment( stem ) ) {
 		common->Warning( "q3Convert: invalid skeletal output stem" );
 		return;
@@ -2794,6 +9053,10 @@ static void ExportSkeletal( const char *base, const char *meshMember, const char
 	idList<unsigned char> skeletonBytes;
 	const int			  maximumInput = 64 * 1024 * 1024;
 	const bool			  useDefault   = idStr::Cmp( skeletonMember, "*default" ) == 0;
+	if ( rigidModel && ( !useDefault || clip != NULL || clipName != NULL ) ) {
+		common->Warning( "q3Convert: a rigid GLM requires the default skeleton and no clip" );
+		return;
+	}
 	if ( useDefault && clipName != NULL ) {
 		common->Warning( "q3Convert: the built-in GLM skeleton has no named animation clips" );
 		return;
@@ -2823,8 +9086,42 @@ static void ExportSkeletal( const char *base, const char *meshMember, const char
 			return;
 		}
 	}
+	if ( attachment != NULL ) {
+		for ( int i = 0; i < attachmentCount; ++i ) {
+			if ( !ReadSkeletalAttachment( mesh, skeleton, attachment[ i ] ) ) {
+				common->Warning( "q3Convert: invalid attachment '%s' in '%s'", attachment[ i ].tagName, meshMember );
+				return;
+			}
+		}
+	}
+	if ( weaponMuzzle != NULL ) {
+		bool found = false;
+		for ( int i = 0; useDefault && i < mesh.SurfaceCount( ); ++i ) {
+			glmSurface_t surface;
+			if ( !mesh.ReadSurface( i, surface ) ) {
+				return;
+			}
+			if ( idStr::Icmp( surface.name, "*flash" ) != 0 ) {
+				continue;
+			}
+			ravenRigidTag_t tag;
+			if ( found || !ReadRavenRigidTag( mesh, skeleton, i, tag ) ) {
+				common->Warning( "q3Convert: invalid or duplicate held weapon muzzle in '%s'", meshMember );
+				return;
+			}
+			// The SDK MD5 mesh applies +90 degrees around source Z.
+			weaponMuzzle->Set( -float( tag.origin[ 1 ] ), float( tag.origin[ 0 ] ), float( tag.origin[ 2 ] ) );
+			found = true;
+		}
+		if ( !found ) {
+			common->Warning( "q3Convert: held weapon has no rigid muzzle in '%s'", meshMember );
+			return;
+		}
+	}
 	if ( stem == NULL ) {
-		InspectSkeletalTags( mesh, skeleton );
+		if ( attachment == NULL ) {
+			InspectSkeletalTags( mesh, skeleton );
+		}
 		return;
 	}
 	int namedRange[ 3 ];
@@ -2847,7 +9144,8 @@ static void ExportSkeletal( const char *base, const char *meshMember, const char
 		common->Printf( "q3Convert: Raven clip %s: first %d, count %d, loop %d, source rate %d\n", clipName,
 						authored.first, authored.count, authored.loopFrames, authored.frameRate );
 	}
-	const idStr output	= idStr( "models/q3convert/" ) + stem + ( clip != NULL ? ".md5anim" : ".md5mesh" );
+	const idStr output =
+		idStr( "models/q3convert/" ) + stem + ( rigidModel ? ".lwo" : ( clip != NULL ? ".md5anim" : ".md5mesh" ) );
 	const idStr pending = output + ".pending";
 	if ( fileSystem->ReadFile( output, NULL ) >= 0 || fileSystem->ReadFile( pending, NULL ) >= 0 ) {
 		common->Warning( "q3Convert: skeletal output already exists: %s", output.c_str( ) );
@@ -2857,16 +9155,23 @@ static void ExportSkeletal( const char *base, const char *meshMember, const char
 	idList<idStr>		 nativeMaterials;
 	idList<const char *> materials;
 	const uint64_t		 held = uint64_t( meshBytes.NumAllocated( ) ) + skeletonBytes.NumAllocated( );
-	const bool bound = skinMember == NULL ||
-					   BindSkeletalMaterials( assets, mesh, skinMember, stem, held, nativeMaterials, materials, owned );
+	const bool			 bound =
+		skinMember == NULL || BindSkeletalMaterials( assets, mesh, skinMember, stem, held, nativeMaterials, materials,
+													 owned, actorFill, hiddenSurface, entityModeShader );
 	bool	   written = false;
 	if ( bound ) {
 		idFileLocal file( fileSystem->OpenFileWrite( pending ) );
-		written = static_cast<idFile *>( file ) != NULL &&
-				  ( clip != NULL ? WriteMd5Anim( *file, mesh, skeleton, clip[ 0 ], clip[ 1 ], clip[ 2 ],
-												 bspSettings_t( ), rootSpeed )
-								 : WriteMd5Mesh( *file, mesh, skeleton, bspSettings_t( ), materials.Ptr( ) ) ) &&
-				  file->Sync( );
+		if ( static_cast<idFile *>( file ) != NULL ) {
+			if ( rigidModel ) {
+				written = WriteRigidGlm( *file, mesh, materials.Ptr( ) );
+			} else if ( clip != NULL ) {
+				written = WriteMd5Anim( *file, mesh, skeleton, clip[ 0 ], clip[ 1 ], clip[ 2 ], bspSettings_t( ),
+										rootSpeed, anatomicalHumanoid );
+			} else {
+				written = WriteMd5Mesh( *file, mesh, skeleton, bspSettings_t( ), materials.Ptr( ), anatomicalHumanoid );
+			}
+			written = written && file->Sync( );
+		}
 	}
 	if ( !written || !fileSystem->PromoteFile( pending, output ) ) {
 		if ( bound ) {
@@ -2875,10 +9180,18 @@ static void ExportSkeletal( const char *base, const char *meshMember, const char
 		for ( int i = 0; i < owned.Num( ); ++i ) {
 			fileSystem->RemoveFileChecked( owned[ i ] );
 		}
-		common->Warning( "q3Convert: MD5 export failed" );
+		common->Warning( "q3Convert: skeletal model export failed" );
 		return;
 	}
-	if ( clip != NULL ) {
+	if ( bundle != NULL ) {
+		for ( int i = 0; i < owned.Num( ); ++i ) {
+			bundle->Append( owned[ i ] );
+		}
+		bundle->Append( output );
+	}
+	if ( rigidModel ) {
+		common->Printf( "q3Convert: wrote rigid GLM as native LWO %s\n", output.c_str( ) );
+	} else if ( clip != NULL ) {
 		common->Printf( "q3Convert: wrote native MD5 animation %s (%d frames at %d fps)\n", output.c_str( ), clip[ 1 ],
 						( clip[ 2 ] < 0 ? -clip[ 2 ] : clip[ 2 ] ) );
 	} else if ( skinMember != NULL && strcmp( skinMember, "-" ) == 0 ) {
@@ -2888,6 +9201,3363 @@ static void ExportSkeletal( const char *base, const char *meshMember, const char
 	} else {
 		common->Printf( "q3Convert: wrote native MD5 mesh %s; source material names retained\n", output.c_str( ) );
 	}
+}
+
+static const char *const jk2FaceClips[] = { "FACE_TALK1", "FACE_TALK2", "FACE_TALK3", "FACE_TALK4", "FACE_DEAD" };
+
+static idStr JK2FaceClipStem( const char *pose ) {
+	idStr stem = idStr( "jkx_" ) + pose;
+	stem.ToLower( );
+	return stem;
+}
+
+// All enabled models use the same validated retail _humanoid skeleton.
+static void AppendJK2ActorChannels( idStr &definition ) {
+	bool hasFaceClips = true;
+	for ( const char *pose : jk2FaceClips ) {
+		const idStr animation = "models/q3convert/" + JK2FaceClipStem( pose ) + ".md5anim";
+		if ( fileSystem->ReadFile( animation, NULL ) <= 0 ) {
+			hasFaceClips = false;
+			break;
+		}
+	}
+	if ( !hasFaceClips ) {
+		definition += "channel torso ( *lower_lumbar )\nchannel legs ( *jkx_origin -*lower_lumbar )\n";
+		return;
+	}
+	// The native decl assigns each joint to its first channel, including descendants.
+	definition += "channel torso ( *lower_lumbar -*face )\nchannel legs ( *jkx_origin -*lower_lumbar -*face )\n";
+	definition += "channel head ( *face )\n";
+	for ( const char *pose : jk2FaceClips ) {
+		const idStr stem = JK2FaceClipStem( pose );
+		definition += va( "anim %s models/q3convert/%s.md5anim\n", pose, stem.c_str( ) );
+	}
+}
+
+static void ExportJK2FacePoses( const char *base ) {
+	const char *const mesh	   = "models/players/kyle/model.glm";
+	const char *const skeleton = "models/players/_humanoid/_humanoid.gla";
+	idList<idStr>	  owned;
+	for ( const char *pose : jk2FaceClips ) {
+		const idStr stem   = JK2FaceClipStem( pose );
+		const int	before = owned.Num( );
+		ExportSkeletal( base, mesh, skeleton, stem, NULL, pose, NULL, 0.0f, false, &owned );
+		if ( owned.Num( ) != before + 1 ) {
+			for ( int index = owned.Num( ) - 1; index >= 0; --index ) {
+				fileSystem->RemoveFileChecked( owned[ index ] );
+			}
+			common->Warning( "q3Convert: facial pose export failed for '%s'", pose );
+			return;
+		}
+	}
+	common->Printf( "q3Convert: exported the five authored JK2 facial poses\n" );
+}
+
+static void ExportJK2BridgeActors( const char *base ) {
+	static const char *const janClips[]	  = { "CONSOLE1",		  "CONSOLE2_PARTIAL",
+											  "HEADNOD",		  "HEADTILTLSTART",
+											  "HEADTILTLSTOP",	  "SIT",
+											  "TALKL1",			  "TALKL1MIDTOSTART",
+											  "TALKL1MIDTOSTOP",  "TALKL1START",
+											  "TALKL1STARTTOMID", "TALKL1STOP",
+											  "TALKL1STOPTOMID",  NULL };
+	static const char *const kyleClips[]  = { "CONSOLE1",	 "HEADSHAKE",		 "HEADTILTRSTART",	 "HEADTILTRSTOP",
+											  "SIT",		 "TALKR1",			 "TALKR1MIDTOSTART", "TALKR1MIDTOSTOP",
+											  "TALKR1START", "TALKR1STARTTOMID", "TALKR1STOP",		 "TALKR1STOPTOMID",
+											  NULL };
+	static const char *const actorNames[] = { "jan", "kyle" };
+	static const char *const *const actorClips[] = { janClips, kyleClips };
+	const char					   *skeleton	 = "models/players/_humanoid/_humanoid.gla";
+	const idStr						output		 = "def/jkx_cinematic_actors.def";
+	if ( fileSystem->ReadFile( output, NULL ) >= 0 || fileSystem->ReadFile( output + ".pending", NULL ) >= 0 ) {
+		common->Warning( "q3Convert: JK2 bridge actor bundle already exists" );
+		return;
+	}
+
+	idList<idStr> owned;
+	idStr		  definitions;
+	bool		  success = true;
+	for ( int actor = 0; actor < 2 && success; ++actor ) {
+		const idStr stem	   = idStr( "jkx_cinematic_" ) + actorNames[ actor ];
+		const idStr modelPath  = idStr( "models/players/" ) + actorNames[ actor ];
+		const idStr mesh	   = modelPath + "/model.glm";
+		const idStr skin	   = modelPath + "/model_default.skin";
+		const int	beforeMesh = owned.Num( );
+		ExportSkeletal( base, mesh, skeleton, stem, NULL, NULL, skin, 0.0f, true, &owned );
+		success = owned.Num( ) > beforeMesh;
+		char declaration[ 512 ];
+		idStr::snPrintf( declaration, sizeof( declaration ),
+						 "model %s_model\n{\nmesh models/q3convert/%s.md5mesh\n"
+						 "anim idle models/q3convert/%s_both_cockpit_sit.md5anim\n",
+						 stem.c_str( ), stem.c_str( ), stem.c_str( ) );
+		definitions += declaration;
+		AppendJK2ActorChannels( definitions );
+		for ( int i = 0; actorClips[ actor ][ i ] != NULL && success; ++i ) {
+			const idStr clip	 = idStr( "BOTH_COCKPIT_" ) + actorClips[ actor ][ i ];
+			idStr		clipStem = stem + "_" + clip;
+			clipStem.ToLower( );
+			const int beforeClip = owned.Num( );
+			ExportSkeletal( base, mesh, skeleton, clipStem, NULL, clip, NULL, 0.0f, false, &owned );
+			success = owned.Num( ) > beforeClip;
+			idStr::snPrintf( declaration, sizeof( declaration ), "anim %s models/q3convert/%s.md5anim\n", clip.c_str( ),
+							 clipStem.c_str( ) );
+			definitions += declaration;
+		}
+		idStr::snPrintf( declaration, sizeof( declaration ),
+						 "}\nentityDef %s\n{\n\"inherit\" \"jkx_jan\"\n\"model\" \"%s_model\"\n"
+						 "\"cinematic\" \"1\"\n\"static\" \"1\"\n\"passive\" \"1\"\n\"big_monster\" \"1\"\n"
+						 "\"jkx_actor_fill_material\" \"1\"\n}\n",
+						 stem.c_str( ), stem.c_str( ) );
+		definitions += declaration;
+	}
+	if ( success && PublishGeneratedFile( output, definitions.c_str( ), definitions.Length( ) ) ) {
+		common->Printf( "q3Convert: exported JK2 bridge actors and cockpit clips\n" );
+		return;
+	}
+	for ( int i = 0; i < owned.Num( ); ++i ) {
+		fileSystem->RemoveFileChecked( owned[ i ] );
+	}
+	common->Warning( "q3Convert: JK2 bridge actor export failed; incomplete owned outputs removed" );
+}
+
+static void ExportJK2CinematicHandProps( const char *base ) {
+	const idStr output = CINEMATIC_HAND_DEFS;
+	if ( fileSystem->ReadFile( output, NULL ) >= 0 || fileSystem->ReadFile( output + ".pending", NULL ) >= 0 ) {
+		common->Warning( "q3Convert: JK2 cinematic hand prop bundle already exists" );
+		return;
+	}
+
+	struct handPropBinding_t {
+		const char *actor;
+		const char *mesh;
+		const char *tag;
+		const char *joint;
+		const char *hand;
+		const char *prop;
+		const char *model;
+	};
+
+	const handPropBinding_t bindings[] = {
+		{ "jkx_cinematic2_kyle", "models/players/kyle/model.glm", "*l_hand", "lhand", "left", "comlink",
+		  "jkx_cinematic_comlink_prop_model" },
+		{ "jkx_cinematic3_kyle", "models/players/kyle/model.glm", "*r_hand", "rhang_tag_bone", "right", "crystal",
+		  "jkx_cinematic_crystal_prop_model" },
+		{ "jkx_cinematic3_mon_mothma", "models/players/monmothma/model.glm", "*r_hand", "rhang_tag_bone", "right",
+		  "crystal", "jkx_cinematic_crystal_prop_model" },
+	};
+	const char *const skeleton = "models/players/_humanoid/_humanoid.gla";
+	idStr			  definitions =
+		"model jkx_cinematic_comlink_prop_model\n{\nmesh models/q3convert/jkx_cinematic_comlink.md5mesh\n}\n"
+		"model jkx_cinematic_crystal_prop_model\n{\nmesh models/q3convert/jkx_cinematic_crystal.md5mesh\n}\n";
+	for ( int i = 0; i < int( sizeof( bindings ) / sizeof( bindings[ 0 ] ) ); ++i ) {
+		const handPropBinding_t &binding	= bindings[ i ];
+		skeletalAttachment_t	 attachment = { binding.tag, idStr( ), vec3_origin, ang_zero };
+		ExportSkeletal( base, binding.mesh, skeleton, NULL, NULL, NULL, NULL, 0.0f, false, NULL, &attachment );
+		if ( attachment.joint.Icmp( binding.joint ) != 0 ) {
+			common->Warning( "q3Convert: missing or mismatched Raven hand tag %s on %s", binding.tag, binding.mesh );
+			return;
+		}
+		char declaration[ 1024 ];
+		idStr::snPrintf( declaration, sizeof( declaration ),
+						 "entityDef %s_with_props\n{\n\"inherit\" \"%s\"\n\"jkx_cinematic_hand_props\" \"1\"\n"
+						 "\"jkx_cinematic_hand_%s_joint\" \"%s\"\n"
+						 "\"jkx_cinematic_hand_%s_offset\" \"%s\"\n"
+						 "\"jkx_cinematic_hand_%s_angles\" \"%s\"\n"
+						 "\"jkx_cinematic_%s_model\" \"%s\"\n}\n",
+						 binding.actor, binding.actor, binding.hand, attachment.joint.c_str( ), binding.hand,
+						 attachment.offset.ToString( 9 ), binding.hand, attachment.angles.ToString( 9 ), binding.prop,
+						 binding.model );
+		definitions += declaration;
+	}
+	idList<idStr> owned;
+	ExportSkeletal( base, "models/map_objects/cinematics/comlink.glm", "*default", "jkx_cinematic_comlink", NULL, NULL,
+					"-", 0.0f, false, &owned );
+	if ( owned.Num( ) > 0 ) {
+		const int previous = owned.Num( );
+		ExportSkeletal( base, "models/map_objects/cinematics/crystal.glm", "*default", "jkx_cinematic_crystal", NULL,
+						NULL, "-", 0.0f, false, &owned );
+		if ( owned.Num( ) > previous && PublishGeneratedFile( output, definitions.c_str( ), definitions.Length( ) ) ) {
+			common->Printf( "q3Convert: exported JK2 cinematic hand props and three authored hand bindings\n" );
+			return;
+		}
+	}
+	for ( int i = 0; i < owned.Num( ); ++i ) {
+		fileSystem->RemoveFileChecked( owned[ i ] );
+	}
+	common->Warning( "q3Convert: cinematic hand prop export failed; incomplete owned outputs removed" );
+}
+
+static void ExportJK2Cinematic2Actors( const char *base ) {
+	static const char *const kyle[]	 = { "STAND5", "TALKCOMM1", "TALKCOMM1START", "TALKCOMM1STOP", "WALK1", NULL };
+	static const char *const galak[] = { "STAND5",		 "BUTTON1", "STAND1", "TALKGESTURE11START", "TALKGESTURE11STOP",
+										 "TALKGESTURE2", NULL };
+	static const char *const imperial[]		 = { "STAND5", "STAND1", "STAND4", "CONSOLE1", "WALK1", NULL };
+	static const char *const names[]		 = { "kyle", "galak", "imperial" };
+	static const char *const *const clips[]	 = { kyle, galak, imperial };
+	const float						walkSpeeds[]	= { 80.0f, 0.0f, 50.0f };
+	const char *const				skeleton = "models/players/_humanoid/_humanoid.gla";
+	const idStr						output	 = "def/jkx_cinematic2_actors.def";
+	if ( fileSystem->ReadFile( output, NULL ) >= 0 || fileSystem->ReadFile( output + ".pending", NULL ) >= 0 ) {
+		common->Warning( "q3Convert: JK2 cinematic2 actor bundle already exists" );
+		return;
+	}
+	idList<idStr> owned;
+	idStr		  definitions;
+	bool		  success = true;
+	for ( int actor = 0; actor < 3 && success; ++actor ) {
+		const idStr stem		  = idStr( "jkx_cinematic2_" ) + names[ actor ];
+		const idStr source		  = idStr( "models/players/" ) + names[ actor ];
+		const idStr mesh		  = source + "/model.glm";
+		const idStr skin		  = source + "/model_default.skin";
+		const char *hiddenSurface = actor == 2 ? "l_arm_key" : NULL;
+		const int	beforeMesh	  = owned.Num( );
+		ExportSkeletal( base, mesh, skeleton, stem, NULL, NULL, skin, 0.0f, true, &owned, NULL, hiddenSurface );
+		success = owned.Num( ) > beforeMesh;
+		char declaration[ 512 ];
+		idStr::snPrintf( declaration, sizeof( declaration ),
+						 "model %s_model\n{\nmesh models/q3convert/%s.md5mesh\n"
+						 "anim idle models/q3convert/%s_both_stand5.md5anim\n",
+						 stem.c_str( ), stem.c_str( ), stem.c_str( ) );
+		definitions += declaration;
+		AppendJK2ActorChannels( definitions );
+		for ( int i = 0; clips[ actor ][ i ] != NULL && success; ++i ) {
+			const idStr clip	 = idStr( "BOTH_" ) + clips[ actor ][ i ];
+			idStr		clipStem = stem + "_" + clip;
+			clipStem.ToLower( );
+			const int beforeClip = owned.Num( );
+			ExportSkeletal( base, mesh, skeleton, clipStem, NULL, clip, NULL, 0.0f, false, &owned );
+			success = owned.Num( ) > beforeClip;
+			idStr::snPrintf( declaration, sizeof( declaration ), "anim %s models/q3convert/%s.md5anim\n", clip.c_str( ),
+							 clipStem.c_str( ) );
+			definitions += declaration;
+		}
+		if ( success && walkSpeeds[ actor ] > 0.0f ) {
+			// Keep the scripted BOTH_WALK1 pose clip in place. Native AAS uses
+			// a separate locomotion alias with the rate authored for this actor.
+			const idStr walkStem   = stem + "_walk";
+			const int	beforeWalk = owned.Num( );
+			ExportSkeletal( base, mesh, skeleton, walkStem, NULL, "BOTH_WALK1", NULL, walkSpeeds[ actor ], false,
+							&owned );
+			success = owned.Num( ) > beforeWalk;
+			definitions += va( "anim walk models/q3convert/%s.md5anim\n", walkStem.c_str( ) );
+		}
+		idStr::snPrintf( declaration, sizeof( declaration ),
+						 "}\nentityDef %s\n{\n\"inherit\" \"jkx_jan\"\n\"model\" \"%s_model\"\n"
+						 "\"cinematic\" \"1\"\n\"passive\" \"1\"\n\"big_monster\" \"1\"\n"
+						 "\"jkx_actor_fill_material\" \"1\"\n}\n",
+						 stem.c_str( ), stem.c_str( ) );
+		definitions += declaration;
+	}
+	if ( success && PublishGeneratedFile( output, definitions.c_str( ), definitions.Length( ) ) ) {
+		common->Printf( "q3Convert: exported JK2 cinematic2 Kyle, Galak and Imperial actors\n" );
+		return;
+	}
+	for ( int i = 0; i < owned.Num( ); ++i ) {
+		fileSystem->RemoveFileChecked( owned[ i ] );
+	}
+	common->Warning( "q3Convert: JK2 cinematic2 actor export failed; incomplete owned outputs removed" );
+}
+
+static void ExportJK2Cinematic3Actors( const char *base ) {
+	static const char *const kyle[]	  = { "SIT1",
+										  "COCKPIT_HEADSHAKE",
+										  "COCKPIT_HEADTILTRSTART",
+										  "COCKPIT_HEADTILTRSTOP",
+										  "COCKPIT_SIT",
+										  "COCKPIT_TALKR1START",
+										  "EXAMINE2",
+										  "EXAMINE2START",
+										  "EXAMINE2STOP",
+										  "STAND1",
+										  NULL };
+	static const char *const jan[]	  = { "COCKPIT_SIT",
+										  "COCKPIT_HEADSHAKE",
+										  "COCKPIT_HEADTILTLSTART",
+										  "COCKPIT_HEADTILTLSTOP",
+										  "LEANLEFT2START",
+										  "STAND1",
+										  NULL };
+	static const char *const mothma[] = {
+		"STAND5",		  "EXAMINE1START", "EXAMINE1STOP", "HEADNOD",	 "HEADSHAKE",
+		"HEADTILTLSTART", "HEADTILTLSTOP", "REACH1START",  "REACH1STOP", "TALKGESTURE1",
+		"TALKGESTURE10",  "TALKGESTURE9",  "STAND1",	   NULL };
+	static const char *const names[] = { "kyle", "jan", "monmothma" };
+	static const char *const stems[] = { "jkx_cinematic3_kyle", "jkx_cinematic3_jan", "jkx_cinematic3_mon_mothma" };
+	static const char *const *const clips[]	 = { kyle, jan, mothma };
+	const char *const				skeleton = "models/players/_humanoid/_humanoid.gla";
+	const idStr						output	 = "def/jkx_cinematic3_actors.def";
+	if ( fileSystem->ReadFile( output, NULL ) >= 0 || fileSystem->ReadFile( output + ".pending", NULL ) >= 0 ) {
+		common->Warning( "q3Convert: JK2 cinematic3 actor bundle already exists" );
+		return;
+	}
+	idList<idStr> owned;
+	idStr		  definitions;
+	bool		  success = true;
+	for ( int actor = 0; actor < 3 && success; ++actor ) {
+		const char *stem	   = stems[ actor ];
+		const idStr source	   = idStr( "models/players/" ) + names[ actor ];
+		const idStr mesh	   = source + "/model.glm";
+		const idStr skin	   = source + "/model_default.skin";
+		const int	beforeMesh = owned.Num( );
+		ExportSkeletal( base, mesh, skeleton, stem, NULL, NULL, skin, 0.0f, true, &owned );
+		success		   = owned.Num( ) > beforeMesh;
+		idStr idle	   = idStr( "BOTH_" ) + clips[ actor ][ 0 ];
+		idStr idleStem = idStr( stem ) + "_" + idle;
+		idleStem.ToLower( );
+		char declaration[ 512 ];
+		idStr::snPrintf( declaration, sizeof( declaration ),
+						 "model %s_model\n{\nmesh models/q3convert/%s.md5mesh\n"
+						 "anim idle models/q3convert/%s.md5anim\n",
+						 stem, stem, idleStem.c_str( ) );
+		definitions += declaration;
+		AppendJK2ActorChannels( definitions );
+		for ( int i = 0; clips[ actor ][ i ] != NULL && success; ++i ) {
+			const idStr clip	 = idStr( "BOTH_" ) + clips[ actor ][ i ];
+			idStr		clipStem = idStr( stem ) + "_" + clip;
+			clipStem.ToLower( );
+			const int beforeClip = owned.Num( );
+			ExportSkeletal( base, mesh, skeleton, clipStem, NULL, clip, NULL, 0.0f, false, &owned );
+			success = owned.Num( ) > beforeClip;
+			idStr::snPrintf( declaration, sizeof( declaration ), "anim %s models/q3convert/%s.md5anim\n", clip.c_str( ),
+							 clipStem.c_str( ) );
+			definitions += declaration;
+		}
+		idStr::snPrintf( declaration, sizeof( declaration ),
+						 "}\nentityDef %s\n{\n\"inherit\" \"jkx_jan\"\n\"model\" \"%s_model\"\n"
+						 "\"cinematic\" \"1\"\n\"static\" \"1\"\n\"passive\" \"1\"\n\"big_monster\" \"1\"\n"
+						 "\"jkx_actor_fill_material\" \"1\"\n}\n",
+						 stem, stem );
+		definitions += declaration;
+	}
+	if ( success && PublishGeneratedFile( output, definitions.c_str( ), definitions.Length( ) ) ) {
+		common->Printf( "q3Convert: exported JK2 cinematic3 Kyle, Jan and Mon Mothma actors\n" );
+		return;
+	}
+	for ( int i = 0; i < owned.Num( ); ++i ) {
+		fileSystem->RemoveFileChecked( owned[ i ] );
+	}
+	common->Warning( "q3Convert: JK2 cinematic3 actor export failed; incomplete owned outputs removed" );
+}
+
+// Raven JK2 cgame/cg_players.cpp loads LOWERSOUNDS relative to the
+// actor's source model. The SDK frame commands are numbered from one.
+static bool AppendJK2WalkRunFootsteps( const char *base, const char *actor, const char *cue, const char *walk,
+									   const char *run, idStr &definition ) {
+	const idStr			  metadataPath = va( "models/players/%s/animsounds.cfg", actor );
+	const idStr			  samplePrefix = va( "sound/player/footsteps/%s", cue );
+	assetSet_t			  assets;
+	assetReference_t	  reference;
+	idList<unsigned char> metadata;
+	idList<unsigned char> configuration;
+	if ( !OpenSources( base, assets ) || !assets.Find( metadataPath, reference ) ||
+		 !assets.Read( reference, metadata, 1024u * 1024u ) || metadata.Num( ) == 0 ||
+		 memchr( metadata.Ptr( ), 0, metadata.Num( ) ) != NULL ||
+		 !assets.Find( "models/players/_humanoid/animation.cfg", reference ) ||
+		 !assets.Read( reference, configuration, 1024u * 1024u ) ) {
+		common->Warning( "q3Convert: cannot read retail movement cues for '%s'", actor );
+		return false;
+	}
+	const char *const sourceClips[] = { "BOTH_WALK1", "BOTH_RUN1" };
+	const char *const aliases[]		= { "walk", "run" };
+	const char *const nativeClips[] = { walk, run };
+	ravenClip_t		  clips[ 2 ];
+	for ( int i = 0; i < 2; ++i ) {
+		if ( !ReadRavenClip( configuration.Ptr( ), configuration.Num( ), sourceClips[ i ], idMath::INT_MAX,
+							 clips[ i ] ) ) {
+			common->Warning( "q3Convert: invalid source movement clip '%s' for '%s'", sourceClips[ i ], actor );
+			return false;
+		}
+	}
+	idList<int> frames[ 2 ];
+	metadata.Append( 0 );
+	idLexer lexer;
+	lexer.SetFlags( LEXFL_ALLOWPATHNAMES | LEXFL_NOERRORS | LEXFL_NOWARNINGS | LEXFL_NOSTRINGCONCAT );
+	if ( !lexer.LoadMemory( reinterpret_cast<const char *>( metadata.Ptr( ) ), metadata.Num( ) - 1, metadataPath ) ) {
+		return false;
+	}
+	idToken token;
+	bool	foundLower = false;
+	while ( lexer.ReadToken( &token ) ) {
+		if ( token.Icmp( "LOWERSOUNDS" ) == 0 ) {
+			foundLower = lexer.ExpectTokenString( "{" );
+			break;
+		}
+		if ( token.Icmp( "UPPERSOUNDS" ) != 0 || !lexer.ExpectTokenString( "{" ) ||
+			 !lexer.SkipBracedSection( false ) ) {
+			return false;
+		}
+	}
+	if ( !foundLower ) {
+		common->Warning( "q3Convert: missing LOWERSOUNDS in '%s'", metadataPath.c_str( ) );
+		return false;
+	}
+	bool closed = false;
+	while ( lexer.ReadToken( &token ) ) {
+		if ( token == "}" ) {
+			closed = true;
+			break;
+		}
+		const int index = token.Icmp( sourceClips[ 0 ] ) == 0 ? 0 : 1;
+		if ( token.Icmp( sourceClips[ index ] ) != 0 ) {
+			lexer.SkipRestOfLine( );
+			continue;
+		}
+		idToken offset;
+		idToken sample;
+		if ( !lexer.ReadTokenOnLine( &offset ) || !lexer.ReadTokenOnLine( &sample ) ) {
+			common->Warning( "q3Convert: malformed retail movement cue in '%s'", metadataPath.c_str( ) );
+			return false;
+		}
+		if ( idStr::Icmpn( sample, "sound/player/footsteps/", 23 ) != 0 ) {
+			lexer.SkipRestOfLine( );
+			continue;
+		}
+		// Allow path punctuation, then consume the Raven printf marker as
+		// three lexer tokens: sound/player/footsteps/boot, %, d.wav.
+		idToken percent;
+		idToken suffix;
+		idToken first;
+		idToken last;
+		idToken probability;
+		if ( sample.Icmp( samplePrefix ) != 0 || !lexer.ReadTokenOnLine( &percent ) || percent != "%" ||
+			 !lexer.ReadTokenOnLine( &suffix ) || suffix.Icmp( "d.wav" ) != 0 || !lexer.ReadTokenOnLine( &first ) ||
+			 !lexer.ReadTokenOnLine( &last ) || !lexer.ReadTokenOnLine( &probability ) ) {
+			common->Warning( "q3Convert: malformed retail footstep path or sample range in '%s'",
+							 metadataPath.c_str( ) );
+			return false;
+		}
+		lexer.SkipRestOfLine( );
+		char	  *end	 = NULL;
+		const long frame = strtol( offset.c_str( ), &end, 10 );
+		// Retail zero probability means unconditional. These specific NPCs
+		// each use an identical four-variant family for walk and run.
+		if ( end == offset.c_str( ) || *end != '\0' || frame < 0 || frame >= clips[ index ].count || first != "1" ||
+			 last != "4" || ( probability != "0" && probability != "100" ) || frames[ index ].Num( ) >= 32 ) {
+			common->Warning( "q3Convert: unsupported retail footstep for '%s' clip '%s'", actor, sourceClips[ index ] );
+			return false;
+		}
+		const int nativeFrame = clips[ index ].frameRate < 0 ? clips[ index ].count - int( frame ) : int( frame ) + 1;
+		if ( frames[ index ].FindIndex( nativeFrame ) >= 0 ) {
+			common->Warning( "q3Convert: duplicate retail footstep for '%s' clip '%s'", actor, sourceClips[ index ] );
+			return false;
+		}
+		frames[ index ].Append( nativeFrame );
+	}
+	if ( !closed || lexer.HadError( ) ) {
+		common->Warning( "q3Convert: unclosed or invalid LOWERSOUNDS in '%s'", metadataPath.c_str( ) );
+		return false;
+	}
+	for ( int i = 0; i < 2; ++i ) {
+		if ( frames[ i ].Num( ) == 0 ) {
+			common->Warning( "q3Convert: missing retail footsteps for '%s' clip '%s'", actor, sourceClips[ i ] );
+			return false;
+		}
+	}
+	for ( int i = 0; i < 2; ++i ) {
+		definition += va( "anim %s models/q3convert/%s.md5anim\n{\n", aliases[ i ], nativeClips[ i ] );
+		for ( int eventIndex = 0; eventIndex < frames[ i ].Num( ); ++eventIndex ) {
+			definition += va( "frame %d footstep\n", frames[ i ][ eventIndex ] );
+		}
+		definition += "}\n";
+	}
+	return true;
+}
+
+static void ExportJK2NpcFootsteps( const char *base ) {
+	const idStr output = "sound/q3convert_jkx_footsteps.sndshd";
+	if ( fileSystem->ReadFile( output, NULL ) >= 0 || fileSystem->ReadFile( output + ".pending", NULL ) >= 0 ) {
+		common->Warning( "q3Convert: JK2 footstep shader already exists" );
+		return;
+	}
+	assetSet_t assets;
+	if ( !OpenSources( base, assets ) ) {
+		return;
+	}
+	const char *const cues[] = { "boot", "clank" };
+	idStr			  declaration;
+	idList<idStr>	  owned;
+	uint64_t		  outputBudget = 8u * 1024u * 1024u;
+	uint64_t		  workBudget   = bspSettings_t( ).maximumReferences;
+	bool			  success	   = true;
+	for ( const char *cue : cues ) {
+		declaration += va( "jkx_footstep_%s\n{\nminDistance 40\nmaxDistance 600\n", cue );
+		for ( int sample = 1; sample <= 4; ++sample ) {
+			assetReference_t reference;
+			const idStr		 source = va( "sound/player/footsteps/%s%d.wav", cue, sample );
+			const idStr		 path	= va( "sound/q3convert/jkx_footstep_%s%d.wav", cue, sample );
+			if ( !assets.Find( source, reference ) ||
+				 !ExportResolvedSound( assets, reference, path, 1024u * 1024u, &outputBudget, &workBudget ) ) {
+				success = false;
+				break;
+			}
+			owned.Append( path );
+			declaration += path + "\n";
+		}
+		declaration += "}\n";
+		if ( !success ) {
+			break;
+		}
+	}
+	if ( success && PublishGeneratedFile( output, declaration.c_str( ), declaration.Length( ) ) ) {
+		if ( DeclManager_RegisterFile( output, DECL_SOUND ) ) {
+			common->Printf( "q3Convert: exported JK2 NPC boot and clank footstep samples\n" );
+			return;
+		}
+		fileSystem->RemoveFileChecked( output );
+	}
+	for ( int index = owned.Num( ) - 1; index >= 0; --index ) {
+		fileSystem->RemoveFileChecked( owned[ index ] );
+	}
+	common->Warning( "q3Convert: JK2 NPC footstep export failed; incomplete owned outputs removed" );
+}
+
+static void ExportJK2JanCrouch( const char *base ) {
+	const idStr output = "def/jkx_jan_crouch.def";
+	if ( fileSystem->ReadFile( output, NULL ) >= 0 || fileSystem->ReadFile( output + ".pending", NULL ) >= 0 ) {
+		common->Warning( "q3Convert: JK2 Jan crouch declaration already exists" );
+		return;
+	}
+	const char *const clips[]	   = { "BOTH_CROUCH1IDLE", "BOTH_CROUCH1WALK", "BOTH_CROUCH1WALKBACK" };
+	const char *const aliases[]	   = { "crouch_idle", "crouch_walk", "crouch_walk_backwards" };
+	const float		  rootSpeeds[] = { 0.0f, 35.0f, 0.0f };
+	idList<idStr>	  owned;
+	idStr			  definition = "model jkx_jan_crouch_model\n{\ninherit jkx_jan_model\n";
+	for ( int i = 0; i < 3; ++i ) {
+		const idStr stem   = idStr( "jkx_jan_" ) + aliases[ i ];
+		const int	before = owned.Num( );
+		ExportSkeletal( base, "models/players/jan/model.glm", "models/players/_humanoid/_humanoid.gla", stem, NULL,
+						clips[ i ], NULL, rootSpeeds[ i ], false, &owned );
+		if ( owned.Num( ) == before ) {
+			break;
+		}
+		definition += va( "anim %s models/q3convert/%s.md5anim\n", aliases[ i ], stem.c_str( ) );
+	}
+	const bool footsteps = AppendJK2WalkRunFootsteps( base, "jan", "boot", "jkx_jan_walk", "jkx_jan_run", definition );
+	definition += "}\n";
+	if ( footsteps && owned.Num( ) == 3 && PublishGeneratedFile( output, definition.c_str( ), definition.Length( ) ) ) {
+		common->Printf( "q3Convert: exported three JK2 Jan crouch clips\n" );
+		return;
+	}
+	for ( int i = 0; i < owned.Num( ); ++i ) {
+		fileSystem->RemoveFileChecked( owned[ i ] );
+	}
+	common->Warning( "q3Convert: JK2 Jan crouch export failed; incomplete owned outputs removed" );
+}
+
+static void ExportJK2JanLift( const char *base ) {
+	const idStr output = "def/jkx_jan_lift.def";
+	if ( fileSystem->ReadFile( "def/jkx_jan_crouch.def", NULL ) <= 0 ) {
+		common->Warning( "q3Convert: export the JK2 Jan crouch bundle before the lift clip" );
+		return;
+	}
+	if ( fileSystem->ReadFile( output, NULL ) >= 0 || fileSystem->ReadFile( output + ".pending", NULL ) >= 0 ) {
+		common->Warning( "q3Convert: JK2 Jan lift declaration already exists" );
+		return;
+	}
+	idList<idStr> owned;
+	ExportSkeletal( base, "models/players/jan/model.glm", "models/players/_humanoid/_humanoid.gla",
+					"jkx_jan_both_headnod", NULL, "BOTH_HEADNOD", NULL, 0.0f, false, &owned );
+	idStr definition = "model jkx_jan_lift_model\n{\nmesh models/q3convert/jkx_jan.md5mesh\n"
+					   "anim idle models/q3convert/jkx_jan_idle.md5anim\n"
+					   "anim crouch_idle models/q3convert/jkx_jan_crouch_idle.md5anim\n"
+					   "anim crouch_walk models/q3convert/jkx_jan_crouch_walk.md5anim\n"
+					   "anim crouch_walk_backwards models/q3convert/jkx_jan_crouch_walk_backwards.md5anim\n"
+					   "anim BOTH_HEADNOD models/q3convert/jkx_jan_both_headnod.md5anim\n";
+	AppendJK2ActorChannels( definition );
+	const bool footsteps  = AppendJK2WalkRunFootsteps( base, "jan", "boot", "jkx_jan_walk", "jkx_jan_run", definition );
+	definition += "}\n";
+	if ( footsteps && owned.Num( ) == 1 && PublishGeneratedFile( output, definition.c_str( ), definition.Length( ) ) ) {
+		if ( DeclManager_RegisterFile( output, DECL_ENTITYDEF ) ) {
+			common->Printf( "q3Convert: exported the JK2 Jan lift head nod\n" );
+			return;
+		}
+		fileSystem->RemoveFileChecked( output );
+	}
+	for ( int i = 0; i < owned.Num( ); ++i ) {
+		fileSystem->RemoveFileChecked( owned[ i ] );
+	}
+	common->Warning( "q3Convert: JK2 Jan lift export failed; incomplete owned outputs removed" );
+}
+
+static void ExportJK2JanArmed( ) {
+	const idStr output = "def/jkx_jan_armed.def";
+	if ( fileSystem->ReadFile( "def/jkx_jan_lift.def", NULL ) <= 0 ||
+		 fileSystem->ReadFile( "def/jkx_shuttle_guards.def", NULL ) <= 0 ||
+		 fileSystem->ReadFile( "models/q3convert/jkx_stormtrooper_ranged_attack.md5anim", NULL ) <= 0 ) {
+		common->Warning( "q3Convert: export the Jan lift and shuttle guard bundles before arming Jan" );
+		return;
+	}
+	if ( fileSystem->ReadFile( output, NULL ) >= 0 || fileSystem->ReadFile( output + ".pending", NULL ) >= 0 ) {
+		common->Warning( "q3Convert: JK2 armed Jan declaration already exists" );
+		return;
+	}
+	const char definition[] = "model jkx_jan_armed_model\n{\ninherit jkx_jan_lift_model\n"
+							  "anim ranged_attack models/q3convert/jkx_stormtrooper_ranged_attack.md5anim\n"
+							  "{\nframe 2 ai_attack e11 rhand\n}\n}\n";
+	if ( !PublishGeneratedFile( output, definition, sizeof( definition ) - 1 ) ) {
+		common->Warning( "q3Convert: cannot publish the JK2 armed Jan declaration" );
+		return;
+	}
+	if ( !DeclManager_RegisterFile( output, DECL_ENTITYDEF ) ) {
+		fileSystem->RemoveFileChecked( output );
+		common->Warning( "q3Convert: cannot register the JK2 armed Jan declaration" );
+		return;
+	}
+	common->Printf( "q3Convert: exported the JK2 armed Jan model declaration\n" );
+}
+
+static void ExportJK2JanBooth( const char *base ) {
+	const idStr output = "def/jkx_jan_booth.def";
+	if ( fileSystem->ReadFile( "def/jkx_jan_armed.def", NULL ) <= 0 ) {
+		common->Warning( "q3Convert: export the armed Jan bundle before the booth animations" );
+		return;
+	}
+	if ( fileSystem->ReadFile( output, NULL ) >= 0 || fileSystem->ReadFile( output + ".pending", NULL ) >= 0 ) {
+		common->Warning( "q3Convert: JK2 Jan booth declaration already exists" );
+		return;
+	}
+	idList<idStr> owned;
+	idStr		  definition = "model jkx_jan_booth_model\n{\ninherit jkx_jan_armed_model\n";
+	for ( const janBoothClip_t &clip : janBoothClips ) {
+		const int before = owned.Num( );
+		ExportSkeletal( base, "models/players/jan/model.glm", "models/players/_humanoid/_humanoid.gla", clip.stem, NULL,
+						clip.clip, NULL, 0.0f, false, &owned );
+		if ( owned.Num( ) == before ) {
+			break;
+		}
+		definition += va( "anim %s models/q3convert/%s.md5anim\n", clip.clip, clip.stem );
+	}
+	definition += "}\n";
+	if ( owned.Num( ) == int( sizeof( janBoothClips ) / sizeof( janBoothClips[ 0 ] ) ) &&
+		 PublishGeneratedFile( output, definition.c_str( ), definition.Length( ) ) ) {
+		if ( DeclManager_RegisterFile( output, DECL_ENTITYDEF ) ) {
+			common->Printf( "q3Convert: exported three JK2 Jan booth animations\n" );
+			return;
+		}
+		fileSystem->RemoveFileChecked( output );
+	}
+	for ( int i = 0; i < owned.Num( ); ++i ) {
+		fileSystem->RemoveFileChecked( owned[ i ] );
+	}
+	common->Warning( "q3Convert: JK2 Jan booth export failed; incomplete owned outputs removed" );
+}
+
+static bool ExportJK2ShuttleGuardVoices( const char *base, idList<idStr> &owned ) {
+	static const char *const clips[]	= { "pain25", "pain50", "pain75", "pain100", "death1", "death2", "death3" };
+	const idStr				 descriptor = "sound/jkx_shuttle_guard.sndshd";
+	if ( fileSystem->ReadFile( descriptor, NULL ) >= 0 || fileSystem->ReadFile( descriptor + ".pending", NULL ) >= 0 ) {
+		return false;
+	}
+	assetSet_t assets;
+	if ( !OpenSources( base, assets ) ) {
+		return false;
+	}
+	uint64_t outputBudget = 8u * 1024u * 1024u;
+	uint64_t workBudget	  = bspSettings_t( ).maximumReferences;
+	idStr	 declarations;
+	for ( int i = 0; i < int( sizeof( clips ) / sizeof( clips[ 0 ] ) ); ++i ) {
+		const idStr		 source = idStr( "sound/chars/st1/misc/" ) + clips[ i ] + ".mp3";
+		const idStr		 sample = idStr( "sound/q3convert/jkx_shuttle_guard_" ) + clips[ i ] + ".wav";
+		assetReference_t reference;
+		if ( !ResolveIcarusSound( assets, source.c_str( ), reference ) ||
+			 !ExportResolvedSound( assets, reference, sample, 1024u * 1024u, &outputBudget, &workBudget ) ) {
+			common->Warning( "q3Convert: cannot export shuttle guard voice '%s'", source.c_str( ) );
+			return false;
+		}
+		owned.Append( sample );
+		// Match the distance endpoints of Raven's normal voice channel.
+		if ( i < 4 ) {
+			declarations += va( "jkx_shuttle_guard_%s\n{\nminDistance 768\nmaxDistance 2018\n%s\n}\n", clips[ i ],
+								sample.c_str( ) );
+		} else {
+			if ( i == 4 ) {
+				declarations += "jkx_shuttle_guard_death\n{\nminDistance 768\nmaxDistance 2018\n";
+			}
+			declarations += sample + "\n";
+		}
+	}
+	declarations += "}\n";
+	if ( uint64_t( declarations.Length( ) ) > outputBudget ||
+		 !PublishGeneratedFile( descriptor, declarations.c_str( ), declarations.Length( ) ) ) {
+		return false;
+	}
+	owned.Append( descriptor );
+	return true;
+}
+
+static void ExportJK2LabMiners( const char *base ) {
+	const idStr descriptor = "def/jkx_base_lab_miners.def";
+	if ( fileSystem->ReadFile( "def/jkx_shuttle_guards.def", NULL ) <= 0 ||
+		 fileSystem->ReadFile( descriptor, NULL ) >= 0 || fileSystem->ReadFile( descriptor + ".pending", NULL ) >= 0 ) {
+		common->Warning( "q3Convert: lab miners require the existing shuttle guard bundle and unowned outputs" );
+		return;
+	}
+	idList<idStr> owned;
+	ExportSkeletal( base, "models/players/stormtrooper/model.glm", "models/players/_humanoid/_humanoid.gla",
+					"jkx_base_miner_grip", NULL, "BOTH_FORCEGRIP1", NULL, 0.0f, false, &owned );
+	const char definition[] = "model jkx_base_lab_miner_model\n{\ninherit jkx_stormtrooper_model\n"
+							  "anim BOTH_FORCEGRIP1 models/q3convert/jkx_base_miner_grip.md5anim\n}\n"
+							  "entityDef jkx_base_lab_miner\n{\n\"inherit\" \"jkx_stormtrooper\"\n"
+							  "\"model\" \"jkx_base_lab_miner_model\"\n\"cinematic\" \"1\"\n\"passive\" \"1\"\n}\n";
+	if ( owned.Num( ) == 1 && PublishGeneratedFile( descriptor, definition, sizeof( definition ) - 1 ) ) {
+		common->Printf( "q3Convert: exported JK2 lab miner guard overlay and authored grip clip\n" );
+		return;
+	}
+	for ( int i = 0; i < owned.Num( ); ++i ) {
+		fileSystem->RemoveFileChecked( owned[ i ] );
+	}
+	common->Warning( "q3Convert: lab miner overlay export failed" );
+}
+
+static void ExportJK2E11Effects( const char *base );
+static void ExportJK2HumanoidAF( const char *base );
+
+static bool ExportJK2StormtrooperClips( const char *base, const char *mesh, const char *skeleton, const char *stem,
+										bool anatomicalHumanoid, idList<idStr> &owned, idStr &definitions ) {
+	const char *const clips[]	   = { "BOTH_STAND3",  "BOTH_WALK1",	   "BOTH_RUN1",		   "BOTH_PAIN1",
+									   "BOTH_ATTACK3", "BOTH_CROUCH1IDLE", "BOTH_CROUCH1WALK", "BOTH_CROUCH1WALKBACK" };
+	const float		  rootSpeeds[] = { 0.0f, 55.0f, 200.0f, 0.0f, 0.0f, 0.0f, 35.0f, 35.0f };
+	const char *const aliases[]	   = { "idle",			"walk",		   "run",		  "pain",
+									   "ranged_attack", "crouch_idle", "crouch_walk", "crouch_walk_backwards" };
+	const int		  clipCount	   = int( sizeof( clips ) / sizeof( clips[ 0 ] ) );
+	for ( int i = 0; i < clipCount; ++i ) {
+		const idStr clipStem   = idStr( stem ) + "_" + aliases[ i ];
+		const int	beforeClip = owned.Num( );
+		ExportSkeletal( base, mesh, skeleton, clipStem, NULL, clips[ i ], NULL, rootSpeeds[ i ], false, &owned, NULL,
+						NULL, NULL, 1, false, NULL, anatomicalHumanoid );
+		if ( owned.Num( ) == beforeClip ) {
+			return false;
+		}
+		if ( i != 1 && i != 2 ) {
+			definitions += va( "anim %s models/q3convert/%s.md5anim\n", aliases[ i ], clipStem.c_str( ) );
+		}
+		if ( idStr::Icmp( aliases[ i ], "ranged_attack" ) == 0 ) {
+			definitions += "{\nframe 2 ai_attack e11 rhand\n}\n";
+		}
+	}
+	// Raven's standing deaths and its dedicated crouched death share the same skeleton.
+	const int deathCount = anatomicalHumanoid ? 26 : 3;
+	for ( int death = 1; death <= deathCount; ++death ) {
+		const idStr clipName = death <= 25 ? va( "BOTH_DEATH%d", death ) : "BOTH_DEATH_CROUCHED";
+		const idStr alias	 = death <= 25 ? va( "death%d", death ) : "death_crouched";
+		const idStr clipStem = idStr( stem ) + "_" + alias;
+		const int	before	 = owned.Num( );
+		ExportSkeletal( base, mesh, skeleton, clipStem, NULL, clipName, NULL, 0.0f, false, &owned, NULL, NULL, NULL, 1,
+						false, NULL, anatomicalHumanoid );
+		if ( owned.Num( ) != before + 1 ) {
+			return false;
+		}
+		definitions += va( "anim %s models/q3convert/%s.md5anim\n", alias.c_str( ), clipStem.c_str( ) );
+	}
+	const idStr walk = idStr( stem ) + "_walk";
+	const idStr run	 = idStr( stem ) + "_run";
+	return AppendJK2WalkRunFootsteps( base, "stormtrooper", "clank", walk.c_str( ), run.c_str( ), definitions );
+}
+
+static void ExportJK2AnatomicalStormtrooper( const char *base ) {
+	const char *const stem	 = "jkx_stormtrooper_af";
+	const idStr		  output = "def/jkx_stormtrooper_af_model.def";
+	if ( fileSystem->ReadFile( output, NULL ) >= 0 || fileSystem->ReadFile( output + ".pending", NULL ) >= 0 ) {
+		common->Warning( "q3Convert: experimental anatomical stormtrooper already exists" );
+		return;
+	}
+	idList<idStr> owned;
+	const char	 *mesh	   = "models/players/stormtrooper/model.glm";
+	const char	 *skeleton = "models/players/_humanoid/_humanoid.gla";
+	const char	 *skin	   = "models/players/stormtrooper/model_default.skin";
+	idStr		  definitions = "// JKX anatomical guard profile 2\nmodel jkx_stormtrooper_af_model\n{\nmesh "
+						"models/q3convert/jkx_stormtrooper_af.md5mesh\noffset ( 0 0 24 )\n"
+						"channel torso ( *lower_lumbar )\nchannel legs ( *jkx_origin -*lower_lumbar )\n";
+	ExportSkeletal( base, mesh, skeleton, stem, NULL, NULL, skin, 0.0f, true, &owned, NULL, NULL, NULL, 1, false, NULL,
+					true );
+	if ( owned.Num( ) > 0 && ExportJK2StormtrooperClips( base, mesh, skeleton, stem, true, owned, definitions ) ) {
+		definitions += "}\n";
+		if ( PublishGeneratedFile( output, definitions.c_str( ), definitions.Length( ) ) ) {
+			common->Printf( "q3Convert: exported unbound anatomical stormtrooper model and all guard clips\n" );
+			return;
+		}
+	}
+	for ( int i = owned.Num( ) - 1; i >= 0; --i ) {
+		fileSystem->RemoveFileChecked( owned[ i ] );
+	}
+	common->Warning( "q3Convert: anatomical stormtrooper failed; incomplete owned outputs removed" );
+}
+
+static bool JK2AnatomicalGuardReady( ) {
+	const char *path = "def/jkx_stormtrooper_af_model.def";
+	idFileLocal file( fileSystem->OpenFileRead( path ) );
+	if ( static_cast<idFile *>( file ) == NULL || file->Length( ) <= 0 || file->Length( ) > 16384 ) {
+		return false;
+	}
+	idList<char> bytes;
+	bytes.SetNum( file->Length( ) + 1 );
+	if ( file->Read( bytes.Ptr( ), bytes.Num( ) - 1 ) != bytes.Num( ) - 1 ) {
+		return false;
+	}
+	bytes[ bytes.Num( ) - 1 ] = '\0';
+	const idStr definition( bytes.Ptr( ) );
+	if ( definition.Find( "// JKX anatomical guard profile 2" ) < 0 ) {
+		return false;
+	}
+	idLexer lexer( bytes.Ptr( ), bytes.Num( ) - 1, path,
+				   LEXFL_ALLOWPATHNAMES | LEXFL_NOSTRINGCONCAT | LEXFL_NOFATALERRORS );
+	idToken token;
+	if ( !lexer.ExpectTokenString( "model" ) || !lexer.ReadToken( &token ) || token != "jkx_stormtrooper_af_model" ||
+		 !lexer.ExpectTokenString( "{" ) ) {
+		return false;
+	}
+	bool hasOffset	  = false;
+	bool hasMesh	  = false;
+	bool deaths[ 26 ] = { };
+	int	 depth		  = 1;
+	while ( depth > 0 && lexer.ReadToken( &token ) ) {
+		if ( token == "{" ) {
+			++depth;
+		} else if ( token == "}" ) {
+			--depth;
+		} else if ( depth == 1 && token == "offset" ) {
+			idVec3 offset;
+			if ( hasOffset || !lexer.Parse1DMatrix( 3, offset.ToFloatPtr( ) ) ||
+				 !offset.Compare( idVec3( 0.0f, 0.0f, 24.0f ), 0.0001f ) ) {
+				return false;
+			}
+			hasOffset = true;
+		} else if ( depth == 1 && token == "mesh" ) {
+			if ( hasMesh || !lexer.ReadToken( &token ) || token != "models/q3convert/jkx_stormtrooper_af.md5mesh" ) {
+				return false;
+			}
+			hasMesh = true;
+		} else if ( depth == 1 && token == "anim" ) {
+			idToken alias;
+			idToken animationPath;
+			if ( !lexer.ReadToken( &alias ) || !lexer.ReadToken( &animationPath ) ) {
+				return false;
+			}
+			for ( int number = 1; number <= 26; ++number ) {
+				const idStr expected = number <= 25 ? va( "death%d", number ) : "death_crouched";
+				if ( alias != expected ) {
+					continue;
+				}
+				const idStr output = idStr( "models/q3convert/jkx_stormtrooper_af_" ) + expected + ".md5anim";
+				if ( deaths[ number - 1 ] || animationPath != output ) {
+					return false;
+				}
+				deaths[ number - 1 ] = true;
+				break;
+			}
+		}
+	}
+	if ( depth != 0 || !hasOffset || !hasMesh || lexer.HadError( ) || lexer.ReadToken( &token ) ) {
+		return false;
+	}
+	for ( int number = 1; number <= 26; ++number ) {
+		const idStr alias  = number <= 25 ? va( "death%d", number ) : "death_crouched";
+		const idStr output = idStr( "models/q3convert/jkx_stormtrooper_af_" ) + alias + ".md5anim";
+		if ( !deaths[ number - 1 ] || fileSystem->ReadFile( output, NULL ) <= 0 ) {
+			return false;
+		}
+	}
+	return fileSystem->ReadFile( "models/q3convert/jkx_stormtrooper_af.md5mesh", NULL ) > 0;
+}
+
+static void ExportJK2ShuttleGuards( const char *base ) {
+	const char *mesh	 = "models/players/stormtrooper/model.glm";
+	const char *skin	 = "models/players/stormtrooper/model_default.skin";
+	const char *skeleton = "models/players/_humanoid/_humanoid.gla";
+	const char *stem	 = "jkx_stormtrooper";
+	const idStr output	 = "def/jkx_shuttle_guards.def";
+	if ( fileSystem->ReadFile( output, NULL ) >= 0 || fileSystem->ReadFile( output + ".pending", NULL ) >= 0 ) {
+		common->Warning( "q3Convert: JK2 shuttle guard bundle already exists" );
+		return;
+	}
+
+	if ( fileSystem->ReadFile( "def/jkx_e11_effects.def", NULL ) <= 0 ) {
+		ExportJK2E11Effects( base );
+		if ( fileSystem->ReadFile( "def/jkx_e11_effects.def", NULL ) <= 0 ) {
+			return;
+		}
+	}
+	if ( fileSystem->ReadFile( "af/jkx_jk2_humanoid.af", NULL ) <= 0 ) {
+		ExportJK2HumanoidAF( base );
+		if ( fileSystem->ReadFile( "af/jkx_jk2_humanoid.af", NULL ) <= 0 ) {
+			return;
+		}
+	}
+	if ( fileSystem->ReadFile( "def/jkx_stormtrooper_af_model.def", NULL ) <= 0 ) {
+		ExportJK2AnatomicalStormtrooper( base );
+	}
+	if ( !JK2AnatomicalGuardReady( ) ) {
+		common->Warning( "q3Convert: anatomical guard bundle is stale or incomplete; refresh its owned outputs first" );
+		return;
+	}
+	idList<idStr> owned;
+	idVec3				 muzzle = vec3_origin;
+	skeletalAttachment_t rifle = { "*r_hand", idStr( ), vec3_origin, ang_zero };
+	ExportSkeletal( base, mesh, skeleton, stem, NULL, NULL, skin, 0.0f, true, &owned, &rifle );
+	bool success = owned.Num( ) > 0;
+	if ( success ) {
+		const int beforeRifle = owned.Num( );
+		ExportSkeletal( base, "models/weapons2/blaster_r/blaster_w.glm", "*default", "jkx_e11_world", NULL, NULL, "-",
+						0.0f, false, &owned, NULL, NULL, NULL, 1, false, &muzzle );
+		success = owned.Num( ) > beforeRifle;
+	}
+	idStr			  definitions = "model jkx_stormtrooper_model\n{\nmesh models/q3convert/jkx_stormtrooper.md5mesh\n"
+									"channel torso ( *lower_lumbar )\nchannel legs ( *jkx_origin -*lower_lumbar )\n";
+	success = success && ExportJK2StormtrooperClips( base, mesh, skeleton, stem, false, owned, definitions );
+	definitions +=
+		"}\nentityDef jkx_stormtrooper\n{\n\"spawnclass\" \"idAI\"\n\"jkx_voice_profile\" \"stormtrooper\"\n"
+		"\"snd_footstep\" \"jkx_footstep_clank\"\n"
+		"\"model\" \"jkx_stormtrooper_af_model\"\n\"health\" \"30\"\n\"team\" \"1\"\n"
+		"\"use_aas\" \"aas32\"\n\"mins\" \"-16 -16 0\"\n\"maxs\" \"16 16 64\"\n"
+		"\"action_rangedAttack\" \"1\"\n\"action_rangedAttack_anim\" \"ranged_attack\"\n"
+		"\"action_rangedAttack_rate\" \"0.8\"\n\"action_rangedAttack_overrideLegs\" \"0\"\n"
+		"\"def_attack_e11\" \"jkx_projectile_e11_guard\"\n\"attack_e11_accuracy\" \"1\"\n"
+		"\"painThreshold\" \"1\"\n\"def_attach_e11\" \"jkx_e11_held\"\n"
+		"\"jkx_crouch_weapon_spine\" \"1\"\n"
+		"\"jkx_e11_drop\" \"1\"\n"
+		"\"jkx_death_anim\" \"death\"\n\"removeDelay\" \"-1\"\n"
+		"\"jkx_death_af\" \"jkx_jk2_humanoid\"\n"
+		"\"jkx_death_af_base_joint\" \"pelvis\"\n"
+		"\"jkx_death_af_model\" \"jkx_stormtrooper_af_model\"\n"
+		"\"jkx_death_full_set\" \"1\"\n"
+		"\"jkx_af_hinge_joint_left_forearm_joint\" \"lradius\"\n"
+		"\"jkx_af_hinge_upper_left_forearm_joint\" \"lhumerus\"\n"
+		"\"jkx_af_hinge_end_left_forearm_joint\" \"lhand\"\n"
+		"\"jkx_af_hinge_joint_left_calf_joint\" \"ltibia\"\n"
+		"\"jkx_af_hinge_upper_left_calf_joint\" \"lfemurYZ\"\n"
+		"\"jkx_af_hinge_end_left_calf_joint\" \"ltalus\"\n"
+		"\"jkx_af_hinge_joint_right_forearm_joint\" \"rradius\"\n"
+		"\"jkx_af_hinge_upper_right_forearm_joint\" \"rhumerus\"\n"
+		"\"jkx_af_hinge_end_right_forearm_joint\" \"rhand\"\n"
+		"\"jkx_af_hinge_joint_right_calf_joint\" \"rtibia\"\n"
+		"\"jkx_af_hinge_upper_right_calf_joint\" \"rfemurYZ\"\n"
+		"\"jkx_af_hinge_end_right_calf_joint\" \"rtalus\"\n"
+		"\"snd_pain_small\" \"jkx_shuttle_guard_pain25\"\n"
+		"\"snd_pain_medium\" \"jkx_shuttle_guard_pain50\"\n"
+		"\"snd_pain_large\" \"jkx_shuttle_guard_pain75\"\n"
+		"\"snd_pain_huge\" \"jkx_shuttle_guard_pain100\"\n"
+		"\"snd_death\" \"jkx_shuttle_guard_death\"\n}\n"
+		"entityDef jkx_projectile_e11_guard\n{\n\"inherit\" \"jkx_e11_bolt_projectile\"\n"
+		"\"jkx_death_only_player_impulse\" \"1\"\n"
+		"\"def_damage\" \"jkx_damage_e11_guard\"\n\"velocity\" \"1150 0 0\"\n"
+		"\"impact_gib\" \"0\"\n"
+		"\"push\" \"300\"\n}\n"
+		"entityDef jkx_damage_e11_guard\n{\n\"inherit\" \"damage_blaster\"\n"
+		"\"damage\" \"12\"\n\"knockback\" \"0\"\n\"noDifficultyScale\" \"1\"\n\"noDynamicProtection\" \"1\"\n}\n";
+	definitions += "model jkx_e11_world_model\n{\nmesh models/q3convert/jkx_e11_world.md5mesh\n}\n"
+				   "entityDef jkx_e11_held\n{\n\"spawnclass\" \"idAnimatedEntity\"\n"
+				   "\"model\" \"jkx_e11_world_model\"\n"
+				   "\"noclipmodel\" \"1\"\n\"remove\" \"1\"\n\"jkx_weapon_attachment\" \"1\"\n";
+	definitions += va( "\"joint\" \"%s\"\n\"joint_local_offset\" \"%.9g %.9g %.9g\"\n"
+					   "\"angles\" \"%.9g %.9g %.9g\"\n"
+					   "\"jkx_muzzle_attack\" \"e11\"\n\"jkx_muzzle_offset\" \"%.9g %.9g %.9g\"\n}\n",
+					   rifle.joint.c_str( ), double( rifle.offset.x ), double( rifle.offset.y ),
+					   double( rifle.offset.z ), double( rifle.angles.pitch ), double( rifle.angles.yaw ),
+					   double( rifle.angles.roll ), double( muzzle.x ), double( muzzle.y ), double( muzzle.z ) );
+	if ( success && ExportJK2ShuttleGuardVoices( base, owned ) &&
+		 PublishGeneratedFile( output, definitions.c_str( ), definitions.Length( ) ) ) {
+		common->Printf( "q3Convert: exported JK2 shuttle guard skeletal assets and voice cues\n" );
+		return;
+	}
+	for ( int i = 0; i < owned.Num( ); ++i ) {
+		fileSystem->RemoveFileChecked( owned[ i ] );
+	}
+	common->Warning( "q3Convert: JK2 shuttle guard export failed; incomplete owned outputs removed" );
+}
+
+static void ExportJK2TurretEffects( const char *base );
+
+static void ExportJK2BaseCeilingTurret( const char *base ) {
+	if ( fileSystem->ReadFile( "def/jkx_turret_effects.def", NULL ) <= 0 ) {
+		ExportJK2TurretEffects( base );
+		if ( fileSystem->ReadFile( "def/jkx_turret_effects.def", NULL ) <= 0 ) {
+			return;
+		}
+	}
+	const char *const mesh		 = "models/map_objects/imp_mine/turret_canon.glm";
+	const char *const skeleton	 = "models/map_objects/imp_mine/turret_cannon.gla";
+	const char *const stem		 = "jkx_base_ceiling_turret";
+	const char *const damaged	 = "jkx_base_ceiling_turret_damage";
+	const char *const glowShader = "models/map_objects/imp_mine/turret_cannon_base";
+	const idStr		  descriptor = "def/jkx_base_ceiling_turret.def";
+	if ( fileSystem->ReadFile( descriptor, NULL ) >= 0 || fileSystem->ReadFile( descriptor + ".pending", NULL ) >= 0 ) {
+		common->Warning( "q3Convert: JK2 ceiling turret bundle already exists" );
+		return;
+	}
+	assetSet_t assets;
+	if ( !OpenSources( base, assets ) ) {
+		return;
+	}
+	idList<idStr>		 owned;
+	skeletalAttachment_t muzzle = { };
+	muzzle.tagName				= "*flash03";
+	ExportSkeletal( base, mesh, skeleton, stem, NULL, NULL, "-", 0.0f, false, &owned, &muzzle, NULL, glowShader );
+	bool	  success	= owned.Num( ) > 0;
+	const int idle[ 3 ] = { 0, 1, 24 };
+	if ( success ) {
+		const int before = owned.Num( );
+		ExportSkeletal( base, mesh, skeleton, "jkx_base_ceiling_turret_idle", idle, NULL, NULL, 0.0f, false, &owned );
+		success = owned.Num( ) > before;
+	}
+	if ( success ) {
+		success = ExportStaticMd3( base, "models/map_objects/imp_mine/turret_damage.md3", damaged, &owned, glowShader );
+	}
+	const char *const sourceSounds[] = { "sound/chars/turret/startup.mp3", "sound/chars/turret/shutdown.mp3" };
+	const char *const outputSounds[] = { "sound/q3convert/jkx_ceiling_turret_startup.wav",
+										 "sound/q3convert/jkx_ceiling_turret_shutdown.wav" };
+	uint64_t		  outputBudget	 = 4u * 1024u * 1024u;
+	uint64_t		  workBudget	 = bspSettings_t( ).maximumReferences;
+	for ( int i = 0; i < 2 && success; ++i ) {
+		assetReference_t reference;
+		success =
+			ResolveIcarusSound( assets, sourceSounds[ i ], reference ) &&
+			ExportResolvedSound( assets, reference, outputSounds[ i ], 1024u * 1024u, &outputBudget, &workBudget );
+		if ( success ) {
+			owned.Append( outputSounds[ i ] );
+		}
+	}
+	if ( success ) {
+		idStr definition =
+			"model jkx_base_ceiling_turret_model\n{\nmesh models/q3convert/jkx_base_ceiling_turret.md5mesh\n"
+			"anim idle models/q3convert/jkx_base_ceiling_turret_idle.md5anim\n}\n"
+			"entityDef jkx_ceiling_turret\n{\n\"spawnclass\" \"idJKXCeilingTurret\"\n"
+			"\"model\" \"jkx_base_ceiling_turret_model\"\n\"mins\" \"-10 -10 -30\"\n\"maxs\" \"10 10 0\"\n"
+			"\"def_projectile\" \"jkx_ceiling_turret_projectile\"\n\"health\" \"100\"\n"
+			"\"jkx_turret_damaged_model\" \"models/q3convert/jkx_base_ceiling_turret_damage.lwo\"\n"
+			"\"snd_startup\" \"jkx_ceiling_turret_startup\"\n\"snd_shutdown\" \"jkx_ceiling_turret_shutdown\"\n";
+		char tag[ 512 ];
+		idStr::snPrintf( tag, sizeof( tag ),
+						 "\"jkx_turret_muzzle_joint\" \"%s\"\n\"jkx_turret_muzzle_offset\" \"%.9g %.9g %.9g\"\n}\n",
+						 muzzle.joint.c_str( ), muzzle.offset.x, muzzle.offset.y, muzzle.offset.z );
+		definition += tag;
+		definition += "entityDef jkx_ceiling_turret_projectile\n{\n\"inherit\" "
+					  "\"jkx_ceiling_retail_projectile\"\n\"jkx_shield_reflectable\" \"1\"\n"
+					  "\"def_damage\" \"jkx_ceiling_turret_damage\"\n\"velocity\" \"1100 0 0\"\n"
+					  "\"mins\" \"-1.5 -1.5 -1.5\"\n\"maxs\" \"1.5 1.5 1.5\"\n"
+					  "\"clipmask_rendermodel\" \"0\"\n\"impact_gib\" \"0\"\n\"push\" \"0\"\n}\n"
+					  "entityDef jkx_ceiling_turret_damage\n{\n\"inherit\" \"damage_blaster\"\n"
+					  "\"damage\" \"5\"\n\"knockback\" \"0\"\n\"noDifficultyScale\" \"1\"\n\"noDynamicProtection\" "
+					  "\"1\"\n\"filter_jkx_heavy\" \"1\"\n}\n";
+		const char *soundShader =
+			"jkx_ceiling_turret_startup\n{\nsound/q3convert/jkx_ceiling_turret_startup.wav\n}\n"
+			"jkx_ceiling_turret_shutdown\n{\nsound/q3convert/jkx_ceiling_turret_shutdown.wav\n}\n";
+		const idStr soundDecl = "sound/q3convert_jkx_ceiling_turret.sndshd";
+		if ( PublishGeneratedFile( soundDecl, soundShader, strlen( soundShader ) ) ) {
+			owned.Append( soundDecl );
+			if ( PublishGeneratedFile( descriptor, definition.c_str( ), definition.Length( ) ) ) {
+				common->Printf( "q3Convert: exported JK2 Base ceiling turret mesh, muzzle, damage model and sounds\n" );
+				return;
+			}
+		}
+	}
+	for ( int i = 0; i < owned.Num( ); ++i ) {
+		fileSystem->RemoveFileChecked( owned[ i ] );
+	}
+	common->Warning( "q3Convert: JK2 Base ceiling turret export failed; incomplete owned outputs removed" );
+}
+
+static void ExportJK2CrystalBreak( const char *base ) {
+	const idStr effectPath = "effects/q3convert/jkx_base_crystal_break.fx";
+	if ( fileSystem->ReadFile( effectPath, NULL ) >= 0 ) {
+		common->Warning( "q3Convert: JK2 crystal break bundle already exists" );
+		return;
+	}
+	assetSet_t assets;
+	if ( !OpenSources( base, assets ) ) {
+		return;
+	}
+	idList<idStr>	  owned;
+	const char *const soundInputs[]	 = { "sound/weapons/explosions/glassbreak1.wav",
+										 "sound/weapons/explosions/cargoexplode.wav" };
+	const char *const soundOutputs[] = { "sound/q3convert/jkx_crystal_glassbreak.wav",
+										 "sound/q3convert/jkx_crystal_cargoexplode.wav" };
+	uint64_t		  outputBudget	 = 512u * 1024u;
+	uint64_t		  workBudget	 = bspSettings_t( ).maximumReferences;
+	bool			  success		 = true;
+	for ( int i = 0; i < 2 && success; ++i ) {
+		assetReference_t reference;
+		success = assets.Find( soundInputs[ i ], reference ) &&
+				  ExportResolvedSound( assets, reference, soundOutputs[ i ], 128u * 1024u, &outputBudget, &workBudget );
+		if ( success ) {
+			owned.Append( soundOutputs[ i ] );
+		}
+	}
+	const char *const imageInputs[]	 = { "gfx/misc/small_glass1.jpg", "gfx/misc/small_glass2.jpg" };
+	const char *const imageOutputs[] = { "textures/q3convert/jkx_crystal_glass1.jpg",
+										 "textures/q3convert/jkx_crystal_glass2.jpg" };
+	for ( int i = 0; i < 2 && success; ++i ) {
+		const idStr			  output = imageOutputs[ i ];
+		assetReference_t	  reference;
+		idList<byte>		  bytes;
+		idList<byte>		  pixels;
+		int					  width;
+		int					  height;
+		imageDecodeSettings_t limits;
+		limits.memoryLimit		= 256u * 1024u;
+		limits.maximumDimension = 128;
+		limits.maximumPixels	= 128u * 128u;
+		imageDecodeDiagnostic_t diagnostic;
+		success = fileSystem->ReadFile( output, NULL ) < 0 && fileSystem->ReadFile( output + ".pending", NULL ) < 0 &&
+				  assets.Find( imageInputs[ i ], reference ) && assets.Read( reference, bytes, 16u * 1024u ) &&
+				  R_DecodeJpegMemory( bytes.Ptr( ), bytes.Num( ), pixels, width, height, limits, diagnostic ) &&
+				  PublishGeneratedFile( output, bytes.Ptr( ), bytes.Num( ) );
+		if ( success ) {
+			owned.Append( output );
+		}
+	}
+	const idStr materialPath = "materials/q3convert/jkx_base_crystal_break.mtr";
+	const char	materials[]	 = "jkx/crystal/glass1\n{\ntranslucent\nnoShadows\ntwoSided\n{\nblend add\n"
+							   "map textures/q3convert/jkx_crystal_glass1.jpg\nclamp\nvertexColor\n}\n}\n"
+							   "jkx/crystal/glass2\n{\ntranslucent\nnoShadows\ntwoSided\n{\nblend add\n"
+							   "map textures/q3convert/jkx_crystal_glass2.jpg\nclamp\nvertexColor\n}\n}\n";
+	const char	effect[]	 = "effect effects/q3convert/jkx_base_crystal_break\n{\n"
+							   "sound \"glass\"\n{\nsoundShader \"sound/q3convert/jkx_crystal_glassbreak\"\n}\n"
+							   "sound \"cargo\"\n{\nsoundShader \"sound/q3convert/jkx_crystal_cargoexplode\"\n}\n"
+							   "spawner \"glass1\"\n{\ncount 1,1\nsprite\n{\nduration 0.25,0.40\nblend add\n"
+							   "material \"jkx/crystal/glass1\"\nstart { size { point 12,12 } fade { point 0.5 } }\n"
+							   "motion { size { envelope linear } fade { envelope linear } }\n"
+							   "end { size { point 27,27 } fade { point 0 } }\n}\n}\n"
+							   "spawner \"glass2\"\n{\ncount 1,1\nsprite\n{\nduration 0.35,0.55\nblend add\n"
+							   "material \"jkx/crystal/glass2\"\nstart { size { point 6,6 } fade { point 0.5 } }\n"
+							   "motion { size { envelope linear } fade { envelope linear } }\n"
+							   "end { size { point 20,20 } fade { point 0 } }\n}\n}\n}\n";
+	if ( success && fileSystem->ReadFile( materialPath, NULL ) < 0 &&
+		 fileSystem->ReadFile( materialPath + ".pending", NULL ) < 0 &&
+		 fileSystem->ReadFile( effectPath + ".pending", NULL ) < 0 &&
+		 PublishGeneratedFile( materialPath, materials, sizeof( materials ) - 1 ) ) {
+		owned.Append( materialPath );
+		if ( PublishGeneratedFile( effectPath, effect, sizeof( effect ) - 1 ) ) {
+			common->Printf( "q3Convert: exported authored JK2 crystal break audio and native glass sprites\n" );
+			return;
+		}
+	}
+	for ( int i = 0; i < owned.Num( ); ++i ) {
+		fileSystem->RemoveFileChecked( owned[ i ] );
+	}
+	common->Warning( "q3Convert: JK2 crystal break effect export failed" );
+}
+
+static void ExportJK2BaseTubeEffects( const char *base ) {
+	const idStr image	  = "textures/q3convert/jkx_base_tube_flare.jpg";
+	const idStr material  = "materials/q3convert/jkx_base_tubes.mtr";
+	const idStr outputs[]	= { image,
+								material,
+								"effects/q3convert/jkx_base_tube1.fx",
+								"effects/q3convert/jkx_base_tube2.fx",
+								"effects/q3convert/jkx_base_tube3.fx",
+								"effects/q3convert/jkx_base_tube_burst.fx" };
+	const int	outputCount = sizeof( outputs ) / sizeof( outputs[ 0 ] );
+	for ( int i = 0; i < outputCount; ++i ) {
+		if ( fileSystem->ReadFile( outputs[ i ], NULL ) >= 0 ||
+			 fileSystem->ReadFile( outputs[ i ] + ".pending", NULL ) >= 0 ) {
+			common->Warning( "q3Convert: tube effect bundle output already exists" );
+			return;
+		}
+	}
+	assetSet_t			  assets;
+	assetReference_t	  source;
+	idList<unsigned char> bytes;
+	if ( !OpenSources( base, assets ) || !assets.Find( "gfx/effects/whiteflare.jpg", source ) ||
+		 !assets.Read( source, bytes, 1024u * 1024u ) ) {
+		common->Warning( "q3Convert: missing retail tube flare image" );
+		return;
+	}
+	static const char materialText[] =
+		"jkx/tubes/flare\n{\ntranslucent\nnoShadows\ntwoSided\n"
+		"{\nblend add\nmap textures/q3convert/jkx_base_tube_flare.jpg\nclamp\nvertexColor\n}\n}\n";
+	// Retain the authored line extents and four offsets. Native linear envelopes
+	// approximate Raven's wave animation.
+	const int starts[]			= { 0, -8, -18 };
+	const int lengths[]			= { 50, 66, 86 };
+	const int offsets[ 4 ][ 2 ] = { { 8, 0 }, { -8, 0 }, { 0, -8 }, { 0, 8 } };
+	idStr	  effectTexts[ 3 ];
+	for ( int i = 0; i < 3; ++i ) {
+		idStr	   &effectText = effectTexts[ i ];
+		const char *tint = i == 0 ? "1,1,1" : "0.35,0.8,1";
+		effectText += va( "effect effects/q3convert/jkx_base_tube%d\n{\nsize 128\n", i + 1 );
+		for ( int j = 0; j < 4; ++j ) {
+			const int y = offsets[ j ][ 0 ];
+			const int z = offsets[ j ][ 1 ];
+			effectText += va( "spawner \"line%d\" { count 1,1\n"
+							  "line { duration 0.5,0.5 blend add material \"jkx/tubes/flare\"\n"
+							  "start { position { point %d,%d,%d } length { point %d,0,0 } size { point %d }"
+							  " tint { point %s } fade { point 0.8 } }\n"
+							  "motion { fade { envelope linear } } end { fade { point 0.25 } }\n}\n}\n",
+							  j, starts[ i ], y, z, lengths[ i ], i + 2, tint );
+			const int center = starts[ i ] + lengths[ i ] / 2;
+			effectText +=
+				va( "spawner \"flare%d\" { count 1,1\n"
+					"sprite { duration 0.5,0.5 blend add material \"jkx/tubes/flare\"\n"
+					"start { position { point %d,%d,%d } size { point %d,%d } tint { point %s } fade { point 0.8 } }\n"
+					"motion { fade { envelope linear } } end { fade { point 0.25 } }\n}\n}\n",
+					j, center, y, z, 6 + i * 4, 6 + i * 4, tint );
+		}
+		effectText += "}\n";
+	}
+	static const char burstText[] =
+		"effect effects/q3convert/jkx_base_tube_burst\n{\nsize 448\n"
+		"spawner \"trails\" { count 30,30\n"
+		"line { duration 1,1.5 blend add material \"jkx/tubes/flare\" gravity 0.19,0.57\n"
+		"start { velocity { box 180,-80,-80,350,80,80 } length { box 9,0,0,14,0,0 }"
+		" size { box 0.5,1 } tint { point 0.5,0.65,1 } fade { point 0.8 } }\n"
+		"motion { size { envelope linear } length { envelope linear } fade { envelope linear } }\n"
+		"end { length { point 1,0,0 } size { point 0.2 } fade { point 0 } }\n}\n}\n"
+		"spawner \"flare\" { count 6,6\n"
+		"sprite { duration 0.15,0.3 blend add material \"jkx/tubes/flare\"\n"
+		"start { velocity { box 40,-35,-35,100,35,35 } size { box 4,4,8,8 }"
+		" tint { point 0.35,0.8,1 } fade { point 0.8 } }\n"
+		"motion { fade { envelope linear } } end { fade { point 0 } }\n}\n}\n}\n";
+	const void *data[] = {
+		bytes.Ptr( ), materialText, effectTexts[ 0 ].c_str( ), effectTexts[ 1 ].c_str( ), effectTexts[ 2 ].c_str( ),
+		burstText };
+	const int sizes[] = { bytes.Num( ),
+						  sizeof( materialText ) - 1,
+						  effectTexts[ 0 ].Length( ),
+						  effectTexts[ 1 ].Length( ),
+						  effectTexts[ 2 ].Length( ),
+						  sizeof( burstText ) - 1 };
+	int		  written = 0;
+	while ( written < outputCount && PublishGeneratedFile( outputs[ written ], data[ written ], sizes[ written ] ) ) {
+		++written;
+	}
+	bool valid = written == outputCount && DeclManager_RegisterFile( material, DECL_MATERIAL );
+	for ( int i = 2; valid && i < outputCount; ++i ) {
+		idStr name = outputs[ i ];
+		name.StripFileExtension( );
+		const idDecl *decl = DeclManager_RegisterFile( outputs[ i ], DECL_EFFECT )
+								 ? declManager->FindType( DECL_EFFECT, name, false )
+								 : NULL;
+		valid = decl != NULL && decl->GetState( ) != DS_DEFAULTED;
+	}
+	if ( !valid ) {
+		for ( int i = 0; i < written; ++i ) {
+			fileSystem->RemoveFileChecked( outputs[ i ] );
+		}
+		common->Warning( "q3Convert: cannot publish native tube effect bundle" );
+		return;
+	}
+	common->Printf( "q3Convert: exported three native JK2 Base tube stages and spark burst\n" );
+}
+
+static void ExportJK2PostFuelJets( const char *base ) {
+	const idStr material	= "materials/q3convert/jkx_post_fuel_jet.mtr";
+	const idStr effect		= "effects/q3convert/jkx_post_fuel_jet.fx";
+	const idStr largeEffect = "effects/q3convert/jkx_post_fuel_jet_large.fx";
+	const idStr outputs[]	= { "textures/q3convert/jkx_post_fire2.jpg",
+								"textures/q3convert/jkx_post_fire3.jpg",
+								"textures/q3convert/jkx_post_fire4.jpg",
+								material,
+								effect,
+								largeEffect };
+	for ( int i = 0; i < 6; ++i ) {
+		if ( fileSystem->ReadFile( outputs[ i ], NULL ) >= 0 ||
+			 fileSystem->ReadFile( outputs[ i ] + ".pending", NULL ) >= 0 ) {
+			common->Warning( "q3Convert: fuel jet bundle output already exists" );
+			return;
+		}
+	}
+	assetSet_t assets;
+	if ( !OpenSources( base, assets ) ) {
+		return;
+	}
+	idStr materialText;
+	idStr effectText[ 2 ] = {
+		"effect effects/q3convert/jkx_post_fuel_jet\n{\nsize 96\n",
+		"effect effects/q3convert/jkx_post_fuel_jet_large\n{\nsize 128\n",
+	};
+	int written = 0;
+	for ( ; written < 3; ++written ) {
+		const int			  frame = written + 2;
+		assetReference_t	  source;
+		idList<unsigned char> bytes;
+		if ( !assets.Find( va( "gfx/effects/fire%d.jpg", frame ), source ) ||
+			 !assets.Read( source, bytes, 1024u * 1024u ) ||
+			 !PublishGeneratedFile( outputs[ written ], bytes.Ptr( ), bytes.Num( ) ) ) {
+			break;
+		}
+		materialText += va( "jkx/fuel/fire%d\n{\ntranslucent\nnoShadows\ntwoSided\n"
+							"{\nblend add\nmap %s\nclamp\nvertexColor\n}\n}\n",
+							frame, outputs[ written ].c_str( ) );
+		for ( int profile = 0; profile < 2; ++profile ) {
+			const bool	large	= profile == 1;
+			const int	count	= large ? ( written == 0 ? 34 : 33 ) : ( written == 0 ? 29 : 28 );
+			const char *life	= large ? "0.4,0.4" : "0.1,0.15";
+			const char *endSize = large ? "8,8,20,20" : "6,6,10,10";
+			effectText[ profile ] +=
+				va( "emitter \"jet%d\" { duration 0.6,0.6 count %d,%d\n"
+					"sprite { duration %s blend add material \"jkx/fuel/fire%d\"\n"
+					"start { position { box -1,-1,-1,1,1,1 } velocity { box 120,-10,-10,190,10,10 } "
+					"size { box 2,2,3,3 } tint { line 0,0,0.7333,0.1255,0.1255,1 } fade { point 1 } }\n"
+					"motion { size { envelope linear } tint { envelope linear } fade { envelope linear } }\n"
+					"end { size { box %s } tint { line 1,1,1,0.9569,0.702,0.4667 } fade { point 0 } }\n"
+					"}\n}\n",
+					frame, count, count, life, frame, endSize );
+		}
+	}
+	if ( written == 3 && PublishGeneratedFile( material, materialText.c_str( ), materialText.Length( ) ) ) {
+		++written;
+		for ( int profile = 0; profile < 2; ++profile ) {
+			effectText[ profile ] += "}\n";
+			if ( !PublishGeneratedFile( outputs[ written ], effectText[ profile ].c_str( ),
+										effectText[ profile ].Length( ) ) ) {
+				break;
+			}
+			++written;
+		}
+	}
+	if ( written == 6 && DeclManager_RegisterFile( material, DECL_MATERIAL ) &&
+		 DeclManager_RegisterFile( effect, DECL_EFFECT ) && DeclManager_RegisterFile( largeEffect, DECL_EFFECT ) &&
+		 declManager->FindType( DECL_EFFECT, "effects/q3convert/jkx_post_fuel_jet", false ) != NULL &&
+		 declManager->FindType( DECL_EFFECT, "effects/q3convert/jkx_post_fuel_jet_large", false ) != NULL ) {
+		common->Printf( "q3Convert: exported native small and large Post fuel jet effects\n" );
+		return;
+	}
+	for ( int i = 0; i < written; ++i ) {
+		fileSystem->RemoveFileChecked( outputs[ i ] );
+	}
+	common->Warning( "q3Convert: cannot publish Post fuel jet bundle" );
+}
+
+static void ExportJK2PostFuelSmoke( const char *base ) {
+	const idStr				 material		= "materials/q3convert/jkx_post_fuel_smoke.mtr";
+	const idStr				 effect			= "effects/q3convert/jkx_post_fuel_smoke.fx";
+	const idStr				 outputs[]		= { "textures/q3convert/jkx_post_fuel_smoke_1.tga",
+												"textures/q3convert/jkx_post_fuel_smoke_2.tga",
+												"textures/q3convert/jkx_post_fuel_smoke_3.tga", material, effect };
+	static const char *const sourceImages[] = { "gfx/effects/alpha_smoke.tga", "gfx/effects/alpha_smoke2.tga",
+												"gfx/effects/black_smoke2.tga" };
+	constexpr int			 imageCount		= 3;
+	constexpr int			 outputCount	= imageCount + 2;
+	for ( int i = 0; i < outputCount; ++i ) {
+		if ( fileSystem->ReadFile( outputs[ i ], NULL ) >= 0 ||
+			 fileSystem->ReadFile( outputs[ i ] + ".pending", NULL ) >= 0 ) {
+			common->Warning( "q3Convert: Post fuel smoke bundle output already exists" );
+			return;
+		}
+	}
+	assetSet_t			  assets;
+	idList<unsigned char> images[ imageCount ];
+	if ( !OpenSources( base, assets ) ) {
+		common->Warning( "q3Convert: cannot open retail Post fuel smoke sources" );
+		return;
+	}
+	for ( int i = 0; i < imageCount; ++i ) {
+		assetReference_t source;
+		if ( !assets.Find( sourceImages[ i ], source ) || !assets.Read( source, images[ i ], 1024u * 1024u ) ) {
+			common->Warning( "q3Convert: missing retail Post fuel smoke image '%s'", sourceImages[ i ] );
+			return;
+		}
+	}
+	idStr materialText;
+	idStr effectText = "effect effects/q3convert/jkx_post_fuel_smoke\n{\nsize 512\n";
+	for ( int i = 0; i < imageCount; ++i ) {
+		const idStr name = va( "jkx/post/fuel_smoke_%d", i + 1 );
+		materialText += va( "%s\n{\ntranslucent\nnoShadows\ntwoSided\n"
+							"{\nblend blend\nmap %s\nclamp\nvertexColor\n}\n}\n",
+							name.c_str( ), outputs[ i ].c_str( ) );
+		// Both source aim vectors are (4,-28,-4). Approximate world-up drift in that local basis.
+		// Separate emitters use each source texture. Lower alpha offsets three fixed sprites per pulse.
+		effectText += va( "emitter \"smoke_%d\" { duration 0.2,0.2 count 1,1\n"
+						  "sprite { duration 5,6.5 material \"%s\"\n"
+						  "start { position { box 0,-32,-32,8,32,32 } velocity { box -19,-12,40,5,12,64 } "
+						  "acceleration { box -4,-2,10,0,2,18 } rotate { box 0,1 } "
+						  "size { box 2,2,3,3 } fade { point 0.67 } "
+						  "tint { box 0.1529,0.1529,0.1529,0.4667,0.4706,0.3804 } }\n"
+						  "motion { size { envelope linear } fade { envelope linear } tint { envelope linear } }\n"
+						  "end { size { box 80,80,90,90 } fade { point 0 } "
+						  "tint { box 0.8549,0.8902,0.9137,1,1,1 } }\n}\n}\n",
+						  i + 1, name.c_str( ) );
+	}
+	effectText += "}\n";
+	const void *data[]	  = { images[ 0 ].Ptr( ), images[ 1 ].Ptr( ), images[ 2 ].Ptr( ), materialText.c_str( ),
+							  effectText.c_str( ) };
+	const int	lengths[] = { images[ 0 ].Num( ), images[ 1 ].Num( ), images[ 2 ].Num( ), materialText.Length( ),
+							  effectText.Length( ) };
+	int			written	  = 0;
+	for ( ; written < outputCount; ++written ) {
+		if ( !PublishGeneratedFile( outputs[ written ], data[ written ], lengths[ written ] ) ) {
+			break;
+		}
+	}
+	if ( written == outputCount && DeclManager_RegisterFile( material, DECL_MATERIAL ) &&
+		 DeclManager_RegisterFile( effect, DECL_EFFECT ) &&
+		 declManager->FindType( DECL_EFFECT, "effects/q3convert/jkx_post_fuel_smoke", false ) != NULL ) {
+		common->Printf( "q3Convert: exported native Post fuel smoke effect\n" );
+		return;
+	}
+	for ( int i = 0; i < written; ++i ) {
+		fileSystem->RemoveFileChecked( outputs[ i ] );
+	}
+	common->Warning( "q3Convert: cannot publish Post fuel smoke bundle" );
+}
+
+static void ExportJK2PostHallTrail( const char *base ) {
+	static const char *const sourceImages[] = { "gfx/misc/exp02_2.jpg", "gfx/misc/exp02_3.jpg", "gfx/misc/steam.jpg" };
+	const idStr				 material		= "materials/q3convert/jkx_post_hall_trail.mtr";
+	const idStr				 effect			= "effects/q3convert/jkx_post_hall_trail.fx";
+	const idStr				 outputs[]		= { "textures/q3convert/jkx_post_hall_trail_glow_1.jpg",
+												"textures/q3convert/jkx_post_hall_trail_glow_2.jpg",
+												"textures/q3convert/jkx_post_hall_trail_steam.jpg", material, effect };
+	constexpr int			 imageCount		= 3;
+	constexpr int			 outputCount	= imageCount + 2;
+	for ( int i = 0; i < outputCount; ++i ) {
+		if ( fileSystem->ReadFile( outputs[ i ], NULL ) >= 0 ||
+			 fileSystem->ReadFile( outputs[ i ] + ".pending", NULL ) >= 0 ) {
+			common->Warning( "q3Convert: Post hall trail bundle output already exists" );
+			return;
+		}
+	}
+	assetSet_t			  assets;
+	idList<unsigned char> images[ imageCount ];
+	if ( !OpenSources( base, assets ) ) {
+		common->Warning( "q3Convert: cannot open retail Post hall trail sources" );
+		return;
+	}
+	// Raven's default env/exp_trail_comp has two glow shaders, steam, light and camera shake.
+	// The effect and #1770 have no sound component or sound set.
+	for ( int i = 0; i < imageCount; ++i ) {
+		assetReference_t source;
+		if ( !assets.Find( sourceImages[ i ], source ) || !assets.Read( source, images[ i ], 1024u * 1024u ) ) {
+			common->Warning( "q3Convert: missing retail Post hall trail image '%s'", sourceImages[ i ] );
+			return;
+		}
+	}
+	idStr materialText;
+	idStr effectText = "effect effects/q3convert/jkx_post_hall_trail\n{\nsize 512\n";
+	for ( int i = 0; i < imageCount; ++i ) {
+		const idStr name = va( "jkx/post/hall_trail_%d", i + 1 );
+		materialText += va( "%s\n{\ntranslucent\nnoShadows\ntwoSided\n"
+							"{\nblend add\nmap %s\nclamp\nvertexColor\n}\n}\n",
+							name.c_str( ), outputs[ i ].c_str( ) );
+		if ( i == 2 ) {
+			effectText += va( "spawner \"lingering_smoke\" { start 0.5,0.5 count 1,2\n"
+							  "sprite { duration 0.5,1.5 blend add material \"%s\" gravity -0.014,-0.001\n"
+							  "start { position { box -20,-25,-25,0,25,25 } velocity { box 0,-10,-10,0,10,10 } "
+							  "acceleration { box -4,-8,-8,4,8,8 } rotate { box 0,1 } "
+							  "size { line 25,25,30,30 } fade { point 0.4 } "
+							  "tint { box 0.9882,0.9098,0.7882,1,1,0.8078 } }\n"
+							  "motion { size { envelope linear } fade { envelope fast_in_slow_out } }\n"
+							  "end { size { line 45,45,65,65 } fade { point 0 } }\n}\n}\n",
+							  name.c_str( ) );
+			continue;
+		}
+		effectText += va( "emitter \"orange_glow_%d\" { duration 0.15,0.15 count %s\n"
+						  "sprite { duration 0.4,0.6 blend add material \"%s\"\n"
+						  "start { position { box -20,-20,-20,0,20,20 } rotate { box 0,1 } "
+						  "size { line 5,5,10,10 } fade { point 1 } }\n"
+						  "motion { size { envelope fast_in_slow_out } fade { envelope linear } }\n"
+						  "end { size { line 40,40,60,60 } fade { point 0 } }\n}\n}\n",
+						  i + 1, i == 0 ? "2,2" : "1,2", name.c_str( ) );
+	}
+	effectText += "light \"flash\" { light { duration 0.001,0.02 material \"lights/defaultPointLight\"\n"
+				  "start { size { line 60,60,60,140,140,140 } tint { point 1,1,1 } }\n}\n}\n"
+				  "shake \"local_shake\" { duration 0.05,0.05 scale 2 attenuateEmitter attenuation 0,200 }\n}\n";
+	const void *data[]	  = { images[ 0 ].Ptr( ), images[ 1 ].Ptr( ), images[ 2 ].Ptr( ), materialText.c_str( ),
+							  effectText.c_str( ) };
+	const int	lengths[] = { images[ 0 ].Num( ), images[ 1 ].Num( ), images[ 2 ].Num( ), materialText.Length( ),
+							  effectText.Length( ) };
+	int			written	  = 0;
+	for ( ; written < outputCount; ++written ) {
+		if ( !PublishGeneratedFile( outputs[ written ], data[ written ], lengths[ written ] ) ) {
+			break;
+		}
+	}
+	if ( written == outputCount && DeclManager_RegisterFile( material, DECL_MATERIAL ) &&
+		 DeclManager_RegisterFile( effect, DECL_EFFECT ) ) {
+		const idDecl *decl = declManager->FindType( DECL_EFFECT, "effects/q3convert/jkx_post_hall_trail", false );
+		if ( decl != NULL && decl->GetState( ) != DS_DEFAULTED ) {
+			common->Printf( "q3Convert: exported native Post hall trail effect\n" );
+			return;
+		}
+	}
+	for ( int i = 0; i < written; ++i ) {
+		fileSystem->RemoveFileChecked( outputs[ i ] );
+	}
+	common->Warning( "q3Convert: cannot publish Post hall trail bundle" );
+}
+
+static void ExportJK2PostHallSteam( const char *base ) {
+	const idStr image	  = "textures/q3convert/jkx_post_hall_steam.jpg";
+	const idStr material  = "materials/q3convert/jkx_post_hall_steam.mtr";
+	const idStr effect	  = "effects/q3convert/jkx_post_hall_steam.fx";
+	const idStr outputs[] = { image, material, effect };
+	for ( int i = 0; i < 3; ++i ) {
+		if ( fileSystem->ReadFile( outputs[ i ], NULL ) >= 0 ||
+			 fileSystem->ReadFile( outputs[ i ] + ".pending", NULL ) >= 0 ) {
+			common->Warning( "q3Convert: Post hall steam bundle output already exists" );
+			return;
+		}
+	}
+	assetSet_t			  assets;
+	assetReference_t	  source;
+	idList<unsigned char> bytes;
+	if ( !OpenSources( base, assets ) || !assets.Find( "gfx/misc/steam.jpg", source ) ||
+		 !assets.Read( source, bytes, 1024u * 1024u ) ) {
+		common->Warning( "q3Convert: missing retail hall steam image" );
+		return;
+	}
+	static const char materialText[] =
+		"jkx/hall/steam\n{\ntranslucent\nnoShadows\ntwoSided\n"
+		"{\nblend add\nmap textures/q3convert/jkx_post_hall_steam.jpg\nclamp\nvertexColor\n}\n}\n";
+	// The native emitter distributes five sprites over 200 ms. Raven jitters their starts within 100 ms.
+	static const char effectText[] =
+		"effect effects/q3convert/jkx_post_hall_steam\n{\nsize 128\n"
+		"emitter \"steam\" { duration 0.2,0.2 count 5,5\n"
+		"sprite { duration 0.6,0.9 blend add material \"jkx/hall/steam\" gravity 0.011,0.023\n"
+		"start { velocity { box 75,-12,-12,100,12,12 } size { box 8,8,12,12 } fade { box 0.3,0.4 } }\n"
+		"motion { size { envelope linear } fade { envelope linear } }\n"
+		"end { size { box 12,12,24,24 } fade { point 0 } }\n}\n}\n}\n";
+	const void *data[]	  = { bytes.Ptr( ), materialText, effectText };
+	const int	lengths[] = { bytes.Num( ), sizeof( materialText ) - 1, sizeof( effectText ) - 1 };
+	int			written	  = 0;
+	for ( ; written < 3; ++written ) {
+		if ( !PublishGeneratedFile( outputs[ written ], data[ written ], lengths[ written ] ) ) {
+			break;
+		}
+	}
+	if ( written == 3 && DeclManager_RegisterFile( material, DECL_MATERIAL ) &&
+		 DeclManager_RegisterFile( effect, DECL_EFFECT ) &&
+		 declManager->FindType( DECL_EFFECT, "effects/q3convert/jkx_post_hall_steam", false ) != NULL ) {
+		common->Printf( "q3Convert: exported native Post hall steam effect\n" );
+		return;
+	}
+	for ( int i = 0; i < written; ++i ) {
+		fileSystem->RemoveFileChecked( outputs[ i ] );
+	}
+	common->Warning( "q3Convert: cannot publish Post hall steam bundle" );
+}
+
+static void ExportJK2BaseCoolantSteam( const char *base ) {
+	const idStr image	  = "textures/q3convert/jkx_base_coolant_steam.jpg";
+	const idStr material  = "materials/q3convert/jkx_base_coolant_steam.mtr";
+	const idStr fogFile		= "effects/q3convert/jkx_base_coolant.fx";
+	const idStr jetFile		= "effects/q3convert/jkx_base_pressurized_steam.fx";
+	const idStr outputs[]	= { image, material, fogFile, jetFile };
+	const int	outputCount = sizeof( outputs ) / sizeof( outputs[ 0 ] );
+	for ( int i = 0; i < outputCount; ++i ) {
+		if ( fileSystem->ReadFile( outputs[ i ], NULL ) >= 0 ||
+			 fileSystem->ReadFile( outputs[ i ] + ".pending", NULL ) >= 0 ) {
+			common->Warning( "q3Convert: coolant steam bundle output already exists" );
+			return;
+		}
+	}
+	assetSet_t			  assets;
+	assetReference_t	  source;
+	idList<unsigned char> bytes;
+	if ( !OpenSources( base, assets ) || !assets.Find( "gfx/misc/steam.jpg", source ) ||
+		 !assets.Read( source, bytes, 1024u * 1024u ) ) {
+		common->Warning( "q3Convert: missing retail coolant steam image" );
+		return;
+	}
+	static const char materialText[] =
+		"jkx/coolant/steam\n{\ntranslucent\nnoShadows\ntwoSided\n"
+		"{\nblend add\nmap textures/q3convert/jkx_base_coolant_steam.jpg\nclamp\nvertexColor\n}\n}\n";
+	// Raven's particle settings map to native BSE sprite envelopes. BSE
+	// distributes particles over the emitter period instead of using Raven jitter.
+	static const char fogText[] =
+		"effect effects/q3convert/jkx_base_coolant\n{\nsize 160\n"
+		"emitter \"steam\" { duration 1,1 count 6,8\n"
+		"sprite { duration 0.4,0.6 blend add material \"jkx/coolant/steam\" gravity 0.19,0.38\n"
+		"start { velocity { box 80,-40,0,100,40,0 } size { box 6,6,12,12 } fade { box 0.4,0.6 } }\n"
+		"motion { size { envelope linear } fade { envelope linear } }\n"
+		"end { size { box 24,24,36,36 } fade { point 0 } }\n}\n}\n}\n";
+	static const char jetText[] =
+		"effect effects/q3convert/jkx_base_pressurized_steam\n{\nsize 224\n"
+		"emitter \"steam\" { duration 0.15,0.15 count 12,12\n"
+		"sprite { duration 0.6,0.9 blend add material \"jkx/coolant/steam\" gravity -0.023,-0.011\n"
+		"start { velocity { box 100,-24,-24,200,24,24 } size { box 10,10,16,16 } fade { box 0.4,0.6 } }\n"
+		"motion { size { envelope linear } fade { envelope linear } }\n"
+		"end { size { box 24,24,32,32 } fade { point 0 } }\n}\n}\n}\n";
+	const void *data[]	  = { bytes.Ptr( ), materialText, fogText, jetText };
+	const int	lengths[] = { bytes.Num( ), sizeof( materialText ) - 1, sizeof( fogText ) - 1, sizeof( jetText ) - 1 };
+	for ( int i = 0; i < outputCount; ++i ) {
+		if ( !PublishGeneratedFile( outputs[ i ], data[ i ], lengths[ i ] ) ) {
+			for ( int written = 0; written < i; ++written ) {
+				fileSystem->RemoveFileChecked( outputs[ written ] );
+			}
+			common->Warning( "q3Convert: cannot publish coolant steam bundle" );
+			return;
+		}
+	}
+	const bool	  registered = DeclManager_RegisterFile( material, DECL_MATERIAL ) &&
+							   DeclManager_RegisterFile( fogFile, DECL_EFFECT ) &&
+							   DeclManager_RegisterFile( jetFile, DECL_EFFECT );
+	const idDecl *fog =
+		registered ? declManager->FindType( DECL_EFFECT, "effects/q3convert/jkx_base_coolant", false ) : NULL;
+	const idDecl *jet =
+		registered ? declManager->FindType( DECL_EFFECT, "effects/q3convert/jkx_base_pressurized_steam", false ) : NULL;
+	if ( fog == NULL || jet == NULL || fog->GetState( ) == DS_DEFAULTED || jet->GetState( ) == DS_DEFAULTED ) {
+		for ( int i = 0; i < outputCount; ++i ) {
+			fileSystem->RemoveFileChecked( outputs[ i ] );
+		}
+		common->Warning( "q3Convert: native coolant steam effects did not parse" );
+		return;
+	}
+	common->Printf( "q3Convert: exported retail coolant steam image and two native effects\n" );
+}
+
+static void ExportJK2BaseTripMine( const char *base ) {
+	const idStr descriptor = "def/jkx_base_tripmine.def";
+	if ( fileSystem->ReadFile( descriptor, NULL ) >= 0 || fileSystem->ReadFile( descriptor + ".pending", NULL ) >= 0 ) {
+		common->Warning( "q3Convert: JK2 Base tripmine bundle already exists" );
+		return;
+	}
+	assetSet_t assets;
+	if ( !OpenSources( base, assets ) ) {
+		return;
+	}
+	idList<idStr> owned;
+	ExportSkeletal( base, "models/weapons2/laser_trap/laser_trap_w.glm", "*default", "jkx_base_tripmine", NULL, NULL,
+					"-", 0.0f, false, &owned, NULL, NULL, NULL, 1, true );
+	bool			  success		 = owned.Num( ) != 0;
+	const char *const sourceSounds[] = { "sound/weapons/laser_trap/warning.mp3",
+										 "sound/weapons/laser_trap/hum_loop.wav", "sound/weapons/thermal/explode.mp3" };
+	const char *const soundPaths[]	 = { "sound/q3convert/jkx_base_tripmine_arm.wav",
+										 "sound/q3convert/jkx_base_tripmine_hum.wav",
+										 "sound/q3convert/jkx_base_tripmine_explode.wav" };
+	uint64_t		  outputBudget	 = 8u * 1024u * 1024u;
+	uint64_t		  workBudget	 = bspSettings_t( ).maximumReferences;
+	for ( int i = 0; i < 3 && success; ++i ) {
+		const idStr		 output = soundPaths[ i ];
+		assetReference_t reference;
+		success = ResolveIcarusSound( assets, sourceSounds[ i ], reference ) &&
+				  ExportResolvedSound( assets, reference, output, 1024u * 1024u, &outputBudget, &workBudget );
+		if ( success ) {
+			owned.Append( output );
+		}
+	}
+	const char *const sourceImages[] = { "gfx/misc/whiteline2.jpg", "gfx/exp/rocket_2.jpg" };
+	const char *const imagePaths[]	 = { "textures/q3convert/jkx_base_tripmine_beam.jpg",
+										 "textures/q3convert/jkx_base_tripmine_flash.jpg" };
+	for ( int i = 0; i < 2 && success; ++i ) {
+		const idStr			  output = imagePaths[ i ];
+		assetReference_t	  reference;
+		idList<byte>		  bytes;
+		idList<byte>		  pixels;
+		int					  width;
+		int					  height;
+		imageDecodeSettings_t limits;
+		limits.memoryLimit		= 4u * 1024u * 1024u;
+		limits.maximumDimension = 512;
+		limits.maximumPixels	= 512u * 512u;
+		imageDecodeDiagnostic_t diagnostic;
+		success = fileSystem->ReadFile( output, NULL ) < 0 && fileSystem->ReadFile( output + ".pending", NULL ) < 0 &&
+				  assets.Find( sourceImages[ i ], reference ) && assets.Read( reference, bytes, 64u * 1024u ) &&
+				  R_DecodeJpegMemory( bytes.Ptr( ), bytes.Num( ), pixels, width, height, limits, diagnostic ) &&
+				  PublishGeneratedFile( output, bytes.Ptr( ), bytes.Num( ) );
+		if ( success ) {
+			owned.Append( output );
+		}
+	}
+	const char materials[] =
+		"jkx/tripmine/beam\n{\ntranslucent\nnoShadows\ntwoSided\n{\nblend add\n"
+		"map textures/q3convert/jkx_base_tripmine_beam.jpg\nclamp\nred 0.05\ngreen 0.05\nblue 0.27\n}\n}\n"
+		"jkx/tripmine/flash\n{\ntranslucent\nnoShadows\ntwoSided\n{\nblend add\n"
+		"map textures/q3convert/jkx_base_tripmine_flash.jpg\nclamp\nvertexColor\n}\n}\n";
+	const char effect[] = "effect effects/q3convert/jkx_base_tripmine\n{\n"
+						  "spawner \"flash\"\n{\ncount 1,1\nsprite\n{\nduration 0.3,0.3\nblend add\n"
+						  "material \"jkx/tripmine/flash\"\nstart { size { point 42,42 } fade { point 1 } }\n"
+						  "motion { size { envelope linear } fade { envelope linear } }\n"
+						  "end { size { point 80,80 } fade { point 0 } }\n}\n}\n"
+						  "sound \"explosion\"\n{\nsoundShader \"sound/q3convert/jkx_base_tripmine_explode\"\n}\n}\n";
+	const char definitions[] =
+		"entityDef jkx_base_tripmine\n{\n\"inherit\" \"jkx_tripmine\"\n"
+		"\"model\" \"models/q3convert/jkx_base_tripmine.lwo\"\n"
+		"\"beamShader\" \"jkx/tripmine/beam\"\n\"fx_explode\" \"effects/q3convert/jkx_base_tripmine\"\n"
+		"\"snd_arm\" \"sound/q3convert/jkx_base_tripmine_arm\"\n"
+		"\"snd_hum\" \"sound/q3convert/jkx_base_tripmine_hum\"\n}\n";
+	const idStr		  files[] = { "materials/q3convert/jkx_base_tripmine.mtr", "effects/q3convert/jkx_base_tripmine.fx",
+								  descriptor };
+	const char *const contents[] = { materials, effect, definitions };
+	for ( int i = 0; i < 3 && success; ++i ) {
+		const idStr &output = files[ i ];
+		success = fileSystem->ReadFile( output, NULL ) < 0 && fileSystem->ReadFile( output + ".pending", NULL ) < 0 &&
+				  PublishGeneratedFile( output, contents[ i ], int( strlen( contents[ i ] ) ) );
+		if ( success ) {
+			owned.Append( output );
+		}
+	}
+	if ( success ) {
+		common->Printf(
+			"q3Convert: exported JK2 Base tripmine model and authored cues (native beam and flash approximation)\n" );
+		return;
+	}
+	for ( int i = 0; i < owned.Num( ); ++i ) {
+		fileSystem->RemoveFileChecked( owned[ i ] );
+	}
+	common->Warning( "q3Convert: JK2 Base tripmine export failed; incomplete owned outputs removed" );
+}
+
+static void ExportJK2BaseSecurity( const char *base ) {
+	const idStr output = "def/jkx_base_security.def";
+	if ( fileSystem->ReadFile( output, NULL ) >= 0 || fileSystem->ReadFile( output + ".pending", NULL ) >= 0 ) {
+		common->Warning( "q3Convert: JK2 Base security bundle already exists" );
+		return;
+	}
+	if ( fileSystem->ReadFile( "def/jkx_shuttle_guards.def", NULL ) <= 0 ||
+		 fileSystem->ReadFile( "models/q3convert/jkx_e11_world.md5mesh", NULL ) <= 0 ) {
+		common->Warning( "q3Convert: export jk2-shuttle-guards before jk2-base-security to stage the shared E-11" );
+		return;
+	}
+	assetSet_t assets;
+	if ( !OpenSources( base, assets ) ) {
+		return;
+	}
+
+	const char			*mesh		 = "models/players/imperial/model.glm";
+	const char			*skin		 = "models/players/imperial/model_officer.skin";
+	const char			*skeleton	 = "models/players/_humanoid/_humanoid.gla";
+	const char			*officerStem = "jkx_base_security_officer";
+	idList<idStr>		 owned;
+	skeletalAttachment_t rifle = { "*r_hand", idStr( ), vec3_origin, ang_zero };
+	ExportSkeletal( base, mesh, skeleton, officerStem, NULL, NULL, skin, 0.0f, true, &owned, &rifle );
+	bool			  success	   = owned.Num( ) != 0;
+	idStr			  definitions  = "model jkx_base_security_officer_model\n{\n"
+									 "mesh models/q3convert/jkx_base_security_officer.md5mesh\n"
+									 "channel torso ( *lower_lumbar )\nchannel legs ( *jkx_origin -*lower_lumbar )\n";
+	const char *const clips[]	   = { "BOTH_STAND3",	   "BOTH_WALK1",	  "BOTH_RUN1",	 "BOTH_PAIN1",
+									   "BOTH_DEATH1",	   "BOTH_DEATH2",	  "BOTH_DEATH3", "BOTH_ATTACK3",
+									   "BOTH_CROUCH1IDLE", "BOTH_CROUCH1WALK" };
+	const char *const aliases[]	   = { "idle",	 "walk",   "run",			"pain",		   "death1",
+									   "death2", "death3", "ranged_attack", "crouch_idle", "crouch_walk" };
+	const float		  rootSpeeds[] = { 0.0f, 55.0f, 200.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 40.0f };
+	for ( int i = 0; i < int( sizeof( clips ) / sizeof( clips[ 0 ] ) ) && success; ++i ) {
+		const idStr clipStem = idStr( officerStem ) + "_" + aliases[ i ];
+		const int	before	 = owned.Num( );
+		ExportSkeletal( base, mesh, skeleton, clipStem, NULL, clips[ i ], NULL, rootSpeeds[ i ], false, &owned );
+		success = owned.Num( ) > before;
+		if ( i != 1 && i != 2 ) {
+			definitions += va( "anim %s models/q3convert/%s.md5anim\n", aliases[ i ], clipStem.c_str( ) );
+		}
+		if ( idStr::Icmp( aliases[ i ], "ranged_attack" ) == 0 ) {
+			definitions += "{\nframe 2 ai_attack e11 rhand\n}\n";
+		}
+	}
+	success = success && AppendJK2WalkRunFootsteps( base, "imperial", "boot", "jkx_base_security_officer_walk",
+													"jkx_base_security_officer_run", definitions );
+	const char *const sourceModels[] = { "models/map_objects/kejim/sec_panel.md3", "models/items/key.md3" };
+	const char *const modelStems[]	 = { "jkx_base_security_panel", "jkx_base_security_key" };
+	for ( int i = 0; i < 2 && success; ++i ) {
+		success = ExportStaticMd3( base, sourceModels[ i ], modelStems[ i ], &owned );
+	}
+	const char *const sourceSounds[] = { "sound/movers/sec_panel_fail.mp3", "sound/movers/sec_panel_pass.mp3",
+										 "sound/weapons/key_pkup.mp3" };
+	const char *const sounds[]		 = { "sound/q3convert/jkx_base_security_fail.wav",
+										 "sound/q3convert/jkx_base_security_pass.wav",
+										 "sound/q3convert/jkx_base_security_pickup.wav" };
+	uint64_t		  outputBudget	 = 8u * 1024u * 1024u;
+	uint64_t		  workBudget	 = bspSettings_t( ).maximumReferences;
+	for ( int i = 0; i < 3 && success; ++i ) {
+		assetReference_t reference;
+		const idStr		 sound = sounds[ i ];
+		success = ResolveIcarusSound( assets, sourceSounds[ i ], reference ) &&
+				  ExportResolvedSound( assets, reference, sound, 1024u * 1024u, &outputBudget, &workBudget );
+		if ( success ) {
+			owned.Append( sound );
+		}
+	}
+	definitions +=
+		"}\nentityDef jkx_base_security_officer\n{\n\"spawnclass\" \"idAI\"\n\"jkx_voice_profile\" \"imperial\"\n"
+		"\"snd_footstep\" \"jkx_footstep_boot\"\n"
+		"\"model\" \"jkx_base_security_officer_model\"\n\"health\" \"40\"\n\"team\" \"1\"\n"
+		"\"use_aas\" \"aas32\"\n\"mins\" \"-16 -16 0\"\n\"maxs\" \"16 16 64\"\n"
+		"\"action_rangedAttack\" \"1\"\n\"action_rangedAttack_anim\" \"ranged_attack\"\n"
+		"\"action_rangedAttack_rate\" \"0.8\"\n\"action_rangedAttack_overrideLegs\" \"0\"\n"
+		"\"def_attack_e11\" \"jkx_projectile_e11_guard\"\n\"attack_e11_accuracy\" \"6\"\n"
+		"\"painThreshold\" \"1\"\n\"def_attach_e11\" \"jkx_base_security_officer_e11\"\n"
+		"\"jkx_crouch_weapon_spine\" \"1\"\n"
+		"\"jkx_death_anim\" \"death\"\n\"removeDelay\" \"-1\"\n}\n"
+		"entityDef jkx_base_security_officer_e11\n{\n\"inherit\" \"jkx_e11_held\"\n";
+	definitions +=
+		va( "\"joint\" \"%s\"\n\"joint_local_offset\" \"%.9g %.9g %.9g\"\n"
+			"\"angles\" \"%.9g %.9g %.9g\"\n}\n",
+			rifle.joint.c_str( ), double( rifle.offset.x ), double( rifle.offset.y ), double( rifle.offset.z ),
+			double( rifle.angles.pitch ), double( rifle.angles.yaw ), double( rifle.angles.roll ) );
+	definitions += "entityDef jkx_base_security_panel\n{\n\"spawnclass\" \"idStaticEntity\"\n"
+				   "\"model\" \"models/q3convert/jkx_base_security_panel.lwo\"\n\"solid\" \"1\"\n\"usable\" \"1\"\n"
+				   "\"mins\" \"-8 -8 -8\"\n\"maxs\" \"8 8 8\"\n"
+				   "\"jkx_security_inventory_name\" \"#str_981108\"\n"
+				   "\"snd_fail\" \"sound/q3convert/jkx_base_security_fail\"\n"
+				   "\"snd_pass\" \"sound/q3convert/jkx_base_security_pass\"\n}\n"
+				   "entityDef jkx_base_security_key\n{\n\"spawnclass\" \"idItem\"\n"
+				   "\"model\" \"models/q3convert/jkx_base_security_key.lwo\"\n"
+				   "\"mins\" \"-4 -4 0\"\n\"maxs\" \"4 4 4\"\n"
+				   "\"inv_name\" \"#str_981108\"\n\"inv_carry\" \"1\"\n\"respawn\" \"0\"\n"
+				   "\"triggerbounds\" \"16 16 16\"\n"
+				   "\"snd_acquire\" \"sound/q3convert/jkx_base_security_pickup\"\n}\n";
+	for ( int key = 2; key <= 4; ++key ) {
+		definitions += va( "entityDef jkx_base_security_key%d\n{\n\"inherit\" \"jkx_base_security_key\"\n"
+						   "\"inv_name\" \"#str_%d\"\n}\n",
+						   key, 981107 + key );
+	}
+	if ( success && PublishGeneratedFile( output, definitions.c_str( ), definitions.Length( ) ) ) {
+		common->Printf( "q3Convert: exported JK2 Base security officer, panel and key bundle\n" );
+		return;
+	}
+	for ( int i = 0; i < owned.Num( ); ++i ) {
+		fileSystem->RemoveFileChecked( owned[ i ] );
+	}
+	common->Warning( "q3Convert: JK2 Base security bundle failed; incomplete owned outputs removed" );
+}
+
+static void ExportJK2DefaultImperial( const char *base ) {
+	const idStr		  descriptor  = "def/jkx_default_imperial.def";
+	const idStr		  soundDecl	  = "sound/jkx_default_imperial.sndshd";
+	const idStr		  soundOutput = "sound/q3convert/jkx_bryar_primary.wav";
+	const char *const required[]  = { "models/q3convert/jkx_cinematic2_imperial.md5mesh",
+									  "models/q3convert/jkx_base_security_officer_walk.md5anim",
+									  "models/q3convert/jkx_base_security_officer_run.md5anim",
+									  "models/q3convert/jkx_base_security_officer_pain.md5anim",
+									  "models/q3convert/jkx_base_security_officer_death1.md5anim",
+									  "models/q3convert/jkx_base_security_officer_death2.md5anim",
+									  "models/q3convert/jkx_base_security_officer_death3.md5anim" };
+	for ( const char *path : required ) {
+		if ( fileSystem->ReadFile( path, NULL ) <= 0 ) {
+			common->Warning(
+				"q3Convert: default Imperial requires '%s'; export cinematic2 actors and Base security first", path );
+			return;
+		}
+	}
+	if ( fileSystem->ReadFile( descriptor, NULL ) >= 0 || fileSystem->ReadFile( descriptor + ".pending", NULL ) >= 0 ||
+		 fileSystem->ReadFile( soundDecl, NULL ) >= 0 || fileSystem->ReadFile( soundDecl + ".pending", NULL ) >= 0 ||
+		 fileSystem->ReadFile( soundOutput, NULL ) >= 0 ||
+		 fileSystem->ReadFile( soundOutput + ".pending", NULL ) >= 0 ) {
+		common->Warning( "q3Convert: default Imperial bundle outputs already exist" );
+		return;
+	}
+
+	// The cinematic2 Imperial mesh uses retail model_default.skin and omits l_arm_key.
+	const char			*mesh	  = "models/players/imperial/model.glm";
+	const char			*skeleton = "models/players/_humanoid/_humanoid.gla";
+	idList<idStr>		 owned;
+	skeletalAttachment_t hand = { "*r_hand", idStr( ), vec3_origin, ang_zero };
+	ExportSkeletal( base, mesh, skeleton, "jkx_default_imperial_attack", NULL, "BOTH_ATTACK2", NULL, 0.0f, false,
+					&owned, &hand );
+	idVec3 muzzle  = vec3_origin;
+	bool success = owned.Num( ) != 0 && hand.joint.Length( ) != 0;
+	if ( success ) {
+		const int count = owned.Num( );
+		ExportSkeletal( base, mesh, skeleton, "jkx_default_imperial_idle", NULL, "TORSO_WEAPONIDLE2", NULL, 0.0f, false,
+						&owned );
+		success = owned.Num( ) > count;
+	}
+	if ( success ) {
+		const int count = owned.Num( );
+		ExportSkeletal( base, "models/weapons2/briar_pistol/briar_pistol_w.glm", "*default", "jkx_bryar_world", NULL,
+						NULL, "-", 0.0f, false, &owned, NULL, NULL, NULL, 1, false, &muzzle );
+		success = owned.Num( ) > count;
+	}
+	if ( success ) {
+		assetSet_t		 assets;
+		assetReference_t reference;
+		uint64_t		 outputBudget = 1024u * 1024u;
+		uint64_t		 workBudget	  = bspSettings_t( ).maximumReferences;
+		success = OpenSources( base, assets ) &&
+				  ResolveIcarusSound( assets, "sound/weapons/bryar/fire.mp3", reference ) &&
+				  ExportResolvedSound( assets, reference, soundOutput, 1024u * 1024u, &outputBudget, &workBudget );
+		if ( success ) {
+			owned.Append( soundOutput );
+		}
+	}
+	if ( success ) {
+		const char sound[] = "jkx_bryar_primary\n{\nsound/q3convert/jkx_bryar_primary.wav\n}\n";
+		success			   = PublishGeneratedFile( soundDecl, sound, sizeof( sound ) - 1 );
+		if ( success ) {
+			owned.Append( soundDecl );
+		}
+	}
+	if ( success ) {
+		idStr definition =
+			"model jkx_default_imperial_model\n{\nmesh models/q3convert/jkx_cinematic2_imperial.md5mesh\n"
+			"channel torso ( *lower_lumbar )\nchannel legs ( *jkx_origin -*lower_lumbar )\n"
+			"anim idle models/q3convert/jkx_default_imperial_idle.md5anim\n";
+		success = AppendJK2WalkRunFootsteps( base, "imperial", "boot", "jkx_base_security_officer_walk",
+											 "jkx_base_security_officer_run", definition );
+		definition +=
+
+			"anim pain models/q3convert/jkx_base_security_officer_pain.md5anim\n"
+			"anim death1 models/q3convert/jkx_base_security_officer_death1.md5anim\n"
+			"anim death2 models/q3convert/jkx_base_security_officer_death2.md5anim\n"
+			"anim death3 models/q3convert/jkx_base_security_officer_death3.md5anim\n"
+			"anim ranged_attack models/q3convert/jkx_default_imperial_attack.md5anim\n"
+			"{\nframe 2 sound_weapon jkx_bryar_primary\nframe 2 ai_attack bryar rhand\n}\n}\n"
+			"entityDef jkx_default_imperial\n{\n\"spawnclass\" \"idAI\"\n\"jkx_voice_profile\" \"imperial\"\n"
+			"\"snd_footstep\" \"jkx_footstep_boot\"\n"
+			"\"model\" \"jkx_default_imperial_model\"\n\"health\" \"20\"\n\"team\" \"1\"\n"
+			"\"use_aas\" \"aas32\"\n\"mins\" \"-16 -16 0\"\n\"maxs\" \"16 16 64\"\n"
+			"\"action_rangedAttack\" \"1\"\n\"action_rangedAttack_anim\" \"ranged_attack\"\n"
+			"\"action_rangedAttack_rate\" \"0.4\"\n\"action_rangedAttack_overrideLegs\" \"0\"\n"
+			"\"def_attack_bryar\" \"jkx_bryar_imperial_projectile\"\n\"attack_bryar_accuracy\" \"0.75\"\n"
+			"\"painThreshold\" \"1\"\n\"def_attach_bryar\" \"jkx_bryar_held\"\n"
+			"\"jkx_death_anim\" \"death\"\n\"removeDelay\" \"-1\"\n}\n"
+			"model jkx_bryar_world_model\n{\nmesh models/q3convert/jkx_bryar_world.md5mesh\n}\n"
+			"entityDef jkx_bryar_held\n{\n\"spawnclass\" \"idAnimatedEntity\"\n\"model\" \"jkx_bryar_world_model\"\n"
+			"\"noclipmodel\" \"1\"\n\"remove\" \"1\"\n\"jkx_weapon_attachment\" \"1\"\n";
+		definition += va( "\"joint\" \"%s\"\n\"joint_local_offset\" \"%.9g %.9g %.9g\"\n\"angles\" \"%.9g %.9g %.9g\"\n"
+						  "\"jkx_muzzle_attack\" \"bryar\"\n\"jkx_muzzle_offset\" \"%.9g %.9g %.9g\"\n}\n",
+						  hand.joint.c_str( ), double( hand.offset.x ), double( hand.offset.y ),
+						  double( hand.offset.z ), double( hand.angles.pitch ), double( hand.angles.yaw ),
+						  double( hand.angles.roll ), double( muzzle.x ), double( muzzle.y ), double( muzzle.z ) );
+		definition +=
+			"entityDef jkx_bryar_imperial_projectile\n{\n\"inherit\" \"projectile_blaster\"\n"
+			"\"def_damage\" \"jkx_damage_bryar_imperial\"\n\"velocity\" \"1800 0 0\"\n\"fuse\" \"10\"\n\"snd_fly\" "
+			"\"\"\n\"snd_tracer\" \"\"\n"
+			"\"jkx_shield_reflectable\" \"1\"\n\"jkx_death_only_player_impulse\" \"1\"\n"
+			"\"mins\" \"-1 -1 -1\"\n\"maxs\" \"1 1 1\"\n\"impact_gib\" \"0\"\n\"push\" \"300\"\n}\n"
+			"entityDef jkx_damage_bryar_imperial\n{\n\"inherit\" \"damage_blaster\"\n"
+			"\"damage\" \"14\"\n\"knockback\" \"0\"\n\"noDifficultyScale\" \"1\"\n\"noDynamicProtection\" \"1\"\n}\n";
+		success = success && PublishGeneratedFile( descriptor, definition.c_str( ), definition.Length( ) );
+		if ( success ) {
+			owned.Append( descriptor );
+			success = DeclManager_RegisterFile( soundDecl, DECL_SOUND ) &&
+					  DeclManager_RegisterFile( descriptor, DECL_ENTITYDEF );
+		}
+	}
+	if ( success ) {
+		common->Printf( "q3Convert: exported default JK2 Imperial and Bryar pistol assets\n" );
+		return;
+	}
+	for ( int i = 0; i < owned.Num( ); ++i ) {
+		fileSystem->RemoveFileChecked( owned[ i ] );
+	}
+	common->Warning( "q3Convert: default JK2 Imperial export failed; incomplete owned outputs removed" );
+}
+
+static void ExportJK2PostBooth( ) {
+	const idStr output = "def/jkx_post_booth.def";
+	if ( fileSystem->ReadFile( "def/jkx_base_security.def", NULL ) <= 0 ||
+		 fileSystem->ReadFile( "models/q3convert/jkx_base_security_officer.md5mesh", NULL ) <= 0 ||
+		 fileSystem->ReadFile( "models/q3convert/jkx_base_security_key.lwo", NULL ) <= 0 ) {
+		common->Warning( "q3Convert: export jk2-base-security before the Post booth bundle" );
+		return;
+	}
+	if ( fileSystem->ReadFile( output, NULL ) >= 0 || fileSystem->ReadFile( output + ".pending", NULL ) >= 0 ) {
+		common->Warning( "q3Convert: JK2 Post booth declaration already exists" );
+		return;
+	}
+	const char definition[] =
+		"entityDef jkx_post_booth_officer\n{\n"
+		"\"inherit\" \"jkx_base_security_officer\"\n\"def_jkx_security_key\" \"jkx_post_goodie_key\"\n}\n"
+		"entityDef jkx_post_goodie_key\n{\n\"inherit\" \"jkx_base_security_key\"\n"
+		"\"inv_name\" \"#str_981114\"\n\"mins\" \"-8 -8 0\"\n\"maxs\" \"8 8 16\"\n}\n";
+	if ( !PublishGeneratedFile( output, definition, sizeof( definition ) - 1 ) ) {
+		common->Warning( "q3Convert: cannot publish the JK2 Post booth declaration" );
+		return;
+	}
+	if ( !DeclManager_RegisterFile( "def/jkx_base_security.def", DECL_ENTITYDEF ) ||
+		 !DeclManager_RegisterFile( output, DECL_ENTITYDEF ) ) {
+		fileSystem->RemoveFileChecked( output );
+		common->Warning( "q3Convert: cannot register the JK2 Post booth declaration" );
+		return;
+	}
+	common->Printf( "q3Convert: exported the JK2 Post booth officer and goodie key\n" );
+}
+
+struct jk2ReticleRect_t {
+	int	   left;
+	int	   top;
+	int	   right;
+	int	   bottom;
+	double opacity;
+};
+
+struct jk2ReticleRun_t {
+	int left;
+	int right;
+	int rectangle;
+};
+
+static constexpr int JK2_RETICLE_MAX_EDGE	   = 512;
+static constexpr int JK2_RETICLE_MAX_TRIANGLES = 8192;
+static constexpr int JK2_RETICLE_MAX_FILE	   = 2 * 1024 * 1024;
+
+static bool AppendJK2ReticleBand( const idList<byte> &rgba, int width, int height, int level, double opacity,
+								  const bspSettings_t &limits, idList<jk2ReticleRect_t> &rectangles ) {
+	idStaticList<jk2ReticleRun_t, JK2_RETICLE_MAX_EDGE / 2> previous;
+	for ( int y = 0; y < height; ++y ) {
+		if ( limits.cancelled != NULL && limits.cancelled( limits.context ) ) {
+			return false;
+		}
+		idStaticList<jk2ReticleRun_t, JK2_RETICLE_MAX_EDGE / 2> current;
+		const byte											   *row	  = rgba.Ptr( ) + 4 * y * width;
+		int														x	  = 0;
+		int														prior = 0;
+		while ( x < width ) {
+			if ( row[ 4 * x + 3 ] < level ) {
+				++x;
+				continue;
+			}
+			const int left = x++;
+			while ( x < width && row[ 4 * x + 3 ] >= level ) {
+				++x;
+			}
+			while ( prior < previous.Num( ) && previous[ prior ].left < left ) {
+				++prior;
+			}
+			int rectangle = 0;
+			if ( prior < previous.Num( ) && previous[ prior ].left == left && previous[ prior ].right == x ) {
+				rectangle					   = previous[ prior ].rectangle;
+				rectangles[ rectangle ].bottom = y + 1;
+			} else {
+				if ( rectangles.Num( ) >= JK2_RETICLE_MAX_TRIANGLES / 2 ) {
+					return false;
+				}
+				const jk2ReticleRect_t rect = { left, y, x, y + 1, opacity };
+				rectangle					= rectangles.Append( rect );
+			}
+			const jk2ReticleRun_t run = { left, x, rectangle };
+			current.Append( run );
+		}
+		previous = current;
+	}
+	return true;
+}
+
+static bool WriteJK2Reticle( const idList<unsigned char> &source, const bspSettings_t &limits, idFile_Memory &output,
+							 int &triangleCount ) {
+	imageDecodeSettings_t decode;
+	decode.maximumDimension = JK2_RETICLE_MAX_EDGE;
+	decode.maximumPixels	= JK2_RETICLE_MAX_EDGE * JK2_RETICLE_MAX_EDGE;
+	decode.memoryLimit		= 6u * 1024u * 1024u;
+	decode.cancelled		= limits.cancelled;
+	decode.context			= limits.context;
+	imageDecodeDiagnostic_t diagnostic;
+	idList<byte>			rgba;
+	int						width  = 0;
+	int						height = 0;
+	if ( !R_DecodeTgaMemory( source.Ptr( ), source.Num( ), rgba, width, height, decode, diagnostic ) ) {
+		return false;
+	}
+	int	 maximum = 0;
+	bool graded	 = false;
+	for ( int i = 3; i < rgba.Num( ); i += 4 ) {
+		const int alpha = rgba[ i ];
+		if ( alpha > 0 ) {
+			graded |= maximum > 0 && alpha != maximum;
+			maximum = Max( maximum, alpha );
+		}
+	}
+	if ( maximum == 0 ) {
+		return false;
+	}
+	// Preserve the historical source alpha thresholds and compose each nested layer once.
+	// Disjoint pixel runs preserve holes without introducing a tessellator dependency.
+	idList<jk2ReticleRect_t> rectangles;
+	const int				 bands	  = graded ? 4 : 1;
+	int						 previous = 0;
+	for ( int band = 1; band <= bands; ++band ) {
+		const int level = ( maximum * band + bands - 1 ) / bands;
+		if ( level == previous ) {
+			continue;
+		}
+		const double opacity = double( level - previous ) / double( 255 - previous );
+		if ( !AppendJK2ReticleBand( rgba, width, height, level, opacity, limits, rectangles ) ) {
+			return false;
+		}
+		previous = level;
+	}
+	triangleCount = rectangles.Num( ) * 2;
+	if ( triangleCount == 0 || output.Printf( "JKX_RETICLE 2 %d\n", triangleCount ) <= 0 ) {
+		return false;
+	}
+	for ( int i = 0; i < rectangles.Num( ); ++i ) {
+		const jk2ReticleRect_t &rect = rectangles[ i ];
+		const double			x0	 = double( rect.left ) / double( width );
+		const double			y0	 = double( rect.top ) / double( height );
+		const double			x1	 = double( rect.right ) / double( width );
+		const double			y1	 = double( rect.bottom ) / double( height );
+		char					pair[ 256 ];
+		const int size = idStr::snPrintf( pair, sizeof( pair ),
+										  "%.10g %.10g %.10g %.10g %.10g %.10g %.10g\n"
+										  "%.10g %.10g %.10g %.10g %.10g %.10g %.10g\n",
+										  rect.opacity, x0, y0, x0, y1, x1, y0, rect.opacity, x1, y0, x0, y1, x1, y1 );
+		if ( size <= 0 || size >= int( sizeof( pair ) ) || output.Length( ) > JK2_RETICLE_MAX_FILE - size ) {
+			return false;
+		}
+		for ( int at = 0; at < size; ++at ) {
+			if ( pair[ at ] == ',' ) {
+				pair[ at ] = '.';
+			}
+		}
+		if ( output.Write( pair, size ) != size ) {
+			return false;
+		}
+	}
+	return true;
+}
+
+static void ExportJK2Reticles( const char *base ) {
+	const char				*definition = "def/jkx_crosshairs.def";
+	static const char *const prefix		= "guis/assets/jkx/jk2/crosshairs/crosshair";
+	const bspSettings_t		 limits;
+	idStr					 paths[ 10 ];
+	for ( int i = 0; i < 10; ++i ) {
+		paths[ i ] = va( "%s%d.reticle", prefix, i );
+		if ( fileSystem->ReadFile( paths[ i ], NULL ) >= 0 ||
+			 fileSystem->ReadFile( paths[ i ] + ".pending", NULL ) >= 0 ) {
+			common->Warning( "q3Convert: JK2 reticle output already exists: %s", paths[ i ].c_str( ) );
+			return;
+		}
+	}
+	if ( fileSystem->ReadFile( definition, NULL ) >= 0 ||
+		 fileSystem->ReadFile( "def/jkx_crosshairs.def.pending", NULL ) >= 0 ) {
+		common->Warning( "q3Convert: JK2 reticle declaration already exists" );
+		return;
+	}
+	assetSet_t assets;
+	if ( !OpenSources( base, assets, limits ) ) {
+		return;
+	}
+	idList<idStr> written;
+	idFile_Memory decl;
+	decl.Printf( "entityDef jkx_jk2_crosshairs {\n" );
+	bool complete = true;
+	for ( int i = 0; i < 10; ++i ) {
+		const idStr		 member = va( "gfx/2d/crosshair%c.tga", 'a' + i );
+		assetReference_t reference;
+		if ( !assets.Find( member, reference ) ) {
+			if ( i == 9 ) {
+				common->Printf( "q3Convert: optional retail JK2 reticle j absent\n" );
+			} else {
+				common->Warning( "q3Convert: missing required retail JK2 reticle '%s'", member.c_str( ) );
+				complete = false;
+			}
+			break;
+		}
+		idList<unsigned char> encoded;
+		idFile_Memory		  output;
+		int					  triangles = 0;
+		if ( !assets.Read( reference, encoded, 4u * 1024u * 1024u ) ||
+			 !WriteJK2Reticle( encoded, limits, output, triangles ) ||
+			 !PublishGeneratedFile( paths[ i ], output.GetDataPtr( ), output.Length( ) ) ) {
+			common->Warning( "q3Convert: failed retail JK2 reticle '%s' (decode, limits or output)", member.c_str( ) );
+			complete = false;
+			break;
+		}
+		written.Append( paths[ i ] );
+		decl.Printf( "\"crosshair_%d\" \"%s\"\n", i, paths[ i ].c_str( ) );
+		char digest[ 65 ];
+		HashSourceBytes( encoded, digest );
+		common->Printf( "q3Convert: JK2 reticle %c source SHA-256 %s, %d triangles\n", 'a' + i, digest, triangles );
+	}
+	decl.Printf( "}\n" );
+	if ( complete && PublishGeneratedFile( definition, decl.GetDataPtr( ), decl.Length( ) ) ) {
+		written.Append( definition );
+		if ( DeclManager_RegisterFile( definition, DECL_ENTITYDEF ) ) {
+			common->Printf( "q3Convert: exported native JK2 reticles\n" );
+			return;
+		}
+	}
+	for ( int i = written.Num( ) - 1; i >= 0; --i ) {
+		fileSystem->RemoveFileChecked( written[ i ] );
+	}
+	common->Warning( "q3Convert: could not publish JK2 reticle bundle" );
+}
+
+static void ExportJK2Bacta( const char *base ) {
+	const idStr output = "def/jkx_bacta.def";
+	if ( fileSystem->ReadFile( output, NULL ) >= 0 || fileSystem->ReadFile( output + ".pending", NULL ) >= 0 ) {
+		common->Warning( "q3Convert: JK2 bacta bundle already exists" );
+		return;
+	}
+	idList<idStr> owned;
+	assetSet_t	  assets;
+	bool		  success =
+		ExportStaticMd3( base, "models/items/bacta.md3", "jkx_bacta", &owned ) && OpenSources( base, assets );
+	uint64_t outputBudget = 8u * 1024u * 1024u;
+	uint64_t workBudget	  = bspSettings_t( ).maximumReferences;
+	for ( int i = 0; success && i <= 4; ++i ) {
+		const idStr member = i == 0 ? "sound/weapons/w_pkup.wav" : va( "sound/weapons/force/heal%d.mp3", i );
+		const idStr path =
+			i == 0 ? "sound/q3convert/jkx_bacta_pickup.wav" : va( "sound/q3convert/jkx_bacta_heal%d.wav", i );
+		assetReference_t source;
+		success = ResolveIcarusSound( assets, member, source ) &&
+				  ExportResolvedSound( assets, source, path, 1024u * 1024u, &outputBudget, &workBudget );
+		if ( success ) {
+			owned.Append( path );
+		}
+	}
+	static const char text[] =
+		"entityDef jkx_bacta\n{\n\"spawnclass\" \"idItem\"\n\"model\" \"models/q3convert/jkx_bacta.lwo\"\n"
+		"\"inv_carry\" \"1\"\n\"inv_name\" \"#str_981113\"\n\"inv_jkx_bacta\" \"1\"\n"
+		"\"mins\" \"-8 -8 0\"\n\"maxs\" \"8 8 16\"\n\"respawn\" \"0\"\n\"triggerbounds\" \"16 16 16\"\n"
+		"\"snd_acquire\" \"sound/q3convert/jkx_bacta_pickup\"\n}\n";
+	if ( success && PublishGeneratedFile( output, text, sizeof( text ) - 1 ) ) {
+		common->Printf( "q3Convert: exported JK2 bacta model and cues\n" );
+		return;
+	}
+	for ( int i = owned.Num( ) - 1; i >= 0; --i ) {
+		fileSystem->RemoveFileChecked( owned[ i ] );
+	}
+	common->Warning( "q3Convert: JK2 bacta bundle failed" );
+}
+
+static void ExportJK2FloorStations( const char *base ) {
+	const idStr definition		 = "def/jkx_floor_stations.def";
+	const idStr soundDeclaration = "sound/q3convert_jkx_floor_stations.sndshd";
+	if ( fileSystem->ReadFile( definition, NULL ) >= 0 || fileSystem->ReadFile( definition + ".pending", NULL ) >= 0 ||
+		 fileSystem->ReadFile( soundDeclaration, NULL ) >= 0 ||
+		 fileSystem->ReadFile( soundDeclaration + ".pending", NULL ) >= 0 ) {
+		common->Warning( "q3Convert: JK2 floor-station bundle already exists" );
+		return;
+	}
+	assetSet_t assets;
+	if ( !OpenSources( base, assets ) ) {
+		return;
+	}
+	const char *const models[] = { "models/items/a_shield_converter.md3", "models/items/a_pwr_converter.md3" };
+	const char *const names[]  = { "jkx_floor_station_shield", "jkx_floor_station_ammo" };
+	const char *const cues[]   = { "run", "done", "empty" };
+	const char *const sourceSounds[ 2 ][ 3 ] = {
+		{ "sound/interface/shieldcon_run.wav", "sound/interface/shieldcon_done.mp3",
+		  "sound/interface/shieldcon_empty.mp3" },
+		{ "sound/interface/ammocon_run.wav", "sound/interface/ammocon_done.mp3",
+		  "sound/interface/ammocon_empty.mp3" } };
+	idList<idStr> owned;
+	idStr		  defs;
+	idStr		  sounds;
+	uint64_t	  outputBudget = 8u * 1024u * 1024u;
+	uint64_t	  workBudget   = bspSettings_t( ).maximumReferences;
+	bool		  success	   = true;
+	for ( int station = 0; success && station < 2; ++station ) {
+		defs += va( "entityDef %s\n{\n\"inherit\" \"jkx_floor_station\"\n\"noclipmodel\" \"1\"\n"
+					"\"model\" \"models/q3convert/%s.lwo\"\n",
+					names[ station ], names[ station ] );
+		for ( int cue = 0; success && cue < 3; ++cue ) {
+			const idStr		 cueName = idStr( names[ station ] ) + "_" + cues[ cue ];
+			const idStr		 sample	 = idStr( "sound/q3convert/" ) + cueName + ".wav";
+			assetReference_t reference;
+			success = assets.Find( sourceSounds[ station ][ cue ], reference ) &&
+					  ExportResolvedSound( assets, reference, sample, 1024u * 1024u, &outputBudget, &workBudget );
+			if ( !success ) {
+				common->Warning( "q3Convert: missing or invalid floor-station cue '%s'",
+								 sourceSounds[ station ][ cue ] );
+				break;
+			}
+			owned.Append( sample );
+			sounds +=
+				va( "%s\n{\n%s%s\n}\n", cueName.c_str( ), cue == 0 ? "looping\nnoRandomStart\n" : "", sample.c_str( ) );
+			defs += va( "\"snd_station_%s\" \"%s\"\n", cues[ cue ], cueName.c_str( ) );
+		}
+		defs += "}\n";
+	}
+	assets.Close( );
+	// Use the ordinary native animation writer so parm8/parm9 select the empty frame.
+	for ( int station = 0; success && station < 2; ++station ) {
+		success = ExportStaticMd3( base, models[ station ], names[ station ], &owned );
+	}
+	if ( success && PublishGeneratedFile( soundDeclaration, sounds.c_str( ), sounds.Length( ) ) ) {
+		owned.Append( soundDeclaration );
+		if ( PublishGeneratedFile( definition, defs.c_str( ), defs.Length( ) ) ) {
+			common->Printf( "q3Convert: exported both native JK2 floor-station models and six authored cues\n" );
+			return;
+		}
+	}
+	for ( int i = owned.Num( ) - 1; i >= 0; --i ) {
+		fileSystem->RemoveFileChecked( owned[ i ] );
+	}
+	common->Warning( "q3Convert: JK2 floor-station bundle failed; incomplete owned outputs removed" );
+}
+
+static void ExportJK2ShieldPickups( const char *base ) {
+	const idStr definition = "def/jkx_shield_pickups.def";
+	const idStr sound	   = "sound/q3convert/jkx_shield_pickup.wav";
+	if ( fileSystem->ReadFile( definition, NULL ) >= 0 || fileSystem->ReadFile( definition + ".pending", NULL ) >= 0 ) {
+		common->Warning( "q3Convert: JK2 shield pickup bundle already exists" );
+		return;
+	}
+	idList<idStr>	 owned;
+	bool			 success = ExportStaticMd3( base, "models/items/psd_sm.md3", "jkx_shield_small", &owned ) &&
+							   ExportStaticMd3( base, "models/items/psd.md3", "jkx_shield_large", &owned );
+	assetSet_t		 assets;
+	assetReference_t source;
+	uint64_t		 outputBudget = 1024u * 1024u;
+	uint64_t		 workBudget	  = bspSettings_t( ).maximumReferences;
+	if ( success && OpenSources( base, assets ) &&
+		 ResolveIcarusSound( assets, "sound/player/pickupshield.mp3", source ) &&
+		 ExportResolvedSound( assets, source, sound, 1024u * 1024u, &outputBudget, &workBudget ) ) {
+		owned.Append( sound );
+	} else {
+		success = false;
+	}
+	static const char text[] =
+		"entityDef jkx_shield_small\n{\n\"spawnclass\" \"idItem\"\n\"model\" "
+		"\"models/q3convert/jkx_shield_small.lwo\"\n"
+		"\"inv_armor\" \"25\"\n\"inv_name\" \"#str_981112\"\n\"respawn\" \"0\"\n\"triggerbounds\" \"16 16 16\"\n"
+		"\"mins\" \"-8 -8 -4\"\n\"maxs\" \"8 8 16\"\n"
+		"\"snd_acquire\" \"sound/q3convert/jkx_shield_pickup\"\n}\n"
+		"entityDef jkx_shield_large\n{\n\"inherit\" \"jkx_shield_small\"\n"
+		"\"model\" \"models/q3convert/jkx_shield_large.lwo\"\n\"inv_armor\" \"50\"\n}\n";
+	if ( success && PublishGeneratedFile( definition, text, sizeof( text ) - 1 ) ) {
+		common->Printf( "q3Convert: exported JK2 shield pickups and acquisition cue\n" );
+		return;
+	}
+	for ( int i = owned.Num( ) - 1; i >= 0; --i ) {
+		fileSystem->RemoveFileChecked( owned[ i ] );
+	}
+	common->Warning( "q3Convert: JK2 shield pickup bundle failed" );
+}
+
+static void ExportJK2RackItems( const char *base ) {
+	const idStr definition = "def/jkx_rack_items.def";
+	const idStr sound	   = "sound/q3convert/jkx_rack_pickup.wav";
+	if ( fileSystem->ReadFile( definition, NULL ) >= 0 || fileSystem->ReadFile( definition + ".pending", NULL ) >= 0 ) {
+		common->Warning( "q3Convert: JK2 rack item bundle already exists" );
+		return;
+	}
+	idList<idStr>	 owned;
+	assetSet_t		 assets;
+	assetReference_t source;
+	uint64_t		 outputBudget = 1024u * 1024u;
+	uint64_t		 workBudget	  = bspSettings_t( ).maximumReferences;
+	bool			 success = ExportStaticMd3( base, "models/items/energy_cell.md3", "jkx_rack_energy", &owned ) &&
+							   ExportStaticMd3( base, "models/items/medpac.md3", "jkx_rack_medpac", &owned );
+	if ( success && OpenSources( base, assets ) && ResolveIcarusSound( assets, "sound/weapons/w_pkup.wav", source ) &&
+		 ExportResolvedSound( assets, source, sound, 1024u * 1024u, &outputBudget, &workBudget ) ) {
+		owned.Append( sound );
+	} else {
+		success = false;
+	}
+	// The stock items.dat rows specify 25 energy and 20 health. GunRackAddItem adds 10 energy on hard.
+	static const char text[] =
+		"entityDef jkx_rack_energy\n{\n\"spawnclass\" \"idItem\"\n\"model\" \"models/q3convert/jkx_rack_energy.lwo\"\n"
+		"\"inv_ammo_blaster\" \"25\"\n\"inv_name\" \"#str_981150\"\n\"triggerbounds\" \"16 16 16\"\n"
+		"\"snd_acquire\" \"sound/q3convert/jkx_rack_pickup\"\n}\n"
+		"entityDef jkx_rack_energy_hard\n{\n\"inherit\" \"jkx_rack_energy\"\n\"inv_ammo_blaster\" \"35\"\n}\n"
+		"entityDef jkx_rack_medpac\n{\n\"spawnclass\" \"idItem\"\n\"model\" \"models/q3convert/jkx_rack_medpac.lwo\"\n"
+		"\"inv_health\" \"20\"\n\"inv_name\" \"#str_981151\"\n\"triggerbounds\" \"16 16 16\"\n"
+		"\"snd_acquire\" \"sound/q3convert/jkx_rack_pickup\"\n}\n"
+		"entityDef jkx_rack_e11\n{\n\"inherit\" \"jkx_item_e11\"\n\"spawnclass\" \"idItem\"\n}\n";
+	if ( success && PublishGeneratedFile( definition, text, sizeof( text ) - 1 ) ) {
+		common->Printf( "q3Convert: exported JK2 rack item bundle\n" );
+		return;
+	}
+	for ( int i = owned.Num( ) - 1; i >= 0; --i ) {
+		fileSystem->RemoveFileChecked( owned[ i ] );
+	}
+	common->Warning( "q3Convert: JK2 rack item bundle failed" );
+}
+
+static void ExportJK2Cargo( const char *base ) {
+	const idStr		  definition = "def/jkx_cargo.def";
+	const idStr		  outputs[] = { "sound/q3convert/jkx_cargo_explode.wav", "sound/q3convert/jkx_battery_pickup.wav" };
+	const char *const sources[] = { "sound/weapons/explosions/cargoexplode.wav", "sound/interface/pickup_battery.mp3" };
+	if ( fileSystem->ReadFile( definition, NULL ) >= 0 || fileSystem->ReadFile( definition + ".pending", NULL ) >= 0 ) {
+		common->Warning( "q3Convert: JK2 cargo bundle already exists" );
+		return;
+	}
+	idList<idStr> owned;
+	assetSet_t	  assets;
+	uint64_t	  outputBudget = 2u * 1024u * 1024u;
+	uint64_t	  workBudget   = bspSettings_t( ).maximumReferences;
+	bool		  success =
+		ExportStaticMd3( base, "models/items/battery.md3", "jkx_cargo_battery", &owned ) && OpenSources( base, assets );
+	for ( int i = 0; success && i < 2; ++i ) {
+		assetReference_t source;
+		success = ResolveIcarusSound( assets, sources[ i ], source ) &&
+				  ExportResolvedSound( assets, source, outputs[ i ], 1024u * 1024u, &outputBudget, &workBudget );
+		if ( success ) {
+			owned.Append( outputs[ i ] );
+		}
+	}
+	static const char text[] =
+		"entityDef jkx_cargo\n{\n\"inherit\" \"jkx_breakable\"\n\"jkx_breakable\" \"1\"\n\"health\" \"25\"\n"
+		"\"damage_filter\" \"jkx_heavy\"\n\"jkx_breakable_splash\" \"jkx_damage_cargo\"\n"
+		"\"snd_jkx_break\" \"sound/q3convert/jkx_cargo_explode\"\n}\n"
+		"entityDef jkx_damage_cargo\n{\n\"damage\" \"1\"\n\"radius\" \"96\"\n"
+		"\"noDifficultyScale\" \"1\"\n\"noDynamicProtection\" \"1\"\n}\n"
+		"entityDef jkx_cargo_battery\n{\n\"spawnclass\" \"idItem\"\n\"model\" "
+		"\"models/q3convert/jkx_cargo_battery.lwo\"\n"
+		"\"inv_name\" \"#str_981152\"\n\"triggerbounds\" \"16 16 16\"\n\"jkx_battery_pickup\" \"1000\"\n"
+		"\"snd_acquire\" \"sound/q3convert/jkx_battery_pickup\"\n}\n";
+	if ( success && PublishGeneratedFile( definition, text, sizeof( text ) - 1 ) ) {
+		common->Printf( "q3Convert: exported JK2 cargo effects and battery pickup\n" );
+		return;
+	}
+	for ( int i = owned.Num( ) - 1; i >= 0; --i ) {
+		fileSystem->RemoveFileChecked( owned[ i ] );
+	}
+	common->Warning( "q3Convert: JK2 cargo bundle failed" );
+}
+
+struct scoreExit_t {
+	idStr		cue;
+	idStr		marker;
+	idList<int> times;
+};
+
+struct scoreTrack_t {
+	idDict				entries;
+	idList<scoreExit_t> exits;
+};
+
+static bool ScoreIdentifier( const idToken &token, idStr &name ) {
+	name = token;
+	name.ToLower( );
+	if ( name.IsEmpty( ) || name.Length( ) > 63 ) {
+		return false;
+	}
+	for ( int i = 0; i < name.Length( ); ++i ) {
+		const char ch = name[ i ];
+		if ( !( ch >= 'a' && ch <= 'z' ) && !( ch >= '0' && ch <= '9' ) && ch != '_' ) {
+			return false;
+		}
+	}
+	return true;
+}
+
+static bool ReadScoreGroup( idLexer &lexer, const char *name ) {
+	idToken key;
+	idToken value;
+	while ( lexer.ReadToken( &key ) && key != "}" && lexer.ReadToken( &value ) && value != "}" ) {
+		if ( value != "{" ) {
+			continue;
+		}
+		if ( key.Icmp( name ) == 0 ) {
+			return true;
+		}
+		if ( !lexer.SkipBracedSection( false ) ) {
+			return false;
+		}
+	}
+	return false;
+}
+
+static bool OpenScoreMetadata( idLexer &lexer, const idList<unsigned char> &bytes ) {
+	lexer.SetFlags( LEXFL_NOERRORS | LEXFL_NOWARNINGS | LEXFL_NOSTRINGCONCAT | LEXFL_NOSTRINGESCAPECHARS );
+	return lexer.LoadMemory( reinterpret_cast<const char *>( bytes.Ptr( ) ), bytes.Num( ) - 1, "ext_data/dms.dat" ) !=
+		   0;
+}
+
+static bool ScoreMilliseconds( idToken &value, int &time ) {
+	if ( value.type != TT_NUMBER ) {
+		return false;
+	}
+	const double seconds = value.GetDoubleValue( );
+	if ( !( seconds >= 0 && seconds <= 600 ) ) {
+		return false;
+	}
+	time = int( seconds * 1000.0 + 0.5 );
+	return true;
+}
+
+static bool ReadScoreTimes( idLexer &lexer, idDict &times, scoreExit_t *exit ) {
+	idToken key;
+	idToken value;
+	while ( lexer.ReadToken( &key ) ) {
+		if ( key == "}" ) {
+			return !lexer.HadError( );
+		}
+		if ( !lexer.ReadToken( &value ) ) {
+			return false;
+		}
+		if ( exit != NULL && key.Icmp( "nextfile" ) == 0 ) {
+			if ( !exit->cue.IsEmpty( ) || !ScoreIdentifier( value, exit->cue ) ) {
+				return false;
+			}
+		} else if ( exit != NULL && key.Icmp( "nextmark" ) == 0 ) {
+			if ( !exit->marker.IsEmpty( ) || !ScoreIdentifier( value, exit->marker ) ) {
+				return false;
+			}
+		} else {
+			const char *prefix		 = exit != NULL ? "time" : "marker";
+			const int	prefixLength = int( strlen( prefix ) );
+			idStr		name;
+			int			milliseconds;
+			if ( !ScoreIdentifier( key, name ) || name.Icmpn( prefix, prefixLength ) != 0 ||
+				 name.Length( ) <= prefixLength || !ScoreMilliseconds( value, milliseconds ) ||
+				 times.FindKey( name ) != NULL || times.GetNumKeyVals( ) >= ( exit != NULL ? 128 : 16 ) ) {
+				return false;
+			}
+			for ( int i = prefixLength; i < name.Length( ); ++i ) {
+				if ( name[ i ] < '0' || name[ i ] > '9' ) {
+					return false;
+				}
+			}
+			times.SetInt( name, milliseconds );
+		}
+	}
+	return false;
+}
+
+static bool ReadScoreTrack( const idList<unsigned char> &bytes, const char *name, scoreTrack_t &track ) {
+	idLexer lexer;
+	if ( !OpenScoreMetadata( lexer, bytes ) || !ReadScoreGroup( lexer, "musicfiles" ) ||
+		 !ReadScoreGroup( lexer, name ) ) {
+		return false;
+	}
+	bool	haveEntries = false;
+	idToken key;
+	while ( lexer.ReadToken( &key ) ) {
+		if ( key == "}" ) {
+			return !lexer.HadError( ) && track.exits.Num( ) > 0;
+		}
+		if ( !lexer.ExpectTokenString( "{" ) ) {
+			return false;
+		}
+		if ( key.Icmp( "entry" ) == 0 ) {
+			if ( haveEntries || !ReadScoreTimes( lexer, track.entries, NULL ) ) {
+				return false;
+			}
+			haveEntries = true;
+		} else if ( key.Icmp( "exit" ) == 0 && track.exits.Num( ) < 4 ) {
+			scoreExit_t exit;
+			idDict		times;
+			if ( !ReadScoreTimes( lexer, times, &exit ) || exit.cue.IsEmpty( ) || times.GetNumKeyVals( ) == 0 ) {
+				return false;
+			}
+			for ( int i = 0; i < times.GetNumKeyVals( ); ++i ) {
+				exit.times.Append( times.GetInt( times.GetKeyVal( i )->GetKey( ) ) );
+			}
+			track.exits.Append( exit );
+		} else {
+			return false;
+		}
+	}
+	return false;
+}
+
+static bool ReadScoreMap( const idList<unsigned char> &bytes, const char *map, idStr ( &tracks )[ 2 ] ) {
+	idLexer lexer;
+	if ( !OpenScoreMetadata( lexer, bytes ) || !ReadScoreGroup( lexer, "levelmusic" ) ||
+		 !ReadScoreGroup( lexer, map ) ) {
+		return false;
+	}
+	idToken key;
+	idToken value;
+	while ( lexer.ReadToken( &key ) && key != "}" ) {
+		const int state = key.Icmp( "explore" ) == 0 ? 0 : key.Icmp( "action" ) == 0 ? 1 : -1;
+		if ( state < 0 || !tracks[ state ].IsEmpty( ) || !lexer.ReadToken( &value ) ||
+			 !ScoreIdentifier( value, tracks[ state ] ) ) {
+			return false;
+		}
+	}
+	return key == "}" && !lexer.HadError( ) && !tracks[ 0 ].IsEmpty( ) && !tracks[ 1 ].IsEmpty( );
+}
+
+static bool ExportScoreCue( assetSet_t &assets, const idStr &member, const idStr &cue, bool loop, idDict &durations,
+							idStr &declarations, idList<idStr> &owned, uint64_t &outputBudget, uint64_t &workBudget ) {
+	if ( durations.FindKey( cue ) != NULL ) {
+		return true;
+	}
+	assetReference_t reference;
+	const idStr		 wave = "sound/" + cue + ".wav";
+	if ( !assets.Find( member + ".mp3", reference ) ||
+		 !ExportResolvedSound( assets, reference, wave, 16u * 1024u * 1024u, &outputBudget, &workBudget ) ) {
+		return false;
+	}
+	owned.Append( wave );
+	unsigned char header[ 44 ];
+	idFileLocal	  file( fileSystem->OpenFileRead( wave, false ) );
+	if ( static_cast<idFile *>( file ) == NULL || file->Read( header, sizeof( header ) ) != int( sizeof( header ) ) ||
+		 memcmp( header + 36, "data", 4 ) != 0 || ReadWaveU32( header + 28 ) == 0 ) {
+		return false;
+	}
+	const uint64_t milliseconds = uint64_t( ReadWaveU32( header + 40 ) ) * 1000 / ReadWaveU32( header + 28 );
+	if ( milliseconds == 0 || milliseconds > 600000 ) {
+		return false;
+	}
+	durations.SetInt( cue, int( milliseconds ) );
+	declarations += va( "%s\n{\nglobal\nno_occlusion\nsoundClass 3\nvolumeDb 0\n%s%s\n}\n", cue.c_str( ),
+						loop ? "looping\n" : "", wave.c_str( ) );
+	return true;
+}
+
+static bool ExportScoreMap( assetSet_t &assets, const idList<unsigned char> &metadata, const char *map,
+							const char *death, idDict &durations, idStr &declarations, idStr &defs,
+							idList<idStr> &owned, uint64_t &outputBudget, uint64_t &workBudget ) {
+	idStr		 tracks[ 2 ];
+	scoreTrack_t score[ 2 ];
+	if ( !ReadScoreMap( metadata, map, tracks ) || !ReadScoreTrack( metadata, tracks[ 0 ], score[ 0 ] ) ||
+		 !ReadScoreTrack( metadata, tracks[ 1 ], score[ 1 ] ) ) {
+		common->Warning( "q3Convert: malformed or unsupported retail score metadata for %s", map );
+		return false;
+	}
+	const idStr		  prefix   = idStr( "jkx/jk2/music/" ) + map + "/";
+	const idStr		  source   = idStr( "music/" ) + map + "/";
+	const char *const states[] = { "explore", "action" };
+	defs += va( "entityDef jkx_music_%s\n{\n\"death\" \"%s\"\n\"death_ms\" \"%d\"\n", map, death,
+				durations.GetInt( death ) );
+	for ( int state = 0; state < 2; ++state ) {
+		const char *label = states[ state ];
+		const idStr cue	  = prefix + tracks[ state ];
+		if ( !ExportScoreCue( assets, source + tracks[ state ], cue, true, durations, declarations, owned, outputBudget,
+							  workBudget ) ) {
+			return false;
+		}
+		const int duration = durations.GetInt( cue );
+		defs += va( "\"%s\" \"%s\"\n\"%s_ms\" \"%d\"\n", label, cue.c_str( ), label, duration );
+		for ( int i = 0; i < score[ state ].entries.GetNumKeyVals( ); ++i ) {
+			const idKeyValue &entry = *score[ state ].entries.GetKeyVal( i );
+			const int		  time	= score[ state ].entries.GetInt( entry.GetKey( ) );
+			if ( time >= duration ) {
+				return false;
+			}
+			defs += va( "\"%s_entry_%s\" \"%d\"\n", label, entry.GetKey( ).c_str( ), time );
+		}
+		int count = 0;
+		for ( int i = 0; i < score[ state ].exits.Num( ); ++i ) {
+			const scoreExit_t &exit		  = score[ state ].exits[ i ];
+			const idStr		   transition = prefix + exit.cue;
+			if ( ( state == 0 && !exit.marker.IsEmpty( ) ) ||
+				 ( !exit.marker.IsEmpty( ) && score[ 0 ].entries.FindKey( exit.marker ) == NULL ) ||
+				 !ExportScoreCue( assets, source + exit.cue, transition, false, durations, declarations, owned,
+								  outputBudget, workBudget ) ) {
+				return false;
+			}
+			const idStr destination = state == 0 ? idStr( ) : prefix + tracks[ 0 ];
+			const int	offset		= exit.marker.IsEmpty( ) ? 0 : score[ 0 ].entries.GetInt( exit.marker );
+			for ( int j = 0; j < exit.times.Num( ); ++j ) {
+				const int time = exit.times[ j ];
+				if ( time >= duration || count >= 512 ) {
+					return false;
+				}
+				defs += va( "\"%s_exit%d\" \"%d\"\n\"%s_cue%d\" \"%s\"\n\"%s_cue_ms%d\" \"%d\"\n"
+							"\"%s_entry%d\" \"%s\"\n\"%s_offset%d\" \"%d\"\n",
+							label, count, time, label, count, transition.c_str( ), label, count,
+							durations.GetInt( transition ), label, count, destination.c_str( ), label, count, offset );
+				++count;
+			}
+		}
+		defs += va( "\"%s_exits\" \"%d\"\n", label, count );
+	}
+	defs += "}\n";
+	return true;
+}
+
+// Original presentation assets resolved from the player's local Jedi Outcast installation.
+static void ExportJK2ForceAudio( const char *base ) {
+	struct forceAudio_t {
+		const char *power;
+		const char *source;
+	};
+
+	const forceAudio_t cues[] = {
+		{ "jump", "jump.mp3" },			 { "push", "push.mp3" },		   { "pull", "pull.mp3" },
+		{ "heal", "heal.wav" },			 { "speed", "speed.mp3" },		   { "grip", "grip.mp3" },
+		{ "mindtrick", "distract.wav" }, { "lightning", "lightning.mp3" },
+	};
+	const idStr definition = "def/jkx_force_assets.def";
+	const idStr sounds	   = "sound/q3convert_jkx_force.sndshd";
+	if ( fileSystem->ReadFile( definition, NULL ) >= 0 || fileSystem->ReadFile( definition + ".pending", NULL ) >= 0 ||
+		 fileSystem->ReadFile( sounds, NULL ) >= 0 || fileSystem->ReadFile( sounds + ".pending", NULL ) >= 0 ) {
+		common->Warning( "q3Convert: JK2 Force audio bundle already exists" );
+		return;
+	}
+
+	assetSet_t assets;
+	if ( !OpenSources( base, assets ) ) {
+		return;
+	}
+	idList<idStr> owned;
+	idStr		  declarations;
+	idStr		  defs		   = "entityDef jkx_force_assets\n{\n";
+	uint64_t	  outputBudget = 8u * 1024u * 1024u;
+	uint64_t	  workBudget   = bspSettings_t( ).maximumReferences;
+	bool		  complete	   = true;
+	for ( const forceAudio_t &cue : cues ) {
+		const idStr		 source = idStr( "sound/weapons/force/" ) + cue.source;
+		const idStr		 shader = idStr( "jkx/jk2/force/" ) + cue.power;
+		const idStr		 output = "sound/" + shader + ".wav";
+		assetReference_t reference;
+		if ( !assets.Find( source, reference ) ||
+			 !ExportResolvedSound( assets, reference, output, 512u * 1024u, &outputBudget, &workBudget ) ) {
+			common->Warning( "q3Convert: unavailable JK2 Force sample '%s'", source.c_str( ) );
+			complete = false;
+			break;
+		}
+		owned.Append( output );
+		declarations +=
+			va( "%s\n{\nminDistance 2\nmaxDistance 24\nvolumeDb 0\n%s\n}\n", shader.c_str( ), output.c_str( ) );
+		defs += va( "\"snd_%s\" \"%s\"\n", cue.power, shader.c_str( ) );
+	}
+	defs += "}\n";
+	if ( complete && PublishGeneratedFile( sounds, declarations.c_str( ), declarations.Length( ) ) ) {
+		owned.Append( sounds );
+		if ( PublishGeneratedFile( definition, defs.c_str( ), defs.Length( ) ) ) {
+			common->Printf( "q3Convert: exported %d JK2 Force cues\n", owned.Num( ) - 1 );
+			return;
+		}
+	}
+	for ( int i = owned.Num( ) - 1; i >= 0; --i ) {
+		fileSystem->RemoveFileChecked( owned[ i ] );
+	}
+	common->Warning( "q3Convert: JK2 Force audio export failed; incomplete owned outputs removed" );
+}
+
+static void ExportJK2HumanoidAF( const char *base ) {
+	const char *const source = "models/players/_humanoid/_humanoid.gla";
+	const char *const name	 = "jkx_jk2_humanoid";
+	const idStr		  output = idStr( "af/" ) + name + ".af";
+	if ( fileSystem->ReadFile( output, NULL ) >= 0 || fileSystem->ReadFile( output + ".pending", NULL ) >= 0 ) {
+		common->Warning( "q3Convert: experimental JK2 humanoid AF output already exists" );
+		return;
+	}
+
+	assetSet_t			  assets;
+	assetReference_t	  reference;
+	idList<unsigned char> bytes;
+	glaView_t			  skeleton;
+	if ( !OpenSources( base, assets ) || !assets.Find( source, reference ) ||
+		 !assets.Read( reference, bytes, 16u * 1024u * 1024u ) || !skeleton.Open( bytes.Ptr( ), bytes.Num( ) ) ) {
+		common->Warning( "q3Convert: cannot open bounded retail JK2 humanoid GLA" );
+		return;
+	}
+	char hash[ 65 ];
+	HashSourceBytes( bytes, hash );
+	idFile_Memory generated( "JK2 humanoid AF" );
+	generated.Printf( "// Retail GLA SHA-256 %s\n", hash );
+	if ( !WriteRavenHumanoidAF( generated, skeleton, name ) ||
+		 !PublishGeneratedFile( output, generated.GetDataPtr( ), generated.Length( ) ) ) {
+		common->Warning( "q3Convert: unsupported JK2 humanoid joints or AF output failed" );
+		return;
+	}
+	common->Printf( "q3Convert: exported experimental unbound JK2 humanoid AF %s (retail GLA SHA-256 %s)\n",
+					output.c_str( ), hash );
+}
+
+static void ExportJK2Score( const char *base ) {
+	const idStr definition = "def/jkx_kejim_score.def";
+	const idStr sounds	   = "sound/q3convert_jkx_kejim_score.sndshd";
+	if ( fileSystem->ReadFile( definition, NULL ) >= 0 || fileSystem->ReadFile( definition + ".pending", NULL ) >= 0 ||
+		 fileSystem->ReadFile( sounds, NULL ) >= 0 || fileSystem->ReadFile( sounds + ".pending", NULL ) >= 0 ) {
+		common->Warning( "q3Convert: JK2 score bundle already exists" );
+		return;
+	}
+	assetSet_t			  assets;
+	assetReference_t	  reference;
+	idList<unsigned char> metadata;
+	if ( !OpenSources( base, assets ) || !assets.Find( "ext_data/dms.dat", reference ) ||
+		 !assets.Read( reference, metadata, 64u * 1024u ) || metadata.Num( ) == 0 ||
+		 memchr( metadata.Ptr( ), 0, metadata.Num( ) ) != NULL ) {
+		common->Warning( "q3Convert: cannot read retail ext_data/dms.dat" );
+		return;
+	}
+	char digest[ 65 ];
+	HashSourceBytes( metadata, digest );
+	metadata.Append( 0 );
+	idDict			  durations;
+	idStr			  declarations;
+	idStr			  defs = va( "// Retail ext_data/dms.dat SHA-256 %s\n", digest );
+	idList<idStr>	  owned;
+	uint64_t		  outputBudget = 192u * 1024u * 1024u;
+	uint64_t		  workBudget   = bspSettings_t( ).maximumReferences;
+	const char *const death		   = "jkx/jk2/music/shared/death";
+	bool success = ExportScoreCue( assets, "music/death_music", death, false, durations, declarations, owned,
+								   outputBudget, workBudget );
+	const char *const maps[] = { "kejim_post", "kejim_base" };
+	for ( int map = 0; success && map < 2; ++map ) {
+		success = ExportScoreMap( assets, metadata, maps[ map ], death, durations, declarations, defs, owned,
+								  outputBudget, workBudget );
+	}
+	if ( success && PublishGeneratedFile( sounds, declarations.c_str( ), declarations.Length( ) ) ) {
+		owned.Append( sounds );
+		if ( PublishGeneratedFile( definition, defs.c_str( ), defs.Length( ) ) ) {
+			common->Printf( "q3Convert: exported %d JK2 score cues, authored markers and transition times\n",
+							durations.GetNumKeyVals( ) );
+			return;
+		}
+	}
+	for ( int i = owned.Num( ) - 1; i >= 0; --i ) {
+		fileSystem->RemoveFileChecked( owned[ i ] );
+	}
+	common->Warning( "q3Convert: JK2 score export failed; incomplete owned outputs removed" );
+}
+
+static void ExportJK2SecurityCameras( const char *base ) {
+	const idStr definition = "def/jkx_security_cameras.def";
+	const idStr sounds	   = "sound/q3convert_jkx_security_cameras.sndshd";
+	if ( fileSystem->ReadFile( definition, NULL ) >= 0 || fileSystem->ReadFile( definition + ".pending", NULL ) >= 0 ||
+		 fileSystem->ReadFile( sounds, NULL ) >= 0 || fileSystem->ReadFile( sounds + ".pending", NULL ) >= 0 ) {
+		common->Warning( "q3Convert: JK2 security camera bundle already exists" );
+		return;
+	}
+	idList<idStr> owned;
+	bool		  success =
+		ExportStaticMd3( base, "models/map_objects/kejim/impcam.md3", "jkx_security_camera_head", &owned ) &&
+		ExportStaticMd3( base, "models/map_objects/kejim/impcam_base.md3", "jkx_security_camera_base", &owned );
+	assetSet_t assets;
+	success						   = success && OpenSources( base, assets );
+	const char *const source[]	   = { "sound/movers/camera_on.mp3", "sound/movers/camera_off.mp3",
+									   "sound/movers/objects/cameramove_lp2.wav" };
+	const char *const slots[]	   = { "on", "off", "move" };
+	uint64_t		  outputBudget = 4u * 1024u * 1024u;
+	uint64_t		  workBudget   = bspSettings_t( ).maximumReferences;
+	idStr			  soundDecl;
+	idStr			  def = "entityDef jkx_security_camera_retail\n{\n\"inherit\" \"jkx_security_camera\"\n"
+							"\"model\" \"models/q3convert/jkx_security_camera_head.lwo\"\n";
+	for ( int i = 0; success && i < 3; ++i ) {
+		assetReference_t reference;
+		if ( !assets.Find( source[ i ], reference ) ) {
+			common->Warning( "q3Convert: retail security camera cue unavailable: %s", source[ i ] );
+			success =
+				i < 2; // Retail source refers to optional enter/exit sounds missing from the installed archive set.
+			continue;
+		}
+		const idStr name = idStr( "jkx_security_camera_" ) + slots[ i ];
+		const idStr wave = idStr( "sound/q3convert/" ) + name + ".wav";
+		success			 = ExportResolvedSound( assets, reference, wave, 1024u * 1024u, &outputBudget, &workBudget );
+		if ( success ) {
+			owned.Append( wave );
+			soundDecl +=
+				va( "%s\n{\n%s%s\n}\n", name.c_str( ), i == 2 ? "looping\nnoRandomStart\n" : "", wave.c_str( ) );
+			def += va( "\"snd_security_%s\" \"%s\"\n", slots[ i ], name.c_str( ) );
+		}
+	}
+	def += "}\n";
+	if ( success && PublishGeneratedFile( sounds, soundDecl.c_str( ), soundDecl.Length( ) ) ) {
+		owned.Append( sounds );
+		if ( PublishGeneratedFile( definition, def.c_str( ), def.Length( ) ) ) {
+			common->Printf( "q3Convert: exported JK2 security camera head, base and available authored cues\n" );
+			return;
+		}
+	}
+	for ( int i = owned.Num( ) - 1; i >= 0; --i ) {
+		fileSystem->RemoveFileChecked( owned[ i ] );
+	}
+	common->Warning( "q3Convert: JK2 security camera bundle failed; incomplete owned outputs removed" );
+}
+
+static void ExportJK2Gonk( const char *base ) {
+	const char *const mesh			   = "models/players/gonk/model.glm";
+	const char *const skeleton		   = "models/players/gonk/gonk.gla";
+	const idStr		  definition	   = "def/jkx_gonk_model.def";
+	const idStr		  soundDeclaration = "sound/q3convert_jkx_gonk.sndshd";
+	if ( fileSystem->ReadFile( definition, NULL ) >= 0 || fileSystem->ReadFile( definition + ".pending", NULL ) >= 0 ||
+		 fileSystem->ReadFile( soundDeclaration, NULL ) >= 0 ||
+		 fileSystem->ReadFile( soundDeclaration + ".pending", NULL ) >= 0 ) {
+		common->Warning( "q3Convert: JK2 Gonk bundle already exists" );
+		return;
+	}
+	assetSet_t assets;
+	if ( !OpenSources( base, assets ) ) {
+		return;
+	}
+	idList<idStr>	  owned;
+	idStr			  sounds;
+	const char *const sourceSounds[] = { "sound/chars/gonk/misc/gonktalk1.mp3", "sound/chars/gonk/misc/gonktalk2.mp3",
+										 "sound/chars/gonk/misc/death1.mp3",	"sound/chars/gonk/misc/death2.mp3",
+										 "sound/chars/gonk/misc/death3.mp3",	"sound/interface/pickup_battery.mp3" };
+	uint64_t		  outputBudget	 = 8u * 1024u * 1024u;
+	uint64_t		  workBudget	 = bspSettings_t( ).maximumReferences;
+	bool			  success		 = true;
+	for ( int i = 0; success && i < int( sizeof( sourceSounds ) / sizeof( sourceSounds[ 0 ] ) ); ++i ) {
+		const idStr		 sample = idStr( "sound/q3convert/jkx_gonk_" ) + va( "%d.wav", i );
+		assetReference_t source;
+		success = ResolveIcarusSound( assets, sourceSounds[ i ], source ) &&
+				  ExportResolvedSound( assets, source, sample, 1024u * 1024u, &outputBudget, &workBudget );
+		if ( !success ) {
+			common->Warning( "q3Convert: missing or invalid Gonk cue '%s'", sourceSounds[ i ] );
+			break;
+		}
+		owned.Append( sample );
+		if ( i == 0 ) {
+			sounds += "jkx_gonk_chatter\n{\n";
+		} else if ( i == 2 ) {
+			sounds += "}\njkx_gonk_death\n{\n";
+		} else if ( i == 5 ) {
+			sounds += "}\njkx_gonk_charge\n{\n";
+		}
+		sounds += sample + "\n";
+	}
+	assets.Close( );
+	if ( success ) {
+		const int before = owned.Num( );
+		ExportSkeletal( base, mesh, skeleton, "jkx_gonk", NULL, NULL, "models/players/gonk/model_default.skin", 0.0f,
+						false, &owned );
+		success = owned.Num( ) > before;
+	}
+	const char *const clips[]  = { "BOTH_STAND1", "BOTH_WALK1", "BOTH_RUN1" };
+	const char *const stems[]  = { "jkx_gonk_idle", "jkx_gonk_walk", "jkx_gonk_run" };
+	const float		  speeds[] = { 0.0f, 30.0f, 40.0f };
+	for ( int i = 0; success && i < int( sizeof( clips ) / sizeof( clips[ 0 ] ) ); ++i ) {
+		const int before = owned.Num( );
+		ExportSkeletal( base, mesh, skeleton, stems[ i ], NULL, clips[ i ], NULL, speeds[ i ], false, &owned );
+		success = owned.Num( ) > before;
+	}
+	static const char model[] = "model jkx_gonk_model\n{\nmesh models/q3convert/jkx_gonk.md5mesh\n"
+								"channel legs ( *jkx_origin )\n"
+								"anim idle models/q3convert/jkx_gonk_idle.md5anim\n"
+								"anim walk models/q3convert/jkx_gonk_walk.md5anim\n"
+								"anim run models/q3convert/jkx_gonk_run.md5anim\n}\n";
+	sounds += "}\n";
+	if ( success && PublishGeneratedFile( soundDeclaration, sounds.c_str( ), sounds.Length( ) ) ) {
+		owned.Append( soundDeclaration );
+		if ( PublishGeneratedFile( definition, model, sizeof( model ) - 1 ) ) {
+			common->Printf(
+				"q3Convert: exported native JK2 Gonk mesh, idle/walk/run clips and six authored sound samples\n" );
+			return;
+		}
+	}
+	for ( int i = owned.Num( ) - 1; i >= 0; --i ) {
+		fileSystem->RemoveFileChecked( owned[ i ] );
+	}
+	common->Warning( "q3Convert: JK2 Gonk bundle failed; incomplete owned outputs removed" );
+}
+
+static void ExportJK2InterrogatorMedia( const char *base ) {
+	const char *const mesh			   = "models/players/interrogator/model.glm";
+	const char *const skeleton		   = "models/players/interrogator/interrogator.gla";
+	const char *const skin			   = "models/players/interrogator/model_default.skin";
+	const idStr		  definition	   = "def/jkx_interrogator_model.def";
+	const idStr		  soundDeclaration = "sound/q3convert_jkx_interrogator.sndshd";
+	if ( fileSystem->ReadFile( definition, NULL ) >= 0 || fileSystem->ReadFile( definition + ".pending", NULL ) >= 0 ||
+		 fileSystem->ReadFile( soundDeclaration, NULL ) >= 0 ||
+		 fileSystem->ReadFile( soundDeclaration + ".pending", NULL ) >= 0 ) {
+		common->Warning( "q3Convert: JK2 interrogator bundle already exists" );
+		return;
+	}
+	assetSet_t assets;
+	if ( !OpenSources( base, assets ) ) {
+		return;
+	}
+
+	struct interrogatorCue_t {
+		const char *source;
+		const char *name;
+		bool		loop;
+	};
+
+	// Raven asks for absent probe/misc/talk.wav. Preserve the historical retail probe-chatter approximation.
+	static const interrogatorCue_t cues[] = {
+		{ "sound/chars/interrogator/misc/torture_droid_lp.wav", "hover", true },
+		{ "sound/chars/interrogator/misc/torture_droid_inject.mp3", "inject", false },
+		{ "sound/chars/interrogator/misc/int_droid_explo.mp3", "death", false },
+		{ "sound/chars/mark1/misc/anger.wav", "anger", false },
+		{ "sound/chars/probe/misc/probetalk1.mp3", "talk1", false },
+		{ "sound/chars/probe/misc/probetalk2.mp3", "talk2", false },
+		{ "sound/chars/probe/misc/probetalk3.mp3", "talk3", false } };
+	idList<idStr> owned;
+	idStr		  sounds;
+	idStr		  media;
+	uint64_t	  outputBudget = 8u * 1024u * 1024u;
+	uint64_t	  workBudget   = bspSettings_t( ).maximumReferences;
+	bool		  success	   = true;
+	for ( const interrogatorCue_t &cue : cues ) {
+		const idStr		 sample = idStr( "sound/q3convert/jkx_interrogator_" ) + cue.name + ".wav";
+		assetReference_t source;
+		if ( !ResolveIcarusSound( assets, cue.source, source ) ||
+			 !ExportResolvedSound( assets, source, sample, 1024u * 1024u, &outputBudget, &workBudget ) ) {
+			common->Warning( "q3Convert: missing or invalid interrogator cue '%s'", cue.source );
+			success = false;
+			break;
+		}
+		owned.Append( sample );
+		sounds += va( "jkx_interrogator_%s\n{\n%sminDistance 2\nmaxDistance 30.48\n%s\n}\n", cue.name,
+					  cue.loop ? "looping\n" : "", sample.c_str( ) );
+		media += va( "\"snd_interrogator_%s\" \"jkx_interrogator_%s\"\n", cue.name, cue.name );
+	}
+	assets.Close( );
+	if ( success ) {
+		const int before = owned.Num( );
+		ExportSkeletal( base, mesh, skeleton, "jkx_interrogator", NULL, NULL, skin, 0.0f, false, &owned );
+		success = owned.Num( ) > before;
+	}
+	if ( success ) {
+		const int before = owned.Num( );
+		ExportSkeletal( base, mesh, skeleton, "jkx_interrogator_idle", NULL, "BOTH_STAND1", NULL, 0.0f, false, &owned );
+		success = owned.Num( ) > before;
+	}
+	idStr model = "model jkx_interrogator_model\n{\nmesh models/q3convert/jkx_interrogator.md5mesh\n"
+				  "anim idle models/q3convert/jkx_interrogator_idle.md5anim\n}\n"
+				  "entityDef jkx_interrogator_media\n{\n\"model\" \"jkx_interrogator_model\"\n";
+	model += media;
+	model += "}\n";
+	if ( success && PublishGeneratedFile( soundDeclaration, sounds.c_str( ), sounds.Length( ) ) ) {
+		owned.Append( soundDeclaration );
+		if ( PublishGeneratedFile( definition, model.c_str( ), model.Length( ) ) ) {
+			common->Printf( "q3Convert: exported JK2 interrogator mesh, idle and seven cues\n" );
+			return;
+		}
+	}
+	for ( int i = owned.Num( ) - 1; i >= 0; --i ) {
+		fileSystem->RemoveFileChecked( owned[ i ] );
+	}
+	common->Warning( "q3Convert: JK2 interrogator bundle failed; incomplete owned outputs removed" );
+}
+
+static void ExportJK2ProbeMedia( const char *base ) {
+	const char *const mesh			   = "models/players/probe/model.glm";
+	const char *const skeleton		   = "models/players/probe/probe.gla";
+	const char *const skin			   = "models/players/probe/model_default.skin";
+	const idStr		  definition	   = "def/jkx_probe_model.def";
+	const idStr		  soundDeclaration = "sound/q3convert_jkx_probe.sndshd";
+	if ( fileSystem->ReadFile( definition, NULL ) >= 0 || fileSystem->ReadFile( definition + ".pending", NULL ) >= 0 ||
+		 fileSystem->ReadFile( soundDeclaration, NULL ) >= 0 ||
+		 fileSystem->ReadFile( soundDeclaration + ".pending", NULL ) >= 0 ) {
+		common->Warning( "q3Convert: JK2 probe bundle already exists" );
+		return;
+	}
+	assetSet_t assets;
+	if ( !OpenSources( base, assets ) ) {
+		return;
+	}
+
+	struct probeCue_t {
+		const char *source;
+		const char *name;
+		bool		loop;
+	};
+
+	static const probeCue_t cues[] = { { "probedroidloop.wav", "hover", true }, { "anger1.wav", "anger", false },
+									   { "fire.mp3", "fire", false },			{ "death1.mp3", "death", false },
+									   { "probetalk1.mp3", "talk1", false },	{ "probetalk2.mp3", "talk2", false },
+									   { "probetalk3.mp3", "talk3", false } };
+	idList<idStr>			owned;
+	idStr					sounds;
+	idStr					media;
+	uint64_t				outputBudget = 8u * 1024u * 1024u;
+	uint64_t				workBudget	 = bspSettings_t( ).maximumReferences;
+	bool					success		 = true;
+	for ( const probeCue_t &cue : cues ) {
+		const idStr		 sourceName = idStr( "sound/chars/probe/misc/" ) + cue.source;
+		const idStr		 sample		= idStr( "sound/q3convert/jkx_probe_" ) + cue.name + ".wav";
+		assetReference_t source;
+		if ( !ResolveIcarusSound( assets, sourceName, source ) ||
+			 !ExportResolvedSound( assets, source, sample, 1024u * 1024u, &outputBudget, &workBudget ) ) {
+			common->Warning( "q3Convert: missing or invalid probe cue '%s'", sourceName.c_str( ) );
+			success = false;
+			break;
+		}
+		owned.Append( sample );
+		sounds += va( "jkx_probe_%s\n{\n%sminDistance 2\nmaxDistance 30.48\n%s\n}\n", cue.name,
+					  cue.loop ? "looping\n" : "", sample.c_str( ) );
+		media += va( "\"snd_probe_%s\" \"jkx_probe_%s\"\n", cue.name, cue.name );
+	}
+	assets.Close( );
+	skeletalAttachment_t muzzle = { "*flash", idStr( ), vec3_origin, ang_zero };
+	if ( success ) {
+		const int before = owned.Num( );
+		ExportSkeletal( base, mesh, skeleton, "jkx_probe", NULL, NULL, skin, 0.0f, false, &owned, &muzzle );
+		success = owned.Num( ) > before && !muzzle.joint.IsEmpty( );
+	}
+	idStr			  model		= "model jkx_probe_model\n{\nmesh models/q3convert/jkx_probe.md5mesh\n";
+	const char *const clips[]	= { "BOTH_STAND1",	 "BOTH_STAND2",	 "BOTH_PAIN1", "BOTH_RUN1START",
+									"BOTH_RUN1STOP", "BOTH_ATTACK1", "BOTH_RUN1" };
+	const char *const aliases[] = { "idle", "stand2", "pain", "flight_start", "flight_stop", "attack", "flight" };
+	for ( int i = 0; success && i < int( sizeof( clips ) / sizeof( clips[ 0 ] ) ); ++i ) {
+		const idStr stem   = idStr( "jkx_probe_" ) + aliases[ i ];
+		const int	before = owned.Num( );
+		ExportSkeletal( base, mesh, skeleton, stem, NULL, clips[ i ], NULL, 0.0f, false, &owned );
+		success = owned.Num( ) > before;
+		model += va( "anim %s models/q3convert/%s.md5anim\n", aliases[ i ], stem.c_str( ) );
+	}
+	model += "}\nentityDef jkx_probe_media\n{\n\"model\" \"jkx_probe_model\"\n";
+	model += va( "\"jkx_probe_muzzle_joint\" \"%s\"\n", muzzle.joint.c_str( ) );
+	model += va( "\"jkx_probe_muzzle_offset\" \"%.9g %.9g %.9g\"\n", double( muzzle.offset.x ),
+				 double( muzzle.offset.y ), double( muzzle.offset.z ) );
+	model += media;
+	model += "}\n";
+	if ( success && PublishGeneratedFile( soundDeclaration, sounds.c_str( ), sounds.Length( ) ) ) {
+		owned.Append( soundDeclaration );
+		if ( PublishGeneratedFile( definition, model.c_str( ), model.Length( ) ) ) {
+			common->Printf( "q3Convert: exported JK2 probe mesh, muzzle, seven clips and seven cues\n" );
+			return;
+		}
+	}
+	for ( int i = owned.Num( ) - 1; i >= 0; --i ) {
+		fileSystem->RemoveFileChecked( owned[ i ] );
+	}
+	common->Warning( "q3Convert: JK2 probe bundle failed; incomplete owned outputs removed" );
+}
+
+static void ExportJK2SentryModel( const char *base ) {
+	const char *const mesh	   = "models/players/sentry/model.glm";
+	const char *const skeleton = "models/players/sentry/sentry.gla";
+	const idStr		  output   = "def/jkx_sentry_model.def";
+	if ( fileSystem->ReadFile( output, NULL ) >= 0 || fileSystem->ReadFile( output + ".pending", NULL ) >= 0 ) {
+		common->Warning( "q3Convert: JK2 sentry model bundle already exists" );
+		return;
+	}
+
+	idList<idStr> owned;
+	skeletalAttachment_t muzzles[ 3 ] = { { "*flash1", idStr( ), vec3_origin, ang_zero },
+										  { "*flash2", idStr( ), vec3_origin, ang_zero },
+										  { "*flash03", idStr( ), vec3_origin, ang_zero } };
+	ExportSkeletal( base, mesh, skeleton, "jkx_sentry", NULL, NULL, "-", 0.0f, false, &owned, muzzles, NULL, NULL,
+					int( sizeof( muzzles ) / sizeof( muzzles[ 0 ] ) ) );
+	bool			  success	 = owned.Num( ) > 0;
+	idStr			  definition = "model jkx_sentry_model\n{\nmesh models/q3convert/jkx_sentry.md5mesh\n";
+	const char *const clips[]	 = { "BOTH_STAND1",	  "BOTH_WALK1",		   "BOTH_ATTACK1",
+									 "BOTH_POWERUP1", "BOTH_FLY_SHIELDED", "BOTH_SLEEP1" };
+	const char *const aliases[]	 = { "idle", "walk", "attack", "powerup", "shield", "sleep" };
+	for ( int i = 0; success && i < int( sizeof( clips ) / sizeof( clips[ 0 ] ) ); ++i ) {
+		const idStr stem   = idStr( "jkx_sentry_" ) + aliases[ i ];
+		const int	before = owned.Num( );
+		ExportSkeletal( base, mesh, skeleton, stem, NULL, clips[ i ], NULL, 0.0f, false, &owned );
+		success = owned.Num( ) > before;
+		definition += va( "anim %s models/q3convert/%s.md5anim\n", aliases[ i ], stem.c_str( ) );
+	}
+	definition += "}\nentityDef jkx_sentry_muzzles\n{\n";
+	for ( int i = 0; i < int( sizeof( muzzles ) / sizeof( muzzles[ 0 ] ) ); ++i ) {
+		const skeletalAttachment_t &muzzle = muzzles[ i ];
+		definition += va( "\"jkx_sentry_muzzle_joint_%d\" \"%s\"\n", i + 1, muzzle.joint.c_str( ) );
+		definition += va( "\"jkx_sentry_muzzle_offset_%d\" \"%.9g %.9g %.9g\"\n", i + 1, double( muzzle.offset.x ),
+						  double( muzzle.offset.y ), double( muzzle.offset.z ) );
+	}
+	definition += "}\n";
+	if ( success && PublishGeneratedFile( output, definition.c_str( ), definition.Length( ) ) ) {
+		common->Printf( "q3Convert: exported native JK2 sentry mesh and six authored clips\n" );
+		return;
+	}
+	for ( int i = owned.Num( ) - 1; i >= 0; --i ) {
+		fileSystem->RemoveFileChecked( owned[ i ] );
+	}
+	common->Warning( "q3Convert: JK2 sentry model bundle failed; incomplete owned outputs removed" );
+}
+
+enum npcVoiceSource_t {
+	NPC_VOICE_REGULAR,
+	NPC_VOICE_COMBAT,
+	NPC_VOICE_EXTRA,
+	NPC_VOICE_SOURCE_COUNT
+};
+
+struct npcVoiceCue_t {
+	const char		*category;
+	const char		*sample;
+	npcVoiceSource_t source;
+	bool			 numbered;
+};
+
+static bool ReadNpcVoiceDirectories( const idList<unsigned char> &bytes, const char *profile,
+									 idStr ( &directories )[ NPC_VOICE_SOURCE_COUNT ] ) {
+	idLexer lexer;
+	lexer.SetFlags( LEXFL_NOERRORS | LEXFL_NOWARNINGS | LEXFL_NOSTRINGCONCAT | LEXFL_NOSTRINGESCAPECHARS );
+	if ( !lexer.LoadMemory( reinterpret_cast<const char *>( bytes.Ptr( ) ), bytes.Num( ) - 1, "ext_data/npcs.cfg" ) ) {
+		return false;
+	}
+	idToken token;
+	bool	found = false;
+	while ( lexer.ReadToken( &token ) ) {
+		if ( !lexer.ExpectTokenString( "{" ) ) {
+			return false;
+		}
+		if ( token.Icmp( profile ) == 0 ) {
+			found = true;
+			break;
+		}
+		if ( !lexer.SkipBracedSection( false ) ) {
+			return false;
+		}
+	}
+	if ( !found ) {
+		return false;
+	}
+	const char *const keys[ NPC_VOICE_SOURCE_COUNT ] = { "snd", "sndcombat", "sndextra" };
+	while ( lexer.ReadToken( &token ) ) {
+		if ( token == "}" ) {
+			if ( directories[ NPC_VOICE_COMBAT ].IsEmpty( ) ) {
+				directories[ NPC_VOICE_COMBAT ] = directories[ NPC_VOICE_REGULAR ];
+			}
+			return !lexer.HadError( ) && !directories[ NPC_VOICE_REGULAR ].IsEmpty( );
+		}
+		for ( int field = 0; field < NPC_VOICE_SOURCE_COUNT; ++field ) {
+			if ( token.Icmp( keys[ field ] ) != 0 ) {
+				continue;
+			}
+			idToken value;
+			// Retail NPC definitions can repeat sound fields. The final value wins.
+			if ( !lexer.ReadTokenOnLine( &value ) || !ScoreIdentifier( value, directories[ field ] ) ) {
+				return false;
+			}
+			break;
+		}
+		if ( !lexer.SkipRestOfLine( ) ) {
+			return false;
+		}
+	}
+	return false;
+}
+
+static bool ExportNpcVoiceCue( assetSet_t &assets, const char *profile, const npcVoiceCue_t &cue,
+							   const idStr &directory, idStr &defs, idStr &declarations, idList<idStr> &owned,
+							   uint64_t &output, uint64_t &work ) {
+	idStr	  waves;
+	const int variants = cue.numbered ? 5 : 1;
+	for ( int variant = 1; !directory.IsEmpty( ) && variant <= variants; ++variant ) {
+		idStr sample = cue.sample;
+		if ( cue.numbered ) {
+			sample += va( "%d", variant );
+		}
+		const idStr		 member = idStr( "sound/chars/" ) + directory + "/misc/" + sample;
+		assetReference_t reference;
+		if ( !assets.Find( member + ".wav", reference ) && !assets.Find( member + ".mp3", reference ) ) {
+			continue;
+		}
+		const idStr wave = idStr( "sound/q3convert/jkx_npc_voice/" ) + directory + "/" + sample + ".wav";
+		if ( owned.FindIndex( wave ) < 0 ) {
+			if ( owned.Num( ) >= 512 ||
+				 !ExportResolvedSound( assets, reference, wave, 2u * 1024u * 1024u, &output, &work ) ) {
+				return false;
+			}
+			owned.Append( wave );
+		}
+		waves += wave + "\n";
+	}
+	if ( waves.IsEmpty( ) ) {
+		common->Warning( "q3Convert: no retail NPC voice samples for %s/%s", profile, cue.category );
+		return true;
+	}
+	const idStr shader = idStr( "jkx/npc/" ) + profile + "/" + cue.category;
+	defs += va( "\"%s\" \"%s\"\n", cue.category, shader.c_str( ) );
+	declarations += shader + "\n{\nminDistance 80\nmaxDistance 1200\nvolumeDb 0\n" + waves + "}\n";
+	return true;
+}
+
+static void ExportJK2NpcVoices( const char *base ) {
+	const idStr definition = "def/jkx_npc_voices.def";
+	const idStr sounds	   = "sound/q3convert_jkx_npc_voices.sndshd";
+	if ( fileSystem->ReadFile( definition, NULL ) >= 0 || fileSystem->ReadFile( definition + ".pending", NULL ) >= 0 ||
+		 fileSystem->ReadFile( sounds, NULL ) >= 0 || fileSystem->ReadFile( sounds + ".pending", NULL ) >= 0 ) {
+		common->Warning( "q3Convert: JK2 NPC voice bundle already exists" );
+		return;
+	}
+	assetSet_t			  assets;
+	assetReference_t	  reference;
+	idList<unsigned char> metadata;
+	if ( !OpenSources( base, assets ) || !assets.Find( "ext_data/npcs.cfg", reference ) ||
+		 !assets.Read( reference, metadata, 512u * 1024u ) || metadata.Num( ) == 0 ||
+		 memchr( metadata.Ptr( ), 0, metadata.Num( ) ) != NULL ) {
+		common->Warning( "q3Convert: cannot read retail ext_data/npcs.cfg for NPC voices" );
+		return;
+	}
+	char hash[ 65 ];
+	HashSourceBytes( metadata, hash );
+	metadata.Append( 0 );
+	// Source channels from JK2 cgame cg_players.cpp and game AI_Stormtrooper.cpp.
+	const char *const	profiles[] = { "stormtrooper", "stofficer", "stcommander", "imperial", "jan" };
+	const npcVoiceCue_t cues[]	   = {
+		{ "pain25", "pain25", NPC_VOICE_REGULAR, false }, { "pain50", "pain50", NPC_VOICE_REGULAR, false },
+		{ "pain75", "pain75", NPC_VOICE_REGULAR, false }, { "pain100", "pain100", NPC_VOICE_REGULAR, false },
+		{ "death", "death", NPC_VOICE_REGULAR, true },	  { "battle", "anger", NPC_VOICE_COMBAT, true },
+		{ "chase", "chase", NPC_VOICE_EXTRA, true },	  { "cover", "cover", NPC_VOICE_EXTRA, true },
+		{ "lost", "lost", NPC_VOICE_EXTRA, true },		  { "suspicious", "suspicious", NPC_VOICE_EXTRA, true } };
+	idStr		  defs = va( "// Retail ext_data/npcs.cfg SHA-256 %s\n", hash );
+	idStr		  declarations;
+	idList<idStr> owned;
+	uint64_t	  output  = 64u * 1024u * 1024u;
+	uint64_t	  work	  = bspSettings_t( ).maximumReferences;
+	bool		  success = true;
+	for ( const char *profile : profiles ) {
+		idStr directories[ NPC_VOICE_SOURCE_COUNT ];
+		if ( !ReadNpcVoiceDirectories( metadata, profile, directories ) ) {
+			common->Warning( "q3Convert: missing or invalid JK2 NPC profile '%s'", profile );
+			success = false;
+			break;
+		}
+		defs += va( "entityDef jkx_voice_%s\n{\n", profile );
+		for ( const npcVoiceCue_t &cue : cues ) {
+			if ( !ExportNpcVoiceCue( assets, profile, cue, directories[ cue.source ], defs, declarations, owned, output,
+									 work ) ) {
+				success = false;
+				break;
+			}
+		}
+		defs += "}\n";
+		if ( !success ) {
+			break;
+		}
+	}
+	if ( success && !declarations.IsEmpty( ) &&
+		 PublishGeneratedFile( sounds, declarations.c_str( ), declarations.Length( ) ) ) {
+		const int samples = owned.Num( );
+		owned.Append( sounds );
+		if ( PublishGeneratedFile( definition, defs.c_str( ), defs.Length( ) ) ) {
+			common->Printf( "q3Convert: exported five native JK2 NPC voice profiles and %d retail samples\n", samples );
+			return;
+		}
+	}
+	for ( int i = owned.Num( ) - 1; i >= 0; --i ) {
+		fileSystem->RemoveFileChecked( owned[ i ] );
+	}
+	common->Warning( "q3Convert: JK2 NPC voice export failed; incomplete owned outputs removed" );
+}
+
+static void ExportJK2SentrySounds( const char *base ) {
+	const idStr output = "sound/q3convert_jkx_sentry.sndshd";
+	if ( fileSystem->ReadFile( output, NULL ) >= 0 || fileSystem->ReadFile( output + ".pending", NULL ) >= 0 ) {
+		common->Warning( "q3Convert: JK2 sentry sound bundle already exists" );
+		return;
+	}
+	assetSet_t assets;
+	if ( !OpenSources( base, assets ) ) {
+		return;
+	}
+	const char *const sources[] = { "sentry_hover_1_lp.wav",
+									"sentry_hover_2_lp.wav",
+									"sentry_shield_open.mp3",
+									"sentry_shield_close.mp3",
+									"sentry_pain.mp3",
+									"sentry_explo.mp3",
+									"talk1.wav",
+									"talk2.wav",
+									"talk3.wav" };
+	const char *const names[]	= { "hover_idle", "hover_combat", "shield_open", "shield_close", "pain",
+									"death",	  "talk1",		  "talk2",		 "talk3" };
+	idList<idStr>	  owned;
+	idStr			  declaration;
+	uint64_t		  outputBudget = 8u * 1024u * 1024u;
+	uint64_t		  workBudget   = bspSettings_t( ).maximumReferences;
+	bool			  success	   = true;
+	for ( int i = 0; success && i < int( sizeof( sources ) / sizeof( sources[ 0 ] ) ); ++i ) {
+		const idStr		 source = idStr( "sound/chars/sentry/misc/" ) + sources[ i ];
+		const idStr		 name	= idStr( "jkx_sentry_" ) + names[ i ];
+		const idStr		 sample = idStr( "sound/q3convert/" ) + name + ".wav";
+		assetReference_t reference;
+		success = ResolveIcarusSound( assets, source, reference ) &&
+				  ExportResolvedSound( assets, reference, sample, 1024u * 1024u, &outputBudget, &workBudget, i >= 6 );
+		if ( !success ) {
+			common->Warning( "q3Convert: cannot export sentry sound '%s'", source.c_str( ) );
+			break;
+		}
+		owned.Append( sample );
+		if ( i < 6 ) {
+			declaration += name + "\n{\n";
+			if ( i < 2 ) {
+				declaration += "looping\n";
+			}
+			declaration += sample + "\n}\n";
+		} else {
+			if ( i == 6 ) {
+				declaration += "jkx_sentry_chatter\n{\n";
+			}
+			declaration += sample + "\n";
+		}
+	}
+	declaration += "}\n";
+	if ( success && PublishGeneratedFile( output, declaration.c_str( ), declaration.Length( ) ) ) {
+		common->Printf( "q3Convert: exported nine JK2 sentry sounds and seven native sound shaders\n" );
+		return;
+	}
+	for ( int i = owned.Num( ) - 1; i >= 0; --i ) {
+		fileSystem->RemoveFileChecked( owned[ i ] );
+	}
+	common->Warning( "q3Convert: JK2 sentry sound export failed; incomplete owned outputs removed" );
+}
+
+static void ExportJK2BaseMouse( const char *base ) {
+	const idStr output = "def/jkx_base_mouse.def";
+	if ( fileSystem->ReadFile( output, NULL ) >= 0 || fileSystem->ReadFile( output + ".pending", NULL ) >= 0 ) {
+		common->Warning( "q3Convert: Base mouse bundle output already exists" );
+		return;
+	}
+	idList<idStr> owned;
+	const char	  definition[] = "entityDef jkx_mouse_droid\n{\n"
+								 "\"spawnclass\" \"idJKXMouseDroid\"\n"
+								 "\"model\" \"models/q3convert/jkx_base_mouse.lwo\"\n"
+								 "\"mins\" \"-8 -8 0\"\n"
+								 "\"maxs\" \"8 8 16\"\n"
+								 "\"health\" \"10\"\n}\n";
+	if ( ExportStaticMd3( base, "models/players/mouse/lower.md3", "jkx_base_mouse", &owned ) &&
+		 PublishGeneratedFile( output, definition, sizeof( definition ) - 1 ) ) {
+		common->Printf( "q3Convert: exported native JK2 Base mouse bundle\n" );
+		return;
+	}
+	for ( int i = 0; i < owned.Num( ); ++i ) {
+		fileSystem->RemoveFileChecked( owned[ i ] );
+	}
+	common->Warning( "q3Convert: JK2 Base mouse bundle failed; incomplete owned outputs removed" );
 }
 
 static void ProcAreaInfo( const idCmdArgs &args ) {
@@ -2941,188 +12611,9 @@ static void ProcAreaInfo( const idCmdArgs &args ) {
 	}
 }
 
-static void RefreshRetainedLighting( const idCmdArgs &args, const bspView_t &bsp, const idList<unsigned char> &source,
-									 bool grouped, bool bakeOnly, bool trimLights ) {
-	const char *inputStem  = args.Argv( 3 );
-	const char *outputStem = args.Argv( 4 );
-	if ( !idGameDirPolicy::IsPortableSegment( inputStem ) || !idGameDirPolicy::IsPortableSegment( outputStem ) ||
-		 strchr( inputStem, '.' ) != NULL || strchr( outputStem, '.' ) != NULL || strlen( inputStem ) > 100 ||
-		 strlen( outputStem ) > 100 || idStr::Icmp( inputStem, outputStem ) == 0 ) {
-		common->Warning( "q3Convert: light-refresh requires distinct portable map stems" );
-		return;
-	}
-	mapSettings_t	   settings;
-	settings.groupPoints	= grouped;
-	settings.bakeOnlyPoints = bakeOnly;
-	lightRaySettings_t trim;
-	if ( trimLights ) {
-		char *spacingEnd;
-		char *depthEnd;
-		trim.spacing		= strtod( args.Argv( 6 ), &spacingEnd );
-		trim.referenceDepth = strtod( args.Argv( 7 ), &depthEnd );
-		if ( *spacingEnd != '\0' || *depthEnd != '\0' || PointTrimSegments( trim ) == 0 ) {
-			common->Warning( "q3Convert: light-refresh requires a positive trim grid of at most 51 segments" );
-			return;
-		}
-		settings.pointTrim = &trim;
-		settings.spotTrim  = &trim;
-		if ( UsesDenseLightRays( &trim ) ) {
-			settings.geometry.limits.maximumReferences = DENSE_LIGHT_TRACE_REFERENCE_LIMIT;
-		}
-	}
-	const idStr inputBase = idStr( "maps/q3convert/" ) + inputStem;
-	const idStr outputBase = idStr( "maps/q3convert/" ) + outputStem;
-	const idStr output	   = outputBase + ".map";
-	const idStr pending	  = output + ".pending";
-	if ( GridPathExists( output ) || GridPathExists( pending ) || !RefreshCompanionSlotsAvailable( outputBase ) ) {
-		common->Warning( "q3Convert: light-refresh output already exists: %s", output.c_str( ) );
-		return;
-	}
-	char hash[ 65 ];
-	HashSourceBytes( source, hash );
-	const idStr header = va( "{\n\"version\":1,\n\"stringEncoding\":\"source-bytes-as-U+0000-U+00FF\",\n"
-							 "\"sourceBspSha256\":\"%s\",",
-							 hash );
-	{
-		idFileLocal provenance( fileSystem->OpenFileRead( inputBase + ".entities.json", false ) );
-		char		prefix[ 256 ];
-		if ( static_cast<idFile *>( provenance ) == NULL ||
-			 provenance->Read( prefix, header.Length( ) ) != header.Length( ) ||
-			 memcmp( prefix, header.c_str( ), header.Length( ) ) != 0 ) {
-			common->Warning( "q3Convert: light-refresh BSP does not match map provenance" );
-			return;
-		}
-	}
-	entityView_t	   entities;
-	retainedLightSet_t lights;
-	if ( !entities.Open( bsp ) || !lights.Open( entities, source.Num( ) ) || lights.Count( ) == 0 ) {
-		common->Warning( "q3Convert: light-refresh requires a valid retained BSP light set" );
-		return;
-	}
-	settings.retainedLights = &lights;
-	settings.geometry.limits.memoryLimit -= source.Num( );
-	const idStr prefix			= idStr( "lights/jkx/" ) + inputStem;
-	settings.surfaceLightPrefix = prefix.c_str( );
-	if ( ( grouped && ( declManager->FindMaterial( prefix + "/jkx_sublight_fit", false ) == NULL ||
-						declManager->FindMaterial( prefix + "/spot/jkx_sublight_fit", false ) == NULL ) ) ||
-		 ( bakeOnly && declManager->FindMaterial( prefix + "/jkx_bake_point", false ) == NULL ) ) {
-		common->Warning( "q3Convert: light-refresh requires the source scene's generated light-role materials" );
-		return;
-	}
-	idList<char> original;
-	{
-		idFileLocal input( fileSystem->OpenFileRead( inputBase + ".map", false ) );
-		const int	length = static_cast<idFile *>( input ) != NULL ? input->Length( ) : 0;
-		if ( length <= 0 || length > 64 * 1024 * 1024 ||
-			 uint64_t( length ) > settings.geometry.limits.memoryLimit / 3 ) {
-			common->Warning( "q3Convert: light-refresh input map is missing or exceeds its memory budget" );
-			return;
-		}
-		original.SetNum( length );
-		if ( input->Read( original.Ptr( ), length ) != length ) {
-			common->Warning( "q3Convert: light-refresh input map read failed" );
-			return;
-		}
-	}
-	idFile_Memory replacement;
-	mapReport_t	  report;
-	if ( !WriteRetainedMapLights( bsp, replacement, settings, report ) ) {
-		common->Warning( "q3Convert: light-refresh could not regenerate retained lights (%d, source light %d, "
-						 "work %llu/%llu)",
-						 int( report.error ), report.failedLightEntity,
-						 static_cast<unsigned long long>( report.references ),
-						 static_cast<unsigned long long>( settings.geometry.limits.maximumReferences ) );
-		return;
-	}
-	bool success;
-	{
-		idFileLocal candidate( fileSystem->OpenFileWrite( pending ) );
-		success = static_cast<idFile *>( candidate ) != NULL &&
-				  SpliceRetainedMapLights( original.Ptr( ), original.Num( ), replacement.GetDataPtr( ),
-										   replacement.Length( ), *candidate, settings, report ) &&
-				  candidate->Sync( );
-	}
-	idList<idStr> companions;
-	if ( !success || !CopyRefreshCompanions( inputBase, outputBase, companions ) ||
-		 !fileSystem->PromoteFile( pending, output ) ) {
-		fileSystem->RemoveFileChecked( pending );
-		for ( int i = 0; i < companions.Num( ); ++i ) {
-			fileSystem->RemoveFileChecked( companions[ i ] );
-		}
-		if ( report.error == MAP_LIGHT_ROLE_CONFLICT ) {
-			common->Warning(
-				"q3Convert: light-refresh needs group-points and/or bake-only-points to retain source roles" );
-			return;
-		}
-		common->Warning( "q3Convert: light-refresh rejected the map or could not publish output (%d)",
-						 int( report.error ) );
-		return;
-	}
-	common->Printf( "q3Convert: refreshed %d retained lights in %s\n", report.retainedLights, output.c_str( ) );
-}
-
-static void RefreshSurfaceLighting( const idCmdArgs &args, const bspView_t &bsp, const idList<unsigned char> &source ) {
-	const char *inputStem  = args.Argv( 3 );
-	const char *outputStem = args.Argv( 4 );
-	if ( !idGameDirPolicy::IsPortableSegment( inputStem ) || !idGameDirPolicy::IsPortableSegment( outputStem ) ||
-		 strchr( inputStem, '.' ) != NULL || strchr( outputStem, '.' ) != NULL || strlen( inputStem ) > 100 ||
-		 strlen( outputStem ) > 100 || idStr::Icmp( inputStem, outputStem ) == 0 ) {
-		common->Warning( "q3Convert: surface-refresh requires distinct portable map stems" );
-		return;
-	}
-	lightRaySettings_t trim;
-	if ( args.Argc( ) == 9 ) {
-		char *spacingEnd;
-		char *depthEnd;
-		trim.spacing		= strtod( args.Argv( 7 ), &spacingEnd );
-		trim.referenceDepth = strtod( args.Argv( 8 ), &depthEnd );
-		if ( *spacingEnd != '\0' || *depthEnd != '\0' || PointTrimSegments( trim ) == 0 ) {
-			common->Warning( "q3Convert: surface-refresh requires a positive trim grid of at most 51 segments" );
-			return;
-		}
-	}
-	const idStr inputBase  = idStr( "maps/q3convert/" ) + inputStem;
-	const idStr outputBase = idStr( "maps/q3convert/" ) + outputStem;
-	const idStr material   = idStr( "materials/q3convert/" ) + outputStem + "_surface_lights.mtr";
-	if ( GridPathExists( outputBase + ".map" ) || GridPathExists( outputBase + ".map.pending" ) ||
-		 GridPathExists( outputBase + ".proc" ) || GridPathExists( outputBase + ".mapc" ) ||
-		 GridPathExists( material ) || GridPathExists( material + ".pending" ) ||
-		 !RefreshCompanionSlotsAvailable( outputBase ) ) {
-		common->Warning( "q3Convert: surface-refresh requires a fresh output namespace" );
-		return;
-	}
-	char hash[ 65 ];
-	HashSourceBytes( source, hash );
-	const idStr header = va( "{\n\"version\":1,\n\"stringEncoding\":\"source-bytes-as-U+0000-U+00FF\",\n"
-							 "\"sourceBspSha256\":\"%s\",",
-							 hash );
-	{
-		idFileLocal provenance( fileSystem->OpenFileRead( inputBase + ".entities.json", false ) );
-		char		prefix[ 256 ];
-		if ( static_cast<idFile *>( provenance ) == NULL ||
-			 provenance->Read( prefix, header.Length( ) ) != header.Length( ) ||
-			 memcmp( prefix, header.c_str( ), header.Length( ) ) != 0 ) {
-			common->Warning( "q3Convert: surface-refresh BSP does not match map provenance" );
-			return;
-		}
-	}
-	idList<char> original;
-	{
-		idFileLocal input( fileSystem->OpenFileRead( inputBase + ".map", false ) );
-		const int	length = static_cast<idFile *>( input ) != NULL ? input->Length( ) : 0;
-		if ( length <= 0 || length > 64 * 1024 * 1024 ||
-			 uint64_t( length ) * 3 + source.Num( ) >= bspSettings_t( ).memoryLimit ) {
-			common->Warning( "q3Convert: surface-refresh input map is missing or exceeds its memory budget" );
-			return;
-		}
-		original.SetNum( length );
-		if ( input->Read( original.Ptr( ), length ) != length ) {
-			common->Warning( "q3Convert: surface-refresh input map read failed" );
-			return;
-		}
-	}
-	ExportLitScene( bsp, source.Ptr( ), 0, outputStem, args.Argv( 5 ), NULL, args.Argc( ) == 9 ? &trim : NULL,
-					true, false, false, NULL, 0, false, false, false, &original, &inputBase );
+static bool GridPathExists( const idStr &path ) {
+	idFileLocal file( fileSystem->OpenFileRead( path.c_str( ), false ) );
+	return static_cast<idFile *>( file ) != NULL;
 }
 
 static bool SourceAmbientBounds( const idStr &map, uint32_t crc, const procAreaView_t &ownership,
@@ -3362,6 +12853,86 @@ static void WriteSourceAmbientGrid( const idCmdArgs &args, const bspView_t &bsp,
 		return;
 	}
 	PublishSourceAmbientGrid( map, grid, ownership, plans, writerLimits, work, crc, sourceHash );
+}
+
+static void ExportForceLightningAsset( const char *base ) {
+	const char *image	 = "textures/q3convert/jkx_force_lightning.jpg";
+	const char *material = "materials/q3convert/jkx_force_lightning.mtr";
+	const char *shader	 = "jkx/force/lightning";
+	if ( !RefreshFileSlotAvailable( image ) || !RefreshFileSlotAvailable( material ) ||
+		 declManager->FindMaterial( shader, false ) != NULL ) {
+		common->Warning( "q3Convert: Force lightning asset output or material name already exists" );
+		return;
+	}
+	assetSet_t			  assets;
+	assetReference_t	  source;
+	idList<unsigned char> bytes;
+	if ( !OpenSources( base, assets ) || !assets.Find( "gfx/misc/lightning3.jpg", source ) ||
+		 !assets.Read( source, bytes, 1024u * 1024u ) || !PublishGeneratedFile( image, bytes.Ptr( ), bytes.Num( ) ) ) {
+		common->Warning( "q3Convert: cannot export retail Force lightning texture" );
+		return;
+	}
+	const idStr declaration = va( "%s\n{\ntranslucent\nnoShadows\ntwoSided\n"
+								  "{\nblend add\nmap %s\nscroll time * 3, 0\ncolored\n}\n}\n",
+								  shader, image );
+	if ( !PublishGeneratedFile( material, declaration.c_str( ), declaration.Length( ) ) ) {
+		fileSystem->RemoveFileChecked( image );
+		common->Warning( "q3Convert: cannot export native Force lightning material" );
+		return;
+	}
+	const idMaterial *verified =
+		DeclManager_RegisterFile( material, DECL_MATERIAL ) ? declManager->FindMaterial( shader, false ) : NULL;
+	if ( verified == NULL || verified->TestMaterialFlag( MF_DEFAULTED ) ||
+		 idStr::Icmp( verified->GetFileName( ), material ) != 0 ) {
+		fileSystem->RemoveFileChecked( material );
+		fileSystem->RemoveFileChecked( image );
+		common->Warning( "q3Convert: native Force lightning material did not parse" );
+		return;
+	}
+	common->Printf( "q3Convert: exported native Force lightning using retail lightning3 texture\n" );
+}
+
+static void ExportFixedBeamAsset( const char *base, bool coreBeam = false ) {
+	const idStr image = coreBeam ? "textures/q3convert/jkx_core_beam.jpg" : "textures/q3convert/jkx_target_beam.jpg";
+	const idStr material =
+		coreBeam ? "materials/q3convert/jkx_core_beam.mtr" : "materials/q3convert/jkx_target_beam.mtr";
+	const char *shader		= coreBeam ? "jkx/target_beam/core" : "jkx/target_beam/red";
+	const char *retailImage = coreBeam ? "gfx/misc/whiteline2.jpg" : "gfx/effects/redline.jpg";
+	if ( fileSystem->ReadFile( image, NULL ) >= 0 || fileSystem->ReadFile( image + ".pending", NULL ) >= 0 ||
+		 fileSystem->ReadFile( material, NULL ) >= 0 || fileSystem->ReadFile( material + ".pending", NULL ) >= 0 ) {
+		common->Warning( "q3Convert: fixed beam asset output already exists" );
+		return;
+	}
+	assetSet_t			  assets;
+	assetReference_t	  source;
+	idList<unsigned char> bytes;
+	if ( !OpenSources( base, assets ) || !assets.Find( retailImage, source ) ||
+		 !assets.Read( source, bytes, 1024u * 1024u ) || !PublishGeneratedFile( image, bytes.Ptr( ), bytes.Num( ) ) ) {
+		common->Warning( "q3Convert: cannot export retail fixed beam texture" );
+		return;
+	}
+	const idStr declaration = va( "%s\n{\ntranslucent\nnoShadows\ntwoSided\n"
+								  "{\nblend add\nmap %s\nclamp\n%s}\n}\n",
+								  shader, image.c_str( ), coreBeam ? "colored\n" : "" );
+	if ( !PublishGeneratedFile( material, declaration.c_str( ), declaration.Length( ) ) ) {
+		fileSystem->RemoveFileChecked( image );
+		common->Warning( "q3Convert: cannot export native fixed beam material" );
+		return;
+	}
+	const idMaterial *verified =
+		DeclManager_RegisterFile( material, DECL_MATERIAL ) ? declManager->FindMaterial( shader, false ) : NULL;
+	if ( verified == NULL || verified->TestMaterialFlag( MF_DEFAULTED ) ||
+		 idStr::Icmp( verified->GetFileName( ), material ) != 0 ) {
+		fileSystem->RemoveFileChecked( material );
+		fileSystem->RemoveFileChecked( image );
+		common->Warning( "q3Convert: native fixed beam material did not parse" );
+		return;
+	}
+	if ( coreBeam ) {
+		common->Printf( "q3Convert: exported core beam using retail whiteLine2 texture\n" );
+	} else {
+		common->Printf( "q3Convert: exported native fixed beam using retail redline texture\n" );
+	}
 }
 
 static bool PublishBespinLightLayout( const char *inputStem, const char *outputStem, const char *hash,
@@ -3653,6 +13224,178 @@ static void CheckBespinLightLayout( const char *profilePath, const bspView_t &bs
 	}
 }
 
+static bool ReadVerifiedStaticOccluderMap( const idStr &inputBase, const bspSettings_t &limits, idMapFile &nativeMap ) {
+	idStr alternate = inputBase;
+	alternate.SetFileExtension( MD5R_PROC_FILE_EXT );
+	const idStr classic = inputBase + ".proc";
+	if ( GridPathExists( alternate ) || GridPathExists( alternate + Lexer::sCompiledFileSuffix ) ||
+		 GridPathExists( classic + Lexer::sCompiledFileSuffix ) ||
+		 GridPathExists( inputBase + ".map" + Lexer::sCompiledFileSuffix ) || GridPathExists( inputBase + ".ent" ) ||
+		 GridPathExists( inputBase + ".entx" ) ) {
+		common->Warning( "q3Convert: static model trimming requires a text MAP and classic PROC without overrides" );
+		return false;
+	}
+	if ( !nativeMap.Parse( inputBase, true, false, false ) ) {
+		return false;
+	}
+	{
+		idFileLocal			 file( fileSystem->OpenFileRead( classic, false ) );
+		procAreaView_t		 ownership;
+		procAreaDiagnostic_t diagnostic;
+		if ( static_cast<idFile *>( file ) == NULL ||
+			 !ReadProcAreas( *file, nativeMap.GetGeometryCRC( ), limits, ownership, diagnostic ) ) {
+			common->Warning( "q3Convert: static model trimming requires a matching compiled PROC (error %d)",
+							 int( diagnostic.error ) );
+			return false;
+		}
+	}
+	return true;
+}
+
+static bool CollectRetainedStaticTrace( const idStr &inputBase, const bspSettings_t &limits, uint64_t &work,
+										idList<staticOccluderTriangle_t> &native, uint64_t &modelBytes ) {
+	idMapFile nativeMap;
+	return ReadVerifiedStaticOccluderMap( inputBase, limits, nativeMap ) &&
+		   CollectNativeStaticOccluders( nativeMap, limits, work, native, modelBytes );
+}
+
+static bool ReadSceneStaticOccluders( const char *reference, const idList<unsigned char> &source, idMapFile &nativeMap,
+									  uint64_t &mapBytes ) {
+	if ( !idGameDirPolicy::IsPortableSegment( reference ) || strchr( reference, '.' ) != NULL ||
+		 strlen( reference ) > 100 ) {
+		common->Warning( "q3Convert: static occluder reference must be a portable map stem" );
+		return false;
+	}
+	const idStr inputBase = idStr( "maps/q3convert/" ) + reference;
+	char		hash[ 65 ];
+	HashSourceBytes( source, hash );
+	const idStr header = va( "{\n\"version\":1,\n\"stringEncoding\":\"source-bytes-as-U+0000-U+00FF\",\n"
+							 "\"sourceBspSha256\":\"%s\",",
+							 hash );
+	{
+		idFileLocal provenance( fileSystem->OpenFileRead( inputBase + ".entities.json", false ) );
+		char		prefix[ 256 ];
+		if ( static_cast<idFile *>( provenance ) == NULL ||
+			 provenance->Read( prefix, header.Length( ) ) != header.Length( ) ||
+			 memcmp( prefix, header.c_str( ), header.Length( ) ) != 0 ) {
+			common->Warning( "q3Convert: static occluder reference BSP does not match map provenance" );
+			return false;
+		}
+	}
+	bspSettings_t limits;
+	const int	  length = fileSystem->ReadFile( inputBase + ".map", NULL );
+	if ( length <= 0 || length > 64 * 1024 * 1024 ) {
+		common->Warning( "q3Convert: static occluder reference map is missing or exceeds its size limit" );
+		return false;
+	}
+	mapBytes			= uint64_t( length ) * 3;
+	const uint64_t held = uint64_t( source.Num( ) ) + mapBytes;
+	if ( held >= limits.memoryLimit ) {
+		return false;
+	}
+	limits.memoryLimit -= size_t( held );
+	return ReadVerifiedStaticOccluderMap( inputBase, limits, nativeMap );
+}
+
+static bool ClassifyRetainedWorld( const char *base, const bspView_t &bsp, const bspSettings_t &budget, uint64_t &work,
+								   idList<bool> &opaque ) {
+	bspModel_t		   model;
+	const int		   count = bsp.RecordCount( LUMP_SHADERS );
+	const uint64_t	   held	 = uint64_t( bsp.FileBytes( ) ) + uint64_t( count ) * 2 * sizeof( bool ) + 4096;
+	if ( !bsp.ReadModel( 0, model ) || held >= budget.memoryLimit ||
+		 uint64_t( model.surfaceCount ) + uint64_t( count ) > work ) {
+		return false;
+	}
+	work -= uint64_t( model.surfaceCount ) + uint64_t( count );
+	opaque.SetNum( count );
+	for ( int i = 0; i < count; ++i ) {
+		opaque[ i ] = false;
+	}
+	{
+		bspSettings_t limits = budget;
+		limits.memoryLimit -= size_t( held );
+		limits.maximumReferences = work;
+		assetSet_t assets;
+		if ( !OpenSources( base, assets, limits ) ) {
+			return false;
+		}
+		librarySettings_t librarySettings;
+		librarySettings.shaders.limits = limits;
+		shaderLibrary_t library;
+		if ( !library.Open( assets, librarySettings ) || library.Diagnostic( ).references > work ) {
+			return false;
+		}
+		work -= library.Diagnostic( ).references;
+		const uint64_t libraryBytes = assets.MemoryBytes( ) + library.MemoryBytes( );
+		if ( libraryBytes >= limits.memoryLimit ) {
+			return false;
+		}
+		materialSettings_t material;
+		material.limits = limits;
+		material.limits.memoryLimit -= size_t( libraryBytes );
+		idList<bool> classified;
+		classified.SetNum( count );
+		for ( int i = 0; i < count; ++i ) {
+			classified[ i ] = false;
+		}
+		for ( int i = 0; i < model.surfaceCount; ++i ) {
+			bspSurface_t surface;
+			if ( ( limits.cancelled != NULL && limits.cancelled( limits.context ) ) ||
+				 !bsp.ReadSurface( model.firstSurface + i, surface ) || surface.shader < 0 ||
+				 surface.shader >= count ) {
+				return false;
+			}
+			if ( surface.type == 4 || ( surface.type != 2 && surface.indexCount == 0 ) ||
+				 classified[ surface.shader ] ) {
+				continue;
+			}
+			bspShader_t shader;
+			if ( !bsp.ReadShader( surface.shader, shader ) ||
+				 !ClassifyTriangleOccluder( shader, library, material, work, opaque[ surface.shader ] ) ) {
+				return false;
+			}
+			classified[ surface.shader ] = true;
+		}
+	}
+	return true;
+}
+
+static bool BuildRetainedLightTrace( const idStr &inputBase, const bspView_t &bsp, mapSettings_t &settings,
+									 bool includeStatic, const char *retailBase, worldTriangleTrace_t &trace ) {
+	geometrySettings_t geometry = settings.geometry;
+	uint64_t		   work		= geometry.limits.maximumReferences;
+	idList<bool>	   opaque;
+	if ( retailBase != NULL && !ClassifyRetainedWorld( retailBase, bsp, geometry.limits, work, opaque ) ) {
+		return false;
+	}
+	const uint64_t opacityBytes = uint64_t( opaque.NumAllocated( ) ) * sizeof( bool );
+	if ( opacityBytes >= geometry.limits.memoryLimit ) {
+		return false;
+	}
+	geometry.limits.memoryLimit -= size_t( opacityBytes );
+	uint64_t						 modelBytes = 0;
+	idList<staticOccluderTriangle_t> native;
+	if ( includeStatic && !CollectRetainedStaticTrace( inputBase, geometry.limits, work, native, modelBytes ) ) {
+		return false;
+	}
+	const uint64_t nativeBytes = modelBytes + uint64_t( native.NumAllocated( ) ) * sizeof( staticOccluderTriangle_t );
+	if ( nativeBytes >= geometry.limits.memoryLimit ) {
+		return false;
+	}
+	geometry.limits.memoryLimit -= size_t( nativeBytes );
+	if ( !trace.Build( bsp, opaque.Ptr( ), opaque.Num( ), geometry, work, includeStatic ? &native : NULL ) ||
+		 modelBytes + trace.MemoryBytes( ) >= settings.geometry.limits.memoryLimit ) {
+		return false;
+	}
+	settings.geometry.limits.memoryLimit -= size_t( modelBytes + trace.MemoryBytes( ) );
+	settings.geometry.limits.maximumReferences = work;
+	settings.worldTriangles					   = &trace;
+	const char *scope = retailBase == NULL ? "native static" : ( includeStatic ? "world and native static" : "world" );
+	common->Printf( "q3Convert: retained light occlusion indexed %d opaque %s triangles\n", trace.TriangleCount( ),
+					scope );
+	return true;
+}
+
 static void MakeLightOverlapVariant( const idCmdArgs &args ) {
 	const char *inputStem  = args.Argv( 2 );
 	const char *outputStem = args.Argv( 3 );
@@ -3754,7 +13497,2705 @@ static void MakeLightOverlapVariant( const idCmdArgs &args ) {
 					shadowMode, radius );
 }
 
+static void RefreshRetainedLighting( const idCmdArgs &args, const bspView_t &bsp, const idList<unsigned char> &source,
+									 bool grouped, bool bakeOnly, bool trimLights, bool trimStaticModels,
+									 const char *triangleBase ) {
+	const char *inputStem  = args.Argv( 3 );
+	const char *outputStem = args.Argv( 4 );
+	if ( !idGameDirPolicy::IsPortableSegment( inputStem ) || !idGameDirPolicy::IsPortableSegment( outputStem ) ||
+		 strchr( inputStem, '.' ) != NULL || strchr( outputStem, '.' ) != NULL || strlen( inputStem ) > 100 ||
+		 strlen( outputStem ) > 100 || idStr::Icmp( inputStem, outputStem ) == 0 ) {
+		common->Warning( "q3Convert: light-refresh requires distinct portable map stems" );
+		return;
+	}
+	mapSettings_t	   settings;
+	settings.groupPoints	= grouped;
+	settings.bakeOnlyPoints = bakeOnly;
+	lightRaySettings_t trim;
+	if ( trimLights ) {
+		char *spacingEnd;
+		char *depthEnd;
+		trim.spacing		= strtod( args.Argv( 6 ), &spacingEnd );
+		trim.referenceDepth = strtod( args.Argv( 7 ), &depthEnd );
+		if ( *spacingEnd != '\0' || *depthEnd != '\0' || PointTrimSegments( trim ) == 0 ) {
+			common->Warning( "q3Convert: light-refresh requires a positive trim grid of at most 51 segments" );
+			return;
+		}
+		settings.pointTrim = &trim;
+		settings.spotTrim  = &trim;
+		if ( UsesDenseLightRays( &trim ) ) {
+			settings.geometry.limits.maximumReferences = DENSE_LIGHT_TRACE_REFERENCE_LIMIT;
+		}
+	}
+	const idStr inputBase = idStr( "maps/q3convert/" ) + inputStem;
+	const idStr outputBase = idStr( "maps/q3convert/" ) + outputStem;
+	const idStr output	   = outputBase + ".map";
+	const idStr pending	  = output + ".pending";
+	if ( GridPathExists( output ) || GridPathExists( pending ) || !RefreshCompanionSlotsAvailable( outputBase ) ) {
+		common->Warning( "q3Convert: light-refresh output already exists: %s", output.c_str( ) );
+		return;
+	}
+	char hash[ 65 ];
+	HashSourceBytes( source, hash );
+	const idStr header = va( "{\n\"version\":1,\n\"stringEncoding\":\"source-bytes-as-U+0000-U+00FF\",\n"
+							 "\"sourceBspSha256\":\"%s\",",
+							 hash );
+	{
+		idFileLocal provenance( fileSystem->OpenFileRead( inputBase + ".entities.json", false ) );
+		char		prefix[ 256 ];
+		if ( static_cast<idFile *>( provenance ) == NULL ||
+			 provenance->Read( prefix, header.Length( ) ) != header.Length( ) ||
+			 memcmp( prefix, header.c_str( ), header.Length( ) ) != 0 ) {
+			common->Warning( "q3Convert: light-refresh BSP does not match map provenance" );
+			return;
+		}
+	}
+	entityView_t	   entities;
+	retainedLightSet_t lights;
+	if ( !entities.Open( bsp ) || !lights.Open( entities, source.Num( ) ) || lights.Count( ) == 0 ) {
+		common->Warning( "q3Convert: light-refresh requires a valid retained BSP light set" );
+		return;
+	}
+	settings.retainedLights = &lights;
+	settings.geometry.limits.memoryLimit -= source.Num( );
+	const idStr prefix			= idStr( "lights/jkx/" ) + inputStem;
+	settings.surfaceLightPrefix = prefix.c_str( );
+	if ( ( grouped && ( declManager->FindMaterial( prefix + "/jkx_sublight_fit", false ) == NULL ||
+						declManager->FindMaterial( prefix + "/spot/jkx_sublight_fit", false ) == NULL ) ) ||
+		 ( bakeOnly && declManager->FindMaterial( prefix + "/jkx_bake_point", false ) == NULL ) ) {
+		common->Warning( "q3Convert: light-refresh requires the source scene's generated light-role materials" );
+		return;
+	}
+	idList<char> original;
+	{
+		idFileLocal input( fileSystem->OpenFileRead( inputBase + ".map", false ) );
+		const int	length = static_cast<idFile *>( input ) != NULL ? input->Length( ) : 0;
+		if ( length <= 0 || length > 64 * 1024 * 1024 ||
+			 uint64_t( length ) > settings.geometry.limits.memoryLimit / 3 ) {
+			common->Warning( "q3Convert: light-refresh input map is missing or exceeds its memory budget" );
+			return;
+		}
+		original.SetNum( length );
+		if ( input->Read( original.Ptr( ), length ) != length ) {
+			common->Warning( "q3Convert: light-refresh input map read failed" );
+			return;
+		}
+	}
+	worldTriangleTrace_t staticTrace;
+	if ( trimStaticModels || triangleBase != NULL ) {
+		// Charge the input bytes retained during the splice as well.
+		const uint64_t retained = uint64_t( original.NumAllocated( ) ) + entities.MemoryBytes( );
+		if ( retained >= settings.geometry.limits.memoryLimit ) {
+			return;
+		}
+		settings.geometry.limits.memoryLimit -= size_t( retained );
+		if ( !BuildRetainedLightTrace( inputBase, bsp, settings, trimStaticModels, triangleBase, staticTrace ) ) {
+			common->Warning( "q3Convert: light-refresh could not build the requested triangle occlusion" );
+			return;
+		}
+	}
+	idFile_Memory replacement;
+	mapReport_t	  report;
+	if ( !WriteRetainedMapLights( bsp, replacement, settings, report ) ) {
+		common->Warning( "q3Convert: light-refresh could not regenerate retained lights (%d, source light %d, "
+						 "work %llu/%llu)",
+						 int( report.error ), report.failedLightEntity,
+						 static_cast<unsigned long long>( report.references ),
+						 static_cast<unsigned long long>( settings.geometry.limits.maximumReferences ) );
+		return;
+	}
+	bool success;
+	{
+		idFileLocal candidate( fileSystem->OpenFileWrite( pending ) );
+		success = static_cast<idFile *>( candidate ) != NULL &&
+				  SpliceRetainedMapLights( original.Ptr( ), original.Num( ), replacement.GetDataPtr( ),
+										   replacement.Length( ), *candidate, settings, report ) &&
+				  candidate->Sync( );
+	}
+	idList<idStr> companions;
+	if ( !success || !CopyRefreshCompanions( inputBase, outputBase, companions ) ||
+		 !fileSystem->PromoteFile( pending, output ) ) {
+		fileSystem->RemoveFileChecked( pending );
+		for ( int i = 0; i < companions.Num( ); ++i ) {
+			fileSystem->RemoveFileChecked( companions[ i ] );
+		}
+		if ( report.error == MAP_LIGHT_ROLE_CONFLICT ) {
+			common->Warning(
+				"q3Convert: light-refresh needs group-points and/or bake-only-points to retain source roles" );
+			return;
+		}
+		common->Warning( "q3Convert: light-refresh rejected the map or could not publish output (%d)",
+						 int( report.error ) );
+		return;
+	}
+	common->Printf( "q3Convert: refreshed %d retained lights in %s\n", report.retainedLights, output.c_str( ) );
+}
+
+static void RefreshSurfaceLighting( const idCmdArgs &args, const bspView_t &bsp, const idList<unsigned char> &source,
+									bool trimDepth, bool trimAreas, bool trimTriangles, bool trimStaticModels,
+									bool refreshMovers ) {
+	const char *inputStem  = args.Argv( 3 );
+	const char *outputStem = args.Argv( 4 );
+	if ( !idGameDirPolicy::IsPortableSegment( inputStem ) || !idGameDirPolicy::IsPortableSegment( outputStem ) ||
+		 strchr( inputStem, '.' ) != NULL || strchr( outputStem, '.' ) != NULL || strlen( inputStem ) > 100 ||
+		 strlen( outputStem ) > 100 || idStr::Icmp( inputStem, outputStem ) == 0 ) {
+		common->Warning( "q3Convert: surface-refresh requires distinct portable map stems" );
+		return;
+	}
+	lightRaySettings_t trim;
+	if ( trimDepth ) {
+		char *spacingEnd;
+		char *depthEnd;
+		trim.spacing		= strtod( args.Argv( 7 ), &spacingEnd );
+		trim.referenceDepth = strtod( args.Argv( 8 ), &depthEnd );
+		if ( *spacingEnd != '\0' || *depthEnd != '\0' || PointTrimSegments( trim ) == 0 ) {
+			common->Warning( "q3Convert: surface-refresh requires a positive trim grid of at most 51 segments" );
+			return;
+		}
+	}
+	const idStr inputBase  = idStr( "maps/q3convert/" ) + inputStem;
+	const idStr outputBase = idStr( "maps/q3convert/" ) + outputStem;
+	const idStr material   = idStr( "materials/q3convert/" ) + outputStem + "_surface_lights.mtr";
+	if ( GridPathExists( outputBase + ".map" ) || GridPathExists( outputBase + ".map.pending" ) ||
+		 GridPathExists( outputBase + ".proc" ) || GridPathExists( outputBase + ".mapc" ) ||
+		 GridPathExists( material ) || GridPathExists( material + ".pending" ) ||
+		 !RefreshCompanionSlotsAvailable( outputBase ) ) {
+		common->Warning( "q3Convert: surface-refresh requires a fresh output namespace" );
+		return;
+	}
+	char hash[ 65 ];
+	HashSourceBytes( source, hash );
+	const idStr header = va( "{\n\"version\":1,\n\"stringEncoding\":\"source-bytes-as-U+0000-U+00FF\",\n"
+							 "\"sourceBspSha256\":\"%s\",",
+							 hash );
+	{
+		idFileLocal provenance( fileSystem->OpenFileRead( inputBase + ".entities.json", false ) );
+		char		prefix[ 256 ];
+		if ( static_cast<idFile *>( provenance ) == NULL ||
+			 provenance->Read( prefix, header.Length( ) ) != header.Length( ) ||
+			 memcmp( prefix, header.c_str( ), header.Length( ) ) != 0 ) {
+			common->Warning( "q3Convert: surface-refresh BSP does not match map provenance" );
+			return;
+		}
+	}
+	idList<char> original;
+	{
+		idFileLocal input( fileSystem->OpenFileRead( inputBase + ".map", false ) );
+		const int	length = static_cast<idFile *>( input ) != NULL ? input->Length( ) : 0;
+		if ( length <= 0 || length > 64 * 1024 * 1024 ||
+			 uint64_t( length ) * 3 + source.Num( ) >= bspSettings_t( ).memoryLimit ) {
+			common->Warning( "q3Convert: surface-refresh input map is missing or exceeds its memory budget" );
+			return;
+		}
+		original.SetNum( length );
+		if ( input->Read( original.Ptr( ), length ) != length ) {
+			common->Warning( "q3Convert: surface-refresh input map read failed" );
+			return;
+		}
+	}
+	const bool kejimPost = strcmp( hash, "7758dd300182c96fc99bba3aa65ef2fba48daacf77d10a66af3c98429725fa48" ) == 0;
+	idStr	 proc;
+	uint32_t crc = 0;
+	bool	 inlineWorld = false;
+	idMapFile  native;
+	if ( refreshMovers && !kejimPost ) {
+		common->Warning( "q3Convert: refresh-movers has no verified adapter for this BSP" );
+		return;
+	}
+	const uint64_t nativeBytes = trimAreas || refreshMovers ? uint64_t( original.Num( ) ) * 3 : 0;
+	if ( uint64_t( source.Num( ) ) + uint64_t( original.NumAllocated( ) ) + nativeBytes >=
+		 bspSettings_t( ).memoryLimit ) {
+		common->Warning( "q3Convert: surface-refresh native map exceeds its memory budget" );
+		return;
+	}
+	if ( ( trimAreas || refreshMovers ) && ( GridPathExists( inputBase + ".map" + Lexer::sCompiledFileSuffix ) ||
+											 !native.Parse( inputBase.c_str( ), true, false, false ) ) ) {
+		common->Warning( "q3Convert: surface-refresh requires the original text MAP" );
+		return;
+	}
+	mapScriptRunner_t		 ramp		 = { };
+	const mapScriptRunner_t *refreshRamp = NULL;
+	if ( refreshMovers ) {
+		if ( native.FindEntity( "q3_mover_296" ) == NULL ) {
+			common->Warning( "q3Convert: refresh-movers requires the existing native exit ramp" );
+			return;
+		}
+		entityView_t entities;
+		char		 modelName[ 16 ];
+		bool		 hasOrigin;
+		if ( !entities.Open( bsp ) || !RunnerText( entities, 296, "model", modelName, sizeof( modelName ) ) ||
+			 strcmp( modelName, "*125" ) != 0 ||
+			 !RunnerText( entities, 296, "script_targetname", ramp.scriptTargetName,
+						  sizeof( ramp.scriptTargetName ) ) ||
+			 strcmp( ramp.scriptTargetName, "exit_ramp" ) != 0 ||
+			 !entities.Vector( 296, "origin", ramp.origin, hasOrigin ) || !hasOrigin ) {
+			common->Warning( "q3Convert: surface-refresh cannot verify the source exit ramp" );
+			return;
+		}
+		ramp.sourceEntity  = 296;
+		ramp.usableModel   = 125;
+		ramp.scriptedMover = true;
+		refreshRamp		   = &ramp;
+	}
+	if ( trimAreas ) {
+		proc			= inputBase + ".proc";
+		idStr alternate = inputBase;
+		alternate.SetFileExtension( MD5R_PROC_FILE_EXT );
+		if ( GridPathExists( alternate ) || GridPathExists( alternate + Lexer::sCompiledFileSuffix ) ||
+			 GridPathExists( proc + Lexer::sCompiledFileSuffix ) ) {
+			common->Warning( "q3Convert: surface-refresh requires the original text MAP and classic PROC" );
+			return;
+		}
+		if ( trimStaticModels && ( GridPathExists( inputBase + ".ent" ) || GridPathExists( inputBase + ".entx" ) ) ) {
+			common->Warning( "q3Convert: static model trimming requires a MAP without entity overrides" );
+			return;
+		}
+		crc = native.GetGeometryCRC( );
+		inlineWorld = MapInlinesSourceWorld( native );
+	}
+	ExportLitScene( bsp, source.Ptr( ), 0, outputStem, args.Argv( 5 ), NULL, trimDepth ? &trim : NULL, true, false,
+					false, trimAreas ? proc.c_str( ) : NULL, crc, inlineWorld, false, NULL, trimTriangles, &original,
+					kejimPost, inputBase.c_str( ), trimStaticModels ? &native : NULL, nativeBytes, refreshRamp );
+}
+
+static const char *const playerBryarRequired[] = {
+	"def/jkx_default_imperial.def",
+	"models/q3convert/jkx_bryar_world.md5mesh",
+	"sound/q3convert/jkx_bryar_primary.wav",
+	"def/jkx_bryar_view.def",
+	"models/q3convert/jkx_bryar_view.md5mesh",
+	"models/q3convert/jkx_bryar_view_idle.md5anim",
+	"models/q3convert/jkx_bryar_view_fire.md5anim",
+	"models/q3convert/jkx_bryar_view_putaway.md5anim",
+	"models/q3convert/jkx_bryar_view_raise.md5anim",
+};
+
+static const char *const playerBryarOutputs[] = {
+	"sound/q3convert/jkx_bryar_player_alt_fire.wav",
+	"sound/q3convert/jkx_bryar_player_charge.wav",
+	"textures/q3convert/jkx_bryar_front.jpg",
+	"textures/q3convert/jkx_bryar_side.jpg",
+	"textures/q3convert/jkx_bryar_blob.tga",
+	"textures/q3convert/jkx_bryar_icon.tga",
+	"textures/q3convert/jkx_bryar_glow.jpg",
+	"sound/jkx_player_bryar.sndshd",
+	"materials/q3convert/jkx_player_bryar.mtr",
+	"effects/q3convert/jkx_bryar_flash.fx",
+	"effects/q3convert/jkx_bryar_altflash.fx",
+	"effects/q3convert/jkx_bryar_impact.fx",
+	"def/jkx_player_bryar.def",
+};
+
+static bool HasPlayerBryarBundle( ) {
+	for ( const char *path : playerBryarRequired ) {
+		if ( fileSystem->ReadFile( path, NULL ) <= 0 ) {
+			common->Warning( "q3Convert: player Bryar requires '%s'", path );
+			return false;
+		}
+	}
+	return true;
+}
+
+static bool HasPlayerBryarSceneBundle( ) {
+	if ( !HasPlayerBryarBundle( ) ) {
+		return false;
+	}
+	for ( const char *path : playerBryarOutputs ) {
+		if ( fileSystem->ReadFile( path, NULL ) <= 0 ) {
+			common->Warning( "q3Convert: run jk2-player-bryar before scene export; missing '%s'", path );
+			return false;
+		}
+	}
+	return true;
+}
+
+static void ExportJK2PlayerBryar( const char *base ) {
+	if ( !HasPlayerBryarBundle( ) ) {
+		return;
+	}
+	for ( const char *path : playerBryarOutputs ) {
+		if ( fileSystem->ReadFile( path, NULL ) >= 0 ||
+			 fileSystem->ReadFile( idStr( path ) + ".pending", NULL ) >= 0 ) {
+			common->Warning( "q3Convert: player Bryar output already exists: '%s'", path );
+			return;
+		}
+	}
+	assetSet_t assets;
+	if ( !OpenSources( base, assets ) ) {
+		return;
+	}
+	const char *const sourceSounds[] = { "sound/weapons/bryar/alt_fire.mp3", "sound/weapons/bryar/altcharge.mp3" };
+	const char *const sourceImages[] = { "gfx/effects/bryarfrontflash.jpg", "gfx/effects/bryarsideflash.jpg",
+										 "gfx/effects/bryar_blob.tga", "gfx/hud/w_icon_briar.tga",
+										 "gfx/effects/whiteglow.jpg" };
+	uint64_t		  outputBudget	 = 2u * 1024u * 1024u;
+	uint64_t		  workBudget	 = bspSettings_t( ).maximumReferences;
+	int				  written		 = 0;
+	for ( const char *source : sourceSounds ) {
+		assetReference_t reference;
+		if ( !ResolveIcarusSound( assets, source, reference ) ||
+			 !ExportResolvedSound( assets, reference, playerBryarOutputs[ written ], 256u * 1024u, &outputBudget,
+								   &workBudget ) ) {
+			break;
+		}
+		++written;
+	}
+	if ( written == 2 ) {
+		for ( const char *source : sourceImages ) {
+			assetReference_t reference;
+			idList<byte>	 bytes;
+			if ( !assets.Find( source, reference ) || !assets.Read( reference, bytes, 128u * 1024u ) ||
+				 !PublishGeneratedFile( playerBryarOutputs[ written ], bytes.Ptr( ), bytes.Num( ) ) ) {
+				break;
+			}
+			++written;
+		}
+	}
+	static const char sound[] = "jkx_bryar_player_alt_fire\n{\nsound/q3convert/jkx_bryar_player_alt_fire.wav\n}\n"
+								"jkx_bryar_player_charge\n{\nsound/q3convert/jkx_bryar_player_charge.wav\n}\n";
+	static const char materials[] =
+		"jkx/bryar/front\n{\ntranslucent\nnoShadows\ntwoSided\n"
+		"{\nblend add\nmap textures/q3convert/jkx_bryar_front.jpg\nclamp\nvertexColor\n}\n}\n"
+		"jkx/bryar/side\n{\ntranslucent\nnoShadows\ntwoSided\n"
+		"{\nblend add\nmap textures/q3convert/jkx_bryar_side.jpg\nclamp\nvertexColor\n}\n}\n"
+		"jkx/bryar/blob\n{\ntranslucent\nnoShadows\ntwoSided\n"
+		"{\nblend add\nmap textures/q3convert/jkx_bryar_blob.tga\nclamp\nvertexColor\n}\n}\n"
+		"jkx/bryar/bolt_core\n{\ntranslucent\nnoShadows\ntwoSided\n"
+		"{\nblend blend\nmap textures/q3convert/jkx_bryar_blob.tga\nclamp\ncolored\n}\n}\n"
+		"jkx/bryar/bolt_glow\n{\ntranslucent\nnoShadows\ntwoSided\n"
+		"{\nblend add\nmap textures/q3convert/jkx_bryar_glow.jpg\nclamp\ncolored\n}\n}\n";
+	// Range midpoints from effects/bryar/shot.efx and crackleshot.efx.
+	static const char definition[] =
+		"entityDef jkx_player_bryar\n{\n\"inherit\" \"player_marine\"\n"
+		"\"def_weapon0\" \"weapon_jkx_bryar\"\n\"weapon\" \"weapon_jkx_bryar\"\n"
+		"\"ammo_blaster\" \"300\"\n\"max_ammo_blaster\" \"300\"\n}\n"
+		"entityDef jkx_bryar_view_style\n{\n\"viewoffset\" \"0 0 0\"\n}\n"
+		"entityDef weapon_jkx_bryar\n{\n\"inherit\" \"weapon_blaster\"\n"
+		"\"weaponclass\" \"rvWeaponJKXBryar\"\n\"model_view\" \"jkx_bryar_view_model\"\n"
+		"\"model_world\" \"jkx_bryar_world_model\"\n\"joint_attach\" \"PST_ATTACHER\"\n"
+		"\"joint_view_barrel\" \"tag_flash\"\n\"joint_view_flash\" \"tag_flash\"\n"
+		"\"def_viewStyle\" \"jkx_bryar_view_style\"\n\"def_viewStyle1\" \"jkx_bryar_view_style\"\n"
+		"\"flashColor\" \"0.85 0.65 0.1\"\n\"flashViewOffset\" \"0 0 0\"\n"
+		"\"launchFromBarrel\" \"1\"\n\"zoomFov\" \"-1\"\n\"clipSize\" \"0\"\n"
+		"\"ammoType\" \"ammo_blaster\"\n\"ammoRequired\" \"1\"\n\"fireRate\" \"0.4\"\n\"altFireRate\" \"0.4\"\n"
+		"\"def_projectile\" \"jkx_bryar_player_projectile\"\n"
+		"\"def_altprojectile\" \"jkx_bryar_player_projectile_alt\"\n"
+		"\"snd_fire\" \"jkx_bryar_primary\"\n\"snd_alt_fire\" \"jkx_bryar_player_alt_fire\"\n"
+		"\"snd_charge\" \"jkx_bryar_player_charge\"\n\"inv_icon\" \"textures/q3convert/jkx_bryar_icon\"\n"
+		"\"fx_muzzleflash\" \"effects/q3convert/jkx_bryar_flash.fx\"\n"
+		"\"fx_altmuzzleflash\" \"effects/q3convert/jkx_bryar_altflash.fx\"\n"
+		"\"fx_muzzleflash_world\" \"\"\n\"fx_altmuzzleflash_world\" \"\"\n}\n"
+		"entityDef jkx_bryar_player_projectile\n{\n\"jkx_corpse_impacts\" \"1\"\n\"inherit\" \"projectile_blaster\"\n"
+		"\"spawnclass\" \"idJKXBoltProjectile\"\n\"def_jkx_bolt\" \"jkx_bolt_bryar\"\n"
+		"\"def_damage\" \"jkx_damage_bryar_player\"\n\"def_splash_damage\" \"\"\n"
+		"\"velocity\" \"1800 0 0\"\n\"fuse\" \"10\"\n\"snd_fly\" \"\"\n"
+		"\"fx_fly\" \"\"\n\"model\" \"\"\n\"mtr_light_shader\" \"lights/defaultPointLight\"\n"
+		"\"light_radius\" \"96\"\n\"light_color\" \"0.85 0.65 0.1\"\n"
+		"\"fx_impact\" \"effects/q3convert/jkx_bryar_impact.fx\"\n}\n"
+		"entityDef jkx_bryar_player_projectile_alt\n{\n\"inherit\" \"jkx_bryar_player_projectile\"\n"
+		"\"def_jkx_bolt_charged\" \"jkx_bolt_bryar_charge\"\n}\n"
+		"entityDef jkx_bolt_bryar\n{\n\"layers\" \"3\"\n"
+		"\"layer0_extent\" \"8 -80 1\"\n\"layer0_color\" \"1 1 1 0.65\"\n"
+		"\"layer0_material\" \"jkx/bryar/bolt_core\"\n"
+		"\"layer1_extent\" \"16 -90 2.25\"\n\"layer1_color\" \"0.85 0.65 0.1 0.9\"\n"
+		"\"layer1_material\" \"jkx/bryar/bolt_glow\"\n"
+		"\"layer2_sprite\" \"1\"\n\"layer2_extent\" \"-8 0 3.4\"\n"
+		"\"layer2_color\" \"0.85 0.65 0.1 1\"\n\"layer2_material\" \"jkx/bryar/bolt_glow\"\n}\n"
+		"entityDef jkx_bolt_bryar_charge\n{\n\"inherit\" \"jkx_bolt_bryar\"\n\"layers\" \"5\"\n"
+		"\"layer3_extent\" \"20 -100 7.75\"\n\"layer3_color\" \"0.9 0.75 0.3 0.4\"\n"
+		"\"layer3_material\" \"jkx/bryar/bolt_glow\"\n"
+		"\"layer4_sprite\" \"1\"\n\"layer4_extent\" \"-8 0 13.4\"\n"
+		"\"layer4_color\" \"0.45 0.35 0.05 1\"\n\"layer4_material\" \"jkx/bryar/bolt_glow\"\n}\n"
+		"entityDef jkx_damage_bryar_player\n{\n\"jkx_impact_push\" \"300\"\n\"inherit\" \"damage_blaster\"\n\"damage\" "
+		"\"14\"\n\"scaleEntityDamage\" \"1\"\n}\n";
+	const char *const effectNames[]	 = { "flash", "altflash", "impact" };
+	const char *const effectImages[] = { "front", "side", "blob" };
+	const char *const effectSizes[]	 = { "6,6", "10,10", "8,8" };
+	const char *const effectTimes[]	 = { "0.08,0.08", "0.13,0.13", "0.16,0.16" };
+	const char *const texts[]		 = { sound, materials };
+	if ( written == 7 ) {
+		for ( const char *text : texts ) {
+			if ( !PublishGeneratedFile( playerBryarOutputs[ written ], text, strlen( text ) ) ) {
+				break;
+			}
+			++written;
+		}
+	}
+	if ( written == 9 ) {
+		// Use the original sprite images. Native BSE sprites approximate Raven's EFX envelopes.
+		for ( int i = 0; i < 3; ++i ) {
+			idStr effect = va( "effect effects/q3convert/jkx_bryar_%s\n{\nsize 128\n"
+							   "spawner \"sprite\"\n{\ncount 1,1\nsprite\n{\n"
+							   "duration %s\nblend add\nmaterial \"jkx/bryar/%s\"\n"
+							   "start { size { point %s } fade { point 1 } }\n"
+							   "motion { fade { envelope linear } }\nend { fade { point 0 } }\n}\n}\n}\n",
+							   effectNames[ i ], effectTimes[ i ], effectImages[ i ], effectSizes[ i ] );
+			if ( !PublishGeneratedFile( playerBryarOutputs[ written ], effect.c_str( ), effect.Length( ) ) ) {
+				break;
+			}
+			++written;
+		}
+	}
+	if ( written == 12 &&
+		 PublishGeneratedFile( playerBryarOutputs[ written ], definition, sizeof( definition ) - 1 ) ) {
+		common->Printf( "q3Convert: exported native player Bryar definitions, retail sounds and bolt profiles\n" );
+		return;
+	}
+	while ( written > 0 ) {
+		--written;
+		if ( !fileSystem->RemoveFileChecked( playerBryarOutputs[ written ] ) ) {
+			common->Warning( "q3Convert: cannot remove failed Bryar output '%s'", playerBryarOutputs[ written ] );
+		}
+	}
+	common->Warning( "q3Convert: player Bryar asset bundle export failed" );
+}
+
+static void ExportJK2PostHallExplosions( const char *base ) {
+	static const char *const sounds[]  = { "sound/weapons/rocket/hit_wall.wav",
+										   "sound/weapons/explosions/explosion_huge3.mp3" };
+	static const char *const images[]  = { "gfx/exp/rocket_3.jpg", "gfx/misc/exp01_2.jpg", "gfx/misc/steam2.jpg" };
+	static const char *const outputs[] = {
+		"sound/q3convert/jkx_post_hall_rocket.wav",
+		"sound/q3convert/jkx_post_hall_huge3.wav",
+		"textures/q3convert/jkx_post_hall_rocket.jpg",
+		"textures/q3convert/jkx_post_hall_glow.jpg",
+		"textures/q3convert/jkx_post_hall_dust.jpg",
+		"sound/jkx_post_hall_explosions.sndshd",
+		"materials/q3convert/jkx_post_hall_explosions.mtr",
+		POST_HALL_EXPLOSIONS[ 0 ],
+		POST_HALL_EXPLOSIONS[ 1 ],
+		POST_HALL_EXPLOSIONS[ 2 ],
+	};
+	for ( const char *path : outputs ) {
+		if ( fileSystem->ReadFile( path, NULL ) >= 0 ||
+			 fileSystem->ReadFile( idStr( path ) + ".pending", NULL ) >= 0 ) {
+			common->Warning( "q3Convert: Post hall explosion output already exists: '%s'", path );
+			return;
+		}
+	}
+	assetSet_t assets;
+	if ( !OpenSources( base, assets ) ) {
+		return;
+	}
+	uint64_t outputBudget = 2u * 1024u * 1024u;
+	uint64_t workBudget	  = bspSettings_t( ).maximumReferences;
+	int		 written	  = 0;
+	for ( const char *source : sounds ) {
+		assetReference_t reference;
+		if ( !ResolveIcarusSound( assets, source, reference ) ||
+			 !ExportResolvedSound( assets, reference, outputs[ written ], 256u * 1024u, &outputBudget, &workBudget ) ) {
+			break;
+		}
+		++written;
+	}
+	if ( written == 2 ) {
+		for ( const char *source : images ) {
+			assetReference_t reference;
+			idList<byte>	 bytes;
+			if ( !assets.Find( source, reference ) || !assets.Read( reference, bytes, 128u * 1024u ) ||
+				 !PublishGeneratedFile( outputs[ written ], bytes.Ptr( ), bytes.Num( ) ) ) {
+				break;
+			}
+			++written;
+		}
+	}
+	static const char soundDecls[] =
+		"jkx_post_hall_rocket\n{\nminDistance 345.6\nmaxDistance 595.6\nsound/q3convert/jkx_post_hall_rocket.wav\n}\n"
+		"jkx_post_hall_ion_rocket\n{\nminDistance 691.2\nmaxDistance "
+		"1191.2\nsound/q3convert/jkx_post_hall_rocket.wav\n}\n"
+		"jkx_post_hall_huge3\n{\nminDistance 345.6\nmaxDistance 595.6\nsound/q3convert/jkx_post_hall_huge3.wav\n}\n";
+	static const char materialDecls[] =
+		"jkx/hall_explosion/rocket\n{\ntranslucent\nnoShadows\ntwoSided\n"
+		"{\nblend add\nmap textures/q3convert/jkx_post_hall_rocket.jpg\nclamp\nvertexColor\n}\n}\n"
+		"jkx/hall_explosion/glow\n{\ntranslucent\nnoShadows\ntwoSided\n"
+		"{\nblend add\nmap textures/q3convert/jkx_post_hall_glow.jpg\nclamp\nvertexColor\n}\n}\n"
+		"jkx/hall_explosion/dust\n{\ntranslucent\nnoShadows\ntwoSided\n"
+		"{\nblend add\nmap textures/q3convert/jkx_post_hall_dust.jpg\nclamp\nvertexColor\n}\n}\n";
+	const char *const decls[] = { soundDecls, materialDecls };
+	if ( written == 5 ) {
+		for ( const char *decl : decls ) {
+			if ( !PublishGeneratedFile( outputs[ written ], decl, int( strlen( decl ) ) ) ) {
+				break;
+			}
+			++written;
+		}
+	}
+	if ( written == 7 ) {
+		// Raven's per-particle distribution, animated rocket material, decals and light are not reproduced by these sprites.
+		static const struct {
+			const char *name;
+			const char *blastMaterial;
+			const char *blastCount;
+			const char *blastStart;
+			const char *blastLife;
+			const char *blastSize;
+			const char *blastBounds;
+			const char *smokeCount;
+			const char *smokeStart;
+			const char *smokeLife;
+			const char *smokeSize;
+			const char *smokeBounds;
+			const char *cues;
+		} recipes[] = {
+			{ "huge", "rocket", "60,60", "0,1", "1.15,1.15", "128,128", "-60,-120,-120,180,120,120", "10,10", "0.3,0.3",
+			  "1.5,2.5", "100,100", "0,-100,-100,120,100,100",
+			  "sound \"rocket1\" { soundShader \"jkx_post_hall_rocket\" }\n"
+			  "sound \"rocket2\" { soundShader \"jkx_post_hall_rocket\" }\n" },
+			{ "small", "glow", "5,5", "0,0.15", "0.7,2", "36,36", "0,-20,-20,5,20,20", "6,6", "0.05,0.3", "1.5,3",
+			  "44,44", "0,-25,-25,20,25,25", "" },
+			{ "ion", "rocket", "35,35", "0,1.5", "1.15,1.15", "128,128", "-60,-120,-120,180,120,120", "8,8", "1.3,1.5",
+			  "1.8,2.5", "100,100", "0,-100,-100,120,100,100",
+			  "sound \"rocket\" { soundShader \"jkx_post_hall_ion_rocket\" }\n"
+			  "sound \"boom2\" { soundShader \"jkx_post_hall_huge3\" }\n" },
+		};
+
+		for ( int i = 0; i < 3; ++i ) {
+			idStr effect =
+				va( "effect effects/q3convert/jkx_post_hall_%s\n{\nsize 256\n"
+					"spawner \"blast\"\n{\nstart %s\ncount %s\nsprite\n{\nduration %s\nblend add\n"
+					"material \"jkx/hall_explosion/%s\"\n"
+					"start { position { box %s } size { point %s } fade { point 0.8 } }\n"
+					"motion { fade { envelope linear } }\nend { fade { point 0 } }\n}\n}\n"
+					"spawner \"smoke\"\n{\nstart %s\ncount %s\nsprite\n{\nduration %s\nblend add\n"
+					"material \"jkx/hall_explosion/dust\"\n"
+					"start { position { box %s } velocity { box 5,-12,-12,24,12,12 } size { point %s } fade { point "
+					"0.28 } }\n"
+					"motion { fade { envelope linear } }\nend { fade { point 0 } }\n}\n}\n%s}\n",
+					recipes[ i ].name, recipes[ i ].blastStart, recipes[ i ].blastCount, recipes[ i ].blastLife,
+					recipes[ i ].blastMaterial, recipes[ i ].blastBounds, recipes[ i ].blastSize,
+					recipes[ i ].smokeStart, recipes[ i ].smokeCount, recipes[ i ].smokeLife, recipes[ i ].smokeBounds,
+					recipes[ i ].smokeSize, recipes[ i ].cues );
+			if ( !PublishGeneratedFile( outputs[ written ], effect.c_str( ), effect.Length( ) ) ) {
+				break;
+			}
+			++written;
+		}
+	}
+	if ( written == int( sizeof( outputs ) / sizeof( outputs[ 0 ] ) ) ) {
+		common->Printf( "q3Convert: exported Post hall explosion cues and native sprite approximations\n" );
+		return;
+	}
+	while ( written > 0 ) {
+		--written;
+		if ( !fileSystem->RemoveFileChecked( outputs[ written ] ) ) {
+			common->Warning( "q3Convert: cannot remove failed Post hall explosion output '%s'", outputs[ written ] );
+		}
+	}
+	common->Warning( "q3Convert: Post hall explosion bundle export failed" );
+}
+
+static const char *const e11EffectOutputs[] = {
+	"textures/q3convert/jkx_e11_blob.tga",	"textures/q3convert/jkx_e11_glow.jpg",
+	"textures/q3convert/jkx_e11_flash.jpg", "materials/q3convert/jkx_e11_effects.mtr",
+	"effects/q3convert/jkx_e11_flash.fx",	"def/jkx_e11_effects.def",
+};
+
+static void ExportJK2E11Effects( const char *base ) {
+	for ( const char *path : e11EffectOutputs ) {
+		if ( fileSystem->ReadFile( path, NULL ) >= 0 ||
+			 fileSystem->ReadFile( idStr( path ) + ".pending", NULL ) >= 0 ) {
+			common->Warning( "q3Convert: E-11 effect output already exists: %s", path );
+			return;
+		}
+	}
+	assetSet_t assets;
+	if ( !OpenSources( base, assets ) ) {
+		return;
+	}
+	// Raven effects/blaster/shot.efx and muzzle_flash.efx use these retail
+	// images. Native beam widths and colors use the authored range midpoints.
+	const char *const images[] = { "gfx/effects/blaster_blob.tga", "gfx/effects/whiteglow.jpg",
+								   "gfx/effects/blasterfrontflash.jpg" };
+	const char materials[]	   = "jkx/e11/core\n{\ntranslucent\nnoShadows\ntwoSided\n"
+								 "{\nblend blend\nmap textures/q3convert/jkx_e11_blob.tga\nclamp\ncolored\n}\n}\n"
+								 "jkx/e11/glow\n{\ntranslucent\nnoShadows\ntwoSided\n"
+								 "{\nblend add\nmap textures/q3convert/jkx_e11_glow.jpg\nclamp\ncolored\n}\n}\n"
+								 "jkx/e11/flash\n{\ntranslucent\nnoShadows\ntwoSided\n"
+								 "{\nblend add\nmap textures/q3convert/jkx_e11_flash.jpg\nclamp\nvertexColor\n}\n}\n";
+	const char flash[] =
+		"effect effects/q3convert/jkx_e11_flash\n{\nsize 128\nspawner \"flash\"\n{\ncount 1,1\nsprite\n{\n"
+		"duration 0.03,0.03\nblend add\nmaterial \"jkx/e11/flash\"\n"
+		"start { size { point 18.5,18.5 } fade { point 0.9 } }\n"
+		"motion { fade { envelope linear } }\nend { fade { point 0.5 } }\n}\n}\n}\n";
+	const char definition[] = "entityDef jkx_bolt_e11\n{\n\"layers\" \"3\"\n"
+							  "\"layer0_extent\" \"8 -80 1.5\"\n\"layer0_color\" \"1 1 1 0.65\"\n"
+							  "\"layer0_material\" \"jkx/e11/core\"\n"
+							  "\"layer1_extent\" \"16 -90 4.5\"\n\"layer1_color\" \"0.75 0.1 0.1 0.9\"\n"
+							  "\"layer1_material\" \"jkx/e11/glow\"\n"
+							  "\"layer2_sprite\" \"1\"\n\"layer2_extent\" \"-5 0 3.4\"\n"
+							  "\"layer2_color\" \"0.8 0.075 0.075 1\"\n\"layer2_material\" \"jkx/e11/glow\"\n}\n"
+							  "entityDef jkx_e11_bolt_projectile\n{\n\"inherit\" \"projectile_blaster\"\n"
+							  "\"spawnclass\" \"idJKXBoltProjectile\"\n\"def_jkx_bolt\" \"jkx_bolt_e11\"\n"
+							  "\"fx_fly\" \"\"\n\"model\" \"\"\n"
+							  "\"mtr_light_shader\" \"lights/defaultPointLight\"\n\"light_radius\" \"96\"\n"
+							  "\"light_color\" \"0.75 0.1 0.1\"\n"
+							  "\"mins\" \"-1 -1 -1\"\n\"maxs\" \"1 1 1\"\n\"jkx_shield_reflectable\" \"1\"\n}\n";
+	int		   written		= 0;
+	for ( const char *image : images ) {
+		assetReference_t reference;
+		idList<byte>	 bytes;
+		if ( !assets.Find( image, reference ) || !assets.Read( reference, bytes, 128u * 1024u ) ||
+			 !PublishGeneratedFile( e11EffectOutputs[ written ], bytes.Ptr( ), bytes.Num( ) ) ) {
+			break;
+		}
+		++written;
+	}
+	if ( written == 3 ) {
+		const char *const texts[] = { materials, flash, definition };
+		for ( const char *data : texts ) {
+			if ( !PublishGeneratedFile( e11EffectOutputs[ written ], data, strlen( data ) ) ) {
+				break;
+			}
+			++written;
+		}
+	}
+	if ( written == 6 ) {
+		common->Printf( "q3Convert: exported native E-11 bolt layers and muzzle flash\n" );
+		return;
+	}
+	while ( written > 0 ) {
+		if ( !fileSystem->RemoveFileChecked( e11EffectOutputs[ --written ] ) ) {
+			common->Warning( "q3Convert: cannot remove failed E-11 effect output '%s'", e11EffectOutputs[ written ] );
+		}
+	}
+	common->Warning( "q3Convert: E-11 effect export failed" );
+}
+
+static void ExportJK2TurretEffects( const char *base ) {
+	const char *const outputs[] = { "textures/q3convert/jkx_turret_bolt_core.tga",
+									"textures/q3convert/jkx_turret_bolt_glow.jpg",
+									"materials/q3convert/jkx_turret_effects.mtr", "def/jkx_turret_effects.def" };
+	for ( const char *path : outputs ) {
+		if ( fileSystem->ReadFile( path, NULL ) >= 0 ||
+			 fileSystem->ReadFile( idStr( path ) + ".pending", NULL ) >= 0 ) {
+			common->Warning( "q3Convert: turret effect output already exists: %s", path );
+			return;
+		}
+	}
+	assetSet_t assets;
+	if ( !OpenSources( base, assets ) ) {
+		return;
+	}
+	const char *const images[] = { "gfx/effects/bryar_blob.tga", "gfx/effects/whiteglow.jpg" };
+	const char materials[]	   = "jkx/turret/core\n{\ntranslucent\nnoShadows\ntwoSided\n"
+								 "{\nblend blend\nmap textures/q3convert/jkx_turret_bolt_core.tga\nclamp\ncolored\n}\n}\n"
+								 "jkx/turret/glow\n{\ntranslucent\nnoShadows\ntwoSided\n"
+								 "{\nblend add\nmap textures/q3convert/jkx_turret_bolt_glow.jpg\nclamp\ncolored\n}\n}\n";
+	// effects/emplaced/shot.efx and effects/turret/shot.efx use the same images.
+	// Retain their separate extents, with authored range midpoints for the glow.
+	const char definition[] =
+		"entityDef jkx_bolt_emplaced\n{\n\"layers\" \"3\"\n"
+		"\"layer0_extent\" \"225 -225 4\"\n\"layer0_color\" \"1 1 1 1\"\n"
+		"\"layer0_material\" \"jkx/turret/core\"\n"
+		"\"layer1_extent\" \"225 -225 6\"\n\"layer1_color\" \"0.9 0.7 0.1 1\"\n"
+		"\"layer1_material\" \"jkx/turret/glow\"\n"
+		"\"layer2_sprite\" \"1\"\n\"layer2_extent\" \"0 0 2.8\"\n"
+		"\"layer2_color\" \"0.9 0.7 0.1 1\"\n\"layer2_material\" \"jkx/turret/glow\"\n}\n"
+		"entityDef jkx_bolt_ceiling\n{\n\"layers\" \"2\"\n"
+		"\"layer0_extent\" \"20 -20 0.95\"\n\"layer0_color\" \"1 1 1 0.65\"\n"
+		"\"layer0_material\" \"jkx/turret/core\"\n"
+		"\"layer1_extent\" \"22 -22 2.5\"\n\"layer1_color\" \"0.9 0.75 0.1 0.9\"\n"
+		"\"layer1_material\" \"jkx/turret/glow\"\n}\n"
+		"entityDef jkx_emplaced_retail_projectile\n{\n\"inherit\" \"jkx_emplaced_projectile\"\n"
+		"\"spawnclass\" \"idJKXBoltProjectile\"\n\"def_jkx_bolt\" \"jkx_bolt_emplaced\"\n\"model\" \"\"\n"
+		"\"mtr_light_shader\" \"lights/defaultPointLight\"\n\"light_radius\" \"96\"\n"
+		"\"light_color\" \"0.9 0.7 0.1\"\n}\n"
+		"entityDef jkx_ceiling_retail_projectile\n{\n\"inherit\" \"projectile_blaster\"\n"
+		"\"spawnclass\" \"idJKXBoltProjectile\"\n\"def_jkx_bolt\" \"jkx_bolt_ceiling\"\n"
+		"\"fx_fly\" \"\"\n\"model\" \"\"\n"
+		"\"mtr_light_shader\" \"lights/defaultPointLight\"\n\"light_radius\" \"96\"\n"
+		"\"light_color\" \"0.9 0.75 0.1\"\n}\n";
+	int written = 0;
+	for ( const char *image : images ) {
+		assetReference_t reference;
+		idList<byte>	 bytes;
+		if ( !assets.Find( image, reference ) || !assets.Read( reference, bytes, 128u * 1024u ) ||
+			 !PublishGeneratedFile( outputs[ written ], bytes.Ptr( ), bytes.Num( ) ) ) {
+			break;
+		}
+		++written;
+	}
+	if ( written == 2 && PublishGeneratedFile( outputs[ written ], materials, sizeof( materials ) - 1 ) ) {
+		++written;
+	}
+	if ( written == 3 && PublishGeneratedFile( outputs[ written ], definition, sizeof( definition ) - 1 ) ) {
+		common->Printf( "q3Convert: exported retail mounted and ceiling turret bolt profiles\n" );
+		return;
+	}
+	while ( written > 0 ) {
+		if ( !fileSystem->RemoveFileChecked( outputs[ --written ] ) ) {
+			common->Warning( "q3Convert: cannot remove failed turret effect output '%s'", outputs[ written ] );
+		}
+	}
+	common->Warning( "q3Convert: turret effect export failed" );
+}
+
+static void ExportJK2DirectionalSaber( const char *base ) {
+	const idStr descriptor = "def/jkx_saber_directions.def";
+	if ( fileSystem->ReadFile( "def/jkx_kyle_presentation.def", NULL ) <= 0 ) {
+		common->Warning( "q3Convert: export jk2-kyle-presentation before the directional saber clips" );
+		return;
+	}
+	if ( fileSystem->ReadFile( descriptor, NULL ) >= 0 || fileSystem->ReadFile( descriptor + ".pending", NULL ) >= 0 ) {
+		common->Warning( "q3Convert: directional saber bundle already exists" );
+		return;
+	}
+	// These are the retail fast-stance sequences in _humanoid/animation.cfg.
+	const char *const clips[]	 = { "BOTH_A1_BL_TR", "BOTH_A1_BR_TL", "BOTH_A1_TL_BR", "BOTH_A1_TR_BL",
+									 "BOTH_A1_T__B_", "BOTH_A1__L__R", "BOTH_A1__R__L", "BOTH_P1_S1_T_" };
+	const char *const mesh		 = "models/players/kyle/model.glm";
+	const char *const skeleton	 = "models/players/_humanoid/_humanoid.gla";
+	idStr			  definition = "model jkx_kyle_saber_directional_model\n{\ninherit jkx_kyle_gameplay_model\n";
+	idList<idStr>	  owned;
+	bool			  success = true;
+	for ( const char *clip : clips ) {
+		idStr stem = idStr( "jkx_saber_" ) + clip;
+		stem.ToLower( );
+		const int before = owned.Num( );
+		ExportSkeletal( base, mesh, skeleton, stem, NULL, clip, NULL, 0.0f, false, &owned );
+		if ( owned.Num( ) != before + 1 ) {
+			success = false;
+			break;
+		}
+		definition += va( "anim %s models/q3convert/%s.md5anim\n", clip, stem.c_str( ) );
+	}
+	definition += "}\n";
+	if ( success && PublishGeneratedFile( descriptor, definition.c_str( ), definition.Length( ) ) ) {
+		common->Printf( "q3Convert: exported seven authored JK2 fast directional saber clips and the top parry\n" );
+		return;
+	}
+	for ( int i = owned.Num( ) - 1; i >= 0; --i ) {
+		fileSystem->RemoveFileChecked( owned[ i ] );
+	}
+	common->Warning( "q3Convert: directional saber export failed; incomplete owned outputs removed" );
+}
+
+// Read the same native joint-relative transforms used by the qualified authored
+// saber handoff. Tags remain source data and never become synthetic hilt clips.
+static bool ReadJK2SaberTag( assetSet_t &assets, const char *modelPath, const char *tagName, idStr &jointName,
+							 ravenRigidTag_t &tag, bool useDefault = false ) {
+	assetReference_t	  reference;
+	idList<unsigned char> modelBytes;
+	idList<unsigned char> skeletonBytes;
+	glmView_t			  model;
+	glaView_t			  skeleton;
+	if ( !assets.Find( modelPath, reference ) || !assets.Read( reference, modelBytes, 16u * 1024u * 1024u ) ) {
+		return false;
+	}
+	if ( useDefault ) {
+		if ( !skeleton.OpenDefault( ) ) {
+			return false;
+		}
+	} else if ( !assets.Find( "models/players/_humanoid/_humanoid.gla", reference ) ||
+				!assets.Read( reference, skeletonBytes, 16u * 1024u * 1024u ) ||
+				!skeleton.Open( skeletonBytes.Ptr( ), skeletonBytes.Num( ) ) ) {
+		return false;
+	}
+	if ( !model.Open( modelBytes.Ptr( ), modelBytes.Num( ), skeleton ) ) {
+		return false;
+	}
+	bool found = false;
+	for ( int i = 0; i < model.SurfaceCount( ); ++i ) {
+		glmSurface_t surface;
+		if ( !model.ReadSurface( i, surface ) ) {
+			return false;
+		}
+		if ( idStr::Icmp( surface.name, tagName ) != 0 ) {
+			continue;
+		}
+		glaBone_t bone;
+		if ( found || !ReadRavenRigidTag( model, skeleton, i, tag ) || !skeleton.ReadBone( tag.bone, bone ) ||
+			 strchr( bone.name, '"' ) != NULL || strchr( bone.name, '\\' ) != NULL ) {
+			return false;
+		}
+		jointName = bone.name;
+		found	  = true;
+	}
+	return found;
+}
+
+static void AppendJK2SaberTag( idStr &declaration, const char *prefix, const idStr &joint,
+							   const ravenRigidTag_t &tag ) {
+	declaration +=
+		va( "\"%s_joint\" \"%s\"\n\"%s_origin\" \"%.9g %.9g %.9g\"\n"
+			"\"%s_axis\" \"%.9g %.9g %.9g %.9g %.9g %.9g %.9g %.9g %.9g\"\n",
+			prefix, joint.c_str( ), prefix, tag.origin[ 0 ], tag.origin[ 1 ], tag.origin[ 2 ], prefix,
+			tag.axis[ 0 ][ 0 ], tag.axis[ 0 ][ 1 ], tag.axis[ 0 ][ 2 ], tag.axis[ 1 ][ 0 ], tag.axis[ 1 ][ 1 ],
+			tag.axis[ 1 ][ 2 ], tag.axis[ 2 ][ 0 ], tag.axis[ 2 ][ 1 ], tag.axis[ 2 ][ 2 ] );
+}
+
+static void ExportJK2PlayerSaber( const char *base ) {
+	const idStr output		 = "def/jkx_player_saber.def";
+	const idStr soundsPath	 = "sound/jkx_player_saber.sndshd";
+	const idStr materialPath = "materials/q3convert/jkx_saber_blade.mtr";
+	const char *hilt		 = "models/weapons2/saber/saber_w.glm";
+	const char *mesh		 = "models/q3convert/jkx_saber_hilt.md5mesh";
+	const idStr paths[]		 = { output, soundsPath, materialPath, idStr( mesh ) };
+	for ( const idStr &path : paths ) {
+		if ( fileSystem->ReadFile( path, NULL ) >= 0 || fileSystem->ReadFile( path + ".pending", NULL ) >= 0 ) {
+			common->Warning( "q3Convert: player saber output already exists: %s", path.c_str( ) );
+			return;
+		}
+	}
+	if ( fileSystem->ReadFile( "def/jkx_saber_styles.def", NULL ) <= 0 ||
+		 fileSystem->ReadFile( "def/jkx_kyle_presentation.def", NULL ) <= 0 ) {
+		common->Warning( "q3Convert: player saber requires the Kyle presentation, directional and style bundles" );
+		return;
+	}
+	const idStr presentationOutputs[] = { "sound/q3convert/jkx_saber_swing.wav",
+										  "sound/q3convert/jkx_saber_block.wav",
+										  "sound/q3convert/jkx_saber_on.wav",
+										  "sound/q3convert/jkx_saber_off.wav",
+										  "sound/q3convert/jkx_saber_hum.wav",
+										  "textures/q3convert/jkx_saber_blue_core.jpg",
+										  "textures/q3convert/jkx_saber_blue_glow.jpg",
+										  "textures/q3convert/jkx_saber_green_core.jpg",
+										  "textures/q3convert/jkx_saber_green_glow.jpg",
+										  "textures/q3convert/jkx_saber_red_core.jpg",
+										  "textures/q3convert/jkx_saber_red_glow.jpg" };
+	for ( const idStr &path : presentationOutputs ) {
+		if ( !RefreshFileSlotAvailable( path ) ) {
+			common->Warning( "q3Convert: player saber presentation output already exists: %s", path.c_str( ) );
+			return;
+		}
+	}
+	assetSet_t assets;
+	if ( !OpenSources( base, assets ) ) {
+		return;
+	}
+	idStr			handJoint;
+	idStr			flashJoint;
+	ravenRigidTag_t hand;
+	ravenRigidTag_t flash;
+	if ( !ReadJK2SaberTag( assets, "models/players/kyle/model.glm", "*r_hand", handJoint, hand ) ||
+		 !ReadJK2SaberTag( assets, hilt, "*flash", flashJoint, flash, true ) ) {
+		common->Warning( "q3Convert: missing or invalid retail saber attachment tags" );
+		return;
+	}
+	idList<idStr> owned;
+	ExportSkeletal( base, hilt, "*default", "jkx_saber_hilt", NULL, NULL, "-", 0.0f, false, &owned );
+	bool			  success = owned.Num( ) > 0;
+	idStr			  sounds;
+	const char *const names[]	   = { "swing", "block", "on", "off", "hum" };
+	const char *const cues[]	   = { "saberhup1", "saberblock1", "saberon", "saberoff", "saberhum1" };
+	uint64_t		  outputBudget = 2u * 1024u * 1024u;
+	uint64_t		  workBudget   = bspSettings_t( ).maximumReferences;
+	for ( int i = 0; success && i < 5; ++i ) {
+		const idStr		 source = va( "sound/weapons/saber/%s.wav", cues[ i ] );
+		const idStr		 sample = va( "sound/q3convert/jkx_saber_%s.wav", names[ i ] );
+		assetReference_t reference;
+		success = ResolveIcarusSound( assets, source.c_str( ), reference ) &&
+				  ExportResolvedSound( assets, reference, sample, 512u * 1024u, &outputBudget, &workBudget );
+		if ( success ) {
+			owned.Append( sample );
+			sounds += va( "jkx_saber_%s\n{\n%s%s\n}\n", names[ i ], i == 4 ? "looping\n" : "", sample.c_str( ) );
+		}
+	}
+	if ( success ) {
+		success = PublishGeneratedFile( soundsPath, sounds.c_str( ), sounds.Length( ) );
+		if ( success ) {
+			owned.Append( soundsPath );
+		}
+	}
+	idStr			  bladeMaterials;
+	const char *const colors[] = { "blue", "green", "red" };
+	const char *const layers[] = { "core", "glow" };
+	for ( int color = 0; success && color < 3; ++color ) {
+		for ( int layer = 0; success && layer < 2; ++layer ) {
+			const idStr sourceName =
+				va( "gfx/effects/sabers/%s_%s.jpg", colors[ color ], layer == 0 ? "line" : "glow2" );
+			const idStr		 target = va( "textures/q3convert/jkx_saber_%s_%s.jpg", colors[ color ], layers[ layer ] );
+			assetReference_t reference;
+			idList<unsigned char> bytes;
+			success = assets.Find( sourceName, reference ) && assets.Read( reference, bytes, 512u * 1024u ) &&
+					  PublishGeneratedFile( target, bytes.Ptr( ), bytes.Num( ) );
+			if ( success ) {
+				owned.Append( target );
+				bladeMaterials += va( "jkx/saber/%s_%s\n{\ntranslucent\nnoShadows\ntwoSided\n"
+									  "{\nblend add\nclamp\nmap %s\ncolored\n}\n}\n",
+									  colors[ color ], layers[ layer ], target.c_str( ) );
+			}
+		}
+	}
+	if ( success ) {
+		success = PublishGeneratedFile( materialPath, bladeMaterials.c_str( ), bladeMaterials.Length( ) );
+		if ( success ) {
+			owned.Append( materialPath );
+		}
+	}
+	idStr definition =
+		"model jkx_saber_hilt_model\n{\nmesh models/q3convert/jkx_saber_hilt.md5mesh\n}\n"
+		"entityDef jkx_saber_view_style\n{\n\"viewoffset\" \"0 0 0\"\n}\n"
+		"entityDef weapon_jkx_saber\n{\n\"weaponclass\" \"rvWeaponJKXSaber\"\n"
+		"\"model_view\" \"jkx_saber_hilt_model\"\n\"model_world\" \"jkx_saber_hilt_model\"\n"
+		"\"def_viewStyle\" \"jkx_saber_view_style\"\n\"def_viewStyle1\" \"jkx_saber_view_style\"\n"
+		"\"ammoRequired\" \"0\"\n\"clipSize\" \"0\"\n\"zoomFov\" \"-1\"\n"
+		"\"saber_native_presentation\" \"1\"\n"
+		"\"saber_player_attack\" \"BOTH_A1_T__B_\"\n\"saber_player_directional\" \"1\"\n\"saber_player_styles\" \"1\"\n"
+		"\"def_damage\" \"jkx_damage_saber_1\"\n"
+		"\"snd_swing\" \"jkx_saber_swing\"\n\"snd_block\" \"jkx_saber_block\"\n"
+		"\"snd_on\" \"jkx_saber_on\"\n\"snd_off\" \"jkx_saber_off\"\n\"snd_hum\" \"jkx_saber_hum\"\n"
+		"\"inv_name\" \"#str_981127\"\n";
+	definition += va( "\"joint_attach\" \"%s\"\n", handJoint.c_str( ) );
+	AppendJK2SaberTag( definition, "saber_hand", handJoint, hand );
+	AppendJK2SaberTag( definition, "saber_flash", flashJoint, flash );
+	definition += "}\nentityDef jkx_player_kyle_saber\n{\n\"inherit\" \"jkx_player_kyle\"\n"
+				  "\"model\" \"jkx_kyle_saber_style_model\"\n\"def_weapon2\" \"weapon_jkx_saber\"\n}\n";
+	if ( success && PublishGeneratedFile( output, definition.c_str( ), definition.Length( ) ) ) {
+		common->Printf( "q3Convert: exported retail hilt and production JK2 player saber declaration\n" );
+		return;
+	}
+	for ( int i = owned.Num( ) - 1; i >= 0; --i ) {
+		fileSystem->RemoveFileChecked( owned[ i ] );
+	}
+	common->Warning( "q3Convert: player saber export failed; incomplete owned outputs removed" );
+}
+
+static void ExportJK2SaberStyles( const char *base ) {
+	const idStr descriptor = "def/jkx_saber_styles.def";
+	if ( fileSystem->ReadFile( "def/jkx_saber_directions.def", NULL ) <= 0 ) {
+		common->Warning( "q3Convert: export jk2-saber-directions before the medium and strong saber clips" );
+		return;
+	}
+	if ( fileSystem->ReadFile( descriptor, NULL ) >= 0 || fileSystem->ReadFile( descriptor + ".pending", NULL ) >= 0 ) {
+		common->Warning( "q3Convert: saber stance bundle already exists" );
+		return;
+	}
+	const char *const clips[]  = { "BOTH_A2_BL_TR", "BOTH_A2_BR_TL", "BOTH_A2_TL_BR", "BOTH_A2_TR_BL", "BOTH_A2_T__B_",
+								   "BOTH_A2__L__R", "BOTH_A2__R__L", "BOTH_A3_BL_TR", "BOTH_A3_BR_TL", "BOTH_A3_TL_BR",
+								   "BOTH_A3_TR_BL", "BOTH_A3_T__B_", "BOTH_A3__L__R", "BOTH_A3__R__L" };
+	const char *const mesh	   = "models/players/kyle/model.glm";
+	const char *const skeleton = "models/players/_humanoid/_humanoid.gla";
+	idStr			  definition = "model jkx_kyle_saber_style_model\n{\ninherit jkx_kyle_saber_directional_model\n";
+	idList<idStr>	  owned;
+	bool			  success = true;
+	for ( const char *clip : clips ) {
+		idStr stem = idStr( "jkx_saber_" ) + clip;
+		stem.ToLower( );
+		const int before = owned.Num( );
+		ExportSkeletal( base, mesh, skeleton, stem, NULL, clip, NULL, 0.0f, false, &owned );
+		if ( owned.Num( ) != before + 1 ) {
+			success = false;
+			break;
+		}
+		definition += va( "anim %s models/q3convert/%s.md5anim\n", clip, stem.c_str( ) );
+	}
+	definition += "}\n"
+				  "entityDef jkx_damage_saber_1\n{\n"
+				  "\"damage\" \"40\"\n\"noArmor\" \"1\"\n\"push\" \"0\"\n\"noDifficultyScale\" \"1\"\n}\n"
+				  "entityDef jkx_damage_saber_2\n{\n\"inherit\" \"jkx_damage_saber_1\"\n\"damage\" \"60\"\n}\n"
+				  "entityDef jkx_damage_saber_3\n{\n\"inherit\" \"jkx_damage_saber_1\"\n\"damage\" \"100\"\n}\n";
+	if ( success && PublishGeneratedFile( descriptor, definition.c_str( ), definition.Length( ) ) ) {
+		common->Printf( "q3Convert: exported fourteen authored JK2 medium and strong directional saber clips\n" );
+		return;
+	}
+	for ( int i = owned.Num( ) - 1; i >= 0; --i ) {
+		fileSystem->RemoveFileChecked( owned[ i ] );
+	}
+	common->Warning( "q3Convert: saber stance export failed; incomplete owned outputs removed" );
+}
+
+static void ExportJK2KylePresentation( const char *base ) {
+	const char *const output	 = "def/jkx_kyle_presentation.def";
+	const char *const mesh		 = "models/players/kyle/model.glm";
+	const char *const skeleton	 = "models/players/_humanoid/_humanoid.gla";
+	const char *const nativeMesh = "models/q3convert/jkx_cinematic2_kyle.md5mesh";
+	const char *const walk		 = "models/q3convert/jkx_cinematic2_kyle_both_walk1.md5anim";
+	if ( fileSystem->ReadFile( output, NULL ) >= 0 ||
+		 fileSystem->ReadFile( idStr( output ) + ".pending", NULL ) >= 0 ) {
+		common->Warning( "q3Convert: Kyle presentation output already exists" );
+		return;
+	}
+	if ( fileSystem->ReadFile( nativeMesh, NULL ) <= 0 || fileSystem->ReadFile( walk, NULL ) <= 0 ) {
+		common->Warning( "q3Convert: export jk2-cinematic2-actors before jk2-kyle-presentation" );
+		return;
+	}
+	skeletalAttachment_t hand = { "*r_hand", idStr( ), vec3_origin, ang_zero };
+	ExportSkeletal( base, mesh, skeleton, NULL, NULL, NULL, NULL, 0.0f, false, NULL, &hand );
+	if ( hand.joint.Icmp( "rhang_tag_bone" ) != 0 ) {
+		common->Warning( "q3Convert: Kyle's retail right-hand weapon tag is missing" );
+		return;
+	}
+	const char *const clips[] = {
+		"BOTH_STAND1",		 "BOTH_RUN1",		   "BOTH_WALKBACK1",	   "BOTH_RUNBACK1",
+		"BOTH_STRAFE_LEFT1", "BOTH_STRAFE_RIGHT1", "BOTH_RUNSTRAFE_LEFT1", "BOTH_RUNSTRAFE_RIGHT1",
+		"BOTH_CROUCH1IDLE",	 "BOTH_CROUCH1WALK",   "BOTH_CROUCH1WALKBACK", "BOTH_INAIR1",
+		"BOTH_INAIRBACK1",	 "TORSO_WEAPONREADY2", "TORSO_WEAPONREADY3",   "BOTH_ATTACK2",
+		"BOTH_ATTACK3",		 "BOTH_DEATH1" };
+	idStr		  definition = va( "model jkx_kyle_gameplay_model\n{\nmesh %s\n"
+								   "channel torso ( *lower_lumbar )\nchannel legs ( *jkx_origin -*lower_lumbar )\n"
+								   "anim idle models/q3convert/jkx_kyle_both_stand1.md5anim\nanim BOTH_WALK1 %s\n",
+								   nativeMesh, walk );
+	idList<idStr> owned;
+	bool		  success = true;
+	for ( const char *clip : clips ) {
+		idStr stem = idStr( "jkx_kyle_" ) + clip;
+		stem.ToLower( );
+		const int previous = owned.Num( );
+		ExportSkeletal( base, mesh, skeleton, stem, NULL, clip, NULL, 0.0f, false, &owned );
+		if ( owned.Num( ) == previous ) {
+			success = false;
+			break;
+		}
+		definition += va( "anim %s models/q3convert/%s.md5anim\n", clip, stem.c_str( ) );
+	}
+	char handBinding[ 512 ];
+	idStr::snPrintf( handBinding, sizeof( handBinding ),
+					 "}\nentityDef jkx_kyle_presentation\n{\n\"model\" \"jkx_kyle_gameplay_model\"\n"
+					 "\"jkx_weapon_joint\" \"%s\"\n\"jkx_weapon_offset\" \"%.9g %.9g %.9g\"\n"
+					 "\"jkx_weapon_angles\" \"%.9g %.9g %.9g\"\n}\n",
+					 hand.joint.c_str( ), double( hand.offset.x ), double( hand.offset.y ), double( hand.offset.z ),
+					 double( hand.angles.pitch ), double( hand.angles.yaw ), double( hand.angles.roll ) );
+	definition += handBinding;
+	definition +=
+		"entityDef jkx_player_kyle\n{\n\"inherit_presentation\" \"jkx_kyle_presentation\"\n"
+		"\"inherit\" \"jkx_player_bryar_e11\"\n\"jkx_player_body\" \"1\"\n"
+		"\"def_head\" \"\"\n\"override_head\" \"\"\n\"skin\" \"\"\n\"spawn_skin\" \"\"\n"
+		"\"ragdoll\" \"\"\n\"ik_numLegs\" \"0\"\n\"offsetModel\" \"0 0 24\"\n"
+		"\"joint_hips\" \"pelvis\"\n\"joint_chest\" \"thoracic\"\n\"joint_head\" \"cranium\"\n"
+		"\"joint_chestOffset\" \"thoracic\"\n\"joint_look_neck\" \"cervical\"\n\"joint_look_head\" \"cranium\"\n"
+		"\"joint_leftEye\" \"leye\"\n\"joint_rightEye\" \"reye\"\n\"sound_bone\" \"cranium\"\n}\n";
+	if ( success && PublishGeneratedFile( output, definition.c_str( ), definition.Length( ) ) ) {
+		common->Printf( "q3Convert: exported Kyle gameplay animation channels and retail right-hand tag\n" );
+		return;
+	}
+	for ( int index = 0; index < owned.Num( ); ++index ) {
+		fileSystem->RemoveFileChecked( owned[ index ] );
+	}
+	common->Warning( "q3Convert: Kyle presentation export failed; incomplete owned outputs removed" );
+}
+
+static void ExportJK2PlayerE11( const char *base ) {
+	static const char *const inputs[]  = { "sound/weapons/blaster/fire.mp3", "sound/weapons/blaster/alt_fire.mp3",
+										   "sound/weapons/blaster/select.mp3", "sound/weapons/w_pkup.wav" };
+	static const char *const outputs[] = { "sound/q3convert/jkx_e11_player_fire.wav",
+										   "sound/q3convert/jkx_e11_player_alt_fire.wav",
+										   "sound/q3convert/jkx_e11_player_select.wav",
+										   "sound/q3convert/jkx_e11_player_pickup.wav",
+										   "sound/jkx_e11_player.sndshd",
+										   "def/jkx_e11_player.def",
+										   "models/q3convert/jkx_e11_pickup.lwo" };
+	if ( fileSystem->ReadFile( "def/jkx_e11_view.def", NULL ) <= 0 ||
+		 fileSystem->ReadFile( "models/q3convert/jkx_e11_world.md5mesh", NULL ) <= 0 ||
+		 fileSystem->ReadFile( "def/jkx_e11_effects.def", NULL ) <= 0 ) {
+		common->Warning(
+			"q3Convert: export jk2-e11-view, jk2-e11-effects and jk2-shuttle-guards before jk2-player-e11" );
+		return;
+	}
+	for ( const char *output : outputs ) {
+		if ( fileSystem->ReadFile( output, NULL ) >= 0 ||
+			 fileSystem->ReadFile( idStr( output ) + ".pending", NULL ) >= 0 ) {
+			common->Warning( "q3Convert: player E-11 asset already exists: %s", output );
+			return;
+		}
+	}
+	assetSet_t assets;
+	if ( !OpenSources( base, assets, bspSettings_t( ) ) ) {
+		common->Warning( "q3Convert: cannot open retail E-11 sounds" );
+		return;
+	}
+	uint64_t outputBudget = 1024u * 1024u;
+	uint64_t workBudget	  = bspSettings_t( ).maximumReferences;
+	int		 written	  = 0;
+	for ( const char *input : inputs ) {
+		assetReference_t reference;
+		if ( !ResolveIcarusSound( assets, input, reference ) ||
+			 !ExportResolvedSound( assets, reference, outputs[ written ], 256u * 1024u, &outputBudget, &workBudget ) ) {
+			break;
+		}
+		++written;
+	}
+	static const char sound[] = "jkx_e11_player_fire\n{\nsound/q3convert/jkx_e11_player_fire.wav\n}\n"
+								"jkx_e11_player_alt_fire\n{\nsound/q3convert/jkx_e11_player_alt_fire.wav\n}\n"
+								"jkx_e11_player_select\n{\nsound/q3convert/jkx_e11_player_select.wav\n}\n"
+								"jkx_e11_player_pickup\n{\nsound/q3convert/jkx_e11_player_pickup.wav\n}\n";
+	static const char definition[] =
+		"entityDef jkx_player_bryar_e11\n{\n\"inherit\" \"jkx_player_bryar\"\n"
+		"\"def_weapon1\" \"weapon_jkx_e11\"\n}\n"
+		"entityDef jkx_item_e11\n{\n\"jkx_weapon_physics\" \"1\"\n\"spawnclass\" \"idMoveableItem\"\n"
+		"\"model\" \"models/q3convert/jkx_e11_pickup.lwo\"\n"
+		"\"inv_weapon\" \"weapon_jkx_e11\"\n\"inv_ammo_blaster\" \"15\"\n"
+		"\"inv_name\" \"#str_107400\"\n\"snd_acquire\" \"jkx_e11_player_pickup\"\n"
+		"\"triggerbounds\" \"32 32 24\"\n\"mins\" \"-7 -2 -4\"\n\"maxs\" \"16 3 8\"\n"
+		"\"spin\" \"0\"\n\"respawn\" \"0\"\n\"no_respawn\" \"1\"\n}\n"
+		"entityDef jkx_e11_view_style\n{\n\"viewoffset\" \"-1 0 1\"\n}\n"
+		"entityDef weapon_jkx_e11\n{\n\"inherit\" \"weapon_blaster\"\n"
+		"\"weaponclass\" \"rvWeaponJKXE11\"\n\"model_view\" \"jkx_e11_view_model\"\n"
+		"\"model_world\" \"jkx_e11_world_model\"\n\"joint_attach\" \"PST_ATTACHER\"\n"
+		"\"joint_view_barrel\" \"tag_flash\"\n\"joint_view_flash\" \"tag_flash\"\n"
+		"\"def_viewStyle\" \"jkx_e11_view_style\"\n\"def_viewStyle1\" \"jkx_e11_view_style\"\n"
+		"\"launchFromBarrel\" \"1\"\n\"flashViewOffset\" \"0 0 0\"\n\"flashColor\" \"0.75 0.1 0.1\"\n"
+		"\"flashRadius\" \"75\"\n\"flashTime\" \"0.03\"\n"
+		"\"zoomFov\" \"-1\"\n\"clipSize\" \"0\"\n\"ammoType\" \"ammo_blaster\"\n\"ammoRequired\" \"1\"\n"
+		"\"fireRate\" \"0.35\"\n\"altFireRate\" \"0.15\"\n\"spread\" \"0.5\"\n\"altSpread\" \"1.5\"\n"
+		"\"def_hitscan\" \"\"\n\"def_projectile\" \"jkx_e11_player_projectile\"\n"
+		"\"def_altprojectile\" \"jkx_e11_player_projectile\"\n"
+		"\"snd_fire\" \"jkx_e11_player_fire\"\n\"snd_alt_fire\" \"jkx_e11_player_alt_fire\"\n"
+		"\"snd_raise\" \"jkx_e11_player_select\"\n"
+		"\"fx_muzzleflash\" \"effects/q3convert/jkx_e11_flash.fx\"\n"
+		"\"fx_altmuzzleflash\" \"effects/q3convert/jkx_e11_flash.fx\"\n"
+		"\"fx_muzzleflash_world\" \"\"\n\"fx_altmuzzleflash_world\" \"\"\n}\n"
+		"entityDef jkx_e11_player_projectile\n{\n\"jkx_corpse_impacts\" \"1\"\n\"inherit\" "
+		"\"jkx_e11_bolt_projectile\"\n"
+		"\"def_damage\" \"jkx_damage_e11_player\"\n\"def_splash_damage\" \"\"\n"
+		"\"velocity\" \"2300 0 0\"\n\"fuse\" \"10\"\n\"snd_fly\" \"\"\n}\n"
+		"entityDef jkx_damage_e11_player\n{\n\"jkx_impact_push\" \"300\"\n\"inherit\" \"damage_blaster\"\n"
+		"\"damage\" \"20\"\n\"scaleEntityDamage\" \"1\"\n}\n";
+	if ( written == 4 && PublishGeneratedFile( outputs[ written ], sound, sizeof( sound ) - 1 ) ) {
+		++written;
+	}
+	if ( written == 5 && PublishGeneratedFile( outputs[ written ], definition, sizeof( definition ) - 1 ) ) {
+		++written;
+		ExportSkeletal( base, "models/weapons2/blaster_r/blaster_w.glm", "*default", "jkx_e11_pickup", NULL, NULL, "-",
+						0.0f, false, NULL, NULL, NULL, NULL, 1, true );
+	}
+	if ( written == 6 && fileSystem->ReadFile( outputs[ written ], NULL ) > 0 ) {
+		common->Printf( "q3Convert: exported native player E-11 definition and four retail cues\n" );
+		return;
+	}
+	while ( written > 0 ) {
+		--written;
+		if ( !fileSystem->RemoveFileChecked( outputs[ written ] ) ) {
+			common->Warning( "q3Convert: cannot remove failed E-11 player output '%s'", outputs[ written ] );
+		}
+	}
+	common->Warning( "q3Convert: player E-11 export failed" );
+}
+
+static void ExportJK2PlayerBaton( const char *base ) {
+	static const char *const cues[]	   = { "fire", "hit" };
+	static const char *const sources[] = { "sound/weapons/baton/fire.mp3", "sound/weapons/baton/flesh_impact.wav" };
+	const char				*definitionPath = "def/jkx_player_baton.def";
+	const char				*soundPath		= "sound/jkx_player_baton.sndshd";
+	const char				*weapon			= "models/weapons2/stun_baton/baton_w.glm";
+	if ( fileSystem->ReadFile( definitionPath, NULL ) >= 0 || fileSystem->ReadFile( soundPath, NULL ) >= 0 ||
+		 fileSystem->ReadFile( "models/q3convert/jkx_baton_world.md5mesh", NULL ) >= 0 ||
+		 fileSystem->ReadFile( "models/q3convert/jkx_baton_pickup.lwo", NULL ) >= 0 ) {
+		common->Warning( "q3Convert: player baton bundle already exists" );
+		return;
+	}
+	idList<idStr> owned;
+	bool		  success = ExportJK2TaggedWeaponView( base, JK2_VIEW_BATON, &owned );
+	if ( success ) {
+		const int before = owned.Num( );
+		ExportSkeletal( base, weapon, "*default", "jkx_baton_world", NULL, NULL, "-", 0.0f, false, &owned );
+		success = owned.Num( ) > before;
+	}
+	if ( success ) {
+		const int before = owned.Num( );
+		ExportSkeletal( base, weapon, "*default", "jkx_baton_pickup", NULL, NULL, "-", 0.0f, false, &owned, NULL, NULL,
+						NULL, 1, true );
+		success = owned.Num( ) > before;
+	}
+	assetSet_t assets;
+	success = success && OpenSources( base, assets );
+	idStr	 sounds;
+	uint64_t outputBudget = 1024u * 1024u;
+	uint64_t workBudget	  = bspSettings_t( ).maximumReferences;
+	for ( int i = 0; success && i < 2; ++i ) {
+		const idStr		 cue	= idStr( "jkx_baton_" ) + cues[ i ];
+		const idStr		 output = "sound/q3convert/" + cue + ".wav";
+		assetReference_t reference;
+		success = fileSystem->ReadFile( output, NULL ) < 0 && ResolveIcarusSound( assets, sources[ i ], reference ) &&
+				  ExportResolvedSound( assets, reference, output, 256u * 1024u, &outputBudget, &workBudget );
+		if ( success ) {
+			owned.Append( output );
+			sounds += va( "%s\n{\n%s\n}\n", cue.c_str( ), output.c_str( ) );
+		}
+	}
+	if ( success ) {
+		success = PublishGeneratedFile( soundPath, sounds.c_str( ), sounds.Length( ) );
+		if ( success ) {
+			owned.Append( soundPath );
+		}
+	}
+	const char definition[] =
+		"model jkx_baton_world_model\n{\nmesh models/q3convert/jkx_baton_world.md5mesh\n}\n"
+		"entityDef jkx_baton_view_style\n{\n\"viewoffset\" \"0 0 0\"\n}\n"
+		"entityDef weapon_jkx_baton\n{\n\"inherit\" \"weapon_blaster\"\n\"weaponclass\" \"rvWeaponJKXBaton\"\n"
+		"\"model_view\" \"jkx_baton_view_model\"\n\"model_world\" \"jkx_baton_world_model\"\n"
+		"\"joint_attach\" \"PST_ATTACHER\"\n\"def_viewStyle\" \"jkx_baton_view_style\"\n"
+		"\"def_viewStyle1\" \"jkx_baton_view_style\"\n\"clipSize\" \"0\"\n\"ammoType\" \"\"\n"
+		"\"ammoRequired\" \"0\"\n\"zoomFov\" \"-1\"\n\"fireRate\" \"0.4\"\n\"altFireRate\" \"0.4\"\n"
+		"\"def_projectile\" \"\"\n\"def_altprojectile\" \"\"\n\"def_hitscan\" \"\"\n"
+		"\"snd_fire\" \"jkx_baton_fire\"\n\"snd_hit\" \"jkx_baton_hit\"\n}\n"
+		"entityDef jkx_damage_baton\n{\n\"damage\" \"20\"\n\"noDifficultyScale\" \"1\"\n"
+		"\"noDynamicProtection\" \"1\"\n}\n"
+		"entityDef jkx_item_baton\n{\n\"spawnclass\" \"idItem\"\n"
+		"\"model\" \"models/q3convert/jkx_baton_pickup.lwo\"\n\"inv_weapon\" \"weapon_jkx_baton\"\n"
+		"\"inv_name\" \"#str_981117\"\n\"mins\" \"-8 -8 0\"\n\"maxs\" \"8 8 12\"\n"
+		"\"spin\" \"0\"\n\"no_respawn\" \"1\"\n}\n"
+		"entityDef jkx_player_kyle_baton\n{\n\"inherit\" \"jkx_player_kyle\"\n"
+		"\"def_weapon12\" \"weapon_jkx_baton\"\n}\n";
+	if ( success && PublishGeneratedFile( definitionPath, definition, sizeof( definition ) - 1 ) ) {
+		common->Printf( "q3Convert: exported optional JK2 player stun baton bundle\n" );
+		return;
+	}
+	for ( int i = owned.Num( ) - 1; i >= 0; --i ) {
+		fileSystem->RemoveFileChecked( owned[ i ] );
+	}
+	common->Warning( "q3Convert: player stun baton export failed" );
+}
+
+static void ExportJK2PlayerBowcaster( const char *base ) {
+	if ( fileSystem->ReadFile( "def/jkx_player_thermal.def", NULL ) <= 0 ) {
+		common->Warning( "q3Convert: export jk2-player-thermal before the Bowcaster bundle" );
+		return;
+	}
+	const idStr definitionPath = "def/jkx_player_bowcaster.def";
+	const idStr soundPath	   = "sound/jkx_player_bowcaster.sndshd";
+	const idStr materialPath   = "materials/q3convert/jkx_bowcaster.mtr";
+	const idStr effectPath	   = "effects/q3convert/jkx_bowcaster_impact.fx";
+	const idStr worldPath	   = "models/q3convert/jkx_bowcaster_world.md5mesh";
+	const idStr outputs[]	   = { definitionPath,
+								   soundPath,
+								   materialPath,
+								   effectPath,
+								   worldPath,
+								   "textures/q3convert/jkx_bowcaster_line.jpg",
+								   "textures/q3convert/jkx_bowcaster_flare.jpg",
+								   "textures/q3convert/jkx_bowcaster_icon.tga" };
+	for ( const idStr &path : outputs ) {
+		if ( fileSystem->ReadFile( path, NULL ) >= 0 || fileSystem->ReadFile( path + ".pending", NULL ) >= 0 ) {
+			common->Warning( "q3Convert: player Bowcaster bundle already exists: %s", path.c_str( ) );
+			return;
+		}
+	}
+	assetSet_t assets;
+	if ( !OpenSources( base, assets ) ) {
+		return;
+	}
+	idList<idStr> owned;
+	bool		  success = ExportJK2TaggedWeaponView( base, JK2_VIEW_BOWCASTER, &owned );
+	if ( success ) {
+		const int before = owned.Num( );
+		ExportSkeletal( base, "models/weapons2/bowcaster/bowcaster_w.glm", "*default", "jkx_bowcaster_world", NULL,
+						NULL, "-", 0.0f, false, &owned );
+		success = owned.Num( ) > before;
+	}
+	const char *const imageSources[] = { "gfx/effects/sabers/green_line.jpg", "gfx/effects/whiteflare.jpg",
+										 "gfx/hud/w_icon_bowcaster.tga" };
+	const char *const imageOutputs[] = { "textures/q3convert/jkx_bowcaster_line.jpg",
+										 "textures/q3convert/jkx_bowcaster_flare.jpg",
+										 "textures/q3convert/jkx_bowcaster_icon.tga" };
+	for ( int i = 0; success && i < 3; ++i ) {
+		assetReference_t	  source;
+		idList<unsigned char> bytes;
+		success = assets.Find( imageSources[ i ], source ) && assets.Read( source, bytes, 512u * 1024u ) &&
+				  PublishGeneratedFile( imageOutputs[ i ], bytes.Ptr( ), bytes.Num( ) );
+		if ( success ) {
+			owned.Append( imageOutputs[ i ] );
+		}
+	}
+	const char *const cueNames[]   = { "fire", "alt_fire", "charge", "ricochet", "hit_wall", "select" };
+	const char *const cueSources[] = { "fire.mp3",	   "alt_fire.mp3", "altcharge.mp3",
+									   "bc_ricco.mp3", "hit_wall.mp3", "select.mp3" };
+	idStr			  sounds;
+	uint64_t		  outputBudget = 4u * 1024u * 1024u;
+	uint64_t		  workBudget   = bspSettings_t( ).maximumReferences;
+	for ( int i = 0; success && i < 6; ++i ) {
+		assetReference_t source;
+		const idStr		 retail = idStr( "sound/weapons/bowcaster/" ) + cueSources[ i ];
+		const idStr		 sample = va( "sound/q3convert/jkx_bowcaster_%s.wav", cueNames[ i ] );
+		success = ResolveIcarusSound( assets, retail.c_str( ), source ) &&
+				  ExportResolvedSound( assets, source, sample, 512u * 1024u, &outputBudget, &workBudget );
+		if ( success ) {
+			owned.Append( sample );
+			sounds += va( "jkx_bowcaster_%s\n{\n%s\n}\n", cueNames[ i ], sample.c_str( ) );
+		}
+	}
+	const char		  materials[] = "jkx/bowcaster/line\n"
+									"{\n"
+									"translucent\n"
+									"noShadows\n"
+									"twoSided\n"
+									"{\n"
+									"blend add\n"
+									"map textures/q3convert/jkx_bowcaster_line.jpg\n"
+									"colored\n"
+									"}\n"
+									"}\n"
+									"jkx/bowcaster/flare\n"
+									"{\n"
+									"translucent\n"
+									"noShadows\n"
+									"twoSided\n"
+									"{\n"
+									"blend add\n"
+									"map textures/q3convert/jkx_bowcaster_flare.jpg\n"
+									"clamp\n"
+									"colored\n"
+									"}\n"
+									"}\n"
+									"";
+	const char		  effect[]	  = "effect effects/q3convert/jkx_bowcaster_impact\n"
+									"{\n"
+									"size 64\n"
+									"spawner \"impact\"\n"
+									"{\n"
+									"count 1,1\n"
+									"sprite\n"
+									"{\n"
+									"duration 0.2,0.2\n"
+									"blend add\n"
+									"material \"jkx/bowcaster/flare\"\n"
+									"start { size { point 14,14 } fade { point 1 } tint { point 0.2,0.8,0.1 } }\n"
+									"end { size { point 28,28 } fade { point 0 } }\n"
+									"}\n"
+									"}\n"
+									"}\n"
+									"";
+	const idStr		  textPaths[] = { soundPath, materialPath, effectPath };
+	const char *const texts[]	  = { sounds.c_str( ), materials, effect };
+	for ( int i = 0; success && i < 3; ++i ) {
+		success = PublishGeneratedFile( textPaths[ i ], texts[ i ], strlen( texts[ i ] ) );
+		if ( success ) {
+			owned.Append( textPaths[ i ] );
+		}
+	}
+	// Reproduce the historical feature/jkx native green axial bolt profile.
+	// Charge/cost/spread and the five 0.65-damped ricochets match 1b7f5a605.
+	const char definitions[] = "model jkx_bowcaster_world_model\n"
+							   "{\n"
+							   "mesh models/q3convert/jkx_bowcaster_world.md5mesh\n"
+							   "}\n"
+							   "entityDef jkx_bowcaster_view_style\n"
+							   "{\n"
+							   "\"viewoffset\" \"0 0 0\"\n"
+							   "}\n"
+							   "entityDef jkx_player_kyle_bowcaster\n"
+							   "{\n"
+							   "\"inherit\" \"jkx_player_kyle_thermal\"\n"
+							   "\"def_weapon4\" \"weapon_jkx_bowcaster\"\n"
+							   "}\n"
+							   "entityDef weapon_jkx_bowcaster\n"
+							   "{\n"
+							   "\"inherit\" \"weapon_blaster\"\n"
+							   "\"weaponclass\" \"rvWeaponJKXBowcaster\"\n"
+							   "\"model_view\" \"jkx_bowcaster_view_model\"\n"
+							   "\"model_view_strogg\" \"jkx_bowcaster_view_model\"\n"
+							   "\"model_world\" \"jkx_bowcaster_world_model\"\n"
+							   "\"joint_attach\" \"PST_ATTACHER\"\n"
+							   "\"joint_view_barrel\" \"tag_flash\"\n"
+							   "\"joint_view_flash\" \"tag_flash\"\n"
+							   "\"launchFromBarrel\" \"1\"\n"
+							   "\"def_viewStyle\" \"jkx_bowcaster_view_style\"\n"
+							   "\"def_viewStyle1\" \"jkx_bowcaster_view_style\"\n"
+							   "\"clipSize\" \"0\"\n"
+							   "\"ammoType\" \"\"\n"
+							   "\"ammoRequired\" \"0\"\n"
+							   "\"jkx_power_cell_ammo\" \"1\"\n"
+							   "\"zoomFov\" \"-1\"\n"
+							   "\"fireRate\" \"0.75\"\n"
+							   "\"altFireRate\" \"0.4\"\n"
+							   "\"def_projectile\" \"jkx_bowcaster_projectile\"\n"
+							   "\"def_altprojectile\" \"jkx_bowcaster_alt_projectile\"\n"
+							   "\"def_hitscan\" \"\"\n"
+							   "\"def_althitscan\" \"\"\n"
+							   "\"snd_fire\" \"jkx_bowcaster_fire\"\n"
+							   "\"snd_alt_fire\" \"jkx_bowcaster_alt_fire\"\n"
+							   "\"snd_charge\" \"jkx_bowcaster_charge\"\n"
+							   "\"snd_raise\" \"jkx_bowcaster_select\"\n"
+							   "\"inv_icon\" \"textures/q3convert/jkx_bowcaster_icon\"\n"
+							   "\"inv_name\" \"#str_981123\"\n"
+							   "\"flashColor\" \"0.1 0.8 0.1 1\"\n"
+							   "\"flashRadius\" \"100\"\n"
+							   "\"flashTime\" \"0.035\"\n"
+							   "\"jkx_primary_flash_color\" \"0.1 0.8 0.1\"\n"
+							   "\"jkx_alt_flash_color\" \"0.1 0.8 0.1\"\n"
+							   "\"fx_muzzleflash\" \"\"\n"
+							   "\"fx_altmuzzleflash\" \"\"\n"
+							   "\"fx_muzzleflash_world\" \"\"\n"
+							   "\"fx_altmuzzleflash_world\" \"\"\n"
+							   "}\n"
+							   "entityDef jkx_bowcaster_damage\n"
+							   "{\n\"jkx_impact_push\" \"300\"\n\"jkx_blast_push\" \"1800\"\n"
+							   "\"damage\" \"45\"\n"
+							   "\"noDifficultyScale\" \"1\"\n"
+							   "}\n"
+							   "entityDef jkx_bowcaster_projectile\n"
+							   "{\n\"jkx_corpse_impacts\" \"1\"\n"
+							   "\"inherit\" \"projectile_blaster\"\n"
+							   "\"spawnclass\" \"idJKXBoltProjectile\"\n"
+							   "\"def_jkx_bolt\" \"jkx_bowcaster_bolt\"\n"
+							   "\"def_damage\" \"jkx_bowcaster_damage\"\n"
+							   "\"def_splash_damage\" \"\"\n"
+							   "\"velocity\" \"1300 0 0\"\n"
+							   "\"gravity\" \"0\"\n"
+							   "\"fuse\" \"10\"\n"
+							   "\"detonate_on_fuse\" \"1\"\n"
+							   "\"detonate_on_world\" \"1\"\n"
+							   "\"detonate_on_actor\" \"1\"\n"
+							   "\"bounce\" \"0\"\n"
+							   "\"bounce_count\" \"0\"\n"
+							   "\"model\" \"\"\n"
+							   "\"model_tracer\" \"\"\n"
+							   "\"fx_fly\" \"\"\n"
+							   "\"snd_fly\" \"\"\n"
+							   "\"snd_tracer\" \"\"\n"
+							   "\"fx_impact\" \"effects/q3convert/jkx_bowcaster_impact.fx\"\n"
+							   "\"snd_explode\" \"jkx_bowcaster_hit_wall\"\n"
+							   "\"mins\" \"-2 -2 -2\"\n"
+							   "\"maxs\" \"2 2 2\"\n"
+							   "\"mtr_light_shader\" \"lights/defaultPointLight\"\n"
+							   "\"light_radius\" \"48\"\n"
+							   "\"light_color\" \"0.1 0.8 0.1\"\n"
+							   "}\n"
+							   "entityDef jkx_bowcaster_alt_projectile\n"
+							   "{\n"
+							   "\"inherit\" \"jkx_bowcaster_projectile\"\n"
+							   "\"jkx_bowcaster_alt\" \"1\"\n"
+							   "\"bounce\" \"0.65\"\n"
+							   "\"bounce_count\" \"5\"\n"
+							   "\"detonate_on_world\" \"0\"\n"
+							   "\"detonate_on_fuse\" \"0\"\n"
+							   "\"snd_ricochet\" \"jkx_bowcaster_ricochet\"\n"
+							   "}\n"
+							   "entityDef jkx_bowcaster_bolt\n"
+							   "{\n"
+							   "\"layers\" \"1\"\n"
+							   "\"layer0_extent\" \"8 -24 3\"\n"
+							   "\"layer0_color\" \"1 1 1 1\"\n"
+							   "\"layer0_material\" \"jkx/bowcaster/line\"\n"
+							   "}\n"
+							   "";
+	if ( success && PublishGeneratedFile( definitionPath, definitions, sizeof( definitions ) - 1 ) ) {
+		common->Printf( "q3Convert: exported optional JK2 player Bowcaster bundle\n" );
+		return;
+	}
+	for ( int i = owned.Num( ) - 1; i >= 0; --i ) {
+		fileSystem->RemoveFileChecked( owned[ i ] );
+	}
+	common->Warning( "q3Convert: player Bowcaster export failed; incomplete owned outputs removed" );
+}
+
+static void ExportJK2PlayerRepeater( const char *base ) {
+	const idStr defPath		  = "def/jkx_player_repeater.def";
+	const idStr soundPath	  = "sound/jkx_player_repeater.sndshd";
+	const idStr materialPath  = "materials/q3convert/jkx_repeater.mtr";
+	const idStr worldPath	  = "models/q3convert/jkx_repeater_world.md5mesh";
+	const idStr outputPaths[] = { defPath, soundPath, materialPath, worldPath };
+	for ( const idStr &path : outputPaths ) {
+		if ( fileSystem->ReadFile( path, NULL ) >= 0 || fileSystem->ReadFile( path + ".pending", NULL ) >= 0 ) {
+			common->Warning( "q3Convert: player repeater bundle already exists: %s", path.c_str( ) );
+			return;
+		}
+	}
+	assetSet_t assets;
+	if ( !OpenSources( base, assets ) ) {
+		return;
+	}
+	idList<idStr> owned;
+	bool		  success = ExportJK2TaggedWeaponView( base, JK2_VIEW_REPEATER, &owned );
+	if ( success ) {
+		const int before = owned.Num( );
+		ExportSkeletal( base, "models/weapons2/heavy_repeater/heavy_repeater_w.glm", "*default", "jkx_repeater_world",
+						NULL, NULL, "-", 0.0f, false, &owned );
+		success = owned.Num( ) > before;
+	}
+
+	const char *const imageSources[] = { "gfx/misc/spark.jpg", "gfx/effects/flare1.jpg", "gfx/effects/whiteflare.jpg",
+										 "gfx/effects/shock_ball.jpg", "gfx/hud/w_icon_repeater.tga" };
+	const char *const imageOutputs[] = {
+		"textures/q3convert/jkx_repeater_spark.jpg", "textures/q3convert/jkx_repeater_flare.jpg",
+		"textures/q3convert/jkx_repeater_whiteflare.jpg", "textures/q3convert/jkx_repeater_shock.jpg",
+		"textures/q3convert/jkx_repeater_icon.tga" };
+	for ( int i = 0; success && i < 5; ++i ) {
+		assetReference_t	  source;
+		idList<unsigned char> bytes;
+		success = assets.Find( imageSources[ i ], source ) && assets.Read( source, bytes, 512u * 1024u ) &&
+				  PublishGeneratedFile( imageOutputs[ i ], bytes.Ptr( ), bytes.Num( ) );
+		if ( success ) {
+			owned.Append( imageOutputs[ i ] );
+		}
+	}
+	const char *const cueNames[]   = { "fire", "alt_fire", "hit_wall", "alt_explode", "select" };
+	const char *const cueSources[] = { "fire.wav", "alt_fire.mp3", "hit_wall.mp3", "alt_explode.mp3", "select.mp3" };
+	idStr			  sounds;
+	uint64_t		  outputBudget = 4u * 1024u * 1024u;
+	uint64_t		  workBudget   = bspSettings_t( ).maximumReferences;
+	for ( int i = 0; success && i < 5; ++i ) {
+		const idStr		 sourceName = "sound/weapons/repeater/" + idStr( cueSources[ i ] );
+		const idStr		 sample		= va( "sound/q3convert/jkx_repeater_%s.wav", cueNames[ i ] );
+		assetReference_t source;
+		success = ResolveIcarusSound( assets, sourceName, source ) &&
+				  ExportResolvedSound( assets, source, sample, 512u * 1024u, &outputBudget, &workBudget );
+		if ( success ) {
+			owned.Append( sample );
+			sounds += va( "jkx_repeater_%s\n{\n%s\n}\n", cueNames[ i ], sample.c_str( ) );
+		}
+	}
+	if ( success ) {
+		success = PublishGeneratedFile( soundPath, sounds.c_str( ), sounds.Length( ) );
+		if ( success ) {
+			owned.Append( soundPath );
+		}
+	}
+
+	const char *const layerNames[] = { "spark", "flare", "whiteflare", "shock" };
+	idStr			  materials;
+	for ( const char *layer : layerNames ) {
+		materials += va( "jkx/repeater/%s\n{\ntranslucent\nnoShadows\ntwoSided\n"
+						 "{\nblend add\nmap textures/q3convert/jkx_repeater_%s.jpg\nclamp\ncolored\n}\n}\n",
+						 layer, layer );
+	}
+	if ( success ) {
+		success = PublishGeneratedFile( materialPath, materials.c_str( ), materials.Length( ) );
+		if ( success ) {
+			owned.Append( materialPath );
+		}
+	}
+
+	// Retail weapons.dat specifies the two costs and fire periods. Native
+	// bounds/colors below use the authored repeater EFX and g_weapon.cpp.
+	const char definition[] =
+		"model jkx_repeater_world_model\n{\nmesh models/q3convert/jkx_repeater_world.md5mesh\n}\n"
+		"entityDef jkx_repeater_view_style\n{\n\"viewoffset\" \"0 0 0\"\n}\n"
+		"entityDef jkx_player_kyle_repeater\n{\n\"inherit\" \"jkx_player_kyle\"\n"
+		"\"def_weapon5\" \"weapon_jkx_repeater\"\n}\n"
+		"entityDef weapon_jkx_repeater\n{\n\"inherit\" \"weapon_blaster\"\n\"weaponclass\" \"rvWeaponJKXRepeater\"\n"
+		"\"model_view\" \"jkx_repeater_view_model\"\n\"model_view_strogg\" \"jkx_repeater_view_model\"\n"
+		"\"model_world\" \"jkx_repeater_world_model\"\n\"joint_attach\" \"PST_ATTACHER\"\n"
+		"\"joint_view_barrel\" \"tag_flash\"\n\"joint_view_flash\" \"tag_flash\"\n\"launchFromBarrel\" \"1\"\n"
+		"\"def_viewStyle\" \"jkx_repeater_view_style\"\n\"def_viewStyle1\" \"jkx_repeater_view_style\"\n"
+		"\"clipSize\" \"0\"\n\"ammoType\" \"\"\n\"ammoRequired\" \"0\"\n\"jkx_metal_bolt_ammo\" \"1\"\n"
+		"\"zoomFov\" \"-1\"\n\"fireRate\" \"0.05\"\n\"altFireRate\" \"0.8\"\n"
+		"\"def_projectile\" \"jkx_repeater_primary_projectile\"\n\"def_altprojectile\" "
+		"\"jkx_repeater_alt_projectile\"\n"
+		"\"def_hitscan\" \"\"\n\"def_althitscan\" \"\"\n"
+		"\"snd_fire\" \"jkx_repeater_fire\"\n\"snd_alt_fire\" \"jkx_repeater_alt_fire\"\n"
+		"\"snd_raise\" \"jkx_repeater_select\"\n\"inv_icon\" \"textures/q3convert/jkx_repeater_icon\"\n"
+		"\"inv_name\" \"#str_981118\"\n"
+		"\"flashColor\" \"1 0.7 0.2 1\"\n\"flashRadius\" \"125\"\n\"flashTime\" \"0.035\"\n"
+		"\"jkx_primary_flash_color\" \"1 0.7 0.2\"\n\"jkx_alt_flash_color\" \"0.3 0.3 1\"\n"
+		"\"fx_muzzleflash\" \"\"\n\"fx_altmuzzleflash\" \"\"\n"
+		"\"fx_muzzleflash_world\" \"\"\n\"fx_altmuzzleflash_world\" \"\"\n}\n"
+		"entityDef jkx_repeater_primary_projectile\n{\n\"jkx_corpse_impacts\" \"1\"\n\"inherit\" "
+		"\"projectile_blaster\"\n"
+		"\"spawnclass\" \"idJKXBoltProjectile\"\n\"def_jkx_bolt\" \"jkx_repeater_primary_bolt\"\n"
+		"\"def_damage\" \"jkx_repeater_primary_damage\"\n\"def_splash_damage\" \"\"\n"
+		"\"velocity\" \"1600 0 0\"\n\"gravity\" \"0\"\n\"fuse\" \"10\"\n\"detonate_on_fuse\" \"0\"\n"
+		"\"detonate_on_world\" \"1\"\n\"detonate_on_actor\" \"1\"\n\"jkx_shield_reflectable\" \"1\"\n"
+		"\"model\" \"\"\n\"model_tracer\" \"\"\n\"fx_fly\" \"\"\n\"snd_fly\" \"\"\n\"snd_tracer\" \"\"\n"
+		"\"fx_impact\" \"\"\n\"snd_explode\" \"jkx_repeater_hit_wall\"\n"
+		"\"mtr_light_shader\" \"lights/defaultPointLight\"\n\"light_radius\" \"48\"\n\"light_color\" \"1 0.7 0.2\"\n"
+		"\"mins\" \"-1 -1 -1\"\n\"maxs\" \"1 1 1\"\n}\n"
+		"entityDef jkx_repeater_alt_projectile\n{\n\"inherit\" \"jkx_repeater_primary_projectile\"\n"
+		"\"def_jkx_bolt\" \"jkx_repeater_alt_bolt\"\n\"jkx_repeater_alt\" \"1\"\n\"jkx_shield_reflectable\" \"0\"\n"
+		"\"def_damage\" \"jkx_repeater_alt_damage\"\n\"def_splash_damage\" \"jkx_repeater_alt_damage\"\n"
+		"\"velocity\" \"1100 0 0\"\n\"gravity\" \"0.750469043\"\n"
+		"\"mins\" \"-3 -3 -3\"\n\"maxs\" \"3 3 3\"\n"
+		"\"light_radius\" \"96\"\n\"light_color\" \"0.3 0.3 1\"\n\"snd_explode\" \"jkx_repeater_alt_explode\"\n"
+		"\"fx_impact\" \"effects/q3convert/jkx_repeater_concussion.fx\"\n}\n"
+		"entityDef jkx_repeater_primary_damage\n{\n\"jkx_impact_push\" \"300\"\n\"jkx_blast_push\" "
+		"\"1800\"\n\"damage\" \"8\"\n\"noDifficultyScale\" \"1\"\n}\n"
+		"entityDef jkx_repeater_alt_damage\n{\n\"jkx_impact_push\" \"300\"\n\"jkx_blast_push\" \"1800\"\n\"damage\" "
+		"\"60\"\n\"radius\" \"128\"\n\"noDifficultyScale\" \"1\"\n}\n"
+		"entityDef jkx_repeater_primary_bolt\n{\n\"layers\" \"3\"\n"
+		"\"layer0_sprite\" \"1\"\n\"layer0_extent\" \"0 0 1.6\"\n\"layer0_color\" \"1 1 1 0.9\"\n"
+		"\"layer0_material\" \"jkx/repeater/spark\"\n"
+		"\"layer1_sprite\" \"1\"\n\"layer1_extent\" \"0 0 6\"\n\"layer1_color\" \"1 0.7 0.2 0.15\"\n"
+		"\"layer1_material\" \"jkx/repeater/spark\"\n"
+		"\"layer2_sprite\" \"1\"\n\"layer2_extent\" \"0 0 9.5\"\n\"layer2_color\" \"1 0.7 0.2 0.15\"\n"
+		"\"layer2_material\" \"jkx/repeater/flare\"\n}\n"
+		"entityDef jkx_repeater_alt_bolt\n{\n\"layers\" \"3\"\n"
+		"\"layer0_sprite\" \"1\"\n\"layer0_extent\" \"0 0 28\"\n\"layer0_color\" \"0.3 0.3 1 1\"\n"
+		"\"layer0_material\" \"jkx/repeater/whiteflare\"\n"
+		"\"layer1_sprite\" \"1\"\n\"layer1_extent\" \"0 0 34\"\n\"layer1_color\" \"0.15 0.15 0.5 1\"\n"
+		"\"layer1_material\" \"jkx/repeater/flare\"\n"
+		"\"layer2_sprite\" \"1\"\n\"layer2_extent\" \"0 0 13\"\n\"layer2_color\" \"1 1 1 1\"\n"
+		"\"layer2_material\" \"jkx/repeater/shock\"\n}\n";
+	const idStr effectPath = "effects/q3convert/jkx_repeater_concussion.fx";
+	const char	effect[]   = "effect effects/q3convert/jkx_repeater_concussion\n{\nsize 128\n"
+							 "spawner \"blast\"\n{\ncount 1,1\nsprite\n{\nduration 0.35,0.35\nblend add\n"
+							 "material \"jkx/repeater/shock\"\nstart { size { point 28,28 } fade { point 1 } }\n"
+							 "end { size { point 84,84 } fade { point 0 } }\n}\n}\n}\n";
+	if ( success ) {
+		success = PublishGeneratedFile( effectPath, effect, sizeof( effect ) - 1 );
+		if ( success ) {
+			owned.Append( effectPath );
+		}
+	}
+	if ( success && PublishGeneratedFile( defPath, definition, sizeof( definition ) - 1 ) ) {
+		common->Printf( "q3Convert: exported native JK2 player Heavy Repeater bundle\n" );
+		return;
+	}
+	for ( int i = owned.Num( ) - 1; i >= 0; --i ) {
+		fileSystem->RemoveFileChecked( owned[ i ] );
+	}
+	common->Warning( "q3Convert: player Heavy Repeater export failed" );
+}
+
+static void ExportJK2PlayerRocket( const char *base ) {
+	const idStr defPath		 = "def/jkx_player_rocket.def";
+	const idStr soundPath	 = "sound/jkx_player_rocket.sndshd";
+	const idStr materialPath = "materials/q3convert/jkx_rocket.mtr";
+	const idStr effectPath	 = "effects/q3convert/jkx_rocket_explosion.fx";
+	if ( fileSystem->ReadFile( "def/jkx_player_flechette.def", NULL ) <= 0 ) {
+		common->Warning( "q3Convert: export jk2-player-flechette before the rocket bundle" );
+		return;
+	}
+	const idStr outputPaths[] = { defPath, soundPath, materialPath, effectPath };
+	for ( const idStr &path : outputPaths ) {
+		if ( fileSystem->ReadFile( path, NULL ) >= 0 || fileSystem->ReadFile( path + ".pending", NULL ) >= 0 ) {
+			common->Warning( "q3Convert: player rocket bundle already exists: %s", path.c_str( ) );
+			return;
+		}
+	}
+	assetSet_t assets;
+	if ( !OpenSources( base, assets ) ) {
+		return;
+	}
+	idList<idStr> owned;
+	bool		  success = ExportJK2TaggedWeaponView( base, JK2_VIEW_ROCKET, &owned );
+	if ( success ) {
+		const int before = owned.Num( );
+		ExportSkeletal( base, "models/weapons2/merr_sonn/merr_sonn_w.glm", "*default", "jkx_rocket_world", NULL, NULL,
+						"-", 0.0f, false, &owned );
+		success = owned.Num( ) > before &&
+				  ExportStaticMd3( base, "models/weapons2/merr_sonn/projectile.md3", "jkx_rocket_projectile", &owned );
+	}
+
+	struct image_t {
+		const char *source;
+		const char *output;
+	};
+
+	const image_t images[] = { { "gfx/effects/whiteglow.jpg", "textures/q3convert/jkx_rocket_glow.jpg" },
+							   { "gfx/hud/w_icon_merrsonn.tga", "textures/q3convert/jkx_rocket_icon.tga" } };
+	for ( const image_t &image : images ) {
+		if ( !success ) {
+			break;
+		}
+		assetReference_t	  source;
+		idList<unsigned char> bytes;
+		success = assets.Find( image.source, source ) && assets.Read( source, bytes, 512u * 1024u ) &&
+				  PublishGeneratedFile( image.output, bytes.Ptr( ), bytes.Num( ) );
+		if ( success ) {
+			owned.Append( image.output );
+		}
+	}
+
+	struct cue_t {
+		const char *source;
+		const char *name;
+		bool		loop;
+	};
+
+	const cue_t cues[] = { { "fire.mp3", "fire", false },		 { "alt_fire.mp3", "alt_fire", false },
+						   { "hit_wall.mp3", "impact", false },	 { "lock.mp3", "lock", false },
+						   { "missleloop.wav", "flight", true }, { "select.mp3", "select", false } };
+	idStr		sounds;
+	uint64_t	outputBudget = 4u * 1024u * 1024u;
+	uint64_t	workBudget	 = bspSettings_t( ).maximumReferences;
+	for ( const cue_t &cue : cues ) {
+		if ( !success ) {
+			break;
+		}
+		const idStr		 name	= "sound/weapons/rocket/" + idStr( cue.source );
+		const idStr		 sample = va( "sound/q3convert/jkx_rocket_%s.wav", cue.name );
+		assetReference_t source;
+		success = ResolveIcarusSound( assets, name, source ) &&
+				  ExportResolvedSound( assets, source, sample, 512u * 1024u, &outputBudget, &workBudget );
+		if ( success ) {
+			owned.Append( sample );
+			sounds += va( "jkx_rocket_%s\n{\n%s%s\n}\n", cue.name, cue.loop ? "looping\n" : "", sample.c_str( ) );
+		}
+	}
+	const char		  materials[] = "jkx/rocket/glow\n{\ntranslucent\nnoShadows\ntwoSided\n"
+									"{\nblend add\nmap textures/q3convert/jkx_rocket_glow.jpg\nclamp\ncolored\n}\n}\n";
+	const char		  effect[]	  = "effect effects/q3convert/jkx_rocket_explosion\n{\nsize 160\n"
+									"spawner \"blast\"\n{\ncount 1,1\nsprite\n{\nduration 0.4,0.4\nblend add\n"
+									"material \"jkx/rocket/glow\"\nstart { size { point 36,36 } fade { point 1 } }\n"
+									"end { size { point 96,96 } fade { point 0 } }\n}\n}\n}\n";
+	const idStr		  textPaths[] = { soundPath, materialPath, effectPath };
+	const char *const texts[]	  = { sounds.c_str( ), materials, effect };
+	for ( int i = 0; success && i < 3; ++i ) {
+		success = PublishGeneratedFile( textPaths[ i ], texts[ i ], strlen( texts[ i ] ) );
+		if ( success ) {
+			owned.Append( textPaths[ i ] );
+		}
+	}
+	// Retail SP g_weapon.cpp specifies 100 direct and 100 splash damage
+	// in a 160-unit radius, with alternate flight starting at half speed.
+	const char definition[] =
+		"model jkx_rocket_world_model\n{\nmesh models/q3convert/jkx_rocket_world.md5mesh\n}\n"
+		"entityDef jkx_rocket_view_style\n{\n\"viewoffset\" \"0 0 0\"\n}\n"
+		"entityDef jkx_player_kyle_rocket\n{\n\"inherit\" \"jkx_player_kyle_flechette\"\n"
+		"\"def_weapon8\" \"weapon_jkx_rocket\"\n\"ammo_rocketlauncher\" \"0\"\n"
+		"\"max_ammo_rocketlauncher\" \"25\"\n}\n"
+		"entityDef weapon_jkx_rocket\n{\n\"inherit\" \"weapon_blaster\"\n"
+		"\"weaponclass\" \"rvWeaponJKXRocket\"\n"
+		"\"model_view\" \"jkx_rocket_view_model\"\n\"model_view_strogg\" \"jkx_rocket_view_model\"\n"
+		"\"model_world\" \"jkx_rocket_world_model\"\n\"joint_attach\" \"PST_ATTACHER\"\n"
+		"\"joint_view_barrel\" \"tag_flash\"\n\"joint_view_flash\" \"tag_flash\"\n\"launchFromBarrel\" \"1\"\n"
+		"\"def_viewStyle\" \"jkx_rocket_view_style\"\n\"def_viewStyle1\" \"jkx_rocket_view_style\"\n"
+		"\"clipSize\" \"0\"\n\"ammoType\" \"ammo_rocketlauncher\"\n\"ammoRequired\" \"1\"\n"
+		"\"zoomFov\" \"-1\"\n\"fireRate\" \"0.6\"\n\"altFireRate\" \"1\"\n"
+		"\"def_projectile\" \"jkx_rocket_projectile\"\n\"def_altprojectile\" \"jkx_rocket_guided\"\n"
+		"\"def_hitscan\" \"\"\n\"def_althitscan\" \"\"\n"
+		"\"snd_fire\" \"jkx_rocket_fire\"\n\"snd_alt_fire\" \"jkx_rocket_alt_fire\"\n"
+		"\"snd_lock\" \"jkx_rocket_lock\"\n\"snd_raise\" \"jkx_rocket_select\"\n"
+		"\"inv_icon\" \"textures/q3convert/jkx_rocket_icon\"\n\"inv_name\" \"#str_981120\"\n"
+		"\"flashColor\" \"1 1 0.5 1\"\n\"flashRadius\" \"125\"\n\"flashTime\" \"0.045\"\n"
+		"\"fx_muzzleflash\" \"\"\n\"fx_altmuzzleflash\" \"\"\n"
+		"\"fx_muzzleflash_world\" \"\"\n\"fx_altmuzzleflash_world\" \"\"\n}\n"
+		"entityDef jkx_rocket_projectile\n{\n\"jkx_corpse_impacts\" \"1\"\n\"inherit\" \"projectile_blaster\"\n"
+		"\"spawnclass\" \"idProjectile\"\n\"model\" \"models/q3convert/jkx_rocket_projectile.lwo\"\n"
+		"\"model_tracer\" \"\"\n\"fx_fly\" \"\"\n\"snd_tracer\" \"\"\n"
+		"\"def_damage\" \"jkx_rocket_damage\"\n\"def_splash_damage\" \"jkx_rocket_damage\"\n"
+		"\"speed\" \"900\"\n\"gravity\" \"0\"\n\"mass\" \"10\"\n"
+		"\"mins\" \"-3 -3 -3\"\n\"maxs\" \"3 3 3\"\n"
+		"\"fuse\" \"10\"\n\"detonate_on_fuse\" \"0\"\n"
+		"\"detonate_on_world\" \"1\"\n\"detonate_on_actor\" \"1\"\n\"bounce_count\" \"0\"\n"
+		"\"snd_fly\" \"jkx_rocket_flight\"\n\"snd_explode\" \"jkx_rocket_impact\"\n"
+		"\"fx_impact\" \"effects/q3convert/jkx_rocket_explosion.fx\"\n"
+		"\"fx_detonate\" \"effects/q3convert/jkx_rocket_explosion.fx\"\n"
+		"\"mtr_light_shader\" \"lights/defaultPointLight\"\n\"light_radius\" \"125\"\n"
+		"\"light_color\" \"1 1 0.5\"\n}\n"
+		"entityDef jkx_rocket_guided\n{\n\"inherit\" \"jkx_rocket_projectile\"\n"
+		"\"spawnclass\" \"idGuidedProjectile\"\n\"speed\" \"450\"\n"
+		"\"turn_max\" \"160\"\n\"min_dist\" \"128\"\n}\n"
+		"entityDef jkx_rocket_damage\n{\n\"jkx_impact_push\" \"300\"\n\"jkx_blast_push\" \"1800\"\n\"damage\" "
+		"\"100\"\n\"radius\" \"160\"\n"
+		"\"noDifficultyScale\" \"1\"\n}\n";
+	if ( success && PublishGeneratedFile( defPath, definition, sizeof( definition ) - 1 ) ) {
+		common->Printf( "q3Convert: exported native JK2 player rocket launcher bundle\n" );
+		return;
+	}
+	for ( int i = owned.Num( ) - 1; i >= 0; --i ) {
+		fileSystem->RemoveFileChecked( owned[ i ] );
+	}
+	common->Warning( "q3Convert: player rocket launcher export failed" );
+}
+
+static void ExportJK2PlayerDEMP2( const char *base ) {
+	if ( fileSystem->ReadFile( "def/jkx_player_rocket.def", NULL ) <= 0 ) {
+		common->Warning( "q3Convert: export jk2-player-rocket before the DEMP2 bundle" );
+		return;
+	}
+	const idStr definition	 = "def/jkx_player_demp2.def";
+	const idStr soundPath	 = "sound/jkx_player_demp2.sndshd";
+	const idStr materialPath = "materials/q3convert/jkx_demp2.mtr";
+	const idStr impactPath	 = "effects/q3convert/jkx_demp2_impact.fx";
+	const idStr pulsePath	 = "effects/q3convert/jkx_demp2_pulse.fx";
+	const idStr worldPath	 = "models/q3convert/jkx_demp2_world.md5mesh";
+	const idStr outputs[]	 = { definition, soundPath, materialPath, impactPath, pulsePath, worldPath };
+	for ( const idStr &path : outputs ) {
+		if ( !RefreshFileSlotAvailable( path ) ) {
+			common->Warning( "q3Convert: player DEMP2 bundle already exists: %s", path.c_str( ) );
+			return;
+		}
+	}
+	assetSet_t assets;
+	if ( !OpenSources( base, assets ) ) {
+		return;
+	}
+	idList<idStr> owned;
+	bool		  success = ExportJK2TaggedWeaponView( base, JK2_VIEW_DEMP2, &owned );
+	if ( success ) {
+		const int before = owned.Num( );
+		ExportSkeletal( base, "models/weapons2/demp2/demp2_w.glm", "*default", "jkx_demp2_world", NULL, NULL, "-", 0.0f,
+						false, &owned );
+		success = owned.Num( ) > before;
+	}
+
+	struct dempImage_t {
+		const char *source;
+		const char *target;
+		const char *layer;
+	};
+
+	const dempImage_t images[] = { { "gfx/misc/lightningflash.jpg", "textures/q3convert/jkx_demp2_flash.jpg", "flash" },
+								   { "gfx/effects/whiteflare.jpg", "textures/q3convert/jkx_demp2_flare.jpg", "flare" },
+								   { "gfx/misc/blueline.jpg", "textures/q3convert/jkx_demp2_arc.jpg", "arc" },
+								   { "gfx/exp/xelecimpact1.jpg", "textures/q3convert/jkx_demp2_impact.jpg", "impact" },
+								   { "gfx/hud/w_icon_demp2.tga", "textures/q3convert/jkx_demp2_icon.tga", NULL } };
+	idStr			  materials;
+	for ( const dempImage_t &image : images ) {
+		if ( !success ) {
+			break;
+		}
+		assetReference_t	  source;
+		idList<unsigned char> bytes;
+		success = assets.Find( image.source, source ) && assets.Read( source, bytes, 512u * 1024u ) &&
+				  PublishGeneratedFile( image.target, bytes.Ptr( ), bytes.Num( ) );
+		if ( success ) {
+			owned.Append( image.target );
+			if ( image.layer != NULL ) {
+				materials += va( "jkx/demp2/%s\n{\ntranslucent\nnoShadows\ntwoSided\n"
+								 "{\nblend add\nmap %s\nclamp\ncolored\n}\n}\n",
+								 image.layer, image.target );
+			}
+		}
+	}
+
+	struct dempCue_t {
+		const char *source;
+		const char *name;
+	};
+
+	const dempCue_t cues[] = {
+		{ "sound/weapons/demp2/fire.mp3", "fire" },		   { "sound/weapons/demp2/altfire.mp3", "alt_fire" },
+		{ "sound/weapons/demp2/altcharge.mp3", "charge" }, { "sound/weapons/demp2/hitwall.mp3", "hit" },
+		{ "sound/weapons/demp2/select.mp3", "select" },	   { "sound/weapons/w_pkup.wav", "pickup" } };
+	idStr	 sounds;
+	uint64_t outputBudget = 4u * 1024u * 1024u;
+	uint64_t workBudget	  = bspSettings_t( ).maximumReferences;
+	for ( const dempCue_t &cue : cues ) {
+		if ( !success ) {
+			break;
+		}
+		const idStr		 sample = va( "sound/q3convert/jkx_demp2_%s.wav", cue.name );
+		assetReference_t source;
+		success = ResolveIcarusSound( assets, cue.source, source ) &&
+				  ExportResolvedSound( assets, source, sample, 512u * 1024u, &outputBudget, &workBudget );
+		if ( success ) {
+			owned.Append( sample );
+			sounds += va( "jkx_demp2_%s\n{\n%s\n}\n", cue.name, sample.c_str( ) );
+		}
+	}
+	// The retail projectile EFX uses two sprites and no mesh. Native additive
+	// sprites retain those images; impact uses the first source animation frame.
+	const char impact[] =
+		"effect effects/q3convert/jkx_demp2_impact\n{\nsize 64\nspawner \"impact\"\n{\ncount 1,1\nsprite\n{\n"
+		"duration 0.35,0.35\nblend add\nmaterial \"jkx/demp2/impact\"\n"
+		"start { size { point 20,20 } fade { point 1 } }\nend { size { point 42,42 } fade { point 0 } }\n}\n}\n}\n";
+	const char pulse[] =
+		"effect effects/q3convert/jkx_demp2_pulse\n{\nsize 256\nspawner \"pulse\"\n{\ncount 1,1\nsprite\n{\n"
+		"duration 0.30,0.30\nblend add\nmaterial \"jkx/demp2/flare\"\n"
+		"start { size { point 32,32 } fade { point 1 } }\nend { size { point 160,160 } fade { point 0 } }\n}\n}\n}\n";
+	const idStr		  textPaths[] = { soundPath, materialPath, impactPath, pulsePath };
+	const char *const texts[]	  = { sounds.c_str( ), materials.c_str( ), impact, pulse };
+	for ( int i = 0; success && i < 4; ++i ) {
+		success = PublishGeneratedFile( textPaths[ i ], texts[ i ], strlen( texts[ i ] ) );
+		if ( success ) {
+			owned.Append( textPaths[ i ] );
+		}
+	}
+	// weapons.dat: 8/10 base energy, 450/1200 ms. The native weapon owns
+	// charge/cost policy. Projectile damage follows the historical JKX port.
+	static const char decls[] =
+		"model jkx_demp2_world_model\n{\nmesh models/q3convert/jkx_demp2_world.md5mesh\n}\n"
+		"entityDef jkx_player_kyle_demp2\n{\n\"inherit\" \"jkx_player_kyle_rocket\"\n"
+		"\"def_weapon6\" \"weapon_jkx_demp2\"\n}\n"
+		"entityDef jkx_demp2_view_style\n{\n\"viewoffset\" \"0 0 0\"\n}\n"
+		"entityDef weapon_jkx_demp2\n{\n\"inherit\" \"weapon_blaster\"\n\"weaponclass\" \"rvWeaponJKXDEMP2\"\n"
+		"\"model_view\" \"jkx_demp2_view_model\"\n\"model_view_strogg\" \"jkx_demp2_view_model\"\n"
+		"\"model_world\" \"jkx_demp2_world_model\"\n\"joint_attach\" \"PST_ATTACHER\"\n"
+		"\"joint_view_barrel\" \"tag_flash\"\n\"joint_view_flash\" \"tag_flash\"\n\"launchFromBarrel\" \"1\"\n"
+		"\"def_viewStyle\" \"jkx_demp2_view_style\"\n\"def_viewStyle1\" \"jkx_demp2_view_style\"\n"
+		"\"clipSize\" \"0\"\n\"ammoType\" \"\"\n\"ammoRequired\" \"0\"\n\"jkx_power_cell_ammo\" \"1\"\n"
+		"\"zoomFov\" \"-1\"\n\"fireRate\" \"0.45\"\n\"altFireRate\" \"1.2\"\n"
+		"\"def_projectile\" \"jkx_demp2_projectile\"\n\"def_altprojectile\" \"jkx_demp2_alt_projectile\"\n"
+		"\"def_hitscan\" \"\"\n\"def_althitscan\" \"\"\n"
+		"\"snd_fire\" \"jkx_demp2_fire\"\n\"snd_alt_fire\" \"jkx_demp2_alt_fire\"\n"
+		"\"snd_charge\" \"jkx_demp2_charge\"\n\"snd_raise\" \"jkx_demp2_select\"\n"
+		"\"inv_icon\" \"textures/q3convert/jkx_demp2_icon\"\n\"inv_name\" \"#str_981121\"\n"
+		"\"flashColor\" \"0.6 0.6 1 1\"\n\"flashRadius\" \"125\"\n\"flashTime\" \"0.05\"\n"
+		"\"jkx_primary_flash_color\" \"0.6 0.6 1\"\n\"jkx_alt_flash_color\" \"0.55 0.8 1\"\n"
+		"\"fx_muzzleflash\" \"\"\n\"fx_altmuzzleflash\" \"\"\n"
+		"\"fx_muzzleflash_world\" \"\"\n\"fx_altmuzzleflash_world\" \"\"\n}\n"
+		"entityDef jkx_item_demp2\n{\n\"jkx_weapon_physics\" \"1\"\n\"spawnclass\" \"idMoveableItem\"\n"
+		"\"model\" \"models/q3convert/jkx_demp2_world.md5mesh\"\n\"inv_weapon\" \"weapon_jkx_demp2\"\n"
+		"\"inv_ammo_jkx_powercell\" \"50\"\n"
+		"\"inv_icon\" \"textures/q3convert/jkx_demp2_icon\"\n\"inv_name\" \"#str_981121\"\n"
+		"\"mins\" \"-10 -10 -2\"\n\"maxs\" \"10 10 12\"\n\"triggerbounds\" \"32 32 24\"\n"
+		"\"snd_acquire\" \"jkx_demp2_pickup\"\n\"spin\" \"0\"\n\"respawn\" \"0\"\n\"no_respawn\" \"1\"\n}\n"
+		"entityDef jkx_demp2_projectile\n{\n\"jkx_corpse_impacts\" \"1\"\n\"inherit\" \"projectile_blaster\"\n"
+		"\"spawnclass\" \"idJKXBoltProjectile\"\n\"def_jkx_bolt\" \"jkx_demp2_bolt\"\n"
+		"\"def_damage\" \"jkx_demp2_damage\"\n\"def_splash_damage\" \"\"\n"
+		"\"velocity\" \"1800 0 0\"\n\"gravity\" \"0\"\n\"fuse\" \"10\"\n\"detonate_on_fuse\" \"0\"\n"
+		"\"detonate_on_world\" \"1\"\n\"detonate_on_actor\" \"1\"\n\"jkx_shield_reflectable\" \"0\"\n"
+		"\"model\" \"\"\n\"model_tracer\" \"\"\n\"fx_fly\" \"\"\n\"snd_fly\" \"\"\n\"snd_tracer\" \"\"\n"
+		"\"fx_impact\" \"effects/q3convert/jkx_demp2_impact.fx\"\n\"snd_explode\" \"jkx_demp2_hit\"\n"
+		"\"mtr_light_shader\" \"lights/defaultPointLight\"\n\"light_radius\" \"48\"\n\"light_color\" \"0.6 0.6 1\"\n"
+		"\"mins\" \"-2 -2 -2\"\n\"maxs\" \"2 2 2\"\n}\n"
+		"entityDef jkx_demp2_alt_projectile\n{\n\"inherit\" \"jkx_demp2_projectile\"\n\"jkx_demp2_alt\" \"1\"\n"
+		"\"def_jkx_bolt\" \"jkx_demp2_alt_bolt\"\n\"def_damage\" \"jkx_demp2_pulse_damage\"\n"
+		"\"def_splash_damage\" \"jkx_demp2_pulse_damage\"\n\"light_radius\" \"96\"\n\"light_color\" \"0.55 0.8 1\"\n"
+		"\"fx_impact\" \"effects/q3convert/jkx_demp2_pulse.fx\"\n\"fx_detonate\" "
+		"\"effects/q3convert/jkx_demp2_pulse.fx\"\n}\n"
+		"entityDef jkx_demp2_damage\n{\n\"jkx_impact_push\" \"300\"\n\"jkx_blast_push\" \"1800\"\n\"damage\" "
+		"\"15\"\n\"noDifficultyScale\" \"1\"\n\"jkx_demp\" \"1\"\n}\n"
+		"entityDef jkx_demp2_pulse_damage\n{\n\"inherit\" \"jkx_demp2_damage\"\n\"radius\" \"256\"\n}\n"
+		"entityDef jkx_demp2_bolt\n{\n\"layers\" \"2\"\n"
+		"\"layer0_sprite\" \"1\"\n\"layer0_extent\" \"0 0 8.5\"\n\"layer0_color\" \"0.85 0.85 1 1\"\n"
+		"\"layer0_material\" \"jkx/demp2/flash\"\n"
+		"\"layer1_sprite\" \"1\"\n\"layer1_extent\" \"0 0 22.5\"\n\"layer1_color\" \"0.15 0 0.4 1\"\n"
+		"\"layer1_material\" \"jkx/demp2/flare\"\n}\n"
+		"entityDef jkx_demp2_alt_bolt\n{\n\"inherit\" \"jkx_demp2_bolt\"\n\"layers\" \"3\"\n"
+		"\"layer2_sprite\" \"1\"\n\"layer2_extent\" \"0 0 13\"\n\"layer2_color\" \"0.55 0.8 1 0.7\"\n"
+		"\"layer2_material\" \"jkx/demp2/arc\"\n}\n";
+	if ( success && PublishGeneratedFile( definition, decls, sizeof( decls ) - 1 ) ) {
+		common->Printf( "q3Convert: exported native JK2 player DEMP2 bundle\n" );
+		return;
+	}
+	for ( int i = owned.Num( ) - 1; i >= 0; --i ) {
+		fileSystem->RemoveFileChecked( owned[ i ] );
+	}
+	common->Warning( "q3Convert: player DEMP2 export failed" );
+}
+
+static void ExportJK2PlayerThermal( const char *base ) {
+	if ( fileSystem->ReadFile( "def/jkx_player_demp2.def", NULL ) <= 0 ) {
+		common->Warning( "q3Convert: export jk2-player-demp2 before the thermal bundle" );
+		return;
+	}
+	const idStr definition	  = "def/jkx_player_thermal.def";
+	const idStr soundsPath	  = "sound/jkx_player_thermal.sndshd";
+	const idStr materialsPath = "materials/q3convert/jkx_thermal.mtr";
+	const idStr effectPath	  = "effects/q3convert/jkx_thermal_explosion.fx";
+	const idStr worldPath	  = "models/q3convert/jkx_thermal_world.md5mesh";
+	const idStr slots[]		  = { definition, soundsPath, materialsPath, effectPath, worldPath };
+	for ( const idStr &slot : slots ) {
+		if ( !RefreshFileSlotAvailable( slot ) ) {
+			common->Warning( "q3Convert: thermal bundle output already exists: %s", slot.c_str( ) );
+			return;
+		}
+	}
+	assetSet_t assets;
+	if ( !OpenSources( base, assets ) ) {
+		return;
+	}
+	idList<idStr> owned;
+	bool		  success = ExportJK2TaggedWeaponView( base, JK2_VIEW_THERMAL, &owned );
+	if ( success ) {
+		const int before = owned.Num( );
+		ExportSkeletal( base, "models/weapons2/thermal/thermal_w.glm", "*default", "jkx_thermal_world", NULL, NULL, "-",
+						0.0f, false, &owned );
+		success = owned.Num( ) > before;
+	}
+	if ( success ) {
+		success =
+			ExportStaticMd3( base, "models/weapons2/thermal/thermal_proj.md3", "jkx_thermal_projectile", &owned ) &&
+			ExportStaticMd3( base, "models/weapons2/thermal/thermal_pu.md3", "jkx_thermal_ammo", &owned );
+	}
+
+	struct thermalImage_t {
+		const char *source;
+		const char *name;
+		const char *extension;
+	};
+
+	const thermalImage_t images[] = { { "gfx/misc/exp02_2.jpg", "fire", "jpg" },
+									  { "gfx/misc/exp02_3.jpg", "fire2", "jpg" },
+									  { "gfx/misc/steam.jpg", "smoke", "jpg" },
+									  { "gfx/misc/shockwave.jpg", "shockwave", "jpg" },
+									  { "gfx/hud/w_icon_thermal.tga", "icon", "tga" } };
+	idStr				 materials;
+	for ( const thermalImage_t &image : images ) {
+		if ( !success ) {
+			break;
+		}
+		const idStr			  output = va( "textures/q3convert/jkx_thermal_%s.%s", image.name, image.extension );
+		assetReference_t	  source;
+		idList<unsigned char> bytes;
+		success = assets.Find( image.source, source ) && assets.Read( source, bytes, 512u * 1024u ) &&
+				  PublishGeneratedFile( output, bytes.Ptr( ), bytes.Num( ) );
+		if ( success ) {
+			owned.Append( output );
+			if ( idStr::Cmp( image.name, "icon" ) != 0 ) {
+				materials += va( "jkx/thermal/%s\n{\ntranslucent\nnoShadows\ntwoSided\n"
+								 "{\nblend add\nmap %s\nclamp\ncolored\n}\n}\n",
+								 image.name, output.c_str( ) );
+			}
+		}
+	}
+
+	struct thermalCue_t {
+		const char *source;
+		const char *name;
+		bool		loop;
+	};
+
+	const thermalCue_t cues[] = { { "fire.mp3", "fire", false },	   { "charge.mp3", "charge", false },
+								  { "select.mp3", "select", false },   { "explode.mp3", "explode", false },
+								  { "bounce1.mp3", "bounce1", false }, { "bounce2.mp3", "bounce2", false },
+								  { "thermloop.wav", "flight", true }, { "warning.mp3", "warning", false } };
+	idStr			   sounds;
+	uint64_t		   outputBudget = 8u * 1024u * 1024u;
+	uint64_t		   workBudget	= bspSettings_t( ).maximumReferences;
+	for ( const thermalCue_t &cue : cues ) {
+		if ( !success ) {
+			break;
+		}
+		const idStr		 sourceName = idStr( "sound/weapons/thermal/" ) + cue.source;
+		const idStr		 sample		= va( "sound/q3convert/jkx_thermal_%s.wav", cue.name );
+		assetReference_t source;
+		success = ResolveIcarusSound( assets, sourceName, source ) &&
+				  ExportResolvedSound( assets, source, sample, 512u * 1024u, &outputBudget, &workBudget );
+		if ( success ) {
+			owned.Append( sample );
+			sounds += va( "jkx_thermal_%s\n{\n%s%s\n}\n", cue.name, cue.loop ? "looping\n" : "", sample.c_str( ) );
+		}
+	}
+	sounds += "jkx_thermal_bounce\n{\nsound/q3convert/jkx_thermal_bounce1.wav\n"
+			  "sound/q3convert/jkx_thermal_bounce2.wav\n}\n";
+	const char		  effect[]	  = "effect effects/q3convert/jkx_thermal_explosion\n{\nsize 256\n"
+									"spawner \"fire\"\n{\ncount 3,3\nsprite\n{\nduration 0.7,0.7\nblend add\n"
+									"material \"jkx/thermal/fire\"\nstart { size { point 22,22 } fade { point 1 } }\n"
+									"end { size { point 58,58 } fade { point 0 } }\n}\n}\n"
+									"spawner \"smoke\"\n{\ncount 3,3\nsprite\n{\nduration 2,2\nblend add\n"
+									"material \"jkx/thermal/smoke\"\nstart { size { point 8,8 } fade { point 0.5 } }\n"
+									"end { size { point 64,64 } fade { point 0 } }\n}\n}\n"
+									"spawner \"shockwave\"\n{\ncount 1,1\nsprite\n{\nduration 0.4,0.4\nblend add\n"
+									"material \"jkx/thermal/shockwave\"\nstart { size { point 1,1 } fade { point 1 } }\n"
+									"end { size { point 125,125 } fade { point 0 } }\n}\n}\n}\n";
+	const idStr		  textPaths[] = { soundsPath, materialsPath, effectPath };
+	const char *const texts[]	  = { sounds.c_str( ), materials.c_str( ), effect };
+	for ( int i = 0; success && i < 3; ++i ) {
+		success = PublishGeneratedFile( textPaths[ i ], texts[ i ], strlen( texts[ i ] ) );
+		if ( success ) {
+			owned.Append( textPaths[ i ] );
+		}
+	}
+	// The native projectile is the historical bounded timed/contact approximation.
+	// Raven's proximity arming and cylinder shockwave remain outside this asset stage.
+	const char decls[] =
+		"model jkx_thermal_world_model\n{\nmesh models/q3convert/jkx_thermal_world.md5mesh\n}\n"
+		"entityDef jkx_player_kyle_thermal\n{\n\"inherit\" \"jkx_player_kyle_demp2\"\n"
+		"\"def_weapon9\" \"weapon_jkx_thermal\"\n}\n"
+		"entityDef jkx_thermal_view_style\n{\n\"viewoffset\" \"0 0 0\"\n}\n"
+		"entityDef weapon_jkx_thermal\n{\n\"inherit\" \"weapon_blaster\"\n\"weaponclass\" \"rvWeaponJKXThermal\"\n"
+		"\"model_view\" \"jkx_thermal_view_model\"\n\"model_view_strogg\" \"jkx_thermal_view_model\"\n"
+		"\"model_world\" \"jkx_thermal_world_model\"\n\"joint_attach\" \"PST_ATTACHER\"\n"
+		"\"joint_view_barrel\" \"tag_flash\"\n\"joint_view_flash\" \"tag_flash\"\n\"launchFromBarrel\" \"1\"\n"
+		"\"def_viewStyle\" \"jkx_thermal_view_style\"\n\"def_viewStyle1\" \"jkx_thermal_view_style\"\n"
+		"\"clipSize\" \"0\"\n\"ammoType\" \"\"\n\"ammoRequired\" \"0\"\n\"jkx_thermal_ammo\" \"1\"\n\"zoomFov\" "
+		"\"-1\"\n"
+		"\"fireRate\" \"0.8\"\n\"altFireRate\" \"0.4\"\n\"def_hitscan\" \"\"\n\"def_althitscan\" \"\"\n"
+		"\"def_projectile\" \"jkx_thermal_projectile\"\n\"def_altprojectile\" \"jkx_thermal_impact_projectile\"\n"
+		"\"snd_fire\" \"jkx_thermal_fire\"\n\"snd_alt_fire\" \"jkx_thermal_fire\"\n"
+		"\"snd_charge\" \"jkx_thermal_charge\"\n\"snd_raise\" \"jkx_thermal_select\"\n"
+		"\"inv_icon\" \"textures/q3convert/jkx_thermal_icon\"\n\"inv_name\" \"#str_981122\"\n"
+		"\"flashRadius\" \"0\"\n\"fx_muzzleflash\" \"\"\n\"fx_altmuzzleflash\" \"\"\n"
+		"\"fx_muzzleflash_world\" \"\"\n\"fx_altmuzzleflash_world\" \"\"\n}\n"
+		"entityDef jkx_ammo_thermal\n{\n\"spawnclass\" \"idItem\"\n"
+		"\"model\" \"models/q3convert/jkx_thermal_ammo.lwo\"\n\"inv_ammo_jkx_thermal\" \"4\"\n"
+		"\"inv_weapon\" \"weapon_jkx_thermal\"\n\"inv_name\" \"#str_981122\"\n"
+		"\"mins\" \"-16 -16 0\"\n\"maxs\" \"16 16 16\"\n\"triggerbounds\" \"32 32 24\"\n"
+		"\"spin\" \"0\"\n\"respawn\" \"0\"\n\"no_respawn\" \"1\"\n}\n"
+		"entityDef jkx_weapon_thermal_pickup\n{\n\"inherit\" \"jkx_ammo_thermal\"\n"
+		"\"model\" \"models/q3convert/jkx_thermal_world.md5mesh\"\n\"inv_ammo_jkx_thermal\" \"50\"\n}\n"
+		"entityDef jkx_thermal_projectile\n{\n\"jkx_corpse_impacts\" \"1\"\n\"inherit\" \"projectile_grenade\"\n"
+		"\"spawnclass\" \"idProjectile\"\n\"model\" \"models/q3convert/jkx_thermal_projectile.lwo\"\n"
+		"\"speed\" \"900\"\n\"velocity\" \"900 0 0\"\n\"gravity\" \"1\"\n\"fuse\" \"3\"\n"
+		"\"detonate_on_fuse\" \"1\"\n\"detonate_on_world\" \"0\"\n\"detonate_on_actor\" \"1\"\n"
+		"\"bounce\" \"0.65\"\n\"bounce_count\" \"5\"\n\"mins\" \"-3 -3 -3\"\n\"maxs\" \"3 3 3\"\n"
+		"\"def_damage\" \"jkx_thermal_damage\"\n\"def_splash_damage\" \"jkx_thermal_damage\"\n"
+		"\"snd_fly\" \"jkx_thermal_flight\"\n\"snd_bounce\" \"jkx_thermal_bounce\"\n\"snd_explode\" "
+		"\"jkx_thermal_explode\"\n"
+		"\"fx_fly\" \"\"\n\"fx_impact\" \"effects/q3convert/jkx_thermal_explosion.fx\"\n"
+		"\"fx_detonate\" \"effects/q3convert/jkx_thermal_explosion.fx\"\n}\n"
+		"entityDef jkx_thermal_impact_projectile\n{\n\"inherit\" \"jkx_thermal_projectile\"\n"
+		"\"jkx_thermal_alt\" \"1\"\n\"detonate_on_world\" \"1\"\n}\n"
+		"entityDef jkx_thermal_damage\n{\n\"jkx_impact_push\" \"300\"\n\"jkx_blast_push\" \"1800\"\n\"damage\" "
+		"\"90\"\n\"radius\" \"200\"\n\"noDifficultyScale\" \"1\"\n}\n";
+	if ( success && PublishGeneratedFile( definition, decls, sizeof( decls ) - 1 ) ) {
+		common->Printf( "q3Convert: exported native JK2 player thermal detonator bundle\n" );
+		return;
+	}
+	for ( int i = owned.Num( ) - 1; i >= 0; --i ) {
+		fileSystem->RemoveFileChecked( owned[ i ] );
+	}
+	common->Warning( "q3Convert: player thermal export failed" );
+}
+
+static void ExportJK2PlayerDisruptor( const char *base ) {
+	if ( fileSystem->ReadFile( "def/jkx_player_bowcaster.def", NULL ) <= 0 ) {
+		common->Warning( "q3Convert: export jk2-player-bowcaster before the disruptor bundle" );
+		return;
+	}
+	const idStr definition	 = "def/jkx_player_disruptor.def";
+	const idStr soundPath	 = "sound/jkx_player_disruptor.sndshd";
+	const idStr materialPath = "materials/q3convert/jkx_disruptor.mtr";
+	const idStr tracerPath	 = "effects/q3convert/jkx_disruptor_tracer.fx";
+	const idStr impactPath	 = "effects/q3convert/jkx_disruptor_impact.fx";
+	const idStr worldPath	 = "models/q3convert/jkx_disruptor_world.md5mesh";
+	const idStr outputs[]	 = { definition,
+								 soundPath,
+								 materialPath,
+								 tracerPath,
+								 impactPath,
+								 worldPath,
+								 "textures/q3convert/jkx_disruptor_beam.jpg",
+								 "textures/q3convert/jkx_disruptor_impact.jpg",
+								 "textures/q3convert/jkx_disruptor_flash.jpg",
+								 "textures/q3convert/jkx_disruptor_icon.tga" };
+	for ( const idStr &path : outputs ) {
+		if ( !RefreshFileSlotAvailable( path ) ) {
+			common->Warning( "q3Convert: disruptor bundle output already exists: %s", path.c_str( ) );
+			return;
+		}
+	}
+	assetSet_t assets;
+	if ( !OpenSources( base, assets ) ) {
+		return;
+	}
+	idList<idStr> owned;
+	bool		  success = ExportJK2TaggedWeaponView( base, JK2_VIEW_DISRUPTOR, &owned );
+	if ( success ) {
+		const int before = owned.Num( );
+		ExportSkeletal( base, "models/weapons2/disruptor/disruptor_w.glm", "*default", "jkx_disruptor_world", NULL,
+						NULL, "-", 0.0f, false, &owned );
+		success = owned.Num( ) > before;
+	}
+
+	struct disruptorImage_t {
+		const char *source;
+		const char *name;
+		const char *extension;
+	};
+
+	const disruptorImage_t images[] = { { "gfx/effects/sabers/orange_line.jpg", "beam", "jpg" },
+										{ "gfx/effects/whiteflare.jpg", "impact", "jpg" },
+										{ "gfx/effects/bryarfrontflash.jpg", "flash", "jpg" },
+										{ "gfx/hud/w_icon_disruptor.tga", "icon", "tga" } };
+	idStr				   materials;
+	for ( const disruptorImage_t &image : images ) {
+		if ( !success ) {
+			break;
+		}
+		const idStr			  path = va( "textures/q3convert/jkx_disruptor_%s.%s", image.name, image.extension );
+		assetReference_t	  source;
+		idList<unsigned char> bytes;
+		success = assets.Find( image.source, source ) && assets.Read( source, bytes, 512u * 1024u ) &&
+				  PublishGeneratedFile( path, bytes.Ptr( ), bytes.Num( ) );
+		if ( success ) {
+			owned.Append( path );
+			if ( idStr::Cmp( image.name, "icon" ) != 0 ) {
+				materials += va( "jkx/disruptor/%s\n{\ntranslucent\nnoShadows\ntwoSided\n"
+								 "{\nblend add\nmap %s\nclamp\ncolored\n}\n}\n",
+								 image.name, path.c_str( ) );
+			}
+		}
+	}
+
+	struct disruptorCue_t {
+		const char *source;
+		const char *name;
+		bool		loop;
+	};
+
+	const disruptorCue_t cues[] = { { "fire.mp3", "fire", false },		   { "alt_fire.mp3", "alt_fire", false },
+									{ "altcharge.mp3", "charge", false },  { "select.mp3", "select", false },
+									{ "hit_wall.mp3", "hit", false },	   { "zoomstart.mp3", "zoom_start", false },
+									{ "zoomloop.wav", "zoom_loop", true }, { "zoomend.mp3", "zoom_end", false } };
+	idStr				 sounds;
+	uint64_t			 outputBudget = 8u * 1024u * 1024u;
+	uint64_t			 workBudget	  = bspSettings_t( ).maximumReferences;
+	for ( const disruptorCue_t &cue : cues ) {
+		if ( !success ) {
+			break;
+		}
+		const idStr		 sourceName = idStr( "sound/weapons/disruptor/" ) + cue.source;
+		const idStr		 sample		= va( "sound/q3convert/jkx_disruptor_%s.wav", cue.name );
+		assetReference_t source;
+		success = ResolveIcarusSound( assets, sourceName, source ) &&
+				  ExportResolvedSound( assets, source, sample, 512u * 1024u, &outputBudget, &workBudget );
+		if ( success ) {
+			owned.Append( sample );
+			sounds += va( "jkx_disruptor_%s\n{\n%s%s\n}\n", cue.name, cue.loop ? "looping\n" : "", sample.c_str( ) );
+		}
+	}
+	// Historical Arsenal uses an orange line. Native BSE binds its length to the hitscan endpoint.
+	const char tracer[] = "effect effects/q3convert/jkx_disruptor_tracer\n{\nsize 3\n"
+						  "spawner \"beam\"\n{\ncount 1,1\nlocked\nline\n{\nduration 0.12,0.12\nblend add\n"
+						  "material \"jkx/disruptor/beam\"\nstart { size { point 2 } tint { point 1,1,1 } "
+						  "length { line 0,0,0,0,0,0 useEndOrigin } }\n"
+						  "motion { fade { envelope linear } length { envelope linear } }\n}\n}\n}\n";
+	const char impact[] =
+		"effect effects/q3convert/jkx_disruptor_impact\n{\nsize 32\n"
+		"sound \"impact_audio\" { soundShader \"jkx_disruptor_hit\" }\n"
+		"spawner \"impact\"\n{\ncount 1,1\nsprite\n{\nduration 0.3,0.3\nblend add\n"
+		"material \"jkx/disruptor/impact\"\nstart { size { point 12,12 } tint { point 1,0.3,0.1 } fade { point 1 } }\n"
+		"motion { size { envelope linear } fade { envelope linear } }\n"
+		"end { size { point 3,3 } fade { point 0 } }\n}\n}\n}\n";
+	const idStr		  textPaths[] = { soundPath, materialPath, tracerPath, impactPath };
+	const char *const texts[]	  = { sounds.c_str( ), materials.c_str( ), tracer, impact };
+	for ( int i = 0; success && i < 4; ++i ) {
+		success = PublishGeneratedFile( textPaths[ i ], texts[ i ], strlen( texts[ i ] ) );
+		if ( success ) {
+			owned.Append( textPaths[ i ] );
+		}
+	}
+	const char decls[] =
+		"model jkx_disruptor_world_model\n{\nmesh models/q3convert/jkx_disruptor_world.md5mesh\n}\n"
+		"entityDef jkx_player_kyle_disruptor\n{\n\"inherit\" \"jkx_player_kyle_bowcaster\"\n"
+		"\"def_weapon3\" \"weapon_jkx_disruptor\"\n}\n"
+		"entityDef jkx_disruptor_view_style\n{\n\"viewoffset\" \"0 0 0\"\n}\n"
+		"entityDef weapon_jkx_disruptor\n{\n\"inherit\" \"weapon_blaster\"\n\"weaponclass\" \"rvWeaponJKXDisruptor\"\n"
+		"\"jkx_disruptor\" \"1\"\n\"jkx_power_cell_ammo\" \"1\"\n"
+		"\"model_view\" \"jkx_disruptor_view_model\"\n\"model_view_strogg\" \"jkx_disruptor_view_model\"\n"
+		"\"model_world\" \"jkx_disruptor_world_model\"\n\"joint_attach\" \"PST_ATTACHER\"\n"
+		"\"joint_view_barrel\" \"tag_flash\"\n\"joint_view_flash\" \"tag_flash\"\n\"launchFromBarrel\" \"0\"\n"
+		"\"def_viewStyle\" \"jkx_disruptor_view_style\"\n\"def_viewStyle1\" \"jkx_disruptor_view_style\"\n"
+		"\"clipSize\" \"0\"\n\"ammoType\" \"\"\n\"ammoRequired\" \"0\"\n\"zoomFov\" \"30\"\n"
+		"\"fireRate\" \"0.6\"\n\"altFireRate\" \"1.3\"\n"
+		"\"def_hitscan\" \"jkx_disruptor_hitscan\"\n\"def_althitscan\" \"jkx_disruptor_alt_hitscan\"\n"
+		"\"def_projectile\" \"\"\n\"def_altprojectile\" \"\"\n"
+		"\"snd_fire\" \"jkx_disruptor_fire\"\n\"snd_alt_fire\" \"jkx_disruptor_alt_fire\"\n"
+		"\"snd_charge\" \"jkx_disruptor_charge\"\n\"snd_raise\" \"jkx_disruptor_select\"\n"
+		"\"snd_zoomin\" \"jkx_disruptor_zoom_start\"\n\"snd_zoomout\" \"jkx_disruptor_zoom_end\"\n"
+		"\"inv_icon\" \"textures/q3convert/jkx_disruptor_icon\"\n\"inv_name\" \"#str_981124\"\n"
+		"\"flashRadius\" \"64\"\n\"flashColor\" \"1 0.7 0.2\"\n"
+		"\"jkx_primary_flash_color\" \"1 0.7 0.2\"\n\"jkx_alt_flash_color\" \"1 0.7 0.2\"\n"
+		"\"mtr_flashShader\" \"jkx/disruptor/flash\"\n"
+		"\"fx_muzzleflash\" \"\"\n\"fx_altmuzzleflash\" \"\"\n"
+		"\"fx_muzzleflash_world\" \"\"\n\"fx_altmuzzleflash_world\" \"\"\n}\n"
+		"entityDef jkx_weapon_disruptor_pickup\n{\n\"spawnclass\" \"idItem\"\n"
+		"\"model\" \"models/q3convert/jkx_disruptor_world.md5mesh\"\n\"inv_weapon\" \"weapon_jkx_disruptor\"\n"
+		"\"inv_ammo_jkx_powercell\" \"50\"\n\"inv_name\" \"#str_981124\"\n"
+		"\"inv_icon\" \"textures/q3convert/jkx_disruptor_icon\"\n"
+		"\"mins\" \"-10 -10 -2\"\n\"maxs\" \"10 10 12\"\n\"triggerbounds\" \"32 32 24\"\n"
+		"\"spin\" \"0\"\n\"respawn\" \"0\"\n\"no_respawn\" \"1\"\n}\n"
+		"entityDef jkx_disruptor_hitscan\n{\n\"jkx_impact_push\" \"300\"\n\"def_damage\" \"jkx_disruptor_damage\"\n"
+		"\"range\" \"8192\"\n\"penetrate\" \"0\"\n\"trace_size\" \"0\"\n"
+		"\"tracerchance\" \"1\"\n\"fx_tracer\" \"effects/q3convert/jkx_disruptor_tracer.fx\"\n"
+		"\"fx_impact\" \"effects/q3convert/jkx_disruptor_impact.fx\"\n}\n"
+		"entityDef jkx_disruptor_alt_hitscan\n{\n\"inherit\" \"jkx_disruptor_hitscan\"\n"
+		"\"def_damage\" \"jkx_disruptor_alt_damage\"\n}\n"
+		"entityDef jkx_disruptor_damage\n{\n\"jkx_impact_push\" \"300\"\n\"jkx_blast_push\" \"1800\"\n\"damage\" "
+		"\"14\"\n\"noDifficultyScale\" \"1\"\n}\n"
+		"entityDef jkx_disruptor_alt_damage\n{\n\"jkx_impact_push\" \"300\"\n\"jkx_blast_push\" \"1800\"\n\"damage\" "
+		"\"12\"\n\"noDifficultyScale\" \"1\"\n}\n";
+	if ( success && PublishGeneratedFile( definition, decls, sizeof( decls ) - 1 ) ) {
+		common->Printf( "q3Convert: exported native JK2 player disruptor bundle\n" );
+		return;
+	}
+	for ( int i = owned.Num( ) - 1; i >= 0; --i ) {
+		fileSystem->RemoveFileChecked( owned[ i ] );
+	}
+	common->Warning( "q3Convert: player disruptor export failed" );
+}
+
+static void ExportJK2PlayerDeployable( const char *base, bool pack ) {
+	const char *name	 = pack ? "detpack" : "tripmine";
+	const char *previous = pack ? "tripmine" : "disruptor";
+	if ( fileSystem->ReadFile( va( "def/jkx_player_%s.def", previous ), NULL ) <= 0 ||
+		 fileSystem->ReadFile( "effects/q3convert/jkx_thermal_explosion.fx", NULL ) <= 0 ) {
+		common->Warning( "q3Convert: export jk2-player-%s before the %s bundle", previous, name );
+		return;
+	}
+	const idStr definition	 = va( "def/jkx_player_%s.def", name );
+	const idStr soundPath	 = va( "sound/jkx_player_%s.sndshd", name );
+	const idStr materialPath = va( "materials/q3convert/jkx_%s.mtr", name );
+	const idStr iconPath	 = va( "textures/q3convert/jkx_%s_icon.tga", name );
+	const idStr worldPath	 = va( "models/q3convert/jkx_%s_world.md5mesh", name );
+	const idStr outputs[]	 = { definition, soundPath, materialPath, iconPath, worldPath };
+	for ( const idStr &path : outputs ) {
+		if ( !RefreshFileSlotAvailable( path ) ) {
+			common->Warning( "q3Convert: %s bundle output already exists: %s", name, path.c_str( ) );
+			return;
+		}
+	}
+	if ( !pack && !RefreshFileSlotAvailable( "textures/q3convert/jkx_tripmine_beam.jpg" ) ) {
+		common->Warning( "q3Convert: tripmine beam output already exists" );
+		return;
+	}
+	assetSet_t assets;
+	if ( !OpenSources( base, assets ) ) {
+		return;
+	}
+	idList<idStr> owned;
+	bool		  success = ExportJK2TaggedWeaponView( base, pack ? JK2_VIEW_DETPACK : JK2_VIEW_TRIPMINE, &owned );
+	const char	 *worldSource =
+		pack ? "models/weapons2/detpack/det_pack_w.glm" : "models/weapons2/laser_trap/laser_trap_w.glm";
+	if ( success ) {
+		const int before = owned.Num( );
+		ExportSkeletal( base, worldSource, "*default", va( "jkx_%s_world", name ), NULL, NULL, "-", 0.0f, false,
+						&owned );
+		success = owned.Num( ) > before;
+	}
+	if ( success && pack ) {
+		const int before = owned.Num( );
+		ExportSkeletal( base, "models/weapons2/detpack/det_pack_proj.glm", "*default", "jkx_detpack_deployed", NULL,
+						NULL, "-", 0.0f, false, &owned );
+		success = owned.Num( ) > before;
+	}
+	if ( success ) {
+		success = ExportStaticMd3(
+			base, pack ? "models/weapons2/detpack/det_pack_pu.md3" : "models/weapons2/laser_trap/laser_trap_pu.md3",
+			va( "jkx_%s_ammo", name ), &owned );
+	}
+	assetReference_t	  source;
+	idList<unsigned char> bytes;
+	if ( success ) {
+		success = assets.Find( va( "gfx/hud/w_icon_%s.tga", name ), source ) &&
+				  assets.Read( source, bytes, 512u * 1024u ) &&
+				  PublishGeneratedFile( iconPath, bytes.Ptr( ), bytes.Num( ) );
+		if ( success ) {
+			owned.Append( iconPath );
+		}
+	}
+	idStr materials;
+	if ( success && !pack ) {
+		const idStr beamPath = "textures/q3convert/jkx_tripmine_beam.jpg";
+		success				 = assets.Find( "gfx/effects/sabers/red_line.jpg", source ) &&
+							   assets.Read( source, bytes, 512u * 1024u ) &&
+							   PublishGeneratedFile( beamPath, bytes.Ptr( ), bytes.Num( ) );
+		if ( success ) {
+			owned.Append( beamPath );
+			materials = "jkx/tripmine/beam\n{\ntranslucent\nnoShadows\ntwoSided\n"
+						"{\nblend add\nmap textures/q3convert/jkx_tripmine_beam.jpg\ncolored\n}\n}\n";
+		}
+	}
+	// Both icons receive native GUI materials; no game-world emission is added.
+	materials +=
+		va( "textures/q3convert/jkx_%s_icon\n{\nnoShadows\n{\nblend blend\nmap %s\n}\n}\n", name, iconPath.c_str( ) );
+
+	struct deployCue_t {
+		const char *source;
+		const char *alias;
+		bool		loop;
+	};
+
+	const deployCue_t cues[] = { { "fire.mp3", "fire", false },		  { "stick.mp3", "stick", false },
+								 { "warning.mp3", "warning", false }, { "select.mp3", "select", false },
+								 { "explode.mp3", "explode", false }, { "hum_loop.wav", "hum", true } };
+	idStr			  sounds;
+	uint64_t		  outputBudget = 8u * 1024u * 1024u;
+	uint64_t		  workBudget   = bspSettings_t( ).maximumReferences;
+	for ( int i = 0; success && i < ( pack ? 5 : 6 ); ++i ) {
+		const deployCue_t &cue		  = cues[ i ];
+		const char		  *directory  = pack || i == 3 || i == 4 ? "detpack" : "laser_trap";
+		const idStr		   sourceName = va( "sound/weapons/%s/%s", directory, cue.source );
+		const idStr		   sample	  = va( "sound/q3convert/jkx_%s_%s.wav", name, cue.alias );
+		success = ResolveIcarusSound( assets, sourceName, source ) &&
+				  ExportResolvedSound( assets, source, sample, 512u * 1024u, &outputBudget, &workBudget );
+		if ( success ) {
+			owned.Append( sample );
+			sounds += va( "jkx_%s_%s\n{\n%s%s\n}\n", name, cue.alias, cue.loop ? "looping\n" : "", sample.c_str( ) );
+		}
+	}
+	const idStr		  textPaths[] = { soundPath, materialPath };
+	const char *const texts[]	  = { sounds.c_str( ), materials.c_str( ) };
+	for ( int i = 0; success && i < 2; ++i ) {
+		success = PublishGeneratedFile( textPaths[ i ], texts[ i ], strlen( texts[ i ] ) );
+		if ( success ) {
+			owned.Append( textPaths[ i ] );
+		}
+	}
+	const int slot	= pack ? 11 : 10;
+	const int label = pack ? 981126 : 981125;
+	idStr	  declarations =
+		va( "model jkx_%s_world_model\n{\nmesh models/q3convert/jkx_%s_world.md5mesh\n}\n", name, name );
+	declarations += va( "entityDef jkx_player_kyle_%s\n{\n\"inherit\" \"jkx_player_kyle_%s\"\n"
+						"\"def_weapon%d\" \"weapon_jkx_%s\"\n}\n",
+						name, previous, slot, name );
+	declarations += va( "entityDef jkx_%s_view_style\n{\n\"viewoffset\" \"0 0 0\"\n}\n", name );
+	declarations +=
+		va( "entityDef weapon_jkx_%s\n{\n\"inherit\" \"weapon_blaster\"\n"
+			"\"weaponclass\" \"%s\"\n\"jkx_%s_ammo\" \"1\"\n"
+			"\"model_view\" \"jkx_%s_view_model\"\n\"model_view_strogg\" \"jkx_%s_view_model\"\n"
+			"\"model_world\" \"jkx_%s_world_model\"\n\"joint_attach\" \"PST_ATTACHER\"\n"
+			"\"joint_view_barrel\" \"tag_flash\"\n\"joint_view_flash\" \"tag_flash\"\n"
+			"\"def_viewStyle\" \"jkx_%s_view_style\"\n\"def_viewStyle1\" \"jkx_%s_view_style\"\n"
+			"\"clipSize\" \"0\"\n\"ammoType\" \"\"\n\"ammoRequired\" \"0\"\n\"zoomFov\" \"-1\"\n"
+			"\"fireRate\" \"0.8\"\n\"altFireRate\" \"0.4\"\n\"def_hitscan\" \"\"\n\"def_althitscan\" \"\"\n"
+			"\"def_projectile\" \"jkx_%s_projectile\"\n\"def_altprojectile\" \"jkx_%s_%s\"\n"
+			"\"snd_fire\" \"jkx_%s_fire\"\n\"snd_alt_fire\" \"jkx_%s_fire\"\n\"snd_raise\" \"jkx_%s_select\"\n"
+			"\"inv_icon\" \"textures/q3convert/jkx_%s_icon\"\n\"inv_name\" \"#str_%d\"\n"
+			"\"flashRadius\" \"0\"\n\"fx_muzzleflash\" \"\"\n\"fx_altmuzzleflash\" \"\"\n"
+			"\"fx_muzzleflash_world\" \"\"\n\"fx_altmuzzleflash_world\" \"\"\n}\n",
+			name, pack ? "rvWeaponJKXDetPack" : "rvWeaponJKXTripMine", name, name, name, name, name, name, name, name,
+			pack ? "projectile" : "proximity_projectile", name, name, name, name, label );
+	declarations += va( "entityDef jkx_ammo_%s\n{\n\"spawnclass\" \"idItem\"\n"
+						"\"model\" \"models/q3convert/jkx_%s_ammo.lwo\"\n\"inv_ammo_jkx_%s\" \"3\"\n"
+						"\"inv_weapon\" \"weapon_jkx_%s\"\n\"inv_name\" \"#str_%d\"\n"
+						"\"mins\" \"-8 -8 0\"\n\"maxs\" \"8 8 16\"\n\"triggerbounds\" \"32 32 24\"\n"
+						"\"spin\" \"0\"\n\"respawn\" \"0\"\n\"no_respawn\" \"1\"\n}\n",
+						name, name, name, name, label );
+	declarations += va( "entityDef jkx_weapon_%s_pickup\n{\n\"inherit\" \"jkx_ammo_%s\"\n"
+						"\"model\" \"models/q3convert/jkx_%s_world.md5mesh\"\n\"inv_ammo_jkx_%s\" \"50\"\n}\n",
+						name, name, name, name );
+	declarations +=
+		va( "entityDef jkx_%s_projectile\n{\n\"jkx_corpse_impacts\" \"1\"\n\"inherit\" \"projectile_grenade\"\n"
+			"\"spawnclass\" \"idJKXDeployedCharge\"\n\"jkx_deploy\" \"%d\"\n"
+			"\"model\" \"models/q3convert/jkx_%s_%s.md5mesh\"\n\"speed\" \"500\"\n\"velocity\" \"500 0 0\"\n"
+			"\"gravity\" \"%d\"\n\"fuse\" \"300\"\n\"detonate_on_fuse\" \"0\"\n"
+			"\"detonate_on_world\" \"0\"\n\"detonate_on_actor\" \"1\"\n\"detonate_on_death\" \"1\"\n"
+			"\"health\" \"5\"\n\"mins\" \"-3 -3 -3\"\n\"maxs\" \"3 3 3\"\n"
+			"\"def_damage\" \"jkx_%s_damage\"\n\"def_splash_damage\" \"jkx_%s_damage\"\n"
+			"\"snd_explode\" \"jkx_%s_explode\"\n\"snd_bounce\" \"jkx_%s_stick\"\n\"snd_fly\" \"\"\n"
+			"\"fx_fly\" \"\"\n\"fx_impact\" \"effects/q3convert/jkx_thermal_explosion.fx\"\n"
+			"\"fx_detonate\" \"effects/q3convert/jkx_thermal_explosion.fx\"\n"
+			"\"mtr_jkx_trip_beam\" \"jkx/tripmine/beam\"\n}\n",
+			name, pack ? 2 : 1, name, pack ? "deployed" : "world", pack ? 1 : 0, name, name, name, name );
+	if ( !pack ) {
+		declarations += "entityDef jkx_tripmine_proximity_projectile\n{\n\"inherit\" "
+						"\"jkx_tripmine_projectile\"\n\"jkx_proximity\" \"1\"\n}\n";
+	}
+	declarations += va( "entityDef jkx_%s_damage\n{\n\"jkx_impact_push\" \"300\"\n\"jkx_blast_push\" "
+						"\"1800\"\n\"damage\" \"100\"\n\"radius\" \"200\"\n\"noDifficultyScale\" \"1\"\n}\n",
+						name );
+	if ( success && PublishGeneratedFile( definition, declarations.c_str( ), declarations.Length( ) ) ) {
+		common->Printf( "q3Convert: exported native JK2 player %s bundle\n", name );
+		return;
+	}
+	for ( int i = owned.Num( ) - 1; i >= 0; --i ) {
+		fileSystem->RemoveFileChecked( owned[ i ] );
+	}
+	common->Warning( "q3Convert: player %s export failed", name );
+}
+
+static void ExportJK2ArsenalPickups( const char *base ) {
+	const char *const dependencies[] = {
+		"def/jkx_player_repeater.def",	"def/jkx_player_flechette.def", "def/jkx_player_rocket.def",
+		"def/jkx_player_demp2.def",		"def/jkx_player_thermal.def",	"def/jkx_player_bowcaster.def",
+		"def/jkx_player_disruptor.def", "def/jkx_player_tripmine.def",	"def/jkx_player_detpack.def",
+		"def/jkx_player_baton.def",		"def/jkx_e11_player.def",		"sound/q3convert/jkx_e11_player_pickup.wav" };
+	for ( const char *dependency : dependencies ) {
+		if ( fileSystem->ReadFile( dependency, NULL ) <= 0 ) {
+			common->Warning( "q3Convert: arsenal pickup dependency is missing: %s", dependency );
+			return;
+		}
+	}
+	const idStr output		 = "def/jkx_arsenal_pickups.def";
+	const idStr iconPath	 = "textures/q3convert/jkx_arsenal_rockets_icon.tga";
+	const idStr materialPath = "materials/q3convert/jkx_arsenal_pickups.mtr";
+	const idStr paths[]		 = { output, iconPath, materialPath, "models/q3convert/jkx_arsenal_rockets.lwo" };
+	for ( const idStr &path : paths ) {
+		if ( !RefreshFileSlotAvailable( path ) ) {
+			common->Warning( "q3Convert: arsenal pickup output already exists: %s", path.c_str( ) );
+			return;
+		}
+	}
+	idList<idStr>		  owned;
+	bool				  success = ExportStaticMd3( base, "models/items/rockets.md3", "jkx_arsenal_rockets", &owned );
+	assetSet_t			  assets;
+	assetReference_t	  source;
+	idList<unsigned char> bytes;
+	if ( success ) {
+		success = OpenSources( base, assets ) && assets.Find( "gfx/hud/rockets.tga", source ) &&
+				  assets.Read( source, bytes, 512u * 1024u ) &&
+				  PublishGeneratedFile( iconPath, bytes.Ptr( ), bytes.Num( ) );
+		if ( success ) {
+			owned.Append( iconPath );
+		}
+	}
+	const char material[] = "textures/q3convert/jkx_arsenal_rockets_icon\n{\nnoShadows\n"
+							"{\nblend blend\nmap textures/q3convert/jkx_arsenal_rockets_icon.tga\n}\n}\n";
+	if ( success && PublishGeneratedFile( materialPath, material, sizeof( material ) - 1 ) ) {
+		owned.Append( materialPath );
+	} else {
+		success = false;
+	}
+
+	struct pickup_t {
+		const char *name;
+		const char *model;
+		const char *pool;
+		int			label;
+	};
+
+	const pickup_t missing[] = { { "bowcaster", "bowcaster", "jkx_powercell", 981123 },
+								 { "repeater", "repeater", "jkx_metal_bolts", 981118 },
+								 { "flechette", "flechette", "jkx_metal_bolts", 981119 },
+								 { "rocket", "rocket", "rocketlauncher", 981120 } };
+	idStr		   declarations;
+	for ( const pickup_t &pickup : missing ) {
+		declarations +=
+			va( "entityDef jkx_weapon_%s_pickup\n{\n\"spawnclass\" \"idItem\"\n"
+				"\"model\" \"models/q3convert/jkx_%s_world.md5mesh\"\n\"inv_weapon\" \"weapon_jkx_%s\"\n"
+				"\"inv_ammo_%s\" \"50\"\n\"inv_name\" \"#str_%d\"\n"
+				"\"inv_icon\" \"textures/q3convert/jkx_%s_icon\"\n\"snd_acquire\" \"jkx_e11_player_pickup\"\n"
+				"\"mins\" \"-10 -10 -2\"\n\"maxs\" \"10 10 12\"\n\"triggerbounds\" \"32 32 24\"\n"
+				"\"spin\" \"0\"\n\"respawn\" \"0\"\n\"no_respawn\" \"1\"\n}\n",
+				pickup.name, pickup.model, pickup.name, pickup.pool, pickup.label, pickup.name );
+	}
+	declarations +=
+		"entityDef jkx_ammo_rockets\n{\n\"spawnclass\" \"idItem\"\n"
+		"\"model\" \"models/q3convert/jkx_arsenal_rockets.lwo\"\n\"inv_ammo_rocketlauncher\" \"3\"\n"
+		"\"inv_icon\" \"textures/q3convert/jkx_arsenal_rockets_icon\"\n\"inv_name\" \"#str_981120\"\n"
+		"\"mins\" \"-8 -8 0\"\n\"maxs\" \"8 8 16\"\n\"triggerbounds\" \"32 32 24\"\n"
+		"\"snd_acquire\" \"jkx_e11_player_pickup\"\n\"spin\" \"0\"\n\"respawn\" \"0\"\n\"no_respawn\" \"1\"\n}\n";
+
+	struct sourcePickup_t {
+		const char *name;
+		const char *parent;
+		int			slot;
+		int			count;
+		bool		ammoOnly;
+	};
+
+	// Historical commit1b7f5a605 admitted these ten weapon and four ammunition classes.
+	// Source aliases isolate adapted pickup behavior from qualified dropped-item classes.
+	const sourcePickup_t aliases[] = { { "weapon_disruptor", "jkx_weapon_disruptor_pickup", 3, 50, false },
+									   { "weapon_bowcaster", "jkx_weapon_bowcaster_pickup", 4, 50, false },
+									   { "weapon_repeater", "jkx_weapon_repeater_pickup", 5, 50, false },
+									   { "weapon_demp2", "jkx_item_demp2", 6, 50, false },
+									   { "weapon_flechette", "jkx_weapon_flechette_pickup", 7, 50, false },
+									   { "weapon_rocket", "jkx_weapon_rocket_pickup", 8, 50, false },
+									   { "weapon_thermal", "jkx_weapon_thermal_pickup", 9, 50, false },
+									   { "weapon_tripmine", "jkx_weapon_tripmine_pickup", 10, 50, false },
+									   { "weapon_detpack", "jkx_weapon_detpack_pickup", 11, 50, false },
+									   { "weapon_baton", "jkx_item_baton", 12, 50, false },
+									   { "ammo_rockets", "jkx_ammo_rockets", 8, 3, true },
+									   { "ammo_thermal", "jkx_ammo_thermal", 9, 4, true },
+									   { "ammo_tripmine", "jkx_ammo_tripmine", 10, 3, true },
+									   { "ammo_detpack", "jkx_ammo_detpack", 11, 3, true } };
+	for ( const sourcePickup_t &alias : aliases ) {
+		declarations += va( "entityDef jkx_source_%s\n{\n\"inherit\" \"%s\"\n"
+							"\"spawnclass\" \"idJKXArsenalPickup\"\n\"jkx_arsenal_slot\" \"%d\"\n"
+							"\"jkx_arsenal_ammo_only\" \"%d\"\n\"count\" \"%d\"\n"
+							"\"spin\" \"0\"\n\"respawn\" \"0\"\n\"no_respawn\" \"1\"\n}\n",
+							alias.name, alias.parent, alias.slot, alias.ammoOnly ? 1 : 0, alias.count );
+	}
+	if ( success && PublishGeneratedFile( output, declarations.c_str( ), declarations.Length( ) ) ) {
+		common->Printf( "q3Convert: exported 14 JK2 source arsenal pickup aliases and native rocket ammunition\n" );
+		return;
+	}
+	for ( int i = owned.Num( ) - 1; i >= 0; --i ) {
+		fileSystem->RemoveFileChecked( owned[ i ] );
+	}
+	common->Warning( "q3Convert: source arsenal pickup export failed" );
+}
+
+static void ExportJK2PlayerFlechette( const char *base ) {
+	const idStr defPath		 = "def/jkx_player_flechette.def";
+	const idStr soundPath	 = "sound/jkx_player_flechette.sndshd";
+	const idStr materialPath = "materials/q3convert/jkx_flechette.mtr";
+	const idStr effectPath	 = "effects/q3convert/jkx_flechette_blast.fx";
+	if ( fileSystem->ReadFile( "def/jkx_player_repeater.def", NULL ) <= 0 ) {
+		common->Warning( "q3Convert: export jk2-player-repeater before the flechette bundle" );
+		return;
+	}
+	const idStr outputPaths[] = { defPath, soundPath, materialPath, effectPath };
+	for ( const idStr &path : outputPaths ) {
+		if ( fileSystem->ReadFile( path, NULL ) >= 0 || fileSystem->ReadFile( path + ".pending", NULL ) >= 0 ) {
+			common->Warning( "q3Convert: player flechette bundle already exists: %s", path.c_str( ) );
+			return;
+		}
+	}
+	assetSet_t assets;
+	if ( !OpenSources( base, assets ) ) {
+		return;
+	}
+	idList<idStr> owned;
+	bool		  success = ExportJK2TaggedWeaponView( base, JK2_VIEW_FLECHETTE, &owned );
+	if ( success ) {
+		const int before = owned.Num( );
+		ExportSkeletal( base, "models/weapons2/golan_arms/golan_arms_w.glm", "*default", "jkx_flechette_world", NULL,
+						NULL, "-", 0.0f, false, &owned );
+		success =
+			owned.Num( ) > before &&
+			ExportStaticMd3( base, "models/weapons2/golan_arms/projectilemain.md3", "jkx_flechette_pellet", &owned ) &&
+			ExportStaticMd3( base, "models/weapons2/golan_arms/projectile.md3", "jkx_flechette_grenade", &owned );
+	}
+	const char *const imageSources[] = { "gfx/effects/whiteglow.jpg", "gfx/hud/w_icon_flechette.tga" };
+	const char *const imageOutputs[] = { "textures/q3convert/jkx_flechette_glow.jpg",
+										 "textures/q3convert/jkx_flechette_icon.tga" };
+	for ( int i = 0; success && i < 2; ++i ) {
+		assetReference_t	  source;
+		idList<unsigned char> bytes;
+		success = assets.Find( imageSources[ i ], source ) && assets.Read( source, bytes, 512u * 1024u ) &&
+				  PublishGeneratedFile( imageOutputs[ i ], bytes.Ptr( ), bytes.Num( ) );
+		if ( success ) {
+			owned.Append( imageOutputs[ i ] );
+		}
+	}
+	const char *const sources[] = { "fire.mp3",		 "alt_fire.mp3",   "ricochet1.wav",
+									"ricochet2.wav", "shot_death.mp3", "select.mp3" };
+	const char *const cues[]	= { "fire", "alt_fire", "ricochet1", "ricochet2", "explode", "select" };
+	idStr			  sounds;
+	uint64_t		  outputBudget = 4u * 1024u * 1024u;
+	uint64_t		  workBudget   = bspSettings_t( ).maximumReferences;
+	for ( int i = 0; success && i < 6; ++i ) {
+		const idStr		 name	= "sound/weapons/flechette/" + idStr( sources[ i ] );
+		const idStr		 sample = va( "sound/q3convert/jkx_flechette_%s.wav", cues[ i ] );
+		assetReference_t source;
+		success = ResolveIcarusSound( assets, name, source ) &&
+				  ExportResolvedSound( assets, source, sample, 512u * 1024u, &outputBudget, &workBudget );
+		if ( success ) {
+			owned.Append( sample );
+			if ( i < 2 || i > 3 ) {
+				sounds += va( "jkx_flechette_%s\n{\n%s\n}\n", cues[ i ], sample.c_str( ) );
+			}
+		}
+	}
+	sounds += "jkx_flechette_ricochet\n{\nsound/q3convert/jkx_flechette_ricochet1.wav\n"
+			  "sound/q3convert/jkx_flechette_ricochet2.wav\n}\n";
+	const char	materials[]	  = "jkx/flechette/glow\n{\ntranslucent\nnoShadows\ntwoSided\n"
+								"{\nblend add\nmap textures/q3convert/jkx_flechette_glow.jpg\nclamp\ncolored\n}\n}\n";
+	const char	effect[]	  = "effect effects/q3convert/jkx_flechette_blast\n{\nsize 128\n"
+								"spawner \"flash\"\n{\ncount 1,1\nsprite\n{\nduration 0.25,0.25\nblend add\n"
+								"material \"jkx/flechette/glow\"\nstart { size { point 28,28 } fade { point 1 } }\n"
+								"end { size { point 80,80 } fade { point 0 } }\n}\n}\n}\n";
+	const idStr textPaths[]	  = { soundPath, materialPath, effectPath };
+	const char *const texts[] = { sounds.c_str( ), materials, effect };
+	for ( int i = 0; success && i < 3; ++i ) {
+		success = PublishGeneratedFile( textPaths[ i ], texts[ i ], strlen( texts[ i ] ) );
+		if ( success ) {
+			owned.Append( textPaths[ i ] );
+		}
+	}
+
+	// The retail SP weapons.dat and g_weapon.cpp define one shared reserve,
+	// six primary pellets and a pair of timed secondary grenades.
+	const char definition[] =
+		"model jkx_flechette_world_model\n{\nmesh models/q3convert/jkx_flechette_world.md5mesh\n}\n"
+		"entityDef jkx_flechette_view_style\n{\n\"viewoffset\" \"0 0 0\"\n}\n"
+		"entityDef jkx_player_kyle_flechette\n{\n\"inherit\" \"jkx_player_kyle_repeater\"\n"
+		"\"def_weapon7\" \"weapon_jkx_flechette\"\n}\n"
+		"entityDef weapon_jkx_flechette\n{\n\"inherit\" \"weapon_jkx_repeater\"\n"
+		"\"weaponclass\" \"rvWeaponJKXFlechette\"\n\"jkx_flechette\" \"1\"\n"
+		"\"model_view\" \"jkx_flechette_view_model\"\n\"model_view_strogg\" \"jkx_flechette_view_model\"\n"
+		"\"model_world\" \"jkx_flechette_world_model\"\n"
+		"\"def_viewStyle\" \"jkx_flechette_view_style\"\n\"def_viewStyle1\" \"jkx_flechette_view_style\"\n"
+		"\"fireRate\" \"0.55\"\n\"altFireRate\" \"0.4\"\n"
+		"\"def_projectile\" \"jkx_flechette_pellet\"\n\"def_altprojectile\" \"jkx_flechette_grenade\"\n"
+		"\"snd_fire\" \"jkx_flechette_fire\"\n\"snd_alt_fire\" \"jkx_flechette_alt_fire\"\n"
+		"\"snd_raise\" \"jkx_flechette_select\"\n\"inv_icon\" \"textures/q3convert/jkx_flechette_icon\"\n"
+		"\"inv_name\" \"#str_981119\"\n"
+		"\"flashColor\" \"1 0.55 0.2 1\"\n\"jkx_primary_flash_color\" \"1 0.55 0.2\"\n"
+		"\"jkx_alt_flash_color\" \"1 0.55 0.2\"\n}\n"
+		"entityDef jkx_flechette_pellet\n{\n\"inherit\" \"jkx_repeater_primary_projectile\"\n"
+		"\"def_jkx_bolt\" \"jkx_flechette_bolt\"\n\"jkx_flechette_pellet\" \"1\"\n"
+		"\"model\" \"models/q3convert/jkx_flechette_pellet.lwo\"\n"
+		"\"def_damage\" \"jkx_flechette_pellet_damage\"\n"
+		"\"velocity\" \"3500 0 0\"\n\"gravity\" \"0\"\n"
+		"\"bounce\" \"0.25\"\n\"bounce_count\" \"2\"\n"
+		"\"detonate_on_world\" \"0\"\n\"detonate_on_actor\" \"1\"\n"
+		"\"snd_ricochet\" \"jkx_flechette_ricochet\"\n\"snd_explode\" \"\"\n"
+		"\"light_radius\" \"24\"\n\"light_color\" \"1 0.55 0.2\"\n}\n"
+		"entityDef jkx_flechette_grenade\n{\n\"jkx_corpse_impacts\" \"1\"\n\"inherit\" \"projectile_blaster\"\n"
+		"\"spawnclass\" \"idProjectile\"\n\"jkx_flechette_grenade\" \"1\"\n"
+		"\"model\" \"models/q3convert/jkx_flechette_grenade.lwo\"\n"
+		"\"model_tracer\" \"\"\n\"fx_fly\" \"\"\n\"snd_fly\" \"\"\n"
+		"\"def_damage\" \"jkx_flechette_grenade_damage\"\n\"def_splash_damage\" \"jkx_flechette_grenade_damage\"\n"
+		"\"velocity\" \"950 0 0\"\n\"gravity\" \"0.750469043\"\n\"mass\" \"4\"\n"
+		"\"mins\" \"-3 -3 -3\"\n\"maxs\" \"3 3 3\"\n"
+		"\"bounce\" \"0.5\"\n\"bounce_count\" \"-1\"\n"
+		"\"detonate_on_world\" \"0\"\n\"detonate_on_actor\" \"1\"\n\"detonate_on_fuse\" \"1\"\n"
+		"\"fuse\" \"1.5\"\n\"fuse_random\" \"2\"\n"
+		"\"snd_ricochet\" \"jkx_flechette_ricochet\"\n\"snd_explode\" \"jkx_flechette_explode\"\n"
+		"\"fx_impact\" \"effects/q3convert/jkx_flechette_blast.fx\"\n"
+		"\"fx_detonate\" \"effects/q3convert/jkx_flechette_blast.fx\"\n}\n"
+		"entityDef jkx_flechette_pellet_damage\n{\n\"jkx_impact_push\" \"300\"\n\"jkx_blast_push\" "
+		"\"1800\"\n\"damage\" \"15\"\n\"noDifficultyScale\" \"1\"\n}\n"
+		"entityDef jkx_flechette_grenade_damage\n{\n\"jkx_impact_push\" \"300\"\n\"jkx_blast_push\" "
+		"\"1800\"\n\"damage\" \"20\"\n\"radius\" \"128\"\n"
+		"\"noDifficultyScale\" \"1\"\n}\n"
+		"entityDef jkx_flechette_bolt\n{\n\"layers\" \"1\"\n"
+		"\"layer0_sprite\" \"1\"\n\"layer0_extent\" \"0 0 4\"\n\"layer0_color\" \"1 0.55 0.2 0.55\"\n"
+		"\"layer0_material\" \"jkx/flechette/glow\"\n}\n";
+	if ( success && PublishGeneratedFile( defPath, definition, sizeof( definition ) - 1 ) ) {
+		common->Printf( "q3Convert: exported native JK2 player Golan Arms flechette bundle\n" );
+		return;
+	}
+	for ( int i = owned.Num( ) - 1; i >= 0; --i ) {
+		fileSystem->RemoveFileChecked( owned[ i ] );
+	}
+	common->Warning( "q3Convert: player flechette export failed" );
+}
+
 void Convert_f( const idCmdArgs &args ) {
+	if ( args.Argc( ) == 3 && idStr::Icmp( args.Argv( 1 ), "jk2-post-hall-explosions" ) == 0 ) {
+		ExportJK2PostHallExplosions( args.Argv( 2 ) );
+		return;
+	}
 	if ( args.Argc( ) >= 2 && idStr::Icmp( args.Argv( 1 ), "grid-sample" ) == 0 ) {
 		if ( args.Argc( ) != 8 && ( args.Argc( ) != 9 || idStr::Icmp( args.Argv( 8 ), "neighbors" ) != 0 ) ) {
 			common->Printf( "q3Convert grid-sample <x> <y> <z> <nx> <ny> <nz> [neighbors]\n" );
@@ -3768,8 +16209,320 @@ void Convert_f( const idCmdArgs &args ) {
 		cmdSystem->BufferCommandArgs( CMD_EXEC_NOW, command );
 		return;
 	}
-	if ( args.Argc( ) == 5 && idStr::Icmp( args.Argv( 1 ), "sound" ) == 0 ) {
-		ExportIcarusSound( args.Argv( 2 ), args.Argv( 3 ), args.Argv( 4 ) );
+	if ( args.Argc( ) == 3 && idStr::Icmp( args.Argv( 1 ), "jk2-post-fuel-smoke" ) == 0 ) {
+		ExportJK2PostFuelSmoke( args.Argv( 2 ) );
+		return;
+	}
+	if ( args.Argc( ) == 3 && idStr::Icmp( args.Argv( 1 ), "jk2-player-thermal" ) == 0 ) {
+		ExportJK2PlayerThermal( args.Argv( 2 ) );
+		return;
+	}
+	if ( args.Argc( ) == 3 && idStr::Icmp( args.Argv( 1 ), "jk2-player-demp2" ) == 0 ) {
+		ExportJK2PlayerDEMP2( args.Argv( 2 ) );
+		return;
+	}
+	if ( args.Argc( ) == 3 && idStr::Icmp( args.Argv( 1 ), "jk2-player-rocket" ) == 0 ) {
+		ExportJK2PlayerRocket( args.Argv( 2 ) );
+		return;
+	}
+	if ( args.Argc( ) == 3 && idStr::Icmp( args.Argv( 1 ), "jk2-player-flechette" ) == 0 ) {
+		ExportJK2PlayerFlechette( args.Argv( 2 ) );
+		return;
+	}
+	if ( args.Argc( ) == 3 && idStr::Icmp( args.Argv( 1 ), "jk2-player-tripmine" ) == 0 ) {
+		ExportJK2PlayerDeployable( args.Argv( 2 ), false );
+		return;
+	}
+	if ( args.Argc( ) == 3 && idStr::Icmp( args.Argv( 1 ), "jk2-arsenal-pickups" ) == 0 ) {
+		ExportJK2ArsenalPickups( args.Argv( 2 ) );
+		return;
+	}
+	if ( args.Argc( ) == 3 && idStr::Icmp( args.Argv( 1 ), "jk2-player-detpack" ) == 0 ) {
+		ExportJK2PlayerDeployable( args.Argv( 2 ), true );
+		return;
+	}
+	if ( args.Argc( ) == 3 && idStr::Icmp( args.Argv( 1 ), "jk2-player-disruptor" ) == 0 ) {
+		ExportJK2PlayerDisruptor( args.Argv( 2 ) );
+		return;
+	}
+	if ( args.Argc( ) == 3 && idStr::Icmp( args.Argv( 1 ), "jk2-player-bowcaster" ) == 0 ) {
+		ExportJK2PlayerBowcaster( args.Argv( 2 ) );
+		return;
+	}
+	if ( args.Argc( ) == 3 && idStr::Icmp( args.Argv( 1 ), "jk2-player-repeater" ) == 0 ) {
+		ExportJK2PlayerRepeater( args.Argv( 2 ) );
+		return;
+	}
+	if ( args.Argc( ) == 3 && idStr::Icmp( args.Argv( 1 ), "jk2-player-baton" ) == 0 ) {
+		ExportJK2PlayerBaton( args.Argv( 2 ) );
+		return;
+	}
+	if ( args.Argc( ) == 3 && idStr::Icmp( args.Argv( 1 ), "jk2-player-e11" ) == 0 ) {
+		ExportJK2PlayerE11( args.Argv( 2 ) );
+		return;
+	}
+	if ( args.Argc( ) == 3 && idStr::Icmp( args.Argv( 1 ), "jk2-e11-effects" ) == 0 ) {
+		ExportJK2E11Effects( args.Argv( 2 ) );
+		return;
+	}
+	if ( args.Argc( ) == 3 && idStr::Icmp( args.Argv( 1 ), "jk2-turret-effects" ) == 0 ) {
+		ExportJK2TurretEffects( args.Argv( 2 ) );
+		return;
+	}
+	if ( args.Argc( ) == 3 && idStr::Icmp( args.Argv( 1 ), "jk2-player-saber" ) == 0 ) {
+		ExportJK2PlayerSaber( args.Argv( 2 ) );
+		return;
+	}
+	if ( args.Argc( ) == 3 && idStr::Icmp( args.Argv( 1 ), "jk2-saber-directions" ) == 0 ) {
+		ExportJK2DirectionalSaber( args.Argv( 2 ) );
+		return;
+	}
+	if ( args.Argc( ) == 3 && idStr::Icmp( args.Argv( 1 ), "jk2-saber-styles" ) == 0 ) {
+		ExportJK2SaberStyles( args.Argv( 2 ) );
+		return;
+	}
+	if ( args.Argc( ) == 3 && idStr::Icmp( args.Argv( 1 ), "jk2-kyle-presentation" ) == 0 ) {
+		ExportJK2KylePresentation( args.Argv( 2 ) );
+		return;
+	}
+	if ( args.Argc( ) == 3 && idStr::Icmp( args.Argv( 1 ), "jk2-player-bryar" ) == 0 ) {
+		ExportJK2PlayerBryar( args.Argv( 2 ) );
+		return;
+	}
+	if ( args.Argc( ) == 3 && idStr::Icmp( args.Argv( 1 ), "jk2-force-audio" ) == 0 ) {
+		ExportJK2ForceAudio( args.Argv( 2 ) );
+		return;
+	}
+	if ( args.Argc( ) == 3 && idStr::Icmp( args.Argv( 1 ), "jk2-humanoid-af" ) == 0 ) {
+		ExportJK2HumanoidAF( args.Argv( 2 ) );
+		return;
+	}
+	if ( args.Argc( ) == 3 && idStr::Icmp( args.Argv( 1 ), "jk2-score" ) == 0 ) {
+		ExportJK2Score( args.Argv( 2 ) );
+		return;
+	}
+	if ( args.Argc( ) == 3 && idStr::Icmp( args.Argv( 1 ), "jk2-security-cameras" ) == 0 ) {
+		ExportJK2SecurityCameras( args.Argv( 2 ) );
+		return;
+	}
+	if ( args.Argc( ) == 3 && idStr::Icmp( args.Argv( 1 ), "jk2-interrogator-media" ) == 0 ) {
+		ExportJK2InterrogatorMedia( args.Argv( 2 ) );
+		return;
+	}
+	if ( args.Argc( ) == 3 && idStr::Icmp( args.Argv( 1 ), "jk2-probe-media" ) == 0 ) {
+		ExportJK2ProbeMedia( args.Argv( 2 ) );
+		return;
+	}
+	if ( args.Argc( ) == 3 && idStr::Icmp( args.Argv( 1 ), "jk2-gonk" ) == 0 ) {
+		ExportJK2Gonk( args.Argv( 2 ) );
+		return;
+	}
+	if ( args.Argc( ) == 3 && idStr::Icmp( args.Argv( 1 ), "jk2-npc-footsteps" ) == 0 ) {
+		ExportJK2NpcFootsteps( args.Argv( 2 ) );
+		return;
+	}
+	if ( args.Argc( ) == 3 && idStr::Icmp( args.Argv( 1 ), "jk2-npc-voices" ) == 0 ) {
+		ExportJK2NpcVoices( args.Argv( 2 ) );
+		return;
+	}
+	if ( args.Argc( ) == 3 && idStr::Icmp( args.Argv( 1 ), "jk2-sentry-sounds" ) == 0 ) {
+		ExportJK2SentrySounds( args.Argv( 2 ) );
+		return;
+	}
+	if ( args.Argc( ) == 3 && idStr::Icmp( args.Argv( 1 ), "jk2-sentry-model" ) == 0 ) {
+		ExportJK2SentryModel( args.Argv( 2 ) );
+		return;
+	}
+	if ( args.Argc( ) == 3 && idStr::Icmp( args.Argv( 1 ), "jk2-base-mouse" ) == 0 ) {
+		ExportJK2BaseMouse( args.Argv( 2 ) );
+		return;
+	}
+	if ( args.Argc( ) == 3 && idStr::Icmp( args.Argv( 1 ), "jk2-post-core-beam" ) == 0 ) {
+		ExportFixedBeamAsset( args.Argv( 2 ), true );
+		return;
+	}
+	if ( args.Argc( ) == 3 && idStr::Icmp( args.Argv( 1 ), "jk2-force-lightning" ) == 0 ) {
+		ExportForceLightningAsset( args.Argv( 2 ) );
+		return;
+	}
+	if ( args.Argc( ) == 3 && idStr::Icmp( args.Argv( 1 ), "fixed-beam-assets" ) == 0 ) {
+		ExportFixedBeamAsset( args.Argv( 2 ) );
+		return;
+	}
+	if ( args.Argc( ) == 3 && idStr::Icmp( args.Argv( 1 ), "jk2-base-ceiling-turret" ) == 0 ) {
+		ExportJK2BaseCeilingTurret( args.Argv( 2 ) );
+		return;
+	}
+	if ( args.Argc( ) == 3 && idStr::Icmp( args.Argv( 1 ), "jk2-base-tube-effects" ) == 0 ) {
+		ExportJK2BaseTubeEffects( args.Argv( 2 ) );
+		return;
+	}
+	if ( args.Argc( ) == 3 && idStr::Icmp( args.Argv( 1 ), "jk2-post-fuel-jets" ) == 0 ) {
+		ExportJK2PostFuelJets( args.Argv( 2 ) );
+		return;
+	}
+	if ( args.Argc( ) == 3 && idStr::Icmp( args.Argv( 1 ), "jk2-post-hall-trail" ) == 0 ) {
+		ExportJK2PostHallTrail( args.Argv( 2 ) );
+		return;
+	}
+	if ( args.Argc( ) == 3 && idStr::Icmp( args.Argv( 1 ), "jk2-post-hall-steam" ) == 0 ) {
+		ExportJK2PostHallSteam( args.Argv( 2 ) );
+		return;
+	}
+	if ( args.Argc( ) == 3 && idStr::Icmp( args.Argv( 1 ), "jk2-base-coolant-steam" ) == 0 ) {
+		ExportJK2BaseCoolantSteam( args.Argv( 2 ) );
+		return;
+	}
+	if ( args.Argc( ) == 3 && idStr::Icmp( args.Argv( 1 ), "jk2-reticles" ) == 0 ) {
+		ExportJK2Reticles( args.Argv( 2 ) );
+		return;
+	}
+	if ( args.Argc( ) == 3 && idStr::Icmp( args.Argv( 1 ), "jk2-bacta" ) == 0 ) {
+		ExportJK2Bacta( args.Argv( 2 ) );
+		return;
+	}
+	if ( args.Argc( ) == 3 && idStr::Icmp( args.Argv( 1 ), "jk2-cargo-assets" ) == 0 ) {
+		ExportJK2Cargo( args.Argv( 2 ) );
+		return;
+	}
+	if ( args.Argc( ) == 3 && idStr::Icmp( args.Argv( 1 ), "jk2-rack-items" ) == 0 ) {
+		ExportJK2RackItems( args.Argv( 2 ) );
+		return;
+	}
+	if ( args.Argc( ) == 3 && idStr::Icmp( args.Argv( 1 ), "jk2-floor-stations" ) == 0 ) {
+		ExportJK2FloorStations( args.Argv( 2 ) );
+		return;
+	}
+	if ( args.Argc( ) == 3 && idStr::Icmp( args.Argv( 1 ), "jk2-shield-pickups" ) == 0 ) {
+		ExportJK2ShieldPickups( args.Argv( 2 ) );
+		return;
+	}
+	if ( args.Argc( ) == 3 && idStr::Icmp( args.Argv( 1 ), "jk2-base-tripmine" ) == 0 ) {
+		ExportJK2BaseTripMine( args.Argv( 2 ) );
+		return;
+	}
+	if ( args.Argc( ) == 3 && idStr::Icmp( args.Argv( 1 ), "jk2-base-cinematic-crystal" ) == 0 ) {
+		idList<idStr> owned;
+		if ( ExportStaticMd3( args.Argv( 2 ), "models/map_objects/cinematics/crystal2.md3",
+							  "jkx_base_cinematic_crystal", &owned ) &&
+			 !ExportStaticMd3( args.Argv( 2 ), "models/map_objects/cinematics/crystal3.md3",
+							   "jkx_base_desk_crystal" ) ) {
+			for ( int i = owned.Num( ) - 1; i >= 0; --i ) {
+				if ( !fileSystem->RemoveFileChecked( owned[ i ].c_str( ) ) ) {
+					common->Warning( "q3Convert: cannot remove failed crystal asset '%s'", owned[ i ].c_str( ) );
+				}
+			}
+		}
+		return;
+	}
+	if ( args.Argc( ) == 3 && idStr::Icmp( args.Argv( 1 ), "jk2-base-cutter-machine" ) == 0 ) {
+		idList<idStr> owned;
+		if ( ExportStaticMd3( args.Argv( 2 ), "models/map_objects/kejim/cutter.md3", "jkx_base_cutter_machine",
+							  &owned ) &&
+			 !ExportStaticMd3( args.Argv( 2 ), "models/map_objects/kejim/cutter_u1.md3",
+							   "jkx_base_cutter_machine_used" ) ) {
+			for ( int i = owned.Num( ) - 1; i >= 0; --i ) {
+				if ( !fileSystem->RemoveFileChecked( owned[ i ].c_str( ) ) ) {
+					common->Warning( "q3Convert: cannot remove failed cutter asset '%s'", owned[ i ].c_str( ) );
+				}
+			}
+		}
+		return;
+	}
+	if ( args.Argc( ) == 3 && idStr::Icmp( args.Argv( 1 ), "jk2-base-crystal-break" ) == 0 ) {
+		ExportJK2CrystalBreak( args.Argv( 2 ) );
+		return;
+	}
+	if ( args.Argc( ) == 3 && idStr::Icmp( args.Argv( 1 ), "jk2-base-generator" ) == 0 ) {
+		ExportStaticMd3( args.Argv( 2 ), "models/map_objects/kejim/generator.md3", "jkx_base_generator" );
+		return;
+	}
+	if ( args.Argc( ) == 3 && idStr::Icmp( args.Argv( 1 ), "jk2-base-bridge-crate" ) == 0 ) {
+		ExportStaticMd3( args.Argv( 2 ), "models/map_objects/nar_shaddar/crate_xplode.md3", "jkx_base_bridge_crate" );
+		return;
+	}
+	if ( args.Argc( ) == 3 && idStr::Icmp( args.Argv( 1 ), "jk2-base-crystal" ) == 0 ) {
+		ExportStaticMd3( args.Argv( 2 ), "models/map_objects/kejim/inc_mod.md3", "jkx_base_cutter_crystal" );
+		return;
+	}
+	if ( args.Argc( ) == 3 && idStr::Icmp( args.Argv( 1 ), "jk2-base-security" ) == 0 ) {
+		ExportJK2BaseSecurity( args.Argv( 2 ) );
+		return;
+	}
+	if ( args.Argc( ) == 3 && idStr::Icmp( args.Argv( 1 ), "jk2-e11-view" ) == 0 ) {
+		ExportJK2TaggedWeaponView( args.Argv( 2 ), JK2_VIEW_E11 );
+		return;
+	}
+	if ( args.Argc( ) == 3 && idStr::Icmp( args.Argv( 1 ), "jk2-bryar-view" ) == 0 ) {
+		ExportJK2TaggedWeaponView( args.Argv( 2 ), JK2_VIEW_BRYAR );
+		return;
+	}
+	if ( args.Argc( ) == 3 && idStr::Icmp( args.Argv( 1 ), "jk2-default-imperial" ) == 0 ) {
+		ExportJK2DefaultImperial( args.Argv( 2 ) );
+		return;
+	}
+	if ( args.Argc( ) == 2 && idStr::Icmp( args.Argv( 1 ), "jk2-post-booth" ) == 0 ) {
+		ExportJK2PostBooth( );
+		return;
+	}
+	if ( args.Argc( ) == 5 && idStr::Icmp( args.Argv( 1 ), "md3-model" ) == 0 ) {
+		ExportStaticMd3( args.Argv( 2 ), args.Argv( 3 ), args.Argv( 4 ) );
+		return;
+	}
+	if ( args.Argc( ) == 3 && idStr::Icmp( args.Argv( 1 ), "jk2-jan-crouch" ) == 0 ) {
+		ExportJK2JanCrouch( args.Argv( 2 ) );
+		return;
+	}
+	if ( args.Argc( ) == 3 && idStr::Icmp( args.Argv( 1 ), "jk2-jan-lift" ) == 0 ) {
+		ExportJK2JanLift( args.Argv( 2 ) );
+		return;
+	}
+	if ( args.Argc( ) == 2 && idStr::Icmp( args.Argv( 1 ), "jk2-jan-armed" ) == 0 ) {
+		ExportJK2JanArmed( );
+		return;
+	}
+	if ( args.Argc( ) == 3 && idStr::Icmp( args.Argv( 1 ), "jk2-jan-booth" ) == 0 ) {
+		ExportJK2JanBooth( args.Argv( 2 ) );
+		return;
+	}
+	if ( args.Argc( ) == 3 && idStr::Icmp( args.Argv( 1 ), "jk2-base-lab-miners" ) == 0 ) {
+		ExportJK2LabMiners( args.Argv( 2 ) );
+		return;
+	}
+	if ( args.Argc( ) == 3 && idStr::Icmp( args.Argv( 1 ), "jk2-anatomical-stormtrooper" ) == 0 ) {
+		ExportJK2AnatomicalStormtrooper( args.Argv( 2 ) );
+		return;
+	}
+	if ( args.Argc( ) == 3 && idStr::Icmp( args.Argv( 1 ), "jk2-shuttle-guards" ) == 0 ) {
+		ExportJK2ShuttleGuards( args.Argv( 2 ) );
+		return;
+	}
+	if ( args.Argc( ) == 3 && idStr::Icmp( args.Argv( 1 ), "jk2-cinematic-hand-props" ) == 0 ) {
+		ExportJK2CinematicHandProps( args.Argv( 2 ) );
+		return;
+	}
+	if ( args.Argc( ) == 3 && idStr::Icmp( args.Argv( 1 ), "jk2-cinematic3-actors" ) == 0 ) {
+		ExportJK2Cinematic3Actors( args.Argv( 2 ) );
+		return;
+	}
+	if ( args.Argc( ) == 3 && idStr::Icmp( args.Argv( 1 ), "jk2-cinematic2-actors" ) == 0 ) {
+		ExportJK2Cinematic2Actors( args.Argv( 2 ) );
+		return;
+	}
+	if ( args.Argc( ) == 3 && idStr::Icmp( args.Argv( 1 ), "jk2-facial-poses" ) == 0 ) {
+		ExportJK2FacePoses( args.Argv( 2 ) );
+		return;
+	}
+	if ( args.Argc( ) == 3 && idStr::Icmp( args.Argv( 1 ), "jk2-bridge-actors" ) == 0 ) {
+		ExportJK2BridgeActors( args.Argv( 2 ) );
+		return;
+	}
+	if ( args.Argc( ) == 3 && idStr::Icmp( args.Argv( 1 ), "jk2-crawl" ) == 0 ) {
+		ExportJK2Crawl( args.Argv( 2 ) );
+		return;
+	}
+	if ( args.Argc( ) == 5 && idStr::Icmp( args.Argv( 1 ), "roq" ) == 0 ) {
+		ExportRoq( args.Argv( 2 ), args.Argv( 3 ), args.Argv( 4 ) );
 		return;
 	}
 	if ( idStr::Icmp( args.Argv( 1 ), "proc-area" ) == 0 &&
@@ -3781,8 +16534,14 @@ void Convert_f( const idCmdArgs &args ) {
 		ExportSkeletal( args.Argv( 2 ), args.Argv( 3 ), args.Argv( 4 ), NULL );
 		return;
 	}
-	if ( args.Argc( ) == 7 && idStr::Icmp( args.Argv( 1 ), "skeletal-skin" ) == 0 ) {
-		ExportSkeletal( args.Argv( 2 ), args.Argv( 3 ), args.Argv( 4 ), args.Argv( 6 ), NULL, NULL, args.Argv( 5 ) );
+	if ( ( args.Argc( ) == 7 || args.Argc( ) == 8 ) && idStr::Icmp( args.Argv( 1 ), "skeletal-skin" ) == 0 ) {
+		const bool actorFill = args.Argc( ) == 8;
+		if ( actorFill && idStr::Icmp( args.Argv( 7 ), "actor-fill" ) != 0 ) {
+			common->Warning( "q3Convert: expected actor-fill skeletal skin option" );
+			return;
+		}
+		ExportSkeletal( args.Argv( 2 ), args.Argv( 3 ), args.Argv( 4 ), args.Argv( 6 ), NULL, NULL, args.Argv( 5 ),
+						0.0f, actorFill );
 		return;
 	}
 	if ( ( args.Argc( ) == 7 || args.Argc( ) == 8 ) && idStr::Icmp( args.Argv( 1 ), "skeletal-clip" ) == 0 ) {
@@ -3819,6 +16578,10 @@ void Convert_f( const idCmdArgs &args ) {
 		ExportSkeletal( args.Argv( 2 ), args.Argv( 3 ), args.Argv( 4 ), args.Argv( 5 ) );
 		return;
 	}
+	if ( args.Argc( ) == 5 && idStr::Icmp( args.Argv( 1 ), "sound" ) == 0 ) {
+		ExportIcarusSound( args.Argv( 2 ), args.Argv( 3 ), args.Argv( 4 ) );
+		return;
+	}
 	if ( args.Argc( ) == 5 && idStr::Icmp( args.Argv( 1 ), "icarus-translate" ) == 0 ) {
 		IcarusTranslate( args.Argv( 2 ), args.Argv( 3 ), args.Argv( 4 ) );
 		return;
@@ -3851,13 +16614,35 @@ void Convert_f( const idCmdArgs &args ) {
 	const bool lightsInfo = idStr::Icmp( args.Argv( 1 ), "lights-info" ) == 0;
 	const bool gridInfo	   = idStr::Icmp( args.Argv( 1 ), "grid-info" ) == 0;
 	const bool gridWrite   = idStr::Icmp( args.Argv( 1 ), "grid-write" ) == 0;
+	const bool lightRefresh = idStr::Icmp( args.Argv( 1 ), "light-refresh" ) == 0;
 	const bool layoutCheck	   = idStr::Icmp( args.Argv( 1 ), "light-layout-check" ) == 0;
 	const bool recipeCheck	   = idStr::Icmp( args.Argv( 1 ), "light-layout-recipe-check" ) == 0;
 	const bool recipeRefresh   = idStr::Icmp( args.Argv( 1 ), "light-layout-recipe-refresh" ) == 0;
 	const bool layoutRefresh   = idStr::Icmp( args.Argv( 1 ), "light-layout-refresh" ) == 0;
-	const bool lightRefresh = idStr::Icmp( args.Argv( 1 ), "light-refresh" ) == 0;
-	const bool surfaceRefresh = idStr::Icmp( args.Argv( 1 ), "surface-refresh" ) == 0;
+	const bool surfaceRefresh  = idStr::Icmp( args.Argv( 1 ), "surface-refresh" ) == 0;
 	const int  argc		  = args.Argc( );
+	const bool surfaceRefreshMovers =
+		surfaceRefresh && argc > 6 && idStr::Icmp( args.Argv( argc - 1 ), "refresh-movers" ) == 0;
+	const int  surfaceRefreshStaticEnd = argc - int( surfaceRefreshMovers );
+	const bool surfaceRefreshStaticModels =
+		surfaceRefresh && surfaceRefreshStaticEnd > 6 &&
+		idStr::Icmp( args.Argv( surfaceRefreshStaticEnd - 1 ), "trim-static-models" ) == 0;
+	const int  surfaceRefreshTriangleEnd = surfaceRefreshStaticEnd - int( surfaceRefreshStaticModels );
+	const bool surfaceRefreshTriangles =
+		surfaceRefresh && surfaceRefreshTriangleEnd > 6 &&
+		idStr::Icmp( args.Argv( surfaceRefreshTriangleEnd - 1 ), "trim-world-triangles" ) == 0;
+	const int  surfaceRefreshAreaEnd  = surfaceRefreshTriangleEnd - int( surfaceRefreshTriangles );
+	const bool surfaceRefreshAreas	  = surfaceRefresh && surfaceRefreshAreaEnd > 6 &&
+										idStr::Icmp( args.Argv( surfaceRefreshAreaEnd - 1 ), "trim-area-sides" ) == 0;
+	const int  surfaceRefreshDepthEnd = surfaceRefreshAreaEnd - int( surfaceRefreshAreas );
+	const bool surfaceRefreshDepth =
+		surfaceRefresh && surfaceRefreshDepthEnd == 9 && idStr::Icmp( args.Argv( 6 ), "trim-depth" ) == 0;
+	const bool refreshStaticModels =
+		lightRefresh && argc > 5 && idStr::Icmp( args.Argv( argc - 1 ), "trim-static-models" ) == 0;
+	const int  refreshTriangleEnd = argc - int( refreshStaticModels );
+	const bool refreshTriangles	  = lightRefresh && refreshTriangleEnd > 6 &&
+									idStr::Icmp( args.Argv( refreshTriangleEnd - 2 ), "trim-world-triangles" ) == 0;
+	const int  refreshBakeEnd	  = refreshTriangleEnd - ( refreshTriangles ? 2 : 0 );
 	const bool refreshBake =
 		lightRefresh && refreshBakeEnd > 5 && idStr::Icmp( args.Argv( refreshBakeEnd - 1 ), "bake-only-points" ) == 0;
 	const int  refreshGroupEnd = refreshBakeEnd - int( refreshBake );
@@ -3869,19 +16654,36 @@ void Convert_f( const idCmdArgs &args ) {
 		scene && argc >= 9 && idStr::Icmp( args.Argv( argc - 2 ), "trim-static-models" ) == 0;
 	const int  staticArgc = argc - ( sceneStaticModels ? 2 : 0 );
 	const bool trimWorldTriangles =
-		scene && argc >= 7 && idStr::Icmp( args.Argv( argc - 1 ), "trim-world-triangles" ) == 0;
-	const int  triangleArgc = argc - int( trimWorldTriangles );
+		scene && staticArgc >= 7 && idStr::Icmp( args.Argv( staticArgc - 1 ), "trim-world-triangles" ) == 0;
+	const int  triangleArgc = trimWorldTriangles ? staticArgc - 1 : staticArgc;
+	const bool baseExit =
+		scene && triangleArgc >= 8 && idStr::Icmp( args.Argv( triangleArgc - 2 ), "jk2-next-base" ) == 0;
+	const int  playerArgc = baseExit ? triangleArgc - 2 : triangleArgc;
+	const char *playerDefinition = NULL;
+	if ( scene && playerArgc >= 8 ) {
+		const char *option = args.Argv( playerArgc - 1 );
+		if ( idStr::Icmp( option, "jk2-player-kyle" ) == 0 ) {
+			playerDefinition = "jkx_player_kyle";
+		} else if ( idStr::Icmp( option, "jk2-player-e11" ) == 0 ) {
+			playerDefinition = "jkx_player_bryar_e11";
+		} else if ( idStr::Icmp( option, "jk2-player-bryar" ) == 0 ) {
+			playerDefinition = "jkx_player_bryar";
+		}
+	}
+	const int  optionArgc = playerArgc - int( playerDefinition != NULL );
 	const bool areaTrim =
-		scene && triangleArgc >= 9 && idStr::Icmp( args.Argv( triangleArgc - 3 ), "trim-area-sides" ) == 0;
-	const int  areaArgc	   = areaTrim ? triangleArgc - 3 : triangleArgc;
-	const bool inlineWorld = scene && areaArgc >= 7 && idStr::Icmp( args.Argv( areaArgc - 1 ), "inline-world" ) == 0;
-	const int  inlineArgc  = inlineWorld ? areaArgc - 1 : areaArgc;
-	const bool emitRunners = scene && inlineArgc >= 7 && idStr::Icmp( args.Argv( inlineArgc - 1 ), "jk2-runners" ) == 0;
-	const int  runnerArgc  = emitRunners ? inlineArgc - 1 : inlineArgc;
-	const bool bakeOnlyPoints = scene && runnerArgc >= 7 && idStr::Icmp( args.Argv( runnerArgc - 1 ), "bake-only-points" ) == 0;
-	const int bakeArgc = runnerArgc - int( bakeOnlyPoints );
-	const bool groupPoints =
-		scene && bakeArgc >= 7 && idStr::Icmp( args.Argv( bakeArgc - 1 ), "group-points" ) == 0;
+		scene && optionArgc >= 9 && idStr::Icmp( args.Argv( optionArgc - 3 ), "trim-area-sides" ) == 0;
+	const int  areaArgc	   = areaTrim ? optionArgc - 3 : optionArgc;
+	const bool explicitInline = scene && areaArgc >= 7 && idStr::Icmp( args.Argv( areaArgc - 1 ), "inline-world" ) == 0;
+	const bool explicitStatic = scene && areaArgc >= 7 && idStr::Icmp( args.Argv( areaArgc - 1 ), "static-world" ) == 0;
+	const int  worldArgc	  = areaArgc - int( explicitInline || explicitStatic );
+	const bool emitRunners = scene && worldArgc >= 7 && idStr::Icmp( args.Argv( worldArgc - 1 ), "jk2-runners" ) == 0;
+	const bool inlineWorld = explicitInline || ( emitRunners && !explicitStatic );
+	const int  runnerArgc  = worldArgc - int( emitRunners );
+	const bool bakeOnlyPoints =
+		scene && runnerArgc >= 7 && idStr::Icmp( args.Argv( runnerArgc - 1 ), "bake-only-points" ) == 0;
+	const int  bakeArgc		= bakeOnlyPoints ? runnerArgc - 1 : runnerArgc;
+	const bool groupPoints	= scene && bakeArgc >= 7 && idStr::Icmp( args.Argv( bakeArgc - 1 ), "group-points" ) == 0;
 	const int  sceneArgc	= groupPoints ? bakeArgc - 1 : bakeArgc;
 	const bool emitSurfaces = scene && ( sceneArgc == 7 || sceneArgc == 10 ) &&
 							  idStr::Icmp( args.Argv( sceneArgc - 1 ), "surface-lights" ) == 0;
@@ -3890,29 +16692,114 @@ void Convert_f( const idCmdArgs &args ) {
 	const bool trimPoints = trimBoth || ( trimOption && idStr::Icmp( args.Argv( 6 ), "trim-points" ) == 0 );
 	const bool trimSpots	= trimBoth || ( trimOption && idStr::Icmp( args.Argv( 6 ), "trim-spots" ) == 0 );
 	const bool validArgs =
+		( ( !baseExit && playerDefinition == NULL ) || emitRunners ) && ( !sceneStaticModels || trimWorldTriangles ) &&
 		( !trimWorldTriangles || trimPoints || trimSpots || areaTrim ) &&
 		( trimPoints || trimSpots || ( ( modelOnly || collision || scene || extract ) && argc == 5 ) ||
 		  ( scene && ( sceneArgc == 6 || ( sceneArgc == 7 && emitSurfaces ) ) ) || ( lightsInfo && argc == 3 ) ||
 		  ( fogInfo && argc == 4 ) || ( gridInfo && argc == 6 ) || ( gridWrite && argc == 5 ) ||
 		  ( layoutCheck && argc == 4 ) || ( recipeCheck && ( argc == 4 || argc == 5 ) ) ||
-		  ( ( layoutRefresh || recipeRefresh ) && argc == 6 ) || ( lightRefresh && ( refreshTrimEnd == 5 || refreshTrim ) ) ||
-		  ( surfaceRefresh && ( argc == 6 || ( argc == 9 && idStr::Icmp( args.Argv( 6 ), "trim-depth" ) == 0 ) ) ) );
+		  ( ( layoutRefresh || recipeRefresh ) && argc == 6 ) ||
+		  ( lightRefresh && ( refreshTrimEnd == 5 || refreshTrim ) &&
+			( !( refreshStaticModels || refreshTriangles ) || refreshTrim ) ) ||
+		  ( surfaceRefresh && ( surfaceRefreshDepthEnd == 6 || surfaceRefreshDepth ) &&
+			( !surfaceRefreshTriangles || surfaceRefreshDepth || surfaceRefreshAreas ) &&
+			( !surfaceRefreshStaticModels || ( surfaceRefreshTriangles && surfaceRefreshAreas ) ) ) );
 	if ( !validArgs ) {
 		common->Printf( "q3Convert model|collision|scene <OS BSP path> <model index> <output stem>\n" );
 		common->Printf(
 			"q3Convert scene <OS BSP path> <model index> <output stem> <retail base directory> "
 			"[trim-points|trim-spots|trim-lights <spacing> <reference depth>] [surface-lights] "
-			"[group-points] [bake-only-points] [jk2-runners] [inline-world] [trim-area-sides <OS PROC path> <map geometry CRC>] "
-			"[trim-world-triangles]\n" );
+			"[group-points] [bake-only-points] [jk2-runners] [inline-world|static-world] [trim-area-sides <OS PROC "
+			"path> <map geometry CRC>] [jk2-player-bryar|jk2-player-e11|jk2-player-kyle] [jk2-next-base <converted "
+			"Base stem>] "
+			"[trim-world-triangles "
+			"[trim-static-models <reference map stem>]]\n" );
+		common->Printf(
+			"JK2 campaign scenes default to inline-world; static-world preserves the separate world model.\n" );
 		common->Printf( "q3Convert extract <OS PK3 path> <logical member> <output stem>\n" );
+		common->Printf( "q3Convert md3-model <retail base directory> <logical MD3 member> <output stem>\n" );
 		common->Printf( "q3Convert shader-info <OS shader source path>\n" );
 		common->Printf( "q3Convert sound <retail base directory> <logical sample> <output stem>\n" );
+		common->Printf( "q3Convert roq <retail base directory> <video member> <output stem>\n" );
+		common->Printf( "q3Convert jk2-crawl <retail base directory>\n" );
+		common->Printf( "q3Convert jk2-cinematic-hand-props <retail base directory>\n" );
+		common->Printf( "q3Convert jk2-cinematic3-actors <retail base directory>\n" );
+		common->Printf( "q3Convert jk2-cinematic2-actors <retail base directory>\n" );
+		common->Printf( "q3Convert jk2-bridge-actors <retail base directory>\n" );
+		common->Printf( "q3Convert jk2-facial-poses <retail base directory>\n" );
+		common->Printf( "q3Convert jk2-shuttle-guards <retail base directory>\n" );
+		common->Printf( "q3Convert jk2-anatomical-stormtrooper <retail base directory>\n" );
+		common->Printf( "q3Convert jk2-base-lab-miners <retail base directory>\n" );
+		common->Printf( "q3Convert jk2-base-security <retail base directory>\n" );
+		common->Printf( "q3Convert jk2-e11-view <retail base directory>\n" );
+		common->Printf( "q3Convert jk2-bryar-view <retail base directory>\n" );
+		common->Printf( "q3Convert jk2-player-bryar <retail base directory>\n" );
+		common->Printf( "q3Convert jk2-player-e11 <retail base directory>\n" );
+		common->Printf( "q3Convert jk2-player-baton <retail base directory>\n" );
+		common->Printf( "q3Convert jk2-player-bowcaster <retail base directory>\n" );
+		common->Printf( "q3Convert jk2-player-disruptor <retail base directory>\n" );
+		common->Printf( "q3Convert jk2-player-tripmine <retail base directory>\n" );
+		common->Printf( "q3Convert jk2-player-detpack <retail base directory>\n" );
+		common->Printf( "q3Convert jk2-arsenal-pickups <retail base directory>\n" );
+		common->Printf( "q3Convert jk2-player-repeater <retail base directory>\n" );
+		common->Printf( "q3Convert jk2-player-flechette <retail base directory>\n" );
+		common->Printf( "q3Convert jk2-player-rocket <retail base directory>\n" );
+		common->Printf( "q3Convert jk2-player-demp2 <retail base directory>\n" );
+		common->Printf( "q3Convert jk2-player-thermal <retail base directory>\n" );
+		common->Printf( "q3Convert jk2-e11-effects <retail base directory>\n" );
+		common->Printf( "q3Convert jk2-turret-effects <retail base directory>\n" );
+		common->Printf( "q3Convert jk2-kyle-presentation <retail base directory>\n" );
+		common->Printf( "q3Convert jk2-player-saber <retail base directory>\n" );
+		common->Printf( "q3Convert jk2-saber-directions <retail base directory>\n" );
+		common->Printf( "q3Convert jk2-saber-styles <retail base directory>\n" );
+		common->Printf( "q3Convert jk2-default-imperial <retail base directory>\n" );
+		common->Printf( "q3Convert jk2-post-booth\n" );
+		common->Printf( "q3Convert jk2-base-mouse <retail base directory>\n" );
+		common->Printf( "q3Convert jk2-base-crystal <retail base directory>\n" );
+		common->Printf( "q3Convert jk2-base-generator <retail base directory>\n" );
+		common->Printf( "q3Convert jk2-base-bridge-crate <retail base directory>\n" );
+		common->Printf( "q3Convert jk2-base-crystal-break <retail base directory>\n" );
+		common->Printf( "q3Convert jk2-post-hall-explosions <retail base directory>\n" );
+		common->Printf( "q3Convert jk2-base-cutter-machine <retail base directory>\n" );
+		common->Printf( "q3Convert jk2-base-cinematic-crystal <retail base directory>\n" );
+		common->Printf( "q3Convert fixed-beam-assets <retail base directory>\n" );
+		common->Printf( "q3Convert jk2-force-lightning <retail base directory>\n" );
+		common->Printf( "q3Convert jk2-post-core-beam <retail base directory>\n" );
+		common->Printf( "q3Convert jk2-base-ceiling-turret <retail base directory>\n" );
+		common->Printf( "q3Convert jk2-sentry-model <retail base directory>\n" );
+		common->Printf( "q3Convert jk2-interrogator-media <retail base directory>\n" );
+		common->Printf( "q3Convert jk2-probe-media <retail base directory>\n" );
+		common->Printf( "q3Convert jk2-gonk <retail base directory>\n" );
+		common->Printf( "q3Convert jk2-security-cameras <retail base directory>\n" );
+		common->Printf( "q3Convert jk2-score <retail base directory>\n" );
+		common->Printf( "q3Convert jk2-humanoid-af <retail base directory>\n" );
+		common->Printf( "q3Convert jk2-force-audio <retail base directory>\n" );
+		common->Printf( "q3Convert jk2-sentry-sounds <retail base directory>\n" );
+		common->Printf( "q3Convert jk2-npc-voices <retail base directory>\n" );
+		common->Printf( "q3Convert jk2-npc-footsteps <retail base directory>\n" );
+		common->Printf( "q3Convert jk2-bacta <retail base directory>\n" );
+		common->Printf( "q3Convert jk2-reticles <retail base directory>\n" );
+		common->Printf( "q3Convert jk2-shield-pickups <retail base directory>\n" );
+		common->Printf( "q3Convert jk2-cargo-assets <retail base directory>\n" );
+		common->Printf( "q3Convert jk2-rack-items <retail base directory>\n" );
+		common->Printf( "q3Convert jk2-floor-stations <retail base directory>\n" );
+		common->Printf( "q3Convert jk2-base-tripmine <retail base directory>\n" );
+		common->Printf( "q3Convert jk2-base-tube-effects <retail base directory>\n" );
+		common->Printf( "q3Convert jk2-base-coolant-steam <retail base directory>\n" );
+		common->Printf( "q3Convert jk2-post-hall-steam <retail base directory>\n" );
+		common->Printf( "q3Convert jk2-post-hall-trail <retail base directory>\n" );
+		common->Printf( "q3Convert jk2-post-fuel-smoke <retail base directory>\n" );
+		common->Printf( "q3Convert jk2-post-fuel-jets <retail base directory>\n" );
+		common->Printf( "q3Convert jk2-jan-crouch <retail base directory>\n" );
+		common->Printf( "q3Convert jk2-jan-lift <retail base directory>\n" );
+		common->Printf( "q3Convert jk2-jan-armed\n" );
+		common->Printf( "q3Convert jk2-jan-booth <retail base directory>\n" );
 		common->Printf( "q3Convert skeletal-clip <retail base directory> <GLM member> <GLA member> <output stem> <clip "
 						"name> [root units/sec]\n" );
 		common->Printf( "q3Convert skeletal-anim <retail base directory> <GLM member> <GLA member> <output stem> "
 						"<first frame> <count> <fps>\n" );
 		common->Printf( "q3Convert skeletal-skin <retail base directory> <GLM member> <GLA member|*default> <skin "
-						"member|-> <output stem>\n" );
+						"member|-> <output stem> [actor-fill]\n" );
 		common->Printf( "q3Convert skeletal-tags <retail base directory> <GLM member> <GLA member|*default>\n" );
 		common->Printf(
 			"q3Convert skeletal-mesh <retail base directory> <GLM member> <GLA member|*default> <output stem>\n" );
@@ -3928,10 +16815,12 @@ void Convert_f( const idCmdArgs &args ) {
 						"stem> <output stem>\n" );
 		common->Printf( "q3Convert light-layout-recipe-refresh <retail JK2 ffa_bespin BSP path> <JSON recipe path> "
 						"<input stem> <output stem>\n" );
-		common->Printf( "q3Convert light-refresh <OS BSP path> <input stem> <output stem> "
-						"[trim-lights <spacing> <reference depth>] [group-points] [bake-only-points]\n" );
 		common->Printf( "q3Convert surface-refresh <OS BSP path> <input stem> <output stem> <retail base directory> "
-						"[trim-depth <spacing> <reference depth>]\n" );
+						"[trim-depth <spacing> <reference depth>] [trim-area-sides] [trim-world-triangles] "
+						"[trim-static-models] [refresh-movers]\n" );
+		common->Printf( "q3Convert light-refresh <OS BSP path> <input stem> <output stem> "
+						"[trim-lights <spacing> <reference depth>] [group-points] [bake-only-points] "
+						"[trim-world-triangles <retail base directory>] [trim-static-models]\n" );
 		common->Printf( "q3Convert grid-info <OS BSP path> <x> <y> <z>\n" );
 		common->Printf( "q3Convert grid-sample <x> <y> <z> <nx> <ny> <nz> [neighbors]\n" );
 		common->Printf( "q3Convert grid-write <OS BSP path> <maps/q3convert/... without extension> <probe budget>\n" );
@@ -3984,12 +16873,9 @@ void Convert_f( const idCmdArgs &args ) {
 						 bsp.Diagnostic( ).lump, bsp.Diagnostic( ).record );
 		return;
 	}
-	if ( lightRefresh ) {
-		RefreshRetainedLighting( args, bsp, bytes, refreshGroup, refreshBake, refreshTrim );
-		return;
-	}
 	if ( surfaceRefresh ) {
-		RefreshSurfaceLighting( args, bsp, bytes );
+		RefreshSurfaceLighting( args, bsp, bytes, surfaceRefreshDepth, surfaceRefreshAreas, surfaceRefreshTriangles,
+								surfaceRefreshStaticModels, surfaceRefreshMovers );
 		return;
 	}
 	if ( layoutCheck || recipeCheck || layoutRefresh || recipeRefresh ) {
@@ -4002,6 +16888,11 @@ void Convert_f( const idCmdArgs &args ) {
 		const bool publish = layoutRefresh || recipeRefresh;
 		CheckBespinLightLayout( args.Argv( 3 ), bsp, bytes, settings.geometry.limits, publish ? args.Argv( 4 ) : NULL,
 								publish ? args.Argv( 5 ) : NULL, recipeCheck || recipeRefresh, receiverCount );
+		return;
+	}
+	if ( lightRefresh ) {
+		RefreshRetainedLighting( args, bsp, bytes, refreshGroup, refreshBake, refreshTrim, refreshStaticModels,
+								 refreshTriangles ? args.Argv( refreshTriangleEnd - 1 ) : NULL );
 		return;
 	}
 	if ( gridWrite ) {
@@ -4121,7 +17012,7 @@ void Convert_f( const idCmdArgs &args ) {
 			}
 			uint32_t projectorMapCRC = 0;
 			if ( areaTrim ) {
-				const char				*crc = args.Argv( triangleArgc - 1 );
+				const char				*crc = args.Argv( optionArgc - 1 );
 				char					*end;
 				const unsigned long long parsed = strtoull( crc, &end, 10 );
 				if ( model != 0 || *crc < '0' || *crc > '9' || *end != '\0' || parsed > UINT32_MAX ) {
@@ -4130,10 +17021,21 @@ void Convert_f( const idCmdArgs &args ) {
 				}
 				projectorMapCRC = uint32_t( parsed );
 			}
+			if ( trimWorldTriangles && model != 0 ) {
+				common->Warning( "q3Convert: world triangle trimming requires model 0" );
+				return;
+			}
+			idMapFile staticMap;
+			uint64_t  staticMapBytes = 0;
+			if ( sceneStaticModels &&
+				 !ReadSceneStaticOccluders( args.Argv( argc - 1 ), bytes, staticMap, staticMapBytes ) ) {
+				return;
+			}
 			ExportLitScene( bsp, bytes.Ptr( ), model, args.Argv( 4 ), args.Argv( 5 ), trimPoints ? &trim : NULL,
 							trimSpots ? &trim : NULL, emitSurfaces, groupPoints, emitRunners,
-							areaTrim ? args.Argv( triangleArgc - 2 ) : NULL, projectorMapCRC, inlineWorld,
-							trimWorldTriangles, bakeOnlyPoints );
+							areaTrim ? args.Argv( optionArgc - 2 ) : NULL, projectorMapCRC, inlineWorld, bakeOnlyPoints,
+							baseExit ? args.Argv( triangleArgc - 1 ) : NULL, trimWorldTriangles, NULL, false, NULL,
+							sceneStaticModels ? &staticMap : NULL, staticMapBytes, NULL, playerDefinition );
 			return;
 		}
 		ExportMap( bsp, bytes.Ptr( ), model, args.Argv( 4 ), scene );

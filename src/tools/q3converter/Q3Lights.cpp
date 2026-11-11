@@ -213,6 +213,24 @@ bool DecodeAmbientLight( const entityView_t &source, const bspModel_t &world, am
 	return true;
 }
 
+bool PlaceBoundSurfaceLight( mapSurfaceLight_t &light, int moverEntity, const float origin[ 3 ] ) {
+	if ( light.boundMoverEntity >= 0 || moverEntity <= 0 || origin == NULL ) {
+		return false;
+	}
+	mapSurfaceLight_t placed = light;
+	for ( int axis = 0; axis < 3; ++axis ) {
+		placed.origin[ axis ] += origin[ axis ];
+		placed.projector.origin[ axis ] += origin[ axis ];
+		if ( !bspView_t::FloatIsFinite( placed.origin[ axis ] ) ||
+			 !bspView_t::FloatIsFinite( placed.projector.origin[ axis ] ) ) {
+			return false;
+		}
+	}
+	placed.boundMoverEntity = moverEntity;
+	light					= placed;
+	return true;
+}
+
 lightProjector_t SpotlightProjector( const retainedLight_t &light ) {
 	lightProjector_t spot		= { };
 	const float		 x			= light.direction[ 0 ];
@@ -735,24 +753,6 @@ bool FitProjectorAreaSides( const procAreaView_t &areas, const bspSettings_t &li
 		spot	= candidate;
 		trimmed = true;
 	}
-	return true;
-}
-
-bool PlaceBoundSurfaceLight( mapSurfaceLight_t &light, int moverEntity, const float origin[ 3 ] ) {
-	if ( light.boundMoverEntity >= 0 || moverEntity <= 0 || origin == NULL ) {
-		return false;
-	}
-	mapSurfaceLight_t placed = light;
-	for ( int axis = 0; axis < 3; ++axis ) {
-		placed.origin[ axis ] += origin[ axis ];
-		placed.projector.origin[ axis ] += origin[ axis ];
-		if ( !bspView_t::FloatIsFinite( placed.origin[ axis ] ) ||
-			 !bspView_t::FloatIsFinite( placed.projector.origin[ axis ] ) ) {
-			return false;
-		}
-	}
-	placed.boundMoverEntity = moverEntity;
-	light					= placed;
 	return true;
 }
 
