@@ -300,6 +300,7 @@ public:
 	virtual void				FlushDecls();
 	virtual void				RegisterDeclFolderWrapper( const char *folder, const char *extension, declType_t defaultType, bool unique = false, bool norecurse = false );
 	virtual void				RegisterDeclFolder( const char *folder, const char *extension, declType_t defaultType );
+	void LoadDeclFile( const char *fileName, declType_t defaultType, bool unique );
 	virtual int					GetChecksum( void ) const;
 	virtual int					GetNumDeclTypes( void ) const;
 	virtual int					GetNumDecls( declType_t type );
@@ -2069,9 +2070,7 @@ void idDeclManagerLocal::RegisterDeclFolder( const char *folder, const char *ext
 	if ( fileList != NULL ) {
 		for ( int fileIndex = 0; fileIndex < fileList->GetNumFiles(); fileIndex++ ) {
 			idStr fileName = declFolder->folder + "/" + fileList->GetFile( fileIndex );
-			idDeclFile *declFile = FindOrCreateLoadedDeclFile( fileName.c_str(), defaultType );
-			declFile->LoadAndParse( unique );
-			LoadDeclFileLayers( fileName.c_str(), defaultType, unique );
+			LoadDeclFile( fileName.c_str( ), defaultType, unique );
 		}
 		fileSystem->FreeFileList( fileList );
 	}
@@ -2093,6 +2092,20 @@ void idDeclManagerLocal::RegisterDeclFolder( const char *folder, const char *ext
 		}
 		fileSystem->FreeFileList( folderList );
 	}
+}
+
+bool DeclManager_RegisterFile( const char *fileName, declType_t defaultType ) {
+	if ( fileName == NULL || fileName[ 0 ] == '\0' || fileSystem->ReadFile( fileName, NULL ) <= 0 ) {
+		return false;
+	}
+	declManagerLocal.LoadDeclFile( fileName, defaultType, false );
+	return true;
+}
+
+void idDeclManagerLocal::LoadDeclFile( const char *fileName, declType_t defaultType, bool unique ) {
+	idDeclFile *declFile = FindOrCreateLoadedDeclFile( fileName, defaultType );
+	declFile->LoadAndParse( unique );
+	LoadDeclFileLayers( fileName, defaultType, unique );
 }
 
 /*
