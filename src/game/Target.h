@@ -19,6 +19,9 @@ public:
 	CLASS_PROTOTYPE( idTarget );
 };
 
+const function_t *FindJKXTargetScript( const char *name, const idEntity &target );
+idThread *StartJKXTargetScript( const function_t *function, idEntity *owner, const char *name, const idEntity &target );
+
 class idTarget_JKXRelay : public idTarget {
 public:
 	CLASS_PROTOTYPE( idTarget_JKXRelay );

@@ -51,10 +51,11 @@ public:
 // RAVEN BEGIN
 // jnewquist: Controller rumble
 	float				CalculateShake( idAngles &shakeAngleOffset ) const;
-// RAVEN END
+	void StartJKXCameraShake( float amplitude, int milliseconds );
+	// RAVEN END
 
-// RAVEN BEGIN
-// jscott: for screen shake
+	// RAVEN BEGIN
+	// jscott: for screen shake
 	void				ShakeOffsets( idVec3 &shakeOffset, idAngles &shakeAngleOffset, const idBounds bounds ) const;
 // RAVEN END
 
@@ -82,6 +83,7 @@ public:
 // RAVEN END
 
 private:
+	bool ApplyJKXCameraShake( const renderView_t &source, renderView_t &destination ) const;
 #include "gamesys/SubtitleState.h"
 	void DrawPausedScene( idUserInterface *hud, const renderView_t *view, bool menuPaused );
 	bool pauseSceneValid = false;

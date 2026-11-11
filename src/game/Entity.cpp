@@ -34,9 +34,12 @@ const idEventDef EV_JKXFloatVar( "jkxFloatVar", "sdf", 'd' );
 const idEventDef EV_JKXGetFloatVar( "jkxGetFloatVar", "s", 'f' );
 const idEventDef EV_JKXTestFloatVar( "jkxTestFloatVar", "sdf", 'd' );
 const idEventDef AI_JKXSetActor( "jkxSetActor", "sf", 'd' );
+static const idEventDef EV_JKXLoopSound( "jkxLoopSound", "s", 'd' );
+const idEventDef EV_JKXObjective( "jkxObjective", "sd", 'd' );
 const idEventDef AI_JKXStartNavGoal( "jkxStartNavGoal", "s", 'd' );
 const idEventDef AI_JKXNavGoalStatus( "jkxNavGoalStatus", "s", 'd' );
 const idEventDef EV_JKXAffect( "jkxAffect", "sss" );
+static const idEventDef EV_JKXInsertLoopClear( "jkxInsertLoopClear", "ss", 'd' );
 const idEventDef EV_NumTargets( "numTargets", NULL, 'f' );
 const idEventDef EV_GetTarget( "getTarget", "f", 'e' );
 const idEventDef EV_RandomTarget( "randomTarget", "s", 'e' );
@@ -145,8 +148,11 @@ ABSTRACT_DECLARATION( idClass, idEntity )
 	EVENT( EV_JKXGetFloatVar, idEntity::Event_JKXGetFloatVar )
 	EVENT( EV_JKXTestFloatVar, idEntity::Event_JKXTestFloatVar )
 	EVENT( EV_JKXAffect, idEntity::Event_JKXAffect )
+	EVENT( EV_JKXInsertLoopClear, idEntity::Event_JKXInsertLoopClear )
 	EVENT( AI_JKXStartNavGoal, idEntity::Event_JKXNavGoalUnsupported )
 	EVENT( AI_JKXSetActor, idEntity::Event_JKXSetActorUnsupported )
+	EVENT( EV_JKXObjective, idEntity::Event_JKXObjective )
+	EVENT( EV_JKXLoopSound, idEntity::Event_JKXLoopSound )
 	EVENT( AI_JKXNavGoalStatus, idEntity::Event_JKXNavGoalUnsupported )
 	EVENT( EV_NumTargets,			idEntity::Event_NumTargets )
 	EVENT( EV_GetTarget,			idEntity::Event_GetTarget )
@@ -5655,9 +5661,74 @@ void idEntity::Event_JKXSetActorUnsupported( const char *field, float value ) {
 	idThread::ReturnInt( 0 );
 }
 
+void idEntity::Event_JKXLoopSound( const char *sample ) {
+	if ( gameLocal.world == NULL || gameLocal.isMultiplayer ||
+		 idStr::Icmp( gameLocal.world->spawnArgs.GetString( "jkx_title" ), "jk2" ) != 0 ) {
+		idThread::ReturnInt( 0 );
+		return;
+	}
+	if ( sample[ 0 ] == '\0' ) {
+		StopSound( SND_CHANNEL_AMBIENT, false );
+		idThread::ReturnInt( 1 );
+		return;
+	}
+	const idSoundShader *shader = declManager->FindSound( sample );
+	idThread::ReturnInt( StartSoundShader( shader, SND_CHANNEL_AMBIENT, SSF_LOOPING, false, NULL ) );
+}
+
+void idEntity::Event_JKXObjective( const char *id, int action ) {
+	idPlayer *player = gameLocal.GetLocalPlayer( );
+	if ( action == 3 ) {
+		if ( player != NULL && gameLocal.world != NULL && !gameLocal.isMultiplayer &&
+			 idStr::Icmp( gameLocal.world->spawnArgs.GetString( "jkx_title" ), "jk2" ) == 0 &&
+			 idStr::Icmp( id, "MISSIONFAILED_JAN" ) == 0 ) {
+			player->FailObjective( "#str_981116" );
+			idThread::ReturnInt( 1 );
+			return;
+		}
+	} else if ( player != NULL && player->SetJKXObjective( id, action ) ) {
+		idThread::ReturnInt( 1 );
+		return;
+	}
+	gameLocal.Warning( "JKX_OBJECTIVE_INVALID on '%s' (objective '%s', action %d)", GetName( ), id, action );
+	idThread::ReturnInt( 0 );
+}
+
 void idEntity::Event_JKXNavGoalUnsupported( const char *goalName ) {
 	gameLocal.Warning( "JKX_NAVGOAL_REQUIRES_AI %s: '%s'", GetName( ), goalName );
 	idThread::ReturnInt( -1 );
+}
+
+static idEntity *FindJKXAffectReceiver( const char *target ) {
+	// The source game assigns this script alias to the single-player client.
+	idEntity *receiver = idStr::Icmp( target, "kyle" ) == 0 ? gameLocal.GetLocalPlayer( ) : NULL;
+	for ( int i = 0; receiver == NULL && i < gameLocal.num_entities && target[ 0 ] != '\0'; ++i ) {
+		idEntity *entity = gameLocal.entities[ i ];
+		if ( entity != NULL &&
+			 ( idStr::Icmp( target, entity->spawnArgs.GetString( "jkx_source_script_targetname" ) ) == 0 ||
+			   idStr::Icmp( target, entity->spawnArgs.GetString( "jkx_source_targetname" ) ) == 0 ) ) {
+			receiver = entity;
+		}
+	}
+	return receiver;
+}
+
+void idEntity::Event_JKXInsertLoopClear( const char *target, const char *source ) {
+	if ( gameLocal.world == NULL || gameLocal.isMultiplayer ||
+		 idStr::Icmp( gameLocal.world->spawnArgs.GetString( "jkx_title" ), "jk2" ) != 0 ) {
+		idThread::ReturnInt( 0 );
+		return;
+	}
+	idEntity *receiver = FindJKXAffectReceiver( target );
+	if ( receiver == NULL ) {
+		gameLocal.Warning( "JKX_SOURCE_AFFECT_EMPTY %s: '%s' on '%s'", source, target, GetName( ) );
+		idThread::ReturnInt( 0 );
+		return;
+	}
+	// An INSERT containing only this immediate side effect leaves any
+	// native callback already running on the receiver intact.
+	receiver->StopSound( SND_CHANNEL_AMBIENT, false );
+	idThread::ReturnInt( 1 );
 }
 
 void idEntity::Event_JKXAffect( const char *target, const char *callback, const char *source ) {
@@ -5672,24 +5743,18 @@ void idEntity::Event_JKXAffect( const char *target, const char *callback, const 
 		gameLocal.Warning( "JKX_SOURCE_AFFECT_CALLBACK %s: '%s'", source, callback );
 		return;
 	}
-	// The source game assigns this script alias to the single-player client.
-	idEntity *receiver = idStr::Icmp( target, "kyle" ) == 0 ? gameLocal.GetLocalPlayer( ) : NULL;
-	for ( int i = 0; receiver == NULL && i < gameLocal.num_entities && target[ 0 ] != '\0'; ++i ) {
-		idEntity *entity = gameLocal.entities[ i ];
-		if ( entity != NULL &&
-			 ( idStr::Icmp( target, entity->spawnArgs.GetString( "jkx_source_script_targetname" ) ) == 0 ||
-			   idStr::Icmp( target, entity->spawnArgs.GetString( "jkx_source_targetname" ) ) == 0 ) ) {
-			receiver = entity;
-		}
-	}
+	idEntity *receiver = FindJKXAffectReceiver( target );
 	if ( receiver == NULL ) {
 		gameLocal.Warning( "JKX_SOURCE_AFFECT_EMPTY %s: '%s' on '%s'", source, target, GetName( ) );
 		return;
 	}
 	char threadName[ 48 ];
 	idStr::snPrintf( threadName, sizeof( threadName ), "jkx-affect:%d:", gameLocal.GetSpawnId( receiver ) );
-	idThread::KillThread( threadName );
+	const idThread *caller = idThread::CurrentThread( );
+	const int		scope  = caller != NULL ? caller->GetJKXCinematicScope( ) : 0;
+	idThread::CancelJKXAffectThread( threadName, scope );
 	idThread *thread = new idThread;
+	thread->SetJKXCinematicScope( scope );
 	thread->ClearStack( );
 	thread->PushEntity( receiver );
 	thread->CallFunction( function, false );

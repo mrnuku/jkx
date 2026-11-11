@@ -225,7 +225,10 @@ void idPlayerView::ClearEffects() {
 	tvFinishTime = ( gameLocal.time - 99999 );
 	tvStartTime = ( gameLocal.time - 99999 );
 	kickFinishTime = ( gameLocal.time - 99999 );
-	shakeFinishTime = gameLocal.time; 
+	shakeFinishTime = gameLocal.time;
+	if ( player != NULL ) {
+		player->spawnArgs.Delete( "jkx_camera_shake_duration" );
+	}
 
 	for ( int i = 0 ; i < MAX_SCREEN_BLOBS ; i++ ) {
 		screenBlobs[i].finishTime = gameLocal.time;
@@ -1166,6 +1169,38 @@ void idPlayerView::DrawPausedScene( idUserInterface *hud, const renderView_t *vi
 	}
 }
 
+void idPlayerView::StartJKXCameraShake( float amplitude, int milliseconds ) {
+	player->spawnArgs.SetFloat( "jkx_camera_shake_amplitude", Min( amplitude, 16.0f ) );
+	player->spawnArgs.SetInt( "jkx_camera_shake_start", gameLocal.time );
+	player->spawnArgs.SetInt( "jkx_camera_shake_duration", milliseconds );
+}
+
+bool idPlayerView::ApplyJKXCameraShake( const renderView_t &source, renderView_t &destination ) const {
+	const int duration = player->spawnArgs.GetInt( "jkx_camera_shake_duration" );
+	const int start	   = player->spawnArgs.GetInt( "jkx_camera_shake_start" );
+	const int elapsed  = gameLocal.time - start;
+	if ( duration <= 0 || elapsed < 0 || elapsed > duration ) {
+		return false;
+	}
+	const float amplitude = player->spawnArgs.GetFloat( "jkx_camera_shake_amplitude" );
+	const float strength  = amplitude * ( 1.0f - ( float( elapsed ) / duration ) * ( source.fov_x / 90.0f ) );
+	// A local sample keeps render-rate jitter out of the gameplay random stream.
+	idRandom2 random( static_cast<unsigned int>( source.time ) ^ static_cast<unsigned int>( start ) * 16777619u );
+	idVec3	  offset;
+	offset.x		= random.CRandomFloat( ) * strength;
+	offset.y		= random.CRandomFloat( ) * strength;
+	offset.z		= random.CRandomFloat( ) * strength;
+	idAngles angles = source.viewaxis.ToAngles( );
+	angles.pitch += random.CRandomFloat( ) * strength;
+	angles.yaw += random.CRandomFloat( ) * strength;
+	// Raven reuses the vertical displacement sample for roll.
+	angles.roll += offset.z;
+	destination = source;
+	destination.vieworg += offset;
+	destination.viewaxis = angles.ToMat3( );
+	return true;
+}
+
 void idPlayerView::RenderPlayerView( idUserInterface *hud, bool menuPaused ) {
 	// A resumed frame invalidates the snapshot before any special view path.
 	if ( !menuPaused ) pauseSceneValid = false;
@@ -1211,6 +1246,11 @@ void idPlayerView::RenderPlayerView( idUserInterface *hud, bool menuPaused ) {
 		return;
 	}
 // openQ4 END
+
+	renderView_t shakenView;
+	if ( !menuPaused && !g_skipViewEffects.GetBool( ) && ApplyJKXCameraShake( *view, shakenView ) ) {
+		view = &shakenView;
+	}
 
 	if ( g_skipViewEffects.GetBool() ) {
 		if ( menuPaused ) {

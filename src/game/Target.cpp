@@ -8,6 +8,7 @@ Invisible entities that affect other entities or the world when activated.
 
 
 #include "Game_local.h"
+#include "../framework/GameDirPolicy.h"
 #include "Projectile.h"
 
 /*
@@ -23,6 +24,27 @@ END_CLASS
 
 const idEventDef EV_JKXRunnerExecute( "<jkxRunnerExecute>", "E" );
 const idEventDef EV_JKXRelayExecute( "<jkxRelayExecute>", "E" );
+
+const function_t *FindJKXTargetScript( const char *name, const idEntity &target ) {
+	const function_t *function = gameLocal.program.FindFunction( name );
+	if ( function == NULL || function->eventdef != NULL || function->type->ReturnType( ) != &type_void ||
+		 function->type->NumParameters( ) != 1 || function->type->GetParmType( 0 ) != &type_entity ) {
+		gameLocal.Warning( "JKX target '%s' cannot call '%s' as void(entity)", target.GetName( ), name );
+		return NULL;
+	}
+	return function;
+}
+
+idThread *StartJKXTargetScript( const function_t *function, idEntity *owner, const char *name,
+								const idEntity &target ) {
+	idThread *thread = new idThread;
+	thread->ClearStack( );
+	thread->PushEntity( owner );
+	thread->CallFunction( function, false );
+	thread->SetThreadName( va( "jkx:%s:%s", target.GetName( ), name ) );
+	thread->DelayedStart( 0 );
+	return thread;
+}
 
 CLASS_DECLARATION( idTarget, idTarget_JKXRelay )
 EVENT( EV_Activate, idTarget_JKXRelay::Event_Activate )
@@ -67,6 +89,10 @@ void idTarget_JKXRelay::Event_Activate( idEntity *activator ) {
 }
 
 void idTarget_JKXRelay::Event_Relay( idEntity *activator ) {
+	if ( spawnArgs.GetBool( "jkx_checkpoint" ) ) {
+		cmdSystem->BufferCommandText( CMD_EXEC_INSERT, "saveGame checkPoint\n" );
+		return;
+	}
 	idEntityPtr<idEntity> self( this );
 	firing = true;
 	ActivateJKXNamedTargets( spawnArgs.GetString( "jkx_source_target" ), GetName( ), activator );
@@ -308,6 +334,36 @@ void idTarget_EndLevel::Event_Activate( idEntity *activator ) {
 	if ( !spawnArgs.GetString( "nextMap", "", nextMap ) ) {
 		gameLocal.Printf( "idTarget_SessionCommand::Event_Activate: no nextMap key\n" );
 		return;
+	}
+
+	if ( spawnArgs.GetBool( "jkx_campaign_boundary" ) ) {
+		if ( gameLocal.world == NULL || gameLocal.isMultiplayer ||
+			 idStr::Icmp( gameLocal.world->spawnArgs.GetString( "jkx_title" ), "jk2" ) != 0 ||
+			 idStr::Icmp( nextMap, "artus_mine" ) != 0 || activator == NULL ||
+			 ( !activator->IsType( idPlayer::Type ) &&
+			   ( !activator->IsType( idTarget_JKXScriptRunner::Type ) ||
+				 idStr::Icmp( activator->spawnArgs.GetString( "jkx_source_script" ),
+							  "scripts/cinematics/cinematic3.ibi" ) != 0 ) ) ) {
+			return;
+		}
+		if ( !spawnArgs.GetBool( "jkx_campaign_boundary_reached" ) ) {
+			spawnArgs.SetBool( "jkx_campaign_boundary_reached", true );
+			gameLocal.Printf( "JKX_CAMPAIGN_BOUNDARY: Kejim Base complete. Artus Mine is outside this milestone.\n" );
+		}
+		return;
+	}
+
+	if ( spawnArgs.GetBool( "jkx_require_compiled_nextmap" ) ) {
+		const char	prefix[] = "q3convert/";
+		const idStr path	 = idStr( "maps/" ) + nextMap;
+		if ( gameLocal.world == NULL || gameLocal.isMultiplayer ||
+			 idStr::Icmp( gameLocal.world->spawnArgs.GetString( "jkx_title" ), "jk2" ) != 0 || !activator ||
+			 !activator->IsType( idPlayer::Type ) || idStr::Cmpn( nextMap, prefix, sizeof( prefix ) - 1 ) != 0 ||
+			 !idGameDirPolicy::IsPortableSegment( nextMap.c_str( ) + sizeof( prefix ) - 1 ) ||
+			 fileSystem->ReadFile( path + ".map", NULL ) <= 0 || fileSystem->ReadFile( path + ".proc", NULL ) <= 0 ) {
+			gameLocal.Warning( "JKX exit cannot enter the configured compiled map '%s'", nextMap.c_str( ) );
+			return;
+		}
 	}
 
 	if ( spawnArgs.GetInt( "devmap", "0" ) ) {

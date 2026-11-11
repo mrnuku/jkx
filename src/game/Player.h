@@ -656,6 +656,7 @@ public:
 
 	// Wrist computer
 	void					GiveObjective				( const char *title, const char *text, const char *screenshot );
+	bool SetJKXObjective( const char *id, int action );
 	void					CompleteObjective			( const char *title );
 	void					FailObjective				( const char *title );
 	void					GiveDatabaseEntry			( const idDict* dbEntry, bool hudPopup = true );
