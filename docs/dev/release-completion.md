@@ -78,10 +78,7 @@ earlier mission failure.
 Held attachments now use the full Ghoul2 tag basis. The former half-turn
 could invert the E-11 in a guard's hands and affected the shared Kyle mount.
 SDL groups consecutive relative mouse motions during captured gameplay so a
-backlog after a stalled frame uses fewer input queue slots. The quicksave
-log now reports the total, preview and game-state write times. A background
-quicksave from the reported Kejim save took 2,381 ms (46 ms for the preview
-and 282 ms for game-state writes); it did not reproduce the interactive stall.
+backlog after a stalled frame uses fewer input queue slots.
 The JK2 give command now registers the installed arsenal when granting
 weapons, and campaign conversion includes the saber bundle. A copied Kejim
 save verified that `give all` granted all 13 weapon slots and the retail
