@@ -149,6 +149,10 @@ void idTarget_JKXCinematicSpawner::Event_Activate( idEntity *activator ) {
 	if ( angerFunction[ 0 ] != '\0' ) {
 		args.Set( "jkx_anger_function", angerFunction );
 	}
+	const char *deathFunction = spawnArgs.GetString( "jkx_death_function" );
+	if ( deathFunction[ 0 ] != '\0' ) {
+		args.Set( "jkx_death_function", deathFunction );
+	}
 	args.SetVector( "origin", GetPhysics( )->GetOrigin( ) );
 	args.SetFloat( "angle", spawnArgs.GetFloat( "angle" ) );
 	idEntity *actor = NULL;

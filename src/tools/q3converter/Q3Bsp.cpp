@@ -283,15 +283,15 @@ bool bspView_t::ValidateSurfaces( ) {
 		// Raven flare records can retain an unused zero fog index with no fog lump.
 		// Preserve it verbatim; only actual receiving surfaces consume this field.
 		if ( !Range( Integer( p ), 1, RecordCount( LUMP_SHADERS ) ) ||
-			 ( type != 4 && fog != -1 && !Range( fog, 1, RecordCount( LUMP_FOGS ) ) ) ||
+			 ( type != MST_FLARE && fog != -1 && !Range( fog, 1, RecordCount( LUMP_FOGS ) ) ) ||
 			 !Range( firstVertex, vertexCount, RecordCount( LUMP_VERTICES ) ) ||
 			 !Range( firstIndex, indexCount, RecordCount( LUMP_INDICES ) ) ) {
 			return Fail( BSP_BAD_REFERENCE, LUMP_SURFACES, i );
 		}
-		if ( type < 1 || type > 4 || ( type != 2 && indexCount % 3 != 0 ) ) {
+		if ( type < MST_PLANAR || type > MST_FLARE || ( type != MST_PATCH && indexCount % 3 != 0 ) ) {
 			return Fail( BSP_BAD_SURFACE, LUMP_SURFACES, i );
 		}
-		if ( type == 2 ) {
+		if ( type == MST_PATCH ) {
 			const int width	 = Integer( p + 140 );
 			const int height = Integer( p + 144 );
 			if ( width < 3 || height < 3 || width > 129 || height > 129 || !( width & 1 ) || !( height & 1 ) ||
@@ -468,7 +468,7 @@ bool bspView_t::ReadSurface( int index, bspSurface_t &out ) const {
 	const unsigned char *p = Record( LUMP_SURFACES, index );
 	out.shader			   = Integer( p );
 	out.fog				   = Integer( p + 4 );
-	out.type			   = Integer( p + 8 );
+	out.type			   = static_cast<bspSurfaceType_t>( Integer( p + 8 ) );
 	out.firstVertex		   = Integer( p + 12 );
 	out.vertexCount		   = Integer( p + 16 );
 	out.firstIndex		   = Integer( p + 20 );

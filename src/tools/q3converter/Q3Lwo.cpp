@@ -250,7 +250,7 @@ static bool Decode( const bspView_t &bsp, int index, uint64_t overhead, const lw
 	bspSurface_t source;
 	const bool	 sprite = settings.spriteMaterials != NULL && bsp.ReadSurface( index, source ) &&
 						  settings.spriteMaterials[ source.shader ];
-	if ( sprite && source.type == 2 ) {
+	if ( sprite && source.type == MST_PATCH ) {
 		if ( !SpritePatch( bsp, source ) ) {
 			report.error				= LWO_BAD_SPRITE;
 			report.geometry.sourceIndex = index;
@@ -366,12 +366,14 @@ bool WriteLwoModel( const bspView_t &bsp, int modelIndex, idFile &file, const lw
 		if ( !Decode( bsp, model.firstSurface + i, overhead, settings, mesh, report ) ) {
 			return false;
 		}
-		if ( mesh.source.type == 4 ) {
+		if ( mesh.source.type == MST_FLARE ) {
 			++report.flares;
 			continue;
 		}
-		if ( !mesh.renderable || mesh.indices.Num( ) == 0 ||
-			 ( settings.omitFogBoundaries && ( mesh.shader.contents & raven::CONTENTS_FOG ) != 0 ) ) {
+		const bool fogBoundary =
+			settings.omitFogBoundaries && ( mesh.shader.contents & raven::CONTENTS_FOG ) != 0 &&
+			( settings.materialNames == NULL || settings.materialNames[ mesh.source.shader ] == NULL );
+		if ( !mesh.renderable || mesh.indices.Num( ) == 0 || fogBoundary ) {
 			++report.nonDrawingSurfaces;
 			continue;
 		}

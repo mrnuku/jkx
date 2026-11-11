@@ -183,6 +183,7 @@ struct materialSettings_t {
 	uint64_t	  outputLimit	= 1024u * 1024u;
 	bool		  actorFill		= false;
 	bool		  entityModeFrames = false;
+	bool		  assumeZeroEntityTextureOffset = false;
 };
 
 bool PlanMaterial( const shaderView_t &source, int shader, const materialSettings_t &settings, materialPlan_t &plan,

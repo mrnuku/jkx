@@ -7,6 +7,66 @@ class idFile;
 
 namespace q3converter {
 
+// ICARUS 1.57 on-disk values, named as in Raven's tokenizer and interpreter.
+namespace ravenIcarus {
+enum token_t : uint32_t {
+	TK_STRING		= 4,
+	TK_INT			= 5,
+	TK_FLOAT		= 6,
+	TK_IDENTIFIER	= 7,
+	TK_VECTOR		= 14,
+	TK_GREATER_THAN = 15,
+	TK_LESS_THAN	= 16,
+	TK_EQUALS		= 17,
+	TK_NOT			= 18
+};
+
+enum opcode_t : uint32_t {
+	ID_AFFECT	 = 19,
+	ID_SOUND	 = 20,
+	ID_MOVE		 = 21,
+	ID_ROTATE	 = 22,
+	ID_WAIT		 = 23,
+	ID_BLOCK_END = 25,
+	ID_SET		 = 26,
+	ID_LOOP		 = 27,
+	ID_PRINT	 = 29,
+	ID_USE		 = 30,
+	ID_FLUSH	 = 31,
+	ID_RUN		 = 32,
+	ID_KILL		 = 33,
+	ID_REMOVE	 = 34,
+	ID_CAMERA	 = 35,
+	ID_GET		 = 36,
+	ID_RANDOM	 = 37,
+	ID_IF		 = 38,
+	ID_ELSE		 = 39,
+	ID_TASK		 = 41,
+	ID_DO		 = 42,
+	ID_DECLARE	 = 43,
+	ID_FREE		 = 44,
+	ID_PLAY		 = 48,
+	ID_TAG		 = 49,
+	ID_EOF		 = 50
+};
+
+enum subtype_t : uint32_t {
+	TYPE_ANGLES	 = 53,
+	TYPE_ORIGIN	 = 54,
+	TYPE_INSERT	 = 55,
+	TYPE_FLUSH	 = 56,
+	TYPE_PAN	 = 57,
+	TYPE_ZOOM	 = 58,
+	TYPE_MOVE	 = 59,
+	TYPE_FADE	 = 60,
+	TYPE_ENABLE	 = 62,
+	TYPE_DISABLE = 63,
+	TYPE_SHAKE	 = 64,
+	TYPE_TRACK	 = 66,
+	TYPE_FOLLOW	 = 68
+};
+} // namespace ravenIcarus
+
 enum icarusError_t {
 	ICARUS_OK,
 	ICARUS_BAD_HEADER,

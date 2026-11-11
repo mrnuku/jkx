@@ -263,9 +263,36 @@ static double ProjectorDot( const float a[ 3 ], const float b[ 3 ] ) {
 	return double( a[ 0 ] ) * b[ 0 ] + double( a[ 1 ] ) * b[ 1 ] + double( a[ 2 ] ) * b[ 2 ];
 }
 
+static bool ProjectorStartInSourceSpace( const bspView_t &bsp, const double point[ 3 ], const bspSettings_t &limits,
+										 uint64_t &work, bool &inside ) {
+	if ( limits.cancelled != NULL && limits.cancelled( limits.context ) ) {
+		return false;
+	}
+	int nodeIndex = 0;
+	for ( int depth = 0; nodeIndex >= 0; ++depth ) {
+		bspNode_t  node;
+		bspPlane_t plane;
+		if ( depth >= limits.maximumDepth || work == 0 || !bsp.ReadNode( nodeIndex, node ) ||
+			 !bsp.ReadPlane( node.plane, plane ) ) {
+			return false;
+		}
+		--work;
+		const double distance = plane.normal[ 0 ] * point[ 0 ] + plane.normal[ 1 ] * point[ 1 ] +
+								plane.normal[ 2 ] * point[ 2 ] - plane.distance;
+		nodeIndex			  = node.children[ distance >= 0 ? 0 : 1 ];
+	}
+	bspLeaf_t leaf;
+	if ( !bsp.ReadLeaf( -1 - nodeIndex, leaf ) ) {
+		return false;
+	}
+	inside = leaf.cluster >= 0;
+	return true;
+}
+
 bool TrimProjectorDepth( const bspView_t &bsp, const bspModel_t &world, const lightRaySettings_t &settings,
 						 const bspSettings_t &limits, uint64_t &remainingWork, lightProjector_t &spot,
-						 projectorTrim_t &out, const worldTriangleTrace_t *triangles, int ignoredSurface ) {
+						 projectorTrim_t &out, const worldTriangleTrace_t *triangles, int ignoredSurface,
+						 float emitterApexOffset ) {
 	out = projectorTrim_t( );
 	if ( !( settings.spacing > 0 && settings.spacing <= FLT_MAX && settings.referenceDepth > 0 &&
 			settings.referenceDepth <= FLT_MAX && spot.targetDepth > 0 && spot.nearDepth >= 0 ) ) {
@@ -275,11 +302,13 @@ bool TrimProjectorDepth( const bspView_t &bsp, const bspModel_t &world, const li
 	if ( spot.farDepth <= rayStartDepth ) {
 		return true;
 	}
-	const double expansion = fmax( rayStartDepth, settings.referenceDepth ) / spot.targetDepth;
+	const bool	 surface   = emitterApexOffset > 0;
+	const double expansion = fmax( rayStartDepth, emitterApexOffset + settings.referenceDepth ) / spot.targetDepth;
 	const double width	   = sqrt( ProjectorDot( spot.right, spot.right ) ) * expansion * 2;
 	const double height	   = sqrt( ProjectorDot( spot.up, spot.up ) ) * expansion * 2;
-	const double columns   = fmax( 4, ceil( width / settings.spacing ) );
-	const double rows	   = fmax( 4, ceil( height / settings.spacing ) );
+	const double minimumSegments = surface ? 1 : 4;
+	const double columns		 = fmax( minimumSegments, ceil( width / settings.spacing ) );
+	const double rows			 = fmax( minimumSegments, ceil( height / settings.spacing ) );
 	if ( columns > 127 || rows > 127 ) {
 		return false;
 	}
@@ -289,6 +318,7 @@ bool TrimProjectorDepth( const bspView_t &bsp, const bspModel_t &world, const li
 	double			furthest	= 0;
 	int				commonPlane = -1;
 	bool			flat		= true;
+	bool			invalidStart = false;
 	projectorTrim_t result;
 	for ( int pass = 0; pass < 2; ++pass ) {
 		for ( int y = 0; y <= ny; ++y ) {
@@ -305,18 +335,32 @@ bool TrimProjectorDepth( const bspView_t &bsp, const bspModel_t &world, const li
 					start[ axis ]	 = spot.origin[ axis ] + rayStartDepth * ray;
 					end[ axis ]		 = spot.origin[ axis ] + spot.farDepth * ray;
 				}
+				++result.rays;
+				if ( surface ) {
+					bool inside;
+					if ( !ProjectorStartInSourceSpace( bsp, start, limits, remainingWork, inside ) ) {
+						return false;
+					}
+					if ( !inside ) {
+						invalidStart = true;
+						continue;
+					}
+				}
 				worldRay_t hit;
 				if ( !TraceWorldRay( bsp, world, start, end, limits, remainingWork, hit ) ) {
 					return false;
 				}
-				++result.rays;
+				if ( surface && hit.startSolid ) {
+					invalidStart = true;
+					continue;
+				}
 				worldTriangleHit_t triangle;
 				if ( !hit.startSolid && triangles != NULL &&
 					 !triangles->Trace( start, end, ignoredSurface, limits, remainingWork, triangle ) ) {
 					return false;
 				}
 				const bool triangleFirst =
-					triangle.surface >= 0 && ( hit.brush < 0 || triangle.fraction < hit.fraction );
+					triangle.surface >= 0 && ( surface || hit.brush < 0 || triangle.fraction < hit.fraction );
 				const double fraction = triangleFirst ? triangle.fraction : hit.fraction;
 				if ( ( hit.brush < 0 && !triangleFirst ) || hit.startSolid ||
 					 fraction * ( spot.farDepth - rayStartDepth ) <= 0.01 ) {
@@ -341,11 +385,15 @@ bool TrimProjectorDepth( const bspView_t &bsp, const bspModel_t &world, const li
 				furthest		   = fmax( furthest, depth );
 			}
 		}
-		if ( furthest - nearest <= fmax( 16, furthest * 0.2 ) ) {
+		if ( !invalidStart && furthest - nearest <= fmax( 16, furthest * 0.2 ) ) {
 			break;
 		}
 		nx *= 2;
 		ny *= 2;
+	}
+	if ( furthest == 0 ) {
+		out = result;
+		return true;
 	}
 	double		 cap	 = fmin( spot.farDepth, furthest + 8 );
 	double		 nearCap = spot.nearDepth;
@@ -965,6 +1013,8 @@ bool retainedLightSet_t::Decode( const entityView_t &source, int entity, retaine
 	}
 	const entityString_t *target = source.Find( entity, "target" );
 	if ( target != NULL && target->length != 0 ) {
+		int	 firstExactTarget = -1;
+		bool ambiguous		  = false;
 		for ( int candidate = 0; candidate < source.Count( ); ++candidate ) {
 			if ( !Step( uint64_t( source.Entity( candidate )->pairCount ) + uint64_t( target->length ) + 1 ) ) {
 				return false;
@@ -972,14 +1022,42 @@ bool retainedLightSet_t::Decode( const entityView_t &source, int entity, retaine
 			const entityString_t *name = source.Find( candidate, "targetname" );
 			if ( name != NULL && SameValue( source, *target, *name ) ) {
 				if ( light.targetEntity != -1 ) {
-					return Fail( LIGHT_AMBIGUOUS_TARGET );
+					if ( !settings.q3map2TargetCompatibility ) {
+						return Fail( LIGHT_AMBIGUOUS_TARGET );
+					}
+					ambiguous = true;
+				} else {
+					light.targetEntity		= candidate;
+					diagnostic.targetEntity = candidate;
 				}
-				light.targetEntity		= candidate;
-				diagnostic.targetEntity = candidate;
+				if ( settings.q3map2TargetCompatibility && firstExactTarget == -1 ) {
+					if ( !Step( target->length ) ) {
+						return false;
+					}
+					if ( memcmp( source.StringData( *target ), source.StringData( *name ), target->length ) == 0 ) {
+						firstExactTarget = candidate;
+					}
+				}
 			}
 		}
+		if ( ambiguous ) {
+			if ( firstExactTarget == -1 ) {
+				return Fail( LIGHT_AMBIGUOUS_TARGET );
+			}
+			light.targetEntity			  = firstExactTarget;
+			diagnostic.targetEntity		  = firstExactTarget;
+			light.ambiguousTargetResolved = true;
+		}
 		if ( light.targetEntity == -1 ) {
-			return Fail( LIGHT_MISSING_TARGET );
+			if ( !settings.q3map2TargetCompatibility ) {
+				return Fail( LIGHT_MISSING_TARGET );
+			}
+			if ( !Scalar( source, entity, "radius", light.targetRadius ) || light.targetRadius <= 0 ) {
+				return Fail( LIGHT_BAD_NUMBER );
+			}
+			light.missingTargetFallback = true;
+			light.protectedSource		= true;
+			return true;
 		}
 		float point[ 3 ];
 		if ( !Step( uint64_t( source.Entity( light.targetEntity )->pairCount ) + 1 ) ||

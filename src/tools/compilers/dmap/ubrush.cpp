@@ -640,69 +640,25 @@ void SplitBrush (uBrush_t *brush, int planenum, uBrush_t **front, uBrush_t **bac
 	}
 
 
-	// see if we have valid polygons on both sides
-
-	for (i=0 ; i<2 ; i++)
-	{
-		if ( !BoundBrush (b[i]) ) {
-			break;
-		}
-
-		if ( b[i]->numsides < 3 )
-		{
-			FreeBrush (b[i]);
-			b[i] = NULL;
-		}
-	}
-
-	if ( !(b[0] && b[1]) )
-	{
-		if (!b[0] && !b[1])
-			common->Printf ("split removed brush\n");
-		else
-			common->Printf ("split not on both sides\n");
-		if (b[0])
-		{
-			FreeBrush (b[0]);
-			*front = CopyBrush (brush);
-		}
-		if (b[1])
-		{
-			FreeBrush (b[1]);
-			*back = CopyBrush (brush);
-		}
-		return;
-	}
-
-	// add the midwinding to both sides
-	for (i=0 ; i<2 ; i++)
-	{
+	// Close and validate each clipped half independently. An invalid half
+	// must not mark a BSP leaf opaque, and a valid half must stay clipped.
+	for ( i = 0; i < 2; i++ ) {
 		cs = &b[i]->sides[b[i]->numsides];
 		b[i]->numsides++;
 
 		cs->planenum = planenum^i^1;
 		cs->material = NULL;
-		if (i==0)
+		if ( i == 0 ) {
 			cs->winding = midwinding->Copy();
-		else
+		} else {
 			cs->winding = midwinding;
-	}
+		}
 
-{
-	float	v1;
-	int		i;
-
-	for (i=0 ; i<2 ; i++)
-	{
-		v1 = BrushVolume (b[i]);
-		if (v1 < 1.0)
-		{
-			FreeBrush (b[i]);
-			b[i] = NULL;
-//			common->Printf ("tiny volume after clip\n");
+		if ( b[ i ]->numsides < 4 || !BoundBrush( b[ i ] ) || BrushVolume( b[ i ] ) < 1.0f ) {
+			FreeBrush( b[ i ] );
+			b[ i ] = NULL;
 		}
 	}
-}
 
 	*front = b[0];
 	*back = b[1];

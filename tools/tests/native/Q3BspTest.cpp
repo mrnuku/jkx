@@ -2954,6 +2954,23 @@ static void TestWorldTriangleOcclusion( ) {
 	Check( TrimProjectorDepth( bsp, world, rays, settings.limits, work, spot, trim, &trace, 0 ) && !trim.trimmed &&
 			   spot.end[ 2 ] == 40,
 		   "excluded surface supplied a projector cap" );
+	lightProjector_t panel = SpotlightProjector( light );
+	panel.nearDepth		   = 9;
+	panel.start[ 2 ]	   = 9;
+	Check( TrimProjectorDepth( bsp, world, rays, settings.limits, work, panel, trim, &trace, -1, 8 ) && trim.trimmed &&
+			   panel.end[ 2 ] == 28,
+		   "surface projector did not trim valid near-plane samples" );
+	PutInt( fixture.lumps[ LUMP_LEAVES ].Ptr( ), -1 );
+	const idList<unsigned char> exteriorBytes = fixture.Build( );
+	bspView_t					exterior;
+	panel			 = SpotlightProjector( light );
+	panel.nearDepth	 = 9;
+	panel.start[ 2 ] = 9;
+	Check( exterior.Open( exteriorBytes.Ptr( ), exteriorBytes.Num( ) ) &&
+			   TrimProjectorDepth( exterior, world, rays, settings.limits, work, panel, trim, &trace, -1, 8 ) &&
+			   !trim.trimmed && panel.end[ 2 ] == 40,
+		   "surface projector used an exterior near-plane sample as a receiver" );
+	PutInt( fixture.lumps[ LUMP_LEAVES ].Ptr( ), 0 );
 	uint64_t tinyWork = 1;
 	Check( !trace.Trace( start, end, -1, settings.limits, tinyWork, hit ) && hit.surface < 0,
 		   "triangle traversal work limit published a partial hit" );
@@ -3234,7 +3251,8 @@ static void TestCollisionMap( ) {
 	Check( strstr( text, "( 1 0 0 -32 )" ) != NULL && strstr( text, "( -1 0 0 -32 )" ) != NULL,
 		   "native plane equation or source side orientation changed" );
 	Check( strstr( text, "/solid_translucent\"" ) != NULL && strstr( text, "/filtered_5\"" ) != NULL &&
-			   strstr( text, "\"origin\" \"0 0 0\"" ) != NULL && strstr( text, settings.renderModel ) != NULL,
+			   strstr( text, "\"origin\" \"0 0 0\"\n\"noFlood\" \"1\"" ) != NULL &&
+			   strstr( text, settings.renderModel ) != NULL,
 		   "map material assignment or model transform changed" );
 	const char *portal = strstr( text, "textures/editor/visportal" );
 	Check( portal != NULL && strstr( portal + 1, "textures/editor/visportal" ) == NULL &&
@@ -3596,6 +3614,24 @@ static void TestLwoExport( ) {
 	Check( !WriteLwoModel( bsp, 0, untouched, settings, report ) && report.error == LWO_BAD_MATERIAL &&
 			   untouched.bytes.Num( ) == 0,
 		   "unsafe material identity accepted" );
+
+	PutInt( fixture.lumps[ LUMP_SHADERS ].Ptr( ) + 68, raven::CONTENTS_FOG );
+	const idList<unsigned char> fogBytes = fixture.Build( );
+	bspView_t					fogBsp;
+	Check( fogBsp.Open( fogBytes.Ptr( ), fogBytes.Num( ) ), "fog surface model source rejected" );
+	const char *materialNames[] = { NULL };
+	settings					= lwoSettings_t( );
+	settings.omitFogBoundaries	= true;
+	settings.materialNames		= materialNames;
+	settings.materialNameCount	= 1;
+	Check( !WriteLwoModel( fogBsp, 0, untouched, settings, report ) && report.error == LWO_BAD_MODEL &&
+			   report.nonDrawingSurfaces == 1 && untouched.bytes.Num( ) == 0,
+		   "volume-only fog emitted a drawing surface" );
+	materialNames[ 0 ] = "textures/test/fogwater";
+	testFile_t fogWater;
+	Check( WriteLwoModel( fogBsp, 0, fogWater, settings, report ) && report.triangles == 1 &&
+			   report.nonDrawingSurfaces == 0,
+		   "fog-marked surface with a drawable material was omitted" );
 }
 
 static void TestLwoLargeIndices( ) {
@@ -4219,6 +4255,45 @@ static void TestRetainedLights( ) {
 				   lights.Count( ) == 0,
 			   "malformed source lighting was silently changed or omitted" );
 	}
+	lightSettings_t sceneSettings;
+	sceneSettings.q3map2TargetCompatibility = true;
+	const char *orphan						= "{\"classname\" \"light\" \"origin\" \"1 2 3\" \"target\" \"missing\" "
+											  "\"light\" \"300\" \"scale\" \"0.5\"}";
+	Check( DecodeLightText( orphan, lights, sceneSettings ) && lights.Count( ) == 1,
+		   "scene export lost a retained light with an absent target" );
+	const retainedLight_t *fallback = lights.Light( 0 );
+	Check( fallback != NULL && fallback->missingTargetFallback && fallback->targetEntity == -1 &&
+			   fallback->protectedSource && fallback->origin[ 0 ] == 1 && fallback->origin[ 1 ] == 2 &&
+			   fallback->origin[ 2 ] == 3 && fallback->timeZeroColor[ 0 ] == 0.5f,
+		   "orphaned spotlight changed authored origin or energy" );
+	Check( !DecodeLightText( orphan, lights ) && lights.Diagnostic( ).error == LIGHT_MISSING_TARGET,
+		   "retained-light audit accepted an orphaned spotlight" );
+	for ( int i = 0; i < int( sizeof( bad ) / sizeof( bad[ 0 ] ) ); ++i ) {
+		if ( errors[ i ] != LIGHT_MISSING_TARGET && errors[ i ] != LIGHT_AMBIGUOUS_TARGET ) {
+			Check( !DecodeLightText( bad[ i ], lights, sceneSettings ) && lights.Diagnostic( ).error == errors[ i ],
+				   "scene compatibility accepted malformed source lighting" );
+		}
+	}
+	Check( !DecodeLightText( "{\"classname\" \"light\" \"origin\" \"1 2 3\" \"target\" \"missing\" \"radius\" \"0\"}",
+							 lights, sceneSettings ) &&
+			   lights.Diagnostic( ).error == LIGHT_BAD_NUMBER,
+		   "scene fallback accepted an invalid authored spotlight radius" );
+	const char *duplicate = "{\"classname\" \"light\" \"origin\" \"0 0 0\" \"target\" \"Lamp\"}"
+							"{\"targetname\" \"LAMP\" \"origin\" \"0 0 10\"}"
+							"{\"targetname\" \"Lamp\" \"origin\" \"0 0 20\"}"
+							"{\"targetname\" \"Lamp\" \"origin\" \"0 0 30\"}";
+	Check( DecodeLightText( duplicate, lights, sceneSettings ) && lights.Count( ) == 1 &&
+			   lights.Light( 0 )->ambiguousTargetResolved && lights.Light( 0 )->targetEntity == 2 &&
+			   lights.Light( 0 )->targetDistance == 20,
+		   "q3map2 scene compatibility did not select the first exact target" );
+	Check( !DecodeLightText( duplicate, lights ) && lights.Diagnostic( ).error == LIGHT_AMBIGUOUS_TARGET,
+		   "retained-light audit resolved a duplicate target" );
+	Check( !DecodeLightText( "{\"classname\" \"light\" \"origin\" \"0 0 0\" \"target\" \"Lamp\"}"
+							 "{\"targetname\" \"LAMP\" \"origin\" \"0 0 10\"}"
+							 "{\"targetname\" \"lamp\" \"origin\" \"0 0 20\"}",
+							 lights, sceneSettings ) &&
+			   lights.Diagnostic( ).error == LIGHT_AMBIGUOUS_TARGET,
+		   "scene compatibility accepted duplicate targets without an exact match" );
 	Check( DecodeLightText( "{\"classname\" \"worldspawn\"}", lights ) && lights.Count( ) == 0 && lights.IsValid( ),
 		   "zero-retained-light map rejected or populated with speculative lights" );
 	Check( DecodeLightText( "{\"classname\" \"light\" \"origin\" \"0 0 0\" \"light\" \"-300\"}", lights ) &&
@@ -5274,6 +5349,98 @@ static void TestIcarusPresentationInsert( ) {
 	testFile_t invalid;
 	Check( view.Open( bytes, offset ) && !WriteIcarusScript( view, "insert", &invalid, result ) && result.opcode == 19,
 		   "ICARUS INSERT accepted an unsupported body" );
+}
+
+static void TestIcarusPresentationCounterInsert( ) {
+	unsigned char bytes[ 512 ] = { 73, 66, 73, 0, 195, 245, 200, 63 };
+	int			  offset	   = AddIcarusLoopFixtureBlock( bytes, 8, 38, 5 );
+	PutInt( bytes + offset, 36 );
+	PutInt( bytes + offset + 4, 4 );
+	PutFloat( bytes + offset + 8, 36.0f );
+	offset = AddIcarusLoopFixtureNumber( bytes, offset + 12, 6.0f );
+	offset = AddCameraFixtureText( bytes, offset, "counter" );
+	PutInt( bytes + offset, 17 );
+	PutInt( bytes + offset + 4, 4 );
+	offset			 = AddIcarusLoopFixtureNumber( bytes, offset + 12, 0.0f );
+	const int insert = offset;
+	offset			 = AddIcarusLoopFixtureBlock( bytes, offset, 19, 2 );
+	offset			 = AddCameraFixtureText( bytes, offset, "kyle" );
+	offset			 = AddIcarusLoopFixtureNumber( bytes, offset, 55.0f );
+	offset			 = AddIcarusLoopFixtureBlock( bytes, offset, 26, 2 );
+	offset			 = AddCameraFixtureText( bytes, offset, "counter" );
+	const int value	 = offset;
+	offset			 = AddCameraFixtureText( bytes, offset, "+1" );
+	offset			 = AddIcarusRunFixtureText( bytes, offset, 41, "cue" );
+	offset			 = AddIcarusLoopFixtureBlock( bytes, offset, 20, 2 );
+	offset			 = AddCameraFixtureText( bytes, offset, "CHAN_VOICE" );
+	offset			 = AddCameraFixtureText( bytes, offset, "sound/jan.wav" );
+	offset			 = AddIcarusLoopFixtureBlock( bytes, offset, 25, 0 );
+	offset			 = AddIcarusRunFixtureText( bytes, offset, 42, "cue" );
+	offset			 = AddIcarusRunFixtureText( bytes, offset, 23, "cue" );
+	offset			 = AddIcarusLoopFixtureBlock( bytes, offset, 25, 0 );
+	offset			 = AddIcarusLoopFixtureBlock( bytes, offset, 25, 0 );
+
+	icarusView_t		 view;
+	icarusTranslation_t	 result;
+	icarusVoiceFixture_t voice = { ICARUS_SOUND_DEFAULT, 0, false };
+	testFile_t			 output;
+	Check( view.Open( bytes, offset ) &&
+			   WriteIcarusScript( view, "count_voice", &output, result, TestIcarusVoiceSample, &voice ) &&
+			   voice.calls == 1,
+		   "ICARUS conditional counter and voice INSERT did not translate" );
+	output.bytes.Append( 0 );
+	const char *script	= reinterpret_cast<const char *>( output.bytes.Ptr( ) );
+	const char *counter = strstr( script, "owner.jkxFloatVar( \"counter\", 2, 1 )" );
+	Check( counter != NULL && strstr( counter, "jkx_icarus_count_voice_task_" ) != NULL &&
+			   strstr( script, "owner.jkxTestFloatVar( \"counter\", 17, 0 )" ) != NULL &&
+			   strstr( script, "owner.jkxInsertAffect( \"kyle\"" ) != NULL,
+		   "ICARUS INSERT lost the condition, counter mutation, or joined cue" );
+
+	memcpy( bytes + value + 8, "??", 2 );
+	Check( view.Open( bytes, offset ) && !WriteIcarusScript( view, "count_voice", NULL, result ) &&
+			   result.opcode == 19 && result.offset == insert,
+		   "ICARUS presentation INSERT accepted a nonnumeric counter assignment" );
+}
+
+static void TestIcarusPresentationTailInsert( ) {
+	unsigned char	  bytes[ 768 ] = { 73, 66, 73, 0, 195, 245, 200, 63 };
+	int				  offset	   = 8;
+	const char *const actors[]	   = { "guard_first", "guard_second" };
+	for ( int i = 0; i < 2; ++i ) {
+		offset = AddIcarusLoopFixtureBlock( bytes, offset, 19, 2 );
+		offset = AddCameraFixtureText( bytes, offset, actors[ i ] );
+		offset = AddIcarusLoopFixtureNumber( bytes, offset, 55.0f );
+		offset = AddIcarusRunFixtureText( bytes, offset, 41, "line" );
+		offset = AddIcarusLoopFixtureBlock( bytes, offset, 20, 2 );
+		offset = AddCameraFixtureText( bytes, offset, "CHAN_VOICE" );
+		offset = AddCameraFixtureText( bytes, offset, "sound/jan.wav" );
+		offset = AddIcarusLoopFixtureBlock( bytes, offset, 25, 0 );
+		offset = AddIcarusRunFixtureText( bytes, offset, 42, "line" );
+		offset = AddIcarusRunFixtureText( bytes, offset, 23, "line" );
+	}
+	const int parentEnd = AddIcarusLoopFixtureBlock( bytes, offset, 25, 0 );
+	offset				= AddIcarusLoopFixtureBlock( bytes, parentEnd, 25, 0 );
+	icarusView_t		 view;
+	icarusTranslation_t	 result;
+	icarusVoiceFixture_t voice = { ICARUS_SOUND_DEFAULT, 0, false };
+	testFile_t			 output;
+	Check( view.Open( bytes, offset ) &&
+			   WriteIcarusScript( view, "conversation", &output, result, TestIcarusVoiceSample, &voice ) &&
+			   voice.calls == 2,
+		   "ICARUS tail-nested voice INSERT did not translate" );
+	output.bytes.Append( 0 );
+	const char *script = reinterpret_cast<const char *>( output.bytes.Ptr( ) );
+	const char *parent = strstr( script, "void jkx_icarus_conversation_affect_8(" );
+	const char *task   = parent != NULL ? strstr( parent, "jkx_icarus_conversation_task_" ) : NULL;
+	Check( task != NULL && strstr( task, "owner.jkxInsertAffect( \"guard_second\"" ) != NULL &&
+			   strstr( script, "owner.jkxInsertAffect( \"guard_first\"" ) != NULL,
+		   "ICARUS nested conversation lost the joined first line or its receiver handoff" );
+
+	offset = AddIcarusRunFixtureText( bytes, parentEnd, 29, "parent continues" );
+	offset = AddIcarusLoopFixtureBlock( bytes, offset, 25, 0 );
+	Check( view.Open( bytes, offset ) && !WriteIcarusScript( view, "conversation", NULL, result ) &&
+			   result.opcode == 19 && result.offset == 8,
+		   "ICARUS accepted a nested presentation followed by parent work" );
 }
 
 static void TestIcarusWalkwaySafetyInsert( ) {
@@ -7164,6 +7331,8 @@ int main( int argc, char **argv ) {
 	TestIcarusView( );
 	TestIcarusUseScriptSwitch( );
 	TestIcarusPresentationInsert( );
+	TestIcarusPresentationCounterInsert( );
+	TestIcarusPresentationTailInsert( );
 	TestIcarusWalkwaySafetyInsert( );
 	TestIcarusMusicState( );
 	TestIcarusCombatPointCondition( );

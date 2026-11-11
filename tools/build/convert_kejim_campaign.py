@@ -119,6 +119,10 @@ ADDITIONAL_OUTPUTS = {
 SCENE_RECEIPT = "q3Convert: lit scene bound "
 FS_PATH = re.compile(r'"(fs_\w+)" is:"([^"]*)"')
 SP_MODULE = re.compile(r"(?m)^Selected game module: logical='game_sp' .* path='(.+)'$")
+GROUPED_GRID_LIGHTING = "raycast-grouped-grid"
+GRID_SUFFIXES = (".lightgrid", ".lightgridpack")
+GRID_PROBE_BUDGET = 8192
+PROC_AREA_COUNT = re.compile(r"interAreaPortals\s*\{\s*/\* numAreas = \*/\s*(\d+)")
 
 
 def require_file(path: Path) -> None:
@@ -297,6 +301,13 @@ def export_assets(run, game: Path, retail: Path) -> None:
             require_file(game / relative)
             if name in ADDITIONAL_OUTPUTS:
                 require_file(game / ADDITIONAL_OUTPUTS[name])
+    opening_movies = ("jk0101", "jk0101_sw")
+    movie_arguments = []
+    for stem in opening_movies:
+        movie_arguments.extend(("+q3Convert", "roq", str(retail), f"video/{stem}.roq", stem))
+    run("opening-movies", movie_arguments)
+    for stem in opening_movies:
+        require_file(game / "video/q3convert" / f"{stem}.roq")
     run("turret-chair", [
         "+q3Convert", "skeletal-skin", str(retail), CHAIR + ".glm", CHAIR + ".gla", "-", "jkx_turret_chair",
         "+q3Convert", "skeletal-anim", str(retail), CHAIR + ".glm", CHAIR + ".gla", "jkx_turret_chair_idle",
@@ -309,8 +320,10 @@ def export_assets(run, game: Path, retail: Path) -> None:
 def scene_arguments(retail: Path, kind: str, source: Path, lighting: str) -> list[str]:
     stem = STEMS[kind]
     command = ["+q3Convert", "scene", str(source), "0", stem, str(retail)]
-    if lighting == "raycast-all-live":
+    if lighting in ("raycast-all-live", GROUPED_GRID_LIGHTING):
         command.extend(("trim-lights", "8", "64", "surface-lights"))
+    if lighting == GROUPED_GRID_LIGHTING:
+        command.append("group-points")
     command.extend(("jk2-runners", "jk2-player-kyle"))
     if kind == "post":
         command.extend(("jk2-next-base", STEMS["base"]))
@@ -332,12 +345,26 @@ def export_scene(run, profile: Path, retail: Path, kind: str, source: Path, ligh
     mapped = base.with_suffix(".map").read_text(encoding="utf-8")
     if '"jkx_title" "jk2"' not in mapped or '"player" "jkx_player_kyle"' not in mapped:
         raise ValueError(f"Native scene did not select the native Kyle player: {kind}")
+    native_names = set(re.findall(r'(?m)^"name" "([^"\r\n]+)"$', mapped))
+    restored_classes = {"misc_trip_mine": "q3_tripmine_", "misc_exploding_crate": "q3_breakable_"}
+    missing = []
+    for entity in identity["entities"]:
+        source_class = dict(entity["pairs"]).get("classname")
+        prefix = restored_classes.get(source_class)
+        if prefix is not None and f"{prefix}{entity['id']}" not in native_names:
+            missing.append(f"{source_class} #{entity['id']}")
+    if missing:
+        raise ValueError(f"Native scene omitted authored objects in {kind}: {', '.join(missing)}")
+    if lighting == GROUPED_GRID_LIGHTING and ('"jkx_surface_light" "1"' not in mapped
+                                              or '"jkx_light_group" "sub"' not in mapped):
+        raise ValueError(f"Grouped native scene is missing authored surface or subgroup lights: {kind}")
     if kind == "post":
         if f'"nextMap" "q3convert/{STEMS["base"]}"' not in mapped:
             raise ValueError("Post scene is missing its verified transition to Base")
         jan = '"classname" "jkx_jan"\n"name" "q3_jan_347"\n"q3_source_entity" "347"\n"jkx_source_targetname" "jan"'
-        if jan not in mapped:
-            raise ValueError("Post scene is missing its gameplay Jan actor")
+        jan_fields = mapped.partition(jan)[2].split("\n}", 1)[0]
+        if '"def_attach_e11" "jkx_e11_held"' not in jan_fields or '"jkx_weapon_none"' in jan_fields:
+            raise ValueError("Post scene is missing its armed gameplay Jan actor")
     if kind == "base" and ('"nextMap" "artus_mine"' not in mapped or '"jkx_campaign_boundary" "1"' not in mapped):
         raise ValueError("Base scene is missing the Artus campaign boundary")
 
@@ -359,14 +386,93 @@ def compile_scene(run, runtime: Path, profile: Path, kind: str) -> None:
         raise ValueError(f"Compiler produced an unsupported binary PROC: {kind}")
 
 
+def fit_surface_lights(run, profile: Path, retail: Path, kind: str, source: Path) -> int:
+    stem = STEMS[kind]
+    fitted = stem + "_fitted"
+    maps = profile / MAP_DIR
+    command = ["+q3Convert", "surface-refresh", str(source), stem, fitted, str(retail),
+               "trim-depth", "8", "64", "trim-area-sides", "trim-world-triangles", "trim-static-models"]
+    if kind == "post":
+        command.append("refresh-movers")
+    log = run(f"{kind}-surface-fit", command)
+    match = re.search(r"q3Convert: native areas trimmed (\d+) surface-light volumes", log)
+    if not match or not re.search(r"q3Convert: refreshed \d+ .*surface lights and attenuation ramps", log):
+        raise RuntimeError(f"Surface fitting did not validate the native area layout: {kind}")
+
+    replacement = maps / (fitted + ".map")
+    require_file(replacement)
+    for suffix in (".script", ".entities.json"):
+        companion = maps / (fitted + suffix)
+        if sha256_file(companion) != sha256_file(maps / (stem + suffix)):
+            raise ValueError(f"Surface fitting changed campaign data: {companion}")
+        companion.unlink()
+    # Only the light entities change. Preserve the canonical mission name and
+    # regenerate the PROC and collision data before running the grid baker.
+    replacement.replace(maps / (stem + ".map"))
+    for path in [maps / (stem + suffix) for suffix in (".proc", ".cm")] + list(maps.glob(stem + ".aas*")):
+        path.unlink()
+    return int(match[1])
+
+
+def bake_scene_grid(run, profile: Path, kind: str) -> dict:
+    stem = STEMS[kind]
+    scene = f"q3convert/{stem}"
+    maps = profile / MAP_DIR
+    proc = maps / (stem + ".proc")
+    area_match = PROC_AREA_COUNT.search(proc.read_text(encoding="utf-8"))
+    if area_match is None or not 1 <= int(area_match[1]) <= GRID_PROBE_BUDGET:
+        raise ValueError(f"Native scene lacks a bounded area count for grid baking: {kind}")
+    areas = int(area_match[1])
+    limit = GRID_PROBE_BUDGET // areas
+    settings = f"size64 samples64 blends1 bounce1 limit{limit} grid (64 64 128)"
+    for suffix in GRID_SUFFIXES:
+        path = maps / (stem + suffix)
+        if path.exists() or path.is_symlink():
+            raise FileExistsError(f"Campaign profile already contains a grid: {path}")
+
+    cfg = profile / "jkx/configs" / f"jkx_campaign_{kind}_grid_bake.cfg"
+    marker = f"JKX_CAMPAIGN_{kind.upper()}_GRID_END"
+    commands = (f"devmap {scene}", "wait 160", "set g_stopTime 1", f"bakeLightGrids force {settings}",
+                "set g_stopTime 0", f"echo {marker}", "quit", "")
+    with cfg.open("x", encoding="ascii") as stream:
+        stream.write("\n".join(commands))
+    try:
+        log = run(f"{kind}-grid-bake", [
+            "+set", "developer", "1", "+set", "com_skipLoadingContinue", "1",
+            "+set", "r_useLightGrid", "0", "+set", "r_lightGridPreload", "0",
+            "+set", "r_useLightPortalFlow", "1", "+set", "r_jkxSurfaceLights", "1",
+            "+set", "r_jkxUntaggedLights", "1", "+set", "r_jkxSubLights", "1",
+            "+set", "r_shadows", "1", "+set", "r_useShadowMap", "0", "+exec", f"configs/{cfg.name}",
+        ])
+    finally:
+        cfg.unlink()
+    if (marker not in log or "bakeLightGrids: phase timings" not in log
+            or f"LightGrid setup for maps/{scene} found no baked assets" not in log
+            or "another copy comes first" in log):
+        raise RuntimeError(f"Native campaign grid lacks a fresh isolated bake receipt: {kind}")
+    for suffix in GRID_SUFFIXES:
+        require_file(maps / (stem + suffix))
+    metadata = (maps / (stem + GRID_SUFFIXES[0])).read_text(encoding="utf-8")
+    probes = re.search(r"\bprobes total (\d+) valid (\d+) invalid (\d+)", metadata)
+    area_stats = re.search(r"\bareas total (\d+) baked (\d+)", metadata)
+    if not metadata.startswith("LGRID 8") or f'map "maps/{scene}"' not in metadata or not probes or not area_stats:
+        raise ValueError(f"Native grid metadata does not identify the compiled campaign map: {kind}")
+    total, valid, invalid = map(int, probes.groups())
+    area_total, baked = map(int, area_stats.groups())
+    if (not 0 < valid <= total <= GRID_PROBE_BUDGET or total != valid + invalid
+            or area_total != areas or not 1 <= baked <= areas):
+        raise ValueError(f"Native grid coverage or probe budget mismatch: {kind}")
+    return {"settings": settings, "areas": areas, "bakedAreas": baked, "probes": total, "validProbes": valid}
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--campaign", required=True, choices=("kejim",))
     parser.add_argument("--title", required=True, choices=("jk2",))
     parser.add_argument("--retail-base", type=Path, required=True)
     parser.add_argument("--q4-basepath", type=Path, required=True)
-    parser.add_argument("--lighting", choices=("retained", "raycast-all-live"), default="retained",
-                        help="use retained lights or also export ray-trimmed authored surface lights")
+    parser.add_argument("--lighting", choices=("retained", "raycast-all-live", GROUPED_GRID_LIGHTING), default="retained",
+                        help="use retained lights, ray-trimmed surface lights, or grouped lights with native grids")
     parser.add_argument("--output", type=Path, required=True, help="fresh profile path inside this workspace's .tmp")
     parser.add_argument("--timeout", type=int, default=900, help="seconds per native phase")
     args = parser.parse_args()
@@ -419,14 +525,24 @@ def main() -> None:
         module_hash = sha256_file(module)
         bsps, identity = extract_bsps(retail, sources)
         export_assets(run, pending / "jkx", retail)
+        grid_bakes = {}
+        surface_fits = {}
         for kind in ("base", "post"):
             export_scene(run, pending, retail, kind, bsps[kind], args.lighting)
             compile_scene(run, runtime, pending, kind)
+            if args.lighting != "retained":
+                surface_fits[kind] = fit_surface_lights(run, pending, retail, kind, bsps[kind])
+                compile_scene(run, runtime, pending, kind)
+            if args.lighting == GROUPED_GRID_LIGHTING:
+                grid_bakes[kind] = bake_scene_grid(run, pending, kind)
             bsps[kind].unlink()
         sources.rmdir()
         output_hashes = {}
         for kind, stem in STEMS.items():
-            for suffix in (".map", ".script", ".entities.json", *COMPILED_SUFFIXES[kind]):
+            suffixes = (".map", ".script", ".entities.json", *COMPILED_SUFFIXES[kind])
+            if kind in grid_bakes:
+                suffixes += GRID_SUFFIXES
+            for suffix in suffixes:
                 relative = MAP_DIR / (stem + suffix)
                 output_hashes[relative.as_posix()] = sha256_file(pending / relative)
         if sha256_file(client) != engine_hash or sha256_file(module) != module_hash:
@@ -439,6 +555,10 @@ def main() -> None:
             "engineSha256": engine_hash, "gameModuleSha256": module_hash, "outputSha256": output_hashes,
             "qualification": "Conversion and compilation checks only; full gameplay and dependencies unqualified.",
         }
+        if grid_bakes:
+            manifest["gridBakes"] = grid_bakes
+        if surface_fits:
+            manifest["surfaceVolumesTrimmed"] = surface_fits
         (pending / "campaign.json").write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
         if output.exists() or output.is_symlink():
             raise FileExistsError(output)

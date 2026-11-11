@@ -7,6 +7,7 @@
 
 
 #include "Game_local.h"
+#include "JK2CombatPolicy.h"
 #include "weapon/JKXSaberSweep.h"
 
 #include "ai/AI.h"
@@ -12511,7 +12512,13 @@ void idPlayer::CalcDamagePoints( idEntity *inflictor, idEntity *attacker, const 
 	}
 
 	// save some from armor
-	if ( !damageDef->GetBool( "noArmor" ) ) {
+	if ( damageDef->GetBool( "noArmor" ) ) {
+		armorSave = 0;
+	} else if ( UsesJK2MovementBounds( ) ) {
+		const jk2::shieldDamage_t split = jk2::SplitShieldDamage( damage, inventory.armor, inventory.maxHealth );
+		damage							= split.healthDamage;
+		armorSave						= split.shieldSpent;
+	} else {
 		float armor_protection;
 
  		armor_protection = ( gameLocal.isMultiplayer ) ? g_armorProtectionMP.GetFloat() : g_armorProtection.GetFloat();
@@ -12527,12 +12534,10 @@ void idPlayer::CalcDamagePoints( idEntity *inflictor, idEntity *attacker, const 
  			damage = 1;
  		} else {
  			damage -= armorSave;
- 		}
-	} else {
-		armorSave = 0;
+		}
 	}
 
- 	// check for team damage
+	// check for team damage
  	if ( gameLocal.IsTeamGame()
  		&& !gameLocal.serverInfo.GetBool( "si_teamDamage" )
  		&& !damageDef->GetBool( "noTeam" )

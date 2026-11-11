@@ -8,6 +8,21 @@ See [player release status](../user/release-status.md).
 
 ## JKX Kejim rebuild, unreleased
 
+JK2 single-player shield absorption follows the original ordinary-player
+rules. The Kejim converter restores loose batteries and blaster ammo and
+can translate the code-found and generator-room dialogue callbacks. These
+changes have offline coverage. Gameplay qualification remains open.
+
+The Kejim exporter includes the opening mission movies, authored fixed trip
+mines and explosive crates. Gameplay Jan starts with her blaster for the door
+sequence. Jan and the Imperial officers now use a model offset that aligns
+their feet with the native collision hull.
+
+The optional `raycast-grouped-grid` export builds both Kejim maps with
+surface-light volumes fitted against the compiled render areas, overlapping
+light subgroups, and fresh native light grids. F1 toggles sublights and F5
+toggles surface lights.
+
 Converted static models now deduplicate matching material names reliably,
 avoiding export differences caused by unused memory in name buffers.
 Model conversion also resolves authored shader aliases before treating model
