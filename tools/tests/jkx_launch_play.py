@@ -80,6 +80,14 @@ class LauncherTest(unittest.TestCase):
                 self.assertEqual(settings["r_borderless"], "1")
                 self.assertEqual(settings["com_skipJKXVideos"], "0")
                 self.assertEqual(settings["g_autoSkipCinematics"], "0")
+                quiet_video_plan = json.loads(subprocess.check_output(
+                    command + ["--skip-roqs", "--validate-only"], text=True))
+                arguments = quiet_video_plan["command"]
+                settings = {arguments[i + 1]: arguments[i + 2]
+                            for i, argument in enumerate(arguments) if argument == "+set"}
+                self.assertEqual(settings["com_skipLogoVideos"], "1")
+                self.assertEqual(settings["com_skipJKXVideos"], "1")
+                self.assertEqual(settings["g_autoSkipCinematics"], "0")
                 self.assertFalse(profile.exists())
                 self.assertFalse((overlay / "jkx/savegames").exists())
                 self.assertFalse((overlay / "jkx/configs").exists())
