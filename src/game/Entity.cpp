@@ -2,7 +2,6 @@
 
 
 #include "Game_local.h"
-#include <cmath>
 
 // RAVEN BEGIN
 // bdube: client effects
@@ -5728,7 +5727,7 @@ static bool JKXFloatVarKey( const char *name, char ( &key )[ 145 ] ) {
 
 void idEntity::Event_JKXFloatVar( const char *name, int operation, float value ) {
 	char key[ 145 ];
-	if ( !JKXFloatVarKey( name, key ) || !std::isfinite( value ) || operation < 0 || operation > 3 ) {
+	if ( !JKXFloatVarKey( name, key ) || FLOAT_IS_NAN( value ) || operation < 0 || operation > 3 ) {
 		idThread::ReturnInt( 0 );
 		return;
 	}
@@ -5758,7 +5757,7 @@ void idEntity::Event_JKXFloatVar( const char *name, int operation, float value )
 		if ( operation == 2 ) {
 			value += variables.GetFloat( key );
 		}
-		if ( !std::isfinite( value ) ) {
+		if ( FLOAT_IS_NAN( value ) ) {
 			idThread::ReturnInt( 0 );
 			return;
 		}
@@ -5804,7 +5803,7 @@ void idEntity::Event_JKXTestFloatVar( const char *name, int comparison, float va
 		return;
 	}
 	const float actual = gameLocal.world->spawnArgs.GetFloat( key );
-	if ( !std::isfinite( actual ) || !std::isfinite( value ) ) {
+	if ( FLOAT_IS_NAN( actual ) || FLOAT_IS_NAN( value ) ) {
 		idThread::ReturnInt( -1 );
 		return;
 	}
