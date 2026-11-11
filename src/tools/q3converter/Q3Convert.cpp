@@ -9615,7 +9615,6 @@ struct skeletalAttachment_t {
 	idStr		joint;
 	idVec3		offset;
 	idAngles	angles;
-	bool		useGhoul2TagAxes = false;
 };
 
 static bool ReadSkeletalAttachment( const glmView_t &mesh, const glaView_t &skeleton,
@@ -9636,15 +9635,12 @@ static bool ReadSkeletalAttachment( const glmView_t &mesh, const glaView_t &skel
 		idVec3 first;
 		idVec3 second;
 		idVec3 third;
-		// Ghoul2 links the weapon root to the full triangle basis. Existing
-		// attachments can retain their authored half-turn about the tag Y axis.
-		const float sideAndUpSign = attachment.useGhoul2TagAxes ? 1.0f : -1.0f;
+		// Use the full Ghoul2 tag basis and undo the converted child's +90 degree Z rotation.
 		for ( int j = 0; j < 3; ++j ) {
 			attachment.offset[ j ] = float( tag.origin[ j ] );
-			// Undo the converted child's +90 degree Z rotation.
 			first[ j ]	= -float( tag.axis[ 1 ][ j ] );
-			second[ j ] = sideAndUpSign * float( tag.axis[ 0 ][ j ] );
-			third[ j ]	= sideAndUpSign * float( tag.axis[ 2 ][ j ] );
+			second[ j ]			   = float( tag.axis[ 0 ][ j ] );
+			third[ j ]			   = float( tag.axis[ 2 ][ j ] );
 		}
 		attachment.joint  = bone.name;
 		attachment.angles = idMat3( first, second, third ).ToAngles( );
@@ -10492,7 +10488,7 @@ static void ExportJK2JanArmed( const char *base ) {
 		common->Warning( "q3Convert: JK2 armed Jan declaration already exists" );
 		return;
 	}
-	skeletalAttachment_t hand = { "*r_hand", idStr( ), vec3_origin, ang_zero, true };
+	skeletalAttachment_t hand = { "*r_hand", idStr( ), vec3_origin, ang_zero };
 	ExportSkeletal( base, "models/players/jan/model.glm", "models/players/_humanoid/_humanoid.gla", NULL, NULL, NULL,
 					NULL, 0.0f, false, NULL, &hand );
 	if ( hand.joint.Icmp( "rhang_tag_bone" ) != 0 ) {
@@ -11759,7 +11755,7 @@ static void ExportJK2DefaultImperial( const char *base ) {
 	const char			*mesh	  = "models/players/imperial/model.glm";
 	const char			*skeleton = "models/players/_humanoid/_humanoid.gla";
 	idList<idStr>		 owned;
-	skeletalAttachment_t hand = { "*r_hand", idStr( ), vec3_origin, ang_zero, true };
+	skeletalAttachment_t hand = { "*r_hand", idStr( ), vec3_origin, ang_zero };
 	ExportSkeletal( base, mesh, skeleton, "jkx_default_imperial_attack", NULL, "BOTH_ATTACK2", NULL, 0.0f, false,
 					&owned, &hand );
 	idVec3 pistolMuzzle = vec3_origin;
@@ -15267,13 +15263,22 @@ static void ExportJK2KylePresentation( const char *base ) {
 		common->Warning( "q3Convert: Kyle's retail right-hand weapon tag is missing" );
 		return;
 	}
-	const char *const clips[] = {
-		"BOTH_STAND1",		   "BOTH_RUN1",			 "BOTH_WALKBACK1",		 "BOTH_RUNBACK1",
-		"BOTH_STRAFE_LEFT1",   "BOTH_STRAFE_RIGHT1", "BOTH_RUNSTRAFE_LEFT1", "BOTH_RUNSTRAFE_RIGHT1",
-		"BOTH_CROUCH1IDLE",	   "BOTH_CROUCH1WALK",	 "BOTH_CROUCH1WALKBACK", "BOTH_INAIR1",
-		"BOTH_INAIRBACK1",	   "TORSO_WEAPONREADY2", "TORSO_WEAPONREADY3",	 "BOTH_ATTACK2",
-		"BOTH_ATTACK3",		   "BOTH_DEATH1",		 "BOTH_GUNSIT1",		 "BOTH_BUTTON_HOLD",
-		"BOTH_BUTTON_RELEASE", "TORSO_WEAPONIDLE2",	 "TORSO_WEAPONIDLE3" };
+	const char *const clips[]	 = { "BOTH_STAND1",			 "BOTH_RUN1",
+									 "BOTH_WALKBACK1",		 "BOTH_RUNBACK1",
+									 "BOTH_STRAFE_LEFT1",	 "BOTH_STRAFE_RIGHT1",
+									 "BOTH_RUNSTRAFE_LEFT1", "BOTH_RUNSTRAFE_RIGHT1",
+									 "BOTH_CROUCH1IDLE",	 "BOTH_CROUCH1WALK",
+									 "BOTH_CROUCH1WALKBACK", "BOTH_INAIR1",
+									 "BOTH_INAIRBACK1",		 "TORSO_WEAPONREADY2",
+									 "TORSO_WEAPONREADY3",	 "BOTH_ATTACK2",
+									 "BOTH_ATTACK3",		 "BOTH_DEATH1",
+									 "BOTH_GUNSIT1",		 "BOTH_BUTTON_HOLD",
+									 "BOTH_BUTTON_RELEASE",	 "TORSO_WEAPONIDLE2",
+									 "TORSO_WEAPONIDLE3",	 "BOTH_ATTACK4",
+									 "TORSO_WEAPONREADY4",	 "BOTH_THERMAL_READY",
+									 "BOTH_THERMAL_THROW",	 "TORSO_WEAPONREADY10",
+									 "BOTH_STAND2",			 "BOTH_SABERFAST_STANCE",
+									 "BOTH_SABERSLOW_STANCE" };
 	idStr definition = va( "model jkx_kyle_gameplay_model\n{\nmesh %s\n"
 						   "channel torso ( *lower_lumbar )\nchannel legs ( *jkx_origin -*lower_lumbar )\n"
 						   "anim idle models/q3convert/jkx_kyle_both_stand1.md5anim\n",

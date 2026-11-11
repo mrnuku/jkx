@@ -924,7 +924,26 @@ static bool GiveJK2Category( idPlayer &player, const char *name, const char *val
 		return true;
 	}
 	bool grantedWeapon = false;
-	if ( weapons || ammo ) {
+	if ( weapons ) {
+		// The campaign may start Kyle with only a Bryar and an E-11. Cheats
+		// address the installed title arsenal, including weapons not yet acquired.
+		const jk2::weapon_t arsenal[] = {
+			jk2::weapon_t::WP_BRYAR_PISTOL, jk2::weapon_t::WP_BLASTER,	 jk2::weapon_t::WP_SABER,
+			jk2::weapon_t::WP_DISRUPTOR,	jk2::weapon_t::WP_BOWCASTER, jk2::weapon_t::WP_REPEATER,
+			jk2::weapon_t::WP_DEMP2,		jk2::weapon_t::WP_FLECHETTE, jk2::weapon_t::WP_ROCKET_LAUNCHER,
+			jk2::weapon_t::WP_THERMAL,		jk2::weapon_t::WP_TRIP_MINE, jk2::weapon_t::WP_DET_PACK,
+			jk2::weapon_t::WP_STUN_BATON };
+		for ( int slot = 0; slot < int( sizeof( arsenal ) / sizeof( arsenal[ 0 ] ) ); ++slot ) {
+			const char *weaponName	 = jk2::GiveWeaponName( int( arsenal[ slot ] ) );
+			const idStr slotKey		 = va( "def_weapon%d", slot );
+			const int	existingSlot = player.GetWeaponIndex( weaponName );
+			if ( ( selectedWeapon == NULL || idStr::Icmp( selectedWeapon, weaponName ) == 0 ) &&
+				 idStr::Icmpn( player.spawnArgs.GetString( slotKey ), "weapon_jkx_", 11 ) != 0 &&
+				 idStr::Icmp( player.spawnArgs.GetString( va( "def_weapon%d", existingSlot ) ), weaponName ) != 0 &&
+				 gameLocal.FindEntityDef( weaponName, false ) != NULL ) {
+				player.spawnArgs.Set( slotKey, weaponName );
+			}
+		}
 		for ( int slot = 0; slot < MAX_WEAPONS; ++slot ) {
 			const char *weaponName = player.spawnArgs.GetString( va( "def_weapon%d", slot ) );
 			if ( idStr::Icmpn( weaponName, "weapon_jkx_", 11 ) != 0 ||
@@ -935,15 +954,8 @@ static bool GiveJK2Category( idPlayer &player, const char *name, const char *val
 			if ( weapon == NULL ) {
 				continue;
 			}
-			if ( weapons ) {
-				player.inventory.weapons |= 1u << slot;
-				grantedWeapon = true;
-			}
-			const char *ammoClass = weapon->dict.GetString( "ammoType" );
-			if ( ammo && ammoClass[ 0 ] != '\0' && idStr::Icmp( ammoClass, "ammo_none" ) != 0 ) {
-				const int index				   = rvWeapon::GetAmmoIndexForName( ammoClass );
-				player.inventory.ammo[ index ] = player.inventory.MaxAmmoForAmmoClass( &player, ammoClass );
-			}
+			player.inventory.weapons |= 1u << slot;
+			grantedWeapon = true;
 		}
 	}
 	if ( grantedWeapon ) {
@@ -962,11 +974,14 @@ static bool GiveJK2Category( idPlayer &player, const char *name, const char *val
 		player.spawnArgs.SetInt( "jkx_force_energy", 100 );
 	}
 	if ( ammo ) {
+		// Retail Outcast ext_data/weapons.dat (assets2.pk3) ammo maxima.
+		player.inventory.ammo[ rvWeapon::GetAmmoIndexForName( "ammo_blaster" ) ]		= 300;
+		player.inventory.ammo[ rvWeapon::GetAmmoIndexForName( "ammo_rocketlauncher" ) ] = 10;
 		player.spawnArgs.SetInt( "jkx_ammo_powercell", 300 );
 		player.spawnArgs.SetInt( "jkx_ammo_metal_bolts", 400 );
 		player.spawnArgs.SetInt( "jkx_ammo_thermal", 10 );
-		player.spawnArgs.SetInt( "jkx_ammo_tripmine", 10 );
-		player.spawnArgs.SetInt( "jkx_ammo_detpack", 10 );
+		player.spawnArgs.SetInt( "jkx_ammo_tripmine", 5 );
+		player.spawnArgs.SetInt( "jkx_ammo_detpack", 5 );
 	}
 	if ( batteries ) {
 		player.spawnArgs.SetInt( "jkx_battery_charge", explicitAmount ? amount : 2500 );
