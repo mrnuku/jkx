@@ -47,6 +47,10 @@ independent world-model animation lookup and NPC bolt muzzle illumination.
 Grenade exports now override inherited SDK speeds explicitly. Qualification of
 these follow-ups remains open.
 
+The converter recognizes the historical advanced weapon and ammunition pickups,
+including authored quantities and activation links. Ordinary campaign pickup
+qualification remains pending.
+
 Production Stormtrooper ragdoll bindings, captured-pose hinge calibration and
 the full retail death-animation set are rebuilt, alongside weapon impulses on
 bodies and dropped weapons. Fresh production-content checks remain pending.

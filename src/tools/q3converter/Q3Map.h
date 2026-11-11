@@ -238,6 +238,10 @@ struct mapScriptRunner_t {
 	bool			 baseSecurityPanel;
 	bool			 baseTripMine;
 	mapPickupKind_t		 pickupKind;
+	int					  arsenalPickupSlot;
+	bool				  arsenalAmmoOnly;
+	int					  arsenalPickupCount;
+	int					  arsenalPickupFlags;
 	int				 securityKey;
 	bool			 securityKeyRelease;
 	bool			 hologram;

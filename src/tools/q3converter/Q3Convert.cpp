@@ -3,6 +3,7 @@
 #include "Q3Lwo.h"
 #include "Q3Md3.h"
 #include "Q3Map.h"
+#include "Q3ArsenalPickups.h"
 #include "Q3Proc.h"
 #include "Q3Lights.h"
 #include "Q3LightLayout.h"
@@ -2379,6 +2380,39 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 		}
 		work -= lookup;
 		const entityString_t *classname = entities.Find( index, "classname" );
+		const jk2ArsenalPickup_t *arsenalPickup = classname != NULL ? JK2ArsenalPickup( entities, *classname ) : NULL;
+		if ( arsenalPickup != NULL ) {
+			if ( ++candidates > RUNNER_LIMIT ) {
+				return false;
+			}
+			mapScriptRunner_t pickup = { };
+			pickup.sourceEntity		 = index;
+			pickup.arsenalPickupSlot = arsenalPickup->slot;
+			pickup.arsenalAmmoOnly	 = arsenalPickup->ammoOnly;
+			float count				 = 0.0f;
+			float flags				 = 0.0f;
+			bool  found				 = false;
+			if ( fileSystem->ReadFile( "def/jkx_arsenal_pickups.def", NULL ) <= 0 ||
+				 !entities.Vector( index, "origin", pickup.origin, found ) || !found ||
+				 !entities.Scalar( index, "angle", pickup.actorYaw, found ) ||
+				 !entities.Scalar( index, "count", count, found ) || count < 0.0f || count > 1000000.0f ||
+				 count != float( int( count ) ) || !entities.Scalar( index, "spawnflags", flags, found ) ||
+				 flags < 0.0f || flags > 65535.0f || flags != float( int( flags ) ) ||
+				 !RunnerText( entities, index, "targetname", pickup.targetName, sizeof( pickup.targetName ) ) ||
+				 !RunnerText( entities, index, "script_targetname", pickup.scriptTargetName,
+							  sizeof( pickup.scriptTargetName ) ) ||
+				 !RunnerText( entities, index, "target", pickup.relayTarget, sizeof( pickup.relayTarget ) ) ||
+				 entities.Find( index, "angles" ) != NULL || entities.Find( index, "usescript" ) != NULL ||
+				 entities.Find( index, "spawnscript" ) != NULL ) {
+				common->Warning( "q3Convert: unsupported historical JK2 arsenal pickup %d or missing native bundle",
+								 index );
+				return false;
+			}
+			pickup.arsenalPickupCount = int( count );
+			pickup.arsenalPickupFlags = int( flags );
+			runners.entries.Append( pickup );
+			continue;
+		}
 		const bool			  activate	 = classname != NULL && entities.Equal( *classname, "target_activate" );
 		const bool			  deactivate = classname != NULL && entities.Equal( *classname, "target_deactivate" );
 		const bool			  counter	 = classname != NULL && entities.Equal( *classname, "target_counter" );
@@ -16018,6 +16052,119 @@ static void ExportJK2PlayerDeployable( const char *base, bool pack ) {
 	common->Warning( "q3Convert: player %s export failed", name );
 }
 
+static void ExportJK2ArsenalPickups( const char *base ) {
+	const char *const dependencies[] = {
+		"def/jkx_player_repeater.def",	"def/jkx_player_flechette.def", "def/jkx_player_rocket.def",
+		"def/jkx_player_demp2.def",		"def/jkx_player_thermal.def",	"def/jkx_player_bowcaster.def",
+		"def/jkx_player_disruptor.def", "def/jkx_player_tripmine.def",	"def/jkx_player_detpack.def",
+		"def/jkx_player_baton.def",		"def/jkx_e11_player.def",		"sound/q3convert/jkx_e11_player_pickup.wav" };
+	for ( const char *dependency : dependencies ) {
+		if ( fileSystem->ReadFile( dependency, NULL ) <= 0 ) {
+			common->Warning( "q3Convert: arsenal pickup dependency is missing: %s", dependency );
+			return;
+		}
+	}
+	const idStr output		 = "def/jkx_arsenal_pickups.def";
+	const idStr iconPath	 = "textures/q3convert/jkx_arsenal_rockets_icon.tga";
+	const idStr materialPath = "materials/q3convert/jkx_arsenal_pickups.mtr";
+	const idStr paths[]		 = { output, iconPath, materialPath, "models/q3convert/jkx_arsenal_rockets.lwo" };
+	for ( const idStr &path : paths ) {
+		if ( !RefreshFileSlotAvailable( path ) ) {
+			common->Warning( "q3Convert: arsenal pickup output already exists: %s", path.c_str( ) );
+			return;
+		}
+	}
+	idList<idStr>		  owned;
+	bool				  success = ExportStaticMd3( base, "models/items/rockets.md3", "jkx_arsenal_rockets", &owned );
+	assetSet_t			  assets;
+	assetReference_t	  source;
+	idList<unsigned char> bytes;
+	if ( success ) {
+		success = OpenSources( base, assets ) && assets.Find( "gfx/hud/rockets.tga", source ) &&
+				  assets.Read( source, bytes, 512u * 1024u ) &&
+				  PublishGeneratedFile( iconPath, bytes.Ptr( ), bytes.Num( ) );
+		if ( success ) {
+			owned.Append( iconPath );
+		}
+	}
+	const char material[] = "textures/q3convert/jkx_arsenal_rockets_icon\n{\nnoShadows\n"
+							"{\nblend blend\nmap textures/q3convert/jkx_arsenal_rockets_icon.tga\n}\n}\n";
+	if ( success && PublishGeneratedFile( materialPath, material, sizeof( material ) - 1 ) ) {
+		owned.Append( materialPath );
+	} else {
+		success = false;
+	}
+
+	struct pickup_t {
+		const char *name;
+		const char *model;
+		const char *pool;
+		int			label;
+	};
+
+	const pickup_t missing[] = { { "bowcaster", "bowcaster", "jkx_powercell", 981123 },
+								 { "repeater", "repeater", "jkx_metal_bolts", 981118 },
+								 { "flechette", "flechette", "jkx_metal_bolts", 981119 },
+								 { "rocket", "rocket", "rocketlauncher", 981120 } };
+	idStr		   declarations;
+	for ( const pickup_t &pickup : missing ) {
+		declarations +=
+			va( "entityDef jkx_weapon_%s_pickup\n{\n\"spawnclass\" \"idItem\"\n"
+				"\"model\" \"models/q3convert/jkx_%s_world.md5mesh\"\n\"inv_weapon\" \"weapon_jkx_%s\"\n"
+				"\"inv_ammo_%s\" \"50\"\n\"inv_name\" \"#str_%d\"\n"
+				"\"inv_icon\" \"textures/q3convert/jkx_%s_icon\"\n\"snd_acquire\" \"jkx_e11_player_pickup\"\n"
+				"\"mins\" \"-10 -10 -2\"\n\"maxs\" \"10 10 12\"\n\"triggerbounds\" \"32 32 24\"\n"
+				"\"spin\" \"0\"\n\"respawn\" \"0\"\n\"no_respawn\" \"1\"\n}\n",
+				pickup.name, pickup.model, pickup.name, pickup.pool, pickup.label, pickup.name );
+	}
+	declarations +=
+		"entityDef jkx_ammo_rockets\n{\n\"spawnclass\" \"idItem\"\n"
+		"\"model\" \"models/q3convert/jkx_arsenal_rockets.lwo\"\n\"inv_ammo_rocketlauncher\" \"3\"\n"
+		"\"inv_icon\" \"textures/q3convert/jkx_arsenal_rockets_icon\"\n\"inv_name\" \"#str_981120\"\n"
+		"\"mins\" \"-8 -8 0\"\n\"maxs\" \"8 8 16\"\n\"triggerbounds\" \"32 32 24\"\n"
+		"\"snd_acquire\" \"jkx_e11_player_pickup\"\n\"spin\" \"0\"\n\"respawn\" \"0\"\n\"no_respawn\" \"1\"\n}\n";
+
+	struct sourcePickup_t {
+		const char *name;
+		const char *parent;
+		int			slot;
+		int			count;
+		bool		ammoOnly;
+	};
+
+	// Historical commit1b7f5a605 admitted these ten weapon and four ammunition classes.
+	// Source aliases isolate adapted pickup behavior from qualified dropped-item classes.
+	const sourcePickup_t aliases[] = { { "weapon_disruptor", "jkx_weapon_disruptor_pickup", 3, 50, false },
+									   { "weapon_bowcaster", "jkx_weapon_bowcaster_pickup", 4, 50, false },
+									   { "weapon_repeater", "jkx_weapon_repeater_pickup", 5, 50, false },
+									   { "weapon_demp2", "jkx_item_demp2", 6, 50, false },
+									   { "weapon_flechette", "jkx_weapon_flechette_pickup", 7, 50, false },
+									   { "weapon_rocket", "jkx_weapon_rocket_pickup", 8, 50, false },
+									   { "weapon_thermal", "jkx_weapon_thermal_pickup", 9, 50, false },
+									   { "weapon_tripmine", "jkx_weapon_tripmine_pickup", 10, 50, false },
+									   { "weapon_detpack", "jkx_weapon_detpack_pickup", 11, 50, false },
+									   { "weapon_baton", "jkx_item_baton", 12, 50, false },
+									   { "ammo_rockets", "jkx_ammo_rockets", 8, 3, true },
+									   { "ammo_thermal", "jkx_ammo_thermal", 9, 4, true },
+									   { "ammo_tripmine", "jkx_ammo_tripmine", 10, 3, true },
+									   { "ammo_detpack", "jkx_ammo_detpack", 11, 3, true } };
+	for ( const sourcePickup_t &alias : aliases ) {
+		declarations += va( "entityDef jkx_source_%s\n{\n\"inherit\" \"%s\"\n"
+							"\"spawnclass\" \"idJKXArsenalPickup\"\n\"jkx_arsenal_slot\" \"%d\"\n"
+							"\"jkx_arsenal_ammo_only\" \"%d\"\n\"count\" \"%d\"\n"
+							"\"spin\" \"0\"\n\"respawn\" \"0\"\n\"no_respawn\" \"1\"\n}\n",
+							alias.name, alias.parent, alias.slot, alias.ammoOnly ? 1 : 0, alias.count );
+	}
+	if ( success && PublishGeneratedFile( output, declarations.c_str( ), declarations.Length( ) ) ) {
+		common->Printf( "q3Convert: exported 14 JK2 source arsenal pickup aliases and native rocket ammunition\n" );
+		return;
+	}
+	for ( int i = owned.Num( ) - 1; i >= 0; --i ) {
+		fileSystem->RemoveFileChecked( owned[ i ] );
+	}
+	common->Warning( "q3Convert: source arsenal pickup export failed" );
+}
+
 static void ExportJK2PlayerFlechette( const char *base ) {
 	const idStr defPath		 = "def/jkx_player_flechette.def";
 	const idStr soundPath	 = "sound/jkx_player_flechette.sndshd";
@@ -16196,6 +16343,10 @@ void Convert_f( const idCmdArgs &args ) {
 	}
 	if ( args.Argc( ) == 3 && idStr::Icmp( args.Argv( 1 ), "jk2-player-tripmine" ) == 0 ) {
 		ExportJK2PlayerDeployable( args.Argv( 2 ), false );
+		return;
+	}
+	if ( args.Argc( ) == 3 && idStr::Icmp( args.Argv( 1 ), "jk2-arsenal-pickups" ) == 0 ) {
+		ExportJK2ArsenalPickups( args.Argv( 2 ) );
 		return;
 	}
 	if ( args.Argc( ) == 3 && idStr::Icmp( args.Argv( 1 ), "jk2-player-detpack" ) == 0 ) {
@@ -16701,6 +16852,7 @@ void Convert_f( const idCmdArgs &args ) {
 		common->Printf( "q3Convert jk2-player-disruptor <retail base directory>\n" );
 		common->Printf( "q3Convert jk2-player-tripmine <retail base directory>\n" );
 		common->Printf( "q3Convert jk2-player-detpack <retail base directory>\n" );
+		common->Printf( "q3Convert jk2-arsenal-pickups <retail base directory>\n" );
 		common->Printf( "q3Convert jk2-player-repeater <retail base directory>\n" );
 		common->Printf( "q3Convert jk2-player-flechette <retail base directory>\n" );
 		common->Printf( "q3Convert jk2-player-rocket <retail base directory>\n" );
