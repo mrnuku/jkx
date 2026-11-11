@@ -1317,7 +1317,7 @@ static void TestBaseCoolantHurt( ) {
 			   strstr( shutterMap, "\"no_touch\" \"1\"\n\"jkx_source_targetname\" \"danger_turret_2\"" ) != NULL,
 		   "Base danger shutter lost its native toggle, direction, speed or activation alias" );
 
-	mapScriptRunner_t turrets[ 4 ] = { };
+	mapScriptRunner_t turrets[ 7 ] = { };
 	turrets[ 0 ].sourceEntity	   = 1514;
 	turrets[ 1 ].sourceEntity	   = 1528;
 	turrets[ 2 ].sourceEntity	   = 631;
@@ -1336,8 +1336,26 @@ static void TestBaseCoolantHurt( ) {
 	turrets[ 3 ].ceilingTurretNeutral = true;
 	turrets[ 3 ].ceilingTurretRadius  = 1024;
 	turrets[ 3 ].emplacedYaw		  = 315;
+	mapScriptRunner_t &hallTurret	  = turrets[ 4 ];
+	hallTurret.sourceEntity			  = 268;
+	hallTurret.ceilingTurret		  = true;
+	hallTurret.ceilingTurretRadius	  = 512;
+	hallTurret.emplacedYaw			  = 180;
+	memcpy( hallTurret.targetName, "hall_turret", sizeof( "hall_turret" ) );
+	mapScriptRunner_t &postTurret  = turrets[ 5 ];
+	postTurret.sourceEntity		   = 275;
+	postTurret.ceilingTurret	   = true;
+	postTurret.ceilingTurretRadius = 512;
+	postTurret.emplacedYaw		   = 45;
+	postTurret.excludedSkills	   = 1;
+	memcpy( postTurret.targetName, "sec3_turrets", sizeof( "sec3_turrets" ) );
+	mapScriptRunner_t &postLens = turrets[ 6 ];
+	postLens.sourceEntity		= 167;
+	postLens.usableModel		= mover.usableModel;
+	postLens.shaderFrames		= true;
+	memcpy( postLens.targetName, "sec3_turrets", sizeof( "sec3_turrets" ) );
 	settings.scriptRunners	   = turrets;
-	settings.scriptRunnerCount		  = 4;
+	settings.scriptRunnerCount = 7;
 	testFile_t turretOutput;
 	Check( WriteCollisionMap( bsp, 0, turretOutput, settings, report ), "Base ceiling turret map export failed" );
 	turretOutput.bytes.Append( 0 );
@@ -1361,6 +1379,14 @@ static void TestBaseCoolantHurt( ) {
 								  "\"angle\" \"315\"\n\"jkx_turret_radius\" \"1024\"\n"
 								  "\"jkx_turret_protected_team\" \"-1\"" ) != NULL,
 		   "Base neutral turret lost its initial state or neutral target policy" );
+	Check( strstr( turretMap, "\"name\" \"q3_ceiling_turret_268\"" ) != NULL &&
+			   strstr( turretMap, "\"jkx_source_targetname\" \"hall_turret\"\n\"jkx_turret_start_off\" \"0\"" ) != NULL,
+		   "Base hall turret lost its initial state or switch alias" );
+	Check( strstr( turretMap, "\"name\" \"q3_ceiling_turret_275\"" ) != NULL &&
+			   strstr( turretMap, "\"jkx_turret_radius\" \"512\"\n\"jkx_spawn_excluded_skills\" \"1\"" ) != NULL &&
+			   strstr( turretMap, "\"name\" \"q3_usable_167\"" ) != NULL &&
+			   strstr( turretMap, "\"jkx_anim_end\" \"0\"\n\"jkx_source_targetname\" \"sec3_turrets\"" ) != NULL,
+		   "Post turret lost its skill exclusion or displaced a separate alias recipient" );
 	settings.scriptRunnerCount = 1;
 
 	mapScriptRunner_t crystalGuard		  = { };
