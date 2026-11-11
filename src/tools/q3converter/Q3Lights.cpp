@@ -2,6 +2,7 @@
 #include "Q3TriangleTrace.h"
 #include "Q3Geometry.h"
 #include "Q3Proc.h"
+#include "../../idlib/math/ProjectedLightRay.h"
 #include <float.h>
 #include <math.h>
 
@@ -292,12 +293,11 @@ static bool ProjectorCorners( const lightProjector_t &spot, const double bounds[
 		return false;
 	}
 	for ( int i = 0; i < 8; ++i ) {
-		const double u = bounds[ i & 1 ] / depth;
-		const double v = bounds[ 2 + ( ( i >> 1 ) & 1 ) ] / depth;
-		double		 ray[ 3 ];
-		double		 slope = 0;
+		double ray[ 3 ];
+		ProjectedLightRay( spot.target, spot.right, spot.up, depth, bounds[ i & 1 ], bounds[ 2 + ( ( i >> 1 ) & 1 ) ],
+						   ray );
+		double slope = 0;
 		for ( int axis = 0; axis < 3; ++axis ) {
-			ray[ axis ] = spot.target[ axis ] / depth + u * spot.right[ axis ] + v * spot.up[ axis ];
 			slope += ray[ axis ] * capNormal[ axis ];
 		}
 		if ( !( slope > 0 ) ) {
@@ -899,7 +899,6 @@ bool retainedLightSet_t::Decode( const entityView_t &source, int entity, retaine
 		for ( int axis = 0; axis < 3; ++axis ) {
 			light.direction[ axis ] = float( double( light.targetVector[ axis ] ) / distance );
 		}
-		light.protectedSource = true;
 	}
 	return true;
 }
@@ -975,15 +974,17 @@ const lightDiagnostic_t &retainedLightSet_t::Diagnostic( ) const {
 }
 
 namespace {
-struct pointOverlap_t {
+struct lightOverlap_t {
 	int	   index;
 	int	   entity;
 	double volume;
 	double minimum[ 3 ];
 	double maximum[ 3 ];
+	double corners[ 8 ][ 3 ];
+	bool   projected;
 };
 
-static int ComparePointVolumes( const pointOverlap_t *a, const pointOverlap_t *b ) {
+static int CompareLightVolumes( const lightOverlap_t *a, const lightOverlap_t *b ) {
 	if ( a->volume != b->volume ) {
 		return a->volume > b->volume ? -1 : 1;
 	}
@@ -991,31 +992,57 @@ static int ComparePointVolumes( const pointOverlap_t *a, const pointOverlap_t *b
 }
 } // namespace
 
-bool GroupPointLights( const retainedLightSet_t &lights, idList<pointLightBounds_t> &bounds,
-					   const bspSettings_t &limits, uint64_t &work ) {
+bool GroupAuthoredLights( const retainedLightSet_t &lights, const idList<lightProjector_t> &projectors,
+						  idList<pointLightBounds_t> &bounds, const bspSettings_t &limits, uint64_t &work ) {
 	const int	   count   = lights.Count( );
-	const uint64_t storage = uint64_t( count + 16 ) * ( sizeof( pointOverlap_t ) + sizeof( pointLightBounds_t ) );
-	if ( !lights.IsValid( ) || count != bounds.Num( ) || count > 4096 || storage > limits.memoryLimit ) {
+	const uint64_t storage = uint64_t( count + 16 ) *
+							 ( sizeof( lightOverlap_t ) + sizeof( pointLightBounds_t ) + sizeof( lightProjector_t ) );
+	if ( !lights.IsValid( ) || count != bounds.Num( ) || count != projectors.Num( ) || count > 4096 ||
+		 storage >= limits.memoryLimit ) {
 		return false;
 	}
-	idList<pointOverlap_t> sorted;
+	bspSettings_t hullLimits = limits;
+	hullLimits.memoryLimit -= size_t( storage );
+	idList<lightOverlap_t> sorted;
 	sorted.Resize( count );
 	for ( int i = 0; i < count; ++i ) {
 		const retainedLight_t	 &light = *lights.Light( i );
 		const pointLightBounds_t &box	= bounds[ i ];
-		if ( light.targetEntity >= 0 || light.protectedSource || light.zeroContribution ) {
+		if ( light.protectedSource || light.zeroContribution || light.subtractive ) {
 			continue;
 		}
-		pointOverlap_t shape;
+		lightOverlap_t shape;
 		shape.index	 = i;
 		shape.entity = light.sourceEntity;
 		shape.volume = 1;
+		shape.projected = light.targetEntity >= 0;
+		if ( shape.projected ) {
+			const double footprint[ 4 ] = { -1, 1, -1, 1 };
+			if ( !ProjectorCorners( projectors[ i ], footprint, shape.corners ) ||
+				 !ConvexFrustumVolume( shape.corners, NULL, hullLimits, work, shape.volume ) ||
+				 !( shape.volume > 0 ) ) {
+				return false;
+			}
+		}
 		for ( int axis = 0; axis < 3; ++axis ) {
+			if ( shape.projected ) {
+				shape.minimum[ axis ] = shape.corners[ 0 ][ axis ];
+				shape.maximum[ axis ] = shape.corners[ 0 ][ axis ];
+				for ( int j = 1; j < 8; ++j ) {
+					shape.minimum[ axis ] = fmin( shape.minimum[ axis ], shape.corners[ j ][ axis ] );
+					shape.maximum[ axis ] = fmax( shape.maximum[ axis ], shape.corners[ j ][ axis ] );
+				}
+				continue;
+			}
 			const double origin	  = box.trimmed ? box.origin[ axis ] : light.origin[ axis ];
 			const double radius	  = box.trimmed ? box.radius[ axis ] : light.nativeRadius;
 			shape.minimum[ axis ] = origin - radius;
 			shape.maximum[ axis ] = origin + radius;
 			shape.volume *= 2 * radius;
+			for ( int corner = 0; corner < 8; ++corner ) {
+				shape.corners[ corner ][ axis ] =
+					( corner & ( 1 << axis ) ) != 0 ? shape.maximum[ axis ] : shape.minimum[ axis ];
+			}
 		}
 		sorted.Append( shape );
 	}
@@ -1024,17 +1051,17 @@ bool GroupPointLights( const retainedLightSet_t &lights, idList<pointLightBounds
 		return false;
 	}
 	work -= comparisons;
-	sorted.Sort( ComparePointVolumes );
+	sorted.Sort( CompareLightVolumes );
 	for ( int i = 0; i < sorted.Num( ); ++i ) {
 		if ( limits.cancelled != NULL && limits.cancelled( limits.context ) ) {
 			return false;
 		}
-		const pointOverlap_t &parent = sorted[ i ];
+		const lightOverlap_t &parent = sorted[ i ];
 		if ( bounds[ parent.index ].parentEntity >= 0 ) {
 			continue;
 		}
 		for ( int j = i + 1; j < sorted.Num( ); ++j ) {
-			const pointOverlap_t &child = sorted[ j ];
+			const lightOverlap_t &child = sorted[ j ];
 			pointLightBounds_t	 &link	= bounds[ child.index ];
 			if ( link.parentEntity >= 0 ) {
 				continue;
@@ -1045,6 +1072,11 @@ bool GroupPointLights( const retainedLightSet_t &lights, idList<pointLightBounds
 									 fmax( parent.minimum[ axis ], child.minimum[ axis ] );
 				shared *= fmax( 0, width );
 			}
+			if ( shared > 0 && ( parent.projected || child.projected ) &&
+				 !ConvexFrustumVolume( child.corners, parent.corners, hullLimits, work, shared ) ) {
+				return false;
+			}
+			shared = fmin( shared, fmin( parent.volume, child.volume ) );
 			if ( shared > fmax( 0.000001, parent.volume * 0.0000000001 ) ) {
 				link.parentEntity  = parent.entity;
 				link.parentOverlap = float( shared / parent.volume );

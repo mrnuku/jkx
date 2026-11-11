@@ -794,6 +794,16 @@ static void TestStructuralMap( ) {
 }
 
 static void TestProcAreas( ) {
+	procAreaBounds_t bounds;
+	const float		 first[ 3 ]			= { -12, 3, 4 };
+	const float		 second[ 3 ]		= { 7, -5, 4 };
+	const float		 invalidVertex[ 3 ] = { -20, HUGE_VALF, 8 };
+	Check( !bounds.hasVertices && bounds.AddVertex( first ) && bounds.AddVertex( second ) &&
+			   !bounds.AddVertex( invalidVertex ) && bounds.hasVertices && bounds.minimum[ 0 ] == -12 &&
+			   bounds.minimum[ 1 ] == -5 && bounds.minimum[ 2 ] == 4 && bounds.maximum[ 0 ] == 7 &&
+			   bounds.maximum[ 1 ] == 3 && bounds.maximum[ 2 ] == 4,
+		   "native PROC vertex bounds mishandled an extremum or partially applied an invalid vertex" );
+
 	idList<procAreaNode_t> source;
 	source.SetNum( 2 );
 	const procAreaNode_t root  = { { 1, 0, 0, -4 }, { 1, -1 } };
@@ -974,10 +984,10 @@ static void TestProjectorAreaSides( ) {
 	const lightProjector_t original = spot;
 	bool				   trimmed;
 	Check( FitProjectorAreaSides( areas, limits, work, spot, trimmed ) && trimmed && spot.target[ 1 ] < 0 &&
-			   spot.target[ 1 ] + spot.right[ 1 ] <= 3 && spot.target[ 1 ] + spot.right[ 1 ] > 2.9f &&
+			   spot.target[ 1 ] + spot.right[ 1 ] <= 2.98f && spot.target[ 1 ] + spot.right[ 1 ] > 2.9f &&
 			   spot.target[ 1 ] - spot.right[ 1 ] == -4 && spot.up[ 2 ] == original.up[ 2 ] &&
 			   spot.end[ 0 ] == original.end[ 0 ] && spot.origin[ 0 ] == original.origin[ 0 ],
-		   "side fit did not independently trim the portal-facing edge" );
+		   "transverse side fan did not inset the portal-facing edge" );
 	Check( FitProjectorAreaSides( areas, limits, work, spot, trimmed ) && !trimmed,
 		   "already contained projector changed on a second pass" );
 
@@ -1002,7 +1012,95 @@ static void TestProjectorAreaSides( ) {
 			   spot.end[ 0 ] < 3 && spot.end[ 0 ] > 2.9f && spot.end[ 0 ] == spot.farDepth &&
 			   spot.right[ 1 ] == original.right[ 1 ] && spot.origin[ 0 ] == original.origin[ 0 ],
 		   "area fit did not cap the central beam at its first portal" );
+
+	const procAreaNode_t depthSolid = { { 1, 0, 0, -3 }, { 0, -1 } };
+	nodes.Append( depthSolid );
+	work = 100000;
+	Check( areas.Adopt( nodes, 1, limits, work, diagnostic ), "single-area solid cap fixture did not load" );
+	spot = original;
+	Check( FitProjectorAreaSides( areas, limits, work, spot, trimmed ) && trimmed && spot.start[ 0 ] == 0 &&
+			   spot.end[ 0 ] < 3 && spot.end[ 0 ] > 2.9f && spot.end[ 0 ] == spot.farDepth &&
+			   spot.right[ 1 ] == original.right[ 1 ] && spot.origin[ 0 ] == original.origin[ 0 ],
+		   "single-area fit did not cap the central beam at its first solid leaf" );
+
+	areas.Clear( );
+	spot = original;
+	work = 0;
+	Check( FitProjectorAreaSides( areas, limits, work, spot, trimmed ) && !trimmed && work == 0 &&
+			   spot.end[ 0 ] == original.end[ 0 ] && spot.right[ 1 ] == original.right[ 1 ],
+		   "no-PROC projector fallback changed the authored beam" );
 }
+
+static void TestProjectorSourceWalls( ) {
+	const uint32_t opaque	   = raven::CONTENTS_SOLID | raven::CONTENTS_OPAQUE | raven::CONTENTS_DETAIL;
+	const uint32_t translucent = opaque | raven::CONTENTS_TRANSLUCENT;
+
+	struct wallCase_t {
+		uint32_t contents;
+		float	 distance;
+		bool	 portal;
+		float	 expectedMaximum;
+	};
+
+	const wallCase_t cases[] = { { opaque, 2, false, 1.98f },
+								 { opaque, 2, true, 1.98f },
+								 { opaque, 3.5f, true, 2.98f },
+								 { translucent, 2, true, 2.98f },
+								 { translucent, 2, false, 4 } };
+	for ( int i = 0; i < int( sizeof( cases ) / sizeof( cases[ 0 ] ) ); ++i ) {
+		const wallCase_t &test = cases[ i ];
+		fixture_t		  fixture;
+		unsigned char	 *shader = fixture.lumps[ LUMP_SHADERS ].Ptr( );
+		PutInt( shader + 64, 0 );
+		PutInt( shader + 68, int( test.contents ) );
+		unsigned char *planes = fixture.Allocate( LUMP_PLANES, 7 * 16 );
+		PutFloat( planes, 1 );
+		unsigned char *sides = fixture.Allocate( LUMP_BRUSH_SIDES, 6 * 12 );
+		for ( int side = 0; side < 6; ++side ) {
+			unsigned char *plane = planes + ( side + 1 ) * 16;
+			PutFloat( plane + ( side / 2 ) * 4, ( side & 1 ) != 0 ? -1 : 1 );
+			PutFloat( plane + 12, side == 3 ? -test.distance : 16 );
+			PutInt( sides + side * 12, side + 1 );
+			PutInt( sides + side * 12 + 8, -1 );
+		}
+		PutInt( fixture.Allocate( LUMP_BRUSHES, 12 ) + 4, 6 );
+		fixture.Allocate( LUMP_LEAF_BRUSHES, 4 );
+		PutInt( fixture.lumps[ LUMP_LEAVES ].Ptr( ) + 44, 1 );
+		PutInt( fixture.lumps[ LUMP_MODELS ].Ptr( ) + 36, 1 );
+
+		const idList<unsigned char> bytes = fixture.Build( );
+		bspView_t					bsp;
+		bspModel_t					world;
+		if ( !bsp.Open( bytes.Ptr( ), bytes.Num( ) ) || !bsp.ReadModel( 0, world ) ) {
+			Check( false, "source wall projector fixture could not open" );
+			return;
+		}
+		idList<procAreaNode_t> nodes;
+		const procAreaNode_t   root =
+			test.portal ? procAreaNode_t{ { 0, 1, 0, -3 }, { -2, -1 } } : procAreaNode_t{ { 0, 0, 0, 0 }, { -1, -1 } };
+		nodes.Append( root );
+		bspSettings_t		 limits;
+		procAreaView_t		 areas;
+		procAreaDiagnostic_t diagnostic;
+		uint64_t			 work = 100000;
+		Check( areas.Adopt( nodes, test.portal ? 2 : 1, limits, work, diagnostic ),
+			   "source wall PROC fixture did not load" );
+		lightProjector_t spot = { };
+		spot.direction[ 0 ]	  = 1;
+		spot.target[ 0 ]	  = 8;
+		spot.right[ 1 ]		  = 4;
+		spot.up[ 2 ]		  = 2;
+		spot.end[ 0 ]		  = 8;
+		bool	   trimmed;
+		const bool expectTrim = test.expectedMaximum < 4;
+		Check( FitProjectorAreaSides( areas, limits, work, spot, trimmed, &bsp, &world ) && trimmed == expectTrim &&
+				   spot.target[ 1 ] + spot.right[ 1 ] <= test.expectedMaximum &&
+				   spot.target[ 1 ] + spot.right[ 1 ] > test.expectedMaximum - 0.08f &&
+				   spot.target[ 1 ] - spot.right[ 1 ] == -4 && spot.up[ 2 ] == 2 && spot.end[ 0 ] == 8,
+			   "side fan did not preserve the nearest opaque brush or native boundary" );
+	}
+}
+
 
 static void TestWorldRay( ) {
 	fixture_t	   fixture;
@@ -1749,6 +1847,46 @@ static void TestSourceGrid( ) {
 }
 
 
+static void TestAuthoredLightOverlapVolumes( ) {
+	double pyramid[ 8 ][ 3 ] = { };
+	double shifted[ 8 ][ 3 ] = { };
+	double tilted[ 8 ][ 3 ]	 = { };
+	double upperBox[ 8 ][ 3 ];
+	double touchBox[ 8 ][ 3 ];
+	for ( int i = 0; i < 8; ++i ) {
+		pyramid[ i ][ 2 ] = ( i & 4 ) != 0 ? 10 : 0;
+		pyramid[ i ][ 0 ] = ( i & 1 ) != 0 ? pyramid[ i ][ 2 ] / 5 : -pyramid[ i ][ 2 ] / 5;
+		pyramid[ i ][ 1 ] = ( i & 2 ) != 0 ? pyramid[ i ][ 2 ] / 5 : -pyramid[ i ][ 2 ] / 5;
+		memcpy( shifted[ i ], pyramid[ i ], sizeof( pyramid[ i ] ) );
+		shifted[ i ][ 0 ] += 1;
+		memcpy( tilted[ i ], pyramid[ i ], sizeof( pyramid[ i ] ) );
+		tilted[ i ][ 0 ] += tilted[ i ][ 2 ] * 0.5;
+		upperBox[ i ][ 0 ] = ( i & 1 ) != 0 ? 8 : -3;
+		upperBox[ i ][ 1 ] = ( i & 2 ) != 0 ? 3 : -3;
+		upperBox[ i ][ 2 ] = ( i & 4 ) != 0 ? 10 : 5;
+		touchBox[ i ][ 0 ] = ( i & 1 ) != 0 ? 5 : 2;
+		touchBox[ i ][ 1 ] = upperBox[ i ][ 1 ];
+		touchBox[ i ][ 2 ] = upperBox[ i ][ 2 ];
+	}
+	bspSettings_t limits;
+	uint64_t	  work = limits.maximumReferences;
+	double		  volume;
+	Check( ConvexFrustumVolume( pyramid, NULL, limits, work, volume ) && fabs( volume - 160.0 / 3 ) < 1e-8,
+		   "collapsed projector apex has incorrect convex volume" );
+	Check( ConvexFrustumVolume( tilted, upperBox, limits, work, volume ) && fabs( volume - 140.0 / 3 ) < 1e-8,
+		   "tilted projector and box did not intersect at their exact volume" );
+	Check( ConvexFrustumVolume( pyramid, shifted, limits, work, volume ) && fabs( volume - 33.75 ) < 1e-8,
+		   "two projected lights used their AABBs instead of convex intersection" );
+	const double first = volume;
+	Check( ConvexFrustumVolume( pyramid, shifted, limits, work, volume ) && volume == first,
+		   "convex light overlap was nondeterministic" );
+	Check( ConvexFrustumVolume( pyramid, touchBox, limits, work, volume ) && volume == 0,
+		   "touching light volumes were grouped" );
+	work = 1;
+	Check( !ConvexFrustumVolume( pyramid, shifted, limits, work, volume ) && volume == 0,
+		   "convex overlap exceeded work budget or published a partial result" );
+}
+
 static void TestRetainedLights( ) {
 	const char *text =
 		"{\"classname\" \"worldspawn\" \"ls_2r\" \"a\" \"ls_2g\" \"gm\" \"ls_2b\" \"ma\"}\n"
@@ -1781,7 +1919,7 @@ static void TestRetainedLights( ) {
 	mapReport_t report;
 	testFile_t	output;
 	Check( bsp.Open( bytes.Ptr( ), bytes.Num( ) ) && WriteCollisionMap( bsp, 0, output, mapSettings, report ) &&
-			   report.retainedLights == lights.Count( ) && report.groupedPointLights == 2,
+			   report.retainedLights == lights.Count( ) && report.groupedAuthoredLights == 5,
 		   "native map lost retained light entities" );
 	output.bytes.Append( 0 );
 	const char *map = reinterpret_cast<const char *>( output.bytes.Ptr( ) );
@@ -1790,8 +1928,20 @@ static void TestRetainedLights( ) {
 			   strstr( map, "\"q3_source_light_target\" \"8\"" ) != NULL &&
 			   strstr( map, "\"start_off\" \"1\"" ) != NULL &&
 			   strstr( map, "\"jkx_parent_light\" \"q3_light_1\"" ) != NULL &&
+			   strstr( map, "lights/jkx/fixture/spot/jkx_sublight_fit" ) != NULL &&
 			   strstr( map, "\"q3_parent_overlap\" \"1\"" ) != NULL,
 		   "native map lost light state, source target or projector orientation" );
+	Check( strstr( map, "jkx_bake_point" ) == NULL, "ordinary export tagged a live point for bake only" );
+	mapSettings.bakeOnlyPoints = true;
+	testFile_t bakeOnly;
+	Check( WriteCollisionMap( bsp, 0, bakeOnly, mapSettings, report ) && report.bakeOnlyPointLights == 3 &&
+			   report.retainedLights == lights.Count( ),
+		   "bake-only classification changed retained or protected lights" );
+	bakeOnly.bytes.Append( 0 );
+	const char *bakedMap = reinterpret_cast<const char *>( bakeOnly.bytes.Ptr( ) );
+	Check( strstr( bakedMap, "/jkx_bake_point\"\n\"jkx_bake_only\" \"1\"" ) != NULL &&
+			   strstr( bakedMap, "\"jkx_parent_light\" \"q3_light_1\"" ) != NULL,
+		   "bake-only role did not preserve grouping provenance" );
 	const retainedLight_t *first = lights.Light( 0 );
 	Check( first->sourceEntity == 1 && first->origin[ 0 ] == 1 && first->origin[ 1 ] == 2 && first->origin[ 2 ] == 3 &&
 			   first->nativeRadius > 554 && first->nativeRadius < 555,
@@ -1811,7 +1961,7 @@ static void TestRetainedLights( ) {
 		   "time-zero RGB style snapshot lost" );
 	const retainedLight_t *spot = lights.Light( 5 );
 	Check( spot->targetEntity == 8 && spot->targetDistance == 100 && spot->targetRadius == 32 &&
-			   spot->targetVector[ 2 ] == -100 && spot->direction[ 2 ] == -1 && spot->protectedSource,
+			   spot->targetVector[ 2 ] == -100 && spot->direction[ 2 ] == -1 && !spot->protectedSource,
 		   "case-insensitive authored spotlight targeting/cone changed" );
 	Check( lights.Light( 6 )->startOff && lights.Light( 6 )->protectedSource && lights.Light( -1 ) == NULL &&
 			   lights.Light( 9 ) == NULL,
@@ -2496,10 +2646,12 @@ int main( int argc, char **argv ) {
 	TestProcAreas( );
 	TestProcVolume( );
 	TestProjectorAreaSides( );
+	TestProjectorSourceWalls( );
 	TestWorldRay( );
 	TestStructuralMap( );
 	TestEntities( );
 	TestSourceGrid( );
+	TestAuthoredLightOverlapVolumes( );
 	TestRetainedLights( );
 	TestAmbientLight( );
 	TestShaderRecords( );
