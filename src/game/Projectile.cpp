@@ -653,6 +653,27 @@ void idProjectile::Create( idEntity* _owner, const idVec3 &start, const idVec3 &
 		}
 	}
 
+	// Match the native NPC muzzle flash to its converted bolt flight light.
+	// Players already submit their weapon flash; never create a second one here.
+	if ( _owner != NULL && !_owner->IsType( idPlayer::GetClassType( ) ) &&
+		 IsType( idJKXBoltProjectile::GetClassType( ) ) && gameLocal.world != NULL && !gameLocal.isMultiplayer &&
+		 idStr::Icmp( gameLocal.world->spawnArgs.GetString( "jkx_title" ), "jk2" ) == 0 &&
+		 spawnArgs.GetString( "def_jkx_bolt" )[ 0 ] != '\0' && renderLight.shader != NULL && g_muzzleFlash.GetBool( ) &&
+		 !g_perfTest_weaponNoFX.GetBool( ) ) {
+		const float	 radius = spawnArgs.GetFloat( "light_radius" );
+		const idVec3 color	= spawnArgs.GetVector( "light_color" );
+		if ( radius > 0.0f && radius <= 256.0f && color.x >= 0.0f && color.x <= 1.0f && color.y >= 0.0f &&
+			 color.y <= 1.0f && color.z >= 0.0f && color.z <= 1.0f ) {
+			idDict flashArgs;
+			flashArgs.SetVec4( "flashColor", idVec4( color.x, color.y, color.z, 1.0f ) );
+			flashArgs.SetFloat( "flashRadius", radius );
+			G_ClassicMuzzleFlash( flashArgs, start );
+			_owner->spawnArgs.SetVector( "jkx_muzzle_color", color );
+			_owner->spawnArgs.SetVector( "jkx_muzzle_origin", start );
+			_owner->spawnArgs.SetInt( "jkx_muzzle_time", gameLocal.time );
+		}
+	}
+
 	spawnArgs.GetVector( "light_offset", "0 0 0", lightOffset );
 
 	lightStartTime = 0;
@@ -788,6 +809,11 @@ void idProjectile::Launch( const idVec3 &start, const idVec3 &dir, const idVec3 
 	
 	// all projectiles are projectileclip
 	clipMask |= CONTENTS_PROJECTILECLIP;
+
+	if ( spawnArgs.GetBool( "jkx_corpse_impacts" ) && gameLocal.world != NULL && !gameLocal.isMultiplayer &&
+		 idStr::Icmp( gameLocal.world->spawnArgs.GetString( "jkx_title" ), "jk2" ) == 0 ) {
+		clipMask |= CONTENTS_CORPSE;
+	}
 
 	if ( spawnArgs.GetBool( "clipmask_largeshot", "1" ) ) {
 		clipMask |= CONTENTS_LARGESHOTCLIP;
@@ -1242,11 +1268,39 @@ bool idProjectile::Collide( const trace_t &collision, const idVec3 &velocity, bo
 		}
 	}
 
-	if( damageDefName && damageDefName[0] ) {
-		const idDict* dict = gameLocal.FindEntityDefDict( damageDefName, false );
-		if ( dict ) {
- 			ent->ApplyImpulse( this, collision.c.id, collision.endpos, dir, dict );
- 		}
+	// JK2 sentry shields reflect light energy before the ordinary damage path.
+	if ( canDamage && ent->health > 0 && ent->spawnArgs.GetBool( "jkx_sentry_shielded" ) &&
+		 spawnArgs.GetBool( "jkx_shield_reflectable" ) && spawnArgs.GetString( "def_splash_damage" )[ 0 ] == '\0' &&
+		 gameLocal.world != NULL && !gameLocal.isMultiplayer &&
+		 idStr::Icmp( gameLocal.world->spawnArgs.GetString( "jkx_title" ), "jk2" ) == 0 ) {
+		const int	 reflections  = spawnArgs.GetInt( "jkx_shield_reflections" );
+		const idVec3 normal		  = collision.c.normal;
+		const float	 normalLength = normal.LengthSqr( );
+		const float	 approach	  = velocity * normal;
+		if ( reflections < 0 || reflections >= 16 || !( normalLength >= 0.99f && normalLength <= 1.01f ) ||
+			 !( approach < 0.0f && velocity.LengthSqr( ) < idMath::INFINITY ) ) {
+			Fizzle( );
+			return true;
+		}
+		const idVec3 reflected	 = velocity - normal * ( 2.0f * approach / normalLength );
+		const idMat3 axis		 = reflected.ToNormal( ).ToMat3( );
+		const idQuat orientation = axis.ToQuat( );
+		physicsObj.SetOrigin( collision.endpos + normal * CM_CLIP_EPSILON );
+		physicsObj.SetLinearVelocity( reflected );
+		physicsObj.SetAxis( axis );
+		rotation.Init( gameLocal.time, 0.0f, orientation, orientation );
+		spawnArgs.SetInt( "jkx_shield_reflections", reflections + 1 );
+		ent->spawnArgs.SetInt( "jkx_sentry_reflections", ent->spawnArgs.GetInt( "jkx_sentry_reflections" ) + 1 );
+		StartSound( "snd_ricochet", SND_CHANNEL_ITEM, 0, true, NULL );
+		return false;
+	}
+
+	const idDict *impactDamageDef =
+		damageDefName && damageDefName[ 0 ] ? gameLocal.FindEntityDefDict( damageDefName, false ) : NULL;
+	const bool deferPlayerImpulse = canDamage && ent->health > 0 && ent->IsType( idPlayer::GetClassType( ) ) &&
+									spawnArgs.GetBool( "jkx_death_only_player_impulse" );
+	if ( impactDamageDef && !deferPlayerImpulse ) {
+		ent->ApplyImpulse( this, collision.c.id, collision.endpos, dir, impactDamageDef );
 	}
 // RAVEN END
  
@@ -1428,8 +1482,11 @@ bool idProjectile::Collide( const trace_t &collision, const idVec3 &velocity, bo
 				}
 			}	
 // RAVEN END
- 			ent->Damage( this, owner, dir, damageDefName, damagePower, hitJoint );
-			
+			ent->Damage( this, owner, dir, damageDefName, damagePower, hitJoint );
+			if ( deferPlayerImpulse && ent->health <= 0 && impactDamageDef ) {
+				ent->ApplyImpulse( this, collision.c.id, collision.endpos, dir, impactDamageDef );
+			}
+
 			if( owner && owner->IsType( idPlayer::GetClassType() ) && ent->IsType( idActor::GetClassType() ) ) {
 				statManager->WeaponHit( (const idActor*)(owner.GetEntity()), ent, methodOfDeath, hitCount == 0 );			
 				hitCount++;

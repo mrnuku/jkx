@@ -895,6 +895,8 @@ public:
 							// returns the master entity of a trace.  for example, if the trace entity is the player's head, it will return the player.
 	idEntity *				GetTraceEntity( const trace_t &trace ) const;
 
+	int JKXRadiusDamagePoints( const idVec3 &origin, const idEntity *traceOwner, idEntity &victim, float radius,
+							   int maximum, idVec3 &push );
 	static void				ArgCompletion_EntityName( const idCmdArgs &args, void(*callback)( const char *s ) );
 	idEntity *				FindTraceEntity( idVec3 start, idVec3 end, const idTypeInfo &c, const idEntity *skip ) const;
 	static void				ArgCompletion_AIName( const idCmdArgs &args, void(*callback)( const char *s ) );

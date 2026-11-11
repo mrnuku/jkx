@@ -963,17 +963,28 @@ void idGameLocal::Init( void ) {
 		Printf( "aas_types decl not found; continuing without AAS because g_allowAssetlessStartup is enabled.\n" );
 	}
 
-	// allocate space for the aas
-	const idKeyValue *kv = dict ? dict->MatchPrefix( "type" ) : NULL;
-	while( kv != NULL ) {
-// RAVEN BEGIN
-// jnewquist: Tag scope and callees to track allocations using "new".
-		MEM_SCOPED_TAG(tag,MA_AAS);
-// RAVEN END
-		aas = idAAS::Alloc();
-		aasList.Append( aas );
-		aasNames.Append( kv->GetValue() );
-		kv = dict->MatchPrefix( "type", kv );
+	// Optional mod-specific types append to the original registration order.
+	const idDict *const aasTypes[] = { dict, FindEntityDefDict( "aas_types_extra", false ) };
+	for ( const idDict *types : aasTypes ) {
+		if ( types == NULL ) {
+			continue;
+		}
+		for ( const idKeyValue *kv = types->MatchPrefix( "type" ); kv != NULL; kv = types->MatchPrefix( "type", kv ) ) {
+			const idStr &type	= kv->GetValue( );
+			bool		 exists = false;
+			for ( int i = 0; i < aasNames.Num( ); ++i ) {
+				if ( aasNames[ i ].Icmp( type ) == 0 ) {
+					exists = true;
+					break;
+				}
+			}
+			if ( !exists ) {
+				MEM_SCOPED_TAG( tag, MA_AAS );
+				aas = idAAS::Alloc( );
+				aasList.Append( aas );
+				aasNames.Append( type );
+			}
+		}
 	}
 
 	gamestate = GAMESTATE_NOMAP;
@@ -7262,6 +7273,40 @@ idEntity *idGameLocal::GetTraceEntity( const trace_t &trace ) const {
 	return entities[ trace.c.entityNum ];
 }
 
+int idGameLocal::JKXRadiusDamagePoints( const idVec3 &origin, const idEntity *traceOwner, idEntity &victim,
+										float radius, int maximum, idVec3 &push ) {
+	const idPhysics *physics = victim.GetPhysics( );
+	const idBounds	&bounds	 = physics->GetAbsBounds( );
+	idVec3			 distance;
+	for ( int axis = 0; axis < 3; ++axis ) {
+		distance[ axis ] =
+			origin[ axis ] - idMath::ClampFloat( bounds[ 0 ][ axis ], bounds[ 1 ][ axis ], origin[ axis ] );
+	}
+	const float edgeDistance = distance.Length( );
+	if ( edgeDistance >= radius ) {
+		return 0;
+	}
+	const int damage = int( float( maximum ) * ( 1.0f - edgeDistance / radius ) );
+	if ( damage <= 0 ) {
+		return 0;
+	}
+	static const float offsets[ 5 ][ 2 ] = { { 0, 0 }, { 15, 15 }, { 15, -15 }, { -15, 15 }, { -15, -15 } };
+	const idVec3	   midpoint			 = bounds.GetCenter( );
+	const bool		   solid			 = ( physics->GetContents( ) & MASK_SOLID ) != 0;
+	for ( int i = 0; i < 5; ++i ) {
+		trace_t		 trace;
+		const idVec3 target = midpoint + idVec3( offsets[ i ][ 0 ], offsets[ i ][ 1 ], 0 );
+		TracePoint( traceOwner, trace, origin, target, MASK_SOLID, traceOwner );
+		if ( ( trace.fraction == 1.0f && !solid ) || GetTraceEntity( trace ) == &victim ) {
+			push = ( solid ? midpoint : physics->GetOrigin( ) ) - origin;
+			push.z += 24;
+			push.Normalize( );
+			return damage;
+		}
+	}
+	return 0;
+}
+
 /*
 =============
 idGameLocal::ArgCompletion_EntityName
@@ -10612,6 +10657,10 @@ idEntity* idGameLocal::HitScan(
 
 	ignore    = owner;
 	penetrate = hitscanDict.GetFloat( "penetrate" );
+	const int  maximumHits		   = idMath::ClampInt( 0, 64, hitscanDict.GetInt( "penetrate_max_hits" ) );
+	const bool penetrateDamageable = hitscanDict.GetBool( "penetrate_damageable" );
+	const bool hideKilled		   = hitscanDict.GetBool( "hide_killed" );
+	int		   damagedEntities	   = 0;
 
 	if ( isServer && isMultiplayer && owner && owner->IsType( idPlayer::GetClassType() ) ) {
 		lagCompApplied = BeginMPLagCompensation( static_cast<idPlayer *>( owner ), lagCompRestore, lagCompRestoreCount );
@@ -10674,7 +10723,8 @@ idEntity* idGameLocal::HitScan(
 		}
 		
 		// Loop the traces to handle cases where something can be shot through
-		while ( 1 ) {				
+		while ( 1 ) {
+			bool inflictedDamage = false;
 			// Trace to see if we hit any entities
 // RAVEN BEGIN
 // ddynerman: multiple clip worlds
@@ -10837,6 +10887,12 @@ idEntity* idGameLocal::HitScan(
 						}
 						// RAVEN END
 						ent->Damage( owner, owner, dir, damage, damageScale, hitJoint );
+						inflictedDamage = true;
+						++damagedEntities;
+						if ( hideKilled && ent->health <= 0 ) {
+							ent->spawnArgs.SetBool( "jkx_disintegrated", true );
+							ent->Hide( );
+						}
 					}
 
 					// Let the entity add its own damage effect
@@ -10869,15 +10925,16 @@ idEntity* idGameLocal::HitScan(
 
 
 			// Pass through actors
-			if ( ent->IsType ( idActor::GetClassType() ) && penetrate > 0.0f ) {			
-				start = collisionPoint;
+			if ( ( ent->IsType( idActor::GetClassType( ) ) || ( penetrateDamageable && inflictedDamage ) ) &&
+				 penetrate > 0.0f && ( maximumHits == 0 || damagedEntities < maximumHits ) ) {
+				start			 = penetrateDamageable ? collisionPoint + dir * 4.0f : collisionPoint;
 				additionalIgnore = ent;
 				damageScale *= penetrate;
 				continue;
 			}
 			break;
 		}
-			
+
 		// Path effect 
 		fxDir = collisionPoint - fxOrigin;
 		fxDir.Normalize( );

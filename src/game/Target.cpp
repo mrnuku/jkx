@@ -10,6 +10,7 @@ Invisible entities that affect other entities or the world when activated.
 #include "Game_local.h"
 #include "../framework/GameDirPolicy.h"
 #include "Projectile.h"
+#include "vehicle/VehicleStatic.h"
 
 /*
 ===============================================================================
@@ -23,6 +24,7 @@ CLASS_DECLARATION( idEntity, idTarget )
 END_CLASS
 
 const idEventDef EV_JKXRunnerExecute( "<jkxRunnerExecute>", "E" );
+const idEventDef EV_JKXSetUseScript( "jkxSetUseScript", "f", 'f' );
 const idEventDef EV_JKXRelayExecute( "<jkxRelayExecute>", "E" );
 
 const function_t *FindJKXTargetScript( const char *name, const idEntity &target ) {
@@ -41,7 +43,15 @@ idThread *StartJKXTargetScript( const function_t *function, idEntity *owner, con
 	thread->ClearStack( );
 	thread->PushEntity( owner );
 	thread->CallFunction( function, false );
-	thread->SetThreadName( va( "jkx:%s:%s", target.GetName( ), name ) );
+	if ( owner != NULL && owner->IsType( idAI::Type ) ) {
+		const bool	patrol	 = target.IsType( idTarget_JKXCinematicSpawner::Type ) &&
+							   target.spawnArgs.GetBool( "jkx_combat_spawn" ) &&
+							   target.spawnArgs.GetBool( "jkx_spawn_patrol" );
+		const char *category = patrol ? "jkx-patrol" : "jkx-actor";
+		thread->SetThreadName( va( "%s:%d:%s:%s", category, gameLocal.GetSpawnId( owner ), target.GetName( ), name ) );
+	} else {
+		thread->SetThreadName( va( "jkx:%s:%s", target.GetName( ), name ) );
+	}
 	thread->DelayedStart( 0 );
 	return thread;
 }
@@ -224,13 +234,18 @@ void idTarget_JKXRelay::Event_Relay( idEntity *activator ) {
 			idEntity *entity = gameLocal.entities[ i ];
 			if ( entity == NULL || idStr::Icmp( target, entity->spawnArgs.GetString( "jkx_source_targetname" ) ) != 0 ||
 				 ( !entity->IsType( idTarget_JKXRelay::Type ) && !entity->IsType( idTarget_JKXScriptRunner::Type ) &&
+				   !entity->IsType( rvJKXEmplaced::Type ) &&
 				   !( entity->IsType( idTrigger_Hurt::Type ) && entity->spawnArgs.GetBool( "jkx_coolant_hurt" ) ) &&
 				   !( entity->IsType( idTrigger_Multi::Type ) &&
 					  entity->spawnArgs.GetBool( "jkx_brush_trigger" ) ) ) ) {
 				continue;
 			}
 			const bool powered = spawnArgs.GetBool( "jkx_set_active" );
-			entity->spawnArgs.SetBool( "jkx_inactive", !powered );
+			if ( entity->IsType( rvJKXEmplaced::Type ) ) {
+				static_cast<rvJKXEmplaced *>( entity )->SetJKXPowered( powered );
+			} else {
+				entity->spawnArgs.SetBool( "jkx_inactive", !powered );
+			}
 			matched = true;
 		}
 		if ( !matched ) {
@@ -261,6 +276,7 @@ void idTarget_JKXRelay::Event_Relay( idEntity *activator ) {
 CLASS_DECLARATION( idTarget, idTarget_JKXScriptRunner )
 EVENT( EV_Activate, idTarget_JKXScriptRunner::Event_Activate )
 EVENT( EV_JKXRunnerExecute, idTarget_JKXScriptRunner::Event_Run )
+EVENT( EV_JKXSetUseScript, idTarget_JKXScriptRunner::Event_SetUseScript )
 END_CLASS
 
 void idTarget_JKXScriptRunner::Spawn( ) {
@@ -270,18 +286,42 @@ void idTarget_JKXScriptRunner::Spawn( ) {
 	}
 	nextUse = 0;
 	pending = false;
+	useScriptSelection = -1;
+	if ( JKXTargetExcludedOnSkill( spawnArgs ) ) {
+		spawnArgs.Delete( "jkx_source_targetname" );
+		PostEventMS( &EV_Remove, 0 );
+	}
 }
 
 void idTarget_JKXScriptRunner::Save( idSaveGame *savefile ) const {
 	savefile->WriteInt( remaining );
 	savefile->WriteInt( nextUse );
 	savefile->WriteBool( pending );
+	savefile->WriteInt( useScriptSelection );
 }
 
 void idTarget_JKXScriptRunner::Restore( idRestoreGame *savefile ) {
 	savefile->ReadInt( remaining );
 	savefile->ReadInt( nextUse );
 	savefile->ReadBool( pending );
+	savefile->ReadInt( useScriptSelection );
+}
+
+void idTarget_JKXScriptRunner::Event_SetUseScript( float selection ) {
+	if ( gameLocal.world == NULL || gameLocal.isMultiplayer ||
+		 idStr::Icmp( gameLocal.world->spawnArgs.GetString( "jkx_title" ), "jk2" ) != 0 ||
+		 !spawnArgs.GetBool( "jkx_allow_use_script_switch" ) || !( selection == 0.0f || selection == 1.0f ) ) {
+		gameLocal.Warning( "JKX runner '%s' rejected use script selection %g", GetName( ), selection );
+		idThread::ReturnInt( 0 );
+		return;
+	}
+	if ( selection == 1.0f &&
+		 FindJKXTargetScript( spawnArgs.GetString( "jkx_alternate_use_script" ), *this ) == NULL ) {
+		idThread::ReturnInt( 0 );
+		return;
+	}
+	useScriptSelection = int( selection );
+	idThread::ReturnInt( 1 );
 }
 
 void idTarget_JKXScriptRunner::Event_Activate( idEntity *activator ) {
@@ -289,7 +329,8 @@ void idTarget_JKXScriptRunner::Event_Activate( idEntity *activator ) {
 		 idStr::Icmp( gameLocal.world->spawnArgs.GetString( "jkx_title" ), "jk2" ) != 0 ) {
 		return;
 	}
-	if ( pending || gameLocal.time < nextUse || remaining == 0 || spawnArgs.GetBool( "jkx_inactive" ) ) {
+	if ( pending || useScriptSelection == 0 || gameLocal.time < nextUse || remaining == 0 ||
+		 spawnArgs.GetBool( "jkx_inactive" ) ) {
 		return;
 	}
 	const float delay = spawnArgs.GetFloat( "delay" );
@@ -306,12 +347,13 @@ void idTarget_JKXScriptRunner::Event_Activate( idEntity *activator ) {
 }
 
 void idTarget_JKXScriptRunner::Event_Run( idEntity *activator ) {
-	pending					   = false;
-	const char		 *name	   = spawnArgs.GetString( "jkx_function" );
-	const function_t *function = gameLocal.program.FindFunction( name );
-	if ( function == NULL || function->eventdef != NULL || function->type->ReturnType( ) != &type_void ||
-		 function->type->NumParameters( ) != 1 || function->type->GetParmType( 0 ) != &type_entity ) {
-		gameLocal.Warning( "JKX script runner '%s' cannot call '%s' as void(entity)", GetName( ), name );
+	pending = false;
+	if ( useScriptSelection == 0 ) {
+		return;
+	}
+	const char *name = spawnArgs.GetString( useScriptSelection == 1 ? "jkx_alternate_use_script" : "jkx_function" );
+	const function_t *function = FindJKXTargetScript( name, *this );
+	if ( function == NULL ) {
 		return;
 	}
 	idEntity   *owner = spawnArgs.GetBool( "jkx_run_on_activator" ) ? activator : this;
@@ -324,12 +366,7 @@ void idTarget_JKXScriptRunner::Event_Run( idEntity *activator ) {
 		--remaining;
 	}
 	nextUse			 = gameLocal.time + SEC2MS( wait );
-	idThread *thread = new idThread;
-	thread->ClearStack( );
-	thread->PushEntity( owner );
-	thread->CallFunction( function, false );
-	thread->SetThreadName( va( "jkx:%s:%s", GetName( ), name ) );
-	thread->DelayedStart( 0 );
+	StartJKXTargetScript( function, owner, name, *this );
 }
 
 
@@ -461,6 +498,189 @@ idTarget_EndLevel
 Just a modified form of idTarget_SessionCommand
 ===============================================================================
 */
+
+// One independent instance per source USE, as in Raven's moving FX trail.
+static const idEventDef EV_JKXHallTrailTick( "<jkxHallTrailTick>", NULL );
+
+class idJKXHallTrailPulse : public idEntity {
+public:
+	CLASS_PROTOTYPE( idJKXHallTrailPulse );
+
+	void Start( idEntity *source, const idVec3 &origin, const idVec3 &heading );
+	bool BelongsTo( const idEntity *source ) const;
+	void Save( idSaveGame *savefile ) const;
+	void Restore( idRestoreGame *savefile );
+
+private:
+	void Event_Tick( );
+	void DamageAt( const idVec3 &position );
+
+	idEntityPtr<idEntity> emitter;
+	idVec3				  start		 = vec3_origin;
+	idVec3				  direction	 = vec3_zero;
+	idVec3				  previous	 = vec3_origin;
+	int					  startTime	 = 0;
+	int					  nextSample = 50;
+};
+
+class idTarget_JKXHallTrail : public idTarget {
+public:
+	CLASS_PROTOTYPE( idTarget_JKXHallTrail );
+
+private:
+	void Event_Activate( idEntity *activator );
+};
+
+CLASS_DECLARATION( idEntity, idJKXHallTrailPulse )
+EVENT( EV_JKXHallTrailTick, idJKXHallTrailPulse::Event_Tick )
+END_CLASS
+
+CLASS_DECLARATION( idTarget, idTarget_JKXHallTrail )
+EVENT( EV_Activate, idTarget_JKXHallTrail::Event_Activate )
+END_CLASS
+
+void idJKXHallTrailPulse::Start( idEntity *source, const idVec3 &origin, const idVec3 &heading ) {
+	emitter	  = source;
+	start	  = origin;
+	previous  = origin;
+	direction = heading;
+	startTime = gameLocal.time;
+	SetOrigin( origin );
+	PostEventMS( &EV_JKXHallTrailTick, nextSample );
+}
+
+bool idJKXHallTrailPulse::BelongsTo( const idEntity *source ) const {
+	return emitter.GetEntity( ) == source;
+}
+
+void idJKXHallTrailPulse::Save( idSaveGame *savefile ) const {
+	emitter.Save( savefile );
+	savefile->WriteVec3( start );
+	savefile->WriteVec3( direction );
+	savefile->WriteVec3( previous );
+	savefile->WriteInt( startTime );
+	savefile->WriteInt( nextSample );
+}
+
+void idJKXHallTrailPulse::Restore( idRestoreGame *savefile ) {
+	emitter.Restore( savefile );
+	savefile->ReadVec3( start );
+	savefile->ReadVec3( direction );
+	savefile->ReadVec3( previous );
+	savefile->ReadInt( startTime );
+	savefile->ReadInt( nextSample );
+	// The native event queue restores the pending sample with the same map clock.
+}
+
+void idJKXHallTrailPulse::DamageAt( const idVec3 &position ) {
+	constexpr float radius = 128.0f;
+	idEntity	   *found[ MAX_GENTITIES ];
+	const int		count =
+		gameLocal.EntitiesTouchingBounds( this, idBounds( position ).Expand( radius ), MASK_ALL, found, MAX_GENTITIES );
+	idStaticList<idEntityPtr<idEntity>, MAX_GENTITIES> victims;
+	for ( int i = 0; i < count; ++i ) {
+		idEntity *victim = found[ i ];
+		if ( victim != NULL && victim != this && victim->CanTakeDamage( ) &&
+			 victim->GetPhysics( )->GetContents( ) != 0 ) {
+			*victims.Alloc( ) = victim;
+		}
+	}
+	idEntityPtr<idJKXHallTrailPulse> self( this );
+	for ( int i = 0; i < victims.Num( ); ++i ) {
+		idEntity *victim = victims[ i ].GetEntity( );
+		if ( victim == NULL ) {
+			continue;
+		}
+		idVec3	  push;
+		const int damage = gameLocal.JKXRadiusDamagePoints( position, this, *victim, radius, 128, push );
+		if ( damage > 0 ) {
+			// The travelling pulse owns damage attribution. The map emitter only owns the travel trace.
+			victim->Damage( gameLocal.world, this, push, "jkx_damage_post_hall_trail", float( damage ), INVALID_JOINT );
+			if ( self.GetEntity( ) == NULL ) {
+				return;
+			}
+		}
+	}
+}
+
+void idJKXHallTrailPulse::Event_Tick( ) {
+	static const int interval	   = 50;
+	static const int traceMask	   = MASK_SHOT_BOUNDINGBOX | CONTENTS_CORPSE | CONTENTS_PROJECTILECLIP;
+	static const int maxTravelTime = 51200;
+	const int		 elapsed	   = gameLocal.time - startTime;
+	for ( int catchup = 0; catchup < 16 && nextSample <= elapsed; ++catchup ) {
+		if ( nextSample > maxTravelTime ) {
+			gameLocal.Warning( "JKX hall trail escaped without a shot-mask collision" );
+			PostEventMS( &EV_Remove, 0 );
+			return;
+		}
+		const idVec3 position = start + direction * ( float( nextSample ) * 0.35f );
+		trace_t		 hit;
+		gameLocal.TracePoint( this, hit, previous, position, traceMask, emitter.GetEntity( ) );
+		if ( hit.fraction < 1.0f ) {
+			PostEventMS( &EV_Remove, 0 );
+			return;
+		}
+		previous = position;
+		SetOrigin( position );
+		idEntityPtr<idJKXHallTrailPulse> self( this );
+		DamageAt( position );
+		if ( self.GetEntity( ) == NULL ) {
+			return;
+		}
+		if ( spawnArgs.GetString( "fx_trail_pulse" )[ 0 ] != '\0' ) {
+			// Keep particles at this sample after the moving emitter reaches its next tick or hits a wall.
+			gameLocal.PlayEffect( spawnArgs, "fx_trail_pulse", position, direction.ToMat3( ) );
+		}
+		nextSample += interval;
+	}
+	PostEventMS( &EV_JKXHallTrailTick, Max( 1, nextSample - elapsed ) );
+}
+
+void idTarget_JKXHallTrail::Event_Activate( idEntity *activator ) {
+	if ( gameLocal.world == NULL || gameLocal.isMultiplayer ||
+		 idStr::Icmp( gameLocal.world->spawnArgs.GetString( "jkx_title" ), "jk2" ) != 0 ) {
+		return;
+	}
+	const idVec3 origin = GetPhysics( )->GetOrigin( );
+	idVec3		 aim;
+	if ( !spawnArgs.GetVector( "jkx_trail_aim", NULL, aim ) ) {
+		gameLocal.Warning( "JKX hall trail '%s' has no authored aim point", GetName( ) );
+		return;
+	}
+	idVec3		direction = aim - origin;
+	const float distance  = direction.Normalize( );
+	if ( !( distance > 0.01f && distance < 65536.0f ) ) {
+		gameLocal.Warning( "JKX hall trail '%s' has an invalid aim direction", GetName( ) );
+		return;
+	}
+	int active = 0;
+	for ( int i = 0; i < gameLocal.num_entities; ++i ) {
+		const idEntity			  *entity = gameLocal.entities[ i ];
+		const idJKXHallTrailPulse *pulse  = entity != NULL ? entity->Cast<idJKXHallTrailPulse>( ) : NULL;
+		if ( pulse != NULL && pulse->BelongsTo( this ) ) {
+			++active;
+		}
+	}
+	if ( active >= 16 ) {
+		gameLocal.Warning( "JKX hall trail '%s' exceeded 16 simultaneous instances", GetName( ) );
+		return;
+	}
+	idDict args;
+	args.Set( "classname", "jkx_post_hall_trail_pulse" );
+	args.SetVector( "origin", origin );
+	args.Set( "fx_trail_pulse", spawnArgs.GetString( "fx_trail_pulse" ) );
+	idEntity *spawned = NULL;
+	if ( !gameLocal.SpawnEntityDef( args, &spawned ) || spawned == NULL ||
+		 !spawned->IsType( idJKXHallTrailPulse::Type ) ) {
+		if ( spawned != NULL ) {
+			spawned->PostEventMS( &EV_Remove, 0 );
+		}
+		gameLocal.Warning( "JKX hall trail '%s' could not spawn a native pulse", GetName( ) );
+		return;
+	}
+	static_cast<idJKXHallTrailPulse *>( spawned )->Start( this, origin, direction );
+}
 
 CLASS_DECLARATION( idTarget, idTarget_EndLevel )
 	EVENT( EV_Activate,		idTarget_EndLevel::Event_Activate )

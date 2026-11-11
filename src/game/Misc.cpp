@@ -54,6 +54,7 @@ const idEventDef EV_TeleportStage( "<TeleportStage>", "e" );
 
 CLASS_DECLARATION( idEntity, idPlayerStart )
 	EVENT( EV_Activate,			idPlayerStart::Event_Teleport )
+	EVENT( EV_ActivateTargets, idPlayerStart::Event_ActivateSpawnTargets )
 	EVENT( EV_TeleportStage,	idPlayerStart::Event_TeleportStage )
 END_CLASS
 
@@ -64,6 +65,21 @@ idPlayerStart::idPlayerStart
 */
 idPlayerStart::idPlayerStart( void ) {
 	teleportStage = 0;
+}
+
+void idPlayerStart::Event_ActivateSpawnTargets( idEntity *activator ) {
+	const char *target = spawnArgs.GetString( "jkx_spawn_target" );
+	if ( target[ 0 ] == '\0' || gameLocal.world == NULL || gameLocal.isMultiplayer ||
+		 idStr::Icmp( gameLocal.world->spawnArgs.GetString( "jkx_title" ), "jk2" ) != 0 ) {
+		ActivateTargets( activator );
+		return;
+	}
+	if ( activator == NULL || activator != gameLocal.GetLocalPlayer( ) ||
+		 spawnArgs.GetBool( "jkx_spawn_target_fired" ) ) {
+		return;
+	}
+	spawnArgs.SetBool( "jkx_spawn_target_fired", true );
+	ActivateJKXNamedTargets( target, GetName( ), activator );
 }
 
 /*
@@ -616,7 +632,9 @@ void idDamagable::Spawn( void ) {
 
 	keepContents = spawnArgs.GetBool( "KeepContents" );
 
-	if ( keepContents ) {
+	if ( spawnArgs.GetBool( "jkx_shot_switch" ) ) {
+		GetPhysics( )->SetContents( CONTENTS_PROJECTILECLIP | CONTENTS_RENDERMODEL );
+	} else if ( keepContents ) {
 		// do nothing, keep the contents from the model
 	} else {
 		GetPhysics()->SetContents( CONTENTS_SOLID );
@@ -629,6 +647,32 @@ idDamagable::BecomeBroken
 ================
 */
 void idDamagable::BecomeBroken( idEntity *activator ) {
+	if ( spawnArgs.GetBool( "jkx_breakable" ) && gameLocal.world != NULL && !gameLocal.isMultiplayer &&
+		 idStr::Icmp( gameLocal.world->spawnArgs.GetString( "jkx_title" ), "jk2" ) == 0 ) {
+		if ( spawnArgs.GetBool( "jkx_broken" ) ) {
+			return;
+		}
+		spawnArgs.SetBool( "jkx_broken", true );
+		if ( spawnArgs.GetString( "snd_jkx_break" )[ 0 ] != '\0' ) {
+			StartSound( "snd_jkx_break", SND_CHANNEL_ANY, 0, false, NULL );
+		}
+		fl.takedamage = false;
+		idVec3 splashOrigin				= GetPhysics( )->GetOrigin( );
+		splashOrigin.z					= GetPhysics( )->GetAbsBounds( ).GetCenter( ).z;
+		const idStr				 splash = spawnArgs.GetString( "jkx_breakable_splash" );
+		idEntityPtr<idDamagable> self( this );
+		GetPhysics( )->SetContents( 0 );
+		GetPhysics( )->DisableClip( );
+		Hide( );
+		const char *target = spawnArgs.GetString( "jkx_source_target" );
+		if ( target[ 0 ] != '\0' ) {
+			ActivateJKXNamedTargets( target, GetName( ), activator );
+		}
+		if ( !splash.IsEmpty( ) && self.GetEntity( ) != NULL ) {
+			gameLocal.RadiusDamage( splashOrigin, this, this, this, this, splash.c_str( ) );
+		}
+		return;
+	}
 	float	forceState;
 	int		numStates;
 	int		cycle;
@@ -953,6 +997,9 @@ idDamagable::Event_BecomeBroken
 ================
 */
 void idDamagable::Event_BecomeBroken( idEntity *activator ) {
+	if ( spawnArgs.GetBool( "jkx_shot_switch" ) ) {
+		return;
+	}
 	BecomeBroken( activator );
 
 // RAVEN BEGIN
@@ -2346,6 +2393,7 @@ idStaticEntity::idStaticEntity
 ===============
 */
 idStaticEntity::idStaticEntity( void ) {
+	jkxUsableFiring = false;
 	spawnTime = 0;
 	active = false;
 	fadeFrom.Set( 1, 1, 1, 1 );
@@ -2449,7 +2497,9 @@ void idStaticEntity::Spawn( void ) {
 	hidden = spawnArgs.GetBool( "hide" );
 	keepContents = spawnArgs.GetBool( "KeepContents" );
 
-	if ( keepContents ) {
+	if ( spawnArgs.GetBool( "jkx_toggle_actor_clip" ) ) {
+		GetPhysics( )->SetContents( hidden ? 0 : CONTENTS_PLAYERCLIP | CONTENTS_MONSTERCLIP );
+	} else if ( keepContents ) {
 		// do nothing, keep the contents from the model
 	} else if ( solid && !hidden ) {
 		GetPhysics()->SetContents( CONTENTS_SOLID );
@@ -2555,7 +2605,9 @@ idStaticEntity::Show
 void idStaticEntity::Show( void ) {
 	MccLandingSyncBorkedLiftToElevator( this );
 	idEntity::Show();
-	if ( spawnArgs.GetBool( "solid" ) ) {
+	if ( spawnArgs.GetBool( "jkx_toggle_actor_clip" ) ) {
+		GetPhysics( )->SetContents( CONTENTS_PLAYERCLIP | CONTENTS_MONSTERCLIP );
+	} else if ( spawnArgs.GetBool( "solid" ) ) {
 		GetPhysics()->SetContents( CONTENTS_SOLID );
 	}
 }
@@ -2566,6 +2618,116 @@ idStaticEntity::Event_Activate
 ================
 */
 void idStaticEntity::Event_Activate( idEntity *activator ) {
+	const char *alternate = spawnArgs.GetString( "model_jkx_alternate" );
+	if ( alternate[ 0 ] != '\0' && gameLocal.world != NULL && !gameLocal.isMultiplayer &&
+		 idStr::Icmp( gameLocal.world->spawnArgs.GetString( "jkx_title" ), "jk2" ) == 0 ) {
+		// Native entity saves already persist the current render model.
+		const bool usingAlternate =
+			renderEntity.hModel != NULL && idStr::Icmp( renderEntity.hModel->Name( ), alternate ) == 0;
+		const char *next = usingAlternate ? spawnArgs.GetString( "model" ) : alternate;
+		if ( next[ 0 ] == '\0' || renderModelManager->CheckModel( next ) == NULL ) {
+			gameLocal.Warning( "JKX model toggle '%s' cannot load '%s'", GetName( ), next );
+			return;
+		}
+		SetModel( next );
+		return;
+	}
+	const char *securityKey = spawnArgs.GetString( "jkx_security_key" );
+	if ( securityKey[ 0 ] != '\0' && gameLocal.world != NULL && !gameLocal.isMultiplayer &&
+		 idStr::Icmp( gameLocal.world->spawnArgs.GetString( "jkx_title" ), "jk2" ) == 0 ) {
+		if ( !fl.usable || spawnArgs.GetBool( "jkx_inactive" ) || activator == NULL ||
+			 !activator->IsType( idPlayer::Type ) ) {
+			return;
+		}
+		idPlayer   *player		  = static_cast<idPlayer *>( activator );
+		const char *inventoryName = spawnArgs.GetString( "jkx_security_inventory_name" );
+		idDict	   *item		  = inventoryName[ 0 ] != '\0' ? player->FindInventoryItem( inventoryName ) : NULL;
+		if ( item == NULL ) {
+			StartSound( "snd_fail", SND_CHANNEL_ANY, 0, false, NULL );
+			return;
+		}
+		fl.usable = false;
+		player->RemoveInventoryItem( item );
+		StartSound( "snd_pass", SND_CHANNEL_ANY, 0, false, NULL );
+		ActivateJKXNamedTargets( spawnArgs.GetString( "jkx_source_target" ), GetName( ), player );
+		return;
+	}
+	if ( spawnArgs.GetBool( "jkx_player_use_brush" ) && gameLocal.world != NULL && !gameLocal.isMultiplayer &&
+		 idStr::Icmp( gameLocal.world->spawnArgs.GetString( "jkx_title" ), "jk2" ) == 0 ) {
+		const int cooldown = spawnArgs.GetInt( "jkx_use_cooldown_ms" );
+		if ( cooldown > 0 ) {
+			if ( !IsHidden( ) && gameLocal.time >= spawnArgs.GetInt( "jkx_use_ready_at" ) ) {
+				spawnArgs.SetInt( "jkx_use_ready_at", gameLocal.time + cooldown );
+				ActivateJKXNamedTargets( spawnArgs.GetString( "jkx_source_target" ), GetName( ), activator );
+			}
+			return;
+		}
+		if ( IsHidden( ) ) {
+			Show( );
+			return;
+		}
+		Hide( );
+		const char *target = spawnArgs.GetString( "jkx_source_target" );
+		if ( target[ 0 ] != '\0' ) {
+			ActivateJKXNamedTargets( target, GetName( ), activator );
+		}
+		return;
+	}
+	if ( spawnArgs.GetBool( "jkx_toggle_brush_output" ) && gameLocal.world != NULL && !gameLocal.isMultiplayer &&
+		 idStr::Icmp( gameLocal.world->spawnArgs.GetString( "jkx_title" ), "jk2" ) == 0 ) {
+		if ( jkxUsableFiring ) {
+			return;
+		}
+		if ( IsHidden( ) ) {
+			Show( );
+			return;
+		}
+		Hide( );
+		idEntityPtr<idStaticEntity> self( this );
+		jkxUsableFiring = true;
+		ActivateJKXNamedTargets( spawnArgs.GetString( "jkx_source_target" ), GetName( ), activator );
+		idStaticEntity *remaining = self.GetEntity( );
+		if ( remaining != NULL ) {
+			remaining->jkxUsableFiring = false;
+		}
+		return;
+	}
+	const int endFrame = spawnArgs.GetInt( "jkx_anim_end" );
+	if ( endFrame > 0 && spawnArgs.GetBool( "jkx_shader_frames" ) && gameLocal.world != NULL &&
+		 !gameLocal.isMultiplayer && idStr::Icmp( gameLocal.world->spawnArgs.GetString( "jkx_title" ), "jk2" ) == 0 ) {
+		if ( jkxUsableFiring ) {
+			return;
+		}
+		const char *callback = spawnArgs.GetString( "jkx_function" );
+		if ( callback[ 0 ] != '\0' ) {
+			const function_t *function = FindJKXTargetScript( callback, *this );
+			if ( function == NULL ) {
+				return;
+			}
+			StartJKXTargetScript( function, this, callback, *this );
+		}
+		const bool manual = renderEntity.shaderParms[ 8 ] != 0.0f;
+		const bool solid  = ( GetPhysics( )->GetContents( ) & CONTENTS_SOLID ) != 0;
+		if ( manual ) {
+			const float frame = renderEntity.shaderParms[ 9 ];
+			SetShaderParm( 9, frame >= endFrame ? 0.0f : frame + 1.0f );
+		} else if ( solid ) {
+			Hide( );
+		} else {
+			Show( );
+		}
+		const char *target = spawnArgs.GetString( "jkx_source_target" );
+		if ( ( manual || solid ) && target[ 0 ] != '\0' ) {
+			idEntityPtr<idStaticEntity> self( this );
+			jkxUsableFiring = true;
+			ActivateJKXNamedTargets( target, GetName( ), activator );
+			idStaticEntity *remaining = self.GetEntity( );
+			if ( remaining != NULL ) {
+				remaining->jkxUsableFiring = false;
+			}
+		}
+		return;
+	}
 	idStr activateGui;
 
 	spawnTime = gameLocal.time;
@@ -3368,7 +3530,7 @@ idBeam::Think
 void idBeam::Think( void ) {
 	idBeam *masterEnt;
 
-	if ( !IsHidden() && !target.GetEntity() ) {
+	if ( !IsHidden( ) && !target.GetEntity( ) && !spawnArgs.GetBool( "jkx_external_beam_target" ) ) {
 		// hide if our target is removed
 		Hide();
 	}
@@ -3469,6 +3631,242 @@ void idBeam::Event_Activate( idEntity *activator ) {
 	}
 }
 
+CLASS_DECLARATION( idEntity, idJKXMovingBeamTarget )
+EVENT( EV_PostSpawn, idJKXMovingBeamTarget::Event_Start )
+EVENT( EV_Activate, idJKXMovingBeamTarget::Event_Activate )
+END_CLASS
+
+void idJKXMovingBeamTarget::Spawn( ) {
+	if ( gameLocal.isMultiplayer || gameLocal.world == NULL ||
+		 idStr::Icmp( gameLocal.world->spawnArgs.GetString( "jkx_title" ), "jk2" ) != 0 || !ValidatePath( ) ) {
+		gameLocal.Warning( "JKX_BEAM_TRAIN_INVALID on '%s'", GetName( ) );
+		PostEventMS( &EV_Remove, 0 );
+		return;
+	}
+	fl.neverDormant = true;
+	GetPhysics( )->SetContents( 0 );
+	if ( spawnArgs.GetBool( "jkx_train_start_on" ) ) {
+		PostEventMS( &EV_PostSpawn, 100 );
+	}
+}
+
+void idJKXMovingBeamTarget::Save( idSaveGame *savefile ) const {
+	savefile->WriteInt( nextCorner );
+	savefile->WriteInt( legStart );
+	savefile->WriteInt( legDuration );
+	savefile->WriteVec3( legFrom );
+	savefile->WriteVec3( legTo );
+}
+
+void idJKXMovingBeamTarget::Restore( idRestoreGame *savefile ) {
+	savefile->ReadInt( nextCorner );
+	savefile->ReadInt( legStart );
+	savefile->ReadInt( legDuration );
+	savefile->ReadVec3( legFrom );
+	savefile->ReadVec3( legTo );
+}
+
+int idJKXMovingBeamTarget::FollowingCorner( int corner ) const {
+	const int count = spawnArgs.GetInt( "jkx_train_count" );
+	if ( corner + 1 < count ) {
+		return corner + 1;
+	}
+	return spawnArgs.GetBool( "jkx_train_loop" ) ? 0 : -1;
+}
+
+idVec3 idJKXMovingBeamTarget::CornerOrigin( int corner ) const {
+	return spawnArgs.GetVector( va( "jkx_train_corner_%d", corner ) );
+}
+
+int idJKXMovingBeamTarget::CornerDuration( int from, int to ) const {
+	const float speed = spawnArgs.GetFloat( va( "jkx_train_speed_%d", from ) );
+	if ( !( speed >= 1.0f && speed <= 4096.0f ) ) {
+		return 0;
+	}
+	const float milliseconds = ( CornerOrigin( to ) - CornerOrigin( from ) ).Length( ) * 1000.0f / speed;
+	return milliseconds >= 1.0f && milliseconds <= 600000.0f ? int( milliseconds ) : 0;
+}
+
+bool idJKXMovingBeamTarget::ValidatePath( ) const {
+	const int count = spawnArgs.GetInt( "jkx_train_count" );
+	if ( count < 2 || count > 32 ) {
+		return false;
+	}
+	for ( int i = 0; i < count; ++i ) {
+		idVec3 origin;
+		if ( !spawnArgs.GetVector( va( "jkx_train_corner_%d", i ), NULL, origin ) ) {
+			return false;
+		}
+		for ( int axis = 0; axis < 3; ++axis ) {
+			if ( !( origin[ axis ] >= -131072.0f && origin[ axis ] <= 131072.0f ) ) {
+				return false;
+			}
+		}
+		const int following = FollowingCorner( i );
+		if ( following >= 0 && CornerDuration( i, following ) == 0 ) {
+			return false;
+		}
+	}
+	return true;
+}
+
+idVec3 idJKXMovingBeamTarget::BeamOrigin( ) const {
+	if ( legDuration <= 0 ) {
+		return GetPhysics( )->GetOrigin( );
+	}
+	const float fraction = idMath::ClampFloat( 0.0f, 1.0f, float( gameLocal.time - legStart ) / legDuration );
+	// Raven's default nonlinear train trajectory starts fast and eases to the corner.
+	const float progress =
+		spawnArgs.GetBool( "jkx_train_linear" ) ? fraction : idMath::Sin( fraction * idMath::HALF_PI );
+	return legFrom + ( legTo - legFrom ) * progress;
+}
+
+void idJKXMovingBeamTarget::BeginLeg( ) {
+	if ( dispatching ) {
+		return;
+	}
+	const int from = nextCorner;
+	const int to   = FollowingCorner( from );
+	if ( to < 0 ) {
+		if ( gameLocal.time - legStart >= legDuration ) {
+			legDuration = 0;
+			BecomeInactive( TH_THINK );
+		}
+		return;
+	}
+	const char *departure = spawnArgs.GetString( va( "jkx_train_fire_%d", from ) );
+	if ( departure[ 0 ] != '\0' ) {
+		dispatching = true;
+		idEntityPtr<idEntity> self( this );
+		ActivateJKXNamedTargets( departure, GetName( ), this );
+		if ( self.GetEntity( ) == NULL ) {
+			return;
+		}
+		dispatching = false;
+	}
+	legFrom		= CornerOrigin( from );
+	legTo		= CornerOrigin( to );
+	legStart	= gameLocal.time;
+	legDuration = CornerDuration( from, to );
+	nextCorner	= to;
+	SetOrigin( legFrom );
+	BecomeActive( TH_THINK );
+}
+
+void idJKXMovingBeamTarget::Event_Start( ) {
+	BeginLeg( );
+}
+
+void idJKXMovingBeamTarget::Event_Activate( idEntity *activator ) {
+	CancelEvents( &EV_PostSpawn );
+	BeginLeg( );
+}
+
+void idJKXMovingBeamTarget::Think( ) {
+	if ( legDuration <= 0 ) {
+		idEntity::Think( );
+		return;
+	}
+	SetOrigin( BeamOrigin( ) );
+	idEntity::Think( );
+	if ( gameLocal.time - legStart >= legDuration ) {
+		BeginLeg( );
+	}
+}
+
+CLASS_DECLARATION( idBeam, idJKXFixedBeam )
+EVENT( EV_Activate, idJKXFixedBeam::Event_Toggle )
+END_CLASS
+
+void idJKXFixedBeam::Spawn( ) {
+	enabled		 = false;
+	nextFire	 = 0;
+	visibleUntil = 0;
+	damageOwner	 = NULL;
+	if ( spawnArgs.GetString( "jkx_beam_target_alias" )[ 0 ] != '\0' ) {
+		fl.neverDormant = true;
+		cinematic		= true;
+	}
+}
+
+void idJKXFixedBeam::Save( idSaveGame *savefile ) const {
+	savefile->WriteBool( enabled );
+	savefile->WriteInt( nextFire );
+	savefile->WriteInt( visibleUntil );
+	damageOwner.Save( savefile );
+}
+
+void idJKXFixedBeam::Restore( idRestoreGame *savefile ) {
+	savefile->ReadBool( enabled );
+	savefile->ReadInt( nextFire );
+	savefile->ReadInt( visibleUntil );
+	damageOwner.Restore( savefile );
+}
+
+void idJKXFixedBeam::Event_Toggle( idEntity *activator ) {
+	if ( gameLocal.isMultiplayer || gameLocal.world == NULL ||
+		 idStr::Icmp( gameLocal.world->spawnArgs.GetString( "jkx_title" ), "jk2" ) != 0 ) {
+		return;
+	}
+	enabled = !enabled;
+	if ( enabled ) {
+		damageOwner = activator;
+		nextFire	= gameLocal.time + ( spawnArgs.GetBool( "jkx_beam_visual_trace" ) ? 0 : 50 );
+		BecomeActive( TH_THINK );
+	} else {
+		Hide( );
+		BecomeInactive( TH_THINK );
+	}
+}
+
+void idJKXFixedBeam::Think( ) {
+	const bool visualTrace = spawnArgs.GetBool( "jkx_beam_visual_trace" );
+	if ( enabled && gameLocal.time >= nextFire ) {
+		const idVec3 start = GetPhysics( )->GetOrigin( );
+		idVec3		 end   = spawnArgs.GetVector( "jkx_beam_endpoint" );
+		const char	*alias = spawnArgs.GetString( "jkx_beam_target_alias" );
+		if ( alias[ 0 ] != '\0' ) {
+			const idEntity *endpoint = gameLocal.FindEntity( va( "q3_beam_target_%s", alias ) );
+			if ( endpoint == NULL || !endpoint->IsType( idJKXMovingBeamTarget::GetClassType( ) ) ) {
+				gameLocal.Warning( "JKX_BEAM_TARGET_MISSING '%s' on '%s'", alias, GetName( ) );
+				enabled		= false;
+				damageOwner = NULL;
+				Hide( );
+				BecomeInactive( TH_THINK );
+				idBeam::Think( );
+				return;
+			}
+			end = static_cast<const idJKXMovingBeamTarget *>( endpoint )->BeamOrigin( );
+		}
+		trace_t trace;
+		const int mask =
+			visualTrace ? CONTENTS_SOLID | CONTENTS_PROJECTILECLIP : MASK_SHOT_BOUNDINGBOX | CONTENTS_PROJECTILECLIP;
+		gameLocal.TracePoint( this, trace, start, end, mask, this );
+		SetBeamTarget( trace.endpos );
+		Show( );
+		visibleUntil	 = gameLocal.time + 70;
+		const int damage = visualTrace ? 0 : spawnArgs.GetInt( "jkx_beam_damage" );
+		if ( damage > 0 && trace.fraction < 1.0f && trace.c.entityNum >= 0 && trace.c.entityNum < MAX_GENTITIES ) {
+			idEntity *victim = gameLocal.entities[ trace.c.entityNum ];
+			if ( victim != NULL ) {
+				idVec3 direction = end - start;
+				direction.Normalize( );
+				idEntity *attacker = damageOwner.GetEntity( );
+				victim->Damage( this, attacker != NULL ? attacker : this, direction, "jkx_damage_fixed_beam",
+								float( damage ) / 20.0f, INVALID_JOINT );
+			}
+		}
+		const int wait	 = spawnArgs.GetInt( "jkx_beam_wait_ms" );
+		const int random = spawnArgs.GetInt( "jkx_beam_random_ms" );
+		const int delay	 = idMath::ClampInt( 100, 60000, wait ) +
+						   ( random > 0 ? idMath::Ftoi( random * gameLocal.random.CRandomFloat( ) ) : 0 );
+		nextFire		 = gameLocal.time + idMath::ClampInt( 1, 60000, delay );
+	} else if ( !visualTrace && !IsHidden( ) && gameLocal.time >= visibleUntil ) {
+		Hide( );
+	}
+	idBeam::Think( );
+}
+
 /*
 ================
 idBeam::WriteToSnapshot
@@ -3508,6 +3906,319 @@ void idBeam::ReadFromSnapshot( const idBitMsgDelta &msg ) {
 
 ===============================================================================
 */
+
+CLASS_DECLARATION( idEntity, idJKXMouseDroid )
+EVENT( AI_JKXSetActor, idJKXMouseDroid::Event_JKXSetActor )
+END_CLASS
+
+idJKXMouseDroid::idJKXMouseDroid( ) {
+	remoteVelocity.Zero( );
+	walkSpeed		  = 180.0f;
+	runSpeed		  = 300.0f;
+	remoteCommandTime = -1;
+}
+
+void idJKXMouseDroid::Spawn( ) {
+	const idClipModel *clip = GetPhysics( )->GetClipModel( );
+	if ( clip == NULL || gameLocal.world == NULL || gameLocal.isMultiplayer ||
+		 idStr::Icmp( gameLocal.world->spawnArgs.GetString( "jkx_title" ), "jk2" ) != 0 ) {
+		PostEventMS( &EV_Remove, 0 );
+		return;
+	}
+	const idVec3 origin = GetPhysics( )->GetOrigin( );
+	const idMat3 axis	= GetPhysics( )->GetAxis( );
+	physicsObj.SetSelf( this );
+	physicsObj.SetClipModel( new idClipModel( clip ), 1.0f );
+	physicsObj.SetGravity( gameLocal.GetGravity( ) );
+	physicsObj.SetOrigin( origin );
+	physicsObj.SetAxis( axis );
+	physicsObj.SetClipMask( MASK_MONSTERSOLID );
+	physicsObj.SetContents( CONTENTS_BODY );
+	physicsObj.SetMaxStepHeight( 8.0f );
+	SetPhysics( &physicsObj );
+	health								 = spawnArgs.GetInt( "health", "10" );
+	fl.takedamage						 = health > 0;
+	fl.neverDormant						 = true;
+	renderEntity.suppressSurfaceInViewID = entityNumber + 1;
+	BecomeActive( TH_THINK | TH_PHYSICS );
+}
+
+void idJKXMouseDroid::Save( idSaveGame *savefile ) const {
+	savefile->WriteStaticObject( physicsObj );
+	savefile->WriteFloat( walkSpeed );
+	savefile->WriteFloat( runSpeed );
+}
+
+void idJKXMouseDroid::Restore( idRestoreGame *savefile ) {
+	savefile->ReadStaticObject( physicsObj );
+	RestorePhysics( &physicsObj );
+	savefile->ReadFloat( walkSpeed );
+	savefile->ReadFloat( runSpeed );
+	ClearRemoteCommand( );
+}
+
+void idJKXMouseDroid::SetRemoteCommand( float yaw, float forward, float right, bool run ) {
+	idVec3 direction( forward, -right, 0.0f );
+	if ( direction.LengthSqr( ) > 1.0f ) {
+		direction.Normalize( );
+	}
+	const idMat3 axis = idAngles( 0.0f, yaw, 0.0f ).ToMat3( );
+	remoteVelocity	  = direction * axis * ( run ? runSpeed : walkSpeed );
+	remoteCommandTime = gameLocal.time;
+	SetAxis( axis );
+}
+
+void idJKXMouseDroid::ClearRemoteCommand( ) {
+	remoteVelocity.Zero( );
+	remoteCommandTime = -1;
+}
+
+void idJKXMouseDroid::Think( ) {
+	if ( health > 0 ) {
+		const bool commanded = remoteCommandTime >= 0 && gameLocal.time - remoteCommandTime <= gameLocal.msec;
+		physicsObj.SetDelta( commanded ? remoteVelocity * MS2SEC( gameLocal.msec ) : vec3_origin );
+		RunPhysics( );
+		TouchTriggers( );
+	}
+	Present( );
+}
+
+void idJKXMouseDroid::Event_JKXSetActor( const char *field, float value ) {
+	if ( health <= 0 || !( value > 0.0f && value <= 4096.0f ) ) {
+		idThread::ReturnInt( 0 );
+		return;
+	}
+	if ( idStr::Icmp( field, "SET_WALKSPEED" ) == 0 ) {
+		walkSpeed = value;
+	} else if ( idStr::Icmp( field, "SET_RUNSPEED" ) == 0 ) {
+		runSpeed = value;
+	} else {
+		Event_JKXSetActorUnsupported( field, value );
+		return;
+	}
+	idThread::ReturnInt( 1 );
+}
+
+void idJKXMouseDroid::Killed( idEntity *inflictor, idEntity *attacker, int damage, const idVec3 &dir, int location ) {
+	if ( !fl.takedamage ) {
+		return;
+	}
+	health		  = 0;
+	fl.takedamage = false;
+	ClearRemoteCommand( );
+	GetPhysics( )->SetContents( 0 );
+	GetPhysics( )->DisableClip( );
+	Hide( );
+	spawnArgs.Delete( "jkx_source_script_targetname" );
+	const char *target = spawnArgs.GetString( "jkx_mouse_respawn_target" );
+	if ( target[ 0 ] != '\0' ) {
+		ActivateJKXNamedTargets( target, GetName( ), this );
+	}
+	PostEventMS( &EV_Remove, 0 );
+}
+
+CLASS_DECLARATION( idEntity, idJKXMouseSpawner )
+EVENT( EV_Activate, idJKXMouseSpawner::Event_Activate )
+END_CLASS
+
+void idJKXMouseSpawner::Spawn( ) {
+	GetPhysics( )->SetContents( 0 );
+}
+
+void idJKXMouseSpawner::Save( idSaveGame *savefile ) const {
+	liveMouse.Save( savefile );
+}
+
+void idJKXMouseSpawner::Restore( idRestoreGame *savefile ) {
+	liveMouse.Restore( savefile );
+}
+
+void idJKXMouseSpawner::Event_Activate( idEntity *activator ) {
+	if ( gameLocal.world == NULL || gameLocal.isMultiplayer ||
+		 idStr::Icmp( gameLocal.world->spawnArgs.GetString( "jkx_title" ), "jk2" ) != 0 ||
+		 ( liveMouse.GetEntity( ) != NULL && liveMouse.GetEntity( )->health > 0 ) ) {
+		return;
+	}
+	const char		 *alias	   = spawnArgs.GetString( "jkx_mouse_alias" );
+	const char		 *callback = spawnArgs.GetString( "jkx_spawn_function" );
+	const function_t *function = callback[ 0 ] != '\0' ? FindJKXTargetScript( callback, *this ) : NULL;
+	if ( alias[ 0 ] == '\0' || function == NULL ) {
+		gameLocal.Warning( "JKX_MOUSE_SPAWN_UNBOUND on '%s'", GetName( ) );
+		return;
+	}
+	idDict args;
+	args.Set( "classname", "jkx_mouse_droid" );
+	args.Set( "jkx_source_script_targetname", alias );
+	args.Set( "jkx_mouse_respawn_target", spawnArgs.GetString( "jkx_source_targetname" ) );
+	args.SetVector( "origin", GetPhysics( )->GetOrigin( ) );
+	args.SetMatrix( "rotation", GetPhysics( )->GetAxis( ) );
+	idEntity *mouse = NULL;
+	if ( !gameLocal.SpawnEntityDef( args, &mouse ) || mouse == NULL || !mouse->IsType( idJKXMouseDroid::Type ) ) {
+		gameLocal.Warning( "JKX_MOUSE_SPAWN_FAILED on '%s'", GetName( ) );
+		return;
+	}
+	liveMouse = static_cast<idJKXMouseDroid *>( mouse );
+	StartJKXTargetScript( function, mouse, callback, *this );
+}
+
+CLASS_DECLARATION( idEntity, idJKXTripMine )
+EVENT( EV_PostSpawn, idJKXTripMine::Event_Mount )
+EVENT( EV_Activate, idJKXTripMine::Event_Toggle )
+END_CLASS
+
+idJKXTripMine::idJKXTripMine( ) {
+	beamStart.Zero( );
+	mounted	  = false;
+	armed	  = false;
+	nextTrace = 0;
+}
+
+void idJKXTripMine::Spawn( ) {
+	if ( gameLocal.world == NULL || gameLocal.isMultiplayer ||
+		 idStr::Icmp( gameLocal.world->spawnArgs.GetString( "jkx_title" ), "jk2" ) != 0 ) {
+		PostEventMS( &EV_Remove, 0 );
+		return;
+	}
+	health			= 15;
+	fl.neverDormant = true;
+	fl.takedamage	= false;
+	GetPhysics( )->SetContents( 0 );
+	PostEventMS( &EV_PostSpawn, 0 );
+}
+
+void idJKXTripMine::Save( idSaveGame *savefile ) const {
+	savefile->WriteVec3( beamStart );
+	beam.Save( savefile );
+	savefile->WriteBool( mounted );
+	savefile->WriteBool( armed );
+	savefile->WriteInt( nextTrace );
+}
+
+void idJKXTripMine::Restore( idRestoreGame *savefile ) {
+	savefile->ReadVec3( beamStart );
+	beam.Restore( savefile );
+	savefile->ReadBool( mounted );
+	savefile->ReadBool( armed );
+	savefile->ReadInt( nextTrace );
+}
+
+void idJKXTripMine::Event_Mount( ) {
+	const idVec3 origin	 = GetPhysics( )->GetOrigin( );
+	const idVec3 forward = GetPhysics( )->GetAxis( )[ 0 ];
+	trace_t		 mount;
+	gameLocal.TracePoint( this, mount, origin, origin + forward * 128.0f, MASK_SOLID, this );
+	if ( mount.fraction <= 0.0f || mount.fraction >= 1.0f || mount.c.normal.LengthSqr( ) < 0.5f ) {
+		gameLocal.Warning( "JKX_TRIPMINE_INVALID_MOUNT on '%s' at %s", GetName( ), origin.ToString( ) );
+		PostEventMS( &EV_Remove, 0 );
+		return;
+	}
+
+	const idVec3   normal	= mount.c.normal;
+	const idVec3   position = mount.c.point;
+	trace_t		   trace;
+	const idBounds bounds = idBounds( vec3_origin ).Expand( 4.0f );
+	gameLocal.TraceBounds( this, trace, position + normal * 32.0f, position, bounds, MASK_SOLID, this );
+	beamStart = trace.endpos + normal * CM_CLIP_EPSILON;
+	SetOrigin( position );
+	SetAxis( normal.ToMat3( ) );
+	GetPhysics( )->SetContents( CONTENTS_PROJECTILECLIP );
+	fl.takedamage = true;
+	mounted		  = true;
+	SetArmed( spawnArgs.GetBool( "jkx_tripmine_start_on" ) );
+}
+
+void idJKXTripMine::Event_Toggle( idEntity *activator ) {
+	if ( mounted ) {
+		SetArmed( !armed );
+	}
+}
+
+void idJKXTripMine::SetArmed( bool enabled ) {
+	if ( armed == enabled ) {
+		return;
+	}
+	armed = enabled;
+	if ( !enabled ) {
+		StopSound( SND_CHANNEL_AMBIENT, false );
+		if ( beam.GetEntity( ) != NULL ) {
+			beam.GetEntity( )->Hide( );
+		}
+		BecomeInactive( TH_THINK );
+		return;
+	}
+
+	const char *shader = spawnArgs.GetString( "beamShader" );
+	if ( beam.GetEntity( ) == NULL && shader[ 0 ] != '\0' ) {
+		idDict args;
+		args.Set( "classname", "jkx_tripmine_beam" );
+		args.Set( "shader", shader );
+		args.SetVector( "origin", beamStart );
+		idEntity *entity = NULL;
+		if ( gameLocal.SpawnEntityDef( args, &entity ) && entity != NULL && entity->IsType( idBeam::Type ) ) {
+			idBeam *visual = static_cast<idBeam *>( entity );
+			visual->Bind( this, false );
+			beam = visual;
+		}
+	}
+	StartSound( "snd_arm", SND_CHANNEL_ANY, 0, false, NULL );
+	StartSound( "snd_hum", SND_CHANNEL_AMBIENT, SSF_LOOPING, false, NULL );
+	nextTrace = gameLocal.time;
+	BecomeActive( TH_THINK );
+}
+
+void idJKXTripMine::Think( ) {
+	if ( armed && gameLocal.time >= nextTrace ) {
+		const idVec3   normal = GetPhysics( )->GetAxis( )[ 0 ];
+		const idBounds bounds = idBounds( vec3_origin ).Expand( 4.0f );
+		const idVec3   end	  = GetPhysics( )->GetOrigin( ) + normal * 2048.0f;
+		trace_t		   trace;
+		gameLocal.TraceBounds( this, trace, beamStart, end, bounds, MASK_SHOT_BOUNDINGBOX | CONTENTS_PROJECTILECLIP,
+							   this );
+		idEntity *hit = NULL;
+		if ( trace.fraction < 1.0f && trace.c.entityNum >= 0 && trace.c.entityNum < MAX_GENTITIES ) {
+			hit = gameLocal.entities[ trace.c.entityNum ];
+		}
+		if ( trace.fraction <= 0.0f || ( hit != NULL && hit->IsType( idActor::Type ) ) ) {
+			Detonate( false );
+			return;
+		}
+		idBeam *visual = beam.GetEntity( );
+		if ( visual != NULL ) {
+			visual->SetBeamTarget( trace.endpos );
+			visual->Show( );
+		}
+		nextTrace = gameLocal.time + 50;
+	}
+	Present( );
+}
+
+void idJKXTripMine::Killed( idEntity *inflictor, idEntity *attacker, int damage, const idVec3 &dir, int location ) {
+	Detonate( attacker != NULL && attacker->IsType( idPlayer::Type ) );
+}
+
+void idJKXTripMine::Detonate( bool shotByPlayer ) {
+	if ( !mounted ) {
+		return;
+	}
+	mounted		  = false;
+	fl.takedamage = false;
+	SetArmed( false );
+	GetPhysics( )->SetContents( 0 );
+	GetPhysics( )->DisableClip( );
+	const idMat3 axis		   = GetPhysics( )->GetAxis( );
+	const idVec3 origin		   = GetPhysics( )->GetOrigin( );
+	const idVec3 outwardOrigin = origin + axis[ 0 ] * ( 4.0f + CM_CLIP_EPSILON );
+	// The world effect owns the flash and sound after this mine is removed.
+	gameLocal.PlayEffect( spawnArgs, "fx_explode", outwardOrigin, axis );
+	gameLocal.RadiusDamage( outwardOrigin, this, this, this, this,
+							shotByPlayer ? "jkx_damage_tripmine_player_shot" : "jkx_damage_tripmine" );
+	Hide( );
+	PostEventMS( &EV_Remove, 50 );
+	const char *target = spawnArgs.GetString( "jkx_source_target" );
+	if ( target[ 0 ] != '\0' ) {
+		ActivateJKXNamedTargets( target, GetName( ), this );
+	}
+}
 
 CLASS_DECLARATION( idEntity, idLiquid )
 	EVENT( EV_Touch,			idLiquid::Event_Touch )
@@ -4550,6 +5261,8 @@ void rvFuncSaveGame::Event_Activate( idEntity *activator ) {
 	cmdSystem->BufferCommandText( CMD_EXEC_APPEND, "saveGame checkPoint" );
 }
 
+// Raven JK2 g_misc.cpp shield_power_converter_use / ammo_power_converter_use.
+// The SDK saves the charge, deadline, loop state and queued stop with this entity.
 static const idEventDef EV_JKXFloorStationStop( "<jkxFloorStationStop>" );
 
 class idJKXFloorStation : public idEntity {

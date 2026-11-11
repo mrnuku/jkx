@@ -937,9 +937,9 @@ gameEdit so dmap can compile navigation without a loaded game module, and so a
 dedicated-server build behaves the same as the client.
 ============
 */
-static const idDict *AAS_GetTypesDict( void ) {
-	const idDeclEntityDef *decl = static_cast<const idDeclEntityDef *>(
-			declManager->FindType( DECL_ENTITYDEF, "aas_types", false ) );
+static const idDict *AAS_GetTypesDict( const char *name ) {
+	const idDeclEntityDef *decl =
+		static_cast<const idDeclEntityDef *>( declManager->FindType( DECL_ENTITYDEF, name, false ) );
 	if ( !decl ) {
 		return NULL;
 	}
@@ -951,6 +951,28 @@ static const idDict *AAS_GetTypesDict( void ) {
 AAS_GetSettingsDict
 ============
 */
+static void AAS_CollectTypes( const idDict &stock, idList<idStr> &types ) {
+	const idDict *const sets[] = { &stock, AAS_GetTypesDict( "aas_types_extra" ) };
+	for ( const idDict *dict : sets ) {
+		if ( dict == NULL ) {
+			continue;
+		}
+		for ( const idKeyValue *kv = dict->MatchPrefix( "type" ); kv != NULL; kv = dict->MatchPrefix( "type", kv ) ) {
+			const idStr &type	= kv->GetValue( );
+			bool		 exists = false;
+			for ( int i = 0; i < types.Num( ); ++i ) {
+				if ( types[ i ].Icmp( type ) == 0 ) {
+					exists = true;
+					break;
+				}
+			}
+			if ( !exists ) {
+				types.Append( type );
+			}
+		}
+	}
+}
+
 static const idDict *AAS_GetSettingsDict( const char *typeName ) {
 	const idDeclEntityDef *decl = static_cast<const idDeclEntityDef *>(
 			declManager->FindType( DECL_ENTITYDEF, typeName, false ) );
@@ -999,17 +1021,20 @@ bool RunAASForMap( const idStr &mapName, const idCmdArgs *optionArgs ) {
 	int numCompiled = 0;
 	bool failed = false;
 
-	const idDict *dict = AAS_GetTypesDict();
+	const idDict *dict = AAS_GetTypesDict( "aas_types" );
 	if ( !dict ) {
 		common->Warning( "Unable to find entityDef for 'aas_types'; no AAS navigation was compiled" );
 		return false;
 	}
 
-	for ( const idKeyValue *kv = dict->MatchPrefix( "type" ); kv != NULL; kv = dict->MatchPrefix( "type", kv ) ) {
-		const idDict *settingsDict = AAS_GetSettingsDict( kv->GetValue() );
+	idList<idStr> types;
+	AAS_CollectTypes( *dict, types );
+	for ( int typeIndex = 0; typeIndex < types.Num( ); ++typeIndex ) {
+		const idStr	 &type		   = types[ typeIndex ];
+		const idDict *settingsDict = AAS_GetSettingsDict( type );
 
 		if ( !settingsDict ) {
-			common->Warning( "Unable to find '%s' in def/aas.def", kv->GetValue().c_str() );
+			common->Warning( "Unable to find '%s' in def/aas.def", type.c_str( ) );
 			failed = true;
 			continue;
 		}
@@ -1019,7 +1044,7 @@ bool RunAASForMap( const idStr &mapName, const idCmdArgs *optionArgs ) {
 		}
 
 		settings = idAASSettings();
-		settings.FromDict( kv->GetValue(), settingsDict );
+		settings.FromDict( type, settingsDict );
 		if ( optionArgs ) {
 			ParseOptions( *optionArgs, settings );
 		}
@@ -1116,22 +1141,25 @@ void RunReach_f( const idCmdArgs &args ) {
 	common->ClearWarnings( "calculating AAS reachability" );
 	common->SetRefreshOnPrint( true );
 
-	const idDict *dict = AAS_GetTypesDict();
+	const idDict *dict = AAS_GetTypesDict( "aas_types" );
 	if ( !dict ) {
 		common->Warning( "Unable to find entityDef for 'aas_types'" );
 	} else {
 		mapName = AAS_NormalizeMapName( args.Argv( args.Argc() - 1 ) );
 
-		for ( const idKeyValue *kv = dict->MatchPrefix( "type" ); kv != NULL; kv = dict->MatchPrefix( "type", kv ) ) {
-			const idDict *settingsDict = AAS_GetSettingsDict( kv->GetValue() );
+		idList<idStr> types;
+		AAS_CollectTypes( *dict, types );
+		for ( int typeIndex = 0; typeIndex < types.Num( ); ++typeIndex ) {
+			const idStr	 &type		   = types[ typeIndex ];
+			const idDict *settingsDict = AAS_GetSettingsDict( type );
 
 			if ( !settingsDict ) {
-				common->Warning( "Unable to find '%s' in def/aas.def", kv->GetValue().c_str() );
+				common->Warning( "Unable to find '%s' in def/aas.def", type.c_str( ) );
 				continue;
 			}
 
 			settings = idAASSettings();
-			settings.FromDict( kv->GetValue(), settingsDict );
+			settings.FromDict( type, settingsDict );
 			ParseOptions( args, settings );
 			aas.BuildReachability( mapName, &settings );
 
