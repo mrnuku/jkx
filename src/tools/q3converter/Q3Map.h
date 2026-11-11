@@ -130,6 +130,7 @@ struct mapScriptRunner_t {
 	bool  activeState;
 	bool  counter;
 	bool  checkpoint;
+	bool				  secret;
 	char			 nextMap[ 128 ];
 	bool  counterCallback;
 	bool				 cinematicSkip;
@@ -176,6 +177,7 @@ struct mapScriptRunner_t {
 	char				 actorNavParameter[ 64 ];
 	char				 actorSecondNavParameter[ 64 ];
 	char				 actorThirdNavParameter[ 64 ];
+	char				  actorFifthNavParameter[ 64 ];
 	bool				 actorUseOnPain;
 	bool				 actorSpawnCombat;
 	bool				 actorSpawnRemovalAlias;
@@ -205,6 +207,8 @@ struct mapScriptRunner_t {
 	char				 movingBeamTarget[ 64 ];
 	bool			 fixedBeam;
 	bool				 coreBeam;
+	bool				  mouseBolt;
+	char				  mouseBoltSounds[ 3 ][ 128 ];
 	bool				 walkwayTrail;
 	bool				 walkwayTrailVisual;
 	float				 walkwayTrailAim[ 3 ];
@@ -265,6 +269,8 @@ struct mapScriptRunner_t {
 	bool  cameraTag;
 	float cameraAxis[ 9 ];
 	bool  breakable;
+	bool				  gasTank;
+	bool				  gasTankLargeBlast;
 	bool  breakableHeavy;
 	int					 aimPropModel;
 	int	  breakableHealth;

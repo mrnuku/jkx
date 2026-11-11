@@ -18,6 +18,11 @@ entityDef jkx_cinematic_hand_prop {
 	"solid" "0"
 }
 
+entityDef jkx_secret {
+	"spawnclass" "rvTarget_SecretArea"
+	"jkx_secret" "1"
+}
+
 entityDef jkx_relay {
 	"spawnclass" "idTarget_JKXRelay"
 }
@@ -55,6 +60,19 @@ entityDef jkx_damage_crystal_pod {
 	"radius" "75"
 	"noDifficultyScale" "1"
 	"noDynamicProtection" "1"
+}
+
+entityDef jkx_damage_gas_tank {
+	"damage" "32"
+	"radius" "48"
+	"noDifficultyScale" "1"
+	"noDynamicProtection" "1"
+}
+
+entityDef jkx_damage_gas_tank_large {
+	"inherit" "jkx_damage_gas_tank"
+	"damage" "50"
+	"radius" "72"
 }
 
 entityDef jkx_damage_force_grip {

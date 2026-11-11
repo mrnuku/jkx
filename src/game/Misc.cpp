@@ -3809,17 +3809,51 @@ void idJKXFixedBeam::Event_Toggle( idEntity *activator ) {
 		return;
 	}
 	enabled = !enabled;
+	const bool mouseBolt = spawnArgs.GetBool( "jkx_mouse_bolt" );
 	if ( enabled ) {
 		damageOwner = activator;
-		nextFire	= gameLocal.time + ( spawnArgs.GetBool( "jkx_beam_visual_trace" ) ? 0 : 50 );
+		nextFire	= gameLocal.time + ( mouseBolt || spawnArgs.GetBool( "jkx_beam_visual_trace" ) ? 0 : 50 );
 		BecomeActive( TH_THINK );
-	} else {
+	} else if ( !mouseBolt || IsHidden( ) ) {
 		Hide( );
 		BecomeInactive( TH_THINK );
 	}
 }
 
 void idJKXFixedBeam::Think( ) {
+	if ( spawnArgs.GetBool( "jkx_mouse_bolt" ) ) {
+		const int now = gameLocal.time;
+		if ( enabled && now >= nextFire ) {
+			nextFire			  = now + idMath::ClampInt( 100, 60000, spawnArgs.GetInt( "jkx_beam_wait_ms" ) );
+			const bool longSpark  = gameLocal.random.RandomFloat( ) * 0.6f >= 0.5f;
+			const bool shortSpark = gameLocal.random.RandomFloat( ) * 0.6f >= 0.5f;
+			if ( longSpark || shortSpark ) {
+				const idVec3 start = GetPhysics( )->GetOrigin( );
+				const idVec3 end   = spawnArgs.GetVector( "jkx_beam_endpoint" );
+				trace_t		 trace;
+				gameLocal.TracePoint( this, trace, start, end, CONTENTS_SOLID | CONTENTS_PROJECTILECLIP, this );
+				SetBeamTarget( trace.endpos );
+				SetShaderParm( SHADERPARM_BEAM_WIDTH, 4.0f + gameLocal.random.RandomFloat( ) * 3.0f );
+				visibleUntil = now + ( longSpark ? 250 + gameLocal.random.RandomInt( 126 )
+												 : 125 + gameLocal.random.RandomInt( 101 ) );
+				Show( );
+			}
+			if ( gameLocal.random.RandomFloat( ) * 0.55f >= 0.5f ) {
+				StartSound( va( "snd_jkx_mouse_bolt_%d", gameLocal.random.RandomInt( 3 ) ), SND_CHANNEL_ANY, 0, false,
+							NULL );
+			}
+		}
+		if ( now >= visibleUntil ) {
+			if ( !IsHidden( ) ) {
+				Hide( );
+			}
+			if ( !enabled ) {
+				BecomeInactive( TH_THINK );
+			}
+		}
+		idBeam::Think( );
+		return;
+	}
 	const bool visualTrace = spawnArgs.GetBool( "jkx_beam_visual_trace" );
 	if ( enabled && gameLocal.time >= nextFire ) {
 		const idVec3 start = GetPhysics( )->GetOrigin( );

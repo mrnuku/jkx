@@ -1730,6 +1730,9 @@ The [Jedi Outcast offline conversion evidence](jkx-jk2-offline-conversion.md)
 tracks the retail BSP inventory, native export and compiler receipts, and
 remaining campaign binding gaps. Offline geometry coverage and playable
 mission qualification are separate acceptance checks.
+The Kejim alarm, zap, and examination-bed callbacks now have native
+bindings. The normal-input Post-to-Base route and Base exit remain
+runtime acceptance gates.
 
 The `jkx` branch starts at `main` (`ef29a3c2`), not at the old feature tip.
 `feature/jkx` and `codex/jkx-lighting-experiments` retain the previous port as

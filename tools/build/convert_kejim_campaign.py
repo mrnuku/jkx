@@ -345,14 +345,40 @@ def export_scene(run, profile: Path, retail: Path, kind: str, source: Path, ligh
     mapped = base.with_suffix(".map").read_text(encoding="utf-8")
     if '"jkx_title" "jk2"' not in mapped or '"player" "jkx_player_kyle"' not in mapped:
         raise ValueError(f"Native scene did not select the native Kyle player: {kind}")
-    native_names = set(re.findall(r'(?m)^"name" "([^"\r\n]+)"$', mapped))
-    restored_classes = {"misc_trip_mine": "q3_tripmine_", "misc_exploding_crate": "q3_breakable_"}
+    native_entities = {}
+    for header in re.findall(r'(?m)^\{\n((?:"[^"\n]+" "[^"\n]*"\n)+)', mapped):
+        fields = dict(re.findall(r'(?m)^"([^"]+)" "([^"]*)"$', header))
+        if "name" in fields:
+            native_entities[fields["name"]] = fields
+    restored_classes = {
+        "misc_trip_mine": "q3_tripmine_",
+        "misc_exploding_crate": "q3_breakable_",
+        "misc_gas_tank": "q3_breakable_",
+        "target_secret": "q3_secret_",
+    }
+    callbacks = {"post": {"run_imp_alarm"}, "base": {"startzaps", "bed_raiser", "run_tanks_explode"}}
     missing = []
     for entity in identity["entities"]:
-        source_class = dict(entity["pairs"]).get("classname")
+        fields = {key.casefold(): value for key, value in entity["pairs"]}
+        source_class = fields.get("classname")
+        source_id = entity["id"]
         prefix = restored_classes.get(source_class)
-        if prefix is not None and f"{prefix}{entity['id']}" not in native_names:
-            missing.append(f"{source_class} #{entity['id']}")
+        if prefix is not None and f"{prefix}{source_id}" not in native_entities:
+            missing.append(f"{source_class} #{source_id}")
+        if fields.get("targetname") in callbacks[kind]:
+            callback = native_entities.get(f"q3_runner_{source_id}", {})
+            if not callback.get("jkx_source_script"):
+                missing.append(f"{fields['targetname']} callback #{source_id}")
+        if fields.get("model2") == "models/map_objects/kejim/examiner.md3":
+            mover = native_entities.get(f"q3_mover_{source_id}", {})
+            if (mover.get("classname") != "func_mover"
+                    or mover.get("clipmodel") != f"q3_usable_clip_{source_id}"
+                    or f"q3_usable_clip_{source_id}" not in native_entities):
+                missing.append(f"examiner mover #{source_id}")
+        if source_class == "fx_runner" and fields.get("targetname") == "mousebolt":
+            beam = native_entities.get(f"q3_fixed_beam_{source_id}", {})
+            if beam.get("jkx_mouse_bolt") != "1":
+                missing.append(f"mousebolt receiver #{source_id}")
     if missing:
         raise ValueError(f"Native scene omitted authored objects in {kind}: {', '.join(missing)}")
     if lighting == GROUPED_GRID_LIGHTING and ('"jkx_surface_light" "1"' not in mapped
@@ -369,10 +395,11 @@ def export_scene(run, profile: Path, retail: Path, kind: str, source: Path, ligh
         raise ValueError("Base scene is missing the Artus campaign boundary")
 
 
-def compile_scene(run, runtime: Path, profile: Path, kind: str) -> None:
+def compile_scene(run, runtime: Path, profile: Path, kind: str, *, fitted: bool = False) -> None:
     stem = STEMS[kind]
     verify_empty_slots(runtime, stem)
-    log = run(f"{kind}-compile", ["+dmap", "savePath", "shadowOpt", "1", f"maps/q3convert/{stem}"])
+    label = f"{kind}-compile-fitted" if fitted else f"{kind}-compile"
+    log = run(label, ["+dmap", "savePath", "shadowOpt", "1", f"maps/q3convert/{stem}"])
     verify_empty_slots(runtime, stem)
     if ("dmap output root: fs_savepath" not in log or "shadowOpt = 1" not in log
             or "seconds to create AAS" not in log
@@ -532,7 +559,7 @@ def main() -> None:
             compile_scene(run, runtime, pending, kind)
             if args.lighting != "retained":
                 surface_fits[kind] = fit_surface_lights(run, pending, retail, kind, bsps[kind])
-                compile_scene(run, runtime, pending, kind)
+                compile_scene(run, runtime, pending, kind, fitted=True)
             if args.lighting == GROUPED_GRID_LIGHTING:
                 grid_bakes[kind] = bake_scene_grid(run, pending, kind)
             bsps[kind].unlink()

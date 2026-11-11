@@ -665,7 +665,20 @@ void idItem::Spawn( void ) {
 	modelindex = gameLocal.GetBotItemEntry(spawnArgs.GetString("modelindex"));
 // jmarshall end
 
-	physicsObj.SetClipModel( new idClipModel( GetPhysics()->GetClipModel() ), 1.0f );
+	const idClipModel *sourceClip	  = GetPhysics( )->GetClipModel( );
+	const char		  *itemClass	  = spawnArgs.GetString( "classname" );
+	const bool		   jk2FloorPickup = idStr::Icmp( itemClass, "jkx_cargo_battery" ) == 0 ||
+										idStr::Icmp( itemClass, "jkx_rack_energy" ) == 0 ||
+										idStr::Icmp( itemClass, "jkx_rack_energy_hard" ) == 0;
+	if ( jk2FloorPickup && ( sourceClip == NULL || !sourceClip->IsTraceModel( ) ) ) {
+		// Raven settles loose pickups with an ITEM_RADIUS box.
+		constexpr float ITEM_RADIUS = 15.0f;
+		const idBounds	pickupBounds( idVec3( -ITEM_RADIUS, -ITEM_RADIUS, -2.0f ),
+									  idVec3( ITEM_RADIUS, ITEM_RADIUS, ITEM_RADIUS ) );
+		physicsObj.SetClipModel( new idClipModel( idTraceModel( pickupBounds ) ), 1.0f );
+	} else {
+		physicsObj.SetClipModel( new idClipModel( sourceClip ), 1.0f );
+	}
 
 // RAVEN BEGIN
 // mwhitlock: Dynamic memory consolidation

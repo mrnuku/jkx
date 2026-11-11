@@ -276,6 +276,53 @@ static bool IsInsertedActorRestore( const icarusView_t &script, const scriptBloc
 	return true;
 }
 
+static bool IsInsertedCombatTalkFlag( const icarusView_t &script, const scriptBlock_t &block ) {
+	icarusInstruction_t instruction;
+	icarusMember_t		field;
+	return script.ReadInstruction( block.begin, instruction ) && instruction.opcode == ID_SET &&
+		   instruction.flags == 0 && instruction.memberCount == 2 && instruction.nextOffset == block.end &&
+		   script.ReadMember( instruction, 0, field ) && field.Text( ) != NULL &&
+		   AsciiEqual( field.Text( ), "set_no_combat_talk" );
+}
+
+// This INSERT schedules Jan independently while the officer continues his own tasks.
+static bool IsInsertedAlarmNavigation( const icarusView_t &script, const scriptBlock_t &block ) {
+	struct step_t {
+		uint32_t	opcode;
+		const char *field;
+	};
+
+	const step_t steps[] = { { ID_SET, "set_behavior_state" },
+							 { ID_SET, "set_walking" },
+							 { ID_SET, "set_running" },
+							 { ID_SET, "set_look_for_enemies" },
+							 { ID_SET, "set_chase_enemies" },
+							 { ID_TASK, NULL },
+							 { ID_SET, "set_navgoal" },
+							 { ID_BLOCK_END, NULL },
+							 { ID_WAIT, NULL },
+							 { ID_SET, "set_dontfire" },
+							 { ID_DO, NULL },
+							 { ID_WAIT, NULL } };
+	int			 offset	 = block.begin;
+	for ( const step_t &step : steps ) {
+		icarusInstruction_t instruction;
+		if ( offset >= block.end || !script.ReadInstruction( offset, instruction ) || instruction.flags != 0 ||
+			 instruction.opcode != step.opcode || instruction.nextOffset > block.end ) {
+			return false;
+		}
+		if ( step.field != NULL ) {
+			icarusMember_t field;
+			if ( instruction.memberCount != 2 || !script.ReadMember( instruction, 0, field ) || field.Text( ) == NULL ||
+				 !AsciiEqual( field.Text( ), step.field ) ) {
+				return false;
+			}
+		}
+		offset = instruction.nextOffset;
+	}
+	return offset == block.end;
+}
+
 static bool FormatFloatVariable( const icarusView_t &script, const icarusInstruction_t &instruction,
 								 char ( &line )[ 384 ], bool							taskBody );
 
@@ -416,6 +463,38 @@ static bool IsArmMoverDispatchTask( const icarusView_t &script, const scriptBloc
 		if ( !rotate && ( !script.ReadMember( motion, 1, destination ) || destination.Text( ) == NULL ||
 						  !AsciiEqual( destination.Text( ), "pod2_grab" ) ) ) {
 			return false;
+		}
+		offset = child->after;
+	}
+	return offset == task.end;
+}
+
+static bool IsBedMoverDispatchTask( const icarusView_t &script, const scriptBlock_t &task, const scriptBlock_t *blocks,
+									int count ) {
+	const bool rotate = AsciiEqual( task.name, "rotate_beds" );
+	const bool floors = AsciiEqual( task.name, "raise_floors" );
+	if ( !rotate && !floors && !AsciiEqual( task.name, "raise_beds" ) ) {
+		return false;
+	}
+	int offset = task.begin;
+	for ( int bed = 1; bed <= 4; ++bed ) {
+		char receiver[ 16 ];
+		idStr::snPrintf( receiver, sizeof( receiver ), floors ? "bed%d" : "bed%d_model", bed );
+		const scriptBlock_t *child = DoorContinuationChild( blocks, count, offset, receiver );
+		icarusInstruction_t	 motion;
+		if ( child == NULL || child->parentBegin != task.begin || child->insertLoopClear || child->insertPresentation ||
+			 !script.ReadInstruction( child->begin, motion ) || motion.flags != 0 || motion.nextOffset != child->end ||
+			 motion.opcode != ( rotate ? ID_ROTATE : ID_MOVE ) ) {
+			return false;
+		}
+		if ( !rotate ) {
+			char tag[ 16 ];
+			idStr::snPrintf( tag, sizeof( tag ), "bed%d_ref", bed );
+			icarusMember_t destination;
+			if ( !script.ReadMember( motion, 1, destination ) || destination.Text( ) == NULL ||
+				 !AsciiEqual( destination.Text( ), tag ) ) {
+				return false;
+			}
 		}
 		offset = child->after;
 	}
@@ -580,7 +659,8 @@ static bool CollectScriptBlocks( const icarusView_t &script, scriptBlock_t ( &bl
 				for ( int index = lastClosed + 1; index < count; ++index ) {
 					const scriptBlock_t &child = blocks[ index ];
 					if ( child.opcode == ID_AFFECT && child.parentBegin == block.begin &&
-						 !IsArmMoverDispatchTask( script, block, blocks, count ) ) {
+						 !IsArmMoverDispatchTask( script, block, blocks, count ) &&
+						 !IsBedMoverDispatchTask( script, block, blocks, count ) ) {
 						result.offset = child.offset;
 						result.opcode = child.opcode;
 						return false;
@@ -610,7 +690,12 @@ static bool CollectScriptBlocks( const icarusView_t &script, scriptBlock_t ( &bl
 				block.insertLoopClear		= false;
 				const bool armContinuation	= depth == 0 && IsInsertedArmContinuation( script, block );
 				const bool walkwaySafety	= depth == 0 && IsInsertedWalkwayPlayerSafety( script, block );
-				if ( janRestore || doorContinuation || armContinuation || walkwaySafety ||
+				const bool alarmJan =
+					AsciiEqual( block.name, "jan" ) && ( depth == 0 ? IsInsertedCombatTalkFlag( script, block )
+																	: owner != NULL && !owner->insertLoopClear &&
+																		  AsciiEqual( owner->name, "imp_booth1" ) &&
+																		  IsInsertedAlarmNavigation( script, block ) );
+				if ( janRestore || doorContinuation || armContinuation || walkwaySafety || alarmJan ||
 					 IsInsertedPresentation( script, block, blocks, count ) ) {
 					block.insertPresentation = true;
 				} else {
@@ -2897,7 +2982,8 @@ bool WriteIcarusActorPatrolScript( const icarusView_t &script, const char *stem,
 	return WriteIcarusLinkedScript( script, stem, file, result, NULL, NULL, NULL, true );
 }
 
-bool WriteIcarusTimedUseCycle( const icarusView_t &script, int runner, idFile *file, icarusTranslation_t &result ) {
+bool WriteIcarusTimedUseCycle( const icarusView_t &script, int runner, idFile *file, icarusTranslation_t &result,
+							   const idList<const char *> *absentTargets ) {
 	result = icarusTranslation_t( );
 	icarusInstruction_t instruction;
 	int					iterations;
@@ -2917,7 +3003,8 @@ bool WriteIcarusTimedUseCycle( const icarusView_t &script, int runner, idFile *f
 		return false;
 	}
 	bool waited = false;
-	bool used	= false;
+	bool used		   = false;
+	bool usedSinceWait = false;
 	for ( int offset = instruction.nextOffset; script.ReadInstruction( offset, instruction );
 		  offset	 = instruction.nextOffset ) {
 		result.offset = offset;
@@ -2933,7 +3020,7 @@ bool WriteIcarusTimedUseCycle( const icarusView_t &script, int runner, idFile *f
 		}
 		double		   seconds;
 		icarusMember_t target;
-		if ( instruction.opcode == ID_WAIT && ( !waited || used ) && instruction.memberCount == 1 &&
+		if ( instruction.opcode == ID_WAIT && ( !waited || usedSinceWait ) && instruction.memberCount == 1 &&
 			 WaitSeconds( script, instruction, 0, seconds ) && seconds > 0 ) {
 			idStr::snPrintf( line, sizeof( line ),
 							 "\t\tsys.wait( %.9f );\n"
@@ -2945,13 +3032,23 @@ bool WriteIcarusTimedUseCycle( const icarusView_t &script, int runner, idFile *f
 				}
 			}
 			waited = true;
-			used   = false;
-		} else if ( instruction.opcode == ID_USE && waited && instruction.memberCount == 1 &&
+			usedSinceWait = false;
+		} else if ( instruction.opcode == ID_USE && instruction.memberCount == 1 &&
 					script.ReadMember( instruction, 0, target ) && ScriptText( target.Text( ) ) &&
 					target.Text( )[ 0 ] != '\0' ) {
-			idStr::snPrintf( line, sizeof( line ), "\t\towner.jkxUse( \"%s\", \"runner_%d:%d\" );\n", target.Text( ),
-							 runner, offset );
+			bool absent = false;
+			for ( int i = 0; absentTargets != NULL && i < absentTargets->Num( ); ++i ) {
+				absent |= AsciiEqual( target.Text( ), ( *absentTargets )[ i ] );
+			}
+			if ( absent ) {
+				idStr::snPrintf( line, sizeof( line ), "\t\t// Source target \"%s\" has no receiver.\n",
+								 target.Text( ) );
+			} else {
+				idStr::snPrintf( line, sizeof( line ), "\t\towner.jkxUse( \"%s\", \"runner_%d:%d\" );\n",
+								 target.Text( ), runner, offset );
+			}
 			used = true;
+			usedSinceWait = true;
 		} else {
 			return false;
 		}

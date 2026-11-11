@@ -2439,7 +2439,20 @@ static void TestCombatPointMap( ) {
 }
 
 static void TestPlacedModelMap( ) {
-	fixture_t			  fixture;
+	fixture_t	   fixture;
+	unsigned char *planes = fixture.Allocate( LUMP_PLANES, 6 * 16 );
+	unsigned char *sides  = fixture.Allocate( LUMP_BRUSH_SIDES, 6 * 12 );
+	for ( int i = 0; i < 6; ++i ) {
+		PutFloat( planes + i * 16 + ( i / 2 ) * 4, ( i & 1 ) != 0 ? -1.0f : 1.0f );
+		PutFloat( planes + i * 16 + 12, 16.0f );
+		PutInt( sides + i * 12, i );
+		PutInt( sides + i * 12 + 8, -1 );
+	}
+	unsigned char *brush = fixture.Allocate( LUMP_BRUSHES, 12 );
+	PutInt( brush + 4, 6 );
+	unsigned char *models = fixture.Allocate( LUMP_MODELS, 2 * 40 );
+	PutInt( models + 28, 1 );
+	PutInt( models + 40 + 36, 1 );
 	idList<unsigned char> bytes = fixture.Build( );
 	bspView_t			  bsp;
 	Check( bsp.Open( bytes.Ptr( ), bytes.Num( ) ), "placed model fixture source rejected" );
@@ -2481,6 +2494,32 @@ static void TestPlacedModelMap( ) {
 	testFile_t missing;
 	Check( !WriteCollisionMap( bsp, 0, missing, settings, report ) && report.error == MAP_BAD_INPUT,
 		   "placed model emitted a dangling native asset reference" );
+
+	mapScriptRunner_t examiner = { };
+	examiner.sourceEntity	   = 44;
+	examiner.scriptedMover	   = true;
+	examiner.usableModel	   = 1;
+	memcpy( examiner.placedSource, "models/test/examiner.md3", sizeof( "models/test/examiner.md3" ) );
+	memcpy( examiner.placedModel, "models/q3convert/examiner.lwo", sizeof( "models/q3convert/examiner.lwo" ) );
+	memcpy( examiner.scriptTargetName, "bed1_model", sizeof( "bed1_model" ) );
+	settings.campaignModelStem = "fixture";
+	settings.scriptRunners	   = &examiner;
+	settings.scriptRunnerCount = 1;
+	testFile_t moverOutput;
+	Check( WriteCollisionMap( bsp, 0, moverOutput, settings, report ), "placed brush mover export failed" );
+	moverOutput.bytes.Append( 0 );
+	const char *mover = reinterpret_cast<const char *>( moverOutput.bytes.Ptr( ) );
+	Check( strstr( mover,
+				   "\"classname\" \"func_mover\"\n\"name\" \"q3_mover_44\"\n"
+				   "\"clipmodel\" \"q3_usable_clip_44\"\n\"model\" \"models/q3convert/examiner.lwo\"" ) != NULL &&
+			   strstr( mover, "\"jkx_source_script_targetname\" \"bed1_model\"" ) != NULL &&
+			   strstr( mover, "\"name\" \"q3_usable_clip_44\"\n\"model\" \"q3_usable_clip_44\"" ) != NULL &&
+			   strstr( mover, "q3_placed_model_44" ) == NULL && strstr( mover, "_b1.lwo" ) == NULL,
+		   "placed brush mover lost its native movement, visual model, or source brush collision" );
+	examiner.placedModel[ 0 ] = '\0';
+	testFile_t missingMover;
+	Check( !WriteCollisionMap( bsp, 0, missingMover, settings, report ) && report.error == MAP_BAD_INPUT,
+		   "placed brush mover emitted a missing visual model" );
 }
 
 static void TestRackMap( ) {
@@ -5262,6 +5301,42 @@ static void TestIcarusTimedUseCycle( ) {
 		   "ICARUS accepted a zero-duration cycle phase" );
 }
 
+static void TestIcarusUseBeforeWaitCycle( ) {
+	using namespace ravenIcarus;
+	unsigned char bytes[ 256 ] = { 73, 66, 73, 0, 195, 245, 200, 63 };
+	int			  offset	   = AddIcarusLoopFixtureBlock( bytes, 8, ID_LOOP, 1 );
+	offset					   = AddIcarusLoopFixtureNumber( bytes, offset, -1.0f );
+	offset					   = AddIcarusRunFixtureText( bytes, offset, ID_USE, "mousebolt" );
+	offset					   = AddIcarusRunFixtureText( bytes, offset, ID_USE, "mousebolton" );
+	offset					   = AddIcarusLoopFixtureBlock( bytes, offset, ID_WAIT, 1 );
+	offset					   = AddIcarusLoopFixtureNumber( bytes, offset, 3500.0f );
+	offset					   = AddIcarusRunFixtureText( bytes, offset, ID_USE, "mousebolt" );
+	offset					   = AddIcarusRunFixtureText( bytes, offset, ID_USE, "mouseboltoff" );
+	offset					   = AddIcarusLoopFixtureBlock( bytes, offset, ID_WAIT, 1 );
+	offset					   = AddIcarusLoopFixtureNumber( bytes, offset, 2000.0f );
+	offset					   = AddIcarusLoopFixtureBlock( bytes, offset, ID_BLOCK_END, 0 );
+	idList<const char *> absentTargets;
+	absentTargets.Append( "mousebolton" );
+	absentTargets.Append( "mouseboltoff" );
+	icarusView_t		view;
+	icarusTranslation_t result;
+	testFile_t			output;
+	Check( view.Open( bytes, offset ) && WriteIcarusTimedUseCycle( view, 89, &output, result, &absentTargets ) &&
+			   result.instructions == 6,
+		   "ICARUS USE-before-WAIT cycle did not translate" );
+	output.bytes.Append( 0 );
+	const char *script	= reinterpret_cast<const char *>( output.bytes.Ptr( ) );
+	const char *on		= strstr( script, "owner.jkxUse( \"mousebolt\"" );
+	const char *waitOn	= on != NULL ? strstr( on, "sys.wait( 3.500000000 );" ) : NULL;
+	const char *off		= waitOn != NULL ? strstr( waitOn, "owner.jkxUse( \"mousebolt\"" ) : NULL;
+	const char *waitOff = off != NULL ? strstr( off, "sys.wait( 2.000000000 );" ) : NULL;
+	Check( waitOff != NULL && strstr( on, "Source target \"mousebolton\" has no receiver" ) != NULL &&
+			   strstr( off, "Source target \"mouseboltoff\" has no receiver" ) != NULL &&
+			   strstr( script, "owner.jkxUse( \"mousebolton\"" ) == NULL &&
+			   strstr( script, "owner.jkxUse( \"mouseboltoff\"" ) == NULL,
+		   "ICARUS USE-before-WAIT cycle changed phase order or bound absent targets" );
+}
+
 static void TestIcarusUpperHold( ) {
 	unsigned char bytes[ 192 ] = { 73, 66, 73, 0, 195, 245, 200, 63 };
 	int			  offset	   = AddIcarusRunFixtureText( bytes, 8, 26, "SET_ANIM_UPPER" );
@@ -5364,6 +5439,55 @@ static void TestIcarusElevatorMoves( ) {
 	Check( view.Open( bytes, offset ) && !WriteIcarusScript( view, "elevator", &rejected, result ) &&
 			   result.offset == firstMove && result.opcode == 21,
 		   "unsupported elevator rotation did not report its source instruction" );
+}
+
+static void TestIcarusBedDispatch( ) {
+	using namespace ravenIcarus;
+	unsigned char bytes[ 1024 ] = { 73, 66, 73, 0, 195, 245, 200, 63 };
+	int			  offset		= AddIcarusRunFixtureText( bytes, 8, ID_TASK, "raise_beds" );
+	int			  firstTagText	= -1;
+	for ( int i = 1; i <= 4; ++i ) {
+		char receiver[ 16 ];
+		char tag[ 16 ];
+		idStr::snPrintf( receiver, sizeof( receiver ), "bed%d_model", i );
+		idStr::snPrintf( tag, sizeof( tag ), "bed%d_ref", i );
+		offset = AddIcarusLoopFixtureBlock( bytes, offset, ID_AFFECT, 2 );
+		offset = AddCameraFixtureText( bytes, offset, receiver );
+		offset = AddIcarusLoopFixtureNumber( bytes, offset, float( TYPE_FLUSH ) );
+		offset = AddIcarusLoopFixtureBlock( bytes, offset, ID_MOVE, 4 );
+		PutInt( bytes + offset, ID_TAG );
+		PutInt( bytes + offset + 4, 4 );
+		PutFloat( bytes + offset + 8, float( ID_TAG ) );
+		offset += 12;
+		if ( i == 1 ) {
+			firstTagText = offset + 8;
+		}
+		offset = AddCameraFixtureText( bytes, offset, tag );
+		offset = AddIcarusLoopFixtureNumber( bytes, offset, float( TYPE_ORIGIN ) );
+		offset = AddIcarusLoopFixtureNumber( bytes, offset, 2000.0f );
+		offset = AddIcarusLoopFixtureBlock( bytes, offset, ID_BLOCK_END, 0 );
+	}
+	offset = AddIcarusLoopFixtureBlock( bytes, offset, ID_BLOCK_END, 0 );
+	offset = AddIcarusRunFixtureText( bytes, offset, ID_DO, "raise_beds" );
+	offset = AddIcarusRunFixtureText( bytes, offset, ID_WAIT, "raise_beds" );
+
+	icarusView_t		view;
+	icarusTranslation_t result;
+	testFile_t			output;
+	Check( view.Open( bytes, offset ) && WriteIcarusScript( view, "examiner", &output, result ),
+		   "Base examiner task did not translate" );
+	output.bytes.Append( 0 );
+	const char *text  = reinterpret_cast<const char *>( output.bytes.Ptr( ) );
+	const char *first = strstr( text, "jkxAffect( \"bed1_model\"" );
+	const char *last  = strstr( text, "jkxAffect( \"bed4_model\"" );
+	Check( first != NULL && last != NULL && first < last &&
+			   strstr( text, "jkxMoveToTag( \"bed1_ref\", 2.000 )" ) != NULL &&
+			   strstr( text, "jkxMoveToTag( \"bed4_ref\", 2.000 )" ) != NULL,
+		   "Base examiner dispatch lost the authored receivers, tags, or durations" );
+	bytes[ firstTagText + 3 ] = '4';
+	Check( view.Open( bytes, offset ) && !WriteIcarusScript( view, "examiner", NULL, result ) &&
+			   result.opcode == ID_AFFECT,
+		   "Base examiner task admitted a cross-wired ref tag" );
 }
 
 static void TestIcarusPresentationInsert( ) {
@@ -7393,11 +7517,13 @@ int main( int argc, char **argv ) {
 	TestIcarusUpperHold( );
 	TestIcarusRunClosure( );
 	TestIcarusElevatorMoves( );
+	TestIcarusBedDispatch( );
 	TestIcarusLiteralLoop( );
 	TestIcarusNestedDoorInsert( );
 	TestIcarusActorPatrol( );
 	TestIcarusThreePointPatrol( );
 	TestIcarusTimedUseCycle( );
+	TestIcarusUseBeforeWaitCycle( );
 	TestIcarusEnemy( );
 	TestIcarusMoveTagParameter( );
 	TestIcarusMouseEvents( );
