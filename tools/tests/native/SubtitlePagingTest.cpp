@@ -1,9 +1,40 @@
 // Copyright (C) 2026 openQ4 contributors.
-#include "src/game/gamesys/SubtitlePaging.h"
 #include <cassert>
 #include <cmath>
+#include <cstdint>
 #include <cstdio>
+#include <cstdlib>
+#include <cstring>
+#include <initializer_list>
 #include <limits>
+
+#define ID_INLINE inline
+#define BIT( bit ) ( 1u << ( bit ) )
+#define id_attribute( attributes )
+using byte	= unsigned char;
+using dword = std::uint32_t;
+class idCmdArgs;
+class idVec2;
+class idVec3;
+class idVec4;
+#include "src/idlib/math/Math.h"
+
+class idLib {
+public:
+	[[noreturn]] static void Error( const char *, ... ) {
+		std::abort( );
+	}
+
+	static int SizeToInt( size_t value, const char * ) {
+		assert( value <= static_cast<size_t>( std::numeric_limits<int>::max( ) ) );
+		return static_cast<int>( value );
+	}
+};
+
+#include "src/idlib/containers/List.h"
+#include "src/idlib/Str.h"
+#include "SubtitlePagingStringsUnderTest.inc"
+#include "src/game/gamesys/SubtitlePaging.h"
 using namespace OpenQ4Subtitles;
 static int Glyph(const char* p, int n, float& width) {
 	width = 1;
@@ -43,27 +74,51 @@ int main() {
 	assert(CanvasBottom(9.0f/16, true, std::numeric_limits<float>::quiet_NaN(), 2) == CanvasBottom(9.0f/16, true));
 	assert(CanvasBottom(9.0f/16, true, -5, 2) == CanvasBottom(9.0f/16, true));
 	assert(CanvasBottom(std::numeric_limits<float>::quiet_NaN(), true, 17 * 1.4f, 2) == 640);
-	auto pages = Paginate("one two three four five six", 7, 2, Glyph);
-	assert(pages.size() == 3 && pages[0].lines[0] == "one two" && pages[0].lines[1] == "three");
-	assert(pages[1].lines[0] == "four" && pages[1].lines[1] == "five");
-	assert(PageAt(pages, -5, 1000) == 0 && PageAt(pages, 1000, 1000) == 2);
+	idList<Page> pages;
+	Paginate( "one two three four five six", 7, 2, Glyph, pages );
+	assert( pages.Num( ) == 3 && pages[ 0 ].lines[ 0 ] == "one two" && pages[ 0 ].lines[ 1 ] == "three" );
+	assert( pages[ 1 ].lines[ 0 ] == "four" && pages[ 1 ].lines[ 1 ] == "five" );
+	assert( PageAt( pages, -5, 1000 ) == 0 && PageAt( pages, 1000, 1000 ) == 2 );
 	int last = 0;
-	for (int time = 0; time < 1000; ++time) { int at = PageAt(pages,time,1000); assert(at >= last); last=at; }
-	assert(Paginate(" \n\t\r ", 8, 2, Glyph).empty());
-	assert(Paginate("text", 0, 1, Glyph).empty());
-	assert(Paginate("text", std::numeric_limits<float>::quiet_NaN(), 1, Glyph).empty());
-	assert(PageAt({}, 5, 100) == -1 && PageAt(pages, 5, 0) == -1);
-	pages = Paginate("abc\ndef\r\nghi", 20, 2, Glyph);
-	assert(pages.size() == 2 && pages[0].lines[1] == "def" && pages[1].lines[0] == "ghi");
-	pages = Paginate("abcdefghijk", 3, 1, Glyph);
-	assert(pages.size() == 4 && pages[0].lines[0] == "abc" && pages[3].lines[0] == "jk");
-	pages = Paginate("\xc3\xa9\xc3\xa9\xc3\xa9\xc3\xa9\xc3\xa9", 2, 1, Glyph);
-	assert(pages.size() == 3 && pages[0].lines[0].size() == 4 && pages[2].lines[0].size() == 2);
-	pages = Paginate("abc", .1f, 2, Glyph); // Even an oversized glyph makes progress.
-	assert(pages.size() == 2 && pages[0].lines[0] == "a" && pages[0].lines[1] == "b");
-	pages = Paginate(std::string(10000, 'x').c_str(), 80, 2, Glyph);
-	assert(pages.back().end == 4096 && pages.size() < 256);
-	pages = Paginate("abcdef", 2, 1, [](const char*,int,float& w) { w=1;return 0; });
-	assert(pages.size() == 3); // Malformed input cannot stall pagination.
-	std::puts("Subtitle pagination: wrapping, timing, overlap rows, UTF-8, bounds and cinematic placement passed");
+	for ( int time = 0; time < 1000; ++time ) {
+		const int at = PageAt( pages, time, 1000 );
+		assert( at >= last );
+		last = at;
+	}
+	assert( PageAt( pages, 5, 0 ) == -1 );
+	Paginate( " \n\t\r ", 8, 2, Glyph, pages );
+	assert( pages.Num( ) == 0 && PageAt( pages, 5, 100 ) == -1 );
+	Paginate( "text", 0, 1, Glyph, pages );
+	assert( pages.Num( ) == 0 );
+	Paginate( "text", std::numeric_limits<float>::quiet_NaN( ), 1, Glyph, pages );
+	assert( pages.Num( ) == 0 );
+	Paginate( "text", std::numeric_limits<float>::infinity( ), 1, Glyph, pages );
+	assert( pages.Num( ) == 0 );
+	Paginate( "abc\ndef\r\nghi", 20, 2, Glyph, pages );
+	assert( pages.Num( ) == 2 && pages[ 0 ].lines[ 1 ] == "def" && pages[ 1 ].lines[ 0 ] == "ghi" );
+	Paginate( "abcdefghijk", 3, 1, Glyph, pages );
+	assert( pages.Num( ) == 4 && pages[ 0 ].lines[ 0 ] == "abc" && pages[ 3 ].lines[ 0 ] == "jk" );
+	Paginate( "\xc3\xa9\xc3\xa9\xc3\xa9\xc3\xa9\xc3\xa9", 2, 1, Glyph, pages );
+	assert( pages.Num( ) == 3 && pages[ 0 ].lines[ 0 ].Length( ) == 4 && pages[ 2 ].lines[ 0 ].Length( ) == 2 );
+	// Even an oversized glyph makes progress.
+	Paginate( "abc", 0.1f, 2, Glyph, pages );
+	assert( pages.Num( ) == 2 && pages[ 0 ].lines[ 0 ] == "a" && pages[ 0 ].lines[ 1 ] == "b" );
+
+	// The input need not be terminated within the hard byte limit.
+	char oversized[ 4096 ];
+	memset( oversized, 'x', sizeof( oversized ) );
+	Paginate( oversized, 80, 2, Glyph, pages );
+	assert( pages.Num( ) > 0 && pages.Num( ) < 256 && pages[ pages.Num( ) - 1 ].end == 4096 );
+	assert( PageAt( pages, std::numeric_limits<int>::max( ), std::numeric_limits<int>::max( ) ) == pages.Num( ) - 1 );
+	Paginate( oversized, 1, 1, Glyph, pages );
+	assert( pages.Num( ) == 256 && pages[ 255 ].end == 256 );
+	Paginate(
+		"abcdef", 2, 1,
+		[]( const char *, int, float &advance ) {
+			advance = 1.0f;
+			return 0;
+		},
+		pages );
+	assert( pages.Num( ) == 3 ); // Malformed input cannot stall pagination.
+	std::puts( "Subtitle pagination: wrapping, timing, overlap rows, UTF-8, bounds and cinematic placement passed" );
 }
