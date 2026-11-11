@@ -4132,6 +4132,16 @@ and a packed source-grid writer remain open.
   A matched Kejim Post export tagged 229 point lights and 17 spotlights while
   preserving world geometry, light parameters and projected depth falloff.
   The subgroup's visual and performance effects still need runtime comparison.
+  The Kejim Post booth comparison remains open. The preport scene at
+  `2eb601cf8` grouped red lights 379, 699 and 700, and kept 701 live. The old
+  grouping tool centered its trimmed point-light radii on the authored
+  emitter, so 701's tested X range started at 116. The renderer's trimmed
+  box started at −20. The rebuilt converter tests the trimmed volume center
+  and finds a 0.38% overlap with neutral light 1024, expressed as a share of
+  the parent volume. With sublights disabled, all four red lights are now
+  filtered. The exports preserve the four source RGB values. The comparison
+  used the staged maps and the two implementations. Grouping policy remains
+  an open lighting issue.
   Native scene export emits authored world areaportal brushes for dmap.
   Opt-in side fitting uses the matching native PROC to constrain both
   spotlight and surface projector apertures. The Release fixture verifies

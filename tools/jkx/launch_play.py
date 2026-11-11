@@ -281,7 +281,7 @@ def launch_plan(args: argparse.Namespace) -> dict:
         for suffix in ("map", "proc", "cm"):
             require_file(runtime / game / f"maps/{map_name}.{suffix}", runtime)
 
-    fullscreen = not (args.windowed or args.mode == "lighting-lab")
+    fullscreen = not (args.windowed or args.borderless or args.mode == "lighting-lab")
     settings = {
         "fs_basepath": base_path, "fs_homepath": profile, "fs_savepath": profile,
         "fs_devpath": profile, "fs_cachepath": cache, "fs_game": game, "fs_copyfiles": 0,
@@ -294,6 +294,8 @@ def launch_plan(args: argparse.Namespace) -> dict:
         "com_showFPS": 1, "com_showLightCount": 1, "s_volume": f"{args.volume / 100:.2f}",
         "com_skipJKXVideos": 0, "g_autoSkipCinematics": 0, "logFile": 2, "logFileName": "logs/interactive.log",
     }
+    if args.borderless:
+        settings["r_borderless"] = 1
     command = [str(client)]
     for key, value in settings.items():
         command.extend(("+set", key, str(value)))
@@ -345,7 +347,9 @@ def main() -> None:
     parser.add_argument("--overwrite-wrappers", action="store_true", help="allow explicit replacement in the selected directory")
     parser.add_argument("--profile", type=Path, help="isolated writable profile inside .tmp/jkx")
     parser.add_argument("--quicksave", nargs="?", const="latest", metavar="NAME", help="load a quicksave from this profile")
-    parser.add_argument("--windowed", action="store_true")
+    display = parser.add_mutually_exclusive_group()
+    display.add_argument("--windowed", action="store_true")
+    display.add_argument("--borderless", action="store_true", help="use a borderless desktop-sized window")
     parser.add_argument("--volume", type=int, default=25, choices=range(101), metavar="0â€“100")
     args = parser.parse_args()
     if args.overwrite_wrappers and args.generate_wrappers is None:
