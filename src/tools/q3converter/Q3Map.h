@@ -43,6 +43,8 @@ struct mapScriptRunner_t {
 	float wait;
 	bool  inactive;
 	bool  runOnActivator;
+	int usableModel;
+	bool scriptedMover;
 };
 
 struct mapSettings_t {
@@ -116,6 +118,10 @@ struct mapReport_t {
 // Writes a world collision map and optional zero-origin static render model.
 // Activates supplied player-start markers, not source campaign logic or portals.
 // The caller owns transactions and must discard partial output on failure.
+bool WriteRetainedMapLights( const bspView_t &bsp, idFile &file, const mapSettings_t &settings, mapReport_t &report );
+bool WriteSurfaceMapLights( idFile &file, const mapSettings_t &settings, mapReport_t &report );
+bool WriteSurfaceLightMaterials( idFile &file, const mapSettings_t &settings, mapReport_t &report );
+
 bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, const mapSettings_t &settings,
 						mapReport_t &report );
 bool WriteCollisionMaterials( idFile &file, const mapSettings_t &settings, mapReport_t &report );

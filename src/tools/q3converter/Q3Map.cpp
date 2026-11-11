@@ -577,6 +577,151 @@ static bool PrepareRetainedProjector( const bspView_t &bsp, const bspModel_t &mo
 	return true;
 }
 
+static bool WriteRetainedLights( const bspView_t &bsp, const bspModel_t &model, mapWriter_t &out,
+								 const mapSettings_t &settings, mapReport_t &report ) {
+	idList<pointLightBounds_t> groupedBounds;
+	idList<lightProjector_t>   groupedProjectors;
+	if ( settings.groupPoints ) {
+		const int count = settings.retainedLights->Count( );
+		if ( count > 4096 ||
+			 uint64_t( count + 16 ) * ( sizeof( pointLightBounds_t ) + sizeof( lightProjector_t ) ) >
+				 settings.geometry.limits.memoryLimit ||
+			 !SafePath( settings.surfaceLightPrefix ) ) {
+			report.error = MAP_GEOMETRY_ERROR;
+			return false;
+		}
+		groupedBounds.SetNum( count );
+		groupedProjectors.SetNum( count );
+		for ( int i = 0; i < count; ++i ) {
+			const retainedLight_t &light = *settings.retainedLights->Light( i );
+			if ( !PreparePointBounds( bsp, model, light, settings, report, groupedBounds[ i ] ) ||
+				 !PrepareRetainedProjector( bsp, model, light, settings, report, groupedProjectors[ i ] ) ) {
+				return false;
+			}
+		}
+		uint64_t work = settings.geometry.limits.maximumReferences - report.references;
+		if ( !GroupAuthoredLights( *settings.retainedLights, groupedProjectors, groupedBounds, settings.geometry.limits,
+								   work ) ) {
+			report.error = MAP_GEOMETRY_ERROR;
+			return false;
+		}
+		report.references = settings.geometry.limits.maximumReferences - work;
+	}
+	for ( int i = 0; i < settings.retainedLights->Count( ); ++i ) {
+		if ( !Poll( settings, report ) ) {
+			return false;
+		}
+		const retainedLight_t &light = *settings.retainedLights->Light( i );
+		pointLightBounds_t	   bounds;
+		if ( settings.groupPoints ) {
+			bounds = groupedBounds[ i ];
+			report.groupedAuthoredLights += bounds.parentEntity >= 0 ? 1 : 0;
+		} else if ( !PreparePointBounds( bsp, model, light, settings, report, bounds ) ) {
+			return false;
+		}
+		lightProjector_t projector;
+		if ( settings.groupPoints ) {
+			projector = groupedProjectors[ i ];
+		} else if ( !PrepareRetainedProjector( bsp, model, light, settings, report, projector ) ) {
+			return false;
+		}
+		const bool bakeOnly =
+			settings.bakeOnlyPoints && light.targetEntity < 0 && !light.protectedSource && !light.zeroContribution;
+		if ( !WriteRetainedLight( out, light, bounds, light.targetEntity >= 0 ? &projector : NULL,
+								  settings.surfaceLightPrefix, bakeOnly ) ) {
+			return false;
+		}
+		++report.retainedLights;
+		report.bakeOnlyPointLights += bakeOnly ? 1 : 0;
+	}
+	return true;
+}
+
+bool WriteRetainedMapLights( const bspView_t &bsp, idFile &file, const mapSettings_t &settings, mapReport_t &report ) {
+	report = mapReport_t( );
+	bspModel_t model;
+	if ( settings.retainedLights == NULL || !settings.retainedLights->IsValid( ) ||
+		 ( settings.surfaceSource != NULL && settings.surfaceSource != &bsp ) || !bsp.ReadModel( 0, model ) ||
+		 ( settings.bakeOnlyPoints && !SafePath( settings.surfaceLightPrefix ) ) ) {
+		report.error = MAP_BAD_INPUT;
+		return false;
+	}
+	mapWriter_t out( file, settings, report );
+	return WriteRetainedLights( bsp, model, out, settings, report );
+}
+
+static void WriteSurfaceLightIdentity( mapWriter_t &out, const mapSurfaceLight_t &light ) {
+	out.Integer( light.sourceSurface );
+	if ( light.scopedToOwner ) {
+		out.Text( "_owner_" );
+		out.Integer( light.boundMoverEntity );
+	}
+}
+
+static bool WriteSurfaceLights( mapWriter_t &out, const mapSettings_t &settings, mapReport_t &report ) {
+	for ( int i = 0; i < settings.surfaceLightCount; ++i ) {
+		if ( !Poll( settings, report ) ) {
+			return false;
+		}
+		const mapSurfaceLight_t &light = settings.surfaceLights[ i ];
+		out.Text( "{\n\"classname\" \"light\"\n\"name\" \"q3_surface_light_" );
+		WriteSurfaceLightIdentity( out, light );
+		out.Text( "\"\n\"jkx_surface_light\" \"1\"\n" );
+		out.Text( "\"texture\" \"" );
+		out.Text( settings.surfaceLightPrefix );
+		out.Text( "/jkx_surface_light_" );
+		WriteSurfaceLightIdentity( out, light );
+		out.Text( "\"\n" );
+		if ( light.scopedToOwner && light.boundMoverEntity <= 0 ) {
+			report.error = MAP_BAD_INPUT;
+			return false;
+		}
+		if ( light.boundMoverEntity >= 0 ) {
+			bool found = false;
+			for ( int j = 0; j < settings.scriptRunnerCount; ++j ) {
+				if ( !Poll( settings, report ) ) {
+					return false;
+				}
+				const mapScriptRunner_t &runner = settings.scriptRunners[ j ];
+				if ( runner.sourceEntity == light.boundMoverEntity && runner.scriptedMover && runner.usableModel > 0 ) {
+					found = true;
+					break;
+				}
+			}
+			if ( !found ) {
+				report.error = MAP_BAD_INPUT;
+				return false;
+			}
+			out.Text( "\"bind\" \"q3_mover_" );
+			out.Integer( light.boundMoverEntity );
+			out.Text( "\"\n\"noPrelight\" \"1\"\n" );
+		}
+		out.VectorKey( "origin", light.origin );
+		out.VectorKey( "light_origin", light.projector.origin );
+		out.VectorKey( "_color", light.color );
+		out.VectorKey( "light_target", light.projector.target );
+		out.VectorKey( "light_right", light.projector.right );
+		out.VectorKey( "light_up", light.projector.up );
+		out.VectorKey( "light_start", light.projector.start );
+		out.VectorKey( "light_end", light.projector.end );
+		out.Text( "}\n" );
+	}
+	return report.error == MAP_OK;
+}
+
+bool WriteSurfaceMapLights( idFile &file, const mapSettings_t &settings, mapReport_t &report ) {
+	report = mapReport_t( );
+	if ( settings.surfaceLightCount < 0 || settings.scriptRunnerCount < 0 ||
+		 ( settings.surfaceLightCount > 0 &&
+		   ( settings.surfaceLights == NULL || !SafePath( settings.surfaceLightPrefix ) ) ) ||
+		 ( settings.scriptRunnerCount > 0 && settings.scriptRunners == NULL ) ) {
+		report.error = MAP_BAD_INPUT;
+		return false;
+	}
+	mapWriter_t out( file, settings, report );
+	return WriteSurfaceLights( out, settings, report );
+}
+
 bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, const mapSettings_t &settings,
 						mapReport_t &report ) {
 	report = mapReport_t( );
@@ -781,130 +926,26 @@ bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, cons
 		}
 		out.Text( "\"\n}\n" );
 	}
-	if ( settings.retainedLights != NULL ) {
-		idList<pointLightBounds_t> groupedBounds;
-		idList<lightProjector_t>   groupedProjectors;
-		if ( settings.groupPoints ) {
-			const int count = settings.retainedLights->Count( );
-			if ( count > 4096 ||
-				 uint64_t( count + 16 ) * ( sizeof( pointLightBounds_t ) + sizeof( lightProjector_t ) ) >
-					 settings.geometry.limits.memoryLimit ||
-				 !SafePath( settings.surfaceLightPrefix ) ) {
-				report.error = MAP_GEOMETRY_ERROR;
-				return false;
-			}
-			groupedBounds.SetNum( count );
-			groupedProjectors.SetNum( count );
-			for ( int i = 0; i < count; ++i ) {
-				const retainedLight_t &light = *settings.retainedLights->Light( i );
-				if ( !PreparePointBounds( bsp, model, light, settings, report, groupedBounds[ i ] ) ||
-					 !PrepareRetainedProjector( bsp, model, light, settings, report, groupedProjectors[ i ] ) ) {
-					return false;
-				}
-			}
-			uint64_t work = settings.geometry.limits.maximumReferences - report.references;
-			if ( !GroupAuthoredLights( *settings.retainedLights, groupedProjectors, groupedBounds,
-									   settings.geometry.limits, work ) ) {
-				report.error = MAP_GEOMETRY_ERROR;
-				return false;
-			}
-			report.references = settings.geometry.limits.maximumReferences - work;
-		}
-		for ( int i = 0; i < settings.retainedLights->Count( ); ++i ) {
-			if ( !Poll( settings, report ) ) {
-				return false;
-			}
-			const retainedLight_t &light = *settings.retainedLights->Light( i );
-			pointLightBounds_t	   bounds;
-			if ( settings.groupPoints ) {
-				bounds = groupedBounds[ i ];
-				report.groupedAuthoredLights += bounds.parentEntity >= 0 ? 1 : 0;
-			} else if ( !PreparePointBounds( bsp, model, light, settings, report, bounds ) ) {
-				return false;
-			}
-			lightProjector_t projector;
-			if ( settings.groupPoints ) {
-				projector = groupedProjectors[ i ];
-			} else if ( !PrepareRetainedProjector( bsp, model, light, settings, report, projector ) ) {
-				return false;
-			}
-			const bool bakeOnly =
-				settings.bakeOnlyPoints && light.targetEntity < 0 && !light.protectedSource && !light.zeroContribution;
-			if ( !WriteRetainedLight( out, light, bounds, light.targetEntity >= 0 ? &projector : NULL,
-									  settings.surfaceLightPrefix, bakeOnly ) ) {
-				return false;
-			}
-			++report.retainedLights;
-			report.bakeOnlyPointLights += bakeOnly ? 1 : 0;
-		}
-	}
-	for ( int i = 0; i < settings.surfaceLightCount; ++i ) {
-		if ( !Poll( settings, report ) ) {
-			return false;
-		}
-		const mapSurfaceLight_t &light = settings.surfaceLights[ i ];
-		out.Text( "{\n\"classname\" \"light\"\n\"name\" \"q3_surface_light_" );
-		out.Integer( light.sourceSurface );
-		out.Text( "\"\n\"jkx_surface_light\" \"1\"\n" );
-		out.Text( "\"texture\" \"" );
-		out.Text( settings.surfaceLightPrefix );
-		out.Text( "/jkx_surface_light_" );
-		out.Integer( light.sourceSurface );
-		out.Text( "\"\n" );
-		out.VectorKey( "origin", light.origin );
-		out.VectorKey( "light_origin", light.projector.origin );
-		out.VectorKey( "_color", light.color );
-		out.VectorKey( "light_target", light.projector.target );
-		out.VectorKey( "light_right", light.projector.right );
-		out.VectorKey( "light_up", light.projector.up );
-		out.VectorKey( "light_start", light.projector.start );
-		out.VectorKey( "light_end", light.projector.end );
-		out.Text( "}\n" );
-	}
-	for ( int i = 0; i < settings.scriptRunnerCount; ++i ) {
-		if ( !Poll( settings, report ) ) {
-			return false;
-		}
-		const mapScriptRunner_t &runner = settings.scriptRunners[ i ];
-		const bool				 relay	= runner.relayTarget[ 0 ] != '\0';
-		out.Text( relay ? "{\n\"classname\" \"jkx_relay\"\n\"name\" \"q3_relay_"
-						: "{\n\"classname\" \"jkx_script_runner\"\n\"name\" \"q3_runner_" );
-		out.Integer( runner.sourceEntity );
-		out.Text( "\"\n\"q3_source_entity\" \"" );
-		out.Integer( runner.sourceEntity );
-		if ( relay ) {
-			out.Text( "\"\n\"jkx_source_target\" \"" );
-			out.Text( runner.relayTarget );
-		} else {
-			out.Text( "\"\n\"jkx_function\" \"jkx_icarus_runner_" );
-			out.Integer( runner.sourceEntity );
-		}
-		out.Text( "\"\n\"jkx_source_targetname\" \"" );
-		out.Text( runner.targetName );
-		out.Text( "\"\n\"jkx_source_script_targetname\" \"" );
-		out.Text( runner.scriptTargetName );
-		out.Text( "\"\n\"count\" \"" );
-		out.Integer( runner.count );
-		out.Text( "\"\n\"delay\" \"" );
-		out.Scalar( runner.delay );
-		out.Text( "\"\n\"wait\" \"" );
-		out.Scalar( runner.wait );
-		out.Text( "\"\n" );
-		out.Text( runner.inactive ? "\"jkx_inactive\" \"1\"\n" : "" );
-		out.Text( runner.runOnActivator ? "\"jkx_run_on_activator\" \"1\"\n" : "" );
-		out.VectorKey( "origin", runner.origin );
-		out.Text( "}\n" );
+	if ( !WriteRetainedLights( bsp, model, out, settings, report ) ||
+		 !WriteSurfaceLights( out, settings, report ) ) {
+		return false;
 	}
 	for ( int i = 0; i < settings.sunCount; ++i ) {
 		if ( !Poll( settings, report ) ) {
 			return false;
 		}
 		const sunLight_t &sun = settings.suns[ i ];
-		out.Text( "{\n\"classname\" \"light\"\n\"name\" \"q3_sun_" );
-		out.Integer( i );
+		const bool		  skyFill = sun.sourceSkySurface >= 0;
+		if ( skyFill && !SafePath( settings.surfaceLightPrefix ) ) {
+			report.error = MAP_BAD_INPUT;
+			return false;
+		}
+		out.Text( "{\n\"classname\" \"light\"\n\"name\" \"" );
+		out.Text( skyFill ? "q3_sky_fill_" : "q3_sun_" );
+		out.Integer( skyFill ? sun.sourceSkySurface : i );
 		out.Text( "\"\n\"parallel\" \"1\"\n\"texture\" \"" );
-		out.Text( settings.materialPrefix );
-		out.Text( "/sun\"\n" );
+		out.Text( skyFill ? settings.surfaceLightPrefix : settings.materialPrefix );
+		out.Text( skyFill ? "/jkx_surface_light_sky\"\n" : "/sun\"\n" );
 		out.VectorKey( "origin", sun.origin );
 		out.VectorKey( "light_radius", sun.radius );
 		out.VectorKey( "light_center", sun.direction );
@@ -1038,6 +1079,43 @@ bool WriteEntityProvenance( idFile &file, const mapSettings_t &settings, mapRepo
 	return report.error == MAP_OK;
 }
 
+static bool WriteSurfaceMaterialDeclarations( mapWriter_t &out, const mapSettings_t &settings, mapReport_t &report ) {
+	if ( settings.surfaceLightCount > 0 &&
+		 ( settings.surfaceLights == NULL || !SafePath( settings.surfaceLightPrefix ) ) ) {
+		report.error = MAP_BAD_INPUT;
+		return false;
+	}
+	for ( int i = 0; i < settings.surfaceLightCount; ++i ) {
+		if ( !Poll( settings, report ) ) {
+			return false;
+		}
+		const mapSurfaceLight_t &light = settings.surfaceLights[ i ];
+		for ( int field = 0; field < 3; ++field ) {
+			out.Text( settings.surfaceLightPrefix );
+			out.Text( "/jkx_surface_light_" );
+			WriteSurfaceLightIdentity( out, light );
+			if ( field == 0 ) {
+				out.Text( "\n{\nzeroclamp\nlightFalloffImage " );
+			} else if ( field == 1 ) {
+				out.Text( "_z.tga\n{\nmap " );
+			} else {
+				out.Text( "_xy.tga\nzeroclamp\ncolored\n}\n}\n" );
+			}
+		}
+	}
+	return report.error == MAP_OK;
+}
+
+bool WriteSurfaceLightMaterials( idFile &file, const mapSettings_t &settings, mapReport_t &report ) {
+	report = mapReport_t( );
+	if ( settings.surfaceLightCount < 0 ) {
+		report.error = MAP_BAD_INPUT;
+		return false;
+	}
+	mapWriter_t out( file, settings, report );
+	return WriteSurfaceMaterialDeclarations( out, settings, report );
+}
+
 bool WriteCollisionMaterials( idFile &file, const mapSettings_t &settings, mapReport_t &report ) {
 	report = mapReport_t( );
 	if ( !ValidFogs( settings ) || !SafePath( settings.materialPrefix ) ||
@@ -1067,30 +1145,9 @@ bool WriteCollisionMaterials( idFile &file, const mapSettings_t &settings, mapRe
 		}
 	}
 	mapWriter_t out( file, settings, report );
-	if ( settings.surfaceLightCount > 0 &&
-		 ( settings.surfaceLights == NULL || !SafePath( settings.surfaceLightPrefix ) ) ) {
-		report.error = MAP_BAD_INPUT;
+	if ( !WriteSurfaceMaterialDeclarations( out, settings, report ) ) {
 		return false;
 	}
-	for ( int i = 0; i < settings.surfaceLightCount; ++i ) {
-		if ( !Poll( settings, report ) ) {
-			return false;
-		}
-		const int surface = settings.surfaceLights[ i ].sourceSurface;
-		for ( int field = 0; field < 3; ++field ) {
-			out.Text( settings.surfaceLightPrefix );
-			out.Text( "/jkx_surface_light_" );
-			out.Integer( surface );
-			if ( field == 0 ) {
-				out.Text( "\n{\nzeroclamp\nlightFalloffImage " );
-			} else if ( field == 1 ) {
-				out.Text( "_z.tga\n{\nmap " );
-			} else {
-				out.Text( "_xy.tga\nzeroclamp\ncolored\n}\n}\n" );
-			}
-		}
-	}
-
 	if ( settings.groupPoints || settings.bakeOnlyPoints ) {
 		if ( !SafePath( settings.surfaceLightPrefix ) ) {
 			report.error = MAP_BAD_INPUT;
@@ -1111,9 +1168,29 @@ bool WriteCollisionMaterials( idFile &file, const mapSettings_t &settings, mapRe
 		out.Text( "/spot/jkx_sublight_fit\n{\nlightFalloffImage _noFalloff\n"
 				  "{\nmap gfx/lights/squarelight1.tga\ncolored\nzeroClamp\n}\n}\n" );
 	}
-	if ( settings.sunCount > 0 ) {
+	bool explicitSun = false;
+	bool skyFill	 = false;
+	for ( int i = 0; i < settings.sunCount; ++i ) {
+		if ( !Poll( settings, report ) ) {
+			return false;
+		}
+		explicitSun |= settings.suns[ i ].sourceSkySurface < 0;
+		skyFill |= settings.suns[ i ].sourceSkySurface >= 0;
+	}
+	const char constantLight[] = "\n{\nlightFalloffImage _white\n{\nmap _white\ncolored\n}\n}\n";
+	if ( explicitSun ) {
 		out.Text( settings.materialPrefix );
-		out.Text( "/sun\n{\nlightFalloffImage _white\n{\nmap _white\ncolored\n}\n}\n" );
+		out.Text( "/sun" );
+		out.Text( constantLight );
+	}
+	if ( skyFill ) {
+		if ( !SafePath( settings.surfaceLightPrefix ) ) {
+			report.error = MAP_BAD_INPUT;
+			return false;
+		}
+		out.Text( settings.surfaceLightPrefix );
+		out.Text( "/jkx_surface_light_sky" );
+		out.Text( constantLight );
 	}
 	if ( settings.ambient != NULL && settings.ambient->present ) {
 		out.Text( settings.materialPrefix );
