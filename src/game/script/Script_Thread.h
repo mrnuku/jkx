@@ -104,6 +104,10 @@ private:
 	void						Event_Random( float range ) const;
 	void						Event_GetTime( void );
 	void						Event_KillThread( const char *name );
+	void Event_JKXRegisterCinematicSkip( const char *sourceScript );
+	void Event_JKXVideoPlay( const char *name );
+	void Event_JKXVideoFade( const char *direction, float enabled );
+	int jkxCinematicScope = 0;
 	void						Event_GetEntity( const char *name );
 	void						Event_Spawn( const char *classname );
 	void						Event_CopySpawnArgs( idEntity *ent );
@@ -130,6 +134,16 @@ private:
 	void						Event_OnSignal( int signal, idEntity *ent, const char *func );
 	void						Event_ClearSignalThread( int signal, idEntity *ent );
 	void						Event_SetCamera( idEntity *ent );
+	void Event_JKXCameraCut( const char *tag );
+	void Event_JKXCameraBegin( const char *tag, float angle );
+	void Event_JKXCameraZoom( float angle, float seconds );
+	void Event_JKXCameraShake( float amplitude, float milliseconds );
+	void Event_JKXCameraMove( const char *tag, float seconds );
+	void Event_JKXCameraPan( const char *tag, float seconds );
+	void Event_JKXCameraGroup( idEntity *owner, const char *group );
+	void Event_JKXCameraFollow( const char *group, float speed, float initialLerp );
+	void Event_JKXCameraFollowOffset( float offset );
+	void Event_JKXCameraTrack( const char *corner, float speed, float initialLerp );
 	void						Event_FirstPerson( void );
 	void						Event_Trace( const idVec3 &start, const idVec3 &end, const idVec3 &mins, const idVec3 &maxs, int contents_mask, idEntity *passEntity );
 	void						Event_TracePoint( const idVec3 &start, const idVec3 &end, int contents_mask, idEntity *passEntity );
@@ -265,6 +279,16 @@ public:
 	void						End( void );
 	static void					KillThread( const char *name );
 	static void					KillThread( int num );
+	static void CancelJKXCinematicScope( int scope );
+	static void CancelJKXAffectThread( const char *name, int scope );
+
+	int GetJKXCinematicScope( ) const {
+		return jkxCinematicScope;
+	}
+
+	void SetJKXCinematicScope( int scope ) {
+		jkxCinematicScope = scope;
+	}
 	bool						Execute( void );
 	void						ManualControl( void ) { manualControl = true; CancelEvents( &EV_Thread_Execute ); };
 	void						DoneProcessing( void ) { interpreter.doneProcessing = true; };

@@ -629,11 +629,14 @@ protected:
 	void Event_JKXUse( const char *target, const char *source );
 	void Event_JKXRemove( const char *target, const char *source );
 	void Event_JKXSetActorUnsupported( const char *field, float value );
+	void Event_JKXObjective( const char *id, int action );
+	void Event_JKXLoopSound( const char *sample );
 	void Event_JKXNavGoalUnsupported( const char *goalName );
 	void Event_JKXFloatVar( const char *name, int operation, float value );
 	void Event_JKXGetFloatVar( const char *name );
 	void Event_JKXTestFloatVar( const char *name, int comparison, float value );
 	void Event_JKXAffect( const char *target, const char *callback, const char *source );
+	void Event_JKXInsertLoopClear( const char *target, const char *source );
 	void					Event_NumTargets( void );
 	void					Event_GetTarget( float index );
 	void					Event_RandomTarget( const char *ignore );

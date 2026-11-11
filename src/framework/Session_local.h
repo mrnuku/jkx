@@ -29,6 +29,7 @@ If you have questions concerning this license or the applicable additional terms
 #ifndef __SESSIONLOCAL_H__
 #define __SESSIONLOCAL_H__
 #include "NativeInputPublications.h"
+#include "JKXMovieTransport.h"
 
 /*
 
@@ -804,6 +805,28 @@ public:
 #if ID_CONSOLE_LOCK
 	int					emptyDrawCount;				// watchdog to force the main menu to restart
 #endif
+
+	struct jkxMovie_t {
+		idStr			  name;
+		idStr			  audio;
+		const idMaterial *video	   = NULL;
+		const idMaterial *crawl	   = NULL;
+		int				  duration = 0;
+		bool			  fadeIn   = false;
+		bool			  fadeOut  = false;
+	};
+
+	jkxMovie_t	  jkxMovies[ jkx::MAX_MOVIE_REQUESTS ];
+	int			  jkxMovieCount		 = 0;
+	int			  jkxMovieIndex		 = 0;
+	unsigned int  jkxMovieStart		 = 0;
+	bool		  jkxMoviePausedGame = false;
+	idSoundWorld *jkxMovieSoundWorld = NULL;
+
+	void StartJKXMovies( const idCmdArgs &args );
+	void StartJKXMovie( );
+	void StopJKXMovie( const char *reason, bool advance );
+	void DrawJKXMovie( );
 
 	//=====================================
 	void				Clear();

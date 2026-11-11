@@ -44,13 +44,26 @@ public:
 	void					Spawn( );
 	virtual void			GetViewParms( renderView_t *view );
 	virtual void			Stop( void );
+	void PrepareJKXCut( const idCameraView *previous );
+	void SetJKXZoom( float angle, float seconds );
+	void StartJKXMove( const idVec3 &destination, int duration );
+	void StartJKXPan( const idMat3 &destination, int duration );
+	void ClearJKXPan( );
+	bool StartJKXFollow( const char *group, float speed, bool initialLerp );
+	void ClearJKXFollow( );
+	void SetJKXFollowOffset( float offset );
+	bool StartJKXTrack( const char *corner, float speed, bool initialLerp );
+	void ClearJKXTrack( );
 
 protected:
 	void					Event_Activate( idEntity *activator );
 	void					Event_SetAttachments();
 	void					SetAttachment( idEntity **e, const char *p );
-// RAVEN BEGIN
-// bdube: changed fov to interpolated value
+	void ApplyJKXFollow( renderView_t &view );
+	void ApplyJKXPan( idMat3 &axis ) const;
+	void ApplyJKXTrack( idVec3 &origin ) const;
+	// RAVEN BEGIN
+	// bdube: changed fov to interpolated value
 	idInterpolate<float>	fov;
 // RAVEN END
 	idEntity				*attachedTo;

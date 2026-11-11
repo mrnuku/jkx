@@ -108,7 +108,23 @@ jkx_direct_runner_def = custom_target(
   build_by_default: true,
 )
 
-alias_target('jkx-mod', jkx_runtime_module, jkx_direct_run, jkx_direct_manifest, jkx_direct_runner_def)
+jkx_objective_strings = files('strings/english_jkx.lang')
+install_data(jkx_objective_strings, install_dir: jkx_install_dir / 'strings')
+jkx_direct_strings = custom_target(
+  'jkx-stage-objective-strings',
+  input: jkx_objective_strings,
+  output: 'stage-jkx-objective-strings.stamp',
+  command: [
+    py, files('../../tools/build/stage_direct_run_game_module.py'),
+    '--source', '@INPUT@',
+    '--destination', meson.project_build_root() / 'jkx' / 'strings' / 'english_jkx.lang',
+    '--stamp', '@OUTPUT@',
+  ],
+  build_always_stale: true,
+  build_by_default: true,
+)
+
+alias_target('jkx-mod', jkx_direct_strings, jkx_runtime_module, jkx_direct_run, jkx_direct_manifest, jkx_direct_runner_def)
 
 if not meson.is_cross_build()
   test(
