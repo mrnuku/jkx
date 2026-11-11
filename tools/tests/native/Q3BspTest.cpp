@@ -2541,6 +2541,22 @@ static void TestPlacedModelMap( ) {
 	testFile_t missingMover;
 	Check( !WriteCollisionMap( bsp, 0, missingMover, settings, report ) && report.error == MAP_BAD_INPUT,
 		   "placed brush mover emitted a missing visual model" );
+
+	mapScriptRunner_t panel = { };
+	panel.sourceEntity		= 45;
+	panel.scriptedMover		= true;
+	panel.hologram			= true;
+	panel.usableModel		= 1;
+	settings.scriptRunners	= &panel;
+	testFile_t panelOutput;
+	Check( WriteCollisionMap( bsp, 0, panelOutput, settings, report ), "hologram panel export failed" );
+	panelOutput.bytes.Append( 0 );
+	const char *panelMap = reinterpret_cast<const char *>( panelOutput.bytes.Ptr( ) );
+	Check( strstr( panelMap, "\"name\" \"q3_mover_45\"\n\"model\" \"models/q3convert/fixture_b1.lwo\"\n"
+							 "\"solid\" \"0\"" ) != NULL &&
+			   strstr( panelMap, "\"nopush\" \"1\"\n\"cinematic\" \"1\"" ) != NULL &&
+			   strstr( panelMap, "q3_usable_clip_45" ) == NULL,
+		   "hologram panel must move during cinematics without a collision model" );
 }
 
 static void TestRackMap( ) {

@@ -39,6 +39,16 @@ in the booth capture resolve to image-only source materials. Explicit Raven
 glow stages retain their authored layer behavior where present, with exact
 selective bloom still open.
 
+The Release check captured moving opening RoQ frames and confirmed an active
+OpenAL movie voice. A separate 1920×1080 windowed check skipped the RoQ and
+confirmed the cockpit starfield and effective E binding. The first hologram
+capture still showed an empty cockpit display. The old usable mover kept
+updating during cinematics. The rebuilt hologram movers now explicitly do
+the same, so the scripted moves can bring the panels in from their parking
+positions. The local scene refresh changed only those six entity flags.
+Hologram playback after that change, Jan's gameplay poses, mine targeting,
+and the full entrance encounter still need in-game confirmation.
+
 The optional `raycast-grouped-grid` export builds both Kejim maps with
 surface-light volumes fitted against the compiled render areas, overlapping
 light subgroups, and fresh native light grids. F1 toggles sublights and F5
