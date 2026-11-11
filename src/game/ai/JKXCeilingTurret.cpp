@@ -35,6 +35,7 @@ private:
 	int					 protectedTeam	 = 1;
 	int					 nextSearch		 = 0;
 	int					 nextShot		 = 0;
+	int					 nextFireCheck	 = 0;
 	int					 lostTargetUntil = 0;
 	int					 shotInterval	 = 150;
 	int					 shots			 = 0;
@@ -89,6 +90,7 @@ void idJKXCeilingTurret::Spawn( ) {
 	GetPhysics( )->SetContents( CONTENTS_BODY );
 	enabled	   = !spawnArgs.GetBool( "jkx_turret_start_off" );
 	nextSearch = gameLocal.time + 500;
+	nextFireCheck = gameLocal.time + 500;
 	PublishState( );
 	if ( enabled ) {
 		BecomeActive( TH_THINK );
@@ -101,6 +103,7 @@ void idJKXCeilingTurret::Save( idSaveGame *savefile ) const {
 	savefile->WriteInt( protectedTeam );
 	savefile->WriteInt( nextSearch );
 	savefile->WriteInt( nextShot );
+	savefile->WriteInt( nextFireCheck );
 	savefile->WriteInt( lostTargetUntil );
 	savefile->WriteInt( shotInterval );
 	savefile->WriteInt( shots );
@@ -119,6 +122,7 @@ void idJKXCeilingTurret::Restore( idRestoreGame *savefile ) {
 	savefile->ReadInt( protectedTeam );
 	savefile->ReadInt( nextSearch );
 	savefile->ReadInt( nextShot );
+	savefile->ReadInt( nextFireCheck );
 	savefile->ReadInt( lostTargetUntil );
 	savefile->ReadInt( shotInterval );
 	savefile->ReadInt( shots );
@@ -172,6 +176,7 @@ void idJKXCeilingTurret::Event_Toggle( idEntity *activator ) {
 	lostTargetUntil = 0;
 	nextSearch		= gameLocal.time;
 	nextShot		= gameLocal.time;
+	nextFireCheck	= gameLocal.time;
 	PublishState( );
 	if ( enabled ) {
 		BecomeActive( TH_THINK );
@@ -238,6 +243,11 @@ void idJKXCeilingTurret::Think( ) {
 		idAnimatedEntity::Think( );
 		return;
 	}
+	// The historical SDK checked firing on a 100 ms control tick.
+	const bool fireOpportunity = gameLocal.time >= nextFireCheck;
+	if ( fireOpportunity ) {
+		nextFireCheck = gameLocal.time + 100;
+	}
 	idVec3 muzzle;
 	if ( !GetMuzzle( muzzle ) ) {
 		idAnimatedEntity::Think( );
@@ -276,10 +286,12 @@ void idJKXCeilingTurret::Think( ) {
 			GetAnimator( )->SetJointAxis( pitchJoint, JOINTMOD_LOCAL,
 										  idAngles( currentPitch * pitchSign, 0.0f, 0.0f ).ToMat3( ) );
 		}
-		if ( gameLocal.time >= nextShot && fabsf( yawError ) < 4.0f && fabsf( pitchError ) < 4.0f &&
-			 GetMuzzle( muzzle ) && MuzzleClear( mount, muzzle ) && CanSee( *target, muzzle ) ) {
+		if ( fireOpportunity && gameLocal.time >= nextShot && fabsf( yawError ) < 4.0f && fabsf( pitchError ) < 4.0f ) {
+			// A rejected muzzle or projectile trace consumes the authored wait too.
 			nextShot = gameLocal.time + shotInterval;
-			Fire( muzzle, *target );
+			if ( GetMuzzle( muzzle ) && MuzzleClear( mount, muzzle ) && CanSee( *target, muzzle ) ) {
+				Fire( muzzle, *target );
+			}
 		}
 	} else {
 		SetTrackingSound( false );
