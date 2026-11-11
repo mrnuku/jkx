@@ -19,6 +19,10 @@ Kejim's dynamic score can follow enemy threats, transition back to exploration,
 and resume after a cinematic override. Those behaviors passed an isolated
 muted fixture. Full campaign timing and continuity remain open.
 
+Kyle and Jan can keep their seated cockpit poses while speaking, and their
+mouths return to rest after dialogue. An isolated Release fixture verified
+both retail voice cues and all four authored jaw poses for each actor.
+
 Converted guards can play their retail battle, pain, and death cues. An
 isolated guard encounter verified all three, using sound converted from the
 installed game.
