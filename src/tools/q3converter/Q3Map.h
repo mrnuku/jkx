@@ -293,6 +293,8 @@ struct mapScriptRunner_t {
 	bool  doorSoundSet;
 };
 
+inline constexpr char PROVISIONAL_SURFACE_RAMP_DESCRIPTION[] = "JKX provisional surface projector";
+
 struct mapSettings_t {
 	bool inlineWorld = false;
 	const char *jk2PlayerDefinition = NULL;
@@ -323,6 +325,7 @@ struct mapSettings_t {
 	const mapSurfaceLight_t	 *surfaceLights		= NULL;
 	int						  surfaceLightCount = 0;
 	const char				 *surfaceLightPrefix = NULL;
+	bool						skipProvisionalRamps = false;
 	bool					  bakeOnlyPoints	 = false;
 	bool					  groupPoints		 = false;
 	const mapScriptRunner_t	 *scriptRunners		 = NULL;

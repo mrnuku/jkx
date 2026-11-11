@@ -6574,7 +6574,7 @@ static bool ExportMap( const bspView_t &bsp, const unsigned char *sourceBytes, i
 					   int surfaceLightCount = 0, bool groupPoints = false, campaignRunners_t *campaign = NULL,
 					   const procAreaView_t *projectorAreas = NULL, uint32_t projectorMapCRC = 0,
 					   bool inlineWorld = false, bool bakeOnlyPoints = false,
-					   const worldTriangleTrace_t *worldTriangles = NULL ) {
+					   const worldTriangleTrace_t *worldTriangles = NULL, bool skipProvisionalRamps = false ) {
 	entitySettings_t entitySettings;
 	entitySettings.limits.maximumReferences = remainingWork;
 	if ( extraHeld >= entitySettings.limits.memoryLimit ) {
@@ -6701,6 +6701,7 @@ static bool ExportMap( const bspView_t &bsp, const unsigned char *sourceBytes, i
 	settings.materialPrefix = prefix.c_str( );
 	const idStr surfaceLightPrefix = idStr( "lights/jkx/" ) + stem;
 	settings.surfaceLightPrefix	   = surfaceLightPrefix.c_str( );
+	settings.skipProvisionalRamps  = skipProvisionalRamps;
 	settings.renderModel	= withModel ? outputs[ 3 ].c_str( ) : NULL;
 	mapReport_t materialReport;
 	mapReport_t mapReport;
@@ -7315,15 +7316,31 @@ static bool CopyRefreshCompanions( const idStr &inputBase, const idStr &outputBa
 							owned );
 }
 
-static bool ValidateRampMaterial( const char *name ) {
+static bool ValidateSurfaceRampMaterial( const char *name, bool allowProvisional ) {
 	char normalized[ 512 ];
 	if ( !archiveView_t::Normalize( name, normalized ) || strcmp( name, normalized ) != 0 ) {
 		return false;
 	}
 	const idMaterial *material = declManager->FindMaterial( name, false );
-	const idStr		  path	   = name;
-	return material != NULL && !material->TestMaterialFlag( MF_DEFAULTED ) &&
-		   fileSystem->ReadFile( path + "_xy.tga", NULL ) > 0 && fileSystem->ReadFile( path + "_z.tga", NULL ) > 0;
+	if ( material == NULL || material->TestMaterialFlag( MF_DEFAULTED ) ) {
+		return false;
+	}
+	if ( allowProvisional && strcmp( material->GetDescription( ), PROVISIONAL_SURFACE_RAMP_DESCRIPTION ) == 0 ) {
+		const idImage *falloff	  = material->LightFalloffImage( );
+		const idImage *projection = material->GetNumStages( ) == 1 ? material->GetStage( 0 )->texture.image : NULL;
+		return falloff != NULL && strcmp( falloff->GetName( ), "_white" ) == 0 && projection != NULL &&
+			   strcmp( projection->GetName( ), "_white" ) == 0;
+	}
+	const idStr path = name;
+	return fileSystem->ReadFile( path + "_xy.tga", NULL ) > 0 && fileSystem->ReadFile( path + "_z.tga", NULL ) > 0;
+}
+
+static bool ValidateRampMaterial( const char *name ) {
+	return ValidateSurfaceRampMaterial( name, false );
+}
+
+static bool ValidateReplacedRampMaterial( const char *name ) {
+	return ValidateSurfaceRampMaterial( name, true );
 }
 
 static bool PublishSurfaceRefresh( const char *stem, const idStr &inputBase, const idList<char> &original,
@@ -7347,12 +7364,16 @@ static bool PublishSurfaceRefresh( const char *stem, const idStr &inputBase, con
 	const idStr material		= idStr( "materials/q3convert/" ) + stem + "_surface_lights.mtr";
 	const idStr pendingMap		= map + ".pending";
 	const idStr pendingMaterial = material + ".pending";
+	// Preserved movers still require their real ramps. Replaced movers only
+	// need evidence of the declared topology-pass material.
+	bool ( *validateRamp )( const char * ) =
+		exitRamp != NULL ? ValidateReplacedRampMaterial : ( allowKejimRamp ? ValidateRampMaterial : NULL );
 	bool		success;
 	{
 		idFileLocal file( fileSystem->OpenFileWrite( pendingMap ) );
 		success = static_cast<idFile *>( file ) != NULL &&
 				  SpliceSurfaceMapLights( original.Ptr( ), original.Num( ), entities.GetDataPtr( ), entities.Length( ),
-										  *file, settings, allowKejimRamp ? ValidateRampMaterial : NULL, report ) &&
+										  *file, settings, validateRamp, report ) &&
 				  file->Sync( );
 	}
 	const int refreshed = report.surfaceLightsRefreshed;
@@ -7713,7 +7734,8 @@ static void ExportLitScene( const bspView_t &bsp, const unsigned char *bytes, in
 							const char *baseExitStem, bool trimWorldTriangles, const idList<char> *refreshMap = NULL,
 							bool allowKejimRamp = false, const char *refreshInputBase = NULL,
 							const idMapFile *staticOccluderMap = NULL, uint64_t staticMapBytes = 0,
-							const mapScriptRunner_t *refreshRamp = NULL, const char *playerDefinition = NULL ) {
+							const mapScriptRunner_t *refreshRamp = NULL, const char *playerDefinition = NULL,
+							bool skipProvisionalRamps = false ) {
 	if ( playerDefinition != NULL ) {
 		const bool bryarOnly = idStr::Cmp( playerDefinition, "jkx_player_bryar" ) == 0;
 		if ( !HasPlayerBryarSceneBundle( ) || ( !bryarOnly && !HasPlayerE11SceneBundle( ) ) ) {
@@ -8334,7 +8356,8 @@ static void ExportLitScene( const bspView_t &bsp, const unsigned char *bytes, in
 				}
 				areaTrimmedSurfaces += trimmed ? 1 : 0;
 			}
-			if ( !ExportSurfaceRamps( stem, light, geometry.limits, owned, remainingOutput, remainingImageWork ) ) {
+			if ( !skipProvisionalRamps &&
+				 !ExportSurfaceRamps( stem, light, geometry.limits, owned, remainingOutput, remainingImageWork ) ) {
 				common->Warning( "q3Convert: surface attenuation output failed for surface %d", mesh.sourceSurface );
 				success = false;
 				break;
@@ -8429,7 +8452,7 @@ static void ExportLitScene( const bspView_t &bsp, const unsigned char *bytes, in
 								 remainingWork, remainingOutput, fogs.Ptr( ), fogs.Num( ), suns.Ptr( ), suns.Num( ),
 								 pointTrim, spotTrim, surfaceLights.Ptr( ), surfaceLights.Num( ), groupPoints,
 								 emitRunners ? &campaign : NULL, projectorProc != NULL ? &projectorAreas : NULL,
-								 projectorMapCRC, inlineWorld, bakeOnlyPoints, triangleTrace );
+								 projectorMapCRC, inlineWorld, bakeOnlyPoints, triangleTrace, skipProvisionalRamps );
 		}
 	}
 	if ( !success ) {
@@ -8446,6 +8469,10 @@ static void ExportLitScene( const bspView_t &bsp, const unsigned char *bytes, in
 					"unqualified\n",
 					generated );
 	if ( emitSurfaces ) {
+		if ( skipProvisionalRamps ) {
+			common->Printf( "q3Convert: skipped %d provisional surface ramp files; run surface-refresh before use\n",
+							2 * surfaceLights.Num( ) );
+		}
 		common->Printf( "q3Convert: emitted %d world surface projectors\n", surfaceLights.Num( ) - boundSurfaceCount );
 		if ( boundSurfaceCount != 0 ) {
 			common->Printf( "q3Convert: emitted %d mover-bound surface projectors\n", boundSurfaceCount );
@@ -17309,9 +17336,12 @@ void Convert_f( const idCmdArgs &args ) {
 		lightRefresh && refreshGroupEnd > 5 && idStr::Icmp( args.Argv( refreshGroupEnd - 1 ), "group-points" ) == 0;
 	const int  refreshTrimEnd = refreshGroupEnd - int( refreshGroup );
 	const bool refreshTrim = lightRefresh && refreshTrimEnd == 8 && idStr::Icmp( args.Argv( 5 ), "trim-lights" ) == 0;
+	const bool skipProvisionalRamps =
+		scene && argc >= 8 && idStr::Icmp( args.Argv( argc - 1 ), "skip-provisional-ramps" ) == 0;
+	const int  sceneEnd = argc - int( skipProvisionalRamps );
 	const bool sceneStaticModels =
-		scene && argc >= 9 && idStr::Icmp( args.Argv( argc - 2 ), "trim-static-models" ) == 0;
-	const int  staticArgc = argc - ( sceneStaticModels ? 2 : 0 );
+		scene && sceneEnd >= 9 && idStr::Icmp( args.Argv( sceneEnd - 2 ), "trim-static-models" ) == 0;
+	const int  staticArgc = sceneEnd - ( sceneStaticModels ? 2 : 0 );
 	const bool trimWorldTriangles =
 		scene && staticArgc >= 7 && idStr::Icmp( args.Argv( staticArgc - 1 ), "trim-world-triangles" ) == 0;
 	const int  triangleArgc = trimWorldTriangles ? staticArgc - 1 : staticArgc;
@@ -17352,7 +17382,7 @@ void Convert_f( const idCmdArgs &args ) {
 	const bool trimSpots	= trimBoth || ( trimOption && idStr::Icmp( args.Argv( 6 ), "trim-spots" ) == 0 );
 	const bool validArgs =
 		( ( !baseExit && playerDefinition == NULL ) || emitRunners ) && ( !sceneStaticModels || trimWorldTriangles ) &&
-		( !trimWorldTriangles || trimPoints || trimSpots || areaTrim ) &&
+		( !skipProvisionalRamps || emitSurfaces ) && ( !trimWorldTriangles || trimPoints || trimSpots || areaTrim ) &&
 		( trimPoints || trimSpots || ( ( modelOnly || collision || scene || extract ) && argc == 5 ) ||
 		  ( scene && ( sceneArgc == 6 || ( sceneArgc == 7 && emitSurfaces ) ) ) || ( lightsInfo && argc == 3 ) ||
 		  ( fogInfo && argc == 4 ) || ( gridInfo && argc == 6 ) || ( gridWrite && argc == 5 ) ||
@@ -17372,9 +17402,10 @@ void Convert_f( const idCmdArgs &args ) {
 			"path> <map geometry CRC>] [jk2-player-bryar|jk2-player-e11|jk2-player-kyle] [jk2-next-base <converted "
 			"Base stem>] "
 			"[trim-world-triangles "
-			"[trim-static-models <reference map stem>]]\n" );
+			"[trim-static-models <reference map stem>]] [skip-provisional-ramps]\n" );
 		common->Printf(
 			"JK2 campaign scenes default to inline-world; static-world preserves the separate world model.\n" );
+		common->Printf( "skip-provisional-ramps creates a topology pass for surface-refresh, not a final scene.\n" );
 		common->Printf( "q3Convert extract <OS PK3 path> <logical member> <output stem>\n" );
 		common->Printf( "q3Convert md3-model <retail base directory> <logical MD3 member> <output stem>\n" );
 		common->Printf( "q3Convert shader-info <OS shader source path>\n" );
@@ -17687,14 +17718,15 @@ void Convert_f( const idCmdArgs &args ) {
 			idMapFile staticMap;
 			uint64_t  staticMapBytes = 0;
 			if ( sceneStaticModels &&
-				 !ReadSceneStaticOccluders( args.Argv( argc - 1 ), bytes, staticMap, staticMapBytes ) ) {
+				 !ReadSceneStaticOccluders( args.Argv( sceneEnd - 1 ), bytes, staticMap, staticMapBytes ) ) {
 				return;
 			}
 			ExportLitScene( bsp, bytes.Ptr( ), model, args.Argv( 4 ), args.Argv( 5 ), trimPoints ? &trim : NULL,
 							trimSpots ? &trim : NULL, emitSurfaces, groupPoints, emitRunners,
 							areaTrim ? args.Argv( optionArgc - 2 ) : NULL, projectorMapCRC, inlineWorld, bakeOnlyPoints,
 							baseExit ? args.Argv( triangleArgc - 1 ) : NULL, trimWorldTriangles, NULL, false, NULL,
-							sceneStaticModels ? &staticMap : NULL, staticMapBytes, NULL, playerDefinition );
+							sceneStaticModels ? &staticMap : NULL, staticMapBytes, NULL, playerDefinition,
+							skipProvisionalRamps );
 			return;
 		}
 		ExportMap( bsp, bytes.Ptr( ), model, args.Argv( 4 ), scene );
