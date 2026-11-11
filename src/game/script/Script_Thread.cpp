@@ -750,6 +750,13 @@ void idThread::CancelJKXCinematicScope( int scope ) {
 	if ( scope == 0 ) {
 		return;
 	}
+	for ( int i = 0; i < gameLocal.num_entities; ++i ) {
+		idEntity *entity = gameLocal.entities[ i ];
+		if ( entity != NULL && entity->spawnArgs.GetBool( "jkx_roff_mover" ) &&
+			 entity->IsType( idMover::GetClassType( ) ) ) {
+			static_cast<idMover *>( entity )->CancelJKXRoff( scope );
+		}
+	}
 	for ( int i = 0; i < threadList.Num( ); ++i ) {
 		idThread *thread = threadList[ i ];
 		if ( thread->jkxCinematicScope == scope ) {
@@ -764,6 +771,30 @@ void idThread::CancelJKXAffectThread( const char *name, int scope ) {
 	for ( int i = 0; i < threadList.Num( ); ++i ) {
 		idThread *thread = threadList[ i ];
 		if ( thread->jkxCinematicScope == scope && idStr::Cmp( thread->GetThreadName( ), name ) == 0 ) {
+			thread->End( );
+			thread->CancelEvents( &EV_Thread_Execute );
+			thread->PostEventMS( &EV_Remove, 0 );
+		}
+	}
+}
+
+void idThread::FlushJKXActorCallbacks( int spawnId ) {
+	char	  actorPrefix[ 48 ];
+	char	  affectName[ 48 ];
+	char	  patrolPrefix[ 48 ];
+	const int prefixLength = idStr::snPrintf( actorPrefix, sizeof( actorPrefix ), "jkx-actor:%d:", spawnId );
+	idStr::snPrintf( affectName, sizeof( affectName ), "jkx-affect:%d:", spawnId );
+	const int patrolLength = idStr::snPrintf( patrolPrefix, sizeof( patrolPrefix ), "jkx-patrol:%d:", spawnId );
+	for ( int i = 0; i < threadList.Num( ); ++i ) {
+		idThread   *thread = threadList[ i ];
+		const char *name   = thread->GetThreadName( );
+		const bool	patrol = idStr::Cmpn( name, patrolPrefix, patrolLength ) == 0;
+		const bool	startedCallback =
+			thread->lastExecuteTime > 0 &&
+			( idStr::Cmpn( name, actorPrefix, prefixLength ) == 0 || idStr::Cmp( name, affectName ) == 0 );
+		// A queued startup patrol belongs to the actor before it first executes.
+		if ( thread != currentThread && thread->jkxCinematicScope == currentThread->jkxCinematicScope &&
+			 ( patrol || startedCallback ) ) {
 			thread->End( );
 			thread->CancelEvents( &EV_Thread_Execute );
 			thread->PostEventMS( &EV_Remove, 0 );

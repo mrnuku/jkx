@@ -9,6 +9,7 @@
 #include "client/ClientEffect.h"
 //mcg: need to know team for AddDamageEffects
 #include "ai/AI_Manager.h"
+#include "Effect.h"
 #include "Trigger.h"
 // RAVEN END
 
@@ -21,7 +22,6 @@
 */
 
 // overridable events
-const idEventDef EV_JKXSetBrushFrame( "jkxSetBrushFrame", "df", 'd' );
 const idEventDef EV_PostSpawn( "<postspawn>", NULL );
 const idEventDef EV_FindTargets( "<findTargets>", NULL );
 const idEventDef EV_Touch( "<touch>", "et" );
@@ -29,18 +29,26 @@ const idEventDef EV_GetName( "getName", NULL, 's' );
 const idEventDef EV_SetName( "setName", "s" );
 const idEventDef EV_Activate( "activate", "e" );
 const idEventDef EV_ActivateTargets( "activateTargets", "e" );
+static const idEventDef EV_JKXInterrogatorPoison( "<jkxInterrogatorPoison>", NULL );
 const idEventDef EV_JKXUse( "jkxUse", "ss" );
 const idEventDef EV_JKXRemove( "jkxRemove", "ss" );
 const idEventDef		EV_JKXKill( "jkxKill", "ss" );
 const idEventDef EV_JKXFloatVar( "jkxFloatVar", "sdf", 'd' );
 const idEventDef EV_JKXGetFloatVar( "jkxGetFloatVar", "s", 'f' );
+const idEventDef		EV_JKXGetWaitParm( "jkxGetWaitParm", "d", 'f' );
 const idEventDef EV_JKXTestFloatVar( "jkxTestFloatVar", "sdf", 'd' );
 const idEventDef AI_JKXSetActor( "jkxSetActor", "sf", 'd' );
 static const idEventDef EV_JKXLoopSound( "jkxLoopSound", "s", 'd' );
 const idEventDef EV_JKXObjective( "jkxObjective", "sd", 'd' );
+const idEventDef EV_JKXSetBrushFrame( "jkxSetBrushFrame", "df", 'd' );
+const idEventDef EV_JKXSetBrushVisible( "jkxSetBrushVisible", "f", 'd' );
+static const idEventDef EV_JKXCrystalProperty( "jkxCrystalProperty", "df", 'd' );
 const idEventDef AI_JKXStartNavGoal( "jkxStartNavGoal", "s", 'd' );
 const idEventDef AI_JKXNavGoalStatus( "jkxNavGoalStatus", "s", 'd' );
 const idEventDef EV_JKXAffect( "jkxAffect", "sss" );
+static const idEventDef EV_JKXInsertAffect( "jkxInsertAffect", "sss" );
+static const idEventDef EV_JKXGetLocation( "jkxGetLocation", NULL, 's' );
+const idEventDef		EV_JKXFlushActor( "jkxFlushActor", NULL );
 static const idEventDef EV_JKXInsertLoopClear( "jkxInsertLoopClear", "ss", 'd' );
 const idEventDef EV_NumTargets( "numTargets", NULL, 'f' );
 const idEventDef EV_GetTarget( "getTarget", "f", 'e' );
@@ -140,23 +148,30 @@ const idEventDef EV_SetHealth( "setHealth", "f" );
 // RAVEN END
 
 ABSTRACT_DECLARATION( idClass, idEntity )
-	EVENT( EV_JKXSetBrushFrame, idEntity::Event_JKXSetBrushFrame )
 	EVENT( EV_GetName,				idEntity::Event_GetName )
 	EVENT( EV_SetName,				idEntity::Event_SetName )
 	EVENT( EV_FindTargets,			idEntity::Event_FindTargets )
 	EVENT( EV_ActivateTargets,		idEntity::Event_ActivateTargets )
+	EVENT( EV_JKXInterrogatorPoison, idEntity::Event_JKXInterrogatorPoison )
 	EVENT( EV_JKXUse, idEntity::Event_JKXUse )
 	EVENT( EV_JKXRemove, idEntity::Event_JKXRemove )
 	EVENT( EV_JKXKill, idEntity::Event_JKXKill )
 	EVENT( EV_JKXFloatVar, idEntity::Event_JKXFloatVar )
 	EVENT( EV_JKXGetFloatVar, idEntity::Event_JKXGetFloatVar )
+	EVENT( EV_JKXGetWaitParm, idEntity::Event_JKXGetWaitParm )
 	EVENT( EV_JKXTestFloatVar, idEntity::Event_JKXTestFloatVar )
 	EVENT( EV_JKXAffect, idEntity::Event_JKXAffect )
+	EVENT( EV_JKXInsertAffect, idEntity::Event_JKXInsertAffect )
+	EVENT( EV_JKXGetLocation, idEntity::Event_JKXGetLocation )
+	EVENT( EV_JKXFlushActor, idEntity::Event_JKXFlushActor )
 	EVENT( EV_JKXInsertLoopClear, idEntity::Event_JKXInsertLoopClear )
 	EVENT( AI_JKXStartNavGoal, idEntity::Event_JKXNavGoalUnsupported )
 	EVENT( AI_JKXSetActor, idEntity::Event_JKXSetActorUnsupported )
 	EVENT( EV_JKXObjective, idEntity::Event_JKXObjective )
 	EVENT( EV_JKXLoopSound, idEntity::Event_JKXLoopSound )
+	EVENT( EV_JKXSetBrushFrame, idEntity::Event_JKXSetBrushFrame )
+	EVENT( EV_JKXSetBrushVisible, idEntity::Event_JKXSetBrushVisible )
+	EVENT( EV_JKXCrystalProperty, idEntity::Event_JKXCrystalProperty )
 	EVENT( AI_JKXNavGoalStatus, idEntity::Event_JKXNavGoalUnsupported )
 	EVENT( EV_NumTargets,			idEntity::Event_NumTargets )
 	EVENT( EV_GetTarget,			idEntity::Event_GetTarget )
@@ -4342,6 +4357,9 @@ void idEntity::Damage( idEntity *inflictor, idEntity *attacker, const idVec3 &di
 	}
 
 	int	damage = damageDef->GetInt( "damage" );
+	if ( damageDef->GetBool( "scaleEntityDamage" ) ) {
+		damage = static_cast<int>( damage * damageScale );
+	}
 
 	// inform the attacker that they hit someone
 	attacker->DamageFeedback( this, inflictor, damage );
@@ -5546,24 +5564,43 @@ void idEntity::Event_ActivateTargets( idEntity *activator ) {
 	ActivateTargets( activator );
 }
 
-void idEntity::Event_JKXSetBrushFrame( int setMode, float value ) {
-	const int endFrame = spawnArgs.GetInt( "jkx_anim_end" );
-	if ( gameLocal.world == NULL || gameLocal.isMultiplayer ||
-		 idStr::Icmp( gameLocal.world->spawnArgs.GetString( "jkx_title" ), "jk2" ) != 0 ||
-		 !spawnArgs.GetBool( "jkx_shader_frames" ) || !( value >= 0 && value <= 65535 ) || endFrame < 0 ||
-		 endFrame > 65535 || ( setMode < 0 || setMode > 2 ) || ( setMode == 1 && value != 0 && value != 1 ) ) {
-		gameLocal.Warning( "JKX_BRUSH_FRAME_INVALID on '%s' (mode %d, value %g)", GetName( ), setMode, value );
-		idThread::ReturnInt( 0 );
+// Raven/OpenJK AI_Interrogator.cpp and g_active.cpp at 260c59c2907187af555a676fe0cc798893bf7757.
+// Source behavior attribution: Raven Software, Activision and OpenJK contributors.
+static const int JKX_INTERROGATOR_POISON_TICKS	  = 9;
+static const int JKX_INTERROGATOR_POISON_INTERVAL = 1000;
+
+void idEntity::JKXApplyInterrogatorInjection( idEntity *attacker ) {
+	if ( gameLocal.world == NULL || gameLocal.isMultiplayer || !IsType( idActor::Type ) || health <= 0 ||
+		 idStr::Icmp( gameLocal.world->spawnArgs.GetString( "jkx_title" ), "jk2" ) != 0 ) {
 		return;
 	}
-	if ( setMode == 1 ) {
-		SetShaderParm( 8, value );
-	} else if ( setMode == 2 ) {
-		spawnArgs.SetInt( "jkx_anim_end", int( value ) );
-	} else {
-		SetShaderParm( 9, idMath::ClampInt( 0, endFrame, int( value ) ) );
+	idEntityPtr<idEntity> victim( this );
+	Damage( attacker, attacker, vec3_origin, "jkx_damage_interrogator_inject", 1.0f, INVALID_JOINT );
+	if ( victim.GetEntity( ) == NULL || health <= 0 ) {
+		return;
 	}
-	idThread::ReturnInt( 1 );
+	CancelEvents( &EV_JKXInterrogatorPoison );
+	spawnArgs.SetInt( "jkx_interrogator_poison_ticks", JKX_INTERROGATOR_POISON_TICKS );
+	PostEventMS( &EV_JKXInterrogatorPoison, JKX_INTERROGATOR_POISON_INTERVAL );
+}
+
+void idEntity::Event_JKXInterrogatorPoison( ) {
+	const int remaining = spawnArgs.GetInt( "jkx_interrogator_poison_ticks" );
+	if ( health <= 0 || remaining <= 0 || remaining > JKX_INTERROGATOR_POISON_TICKS ) {
+		spawnArgs.Delete( "jkx_interrogator_poison_ticks" );
+		return;
+	}
+	idEntityPtr<idEntity> victim( this );
+	Damage( NULL, NULL, vec3_origin, "jkx_damage_interrogator_poison", 1.0f, INVALID_JOINT );
+	if ( victim.GetEntity( ) == NULL ) {
+		return;
+	}
+	if ( health > 0 && remaining > 1 ) {
+		spawnArgs.SetInt( "jkx_interrogator_poison_ticks", remaining - 1 );
+		PostEventMS( &EV_JKXInterrogatorPoison, JKX_INTERROGATOR_POISON_INTERVAL );
+	} else {
+		spawnArgs.Delete( "jkx_interrogator_poison_ticks" );
+	}
 }
 
 void idEntity::Event_JKXUse( const char *target, const char *source ) {
@@ -5596,6 +5633,18 @@ void idEntity::Event_JKXRemove( const char *target, const char *source ) {
 			continue;
 		}
 		matched			 = true;
+		idFuncAASObstacle *obstacle = entity->Cast<idFuncAASObstacle>( );
+		if ( obstacle != NULL ) {
+			obstacle->SetState( false );
+		}
+		rvEffect *fuel = entity->Cast<rvEffect>( );
+		if ( fuel != NULL && fuel->spawnArgs.GetBool( "jkx_fuel_pulse" ) ) {
+			fuel->RetireJKXFuelPulses( );
+		}
+		idTrigger_Hurt *hazard = entity->Cast<idTrigger_Hurt>( );
+		if ( hazard != NULL && hazard->spawnArgs.GetBool( "jkx_walkway_hurt" ) ) {
+			hazard->Disable( );
+		}
 		const bool actor = entity->IsType( idActor::Type );
 		if ( actor ) {
 			entity->Hide( );
@@ -5626,7 +5675,9 @@ void idEntity::Event_JKXKill( const char *target, const char *source ) {
 		for ( int i = 0; i < gameLocal.num_entities; ++i ) {
 			idEntity *entity = gameLocal.entities[ i ];
 			if ( entity != NULL &&
-				 idStr::Icmp( target, entity->spawnArgs.GetString( "jkx_source_targetname" ) ) == 0 ) {
+				 ( idStr::Icmp( target, entity->spawnArgs.GetString( "jkx_source_targetname" ) ) == 0 ||
+				   ( entity->IsType( idActor::Type ) &&
+					 idStr::Icmp( target, entity->spawnArgs.GetString( "jkx_source_script_targetname" ) ) == 0 ) ) ) {
 				victim = entity;
 				break;
 			}
@@ -5716,6 +5767,25 @@ void idEntity::Event_JKXFloatVar( const char *name, int operation, float value )
 	idThread::ReturnInt( 1 );
 }
 
+void idEntity::Event_JKXGetWaitParm( int slot ) {
+	if ( slot < 1 || slot > 16 || gameLocal.world == NULL || gameLocal.isMultiplayer ||
+		 idStr::Icmp( gameLocal.world->spawnArgs.GetString( "jkx_title" ), "jk2" ) != 0 ) {
+		idThread::ReturnFloat( -1.0f );
+		return;
+	}
+	char key[ 24 ];
+	idStr::snPrintf( key, sizeof( key ), "jkx_source_parm%d", slot );
+	const char	*text = spawnArgs.GetString( key );
+	char		*end;
+	const double milliseconds = strtod( text, &end );
+	if ( end == text || *end != '\0' || !( milliseconds >= 0.0 && milliseconds <= 600000.0 ) ) {
+		gameLocal.Warning( "JKX_WAIT_PARM_INVALID on '%s' (slot %d)", GetName( ), slot );
+		idThread::ReturnFloat( -1.0f );
+		return;
+	}
+	idThread::ReturnFloat( float( milliseconds * 0.001 ) );
+}
+
 void idEntity::Event_JKXGetFloatVar( const char *name ) {
 	char key[ 145 ];
 	if ( !JKXFloatVarKey( name, key ) || gameLocal.world->spawnArgs.FindKey( key ) == NULL ) {
@@ -5795,6 +5865,65 @@ void idEntity::Event_JKXObjective( const char *id, int action ) {
 	idThread::ReturnInt( 0 );
 }
 
+void idEntity::Event_JKXSetBrushFrame( int setMode, float value ) {
+	const int endFrame = spawnArgs.GetInt( "jkx_anim_end" );
+	if ( gameLocal.world == NULL || gameLocal.isMultiplayer ||
+		 idStr::Icmp( gameLocal.world->spawnArgs.GetString( "jkx_title" ), "jk2" ) != 0 ||
+		 !spawnArgs.GetBool( "jkx_shader_frames" ) || !( value >= 0 && value <= 65535 ) || endFrame < 0 ||
+		 endFrame > 65535 || ( setMode < 0 || setMode > 2 ) || ( setMode == 1 && value != 0 && value != 1 ) ) {
+		gameLocal.Warning( "JKX_BRUSH_FRAME_INVALID on '%s' (mode %d, value %g)", GetName( ), setMode, value );
+		idThread::ReturnInt( 0 );
+		return;
+	}
+	if ( setMode == 1 ) {
+		SetShaderParm( 8, value );
+	} else if ( setMode == 2 ) {
+		spawnArgs.SetInt( "jkx_anim_end", int( value ) );
+	} else {
+		SetShaderParm( 9, idMath::ClampInt( 0, endFrame, int( value ) ) );
+	}
+	idThread::ReturnInt( 1 );
+}
+
+void idEntity::Event_JKXCrystalProperty( int property, float value ) {
+	if ( gameLocal.world == NULL || gameLocal.isMultiplayer ||
+		 idStr::Icmp( gameLocal.world->spawnArgs.GetString( "jkx_title" ), "jk2" ) != 0 ||
+		 !spawnArgs.GetBool( "jkx_cinematic_crystal" ) ||
+		 !( ( property == 0 && value == 0.25f && spawnArgs.GetBool( "jkx_roff_mover" ) ) ||
+			( property == 1 && ( value == 0.0f || value == 1.0f ) ) ) ) {
+		gameLocal.Warning( "JKX_CRYSTAL_PROPERTY_INVALID on '%s' (property %d, value %g)", GetName( ), property,
+						   value );
+		idThread::ReturnInt( 0 );
+		return;
+	}
+	if ( property == 0 ) {
+		// Raven writes to integer entityState::scale; its MD3 renderer reads modelScale instead.
+		spawnArgs.SetInt( "jkx_legacy_crystal_scale", int( value ) );
+	} else if ( value == 1.0f ) {
+		Hide( );
+	} else {
+		Show( );
+	}
+	idThread::ReturnInt( 1 );
+}
+
+void idEntity::Event_JKXSetBrushVisible( float value ) {
+	if ( gameLocal.world == NULL || gameLocal.isMultiplayer ||
+		 idStr::Icmp( gameLocal.world->spawnArgs.GetString( "jkx_title" ), "jk2" ) != 0 ||
+		 !spawnArgs.GetBool( "jkx_shader_frames" ) || ( value != 0 && value != 1 ) ) {
+		gameLocal.Warning( "JKX_BRUSH_VISIBILITY_INVALID on '%s' (value %g)", GetName( ), value );
+		idThread::ReturnInt( 0 );
+		return;
+	}
+	// The authored command only changes rendering. Static entity overrides also change collision.
+	if ( value == 1 ) {
+		idEntity::Show( );
+	} else {
+		idEntity::Hide( );
+	}
+	idThread::ReturnInt( 1 );
+}
+
 void idEntity::Event_JKXNavGoalUnsupported( const char *goalName ) {
 	gameLocal.Warning( "JKX_NAVGOAL_REQUIRES_AI %s: '%s'", GetName( ), goalName );
 	idThread::ReturnInt( -1 );
@@ -5832,7 +5961,31 @@ void idEntity::Event_JKXInsertLoopClear( const char *target, const char *source 
 	idThread::ReturnInt( 1 );
 }
 
-void idEntity::Event_JKXAffect( const char *target, const char *callback, const char *source ) {
+void idEntity::Event_JKXGetLocation( ) {
+	if ( gameLocal.world != NULL && !gameLocal.isMultiplayer &&
+		 idStr::Icmp( gameLocal.world->spawnArgs.GetString( "jkx_title" ), "jk2" ) == 0 ) {
+		const idBounds bounds = GetPhysics( )->GetAbsBounds( );
+		for ( int i = 0; i < gameLocal.num_entities; ++i ) {
+			const idEntity *marker = gameLocal.entities[ i ];
+			if ( marker == NULL ) {
+				continue;
+			}
+			const char *location = marker->spawnArgs.GetString( "jkx_location" );
+			idVec3		minimum;
+			idVec3		maximum;
+			if ( location[ 0 ] != '\0' && marker->spawnArgs.GetVector( "jkx_location_min", NULL, minimum ) &&
+				 marker->spawnArgs.GetVector( "jkx_location_max", NULL, maximum ) &&
+				 bounds.IntersectsBounds( idBounds( minimum, maximum ) ) ) {
+				idThread::ReturnString( location );
+				return;
+			}
+		}
+	}
+	idThread::ReturnString( "" );
+}
+
+static void StartJKXAffect( idEntity &owner, const char *target, const char *callback, const char *source,
+							bool insert ) {
 	if ( gameLocal.world == NULL || gameLocal.isMultiplayer ||
 		 idStr::Icmp( gameLocal.world->spawnArgs.GetString( "jkx_title" ), "jk2" ) != 0 ) {
 		gameLocal.Error( "JKX authored AFFECT requires JK2 single-player" );
@@ -5846,14 +5999,19 @@ void idEntity::Event_JKXAffect( const char *target, const char *callback, const 
 	}
 	idEntity *receiver = FindJKXAffectReceiver( target );
 	if ( receiver == NULL ) {
-		gameLocal.Warning( "JKX_SOURCE_AFFECT_EMPTY %s: '%s' on '%s'", source, target, GetName( ) );
+		gameLocal.Warning( "JKX_SOURCE_AFFECT_EMPTY %s: '%s' on '%s'", source, target, owner.GetName( ) );
 		return;
 	}
 	char threadName[ 48 ];
 	idStr::snPrintf( threadName, sizeof( threadName ), "jkx-affect:%d:", gameLocal.GetSpawnId( receiver ) );
 	const idThread *caller = idThread::CurrentThread( );
 	const int		scope  = caller != NULL ? caller->GetJKXCinematicScope( ) : 0;
-	idThread::CancelJKXAffectThread( threadName, scope );
+	if ( !insert ) {
+		idThread::CancelJKXAffectThread( threadName, scope );
+		if ( receiver->IsType( idMover::GetClassType( ) ) ) {
+			static_cast<idMover *>( receiver )->CancelJKXRoff( scope );
+		}
+	}
 	idThread *thread = new idThread;
 	thread->SetJKXCinematicScope( scope );
 	thread->ClearStack( );
@@ -5861,6 +6019,23 @@ void idEntity::Event_JKXAffect( const char *target, const char *callback, const 
 	thread->CallFunction( function, false );
 	thread->SetThreadName( threadName );
 	thread->DelayedStart( 0 );
+}
+
+void idEntity::Event_JKXAffect( const char *target, const char *callback, const char *source ) {
+	StartJKXAffect( *this, target, callback, source, false );
+}
+
+void idEntity::Event_JKXInsertAffect( const char *target, const char *callback, const char *source ) {
+	StartJKXAffect( *this, target, callback, source, true );
+}
+
+void idEntity::Event_JKXFlushActor( ) {
+	if ( idThread::CurrentThread( ) == NULL || gameLocal.world == NULL || gameLocal.isMultiplayer ||
+		 !IsType( idAI::Type ) || idStr::Icmp( gameLocal.world->spawnArgs.GetString( "jkx_title" ), "jk2" ) != 0 ) {
+		gameLocal.Error( "JKX actor FLUSH requires a JK2 single-player actor" );
+		return;
+	}
+	idThread::FlushJKXActorCallbacks( gameLocal.GetSpawnId( this ) );
 }
 
 void idEntity::ActivateJKXNamedTargets( const char *target, const char *source, idEntity *activator ) {

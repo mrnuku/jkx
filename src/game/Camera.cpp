@@ -21,34 +21,72 @@ END_CLASS
 idCamera::Spawn
 =====================
 */
-void idCamera::Spawn( void ) {
+CLASS_DECLARATION( idCamera, idJKXMouseCamera )
+END_CLASS
+
+void idJKXMouseCamera::Save( idSaveGame *savefile ) const {
+	mouse.Save( savefile );
+	savefile->WriteAngles( returnAngles );
+	savefile->WriteAngles( mouseAngles );
+	savefile->WriteAngles( commandAngles );
 }
 
-/*
-=====================
-idCamera::GetRenderView
-=====================
-*/
-renderView_t *idCamera::GetRenderView() {
-	renderView_t *rv = idEntity::GetRenderView();
-	GetViewParms( rv );
-	return rv;
+void idJKXMouseCamera::Restore( idRestoreGame *savefile ) {
+	mouse.Restore( savefile );
+	savefile->ReadAngles( returnAngles );
+	savefile->ReadAngles( mouseAngles );
+	savefile->ReadAngles( commandAngles );
 }
 
-/***********************************************************************
+void idJKXMouseCamera::Initialize( idEntity *target, const idAngles &playerAngles, const usercmd_t &command ) {
+	mouse		 = target;
+	returnAngles = playerAngles;
+	mouseAngles	 = idAngles( 0.0f, target->GetPhysics( )->GetAxis( )[ 0 ].ToYaw( ), 0.0f );
+	commandAngles.Zero( );
+	for ( int axis = 0; axis < 2; ++axis ) {
+		commandAngles[ axis ] = SHORT2ANGLE( command.angles[ axis ] );
+	}
+}
 
-  idCameraView
+void idJKXMouseCamera::UpdateCommand( const usercmd_t &command ) {
+	for ( int axis = 0; axis < 2; ++axis ) {
+		const float angle = SHORT2ANGLE( command.angles[ axis ] );
+		mouseAngles[ axis ] += idMath::AngleNormalize180( angle - commandAngles[ axis ] );
+		commandAngles[ axis ] = angle;
+	}
+	mouseAngles.pitch = idMath::ClampFloat( -75.0f, 75.0f, mouseAngles.pitch );
+	mouseAngles.yaw	  = idMath::AngleNormalize180( mouseAngles.yaw );
+	static_cast<idJKXMouseDroid *>( mouse.GetEntity( ) )
+		->SetRemoteCommand( mouseAngles.yaw, float( command.forwardmove ) / 127.0f, float( command.rightmove ) / 127.0f,
+							( command.buttons & BUTTON_RUN ) != 0 );
+}
 
-***********************************************************************/
-const idEventDef EV_Camera_SetAttachments( "<getattachments>", NULL );
+void idJKXMouseCamera::GetViewParms( renderView_t *view ) {
+	idPlayer *player = gameLocal.GetLocalPlayer( );
+	if ( player == NULL ) {
+		return;
+	}
+	gameLocal.CalcFov( player->DefaultFov( ), view->fov_x, view->fov_y );
+	idEntity *target = mouse.GetEntity( );
+	if ( target == NULL ) {
+		player->GetViewPos( view->vieworg, view->viewaxis );
+		return;
+	}
+	view->vieworg  = target->GetPhysics( )->GetOrigin( ) + idVec3( 0.0f, 0.0f, 8.0f );
+	view->viewaxis = mouseAngles.ToMat3( );
+	view->viewID   = target->entityNumber + 1;
+	SetOrigin( view->vieworg );
+}
 
-// RAVEN BEGIN
-// bdube: added events
-const idEventDef EV_SetFOV	(	 "setFOV", "f" );
-const idEventDef EV_GetFOV		( "getFOV", NULL, 'f' );
-const idEventDef EV_BlendFOV	( "blendFOV", "fff");
-// RAVEN END
+void idJKXMouseCamera::Stop( ) {
+	idPlayer *player = gameLocal.GetLocalPlayer( );
+	if ( player != NULL && player->GetPrivateCameraView( ) == this ) {
+		player->ClearJKXRemoteMouse( );
+	}
+}
 
+// Raven JK2 g_misc.cpp: camera_use, camera_aim and camera_die. Private
+// camera rendering leaves Kyle's body at the console in the native world.
 CLASS_DECLARATION( idCamera, idJKXSecurityCamera )
 EVENT( EV_Activate, idJKXSecurityCamera::Event_Use )
 END_CLASS
@@ -169,6 +207,34 @@ void idJKXSecurityCamera::Killed( idEntity *inflictor, idEntity *attacker, int d
 		ActivateJKXNamedTargets( target, GetName( ), attacker );
 	}
 }
+
+void idCamera::Spawn( void ) {
+}
+
+/*
+=====================
+idCamera::GetRenderView
+=====================
+*/
+renderView_t *idCamera::GetRenderView() {
+	renderView_t *rv = idEntity::GetRenderView();
+	GetViewParms( rv );
+	return rv;
+}
+
+/***********************************************************************
+
+  idCameraView
+
+***********************************************************************/
+const idEventDef EV_Camera_SetAttachments( "<getattachments>", NULL );
+
+// RAVEN BEGIN
+// bdube: added events
+const idEventDef EV_SetFOV	(	 "setFOV", "f" );
+const idEventDef EV_GetFOV		( "getFOV", NULL, 'f' );
+const idEventDef EV_BlendFOV	( "blendFOV", "fff");
+// RAVEN END
 
 CLASS_DECLARATION( idCamera, idCameraView )
 	EVENT( EV_Activate,				idCameraView::Event_Activate )
