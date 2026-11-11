@@ -10878,7 +10878,7 @@ static void ExportJK2BaseTripMine( const char *base ) {
 		}
 	}
 	const char materials[] =
-		"jkx/tripmine/beam\n{\ntranslucent\nnoShadows\ntwoSided\n{\nblend add\n"
+		"jkx/tripmine/base_beam\n{\ntranslucent\nnoShadows\ntwoSided\n{\nblend add\n"
 		"map textures/q3convert/jkx_base_tripmine_beam.jpg\nclamp\nred 0.05\ngreen 0.05\nblue 0.27\n}\n}\n"
 		"jkx/tripmine/flash\n{\ntranslucent\nnoShadows\ntwoSided\n{\nblend add\n"
 		"map textures/q3convert/jkx_base_tripmine_flash.jpg\nclamp\nvertexColor\n}\n}\n";
@@ -10891,7 +10891,7 @@ static void ExportJK2BaseTripMine( const char *base ) {
 	const char definitions[] =
 		"entityDef jkx_base_tripmine\n{\n\"inherit\" \"jkx_tripmine\"\n"
 		"\"model\" \"models/q3convert/jkx_base_tripmine.lwo\"\n"
-		"\"beamShader\" \"jkx/tripmine/beam\"\n\"fx_explode\" \"effects/q3convert/jkx_base_tripmine\"\n"
+		"\"beamShader\" \"jkx/tripmine/base_beam\"\n\"fx_explode\" \"effects/q3convert/jkx_base_tripmine\"\n"
 		"\"snd_arm\" \"sound/q3convert/jkx_base_tripmine_arm\"\n"
 		"\"snd_hum\" \"sound/q3convert/jkx_base_tripmine_hum\"\n}\n";
 	const idStr		  files[] = { "materials/q3convert/jkx_base_tripmine.mtr", "effects/q3convert/jkx_base_tripmine.fx",
