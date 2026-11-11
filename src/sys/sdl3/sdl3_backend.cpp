@@ -5240,9 +5240,20 @@ bool Sys_SDL_PumpEvents(void) {
 	}
 
 	bool sawResizeEvent = false;
+	int		  capturedMouseX	= 0;
+	int		  capturedMouseY	= 0;
+	int		  capturedMouseTime = 0;
 	SDL_Event event;
 	while (SDL_PollEvent(&event)) {
 		const int eventTime = SDL3_EventMilliseconds(event.common.timestamp);
+		// A blocked game frame (for example, saving) can leave hundreds of
+		// relative motions waiting. Keep their sum and the ordering of buttons,
+		// keys and focus changes without filling the engine event queue.
+		if ( event.type != SDL_EVENT_MOUSE_MOTION ) {
+			SDL3_QueueMouseDelta( capturedMouseX, capturedMouseY, capturedMouseTime );
+			capturedMouseX = 0;
+			capturedMouseY = 0;
+		}
 
 #if defined(OPENQ4_SDL3_POSIX_HOST)
 		if (Posix_ConsoleProcessEvent(&event)) {
@@ -5453,7 +5464,17 @@ bool Sys_SDL_PumpEvents(void) {
 					}
 				}
 
-				if ((mouseCaptured || SDL3_ShouldRouteMenuMouse()) && (dx != 0 || dy != 0)) {
+				if ( mouseCaptured && !SDL3_ShouldRouteMenuMouse( ) && !( console && console->Active( ) ) ) {
+					if ( idMath::Abs( capturedMouseX + dx ) > SDL3_MAX_MOUSE_DELTA_PER_EVENT ||
+						 idMath::Abs( capturedMouseY + dy ) > SDL3_MAX_MOUSE_DELTA_PER_EVENT ) {
+						SDL3_QueueMouseDelta( capturedMouseX, capturedMouseY, capturedMouseTime );
+						capturedMouseX = 0;
+						capturedMouseY = 0;
+					}
+					capturedMouseX += dx;
+					capturedMouseY += dy;
+					capturedMouseTime = eventTime;
+				} else if ( ( mouseCaptured || SDL3_ShouldRouteMenuMouse( ) ) && ( dx != 0 || dy != 0 ) ) {
 					SDL3_QueueMouseDelta(dx, dy, eventTime);
 				}
 				break;
@@ -5617,6 +5638,7 @@ bool Sys_SDL_PumpEvents(void) {
 		}
 	}
 
+	SDL3_QueueMouseDelta( capturedMouseX, capturedMouseY, capturedMouseTime );
 	// Keep render dimensions in sync even if the platform misses or coalesces resize events.
 	SDL3_ProcessPendingLifecycleEvents(Sys_Milliseconds());
 	SDL3_RefreshWindowPlacement();
