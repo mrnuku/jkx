@@ -1068,6 +1068,7 @@ static bool PrepareStarts( const bspView_t &bsp, int modelIndex, const entityVie
 static const uint64_t RUNNER_SCRATCH_BYTES = 20u * 1024u * 1024u;
 static const int	  RUNNER_LIMIT		   = 1024;
 static const int	  RUNNER_SCRIPT_LIMIT  = 2 * 1024 * 1024;
+static const int	  COMBAT_POINT_LIMIT   = 1024;
 
 struct icarusSoundEntry_t {
 	assetReference_t reference;
@@ -2337,9 +2338,9 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 			mapScriptRunner_t marker = { };
 			bool			  found;
 			float			  flags = 0.0f;
-			if ( ++combatPointCount > 1024 || ++candidates > RUNNER_LIMIT ||
-				 !entities.Vector( index, "origin", marker.origin, found ) || !found ||
-				 !entities.Scalar( index, "spawnflags", flags, found ) || ( flags != 0.0f && flags != 1.0f ) ) {
+			if ( ++combatPointCount > COMBAT_POINT_LIMIT || !entities.Vector( index, "origin", marker.origin, found ) ||
+				 !found || !entities.Scalar( index, "spawnflags", flags, found ) ||
+				 ( flags != 0.0f && flags != 1.0f ) ) {
 				common->Warning( "q3Convert: invalid or excessive JK2 combat point %d", index );
 				return false;
 			}
@@ -2358,6 +2359,8 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 		const jk2ArsenalPickup_t *arsenalPickup = classname != NULL ? JK2ArsenalPickup( entities, *classname ) : NULL;
 		if ( arsenalPickup != NULL ) {
 			if ( ++candidates > RUNNER_LIMIT ) {
+				common->Warning( "q3Convert: JK2 runner candidate limit %d exceeded at source entity %d", RUNNER_LIMIT,
+								 index );
 				return false;
 			}
 			mapScriptRunner_t pickup = { };
@@ -2654,6 +2657,8 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 			continue;
 		}
 		if ( ++candidates > RUNNER_LIMIT ) {
+			common->Warning( "q3Convert: JK2 runner candidate limit %d exceeded at source entity %d", RUNNER_LIMIT,
+							 index );
 			return false;
 		}
 		mapScriptRunner_t runner = { };
@@ -5793,7 +5798,7 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 				continue;
 			}
 			const uint64_t skipWork = uint64_t( skipBytes.Num( ) ) * 3 + assets.Diagnostic( ).references;
-			if ( skipWork > work || runners.entries.Num( ) >= RUNNER_LIMIT - 2 ) {
+			if ( skipWork > work || runners.entries.Num( ) - combatPointCount >= RUNNER_LIMIT - 2 ) {
 				return false;
 			}
 			work -= skipWork;
@@ -5861,7 +5866,7 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 				 !entities.Equal( *target, "endlevel" ) || destination == NULL ||
 				 !entities.Equal( *destination, "artus_mine" ) ||
 				 !entities.Vector( boundarySource, "origin", boundary.origin, found ) || !found ||
-				 runners.entries.Num( ) >= RUNNER_LIMIT ) {
+				 runners.entries.Num( ) - combatPointCount >= RUNNER_LIMIT ) {
 				common->Warning( "q3Convert: rejected authored Kejim Base exit 232" );
 				return false;
 			}
@@ -5961,7 +5966,8 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 			}
 		}
 		idStr nextMap;
-		if ( !IsKejimPostExit( entities ) || !haveExitTrigger || runners.entries.Num( ) >= RUNNER_LIMIT ||
+		if ( !IsKejimPostExit( entities ) || !haveExitTrigger ||
+			 runners.entries.Num( ) - combatPointCount >= RUNNER_LIMIT ||
 			 !ResolveKejimBaseDestination( assets, baseExitStem, settings.limits, work, nextMap,
 										   runners.playerDefinition ) ) {
 			common->Warning( "q3Convert: rejected the authored Post exit or unverified converted Base destination" );
