@@ -2,6 +2,10 @@
 #include "src/tools/q3converter/Q3SourceGrid.h"
 #include "src/tools/q3converter/Q3Proc.h"
 #include "src/tools/q3converter/Q3Geometry.h"
+#include "src/tools/q3converter/Q3BespinReceivers.h"
+#include "src/tools/q3converter/Q3BespinGroups.h"
+#include "src/tools/q3converter/Q3BespinRanking.h"
+#include "src/tools/q3converter/Q3BespinShaping.h"
 #include "src/tools/q3converter/Q3TriangleTrace.h"
 #include "src/tools/q3converter/Q3Lwo.h"
 #include "src/tools/q3converter/Q3Md3.h"
@@ -356,6 +360,52 @@ static void TestWorldTriangleOcclusion( ) {
 	settings.limits.context	  = &cancelAfter;
 	Check( !trace.Build( bsp, opaque, 1, settings, work ) && trace.TriangleCount( ) == 0,
 		   "triangle index ignored cancellation" );
+}
+
+static void TestBespinReceivers( ) {
+	fixture_t fixture;
+	PutInt( fixture.lumps[ LUMP_SHADERS ].Ptr( ) + 64, 0 );
+	unsigned char *vertices = fixture.lumps[ LUMP_VERTICES ].Ptr( );
+	PutFloat( vertices + 160, 0 );
+	PutFloat( vertices + 164, 1 );
+	for ( int i = 0; i < 3; ++i ) {
+		PutFloat( vertices + i * 80 + 60, -1.0f );
+	}
+	const idList<unsigned char> bytes = fixture.Build( );
+	bspView_t					bsp;
+	Check( bsp.Open( bytes.Ptr( ), bytes.Num( ) ), "receiver fixture BSP was rejected" );
+	geometrySettings_t		 settings;
+	geometryDiagnostic_t	 diagnostic;
+	idList<bespinReceiver_t> first;
+	idList<bespinReceiver_t> second;
+	uint64_t				 work = settings.limits.maximumReferences;
+	Check( SampleBespinReceivers( bsp, NULL, 0, 64, settings, work, first, diagnostic ) &&
+			   SampleBespinReceivers( bsp, NULL, 0, 64, settings, work, second, diagnostic ) && first.Num( ) == 64 &&
+			   second.Num( ) == 64 && diagnostic.referencesProcessed > 64,
+		   "deterministic receiver fixture failed to sample its only triangle" );
+	for ( int i = 0; i < first.Num( ) && i < second.Num( ); ++i ) {
+		const bespinReceiver_t &a = first[ i ];
+		const bespinReceiver_t &b = second[ i ];
+		Check( a.sourceSurface == 0 && a.normal[ 2 ] == -1 && a.position[ 2 ] == 0 && a.position[ 0 ] >= 0 &&
+				   a.position[ 1 ] >= 0 && a.position[ 0 ] + a.position[ 1 ] <= 1 &&
+				   memcmp( a.position, b.position, sizeof( a.position ) ) == 0 &&
+				   memcmp( a.normal, b.normal, sizeof( a.normal ) ) == 0,
+			   "receiver sample changed placement, source or authored normal" );
+	}
+	const bool omit[] = { false };
+	Check( !SampleBespinReceivers( bsp, omit, 1, 64, settings, work, first, diagnostic ) && first.Num( ) == 0,
+		   "receiver filter included an ineligible triangle" );
+	Check( !SampleBespinReceivers( bsp, omit, 0, 64, settings, work, first, diagnostic ) &&
+			   diagnostic.error == GEOMETRY_BAD_SETTINGS,
+		   "receiver sampler accepted a mismatched eligibility table" );
+	work = 1;
+	Check( !SampleBespinReceivers( bsp, NULL, 0, 64, settings, work, first, diagnostic ) &&
+			   diagnostic.error == GEOMETRY_WORK_LIMIT,
+		   "receiver sampler exceeded the shared work budget" );
+	settings.limits.memoryLimit = bytes.Num( );
+	Check( !SampleBespinReceivers( bsp, NULL, 0, 64, settings, work, first, diagnostic ) &&
+			   diagnostic.error == GEOMETRY_MEMORY_LIMIT,
+		   "receiver sampler exceeded the shared memory budget" );
 }
 
 static void TestSurfaceGeometry( ) {
@@ -1887,6 +1937,148 @@ static void TestAuthoredLightOverlapVolumes( ) {
 		   "convex overlap exceeded work budget or published a partial result" );
 }
 
+static bool RankFixtureVisibility( void *, const bespinReceiver_t &, const float emitter[ 3 ], uint64_t &,
+								   bool &visible ) {
+	visible = emitter[ 0 ] != 512;
+	return true;
+}
+
+static void TestBespinLightShaping( ) {
+	bespinLightLayout_t layout;
+	bespinLayoutLight_t light = { };
+	light.emitter[ 2 ]		  = 32;
+	for ( int axis = 0; axis < 3; ++axis ) {
+		light.radius[ axis ] = 128;
+		light.color[ axis ]	 = 1;
+	}
+	light.direct  = true;
+	light.key	  = true;
+	light.shadows = true;
+	layout.lights.Append( light );
+	const bespinReceiver_t	 right = { { 64, 0, 0 }, { 0, 0, 1 }, 0 };
+	const bespinReceiver_t	 left  = { { -64, 0, 0 }, { 0, 0, 1 }, 1 };
+	idList<bespinReceiver_t> receivers;
+	receivers.Append( right );
+	receivers.Append( left );
+	bespinLightScores_t scores;
+	for ( int i = 0; i < receivers.Num( ); ++i ) {
+		const float contribution = BespinReceiverContribution( light, receivers[ i ] );
+		scores.reference.Append( contribution );
+		scores.contributions.Append( contribution );
+	}
+	bspSettings_t			 limits;
+	uint64_t				 work = limits.maximumReferences;
+	bespinShapingReport_t	 report;
+	bespinLayoutDiagnostic_t diagnostic;
+	Check( ShapeBespinDirectLights( receivers, scores, 1, limits, work, layout, report, diagnostic ) &&
+			   report.shaped == 0 && report.originalContribution == report.predictedContribution &&
+			   layout.lights[ 0 ].radius[ 0 ] == 128,
+		   "full coverage changed source bounds" );
+	Check( ShapeBespinDirectLights( receivers, scores, 0.5f, limits, work, layout, report, diagnostic ) &&
+			   report.shaped == 1 && report.selectedContribution * 2 == report.originalContribution &&
+			   report.predictedContribution > 0,
+		   "shape coverage or estimated retained contribution changed" );
+	const bespinLayoutLight_t &shaped = layout.lights[ 0 ];
+	Check( shaped.origin[ 0 ] == 40 && shaped.radius[ 0 ] == 40 && shaped.radius[ 1 ] == 16 &&
+			   shaped.origin[ 2 ] == 8 && shaped.radius[ 2 ] == 24 && shaped.emitter[ 0 ] == 0 &&
+			   shaped.emitter[ 2 ] == 32 && shaped.key && shaped.shadows && shaped.direct,
+		   "shape lost stable tie, independent radii, physical emitter or roles" );
+	work = 0;
+	Check( !ShapeBespinDirectLights( receivers, scores, 0.5f, limits, work, layout, report, diagnostic ) &&
+			   diagnostic.error == BESPIN_LAYOUT_LIMIT && layout.lights[ 0 ].origin[ 0 ] == 40 && report.shaped == 0,
+		   "failed shape exposed partial changes" );
+}
+
+static void TestBespinLightRanking( ) {
+	const char		   text[] = "{\"classname\" \"worldspawn\"}\n"
+								"{\"classname\" \"light\" \"origin\" \"0 0 16\" \"light\" \"16\"}\n"
+								"{\"classname\" \"light\" \"origin\" \"256 0 16\" \"light\" \"16\"}\n"
+								"{\"classname\" \"light\" \"origin\" \"512 0 16\" \"light\" \"16\"}\n";
+	retainedLightSet_t retained;
+	Check( DecodeLightText( text, retained ) && retained.Count( ) == 3, "ranking fixture lights rejected" );
+	bspSettings_t			 limits;
+	bespinLightLayout_t		 layout;
+	bespinLayoutDiagnostic_t diagnostic;
+	uint64_t				 work = limits.maximumReferences;
+	Check( BuildBespinLightGroups( retained, 0, NULL, 0, limits, work, layout, diagnostic ) &&
+			   layout.lights.Num( ) == 3,
+		   "ranking fixture grouping failed" );
+	if ( layout.lights.Num( ) != 3 ) {
+		return;
+	}
+	idList<bespinReceiver_t> receivers;
+	for ( int i = 0; i < 3; ++i ) {
+		const bespinReceiver_t receiver = { { float( i * 256 ), 0, 0 }, { 0, 0, 1 }, 0 };
+		receivers.Append( receiver );
+	}
+	bespinLightRecipe_t recipe;
+	recipe.maxDirect  = 2;
+	recipe.shadowless = 1;
+	bespinLightScores_t scores;
+	Check( RankBespinDirectLights( retained, receivers, recipe, RankFixtureVisibility, NULL, limits, work, layout,
+								   scores, diagnostic ) &&
+			   scores.reference.Num( ) == 3 && scores.contributions.Num( ) == 9,
+		   "ranking fixture evaluation failed" );
+	Check( layout.lights[ 0 ].direct && layout.lights[ 0 ].key && layout.lights[ 0 ].shadows &&
+			   layout.lights[ 1 ].direct && !layout.lights[ 1 ].key && !layout.lights[ 1 ].shadows &&
+			   !layout.lights[ 2 ].direct,
+		   "light selection lost stable key, shadow budget or occlusion" );
+	if ( scores.contributions.Num( ) == 9 ) {
+		Check( scores.contributions[ 0 ] > 0 && scores.contributions[ 4 ] > 0 && scores.contributions[ 8 ] == 0 &&
+				   scores.reference[ 2 ] == 0,
+			   "receiver occlusion did not reach reference and grouped contributions" );
+	}
+	work = 1;
+	Check( !RankBespinDirectLights( retained, receivers, recipe, RankFixtureVisibility, NULL, limits, work, layout,
+									scores, diagnostic ) &&
+			   diagnostic.error == BESPIN_LAYOUT_LIMIT && scores.reference.Num( ) == 0 && layout.lights[ 1 ].direct &&
+			   !layout.lights[ 1 ].shadows,
+		   "ranking exhaustion exposed scores or modified the previous layout" );
+}
+
+static void TestBespinLightGroups( ) {
+	const char		   text[] = "{\"classname\" \"worldspawn\"}\n"
+								"{\"classname\" \"light\" \"origin\" \"0 0 0\" \"light\" \"16\"}\n"
+								"{\"classname\" \"light\" \"origin\" \"48 0 0\" \"light\" \"16\"}\n"
+								"{\"classname\" \"light\" \"origin\" \"96 0 0\" \"light\" \"16\"}\n";
+	retainedLightSet_t retained;
+	Check( DecodeLightText( text, retained ) && retained.Count( ) == 3,
+		   "grouping fixture did not decode three lights" );
+	bspSettings_t			 limits;
+	bespinLightLayout_t		 layout;
+	bespinLayoutDiagnostic_t diagnostic;
+	uint64_t				 work = limits.maximumReferences;
+	Check( BuildBespinLightGroups( retained, 64, NULL, 0, limits, work, layout, diagnostic ) &&
+			   layout.lights.Num( ) == 2 && layout.sources.Num( ) == 3,
+		   "complete-link grouping changed cluster count" );
+	if ( layout.lights.Num( ) == 2 && layout.sources.Num( ) == 3 ) {
+		const bespinLayoutLight_t &group	 = layout.lights[ 0 ];
+		const bespinLayoutLight_t &singleton = layout.lights[ 1 ];
+		const double			   radius	 = retained.Light( 0 )->nativeRadius;
+		const double			   power	 = 2 * retained.Light( 0 )->timeZeroColor[ 0 ] * radius * radius * radius;
+		Check( group.firstSource == 0 && group.sourceCount == 2 && layout.sources[ 0 ] == 1 &&
+				   layout.sources[ 1 ] == 2 && layout.sources[ 2 ] == 3 && group.emitter[ 0 ] == 24 &&
+				   group.origin[ 0 ] == 24 && group.radius[ 0 ] == radius + 24 &&
+				   fabs( double( group.color[ 0 ] ) * group.radius[ 0 ] * group.radius[ 0 ] * group.radius[ 0 ] -
+						 power ) < power * 1e-6 &&
+				   singleton.firstSource == 2 && singleton.sourceCount == 1 && singleton.origin[ 0 ] == 96 &&
+				   singleton.radius[ 0 ] == radius && singleton.color[ 0 ] == retained.Light( 2 )->timeZeroColor[ 0 ],
+			   "group geometry, source order or integrated energy changed" );
+	}
+	const bool visibility[] = { true, false, true, true, true, true, true, true, true };
+	Check( BuildBespinLightGroups( retained, 64, visibility, 9, limits, work, layout, diagnostic ) &&
+			   layout.lights.Num( ) == 2 && layout.lights[ 0 ].sourceCount == 1 &&
+			   layout.lights[ 1 ].sourceCount == 2 && layout.lights[ 1 ].emitter[ 0 ] == 72,
+		   "grouping admitted a non-mutually visible pair" );
+	Check( BuildBespinLightGroups( retained, 0, NULL, 0, limits, work, layout, diagnostic ) &&
+			   layout.lights.Num( ) == 3,
+		   "zero distance did not preserve the three sources" );
+	work = 1;
+	Check( !BuildBespinLightGroups( retained, 64, NULL, 0, limits, work, layout, diagnostic ) &&
+			   diagnostic.error == BESPIN_LAYOUT_LIMIT && layout.lights.Num( ) == 0,
+		   "failed grouping exposed a partial layout" );
+}
+
 static void TestRetainedLights( ) {
 	const char *text =
 		"{\"classname\" \"worldspawn\" \"ls_2r\" \"a\" \"ls_2g\" \"gm\" \"ls_2b\" \"ma\"}\n"
@@ -2654,6 +2846,10 @@ int main( int argc, char **argv ) {
 	TestWorldTriangleOcclusion( );
 	TestSurfaceGeometry( );
 	TestPatchGeometry( );
+	TestBespinReceivers( );
+	TestBespinLightGroups( );
+	TestBespinLightRanking( );
+	TestBespinLightShaping( );
 	TestSpriteExport( );
 	TestCollisionGeometry( );
 	TestFogVolume( );
