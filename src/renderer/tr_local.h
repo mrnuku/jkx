@@ -902,6 +902,7 @@ public:
 	virtual void			CaptureRenderToFile( const char *fileName, bool fixAlpha );
 	virtual void			CaptureRenderToFile( const char *fileName, bool fixAlpha, int outputWidth, int outputHeight );
 	virtual void			SetPortalSkyCaptureViewCallback( renderPortalSkyCaptureViewCallback_t callback );
+	virtual void SetLightGridBakeFilter( renderLightGridBakeFilter_t filter );
 	virtual void			UnCrop();
 	virtual void			GetCardCaps( bool &oldCard, bool &nv10or20 );
 	virtual bool			UploadImage( const char *imageName, const byte *data, int width, int height );
@@ -1116,6 +1117,11 @@ extern float				tr_levelshotProjectionShiftY;
 static ID_INLINE bool R_IsPortalSkyView( void ) {
 	return tr.viewDef != NULL && ( tr.viewDef->renderFlags & RF_PORTAL_SKY ) != 0;
 }
+
+void R_SetLightGridBakeFilter( renderLightGridBakeFilter_t filter );
+bool R_LightGridBakeExcludesEntity( const idRenderEntityLocal *entity );
+bool R_LightGridBakeExcludesLight( const idRenderLightLocal *light );
+bool R_LightGridBakeExcludesEffect( const idRenderWorld *world, int handle, bool loop, bool ambient );
 
 static ID_INLINE bool R_ShouldSuppressViewModelForLevelshot( int viewID, int allowSurfaceInViewID, int weaponDepthHackInViewID ) {
 	return tr.suppressLevelshotViewModels

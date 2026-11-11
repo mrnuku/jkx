@@ -801,6 +801,9 @@ void idRenderWorldLocal::AddAreaEntityRefs( int areaNum, const portalStack_t *ps
 
 	for ( ref = area->entityRefs.areaNext ; ref != &area->entityRefs ; ref = ref->areaNext ) {
 		entity = ref->entity;
+		if ( R_LightGridBakeExcludesEntity( entity ) ) {
+			continue;
+		}
 
 		// debug tool to allow viewing of only one entity at a time
 		if ( r_singleEntity.GetInteger() >= 0 && r_singleEntity.GetInteger() != entity->index ) {
@@ -944,6 +947,9 @@ void idRenderWorldLocal::AddAreaLightRefs( int areaNum, const portalStack_t *ps 
 
 	for ( lref = area->lightRefs.areaNext ; lref != &area->lightRefs ; lref = lref->areaNext ) {
 		light = lref->light;
+		if ( R_LightGridBakeExcludesLight( light ) ) {
+			continue;
+		}
 		if ( !( surface && untagged && subgroup ) &&
 			 !JKXLightVisible( JKXClassifyLight( light->lightShader->GetName( ) ), surface, untagged, subgroup,
 							   bake ) ) {

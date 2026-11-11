@@ -58,6 +58,87 @@ static const int LIGHTGRID_BAKE_MAX_ASYNC_READBACK_SLOTS = 16;
 static const int LIGHTGRID_BAKE_IDLE_SLEEP_MSEC = 1;
 static const int LIGHTGRID_BAKE_QUEUE_CRITICAL_SECTION = CRITICAL_SECTION_TWO;
 
+#include "LightGridBakeFilter.h"
+
+// Snapshot the game policy before the first capture. Keep the flags local
+// to the bake so the ordinary renderer and entity state stay intact.
+static renderLightGridBakeFilter_t lightGridGameFilter = NULL;
+class LightGridCaptureFilterScope;
+static const LightGridCaptureFilterScope *lightGridCaptureFilter = NULL;
+
+void R_SetLightGridBakeFilter( renderLightGridBakeFilter_t filter ) {
+	lightGridGameFilter = filter;
+}
+
+class LightGridCaptureFilterScope {
+public:
+	explicit LightGridCaptureFilterScope( idRenderWorldLocal *owner )
+		: world( owner ), oldSkipDecals( r_skipDecals.GetBool( ) ) {
+		int excludedEntities = 0;
+		int excludedLights	 = 0;
+		entities.SetNum( world->entityDefs.Num( ) );
+		lights.SetNum( world->lightDefs.Num( ) );
+		effects.SetNum( world->effectsDef.Num( ) );
+		for ( int i = 0; i < entities.Num( ); ++i ) {
+			const idRenderEntityLocal *entity = world->entityDefs[ i ];
+			const bool				   staticWorld =
+				entity != NULL && entity->parms.hModel != NULL && entity->parms.hModel->IsStaticWorldModel( );
+			entities[ i ] = entity == NULL || ( !staticWorld && ExcludeFromGame( LIGHTGRID_BAKE_ENTITY, i ) );
+			excludedEntities += entity != NULL && entities[ i ] != 0 ? 1 : 0;
+		}
+		for ( int i = 0; i < lights.Num( ); ++i ) {
+			lights[ i ] = world->lightDefs[ i ] == NULL || ExcludeFromGame( LIGHTGRID_BAKE_LIGHT, i );
+			excludedLights += world->lightDefs[ i ] != NULL && lights[ i ] != 0 ? 1 : 0;
+		}
+		for ( int i = 0; i < effects.Num( ); ++i ) {
+			effects[ i ] = world->effectsDef[ i ] == NULL || ExcludeFromGame( LIGHTGRID_BAKE_EFFECT, i );
+		}
+		lightGridCaptureFilter = this;
+		r_skipDecals.SetBool( true );
+		common->Printf( "bakeLightGrids: excluded %d transient entity defs and %d non-authored light defs; "
+						"transient effects and runtime decals suppressed\n",
+						excludedEntities, excludedLights );
+	}
+
+	~LightGridCaptureFilterScope( ) {
+		lightGridCaptureFilter = NULL;
+		r_skipDecals.SetBool( oldSkipDecals );
+	}
+
+	const idRenderWorldLocal *world;
+	idList<byte>			  entities;
+	idList<byte>			  lights;
+	idList<byte>			  effects;
+
+private:
+	bool ExcludeFromGame( lightGridBakeObject_t kind, int handle ) const {
+		return lightGridGameFilter != NULL && lightGridGameFilter( world, kind, handle );
+	}
+
+	bool oldSkipDecals;
+};
+
+bool R_LightGridBakeExcludesEntity( const idRenderEntityLocal *entity ) {
+	return entity != NULL && lightGridCaptureFilter != NULL &&
+		   LightGridBakeExcludesHandle( lightGridCaptureFilter->world, entity->world, entity->index,
+										lightGridCaptureFilter->entities.Ptr( ),
+										lightGridCaptureFilter->entities.Num( ) );
+}
+
+bool R_LightGridBakeExcludesLight( const idRenderLightLocal *light ) {
+	return light != NULL && lightGridCaptureFilter != NULL &&
+		   LightGridBakeExcludesHandle( lightGridCaptureFilter->world, light->world, light->index,
+										lightGridCaptureFilter->lights.Ptr( ), lightGridCaptureFilter->lights.Num( ) );
+}
+
+bool R_LightGridBakeExcludesEffect( const idRenderWorld *world, int handle, bool loop, bool ambient ) {
+	return lightGridCaptureFilter != NULL && world == lightGridCaptureFilter->world &&
+		   ( !loop || !ambient ||
+			 LightGridBakeExcludesHandle( lightGridCaptureFilter->world, world, handle,
+										  lightGridCaptureFilter->effects.Ptr( ),
+										  lightGridCaptureFilter->effects.Num( ) ) );
+}
+
 typedef struct lightGridBakeProgress_s {
 	const char *		jobName;
 	int					totalAreas;
@@ -1368,6 +1449,7 @@ static uint32_t LightGrid_CalculateBakeSettingsHash( const lightGridBakeOptions_
 	LightGrid_HashString( hash, "openQ4 lightgrid bake settings" );
 	LightGrid_HashInt( hash, LIGHTGRID_CURRENT_VERSION );
 	LightGrid_HashInt( hash, LIGHTGRID_BAKE_HEADER_VERSION );
+	LightGrid_HashInt( hash, 1 ); // Bake entity/light exclusion policy; invalidate pre-filter caches.
 	LightGrid_HashInt( hash, options.maxProbes );
 	LightGrid_HashInt( hash, options.bounces );
 	LightGrid_HashInt( hash, options.captureSize );
@@ -3625,6 +3707,11 @@ bool R_BakeCurrentLightGrids( const lightGridBakeOptions_t &options, const char 
 	}
 
 	idRenderWorldLocal *world = tr.primaryWorld;
+	if ( lightGridCaptureFilter != NULL ) {
+		common->Warning( "Light-grid bake already active" );
+		return false;
+	}
+	LightGridCaptureFilterScope captureFilterScope( world );
 	idStr baseName = world->mapName;
 	baseName.StripFileExtension();
 	idStr bakeLabel;
