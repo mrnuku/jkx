@@ -20,7 +20,8 @@ enum mapError_t {
 	MAP_GEOMETRY_ERROR,
 	MAP_WRITE_ERROR,
 	MAP_OUTPUT_LIMIT,
-	MAP_STRUCTURAL_ERROR
+	MAP_STRUCTURAL_ERROR,
+	MAP_LIGHT_ROLE_CONFLICT
 };
 
 struct mapFog_t {
@@ -103,6 +104,7 @@ struct mapReport_t {
 	int					 playerStarts		 = 0;
 	int					 sourceEntities		 = 0;
 	int					 structuralBrushes	 = 0;
+	int surfaceLightsRefreshed = 0;
 	int					 retainedLights		 = 0;
 	int					 trimmedPointLights	 = 0;
 	uint64_t			 pointRays			 = 0;
@@ -124,6 +126,12 @@ bool WriteSurfaceLightMaterials( idFile &file, const mapSettings_t &settings, ma
 
 bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, const mapSettings_t &settings,
 						mapReport_t &report );
+bool SpliceRetainedMapLights( const char *original, int originalSize, const char *replacement, int replacementSize,
+							  idFile &output, const mapSettings_t &settings, mapReport_t &report );
+bool SpliceSurfaceMapLights( const char *original, int originalSize, const char *replacement, int replacementSize,
+							 idFile &output, const mapSettings_t						 &settings,
+							 bool ( *validateRampMaterial )( const char * ), mapReport_t &report );
+
 bool WriteCollisionMaterials( idFile &file, const mapSettings_t &settings, mapReport_t &report );
 bool WriteEntityProvenance( idFile &file, const mapSettings_t &settings, mapReport_t &report );
 } // namespace q3converter
