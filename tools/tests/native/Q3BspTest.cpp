@@ -437,11 +437,38 @@ static void TestFogVolume( ) {
 		   "local fog bounds or entry plane lost" );
 	Check( DecodeFogVolume( view, 1, volume ) && volume.global && !volume.hasEntryPlane,
 		   "global fog was treated as a brush" );
+	PutInt( fog + 68, -1 );
+	bytes = fixture.Build( );
+	Check( view.Open( bytes.Ptr( ), bytes.Num( ) ) && DecodeFogVolume( view, 0, volume ) && !volume.global &&
+			   !volume.hasEntryPlane && volume.bounds[ 0 ][ 0 ] == -8 && volume.bounds[ 1 ][ 2 ] == 13,
+		   "local fog without an entry plane lost its bounds" );
 	PutInt( fog + 68, 6 );
 	ExpectError( fixture.Build( ), BSP_BAD_REFERENCE, "out-of-range fog entry side" );
 	PutInt( fog + 68, 5 );
 	PutInt( fog + 64, 1 );
 	ExpectError( fixture.Build( ), BSP_BAD_REFERENCE, "out-of-range fog brush" );
+}
+
+static void TestShaderFogParameters( ) {
+	const char	 source[] = "textures/test/water\n{\n"
+							"fogparms ( 0.25 0.5 0.75 ) 128\n"
+							"{\nmap textures/test/ripple\nsurfaceSprites effect 1 1 1 1\n}\n}\n"
+							"textures/test/invalid\n{\nfogparms ( 0.25 1.5 0.75 ) 128\n}\n";
+	shaderView_t shaders;
+	if ( !shaders.Open( reinterpret_cast<const unsigned char *>( source ), sizeof( source ) - 1 ) ) {
+		Check( false, "fog metadata shader fixture did not parse" );
+		return;
+	}
+	float	  color[ 3 ];
+	float	  depth	  = 0;
+	const int water	  = shaders.FindDirective( 0, -1, "fogparms" );
+	const int invalid = shaders.FindDirective( 1, -1, "fogparms" );
+	Check( DecodeShaderFogParameters( shaders, water, color, depth ) && color[ 0 ] == 0.25f && color[ 1 ] == 0.5f &&
+			   color[ 2 ] == 0.75f && depth == 128.0f,
+		   "fog metadata depends on the water draw stages" );
+	Check( !DecodeShaderFogParameters( shaders, invalid, color, depth ) &&
+			   !DecodeShaderFogParameters( shaders, -1, color, depth ),
+		   "missing or invalid fog metadata accepted" );
 }
 
 static void TestCollisionGeometry( ) {
@@ -560,6 +587,20 @@ static void TestSpriteExport( ) {
 	Check( view.Open( bytes.Ptr( ), bytes.Num( ) ) && WriteLwoModel( view, 0, flat, settings, report ) &&
 			   report.vertices == 4 && report.triangles == 2,
 		   "flat sprite patch did not export one native quad" );
+	for ( int i = 0; i < 9; ++i ) {
+		PutFloat( vertices + i * 80 + 16, 1.0f - float( i / 3 ) * 0.5f );
+	}
+	bytes = fixture.Build( );
+	testFile_t reflectedUv;
+	Check( view.Open( bytes.Ptr( ), bytes.Num( ) ) && WriteLwoModel( view, 0, reflectedUv, settings, report ) &&
+			   report.vertices == 4 && report.triangles == 2,
+		   "affine flipped UVs blocked native sprite quad export" );
+	PutFloat( vertices + 4 * 80 + 16, 0.25f );
+	bytes = fixture.Build( );
+	testFile_t warpedUv;
+	Check( view.Open( bytes.Ptr( ), bytes.Num( ) ) && !WriteLwoModel( view, 0, warpedUv, settings, report ) &&
+			   report.error == LWO_BAD_SPRITE && warpedUv.bytes.Num( ) == 0,
+		   "non-affine sprite UVs were flattened" );
 }
 
 
@@ -7383,6 +7424,7 @@ int main( int argc, char **argv ) {
 	TestSpriteExport( );
 	TestCollisionGeometry( );
 	TestFogVolume( );
+	TestShaderFogParameters( );
 	TestStaticMd3( );
 	TestMd3WeaponTagTrack( );
 	TestLwoExport( );

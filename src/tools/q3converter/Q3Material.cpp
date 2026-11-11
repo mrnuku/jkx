@@ -57,6 +57,9 @@ static bool SurfaceParm( const shaderView_t &source, int token, materialPlan_t &
 	} else if ( source.Equal( token, "water" ) ) {
 		plan.sourceWater = true;
 		plan.nonSolid	 = true;
+	} else if ( source.Equal( token, "lava" ) ) {
+		plan.sourceLava = true;
+		plan.nonSolid	= true;
 	} else if ( source.Equal( token, "detail" ) ) {
 		plan.sourceDetail = true;
 	} else if ( source.Equal( token, "nolightmap" ) ) {
@@ -178,6 +181,55 @@ static bool VideoStageSupported( const materialStage_t &stage, int stageCount ) 
 		   !stage.depthWrite && !stage.diffuse && !stage.environment && stage.alphaTest == MATERIAL_ALPHA_NONE;
 }
 
+struct surfaceSpriteOption_t {
+	const char *name;
+	int			arguments;
+};
+
+static const surfaceSpriteOption_t *SurfaceSpriteOption( const shaderView_t &source, int key ) {
+	static const surfaceSpriteOption_t options[] = {
+		{ "ssfademax", 1 },	 { "ssfadescale", 1 },	  { "ssvariance", 2 }, { "sswind", 1 },	  { "sswindidle", 1 },
+		{ "ssvertskew", 1 }, { "sshangdown", 0 },	  { "ssanyangle", 0 }, { "ssfaceup", 0 }, { "ssfxduration", 1 },
+		{ "ssfxgrow", 2 },	 { "ssfxalpharange", 2 }, { "ssfxweather", 0 } };
+	for ( const surfaceSpriteOption_t &option : options ) {
+		if ( source.Equal( key, option.name ) ) {
+			return &option;
+		}
+	}
+	return NULL;
+}
+
+static bool ValidateSurfaceSpriteOption( const shaderView_t &source, const surfaceSpriteOption_t &option, int key,
+										 int cursor, int end, float fadeDistance, bool &effect, bool &facing ) {
+	if ( fadeDistance == 0 || end - cursor != option.arguments ) {
+		return false;
+	}
+	if ( source.Equal( key, "ssfxweather" ) ) {
+		if ( !effect ) {
+			return false;
+		}
+		effect = false;
+		return true;
+	}
+	if ( option.arguments == 0 ) {
+		if ( facing ) {
+			return false;
+		}
+		facing = true;
+		return true;
+	}
+	for ( int i = cursor; i < end; ++i ) {
+		float value;
+		if ( !source.Number( i, value ) || value > 1000000 || ( value < 0 && !source.Equal( key, "ssfadescale" ) ) ||
+			 ( source.Equal( key, "ssfademax" ) && value <= fadeDistance ) ||
+			 ( source.Equal( key, "ssfxduration" ) && value == 0 ) ||
+			 ( source.Equal( key, "ssfxalpharange" ) && value > 1 ) ) {
+			return false;
+		}
+	}
+	return true;
+}
+
 static bool Stage( const shaderView_t &source, int index, const materialSettings_t &settings, materialStage_t &stage,
 				   materialDiagnostic_t &diagnostic, int &approximations ) {
 	stage							  = materialStage_t( );
@@ -187,6 +239,10 @@ static bool Stage( const shaderView_t &source, int index, const materialSettings
 	bool				 alphaVertex  = false;
 	bool				 rgbInverse	  = false;
 	bool				 alphaInverse = false;
+	float				 fadeDistance	   = 0;
+	bool				 spriteEffect	   = false;
+	bool				 spriteFacing	   = false;
+	int					 spriteAlphaCutoff = -1;
 	for ( int i = record->firstDirective; i < record->firstDirective + record->directiveCount; ++i ) {
 		const shaderDirective_t *directive = source.Directive( i );
 		int						 cursor	   = directive->firstToken;
@@ -196,7 +252,30 @@ static bool Stage( const shaderView_t &source, int index, const materialSettings
 			if ( !Poll( source, settings, diagnostic, key ) ) {
 				return false;
 			}
-			if ( source.Equal( key, "map" ) || source.Equal( key, "clampmap" ) ) {
+			if ( source.Equal( key, "surfacesprites" ) ) {
+				if ( stage.surfaceSprites || end - cursor != 5 ||
+					 ( !source.Equal( cursor, "vertical" ) && !source.Equal( cursor, "oriented" ) &&
+					   !source.Equal( cursor, "effect" ) ) ) {
+					return Fail( source, diagnostic, MATERIAL_BAD_SOURCE, key );
+				}
+				spriteEffect = source.Equal( cursor++, "effect" );
+				for ( int axis = 0; axis < 3; ++axis ) {
+					float dimension;
+					if ( !source.Number( cursor++, dimension ) || dimension <= 0 || dimension > 1000000 ) {
+						return Fail( source, diagnostic, MATERIAL_BAD_SOURCE, key );
+					}
+				}
+				if ( !source.Number( cursor++, fadeDistance ) || fadeDistance < 32 || fadeDistance > 1000000 ) {
+					return Fail( source, diagnostic, MATERIAL_BAD_SOURCE, key );
+				}
+				stage.surfaceSprites = true;
+			} else if ( const surfaceSpriteOption_t *option = SurfaceSpriteOption( source, key ) ) {
+				if ( !ValidateSurfaceSpriteOption( source, *option, key, cursor, end, fadeDistance, spriteEffect,
+												   spriteFacing ) ) {
+					return Fail( source, diagnostic, MATERIAL_BAD_SOURCE, key );
+				}
+				cursor = end;
+			} else if ( source.Equal( key, "map" ) || source.Equal( key, "clampmap" ) ) {
 				if ( cursor >= end || stage.image[ 0 ] != '\0' ||
 					 !source.CopyToken( cursor++, stage.image, sizeof( stage.image ) ) ) {
 					return Fail( source, diagnostic, MATERIAL_BAD_SOURCE, key );
@@ -247,6 +326,8 @@ static bool Stage( const shaderView_t &source, int index, const materialSettings
 					stage.alphaTest = MATERIAL_ALPHA_GT0;
 				} else if ( source.Equal( cursor, "lt128" ) ) {
 					stage.alphaTest = MATERIAL_ALPHA_LT128;
+				} else if ( source.Equal( cursor, "ge192" ) ) {
+					spriteAlphaCutoff = cursor;
 				} else {
 					return Fail( source, diagnostic, MATERIAL_UNSUPPORTED, cursor );
 				}
@@ -269,10 +350,22 @@ static bool Stage( const shaderView_t &source, int index, const materialSettings
 					stage.constantAlpha = false;
 					stage.alphaWave		= materialWave_t( );
 					stage.color[ 3 ]	= 1;
+					stage.portalFadeDistance  = 0;
+					stage.sourceAlphaSpecular = false;
 					alphaVertex	 = false;
 					alphaInverse = false;
 				}
-				if ( source.Equal( cursor, "wave" ) ) {
+				if ( !rgb && source.Equal( cursor, "portal" ) ) {
+					++cursor;
+					stage.portalFadeDistance = 256;
+					if ( cursor < end && !source.Number( cursor++, stage.portalFadeDistance ) ) {
+						return Fail( source, diagnostic, MATERIAL_BAD_SOURCE, key );
+					}
+					if ( stage.portalFadeDistance <= 0 || stage.portalFadeDistance > 1000000 ) {
+						return Fail( source, diagnostic, MATERIAL_BAD_SOURCE, key );
+					}
+					continue;
+				} else if ( source.Equal( cursor, "wave" ) ) {
 					++cursor;
 					materialWave_t &wave = rgb ? stage.rgbWave : stage.alphaWave;
 					for ( int kind = materialWave_t::SIN; cursor < end && kind <= materialWave_t::RANDOM_STEP;
@@ -335,6 +428,8 @@ static bool Stage( const shaderView_t &source, int index, const materialSettings
 				} else if ( rgb && source.Equal( cursor, "lightingdiffuse" ) ) {
 					stage.sourceLightingDiffuse = true;
 					++approximations;
+				} else if ( !rgb && source.Equal( cursor, "lightingspecular" ) ) {
+					stage.sourceAlphaSpecular = true;
 				} else if ( !source.Equal( cursor, "identity" ) &&
 							!( rgb && source.Equal( cursor, "identitylighting" ) ) ) {
 					return Fail( source, diagnostic, MATERIAL_UNSUPPORTED, cursor );
@@ -416,6 +511,10 @@ static bool Stage( const shaderView_t &source, int index, const materialSettings
 			}
 		}
 	}
+	// The native material can omit this cutoff only when it omits the sprite draw.
+	if ( spriteAlphaCutoff >= 0 && !stage.surfaceSprites ) {
+		return Fail( source, diagnostic, MATERIAL_UNSUPPORTED, spriteAlphaCutoff );
+	}
 	if ( stage.image[ 0 ] == '\0' ) {
 		return Fail( source, diagnostic, MATERIAL_BAD_SOURCE, -1 );
 	}
@@ -423,7 +522,9 @@ static bool Stage( const shaderView_t &source, int index, const materialSettings
 	// geometry attribute preparation; never silently tint RGB to recover alpha.
 	const bool alphaUnused = stage.alphaTest == MATERIAL_ALPHA_NONE && stage.blend != MATERIAL_ALPHA &&
 							 stage.blend != MATERIAL_ALPHA_ADD && stage.blend != MATERIAL_CUSTOM;
-	if ( ( ( rgbVertex != alphaVertex || rgbInverse != alphaInverse ) && !alphaUnused ) ||
+	const bool opaqueVertexAlpha = settings.vertexAlphaIsOpaque && rgbVertex && stage.constantAlpha && !alphaVertex &&
+								   !rgbInverse && !alphaInverse;
+	if ( ( ( rgbVertex != alphaVertex || rgbInverse != alphaInverse ) && !alphaUnused && !opaqueVertexAlpha ) ||
 		 ( alphaVertex && !rgbVertex ) || ( alphaInverse && !rgbInverse ) || ( rgbVertex && rgbInverse ) ) {
 		return Fail( source, diagnostic, MATERIAL_UNSUPPORTED,
 					 record->firstDirective < source.DirectiveCount( )
@@ -605,6 +706,9 @@ bool WriteInverseAlphaEmission( idFile &file, const unsigned char *rgba, size_t 
 }
 
 void materialPlan_t::Clear( ) {
+	excludedSurfaceSpriteStages = 0;
+	sourcePortal				= false;
+	portalFadeDistance			= 0;
 	sourceFog = false;
 	fogDepth  = 0;
 	for ( int axis = 0; axis < 3; ++axis ) {
@@ -617,7 +721,10 @@ void materialPlan_t::Clear( ) {
 	sourceCloudHeight	  = 0;
 	sourceForcefield	  = false;
 	sourceWater			  = false;
+	sourceLava				  = false;
+	sourceFlare[ 0 ]		  = '\0';
 	sourceNoVertexShadows = false;
+	sourceOpaqueSort		  = false;
 	sourceSeeThroughSort  = false;
 	sourcePolygonOffset	  = false;
 	sourceSprite		  = false;
@@ -659,6 +766,20 @@ void materialPlan_t::Clear( ) {
 	approximations		   = 0;
 }
 
+bool IsPortalShader( const shaderView_t &source, int shader ) {
+	const shaderRecord_t *record = source.Shader( shader );
+	if ( record == NULL ) {
+		return false;
+	}
+	for ( int i = record->firstDirective; i < record->firstDirective + record->directiveCount; ++i ) {
+		const shaderDirective_t *directive = source.Directive( i );
+		if ( directive->stage == -1 && source.Equal( directive->firstToken, "portal" ) ) {
+			return true;
+		}
+	}
+	return false;
+}
+
 bool PlanMaterial( const shaderView_t &source, int shader, const materialSettings_t &settings, materialPlan_t &plan,
 				   materialDiagnostic_t &diagnostic ) {
 	plan.Clear( );
@@ -687,17 +808,14 @@ bool PlanMaterial( const shaderView_t &source, int shader, const materialSetting
 		if ( !Poll( source, settings, diagnostic, key ) ) {
 			return false;
 		}
-		if ( source.Equal( key, "fogparms" ) ) {
-			if ( directive->tokenCount != 7 || plan.fogDepth > 0 || source.Token( key + 1 )->kind != SHADER_LPAREN ||
-				 source.Token( key + 5 )->kind != SHADER_RPAREN || !source.Number( key + 6, plan.fogDepth ) ||
-				 plan.fogDepth <= 0 ) {
+		if ( source.Equal( key, "portal" ) && directive->tokenCount == 1 ) {
+			if ( plan.sourcePortal ) {
 				return Fail( source, diagnostic, MATERIAL_BAD_SOURCE, key );
 			}
-			for ( int channel = 0; channel < 3; ++channel ) {
-				if ( !source.Number( key + 2 + channel, plan.fogColor[ channel ] ) || plan.fogColor[ channel ] < 0 ||
-					 plan.fogColor[ channel ] > 1 ) {
-					return Fail( source, diagnostic, MATERIAL_BAD_SOURCE, key );
-				}
+			plan.sourcePortal = true;
+		} else if ( source.Equal( key, "fogparms" ) ) {
+			if ( plan.fogDepth > 0 || !DecodeShaderFogParameters( source, i, plan.fogColor, plan.fogDepth ) ) {
+				return Fail( source, diagnostic, MATERIAL_BAD_SOURCE, key );
 			}
 		} else if ( source.Equal( key, "skyparms" ) ) {
 			char name[ 512 ];
@@ -716,10 +834,13 @@ bool PlanMaterial( const shaderView_t &source, int shader, const materialSetting
 			++plan.approximations;
 		} else if ( source.Equal( key, "polygonoffset" ) && directive->tokenCount == 1 ) {
 			plan.sourcePolygonOffset = true;
-		} else if ( source.Equal( key, "sort" ) && directive->tokenCount == 2 &&
-					source.Equal( key + 1, "seethrough" ) ) {
-			plan.sourceSeeThroughSort = true;
-			++plan.approximations;
+		} else if ( source.Equal( key, "sort" ) && directive->tokenCount == 2 ) {
+			plan.sourceOpaqueSort	  = source.Equal( key + 1, "opaque" );
+			plan.sourceSeeThroughSort = source.Equal( key + 1, "seethrough" );
+			if ( !plan.sourceOpaqueSort && !plan.sourceSeeThroughSort ) {
+				return Fail( source, diagnostic, MATERIAL_UNSUPPORTED, key + 1 );
+			}
+			plan.approximations += plan.sourceSeeThroughSort ? 1 : 0;
 		} else if ( source.Equal( key, "deformvertexes" ) && directive->tokenCount == 2 &&
 					source.Equal( key + 1, "autosprite" ) ) {
 			if ( plan.sourceSprite || plan.sourceWaveDeform ) {
@@ -767,6 +888,14 @@ bool PlanMaterial( const shaderView_t &source, int shader, const materialSetting
 			++plan.approximations;
 		} else if ( source.LightingKind( i ) != SHADER_LIGHT_NONE ) {
 			++plan.retainedLightingLines;
+		} else if ( source.Equal( key, "q3map_flare" ) ) {
+			char name[ 512 ];
+			if ( directive->tokenCount != 2 || !source.CopyToken( key + 1, name, sizeof( name ) ) ||
+				 !archiveView_t::Normalize( name, plan.sourceFlare ) ) {
+				return Fail( source, diagnostic, MATERIAL_BAD_SOURCE, key );
+			}
+			++plan.retainedLightingLines;
+			++plan.approximations;
 		} else if ( source.Equal( key, "qer_editorimage" ) || source.Equal( key, "qer_trans" ) ||
 					( source.Equal( key, "qer_nocarve" ) && directive->tokenCount == 1 ) ) {
 			++plan.editorOnlyLines;
@@ -792,6 +921,9 @@ bool PlanMaterial( const shaderView_t &source, int shader, const materialSetting
 			return Fail( source, diagnostic, MATERIAL_UNSUPPORTED, key );
 		}
 	}
+	if ( plan.sourcePortal && ( plan.sourceFog || plan.sourceSky || plan.sourceSprite || plan.sourceWaveDeform ) ) {
+		return Fail( source, diagnostic, MATERIAL_UNSUPPORTED, record->nameToken );
+	}
 	plan.surface.type = NativeRavenMaterial( plan.sourceMaterial );
 	if ( plan.sourceMaterial <= 0 && plan.sourceMetalSteps ) {
 		plan.surface.type = SURFACE_METAL;
@@ -812,7 +944,8 @@ bool PlanMaterial( const shaderView_t &source, int shader, const materialSetting
 	}
 	if ( plan.sourceSky ) {
 		if ( record->stageCount != 0 || plan.skyBox[ 0 ] == '\0' || plan.sourceSprite || plan.sourceWaveDeform ||
-			 plan.sourceWater || plan.sourceSeeThroughSort || settings.maximumStages < 1 ) {
+			 plan.sourceWater || plan.sourceLava || plan.sourceSeeThroughSort || plan.sourceOpaqueSort ||
+			 settings.maximumStages < 1 ) {
 			return Fail( source, diagnostic, MATERIAL_UNSUPPORTED, record->nameToken );
 		}
 		plan.noShadows	  = true;
@@ -838,7 +971,8 @@ bool PlanMaterial( const shaderView_t &source, int shader, const materialSetting
 			 glow.modifiers[ 0 ].values[ 0 ] != 2 || glow.modifiers[ 0 ].values[ 1 ] != 0 ||
 			 strcmp( skin.image, "models/map_objects/imp_mine/turret_chair" ) != 0 || skin.blend != MATERIAL_ALPHA ||
 			 !skin.sourceLightingDiffuse || skin.modifierCount != 0 || skin.animated || glow.animated || skin.video ||
-			 glow.video || skin.environment || glow.environment || skin.alphaTest != MATERIAL_ALPHA_NONE ||
+			 glow.video || skin.environment || glow.environment || skin.sourceAlphaSpecular ||
+			 glow.sourceAlphaSpecular || skin.alphaTest != MATERIAL_ALPHA_NONE ||
 			 glow.alphaTest != MATERIAL_ALPHA_NONE || skin.constantAlpha || glow.constantAlpha || skin.constantRgb ||
 			 glow.constantRgb || skin.alphaWave.kind != materialWave_t::NONE ||
 			 glow.alphaWave.kind != materialWave_t::NONE || skin.rgbWave.kind != materialWave_t::NONE ||
@@ -870,10 +1004,57 @@ bool PlanMaterial( const shaderView_t &source, int shader, const materialSetting
 			plan.stages.Clear( );
 			return false;
 		}
+		if ( stage.sourceAlphaSpecular ) {
+			if ( kept != 0 || !opaqueLightmap || stage.blend != MATERIAL_FILTER ||
+				 stage.alphaTest != MATERIAL_ALPHA_NONE || stage.surfaceSprites || plan.sourcePortal ||
+				 plan.sourceSprite ) {
+				return Fail( source, diagnostic, MATERIAL_UNSUPPORTED, record->nameToken );
+			}
+			// This filter multiplies framebuffer RGB without source alpha.
+			// Native diffuse already replaces the lightmap and its framebuffer alpha.
+			++plan.approximations;
+		}
+		if ( stage.surfaceSprites ) {
+			if ( stage.video || plan.sourcePortal || plan.sourceSprite ) {
+				return Fail( source, diagnostic, MATERIAL_UNSUPPORTED, record->nameToken );
+			}
+			++plan.excludedSurfaceSpriteStages;
+			++plan.approximations;
+			continue;
+		}
 		if ( stage.video && !VideoStageSupported( stage, record->stageCount ) ) {
 			plan.stages.Clear( );
 			return Fail( source, diagnostic, MATERIAL_UNSUPPORTED,
 						 source.Directive( source.Stage( i )->firstDirective )->firstToken );
+		}
+		if ( plan.sourcePortal ) {
+			if ( stage.portalFadeDistance > 0 ) {
+				if ( plan.portalFadeDistance > 0 || strcmp( stage.image, "gfx/colors/black" ) != 0 ||
+					 stage.sourceFactor != FACTOR_ONE || stage.destinationFactor != FACTOR_ONE_MINUS_SRC_ALPHA ||
+					 stage.animated || stage.video || stage.environment || stage.modifierCount != 0 ||
+					 stage.alphaTest != MATERIAL_ALPHA_NONE || stage.rgbWave.kind != materialWave_t::NONE ||
+					 stage.vertexColor || stage.inverseVertexColor || stage.constantRgb ) {
+					return Fail( source, diagnostic, MATERIAL_UNSUPPORTED, record->nameToken );
+				}
+				// Native mirrors have no distance-dependent black overlay.
+				plan.portalFadeDistance = stage.portalFadeDistance;
+				++plan.approximations;
+			} else if ( stage.environment && stage.blend == MATERIAL_ADD && stage.frameCount == 1 && !stage.video &&
+						!stage.depthWrite && stage.alphaTest == MATERIAL_ALPHA_NONE ) {
+				// The native mirror already supplies a live reflection. Omit Raven's additive 2D fake reflection.
+				++plan.approximations;
+			} else if ( !stage.environment && !stage.video && stage.blend != MATERIAL_OPAQUE &&
+						!stage.sourceLightingDiffuse && strcmp( stage.image, "$lightmap" ) != 0 ) {
+				// The opaque mirror stage already fills depth under the overlays.
+				stage.depthWrite	  = false;
+				plan.stages[ kept++ ] = stage;
+			} else {
+				return Fail( source, diagnostic, MATERIAL_UNSUPPORTED, record->nameToken );
+			}
+			continue;
+		}
+		if ( stage.portalFadeDistance > 0 ) {
+			return Fail( source, diagnostic, MATERIAL_UNSUPPORTED, record->nameToken );
 		}
 		if ( generator ) {
 			const bool	lightning = kept < 3;
@@ -902,7 +1083,16 @@ bool PlanMaterial( const shaderView_t &source, int shader, const materialSetting
 		if ( strcmp( stage.image, "$lightmap" ) == 0 ) {
 			opaqueLightmap = opaqueLightmap || stage.blend == MATERIAL_OPAQUE;
 			++plan.excludedLightmapStages;
-			continue;
+			if ( record->stageCount != 1 || !opaqueLightmap || stage.alphaTest != MATERIAL_ALPHA_NONE ||
+				 stage.modifierCount != 0 || stage.environment || stage.animated || stage.vertexColor ||
+				 stage.inverseVertexColor || stage.constantRgb || stage.constantAlpha ||
+				 stage.rgbWave.kind != materialWave_t::NONE || stage.alphaWave.kind != materialWave_t::NONE ||
+				 stage.sourceLightingDiffuse || stage.glow || stage.detail ) {
+				continue;
+			}
+			// A standalone lightmap has no authored albedo. Relight a neutral white receiver.
+			memcpy( stage.image, "_white", sizeof( "_white" ) );
+			++plan.approximations;
 		}
 		if ( stage.detail ) {
 			++plan.enabledDetailStages;
@@ -948,6 +1138,13 @@ bool PlanMaterial( const shaderView_t &source, int shader, const materialSetting
 			 plan.stages[ 0 ].alphaTest == MATERIAL_ALPHA_NONE && !plan.stages[ 0 ].detail && !plan.stages[ 0 ].glow ) {
 			kept = 0;
 			++plan.approximations;
+		}
+		if ( kept == 1 && record->stageCount == 2 && !plan.sourceSprite && stage.blend == MATERIAL_OPAQUE &&
+			 stage.alphaTest == MATERIAL_ALPHA_NONE && plan.stages[ 0 ].blend == MATERIAL_ADD &&
+			 plan.stages[ 0 ].alphaTest == MATERIAL_ALPHA_NONE && !plan.stages[ 0 ].depthWrite &&
+			 !plan.stages[ 0 ].glow ) {
+			// GL_ONE, GL_ZERO replaces the preceding additive color at every covered fragment.
+			kept = 0;
 		}
 		if ( kept == 0 && plan.sourceSprite ) {
 			plan.translucent = stage.blend != MATERIAL_OPAQUE;
@@ -998,7 +1195,9 @@ bool PlanMaterial( const shaderView_t &source, int shader, const materialSetting
 		plan.stages.Clear( );
 		return Fail( source, diagnostic, MATERIAL_WORK_LIMIT, record->nameToken );
 	}
-	if ( kept == 0 ) {
+	if ( plan.sourcePortal ) {
+		plan.noShadows = true;
+	} else if ( kept == 0 ) {
 		return Fail( source, diagnostic, MATERIAL_UNSUPPORTED, record->nameToken );
 	}
 	plan.sourceShader = shader;
@@ -1047,9 +1246,11 @@ bool WriteMaterial( const shaderView_t &source, const materialPlan_t &plan, cons
 	const int imageCount = plan.sourceSky ? 6 : MaterialImageCount( plan );
 	if ( ( plan.sourceSprite && ( plan.sourceSky || plan.sourceWaveDeform || plan.implicitImage ) ) || imageCount < 0 ||
 		 resolvedCount < imageCount || !plan.valid ||
-		 ( plan.sourceSky ? plan.stages.Num( ) != 0 || settings.maximumStages < 1 : plan.stages.Num( ) < 1 ) ||
+		 ( plan.sourceSky ? plan.stages.Num( ) != 0 || settings.maximumStages < 1
+						  : !plan.sourcePortal && plan.stages.Num( ) < 1 ) ||
+		 ( plan.sourcePortal && ( !settings.boundWorldMirror || plan.sourceSky || plan.implicitImage ) ) ||
 		 plan.stages.Num( ) > settings.maximumStages || NativeSurfaceName( plan.surface.type ) == NULL ||
-		 plan.surface.flags >= SURFACE_FLAG_COUNT || resolvedImages == NULL ||
+		 plan.surface.flags >= SURFACE_FLAG_COUNT || ( imageCount != 0 && resolvedImages == NULL ) ||
 		 ( !plan.implicitImage && source.Shader( plan.sourceShader ) == NULL ) ||
 		 ( plan.implicitImage && ( plan.sourceShader != -1 || plan.stages.Num( ) != 1 ) ) ||
 		 !archiveView_t::Normalize( nativeName, checked ) ) {
@@ -1262,7 +1463,22 @@ bool WriteMaterial( const shaderView_t &source, const materialPlan_t &plan, cons
 	if ( plan.sourceWater ) {
 		out.Text( "water\n" );
 	}
-	if ( plan.sourceSeeThroughSort ) {
+	if ( plan.sourceLava ) {
+		out.Text( "lava\n" );
+	}
+	if ( plan.sourceFlare[ 0 ] != '\0' ) {
+		out.Text( "// Raven q3map_flare " );
+		out.Text( plan.sourceFlare );
+		out.Text( "; compiled flare rendering is not converted.\n" );
+	}
+	if ( plan.excludedSurfaceSpriteStages != 0 ) {
+		out.Text( "// Omitted Raven surface sprite stages: " );
+		out.Scalar( float( plan.excludedSurfaceSpriteStages ) );
+		out.Text( ".\n" );
+	}
+	if ( plan.sourceOpaqueSort ) {
+		out.Text( "sort opaque\n" );
+	} else if ( plan.sourceSeeThroughSort ) {
 		out.Text( "sort medium\n" );
 	}
 	if ( plan.sourcePolygonOffset ) {
@@ -1317,6 +1533,14 @@ bool WriteMaterial( const shaderView_t &source, const materialPlan_t &plan, cons
 		out.Text( cubeRoot );
 		out.Text( "\"\ntexgen skybox\nrgb 1\n}\n}\n" );
 		return diagnostic.error == MATERIAL_OK;
+	}
+	if ( plan.sourcePortal ) {
+		if ( plan.portalFadeDistance > 0 ) {
+			out.Text( "// Raven portal alpha range " );
+			out.Scalar( plan.portalFadeDistance );
+			out.Text( " is not applied by the native mirror.\n" );
+		}
+		out.Text( "{\nblend gl_one, gl_zero\nmirrorRenderMap 512 512\nrgb 1\n}\n" );
 	}
 	if ( plan.nativeSpecular ) {
 		out.Text( "bumpmap _flat\n{\nblend specularmap\nmap _white\n" );
@@ -1440,6 +1664,9 @@ bool WriteMaterial( const shaderView_t &source, const materialPlan_t &plan, cons
 				out.Text( "alpha " );
 				out.Scalar( stage.color[ 3 ] );
 				out.Text( "\n" );
+			}
+			if ( stage.sourceAlphaSpecular ) {
+				out.Text( "// Raven lightingSpecular changed only the replaced framebuffer alpha.\n" );
 			}
 			if ( stage.ignoreAlphaTest ) {
 				out.Text( "ignoreAlphaTest\n" );

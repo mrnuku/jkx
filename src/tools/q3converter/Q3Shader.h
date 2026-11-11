@@ -135,5 +135,7 @@ private:
 	bool Structure( bool store );
 	bool SkipLines( int &cursor );
 };
+
+bool DecodeShaderFogParameters( const shaderView_t &source, int directiveIndex, float color[ 3 ], float &depth );
 } // namespace q3converter
 #endif

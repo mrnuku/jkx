@@ -96,6 +96,9 @@ struct materialStage_t {
 	bool				  detail				= false;
 	bool				  environment			= false;
 	bool			sourceLightingDiffuse = false;
+	bool				  sourceAlphaSpecular							= false;
+	bool				  surfaceSprites								= false;
+	float				  portalFadeDistance							= 0;
 	int				sourceStage			  = -1;
 	char			image[ 512 ]		  = { 0 };
 	char				  frameImages[ MAX_MATERIAL_FRAMES - 1 ][ 512 ] = { { 0 } };
@@ -119,6 +122,9 @@ struct materialStage_t {
 };
 
 struct materialPlan_t {
+	int						excludedSurfaceSpriteStages = 0;
+	bool					sourcePortal				= false;
+	float					portalFadeDistance			= 0;
 	bool					sourceFog				  = false;
 	float					fogColor[ 3 ]			  = { 0, 0, 0 };
 	float					fogDepth				  = 0;
@@ -128,7 +134,10 @@ struct materialPlan_t {
 	float					sourceCloudHeight		  = 0;
 	bool					sourceForcefield		  = false;
 	bool					sourceWater				  = false;
+	bool					sourceLava					= false;
+	char					sourceFlare[ 512 ]			= { 0 };
 	bool					sourceNoVertexShadows	  = false;
+	bool					sourceOpaqueSort			= false;
 	bool					sourceSeeThroughSort	  = false;
 	bool					sourceCrystalReflectionUv = false;
 	bool					sourcePolygonOffset		  = false;
@@ -181,9 +190,12 @@ struct materialSettings_t {
 	bspSettings_t limits;
 	int			  maximumStages = 64;
 	uint64_t	  outputLimit	= 1024u * 1024u;
+	bool		  boundWorldMirror				= false;
 	bool		  actorFill		= false;
 	bool		  entityModeFrames = false;
 	bool		  assumeZeroEntityTextureOffset = false;
+	// Caller has verified opaque alpha on the exported geometry using this material.
+	bool vertexAlphaIsOpaque = false;
 };
 
 bool PlanMaterial( const shaderView_t &source, int shader, const materialSettings_t &settings, materialPlan_t &plan,
@@ -198,6 +210,7 @@ bool PlanImplicitMaterial( const char *image, const materialSettings_t &settings
 int MaterialImageCount( const materialPlan_t &plan );
 bool WriteInverseAlphaEmission( idFile &file, const unsigned char *rgba, size_t length, int width, int height,
 								const materialSettings_t &settings, materialDiagnostic_t &diagnostic );
+bool IsPortalShader( const shaderView_t &source, int shader );
 bool WriteMaterial( const shaderView_t &source, const materialPlan_t &plan, const char *nativeName,
 					const char *const *resolvedImages, int resolvedCount, idFile &file,
 					const materialSettings_t &settings, materialDiagnostic_t &diagnostic );

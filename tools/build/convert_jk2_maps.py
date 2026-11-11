@@ -297,6 +297,13 @@ def main() -> None:
         entries = report["maps"]
 
     if args.phase in ("all", "compile"):
+        previous_engine_hash = report.get("compileEngineSha256")
+        if previous_engine_hash is not None:
+            for entry in entries.values():
+                compiled = entry.get("compile", {})
+                if compiled.get("status") in ("compiled", "failed"):
+                    compiled.setdefault("engineSha256", previous_engine_hash)
+                    compiled.setdefault("mapSha256", entry["export"]["mapSha256"])
         report["compileEngineSha256"] = client_hash
         candidates = [(name, entry) for name, entry in entries.items()
                       if entry.get("export", {}).get("status") == "exported" and "compile" not in entry]
@@ -319,6 +326,8 @@ def main() -> None:
             for name, entry in batch:
                 entry["compile"] = validate_compile(profile, entry, *results[name])
                 entry["compile"]["log"] = f"jkx/logs/{label}.log"
+                entry["compile"]["engineSha256"] = client_hash
+                entry["compile"]["mapSha256"] = entry["export"]["mapSha256"]
                 print(f'{name}: {entry["compile"]["status"]}', flush=True)
             publish_report(profile, report)
     print("Export:", dict(Counter(entry.get("export", {}).get("status", "pending") for entry in entries.values())))
