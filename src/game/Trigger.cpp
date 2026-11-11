@@ -720,6 +720,13 @@ void idTrigger_Multi::Event_Touch( idEntity *other, trace_t *trace ) {
 		}
 	}
 
+	if ( spawnArgs.GetBool( "jkx_require_use" ) && gameLocal.world != NULL && !gameLocal.isMultiplayer &&
+		 idStr::Icmp( gameLocal.world->spawnArgs.GetString( "jkx_title" ), "jk2" ) == 0 &&
+		 ( !other->IsType( idPlayer::Type ) ||
+		   ( static_cast<idPlayer *>( other )->usercmd.buttons & BUTTON_USE ) == 0 ) ) {
+		return;
+	}
+
 	if ( nextTriggerTime > gameLocal.time ) {
 		// can't retrigger until the wait is over
 		return;

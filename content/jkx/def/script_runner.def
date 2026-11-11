@@ -5,3 +5,12 @@ entityDef jkx_script_runner {
 entityDef jkx_relay {
 	"spawnclass" "idTarget_JKXRelay"
 }
+
+entityDef damage_jkx_fall {
+	"damage" "1"
+	"noArmor" "1"
+	"noDifficultyScale" "1"
+	"noDynamicProtection" "1"
+	"knockback" "0"
+	"push" "0"
+}

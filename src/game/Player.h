@@ -514,6 +514,9 @@ public:
 	bool					SelectSpawnPoint( idVec3 &origin, idAngles &angles );
 	void					SpawnFromSpawnSpot( void );
 	virtual void			SpawnToPoint( const idVec3	&spawn_origin, const idAngles &spawn_angles );
+	static bool UsesJK2MovementBounds( );
+	static float MovementHullHeight( bool crouched );
+	static float MovementViewHeight( bool crouched );
 	void					SetClipModel( bool forceSpectatorBBox = false );	// spectator mode uses a different bbox size
 
 	void					SavePersistantInfo( void );
@@ -1263,6 +1266,8 @@ private:
 	// mekberg:	added sethealth
 	void					Event_SetHealth					( float newHealth );
 	void					Event_SetArmor					( float newArmor );
+	void Event_JKXSetActor( const char *field, float value );
+	void Event_JKXGetArmor( );
 
 	void					Event_SetExtraProjPassEntity( idEntity* _extraProjPassEntity );
 	void					Event_DamageEffect			( const char *damageDefName, idEntity* _damageFromEnt  );
