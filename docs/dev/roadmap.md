@@ -1933,6 +1933,16 @@ and a packed source-grid writer remain open.
   The corrected Release build passed the BSP, archive and material fixtures
   and exported a distinct fixed tripmine beam material. Clangd reported zero
   source diagnostics and 367 failures from its `ExtractFunction` check mode.
+  In the published two-map profile, normal input from Base spawn killed the
+  security officer, collected key 1, unlocked and crossed door 315, and then
+  crossed coolant door 316 alive at 29 health. All six coolant actors spawned
+  after the approach. The original observer rejected the approach at 16.45
+  units off its nominal centerline. Rechecking the same log with the crossing's
+  24-unit tolerance confirmed continuous movement and the actual door crossing.
+  Normal input from Post spawn cleared ten navigation checkpoints, killed both
+  shuttle guards, and reduced the tower counter from seven to four. Kyle died
+  at checkpoint eleven under guard fire. The tower door and the rest of both
+  missions still need continuous gameplay evidence.
   In a sealed Release fixture, Kyle and Jan played their retail cockpit voice
   cues through separate emitters while holding their authored torso and leg
   poses. Each actor matched all four authored jaw poses within 0.00005 units
