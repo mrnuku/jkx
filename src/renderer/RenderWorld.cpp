@@ -31,6 +31,165 @@ If you have questions concerning this license or the applicable additional terms
 
 #include "tr_local.h"
 
+
+// One completed main-camera frame per light, plus a zero-light reference.
+static idRenderWorldLocal *lightSweepWorld = NULL;
+static idList<int>		   lightSweepHandles;
+static idStr			   lightSweepPath;
+static idStr			   lightSweepCsv;
+static int				   lightSweepRow;
+static int				   lightSweepOriginal;
+static int				   lightSweepSelected;
+static int				   lightSweepViewFrame;
+static bool				   lightSweepCameraSet;
+static renderView_t		   lightSweepCamera;
+static int				   lightSweepViewSurfaces;
+static int				   lightSweepInteractions;
+static int				   lightSweepShadowSurfaces;
+
+static int CountSweepSurfaces( const drawSurf_t *surface ) {
+	int count = 0;
+	for ( ; surface != NULL; surface = surface->nextOnLight ) {
+		++count;
+	}
+	return count;
+}
+
+static void FinishLightSweep( bool complete ) {
+	r_singleLight.SetInteger( lightSweepOriginal );
+	const int bytes = fileSystem->WriteFile( lightSweepPath, lightSweepCsv.c_str( ), lightSweepCsv.Length( ) );
+	common->Printf( "LIGHT_SWEEP_%s rows=%d file=%s\n",
+					bytes != lightSweepCsv.Length( ) ? "WRITE_FAILED"
+					: complete						 ? "DONE"
+													 : "CANCELLED",
+					lightSweepRow, lightSweepPath.c_str( ) );
+	lightSweepWorld = NULL;
+	lightSweepHandles.Clear( );
+	lightSweepCsv.Clear( );
+}
+
+bool R_IsLightSweepWorld( const idRenderWorldLocal *world ) {
+	return world != NULL && lightSweepWorld == world;
+}
+
+void R_CancelLightSweep( const idRenderWorldLocal *world ) {
+	if ( lightSweepWorld != NULL && lightSweepWorld == world ) {
+		FinishLightSweep( false );
+	}
+}
+
+void R_SweepRenderLights_f( const idCmdArgs &args ) {
+	if ( args.Argc( ) == 2 && idStr::Icmp( args.Argv( 1 ), "cancel" ) == 0 ) {
+		R_CancelLightSweep( lightSweepWorld );
+		return;
+	}
+	if ( lightSweepWorld != NULL || tr.primaryWorld == NULL || args.Argc( ) < 2 || args.Argc( ) > 3 ) {
+		common->Printf( "Usage: sweepRenderLights logs/<name>.csv [maximum lights], or sweepRenderLights cancel\n" );
+		return;
+	}
+	const idStr path = args.Argv( 1 );
+	if ( path.Length( ) < 10 || idStr::Cmpn( path, "logs/", 5 ) != 0 || path.Find( ".." ) >= 0 ||
+		 path.Find( ':' ) >= 0 || path.Find( '\\' ) >= 0 ||
+		 idStr::Icmp( path.c_str( ) + path.Length( ) - 4, ".csv" ) != 0 || fileSystem->ReadFile( path, NULL ) >= 0 ) {
+		common->Warning( "Light sweep requires a new CSV path under logs/" );
+		return;
+	}
+	const char *limit = args.Argc( ) == 3 ? args.Argv( 2 ) : "4096";
+	char	   *end;
+	const long	maximum = strtol( limit, &end, 10 );
+	if ( *end != '\0' || maximum < 1 || maximum > 4096 ) {
+		common->Warning( "Light sweep maximum must be 1..4096" );
+		return;
+	}
+	lightSweepWorld = tr.primaryWorld;
+	for ( int i = 0; i < lightSweepWorld->lightDefs.Num( ) && lightSweepHandles.Num( ) < maximum; ++i ) {
+		if ( lightSweepWorld->lightDefs[ i ] != NULL ) {
+			lightSweepHandles.Append( i );
+		}
+	}
+	lightSweepPath		= path;
+	lightSweepOriginal	= r_singleLight.GetInteger( );
+	lightSweepSelected	= lightSweepWorld->lightDefs.Num( );
+	lightSweepRow		= 0;
+	lightSweepViewFrame = -1;
+	lightSweepCameraSet = false;
+	lightSweepCsv		= "case,handle,material,origin_x,origin_y,origin_z,area_refs,frame,frontend_ms,backend_ms,"
+						  "views,draws,view_surfaces,interactions,shadow_surfaces,shadow_triangles,"
+						  "visible_entities,shadow_entities,visible_lights\n";
+	r_singleLight.SetInteger( lightSweepSelected );
+	common->Printf( "LIGHT_SWEEP_START lights=%d frames=%d\n", lightSweepHandles.Num( ), lightSweepHandles.Num( ) + 1 );
+}
+
+void R_ObserveLightSweepView( const viewDef_t &view ) {
+	if ( lightSweepWorld == NULL ) {
+		return;
+	}
+	const renderView_t &camera = view.renderView;
+	if ( lightSweepWorld != view.renderWorld ||
+		 ( lightSweepCameraSet &&
+		   ( !lightSweepCamera.vieworg.Compare( camera.vieworg, 0.01f ) ||
+			 !lightSweepCamera.viewaxis.Compare( camera.viewaxis, 0.0001f ) || lightSweepCamera.width != camera.width ||
+			 lightSweepCamera.height != camera.height || lightSweepCamera.fov_x != camera.fov_x ||
+			 lightSweepCamera.fov_y != camera.fov_y ) ) ) {
+		FinishLightSweep( false );
+		return;
+	}
+	if ( !lightSweepCameraSet ) {
+		lightSweepCamera	= camera;
+		lightSweepCameraSet = true;
+	}
+	lightSweepViewSurfaces	 = view.numDrawSurfs;
+	lightSweepInteractions	 = 0;
+	lightSweepShadowSurfaces = 0;
+	for ( const viewLight_t *light = view.viewLights; light != NULL; light = light->next ) {
+		lightSweepInteractions += CountSweepSurfaces( light->localInteractions ) +
+								  CountSweepSurfaces( light->globalInteractions ) +
+								  CountSweepSurfaces( light->translucentInteractions );
+		lightSweepShadowSurfaces +=
+			CountSweepSurfaces( light->localShadows ) + CountSweepSurfaces( light->globalShadows );
+	}
+	lightSweepViewFrame = tr.frameCount;
+}
+
+void R_RecordLightSweepFrame( ) {
+	if ( lightSweepWorld == NULL || lightSweepViewFrame != tr.frameCount ) {
+		return;
+	}
+	const int				  handle = lightSweepRow == 0 ? -1 : lightSweepSelected;
+	const idRenderLightLocal *light =
+		handle >= 0 && handle < lightSweepWorld->lightDefs.Num( ) ? lightSweepWorld->lightDefs[ handle ] : NULL;
+	if ( r_singleLight.GetInteger( ) != lightSweepSelected || ( handle >= 0 && light == NULL ) ) {
+		FinishLightSweep( false );
+		return;
+	}
+	int refs = 0;
+	if ( light != NULL ) {
+		for ( const areaReference_t *ref = light->references; ref != NULL; ref = ref->ownerNext ) {
+			++refs;
+		}
+	}
+	const idVec3 origin	  = light != NULL ? light->globalLightOrigin : vec3_origin;
+	const char	*material = light != NULL && light->lightShader != NULL ? light->lightShader->GetName( ) : "";
+	lightSweepCsv += va( "%d,%d,\"", lightSweepRow, handle );
+	for ( const char *c = material; *c != '\0'; ++c ) {
+		if ( *c == '"' ) {
+			lightSweepCsv += '"';
+		}
+		lightSweepCsv += *c;
+	}
+	lightSweepCsv +=
+		va( "\",%.6f,%.6f,%.6f,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d\n", origin.x, origin.y, origin.z, refs,
+			tr.frameCount, tr.pc.frontEndMsec, backEnd.pc.msec, tr.pc.c_numViews, backEnd.pc.c_drawElements,
+			lightSweepViewSurfaces, lightSweepInteractions, lightSweepShadowSurfaces, backEnd.pc.c_shadowIndexes / 3,
+			tr.pc.c_visibleViewEntities, tr.pc.c_shadowViewEntities, r_viewLightCount.GetInteger( ) );
+	if ( ++lightSweepRow > lightSweepHandles.Num( ) ) {
+		FinishLightSweep( true );
+		return;
+	}
+	lightSweepSelected = lightSweepHandles[ lightSweepRow - 1 ];
+	r_singleLight.SetInteger( lightSweepSelected );
+}
+
 /*
 ===================
 R_ListRenderLightDefs_f
@@ -157,6 +316,7 @@ idRenderWorldLocal::~idRenderWorldLocal
 ===================
 */
 idRenderWorldLocal::~idRenderWorldLocal() {
+	R_CancelLightSweep( this );
 	// free all the entityDefs, lightDefs, portals, etc
 	FreeWorld();
 

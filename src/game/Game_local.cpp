@@ -7,6 +7,14 @@
 #include "../bse/BSEInterface.h"
 #include "Projectile.h"
 #include "client/ClientEffect.h"
+#include "client/ClientAFEntity.h"
+#include "client/ClientModel.h"
+#include "client/ClientMoveable.h"
+#include "AFEntity.h"
+#include "Item.h"
+#include "Light.h"
+#include "Weapon.h"
+#include "../game/LightGridBakeFilter.h"
 #include "ai/AI.h"
 #include "ai/AI_Manager.h"
 #include "ai/AAS_tactical.h"
@@ -813,6 +821,7 @@ void idGameLocal::Init( void ) {
 	// A loaded game object gets one early service-aware shutdown and one late
 	// module-lifetime finalization.  Reset the one-shot guards before any part
 	// of initialization can report an error.
+	renderSystem->SetLightGridBakeFilter( Game_LightGridBakeFilter );
 	moduleShutdownStarted = false;
 	moduleShutdownFinalized = false;
 	moduleEventInitStarted = false;
@@ -1041,6 +1050,9 @@ void idGameLocal::Shutdown( void ) {
 		return;
 	}
 	moduleShutdownStarted = true;
+	if ( renderSystem != NULL ) {
+		renderSystem->SetLightGridBakeFilter( NULL );
+	}
 
 	if ( !common ) {
 		return;

@@ -10913,6 +10913,8 @@ static void RB_DrawMaterialInteractions( const drawSurf_t *surf ) {
 		return;
 	}
 
+	const rbPipelineScopeGuard_t pipelineScope( RB_PIPELINE_RECEIVER );
+
 	// Owned PBR surfaces take their native draws under the current stencil
 	// state; every classic path below skips them in the decomposition.
 	RB_GLPBR_DrawInteractionChain( surf );

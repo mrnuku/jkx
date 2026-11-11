@@ -275,8 +275,8 @@ idMapBrush::Parse
 */
 // RAVEN BEGIN
 // jsinger: changed to be Lexer instead of idLexer so that we have the ability to read binary files
-idMapBrush *idMapBrush::Parse( Lexer &src, const idVec3 &origin, bool newFormat, int version ) {
-// RAVEN END
+idMapBrush *idMapBrush::Parse( Lexer &src, const idVec3 &origin, bool newFormat, int version, bool precacheMaterials ) {
+	// RAVEN END
 	
 	TIME_THIS_SCOPE( __FUNCLINE__);	
 	
@@ -385,7 +385,9 @@ idMapBrush *idMapBrush::Parse( Lexer &src, const idVec3 &origin, bool newFormat,
 
 // RAVEN BEGIN
 // jscott: make sure the material is properly parsed
-		declManager->FindMaterial( token );
+		if ( precacheMaterials ) {
+			declManager->FindMaterial( token );
+		}
 // RAVEN END
 
 // RAVEN BEGIN
@@ -604,8 +606,8 @@ idMapEntity::Parse
 */
 // RAVEN BEGIN
 // jsinger: changed to be Lexer instead of idLexer so that we have the ability to read binary files
-idMapEntity *idMapEntity::Parse( Lexer &src, bool worldSpawn, int version ) {
-// RAVEN END
+idMapEntity *idMapEntity::Parse( Lexer &src, bool worldSpawn, int version, bool precacheMaterials ) {
+	// RAVEN END
 	
 	TIME_THIS_SCOPE( __FUNCLINE__);	
 	
@@ -656,7 +658,8 @@ idMapEntity *idMapEntity::Parse( Lexer &src, bool worldSpawn, int version ) {
 
 			// if is it a brush: brush, brushDef, brushDef2, brushDef3
 			if ( token.Icmpn( "brush", 5 ) == 0 ) {
-				mapBrush = idMapBrush::Parse( src, origin, ( !token.Icmp( "brushDef2" ) || !token.Icmp( "brushDef3" ) ), version );
+				mapBrush = idMapBrush::Parse( src, origin, ( !token.Icmp( "brushDef2" ) || !token.Icmp( "brushDef3" ) ),
+											  version, precacheMaterials );
 				if ( !mapBrush ) {
 					return NULL;
 				}
@@ -1122,7 +1125,7 @@ bool idMapFile::ApplyEntityStringFiles( void ) {
 idMapFile::Parse
 ===============
 */
-bool idMapFile::Parse( const char *filename, bool ignoreRegion, bool osPath ) {
+bool idMapFile::Parse( const char *filename, bool ignoreRegion, bool osPath, bool precacheMaterials ) {
 	// no string concatenation for epairs and allow path names for materials
 // RAVEN BEGIN
 // jsinger: Done this way to reduce the amount of code change.  The auto pointer will
@@ -1180,7 +1183,7 @@ bool idMapFile::Parse( const char *filename, bool ignoreRegion, bool osPath ) {
 
 	while( 1 ) {
 		PACIFIER_UPDATE;
-		mapEnt = idMapEntity::Parse( src, ( entities.Num() == 0 ), version );
+		mapEnt = idMapEntity::Parse( src, ( entities.Num( ) == 0 ), version, precacheMaterials );
 		if ( !mapEnt ) {
 			break;
 		}
@@ -1194,7 +1197,7 @@ bool idMapFile::Parse( const char *filename, bool ignoreRegion, bool osPath ) {
 	}
 
 	PACIFIER_UPDATE;
-	ParseExport(filename, osPath);
+	ParseExport( filename, osPath, precacheMaterials );
 
 	SetGeometryCRC();
 // RAVEN BEGIN
@@ -1579,8 +1582,7 @@ bool idMapFile::WriteExport( const char *fileName, bool fromBasePath )
 	return Write(fileName, "export", fromBasePath, true);
 }
 
-bool idMapFile::ParseExport( const char *filename, bool osPath )
-{
+bool idMapFile::ParseExport( const char *filename, bool osPath, bool precacheMaterials ) {
 	// no string concatenation for epairs and allow path names for materials
 // RAVEN BEGIN
 // jsinger: Done this way to reduce the amount of code to change.
@@ -1615,7 +1617,7 @@ bool idMapFile::ParseExport( const char *filename, bool osPath )
 	}
 
 	while( 1 ) {
-		mapEnt = idMapEntity::Parse( src, false, version );
+		mapEnt = idMapEntity::Parse( src, false, version, precacheMaterials );
 		if ( !mapEnt ) {
 			break;
 		}

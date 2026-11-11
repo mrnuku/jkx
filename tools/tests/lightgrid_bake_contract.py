@@ -90,6 +90,11 @@ struct idFileSystemStub {
 static idFileSystemStub fileSystemStub;
 static idFileSystemStub *fileSystem = &fileSystemStub;
 
+static int now = 0;
+static int eventPumps = 0;
+static int Sys_Milliseconds() { return now; }
+static void Sys_GenerateEvents() { ++eventPumps; }
+@SERVICE_BAKE_EVENTS@
 @WRITE_HEADER@
 @WRITE_ROWS@
 @READ_BAKED@
@@ -120,8 +125,16 @@ int main() {
 
 	// what the bake writes reads back exactly, from the save path
 	savedFile = idFile();
+	now = 100;
 	EXPECT( LightGrid_WriteTGA24Header( &savedFile, width, height ) );
 	EXPECT( LightGrid_WriteRGBRowsAsTGA( &savedFile, rgb.data(), width, height ) );
+	EXPECT( eventPumps == 1 );
+	now = 199;
+	LightGrid_ServiceBakeEvents();
+	EXPECT( eventPumps == 1 );
+	now = 200;
+	LightGrid_ServiceBakeEvents();
+	EXPECT( eventPumps == 2 );
 	int w = 0, h = 0;
 	ID_TIME_T stamp = 0;
 	byte *pic = LightGrid_ReadBakedTGA( "env/maps/test/area0_lightgrid_amb.tga", w, h, stamp );
@@ -218,7 +231,8 @@ RELEASE = ("R_ToggleSmpFrame();", "vertexCache.EndFrame();", "R_RendererUpload_E
 
 def check_capture_release(lightgrid: str, render_system: str) -> None:
     finish = block(lightgrid, "static void LightGrid_FinishCapture()")
-    require_order(finish, RELEASE, "a bake capture must release its frame as EndFrame does")
+    require_order(finish, (*RELEASE, "LightGrid_ServiceBakeEvents( );"),
+                  "a bake capture must release its frame before servicing events")
     if "RC_SWAP_BUFFERS" in finish or "GLimp_SwapBuffers" in finish:
         fail("a bake capture must not present")
     # keep the capture tail in step with EndFrame's own release calls
@@ -279,6 +293,7 @@ def check_reads_own_output(lightgrid: str, image_load: str) -> dict[str, str]:
             fail(f"a by-name load of {usage[:-1]} no longer derives {expected!r}; keep LightGrid_PackChunkFormat in step")
 
     return {
+        "@SERVICE_BAKE_EVENTS@": block(lightgrid, "static void LightGrid_ServiceBakeEvents("),
         "@WRITE_HEADER@": block(lightgrid, "static bool LightGrid_WriteTGA24Header("),
         "@WRITE_ROWS@": block(lightgrid, "static bool LightGrid_WriteRGBRowsAsTGA("),
         "@READ_BAKED@": reader,

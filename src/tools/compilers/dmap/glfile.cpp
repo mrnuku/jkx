@@ -146,7 +146,9 @@ void WriteGLView( tree_t *tree, char *source )
 	c_glfaces = 0;
 	common->Printf( "Writing %s\n", source );
 
-	glview = fileSystem->OpenExplicitFileWrite( source );
+	const char *basePath = DmapCompilerWriteRoot( NULL );
+	glview =
+		basePath != NULL ? fileSystem->OpenFileWrite( source, basePath ) : fileSystem->OpenExplicitFileWrite( source );
 	if ( !glview ) {
 		common->Error( "Couldn't open %s", source );
 	}

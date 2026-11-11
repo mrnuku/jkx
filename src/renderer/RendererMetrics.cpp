@@ -2752,6 +2752,9 @@ void R_RendererMetrics_ResumeGpuTimer( rendererGpuTimerSlot_t slot, bool resume 
 }
 
 void R_RendererMetrics_ShutdownGpuTimers( void ) {
+#ifndef OPENQ4_RENDERER_VK_MODULE
+	RB_ShutdownPipelineStats( );
+#endif
 #ifdef OPENQ4_RENDERER_VK_MODULE
 	VK_GpuFrameTiming_Shutdown();
 	R_RendererMetrics_SetGpuFrameTimingBackend( RENDER_GPU_TIMING_BACKEND_NONE, false );

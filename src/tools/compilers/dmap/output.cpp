@@ -157,6 +157,10 @@ MatchVert
 #define	COSINE_EPSILON	0.999
 
 static bool MatchVert( const idDrawVert *a, const idDrawVert *b ) {
+	// Color discontinuities are real seams, just like texture coordinates.
+	if ( memcmp( a->color, b->color, 4 ) ) {
+		return false;
+	}
 	if ( idMath::Fabs( a->xyz[0] - b->xyz[0] ) > XYZ_EPSILON ) {
 		return false;
 	}
@@ -285,10 +289,7 @@ srfTriangles_t	*ShareMapTriVerts( const mapTri_t *tris ) {
 		return NULL;
 	}
 	for ( int i = 0; i < numVerts; i++ ) {
-		uTri->verts[i].Clear();
-		uTri->verts[i].xyz = uniqueVerts[i]->xyz;
-		uTri->verts[i].normal = uniqueVerts[i]->normal;
-		uTri->verts[i].st = uniqueVerts[i]->st;
+		uTri->verts[ i ] = *uniqueVerts[ i ];
 	}
 	uTri->numVerts = numVerts;
 	uTri->numIndexes = numIndexes;
@@ -320,7 +321,7 @@ WriteUTriangles
 Writes text verts and indexes to procfile
 ====================
 */
-static void WriteUTriangles( const srfTriangles_t *uTris ) {
+static void WriteUTriangles( const srfTriangles_t *uTris, bool vertexColors ) {
 	int			col;
 	int			i;
 
@@ -331,7 +332,7 @@ static void WriteUTriangles( const srfTriangles_t *uTris ) {
 	// verts
 	col = 0;
 	for ( i = 0 ; i < uTris->numVerts ; i++ ) {
-		float	vec[8];
+		float			  vec[ 12 ];
 		const idDrawVert *dv;
 
 		dv = &uTris->verts[i];
@@ -344,7 +345,11 @@ static void WriteUTriangles( const srfTriangles_t *uTris ) {
 		vec[5] = dv->normal[0];
 		vec[6] = dv->normal[1];
 		vec[7] = dv->normal[2];
-		Write1DMatrix( procFile, 8, vec );
+		for ( int channel = 0; channel < 4; ++channel ) {
+			vec[ 8 + channel ] = dv->color[ channel ];
+		}
+		// The native loader already accepts the extended RGBA vertex record.
+		Write1DMatrix( procFile, vertexColors ? 12 : 8, vec );
 
 		if ( ++col == 3 ) {
 			col = 0;
@@ -548,11 +553,12 @@ typedef struct interactionTris_s {
 		surfaceNum++;
 		procFile->WriteFloatString( "\"%s\" ", ambient->material->GetName() );
 
+		const bool vertexColors = DmapMaterialUsesVertexColor( ambient->material );
 		uTri = ShareMapTriVerts( ambient );
 		FreeTriList( ambient );
 
 		CleanupUTriangles( uTri );
-		WriteUTriangles( uTri );
+		WriteUTriangles( uTri, vertexColors );
 		R_FreeStaticTriSurf( uTri );
 
 		procFile->WriteFloatString( "}\n\n" );
@@ -719,7 +725,7 @@ void WriteOutputFile( void ) {
 	sprintf( qpath, "%s." PROC_FILE_EXT, dmapGlobals.mapFileBase );
 
 	// _D3XP used fs_cdpath
-	procFile = fileSystem->OpenFileWrite( qpath, "fs_cdpath" );
+	procFile = fileSystem->OpenFileWrite( qpath, DmapCompilerWriteRoot( "fs_cdpath" ) );
 	if ( !procFile ) {
 		common->Error( "Error opening %s", qpath.c_str() );
 	}

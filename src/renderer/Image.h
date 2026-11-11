@@ -167,7 +167,9 @@ public:
 	// Callback-free; complete observations only. False preserves output.
 	bool GetConsumedPolicy(imageConsumedPolicy_t& output) const;
     bool GetPortableContent(imagePortableContent_t& output) const;
-    imageDeclaredPolicy_t GetDeclaredPolicy() const { return {filter,repeat,usage,cubeFiles,flags,allowDownSize}; }
+	// CPU observation only. This does not claim device upload completion.
+	bool GetObservedLightGridContent( imagePortableContent_t &output ) const;
+	imageDeclaredPolicy_t GetDeclaredPolicy() const { return {filter,repeat,usage,cubeFiles,flags,allowDownSize}; }
 	void InvalidateConsumedPolicy();
 
 	const char* GetName() const { return imgName; }
@@ -284,6 +286,8 @@ public:
 	unsigned int		GetDeviceHandle(void) { return texnum; }
 private:
 	friend class idImageManager;
+	bool GetConsumedPolicyInternal( imageConsumedPolicy_t &output, bool requireCompletion ) const;
+	bool GetPortableContentInternal( imagePortableContent_t &output, bool requireCompletion ) const;
 
 	void				AllocImage();
 	void				DeriveOpts();

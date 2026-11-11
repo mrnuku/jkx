@@ -2,6 +2,8 @@
 //
 
 #include "src/renderer/AdvancedLightingCore.h"
+#include "src/renderer/JKXLightGroups.h"
+#include "src/renderer/LightGridCpuSample.h"
 
 #include <cstdio>
 #include <limits>
@@ -29,7 +31,105 @@ static advancedLightingVolume_t Volume( std::uint32_t generation, int stableId )
 	return volume;
 }
 
+struct cpuGridFixture_t {
+	int	 columns;
+	bool move;
+};
+
+static void CpuGridIrradiance( const void *context, int x, int y, float *rgb ) {
+	const cpuGridFixture_t &fixture	 = *static_cast<const cpuGridFixture_t *>( context );
+	const int				tile	 = x / 4 + y / 4 * fixture.columns;
+	const float				values[] = { 0.5f, 0, 0.25f, 1 };
+	for ( int axis = 0; axis < 3; ++axis ) {
+		rgb[ axis ] = values[ tile ];
+	}
+}
+
+static void CpuGridMoments( const void *, int, int, float *rgb ) {
+	rgb[ 0 ] = 0.1f;
+	rgb[ 1 ] = 0.01f;
+	rgb[ 2 ] = 1;
+}
+
+static void CpuGridMove( const void *context, int column, int row, float *rgb ) {
+	const cpuGridFixture_t &fixture = *static_cast<const cpuGridFixture_t *>( context );
+	rgb[ 0 ]						= fixture.move && column == 0 && row == 0 ? 1 : 128.0f / 255;
+	rgb[ 1 ]						= 128.0f / 255;
+	rgb[ 2 ]						= 128.0f / 255;
+}
+
+static void TestCpuLightGridSample( ) {
+	const float normal[ 3 ] = { 0, 0, 1 };
+	const float bottom[ 3 ] = { 0, 0, -1 };
+	float		oct[ 2 ];
+	oq4grid::CpuOct( bottom, oct );
+	Check( oct[ 0 ] == 1 && oct[ 1 ] == 1, "CPU light-grid negative oct hemisphere" );
+	for ( int layout = 0; layout < 2; ++layout ) {
+		oq4grid::cpuGrid_t grid = { };
+		grid.layout				= layout;
+		grid.bounds[ 0 ]		= 2;
+		grid.bounds[ 1 ]		= 1;
+		grid.bounds[ 2 ]		= 2;
+		grid.tileSize			= 4;
+		grid.border				= 2;
+		for ( int axis = 0; axis < 3; ++axis ) {
+			grid.spacing[ axis ] = 100;
+		}
+		grid.relocationDistance	 = 48;
+		grid.visibilityDistance	 = 100;
+		grid.visibilityFloor	 = 0.1f;
+		grid.gamma				 = 1;
+		const int		 rows	 = oq4grid::Rows( layout, grid.bounds, grid.tileSize );
+		cpuGridFixture_t fixture = { oq4grid::Columns( layout, grid.bounds, grid.tileSize ), true };
+		grid.irradiance			 = { fixture.columns * 4, rows * 4, &fixture, CpuGridIrradiance };
+		grid.visibility			 = { fixture.columns * 4, rows * 4, &fixture, CpuGridMoments };
+		grid.relocation			 = { fixture.columns, rows, &fixture, CpuGridMove };
+		oq4grid::cpuSample_t result;
+		const float			 middle[ 3 ] = { 50, 0, 0 };
+		Check( oq4grid::SampleOwningGrid( grid, middle, normal, result ) && result.validWeight == 0.5f &&
+				   result.rgb[ 0 ] == 0.5f,
+			   "relocated valid CPU light-grid probe or black-corner renormalization" );
+		fixture.move = false;
+		Check( oq4grid::SampleOwningGrid( grid, middle, normal, result ) && result.validWeight == 0.5f &&
+				   fabsf( result.rgb[ 0 ] - 0.05f ) < 0.00001f,
+			   "unrelocated CPU probe must fall to the visibility floor" );
+		const float otherLayer[ 3 ] = { 0, 0, 100 };
+		grid.gamma					= 2;
+		Check( oq4grid::SampleOwningGrid( grid, otherLayer, normal, result ) && result.validWeight == 1 &&
+				   result.rgb[ 0 ] == 0.0625f,
+			   "CPU grid must decode gamma and use the correct legacy or linear tile" );
+		grid.irradiance.width -= 1;
+		Check( !oq4grid::SampleOwningGrid( grid, otherLayer, normal, result ),
+			   "invalid CPU light-grid atlas dimensions were accepted" );
+	}
+}
+
 int main() {
+	TestCpuLightGridSample( );
+	const jkxLightGroup_t surface  = JKXClassifyLight( "Lights/JKX/test/JKX_SURFACE_LIGHT_12" );
+	const jkxLightGroup_t subgroup = JKXClassifyLight( "lights/jkx/test/jkx_sublight_fit" );
+	Check( surface == JKX_LIGHT_SURFACE && subgroup == JKX_LIGHT_SUBGROUP &&
+			   JKXClassifyLight( "lights/defaultProjectedLight" ) == JKX_LIGHT_UNTAGGED &&
+			   JKXClassifyLight( "lights/jkx/test/jkx_sublight_fit_extra" ) == JKX_LIGHT_UNTAGGED,
+		   "JKX material tag classification changed" );
+	Check( JKXLightVisible( surface, true, true, false, false ) &&
+			   !JKXLightVisible( subgroup, true, true, false, false ) &&
+			   !JKXLightVisible( JKX_LIGHT_UNTAGGED, true, false, true, false ) &&
+			   JKXLightVisible( subgroup, false, false, false, true ),
+		   "live light groups or probe-capture bypass changed" );
+	const jkxLightGroup_t direct = JKXClassifyLight( "lights/jkx/test/jkx_live_direct" );
+	Check( direct == JKX_LIGHT_LIVE_DIRECT &&
+			   JKXClassifyLight( "lights/jkx/test/jkx_live_direct_extra" ) == JKX_LIGHT_UNTAGGED &&
+			   JKXLightVisible( direct, false, true, false, false ) &&
+			   !JKXLightVisible( direct, true, false, true, false ) &&
+			   !JKXLightVisible( direct, true, true, true, true ) &&
+			   JKXLightVisible( direct, false, false, false, false, true ) &&
+			   !JKXLightVisible( direct, false, false, false, true, true ),
+		   "direct-only lights honor runtime groups and sweeps but never enter a grid capture" );
+	const jkxLightGroup_t bakePoint = JKXClassifyLight( "lights/jkx/test/jkx_bake_point" );
+	Check( bakePoint == JKX_LIGHT_BAKE_POINT && !JKXLightVisible( bakePoint, true, true, true, false ) &&
+			   JKXLightVisible( bakePoint, false, false, false, true ),
+		   "bake-only point light escaped its capture phase" );
 	advancedLightingTransaction_t transaction;
 	AdvancedLightingCore_Begin( transaction, true, 7, 2, 1, 4 );
 	Check( AdvancedLightingCore_Admit( transaction,

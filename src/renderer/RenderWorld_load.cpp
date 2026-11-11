@@ -2250,6 +2250,7 @@ is still useful for displaying a bare model
 =================
 */
 bool idRenderWorldLocal::InitFromMap( const char *name ) {
+	R_CancelLightSweep( this );
 	Lexer *			src;
 	idToken			token;
 	idStr			filename;

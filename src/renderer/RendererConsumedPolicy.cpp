@@ -57,7 +57,11 @@ bool idMaterial::GetConsumedPolicy(materialConsumedPolicy_t& output) const {
     return true;
 }
 bool idImage::GetConsumedPolicy(imageConsumedPolicy_t& output) const {
-    if (!R_ImagePolicyRendererThread() || imageConsumedLoad_t::Active(this)) return false;
+	return GetConsumedPolicyInternal( output, true );
+}
+
+bool idImage::GetConsumedPolicyInternal( imageConsumedPolicy_t &output, bool requireCompletion ) const {
+	if (!R_ImagePolicyRendererThread() || imageConsumedLoad_t::Active(this)) return false;
     const imageConsumedPolicy_t& value = consumedPolicy;
     if (value.completion != ICC_PENDING || !value.instance || !value.revision ||
         value.instance != imagePolicyIdentity || value.revision != consumedLoadRevision || !value.observationEpoch ||
@@ -70,25 +74,42 @@ bool idImage::GetConsumedPolicy(imageConsumedPolicy_t& output) const {
     R_GetDisplayPresentation(&device);
     if (!device.available || !value.device || value.device != device.generation ||
         value.deviceFailures != device.failureSequence) return false;
+	if ( requireCompletion ) {
 #ifdef OPENQ4_RENDERER_VK_MODULE
-    if (vkCtx.presentationBlocked || !value.batch || value.batch > vkCtx.uploadBatchCompletedSerial) return false;
+		if ( vkCtx.presentationBlocked || !value.batch || value.batch > vkCtx.uploadBatchCompletedSerial ) {
+			return false;
+		}
 #else
-    if (!value.batch || value.batch > completedGL) return false;
+		if ( !value.batch || value.batch > completedGL ) {
+			return false;
+		}
 #endif
-    imageConsumedPolicy_t complete = value;
-    complete.completion = ICC_COMPLETE;
-    output = complete;
+	}
+	imageConsumedPolicy_t complete = value;
+	complete.completion			   = requireCompletion ? ICC_COMPLETE : ICC_PENDING;
+	output = complete;
     return true;
 }
 
 bool idImage::GetPortableContent(imagePortableContent_t& output) const {
-    imageConsumedPolicy_t actual;
-    if (!GetConsumedPolicy(actual) || actual.usage < TD_SPECULAR || actual.usage > TD_MATERIAL_DATA ||
-        !R_ImageFileContentValid(actual.fileContent) ||
-        actual.binaryContent.version != 1 || actual.binaryContent.width != opts.width || actual.binaryContent.height != opts.height ||
-        actual.binaryContent.levels != opts.numLevels || actual.binaryContent.textureType != opts.textureType ||
-        actual.binaryContent.format != opts.format || actual.binaryContent.colorFormat != opts.colorFormat) return false;
-    imagePortableContent_t candidate;
+	return GetPortableContentInternal( output, true );
+}
+
+bool idImage::GetObservedLightGridContent( imagePortableContent_t &output ) const {
+	return ( usage == TD_LIGHTGRID || usage == TD_LIGHTGRID_VISIBILITY || usage == TD_LIGHTGRID_PROBE ) &&
+		   GetPortableContentInternal( output, false );
+}
+
+bool idImage::GetPortableContentInternal( imagePortableContent_t &output, bool requireCompletion ) const {
+	imageConsumedPolicy_t actual;
+	if ( !GetConsumedPolicyInternal( actual, requireCompletion ) || actual.usage < TD_SPECULAR ||
+		 actual.usage > TD_MATERIAL_DATA || !R_ImageFileContentValid( actual.fileContent ) ||
+		 actual.binaryContent.version != 1 || actual.binaryContent.width != opts.width ||
+		 actual.binaryContent.height != opts.height || actual.binaryContent.levels != opts.numLevels ||
+		 actual.binaryContent.textureType != opts.textureType || actual.binaryContent.format != opts.format ||
+		 actual.binaryContent.colorFormat != opts.colorFormat )
+		return false;
+	imagePortableContent_t candidate;
     candidate.version=1; candidate.file=actual.fileContent; candidate.binary=actual.binaryContent;
     candidate.usage=actual.usage;
     if (actual.source == ICS_DIRECT_DDS && actual.fileContent.kind == IFC_DIRECT_DDS &&

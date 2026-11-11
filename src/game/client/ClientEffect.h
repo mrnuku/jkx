@@ -42,7 +42,12 @@ public:
 
 	void				SetColor		( const idVec4& color );
 	void				SetBrightness	( float brightness ) { renderEffect.shaderParms[SHADERPARM_BRIGHTNESS] = brightness; }
-	void				SetAmbient		( bool in ) { renderEffect.ambient = in; }
+	void				SetAmbient		( bool in ) { renderEffect.ambient = in;
+	}
+
+	int GetEffectDefHandle( ) const {
+		return effectDefHandle;
+	}
 
 	void				Save			( idSaveGame *savefile ) const;
 	void				Restore			( idRestoreGame *savefile );
