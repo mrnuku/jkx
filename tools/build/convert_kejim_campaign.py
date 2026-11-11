@@ -62,6 +62,19 @@ PHASES = {
         ("jk2-reticles", "def/jkx_crosshairs.def"),
         ("jk2-force-lightning", "materials/q3convert/jkx_force_lightning.mtr"),
     ),
+    "arsenal": (
+        ("jk2-player-repeater", "def/jkx_player_repeater.def"),
+        ("jk2-player-flechette", "def/jkx_player_flechette.def"),
+        ("jk2-player-rocket", "def/jkx_player_rocket.def"),
+        ("jk2-player-demp2", "def/jkx_player_demp2.def"),
+        ("jk2-player-thermal", "def/jkx_player_thermal.def"),
+        ("jk2-player-bowcaster", "def/jkx_player_bowcaster.def"),
+        ("jk2-player-disruptor", "def/jkx_player_disruptor.def"),
+        ("jk2-player-tripmine", "def/jkx_player_tripmine.def"),
+        ("jk2-player-detpack", "def/jkx_player_detpack.def"),
+        ("jk2-player-baton", "def/jkx_player_baton.def"),
+        ("jk2-arsenal-pickups", "def/jkx_arsenal_pickups.def"),
+    ),
     "score": (
         ("jk2-score", "def/jkx_kejim_score.def"),
     ),
@@ -97,6 +110,7 @@ PHASES = {
 }
 NO_RETAIL_ARGUMENT = {"jk2-jan-armed", "jk2-post-booth"}
 ADDITIONAL_OUTPUTS = {
+    "jk2-arsenal-pickups": "models/q3convert/jkx_arsenal_rockets.lwo",
     "jk2-post-core-beam": "textures/q3convert/jkx_core_beam.jpg",
     "jk2-post-fuel-jets": "effects/q3convert/jkx_post_fuel_jet_large.fx",
     "jk2-base-cutter-machine": "models/q3convert/jkx_base_cutter_machine.lwo",
