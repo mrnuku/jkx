@@ -100,7 +100,8 @@ static void ProcEnterNormal( const procAreaNode_t &node, int side, double normal
 }
 
 bool procAreaView_t::FirstExit( const double start[ 3 ], const double end[ 3 ], int owner, const bspSettings_t &limits,
-								uint64_t &remainingWork, procAreaExit_t &out, procAreaDiagnostic_t &diagnostic ) const {
+								uint64_t &remainingWork, procAreaExit_t &out, procAreaDiagnostic_t &diagnostic,
+								bool stopAtSolid ) const {
 	out = procAreaExit_t( );
 	procQueryBudget_t budget( limits, remainingWork, diagnostic );
 	if ( owner < 0 || owner >= areaCount || !ProcPointIsValid( start ) || !ProcPointIsValid( end ) ||
@@ -122,7 +123,7 @@ bool procAreaView_t::FirstExit( const double start[ 3 ], const double end[ 3 ], 
 		procSpan_t span = stack[ --pending ];
 		if ( span.node < 0 ) {
 			const int area = ProcLeafArea( span.node );
-			if ( area != owner ) {
+			if ( area == SOLID || ( !stopAtSolid && area != owner ) ) {
 				if ( span.enterNormal[ 0 ] == 0 && span.enterNormal[ 1 ] == 0 && span.enterNormal[ 2 ] == 0 ) {
 					return budget.Fail( PROC_AREA_BAD_QUERY );
 				}
@@ -535,7 +536,8 @@ bool ConvexFrustumVolume( const double corners[ 8 ][ 3 ], const double ( *clip )
 
 bool procAreaView_t::ContainsFrustum( const double corners[ 8 ][ 3 ], int owner, const bspSettings_t &limits,
 									  uint64_t &remainingWork, procAreaContainment_t &out,
-									  procAreaDiagnostic_t &diagnostic ) const {
+									  procAreaDiagnostic_t &diagnostic, bool allowSolid, const bool *allowedAreas,
+									  bool *visitedAreas ) const {
 	out = procAreaContainment_t( );
 	procQueryBudget_t budget( limits, remainingWork, diagnostic );
 	if ( owner < 0 || owner >= areaCount || corners == NULL ) {
@@ -560,7 +562,9 @@ bool procAreaView_t::ContainsFrustum( const double corners[ 8 ][ 3 ], int owner,
 		}
 		if ( fragment.node < 0 ) {
 			const int area = ProcLeafArea( fragment.node );
-			if ( area != owner ) {
+			const bool accepted =
+				area == SOLID ? allowSolid : ( allowedAreas != NULL ? allowedAreas[ area ] : area == owner );
+			if ( !accepted ) {
 				out.area = area;
 				for ( int i = 0; i < fragment.pointCount; ++i ) {
 					for ( int axis = 0; axis < 3; ++axis ) {
@@ -572,6 +576,9 @@ bool procAreaView_t::ContainsFrustum( const double corners[ 8 ][ 3 ], int owner,
 					return budget.Fail( PROC_AREA_BAD_QUERY );
 				}
 				return true;
+			}
+			if ( visitedAreas != NULL && area != SOLID ) {
+				visitedAreas[ area ] = true;
 			}
 			--pending;
 			continue;

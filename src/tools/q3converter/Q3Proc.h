@@ -71,12 +71,15 @@ public:
 	// Starting in owner, return the first exit into another area or solid.
 	// A boundary touch with no traversed foreign span is not an exit.
 	bool FirstExit( const double start[ 3 ], const double end[ 3 ], int owner, const bspSettings_t &limits,
-					uint64_t &remainingWork, procAreaExit_t &out, procAreaDiagnostic_t &diagnostic ) const;
+					uint64_t &remainingWork, procAreaExit_t &out, procAreaDiagnostic_t &diagnostic,
+					bool stopAtSolid = false ) const;
 	// Corner order is near/far, then Y, then X. The near cap can collapse to
 	// the projector apex. Returns false on incomplete or invalid queries.
-	// A successful negative result includes an interior foreign-area witness.
+	// A successful negative result includes a point in a rejected leaf.
+	// Optional masks have AreaCount entries. The default permits only the owner.
 	bool ContainsFrustum( const double corners[ 8 ][ 3 ], int owner, const bspSettings_t &limits,
-						  uint64_t &remainingWork, procAreaContainment_t &out, procAreaDiagnostic_t &diagnostic ) const;
+						  uint64_t &remainingWork, procAreaContainment_t &out, procAreaDiagnostic_t &diagnostic,
+						  bool allowSolid = false, const bool *allowedAreas = NULL, bool *visitedAreas = NULL ) const;
 
 	int AreaCount( ) const {
 		return areaCount;

@@ -2864,13 +2864,10 @@ static void TestProjectorAreaSides( ) {
 	spot.end[ 0 ]					= 8;
 	const lightProjector_t original = spot;
 	bool				   trimmed;
-	Check( FitProjectorAreaSides( areas, limits, work, spot, trimmed ) && trimmed && spot.target[ 1 ] < 0 &&
-			   spot.target[ 1 ] + spot.right[ 1 ] <= 2.98f && spot.target[ 1 ] + spot.right[ 1 ] > 2.9f &&
-			   spot.target[ 1 ] - spot.right[ 1 ] == -4 && spot.up[ 2 ] == original.up[ 2 ] &&
-			   spot.end[ 0 ] == original.end[ 0 ] && spot.origin[ 0 ] == original.origin[ 0 ],
-		   "transverse side fan did not inset the portal-facing edge" );
-	Check( FitProjectorAreaSides( areas, limits, work, spot, trimmed ) && !trimmed,
-		   "already contained projector changed on a second pass" );
+	Check( FitProjectorAreaSides( areas, limits, work, spot, trimmed ) && !trimmed && spot.target[ 1 ] == 0 &&
+			   spot.right[ 1 ] == original.right[ 1 ] && spot.up[ 2 ] == original.up[ 2 ] &&
+			   spot.end[ 0 ] == original.end[ 0 ],
+		   "open side portal shortened an unobstructed beam" );
 
 	spot			 = original;
 	spot.origin[ 1 ] = 3;
@@ -2889,10 +2886,31 @@ static void TestProjectorAreaSides( ) {
 	work = 100000;
 	Check( areas.Adopt( nodes, 2, limits, work, diagnostic ), "depth-fit portal fixture did not load" );
 	spot = original;
+	Check( FitProjectorAreaSides( areas, limits, work, spot, trimmed ) && !trimmed &&
+			   spot.end[ 0 ] == original.end[ 0 ] && spot.right[ 1 ] == original.right[ 1 ],
+		   "open depth portal shortened an unobstructed beam" );
+
+	const procAreaNode_t portalThenWall = { { 1, 0, 0, -3 }, { 1, -1 } };
+	const procAreaNode_t receiverWall	= { { 1, 0, 0, -6 }, { 0, -2 } };
+	nodes.Append( portalThenWall );
+	nodes.Append( receiverWall );
+	work = 100000;
+	Check( areas.Adopt( nodes, 2, limits, work, diagnostic ), "portal and receiver wall fixture did not load" );
+	spot = original;
 	Check( FitProjectorAreaSides( areas, limits, work, spot, trimmed ) && trimmed && spot.start[ 0 ] == 0 &&
-			   spot.end[ 0 ] < 3 && spot.end[ 0 ] > 2.9f && spot.end[ 0 ] == spot.farDepth &&
-			   spot.right[ 1 ] == original.right[ 1 ] && spot.origin[ 0 ] == original.origin[ 0 ],
-		   "area fit did not cap the central beam at its first portal" );
+			   spot.end[ 0 ] == 7 && spot.end[ 0 ] == spot.farDepth && spot.right[ 1 ] == original.right[ 1 ],
+		   "projector failed to cross an open portal and include the far receiver" );
+
+	const procAreaNode_t firstWall = { { 1, 0, 0, -3 }, { 1, -1 } };
+	const procAreaNode_t thinWall  = { { 1, 0, 0, -3.5f }, { -2, 0 } };
+	nodes.Append( firstWall );
+	nodes.Append( thinWall );
+	work = 100000;
+	Check( areas.Adopt( nodes, 2, limits, work, diagnostic ), "thin wall fixture did not load" );
+	spot = original;
+	Check( FitProjectorAreaSides( areas, limits, work, spot, trimmed ) && trimmed && spot.end[ 0 ] < 3 &&
+			   spot.end[ 0 ] > 2.9f,
+		   "one-unit padding opened an unrelated area across a thin solid wall" );
 
 	const procAreaNode_t depthSolid = { { 1, 0, 0, -3 }, { 0, -1 } };
 	nodes.Append( depthSolid );
@@ -2900,8 +2918,8 @@ static void TestProjectorAreaSides( ) {
 	Check( areas.Adopt( nodes, 1, limits, work, diagnostic ), "single-area solid cap fixture did not load" );
 	spot = original;
 	Check( FitProjectorAreaSides( areas, limits, work, spot, trimmed ) && trimmed && spot.start[ 0 ] == 0 &&
-			   spot.end[ 0 ] < 3 && spot.end[ 0 ] > 2.9f && spot.end[ 0 ] == spot.farDepth &&
-			   spot.right[ 1 ] == original.right[ 1 ] && spot.origin[ 0 ] == original.origin[ 0 ],
+			   spot.end[ 0 ] == 4 && spot.end[ 0 ] == spot.farDepth && spot.right[ 1 ] == original.right[ 1 ] &&
+			   spot.origin[ 0 ] == original.origin[ 0 ],
 		   "single-area fit did not cap the central beam at its first solid leaf" );
 
 	areas.Clear( );
@@ -2924,10 +2942,10 @@ static void TestProjectorSourceWalls( ) {
 		float	 triangleDistance = 0;
 	};
 
-	const wallCase_t cases[] = { { opaque, 2, false, 1.98f },	   { opaque, 2, true, 1.98f },
-								 { opaque, 3.5f, true, 2.98f },	   { translucent, 2, true, 2.98f },
-								 { translucent, 2, false, 4 },	   { opaque, 2.5f, true, 1.48f, 1.5f },
-								 { opaque, 2, true, 1.98f, 2.5f }, { opaque, 3.6f, true, 2.98f, 3.5f } };
+	const wallCase_t cases[] = { { opaque, 2, false, 3.0f },	  { opaque, 2, true, 3.0f },
+								 { opaque, 3.5f, true, 4 },		  { translucent, 2, true, 4 },
+								 { translucent, 2, false, 4 },	  { opaque, 2.5f, true, 2.5f, 1.5f },
+								 { opaque, 2, true, 3.0f, 2.5f }, { opaque, 3.6f, true, 4, 3.5f } };
 	for ( int i = 0; i < int( sizeof( cases ) / sizeof( cases[ 0 ] ) ); ++i ) {
 		const wallCase_t &test = cases[ i ];
 		fixture_t		  fixture;
@@ -3077,7 +3095,7 @@ static void TestWorldTriangleOcclusion( ) {
 	lightRaySettings_t rays;
 	projectorTrim_t	   trim;
 	Check( TrimProjectorDepth( bsp, world, rays, settings.limits, work, spot, trim, &trace ) && trim.trimmed &&
-			   !trim.tilted && spot.end[ 2 ] == 28,
+			   !trim.tilted && spot.end[ 2 ] == 29,
 		   "world triangle did not supply a conservative projector cap" );
 	spot = SpotlightProjector( light );
 	Check( TrimProjectorDepth( bsp, world, rays, settings.limits, work, spot, trim, &trace, 0 ) && !trim.trimmed &&
@@ -3087,7 +3105,7 @@ static void TestWorldTriangleOcclusion( ) {
 	panel.nearDepth		   = 9;
 	panel.start[ 2 ]	   = 9;
 	Check( TrimProjectorDepth( bsp, world, rays, settings.limits, work, panel, trim, &trace, -1, 8 ) && trim.trimmed &&
-			   panel.end[ 2 ] == 28,
+			   panel.end[ 2 ] == 29,
 		   "surface projector did not trim valid near-plane samples" );
 	PutInt( fixture.lumps[ LUMP_LEAVES ].Ptr( ), -1 );
 	const idList<unsigned char> exteriorBytes = fixture.Build( );
@@ -3155,8 +3173,8 @@ static void TestPointTriangleOcclusion( ) {
 	Check( TrimPointLight( bsp, world, light, rays, settings.limits, work, bounds ) && !bounds.trimmed,
 		   "brush-only trim changed a light without a solid brush" );
 	Check( TrimPointLight( bsp, world, light, rays, settings.limits, work, bounds, &trace ) && bounds.trimmed &&
-			   bounds.radius[ 0 ] == 40 && bounds.radius[ 1 ] == 40 && bounds.radius[ 2 ] == 34 &&
-			   bounds.origin[ 2 ] == -6 && bounds.center[ 2 ] == 6 && ( bounds.escapedFaces & 16 ) != 0 &&
+			   bounds.radius[ 0 ] == 40 && bounds.radius[ 1 ] == 40 && bounds.radius[ 2 ] == 34.5f &&
+			   bounds.origin[ 2 ] == -5.5f && bounds.center[ 2 ] == 5.5f && ( bounds.escapedFaces & 16 ) != 0 &&
 			   ( bounds.escapedFaces & 32 ) == 0,
 		   "triangle-only ceiling failed to trim one side with a fixed emitter and retained escapes" );
 	opaque[ 0 ] = false;
@@ -3251,13 +3269,13 @@ static void TestWorldRay( ) {
 	settings.spacing = 32;
 	pointLightBounds_t bounds;
 	Check( TrimPointLight( bsp, world, light, settings, limits, work, bounds ) && bounds.trimmed &&
-			   bounds.radius[ 0 ] == 56 && bounds.radius[ 1 ] == 64 && bounds.radius[ 2 ] == 64 &&
-			   bounds.origin[ 0 ] == -8 && bounds.center[ 0 ] == 8 && ( bounds.escapedFaces & 2 ) == 0 &&
+			   bounds.radius[ 0 ] == 56.5f && bounds.radius[ 1 ] == 64 && bounds.radius[ 2 ] == 64 &&
+			   bounds.origin[ 0 ] == -7.5f && bounds.center[ 0 ] == 7.5f && ( bounds.escapedFaces & 2 ) == 0 &&
 			   ( bounds.escapedFaces & 1 ) != 0,
 		   "point trim lost the emitter offset, wall margin or escaped bound" );
 	const float face[ 3 ][ 2 ]	 = { { -128, -128 }, { 256, -128 }, { -128, 256 } };
 	const float triangleDepths[] = { 20, 55 };
-	const float expectedRadii[]	 = { 46, 56 };
+	const float expectedRadii[]	 = { 46.5f, 56.5f };
 	for ( int i = 0; i < 2; ++i ) {
 		unsigned char *vertices = fixture.lumps[ LUMP_VERTICES ].Ptr( );
 		for ( int vertex = 0; vertex < 3; ++vertex ) {
@@ -3316,7 +3334,7 @@ static void TestWorldRay( ) {
 	lightProjector_t spot = SpotlightProjector( light );
 	projectorTrim_t	 projection;
 	Check( TrimProjectorDepth( bsp, world, settings, limits, work, spot, projection ) && projection.trimmed &&
-			   projection.tilted && spot.end[ 0 ] == 48 && spot.end[ 1 ] == 0 && spot.end[ 2 ] == 0 &&
+			   projection.tilted && spot.end[ 0 ] == 49 && spot.end[ 1 ] == 0 && spot.end[ 2 ] == 0 &&
 			   spot.right[ 1 ] < 0,
 		   "projector did not use the common oblique receiver cap" );
 	light.direction[ 0 ] = -1;
