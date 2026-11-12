@@ -50,8 +50,10 @@ idAnim::idAnim( const idDeclModelDef *modelDef, const idAnim *anim ) {
 	name = anim->name;
 	realname = anim->realname;
 	flags = anim->flags;
-// RAVEN BEGIN
-// bdube: copy speed info
+	libraryPath		 = anim->libraryPath;
+	sourceLoopFrames = anim->sourceLoopFrames;
+	// RAVEN BEGIN
+	// bdube: copy speed info
 	rate = anim->rate;
 // RAVEN END	
 
@@ -124,6 +126,8 @@ void idAnim::SetAnim( const idDeclModelDef *modelDef, const char *sourcename, co
 	int i;
 
 	this->modelDef = modelDef;
+	libraryPath.Clear( );
+	sourceLoopFrames = -2;
 
 	for( i = 0; i < numAnims; i++ ) {
 		anims[ i ]->DecreaseRefs();
@@ -156,6 +160,30 @@ void idAnim::SetAnim( const idDeclModelDef *modelDef, const char *sourcename, co
 
 	frameLookup.Clear();
 	frameCommands.Clear();
+}
+
+void idAnim::SetLibraryAnim( const idDeclModelDef *definition, const char *clip, const char *path, int loopFrames ) {
+	modelDef		 = definition;
+	name			 = clip;
+	realname		 = clip;
+	libraryPath		 = path;
+	sourceLoopFrames = loopFrames;
+}
+
+bool idAnim::LoadLibraryAnim( ) {
+	if ( libraryPath.IsEmpty( ) || numAnims != 0 ) {
+		return true;
+	}
+	idMD5Anim *clip = animationLib->GetAnim( libraryPath );
+	if ( clip == NULL ) {
+		return false;
+	}
+	clip->CheckModelHierarchy( modelDef->ModelHandle( ) );
+	clip->SetSourceLoopFrames( sourceLoopFrames );
+	anims[ 0 ] = clip;
+	clip->IncreaseRefs( );
+	numAnims = 1;
+	return true;
 }
 
 /*
@@ -1548,7 +1576,10 @@ void idAnimBlend::CycleAnim( const idDeclModelDef *modelDef, int _animNum, int c
 	_rate *= _anim->GetPlaybackRate ( );
 	if ( _rate != 1.0f ) {
 		SetPlaybackRate ( currentTime, _rate );
-	}			
+	}
+	if ( _anim->IsAuthoredOneShot( ) ) {
+		SetCycleCount( 1 );
+	}
 // RAVEN END
 }
 
@@ -1855,7 +1886,7 @@ int idAnimBlend::AnimTime( int currentTime ) const {
 		// given enough time, we can easily wrap time around in our frame calculations, so
 		// keep cycling animations' time within the length of the anim.
 		length = anim->Length();
-		if ( ( cycle < 0 ) && ( length > 0 ) ) {
+		if ( ( cycle < 0 ) && ( length > 0 ) && !anim->UsesAuthoredLoop( ) ) {
 			time %= length;
 
 			// time will wrap after 24 days (oh no!), resulting in negative results for the %.
@@ -1965,7 +1996,8 @@ bool idAnimBlend::BlendAnim( int currentTime, int channel, int numJoints, idJoin
 
 	float weight = GetWeight( currentTime );
 	if ( blendWeight > 0.0f ) {
-		if ( ( endtime >= 0 ) && ( currentTime >= endtime ) ) {
+		const bool holdLastFrame = anim->IsAuthoredOneShot( ) && blendEndValue > 0.0f;
+		if ( ( endtime >= 0 ) && ( currentTime >= endtime ) && !holdLastFrame ) {
 			return false;
 		}
 		if ( !weight ) {
@@ -2830,6 +2862,55 @@ bool idDeclModelDef::ParseAnim( idLexer &src, int numDefaultAnims ) {
 idDeclModelDef::Parse
 ================
 */
+bool idDeclModelDef::LoadAnimationLibrary( ) {
+	idStr binding = modelHandle->Name( );
+	if ( idStr::Icmpn( binding, "models/q3convert/", 17 ) != 0 ) {
+		return true;
+	}
+	binding.SetFileExtension( ".q3anims" );
+	if ( fileSystem->ReadFile( binding, NULL ) < 0 ) {
+		return true;
+	}
+	idLexer link( DECL_LEXER_FLAGS | LEXFL_NOFATALERRORS );
+	idLexer clips( DECL_LEXER_FLAGS | LEXFL_NOFATALERRORS );
+	idToken index;
+	idToken token;
+	if ( !link.LoadFile( binding ) || !link.ReadToken( &index ) ||
+		 idStr::Icmpn( index, "models/q3convert/anims/", 23 ) != 0 || index.Find( ".." ) != -1 ||
+		 link.ReadToken( &token ) || !clips.LoadFile( index ) || !clips.ExpectTokenString( "version" ) ||
+		 clips.ParseInt( ) != 1 || !clips.ExpectTokenString( "source" ) || !clips.ReadToken( &token ) ) {
+		return false;
+	}
+	int records = 0;
+	while ( clips.ReadToken( &token ) ) {
+		idToken name;
+		if ( ++records > 8192 || !clips.ReadToken( &name ) ) {
+			return false;
+		}
+		if ( token == "unused" ) {
+			continue;
+		}
+		idToken path;
+		if ( token != "clip" || !clips.ReadToken( &path ) || idStr::Icmpn( path, "models/q3convert/anims/", 23 ) != 0 ||
+			 path.Find( ".." ) != -1 ) {
+			return false;
+		}
+		const int first = clips.ParseInt( );
+		const int count = clips.ParseInt( );
+		const int loop	= clips.ParseInt( );
+		const int rate	= clips.ParseInt( );
+		if ( first < 0 || count < 1 || loop < -1 || loop > count || rate == 0 ) {
+			return false;
+		}
+		if ( GetSpecificAnim( name ) == 0 ) {
+			idAnim *anim = new idAnim( );
+			anim->SetLibraryAnim( this, name, path, loop );
+			anims.Append( anim );
+		}
+	}
+	return records > 0 && !clips.HadError( );
+}
+
 bool idDeclModelDef::Parse( const char *text, const int textLength, bool noCaching ) {
 	int					i;
 	int					num;
@@ -2905,6 +2986,13 @@ bool idDeclModelDef::Parse( const char *text, const int textLength, bool noCachi
 				return false;
 			}
 		} else if ( token == "mesh" ) {
+			for ( int index = numDefaultAnims - 1; index >= 0; --index ) {
+				if ( anims[ index ]->IsLibraryAnim( ) ) {
+					delete anims[ index ];
+					anims.RemoveIndex( index );
+					--numDefaultAnims;
+				}
+			}
 			if( !src.ReadToken( &token2 ) ) {
 				src.Warning( "Unexpected end of file" );
 				MakeDefault();
@@ -3071,10 +3159,6 @@ bool idDeclModelDef::Parse( const char *text, const int textLength, bool noCachi
 		}
 	}
 
-	// shrink the anim list down to save space
-	anims.SetGranularity( 1 );
-	anims.SetNum( anims.Num() );
-
 	if ( !modelHandle && inheritedModelDef && inheritedModelDef->ModelHandle() ) {
 		modelHandle = inheritedModelDef->ModelHandle();
 
@@ -3110,6 +3194,13 @@ bool idDeclModelDef::Parse( const char *text, const int textLength, bool noCachi
 		}
 		return false;
 	}
+	if ( !LoadAnimationLibrary( ) ) {
+		src.Warning( "Invalid animation library for '%s'", modelHandle->Name( ) );
+		MakeDefault( );
+		return false;
+	}
+	anims.SetGranularity( 1 );
+	anims.SetNum( anims.Num( ) );
 
 	return true;
 }
@@ -3152,6 +3243,14 @@ idDeclModelDef::NumAnims
 */
 int idDeclModelDef::NumAnims( void ) const {
 	return anims.Num() + 1;
+}
+
+const idAnim *idDeclModelDef::GetAnimForFrameCommands( int index ) const {
+	if ( index < 1 || index > anims.Num( ) ) {
+		return NULL;
+	}
+	const idAnim *anim = anims[ index - 1 ];
+	return anim->HasFrameCommands( ) ? anim : NULL;
 }
 
 /*

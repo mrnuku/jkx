@@ -1066,7 +1066,19 @@ void idMD5Anim::ConvertTimeToFrame( int time, int cyclecount, frameBlend_t &fram
 		frame.cycleCount	= 0;
 		return;
 	}
-	
+
+	if ( cyclecount < 0 && sourceLoopFrames >= 0 ) {
+		const int	  loopCount = sourceLoopFrames == 0 ? numFrames : Min( sourceLoopFrames, numFrames );
+		const int	  loopStart = numFrames - loopCount;
+		const int64_t ticks		= int64_t( time ) * frameRate;
+		const int64_t sample	= ticks / 1000;
+		frame.frame1	 = sample < numFrames ? int( sample ) : loopStart + int( ( sample - numFrames ) % loopCount );
+		frame.frame2	 = frame.frame1 + 1 < numFrames ? frame.frame1 + 1 : loopStart;
+		frame.cycleCount = 0;
+		frame.backlerp	 = ( ticks % 1000 ) * 0.001f;
+		frame.frontlerp	 = 1.0f - frame.backlerp;
+		return;
+	}
 	frameTime			= time * frameRate;
 	frameNum			= frameTime / 1000;
 	frame.cycleCount	= frameNum / ( numFrames - 1 );

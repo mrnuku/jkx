@@ -262,6 +262,7 @@ private:
 	int						animLength;
 	int						numJoints;
 	int						numAnimatedComponents;
+	int						sourceLoopFrames = -2;
 	idList<idBounds>		bounds;
 	idList<jointAnimInfo_t>	jointInfo;
 	idList<idJointQuat>		baseFrame;
@@ -281,7 +282,11 @@ public:
 	bool					Reload( void );
 	size_t					Allocated( void ) const;
 	size_t					Size( void ) const { return sizeof( *this ) + Allocated(); };
-	bool					LoadAnim( const char *filename );
+	bool LoadAnim( const char *filename );
+
+	void SetSourceLoopFrames( int frames ) {
+		sourceLoopFrames = frames;
+	}
 
 	void					IncreaseRefs( void ) const;
 	void					DecreaseRefs( void ) const;
@@ -320,6 +325,8 @@ private:
 	const class idDeclModelDef	*modelDef;
 	const idMD5Anim				*anims[ ANIM_MaxSyncedAnims ];
 	int							numAnims;
+	idStr						 libraryPath;
+	int							 sourceLoopFrames = -2;
 	idStr						name;
 	idStr						realname;
 	idList<frameLookup_t>		frameLookup;
@@ -337,6 +344,20 @@ public:
 								~idAnim();
 
 	void						SetAnim( const idDeclModelDef *modelDef, const char *sourcename, const char *animname, int num, const idMD5Anim *md5anims[ ANIM_MaxSyncedAnims ] );
+	void SetLibraryAnim( const idDeclModelDef *modelDef, const char *clip, const char *path, int loopFrames );
+	bool LoadLibraryAnim( );
+
+	bool IsLibraryAnim( ) const {
+		return !libraryPath.IsEmpty( );
+	}
+
+	bool IsAuthoredOneShot( ) const {
+		return sourceLoopFrames == -1;
+	}
+
+	bool UsesAuthoredLoop( ) const {
+		return sourceLoopFrames >= 0;
+	}
 	const char					*Name( void ) const;
 	const char					*FullName( void ) const;
 	const idMD5Anim				*MD5Anim( int num ) const;
@@ -434,6 +455,7 @@ public:
 
 	int							NumAnims( void ) const;
 	const idAnim *				GetAnim( int index ) const;
+	const idAnim *GetAnimForFrameCommands( int index ) const;
 	int							GetSpecificAnim( const char *name ) const;
 	int							GetAnim( const char *name ) const;
 	bool						HasAnim( const char *name ) const;
@@ -452,6 +474,7 @@ public:
 private:
 	void						CopyDecl( const idDeclModelDef *decl );
 	bool						ParseAnim( idLexer &src, int numDefaultAnims );
+	bool LoadAnimationLibrary( );
 
 private:
 	idVec3						offset;
@@ -467,7 +490,8 @@ ID_INLINE const idAnim *idDeclModelDef::GetAnim( int index ) const {
 	if ( ( index < 1 ) || ( index > anims.Num() ) ) {
 		return NULL;
 	}
-	return anims[ index - 1 ];
+	idAnim *anim = anims[ index - 1 ];
+	return anim->LoadLibraryAnim( ) ? anim : NULL;
 }
 
 /*

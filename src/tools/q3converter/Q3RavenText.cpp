@@ -169,4 +169,46 @@ bool ReadRavenClip( const unsigned char *data, int length, const char *name, int
 	return found;
 }
 
+bool ReadRavenAnimationTable( const unsigned char *data, int length, int totalFrames, idList<ravenNamedClip_t> &out,
+							  idStr &invalidClip ) {
+	out.Clear( );
+	invalidClip.Clear( );
+	if ( !ValidRavenText( data, length ) || totalFrames <= 0 ) {
+		return false;
+	}
+	idList<ravenNamedClip_t> clips;
+	idList<char>			 row;
+	const unsigned char		*end = data + length;
+	while ( NextRavenRow( data, end, row ) ) {
+		if ( AtRavenRowEnd( row.Ptr( ) ) ) {
+			continue;
+		}
+		idLexer lexer( RAVEN_TEXT_FLAGS | LEXFL_ONLYSTRINGS );
+		idToken label;
+		if ( !lexer.LoadMemory( row.Ptr( ), row.Num( ) - 1, "Raven animation.cfg" ) || !lexer.ReadToken( &label ) ) {
+			return false;
+		}
+		invalidClip = label;
+		int values[ 4 ];
+		if ( label.type != TT_NAME || label.Length( ) >= 128 || clips.Num( ) >= 8192 ||
+			 !ReadRavenClipNumbers( lexer, row.Ptr( ), values ) || values[ 0 ] < 0 || values[ 1 ] < 0 ||
+			 ( values[ 1 ] > 0 &&
+			   ( values[ 0 ] >= totalFrames || values[ 1 ] > totalFrames - values[ 0 ] || values[ 2 ] < -1 ||
+				 values[ 2 ] > values[ 1 ] || values[ 3 ] == 0 || values[ 3 ] < -1000 || values[ 3 ] > 1000 ) ) ) {
+			return false;
+		}
+		for ( int index = 0; index < clips.Num( ); ++index ) {
+			if ( clips[ index ].name.Icmp( label ) == 0 ) {
+				return false;
+			}
+		}
+		ravenNamedClip_t &entry = clips.Alloc( );
+		entry.name				= label;
+		entry.clip				= { values[ 0 ], values[ 1 ], values[ 2 ], values[ 3 ] };
+	}
+	invalidClip.Clear( );
+	out.Swap( clips );
+	return out.Num( ) > 0;
+}
+
 } // namespace q3converter

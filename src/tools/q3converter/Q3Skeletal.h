@@ -120,9 +120,18 @@ struct ravenClip_t {
 
 bool ReadRavenClip( const unsigned char *data, int length, const char *name, int totalFrames, ravenClip_t &out );
 
+struct ravenNamedClip_t {
+	idStr		name;
+	ravenClip_t clip;
+};
+
+bool ReadRavenAnimationTable( const unsigned char *data, int length, int totalFrames, idList<ravenNamedClip_t> &out,
+							  idStr &invalidClip );
+int Md5AnimationRadiusClass( const glmView_t &mesh, const glaView_t &skeleton );
+
 bool WriteMd5Anim( idFile &file, const glmView_t &mesh, const glaView_t &skeleton, int first, int count, int frameRate,
 				   const bspSettings_t &limits = bspSettings_t( ), float rootSpeed = 0.0f,
-				   bool anatomicalHumanoid = false );
+				   bool anatomicalHumanoid = false, int sharedRadius = 0 );
 
 struct md3TagPose_t;
 struct surfaceMesh_t;

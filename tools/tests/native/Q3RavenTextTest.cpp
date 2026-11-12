@@ -55,6 +55,18 @@ void TestRavenClip( ) {
 	const char split[] = "RUN 0 1 -1\n10";
 	Check( !ReadRavenClip( reinterpret_cast<const unsigned char *>( split ), sizeof( split ) - 1, "RUN", 22, clip ),
 		   "An incomplete animation row borrowed a field from the next row" );
+	const char				 full[] = "IDLE 2 8 -1 20\nRUN 10 12 4 -40\nUNUSED 0 0 -1 0\n";
+	idList<ravenNamedClip_t> clips;
+	idStr					 invalid;
+	Check( ReadRavenAnimationTable( reinterpret_cast<const unsigned char *>( full ), sizeof( full ) - 1, 22, clips,
+									invalid ) &&
+			   clips.Num( ) == 3 && clips[ 1 ].name == "RUN" && clips[ 1 ].clip.loopFrames == 4 &&
+			   clips[ 1 ].clip.frameRate == -40 && clips[ 2 ].clip.count == 0,
+		   "Full animation table lost a source slot, loop range, or reverse playback" );
+	Check( !ReadRavenAnimationTable( reinterpret_cast<const unsigned char *>( duplicate ), sizeof( duplicate ) - 1, 22,
+									 clips, invalid ) &&
+			   clips.Num( ) == 0 && invalid == "run",
+		   "Full animation table accepted a duplicate or published partial output" );
 }
 
 } // namespace

@@ -3212,7 +3212,7 @@ void idAI::CalculateAttackOffsets ( void ) {
 	for( i = 1; i <= num; i++ ) {
 		attackAnimInfo[ i ].attackOffset.Zero();
 		attackAnimInfo[ i ].eyeOffset.Zero();
-		anim = modelDef->GetAnim( i );
+		anim = modelDef->GetAnimForFrameCommands( i );
 		if ( !anim ) {
 			continue;
 		}
