@@ -484,6 +484,8 @@ void idAI::PerformAction ( const char* stateName, int blendFrames, bool noPain )
 
 bool idAI::PerformAction ( rvAIAction* action, bool (idAI::*condition)(rvAIAction*,int), rvAIActionTimer* timer ) {
 	const bool authoredFire = action == &actionRangedAttack && spawnArgs.GetBool( "jkx_force_fire" );
+	const bool authoredE11Burst =
+		authoredFire && spawnArgs.GetBool( "jkx_e11_alt_fire" ) && spawnArgs.GetString( "def_attack_e11" )[ 0 ] != '\0';
 	// If we arent ignoring simple think then dont perform this action on a simple think frame
 	if ( !authoredFire && !action->fl.noSimpleThink && aifl.simpleThink ) {
 		return false;
@@ -496,12 +498,13 @@ bool idAI::PerformAction ( rvAIAction* action, bool (idAI::*condition)(rvAIActio
 	}
 	
 	// Action timers still running?
-	if ( !action->timer.IsDone ( actionTime ) ) {
+	if ( authoredE11Burst ? gameLocal.time < spawnArgs.GetInt( "jkx_authored_e11_next" )
+						  : !action->timer.IsDone( actionTime ) ) {
 		action->status = rvAIAction::STATUS_FAIL_TIMER;
 		return false;
 	}
 
-	if ( timer && !timer->IsDone ( actionTime ) ) {
+	if ( !authoredE11Burst && timer && !timer->IsDone( actionTime ) ) {
 		action->status = rvAIAction::STATUS_FAIL_EXTERNALTIMER;
 		return false;
 	}
@@ -587,13 +590,13 @@ bool idAI::PerformAction ( rvAIAction* action, bool (idAI::*condition)(rvAIActio
 	}
 	
 	// Random chance?
-	if ( action->chance < 1.0f && gameLocal.random.RandomFloat ( ) > action->chance ) {
+	if ( !authoredE11Burst && action->chance < 1.0f && gameLocal.random.RandomFloat( ) > action->chance ) {
 		action->status = rvAIAction::STATUS_FAIL_CHANCE;
 		action->timer.Clear ( actionTime );
 		action->timer.Add ( 100 );
 		return false;
 	}
-	
+
 	// Check the condition
 	if ( condition && !(this->*(condition)) ( action, animNum ) ) {
 		action->status = rvAIAction::STATUS_FAIL_CONDITION;

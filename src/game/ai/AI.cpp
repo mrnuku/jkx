@@ -3464,13 +3464,14 @@ idProjectile* idAI::AttackRanged (
 	const idVec3&	pushVelocity 
 	)	 
 {
+	const bool authoredFire = spawnArgs.GetBool( "jkx_force_fire" );
 	// A scripted actor can become inactive after an attack animation was selected.
-	if ( aifl.scripted && spawnArgs.GetBool( "jkx_navgoal_combat" ) && !AllowJKXNavGoalCombat( ) ) {
+	if ( !authoredFire && aifl.scripted && spawnArgs.GetBool( "jkx_navgoal_combat" ) && !AllowJKXNavGoalCombat( ) ) {
 		return NULL;
 	}
 	// A target can become protected after an attack animation was selected.
 	if ( ( target != NULL && target->spawnArgs.GetBool( "jkx_no_npc_shots" ) ) ||
-		 spawnArgs.GetBool( "jkx_no_ranged_fire" ) || spawnArgs.GetBool( "jkx_weapon_none" ) ) {
+		 ( !authoredFire && spawnArgs.GetBool( "jkx_no_ranged_fire" ) ) || spawnArgs.GetBool( "jkx_weapon_none" ) ) {
 		return NULL;
 	}
 	float				attack_accuracy;
@@ -3520,7 +3521,6 @@ idProjectile* idAI::AttackRanged (
 	}
 
 	// set aiming direction
-	const bool authoredFire = spawnArgs.GetBool( "jkx_force_fire_action" );
 	bool	   calcAim		= !authoredFire;
 	if ( authoredFire ) {
 		const float pitch = spawnArgs.GetFloat( "jkx_view_pitch" );
@@ -4247,7 +4247,7 @@ void idAI::UpdateJKXCrouchRifleSpine( ) {
 	// Ghoul2 drives Motion from the firing clip even when the legs play a
 	// different clip. Use that reference and the NPC's view to aim the spine.
 	idAngles aim = ang_zero;
-	if ( spawnArgs.GetBool( "jkx_force_fire_action" ) ) {
+	if ( spawnArgs.GetBool( "jkx_force_fire_action" ) || spawnArgs.GetBool( "jkx_force_fire" ) ) {
 		aim.pitch = -spawnArgs.GetFloat( "jkx_view_pitch" );
 	} else if ( enemy.ent != NULL ) {
 		idVec3		 localAim;

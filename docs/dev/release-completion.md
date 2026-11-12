@@ -8,6 +8,13 @@ See [player release status](../user/release-status.md).
 
 ## JKX Kejim rebuild, unreleased
 
+Converted Kejim NPCs can use their complete retail animation libraries.
+Armed humanoids retain separate ready and relaxed rifle poses, and Kyle
+can use the saber run and directional third-person crouch rolls.
+Jan uses her E-11 alternate-fire burst at the Kejim Post entrance door.
+See [Outcast single-player parity evidence](jkx-sp-parity.md) for the
+qualified scope and outstanding gameplay comparisons.
+
 Kejim Post’s curved wall now gets native collision from its original BSP patch.
 The detention dome pulses its red and yellow lamp pixels using the original
 panel's alpha mask. Jan uses the JK2 follow thresholds with the distance set by her

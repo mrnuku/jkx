@@ -1170,6 +1170,7 @@ private:
 	void					Event_GetLeader						( void );
 
 	void					Event_Attack						( const char* attackName, const char* jointName );
+	void Event_JKXScriptedE11Shot( const char *jointName );
 	void					Event_AttackMelee					( const char *meleeDefName );
 
 	void					Event_DirectDamage					( idEntity *damageTarget, const char *damageDefName );
