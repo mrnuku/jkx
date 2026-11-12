@@ -24,7 +24,7 @@ LEGACY_MAPS = {"bespin": "jkx/jk2/ffa_bespin", "lighting-lab": "jkx/labs/imperia
 WRAPPERS = {
     "Start-Kejim.cmd": "kejim",
     "Start-Bespin.cmd": "bespin",
-    "Start-Lighting-Lab.cmd": "lighting-lab --windowed",
+    "Start-Lighting-Lab.cmd": "lighting-lab",
     "Start-Menu.cmd": "menu",
 }
 LEGACY_PROFILES = {"bespin": "bespin-play", "lighting-lab": "lighting-lab-play"}
@@ -281,12 +281,13 @@ def launch_plan(args: argparse.Namespace) -> dict:
         for suffix in ("map", "proc", "cm"):
             require_file(runtime / game / f"maps/{map_name}.{suffix}", runtime)
 
-    fullscreen = not (args.windowed or args.borderless or args.mode == "lighting-lab")
     settings = {
         "fs_basepath": base_path, "fs_homepath": profile, "fs_savepath": profile,
         "fs_devpath": profile, "fs_cachepath": cache, "fs_game": game, "fs_copyfiles": 0,
         "si_gameType": "singleplayer", "ui_autoJoin": 0, "ui_retained": 1,
-        "r_renderApi": "gl", "r_fullscreen": int(fullscreen), "r_fullscreenDesktop": 0,
+        "r_renderApi": "gl", "r_fullscreen": 0, "r_fullscreenDesktop": 0,
+        "r_screen": 0, "r_multiScreen": 0, "r_borderless": int(not args.windowed),
+        "r_borderlessDefaultMigrated": 1,
         "r_mode": -1, "r_customWidth": 1920, "r_customHeight": 1080,
         "r_windowWidth": 1920, "r_windowHeight": 1080, "r_multiSamples": 8, "r_postAA": 1,
         "r_useShadowMap": 0, "r_shadows": 1, "r_usePortals": 1, "r_swapInterval": 0,
@@ -294,8 +295,6 @@ def launch_plan(args: argparse.Namespace) -> dict:
         "com_showFPS": 1, "com_showLightCount": 1, "s_volume": f"{args.volume / 100:.2f}",
         "com_skipJKXVideos": 0, "g_autoSkipCinematics": 0, "logFile": 2, "logFileName": "logs/interactive.log",
     }
-    if args.borderless:
-        settings["r_borderless"] = 1
     if args.skip_roqs:
         settings["com_skipLogoVideos"] = 1
         settings["com_skipJKXVideos"] = 1
@@ -351,8 +350,8 @@ def main() -> None:
     parser.add_argument("--profile", type=Path, help="isolated writable profile inside .tmp/jkx")
     parser.add_argument("--quicksave", nargs="?", const="latest", metavar="NAME", help="load a quicksave from this profile")
     display = parser.add_mutually_exclusive_group()
-    display.add_argument("--windowed", action="store_true")
-    display.add_argument("--borderless", action="store_true", help="use a borderless desktop-sized window")
+    display.add_argument("--windowed", action="store_true", help="use a bordered 1080p window")
+    display.add_argument("--borderless", action="store_true", help="use a borderless desktop-sized window (default)")
     parser.add_argument("--skip-roqs", action="store_true", help="skip video clips and keep in-engine cinematics")
     parser.add_argument("--volume", type=int, default=25, choices=range(101), metavar="0â€“100")
     args = parser.parse_args()
