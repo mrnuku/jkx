@@ -24,16 +24,18 @@ base module targets and filenames remain unchanged.
 The link target is named `jkx-game-sp_<arch>` to avoid making existing Meson
 target selection ambiguous. Build intermediates remain under
 `builddir/content/jkx/`; the actual loader filename is staged under
-`builddir/jkx/game-sp_<arch>.<dll|so|dylib>`, beside `mod.json`. The SDK core is
+`builddir/jkx/game-sp_<arch>.<dll|so|dylib>`, beside `mod.json` and `jkx.pk4`. The SDK core is
 compiled once and linked completely into both independent modules. It does not
 become an additional runtime dependency. macOS's installed library ID uses the
 loader filename; Linux keeps the existing symbol-export policy.
 
-Meson installation includes only the JKX module and manifest in `.install/jkx/`.
-It excludes linker intermediates and staging stamps. Do not install the complete
-new baseline over the preserved working JKX runtime before its content/gameplay
-ports are ready. Existing base assets remain an engine underlay; converted
-mod-owned content uses `jkx/`.
+Meson installs the JKX module, manifest and `jkx.pk4` in `.install/jkx/`.
+The PK4 contains only the authored runtime files listed in `content/jkx/meson.build`.
+Future JKX HUD and menu assets can live under `content/jkx/guis/` and be added
+to that list. The mod pack builds independently of the core `baseoq4` pack
+checksums. Converted retail assets stay in the local campaign profile.
+Direct-run staging removes previous loose pack members when its receipt
+confirms they are untouched build outputs. Local overrides remain usable.
 
 ## Interactive launch
 
@@ -73,10 +75,8 @@ failed native loads and API mismatches rather than using a base-module fallback.
 Six failure fixtures in `tools/tests/jkx_mod_packaging.py` also pass: missing
 modules cannot fall back to base content, ambiguous architectures are rejected,
 stale staged bytes and wrong manifests do not load, and a failed native probe
-cannot qualify the package. The install plan contains only the native module
-and manifest under jkx, plus the mod-owned script-runner definition. It
-installs no stamps or import libraries. The existing engine's
-general mod-loader fallback policy is unchanged.
+cannot qualify the package. The install plan puts the native module, manifest
+and mod pack under `jkx/`. The package excludes stamps and import libraries.
 
 A subsequent hidden native-tool session exposed an incomplete manifest: the
 engine rejected the mod for a missing `releaseDate` and used its normal base-game
