@@ -38,6 +38,7 @@ PHASES = {
         ("jk2-cinematic-hand-props", "def/jkx_cinematic_hand_props.def"),
         ("jk2-jan-crouch", "def/jkx_jan_crouch.def"),
         ("jk2-crawl", "def/jk2_opening_movies.def"),
+        ("jk2-objectives", "def/jkx_presentation.def"),
     ),
     "actors": (
         ("jk2-jan-lift", "def/jkx_jan_lift.def"),

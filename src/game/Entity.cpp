@@ -5848,15 +5848,7 @@ void idEntity::Event_JKXLoopSound( const char *sample ) {
 
 void idEntity::Event_JKXObjective( const char *id, int action ) {
 	idPlayer *player = gameLocal.GetLocalPlayer( );
-	if ( action == 3 ) {
-		if ( player != NULL && gameLocal.world != NULL && !gameLocal.isMultiplayer &&
-			 idStr::Icmp( gameLocal.world->spawnArgs.GetString( "jkx_title" ), "jk2" ) == 0 &&
-			 idStr::Icmp( id, "MISSIONFAILED_JAN" ) == 0 ) {
-			player->FailObjective( "#str_981116" );
-			idThread::ReturnInt( 1 );
-			return;
-		}
-	} else if ( player != NULL && player->SetJKXObjective( id, action ) ) {
+	if ( player != NULL && player->SetJKXObjective( id, action ) ) {
 		idThread::ReturnInt( 1 );
 		return;
 	}
@@ -6501,9 +6493,28 @@ idEntity::Event_StartSoundShader
 ================
 */
 void idEntity::Event_StartSoundShader( const char *soundName, int channel ) {
-	int length;
+	static const char	 convertedSoundPath[] = "sound/q3convert/";
+	const idSoundShader *shader				  = declManager->FindSound( soundName );
+	const bool jk2Voice = channel == SND_CHANNEL_VOICE && shader != NULL &&
+						  idStr::IcmpnPath( soundName, convertedSoundPath, sizeof( convertedSoundPath ) - 1 ) == 0 &&
+						  gameLocal.world != NULL &&
+						  idStr::Icmp( gameLocal.world->spawnArgs.GetString( "jkx_title" ), "jk2" ) == 0;
+	const s_channelType soundChannel = static_cast<s_channelType>( channel );
+	int					length		 = 0;
+	StartSoundShader( shader, soundChannel, jk2Voice ? SSF_IS_VO | SSF_NO_OCCLUSION : 0, false, &length );
 
-	StartSoundShader( declManager->FindSound( soundName ), (s_channelType)channel, 0, false, &length );
+	// An implicit converted shader represents JK2's ordinary CHAN_VOICE.
+	// Raven's mixer gives it 256 * 3 full-volume units, then falls off over
+	// 1 / 0.0008 units. Explicit attenuated and global shaders own their range.
+	if ( jk2Voice && length > 0 && shader->IsImplicit( ) ) {
+		idSoundEmitter *emitter = soundSystem->EmitterForIndex( SOUNDWORLD_GAME, refSound.referenceSoundHandle );
+		if ( emitter != NULL ) {
+			soundShaderParms_t voiceRange = { };
+			voiceRange.minDistance		  = 768.0f;
+			voiceRange.maxDistance		  = 2018.0f;
+			emitter->ModifySound( soundChannel, &voiceRange );
+		}
+	}
 	idThread::ReturnFloat( MS2SEC( length ) );
 }
 

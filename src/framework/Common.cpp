@@ -7236,6 +7236,9 @@ void idCommonLocal::InitGame( void ) {
 	if ( platformProfileConfig.Length() > 0 && fileSystem->ReadFile( platformProfileConfig, NULL ) >= 0 ) {
 		cmdSystem->BufferCommandText( CMD_EXEC_APPEND, va( "exec %s\n", platformProfileConfig.c_str() ) );
 	}
+	if ( idStr::Icmp( cvarSystem->GetCVarString( "fs_game" ), "jkx" ) == 0 ) {
+		cmdSystem->BufferCommandText( CMD_EXEC_APPEND, "set ui_subtitles 1\n" );
+	}
 
 	// skip the config file if "safe" is on the command line
 	if ( !SafeMode() ) {
