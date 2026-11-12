@@ -70,6 +70,16 @@ class LauncherTest(unittest.TestCase):
                 verified = json.loads(subprocess.check_output(command + ["--validate-only"], text=True))
                 self.assertEqual(verified["command"][-2:], ["+map", LAUNCH["CAMPAIGN_MAPS"]["post"]])
                 self.assertEqual(verified["content"], str(overlay))
+                windowed = json.loads(subprocess.check_output(
+                    command + ["--windowed", "--validate-only"], text=True))
+                for display_plan, expected in ((verified, "1"), (windowed, "0")):
+                    display_args = display_plan["command"]
+                    display_settings = {display_args[i + 1]: display_args[i + 2]
+                                        for i, arg in enumerate(display_args) if arg == "+set"}
+                    self.assertEqual(display_settings["r_screen"], "0")
+                    self.assertEqual(display_settings["r_multiScreen"], "0")
+                    self.assertEqual(display_settings["r_borderless"], expected)
+                    self.assertEqual(display_settings["r_fullscreen"], "0")
                 self.assertFalse(profile.exists())
                 borderless = json.loads(subprocess.check_output(
                     command + ["--borderless", "--validate-only"], text=True))
@@ -119,7 +129,7 @@ class LauncherTest(unittest.TestCase):
             result = json.loads(subprocess.check_output(command + ["--overwrite-wrappers"], text=True))
             self.assertEqual(len(result), 4)
             self.assertIn("launch_play.py", existing.read_text(encoding="utf-8"))
-            self.assertIn("lighting-lab --windowed", (destination / "Start-Lighting-Lab.cmd").read_text(encoding="utf-8"))
+            self.assertIn("lighting-lab %*", (destination / "Start-Lighting-Lab.cmd").read_text(encoding="utf-8"))
 
 
 if __name__ == "__main__":

@@ -41,7 +41,8 @@ Use `tools/jkx/launch_play.py` with the staged runtime and a completed Kejim
 conversion from `tools/build/convert_kejim_campaign.py`. The launcher verifies
 the compiled map hashes and keeps the interactive save profile separate from
 the conversion. Create the local content overlay once, then validate or launch
-with the same paths.
+with the same paths. Interactive launches use borderless fullscreen on the
+primary display by default. Pass `--windowed` for a bordered 1080p window.
 
 ```powershell
 python tools/jkx/launch_play.py kejim --content-overlay .tmp/jkx/content-overlays/kejim-retail-droids --create-content-overlay
