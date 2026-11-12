@@ -780,6 +780,11 @@ bool IsPortalShader( const shaderView_t &source, int shader ) {
 	return false;
 }
 
+static bool UsesDetentionPanelMask( const shaderView_t &source, int shader ) {
+	const shaderRecord_t *record = source.Shader( shader );
+	return record != NULL && source.Equal( record->nameToken, "textures/impdetention/512_512lights" );
+}
+
 bool PlanMaterial( const shaderView_t &source, int shader, const materialSettings_t &settings, materialPlan_t &plan,
 				   materialDiagnostic_t &diagnostic ) {
 	plan.Clear( );
@@ -1202,6 +1207,25 @@ bool PlanMaterial( const shaderView_t &source, int shader, const materialSetting
 		return Fail( source, diagnostic, MATERIAL_UNSUPPORTED, record->nameToken );
 	}
 	plan.stages.SetNum( kept, false );
+	if ( UsesDetentionPanelMask( source, shader ) && kept == 2 && plan.stages[ 1 ].sourceFactor == FACTOR_ONE &&
+		 plan.stages[ 1 ].destinationFactor == FACTOR_SRC_ALPHA ) {
+		// Raven multiplied the moving background by the stationary panel alpha.
+		// Approximate its motion with a pulse on the same colored lamp pixels.
+		materialStage_t &lamps			   = plan.stages[ 1 ];
+		plan.stages[ 0 ]				   = lamps;
+		plan.stages[ 0 ].blend			   = MATERIAL_OPAQUE;
+		plan.stages[ 0 ].sourceFactor	   = FACTOR_ONE;
+		plan.stages[ 0 ].destinationFactor = FACTOR_ZERO;
+		plan.stages[ 0 ].diffuse		   = true;
+		lamps.blend						   = MATERIAL_ALPHA_ADD;
+		lamps.sourceFactor				   = FACTOR_SRC_ALPHA;
+		lamps.destinationFactor			   = FACTOR_ONE;
+		lamps.rgbWave.kind				   = materialWave_t::SIN;
+		lamps.rgbWave.values[ 0 ]		   = 0.45f;
+		lamps.rgbWave.values[ 1 ]		   = 0.25f;
+		lamps.rgbWave.values[ 3 ]		   = 0.6f;
+		plan.nativeSpecular				   = false;
+	}
 	if ( kept > 0 && plan.excludedLightmapStages == 0 && !plan.sourceOnlyVertexLighting &&
 		 plan.replacedEnvironmentStages == 0 ) {
 		materialStage_t &base = plan.stages[ 0 ];
@@ -1563,6 +1587,9 @@ bool WriteMaterial( const shaderView_t &source, const materialPlan_t &plan, cons
 			out.Text( " is not applied by the native mirror.\n" );
 		}
 		out.Text( "{\nblend gl_one, gl_zero\nmirrorRenderMap 512 512\nrgb 1\n}\n" );
+	}
+	if ( UsesDetentionPanelMask( source, plan.sourceShader ) && !plan.nativeSpecular ) {
+		out.Text( "bumpmap _flat\n" );
 	}
 	if ( plan.nativeSpecular ) {
 		out.Text( "bumpmap _flat\n{\nblend specularmap\nmap _white\n" );

@@ -347,6 +347,10 @@ static void ParsePatch( const idMapPatch *patch, int primitiveNum ) {
 	c_numMapPatches++;
 
 	mat = declManager->FindMaterial( patch->GetMaterial() );
+	// Collision-only patches are still read by the collision model and AAS compilers.
+	if ( !mat->IsDrawn( ) && !mat->SurfaceCastsShadow( ) ) {
+		return;
+	}
 
 	idSurface_Patch *cp = new idSurface_Patch( *patch );
 

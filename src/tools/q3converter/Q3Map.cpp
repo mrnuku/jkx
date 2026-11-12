@@ -430,6 +430,71 @@ static void Material( mapWriter_t &out, const mapSettings_t &settings, int kind,
 	}
 }
 
+// Export the original Bezier hulls to native collision. The visible patch
+// remains in the converted render mesh, and the proxy has no draw stages.
+static bool WritePatchCollision( const bspView_t &bsp, const bspModel_t &model, const mapSettings_t &settings,
+								 mapReport_t &report, mapWriter_t &out ) {
+	for ( int index = 0; index < model.surfaceCount; ++index ) {
+		bspSurface_t surface;
+		if ( report.references == settings.geometry.limits.maximumReferences ) {
+			report.error		  = MAP_GEOMETRY_ERROR;
+			report.geometry.error = GEOMETRY_WORK_LIMIT;
+			return false;
+		}
+		++report.references;
+		if ( !Poll( settings, report ) || !bsp.ReadSurface( model.firstSurface + index, surface ) ) {
+			return false;
+		}
+		if ( surface.type != MST_PATCH ) {
+			continue;
+		}
+		bspShader_t shader;
+		if ( !bsp.ReadShader( surface.shader, shader ) ) {
+			return false;
+		}
+		if ( ( shader.contents & raven::CONTENTS_SOLID ) == 0 || ( shader.surfaceFlags & raven::SURF_SKY ) != 0 ) {
+			continue;
+		}
+		const uint64_t controls = uint64_t( surface.patchWidth ) * surface.patchHeight;
+		if ( controls > settings.geometry.limits.maximumReferences - report.references ) {
+			report.error		  = MAP_GEOMETRY_ERROR;
+			report.geometry.error = GEOMETRY_WORK_LIMIT;
+			return false;
+		}
+		report.references += controls;
+		out.Text( "{\npatchDef2\n{\n\"" );
+		const int profile =
+			settings.surfaceSource != NULL ? NativeSurfaceKey( NativeRavenSurface( shader.surfaceFlags ) ) : 0;
+		Material( out, settings, -1, profile );
+		out.Text( "\"\n( " );
+		out.Integer( surface.patchWidth );
+		out.Text( " " );
+		out.Integer( surface.patchHeight );
+		out.Text( " 0 0 0 )\n(\n" );
+		for ( int x = 0; x < surface.patchWidth; ++x ) {
+			out.Text( "( " );
+			for ( int y = 0; y < surface.patchHeight; ++y ) {
+				bspVertex_t vertex;
+				if ( !Poll( settings, report ) ||
+					 !bsp.ReadVertex( surface.firstVertex + y * surface.patchWidth + x, vertex ) ) {
+					return false;
+				}
+				out.Text( "( " );
+				for ( int axis = 0; axis < 3; ++axis ) {
+					out.Scalar( vertex.xyz[ axis ] );
+					out.Text( " " );
+				}
+				out.Text( "0 0 ) " );
+			}
+			out.Text( ")\n" );
+		}
+		if ( !out.Text( ")\n}\n}\n" ) ) {
+			return false;
+		}
+	}
+	return true;
+}
+
 // Each root-to-leaf path is a convex intersection of the original split
 // half-spaces. Clip one candidate face at a time and stream the active planes.
 class structuralWriter_t {
@@ -1176,6 +1241,9 @@ bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, cons
 		} else {
 			++report.filteredBrushes;
 		}
+	}
+	if ( modelIndex == 0 && !WritePatchCollision( bsp, model, settings, report, out ) ) {
+		return false;
 	}
 	if ( settings.structuralCells && modelIndex == 0 && bsp.RecordCount( LUMP_NODES ) > 0 ) {
 		structuralWriter_t structural( bsp, settings, report, out );
