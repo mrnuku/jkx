@@ -14,6 +14,23 @@
 #include "../sys/xenon/ProfilingSupport.h"
 #endif
 
+void idPlayerView::ShowJKXSecretNotice( ) {
+	jkxSecretNoticeUntil = gameLocal.time + 3000;
+}
+
+void idPlayerView::DrawJKXSecretNotice( ) const {
+	if ( jkxSecretNoticeUntil <= gameLocal.time ) {
+		return;
+	}
+	const char		 *text		  = common->GetLocalizedString( "#str_981153" );
+	const idMaterial *font		  = declManager->FindMaterial( "fonts/english/bigchars" );
+	const int		  width		  = int( strlen( text ) ) * BIGCHAR_WIDTH;
+	const bool		  useViewport = renderSystem->GetUseUIViewportFor2D( );
+	renderSystem->SetUseUIViewportFor2D( true );
+	renderSystem->DrawBigStringExt( ( SCREEN_WIDTH - width ) / 2, SCREEN_HEIGHT / 4, text, colorWhite, true, font );
+	renderSystem->SetUseUIViewportFor2D( useViewport );
+}
+
 const int IMPULSE_DELAY = 150;
 static idCVar ui_retainedPauseCache( "ui_retainedPauseCache", "1", CVAR_GUI | CVAR_BOOL | CVAR_NOCHEAT,
 	"reuse the paused single-player scene while keeping HUD and menu presentation live" );
@@ -217,6 +234,7 @@ idPlayerView::ClearEffects
 ==============
 */
 void idPlayerView::ClearEffects() {
+	jkxSecretNoticeUntil = 0;
 	pauseSceneValid = false;
 	ResetRetainedViewEffects();
 	lastDamageTime = MS2SEC( gameLocal.time - 99999 );
@@ -702,6 +720,7 @@ void idPlayerView::SingleView( idUserInterface *hud, const renderView_t *view, i
 
 	// Dialogue subtitles sit above the HUD and below debug post-process tests.
 	DrawSubtitles();
+	DrawJKXSecretNotice( );
 
 	// test a single material drawn over everything
 	if ( g_testPostProcess.GetString()[0] ) {

@@ -1286,10 +1286,7 @@ void idAI::Event_JKXSetActor( const char *field, float value ) {
 			idThread::ReturnInt( 0 );
 			return;
 		}
-		const float distance = value > 0.0f ? value : 96.0f;
-		// Native follow starts at the outer radius and stops at the midpoint.
-		// Map Raven's run and walk thresholds to those two distances.
-		move.followRange.Set( distance * 0.33f, distance * 1.33f );
+		spawnArgs.SetFloat( "jkx_follow_distance", value > 0.0f ? value : 96.0f );
 		ForceTacticalUpdate( );
 	} else if ( idStr::Icmp( field, "SET_BEHAVIOR_STATE" ) == 0 && ( value == 1.0f || value == 2.0f ) ) {
 		if ( value == 2.0f ) {

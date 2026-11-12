@@ -2096,9 +2096,7 @@ void rvTarget_SecretArea::Event_Activate( idEntity *activator ) {
 				idEntity *emitter = activator != NULL ? activator : this;
 				emitter->StartSoundShader( sound, SND_CHANNEL_ANY, 0, false, NULL );
 			}
-			if ( player->GetHud( ) != NULL ) {
-				player->ShowTip( common->GetLocalizedString( "#str_981153" ), "", true );
-			}
+			player->playerView.ShowJKXSecretNotice( );
 		}
 	}
 }

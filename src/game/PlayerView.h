@@ -38,6 +38,13 @@ public:
 	void				SetPlayerEntity( class idPlayer *playerEnt );
 
 	void				ClearEffects( void );
+	void ShowJKXSecretNotice( );
+
+private:
+	int jkxSecretNoticeUntil = 0;
+	void DrawJKXSecretNotice( ) const;
+
+public:
 
 // RAVEN BEGIN
 // jnewquist: Controller rumble

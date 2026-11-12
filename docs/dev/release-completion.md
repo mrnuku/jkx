@@ -8,6 +8,19 @@ See [player release status](../user/release-status.md).
 
 ## JKX Kejim rebuild, unreleased
 
+Kejim Post’s curved wall now gets native collision from its original BSP patch.
+The detention dome pulses its red and yellow lamp pixels using the original
+panel's alpha mask. Jan uses the JK2 follow thresholds with the distance set by her
+mission script. Finding a secret displays “Secret Area!” and plays the existing
+cue. Thermal detonator, trip mine, and detpack ammo pickups also grant their
+weapon, as in JK2. A Kejim runtime check displayed the secret message and
+logged four thermal detonators and newly acquired weapon ownership. An
+isolated follow check with the authored 200-unit distance settled at 166
+units. A native collision trace hit the curved wall at (1900.4, -407.06,
+-580). Kejim Post's rebuilt collision and navigation load with its existing
+14-area light grid. The dome uses a native pulse to approximate the retail
+shader's animated contribution through the stationary lamp mask.
+
 JK2 single-player shield absorption follows the original ordinary-player
 rules. The Kejim converter restores loose batteries and blaster ammo and
 can translate the code-found and generator-room dialogue callbacks. These

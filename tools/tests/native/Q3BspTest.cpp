@@ -3345,6 +3345,45 @@ static void TestWorldRay( ) {
 		   "projector did not preserve its original depth on escape" );
 }
 
+static void TestPatchCollisionMap( ) {
+	fixture_t	   fixture;
+	unsigned char *vertices = fixture.Allocate( LUMP_VERTICES, 9 * 80 );
+	for ( int y = 0; y < 3; ++y ) {
+		for ( int x = 0; x < 3; ++x ) {
+			unsigned char *vertex = vertices + ( y * 3 + x ) * 80;
+			PutFloat( vertex, float( x ) );
+			PutFloat( vertex + 4, float( y ) );
+			PutFloat( vertex + 8, x == 1 && y == 1 ? 4.0f : 0.0f );
+		}
+	}
+	unsigned char *surface = fixture.lumps[ LUMP_SURFACES ].Ptr( );
+	PutInt( surface + 8, MST_PATCH );
+	PutInt( surface + 16, 9 );
+	PutInt( surface + 24, 0 );
+	PutInt( surface + 140, 3 );
+	PutInt( surface + 144, 3 );
+	unsigned char *shader = fixture.lumps[ LUMP_SHADERS ].Ptr( );
+	PutInt( shader + 64, 0 );
+	const unsigned int cases[] = { raven::CONTENTS_SOLID, raven::CONTENTS_TRANSLUCENT };
+	for ( unsigned int contents : cases ) {
+		PutInt( shader + 68, contents );
+		const idList<unsigned char> bytes = fixture.Build( );
+		bspView_t					bsp;
+		mapReport_t					report;
+		testFile_t					output;
+		Check( bsp.Open( bytes.Ptr( ), bytes.Num( ) ) && WriteCollisionMap( bsp, 0, output, mapSettings_t( ), report ),
+			   "collision patch fixture failed to export" );
+		output.bytes.Append( 0 );
+		const char *text = reinterpret_cast<const char *>( output.bytes.Ptr( ) );
+		Check( ( strstr( text, "patchDef2" ) != NULL ) == ( contents == raven::CONTENTS_SOLID ),
+			   "collision patch eligibility disagreed with source contents" );
+		if ( contents == raven::CONTENTS_SOLID ) {
+			Check( strstr( text, "/solid_translucent\"" ) != NULL && strstr( text, "( 1 1 4 0 0 )" ) != NULL,
+				   "collision patch lost its collision material or curved control point" );
+		}
+	}
+}
+
 static void TestCollisionMap( ) {
 	fixture_t	   fixture;
 	unsigned char *planes = fixture.Allocate( LUMP_PLANES, 6 * 16 );
@@ -3387,7 +3426,8 @@ static void TestCollisionMap( ) {
 	Check( report.brushes == 3 && report.opaqueBrushes == 1 && report.nonOpaqueBrushes == 1 &&
 			   report.filteredBrushes == 1 && report.nonCollisionBrushes == 1 && report.sourceAreaPortals == 1,
 		   "map collision classes or source portal provenance lost" );
-	Check( report.references == 45 && report.bytesWritten == uint64_t( output.bytes.Num( ) ),
+	Check( report.references == 45 + uint64_t( bsp.RecordCount( LUMP_SURFACES ) ) &&
+			   report.bytesWritten == uint64_t( output.bytes.Num( ) ),
 		   "map work or output accounting wrong" );
 	testFile_t repeat;
 	Check( WriteCollisionMap( bsp, 0, repeat, settings, report ) && repeat.bytes.Num( ) == output.bytes.Num( ) &&
@@ -7603,6 +7643,7 @@ int main( int argc, char **argv ) {
 	TestLwoExport( );
 	TestLwoLargeIndices( );
 	TestLwoMaterialIdentity( );
+	TestPatchCollisionMap( );
 	TestCollisionMap( );
 	TestProcAreas( );
 	TestProcVolume( );

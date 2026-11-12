@@ -2703,6 +2703,8 @@ bool idJKXArsenalPickup::GiveToPlayer( idPlayer *player, bool updateHud ) {
 		return false;
 	}
 	const bool ammoOnly		 = spawnArgs.GetBool( "jkx_arsenal_ammo_only" );
+	// In JK2 the deployable ammo is also the weapon. Rockets only replenish ammo.
+	const bool grantsWeapon	 = !ammoOnly || policy->slot > 8;
 	const int  weaponsBefore = player->inventory.weapons;
 	const bool owned		 = ( weaponsBefore & ( 1 << policy->slot ) ) != 0;
 	int		   ammoIndex	 = -1;
@@ -2726,7 +2728,7 @@ bool idJKXArsenalPickup::GiveToPlayer( idPlayer *player, bool updateHud ) {
 	const idStr previousWeapon = player->spawnArgs.GetString( slotKey );
 	const bool	previousSlot   = player->spawnArgs.FindKey( slotKey ) != NULL;
 	player->spawnArgs.Set( slotKey, policy->weapon );
-	if ( !ammoOnly && !owned && !player->Give( "weapon", policy->weapon, false, updateHud ) ) {
+	if ( grantsWeapon && !owned && !player->Give( "weapon", policy->weapon, false, updateHud ) ) {
 		if ( previousSlot ) {
 			player->spawnArgs.Set( slotKey, previousWeapon );
 		} else {
@@ -2751,7 +2753,7 @@ bool idJKXArsenalPickup::GiveToPlayer( idPlayer *player, bool updateHud ) {
 		gameLocal.Printf( "JKX_ARSENAL_PICKUP source=%d slot=%d ammo_only=%d granted=%d before=%d after=%d "
 						  "weapons_before=%d weapons_after=%d\n",
 						  spawnArgs.GetInt( "q3_source_entity", "-1" ), policy->slot, int( ammoOnly ),
-						  int( !ammoOnly && !owned ), current, current + amount, weaponsBefore,
+						  int( grantsWeapon && !owned ), current, current + amount, weaponsBefore,
 						  player->inventory.weapons );
 	}
 	return true;

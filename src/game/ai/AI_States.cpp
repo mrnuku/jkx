@@ -647,6 +647,17 @@ stateResult_t idAI::State_MoveTether ( const stateParms_t& parms ) {
 idAI::State_MoveFollow
 ================
 */
+static float JKXFollowDistance( const idDict &args ) {
+	if ( gameLocal.world == NULL || idStr::Cmp( gameLocal.world->spawnArgs.GetString( "jkx_title" ), "jk2" ) != 0 ) {
+		return 0.0f;
+	}
+	if ( args.FindKey( "jkx_follow_distance" ) != NULL ||
+		 idStr::Icmp( args.GetString( "jkx_voice_profile" ), "jan" ) == 0 ) {
+		return args.GetFloat( "jkx_follow_distance", "96" );
+	}
+	return 0.0f;
+}
+
 stateResult_t idAI::State_MoveFollow ( const stateParms_t& parms ) {
 	enum {
 		STAGE_MOVE,
@@ -658,8 +669,18 @@ stateResult_t idAI::State_MoveFollow ( const stateParms_t& parms ) {
 			// If we lost our leader we are done
 			if ( !leader ) {
 				move.fl.done = true;
-			// Can we just stop here?
-			} else if ( DistanceTo ( leader ) < (move.followRange[0]+move.followRange[1])*0.5f && aiManager.ValidateDestination ( this, physicsObj.GetOrigin( ), false, leader ) ) {
+			} else if ( const float followDistance = JKXFollowDistance( spawnArgs ) ) {
+				const float separation	   = DistanceTo( leader );
+				const float backupDistance = followDistance * 0.5f;
+				if ( move.moveCommand == MOVE_OUT_OF_RANGE ) {
+					move.fl.done |= separation >= backupDistance;
+				} else {
+					move.fl.done |= separation < backupDistance ||
+									( separation <= followDistance * 0.83f && CanSee( leader, false ) );
+				}
+				// Can we just stop here?
+			} else if ( DistanceTo( leader ) < ( move.followRange[ 0 ] + move.followRange[ 1 ] ) * 0.5f &&
+						aiManager.ValidateDestination( this, physicsObj.GetOrigin( ), false, leader ) ) {
 				move.fl.done = true;
 				/*
 				idEntity* leaderGroundElevator = leader->GetGroundElevator();
@@ -1833,9 +1854,13 @@ idAI::UpdateRunStatus
 ================
 */
 bool idAI::UpdateRunStatus ( void ) {
+	const float jkxFollow =
+		combat.tacticalCurrent == AITACTICAL_MOVE_FOLLOW && leader ? JKXFollowDistance( spawnArgs ) : 0.0f;
 	// Get new run status
 	if ( move.fl.crouching || !move.fl.moving || !CanMove( ) ) {
 		move.fl.idealRunning = false;
+	} else if ( jkxFollow > 0.0f && !move.fl.noRun && !move.fl.noWalk && !IsTethered( ) ) {
+		move.fl.idealRunning = !CanSee( leader, false ) || DistanceTo( leader ) >= jkxFollow * 1.33f;
 	} else if ( move.walkRange && !ai_useRVMasterMove.GetBool( ) && move.moveCommand != MOVE_TO_ENEMY &&
 				( DistanceTo( move.moveDest ) - move.range ) < move.walkRange ) {
 		move.fl.idealRunning = false;
@@ -2035,12 +2060,20 @@ bool idAI::UpdateTactical_r ( void ) {
 			case AITACTICAL_MOVE_TETHER:
 				result = MoveToTether ( tether );
 				break;
-				
-			case AITACTICAL_MOVE_FOLLOW:
-				//FIXME: if leader is on an elevator, we need to find a position on the elevator...
-				result = MoveToEntity ( leader );
+
+			case AITACTICAL_MOVE_FOLLOW: {
+				const float followDistance = JKXFollowDistance( spawnArgs );
+				if ( followDistance > 0.0f && leader ) {
+					const float backupDistance = followDistance * 0.5f;
+					result					   = DistanceTo( leader ) < backupDistance
+													 ? MoveOutOfRange( leader, followDistance * 0.83f, backupDistance )
+													 : MoveToEntity( leader, backupDistance );
+				} else {
+					result = MoveToEntity( leader );
+				}
 				break;
-				
+			}
+
 			case AITACTICAL_MOVE_PLAYERPUSH:
 				result = MoveOutOfRange ( pusher, (move.followRange[0] + move.followRange[1]) / 2.0f );
 				break;				
@@ -2337,6 +2370,20 @@ aiCTResult_t idAI::CheckTactical ( aiTactical_t tactical ) {
 	
 	switch ( tactical ) {
 		case AITACTICAL_MOVE_FOLLOW:
+			if ( const float followDistance = JKXFollowDistance( spawnArgs ); followDistance > 0.0f && leader ) {
+				const float separation = DistanceTo( leader );
+				if ( separation < followDistance * 0.5f ) {
+					return move.fl.moving && move.moveCommand == MOVE_OUT_OF_RANGE && move.goalEntity == leader
+							   ? AICTRESULT_NOMOVE
+							   : AICTRESULT_OK;
+				}
+				if ( separation <= followDistance * 0.83f && CanSee( leader, false ) ) {
+					return AICTRESULT_SKIP;
+				}
+				return move.fl.moving && move.moveCommand == MOVE_TO_ENTITY && move.goalEntity == leader
+						   ? AICTRESULT_NOMOVE
+						   : AICTRESULT_OK;
+			}
 			// If already moving to our leader dont move again
 			if ( move.fl.moving && move.moveCommand == MOVE_TO_ENTITY && move.goalEntity == leader ) {
 				return AICTRESULT_NOMOVE;

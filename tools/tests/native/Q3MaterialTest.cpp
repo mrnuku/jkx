@@ -36,6 +36,31 @@ static bool Cancel( void * ) {
 	return true;
 }
 
+static void KejimDomeFixture( ) {
+	const char			 authored[] = "textures/impdetention/512_512lights {\n"
+									  "{ map light_fx.jpg\ntcMod rotate 5\ntcMod scroll 0.1 0.3\n}\n"
+									  "{ map panel.tga\nblendFunc GL_ONE GL_SRC_ALPHA\n}\n"
+									  "{ map $lightmap\nblendFunc GL_DST_COLOR GL_SRC_COLOR\n}\n}\n";
+	const char			*images[]	= { "textures/test/panel.tga", "textures/test/panel.tga" };
+	shaderView_t		 source;
+	materialPlan_t		 plan;
+	materialSettings_t	 settings;
+	materialDiagnostic_t diagnostic;
+	materialFile_t		 output;
+	const bool written = source.Open( reinterpret_cast<const unsigned char *>( authored ), sizeof( authored ) ) &&
+						 PlanMaterial( source, 0, settings, plan, diagnostic ) &&
+						 WriteMaterial( source, plan, "textures/test/dome", images, 2, output, settings, diagnostic );
+	Check( written, "Kejim dome material did not export" );
+	output.bytes.Append( 0 );
+	const char *text = reinterpret_cast<const char *>( output.bytes.Ptr( ) );
+	Check( plan.stages.Num( ) == 2 && strcmp( plan.stages[ 0 ].image, "panel.tga" ) == 0 &&
+			   strcmp( plan.stages[ 1 ].image, "panel.tga" ) == 0 && strstr( text, "blend diffusemap" ) != NULL &&
+			   strstr( text, "blend gl_src_alpha, gl_one" ) != NULL && strstr( text, "rgb " ) != NULL &&
+			   strstr( text, "rotate" ) == NULL && strstr( text, "scroll" ) == NULL &&
+			   strstr( text, "blend specularmap" ) == NULL,
+		   "Kejim dome emission must animate only the stationary lamp mask" );
+}
+
 static void AuthoredGlowFixtures( ) {
 	const char authored[] =
 		"textures/kejim/stars_scroll {\nq3map_nolightmap\n"
@@ -182,6 +207,7 @@ static void MountedGlowFixture( ) {
 }
 
 int MaterialFixtures( ) {
+	KejimDomeFixture( );
 	AuthoredGlowFixtures( );
 	MountedGlowFixture( );
 	const char generatorText[] =
