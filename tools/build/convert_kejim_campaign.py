@@ -459,8 +459,11 @@ def export_assets(run, game: Path, retail: Path) -> None:
         "+q3Convert", "skeletal-skin", str(retail), CHAIR + ".glm", CHAIR + ".gla", "-", "jkx_turret_chair",
         "+q3Convert", "skeletal-anim", str(retail), CHAIR + ".glm", CHAIR + ".gla", "jkx_turret_chair_idle",
         "0", "1", "1",
+        # Retail plays the three chair frames at 0.6 of Ghoul2's 20 Hz base rate.
+        "+q3Convert", "skeletal-anim", str(retail), CHAIR + ".glm", CHAIR + ".gla", "jkx_turret_chair_fire",
+        "0", "3", "12",
     ])
-    for name in ("jkx_turret_chair.md5mesh", "jkx_turret_chair_idle.md5anim"):
+    for name in ("jkx_turret_chair.md5mesh", "jkx_turret_chair_idle.md5anim", "jkx_turret_chair_fire.md5anim"):
         require_file(game / "models/q3convert" / name)
 
 

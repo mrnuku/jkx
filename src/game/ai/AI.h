@@ -804,6 +804,7 @@ public:
 
 	// special effects
 	bool GetJKXAttachedMuzzle( const char *attackName, idVec3 &muzzle, idMat3 &axis );
+	bool HasJKXRifleShot( idActor &target, const idVec3 &muzzle );
 	void					GetMuzzle						( jointHandle_t joint, idVec3 &muzzle, idMat3 &axis );
 	void					LerpLookAngles					( idAngles &curAngles, idAngles newAngles, float orientationJointYaw, float focusRate );
 	void UpdateJKXCrouchRifleSpine( );

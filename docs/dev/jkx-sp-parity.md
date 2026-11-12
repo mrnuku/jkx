@@ -158,3 +158,20 @@ cue kept the same OpenAL source, gain and advancing caption. An explicit
 400-unit control using the same sample was silent at the far position.
 The opening-scene trace found steady gain during the sampled portion of
 Fyyar's transmission.
+
+## Kejim turret, control booth and lock indicators
+
+The mounted blaster now plays all three frames of the retail chair's firing
+track at 12 Hz. A Release shot moved the converted barrel joint. A dismount
+capture showed Kyle standing, and the player animation state returned to
+`BOTH_STAND1`.
+
+The booth officer keeps his target while the separate rifle shot trace
+checks for a clear path. The controlled Post run gave him the same attack
+with and without the booth obstruction. The blocked shot produced no impact
+and the clear-side control did. The check used developer positioning and a
+direct attack event.
+
+The converted `tripmines_door2` material uses authored frame 0 while locked
+and frame 1 after unlocking. The matched Release captures show red and
+green respectively. These checks reused the existing scene and light grid.

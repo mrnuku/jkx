@@ -311,6 +311,17 @@ bool idAI::CheckAction_RangedAttack ( rvAIAction* action, int animNum ) {
 	if ( !IsEnemyRecentlyVisible ( ) || enemy.ent->DistanceTo ( enemy.lastKnownPosition ) > 128.0f ) {
 		return false;
 	}
+	if ( action == &actionRangedAttack && enemy.ent->IsType( idActor::Type ) &&
+		 spawnArgs.GetBool( "jkx_crouch_weapon_spine" ) && !spawnArgs.GetBool( "jkx_force_fire" ) ) {
+		idVec3 muzzle;
+		idMat3 axis;
+		if ( !GetJKXAttachedMuzzle( "e11", muzzle, axis ) ) {
+			muzzle = GetEyePosition( );
+		}
+		if ( !HasJKXRifleShot( *static_cast<idActor *>( enemy.ent.GetEntity( ) ), muzzle ) ) {
+			return false;
+		}
+	}
 	if ( animNum != -1 && !CanHitEnemyFromAnim( animNum ) ) {
 		return false;
 	}
