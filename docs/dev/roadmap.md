@@ -2241,6 +2241,14 @@ and a packed source-grid writer remain open.
   A Release fixture reported idle, crouch, run and both firing poses
   and submitted the Kyle body and E-11 world models. The fixture
   expected walk but its run setting selected the retail run clip.
+  Kyle selects the retail run and saber `BOTH_RUN2` gait and has native
+  directional third-person crouch rolls. Armed humanoids select separate
+  rifle-ready and relaxed poses. Locomotion parity remains open for
+  matched retail movement and combat captures, including roll clearance
+  and crouched firing.
+  The [Outcast single-player parity audit](jkx-sp-parity.md) covers all 25
+  retail missions offline. Animation export coverage and Kejim NPC runtime
+  evidence are tracked separately from mission completion.
   The campaign driver requests `jk2-player-kyle` for both maps, and
   the converter verifies that the compiled Base destination uses the
   same player definition as Post. The older explicit Bryar and Bryar/E-11

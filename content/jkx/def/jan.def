@@ -26,6 +26,7 @@ entityDef jkx_jan {
 	"inherit" "jkx_humanoid_death"
 	"spawnclass" "idAI"
 	"jkx_voice_profile" "jan"
+	"jkx_e11_alt_fire" "1"
 	"snd_footstep" "jkx_footstep_boot"
 	"model" "jkx_jan_model"
 	"use_aas" "aas32"

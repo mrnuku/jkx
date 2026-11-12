@@ -80,6 +80,7 @@ static const idEventDef AI_JKXWatchTarget( "jkxWatchTarget", "s", 'd' );
 static const idEventDef AI_JKXSetLeader( "jkxSetLeader", "s", 'd' );
 const idEventDef AI_LookAt							( "lookAt", "E" );
 const idEventDef AI_Attack							( "attack", "ss" );
+static const idEventDef AI_JKXScriptedE11Shot( "<jkxScriptedE11Shot>", "s" );
 const idEventDef AI_LockEnemyOrigin					( "lockEnemyOrigin" );
 const idEventDef AI_StopThinking					( "stopThinking" );
 const idEventDef AI_JumpFrame						( "<jumpframe>" );
@@ -200,6 +201,7 @@ CLASS_DECLARATION( idActor, idAI )
 	
 	// Misc
 	EVENT( AI_Attack,							idAI::Event_Attack )
+	EVENT( AI_JKXScriptedE11Shot, idAI::Event_JKXScriptedE11Shot )
 	EVENT( AI_AttackMelee,						idAI::Event_AttackMelee )
 
 	EVENT( AI_LookAt,							idAI::Event_LookAt )
@@ -1414,6 +1416,9 @@ void idAI::Event_JKXSetActor( const char *field, float value ) {
 				return;
 			}
 			spawnArgs.SetBool( "jkx_force_fire", enabled );
+			if ( !enabled ) {
+				CancelEvents( &AI_JKXScriptedE11Shot );
+			}
 		} else if ( idStr::Icmp( field, "SET_FACE_MOVEDIR" ) == 0 ) {
 			spawnArgs.SetBool( "jkx_face_move_direction", enabled );
 		} else if ( idStr::Icmp( field, "SET_DONTSHOOT" ) == 0 ) {
@@ -1785,7 +1790,33 @@ void idAI::Event_Attack( const char *attackName, const char *jointName ) {
 	if ( spawnArgs.GetBool( "jkx_force_fire_action" ) && !spawnArgs.GetBool( "jkx_force_fire" ) ) {
 		return;
 	}
-	Attack ( attackName, animator.GetJointHandle ( jointName ), enemy.ent ); // , physicsObj.GetPushedLinearVelocity ( ) );
+	const bool fired = Attack( attackName, animator.GetJointHandle( jointName ), enemy.ent );
+	if ( fired && spawnArgs.GetBool( "jkx_force_fire" ) && spawnArgs.GetBool( "jkx_e11_alt_fire" ) &&
+		 idStr::Cmp( attackName, "e11" ) == 0 ) {
+		StartSoundShader( declManager->FindSound( "jkx_e11_player_alt_fire", false ), SND_CHANNEL_WEAPON, 0, false,
+						  NULL );
+		// Raven ShootThink initializes the burst counter on the opening shot.
+		static const int followUpShots = 3;
+		static const int shotSpacing[] = { 350, 300, 200 };
+		static const int recovery[]	   = { 1500, 1000, 500 };
+		const int		 skill		   = idMath::ClampInt( 0, 2, g_skill.GetInteger( ) );
+		const int		 spacing	   = shotSpacing[ skill ];
+		for ( int shot = 1; shot <= followUpShots; ++shot ) {
+			PostEventMS( &AI_JKXScriptedE11Shot, shot * spacing, jointName );
+		}
+		spawnArgs.SetInt( "jkx_authored_e11_next", gameLocal.time + followUpShots * spacing + recovery[ skill ] );
+	}
+}
+
+void idAI::Event_JKXScriptedE11Shot( const char *jointName ) {
+	if ( health <= 0 || ai_disableAttacks.GetBool( ) || !spawnArgs.GetBool( "jkx_force_fire" ) ||
+		 !spawnArgs.GetBool( "jkx_e11_alt_fire" ) || spawnArgs.GetBool( "jkx_weapon_none" ) ) {
+		return;
+	}
+	if ( Attack( "e11", animator.GetJointHandle( jointName ), enemy.ent ) ) {
+		StartSoundShader( declManager->FindSound( "jkx_e11_player_alt_fire", false ), SND_CHANNEL_WEAPON, 0, false,
+						  NULL );
+	}
 }
 
 /*
