@@ -7,6 +7,7 @@ import argparse
 import json
 from pathlib import Path
 import stat
+from zipfile import ZipFile
 
 from stage_direct_run_game_module import atomic_copy_if_changed, atomic_write_text
 
@@ -73,6 +74,18 @@ def stage(root: Path, stamp: Path, entries: list[tuple[str, str]]) -> list[str]:
             if record[2] is None:
                 raise RuntimeError(f"Runtime output disappeared during staging: {destination}")
         files[name] = record
+
+    # Loose files from a previous build would otherwise shadow the pack.
+    # Retire only members the old receipt identifies as untouched outputs.
+    retired = old_files.keys() - files.keys()
+    if retired and "jkx.pk4" in files:
+        with ZipFile(root / "jkx.pk4") as archive:
+            for name in sorted(retired.intersection(archive.namelist())):
+                path = root / name
+                record = old_files[name]
+                if (path.is_relative_to(root) and path.resolve() == path and isinstance(record, list)
+                        and len(record) == 3 and record[2] is not None and file_identity(path) == record[2]):
+                    path.unlink()
 
     receipt = {"schema": 1, "root": str(root), "files": files}
     if receipt != previous:

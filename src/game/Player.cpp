@@ -3291,6 +3291,7 @@ void idPlayer::Restore( idRestoreGame *savefile ) {
 	declManager->FindType( DECL_ENTITYDEF, "dmg_shellshock", false, false );
 	declManager->FindType( DECL_ENTITYDEF, "dmg_shellshock_nohl", false, false );
 // RAVEN END
+	RefreshJKXObjectives( );
 }
 
 /*
@@ -3621,6 +3622,7 @@ void idPlayer::SpawnToPoint( const idVec3 &spawn_origin, const idAngles &spawn_a
 	lastImpulseTime = 0;
 
 // openQ4 BEGIN
+	RefreshJKXObjectives( );
 	SpawnLiquidTestVolume();
 // openQ4 END
 }
@@ -3647,6 +3649,10 @@ void idPlayer::SavePersistantInfo( void ) {
 	}
 	playerInfo.SetInt( "openq4_skill", g_skill.GetInteger() );
 	if ( IsJK2ForceWorld( ) ) {
+		for ( const idKeyValue *objective = spawnArgs.MatchPrefix( "jkx_obj_" ); objective != NULL;
+			  objective					  = spawnArgs.MatchPrefix( "jkx_obj_", objective ) ) {
+			playerInfo.Set( objective->GetKey( ), objective->GetValue( ) );
+		}
 		playerInfo.SetInt( "jkx_force_jump_level", spawnArgs.GetInt( "jkx_force_jump_level" ) );
 		playerInfo.SetInt( "jkx_force_push_level", spawnArgs.GetInt( "jkx_force_push_level" ) );
 		playerInfo.SetInt( "jkx_force_pull_level", spawnArgs.GetInt( "jkx_force_pull_level" ) );
@@ -6582,65 +6588,110 @@ void idPlayer::GiveObjective( const char *title, const char *text, const char *s
 	}
 }
 
-bool idPlayer::SetJKXObjective( const char *id, int action ) {
-	enum {
-		HIDE,
-		SHOW,
-		SUCCEED
-	};
+enum jkxObjectiveAction_t {
+	JKX_OBJECTIVE_HIDE,
+	JKX_OBJECTIVE_SHOW,
+	JKX_OBJECTIVE_SUCCEED,
+	JKX_OBJECTIVE_MISSION_FAILED,
+	JKX_OBJECTIVE_CLEAR_ALL
+};
 
-	if ( !IsJK2ForceWorld( ) || gameLocal.isMultiplayer || action < HIDE || action > SUCCEED ) {
-		return false;
+enum jkxObjectiveState_t {
+	JKX_OBJECTIVE_VISIBLE  = BIT( 0 ),
+	JKX_OBJECTIVE_COMPLETE = BIT( 1 )
+};
+
+void idPlayer::RefreshJKXObjectives( ) {
+	if ( !IsJK2ForceWorld( ) || gameLocal.isMultiplayer || !spawnArgs.GetBool( "jkx_obj_initialized" ) ) {
+		return;
 	}
-
-	static const struct {
-		const char *id;
-		const char *title;
-	} objectives[] = { { "KEJIM_POST_OBJ1", "#str_981100" }, { "KEJIM_POST_OBJ2", "#str_981101" },
-					   { "KEJIM_POST_OBJ3", "#str_981102" }, { "KEJIM_POST_OBJ4", "#str_981103" },
-					   { "KEJIM_POST_OBJ5", "#str_981104" }, { "KEJIM_BASE_OBJ1", "#str_981105" },
-					   { "KEJIM_BASE_OBJ2", "#str_981106" }, { "KEJIM_BASE_OBJ3", "#str_981107" } };
-
-	const char *titleKey = NULL;
-	for ( int i = 0; i < int( sizeof( objectives ) / sizeof( objectives[ 0 ] ) ); ++i ) {
-		if ( idStr::Icmp( objectives[ i ].id, id ) == 0 ) {
-			titleKey = objectives[ i ].title;
-			break;
+	const idDict *presentation = gameLocal.FindEntityDefDict( "jkx_jk2_presentation", false );
+	if ( presentation == NULL ) {
+		return;
+	}
+	inventory.objectiveNames.Clear( );
+	inventory.completedObjectives.Clear( );
+	for ( const idKeyValue *objective = presentation->MatchPrefix( "objective_" ); objective != NULL;
+		  objective					  = presentation->MatchPrefix( "objective_", objective ) ) {
+		const char *id	  = objective->GetKey( ).c_str( ) + sizeof( "objective_" ) - 1;
+		const int	state = spawnArgs.GetInt( va( "jkx_obj_%s", id ) );
+		if ( ( state & JKX_OBJECTIVE_VISIBLE ) == 0 ) {
+			continue;
 		}
-	}
-	if ( titleKey == NULL ) {
-		return false;
-	}
-
-	const idStr title = common->GetLocalizedString( titleKey );
-	for ( int i = 0; i < inventory.objectiveNames.Num( ); ++i ) {
-		if ( inventory.objectiveNames[ i ].title.Icmp( title ) == 0 ) {
-			if ( action == SUCCEED ) {
-				CompleteObjective( titleKey );
-			} else if ( action == HIDE ) {
-				inventory.objectiveNames.RemoveIndex( i );
-				UpdateObjectiveInfo( );
-			}
-			return true;
+		idObjectiveInfo info;
+		info.title		= common->GetLocalizedString( objective->GetValue( ) );
+		info.screenshot = presentation->GetString( va( "image_%s", id ) );
+		if ( state & JKX_OBJECTIVE_COMPLETE ) {
+			inventory.completedObjectives.Append( info );
+		} else {
+			inventory.objectiveNames.Append( info );
 		}
-	}
-	if ( action == SUCCEED ) {
-		return true;
-	}
-	for ( int i = 0; i < inventory.completedObjectives.Num( ); ++i ) {
-		if ( inventory.completedObjectives[ i ].title.Icmp( title ) == 0 ) {
-			inventory.completedObjectives.RemoveIndex( i );
-			for ( int index = i; index < inventory.completedObjectives.Num( ); ++index ) {
-				spawnArgs.Set( va( "openq4_objectiveDone%d", index ), inventory.completedObjectives[ index ].title );
-			}
-			spawnArgs.Delete( va( "openq4_objectiveDone%d", inventory.completedObjectives.Num( ) ) );
-			break;
-		}
-	}
-	if ( action == SHOW ) {
-		GiveObjective( titleKey, "", "" );
 	}
 	UpdateObjectiveInfo( );
+}
+
+bool idPlayer::SetJKXObjective( const char *id, int action ) {
+	if ( !IsJK2ForceWorld( ) || gameLocal.isMultiplayer || action < JKX_OBJECTIVE_HIDE ||
+		 action > JKX_OBJECTIVE_CLEAR_ALL ) {
+		return false;
+	}
+	const idDict *presentation = gameLocal.FindEntityDefDict( "jkx_jk2_presentation", false );
+	if ( presentation == NULL ) {
+		return false;
+	}
+	if ( action == JKX_OBJECTIVE_MISSION_FAILED ) {
+		const char *reason = presentation->GetString( va( "failure_%s", id ) );
+		if ( reason[ 0 ] == '\0' ) {
+			return false;
+		}
+		FailObjective( reason );
+		return true;
+	}
+	if ( action == JKX_OBJECTIVE_CLEAR_ALL ) {
+		while ( const idKeyValue *objective = spawnArgs.MatchPrefix( "jkx_obj_" ) ) {
+			const idStr key = objective->GetKey( );
+			spawnArgs.Delete( key );
+		}
+		spawnArgs.SetBool( "jkx_obj_initialized", true );
+		RefreshJKXObjectives( );
+		if ( objectiveSystem != NULL ) {
+			HideObjective( );
+		}
+		return true;
+	}
+	const char *title = presentation->GetString( va( "objective_%s", id ) );
+	if ( title[ 0 ] == '\0' ) {
+		return false;
+	}
+	const idStr key		 = va( "jkx_obj_%s", id );
+	const int	previous = spawnArgs.GetInt( key );
+	int			state	 = previous;
+	switch ( action ) {
+		case JKX_OBJECTIVE_HIDE:
+			state &= ~JKX_OBJECTIVE_VISIBLE;
+			break;
+		case JKX_OBJECTIVE_SHOW:
+			state = JKX_OBJECTIVE_VISIBLE;
+			break;
+		case JKX_OBJECTIVE_SUCCEED:
+			state |= JKX_OBJECTIVE_COMPLETE;
+			break;
+	}
+	spawnArgs.SetInt( key, state );
+	spawnArgs.SetBool( "jkx_obj_initialized", true );
+	RefreshJKXObjectives( );
+	if ( objectiveSystem != NULL && action == JKX_OBJECTIVE_SHOW ) {
+		const char *image = presentation->GetString( va( "image_%s", id ) );
+		objectiveSystem->SetStateString( "oq4_new_title", common->GetLocalizedString( title ) );
+		objectiveSystem->SetStateString( "oq4_new_shot", Game_RetainedObjectiveShot( image ).c_str( ) );
+		if ( showNewObjectives ) {
+			ShowObjective( "newObjective" );
+		}
+	} else if ( objectiveSystem != NULL && action == JKX_OBJECTIVE_SUCCEED && state != previous &&
+				( state & JKX_OBJECTIVE_VISIBLE ) ) {
+		objectiveSystem->SetStateString( "oq4_done_title", common->GetLocalizedString( title ) );
+		ShowObjective( "newObjectiveComplete" );
+	}
 	return true;
 }
 

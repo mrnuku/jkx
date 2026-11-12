@@ -29,7 +29,7 @@ WRAPPERS = {
 }
 LEGACY_PROFILES = {"bespin": "bespin-play", "lighting-lab": "lighting-lab-play"}
 CAMPAIGN_ASSET_DIRS = (
-    "af", "def", "effects", "env", "guis", "lights", "maps", "materials", "models", "scripts",
+    "af", "def", "effects", "env", "guis", "lights", "lipsync", "maps", "materials", "models", "scripts",
     "skins", "sound", "strings", "textures", "video",
 )
 INTERACTIVE_CFG = "configs/jkx_interactive_launcher.cfg"

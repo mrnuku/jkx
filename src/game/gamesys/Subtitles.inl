@@ -30,7 +30,7 @@ void idPlayerView::ResetSubtitles( ) {
 }
 
 void idPlayerView::DrawSubtitles( ) {
-	if ( player == NULL || !cvarSystem->GetCVarBool( "ui_subtitles" ) ) {
+	if ( player == NULL || gameLocal.skipCinematic || !cvarSystem->GetCVarBool( "ui_subtitles" ) ) {
 		return;
 	}
 	idSoundWorld *world = soundSystem->GetSoundWorldFromId( SOUNDWORLD_GAME );

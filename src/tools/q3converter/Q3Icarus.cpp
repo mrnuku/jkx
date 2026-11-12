@@ -1587,6 +1587,11 @@ static bool FormatObjective( const icarusView_t &script, const icarusInstruction
 	if ( field == NULL || instruction.memberCount != 2 ) {
 		return false;
 	}
+	if ( AsciiEqual( field, "set_objective_clearall" ) ) {
+		idStr::snPrintf( line, sizeof( line ), "\tif ( !owner.jkxObjective( \"\", 4 ) ) { return%s; }\n",
+						 taskBody ? " 0" : "" );
+		return true;
+	}
 	const bool hide = AsciiEqual( field, "set_objective_hide" );
 	const bool show = AsciiEqual( field, "set_objective_show" );
 	const bool fail = AsciiEqual( field, "set_missionfailed" );

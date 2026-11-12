@@ -1114,6 +1114,7 @@ struct campaignRunners_t {
 	idList<mapScriptRunner_t> entries;
 	idFile_Memory			  script;
 	idList<icarusSoundEntry_t> sounds;
+	idStr					   ambienceEntities;
 	const char				  *playerDefinition = NULL;
 };
 
@@ -1124,6 +1125,196 @@ static bool ExportResolvedSound( assetSet_t &assets, const assetReference_t &ref
 
 static bool ExportIcarusSoundShader( const idStr &sample, idStr &output, uint64_t &outputBudget, bool music = false,
 									 bool globalVoice = false, bool looping = false );
+static bool ExportJK2SceneCaptions( assetSet_t &assets, const char *sourceBsp, const char *stem,
+									const idList<icarusSoundEntry_t> &sounds, idStrList &owned );
+static bool PublishGeneratedFile( const idStr &output, const void *data, int length );
+
+struct localSoundSet_t {
+	idStr	  name;
+	idStr	  loop;
+	idStrList oneShots;
+	int		  radius		= 250;
+	int		  minimumWait	= 10;
+	int		  maximumWait	= 25;
+	int		  minimumVolume = 255;
+	int		  maximumVolume = 255;
+	bool	  exported		= false;
+};
+
+static bool ReadLocalSoundSets( assetSet_t &assets, idList<localSoundSet_t> &sets ) {
+	assetReference_t	  source;
+	idList<unsigned char> bytes;
+	if ( !assets.Find( "sound/sound.txt", source ) || !assets.Read( source, bytes, 1024u * 1024u ) || !bytes.Num( ) ) {
+		return false;
+	}
+	bytes.Append( 0 );
+	idLexer lexer( LEXFL_ALLOWPATHNAMES | LEXFL_NOFATALERRORS );
+	if ( !lexer.LoadMemory( reinterpret_cast<const char *>( bytes.Ptr( ) ), bytes.Num( ) - 1, source.name ) ) {
+		return false;
+	}
+	localSoundSet_t *set = NULL;
+	idToken			 key;
+	while ( lexer.ReadToken( &key ) ) {
+		if ( key.Icmp( "generalSet" ) == 0 || key.Icmp( "bmodelSet" ) == 0 ) {
+			set = NULL;
+		} else if ( key.Icmp( "localSet" ) == 0 ) {
+			idToken name;
+			if ( sets.Num( ) >= 512 || !lexer.ReadTokenOnLine( &name ) ||
+				 !idGameDirPolicy::IsPortableSegment( name ) ) {
+				return false;
+			}
+			set		  = &sets.Alloc( );
+			set->name = name;
+		} else if ( set != NULL ) {
+			if ( key.Icmp( "subWaves" ) == 0 || key.Icmp( "loopedWave" ) == 0 ) {
+				idToken sample;
+				if ( !lexer.ReadTokenOnLine( &sample ) ) {
+					return false;
+				}
+				if ( key.Icmp( "loopedWave" ) == 0 ) {
+					set->loop = idStr( "sound/" ) + sample;
+				} else {
+					const idStr directory = idStr( "sound/" ) + sample + "/";
+					while ( lexer.ReadTokenOnLine( &sample ) && sample != ";" ) {
+						if ( set->oneShots.Num( ) >= 16 ) {
+							return false;
+						}
+						set->oneShots.Append( directory + sample );
+					}
+				}
+			} else if ( key.Icmp( "radius" ) == 0 ) {
+				set->radius = lexer.ParseInt( );
+			} else if ( key.Icmp( "timeBetweenWaves" ) == 0 ) {
+				set->minimumWait = lexer.ParseInt( );
+				set->maximumWait = lexer.ParseInt( );
+			} else if ( key.Icmp( "volRange" ) == 0 ) {
+				set->minimumVolume = lexer.ParseInt( );
+				set->maximumVolume = lexer.ParseInt( );
+			}
+		}
+		lexer.SkipRestOfLine( );
+	}
+	return !lexer.HadError( );
+}
+
+static bool PublishLocalSound( assetSet_t &assets, const idStr &name, const idStrList &samples, bool looping,
+							   const localSoundSet_t &set, uint64_t &outputBudget, uint64_t &work, idStrList &owned ) {
+	const float gain = float( set.minimumVolume + set.maximumVolume ) / 510.0f;
+	idStr		decl = va( "%s\n{\nminDistance %.3f\nmaxDistance %d\nvolume %.3f\n", name.c_str( ),
+						   double( set.radius * 0.5f ), set.radius, looping ? 1.0 : double( gain ) );
+	if ( looping ) {
+		decl += "looping\n";
+	}
+	for ( int i = 0; i < samples.Num( ); ++i ) {
+		assetReference_t source;
+		const idStr		 path = va( "sound/q3convert/%s_%d.wav", name.c_str( ), i );
+		if ( !ResolveIcarusSound( assets, samples[ i ], source ) ||
+			 !ExportResolvedSound( assets, source, path, 16u * 1024u * 1024u, &outputBudget, &work ) ) {
+			common->Warning( "q3Convert: cannot export local ambient sample '%s'", samples[ i ].c_str( ) );
+			return false;
+		}
+		owned.Append( path );
+		decl += path + "\n";
+	}
+	decl += "}\n";
+	const idStr path = idStr( "sound/" ) + name + ".sndshd";
+	if ( uint64_t( decl.Length( ) ) > outputBudget || fileSystem->ReadFile( path, NULL ) >= 0 ||
+		 !PublishGeneratedFile( path, decl.c_str( ), decl.Length( ) ) ) {
+		return false;
+	}
+	outputBudget -= uint64_t( decl.Length( ) );
+	owned.Append( path );
+	return true;
+}
+
+static bool ExportLocalAmbience( const bspView_t &bsp, assetSet_t &assets, const char *stem, idStr &entitiesText,
+								 uint64_t &outputBudget, uint64_t &work, idStrList &owned ) {
+	entityView_t	 entities;
+	entitySettings_t settings;
+	settings.limits.memoryLimit		  = size_t( bsp.FileBytes( ) ) + 8u * 1024u * 1024u;
+	settings.limits.maximumReferences = work;
+	if ( !entities.Open( bsp, settings ) ) {
+		common->Warning( "q3Convert: cannot read local ambient speaker entities (error %d)",
+						 int( entities.Diagnostic( ).error ) );
+		return false;
+	}
+	work -= entities.Diagnostic( ).references;
+	idList<localSoundSet_t> sets;
+	bool					loadedSets = false;
+	int						count	   = 0;
+	for ( int i = 1; i < entities.Count( ); ++i ) {
+		const entityString_t *classname = entities.Find( i, "classname" );
+		const entityString_t *soundSet	= entities.Find( i, "soundSet" );
+		if ( classname == NULL || soundSet == NULL || !entities.Equal( *classname, "target_speaker" ) ) {
+			continue;
+		}
+		if ( !loadedSets ) {
+			if ( !ReadLocalSoundSets( assets, sets ) ) {
+				common->Warning( "q3Convert: cannot read retail local ambient sound sets" );
+				return false;
+			}
+			loadedSets = true;
+		}
+		float origin[ 3 ];
+		bool  found;
+		if ( !entities.Vector( i, "origin", origin, found ) || !found || count >= 1024 ) {
+			common->Warning( "q3Convert: invalid local ambient speaker %d or speaker limit exceeded", i );
+			return false;
+		}
+		int index = 0;
+		while ( index < sets.Num( ) && !entities.Equal( *soundSet, sets[ index ].name ) ) {
+			++index;
+		}
+		if ( index == sets.Num( ) ) {
+			common->Warning( "q3Convert: source speaker %d has no local sound set", i );
+			continue;
+		}
+		localSoundSet_t &set  = sets[ index ];
+		const idStr		 name = va( "q3convert_%s_ambient_%d", stem, index );
+		if ( !set.exported ) {
+			if ( set.radius <= 0 || set.radius > 8192 || set.minimumWait < 0 || set.maximumWait < set.minimumWait ||
+				 set.maximumWait > 600 || set.minimumVolume < 0 || set.maximumVolume < set.minimumVolume ||
+				 set.maximumVolume > 255 ||
+				 ( set.oneShots.Num( ) && ( set.minimumWait == 0 || set.maximumVolume == 0 ) ) ) {
+				common->Warning( "q3Convert: invalid local sound set '%s'", set.name.c_str( ) );
+				return false;
+			}
+			if ( !set.loop.IsEmpty( ) ) {
+				idStrList sample;
+				sample.Append( set.loop );
+				if ( !PublishLocalSound( assets, name + "_loop", sample, true, set, outputBudget, work, owned ) ) {
+					return false;
+				}
+			}
+			if ( set.oneShots.Num( ) && !PublishLocalSound( assets, name + "_oneshot", set.oneShots, false, set,
+															outputBudget, work, owned ) ) {
+				return false;
+			}
+			set.exported = true;
+		}
+		for ( int part = 0; part < 2; ++part ) {
+			const bool looping = part == 0;
+			if ( looping ? set.loop.IsEmpty( ) : set.oneShots.Num( ) == 0 ) {
+				continue;
+			}
+			const char *suffix = looping ? "loop" : "oneshot";
+			entitiesText += va( "{\n\"classname\" \"speaker\"\n\"name\" \"q3_local_ambient_%d_%s\"\n"
+								"\"q3_source_entity\" \"%d\"\n\"origin\" \"%.9g %.9g %.9g\"\n\"s_shader\" \"%s_%s\"\n"
+								"\"s_looping\" \"%d\"\n",
+								i, suffix, i, double( origin[ 0 ] ), double( origin[ 1 ] ), double( origin[ 2 ] ),
+								name.c_str( ), suffix, int( looping ) );
+			if ( !looping ) {
+				entitiesText +=
+					va( "\"wait\" \"%.1f\"\n\"random\" \"%.1f\"\n", 0.5 * ( set.maximumWait + set.minimumWait ),
+						0.5 * ( set.maximumWait - set.minimumWait ) );
+			}
+			entitiesText += "}\n";
+		}
+		++count;
+	}
+	common->Printf( "q3Convert: exported %d local ambient source speakers\n", count );
+	return true;
+}
 
 struct campaignRunContext_t {
 	assetSet_t &assets;
@@ -6785,6 +6976,12 @@ static bool ExportMap( const bspView_t &bsp, const unsigned char *sourceBytes, i
 			settings.geometry.limits.maximumReferences -= materialReport.references;
 		} else if ( i == 1 ) {
 			success = WriteCollisionMap( bsp, modelIndex, *static_cast<idFile *>( file ), settings, mapReport );
+			if ( success && campaign != NULL && !campaign->ambienceEntities.IsEmpty( ) ) {
+				const int length = campaign->ambienceEntities.Length( );
+				success			 = uint64_t( length ) <= remainingOutput - mapReport.bytesWritten &&
+								   file->Write( campaign->ambienceEntities.c_str( ), length ) == length;
+				mapReport.bytesWritten += length;
+			}
 			settings.geometry.limits.maximumReferences -= mapReport.references;
 		} else if ( i == 2 ) {
 			success = WriteEntityProvenance( *static_cast<idFile *>( file ), settings, entityReport );
@@ -7788,7 +7985,8 @@ static void ExportLitScene( const bspView_t &bsp, const unsigned char *bytes, in
 							bool allowKejimRamp = false, const char *refreshInputBase = NULL,
 							const idMapFile *staticOccluderMap = NULL, uint64_t staticMapBytes = 0,
 							const mapScriptRunner_t *refreshRamp = NULL, const char *playerDefinition = NULL,
-							bool skipProvisionalRamps = false ) {
+							bool skipProvisionalRamps = false, const char *sourceBsp = NULL,
+							bool captionsOnly = false ) {
 	if ( playerDefinition != NULL ) {
 		const bool bryarOnly = idStr::Cmp( playerDefinition, "jkx_player_bryar" ) == 0;
 		if ( !HasPlayerBryarSceneBundle( ) || ( !bryarOnly && !HasPlayerE11SceneBundle( ) ) ) {
@@ -7817,6 +8015,26 @@ static void ExportLitScene( const bspView_t &bsp, const unsigned char *bytes, in
 					   : 0 ) +
 		( emitRunners ? RUNNER_SCRATCH_BYTES : 0 ) +
 		( refreshMap != NULL ? uint64_t( refreshMap->NumAllocated( ) ) : 0 );
+	if ( captionsOnly ) {
+		assetSet_t		  assets;
+		campaignRunners_t campaign;
+		campaign.playerDefinition = playerDefinition;
+		bspSettings_t captionLimits;
+		uint64_t	  work = captionLimits.maximumReferences;
+		idStrList	  owned;
+		if ( !OpenSources( retailBase, assets, captionLimits ) ||
+			 assets.MemoryBytes( ) + RUNNER_SCRATCH_BYTES + uint64_t( bsp.FileBytes( ) ) >= captionLimits.memoryLimit ||
+			 !PrepareCampaignRunners( bsp, assets,
+									  captionLimits.memoryLimit - assets.MemoryBytes( ) - RUNNER_SCRATCH_BYTES, work,
+									  stem, baseExitStem, campaign ) ||
+			 !ExportJK2SceneCaptions( assets, sourceBsp, stem, campaign.sounds, owned ) ) {
+			for ( int i = owned.Num( ) - 1; i >= 0; --i ) {
+				fileSystem->RemoveFileChecked( owned[ i ] );
+			}
+			common->Warning( "q3Convert: JK2 scene caption refresh failed" );
+		}
+		return;
+	}
 	bspSettings_t  limits;
 	if ( UsesDenseLightRays( pointTrim ) || UsesDenseLightRays( spotTrim ) ) {
 		limits.maximumReferences = DENSE_LIGHT_TRACE_REFERENCE_LIMIT;
@@ -8178,8 +8396,13 @@ static void ExportLitScene( const bspView_t &bsp, const unsigned char *bytes, in
 				}
 			}
 		}
+		if ( success && emitRunners && sourceBsp != NULL ) {
+			success = ExportJK2SceneCaptions( assets, sourceBsp, stem, campaign.sounds, owned );
+		}
 		if ( success && emitRunners ) {
 			success =
+				ExportLocalAmbience( bsp, assets, stem, campaign.ambienceEntities, remainingOutput, remainingWork,
+									 owned ) &&
 				ExportPlacedModels( retailBase, stem, assets, campaign,
 									baseHeld + exportTableBudget + nameStorage + keyStorage + library.MemoryBytes( ),
 									remainingWork, remainingOutput, owned );
@@ -8814,6 +9037,327 @@ static bool PublishGeneratedFile( const idStr &output, const void *data, int len
 		return false;
 	}
 	return true;
+}
+
+static const char *const kejimObjectiveIds[] = { "KEJIM_POST_OBJ1", "KEJIM_POST_OBJ2", "KEJIM_BASE_OBJ1",
+												 "KEJIM_BASE_OBJ2", "KEJIM_BASE_OBJ3", "KEJIM_POST_OBJ3",
+												 "KEJIM_POST_OBJ4", "KEJIM_POST_OBJ5", "MISSIONFAILED_JAN" };
+static const int		 kejimObjectiveCount = sizeof( kejimObjectiveIds ) / sizeof( kejimObjectiveIds[ 0 ] );
+
+static const struct {
+	const char *field;
+	const char *language;
+} jk2ObjectiveLanguages[] = { { "TEXT_LANGUAGE1", "english" }, { "TEXT_LANGUAGE2", "french" },
+							  { "TEXT_LANGUAGE3", "german" },  { "TEXT_LANGUAGE4", "british" },
+							  { "TEXT_LANGUAGE7", "italian" }, { "TEXT_LANGUAGE8", "spanish" } };
+
+static const int jk2ObjectiveLanguageCount = sizeof( jk2ObjectiveLanguages ) / sizeof( jk2ObjectiveLanguages[ 0 ] );
+
+struct jk2ObjectiveText_t {
+	int	  stringId = 0;
+	idStr texts[ jk2ObjectiveLanguageCount ];
+};
+
+static bool ReadJK2ObjectiveText( assetSet_t &assets, const char *member,
+								  jk2ObjectiveText_t ( &objectives )[ kejimObjectiveCount ] ) {
+	assetReference_t	  reference;
+	idList<unsigned char> bytes;
+	if ( !assets.Find( member, reference ) || !assets.Read( reference, bytes, 1024u * 1024u ) || bytes.Num( ) == 0 ) {
+		return false;
+	}
+	bytes.Append( 0 );
+	int					version = 0;
+	int					package = -1;
+	int					index	= -1;
+	jk2ObjectiveText_t *entry	= NULL;
+	for ( int offset = 0; offset < bytes.Num( ) - 1; ) {
+		const int start = offset;
+		while ( offset < bytes.Num( ) - 1 && bytes[ offset ] != '\n' ) {
+			++offset;
+		}
+		bytes[ offset ] = 0;
+		idLexer lexer( LEXFL_NOSTRINGCONCAT | LEXFL_NOFATALERRORS );
+		idToken key;
+		if ( offset > start &&
+			 !lexer.LoadMemory( reinterpret_cast<const char *>( bytes.Ptr( ) + start ), offset - start, member ) ) {
+			return false;
+		}
+		++offset;
+		if ( !lexer.IsLoaded( ) || !lexer.ReadToken( &key ) ) {
+			continue;
+		}
+		if ( key == "VERSION" ) {
+			version = lexer.ParseInt( );
+		} else if ( key == "ID" ) {
+			package = lexer.ParseInt( );
+		} else if ( key == "INDEX" ) {
+			index = lexer.ParseInt( );
+			entry = NULL;
+		} else if ( key == "}" ) {
+			entry = NULL;
+		} else if ( key == "REFERENCE" && index >= 0 ) {
+			idToken id;
+			if ( !lexer.ReadTokenOnLine( &id ) || package < 0 || package > 255 || index > 255 ) {
+				return false;
+			}
+			for ( int i = 0; i < kejimObjectiveCount; ++i ) {
+				if ( id.Icmp( kejimObjectiveIds[ i ] ) == 0 ) {
+					entry = &objectives[ i ];
+					if ( entry->stringId != 0 ) {
+						return false;
+					}
+					entry->stringId = 90000000 + package * 256 + index;
+					break;
+				}
+			}
+		} else if ( entry != NULL ) {
+			for ( int i = 0; i < jk2ObjectiveLanguageCount; ++i ) {
+				if ( key == jk2ObjectiveLanguages[ i ].field ) {
+					idToken value;
+					if ( !entry->texts[ i ].IsEmpty( ) || !lexer.ReadTokenOnLine( &value ) || value.type != TT_STRING ||
+						 value.Length( ) > 4096 ) {
+						return false;
+					}
+					entry->texts[ i ] = value;
+					break;
+				}
+			}
+		}
+		if ( lexer.HadError( ) ) {
+			return false;
+		}
+	}
+	return version == 1 && package >= 0 && package <= 255;
+}
+
+static void AppendJK2ObjectiveString( idStr &table, int id, const idStr &value ) {
+	table += va( "\"#str_%d\" \"", id );
+	for ( int i = 0; i < value.Length( ); ++i ) {
+		const char ch = value[ i ];
+		switch ( ch ) {
+			case '"':
+				table += "\\\"";
+				break;
+			case '\\':
+				table += "\\\\";
+				break;
+			case '\n':
+				table += "\\n";
+				break;
+			case '\r':
+				table += "\\r";
+				break;
+			case '\t':
+				table += "\\t";
+				break;
+			default:
+				table.Append( ch );
+				break;
+		}
+	}
+	table += "\"\n";
+}
+
+static bool PublishJK2ObjectiveFile( const idStr &path, const void *bytes, int length, idStrList &owned ) {
+	if ( fileSystem->ReadFile( path, NULL ) >= 0 || !PublishGeneratedFile( path, bytes, length ) ) {
+		common->Warning( "q3Convert: cannot publish objective asset '%s'", path.c_str( ) );
+		return false;
+	}
+	owned.Append( path );
+	return true;
+}
+
+static bool ExportJK2SceneCaptions( assetSet_t &assets, const char *sourceBsp, const char *stem,
+									const idList<icarusSoundEntry_t> &sounds, idStrList &owned ) {
+	idStr packageName = sourceBsp;
+	packageName.BackSlashesToSlashes( );
+	packageName.StripPath( );
+	packageName.StripFileExtension( );
+	const idStr		 member = idStr( "strip/" ) + packageName + ".sp";
+	assetReference_t source;
+	if ( !assets.Find( member, source ) ) {
+		common->Printf( "q3Convert: no retail caption package '%s'\n", member.c_str( ) );
+		return true;
+	}
+	idList<unsigned char> bytes;
+	if ( !assets.Read( source, bytes, 1024u * 1024u ) || bytes.Num( ) == 0 ) {
+		return false;
+	}
+	bytes.Append( 0 );
+	jk2ObjectiveText_t captions[ 256 ];
+	idStr			   references[ 256 ];
+	int				   package = -1;
+	int				   index   = -1;
+	for ( int offset = 0; offset < bytes.Num( ) - 1; ) {
+		const int start = offset;
+		while ( offset < bytes.Num( ) - 1 && bytes[ offset ] != '\n' ) {
+			++offset;
+		}
+		bytes[ offset ]	   = 0;
+		const int	length = offset++ - start;
+		const char *line   = reinterpret_cast<const char *>( bytes.Ptr( ) + start );
+		if ( length == 0 ) {
+			continue;
+		}
+		idLexer lexer( LEXFL_ONLYSTRINGS | LEXFL_NOFATALERRORS );
+		idToken key;
+		if ( !lexer.LoadMemory( line, length, member ) || !lexer.ReadToken( &key ) ) {
+			continue;
+		}
+		if ( key == "ID" || key == "INDEX" ) {
+			idToken value;
+			if ( !lexer.ReadTokenOnLine( &value ) || !idStr::IsNumeric( value ) || value.Length( ) > 3 ||
+				 atoi( value ) < 0 || atoi( value ) > 255 ) {
+				return false;
+			}
+			if ( key == "ID" ) {
+				package = atoi( value );
+			} else {
+				index = atoi( value );
+			}
+		} else if ( key == "REFERENCE" && index >= 0 ) {
+			idToken reference;
+			if ( !lexer.ReadTokenOnLine( &reference ) || !references[ index ].IsEmpty( ) ) {
+				return false;
+			}
+			references[ index ] = reference;
+		} else if ( index >= 0 ) {
+			for ( int language = 0; language < jk2ObjectiveLanguageCount; ++language ) {
+				if ( key != jk2ObjectiveLanguages[ language ].field ) {
+					continue;
+				}
+				// StripEd includes literal quotation marks inside the outer quotes.
+				const char *first = line + lexer.GetFileOffset( );
+				while ( *first == ' ' || *first == '\t' ) {
+					++first;
+				}
+				const char *last = strrchr( first, '"' );
+				if ( *first != '"' || last == NULL || last <= first || last - first > 8192 ) {
+					return false;
+				}
+				captions[ index ].texts[ language ] = idStr( first + 1, 0, int( last - first - 1 ) );
+				break;
+			}
+		}
+	}
+	if ( package < 0 ) {
+		return false;
+	}
+
+	idStr declarations;
+	bool  used[ 256 ] = { };
+	int	  count		  = 0;
+	for ( int i = 0; i < sounds.Num( ); ++i ) {
+		const icarusSoundEntry_t &sound = sounds[ i ];
+		if ( sound.music || sound.looping ) {
+			continue;
+		}
+		idStr reference = sound.reference.name;
+		reference.StripPath( );
+		reference.StripFileExtension( );
+		for ( int j = 0; j < 256; ++j ) {
+			if ( reference.Icmp( references[ j ] ) != 0 || captions[ j ].texts[ 0 ].IsEmpty( ) ) {
+				continue;
+			}
+			idStr shader = sound.path;
+			shader.StripFileExtension( );
+			const int id = 90000000 + package * 256 + j;
+			declarations += va( "lipSync %s\n{\ntext \"#str_%d\"\n}\n", shader.c_str( ), id );
+			common->Printf( "q3Convert: caption %s -> %s (#str_%d)\n", reference.c_str( ), shader.c_str( ), id );
+			used[ j ] = true;
+			++count;
+			break;
+		}
+	}
+	if ( count > 0 ) {
+		const idStr declPath = va( "lipsync/%s_captions.lipsync", stem );
+		if ( !PublishJK2ObjectiveFile( declPath, declarations.c_str( ), declarations.Length( ), owned ) ) {
+			return false;
+		}
+		for ( int language = 0; language < jk2ObjectiveLanguageCount; ++language ) {
+			idStr table;
+			for ( int j = 0; j < 256; ++j ) {
+				if ( used[ j ] && !captions[ j ].texts[ language ].IsEmpty( ) ) {
+					AppendJK2ObjectiveString( table, 90000000 + package * 256 + j, captions[ j ].texts[ language ] );
+				}
+			}
+			if ( !table.IsEmpty( ) ) {
+				table = idStr( "{\n" ) + table + "}\n";
+				const idStr path =
+					va( "strings/%s_%s_captions.lang", jk2ObjectiveLanguages[ language ].language, stem );
+				if ( !PublishJK2ObjectiveFile( path, table.c_str( ), table.Length( ), owned ) ) {
+					return false;
+				}
+			}
+		}
+	}
+	common->Printf( "q3Convert: exported %d JK2 scene caption cues from '%s'\n", count, member.c_str( ) );
+	return true;
+}
+
+static bool WriteJK2ObjectivePresentation( assetSet_t &assets, idStrList &owned ) {
+	jk2ObjectiveText_t objectives[ kejimObjectiveCount ];
+	if ( !ReadJK2ObjectiveText( assets, "strip/objectives.sp", objectives ) ||
+		 !ReadJK2ObjectiveText( assets, "strip/sp_ingame.sp", objectives ) ) {
+		return false;
+	}
+	idStr definition = "entityDef jkx_jk2_presentation\n{\n";
+	for ( int i = 0; i < kejimObjectiveCount; ++i ) {
+		if ( objectives[ i ].stringId == 0 || objectives[ i ].texts[ 0 ].IsEmpty( ) ) {
+			common->Warning( "q3Convert: missing retail objective text '%s'", kejimObjectiveIds[ i ] );
+			return false;
+		}
+		definition += va( "\"%s_%s\" \"#str_%d\"\n", i == kejimObjectiveCount - 1 ? "failure" : "objective",
+						  kejimObjectiveIds[ i ], objectives[ i ].stringId );
+	}
+	idStr			  materials;
+	const char *const colors[] = { "red", "green", "blue" };
+	for ( int i = 0; i < int( sizeof( colors ) / sizeof( colors[ 0 ] ) ); ++i ) {
+		const idStr			  source = va( "textures/system/securitycode_%s.jpg", colors[ i ] );
+		const idStr			  image	 = va( "guis/assets/jkx/jk2/objectives/securitycode_%s", colors[ i ] );
+		assetReference_t	  reference;
+		idList<unsigned char> bytes;
+		if ( !assets.Find( source, reference ) || !assets.Read( reference, bytes, 1024u * 1024u ) ||
+			 !PublishJK2ObjectiveFile( image + ".jpg", bytes.Ptr( ), bytes.Num( ), owned ) ) {
+			return false;
+		}
+		definition += va( "\"image_KEJIM_POST_OBJ%d\" \"%s\"\n", i + 3, image.c_str( ) );
+		materials += image + "\n{\n{\nblend blend\nnopicmip\nmap " + image + ".jpg\n}\n}\n";
+	}
+	for ( int i = 0; i < jk2ObjectiveLanguageCount; ++i ) {
+		idStr table;
+		for ( int j = 0; j < kejimObjectiveCount; ++j ) {
+			if ( !objectives[ j ].texts[ i ].IsEmpty( ) ) {
+				AppendJK2ObjectiveString( table, objectives[ j ].stringId, objectives[ j ].texts[ i ] );
+			}
+		}
+		// The native language loader decodes legacy Western tables as Windows-1252.
+		if ( !table.IsEmpty( ) ) {
+			table			 = idStr( "{\n" ) + table + "}\n";
+			const idStr path = va( "strings/%s_jkx_objectives.lang", jk2ObjectiveLanguages[ i ].language );
+			if ( !PublishJK2ObjectiveFile( path, table.c_str( ), table.Length( ), owned ) ) {
+				return false;
+			}
+		}
+	}
+	definition += "}\n";
+	return PublishJK2ObjectiveFile( "materials/jkx_jk2_presentation.mtr", materials.c_str( ), materials.Length( ),
+									owned ) &&
+		   PublishJK2ObjectiveFile( "def/jkx_presentation.def", definition.c_str( ), definition.Length( ), owned );
+}
+
+static void ExportJK2ObjectivePresentation( const char *base ) {
+	assetSet_t assets;
+	idStrList  owned;
+	if ( !OpenSources( base, assets ) || !WriteJK2ObjectivePresentation( assets, owned ) ) {
+		for ( int i = owned.Num( ) - 1; i >= 0; --i ) {
+			fileSystem->RemoveFileChecked( owned[ i ] );
+		}
+		common->Warning( "q3Convert: failed to export JK2 objective presentation" );
+		return;
+	}
+	common->Printf( "q3Convert: exported JK2 objective presentation (%d text entries, three clearance images)\n",
+					kejimObjectiveCount );
 }
 
 static bool ExportIcarusSoundShader( const idStr &sample, idStr &output, uint64_t &outputBudget, bool music,
@@ -17539,6 +18083,10 @@ void Convert_f( const idCmdArgs &args ) {
 		ExportJK2Crawl( args.Argv( 2 ) );
 		return;
 	}
+	if ( args.Argc( ) == 3 && idStr::Icmp( args.Argv( 1 ), "jk2-objectives" ) == 0 ) {
+		ExportJK2ObjectivePresentation( args.Argv( 2 ) );
+		return;
+	}
 	if ( args.Argc( ) == 5 && idStr::Icmp( args.Argv( 1 ), "roq" ) == 0 ) {
 		ExportRoq( args.Argv( 2 ), args.Argv( 3 ), args.Argv( 4 ) );
 		return;
@@ -17636,7 +18184,8 @@ void Convert_f( const idCmdArgs &args ) {
 	}
 	const bool modelOnly = idStr::Icmp( args.Argv( 1 ), "model" ) == 0;
 	const bool collision = idStr::Icmp( args.Argv( 1 ), "collision" ) == 0;
-	const bool scene	 = idStr::Icmp( args.Argv( 1 ), "scene" ) == 0;
+	const bool captionsOnly	   = idStr::Icmp( args.Argv( 1 ), "scene-captions" ) == 0;
+	const bool scene		   = captionsOnly || idStr::Icmp( args.Argv( 1 ), "scene" ) == 0;
 	const bool extract	 = idStr::Icmp( args.Argv( 1 ), "extract" ) == 0;
 	const bool fogInfo	  = idStr::Icmp( args.Argv( 1 ), "fog-info" ) == 0;
 	const bool lightsInfo = idStr::Icmp( args.Argv( 1 ), "lights-info" ) == 0;
@@ -17648,6 +18197,7 @@ void Convert_f( const idCmdArgs &args ) {
 	const bool recipeRefresh   = idStr::Icmp( args.Argv( 1 ), "light-layout-recipe-refresh" ) == 0;
 	const bool layoutRefresh   = idStr::Icmp( args.Argv( 1 ), "light-layout-refresh" ) == 0;
 	const bool surfaceRefresh  = idStr::Icmp( args.Argv( 1 ), "surface-refresh" ) == 0;
+	const bool localAmbience   = idStr::Icmp( args.Argv( 1 ), "jk2-local-ambience" ) == 0;
 	const int  argc		  = args.Argc( );
 	const bool surfaceRefreshMovers =
 		surfaceRefresh && argc > 6 && idStr::Icmp( args.Argv( argc - 1 ), "refresh-movers" ) == 0;
@@ -17725,7 +18275,7 @@ void Convert_f( const idCmdArgs &args ) {
 	const bool validArgs =
 		( ( !baseExit && playerDefinition == NULL ) || emitRunners ) && ( !sceneStaticModels || trimWorldTriangles ) &&
 		( !skipProvisionalRamps || emitSurfaces ) && ( !trimWorldTriangles || trimPoints || trimSpots || areaTrim ) &&
-		( trimPoints || trimSpots || ( ( modelOnly || collision || scene || extract ) && argc == 5 ) ||
+		( trimPoints || trimSpots || ( ( modelOnly || collision || scene || extract || localAmbience ) && argc == 5 ) ||
 		  ( scene && ( sceneArgc == 6 || ( sceneArgc == 7 && emitSurfaces ) ) ) || ( lightsInfo && argc == 3 ) ||
 		  ( fogInfo && argc == 4 ) || ( gridInfo && argc == 6 ) || ( gridWrite && argc == 5 ) ||
 		  ( layoutCheck && argc == 4 ) || ( recipeCheck && ( argc == 4 || argc == 5 ) ) ||
@@ -17752,8 +18302,12 @@ void Convert_f( const idCmdArgs &args ) {
 		common->Printf( "q3Convert md3-model <retail base directory> <logical MD3 member> <output stem>\n" );
 		common->Printf( "q3Convert shader-info <OS shader source path>\n" );
 		common->Printf( "q3Convert sound <retail base directory> <logical sample> <output stem>\n" );
+		common->Printf( "q3Convert jk2-local-ambience <OS BSP path> <retail base directory> <output stem>\n" );
 		common->Printf( "q3Convert roq <retail base directory> <video member> <output stem>\n" );
 		common->Printf( "q3Convert jk2-crawl <retail base directory>\n" );
+		common->Printf( "q3Convert jk2-objectives <retail base directory>\n" );
+		common->Printf( "q3Convert scene-captions <OS BSP path> 0 <scene stem> <retail base directory> jk2-runners "
+						"[scene options]\n" );
 		common->Printf( "q3Convert jk2-cinematic-hand-props <retail base directory>\n" );
 		common->Printf( "q3Convert jk2-cinematic3-actors <retail base directory>\n" );
 		common->Printf( "q3Convert jk2-cinematic2-actors <retail base directory>\n" );
@@ -17908,6 +18462,29 @@ void Convert_f( const idCmdArgs &args ) {
 						 bsp.Diagnostic( ).lump, bsp.Diagnostic( ).record );
 		return;
 	}
+	if ( localAmbience ) {
+		const char *stem   = args.Argv( 4 );
+		const idStr output = idStr( "maps/q3convert/" ) + stem + ".ambience";
+		if ( strlen( stem ) > 80 || fileSystem->ReadFile( output, NULL ) >= 0 ) {
+			common->Warning( "q3Convert: invalid or existing local ambience output '%s'", output.c_str( ) );
+			return;
+		}
+		assetSet_t assets;
+		idStr	   entitiesText;
+		idStrList  owned;
+		uint64_t   outputBudget = 32u * 1024u * 1024u;
+		uint64_t   work			= settings.geometry.limits.maximumReferences;
+		if ( !OpenSources( args.Argv( 3 ), assets ) ||
+			 !ExportLocalAmbience( bsp, assets, stem, entitiesText, outputBudget, work, owned ) ||
+			 uint64_t( entitiesText.Length( ) ) > outputBudget ||
+			 !PublishGeneratedFile( output, entitiesText.c_str( ), entitiesText.Length( ) ) ) {
+			for ( int i = owned.Num( ) - 1; i >= 0; --i ) {
+				fileSystem->RemoveFileChecked( owned[ i ] );
+			}
+			common->Warning( "q3Convert: local ambience export failed for '%s'", stem );
+		}
+		return;
+	}
 	if ( surfaceRefresh ) {
 		RefreshSurfaceLighting( args, bsp, bytes, surfaceRefreshDepth, surfaceRefreshAreas, surfaceRefreshTriangles,
 								surfaceRefreshStaticModels, surfaceRefreshMovers );
@@ -18026,6 +18603,10 @@ void Convert_f( const idCmdArgs &args ) {
 	if ( !modelOnly ) {
 		if ( scene && argc >= 6 ) {
 			lightRaySettings_t trim;
+			if ( captionsOnly && !emitRunners ) {
+				common->Warning( "q3Convert: scene-captions requires the original scene's jk2-runners options" );
+				return;
+			}
 			if ( ( emitSurfaces || groupPoints || bakeOnlyPoints || emitRunners ) && model != 0 ) {
 				common->Warning( "q3Convert: surface-lights, group-points and jk2-runners require world model 0" );
 				return;
@@ -18071,7 +18652,7 @@ void Convert_f( const idCmdArgs &args ) {
 							areaTrim ? args.Argv( optionArgc - 2 ) : NULL, projectorMapCRC, inlineWorld, bakeOnlyPoints,
 							baseExit ? args.Argv( triangleArgc - 1 ) : NULL, trimWorldTriangles, NULL, false, NULL,
 							sceneStaticModels ? &staticMap : NULL, staticMapBytes, NULL, playerDefinition,
-							skipProvisionalRamps );
+							skipProvisionalRamps, args.Argv( 2 ), captionsOnly );
 			return;
 		}
 		ExportMap( bsp, bytes.Ptr( ), model, args.Argv( 4 ), scene );

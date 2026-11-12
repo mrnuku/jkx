@@ -669,9 +669,12 @@ int idSoundWorldLocal::GetSubtitles( soundSubtitle_t* cues, int capacity ) {
 				if( sample == NULL || sample->LengthInMsec() <= 0 ) continue;
 				cursor %= sample->LengthInMsec();
 			}
-			if( sample->IsDefault() || sample->LengthInMsec() <= 0 ||
-				!SoundIsDialogue( SoundUsesMusicVolume( channel->parms ),
-					( flags & ( SSF_IS_VO | SSF_VO_FOR_PLAYER ) ) != 0, sample->GetName() ) ) continue;
+			// A scripted voice can carry an authored transcript even when its shader
+			// uses ordinary positional mixing. Keep the mixer flags independent.
+			if ( sample->IsDefault( ) || sample->LengthInMsec( ) <= 0 || SoundUsesMusicVolume( channel->parms ) ||
+				 ( channel->logicalChannel != SCHANNEL_ONE &&
+				   !SoundIsDialogue( false, ( flags & ( SSF_IS_VO | SSF_VO_FOR_PLAYER ) ) != 0, sample->GetName( ) ) ) )
+				continue;
 			float audible = channel->parms.volume * channel->volumeFade.GetVolume( now );
 			if( channel->parms.soundClass >= 0 && channel->parms.soundClass < SOUND_MAX_CLASSES )
 				audible *= soundClassFade[channel->parms.soundClass].GetVolume( now );

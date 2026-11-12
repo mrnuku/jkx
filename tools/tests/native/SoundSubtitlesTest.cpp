@@ -21,13 +21,22 @@ struct Vec {float x=0;Vec operator-(Vec v)const{return {x-v.x};}float Length()co
 struct Fade{float gain=1;float GetVolume(int)const{return gain;}};
 enum {SSF_PRIVATE_SOUND=1,SSF_ANTI_PRIVATE_SOUND=2,SSF_IS_VO=4,SSF_VO_FOR_PLAYER=8,SSF_GLOBAL=16,SSF_NO_OCCLUSION=32,SSF_MUSIC=64};
 constexpr int SOUND_MAX_CLASSES=4, DECL_LIPSYNC=0;
+constexpr int	SCHANNEL_ONE			  = 1;
 constexpr float SOUND_WORLD_VOLUME_EPSILON=.00001f;
 struct Cvar{bool value=true;bool GetBool()const{return value;}}s_useOcclusion;
 struct Parms{int soundShaderFlags=0,soundClass=0;float volume=1,minDistance=1,maxDistance=100;};
 struct idSoundSample {const char*name="sound/vo/test.wav";int length=1000;bool fallback=false;const char*GetName()const{return name;}int LengthInMsec()const{return length;}bool IsDefault()const{return fallback;}};
 struct Shader{const char*name="dialogue";int entries=1;int GetNumEntries()const{return entries;}const char*GetName()const{return name;}};
-using idSoundShader=Shader;
-struct idSoundChannel{Shader*soundShader=nullptr;idSoundSample*leadinSample=nullptr,*loopingSample=nullptr;int startTime=0,cursor=100;bool stopped=false,radio=false;Parms parms;Fade volumeFade;};
+using idSoundShader = Shader;
+
+struct idSoundChannel {
+	Shader		  *soundShader	= nullptr;
+	idSoundSample *leadinSample = nullptr, *loopingSample = nullptr;
+	int			   startTime = 0, cursor = 100, logicalChannel = 0;
+	bool		   stopped = false, radio = false;
+	Parms		   parms;
+	Fade		   volumeFade;
+};
 struct idSoundEmitterLocal {List<idSoundChannel*>channels;int emitterId=5,index=2;Vec origin;float spatializedDistance=1;int Index()const{return index;}};
 struct rvDeclLipSync {const char*raw="text",*text="caption";bool implicit=false;const char*GetRawTranscribeText()const{return raw;}const char*GetSubtitleText()const{return text;}bool IsImplicit()const{return implicit;}};
 struct DeclManager{std::map<std::string,rvDeclLipSync>decls;const rvDeclLipSync*FindType(int,const char*n,bool){auto i=decls.find(n);return i==decls.end()?nullptr:&i->second;}}manager;
@@ -47,6 +56,15 @@ int main(){
 	idSoundWorldLocal world;world.emitters.push_back(&emitter);
 	soundSubtitle_t cues[4];manager.decls["dialogue"]={};
 	assert(world.GetSubtitles(cues,4)==1&&cues[0].timeMsec==100&&cues[0].durationMsec==1000);
+	sample.name = "sound/q3convert/scene_cue.wav";
+	assert( world.GetSubtitles( cues, 4 ) == 0 );
+	channel.logicalChannel = SCHANNEL_ONE;
+	assert( world.GetSubtitles( cues, 4 ) == 1 );
+	manager.decls.erase( "dialogue" );
+	assert( world.GetSubtitles( cues, 4 ) == 0 );
+	manager.decls[ "dialogue" ] = { };
+	channel.logicalChannel		= 0;
+	sample.name					= "sound/vo/test.wav";
 	channel.stopped=true;assert(world.GetSubtitles(cues,4)==0);channel.stopped=false;
 	channel.startTime=200;assert(world.GetSubtitles(cues,4)==0);channel.startTime=0;
 	channel.cursor=1000;assert(world.GetSubtitles(cues,4)==0);channel.cursor=100;

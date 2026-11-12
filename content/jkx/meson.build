@@ -73,36 +73,56 @@ jkx_runtime_data = [
   ['def', 'jkx_interrogator_runtime.def'],
   ['def', 'gonk.def'],
   ['def', 'jkx_probe_runtime.def'],
-  ['strings', 'english_jkx.lang'],
   ['', 'jkx_lighting.cfg'],
   ['', 'jkx_force_controls.cfg'],
   ['', 'jkx_controls.cfg'],
 ]
-jkx_stage_inputs = [jkx_runtime_module[0], jkx_manifest]
-jkx_stage_args = ['--entry', '@INPUT0@', jkx_runtime_filename, '--entry', '@INPUT1@', 'mod.json']
-jkx_stage_input_index = 2
+jkx_languages = [
+  'english', 'spanish', 'italian', 'german', 'french', 'russian', 'polish', 'korean', 'japanese',
+  'chinese', 'brazilian', 'czech', 'hungarian', 'turkish', 'ukrainian',
+]
+foreach language : jkx_languages
+  jkx_runtime_data += [['strings', language + '_jkx.lang']]
+  if language not in ['english', 'french', 'german', 'spanish']
+    jkx_runtime_data += [['strings', language + '_jkx_captions.lang']]
+  endif
+endforeach
+jkx_pack_inputs = []
+jkx_pack_members = []
 foreach entry : jkx_runtime_data
   relative = entry[0] == '' ? entry[1] : entry[0] / entry[1]
-  source = files(relative)
-  destination = entry[0] == '' ? jkx_install_dir : jkx_install_dir / entry[0]
-  install_data(source, install_dir: destination)
-  jkx_stage_inputs += source
-  jkx_stage_args += ['--entry', '@INPUT' + jkx_stage_input_index.to_string() + '@', relative]
-  jkx_stage_input_index += 1
+  jkx_pack_inputs += files(relative)
+  jkx_pack_members += ['--member', relative]
 endforeach
+jkx_pack = custom_target(
+  'jkx-pack',
+  input: jkx_pack_inputs,
+  output: 'jkx.pk4',
+  command: [
+    py, files('../../tools/build/build_jkx_pack.py'),
+    '--source-dir', meson.current_source_dir(), '--out', '@OUTPUT@',
+  ] + jkx_pack_members,
+  depend_files: files('../../tools/build/openq4_pak.py'),
+  build_by_default: true,
+  install: true,
+  install_dir: jkx_install_dir,
+)
 
 # Meson owns the receipt here while the loader requires the payload under
 # builddir/jkx. A single stat-only verification also repairs deleted or stale
 # payloads when the build graph itself has no changes.
 jkx_direct_run = custom_target(
   'jkx-stage-direct-run',
-  input: jkx_stage_inputs,
+  input: [jkx_runtime_module[0], jkx_manifest, jkx_pack],
   output: 'stage-jkx-direct-run.stamp',
   command: [
     py, files('../../tools/build/stage_jkx_runtime.py'),
     '--runtime-root', meson.project_build_root() / 'jkx',
     '--stamp', '@OUTPUT@',
-  ] + jkx_stage_args,
+    '--entry', '@INPUT0@', jkx_runtime_filename,
+    '--entry', '@INPUT1@', 'mod.json',
+    '--entry', '@INPUT2@', 'jkx.pk4',
+  ],
   depend_files: files('../../tools/build/stage_direct_run_game_module.py'),
   build_always_stale: true,
   build_by_default: true,

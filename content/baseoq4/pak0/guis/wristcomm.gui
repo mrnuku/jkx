@@ -458,7 +458,7 @@ windowDef Desktop
 				}
 				windowDef obj1_3_descript
 				{
-					rect	26,36,308,15
+					rect	26,36,384,15
 					visible	1
 					forecolor	1,1,1,0
 					text	"gui::objectivetitle1"
@@ -511,7 +511,7 @@ windowDef Desktop
 				}
 				windowDef obj2_3_descript
 				{
-					rect	26,179,308,15
+					rect	26,179,384,15
 					visible	1
 					forecolor	1,1,1,0
 					text	"gui::objectivetitle2"
@@ -564,7 +564,7 @@ windowDef Desktop
 				}
 				windowDef obj3_3_descript
 				{
-					rect	26,322,308,15
+					rect	26,322,384,15
 					visible	1
 					forecolor	1,1,1,0
 					text	"gui::objectivetitle3"
@@ -658,7 +658,7 @@ windowDef Desktop
 				}
 				windowDef obj1_2_descript
 				{
-					rect	26,108,308,15
+					rect	26,108,384,15
 					visible	1
 					forecolor	1,1,1,0
 					text	"gui::objectivetitle1"
@@ -711,7 +711,7 @@ windowDef Desktop
 				}
 				windowDef obj2_2_descript
 				{
-					rect	26,250,308,15
+					rect	26,250,384,15
 					visible	1
 					forecolor	1,1,1,0
 					text	"gui::objectivetitle2"
@@ -805,7 +805,7 @@ windowDef Desktop
 				}
 				windowDef obj1_1_descript
 				{
-					rect	26,179,308,15
+					rect	26,179,384,15
 					visible	1
 					forecolor	1,1,1,0
 					text	"gui::objectivetitle1"

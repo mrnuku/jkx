@@ -8,8 +8,10 @@ import ctypes
 import hashlib
 import json
 from pathlib import Path
+import re
 import subprocess
 import sys
+from zipfile import ZipFile
 
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -54,8 +56,18 @@ def validate(build: Path) -> dict:
     module = modules[0]
     native = build / "content/jkx" / ("jkx-" + module.name)
     manifest = build / "jkx/mod.json"
-    if not native.is_file() or not manifest.is_file():
-        raise RuntimeError("Build the jkx-mod target including its native link and manifest first")
+    pack = build / "jkx/jkx.pk4"
+    if not native.is_file() or not manifest.is_file() or not pack.is_file():
+        raise RuntimeError("Build the jkx-mod target including its native link, manifest and PK4 first")
+    if digest(pack) != digest(build / "content/jkx/jkx.pk4"):
+        raise RuntimeError("The direct-run JKX pack does not match the built archive")
+    with ZipFile(pack) as archive:
+        members = set(archive.namelist())
+        if not {"jkx_controls.cfg", "def/script_runner.def", "strings/english_jkx.lang"} <= members:
+            raise RuntimeError("The JKX PK4 is missing authored runtime data")
+        if {"mod.json", module.name, "def/jkx_presentation.def"} & members:
+            raise RuntimeError("The JKX PK4 must exclude loader metadata, the game module and converted retail data")
+        validate_languages(archive)
     if module.is_symlink() or native.is_symlink():
         raise RuntimeError("JKX module outputs must be real files, not links to another game's module")
     expected = digest(native)
@@ -74,13 +86,42 @@ def validate(build: Path) -> dict:
                            + child.stdout + child.stderr)
     result = json.loads(child.stdout)
     # Read the actual branch API declaration rather than hard-coding today's ABI.
-    import re
     source = (ROOT / "src/game/Game.h").read_text(encoding="utf-8")
     expected_api = int(re.search(r"GAME_API_VERSION\s*=\s*(\d+)", source).group(1))
     if result["apiVersion"] != expected_api:
         raise RuntimeError("The JKX module was built for a different native game API")
-    return {"module": str(module), "sha256": expected, "manifest": str(manifest),
+    return {"module": str(module), "sha256": expected, "manifest": str(manifest), "pack": str(pack),
             "sdk": result, "engineMapLoad": "unperformed", "campaign": "unqualified"}
+
+
+def validate_languages(archive: ZipFile) -> None:
+    source = (ROOT / "src/sys/sys_local.cpp").read_text(encoding="utf-8")
+    declaration = re.search(r"sysLanguageNames\[\]\s*=\s*\{(.*?)\};", source, re.DOTALL)
+    languages = re.findall(r'"([a-z]+)"', declaration.group(1))
+    objective_ids = {"90002048", "90002049", "90002050", "90002051", "90002052",
+                     "90002100", "90002101", "90002102", "90001796"}
+
+    def read_ids(language: str) -> set[str]:
+        path = f"strings/{language}_jkx.lang"
+        text = archive.read(path).decode("utf-8")
+        ids = re.findall(r'^\s*"#str_(\d+)"\s+"[^"\n]+"\s*$', text, re.MULTILINE)
+        if len(ids) != len(set(ids)) or len(ids) != text.count('"#str_'):
+            raise RuntimeError(f"Duplicate, empty or malformed JKX string in {path}")
+        return set(ids)
+
+    items = read_ids("english")
+    if not items:
+        raise RuntimeError("The English JKX table contains no entries")
+    retail_objective_languages = {"english", "french", "german", "spanish"}
+    for language in languages:
+        expected = items if language in retail_objective_languages else items | objective_ids
+        if read_ids(language) != expected:
+            raise RuntimeError(f"Incomplete JKX localization for {language}")
+        table = archive.read(f"strings/{language}_jkx.lang").decode("utf-8")
+        if language != "english" and not re.search(r'"#str_981123"\s+"[^"\n]*Wookiee', table):
+            raise RuntimeError(f"The {language} bowcaster label changed the Wookiee name")
+        if language not in retail_objective_languages and table.count("Imperial Remnant") != 2:
+            raise RuntimeError(f"The {language} objectives changed the Imperial Remnant name")
 
 
 def main() -> int:

@@ -6,6 +6,7 @@ import sys
 from tempfile import TemporaryDirectory
 import unittest
 from unittest.mock import patch
+from zipfile import ZipFile
 
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -14,6 +15,30 @@ import stage_jkx_runtime
 
 
 class StageRuntimeTest(unittest.TestCase):
+    def test_retires_only_untouched_loose_pack_members(self):
+        scratch = ROOT / ".tmp"
+        scratch.mkdir(exist_ok=True)
+        with TemporaryDirectory(dir=scratch) as directory:
+            workspace = Path(directory)
+            runtime = workspace / "jkx"
+            stamp = workspace / "stage.stamp"
+            settings = workspace / "settings"
+            settings.write_bytes(b"original")
+            members = ("def/owned.def", "def/custom.def", "def/unpacked.def")
+            stage_jkx_runtime.stage(runtime, stamp, [(str(settings), name) for name in members])
+            (runtime / members[1]).write_bytes(b"local edit")
+            pack = workspace / "jkx.pk4"
+            with ZipFile(pack, "w") as archive:
+                for name in members[:2]:
+                    archive.writestr(name, settings.read_bytes())
+
+            stage_jkx_runtime.stage(runtime, stamp, [(str(pack), "jkx.pk4")])
+
+            self.assertFalse((runtime / members[0]).exists())
+            self.assertEqual((runtime / members[1]).read_bytes(), b"local edit")
+            self.assertEqual((runtime / members[2]).read_bytes(), b"original")
+            self.assertEqual((runtime / "jkx.pk4").read_bytes(), pack.read_bytes())
+
     def test_skips_current_files_and_repairs_missing_or_stale_payloads(self):
         scratch = ROOT / ".tmp"
         scratch.mkdir(exist_ok=True)
