@@ -86,6 +86,9 @@ PHASES = {
         ("jk2-force-audio", "def/jkx_force_assets.def"),
     ),
     "objects": (
+        ("jk2-turret-audio", "sound/q3convert_jkx_turret_fire.sndshd"),
+        ("jk2-light-amp-goggles", "def/jkx_light_amp_goggles.def"),
+        ("jk2-post-generator", "models/q3convert/jkx_post_generator.lwo"),
         ("jk2-turret-effects", "def/jkx_turret_effects.def"),
         ("jk2-base-ceiling-turret", "def/jkx_base_ceiling_turret.def"),
         ("fixed-beam-assets", "materials/q3convert/jkx_target_beam.mtr"),
@@ -423,24 +426,11 @@ def native_run(client: Path, runtime: Path, q4: Path, profile: Path, cache: Path
 
 
 def export_jan_movement(run, game: Path, retail: Path) -> None:
-    jan = "models/players/jan/model.glm"
-    humanoid = "models/players/_humanoid/_humanoid.gla"
-    clips = (
-        ("idle", "BOTH_STAND1", ()),
-        ("walk", "BOTH_WALK1", ("55",)),
-        ("run", "BOTH_RUN1", ("200",)),
-    )
-    arguments = [
-        "+q3Convert", "skeletal-skin", str(retail), jan, humanoid, "models/players/jan/model_default.skin", "jkx_jan",
-    ]
-    for alias, animation, speed in clips:
-        arguments.extend((
-            "+q3Convert", "skeletal-clip", str(retail), jan, humanoid, f"jkx_jan_{alias}", animation, *speed,
-        ))
-    run("jan-movement", arguments)
+    run("jan-movement", ["+q3Convert", "jk2-jan-gameplay", str(retail)])
+    require_file(game / "def/jkx_jan_gameplay_media.def")
     models = game / "models/q3convert"
     require_file(models / "jkx_jan.md5mesh")
-    for alias, _, _ in clips:
+    for alias in ("idle", "walk", "run", "death1", "death2", "death3", "death_crouched"):
         require_file(models / f"jkx_jan_{alias}.md5anim")
 
 

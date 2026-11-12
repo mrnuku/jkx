@@ -4647,6 +4647,20 @@ void idPlayer::DrawJKXReticle( const renderView_t &view ) {
 	if ( hit.fraction < 1.0f && hit.c.entityNum >= 0 && hit.c.entityNum < MAX_GENTITIES ) {
 		target = gameLocal.GetTraceEntity( hit );
 	}
+	// Ceiling turrets use a body clip model. Limit the trace to the first opaque hit.
+	if ( mounted == NULL && hit.fraction > 0.0f ) {
+		trace_t bodyHit;
+		clip->Translation( bodyHit, start, hit.endpos, NULL, mat3_identity, CONTENTS_BODY, passEntity,
+						   secondPassEntity );
+		if ( bodyHit.fraction < 1.0f && bodyHit.c.entityNum >= 0 && bodyHit.c.entityNum < MAX_GENTITIES ) {
+			const idEntity *body = gameLocal.GetTraceEntity( bodyHit );
+			if ( body != NULL && body->health > 0 &&
+				 idStr::Icmp( body->GetEntityDefName( ), "jkx_ceiling_turret" ) == 0 ) {
+				hit	   = bodyHit;
+				target = body;
+			}
+		}
+	}
 	// Fixed mines use projectile clipping. Keep other projectile hits out of the aim trace.
 	if ( hit.fraction > 0.0f ) {
 		trace_t mineHit;
@@ -4668,11 +4682,17 @@ void idPlayer::DrawJKXReticle( const renderView_t &view ) {
 	if ( target != NULL && target->health > 0 ) {
 		if ( target->IsType( idJKXTripMine::Type ) ) {
 			color.Set( 1.0f, 0.0f, 0.0f, 1.0f );
+		} else if ( idStr::Icmp( target->GetEntityDefName( ), "jkx_ceiling_turret" ) == 0 ) {
+			if ( target->spawnArgs.GetInt( "jkx_turret_protected_team", "1" ) == team ) {
+				color.Set( 0.0f, 1.0f, 0.0f, 1.0f );
+			} else {
+				color.Set( 1.0f, 0.1f, 0.1f, 1.0f );
+			}
 		} else if ( target->IsType( idAI::Type ) ) {
 			const idActor *actor = static_cast<const idActor *>( target );
 			if ( actor->team == team ) {
 				color.Set( 0.0f, 1.0f, 0.0f, 1.0f );
-			} else {
+			} else if ( actor->team != AITEAM_NEUTRAL ) {
 				color.Set( 1.0f, 0.1f, 0.1f, 1.0f );
 			}
 		}

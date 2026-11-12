@@ -181,6 +181,10 @@ bool rvWeaponJKXEmplaced::Fire( ) {
 	idProjectile *projectile = static_cast<idProjectile *>( entity );
 	projectile->Create( driver, muzzle, forward, gun, driver );
 	projectile->Launch( muzzle, forward, vec3_origin );
+	const idSoundShader *shot = declManager->FindSound( "jkx_emplaced_fire", false );
+	if ( shot != NULL ) {
+		gun->StartSoundShader( shot, SND_CHANNEL_WEAPON, 0, false, NULL );
+	}
 	gameLocal.AlertAI( driver );
 
 	jointIndex = 1 - barrel;

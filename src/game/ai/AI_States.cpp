@@ -414,7 +414,9 @@ Move towards enemy until within firing range then continue to shoot at the enemy
 ================
 */
 static bool JKXRangedChaseEnabled( const idDict &args ) {
-	return args.FindKey( "jkx_no_enemy_chase" ) != NULL && !args.GetBool( "jkx_no_enemy_chase" ) &&
+	return !args.GetBool( "jkx_no_enemy_chase" ) &&
+		   ( args.FindKey( "jkx_no_enemy_chase" ) != NULL ||
+			 idStr::Icmp( args.GetString( "jkx_voice_profile" ), "stormtrooper" ) == 0 ) &&
 		   gameLocal.world != NULL && idStr::Cmp( gameLocal.world->spawnArgs.GetString( "jkx_title" ), "jk2" ) == 0;
 }
 
@@ -1504,27 +1506,23 @@ stateResult_t idAI::State_Torso_Action ( const stateParms_t& parms ) {
 		return SRESULT_DONE_WAIT;
 	}
 
-	const int  legs = animator.CurrentAnim( ANIMCHANNEL_LEGS )->AnimNum( );
-	const bool keepCrouchLegs =
-		spawnArgs.GetBool( "jkx_crouch_weapon_spine" ) && move.fl.crouching && !legsAnim.Disabled( ) &&
-		actionAnimNum == animator.GetAnim( "ranged_attack" ) && legs > 0 &&
-		( legs == animator.GetAnim( "crouch_idle" ) || legs == animator.GetAnim( "crouch_walk" ) ||
-		  legs == animator.GetAnim( "crouch_walk_backwards" ) );
-	if ( keepCrouchLegs ) {
-		// PlayAnim would sync this torso action onto legs marked idle, including
-		// the active crouch idle. Keep the independent Raven lower-body pose.
-		if ( parms.blendFrames != -1 ) {
-			torsoAnim.animBlendFrames = parms.blendFrames;
-		}
+	const bool rifle =
+		spawnArgs.GetBool( "jkx_crouch_weapon_spine" ) && actionAnimNum == animator.GetAnim( "ranged_attack" );
+	int blendFrames = parms.blendFrames;
+	if ( rifle ) {
+		// The six-frame Raven rifle clip fires on frame two. Keep the legs
+		// independent and finish blending before the shot plays.
+		blendFrames				  = 1;
+		torsoAnim.animBlendFrames = blendFrames;
 		torsoAnim.idleAnim = false;
 		torsoAnim.PlayAnim( actionAnimNum );
 	} else {
-		PlayAnim( ANIMCHANNEL_TORSO, animator.GetAnim( actionAnimNum )->FullName( ), parms.blendFrames );
+		PlayAnim( ANIMCHANNEL_TORSO, animator.GetAnim( actionAnimNum )->FullName( ), blendFrames );
 	}
 
 	// Wait till animation is finished
-	PostAnimState ( ANIMCHANNEL_TORSO, "Wait_TorsoAnim", parms.blendFrames );
-	
+	PostAnimState( ANIMCHANNEL_TORSO, "Wait_TorsoAnim", blendFrames );
+
 	return SRESULT_DONE_WAIT;
 }
 
@@ -2056,6 +2054,13 @@ bool idAI::UpdateTactical_r ( void ) {
 				break;				
 				
 			case AITACTICAL_RANGED:
+				if ( enemy.ent && enemy.fl.sighted && !enemy.fl.visible && !tether &&
+					 JKXRangedChaseEnabled( spawnArgs ) &&
+					 !ReachedPos( enemy.lastKnownPosition, MOVE_TO_POSITION, 24.0f ) &&
+					 MoveTo( enemy.lastKnownPosition, 24.0f ) ) {
+					// Follow the last observed position when the enemy breaks line of sight.
+					break;
+				}
 				if ( enemy.ent && enemy.fl.visible && !tether && JKXRangedChaseEnabled( spawnArgs ) &&
 					 ( enemy.range > combat.attackRange[ 1 ] ||
 					   ( enemy.fl.inFov && !CanHitEnemyFromAnim( animator.GetAnim( "ranged_attack" ) ) ) ) ) {
@@ -2182,8 +2187,8 @@ int idAI::FilterTactical ( int availableTactical ) {
 			~( AITACTICAL_MELEE_BIT | AITACTICAL_RANGED_BITS | AITACTICAL_COVER_BITS | AITACTICAL_HIDE_BIT );
 	} else if ( JKXRangedChaseEnabled( spawnArgs ) && !aifl.scripted && !actionRangedAttack.fl.disabled &&
 				!spawnArgs.GetBool( "jkx_weapon_none" ) ) {
-		// An explicit SET_CHASE_ENEMIES grant must let a ranged actor leave
-		// its firing position when the target is outside its attack range.
+		// Raven stormtroopers pursue by default. An explicit script can also
+		// grant another ranged actor permission to leave its firing position.
 		availableTactical |= AITACTICAL_RANGED_BIT;
 	}
 	// No passive if we are agressive

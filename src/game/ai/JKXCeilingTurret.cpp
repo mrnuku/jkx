@@ -332,6 +332,10 @@ void idJKXCeilingTurret::Fire( const idVec3 &position, idActor &target ) {
 	idProjectile *projectile = static_cast<idProjectile *>( entity );
 	projectile->Create( this, position, direction );
 	projectile->Launch( position, direction, vec3_origin );
+	const idSoundShader *shot = declManager->FindSound( "jkx_ceiling_turret_fire", false );
+	if ( shot != NULL ) {
+		StartSoundShader( shot, SND_CHANNEL_WEAPON, 0, false, NULL );
+	}
 	++shots;
 	spawnArgs.SetInt( "jkx_turret_shots", shots );
 	spawnArgs.SetVector( "jkx_turret_last_muzzle", position );

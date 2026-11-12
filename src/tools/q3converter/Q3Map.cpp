@@ -1861,6 +1861,10 @@ bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, cons
 					pickupClass = "jkx_bacta";
 					namePrefix	= "q3_bacta_pickup_";
 					break;
+				case MAP_PICKUP_GOGGLES:
+					pickupClass = "jkx_light_amp_goggles";
+					namePrefix	= "q3_goggles_pickup_";
+					break;
 				case MAP_PICKUP_SHIELD_SMALL:
 				case MAP_PICKUP_SHIELD_LARGE:
 					pickupClass =
@@ -2179,7 +2183,8 @@ bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, cons
 			out.Text( "\"\n\"solid\" \"1\"\n\"jkx_breakable\" \"1\"\n\"health\" \"" );
 			out.Integer( runner.breakableHealth );
 			out.Text( "\"\n\"jkx_breakable_splash\" \"" );
-			out.Text( runner.gasTank
+			out.Text( runner.breakableUsesAuthoredBounds ? ""
+					  : runner.gasTank
 						  ? ( runner.gasTankLargeBlast ? "jkx_damage_gas_tank_large" : "jkx_damage_gas_tank" )
 						  : "jkx_damage_bridge_crate" );
 			out.Text( "\"\n\"fx_jkx_break\" \"effects/explosions/surface/medium.fx" );
@@ -2189,8 +2194,14 @@ bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, cons
 			out.Text( runner.breakableSound );
 			out.Text( "\"\n\"angle\" \"" );
 			out.Scalar( runner.actorYaw );
-			out.Text( runner.gasTank ? "\"\n\"mins\" \"-4 -4 0\"\n\"maxs\" \"4 4 40\"\n"
-									 : "\"\n\"mins\" \"-24 -24 0\"\n\"maxs\" \"24 24 64\"\n" );
+			if ( runner.breakableUsesAuthoredBounds ) {
+				out.Text( "\"\n" );
+				out.VectorKey( "mins", runner.scriptedModelBounds[ 0 ] );
+				out.VectorKey( "maxs", runner.scriptedModelBounds[ 1 ] );
+			} else {
+				out.Text( runner.gasTank ? "\"\n\"mins\" \"-4 -4 0\"\n\"maxs\" \"4 4 40\"\n"
+										 : "\"\n\"mins\" \"-24 -24 0\"\n\"maxs\" \"24 24 64\"\n" );
+			}
 			out.VectorKey( "origin", runner.origin );
 			if ( !out.Text( "}\n" ) ) {
 				return false;
