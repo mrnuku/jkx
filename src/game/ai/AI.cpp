@@ -727,6 +727,20 @@ void idAI::Restore( idRestoreGame *savefile ) {
 	LinkCombat();
 
 	RestoreAwakeningState( savefile );
+
+	// The animation save records that the death pose is held, but does not
+	// serialize the frame weights. Rebuild the final pose from the authored clip.
+	const int deathAnim = spawnArgs.GetInt( "jkx_death_anim_index" );
+	if ( aifl.dead && !af.IsActive( ) && deathAnim > 0 ) {
+		const idAnimBlend *fall = animator.CurrentAnim( ANIMCHANNEL_ALL );
+		const idAnim	  *clip = animator.GetAnim( deathAnim );
+		if ( fall != NULL && fall->AnimNum( ) == deathAnim && fall->GetEndTime( ) < 0 && clip != NULL &&
+			 clip->NumFrames( ) > 0 ) {
+			const int		   last	 = clip->NumFrames( ) - 1;
+			const frameBlend_t frame = { 0, last, last, 1.0f, 0.0f };
+			animator.SetFrame( ANIMCHANNEL_ALL, deathAnim, frame );
+		}
+	}
 }
 
 /*
@@ -2555,7 +2569,7 @@ void idAI::Killed( idEntity *inflictor, idEntity *attacker, int damage, const id
 		if ( spawnArgs.GetBool( "jkx_death_full_set" ) && idStr::Icmp( authoredDeath, "death" ) == 0 ) {
 			const idDeclModelDef *model	   = animator.ModelDef( );
 			const char			 *expected = spawnArgs.GetString( "jkx_death_af_model" );
-			if ( model != NULL && idStr::Icmp( model->GetName( ), expected ) == 0 ) {
+			if ( model != NULL && ( expected[ 0 ] == '\0' || idStr::Icmp( model->GetName( ), expected ) == 0 ) ) {
 				if ( move.fl.crouching ) {
 					deathAnim = animator.GetAnim( "death_crouched" );
 				} else {
@@ -4202,13 +4216,11 @@ void idAI::UpdateJKXCrouchRifleSpine( ) {
 	if ( !applied && !eligible ) {
 		return;
 	}
-	const int  torso  = animator.CurrentAnim( ANIMCHANNEL_TORSO )->AnimNum( );
-	const int  legs	  = animator.CurrentAnim( ANIMCHANNEL_LEGS )->AnimNum( );
-	const bool active = eligible && health > 0 && !aifl.dead && move.fl.crouching && !cinematic &&
-						!spawnArgs.GetBool( "jkx_weapon_none" ) && torso > 0 &&
-						torso == animator.GetAnim( "ranged_attack" ) && legs > 0 &&
-						( legs == animator.GetAnim( "crouch_idle" ) || legs == animator.GetAnim( "crouch_walk" ) ||
-						  legs == animator.GetAnim( "crouch_walk_backwards" ) );
+	const idAnimBlend *torso	 = animator.CurrentAnim( ANIMCHANNEL_TORSO );
+	const int		   torsoAnim = torso->AnimNum( );
+	const bool		   active	 = eligible && health > 0 && !aifl.dead && !gameLocal.inCinematic &&
+								   !spawnArgs.GetBool( "jkx_weapon_none" ) && torsoAnim > 0 &&
+								   torsoAnim == animator.GetAnim( "ranged_attack" ) && !torso->IsDone( gameLocal.time );
 
 	const char *const names[] = { "lower_lumbar", "upper_lumbar", "thoracic" };
 	jointHandle_t	  joints[ 3 ];
@@ -4220,7 +4232,7 @@ void idAI::UpdateJKXCrouchRifleSpine( ) {
 	const jointHandle_t motion = animator.GetJointHandle( "Motion" );
 	if ( !active || motion == INVALID_JOINT || joints[ 0 ] == INVALID_JOINT || joints[ 1 ] == INVALID_JOINT ||
 		 joints[ 2 ] == INVALID_JOINT ||
-		 !animator.GetJointTransform( motion, gameLocal.time, motionOrigin, motionAxis ) ) {
+		 !GetJointTransformForAnim( motion, torsoAnim, torso->AnimTime( gameLocal.time ), motionOrigin, motionAxis ) ) {
 		if ( applied ) {
 			for ( int i = 0; i < 3; ++i ) {
 				if ( joints[ i ] != INVALID_JOINT ) {
@@ -4232,12 +4244,23 @@ void idAI::UpdateJKXCrouchRifleSpine( ) {
 		return;
 	}
 
-	// Raven CG_G2ClientSpineAngles compensates the lower-body Motion
-	// reference when clips are mixed, with separate pitch and yaw/roll weights.
+	// Ghoul2 drives Motion from the firing clip even when the legs play a
+	// different clip. Use that reference and the NPC's view to aim the spine.
+	idAngles aim = ang_zero;
+	if ( spawnArgs.GetBool( "jkx_force_fire_action" ) ) {
+		aim.pitch = -spawnArgs.GetFloat( "jkx_view_pitch" );
+	} else if ( enemy.ent != NULL ) {
+		idVec3		 localAim;
+		const idMat3 actorAxis = viewAxis * physicsObj.GetGravityAxis( );
+		actorAxis.ProjectVector( enemy.lastVisibleEyePosition - GetEyePosition( ), localAim );
+		if ( localAim.LengthSqr( ) > 0.0f ) {
+			aim = localAim.ToAngles( );
+		}
+	}
 	const idAngles forward = ( -motionAxis[ 1 ] ).ToAngles( );
 	const float	   roll	   = -( -motionAxis[ 0 ] ).ToAngles( ).pitch;
-	const idAngles correction( -idMath::AngleNormalize180( forward.pitch ), -idMath::AngleNormalize180( forward.yaw ),
-							   -idMath::AngleNormalize180( roll ) );
+	const idAngles correction( idMath::AngleNormalize180( aim.pitch - forward.pitch ),
+							   idMath::AngleNormalize180( aim.yaw - forward.yaw ), -idMath::AngleNormalize180( roll ) );
 	const float	   pitch[]	 = { 0.4f, 0.4f, 0.2f };
 	const float	   yawRoll[] = { 0.45f, 0.35f, 0.2f };
 	for ( int i = 0; i < 3; ++i ) {

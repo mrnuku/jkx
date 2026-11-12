@@ -68,6 +68,7 @@ enum mapPickupKind_t {
 	MAP_PICKUP_SHIELD_SMALL,
 	MAP_PICKUP_SHIELD_LARGE,
 	MAP_PICKUP_BACTA,
+	MAP_PICKUP_GOGGLES,
 	MAP_PICKUP_BATTERY,
 	MAP_PICKUP_BLASTER_AMMO
 };
@@ -277,6 +278,7 @@ struct mapScriptRunner_t {
 	int	  breakableHealth;
 	char			 breakableSound[ 128 ];
 	char				 breakableModel[ 128 ];
+	bool				  breakableUsesAuthoredBounds;
 	bool				 toggleBrushOutput;
 	bool  doorLocked;
 	bool  doorCrusher;

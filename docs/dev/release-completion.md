@@ -105,6 +105,52 @@ The active Kejim `aas32` bake uses the 80-unit Quake 4 clearance height for a
 64-unit standing JK2 humanoid. A matching 64-unit bake and collision detour
 replay are still open.
 
+Gameplay Jan, the pistol officer and the security officers now use the same
+anatomical humanoid hierarchy and death-to-ragdoll setup as the stormtroopers.
+Jan's rifle uses her own converted torso clip and keeps the crouching leg pose
+while firing. The gray officer keeps his retail skin and pistol. When a death
+ends in a held animation frame, loading reconstructs that final pose from the
+saved clip without changing the save format.
+
+A 1080p background Kejim fixture recorded Jan firing the E-11 and, in a
+separate isolated death check, handing her last animation frame to a settled
+13-body ragdoll. The pistol officer used the same handoff and stayed down
+after a disposable save was loaded. Clip hierarchy checks passed for Jan,
+the pistol officer, the security officer and the stormtrooper. The security
+officer's full combat sequence was outside this fixture.
+
+An interactive Kejim quicksave captured Jan running in place at the solid
+crate on her way to `shoot_bigdoor`. Native movement collided with the
+converted prop while local steering skipped its static collision model.
+The same save now routes around the crate, reaches the authored goal, fires
+the E-11 and continues to the next dialogue cue. The rifle action keeps the
+legs independent, shortens the blend for `BOTH_ATTACK3`, and applies aim to
+the torso using the firing clip's `Motion` reference as in JK2.
+
+Kejim Post now exports the breakable generator with its authored bounds,
+health and target. Its scrolling coolant and alpha-masked shell use two
+ordered native material passes. The shell's vertex lighting is approximated
+in the alpha pass. The supply rack keeps the retail difficulty split between
+bacta and collectible light-amplification goggles. The goggles' active
+viewing effect remains open.
+
+JK2 stormtroopers start with pursuit enabled and honor scripted chase
+disables. Scripted movement uses the actor's converted walk and run speeds.
+Retail Gonk rates are 30 and 40 units per second. Jan and the stock
+stormtrooper use 55 and 200. Both turrets use their retail firing samples.
+The reticle checks live ceiling turrets through their collision bodies up to
+the first opaque hit.
+
+A background 1080p Release replay loaded the existing grid and navigation,
+showed the restored generator and Medium supply pickup, and showed a red
+reticle on the hostile ceiling turret. The turret fired with its decoded
+retail sample. The outdoor mounted gun sample and shot hook were checked
+separately in source and asset conversion. Its live firing replay remains
+open. In the warehouse a guard advanced about 375 units after Kyle broke
+line of sight, following the last visible position. The scripted Gonk
+traveled about 29 units over a one-second observation. These are targeted
+diagnostic replays rather than a complete encounter route.
+
 The optional `raycast-grouped-grid` export builds both Kejim maps with
 surface-light volumes fitted against the compiled render areas, overlapping
 light subgroups, and fresh native light grids. F1 toggles sublights and F5

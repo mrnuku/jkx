@@ -485,7 +485,7 @@ void idAI::PerformAction ( const char* stateName, int blendFrames, bool noPain )
 bool idAI::PerformAction ( rvAIAction* action, bool (idAI::*condition)(rvAIAction*,int), rvAIActionTimer* timer ) {
 	const bool authoredFire = action == &actionRangedAttack && spawnArgs.GetBool( "jkx_force_fire" );
 	// If we arent ignoring simple think then dont perform this action on a simple think frame
-	if ( !action->fl.noSimpleThink && aifl.simpleThink ) {
+	if ( !authoredFire && !action->fl.noSimpleThink && aifl.simpleThink ) {
 		return false;
 	}
 

@@ -3137,8 +3137,7 @@ void idAI::SlideMove( void ) {
 
 void idAI::ApplyJKXScriptMoveSpeed( idVec3 &delta ) const {
 	const idEntity *goal = move.goalEntity.GetEntity( );
-	if ( !cinematic || !aifl.scripted || goal == NULL ||
-		 goal->spawnArgs.GetString( "jkx_navgoal_name" )[ 0 ] == '\0' ) {
+	if ( !aifl.scripted || goal == NULL || goal->spawnArgs.GetString( "jkx_navgoal_name" )[ 0 ] == '\0' ) {
 		return;
 	}
 	const bool	running = !move.fl.noRun && ( move.fl.noWalk || move.fl.running );
@@ -3204,7 +3203,8 @@ void idAI::AnimMove( void ) {
 			if ( move.moveCommand == MOVE_TO_POSITION_DIRECT ) {
 				move.seekPos = move.moveDest;
 				DirectionalTurnToward( move.seekPos );
-			} else if ( !aifl.simpleThink && GetMovePos( move.goalPos, &goalReach ) ) {
+			} else if ( ( !aifl.simpleThink || ( aifl.scripted && spawnArgs.GetBool( "jkx_navgoal_combat" ) ) ) &&
+						GetMovePos( move.goalPos, &goalReach ) ) {
 				if ( move.moveCommand != MOVE_WANDER ) {
 					CheckObstacleAvoidance( move.goalPos, move.seekPos, goalReach );
 				} else {

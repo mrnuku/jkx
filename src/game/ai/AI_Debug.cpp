@@ -146,6 +146,13 @@ void idAI::GetDebugInfo ( debugInfoProc_t proc, void* userData ) {
 	proc ( "idAI", "lastAttackTime",		va("%d",lastAttackTime), userData );
 	proc( "idAI", "eyePosition", GetEyePosition( ).ToString( 1 ), userData );
 	proc( "idAI", "chestPosition", GetChestPosition( ).ToString( 1 ), userData );
+	proc( "idAI", "torsoAnim", animator.CurrentAnim( ANIMCHANNEL_TORSO )->AnimName( ), userData );
+	proc( "idAI", "legsAnim", animator.CurrentAnim( ANIMCHANNEL_LEGS )->AnimName( ), userData );
+	proc( "idAI", "move.goalPos", move.goalPos.ToString( 1 ), userData );
+	proc( "idAI", "move.seekPos", move.seekPos.ToString( 1 ), userData );
+	proc( "idAI", "move.obstacle", move.obstacle.GetEntity( ) ? move.obstacle->GetName( ) : "<none>", userData );
+	const idEntity *slideObstacle = physicsObj.GetSlideMoveEntity( );
+	proc( "idAI", "move.slideObstacle", slideObstacle != NULL ? slideObstacle->GetName( ) : "<none>", userData );
 
 	proc ( "idAI", "move.fl.done",				move.fl.done ? "true" : "false", userData );
 	proc ( "idAI", "move.fl.disabled",			move.fl.disabled ? "true" : "false", userData );

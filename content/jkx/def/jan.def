@@ -1,13 +1,29 @@
 model jkx_jan_model {
-	mesh models/q3convert/jkx_jan.md5mesh
-	offset ( 0 0 24 )
-	channel legs ( *jkx_origin )
-	anim idle models/q3convert/jkx_jan_idle.md5anim
-	anim walk models/q3convert/jkx_jan_walk.md5anim
-	anim run models/q3convert/jkx_jan_run.md5anim
+	inherit jkx_jan_gameplay_media
+}
+
+entityDef jkx_humanoid_death {
+	"jkx_death_anim" "death"
+	"jkx_death_full_set" "1"
+	"jkx_death_af" "jkx_jk2_humanoid"
+	"jkx_death_af_base_joint" "pelvis"
+	"removeDelay" "-1"
+	"jkx_af_hinge_joint_left_forearm_joint" "lradius"
+	"jkx_af_hinge_upper_left_forearm_joint" "lhumerus"
+	"jkx_af_hinge_end_left_forearm_joint" "lhand"
+	"jkx_af_hinge_joint_right_forearm_joint" "rradius"
+	"jkx_af_hinge_upper_right_forearm_joint" "rhumerus"
+	"jkx_af_hinge_end_right_forearm_joint" "rhand"
+	"jkx_af_hinge_joint_left_calf_joint" "ltibia"
+	"jkx_af_hinge_upper_left_calf_joint" "lfemurYZ"
+	"jkx_af_hinge_end_left_calf_joint" "ltalus"
+	"jkx_af_hinge_joint_right_calf_joint" "rtibia"
+	"jkx_af_hinge_upper_right_calf_joint" "rfemurYZ"
+	"jkx_af_hinge_end_right_calf_joint" "rtalus"
 }
 
 entityDef jkx_jan {
+	"inherit" "jkx_humanoid_death"
 	"spawnclass" "idAI"
 	"jkx_voice_profile" "jan"
 	"snd_footstep" "jkx_footstep_boot"
@@ -18,4 +34,5 @@ entityDef jkx_jan {
 	"mins" "-16 -16 0"
 	"maxs" "16 16 64"
 	"ignoreEnemies" "1"
+	"jkx_crouch_weapon_spine" "1"
 }

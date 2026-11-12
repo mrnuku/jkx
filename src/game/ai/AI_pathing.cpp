@@ -355,7 +355,13 @@ int GetObstacles( const idActor* owner, const idPhysics *physics, const idAAS *a
 		clipModel = clipModelList[i];
 		obEnt = clipModel->GetEntity();
 
-		if ( !clipModel->IsTraceModel() ) {
+		// Converted solid props use collision models, and are absent from AAS
+		// structural geometry. Include their bounds in local steering.
+		const bool placedProp =
+			obEnt != NULL && obEnt->IsType( idStaticEntity::Type ) && obEnt->spawnArgs.GetBool( "solid" ) &&
+			obEnt->spawnArgs.FindKey( "jkx_source_model" ) != NULL && obEnt->spawnArgs.FindKey( "mins" ) != NULL &&
+			obEnt->spawnArgs.FindKey( "maxs" ) != NULL;
+		if ( obEnt == NULL || ( !clipModel->IsTraceModel( ) && !placedProp ) ) {
 			continue;
 		}
 
@@ -385,8 +391,8 @@ int GetObstacles( const idActor* owner, const idPhysics *physics, const idAAS *a
 // cdr: Ignore Pushable objects
 		} else if (obEnt->GetPhysics()->IsPushable()) {
 			continue;
-		} else if ( obEnt->IsType( idMoveable::GetClassType() ) ) {
-// RAVEN END
+		} else if ( placedProp || obEnt->IsType( idMoveable::GetClassType( ) ) ) {
+			// RAVEN END
 			// moveables are considered obstacles
 		} else {
 			// ignore everything else

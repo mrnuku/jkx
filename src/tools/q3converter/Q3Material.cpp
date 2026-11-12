@@ -1169,12 +1169,23 @@ bool PlanMaterial( const shaderView_t &source, int shader, const materialSetting
 			plan.sourceSeeThroughSort && source.Equal( record->nameToken, "models/items/bacta" ) &&
 			plan.stages[ 0 ].blend == MATERIAL_ADD && strcmp( plan.stages[ 0 ].image, "textures/kejim/coolant" ) == 0 &&
 			stage.blend == MATERIAL_ALPHA && strcmp( stage.image, "models/items/bacta" ) == 0;
-		if ( bactaShell && stage.sourceLightingDiffuse ) {
-			// Native diffuse cannot retain the source alpha blend after the moving coolant.
+		const bool vertexLitAlphaOverlay =
+			kept == 1 && record->stageCount == 2 && plan.sourceNoLightmap && plan.sourceOnlyVertexLighting &&
+			!plan.sourceSprite && stage.sourceLightingDiffuse && stage.blend == MATERIAL_ALPHA &&
+			plan.stages[ 0 ].blend == MATERIAL_OPAQUE && !plan.stages[ 0 ].sourceLightingDiffuse &&
+			plan.stages[ 0 ].alphaTest == MATERIAL_ALPHA_NONE && !plan.stages[ 0 ].depthWrite;
+		if ( vertexLitAlphaOverlay ) {
+			// Keep the unlit backing image and the mask in separate ordered passes.
+			plan.stages[ 0 ].diffuse = false;
+			plan.nativeSpecular		 = false;
+		}
+		if ( vertexLitAlphaOverlay || ( bactaShell && stage.sourceLightingDiffuse ) ) {
+			// A native diffuse interaction would discard the authored alpha blend.
 			++plan.approximations;
 		}
 		if ( ( kept != 0 && stage.blend == MATERIAL_OPAQUE ) || ( stage.depthWrite && !stage.diffuse ) ||
-			 ( stage.sourceLightingDiffuse && !stage.diffuse && !ambientVertexLitBase && !bactaShell ) ) {
+			 ( stage.sourceLightingDiffuse && !stage.diffuse && !ambientVertexLitBase && !bactaShell &&
+			   !vertexLitAlphaOverlay ) ) {
 			plan.stages.Clear( );
 			return Fail( source, diagnostic, MATERIAL_UNSUPPORTED,
 						 source.Directive( source.Stage( i )->firstDirective )->firstToken );
