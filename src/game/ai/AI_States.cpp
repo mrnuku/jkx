@@ -1195,6 +1195,26 @@ stateResult_t idAI::State_Torso_Idle ( const stateParms_t& parms ) {
 		return SRESULT_DONE;
 	}
 
+	if ( gameLocal.world != NULL && !gameLocal.isMultiplayer && !gameLocal.inCinematic && !aifl.scripted &&
+		 !aifl.dead && !spawnArgs.GetBool( "jkx_weapon_none" ) &&
+		 spawnArgs.GetString( "def_attack_e11" )[ 0 ] != '\0' &&
+		 idStr::Icmp( gameLocal.world->spawnArgs.GetString( "jkx_title" ), "jk2" ) == 0 ) {
+		const bool ready =
+			enemy.ent != NULL || move.fl.crouching || ( lastAttackTime > 0 && gameLocal.time - lastAttackTime < 3000 );
+		const char *pose = ready ? "TORSO_WEAPONREADY3" : "TORSO_WEAPONIDLE3";
+		const int	clip = animator.GetAnim( pose );
+		if ( clip != 0 ) {
+			if ( legsAnim.Disabled( ) ) {
+				SetAnimState( ANIMCHANNEL_LEGS, "Legs_Idle", parms.blendFrames );
+			}
+			if ( animator.CurrentAnim( ANIMCHANNEL_TORSO )->AnimNum( ) != clip ) {
+				torsoAnim.idleAnim = false;
+				animator.CycleAnim( ANIMCHANNEL_TORSO, clip, gameLocal.time, FRAME2MS( parms.blendFrames ) );
+			}
+			return SRESULT_WAIT;
+		}
+	}
+
 	// If the legs were disabled then get them back into idle again
 	if ( legsAnim.Disabled ( ) ) {
 		SetAnimState ( ANIMCHANNEL_LEGS, "Legs_Idle", parms.blendFrames );
@@ -1679,8 +1699,19 @@ stateResult_t idAI::State_Legs_Idle ( const stateParms_t& parms ) {
 			const char* idleAnim;
 			move.fl.allowAnimMove = false;
 			idleAnim = GetIdleAnimName ( );
+			const bool jk2		  = gameLocal.world != NULL &&
+									idStr::Icmp( gameLocal.world->spawnArgs.GetString( "jkx_title" ), "jk2" ) == 0;
 			if ( move.fl.crouching && HasAnim( ANIMCHANNEL_LEGS, "crouch_idle" ) ) {
+				if ( jk2 ) {
+					PlayCycle( ANIMCHANNEL_LEGS, "crouch_idle", parms.blendFrames );
+					return SRESULT_STAGE( STAGE_WAIT );
+				}
 				idleAnim = "crouch_idle";
+			} else if ( jk2 && !aifl.scripted && !spawnArgs.GetBool( "jkx_weapon_none" ) &&
+						spawnArgs.GetString( "def_attack_e11" )[ 0 ] != '\0' &&
+						HasAnim( ANIMCHANNEL_LEGS, "BOTH_STAND3" ) ) {
+				PlayCycle( ANIMCHANNEL_LEGS, "BOTH_STAND3", parms.blendFrames );
+				return SRESULT_STAGE( STAGE_WAIT );
 			}
 			if ( !legsAnim.IsIdle () || idStr::Icmp ( idleAnim, animator.CurrentAnim ( ANIMCHANNEL_LEGS )->AnimName ( ) ) ) {
 				IdleAnim ( ANIMCHANNEL_LEGS, idleAnim, parms.blendFrames );
@@ -1790,6 +1821,15 @@ stateResult_t idAI::State_Legs_Move ( const stateParms_t& parms ) {
 		animName = "crouch_walk";
 		if ( move.idealDirection == MOVEDIR_BACKWARD && HasAnim( ANIMCHANNEL_LEGS, "crouch_walk_backwards" ) ) {
 			animName = "crouch_walk_backwards";
+		}
+	}
+	if ( gameLocal.world != NULL && idStr::Icmp( gameLocal.world->spawnArgs.GetString( "jkx_title" ), "jk2" ) == 0 &&
+		 spawnArgs.GetString( "jkx_voice_profile" )[ 0 ] != '\0' && !HasAnim( ANIMCHANNEL_LEGS, animName ) ) {
+		const char *back = move.fl.running ? "BOTH_RUNBACK1" : "BOTH_WALKBACK1";
+		if ( move.idealDirection == MOVEDIR_BACKWARD && HasAnim( ANIMCHANNEL_LEGS, back ) ) {
+			animName = back;
+		} else {
+			animName = move.fl.running ? "run" : "walk";
 		}
 	}
 

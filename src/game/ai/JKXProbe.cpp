@@ -10,6 +10,7 @@ public:
 
 	void Spawn( );
 	void Think( ) override;
+	bool Pain( idEntity *inflictor, idEntity *attacker, int damage, const idVec3 &direction, int location ) override;
 
 protected:
 	bool CheckActions( ) override;
@@ -40,6 +41,20 @@ void idJKXProbe::Spawn( ) {
 
 bool idJKXProbe::CheckActions( ) {
 	return false;
+}
+
+bool idJKXProbe::Pain( idEntity *inflictor, idEntity *attacker, int damage, const idVec3 &direction, int location ) {
+	const bool reacted = idAI::Pain( inflictor, attacker, damage, direction, location );
+	if ( reacted && health > 0 && !aifl.scripted ) {
+		idAnimator *animator  = GetAnimator( );
+		const int	animation = animator->GetAnim( "pain" );
+		if ( animation != 0 ) {
+			animator->PlayAnim( ANIMCHANNEL_ALL, animation, gameLocal.time, 0 );
+			spawnArgs.SetInt( "jkx_probe_pain_until", gameLocal.time + animator->AnimLength( animation ) );
+			spawnArgs.Delete( "jkx_probe_clip" );
+		}
+	}
+	return reacted;
 }
 
 void idJKXProbe::SetFlightClip( const char *clip ) {
@@ -107,7 +122,9 @@ void idJKXProbe::Think( ) {
 	idEntity  *target = GetEnemy( );
 	const bool engaged =
 		target != NULL && target->health > 0 && target->IsType( idActor::Type ) && !combat.fl.ignoreEnemies;
-	SetFlightClip( move.fl.moving || engaged ? "flight" : "idle" );
+	if ( gameLocal.time >= spawnArgs.GetInt( "jkx_probe_pain_until" ) && !aifl.scripted ) {
+		SetFlightClip( move.fl.moving || engaged ? "flight" : "idle" );
+	}
 	if ( !combat.fl.noChatter && gameLocal.time >= spawnArgs.GetInt( "jkx_probe_chatter_at" ) ) {
 		const int cue = 1 + gameLocal.random.RandomInt( 3 );
 		StartSound( va( "snd_probe_talk%d", cue ), SND_CHANNEL_VOICE, 0, false, NULL );

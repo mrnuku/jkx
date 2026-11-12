@@ -1198,8 +1198,46 @@ bool WriteMd5Pose( md5Writer_t &out, const md5Transform_t &pose, bool base ) {
 
 } // namespace
 
+int Md5AnimationRadiusClass( const glmView_t &mesh, const glaView_t &skeleton ) {
+	glaBone_t bones[ glaView_t::MAX_BONES ];
+	for ( int i = 0; i < skeleton.BoneCount( ); ++i ) {
+		if ( !skeleton.ReadBone( i, bones[ i ] ) ) {
+			return 0;
+		}
+	}
+	double maximumSquared = 0.0;
+	for ( int index = 0; index < mesh.SurfaceCount( ); ++index ) {
+		glmSurface_t surface;
+		if ( !mesh.ReadSurface( index, surface ) ) {
+			return 0;
+		}
+		if ( !HasGLMGeometry( surface ) ) {
+			continue;
+		}
+		for ( int v = 0; v < surface.vertices; ++v ) {
+			glmVertex_t vertex;
+			if ( !mesh.ReadVertex( index, v, vertex ) ) {
+				return 0;
+			}
+			for ( int w = 0; w < vertex.weightCount; ++w ) {
+				const glaBone_t &bone	 = bones[ vertex.bones[ w ] ];
+				const double	 delta[] = { vertex.position[ 0 ] - bone.bind[ 0 ][ 3 ],
+											 vertex.position[ 1 ] - bone.bind[ 1 ][ 3 ],
+											 vertex.position[ 2 ] - bone.bind[ 2 ][ 3 ] };
+				maximumSquared			 = Max( maximumSquared, Dot3( delta, delta ) );
+			}
+		}
+	}
+	for ( int radius = 64; radius <= 16384; radius *= 2 ) {
+		if ( maximumSquared <= double( radius ) * radius ) {
+			return radius;
+		}
+	}
+	return 0;
+}
+
 bool WriteMd5Anim( idFile &file, const glmView_t &mesh, const glaView_t &skeleton, int first, int count, int frameRate,
-				   const bspSettings_t &limits, float rootSpeed, bool anatomicalHumanoid ) {
+				   const bspSettings_t &limits, float rootSpeed, bool anatomicalHumanoid, int sharedRadius ) {
 	md5Joint_t	   joints[ glaView_t::MAX_BONES ];
 	md5Transform_t skin[ glaView_t::MAX_BONES ];
 	md5Transform_t pose[ glaView_t::MAX_BONES ];
@@ -1219,7 +1257,7 @@ bool WriteMd5Anim( idFile &file, const glmView_t &mesh, const glaView_t &skeleto
 		return false;
 	}
 	uint64_t work = limits.maximumReferences - uint64_t( count ) * bones * 2;
-	for ( int i = 0; i < mesh.SurfaceCount( ); ++i ) {
+	for ( int i = 0; sharedRadius == 0 && i < mesh.SurfaceCount( ); ++i ) {
 		glmSurface_t surface;
 		if ( !mesh.ReadSurface( i, surface ) || ( limits.cancelled != NULL && limits.cancelled( limits.context ) ) ) {
 			return false;
@@ -1280,8 +1318,9 @@ bool WriteMd5Anim( idFile &file, const glmView_t &mesh, const glaView_t &skeleto
 		double high[ 3 ] = { };
 		for ( int bone = 0; bone < bones; ++bone ) {
 			for ( int axis = 0; axis < 3; ++axis ) {
-				const double minimum = pose[ bone ].origin[ axis ] - radius[ bone ] - 0.01;
-				const double maximum = pose[ bone ].origin[ axis ] + radius[ bone ] + 0.01;
+				const double padding = sharedRadius != 0 ? sharedRadius : radius[ bone ];
+				const double minimum = pose[ bone ].origin[ axis ] - padding - 0.01;
+				const double maximum = pose[ bone ].origin[ axis ] + padding + 0.01;
 				if ( bone == 0 || minimum < low[ axis ] ) {
 					low[ axis ] = minimum;
 				}

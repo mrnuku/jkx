@@ -3246,6 +3246,20 @@ void idAI::AnimMove( void ) {
 	} else {
 		delta.Zero();
 	}
+	if ( move.moveCommand > NUM_NONMOVING_COMMANDS && gameLocal.world != NULL &&
+		 idStr::Icmp( gameLocal.world->spawnArgs.GetString( "jkx_title" ), "jk2" ) == 0 &&
+		 move.currentDirection == MOVEDIR_BACKWARD ) {
+		const idAnim *back = animator.GetAnim( animator.CurrentAnim( ANIMCHANNEL_LEGS )->AnimNum( ) );
+		if ( back != NULL && back->IsLibraryAnim( ) ) {
+			const idAnim *forward = animator.GetAnim( animator.GetAnim( move.fl.running ? "run" : "walk" ) );
+			if ( forward != NULL && forward->Length( ) > 0 ) {
+				idVec3 direction =
+					goalDelta - physicsObj.GetGravityNormal( ) * ( goalDelta * physicsObj.GetGravityNormal( ) );
+				direction.Normalize( );
+				delta = direction * ( forward->TotalMovementDelta( ).Length( ) * gameLocal.msec / forward->Length( ) );
+			}
+		}
+	}
 
 	if ( move.moveCommand > NUM_NONMOVING_COMMANDS ) { 
 		//actually *trying* to move to a goal

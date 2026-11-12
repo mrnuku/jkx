@@ -5216,6 +5216,9 @@ idPlayer::FireWeapon
 void idPlayer::FireWeapon( void ) {
 	idMat3 axis;
 	idVec3 muzzle;
+	if ( IsJK2ForceWorld( ) && gameLocal.time < spawnArgs.GetInt( "jkx_roll_until" ) ) {
+		return;
+	}
 
 //RITUAL BEGIN
 	if( gameLocal.GetIsFrozen() && gameLocal.gameType == GAME_DEADZONE )
@@ -10875,11 +10878,47 @@ idPlayer::AdjustBodyAngles
 ==============
 */
 // Raven JK2 bg_panimate.cpp and cg_players.cpp, OpenJK 260c59c2907187af555a676fe0cc798893bf7757.
+enum jk2MoveDirection_t {
+	JK2_MOVE_FORWARD,
+	JK2_MOVE_BACKWARD,
+	JK2_MOVE_LEFT,
+	JK2_MOVE_RIGHT,
+	JK2_MOVE_DIRECTION_COUNT
+};
+
+static const char *const jk2RollClips[ JK2_MOVE_DIRECTION_COUNT ] = { "BOTH_ROLL_F", "BOTH_ROLL_B", "BOTH_ROLL_L",
+																	  "BOTH_ROLL_R" };
+static const char *const jk2JumpClips[ JK2_MOVE_DIRECTION_COUNT ] = { "BOTH_JUMP1", "BOTH_JUMPBACK1", "BOTH_JUMPLEFT1",
+																	  "BOTH_JUMPRIGHT1" };
+static const char *const jk2AirClips[ JK2_MOVE_DIRECTION_COUNT ]  = { "BOTH_INAIR1", "BOTH_INAIRBACK1",
+																	  "BOTH_INAIRLEFT1", "BOTH_INAIRRIGHT1" };
+static const char *const jk2LandClips[ JK2_MOVE_DIRECTION_COUNT ] = { "BOTH_LAND1", "BOTH_LANDBACK1", "BOTH_LANDLEFT1",
+																	  "BOTH_LANDRIGHT1" };
+
+static int JK2MoveDirection( const usercmd_t &cmd ) {
+	if ( cmd.forwardmove != 0 ) {
+		return cmd.forwardmove < 0 ? JK2_MOVE_BACKWARD : JK2_MOVE_FORWARD;
+	}
+	return cmd.rightmove < 0 ? JK2_MOVE_LEFT : cmd.rightmove > 0 ? JK2_MOVE_RIGHT : JK2_MOVE_FORWARD;
+}
+
+static int JK2MoveDirectionIndex( const idDict &args, const char *key ) {
+	return idMath::ClampInt( JK2_MOVE_FORWARD, JK2_MOVE_RIGHT, args.GetInt( key ) );
+}
+
 const char *idPlayer::JKXBodyLegClip( ) const {
 	const bool moving  = physicsObj.GetLinearVelocity( ).ToVec2( ).LengthSqr( ) > 25.0f;
 	const bool running = ( usercmd.buttons & BUTTON_RUN ) != 0;
+	if ( gameLocal.time < spawnArgs.GetInt( "jkx_roll_until" ) ) {
+		return jk2RollClips[ JK2MoveDirectionIndex( spawnArgs, "jkx_roll_direction" ) ];
+	}
+	const int airDirection = JK2MoveDirectionIndex( spawnArgs, "jkx_air_direction" );
 	if ( !physicsObj.HasGroundContacts( ) ) {
-		return usercmd.forwardmove < 0 ? "BOTH_INAIRBACK1" : "BOTH_INAIR1";
+		return gameLocal.time < spawnArgs.GetInt( "jkx_takeoff_until" ) ? jk2JumpClips[ airDirection ]
+																		: jk2AirClips[ airDirection ];
+	}
+	if ( gameLocal.time < spawnArgs.GetInt( "jkx_landing_until" ) ) {
+		return jk2LandClips[ airDirection ];
 	}
 	if ( physicsObj.IsCrouching( ) ) {
 		if ( !moving ) {
@@ -10893,13 +10932,11 @@ const char *idPlayer::JKXBodyLegClip( ) const {
 	if ( usercmd.forwardmove < 0 ) {
 		return running ? "BOTH_RUNBACK1" : "BOTH_WALKBACK1";
 	}
-	if ( usercmd.forwardmove == 0 && usercmd.rightmove != 0 ) {
-		if ( usercmd.rightmove < 0 ) {
-			return running ? "BOTH_RUNSTRAFE_LEFT1" : "BOTH_STRAFE_LEFT1";
-		}
-		return running ? "BOTH_RUNSTRAFE_RIGHT1" : "BOTH_STRAFE_RIGHT1";
-	}
-	return running ? "BOTH_RUN1" : "BOTH_WALK1";
+	const bool activeSaber =
+		currentWeapon >= 0 && weaponEnabled && !hiddenWeapon &&
+		idStr::Cmp( spawnArgs.GetString( va( "def_weapon%d", currentWeapon ) ), "weapon_jkx_saber" ) == 0 &&
+		spawnArgs.GetBool( "jkx_saber_active", "1" );
+	return running ? ( activeSaber && animator.GetAnim( "BOTH_RUN2" ) != 0 ? "BOTH_RUN2" : "BOTH_RUN1" ) : "BOTH_WALK1";
 }
 
 // Raven g_trigger.cpp and g_utils.cpp start this torso clip on a valid use.
@@ -10988,7 +11025,12 @@ void idPlayer::UpdateAnimState( ) {
 		armed && !saber && sameWeaponShot && shotAge < animator.AnimLength( animator.GetAnim( fireClip ) );
 	const char *legs  = JKXBodyLegClip( );
 	const char *torso = legs;
-	if ( firing ) {
+	const bool	rolling		  = gameLocal.time < spawnArgs.GetInt( "jkx_roll_until" );
+	const bool	legTransition = rolling || gameLocal.time < spawnArgs.GetInt( "jkx_takeoff_until" ) ||
+								gameLocal.time < spawnArgs.GetInt( "jkx_landing_until" );
+	if ( rolling ) {
+		torso = legs;
+	} else if ( firing ) {
 		torso = fireClip;
 	} else if ( saber && spawnArgs.GetBool( "jkx_saber_active", "1" ) && physicsObj.HasGroundContacts( ) ) {
 		const int style = cvarSystem->GetCVarInteger( "jkx_saberStyle" );
@@ -11016,7 +11058,7 @@ void idPlayer::UpdateAnimState( ) {
 			}
 		}
 	}
-	const char		 *usePose	 = firing ? NULL : UpdateJKXUsePose( );
+	const char		 *usePose	   = firing || rolling ? NULL : UpdateJKXUsePose( );
 	const bool		  thermalReady = idStr::Cmp( torso, "BOTH_THERMAL_READY" ) == 0;
 	const int		  channels[] = { ANIMCHANNEL_LEGS, ANIMCHANNEL_TORSO };
 	const char *const clips[]	 = { legs, torso };
@@ -11029,14 +11071,13 @@ void idPlayer::UpdateAnimState( ) {
 		const int  animation = animator.GetAnim( clips[ index ] );
 		const bool newShot	 = torsoChannel && firing && shotTime != spawnArgs.GetInt( "jkx_body_pose_shot", "-1000" );
 		if ( animation != 0 && ( newShot || animator.CurrentAnim( channel )->AnimNum( ) != animation ) ) {
-			if ( torsoChannel && ( firing || thermalReady ) ) {
+			if ( torsoChannel && torso == legs ) {
+				animator.SyncAnimChannels( ANIMCHANNEL_TORSO, ANIMCHANNEL_LEGS, gameLocal.time, 100 );
+				animator.CurrentAnim( channel )->AllowFrameCommands( false );
+			} else if ( ( !torsoChannel && legTransition ) || ( torsoChannel && ( firing || thermalReady ) ) ) {
 				animator.PlayAnim( channel, animation, gameLocal.time, 0 );
 			} else {
 				animator.CycleAnim( channel, animation, gameLocal.time, 100 );
-				if ( torsoChannel && torso == legs ) {
-					// The torso can copy the leg clip. Only the legs own its cues.
-					animator.CurrentAnim( channel )->AllowFrameCommands( false );
-				}
 			}
 		} else if ( torsoChannel && thermalReady && animation != 0 ) {
 			const idAnimBlend *pose = animator.CurrentAnim( channel );
@@ -11054,6 +11095,27 @@ void idPlayer::UpdateAnimState( ) {
 
 void idPlayer::AdjustBodyAngles( void ) {
 	if ( IsJK2ForceWorld( ) && spawnArgs.GetBool( "jkx_player_body" ) ) {
+		const jointHandle_t root	 = animator.GetJointHandle( "jkx_origin" );
+		idVec3				velocity = physicsObj.GetLinearVelocity( );
+		velocity.z					 = 0.0f;
+		const bool orientToMovement =
+			health > 0 && physicsObj.HasGroundContacts( ) && velocity.LengthSqr( ) > Square( 5.0f ) &&
+			!IsInVehicle( ) && !gameLocal.inCinematic && gameLocal.GetCamera( ) == NULL && privateCameraView == NULL &&
+			gameLocal.time >= spawnArgs.GetInt( "jkx_roll_until" );
+		float goalYaw = 0.0f;
+		if ( orientToMovement ) {
+			const float movementYaw = velocity.ToYaw( ) + ( usercmd.forwardmove < 0 ? 180.0f : 0.0f );
+			goalYaw = idMath::ClampFloat( -90.0f, 90.0f, idMath::AngleNormalize180( movementYaw - viewAngles.yaw ) );
+		}
+		if ( root != INVALID_JOINT ) {
+			const float maxStep = 0.5f * gameLocal.msec;
+			legsYaw += idMath::ClampFloat( -maxStep, maxStep, goalYaw - legsYaw );
+			if ( health > 0 && !gameLocal.inCinematic && gameLocal.GetCamera( ) == NULL && privateCameraView == NULL ) {
+				animator.SetJointAxis( root, JOINTMOD_WORLD, idAngles( 0.0f, legsYaw, 0.0f ).ToMat3( ) );
+			} else {
+				animator.ClearJoint( root );
+			}
+		}
 		// The Raven Motion joint supplies the clip's reference orientation.
 		// Compensate the torso visually without turning the collision hull.
 		const char *const	spine[]		  = { "lower_lumbar", "upper_lumbar", "thoracic" };
@@ -11282,6 +11344,36 @@ void idPlayer::GetAASLocation( idAAS *aas, idVec3 &pos, int &areaNum ) const {
 idPlayer::Move
 ==============
 */
+static void JK2TryPlayerRoll( idPlayer &player, idPhysics_Player &physics, const idAnimator &animator,
+							  const usercmd_t &input, const idAngles &angles, idDict &args ) {
+	if ( input.forwardmove == 0 && input.rightmove == 0 ) {
+		return;
+	}
+	const int direction = JK2MoveDirection( input );
+	const int length	= animator.AnimLength( animator.GetAnim( jk2RollClips[ direction ] ) );
+	if ( length <= 0 ) {
+		return;
+	}
+	const idMat3 axis		  = idAngles( 0.0f, angles.yaw, 0.0f ).ToMat3( );
+	const idVec3 directions[] = { axis[ 0 ], -axis[ 0 ], axis[ 1 ], -axis[ 1 ] };
+	const idVec3 origin		  = physics.GetOrigin( );
+	const idVec3 end		  = origin + directions[ direction ] * 192.0f;
+	idBounds	 hull		  = physics.GetBounds( );
+	hull[ 0 ].z += 18.0f;
+	hull[ 1 ].z = hull[ 0 ].z - 18.0f + idPlayer::MovementHullHeight( true );
+	trace_t trace;
+	gameLocal.TraceBounds( &player, trace, origin, end, hull, CONTENTS_SOLID | CONTENTS_PLAYERCLIP, &player );
+	if ( trace.fraction < 1.0f ) {
+		return;
+	}
+	gameLocal.TraceBounds( &player, trace, end, end + physics.GetGravityNormal( ) * 256.0f, hull, CONTENTS_SOLID,
+						   &player );
+	if ( trace.fraction < 1.0f ) {
+		args.SetInt( "jkx_roll_direction", direction );
+		args.SetInt( "jkx_roll_until", gameLocal.time + length );
+	}
+}
+
 void idPlayer::Move( void ) {
 	float newEyeOffset;
 	idVec3 oldOrigin;
@@ -11349,7 +11441,35 @@ void idPlayer::Move( void ) {
 	}
 
 	physicsObj.SetDebugLevel( g_debugMove.GetBool() );
-	physicsObj.SetPlayerInput( usercmd, viewAngles );
+	usercmd_t  moveInput   = usercmd;
+	const bool rollAllowed = jk2 && pm_thirdPerson.GetBool( ) && !zoomed && !noclip && !spectating && health > 0 &&
+							 !IsInVehicle( ) && !gameLocal.inCinematic && gameLocal.GetCamera( ) == NULL &&
+							 privateCameraView == NULL && !pfl.objectiveFailed && influenceActive != INFLUENCE_LEVEL2 &&
+							 !spawnArgs.GetBool( "jkx_script_player_locked" ) && !torsoAnim.Disabled( );
+	if ( jk2 ) {
+		const bool crouch		 = usercmd.upmove < 0;
+		const bool crouchPressed = crouch && !spawnArgs.GetBool( "jkx_roll_crouch_held" );
+		spawnArgs.SetBool( "jkx_roll_crouch_held", crouch );
+		if ( !rollAllowed ) {
+			spawnArgs.Delete( "jkx_roll_until" );
+		} else if ( wasGrounded && crouchPressed && !physicsObj.IsCrouching( ) &&
+					( usercmd.buttons & BUTTON_RUN ) != 0 && oldVelocity.ToVec2( ).LengthSqr( ) > Square( 40.0f ) &&
+					gameLocal.time >= spawnArgs.GetInt( "jkx_roll_until" ) ) {
+			JK2TryPlayerRoll( *this, physicsObj, animator, usercmd, viewAngles, spawnArgs );
+		}
+		if ( gameLocal.time < spawnArgs.GetInt( "jkx_roll_until" ) ) {
+			// Raven sets ps.speed to 400 for a roll and caps crouched ground movement at half speed.
+			const float rollSpeed = 400.0f;
+			physicsObj.SetSpeed( rollSpeed, rollSpeed * 0.5f );
+			const int		  direction = JK2MoveDirectionIndex( spawnArgs, "jkx_roll_direction" );
+			const signed char forward[] = { 127, -127, 0, 0 };
+			const signed char right[]	= { 0, 0, -127, 127 };
+			moveInput.forwardmove		= forward[ direction ];
+			moveInput.rightmove			= right[ direction ];
+			moveInput.upmove			= -127;
+		}
+	}
+	physicsObj.SetPlayerInput( moveInput, viewAngles );
 
 	// FIXME: physics gets disabled somehow
 	BecomeActive( TH_PHYSICS );
@@ -11363,6 +11483,30 @@ void idPlayer::Move( void ) {
 		}
 	} else { 
 		RunPhysics();
+	}
+
+	if ( jk2 && gameLocal.isNewFrame && !noclip && !spectating && health > 0 ) {
+		const bool grounded = physicsObj.HasGroundContacts( );
+		if ( wasGrounded ) {
+			spawnArgs.SetInt( "jkx_last_ground", gameLocal.time );
+			if ( !grounded ) {
+				const int direction = JK2MoveDirection( usercmd );
+				spawnArgs.SetInt( "jkx_air_direction", direction );
+				spawnArgs.Delete( "jkx_landing_until" );
+				if ( physicsObj.HasJumped( ) ) {
+					const int clip = animator.GetAnim( jk2JumpClips[ direction ] );
+					spawnArgs.SetInt( "jkx_takeoff_until", gameLocal.time + animator.AnimLength( clip ) );
+				}
+			}
+		} else if ( grounded ) {
+			const int direction = JK2MoveDirectionIndex( spawnArgs, "jkx_air_direction" );
+			const int clip		= animator.GetAnim( jk2LandClips[ direction ] );
+			spawnArgs.Delete( "jkx_takeoff_until" );
+			spawnArgs.SetInt( "jkx_landing_until", gameLocal.time + animator.AnimLength( clip ) );
+			if ( rollAllowed && usercmd.upmove < 0 && gameLocal.time - spawnArgs.GetInt( "jkx_last_ground" ) > 500 ) {
+				JK2TryPlayerRoll( *this, physicsObj, animator, usercmd, viewAngles, spawnArgs );
+			}
+		}
 	}
 
 	// Only charge after native physics confirms a takeoff. Inputs that fail the native jump check stay free.
@@ -12294,9 +12438,10 @@ void idPlayer::ApplyTestInput( void ) {
 
 bool idPlayer::GetJKXHeldWeaponInput( bool &alternate ) {
 	alternate = ( usercmd.buttons & BUTTON_ZOOM ) != 0;
-	return IsJK2ForceWorld( ) && health > 0 && !gameLocal.inCinematic && !hiddenWeapon && !influenceActive &&
-		   !weaponGone && !GuiActive( ) && CanFire( ) && !spawnArgs.GetBool( "jkx_script_player_locked" ) &&
-		   GetPrivateCameraView( ) == NULL && GetBindMaster( ) == NULL && currentWeapon == idealWeapon;
+	return IsJK2ForceWorld( ) && gameLocal.time >= spawnArgs.GetInt( "jkx_roll_until" ) && health > 0 &&
+		   !gameLocal.inCinematic && !hiddenWeapon && !influenceActive && !weaponGone && !GuiActive( ) && CanFire( ) &&
+		   !spawnArgs.GetBool( "jkx_script_player_locked" ) && GetPrivateCameraView( ) == NULL &&
+		   GetBindMaster( ) == NULL && currentWeapon == idealWeapon;
 }
 
 bool idPlayer::CanZoom( void  )

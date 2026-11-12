@@ -9761,13 +9761,82 @@ static bool WriteRigidGlm( idFile &file, const glmView_t &mesh, const char *cons
 	return WriteLwoStaticMeshes( meshes, file, settings, report );
 }
 
+static bool ExportNpcAnimationLibrary( assetSet_t &assets, const glmView_t &mesh, const glaView_t &skeleton,
+									   const idList<unsigned char> &skeletonBytes, const char *skeletonMember,
+									   const char *stem, bool anatomicalHumanoid ) {
+	idStr config = skeletonMember;
+	config.StripFilename( );
+	config += "/animation.cfg";
+	assetReference_t		 reference;
+	idList<unsigned char>	 bytes;
+	idList<ravenNamedClip_t> clips;
+	idStr					 invalidClip;
+	if ( !assets.Find( config, reference ) || !assets.Read( reference, bytes, 1024 * 1024 ) ||
+		 !ReadRavenAnimationTable( bytes.Ptr( ), bytes.Num( ), skeleton.FrameCount( ), clips, invalidClip ) ) {
+		common->Warning( "q3Convert: NPC %s could not read animation table %s (clip %s)", stem, config.c_str( ),
+						 invalidClip.c_str( ) );
+		return false;
+	}
+
+	const int radius = Md5AnimationRadiusClass( mesh, skeleton );
+	if ( radius == 0 ) {
+		common->Warning( "q3Convert: invalid shared animation bounds for %s", stem );
+		return false;
+	}
+	char skeletonHash[ 65 ];
+	char tableHash[ 65 ];
+	HashSourceBytes( skeletonBytes, skeletonHash );
+	HashSourceBytes( bytes, tableHash );
+	const idStr library =
+		va( "models/q3convert/anims/v2_%.20s_%.20s_%d_%d", skeletonHash, tableHash, int( anatomicalHumanoid ), radius );
+	const idStr index	  = library + "/clips";
+	idStr		inventory = va( "version 1\nsource \"%s\"\n", config.c_str( ) );
+	int			exported  = 0;
+	int			unused	  = 0;
+	for ( int i = 0; i < clips.Num( ); ++i ) {
+		const ravenNamedClip_t &entry = clips[ i ];
+		const ravenClip_t	   &clip  = entry.clip;
+		if ( clip.count == 0 ) {
+			inventory += va( "unused \"%s\"\n", entry.name.c_str( ) );
+			++unused;
+			continue;
+		}
+		// Aliases with identical source ranges and timing share one file.
+		const idStr path =
+			library + va( "/%d_%d_%d_%d.md5anim", clip.first, clip.count, clip.frameRate, clip.loopFrames );
+		if ( fileSystem->ReadFile( path, NULL ) <= 0 ) {
+			idFile_Memory payload;
+			if ( !WriteMd5Anim( payload, mesh, skeleton, clip.first, clip.count, clip.frameRate, bspSettings_t( ), 0.0f,
+								anatomicalHumanoid, radius ) ||
+				 !PublishGeneratedFile( path, payload.GetDataPtr( ), payload.Length( ) ) ) {
+				common->Warning( "q3Convert: NPC %s failed clip %s in %s", stem, entry.name.c_str( ), config.c_str( ) );
+				return false;
+			}
+		}
+		inventory += va( "clip \"%s\" \"%s\" %d %d %d %d\n", entry.name.c_str( ), path.c_str( ), clip.first, clip.count,
+						 clip.loopFrames, clip.frameRate );
+		++exported;
+	}
+	if ( exported == 0 || !PublishGeneratedFile( index, inventory.c_str( ), inventory.Length( ) ) ) {
+		return false;
+	}
+	const idStr actor	= idStr( "models/q3convert/" ) + stem + ".q3anims";
+	const idStr binding = va( "\"%s\"\n", index.c_str( ) );
+	if ( !PublishGeneratedFile( actor, binding.c_str( ), binding.Length( ) ) ) {
+		return false;
+	}
+	common->Printf( "q3Convert: NPC %s animation coverage %d/%d (%d unused slots), %s\n", stem, exported,
+					clips.Num( ) - unused, unused, config.c_str( ) );
+	return true;
+}
+
 // A NULL stem requests read-only tag inspection using the same input checks.
 static void ExportSkeletal( const char *base, const char *meshMember, const char *skeletonMember, const char *stem,
 							const int *clip = NULL, const char *clipName = NULL, const char *skinMember = NULL,
 							float rootSpeed = 0.0f, bool actorFill = false, idList<idStr> *bundle = NULL,
 							skeletalAttachment_t *attachment = NULL, const char *hiddenSurface = NULL,
 							const char *entityModeShader = NULL, int attachmentCount = 1, bool rigidModel = false,
-							idVec3 *weaponMuzzle = NULL, bool anatomicalHumanoid = false ) {
+							idVec3 *weaponMuzzle = NULL, bool anatomicalHumanoid = false, bool libraryOnly = false ) {
 	if ( stem != NULL && !idGameDirPolicy::IsPortableSegment( stem ) ) {
 		common->Warning( "q3Convert: invalid skeletal output stem" );
 		return;
@@ -9850,6 +9919,17 @@ static void ExportSkeletal( const char *base, const char *meshMember, const char
 		}
 		return;
 	}
+	assetReference_t jk2Reference;
+	const bool		 actorLibrary = !useDefault && clip == NULL && clipName == NULL &&
+									idStr::Icmpn( meshMember, "models/players/", 15 ) == 0 &&
+									( libraryOnly || assets.Find( "maps/kejim_post.bsp", jk2Reference ) );
+	if ( libraryOnly ) {
+		if ( !actorLibrary || !ExportNpcAnimationLibrary( assets, mesh, skeleton, skeletonBytes, skeletonReference.name,
+														  stem, anatomicalHumanoid ) ) {
+			common->Warning( "q3Convert: NPC animation library is incomplete for %s", stem );
+		}
+		return;
+	}
 	int namedRange[ 3 ];
 	if ( clipName != NULL ) {
 		idStr config = skeletonReference.name;
@@ -9898,6 +9978,10 @@ static void ExportSkeletal( const char *base, const char *meshMember, const char
 			}
 			written = written && file->Sync( );
 		}
+	}
+	if ( written && actorLibrary ) {
+		written = ExportNpcAnimationLibrary( assets, mesh, skeleton, skeletonBytes, skeletonReference.name, stem,
+											 anatomicalHumanoid );
 	}
 	if ( !written || !fileSystem->PromoteFile( pending, output ) ) {
 		if ( bound ) {
@@ -15384,22 +15468,52 @@ static void ExportJK2KylePresentation( const char *base ) {
 		common->Warning( "q3Convert: Kyle's retail right-hand weapon tag is missing" );
 		return;
 	}
-	const char *const clips[]	 = { "BOTH_STAND1",			 "BOTH_RUN1",
-									 "BOTH_WALKBACK1",		 "BOTH_RUNBACK1",
-									 "BOTH_STRAFE_LEFT1",	 "BOTH_STRAFE_RIGHT1",
-									 "BOTH_RUNSTRAFE_LEFT1", "BOTH_RUNSTRAFE_RIGHT1",
-									 "BOTH_CROUCH1IDLE",	 "BOTH_CROUCH1WALK",
-									 "BOTH_CROUCH1WALKBACK", "BOTH_INAIR1",
-									 "BOTH_INAIRBACK1",		 "TORSO_WEAPONREADY2",
-									 "TORSO_WEAPONREADY3",	 "BOTH_ATTACK2",
-									 "BOTH_ATTACK3",		 "BOTH_DEATH1",
-									 "BOTH_GUNSIT1",		 "BOTH_BUTTON_HOLD",
-									 "BOTH_BUTTON_RELEASE",	 "TORSO_WEAPONIDLE2",
-									 "TORSO_WEAPONIDLE3",	 "BOTH_ATTACK4",
-									 "TORSO_WEAPONREADY4",	 "BOTH_THERMAL_READY",
-									 "BOTH_THERMAL_THROW",	 "TORSO_WEAPONREADY10",
-									 "BOTH_STAND2",			 "BOTH_SABERFAST_STANCE",
-									 "BOTH_SABERSLOW_STANCE" };
+	const char *const clips[]	 = { "BOTH_STAND1",
+									 "BOTH_RUN1",
+									 "BOTH_RUN2",
+									 "BOTH_WALKBACK1",
+									 "BOTH_RUNBACK1",
+									 "BOTH_STRAFE_LEFT1",
+									 "BOTH_STRAFE_RIGHT1",
+									 "BOTH_RUNSTRAFE_LEFT1",
+									 "BOTH_RUNSTRAFE_RIGHT1",
+									 "BOTH_CROUCH1IDLE",
+									 "BOTH_CROUCH1WALK",
+									 "BOTH_CROUCH1WALKBACK",
+									 "BOTH_INAIR1",
+									 "BOTH_INAIRBACK1",
+									 "TORSO_WEAPONREADY2",
+									 "TORSO_WEAPONREADY3",
+									 "BOTH_ATTACK2",
+									 "BOTH_ATTACK3",
+									 "BOTH_DEATH1",
+									 "BOTH_GUNSIT1",
+									 "BOTH_BUTTON_HOLD",
+									 "BOTH_BUTTON_RELEASE",
+									 "TORSO_WEAPONIDLE2",
+									 "TORSO_WEAPONIDLE3",
+									 "BOTH_ATTACK4",
+									 "TORSO_WEAPONREADY4",
+									 "BOTH_THERMAL_READY",
+									 "BOTH_THERMAL_THROW",
+									 "TORSO_WEAPONREADY10",
+									 "BOTH_STAND2",
+									 "BOTH_SABERFAST_STANCE",
+									 "BOTH_SABERSLOW_STANCE",
+									 "BOTH_JUMP1",
+									 "BOTH_JUMPBACK1",
+									 "BOTH_JUMPLEFT1",
+									 "BOTH_JUMPRIGHT1",
+									 "BOTH_INAIRLEFT1",
+									 "BOTH_INAIRRIGHT1",
+									 "BOTH_LAND1",
+									 "BOTH_LANDBACK1",
+									 "BOTH_LANDLEFT1",
+									 "BOTH_LANDRIGHT1",
+									 "BOTH_ROLL_F",
+									 "BOTH_ROLL_B",
+									 "BOTH_ROLL_L",
+									 "BOTH_ROLL_R" };
 	idStr definition = va( "model jkx_kyle_gameplay_model\n{\nmesh %s\n"
 						   "channel torso ( *lower_lumbar )\nchannel legs ( *jkx_origin -*lower_lumbar )\n"
 						   "anim idle models/q3convert/jkx_kyle_both_stand1.md5anim\n",
@@ -17438,6 +17552,16 @@ void Convert_f( const idCmdArgs &args ) {
 		ExportSkeletal( args.Argv( 2 ), args.Argv( 3 ), args.Argv( 4 ), NULL );
 		return;
 	}
+	if ( ( args.Argc( ) == 6 || args.Argc( ) == 7 ) && idStr::Icmp( args.Argv( 1 ), "jk2-npc-animations" ) == 0 ) {
+		const bool anatomical = args.Argc( ) == 7;
+		if ( anatomical && idStr::Icmp( args.Argv( 6 ), "anatomical" ) != 0 ) {
+			common->Warning( "q3Convert: expected anatomical NPC animation option" );
+			return;
+		}
+		ExportSkeletal( args.Argv( 2 ), args.Argv( 3 ), args.Argv( 4 ), args.Argv( 5 ), NULL, NULL, NULL, 0.0f, false,
+						NULL, NULL, NULL, NULL, 1, false, NULL, anatomical, true );
+		return;
+	}
 	if ( ( args.Argc( ) == 7 || args.Argc( ) == 8 ) && idStr::Icmp( args.Argv( 1 ), "skeletal-skin" ) == 0 ) {
 		const bool actorFill = args.Argc( ) == 8;
 		if ( actorFill && idStr::Icmp( args.Argv( 7 ), "actor-fill" ) != 0 ) {
@@ -17701,6 +17825,8 @@ void Convert_f( const idCmdArgs &args ) {
 		common->Printf( "q3Convert jk2-jan-crouch <retail base directory>\n" );
 		common->Printf( "q3Convert jk2-jan-lift <retail base directory>\n" );
 		common->Printf( "q3Convert jk2-jan-gameplay <retail base directory>\n" );
+		common->Printf(
+			"q3Convert jk2-npc-animations <retail base directory> <GLM> <GLA> <native mesh stem> [anatomical]\n" );
 		common->Printf( "q3Convert jk2-jan-armed <retail base directory>\n" );
 		common->Printf( "q3Convert jk2-jan-booth <retail base directory>\n" );
 		common->Printf( "q3Convert skeletal-clip <retail base directory> <GLM member> <GLA member> <output stem> <clip "
