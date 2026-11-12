@@ -8,6 +8,9 @@
 
 namespace q3converter {
 namespace {
+constexpr double LIGHT_RAY_RECEIVER_MARGIN = 1.0;
+constexpr double LIGHT_RAY_DEPTH_PADDING   = 8.0 + LIGHT_RAY_RECEIVER_MARGIN;
+
 static bool Scalar( const entityView_t &source, int entity, const char *key, float &value ) {
 	bool found;
 	return source.Scalar( entity, key, value, found );
@@ -395,7 +398,7 @@ bool TrimProjectorDepth( const bspView_t &bsp, const bspModel_t &world, const li
 		out = result;
 		return true;
 	}
-	double		 cap	 = fmin( spot.farDepth, furthest + 8 );
+	double		 cap	 = fmin( spot.farDepth, furthest + LIGHT_RAY_DEPTH_PADDING );
 	double		 nearCap = spot.nearDepth;
 	const float *normal	 = spot.direction;
 	float		 receiverNormal[ 3 ];
@@ -414,7 +417,8 @@ bool TrimProjectorDepth( const bspView_t &bsp, const bspModel_t &world, const li
 			( fabs( ProjectorDot( receiverNormal, spot.right ) ) + fabs( ProjectorDot( receiverNormal, spot.up ) ) ) /
 			spot.targetDepth;
 		const double planeNear = ( axial + lateral ) * spot.nearDepth;
-		const double planeFar  = scale * ( plane.distance - ProjectorDot( plane.normal, spot.origin ) ) + 8;
+		const double planeFar =
+			scale * ( plane.distance - ProjectorDot( plane.normal, spot.origin ) ) + LIGHT_RAY_DEPTH_PADDING;
 		if ( axial - lateral > 0.01 && planeFar > planeNear + 0.01 && planeFar <= ( axial - lateral ) * spot.farDepth &&
 			 planeFar / axial <= cap ) {
 			normal		  = receiverNormal;
@@ -490,7 +494,7 @@ static bool TraceProjectorSideRay( const procAreaView_t &areas, const bspSetting
 								   const bspView_t *sourceBsp, const bspModel_t *sourceWorld,
 								   const worldTriangleTrace_t *triangles, int ignoredSurface, procAreaExit_t &exit ) {
 	procAreaDiagnostic_t diagnostic;
-	if ( !areas.FirstExit( anchor, target, owner, limits, remainingWork, exit, diagnostic ) ) {
+	if ( !areas.FirstExit( anchor, target, owner, limits, remainingWork, exit, diagnostic, true ) ) {
 		// Preserve the existing conservative handling of ambiguous native rays.
 		return diagnostic.error == PROC_AREA_BAD_QUERY;
 	}
@@ -620,6 +624,19 @@ static bool SampleProjectorSideWalls( const procAreaView_t &areas, const bspSett
 	return true;
 }
 
+static lightProjector_t EncodeProjectorSides( const lightProjector_t &projector, const double bounds[ 4 ] ) {
+	lightProjector_t candidate	 = projector;
+	const double	 centerRight = ( bounds[ 0 ] + bounds[ 1 ] ) * 0.5;
+	const double	 centerUp	 = ( bounds[ 2 ] + bounds[ 3 ] ) * 0.5;
+	for ( int axis = 0; axis < 3; ++axis ) {
+		candidate.target[ axis ] =
+			float( projector.target[ axis ] + centerRight * projector.right[ axis ] + centerUp * projector.up[ axis ] );
+		candidate.right[ axis ] = float( projector.right[ axis ] * ( bounds[ 1 ] - bounds[ 0 ] ) * 0.5 );
+		candidate.up[ axis ]	= float( projector.up[ axis ] * ( bounds[ 3 ] - bounds[ 2 ] ) * 0.5 );
+	}
+	return candidate;
+}
+
 bool FitProjectorAreaSides( const procAreaView_t &areas, const bspSettings_t &limits, uint64_t &remainingWork,
 							lightProjector_t &spot, bool &trimmed, const bspView_t *sourceBsp,
 							const bspModel_t *sourceWorld, const worldTriangleTrace_t *triangles, int ignoredSurface ) {
@@ -667,7 +684,13 @@ bool FitProjectorAreaSides( const procAreaView_t &areas, const bspSettings_t &li
 	}
 	procAreaContainment_t volume;
 	procAreaDiagnostic_t  diagnostic;
-	if ( !areas.ContainsFrustum( corners, owner, limits, remainingWork, volume, diagnostic ) ) {
+	// Portal planes divide open space for visibility. The physical fit can span
+	// those leaves and is bounded by the first solid leaf or source surface.
+	bool openAreas[ procAreaView_t::MAX_AREAS ];
+	for ( int area = 0; area < areas.AreaCount( ); ++area ) {
+		openAreas[ area ] = true;
+	}
+	if ( !areas.ContainsFrustum( corners, owner, limits, remainingWork, volume, diagnostic, false, openAreas ) ) {
 		return diagnostic.error == PROC_AREA_BAD_QUERY;
 	}
 	const bool originalContained = volume.contained;
@@ -676,13 +699,13 @@ bool FitProjectorAreaSides( const procAreaView_t &areas, const bspSettings_t &li
 	}
 
 	// Start with a narrow central volume. Only shorten the caps if it
-	// crosses a native boundary even with this small aperture.
+	// intersects solid even with this small aperture.
 	lightProjector_t fitted		 = spot;
 	double bounds[ 4 ] = { -0.05, 0.05, -0.05, 0.05 };
 	if ( !ProjectorCorners( spot, bounds, corners ) ) {
 		return true;
 	}
-	if ( !areas.ContainsFrustum( corners, owner, limits, remainingWork, volume, diagnostic ) ) {
+	if ( !areas.ContainsFrustum( corners, owner, limits, remainingWork, volume, diagnostic, false, openAreas ) ) {
 		return diagnostic.error == PROC_AREA_BAD_QUERY;
 	}
 	if ( !volume.contained ) {
@@ -698,7 +721,7 @@ bool FitProjectorAreaSides( const procAreaView_t &areas, const bspSettings_t &li
 		}
 		for ( int cap = 0; cap < 2; ++cap ) {
 			procAreaExit_t exit;
-			if ( !areas.FirstExit( anchor, endpoints[ cap ], owner, limits, remainingWork, exit, diagnostic ) ) {
+			if ( !areas.FirstExit( anchor, endpoints[ cap ], owner, limits, remainingWork, exit, diagnostic, true ) ) {
 				return diagnostic.error == PROC_AREA_BAD_QUERY;
 			}
 			if ( exit.hit ) {
@@ -725,7 +748,7 @@ bool FitProjectorAreaSides( const procAreaView_t &areas, const bspSettings_t &li
 		if ( !ProjectorCorners( fitted, bounds, corners ) ) {
 			return true;
 		}
-		if ( !areas.ContainsFrustum( corners, owner, limits, remainingWork, volume, diagnostic ) ) {
+		if ( !areas.ContainsFrustum( corners, owner, limits, remainingWork, volume, diagnostic, false, openAreas ) ) {
 			return diagnostic.error == PROC_AREA_BAD_QUERY;
 		}
 		if ( !volume.contained ) {
@@ -764,7 +787,8 @@ bool FitProjectorAreaSides( const procAreaView_t &areas, const bspSettings_t &li
 			}
 			if ( !ProjectorInsideSideWalls( corners, walls, wallCount ) ) {
 				volume.contained = false;
-			} else if ( !areas.ContainsFrustum( corners, owner, limits, remainingWork, volume, diagnostic ) ) {
+			} else if ( !areas.ContainsFrustum( corners, owner, limits, remainingWork, volume, diagnostic, false,
+												openAreas ) ) {
 				if ( diagnostic.error != PROC_AREA_BAD_QUERY ) {
 					return false;
 				}
@@ -780,27 +804,101 @@ bool FitProjectorAreaSides( const procAreaView_t &areas, const bspSettings_t &li
 		}
 	}
 
-	lightProjector_t candidate	 = fitted;
-	const double	 centerRight = ( bounds[ 0 ] + bounds[ 1 ] ) * 0.5;
-	const double	 centerUp	 = ( bounds[ 2 ] + bounds[ 3 ] ) * 0.5;
-	for ( int axis = 0; axis < 3; ++axis ) {
-		candidate.target[ axis ] =
-			float( spot.target[ axis ] + centerRight * spot.right[ axis ] + centerUp * spot.up[ axis ] );
-		candidate.right[ axis ] = float( spot.right[ axis ] * ( bounds[ 1 ] - bounds[ 0 ] ) * 0.5 );
-		candidate.up[ axis ]	= float( spot.up[ axis ] * ( bounds[ 3 ] - bounds[ 2 ] ) * 0.5 );
-	}
+	lightProjector_t candidate								   = EncodeProjectorSides( fitted, bounds );
+	bool			 reachedAreas[ procAreaView_t::MAX_AREAS ] = { };
 	// Check the actual float values written to the map after encoding the
 	// asymmetric cone as a shifted target and scaled right/up vectors.
 	if ( !ProjectorCorners( candidate, full, corners ) || !ProjectorInsideSideWalls( corners, walls, wallCount ) ) {
 		return true;
 	}
-	if ( !areas.ContainsFrustum( corners, owner, limits, remainingWork, volume, diagnostic ) ) {
+	if ( !areas.ContainsFrustum( corners, owner, limits, remainingWork, volume, diagnostic, false, openAreas,
+								 reachedAreas ) ) {
 		return diagnostic.error == PROC_AREA_BAD_QUERY;
 	}
-	if ( volume.contained ) {
-		spot	= candidate;
-		trimmed = true;
+	if ( !volume.contained ) {
+		return true;
 	}
+
+	// The strict fit supplies the boundary. Extend each fitted face a little into
+	// solid to keep receivers off the black falloff border. Padding alone must
+	// never add a render area beyond those reached by the unpadded volume.
+	const lightProjector_t strict = fitted;
+	double				   fullCorners[ 8 ][ 3 ];
+	if ( !ProjectorCorners( strict, full, fullCorners ) ) {
+		return true;
+	}
+	for ( int face = 0; face < 6; ++face ) {
+		lightProjector_t padded = fitted;
+		double			 paddedBounds[ 4 ];
+		memcpy( paddedBounds, bounds, sizeof( paddedBounds ) );
+		if ( face < 2 ) {
+			const float *originalCap = face == 0 ? spot.start : spot.end;
+			float		*cap		 = face == 0 ? padded.start : padded.end;
+			double		 delta[ 3 ];
+			double		 lengthSquared = 0;
+			for ( int axis = 0; axis < 3; ++axis ) {
+				delta[ axis ] = double( originalCap[ axis ] ) - cap[ axis ];
+				lengthSquared += delta[ axis ] * delta[ axis ];
+			}
+			if ( lengthSquared <= 1e-12 ) {
+				continue;
+			}
+			const double distance = fmin( LIGHT_RAY_RECEIVER_MARGIN + 0.02, sqrt( lengthSquared ) );
+			const double fraction = distance / sqrt( lengthSquared );
+			for ( int axis = 0; axis < 3; ++axis ) {
+				cap[ axis ] = float( cap[ axis ] + fraction * delta[ axis ] );
+			}
+		} else {
+			const int side = face - 2;
+			if ( bounds[ side ] == full[ side ] ) {
+				continue;
+			}
+			const int opposite	   = 1 << ( side / 2 );
+			double	  widthSquared = 0;
+			for ( int axis = 0; axis < 3; ++axis ) {
+				const double width = fullCorners[ 4 + opposite ][ axis ] - fullCorners[ 4 ][ axis ];
+				widthSquared += width * width;
+			}
+			if ( widthSquared <= 1e-12 ) {
+				continue;
+			}
+			const double margin	 = 2 * ( LIGHT_RAY_RECEIVER_MARGIN + 0.02 ) / sqrt( widthSquared );
+			paddedBounds[ side ] = side & 1 ? fmin( 1, bounds[ side ] + margin ) : fmax( -1, bounds[ side ] - margin );
+		}
+		const lightProjector_t trial = EncodeProjectorSides( padded, paddedBounds );
+		if ( !ProjectorCorners( trial, full, corners ) ) {
+			continue;
+		}
+		if ( !areas.ContainsFrustum( corners, owner, limits, remainingWork, volume, diagnostic, true, reachedAreas ) ) {
+			if ( diagnostic.error != PROC_AREA_BAD_QUERY ) {
+				return false;
+			}
+			continue;
+		}
+		if ( volume.contained ) {
+			fitted = padded;
+			memcpy( bounds, paddedBounds, sizeof( bounds ) );
+			candidate = trial;
+		}
+	}
+	if ( memcmp( fitted.start, spot.start, sizeof( spot.start ) ) == 0 &&
+		 memcmp( fitted.end, spot.end, sizeof( spot.end ) ) == 0 && memcmp( bounds, full, sizeof( bounds ) ) == 0 ) {
+		return true;
+	}
+	// Recalculate axial depths from the accepted near and far cap centers.
+	if ( !ProjectorCorners( candidate, center, corners ) ) {
+		return false;
+	}
+	candidate.nearDepth = 0;
+	candidate.farDepth	= 0;
+	for ( int axis = 0; axis < 3; ++axis ) {
+		candidate.nearDepth +=
+			float( ( corners[ 0 ][ axis ] - candidate.origin[ axis ] ) * candidate.direction[ axis ] );
+		candidate.farDepth +=
+			float( ( corners[ 4 ][ axis ] - candidate.origin[ axis ] ) * candidate.direction[ axis ] );
+	}
+	spot	= candidate;
+	trimmed = true;
 	return true;
 }
 
@@ -893,10 +991,12 @@ bool TrimPointLight( const bspView_t &bsp, const bspModel_t &world, const retain
 		}
 	}
 	for ( int axis = 0; axis < 3; ++axis ) {
-		const double lo =
-			( result.escapedFaces & ( 1 << ( axis * 2 ) ) ) != 0 ? -original : fmax( -original, minimum[ axis ] - 8 );
-		const double hi =
-			( result.escapedFaces & ( 2 << ( axis * 2 ) ) ) != 0 ? original : fmin( original, maximum[ axis ] + 8 );
+		const double lo		  = ( result.escapedFaces & ( 1 << ( axis * 2 ) ) ) != 0
+									? -original
+									: fmax( -original, minimum[ axis ] - LIGHT_RAY_DEPTH_PADDING );
+		const double hi		  = ( result.escapedFaces & ( 2 << ( axis * 2 ) ) ) != 0
+									? original
+									: fmin( original, maximum[ axis ] + LIGHT_RAY_DEPTH_PADDING );
 		result.radius[ axis ] = float( ( hi - lo ) * 0.5 );
 		result.origin[ axis ] = float( start[ axis ] + ( hi + lo ) * 0.5 );
 		result.center[ axis ] = light.origin[ axis ] - result.origin[ axis ];

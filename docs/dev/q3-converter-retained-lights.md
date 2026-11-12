@@ -340,6 +340,42 @@ all 45 chunks were assigned and all 15 areas preloaded. This verifies the
 packed-grid path for the candidate. The coarse coverage and the all-live
 direct-light layout leave final brightness and performance unqualified.
 
+The ray-fitted point bounds and projector depth caps add one unit to their
+previous receiver clearance, capped by the original bounds. Native area
+fitting checks the strict volume first, then tests a one-unit receiver
+margin on each trimmed face. The expanded volume can meet solid receivers
+while the native BSP rejects expansion into a different render area.
+In the Kejim ceiling-light corridor this moves all nine far caps from
+Z -639.98 to Z -641 against the floor at Z -640. The native fixtures cover
+the solid cap, portal rejection, source triangle hits and escaped point
+and projector rays.
+
+An isolated Kejim Post refresh retained 301 authored lights and 405
+surface emitters. The native shadow compile and packed grid bake
+completed across 14 areas and 2,336 valid probes. The same 1080p floor
+crop gained 2.23 RGB levels out of 255 with surface lights enabled on
+the candidate. Enabling the fresh grid then added 3.24 levels, compared
+with 0.26 on the baseline. The fixed area 10 floor-adjacent probe
+sample rose from roughly 0.018 to 0.206 mean RGB irradiance. The test
+refresh also enabled triangle and placed-model occlusion for retained
+lights, so the within-candidate surface toggle is the local direct-light
+check. Map-wide brightness and performance remain unmeasured.
+
+The cross-area follow-up treats portal splits as divisions within open
+space. Native solid leaves and source occluders still constrain the
+projector. The strict fit records the render areas it reaches. The
+one-unit receiver margin can enter solid, with the strict fit's area
+set preventing that margin from reaching through a thin wall into a
+new area. Fixtures cover an unobstructed portal, a receiver wall beyond
+the portal, and a thin solid separator.
+
+On Kejim Post, the refresh produced identical point and projector
+definitions after normalizing the output name. All 405 surface
+projector bounds match the one-unit baseline, including the nine
+corridor fixtures. The shadowOpt 1 PROC is byte-identical. The
+cross-area behavior is demonstrated by the fixtures, and it yields
+no lighting-layout change for this Kejim export.
+
 
 ### Retail Kejim static model ownership
 
