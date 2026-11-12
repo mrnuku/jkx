@@ -2522,9 +2522,13 @@ and a packed source-grid writer remain open.
   brush movers and reference tags for position-only ICARUS MOVE commands.
   A Release fixture verified intermediate movement, arrival and missing-tag
   rejection. Retail Base startup now translates all 83 instructions.
-  The converter maps objective show, hide and success to the localized
-  native objective list. The Release fixture verified duplicate suppression
-  and removal of hidden completed entries from saved objective metadata.
+  The converter restores the original Kejim objective text and clearance
+  pictures, and maps objective show, hide, success and clearing to the
+  native panel. Save and transition data retain objective IDs, visibility
+  and completion even while an entry is hidden. Tab and M open the panel.
+  JK2 scene conversion pairs scripted audio with the retail caption package.
+  Kejim Post's refresh includes the intercepted Fyyar transmission and uses
+  the existing Subtitles setting.
   The isolated Release Base map ran startup from its authored spawn.
   Both bridges reached their authored destinations, coolant_power reached
   frame limit 7 and the resulting save contained the three localized

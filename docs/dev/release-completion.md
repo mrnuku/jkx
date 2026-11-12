@@ -12,6 +12,15 @@ Converted Kejim NPCs can use their complete retail animation libraries.
 Armed humanoids retain separate ready and relaxed rifle poses, and Kyle
 can use the saber run and directional third-person crouch rolls.
 Jan uses her E-11 alternate-fire burst at the Kejim Post entrance door.
+Kejim's mission panel opens with Tab or M, shows the original clearance
+pictures and localized objectives, and remembers objective progress in saves.
+JKX includes interface text for all 15 openQ4 languages and ships its own
+`jkx.pk4` for project-owned content.
+Kejim Post's computers, equipment racks and generators play their original
+local ambience.
+Kejim Post shows the original in-game dialogue captions, including the
+intercepted transmission in the Raven's Claw, in all 15 openQ4 languages.
+The Subtitles setting controls them and starts enabled in new JKX profiles.
 See [Outcast single-player parity evidence](jkx-sp-parity.md) for the
 qualified scope and outstanding gameplay comparisons.
 

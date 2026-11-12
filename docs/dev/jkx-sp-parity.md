@@ -83,3 +83,78 @@ fire restriction, and releasing it cancels pending shots.
 An isolated hard-difficulty Post diagnostic placed Jan at the authored marker
 and logged four shots 208, 192 and 208 ms apart during the trigger window.
 Jan's approach and the full encounter were outside that diagnostic.
+
+The JK2 converter resolves local `target_speaker` sound sets from retail
+`sound/sound.txt` at their BSP positions. Kejim Post's console set has one
+loop and seven intermittent samples within a 300-unit radius. Native speakers
+use the authored interval range and the midpoint of the authored one-shot
+volume range. The worldspawn and trigger-controlled ambient beds are still
+unverified.
+The Kejim Post refresh staged 16 retail sources. An isolated check in the
+console room confirmed an active OpenAL voice for the nearby loop and
+distance culling for the other three console loops. The native speaker
+timer also logged intermittent console sample starts.
+
+## Kejim mission objectives
+
+The native objective state uses retail IDs and tracks visibility separately
+from completion. The campaign export reads the original STRIP packages and
+three clearance pictures into native language tables and GUI materials.
+All nine selected entries matched the installed English, French, German and
+Spanish text. The authored JKX tables cover all 15 openQ4 languages for
+interface strings and supply objective translations for the other 11 locales.
+Imperial Remnant and Wookiee retain their spellings in the authored translations.
+Tab and M share the SDK objectives action.
+
+Isolated Kejim Post checks called the three converted clearance scripts,
+displayed their pictures, cleared the list, and restored a save containing
+pending, visible completed and hidden completed objectives. A second Post
+run used the native end-level target to reenter Post and verified that the
+same objective states carried across the transition. This leaves the full
+Post-to-Base campaign route open.
+The Classic panel's title fields accommodate the longer Spanish clearance
+instructions. A Hungarian run loaded its authored translations from `jkx.pk4`.
+The Chinese table also loaded in Kejim Post. The Classic panel showed
+question marks for its Chinese text, so CJK font rendering remains open.
+
+## Kejim in-game dialogue captions
+
+Retail JK2 enables cinematic captions by default and looks up the scripted
+sound basename in the current level's STRIP package. The converter binds
+the same references to the native sound cues. Kejim Post exported 59 caption
+cues from `strip/kejim_post.sp`, including `01IO1001` for the intercepted
+transmission in `scripts/cinematics/cinematic1.ibi`. The local refresh
+reused the scene's conversion options and assets and left its compiled map,
+audio and lighting intact.
+
+The export preserves the installed English, French, German and Spanish
+wording. The other eleven openQ4 locales each have 59 translated entries in
+`<language>_jkx_captions.lang`, packaged in `jkx.pk4`. The new translations
+keep English names, including Reborn and Imperial Remnant, with localized
+forms for the Force and the Valley of the Jedi. Published examples include
+Hungarian Erő, Brazilian Portuguese Força and Japanese フォース. The retail
+Traditional Chinese caption uses 絕地之谷 for the valley. [LEGO Star Wars
+Hungary](https://www.lego.com/hu-hu/page/star-wars-day-deals),
+[Disney Brazil](https://www.disney.com.br/novidades/star-wars-o-que-e-a-forca),
+[Star Wars Japan](https://starwars.disney.co.jp/mt4).
+
+JKX starts with Subtitles
+enabled in new profiles and uses the same saved setting and playback-driven
+overlay as openQ4.
+
+A background 1920×1080 Release run skipped the RoQs and showed Jan's opening
+line and the Fyyar caption in the authored Raven's Claw scene. During the
+same transmission, switching Subtitles off removed the text and the cue
+continued playing. The playback selection and caption pagination tests passed.
+The native loader read all 15 locale tables. The Hungarian opening caption
+rendered at 1920×1080 with its accents visible.
+
+Ordinary scripted JK2 voice uses Raven's 768-unit full-volume distance
+and 2,018-unit cutoff, with direct distance through camera and portal
+changes. Explicit attenuated and global voice declarations keep their own
+range. A Kejim Post diagnostic played the original opening cue and moved
+the listener from 68 to 595 units away in the same render area. The revised
+cue kept the same OpenAL source, gain and advancing caption. An explicit
+400-unit control using the same sample was silent at the far position.
+The opening-scene trace found steady gain during the sampled portion of
+Fyyar's transmission.
