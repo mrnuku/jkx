@@ -10139,10 +10139,18 @@ idPlayer::ExitVehicle
 ==============
 */
 bool idPlayer::ExitVehicle ( bool force ) {
+	const rvVehicle *mounted	 = vehicleController.GetVehicle( );
+	const bool		 jk2Emplaced = mounted != NULL && mounted->IsType( rvJKXEmplaced::Type );
 	if ( !idActor::ExitVehicle ( force ) ) {
 		return false;
 	}
 	vrVehicleYawValid = false;
+	if ( jk2Emplaced && health > 0 ) {
+		animator.Clear( ANIMCHANNEL_ALL, gameLocal.time, 0 );
+		UpdateAnimState( );
+		animator.ForceUpdate( );
+		UpdateVisuals( );
+	}
 
 	SetViewAngles( viewAxis[0].ToAngles() );
 	// openQ4 VR: stepping out keeps the world where the seat had it, rather

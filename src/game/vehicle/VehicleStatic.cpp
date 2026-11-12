@@ -181,6 +181,13 @@ bool rvWeaponJKXEmplaced::Fire( ) {
 	idProjectile *projectile = static_cast<idProjectile *>( entity );
 	projectile->Create( driver, muzzle, forward, gun, driver );
 	projectile->Launch( muzzle, forward, vec3_origin );
+	idAnimator *gunAnimator	  = gun->GetAnimator( );
+	const int	fireAnimation = gunAnimator->GetAnim( "fire" );
+	if ( fireAnimation != 0 ) {
+		gunAnimator->PlayAnim( ANIMCHANNEL_ALL, fireAnimation, gameLocal.time, 0 );
+		gunAnimator->ForceUpdate( );
+		gun->UpdateVisuals( );
+	}
 	const idSoundShader *shot = declManager->FindSound( "jkx_emplaced_fire", false );
 	if ( shot != NULL ) {
 		gun->StartSoundShader( shot, SND_CHANNEL_WEAPON, 0, false, NULL );

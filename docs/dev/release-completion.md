@@ -21,6 +21,9 @@ local ambience.
 Kejim Post shows the original in-game dialogue captions, including the
 intercepted transmission in the Raven's Claw, in all 15 openQ4 languages.
 The Subtitles setting controls them and starts enabled in new JKX profiles.
+Kejim's mounted blaster plays its original firing motion, and Kyle stands
+again after dismounting. Locked door indicators show red until unlocked.
+Rifle guards can stay alert when intact, unbreakable glass blocks their shot.
 See [Outcast single-player parity evidence](jkx-sp-parity.md) for the
 qualified scope and outstanding gameplay comparisons.
 

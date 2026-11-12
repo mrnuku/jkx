@@ -4665,6 +4665,11 @@ void idDoor::Spawn( void ) {
 	}
 
 	int locked = spawnArgs.GetInt( "locked" );
+	if ( locked != 0 && spawnArgs.GetBool( "jkx_unpadded_travel" ) ) {
+		spawnArgs.SetBool( "jkx_lock_indicator", true );
+		SetShaderParm( 8, 1.0f );
+		SetShaderParm( 9, 0.0f );
+	}
 	if ( locked ) {
 		// make sure all members of the team get locked
 		PostEventMS( &EV_Door_Lock, 0, locked );
@@ -4946,6 +4951,10 @@ void idDoor::Lock( int f ) {
 				}
 			}
 			door->spawnArgs.SetInt( "locked", f );
+			if ( door->spawnArgs.GetBool( "jkx_lock_indicator" ) ) {
+				door->SetShaderParm( 8, 1.0f );
+				door->SetShaderParm( 9, f != 0 ? 0.0f : 1.0f );
+			}
 // RAVEN BEGIN
 // jdischler
 			// locking/unlocking doors should update the shaderparm7 of any buddies

@@ -3520,6 +3520,12 @@ idProjectile* idAI::AttackRanged (
 		muzzleOrigin -= muzzleAxis[0]*attack_pullback;
 	}
 
+	if ( !authoredFire && target != NULL && target->IsType( idActor::Type ) &&
+		 spawnArgs.GetBool( "jkx_crouch_weapon_spine" ) && idStr::Icmp( attackName, "e11" ) == 0 &&
+		 !HasJKXRifleShot( *static_cast<idActor *>( target ), muzzleOrigin ) ) {
+		return NULL;
+	}
+
 	// set aiming direction
 	bool	   calcAim		= !authoredFire;
 	if ( authoredFire ) {
@@ -3957,6 +3963,26 @@ void idAI::PushWithAF( void ) {
 idAI::GetMuzzle
 ================
 */
+bool idAI::HasJKXRifleShot( idActor &target, const idVec3 &muzzle ) {
+	trace_t trace;
+	gameLocal.TracePoint( this, trace, muzzle, target.GetEyePosition( ), MASK_SHOT_BOUNDINGBOX, this );
+	if ( trace.fraction >= 1.0f ) {
+		return true;
+	}
+	const idEntity *hit = gameLocal.GetTraceEntity( trace );
+	if ( hit == &target ) {
+		return true;
+	}
+	if ( hit == NULL || !hit->CanTakeDamage( ) ) {
+		return false;
+	}
+	if ( hit->IsType( idActor::Type ) ) {
+		return static_cast<const idActor *>( hit )->team != team;
+	}
+	return hit->health > 0 && ( hit->health < 40 ||
+								( trace.c.material != NULL && trace.c.material->GetSurfaceType( ) == SURFTYPE_GLASS ) );
+}
+
 bool idAI::GetJKXAttachedMuzzle( const char *attackName, idVec3 &muzzle, idMat3 &axis ) {
 	if ( gameLocal.world == NULL || gameLocal.isMultiplayer ||
 		 idStr::Icmp( gameLocal.world->spawnArgs.GetString( "jkx_title" ), "jk2" ) != 0 ) {
