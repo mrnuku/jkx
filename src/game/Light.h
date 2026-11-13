@@ -34,6 +34,7 @@ public:
 	virtual void	UpdatePresentationPose( void );
 	virtual void	RestoreAuthoritativePresentationPose( void );
 
+	bool ReloadMapLight( const idDict &args );
 	void			SaveState( idDict *args );
 	virtual void	SetColor( float red, float green, float blue );
 	virtual void	SetColor( const idVec4 &color );
