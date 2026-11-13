@@ -13,7 +13,7 @@ import sys
 
 ROOT = Path(__file__).resolve().parents[2]
 SCRATCH = ROOT / ".tmp/jkx"
-DEFAULT_CAMPAIGN = SCRATCH / "test-profiles/kejim-retail-droids"
+DEFAULT_CAMPAIGN = SCRATCH / "test-profiles/kejim-campaign-gaps-grid"
 DEFAULT_Q4 = Path("D:/games/steam/steamapps/common/Quake 4") if os.name == "nt" else None
 CAMPAIGN_MAPS = {
     "base": "q3convert/jkx_campaign_kejim_base",
@@ -333,7 +333,7 @@ def main() -> None:
     parser = argparse.ArgumentParser(
         description=__doc__,
         epilog="For rebuilt Kejim, create a no-copy content overlay once with "
-        "--create-content-overlay --content-overlay .tmp/jkx/content-overlays/kejim-retail-droids. "
+        "--create-content-overlay --content-overlay .tmp/jkx/content-overlays/kejim-campaign-gaps-grid. "
         "Use --validate-only to inspect paths and arguments before starting the game. "
         "To refresh existing Windows shortcuts explicitly, pass --generate-wrappers .install --overwrite-wrappers.",
     )
