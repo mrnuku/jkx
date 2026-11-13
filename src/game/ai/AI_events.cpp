@@ -1558,7 +1558,30 @@ static bool IsMovingJKXLift( const idDoor *lift ) {
 	return state != MOVER_POS1 && state != MOVER_POS2;
 }
 
-bool idAI::JKXLiftStepDestination( const idEntity &goal, idVec3 &destination, bool continuing ) const {
+// A scripted NPC must reach the authored touch trigger before this door opens.
+static bool JKXDoorHasApproachTrigger( const idAI &actor, const idDoor &door, const idBounds &approachBounds ) {
+	const char *target = door.spawnArgs.GetString( "jkx_source_targetname" );
+	if ( !*target ) {
+		return false;
+	}
+	idEntity *triggers[ 32 ];
+	const int count = gameLocal.EntitiesTouchingBounds( &actor, approachBounds, CONTENTS_TRIGGER, triggers, 32 );
+	for ( int i = 0; i < count; ++i ) {
+		const idEntity *trigger = triggers[ i ];
+		const idDict   &args	= trigger->spawnArgs;
+		if ( !args.GetBool( "jkx_npc_touch" ) || args.GetBool( "jkx_inactive" ) || args.GetBool( "jkx_require_use" ) ||
+			 idStr::Icmp( args.GetString( "jkx_source_target" ), target ) != 0 ) {
+			continue;
+		}
+		const char *npcName = args.GetString( "jkx_npc_touch_name" );
+		if ( !*npcName || idStr::Icmp( npcName, actor.spawnArgs.GetString( "jkx_source_script_targetname" ) ) == 0 ) {
+			return true;
+		}
+	}
+	return false;
+}
+
+bool idAI::JKXDirectNavGoalDestination( const idEntity &goal, idVec3 &destination ) const {
 	const idVec3 &start	   = physicsObj.GetOrigin( );
 	const idVec3 &marker   = goal.GetPhysics( )->GetOrigin( );
 	const float	  step	   = physicsObj.GetMaxStepHeight( );
@@ -1578,9 +1601,8 @@ bool idAI::JKXLiftStepDestination( const idEntity &goal, idVec3 &destination, bo
 	}
 	const idDoor *fromLift = JKXVerticalLift( gameLocal.GetTraceEntity( fromFloor ) );
 	const idDoor *toLift   = JKXVerticalLift( gameLocal.GetTraceEntity( toFloor ) );
-	// A crossing can finish on the landing after both traces stop touching the lift.
-	if ( ( !continuing && fromLift == NULL && toLift == NULL ) || IsMovingJKXLift( fromLift ) ||
-		 IsMovingJKXLift( toLift ) ) {
+	// An AAS seam can separate adjacent walkable floors, including lift landings.
+	if ( IsMovingJKXLift( fromLift ) || IsMovingJKXLift( toLift ) ) {
 		return false;
 	}
 	destination = toFloor.endpos;
@@ -1588,13 +1610,25 @@ bool idAI::JKXLiftStepDestination( const idEntity &goal, idVec3 &destination, bo
 	trace_t sweep;
 	gameLocal.Translation( this, sweep, start + rise, destination + rise, physicsObj.GetClipModel( ),
 						   physicsObj.GetAxis( ), MASK_MONSTERSOLID, this );
+	idVec3 supportEnd = destination;
 	if ( sweep.fraction < 1.0f ) {
-		return false;
+		idEntity *blocker = gameLocal.GetTraceEntity( sweep );
+		if ( blocker == NULL || !blocker->IsType( idDoor::Type ) ) {
+			return false;
+		}
+		idDoor		  &door		= *static_cast<idDoor *>( blocker );
+		const idVec3   contact	= sweep.endpos - rise;
+		const idBounds approach = physicsObj.GetAbsBounds( ).Translate( contact - start );
+		if ( door.IsLocked( ) || JKXVerticalLift( &door ) != NULL ||
+			 !JKXDoorHasApproachTrigger( *this, door, approach ) ) {
+			return false;
+		}
+		supportEnd = contact;
 	}
-	// Reject a gap or step beyond the actor's capability anywhere along the crossing.
-	const int samples = 1 + int( distance / 8.0f );
-	for ( int i = 1; i < samples; ++i ) {
-		const idVec3 point = start + ( destination - start ) * ( float( i ) / samples );
+	// Validate footing up to the door. Once it opens, the next poll checks beyond it.
+	const int samples = 1 + int( ( supportEnd - start ).ToVec2( ).Length( ) / 8.0f );
+	for ( int i = 1; i <= samples; ++i ) {
+		const idVec3 point = start + ( supportEnd - start ) * ( float( i ) / samples );
 		trace_t		 support;
 		gameLocal.TracePoint( this, support, point + rise, point - rise, MASK_MONSTERSOLID, this );
 		if ( support.fraction == 1.0f || support.c.normal.z < 0.7f ) {
@@ -1647,7 +1681,7 @@ void idAI::Event_JKXNavGoalStatus( const char *goalName ) {
 		}
 		if ( aifl.scripted && !move.fl.done && move.goalEntity.GetEntity( ) == goal ) {
 			idVec3 destination;
-			if ( move.moveCommand != MOVE_TO_POSITION_DIRECT || JKXLiftStepDestination( *goal, destination, true ) ) {
+			if ( move.moveCommand != MOVE_TO_POSITION_DIRECT || JKXDirectNavGoalDestination( *goal, destination ) ) {
 				idThread::ReturnInt( 0 );
 				return;
 			}

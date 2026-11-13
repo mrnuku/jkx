@@ -5856,7 +5856,7 @@ void idAI::ScriptedMove( idEntity *destEnt, float minDist, bool endWithIdle, boo
 		int	   destinationArea;
 		if ( JKXNavGoalOverlapDestination( *destEnt, destination, destinationArea ) ) {
 			moveStarted = StartMove( MOVE_TO_POSITION, destination, destinationArea, destEnt, NULL, minDist );
-		} else if ( JKXLiftStepDestination( *destEnt, destination, false ) ) {
+		} else if ( JKXDirectNavGoalDestination( *destEnt, destination ) ) {
 			moveStarted = StartMove( MOVE_TO_POSITION_DIRECT, destination, 0, destEnt, NULL, minDist );
 		}
 	}

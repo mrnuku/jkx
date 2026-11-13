@@ -86,7 +86,9 @@ poses, Jan's own E-11 hand tag, and the mounted external camera with Kyle's
 seated pose. Retail anchors the view to the seat bolt and drives the chair
 yaw and swivel pitch separately. JKX keeps a configurable turn-rate limit.
 The balcony Stormtrooper now scans the retail ±90-degree horizontal field.
-Jan can finish walking onto the lift landing after stepping off the moving
+Jan can approach the lower lift door and open it through its NPC trigger when the
+closed door interrupts a scripted waypoint route. Jan can finish walking onto
+the lift landing after stepping off the moving
 platform, and mission failure shows its localized reason. The prior capture
 does not establish the cause of Jan's death.
 
