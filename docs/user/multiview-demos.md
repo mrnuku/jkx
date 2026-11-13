@@ -18,6 +18,22 @@ Only controls supported by the selected format are enabled. A loose file in
 your save-path `demos/` directory can be deleted after confirmation;
 package-backed demos are read-only.
 
+## Record a render demo
+
+Set the recording rate before starting a new demo. The default is 30 fps.
+
+```text
+com_demoRecordFPS 60
+recordDemo kejim_run
+stopRecording
+playDemo kejim_run
+```
+
+Use a rate that divides the 60 Hz simulation evenly, such as 15, 20, 30 or
+60 fps. Playback uses the rate saved in the file. Older render demos play
+at 30 fps. At higher rates, recording can slow down if the machine cannot
+render each frame in time.
+
 ## Record a match
 
 Host a multiplayer server map, then use:
