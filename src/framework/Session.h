@@ -45,8 +45,8 @@ typedef struct {
 	short		combat;
 } logStats_t;
 
-static const int	MAX_LOGGED_STATS = 60 * 120;		// log every half second 
-static const int	OPENQ4_RENDERDEMO_CURRENT_VERSION = 10;
+static const int	MAX_LOGGED_STATS = 60 * 120;		// log every half second
+static const int	OPENQ4_RENDERDEMO_CURRENT_VERSION			 = 11;
 static const int	OPENQ4_RENDERDEMO_ENTITY_EXTRAS_VERSION = 3;
 static const int	OPENQ4_RENDERDEMO_LIGHT_EXTRAS_VERSION = 4;
 static const int	OPENQ4_RENDERDEMO_RENDER_VIEW_DECLS_VERSION = 5;
@@ -56,6 +56,7 @@ static const int	OPENQ4_RENDERDEMO_EFFECTS_VERSION = 7;
 static const int	OPENQ4_RENDERDEMO_VISIBILITY_EFFECTS_VERSION = 8;
 static const int	OPENQ4_RENDERDEMO_BRIGHTSKIN_VERSION = 9;
 static const int	OPENQ4_RENDERDEMO_FLAT_DIFFUSE_VERSION = 10;
+static const int	OPENQ4_RENDERDEMO_FRAME_RATE_VERSION		 = 11;
 
 typedef enum {
 	MSG_OK,

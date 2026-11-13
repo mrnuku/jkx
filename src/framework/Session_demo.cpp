@@ -322,6 +322,11 @@ static void DemoProbeEntry( demoLibraryEntry_t &entry ) {
 						decodedOpenQ4Stream &&
 						streamVersion >= 1 &&
 						streamVersion <= OPENQ4_RENDERDEMO_CURRENT_VERSION;
+					if ( supportedOpenQ4Stream && streamVersion >= OPENQ4_RENDERDEMO_FRAME_RATE_VERSION ) {
+						int framesPerSecond;
+						supportedOpenQ4Stream = probe.ReadInt( framesPerSecond ) == sizeof( framesPerSecond ) &&
+												Session_ValidRenderDemoFrameRate( framesPerSecond );
+					}
 				} else if ( firstToken == DS_RENDER || firstToken == DS_SOUND ) {
 					// Pre-version render demos use the original v1 command stream.
 					decodedOpenQ4Stream = true;

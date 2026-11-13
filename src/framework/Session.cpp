@@ -68,6 +68,9 @@ idCVar	idSessionLocal::com_skipGameDraw( "com_skipGameDraw", "0", CVAR_SYSTEM | 
 idCVar	idSessionLocal::com_aviDemoSamples( "com_aviDemoSamples", "16", CVAR_SYSTEM, "" );
 idCVar	idSessionLocal::com_aviDemoWidth( "com_aviDemoWidth", "256", CVAR_SYSTEM, "" );
 idCVar	idSessionLocal::com_aviDemoHeight( "com_aviDemoHeight", "256", CVAR_SYSTEM, "" );
+static idCVar com_demoRecordFPS( "com_demoRecordFPS", "30", CVAR_SYSTEM | CVAR_INTEGER | CVAR_ARCHIVE,
+								 "render demo recording rate in FPS, a divisor of 60 (for example 15, 20, 30 or 60)", 1,
+								 USERCMD_HZ );
 idCVar	idSessionLocal::com_aviDemoTics( "com_aviDemoTics", "2", CVAR_SYSTEM | CVAR_INTEGER, "", 1, 60 );
 idCVar	idSessionLocal::com_wipeSeconds( "com_wipeSeconds", "1", CVAR_SYSTEM, "" );
 idCVar	idSessionLocal::com_guid( "com_guid", "", CVAR_SYSTEM | CVAR_ARCHIVE | CVAR_ROM, "" );
@@ -3840,6 +3843,7 @@ void idSessionLocal::Clear() {
 	readDemo = NULL;
 	writeDemo = NULL;
 	renderdemoVersion = 0;
+	renderDemoTicsPerFrame = USERCMD_HZ / RENDER_DEMO_DEFAULT_FPS;
 	cmdDemoFile = NULL;
 	activeRenderDemoName.Clear();
 	renderDemoDurationName.Clear();
@@ -5046,6 +5050,12 @@ void idSessionLocal::StartRecordingRenderDemo( const char *demoName ) {
 		return;
 	}
 
+	const int framesPerSecond = com_demoRecordFPS.GetInteger( );
+	if ( !Session_ValidRenderDemoFrameRate( framesPerSecond ) ) {
+		common->Printf( "com_demoRecordFPS must divide %d evenly (for example 15, 20, 30 or 60).\n", USERCMD_HZ );
+		return;
+	}
+
 	console->Close();
 
 	writeDemo = new idDemoFile;
@@ -5056,10 +5066,12 @@ void idSessionLocal::StartRecordingRenderDemo( const char *demoName ) {
 		return;
 	}
 
-	common->Printf( "recording to %s\n", writeDemo->GetName() );
+	renderDemoTicsPerFrame = USERCMD_HZ / framesPerSecond;
+	common->Printf( "recording to %s at %d fps\n", writeDemo->GetName( ), framesPerSecond );
 
 	writeDemo->WriteInt( DS_VERSION );
 	writeDemo->WriteInt( OPENQ4_RENDERDEMO_CURRENT_VERSION );
+	writeDemo->WriteInt( framesPerSecond );
 
 	// if we are in a map already, dump the current state
 	sw->StartWritingDemo( writeDemo );
@@ -5240,6 +5252,7 @@ void idSessionLocal::StartPlayingRenderDemo( idStr demoName ) {
 	// setup default render demo settings
 	// that's default for <= legacy engine v1.1
 	renderdemoVersion = 1;
+	renderDemoTicsPerFrame = USERCMD_HZ / RENDER_DEMO_DEFAULT_FPS;
 	savegameVersion = 16;
 
 	numDemoFrames = 0;
@@ -8759,8 +8772,7 @@ void idSessionLocal::AdvanceRenderDemo( bool singleFrameOnly ) {
 	int skipFrames = 0;
 
 	if ( !aviCaptureMode && !timeDemo && !singleFrameOnly ) {
-		const int scheduledDemoTic =
-			latchedTicNumber - latchedTicNumber % USERCMD_PER_DEMO_FRAME;
+		const int scheduledDemoTic = latchedTicNumber - latchedTicNumber % renderDemoTicsPerFrame;
 		if ( renderDemoPaused && !renderDemoStepPending ) {
 			lastDemoTic = scheduledDemoTic;
 			return;
@@ -8769,8 +8781,7 @@ void idSessionLocal::AdvanceRenderDemo( bool singleFrameOnly ) {
 			renderDemoStepPending = false;
 			skipFrames = 0;
 		} else {
-			const int elapsedDemoFrames = Max( 0,
-				( scheduledDemoTic - lastDemoTic ) / USERCMD_PER_DEMO_FRAME );
+			const int elapsedDemoFrames = Max( 0, ( scheduledDemoTic - lastDemoTic ) / renderDemoTicsPerFrame );
 			lastDemoTic = scheduledDemoTic;
 			if ( elapsedDemoFrames <= 0 ) {
 				return;
@@ -8890,8 +8901,19 @@ void idSessionLocal::AdvanceRenderDemo( bool singleFrameOnly ) {
 				StartMenu( false );
 				break;
 			}
+			int framesPerSecond = RENDER_DEMO_DEFAULT_FPS;
+			if ( streamVersion >= OPENQ4_RENDERDEMO_FRAME_RATE_VERSION &&
+				 ( readDemo->ReadInt( framesPerSecond ) != sizeof( framesPerSecond ) ||
+				   !Session_ValidRenderDemoFrameRate( framesPerSecond ) ) ) {
+				common->Warning( "Render demo '%s' has an invalid frame rate; playback stopped safely",
+								 activeRenderDemoName.c_str( ) );
+				Stop( );
+				StartMenu( false );
+				break;
+			}
 			renderdemoVersion = streamVersion;
-			common->Printf( "reading a v%d render demo\n", renderdemoVersion );
+			renderDemoTicsPerFrame = USERCMD_HZ / framesPerSecond;
+			common->Printf( "reading a v%d render demo at %d fps\n", renderdemoVersion, framesPerSecond );
 			// set the savegameVersion to current for render demo paths that share the savegame paths
 			savegameVersion = SAVEGAME_VERSION;
 			continue;
@@ -9508,18 +9530,16 @@ void idSessionLocal::Frame() {
 	if ( readDemo ) {
 		if ( renderDemoSeeking ) {
 			// Replay-seek work is main-thread budgeted and does not represent
-			// real-time presentation, so do not throttle it to the 30 Hz demo
-			// cadence.
+			// real-time presentation, so let it run independently of the demo cadence.
 			minTic = previousLatchedTicNumber;
 		} else if ( !timeDemo && numDemoFrames != 1 ) {
-			minTic = lastDemoTic + USERCMD_PER_DEMO_FRAME;
+			minTic = lastDemoTic + renderDemoTicsPerFrame;
 		} else {
-			// timedemos and demoshots will run as fast as they can, other demos
-			// will not run more than 30 hz
+			// Timedemos and single-frame demos run as fast as they can.
 			minTic = latchedTicNumber;
 		}
 	} else if ( writeDemo ) {
-		minTic = lastGameTic + USERCMD_PER_DEMO_FRAME;		// demos are recorded at 30 hz
+		minTic = lastGameTic + renderDemoTicsPerFrame;
 	}
 	
 	// fixedTic lets us run a forced number of usercmd each frame without timing
@@ -9629,10 +9649,9 @@ void idSessionLocal::Frame() {
 		lastGameTic = latchedTicNumber - 10;
 	}
 
-	// never use more than USERCMD_PER_DEMO_FRAME,
-	// which makes it go into slow motion when recording
+	// Advance by a fixed number of simulation tics per recorded frame.
 	if ( writeDemo ) {
-		int fixedTic = USERCMD_PER_DEMO_FRAME;
+		const int fixedTic = renderDemoTicsPerFrame;
 		// we should have waited long enough
 		if ( numCmdsToRun < fixedTic ) {
 			common->Error( "idSessionLocal::Frame: numCmdsToRun < fixedTic" );

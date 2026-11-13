@@ -204,7 +204,11 @@ const char *Session_SkillName( int skill );
 idStr Session_RetainedPlayTime( int seconds );
 idStr Session_RetainedList( const char *first, const char *second );
 
-const int USERCMD_PER_DEMO_FRAME	= 2;
+const int RENDER_DEMO_DEFAULT_FPS = 30;
+
+ID_INLINE bool Session_ValidRenderDemoFrameRate( int framesPerSecond ) {
+	return framesPerSecond > 0 && framesPerSecond <= USERCMD_HZ && USERCMD_HZ % framesPerSecond == 0;
+}
 const int CONNECT_TRANSMIT_TIME		= 1000;
 const int MAX_LOGGED_USERCMDS		= 60*60*60;	// one hour of single player, 15 minutes of four player
 
@@ -595,6 +599,7 @@ public:
 	int					latchedTicNumber;	// set to com_ticNumber each frame
 	int					lastGameTic;		// while latchedTicNumber > lastGameTic, run game frames
 	int					lastDemoTic;
+	int						 renderDemoTicsPerFrame;
 	bool				syncNextGameFrame;
 	bool				syncNextGameFrameAwaitingAsyncTicLog;
 	bool				cinematicStateValid;
