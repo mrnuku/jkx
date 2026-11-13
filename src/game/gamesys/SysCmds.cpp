@@ -2597,6 +2597,58 @@ void Cmd_TestPointLight_f( const idCmdArgs &args ) {
 
 /*
 ==================
+Cmd_ReloadMapLights_f
+==================
+*/
+static void Cmd_ReloadMapLights_f( const idCmdArgs &args ) {
+	if ( args.Argc( ) > 2 ) {
+		gameLocal.Printf( "usage: r_reloadMapLights [entityName]\n" );
+		return;
+	}
+	if ( gameLocal.GameState( ) != GAMESTATE_ACTIVE || gameLocal.isMultiplayer || !gameLocal.CheatsOk( false ) ) {
+		gameLocal.Printf( "r_reloadMapLights requires an active single-player game.\n" );
+		return;
+	}
+
+	idMapFile map;
+	if ( !map.Parse( gameLocal.GetMapName( ), false, false, false ) || !map.ApplyEntityStringFiles( ) ) {
+		gameLocal.Warning( "r_reloadMapLights: could not read current map light definitions" );
+		return;
+	}
+
+	int reloaded = 0;
+	int rejected = 0;
+	for ( int i = 0; i < map.GetNumEntities( ); i++ ) {
+		const idDict &mapArgs = map.GetEntity( i )->epairs;
+		const char	 *name	  = mapArgs.GetString( "name" );
+		if ( !*name || ( args.Argc( ) == 2 && idStr::Icmp( name, args.Argv( 1 ) ) != 0 ) ) {
+			continue;
+		}
+		idEntity *entity = gameLocal.FindEntity( name );
+		if ( entity == NULL || !entity->IsType( idLight::GetClassType( ) ) ) {
+			continue;
+		}
+		const char *classname = mapArgs.GetString( "classname" );
+		if ( idStr::Icmp( classname, entity->spawnArgs.GetString( "classname" ) ) != 0 ) {
+			rejected++;
+			continue;
+		}
+		idDict		  lightArgs = mapArgs;
+		const idDict *defaults	= gameLocal.FindEntityDefDict( classname, false );
+		if ( defaults != NULL ) {
+			lightArgs.SetDefaults( defaults );
+		}
+		if ( static_cast<idLight *>( entity )->ReloadMapLight( lightArgs ) ) {
+			reloaded++;
+		} else {
+			rejected++;
+		}
+	}
+	gameLocal.Printf( "r_reloadMapLights: refreshed %d map lights, rejected %d\n", reloaded, rejected );
+}
+
+/*
+==================
 Cmd_PopLight_f
 ==================
 */
@@ -4726,6 +4778,10 @@ void idGameLocal::InitConsoleCommands( void ) {
 // RAVEN END
 	cmdSystem->AddCommand( "testLight",				Cmd_TestLight_f,			CMD_FL_GAME|CMD_FL_CHEAT,	"tests a light" );
 	cmdSystem->AddCommand( "testPointLight",		Cmd_TestPointLight_f,		CMD_FL_GAME|CMD_FL_CHEAT,	"tests a point light" );
+	cmdSystem->AddCommand(
+		"r_reloadMapLights", Cmd_ReloadMapLights_f, CMD_FL_GAME | CMD_FL_CHEAT,
+		"reloads live single-player light bounds and render settings from the current map [entityName]",
+		idGameLocal::ArgCompletion_EntityName );
 	cmdSystem->AddCommand( "popLight",				Cmd_PopLight_f,				CMD_FL_GAME|CMD_FL_CHEAT,	"removes the last created light" );
 	cmdSystem->AddCommand( "testClassicLight",	Cmd_TestClassicLight_f,		CMD_FL_GAME|CMD_FL_CHEAT,	"raises the classic dynamic lights in front of the player" );
 	cmdSystem->AddCommand( "testDeath",				Cmd_TestDeath_f,			CMD_FL_GAME|CMD_FL_CHEAT,	"tests death" );

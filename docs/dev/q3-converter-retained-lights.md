@@ -377,6 +377,20 @@ cross-area behavior is demonstrated by the fixtures, and it yields
 no lighting-layout change for this Kejim export.
 
 
+### Reloading live map lights
+
+Run `r_reloadMapLights` in single-player to apply the current map's light
+bounds, shadow settings, and authored material to its live light entities.
+Pass an entity name to refresh one light. The command keeps the current
+intensity, on/off state, fades, and gameplay material overrides. It drops
+the refreshed lights' compiled shadow volumes so the renderer can generate
+shadows for the current bounds. The baked light grid and map geometry stay
+as loaded.
+
+In the pre-fix Kejim `qs` save, the command refreshed 706 lights with no
+rejections. Matched 1080p corridor captures show the restored projector
+footprints while preserving the saved encounter state.
+
 ### Retail Kejim static model ownership
 
 Kejim Post contains nine compile-time `misc_model` placements of

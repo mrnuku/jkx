@@ -219,6 +219,66 @@ void idLight::UpdateChangeableSpawnArgs( const idDict *source ) {
 
 /*
 ================
+idLight::ReloadMapLight
+
+Apply authored light geometry while preserving the live light state.
+================
+*/
+bool idLight::ReloadMapLight( const idDict &args ) {
+	renderLight_t previous;
+	renderLight_t updated;
+	if ( !gameEdit->ParseSpawnArgsToRenderLight( &spawnArgs, &previous ) ||
+		 !gameEdit->ParseSpawnArgsToRenderLight( &args, &updated ) ) {
+		return false;
+	}
+
+	const idMat3 physicsAxis = GetPhysics( )->GetAxis( );
+	const idMat3 mapToLocal	 = previous.axis.Transpose( ) * localLightAxis;
+	localLightOrigin += ( updated.origin - previous.origin ) * mapToLocal;
+	localLightAxis				 = updated.axis * mapToLocal;
+	renderLight.origin			 = GetPhysics( )->GetOrigin( ) + physicsAxis * localLightOrigin;
+	renderLight.axis			 = localLightAxis * physicsAxis;
+	renderLight.pointLight		 = updated.pointLight;
+	renderLight.parallel		 = updated.parallel;
+	renderLight.globalLight		 = updated.globalLight;
+	renderLight.lightRadius		 = updated.lightRadius;
+	renderLight.lightCenter		 = updated.lightCenter;
+	renderLight.target			 = updated.target;
+	renderLight.right			 = updated.right;
+	renderLight.up				 = updated.up;
+	renderLight.start			 = updated.start;
+	renderLight.end				 = updated.end;
+	renderLight.noShadows		 = updated.noShadows;
+	renderLight.noDynamicShadows = updated.noDynamicShadows;
+	renderLight.noSpecular		 = updated.noSpecular;
+	renderLight.detailLevel		 = updated.detailLevel;
+
+	// A broken or scripted light can have a runtime material override.
+	if ( renderLight.shader == previous.shader ) {
+		renderLight.shader = updated.shader;
+	}
+
+	// The compiled shadow volume may belong to an earlier light layout.
+	renderLight.prelightModel = NULL;
+	PresentLightDefChange( );
+
+	const char *const keys[] = { "origin",	  "light_origin",	  "angle",		  "rotation",	  "light_rotation",
+								 "light",	  "light_radius",	  "light_center", "light_target", "light_right",
+								 "light_up",  "light_start",	  "light_end",	  "parallel",	  "globalLight",
+								 "noshadows", "noDynamicShadows", "nospecular",	  "detailLevel",  "texture" };
+	for ( const char *key : keys ) {
+		const char *value;
+		if ( args.GetString( key, "", &value ) ) {
+			spawnArgs.Set( key, value );
+		} else {
+			spawnArgs.Delete( key );
+		}
+	}
+	return true;
+}
+
+/*
+================
 idLight::idLight
 ================
 */
