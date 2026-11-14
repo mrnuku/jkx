@@ -1402,6 +1402,12 @@ void idAI::Event_JKXSetActor( const char *field, float value ) {
 			// An explicit script command owns the pose independently of a combat point.
 			spawnArgs.Delete( "jkx_cp_crouched" );
 			SetJKXCombatPointCrouch( enabled );
+		} else if ( idStr::Icmp( field, "SET_HOLD_DISABLE_ENEMY_PROXIMITY" ) == 0 ) {
+			spawnArgs.SetBool( "jkx_hold_disable_enemy_proximity", enabled );
+			if ( IsJKXHoldingPosition( ) ) {
+				StopMove( MOVE_STATUS_DONE );
+			}
+			ForceTacticalUpdate( );
 		} else if ( idStr::Icmp( field, "SET_CHASE_ENEMIES" ) == 0 ) {
 			spawnArgs.SetBool( "jkx_no_enemy_chase", !enabled );
 			if ( !enabled && move.moveCommand == MOVE_TO_ENEMY ) {

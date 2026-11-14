@@ -2907,6 +2907,14 @@ void idAI::ClearEnemy( bool dead ) {
 idAI::UpdateEnemyPosition
 =====================
 */
+bool idAI::IsJKXHoldingPosition( ) const {
+	return !aifl.scripted && leader.GetEntity( ) == NULL && spawnArgs.GetBool( "jkx_hold_disable_enemy_proximity" );
+}
+
+float idAI::EnemyProximityRange( ) const {
+	return IsJKXHoldingPosition( ) ? 0.0f : combat.awareRange;
+}
+
 void idAI::UpdateEnemyPosition ( bool forceUpdate ) {
 	if( !enemy.ent || (!enemy.fl.visible && !forceUpdate) ) {
 		return;
@@ -2963,10 +2971,10 @@ void idAI::UpdateEnemy ( void ) {
 		UpdateEnemyVisibility  ( );
 
 		// If our enemy isnt visible but is within aware range then we know where he is
-		if ( !IsEnemyVisible ( ) && DistanceTo ( enemy.ent ) < combat.awareRange ) {
+		if ( !IsEnemyVisible( ) && DistanceTo( enemy.ent ) < EnemyProximityRange( ) ) {
 			UpdateEnemyPosition( true );
 		} else {
-/*		
+			/*
 			// check if we heard any sounds in the last frame
 			if ( enemyEnt == gameLocal.GetAlertActor() ) {
 				float dist = ( enemyEnt->GetPhysics()->GetOrigin() - physicsObj.GetOrigin() ).LengthSqr();
@@ -4227,7 +4235,10 @@ void idAI::SetLeader ( idEntity *newLeader ) {
 	} else {
 		leader = static_cast<idActor *>( newLeader );	
 	}
-	
+
+	if ( newLeader != NULL ) {
+		spawnArgs.Delete( "jkx_hold_disable_enemy_proximity" );
+	}
 	if ( oldLeader != leader ) {
 		OnLeaderChange ( oldLeader );
 	}
@@ -5338,7 +5349,7 @@ idEntity *idAI::FindEnemy ( bool inFov, bool forceNearest, float maxDistSqr ){
 	bestThreatBackup = 0.0f;
 	bestEnemy		 = NULL;
 	bestEnemyBackup	 = NULL;
-	awareRangeSqr	 = Square ( combat.awareRange );
+	awareRangeSqr			   = Square( EnemyProximityRange( ) );
 	enemyRangeSqr	 = enemy.ent ? Square ( enemy.range ) : Square ( combat.attackRange[1] );
 	origin			 = GetEyePosition ( );
 	const bool jkxLimitedSight = spawnArgs.FindKey( "jkx_vis_range" ) != NULL;
@@ -5386,7 +5397,7 @@ idEntity *idAI::FindEnemy ( bool inFov, bool forceNearest, float maxDistSqr ){
 		// awareRange on creatures to simulate them looking behind them, or noticing someone standing around for too long.
 		// Modders take note, this will prevent most "sneaking up on bad guys" action because they will likely spike their aware ranges out
 		// during the sneaking.
-		if( gameLocal.random.RandomFloat() < 0.005f )	{
+		if ( awareRangeSqr > 0.0f && gameLocal.random.RandomFloat( ) < 0.005f ) {
 			awareRangeSqr *= 15;
 		}
 

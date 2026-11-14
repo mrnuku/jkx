@@ -83,6 +83,11 @@ fire restriction, and releasing it cancels pending shots.
 An isolated hard-difficulty Post diagnostic placed Jan at the authored marker
 and logged four shots 208, 192 and 208 ms apart during the trigger window.
 Jan's approach and the full encounter were outside that diagnostic.
+After Kyle's wait-here line, the retail callback clears the escort state
+and permits Jan to fight. JKX disables the SDK's proximity sensing in
+that callback's wait state. Jan holds her position while turning and
+firing. Vision, hearing, teammate reports and scripted movement still
+work. Assigning a leader ends the hold and restores proximity sensing.
 
 The JK2 converter resolves local `target_speaker` sound sets from retail
 `sound/sound.txt` at their BSP positions. Kejim Post's console set has one

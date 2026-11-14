@@ -3268,7 +3268,7 @@ void idAI::AnimMove( void ) {
 		}
 	}
 
-	physicsObj.SetDelta( delta );
+	physicsObj.SetDelta( IsJKXHoldingPosition( ) ? vec3_origin : delta );
 	physicsObj.ForceDeltaMove( move.fl.noGravity );
 
 	RunPhysics();
@@ -5094,7 +5094,7 @@ void idAI::RVMasterMove( void ) {
 	//   Now we need to get the instantanious velocity vector, which will
 	//   usually come right from the animation
 	//====================================================================
-	physicsObj.SetDelta( moveDelta );
+	physicsObj.SetDelta( IsJKXHoldingPosition( ) ? vec3_origin : moveDelta );
 	physicsObj.ForceDeltaMove( move.fl.noGravity );
 	RunPhysics();
 
