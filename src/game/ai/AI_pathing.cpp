@@ -361,7 +361,12 @@ int GetObstacles( const idActor* owner, const idPhysics *physics, const idAAS *a
 			obEnt != NULL && obEnt->IsType( idStaticEntity::Type ) && obEnt->spawnArgs.GetBool( "solid" ) &&
 			obEnt->spawnArgs.FindKey( "jkx_source_model" ) != NULL && obEnt->spawnArgs.FindKey( "mins" ) != NULL &&
 			obEnt->spawnArgs.FindKey( "maxs" ) != NULL;
-		if ( obEnt == NULL || ( !clipModel->IsTraceModel( ) && !placedProp ) ) {
+		// JKX crates use damageable collision models that disappear when broken.
+		const bool breakableProp =
+			obEnt != NULL && obEnt->IsType( idDamagable::Type ) && obEnt->spawnArgs.GetBool( "jkx_breakable" ) &&
+			obEnt->spawnArgs.FindKey( "mins" ) != NULL && obEnt->spawnArgs.FindKey( "maxs" ) != NULL &&
+			!obEnt->spawnArgs.GetBool( "jkx_broken" );
+		if ( obEnt == NULL || ( !clipModel->IsTraceModel( ) && !placedProp && !breakableProp ) ) {
 			continue;
 		}
 
@@ -391,7 +396,7 @@ int GetObstacles( const idActor* owner, const idPhysics *physics, const idAAS *a
 // cdr: Ignore Pushable objects
 		} else if (obEnt->GetPhysics()->IsPushable()) {
 			continue;
-		} else if ( placedProp || obEnt->IsType( idMoveable::GetClassType( ) ) ) {
+		} else if ( placedProp || breakableProp || obEnt->IsType( idMoveable::GetClassType( ) ) ) {
 			// RAVEN END
 			// moveables are considered obstacles
 		} else {
