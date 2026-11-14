@@ -817,6 +817,9 @@ public:
 		const idMaterial *video	   = NULL;
 		const idMaterial *crawl	   = NULL;
 		int				  duration = 0;
+		int				  crawlStart = 0;
+		int				  crawlFade	 = 0;
+		float			  crawlRate	 = 0.0f;
 		bool			  fadeIn   = false;
 		bool			  fadeOut  = false;
 	};

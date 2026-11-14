@@ -5335,7 +5335,7 @@ void idSessionLocal::BeginAVICapture( const char *demoName ) {
 	name.ExtractFileBase( aviDemoShortName );
 	aviCaptureMode = true;
 	aviDemoFrameCount = 0;
-	aviTicStart = 0;
+	aviTicStart = USERCMD_HZ / Max( 1, readDemo != NULL ? renderDemoTicsPerFrame : com_aviDemoTics.GetInteger( ) );
 	sw->AVIOpen( va( "demos/%s/", aviDemoShortName.c_str() ), aviDemoShortName.c_str() );
 }
 
@@ -5354,12 +5354,15 @@ void idSessionLocal::EndAVICapture() {
 	// write a .roqParam file so the demo can be converted to a roq file
 	idFile *f = fileSystem->OpenFileWrite( va( "demos/%s/%s.roqParam", 
 		aviDemoShortName.c_str(), aviDemoShortName.c_str() ) );
-	f->Printf( "INPUT_DIR demos/%s\n", aviDemoShortName.c_str() );
-	f->Printf( "FILENAME demos/%s/%s.RoQ\n", aviDemoShortName.c_str(), aviDemoShortName.c_str() );
-	f->Printf( "\nINPUT\n" );
-	f->Printf( "%s_*.tga [00000-%05i]\n", aviDemoShortName.c_str(), (int)( aviDemoFrameCount-1 ) );
-	f->Printf( "END_INPUT\n" );
-	delete f;
+	if ( f != NULL ) {
+		f->Printf( "INPUT_DIR demos/%s\n", aviDemoShortName.c_str( ) );
+		f->Printf( "FILENAME demos/%s/%s.RoQ\n", aviDemoShortName.c_str( ), aviDemoShortName.c_str( ) );
+		f->Printf( "FRAME_RATE %d\n", aviTicStart );
+		f->Printf( "\nINPUT\n" );
+		f->Printf( "%s_*.tga [00000-%05i]\n", aviDemoShortName.c_str( ), ( int )( aviDemoFrameCount - 1 ) );
+		f->Printf( "END_INPUT\n" );
+		delete f;
+	}
 
 	common->Printf( "captured %i frames for %s.\n", ( int )aviDemoFrameCount, aviDemoShortName.c_str() );
 
@@ -8472,10 +8475,10 @@ void idSessionLocal::StartJKXMovies( const idCmdArgs &args ) {
 		movie.name						  = name;
 		movie.fadeIn					  = fadeIn[ 0 ] == '1';
 		movie.fadeOut					  = fadeOut[ 0 ] == '1';
-		const idStr			   stem		  = idStr( "jkx/jk2/video/" ) + name;
 		const idDeclEntityDef *definition = static_cast<const idDeclEntityDef *>(
 			declManager->FindType( DECL_ENTITYDEF, va( "jkx_video_%s", name ), false ) );
-		movie.video = declManager->FindMaterial( stem, false );
+		const char *material = definition != NULL ? definition->dict.GetString( "jkx_video_material" ) : "";
+		movie.video			 = material[ 0 ] != '\0' ? declManager->FindMaterial( material, false ) : NULL;
 		if ( definition == NULL || movie.video == NULL || movie.video->CinematicLength( ) <= 0 ) {
 			common->Warning( "Missing JKX mission movie '%s'", name );
 			return;
@@ -8488,7 +8491,7 @@ void idSessionLocal::StartJKXMovies( const idCmdArgs &args ) {
 			return;
 		}
 		if ( metadata.GetBool( "jkx_has_audio" ) ) {
-			movie.audio = metadata.GetString( "jkx_audio", stem );
+			movie.audio = metadata.GetString( "jkx_audio", material );
 			if ( declManager->FindSound( movie.audio.c_str( ), false ) == NULL ) {
 				common->Warning( "Missing JKX mission movie sound '%s'", movie.audio.c_str( ) );
 				return;
@@ -8500,7 +8503,13 @@ void idSessionLocal::StartJKXMovies( const idCmdArgs &args ) {
 			const char *fallback = metadata.GetString( "jkx_crawl_english" );
 			const char *overlay	 = metadata.GetString( va( "jkx_crawl_%s", language ), fallback );
 			movie.crawl			 = declManager->FindMaterial( overlay, false );
-			if ( movie.duration != 81000 || movie.crawl == NULL || movie.crawl->GetNumStages( ) != 1 ) {
+			movie.crawlStart	 = metadata.GetInt( "jkx_crawl_start_ms" );
+			movie.crawlFade		 = metadata.GetInt( "jkx_crawl_fade_ms" );
+			movie.crawlRate		 = metadata.GetFloat( "jkx_crawl_uv_per_ms" );
+			if ( movie.crawlStart < 0 || movie.crawlStart >= movie.duration || movie.crawlFade <= 0 ||
+				 movie.crawlFade > movie.duration - movie.crawlStart ||
+				 !( movie.crawlRate > 0 && movie.crawlRate <= 0.01f ) || movie.crawl == NULL ||
+				 movie.crawl->GetNumStages( ) != 1 ) {
 				common->Warning( "Missing or invalid JKX opening crawl artwork for '%s'", name );
 				return;
 			}
@@ -8588,13 +8597,14 @@ void idSessionLocal::DrawJKXMovie( ) {
 	}
 	renderSystem->SetColor4( opacity, opacity, opacity, 1.0f );
 	renderSystem->DrawStretchPic( 0, 0, 640, 480, 0, 0, 1, 1, movie.video );
-	if ( movie.crawl != NULL && elapsed >= 9000 && elapsed < 81000 ) {
+	if ( movie.crawl != NULL && elapsed >= static_cast<unsigned int>( movie.crawlStart ) &&
+		 elapsed < static_cast<unsigned int>( movie.duration ) ) {
 		// Raven's crawl plane projects to a trapezoid. Thin strips keep the
 		// perspective interpolation bounded through the existing GUI path.
 		const int	 strips	 = 1024;
 		const double tangent = 2.1445069205095586;
 		const int	 height	 = Max( 1, renderSystem->GetScreenHeight( ) );
-		const float	 fade = elapsed < 78500 ? 1.0f : idMath::ClampFloat( 0.0f, 1.0f, ( 81000.0f - elapsed ) / 2480.0f );
+		const float	 fade = idMath::ClampFloat( 0.0f, 1.0f, ( float( movie.duration ) - elapsed ) / movie.crawlFade );
 		idDrawVert	 vertices[ ( strips + 1 ) * 2 ];
 		glIndex_t	 indices[ strips * 6 ];
 		for ( int row = 0; row <= strips; ++row ) {
@@ -8602,7 +8612,7 @@ void idSessionLocal::DrawJKXMovie( ) {
 			const double r			= 90 * f / ( 715 - 625 * f );
 			const float	 width		= float( 320 * 250 / ( ( 90 + 625 * r ) * tangent ) );
 			const float	 y			= float( 480 - 50 * 480.0 / height - 480 * 1100.0 / ( 715 * tangent ) * f );
-			const float	 v			= float( ( double( elapsed ) - 9000 ) * 0.000015 - r );
+			const float	 v			= float( ( double( elapsed ) - movie.crawlStart ) * movie.crawlRate - r );
 			const float	 brightness = float( 1 - 0.9 * r ) * fade * opacity;
 			for ( int side = 0; side < 2; ++side ) {
 				idDrawVert &vert = vertices[ row * 2 + side ];
@@ -9488,30 +9498,14 @@ void idSessionLocal::Frame() {
 		Sys_GrabMouseCursor( true );
 	}
 
-	// save the screenshot and audio from the last draw if needed
+	// The last draw is the current demo frame. Capture it before advancing.
 	if ( aviCaptureMode ) {
-		idStr	name;
-
-		name = va("demos/%s/%s_%05i.tga", aviDemoShortName.c_str(), aviDemoShortName.c_str(), aviTicStart );
-
-		const float demoFrameRate = static_cast<float>( common->GetUserCmdHz() ) / static_cast<float>( com_aviDemoTics.GetInteger() );
-		float ratio = 30.0f / demoFrameRate;
-		aviDemoFrameCount += ratio;
-		if ( aviTicStart + 1 != ( int )aviDemoFrameCount ) {
-			// skipped frames so write them out
-			int c = aviDemoFrameCount - aviTicStart;
-			while ( c-- ) {
-				//renderSystem->TakeScreenshot( com_aviDemoWidth.GetInteger(), com_aviDemoHeight.GetInteger(), name, com_aviDemoSamples.GetInteger(), NULL );
-				name = va("demos/%s/%s_%05i.tga", aviDemoShortName.c_str(), aviDemoShortName.c_str(), ++aviTicStart );
-			}
-		}
-		aviTicStart = aviDemoFrameCount;
-
-		// remove any printed lines at the top before taking the screenshot
 		console->ClearNotifyLines();
-
-		// this will call Draw, possibly multiple times if com_aviDemoSamples is > 1
-	//	renderSystem->TakeScreenshot( com_aviDemoWidth.GetInteger(), com_aviDemoHeight.GetInteger(), name, com_aviDemoSamples.GetInteger(), NULL );
+		const int	frame = static_cast<int>( aviDemoFrameCount );
+		const idStr path  = va( "demos/%s/%s_%05d.tga", aviDemoShortName.c_str( ), aviDemoShortName.c_str( ), frame );
+		renderSystem->CaptureRenderToFile( path, true, com_aviDemoWidth.GetInteger( ),
+										   com_aviDemoHeight.GetInteger( ) );
+		++aviDemoFrameCount;
 	}
 
 	// at startup, we may be backwards
