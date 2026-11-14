@@ -3176,16 +3176,17 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 			 !shuttleGuard && additionalKey == 0 && !sourceGlass && !location && !tripMine && !baseAmbushGuard &&
 			 !crystalGuard && !cutterGuard && !sentry && !interrogator && !fieldRunner && !turretRunner && !podGuard &&
 			 !coolantGuard && !catwalkGuard && !elevatorGuard && deathDonor == NULL && !walkwayTrooper && !towerWave &&
-			 !upperGuard && !warehouseGuard && !postSquad && !monitorGuard && coreTroop == NULL && !alarmExtra &&
-			 !rescueGuard && !boothPatrol && !boothOfficer && !labMiner && !coolantHurt && !generatorHurt &&
-			 !walkwayHurt && !baseSecurityPanel && !baseSecurityOfficer && !emplaced && !ceilingTurret && !refTag &&
-			 !cameraTrackCorner && !lookPoint && !cockpitSpeaker && cinematicAudio == NULL && !sourceBeam &&
-			 !coreBeam && !mouseBolt && !electricalBeam && !walkwayTrail && !forceField && !smallShield &&
-			 !largeShield && !bacta && !goggles && !floorStation && !placedModel && !cargo && !ammoRack && !gunRack &&
-			 !securityCamera && !coolantSteam && hallSteam == NULL && fuelPulse == NULL && fuelSmoke == NULL &&
-			 !tubeBurst && walkwayExplosion == NULL && tubeStage == 0 && beamTrain == NULL && !mouseSpawner && !gonk &&
-			 !probeDroid && !scriptedMover && !dangerBlock && !crystalMover && !crystalCutter && !crystalPod &&
-			 navGoalSize == 0 && ( classname == NULL || !entities.Equal( *classname, "target_scriptrunner" ) ) ) {
+			 !upperGuard && !warehouseGuard && !generatorGuard && !postSquad && !monitorGuard && coreTroop == NULL &&
+			 !alarmExtra && !rescueGuard && !boothPatrol && !boothOfficer && !labMiner && !coolantHurt &&
+			 !generatorHurt && !walkwayHurt && !baseSecurityPanel && !baseSecurityOfficer && !emplaced &&
+			 !ceilingTurret && !refTag && !cameraTrackCorner && !lookPoint && !cockpitSpeaker &&
+			 cinematicAudio == NULL && !sourceBeam && !coreBeam && !mouseBolt && !electricalBeam && !walkwayTrail &&
+			 !forceField && !smallShield && !largeShield && !bacta && !goggles && !floorStation && !placedModel &&
+			 !cargo && !ammoRack && !gunRack && !securityCamera && !coolantSteam && hallSteam == NULL &&
+			 fuelPulse == NULL && fuelSmoke == NULL && !tubeBurst && walkwayExplosion == NULL && tubeStage == 0 &&
+			 beamTrain == NULL && !mouseSpawner && !gonk && !probeDroid && !scriptedMover && !dangerBlock &&
+			 !crystalMover && !crystalCutter && !crystalPod && navGoalSize == 0 &&
+			 ( classname == NULL || !entities.Equal( *classname, "target_scriptrunner" ) ) ) {
 			continue;
 		}
 		if ( ++candidates > RUNNER_LIMIT ) {
@@ -9784,9 +9785,13 @@ static void ExportJK2Crawl( const char *base ) {
 	idList<idStr> owned;
 	idStr		  materials = "jkx/jk2/video/jk0101_sw\n{\n{\nvideoMap hold video/jk2/jk0101_sw.roq\ncolored\n}\n}\n"
 							  "jkx/jk2/video/jk0101\n{\n{\nvideoMap video/jk2/jk0101.roq\ncolored\n}\n}\n";
-	idStr definitions		= "entityDef jkx_video_jk0101\n{\n\"jkx_video_ms\" \"14534\"\n\"jkx_has_audio\" \"1\"\n}\n"
-							  "entityDef jkx_video_jk0101_sw\n{\n\"jkx_video_ms\" \"11367\"\n\"jkx_duration_ms\" \"81000\"\n"
-							  "\"jkx_has_audio\" \"1\"\n\"jkx_audio\" \"jk2/crawl_music\"\n\"jkx_crawl\" \"1\"\n";
+	idStr definitions =
+		"entityDef jkx_video_jk0101\n{\n\"jkx_video_material\" \"jkx/jk2/video/jk0101\"\n\"jkx_video_ms\" "
+		"\"14534\"\n\"jkx_has_audio\" \"1\"\n}\n"
+		"entityDef jkx_video_jk0101_sw\n{\n\"jkx_video_material\" \"jkx/jk2/video/jk0101_sw\"\n\"jkx_video_ms\" "
+		"\"11367\"\n\"jkx_duration_ms\" \"81000\"\n"
+		"\"jkx_has_audio\" \"1\"\n\"jkx_audio\" \"jk2/crawl_music\"\n\"jkx_crawl\" \"1\"\n\"jkx_crawl_start_ms\" "
+		"\"9000\"\n\"jkx_crawl_fade_ms\" \"2480\"\n\"jkx_crawl_uv_per_ms\" \"0.000015\"\n";
 	bool		  success = true;
 	for ( int i = 0; i < languageCount && success; ++i ) {
 		const idStr		 member = idStr( "menu/video/" ) + imageNames[ i ] + ".tga";
