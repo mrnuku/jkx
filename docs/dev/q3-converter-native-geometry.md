@@ -194,8 +194,11 @@ panels with world-aligned texture coordinates on rotated geometry.
 Planar surface-light projectors also use this geometry fit before depth and
 area-side trimming, independent of the material's flare profile. Curved and
 densely tessellated emitters use projected bounds in their surface plane.
-The material profile in `Q3Lights.cpp` sets spread, intensity, clearance,
-fallback recess, and whether to measure the housing from source geometry.
+The surface-light profiles in `Q3Lights.cpp` default to 30 degrees of added
+projector spread across the short axis. The fit preserves the emitter aperture
+and cap planes. The default profile generates no flare. The explicit Kejim
+panel profile also sets flare spread, intensity, clearance, fallback recess,
+and whether to measure the housing from source geometry.
 The enabled rule finds nearby solid-looking, parallel housing faces with
 edges aligned to the fixture's perimeter and scores candidate depths by
 edge overlap. The converter adds the clearance to the measured recess

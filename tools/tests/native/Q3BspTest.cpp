@@ -2846,6 +2846,38 @@ static void TestProcVolume( ) {
 		   "native PROC containment ignored cancellation" );
 }
 
+static void TestSurfaceLightSettings( ) {
+	const surfaceLightSettings_t &defaults = FindSurfaceLightSettings( "textures/test/panel" );
+	const surfaceLightSettings_t &fixture  = FindSurfaceLightSettings( "TEXTURES/KEJIM/FLATWHITE" );
+	Check( defaults.projectorSpreadDegrees == 30 && defaults.flare.materialSuffix == NULL &&
+			   fixture.projectorSpreadDegrees == defaults.projectorSpreadDegrees &&
+			   fixture.flare.materialSuffix != NULL && fixture.flare.intensity == 0.25f && fixture.flare.spread == 8,
+		   "default surface light should widen without adding a fixture flare" );
+
+	mapSurfaceLight_t light		   = { };
+	light.apexOffset			   = 100;
+	light.projector.direction[ 1 ] = 1;
+	light.projector.origin[ 1 ]	   = -100;
+	light.projector.target[ 0 ]	   = 3;
+	light.projector.target[ 1 ]	   = 100;
+	light.projector.start[ 1 ]	   = 100;
+	light.projector.end[ 1 ]	   = 150;
+	light.projector.right[ 0 ]	   = 10;
+	light.projector.up[ 2 ]		   = 20;
+	light.projector.targetDepth	   = 100;
+	light.projector.nearDepth	   = 100;
+	light.projector.farDepth	   = 150;
+	Check( WidenSurfaceLightProjector( light, defaults.projectorSpreadDegrees ),
+		   "surface projector spread rejected a rotated, asymmetric beam" );
+	const lightProjector_t &spot	 = light.projector;
+	const double			increase = atan( spot.right[ 0 ] / spot.targetDepth ) - atan( 0.1 );
+	Check( fabs( increase - 0.2617993878 ) < 1e-6 && fabs( spot.origin[ 1 ] + spot.start[ 1 ] ) < 1e-4 &&
+			   fabs( spot.origin[ 1 ] + spot.end[ 1 ] - 50 ) < 1e-4 && spot.target[ 0 ] == 3 && spot.right[ 0 ] == 10 &&
+			   spot.up[ 2 ] == 20 && spot.right[ 0 ] * spot.farDepth / spot.targetDepth > 15 &&
+			   fabs( spot.farDepth - light.apexOffset - 50 ) < 1e-4,
+		   "widened projector lost its aperture, cap depths or falloff range" );
+}
+
 static void TestProjectorAreaSides( ) {
 	idList<procAreaNode_t> nodes;
 	const procAreaNode_t   portal = { { 0, 1, 0, -3 }, { -2, -1 } };
@@ -7665,6 +7697,7 @@ int main( int argc, char **argv ) {
 	TestCollisionMap( );
 	TestProcAreas( );
 	TestProcVolume( );
+	TestSurfaceLightSettings( );
 	TestProjectorAreaSides( );
 	TestProjectorSourceWalls( );
 	TestWorldTriangleOcclusion( );

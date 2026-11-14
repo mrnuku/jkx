@@ -114,7 +114,6 @@ struct mapSurfaceLight_t {
 };
 
 struct fixtureFlareSettings_t {
-	const char *sourceMaterial;
 	const char *materialSuffix;
 	float		spread;
 	float		intensity;
@@ -123,7 +122,14 @@ struct fixtureFlareSettings_t {
 	bool		deriveRecess;
 };
 
-const fixtureFlareSettings_t *FindFixtureFlareSettings( const char *sourceMaterial );
+struct surfaceLightSettings_t {
+	const char			  *sourceMaterial;
+	float				   projectorSpreadDegrees;
+	fixtureFlareSettings_t flare;
+};
+
+const surfaceLightSettings_t &FindSurfaceLightSettings( const char *sourceMaterial );
+bool WidenSurfaceLightProjector( mapSurfaceLight_t &light, float spreadDegrees );
 
 // The decoded BSP inline surface is mover-local; serialize world spawn origins.
 bool PlaceBoundSurfaceLight( mapSurfaceLight_t &light, int moverEntity, const float origin[ 3 ] );
