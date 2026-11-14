@@ -339,6 +339,21 @@ def write_config(plan: dict) -> None:
         stream.write(content)
 
 
+def stage_windows_build() -> None:
+    from importlib import import_module
+
+    build_tools = ROOT / "tools/build"
+    sys.path.insert(0, str(build_tools))
+    stage = import_module("stage_jkx_runtime").stage
+    runtime = require_directory(ROOT / ".install")
+    built = require_directory(ROOT / "builddir/jkx")
+    _, module_name = platform_filenames()
+    names = (module_name, "mod.json", "jkx.pk4")
+    changed = stage(runtime / "jkx", SCRATCH / "installed-jkx-stage.json",
+                    [(str(require_file(built / name, built)), name) for name in names])
+    print("Staged JKX runtime files" + (": " + ", ".join(changed) if changed else " (up to date)"))
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(
         description=__doc__,
@@ -352,6 +367,7 @@ def main() -> None:
     parser.add_argument("--content-overlay", type=Path, help="ignored root containing the q4base and jkx directory links")
     action = parser.add_mutually_exclusive_group()
     action.add_argument("--create-content-overlay", action="store_true", help="create asset-only directory links and exit")
+    action.add_argument("--stage-built-jkx", action="store_true", help="publish the built module and its matching metadata")
     action.add_argument("--validate-only", action="store_true", help="check paths and print the launch plan without writing")
     action.add_argument("--generate-wrappers", type=Path, metavar="DIRECTORY", help="write Windows shortcuts and exit")
     parser.add_argument("--overwrite-wrappers", action="store_true", help="allow explicit replacement in the selected directory")
@@ -382,7 +398,7 @@ def main() -> None:
         write_config(plan)
         Path(plan["cache"]).mkdir(parents=True, exist_ok=True)
         subprocess.Popen(plan["command"], cwd=plan["runtime"])
-    except (OSError, ValueError, subprocess.CalledProcessError) as error:
+    except (OSError, ValueError, RuntimeError, subprocess.CalledProcessError) as error:
         parser.exit(2, f"{parser.prog}: {error}\n")
 
 
