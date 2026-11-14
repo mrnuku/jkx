@@ -193,6 +193,8 @@ toggles surface lights.
 Converted ceiling lights can reach lower stair treads while retaining their
 native shadows and render-area limits.
 
+Restored the missing wall panels below two overhead supports in Kejim Post.
+
 Converted static models now deduplicate matching material names reliably,
 avoiding export differences caused by unused memory in name buffers.
 Model conversion also resolves authored shader aliases before treating model

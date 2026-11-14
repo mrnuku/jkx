@@ -31,6 +31,11 @@ side shaders and compiler fields. Duplicate and bevel planes are not silently
 discarded. `noshader` sides are identified as compiler bevels, so the later native
 structural export can distinguish them without losing collision references.
 The native compiler remains responsible for geometric validity.
+For imported Q3Raven world brushes with finite axial bounds, dmap discards a later
+sloped plane when it faces the same way and stays within 0.01 units of an
+earlier plane over the entire brush. The source map and collision model keep
+the original planes. This restores the wall faces below both sloped supports
+in Kejim Post. The Release compile kept all 14 areas and 24 portal windings.
 
 The decoded policy separates physical blocking from opacity. A solid brush still
 blocks players, actors and projectiles when TRANSLUCENT is also set; it does not
