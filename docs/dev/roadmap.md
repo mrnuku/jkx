@@ -2316,8 +2316,35 @@ and a packed source-grid writer remain open.
   submissions. Guard and player E-11 projectiles now share the retail
   flight profile. A fresh guard bundle export and Release fixture
   showed the two beams, sprite and flight light during native guard
-  fire that damaged Kyle. Mounted and ceiling turrets now use separate
-  retail bolt profiles with shared source textures and warm flight lights.
+  fire that damaged Kyle. Ceiling turrets now share the red E-11 bolt profile.
+  The retail `misc_turret` fires `WP_BLASTER`; the mounted gun keeps its own
+  amber profile. A Kejim Post Release capture confirmed the red shot and
+  showed the barrel tracking after moving pitch into model space.
+  The Kejim Post regression pass restored the generator force field, thin
+  breakable grates, script-controlled electrical beams, weapon charge effects,
+  and clearance notice timing. The background Release run verified the force
+  field switching visually, Bryar charging, saber swings after `give all`,
+  and DetPack placement and remote detonation. Projectors 6811 and 6829 on
+  `textures/kejim/flatwhite` reproduced the green stair tint in isolation.
+  Their neutral source ramps used RGB565, which adds green at low intensity.
+  Loading generated JKX ramps as RGBA8 removed the tint at the matched view.
+  The encounter compile retained the 706 lights from the wider test layout.
+  A Release sound-voice check confirmed that the force-field switch stops
+  the hum, plays the authored shutdown cue once, and restores the hum when
+  the field is re-enabled. The converter now treats the activator flag
+  independently of the retail speaker's loop flags.
+  The player-deployed trip mine and DetPack now export static models for
+  native projectiles. The trip mine uses the retail 250-unit/s launch with
+  gravity. A staged Release run in Kejim Post rendered the trip mine in
+  flight and after sticking. Both the tripwire and proximity throws spent
+  one mine and armed after impact.
+  A follow-up mounted the deployed mine and emitter on the contact normal,
+  matching retail `WP_Stick`. The tripwire uses the authored blue glow and
+  narrow core with a constant profile across its length. Staged Release
+  captures verified the mine orientation and beam on a wall and floor.
+  Full encounter save/load, inverted turret tracking, retail electricity and
+  break effects, and the remaining weapon presentation combinations still
+  need qualification.
   In Release fixtures the mounted shot submitted two beams and a sprite
   and dealt 150 gate damage. The ceiling turret submitted two beams and
   damaged Kyle. Mounted guns use the original native projectile if the
@@ -3996,6 +4023,7 @@ and a packed source-grid writer remain open.
   Preserve the working reference runtime, local retail installations and saves.
   Keep layout-only and semantic changes distinguishable. No full rebuild,
   mod-runtime or campaign qualification is implied by the formatting foundation.
+
 - [ ] **JKX-R06 - P1, reusable Q3-family converter.** On feature/q3-converter, rebuild
   conversion under src/tools/q3converter/ as a native engine tool, using idTech library
   classes and the existing tool-command registration pattern. Proposed command:

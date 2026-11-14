@@ -113,10 +113,13 @@ bool idJKXDeployedCharge::Collide( const trace_t &collision, const idVec3 &veloc
 		idVec3		 tangent = idMath::Fabs( normal.x ) < 0.9f ? idVec3( 1, 0, 0 ) : idVec3( 0, 1, 0 );
 		tangent -= normal * ( tangent * normal );
 		tangent.Normalize( );
-		GetPhysics( )->SetAxis( idMat3( tangent, normal.Cross( tangent ), normal ) );
+		const bool	 tripMine = spawnArgs.GetInt( "jkx_deploy" ) == 1;
+		const idMat3 mount	  = tripMine ? normal.ToMat3( ) : idMat3( tangent, normal.Cross( tangent ), normal );
+		GetPhysics( )->SetAxis( mount );
 		applyRotation = false;
-		Stick( collision, hit, velocity.ToNormal( ) );
-		SetOrigin( collision.endpos + normal * 2.0f );
+		trace_t contact = collision;
+		contact.endpos	= tripMine ? collision.c.point + normal * CM_CLIP_EPSILON : collision.endpos + normal * 2.0f;
+		Stick( contact, hit, velocity.ToNormal( ) );
 		armedAt = gameLocal.time + 1000;
 		GetPhysics( )->SetContents( CONTENTS_BODY );
 		if ( GetPhysics( )->GetClipModel( ) != NULL ) {
@@ -128,13 +131,26 @@ bool idJKXDeployedCharge::Collide( const trace_t &collision, const idVec3 &veloc
 		BecomeActive( TH_THINK );
 		hitTeleporter = false;
 		if ( cvarSystem->GetCVarBool( "developer" ) ) {
-			gameLocal.Printf( "JKX_DEPLOY_STUCK name=%s role=%d proximity=%d armed=%d\n", GetName( ),
-							  spawnArgs.GetInt( "jkx_deploy" ), int( spawnArgs.GetBool( "jkx_proximity" ) ), armedAt );
+			gameLocal.Printf( "JKX_DEPLOY_STUCK name=%s role=%d proximity=%d armed=%d normal=(%s) origin=(%s)\n",
+							  GetName( ), spawnArgs.GetInt( "jkx_deploy" ), int( spawnArgs.GetBool( "jkx_proximity" ) ),
+							  armedAt, normal.ToString( 3 ), GetPhysics( )->GetOrigin( ).ToString( 3 ) );
 		}
 		return true;
 	}
 	return idProjectile::Collide( collision, velocity, hitTeleporter );
 }
+
+bool idJKXDeployedCharge::GetPhysicsToVisualTransform( idVec3 &origin, idMat3 &axis ) {
+	if ( state != STUCK || spawnArgs.GetInt( "jkx_deploy" ) != 1 ) {
+		return idProjectile::GetPhysicsToVisualTransform( origin, axis );
+	}
+	// The static mine model points along local +X, like the beam.
+	origin.Zero( );
+	axis = mat3_identity;
+	return true;
+}
+
+static constexpr float JKX_TRIPWIRE_EMITTER_OFFSET = 6.6f;
 
 void idJKXDeployedCharge::ClearBeam( ) {
 	if ( beamHandle != -1 ) {
@@ -155,7 +171,7 @@ void idJKXDeployedCharge::Think( ) {
 		ClearBeam( );
 		return;
 	}
-	const idVec3 start	 = GetPhysics( )->GetOrigin( ) + GetPhysics( )->GetAxis( )[ 2 ] * 3.0f;
+	const idVec3 start	 = GetPhysics( )->GetOrigin( ) + GetPhysics( )->GetAxis( )[ 0 ] * JKX_TRIPWIRE_EMITTER_OFFSET;
 	bool		 tripped = false;
 	if ( spawnArgs.GetBool( "jkx_proximity" ) ) {
 		for ( int i = 0; i < gameLocal.num_entities; ++i ) {
@@ -172,7 +188,7 @@ void idJKXDeployedCharge::Think( ) {
 		}
 	} else {
 		trace_t trace;
-		gameLocal.TracePoint( this, trace, start, start + GetPhysics( )->GetAxis( )[ 2 ] * 2048.0f,
+		gameLocal.TracePoint( this, trace, start, start + GetPhysics( )->GetAxis( )[ 0 ] * 2048.0f,
 							  MASK_SHOT_BOUNDINGBOX, this );
 		beamEnd			 = trace.endpos;
 		beamValid		 = true;
@@ -207,7 +223,7 @@ void idJKXDeployedCharge::Present( ) {
 	renderEntity_t beam;
 	memset( &beam, 0, sizeof( beam ) );
 	beam.entityNum	  = entityNumber;
-	beam.origin		  = GetPhysics( )->GetOrigin( ) + GetPhysics( )->GetAxis( )[ 2 ] * 3.0f;
+	beam.origin		  = GetPhysics( )->GetOrigin( ) + GetPhysics( )->GetAxis( )[ 0 ] * JKX_TRIPWIRE_EMITTER_OFFSET;
 	beam.axis		  = mat3_identity;
 	beam.hModel		  = renderModelManager->FindModel( "_beam" );
 	beam.customShader = material;
@@ -222,7 +238,7 @@ void idJKXDeployedCharge::Present( ) {
 	for ( int i = 0; i < 3; ++i ) {
 		beam.shaderParms[ SHADERPARM_BEAM_END_X + i ] = beamEnd[ i ];
 	}
-	beam.shaderParms[ SHADERPARM_BEAM_WIDTH ] = 1.0f;
+	beam.shaderParms[ SHADERPARM_BEAM_WIDTH ] = 2.125f;
 	if ( beamHandle == -1 ) {
 		beamHandle = gameRenderWorld->AddEntityDef( &beam );
 	} else {
@@ -1817,12 +1833,15 @@ void idProjectile::DefaultDamageEffect( const trace_t &tr, const idVec3 &velocit
 	} else {
 		axis = tr.c.normal.ToMat3();
 	}
-	
+
+	const idDecl *impact = gameLocal.GetEffect( spawnArgs, "fx_impact", tr.c.materialType );
+	gameLocal.JKXWallImpact( spawnArgs, tr, impact != NULL );
+
 	// Play an impact effect on the entity that got hit
 	if ( ent->IsType( idMover::GetClassType ( ) ) ) {
-		ent->PlayEffect( gameLocal.GetEffect( spawnArgs, "fx_impact", tr.c.materialType ), tr.c.point, axis, false, vec3_origin, true );
-	} else { 
-		gameLocal.PlayEffect( gameLocal.GetEffect( spawnArgs, "fx_impact", tr.c.materialType ), tr.c.point, axis, false, vec3_origin, true );
+		ent->PlayEffect( impact, tr.c.point, axis, false, vec3_origin, true );
+	} else {
+		gameLocal.PlayEffect( impact, tr.c.point, axis, false, vec3_origin, true );
 	}
 }
 

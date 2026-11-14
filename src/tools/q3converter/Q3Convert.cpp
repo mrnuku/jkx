@@ -1032,6 +1032,12 @@ static const cinematicAudioSource_t *KejimAudioSource( int index ) {
 		  "sound/ambience/doomgiver/doom_bridge.wav", 6, false },
 		{ 1779, "target_speaker", "sound1", "noise", "sound/effects/explode10.wav", "sound/effects/explode10.wav", 4,
 		  false },
+		{ 96, "target_speaker", "gen_fx", "noise", "sound/ambience/cairn/cairn_zap.wav",
+		  "sound/ambience/cairn/cairn_zap.wav", 2, false },
+		{ 6, "target_speaker", "generator_force_field", "noise", "sound/movers/doors/forcefield_lp.wav",
+		  "sound/movers/doors/forcefield_lp.wav", 1, false },
+		{ 1843, "target_speaker", "generator_force_field", "noise", "sound/movers/doors/forcefield_off.mp3",
+		  "sound/movers/doors/forcefield_off.mp3", 8, false },
 		{ 1845, "target_speaker", "exit_force_field", "noise", "sound/movers/doors/forcefield_lp.wav",
 		  "sound/movers/doors/forcefield_lp.wav", 1, false },
 	};
@@ -2846,9 +2852,12 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 										sourceModel != NULL &&
 										entities.Equal( *sourceModel, "models/map_objects/kejim/generator_big.md3" );
 		const bool usable = ( classname != NULL && entities.Equal( *classname, "func_usable" ) ) || frameStatic;
-		const bool coreField = index == 310 && IsKejimPostExit( entities );
-		const bool forceField =
-			( index == 281 || coreField ) && classname != NULL && entities.Equal( *classname, "func_wall" );
+		const entityString_t *wallTarget = entities.Find( index, "targetname" );
+		const bool			  coreField	 = wallTarget != NULL && entities.Equal( *wallTarget, "core_control_shield" );
+		const bool generatorField		 = wallTarget != NULL && entities.Equal( *wallTarget, "generator_force_field" );
+		const bool exitField			 = wallTarget != NULL && entities.Equal( *wallTarget, "exit_force_field" );
+		const bool forceField			 = ( exitField || coreField || generatorField ) && classname != NULL &&
+										   entities.Equal( *classname, "func_wall" );
 		const bool			  door	  = classname != NULL && entities.Equal( *classname, "func_door" );
 		const bool			  breakable = classname != NULL && entities.Equal( *classname, "func_breakable" );
 		const int			  doorCrusher = 4;
@@ -2878,6 +2887,9 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 			idStr::Icmpn( securityAlias, "sec_cam", 7 ) == 0;
 		const entityString_t *pointName = entities.Find( index, "targetname" );
 		const bool			  sourceBeam = classname != NULL && entities.Equal( *classname, "fx_target_beam" );
+		const bool			  electricalBeam =
+			classname != NULL && pointName != NULL && entities.Equal( *classname, "fx_runner" ) &&
+			( entities.Equal( *pointName, "generator_electricity" ) || entities.Equal( *pointName, "gen_fx" ) );
 		const bool mouseBolt = classname != NULL && pointName != NULL && entities.Equal( *classname, "fx_runner" ) &&
 							   entities.Equal( *pointName, "mousebolt" );
 		const bool			  walkwayTrail = index == 1770 && classname != NULL && pointName != NULL &&
@@ -3104,12 +3116,12 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 			 !boothPatrol && !boothOfficer && !labMiner && !coolantHurt && !generatorHurt && !walkwayHurt &&
 			 !baseSecurityPanel && !baseSecurityOfficer && !emplaced && !ceilingTurret && !refTag &&
 			 !cameraTrackCorner && !lookPoint && !cockpitSpeaker && cinematicAudio == NULL && !sourceBeam &&
-			 !coreBeam && !mouseBolt && !walkwayTrail && !forceField && !smallShield && !largeShield && !bacta &&
-			 !goggles && !floorStation && !placedModel && !cargo && !ammoRack && !gunRack && !securityCamera &&
-			 !coolantSteam && hallSteam == NULL && fuelPulse == NULL && fuelSmoke == NULL && !tubeBurst &&
-			 walkwayExplosion == NULL && tubeStage == 0 && beamTrain == NULL && !mouseSpawner && !gonk && !probeDroid &&
-			 !scriptedMover && !dangerBlock && !crystalMover && !crystalCutter && !crystalPod && navGoalSize == 0 &&
-			 ( classname == NULL || !entities.Equal( *classname, "target_scriptrunner" ) ) ) {
+			 !coreBeam && !mouseBolt && !electricalBeam && !walkwayTrail && !forceField && !smallShield &&
+			 !largeShield && !bacta && !goggles && !floorStation && !placedModel && !cargo && !ammoRack && !gunRack &&
+			 !securityCamera && !coolantSteam && hallSteam == NULL && fuelPulse == NULL && fuelSmoke == NULL &&
+			 !tubeBurst && walkwayExplosion == NULL && tubeStage == 0 && beamTrain == NULL && !mouseSpawner && !gonk &&
+			 !probeDroid && !scriptedMover && !dangerBlock && !crystalMover && !crystalCutter && !crystalPod &&
+			 navGoalSize == 0 && ( classname == NULL || !entities.Equal( *classname, "target_scriptrunner" ) ) ) {
 			continue;
 		}
 		if ( ++candidates > RUNNER_LIMIT ) {
@@ -3135,7 +3147,7 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 			 !entities.Scalar( index, "wait", runner.wait, found ) || count < ( emplaced || floorStation ? 0 : -1 ) ||
 			 count > ( emplaced || floorStation ? 1000000 : 65536 ) || flags < 0 || flags > 65535 ||
 			 count != float( int( count ) ) || flags != float( int( flags ) ) || runner.delay < 0 ||
-			 runner.delay > ( fuelPulse != NULL ? fuelPulse->delay : 600 ) ||
+			 runner.delay > ( electricalBeam ? 60000 : ( fuelPulse != NULL ? fuelPulse->delay : 600 ) ) ||
 			 runner.wait < ( relay || trigger || door ? -600 : 0 ) || runner.wait > 600 ) {
 			common->Warning( "q3Convert: deferred %s entity %d with invalid source fields", relay ? "relay" : "runner",
 							 index );
@@ -3411,15 +3423,17 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 		}
 		if ( ceilingTurret ) {
 			constexpr int		  turretStartOff = 1;
+			constexpr int		  turretUpsideDown = 2;
 			constexpr int		  turretNotEasy	 = 256;
 			const int			  sourceFlags	 = int( flags );
 			const entityString_t *team			 = entities.Find( index, "team" );
 			const bool			  neutralTurret	 = team != NULL && entities.Equal( *team, "neutral" );
 			float				  radius		 = 0;
 			const bool			  supported =
-				( sourceFlags & ~( turretStartOff | turretNotEasy ) ) == 0 && count == 1 && runner.wait == 0 &&
-				runner.delay == 0 && runner.scriptTargetName[ 0 ] == '\0' && callback[ 0 ] == '\0' && hasRunnerOrigin &&
-				entities.Find( index, "target" ) == NULL && entities.Find( index, "target2" ) == NULL &&
+				( sourceFlags & ~( turretStartOff | turretUpsideDown | turretNotEasy ) ) == 0 && count == 1 &&
+				runner.wait == 0 && runner.delay == 0 && runner.scriptTargetName[ 0 ] == '\0' &&
+				callback[ 0 ] == '\0' && hasRunnerOrigin && entities.Find( index, "target" ) == NULL &&
+				entities.Find( index, "target2" ) == NULL &&
 				( team == NULL || neutralTurret || entities.Equal( *team, "enemy" ) ) &&
 				entities.Find( index, "dmg" ) == NULL && entities.Find( index, "health" ) == NULL &&
 				entities.Find( index, "splashDamage" ) == NULL && entities.Find( index, "splashRadius" ) == NULL &&
@@ -3433,6 +3447,10 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 			runner.ceilingTurret = true;
 			runner.ceilingTurretRadius	= radius > 0 ? radius : 512;
 			runner.ceilingTurretNeutral = neutralTurret;
+			runner.ceilingTurretInverted = ( sourceFlags & turretUpsideDown ) != 0;
+			if ( runner.ceilingTurretInverted ) {
+				runner.origin[ 2 ] -= 22.0f;
+			}
 			runner.inactive				= ( sourceFlags & turretStartOff ) != 0;
 			runner.excludedSkills		= ( sourceFlags & turretNotEasy ) != 0 ? 1 : 0;
 			runners.entries.Append( runner );
@@ -4730,7 +4748,8 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 				continue;
 			}
 			const bool startsLooping  = cinematicAudio->flags == 1;
-			runner.sourceOneShotSpeaker = !cinematicAudio->music && ( cinematicAudio->flags == 0 || globalOneShot );
+			// Raven flags 1 and 2 control looping. Flag 8 only selects the emitter.
+			runner.sourceOneShotSpeaker = !cinematicAudio->music && ( cinematicAudio->flags & 3 ) == 0;
 			runner.sourceSpeakerGlobal	= globalOneShot;
 			runner.cinematicAudio		= !startsLooping && !runner.sourceOneShotSpeaker;
 			runner.cinematicMusic	  = cinematicAudio->music;
@@ -5237,6 +5256,29 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 			++fixedBeamCount;
 			continue;
 		}
+		if ( electricalBeam ) {
+			const entityString_t *effect = entities.Find( index, "fxFile" );
+			const bool			  wide	 = effect != NULL && entities.Equal( *effect, "env/huge_lightning" );
+			float				  random = 0.0f;
+			idVec3				  direction;
+			if ( !hasRunnerOrigin || ( flags != 0 && flags != 1 ) || effect == NULL ||
+				 ( !wide && !entities.Equal( *effect, "env/electricity" ) ) ||
+				 !entities.Scalar( index, "random", random, found ) || random < 0 || random > 10000 ||
+				 !ReadSourceEffectAim( entities, sourceTargets, index, work, runner.origin, runner.fixedBeamEndpoint,
+									   direction ) ) {
+				common->Warning( "q3Convert: invalid generator electrical effect %d", index );
+				return false;
+			}
+			runner.fixedBeam		  = true;
+			runner.electricalBeam	  = true;
+			runner.electricalBeamWide = wide;
+			runner.inactive			  = flags == 1;
+			runner.fixedBeamWait	  = runner.delay > 0 ? int( runner.delay ) : 200;
+			runner.fixedBeamRandom	  = int( random );
+			runners.entries.Append( runner );
+			++fixedBeamCount;
+			continue;
+		}
 		if ( sourceBeam ) {
 			char  endpoint[ 128 ];
 			float damage   = 0;
@@ -5585,8 +5627,12 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 												 strcmp( runner.targetName, "hall2_chunk1" ) == 0;
 			const bool activationOnlyBreakable =
 				laserBreakable || walkwaySupport || hallwaySkin || walkwayFloor || walkwayHall2b || walkwayChunk;
-			const int  breakableFlags =
-				walkwayFloor ? walkway->flags : ( activationOnlyBreakable ? 1 : 32 ); // Raven INVINCIBLE or HEAVY_WEAP.
+			constexpr int thinBreakableFlag = 8;
+			const bool	  thinBreakable		= breakable && ( int( flags ) & thinBreakableFlag ) != 0;
+			const int	  breakableFlags =
+				walkwayFloor
+					? walkway->flags
+					: ( activationOnlyBreakable ? 1 : 32 | thinBreakableFlag ); // Raven INVINCIBLE or HEAVY_WEAP.
 			const bool generatorSwitch =
 				usable && index == 234 && flags == 64 && entities.Find( index, "target" ) != NULL;
 			char	   monitorTarget[ 128 ];
@@ -5629,7 +5675,7 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 				 !bsp.ReadModel( int( modelIndex ), model ) ||
 				 ( !examinerMover && !comboSwitch && model.surfaceCount <= 0 &&
 				   !( walkwayFloor && walkway->surfaceCount == 0 ) && !( brokenPipes && index == 13 ) ) ||
-				 ( model.brushCount == 0 && !usable && !hallwaySkin ) ) {
+				 ( model.brushCount == 0 && !usable && !hallwaySkin && !thinBreakable ) ) {
 				common->Warning( "q3Convert: deferred usable entity %d (invalid brush model)", index );
 				continue;
 			}
@@ -5801,15 +5847,13 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 			if ( forceField ) {
 				bspSurface_t surface;
 				bspShader_t	 shader;
-				const int	 expectedModel	= coreField ? 132 : 119;
-				const char	*expectedTarget = coreField ? "core_control_shield" : "exit_force_field";
-				if ( modelIndex != expectedModel || model.brushCount != 1 || model.surfaceCount != 6 || flags != 0 ||
-					 entities.Entity( index )->pairCount != 3 || strcmp( runner.targetName, expectedTarget ) != 0 ||
+				if ( model.brushCount != 1 || model.surfaceCount != 6 || ( int( flags ) & ~1 ) != 0 ||
 					 !bsp.ReadSurface( model.firstSurface, surface ) || !bsp.ReadShader( surface.shader, shader ) ||
 					 idStr::Icmp( shader.name, "textures/kejim/redfield1" ) != 0 ) {
 					common->Warning( "q3Convert: invalid Post force field %d", index );
 					return false;
 				}
+				runner.inactive = ( int( flags ) & 1 ) != 0;
 				if ( coreField ) {
 					bspBrush_t brush;
 					if ( model.firstBrush != 6268 || model.firstSurface != 13433 ||
@@ -6019,6 +6063,7 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 				runner.breakable	   = true;
 				runner.breakableHeavy  = ( int( flags ) & 32 ) != 0;
 				runner.breakableHealth = int( health );
+				runner.breakableThin   = thinBreakable;
 			}
 			if ( door ) {
 				runner.doorSpeed  = 400;
@@ -6204,7 +6249,12 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 				 ( !playerTouch && ( triggerFlags & ( facing | useButton ) ) != 0 ) ||
 				 !RunnerText( entities, index, "NPC_targetname", runner.triggerNPCName,
 							  sizeof( runner.triggerNPCName ) ) ||
-				 entities.Find( index, "target2" ) != NULL ||
+				 !RunnerText( entities, index, "target2", runner.triggerExitTarget,
+							  sizeof( runner.triggerExitTarget ) ) ||
+				 ( runner.triggerExitTarget[ 0 ] != '\0' &&
+				   ( !playerTouch || triggerOnce || runner.delay != 0 || runner.wait < 0 ||
+					 !entities.Scalar( index, "speed", runner.triggerExitDelay, found ) ||
+					 runner.triggerExitDelay < 0 || runner.triggerExitDelay > 600 ) ) ||
 				 !RunnerText( entities, index, "noise", noise, sizeof( noise ) ) ||
 				 entities.Find( index, "soundSet" ) != NULL || entities.Find( index, "team" ) != NULL ||
 				 runner.origin[ 0 ] != 0 || runner.origin[ 1 ] != 0 || runner.origin[ 2 ] != 0 ||
@@ -15839,8 +15889,7 @@ static void ExportJK2TurretEffects( const char *base ) {
 								 "{\nblend blend\nmap textures/q3convert/jkx_turret_bolt_core.tga\nclamp\ncolored\n}\n}\n"
 								 "jkx/turret/glow\n{\ntranslucent\nnoShadows\ntwoSided\n"
 								 "{\nblend add\nmap textures/q3convert/jkx_turret_bolt_glow.jpg\nclamp\ncolored\n}\n}\n";
-	// effects/emplaced/shot.efx and effects/turret/shot.efx use the same images.
-	// Retain their separate extents, with authored range midpoints for the glow.
+	// Retail misc_turret fires WP_BLASTER. Only the mounted gun needs its own bolt art.
 	const char definition[] =
 		"entityDef jkx_bolt_emplaced\n{\n\"layers\" \"3\"\n"
 		"\"layer0_extent\" \"225 -225 4\"\n\"layer0_color\" \"1 1 1 1\"\n"
@@ -15849,20 +15898,11 @@ static void ExportJK2TurretEffects( const char *base ) {
 		"\"layer1_material\" \"jkx/turret/glow\"\n"
 		"\"layer2_sprite\" \"1\"\n\"layer2_extent\" \"0 0 2.8\"\n"
 		"\"layer2_color\" \"0.9 0.7 0.1 1\"\n\"layer2_material\" \"jkx/turret/glow\"\n}\n"
-		"entityDef jkx_bolt_ceiling\n{\n\"layers\" \"2\"\n"
-		"\"layer0_extent\" \"20 -20 0.95\"\n\"layer0_color\" \"1 1 1 0.65\"\n"
-		"\"layer0_material\" \"jkx/turret/core\"\n"
-		"\"layer1_extent\" \"22 -22 2.5\"\n\"layer1_color\" \"0.9 0.75 0.1 0.9\"\n"
-		"\"layer1_material\" \"jkx/turret/glow\"\n}\n"
 		"entityDef jkx_emplaced_retail_projectile\n{\n\"inherit\" \"jkx_emplaced_projectile\"\n"
 		"\"spawnclass\" \"idJKXBoltProjectile\"\n\"def_jkx_bolt\" \"jkx_bolt_emplaced\"\n\"model\" \"\"\n"
 		"\"mtr_light_shader\" \"lights/defaultPointLight\"\n\"light_radius\" \"96\"\n"
 		"\"light_color\" \"0.9 0.7 0.1\"\n}\n"
-		"entityDef jkx_ceiling_retail_projectile\n{\n\"inherit\" \"projectile_blaster\"\n"
-		"\"spawnclass\" \"idJKXBoltProjectile\"\n\"def_jkx_bolt\" \"jkx_bolt_ceiling\"\n"
-		"\"fx_fly\" \"\"\n\"model\" \"\"\n"
-		"\"mtr_light_shader\" \"lights/defaultPointLight\"\n\"light_radius\" \"96\"\n"
-		"\"light_color\" \"0.9 0.75 0.1\"\n}\n";
+		"entityDef jkx_ceiling_retail_projectile\n{\n\"inherit\" \"jkx_e11_bolt_projectile\"\n}\n";
 	int written = 0;
 	for ( const char *image : images ) {
 		assetReference_t reference;
@@ -15980,6 +16020,61 @@ static void AppendJK2SaberTag( idStr &declaration, const char *prefix, const idS
 			prefix, joint.c_str( ), prefix, tag.origin[ 0 ], tag.origin[ 1 ], tag.origin[ 2 ], prefix,
 			tag.axis[ 0 ][ 0 ], tag.axis[ 0 ][ 1 ], tag.axis[ 0 ][ 2 ], tag.axis[ 1 ][ 0 ], tag.axis[ 1 ][ 1 ],
 			tag.axis[ 1 ][ 2 ], tag.axis[ 2 ][ 0 ], tag.axis[ 2 ][ 1 ], tag.axis[ 2 ][ 2 ] );
+}
+
+static void ExportJK2WeaponPresentation( const char *base ) {
+	assetSet_t assets;
+	if ( !OpenSources( base, assets ) ) {
+		return;
+	}
+
+	struct image_t {
+		const char *source;
+		const char *output;
+	};
+
+	const image_t images[] = { { "gfx/effects/bryarfrontflash.jpg", "jkx_charge_bryar.jpg" },
+							   { "gfx/effects/greenfrontflash.jpg", "jkx_charge_bowcaster.jpg" },
+							   { "gfx/misc/lightningflash.jpg", "jkx_charge_demp2.jpg" },
+							   { "gfx/hud/w_icon_blaster.tga", "jkx_e11_icon.tga" },
+							   { "gfx/hud/w_icon_lightsaber.tga", "jkx_saber_icon.tga" },
+							   { "gfx/hud/w_icon_stunbaton.tga", "jkx_baton_icon.tga" },
+							   { "gfx/damage/burnmark3.tga", "jkx_impact_burn.tga" },
+							   { "gfx/damage/rivetmark.tga", "jkx_impact_rivet.tga" } };
+	for ( const image_t &image : images ) {
+		const idStr output = idStr( "textures/q3convert/" ) + image.output;
+		if ( fileSystem->ReadFile( output, NULL ) > 0 ) {
+			continue;
+		}
+		assetReference_t reference;
+		idList<byte>	 bytes;
+		if ( !assets.Find( image.source, reference ) || !assets.Read( reference, bytes, 1024u * 1024u ) ||
+			 !PublishGeneratedFile( output, bytes.Ptr( ), bytes.Num( ) ) ) {
+			common->Warning( "q3Convert: weapon presentation image failed '%s'", image.source );
+			return;
+		}
+	}
+	const char *output = "materials/q3convert/jkx_weapon_presentation.mtr";
+	if ( fileSystem->ReadFile( output, NULL ) < 0 ) {
+		idStr			  materials;
+		const char *const charges[] = { "bryar", "bowcaster", "demp2" };
+		for ( const char *charge : charges ) {
+			materials += va( "jkx/charge/%s\n{\ntranslucent\nnoShadows\nnoImpact\n{\nblend add\n"
+							 "map textures/q3convert/jkx_charge_%s.jpg\ncolored\n}\n}\n",
+							 charge, charge );
+		}
+		const char *const marks[] = { "burn", "rivet" };
+		for ( const char *mark : marks ) {
+			materials += va( "jkx/impact/%s\n{\nDECAL_MACRO\n{\nblend blend\n"
+							 "map textures/q3convert/jkx_impact_%s.tga\n}\n}\n",
+							 mark, mark );
+		}
+		if ( !PublishGeneratedFile( output, materials.c_str( ), materials.Length( ) ) ) {
+			common->Warning( "q3Convert: weapon presentation materials could not be written" );
+			return;
+		}
+	}
+	common->Printf( "q3Convert: exported JK2 charge, impact and weapon icon media\n" );
 }
 
 static void ExportJK2PlayerSaber( const char *base ) {
@@ -17501,7 +17596,8 @@ static void ExportJK2PlayerDeployable( const char *base, bool pack ) {
 	const idStr materialPath = va( "materials/q3convert/jkx_%s.mtr", name );
 	const idStr iconPath	 = va( "textures/q3convert/jkx_%s_icon.tga", name );
 	const idStr worldPath	 = va( "models/q3convert/jkx_%s_world.md5mesh", name );
-	const idStr outputs[]	 = { definition, soundPath, materialPath, iconPath, worldPath };
+	const idStr deployedPath = va( "models/q3convert/jkx_%s_deployed.lwo", name );
+	const idStr outputs[]	 = { definition, soundPath, materialPath, iconPath, worldPath, deployedPath };
 	for ( const idStr &path : outputs ) {
 		if ( !RefreshFileSlotAvailable( path ) ) {
 			common->Warning( "q3Convert: %s bundle output already exists: %s", name, path.c_str( ) );
@@ -17526,10 +17622,12 @@ static void ExportJK2PlayerDeployable( const char *base, bool pack ) {
 						&owned );
 		success = owned.Num( ) > before;
 	}
-	if ( success && pack ) {
+	if ( success ) {
 		const int before = owned.Num( );
-		ExportSkeletal( base, "models/weapons2/detpack/det_pack_proj.glm", "*default", "jkx_detpack_deployed", NULL,
-						NULL, "-", 0.0f, false, &owned );
+		const char *projectileSource = pack ? "models/weapons2/detpack/det_pack_proj.glm" : worldSource;
+		// idProjectile has no animator. Export the rigid projectile as a static model.
+		ExportSkeletal( base, projectileSource, "*default", va( "jkx_%s_deployed", name ), NULL, NULL, "-", 0.0f, false,
+						&owned, NULL, NULL, NULL, 1, true );
 		success = owned.Num( ) > before;
 	}
 	if ( success ) {
@@ -17550,13 +17648,15 @@ static void ExportJK2PlayerDeployable( const char *base, bool pack ) {
 	idStr materials;
 	if ( success && !pack ) {
 		const idStr beamPath = "textures/q3convert/jkx_tripmine_beam.jpg";
-		success				 = assets.Find( "gfx/effects/sabers/red_line.jpg", source ) &&
-							   assets.Read( source, bytes, 512u * 1024u ) &&
-							   PublishGeneratedFile( beamPath, bytes.Ptr( ), bytes.Num( ) );
+		success = assets.Find( "gfx/misc/whiteline2.jpg", source ) && assets.Read( source, bytes, 512u * 1024u ) &&
+				  PublishGeneratedFile( beamPath, bytes.Ptr( ), bytes.Num( ) );
 		if ( success ) {
 			owned.Append( beamPath );
 			materials = "jkx/tripmine/beam\n{\ntranslucent\nnoShadows\ntwoSided\n"
-						"{\nblend add\nmap textures/q3convert/jkx_tripmine_beam.jpg\ncolored\n}\n}\n";
+						"{\nblend add\nmap textures/q3convert/jkx_tripmine_beam.jpg\nzeroclamp\n"
+						"rotate 0.25\ncenterScale 0, 1\nred 0\ngreen 0\nblue 0.12\n}\n"
+						"{\nblend add\nmap textures/q3convert/jkx_tripmine_beam.jpg\nzeroclamp\n"
+						"rotate 0.25\ncenterScale 0, 10\nred 0.05\ngreen 0.05\nblue 0.15\n}\n}\n";
 		}
 	}
 	// Both icons receive native GUI materials; no game-world emission is added.
@@ -17631,8 +17731,8 @@ static void ExportJK2PlayerDeployable( const char *base, bool pack ) {
 	declarations +=
 		va( "entityDef jkx_%s_projectile\n{\n\"jkx_corpse_impacts\" \"1\"\n\"inherit\" \"projectile_grenade\"\n"
 			"\"spawnclass\" \"idJKXDeployedCharge\"\n\"jkx_deploy\" \"%d\"\n"
-			"\"model\" \"models/q3convert/jkx_%s_%s.md5mesh\"\n\"speed\" \"500\"\n\"velocity\" \"500 0 0\"\n"
-			"\"gravity\" \"%d\"\n\"fuse\" \"300\"\n\"detonate_on_fuse\" \"0\"\n"
+			"\"model\" \"models/q3convert/jkx_%s_deployed.lwo\"\n\"speed\" \"%d\"\n\"velocity\" \"%d 0 0\"\n"
+			"\"gravity\" \"%s\"\n\"fuse\" \"300\"\n\"detonate_on_fuse\" \"0\"\n"
 			"\"detonate_on_world\" \"0\"\n\"detonate_on_actor\" \"1\"\n\"detonate_on_death\" \"1\"\n"
 			"\"health\" \"5\"\n\"mins\" \"-3 -3 -3\"\n\"maxs\" \"3 3 3\"\n"
 			"\"def_damage\" \"jkx_%s_damage\"\n\"def_splash_damage\" \"jkx_%s_damage\"\n"
@@ -17640,7 +17740,8 @@ static void ExportJK2PlayerDeployable( const char *base, bool pack ) {
 			"\"fx_fly\" \"\"\n\"fx_impact\" \"effects/q3convert/jkx_thermal_explosion.fx\"\n"
 			"\"fx_detonate\" \"effects/q3convert/jkx_thermal_explosion.fx\"\n"
 			"\"mtr_jkx_trip_beam\" \"jkx/tripmine/beam\"\n}\n",
-			name, pack ? 2 : 1, name, pack ? "deployed" : "world", pack ? 1 : 0, name, name, name, name );
+			name, pack ? 2 : 1, name, pack ? 500 : 250, pack ? 500 : 250, pack ? "1" : "0.750469043", name, name, name,
+			name );
 	if ( !pack ) {
 		declarations += "entityDef jkx_tripmine_proximity_projectile\n{\n\"inherit\" "
 						"\"jkx_tripmine_projectile\"\n\"jkx_proximity\" \"1\"\n}\n";
@@ -18001,6 +18102,10 @@ void Convert_f( const idCmdArgs &args ) {
 	}
 	if ( args.Argc( ) == 3 && idStr::Icmp( args.Argv( 1 ), "jk2-kyle-presentation" ) == 0 ) {
 		ExportJK2KylePresentation( args.Argv( 2 ) );
+		return;
+	}
+	if ( args.Argc( ) == 3 && idStr::Icmp( args.Argv( 1 ), "jk2-weapon-presentation" ) == 0 ) {
+		ExportJK2WeaponPresentation( args.Argv( 2 ) );
 		return;
 	}
 	if ( args.Argc( ) == 3 && idStr::Icmp( args.Argv( 1 ), "jk2-player-bryar" ) == 0 ) {

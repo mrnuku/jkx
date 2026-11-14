@@ -1777,6 +1777,20 @@ static void TestBaseCoolantHurt( ) {
 			   strstr( walkwayCueMap, "\"s_looping\" \"0\"\n\"s_waitfortrigger\" \"1\"\n\"s_global\" \"1\"" ) != NULL,
 		   "Post walkway cue must be a triggered global one-shot" );
 
+	alarm.sourceEntity		  = 1843;
+	alarm.sourceSpeakerGlobal = false;
+	alarm.speakerOnActivator  = true;
+	memcpy( alarm.targetName, "generator_force_field", sizeof( "generator_force_field" ) );
+	testFile_t fieldCue;
+	Check( WriteCollisionMap( bsp, 0, fieldCue, settings, report ), "Post force field cue export failed" );
+	fieldCue.bytes.Append( 0 );
+	const char *fieldCueMap = reinterpret_cast<const char *>( fieldCue.bytes.Ptr( ) );
+	Check( strstr( fieldCueMap, "\"name\" \"q3_source_speaker_1843\"" ) != NULL &&
+			   strstr( fieldCueMap, "\"s_looping\" \"0\"\n\"s_waitfortrigger\" \"1\"" ) != NULL &&
+			   strstr( fieldCueMap, "\"jkx_speaker_on_activator\" \"1\"" ) != NULL &&
+			   strstr( fieldCueMap, "\"jkx_cinematic_speaker_loop\"" ) == NULL,
+		   "Post force field cue must play once on the activator" );
+
 	mapScriptRunner_t hallTrail	   = { };
 	hallTrail.sourceEntity		   = 1770;
 	hallTrail.walkwayTrail		   = true;

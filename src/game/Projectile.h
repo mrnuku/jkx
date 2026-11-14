@@ -191,6 +191,7 @@ public:
 	void Think( ) override;
 	void Present( ) override;
 	void Hide( ) override;
+	bool GetPhysicsToVisualTransform( idVec3 &origin, idMat3 &axis ) override;
 
 	static int CountOwned( const idEntity *owner );
 	static int DetonateOwned( idEntity *owner );

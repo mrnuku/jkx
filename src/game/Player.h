@@ -1319,6 +1319,8 @@ private:
 	void					Event_DisableObjectives		( void );
 
 	//  mekberg: don't supress showing new objectives anymore
+	void Event_JKXCloseObjectiveNotice( );
+	void Event_JKXCloseCompletedNotice( );
 	void					Event_AllowNewObjectives	( void );
 
 	// twhitaker: death shader

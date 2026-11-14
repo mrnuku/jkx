@@ -78,6 +78,7 @@ PHASES = {
         ("jk2-player-tripmine", "def/jkx_player_tripmine.def"),
         ("jk2-player-detpack", "def/jkx_player_detpack.def"),
         ("jk2-player-baton", "def/jkx_player_baton.def"),
+        ("jk2-weapon-presentation", "materials/q3convert/jkx_weapon_presentation.mtr"),
         ("jk2-arsenal-pickups", "def/jkx_arsenal_pickups.def"),
     ),
     "score": (
@@ -120,6 +121,8 @@ NO_RETAIL_ARGUMENT = {"jk2-post-booth"}
 ADDITIONAL_OUTPUTS = {
     "jk2-default-imperial": "models/q3convert/jkx_imperial_pistol_world.md5mesh",
     "jk2-player-saber": "models/q3convert/jkx_saber_hilt.md5mesh",
+    "jk2-player-tripmine": "models/q3convert/jkx_tripmine_deployed.lwo",
+    "jk2-player-detpack": "models/q3convert/jkx_detpack_deployed.lwo",
     "jk2-arsenal-pickups": "models/q3convert/jkx_arsenal_rockets.lwo",
     "jk2-post-core-beam": "textures/q3convert/jkx_core_beam.jpg",
     "jk2-post-fuel-jets": "effects/q3convert/jkx_post_fuel_jet_large.fx",

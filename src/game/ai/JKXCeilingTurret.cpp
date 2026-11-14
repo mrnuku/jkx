@@ -18,6 +18,7 @@ private:
 	void Event_Toggle( idEntity *activator );
 	void PublishState( );
 	void ResolveJoints( );
+	void ApplyBarrelPitch( );
 	void SetTrackingSound( bool tracking );
 	void EndTracking( );
 	bool Friendly( const idEntity *entity ) const;
@@ -85,9 +86,12 @@ void idJKXCeilingTurret::Spawn( ) {
 		gameLocal.Warning( "JKX_TURRET_UNBOUND %s: missing aim joint, muzzle joint or projectile", GetName( ) );
 		return;
 	}
+	const idBounds hull( idVec3( -10, -10, -30 ), idVec3( 10, 10, 0 ) );
+	// The clip shares the mount axis, including roll for inverted mounts.
+	GetPhysics( )->SetClipBox( hull, 1.0f );
 	health		  = idMath::ClampInt( 1, 10000, spawnArgs.GetInt( "health", "100" ) );
 	fl.takedamage = true;
-	GetPhysics( )->SetContents( CONTENTS_BODY );
+	GetPhysics( )->SetContents( CONTENTS_BODY | CONTENTS_PROJECTILECLIP | CONTENTS_PLAYERCLIP | CONTENTS_MONSTERCLIP );
 	enabled	   = !spawnArgs.GetBool( "jkx_turret_start_off" );
 	nextSearch = gameLocal.time + 500;
 	nextFireCheck = gameLocal.time + 500;
@@ -135,10 +139,15 @@ void idJKXCeilingTurret::Restore( idRestoreGame *savefile ) {
 	savefile->ReadInt( nextPing );
 	ResolveJoints( );
 	if ( pitchJoint != INVALID_JOINT && health > 0 ) {
-		GetAnimator( )->SetJointAxis( pitchJoint, JOINTMOD_LOCAL,
-									  idAngles( currentPitch * pitchSign, 0.0f, 0.0f ).ToMat3( ) );
+		ApplyBarrelPitch( );
 	}
 	PublishState( );
+}
+
+void idJKXCeilingTurret::ApplyBarrelPitch( ) {
+	// Bone_body is swizzled in the MD5 skeleton. Apply pitch around model Y.
+	const float pitch = -currentPitch * pitchSign;
+	GetAnimator( )->SetJointAxis( pitchJoint, JOINTMOD_WORLD, idAngles( pitch, 0.0f, 0.0f ).ToMat3( ) );
 }
 
 void idJKXCeilingTurret::PublishState( ) {
@@ -283,8 +292,7 @@ void idJKXCeilingTurret::Think( ) {
 			SetAxis( idAngles( 0.0f, current.yaw + idMath::ClampFloat( -yawStep, yawStep, yawError ), current.roll )
 						 .ToMat3( ) );
 			currentPitch += idMath::ClampFloat( -pitchStep, pitchStep, pitchError );
-			GetAnimator( )->SetJointAxis( pitchJoint, JOINTMOD_LOCAL,
-										  idAngles( currentPitch * pitchSign, 0.0f, 0.0f ).ToMat3( ) );
+			ApplyBarrelPitch( );
 		}
 		if ( fireOpportunity && gameLocal.time >= nextShot && fabsf( yawError ) < 4.0f && fabsf( pitchError ) < 4.0f ) {
 			// A rejected muzzle or projectile trace consumes the authored wait too.
@@ -358,6 +366,9 @@ void idJKXCeilingTurret::Killed( idEntity *inflictor, idEntity *attacker, int da
 	enabled		  = false;
 	enemy		  = NULL;
 	SetTrackingSound( false );
+	const idVec3  center = GetPhysics( )->GetAbsBounds( ).GetCenter( );
+	const idDecl *effect = declManager->FindType( DECL_EFFECT, "effects/explosions/surface/medium.fx", false );
+	gameLocal.PlayEffect( effect, center, GetPhysics( )->GetAxis( ) );
 	const char *splash = spawnArgs.GetString( "def_jkx_turret_splash" );
 	if ( splash[ 0 ] != '\0' ) {
 		gameLocal.RadiusDamage( GetPhysics( )->GetOrigin( ), this, attacker, attacker, attacker, splash );

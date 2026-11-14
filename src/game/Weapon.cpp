@@ -650,6 +650,9 @@ rvWeapon::~rvWeapon
 ================
 */
 rvWeapon::~rvWeapon( void ) {
+	if ( jkxChargeSprite != -1 ) {
+		gameRenderWorld->FreeEntityDef( jkxChargeSprite );
+	}
 	if ( zoomGui && zoomGui->IsUniqued() ) uiManager->DeAlloc( zoomGui );
 	int i;
 	
@@ -1527,9 +1530,60 @@ void rvWeapon::GetPresentationEye( idVec3 &origin, idMat3 &axis ) const {
 
 /*
 ================
-rvWeapon::Think
+rvWeapon::PresentJKXCharge
 ================
 */
+void rvWeapon::PresentJKXCharge( ) {
+	const int	start		 = JKXChargeStart( );
+	const char *materialName = "jkx/charge/bryar";
+	if ( spawnArgs.GetBool( "jkx_demp2" ) ||
+		 idStr::Icmp( spawnArgs.GetString( "classname" ), "weapon_jkx_demp2" ) == 0 ) {
+		materialName = "jkx/charge/demp2";
+	} else if ( idStr::Icmp( spawnArgs.GetString( "classname" ), "weapon_jkx_bowcaster" ) == 0 ) {
+		materialName = "jkx/charge/bowcaster";
+	}
+	idVec3	   origin;
+	idMat3	   axis;
+	const bool firstPerson = !pm_thirdPerson.GetBool( );
+	const bool visible =
+		start >= 0 && owner != NULL && owner->health > 0 && !IsHidden( ) && !wsfl.lowerWeapon &&
+		GetGlobalJointTransform( firstPerson, firstPerson ? flashJointView : flashJointWorld, origin, axis );
+	if ( !visible ) {
+		if ( jkxChargeSprite != -1 ) {
+			gameRenderWorld->FreeEntityDef( jkxChargeSprite );
+			jkxChargeSprite = -1;
+		}
+		return;
+	}
+	const float progress = idMath::ClampFloat( 0.0f, 1.0f, MS2SEC( gameLocal.time - start ) );
+	const float size =
+		( 1.5f + 6.0f * progress ) * ( idStr::Icmp( materialName, "jkx/charge/demp2" ) == 0 ? 1.75f : 1.0f );
+	renderEntity_t sprite	 = { };
+	sprite.entityNum		 = owner->entityNumber;
+	sprite.origin			 = origin;
+	const renderView_t *view = owner->GetRenderView( );
+	sprite.axis				 = firstPerson || view == NULL ? playerViewAxis : view->viewaxis;
+	sprite.hModel			 = renderModelManager->FindModel( "_sprite" );
+	sprite.customShader		 = declManager->FindMaterial( materialName, false );
+	if ( sprite.customShader == NULL ) {
+		return;
+	}
+	sprite.noShadow								   = true;
+	sprite.weaponDepthHackInViewID				   = firstPerson ? owner->entityNumber + 1 : 0;
+	sprite.bounds								   = idBounds( vec3_origin ).Expand( size );
+	sprite.shaderParms[ SHADERPARM_RED ]		   = 0.7f;
+	sprite.shaderParms[ SHADERPARM_GREEN ]		   = 0.7f;
+	sprite.shaderParms[ SHADERPARM_BLUE ]		   = 0.7f;
+	sprite.shaderParms[ SHADERPARM_ALPHA ]		   = 0.7f;
+	sprite.shaderParms[ SHADERPARM_SPRITE_WIDTH ]  = size;
+	sprite.shaderParms[ SHADERPARM_SPRITE_HEIGHT ] = size;
+	if ( jkxChargeSprite == -1 ) {
+		jkxChargeSprite = gameRenderWorld->AddEntityDef( &sprite );
+	} else {
+		gameRenderWorld->UpdateEntityDef( jkxChargeSprite, &sprite );
+	}
+}
+
 void rvWeapon::Think ( void ) {
 
 	// Prediction can replay this weapon without advancing the authoritative
@@ -1572,6 +1626,10 @@ void rvWeapon::Think ( void ) {
 		if ( !gameLocal.isClient || gameLocal.isLastPredictFrame || owner->entityNumber != gameLocal.localClientNum ) {
 			viewModel->UpdateAnimation( );
 		}
+	}
+
+	if ( jkxChargeSprite != -1 || JKXChargeStart( ) >= 0 ) {
+		PresentJKXCharge( );
 	}
 
 	// Clear reload and flashlight flags
@@ -2544,6 +2602,10 @@ rvWeapon::OwnerDied
 ================
 */
 void rvWeapon::OwnerDied( void ) {
+	if ( jkxChargeSprite != -1 ) {
+		gameRenderWorld->FreeEntityDef( jkxChargeSprite );
+		jkxChargeSprite = -1;
+	}
 
 	CleanupWeapon();
 

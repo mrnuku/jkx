@@ -955,6 +955,14 @@ static bool GiveJK2Category( idPlayer &player, const char *name, const char *val
 				continue;
 			}
 			player.inventory.weapons |= 1u << slot;
+			player.spawnArgs.SetBool( va( "weapon%d_cycle", slot ), true );
+			if ( idStr::Icmp( weaponName, "weapon_jkx_detpack" ) == 0 ) {
+				player.spawnArgs.SetBool( va( "weapon%d_allowempty", slot ), true );
+			}
+			if ( idStr::Icmp( weaponName, "weapon_jkx_saber" ) == 0 &&
+				 player.spawnArgs.GetInt( "jkx_saber_offense" ) == 0 ) {
+				player.spawnArgs.SetInt( "jkx_saber_offense", 1 );
+			}
 			grantedWeapon = true;
 		}
 	}

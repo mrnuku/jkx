@@ -448,6 +448,8 @@ const idEventDef EV_Player_EnableObjectives( "enableObjectives" );
 const idEventDef EV_Player_DisableObjectives( "disableObjectives" );
 
 // mekberg: don't suppress showing of new objectives anymore
+static const idEventDef EV_Player_JKXCloseObjectiveNotice( "<jkxCloseObjectiveNotice>" );
+static const idEventDef EV_Player_JKXCloseCompletedNotice( "<jkxCloseCompletedNotice>" );
 const idEventDef EV_Player_AllowNewObjectives( "<allownewobjectives>" );
 
 // RAVEN END
@@ -509,6 +511,8 @@ CLASS_DECLARATION( idActor, idPlayer )
 	EVENT ( EV_Player_DisableObjectives,	idPlayer::Event_DisableObjectives )
 
 // mekberg: don't suppress showing of new objectives anymore
+	EVENT( EV_Player_JKXCloseObjectiveNotice, idPlayer::Event_JKXCloseObjectiveNotice )
+	EVENT( EV_Player_JKXCloseCompletedNotice, idPlayer::Event_JKXCloseCompletedNotice )
 	EVENT ( EV_Player_AllowNewObjectives,	idPlayer::Event_AllowNewObjectives )
 // RAVEN END
 	
@@ -3703,6 +3707,20 @@ void idPlayer::RestorePersistantInfo( void ) {
 		spawnArgs.SetInt( "armor", 0 );
 	}
 	inventory.RestoreInventory( this, spawnArgs );
+	if ( IsJK2ForceWorld( ) && gameLocal.FindEntityDef( "weapon_jkx_baton", false ) != NULL ) {
+		const int  saberSlot = GetWeaponIndex( "weapon_jkx_saber" );
+		const bool ownsSaber =
+			idStr::Icmp( spawnArgs.GetString( va( "def_weapon%d", saberSlot ) ), "weapon_jkx_saber" ) == 0 &&
+			( inventory.weapons & ( 1u << saberSlot ) );
+		if ( !ownsSaber ) {
+			const int batonSlot = 12;
+			spawnArgs.Set( va( "def_weapon%d", batonSlot ), "weapon_jkx_baton" );
+			spawnArgs.SetBool( va( "weapon%d_cycle", batonSlot ), true );
+			spawnArgs.SetBool( va( "weapon%d_allowempty", batonSlot ), true );
+			inventory.weapons |= 1u << batonSlot;
+		}
+	}
+
 	if ( IsJK2ForceWorld( ) ) {
 		const int rank = idMath::ClampInt( 0, 3, spawnArgs.GetInt( "jkx_force_jump_level" ) );
 		const int energy = JK2ForceEnergy( spawnArgs );
@@ -4222,6 +4240,20 @@ void idPlayer::UpdateHudStats( idUserInterface *_hud ) {
 idPlayer::UpdateHudWeapon
 ===============
 */
+static const char *JKXWeaponHudIcon( const idDict &definition ) {
+	const char *name = definition.GetString( "classname" );
+	if ( idStr::Icmp( name, "weapon_jkx_blaster" ) == 0 || idStr::Icmp( name, "weapon_jkx_e11" ) == 0 ) {
+		return "textures/q3convert/jkx_e11_icon";
+	}
+	if ( idStr::Icmp( name, "weapon_jkx_saber" ) == 0 ) {
+		return "textures/q3convert/jkx_saber_icon";
+	}
+	if ( idStr::Icmp( name, "weapon_jkx_baton" ) == 0 ) {
+		return "textures/q3convert/jkx_baton_icon";
+	}
+	return definition.GetString( "inv_icon" );
+}
+
 void idPlayer::UpdateHudWeapon( int displayWeapon ) {
 	
 	if ( (displayWeapon < -1) || (displayWeapon >= MAX_WEAPONS) ) {
@@ -4270,7 +4302,7 @@ void idPlayer::UpdateHudWeapon( int displayWeapon ) {
 					idealIndex = index;
 				}
 
-				const char *weaponIcon = GetWeaponDef ( i )->dict.GetString ( "inv_icon" );
+				const char *weaponIcon = JKXWeaponHudIcon( GetWeaponDef( i )->dict );
 				//const idMaterial *material = declManager->FindMaterial( weaponIcon );
 				//if ( material ) {
 				//	material->SetSort( SS_GUI );
@@ -4290,16 +4322,16 @@ void idPlayer::UpdateHudWeapon( int displayWeapon ) {
 	const idMaterial *material = declManager->FindMaterial( weapon->GetIcon() );
 	if ( material ) {
 		material->SetSort( SS_GUI );
-	}			
+	}
 
-	material = declManager->FindMaterial( weapon->spawnArgs.GetString ( "inv_icon" ) );
+	material = declManager->FindMaterial( JKXWeaponHudIcon( weapon->spawnArgs ) );
 	//if ( material ) {
 	//	material->SetSort( SS_GUI );
 	//}			
 
-	hud->SetStateString( "weapicon", weapon->GetIcon() );	
-	hud->SetStateString( "ammoIcon", weapon->spawnArgs.GetString ( "inv_icon" ) );
- 	hud->SetStateInt( "player_weapon", currentWeapon );
+	hud->SetStateString( "weapicon", weapon->GetIcon() );
+	hud->SetStateString( "ammoIcon", JKXWeaponHudIcon( weapon->spawnArgs ) );
+	hud->SetStateInt( "player_weapon", currentWeapon );
 	hud->SetStateInt( "player_lastweapon", previousWeapon );
 	hud->SetStateInt( "player_idealweapon", ((displayWeapon!=-1)?displayWeapon:idealWeapon) );
 	hud->SetStateInt( "player_idealIndex", idealIndex );
@@ -6684,13 +6716,17 @@ bool idPlayer::SetJKXObjective( const char *id, int action ) {
 		const char *image = presentation->GetString( va( "image_%s", id ) );
 		objectiveSystem->SetStateString( "oq4_new_title", common->GetLocalizedString( title ) );
 		objectiveSystem->SetStateString( "oq4_new_shot", Game_RetainedObjectiveShot( image ).c_str( ) );
-		if ( showNewObjectives ) {
-			ShowObjective( "newObjective" );
-		}
+		objectiveSystem->StateChanged( gameLocal.time );
+		ShowObjective( "newObjective" );
+		CancelEvents( &EV_Player_JKXCloseObjectiveNotice );
+		PostEventMS( &EV_Player_JKXCloseObjectiveNotice, 5000 );
 	} else if ( objectiveSystem != NULL && action == JKX_OBJECTIVE_SUCCEED && state != previous &&
 				( state & JKX_OBJECTIVE_VISIBLE ) ) {
 		objectiveSystem->SetStateString( "oq4_done_title", common->GetLocalizedString( title ) );
+		objectiveSystem->StateChanged( gameLocal.time );
 		ShowObjective( "newObjectiveComplete" );
+		CancelEvents( &EV_Player_JKXCloseCompletedNotice );
+		PostEventMS( &EV_Player_JKXCloseCompletedNotice, 5000 );
 	}
 	return true;
 }
@@ -7917,7 +7953,7 @@ void idPlayer::UpdateWeapon( void ) {
  	}
 
 	// update weapon state, particles, dlights, etc
-	weaponViewModel->PresentWeapon( showWeaponViewModel );
+	weaponViewModel->PresentWeapon( CanShowWeaponViewmodel( ) );
 }
 
 /*
@@ -15533,6 +15569,12 @@ void idPlayer::Event_JKXSetActor( const char *field, float value ) {
 	}
 	if ( idStr::Icmp( field, "SET_SABER_OFFENSE" ) == 0 && ( value == 0.0f || value == 1.0f ) ) {
 		spawnArgs.SetInt( "jkx_saber_offense", int( value ) );
+		if ( value > 0.0f ) {
+			const int baton = GetWeaponIndex( "weapon_jkx_baton" );
+			if ( baton > 0 ) {
+				inventory.weapons &= ~( 1 << baton );
+			}
+		}
 		idThread::ReturnInt( 1 );
 		return;
 	}
@@ -17441,6 +17483,18 @@ void idPlayer::Event_HideTip( void ) {
 idPlayer::ShowObjective
 ===============
 */
+void idPlayer::Event_JKXCloseObjectiveNotice( ) {
+	if ( objectiveSystem != NULL ) {
+		HideObjective( "oq4_closeNewObjective" );
+	}
+}
+
+void idPlayer::Event_JKXCloseCompletedNotice( ) {
+	if ( objectiveSystem != NULL ) {
+		HideObjective( "oq4_closeDoneObjective" );
+	}
+}
+
 void idPlayer::ShowObjective( const char *obj ) {
 	objectiveSystem->HandleNamedEvent( obj );
 	objectiveUp = true;
@@ -17524,7 +17578,8 @@ idPlayer::CanShowWeaponViewmodel
 ===============
 */
 bool idPlayer::CanShowWeaponViewmodel( void ) const {
- 	return showWeaponViewModel;
+	return showWeaponViewModel &&
+		   !( IsJK2ForceWorld( ) && weapon != NULL && weapon->spawnArgs.GetBool( "saber_native_presentation" ) );
 }
 
 /*

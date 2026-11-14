@@ -227,6 +227,13 @@ from destruction splash. Converted guards held their crouch under a low
 ceiling and could fire while following an authored navigation goal. The full
 retail route remains open.
 
+Kejim Post's ceiling turrets fire red bolts and aim their barrels at the
+target. The generator force field is visible again and responds to its switch.
+White ceiling lamps keep their neutral color at the dim edges of their light.
+The Bryar shows its charge at the muzzle, and `give all` can supply a working
+saber and remotely detonated DetPacks.
+Thrown trip mines sit flush against the surface they hit and emit a steady blue tripwire.
+
 An optional Stun Baton loadout supports both fire inputs, with the retail
 strike damage and reach. Its fixture verified that walls block the strike and
 that it uses no ammo. The Force presentation fixture verified the Lightning

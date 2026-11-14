@@ -547,6 +547,12 @@ this will toggle the idle idSound on and off
 void idSound::Event_Trigger( idEntity *activator ) {
 	if ( spawnArgs.GetBool( "jkx_speaker_on_activator" ) && !gameLocal.isMultiplayer && gameLocal.world != NULL &&
 		 idStr::Icmp( gameLocal.world->spawnArgs.GetString( "jkx_title" ), "jk2" ) == 0 ) {
+		if ( !spawnArgs.GetBool( "s_looping" ) ) {
+			if ( activator != NULL && activator != this && activator != gameLocal.world ) {
+				activator->StartSoundShader( refSound.shader, SND_CHANNEL_ANY, 0, false, NULL );
+			}
+			return;
+		}
 		idSoundEmitter *emitter = soundSystem->EmitterForIndex( SOUNDWORLD_GAME, refSound.referenceSoundHandle );
 		if ( emitter != NULL && emitter->CurrentlyPlaying( ) ) {
 			DoSound( false );

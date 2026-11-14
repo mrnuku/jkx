@@ -5,6 +5,10 @@ class rvWeaponJKXBryar : public rvWeapon {
 public:
 	CLASS_PROTOTYPE( rvWeaponJKXBryar );
 
+	int JKXChargeStart( ) const override {
+		return chargeStart;
+	}
+
 	void Spawn( );
 	void CleanupWeapon( ) override;
 	void Save( idSaveGame *savefile ) const;
