@@ -2577,6 +2577,9 @@ bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, cons
 					out.Text( "\"\n\"jkx_toggle_brush_output\" \"1\"\n\"jkx_source_target\" \"" );
 					out.Text( runner.relayTarget );
 				}
+				if ( runner.securityDisplay ) {
+					out.Text( "\"\n\"jkx_visibility_group\" \"kejim_security_display" );
+				}
 				if ( runner.shaderFrames ) {
 					out.Text( "\"\n\"jkx_shader_frames\" \"1\"\n\"jkx_anim_end\" \"" );
 					out.Integer( runner.shaderEndFrame );

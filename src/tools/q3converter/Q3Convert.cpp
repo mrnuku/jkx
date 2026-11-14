@@ -5774,6 +5774,15 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 					: ( activationOnlyBreakable ? 1 : 32 | thinBreakableFlag ); // Raven INVINCIBLE or HEAVY_WEAP.
 			const bool generatorSwitch =
 				usable && index == 234 && flags == 64 && entities.Find( index, "target" ) != NULL;
+			const bool securityToggleReceiver = usable && flags == 1 &&
+												( strcmp( runner.targetName, "toggle_panel1_off" ) == 0 ||
+												  strcmp( runner.targetName, "toggle_panel2_off" ) == 0 );
+			const bool securityToggleSwitch	  = usable && flags == 64 &&
+												( strcmp( runner.targetName, "toggle_panel1_on" ) == 0 ||
+												  strcmp( runner.targetName, "toggle_panel2_on" ) == 0 );
+			const bool unnamedStaticUsable	  = usable && flags == 0 && callback[ 0 ] == '\0' &&
+												entities.Find( index, "target" ) == NULL &&
+												entities.Find( index, "endframe" ) == NULL;
 			char	   monitorTarget[ 128 ];
 			const bool securityMonitor =
 				usable && index == 52 && flags == ( 8 | 64 ) && haveSecurityBundle &&
@@ -5789,17 +5798,17 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 			const int  supplyIndex = index == 1605 ? 1 : index == 1611 ? 2 : index == 1617 ? 3 : index == 1623 ? 4 : 0;
 			const int  supplyFlags = 32 | 64; // Raven GOODIE and PLAYER_USE.
 			const bool supplyDoor  = door && supplyIndex != 0 && flags == supplyFlags;
-			const int	usableFlags = comboSwitch || securityMonitor   ? ( 8 | 64 )
-									  : generatorSwitch || mouseSwitch ? 64
-																	   : 1;
+			const int	usableFlags = comboSwitch || securityMonitor						   ? ( 8 | 64 )
+									  : generatorSwitch || mouseSwitch || securityToggleSwitch ? 64
+																							   : 1;
 			char modelName[ 32 ];
 			if ( ( int( flags ) & ~( door ? doorCrusher | doorLocked | doorToggle | ( supplyDoor ? supplyFlags : 0 )
 										  : ( breakable	   ? breakableFlags
 											  : towerMover ? sourceCrusherFlag
 														   : usableFlags ) ) ) != 0 ||
 				 ( frameStatic && flags != 0 ) || ( !usable && callback[ 0 ] != '\0' ) ||
-				 ( usable && !generatorSwitch && !securityMonitor && runner.targetName[ 0 ] == '\0' &&
-				   runner.scriptTargetName[ 0 ] == '\0' ) ||
+				 ( usable && !generatorSwitch && !securityMonitor && !unnamedStaticUsable &&
+				   runner.targetName[ 0 ] == '\0' && runner.scriptTargetName[ 0 ] == '\0' ) ||
 				 ( !scriptedMover && !hologram && !walkwayHall2b &&
 				   ( runner.origin[ 0 ] != 0 || runner.origin[ 1 ] != 0 || runner.origin[ 2 ] != 0 ) ) ||
 				 ( !breakable && entities.Find( index, "health" ) != NULL ) ||
@@ -6034,6 +6043,16 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 				++usableCount;
 				continue;
 			}
+			if ( securityToggleSwitch ) {
+				if ( callback[ 0 ] != '\0' ||
+					 !RunnerText( entities, index, "target", runner.relayTarget, sizeof( runner.relayTarget ) ) ) {
+					return false;
+				}
+				runner.playerUseBrush = true;
+				runners.entries.Append( runner );
+				++usableCount;
+				continue;
+			}
 			if ( securityMonitor ) {
 				if ( modelIndex != 22 || runner.wait != 3 || runner.delay != 0 || callback[ 0 ] != '\0' ||
 					 runner.targetName[ 0 ] != '\0' || runner.scriptTargetName[ 0 ] != '\0' ||
@@ -6138,7 +6157,7 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 				}
 				if ( !RunnerText( entities, index, "target", runner.relayTarget, sizeof( runner.relayTarget ) ) ||
 					 ( ( callback[ 0 ] != '\0' || runner.relayTarget[ 0 ] != '\0' ) &&
-					   ( endFrame == 0 || runner.delay != 0 || runner.wait != 0 ||
+					   ( ( endFrame == 0 && !securityToggleReceiver ) || runner.delay != 0 || runner.wait != 0 ||
 						 entities.Find( index, "target2" ) != NULL ||
 						 entities.Find( index, "deathscript" ) != NULL ) ) ) {
 					common->Warning( "q3Convert: deferred usable entity %d (unsupported callback or output fields)",
@@ -6147,6 +6166,11 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 				}
 				runner.shaderFrames	  = true;
 				runner.shaderEndFrame = int( endFrame );
+				runner.securityDisplay = firstWalkwayPost && endFrame == 0 &&
+										 ( strcmp( runner.targetName, "display_none" ) == 0 ||
+										   strcmp( runner.targetName, "display_green" ) == 0 ||
+										   strcmp( runner.targetName, "display_red" ) == 0 ||
+										   strcmp( runner.targetName, "display_all" ) == 0 );
 			}
 			if ( breakable ) {
 				if ( laserBreakable ) {
