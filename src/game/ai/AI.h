@@ -809,7 +809,7 @@ public:
 	bool HasJKXRifleShot( idActor &target, const idVec3 &muzzle );
 	void					GetMuzzle						( jointHandle_t joint, idVec3 &muzzle, idMat3 &axis );
 	void					LerpLookAngles					( idAngles &curAngles, idAngles newAngles, float orientationJointYaw, float focusRate );
-	void UpdateJKXCrouchRifleSpine( );
+	void UpdateJKXAimSpine( );
 	virtual bool			UpdateAnimationControllers		( void );
 
 	// AI script state management
@@ -1174,6 +1174,7 @@ private:
 
 	void					Event_Attack						( const char* attackName, const char* jointName );
 	void Event_JKXScriptedE11Shot( const char *jointName );
+	void Event_JKXCombatE11Shot( const char *jointName, int targetSpawnId );
 	void					Event_AttackMelee					( const char *meleeDefName );
 
 	void					Event_DirectDamage					( idEntity *damageTarget, const char *damageDefName );

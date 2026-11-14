@@ -74,15 +74,33 @@ following the retail command clamp and crouch scale.
 The special retail allowances for combat, unlocked doors and breakable glass
 are still **unverified**. The in-game NPC check does not qualify Kyle's roll.
 
+JK2's `CG_G2ClientSpineAngles` distributes half the view pitch across the
+lower lumbar, upper lumbar and thoracic joints in a 40/40/20 split. Kyle
+uses this bend during third-person gameplay, including relaxed poses. In an
+isolated Kejim Post test at level and 60 degrees up and down, his back and
+rifle followed the view while the root stayed level. Jan uses the same
+pitch split in her aim-ready and firing poses. The scripted door and combat
+burst checks still passed with her updated pose. A matched OpenJK2 visual
+run was outside this check.
+
 Kejim Post's `check_bigdoor.ibi` holds Jan's trigger for 750 ms after she
 reaches `shoot_bigdoor` and faces `aim_at_door`. Retail `ext_data/npcs.cfg`
 assigns Jan rank `lt`, which enables E-11 alternate fire in `NPC_spawn.cpp`.
-JKX starts Jan in that mode and uses the retail difficulty-based spacing
-for the scripted burst. The explicit trigger takes priority over the combat
-fire restriction, and releasing it cancels pending shots.
-An isolated hard-difficulty Post diagnostic placed Jan at the authored marker
-and logged four shots 208, 192 and 208 ms apart during the trigger window.
-Jan's approach and the full encounter were outside that diagnostic.
+JKX starts Jan in that mode for the scripted shot and enemy combat. Retail
+`ext_data/weapons.dat` sets the E-11 alternate shot interval to 150 ms.
+`NPC_combat.cpp` initializes the count to three on the opening shot and
+counts down on subsequent attack requests. An uninterrupted burst can fire
+four bolts before the skill-dependent recovery. JKX cancels combat follow-up
+shots if the enemy changes, dies or can no longer be shot, and releasing the
+scripted trigger cancels the scripted follow-ups. The scripted shots use the
+authored aim marker from the rifle muzzle.
+
+An isolated Kejim Post diagnostic at 1920×1080 placed Jan at the authored
+door marker. It recorded four shots 160, 144 and 160 ms apart, and a capture
+showed impacts around the door's center. Once enemy acquisition was
+re-enabled, Jan independently acquired a retail stormtrooper and fired two
+full bursts at the same measured intervals. The full approach and an
+uninterrupted retail-to-JKX gameplay comparison were outside this diagnostic.
 After Kyle's wait-here line, the retail callback clears the escort state
 and permits Jan to fight. JKX disables the SDK's proximity sensing in
 that callback's wait state. Jan holds her position while turning and
@@ -99,6 +117,54 @@ The Kejim Post refresh staged 16 retail sources. An isolated check in the
 console room confirmed an active OpenAL voice for the nearby loop and
 distance culling for the other three console loops. The native speaker
 timer also logged intermittent console sample starts.
+
+### Upper chamber core lift encounter
+
+Retail stormtroopers call `NPC_FaceEnemy` during combat and continue toward
+pending ICARUS navigation goals. JKX now lets the native turn controller
+update during a combat firing action. Script-directed facing and movement
+retain priority.
+
+When the upper chamber core spawns its squad, the actors' first catwalk
+requests arrive before the lift reaches the upper floor. The previous build
+reported unreachable goals and left pursuit disabled. The JKX navigation
+task now waits on the platform and checks for a clear, supported walk onto
+the static AAS network. Kejim Post diagnostics used the authored core
+runner. All three normal-skill troopers and their officer left the platform,
+reached their scripted positions and re-enabled pursuit. One diagnostic
+also recorded E-11 shots at Kyle. This checks the encounter in isolation.
+A continuous playthrough and matched retail visual comparison remain open.
+
+### Lower generator and blue clearance
+
+The lower generator route contains the blue-clearance pickup trigger 231,
+generator force-field switch 285, and squad 18 trigger 320. The retail
+`anger_gen` script explicitly assigns Kyle to the generator guards and
+enables pursuit. Before the tactics change, the two named stormtroopers and
+officer stayed at their spawn origins in the isolated diagnostic.
+
+JKX now allows a rifle NPC with a script-assigned visible enemy to advance to
+a closer authored combat point when chase is allowed. The existing nearest
+point behavior takes precedence. The isolated Release diagnostic ran the
+authored squad and alert callbacks. The officer and one named trooper
+advanced using combat points 1231, 1222, 1223 and 1232. The other named
+trooper held a firing position and shot at Kyle. The normal player route
+through the switches and a matched retail run remain unverified.
+
+### Jan's security-post rescue
+
+At capture 46, the authored `need_jan` sequence leaves Jan in a scripted
+ambush state. The rescue callback assigns Kyle as her leader. Previously
+that assignment could leave the old movement and animation in control.
+Selecting `BS_FOLLOW_LEADER` now ends that scripted state and restores the
+normal torso and leg states.
+
+A windowed Release diagnostic in Kejim Post entered the authored ambush
+callback, applied a held pose to reproduce the stale state, and ran the
+rescue callback. Jan left the held pose and followed Kyle to two positions
+in the room. This checked the handoff in isolation. The original `jan1`
+save was preserved. Its copy failed to restore on the current build at the
+view weapon's pending GUI event count.
 
 ## Kejim mission objectives
 

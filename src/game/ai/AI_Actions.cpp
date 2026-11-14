@@ -500,8 +500,8 @@ void idAI::PerformAction ( const char* stateName, int blendFrames, bool noPain )
 
 bool idAI::PerformAction ( rvAIAction* action, bool (idAI::*condition)(rvAIAction*,int), rvAIActionTimer* timer ) {
 	const bool authoredFire = action == &actionRangedAttack && spawnArgs.GetBool( "jkx_force_fire" );
-	const bool authoredE11Burst =
-		authoredFire && spawnArgs.GetBool( "jkx_e11_alt_fire" ) && spawnArgs.GetString( "def_attack_e11" )[ 0 ] != '\0';
+	const bool altE11Burst	= action == &actionRangedAttack && spawnArgs.GetBool( "jkx_e11_alt_fire" ) &&
+							  spawnArgs.GetString( "def_attack_e11" )[ 0 ] != '\0';
 	// If we arent ignoring simple think then dont perform this action on a simple think frame
 	if ( !authoredFire && !action->fl.noSimpleThink && aifl.simpleThink ) {
 		return false;
@@ -514,13 +514,13 @@ bool idAI::PerformAction ( rvAIAction* action, bool (idAI::*condition)(rvAIActio
 	}
 	
 	// Action timers still running?
-	if ( authoredE11Burst ? gameLocal.time < spawnArgs.GetInt( "jkx_authored_e11_next" )
-						  : !action->timer.IsDone( actionTime ) ) {
+	if ( altE11Burst ? gameLocal.time < spawnArgs.GetInt( "jkx_authored_e11_next" )
+					 : !action->timer.IsDone( actionTime ) ) {
 		action->status = rvAIAction::STATUS_FAIL_TIMER;
 		return false;
 	}
 
-	if ( !authoredE11Burst && timer && !timer->IsDone( actionTime ) ) {
+	if ( !altE11Burst && timer && !timer->IsDone( actionTime ) ) {
 		action->status = rvAIAction::STATUS_FAIL_EXTERNALTIMER;
 		return false;
 	}
@@ -606,7 +606,8 @@ bool idAI::PerformAction ( rvAIAction* action, bool (idAI::*condition)(rvAIActio
 	}
 	
 	// Random chance?
-	if ( !authoredE11Burst && action->chance < 1.0f && gameLocal.random.RandomFloat( ) > action->chance ) {
+	if ( !( authoredFire && altE11Burst ) && action->chance < 1.0f &&
+		 gameLocal.random.RandomFloat( ) > action->chance ) {
 		action->status = rvAIAction::STATUS_FAIL_CHANCE;
 		action->timer.Clear ( actionTime );
 		action->timer.Add ( 100 );
@@ -621,15 +622,21 @@ bool idAI::PerformAction ( rvAIAction* action, bool (idAI::*condition)(rvAIActio
 		return false;		
 	}
 
-	// Disallow turning during action?
-	if ( action->fl.noTurn ) {	
-		OverrideFlag ( AIFLAGOVERRIDE_NOTURN, true );
+	// JK2 keeps updating combat facing while the rifle animation plays.
+	const bool trackRangedTarget = action == &actionRangedAttack && !authoredFire && enemy.ent != NULL &&
+								   !gameLocal.isMultiplayer && gameLocal.world != NULL &&
+								   idStr::Cmp( gameLocal.world->spawnArgs.GetString( "jkx_title" ), "jk2" ) == 0;
+	if ( action->fl.noTurn && !trackRangedTarget ) {
+		OverrideFlag( AIFLAGOVERRIDE_NOTURN, true );
 	}
 
 	// Perform the raw action
 	PerformAction ( action->state, action->blendFrames, action->fl.noPain );
 	if ( authoredFire ) {
 		spawnArgs.SetBool( "jkx_force_fire_action", true );
+	}
+	if ( trackRangedTarget ) {
+		spawnArgs.SetBool( "jkx_track_ranged_target", true );
 	}
 
 	// Override legs for this state?

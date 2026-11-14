@@ -168,6 +168,9 @@ in the alpha pass. The supply rack keeps the retail difficulty split between
 bacta and collectible light-amplification goggles. The goggles' active
 viewing effect remains open.
 
+Jan fires E-11 alternate-fire bursts during combat in Kejim Post and aims
+her scripted shots at the center of the entrance door.
+
 JK2 stormtroopers start with pursuit enabled and honor scripted chase
 disables. Scripted movement uses the actor's converted walk and run speeds.
 Retail Gonk rates are 30 and 40 units per second. Jan and the stock

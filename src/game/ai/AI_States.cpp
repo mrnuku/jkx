@@ -419,7 +419,8 @@ static bool JKXRangedChaseEnabled( const idDict &args ) {
 }
 
 stateResult_t idAI::State_CombatRanged ( const stateParms_t& parms ) {
-	if ( spawnArgs.GetBool( "jkx_cover_nearest" ) && UpdateJKXCombatPoint( ) ) {
+	if ( ( spawnArgs.GetBool( "jkx_cover_nearest" ) || spawnArgs.FindKey( "jkx_script_enemy" ) != NULL ) &&
+		 UpdateJKXCombatPoint( ) ) {
 		if ( !move.fl.moving && enemy.ent != NULL ) {
 			TurnToward( enemy.lastKnownPosition );
 		}
@@ -494,6 +495,13 @@ Stay put and shoot at the enemy when nearby
 ================
 */
 stateResult_t idAI::State_CombatTurret ( const stateParms_t& parms ) {
+	if ( spawnArgs.FindKey( "jkx_script_enemy" ) != NULL && UpdateJKXCombatPoint( ) ) {
+		if ( !move.fl.moving ) {
+			TurnToward( enemy.lastKnownPosition );
+		}
+		UpdateAction( );
+		return SRESULT_WAIT;
+	}
 	// Turn toward the enemy if visible but not in fov
 	if ( IsEnemyVisible ( ) && !enemy.fl.inFov ) {
 		TurnToward ( enemy.lastKnownPosition );
@@ -1575,6 +1583,7 @@ stateResult_t idAI::State_Torso_FinishAction ( const stateParms_t& parms ) {
 		spawnArgs.Delete( "jkx_force_fire_action" );
 	}
 
+	spawnArgs.Delete( "jkx_track_ranged_target" );
 	RestoreFlag ( AIFLAGOVERRIDE_DISABLEPAIN );
 	RestoreFlag ( AIFLAGOVERRIDE_DAMAGE );
 	RestoreFlag ( AIFLAGOVERRIDE_NOTURN );
