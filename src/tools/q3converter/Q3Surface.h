@@ -25,7 +25,10 @@ enum nativeSurfaceFlag_t {
 	SURFACE_NO_IMPACT  = 4,
 	SURFACE_NO_MARKS   = 8,
 	SURFACE_NO_STEPS   = 16,
-	SURFACE_FLAG_COUNT = 32
+	SURFACE_REFLECT			   = 32,
+	SURFACE_FLAG_BITS		   = 6,
+	SURFACE_FLAG_COUNT		   = 1 << SURFACE_FLAG_BITS,
+	SURFACE_BASE_PROFILE_COUNT = SURFACE_TYPE_COUNT * SURFACE_REFLECT
 };
 
 struct nativeSurfaceProfile_t {
@@ -39,8 +42,8 @@ inline const char *NativeSurfaceName( nativeSurfaceType_t type ) {
 }
 
 inline const char *NativeSurfaceFlagName( int bit ) {
-	const char *names[ 5 ] = { "slick", "nodamage", "noimpact", "noOverlays", "nosteps" };
-	return bit >= 0 && bit < 5 ? names[ bit ] : NULL;
+	const char *names[ SURFACE_FLAG_BITS ] = { "slick", "nodamage", "noimpact", "noOverlays", "nosteps", "bounce" };
+	return bit >= 0 && bit < SURFACE_FLAG_BITS ? names[ bit ] : NULL;
 }
 
 inline int RavenMaterialId( const char *name ) {
@@ -82,9 +85,10 @@ inline nativeSurfaceProfile_t NativeRavenSurface( unsigned int flags ) {
 	if ( ( flags & raven::MATERIAL_MASK ) == 0 && ( flags & raven::SURF_METALSTEPS ) != 0 ) {
 		result.type = SURFACE_METAL;
 	}
-	const unsigned int source[ 5 ] = { raven::SURF_SLICK, raven::SURF_NODAMAGE, raven::SURF_NOIMPACT,
-									   raven::SURF_NOMARKS, raven::SURF_NOSTEPS };
-	for ( int i = 0; i < 5; ++i ) {
+	const unsigned int source[ SURFACE_FLAG_BITS ] = { raven::SURF_SLICK,	 raven::SURF_NODAMAGE,
+													   raven::SURF_NOIMPACT, raven::SURF_NOMARKS,
+													   raven::SURF_NOSTEPS,	 raven::SURF_FORCEFIELD };
+	for ( int i = 0; i < SURFACE_FLAG_BITS; ++i ) {
 		if ( ( flags & source[ i ] ) != 0 ) {
 			result.flags |= 1u << i;
 		}
@@ -93,7 +97,16 @@ inline nativeSurfaceProfile_t NativeRavenSurface( unsigned int flags ) {
 }
 
 inline int NativeSurfaceKey( const nativeSurfaceProfile_t &profile ) {
-	return int( profile.type ) * SURFACE_FLAG_COUNT + int( profile.flags );
+	// Keep the prior numeric keys for surfaces without the reflection flag.
+	return int( profile.type ) * SURFACE_REFLECT + int( profile.flags & ( SURFACE_REFLECT - 1 ) ) +
+		   ( ( profile.flags & SURFACE_REFLECT ) != 0 ? SURFACE_BASE_PROFILE_COUNT : 0 );
+}
+
+inline nativeSurfaceProfile_t NativeSurfaceFromKey( int key ) {
+	nativeSurfaceProfile_t profile;
+	profile.type  = nativeSurfaceType_t( key % SURFACE_BASE_PROFILE_COUNT / SURFACE_REFLECT );
+	profile.flags = unsigned( key % SURFACE_REFLECT ) | ( key >= SURFACE_BASE_PROFILE_COUNT ? SURFACE_REFLECT : 0 );
+	return profile;
 }
 } // namespace q3converter
 #endif

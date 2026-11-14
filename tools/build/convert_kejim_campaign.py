@@ -93,6 +93,7 @@ PHASES = {
         ("jk2-turret-audio", "sound/q3convert_jkx_turret_fire.sndshd"),
         ("jk2-light-amp-goggles", "def/jkx_light_amp_goggles.def"),
         ("jk2-post-generator", "models/jk2/jkx_post_generator.lwo"),
+        ("jk2-post-radar-dish", "models/jk2/jkx_post_radar_dish.lwo"),
         ("jk2-turret-effects", "def/jkx_turret_effects.def"),
         ("jk2-base-ceiling-turret", "def/jkx_base_ceiling_turret.def"),
         ("fixed-beam-assets", "materials/jk2/jkx_target_beam.mtr"),
@@ -127,6 +128,7 @@ ADDITIONAL_OUTPUTS = {
     "jk2-player-detpack": "models/jk2/jkx_detpack_deployed.lwo",
     "jk2-arsenal-pickups": "models/jk2/jkx_arsenal_rockets.lwo",
     "jk2-post-core-beam": "textures/jk2/jkx_core_beam.jpg",
+    "jk2-post-generator": "effects/jk2/jkx_generator_sparks.fx",
     "jk2-post-fuel-jets": "effects/jk2/jkx_post_fuel_jet_large.fx",
     "jk2-base-cutter-machine": "models/jk2/jkx_base_cutter_machine.lwo",
     "jk2-base-cinematic-crystal": "models/jk2/jkx_base_cinematic_crystal.lwo",
@@ -555,6 +557,15 @@ def export_scene(run, profile: Path, retail: Path, kind: str, source: Path, ligh
     if kind == "post":
         if f'"nextMap" "q3convert/{STEMS["base"]}"' not in mapped:
             raise ValueError("Post scene is missing its verified transition to Base")
+        radar_movers = {fields.get("jkx_source_script_targetname"): fields
+                        for fields in native_entities.values() if fields.get("classname") == "func_mover"}
+        for name in ("radar_dish", "radar_dish1"):
+            if radar_movers.get(name, {}).get("cinematic") != "1":
+                raise ValueError(f"Post scene is missing its cinematic mover {name}")
+        radar_clip = radar_movers["radar_dish1"].get("clipmodel")
+        if not radar_clip:
+            raise ValueError("Post scene is missing its authored radar collision")
+        require_file((profile / "jkx" / radar_clip).with_suffix(".cm"))
         jan = '"classname" "jkx_jan"\n"name" "q3_jan_347"\n"q3_source_entity" "347"\n"jkx_source_targetname" "jan"'
         jan_fields = mapped.partition(jan)[2].split("\n}", 1)[0]
         if ('"def_attach_e11" "jkx_jan_e11_held"' not in jan_fields

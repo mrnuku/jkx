@@ -1196,18 +1196,25 @@ bool PlanMaterial( const shaderView_t &source, int shader, const materialSetting
 			!plan.sourceSprite && stage.sourceLightingDiffuse && stage.blend == MATERIAL_ALPHA &&
 			plan.stages[ 0 ].blend == MATERIAL_OPAQUE && !plan.stages[ 0 ].sourceLightingDiffuse &&
 			plan.stages[ 0 ].alphaTest == MATERIAL_ALPHA_NONE && !plan.stages[ 0 ].depthWrite;
-		if ( vertexLitAlphaOverlay ) {
+		const bool vertexLitCutoutOverlay =
+			kept > 0 && i == record->firstStage + record->stageCount - 1 && plan.sourceNoLightmap &&
+			plan.sourceOnlyVertexLighting && !plan.sourceSprite && stage.sourceLightingDiffuse &&
+			stage.blend == MATERIAL_OPAQUE && stage.alphaTest == MATERIAL_ALPHA_GE128 &&
+			plan.stages[ 0 ].blend == MATERIAL_OPAQUE && !plan.stages[ 0 ].sourceLightingDiffuse &&
+			plan.stages[ 0 ].alphaTest == MATERIAL_ALPHA_NONE;
+		if ( vertexLitAlphaOverlay || vertexLitCutoutOverlay ) {
 			// Keep the unlit backing image and the mask in separate ordered passes.
 			plan.stages[ 0 ].diffuse = false;
 			plan.nativeSpecular		 = false;
 		}
-		if ( vertexLitAlphaOverlay || ( bactaShell && stage.sourceLightingDiffuse ) ) {
+		if ( vertexLitAlphaOverlay || vertexLitCutoutOverlay || ( bactaShell && stage.sourceLightingDiffuse ) ) {
 			// A native diffuse interaction would discard the authored alpha blend.
 			++plan.approximations;
 		}
-		if ( ( kept != 0 && stage.blend == MATERIAL_OPAQUE ) || ( stage.depthWrite && !stage.diffuse ) ||
+		if ( ( kept != 0 && stage.blend == MATERIAL_OPAQUE && !vertexLitCutoutOverlay ) ||
+			 ( stage.depthWrite && !stage.diffuse ) ||
 			 ( stage.sourceLightingDiffuse && !stage.diffuse && !ambientVertexLitBase && !bactaShell &&
-			   !vertexLitAlphaOverlay ) ) {
+			   !vertexLitAlphaOverlay && !vertexLitCutoutOverlay ) ) {
 			plan.stages.Clear( );
 			return Fail( source, diagnostic, MATERIAL_UNSUPPORTED,
 						 source.Directive( source.Stage( i )->firstDirective )->firstToken );
@@ -1542,9 +1549,6 @@ bool WriteMaterial( const shaderView_t &source, const materialPlan_t &plan, cons
 	if ( plan.sourceCrystalReflectionUv ) {
 		out.Text( "// Raven crystal reflection uses scaled mesh UVs in this conversion.\n" );
 	}
-	if ( plan.sourceForcefield ) {
-		out.Text( "// Raven forcefield retained; gameplay reflection is not material rendering.\n" );
-	}
 	if ( plan.sourceWater ) {
 		out.Text( "water\n" );
 	}
@@ -1590,8 +1594,9 @@ bool WriteMaterial( const shaderView_t &source, const materialPlan_t &plan, cons
 		out.Text( surfaceType );
 		out.Text( "\n" );
 	}
-	const unsigned int surfaceFlags = plan.surface.flags | ( plan.noMarks ? SURFACE_NO_MARKS : 0 );
-	for ( int bit = 0; bit < 5; ++bit ) {
+	const unsigned int surfaceFlags =
+		plan.surface.flags | ( plan.noMarks ? SURFACE_NO_MARKS : 0 ) | ( plan.sourceForcefield ? SURFACE_REFLECT : 0 );
+	for ( int bit = 0; bit < SURFACE_FLAG_BITS; ++bit ) {
 		if ( ( surfaceFlags & ( 1u << bit ) ) != 0 ) {
 			out.Text( NativeSurfaceFlagName( bit ) );
 			out.Text( "\n" );

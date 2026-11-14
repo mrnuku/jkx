@@ -456,6 +456,16 @@ int MaterialFixtures( ) {
 	Check( source.Open( badBake, sizeof( badBake ) ) && !PlanMaterial( source, 0, settings, plan, diagnostic ) &&
 			   diagnostic.error == MATERIAL_BAD_SOURCE,
 		   "malformed bake flag silently accepted" );
+	const unsigned char maskedModel[] = "models/test/preceding {{map earlier.tga}}\n"
+										"models/test/masked {\nq3map_nolightmap\nq3map_onlyvertexlighting\n"
+										"{map backing.tga blendFunc GL_ONE GL_ZERO}\n"
+										"{map backing.tga blendFunc GL_ONE GL_ONE tcMod scroll 5 5}\n"
+										"{map mask.tga alphaFunc GE128 rgbGen lightingDiffuse}\n}\n";
+	Check( source.Open( maskedModel, sizeof( maskedModel ) ) && PlanMaterial( source, 1, settings, plan, diagnostic ) &&
+			   plan.stages.Num( ) == 3 && !plan.nativeSpecular && !plan.translucent && !plan.stages[ 0 ].diffuse &&
+			   plan.stages[ 1 ].blend == MATERIAL_ADD && plan.stages[ 2 ].blend == MATERIAL_OPAQUE &&
+			   plan.stages[ 2 ].alphaTest == MATERIAL_ALPHA_GE128,
+		   "animated backing and cutout model mask lost their source order" );
 	const unsigned char vertexLitBlend[] =
 		"models/test/enclosure\n{\nq3map_nolightmap\nq3map_onlyvertexlighting\n"
 		"{map models/test/enclosure blendFunc GL_ONE GL_ONE_MINUS_SRC_ALPHA rgbGen lightingDiffuse}\n"
@@ -943,9 +953,8 @@ int MaterialFixtures( ) {
 	Check( WriteMaterial( source, plan, "textures/test/clipfield", images, 2, field, settings, diagnostic ),
 		   "forcefield material write failed" );
 	field.bytes.Append( 0 );
-	Check(
-		strstr( reinterpret_cast<const char *>( field.bytes.Ptr( ) ), "gameplay reflection is not material rendering" ),
-		"forcefield material omitted its reflection limitation" );
+	Check( strstr( reinterpret_cast<const char *>( field.bytes.Ptr( ) ), "\nbounce\n" ),
+		   "forcefield material omitted its projectile reflection flag" );
 	Check( PlanMaterial( source, 0, settings, plan, diagnostic ) && !plan.sourceWaveDeform && !plan.sourceWater &&
 			   !plan.sourceSeeThroughSort && !plan.sourceNoVertexShadows,
 		   "material source policies leaked between plans" );

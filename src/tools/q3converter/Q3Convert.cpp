@@ -2288,6 +2288,21 @@ private:
 	idHashIndex			targets;
 };
 
+static bool IsBrushlessForceField( const bspView_t &bsp, const bspModel_t &model ) {
+	if ( model.brushCount != 0 || model.surfaceCount <= 0 || model.surfaceCount > 16 ) {
+		return false;
+	}
+	for ( int i = 0; i < model.surfaceCount; ++i ) {
+		bspSurface_t surface;
+		bspShader_t	 shader;
+		if ( !bsp.ReadSurface( model.firstSurface + i, surface ) || !bsp.ReadShader( surface.shader, shader ) ||
+			 ( shader.surfaceFlags & raven::SURF_FORCEFIELD ) == 0 ) {
+			return false;
+		}
+	}
+	return true;
+}
+
 static bool ReadSourceEffectAim( const entityView_t &entities, const sourceTargetIndex_t &targets, int source,
 								 uint64_t &work, const float origin[ 3 ], float targetOrigin[ 3 ], idVec3 &direction ) {
 	char targetName[ 128 ];
@@ -3033,6 +3048,12 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 			moverAlias != NULL &&
 			( entities.Equal( *moverAlias, "bed1_model" ) || entities.Equal( *moverAlias, "bed2_model" ) ||
 			  entities.Equal( *moverAlias, "bed3_model" ) || entities.Equal( *moverAlias, "bed4_model" ) );
+		const bool radarDish	 = firstWalkwayPost && classname != NULL &&
+								   entities.Equal( *classname, "misc_model_breakable" ) && moverAlias != NULL &&
+								   entities.Equal( *moverAlias, "radar_dish" );
+		const bool radarDishClip = firstWalkwayPost && classname != NULL &&
+								   entities.Equal( *classname, "func_static" ) && moverAlias != NULL &&
+								   entities.Equal( *moverAlias, "radar_dish1" );
 		const bool scriptedMover =
 			examinerMover ||
 			( ( cratePart || ( classname != NULL && entities.Equal( *classname, "func_static" ) ) ) &&
@@ -3184,7 +3205,7 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 			 !ceilingTurret && !refTag && !cameraTrackCorner && !lookPoint && !cockpitSpeaker &&
 			 cinematicAudio == NULL && !sourceBeam && !coreBeam && !mouseBolt && !electricalBeam && !walkwayTrail &&
 			 !forceField && !smallShield && !largeShield && !bacta && !goggles && !floorStation && !placedModel &&
-			 !cargo && !ammoRack && !gunRack && !securityCamera && !coolantSteam && hallSteam == NULL &&
+			 !radarDish && !cargo && !ammoRack && !gunRack && !securityCamera && !coolantSteam && hallSteam == NULL &&
 			 fuelPulse == NULL && fuelSmoke == NULL && !tubeBurst && walkwayExplosion == NULL && tubeStage == 0 &&
 			 beamTrain == NULL && !mouseSpawner && !gonk && !probeDroid && !scriptedMover && !dangerBlock &&
 			 !crystalMover && !crystalCutter && !crystalPod && navGoalSize == 0 &&
@@ -3402,6 +3423,8 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 			}
 			runner.breakable				   = true;
 			runner.breakableUsesAuthoredBounds = true;
+			// The retail shutdown switch also releases JKX's powered generator protection.
+			idStr::Copynz( runner.targetName, "generator_off", sizeof( runner.targetName ) );
 			runner.breakableHealth			   = int( health );
 			const char *wreck				   = "models/jk2/jkx_post_generator_wreck.lwo";
 			if ( fileSystem->ReadFile( wreck, NULL ) > 0 ) {
@@ -4951,6 +4974,22 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 			runners.entries.Append( runner );
 			continue;
 		}
+		if ( radarDish ) {
+			const entityString_t *model	 = entities.Find( index, "model" );
+			const char			 *native = "models/jk2/jkx_post_radar_dish.lwo";
+			if ( model == NULL || !entities.Equal( *model, "models/map_objects/kejim/dish.md3" ) || !hasRunnerOrigin ||
+				 fileSystem->ReadFile( native, NULL ) <= 0 ||
+				 !entities.Vector( index, "mins", runner.scriptedModelBounds[ 0 ], found ) || !found ||
+				 !entities.Vector( index, "maxs", runner.scriptedModelBounds[ 1 ], found ) || !found ) {
+				common->Warning( "q3Convert: missing Kejim radar dish model or authored bounds" );
+				return false;
+			}
+			runner.scriptedMover = true;
+			runner.visualMover	 = true;
+			idStr::Copynz( runner.scriptedModel, native, sizeof( runner.scriptedModel ) );
+			runners.entries.Append( runner );
+			continue;
+		}
 		if ( index == 1714 && crystalMover ) {
 			const entityString_t *model		  = entities.Find( index, "model" );
 			const entityString_t *angle		  = entities.Find( index, "angle" );
@@ -5809,9 +5848,11 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 			const int  supplyIndex = index == 1605 ? 1 : index == 1611 ? 2 : index == 1617 ? 3 : index == 1623 ? 4 : 0;
 			const int  supplyFlags = 32 | 64; // Raven GOODIE and PLAYER_USE.
 			const bool supplyDoor  = door && supplyIndex != 0 && flags == supplyFlags;
-			const int	usableFlags = comboSwitch || securityMonitor						   ? ( 8 | 64 )
-									  : generatorSwitch || mouseSwitch || securityToggleSwitch ? 64
-																							   : 1;
+			constexpr int startOffForceField = 1 | 16;
+			const int	  usableFlags		 = usable && flags == startOffForceField ? startOffForceField
+											   : comboSwitch || securityMonitor		 ? ( 8 | 64 )
+											   : generatorSwitch || mouseSwitch || securityToggleSwitch ? 64
+																										: 1;
 			char modelName[ 32 ];
 			if ( ( int( flags ) & ~( door ? doorCrusher | doorLocked | doorToggle | ( supplyDoor ? supplyFlags : 0 )
 										  : ( breakable	   ? breakableFlags
@@ -5832,10 +5873,22 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 			bspModel_t model;
 			if ( modelIndex <= 0 || modelIndex >= bsp.RecordCount( LUMP_MODELS ) || *end != '\0' ||
 				 !bsp.ReadModel( int( modelIndex ), model ) ||
-				 ( !examinerMover && !comboSwitch && model.surfaceCount <= 0 &&
+				 ( !examinerMover && !radarDishClip && !comboSwitch && model.surfaceCount <= 0 &&
 				   !( walkwayFloor && walkway->surfaceCount == 0 ) && !( brokenPipes && index == 13 ) ) ||
 				 ( model.brushCount == 0 && !usable && !hallwaySkin && !thinBreakable ) ) {
 				common->Warning( "q3Convert: deferred usable entity %d (invalid brush model)", index );
+				continue;
+			}
+			const bool brushlessShield = usable && flags == startOffForceField && IsBrushlessForceField( bsp, model );
+			if ( usable && flags == startOffForceField && !brushlessShield ) {
+				continue;
+			}
+			if ( brushlessShield ) {
+				runner.projectileShield = true;
+				runner.inactive			= true;
+				runner.usableModel		= int( modelIndex );
+				runners.entries.Append( runner );
+				++usableCount;
 				continue;
 			}
 			if ( brokenPipes ) {
@@ -6013,6 +6066,7 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 					return false;
 				}
 				runner.inactive = ( int( flags ) & 1 ) != 0;
+				runner.projectileShield = true;
 				if ( coreField ) {
 					bspBrush_t brush;
 					if ( model.firstBrush != 6268 || model.firstSurface != 13433 ||
@@ -6158,6 +6212,7 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 				}
 			}
 			runner.scriptedMover = scriptedMover;
+			runner.collisionOnlyMover = radarDishClip;
 			runner.inactive	   = ( int( flags ) & 1 ) != 0;
 			if ( usable ) {
 				float endFrame = 0;
@@ -6223,10 +6278,26 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 					}
 				}
 				float health = activationOnlyBreakable ? 0.0f : 10.0f;
-				if ( runner.delay != 0 || runner.wait != 0 || entities.Find( index, "paintarget" ) != NULL ||
-					 entities.Find( index, "model2" ) != NULL || entities.Find( index, "splashDamage" ) != NULL ||
-					 entities.Find( index, "splashRadius" ) != NULL || entities.Find( index, "team" ) != NULL ||
-					 !entities.Scalar( index, "health", health, found ) ||
+				if ( entities.Find( index, "paintarget" ) != NULL ) {
+					int		   shield;
+					char	   shieldModel[ 32 ];
+					int		   shieldModelIndex;
+					bspModel_t shieldBounds;
+					if ( !RunnerText( entities, index, "paintarget", runner.painTarget, sizeof( runner.painTarget ) ) ||
+						 !sourceTargets.FindUnique( runner.painTarget, work, shield ) ||
+						 !RunnerText( entities, shield, "model", shieldModel, sizeof( shieldModel ) ) ||
+						 shieldModel[ 0 ] != '*' ||
+						 !ModelIndex( shieldModel + 1, bsp.RecordCount( LUMP_MODELS ), shieldModelIndex ) ||
+						 !bsp.ReadModel( shieldModelIndex, shieldBounds ) ||
+						 !IsBrushlessForceField( bsp, shieldBounds ) ) {
+						common->Warning( "q3Convert: deferred breakable %d (unsupported pain target)", index );
+						continue;
+					}
+					runner.externalBrushClip = true;
+				}
+				if ( runner.delay != 0 || runner.wait != 0 || entities.Find( index, "model2" ) != NULL ||
+					 entities.Find( index, "splashDamage" ) != NULL || entities.Find( index, "splashRadius" ) != NULL ||
+					 entities.Find( index, "team" ) != NULL || !entities.Scalar( index, "health", health, found ) ||
 					 health < ( activationOnlyBreakable ? 0.0f : 1.0f ) || health > 100000.0f ||
 					 health != float( int( health ) ) ||
 					 !RunnerText( entities, index, "target", runner.relayTarget, sizeof( runner.relayTarget ) ) ) {
@@ -6643,6 +6714,27 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 											busyBytes, busyScript, work, runners, &soundContext ) ) {
 				return false;
 			}
+		}
+		if ( path.Icmp( "scripts/kejim_post/rotate_dish.ibi" ) == 0 ) {
+			// Keep camera ownership in the switch thread, including when a mover command fails.
+			idStr scriptText;
+			scriptText.Append( translated.GetDataPtr( ), translated.Length( ) );
+			const char camera[] = "if ( !sys.jkxCameraBegin( \"radar_cam\", 90.000 ) ) { return; }";
+			const char dispatch[] =
+				"owner.jkxAffect( \"radar_dish\", \"jkx_icarus_runner_256_affect_798\", \"runner_256:798\" );";
+			if ( scriptText.Find( camera ) < 0 || scriptText.Find( dispatch ) < 0 ) {
+				return false;
+			}
+			scriptText.Replace( "\tsys.firstPerson();\n", "" );
+			scriptText.Replace( camera, "entity dish = sys.getEntity( \"q3_mover_352\" );\n"
+										"\tif ( !dish || !sys.jkxCameraBegin( \"radar_cam\", 90.000 ) ) { return; }" );
+			scriptText.Replace( dispatch, "jkx_icarus_runner_256_affect_798( dish );\n\tsys.firstPerson();" );
+			translated.Clear( false );
+			if ( translated.Write( scriptText.c_str( ), scriptText.Length( ) ) != scriptText.Length( ) ) {
+				return false;
+			}
+			// Retail's target string has no receiver. The trigger's use script owns this action.
+			runner.relayTarget[ 0 ] = '\0';
 		}
 		if ( coolantShutdown ) {
 			static const char shutdownWrapper[] =
@@ -9089,6 +9181,32 @@ static void ExportLitScene( const bspView_t &bsp, const unsigned char *bytes, in
 			if ( usableModel == 0 || campaign.entries[ i ].placedModel[ 0 ] != '\0' ||
 				 exportedUsables.FindIndex( usableModel ) >= 0 ) {
 				continue;
+			}
+			if ( campaign.entries[ i ].collisionOnlyMover || campaign.entries[ i ].externalBrushClip ) {
+				const idStr name	  = outputNamespace.Assets( "models" ) + stem + va( "_clip_b%d.lwo", usableModel );
+				idStr		collision = name;
+				collision.SetFileExtension( "cm" );
+				idFile_Memory brush;
+				mapSettings_t brushSettings;
+				mapReport_t	  brushReport;
+				if ( fileSystem->ReadFile( collision, NULL ) >= 0 ||
+					 !WriteBrushCollisionEntity( bsp, usableModel, brush, brushSettings, brushReport ) ) {
+					success = false;
+					break;
+				}
+				Lexer lexer( LEXFL_NOFATALERRORS );
+				lexer.LoadMemory( brush.GetDataPtr( ), brush.Length( ), name.c_str( ) );
+				idMapEntity *entity = idMapEntity::Parse( lexer, false, CURRENT_MAP_VERSION, false );
+				success =
+					entity != NULL && collisionModelManager->WriteCollisionModelForMapEntity( entity, name, false );
+				delete entity;
+				if ( success ) {
+					owned.Append( collision );
+				}
+				if ( !success || campaign.entries[ i ].collisionOnlyMover ) {
+					exportedUsables.Append( usableModel );
+					continue;
+				}
 			}
 			const idStr output	= outputNamespace.Assets( "models" ) + stem + va( "_b%d.lwo", usableModel );
 			const idStr pending = output + ".pending";
@@ -14782,6 +14900,50 @@ static void ExportForceLightningAsset( const char *base ) {
 	common->Printf( "q3Convert: exported native Force lightning using retail lightning3 texture\n" );
 }
 
+static void ExportGeneratorSparks( const char *base ) {
+	const idStr image		   = "textures/jk2/jkx_generator_sparks.jpg";
+	const idStr material	   = "materials/jk2/jkx_generator_sparks.mtr";
+	const idStr effect		   = "effects/jk2/jkx_generator_sparks.fx";
+	const char	materialText[] = "jkx/generator/sparks\n{\ntranslucent\nnoShadows\ntwoSided\n"
+								 "{ blend add map textures/jk2/jkx_generator_sparks.jpg colored }\n}\n";
+	const char	effectText[]   = "effect effects/jk2/jkx_generator_sparks\n{\nsize 128\n"
+								 "spawner \"arc\" { count 1,1 locked electricity { duration 0.15,0.225 blend add "
+								 "fork 1 jitterRate 0.04 jitterSize 3,5,5 material \"jkx/generator/sparks\"\n"
+								 "start { size { point 5 } tint { point 1,1,1 } fade { point 1 } "
+								 "length { line 0,0,0,0,0,0 useEndOrigin } }\n"
+								 "motion { size { envelope linear } fade { envelope linear } }\n"
+								 "end { size { point 1 } fade { point 0 } } } } }\n";
+	const idStr paths[]		   = { image, material, effect };
+	for ( const idStr &path : paths ) {
+		if ( fileSystem->ReadFile( path, NULL ) >= 0 ) {
+			common->Warning( "q3Convert: generator sparks output already exists: %s", path.c_str( ) );
+			return;
+		}
+	}
+	assetSet_t			  assets;
+	assetReference_t	  source;
+	idList<unsigned char> bytes;
+	if ( !OpenSources( base, assets ) || !assets.Find( "gfx/misc/blueline.jpg", source ) ||
+		 !assets.Read( source, bytes, 1024u * 1024u ) ) {
+		common->Warning( "q3Convert: missing retail generator spark image" );
+		return;
+	}
+	if ( PublishGeneratedFile( image, bytes.Ptr( ), bytes.Num( ) ) &&
+		 PublishGeneratedFile( material, materialText, sizeof( materialText ) - 1 ) &&
+		 PublishGeneratedFile( effect, effectText, sizeof( effectText ) - 1 ) &&
+		 DeclManager_RegisterFile( material, DECL_MATERIAL ) && DeclManager_RegisterFile( effect, DECL_EFFECT ) ) {
+		const idDecl *decl = declManager->FindType( DECL_EFFECT, "effects/jk2/jkx_generator_sparks", false );
+		if ( decl != NULL && decl->GetState( ) != DS_DEFAULTED ) {
+			common->Printf( "q3Convert: exported generator sparks using the retail blueLine texture\n" );
+			return;
+		}
+	}
+	for ( const idStr &path : paths ) {
+		fileSystem->RemoveFileChecked( path );
+	}
+	common->Warning( "q3Convert: could not export generator sparks" );
+}
+
 static void ExportFixedBeamAsset( const char *base, bool coreBeam = false ) {
 	const idStr image		= coreBeam ? "textures/jk2/jkx_core_beam.jpg" : "textures/jk2/jkx_target_beam.jpg";
 	const idStr material	= coreBeam ? "materials/jk2/jkx_core_beam.mtr" : "materials/jk2/jkx_target_beam.mtr";
@@ -18486,9 +18648,18 @@ static void ConvertWithNamespace( const idCmdArgs &args ) {
 		ExportStaticMd3( args.Argv( 2 ), "models/map_objects/kejim/generator.md3", "jkx_base_generator" );
 		return;
 	}
+	if ( args.Argc( ) == 3 && idStr::Icmp( args.Argv( 1 ), "jk2-post-radar-dish" ) == 0 ) {
+		ExportStaticMd3( args.Argv( 2 ), "models/map_objects/kejim/dish.md3", "jkx_post_radar_dish" );
+		return;
+	}
+	if ( args.Argc( ) == 3 && idStr::Icmp( args.Argv( 1 ), "jk2-post-generator-sparks" ) == 0 ) {
+		ExportGeneratorSparks( args.Argv( 2 ) );
+		return;
+	}
 	if ( args.Argc( ) == 3 && idStr::Icmp( args.Argv( 1 ), "jk2-post-generator" ) == 0 ) {
 		ExportStaticMd3( args.Argv( 2 ), "models/map_objects/kejim/generator_big.md3", "jkx_post_generator" );
 		ExportStaticMd3( args.Argv( 2 ), "models/map_objects/kejim/generator_big_d1.md3", "jkx_post_generator_wreck" );
+		ExportGeneratorSparks( args.Argv( 2 ) );
 		return;
 	}
 	if ( args.Argc( ) == 3 && idStr::Icmp( args.Argv( 1 ), "jk2-light-amp-goggles" ) == 0 ) {

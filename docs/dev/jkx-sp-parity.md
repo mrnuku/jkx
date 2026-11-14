@@ -246,3 +246,78 @@ direct attack event.
 The converted `tripmines_door2` material uses authored frame 0 while locked
 and frame 1 after unlocking. The matched Release captures show red and
 green respectively. These checks reused the existing scene and light grid.
+
+## Kejim radar dish and radio
+
+Capture 52 exposed a missing MD3 dish and a brush-only collision mover omitted
+from the conversion. The retail trigger drives both through four quarter turns,
+advances the `radarbutt` switch texture, and plays a distinct global radio cue
+for each turn. The converter now exports the dish and its four authored
+collision brushes. Both movers update during the cinematic. The switch thread
+owns camera cleanup, including when a mover command fails.
+
+The radar material retains the animated backing and the cutout dish texture.
+The ordered cutout pass approximates Raven's per-vertex diffuse lighting.
+The active map uses its existing compiled world and light grid.
+
+In the isolated 1920×1080 Release test, four uses at the switch advanced the
+dish and collision mover to 90°, 180°, 270°, and 360°. The switch frame sequence
+was 0 → 1 → 2 → 3 → 0. The game started four distinct radio cues with reported
+durations of 2.82, 13.17, 0.94, and 5.09 seconds. The view returned to the switch
+after each cue. Audio verification used the playback events and durations in
+the test log.
+
+## Kejim shuttle guard and Jan gaits
+
+In capture 48, the retail `start_level` script sends the shuttle guards to
+`st_conv1` and `st_conv2` without forcing either gait. JK2's stormtrooper
+patrol uses walking for those navigation goals. JKX now defaults authored
+navigation moves to walking and honors explicit run orders. A background
+Release run observed both guards walking during the opening conversation.
+
+JK2 follows at a walk when the leader is visible and within 1.33 times the
+authored follow distance, and runs to catch up outside that range. It can
+also fire at a visible enemy while staying with the leader. JKX now preserves
+the follow or stand-and-fire state while the follow order is active. An
+isolated test in the same Kejim area observed Jan walk toward Kyle, stop at
+the follow distance with a visible enemy, and run to catch up when Kyle was
+moved farther away. The Jan test used controlled placements.
+
+## Kejim generator shutdown
+
+Capture 49 shows the generator shutdown console, source trigger 370. Its
+retail ICARUS script changes the pipe shader frame and removes the four
+ambient electrical effects. The retail generator starts with 50 health
+and enables damage at spawn. JKX adds the requested powered-state damage
+lock and releases it through the same `generator_off` target group that
+changes the console.
+
+The generated arc effect uses Outcast's blueLine image and the authored
+emitter positions, aim points, delays and random intervals. Native BSE
+supplies the electrical jitter and fade. Electrical traces use solid
+geometry, so the generator's projectile hull does not cut off its own
+arcs. The separate proximity-triggered bursts and shock volumes remain
+outside this check.
+
+The windowed Release test showed arcs on the powered model and confirmed
+that a DetPack-strength blast left it at 50 health. Using the console
+changed the panel and pipe frame, removed the arcs, and allowed the same
+blast to destroy the generator. The current native lighting grid loaded
+during the test.
+
+## Kejim computer banks and bolt reflection
+
+Capture 51 faces the brush-built computer banks. Their retail breakable
+entities have 10,000 health and a `paintarget` that activates a separate
+red force field. The converter now emits all six banks, their collision,
+and their initially hidden shields. The brushless shield shells use a
+box derived from the source model bounds.
+
+The compiler carries Raven's force-field flag into native collision
+materials. The runtime also marks switchable shields so their collision
+proxies reflect direct bolts. The Release check took the closest bank
+from 10,000 to 9,986 health with one Bryar shot and raised the shield.
+Further shots reflected at full speed and left its health at 9,986.
+Bryar bolts also reflected off world geometry in the room and the
+generator hallway force field. The compiled map retained its 14 areas
+and 24 portals, and loaded its existing light grid.

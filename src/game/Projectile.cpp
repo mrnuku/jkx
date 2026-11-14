@@ -1298,11 +1298,16 @@ bool idProjectile::Collide( const trace_t &collision, const idVec3 &velocity, bo
 		}
 	}
 
-	// JK2 sentry shields reflect light energy before the ordinary damage path.
-	if ( canDamage && ent->health > 0 && ent->spawnArgs.GetBool( "jkx_sentry_shielded" ) &&
-		 spawnArgs.GetBool( "jkx_shield_reflectable" ) && spawnArgs.GetString( "def_splash_damage" )[ 0 ] == '\0' &&
-		 gameLocal.world != NULL && !gameLocal.isMultiplayer &&
-		 idStr::Icmp( gameLocal.world->spawnArgs.GetString( "jkx_title" ), "jk2" ) == 0 ) {
+	// JK2 reflects direct energy bolts before the ordinary impact and damage path.
+	const bool jk2 = !gameLocal.isClient && gameLocal.world != NULL && !gameLocal.isMultiplayer &&
+					 idStr::Icmp( gameLocal.world->spawnArgs.GetString( "jkx_title" ), "jk2" ) == 0;
+	const bool forceField =
+		jk2 && ( ent->spawnArgs.GetBool( "jkx_forcefield" ) ||
+				 ( collision.c.material != NULL && ( collision.c.material->GetSurfaceFlags( ) & SURF_BOUNCE ) != 0 ) );
+	const bool sentryShield = jk2 && canDamage && ent->health > 0 && ent->spawnArgs.GetBool( "jkx_sentry_shielded" ) &&
+							  spawnArgs.GetBool( "jkx_shield_reflectable" );
+	const bool lightBolt	= IsType( idJKXBoltProjectile::GetClassType( ) );
+	if ( ( sentryShield || ( forceField && lightBolt ) ) && spawnArgs.GetString( "def_splash_damage" )[ 0 ] == '\0' ) {
 		const int	 reflections  = spawnArgs.GetInt( "jkx_shield_reflections" );
 		const idVec3 normal		  = collision.c.normal;
 		const float	 normalLength = normal.LengthSqr( );
@@ -1320,7 +1325,12 @@ bool idProjectile::Collide( const trace_t &collision, const idVec3 &velocity, bo
 		physicsObj.SetAxis( axis );
 		rotation.Init( gameLocal.time, 0.0f, orientation, orientation );
 		spawnArgs.SetInt( "jkx_shield_reflections", reflections + 1 );
-		ent->spawnArgs.SetInt( "jkx_sentry_reflections", ent->spawnArgs.GetInt( "jkx_sentry_reflections" ) + 1 );
+		if ( sentryShield ) {
+			ent->spawnArgs.SetInt( "jkx_sentry_reflections", ent->spawnArgs.GetInt( "jkx_sentry_reflections" ) + 1 );
+		}
+		if ( forceField && cvarSystem->GetCVarBool( "developer" ) ) {
+			gameLocal.Printf( "JKX_FORCEFIELD_REFLECT %s %s %.2f\n", GetName( ), ent->GetName( ), reflected.Length( ) );
+		}
 		StartSound( "snd_ricochet", SND_CHANNEL_ITEM, 0, true, NULL );
 		return false;
 	}
@@ -1389,10 +1399,11 @@ bool idProjectile::Collide( const trace_t &collision, const idVec3 &velocity, bo
 		bounce = !physicsObj.IsInWater() && !projectileFlags.detonate_on_world && !canDamage;
 		bounce = bounce && (bounceCount == -1 || bounceCount > 0);
 		//assert(collision.c.material);
-		if ( !bounce && collision.c.material && (collision.c.material->GetSurfaceFlags() & SURF_BOUNCE) ) {
+		if ( !bounce && !forceField && collision.c.material &&
+			 ( collision.c.material->GetSurfaceFlags( ) & SURF_BOUNCE ) ) {
 			bounce = !projectileFlags.detonate_on_bounce;
 		}
-		
+
 		if ( bounce ) {
 			if ( bounceCount != -1 ) {
 				bounceCount--;
