@@ -190,6 +190,9 @@ surface-light volumes fitted against the compiled render areas, overlapping
 light subgroups, and fresh native light grids. F1 toggles sublights and F5
 toggles surface lights.
 
+Converted ceiling lights can reach lower stair treads while retaining their
+native shadows and render-area limits.
+
 Converted static models now deduplicate matching material names reliably,
 avoiding export differences caused by unused memory in name buffers.
 Model conversion also resolves authored shader aliases before treating model

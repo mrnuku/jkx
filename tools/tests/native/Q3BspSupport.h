@@ -7,7 +7,14 @@
 #include <stdarg.h>
 #include <stdlib.h>
 #include <string.h>
+#if !defined( _WIN32 )
+#include <strings.h>
+#endif
 #define ID_INLINE inline
+
+template<class T> ID_INLINE T Max( T left, T right ) {
+	return left > right ? left : right;
+}
 
 // Windows GDI defines this macro in the real engine common header.
 #define PLANES 14
@@ -25,6 +32,14 @@ public:
 // Formatting service mock only. Production uses the engine's idStr formatter.
 class idStr {
 public:
+	static int Icmp( const char *left, const char *right ) {
+#if defined( _WIN32 )
+		return _stricmp( left, right );
+#else
+		return strcasecmp( left, right );
+#endif
+	}
+
 	static int snPrintf( char *buffer, int size, const char *format, ... ) {
 		va_list args;
 		va_start( args, format );

@@ -7334,10 +7334,10 @@ static bool ReadSurfaceEmission( assetSet_t &assets, const shaderView_t &shader,
 	return true;
 }
 
-static void FitFixtureFlare( const surfaceMesh_t &mesh, mapSurfaceLight_t &light ) {
+static void FitSurfaceLightFootprint( const surfaceMesh_t &mesh, mapSurfaceLight_t &light ) {
 	// Texture coordinates may be aligned to the world even on a rotated panel.
 	// Fit the smallest enclosing rectangle from the authored triangle edges.
-	// The selected material is planar. Bound the quadratic search on large meshes.
+	// Keep the existing projected bounds for curved or densely tessellated faces.
 	const idVec3 origin( light.origin[ 0 ], light.origin[ 1 ], light.origin[ 2 ] );
 	const idVec3 normal( light.projector.direction[ 0 ], light.projector.direction[ 1 ],
 						 light.projector.direction[ 2 ] );
@@ -7345,7 +7345,7 @@ static void FitFixtureFlare( const surfaceMesh_t &mesh, mapSurfaceLight_t &light
 	idVec3		 bestRight( light.projector.right[ 0 ], light.projector.right[ 1 ], light.projector.right[ 2 ] );
 	idVec3		 bestUp( light.projector.up[ 0 ], light.projector.up[ 1 ], light.projector.up[ 2 ] );
 	float		 bestArea = bestRight.Length( ) * bestUp.Length( );
-	if ( mesh.indices.Num( ) <= 96 ) {
+	if ( mesh.source.type == MST_PLANAR && mesh.indices.Num( ) <= 96 ) {
 		for ( int i = 0; i < mesh.indices.Num( ); ++i ) {
 			const meshVertex_t &a = mesh.vertices[ mesh.indices[ i ] ];
 			const meshVertex_t &b = mesh.vertices[ mesh.indices[ i - i % 3 + ( i + 1 ) % 3 ] ];
@@ -7363,7 +7363,7 @@ static void FitFixtureFlare( const surfaceMesh_t &mesh, mapSurfaceLight_t &light
 				bounds.AddPoint( idVec3( delta * right, delta * up, 0 ) );
 			}
 			const idVec3 halfSize = ( bounds[ 1 ] - bounds[ 0 ] ) * 0.5f;
-			const float	 area	  = halfSize.x * halfSize.y;
+			const float	 area	  = ( halfSize.x + 0.01f ) * ( halfSize.y + 0.01f );
 			if ( area >= bestArea || halfSize.x < 0.5f || halfSize.y < 0.5f ) {
 				continue;
 			}
@@ -7375,6 +7375,10 @@ static void FitFixtureFlare( const surfaceMesh_t &mesh, mapSurfaceLight_t &light
 		}
 	}
 	for ( int axis = 0; axis < 3; ++axis ) {
+		light.projector.origin[ axis ] += bestCenter[ axis ] - origin[ axis ];
+		light.origin[ axis ]		  = bestCenter[ axis ];
+		light.projector.right[ axis ] = bestRight[ axis ];
+		light.projector.up[ axis ]	  = bestUp[ axis ];
 		light.flareCenter[ axis ] = bestCenter[ axis ];
 		light.flareRight[ axis ]  = bestRight[ axis ];
 		light.flareUp[ axis ]	  = bestUp[ axis ];
@@ -8742,16 +8746,17 @@ static void ExportLitScene( const bspView_t &bsp, const unsigned char *bytes, in
 				break;
 			}
 			light.fixtureFlare = bound ? NULL : FindFixtureFlareSettings( emitterShader.name );
+			const uint64_t indexCount = mesh.indices.Num( );
+			const uint64_t footprintFitWork =
+				mesh.source.type == MST_PLANAR && indexCount <= 96 ? indexCount * indexCount : 0;
+			if ( footprintFitWork > remainingWork ) {
+				common->Warning( "q3Convert: surface-light footprint fitting exceeds the work budget" );
+				success = false;
+				break;
+			}
+			remainingWork -= footprintFitWork;
+			FitSurfaceLightFootprint( mesh, light );
 			if ( light.fixtureFlare != NULL ) {
-				const uint64_t indexCount = mesh.indices.Num( );
-				const uint64_t flareWork  = indexCount <= 96 ? indexCount * indexCount : 0;
-				if ( flareWork > remainingWork ) {
-					common->Warning( "q3Convert: fixture flare fitting exceeds the work budget" );
-					success = false;
-					break;
-				}
-				remainingWork -= flareWork;
-				FitFixtureFlare( mesh, light );
 				if ( !FindFixtureRecess( bsp, emitterModel, mesh, geometry.limits, remainingWork, light ) ) {
 					common->Warning( "q3Convert: housing detection failed for surface %d", mesh.sourceSurface );
 					success = false;
@@ -8772,8 +8777,8 @@ static void ExportLitScene( const bspView_t &bsp, const unsigned char *bytes, in
 					++boundSurfaceCount;
 				}
 			}
+			projectorTrim_t trim;
 			if ( !bound && spotTrim != NULL ) {
-				projectorTrim_t trim;
 				if ( !TrimProjectorDepth( bsp, model, *spotTrim, geometry.limits, remainingWork, light.projector, trim,
 										  triangleTrace, mesh.sourceSurface, light.apexOffset ) ) {
 					common->Warning( "q3Convert: surface trim trace failed for surface %d", mesh.sourceSurface );
@@ -8784,7 +8789,7 @@ static void ExportLitScene( const bspView_t &bsp, const unsigned char *bytes, in
 			if ( !bound && projectorProc != NULL ) {
 				bool trimmed;
 				if ( !FitProjectorAreaSides( projectorAreas, geometry.limits, remainingWork, light.projector, trimmed,
-											 &bsp, &model, triangleTrace, mesh.sourceSurface ) ) {
+											 &bsp, &model, triangleTrace, mesh.sourceSurface, trim.trimmed ) ) {
 					common->Warning( "q3Convert: native area side fitting failed for surface %d", mesh.sourceSurface );
 					success = false;
 					break;

@@ -399,7 +399,11 @@ bool TrimProjectorDepth( const bspView_t &bsp, const bspModel_t &world, const li
 				furthest		   = fmax( furthest, depth );
 			}
 		}
-		if ( !invalidStart && furthest - nearest <= fmax( 16, furthest * 0.2 ) ) {
+		// Measure variation from the emitted beam, excluding the virtual apex
+		// behind the fixture. Otherwise even a whole staircase can look flat.
+		const double receiverSpan		 = furthest - rayStartDepth;
+		const double refinementThreshold = surface ? fmax( 2, receiverSpan * 0.05 ) : fmax( 16, furthest * 0.2 );
+		if ( !invalidStart && furthest - nearest <= refinementThreshold ) {
 			break;
 		}
 		nx *= 2;
@@ -650,7 +654,8 @@ static lightProjector_t EncodeProjectorSides( const lightProjector_t &projector,
 
 bool FitProjectorAreaSides( const procAreaView_t &areas, const bspSettings_t &limits, uint64_t &remainingWork,
 							lightProjector_t &spot, bool &trimmed, const bspView_t *sourceBsp,
-							const bspModel_t *sourceWorld, const worldTriangleTrace_t *triangles, int ignoredSurface ) {
+							const bspModel_t *sourceWorld, const worldTriangleTrace_t *triangles, int ignoredSurface,
+							bool preserveReceiverDepth ) {
 	trimmed = false;
 	if ( areas.AreaCount( ) == 0 ) {
 		return true;
@@ -890,6 +895,69 @@ bool FitProjectorAreaSides( const procAreaView_t &areas, const bspSettings_t &li
 			fitted = padded;
 			memcpy( bounds, paddedBounds, sizeof( bounds ) );
 			candidate = trial;
+		}
+	}
+	// A center ray can hit an upper tread while the fitted aperture reaches
+	// lower ones. Trace that aperture before restoring any of the measured cap.
+	if ( preserveReceiverDepth && memcmp( fitted.end, spot.end, sizeof( spot.end ) ) != 0 ) {
+		lightProjector_t receiverFit = fitted;
+		memcpy( receiverFit.end, spot.end, sizeof( receiverFit.end ) );
+		double nearestHit		 = 1;
+		double furthestHit		 = 0;
+		double spanLengthSquared = 0;
+		for ( int axis = 0; axis < 3; ++axis ) {
+			const double span = double( receiverFit.end[ axis ] ) - receiverFit.start[ axis ];
+			spanLengthSquared += span * span;
+		}
+		const double spanLength = sqrt( spanLengthSquared );
+		for ( int y = 0; y <= 4; ++y ) {
+			for ( int x = 0; x <= 4; ++x ) {
+				const double u		  = bounds[ 0 ] + ( bounds[ 1 ] - bounds[ 0 ] ) * x * 0.25;
+				const double v		  = bounds[ 2 ] + ( bounds[ 3 ] - bounds[ 2 ] ) * y * 0.25;
+				const double ray[ 4 ] = { u, u, v, v };
+				if ( !ProjectorCorners( receiverFit, ray, corners ) ) {
+					continue;
+				}
+				double rayAnchor[ 3 ];
+				for ( int axis = 0; axis < 3; ++axis ) {
+					rayAnchor[ axis ] =
+						corners[ 0 ][ axis ] + anchorFraction * ( corners[ 4 ][ axis ] - corners[ 0 ][ axis ] );
+				}
+				const int rayArea = areas.AreaAt( rayAnchor );
+				if ( rayArea < 0 || !reachedAreas[ rayArea ] ) {
+					continue;
+				}
+				procAreaExit_t exit;
+				if ( !areas.FirstExit( rayAnchor, corners[ 4 ], rayArea, limits, remainingWork, exit, diagnostic,
+									   true ) ) {
+					if ( diagnostic.error != PROC_AREA_BAD_QUERY ) {
+						return false;
+					}
+					continue;
+				}
+				const double hit = exit.hit ? anchorFraction + ( 1 - anchorFraction ) * exit.fraction : 1;
+				nearestHit		 = fmin( nearestHit, hit );
+				furthestHit		 = fmax( furthestHit, hit );
+			}
+		}
+		if ( ( furthestHit - nearestHit ) * spanLength > LIGHT_RAY_RECEIVER_MARGIN ) {
+			const double capFraction = fmin( 1, furthestHit + LIGHT_RAY_DEPTH_PADDING / spanLength );
+			for ( int axis = 0; axis < 3; ++axis ) {
+				const double start		= receiverFit.start[ axis ];
+				receiverFit.end[ axis ] = float( start + capFraction * ( receiverFit.end[ axis ] - start ) );
+			}
+			const lightProjector_t trial = EncodeProjectorSides( receiverFit, bounds );
+			if ( capFraction > 0 && ProjectorCorners( trial, full, corners ) ) {
+				if ( !areas.ContainsFrustum( corners, owner, limits, remainingWork, volume, diagnostic, true,
+											 reachedAreas ) ) {
+					if ( diagnostic.error != PROC_AREA_BAD_QUERY ) {
+						return false;
+					}
+				} else if ( volume.contained ) {
+					fitted	  = receiverFit;
+					candidate = trial;
+				}
+			}
 		}
 	}
 	if ( memcmp( fitted.start, spot.start, sizeof( spot.start ) ) == 0 &&
