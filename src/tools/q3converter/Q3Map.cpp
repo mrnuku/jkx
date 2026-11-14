@@ -775,6 +775,19 @@ private:
 };
 } // namespace
 
+bool WriteBrushCollisionEntity( const bspView_t &bsp, int modelIndex, idFile &file, const mapSettings_t &settings,
+								mapReport_t &report ) {
+	bspModel_t model;
+	if ( !bsp.ReadModel( modelIndex, model ) || model.brushCount <= 0 ) {
+		report.error = MAP_BAD_INPUT;
+		return false;
+	}
+	mapWriter_t out( file, settings, report );
+	return out.Text( "{\n\"classname\" \"func_static\"\n" ) &&
+		   WriteCampaignBrushes( bsp, model, "textures/common/caulk", out, settings, report ) && out.Text( "}\n" );
+}
+
+
 static const char POINT_LIGHT_MATERIAL[] = "\n{\nlightFalloffImage makeIntensity( gfx/lights/squarelight1a.tga )\n"
 										   "{\nmap gfx/lights/squarelight1.tga\ncolored\nzeroClamp\n}\n}\n";
 
@@ -2240,7 +2253,10 @@ bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, cons
 			out.Text( "\"\n\"q3_source_entity\" \"" );
 			out.Integer( runner.sourceEntity );
 			out.Text( "\"\n\"jkx_scripted_mover\" \"1\"\n" );
-			out.Text( runner.cinematicCrystal ? "\"solid\" \"0\"\n" : "\"solid\" \"1\"\n" );
+			out.Text( runner.cinematicCrystal || runner.visualMover ? "\"solid\" \"0\"\n" : "\"solid\" \"1\"\n" );
+			if ( runner.visualMover ) {
+				out.Text( "\"nopush\" \"1\"\n\"cinematic\" \"1\"\n" );
+			}
 			out.Text( "\"model\" \"" );
 			out.Text( runner.scriptedModel );
 			out.Text( "\"\n\"jkx_source_script_targetname\" \"" );
@@ -2346,7 +2362,7 @@ bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, cons
 			out.Text( "\"\n\"angle\" \"" );
 			out.Scalar( runner.actorYaw );
 			if ( runner.breakableUsesAuthoredBounds ) {
-				out.Text( "\"\n" );
+				out.Text( "\"\n\"jkx_shot_only\" \"1\"\n\"jkx_unlock_damage_on_use\" \"1\"\n" );
 				out.VectorKey( "mins", runner.scriptedModelBounds[ 0 ] );
 				out.VectorKey( "maxs", runner.scriptedModelBounds[ 1 ] );
 			} else {
@@ -2411,7 +2427,7 @@ bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, cons
 			if ( settings.campaignModelStem == NULL || ( placedBrushMover && runner.placedModel[ 0 ] == '\0' ) ||
 				 !bsp.ReadModel( runner.usableModel, model ) ||
 				 ( model.brushCount == 0 && !runner.shaderFrames && !runner.hologram && !runner.breakableThin &&
-				   !( activationOnlyBreakable && model.surfaceCount > 0 ) ) ) {
+				   !runner.projectileShield && !( activationOnlyBreakable && model.surfaceCount > 0 ) ) ) {
 				report.error = MAP_BAD_INPUT;
 				return false;
 			}
@@ -2427,14 +2443,23 @@ bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, cons
 			out.Integer( runner.sourceEntity );
 			const bool hasCollision = model.brushCount > 0 && !runner.hologram;
 			const bool thinProxy	= runner.breakableThin && !hasCollision;
-			if ( hasCollision ) {
+			const bool shieldProxy	= runner.projectileShield && !hasCollision;
+			if ( runner.collisionOnlyMover || runner.externalBrushClip ) {
+				out.Text( "\"\n\"clipmodel\" \"models/" );
+				out.Text( settings.assetNamespace );
+				out.Text( "/" );
+				out.Text( settings.campaignModelStem );
+				out.Text( "_clip_b" );
+				out.Integer( runner.usableModel );
+				out.Text( ".lwo" );
+			} else if ( hasCollision ) {
 				out.Text( "\"\n\"clipmodel\" \"q3_usable_clip_" );
 				out.Integer( runner.sourceEntity );
 			}
 			out.Text( "\"\n\"model\" \"" );
 			if ( placedBrushMover ) {
 				out.Text( runner.placedModel );
-			} else {
+			} else if ( !runner.collisionOnlyMover ) {
 				out.Text( "models/" );
 				out.Text( settings.assetNamespace );
 				out.Text( "/" );
@@ -2444,8 +2469,11 @@ bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, cons
 				out.Text( ".lwo" );
 			}
 			out.Text( "\"\n\"solid\" \"" );
-			out.Text( hasCollision || thinProxy ? "1" : "0" );
-			if ( thinProxy ) {
+			out.Text( hasCollision || thinProxy || shieldProxy ? "1" : "0" );
+			if ( runner.projectileShield && !shieldProxy ) {
+				out.Text( "\"\n\"jkx_forcefield\" \"1" );
+			}
+			if ( thinProxy || shieldProxy ) {
 				float minimum[ 3 ];
 				float maximum[ 3 ];
 				for ( int axis = 0; axis < 3; ++axis ) {
@@ -2456,10 +2484,10 @@ bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, cons
 				out.Text( "\"\n" );
 				out.VectorKey( "mins", minimum );
 				out.VectorKey( "maxs", maximum );
-				out.Text( "\"jkx_breakable_thin\" \"1" );
+				out.Text( thinProxy ? "\"jkx_breakable_thin\" \"1" : "\"jkx_forcefield\" \"1" );
 			}
 			if ( runner.scriptedMover ) {
-				out.Text( "\"\n" );
+				out.Text( runner.collisionOnlyMover ? "\"\n\"cinematic\" \"1\"\n" : "\"\n" );
 				out.VectorKey( "origin", runner.origin );
 				if ( runner.moverUseCallback ) {
 					out.VectorKey( "jkx_source_origin", runner.origin );
@@ -2558,6 +2586,10 @@ bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, cons
 				}
 				out.Text( "\"\n\"jkx_source_target\" \"" );
 				out.Text( runner.relayTarget );
+				if ( runner.painTarget[ 0 ] != '\0' ) {
+					out.Text( "\"\n\"jkx_paintarget\" \"" );
+					out.Text( runner.painTarget );
+				}
 				if ( runner.breakableHeavy ) {
 					out.Text( "\"\n\"damage_filter\" \"jkx_heavy\"\n"
 							  "\"fx_jkx_break\" \"effects/explosions/surface/medium.fx" );
@@ -2611,7 +2643,7 @@ bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, cons
 			if ( !WriteCampaignNumericParms( out, runner ) || !out.Text( "}\n" ) ) {
 				return false;
 			}
-			if ( !hasCollision ) {
+			if ( !hasCollision || runner.collisionOnlyMover || runner.externalBrushClip ) {
 				continue;
 			}
 			out.Text( "{\n\"classname\" \"func_static\"\n\"name\" \"q3_usable_clip_" );
@@ -2878,6 +2910,9 @@ bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, cons
 						  "\"_color\" \"0.32 0.55 1\"\n" );
 				out.Text( runner.electricalBeamWide ? "\"width\" \"25\"\n\"jkx_beam_duration_ms\" \"500\"\n"
 													: "\"width\" \"5\"\n\"jkx_beam_duration_ms\" \"175\"\n" );
+				if ( !runner.electricalBeamWide ) {
+					out.Text( "\"fx_jkx_electrical\" \"effects/jk2/jkx_generator_sparks\"\n" );
+				}
 				if ( !runner.inactive ) {
 					out.Text( "\"jkx_beam_start_on\" \"1\"\n" );
 				}
@@ -3294,13 +3329,14 @@ bool WriteCollisionMaterials( idFile &file, const mapSettings_t &settings, mapRe
 			}
 			Material( out, settings, kind, profile );
 			out.Text( "\n{\nnoShadows\n" );
-			const char *type = NativeSurfaceName( nativeSurfaceType_t( profile / SURFACE_FLAG_COUNT ) );
+			const nativeSurfaceProfile_t surface = NativeSurfaceFromKey( profile );
+			const char					*type	 = NativeSurfaceName( surface.type );
 			if ( type[ 0 ] != '\0' ) {
 				out.Text( type );
 				out.Text( "\n" );
 			}
-			for ( int bit = 0; bit < 5; ++bit ) {
-				if ( ( profile & ( 1 << bit ) ) != 0 ) {
+			for ( int bit = 0; bit < SURFACE_FLAG_BITS; ++bit ) {
+				if ( ( surface.flags & ( 1 << bit ) ) != 0 ) {
 					out.Text( NativeSurfaceFlagName( bit ) );
 					out.Text( "\n" );
 				}

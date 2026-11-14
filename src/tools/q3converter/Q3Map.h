@@ -245,6 +245,8 @@ struct mapScriptRunner_t {
 	int					 numericParmCount;
 	int					  numericParms[ 4 ];
 	idList<roffClip_t> scriptedRoffs;
+	bool				  visualMover;
+	bool				  collisionOnlyMover;
 	bool			   cinematicCrystal;
 	float			   cinematicCrystalYaw;
 	char			 scriptedModel[ 128 ];
@@ -286,6 +288,9 @@ struct mapScriptRunner_t {
 	char			 breakableSound[ 128 ];
 	char				 breakableModel[ 128 ];
 	bool				  breakableUsesAuthoredBounds;
+	bool				  projectileShield;
+	bool				  externalBrushClip;
+	char				  painTarget[ 128 ];
 	const char			 *breakableWreck;
 	bool				 toggleBrushOutput;
 	bool  doorLocked;
@@ -385,6 +390,9 @@ struct mapReport_t {
 // The caller owns transactions and must discard partial output on failure.
 bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, const mapSettings_t &settings,
 						mapReport_t &report );
+// Writes the brush-only entity used to compile an external native collision model.
+bool WriteBrushCollisionEntity( const bspView_t &bsp, int modelIndex, idFile &file, const mapSettings_t &settings,
+								mapReport_t &report );
 // Writes only retained world-model light entities, in full-map export order.
 // The caller owns transactions and must discard partial output on failure.
 bool WriteRetainedMapLights( const bspView_t &bsp, idFile &file, const mapSettings_t &settings, mapReport_t &report );

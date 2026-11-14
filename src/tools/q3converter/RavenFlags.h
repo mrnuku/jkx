@@ -18,6 +18,7 @@ static const unsigned int SURF_SKY			   = 0x2000;
 static const unsigned int SURF_NODRAW		   = 0x200000;
 static const unsigned int SURF_SLICK		   = 0x4000;
 static const unsigned int SURF_METALSTEPS	   = 0x8000;
+static const unsigned int SURF_FORCEFIELD	   = 0x10000;
 static const unsigned int SURF_NODAMAGE		   = 0x40000;
 static const unsigned int SURF_NOIMPACT		   = 0x80000;
 static const unsigned int SURF_NOMARKS		   = 0x100000;

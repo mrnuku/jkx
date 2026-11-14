@@ -627,12 +627,12 @@ void idDamagable::Spawn( void ) {
 
 // RAVEN BEGIN
 // bdube: turn take damage off if it has no health
-	fl.takedamage = health > 0 ? true : false;
-// RAVEN END
+	fl.takedamage = health > 0 && !spawnArgs.GetBool( "jkx_unlock_damage_on_use" );
+	// RAVEN END
 
 	keepContents = spawnArgs.GetBool( "KeepContents" );
 
-	if ( spawnArgs.GetBool( "jkx_shot_switch" ) ) {
+	if ( spawnArgs.GetBool( "jkx_shot_switch" ) || spawnArgs.GetBool( "jkx_shot_only" ) ) {
 		GetPhysics( )->SetContents( CONTENTS_PROJECTILECLIP | CONTENTS_RENDERMODEL );
 	} else if ( keepContents ) {
 		// do nothing, keep the contents from the model
@@ -781,9 +781,14 @@ void idDamagable::Damage( idEntity *inflictor, idEntity *attacker, const idVec3 
 			return;
 		}
 	}
-	
+
+	const int previousHealth = health;
 	idEntity::Damage ( inflictor, attacker, dir, damageDefName, damageScale, location );
-	
+	const char *painTarget = spawnArgs.GetString( "jkx_paintarget" );
+	if ( health > 0 && health < previousHealth && painTarget[ 0 ] != '\0' ) {
+		ActivateJKXNamedTargets( painTarget, GetName( ), attacker );
+	}
+
 	// Force a stage update so impact effects will be correct
 	UpdateStage();
 }
@@ -1012,6 +1017,10 @@ idDamagable::Event_BecomeBroken
 ================
 */
 void idDamagable::Event_BecomeBroken( idEntity *activator ) {
+	if ( spawnArgs.GetBool( "jkx_unlock_damage_on_use" ) ) {
+		fl.takedamage = health > 0 && !spawnArgs.GetBool( "jkx_broken" );
+		return;
+	}
 	if ( spawnArgs.GetBool( "jkx_shot_switch" ) ) {
 		return;
 	}
@@ -3905,12 +3914,24 @@ void idJKXFixedBeam::Think( ) {
 			end = static_cast<const idJKXMovingBeamTarget *>( endpoint )->BeamOrigin( );
 		}
 		trace_t trace;
-		const int mask = ( visualTrace || electrical ) ? CONTENTS_SOLID | CONTENTS_PROJECTILECLIP
-													   : MASK_SHOT_BOUNDINGBOX | CONTENTS_PROJECTILECLIP;
+		// Raven's electrical arcs trace solid geometry. The generator's shot hull must not clip its own sparks.
+		int mask = MASK_SHOT_BOUNDINGBOX | CONTENTS_PROJECTILECLIP;
+		if ( electrical ) {
+			mask = CONTENTS_SOLID;
+		} else if ( visualTrace ) {
+			mask = CONTENTS_SOLID | CONTENTS_PROJECTILECLIP;
+		}
 		gameLocal.TracePoint( this, trace, start, end, mask, this );
-		SetBeamTarget( trace.endpos );
-		Show( );
-		visibleUntil	 = gameLocal.time + spawnArgs.GetInt( "jkx_beam_duration_ms", "70" );
+		if ( electrical && spawnArgs.GetString( "fx_jkx_electrical" )[ 0 ] != '\0' ) {
+			idVec3 direction = trace.endpos - start;
+			if ( direction.Normalize( ) > VECTOR_EPSILON ) {
+				gameLocal.PlayEffect( spawnArgs, "fx_jkx_electrical", start, direction.ToMat3( ), false, trace.endpos );
+			}
+		} else {
+			SetBeamTarget( trace.endpos );
+			Show( );
+			visibleUntil = gameLocal.time + spawnArgs.GetInt( "jkx_beam_duration_ms", "70" );
+		}
 		const int damage = visualTrace ? 0 : spawnArgs.GetInt( "jkx_beam_damage" );
 		if ( damage > 0 && trace.fraction < 1.0f && trace.c.entityNum >= 0 && trace.c.entityNum < MAX_GENTITIES ) {
 			idEntity *victim = gameLocal.entities[ trace.c.entityNum ];
