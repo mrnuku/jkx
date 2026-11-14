@@ -63,7 +63,7 @@ bool idJKXDeployedCharge::ActiveDeployment( ) const {
 
 int idJKXDeployedCharge::CountOwned( const idEntity *source ) {
 	int count = 0;
-	for ( int i = 0; i < gameLocal.num_entities; ++i ) {
+	for ( int i = 0; i < ENTITYNUM_MAX_NORMAL; ++i ) {
 		idEntity *entity = gameLocal.entities[ i ];
 		if ( entity != NULL && entity->IsType( idJKXDeployedCharge::Type ) ) {
 			idJKXDeployedCharge *charge = static_cast<idJKXDeployedCharge *>( entity );
@@ -77,7 +77,7 @@ int idJKXDeployedCharge::CountOwned( const idEntity *source ) {
 
 int idJKXDeployedCharge::DetonateOwned( idEntity *source ) {
 	idStaticList<idEntityPtr<idJKXDeployedCharge>, 16> charges;
-	for ( int i = 0; i < gameLocal.num_entities; ++i ) {
+	for ( int i = 0; i < ENTITYNUM_MAX_NORMAL; ++i ) {
 		idEntity *entity = gameLocal.entities[ i ];
 		if ( entity == NULL || !entity->IsType( idJKXDeployedCharge::Type ) ) {
 			continue;
@@ -104,7 +104,7 @@ int idJKXDeployedCharge::DetonateOwned( idEntity *source ) {
 }
 
 bool idJKXDeployedCharge::Collide( const trace_t &collision, const idVec3 &velocity, bool &hitTeleporter ) {
-	idEntity *hit = collision.c.entityNum >= 0 && collision.c.entityNum < gameLocal.num_entities
+	idEntity *hit = collision.c.entityNum >= 0 && collision.c.entityNum < ENTITYNUM_MAX_NORMAL
 						? gameLocal.entities[ collision.c.entityNum ]
 						: NULL;
 	if ( state == LAUNCHED && collision.c.entityNum != ENTITYNUM_NONE &&
@@ -126,7 +126,7 @@ bool idJKXDeployedCharge::Collide( const trace_t &collision, const idVec3 &veloc
 			GetPhysics( )->GetClipModel( )->SetOwner( this );
 		}
 		GetPhysics( )->LinkClip( );
-		health		  = 5;
+		health		  = spawnArgs.GetInt( "jkx_deploy" ) == 1 ? 15 : 5;
 		fl.takedamage = true;
 		BecomeActive( TH_THINK );
 		hitTeleporter = false;
@@ -173,8 +173,17 @@ void idJKXDeployedCharge::Think( ) {
 	}
 	const idVec3 start	 = GetPhysics( )->GetOrigin( ) + GetPhysics( )->GetAxis( )[ 0 ] * JKX_TRIPWIRE_EMITTER_OFFSET;
 	bool		 tripped = false;
-	if ( spawnArgs.GetBool( "jkx_proximity" ) ) {
-		for ( int i = 0; i < gameLocal.num_entities; ++i ) {
+	const bool	 proximity = spawnArgs.GetBool( "jkx_proximity" );
+	if ( proximity ) {
+		const int detonateAt = spawnArgs.GetInt( "jkx_proximity_detonate_at" );
+		if ( detonateAt != 0 ) {
+			if ( gameLocal.time >= detonateAt ) {
+				Explode( NULL, true );
+			}
+			return;
+		}
+		tripped = gameLocal.time >= armedAt + SEC2MS( 40 );
+		for ( int i = 0; !tripped && i < ENTITYNUM_MAX_NORMAL; ++i ) {
 			idEntity *entity = gameLocal.entities[ i ];
 			if ( entity == NULL || entity == GetOwner( ) || !entity->IsType( idActor::Type ) || entity->health <= 0 ||
 				 ( entity->GetPhysics( )->GetOrigin( ) - start ).LengthSqr( ) >= 128.0f * 128.0f ) {
@@ -188,21 +197,26 @@ void idJKXDeployedCharge::Think( ) {
 		}
 	} else {
 		trace_t trace;
-		gameLocal.TracePoint( this, trace, start, start + GetPhysics( )->GetAxis( )[ 0 ] * 2048.0f,
-							  MASK_SHOT_BOUNDINGBOX, this );
+		const idBounds beamBounds( idVec3( -4.0f, -4.0f, -4.0f ), idVec3( 4.0f, 4.0f, 4.0f ) );
+		gameLocal.TraceBounds( this, trace, start, start + GetPhysics( )->GetAxis( )[ 0 ] * 2048.0f, beamBounds,
+							   MASK_SHOT_BOUNDINGBOX, this );
 		beamEnd			 = trace.endpos;
 		beamValid		 = true;
-		idEntity *entity = trace.fraction < 1.0f && trace.c.entityNum >= 0 && trace.c.entityNum < gameLocal.num_entities
+		idEntity *entity = trace.fraction < 1.0f && trace.c.entityNum >= 0 && trace.c.entityNum < ENTITYNUM_MAX_NORMAL
 							   ? gameLocal.entities[ trace.c.entityNum ]
 							   : NULL;
-		tripped			 = entity != NULL && entity != GetOwner( ) && entity->IsType( idActor::Type );
+		tripped			 = entity != NULL && entity->IsType( idActor::Type );
 	}
 	if ( tripped ) {
 		if ( cvarSystem->GetCVarBool( "developer" ) ) {
 			gameLocal.Printf( "JKX_DEPLOY_TRIGGER name=%s proximity=%d\n", GetName( ),
 							  int( spawnArgs.GetBool( "jkx_proximity" ) ) );
 		}
-		Explode( NULL, true );
+		if ( proximity ) {
+			spawnArgs.SetInt( "jkx_proximity_detonate_at", gameLocal.time + 200 );
+		} else {
+			Explode( NULL, true );
+		}
 		ClearBeam( );
 		return;
 	}
