@@ -416,6 +416,11 @@ bool idAI::CheckActions ( void ) {
 			   PerformAction( &actionRangedAttack, NULL, &actionTimerRangedAttack );
 	}
 
+	if ( IsJKXHoldingPosition( ) ) {
+		return PerformAction( &actionRangedAttack, ( checkAction_t )&idAI::CheckAction_RangedAttack,
+							  &actionTimerRangedAttack );
+	}
+
 	// Actions are limited at a cover position to shooting and leaning
 	if ( IsBehindCover ( ) ) {
 		// Test ranged attack first

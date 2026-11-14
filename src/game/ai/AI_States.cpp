@@ -2249,6 +2249,9 @@ Filters out tactical types from the given available list.
 ================
 */
 int idAI::FilterTactical ( int availableTactical ) {
+	if ( IsJKXHoldingPosition( ) ) {
+		return AITACTICAL_TURRET_BIT;
+	}
 	if ( spawnArgs.GetBool( "jkx_cover_nearest" ) ) {
 		availableTactical &= ~( AITACTICAL_COVER_FLANK_BIT | AITACTICAL_COVER_ADVANCE_BIT );
 	}

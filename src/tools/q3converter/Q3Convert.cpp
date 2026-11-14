@@ -6571,6 +6571,24 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 			work -= upWork;
 			runner.crystalCallback = true;
 		}
+		if ( checkBigDoor ) {
+			// The retail callback re-enables combat after Kyle's wait_here cue.
+			// Restore perception without the SDK's unseen proximity acquisition.
+			const char callback[] = "void jkx_icarus_runner_338_affect_1529( entity owner ) {\n";
+			const char hold[] = "\tif ( !owner.jkxSetActor( \"SET_HOLD_DISABLE_ENEMY_PROXIMITY\", 1 ) ) { return; }\n";
+			idStr	   scriptText;
+			scriptText.Append( translated.GetDataPtr( ), translated.Length( ) );
+			const int entry = scriptText.Find( callback );
+			if ( entry < 0 || scriptText.Find( callback, true, entry + sizeof( callback ) - 1 ) >= 0 ) {
+				common->Warning( "q3Convert: Post door wait callback changed" );
+				return false;
+			}
+			scriptText.Insert( hold, entry + sizeof( callback ) - 1 );
+			translated.Clear( false );
+			if ( translated.Write( scriptText.c_str( ), scriptText.Length( ) ) != scriptText.Length( ) ) {
+				return false;
+			}
+		}
 		const int length = translated.Length( );
 		const int skipLength = skipTranslated.Length( );
 		const int crystalLength = crystalUp.Length( );

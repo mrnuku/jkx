@@ -775,6 +775,8 @@ public:
 	void					ClearEnemy						( bool dead = false );
 
 	void					UpdateEnemy						( void );
+	bool IsJKXHoldingPosition( ) const;
+	float EnemyProximityRange( ) const;
 	void					UpdateEnemyPosition				( bool force = true );
 	void					UpdateEnemyVisibility			( void );
 
