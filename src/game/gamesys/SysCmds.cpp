@@ -1170,7 +1170,7 @@ static void Cmd_UseBacta_f( const idCmdArgs &args ) {
 	}
 	player->RemoveInventoryItem( item );
 	const int			 sample = 1 + gameLocal.random.RandomInt( 4 );
-	const idSoundShader *sound	= declManager->FindSound( va( "sound/q3convert/jkx_bacta_heal%d", sample ) );
+	const idSoundShader *sound	= declManager->FindSound( va( "sound/jk2/jkx_bacta_heal%d", sample ) );
 	player->StartSoundShader( sound, SND_CHANNEL_ITEM, 0, false, NULL );
 }
 

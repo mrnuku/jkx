@@ -1,7 +1,7 @@
 model jkx_emplaced_model {
-	mesh models/q3convert/jkx_turret_chair.md5mesh
-	anim idle models/q3convert/jkx_turret_chair_idle.md5anim
-	anim fire models/q3convert/jkx_turret_chair_fire.md5anim
+	mesh models/jk2/jkx_turret_chair.md5mesh
+	anim idle models/jk2/jkx_turret_chair_idle.md5anim
+	anim fire models/jk2/jkx_turret_chair_fire.md5anim
 }
 
 entityDef jkx_emplaced {

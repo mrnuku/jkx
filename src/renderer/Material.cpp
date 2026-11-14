@@ -216,7 +216,9 @@ static bool R_IsQ4LightImageNamespace( const char *name ) {
 static textureUsage_t R_LightImageUsage( const char *materialName ) {
 	// Generated JKX projectors sample very low attenuation values. RGB565
 	// preserves an extra bit of green, which tints near-black neutral texels.
-	if ( materialName != NULL && idStr::Icmpn( materialName, "lights/jkx/", 11 ) == 0 ) {
+	if ( materialName != NULL && ( idStr::Icmpn( materialName, "lights/jk2/", 11 ) == 0 ||
+								   idStr::Icmpn( materialName, "lights/jk3/", 11 ) == 0 ||
+								   idStr::Icmpn( materialName, "lights/jkx/", 11 ) == 0 ) ) {
 		return TD_HIGH_QUALITY;
 	}
 	return TD_LIGHT;

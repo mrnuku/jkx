@@ -15,12 +15,14 @@ from zipfile import ZipFile
 
 
 ROOT = Path(__file__).resolve().parents[2]
-STEMS = {"base": "jkx_campaign_kejim_base", "post": "jkx_campaign_kejim_post"}
+STEMS = {"base": "kejim_base", "post": "kejim_post"}
 MAP_HASHES = {
     "base": "fc08f6e381a374b6df84a6613392b93b5c944dafb75accce9b0d09fd5a023ee6",
     "post": "7758dd300182c96fc99bba3aa65ef2fba48daacf77d10a66af3c98429725fa48",
 }
 MAP_DIR = Path("jkx/maps/q3convert")
+POST_MAP_DIR = Path("jkx/maps/jk2")
+ASSET_NAMESPACE = "jk2"
 COMPILED_SUFFIXES = {"base": (".proc", ".cm", ".aas32"),
                      "post": (".proc", ".cm", ".aas32", ".aas_probe")}
 MAX_BSP = 32 * 1024 * 1024
@@ -31,7 +33,7 @@ PHASES = {
         ("jk2-npc-voices", "def/jkx_npc_voices.def"),
         ("jk2-npc-footsteps", "sound/q3convert_jkx_footsteps.sndshd"),
         ("jk2-shuttle-guards", "def/jkx_shuttle_guards.def"),
-        ("jk2-facial-poses", "models/q3convert/jkx_face_dead.md5anim"),
+        ("jk2-facial-poses", "models/jk2/jkx_face_dead.md5anim"),
         ("jk2-bridge-actors", "def/jkx_cinematic_actors.def"),
         ("jk2-cinematic2-actors", "def/jkx_cinematic2_actors.def"),
         ("jk2-cinematic3-actors", "def/jkx_cinematic3_actors.def"),
@@ -62,7 +64,7 @@ PHASES = {
         ("jk2-e11-view", "def/jkx_e11_view.def"),
         ("jk2-player-e11", "def/jkx_e11_player.def"),
         ("jk2-reticles", "def/jkx_crosshairs.def"),
-        ("jk2-force-lightning", "materials/q3convert/jkx_force_lightning.mtr"),
+        ("jk2-force-lightning", "materials/jk2/jkx_force_lightning.mtr"),
     ),
     "arsenal": (
         ("jk2-saber-directions", "def/jkx_saber_directions.def"),
@@ -78,7 +80,7 @@ PHASES = {
         ("jk2-player-tripmine", "def/jkx_player_tripmine.def"),
         ("jk2-player-detpack", "def/jkx_player_detpack.def"),
         ("jk2-player-baton", "def/jkx_player_baton.def"),
-        ("jk2-weapon-presentation", "materials/q3convert/jkx_weapon_presentation.mtr"),
+        ("jk2-weapon-presentation", "materials/jk2/jkx_weapon_presentation.mtr"),
         ("jk2-arsenal-pickups", "def/jkx_arsenal_pickups.def"),
     ),
     "score": (
@@ -90,15 +92,15 @@ PHASES = {
     "objects": (
         ("jk2-turret-audio", "sound/q3convert_jkx_turret_fire.sndshd"),
         ("jk2-light-amp-goggles", "def/jkx_light_amp_goggles.def"),
-        ("jk2-post-generator", "models/q3convert/jkx_post_generator.lwo"),
+        ("jk2-post-generator", "models/jk2/jkx_post_generator.lwo"),
         ("jk2-turret-effects", "def/jkx_turret_effects.def"),
         ("jk2-base-ceiling-turret", "def/jkx_base_ceiling_turret.def"),
-        ("fixed-beam-assets", "materials/q3convert/jkx_target_beam.mtr"),
-        ("jk2-post-core-beam", "materials/q3convert/jkx_core_beam.mtr"),
-        ("jk2-post-fuel-smoke", "effects/q3convert/jkx_post_fuel_smoke.fx"),
-        ("jk2-post-fuel-jets", "effects/q3convert/jkx_post_fuel_jet.fx"),
-        ("jk2-post-hall-steam", "effects/q3convert/jkx_post_hall_steam.fx"),
-        ("jk2-post-hall-trail", "effects/q3convert/jkx_post_hall_trail.fx"),
+        ("fixed-beam-assets", "materials/jk2/jkx_target_beam.mtr"),
+        ("jk2-post-core-beam", "materials/jk2/jkx_core_beam.mtr"),
+        ("jk2-post-fuel-smoke", "effects/jk2/jkx_post_fuel_smoke.fx"),
+        ("jk2-post-fuel-jets", "effects/jk2/jkx_post_fuel_jet.fx"),
+        ("jk2-post-hall-steam", "effects/jk2/jkx_post_hall_steam.fx"),
+        ("jk2-post-hall-trail", "effects/jk2/jkx_post_hall_trail.fx"),
         ("jk2-bacta", "def/jkx_bacta.def"),
         ("jk2-shield-pickups", "def/jkx_shield_pickups.def"),
         ("jk2-rack-items", "def/jkx_rack_items.def"),
@@ -106,28 +108,28 @@ PHASES = {
         ("jk2-floor-stations", "def/jkx_floor_stations.def"),
         ("jk2-security-cameras", "def/jkx_security_cameras.def"),
         ("jk2-base-tripmine", "def/jkx_base_tripmine.def"),
-        ("jk2-base-tube-effects", "materials/q3convert/jkx_base_tubes.mtr"),
-        ("jk2-base-coolant-steam", "materials/q3convert/jkx_base_coolant_steam.mtr"),
-        ("jk2-base-crystal", "models/q3convert/jkx_base_cutter_crystal.lwo"),
-        ("jk2-base-generator", "models/q3convert/jkx_base_generator.lwo"),
-        ("jk2-base-bridge-crate", "models/q3convert/jkx_base_bridge_crate.lwo"),
-        ("jk2-base-crystal-break", "materials/q3convert/jkx_base_crystal_break.mtr"),
-        ("jk2-post-hall-explosions", "effects/q3convert/jkx_post_hall_ion.fx"),
-        ("jk2-base-cutter-machine", "models/q3convert/jkx_base_cutter_machine_used.lwo"),
-        ("jk2-base-cinematic-crystal", "models/q3convert/jkx_base_desk_crystal.lwo"),
+        ("jk2-base-tube-effects", "materials/jk2/jkx_base_tubes.mtr"),
+        ("jk2-base-coolant-steam", "materials/jk2/jkx_base_coolant_steam.mtr"),
+        ("jk2-base-crystal", "models/jk2/jkx_base_cutter_crystal.lwo"),
+        ("jk2-base-generator", "models/jk2/jkx_base_generator.lwo"),
+        ("jk2-base-bridge-crate", "models/jk2/jkx_base_bridge_crate.lwo"),
+        ("jk2-base-crystal-break", "materials/jk2/jkx_base_crystal_break.mtr"),
+        ("jk2-post-hall-explosions", "effects/jk2/jkx_post_hall_ion.fx"),
+        ("jk2-base-cutter-machine", "models/jk2/jkx_base_cutter_machine_used.lwo"),
+        ("jk2-base-cinematic-crystal", "models/jk2/jkx_base_desk_crystal.lwo"),
     ),
 }
 NO_RETAIL_ARGUMENT = {"jk2-post-booth"}
 ADDITIONAL_OUTPUTS = {
-    "jk2-default-imperial": "models/q3convert/jkx_imperial_pistol_world.md5mesh",
-    "jk2-player-saber": "models/q3convert/jkx_saber_hilt.md5mesh",
-    "jk2-player-tripmine": "models/q3convert/jkx_tripmine_deployed.lwo",
-    "jk2-player-detpack": "models/q3convert/jkx_detpack_deployed.lwo",
-    "jk2-arsenal-pickups": "models/q3convert/jkx_arsenal_rockets.lwo",
-    "jk2-post-core-beam": "textures/q3convert/jkx_core_beam.jpg",
-    "jk2-post-fuel-jets": "effects/q3convert/jkx_post_fuel_jet_large.fx",
-    "jk2-base-cutter-machine": "models/q3convert/jkx_base_cutter_machine.lwo",
-    "jk2-base-cinematic-crystal": "models/q3convert/jkx_base_cinematic_crystal.lwo",
+    "jk2-default-imperial": "models/jk2/jkx_imperial_pistol_world.md5mesh",
+    "jk2-player-saber": "models/jk2/jkx_saber_hilt.md5mesh",
+    "jk2-player-tripmine": "models/jk2/jkx_tripmine_deployed.lwo",
+    "jk2-player-detpack": "models/jk2/jkx_detpack_deployed.lwo",
+    "jk2-arsenal-pickups": "models/jk2/jkx_arsenal_rockets.lwo",
+    "jk2-post-core-beam": "textures/jk2/jkx_core_beam.jpg",
+    "jk2-post-fuel-jets": "effects/jk2/jkx_post_fuel_jet_large.fx",
+    "jk2-base-cutter-machine": "models/jk2/jkx_base_cutter_machine.lwo",
+    "jk2-base-cinematic-crystal": "models/jk2/jkx_base_cinematic_crystal.lwo",
 }
 SCENE_RECEIPT = "q3Convert: lit scene bound "
 FS_PATH = re.compile(r'"(fs_\w+)" is:"([^"]*)"')
@@ -316,13 +318,18 @@ def resolved_root(path: Path) -> Path:
     return resolved
 
 
+def campaign_map_dir(kind: str) -> Path:
+    return POST_MAP_DIR if kind == "post" else MAP_DIR
+
+
 def map_slots(root: Path, stem: str) -> list[Path]:
     slots = []
     for game in ("jkx", "baseoq4", "q4base", "q4xbase"):
-        directory = root / game / "maps/q3convert"
-        if directory.is_dir():
-            resolved_root(directory)
-            slots.extend(path for path in directory.iterdir() if path.name.casefold().startswith(stem + "."))
+        for relative in (MAP_DIR, POST_MAP_DIR):
+            directory = root / game / relative.relative_to("jkx")
+            if directory.is_dir():
+                resolved_root(directory)
+                slots.extend(path for path in directory.iterdir() if path.name.casefold().startswith(stem + "."))
     return slots
 
 
@@ -432,7 +439,7 @@ def native_run(client: Path, runtime: Path, q4: Path, profile: Path, cache: Path
 def export_jan_movement(run, game: Path, retail: Path) -> None:
     run("jan-movement", ["+q3Convert", "jk2-jan-gameplay", str(retail)])
     require_file(game / "def/jkx_jan_gameplay_media.def")
-    models = game / "models/q3convert"
+    models = game / "models/jk2"
     require_file(models / "jkx_jan.md5mesh")
     for alias in ("idle", "walk", "run", "death1", "death2", "death3", "death_crouched"):
         require_file(models / f"jkx_jan_{alias}.md5anim")
@@ -457,7 +464,7 @@ def export_assets(run, game: Path, retail: Path) -> None:
         movie_arguments.extend(("+q3Convert", "roq", str(retail), f"video/{stem}.roq", stem))
     run("opening-movies", movie_arguments)
     for stem in opening_movies:
-        require_file(game / "video/q3convert" / f"{stem}.roq")
+        require_file(game / "video/jk2" / f"{stem}.roq")
     run("turret-chair", [
         "+q3Convert", "skeletal-skin", str(retail), CHAIR + ".glm", CHAIR + ".gla", "-", "jkx_turret_chair",
         "+q3Convert", "skeletal-anim", str(retail), CHAIR + ".glm", CHAIR + ".gla", "jkx_turret_chair_idle",
@@ -467,12 +474,15 @@ def export_assets(run, game: Path, retail: Path) -> None:
         "0", "3", "12",
     ])
     for name in ("jkx_turret_chair.md5mesh", "jkx_turret_chair_idle.md5anim", "jkx_turret_chair_fire.md5anim"):
-        require_file(game / "models/q3convert" / name)
+        require_file(game / "models/jk2" / name)
 
 
 def scene_arguments(retail: Path, kind: str, source: Path, lighting: str) -> list[str]:
     stem = STEMS[kind]
-    command = ["+q3Convert", "scene", str(source), "0", stem, str(retail)]
+    command = ["+q3Convert"]
+    if kind == "post":
+        command.extend(("--namespace", ASSET_NAMESPACE))
+    command.extend(("scene", str(source), "0", stem, str(retail)))
     if lighting in ("raycast-all-live", GROUPED_GRID_LIGHTING):
         command.extend(("trim-lights", "8", "64", "surface-lights"))
     if lighting == GROUPED_GRID_LIGHTING:
@@ -489,7 +499,7 @@ def export_scene(run, profile: Path, retail: Path, kind: str, source: Path, ligh
     stem = STEMS[kind]
     command = scene_arguments(retail, kind, source, lighting)
     log = run(f"{kind}-scene", command)
-    base = profile / MAP_DIR / stem
+    base = profile / campaign_map_dir(kind) / stem
     for suffix in (".map", ".script", ".entities.json"):
         require_file(base.with_suffix(suffix))
     if SCENE_RECEIPT not in log:
@@ -556,26 +566,29 @@ def compile_scene(run, runtime: Path, profile: Path, kind: str, *, fitted: bool 
     stem = STEMS[kind]
     verify_empty_slots(runtime, stem)
     label = f"{kind}-compile-fitted" if fitted else f"{kind}-compile"
-    log = run(label, ["+dmap", "savePath", "shadowOpt", "1", f"maps/q3convert/{stem}"])
+    log = run(label, ["+dmap", "savePath", "shadowOpt", "1", (campaign_map_dir(kind).relative_to("jkx") / stem).as_posix()])
     verify_empty_slots(runtime, stem)
     if ("dmap output root: fs_savepath" not in log or "shadowOpt = 1" not in log
             or "seconds to create AAS" not in log
             or re.search(r"\*{3,}\s+leaked|AAS navigation for .* was not fully rebuilt", log, re.I)):
         raise RuntimeError(f"Native map did not compile cleanly in the isolated profile: {kind}")
     for suffix in COMPILED_SUFFIXES[kind]:
-        require_file(profile / MAP_DIR / (stem + suffix))
-    if (profile / MAP_DIR / (stem + ".lin")).exists():
+        require_file(profile / campaign_map_dir(kind) / (stem + suffix))
+    if (profile / campaign_map_dir(kind) / (stem + ".lin")).exists():
         raise ValueError(f"Compiler produced a leak trace: {kind}")
-    if (profile / MAP_DIR / (stem + ".procc")).exists():
+    if (profile / campaign_map_dir(kind) / (stem + ".procc")).exists():
         raise ValueError(f"Compiler produced an unsupported binary PROC: {kind}")
 
 
 def fit_surface_lights(run, profile: Path, retail: Path, kind: str, source: Path) -> int:
     stem = STEMS[kind]
     fitted = stem + "_fitted"
-    maps = profile / MAP_DIR
-    command = ["+q3Convert", "surface-refresh", str(source), stem, fitted, str(retail),
-               "trim-depth", "8", "64", "trim-area-sides", "trim-world-triangles", "trim-static-models"]
+    maps = profile / campaign_map_dir(kind)
+    command = ["+q3Convert"]
+    if kind == "post":
+        command.extend(("--namespace", ASSET_NAMESPACE))
+    command.extend(("surface-refresh", str(source), stem, fitted, str(retail),
+               "trim-depth", "8", "64", "trim-area-sides", "trim-world-triangles", "trim-static-models"))
     if kind == "post":
         command.append("refresh-movers")
     log = run(f"{kind}-surface-fit", command)
@@ -600,8 +613,8 @@ def fit_surface_lights(run, profile: Path, retail: Path, kind: str, source: Path
 
 def bake_scene_grid(run, profile: Path, kind: str) -> dict:
     stem = STEMS[kind]
-    scene = f"q3convert/{stem}"
-    maps = profile / MAP_DIR
+    scene = (campaign_map_dir(kind).relative_to("jkx/maps") / stem).as_posix()
+    maps = profile / campaign_map_dir(kind)
     proc = maps / (stem + ".proc")
     area_match = PROC_AREA_COUNT.search(proc.read_text(encoding="utf-8"))
     if area_match is None or not 1 <= int(area_match[1]) <= GRID_PROBE_BUDGET:
@@ -733,7 +746,7 @@ def main() -> None:
             if kind in grid_bakes:
                 suffixes += GRID_SUFFIXES
             for suffix in suffixes:
-                relative = MAP_DIR / (stem + suffix)
+                relative = campaign_map_dir(kind) / (stem + suffix)
                 output_hashes[relative.as_posix()] = sha256_file(pending / relative)
         if sha256_file(client) != engine_hash or sha256_file(module) != module_hash:
             raise RuntimeError("The staged engine or game module changed during campaign conversion")
@@ -742,7 +755,7 @@ def main() -> None:
         verify_asset_links(pending / "jkx", published_bundle)
         manifest = {
             "schemaVersion": 1, "title": "jk2", "campaign": "kejim", "sourceBsp": identity,
-            "maps": {kind: f"q3convert/{stem}" for kind, stem in STEMS.items()},
+            "maps": {"base": f'q3convert/{STEMS["base"]}', "post": f"jk2/{STEMS['post']}"},
             "compiler": ["dmap", "savePath", "shadowOpt", "1"], "assetPhases": PHASES,
             "assetBundle": asset_bundle,
             "lighting": args.lighting,

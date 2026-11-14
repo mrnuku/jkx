@@ -1109,8 +1109,8 @@ static void TestBaseCoolantHurt( ) {
 	parallel[ 0 ].sourceSkySurface = -1;
 	Check( !SameSkySurfaceFill( parallel[ 0 ], parallel[ 1 ] ), "authored sun must remain separate from sky fill" );
 	mapSettings_t skySettings  = settings;
-	skySettings.materialPrefix = "textures/q3convert/sky_fixture";
-	skySettings.surfaceLightPrefix = "lights/jkx/sky_fixture";
+	skySettings.materialPrefix	   = "textures/jk2/sky_fixture";
+	skySettings.surfaceLightPrefix = "lights/jk2/sky_fixture";
 	skySettings.suns		   = parallel;
 	skySettings.sunCount	   = 2;
 	testFile_t skyMap;
@@ -1123,11 +1123,11 @@ static void TestBaseCoolantHurt( ) {
 	const char *skyEntities = reinterpret_cast<const char *>( skyMap.bytes.Ptr( ) );
 	const char *skyDecl		= reinterpret_cast<const char *>( skyMaterial.bytes.Ptr( ) );
 	Check( strstr( skyEntities,
-				   "\"name\" \"q3_sun_0\"\n\"parallel\" \"1\"\n\"texture\" \"textures/q3convert/sky_fixture/sun\"" ) !=
+				   "\"name\" \"q3_sun_0\"\n\"parallel\" \"1\"\n\"texture\" \"textures/jk2/sky_fixture/sun\"" ) !=
 				   NULL &&
 			   strstr( skyEntities, "\"name\" \"q3_sky_fill_17\"\n\"parallel\" \"1\"\n"
-									"\"texture\" \"lights/jkx/sky_fixture/jkx_surface_light_sky\"" ) != NULL &&
-			   strstr( skyDecl, "lights/jkx/sky_fixture/jkx_surface_light_sky\n{\nlightFalloffImage _white" ) != NULL,
+									"\"texture\" \"lights/jk2/sky_fixture/jkx_surface_light_sky\"" ) != NULL &&
+			   strstr( skyDecl, "lights/jk2/sky_fixture/jkx_surface_light_sky\n{\nlightFalloffImage _white" ) != NULL,
 		   "parallel sky fill changed the sun contract or lost its surface-light filter identity" );
 	skyWork = 2;
 	Check( !BuildSkySurfaceFill( sky, skyWorld, 510, skyRgb, settings.geometry.limits, skyWork, duplicate ),
@@ -1161,7 +1161,7 @@ static void TestBaseCoolantHurt( ) {
 		   "moving emitter lost its local apex offset, target or color" );
 	settings.campaignModelStem	= "fixture";
 	settings.scriptRunners		= &mover;
-	settings.surfaceLightPrefix = "lights/jkx/fixture";
+	settings.surfaceLightPrefix = "lights/jk2/fixture";
 	settings.surfaceLights		= &light;
 	settings.surfaceLightCount	= 1;
 	testFile_t boundOutput;
@@ -1226,7 +1226,7 @@ static void TestBaseCoolantHurt( ) {
 	mapSurfaceLight_t rampPair[ 2 ]		 = { light, light };
 	rampPair[ 1 ].sourceSurface			 = 13420;
 	mapSettings_t refreshedSettings		 = settings;
-	refreshedSettings.surfaceLightPrefix = "lights/jkx/refresh_fixture";
+	refreshedSettings.surfaceLightPrefix = "lights/jk2/refresh_fixture";
 	refreshedSettings.surfaceLights		 = rampPair;
 	refreshedSettings.surfaceLightCount	 = 2;
 	testFile_t refreshedLights;
@@ -1239,8 +1239,8 @@ static void TestBaseCoolantHurt( ) {
 	const char *firstBinding = strstr( refreshedMap, binding );
 	Check( secondLight != NULL && firstBinding != NULL && firstBinding < secondLight &&
 			   strstr( secondLight, binding ) != NULL &&
-			   strstr( refreshedMap, "lights/jkx/refresh_fixture/jkx_surface_light_13414" ) != NULL &&
-			   strstr( secondLight, "lights/jkx/refresh_fixture/jkx_surface_light_13420" ) != NULL,
+			   strstr( refreshedMap, "lights/jk2/refresh_fixture/jkx_surface_light_13414" ) != NULL &&
+			   strstr( secondLight, "lights/jk2/refresh_fixture/jkx_surface_light_13420" ) != NULL,
 		   "surface refresh lost the ordered pair, binding or namespaced materials" );
 	refreshedSettings.scriptRunnerCount = 0;
 	testFile_t orphanedLights;
@@ -1248,9 +1248,9 @@ static void TestBaseCoolantHurt( ) {
 		   "surface refresh accepted mover-bound projectors without a mover" );
 	testFile_t	 fullMaterials;
 	testFile_t	 surfaceMaterials;
-	const char	*expectedMaterial = "lights/jkx/fixture/jkx_surface_light_13414\n{\nzeroclamp\nlightFalloffImage "
-									"lights/jkx/fixture/jkx_surface_light_13414_z.tga\n{\nmap "
-									"lights/jkx/fixture/jkx_surface_light_13414_xy.tga\nzeroclamp\ncolored\n}\n}\n";
+	const char	*expectedMaterial = "lights/jk2/fixture/jkx_surface_light_13414\n{\nzeroclamp\nlightFalloffImage "
+									"lights/jk2/fixture/jkx_surface_light_13414_z.tga\n{\nmap "
+									"lights/jk2/fixture/jkx_surface_light_13414_xy.tga\nzeroclamp\ncolored\n}\n}\n";
 	const size_t expectedSize	  = strlen( expectedMaterial );
 	Check( WriteCollisionMaterials( fullMaterials, settings, report ) &&
 			   WriteSurfaceLightMaterials( surfaceMaterials, settings, report ) &&
@@ -1264,7 +1264,7 @@ static void TestBaseCoolantHurt( ) {
 	testFile_t	provisionalMap;
 	testFile_t	provisionalMaterial;
 	testFile_t	provisionalFullMaterials;
-	const char *expectedProvisional = "lights/jkx/fixture/jkx_surface_light_13414\n{\n"
+	const char *expectedProvisional = "lights/jk2/fixture/jkx_surface_light_13414\n{\n"
 									  "description \"JKX provisional surface projector\"\nzeroclamp\n"
 									  "lightFalloffImage _white\n{\nmap _white\nzeroclamp\ncolored\n}\n}\n";
 	const int	provisionalSize		= int( strlen( expectedProvisional ) );
@@ -1573,10 +1573,10 @@ static void TestBaseCoolantHurt( ) {
 	bridgeCrate.origin[ 0 ]		  = -620;
 	bridgeCrate.origin[ 1 ]		  = -1876;
 	bridgeCrate.origin[ 2 ]		  = 136;
-	memcpy( bridgeCrate.breakableModel, "models/q3convert/jkx_base_bridge_crate.lwo",
-			sizeof( "models/q3convert/jkx_base_bridge_crate.lwo" ) );
+	memcpy( bridgeCrate.breakableModel, "models/jk2/jkx_base_bridge_crate.lwo",
+			sizeof( "models/jk2/jkx_base_bridge_crate.lwo" ) );
 	memcpy( bridgeCrate.relayTarget, "t360", sizeof( "t360" ) );
-	memcpy( bridgeCrate.breakableSound, "sound/q3convert/crate_cue", sizeof( "sound/q3convert/crate_cue" ) );
+	memcpy( bridgeCrate.breakableSound, "sound/jk2/crate_cue", sizeof( "sound/jk2/crate_cue" ) );
 	settings.scriptRunners = &bridgeCrate;
 	testFile_t crateOutput;
 	Check( WriteCollisionMap( bsp, 0, crateOutput, settings, report ), "Base bridge crate export failed" );
@@ -1624,8 +1624,8 @@ static void TestBaseCoolantHurt( ) {
 	generator.staticFrameModel	= true;
 	generator.staticFrameYaw	= 90;
 	generator.shaderEndFrame	= 1;
-	memcpy( generator.scriptedModel, "models/q3convert/jkx_base_generator.lwo",
-			sizeof( "models/q3convert/jkx_base_generator.lwo" ) );
+	memcpy( generator.scriptedModel, "models/jk2/jkx_base_generator.lwo",
+			sizeof( "models/jk2/jkx_base_generator.lwo" ) );
 	memcpy( generator.scriptTargetName, "gen1", sizeof( "gen1" ) );
 	settings.scriptRunners = &generator;
 	testFile_t frameModelOutput;
@@ -1644,8 +1644,8 @@ static void TestBaseCoolantHurt( ) {
 	cutter.origin[ 1 ]		 = -2016;
 	cutter.origin[ 2 ]		 = -56;
 	memcpy( cutter.targetName, "crystal_cutter", sizeof( "crystal_cutter" ) );
-	memcpy( cutter.scriptedModel, "models/q3convert/cutter.lwo", sizeof( "models/q3convert/cutter.lwo" ) );
-	memcpy( cutter.alternateModel, "models/q3convert/cutter_used.lwo", sizeof( "models/q3convert/cutter_used.lwo" ) );
+	memcpy( cutter.scriptedModel, "models/jk2/cutter.lwo", sizeof( "models/jk2/cutter.lwo" ) );
+	memcpy( cutter.alternateModel, "models/jk2/cutter_used.lwo", sizeof( "models/jk2/cutter_used.lwo" ) );
 	settings.scriptRunners	   = &cutter;
 	settings.scriptRunnerCount = 1;
 	testFile_t cutterOutput;
@@ -1654,8 +1654,8 @@ static void TestBaseCoolantHurt( ) {
 	const char *cutterMap = reinterpret_cast<const char *>( cutterOutput.bytes.Ptr( ) );
 	Check( strstr( cutterMap, "\"classname\" \"func_static\"\n\"name\" \"q3_model_toggle_146\"" ) != NULL &&
 			   strstr( cutterMap, "\"jkx_source_targetname\" \"crystal_cutter\"\n\"solid\" \"0\"" ) != NULL &&
-			   strstr( cutterMap, "\"model\" \"models/q3convert/cutter.lwo\"\n\"model_jkx_alternate\" "
-								  "\"models/q3convert/cutter_used.lwo\"" ) != NULL &&
+			   strstr( cutterMap, "\"model\" \"models/jk2/cutter.lwo\"\n\"model_jkx_alternate\" "
+								  "\"models/jk2/cutter_used.lwo\"" ) != NULL &&
 			   strstr( cutterMap, "\"origin\" \"-3968 -2016 -56\"" ) != NULL &&
 			   strstr( cutterMap, "q3_usable_clip_146" ) == NULL,
 		   "Base cutter must preserve both model states and the authored nonsolid USE alias" );
@@ -1703,7 +1703,7 @@ static void TestBaseCoolantHurt( ) {
 	for ( int i = 0; i < 2; ++i ) {
 		memcpy( exitField[ i ].targetName, "exit_force_field", sizeof( "exit_force_field" ) );
 	}
-	memcpy( exitField[ 1 ].cockpitSound, "sound/q3convert/field_loop", sizeof( "sound/q3convert/field_loop" ) );
+	memcpy( exitField[ 1 ].cockpitSound, "sound/jk2/field_loop", sizeof( "sound/jk2/field_loop" ) );
 	settings.campaignModelStem = "fixture";
 	settings.scriptRunners	   = exitField;
 	settings.scriptRunnerCount = 2;
@@ -1714,9 +1714,8 @@ static void TestBaseCoolantHurt( ) {
 	Check( strstr( fieldMap, "\"name\" \"q3_usable_281\"\n\"clipmodel\" \"q3_usable_clip_281\"" ) != NULL &&
 			   strstr( fieldMap, "\"hide\" \"0\"\n\"jkx_source_targetname\" \"exit_force_field\"" ) != NULL &&
 			   strstr( fieldMap, "\"name\" \"q3_stage_speaker_1845\"" ) != NULL &&
-			   strstr( fieldMap,
-					   "\"jkx_source_targetname\" \"exit_force_field\"\n\"s_shader\" "
-					   "\"sound/q3convert/field_loop\"\n\"s_looping\" \"1\"\n\"s_waitfortrigger\" \"0\"" ) != NULL,
+			   strstr( fieldMap, "\"jkx_source_targetname\" \"exit_force_field\"\n\"s_shader\" "
+								 "\"sound/jk2/field_loop\"\n\"s_looping\" \"1\"\n\"s_waitfortrigger\" \"0\"" ) != NULL,
 		   "Post exit force field and its autostart speaker must share the authored toggle alias" );
 	exitField[ 0 ].sourceEntity = 310;
 	memcpy( exitField[ 0 ].targetName, "core_control_shield", sizeof( "core_control_shield" ) );
@@ -1737,19 +1736,18 @@ static void TestBaseCoolantHurt( ) {
 	alarm.origin[ 1 ]		= 160;
 	alarm.origin[ 2 ]		= 472;
 	memcpy( alarm.targetName, "defense_alarm_sound", sizeof( "defense_alarm_sound" ) );
-	memcpy( alarm.cockpitSound, "sound/q3convert/perimeter_alarm", sizeof( "sound/q3convert/perimeter_alarm" ) );
+	memcpy( alarm.cockpitSound, "sound/jk2/perimeter_alarm", sizeof( "sound/jk2/perimeter_alarm" ) );
 	settings.scriptRunners = &alarm;
 	testFile_t alarmOutput;
 	Check( WriteCollisionMap( bsp, 0, alarmOutput, settings, report ), "Post perimeter alarm export failed" );
 	alarmOutput.bytes.Append( 0 );
 	const char *alarmMap = reinterpret_cast<const char *>( alarmOutput.bytes.Ptr( ) );
-	Check(
-		strstr( alarmMap,
-				"\"classname\" \"speaker\"\n\"name\" \"q3_stage_speaker_326\"\n\"q3_source_entity\" \"326\"\n"
-				"\"jkx_source_targetname\" \"defense_alarm_sound\"\n\"s_shader\" \"sound/q3convert/perimeter_alarm\"\n"
-				"\"s_looping\" \"1\"\n\"s_waitfortrigger\" \"1\"\n\"s_global\" \"0\"\n"
-				"\"jkx_cinematic_speaker_loop\" \"1\"\n\"origin\" \"56 160 472\"" ) != NULL,
-		"Post perimeter alarm must be positional, loop on activation and start silent" );
+	Check( strstr( alarmMap,
+				   "\"classname\" \"speaker\"\n\"name\" \"q3_stage_speaker_326\"\n\"q3_source_entity\" \"326\"\n"
+				   "\"jkx_source_targetname\" \"defense_alarm_sound\"\n\"s_shader\" \"sound/jk2/perimeter_alarm\"\n"
+				   "\"s_looping\" \"1\"\n\"s_waitfortrigger\" \"1\"\n\"s_global\" \"0\"\n"
+				   "\"jkx_cinematic_speaker_loop\" \"1\"\n\"origin\" \"56 160 472\"" ) != NULL,
+		   "Post perimeter alarm must be positional, loop on activation and start silent" );
 	alarm.sourceEntity		   = 49;
 	alarm.cinematicAudio	   = false;
 	alarm.stageLoopSpeaker	   = false;
@@ -1810,14 +1808,14 @@ static void TestBaseCoolantHurt( ) {
 	Check( strstr( hallTrailMap, "\"classname\" \"jkx_post_hall_trail\"\n\"name\" \"q3_hall_trail_1770\"" ) != NULL &&
 			   strstr( hallTrailMap, "\"jkx_source_targetname\" \"hall_trail\"\n\"origin\" \"1596 2372 -544\"\n"
 									 "\"jkx_trail_aim\" \"356 2992 -548\"" ) != NULL &&
-			   strstr( hallTrailMap, "\"fx_trail_pulse\" \"effects/q3convert/jkx_post_hall_trail\"" ) != NULL,
+			   strstr( hallTrailMap, "\"fx_trail_pulse\" \"effects/jk2/jkx_post_hall_trail\"" ) != NULL,
 		   "Post hall trail lost source alias, origin or independent aim point" );
 
 	mapScriptRunner_t hallExplosion = { };
 	hallExplosion.sourceEntity		= 1810;
 	memcpy( hallExplosion.targetName, "hall_floor2", sizeof( "hall_floor2" ) );
-	memcpy( hallExplosion.walkwayExplosion, "effects/q3convert/jkx_post_hall_huge",
-			sizeof( "effects/q3convert/jkx_post_hall_huge" ) );
+	memcpy( hallExplosion.walkwayExplosion, "effects/jk2/jkx_post_hall_huge",
+			sizeof( "effects/jk2/jkx_post_hall_huge" ) );
 	settings.scriptRunners = &hallExplosion;
 	testFile_t explosionOutput;
 	Check( WriteCollisionMap( bsp, 0, explosionOutput, settings, report ), "Post hall explosion export failed" );
@@ -1837,7 +1835,7 @@ static void TestBaseCoolantHurt( ) {
 	hint.triggerYaw		   = 360;
 	hint.wait			   = 2;
 	memcpy( hint.targetName, "locked_trigger", sizeof( "locked_trigger" ) );
-	memcpy( hint.triggerSound, "sound/q3convert/locked_cue", sizeof( "sound/q3convert/locked_cue" ) );
+	memcpy( hint.triggerSound, "sound/jk2/locked_cue", sizeof( "sound/jk2/locked_cue" ) );
 	settings.scriptRunners = &hint;
 	testFile_t hintOutput;
 	Check( WriteCollisionMap( bsp, 0, hintOutput, settings, report ), "sound-only trigger export failed" );
@@ -1845,8 +1843,7 @@ static void TestBaseCoolantHurt( ) {
 	const char *hintMap = reinterpret_cast<const char *>( hintOutput.bytes.Ptr( ) );
 	Check( strstr( hintMap, "\"jkx_source_targetname\" \"locked_trigger\"" ) != NULL &&
 			   strstr( hintMap, "\"jkx_source_target\" \"\"\n\"wait\" \"2\"" ) != NULL &&
-			   strstr( hintMap, "\"jkx_require_use\" \"1\"\n\"snd_jkx_trigger\" \"sound/q3convert/locked_cue\"" ) !=
-				   NULL &&
+			   strstr( hintMap, "\"jkx_require_use\" \"1\"\n\"snd_jkx_trigger\" \"sound/jk2/locked_cue\"" ) != NULL &&
 			   strstr( hintMap, "\"angleLimit\" \"60\"\n\"angleFacing\" \"360\"" ) != NULL,
 		   "sound-only trigger lost its alias, cue, Use, facing or cooldown" );
 
@@ -1962,8 +1959,8 @@ static void TestScriptedCrystalModel( ) {
 	mapScriptRunner_t runner = { };
 	runner.sourceEntity		 = 149;
 	runner.scriptedMover	 = true;
-	memcpy( runner.scriptedModel, "models/q3convert/jkx_base_cutter_crystal.lwo",
-			sizeof( "models/q3convert/jkx_base_cutter_crystal.lwo" ) );
+	memcpy( runner.scriptedModel, "models/jk2/jkx_base_cutter_crystal.lwo",
+			sizeof( "models/jk2/jkx_base_cutter_crystal.lwo" ) );
 	memcpy( runner.scriptTargetName, "cutter_crystal", sizeof( "cutter_crystal" ) );
 	memcpy( runner.scriptedModelParms[ 0 ], "crystal_in", sizeof( "crystal_in" ) );
 	memcpy( runner.scriptedModelParms[ 1 ], "crystal_out", sizeof( "crystal_out" ) );
@@ -2065,8 +2062,8 @@ static void TestCoolantSteam( ) {
 	const char *map = reinterpret_cast<const char *>( output.bytes.Ptr( ) );
 	Check( strstr( map, "\"classname\" \"func_fx\"\n\"name\" \"q3_coolant_steam_545\"" ) != NULL &&
 			   strstr( map, "\"jkx_source_targetname\" \"coolant\"\n\"loop\" \"1\"" ) != NULL &&
-			   strstr( map, "\"fx\" \"effects/q3convert/jkx_base_coolant\"\n\"start_on\" \"0\"" ) != NULL &&
-			   strstr( map, "\"fx\" \"effects/q3convert/jkx_base_pressurized_steam\"\n\"start_on\" \"1\"" ) != NULL &&
+			   strstr( map, "\"fx\" \"effects/jk2/jkx_base_coolant\"\n\"start_on\" \"0\"" ) != NULL &&
+			   strstr( map, "\"fx\" \"effects/jk2/jkx_base_pressurized_steam\"\n\"start_on\" \"1\"" ) != NULL &&
 			   strstr( map, "\"rotation\" \"0 1 0 -1 0 0 0 0 1\"" ) != NULL,
 		   "coolant steam export lost native class, activation alias, start states or axis" );
 }
@@ -2104,7 +2101,7 @@ static void TestPostFuelPulseWriter( ) {
 		fuel.fuelPulseLarge		= source.large;
 		fuel.fuelPulseLoop[ 0 ] = '\0';
 		if ( source.jitter == 0 ) {
-			memcpy( fuel.fuelPulseLoop, "sound/q3convert/flame_loop", sizeof( "sound/q3convert/flame_loop" ) );
+			memcpy( fuel.fuelPulseLoop, "sound/jk2/flame_loop", sizeof( "sound/jk2/flame_loop" ) );
 		}
 		memcpy( fuel.targetName, source.alias, strlen( source.alias ) + 1 );
 		fuel.aimedEffectAxis[ 0 ] = 1;
@@ -2123,9 +2120,9 @@ static void TestPostFuelPulseWriter( ) {
 		idStr::snPrintf( cadence, sizeof( cadence ),
 						 "\"jkx_fuel_pulse\" \"1\"\n\"jkx_fuel_delay\" \"%d\"\n\"jkx_fuel_jitter\" \"%d\"\n",
 						 source.delay, source.jitter );
-		const char *effect		   = source.large ? "\"fx\" \"effects/q3convert/jkx_post_fuel_jet_large\""
-												  : "\"fx\" \"effects/q3convert/jkx_post_fuel_jet\"";
-		const bool	positionalLoop = strstr( text, "\"snd_jkx_fuel_loop\" \"sound/q3convert/flame_loop\"" ) != NULL;
+		const char *effect		   = source.large ? "\"fx\" \"effects/jk2/jkx_post_fuel_jet_large\""
+												  : "\"fx\" \"effects/jk2/jkx_post_fuel_jet\"";
+		const bool	positionalLoop = strstr( text, "\"snd_jkx_fuel_loop\" \"sound/jk2/flame_loop\"" ) != NULL;
 		Check( strstr( text, identity ) != NULL && strstr( text, cadence ) != NULL && strstr( text, effect ) != NULL &&
 				   positionalLoop == ( source.jitter == 0 ) &&
 				   strstr( text, "\"start_on\" \"0\"\n\"loop\" \"0\"\n\"noclipmodel\" \"1\"" ) != NULL &&
@@ -2165,7 +2162,7 @@ static void TestPostFuelPulseWriter( ) {
 				  source );
 		Check( strstr( text, identity ) != NULL &&
 				   strstr( text, "\"start_on\" \"0\"\n\"loop\" \"0\"\n\"noclipmodel\" \"1\"" ) != NULL &&
-				   strstr( text, "\"fx\" \"effects/q3convert/jkx_post_fuel_smoke\"\n\"jkx_fuel_visual_only\" \"1\"" ) !=
+				   strstr( text, "\"fx\" \"effects/jk2/jkx_post_fuel_smoke\"\n\"jkx_fuel_visual_only\" \"1\"" ) !=
 					   NULL &&
 				   strstr( text, "\"jkx_fuel_delay\" \"200\"\n\"jkx_fuel_jitter\" \"0\"" ) != NULL &&
 				   strstr( text, "\"snd_jkx_fuel_loop\"" ) == NULL,
@@ -2348,7 +2345,7 @@ static void TestCockpitSpeaker( ) {
 	mapScriptRunner_t speaker = { };
 	speaker.sourceEntity	  = 1742;
 	memcpy( speaker.targetName, "cin1_sound1", sizeof( "cin1_sound1" ) );
-	memcpy( speaker.cockpitSound, "sound/q3convert/fixture_cue_0", sizeof( "sound/q3convert/fixture_cue_0" ) );
+	memcpy( speaker.cockpitSound, "sound/jk2/fixture_cue_0", sizeof( "sound/jk2/fixture_cue_0" ) );
 	speaker.origin[ 0 ] = 4092;
 	speaker.origin[ 1 ] = -1764;
 	speaker.origin[ 2 ] = 58;
@@ -2363,7 +2360,7 @@ static void TestCockpitSpeaker( ) {
 	const char *map = reinterpret_cast<const char *>( output.bytes.Ptr( ) );
 	Check( strstr( map, "\"classname\" \"speaker\"\n\"name\" \"q3_cockpit_speaker_1742\"" ) != NULL &&
 			   strstr( map, "\"jkx_source_targetname\" \"cin1_sound1\"" ) != NULL &&
-			   strstr( map, "\"s_shader\" \"sound/q3convert/fixture_cue_0\"" ) != NULL &&
+			   strstr( map, "\"s_shader\" \"sound/jk2/fixture_cue_0\"" ) != NULL &&
 			   strstr( map, "\"s_looping\" \"1\"\n\"s_waitfortrigger\" \"0\"\n\"s_global\" \"0\"" ) != NULL &&
 			   strstr( map, "\"origin\" \"4092 -1764 58\"" ) != NULL,
 		   "cockpit speaker must export a positional autostart loop and preserve its cleanup alias" );
@@ -2383,7 +2380,7 @@ static void TestCinematic2Audio( ) {
 		audio[ i ].cinematicMusic	  = i < 2;
 		audio[ i ].speakerOnActivator = i == 2;
 		snprintf( audio[ i ].targetName, sizeof( audio[ i ].targetName ), "%s", aliases[ i ] );
-		snprintf( audio[ i ].cockpitSound, sizeof( audio[ i ].cockpitSound ), "sound/q3convert/audio_%d", i );
+		snprintf( audio[ i ].cockpitSound, sizeof( audio[ i ].cockpitSound ), "sound/jk2/audio_%d", i );
 	}
 	mapSettings_t settings;
 	settings.jk2Campaign	   = true;
@@ -2416,7 +2413,7 @@ static void TestCinematic2Audio( ) {
 		char alias[ 128 ];
 		snprintf( alias, sizeof( alias ), "\"jkx_source_targetname\" \"%s\"", aliases[ i ] );
 		char sound[ 128 ];
-		snprintf( sound, sizeof( sound ), "\"s_shader\" \"sound/q3convert/audio_%d\"", i );
+		snprintf( sound, sizeof( sound ), "\"s_shader\" \"sound/jk2/audio_%d\"", i );
 		Check( strstr( body, alias ) != NULL && strstr( body, sound ) != NULL &&
 				   strstr( body, "\"s_waitfortrigger\" \"1\"" ) != NULL &&
 				   strstr( body, "\"cinematic\" \"1\"" ) != NULL &&
@@ -2513,8 +2510,7 @@ static void TestPlacedModelMap( ) {
 	const float bounds[ 2 ][ 3 ] = { { -8, -17, 0 }, { 10, 18, 32 } };
 	memcpy( props[ 0 ].placedBounds, bounds, sizeof( bounds ) );
 	memcpy( props[ 0 ].placedSource, "models/test/crate.md3", sizeof( "models/test/crate.md3" ) );
-	memcpy( props[ 0 ].placedModel, "models/q3convert/placed_crate.lwo",
-			sizeof( "models/q3convert/placed_crate.lwo" ) );
+	memcpy( props[ 0 ].placedModel, "models/jk2/placed_crate.lwo", sizeof( "models/jk2/placed_crate.lwo" ) );
 	props[ 1 ]				= props[ 0 ];
 	props[ 1 ].sourceEntity = 43;
 	props[ 1 ].placedSolid	= false;
@@ -2547,7 +2543,7 @@ static void TestPlacedModelMap( ) {
 	examiner.scriptedMover	   = true;
 	examiner.usableModel	   = 1;
 	memcpy( examiner.placedSource, "models/test/examiner.md3", sizeof( "models/test/examiner.md3" ) );
-	memcpy( examiner.placedModel, "models/q3convert/examiner.lwo", sizeof( "models/q3convert/examiner.lwo" ) );
+	memcpy( examiner.placedModel, "models/jk2/examiner.lwo", sizeof( "models/jk2/examiner.lwo" ) );
 	memcpy( examiner.scriptTargetName, "bed1_model", sizeof( "bed1_model" ) );
 	settings.campaignModelStem = "fixture";
 	settings.scriptRunners	   = &examiner;
@@ -2556,9 +2552,8 @@ static void TestPlacedModelMap( ) {
 	Check( WriteCollisionMap( bsp, 0, moverOutput, settings, report ), "placed brush mover export failed" );
 	moverOutput.bytes.Append( 0 );
 	const char *mover = reinterpret_cast<const char *>( moverOutput.bytes.Ptr( ) );
-	Check( strstr( mover,
-				   "\"classname\" \"func_mover\"\n\"name\" \"q3_mover_44\"\n"
-				   "\"clipmodel\" \"q3_usable_clip_44\"\n\"model\" \"models/q3convert/examiner.lwo\"" ) != NULL &&
+	Check( strstr( mover, "\"classname\" \"func_mover\"\n\"name\" \"q3_mover_44\"\n"
+						  "\"clipmodel\" \"q3_usable_clip_44\"\n\"model\" \"models/jk2/examiner.lwo\"" ) != NULL &&
 			   strstr( mover, "\"jkx_source_script_targetname\" \"bed1_model\"" ) != NULL &&
 			   strstr( mover, "\"name\" \"q3_usable_clip_44\"\n\"model\" \"q3_usable_clip_44\"" ) != NULL &&
 			   strstr( mover, "q3_placed_model_44" ) == NULL && strstr( mover, "_b1.lwo" ) == NULL,
@@ -2578,7 +2573,7 @@ static void TestPlacedModelMap( ) {
 	Check( WriteCollisionMap( bsp, 0, panelOutput, settings, report ), "hologram panel export failed" );
 	panelOutput.bytes.Append( 0 );
 	const char *panelMap = reinterpret_cast<const char *>( panelOutput.bytes.Ptr( ) );
-	Check( strstr( panelMap, "\"name\" \"q3_mover_45\"\n\"model\" \"models/q3convert/fixture_b1.lwo\"\n"
+	Check( strstr( panelMap, "\"name\" \"q3_mover_45\"\n\"model\" \"models/jk2/fixture_b1.lwo\"\n"
 							 "\"solid\" \"0\"" ) != NULL &&
 			   strstr( panelMap, "\"nopush\" \"1\"\n\"cinematic\" \"1\"" ) != NULL &&
 			   strstr( panelMap, "q3_usable_clip_45" ) == NULL,
@@ -2597,7 +2592,7 @@ static void TestRackMap( ) {
 	rack.excludedSkills	   = 1;
 	memcpy( rack.placedSource, "models/map_objects/kejim/weaponsrung.md3",
 			sizeof( "models/map_objects/kejim/weaponsrung.md3" ) );
-	memcpy( rack.placedModel, "models/q3convert/rack.lwo", sizeof( "models/q3convert/rack.lwo" ) );
+	memcpy( rack.placedModel, "models/jk2/rack.lwo", sizeof( "models/jk2/rack.lwo" ) );
 	rack.rackSlots[ 0 ].origin[ 1 ] = -8;
 	rack.rackSlots[ 0 ].origin[ 2 ] = 7;
 	rack.rackSlots[ 3 ].origin[ 2 ] = 24;
@@ -2637,7 +2632,7 @@ static void TestCargoMap( ) {
 	cargo.cargoDrops			 = 8;
 	cargo.excludedSkills		 = 6;
 	cargo.placedBounds[ 1 ][ 2 ] = 73;
-	memcpy( cargo.placedModel, "models/q3convert/cargo.lwo", sizeof( "models/q3convert/cargo.lwo" ) );
+	memcpy( cargo.placedModel, "models/jk2/cargo.lwo", sizeof( "models/jk2/cargo.lwo" ) );
 	mapSettings_t settings;
 	settings.jk2Campaign	   = true;
 	settings.scriptRunners	   = &cargo;
@@ -3483,7 +3478,7 @@ static void TestCollisionMap( ) {
 	bspView_t					bsp;
 	Check( bsp.Open( bytes.Ptr( ), bytes.Num( ) ), "map fixture invalid" );
 	mapSettings_t settings;
-	settings.renderModel = "models/q3convert/test.lwo";
+	settings.renderModel = "models/jk2/test.lwo";
 	mapReport_t report;
 	testFile_t	output;
 	Check( WriteCollisionMap( bsp, 0, output, settings, report ), "native collision map export failed" );
@@ -3716,7 +3711,7 @@ static void TestStaticMd3( ) {
 			   mesh.indices[ 1 ] == 1 && mesh.indices[ 2 ] == 2,
 		   "MD3 coordinates, UVs, normal or source winding changed" );
 	lwoSettings_t	  settings;
-	const char *const materialNames[] = { "textures/q3convert/panel" };
+	const char *const materialNames[] = { "textures/jk2/panel" };
 	settings.materialNames			  = materialNames;
 	settings.materialNameCount		  = 1;
 	testFile_t	output;
@@ -3742,9 +3737,8 @@ static void TestStaticMd3( ) {
 	for ( int index = 0; index < aliases.Num( ); ++index ) {
 		aliases[ index ] = mesh;
 	}
-	const char *const aliasNames[] = { "textures/q3convert/panel", "textures/q3convert/panel",
-									   "textures/q3convert/panel", "textures/q3convert/panel",
-									   "textures/q3convert/other" };
+	const char *const aliasNames[] = { "textures/jk2/panel", "textures/jk2/panel", "textures/jk2/panel",
+									   "textures/jk2/panel", "textures/jk2/other" };
 	lwoSettings_t	  aliasSettings;
 	aliasSettings.materialNames		= aliasNames;
 	aliasSettings.materialNameCount = 5;
@@ -3937,7 +3931,7 @@ static void TestLwoMaterialIdentity( ) {
 	Check( tags && memcmp( tags, "textures/aaa", sizeof( "textures/aaa" ) ) == 0,
 		   "material tags not deterministically sorted" );
 	Check( groups && groups[ 7 ] == 1 && groups[ 11 ] == 0, "sorting changed polygon material ownership" );
-	const char	 *bindings[ 2 ] = { "textures/q3convert/fixture/one", "textures/q3convert/fixture/two" };
+	const char	 *bindings[ 2 ] = { "textures/jk2/fixture/one", "textures/jk2/fixture/two" };
 	lwoSettings_t settings;
 	settings.materialNames	   = bindings;
 	settings.materialNameCount = 2;
@@ -4388,7 +4382,7 @@ static void TestRetainedLights( ) {
 	mapSettings_t				mapSettings;
 	mapSettings.retainedLights = &lights;
 	mapSettings.groupPoints		   = true;
-	mapSettings.surfaceLightPrefix = "lights/jkx/fixture";
+	mapSettings.surfaceLightPrefix = "lights/jk2/fixture";
 	mapReport_t report;
 	testFile_t	output;
 	Check( bsp.Open( bytes.Ptr( ), bytes.Num( ) ) && WriteCollisionMap( bsp, 0, output, mapSettings, report ) &&
@@ -4401,7 +4395,7 @@ static void TestRetainedLights( ) {
 			   strstr( map, "\"q3_source_light_target\" \"8\"" ) != NULL &&
 			   strstr( map, "\"start_off\" \"1\"" ) != NULL &&
 			   strstr( map, "\"jkx_parent_light\" \"q3_light_1\"" ) != NULL &&
-			   strstr( map, "lights/jkx/fixture/spot/jkx_sublight_fit" ) != NULL &&
+			   strstr( map, "lights/jk2/fixture/spot/jkx_sublight_fit" ) != NULL &&
 			   strstr( map, "\"q3_parent_overlap\" \"1\"" ) != NULL,
 		   "native map lost light state, source target or projector orientation" );
 	Check( strstr( map, "jkx_bake_point" ) == NULL, "ordinary export tagged a live point for bake only" );
@@ -5013,7 +5007,7 @@ static bool TestIcarusVoiceSample( const char *sample, int, icarusSoundMode_t mo
 	if ( mode != fixture.mode || strcmp( sample, "sound/jan.wav" ) != 0 ) {
 		return false;
 	}
-	idStr::snPrintf( path, sizeof( path ), "%s", fixture.silent ? "" : "sound/q3convert/jan_cue" );
+	idStr::snPrintf( path, sizeof( path ), "%s", fixture.silent ? "" : "sound/jk2/jan_cue" );
 	return true;
 }
 
@@ -5047,8 +5041,8 @@ static void TestIcarusVoiceMode( const char *channel, icarusSoundMode_t mode, bo
 		   "ICARUS voice did not preserve the source sample and channel mode" );
 	output.bytes.Append( 0 );
 	const char *script = reinterpret_cast<const char *>( output.bytes.Ptr( ) );
-	const char *completion = silent ? "if ( !jkxWaitVoice ) { return 0; }"
-									: "return owner.startSoundShader( \"sound/q3convert/jan_cue\", 1 )";
+	const char *completion =
+		silent ? "if ( !jkxWaitVoice ) { return 0; }" : "return owner.startSoundShader( \"sound/jk2/jan_cue\", 1 )";
 	Check( strstr( script, completion ) != NULL &&
 			   strstr( script, "jkxVoiceEnd8 = sys.getTime() + jkx_icarus_voice_mode_task_8( owner, 0 )" ) != NULL &&
 			   strstr( script, "sys.wait( jkxVoiceEnd8 - sys.getTime() )" ) != NULL,
@@ -6911,7 +6905,7 @@ static void TestIcarusAnnouncer( ) {
 		   "ICARUS announcer cue did not use the global sound mode" );
 	output.bytes.Append( 0 );
 	const char *script = reinterpret_cast<const char *>( output.bytes.Ptr( ) );
-	Check( strstr( script, "owner.startSoundShader( \"sound/q3convert/jan_cue\", 0 );" ) != NULL &&
+	Check( strstr( script, "owner.startSoundShader( \"sound/jk2/jan_cue\", 0 );" ) != NULL &&
 			   strstr( script, "sys.wait(" ) == NULL,
 		   "ICARUS announcer cue blocked script execution or used the voice channel" );
 }
@@ -7275,7 +7269,7 @@ static void TestGlmView( const glaView_t &skeleton, const glaView_t &rotatedSkel
 	Check( RavenSurfaceShader( mesh, skin ) != NULL &&
 			   strcmp( RavenSurfaceShader( mesh, skin ), "models/body_red.tga" ) == 0,
 		   "Raven skin override lost case-insensitive surface binding" );
-	const char *bound[] = { "textures/q3convert/body_red/material" };
+	const char *bound[] = { "textures/jk2/body_red/material" };
 	testFile_t	skinned;
 	Check( WriteMd5Mesh( skinned, view, skeleton, bspSettings_t( ), bound ), "material-bound MD5 export failed" );
 	skinned.bytes.Append( 0 );

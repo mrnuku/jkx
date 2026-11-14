@@ -34,7 +34,7 @@ def refresh(runtime: Path, overlay: Path, retail: Path, destination: Path) -> No
     profile = scratch / "test-profiles/kejim-animation-refresh"
     target = destination / "jkx"
     generated = profile / "jkx"
-    model_dir = Path("models/q3convert")
+    model_dir = Path("models/jk2")
     profile.mkdir(parents=True, exist_ok=True)
     (generated / "logs").mkdir(parents=True, exist_ok=True)
     command = []

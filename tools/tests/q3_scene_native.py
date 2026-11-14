@@ -280,7 +280,7 @@ def main() -> int:
         path.mkdir(parents=True, exist_ok=True)
         if path.is_symlink() or not path.resolve().is_relative_to(ROOT / ".tmp"):
             raise ValueError("Unexpected fixture output directory")
-    light_assets = game / f"lights/jkx/{STEM}"
+    light_assets = game / f"lights/jk2/{STEM}"
     for path in light_assets.glob("jkx_surface_light_*"):
         if path.is_file() and path.resolve().is_relative_to(game):
             path.unlink()
@@ -292,18 +292,18 @@ def main() -> int:
     stems += ["q3_effect_stretch_"+kind for kind in STRETCH_WAVES]
     stems += ["q3_animation_"+kind for kind in (*ANIMATIONS, "missing")]
     for stem in stems:
-        for directory in ("maps/q3convert", "models/q3convert", "materials/q3convert", "source/q3convert",
-                          "sound/q3convert"):
+        for directory in ("maps/q3convert", "models/jk2", "materials/jk2", "source/jk2",
+                          "sound/jk2"):
             parent = game / directory
             for path in parent.glob(stem+"*") if parent.exists() else []:
                 if path.is_file() and path.resolve().is_relative_to(game):
                     path.unlink()
         for i in range(4):
-            parent = game / "textures/q3convert" / f"{stem}_m{i}"
+            parent = game / "textures/jk2" / f"{stem}_m{i}"
             for path in parent.iterdir() if parent.exists() else []:
                 if path.is_file() and path.resolve().is_relative_to(game):
                     path.unlink()
-        parent = game / "textures/q3convert" / stem
+        parent = game / "textures/jk2" / stem
         for path in parent.iterdir() if parent.exists() else []:
             if path.is_file() and path.resolve().is_relative_to(game):
                 path.unlink()
@@ -561,7 +561,7 @@ def main() -> int:
     commands += ["+q3Convert", "lights-info", str(inputs[0])]
     commands += ["+q3Convert", "icarus-map-info", str(scratch), "maps/icarus_fixture.bsp"]
     commands += ["+q3Convert", "scene", str(runner_source), "0", "q3_bound_runners", str(scratch), "jk2-runners"]
-    commands += ["+rendererMaterialImageInfo", f"lights/jkx/{STEM}/jkx_surface_light_0", "0"]
+    commands += ["+rendererMaterialImageInfo", f"lights/jk2/{STEM}/jkx_surface_light_0", "0"]
     commands += ["+q3Convert", "material", str(scratch), "-", "textures/panel", "q3_implicit_direct"]
     for effect in ("glass", "floor", "constant", "motion", "rotate", "turb", "stretch", "stretch_order", "wave", "noise", "random", "random_limits", "square", "triangle", "saw", "inverse", "force", "water"):
         commands += ["+q3Convert", "material", str(scratch), "-", "textures/fixture/"+effect, "q3_effect_"+effect]
@@ -575,7 +575,7 @@ def main() -> int:
     for source, stem in zip(sky_inputs, ("q3_bound_sky", "q3_bound_sky_implicit")):
         commands += ["+q3Convert", "scene", str(source), "0", stem, str(scratch)]
     for stem in ("q3_sky_day", "q3_sky_sparse", "q3_bound_sky_m1"):
-        commands += ["+rendererMaterialImageInfo", f"textures/q3convert/{stem}/material", "0"]
+        commands += ["+rendererMaterialImageInfo", f"textures/jk2/{stem}/material", "0"]
     uv_cases = [("motion", 1, .25, .5, 0, 0), ("motion", -1, .25, .5, -2, 0),
                 ("rotate", 1, 1, .5, .5, 0), ("rotate", -1, 1, .5, .5, 1),
                 ("turb", 1, .25, .5, .375, .625),
@@ -625,7 +625,7 @@ def main() -> int:
             uv_cases.append(("stretch_"+kind, time, .25, .75, .5-.25*scale, .5+.25*scale))
     uv_cases += [(effect, time, .25, .5, .25, .5) for effect, time, _, _ in color_cases]
     for effect, time, s, t, _, _ in uv_cases:
-        commands += ["+rendererMaterialUv", f"textures/q3convert/q3_effect_{effect}/material",
+        commands += ["+rendererMaterialUv", f"textures/jk2/q3_effect_{effect}/material",
                      "1", str(time), str(s), str(t)]
     animation_cases = []
     for kind in ANIMATIONS:
@@ -635,20 +635,20 @@ def main() -> int:
             first_stage = 1 if kind == "once_diffuse" else 0
             for frame in range(3):
                 animation_cases.append((first_stage+frame, time, int(frame == index)))
-                commands += ["+rendererMaterialUv", f"textures/q3convert/q3_animation_{kind}/material",
+                commands += ["+rendererMaterialUv", f"textures/jk2/q3_animation_{kind}/material",
                              str(first_stage+frame), str(time), "0", "0"]
         for manual_frame in (0, 1, 2, 4, 65535):
             index = min(manual_frame, 2) if kind in ("once", "once_diffuse") else manual_frame % 3
             for frame in range(3):
                 animation_cases.append((first_stage+frame, 0, int(frame == index)))
-                commands += ["+rendererMaterialUv", f"textures/q3convert/q3_animation_{kind}/material",
+                commands += ["+rendererMaterialUv", f"textures/jk2/q3_animation_{kind}/material",
                              str(first_stage+frame), "0", "0", "0", "1", str(manual_frame)]
     for frame in range(3):
-        commands += ["+rendererMaterialImageInfo", "textures/q3convert/q3_animation_once/material", str(frame)]
+        commands += ["+rendererMaterialImageInfo", "textures/jk2/q3_animation_once/material", str(frame)]
     commands += ["+q3Convert", "scene", str(sprite_source), "0", "q3_bound_sprite", str(scratch)]
     commands += ["+q3Convert", "scene", str(fog_source), "0", "q3_bound_fog", str(scratch)]
     for stem in (STEM, "q3_bound_implicit", "q3_bound_feedback", "q3_bound_sprite"):
-        commands += ["+touchModel", f"models/q3convert/{stem}.lwo", "+printModel", f"models/q3convert/{stem}.lwo"]
+        commands += ["+touchModel", f"models/jk2/{stem}.lwo", "+printModel", f"models/jk2/{stem}.lwo"]
     commands += ["+quit"]
     log = game / "logs/q3-scene.log"
     write_commands(game / "q3_scene_commands.cfg", commands)
@@ -703,22 +703,22 @@ def main() -> int:
         raise AssertionError("The usable panel lost its callback or display output")
     if len(usable) != 3 or {state for _, state in usable} != {"0", "1"}:
         raise AssertionError("The paired usable brush states did not share a native render model")
-    if not (game / "models/q3convert/q3_bound_runners_b1.lwo").is_file():
+    if not (game / "models/jk2/q3_bound_runners_b1.lwo").is_file():
         raise AssertionError("The usable brush render asset is missing")
     door = re.search(r'"classname" "func_door"\n"name" "(q3_door_\d+)"(.*?)\n}', runner_text, re.S)
     if door is None or any(key not in door[2] for key in
                            ('"jkx_unpadded_travel" "1"', '"movedir" "-1"', '"lip" "-8"', '"locked" "2"',
                             '"crusher" "1"', '"wait" "2"')):
         raise AssertionError("The sliding door lost its travel or unlock-only initial state")
-    door_cues = dict(re.findall(r'"(snd_\w+)" "(sound/q3convert/[^"]+)"', door[2]))
+    door_cues = dict(re.findall(r'"(snd_\w+)" "(sound/jk2/[^"]+)"', door[2]))
     if (set(door_cues) != {"snd_open", "snd_close", "snd_jkx_move", "snd_opened", "snd_closed"}
             or door_cues["snd_open"] != door_cues["snd_close"]
             or door_cues["snd_opened"] != door_cues["snd_closed"]
             or len(set(door_cues.values())) != 3
             or any((game / (cue_path + ".wav")).read_bytes() != door_wav for cue_path in door_cues.values())):
         raise AssertionError("The native door did not retain its three authored sound samples")
-    cues = list((game / "sound/q3convert").glob("q3_bound_runners_cue_*.wav"))
-    callback_cues = re.findall(r'owner\.startSoundShader\( "(sound/q3convert/[^"]+)", 0 \)', runner_script)
+    cues = list((game / "sound/jk2").glob("q3_bound_runners_cue_*.wav"))
+    callback_cues = re.findall(r'owner\.startSoundShader\( "(sound/jk2/[^"]+)", 0 \)', runner_script)
     if (len(cues) != 5 or len(callback_cues) != 2 or callback_cues[0] != callback_cues[1]
             or (game / (callback_cues[0] + ".wav")).read_bytes() != wav):
         raise AssertionError("Map-bound runner did not share its exported native sound sample")
@@ -749,7 +749,7 @@ def main() -> int:
     if len(cube_uploads) != 3:
         raise AssertionError("Generated sky cubemaps did not upload without default substitution")
     for stem, sparse in (("q3_sky_day", False), ("q3_sky_sparse", True), ("q3_bound_sky_m1", False)):
-        report = json.loads((game / f"source/q3convert/{stem}.sky.json").read_text())
+        report = json.loads((game / f"source/jk2/{stem}.sky.json").read_text())
         if report["edge"] != 4 or len(report["faces"]) != 6 or report["peakWorkingBytes"] > 512*1024*1024:
             raise AssertionError("Sky report dimensions, identities or working budget invalid")
         for face, record in enumerate(report["faces"]):
@@ -763,35 +763,35 @@ def main() -> int:
             if raw[2] != 2 or raw[16:18] != bytes((32, 40)) or raw[18:] != expected_sky_pixels(source_face, source_edge, 4):
                 raise AssertionError("Native sky pixels/orientation/resizing differ")
     sky_map = (game / "maps/q3convert/q3_bound_sky.map").read_text(encoding="utf-8")
-    sky_lights = (game / "materials/q3convert/q3_bound_sky.mtr").read_text(encoding="utf-8")
+    sky_lights = (game / "materials/jk2/q3_bound_sky.mtr").read_text(encoding="utf-8")
     if (sky_map.count('"name" "q3_sun_') != 1 or '"parallel" "1"' not in sky_map
             or not re.search(r'"light_center" "[0-9.e+-]+ 0 1"', sky_map)
             or '/sun\n{\nlightFalloffImage _white' not in sky_lights):
         raise AssertionError("Authored sun was not deduplicated and bound as a native parallel light")
     for stem in ("q3_sky_missing", "q3_sky_nonsquare", "q3_sky_corrupt", "q3_bound_sky_implicit"):
-        for directory in ("materials/q3convert", "source/q3convert", "models/q3convert", "maps/q3convert"):
+        for directory in ("materials/jk2", "source/jk2", "models/jk2", "maps/q3convert"):
             if list((game / directory).glob(stem+"*")):
                 raise AssertionError("Failed sky conversion left owned outputs")
-        if any(path.is_file() for path in (game / "textures/q3convert").glob(stem+"*/*")):
+        if any(path.is_file() for path in (game / "textures/jk2").glob(stem+"*/*")):
             raise AssertionError("Failed sky conversion left texture dependencies")
-    native_surfaces = re.findall(r"^\s*\d+:\s*(\d+)\s+(\d+)\s+(textures/q3convert/q3_bound_scene_m[01]/material)",
+    native_surfaces = re.findall(r"^\s*\d+:\s*(\d+)\s+(\d+)\s+(textures/jk2/q3_bound_scene_m[01]/material)",
                                  text, flags=re.MULTILINE)
-    if native_surfaces != [("8", "4", f"textures/q3convert/{STEM}_m0/material"),
-                           ("4", "2", f"textures/q3convert/{STEM}_m1/material")]:
+    if native_surfaces != [("8", "4", f"textures/jk2/{STEM}_m0/material"),
+                           ("4", "2", f"textures/jk2/{STEM}_m1/material")]:
         raise AssertionError("Native model loader did not retain expected bound geometry/materials")
-    model = game / f"models/q3convert/{STEM}.lwo"
+    model = game / f"models/jk2/{STEM}.lwo"
     tags = chunks(model.read_bytes())["TAGS"][0]
     for i in (0, 1):
-        name = f"textures/q3convert/{STEM}_m{i}/material"
+        name = f"textures/jk2/{STEM}_m{i}/material"
         if name.encode()+b"\0" not in tags:
             raise AssertionError("Generated material not bound to model")
-        if (game / f"textures/q3convert/{STEM}_m{i}/image_0.tga").read_bytes() != panel:
+        if (game / f"textures/jk2/{STEM}_m{i}/image_0.tga").read_bytes() != panel:
             raise AssertionError("Generated scene image identity changed")
     if f"{STEM}_m2".encode() in tags or b"textures/fixture/" in tags:
         raise AssertionError("Alias generated duplicate material or retained unresolved source material")
-    if b"q3map_surfacelight 80" not in (game / f"source/q3convert/{STEM}_m0.shader").read_bytes():
+    if b"q3map_surfacelight 80" not in (game / f"source/jk2/{STEM}_m0.shader").read_bytes():
         raise AssertionError("Source lighting descriptor did not survive scene export")
-    material_text = (game / f"materials/q3convert/{STEM}_m0.mtr").read_text()
+    material_text = (game / f"materials/jk2/{STEM}_m0.mtr").read_text()
     for keyword in ("metal", "slick", "nodamage", "noimpact", "noOverlays", "nosteps"):
         if keyword+"\n" not in material_text:
             raise AssertionError("Native material lost compiled surface feedback")
@@ -799,30 +799,30 @@ def main() -> int:
         raise AssertionError("Bake-only metadata disabled native lighting")
     if "surface type 1," not in text:
         raise AssertionError("Native parser did not verify metal feedback type")
-    implicit_tags = chunks((game / "models/q3convert/q3_bound_implicit.lwo").read_bytes())["TAGS"][0]
-    if b"textures/q3convert/q3_bound_implicit_m1/material\0" not in implicit_tags or b"_m2/" in implicit_tags:
+    implicit_tags = chunks((game / "models/jk2/q3_bound_implicit.lwo").read_bytes())["TAGS"][0]
+    if b"textures/jk2/q3_bound_implicit_m1/material\0" not in implicit_tags or b"_m2/" in implicit_tags:
         raise AssertionError("Implicit source alias did not share a native material")
     for stem in ("q3_bound_implicit_m1", "q3_implicit_direct"):
-        if (game / f"source/q3convert/{stem}.image").read_bytes() != b"textures/panel":
+        if (game / f"source/jk2/{stem}.image").read_bytes() != b"textures/panel":
             raise AssertionError("Implicit source provenance was forged or lost")
-        if (game / f"source/q3convert/{stem}.shader").exists():
+        if (game / f"source/jk2/{stem}.shader").exists():
             raise AssertionError("Implicit material generated a fake authored shader")
-        if (game / f"textures/q3convert/{stem}/image_0.tga").read_bytes() != panel:
+        if (game / f"textures/jk2/{stem}/image_0.tga").read_bytes() != panel:
             raise AssertionError("Implicit material copied the wrong image")
-    implicit_surfaces = re.findall(r"^\s*\d+:\s*(\d+)\s+(\d+)\s+(textures/q3convert/q3_bound_implicit_m[01]/material)",
+    implicit_surfaces = re.findall(r"^\s*\d+:\s*(\d+)\s+(\d+)\s+(textures/jk2/q3_bound_implicit_m[01]/material)",
                                    text, flags=re.MULTILINE)
-    if implicit_surfaces != [("4", "2", "textures/q3convert/q3_bound_implicit_m0/material"),
-                             ("8", "4", "textures/q3convert/q3_bound_implicit_m1/material")]:
+    if implicit_surfaces != [("4", "2", "textures/jk2/q3_bound_implicit_m0/material"),
+                             ("8", "4", "textures/jk2/q3_bound_implicit_m1/material")]:
         raise AssertionError("Native model did not load implicit material bindings")
-    if not re.search(r"^\s*\d+:\s*4\s+2\s+textures/q3convert/q3_bound_sprite_m1/material",
+    if not re.search(r"^\s*\d+:\s*4\s+2\s+textures/jk2/q3_bound_sprite_m1/material",
                      text, flags=re.MULTILINE):
         raise AssertionError("Native LWO loader did not retain the sprite quad")
-    sprite_material = (game / "materials/q3convert/q3_bound_sprite_m1.mtr").read_text(encoding="utf-8")
+    sprite_material = (game / "materials/jk2/q3_bound_sprite_m1.mtr").read_text(encoding="utf-8")
     if "deform sprite" not in sprite_material or "blend add" not in sprite_material:
         raise AssertionError("Native billboard lost deformation or authored blend")
     fog_map = (game / "maps/q3convert/q3_bound_fog.map").read_text(encoding="utf-8")
-    fog_material = (game / "materials/q3convert/q3_bound_fog.mtr").read_text(encoding="utf-8")
-    fog_tags = chunks((game / "models/q3convert/q3_bound_fog.lwo").read_bytes())["TAGS"][0]
+    fog_material = (game / "materials/jk2/q3_bound_fog.mtr").read_text(encoding="utf-8")
+    fog_tags = chunks((game / "models/jk2/q3_bound_fog.lwo").read_bytes())["TAGS"][0]
     for expected in ('"name" "q3_fog_0"', '"origin" "-8 16 48"', '"light_radius" "48 32 56"',
                      '"light_rotation" "0 1 0 0 0 -1 -1 0 0"', '"_color" "0.25 0.5 1"',
                      '"shaderParm3" "4000"'):
@@ -833,14 +833,14 @@ def main() -> int:
     if ('"name" "q3_ambient"' not in fog_map or '"nospecular" "1"' not in fog_map
             or "\nambientLight\n" not in fog_material):
         raise AssertionError("Authored world ambient did not bind a native ambient light")
-    feedback_surfaces = re.findall(r"^\s*\d+:\s*(\d+)\s+(\d+)\s+(textures/q3convert/q3_bound_feedback_m[012]/material)",
+    feedback_surfaces = re.findall(r"^\s*\d+:\s*(\d+)\s+(\d+)\s+(textures/jk2/q3_bound_feedback_m[012]/material)",
                                   text, flags=re.MULTILINE)
-    if feedback_surfaces != [("4", "2", f"textures/q3convert/q3_bound_feedback_m{i}/material") for i in range(3)]:
+    if feedback_surfaces != [("4", "2", f"textures/jk2/q3_bound_feedback_m{i}/material") for i in range(3)]:
         raise AssertionError("Material alias collapsed distinct compiled surface feedback")
-    wood = (game / "materials/q3convert/q3_bound_feedback_m2.mtr").read_text()
+    wood = (game / "materials/jk2/q3_bound_feedback_m2.mtr").read_text()
     if "\nwood\n" not in wood or "\nmetal\n" in wood:
         raise AssertionError("Compiled surface metadata did not override source shader feedback")
-    effects = {effect: (game / f"materials/q3convert/q3_effect_{effect}.mtr").read_text()
+    effects = {effect: (game / f"materials/jk2/q3_effect_{effect}.mtr").read_text()
                for effect in ("glass", "floor", "constant")}
     if "blend gl_zero, gl_one_minus_src_color" not in effects["glass"] or "translucent" not in effects["glass"]:
         raise AssertionError("Glass attenuation or transparent coverage changed")
@@ -857,9 +857,9 @@ def main() -> int:
     if abs(alpha-127/255) > 1e-7 or "translucent" not in constant:
         raise AssertionError("Constant alpha byte conversion or blending changed")
     for effect in effects:
-        if f"generated native material textures/q3convert/q3_effect_{effect}/material" not in text:
+        if f"generated native material textures/jk2/q3_effect_{effect}/material" not in text:
             raise AssertionError("Effect did not pass native declaration validation")
-        if (game / f"textures/q3convert/q3_effect_{effect}/image_1.tga").exists():
+        if (game / f"textures/jk2/q3_effect_{effect}/image_1.tga").exists():
             raise AssertionError("Environment proxy copied an unused image")
     evaluated_uvs = re.findall(r"rendererMaterialUv: UV_RESULT stage=1 time=([^ ]+) uv=([^ ]+) ([^\s]+)", text)
     if len(evaluated_uvs) < len(uv_cases):
@@ -874,16 +874,16 @@ def main() -> int:
     for actual, (_, _, rgb, alpha) in zip(colors[len(uv_cases)-len(color_cases):len(uv_cases)], color_cases):
         if max(abs(value-expected) for value, expected in zip(map(float, actual), (rgb, rgb, rgb, alpha))) > 1e-5:
             raise AssertionError(f"Native wave/clamp evaluation differs: {actual}: {(rgb, alpha)}")
-    noise = (game / "materials/q3convert/q3_effect_noise.mtr").read_text(encoding="utf-8")
+    noise = (game / "materials/jk2/q3_effect_noise.mtr").read_text(encoding="utf-8")
     values = re.search(r"_waveNoise \{ \{ (.*?) \} \}", noise).group(1)
     if max(abs(float(actual)-expected) for actual, expected in zip(values.split(","), noise_values)) > 1e-7 or len(values.split(",")) != 256:
         raise AssertionError("Native deterministic noise table changed")
-    random_material = (game / "materials/q3convert/q3_effect_random.mtr").read_text(encoding="utf-8")
+    random_material = (game / "materials/jk2/q3_effect_random.mtr").read_text(encoding="utf-8")
     random_values = re.search(r"_waveRandom \{ snap \{ (.*?) \} \}", random_material).group(1).split(",")
     if len(random_values) != 256 or max(abs(float(a)-(b+1)) for a, b in zip(random_values, noise_values)) > 1e-7:
         raise AssertionError("Native random threshold table changed")
     for effect, suffix in (("square", "Square"), ("triangle", "Triangle"), ("saw", "Saw"), ("inverse", "InverseSaw")):
-        material = (game / f"materials/q3convert/q3_effect_{effect}.mtr").read_text(encoding="utf-8")
+        material = (game / f"materials/jk2/q3_effect_{effect}.mtr").read_text(encoding="utf-8")
         values = re.search(rf"_wave{suffix} \{{ snap \{{ (.*?) \}} \}}", material).group(1).split(",")
         if len(values) != 1024 or max(abs(float(a)-b) for a, b in zip(values, periodic_tables[effect])) > 1e-7:
             raise AssertionError(f"Native {effect} table changed source sample values")
@@ -894,32 +894,32 @@ def main() -> int:
         stage, time, condition = map(float, actual)
         if stage != expected[0] or abs(time-expected[1]) > 1e-6 or condition != expected[2]:
             raise AssertionError(f"Native animation selection differs: {actual}: {expected}")
-    animation_images = re.findall(r"IMAGE_RESULT stage=[012] width=2 height=2 type=1 defaulted=0 image=(textures/q3convert/q3_animation_once/[^\s]+)", text)
+    animation_images = re.findall(r"IMAGE_RESULT stage=[012] width=2 height=2 type=1 defaulted=0 image=(textures/jk2/q3_animation_once/[^\s]+)", text)
     if [image.rsplit("/", 1)[-1] for image in animation_images] != ["image_0", "image_1", "image_0"]:
         raise AssertionError("Animation image binding or native upload failed")
     for kind in ANIMATIONS:
-        parent = game / "textures/q3convert" / ("q3_animation_"+kind)
+        parent = game / "textures/jk2" / ("q3_animation_"+kind)
         if (parent / "image_2.tga").exists() or (parent / "image_1.tga").read_bytes() != panel[:18]+bytes([180, 190, 30, 255])*4:
             raise AssertionError("Frame dependencies were changed or not deduplicated")
-        material = (game / f"materials/q3convert/q3_animation_{kind}.mtr").read_text(encoding="utf-8")
+        material = (game / f"materials/jk2/q3_animation_{kind}.mtr").read_text(encoding="utf-8")
         if (kind == "clamp_loop") != ("\nclamp\n" in material):
             raise AssertionError("Animation sampler clamp policy changed")
-    for directory in ("materials/q3convert", "source/q3convert", "textures/q3convert/q3_animation_missing"):
+    for directory in ("materials/jk2", "source/jk2", "textures/jk2/q3_animation_missing"):
         parent = game / directory
         if any(path.is_file() for path in parent.glob("q3_animation_missing*" if "textures/" not in directory else "*")):
             raise AssertionError("Missing animation frame left incomplete owned output")
     for effect in ("force", "water"):
-        if f"generated native material textures/q3convert/q3_effect_{effect}/material" not in text:
+        if f"generated native material textures/jk2/q3_effect_{effect}/material" not in text:
             raise AssertionError("Source surface/deformation policy failed native parsing")
-    water = (game / "materials/q3convert/q3_effect_water.mtr").read_text()
+    water = (game / "materials/jk2/q3_effect_water.mtr").read_text()
     if "\nwater\n" not in water or "deform expand" not in water or "noShadows" in water:
         raise AssertionError("Water expansion or baked-shadow metadata changed native shadows")
     for stem in stems[1:4]:
-        for directory in ("materials/q3convert", "source/q3convert", "models/q3convert"):
+        for directory in ("materials/jk2", "source/jk2", "models/jk2"):
             if list((game / directory).glob(stem+"*")):
                 raise AssertionError("Failed scene left generated dependencies")
         for i in range(4):
-            if list((game / "textures/q3convert" / f"{stem}_m{i}").glob("image_*")):
+            if list((game / "textures/jk2" / f"{stem}_m{i}").glob("image_*")):
                 raise AssertionError("Failed scene left generated images")
         for path in (game / "maps/q3convert").glob(stem+"*"):
             if path != sentinel:
@@ -936,8 +936,8 @@ def main() -> int:
             or len(rgb) != 3 or any(abs(value - channel * 80 / (255 * 510)) > 1e-6
                                     for value, channel in zip(rgb, (180, 50, 20)))):
         raise AssertionError("Surface projector lost its tag, offset apex or source image color")
-    light_material = f"lights/jkx/{STEM}/jkx_surface_light_0"
-    material_text = (game / f"materials/q3convert/{STEM}.mtr").read_text()
+    light_material = f"lights/jk2/{STEM}/jkx_surface_light_0"
+    material_text = (game / f"materials/jk2/{STEM}.mtr").read_text()
     if (emitter.get("texture") != light_material or
             f"lightFalloffImage {light_material}_z.tga" not in material_text or
             f"map {light_material}_xy.tga" not in material_text):
@@ -1466,7 +1466,7 @@ void main() {{
     if [line for line in lines if line in nav_events] != list(nav_events):
         raise AssertionError("Translated navgoal resumed a failed task or missed the successful join")
     voice_cue = next(cue for cue in cues if cue.read_bytes() == voice_wav)
-    voice_name = f"sound/q3convert/{voice_cue.stem}"
+    voice_name = f"sound/jk2/{voice_cue.stem}"
     if not re.search(r"Playing " + re.escape(voice_name) + r"(?:\.wav)? @", trigger_log):
         raise AssertionError("Unjoined task failed to start its voice sample")
     for cue_key in ("snd_open", "snd_jkx_move", "snd_opened"):
@@ -1482,26 +1482,26 @@ void main() {{
         raise AssertionError("Conversion modified source inputs")
     outputs = [model, map_path, map_path.with_suffix(".entities.json"), proc, map_path.with_suffix(".cm"),
                fog_proc, game / "maps/q3convert/q3_bound_fog.map",
-               game / "materials/q3convert/q3_bound_fog.mtr",
-               game / "models/q3convert/q3_bound_fog.lwo"]
-    outputs += sorted((game / "materials/q3convert").glob(STEM+"*.mtr"))
-    outputs += sorted((game / "source/q3convert").glob(STEM+"*.shader"))
+               game / "materials/jk2/q3_bound_fog.mtr",
+               game / "models/jk2/q3_bound_fog.lwo"]
+    outputs += sorted((game / "materials/jk2").glob(STEM+"*.mtr"))
+    outputs += sorted((game / "source/jk2").glob(STEM+"*.shader"))
     for i in (0, 1):
-        outputs += sorted((game / "textures/q3convert" / f"{STEM}_m{i}").glob("image_*"))
-    outputs += [game / "models/q3convert/q3_bound_implicit.lwo",
-                game / "source/q3convert/q3_bound_implicit_m1.image", game / "source/q3convert/q3_implicit_direct.image"]
-    outputs += [game / "models/q3convert/q3_bound_feedback.lwo",
-                game / "models/q3convert/q3_bound_sprite.lwo",
-                game / "materials/q3convert/q3_bound_sprite_m1.mtr"]
-    outputs += [game / f"materials/q3convert/q3_effect_{effect}.mtr"
+        outputs += sorted((game / "textures/jk2" / f"{STEM}_m{i}").glob("image_*"))
+    outputs += [game / "models/jk2/q3_bound_implicit.lwo",
+                game / "source/jk2/q3_bound_implicit_m1.image", game / "source/jk2/q3_implicit_direct.image"]
+    outputs += [game / "models/jk2/q3_bound_feedback.lwo",
+                game / "models/jk2/q3_bound_sprite.lwo",
+                game / "materials/jk2/q3_bound_sprite_m1.mtr"]
+    outputs += [game / f"materials/jk2/q3_effect_{effect}.mtr"
                 for effect in (*effects, "stretch", "stretch_order", "wave", "noise", "random", "random_limits", "square", "triangle", "saw", "inverse")]
-    outputs += [game / f"materials/q3convert/q3_effect_stretch_{kind}.mtr" for kind in STRETCH_WAVES]
+    outputs += [game / f"materials/jk2/q3_effect_stretch_{kind}.mtr" for kind in STRETCH_WAVES]
     for kind in ANIMATIONS:
-        outputs += [game / f"materials/q3convert/q3_animation_{kind}.mtr"]
-        outputs += sorted((game / f"textures/q3convert/q3_animation_{kind}").glob("image_*"))
+        outputs += [game / f"materials/jk2/q3_animation_{kind}.mtr"]
+        outputs += sorted((game / f"textures/jk2/q3_animation_{kind}").glob("image_*"))
     for stem in ("q3_sky_day", "q3_sky_sparse", "q3_bound_sky_m1"):
-        outputs += [game / f"materials/q3convert/{stem}.mtr", game / f"source/q3convert/{stem}.sky.json"]
-        outputs += sorted((game / f"textures/q3convert/{stem}").glob("sky_*.tga"))
+        outputs += [game / f"materials/jk2/{stem}.mtr", game / f"source/jk2/{stem}.sky.json"]
+        outputs += sorted((game / f"textures/jk2/{stem}").glob("sky_*.tga"))
     report = {"schema": 1, "passed": True,
               "scope": "Native scene/material/sky pixel binding, cubemap upload and dmap; no gameplay or rendered sky orientation qualification",
               "clientSha256": digest(client), "inputs": before, "outputs": {str(path): digest(path) for path in outputs}}

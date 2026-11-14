@@ -281,7 +281,7 @@ def run(args):
         DRIVER["require_file"](path)
     game = profile / "jkx"
     maps = DRIVER["resolved_root"](game / "maps/q3convert")
-    materials = DRIVER["resolved_root"](game / "materials/q3convert")
+    materials = DRIVER["resolved_root"](game / "materials/jk2")
     source = maps / args.source
     output = maps / args.output
     scene = f"q3convert/{args.output}"

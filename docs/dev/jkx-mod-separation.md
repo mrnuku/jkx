@@ -44,6 +44,12 @@ Stage Kejim's converted content under `.install/jkx/` with its
 module and the same separate writable profile for saves and captures. The
 Kejim launcher verifies the compiled map and light-grid hashes when the
 campaign has a grid bake.
+The staged map names are `jk2/kejim_post` and `q3convert/kejim_base`.
+Generated JK2 asset directories use the `jk2` namespace, including `lights/jk2`.
+Pass `q3Convert --namespace jk2 ...` to place a generic map or asset export
+in that namespace. Use `jk3` for Academy inputs and reserve `jkx` for
+assets verified to be shared. The namespace controls output paths and generated
+references. JK2-specific campaign commands still require JK2 assets.
 
 ```powershell
 .install/Start-Menu.cmd

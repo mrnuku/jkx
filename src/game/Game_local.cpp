@@ -8054,8 +8054,8 @@ void idGameLocal::JKXWallImpact( const idDict &attack, const trace_t &trace, boo
 		}
 		ProjectDecal( trace.c.point, -trace.c.normal, 2.0f, true, impact.diameter, "jkx/impact/burn" );
 		if ( !hasEffect ) {
-			PlayEffect( declManager->FindType( DECL_EFFECT, "effects/q3convert/jkx_bryar_impact.fx", false ),
-						trace.c.point, trace.c.normal.ToMat3( ) );
+			PlayEffect( declManager->FindType( DECL_EFFECT, "effects/jk2/jkx_bryar_impact.fx", false ), trace.c.point,
+						trace.c.normal.ToMat3( ) );
 		}
 		break;
 	}

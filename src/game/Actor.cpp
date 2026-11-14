@@ -535,7 +535,7 @@ static bool JKXCinematicPropModelAvailable( const char *model ) {
 	modelDef->Touch( );
 	const idRenderModel *renderModel = modelDef->ModelHandle( );
 	return renderModel != NULL && !renderModel->IsDefaultModel( ) && renderModel->NumJoints( ) > 0 &&
-		   idStr::Cmpn( renderModel->Name( ), "models/q3convert/", 17 ) == 0;
+		   idStr::Cmpn( renderModel->Name( ), "models/jk2/", 11 ) == 0;
 }
 
 void idActor::Spawn( void ) {

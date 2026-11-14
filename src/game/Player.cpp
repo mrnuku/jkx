@@ -4243,13 +4243,13 @@ idPlayer::UpdateHudWeapon
 static const char *JKXWeaponHudIcon( const idDict &definition ) {
 	const char *name = definition.GetString( "classname" );
 	if ( idStr::Icmp( name, "weapon_jkx_blaster" ) == 0 || idStr::Icmp( name, "weapon_jkx_e11" ) == 0 ) {
-		return "textures/q3convert/jkx_e11_icon";
+		return "textures/jk2/jkx_e11_icon";
 	}
 	if ( idStr::Icmp( name, "weapon_jkx_saber" ) == 0 ) {
-		return "textures/q3convert/jkx_saber_icon";
+		return "textures/jk2/jkx_saber_icon";
 	}
 	if ( idStr::Icmp( name, "weapon_jkx_baton" ) == 0 ) {
-		return "textures/q3convert/jkx_baton_icon";
+		return "textures/jk2/jkx_baton_icon";
 	}
 	return definition.GetString( "inv_icon" );
 }
