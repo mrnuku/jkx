@@ -786,10 +786,10 @@ void idThread::CancelJKXCinematicScope( int scope ) {
 	}
 }
 
-void idThread::CancelJKXAffectThread( const char *name, int scope ) {
+void idThread::CancelJKXAffectThread( int spawnId, int scope ) {
 	for ( int i = 0; i < threadList.Num( ); ++i ) {
 		idThread *thread = threadList[ i ];
-		if ( thread->jkxCinematicScope == scope && idStr::Cmp( thread->GetThreadName( ), name ) == 0 ) {
+		if ( thread != currentThread && thread->jkxActorOwner == spawnId && thread->jkxCinematicScope == scope ) {
 			thread->End( );
 			thread->CancelEvents( &EV_Thread_Execute );
 			thread->PostEventMS( &EV_Remove, 0 );

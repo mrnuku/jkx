@@ -6000,7 +6000,7 @@ static void StartJKXAffect( idEntity &owner, const char *target, const char *cal
 		if ( caller != NULL && receiver->IsType( idAI::Type ) ) {
 			idThread::FlushJKXActorCallbacks( gameLocal.GetSpawnId( receiver ) );
 		}
-		idThread::CancelJKXAffectThread( threadName, scope );
+		idThread::CancelJKXAffectThread( gameLocal.GetSpawnId( receiver ), scope );
 		if ( receiver->IsType( idMover::GetClassType( ) ) ) {
 			static_cast<idMover *>( receiver )->CancelJKXRoff( scope );
 		}
