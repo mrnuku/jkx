@@ -112,6 +112,7 @@ static bool ReadLightSpans( const char *text, int size, bool completeMap, bool s
 	int entityCount = 0;
 	int			rampLights	 = 0;
 	bool		hasRampOwner = false;
+	int						 lightCount		  = 0;
 	const mapScriptRunner_t *mover		  = surfaces && settings.scriptRunnerCount == 1 ? settings.scriptRunners : NULL;
 	const idStr				 moverName	  = mover != NULL ? va( "q3_mover_%d", mover->sourceEntity ) : "q3_mover_296";
 	const idStr				 moverSource  = mover != NULL ? va( "%d", mover->sourceEntity ) : "296";
@@ -122,7 +123,7 @@ static bool ReadLightSpans( const char *text, int size, bool completeMap, bool s
 	while ( ReadRefreshToken( lexer, token, settings, report ) ) {
 		const int begin = lexer.GetLastWhiteSpaceEnd( );
 		if ( begin >= size ) {
-			return begin == size + 1 && token == "q3RefreshInputEnd" && spans.Num( ) == count &&
+			return begin == size + 1 && token == "q3RefreshInputEnd" && lightCount == count &&
 				   ( !completeMap || entityCount > 0 ) &&
 				   ( !completeMap ||
 					 ( mover != NULL ? hasRampOwner : ( rampLights == 0 || ( rampLights == 3 && hasRampOwner ) ) ) );
@@ -266,6 +267,14 @@ static bool ReadLightSpans( const char *text, int size, bool completeMap, bool s
 				 ( !surfaces && classname.Icmp( "light" ) == 0 && hasSourceId ) ) {
 				return false;
 			}
+			if ( surfaces && name.Cmpn( "q3_surface_flare_", 17 ) == 0 ) {
+				if ( classname != "func_static" || !hasPrimitives || ReadLightId( name.c_str( ) + 17 ) < 0 ||
+					 spans.Num( ) >= 2 * count ) {
+					return false;
+				}
+				const retainedSpan_t flare = { begin, lexer.GetFileOffset( ), -1 };
+				spans.Append( flare );
+			}
 			continue;
 		}
 		if ( classname.Icmp( "light" ) != 0 || hasPrimitives || name.Cmpn( prefix, prefixLength ) != 0 ) {
@@ -325,6 +334,7 @@ static bool ReadLightSpans( const char *text, int size, bool completeMap, bool s
 		lookup[ light ]			  = spans.Num( );
 		const retainedSpan_t span = { begin, lexer.GetFileOffset( ), light };
 		spans.Append( span );
+		++lightCount;
 	}
 	return false;
 }
@@ -357,7 +367,7 @@ static bool SpliceLightSpans( const char *original, int originalSize, const char
 	}
 	const uint64_t inputBytes = uint64_t( originalSize ) + replacementSize;
 	const uint64_t peakBytes  = inputBytes + Max( originalSize, replacementSize ) +
-								uint64_t( count + 32 ) * 2 * ( sizeof( retainedSpan_t ) + sizeof( int ) ) + 256;
+								uint64_t( count + 32 ) * ( 3 * sizeof( retainedSpan_t ) + 2 * sizeof( int ) ) + 256;
 	if ( peakBytes > settings.geometry.limits.memoryLimit ) {
 		report.error = MAP_GEOMETRY_ERROR;
 		return false;
@@ -367,7 +377,7 @@ static bool SpliceLightSpans( const char *original, int originalSize, const char
 	idList<retainedSpan_t> replacementSpans;
 	idList<int>			   lookup;
 	idList<int>			   sourceLookup;
-	originalSpans.Resize( count );
+	originalSpans.Resize( surfaces ? 2 * count : count );
 	replacementSpans.Resize( count );
 	if ( !ReadLightSpans( original, originalSize, true, surfaces, validateRampMaterial, count, settings, report,
 						  originalSpans, sourceLookup ) ||
@@ -380,10 +390,12 @@ static bool SpliceLightSpans( const char *original, int originalSize, const char
 	}
 	uint64_t resultSize = originalSize;
 	for ( int i = 0; i < originalSpans.Num( ); ++i ) {
-		const retainedSpan_t &old	  = originalSpans[ i ];
-		const retainedSpan_t &updated = replacementSpans[ lookup[ old.light ] ];
+		const retainedSpan_t &old = originalSpans[ i ];
 		resultSize -= old.end - old.begin;
-		resultSize += updated.end - updated.begin;
+		if ( old.light >= 0 ) {
+			const retainedSpan_t &updated = replacementSpans[ lookup[ old.light ] ];
+			resultSize += updated.end - updated.begin;
+		}
 	}
 	if ( resultSize > settings.outputLimit ) {
 		report.error = MAP_OUTPUT_LIMIT;
@@ -391,14 +403,19 @@ static bool SpliceLightSpans( const char *original, int originalSize, const char
 	}
 	int cursor = 0;
 	for ( int i = 0; i < originalSpans.Num( ); ++i ) {
-		const retainedSpan_t &old	  = originalSpans[ i ];
-		const retainedSpan_t &updated = replacementSpans[ lookup[ old.light ] ];
+		const retainedSpan_t &old = originalSpans[ i ];
 		if ( !RefreshPoll( settings, report ) ||
-			 !WriteRefreshBytes( output, original + cursor, old.begin - cursor, report ) ||
-			 !WriteRefreshBytes( output, replacement + updated.begin, updated.end - updated.begin, report ) ) {
+			 !WriteRefreshBytes( output, original + cursor, old.begin - cursor, report ) ) {
 			return false;
 		}
 		cursor = old.end;
+		if ( old.light < 0 ) {
+			continue;
+		}
+		const retainedSpan_t &updated = replacementSpans[ lookup[ old.light ] ];
+		if ( !WriteRefreshBytes( output, replacement + updated.begin, updated.end - updated.begin, report ) ) {
+			return false;
+		}
 		if ( surfaces ) {
 			++report.surfaceLightsRefreshed;
 		} else {
@@ -406,7 +423,8 @@ static bool SpliceLightSpans( const char *original, int originalSize, const char
 		}
 	}
 	return RefreshPoll( settings, report ) &&
-		   WriteRefreshBytes( output, original + cursor, originalSize - cursor, report );
+		   WriteRefreshBytes( output, original + cursor, originalSize - cursor, report ) &&
+		   ( !surfaces || WriteSurfaceMapFlares( output, settings, report ) );
 }
 } // namespace
 
