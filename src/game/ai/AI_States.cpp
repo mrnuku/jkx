@@ -1908,6 +1908,9 @@ bool idAI::UpdateRunStatus ( void ) {
 		move.fl.idealRunning = false;
 	} else if ( jkxFollow > 0.0f && !move.fl.noRun && !move.fl.noWalk && !IsTethered( ) ) {
 		move.fl.idealRunning = !CanSee( leader, false ) || DistanceTo( leader ) >= jkxFollow * 1.33f;
+	} else if ( aifl.scripted && spawnArgs.GetBool( "jkx_navgoal_combat" ) && !IsTethered( ) ) {
+		// JK2 walks to ordinary authored goals unless ICARUS requests a run.
+		move.fl.idealRunning = move.fl.noWalk && !move.fl.noRun;
 	} else if ( move.walkRange && !ai_useRVMasterMove.GetBool( ) && move.moveCommand != MOVE_TO_ENEMY &&
 				( DistanceTo( move.moveDest ) - move.range ) < move.walkRange ) {
 		move.fl.idealRunning = false;
@@ -2337,8 +2340,11 @@ int idAI::FilterTactical ( int availableTactical ) {
 	if ( !IsTethered ( ) ) {
 		availableTactical &= ~(AITACTICAL_MOVE_TETHER_BIT);
 
-		// Filter out any tactical states that require a leader
-		if ( !leader || (enemy.ent && IsEnemyVisible() && enemy.range < move.followRange[1] * 2.0f ) ) {
+		// JK2 followers can fire from the follow or turret state while keeping their leader as the move goal.
+		if ( leader && ( availableTactical & AITACTICAL_MOVE_FOLLOW_BIT ) && JKXFollowDistance( spawnArgs ) > 0.0f ) {
+			availableTactical &=
+				~( AITACTICAL_MELEE_BIT | AITACTICAL_RANGED_BIT | AITACTICAL_COVER_BITS | AITACTICAL_HIDE_BIT );
+		} else if ( !leader || ( enemy.ent && IsEnemyVisible( ) && enemy.range < move.followRange[ 1 ] * 2.0f ) ) {
 			availableTactical &= ~(AITACTICAL_MOVE_FOLLOW_BIT);
 		} else if ( leader && !enemy.ent ) {
 			availableTactical &= ~(AITACTICAL_COVER_BITS);
