@@ -150,7 +150,7 @@ class procAreaView_t;
 bool FitProjectorAreaSides( const procAreaView_t &areas, const bspSettings_t &limits, uint64_t &remainingWork,
 							lightProjector_t &projector, bool &trimmed, const bspView_t *sourceBsp = NULL,
 							const bspModel_t *sourceWorld = NULL, const worldTriangleTrace_t *triangles = NULL,
-							int ignoredSurface = -1 );
+							int ignoredSurface = -1, bool preserveReceiverDepth = false );
 
 struct lightSettings_t {
 	bspSettings_t limits;

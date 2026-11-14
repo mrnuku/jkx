@@ -2912,6 +2912,24 @@ static void TestProjectorAreaSides( ) {
 			   spot.end[ 0 ] > 2.9f,
 		   "one-unit padding opened an unrelated area across a thin solid wall" );
 
+	spot = original;
+	Check( FitProjectorAreaSides( areas, limits, work, spot, trimmed, NULL, NULL, NULL, -1, true ) && trimmed &&
+			   spot.end[ 0 ] < 3,
+		   "receiver depth preservation crossed the thin wall into another area" );
+
+	const procAreaNode_t treadSplit = { { 0, 1, 0, 0 }, { 1, 2 } };
+	const procAreaNode_t nearTread	= { { 1, 0, 0, -3 }, { 0, -1 } };
+	const procAreaNode_t farTread	= { { 1, 0, 0, -7 }, { 0, -1 } };
+	nodes.Append( treadSplit );
+	nodes.Append( nearTread );
+	nodes.Append( farTread );
+	work = 100000;
+	Check( areas.Adopt( nodes, 1, limits, work, diagnostic ), "stepped receiver fixture did not load" );
+	spot = original;
+	Check( FitProjectorAreaSides( areas, limits, work, spot, trimmed, NULL, NULL, NULL, -1, true ) &&
+			   spot.end[ 0 ] == original.end[ 0 ],
+		   "native solid cap shortened a sampled stepped receiver envelope" );
+
 	const procAreaNode_t depthSolid = { { 1, 0, 0, -3 }, { 0, -1 } };
 	nodes.Append( depthSolid );
 	work = 100000;
