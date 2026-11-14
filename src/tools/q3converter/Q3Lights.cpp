@@ -216,15 +216,17 @@ bool DecodeAmbientLight( const entityView_t &source, const bspModel_t &world, am
 	return true;
 }
 
-const fixtureFlareSettings_t *FindFixtureFlareSettings( const char *sourceMaterial ) {
-	static const fixtureFlareSettings_t fixtures[] = {
-		{ "textures/kejim/flatwhite", "fixture_flare", 8.0f, 0.25f, 0.875f, 4.0f, true } };
-	for ( const fixtureFlareSettings_t &fixture : fixtures ) {
+const surfaceLightSettings_t &FindSurfaceLightSettings( const char *sourceMaterial ) {
+	static const surfaceLightSettings_t defaultSettings = { NULL, 30.0f, { } };
+	static const surfaceLightSettings_t fixtures[]		= { { "textures/kejim/flatwhite",
+															  defaultSettings.projectorSpreadDegrees,
+															  { "fixture_flare", 8.0f, 0.25f, 0.875f, 4.0f, true } } };
+	for ( const surfaceLightSettings_t &fixture : fixtures ) {
 		if ( idStr::Icmp( sourceMaterial, fixture.sourceMaterial ) == 0 ) {
-			return &fixture;
+			return fixture;
 		}
 	}
-	return NULL;
+	return defaultSettings;
 }
 
 bool PlaceBoundSurfaceLight( mapSurfaceLight_t &light, int moverEntity, const float origin[ 3 ] ) {
@@ -275,6 +277,63 @@ lightProjector_t SpotlightProjector( const retainedLight_t &light ) {
 
 static double ProjectorDot( const float a[ 3 ], const float b[ 3 ] ) {
 	return double( a[ 0 ] ) * b[ 0 ] + double( a[ 1 ] ) * b[ 1 ] + double( a[ 2 ] ) * b[ 2 ];
+}
+
+bool WidenSurfaceLightProjector( mapSurfaceLight_t &light, float spreadDegrees ) {
+	if ( spreadDegrees == 0 ) {
+		return true;
+	}
+	lightProjector_t &spot		  = light.projector;
+	const double	  targetDepth = ProjectorDot( spot.target, spot.direction );
+	if ( !( spreadDegrees > 0 && spreadDegrees < 180 && targetDepth > 0 && spot.nearDepth > 0 &&
+			spot.farDepth > spot.nearDepth ) ) {
+		return false;
+	}
+	const double apertureScale = spot.nearDepth / targetDepth;
+	const double halfWidth =
+		apertureScale * sqrt( fmin( ProjectorDot( spot.right, spot.right ), ProjectorDot( spot.up, spot.up ) ) );
+	if ( !( halfWidth > 0 ) ) {
+		return false;
+	}
+	// Keep the aperture at the near cap. Move the virtual apex toward it so
+	// the short cross-section opens by half the requested angle on each side.
+	constexpr double degreesToHalfRadians = 3.14159265358979323846 / 360.0;
+	const double	 angle				  = atan( halfWidth / spot.nearDepth ) + spreadDegrees * degreesToHalfRadians;
+	if ( angle >= 3.14159265358979323846 * 0.5 ) {
+		return false;
+	}
+	const double apexShift = spot.nearDepth - halfWidth / tan( angle );
+	double		 capAxis[ 3 ];
+	double		 capLengthSquared = 0;
+	double		 capAxial		  = 0;
+	double		 capStart		  = 0;
+	for ( int axis = 0; axis < 3; ++axis ) {
+		capAxis[ axis ] = double( spot.end[ axis ] ) - spot.start[ axis ];
+		capLengthSquared += capAxis[ axis ] * capAxis[ axis ];
+		capAxial += capAxis[ axis ] * spot.direction[ axis ];
+		capStart += capAxis[ axis ] * spot.start[ axis ];
+	}
+	if ( !( capLengthSquared > 0 ) ) {
+		return false;
+	}
+	const double capShift = apexShift * capAxial / capLengthSquared;
+	if ( !( capStart > apexShift * capAxial ) ) {
+		return false;
+	}
+	for ( int axis = 0; axis < 3; ++axis ) {
+		const double offset = apexShift * spot.direction[ axis ];
+		spot.origin[ axis ] += float( offset );
+		spot.target[ axis ] = float( spot.target[ axis ] * apertureScale - offset );
+		spot.right[ axis ] *= float( apertureScale );
+		spot.up[ axis ] *= float( apertureScale );
+		spot.start[ axis ] -= float( capShift * capAxis[ axis ] );
+		spot.end[ axis ] -= float( capShift * capAxis[ axis ] );
+	}
+	spot.targetDepth = spot.nearDepth - float( apexShift );
+	spot.nearDepth -= float( apexShift );
+	spot.farDepth -= float( apexShift );
+	light.apexOffset -= float( apexShift );
+	return true;
 }
 
 static bool ProjectorStartInSourceSpace( const bspView_t &bsp, const double point[ 3 ], const bspSettings_t &limits,

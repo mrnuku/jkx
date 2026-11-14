@@ -8745,7 +8745,8 @@ static void ExportLitScene( const bspView_t &bsp, const unsigned char *bytes, in
 				success = false;
 				break;
 			}
-			light.fixtureFlare = bound ? NULL : FindFixtureFlareSettings( emitterShader.name );
+			const surfaceLightSettings_t &profile = FindSurfaceLightSettings( emitterShader.name );
+			light.fixtureFlare		  = !bound && profile.flare.materialSuffix != NULL ? &profile.flare : NULL;
 			const uint64_t indexCount = mesh.indices.Num( );
 			const uint64_t footprintFitWork =
 				mesh.source.type == MST_PLANAR && indexCount <= 96 ? indexCount * indexCount : 0;
@@ -8795,6 +8796,13 @@ static void ExportLitScene( const bspView_t &bsp, const unsigned char *bytes, in
 					break;
 				}
 				areaTrimmedSurfaces += trimmed ? 1 : 0;
+			}
+			// Apply the spread after the geometric trim so the fitted cap depths
+			// and fixture opening match the original projection.
+			if ( !WidenSurfaceLightProjector( light, profile.projectorSpreadDegrees ) ) {
+				common->Warning( "q3Convert: invalid projector spread for surface %d", mesh.sourceSurface );
+				success = false;
+				break;
 			}
 			if ( !skipProvisionalRamps &&
 				 !ExportSurfaceRamps( stem, light, geometry.limits, owned, remainingOutput, remainingImageWork ) ) {
