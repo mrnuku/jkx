@@ -7334,6 +7334,148 @@ static bool ReadSurfaceEmission( assetSet_t &assets, const shaderView_t &shader,
 	return true;
 }
 
+static void FitFixtureFlare( const surfaceMesh_t &mesh, mapSurfaceLight_t &light ) {
+	// Texture coordinates may be aligned to the world even on a rotated panel.
+	// Fit the smallest enclosing rectangle from the authored triangle edges.
+	// The selected material is planar. Bound the quadratic search on large meshes.
+	const idVec3 origin( light.origin[ 0 ], light.origin[ 1 ], light.origin[ 2 ] );
+	const idVec3 normal( light.projector.direction[ 0 ], light.projector.direction[ 1 ],
+						 light.projector.direction[ 2 ] );
+	idVec3		 bestCenter = origin;
+	idVec3		 bestRight( light.projector.right[ 0 ], light.projector.right[ 1 ], light.projector.right[ 2 ] );
+	idVec3		 bestUp( light.projector.up[ 0 ], light.projector.up[ 1 ], light.projector.up[ 2 ] );
+	float		 bestArea = bestRight.Length( ) * bestUp.Length( );
+	if ( mesh.indices.Num( ) <= 96 ) {
+		for ( int i = 0; i < mesh.indices.Num( ); ++i ) {
+			const meshVertex_t &a = mesh.vertices[ mesh.indices[ i ] ];
+			const meshVertex_t &b = mesh.vertices[ mesh.indices[ i - i % 3 + ( i + 1 ) % 3 ] ];
+			idVec3				right( b.xyz[ 0 ] - a.xyz[ 0 ], b.xyz[ 1 ] - a.xyz[ 1 ], b.xyz[ 2 ] - a.xyz[ 2 ] );
+			right -= normal * ( right * normal );
+			if ( right.Normalize( ) < 0.01f ) {
+				continue;
+			}
+			const idVec3 up = right.Cross( normal );
+			idBounds	 bounds;
+			bounds.Clear( );
+			for ( int j = 0; j < mesh.indices.Num( ); ++j ) {
+				const meshVertex_t &vertex = mesh.vertices[ mesh.indices[ j ] ];
+				const idVec3		delta  = idVec3( vertex.xyz[ 0 ], vertex.xyz[ 1 ], vertex.xyz[ 2 ] ) - origin;
+				bounds.AddPoint( idVec3( delta * right, delta * up, 0 ) );
+			}
+			const idVec3 halfSize = ( bounds[ 1 ] - bounds[ 0 ] ) * 0.5f;
+			const float	 area	  = halfSize.x * halfSize.y;
+			if ( area >= bestArea || halfSize.x < 0.5f || halfSize.y < 0.5f ) {
+				continue;
+			}
+			bestArea			= area;
+			const idVec3 center = bounds.GetCenter( );
+			bestCenter			= origin + right * center.x + up * center.y;
+			bestRight			= right * ( halfSize.x + 0.01f );
+			bestUp				= up * ( halfSize.y + 0.01f );
+		}
+	}
+	for ( int axis = 0; axis < 3; ++axis ) {
+		light.flareCenter[ axis ] = bestCenter[ axis ];
+		light.flareRight[ axis ]  = bestRight[ axis ];
+		light.flareUp[ axis ]	  = bestUp[ axis ];
+	}
+}
+
+static bool FindFixtureRecess( const bspView_t &bsp, const bspModel_t &model, const surfaceMesh_t &mesh,
+							   const bspSettings_t &limits, uint64_t &work, mapSurfaceLight_t &light ) {
+	const fixtureFlareSettings_t &fixture = *light.fixtureFlare;
+	light.flareOffset					  = fixture.clearance + fixture.fallbackRecess;
+	if ( !fixture.deriveRecess || mesh.source.type != MST_PLANAR || mesh.vertices.Num( ) > 96 ) {
+		return true;
+	}
+	const idVec3 normal( light.projector.direction[ 0 ], light.projector.direction[ 1 ],
+						 light.projector.direction[ 2 ] );
+	const idVec3 origin( light.flareCenter[ 0 ], light.flareCenter[ 1 ], light.flareCenter[ 2 ] );
+	idVec3		 right( light.flareRight[ 0 ], light.flareRight[ 1 ], light.flareRight[ 2 ] );
+	idVec3		 up( light.flareUp[ 0 ], light.flareUp[ 1 ], light.flareUp[ 2 ] );
+	const float	 halfWidth							 = right.Normalize( ) - 0.01f;
+	const float	 halfHeight							 = up.Normalize( ) - 0.01f;
+	const float	 edgeTolerance						 = 0.125f;
+	const int	 maxDepth							 = 16;
+	const int	 depthSteps							 = 8;
+	float		 scores[ maxDepth * depthSteps + 1 ] = { };
+	float		 depths[ maxDepth * depthSteps + 1 ] = { };
+	for ( int i = 0; i < model.surfaceCount; ++i ) {
+		if ( work == 0 || ( ( i & 255 ) == 0 && limits.cancelled != NULL && limits.cancelled( limits.context ) ) ) {
+			return false;
+		}
+		--work;
+		bspSurface_t surface;
+		if ( !bsp.ReadSurface( model.firstSurface + i, surface ) ) {
+			return false;
+		}
+		if ( surface.shader == mesh.source.shader || surface.type != MST_PLANAR || surface.vertexCount < 3 ) {
+			continue;
+		}
+		bspVertex_t first;
+		if ( !bsp.ReadVertex( surface.firstVertex, first ) ) {
+			return false;
+		}
+		const idVec3 facing( first.normal[ 0 ], first.normal[ 1 ], first.normal[ 2 ] );
+		const idVec3 start = idVec3( first.xyz[ 0 ], first.xyz[ 1 ], first.xyz[ 2 ] ) - origin;
+		const float	 depth = start * normal;
+		if ( facing * normal < 0.999f || depth <= edgeTolerance || depth > maxDepth + 0.05f ) {
+			continue;
+		}
+		bspShader_t shader;
+		if ( !bsp.ReadShader( surface.shader, shader ) ) {
+			return false;
+		}
+		if ( ( shader.surfaceFlags & ( raven::SURF_NODRAW | raven::SURF_SKY ) ) != 0 ||
+			 ( shader.contents & raven::CONTENTS_TRANSLUCENT ) != 0 ) {
+			continue;
+		}
+		if ( uint64_t( surface.vertexCount ) > work ) {
+			return false;
+		}
+		work -= surface.vertexCount;
+		const int bin  = Min( maxDepth * depthSteps, int( depth * depthSteps + 0.5f ) );
+		idVec3	  prev = start;
+		for ( int j = 1; j <= surface.vertexCount; ++j ) {
+			bspVertex_t vertex;
+			if ( !bsp.ReadVertex( surface.firstVertex + j % surface.vertexCount, vertex ) ) {
+				return false;
+			}
+			const idVec3 next = idVec3( vertex.xyz[ 0 ], vertex.xyz[ 1 ], vertex.xyz[ 2 ] ) - origin;
+			const float	 r0	  = prev * right;
+			const float	 r1	  = next * right;
+			const float	 u0	  = prev * up;
+			const float	 u1	  = next * up;
+			float		 span = 0.0f;
+			if ( fabsf( fabsf( r0 ) - halfWidth ) <= edgeTolerance && fabsf( r1 - r0 ) <= edgeTolerance ) {
+				span = Min( Max( u0, u1 ), halfHeight ) - Max( Min( u0, u1 ), -halfHeight );
+			} else if ( fabsf( fabsf( u0 ) - halfHeight ) <= edgeTolerance && fabsf( u1 - u0 ) <= edgeTolerance ) {
+				span = Min( Max( r0, r1 ), halfWidth ) - Max( Min( r0, r1 ), -halfWidth );
+			}
+			if ( span >= 4.0f && fabsf( next * normal - depth ) <= edgeTolerance &&
+				 fabsf( prev * normal - depth ) <= edgeTolerance ) {
+				scores[ bin ] += span;
+				depths[ bin ] = Max( depths[ bin ], depth );
+			}
+			prev = next;
+		}
+	}
+	int	  best	   = 0;
+	float runnerUp = 0.0f;
+	for ( int i = 1; i <= maxDepth * depthSteps; ++i ) {
+		if ( scores[ i ] > scores[ best ] ) {
+			runnerUp = scores[ best ];
+			best	 = i;
+		} else {
+			runnerUp = Max( runnerUp, scores[ i ] );
+		}
+	}
+	if ( scores[ best ] >= 2.0f * Min( halfWidth, halfHeight ) && runnerUp < 0.8f * scores[ best ] ) {
+		light.flareOffset = fixture.clearance + depths[ best ];
+	}
+	return true;
+}
+
 static bool BuildSurfaceLight( const surfaceMesh_t &mesh, const surfaceEmission_t &emission,
 							   mapSurfaceLight_t &light ) {
 	idVec3 weightedOrigin( 0, 0, 0 );
@@ -8598,6 +8740,23 @@ static void ExportLitScene( const bspView_t &bsp, const unsigned char *bytes, in
 				common->Warning( "q3Convert: cannot fit emitting surface %d", mesh.sourceSurface );
 				success = false;
 				break;
+			}
+			light.fixtureFlare = bound ? NULL : FindFixtureFlareSettings( emitterShader.name );
+			if ( light.fixtureFlare != NULL ) {
+				const uint64_t indexCount = mesh.indices.Num( );
+				const uint64_t flareWork  = indexCount <= 96 ? indexCount * indexCount : 0;
+				if ( flareWork > remainingWork ) {
+					common->Warning( "q3Convert: fixture flare fitting exceeds the work budget" );
+					success = false;
+					break;
+				}
+				remainingWork -= flareWork;
+				FitFixtureFlare( mesh, light );
+				if ( !FindFixtureRecess( bsp, emitterModel, mesh, geometry.limits, remainingWork, light ) ) {
+					common->Warning( "q3Convert: housing detection failed for surface %d", mesh.sourceSurface );
+					success = false;
+					break;
+				}
 			}
 			if ( bound ) {
 				if ( ( legacyRamp && ( ( mesh.sourceSurface != 13414 && mesh.sourceSurface != 13420 ) ||

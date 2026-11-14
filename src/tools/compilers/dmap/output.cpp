@@ -156,9 +156,9 @@ MatchVert
 #define	ST_EPSILON	0.001
 #define	COSINE_EPSILON	0.999
 
-static bool MatchVert( const idDrawVert *a, const idDrawVert *b ) {
+static bool MatchVert( const idDrawVert *a, const idDrawVert *b, bool compareColor ) {
 	// Color discontinuities are real seams, just like texture coordinates.
-	if ( memcmp( a->color, b->color, 4 ) ) {
+	if ( compareColor && memcmp( a->color, b->color, 4 ) ) {
 		return false;
 	}
 	if ( idMath::Fabs( a->xyz[0] - b->xyz[0] ) > XYZ_EPSILON ) {
@@ -237,6 +237,8 @@ srfTriangles_t	*ShareMapTriVerts( const mapTri_t *tris ) {
 	std::unordered_map<mapTriVertexCell_t, std::vector<int>, mapTriVertexCellHash_t> cells;
 	int index = 0;
 	for ( const mapTri_t *step = tris; step; step = step->next ) {
+		// The flare deform writes its own colors and requires a shared quad.
+		const bool compareColor = step->material == NULL || step->material->Deform( ) != DFRM_FLARE;
 		for ( int i = 0; i < 3; i++ ) {
 			const idDrawVert *dv = &step->v[i];
 			mapTriVertexCell_t cell;
@@ -265,7 +267,7 @@ srfTriangles_t	*ShareMapTriVerts( const mapTri_t *tris ) {
 							continue;
 						}
 						for ( int candidate : found->second ) {
-							if ( candidate < match && MatchVert( uniqueVerts[candidate], dv ) ) {
+							if ( candidate < match && MatchVert( uniqueVerts[ candidate ], dv, compareColor ) ) {
 								match = candidate;
 								break;
 							}

@@ -216,6 +216,17 @@ bool DecodeAmbientLight( const entityView_t &source, const bspModel_t &world, am
 	return true;
 }
 
+const fixtureFlareSettings_t *FindFixtureFlareSettings( const char *sourceMaterial ) {
+	static const fixtureFlareSettings_t fixtures[] = {
+		{ "textures/kejim/flatwhite", "fixture_flare", 8.0f, 0.25f, 0.875f, 4.0f, true } };
+	for ( const fixtureFlareSettings_t &fixture : fixtures ) {
+		if ( idStr::Icmp( sourceMaterial, fixture.sourceMaterial ) == 0 ) {
+			return &fixture;
+		}
+	}
+	return NULL;
+}
+
 bool PlaceBoundSurfaceLight( mapSurfaceLight_t &light, int moverEntity, const float origin[ 3 ] ) {
 	if ( light.boundMoverEntity >= 0 || moverEntity <= 0 || origin == NULL ) {
 		return false;

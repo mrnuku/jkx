@@ -1064,6 +1064,58 @@ static bool WriteSurfaceLights( mapWriter_t &out, const mapSettings_t &settings,
 	return report.error == MAP_OK;
 }
 
+static bool WriteSurfaceFlares( mapWriter_t &out, const mapSettings_t &settings, mapReport_t &report ) {
+	for ( int i = 0; i < settings.surfaceLightCount; ++i ) {
+		if ( !Poll( settings, report ) ) {
+			return false;
+		}
+		const mapSurfaceLight_t &light = settings.surfaceLights[ i ];
+		if ( !light.fixtureFlare ) {
+			continue;
+		}
+		// Keep each flare in its own model so the deform always sees one quad.
+		float center[ 3 ];
+		for ( int axis = 0; axis < 3; ++axis ) {
+			center[ axis ] = light.flareCenter[ axis ] + light.projector.direction[ axis ] * light.flareOffset;
+		}
+		out.Text( "\n{\n\"classname\" \"func_static\"\n\"name\" \"q3_surface_flare_" );
+		WriteSurfaceLightIdentity( out, light );
+		out.Text( "\"\n\"model\" \"q3_surface_flare_" );
+		WriteSurfaceLightIdentity( out, light );
+		out.Text( "\"\n\"solid\" \"0\"\n\"noclipmodel\" \"1\"\n\"noshadows\" \"1\"\n"
+				  "\"noFlood\" \"1\"\n\"lightGridBakeExclude\" \"1\"\n" );
+		out.VectorKey( "origin", center );
+		out.Text( "{\npatchDef3\n{\n\"" );
+		out.Text( settings.surfaceLightPrefix );
+		out.Text( "/" );
+		out.Text( light.fixtureFlare->materialSuffix );
+		out.Text( "\"\n( 3 3 1 1 0 0 0 )\n(\n" );
+		for ( int x = 0; x < 3; ++x ) {
+			out.Text( "( " );
+			for ( int y = 0; y < 3; ++y ) {
+				out.Text( "( " );
+				for ( int axis = 0; axis < 3; ++axis ) {
+					out.Scalar( center[ axis ] + light.flareRight[ axis ] * ( x - 1 ) +
+								light.flareUp[ axis ] * ( 1 - y ) );
+					out.Text( " " );
+				}
+				out.Scalar( x * 0.5f );
+				out.Text( " " );
+				out.Scalar( y * 0.5f );
+				out.Text( " ) " );
+			}
+			out.Text( ")\n" );
+		}
+		out.Text( ")\n}\n}\n}\n" );
+	}
+	return report.error == MAP_OK;
+}
+
+bool WriteSurfaceMapFlares( idFile &file, const mapSettings_t &settings, mapReport_t &report ) {
+	mapWriter_t out( file, settings, report );
+	return WriteSurfaceFlares( out, settings, report );
+}
+
 bool WriteSurfaceMapLights( idFile &file, const mapSettings_t &settings, mapReport_t &report ) {
 	report = mapReport_t( );
 	if ( settings.surfaceLightCount < 0 || settings.scriptRunnerCount < 0 ||
@@ -1292,7 +1344,7 @@ bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, cons
 	if ( settings.retainedLights != NULL && !WriteRetainedLights( bsp, model, out, settings, report ) ) {
 		return false;
 	}
-	if ( !WriteSurfaceLights( out, settings, report ) ) {
+	if ( !WriteSurfaceLights( out, settings, report ) || !WriteSurfaceFlares( out, settings, report ) ) {
 		return false;
 	}
 	for ( int i = 0; i < settings.scriptRunnerCount; ++i ) {
@@ -3032,11 +3084,24 @@ static bool WriteSurfaceMaterialDeclarations( mapWriter_t &out, const mapSetting
 		report.error = MAP_BAD_INPUT;
 		return false;
 	}
+	idList<const fixtureFlareSettings_t *> writtenFlares;
 	for ( int i = 0; i < settings.surfaceLightCount; ++i ) {
 		if ( !Poll( settings, report ) ) {
 			return false;
 		}
 		const mapSurfaceLight_t &light = settings.surfaceLights[ i ];
+		if ( light.fixtureFlare != NULL && writtenFlares.FindIndex( light.fixtureFlare ) < 0 ) {
+			const fixtureFlareSettings_t &flare = *light.fixtureFlare;
+			out.Text( settings.surfaceLightPrefix );
+			out.Text( "/" );
+			out.Text( flare.materialSuffix );
+			out.Text( "\n{\nsort far\nnoShadows\ntranslucent\nnonsolid\ndeform flare " );
+			out.Scalar( flare.spread );
+			out.Text( "\n{\nblend add\nmap _quadratic\nrgb " );
+			out.Scalar( flare.intensity );
+			out.Text( "\nvertexColor\n}\n}\n" );
+			writtenFlares.Append( light.fixtureFlare );
+		}
 		if ( settings.skipProvisionalRamps ) {
 			out.Text( settings.surfaceLightPrefix );
 			out.Text( "/jkx_surface_light_" );

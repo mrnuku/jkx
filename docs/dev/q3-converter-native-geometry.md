@@ -177,6 +177,26 @@ input to any pass that traces native geometry. Compile the final candidate
 again to regenerate its shadow data. A native light grid baked for an older
 light layout is unsuitable for the refreshed scene.
 
+Static emitters using `textures/kejim/flatwhite` also get a native additive
+flare. This is the material on the Kejim Post ceiling test row. Each flare
+fits the source emitting face's footprint from its triangle edges, including
+panels with world-aligned texture coordinates on rotated geometry.
+The material profile in `Q3Lights.cpp` sets spread, intensity, clearance,
+fallback recess, and whether to measure the housing from source geometry.
+The enabled rule finds nearby solid-looking, parallel housing faces with
+edges aligned to the fixture's perimeter and scores candidate depths by
+edge overlap. The converter adds the clearance to the measured recess
+along the emitting normal. Missing and ambiguous matches use the fallback
+recess. The Kejim profile uses 0.875 units of clearance, a 4-unit fallback,
+and an 8-unit spread at 25% intensity.
+The flare casts no shadows, has no collision and is excluded from
+light-grid baking. Surface refresh regenerates these quads from the source
+face, before projector bounds are trimmed. In the isolated Kejim Post
+trial, dmap compiled all 245 generated flares as four vertices and six
+indices each. Matched 1920×1080 captures showed the halo spreading beyond
+the fixtures with the same visible-light count. The trial had grid
+sampling disabled to isolate the effect.
+
 ## Jan's Kejim Post actor
 
 With the JKX mod active, run these converter commands against the retail JK2
