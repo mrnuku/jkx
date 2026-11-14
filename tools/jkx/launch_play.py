@@ -388,6 +388,9 @@ def main() -> None:
     if args.campaign_profile and args.mode not in ("kejim", "base"):
         parser.error("--campaign-profile is only used by the Kejim campaign")
     try:
+        if args.stage_built_jkx:
+            stage_windows_build()
+            return
         if args.generate_wrappers is not None:
             print(json.dumps(generate_wrappers(args.generate_wrappers, args.overwrite_wrappers), indent=2))
             return
