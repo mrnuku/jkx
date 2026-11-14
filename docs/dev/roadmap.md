@@ -2333,6 +2333,20 @@ and a packed source-grid writer remain open.
   the hum, plays the authored shutdown cue once, and restores the hum when
   the field is re-enabled. The converter now treats the activator flag
   independently of the retail speaker's loop flags.
+  The post-alarm regression was reproduced from a copy of Quicksave2 at
+  capture shot00038. Trigger 320 had been consumed and its six retail
+  squad 18 actors were absent. Earlier squad 2, 3 and 8 trigger diagnostics
+  established the baseline for the restored numbered encounters. The
+  original capture and save are retained. A fresh Release diagnostic found
+  four stormtroopers (323, 819, 827, 828), the key officer (193) and the
+  mouse droid (322) after triggering 320. Some actors opened fire. Using
+  the generator force-field switch twice toggled the field from visible
+  to hidden and back. The diagnostic used a forced trigger. The matched
+  retail route, difficulty variants, mouse path, and field save/load
+  still need qualification. Ten staged collision, navigation, render
+  geometry and grid files retained their original hashes.
+  Keep shared dmap brush splitting, light filtering and baked-light owner
+  handling under separate lighting regression coverage.
   The player-deployed trip mine and DetPack now export static models for
   native projectiles. The trip mine uses the retail 250-unit/s launch with
   gravity. A staged Release run in Kejim Post rendered the trip mine in
