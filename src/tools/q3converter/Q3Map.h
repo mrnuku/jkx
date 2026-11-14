@@ -198,6 +198,7 @@ struct mapScriptRunner_t {
 	bool				 playerUseBrush;
 	bool				 alwaysOnUseBrush;
 	bool  shaderFrames;
+	bool				  securityDisplay;
 	int	  shaderEndFrame;
 	bool				 staticFrameModel;
 	float				 staticFrameYaw;

@@ -2702,9 +2702,22 @@ void idStaticEntity::Event_Activate( idEntity *activator ) {
 		}
 		return;
 	}
+	const char *visibilityGroup = spawnArgs.GetString( "jkx_visibility_group" );
+	if ( visibilityGroup[ 0 ] != '\0' && gameLocal.world != NULL && !gameLocal.isMultiplayer &&
+		 idStr::Icmp( gameLocal.world->spawnArgs.GetString( "jkx_title" ), "jk2" ) == 0 ) {
+		for ( idEntity *other = gameLocal.spawnedEntities.Next( ); other != NULL; other = other->spawnNode.Next( ) ) {
+			if ( other != this &&
+				 idStr::Cmp( other->spawnArgs.GetString( "jkx_visibility_group" ), visibilityGroup ) == 0 ) {
+				other->Hide( );
+			}
+		}
+		Show( );
+		return;
+	}
 	const int endFrame = spawnArgs.GetInt( "jkx_anim_end" );
-	if ( endFrame > 0 && spawnArgs.GetBool( "jkx_shader_frames" ) && gameLocal.world != NULL &&
-		 !gameLocal.isMultiplayer && idStr::Icmp( gameLocal.world->spawnArgs.GetString( "jkx_title" ), "jk2" ) == 0 ) {
+	if ( ( endFrame > 0 || spawnArgs.GetString( "jkx_function" )[ 0 ] != '\0' ) &&
+		 spawnArgs.GetBool( "jkx_shader_frames" ) && gameLocal.world != NULL && !gameLocal.isMultiplayer &&
+		 idStr::Icmp( gameLocal.world->spawnArgs.GetString( "jkx_title" ), "jk2" ) == 0 ) {
 		if ( jkxUsableFiring ) {
 			return;
 		}
@@ -2716,8 +2729,8 @@ void idStaticEntity::Event_Activate( idEntity *activator ) {
 			}
 			StartJKXTargetScript( function, this, callback, *this );
 		}
-		const bool manual = renderEntity.shaderParms[ 8 ] != 0.0f;
-		const bool solid  = ( GetPhysics( )->GetContents( ) & CONTENTS_SOLID ) != 0;
+		const bool manual = endFrame > 0 && renderEntity.shaderParms[ 8 ] != 0.0f;
+		const bool solid  = !IsHidden( );
 		if ( manual ) {
 			const float frame = renderEntity.shaderParms[ 9 ];
 			SetShaderParm( 9, frame >= endFrame ? 0.0f : frame + 1.0f );
