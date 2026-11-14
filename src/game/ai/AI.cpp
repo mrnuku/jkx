@@ -3645,6 +3645,16 @@ idProjectile* idAI::AttackRanged (
 		}
 	}
 
+	if ( lastProjectile != NULL || ( attack_hitscan && attack_count > 0 ) ) {
+		const char *fireSound = attackDict->GetString( "snd_attack" );
+		const char *altSound  = attackDict->GetString( "snd_attack_alt" );
+		if ( altSound[ 0 ] != '\0' && spawnArgs.GetBool( "jkx_e11_alt_fire" ) ) {
+			fireSound = altSound;
+		}
+		if ( fireSound[ 0 ] != '\0' ) {
+			StartSoundShader( declManager->FindSound( fireSound, false ), SND_CHANNEL_WEAPON, 0, false, NULL );
+		}
+	}
 	lastAttackTime = gameLocal.time;
 
 	// If shooting at another ai entity then kick off an attack reaction

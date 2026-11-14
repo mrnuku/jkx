@@ -11768,6 +11768,7 @@ static void ExportJK2ShuttleGuards( const char *base ) {
 		"\"snd_pain_huge\" \"jkx_shuttle_guard_pain100\"\n"
 		"\"snd_death\" \"jkx_shuttle_guard_death\"\n}\n"
 		"entityDef jkx_projectile_e11_guard\n{\n\"inherit\" \"jkx_e11_bolt_projectile\"\n"
+		"\"snd_attack\" \"jkx_e11_player_fire\"\n\"snd_attack_alt\" \"jkx_e11_player_alt_fire\"\n"
 		"\"jkx_death_only_player_impulse\" \"1\"\n"
 		"\"def_damage\" \"jkx_damage_e11_guard\"\n\"velocity\" \"1150 0 0\"\n"
 		"\"impact_gib\" \"0\"\n"
@@ -12726,7 +12727,7 @@ static void ExportJK2DefaultImperial( const char *base ) {
 		definition +=
 			"anim idle models/q3convert/jkx_default_imperial_idle.md5anim\n"
 			"anim ranged_attack models/q3convert/jkx_default_imperial_attack.md5anim\n"
-			"{\nframe 2 sound_weapon jkx_bryar_primary\nframe 2 ai_attack bryar rhand\n}\n}\n"
+			"{\nframe 2 ai_attack bryar rhand\n}\n}\n"
 			"entityDef jkx_default_imperial\n{\n\"inherit\" \"jkx_humanoid_death\"\n"
 			"\"spawnclass\" \"idAI\"\n\"jkx_voice_profile\" \"imperial\"\n"
 			"\"snd_footstep\" \"jkx_footstep_boot\"\n"
@@ -12750,6 +12751,7 @@ static void ExportJK2DefaultImperial( const char *base ) {
 						  double( pistolMuzzle.z ) );
 		definition +=
 			"entityDef jkx_bryar_imperial_projectile\n{\n\"inherit\" \"projectile_blaster\"\n"
+			"\"snd_attack\" \"jkx_bryar_primary\"\n"
 			"\"def_damage\" \"jkx_damage_bryar_imperial\"\n\"velocity\" \"1800 0 0\"\n\"fuse\" \"10\"\n\"snd_fly\" "
 			"\"\"\n\"snd_tracer\" \"\"\n"
 			"\"jkx_shield_reflectable\" \"1\"\n\"jkx_death_only_player_impulse\" \"1\"\n"
