@@ -809,8 +809,11 @@ public:
 	void ClearRemoteCommand( );
 
 private:
+	void Event_StartNavGoal( const char *goalName );
+	void Event_NavGoalStatus( const char *goalName );
 	void Event_JKXSetActor( const char *field, float value );
 
+	idEntityPtr<idEntity> navGoal;
 	idPhysics_Monster physicsObj;
 	idVec3			  remoteVelocity;
 	float			  walkSpeed;

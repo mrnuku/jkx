@@ -3959,6 +3959,8 @@ void idBeam::ReadFromSnapshot( const idBitMsgDelta &msg ) {
 
 CLASS_DECLARATION( idEntity, idJKXMouseDroid )
 EVENT( AI_JKXSetActor, idJKXMouseDroid::Event_JKXSetActor )
+EVENT( AI_JKXStartNavGoal, idJKXMouseDroid::Event_StartNavGoal )
+EVENT( AI_JKXNavGoalStatus, idJKXMouseDroid::Event_NavGoalStatus )
 END_CLASS
 
 idJKXMouseDroid::idJKXMouseDroid( ) {
@@ -3997,6 +3999,9 @@ void idJKXMouseDroid::Save( idSaveGame *savefile ) const {
 	savefile->WriteStaticObject( physicsObj );
 	savefile->WriteFloat( walkSpeed );
 	savefile->WriteFloat( runSpeed );
+	if ( spawnArgs.GetBool( "jkx_mouse_scripted" ) ) {
+		navGoal.Save( savefile );
+	}
 }
 
 void idJKXMouseDroid::Restore( idRestoreGame *savefile ) {
@@ -4004,6 +4009,9 @@ void idJKXMouseDroid::Restore( idRestoreGame *savefile ) {
 	RestorePhysics( &physicsObj );
 	savefile->ReadFloat( walkSpeed );
 	savefile->ReadFloat( runSpeed );
+	if ( spawnArgs.GetBool( "jkx_mouse_scripted" ) ) {
+		navGoal.Restore( savefile );
+	}
 	ClearRemoteCommand( );
 }
 
@@ -4026,11 +4034,54 @@ void idJKXMouseDroid::ClearRemoteCommand( ) {
 void idJKXMouseDroid::Think( ) {
 	if ( health > 0 ) {
 		const bool commanded = remoteCommandTime >= 0 && gameLocal.time - remoteCommandTime <= gameLocal.msec;
-		physicsObj.SetDelta( commanded ? remoteVelocity * MS2SEC( gameLocal.msec ) : vec3_origin );
+		idVec3			delta	  = commanded ? remoteVelocity * MS2SEC( gameLocal.msec ) : vec3_origin;
+		const idEntity *goal	  = navGoal.GetEntity( );
+		if ( !commanded && goal != NULL ) {
+			idVec3 offset		 = goal->GetPhysics( )->GetOrigin( ) - physicsObj.GetOrigin( );
+			offset.z			 = 0.0f;
+			const float distance = offset.Normalize( );
+			if ( distance > 4.0f ) {
+				SetAxis( idAngles( 0.0f, offset.ToYaw( ), 0.0f ).ToMat3( ) );
+				delta = offset * Min( distance, runSpeed * MS2SEC( gameLocal.msec ) );
+			} else {
+				navGoal = NULL;
+			}
+		}
+		physicsObj.SetDelta( delta );
 		RunPhysics( );
 		TouchTriggers( );
 	}
 	Present( );
+}
+
+void idJKXMouseDroid::Event_StartNavGoal( const char *goalName ) {
+	navGoal = NULL;
+	if ( health > 0 && goalName[ 0 ] != '\0' ) {
+		for ( idEntity *entity = gameLocal.spawnedEntities.Next( ); entity != NULL;
+			  entity		   = entity->spawnNode.Next( ) ) {
+			if ( idStr::Icmp( goalName, entity->spawnArgs.GetString( "jkx_navgoal_name" ) ) == 0 ) {
+				navGoal = entity;
+				break;
+			}
+		}
+	}
+	if ( navGoal.GetEntity( ) == NULL ) {
+		gameLocal.Warning( "JKX mouse '%s' cannot reach unknown goal '%s'", GetName( ), goalName );
+		idThread::ReturnInt( -1 );
+		return;
+	}
+	Event_NavGoalStatus( goalName );
+}
+
+void idJKXMouseDroid::Event_NavGoalStatus( const char *goalName ) {
+	const idEntity *goal = navGoal.GetEntity( );
+	if ( health <= 0 ) {
+		idThread::ReturnInt( -1 );
+	} else if ( goal == NULL ) {
+		idThread::ReturnInt( 1 );
+	} else {
+		idThread::ReturnInt( idStr::Icmp( goalName, goal->spawnArgs.GetString( "jkx_navgoal_name" ) ) == 0 ? 0 : -1 );
+	}
 }
 
 void idJKXMouseDroid::Event_JKXSetActor( const char *field, float value ) {
@@ -4099,7 +4150,13 @@ void idJKXMouseSpawner::Event_Activate( idEntity *activator ) {
 	idDict args;
 	args.Set( "classname", "jkx_mouse_droid" );
 	args.Set( "jkx_source_script_targetname", alias );
-	args.Set( "jkx_mouse_respawn_target", spawnArgs.GetString( "jkx_source_targetname" ) );
+	args.Set( "jkx_source_targetname", alias );
+	const bool oneShot = spawnArgs.GetBool( "jkx_mouse_one_shot" );
+	if ( oneShot ) {
+		args.SetBool( "jkx_mouse_scripted", true );
+	} else {
+		args.Set( "jkx_mouse_respawn_target", spawnArgs.GetString( "jkx_source_targetname" ) );
+	}
 	args.SetVector( "origin", GetPhysics( )->GetOrigin( ) );
 	args.SetMatrix( "rotation", GetPhysics( )->GetAxis( ) );
 	idEntity *mouse = NULL;
@@ -4108,6 +4165,9 @@ void idJKXMouseSpawner::Event_Activate( idEntity *activator ) {
 		return;
 	}
 	liveMouse = static_cast<idJKXMouseDroid *>( mouse );
+	if ( oneShot ) {
+		spawnArgs.Delete( "jkx_source_targetname" );
+	}
 	StartJKXTargetScript( function, mouse, callback, *this );
 }
 
