@@ -437,8 +437,11 @@ def native_run(client: Path, runtime: Path, q4: Path, profile: Path, cache: Path
 
 
 def export_jan_movement(run, game: Path, retail: Path) -> None:
+    run("jan-facial-poses", ["+q3Convert", "jk2-gameplay-facial-poses", str(retail)])
     run("jan-movement", ["+q3Convert", "jk2-jan-gameplay", str(retail)])
     require_file(game / "def/jkx_jan_gameplay_media.def")
+    for pose in ("talk1", "talk2", "talk3", "talk4", "dead"):
+        require_file(game / f"models/jk2/jkx_anatomical_face_{pose}.md5anim")
     models = game / "models/jk2"
     require_file(models / "jkx_jan.md5mesh")
     for alias in ("idle", "walk", "run", "death1", "death2", "death3", "death_crouched"):

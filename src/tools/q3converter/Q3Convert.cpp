@@ -568,7 +568,7 @@ static bool ExportMaterial( assetSet_t &assets, const shaderView_t &source, cons
 	nativeName		   = prefix + "material";
 	idList<assetReference_t> images;
 	idList<idStr>			 paths;
-	idList<bool>			 inverseAlphaImages;
+	idList<int>				 mountedGlowPhases;
 	idList<int>				 imageForSlot;
 	const int				 imageCount = MaterialImageCount( plan );
 	imageForSlot.SetNum( imageCount );
@@ -585,20 +585,20 @@ static bool ExportMaterial( assetSet_t &assets, const shaderView_t &source, cons
 			}
 			int selected = -1;
 			for ( int j = 0; j < images.Num( ); ++j ) {
-				if ( inverseAlphaImages[ j ] == inverseAlpha && strcmp( images[ j ].name, image.name ) == 0 ) {
+				if ( !inverseAlpha && mountedGlowPhases[ j ] < 0 && strcmp( images[ j ].name, image.name ) == 0 ) {
 					selected = j;
 					break;
 				}
 			}
 			if ( selected < 0 ) {
 				selected = images.Append( image );
-				inverseAlphaImages.Append( inverseAlpha );
+				mountedGlowPhases.Append( inverseAlpha ? frame : -1 );
 				if ( image.builtin ) {
 					paths.Append( "_white" );
 				} else if ( materialVideo ) {
 					paths.Append( ( outputNamespace.Assets( "video" ) + "material/" ) + stem + ".roq" );
 				} else if ( inverseAlpha ) {
-					paths.Append( prefix + "emission_mask.tga" );
+					paths.Append( prefix + va( "emission_%02d.tga", frame ) );
 				} else {
 					idStr output = prefix;
 					output += va( "image_%d", selected );
@@ -636,51 +636,44 @@ static bool ExportMaterial( assetSet_t &assets, const shaderView_t &source, cons
 		return false;
 	}
 	const uint64_t imageLimit = globalBudget - held < 64u * 1024u * 1024u ? globalBudget - held : 64u * 1024u * 1024u;
+	idList<byte>	   glowPixels;
+	mountedGlowFrame_t glowFrame  = { };
+	uint64_t		   glowMemory = 0;
 	if ( plan.mountedGlowImage[ 0 ] != '\0' ) {
 		assetReference_t	  glow;
 		idList<unsigned char> encoded;
-		idList<byte>		  pixels;
-		uint64_t			  peak	 = 0;
-		int					  width	 = 0;
-		int					  height = 0;
+		uint64_t			  peak = 0;
 		if ( !assets.Image( plan.mountedGlowImage, glow ) ||
-			 !ReadSourcePixels( assets, glow, imageLimit, encoded, pixels, width, height, remainingWork, peak,
-								remainingImageWork, settings ) ) {
+			 !ReadSourcePixels( assets, glow, imageLimit, encoded, glowPixels, glowFrame.width, glowFrame.height,
+								remainingWork, peak, remainingImageWork, settings ) ) {
 			common->Warning( "q3Convert: missing or invalid mounted glow image %s", plan.mountedGlowImage );
 			return false;
 		}
-		const int count = pixels.Num( ) / 4;
-		if ( count == 0 || uint64_t( count ) > remainingImageWork ) {
+		glowFrame.rgba = glowPixels.Ptr( );
+		glowMemory	   = glowPixels.NumAllocated( );
+		if ( glowFrame.width < 1 || glowFrame.height < 1 || glowMemory >= imageLimit ) {
 			return false;
-		}
-		remainingImageWork -= uint64_t( count );
-		uint64_t total[ 3 ] = { 0 };
-		for ( int pixel = 0; pixel < count; ++pixel ) {
-			for ( int channel = 0; channel < 3; ++channel ) {
-				total[ channel ] += pixels[ pixel * 4 + channel ];
-			}
-		}
-		for ( int channel = 0; channel < 3; ++channel ) {
-			plan.stages[ 1 ].color[ channel ] = float( double( total[ channel ] ) / ( 255.0 * count ) );
 		}
 	}
 	bool		   success	  = true;
 	int			   created	  = 0;
 	int			   promoted	  = 0;
 	idList<unsigned char> bytes;
+	idList<byte>		  mountedSkinPixels;
+	int					  mountedWidth	= 0;
+	int					  mountedHeight = 0;
 	for ( int i = 0; i < images.Num( ) && success; ++i ) {
 		if ( images[ i ].builtin ) {
 			continue;
 		}
-		if ( inverseAlphaImages[ i ] ) {
-			idList<byte> pixels;
-			uint64_t	 peak	= 0;
-			int			 width	= 0;
-			int			 height = 0;
-			if ( !idStr::CheckExtension( images[ i ].name, ".tga" ) ||
-				 !ReadSourcePixels( assets, images[ i ], imageLimit, bytes, pixels, width, height, remainingWork, peak,
-									remainingImageWork, settings ) ||
-				 bytes.Num( ) < 18 || bytes[ 16 ] != 32 || ( bytes[ 17 ] & 15 ) != 8 ) {
+		if ( mountedGlowPhases[ i ] >= 0 ) {
+			uint64_t peak = 0;
+			if ( mountedSkinPixels.Num( ) == 0 &&
+				 ( !idStr::CheckExtension( images[ i ].name, ".tga" ) ||
+				   !ReadSourcePixels( assets, images[ i ], imageLimit - glowMemory, bytes, mountedSkinPixels,
+									  mountedWidth, mountedHeight, remainingWork, peak, remainingImageWork,
+									  settings ) ||
+				   bytes.Num( ) < 18 || bytes[ 16 ] != 32 || ( bytes[ 17 ] & 15 ) != 8 ) ) {
 				common->Warning( "q3Convert: mounted glow requires an authored 8-bit skin alpha" );
 				success = false;
 				break;
@@ -694,8 +687,10 @@ static bool ExportMaterial( assetSet_t &assets, const shaderView_t &source, cons
 			materialSettings_t maskSettings		  = settings;
 			maskSettings.outputLimit			  = remainingOutput;
 			maskSettings.limits.maximumReferences = remainingImageWork;
-			success = WriteInverseAlphaEmission( *static_cast<idFile *>( file ), pixels.Ptr( ), pixels.Num( ), width,
-												 height, maskSettings, diagnostic ) &&
+			glowFrame.phase						  = mountedGlowPhases[ i ];
+			success = WriteInverseAlphaEmission( *static_cast<idFile *>( file ), mountedSkinPixels.Ptr( ),
+												 mountedSkinPixels.Num( ), mountedWidth, mountedHeight, maskSettings,
+												 diagnostic, &glowFrame ) &&
 					  file->Sync( );
 			remainingOutput -= diagnostic.bytesWritten;
 			remainingImageWork -= diagnostic.references;
@@ -2082,6 +2077,9 @@ static const walkwayExplosionSource_t *PostWalkwayExplosion( int index ) {
 		{ 1811, "hall2_exp1", "explosion1", 1 },
 		{ 1812, "hall2_exp1", "explosion1", 1 },
 		{ 1813, "hall2_exp1", "explosion1", 1 },
+		{ 811, "generator_explosion1", "env/ion_cannon_explosion", 2 },
+		{ 812, "generator_explosion2", "tripmine/explosion", 3 },
+		{ 813, "generator_explosion3", "tripmine/explosion", 3 },
 		{ 1827, "pipes_explode1", "env/ion_cannon_explosion", 2 },
 		{ 1836, "bridge_death_fx1", "env/huge_explosion", 0 },
 		{ 1837, "bridge_death_fx2", "env/huge_explosion", 0 },
@@ -2230,7 +2228,7 @@ static bool CheckFirstWalkwayClosure( const entityView_t &entities, const campai
 		 !camera->referenceTag || !camera->cameraTag || hall2b == NULL || !hall2b->walkwayRoffBreak ||
 		 hall2b->scriptedRoffs.Num( ) != 1 || hall2b->scriptedRoffs[ 0 ].frameCount != 60 || pipeClip == NULL ||
 		 pipeClip->toggleActorClipModel != 5 || pipeJet == NULL || pipeJet->fuelPulseDelay != 200 ||
-		 pipeJet->fuelSmoke || trail == NULL || !trail->walkwayTrail || !trail->walkwayTrailVisual ) {
+		 pipeJet->fuelSmoke || trail == NULL || !trail->walkwayTrail || trail->walkwayTrailEffect == NULL ) {
 		common->Warning( "q3Convert: first walkway is missing a touch, camera, joined breakage or timer contract" );
 		return false;
 	}
@@ -2951,9 +2949,13 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 			( entities.Equal( *pointName, "generator_electricity" ) || entities.Equal( *pointName, "gen_fx" ) );
 		const bool mouseBolt = classname != NULL && pointName != NULL && entities.Equal( *classname, "fx_runner" ) &&
 							   entities.Equal( *pointName, "mousebolt" );
-		const bool			  walkwayTrail = index == 1770 && classname != NULL && pointName != NULL &&
-											 entities.Equal( *classname, "fx_explosion_trail" ) &&
-											 entities.Equal( *pointName, "hall_trail" ) && IsKejimPostExit( entities );
+		const entityString_t *trailEffectSource = entities.Find( index, "fxFile" );
+		const bool			  generatorTrail =
+			trailEffectSource != NULL && entities.Equal( *trailEffectSource, "env/exp_fire_trail_lg" );
+		const bool walkwayTrail = classname != NULL && pointName != NULL &&
+								  entities.Equal( *classname, "fx_explosion_trail" ) && firstWalkwayPost &&
+								  ( ( generatorTrail && entities.Equal( *pointName, "fireball" ) ) ||
+									( trailEffectSource == NULL && entities.Equal( *pointName, "hall_trail" ) ) );
 		const bool			  coreBeam	 = index == 76 && classname != NULL && pointName != NULL &&
 										   entities.Equal( *classname, "fx_runner" ) &&
 										   entities.Equal( *pointName, "info_beam_one" );
@@ -3401,6 +3403,10 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 			runner.breakable				   = true;
 			runner.breakableUsesAuthoredBounds = true;
 			runner.breakableHealth			   = int( health );
+			const char *wreck				   = "models/jk2/jkx_post_generator_wreck.lwo";
+			if ( fileSystem->ReadFile( wreck, NULL ) > 0 ) {
+				runner.breakableWreck = wreck;
+			}
 			idStr::Copynz( runner.breakableModel, model, sizeof( runner.breakableModel ) );
 			runners.entries.Append( runner );
 			++usableCount;
@@ -5225,10 +5231,13 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 			continue;
 		}
 		if ( walkwayExplosion != NULL ) {
-			const char *effectFile = POST_HALL_EXPLOSIONS[ walkwayExplosion->nativeEffect ];
+			const char *effectFile = walkwayExplosion->nativeEffect == 3
+										 ? "effects/jk2/jkx_thermal_explosion.fx"
+										 : POST_HALL_EXPLOSIONS[ walkwayExplosion->nativeEffect ];
 			idStr		effectDecl = effectFile;
 			effectDecl.StripFileExtension( );
-			if ( classname == NULL || !entities.Equal( *classname, "fx_runner" ) || flags != 2 || count != 1 ||
+			if ( classname == NULL || !entities.Equal( *classname, "fx_runner" ) ||
+				 flags != ( idStr::Icmpn( runner.targetName, "generator_explosion", 19 ) == 0 ? 3 : 2 ) || count != 1 ||
 				 runner.wait != 0 || runner.delay != 0 || callback[ 0 ] != '\0' ||
 				 runner.scriptTargetName[ 0 ] != '\0' || entities.Entity( index )->pairCount != 5 ||
 				 strcmp( runner.targetName, walkwayExplosion->alias ) != 0 ||
@@ -5315,19 +5324,20 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 		}
 		if ( walkwayTrail ) {
 			idVec3 direction;
-			if ( flags != 0 || entities.Entity( index )->pairCount != 4 || count != 1 || runner.wait != 0 ||
-				 runner.delay != 0 || callback[ 0 ] != '\0' || runner.scriptTargetName[ 0 ] != '\0' ||
-				 !hasRunnerOrigin ||
+			if ( flags != 0 || entities.Entity( index )->pairCount != ( generatorTrail ? 5 : 4 ) || count != 1 ||
+				 runner.wait != 0 || runner.delay != 0 || callback[ 0 ] != '\0' ||
+				 runner.scriptTargetName[ 0 ] != '\0' || !hasRunnerOrigin ||
 				 !ReadSourceEffectAim( entities, sourceTargets, index, work, runner.origin, runner.walkwayTrailAim,
 									   direction ) ) {
 				common->Warning( "q3Convert: invalid Post hall trail source or aim point" );
 				return false;
 			}
-			const char	 *trailEffect = "effects/jk2/jkx_post_hall_trail";
+			const char *trailEffect =
+				generatorTrail ? "effects/jk2/jkx_post_generator_trail" : "effects/jk2/jkx_post_hall_trail";
 			const idDecl *trailDecl	  = declManager->FindType( DECL_EFFECT, trailEffect, false );
 			if ( fileSystem->ReadFile( va( "%s.fx", trailEffect ), NULL ) > 0 && trailDecl != NULL &&
 				 trailDecl->GetState( ) != DS_DEFAULTED ) {
-				runner.walkwayTrailVisual = true;
+				runner.walkwayTrailEffect = trailEffect;
 			} else {
 				common->Warning( "q3Convert: Post hall trail visuals require jk2-post-hall-trail" );
 				if ( baseExitStem != NULL ) {
@@ -5337,7 +5347,8 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 			runner.walkwayTrail = true;
 			runners.entries.Append( runner );
 			++usableCount;
-			common->Printf( "q3Convert: bound Post hall trail with visual=%d\n", int( runner.walkwayTrailVisual ) );
+			common->Printf( "q3Convert: bound Post hall trail with visual=%d\n",
+							int( runner.walkwayTrailEffect != NULL ) );
 			continue;
 		}
 		if ( coreBeam ) {
@@ -10969,17 +10980,17 @@ static void ExportSkeletal( const char *base, const char *meshMember, const char
 
 static const char *const jk2FaceClips[] = { "FACE_TALK1", "FACE_TALK2", "FACE_TALK3", "FACE_TALK4", "FACE_DEAD" };
 
-static idStr JK2FaceClipStem( const char *pose ) {
-	idStr stem = idStr( "jkx_" ) + pose;
+static idStr JK2FaceClipStem( const char *pose, bool anatomical ) {
+	idStr stem = idStr( anatomical ? "jkx_anatomical_" : "jkx_" ) + pose;
 	stem.ToLower( );
 	return stem;
 }
 
 // All enabled models use the same validated retail _humanoid skeleton.
-static void AppendJK2ActorChannels( idStr &definition ) {
+static void AppendJK2ActorChannels( idStr &definition, bool anatomical = false ) {
 	bool hasFaceClips = true;
 	for ( const char *pose : jk2FaceClips ) {
-		const idStr animation = "models/jk2/" + JK2FaceClipStem( pose ) + ".md5anim";
+		const idStr animation = "models/jk2/" + JK2FaceClipStem( pose, anatomical ) + ".md5anim";
 		if ( fileSystem->ReadFile( animation, NULL ) <= 0 ) {
 			hasFaceClips = false;
 			break;
@@ -10993,19 +11004,20 @@ static void AppendJK2ActorChannels( idStr &definition ) {
 	definition += "channel torso ( *lower_lumbar -*face )\nchannel legs ( *jkx_origin -*lower_lumbar -*face )\n";
 	definition += "channel head ( *face )\n";
 	for ( const char *pose : jk2FaceClips ) {
-		const idStr stem = JK2FaceClipStem( pose );
+		const idStr stem = JK2FaceClipStem( pose, anatomical );
 		definition += va( "anim %s models/jk2/%s.md5anim\n", pose, stem.c_str( ) );
 	}
 }
 
-static void ExportJK2FacePoses( const char *base ) {
+static void ExportJK2FacePoses( const char *base, bool anatomical = false ) {
 	const char *const mesh	   = "models/players/kyle/model.glm";
 	const char *const skeleton = "models/players/_humanoid/_humanoid.gla";
 	idList<idStr>	  owned;
 	for ( const char *pose : jk2FaceClips ) {
-		const idStr stem   = JK2FaceClipStem( pose );
+		const idStr stem   = JK2FaceClipStem( pose, anatomical );
 		const int	before = owned.Num( );
-		ExportSkeletal( base, mesh, skeleton, stem, NULL, pose, NULL, 0.0f, false, &owned );
+		ExportSkeletal( base, mesh, skeleton, stem, NULL, pose, NULL, 0.0f, false, &owned, NULL, NULL, NULL, 1, false,
+						NULL, anatomical );
 		if ( owned.Num( ) != before + 1 ) {
 			for ( int index = owned.Num( ) - 1; index >= 0; --index ) {
 				fileSystem->RemoveFileChecked( owned[ index ] );
@@ -11507,7 +11519,7 @@ static void ExportJK2JanGameplay( const char *base ) {
 	const float		  speeds[]	 = { 0.0f, 55.0f, 200.0f, 0.0f, 0.0f, 0.0f, 0.0f };
 	idStr			  definition = "model jkx_jan_gameplay_media\n{\nmesh models/jk2/jkx_jan.md5mesh\n"
 								   "offset ( 0 0 24 )\n";
-	AppendJK2ActorChannels( definition );
+	AppendJK2ActorChannels( definition, true );
 	const int count	  = int( sizeof( clips ) / sizeof( clips[ 0 ] ) );
 	bool	  success = owned.Num( ) > 0;
 	for ( int i = 0; i < count && success; ++i ) {
@@ -12416,7 +12428,32 @@ static void ExportJK2PostFuelSmoke( const char *base ) {
 	common->Warning( "q3Convert: cannot publish Post fuel smoke bundle" );
 }
 
+static void ExportJK2PostGeneratorTrail( const char *base ) {
+	const idStr effect = "effects/jk2/jkx_post_generator_trail.fx";
+	const char	payload[] =
+		"effect effects/jk2/jkx_post_generator_trail\n{\nsize 512\n"
+		"spawner \"fireball\" { count 1,1 sprite { duration 0.8,1.4 blend add "
+		"material \"jkx/post/hall_trail_1\" "
+		"start { position { box -10,-10,-10,10,10,10 } velocity { box 0,0,0,20,0,0 } "
+		"rotate { box 0,1 } size { line 25,25,30,30 } fade { line 0.7,1 } } "
+		"motion { size { envelope fast_in_slow_out } fade { envelope linear } } "
+		"end { size { line 85,85,100,100 } fade { point 0 } } } }\n"
+		"spawner \"smoke\" { start 0.8,1 count 1,1 sprite { duration 1,3 blend add "
+		"material \"jkx/post/hall_trail_3\" gravity -0.014,-0.001 "
+		"start { position { box -20,-25,-25,0,25,25 } rotate { box 0,1 } "
+		"size { line 15,15,20,20 } fade { point 0.4 } } "
+		"motion { size { envelope linear } fade { envelope fast_in_slow_out } } "
+		"end { size { line 60,60,90,90 } fade { point 0 } } } }\n"
+		"light \"flash\" { light { duration 0.001,0.02 material \"lights/defaultPointLight\" "
+		"start { size { line 60,60,60,140,140,140 } tint { point 1,1,1 } } } }\n"
+		"shake \"local_shake\" { duration 0.05,0.05 scale 2 attenuateEmitter attenuation 0,800 }\n}\n";
+	if ( fileSystem->ReadFile( effect, NULL ) < 0 && PublishGeneratedFile( effect, payload, sizeof( payload ) - 1 ) ) {
+		DeclManager_RegisterFile( effect, DECL_EFFECT );
+	}
+}
+
 static void ExportJK2PostHallTrail( const char *base ) {
+	ExportJK2PostGeneratorTrail( base );
 	static const char *const sourceImages[] = { "gfx/misc/exp02_2.jpg", "gfx/misc/exp02_3.jpg", "gfx/misc/steam.jpg" };
 	const idStr				 material		= "materials/jk2/jkx_post_hall_trail.mtr";
 	const idStr				 effect			= "effects/jk2/jkx_post_hall_trail.fx";
@@ -18451,6 +18488,7 @@ static void ConvertWithNamespace( const idCmdArgs &args ) {
 	}
 	if ( args.Argc( ) == 3 && idStr::Icmp( args.Argv( 1 ), "jk2-post-generator" ) == 0 ) {
 		ExportStaticMd3( args.Argv( 2 ), "models/map_objects/kejim/generator_big.md3", "jkx_post_generator" );
+		ExportStaticMd3( args.Argv( 2 ), "models/map_objects/kejim/generator_big_d1.md3", "jkx_post_generator_wreck" );
 		return;
 	}
 	if ( args.Argc( ) == 3 && idStr::Icmp( args.Argv( 1 ), "jk2-light-amp-goggles" ) == 0 ) {
@@ -18539,6 +18577,10 @@ static void ConvertWithNamespace( const idCmdArgs &args ) {
 	}
 	if ( args.Argc( ) == 3 && idStr::Icmp( args.Argv( 1 ), "jk2-facial-poses" ) == 0 ) {
 		ExportJK2FacePoses( args.Argv( 2 ) );
+		return;
+	}
+	if ( args.Argc( ) == 3 && idStr::Icmp( args.Argv( 1 ), "jk2-gameplay-facial-poses" ) == 0 ) {
+		ExportJK2FacePoses( args.Argv( 2 ), true );
 		return;
 	}
 	if ( args.Argc( ) == 3 && idStr::Icmp( args.Argv( 1 ), "jk2-bridge-actors" ) == 0 ) {

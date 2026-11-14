@@ -12,9 +12,11 @@
 #endif
 #define ID_INLINE inline
 
+#ifndef Q3_ARCHIVE_USE_NATIVE_MATH
 template<class T> ID_INLINE T Max( T left, T right ) {
 	return left > right ? left : right;
 }
+#endif
 
 // Windows GDI defines this macro in the real engine common header.
 #define PLANES 14

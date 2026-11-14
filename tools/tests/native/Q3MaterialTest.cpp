@@ -167,20 +167,25 @@ static void MountedGlowFixture( ) {
 	settings.actorFill = true;
 	materialDiagnostic_t diagnostic;
 	materialFile_t		 output;
-	const char			*images[] = { "textures/test/chair.tga", "textures/test/mask.tga" };
+	const char			*images[ MOUNTED_GLOW_FRAMES + 1 ] = { "textures/test/chair.tga" };
+	for ( int frame = 1; frame <= MOUNTED_GLOW_FRAMES; ++frame ) {
+		images[ frame ] = "textures/test/mask.tga";
+	}
 	const bool planned = source.Open( reinterpret_cast<const unsigned char *>( authored ), sizeof( authored ) ) &&
 						 PlanMaterial( source, 0, settings, plan, diagnostic );
 	Check( planned && !plan.translucent && !plan.noShadows && plan.stages.Num( ) == 2 && plan.stages[ 0 ].diffuse &&
 			   plan.stages[ 1 ].inverseAlphaEmission && strcmp( plan.mountedGlowImage, "gfx/effects/redline" ) == 0 &&
 			   strcmp( plan.stages[ 0 ].image, plan.stages[ 1 ].image ) == 0,
 		   "mounted chair did not retain opaque diffuse coverage and separate inverse-alpha input" );
-	Check( planned &&
-			   WriteMaterial( source, plan, "textures/test/mounted_chair", images, 2, output, settings, diagnostic ),
+	Check( planned && WriteMaterial( source, plan, "textures/test/mounted_chair", images, MOUNTED_GLOW_FRAMES + 1,
+									 output, settings, diagnostic ),
 		   "could not write mounted chair material" );
 	output.bytes.Append( 0 );
 	const char *decl = reinterpret_cast<const char *>( output.bytes.Ptr( ) );
 	Check( strstr( decl, "blend diffusemap\nmap \"textures/test/chair.tga\"" ) != NULL &&
-			   strstr( decl, "if ( parm10 == 0 )\nblend add\n" ) != NULL &&
+			   strstr( decl,
+					   "if ( parm10 == 0 && textures/test/mounted_chair_frames1[ time * 2 ] == 15 )\nblend add\n" ) !=
+				   NULL &&
 			   strstr( decl, "map \"textures/test/mask.tga\"" ) != NULL && strstr( decl, "alphaTest" ) == NULL &&
 			   strstr( decl, "parm10 > 0" ) == NULL,
 		   "mounted chair glow is not independently switched on opaque metal" );
@@ -188,6 +193,16 @@ static void MountedGlowFixture( ) {
 	const unsigned char pixels[]   = { 1, 2, 3, 0, 40, 41, 42, 127, 10, 11, 12, 255 };
 	const unsigned char expected[] = { 255, 255, 255, 255, 128, 128, 128, 255, 0, 0, 0, 255 };
 	materialFile_t		mask;
+	const unsigned char redline[] = { 255, 0, 0, 255, 0, 0, 0, 255 };
+	mountedGlowFrame_t	glow	  = { redline, 2, 1, 0 };
+	materialFile_t		first, shifted;
+	Check( WriteInverseAlphaEmission( first, pixels, sizeof( pixels ), 3, 1, settings, diagnostic, &glow ),
+		   "could not write first mounted glow frame" );
+	glow.phase = MOUNTED_GLOW_FRAMES / 2;
+	Check( WriteInverseAlphaEmission( shifted, pixels, sizeof( pixels ), 3, 1, settings, diagnostic, &glow ) &&
+			   first.bytes.Num( ) == 30 && shifted.bytes.Num( ) == 30 && first.bytes[ 20 ] == 255 &&
+			   shifted.bytes[ 20 ] == 0 && shifted.bytes[ 28 ] == 0,
+		   "mounted glow did not scroll beneath the stationary alpha mask" );
 	Check( WriteInverseAlphaEmission( mask, pixels, sizeof( pixels ), 3, 1, settings, diagnostic ) &&
 			   mask.bytes.Num( ) == 30 && mask.bytes[ 17 ] == 0x28 &&
 			   memcmp( mask.bytes.Ptr( ) + 18, expected, sizeof( expected ) ) == 0,

@@ -208,8 +208,18 @@ bool PlanImplicitMaterial( const char *image, const materialSettings_t &settings
 // Flattened native image names follow stage order, then each stage frame. Built-ins
 // use native _white; source lightmaps are never reused as runtime illumination.
 int MaterialImageCount( const materialPlan_t &plan );
+constexpr int MOUNTED_GLOW_FRAMES = 16;
+
+struct mountedGlowFrame_t {
+	const unsigned char *rgba;
+	int					 width;
+	int					 height;
+	int					 phase;
+};
+
 bool WriteInverseAlphaEmission( idFile &file, const unsigned char *rgba, size_t length, int width, int height,
-								const materialSettings_t &settings, materialDiagnostic_t &diagnostic );
+								const materialSettings_t &settings, materialDiagnostic_t &diagnostic,
+								const mountedGlowFrame_t *glow = NULL );
 bool IsPortalShader( const shaderView_t &source, int shader );
 bool WriteMaterial( const shaderView_t &source, const materialPlan_t &plan, const char *nativeName,
 					const char *const *resolvedImages, int resolvedCount, idFile &file,

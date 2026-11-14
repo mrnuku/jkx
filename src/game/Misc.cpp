@@ -673,7 +673,12 @@ void idDamagable::BecomeBroken( idEntity *activator ) {
 		idEntityPtr<idDamagable> self( this );
 		GetPhysics( )->SetContents( 0 );
 		GetPhysics( )->DisableClip( );
-		Hide( );
+		const char *wreck = spawnArgs.GetString( "jkx_broken_model" );
+		if ( wreck[ 0 ] != '\0' ) {
+			SetModel( wreck );
+		} else {
+			Hide( );
+		}
 		const char *target = spawnArgs.GetString( "jkx_source_target" );
 		if ( target[ 0 ] != '\0' ) {
 			ActivateJKXNamedTargets( target, GetName( ), activator );

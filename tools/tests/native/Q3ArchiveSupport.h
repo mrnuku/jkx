@@ -1,4 +1,5 @@
 // Test-only native allocator services for the unmodified engine unzip TU.
+#define Q3_ARCHIVE_USE_NATIVE_MATH
 #include "Q3BspSupport.h"
 #include <errno.h>
 #include <limits.h>
@@ -9,6 +10,7 @@ typedef unsigned char byte;
 typedef unsigned int  dword;
 class idVec3;
 class idVec4;
+#include "../../../src/idlib/math/Math.h"
 
 static inline void *Mem_Alloc( size_t bytes ) {
 	return malloc( bytes );
