@@ -3981,6 +3981,7 @@ idJKXMouseDroid::idJKXMouseDroid( ) {
 	walkSpeed		  = 180.0f;
 	runSpeed		  = 300.0f;
 	remoteCommandTime = -1;
+	motorPlaying	  = false;
 }
 
 void idJKXMouseDroid::Spawn( ) {
@@ -4026,6 +4027,8 @@ void idJKXMouseDroid::Restore( idRestoreGame *savefile ) {
 		navGoal.Restore( savefile );
 	}
 	ClearRemoteCommand( );
+	StopSound( SND_CHANNEL_BODY, false );
+	motorPlaying = false;
 }
 
 void idJKXMouseDroid::SetRemoteCommand( float yaw, float forward, float right, bool run ) {
@@ -4050,18 +4053,54 @@ void idJKXMouseDroid::Think( ) {
 		idVec3			delta	  = commanded ? remoteVelocity * MS2SEC( gameLocal.msec ) : vec3_origin;
 		const idEntity *goal	  = navGoal.GetEntity( );
 		if ( !commanded && goal != NULL ) {
-			idVec3 offset		 = goal->GetPhysics( )->GetOrigin( ) - physicsObj.GetOrigin( );
-			offset.z			 = 0.0f;
-			const float distance = offset.Normalize( );
-			if ( distance > 4.0f ) {
-				SetAxis( idAngles( 0.0f, offset.ToYaw( ), 0.0f ).ToMat3( ) );
-				delta = offset * Min( distance, runSpeed * MS2SEC( gameLocal.msec ) );
-			} else {
+			const idVec3 start		 = physicsObj.GetOrigin( );
+			const idVec3 destination = goal->GetPhysics( )->GetOrigin( );
+			if ( start.Dist2XY( destination ) <= Square( 8.0f ) ) {
 				navGoal = NULL;
+			} else {
+				idVec3	seek = destination;
+				trace_t trace;
+				gameLocal.TraceBounds( this, trace, start, idVec3( destination.x, destination.y, start.z ),
+									   physicsObj.GetBounds( ), MASK_MONSTERSOLID, this );
+				idAAS *aas = gameLocal.GetAAS( "aas32" );
+				if ( trace.fraction < 1.0f && aas != NULL ) {
+					const idBounds &search	  = aas->DefaultSearchBounds( );
+					const int		startArea = aas->PointReachableAreaNum( start, search, AREA_REACHABLE_WALK );
+					const int		goalArea  = aas->PointReachableAreaNum( destination, search, AREA_REACHABLE_WALK );
+					if ( startArea != 0 && goalArea != 0 ) {
+						idVec3 from = start;
+						idVec3 to	= destination;
+						aas->PushPointIntoAreaNum( startArea, from );
+						aas->PushPointIntoAreaNum( goalArea, to );
+						aasPath_t path;
+						if ( aas->WalkPathToGoal( path, startArea, from, goalArea, to, TFL_WALK | TFL_AIR ) ) {
+							seek = path.moveGoal;
+						}
+					}
+				}
+				idVec3 offset		 = seek - start;
+				offset.z			 = 0.0f;
+				const float distance = offset.Normalize( );
+				if ( distance > 0.0f ) {
+					SetAxis( idAngles( 0.0f, offset.ToYaw( ), 0.0f ).ToMat3( ) );
+					delta = offset * Min( distance, runSpeed * MS2SEC( gameLocal.msec ) );
+				}
 			}
 		}
+		const idVec3 before = physicsObj.GetOrigin( );
 		physicsObj.SetDelta( delta );
 		RunPhysics( );
+		const bool moving = before.Dist2XY( physicsObj.GetOrigin( ) ) > Square( 0.1f );
+		if ( moving && !motorPlaying ) {
+			const idSoundShader *motor = declManager->FindSound( "jkx_mouse_motor", false );
+			if ( motor != NULL ) {
+				StartSoundShader( motor, SND_CHANNEL_BODY, 0, false, NULL );
+				motorPlaying = true;
+			}
+		} else if ( !moving && motorPlaying ) {
+			StopSound( SND_CHANNEL_BODY, false );
+			motorPlaying = false;
+		}
 		TouchTriggers( );
 	}
 	Present( );
@@ -4119,6 +4158,8 @@ void idJKXMouseDroid::Killed( idEntity *inflictor, idEntity *attacker, int damag
 	}
 	health		  = 0;
 	fl.takedamage = false;
+	StopSound( SND_CHANNEL_BODY, false );
+	motorPlaying = false;
 	ClearRemoteCommand( );
 	GetPhysics( )->SetContents( 0 );
 	GetPhysics( )->DisableClip( );

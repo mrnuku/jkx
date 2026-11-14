@@ -819,6 +819,7 @@ private:
 	float			  walkSpeed;
 	float			  runSpeed;
 	int				  remoteCommandTime;
+	bool				  motorPlaying;
 };
 
 class idJKXMouseSpawner : public idEntity {

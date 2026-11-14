@@ -14381,8 +14381,29 @@ static void ExportJK2BaseMouse( const char *base ) {
 								 "\"mins\" \"-8 -8 0\"\n"
 								 "\"maxs\" \"8 8 16\"\n"
 								 "\"health\" \"10\"\n}\n";
-	if ( ExportStaticMd3( base, "models/players/mouse/lower.md3", "jkx_base_mouse", &owned ) &&
-		 PublishGeneratedFile( output, definition, sizeof( definition ) - 1 ) ) {
+	const idStr		 motor		   = "sound/jk2/jkx_mouse_motor.wav";
+	const idStr		 soundDecl	   = "sound/jkx_mouse_motor.sndshd";
+	const char		 declaration[] = "jkx_mouse_motor\n{\nlooping\n"
+									 "sound/jk2/jkx_mouse_motor.wav\n}\n";
+	assetSet_t		 assets;
+	assetReference_t reference;
+	if ( !OpenSources( base, assets ) ||
+		 !ResolveIcarusSound( assets, "sound/chars/mouse/misc/mouse_lp.wav", reference ) ||
+		 fileSystem->ReadFile( motor, NULL ) >= 0 || fileSystem->ReadFile( soundDecl, NULL ) >= 0 ) {
+		common->Warning( "q3Convert: mouse motor source missing or outputs already exist" );
+		return;
+	}
+	bool success = ExportResolvedSound( assets, reference, motor );
+	if ( success ) {
+		owned.Append( motor );
+		success = PublishGeneratedFile( soundDecl, declaration, sizeof( declaration ) - 1 );
+	}
+	if ( success ) {
+		owned.Append( soundDecl );
+		success = ExportStaticMd3( base, "models/players/mouse/lower.md3", "jkx_base_mouse", &owned ) &&
+				  PublishGeneratedFile( output, definition, sizeof( definition ) - 1 );
+	}
+	if ( success ) {
 		common->Printf( "q3Convert: exported native JK2 Base mouse bundle\n" );
 		return;
 	}
