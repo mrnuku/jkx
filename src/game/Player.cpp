@@ -53,7 +53,9 @@ static bool IsJK2ForceWorld( ) {
 // uses a fixed charge per boost; Raven can extend the ascent by holding jump.
 static const float JK2_JUMP_HEIGHTS[]	   = { 32.0f, 96.0f, 192.0f, 384.0f };
 static const int   JK2_FORCE_MAX_ENERGY		= 100;
-static const int   JK2_JUMP_ENERGY_COST	   = 10;
+static const int   JK2_JUMP_ENERGY_COST		= 5;
+static const int   JK2_JUMP_DRAIN_INTERVAL	= 100;
+static const float JK2_JUMP_STRENGTHS[]		= { 0.0f, 420.0f, 590.0f, 840.0f };
 static const int   JK2_FORCE_RECOVERY_DELAY = 1000;
 static const int   JK2_FORCE_RECOVERY_STEP	= 250;
 
@@ -191,7 +193,7 @@ static void UseJK2ForceThrow( idPlayer *player, bool pull ) {
 	int				   moved = 0;
 	if ( cone >= 1.0f ) {
 		gameLocal.TracePoint( player, trace, eye, eye + forward * range, MASK_SHOT_BOUNDINGBOX, player );
-		if ( trace.fraction < 1.0f && trace.c.entityNum >= 0 && trace.c.entityNum < gameLocal.num_entities ) {
+		if ( trace.fraction < 1.0f && trace.c.entityNum >= 0 && trace.c.entityNum < ENTITYNUM_MAX_NORMAL ) {
 			idEntity *target = gameLocal.entities[ trace.c.entityNum ];
 			if ( IsJK2ForceMoveable( target ) && ApplyJK2ForceThrow( player, target, pull, rank ) ) {
 				moved = 1;
@@ -199,7 +201,7 @@ static void UseJK2ForceThrow( idPlayer *player, bool pull ) {
 		}
 	} else {
 		int traces = 0;
-		for ( int i = 0; i < gameLocal.num_entities && traces < 64 && moved < 16; ++i ) {
+		for ( int i = 0; i < ENTITYNUM_MAX_NORMAL && traces < 64 && moved < 16; ++i ) {
 			idEntity *target = gameLocal.entities[ i ];
 			if ( !IsJK2ForceMoveable( target ) ) {
 				continue;
@@ -11503,10 +11505,39 @@ void idPlayer::Move( void ) {
 			spawnArgs.SetInt( "jkx_force_energy", forceJumpEnergy );
 			spawnArgs.SetInt( "jkx_force_regen_at", gameLocal.time + JK2_FORCE_RECOVERY_STEP );
 		}
-		if ( forceJumpEnergy >= JK2_JUMP_ENERGY_COST && usercmd.upmove >= 10 && health > 0 && !IsInVehicle( ) ) {
-			forceJumpRank = idMath::ClampInt( 0, 3, spawnArgs.GetInt( "jkx_force_jump_level" ) );
+		forceJumpRank		   = idMath::ClampInt( 0, 3, spawnArgs.GetInt( "jkx_force_jump_level" ) );
+		jumpHeight			   = JK2_JUMP_HEIGHTS[ 0 ];
+		const idVec3 up		   = -physicsObj.GetGravityNormal( );
+		const bool	 canExtend = forceJumpRank > 0 && health > 0 && !IsInVehicle( ) && !noclip && !spectating &&
+								 !gameLocal.inCinematic && usercmd.upmove >= 10 && !physicsObj.HasGroundContacts( );
+		if ( canExtend && spawnArgs.GetBool( "jkx_jump_extend" ) ) {
+			idVec3		velocity = physicsObj.GetLinearVelocity( );
+			const float ascent	 = velocity * up;
+			const float height	 = physicsObj.GetOrigin( ) * up - spawnArgs.GetFloat( "jkx_jump_start_height" );
+			const float cap		 = JK2_JUMP_HEIGHTS[ forceJumpRank ];
+			if ( ascent > 0.0f && height < cap && forceJumpEnergy >= JK2_JUMP_ENERGY_COST ) {
+				const float launchSpeed = idMath::Sqrt( 2.0f * physicsObj.GetGravity( ).Length( ) * jumpHeight );
+				const float speed = launchSpeed + ( 1.0f - height / cap ) * JK2_JUMP_STRENGTHS[ forceJumpRank ] * 0.1f;
+				physicsObj.SetLinearVelocity( velocity + up * ( speed - ascent ) );
+				if ( height > jumpHeight && gameLocal.isNewFrame &&
+					 gameLocal.time >= spawnArgs.GetInt( "jkx_jump_drain_at" ) ) {
+					if ( !spawnArgs.GetBool( "jkx_jump_played_cue" ) ) {
+						PlayJK2ForceCue( this, "snd_jump" );
+						spawnArgs.SetBool( "jkx_jump_played_cue", true );
+					}
+					spawnArgs.SetInt( "jkx_force_energy", forceJumpEnergy - JK2_JUMP_ENERGY_COST );
+					spawnArgs.SetInt( "jkx_force_regen_at", gameLocal.time + JK2_FORCE_RECOVERY_DELAY );
+					spawnArgs.SetInt( "jkx_jump_drain_at", gameLocal.time + JK2_JUMP_DRAIN_INTERVAL );
+				}
+			} else {
+				if ( height >= cap && ascent > 0.0f ) {
+					physicsObj.SetLinearVelocity( velocity - up * ascent );
+				}
+				spawnArgs.Delete( "jkx_jump_extend" );
+			}
+		} else if ( !canExtend ) {
+			spawnArgs.Delete( "jkx_jump_extend" );
 		}
-		jumpHeight = JK2_JUMP_HEIGHTS[ forceJumpRank ];
 	}
 	physicsObj.SetMaxJumpHeight( jumpHeight );
 
@@ -11604,11 +11635,11 @@ void idPlayer::Move( void ) {
 		}
 	}
 
-	// Only charge after native physics confirms a takeoff. Inputs that fail the native jump check stay free.
 	if ( gameLocal.isNewFrame && forceJumpRank > 0 && physicsObj.HasJumped( ) ) {
-		spawnArgs.SetInt( "jkx_force_energy", forceJumpEnergy - JK2_JUMP_ENERGY_COST );
-		spawnArgs.SetInt( "jkx_force_regen_at", gameLocal.time + JK2_FORCE_RECOVERY_DELAY );
-		PlayJK2ForceCue( this, "snd_jump" );
+		spawnArgs.SetBool( "jkx_jump_extend", true );
+		spawnArgs.SetFloat( "jkx_jump_start_height", oldOrigin * -physicsObj.GetGravityNormal( ) );
+		spawnArgs.Delete( "jkx_jump_played_cue" );
+		spawnArgs.Delete( "jkx_jump_drain_at" );
 	}
 
 	// update our last valid AAS location for the AI
@@ -15224,7 +15255,7 @@ void idPlayer::UpdateJK2ForceGrip( ) {
 			return;
 		}
 		gameLocal.TracePoint( this, trace, eye, eye + forward * JK2_FORCE_GRIP_RANGE, MASK_SHOT_BOUNDINGBOX, this );
-		if ( trace.fraction >= 1.0f || trace.c.entityNum < 0 || trace.c.entityNum >= gameLocal.num_entities ) {
+		if ( trace.fraction >= 1.0f || trace.c.entityNum < 0 || trace.c.entityNum >= ENTITYNUM_MAX_NORMAL ) {
 			return;
 		}
 		target = gameLocal.entities[ trace.c.entityNum ];
@@ -15303,7 +15334,7 @@ void idPlayer::UseJK2MindTrick( ) {
 	const idVec3 eye = GetEyePosition( );
 	trace_t		 trace;
 	gameLocal.TracePoint( this, trace, eye, eye + viewAngles.ToForward( ) * 2048.0f, MASK_SHOT_BOUNDINGBOX, this );
-	if ( trace.fraction >= 1.0f || trace.c.entityNum < 0 || trace.c.entityNum >= gameLocal.num_entities ) {
+	if ( trace.fraction >= 1.0f || trace.c.entityNum < 0 || trace.c.entityNum >= ENTITYNUM_MAX_NORMAL ) {
 		return;
 	}
 	idEntity *target = gameLocal.entities[ trace.c.entityNum ];
@@ -15356,7 +15387,7 @@ void idPlayer::UpdateJK2ForceLightning( ) {
 	trace_t		 trace;
 	if ( rank < 3 ) {
 		gameLocal.TracePoint( this, trace, eye, eye + forward * 2048.0f, MASK_SHOT_BOUNDINGBOX, this );
-		if ( trace.fraction < 1.0f && trace.c.entityNum >= 0 && trace.c.entityNum < gameLocal.num_entities ) {
+		if ( trace.fraction < 1.0f && trace.c.entityNum >= 0 && trace.c.entityNum < ENTITYNUM_MAX_NORMAL ) {
 			idEntity *target = gameLocal.entities[ trace.c.entityNum ];
 			if ( IsJK2ForceHostile( this, target ) ) {
 				target->Damage( this, this, forward, "jkx_damage_force_lightning", 2.0f, INVALID_JOINT );
@@ -15366,7 +15397,7 @@ void idPlayer::UpdateJK2ForceLightning( ) {
 	}
 	int checked = 0;
 	int hit		= 0;
-	for ( int i = 0; i < gameLocal.num_entities && checked < 64 && hit < 8; ++i ) {
+	for ( int i = 0; i < ENTITYNUM_MAX_NORMAL && checked < 64 && hit < 8; ++i ) {
 		idEntity *target = gameLocal.entities[ i ];
 		if ( !IsJK2ForceHostile( this, target ) ) {
 			continue;
@@ -15734,7 +15765,7 @@ void idPlayer::Event_JKXSetViewEntity( const char *target ) {
 		return;
 	}
 	idJKXMouseDroid *mouse = NULL;
-	for ( int i = 0; target[ 0 ] != '\0' && i < gameLocal.num_entities; ++i ) {
+	for ( int i = 0; target[ 0 ] != '\0' && i < ENTITYNUM_MAX_NORMAL; ++i ) {
 		idEntity *entity = gameLocal.entities[ i ];
 		if ( entity != NULL && entity->IsType( idJKXMouseDroid::Type ) && entity->health > 0 && !entity->IsHidden( ) &&
 			 idStr::Icmp( entity->spawnArgs.GetString( "jkx_source_script_targetname" ), target ) == 0 ) {

@@ -48,7 +48,7 @@ void rvWeaponJKXBaton::Strike( ) {
 	const idVec3 direction = owner->viewAngles.ToForward( );
 	trace_t		 trace;
 	gameLocal.TracePoint( owner, trace, start, start + 64.0f * direction, MASK_SHOT_BOUNDINGBOX, owner );
-	if ( trace.fraction < 1.0f && trace.c.entityNum >= 0 && trace.c.entityNum < gameLocal.num_entities ) {
+	if ( trace.fraction < 1.0f && trace.c.entityNum >= 0 && trace.c.entityNum < ENTITYNUM_MAX_NORMAL ) {
 		idEntity *victim = gameLocal.entities[ trace.c.entityNum ];
 		if ( victim != NULL && victim->fl.takedamage ) {
 			victim->Damage( owner, owner, direction, "jkx_damage_baton", 1.0f, INVALID_JOINT );
