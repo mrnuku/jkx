@@ -405,6 +405,14 @@ idThread::~idThread() {
 		gameLocal.Printf( "%d: end thread (%d) '%s'\n", gameLocal.time, threadNum, threadName.c_str() );
 	}
 	threadList.Remove( this );
+	idThread *interrupted = jkxInterruptedThread != 0 ? GetThread( jkxInterruptedThread ) : NULL;
+	if ( interrupted != NULL && interrupted->jkxInterruptingThread == threadNum ) {
+		interrupted->jkxInterruptingThread = 0;
+		if ( gameLocal.GameState( ) == GAMESTATE_ACTIVE && !interrupted->interpreter.threadDying &&
+			 interrupted->waitingForThread == NULL && interrupted->waitingFor == ENTITYNUM_NONE ) {
+			interrupted->DelayedStart( Max( 0, interrupted->waitingUntil - gameLocal.time ) );
+		}
+	}
 	n = threadList.Num();
 	for( i = 0; i < n; i++ ) {
 		thread = threadList[ i ];
@@ -451,7 +459,12 @@ void idThread::Save( idSaveGame *savefile ) const {
 	savefile->WriteBool( manualControl );
 
 	savefile->WriteInt( threadIndex );
-	savefile->WriteInt( jkxCinematicScope );
+	if ( idStr::Icmp( cvarSystem->GetCVarString( "fs_game" ), "jkx" ) == 0 ) {
+		savefile->WriteInt( jkxCinematicScope );
+		savefile->WriteInt( jkxActorOwner );
+		savefile->WriteInt( jkxInterruptedThread );
+		savefile->WriteInt( jkxInterruptingThread );
+	}
 }
 
 /*
@@ -503,7 +516,13 @@ void idThread::Restore( idRestoreGame *savefile ) {
 	savefile->ReadBool( manualControl );
 
 	savefile->ReadInt( threadIndex );
-	savefile->ReadInt( jkxCinematicScope );
+	jkxCinematicScope = 0;
+	if ( idStr::Icmp( cvarSystem->GetCVarString( "fs_game" ), "jkx" ) == 0 ) {
+		savefile->ReadInt( jkxCinematicScope );
+		savefile->ReadInt( jkxActorOwner );
+		savefile->ReadInt( jkxInterruptedThread );
+		savefile->ReadInt( jkxInterruptingThread );
+	}
 	if ( jkxCinematicScope < 0 || ( jkxCinematicScope != 0 && ( manualControl || !interpreter.terminateOnExit ) ) ) {
 		savefile->Error( "Invalid saved JKX cinematic thread ownership" );
 	}
@@ -750,7 +769,7 @@ void idThread::CancelJKXCinematicScope( int scope ) {
 	if ( scope == 0 ) {
 		return;
 	}
-	for ( int i = 0; i < gameLocal.num_entities; ++i ) {
+	for ( int i = 0; i < ENTITYNUM_MAX_NORMAL; ++i ) {
 		idEntity *entity = gameLocal.entities[ i ];
 		if ( entity != NULL && entity->spawnArgs.GetBool( "jkx_roff_mover" ) &&
 			 entity->IsType( idMover::GetClassType( ) ) ) {
@@ -778,23 +797,27 @@ void idThread::CancelJKXAffectThread( const char *name, int scope ) {
 	}
 }
 
+void idThread::SetJKXActorOwner( int spawnId, bool insert ) {
+	jkxActorOwner = spawnId;
+	if ( !insert || spawnId == 0 ) {
+		return;
+	}
+	for ( int i = threadList.Num( ) - 1; i >= 0; --i ) {
+		idThread *thread = threadList[ i ];
+		if ( thread != this && thread->jkxActorOwner == spawnId && !thread->interpreter.threadDying &&
+			 thread->jkxInterruptingThread == 0 ) {
+			jkxInterruptedThread		  = thread->threadNum;
+			thread->jkxInterruptingThread = threadNum;
+			thread->CancelEvents( &EV_Thread_Execute );
+			break;
+		}
+	}
+}
+
 void idThread::FlushJKXActorCallbacks( int spawnId ) {
-	char	  actorPrefix[ 48 ];
-	char	  affectName[ 48 ];
-	char	  patrolPrefix[ 48 ];
-	const int prefixLength = idStr::snPrintf( actorPrefix, sizeof( actorPrefix ), "jkx-actor:%d:", spawnId );
-	idStr::snPrintf( affectName, sizeof( affectName ), "jkx-affect:%d:", spawnId );
-	const int patrolLength = idStr::snPrintf( patrolPrefix, sizeof( patrolPrefix ), "jkx-patrol:%d:", spawnId );
 	for ( int i = 0; i < threadList.Num( ); ++i ) {
-		idThread   *thread = threadList[ i ];
-		const char *name   = thread->GetThreadName( );
-		const bool	patrol = idStr::Cmpn( name, patrolPrefix, patrolLength ) == 0;
-		const bool	startedCallback =
-			thread->lastExecuteTime > 0 &&
-			( idStr::Cmpn( name, actorPrefix, prefixLength ) == 0 || idStr::Cmp( name, affectName ) == 0 );
-		// A queued startup patrol belongs to the actor before it first executes.
-		if ( thread != currentThread && thread->jkxCinematicScope == currentThread->jkxCinematicScope &&
-			 ( patrol || startedCallback ) ) {
+		idThread *thread = threadList[ i ];
+		if ( thread != currentThread && thread->jkxActorOwner == spawnId ) {
 			thread->End( );
 			thread->CancelEvents( &EV_Thread_Execute );
 			thread->PostEventMS( &EV_Remove, 0 );
@@ -808,6 +831,9 @@ idThread::Execute
 ================
 */
 bool idThread::Execute( void ) {
+	if ( jkxInterruptingThread != 0 ) {
+		return false;
+	}
 	gameLocal.NotePresentationGameplay( "idThread::Execute" );
 	idThread	*oldThread;
 	bool		done;
@@ -827,7 +853,7 @@ bool idThread::Execute( void ) {
 		if ( interpreter.terminateOnExit ) {
 			PostEventMS( &EV_Remove, 0 );
 		}
-	} else if ( !manualControl ) {
+	} else if ( !manualControl && jkxInterruptingThread == 0 ) {
 		if ( waitingUntil > lastExecuteTime ) {
 			PostEventMS( &EV_Thread_Execute, waitingUntil - lastExecuteTime );
 		} else if ( interpreter.MultiFrameEventInProgress() ) {

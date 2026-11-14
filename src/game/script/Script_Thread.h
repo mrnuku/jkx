@@ -108,6 +108,9 @@ private:
 	void Event_JKXVideoPlay( const char *name );
 	void Event_JKXVideoFade( const char *direction, float enabled );
 	int jkxCinematicScope = 0;
+	int jkxActorOwner		  = 0;
+	int jkxInterruptedThread  = 0;
+	int jkxInterruptingThread = 0;
 	void						Event_GetEntity( const char *name );
 	void						Event_Spawn( const char *classname );
 	void						Event_CopySpawnArgs( idEntity *ent );
@@ -280,6 +283,7 @@ public:
 	static void					KillThread( const char *name );
 	static void					KillThread( int num );
 	static void CancelJKXCinematicScope( int scope );
+	void SetJKXActorOwner( int spawnId, bool insert );
 	static void CancelJKXAffectThread( const char *name, int scope );
 	static void FlushJKXActorCallbacks( int spawnId );
 

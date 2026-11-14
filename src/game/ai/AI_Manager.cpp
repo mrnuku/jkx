@@ -235,9 +235,11 @@ rvAIManager::Save
 void rvAIManager::Save( idSaveGame *savefile ) const {
 	int i;
 	int j;
+	const int savedTeams =
+		idStr::Icmp( cvarSystem->GetCVarString( "fs_game" ), "jkx" ) == 0 ? AITEAM_NUM : AITEAM_NEUTRAL;
 
 	// Write out team list
-	for ( i = 0; i < AITEAM_NUM; i ++ ) {
+	for ( i = 0; i < savedTeams; i++ ) {
 		idActor* actor;
 		const int memberCount = teams[i].Num();
 		if ( memberCount > MAX_SAVEGAME_AI_TEAM_MEMBERS ) {
@@ -250,7 +252,7 @@ void rvAIManager::Save( idSaveGame *savefile ) const {
 	}
 
 	// Write out team timers
-	for ( i = 0; i < AITEAM_NUM; i ++ ) {
+	for ( i = 0; i < savedTeams; i++ ) {
 		for ( j = 0; j < AITEAMTIMER_MAX; j ++ ) {
 			savefile->WriteInt ( teamTimers[i][j] );
 		}
@@ -276,11 +278,13 @@ rvAIManager::Restore
 void rvAIManager::Restore( idRestoreGame *savefile ){
 	int i;
 	int j;
+	const int savedTeams =
+		idStr::Icmp( cvarSystem->GetCVarString( "fs_game" ), "jkx" ) == 0 ? AITEAM_NUM : AITEAM_NEUTRAL;
 
 	Clear ( );
 
 	// Write out team list
-	for ( i = 0; i < AITEAM_NUM; i ++ ) {
+	for ( i = 0; i < savedTeams; i++ ) {
 		idActor* actor;
 		savefile->ReadInt( j );
 		if ( j < 0 || j > MAX_SAVEGAME_AI_TEAM_MEMBERS ) {
@@ -293,10 +297,10 @@ void rvAIManager::Restore( idRestoreGame *savefile ){
 			}
 		}
 	}
-	
+
 	// Read team timers
 	memset ( teamTimers, 0, sizeof(teamTimers) );
-	for ( i = 0; i < AITEAM_NUM; i ++ ) {
+	for ( i = 0; i < savedTeams; i++ ) {
 		for ( j = 0; j < AITEAMTIMER_MAX; j ++ ) {
 			savefile->ReadInt ( teamTimers[i][j] );
 		}
