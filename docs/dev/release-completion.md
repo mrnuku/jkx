@@ -228,7 +228,8 @@ ceiling and could fire while following an authored navigation goal. The full
 retail route remains open.
 
 Kejim Post's ceiling turrets fire red bolts and aim their barrels at the
-target. The generator force field is visible again and responds to its switch.
+target. Stormtroopers, Jan and Imperial officers play their weapon sounds when
+shots fire. The generator force field is visible again and responds to its switch.
 White ceiling lamps keep their neutral color at the dim edges of their light.
 The Bryar shows its charge at the muzzle, and `give all` can supply a working
 saber and remotely detonated DetPacks.

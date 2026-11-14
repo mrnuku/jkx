@@ -1827,8 +1827,6 @@ void idAI::Event_Attack( const char *attackName, const char *jointName ) {
 	const bool fired = Attack( attackName, animator.GetJointHandle( jointName ), enemy.ent );
 	if ( fired && spawnArgs.GetBool( "jkx_force_fire" ) && spawnArgs.GetBool( "jkx_e11_alt_fire" ) &&
 		 idStr::Cmp( attackName, "e11" ) == 0 ) {
-		StartSoundShader( declManager->FindSound( "jkx_e11_player_alt_fire", false ), SND_CHANNEL_WEAPON, 0, false,
-						  NULL );
 		// Raven ShootThink initializes the burst counter on the opening shot.
 		static const int followUpShots = 3;
 		static const int shotSpacing[] = { 350, 300, 200 };
@@ -1847,10 +1845,7 @@ void idAI::Event_JKXScriptedE11Shot( const char *jointName ) {
 		 !spawnArgs.GetBool( "jkx_e11_alt_fire" ) || spawnArgs.GetBool( "jkx_weapon_none" ) ) {
 		return;
 	}
-	if ( Attack( "e11", animator.GetJointHandle( jointName ), enemy.ent ) ) {
-		StartSoundShader( declManager->FindSound( "jkx_e11_player_alt_fire", false ), SND_CHANNEL_WEAPON, 0, false,
-						  NULL );
-	}
+	Attack( "e11", animator.GetJointHandle( jointName ), enemy.ent );
 }
 
 /*
