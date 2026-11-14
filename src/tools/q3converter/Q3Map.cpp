@@ -1465,7 +1465,13 @@ bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, cons
 			out.Text( runner.scriptTargetName );
 			out.Text( "\"\n\"jkx_source_spawn_script\" \"" );
 			out.Text( runner.sourceScript );
-			out.Text( "\"\n\"jkx_spawn_function\" \"jkx_icarus_base_mouse_spawn\"\n\"angle\" \"" );
+			out.Text( "\"\n\"jkx_spawn_function\" \"" );
+			out.Text( runner.actorSpawnFunction[ 0 ] != '\0' ? runner.actorSpawnFunction
+															 : "jkx_icarus_base_mouse_spawn" );
+			if ( runner.actorSpawnFunction[ 0 ] != '\0' ) {
+				out.Text( "\"\n\"jkx_mouse_one_shot\" \"1" );
+			}
+			out.Text( "\"\n\"angle\" \"" );
 			out.Scalar( runner.actorYaw );
 			out.Text( "\"\n" );
 			out.VectorKey( "origin", runner.origin );
