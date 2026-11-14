@@ -1403,6 +1403,14 @@ bool idAI::EvaluateJKXCombatPoint( idEntity &point, const idEntity &target, int 
 	if ( !JKXCombatPointDestination( point, destination ) ) {
 		return false;
 	}
+	const idVec3 targetOrigin = target.GetPhysics( )->GetOrigin( );
+	if ( !spawnArgs.GetBool( "jkx_cover_nearest" ) && !ReachedPos( destination, MOVE_TO_POSITION, 12.0f ) ) {
+		// Retail stormtroopers can advance to a clear combat point nearer the enemy.
+		const float moveCloser = 32.0f;
+		if ( DistanceTo( targetOrigin ) - ( destination - targetOrigin ).Length( ) < moveCloser ) {
+			return false;
+		}
+	}
 	const float		eye	  = spawnArgs.GetFloat( duck ? "eye_height_crouch" : "eye_height", duck ? "32" : "56" );
 	const int		from  = PointReachableAreaNum( physicsObj.GetOrigin( ) );
 	const int		to	  = PointReachableAreaNum( destination );
@@ -1443,8 +1451,13 @@ idEntity *idAI::FindJKXCombatPoint( const idEntity &target, int &cost ) {
 
 bool idAI::UpdateJKXCombatPoint( ) {
 	idEntity *target = enemy.ent;
-	if ( !spawnArgs.GetBool( "jkx_cover_nearest" ) || target == NULL || target->health <= 0 || target->IsHidden( ) ||
-		 aifl.dead || aifl.scripted || cinematic || gameLocal.inCinematic || leader != NULL || move.fl.disabled ||
+	const bool nearest	= spawnArgs.GetBool( "jkx_cover_nearest" );
+	const bool approach = target != NULL && IsEnemyVisible( ) &&
+						  spawnArgs.GetInt( "jkx_script_enemy" ) == gameLocal.GetSpawnId( target ) &&
+						  spawnArgs.GetString( "def_attack_e11" )[ 0 ] != '\0' &&
+						  !spawnArgs.GetBool( "jkx_weapon_none" );
+	if ( ( !nearest && !approach ) || target == NULL || target->health <= 0 || target->IsHidden( ) || aifl.dead ||
+		 aifl.scripted || cinematic || gameLocal.inCinematic || leader != NULL || move.fl.disabled ||
 		 move.moveType == MOVETYPE_STATIC || combat.fl.ignoreEnemies || spawnArgs.GetBool( "jkx_no_enemy_chase" ) ||
 		 aas == NULL || gameLocal.isMultiplayer || gameLocal.world == NULL ||
 		 idStr::Icmp( gameLocal.world->spawnArgs.GetString( "jkx_title" ), "jk2" ) != 0 ) {
@@ -2180,6 +2193,9 @@ void idAI::Turn( void ) {
 			if ( Square( direction.x ) + Square( direction.y ) > 0.0f ) {
 				move.ideal_yaw = idMath::AngleNormalize180( direction.ToYaw( ) );
 			}
+		} else if ( spawnArgs.GetBool( "jkx_track_ranged_target" ) && IsEnemyVisible( ) && !combat.fl.ignoreEnemies &&
+					!aifl.scripted && !spawnArgs.GetBool( "jkx_force_fire" ) && !spawnArgs.GetBool( "noFaceEnemy" ) ) {
+			TurnToward( enemy.lastKnownPosition );
 		}
 		diff = idMath::AngleNormalize180( move.ideal_yaw - move.current_yaw );
 

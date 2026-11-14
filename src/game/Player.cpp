@@ -11213,32 +11213,34 @@ void idPlayer::AdjustBodyAngles( void ) {
 				animator.ClearJoint( root );
 			}
 		}
-		// The Raven Motion joint supplies the clip's reference orientation.
-		// Compensate the torso visually without turning the collision hull.
-		const char *const	spine[]		  = { "lower_lumbar", "upper_lumbar", "thoracic" };
-		const float			pitchWeight[] = { 0.4f, 0.4f, 0.2f };
-		const float			turnWeight[]  = { 0.45f, 0.35f, 0.2f };
-		const jointHandle_t motion		  = animator.GetJointHandle( "Motion" );
-		idVec3				motionOrigin;
-		idMat3				motionAxis;
-		const char		   *torso = spawnArgs.GetString( "jkx_body_torso" );
-		const bool			weaponPose =
-			idStr::Cmp( torso, "TORSO_WEAPONREADY2" ) == 0 || idStr::Cmp( torso, "TORSO_WEAPONREADY3" ) == 0 ||
-			idStr::Cmp( torso, "TORSO_WEAPONREADY4" ) == 0 || idStr::Cmp( torso, "BOTH_ATTACK2" ) == 0 ||
-			idStr::Cmp( torso, "BOTH_ATTACK3" ) == 0 || idStr::Cmp( torso, "BOTH_ATTACK4" ) == 0;
-		const bool aim = weaponPose && health > 0 && weaponEnabled && !hiddenWeapon && weapon && !IsInVehicle( ) &&
-						 !gameLocal.inCinematic && gameLocal.GetCamera( ) == NULL && privateCameraView == NULL &&
-						 !spawnArgs.GetBool( "jkx_script_unarmed" ) && !torsoAnim.Disabled( ) &&
-						 motion != INVALID_JOINT &&
-						 animator.GetJointTransform( motion, gameLocal.time, motionOrigin, motionAxis );
-		idAngles   correction = ang_zero;
+		// JK2 distributes half the view pitch across the lumbar joints and chest.
+		// Motion compensation only applies when legs and torso play different clips.
+		const char *const spine[]		= { "lower_lumbar", "upper_lumbar", "thoracic" };
+		const float		  pitchWeight[] = { 0.4f, 0.4f, 0.2f };
+		const float		  turnWeight[]	= { 0.45f, 0.35f, 0.2f };
+		const char		 *torso			= spawnArgs.GetString( "jkx_body_torso" );
+		const bool		  usingPanel =
+			idStr::Cmp( torso, "BOTH_BUTTON_HOLD" ) == 0 || idStr::Cmp( torso, "BOTH_BUTTON_RELEASE" ) == 0;
+		const bool aim = health > 0 && !IsInVehicle( ) && !gameLocal.inCinematic && gameLocal.GetCamera( ) == NULL &&
+						 privateCameraView == NULL && !torsoAnim.Disabled( ) && !usingPanel &&
+						 gameLocal.time >= spawnArgs.GetInt( "jkx_roll_until" );
+		idAngles   correction( 0.5f * viewAngles.pitch, -legsYaw, 0.0f );
 		if ( aim ) {
-			const idAngles forward = ( -motionAxis[ 1 ] ).ToAngles( );
-			const float	   roll	   = -( -motionAxis[ 0 ] ).ToAngles( ).pitch;
-			correction.pitch =
-				idMath::ClampFloat( -75.0f, 75.0f, viewAngles.pitch ) - idMath::AngleNormalize180( forward.pitch );
-			correction.yaw	= -idMath::AngleNormalize180( forward.yaw );
-			correction.roll = -idMath::AngleNormalize180( roll );
+			const idAnimBlend  *torsoBlend = animator.CurrentAnim( ANIMCHANNEL_TORSO );
+			const int			torsoClip  = torsoBlend->AnimNum( );
+			const int			legsClip   = animator.CurrentAnim( ANIMCHANNEL_LEGS )->AnimNum( );
+			const jointHandle_t motion	   = animator.GetJointHandle( "Motion" );
+			idVec3				motionOrigin;
+			idMat3				motionAxis;
+			if ( torsoClip > 0 && torsoClip != legsClip && motion != INVALID_JOINT &&
+				 animator.GetJointTransform( motion, gameLocal.time, motionOrigin, motionAxis ) ) {
+				const idAngles forward = ( -motionAxis[ 1 ] ).ToAngles( );
+				const float	   roll	   = -( -motionAxis[ 0 ] ).ToAngles( ).pitch;
+				correction.pitch	   = idMath::AngleNormalize180( correction.pitch - forward.pitch );
+				// The live Motion joint already includes the root's turn.
+				correction.yaw	= -idMath::AngleNormalize180( forward.yaw );
+				correction.roll = -idMath::AngleNormalize180( roll );
+			}
 		}
 		for ( int index = 0; index < 3; ++index ) {
 			const jointHandle_t joint = animator.GetJointHandle( spine[ index ] );

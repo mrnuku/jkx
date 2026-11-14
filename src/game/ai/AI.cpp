@@ -2870,6 +2870,7 @@ idAI::ClearEnemy
 =====================
 */
 void idAI::ClearEnemy( bool dead ) {
+	spawnArgs.Delete( "jkx_script_enemy" );
 	spawnArgs.Delete( "jkx_locked_enemy" );
 	// Dont bother if we dont have an enemy
 	if ( !enemy.ent ) {
@@ -3515,8 +3516,8 @@ idProjectile* idAI::AttackRanged (
 	attack_predict		= spawnArgs.GetFloat ( va("attack_%s_predict", attackName ), "0" );
 	attack_pullback		= spawnArgs.GetFloat ( va("attack_%s_pullback", attackName ), "0" );
 
-	if ( idStr::Cmp( attackName, "e11" ) == 0 ) {
-		UpdateJKXCrouchRifleSpine( );
+	if ( spawnArgs.GetBool( "jkx_crouch_weapon_spine" ) || spawnArgs.GetBool( "jkx_weapon_spine_applied" ) ) {
+		UpdateJKXAimSpine( );
 	}
 
 	// Get the muzzle origin and axis from the given launch joint
@@ -3537,8 +3538,14 @@ idProjectile* idAI::AttackRanged (
 	// set aiming direction
 	bool	   calcAim		= !authoredFire;
 	if ( authoredFire ) {
-		const float pitch = spawnArgs.GetFloat( "jkx_view_pitch" );
-		dir				  = idAngles( -pitch, move.current_yaw, 0.0f ).ToForward( ) * physicsObj.GetGravityAxis( );
+		idVec3 aimPoint;
+		if ( spawnArgs.GetVector( "jkx_view_aim_point", NULL, aimPoint ) &&
+			 ( aimPoint - muzzleOrigin ).LengthSqr( ) > 0.0f ) {
+			dir = aimPoint - muzzleOrigin;
+		} else {
+			const float pitch = spawnArgs.GetFloat( "jkx_view_pitch" );
+			dir				  = idAngles( -pitch, move.current_yaw, 0.0f ).ToForward( ) * physicsObj.GetGravityAxis( );
+		}
 	}
 	if ( calcAim && GetEnemy( ) && GetEnemy( ) == target && GetEnemy( ) == gameLocal.GetLocalPlayer( ) &&
 		 spawnArgs.GetBool( va( "attack_%s_missFirstShot", attackName ) ) ) {
@@ -3645,7 +3652,12 @@ idProjectile* idAI::AttackRanged (
 			}
 			lastProjectile = projectile.GetEntity();
 			lastProjectile->Launch( muzzleOrigin, dir, pushVelocity, 0.0f, combat.aggressiveScale );
-		
+
+			if ( DebugActions( ) && idStr::Cmp( attackName, "e11" ) == 0 && spawnArgs.GetBool( "jkx_e11_alt_fire" ) ) {
+				gameLocal.Printf( "%d %s: E-11 alt bolt from (%s) toward (%s)\n", gameLocal.time, GetName( ),
+								  muzzleOrigin.ToString( 3 ), dir.ToString( 5 ) );
+			}
+
 			// Let the script manage projectiles if need be
 			ExecScriptFunction ( funcs.launch_projectile, lastProjectile );
 		
@@ -4257,69 +4269,98 @@ void idAI::SetLeader ( idEntity *newLeader ) {
 idAI::UpdateAnimationControllers
 ================
 */
-void idAI::UpdateJKXCrouchRifleSpine( ) {
-	const bool applied	= spawnArgs.GetBool( "jkx_weapon_spine_applied" );
-	const bool eligible = spawnArgs.GetBool( "jkx_crouch_weapon_spine" );
-	if ( !applied && !eligible ) {
+void idAI::UpdateJKXAimSpine( ) {
+	const bool applied = spawnArgs.GetBool( "jkx_weapon_spine_applied" );
+	const bool jk2	   = gameLocal.world != NULL && !gameLocal.isMultiplayer &&
+						 idStr::Cmp( gameLocal.world->spawnArgs.GetString( "jkx_title" ), "jk2" ) == 0;
+	if ( !applied && !jk2 ) {
 		return;
 	}
+
 	const idAnimBlend *torso	 = animator.CurrentAnim( ANIMCHANNEL_TORSO );
-	const int		   torsoAnim = torso->AnimNum( );
-	const bool		   active	 = eligible && health > 0 && !aifl.dead && !gameLocal.inCinematic &&
-								   !spawnArgs.GetBool( "jkx_weapon_none" ) && torsoAnim > 0 &&
-								   torsoAnim == animator.GetAnim( "ranged_attack" ) && !torso->IsDone( gameLocal.time );
+	const int		   torsoClip = torso->AnimNum( );
+	const bool scriptedFire = spawnArgs.GetBool( "jkx_force_fire_action" ) || spawnArgs.GetBool( "jkx_force_fire" );
+	const bool firing =
+		torsoClip > 0 && torsoClip == animator.GetAnim( "ranged_attack" ) && !torso->IsDone( gameLocal.time );
+	const bool ready  = torsoClip > 0 && !aifl.scripted &&
+						( torsoClip == animator.GetAnim( "TORSO_WEAPONREADY2" ) ||
+						  torsoClip == animator.GetAnim( "TORSO_WEAPONREADY3" ) ||
+						  torsoClip == animator.GetAnim( "TORSO_WEAPONREADY4" ) );
+	const bool active = jk2 && health > 0 && !aifl.dead && !gameLocal.inCinematic && !cinematic &&
+						!spawnArgs.GetBool( "jkx_weapon_none" ) && ( firing || ready );
+	if ( !active && !applied ) {
+		return;
+	}
 
 	const char *const names[] = { "lower_lumbar", "upper_lumbar", "thoracic" };
 	jointHandle_t	  joints[ 3 ];
 	for ( int i = 0; i < 3; ++i ) {
 		joints[ i ] = animator.GetJointHandle( names[ i ] );
 	}
-	idVec3				motionOrigin;
-	idMat3				motionAxis;
 	const jointHandle_t motion = animator.GetJointHandle( "Motion" );
 	if ( !active || motion == INVALID_JOINT || joints[ 0 ] == INVALID_JOINT || joints[ 1 ] == INVALID_JOINT ||
-		 joints[ 2 ] == INVALID_JOINT ||
-		 !GetJointTransformForAnim( motion, torsoAnim, torso->AnimTime( gameLocal.time ), motionOrigin, motionAxis ) ) {
+		 joints[ 2 ] == INVALID_JOINT ) {
 		if ( applied ) {
 			for ( int i = 0; i < 3; ++i ) {
 				if ( joints[ i ] != INVALID_JOINT ) {
 					animator.SetJointAxis( joints[ i ], JOINTMOD_NONE, mat3_identity );
 				}
 			}
-			spawnArgs.SetBool( "jkx_weapon_spine_applied", false );
+			spawnArgs.Delete( "jkx_weapon_spine_applied" );
 		}
 		return;
 	}
 
-	// Ghoul2 drives Motion from the firing clip even when the legs play a
-	// different clip. Use that reference and the NPC's view to aim the spine.
 	idAngles aim = ang_zero;
-	if ( spawnArgs.GetBool( "jkx_force_fire_action" ) || spawnArgs.GetBool( "jkx_force_fire" ) ) {
-		aim.pitch = -spawnArgs.GetFloat( "jkx_view_pitch" );
-	} else if ( enemy.ent != NULL ) {
+	if ( scriptedFire ) {
+		aim.pitch = -0.5f * spawnArgs.GetFloat( "jkx_view_pitch" );
+	} else if ( enemy.ent != NULL && enemy.fl.visible ) {
 		idVec3		 localAim;
 		const idMat3 actorAxis = viewAxis * physicsObj.GetGravityAxis( );
 		actorAxis.ProjectVector( enemy.lastVisibleEyePosition - GetEyePosition( ), localAim );
 		if ( localAim.LengthSqr( ) > 0.0f ) {
 			aim = localAim.ToAngles( );
+			aim.pitch = 0.5f * idMath::AngleNormalize180( aim.pitch );
+			// The native turn controller handles targets behind the actor.
+			// The spine only tracks within the forward hemisphere.
+			const float yaw		 = idMath::AngleNormalize180( aim.yaw );
+			const float tracking = 1.0f - idMath::ClampFloat( 0.0f, 1.0f, ( idMath::Fabs( yaw ) - 45.0f ) / 45.0f );
+			aim.yaw				 = idMath::ClampFloat( -45.0f, 45.0f, yaw ) * tracking;
+			aim.pitch *= tracking;
 		}
 	}
-	const idAngles forward = ( -motionAxis[ 1 ] ).ToAngles( );
-	const float	   roll	   = -( -motionAxis[ 0 ] ).ToAngles( ).pitch;
-	const idAngles correction( idMath::AngleNormalize180( aim.pitch - forward.pitch ),
-							   idMath::AngleNormalize180( aim.yaw - forward.yaw ), -idMath::AngleNormalize180( roll ) );
-	const float	   pitch[]	 = { 0.4f, 0.4f, 0.2f };
-	const float	   yawRoll[] = { 0.45f, 0.35f, 0.2f };
+
+	idAngles  correction = aim;
+	const int legsClip	 = animator.CurrentAnim( ANIMCHANNEL_LEGS )->AnimNum( );
+	if ( firing && legsClip != torsoClip ) {
+		idVec3 motionOrigin;
+		idMat3 motionAxis;
+		if ( GetJointTransformForAnim( motion, torsoClip, torso->AnimTime( gameLocal.time ), motionOrigin,
+									   motionAxis ) ) {
+			const idAngles forward = ( -motionAxis[ 1 ] ).ToAngles( );
+			const float	   roll	   = -( -motionAxis[ 0 ] ).ToAngles( ).pitch;
+			correction.pitch	   = idMath::AngleNormalize180( aim.pitch - forward.pitch );
+			correction.yaw		   = idMath::AngleNormalize180( aim.yaw - forward.yaw );
+			correction.roll		   = -idMath::AngleNormalize180( roll );
+		}
+	}
+	// Limit clip compensation as well. A model with a turned Motion axis
+	// must not fold its upper body over its hips.
+	correction.pitch		  = idMath::ClampFloat( -45.0f, 45.0f, correction.pitch );
+	correction.yaw			  = idMath::ClampFloat( -60.0f, 60.0f, correction.yaw );
+	correction.roll			  = idMath::ClampFloat( -30.0f, 30.0f, correction.roll );
+	const float pitchWeight[] = { 0.4f, 0.4f, 0.2f };
+	const float turnWeight[]  = { 0.45f, 0.35f, 0.2f };
 	for ( int i = 0; i < 3; ++i ) {
-		const idAngles angle( correction.pitch * pitch[ i ], correction.yaw * yawRoll[ i ],
-							  correction.roll * yawRoll[ i ] );
+		const idAngles angle( correction.pitch * pitchWeight[ i ], correction.yaw * turnWeight[ i ],
+							  correction.roll * turnWeight[ i ] );
 		animator.SetJointAxis( joints[ i ], JOINTMOD_WORLD, angle.ToMat3( ) );
 	}
 	spawnArgs.SetBool( "jkx_weapon_spine_applied", true );
 }
 
 bool idAI::UpdateAnimationControllers( void ) {
-	UpdateJKXCrouchRifleSpine( );
+	UpdateJKXAimSpine( );
 	idVec3		left;
 	idVec3 		dir;
 	idVec3 		orientationJointPos;
@@ -5796,6 +5837,10 @@ bool idAI::ScriptedBegin ( bool endWithIdle, bool allowDormant ) {
 	}
 
 	spawnArgs.Delete( "jkx_navgoal_combat" );
+	spawnArgs.Delete( "jkx_navgoal_riding_goal" );
+	spawnArgs.Delete( "jkx_navgoal_platform" );
+	spawnArgs.Delete( "jkx_navgoal_landing_retry" );
+	spawnArgs.Delete( "jkx_navgoal_riding_until" );
 	spawnArgs.Delete( "jkx_anim_hold_until" );
 	// Wakeup if not awake already
 	WakeUp ( );
@@ -5831,6 +5876,10 @@ idAI::ScriptedEnd
 void idAI::ScriptedEnd ( void ) {
 
 	spawnArgs.Delete( "jkx_navgoal_combat" );
+	spawnArgs.Delete( "jkx_navgoal_riding_goal" );
+	spawnArgs.Delete( "jkx_navgoal_platform" );
+	spawnArgs.Delete( "jkx_navgoal_landing_retry" );
+	spawnArgs.Delete( "jkx_navgoal_riding_until" );
 	dormantStart = 0;
 	aifl.scripted = false;
 }
@@ -5841,6 +5890,11 @@ idAI::ScriptedStop
 ================
 */
 void idAI::ScriptedStop ( void ) {
+
+	spawnArgs.Delete( "jkx_navgoal_riding_goal" );
+	spawnArgs.Delete( "jkx_navgoal_platform" );
+	spawnArgs.Delete( "jkx_navgoal_landing_retry" );
+	spawnArgs.Delete( "jkx_navgoal_riding_until" );
 	if ( !aifl.scripted ) {
 		return;
 	}
