@@ -2320,6 +2320,10 @@ bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, cons
 			out.Integer( runner.sourceEntity );
 			out.Text( "\"\n\"model\" \"" );
 			out.Text( runner.gasTank ? runner.placedModel : runner.breakableModel );
+			if ( runner.breakableWreck != NULL ) {
+				out.Text( "\"\n\"jkx_broken_model\" \"" );
+				out.Text( runner.breakableWreck );
+			}
 			if ( runner.gasTank ) {
 				out.Text( "\"\n\"jkx_source_class\" \"misc_gas_tank" );
 			}
@@ -2822,8 +2826,10 @@ bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, cons
 			out.Text( "\"\n" );
 			out.VectorKey( "origin", runner.origin );
 			out.VectorKey( "jkx_trail_aim", runner.walkwayTrailAim );
-			if ( runner.walkwayTrailVisual ) {
-				out.Text( "\"fx_trail_pulse\" \"effects/jk2/jkx_post_hall_trail\"\n" );
+			if ( runner.walkwayTrailEffect != NULL ) {
+				out.Text( "\"fx_trail_pulse\" \"" );
+				out.Text( runner.walkwayTrailEffect );
+				out.Text( "\"\n" );
 			}
 			if ( !out.Text( "}\n" ) ) {
 				return false;

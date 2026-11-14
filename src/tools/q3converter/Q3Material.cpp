@@ -651,7 +651,8 @@ int MaterialImageCount( const materialPlan_t &plan ) {
 }
 
 bool WriteInverseAlphaEmission( idFile &file, const unsigned char *rgba, size_t length, int width, int height,
-								const materialSettings_t &settings, materialDiagnostic_t &diagnostic ) {
+								const materialSettings_t &settings, materialDiagnostic_t &diagnostic,
+								const mountedGlowFrame_t *glow ) {
 	diagnostic = materialDiagnostic_t( );
 	if ( rgba == NULL || width < 1 || width > 65535 || height < 1 || height > 65535 ) {
 		diagnostic.error = MATERIAL_BAD_SOURCE;
@@ -693,9 +694,21 @@ bool WriteInverseAlphaEmission( idFile &file, const unsigned char *rgba, size_t 
 		const int count = int( Min( pixels - first, uint64_t( sizeof( row ) / 4 ) ) );
 		for ( int i = 0; i < count; ++i ) {
 			const unsigned char inverse = 255 - rgba[ ( first + i ) * 4 + 3 ];
-			row[ i * 4 ]				= inverse;
-			row[ i * 4 + 1 ]			= inverse;
-			row[ i * 4 + 2 ]			= inverse;
+			const unsigned char *color	 = NULL;
+			if ( glow != NULL ) {
+				const uint64_t pixel = first + i;
+				const int	   x	 = int( pixel % width );
+				const int	   y	 = int( pixel / width );
+				const int	   u =
+					int( ( ( uint64_t( 2 * x + 1 ) * MOUNTED_GLOW_FRAMES + uint64_t( glow->phase ) * 2 * width ) *
+						   glow->width / ( uint64_t( 2 * width ) * MOUNTED_GLOW_FRAMES ) ) %
+						 glow->width );
+				const int v = int( uint64_t( 2 * y + 1 ) * glow->height / ( 2 * height ) );
+				color		= glow->rgba + ( v * glow->width + u ) * 4;
+			}
+			for ( int channel = 0; channel < 3; ++channel ) {
+				row[ i * 4 + channel ] = color != NULL ? ( inverse * color[ 2 - channel ] + 127 ) / 255 : inverse;
+			}
 			row[ i * 4 + 3 ]			= 255;
 		}
 		out.Bytes( row, count * 4 );
@@ -984,15 +997,19 @@ bool PlanMaterial( const shaderView_t &source, int shader, const materialSetting
 			 glow.rgbWave.kind != materialWave_t::NONE ) {
 			return Fail( source, diagnostic, MATERIAL_UNSUPPORTED, record->nameToken );
 		}
-		// Keep opaque native metal coverage. The additive stage uses the skin's
-		// inverse alpha and the average color of the original scrolling image.
+		// Use native opaque metal and composite the scrolling overlay into masked frames.
 		skin.diffuse			  = true;
 		skin.blend				  = MATERIAL_OPAQUE;
 		materialStage_t &emission = plan.stages[ 1 ];
 		memcpy( emission.image, skin.image, strlen( skin.image ) + 1 );
 		emission.blend				  = MATERIAL_ADD;
 		emission.inverseAlphaEmission = true;
-		emission.constantRgb		  = true;
+		emission.animated			  = true;
+		emission.frameCount			  = MOUNTED_GLOW_FRAMES;
+		emission.frameRate			  = glow.modifiers[ 0 ].values[ 0 ] * MOUNTED_GLOW_FRAMES;
+		for ( int frame = 0; frame < MOUNTED_GLOW_FRAMES - 1; ++frame ) {
+			memcpy( emission.frameImages[ frame ], skin.image, strlen( skin.image ) + 1 );
+		}
 		memcpy( plan.mountedGlowImage, glow.image, strlen( glow.image ) + 1 );
 		++plan.approximations;
 		plan.sourceShader = shader;
@@ -1207,6 +1224,28 @@ bool PlanMaterial( const shaderView_t &source, int shader, const materialSetting
 		return Fail( source, diagnostic, MATERIAL_UNSUPPORTED, record->nameToken );
 	}
 	plan.stages.SetNum( kept, false );
+	if ( kept == 1 && plan.excludedLightmapStages == 1 && plan.stages[ 0 ].diffuse &&
+		 plan.stages[ 0 ].alphaTest != MATERIAL_ALPHA_NONE && plan.stages[ 0 ].destinationFactor == FACTOR_SRC_ALPHA &&
+		 ( plan.stages[ 0 ].sourceFactor == FACTOR_ONE ||
+		   plan.stages[ 0 ].sourceFactor == FACTOR_ONE_MINUS_DST_COLOR ) ) {
+		if ( settings.maximumStages < 2 ) {
+			return Fail( source, diagnostic, MATERIAL_WORK_LIMIT, record->nameToken );
+		}
+		// Use equivalent positive alpha coverage for the thin bars under MSAA.
+		// A masked ambient pass supplies the texture where direct light misses the grate.
+		materialStage_t overlay = plan.stages[ 0 ];
+		overlay.diffuse			= false;
+		overlay.blend			= MATERIAL_ADD;
+		overlay.constantRgb		= true;
+		for ( int channel = 0; channel < 3; ++channel ) {
+			overlay.color[ channel ] = 0.65f;
+		}
+		plan.stages.Append( overlay );
+		plan.noPicMip		= true;
+		plan.nativeSpecular = false;
+		++kept;
+		++plan.approximations;
+	}
 	if ( UsesDetentionPanelMask( source, shader ) && kept == 2 && plan.stages[ 1 ].sourceFactor == FACTOR_ONE &&
 		 plan.stages[ 1 ].destinationFactor == FACTOR_SRC_ALPHA ) {
 		// Raven multiplied the moving background by the stationary panel alpha.
@@ -1479,7 +1518,7 @@ bool WriteMaterial( const shaderView_t &source, const materialPlan_t &plan, cons
 	}
 	for ( int i = 0; i < plan.stages.Num( ); ++i ) {
 		const materialStage_t &stage = plan.stages[ i ];
-		if ( stage.frameCount < 2 || stage.oneShot || settings.entityModeFrames ) {
+		if ( stage.frameCount < 2 || stage.oneShot || ( settings.entityModeFrames && !stage.inverseAlphaEmission ) ) {
 			continue;
 		}
 		out.Text( "table " );
@@ -1613,7 +1652,15 @@ bool WriteMaterial( const shaderView_t &source, const materialPlan_t &plan, cons
 			}
 			out.Text( "{\n" );
 			if ( stage.inverseAlphaEmission ) {
-				out.Text( "if ( parm10 == 0 )\n" );
+				out.Text( "if ( parm10 == 0 && " );
+				out.Text( nativeName );
+				char suffix[ 64 ];
+				idStr::snPrintf( suffix, sizeof( suffix ), "_frames%d[ time * ", i );
+				out.Text( suffix );
+				out.Scalar( stage.frameRate / stage.frameCount );
+				out.Text( " ] == " );
+				out.Scalar( float( frame ) );
+				out.Text( " )\n" );
 			} else if ( settings.entityModeFrames && stage.frameCount > 1 ) {
 				out.Text( "if ( parm7 == " );
 				out.Scalar( float( frame ) );
@@ -1723,7 +1770,12 @@ bool WriteMaterial( const shaderView_t &source, const materialPlan_t &plan, cons
 			if ( stage.ignoreAlphaTest ) {
 				out.Text( "ignoreAlphaTest\n" );
 			}
-			if ( stage.alphaTest == MATERIAL_ALPHA_GE128 ) {
+			const bool invertCutout =
+				stage.alphaTest == MATERIAL_ALPHA_LT128 &&
+				( stage.diffuse || ( stage.blend == MATERIAL_ADD && plan.stages[ 0 ].diffuse &&
+									 plan.stages[ 0 ].alphaTest == MATERIAL_ALPHA_LT128 &&
+									 strcmp( stage.FrameImage( frame ), plan.stages[ 0 ].FrameImage( 0 ) ) == 0 ) );
+			if ( stage.alphaTest == MATERIAL_ALPHA_GE128 || invertCutout ) {
 				out.Text( "alphaTest 0.5\n" );
 			} else if ( stage.alphaTest == MATERIAL_ALPHA_GT0 ) {
 				out.Text( "alphaTest 0\n" );
@@ -1781,9 +1833,13 @@ bool WriteMaterial( const shaderView_t &source, const materialPlan_t &plan, cons
 				}
 				out.Text( "\n" );
 			}
-			out.Text( stage.video ? "videoMap loop \"" : "map \"" );
+			if ( invertCutout ) {
+				out.Text( "map invertAlpha( \"" );
+			} else {
+				out.Text( stage.video ? "videoMap loop \"" : "map \"" );
+			}
 			out.Text( resolvedImages[ imageOffset++ ] );
-			out.Text( "\"\n}\n" );
+			out.Text( invertCutout ? "\" )\n}\n" : "\"\n}\n" );
 		}
 	}
 	if ( settings.actorFill && plan.mountedGlowImage[ 0 ] == '\0' && !plan.translucent && !plan.sourceSprite &&

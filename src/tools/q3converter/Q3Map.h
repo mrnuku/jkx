@@ -217,7 +217,7 @@ struct mapScriptRunner_t {
 	bool				  mouseBolt;
 	char				  mouseBoltSounds[ 3 ][ 128 ];
 	bool				 walkwayTrail;
-	bool				 walkwayTrailVisual;
+	const char			 *walkwayTrailEffect;
 	float				 walkwayTrailAim[ 3 ];
 	float			 fixedBeamEndpoint[ 3 ];
 	int				 fixedBeamDamage;
@@ -286,6 +286,7 @@ struct mapScriptRunner_t {
 	char			 breakableSound[ 128 ];
 	char				 breakableModel[ 128 ];
 	bool				  breakableUsesAuthoredBounds;
+	const char			 *breakableWreck;
 	bool				 toggleBrushOutput;
 	bool  doorLocked;
 	bool  doorCrusher;

@@ -1798,7 +1798,7 @@ static void TestBaseCoolantHurt( ) {
 	hallTrail.walkwayTrailAim[ 0 ] = 356;
 	hallTrail.walkwayTrailAim[ 1 ] = 2992;
 	hallTrail.walkwayTrailAim[ 2 ] = -548;
-	hallTrail.walkwayTrailVisual   = true;
+	hallTrail.walkwayTrailEffect   = "effects/jk2/jkx_post_hall_trail";
 	memcpy( hallTrail.targetName, "hall_trail", sizeof( "hall_trail" ) );
 	settings.scriptRunners = &hallTrail;
 	testFile_t hallTrailOutput;
